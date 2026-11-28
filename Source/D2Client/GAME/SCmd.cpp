@@ -29,6 +29,8 @@
 #include "D2CommonApi2.h"
 #include "D2GfxApi.h"
 #include "D2CommonApi3.h"
+#include "D2ClientOverlay.h"
+#include "D2ClientPacketTable.h"
 
 struct D2ActiveRoomStrc;
 
@@ -96,7 +98,6 @@ struct D2Packet96RecordStrc;
 
 struct D2PacketListStrc;
 
-struct D2PacketTableEntryStrc;
 
 struct D2GSPacketSrv92;
 
@@ -506,14 +507,6 @@ struct D2Packet96RecordStrc
 };
 #pragma pack(pop)
 
-typedef void (__fastcall* D2PacketHandlerFn)(unsigned char* pPacket);
-
-struct D2PacketTableEntryStrc
-{
-    D2PacketHandlerFn pfnHandler;
-    int nSize;
-    void* pfnAltHandler;
-};
 
 
 D2PacketListStrc* __fastcall CUNIT_GetPacketList(D2UnitStrc* pUnit); // 0x00464770
@@ -522,7 +515,6 @@ void __fastcall CUNIT_SetPacketList(D2UnitStrc* pUnit, D2PacketListStrc* pBuffer
 
 extern "C" void* __cdecl memcpy(void* pDst, const void* pSrc, unsigned int nSize); // 0x006829C0
 
-extern D2PacketTableEntryStrc gaPacketTable[]; // 0x007114D0
 
 int gnPacketBytes; // 0x007A6AF4
 
@@ -657,8 +649,6 @@ struct D2StaticPathStrc;
 
 struct D2MonsterDataStrc;
 
-struct D2UnitOverlayStrc;
-
 struct D2HotkeyStrc;
 
 struct D2HotkeyCommandStrc;
@@ -686,15 +676,6 @@ enum D2C_CA2Constants
     NUM_HOTKEYS = 114,
     NUM_HOTKEY_COMMANDS = 0x39,
     GRID_SIZE = 48,
-};
-
-struct D2UnitOverlayStrc
-{
-    int nType;
-    int nId;
-    int nValue;
-    char unk0x0C[0x98];
-    D2UnitOverlayStrc* pNext;
 };
 
 
@@ -3316,7 +3297,7 @@ static D2PacketListStrc* SCMD_GrowPacketBuffer(D2UnitStrc* pUnit)
     {
         for (int i = 0; i < 0xAF; ++i)
         {
-            if (gaPacketTable[i].pfnAltHandler && gaPacketTable[i].nSize > gnPacketRecordSize)
+            if (gaPacketTable[i].pfnUnitHandler && gaPacketTable[i].nSize > gnPacketRecordSize)
             {
                 gnPacketRecordSize = gaPacketTable[i].nSize;
             }
@@ -3395,7 +3376,7 @@ void __fastcall SCMD_ProcessPackets(unsigned char* pData, int nSize)
 
         if (pEntry->nSize == -1 || nLength == pEntry->nSize)
         {
-            if (pEntry->pfnAltHandler)
+            if (pEntry->pfnUnitHandler)
             {
                 switch (nId)
                 {
@@ -3467,10 +3448,10 @@ void __fastcall SCMD_SetGfxNodeValue(D2UnitStrc* pUnit, int nId, int nValue)
 
     for (D2UnitOverlayStrc* pNode = pGfxData->pOverlays; pNode; pNode = pNode->pNext)
     {
-        if (pNode->nId == nId)
+        if (pNode->nOverlay == nId)
         {
             D2_ASSERT(pNode->nType == 1, 517);
-            pNode->nValue = nValue;
+            pNode->nCurrent = nValue;
         }
     }
 }
@@ -3527,18 +3508,18 @@ extern D2PacketTableEntryStrc gaPacketTable[175] = {
     { (void (__fastcall *)(unsigned char*))&SCMD_HandleAssignWarp, 11 },
     { (void (__fastcall *)(unsigned char*))&SCMD_HandleRemoveObject, 6 },
     { (void (__fastcall *)(unsigned char*))&SCMD_HandleGameHandshake, 6 },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 9, (void*)(unsigned int)&SCMD_HandleUnitHit },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 13, (void*)(unsigned int)&SCMD_HandlePlayerStop },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 12, (void*)(unsigned int)&SCMD_HandleObjectState },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 16, (void*)(unsigned int)&SCMD_HandlePlayerMove },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 16, (void*)(unsigned int)&SCMD_HandlePlayerMoveToTarget },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 9, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&SCMD_HandleUnitHit },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 13, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&SCMD_HandlePlayerStop },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 12, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&SCMD_HandleObjectState },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 16, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&SCMD_HandlePlayerMove },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 16, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&SCMD_HandlePlayerMoveToTarget },
     { (void (__fastcall *)(unsigned char*))&SCMD_HandleSetOverlay, 8 },
     { (void (__fastcall *)(unsigned char*))&sub_0045D130_PacketNop, 26 },
     { (void (__fastcall *)(unsigned char*))&sub_0045D140_PacketNop, 14 },
     { (void (__fastcall *)(unsigned char*))&sub_0045D150_PacketNop, 18 },
     { (void (__fastcall *)(unsigned char*))&SCMD_HandleReassignUnit, 11 },
     { (void (__fastcall *)(unsigned char*))&SCMD_HandleUnitsUpdate, -1 },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, -1, (void*)(unsigned int)&SCMD_HandleUnitEventAtPosition },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, -1, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&SCMD_HandleUnitEventAtPosition },
     { (void (__fastcall *)(unsigned char*))&SCMD_HandleVitalsUpdate, 15 },
     { (void (__fastcall *)(unsigned char*))&SCMD_HandlePlayerStatUpdate, 2 },
     { (void (__fastcall *)(unsigned char*))&SCMD_HandlePlayerStatUpdate, 2 },
@@ -3591,8 +3572,8 @@ extern D2PacketTableEntryStrc gaPacketTable[175] = {
     { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket },
     { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket },
     { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 16, (void*)(unsigned int)&SCMD_HandleUnitCastOnTarget },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 17, (void*)(unsigned int)&SCMD_HandleUnitCastAtPosition },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 16, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&SCMD_HandleUnitCastOnTarget },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 17, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&SCMD_HandleUnitCastAtPosition },
     { (void (__fastcall *)(unsigned char*))&SCMD_HandleMercForHire, 7 },
     { (void (__fastcall *)(unsigned char*))&SCMD_HandleClearMercList, 1 },
     { (void (__fastcall *)(unsigned char*))&SCMD_HandleUiPacket, 15 },
@@ -3618,18 +3599,18 @@ extern D2PacketTableEntryStrc gaPacketTable[175] = {
     { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket },
     { (void (__fastcall *)(unsigned char*))&SCMD_HandleKillCount, 7 },
     { (void (__fastcall *)(unsigned char*))&SCMD_Packet66, 7 },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 16, (void*)(unsigned int)&SCMD_HandleMonsterMove },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 21, (void*)(unsigned int)&SCMD_HandleMonsterMoveToTarget },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 12, (void*)(unsigned int)&SCMD_HandleMonsterState },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 12, (void*)(unsigned int)&SCMD_HandleMonsterTargetEvent },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 16, (void*)(unsigned int)&SCMD_HandleMonsterAction },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 16, (void*)(unsigned int)&SCMD_HandleMonsterAttack },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 10, (void*)(unsigned int)&SCMD_HandleMonsterStop },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 1, (void*)(unsigned int)&sub_0045D0A0_UnitPacketNop },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 1, (void*)(unsigned int)&sub_0045D0B0_UnitPacketNop },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 1, (void*)(unsigned int)&sub_0045D0C0_UnitPacketNop },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 1, (void*)(unsigned int)&sub_0045D0D0_UnitPacketNop },
-    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 1, (void*)(unsigned int)&sub_0045D0E0_UnitPacketNop },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 16, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&SCMD_HandleMonsterMove },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 21, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&SCMD_HandleMonsterMoveToTarget },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 12, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&SCMD_HandleMonsterState },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 12, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&SCMD_HandleMonsterTargetEvent },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 16, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&SCMD_HandleMonsterAction },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 16, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&SCMD_HandleMonsterAttack },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 10, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&SCMD_HandleMonsterStop },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 1, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&sub_0045D0A0_UnitPacketNop },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 1, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&sub_0045D0B0_UnitPacketNop },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 1, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&sub_0045D0C0_UnitPacketNop },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 1, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&sub_0045D0D0_UnitPacketNop },
+    { (void (__fastcall *)(unsigned char*))&SCMD_IgnorePacket, 1, (void (__fastcall *)(D2UnitStrc*, unsigned char*))&sub_0045D0E0_UnitPacketNop },
     { (void (__fastcall *)(unsigned char*))&SCMD_HandleCreateMissile, 32 },
     { (void (__fastcall *)(unsigned char*))&SCMD_HandlePlayerCorpse, 10 },
     { (void (__fastcall *)(unsigned char*))&SCMD_HandleRosterUpdate, 13 },

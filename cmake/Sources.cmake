@@ -455,7 +455,6 @@ set(IBLIS_D2Launch_SOURCES
     Source/D2Launch/Src/CharSel_0042FFE0.cpp
     Source/D2Launch/Src/MainMenus.cpp
     Source/D2Launch/Unknown_0042E590.cpp
-    Source/D2Launch/Unknown_0042E5A0.cpp
     Source/D2Launch/Unknown_0042E5D0.cpp
     Source/D2Launch/Unknown_004370B0.cpp
     Source/D2Launch/Unknown_0043B7A0.cpp
@@ -752,7 +751,6 @@ set_source_files_properties(
     Source/D2Launch/Src/CharSel_0042FFE0.cpp
     Source/D2Launch/Src/MainMenus.cpp
     Source/D2Launch/Unknown_0042E590.cpp
-    Source/D2Launch/Unknown_0042E5A0.cpp
     Source/D2Launch/Unknown_0042E5D0.cpp
     Source/D2Launch/Unknown_004370B0.cpp
     Source/D2Launch/Unknown_0043B7A0.cpp
