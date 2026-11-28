@@ -100,13 +100,13 @@ void __fastcall sub_004DCAA0_UpdateLevelSong(unsigned int dwTick)
 
     if (gtTimedHint.bActive)
     {
-        if (gtTimedHint.bActive2 && sub_0044DB00_GetTickCounter() >= gtTimedHint.nEndTickA)
+        if (gtTimedHint.bActive2 && GAME_GetTickCounter2() >= gtTimedHint.nEndTickA)
         {
             sub_004B9A00((int)gtTimedHint.pOwner, 0, 0, 0, 0);
             gtTimedHint.bActive2 = 0;
         }
 
-        if (gtTimedHint.nArgG && sub_0044DB00_GetTickCounter() >= gtTimedHint.nEndTickF)
+        if (gtTimedHint.nArgG && GAME_GetTickCounter2() >= gtTimedHint.nEndTickF)
         {
             D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
             if (!CUNIT_IsDeadOrDying(pPlayer))
@@ -117,7 +117,7 @@ void __fastcall sub_004DCAA0_UpdateLevelSong(unsigned int dwTick)
             gtTimedHint.nArgG = 0;
         }
 
-        if (sub_0044DB00_GetTickCounter() < gtTimedHint.nEndTickC)
+        if (GAME_GetTickCounter2() < gtTimedHint.nEndTickC)
         {
             return;
         }
@@ -198,12 +198,12 @@ void __fastcall ITEM_ShowTimedHint(void* pOwner, int nDelayA, int nDelayC, unsig
     SOUNDINST_StopSongs();
     gtTimedHint.bActive = 1;
     gtTimedHint.pOwner = pOwner;
-    gtTimedHint.nEndTickA = sub_0044DB00_GetTickCounter() + nDelayA;
+    gtTimedHint.nEndTickA = GAME_GetTickCounter2() + nDelayA;
     gtTimedHint.bActive2 = 1;
     gtTimedHint.nArgE = nArgE;
-    gtTimedHint.nEndTickF = sub_0044DB00_GetTickCounter() + nDelayF;
+    gtTimedHint.nEndTickF = GAME_GetTickCounter2() + nDelayF;
     gtTimedHint.nArgG = nArgG;
-    gtTimedHint.nEndTickC = sub_0044DB00_GetTickCounter() + nDelayC;
+    gtTimedHint.nEndTickC = GAME_GetTickCounter2() + nDelayC;
 }
 
 // 0x004DCE10
@@ -213,7 +213,7 @@ void __fastcall sub_004DCE10_UpdateTimedHint(int nDelay, int nArg)
     {
         if (nArg)
         {
-            gtTimedHint.nEndTickF = sub_0044DB00_GetTickCounter() + nDelay;
+            gtTimedHint.nEndTickF = GAME_GetTickCounter2() + nDelay;
         }
 
         gtTimedHint.nArgG = nArg;
