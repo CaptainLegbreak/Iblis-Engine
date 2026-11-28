@@ -1,11 +1,15 @@
 // The replay cases, shared by both runners: each calls the game's functions through replay::Functions and
 // prints what they computed, one fact per line.
 #include "entry_points.h"
+#include "crt_points.h"
 
 #include <stdio.h>
 #include <string.h>
 #include <string>
 #include <vector>
+
+replay::Crt replay::gCrt;
+void CaseCrt();                                  // crt_case.cpp
 
 namespace
 {
@@ -69,7 +73,7 @@ void CaseBitBuffer(const replay::Functions& f)
         f.BITMANIP_Initialize(&buf, data, nSize);
         for (int i = 0; i < n; ++i)
         {
-            const unsigned int u = f.sub_00410F60_ReadBits(&buf, bits[i]);
+            const unsigned int u = f.BITMANIP_ReadBits(&buf, bits[i]);
             printf("bitbuf run %d read %d bits %d %08X", run, i, bits[i], u);
             if (i % 37 == 36)
                 f.BITMANIP_GoToNextByte(&buf);
@@ -165,6 +169,12 @@ void CaseStartup(const replay::Functions& f)
     CaseBitBuffer(f);
 }
 
+// Level 1: the C runtime functions the game calls (crt_case.cpp, docs/RUNTIME.md), with the game's runtime started.
+void CaseRuntime(const replay::Functions&)
+{
+    CaseCrt();
+}
+
 struct Case
 {
     const char* szName;
@@ -173,7 +183,7 @@ struct Case
 };
 
 const Case kCases[] = {{"rng", CaseRng, 0}, {"bitbuf", CaseBitBuffer, 0}, {"startup", CaseStartup, 1},
-                       {"sfile", CaseSFile, 1}};
+                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}};
 
 replay::Functions gFunctions;
 const Case* gpCase;
@@ -195,7 +205,7 @@ int main(int argc, char** argv)
             gMpqs.push_back(argv[i + 1]);
     if (!szCase)
     {
-        fprintf(stderr, "usage: %s [--game PATH\\Game.exe] --case NAME   (cases: rng, bitbuf, startup, sfile [--mpq PATH ...])\n", argv[0]);
+        fprintf(stderr, "usage: %s [--game PATH\\Game.exe] --case NAME   (cases: rng, bitbuf, startup, sfile [--mpq PATH ...], crt)\n", argv[0]);
         return 2;
     }
     if (!replay::Bind(&gFunctions, argc, argv))

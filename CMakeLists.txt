@@ -37,7 +37,9 @@ set(IBLIS_MSVC2005_COMPAT
 )
 
 # Options every game source file shares, besides its own.
-set(IBLIS_COMMON_OPTIONS ${IBLIS_MSVC2005_COMPAT} /Z7 /W1 /bigobj)
+# runtime2005.h renames the game's calls to the C runtime functions whose 2005 results the engine reproduces
+# (docs/RUNTIME.md).
+set(IBLIS_COMMON_OPTIONS ${IBLIS_MSVC2005_COMPAT} /Z7 /W1 /bigobj "/FI${CMAKE_SOURCE_DIR}/Source/Runtime/runtime2005.h")
 set(IBLIS_COMMON_DEFINITIONS _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_DEPRECATE)
 
 include(cmake/Sources.cmake)
@@ -65,7 +67,13 @@ foreach(_module IN LISTS IBLIS_MODULES)
   list(APPEND IBLIS_LIBRARIES ${_module})
 endforeach()
 
-add_executable(Game WIN32 ${IBLIS_Main_SOURCES} Source/Main/link_aliases.cpp Source/Main/res/Game.rc)
+# Engine-only: the C runtime functions whose VS 2022 results differ from the 2005 libcmt 1.14d carries, written to
+# give the 2005 results (docs/RUNTIME.md). Objects of the program itself, so they come before the runtime libraries.
+set(IBLIS_RUNTIME2005_SOURCES Source/Runtime/runtime2005.cpp Source/Runtime/runtime2005_c.c)
+set_source_files_properties(${IBLIS_RUNTIME2005_SOURCES} PROPERTIES COMPILE_OPTIONS "/O2;/GS-")
+
+add_executable(Game WIN32 ${IBLIS_Main_SOURCES} Source/Main/link_aliases.cpp Source/Main/res/Game.rc
+  ${IBLIS_RUNTIME2005_SOURCES})
 target_compile_options(Game PRIVATE ${IBLIS_COMMON_OPTIONS})
 target_compile_definitions(Game PRIVATE ${IBLIS_COMMON_DEFINITIONS})
 target_include_directories(Game PRIVATE Source/Main Source/Include .)
@@ -98,19 +106,26 @@ if(IBLIS_TESTS)
   add_executable(pklib_test tests/pklib_test.cpp Source/Storm/pklib/explode.cpp Source/Storm/pklib/implode.cpp
     Source/Storm/pklib/tables.cpp)
   target_compile_options(pklib_test PRIVATE /EHsc)
+
+  # The 2005-exact runtime functions (docs/RUNTIME.md), against the stock runtime's own results.
+  add_executable(runtime2005_test tests/runtime2005_test.cpp ${IBLIS_RUNTIME2005_SOURCES})
+  target_compile_options(runtime2005_test PRIVATE ${IBLIS_COMMON_OPTIONS})
+  target_compile_definitions(runtime2005_test PRIVATE ${IBLIS_COMMON_DEFINITIONS})
 endif()
 
 if(IBLIS_REPLAY)
   # The oracle maps the player's stock 1.14d Game.exe at 0x00400000, so it keeps that address free.
-  add_executable(replay_oracle tools/replay/oracle.cpp tools/replay/oracle_image.cpp tools/replay/cases.cpp)
+  add_executable(replay_oracle tools/replay/oracle.cpp tools/replay/oracle_image.cpp tools/replay/cases.cpp
+    tools/replay/crt_case.cpp)
   target_link_libraries(replay_oracle PRIVATE bcrypt)
   target_link_options(replay_oracle PRIVATE /DYNAMICBASE:NO /BASE:0x20000000)
 
   # Until the engine links as a whole, the engine runner links only the game files its cases call; what they
   # don't call stays unresolved (/FORCE:UNRESOLVED).
   set(IBLIS_REPLAY_GAME_SOURCES Source/D2Client/GAME/SCmd.cpp Source/D2Common/Unknown_00650D70.cpp
-    Source/Fog/Unknown_00410790.cpp)
+    Source/Fog/Src/BitManip/BitManip.cpp)
   add_executable(replay_engine tools/replay/engine.cpp tools/replay/engine_links.cpp tools/replay/cases.cpp
+    tools/replay/crt_case.cpp tools/replay/engine_crt.c ${IBLIS_RUNTIME2005_SOURCES}
     ${IBLIS_REPLAY_GAME_SOURCES})
   foreach(_src IN LISTS IBLIS_REPLAY_GAME_SOURCES)
     string(REGEX MATCH "^Source/[^/]+" _module "${_src}")
