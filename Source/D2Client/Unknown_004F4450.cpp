@@ -9,7 +9,7 @@
 #include "D2CommonApi2.h"
 
 extern D2DataTablesStrc* sgptDataTables; // 0x00744304
-D2UnitStrc* __fastcall sub_004C5EB0_FindDestination(D2UnitStrc*, int, int, int, int, int, int); // 0x004C5EB0
+D2UnitStrc* __fastcall SKILLS_ScanFindUnit(D2UnitStrc*, int, int, int, int, int, int); // 0x004C5EB0
 
 inline D2SkillsTxt* DATATBLS_GetSkillsTxtRecord(int skillId)
 {
@@ -35,7 +35,7 @@ static inline int UNITS_GetYPosition(D2UnitStrc* unit)
 }
 
 // 0x004F4450
-int __fastcall sub_004F4450_InitializeSkillTarget(D2UnitStrc* unit, int skillId, int skillLevel)
+int __fastcall SKILLS_InitializeSkillTarget(D2UnitStrc* unit, int skillId, int skillLevel)
 {
     D2SkillsTxt* record = 0;
     if (skillId >= 0 && skillId < sgptDataTables->nSkillsTxtRecordCount)
@@ -49,7 +49,7 @@ int __fastcall sub_004F4450_InitializeSkillTarget(D2UnitStrc* unit, int skillId,
     D2UnitStrc* target = CUNIT_GetPathTargetUnit(unit);
     if (!target)
     {
-        target = sub_004C5EB0_FindDestination(unit, 0, 0, range, 0x20003, -1, 0);
+        target = SKILLS_ScanFindUnit(unit, 0, 0, range, 0x20003, -1, 0);
         if (!target)
         {
             SKILLS_SetParam1(skill, 0);

@@ -55,6 +55,12 @@ D2GfxSettingsStrc* gpGfxSettings; // 0x007C9148
 
 void (__stdcall* gpfnGrBufferClear)(unsigned int dwColor, unsigned int nAlpha, unsigned int nDepth); // 0x0087EB88
 
+void (__stdcall* gpfnGrDrawPoint)(const D2GlideSpriteVertexStrc* pVertex); // 0x0087EAA0
+
+int (__stdcall* gpfnGrLfbLock)(int nType, int nBuffer, int nWriteMode, int nOrigin, int bPixelPipeline, D2GrLfbInfoStrc* pInfo); // 0x0087EADC
+
+int (__stdcall* gpfnGrLfbUnlock)(int nType, int nBuffer); // 0x0087EAD8
+
 void (__stdcall* gpfnGrBufferSwap)(int nSwapInterval); // 0x0087EB90
 
 extern "C" __declspec(noreturn) void __cdecl exit(int nCode); // 0x00681E09
@@ -240,9 +246,9 @@ extern unsigned int (__stdcall* gpfnGrTexMinAddress_0087EB24)(int nTmu); // 0x00
 
 extern unsigned int (__stdcall* gpfnGrTexMaxAddress_0087EB44)(int nTmu); // 0x0087EB44
 
-extern unsigned int gadwTmuMinAddress[]; // 0x0087EAA4
+unsigned int gadwTmuMinAddress[3]; // 0x0087EAA4
 
-extern unsigned int gadwTmuMaxAddress[]; // 0x0087EAE4
+unsigned int gadwTmuMaxAddress[3]; // 0x0087EAE4
 
 extern int gnGlideTmuCount; // 0x0087EFB4
 

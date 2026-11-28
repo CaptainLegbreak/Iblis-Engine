@@ -1176,10 +1176,6 @@ struct D2PoolSystemStrc;
 
 typedef void (__fastcall* D2InitHandlerFn)(void* pArg);
 
-typedef void (__stdcall* D2RecordHandlerFn)(int nArg1, int nArg2, int nArg3);
-
-typedef int (__stdcall* D2LoadStringFn)(int nId, char* szBuffer, unsigned int nSize);
-
 extern "C" __declspec(dllimport) void* __stdcall LoadLibraryExA(const char* szFileName, void* hFile, unsigned long dwFlags); // 0x006CC348
 
 extern "C" __declspec(dllimport) void* __stdcall LoadAcceleratorsA(void* hInstance, const char* szTableName); // 0x006CC4A0
@@ -1235,8 +1231,6 @@ void __cdecl CHAT_ResetChatHistory();                                           
 
 
 
-D2RecordHandlerFn __fastcall sub_005173D3_SetRecordHandler(D2RecordHandlerFn pfnHandler);                  // 0x005173D3
-
 Unicode* __fastcall sub_005267E0(Unicode* pDest, const Unicode* pSource);                                 // 0x005267E0
 
 extern "C" const char gszLngFileName[];                                                            // 0x006D5EE0
@@ -1276,8 +1270,6 @@ D2LoadingTimerStrc gtLoadingTimer;                                              
 
 
 extern void* ghAccelerators;                                                                             // 0x007A0708
-
-extern D2RecordHandlerFn gpfnPrevHandler;                                                          // 0x007A2764
 
 extern int gbRecordHandlerInstalled;                                                                              // 0x007A2780
 
@@ -1394,11 +1386,7 @@ struct D2Storm416A90Strc;
 struct D2FlagWordStrc;
 extern "C" __declspec(dllimport) unsigned long __stdcall GetModuleFileNameA(void* hModule, char* szFileName, unsigned long nSize); // 0x006CC1BC
 
-typedef long (__stdcall* WNDPROC)(void* hWnd, unsigned int uMsg, unsigned int wParam, long lParam);
-
 int __stdcall WINMAIN_ProcessCommandLine(void* pArg); // 0x0044B6B0
-
-int __stdcall D2Win_10014_SetWndProc(WNDPROC wndProc); // 0x004F8FC0
 
 int __stdcall SCMD_WindowProc(void* hWnd, unsigned int uMessage, unsigned int wParam, int lParam); // 0x00451B30
 
@@ -1515,7 +1503,6 @@ extern int gbLoadingAfterUnload; // 0x007A27B8
 
 struct D2MessageStrc { void* hWnd; unsigned int uMessage,wParam,lParam,time; int x,y; };
 struct D2VersionInfoStrc { unsigned long dwSize; char unknown04[144]; };
-typedef int (__stdcall* D2IdleHandler)(int);
 typedef unsigned long (__stdcall* D2ThreadProc)(void*);
 extern "C" __declspec(dllimport) int __stdcall GetVersionExA(D2VersionInfoStrc*); // 0x006CC1F8
 
@@ -1612,8 +1599,6 @@ struct D2SaveHeaderStrc
     unsigned int dwMagic;
     unsigned int dwVersion;
 };
-#pragma pack(push, 1)
-#pragma pack(pop)
 char gszClientCharName[16]; // 0x007A05C4
 
 unsigned char* gpSaveBuffer; // 0x007A5224
@@ -1676,15 +1661,13 @@ extern void* gpGlobal_007A0634; // 0x007A0634
 void __fastcall sub_00476070_GetViewRect(D2ViewStrc* pView, int* pLeft, int* pTop, int* pRight, int* pBottom); // 0x00476070
 void __fastcall VIEW_AdjustViewPos(int* pX, int* pY); // 0x00476D40
 void __fastcall VIEW_PrepareView(D2ViewStrc* pView, int nArg); // 0x00476140
-void __cdecl sub_00473F50_UpdateWeather(); // 0x00473F50
+void __cdecl GFX_UpdateWeather(); // 0x00473F50
 void __stdcall ENVIRONMENT_GetLightColorFromAct(void* pAct, unsigned char* pRed, unsigned char* pGreen, unsigned char* pBlue); // 0x0061C0B0
 void __stdcall D2GFX_SetAmbientColor(int nRed, int nGreen, int nBlue); // 0x004F6430
 void __cdecl AUTOMAP_UpdateAutomapOrigin(); // 0x0045B440
 void __fastcall UI_DrawUIPanels(D2ViewStrc* pView); // 0x00456EE0
 void __fastcall sub_00468820_Nop(int nArg1, int nArg2); // 0x00468820
-void __fastcall sub_00477980_DrawFpsStats(); // 0x00477980
-#pragma pack(push, 1)
-#pragma pack(pop)
+void __fastcall VIEW_DrawFpsStats(); // 0x00477980
 extern unsigned short gawLoadingStrings[]; // 0x0070F384
 int gnLoadingIndex; // 0x007A05D4
 D2PongDataStrc gtPongData; // 0x007A04D4
@@ -2828,7 +2811,7 @@ void __fastcall GAME_DrawGameView(int bNoCursor)
     gnLastViewY = nY;
     VIEW_SetViewPos(gpClientView, nX, nY);
     VIEW_PrepareView(gpClientView, 0);
-    sub_00473F50_UpdateWeather();
+    GFX_UpdateWeather();
 
     unsigned char nRed, nGreen, nBlue;
     ENVIRONMENT_GetLightColorFromAct(gpGlobal_007A0634, &nRed, &nGreen, &nBlue);
@@ -2846,7 +2829,7 @@ void __fastcall GAME_DrawGameView(int bNoCursor)
     sub_00468820_Nop(10, 10);
     if (!bNoCursor)
         CURSOR_DrawCursor();
-    sub_00477980_DrawFpsStats();
+    VIEW_DrawFpsStats();
     if (gnClearScreenCount)
     {
         D2GFX_ClearScreen(0);
@@ -5357,7 +5340,7 @@ extern "C" int __cdecl INV_GetPanelY()
     return gCoordinateOffset+gCoordinateBase-64;
 }
 
-extern "C" void __cdecl sub_0045FDE0_DrawLoadingScreen(); // 0x0045FDE0
+extern "C" void __cdecl UI_DrawLoadingScreen2(); // 0x0045FDE0
 extern "C" void __cdecl UI_DrawFrame(); // 0x00460190
 extern "C" void __cdecl sub_0044AB70_McpIncomingIgnore(); // 0x0044AB70
 extern "C" void __cdecl sub_0044ABA0_McpIncoming02(); // 0x0044ABA0
@@ -5466,7 +5449,7 @@ extern int gnLeftClickState = 16; // 0x0070F234
 
 extern int gnQServerThreshold = 4; // 0x0070F560
 
-extern D2ClientCallbackFn gpfnClientCallbacks[3] = { (D2ClientCallbackFn)&GAME_DrawGameView, (D2ClientCallbackFn)&sub_0045FDE0_DrawLoadingScreen, (D2ClientCallbackFn)&UI_DrawFrame }; // 0x0070EF0C
+extern D2ClientCallbackFn gpfnClientCallbacks[3] = { (D2ClientCallbackFn)&GAME_DrawGameView, (D2ClientCallbackFn)&UI_DrawLoadingScreen2, (D2ClientCallbackFn)&UI_DrawFrame }; // 0x0070EF0C
 
 extern int gnRightClickState = 16; // 0x0070F2BC
 

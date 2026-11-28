@@ -61,16 +61,6 @@ struct D2Act3Quest6Strc;
 
 struct D2Act3Quest7Strc;
 
-struct D2UnkMonCreateStrc2
-{
-    int nRecordCount;
-    int unk0x04;
-    unsigned char unk0x08;
-    unsigned char pad0x09[3];
-    D2UnkMonCreateStrc3 records[4];
-};
-
-
 #include "D2GameFuncs.h"
 #include "D2CommonApi2.h"
 #include "D2CMPApi.h"
@@ -989,14 +979,14 @@ D2UnitStrc* __fastcall D2GAME_SpawnNormalMonster(D2UnkMonCreateStrc* pCreate)
                 --nSteps;
             }
             const int nNext=nRadius+3;
-            *(int volatile*)&nRadius=nNext; // volatile only keeps nRadius (and nSpawnY below) in memory, as the original does
+            *(int volatile*)&nRadius=nNext; // volatile only keeps nRadius in memory, as the original does
             if(nStepX && nStepY && nFlags){if(nNext>nMaxRadius)break;}else{if(nNext>nMaxRadius)break;}
         }while(1);
     }
     if(!nSpawnX || !nSpawnY) return 0;
     if(nFlags&1) return (D2UnitStrc*)1;
     int nAllocFlags=1;if(nFlags&0x20)nAllocFlags=3;
-    D2UnitStrc* pMonster=SUNIT_AllocUnitData(1,pCreate->nMonsterId,nSpawnX,*(int volatile*)&nSpawnY,pCreate->pGame,pRoom,nAllocFlags,pCreate->nAnimMode,pCreate->nUnitGUID);
+    D2UnitStrc* pMonster=SUNIT_AllocUnitData(1,pCreate->nMonsterId,nSpawnX,nSpawnY,pCreate->pGame,pRoom,nAllocFlags,pCreate->nAnimMode,pCreate->nUnitGUID);
     if(pMonster)
     {
         int bNeverCount=nFlags&8;

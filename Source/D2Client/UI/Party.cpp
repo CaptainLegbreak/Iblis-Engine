@@ -381,7 +381,7 @@ void __cdecl PARTY_DrawPlayerName()
     D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
     if (!pPlayer)
         return;
-    const char* szName = sub_0047A210(pPlayer);
+    const char* szName = ROSTER_GetUnitName(pPlayer);
     if (!szName)
         return;
     unsigned int nLen = sub_005262A0_Utf8CountChars(szName, strlen(szName)) + 1;
@@ -720,7 +720,7 @@ static void PARTY_SetRosterButtonState(D2StoredUnitRecordStrc* pEntry, D2PartyRo
     pFound->aSlots[nSlot].nState = nState;
 }
 
-void __stdcall sub_0049BDD0_OnRosterClick(SMSGHANDLER_PARAMS* pMsg)
+void __stdcall PARTY_OnRosterClick(SMSGHANDLER_PARAMS* pMsg)
 {
     int nX = sub_00468730();
     D2StoredUnitRecordStrc* pEntry = ROSTER_GetNextStoredUnit(0);
@@ -922,7 +922,7 @@ int __fastcall TEXT_GetCenteredStringX(unsigned short nStringIndex, int nCenterX
 int __fastcall ROSTER_IsMaleClass(D2StoredUnitRecordStrc* pEntry);                                                // 0x0047A670
 
 
-static void __stdcall sub_0049AF60_DrawButtonHint(unsigned short nString1, unsigned short nString2, int nCenterX, int nUnused, int nY2, int nY1, int nColor); // 0x0049AF60
+static void __stdcall PARTY_DrawButtonHint(unsigned short nString1, unsigned short nString2, int nCenterX, int nUnused, int nY2, int nY1, int nColor); // 0x0049AF60
 
 static void PARTY_DrawRosterTooltip(D2StoredUnitRecordStrc* pEntry); // 0x0049B030
 
@@ -952,7 +952,7 @@ static void __stdcall PARTY_DrawTextFrame(unsigned short nAltString, unsigned sh
         AUTOMAP_DrawFramedBox(gnPanelOffsetX - nAltWidth / 2 + nX - 5, nY - gnPanelOffsetY, nAltWidth + 0xA, nHeight, gnBoxColor, 2);
 }
 
-static void __stdcall sub_0049AF60_DrawButtonHint(unsigned short nString1, unsigned short nString2, int nCenterX, int nUnused, int nY2, int nY1, int nColor)
+static void __stdcall PARTY_DrawButtonHint(unsigned short nString1, unsigned short nString2, int nCenterX, int nUnused, int nY2, int nY1, int nColor)
 {
     if (!nString2)
     {
@@ -1087,9 +1087,9 @@ void __cdecl PARTY_DrawRosterButtonHints()
                                     return;
                                 }
                                 if (ROSTER_TestHostileFlag(pEntry))
-                                    sub_0049AF60_DrawButtonHint(0x100C, 0x100D, 0x6E, 0, 0x41, 0x32, 0);
+                                    PARTY_DrawButtonHint(0x100C, 0x100D, 0x6E, 0, 0x41, 0x32, 0);
                                 else
-                                    sub_0049AF60_DrawButtonHint(0x100A, 0x100B, 0x6E, 0, 0x41, 0x32, 0);
+                                    PARTY_DrawButtonHint(0x100A, 0x100B, 0x6E, 0, 0x41, 0x32, 0);
                                 return;
                             }
                             PARTY_DrawTextFrame(0x101B, 0x101A, 0xA0, 1);
