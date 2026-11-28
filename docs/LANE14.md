@@ -95,6 +95,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
+- 2026-11-28 14:19 PT: **PR #32, 6b sync to Codex ce3529a (#517).** 530/530 compile, 58 warnings; 814 unresolved (819), 390 defined twice (396), 2,211 aliases, 117 interface refusals (2 new for lane 12: Cursor.cpp TEXTURE_CelDraw 0x004F6480 int vs void; Unknown_004370B0.cpp MAINMENUS_SetGatewayFlag 0x0042E6B0 __fastcall vs __cdecl).
 - 2026-11-28 14:00 PT: **PR #31, lane14/architecture (docs only).** The user's design decisions recorded in docs/ARCHITECTURE.md (vanilla as data over a behaviour library, registries after parity, one 25 Hz clock with per-animation rates, Lua determinism, versioned C mod interface, content lock, foundation F1-F10, the Darkening's asset policy); ROADMAP.md gets the gates G1-G3 with what is left. #29 and #30 merged (drop those lines). Codex is at #517: 6b sync next.
 ## Claimed
 
