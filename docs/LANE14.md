@@ -95,7 +95,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-28 14:19 PT: **PR #32, 6b sync to Codex ce3529a (#517).** 530/530 compile, 58 warnings; 814 unresolved (819), 390 defined twice (396), 2,211 aliases, 117 interface refusals (2 new for lane 12: Cursor.cpp TEXTURE_CelDraw 0x004F6480 int vs void; Unknown_004370B0.cpp MAINMENUS_SetGatewayFlag 0x0042E6B0 __fastcall vs __cdecl).
+- 2026-11-28 15:03 PT: **PR #32, 6b sync, now to Codex 5ac5aaf (#518)** (first #517). 529/529 compile, 58 warnings; 807 unresolved (814 on #517), 390 defined twice, 2,205 aliases, 117 interface refusals (2 new on #517 for lane 12: Cursor.cpp TEXTURE_CelDraw 0x004F6480 int vs void; Unknown_004370B0.cpp MAINMENUS_SetGatewayFlag 0x0042E6B0 __fastcall vs __cdecl).
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
@@ -313,6 +313,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Status
 
+- 2026-11-28 15:03 PT: check-in. #32 brought up to Codex #518. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 14:19 PT: check-in. #31 merged (docs/ARCHITECTURE.md, the gates). Ready: #32 (sync to #517). Waiting: the user's d2exp.mpq (R2 data tables) and the coordinator's answer on the duplicate-copies proposal (R3). Codex main still #517.
 - 2026-11-28 13:17 PT: back on the engine (the user, 12:25 PT). Codex: closing note posted in Codex lanes/lane14.md; scaffolding-9 and -10 Ready there, nothing else in flight. 6b: PR #29 syncs to Codex b410b24 (#515): 819 unresolved (913), 396 duplicates, 2,675 aliases, 117 calling-interface refusals (1 new, for Codex lane 12). R1: the crt replay case runs every runtime function the game calls against the user's stock Game.exe; 4 differed (strncmp, _strnicmp, strtol/strtoul on negative overflow, printf float formats); engine replacements match the stock results; PR after the full build.
 - 2026-11-28 01:30 PT: 6b: PR #20 syncs to Codex 0fc52e3 (#502); codex_sync.py --game fills bytes new plan records need from the user's Game.exe (31 files; all 1,809 Game.exe-rendered records verbatim). 538/538 compile, 48 warnings; 2,807 aliases, 1,068 unresolved. Main work is on Codex (lanes/lane14.md on coord).
