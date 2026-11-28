@@ -8,28 +8,9 @@
 #include "D2ClientSound.h"
 #include "D2ClientTileLight.h"
 #include "D2GfxApi.h"
+#include "D2ClientView.h"
 
 
-
-struct D2TileLightEntryStrc
-{
-    int unk0x00[8];
-    D2TileLightNodeStrc* pList;
-};
-
-struct D2TileLightCtxStrc
-{
-    int unk0x00;
-    int nX;
-    int nY;
-    int unk0x0C[6];
-    int f_24;
-    int f_28;
-    char unk0x2C[0xEAA8 - 0x2C];
-    D2TileLightEntryStrc* pEntries;
-    int unk0xEAAC;
-    unsigned int nSize;
-};
 
 extern D2LightOffsetsStrc gaLightOffsetsA[]; // 0x0072ABC8
 
@@ -41,7 +22,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(); // 0x00
 void __fastcall SCMD_ReadGridCell(int nX, int nY, unsigned char* pValue0, unsigned char* pValue1, unsigned char* pValue2, unsigned char* pValue3); // 0x00475AA0
 
 // 0x004DEDB0
-static D2LightOffsetsStrc* __stdcall sub_004DEDB0_GetLightOffsets(D2TileLibraryEntryStrc* pTile, unsigned int* pCount, int bAlternate)
+static D2LightOffsetsStrc* __stdcall WALL2_GetLightOffsets(D2TileLibraryEntryStrc* pTile, unsigned int* pCount, int bAlternate)
 {
     *pCount = gaLightSampleCounts[pTile->nLightDirection];
     if (bAlternate)
@@ -50,15 +31,15 @@ static D2LightOffsetsStrc* __stdcall sub_004DEDB0_GetLightOffsets(D2TileLibraryE
 }
 
 // 0x004DEDF0
-static void __stdcall sub_004DEDF0_UpdateTileLights(D2TileLightEntryStrc* pEntry, D2TileLightCtxStrc* pCtx)
+static void __stdcall WALL2_UpdateTileLights(D2ViewCellStrc* pEntry, D2ViewStrc* pCtx)
 {
-    if (!pEntry->pList)
+    if (!pEntry->pUpperList)
         return;
 
     const int nScreenPanels = UI_GetPanelSlideMode();
     const int bPerspective = sub_004F51D0_IsPerspective();
     const unsigned int nTick = GetTickCount();
-    for (D2TileLightNodeStrc* pNode = pEntry->pList; pNode; pNode = pNode->pNext)
+    for (D2TileLightNodeStrc* pNode = pEntry->pUpperList; pNode; pNode = pNode->pNext)
     {
         D2DrlgTileDataStrc* pTileData = pNode->pTileData;
         if ((pTileData->dwPopFlags & 4) && nTick >= pTileData->nPopTick)
@@ -74,7 +55,7 @@ static void __stdcall sub_004DEDF0_UpdateTileLights(D2TileLightEntryStrc* pEntry
             continue;
 
         unsigned int nCount;
-        D2LightOffsetsStrc* pOffsets = sub_004DEDB0_GetLightOffsets(pTileData->pTile, &nCount, pTileData->dwPopFlags & 1);
+        D2LightOffsetsStrc* pOffsets = WALL2_GetLightOffsets(pTileData->pTile, &nCount, pTileData->dwPopFlags & 1);
         D2GfxLightStrc tLight;
         for (unsigned int i = 0; i < nCount; ++i)
         {
@@ -97,8 +78,8 @@ static void __stdcall sub_004DEDF0_UpdateTileLights(D2TileLightEntryStrc* pEntry
         }
         else
         {
-            nX = pCtx->nX - pCtx->f_24 + pTileData->nWidth;
-            nY = pTileData->nHeight - pCtx->f_28 + pCtx->nY;
+            nX = pCtx->tViewRect.left - pCtx->nPosX + pTileData->nWidth;
+            nY = pTileData->nHeight - pCtx->nPosY + pCtx->tViewRect.top;
         }
 
         int bDrawn;
@@ -113,13 +94,13 @@ static void __stdcall sub_004DEDF0_UpdateTileLights(D2TileLightEntryStrc* pEntry
 }
 
 // 0x004DF480
-void __fastcall sub_004DF480_UpdateAllTileLights(D2TileLightCtxStrc* pCtx)
+void __fastcall sub_004DF480_UpdateAllTileLights(D2ViewStrc* pCtx)
 {
-    int nCount = pCtx->nSize * pCtx->nSize;
-    D2TileLightEntryStrc* pEntry = pCtx->pEntries;
+    int nCount = pCtx->tGrid.nSize * pCtx->tGrid.nSize;
+    D2ViewCellStrc* pEntry = pCtx->tGrid.pCells;
     while (nCount--)
     {
-        sub_004DEDF0_UpdateTileLights(pEntry, pCtx);
+        WALL2_UpdateTileLights(pEntry, pCtx);
         ++pEntry;
     }
 }

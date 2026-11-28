@@ -20,6 +20,7 @@
 #include "D2CommonApi2.h"
 #include "D2GfxApi.h"
 #include "D2WardenRC4.h"
+#include "D2ClientView.h"
 
 #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", sub_00408090(), line); exit(-1); }
 
@@ -44,29 +45,6 @@ struct D2UnitLightNodeStrc
     int nY;
     D2CellPosStrc* pPos;
     D2UnitLightNodeStrc* pNext;
-};
-
-struct D2TileLightEntryStrc
-{
-    int unk0x00[5];
-    D2TileLightNodeStrc* pFadeList;
-    D2UnitLightNodeStrc* pUnitList;
-    int unk0x1C;
-    D2TileLightNodeStrc* pList;
-};
-
-struct D2TileLightCtxStrc
-{
-    int unk0x00;
-    int nX;
-    int nY;
-    int unk0x0C[6];
-    int f_24;
-    int f_28;
-    char unk0x2C[0xEAA8 - 0x2C];
-    D2TileLightEntryStrc* pEntries;
-    int unk0xEAAC;
-    unsigned int nSize;
 };
 
 extern D2LightOffsetsStrc gaLightOffsetsA[]; // 0x0072ABC8
@@ -151,10 +129,10 @@ extern const unsigned char gaDirection4[4]; // 0x006DBA58
 
 D2UnitStrc* __fastcall MISSILE_CreateClientMissile(D2MissileStrc* pMissileParams); // 0x004CD540
 
-void __stdcall sub_006488A0_SetDirection(D2DynamicPathStrc* pPath, int nDirection); // 0x006488A0
+void __stdcall PATH_SetDirection(D2DynamicPathStrc* pPath, int nDirection); // 0x006488A0
 
 
-static D2LightOffsetsStrc* __stdcall sub_004DEDB0_GetLightOffsets(D2TileLibraryEntryStrc* pTile, unsigned int* pCount, int bAlternate)
+static D2LightOffsetsStrc* __stdcall WALL2_GetLightOffsets(D2TileLibraryEntryStrc* pTile, unsigned int* pCount, int bAlternate)
 {
     *pCount = gaLightSampleCounts[pTile->nLightDirection];
     if (bAlternate)
@@ -163,20 +141,20 @@ static D2LightOffsetsStrc* __stdcall sub_004DEDB0_GetLightOffsets(D2TileLibraryE
 }
 
 // 0x004DF1C0
-void __fastcall sub_004DF1C0_UpdateFadingTileLights(D2TileLightCtxStrc* pCtx)
+void __fastcall sub_004DF1C0_UpdateFadingTileLights(D2ViewStrc* pCtx)
 {
-    int nCount = pCtx->nSize * pCtx->nSize;
-    D2TileLightEntryStrc* pEntry = pCtx->pEntries;
+    int nCount = pCtx->tGrid.nSize * pCtx->tGrid.nSize;
+    D2ViewCellStrc* pEntry = pCtx->tGrid.pCells;
     while (nCount--)
     {
-        if (pEntry->pFadeList)
+        if (pEntry->pWallList)
         {
             const int nScreenPanels = UI_GetPanelSlideMode();
             const int bPerspective = sub_004F51D0_IsPerspective();
             const int nLightDetail = DLIGHTMAP_GetRenderMode();
             const unsigned int nTick = GetTickCount();
             const int bFade = nLightDetail >= 4;
-            for (D2TileLightNodeStrc* pNode = pEntry->pFadeList; pNode; pNode = pNode->pNext)
+            for (D2TileLightNodeStrc* pNode = pEntry->pWallList; pNode; pNode = pNode->pNext)
             {
                 D2DrlgTileDataStrc* pTileData = pNode->pTileData;
                 D2_ASSERT(pTileData->nTileType != 15, 0xF9);
@@ -223,7 +201,7 @@ void __fastcall sub_004DF1C0_UpdateFadingTileLights(D2TileLightCtxStrc* pCtx)
                     continue;
 
                 unsigned int nLights;
-                D2LightOffsetsStrc* pOffsets = sub_004DEDB0_GetLightOffsets(pTileData->pTile, &nLights, pTileData->dwPopFlags & 1);
+                D2LightOffsetsStrc* pOffsets = WALL2_GetLightOffsets(pTileData->pTile, &nLights, pTileData->dwPopFlags & 1);
                 D2GfxLightStrc tLight;
                 for (unsigned int i = 0; i < nLights; ++i)
                 {
@@ -246,8 +224,8 @@ void __fastcall sub_004DF1C0_UpdateFadingTileLights(D2TileLightCtxStrc* pCtx)
                 }
                 else
                 {
-                    nX = pCtx->nX - pCtx->f_24 + pTileData->nWidth;
-                    nY = pTileData->nHeight - pCtx->f_28 + pCtx->nY;
+                    nX = pCtx->tViewRect.left - pCtx->nPosX + pTileData->nWidth;
+                    nY = pTileData->nHeight - pCtx->nPosY + pCtx->tViewRect.top;
                 }
 
                 int bDrawn;
@@ -418,7 +396,7 @@ static int CLT_Abs(int nValue)
 }
 
 // 0x004E1120
-int __fastcall sub_004E1120_SkillCreateTargetMissile(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+int __fastcall SKILLS_CltCreateTargetMissile(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
 {
     D2SkillsTxt* pSkillsTxt = SKILLS_GetSkillsTxtRecord_E1120(nSkillId);
     if (!pSkillsTxt)
@@ -494,7 +472,7 @@ int __fastcall sub_004E1120_SkillCreateTargetMissile(D2UnitStrc* pUnit, int nSki
     tMissile.nSkill = nSkillId;
     tMissile.nSkillLevel = nSkillLevel;
     tMissile.nMissile = nMissile;
-    sub_006488A0_SetDirection(pUnit->pDynamicPath, gaDirection4[gaDirection64To4[UNITS_GetDirectionToCoords(pUnit, nEndX, nEndY) & 0x3F] & 3]);
+    PATH_SetDirection(pUnit->pDynamicPath, gaDirection4[gaDirection64To4[UNITS_GetDirectionToCoords(pUnit, nEndX, nEndY) & 0x3F] & 3]);
     MISSILE_CreateClientMissile(&tMissile);
     return 1;
 }

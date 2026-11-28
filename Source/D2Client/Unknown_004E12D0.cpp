@@ -18,7 +18,7 @@ static inline unsigned int SEED_RollRandomNumber(D2SeedStrc* pSeed)
 }
 
 // 0x004E12D0
-int __fastcall sub_004E12D0_SkillClearTargetFlags(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+int __fastcall SKILLS_ClearTargetFlags(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
 {
     if (pUnit)
     {
@@ -28,7 +28,7 @@ int __fastcall sub_004E12D0_SkillClearTargetFlags(D2UnitStrc* pUnit, int nSkillI
 }
 
 // 0x004E1720
-int __fastcall sub_004E1720_SkillSetTargetFlags(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+int __fastcall SKILLS_SetTargetFlags(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
 {
     if (pUnit)
     {
@@ -38,7 +38,7 @@ int __fastcall sub_004E1720_SkillSetTargetFlags(D2UnitStrc* pUnit, int nSkillId,
 }
 
 // 0x004E1740
-int __fastcall sub_004E1740_SkillNeedTarget(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+int __fastcall SKILLS_NeedTarget(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
 {
     if (!CUNIT_GetPathTargetUnit(pUnit))
     {

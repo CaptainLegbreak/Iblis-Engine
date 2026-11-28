@@ -345,7 +345,7 @@ D2ActiveRoomStrc* __stdcall COLLISION_GetFreeCoordinates(D2ActiveRoomStrc* pRoom
 
 void __cdecl AUTOMAP_SkipAutomapReveal(); // 0x00459140
 
-void __fastcall sub_00472C20_PlayerMoved(int nArg); // 0x00472C20
+void __fastcall GFX_OnPlayerMoved(int nArg); // 0x00472C20
 
 int __stdcall D2Common_11020(D2UnitStrc* pUnit); // 0x00645630
 
@@ -361,8 +361,6 @@ int __fastcall sub_M210_EmitTest(D2UnitStrc* pPlayer, D2UnitStrc* pUnit);
 
 int __fastcall sub_M210_EmitUse(D2UnitStrc* pUnit);
 
-
-typedef int (__stdcall* D2FarProcFn)();
 
 
 
@@ -1915,13 +1913,13 @@ void __fastcall CUNIT_SyncFromServerUnit(D2UnitStrc* pUnit)
     pDst->dwClientCoordY = pSrc->dwClientCoordY;
     pDst->dwCurrentPointIdx = pSrc->dwCurrentPointIdx;
     pDst->dwPathPoints = pSrc->dwPathPoints;
-    pDst->unk0x38 = pSrc->unk0x38;
+    pDst->nStepCounter = pSrc->nStepCounter;
     pDst->tTargetCoord = pSrc->tTargetCoord;
     pDst->tPrevTargetCoord = pSrc->tPrevTargetCoord;
     pDst->tFinalTargetCoord = pSrc->tFinalTargetCoord;
     pDst->dwTargetType = pSrc->dwTargetType;
     pDst->dwTargetId = pSrc->dwTargetId;
-    pDst->unk0x67 = pSrc->unk0x67;
+    pDst->nSpeedParam = pSrc->nSpeedParam;
     pDst->dwSpeed = pSrc->dwSpeed;
     pDst->dwVelocity = pSrc->dwVelocity;
     pDst->nPreviousVelocity = pSrc->nPreviousVelocity;
@@ -2180,7 +2178,7 @@ void __fastcall CUNIT_SetUnitPosition(D2UnitStrc* pUnit, int nX, int nY, int bFl
     AUTOMAP_SkipAutomapReveal();
     if (pUnit == pPlayer)
     {
-        sub_00472C20_PlayerMoved(bFlag);
+        GFX_OnPlayerMoved(bFlag);
     }
     CUNIT_QueueIdleMove(pUnit);
 }

@@ -79,7 +79,7 @@ void __cdecl PARTY_DrawRosterHoverHints()
 {
     D2PartyRowStrc* pRow = gpRosterUnits;
     D2StoredUnitRecordStrc* pFirst = ROSTER_GetNextStoredUnit(0);
-    gnBoxColor = D2Win_10034_MixRGB(0, 0, 0);
+    gnBoxColor = PALETTE_FindPaletteIndex(0, 0, 0);
     if (ROSTER_GetEntryIndex(pFirst) != 0xFFFF)
     {
         const int nMouseX = sub_00468730();
@@ -150,7 +150,7 @@ void __cdecl PARTY_DrawRosterHoverHints()
 }
 
 // 0x0049AF60
-static void __stdcall sub_0049AF60_DrawButtonHint(unsigned short nString1, D2HintString2AndUnusedStrc tString2, int nCenterX, int nY1, int nY2, int nColor)
+static void __stdcall PARTY_DrawButtonHint(unsigned short nString1, D2HintString2AndUnusedStrc tString2, int nCenterX, int nY1, int nY2, int nColor)
 {
     const unsigned short nString2 = (unsigned short)tString2.nString2;
     if (!nString2)
@@ -246,7 +246,7 @@ void __cdecl PARTY_DrawRosterButtonHints()
     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(CUNIT_GetPlayerUnit());
     int bInTown = 0;
     D2StoredUnitRecordStrc* pEntry = ROSTER_GetNextStoredUnit(pFirst);
-    gnBoxColor = D2Win_10034_MixRGB(0, 0, 0);
+    gnBoxColor = PALETTE_FindPaletteIndex(0, 0, 0);
     if (pRoom && DUNGEON_IsRoomInTown(pRoom))
         bInTown = 1;
     while (pRow)
@@ -282,9 +282,9 @@ void __cdecl PARTY_DrawRosterButtonHints()
                                     return;
                                 }
                                 if (ROSTER_TestHostileFlag(pEntry))
-                                    { D2HintString2AndUnusedStrc tArg; tArg.nString2 = 0x100D; tArg.nUnused = 0; sub_0049AF60_DrawButtonHint(0x100C, tArg, 0x6E, 0x32, 0x41, 0); }
+                                    { D2HintString2AndUnusedStrc tArg; tArg.nString2 = 0x100D; tArg.nUnused = 0; PARTY_DrawButtonHint(0x100C, tArg, 0x6E, 0x32, 0x41, 0); }
                                 else
-                                    { D2HintString2AndUnusedStrc tArg; tArg.nString2 = 0x100B; tArg.nUnused = 0; sub_0049AF60_DrawButtonHint(0x100A, tArg, 0x6E, 0x32, 0x41, 0); }
+                                    { D2HintString2AndUnusedStrc tArg; tArg.nString2 = 0x100B; tArg.nUnused = 0; PARTY_DrawButtonHint(0x100A, tArg, 0x6E, 0x32, 0x41, 0); }
                                 return;
                             }
                             PARTY_DrawTextFrame(0x101B, 0x101A, 0xA0, 1);
@@ -449,7 +449,7 @@ static void PARTY_SetRosterButtonState(D2PartyRowStrc* pRow, int nSlot, D2Stored
 }
 
 // 0x0049BDD0
-void __stdcall sub_0049BDD0_OnRosterClick(SMSGHANDLER_PARAMS* pMsg)
+void __stdcall PARTY_OnRosterClick(SMSGHANDLER_PARAMS* pMsg)
 {
     int nX = sub_00468730();
     D2StoredUnitRecordStrc* pEntry = ROSTER_GetNextStoredUnit(0);

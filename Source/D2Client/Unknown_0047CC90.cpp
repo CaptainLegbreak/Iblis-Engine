@@ -62,22 +62,10 @@ extern D2MsgHandlerEntryStrc gaChatInputHandlers[]; // 0x00712FA8
 
 struct HKL__;
 
-typedef HIMC__* HIMC;
 
 
-
-
-extern "C" int __stdcall ImmReleaseContext(int hWnd, HIMC hImc); // 0x006B00B4
-
-extern "C" int __stdcall ImmGetOpenStatus(HIMC hImc); // 0x006B00BA
-
-extern "C" HIMC __stdcall ImmGetContext(int hWnd); // 0x006B00C6
-
-extern "C" unsigned long __stdcall ImmGetCandidateListCountA(HIMC hImc, unsigned long* pListCount); // 0x006B00D2
 
 extern "C" int __stdcall ImmIsIME(HKL__* hKl); // 0x006B00D8
-
-extern "C" int __stdcall ImmGetConversionStatus(HIMC hImc, unsigned long* pConversion, unsigned long* pSentence); // 0x006B00DE
 
 extern "C" __declspec(dllimport) HKL__* __stdcall GetKeyboardLayout(unsigned long idThread); // 0x006CC4C0
 
@@ -86,7 +74,7 @@ extern "C" __declspec(dllimport) HKL__* __stdcall GetKeyboardLayout(unsigned lon
 
 extern unsigned char gbChatInputOpen; // 0x007BB5E1
 
-void __fastcall sub_00451E10_RegisterHandlerTable(int hWnd, D2MsgHandlerEntryStrc* pTable, int nCount); // 0x00451E10
+void __fastcall AUTOMAP_UnregisterHandlerTable(int hWnd, D2MsgHandlerEntryStrc* pTable, int nCount); // 0x00451E10
 
 
 
@@ -145,7 +133,7 @@ struct D2MenuItemStrc
 
 
 
-int __cdecl sub_004DF980_IsSoundMode1Or2(); // 0x004DF980
+int __cdecl SOUNDINST_IsSoundMode1Or2(); // 0x004DF980
 
 void __fastcall VIEW_SetGamma(void* pArg); // 0x004776C0
 
@@ -323,7 +311,7 @@ void __fastcall ESCMENU_MusicVolumeOption(D2MenuItemStrc* pItem, int nArg)
 // 0x0047CE50
 void __fastcall ESCMENU_SoundModeOption(D2MenuItemStrc* pItem, int nArg)
 {
-    pItem->dwMoveCount = sub_004DF980_IsSoundMode1Or2();
+    pItem->dwMoveCount = SOUNDINST_IsSoundMode1Or2();
 }
 
 // 0x0047CE70
@@ -722,7 +710,7 @@ void __fastcall ESCMENU_3DSoundSelect(D2MenuItemStrc* pItem, SMSGHANDLER_PARAMS*
 // 0x0047CE60
 int __fastcall ESCMENU_Is3DBiasEnabled()
 {
-    return sub_004DF980_IsSoundMode1Or2();
+    return SOUNDINST_IsSoundMode1Or2();
 }
 
 // 0x0047CEB0
@@ -1148,7 +1136,7 @@ void __fastcall ESCMENU_LoadOptionCels(D2OptionHeaderStrc* pHeader, D2OptionEntr
             continue;
         if (pEntries[i].szCelName[0])
         {
-            sprintf(szPath, "%s\\UI\\%s\\%s", szDataLocal_006D41A8, szLang, pEntries[i].szCelName);
+            sprintf(szPath, "%s\\UI\\%s\\%s", gszDataLocal, szLang, pEntries[i].szCelName);
             pEntries[i].pCel = ARCHIVE_LoadClientCellFile(szPath, 0);
             if (pEntries[i].nKind == 1)
             {
@@ -1156,7 +1144,7 @@ void __fastcall ESCMENU_LoadOptionCels(D2OptionHeaderStrc* pHeader, D2OptionEntr
                 for (unsigned int j = 0; j < pEntries[i].nValues; ++j)
                 {
                     D2_ASSERT(pEntries[i].szValueCels[j][0], 0x501);
-                    sprintf(szPath, "%s\\UI\\%s\\%s", szDataLocal_006D41A8, szLang, pEntries[i].szValueCels[j]);
+                    sprintf(szPath, "%s\\UI\\%s\\%s", gszDataLocal, szLang, pEntries[i].szValueCels[j]);
                     pEntries[i].pValueCels[j] = ARCHIVE_LoadClientCellFile(szPath, 0);
                 }
             }

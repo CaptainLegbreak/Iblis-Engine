@@ -20,7 +20,7 @@ void __fastcall UI_DrawFrame(int nUnused);                                      
 D2CelFileStrc* __fastcall ARCHIVE_LoadClientCellFile(const char* szFile, int nType);                             // 0x004788B0
 void __fastcall GAME_SetClientState(int nState);                                                    // 0x0044C930
 void __fastcall SCMD_RegisterMsgHandlers(void* hWnd, D2MsgHandlerEntryStrc* pTable, unsigned int nCount); // 0x00451DB0
-void __fastcall sub_00451E10_RegisterHandlerTable(void* hWnd, D2MsgHandlerEntryStrc* pTable, int nCount);     // 0x00451E10
+void __fastcall AUTOMAP_UnregisterHandlerTable(void* hWnd, D2MsgHandlerEntryStrc* pTable, int nCount);     // 0x00451E10
 void __cdecl UI_FreeCels();                                                                       // 0x00460430
 
 extern D2MsgHandlerEntryStrc gaPopupHandlers[];                                                      // 0x00711D40
@@ -124,7 +124,7 @@ int __cdecl INV_IsPopupDismissed()
 }
 
 // 0x0045FDE0
-void __cdecl sub_0045FDE0_DrawLoadingScreen()
+void __cdecl UI_DrawLoadingScreen2()
 {
     if (WINDOW_GetState())
         return;
@@ -428,7 +428,7 @@ int __cdecl sub_00460500_RunPopup()
     GAME_SetClientState(1);
     SCMD_RegisterMsgHandlers(WINDOW_GetWindow(), gaPopupHandlers, 4);
     SCMD_RunMessageLoop(UI_DrawPopup);
-    sub_00451E10_RegisterHandlerTable(WINDOW_GetWindow(), gaPopupHandlers, 4);
+    AUTOMAP_UnregisterHandlerTable(WINDOW_GetWindow(), gaPopupHandlers, 4);
     GAME_SetClientState(0);
     UI_FreeCels();
     return 1;
@@ -446,7 +446,7 @@ int __cdecl sub_004605A0_RunPopup()
     GAME_SetClientState(1);
     SCMD_RegisterMsgHandlers(WINDOW_GetWindow(), gaPopupHandlers, 4);
     SCMD_RunMessageLoop(UI_DrawPopup);
-    sub_00451E10_RegisterHandlerTable(WINDOW_GetWindow(), gaPopupHandlers, 4);
+    AUTOMAP_UnregisterHandlerTable(WINDOW_GetWindow(), gaPopupHandlers, 4);
     GAME_SetClientState(0);
     UI_FreeCels();
     return 1;
@@ -479,7 +479,7 @@ int __cdecl sub_00460680_RunOkCancel()
     SCMD_RunMessageLoop(UI_PaintConfirmFrame);
     if (gbOkCancelCancelled)
         nResult = 0;
-    sub_00451E10_RegisterHandlerTable(WINDOW_GetWindow(), gaOkCancelHandlers, 4);
+    AUTOMAP_UnregisterHandlerTable(WINDOW_GetWindow(), gaOkCancelHandlers, 4);
     GAME_SetClientState(0);
     UI_FreeCels();
     return nResult;

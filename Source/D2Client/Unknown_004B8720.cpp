@@ -81,7 +81,7 @@ void __fastcall WINMAIN_SetExitApplication(int nValue); // 0x0044B880
 
 extern int gnTradePartnerUnitId; // 0x007C0E60
 
-extern "C" int gPacketState; // 0x007C0E7C
+extern "C" int gnTradeState; // 0x007C0E7C
 
 Unicode gwszTradePartnerName[16]; // 0x007C0E84
 
@@ -517,7 +517,7 @@ int __cdecl MONSTER_GetPrimaryTradeGold()
 extern "C" void __cdecl sub_004B90B0_SendState()
 {
     sub_00478600_SendPacket(0x4F, 7, 0, 0);
-    gPacketState = 3;
+    gnTradeState = 3;
 }
 
 // 0x004B90D0
