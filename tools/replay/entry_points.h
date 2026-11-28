@@ -5,6 +5,7 @@
 
 #include "../../Source/Include/D2Structs.h"
 #include "../../Source/Include/D2Primitives.h"
+#include "../../Source/Include/D2DataTbls.h"
 
 namespace replay
 {
@@ -24,7 +25,18 @@ namespace replay
     X(SFileOpenFileEx, 0x004192F0, int(__stdcall*)(void*, const char*, unsigned int, void**))                 \
     X(SFileGetFileSize, 0x00416370, int(__stdcall*)(void*, unsigned int*))                                    \
     X(SFileReadFile, 0x0041B050, int(__stdcall*)(void*, void*, int, int*, void*))                             \
-    X(SFileCloseFile, 0x004198D0, int(__stdcall*)(void*))
+    X(SFileCloseFile, 0x004198D0, int(__stdcall*)(void*))                                                     \
+    X(DATATBLS_LoadAllTxts, 0x00619300, void(__stdcall*)(void*, int, int))                                    \
+    X(FOG_SetLogPrefix, 0x00407960, void(__fastcall*)(const char*))                                           \
+    X(FOG_InitErrorMgr, 0x00408CE0, void(__fastcall*)(const char*, const char*, int))                         \
+    X(MAINMENUS_InitStorm, 0x00406870, void(__fastcall*)(int, int))                                           \
+    X(FOG_AsyncDataInitialize, 0x0040A390, void(__fastcall*)(int, int))                                       \
+    X(FOG_InitHuffman, 0x0040B0C0, void(__cdecl*)())                                                          \
+    X(STRTABLE_GetLanguage, 0x00525150, int(__cdecl*)())                                                      \
+    X(STRTABLE_LoadStringTables, 0x005259C0, int(__fastcall*)(D2PoolSystemStrc*, const char*, int))
+
+// The game's globals the cases read: their 1.14d addresses, for both runners.
+#define REPLAY_GLOBALS(X) X(sgtDataTables, 0x0096BC30, D2DataTablesStrc)
 
 template <class T> using Type = T;     // lets a function-pointer type be written before its name
 
@@ -33,6 +45,9 @@ struct Functions
 #define REPLAY_MEMBER(name, va, type) Type<type> name;
     REPLAY_FUNCTIONS(REPLAY_MEMBER)
 #undef REPLAY_MEMBER
+#define REPLAY_GLOBAL_MEMBER(name, va, type) type* name;
+    REPLAY_GLOBALS(REPLAY_GLOBAL_MEMBER)
+#undef REPLAY_GLOBAL_MEMBER
 };
 
 // The address of WinMain in 1.14d: the oracle's startup stops there (see Start).

@@ -29,6 +29,9 @@ bool replay::Bind(Functions* f, int argc, char** argv)
 #define REPLAY_BIND(name, va, type) f->name = (Type<type>)(gpBase + ((va) - oracle::kImageBase));
     REPLAY_FUNCTIONS(REPLAY_BIND)
 #undef REPLAY_BIND
+#define REPLAY_GLOBAL_BIND(name, va, type) f->name = (type*)(gpBase + ((va) - oracle::kImageBase));
+    REPLAY_GLOBALS(REPLAY_GLOBAL_BIND)
+#undef REPLAY_GLOBAL_BIND
 #define REPLAY_CRT_BIND(field, va, sym) gCrt.field = gpBase + ((va) - oracle::kImageBase);
     REPLAY_CRT(REPLAY_CRT_BIND)
 #undef REPLAY_CRT_BIND

@@ -20,12 +20,24 @@ int __stdcall SFileOpenFileEx(void* hMpq, const char* szFileName, unsigned int d
 int __stdcall SFileGetFileSize(void* hFile, unsigned int* pdwFileSizeHigh);
 int __stdcall SFileReadFile(void* hFile, void* pBuffer, int nToRead, int* pnRead, void* pOverlapped);
 int __stdcall SFileCloseFile(void* hFile);
+void __stdcall DATATBLS_LoadAllTxts(void* hArchive, int bLoadFiles, int extra);
+extern D2DataTablesStrc sgtDataTables;
+void __fastcall FOG_SetLogPrefix(const char* szLogPrefix);
+void __fastcall FOG_InitErrorMgr(const char* szProgramName, const char* szVersion, int bLogToFile);
+void __fastcall MAINMENUS_InitStorm(int nDirectFlags, int nValue);
+void __fastcall FOG_AsyncDataInitialize(int bEnable, int nUnused);
+void __cdecl FOG_InitHuffman();
+int __cdecl STRTABLE_GetLanguage();
+int __fastcall STRTABLE_LoadStringTables(D2PoolSystemStrc* pMemPool, const char* szLanguage, int bExpansion);
 
 bool replay::Bind(Functions* f, int, char**)
 {
 #define REPLAY_BIND(name, va, type) f->name = &::name;
     REPLAY_FUNCTIONS(REPLAY_BIND)
 #undef REPLAY_BIND
+#define REPLAY_GLOBAL_BIND(name, va, type) f->name = &::name;
+    REPLAY_GLOBALS(REPLAY_GLOBAL_BIND)
+#undef REPLAY_GLOBAL_BIND
     int i = 0;
 #define REPLAY_CRT_BIND(field, va, sym) gCrt.field = gReplayEngineCrt[i++];
     REPLAY_CRT(REPLAY_CRT_BIND)
