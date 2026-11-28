@@ -95,9 +95,10 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
+- 2026-11-28 13:28 PT: **PR #30, lane14/runtime-audit (R1).** crt replay case against the user's Game.exe: 131,174 lines, identical but for 10 the game never produces (`%hhd`, `%f` >= 1e17, the sticky underflow flag). Four functions differed and now match 2005 (Source/Runtime/: strncmp, _strnicmp, strtol/strtoul, printf float formats via the UCRT legacy options); tests/runtime2005_test.cpp passes. Replay runners fixed for Codex's renames (they had stopped building after #505). docs/RUNTIME.md. PR #29 (6b, sync to #515) also open.
 ## Claimed
 
-- 2026-11-28 13:17 PT: R1 (runtime audit, lane14/runtime-audit), then R2 (replay cases).
+- 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
 
 ## Findings
 
