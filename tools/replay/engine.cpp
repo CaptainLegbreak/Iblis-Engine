@@ -29,6 +29,13 @@ void __fastcall FOG_AsyncDataInitialize(int bEnable, int nUnused);
 void __cdecl FOG_InitHuffman();
 int __cdecl STRTABLE_GetLanguage();
 int __fastcall STRTABLE_LoadStringTables(D2PoolSystemStrc* pMemPool, const char* szLanguage, int bExpansion);
+D2DrlgActStrc* __stdcall DUNGEON_AllocAct(unsigned char nAct, unsigned int nInitSeed, int bClient, D2GameStrc* pGame,
+                                          unsigned char nDifficulty, D2PoolSystemStrc* pMemPool, int nTownLevelId,
+                                          void(__stdcall* pfAutoMap)(void*),
+                                          void(__stdcall* pfTownAutoMap)(int, int, int, int));
+void __stdcall DUNGEON_FreeAct(D2DrlgActStrc* ptAct);
+D2DrlgLevelStrc* __stdcall DRLG_GetLevel(D2DrlgStrc* pDrlg, int nLevelId);
+void __stdcall DRLG_InitLevel(D2DrlgLevelStrc* pLevel);
 
 bool replay::Bind(Functions* f, int, char**)
 {

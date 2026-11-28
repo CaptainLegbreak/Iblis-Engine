@@ -239,6 +239,53 @@ void CaseTables(const replay::Functions& f)
            t.nNpcTxtRecordCount, t.nDifficultyLevelsTxtRecordCount, t.nOverlayTxtRecordCount, t.nPetTypeTxtRecordCount);
 }
 
+// Level 3: map generation. For each difficulty, act and seed: the act allocated as the server allocates it
+// (DUNGEON_AllocAct, no client, no automap), every level of the act initialised (DRLG_GetLevel, DRLG_InitLevel), and
+// per level its type, position and size and each room's seed, position, size, type, flags and status, in the
+// game's own room order. Then the act is freed.
+void CaseDrlg(const replay::Functions& f)
+{
+    if (!Level2(f))
+        return;
+    f.DATATBLS_LoadAllTxts(0, 1, 0);
+    static const int kFirstLevel[6] = {1, 40, 75, 103, 109, 137};   // levels.txt: each act's first level id
+    static const unsigned int kSeeds[] = {1, 2, 3, 666, 0x12345678, 0x7FFFFFFF, 0xDEADBEEF, 1234567};
+    for (int nDifficulty = 0; nDifficulty < 3; ++nDifficulty)
+        for (int nAct = 0; nAct < 5; ++nAct)
+            for (unsigned int s = 0; s < sizeof(kSeeds) / sizeof(kSeeds[0]); ++s)
+            {
+                D2DrlgActStrc* pAct =
+                    f.DUNGEON_AllocAct((unsigned char)nAct, kSeeds[s], 0, 0, (unsigned char)nDifficulty, 0,
+                                       kFirstLevel[nAct], 0, 0);
+                printf("drlg diff %d act %d seed %08X act %s town %d\n", nDifficulty, nAct, kSeeds[s],
+                       pAct ? "allocated" : "null", pAct ? pAct->nTownId : -1);
+                if (!pAct)
+                    continue;
+                for (int nLevel = kFirstLevel[nAct]; nLevel < kFirstLevel[nAct + 1]; ++nLevel)
+                {
+                    D2DrlgLevelStrc* pLevel = f.DRLG_GetLevel(pAct->pDrlg, nLevel);
+                    if (!pLevel)
+                    {
+                        printf("drlg level %d none\n", nLevel);
+                        continue;
+                    }
+                    f.DRLG_InitLevel(pLevel);
+                    printf("drlg level %d type %d leveltype %d pos %d %d size %d %d rooms %d seed %08X %08X\n",
+                           pLevel->eLevelId, pLevel->nDrlgType, pLevel->nLevelType, pLevel->nPosX, pLevel->nPosY,
+                           pLevel->nWidth, pLevel->nHeight, pLevel->nRooms, pLevel->pSeed.nLowSeed,
+                           pLevel->pSeed.nHighSeed);
+                    int n = 0;
+                    for (D2DrlgRoomStrc* pRoom = pLevel->ptRoomFirst; pRoom; pRoom = pRoom->pDrlgRoomNext, ++n)
+                        printf("drlg level %d room %d seed %08X at %d %d size %d %d type %d flags %08X status %d\n",
+                               pLevel->eLevelId, n, pRoom->dwInitSeed, pRoom->pDrlgCoord.nPosX,
+                               pRoom->pDrlgCoord.nPosY, pRoom->pDrlgCoord.nWidth, pRoom->pDrlgCoord.nHeight,
+                               pRoom->nType, pRoom->dwFlags, pRoom->fRoomStatus);
+                }
+                fflush(stdout);
+                f.DUNGEON_FreeAct(pAct);
+            }
+}
+
 // Level 1: the C runtime functions the game calls (crt_case.cpp, docs/RUNTIME.md), with the game's runtime started.
 void CaseRuntime(const replay::Functions&)
 {
@@ -253,7 +300,7 @@ struct Case
 };
 
 const Case kCases[] = {{"rng", CaseRng, 0}, {"bitbuf", CaseBitBuffer, 0}, {"startup", CaseStartup, 1},
-                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}};
+                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}};
 
 replay::Functions gFunctions;
 const Case* gpCase;
@@ -275,7 +322,7 @@ int main(int argc, char** argv)
             gMpqs.push_back(argv[i + 1]);
     if (!szCase)
     {
-        fprintf(stderr, "usage: %s [--game PATH\\Game.exe] --case NAME   (cases: rng, bitbuf, startup, sfile [--mpq PATH ...], crt, tables [--mpq PATH ...])\n", argv[0]);
+        fprintf(stderr, "usage: %s [--game PATH\\Game.exe] --case NAME   (cases: rng, bitbuf, startup, sfile [--mpq PATH ...], crt, tables, drlg [--mpq PATH ...])\n", argv[0]);
         return 2;
     }
     if (!replay::Bind(&gFunctions, argc, argv))

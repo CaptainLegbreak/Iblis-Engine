@@ -6,6 +6,8 @@
 #include "../../Source/Include/D2Structs.h"
 #include "../../Source/Include/D2Primitives.h"
 #include "../../Source/Include/D2DataTbls.h"
+#include "../../Source/Include/D2Drlg.h"
+#include "../../Source/Include/D2DrlgRooms.h"
 
 namespace replay
 {
@@ -33,7 +35,13 @@ namespace replay
     X(FOG_AsyncDataInitialize, 0x0040A390, void(__fastcall*)(int, int))                                       \
     X(FOG_InitHuffman, 0x0040B0C0, void(__cdecl*)())                                                          \
     X(STRTABLE_GetLanguage, 0x00525150, int(__cdecl*)())                                                      \
-    X(STRTABLE_LoadStringTables, 0x005259C0, int(__fastcall*)(D2PoolSystemStrc*, const char*, int))
+    X(STRTABLE_LoadStringTables, 0x005259C0, int(__fastcall*)(D2PoolSystemStrc*, const char*, int))          \
+    X(DUNGEON_AllocAct, 0x006194A0,                                                                           \
+      D2DrlgActStrc*(__stdcall*)(unsigned char, unsigned int, int, D2GameStrc*, unsigned char, D2PoolSystemStrc*, \
+                                 int, void(__stdcall*)(void*), void(__stdcall*)(int, int, int, int)))         \
+    X(DUNGEON_FreeAct, 0x0061AFD0, void(__stdcall*)(D2DrlgActStrc*))                                          \
+    X(DRLG_GetLevel, 0x00642BB0, D2DrlgLevelStrc*(__stdcall*)(D2DrlgStrc*, int))                              \
+    X(DRLG_InitLevel, 0x006424A0, void(__stdcall*)(D2DrlgLevelStrc*))
 
 // The game's globals the cases read: their 1.14d addresses, for both runners.
 #define REPLAY_GLOBALS(X) X(sgtDataTables, 0x0096BC30, D2DataTablesStrc)
