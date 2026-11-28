@@ -105,7 +105,7 @@ D2QuestDataStrc* __fastcall QUESTS_GetQuestData(D2GameStrc* pGame, int nId); // 
 
 void* __fastcall FOG_AllocPool(D2PoolSystemStrc* pMemPool, int nSize, const char* szFile, int nLine, int n0); // 0x0040B430
 
-extern char gpAct1Q2NpcMessages[]; // 0x00736CE8
+extern D2NPCMessageTableStrc gpAct1Q2NpcMessages[6]; // 0x00736CE8
 
 void __fastcall ACT1Q2_Callback11_ScrollMessage(D2QuestDataStrc* pQuestData, D2QuestArgStrc* pQuestArg); // 0x00590980
 
@@ -667,3 +667,37 @@ extern "C" const char gszA1Q2SourceFile[48] = {
     111, 50, 92, 83, 111, 117, 114, 99, 101, 92, 68, 50, 71, 97, 109, 101,
     47, 81, 117, 101, 115, 116, 115, 47, 97, 49, 113, 50, 46, 99, 112, 112
 }; // 0x006E1B98
+
+extern "C" unsigned int gnAct1Quest2NpcIndices[6] = { 0xFFFFFFFF, 0, 1, 2, 3, 4 }; // 0x00737180
+
+extern D2NPCMessageTableStrc gpAct1Q2NpcMessages[6] = {
+    { { { 150, 0x51, 0, 1 } }, 1 },
+    { {
+    { 150, 0x52, 0, 2 },
+    { 155, 0x56, 0, 2 },
+    { 154, 0x53, 0, 2 },
+    { 148, 0x55, 0, 2 },
+    { 147, 0x54, 0, 2 }
+}, 5 },
+    { {
+    { 150, 0x57, 0, 2 },
+    { 155, 0x5B, 0, 2 },
+    { 154, 0x59, 0, 2 },
+    { 148, 0x58, 0, 2 },
+    { 147, 0x5A, 0, 2 }
+}, 5 },
+    { {
+    { 150, 0x5C },
+    { 155, 0x60, 0, 2 },
+    { 154, 0x5E, 0, 2 },
+    { 148, 0x5D, 0, 2 },
+    { 147, 0x5F, 0, 2 }
+}, 5 },
+    { {
+    { 155, 0x60, 0, 2 },
+    { 150, 0x5C, 0, 2 },
+    { 148, 0x5D, 0, 2 },
+    { 147, 0x5F, 0, 2 }
+}, 4 },
+    { { { -1, 0, 0, 2 } } }
+}; // 0x00736CE8

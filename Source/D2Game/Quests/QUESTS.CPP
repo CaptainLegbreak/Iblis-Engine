@@ -152,11 +152,6 @@ extern "C" const char gszEmptyAssertText; // 0x006CC837
 extern "C" __declspec(noreturn) void __cdecl exit(int nCode); // 0x00681E09
 
 
-struct D2NPCMessageTableStrc
-{
-    D2NPCMessageStrc pMessages[16];
-    int nMessages;
-};
 
 
 
@@ -569,7 +564,7 @@ void __fastcall QUESTS_DeleteItem(D2GameStrc* pGame, D2UnitStrc* pPlayer, int dw
 // 0x00543790
 void __fastcall QUESTS_InitScrollTextChain(D2QuestDataStrc* pQuest, D2TextHeaderStrc* pTextControl, int nNPCID, int nIndex)
 {
-    D2NPCMessageTableStrc* pTables = (D2NPCMessageTableStrc*)pQuest->pNPCMessages;
+    D2NPCMessageTableStrc* pTables = pQuest->pNPCMessages;
 
     for (int i = 0; i < pTables[nIndex].nMessages; ++i)
     {
@@ -1077,8 +1072,8 @@ void __fastcall QUESTS_StatusCyclerEx(D2GameStrc* game,D2UnitStrc* player,unsign
    if(pQuestInfo->pfStatusFilter(pQuestInfo,player,game->pQuestControl->pQuestFlags,flags,&state)==1)
     packet.nState=state;
   }
-  if(pQuestInfo->eFilter==1) packet.field_4=ACT1Q1_GetMonstersToBeKilled(pQuestInfo);
-  else if(pQuestInfo->eFilter==36) packet.field_4=ACT5Q2_GetBarbsToBeRescued(pQuestInfo);
+  if(pQuestInfo->eFilter==1) packet.nParam=ACT1Q1_GetMonstersToBeKilled(pQuestInfo);
+  else if(pQuestInfo->eFilter==36) packet.nParam=ACT5Q2_GetBarbsToBeRescued(pQuestInfo);
   SCMD_SendPacket0x5D(client,&packet);
  }
 }

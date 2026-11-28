@@ -60,7 +60,6 @@ set(IBLIS_D2Client_SOURCES
     Source/D2Client/ENGINE/Particle.cpp
     Source/D2Client/GAME/Game.cpp
     Source/D2Client/GAME/Game_0044B7B0.cpp
-    Source/D2Client/GAME/Game_0044D080.cpp
     Source/D2Client/GAME/Msg.cpp
     Source/D2Client/GAME/PalShift.cpp
     Source/D2Client/GAME/Record.cpp
@@ -187,7 +186,6 @@ set(IBLIS_D2Common_SOURCES
     Source/D2Common/DATATBLS/Arena.cpp
     Source/D2Common/DATATBLS/BeltTbls.cpp
     Source/D2Common/DATATBLS/DataTbls.cpp
-    Source/D2Common/DATATBLS/DataTbls_00613F80.cpp
     Source/D2Common/DATATBLS/FieldTbls.cpp
     Source/D2Common/DATATBLS/HoradricCube.cpp
     Source/D2Common/DATATBLS/InvTbls.cpp
@@ -389,14 +387,12 @@ set(IBLIS_D2Game_SOURCES
     Source/D2Game/UNIT/SUNITNPC.CPP
     Source/D2Game/UNIT/sunitproxy.cpp
     Source/D2Game/Unknown_00535E80.cpp
-    Source/D2Game/Unknown_0053EFC0.cpp
     Source/D2Game/Unknown_005415A0.cpp
     Source/D2Game/Unknown_0054DAC0.cpp
     Source/D2Game/Unknown_00555C90.cpp
     Source/D2Game/Unknown_0055B7E0.cpp
     Source/D2Game/Unknown_0056B180.cpp
     Source/D2Game/Unknown_00570420.cpp
-    Source/D2Game/Unknown_00573470.cpp
     Source/D2Game/Unknown_005947E0.cpp
     Source/D2Game/Unknown_00596BB0.cpp
     Source/D2Game/Unknown_0059F440.cpp
@@ -620,7 +616,6 @@ set_source_files_properties(
     Source/D2Client/ENGINE/GfxUtil.cpp
     Source/D2Client/ENGINE/Particle.cpp
     Source/D2Client/GAME/Game_0044B7B0.cpp
-    Source/D2Client/GAME/Game_0044D080.cpp
     Source/D2Client/GAME/Msg.cpp
     Source/D2Client/GAME/PalShift.cpp
     Source/D2Client/GAME/Record.cpp
@@ -786,6 +781,7 @@ set_source_files_properties(
     Source/D2Win/Src/D2WinFont.cpp
     Source/D2Win/Src/D2WinImage.cpp
     Source/D2Win/Src/D2WinList.cpp
+    Source/D2Win/Src/D2WinMain.cpp
     Source/D2Win/Src/D2WinPalette.cpp
     Source/D2Win/Src/D2WinPopup.cpp
     Source/D2Win/Src/D2WinProgressBar.cpp
@@ -920,14 +916,12 @@ set_source_files_properties(
     Source/D2Game/UNIT/SUNITNPC.CPP
     Source/D2Game/UNIT/sunitproxy.cpp
     Source/D2Game/Unknown_00535E80.cpp
-    Source/D2Game/Unknown_0053EFC0.cpp
     Source/D2Game/Unknown_005415A0.cpp
     Source/D2Game/Unknown_0054DAC0.cpp
     Source/D2Game/Unknown_00555C90.cpp
     Source/D2Game/Unknown_0055B7E0.cpp
     Source/D2Game/Unknown_0056B180.cpp
     Source/D2Game/Unknown_00570420.cpp
-    Source/D2Game/Unknown_00573470.cpp
     Source/D2Game/Unknown_005947E0.cpp
     Source/D2Game/Unknown_00596BB0.cpp
     Source/D2Game/Unknown_0059F440.cpp
@@ -983,7 +977,6 @@ set_source_files_properties(
     Source/D2Common/DATATBLS/Arena.cpp
     Source/D2Common/DATATBLS/BeltTbls.cpp
     Source/D2Common/DATATBLS/DataTbls.cpp
-    Source/D2Common/DATATBLS/DataTbls_00613F80.cpp
     Source/D2Common/DATATBLS/FieldTbls.cpp
     Source/D2Common/DATATBLS/HoradricCube.cpp
     Source/D2Common/DATATBLS/InvTbls.cpp
@@ -1179,11 +1172,6 @@ set_source_files_properties(
 set_source_files_properties(
     Source/D2BNClient/BNNews.cpp
     PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd;/Ob1")
-
-# /TP /Gy /O2 /Oy- /Ob1 /Gd /GS-
-set_source_files_properties(
-    Source/D2Win/Src/D2WinMain.cpp
-    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob1;/Gd;/GS-")
 
 # /TP /Gy /O2 /Oy /Ob2 /Gd /EHa
 set_source_files_properties(

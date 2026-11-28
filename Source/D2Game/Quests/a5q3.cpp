@@ -130,7 +130,7 @@ void __fastcall ACT5Q3_UpdateResistances(D2GameStrc* pGame, D2UnitStrc* pUnit, i
 
 void* __fastcall FOG_AllocPool(D2PoolSystemStrc* pMemPool, int nSize, const char* szFile, int nLine, int n0); // 0x0040B430
 
-extern char gpAct5Q3NpcMessages[]; // 0x00734320
+extern D2NPCMessageTableStrc gpAct5Q3NpcMessages[10]; // 0x00734320
 
 void __fastcall QUESTS_ResetPlayerGUIDCount(D2QuestGUIDStrc* pQuestGUID); // 0x00545300
 
@@ -1413,7 +1413,7 @@ void __fastcall ACT5Q3_Callback11_ScrollMessage(D2QuestDataStrc* pQuestData, D2Q
         packet.nQuestId = 33;
         D2ItemsTxt* pItemsTxt = DATATBLS_GetItemsTxtRecord(nItemClassId);
         if (pItemsTxt && pItemsTxt->wDropSound > 0)
-            packet.field_4 = pItemsTxt->wDropSound;
+            packet.nParam = pItemsTxt->wDropSound;
         SCMD_SendPacket0x5D(UnitGetClient(pQuestArg->pPlayer, "d:\\diablo2\\Diablo2\\Source\\D2Game/Quests/a5q3.cpp", 0x375), &packet);
         QUESTRECORD_SetQuestState(pQuestFlags, 37, 9);
         if (QUESTRECORD_GetQuestState(pQuestFlags, 37, 8))
@@ -1870,6 +1870,8 @@ extern "C" struct d2data_0073611C_t gdwBarbarianEliteQuestRewardCodes; // 0x0073
 extern "C" struct d2data_00736130_t gdwDruidEliteQuestRewardCodes; // 0x00736130
 extern "C" struct d2data_00736144_t gData_00736144; // 0x00736144
 
+extern unsigned int gnAct5Q3MessageIndices[7] = { 0xFFFFFFFF, 0, 1, 2, 3, 4, 5 }; // 0x00734304
+
 extern D2QuestRewardItemsStrc gNightmareRewards[7] = {
     { (unsigned int*)&gdwAmazonEliteQuestRewardCodes, 5 },
     { (unsigned int*)&gdwSorceressEliteQuestRewardCodes, 5 },
@@ -2046,3 +2048,50 @@ extern "C" struct d2data_00736144_t gData_00736144 = {
         0x39, 0x6C, 0x77, 0x20, 0x39, 0x74, 0x77, 0x20, 0x39, 0x71, 0x72, 0x20
     }
 }; // 0x00736144
+
+extern D2NPCMessageTableStrc gpAct5Q3NpcMessages[10] = {
+    { { { 513, 0x4E94 } }, 1 },
+    { {
+    { 511, 0x4E97, 0, 2 },
+    { 520, 0x4E96, 0, 2 },
+    { 513, 0x4E95, 0, 2 },
+    { 514, 0x4E98, 0, 2 },
+    { 515, 0x4E99, 0, 2 }
+}, 5 },
+    { {
+    { 511, 0x4E9C, 0, 2 },
+    { 520, 0x4E9B, 0, 2 },
+    { 513, 0x4E9A, 0, 2 },
+    { 514, 0x4E9D, 0, 2 },
+    { 515, 0x4E9E, 0, 2 }
+}, 5 },
+    { {
+    { 511, 0x4EA1, 0, 2 },
+    { 520, 0x4EA0, 0, 2 },
+    { 527, 0x4EA3 },
+    { 513, 0x4E9F },
+    { 515, 0x4EA2, 0, 2 }
+}, 5 },
+    { {
+    { 511, 0x4EA1, 0, 2 },
+    { 520, 0x4EA0, 0, 2 },
+    { 515, 0x4EA2, 0, 2 }
+}, 3 },
+    { {
+    { 511, 0x4EA6, 0, 2 },
+    { 520, 0x4EA5, 0, 2 },
+    { 512, 0x4EA8 },
+    { 513, 0x4EA4 },
+    { 515, 0x4EA7, 0, 2 }
+}, 5 },
+    { {
+    { 511, 0x4EA6, 0, 2 },
+    { 520, 0x4EA5, 0, 2 },
+    { 512, 0x4EA8, 0, 2 },
+    { 513, 0x4EA4, 0, 2 },
+    { 515, 0x4EA7, 0, 2 }
+}, 5 },
+    { { { -1, 0, 0, 2 } } },
+    { { { -1, 0, 0, 2 } } },
+    { { { -1, 0, 0, 2 } } }
+}; // 0x00734320
