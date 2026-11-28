@@ -97,6 +97,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Claimed
 
+- 2026-11-28 13:17 PT: R1 (runtime audit, lane14/runtime-audit), then R2 (replay cases).
 
 ## Findings
 
@@ -304,6 +305,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Status
 
+- 2026-11-28 13:17 PT: back on the engine (the user, 12:25 PT). Codex: closing note posted in Codex lanes/lane14.md; scaffolding-9 and -10 Ready there, nothing else in flight. 6b: PR #29 syncs to Codex b410b24 (#515): 819 unresolved (913), 396 duplicates, 2,675 aliases, 117 calling-interface refusals (1 new, for Codex lane 12). R1: the crt replay case runs every runtime function the game calls against the user's stock Game.exe; 4 differed (strncmp, _strnicmp, strtol/strtoul on negative overflow, printf float formats); engine replacements match the stock results; PR after the full build.
 - 2026-11-28 01:30 PT: 6b: PR #20 syncs to Codex 0fc52e3 (#502); codex_sync.py --game fills bytes new plan records need from the user's Game.exe (31 files; all 1,809 Game.exe-rendered records verbatim). 538/538 compile, 48 warnings; 2,807 aliases, 1,068 unresolved. Main work is on Codex (lanes/lane14.md on coord).
 - 2026-11-27 22:50 PT: board check. #17, #18 merged. Codex main moved to 16572ad (#499): 6b in PR #19. Clean;
   1,693/1,693 data records against Game.exe; 538/538 compile. Aliases 2,794 (23 dropped out, 10 new table
