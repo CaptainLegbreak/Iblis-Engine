@@ -102,6 +102,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Findings
 
+- 2026-11-28 13:35 PT: **R2 needs the user's d2exp.mpq.** Replay level 2 (lane14/replay-level2, wip on top of #30) runs the game's own start-up in the oracle through the string tables, then DATATBLS_LoadAllTxts. With the attached d2data.mpq, d2sfx.mpq and Patch_D2.mpq, 22 of the 84 txt tables have no .bin anywhere (arena, armtype, automap, belts, bodylocs, chartemplate, colors, composit, gamble, hiredesc, inventory, lowqualityitems, lvlwarp, monitempercent, objgroup, objmode, objtype, playerclass, plrmode, plrtype, qualityitems, storepage): 1.14d keeps them in d2exp.mpq, so the load stops at DataTbls.cpp's assert 2279. Act V's maps are in d2exp.mpq too. Every R2 case (maps, drops, combat, skill, save) needs the tables. **Request for the user, through the coordinator: attach d2exp.mpq from the same 1.14d install** (d2speech.mpq and the music/video archives aren't needed).
 - 2026-11-27 21:20 PT, for **Codex lane 11** (from the replay harness, PR #16): Storm's `GetCallerId`
   (Storm/SOURCE/SMEM.CPP) writes four globals no source defines: `gdwCallerId` 0x007768A8, `gdwCallerWord`
   0x007768AC, `gnCallerLine` 0x007768B0, `gszCallerFile` 0x007768B4 (BSS, unsourced in Codex's own link debt).
