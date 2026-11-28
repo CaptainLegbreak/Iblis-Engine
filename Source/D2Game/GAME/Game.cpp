@@ -411,10 +411,10 @@ struct D2GameDataTableStrc
     void sub_0052E5B0(D2GameStrc* pGame);
     void DeleteUnlock(D2GameStrc* pGame, int nLockHandle);                                                  // 0x0052E5D0
     D2GameStrc* Ptr(unsigned int nHashValue, const D2HashKeyNoneStrc* pKey);                                // 0x0052E650
-    D2GameStrc* sub_0052E6B0(unsigned int nHashValue);
+    D2GameStrc* Ptr(unsigned int nHashValue);
     unsigned int GenerateHandle(); // 0x0052E6D0
     int MonitorFullness(unsigned int nSlot);                                                                   // 0x00530600
-    D2GameStrc* sub_00530820_New(unsigned int nHashVal, HASHKEY_NONE* pKey, int nExtraBytes, int nFlags);
+    D2GameStrc* New(unsigned int nHashVal, HASHKEY_NONE* pKey, int nExtraBytes, int nFlags); // 0x00530820
     D2GameStrc* NewHandle(unsigned int* pHandle); // 0x005308C0
     D2GameStrc* NewLock(unsigned int* pHandle, int* pLockedHandle); // 0x005308F0
     D2GameStrc* Lock(unsigned int nHashValue, int* pLockHandle, int bForWriting);
@@ -459,7 +459,7 @@ struct D2StormHashTable0052E650Strc
     D2StormListArrayStrc m_slotlistarray;
     unsigned int m_slotmask;
 
-    char* sub_0052E650_Ptr(unsigned int nHashVal, int nKey);
+    char* Ptr(unsigned int nHashVal, int nKey); // 0x0052E650
 };
 
 
@@ -933,7 +933,7 @@ void __stdcall GAME_DefaultUnlockDatabaseCharacter(int nUnused1)
 }
 
 // 0x0052BEC0
-void __stdcall sub_0052BEC0_Nop(int nUnused1, int nUnused2)
+void __stdcall GAME_DefaultUnusedCallback24(int nUnused1, int nUnused2)
 {
 }
 
@@ -960,24 +960,24 @@ const char* __cdecl GAME_DefaultLoadComplete()
 }
 
 // 0x0052BF30
-void __stdcall sub_0052BF30_Nop(int nUnused1, int nUnused2)
+void __stdcall GAME_DefaultUnusedCallback40(int nUnused1, int nUnused2)
 {
 }
 
 // 0x0052BF50
-int __cdecl sub_0052BF50_Return0()
+int __cdecl GAME_DefaultUnusedCallback48()
 {
     return 0;
 }
 
 // 0x0052BF60
-int __cdecl sub_0052BF60_Return0()
+int __cdecl GAME_DefaultUnusedCallback4C()
 {
     return 0;
 }
 
 // 0x0052BF70
-int __cdecl sub_0052BF70_Return0()
+int __cdecl GAME_DefaultUnusedCallback50()
 {
     return 0;
 }
@@ -1763,9 +1763,8 @@ void __stdcall GAME_RemoveUntilableRooms(D2GameStrc* pGame)
 }
 
 // Out of line as in the original: it takes an argument in edi, a convention the compiler gives only a static whose callers are all in this object.
-// Kept noinline: GAME_UpdateProgress (0x0052D870) calls it out of line in the image; without it the compiler inlines it there.
 // 0x0052D310
-static __declspec(noinline) void GAME_DeleteInactiveItems(D2GameStrc* pGame)
+static void GAME_DeleteInactiveItems(D2GameStrc* pGame)
 {
     if (!(pGame->dwGameFrame % 1500))
     {
@@ -1960,7 +1959,7 @@ D2GameStrc* D2GameDataTableStrc::NewHandle(unsigned int* pHandle)
 {
     const unsigned int nHandle = GenerateHandle();
     *pHandle = nHandle;
-    return sub_00530820_New(nHandle, (HASHKEY_NONE*)&f_44, 0, 0);
+    return New(nHandle, (HASHKEY_NONE*)&f_44, 0, 0);
 }
 
 // 0x005308F0
@@ -1970,7 +1969,7 @@ D2GameStrc* D2GameDataTableStrc::NewLock(unsigned int* pHandle, int* pLockedHand
     *pLockedHandle = 1;
     const unsigned int nHandle = GenerateHandle();
     *pHandle = nHandle;
-    return sub_00530820_New(nHandle, (HASHKEY_NONE*)&f_44, 0, 0);
+    return New(nHandle, (HASHKEY_NONE*)&f_44, 0, 0);
 }
 
 // 0x0052F8B0
@@ -2092,7 +2091,7 @@ void __cdecl GAME_DefaultGetGameServerInfo()
 }
 
 // 0x0052BF40
-void __stdcall sub_0052BF40_Stub(int nUnused1, int nUnused2, int nUnused3, int nUnused4)
+void __stdcall GAME_DefaultUnusedCallback44(int nUnused1, int nUnused2, int nUnused3, int nUnused4)
 {
 }
 
@@ -2646,7 +2645,7 @@ D2Storm4168F0Strc::~D2Storm4168F0Strc()
 
 
 // 0x00530820
-D2GameStrc* D2GameDataTableStrc::sub_00530820_New(unsigned int nHashVal, HASHKEY_NONE* pKey, int nExtraBytes, int nFlags)
+D2GameStrc* D2GameDataTableStrc::New(unsigned int nHashVal, HASHKEY_NONE* pKey, int nExtraBytes, int nFlags)
 {
     unsigned int nSlot = nHashVal & m_hashmask;
     if (MonitorFullness(nSlot))
@@ -2988,7 +2987,7 @@ D2GameStrc* D2GameListStrc::DeleteNode(D2GameStrc* pGame)
 }
 
 // 0x0052E650
-char* D2StormHashTable0052E650Strc::sub_0052E650_Ptr(unsigned int nHashVal, int nKey)
+char* D2StormHashTable0052E650Strc::Ptr(unsigned int nHashVal, int nKey)
 {
     for (char* pNode = m_slotlistarray.m_data[nHashVal & m_slotmask].Head(); _ReadWriteBarrier(), (int)pNode > 0; pNode = m_slotlistarray.m_data[nHashVal & m_slotmask].RawNext(pNode))
     {
@@ -3001,7 +3000,7 @@ char* D2StormHashTable0052E650Strc::sub_0052E650_Ptr(unsigned int nHashVal, int 
 }
 
 // 0x0052E6B0
-D2GameStrc* D2GameDataTableStrc::sub_0052E6B0(unsigned int nHashValue)
+D2GameStrc* D2GameDataTableStrc::Ptr(unsigned int nHashValue)
 {
     return Ptr(nHashValue, &f_44);
 }
@@ -3423,7 +3422,7 @@ int __stdcall SrvCreateNewEmptyGame(char* szGameName, const char* szPassword, co
     D2GameDataTableStrc* pGameDataTbl = gpGameDataTbl;
     EnterCriticalSection(&pGameDataTbl->f_50);
     const unsigned int hGame = pGameDataTbl->GenerateHandle();
-    D2GameStrc* pGame = pGameDataTbl->sub_00530820_New(hGame, (HASHKEY_NONE*)&pGameDataTbl->f_44, 0, 0);
+    D2GameStrc* pGame = pGameDataTbl->New(hGame, (HASHKEY_NONE*)&pGameDataTbl->f_44, 0, 0);
     LeaveCriticalSection(&gpGameDataTbl->f_50);
 
     D2_ASSERT(pGame, 793);
@@ -3515,7 +3514,7 @@ void __fastcall sSrvSendGameInit(int nClientId, char* szGameName, unsigned char 
     D2GameDataTableStrc* pGameDataTbl = gpGameDataTbl;
     EnterCriticalSection(&pGameDataTbl->f_50);
     const unsigned int hGame = pGameDataTbl->GenerateHandle();
-    D2GameStrc* pGame = pGameDataTbl->sub_00530820_New(hGame, (HASHKEY_NONE*)&pGameDataTbl->f_44, 0, 0);
+    D2GameStrc* pGame = pGameDataTbl->New(hGame, (HASHKEY_NONE*)&pGameDataTbl->f_44, 0, 0);
     LeaveCriticalSection(&gpGameDataTbl->f_50);
 
     if (!pGame)
@@ -4377,18 +4376,18 @@ extern "C" struct d2data_00731018_t gtDefaultServerCallbackFunctions = {
     (const void*)(unsigned int)&NET_DefaultFindPlayerToken,
     (const void*)(unsigned int)&GAME_DefaultSaveDatabaseGuild,
     (const void*)(unsigned int)&GAME_DefaultUnlockDatabaseCharacter,
-    (const void*)(unsigned int)&sub_0052BEC0_Nop,
+    (const void*)(unsigned int)&GAME_DefaultUnusedCallback24,
     (const void*)(unsigned int)&NET_DefaultUpdateCharacterLadder,
     (const void*)(unsigned int)&GAME_DefaultUpdateGameInformation,
     (const void*)(unsigned int)&GAME_DefaultGetGameServerInfo,
     (const void*)(unsigned int)&GAME_DefaultGetValue,
     (const void*)(unsigned int)&GAME_DefaultRelockDatabaseCharacter,
     (const void*)(unsigned int)&GAME_DefaultLoadComplete,
-    (const void*)(unsigned int)&sub_0052BF30_Nop,
-    (const void*)(unsigned int)&sub_0052BF40_Stub,
-    (const void*)(unsigned int)&sub_0052BF50_Return0,
-    (const void*)(unsigned int)&sub_0052BF60_Return0,
-    (const void*)(unsigned int)&sub_0052BF70_Return0,
+    (const void*)(unsigned int)&GAME_DefaultUnusedCallback40,
+    (const void*)(unsigned int)&GAME_DefaultUnusedCallback44,
+    (const void*)(unsigned int)&GAME_DefaultUnusedCallback48,
+    (const void*)(unsigned int)&GAME_DefaultUnusedCallback4C,
+    (const void*)(unsigned int)&GAME_DefaultUnusedCallback50,
     (const void*)(unsigned int)&GAME_ZeroBlock8,
     (const void*)(unsigned int)&sub_0052BF90_GetData6E0550,
     (const void*)(unsigned int)&sub_0052BFA0_GetData6E0568,

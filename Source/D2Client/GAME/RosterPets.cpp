@@ -17,17 +17,10 @@
 #include "StormApi.h"
 #include "D2CommonApi2.h"
 #include "D2GfxApi.h"
+#include "D2ClientHireling.h"
 
 struct Unicode;
 
-struct D2DialogTimerStrc
-{
-    unsigned int dwTick;
-    char unk0x04[0x50];
-    unsigned int nVersion;
-    char unk0x58[8];
-    void (__cdecl* pfnCallback)();
-};
 
 extern "C" const char gszEmptyAssertText;                                                                   // 0x006CC837
 
@@ -99,23 +92,14 @@ static int gnInvMouseY;                                                         
 
 static int gbRedraw;                                                                               // 0x007C0280
 
-static D2DialogTimerStrc* gpTimer_007C0E54;                                                                 // 0x007C0E54
 
 
 struct D2RosterPetStrc;
 
 struct D2Packet81ArgsStrc;
 
-struct D2HirelingInfoStrc;
 
 
-struct D2HirelingInfoStrc
-{
-    unsigned short f_0;
-    unsigned short unk0x02;
-    int nSeed;
-    int unk0x08[2];
-};
 
 
 
@@ -232,7 +216,7 @@ void __fastcall ROSTERPETS_AssignMercEntry(int nKey, int nArg, int nType, int nV
     {
         D2HirelingInfoStrc tInfo;
         tInfo.nSeed = pArgs->nArg0C;
-        tInfo.f_0 = (unsigned short)pArgs->nArg10;
+        tInfo.wNameId = (unsigned short)pArgs->nArg10;
         D2UnitStrc* pUnit = CUNIT_FindClientUnit(nKey, 1);
         if (pUnit)
         {

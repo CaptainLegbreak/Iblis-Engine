@@ -30,6 +30,7 @@
 #include "StormApi2.h"
 #include "D2CommonApi3.h"
 #include "D2ClientApi.h"
+#include "D2ClientOverlay.h"
 
 struct D2PoolSystemStrc;
 struct D2UnitStrc;
@@ -66,8 +67,6 @@ struct D2PlayerDataStrc;
 
 struct D2GfxNodeTargetStrc;
 
-struct D2UnitOverlayStrc;
-
 struct D2GfxEntryStrc;
 
 struct D2HashedFileEntryStrc;
@@ -81,33 +80,6 @@ extern "C" const char gszEmptyAssertText; // 0x006CC837
 extern "C" __declspec(noreturn) void __cdecl exit(int nCode); // 0x00681E09
 
 extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize); // 0x00681EF0
-
-struct D2UnitOverlayStrc
-{
-    int nType;
-    int nOverlay;
-    int nCurrent;
-    int nNextOverlay;
-    int nNextState;
-    int nSpeed;
-    int nFrame;
-    int nFrames;
-    int nXOffset;
-    int nYOffset;
-    unsigned int dwDelay;
-    unsigned int dwStamp;
-    unsigned int dwDelayStart;
-    int bFront;
-    int nState;
-    int nActive;
-    union
-    {
-        D2GfxLightStrc* pLight;
-        void* pResource;
-    };
-    char unk0x44[0x60];
-    D2UnitOverlayStrc* pNext;
-};
 
 extern D2DataTablesStrc* sgptDataTables; // 0x00744304
 
@@ -244,8 +216,6 @@ extern void* gpSlotCells; // 0x007BC964
 extern void* gpWardenBuffer; // 0x007BC988
 
 extern unsigned int gnWardenBufferSize; // 0x007BC98C
-
-typedef unsigned long DWORD;
 
 extern "C" int __cdecl sprintf(char* szDest, const char* szFormat, ...); // 0x006823FD
 
@@ -820,8 +790,6 @@ extern int gnBaseWindAngleMin; // 0x007A89DC
 extern int gbWeatherSplash; // 0x007A8A14
 
 
-
-typedef int (__stdcall* D2CelDrawRetFn)(D2GfxDataStrc*, int, int, unsigned int, int, unsigned char*);
 
 static int gbLightningEnabled; // 0x007A8A08
 
@@ -3603,7 +3571,7 @@ int __fastcall GFX_DrawUnit(D2UnitStrc* pUnit, unsigned int dwColor, int nX, int
         }
 
         unsigned char* pPalette;
-        if (pMissilesTxtRecord->bAltPalette && GAME_GetColorFlag())
+        if (pMissilesTxtRecord->nLocalBlood && GAME_GetColorFlag())
         {
             pPalette = DLIGHTMAP_GetLocalBloodPalette();
         }

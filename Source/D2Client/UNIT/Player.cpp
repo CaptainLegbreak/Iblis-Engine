@@ -39,7 +39,6 @@ struct D2ItemStatCostTxt;
 struct D2PacketListStrc;
 
 
-struct D2MsgFilterStrc;
 
 struct D2PlayerDataStrc;
 
@@ -53,12 +52,6 @@ struct D2SkillsTxt;
 
 struct D2StringRefStrc;
 
-struct D2MsgFilterStrc
-{
-    unsigned int dwFlags;
-    D2UnitStrc* pUnit04;
-    D2UnitStrc* pUnit08;
-};
 
 extern D2DataTablesStrc* sgptDataTables; // 0x00744304
 
@@ -1960,9 +1953,9 @@ void __cdecl PLAYER_ClearCommandPending()
 }
 
 // 0x00462930
-int __fastcall PLAYER_FilterCommandMessage(D2MsgFilterStrc* pMsg)
+int __fastcall PLAYER_FilterCommandMessage(D2PlayerCmdStrc* pCmd)
 {
-    const unsigned int dwFlags = pMsg->dwFlags;
+    const unsigned int dwFlags = pCmd->dwFlags;
     if (dwFlags & 0x10)
     {
         gnFilterMsgState = 0;
@@ -1970,7 +1963,7 @@ int __fastcall PLAYER_FilterCommandMessage(D2MsgFilterStrc* pMsg)
     }
     if (dwFlags & 4)
     {
-        gnFilterMsgState = (pMsg->pUnit08 != 0) + 1;
+        gnFilterMsgState = (pCmd->pTarget != 0) + 1;
         return 1;
     }
     if (dwFlags & 8)
@@ -1979,9 +1972,9 @@ int __fastcall PLAYER_FilterCommandMessage(D2MsgFilterStrc* pMsg)
         {
             return 0;
         }
-        if (pMsg->pUnit08)
+        if (pCmd->pTarget)
         {
-            const int nType = pMsg->pUnit08->dwUnitType;
+            const int nType = pCmd->pTarget->dwUnitType;
             if (nType < 0)
             {
                 return 0;
@@ -1990,9 +1983,9 @@ int __fastcall PLAYER_FilterCommandMessage(D2MsgFilterStrc* pMsg)
             {
                 return 0;
             }
-            if (pMsg->pUnit04)
+            if (pCmd->pPlayer)
             {
-                const int nMode = pMsg->pUnit04->dwAnimMode;
+                const int nMode = pCmd->pPlayer->dwAnimMode;
                 if (nMode == 2 || nMode == 3 || nMode == 6)
                 {
                     return 0;

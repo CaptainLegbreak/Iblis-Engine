@@ -51,7 +51,7 @@ struct D2StatListStrc;
 struct D2StatStrc;
 struct D2StoredUnitRecordStrc;
 struct D2TextHeaderStrc;
-struct D2TileRectStrc;
+struct D2LvlWarpTxt;
 struct D2TokRecord;
 struct D2UIVarRecordStrc;
 struct D2UnitFindDataStrc;
@@ -102,7 +102,7 @@ D2SquelchListStrc* __cdecl sub_00611560_GetSquelchList(); // 0x00611560
 D2StatListStrc* __stdcall STATLIST_GetStatListFromUnitAndFlag(D2UnitStrc* pUnit, int nFlag); // 0x00625760
 D2StatListStrc* __stdcall STATLIST_GetStatListFromUnitStateOrFlag(D2UnitStrc* pUnit, int nState, int nFlag); // 0x00625790
 D2StoredUnitRecordStrc* __fastcall ROSTER_FindRosterUnitById(int nUnitId); // 0x00479BB0
-D2TileRectStrc* __stdcall DUNGEON_GetLvlWarpTxtRecordFromRoomAndUnit(D2ActiveRoomStrc* pRoom, D2UnitStrc* pUnit); // 0x00619620
+D2LvlWarpTxt* __stdcall DUNGEON_GetLvlWarpTxtRecordFromRoomAndUnit(D2ActiveRoomStrc* pRoom, D2UnitStrc* pUnit); // 0x00619620
 D2TokRecord* __stdcall DATATBLS_GetObjModeTypeTxtRecord(unsigned int nIndex, int bGetMode); // 0x0065B570
 D2TokRecord* __stdcall DATATBLS_GetPlrModeTypeTxtRecord(unsigned int nIndex, int bGetMode); // 0x0065B480
 D2UnitStrc* __fastcall CUNIT_AllocClientUnit(unsigned int nUnitId, int nClassId, int nX, int nY, int nUnitType, int nArg5); // 0x004661C0
@@ -220,7 +220,6 @@ extern const char gszDataGlobal_006D4118[]; // 0x006D4118
 extern const char gszEmptyString[]; // 0x006CC837
 extern const char gszFormatInt_006D57BC[]; // 0x006D57BC
 extern const char* gaszQuestCelNames[]; // 0x006DA2C8
-extern const int gaElemDamageColors[4]; // 0x006DBEE4
 extern const int gaHitRingX[18]; // 0x006DB540
 extern const int gaHitRingY[18]; // 0x006DB588
 extern const int gaRandomCurseSkills[]; // 0x006DA5DC
@@ -1244,6 +1243,7 @@ struct D2ClientSkillArgsStrc
     int nArg1;
     int nArg2;
     int nSkillLevel;
+    int unk0x14[2];
 };
 
 struct D2ClientTabStrc

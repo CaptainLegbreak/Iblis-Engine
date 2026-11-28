@@ -17,8 +17,10 @@
 #include "D2GfxTypes.h"
 
 #include "D2MultiTypes.h"
-#include "D2WinPopupLine.h"
+#include "D2WinPopup.h"
 #include "D2WinListData.h"
+#include "D2WinPalette.h"
+#include "D2WinRegister.h"
 #include "FogApi.h"
 #include "StormApi.h"
 #include "D2LangApi.h"
@@ -35,17 +37,11 @@ typedef long (__stdcall* WNDPROC)(void* hWnd, unsigned int uMsg, unsigned int wP
 
 struct D2CelFileStrc;
 
-struct Control;
-
 struct D2WinControlStrc;
 
 struct D2WinButtonStrc;
 
 struct D2GfxDataStrc;
-
-struct Point;
-
-struct Obj004FA490;
 
 extern "C" __declspec(noreturn) void __cdecl exit(int nCode); // 0x00681E09
 
@@ -128,17 +124,6 @@ int __stdcall WINDOW_IsFullScreen(); // 0x004F5A30
 
 int __stdcall WINDOW_CenterWindow(int nResolution); // 0x004F5BC0
 
-struct Point { int x, y; };
-
-typedef int (__fastcall* ControlFn)(Control*);
-
-struct Control {
-    char prefix[0x0C];
-    int x, y, width, height;
-    char callbacks[0x1C];
-    ControlFn shouldHandle;
-};
-
 typedef int (__stdcall* D2WinMsgHandler)(SMSGHANDLER_PARAMS* pMsg);
 
 typedef int (__fastcall* D2WinControlFn)(D2WinControlStrc* pControl);
@@ -159,8 +144,6 @@ int __fastcall SCROLLBAR_HandleMouseWheel(SMSGHANDLER_PARAMS* pMsg, D2WinScrollB
 
 int __stdcall POPUP_IsActive(); // 0x005085C0
 
-struct Obj004FA490 { unsigned int dwValue00; };
-
 tagRECT gtSavedWindowRect; // 0x007D5580
 
 D2CelFileStrc* gpBackgroundCellFile; // 0x007D55B0
@@ -179,8 +162,6 @@ struct D2WinTextBoxStrc;
 
 struct D2WinControlInitStrc;
 
-struct D2Palette256Strc;
-
 struct Unicode;
 
 struct D2WinTextBoxLineStrc;
@@ -196,8 +177,6 @@ struct D2WinAccountListDataStrc;
 struct D2WinAccountListStrc;
 
 struct D2WinPopUpLineStrc;
-
-struct D2WinPopUpStrc;
 
 enum D2ControlTypes
 {
@@ -216,10 +195,6 @@ enum D2ControlTypes
     D2WIN_IMAGE2 = 13,
 };
 
-struct D2Palette256Strc
-{
-    unsigned char data[0x100];
-};
 
 extern "C" __declspec(dllimport) int __stdcall PtInRect(const tagRECT* pRect, tagPOINT tPoint); // 0x006CC4B0
 
@@ -278,12 +253,6 @@ extern D2ArchiveHandleStrc* gpD2VideoMPQ; // 0x007D5614
 
 
 
-struct D2WinPopUpStrc
-{
-    D2WinControlStrc controlHeader;
-    int nLines;
-    D2WinPopUpLineStrc lines[8];
-};
 
 extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(); // 0x006CC260
 
@@ -349,12 +318,6 @@ unsigned char gabDarkBlendPalette[65536]; // 0x00831B68
 
 struct D2CompositeUnitStrc;
 
-struct D2WinCommandRegisterStrc
-{
-    int nType;
-    int nId;
-    void* pCallback;
-};
 
 
 int __fastcall D2Win_10177(unsigned char nAct);                                                             // 0x004FB480
@@ -1601,14 +1564,14 @@ void __stdcall D2Win_COMMANDS_ToggleMusic(SMSGHANDLER_PARAMS* pMsg)
 }
 
 // 0x004FA1B0
-static inline int CONTROL_IsPointInside(Control* control, const Point* point)
+static inline int CONTROL_IsPointInside(D2WinControlStrc* pControl, const tagPOINT* pPoint)
 {
-    if (control->shouldHandle)
-        return control->shouldHandle(control);
-    const int left = control->x;
-    const int bottom = control->y;
-    if (point->x >= left && point->y >= bottom - control->height
-        && point->x < left + control->width && point->y < bottom)
+    if (pControl->pfShouldMouseInputBeHandled)
+        return pControl->pfShouldMouseInputBeHandled(pControl);
+    const int nLeft = pControl->nImageX;
+    const int nBottom = pControl->nImageY;
+    if (pPoint->x >= nLeft && pPoint->y >= nBottom - pControl->nHeight
+        && pPoint->x < nLeft + pControl->nWidth && pPoint->y < nBottom)
         return 1;
     return 0;
 }
@@ -1663,7 +1626,7 @@ static D2WinControlStrc* __stdcall CONTROL_PickClosestToMouse(D2WinControlStrc* 
     return second;
 }
 
-int __stdcall emit_hit_test_004FA1B0(Control* control, const Point* point) { return CONTROL_IsPointInside(control, point); }
+int __stdcall emit_hit_test_004FA1B0(D2WinControlStrc* pControl, const tagPOINT* pPoint) { return CONTROL_IsPointInside(pControl, pPoint); }
 
 inline int CONTROL_IsInActiveList(void* pControl)
 {
@@ -1768,11 +1731,11 @@ int __stdcall D2Win_10033(D2WinControlStrc* pControlList, int bDimBehind)
 }
 
 // 0x004FA490
-extern "C" __declspec(dllexport) unsigned int __stdcall CONTROL_GetType(Obj004FA490* pObj) {
-    if (!pObj) {
+extern "C" __declspec(dllexport) unsigned int __stdcall CONTROL_GetType(D2WinControlStrc* pControl) {
+    if (!pControl) {
         return 0;
     }
-    return pObj->dwValue00;
+    return pControl->eType;
 }
 
 // 0x004FA4B0
@@ -2112,37 +2075,37 @@ extern "C" void __cdecl sub_004FA840(); // 0x004FA840
 extern "C" void __cdecl sub_004FA860(); // 0x004FA860
 
 extern D2WinCommandRegisterStrc gatCommandRegister[0x21] = {
-    { 0, 512, (void*)(unsigned int)&sub_004FA6B0 },
-    { 0, 160, (void*)(unsigned int)&D2Win_COMMANDS_NcMouseMove },
-    { 0, 675, (void*)(unsigned int)&D2Win_COMMANDS_MouseLeave },
-    { 0, 513, (void*)(unsigned int)&sub_004FA860 },
-    { 0, 514, (void*)(unsigned int)&sub_004FA860 },
-    { 0, 516, (void*)(unsigned int)&sub_004FA860 },
-    { 0, 517, (void*)(unsigned int)&sub_004FA860 },
-    { 0, 258, (void*)(unsigned int)&sub_004F9B60 },
-    { 3, 8, (void*)(unsigned int)&sub_004F9BF0 },
-    { 3, 37, (void*)(unsigned int)&sub_004F9BF0 },
-    { 3, 39, (void*)(unsigned int)&sub_004F9BF0 },
-    { 3, 36, (void*)(unsigned int)&sub_004F9BF0 },
-    { 3, 35, (void*)(unsigned int)&sub_004F9BF0 },
-    { 3, 46, (void*)(unsigned int)&sub_004F9BF0 },
-    { 3, 38, (void*)(unsigned int)&sub_004F9BF0 },
-    { 3, 40, (void*)(unsigned int)&sub_004F9BF0 },
-    { 3, 33, (void*)(unsigned int)&sub_004F9BF0 },
-    { 3, 34, (void*)(unsigned int)&sub_004F9BF0 },
-    { 3, 13, (void*)(unsigned int)&sub_004F9BF0 },
-    { 3, 82, (void*)(unsigned int)&sub_004F9BF0 },
-    { 3, 78, (void*)(unsigned int)&sub_004F9BF0 },
-    { 3, 72, (void*)(unsigned int)&sub_004F9BF0 },
-    { 3, 27, (void*)(unsigned int)&sub_004FA760 },
-    { 3, 9, (void*)(unsigned int)&sub_004F9BF0 },
-    { 3, 32, (void*)(unsigned int)&sub_004F9BF0 },
-    { 3, 17, (void*)(unsigned int)&sub_004F9C80 },
-    { 3, 112, (void*)(unsigned int)&sub_004F9BF0 },
-    { 3, 77, (void*)(unsigned int)&D2Win_COMMANDS_ToggleMusic },
-    { 0, 28, (void*)(unsigned int)&sub_004F9F20 },
-    { 0, 274, (void*)(unsigned int)&D2Win_COMMANDS_SysCommand },
-    { 2, 44, (void*)(unsigned int)&sub_004FA840 },
-    { 2, 17, (void*)(unsigned int)&sub_004F9CA0 },
-    { 0, 522, (void*)(unsigned int)&sub_004FA340 }
+    { 0, 512, (D2WinMsgHandler)&sub_004FA6B0 },
+    { 0, 160, (D2WinMsgHandler)&D2Win_COMMANDS_NcMouseMove },
+    { 0, 675, (D2WinMsgHandler)&D2Win_COMMANDS_MouseLeave },
+    { 0, 513, (D2WinMsgHandler)&sub_004FA860 },
+    { 0, 514, (D2WinMsgHandler)&sub_004FA860 },
+    { 0, 516, (D2WinMsgHandler)&sub_004FA860 },
+    { 0, 517, (D2WinMsgHandler)&sub_004FA860 },
+    { 0, 258, (D2WinMsgHandler)&sub_004F9B60 },
+    { 3, 8, (D2WinMsgHandler)&sub_004F9BF0 },
+    { 3, 37, (D2WinMsgHandler)&sub_004F9BF0 },
+    { 3, 39, (D2WinMsgHandler)&sub_004F9BF0 },
+    { 3, 36, (D2WinMsgHandler)&sub_004F9BF0 },
+    { 3, 35, (D2WinMsgHandler)&sub_004F9BF0 },
+    { 3, 46, (D2WinMsgHandler)&sub_004F9BF0 },
+    { 3, 38, (D2WinMsgHandler)&sub_004F9BF0 },
+    { 3, 40, (D2WinMsgHandler)&sub_004F9BF0 },
+    { 3, 33, (D2WinMsgHandler)&sub_004F9BF0 },
+    { 3, 34, (D2WinMsgHandler)&sub_004F9BF0 },
+    { 3, 13, (D2WinMsgHandler)&sub_004F9BF0 },
+    { 3, 82, (D2WinMsgHandler)&sub_004F9BF0 },
+    { 3, 78, (D2WinMsgHandler)&sub_004F9BF0 },
+    { 3, 72, (D2WinMsgHandler)&sub_004F9BF0 },
+    { 3, 27, (D2WinMsgHandler)&sub_004FA760 },
+    { 3, 9, (D2WinMsgHandler)&sub_004F9BF0 },
+    { 3, 32, (D2WinMsgHandler)&sub_004F9BF0 },
+    { 3, 17, (D2WinMsgHandler)&sub_004F9C80 },
+    { 3, 112, (D2WinMsgHandler)&sub_004F9BF0 },
+    { 3, 77, (D2WinMsgHandler)&D2Win_COMMANDS_ToggleMusic },
+    { 0, 28, (D2WinMsgHandler)&sub_004F9F20 },
+    { 0, 274, (D2WinMsgHandler)&D2Win_COMMANDS_SysCommand },
+    { 2, 44, (D2WinMsgHandler)&sub_004FA840 },
+    { 2, 17, (D2WinMsgHandler)&sub_004F9CA0 },
+    { 0, 522, (D2WinMsgHandler)&sub_004FA340 }
 }; // 0x0072DC48
