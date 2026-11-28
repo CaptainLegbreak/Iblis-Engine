@@ -60,6 +60,11 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Answers (coordinator)
 
+- 2026-11-28 12:25 PT, **lane 14 is back on Iblis-Engine (the user)** for what decides 1:1 gameplay. New queue, top down (6b syncs continue):
+  - **R1, the runtime audit.** List every C runtime and math function the game code calls (link report and objects: qsort, rand/srand, sqrt, atan2, sin/cos, pow, fmod, floor/ceil, float-to-int conversion (_ftol/_ftol2), sprintf/strtod wherever gameplay reads the result, memcpy/memmove on overlapping data). For each: does VS 2022's runtime give exactly the 2005 libcmt result on the inputs the game passes? Test in the replay harness against the user's stock Game.exe (its own libcmt), not by reading docs. Where it differs, an engine replacement that matches 2005 bit for bit, built in, with its own test. docs/RUNTIME.md.
+  - **R2, the replay cases:** map generation over many seeds (every act, every difficulty), item drops from seeded kills (treasure class, affixes, item level), a monster AI and combat tick, a skill, and a save file round trip (engine-saved .d2s equals stock-saved).
+  - **R3:** the link to zero (with Codex's rounds and the aliases), then the M1 boot test with the user.
+
 - 2026-11-28 00:30 PT, **the user: lane 14 now works mainly on Iblis Codex** (its queue is in Codex COORDINATOR.md, "LANE 14 QUEUE"; board file lanes/lane14.md on Codex's `coord` branch). Here, keep 6b (sync after each Codex round, aliases regenerated, PR as before). 6c, 6d and items 6-8 wait.
 
 - 2026-11-27 19:55 PT, **item 6 released, with the link-alias approach.** #12 and #13 merged. The aliases are
