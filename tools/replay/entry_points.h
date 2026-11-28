@@ -16,7 +16,7 @@ namespace replay
     X(BITMANIP_Initialize, 0x00410E40, void(__stdcall*)(D2BitBufferStrc*, unsigned char*, int))               \
     X(BITMANIP_GetSize, 0x00410E90, int(__stdcall*)(D2BitBufferStrc*))                                        \
     X(BITMANIP_Write, 0x00410EB0, void(__stdcall*)(D2BitBufferStrc*, int, int))                               \
-    X(sub_00410F60_ReadBits, 0x00410F60, unsigned int(__stdcall*)(D2BitBufferStrc*, int))                     \
+    X(BITMANIP_ReadBits, 0x00410F60, unsigned int(__stdcall*)(D2BitBufferStrc*, int))                     \
     X(BITMANIP_ReadSigned, 0x00411030, int(__stdcall*)(D2BitBufferStrc*, int))                                \
     X(BITMANIP_GoToNextByte, 0x00411070, void(__stdcall*)(D2BitBufferStrc*))                                  \
     X(FOG_ComputeChecksum, 0x00411130, int(__stdcall*)(unsigned char*, int))                                 \

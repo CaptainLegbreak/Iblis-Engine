@@ -55,14 +55,18 @@ each level of setup is one shared function on each side:
    link leaves at address 0. It passes once those have definitions.
 4. **`startup` (level 1, passing).** Game.exe's own C runtime started as at a stock start, then `rng` and
    `bitbuf` again: proves the level 1 setup.
-5. **`drlg` (level 3).** For each seed, each act and difficulty: allocate the act and its levels, initialise
+5. **`crt` (level 1, passing with the engine's runtime replacements).** Every C runtime function the game calls,
+   once through Game.exe's own 2005 libcmt and once through the engine's runtime, on the game's inputs and sweeps
+   around them (`tools/replay/crt_case.cpp`). docs/RUNTIME.md has the list, the results and what the engine does
+   where they differed.
+6. **`drlg` (level 3).** For each seed, each act and difficulty: allocate the act and its levels, initialise
    every level, and dump per level its id, size and position, its rooms (position, size, type, preset and file
    index) in a fixed order, and its exits. Map generation is where a wrong roll or a different
    evaluation order shows first.
-6. **`drops` (level 4).** A server game on a fixed seed, a monster of a given class killed by a player of a given
+7. **`drops` (level 4).** A server game on a fixed seed, a monster of a given class killed by a player of a given
    level and magic find: the item list (codes, qualities, affixes, sockets, the seeds of each item). Repeated
    for unique and champion monsters and for chests.
-7. **`save` (level 4).** Create a character of each class, run a fixed script (move, pick up, equip, level up),
+8. **`save` (level 4).** Create a character of each class, run a fixed script (move, pick up, equip, level up),
    save; compare the `.d2s` bytes, and load the stock save in the engine and save it again.
 
 The roadmap's M2 check (map generation, drops, combat, saves) is these four, plus combat (a seeded hit table)
@@ -113,6 +117,7 @@ Once the engine links as a whole, the runner links the engine's libraries instea
 ## State
 
 - `sfile`: the oracle side runs; the engine side waits for Storm's unsourced globals (see the case).
+- `crt`: identical but for 10 of 131,174 lines, none of them anything the game does (docs/RUNTIME.md).
 - `rng`, `bitbuf`, `startup`: identical between stock 1.14d and the engine (2,169, 1,993 and 4,163 lines; MSVC
   19.44 under wine, the user's 1.14d install).
 - Next: level 2 (Storm with the player's MPQs, D2Lang, the data tables), toward `drlg`. What the source says:
