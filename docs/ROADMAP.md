@@ -31,7 +31,7 @@ Storm and Battle.net networking) for SDL 3.
 | # | Milestone | Check |
 |---|---|---|
 | M0 | Self-contained source. The game's initialised data tables are ordinary C++ definitions in the source; the PKWARE compression routines get an open implementation; the program gets its own resources; the Codex build markers (`// build:`) are removed | A fresh clone contains every line of code and data the program needs: nothing is read from `Game.exe` |
-| M1 | The relinked exe: the source linked as an ordinary Windows program, with the stand-ins for the 8 unreconstructed functions and the globals the code reaches across fixed so they work on their own | On a clean 1.14d install, with the exe in place of `Game.exe`: menus, a new character of each class, Act 1, save and reload, a TCP/IP game against stock 1.14d |
+| M1 | The relinked exe: the source linked as an ordinary Windows program, every reference resolved to one definition with its calling interface agreeing, and the globals the code reaches across fixed so they work on their own (Iblis Codex reconstructs all 14,927 functions; no stand-ins remain) | On a clean 1.14d install, with the exe in place of `Game.exe`: menus, a new character of each class, Act 1, save and reload, a TCP/IP game against stock 1.14d |
 | M2 | Replay test harness, as DevilutionX does with recorded demos: fixed-seed replays checked against stock 1.14d | Map generation, item drops, combat and saves give identical results in the engine and in stock 1.14d |
 | M3 | SDL 3 platform layer: video, audio, input, files and MPQ access, timing, threads, sockets; settings in a config file instead of the registry | Same game with no DirectX or Win32 calls; original `.d2s` characters load and save; M2's replays pass |
 | M4 | Settings layer: resolutions and widescreen, automatic gold pickup, controller support, realm-only content offline. Every addition is an option that defaults to stock | With every option at its default, M2's replays pass; each option has its own test and an entry in `docs/DIFFERENCES.md` |
@@ -39,6 +39,21 @@ Storm and Battle.net networking) for SDL 3.
 | M6 | Crossroads, in place of Battle.net. A server list like Minecraft's: add a server by its address and it stays in your list, showing its name, status, ping and player count; join, edit or delete it. Joining a server opens its Battle.net-style lobby: chat, friends, and the list of game sessions to browse, create and join. Anyone can host a server, headless or from the game | Add, join and play on a server across Windows and Linux with no desyncs in a scripted session |
 | M7 | Linux, macOS, 64-bit and ARM builds | M2's replays pass on each; saves identical across platforms |
 | M8 | Releases | One download per platform with the engine alone. On first run it finds the player's own 1.14d MPQs, or says clearly which ones are missing. No Blizzard data is ever shipped |
+
+## Ready to build on
+
+Feature work (M3 onward) starts when the engine is a base that can be changed safely: it links, it runs, and the
+replays prove it plays like 1.14d. Three gates, in order; each lists what is left, measured on Codex #515 (2026-11-28).
+docs/ARCHITECTURE.md records the design those milestones follow.
+
+| Gate | Done when | Left |
+|---|---|---|
+| G1 Links | `Game.exe` links with no unresolved symbol, no duplicate definition, and no reference whose calling interface disagrees with its definition | 819 unresolved, 396 defined twice, 117 interface disagreements (docs/PORT_LINK.md). Fixed in Iblis Codex's rounds (unsourced data, declarations without an address, one declaration per function, the copies kept for call sites) and synced here; the link aliases cover the rest by themselves |
+| G2 Runs (M1) | M1's check, with the user on a clean 1.14d install | Waits on G1 |
+| G3 Plays like 1.14d (M2) | Every M2 replay case identical against stock 1.14d, with the golden outputs, desync hashes and game recordings of docs/ARCHITECTURE.md (F1-F3) | `rng`, `bitbuf`, `startup` and `crt` pass (docs/REPLAY.md, docs/RUNTIME.md). The data tables need the player's `d2exp.mpq`; then `drlg` (written), `drops`, combat, a skill and `save`. The engine side of each needs G1 |
+
+The 64-bit audit (docs/ARCHITECTURE.md, F7) and the audit of hard-coded limits are read-only and run alongside the
+gates.
 
 ## Engine milestones
 
