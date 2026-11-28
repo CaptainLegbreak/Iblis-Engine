@@ -2106,15 +2106,15 @@ void __fastcall PLRMODE_StartID_Death(D2GameStrc* pGame, D2UnitStrc* pDefender, 
 
 #define HOVER_EVENT 6
 
-extern "C" void __cdecl SKILLS_EventCallback_ActiveState(); // 0x0056D790
-extern "C" void __cdecl SKILLS_EventCallback_PeriodicSkillAura(); // 0x0056FCB0
-extern "C" void __cdecl SKILLS_EventCallback_ItemAura(); // 0x0056FE40
+void __fastcall SKILLS_EventCallback_ActiveState(D2GameStrc*, D2UnitStrc*, int, int); // 0x0056D790
+void __fastcall SKILLS_EventCallback_PeriodicSkillAura(D2GameStrc*, D2UnitStrc*, int, int); // 0x0056FCB0
+void __fastcall SKILLS_EventCallback_ItemAura(D2GameStrc*, D2UnitStrc*, int, int); // 0x0056FE40
 extern "C" void __cdecl sub_00580800(); // 0x00580800
 extern "C" void __cdecl sub_00580810(); // 0x00580810
 extern "C" void __cdecl sub_00580B70(); // 0x00580B70
 extern "C" void __cdecl sub_00580BE0(); // 0x00580BE0
 extern "C" void __cdecl sub_00581020(); // 0x00581020
-extern "C" void __cdecl PlayerTradeUpdate(); // 0x005689D0
+void __fastcall PlayerTradeUpdate(D2GameStrc*, D2UnitStrc*, int, int); // 0x005689D0
 extern "C" void __cdecl PLRMODE_StartID_Death(); // 0x00580EC0
 extern "C" void __cdecl PLRMODE_StartXY_WalkRunKnockback(); // 0x0057F1F0
 extern "C" void __cdecl sub_0057F070(); // 0x0057F070

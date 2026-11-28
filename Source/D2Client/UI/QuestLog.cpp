@@ -20,6 +20,7 @@
 #include "D2GfxApi.h"
 #include "D2CMPApi.h"
 #include "D2WinApi2.h"
+#include "D2Packets.h"
 
 extern "C" const char gszEmptyAssertText;                                                                   // 0x006CC837
 extern "C" __declspec(noreturn) void __cdecl exit(int nCode);                                               // 0x00681E09
@@ -94,15 +95,6 @@ void __cdecl INV_StopCinematic(); // 0x00483300
 
 
 
-
-struct D2PacketRecord6Strc
-{
-    unsigned char nHeader;
-    unsigned char nId;
-    unsigned char nFlags;
-    unsigned char nValue;
-    short nParam;
-};
 
 struct SMSGHANDLER_PARAMS;
 
@@ -1028,14 +1020,14 @@ void __fastcall QUESTLOG_ClearNihlathakFlag(D2UnitStrc* pUnit)
 }
 
 // 0x004A2CB0
-void __fastcall TEXT_HandleQuestEvent(int nArg, D2PacketRecord6Strc* pPacket)
+void __fastcall TEXT_HandleQuestEvent(int nArg, D2GSPacketSrv5D* pPacket)
 {
     if (pPacket)
     {
         unsigned char nFlags = pPacket->nFlags;
         if (nFlags & 1)
         {
-            switch (pPacket->nId)
+            switch (pPacket->nQuestId)
             {
             case 13:
                 GFX_LoadMonsterCofs(MONSTER_DURIEL, 1);
@@ -1064,7 +1056,7 @@ void __fastcall TEXT_HandleQuestEvent(int nArg, D2PacketRecord6Strc* pPacket)
 
         if (nFlags & 2)
         {
-            switch (pPacket->nId)
+            switch (pPacket->nQuestId)
             {
             case 23:
                 if (GAME_IsExpansion())
@@ -1100,7 +1092,7 @@ void __fastcall TEXT_HandleQuestEvent(int nArg, D2PacketRecord6Strc* pPacket)
 
         if (nFlags == 0x10)
         {
-            unsigned char nId = pPacket->nId;
+            unsigned char nId = pPacket->nQuestId;
             if (nId == 10)
             {
                 sub_004B9A00(2456, 0, 0, 0, 0);
@@ -1115,7 +1107,7 @@ void __fastcall TEXT_HandleQuestEvent(int nArg, D2PacketRecord6Strc* pPacket)
 
         if (nFlags & 0x20)
         {
-            unsigned char nId = pPacket->nId;
+            unsigned char nId = pPacket->nQuestId;
             if (nId == 32)
             {
                 gtQuestLog.nQuestParam = pPacket->nParam;
@@ -1146,11 +1138,11 @@ void __fastcall TEXT_HandleQuestEvent(int nArg, D2PacketRecord6Strc* pPacket)
 
                 if (gtQuestLog.nQuestAct != 5)
                 {
-                    gtQuestLog.abQuestStepsA[TEXT_FindQuestIndex(1)] = pPacket->nValue;
+                    gtQuestLog.abQuestStepsA[TEXT_FindQuestIndex(1)] = pPacket->nState;
                     return;
                 }
 
-                if (pPacket->nId == 23)
+                if (pPacket->nQuestId == 23)
                 {
                     short nDelay = pPacket->nParam;
                     sub_0046BFD0_StartTimer(nDelay < 1 ? 1 : nDelay);
@@ -1165,7 +1157,7 @@ refresh:
     {
         if (UI_SetUIVar(17, 0, 0) == 1)
         {
-            QUESTLOG_SelectQuestPage(pPacket->nId);
+            QUESTLOG_SelectQuestPage(pPacket->nQuestId);
             gtQuestLog.nState = 1;
         }
         return;
@@ -1173,10 +1165,10 @@ refresh:
 
     if (GAME_GetUIVarState(15))
     {
-        int nIndex = TEXT_FindQuestIndex(pPacket->nId);
+        int nIndex = TEXT_FindQuestIndex(pPacket->nQuestId);
         if (nIndex != -1)
         {
-            gtQuestLog.abQuestStepsA[nIndex] = pPacket->nValue;
+            gtQuestLog.abQuestStepsA[nIndex] = pPacket->nState;
             if (!gtQuestLog.bDescriptionOpen)
             {
                 D2QuestTableStrc* pEntry = &gaQuestTable[nIndex];

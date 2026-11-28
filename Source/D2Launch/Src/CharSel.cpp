@@ -1064,9 +1064,8 @@ void __cdecl CHARSEL_FreeCharEntry()
     }
 }
 
-// Kept noinline: CHARSEL_RefreshCharList (0x438560) calls this out of line in the image; without it the compiler inlines it there.
 // 0x004380B0
-__declspec(noinline) static unsigned int CHARSEL_GetDaysLeft(unsigned int nExpireTime)
+static unsigned int CHARSEL_GetDaysLeft(unsigned int nExpireTime)
 {
     long nNow;
     const unsigned int nTime = _time32(&nNow);
@@ -1295,7 +1294,8 @@ void __cdecl CHARSEL_RefreshCharList()
     }
     if(gpControl_00779DD0) sub_004FB6A0_ClearText(gpControl_00779DD0);
     if(gnLaunchMode==1 && gnBusy) return;
-    for(;entry;entry=entry->pNext,++index) {
+    while (entry)
+    {
         if(index>=gnTopRow && index<gnTopRow+gnVisibleRows) {
             int row=index-gnTopRow;
             sub_005052B0_SetAnimX(entry->pAnim,0x221);
@@ -1359,6 +1359,7 @@ void __cdecl CHARSEL_RefreshCharList()
 VISIBLE_END:
             y+=93;
         } else sub_00505360_SetAnimFlags(entry->pAnim,0);
+        entry=entry->pNext,++index;
     }
 }
 

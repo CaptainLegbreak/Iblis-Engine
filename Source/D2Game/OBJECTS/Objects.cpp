@@ -2523,63 +2523,63 @@ void __fastcall PLAYERSTATS_OnPlayerLeveledUp(void* pUnused, D2UnitStrc* pUnit, 
 
 extern "C" void __cdecl OBJECTS_SpawnPresetChest(); // 0x0054F180
 extern "C" void __cdecl sub_0054F370(); // 0x0054F370
-extern "C" void __cdecl OBJECTS_InitFunction04_TowerTome(); // 0x00595A00
-extern "C" void __cdecl OBJECTS_InitFunction09_InifussTree(); // 0x00593FC0
-extern "C" void __cdecl OBJECTS_InitFunction13_InvisibleObject(); // 0x00594020
-extern "C" void __cdecl OBJECTS_InitFunction17_Waypoint(); // 0x00547210
-extern "C" void __cdecl OBJECTS_InitFunction18_JerhynPosition(); // 0x005448B0
-extern "C" void __cdecl OBJECTS_InitFunction19_JerhynPositionEx(); // 0x005448E0
-extern "C" void __cdecl OBJECTS_InitFunction20_TaintedAltar(); // 0x00544910
-extern "C" void __cdecl OBJECTS_InitFunction21_HoradricOrifice(); // 0x0059DB50
-extern "C" void __cdecl OBJECTS_InitFunction23_LamEsenTomeStand(); // 0x00544E30
-extern "C" void __cdecl OBJECTS_InitFunction29_ArcaneSanctuaryPortal(); // 0x0059BA40
-extern "C" void __cdecl OBJECTS_InitFunction30_HaremBlocker(); // 0x0059B7D0
-extern "C" void __cdecl OBJECTS_InitFunction38_TyraelsDoor(); // 0x0059DAD0
-extern "C" void __cdecl OBJECTS_InitFunction39_GidbinnAltar(); // 0x005B9D40
-extern "C" void __cdecl OBJECTS_InitFunction41_SewerStairs(); // 0x005B8660
-extern "C" void __cdecl OBJECTS_InitFunction42_SewerLever(); // 0x005B86B0
-extern "C" void __cdecl OBJECTS_InitFunction43_DarkWanderer(); // 0x005BD1F0
-extern "C" void __cdecl OBJECTS_InitFunction44_HellGatePortal(); // 0x005BCBF0
-extern "C" void __cdecl OBJECTS_InitFunction45_MephistoBridge(); // 0x005BCB90
-extern "C" void __cdecl OBJECTS_InitFunction47_CountessChest(); // 0x00595A50
-extern "C" void __cdecl OBJECTS_InitFunction49_HratliStart(); // 0x005B70B0
-extern "C" void __cdecl OBJECTS_InitFunction50_HratliEnd(); // 0x005B7160
-extern "C" void __cdecl OBJECTS_InitFunction52_NatalyaStart(); // 0x005BCE80
-extern "C" void __cdecl OBJECTS_InitFunction53_StairsR(); // 0x005BBB70
+void __fastcall OBJECTS_InitFunction04_TowerTome(D2ObjInitFnStrc*); // 0x00595A00
+void __fastcall OBJECTS_InitFunction09_InifussTree(D2ObjInitFnStrc*); // 0x00593FC0
+void __fastcall OBJECTS_InitFunction13_InvisibleObject(D2ObjInitFnStrc*); // 0x00594020
+void __fastcall OBJECTS_InitFunction17_Waypoint(D2ObjInitFnStrc*); // 0x00547210
+void __fastcall OBJECTS_InitFunction18_JerhynPosition(D2ObjInitFnStrc*); // 0x005448B0
+void __fastcall OBJECTS_InitFunction19_JerhynPositionEx(D2ObjInitFnStrc*); // 0x005448E0
+void __fastcall OBJECTS_InitFunction20_TaintedAltar(D2ObjInitFnStrc*); // 0x00544910
+void __fastcall OBJECTS_InitFunction21_HoradricOrifice(D2ObjInitFnStrc*); // 0x0059DB50
+void __fastcall OBJECTS_InitFunction23_LamEsenTomeStand(D2ObjInitFnStrc*); // 0x00544E30
+void __fastcall OBJECTS_InitFunction29_ArcaneSanctuaryPortal(D2ObjInitFnStrc*); // 0x0059BA40
+void __fastcall OBJECTS_InitFunction30_HaremBlocker(D2ObjInitFnStrc*); // 0x0059B7D0
+void __fastcall OBJECTS_InitFunction38_TyraelsDoor(D2ObjInitFnStrc*); // 0x0059DAD0
+void __fastcall OBJECTS_InitFunction39_GidbinnAltar(D2ObjInitFnStrc*); // 0x005B9D40
+void __fastcall OBJECTS_InitFunction41_SewerStairs(D2ObjInitFnStrc*); // 0x005B8660
+void __fastcall OBJECTS_InitFunction42_SewerLever(D2ObjInitFnStrc*); // 0x005B86B0
+void __fastcall OBJECTS_InitFunction43_DarkWanderer(D2ObjInitFnStrc*); // 0x005BD1F0
+void __fastcall OBJECTS_InitFunction44_HellGatePortal(D2ObjInitFnStrc*); // 0x005BCBF0
+void __fastcall OBJECTS_InitFunction45_MephistoBridge(D2ObjInitFnStrc*); // 0x005BCB90
+void __fastcall OBJECTS_InitFunction47_CountessChest(D2ObjInitFnStrc*); // 0x00595A50
+void __fastcall OBJECTS_InitFunction49_HratliStart(D2ObjInitFnStrc*); // 0x005B70B0
+void __fastcall OBJECTS_InitFunction50_HratliEnd(D2ObjInitFnStrc*); // 0x005B7160
+void __fastcall OBJECTS_InitFunction52_NatalyaStart(D2ObjInitFnStrc*); // 0x005BCE80
+void __fastcall OBJECTS_InitFunction53_StairsR(D2ObjInitFnStrc*); // 0x005BBB70
 extern "C" void __cdecl OBJECTS_InitFunction54_CainStartPosition(); // 0x005940E0
-extern "C" void __cdecl OBJECTS_InitFunction55_DiabloStartPoint(); // 0x005B5590
-extern "C" void __cdecl OBJECTS_InitFunction60_CompellingOrb(); // 0x005BBBA0
-extern "C" void __cdecl OBJECTS_InitFunction61_CainPortal(); // 0x00594290
-extern "C" void __cdecl OBJECTS_InitFunction62_CagedWussie(); // 0x005886A0
-extern "C" void __cdecl OBJECTS_InitFunction63_AncientStatue3(); // 0x0058D150
-extern "C" void __cdecl OBJECTS_InitFunction64_AncientStatue1(); // 0x0058D190
-extern "C" void __cdecl OBJECTS_InitFunction65_AncientStatue2(); // 0x0058D110
-extern "C" void __cdecl OBJECTS_InitFunction67_DrehyaStartOutsideTown(); // 0x0058A5B0
-extern "C" void __cdecl OBJECTS_InitFunction68_NihlathakStartInTown(); // 0x0058A610
-extern "C" void __cdecl OBJECTS_InitFunction69_NihlathakStartOutsideTown(); // 0x0058A6C0
-extern "C" void __cdecl OBJECTS_InitFunction71_LarzukStandard(); // 0x00587840
-extern "C" void __cdecl OBJECTS_InitFunction72_AncientsAltar(); // 0x0058D240
-extern "C" void __cdecl OBJECTS_InitFunction73_AncientsDoor(); // 0x0058D280
-extern "C" void __cdecl OBJECTS_InitFunction74_FrozenAnya(); // 0x0058AA50
-extern "C" void __cdecl OBJECTS_InitFunction75_BaalsPortal(); // 0x0058E670
-extern "C" void __cdecl OBJECTS_InitFunction76_SummitDoor(); // 0x0058D640
-extern "C" void __cdecl OBJECTS_InitFunction77_LastPortal(); // 0x0058E710
-extern "C" void __cdecl OBJECTS_InitFunction78_LastLastPortal(); // 0x005B5840
-extern "C" void __cdecl OBJECTS_InitFunction79_Zoo(); // 0x0058E830
+void __fastcall OBJECTS_InitFunction55_DiabloStartPoint(D2ObjInitFnStrc*); // 0x005B5590
+void __fastcall OBJECTS_InitFunction60_CompellingOrb(D2ObjInitFnStrc*); // 0x005BBBA0
+void __fastcall OBJECTS_InitFunction61_CainPortal(D2ObjInitFnStrc*); // 0x00594290
+void __fastcall OBJECTS_InitFunction62_CagedWussie(D2ObjInitFnStrc*); // 0x005886A0
+void __fastcall OBJECTS_InitFunction63_AncientStatue3(D2ObjInitFnStrc*); // 0x0058D150
+void __fastcall OBJECTS_InitFunction64_AncientStatue1(D2ObjInitFnStrc*); // 0x0058D190
+void __fastcall OBJECTS_InitFunction65_AncientStatue2(D2ObjInitFnStrc*); // 0x0058D110
+void __fastcall OBJECTS_InitFunction67_DrehyaStartOutsideTown(D2ObjInitFnStrc*); // 0x0058A5B0
+void __fastcall OBJECTS_InitFunction68_NihlathakStartInTown(D2ObjInitFnStrc*); // 0x0058A610
+void __fastcall OBJECTS_InitFunction69_NihlathakStartOutsideTown(D2ObjInitFnStrc*); // 0x0058A6C0
+void __fastcall OBJECTS_InitFunction71_LarzukStandard(D2ObjInitFnStrc*); // 0x00587840
+void __fastcall OBJECTS_InitFunction72_AncientsAltar(D2ObjInitFnStrc*); // 0x0058D240
+void __fastcall OBJECTS_InitFunction73_AncientsDoor(D2ObjInitFnStrc*); // 0x0058D280
+void __fastcall OBJECTS_InitFunction74_FrozenAnya(D2ObjInitFnStrc*); // 0x0058AA50
+void __fastcall OBJECTS_InitFunction75_BaalsPortal(D2ObjInitFnStrc*); // 0x0058E670
+void __fastcall OBJECTS_InitFunction76_SummitDoor(D2ObjInitFnStrc*); // 0x0058D640
+void __fastcall OBJECTS_InitFunction77_LastPortal(D2ObjInitFnStrc*); // 0x0058E710
+void __fastcall OBJECTS_InitFunction78_LastLastPortal(D2ObjInitFnStrc*); // 0x005B5840
+void __fastcall OBJECTS_InitFunction79_Zoo(D2ObjInitFnStrc*); // 0x0058E830
 extern "C" void __cdecl OBJECTS_InitFunction_005500E0(); // 0x005500E0
-extern "C" void __cdecl OBJECTS_InitFunction15_MalusStand(); // 0x00544950
-extern "C" void __cdecl OBJECTS_InitFunction07_CainGibbet(); // 0x00544990
+void __fastcall OBJECTS_InitFunction15_MalusStand(D2ObjInitFnStrc*); // 0x00544950
+void __fastcall OBJECTS_InitFunction07_CainGibbet(D2ObjInitFnStrc*); // 0x00544990
 extern "C" void __cdecl sub_005506D0(); // 0x005506D0
-extern "C" void __cdecl OBJECTS_InitFunction70_Unused(); // 0x00587830
-extern "C" void __cdecl OBJECTS_InitFunction66_DrehyaStartInTown(); // 0x0058EAC0
+void __cdecl OBJECTS_InitFunction70_Unused(); // 0x00587830
+void __fastcall OBJECTS_InitFunction66_DrehyaStartInTown(D2ObjInitFnStrc*); // 0x0058EAC0
 extern "C" void __cdecl sub_005935E0(); // 0x005935E0
-extern "C" void __cdecl OBJECTS_InitFunction31_Unused(); // 0x00599EE0
-extern "C" void __cdecl OBJECTS_InitFunction33_Unused(); // 0x00599EF0
-extern "C" void __cdecl OBJECTS_InitFunction32_Unused(); // 0x00599F00
-extern "C" void __cdecl OBJECTS_InitFunction56_Unused(); // 0x005B5620
-extern "C" void __cdecl OBJECTS_InitFunction48_HellForge(); // 0x005B5A20
-extern "C" void __cdecl OBJECTS_InitFunction25_Gidbinn(); // 0x005B9AE0
-extern "C" void __cdecl OBJECTS_InitFunction37_Unused(); // 0x0059DA50
+void __fastcall OBJECTS_InitFunction31_Unused(D2ObjInitFnStrc*); // 0x00599EE0
+void __fastcall OBJECTS_InitFunction33_Unused(D2ObjInitFnStrc*); // 0x00599EF0
+void __fastcall OBJECTS_InitFunction32_Unused(D2ObjInitFnStrc*); // 0x00599F00
+void __cdecl OBJECTS_InitFunction56_Unused(); // 0x005B5620
+void __fastcall OBJECTS_InitFunction48_HellForge(D2ObjInitFnStrc*); // 0x005B5A20
+void __fastcall OBJECTS_InitFunction25_Gidbinn(D2ObjInitFnStrc*); // 0x005B9AE0
+void __fastcall OBJECTS_InitFunction37_Unused(D2ObjInitFnStrc*); // 0x0059DA50
 extern "C" void __cdecl sub_00550C20(); // 0x00550C20
 extern "C" void __cdecl sub_005516C0(); // 0x005516C0
 extern "C" void __cdecl sub_00551850(); // 0x00551850

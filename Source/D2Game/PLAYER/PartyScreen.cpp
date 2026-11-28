@@ -439,7 +439,7 @@ int __fastcall PARTYSCREEN_CommandHandler(D2GameStrc* pGame, D2UnitStrc* pUnit, 
 extern "C" void __cdecl PARTYSCREEN_InvitationCancelled(); // 0x005A5B30
 extern "C" void __cdecl PARTYSCREEN_PlayerLeftParty(); // 0x005A5D20
 extern "C" void __cdecl PARTYSCREEN_ReceivedInvitation(); // 0x005A5BE0
-extern "C" void __cdecl PARTYSCREEN_ToggleHostile(); // 0x005A5E50
+void __fastcall PARTYSCREEN_ToggleHostile(D2GameStrc*, D2UnitStrc*, D2UnitStrc*, int, int*); // 0x005A5E50
 extern "C" void __cdecl PARTYSCREEN_ToggleIgnore(); // 0x005A5840
 extern "C" void __cdecl PARTYSCREEN_ToggleLootability(); // 0x005A57B0
 extern "C" void __cdecl PARTYSCREEN_ToggleSquelch(); // 0x005A58A0

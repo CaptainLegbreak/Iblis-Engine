@@ -182,8 +182,7 @@ extern "C" D2ItemTypesTxt* __fastcall SUNIT_GetTableRow(int index); // 0x00555C9
 
 D2TCExShortStrc* __fastcall DATATBLS_NewTreasureClassEx(const char* szTreasureClass); // 0x00653F90
 
-// Kept noinline: DATATBLS_ParseTreasureClassItem (0x00654440) calls it four times out of line in the image, and inlining it here changes that caller.
-__declspec(noinline) D2TCExInfoStrc* __fastcall DATATBLS_AddTreasureClassInfo(D2TCExShortStrc* pTCExShort); // 0x00654080
+D2TCExInfoStrc* __fastcall DATATBLS_AddTreasureClassInfo(D2TCExShortStrc* pTCExShort); // 0x00654080
 
 void __fastcall DATATBLS_UpdateTreasureClassProbabilities(D2TCExShortStrc* pTCExShort, D2TCExInfoStrc* pTCExInfo, int nProbability, int bExpansion); // 0x006540C0
 
@@ -1576,26 +1575,8 @@ static int __stdcall DATATBLS_ParseTreasureClassItem(D2TCExRecordArgStrc tRecord
         return 0;
     }
 
-    char* szItem = szText;
-    if (*szItem == '"')
-    {
-        ++szItem;
-    }
-
-    for (char* szTmp = szItem; *szTmp; ++szTmp)
-    {
-        if (*szTmp == '"')
-        {
-            *szTmp = 0;
-        }
-    }
-
-    char* szNext = strchr(szItem, ',');
-    if (szNext)
-    {
-        *szNext = 0;
-        ++szNext;
-    }
+    char* szNext = DATATBLS_StripQuotes(szText);
+    char* szItem = DATATBLS_GetNextStringToken(&szNext, ',');
 
     if (strlen(szItem) <= 4)
     {
@@ -1879,13 +1860,6 @@ D2TCExShortStrc* __stdcall DATATBLS_GetTreasureClassExRecordFromIdAndLevel(unsig
 int __stdcall sub_00654E70_Return0(int a1, int a2)
 {
     return 0;
-}
-
-char* __stdcall sub_M116_Emit_006543C0(char* szText, char** ppOut)
-{
-    ppOut[0] = DATATBLS_StripQuotes(DATATBLS_GetNextStringToken(&szText, ','));
-    ppOut[1] = DATATBLS_GetNextStringToken(&szText, ',');
-    return szText;
 }
 
 // 0x00654E80

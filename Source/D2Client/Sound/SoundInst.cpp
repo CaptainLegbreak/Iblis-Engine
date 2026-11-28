@@ -190,9 +190,7 @@ int __fastcall SOUNDINST_HasSoundHandle(int nHandle)
 }
 
 // 0x004B9590
-// noinline: 0x004B95C0 calls this out of line in the original image (call 0x4B9590 at +0x29); without it the
-// compiler expands it into 0x004B95C0.
-__declspec(noinline) int __fastcall SOUNDINST_IsTypeOneSound(int nKey)
+int __fastcall SOUNDINST_IsTypeOneSound(int nKey)
 {
     if (nKey)
     {
@@ -213,7 +211,8 @@ int __fastcall SOUNDINST_IsHintPlaying(int nKey)
 {
     if (nKey)
     {
-        for (D2TimedHintNodeStrc* pNode = gpClientSoundList; pNode; pNode = pNode->pNext)
+        D2TimedHintNodeStrc* pNode = gpClientSoundList;
+        while (pNode)
         {
             D2TimedHintEntryStrc* pEntry = pNode->pEntry;
             if (pEntry->nKey == nKey)
@@ -226,6 +225,8 @@ int __fastcall SOUNDINST_IsHintPlaying(int nKey)
 
                 break;
             }
+
+            pNode = pNode->pNext;
         }
     }
 

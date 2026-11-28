@@ -36,7 +36,7 @@ int __stdcall CHARSEL_OnChangePasswordTick(SMSGHANDLER_PARAMS* pMsg); // 0x0043B
 extern "C" __declspec(dllimport) void __stdcall OutputDebugStringA(const char* szText);                     // 0x006CC200
 
 
-void __stdcall sub_004FA590_RunLoop(D2LaunchCallback pfnCallback);                                          // 0x004FA590
+void __stdcall D2Win_RunMessageLoop(D2LaunchCallback pfnCallback);                                          // 0x004FA590
 
 D2ComInterfaceStrc* __cdecl sub_00518C00();                                                           // 0x00518C00
 
@@ -486,7 +486,7 @@ int __cdecl sub_0043BF60_ConnectToBattleNet()
 
     gbBattleNetConnected = 0;
     MAINMENUS_CreateStatusScreen();
-    sub_004FA590_RunLoop(sub_004374F0_UpdateStatusWait);
+    D2Win_RunMessageLoop(sub_004374F0_UpdateStatusWait);
 
     if (gfCharSelCancelled)
     {
@@ -500,7 +500,7 @@ int __cdecl sub_0043BF60_ConnectToBattleNet()
     if (gpFuncTable->pfnGetPatchState() != 0x66)
     {
         MAINMENUS_ShowProgressScreen();
-        sub_004FA590_RunLoop(CHARSEL_OnDownloadTick);
+        D2Win_RunMessageLoop(CHARSEL_OnDownloadTick);
 
         if (!GAME_GetStopMainLoop() && gpFuncTable->pfnGetPatchState() == 0x65)
         {
@@ -574,7 +574,7 @@ int __fastcall CHARSEL_Connect(D2ConfigStrc* pRecord, int bFlag, int nMode)
     if (bFlag && !tStatus.nCode)
     {
         gpFuncTable->pfnCreateAccount(pRecord->szAccount, pRecord->szPassword);
-        sub_004FA590_RunLoop(CHARSEL_OnCreateAccountTick);
+        D2Win_RunMessageLoop(CHARSEL_OnCreateAccountTick);
         if (gfCharSelCancelled)
         {
             sub_0042F880_DestroyControls();
@@ -620,7 +620,7 @@ int __fastcall CHARSEL_Connect(D2ConfigStrc* pRecord, int bFlag, int nMode)
     else if (nMode && !tStatus.nCode)
     {
         gpFuncTable->pfnChangePassword(pRecord->szAccount, gszOldPassword, pRecord->szPassword);
-        sub_004FA590_RunLoop(CHARSEL_OnChangePasswordTick);
+        D2Win_RunMessageLoop(CHARSEL_OnChangePasswordTick);
         if (gfCharSelCancelled)
         {
             sub_0042F880_DestroyControls();
@@ -639,7 +639,7 @@ int __fastcall CHARSEL_Connect(D2ConfigStrc* pRecord, int bFlag, int nMode)
     {
         gpFuncTable->pfnLogon(pRecord->szAccount, pRecord->szPassword);
         memset(pRecord->szPassword, 0, 0x18);
-        sub_004FA590_RunLoop(CHARSEL_OnLogonTick);
+        D2Win_RunMessageLoop(CHARSEL_OnLogonTick);
         if (gfCharSelCancelled || MAINMENUS_GetDone())
         {
             sub_0042F880_DestroyControls();
@@ -659,7 +659,7 @@ int __fastcall CHARSEL_Connect(D2ConfigStrc* pRecord, int bFlag, int nMode)
     if (bConnected && gpFuncTable->pfnIsSetEmailRequested())
     {
         CHARSEL_CreateConnectScreen();
-        sub_004FA590_RunLoop(sub_00436E90_AlwaysOne);
+        D2Win_RunMessageLoop(sub_00436E90_AlwaysOne);
         sub_0042F880_DestroyControls();
         if (sub_00436EA0_IsCancelled())
         {

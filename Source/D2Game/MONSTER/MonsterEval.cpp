@@ -33,8 +33,6 @@ struct D2MonStatsTxt;
 struct D2MonsterDataStrc;
 
 
-struct StatValue;
-
 extern D2DataTablesStrc* sgptDataTables; // 0x00744304
 
 extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize); // 0x00681EF0
@@ -48,11 +46,6 @@ typedef void(__fastcall* MONUMODFUNC)(D2GameStrc* pGame, D2UnitStrc* pUnit, int 
 
 extern MONUMODFUNC gpfnSrvUModCallbacks[][6]; // 0x0073C0B8
 
-
-struct StatValue
-{
-    int value;
-};
 
 enum { RANGE_OVERRIDE = 0 };
 
@@ -229,9 +222,9 @@ void __fastcall MONSTERMODE_DistributeExperienceIfEligible(D2UnitStrc* pAttacker
 }
 
 // 0x005A5470
-unsigned short __fastcall MONSTERMODE_GetAttackResultFlags(Game* game,Unit* attacker,Unit* defender,StatValue stat,int ignoredRange)
+unsigned short __fastcall MONSTERMODE_GetAttackResultFlags(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pDefender, int nStatValue, int nUnusedRange)
 {
-    return SUNITDMG_GetResultFlags(game,attacker,defender,stat.value,RANGE_OVERRIDE);
+    return SUNITDMG_GetResultFlags(pGame, pAttacker, pDefender, nStatValue, RANGE_OVERRIDE);
 }
 
 // 0x005A5490

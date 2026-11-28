@@ -1,5 +1,6 @@
-// These six functions (0x0044E200 GAME_InitGameState, the Lng module functions 0x00451260-0x00451330 and
-// 0x00452130 GAME_InitColors) stay out of Game.cpp. This object's data starts with its own copy of the
+// These five functions (the Lng module functions 0x00451260-0x00451330 and 0x00452130 GAME_InitColors) stay out
+// of Game.cpp. (0x0044E200 GAME_InitGameState was here too; it writes one of Game.cpp's statics and names Game.cpp
+// in its allocation, so it is Game.cpp's.) This object's data starts with its own copy of the
 // language-name table (0x0070F728, the marker below), past the end of Game.cpp's data (0x0070F564), so the two are
 // separate objects. Joined into Game.cpp, the copy goes and its bytes have no source, and GAME_LoadAct (0x0044E100)
 // expands GAME_InitColors, which the image calls out of line.
@@ -71,13 +72,7 @@ int gnStateStackCount; // 0x007A044C
 
 
 
-extern int gbLeftButtonDown; // 0x007A0650
-
-extern int gbRightButtonDown; // 0x007A0654
-
 extern int gbClickHandled; // 0x007A0658
-
-int gbRightClickConsumed;                                                                                     // 0x007A0670
 
 extern int gbCinematicExit; // 0x007A0674
 
@@ -98,8 +93,6 @@ int gbRunKeyHeld; // 0x007A065C
 int gbAlwaysRun; // 0x007A0660
 
 extern int gbStandStillHeld; // 0x007A0664
-
-int gbLeftClickRepeating; // 0x007A066C
 
 struct D2AutomapRecordStrc;
 
@@ -178,7 +171,7 @@ extern int gbInitHandlersResult;                                                
 
 extern D2DataTablesStrc* sgptDataTables;                                                                    // 0x00744304
 
-extern char gaClientState_007A0480[0x80];                                                                   // 0x007A0480
+extern char gnClientState[0x80];                                                                   // 0x007A0480
 
 extern D2ClientCallbackFn gpfnClientCallback;                                                      // 0x007A0484
 
@@ -209,8 +202,6 @@ extern int gnSkillDelayUntil; // 0x007A04FC
 extern int gdwUnloadCompleteTick;                                                                              // 0x007A0524
 
 extern int gdwGameStartTick;                                                                              // 0x007A05F8
-
-extern int gbEndScreenDismissed;                                                                              // 0x007A0608
 
 unsigned char gnClientDifficulty;                                                                        // 0x007A060C
 
@@ -295,7 +286,7 @@ extern "C" void __stdcall TEXT_FreeTextHeader(Allocation* allocation); // 0x0066
 
 extern "C" Context* gContext; // 0x007A0634
 
-extern "C" unsigned char gDeferred; // 0x007A060E
+extern "C" unsigned char gbEnvironmentPending; // 0x007A060E
 
 extern "C" unsigned int gCleanupState;
 
@@ -381,51 +372,6 @@ int __cdecl GAME_GetLadderFlag(); // 0x0044DCA0
 
 
 
-// 0x0044E200
-void __cdecl GAME_InitGameState()
-{
-    gtLoadingTimer.dwStart = 0;
-    gtLoadingTimer.dwLength = 0;
-    gnCinematicPlayed = 0;
-    gnPlayCinematic = 0;
-    gbEndScreenDismissed = 0;
-    gbActUnloaded = 0;
-    gbStandStillHeld = 0;
-    memset(gaClientState_007A0480, 0, sizeof(gaClientState_007A0480));
-    FOG_CreateNewPoolSystem(&gpMemPool, "Client Pool System", 0x40000, 0x1000);
-    CUNIT_SetPlayerUnit(0);
-    GAME_ReadColorFlag();
-    if (!gpClientView)
-        gpClientView = VIEW_CreateView();
-    MINIPANEL_LoadResolution();
-    GAME_LoadLoadingScreen();
-    UI_DrawLoadingScreen(1);
-    if (gnGameType == 7 || gnGameType == 9 || gnGameType == 6 || gnGameType == 8)
-        MSG_UploadSaveFile(1);
-    sub_005173D3_SetRecordHandler(GAME_DestroyWindowAndGfx);
-    PALSHIFT_AllocPalShiftEntries();
-    D2CMP_LoadItemPalShifts();
-    SKILLS_InitGfxCaches(gpMemPool, 1);
-    gbLeavingGame = GAME_GetConnectFailed() != 0;
-    gdwUnloadCompleteTick = GetTickCount();
-    gdwGameStartTick = GetTickCount();
-    gpfnClientCallback = GAME_DrawGameView;
-    gnTickCounter = 0;
-    gnFrameCount = 0;
-    VIEW_SetViewPos(gpClientView, 0, 0);
-    PLAYER_SetPanelSlide(0);
-    gnSkillDelayUntil = 0;
-    CUNIT_ClearAiTargets();
-    sub_00473CE0_Nop();
-    VIEW_ResetLevelEffects();
-    gpAutomapRecord = (D2AutomapRecordStrc*)FOG_Alloc(8, ".\\GAME\\Game.cpp", 0x546, 0);
-    CUNIT_ClearUnitTables();
-    DLIGHTMAP_ClearLightGrid();
-    sub_00472320_InitWeather();
-    CHAT_ResetChatHistory();
-    gbCinematicExit = 0;
-    gbPositionalSound = 0;
-}
 
 
 
