@@ -733,7 +733,7 @@ int __fastcall SOUNDINST_PickNpcSound(D2UnitStrc* pUnit, int nType)
     }
 
     pSound->nLastSound = nSound;
-    pSound->nLastTick = sub_0044DB00_GetTickCounter();
+    pSound->nLastTick = GAME_GetTickCounter2();
     return nSound;
 }
 
