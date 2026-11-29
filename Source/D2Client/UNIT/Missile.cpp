@@ -261,7 +261,7 @@ void __fastcall MISSILE_SpawnFollowUp(D2UnitStrc* pUnit, int nArg1, int nArg2, i
 int __fastcall SKILLS_ScanFindUnit(D2UnitStrc* pUnit, int nX, int nY, int nRange, int nFlags, int nArg, int* pOut); // 0x004C5EB0
 
 
-void __fastcall MISSMODE_CatapultChargedBall_LightningTrailingJavelin_SubmissileInitFunc(D2UnitStrc* pMissile, int nUnused); // 0x004CCCC0
+void __fastcall MISSILE_InitChargedBoltSubmissile(D2UnitStrc* pMissile, int nUnused); // 0x004CCCC0
 
 extern const int gaCltHitRingOffsetY[8];                                                                 // 0x006DAF88
 
@@ -893,7 +893,7 @@ int __fastcall MISSILE_CltHitSpiral(D2UnitStrc* pMissile, D2UnitStrc* pHitUnit)
     tParams.nMissile = pMissilesTxtRecord->wHitSubMissile[0];
     tParams.nSkill = MISSILE_GetSkill(pMissile);
     tParams.nSkillLevel = MISSILE_GetLevel(pMissile);
-    tParams.pInitFunc = MISSMODE_CatapultChargedBall_LightningTrailingJavelin_SubmissileInitFunc;
+    tParams.pInitFunc = MISSILE_InitChargedBoltSubmissile;
     int nCount = (MISSILE_GetLevel(pMissile) - 1) * pMissilesTxtRecord->dwCltHitPar[1] + pMissilesTxtRecord->dwCltHitPar[0];
     if (nCount <= 0)
     {
@@ -7537,7 +7537,7 @@ int __fastcall MISSILE_CltHitFlagOwner(D2UnitStrc* pMissile, D2UnitStrc* pUnit)
 }
 
 // 0x004CCCC0
-void __fastcall MISSMODE_CatapultChargedBall_LightningTrailingJavelin_SubmissileInitFunc(D2UnitStrc* pMissile, int nUnused)
+void __fastcall MISSILE_InitChargedBoltSubmissile(D2UnitStrc* pMissile, int nUnused)
 {
     if (!pMissile)
         return;
@@ -7902,14 +7902,14 @@ extern const int gaHitRing64OffsetX[64] = {
     0, 2, 5, 8, 11, 14, 16, 19, 21, 23, 24, 26, 27, 28, 29, 29
 }; // 0x006DB240
 
-extern const int gaRingOffsetY_006DB340[64] = {
+extern const int gaRingOffsetY[64] = {
     0, 2, 5, 8, 11, 14, 16, 19, 21, 23, 24, 26, 27, 28, 29, 29,
     30, 29, 29, 28, 27, 26, 24, 23, 21, 19, 16, 14, 11, 8, 5, 2,
     0, -2, -5, -8, -11, -14, -16, -19, -21, -23, -24, -26, -27, -28, -29, -29,
     -30, -29, -29, -28, -27, -26, -24, -23, -21, -19, -16, -14, -11, -8, -5, -2
 }; // 0x006DB340
 
-extern const int gaRingOffsetX_006DB440[64] = {
+extern const int gaRingOffsetX[64] = {
     30, 29, 29, 28, 27, 26, 24, 23, 21, 19, 16, 14, 11, 8, 5, 2,
     0, -2, -5, -8, -11, -14, -16, -19, -21, -23, -24, -26, -27, -28, -29, -29,
     -30, -29, -29, -28, -27, -26, -24, -23, -21, -19, -16, -14, -11, -8, -5, -2,

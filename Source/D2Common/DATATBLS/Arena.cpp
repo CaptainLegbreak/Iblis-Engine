@@ -2,7 +2,6 @@
 #include "D2Records.h"
 #include "FogApi.h"
 #include "D2LanguageNames.h"
-#pragma function(memset)
 
 #define ARENA_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 

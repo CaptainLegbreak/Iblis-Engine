@@ -21,7 +21,6 @@
 
 struct Unicode;
 struct D2HintKeyListStrc;
-struct D2TimedHintNodeStrc;
 
 extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(); // 0x006CC260
 D2ClientDialogStrc* __fastcall DIALOG_CreateDialog(int nArg1, int nArg2, int (__cdecl* pfnArg8)(),
@@ -40,7 +39,6 @@ int __cdecl MONSTER_OnClose2(); // 0x004B8BA0
 
 
 unsigned int __cdecl DLIGHTMAP_GetSoundTick(); // 0x00481820
-extern D2TimedHintNodeStrc* gpClientSoundList; // 0x007C5458
 
 D2ClientDialogStrc* gpTradeRequestDialog; // 0x007C0E64
 

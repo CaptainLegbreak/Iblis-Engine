@@ -4576,7 +4576,7 @@ void __fastcall SKILLS_FixThrowWeaponClassCode(unsigned int* pWeaponClassCode, i
     }
 }
 
-extern "C" void __cdecl sub_00646C00(); // 0x00646C00
+int __fastcall SKILLS_CalcOtherSkillParamCallback(int nSkillId, int nParamId, int nUnused, void* pUserData); // 0x00646C00
 
 #pragma pack(push, 1)
 struct d2data_006EB3EC_t
@@ -4648,6 +4648,6 @@ extern const int gnShapeShiftedModeTable[20] = {
 
 extern const int gnShapeshiftMonModes[16] = { 0, 1, 2, 4, 7, 8, 9, 10, 13, 14, 15, 16, 17, 19, 18, 3 }; // 0x006EB308
 
-extern void* gpSkillsCalcFunctions[14] = { (void*)(unsigned int)&SKILLS_GetMinimum, (void*)0x2, (void*)(unsigned int)&SKILLS_GetMaximum, (void*)0x2, (void*)(unsigned int)&DUNGEON_SkillCalcGetRandomNumberInRange, (void*)0x2, (void*)(unsigned int)&sub_00646C00, (void*)0x2, (void*)(unsigned int)&SKILLS_CalcMissileParamCallback, (void*)0x2, (void*)(unsigned int)&SKILLS_ItemCalcStatParamCallback, (void*)0x2, (void*)(unsigned int)&SKILLS_CalcNestedParamCallback, (void*)0x3 }; // 0x00745774
+extern void* gpSkillsCalcFunctions[14] = { (void*)(unsigned int)&SKILLS_GetMinimum, (void*)0x2, (void*)(unsigned int)&SKILLS_GetMaximum, (void*)0x2, (void*)(unsigned int)&DUNGEON_SkillCalcGetRandomNumberInRange, (void*)0x2, (void*)(unsigned int)&SKILLS_CalcOtherSkillParamCallback, (void*)0x2, (void*)(unsigned int)&SKILLS_CalcMissileParamCallback, (void*)0x2, (void*)(unsigned int)&SKILLS_ItemCalcStatParamCallback, (void*)0x2, (void*)(unsigned int)&SKILLS_CalcNestedParamCallback, (void*)0x3 }; // 0x00745774
 
 extern int gnSkillsCalcFunctions = 7; // 0x007457AC

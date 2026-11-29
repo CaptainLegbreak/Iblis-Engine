@@ -2388,7 +2388,7 @@ void __stdcall D2COMMON_10475_PostStatToStatList(D2UnitStrc* pUnit, D2StatListSt
         {
             const int nPacked = pStat->nPackedValue;
             D2ItemStatCostTxt* pRecord = ITEMS_GetItemStatCostTxtRecord((nPacked >> 16) & 0xFFFF);
-            if (pRecord && !(pRecord->nItemStatFlags[2 >> 3] & gdwBitMasks_006CE268[2 & 7]))
+            if (pRecord && !(pRecord->nItemStatFlags[2 >> 3] & gdwBitMasks[2 & 7]))
                 STATLIST_UpdateStatValue(pStatListEx, nPacked, pStat->nValue, pOwner);
         }
     }
@@ -2822,7 +2822,7 @@ int __stdcall STATLIST_ApplyDamageRelatedStats(D2UnitStrc* pTarget, D2UnitStrc* 
     {
         const int nPacked = i->nPackedValue;
         D2ItemStatCostTxt* pRecord = PLAYER_GetItemStatCostTxtRecord((nPacked >> 16) & 0xFFFF);
-        if (pRecord && (pRecord->nItemStatFlags[2 >> 3] & gdwBitMasks_006CE268[2 & 7]))
+        if (pRecord && (pRecord->nItemStatFlags[2 >> 3] & gdwBitMasks[2 & 7]))
             STATLIST_UpdateStatValue(pTargetStatListEx, nPacked, i->nValue, pUnit);
     }
     return 1;
@@ -2935,7 +2935,7 @@ int __stdcall STATLIST_RemoveDamageRelatedStats(D2UnitStrc* pTarget, D2UnitStrc*
     {
         const int nPacked = i->nPackedValue;
         D2ItemStatCostTxt* pRecord = PLAYER_GetItemStatCostTxtRecord((nPacked >> 16) & 0xFFFF);
-        if (pRecord && (pRecord->nItemStatFlags[2 >> 3] & gdwBitMasks_006CE268[2 & 7]))
+        if (pRecord && (pRecord->nItemStatFlags[2 >> 3] & gdwBitMasks[2 & 7]))
             STATLIST_UpdateStatValue(pTargetStatListEx, nPacked, -i->nValue, pUnit);
     }
     return 1;

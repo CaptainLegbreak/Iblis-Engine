@@ -1,6 +1,5 @@
 #include "D2LangApi.h"
 #include "D2LanguageNames.h"
-#pragma intrinsic(strlen, strcpy)
 
 struct D2PoolSystemStrc;
 struct D2HoverTextStrc;

@@ -961,3 +961,5 @@ ListBoxWrapper::ListBoxWrapper(int nX, int nY, int nWidth, int nHeight, int nArg
 }
 
 
+
+void* gpListBoxSliderCel; // 0x007C546C
