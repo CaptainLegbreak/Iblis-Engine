@@ -13,6 +13,7 @@
 #include "D2CMPApi.h"
 #include "StormApi2.h"
 #include "D2WinApi2.h"
+#include "D2GfxApi.h"
 
 struct Unicode;
 struct D2ButtonStringStrc;
@@ -158,7 +159,6 @@ public:
 
 extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize); // 0x00681EF0
 int __fastcall sub_004B9A00(int nSoundId, int nArg1, int nArg2, int nArg3, int nArg4); // 0x004B9A00
-void __stdcall TEXTURE_CelDraw(D2GfxDataStrc* pData, int nXPos, int nYPos, unsigned int dwGamma, int eDrawMode, unsigned char* pPalette); // 0x004F6480
 extern D2ButtonStringStrc gaButtonStrings[]; // 0x007275A8
 
 
@@ -178,8 +178,6 @@ extern "C" void _ReadWriteBarrier(void);
 
 #pragma intrinsic(_ReadWriteBarrier)
 
-
-void __fastcall ARCHIVE_FreeClientCellFile(void* pCel);                                                                   // 0x00478A00
 
 struct SMSGHANDLER_PARAMS;
 
@@ -203,8 +201,6 @@ struct SMSGHANDLER_PARAMS;
 
 
 
-
-D2CelFileStrc* __fastcall ARCHIVE_LoadClientCellFile(const char* szFile, int nType); // 0x004788B0
 
 
 

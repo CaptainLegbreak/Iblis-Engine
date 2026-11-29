@@ -2799,7 +2799,7 @@ static inline int MONSTERREGION_SanitizeMonsterId(int nMonsterId)
     return -1;
 }
 
-static __forceinline D2MonStats2Txt* MONSTERREGION_GetMonStats2TxtRecord(int nMonsterId)
+static inline D2MonStats2Txt* MONSTERREGION_GetMonStats2TxtRecord(int nMonsterId)
 {
     if (nMonsterId >= 0 && nMonsterId < sgptDataTables->nMonStatsTxtRecordCount)
     {

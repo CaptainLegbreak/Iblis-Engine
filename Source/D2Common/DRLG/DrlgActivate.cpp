@@ -19,6 +19,7 @@
 #include "D2DrlgRooms.h"
 #include "D2CommonLevelNode.h"
 #include "FogApi.h"
+#include "D2LanguageNames.h"
 
 struct D2PoolSystemStrc;
 struct D2DrlgStrc;
@@ -255,7 +256,7 @@ static inline bool RoomExHasRefCount(D2DrlgRoomStrc* pDrlgRoom, int nMaxStatus)
 }
 
 typedef void (__fastcall* LEVELNODEFN)(D2CommonLevelNodeStrc* pNode);
-extern const LEVELNODEFN gpfnRoomExSetStatus[]; // 0x00744384
+extern LEVELNODEFN gpfnRoomExSetStatus[]; // 0x00744384
 typedef void (__fastcall* ROOMEXSTATUSFN)(D2DrlgRoomStrc* pDrlgRoom);
 void __fastcall DRLGROOM_InitNearRooms(void* pContext, D2CommonLevelNodeStrc* pNode); // 0x0066C370
 static inline int sub_F45_IsFirstAtLevel(D2CommonLevelNodeStrc* pNode, int nLevel)
@@ -693,60 +694,7 @@ void __stdcall sub_K14_EmitSetColorForId(D2ColorRecordStrc* pRecord, int nId)
     DRLGACTIVATE_ApplyArreatSummitLightColor(pRecord, nId);
 }
 
-#pragma pack(push, 1)
-struct d2data_00744348_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007443A4_t
-{
-    unsigned char b0[4];
-};
-#pragma pack(pop)
-
-extern "C" struct d2data_00744348_t gData_00744348; // 0x00744348
-extern "C" struct d2data_007443A4_t gData_007443A4; // 0x007443A4
-
-extern "C" struct d2data_00744348_t gData_00744348 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x00744348
-
-extern const LEVELNODEFN gpfnRoomExSetStatus[4] = { (LEVELNODEFN)&DRLGACTIVATE_RoomExSetStatus_ClientInRoom, (LEVELNODEFN)&DRLGACTIVATE_RoomExSetStatus_ClientInSight, (LEVELNODEFN)&DRLGACTIVATE_RoomExSetStatus_ClientOutOfSight, (LEVELNODEFN)&DRLGACTIVATE_RoomExSetStatus_Untile }; // 0x00744384
+extern LEVELNODEFN gpfnRoomExSetStatus[4] = { (LEVELNODEFN)&DRLGACTIVATE_RoomExSetStatus_ClientInRoom, (LEVELNODEFN)&DRLGACTIVATE_RoomExSetStatus_ClientInSight, (LEVELNODEFN)&DRLGACTIVATE_RoomExSetStatus_ClientOutOfSight, (LEVELNODEFN)&DRLGACTIVATE_RoomExSetStatus_Untile }; // 0x00744384
 
 extern ROOMEXSTATUSFN gRoomExUnsetStatus[4] = { (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExStatusUnset_ClientInRoom, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExStatusUnset_ClientInSight, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExStatusUnset_ClientOutOfSight, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExStatusUnset_Untile }; // 0x00744394
-
-extern "C" struct d2data_007443A4_t gData_007443A4 = {
-    { 0x00 }
-}; // 0x007443A4
 #include "D2CommonApi.h"
