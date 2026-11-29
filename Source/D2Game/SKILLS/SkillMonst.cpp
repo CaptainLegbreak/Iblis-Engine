@@ -861,7 +861,7 @@ int __fastcall SKILLS_SrvDo089_Jump(D2GameStrc* pGame, D2UnitStrc* pUnit, int nS
                     PATH_SetTargetPos(pPath, nTargetX, nTargetY);
                     PATH_SetType(pPath, PATHTYPE_KNOCKBACK_SERVER);
                     PATH_SetDist(pPath, 5);
-                    D2Common_10142(pPath, pUnit, 0);
+                    PATH_CalculatePath(pPath, pUnit, 0);
                 }
             }
         }
@@ -888,7 +888,7 @@ int __fastcall SKILLS_SrvDo089_Jump(D2GameStrc* pGame, D2UnitStrc* pUnit, int nS
         PATH_SetTargetPos(pPath, nX, nY);
         PATH_SetType(pPath, PATHTYPE_LEAP);
         PATH_SetVelocity(pPath, SKILLS_GetBaseWalkVelocity(pUnit), ".\\SKILLS\\SkillMonst.cpp", 0x282);
-        D2Common_10142(pPath, pUnit, 0);
+        PATH_CalculatePath(pPath, pUnit, 0);
     }
     else
     {
@@ -921,11 +921,11 @@ int __fastcall SKILLS_SrvSt48_SwarmMove(D2GameStrc* pGame, D2UnitStrc* pUnit, in
     PATH_SetNewDistance(pDynamicPath, 5);
 
     PATH_SetType(pDynamicPath, PATHTYPE_TOWARD);
-    D2Common_10142(pDynamicPath, pUnit, 0);
+    PATH_CalculatePath(pDynamicPath, pUnit, 0);
     if (!PATH_GetNumberOfPathPoints(pDynamicPath))
     {
         PATH_SetType(pDynamicPath, PATHTYPE_ASTAR);
-        D2Common_10142(pDynamicPath, pUnit, 0);
+        PATH_CalculatePath(pDynamicPath, pUnit, 0);
         if (!PATH_GetNumberOfPathPoints(pDynamicPath))
         {
             return 0;
@@ -1103,7 +1103,7 @@ int __fastcall SKILLS_SrvDo092_QuickStrike(D2GameStrc* pGame, D2UnitStrc* pUnit,
     {
         if (pUnit && pUnit->dwUnitType == UNIT_MONSTER)
         {
-            nMissileId = D2Common_11050(pUnit, 1);
+            nMissileId = MONSTERS_GetModeMissile(pUnit, 1);
         }
 
         if (nMissileId < 0)
@@ -1588,13 +1588,13 @@ int __fastcall SKILLS_ResurrectUnit(D2GameStrc* pGame, D2UnitStrc* pUnit)
         MONSTERREGION_UndoMonsterKill(pGame->pMonReg, pUnit);
         QUESTS_AttachLevelChainRecord(pGame, pUnit, pRoom, 0);
         PATH_SetFootprintCollisionMask(pUnit->pDynamicPath, 0x100);
-        D2Common_10214(pUnit);
+        PATH_RefreshCollisionPattern(pUnit);
         COLLISION_SetMaskWithPattern(pRoom, UNITS_GetUnitXPositionInline(pUnit), UNITS_GetUnitYPositionInline(pUnit), PATH_GetUnitCollisionPattern(pUnit), 0x100);
     }
     else
     {
         PATH_SetFootprintCollisionMask(pUnit->pDynamicPath, 0x80);
-        D2Common_10214(pUnit);
+        PATH_RefreshCollisionPattern(pUnit);
         COLLISION_SetMaskWithPattern(pRoom, UNITS_GetUnitXPositionInline(pUnit), UNITS_GetUnitYPositionInline(pUnit), PATH_GetUnitCollisionPattern(pUnit), 0x80);
     }
 
@@ -1815,7 +1815,7 @@ int __fastcall SKILLS_SrvDo101_FingerMageSpider(D2GameStrc* pGame, D2UnitStrc* p
     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
     if (pTarget)
     {
-        D2Common_10216(pUnit->pDynamicPath, CLIENTS_GetUnitX(pTarget), CLIENTS_GetUnitY(pTarget), 0);
+        PATH_SetDirectionToPoint(pUnit->pDynamicPath, CLIENTS_GetUnitX(pTarget), CLIENTS_GetUnitY(pTarget), 0);
         missileParams.nTargetX = CLIENTS_GetUnitX(pTarget) - CLIENTS_GetUnitX(pUnit);
         missileParams.nTargetY = CLIENTS_GetUnitY(pTarget) - CLIENTS_GetUnitY(pUnit);
     }
@@ -1856,7 +1856,7 @@ void __fastcall SKILLS_MissileInit_DiabWall(D2UnitStrc* pMissile, int nInitSeed)
         {
             PATH_SetType(pPath, 10);
             PATH_SetNewDistance(pPath, nFrames);
-            D2Common_10142(pPath, pMissile, 0);
+            PATH_CalculatePath(pPath, pMissile, 0);
         }
     }
 }
@@ -2008,7 +2008,7 @@ int __fastcall SKILLS_SrvDo103_DiabRun(D2GameStrc* pGame, D2UnitStrc* pUnit, int
         const int nVelocityPct = STATLIST_UnitGetStatValue(pUnit, STAT_VELOCITYPERCENT, 0);
         PATH_SetVelocity(pPath, DATATBLS_ApplyRatio(nBaseVelocity, nVelocityPct, 100), ".\\SKILLS\\SkillMonst.cpp", 1841);
         PATH_SetType(pPath, PATHTYPE_ASTAR);
-        D2Common_10142(pPath, pUnit, 0);
+        PATH_CalculatePath(pPath, pUnit, 0);
         SKILLS_SetFlags(pSkill, 1);
         return 1;
     }

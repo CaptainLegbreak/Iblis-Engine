@@ -8,7 +8,7 @@ fixes come back with the next sync. Remeasure after each sync:
     ninja -C build -k 0 2> link.log                       # or the Visual Studio build's output
     python tools/link_report.py build link.log ../Iblis-Codex --md links.md
 
-Last measured: 2026-11-29, Source/ at Codex 0ba706f (#543) (tools/CODEX_SYNC), `link` 14.44.35230.0, the CMake build of
+Last measured: 2026-11-29, Source/ at Codex 52966f7 (#544) (tools/CODEX_SYNC), `link` 14.44.35230.0, the CMake build of
 docs/PORT_COMPILE.md (every object of the 22 module libraries and the program, `/WHOLEARCHIVE`).
 
 ## Result
@@ -40,7 +40,7 @@ on calling convention, argument bytes and return register (`tools/abi.py`); a re
 of function pointers) is bound for its address alone. No game source is changed, and an alias drops out when Codex
 fixes the declaration.
 
-At Codex 0ba706f: **1493 aliases** (355 of them address-only), unresolved symbols with them **506** (1222 at 16572ad). Checked against
+At Codex 52966f7: **1489 aliases** (355 of them address-only), unresolved symbols with them **506** (1222 at 16572ad). Checked against
 Codex's own `LINK_DEBT.json` (linkdebt.py with the user's Game.exe): 2803 agree; 3 bind the same address through the
 one external definition where Codex names it differently (`gpHoverItem`, `gbGoldButtonDisabled`); 25 aren't in Codex's
 list (references in code Codex's ordinary link leaves out, or tables the engine holds as source) and were checked by
@@ -56,8 +56,8 @@ crash risk, for Codex lane 12): **91**, by kind: calling convention 43, return e
 | import | 0 | 0 |
 | runtime_library | 2 | 1 |
 | type_disagreement | 80 | 69 |
-| different_identifier | 33 | 30 |
-| placeholder | 113 | 67 |
+| different_identifier | 34 | 31 |
+| placeholder | 112 | 66 |
 | renamed_definition | 81 | 46 |
 | interior | 6 | 6 |
 | unsourced_data | 203 | 175 |
@@ -73,7 +73,7 @@ crash risk, for Codex lane 12): **91**, by kind: calling convention 43, return e
 | D2Client | 0 | 0 | 19 | 6 | 48 | 29 | 0 | 44 | 41 | 39 | 129 | 355 |
 | Storm | 0 | 0 | 0 | 0 | 1 | 3 | 0 | 6 | 2 | 2 | 134 | 148 |
 | D2Common | 0 | 0 | 6 | 5 | 7 | 3 | 0 | 57 | 3 | 0 | 61 | 142 |
-| D2Game | 0 | 2 | 23 | 5 | 15 | 20 | 0 | 4 | 3 | 0 | 65 | 137 |
+| D2Game | 0 | 2 | 23 | 6 | 14 | 20 | 0 | 4 | 3 | 0 | 65 | 137 |
 | Fog | 0 | 0 | 1 | 0 | 4 | 9 | 0 | 37 | 5 | 0 | 27 | 83 |
 | D2Launch | 0 | 0 | 8 | 2 | 11 | 6 | 4 | 13 | 7 | 0 | 6 | 57 |
 | D2Hell | 0 | 0 | 0 | 1 | 2 | 0 | 0 | 3 | 46 | 0 | 3 | 55 |
