@@ -5,11 +5,7 @@
 #include "StormApi.h"
 #include "D2GfxApi.h"
 
-struct D2ClientListEntryStrc
-{
-    unsigned char nId[4];
-    unsigned char unk0x04[6];
-};
+#include "D2ClientKeyConfig.h"
 
 extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount();                                    // 0x006CC260
 void __fastcall sub_00451E10_RegisterHandlerTable(void* hWnd, D2MsgHandlerEntryStrc* pTable, int nCount);     // 0x00451E10
@@ -42,7 +38,7 @@ static void sub_004A6260_UpdateKeyState(int nCommand);
 static void sub_004A6260_UpdateKeyState(int nCommand)
 {
     int nKey = 0;
-    if (CMDTBL_QueryKey(*(int*)gpListEntries[gnKeyConfigSelected].nId, gnKeyConfigColumn, nCommand, &nKey))
+    if (CMDTBL_QueryKey(gpListEntries[gnKeyConfigSelected].nId, gnKeyConfigColumn, nCommand, &nKey))
     {
         TEXT_UnregisterKeyConfigHandlers(1);
     }
@@ -105,7 +101,7 @@ void __stdcall sub_004A63B0_WheelMsgHandler(SMSGHANDLER_PARAMS* pMsg)
     if (nSteps)
     {
         int nKey = 0;
-        if (CMDTBL_QueryKey(*(int*)gpListEntries[gnKeyConfigSelected].nId, gnKeyConfigColumn, (nSteps < 0) + 0x103, &nKey))
+        if (CMDTBL_QueryKey(gpListEntries[gnKeyConfigSelected].nId, gnKeyConfigColumn, (nSteps < 0) + 0x103, &nKey))
         {
             TEXT_UnregisterKeyConfigHandlers(1);
         }

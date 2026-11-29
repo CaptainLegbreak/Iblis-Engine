@@ -207,7 +207,7 @@ const D2MonModeCallbackTableStrc* __fastcall MONSTERMODE_GetCallbackTableRecord(
 
 void __fastcall AIGENERAL_UpdateMinionList(D2UnitStrc* pUnit); // 0x0058F6C0
 
-void __stdcall sub_006488A0_SetDirection(D2DynamicPathStrc* pPath, int nDirection); // 0x006488A0
+void __stdcall PATH_SetDirection(D2DynamicPathStrc* pDynamicPath, unsigned char nDirection); // 0x006488A0
 
 D2BitBufferStrc* __fastcall QUESTS_GetPlayerQuestRecord(D2GameStrc* pGame, D2UnitStrc* pPlayer); // 0x00543520
 
@@ -254,7 +254,7 @@ int __fastcall MONSTERMODE_StartDead(D2GameStrc* pGame, D2ModeChangeStrc* pModeC
 
 void __fastcall MONSTERMODE_TryDropTreasure(D2GameStrc*, D2ModeChangeStrc*, int); // 0x005A6830
 
-void __fastcall sub_00547E50_RemoveMonster(void*, D2UnitStrc*); // 0x00547E50
+void __fastcall MONSTERREGION_RecordMonsterKill(D2MonsterRegionStrc** ppMonsterRegion, D2UnitStrc* pUnit); // 0x00547E50
 
 void __stdcall DUNGEON_SaveKilledUnitGUID(D2ActiveRoomStrc*, int); // 0x0061AFA0
 
@@ -618,7 +618,7 @@ static void __stdcall MONSTERMODE_CleanupDeath(int nDirection, D2GameStrc* pGame
         PATH_SetUnitDeadCollision(pUnit, 1);
     }
 
-    sub_006488A0_SetDirection(pPath, nDirection);
+    PATH_SetDirection(pPath, nDirection);
     MONSTER_DeleteEvents(pGame, pUnit);
 }
 
@@ -1455,7 +1455,7 @@ int __fastcall MONSTERMODE_StartDeath(D2GameStrc* pGame, D2ModeChangeStrc* pMode
     SUNIT_SetCombatMode(pGame, pUnit, 0);
     MONSTERMODE_CleanupDeath(pModeChange->nDirection, pGame, pUnit);
     MONSTERMODE_TryDropTreasure(pGame, pModeChange, 0);
-    sub_00547E50_RemoveMonster(pGame->pMonReg, pUnit);
+    MONSTERREGION_RecordMonsterKill(pGame->pMonReg, pUnit);
     int nUnitId;
     if (!pUnit) nUnitId = -1;
     else nUnitId = pUnit->dwUnitId;
@@ -2369,12 +2369,6 @@ struct d2data_0073C6D0_t
 #pragma pack(pop)
 
 extern "C" struct d2data_0073C578_t gData_0073C578; // 0x0073C578
-extern "C" const D2MonModeCallbackTableStrc gData_006E2260[16]; // 0x006E2260
-extern "C" const D2MonModeCallbackTableStrc gData_006E2360; // 0x006E2360
-extern "C" const D2MonModeCallbackTableStrc gData_006E2370; // 0x006E2370
-extern "C" const D2MonModeCallbackTableStrc gData_006E2380; // 0x006E2380
-extern "C" const D2MonModeCallbackTableStrc gData_006E2390; // 0x006E2390
-extern "C" const D2MonModeCallbackTableStrc gData_006E23A0; // 0x006E23A0
 extern "C" const D2MonModeInfoTableStrc gData_006E23D0[16]; // 0x006E23D0
 extern "C" struct d2data_0073C6D0_t gData_0073C6D0; // 0x0073C6D0
 
@@ -2418,7 +2412,7 @@ extern "C" struct d2data_0073C578_t gData_0073C578 = {
     }
 }; // 0x0073C578
 
-extern "C" const D2MonModeCallbackTableStrc gData_006E2260[16] = {
+extern const D2MonModeCallbackTableStrc gMonModeCallbacks[16] = {
     { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartDeath, (MonModeUnitFunc)(unsigned int)&sub_005A7350, (MonModeUnitFunc)(unsigned int)&sub_005A72B0, 1 },
     { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartNeutral, (MonModeUnitFunc)(unsigned int)&sub_005A6DE0 },
     { (MonModeStartFunc)(unsigned int)&sub_005A7520, (MonModeUnitFunc)(unsigned int)&sub_005A8490, 0, 1 },
@@ -2436,22 +2430,16 @@ extern "C" const D2MonModeCallbackTableStrc gData_006E2260[16] = {
     { (MonModeStartFunc)(unsigned int)&sub_005A7870, (MonModeUnitFunc)(unsigned int)&sub_005A8670, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 },
     { (MonModeStartFunc)(unsigned int)&sub_005A7550, (MonModeUnitFunc)(unsigned int)&sub_005A84F0, 0, 1 }
 }; // 0x006E2260
-#pragma comment(linker, "/alternatename:?gMonModeCallbacks@@3QBUD2MonModeCallbackTableStrc@@B=_gData_006E2260")
 
-extern "C" const D2MonModeCallbackTableStrc gData_006E2360 = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 }; // 0x006E2360
-#pragma comment(linker, "/alternatename:?gDiablo_Skill4_Callbacks@@3UD2MonModeCallbackTableStrc@@B=_gData_006E2360")
+extern const D2MonModeCallbackTableStrc gDiablo_Skill4_Callbacks = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 }; // 0x006E2360
 
-extern "C" const D2MonModeCallbackTableStrc gData_006E2370 = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 }; // 0x006E2370
-#pragma comment(linker, "/alternatename:?gDiablo_Skill3_Callbacks@@3UD2MonModeCallbackTableStrc@@B=_gData_006E2370")
+extern const D2MonModeCallbackTableStrc gDiablo_Skill3_Callbacks = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 }; // 0x006E2370
 
-extern "C" const D2MonModeCallbackTableStrc gData_006E2380 = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A8330, 1 }; // 0x006E2380
-#pragma comment(linker, "/alternatename:?gTrappedSoul_Attack_Callbacks@@3UD2MonModeCallbackTableStrc@@B=_gData_006E2380")
+extern const D2MonModeCallbackTableStrc gTrappedSoul_Attack_Callbacks = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A8330, 1 }; // 0x006E2380
 
-extern "C" const D2MonModeCallbackTableStrc gData_006E2390 = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A83E0, 1 }; // 0x006E2390
-#pragma comment(linker, "/alternatename:?gTrappedSoul_Skill_Callbacks@@3UD2MonModeCallbackTableStrc@@B=_gData_006E2390")
+extern const D2MonModeCallbackTableStrc gTrappedSoul_Skill_Callbacks = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A83E0, 1 }; // 0x006E2390
 
-extern "C" const D2MonModeCallbackTableStrc gData_006E23A0 = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 }; // 0x006E23A0
-#pragma comment(linker, "/alternatename:?gShadowMasterWarrior_Skill4_Callbacks@@3UD2MonModeCallbackTableStrc@@B=_gData_006E23A0")
+extern const D2MonModeCallbackTableStrc gShadowMasterWarrior_Skill4_Callbacks = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 }; // 0x006E23A0
 
 extern "C" const D2MonModeInfoTableStrc gData_006E23D0[16] = {
     { 0, 1 },

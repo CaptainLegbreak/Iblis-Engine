@@ -763,7 +763,7 @@ static inline void DRLGOUTPLACE_PlaceLinkedCoordFar(D2DrlgCoordStrc* pDrlgCoord1
 }
 
 // 0x006769A0
-int __fastcall sub_006769A0_RollLinkDirection(D2DrlgLevelLinkDataStrc* pLevelLinkData)
+int __fastcall DRLGOUTPLACE_RollLinkDirection(D2DrlgLevelLinkDataStrc* pLevelLinkData)
 {
     int nRand = 0;
 
@@ -1415,7 +1415,7 @@ extern "C" const D2DrlgLinkStrc gData_006F0840[15] = {
 
 extern "C" const D2DrlgLinkStrc gData_006F0930[15] = {
     { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&sub_006760F0, 40, -1, -1 },
-    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&sub_006769A0_RollLinkDirection, 41, 0, -1 },
+    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_RollLinkDirection, 41, 0, -1 },
     { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_TryNextCenteredSideOffset, 42, 1, -1 },
     { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_TryNextCenteredSideOffset, 43, 2, -1 },
     { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_TryNextCenteredSideOffset, 44, 3, -1 },

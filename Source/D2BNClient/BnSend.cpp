@@ -627,29 +627,9 @@ int __stdcall BNSEND_SendAuthInfo(); // 0x00521BF0
 
 int __cdecl sub_00521DC0_SendAuthCheck();
 
-unsigned short __fastcall CUNIT_GetHotkeyBinding(int nA, int nB)
-{
-    for (int i = 0; i < NUM_HOTKEYS; ++i)
-    {
-        if (gtHotkeys_007A6F90[i].nCommand == nA && gtHotkeys_007A6F90[i].nMode == nB)
-        {
-            return gtHotkeys_007A6F90[i].nKey;
-        }
-    }
+unsigned short __fastcall CUNIT_GetHotkeyBinding(int nA, int nB); // 0x00469AA0
 
-    return 0xFFFF;
-}
-
-void __fastcall CUNIT_DisableGoldButton(int nMode)
-{
-    gbGoldButtonDisabled = 1;
-    if (gnInvPanelMode == 13)
-    {
-        gnInvPanelMode = 12;
-    }
-
-    UI_SetUIVar(5, 1, 0);
-}
+void __fastcall CUNIT_DisableGoldButton(int nMode); // 0x004898A0
 
 // 0x0051A490
 int __cdecl BNSEND_SendClientId()
@@ -1682,7 +1662,7 @@ int __fastcall BNSEND_SendPacket(unsigned char nId, const void* pData, unsigned 
     FSafeSock* pSafeSock = (FSafeSock*)InterlockedCompareExchange(&gnConnected, 0, 0);
     if (!pSafeSock || InterlockedCompareExchange(&gnDnsDone, 0, 0))
     {
-        sub_00520AD0_SetDisconnected();
+        BNDOWNLOAD_SetDisconnected();
         return 0;
     }
     if (!pData)
@@ -1770,7 +1750,7 @@ unsigned long __stdcall BNSEND_ReceiveThread(void* pParameter)
             const int nReceived = FOG_SOCKET_Receive(pSafeSock, &aBuffer[nUsed], 0x2000 - nUsed);
             if (nReceived <= 0)
             {
-                sub_00520AD0_SetDisconnected();
+                BNDOWNLOAD_SetDisconnected();
                 nResult = 0;
                 break;
             }

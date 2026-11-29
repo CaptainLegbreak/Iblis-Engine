@@ -41,9 +41,7 @@ void __fastcall sub_0066A270_Nop(void* hArchive)
 {
 }
 
-void __fastcall D2COMMON_10916_Return()
-{
-}
+void __fastcall D2COMMON_10916_Return(); // 0x0066A280
 
 #pragma pack(push, 1)
 struct d2data_00749708_t

@@ -652,7 +652,4 @@ void __fastcall EVENT_SetEventWithCallback(D2GameStrc* pGame, D2UnitStrc* pUnit,
     EVENT_ScheduleTimer(pUnit, pCallback, nCustomId, nCustomParam, pGame, nEventType, nExpireFrame);
 }
 
-extern "C" const int gData_006E0B9C[6]; // 0x006E0B9C
-
-extern "C" const int gData_006E0B9C[6] = { 0, 1, 3, 2, 4, -1 }; // 0x006E0B9C
-#pragma comment(linker, "/alternatename:?gaSlotRows@@3QBHB=_gData_006E0B9C")
+extern const int gaSlotRows[6] = { 0, 1, 3, 2, 4, -1 }; // 0x006E0B9C

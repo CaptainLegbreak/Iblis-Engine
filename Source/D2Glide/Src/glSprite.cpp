@@ -76,7 +76,7 @@ typedef void (__stdcall* PFNGLIDEALPHAFUNCTION)(int nFunction);
 
 extern void (__stdcall* gpfnGrDrawVertexArrayContiguous)(int nMode, int nCount, void* pVertices, int nStride); // 0x0087EAC4
 
-extern void (__stdcall* gpfnGrGlideState)(int nState);                                             // 0x0087EAB4
+extern void (__stdcall* gpfnGrDitherMode)(int nState);                                             // 0x0087EAB4
 
 
 static int GLSPRITE_InitTexInfo(D2GfxDataStrc* pData, D2GlideTexInfoStrc* pInfo); // 0x0050A260
@@ -706,7 +706,7 @@ int __fastcall GLSPRITE_CelFlatSpriteDraw(D2GfxDataStrc* pData, int nX, int nY, 
 		gatGlideSpriteVertices[2].dwColor = gatGlideSpriteVertices[0].dwColor;
 		gatGlideSpriteVertices[3].dwColor = gatGlideSpriteVertices[0].dwColor;
 		gpfnGrDrawVertexArrayContiguous(5, 4, gatGlideSpriteVertices, sizeof(D2GlideSpriteVertexStrc));
-		gpfnGrGlideState(2);
+		gpfnGrDitherMode(2);
 		return 1;
 	}
 
@@ -1011,21 +1011,13 @@ void __fastcall GLSPRITE_CelDrawShadow(D2GfxDataStrc* pContext, int nX, int nY);
 
 void __fastcall GLSPRITE_CelDrawHilight(D2GfxDataStrc* pContext, int nX, int nY, int nColor); // 0x0050B720
 
-void __cdecl sub_004095D0_Nop()
-{
-}
+void __cdecl sub_004095D0_Nop(); // 0x004095D0
 
-void __cdecl sub_00409C70_Nop()
-{
-}
+void __cdecl sub_00409C70_Nop(); // 0x00409C70
 
-void __cdecl sub_0047B4D0_Nop()
-{
-}
+void __cdecl sub_0047B4D0_Nop(); // 0x0047B4D0
 
-void __cdecl sub_004BF9C0_Nop()
-{
-}
+void __cdecl sub_004BF9C0_Nop(); // 0x004BF9C0
 
 // 0x0050B7A0
 void __cdecl GLSPRITE_DebugFillBackBuffer()

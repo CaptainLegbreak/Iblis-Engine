@@ -42,8 +42,6 @@ struct D2PacketListStrc;
 
 struct D2PlayerDataStrc;
 
-struct D2ClientUnitViewStrc;
-
 union D2SeedStrc;
 
 struct D2PlayerCmdStrc;
@@ -99,12 +97,6 @@ extern int gnPanelSlideMode; // 0x007A5210
 
 extern int gbPlayerCommandPending; // 0x007A5264
 
-struct D2ClientUnitViewStrc
-{
-    int dwUnitType;
-    int unk0x04[4];
-    D2PlayerDataStrc* pPlayerData;
-};
 
 D2GfxLightStrc* __stdcall D2Common_10958(D2UnitStrc* pUnit, void* pValue); // 0x00643A00
 
@@ -135,7 +127,7 @@ void __stdcall UNITS_AllocPlayerData(D2UnitStrc* pUnit); // 0x00621F90
 
 int __stdcall UNITS_ChangeAnimMode(D2UnitStrc* pUnit, int nMode); // 0x00624690
 
-void __stdcall STATLIST_AllocStatListEx(D2UnitStrc* pUnit, int nFlags, STATLIST_CallbackFn pfCallback, D2GameStrc* pGame); // 0x00626D40
+void __stdcall STATLIST_AllocStatListEx(D2UnitStrc* pUnit, int nFlags, void* pCallbackFunc, void* pGame); // 0x00626D40
 
 void __stdcall STATLIST_SetUnitStat(D2UnitStrc* pUnit, int nStatId, int nValue, int nLayer); // 0x00627260
 
@@ -186,7 +178,7 @@ D2MonStatsTxt* __fastcall DATATBLS_GetMonStatsTxtRecord(int nMonsterId);        
 
 int __stdcall PLAYER_IsPendingMode(int nArg1, int nArg2);                                             // 0x00461D60
 
-int __fastcall CUNIT_CanUseSkill(D2UnitStrc* pUnit, D2SkillStrc* pSkill);                            // 0x00464600
+int __fastcall CUNIT_CanUseSkill(D2UnitStrc* pUnit, int nArg); // 0x00464600
 
 
 
@@ -198,7 +190,7 @@ D2UnitStrc* __fastcall SELECT_GetSkillTarget(D2SkillStrc* pSkill, D2UnitStrc* pU
 
 
 
-int __cdecl INV_GetScreenHeightMinusPanel();                                                                                 // 0x00454970
+extern "C" int __cdecl INV_GetScreenHeightMinusPanel(); // 0x00454970
 
 
 
@@ -453,14 +445,14 @@ D2ItemStatCostTxt* __fastcall PLAYER_GetItemStatCostTxtRecord(int nStatId)
 }
 
 // 0x00460760
-void __fastcall PLAYER_SetInteractState(D2ClientUnitViewStrc* pUnit, int nState)
+void __fastcall PLAYER_SetInteractState(D2UnitStrc* pUnit, int nState)
 {
     if (pUnit && pUnit->dwUnitType == UNIT_PLAYER && pUnit->pPlayerData)
         pUnit->pPlayerData->nState = nState;
 }
 
 // 0x00460780
-void __fastcall PLAYER_SetPlayerMode(int nMode, D2ClientUnitViewStrc* pUnit, int nArg1, int nArg2)
+void __fastcall PLAYER_SetPlayerMode(int nMode, D2UnitStrc* pUnit, int nArg1, int nArg2)
 {
     if (pUnit && pUnit->dwUnitType == UNIT_PLAYER && pUnit->pPlayerData)
     {
@@ -472,7 +464,7 @@ void __fastcall PLAYER_SetPlayerMode(int nMode, D2ClientUnitViewStrc* pUnit, int
 }
 
 // 0x004607D0
-int __fastcall PLAYER_GetInteractMode(D2ClientUnitViewStrc* pUnit)
+int __fastcall PLAYER_GetInteractMode(D2UnitStrc* pUnit)
 {
     if (pUnit && pUnit->dwUnitType == UNIT_PLAYER && pUnit->pPlayerData)
         return pUnit->pPlayerData->nMode;
@@ -480,7 +472,7 @@ int __fastcall PLAYER_GetInteractMode(D2ClientUnitViewStrc* pUnit)
 }
 
 // 0x004607F0
-int __fastcall PLAYER_GetInteractFirstArg(D2ClientUnitViewStrc* pUnit)
+int __fastcall PLAYER_GetInteractFirstArg(D2UnitStrc* pUnit)
 {
     if (pUnit && pUnit->dwUnitType == UNIT_PLAYER && pUnit->pPlayerData)
         return pUnit->pPlayerData->nArg1;
@@ -488,7 +480,7 @@ int __fastcall PLAYER_GetInteractFirstArg(D2ClientUnitViewStrc* pUnit)
 }
 
 // 0x00460810
-int __fastcall PLAYER_GetInteractSecondArg(D2ClientUnitViewStrc* pUnit)
+int __fastcall PLAYER_GetInteractSecondArg(D2UnitStrc* pUnit)
 {
     if (pUnit && pUnit->dwUnitType == UNIT_PLAYER && pUnit->pPlayerData)
         return pUnit->pPlayerData->nArg2;

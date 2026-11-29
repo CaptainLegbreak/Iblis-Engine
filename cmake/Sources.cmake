@@ -51,7 +51,6 @@ set(IBLIS_D2Client_SOURCES
     Source/D2Client/CORE/ARCHIVE.CPP
     Source/D2Client/CORE/WINMAIN.CPP
     Source/D2Client/DRAW/dLightMap.cpp
-    Source/D2Client/DRAW/dWall.cpp
     Source/D2Client/ENGINE/Cursor.cpp
     Source/D2Client/ENGINE/Gfx.cpp
     Source/D2Client/ENGINE/Gfx_0046DB90.cpp
@@ -87,7 +86,6 @@ set(IBLIS_D2Client_SOURCES
     Source/D2Client/UI/inv.cpp
     Source/D2Client/UI/inv_0048BC10.cpp
     Source/D2Client/UI/inv_0048DD90.cpp
-    Source/D2Client/UI/inv_00491D20.cpp
     Source/D2Client/UI/npcmenu.cpp
     Source/D2Client/UI/npcmenu_004B5C60.cpp
     Source/D2Client/UI/panel.cpp
@@ -384,7 +382,6 @@ set(IBLIS_D2Game_SOURCES
     Source/D2Game/Unknown_0054DAC0.cpp
     Source/D2Game/Unknown_00555C90.cpp
     Source/D2Game/Unknown_0055B7E0.cpp
-    Source/D2Game/Unknown_0056B180.cpp
     Source/D2Game/Unknown_00570420.cpp
     Source/D2Game/Unknown_005947E0.cpp
     Source/D2Game/Unknown_00596BB0.cpp
@@ -703,7 +700,6 @@ set_source_files_properties(
     Source/D2Game/Unknown_0054DAC0.cpp
     Source/D2Game/Unknown_00555C90.cpp
     Source/D2Game/Unknown_0055B7E0.cpp
-    Source/D2Game/Unknown_0056B180.cpp
     Source/D2Game/Unknown_00570420.cpp
     Source/D2Game/Unknown_005947E0.cpp
     Source/D2Game/Unknown_00596BB0.cpp
@@ -744,7 +740,6 @@ set_source_files_properties(
     Source/D2Client/CORE/ARCHIVE.CPP
     Source/D2Client/CORE/WINMAIN.CPP
     Source/D2Client/DRAW/dLightMap.cpp
-    Source/D2Client/DRAW/dWall.cpp
     Source/D2Client/ENGINE/Cursor.cpp
     Source/D2Client/ENGINE/Gfx.cpp
     Source/D2Client/ENGINE/Gfx_0046DB90.cpp
@@ -775,9 +770,10 @@ set_source_files_properties(
     Source/D2Client/UI/CmdTbl.cpp
     Source/D2Client/UI/dialog.cpp
     Source/D2Client/UI/Hireables.cpp
+    Source/D2Client/UI/inv.cpp
     Source/D2Client/UI/inv_0048BC10.cpp
     Source/D2Client/UI/inv_0048DD90.cpp
-    Source/D2Client/UI/inv_00491D20.cpp
+    Source/D2Client/UI/npcmenu.cpp
     Source/D2Client/UI/panel.cpp
     Source/D2Client/UI/Party.cpp
     Source/D2Client/UI/QuestLog.cpp
@@ -962,8 +958,6 @@ set_source_files_properties(
 
 # /TP /Gy /O2 /Oy- /Ob2 /Gd /GS-
 set_source_files_properties(
-    Source/D2Client/UI/inv.cpp
-    Source/D2Client/UI/npcmenu.cpp
     Source/D2DDraw/Src/ddCore.cpp
     Source/D2DDraw/Src/ddDebugFont.cpp
     Source/D2DDraw/Src/ddSmack.cpp

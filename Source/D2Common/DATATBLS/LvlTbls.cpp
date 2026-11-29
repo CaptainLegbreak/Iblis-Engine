@@ -1261,30 +1261,8 @@ struct d2data_007444C8_t
 #pragma pack(pop)
 
 extern "C" const struct d2data_006E867A_t gData_006E867A; // 0x006E867A
-extern "C" const char gData_006E867C[20]; // 0x006E867C
 extern "C" const struct d2data_006E7D50_t gData_006E7D50; // 0x006E7D50
 extern "C" const struct d2data_006E7F90_t gData_006E7F90; // 0x006E7F90
-extern "C" const char gData_006E88F8[8]; // 0x006E88F8
-extern "C" const char gData_006E8900[8]; // 0x006E8900
-extern "C" const char gData_006E8908[8]; // 0x006E8908
-extern "C" const char gData_006E8910[8]; // 0x006E8910
-extern "C" const char gData_006E8918[8]; // 0x006E8918
-extern "C" const char gData_006E8920[8]; // 0x006E8920
-extern "C" const char gData_006E8928[8]; // 0x006E8928
-extern "C" const char gData_006E8930[8]; // 0x006E8930
-extern "C" const char gData_006E8938[8]; // 0x006E8938
-extern "C" const char gData_006E8940[8]; // 0x006E8940
-extern "C" const char gData_006E8948[8]; // 0x006E8948
-extern "C" const char gData_006E8950[8]; // 0x006E8950
-extern "C" const char gData_006E8958[8]; // 0x006E8958
-extern "C" const char gData_006E8960[8]; // 0x006E8960
-extern "C" const char gData_006E8968[8]; // 0x006E8968
-extern "C" const char gData_006E8970[8]; // 0x006E8970
-extern "C" const char gData_006E8978[12]; // 0x006E8978
-extern "C" const char gData_006E8984[12]; // 0x006E8984
-extern "C" const char gData_006E8990[12]; // 0x006E8990
-extern "C" const char gData_006E899C[8]; // 0x006E899C
-extern "C" const char gData_006E89A4[8]; // 0x006E89A4
 extern "C" struct d2data_007444C8_t gData_007444C8; // 0x007444C8
 
 extern "C" const char gszTxtField_end[4] = "end"; // 0x006D9060
@@ -1295,8 +1273,7 @@ extern "C" const struct d2data_006E867A_t gData_006E867A = {
     { 0x00 }
 }; // 0x006E867A
 
-extern "C" const char gData_006E867C[20] = "DATA\\GLOBAL\\TILES"; // 0x006E867C
-#pragma comment(linker, "/alternatename:?gszTilesDirectory@@3QBDB=_gData_006E867C")
+extern const char gszTilesDirectory[20] = "DATA\\GLOBAL\\TILES"; // 0x006E867C
 
 extern "C" const struct d2data_006E7D50_t gData_006E7D50 = {
     {
@@ -1358,68 +1335,47 @@ extern "C" const struct d2data_006E7F90_t gData_006E7F90 = {
 
 extern D2SeedStrc* gpAutomapSeed = (D2SeedStrc*)&gData_0096C8C8; // 0x00744504
 
-extern "C" const char gData_006E88F8[8] = "Max4"; // 0x006E88F8
-#pragma comment(linker, "/alternatename:?gszField_Max4@@3QBDB=_gData_006E88F8")
+extern const char gszField_Max4[8] = "Max4"; // 0x006E88F8
 
-extern "C" const char gData_006E8900[8] = "Trials4"; // 0x006E8900
-#pragma comment(linker, "/alternatename:?gszField_Trials4@@3QBDB=_gData_006E8900")
+extern const char gszField_Trials4[8] = "Trials4"; // 0x006E8900
 
-extern "C" const char gData_006E8908[8] = "Prob4"; // 0x006E8908
-#pragma comment(linker, "/alternatename:?gszField_Prob4@@3QBDB=_gData_006E8908")
+extern const char gszField_Prob4[8] = "Prob4"; // 0x006E8908
 
-extern "C" const char gData_006E8910[8] = "Max3"; // 0x006E8910
-#pragma comment(linker, "/alternatename:?gszField_Max3@@3QBDB=_gData_006E8910")
+extern const char gszField_Max3[8] = "Max3"; // 0x006E8910
 
-extern "C" const char gData_006E8918[8] = "Trials3"; // 0x006E8918
-#pragma comment(linker, "/alternatename:?gszField_Trials3@@3QBDB=_gData_006E8918")
+extern const char gszField_Trials3[8] = "Trials3"; // 0x006E8918
 
-extern "C" const char gData_006E8920[8] = "Prob3"; // 0x006E8920
-#pragma comment(linker, "/alternatename:?gszField_Prob3@@3QBDB=_gData_006E8920")
+extern const char gszField_Prob3[8] = "Prob3"; // 0x006E8920
 
-extern "C" const char gData_006E8928[8] = "lvlsub"; // 0x006E8928
-#pragma comment(linker, "/alternatename:?gszLvlSubTableName@@3QBDB=_gData_006E8928")
+extern const char gszLvlSubTableName[8] = "lvlsub"; // 0x006E8928
 
-extern "C" const char gData_006E8930[8] = "Max2"; // 0x006E8930
-#pragma comment(linker, "/alternatename:?gszField_Max2@@3QBDB=_gData_006E8930")
+extern const char gszField_Max2[8] = "Max2"; // 0x006E8930
 
-extern "C" const char gData_006E8938[8] = "Trials2"; // 0x006E8938
-#pragma comment(linker, "/alternatename:?gszField_Trials2@@3QBDB=_gData_006E8938")
+extern const char gszField_Trials2[8] = "Trials2"; // 0x006E8938
 
-extern "C" const char gData_006E8940[8] = "Prob2"; // 0x006E8940
-#pragma comment(linker, "/alternatename:?gszField_Prob2@@3QBDB=_gData_006E8940")
+extern const char gszField_Prob2[8] = "Prob2"; // 0x006E8940
 
-extern "C" const char gData_006E8948[8] = "Max1"; // 0x006E8948
-#pragma comment(linker, "/alternatename:?gszField_Max1@@3QBDB=_gData_006E8948")
+extern const char gszField_Max1[8] = "Max1"; // 0x006E8948
 
-extern "C" const char gData_006E8950[8] = "Trials1"; // 0x006E8950
-#pragma comment(linker, "/alternatename:?gszField_Trials1@@3QBDB=_gData_006E8950")
+extern const char gszField_Trials1[8] = "Trials1"; // 0x006E8950
 
-extern "C" const char gData_006E8958[8] = "Prob1"; // 0x006E8958
-#pragma comment(linker, "/alternatename:?gszField_Prob1@@3QBDB=_gData_006E8958")
+extern const char gszField_Prob1[8] = "Prob1"; // 0x006E8958
 
-extern "C" const char gData_006E8960[8] = "Max0"; // 0x006E8960
-#pragma comment(linker, "/alternatename:?gszField_Max0@@3QBDB=_gData_006E8960")
+extern const char gszField_Max0[8] = "Max0"; // 0x006E8960
 
-extern "C" const char gData_006E8968[8] = "Trials0"; // 0x006E8968
-#pragma comment(linker, "/alternatename:?gszField_Trials0@@3QBDB=_gData_006E8968")
+extern const char gszField_Trials0[8] = "Trials0"; // 0x006E8968
 
-extern "C" const char gData_006E8970[8] = "Prob0"; // 0x006E8970
-#pragma comment(linker, "/alternatename:?gszField_Prob0@@3QBDB=_gData_006E8970")
+extern const char gszField_Prob0[8] = "Prob0"; // 0x006E8970
 
-extern "C" const char gData_006E8978[12] = "GridSize"; // 0x006E8978
-#pragma comment(linker, "/alternatename:?gszField_GridSize@@3QBDB=_gData_006E8978")
+extern const char gszField_GridSize[12] = "GridSize"; // 0x006E8978
 
-extern "C" const char gData_006E8984[12] = "BordType"; // 0x006E8984
-#pragma comment(linker, "/alternatename:?gszField_BordType@@3QBDB=_gData_006E8984")
+extern const char gszField_BordType[12] = "BordType"; // 0x006E8984
 
-extern "C" const char gData_006E8990[12] = "CheckAll"; // 0x006E8990
-#pragma comment(linker, "/alternatename:?gszField_CheckAll@@3QBDB=_gData_006E8990")
+extern const char gszField_CheckAll[12] = "CheckAll"; // 0x006E8990
 
-extern "C" const char gData_006E899C[8] = "File"; // 0x006E899C
-#pragma comment(linker, "/alternatename:?gszField_File@@3QBDB=_gData_006E899C")
+extern const char gszField_File[8] = "File"; // 0x006E899C
 
-extern "C" const char gData_006E89A4[8] = "Type"; // 0x006E89A4
-#pragma comment(linker, "/alternatename:?gszField_Type@@3QBDB=_gData_006E89A4")
+extern const char gszField_Type[8] = "Type"; // 0x006E89A4
 
 extern "C" struct d2data_007444C8_t gData_007444C8 = {
     (const void*)"English",
