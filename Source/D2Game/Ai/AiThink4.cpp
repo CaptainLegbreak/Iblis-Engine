@@ -123,7 +123,7 @@ enum
 D2AiControlStrc* __fastcall AIGENERAL_GetAiControlFromUnit(D2UnitStrc* pUnit); // 0x00541860
 
 
-int __fastcall MONSTERUNIQUE_CheckMonTypeFlag(D2UnitStrc* pUnit, int nFlag); // 0x005A0180
+extern "C" int __fastcall MONSTERUNIQUE_CheckMonTypeFlag(D2UnitStrc* pUnit, unsigned short wMask); // 0x005A0180
 
 
 int __fastcall AITHINK_IsTargetKillableByShadowMaster(D2UnitStrc* pUnit, D2UnitStrc* pTarget); // 0x005EB650
@@ -9897,8 +9897,8 @@ void __fastcall AITHINK_Fn137_PutridDefiler(D2GameStrc* pGame, D2UnitStrc* pUnit
     AITACTICS_IdleInNeutralMode(pGame, pUnit, 25);
 }
 
-extern "C" void __cdecl sub_005E6F00(); // 0x005E6F00
-extern "C" void __cdecl sub_005E6FC0(); // 0x005E6FC0
+bool __fastcall AITHINK_MapAiAction_QueueSkill1(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam, D2MapAIPathPositionStrc* pPosition); // 0x005E6F00
+bool __fastcall AITHINK_MapAiAction_QueueSkill2(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam, D2MapAIPathPositionStrc* pPosition); // 0x005E6FC0
 
 #pragma pack(push, 1)
 struct d2data_006E3512_t
@@ -9951,7 +9951,7 @@ extern const int skill_choices[2][2] = {
 
 extern const unsigned char gnPetDirections[8] = { 4, 3, 2, 1, 0, 7, 6, 5 }; // 0x006E34F8
 
-extern MAPAIACTIONFN gpfnMapAiActions[7] = { 0, (MAPAIACTIONFN)&AITHINK_MapAiAction_WalkToPosition, (MAPAIACTIONFN)&AITHINK_MapAiAction_WalkToPositionOrWait, (MAPAIACTIONFN)&AITHINK_MapAiAction_ForwardWalkToPosition, (MAPAIACTIONFN)&sub_005E6F00, (MAPAIACTIONFN)&sub_005E6FC0 }; // 0x00741D74
+extern MAPAIACTIONFN gpfnMapAiActions[7] = { 0, (MAPAIACTIONFN)&AITHINK_MapAiAction_WalkToPosition, (MAPAIACTIONFN)&AITHINK_MapAiAction_WalkToPositionOrWait, (MAPAIACTIONFN)&AITHINK_MapAiAction_ForwardWalkToPosition, (MAPAIACTIONFN)&AITHINK_MapAiAction_QueueSkill1, (MAPAIACTIONFN)&AITHINK_MapAiAction_QueueSkill2 }; // 0x00741D74
 
 extern const int gnBaalThroneSuperUniqueIds[5] = { 61, 62, 63, 64, 65 }; // 0x006E3528
 

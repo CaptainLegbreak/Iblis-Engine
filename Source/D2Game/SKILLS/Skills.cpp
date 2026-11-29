@@ -439,7 +439,7 @@ void* __fastcall FOG_AllocPool(D2PoolSystemStrc* pMemPool, int nSize, const char
 struct D2ServerCallbacks;
 
 
-int __fastcall MONSTERUNIQUE_CheckMonTypeFlag(D2UnitStrc* pUnit, int nFlag); // 0x005A0180
+extern "C" int __fastcall MONSTERUNIQUE_CheckMonTypeFlag(D2UnitStrc* pUnit, unsigned short wMask); // 0x005A0180
 
 typedef void (__fastcall* SUNIT_IterateFn)(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pArg);
 
@@ -2923,7 +2923,7 @@ int __fastcall SKILLS_TryIncreaseSkillLevel(D2UnitStrc* pUnit, int nSkillId)
 }
 
 // 0x0056CF40
-D2UnitStrc* __fastcall D2GAME_CreateLinkPortal(D2GameStrc* pGame, int nUnused, D2UnitStrc* pPortal, int nDestLevel, int nSourceLevel)
+D2UnitStrc* __fastcall D2GAME_CreateLinkPortal(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pPortal, int nDestLevel, int nSourceLevel)
 {
     const unsigned char nAct = DRLG_GetActNoFromLevelId(nDestLevel);
     int nX;
@@ -4169,12 +4169,12 @@ int __fastcall SKILLS_GetBaseWalkVelocity(D2UnitStrc* pUnit)
 }
 
 
-int __stdcall MONSTERS_GetSpawnMode_XY(D2UnitStrc* pUnit, int nArg2, int nArg3, int nArg4, int nArg5, int nArg6, int nArg7); // 0x0063EA70
+int __stdcall MONSTERS_GetSpawnMode_XY(D2UnitStrc* pMonster, int bFromMonster, int nSkillId, int nSkillLevel, int* pSpawnMode, int* pX, int* pY); // 0x0063EA70
 
 // 0x0056E620
-int __fastcall D2GAME_GetSummonIdFromSkill(D2UnitStrc* pUnit, int nArg2, int nArg3, int nArg4, int nArg5, int nArg6, int nArg7)
+int __fastcall D2GAME_GetSummonIdFromSkill(D2UnitStrc* pUnit, int bFromMonster, int nSkillId, int nSkillLevel, int* pSpawnMode, int* pX, int* pY)
 {
-    int nMonsterId = MONSTERS_GetSpawnMode_XY(pUnit, nArg2, nArg3, nArg4, nArg5, nArg6, nArg7);
+    int nMonsterId = MONSTERS_GetSpawnMode_XY(pUnit, bFromMonster, nSkillId, nSkillLevel, pSpawnMode, pX, pY);
     if (nMonsterId >= 0 && nMonsterId < sgptDataTables->nMonStatsTxtRecordCount)
     {
         return nMonsterId;
@@ -4285,14 +4285,14 @@ int __fastcall SKILLS_SrvSt59_ImpInferno(D2GameStrc*, D2UnitStrc*, int, int); //
 int __fastcall SKILLS_SrvSt60_SuckBlood(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D1570
 int __fastcall SKILLS_SrvSt62_MinionSpawner(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D2420
 int __fastcall SKILLS_SrvSt63_Corpse_VineCycler(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D2A10
-extern "C" void __cdecl sub_0056CAB0(); // 0x0056CAB0
+int __fastcall SKILLS_SrvSt65_Throw_LeftHandThrow(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x0056CAB0
 int __fastcall SKILLS_SrvSt58_FireClaws(D2GameStrc*, D2UnitStrc*, int, int); // 0x005C7E00
-extern "C" void __cdecl sub_005CB730(); // 0x005CB730
+int __fastcall SKILLS_SrvSt47_Jump(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005CB730
 int __fastcall SKILLS_SrvSt52_Emerge(D2GameStrc*, D2UnitStrc*, int, int); // 0x005CC220
 int __fastcall SKILLS_SrvSt31_Charge(D2GameStrc*, D2UnitStrc*, int, int); // 0x005CF6B0
 int __fastcall SKILLS_SrvSt35_Vengeance(D2GameStrc*, D2UnitStrc*, int, int); // 0x005CFE10
 int __fastcall SKILLS_SrvSt61_SelfResurrect(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D1BF0
-extern "C" void __cdecl sub_005D7090(); // 0x005D7090
+int __fastcall SKILLS_SrvSt27_DragonTail(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005D7090
 extern "C" void __cdecl sub_005DA8B0(); // 0x005DA8B0
 int __fastcall SKILLS_SrvSt07_Impale(D2GameStrc*, D2UnitStrc*, int, int); // 0x005DAB40
 int __fastcall SKILLS_SrvSt09_Fend(D2GameStrc*, D2UnitStrc*, int, int); // 0x005DAE30
@@ -4319,14 +4319,14 @@ int __fastcall SKILLS_EventFunc04_ReflectPhysicalDamage(D2GameStrc*, int, D2Unit
 int __fastcall SKILLS_EventFunc24_EnergyShield(D2GameStrc*, int, D2UnitStrc*, D2UnitStrc*, D2DamageStrc*, int, int); // 0x005CA6C0
 int __fastcall SKILLS_EventFunc27_Slow(D2GameStrc*, int, D2UnitStrc*, D2UnitStrc*, D2DamageStrc*, int, int); // 0x005C6760
 int __stdcall SKILLITEM_EventFunc07_Knockback(D2UnitStrc*, D2UnitStrc*, D2DamageStrc*, unsigned int, int); // 0x005BF960
-extern "C" void __cdecl sub_005BFAA0(); // 0x005BFAA0
+int __fastcall SKILLITEM_EventFunc09_Stupidity(D2GameStrc* pGame, int nEvent, D2UnitStrc* pAttacker, D2UnitStrc* pUnit, D2DamageStrc* pDamage, int nSkillId, int nSkillLevel); // 0x005BFAA0
 int __fastcall SKILLITEM_EventFunc13_DamageToMana(D2GameStrc*, int, D2UnitStrc*, D2UnitStrc*, D2DamageStrc*, int, int); // 0x005BFBB0
 int __fastcall SKILLITEM_EventFunc14_Freeze(D2GameStrc*, int, D2UnitStrc*, D2UnitStrc*, D2DamageStrc*, int, int); // 0x005BFC60
 int __fastcall SKILLITEM_EventFunc17_ManaAfterKill(D2GameStrc*, int, D2UnitStrc*, D2UnitStrc*, D2DamageStrc*, int, int); // 0x005C0130
 int __fastcall SKILLITEM_EventFunc31_Reanimate(D2GameStrc*, int, D2UnitStrc*, D2UnitStrc*, D2DamageStrc*, int, int); // 0x005C09E0
 int __fastcall SKILLS_EventFunc05_LifeTap(D2GameStrc*, int, D2UnitStrc*, D2UnitStrc*, D2DamageStrc*, int, int); // 0x005C61E0
 int __fastcall SKILLS_EventFunc22_AbsorbPhysicalDamage(D2GameStrc*, int, D2UnitStrc*, D2UnitStrc*, D2DamageStrc*, int, int); // 0x005C6370
-extern "C" void __cdecl sub_005C6530(); // 0x005C6530
+int __fastcall D2GAME_EventFunc23(D2GameStrc* pGame, int nEvent, D2UnitStrc* pAttacker, D2UnitStrc* pUnit, D2DamageStrc* pDamage, int nSkillId, int nSkillLevel); // 0x005C6530
 int __fastcall SKILLS_EventFunc26_ShareDamageWithOwner(D2GameStrc*, int, D2UnitStrc*, D2UnitStrc*, D2DamageStrc*, int, int); // 0x005C6690
 int __fastcall SKILLS_EventFunc25_AbsorbElementalDamage(D2GameStrc*, int, D2UnitStrc*, D2UnitStrc*, D2DamageStrc*, int, int); // 0x005C87A0
 extern "C" void __cdecl SKILLS_SrvDo001_Attack_LeftHandSwing(); // 0x0056F070
@@ -4353,7 +4353,7 @@ int __fastcall SKILLS_SrvDo036_ClawsOfThunder_ProgressiveFn2(D2GameStrc*, D2Unit
 int __fastcall SKILLS_SrvDo040_RoyalStrike_ProgressiveFn1(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D5010
 int __fastcall SKILLS_SrvDo043_ShockField(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D5D70
 extern "C" void __cdecl SKILLS_SrvDo048_BladeFury(); // 0x005D68A0
-extern "C" void __cdecl SKILLS_SrvDo053_Unused(); // 0x005D7B60
+int __fastcall SKILLS_SrvDo053_ApplyAreaDamage(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005D7B60
 int __fastcall SKILLS_SrvDo054_BladeShield(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D7E10
 int __fastcall SKILLS_SrvDo056_Golem(D2GameStrc*, D2UnitStrc*, int, int); // 0x005C5100
 int __fastcall SKILLS_SrvDo058_Revive(D2GameStrc*, D2UnitStrc*, int, int); // 0x005C56C0
@@ -4411,41 +4411,41 @@ int __fastcall SKILLS_SrvDo128_CryHelp(D2GameStrc*, D2UnitStrc*, int, int); // 0
 int __fastcall SKILLS_SrvDo129_ImpTeleport(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D1AB0
 int __fastcall SKILLS_SrvDo132_ImpFireMissile(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D2090
 int __fastcall SKILLS_SrvDo136_DeathMaul(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D25B0
-extern "C" void __cdecl SKILLS_SrvDo138_Unused(); // 0x005D27B0
-extern "C" void __cdecl SKILLS_SrvDo142_Unused(); // 0x005D7CE0
+int __fastcall SKILLS_SrvDo138_CreatePerpendicularMissileLine(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005D27B0
+int __fastcall SKILLS_SrvDo142_ApplyAreaCombat(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005D7CE0
 int __fastcall SKILLS_SrvDo145_PeriodicAreaDamage(D2GameStrc*, D2UnitStrc*, int, int); // 0x005C8380
-extern "C" void __cdecl SKILLS_SrvDo147_Unused(); // 0x005D2B20
+int __fastcall SKILLS_SrvDo147_UpdateRiderPath(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005D2B20
 int __fastcall SKILLS_SrvDo149_NecromageMissile(D2GameStrc*, D2UnitStrc*, int, int); // 0x005CE0B0
 int __fastcall SKILLS_SrvDo150_Smite(D2GameStrc*, D2UnitStrc*, int, int); // 0x005CE9F0
-extern "C" void __cdecl SKILLS_SrvDo151_Unused(); // 0x005CA260
+int __fastcall SKILLS_SrvDo151_CreateMissileAtTargetOffset(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005CA260
 int __fastcall SKILLS_SrvDo152_DiabLight(D2GameStrc*, D2UnitStrc*, int, int); // 0x005CC690
-extern "C" void __cdecl sub_005C4B00(); // 0x005C4B00
+int __fastcall SKILLS_SrvDo031_RaiseSkeleton_Mage(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005C4B00
 int __fastcall SKILLS_ExplodeCorpse(D2GameStrc*, D2UnitStrc*, int, int); // 0x005C4DF0
 int __fastcall SKILLS_SrvDo057_IronGolem(D2GameStrc*, D2UnitStrc*, int, int); // 0x005C5250
-extern "C" void __cdecl sub_005C58B0(); // 0x005C58B0
-extern "C" void __cdecl sub_005C5D00(); // 0x005C5D00
+int __fastcall SKILLS_SrvDo060_BoneWall(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005C58B0
+int __fastcall SKILLS_SrvDo062_BonePrison(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005C5D00
 int __fastcall SKILLS_SrvDo123_Volcano(D2GameStrc*, D2UnitStrc*, int, int); // 0x005C8080
 int __fastcall SKILLS_SrvDo124_Armageddon_Hurricane(D2GameStrc*, D2UnitStrc*, int, int); // 0x005C8190
 int __fastcall SKILLS_SrvDo146_PeriodicRandomMissile(D2GameStrc*, D2UnitStrc*, int, int); // 0x005C8520
 int __fastcall SKILLS_SrvDo021_Telekinesis(D2GameStrc*, D2UnitStrc*, int, int); // 0x005C98F0
-extern "C" void __cdecl sub_005C9EA0(); // 0x005C9EA0
+int __fastcall SKILLS_SrvDo024_FireWall(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005C9EA0
 int __fastcall SKILLS_SrvDo144_Hydra(D2GameStrc*, D2UnitStrc*, int, int); // 0x005CA910
-extern "C" void __cdecl sub_005CC050(); // 0x005CC050
-extern "C" void __cdecl sub_005CCE80(); // 0x005CCE80
+int __fastcall SKILLS_SrvDo093_GargoyleTrap(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005CC050
+int __fastcall SKILLS_SrvDo100_DiabCold(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005CCE80
 int __fastcall SKILLS_SrvDo107_Mosquito(D2GameStrc*, D2UnitStrc*, int, int); // 0x005CDA00
-extern "C" void __cdecl sub_005CDC10(); // 0x005CDC10
+int __fastcall SKILLS_ConsumeCorpse(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005CDC10
 int __fastcall SKILLS_SrvDo066_HolyFire_HolyShock_Sanctuary_Conviction(D2GameStrc*, D2UnitStrc*, int, int); // 0x005CF3A0
-extern "C" void __cdecl sub_005CF900(); // 0x005CF900
-extern "C" void __cdecl sub_005D0350(); // 0x005D0350
+int __fastcall SKILLS_SrvDo067_Charge(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005CF900
+int __fastcall SKILLS_SrvDo079_Conversion(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005D0350
 int __fastcall SKILLS_SrvDo080_FistOfTheHeavens(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D0670
 int __fastcall SKILLS_SrvDo082_Redemption(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D0E90
 int __fastcall SKILLS_SrvDo127_SuckBlood(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D16A0
 int __fastcall SKILLS_SrvDo130_VineAttack(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D1CD0
 int __fastcall SKILLS_SrvDo131_OverseerWhip(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D1F70
-extern "C" void __cdecl sub_005D3140(); // 0x005D3140
-extern "C" void __cdecl sub_005D8780(); // 0x005D8780
+int __fastcall SKILLS_SrvDo033_PsychicHammer(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005D3140
+int __fastcall SKILLS_SrvDoStageRoll(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005D8780
 int __fastcall SKILLS_SrvDo009_Frenzy(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D8E00
-extern "C" void __cdecl sub_005DBC60(); // 0x005DBC60
+int __fastcall SKILLS_SrvDo013_Fend_Zeal_Fury(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005DBC60
 int __fastcall SKILLS_SrvDo099_PrimePoisonNova(D2GameStrc*, D2UnitStrc*, int, int); // 0x005CCD10
 int __fastcall SKILLS_SrvDo014_LightningStrike(D2GameStrc*, D2UnitStrc*, int, int); // 0x005DBE50
 int __fastcall SKILLS_SrvDo006_InnerSight_SlowMissiles(D2GameStrc*, D2UnitStrc*, int, int); // 0x005DB1C0
@@ -4589,7 +4589,7 @@ extern "C" struct d2data_007325B0_t gData_007325B0 = {
     (const void*)(unsigned int)&SKILLITEM_EventFunc06_AttackerTakesDamage,
     (const void*)(unsigned int)&SKILLITEM_EventFunc07_Knockback,
     (const void*)(unsigned int)&SKILLITEM_EventFunc08_Howl,
-    (const void*)(unsigned int)&sub_005BFAA0,
+    (const void*)(unsigned int)&SKILLITEM_EventFunc09_Stupidity,
     (const void*)(unsigned int)&SKILLITEM_EventFunc10_AttackerTakesLightDamage,
     (const void*)(unsigned int)&SKILLITEM_EventFunc11_ApplyFireDamage,
     (const void*)(unsigned int)&SKILLITEM_EventFunc12_ApplyColdDamage,
@@ -4603,7 +4603,7 @@ extern "C" struct d2data_007325B0_t gData_007325B0 = {
     (const void*)(unsigned int)&SKILLITEM_EventFunc20_SkillOnAttackHitKill,
     (const void*)(unsigned int)&SKILLITEM_EventFunc21_SkillOnGetHit,
     (const void*)(unsigned int)&SKILLS_EventFunc22_AbsorbPhysicalDamage,
-    (const void*)(unsigned int)&sub_005C6530,
+    (const void*)(unsigned int)&D2GAME_EventFunc23,
     (const void*)(unsigned int)&SKILLS_EventFunc24_EnergyShield,
     (const void*)(unsigned int)&SKILLS_EventFunc25_AbsorbElementalDamage,
     (const void*)(unsigned int)&SKILLS_EventFunc26_ShareDamageWithOwner,
@@ -4620,22 +4620,22 @@ extern const int gnRandomElemTypes[4] = { 1, 2, 4, 5 }; // 0x006E1278
 
 extern SkillStartFunc gpfnSkillSrvStartFunctions[92] = {
     0, (SkillStartFunc)&SKILLS_SrvSt01_Attack_LeftHandSwing, (SkillStartFunc)&SKILLS_SrvSt02_Kick, (SkillStartFunc)&SKILLS_SrvSt03_Unsummon, (SkillStartFunc)&sub_005DA8B0, (SkillStartFunc)&SKILLS_SrvSt05_Jab, (SkillStartFunc)&SKILLS_SrvSt06_PowerStrike_ChargedStrike, (SkillStartFunc)&SKILLS_SrvSt07_Impale, (SkillStartFunc)&SKILLS_SrvSt08_Strafe, (SkillStartFunc)&SKILLS_SrvSt09_Fend, (SkillStartFunc)&SKILLS_SrvSt10_LightningStrike, (SkillStartFunc)&SKILLS_SrvSt11_Inferno_ArcticBlast, (SkillStartFunc)&SKILLS_SrvSt12_Telekinesis_DragonFlight, (SkillStartFunc)&SKILLS_SrvSt13_ThunderStorm, (SkillStartFunc)&SKILLS_SrvSt14_Hydra, (SkillStartFunc)&SKILLS_SrvSt15_RaiseSkeleton_Mage,
-    (SkillStartFunc)&SKILLS_SrvSt16_PoisonDagger, (SkillStartFunc)&SKILLS_SrvSt17_Poison_CorpseExplosion, (SkillStartFunc)&SKILLS_SrvSt18_Attract, (SkillStartFunc)&SKILLS_SrvSt19_BonePrison, (SkillStartFunc)&SKILLS_SrvSt20_IronGolem, (SkillStartFunc)&SKILLS_SrvSt21_Revive, (SkillStartFunc)&SKILLS_SrvSt22_PsychicHammer, (SkillStartFunc)&SKILLS_SrvSt23_AssasinChargeStrikes, (SkillStartFunc)&SKILLS_SrvSt24_DragonTalon, (SkillStartFunc)&SKILLS_SrvSt25_64_DragonClaw_MonFrenzy, (SkillStartFunc)&SKILLS_SrvSt26_BladeFury, (SkillStartFunc)&sub_005D7090, (SkillStartFunc)&SKILLS_SrvSt28_BladeShield, (SkillStartFunc)&SKILLS_SrvSt29_Sacrifice, 0, (SkillStartFunc)&SKILLS_SrvSt31_Charge,
-    (SkillStartFunc)&SKILLS_SrvSt32_Conversion_Bash_Stun_Concentrate_BearSmite, (SkillStartFunc)&SKILLS_SrvSt33_FindPotion_GrimWard, (SkillStartFunc)&SKILLS_SrvSt34_FindItem, (SkillStartFunc)&SKILLS_SrvSt35_Vengeance, (SkillStartFunc)&SKILLS_SrvSt36_HolyShield, (SkillStartFunc)&SKILLS_SrvSt37_Zeal_Fury_BloodLordFrenzy, (SkillStartFunc)&SKILLS_SrvSt38_Whirlwind, (SkillStartFunc)&SKILLS_SrvSt39_Berserk, (SkillStartFunc)&SKILLS_SrvSt40_Leap, (SkillStartFunc)&SKILLS_SrvSt41_LeapAttack, (SkillStartFunc)&SKILLS_SrvSt42_FireHit, (SkillStartFunc)&SKILLS_SrvSt43_MaggotEgg, (SkillStartFunc)&SKILLS_SrvSt44_MaggotUp, (SkillStartFunc)&SKILLS_SrvSt45_MaggotDown, (SkillStartFunc)&SKILLS_SrvSt46_AndrialSpray, (SkillStartFunc)&sub_005CB730,
+    (SkillStartFunc)&SKILLS_SrvSt16_PoisonDagger, (SkillStartFunc)&SKILLS_SrvSt17_Poison_CorpseExplosion, (SkillStartFunc)&SKILLS_SrvSt18_Attract, (SkillStartFunc)&SKILLS_SrvSt19_BonePrison, (SkillStartFunc)&SKILLS_SrvSt20_IronGolem, (SkillStartFunc)&SKILLS_SrvSt21_Revive, (SkillStartFunc)&SKILLS_SrvSt22_PsychicHammer, (SkillStartFunc)&SKILLS_SrvSt23_AssasinChargeStrikes, (SkillStartFunc)&SKILLS_SrvSt24_DragonTalon, (SkillStartFunc)&SKILLS_SrvSt25_64_DragonClaw_MonFrenzy, (SkillStartFunc)&SKILLS_SrvSt26_BladeFury, (SkillStartFunc)&SKILLS_SrvSt27_DragonTail, (SkillStartFunc)&SKILLS_SrvSt28_BladeShield, (SkillStartFunc)&SKILLS_SrvSt29_Sacrifice, 0, (SkillStartFunc)&SKILLS_SrvSt31_Charge,
+    (SkillStartFunc)&SKILLS_SrvSt32_Conversion_Bash_Stun_Concentrate_BearSmite, (SkillStartFunc)&SKILLS_SrvSt33_FindPotion_GrimWard, (SkillStartFunc)&SKILLS_SrvSt34_FindItem, (SkillStartFunc)&SKILLS_SrvSt35_Vengeance, (SkillStartFunc)&SKILLS_SrvSt36_HolyShield, (SkillStartFunc)&SKILLS_SrvSt37_Zeal_Fury_BloodLordFrenzy, (SkillStartFunc)&SKILLS_SrvSt38_Whirlwind, (SkillStartFunc)&SKILLS_SrvSt39_Berserk, (SkillStartFunc)&SKILLS_SrvSt40_Leap, (SkillStartFunc)&SKILLS_SrvSt41_LeapAttack, (SkillStartFunc)&SKILLS_SrvSt42_FireHit, (SkillStartFunc)&SKILLS_SrvSt43_MaggotEgg, (SkillStartFunc)&SKILLS_SrvSt44_MaggotUp, (SkillStartFunc)&SKILLS_SrvSt45_MaggotDown, (SkillStartFunc)&SKILLS_SrvSt46_AndrialSpray, (SkillStartFunc)&SKILLS_SrvSt47_Jump,
     (SkillStartFunc)&SKILLS_SrvSt48_SwarmMove, (SkillStartFunc)&SKILLS_SrvSt49_Nest_EvilHutSpawner, (SkillStartFunc)&SKILLS_SrvSt50_QuickStrike, (SkillStartFunc)&SKILLS_SrvSt51_Submerge, (SkillStartFunc)&SKILLS_SrvSt52_Emerge, (SkillStartFunc)&SKILLS_SrvSt53_MonInferno, (SkillStartFunc)&SKILLS_SrvSt54_DiabRun, (SkillStartFunc)&SKILLS_SrvSt55_Mosquito, (SkillStartFunc)&SKILLS_SrvSt56_FeralRage_Maul, (SkillStartFunc)&SKILLS_SrvSt57_Rabies, (SkillStartFunc)&SKILLS_SrvSt58_FireClaws, (SkillStartFunc)&SKILLS_SrvSt59_ImpInferno, (SkillStartFunc)&SKILLS_SrvSt60_SuckBlood, (SkillStartFunc)&SKILLS_SrvSt61_SelfResurrect, (SkillStartFunc)&SKILLS_SrvSt62_MinionSpawner, (SkillStartFunc)&SKILLS_SrvSt63_Corpse_VineCycler,
-    (SkillStartFunc)&SKILLS_HasTarget, (SkillStartFunc)&sub_0056CAB0
+    (SkillStartFunc)&SKILLS_HasTarget, (SkillStartFunc)&SKILLS_SrvSt65_Throw_LeftHandThrow
 }; // 0x00732140
 
 extern "C" SkillDoFunc gData_007322B0[192] = {
-    0, (SkillDoFunc)&SKILLS_SrvDo001_Attack_LeftHandSwing, (SkillDoFunc)&SKILLS_SrvDo002_Kick_PowerStrike_MonIceSpear_Impale_Bash_Stun_Concentrate_BearSmite_Vengeance_Berserk_FireClaws, (SkillDoFunc)&SKILLS_SrvDo003_Throw, (SkillDoFunc)&SKILLS_SrvDo004_Unsummon, (SkillDoFunc)&SKILLS_SrvDo005_LeftHandThrow, (SkillDoFunc)&SKILLS_SrvDo006_InnerSight_SlowMissiles, (SkillDoFunc)&SKILLS_SrvDo007_Jab, (SkillDoFunc)&SKILLS_SrvDo008_MultipleShot_Teeth_ShockWave, (SkillDoFunc)&SKILLS_SrvDo009_Frenzy, (SkillDoFunc)&SKILLS_SrvDo010_GuidedArrow_BoneSpirit, (SkillDoFunc)&SKILLS_SrvDo011_ChargedStrike, (SkillDoFunc)&SKILLS_SrvDo012_Strafe, (SkillDoFunc)&sub_005DBC60, (SkillDoFunc)&SKILLS_SrvDo014_LightningStrike, (SkillDoFunc)&SKILLS_SrvDo015_Dopplezon,
-    (SkillDoFunc)&SKILLS_SrvDo016_Valkyrie, (SkillDoFunc)&SKILLS_SrvDo017_ChargedBolt_BoltSentry, (SkillDoFunc)&SKILLS_SrvDo018_DefensiveBuff, (SkillDoFunc)&SKILLS_SrvDo019_Inferno_ArcticBlast, (SkillDoFunc)&SKILLS_SrvDo020_StaticField, (SkillDoFunc)&SKILLS_SrvDo021_Telekinesis, (SkillDoFunc)&SKILLS_SrvDo022_NovaAttack, (SkillDoFunc)&SKILLS_SrvDo023_Blaze_EnergyShield_SpiderLay, (SkillDoFunc)&sub_005C9EA0, (SkillDoFunc)&SKILLS_SrvDo025_Enchant, (SkillDoFunc)&SKILLS_SrvDo026_ChainLightning, (SkillDoFunc)&SKILLS_SrvDo027_Teleport, (SkillDoFunc)&SKILLS_SrvDo028_Meteor_Blizzard_Eruption_BaalTaunt_Catapult, (SkillDoFunc)&SKILLS_SrvDo029_ThunderStorm, (SkillDoFunc)&SKILLS_SrvDo030_Curse, (SkillDoFunc)&sub_005C4B00,
-    (SkillDoFunc)&SKILLS_SrvDo032_PoisonDagger, (SkillDoFunc)&sub_005D3140, (SkillDoFunc)&SKILLS_SrvDo034_TigerStrike_CobraStrike_RoyalStrike, (SkillDoFunc)&SKILLS_SrvDo035_FistsOfFire_ClawsOfThunder_BladesOfIce, (SkillDoFunc)&SKILLS_SrvDo036_ClawsOfThunder_ProgressiveFn2, (SkillDoFunc)&SKILLS_SrvDo037_ClawsOfThunder_ProgressiveFn3, (SkillDoFunc)&SKILLS_SrvDo038_FistsOfFire_BladesOfIce_ProgressiveFn2, (SkillDoFunc)&SKILLS_SrvDo039_FistsOfFire_BladesOfIce_ProgressiveFn3, (SkillDoFunc)&SKILLS_SrvDo040_RoyalStrike_ProgressiveFn1, (SkillDoFunc)&SKILLS_SrvDo041_RoyalStrike_ProgressiveFn3, (SkillDoFunc)&SKILLS_SrvDo042_DragonTalon, (SkillDoFunc)&SKILLS_SrvDo043_ShockField, (SkillDoFunc)&SKILLS_SrvDo044_BladeSentinel, (SkillDoFunc)&SKILLS_SrvDo045_Sentry, (SkillDoFunc)&SKILLS_SrvDo046_DragonClaw, (SkillDoFunc)&SKILLS_SrvDo047_CloakOfShadows,
-    (SkillDoFunc)&SKILLS_SrvDo048_BladeFury, (SkillDoFunc)&SKILLS_SrvDo049_ShadowWarrior_Master, (SkillDoFunc)&SKILLS_SrvDo050_DragonTail, (SkillDoFunc)&SKILLS_SrvDo051_MindBlast, (SkillDoFunc)&SKILLS_SrvDo052_DragonFlight, (SkillDoFunc)&SKILLS_SrvDo053_Unused, (SkillDoFunc)&SKILLS_SrvDo054_BladeShield, (SkillDoFunc)&SKILLS_ExplodeCorpse, (SkillDoFunc)&SKILLS_SrvDo056_Golem, (SkillDoFunc)&SKILLS_SrvDo057_IronGolem, (SkillDoFunc)&SKILLS_SrvDo058_Revive, (SkillDoFunc)&SKILLS_SrvDo059_Attract, (SkillDoFunc)&sub_005C58B0, (SkillDoFunc)&SKILLS_SrvDo061_Confuse, (SkillDoFunc)&sub_005C5D00, (SkillDoFunc)&SKILLS_SrvDo063_PoisonExplosion,
-    (SkillDoFunc)&SKILLS_SrvDo064_Sacrifice, (SkillDoFunc)&SKILLS_SrvDo065_BasicAura, (SkillDoFunc)&SKILLS_SrvDo066_HolyFire_HolyShock_Sanctuary_Conviction, (SkillDoFunc)&sub_005CF900, (SkillDoFunc)&SKILLS_SrvDo068_BasicShout, (SkillDoFunc)&SKILLS_SrvDo069_FindPotion, (SkillDoFunc)&SKILLS_SrvDo070_DoubleSwing, (SkillDoFunc)&SKILLS_SrvDo071_Taunt, (SkillDoFunc)&sub_005D8780, (SkillDoFunc)&SKILLS_SrvDo073_BlessedHammer, (SkillDoFunc)&SKILLS_SrvDo074_DoubleThrow, (SkillDoFunc)&SKILLS_SrvDo075_GrimWard, (SkillDoFunc)&SKILLS_SrvDo076_Whirlwind, (SkillDoFunc)&SKILLS_SrvDo077_Leap, (SkillDoFunc)&SKILLS_SrvDo078_LeapAttack, (SkillDoFunc)&sub_005D0350,
-    (SkillDoFunc)&SKILLS_SrvDo080_FistOfTheHeavens, (SkillDoFunc)&SKILLS_SrvDo081_HolyFreeze, (SkillDoFunc)&SKILLS_SrvDo082_Redemption, (SkillDoFunc)&SKILLS_SrvDo083_FireHit, (SkillDoFunc)&SKILLS_SrvDo084_MaggotEgg, (SkillDoFunc)&SKILLS_SrvDo085_UnholyBolt_ShamanFire, (SkillDoFunc)&SKILLS_SrvDo086_MaggotDown, (SkillDoFunc)&SKILLS_SrvDo087_MaggotLay, (SkillDoFunc)&SKILLS_SrvDo088_AndrialSpray, (SkillDoFunc)&SKILLS_SrvDo089_Jump, (SkillDoFunc)&SKILLS_SrvDo090_SwarmMove, (SkillDoFunc)&SKILLS_SrvDo091_Nest_EvilHutSpawner, (SkillDoFunc)&SKILLS_SrvDo092_QuickStrike, (SkillDoFunc)&sub_005CC050, (SkillDoFunc)&SKILLS_SrvDo094_Submerge, (SkillDoFunc)&SKILLS_SrvDo095_MonInferno,
-    (SkillDoFunc)&SKILLS_SrvDo096_ZakarumHeal_Bestow, (SkillDoFunc)&SKILLS_SrvDo097_Resurrect, (SkillDoFunc)&SKILLS_SrvDo098_MonTeleport, (SkillDoFunc)&SKILLS_SrvDo099_PrimePoisonNova, (SkillDoFunc)&sub_005CCE80, (SkillDoFunc)&SKILLS_SrvDo101_FingerMageSpider, (SkillDoFunc)&SKILLS_SrvDo102_DiabWall, (SkillDoFunc)&SKILLS_SrvDo103_DiabRun, (SkillDoFunc)&SKILLS_SrvDo104_DiabPrison, (SkillDoFunc)&SKILLS_SrvDo105_DesertTurret, (SkillDoFunc)&SKILLS_SrvDo106_ArcaneTower, (SkillDoFunc)&SKILLS_SrvDo107_Mosquito, (SkillDoFunc)&sub_005CDC10, (SkillDoFunc)&SKILLS_SrvDo109_MonFrenzy, (SkillDoFunc)&SKILLS_SrvDo110_Hireable_RogueMissile, (SkillDoFunc)&SKILLS_SrvDo111_FetishAura,
+    0, (SkillDoFunc)&SKILLS_SrvDo001_Attack_LeftHandSwing, (SkillDoFunc)&SKILLS_SrvDo002_Kick_PowerStrike_MonIceSpear_Impale_Bash_Stun_Concentrate_BearSmite_Vengeance_Berserk_FireClaws, (SkillDoFunc)&SKILLS_SrvDo003_Throw, (SkillDoFunc)&SKILLS_SrvDo004_Unsummon, (SkillDoFunc)&SKILLS_SrvDo005_LeftHandThrow, (SkillDoFunc)&SKILLS_SrvDo006_InnerSight_SlowMissiles, (SkillDoFunc)&SKILLS_SrvDo007_Jab, (SkillDoFunc)&SKILLS_SrvDo008_MultipleShot_Teeth_ShockWave, (SkillDoFunc)&SKILLS_SrvDo009_Frenzy, (SkillDoFunc)&SKILLS_SrvDo010_GuidedArrow_BoneSpirit, (SkillDoFunc)&SKILLS_SrvDo011_ChargedStrike, (SkillDoFunc)&SKILLS_SrvDo012_Strafe, (SkillDoFunc)&SKILLS_SrvDo013_Fend_Zeal_Fury, (SkillDoFunc)&SKILLS_SrvDo014_LightningStrike, (SkillDoFunc)&SKILLS_SrvDo015_Dopplezon,
+    (SkillDoFunc)&SKILLS_SrvDo016_Valkyrie, (SkillDoFunc)&SKILLS_SrvDo017_ChargedBolt_BoltSentry, (SkillDoFunc)&SKILLS_SrvDo018_DefensiveBuff, (SkillDoFunc)&SKILLS_SrvDo019_Inferno_ArcticBlast, (SkillDoFunc)&SKILLS_SrvDo020_StaticField, (SkillDoFunc)&SKILLS_SrvDo021_Telekinesis, (SkillDoFunc)&SKILLS_SrvDo022_NovaAttack, (SkillDoFunc)&SKILLS_SrvDo023_Blaze_EnergyShield_SpiderLay, (SkillDoFunc)&SKILLS_SrvDo024_FireWall, (SkillDoFunc)&SKILLS_SrvDo025_Enchant, (SkillDoFunc)&SKILLS_SrvDo026_ChainLightning, (SkillDoFunc)&SKILLS_SrvDo027_Teleport, (SkillDoFunc)&SKILLS_SrvDo028_Meteor_Blizzard_Eruption_BaalTaunt_Catapult, (SkillDoFunc)&SKILLS_SrvDo029_ThunderStorm, (SkillDoFunc)&SKILLS_SrvDo030_Curse, (SkillDoFunc)&SKILLS_SrvDo031_RaiseSkeleton_Mage,
+    (SkillDoFunc)&SKILLS_SrvDo032_PoisonDagger, (SkillDoFunc)&SKILLS_SrvDo033_PsychicHammer, (SkillDoFunc)&SKILLS_SrvDo034_TigerStrike_CobraStrike_RoyalStrike, (SkillDoFunc)&SKILLS_SrvDo035_FistsOfFire_ClawsOfThunder_BladesOfIce, (SkillDoFunc)&SKILLS_SrvDo036_ClawsOfThunder_ProgressiveFn2, (SkillDoFunc)&SKILLS_SrvDo037_ClawsOfThunder_ProgressiveFn3, (SkillDoFunc)&SKILLS_SrvDo038_FistsOfFire_BladesOfIce_ProgressiveFn2, (SkillDoFunc)&SKILLS_SrvDo039_FistsOfFire_BladesOfIce_ProgressiveFn3, (SkillDoFunc)&SKILLS_SrvDo040_RoyalStrike_ProgressiveFn1, (SkillDoFunc)&SKILLS_SrvDo041_RoyalStrike_ProgressiveFn3, (SkillDoFunc)&SKILLS_SrvDo042_DragonTalon, (SkillDoFunc)&SKILLS_SrvDo043_ShockField, (SkillDoFunc)&SKILLS_SrvDo044_BladeSentinel, (SkillDoFunc)&SKILLS_SrvDo045_Sentry, (SkillDoFunc)&SKILLS_SrvDo046_DragonClaw, (SkillDoFunc)&SKILLS_SrvDo047_CloakOfShadows,
+    (SkillDoFunc)&SKILLS_SrvDo048_BladeFury, (SkillDoFunc)&SKILLS_SrvDo049_ShadowWarrior_Master, (SkillDoFunc)&SKILLS_SrvDo050_DragonTail, (SkillDoFunc)&SKILLS_SrvDo051_MindBlast, (SkillDoFunc)&SKILLS_SrvDo052_DragonFlight, (SkillDoFunc)&SKILLS_SrvDo053_ApplyAreaDamage, (SkillDoFunc)&SKILLS_SrvDo054_BladeShield, (SkillDoFunc)&SKILLS_ExplodeCorpse, (SkillDoFunc)&SKILLS_SrvDo056_Golem, (SkillDoFunc)&SKILLS_SrvDo057_IronGolem, (SkillDoFunc)&SKILLS_SrvDo058_Revive, (SkillDoFunc)&SKILLS_SrvDo059_Attract, (SkillDoFunc)&SKILLS_SrvDo060_BoneWall, (SkillDoFunc)&SKILLS_SrvDo061_Confuse, (SkillDoFunc)&SKILLS_SrvDo062_BonePrison, (SkillDoFunc)&SKILLS_SrvDo063_PoisonExplosion,
+    (SkillDoFunc)&SKILLS_SrvDo064_Sacrifice, (SkillDoFunc)&SKILLS_SrvDo065_BasicAura, (SkillDoFunc)&SKILLS_SrvDo066_HolyFire_HolyShock_Sanctuary_Conviction, (SkillDoFunc)&SKILLS_SrvDo067_Charge, (SkillDoFunc)&SKILLS_SrvDo068_BasicShout, (SkillDoFunc)&SKILLS_SrvDo069_FindPotion, (SkillDoFunc)&SKILLS_SrvDo070_DoubleSwing, (SkillDoFunc)&SKILLS_SrvDo071_Taunt, (SkillDoFunc)&SKILLS_SrvDoStageRoll, (SkillDoFunc)&SKILLS_SrvDo073_BlessedHammer, (SkillDoFunc)&SKILLS_SrvDo074_DoubleThrow, (SkillDoFunc)&SKILLS_SrvDo075_GrimWard, (SkillDoFunc)&SKILLS_SrvDo076_Whirlwind, (SkillDoFunc)&SKILLS_SrvDo077_Leap, (SkillDoFunc)&SKILLS_SrvDo078_LeapAttack, (SkillDoFunc)&SKILLS_SrvDo079_Conversion,
+    (SkillDoFunc)&SKILLS_SrvDo080_FistOfTheHeavens, (SkillDoFunc)&SKILLS_SrvDo081_HolyFreeze, (SkillDoFunc)&SKILLS_SrvDo082_Redemption, (SkillDoFunc)&SKILLS_SrvDo083_FireHit, (SkillDoFunc)&SKILLS_SrvDo084_MaggotEgg, (SkillDoFunc)&SKILLS_SrvDo085_UnholyBolt_ShamanFire, (SkillDoFunc)&SKILLS_SrvDo086_MaggotDown, (SkillDoFunc)&SKILLS_SrvDo087_MaggotLay, (SkillDoFunc)&SKILLS_SrvDo088_AndrialSpray, (SkillDoFunc)&SKILLS_SrvDo089_Jump, (SkillDoFunc)&SKILLS_SrvDo090_SwarmMove, (SkillDoFunc)&SKILLS_SrvDo091_Nest_EvilHutSpawner, (SkillDoFunc)&SKILLS_SrvDo092_QuickStrike, (SkillDoFunc)&SKILLS_SrvDo093_GargoyleTrap, (SkillDoFunc)&SKILLS_SrvDo094_Submerge, (SkillDoFunc)&SKILLS_SrvDo095_MonInferno,
+    (SkillDoFunc)&SKILLS_SrvDo096_ZakarumHeal_Bestow, (SkillDoFunc)&SKILLS_SrvDo097_Resurrect, (SkillDoFunc)&SKILLS_SrvDo098_MonTeleport, (SkillDoFunc)&SKILLS_SrvDo099_PrimePoisonNova, (SkillDoFunc)&SKILLS_SrvDo100_DiabCold, (SkillDoFunc)&SKILLS_SrvDo101_FingerMageSpider, (SkillDoFunc)&SKILLS_SrvDo102_DiabWall, (SkillDoFunc)&SKILLS_SrvDo103_DiabRun, (SkillDoFunc)&SKILLS_SrvDo104_DiabPrison, (SkillDoFunc)&SKILLS_SrvDo105_DesertTurret, (SkillDoFunc)&SKILLS_SrvDo106_ArcaneTower, (SkillDoFunc)&SKILLS_SrvDo107_Mosquito, (SkillDoFunc)&SKILLS_ConsumeCorpse, (SkillDoFunc)&SKILLS_SrvDo109_MonFrenzy, (SkillDoFunc)&SKILLS_SrvDo110_Hireable_RogueMissile, (SkillDoFunc)&SKILLS_SrvDo111_FetishAura,
     (SkillDoFunc)&SKILLS_SrvDo112_MonCurseCast, (SkillDoFunc)&SKILLS_SrvDo113_Scroll_Book, (SkillDoFunc)&SKILLS_SrvDo114_Raven, (SkillDoFunc)&SKILLS_SrvDo115_Vines, (SkillDoFunc)&SKILLS_SrvDo116_Wearwolf_Wearbear, (SkillDoFunc)&SKILLS_SrvDo117_Firestorm, (SkillDoFunc)&SKILLS_SrvDo118_Twister_Tornado, (SkillDoFunc)&SKILLS_SrvDo119_DruidSummon, (SkillDoFunc)&SKILLS_SrvDo120_FeralRage_Maul, (SkillDoFunc)&SKILLS_SrvDo121_Rabies, (SkillDoFunc)&SKILLS_SrvDo122_Hunger, (SkillDoFunc)&SKILLS_SrvDo123_Volcano, (SkillDoFunc)&SKILLS_SrvDo124_Armageddon_Hurricane, (SkillDoFunc)&SKILLS_SrvDo125_WakeOfDestruction, (SkillDoFunc)&SKILLS_SrvDo126_ImpInferno, (SkillDoFunc)&SKILLS_SrvDo127_SuckBlood,
-    (SkillDoFunc)&SKILLS_SrvDo128_CryHelp, (SkillDoFunc)&SKILLS_SrvDo129_ImpTeleport, (SkillDoFunc)&SKILLS_SrvDo130_VineAttack, (SkillDoFunc)&SKILLS_SrvDo131_OverseerWhip, (SkillDoFunc)&SKILLS_SrvDo132_ImpFireMissile, (SkillDoFunc)&SKILLS_SrvDo133_Impregnate, (SkillDoFunc)&SKILLS_SrvDo134_SiegeBeastStomp, (SkillDoFunc)&SKILLS_SrvDo135_MinionSpawner, (SkillDoFunc)&SKILLS_SrvDo136_DeathMaul, (SkillDoFunc)&SKILLS_SrvDo137_FenrisRage, (SkillDoFunc)&SKILLS_SrvDo138_Unused, (SkillDoFunc)&SKILLS_SrvDo139_BaalColdMissiles, (SkillDoFunc)&SKILLS_SrvDo140_BaalTentacle, (SkillDoFunc)&SKILLS_SrvDo141_BaalCorpseExplode, (SkillDoFunc)&SKILLS_SrvDo142_Unused, (SkillDoFunc)&SKILLS_SrvDo143_FistsOfFire_RoyalStrike_ProgressiveFn,
-    (SkillDoFunc)&SKILLS_SrvDo144_Hydra, (SkillDoFunc)&SKILLS_SrvDo145_PeriodicAreaDamage, (SkillDoFunc)&SKILLS_SrvDo146_PeriodicRandomMissile, (SkillDoFunc)&SKILLS_SrvDo147_Unused, (SkillDoFunc)&SKILLS_SrvDo148_DoomKnightMissile, (SkillDoFunc)&SKILLS_SrvDo149_NecromageMissile, (SkillDoFunc)&SKILLS_SrvDo150_Smite, (SkillDoFunc)&SKILLS_SrvDo151_Unused, (SkillDoFunc)&SKILLS_SrvDo152_DiabLight
+    (SkillDoFunc)&SKILLS_SrvDo128_CryHelp, (SkillDoFunc)&SKILLS_SrvDo129_ImpTeleport, (SkillDoFunc)&SKILLS_SrvDo130_VineAttack, (SkillDoFunc)&SKILLS_SrvDo131_OverseerWhip, (SkillDoFunc)&SKILLS_SrvDo132_ImpFireMissile, (SkillDoFunc)&SKILLS_SrvDo133_Impregnate, (SkillDoFunc)&SKILLS_SrvDo134_SiegeBeastStomp, (SkillDoFunc)&SKILLS_SrvDo135_MinionSpawner, (SkillDoFunc)&SKILLS_SrvDo136_DeathMaul, (SkillDoFunc)&SKILLS_SrvDo137_FenrisRage, (SkillDoFunc)&SKILLS_SrvDo138_CreatePerpendicularMissileLine, (SkillDoFunc)&SKILLS_SrvDo139_BaalColdMissiles, (SkillDoFunc)&SKILLS_SrvDo140_BaalTentacle, (SkillDoFunc)&SKILLS_SrvDo141_BaalCorpseExplode, (SkillDoFunc)&SKILLS_SrvDo142_ApplyAreaCombat, (SkillDoFunc)&SKILLS_SrvDo143_FistsOfFire_RoyalStrike_ProgressiveFn,
+    (SkillDoFunc)&SKILLS_SrvDo144_Hydra, (SkillDoFunc)&SKILLS_SrvDo145_PeriodicAreaDamage, (SkillDoFunc)&SKILLS_SrvDo146_PeriodicRandomMissile, (SkillDoFunc)&SKILLS_SrvDo147_UpdateRiderPath, (SkillDoFunc)&SKILLS_SrvDo148_DoomKnightMissile, (SkillDoFunc)&SKILLS_SrvDo149_NecromageMissile, (SkillDoFunc)&SKILLS_SrvDo150_Smite, (SkillDoFunc)&SKILLS_SrvDo151_CreateMissileAtTargetOffset, (SkillDoFunc)&SKILLS_SrvDo152_DiabLight
 }; // 0x007322B0
 #pragma comment(linker, "/alternatename:?gpfnSkillSrvDoFunctions@@3PAP6IHPAUD2GameStrc@@PAUD2UnitStrc@@HH@ZA=_gData_007322B0")

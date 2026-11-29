@@ -167,12 +167,12 @@ unsigned int __fastcall AIUTIL_GetDistanceToCoordinates(D2UnitStrc* pUnit, int n
 
 
 
-int __fastcall MONSTERUNIQUE_CheckMonTypeFlag(D2UnitStrc* pUnit, int nFlag); // 0x005A0180
+extern "C" int __fastcall MONSTERUNIQUE_CheckMonTypeFlag(D2UnitStrc* pUnit, unsigned short wMask); // 0x005A0180
 
 
 int __fastcall sub_00451F30_HasFlags(D2UnitStrc* pUnit, unsigned int nFlags); // 0x00451F30
 
-int __fastcall sub_005A0180_HasMask(D2UnitStrc* pUnit, unsigned short wMask); // 0x005A0180
+extern "C" int __fastcall MONSTERUNIQUE_CheckMonTypeFlag(D2UnitStrc* pUnit, unsigned short wMask); // 0x005A0180
 
 int __fastcall AITHINK_CanUnitSwitchAi(D2UnitStrc* pUnit, D2MonStatsTxt* pMonStatsTxtRecord, int nAiMode, int bCheckIfSuperUnique); // 0x005B0DA0
 
@@ -1496,7 +1496,7 @@ int __fastcall AIUTIL_CanUnitSwitchAi(D2UnitStrc* pUnit, int nAiMode)
     {
         return 0;
     }
-    if (sub_005A0180_HasMask(pUnit, 10))
+    if (MONSTERUNIQUE_CheckMonTypeFlag(pUnit, 10))
     {
         return 0;
     }
@@ -1558,10 +1558,10 @@ static int __stdcall AIUTIL_ShouldUseAlternativeTarget(D2UnitStrc** ppTarget, in
     D2UnitStrc* pPathTarget = PATH_GetTargetUnit(pPath);
     const int nX = D2COMMON_10175_PathGetFirstPointX(pPath);
     const int nY = D2COMMON_10176_PathGetFirstPointY(pPath);
-    PATH_SetTargetUnit(pPath, pCurrentTarget);
+    PATH_SetPathTarget(pPath, pCurrentTarget);
     PATH_SetType(pPath, 2);
     D2Common_10142(pPath, pUnit, 0);
-    PATH_SetTargetUnit(pPath, pPathTarget);
+    PATH_SetPathTarget(pPath, pPathTarget);
     D2COMMON_10170_PathSetTargetPos(pPath, nX, nY);
     PATH_SetType(pPath, nPathType);
 
@@ -2039,24 +2039,24 @@ int __fastcall MONSTERSPAWN_GetResurrectMode(D2UnitStrc* pUnit, int bUseResurrec
     return MONMODE_NEUTRAL;
 }
 
-extern "C" void __cdecl sub_005DC8E0(); // 0x005DC8E0
-extern "C" void __cdecl sub_005DCBD0(); // 0x005DCBD0
-extern "C" void __cdecl sub_005DCC60(); // 0x005DCC60
-extern "C" void __cdecl sub_005DCCC0(); // 0x005DCCC0
-extern "C" void __cdecl sub_005DCE10(); // 0x005DCE10
+D2UnitStrc* __fastcall AIUTIL_TargetCallback_FindMonsterInDeathMode(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, void* pCallbackArg); // 0x005DC8E0
+D2UnitStrc* __fastcall AIUTIL_TargetCallback_SelectEligibleHostileTarget(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, void* pCallbackArg); // 0x005DCBD0
+D2UnitStrc* __fastcall AIUTIL_TargetCallback_SelectHighThreatTarget(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, void* pCallbackArg); // 0x005DCC60
+D2UnitStrc* __fastcall AIUTIL_TargetCallback_SelectHighThreatTargetWithClearApproach(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, void* pCallbackArg); // 0x005DCCC0
+D2UnitStrc* __fastcall AIUTIL_TargetCallback_CountLivingMonstersOfClass(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, void* pCallbackArg); // 0x005DCE10
 
 extern const D2UnkAiTableStrc gaAiTargetSearchTable[13] = {
     { 0 },
     { 0 },
     { 1 },
     { 0, (D2UnitStrc *(__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, void*))&AIUTIL_TargetCallback_CountAndFindFriendlyMonster },
-    { 0, (D2UnitStrc *(__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, void*))&sub_005DC8E0 },
+    { 0, (D2UnitStrc *(__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, void*))&AIUTIL_TargetCallback_FindMonsterInDeathMode },
     { 2, (D2UnitStrc *(__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, void*))&AIUTIL_TargetCallback_SelectHostileTarget },
-    { 0, (D2UnitStrc *(__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, void*))&sub_005DCBD0 },
-    { 0, (D2UnitStrc *(__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, void*))&sub_005DCC60 },
+    { 0, (D2UnitStrc *(__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, void*))&AIUTIL_TargetCallback_SelectEligibleHostileTarget },
+    { 0, (D2UnitStrc *(__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, void*))&AIUTIL_TargetCallback_SelectHighThreatTarget },
     { 0, (D2UnitStrc *(__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, void*))&AIUTIL_TargetCallback_FindClosestClosedDoor },
     { 3, (D2UnitStrc *(__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, void*))&AIUTIL_TargetCallback_CountDeadMinions },
     { 3 },
-    { 2, (D2UnitStrc *(__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, void*))&sub_005DCCC0 },
-    { 0, (D2UnitStrc *(__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, void*))&sub_005DCE10 }
+    { 2, (D2UnitStrc *(__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, void*))&AIUTIL_TargetCallback_SelectHighThreatTargetWithClearApproach },
+    { 0, (D2UnitStrc *(__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, void*))&AIUTIL_TargetCallback_CountLivingMonstersOfClass }
 }; // 0x006E3300
