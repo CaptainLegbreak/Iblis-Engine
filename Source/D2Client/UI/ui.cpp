@@ -492,7 +492,7 @@ void __fastcall AUTOMAP_UnregisterHandlerTable(void* hWnd, D2MsgHandlerEntryStrc
 
 
 
-void __fastcall sub_00472890(D2DrlgActStrc* pAct); // 0x00472890
+void __fastcall GFX_InitLevelWeather(D2DrlgActStrc* pAct); // 0x00472890
 
 
 
@@ -1824,7 +1824,7 @@ void __fastcall UI_FreeLoadingScreen()
         HIREABLES_InitTextColorA();
         VIEW_InitBeltColors();
         HIREABLES_InitTextColorB();
-        sub_00472890(gnTownLevelId);
+        GFX_InitLevelWeather(gnTownLevelId);
         GAME_ExtendDelay(0x7D0);
     }
     gdwGlobal_007A2884 = 0;
@@ -2694,8 +2694,8 @@ void __fastcall UI_DrawLoadingScreen(int bAdvanceFrame)
     {
         if (!gnLoadingBarColor)
         {
-            gnLoadingBarColor = D2Win_10034_MixRGB(0x60, 0, 0);
-            gnLoadingBoxColor = D2Win_10034_MixRGB(0xFF, 0xFF, 0);
+            gnLoadingBarColor = PALETTE_FindPaletteIndex(0x60, 0, 0);
+            gnLoadingBoxColor = PALETTE_FindPaletteIndex(0xFF, 0xFF, 0);
         }
 
         if (!gbLoadingAfterUnload)

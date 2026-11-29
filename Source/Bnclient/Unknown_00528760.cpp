@@ -8,18 +8,18 @@ unsigned char* __fastcall SHA_Interleave(unsigned char* pDest, const unsigned ch
 int D2BigPairStrc::sub_00528760_ComputeLoginProof(D2BigLoginRecordStrc* pRecord, const unsigned char* pSalt, const unsigned char* pServerPublic)
 {
     unsigned char abKey[0x20];
-    void* hPublic = BIGNUM_FromBinary(pServerPublic, 0x20);
-    void* hPublicRef = hPublic;
+    D2StormBigStrc* hPublic = BIGNUM_FromBinary(pServerPublic, 0x20);
+    D2StormBigStrc* hPublicRef = hPublic;
     if (BIGNUM_CompareUnsigned(hPublic, 0) != 1)
     {
         GAME_DeleteBigNum(hPublic);
         return 0;
     }
-    void* hExp;
+    D2StormBigStrc* hExp;
     pState->sub_00527F40_ComputePrivateKey(pSalt, pRecord->szName, pRecord->szPassword, &hExp);
-    void* hKey = BIGNUM_FromUnsigned(0);
-    void* hKeyRef = hKey;
-    void* hSecret = BIGNUM_FromBinary(pRecord->abPrivate, 0x20);
+    D2StormBigStrc* hKey = BIGNUM_FromUnsigned(0);
+    D2StormBigStrc* hKeyRef = hKey;
+    D2StormBigStrc* hSecret = BIGNUM_FromBinary(pRecord->abPrivate, 0x20);
     const int nResult = pState->sub_005280C0_ComputeSessionKey(hSecret, hPublicRef, hExp, hKeyRef);
     GAME_DeleteBigNum(hSecret);
     GAME_DeleteBigNum(hPublicRef);

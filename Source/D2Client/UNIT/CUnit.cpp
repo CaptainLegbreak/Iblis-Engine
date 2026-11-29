@@ -57,7 +57,7 @@ enum
 extern "C" __declspec(dllimport) int __stdcall IsBadCodePtr(FARPROC lpfn);                                  // 0x006CC34C
 
 
-int __cdecl GAME_GetTickCounter(); // 0x0044DA90
+unsigned int __cdecl GAME_GetTickCounter(); // 0x0044DA90
 
 
 
@@ -444,7 +444,7 @@ static int __stdcall CUNIT_CheckSkillSelectProc(D2UnitStrc* pPlayer, D2UnitStrc*
 void __stdcall STATLIST_FreeModStats(void* pArg); // 0x00625960
 
 // 0x004645B0
-static int __stdcall CUNIT_CanInterruptSequence(int nUnused, D2UnitStrc* pUnit); // 0x004645B0
+static int __stdcall CUNIT_CanInterruptSequence(D2SkillStrc* pUnused, D2UnitStrc* pUnit); // 0x004645B0
 
 D2UnitStrc* __stdcall DEBUG_GetUnitFromTypeAndGUID(int nUnitType, int nUnitId); // 0x00534650
 
@@ -1279,7 +1279,7 @@ void __fastcall CUNIT_PlayerFaceUnit(D2UnitStrc* pUnit)
 }
 
 // 0x00464600
-int __fastcall CUNIT_CanUseSkill(D2UnitStrc* pUnit, int nArg)
+int __fastcall CUNIT_CanUseSkill(D2UnitStrc* pUnit, D2SkillStrc* pSkill)
 {
     if (INVENTORY_GetCursorItem(pUnit->pInventory))
     {
@@ -1307,7 +1307,7 @@ int __fastcall CUNIT_CanUseSkill(D2UnitStrc* pUnit, int nArg)
 
     case 18:
     {
-        return CUNIT_CanInterruptSequence(nArg, pUnit);
+        return CUNIT_CanInterruptSequence(pSkill, pUnit);
     }
 
     case 13:
@@ -1795,9 +1795,9 @@ int __fastcall CUNIT_IsPetSkillTarget(D2UnitStrc* unit, D2UnitStrc* target)
 }
 
 
-static int __stdcall CUNIT_CanInterruptSequence(int nUnused, D2UnitStrc* pUnit)
+static int __stdcall CUNIT_CanInterruptSequence(D2SkillStrc* pUnused, D2UnitStrc* pUnit)
 {
-    int* pDead = &nUnused;
+    D2SkillStrc** pDead = &pUnused;
     D2SkillStrc* pSkill = UNITS_GetUsedSkill(pUnit);
     if (!pSkill)
     {
