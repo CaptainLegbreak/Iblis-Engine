@@ -97,7 +97,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-29 12:13 PT: **PR #55, 6b sync to Codex 3c4448e (#550).** 510/510 compile, **57 warnings**; **480 unresolved (482), 216 defined twice**, 1,363 aliases, **81 interface refusals (83)**: two D2Game quest callbacks fixed, none new. #54 merged.
+- 2026-11-29 12:50 PT: **PR #56, 6b sync to Codex 3a330f8 (#551).** 510/510 compile, **57 warnings**; **473 unresolved (480), 216 defined twice**, 1,353 aliases, 81 interface refusals (unchanged; Game.cpp's SendPacket67 now `INV_SendPacket67`, still 8 argument bytes vs 4). #55 merged.
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
@@ -454,3 +454,4 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 - 2026-11-29 10:58 PT: #548 sync up as PR #53. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
 - 2026-11-29 11:35 PT: #549 sync up as PR #54. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
 - 2026-11-29 12:13 PT: #550 sync up as PR #55. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
+- 2026-11-29 12:50 PT: #551 sync up as PR #56. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
