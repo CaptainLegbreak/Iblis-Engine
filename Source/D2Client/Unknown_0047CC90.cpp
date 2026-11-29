@@ -1509,6 +1509,16 @@ static void MINIPANEL_DrawModeCel(int nMode)
     }
 }
 
+// 0x0047E860
+void __stdcall VIEW_DrawCelFrame(int nFrame, int nX, int nY)
+{
+    D2GfxDataStrc tContext;
+    memset(&tContext, 0, sizeof(tContext));
+    tContext.pCelFile = gpSlotCells;
+    tContext.nFrame = nFrame;
+    sub_004F6480(&tContext, nX, nY, -1, 5, 0);
+}
+
 // 0x0047E8B0
 static void MINIPANEL_LayoutSlots(int nMode)
 {

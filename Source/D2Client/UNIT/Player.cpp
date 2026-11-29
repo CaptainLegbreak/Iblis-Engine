@@ -436,15 +436,6 @@ void __stdcall DUNGEON_GetAdjacentRoomsListFromRoom(D2ActiveRoomStrc* pRoom, D2A
 
 int gbPlayerCommandPending;                                                                                     // 0x007A5264
 
-inline D2MonStatsTxt* __fastcall DATATBLS_GetMonStatsTxtRecordInline(int nMonsterId)
-{
-    if (nMonsterId >= 0 && nMonsterId < sgptDataTables->nMonStatsTxtRecordCount)
-    {
-        return &sgptDataTables->pMonStatsTxt[nMonsterId];
-    }
-    return 0;
-}
-
 // 0x0045C460
 int __fastcall DATATBLS_GetMonStatsTxtRecordCount()
 {
@@ -2666,17 +2657,6 @@ void __fastcall PLAYER_UpdatePlayerMode(D2UnitStrc* pUnit)
     if (STATES_CheckStateMaskActiveOnUnit(pUnit))
         SKILLS_RunStateActiveFuncs(pUnit);
     PLAYER_PlaceOnFreeCoords(pUnit);
-}
-
-// 0x00463830
-int __fastcall PLAYER_GetBaseIdFromMonsterId(int nMonsterId)
-{
-    D2MonStatsTxt* pMonStatsTxtRecord = DATATBLS_GetMonStatsTxtRecordInline(nMonsterId);
-    if (pMonStatsTxtRecord)
-    {
-        return pMonStatsTxtRecord->nBaseId;
-    }
-    return nMonsterId;
 }
 
 extern D2StringRefStrc gaStringRefs[9] = {
