@@ -2181,7 +2181,7 @@ void __fastcall TEXT_PrintPartyText(const Unicode* wszText, char nColor)
 
         if (nStart + nCount != nTotal)
         {
-            while (nCount > 0 && !sub_00526D30_IsLineBreak(&wszText[nStart], nCount + 1))
+            while (nCount > 0 && !UNICODE_IsLineBreak(&wszText[nStart], nCount + 1))
                 nCount--;
         }
 
@@ -3893,7 +3893,7 @@ extern "C" void __cdecl D2CLIENT_CloseNPCTalk(); // 0x004A17D0
 extern "C" void __cdecl TEXT_RegisterPressMsgHandler(); // 0x004A6000
 extern "C" void __cdecl TEXT_WheelCaptureMsg(); // 0x004A6310
 extern "C" void __cdecl TEXT_ButtonCaptureMsg(); // 0x004A6350
-extern "C" void __cdecl sub_004A63B0_WheelMsgHandler(); // 0x004A63B0
+extern "C" void __cdecl TEXT_WheelMsgHandler(); // 0x004A63B0
 
 #pragma pack(push, 1)
 struct d2data_00722F38_t

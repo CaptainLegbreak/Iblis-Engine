@@ -413,7 +413,7 @@ struct D2GameDataTableStrc
     void Unlock(int nLockHandle);
     void Unlink(D2GameStrc* pGame);                                                                         // 0x0052E490
     void Delete(D2GameStrc* pGame); // 0x0052E590
-    void sub_0052E5B0(D2GameStrc* pGame);
+    void RemoveGame(D2GameStrc* pGame);
     void DeleteUnlock(D2GameStrc* pGame, int nLockHandle);                                                  // 0x0052E5D0
     D2GameStrc* Ptr(unsigned int nHashValue, const D2HashKeyNoneStrc* pKey);                                // 0x0052E650
     D2GameStrc* Ptr(unsigned int nHashValue);
@@ -2934,7 +2934,7 @@ void D2GameDataTableStrc::Delete(D2GameStrc* pGame)
 }
 
 // 0x0052E5B0
-void D2GameDataTableStrc::sub_0052E5B0(D2GameStrc* pGame)
+void D2GameDataTableStrc::RemoveGame(D2GameStrc* pGame)
 {
     Unlink(pGame);
     InternalDelete(pGame);
@@ -3171,12 +3171,12 @@ void __cdecl GAME_AssertFail()
 }
 
 // 0x0052DAF0
-extern "C" __declspec(dllexport) int __cdecl sub_0052DAF0() {
+int __cdecl sub_0052DAF0() {
     return 1;
 }
 
 // 0x0052DB00
-extern "C" __declspec(dllexport) int __cdecl GAME_VerifyReceiveSaveFilePart() {
+int __fastcall GAME_VerifyReceiveSaveFilePart(int nClientId) {
     return 1;
 }
 

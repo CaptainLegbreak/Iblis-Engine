@@ -268,7 +268,7 @@ static int DDCORE_OpenSurfaces(int nResolutionMode)
         gnRenderWidth = 800;
         gnRenderHeight = 600;
     }
-    sub_00511DF0_DDrawSetMode(nResolutionMode);
+    DDRAW_SetResolutionMode(nResolutionMode);
     gnScreenWidth2 = gaDDrawModeWidth[nResolutionMode];
     gnScreenHeight2 = gaDDrawModeHeight[nResolutionMode];
 
@@ -713,7 +713,7 @@ void __fastcall DDCORE_PauseSurface(void* hWnd, int nResolutionMode, int nWindow
             gpDDrawPalette->Release();
             gpDDrawPalette = 0;
         }
-        gbSurfaceActive_007C9140 = 0;
+        ghRenderWindow = 0;
     }
     else
     {
@@ -851,7 +851,7 @@ int __fastcall DDCORE_FloorTileDraw(D2TileLibraryEntryStrc* pTile, D2GfxLightExS
 // 0x005136F0
 void __cdecl DDRAW_DrawVideoFrame()
 {
-    if (!gbSurfaceActive_007C9140)
+    if (!ghRenderWindow)
         return;
     BinkDoFrame(gpDDrawBink);
     D2_ASSERT(gpRenderCriticalSection, 0x42);

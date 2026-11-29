@@ -46,7 +46,7 @@ void sub_F28_EmitScalarDeletingDestructor(D2BnLogStrc* pLog)
 }
 
 // 0x00518C20
-void __cdecl sub_00518C20_DeleteQueueLock()
+void __cdecl BNCLIENT_DeleteQueueLock()
 {
     BNMESSQUEUE_DeleteQueueLock();
 }

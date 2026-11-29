@@ -140,7 +140,7 @@ void __fastcall DDSMACK_DecodeSmacker(const char* szFile, D2SmackRecordStrc* pRe
     DDSMACK_CloseSmacker(pRecord);
 }
 
-extern int gbSurfaceActive_007C9140;                                                                        // 0x007C9140
+extern void* ghRenderWindow;                                                                        // 0x007C9140
 
 // 0x005135F0
 void __fastcall DDSMACK_PlaySmacker(D2SmackRecordStrc* pRecord)
@@ -154,7 +154,7 @@ void __fastcall DDSMACK_PlaySmacker(D2SmackRecordStrc* pRecord)
             return;
         if (!SmackWait(hSmack))
         {
-            if (!gbSurfaceActive_007C9140)
+            if (!ghRenderWindow)
                 return;
             if (hSmack->bNewPalette)
             {

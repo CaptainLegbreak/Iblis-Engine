@@ -2007,7 +2007,7 @@ NEXT_TEXT:;
         TEXT_DrawCenteredText(gnPanelOffsetX + 0xC1, gnPanelOffsetY + gnScreenHeight - 0x1C7, gnPanelOffsetX + 0x136, (const Unicode*)pCharStatsTxtRecord->wszClassName, 0);
 
         const char* szName = ROSTER_GetUnitName(pPlayer);
-        const unsigned int nChars = sub_005262A0_Utf8CountChars(szName, strlen(szName)) + 1;
+        const unsigned int nChars = UNICODE_Utf8CountChars(szName, strlen(szName)) + 1;
         if (nChars > 11)
         {
             if (nChars >= 14)
@@ -2326,7 +2326,7 @@ extern "C" void __cdecl TEXT_KeyDownMsg(); // 0x004A18C0
 extern "C" void __cdecl TEXT_RegisterPressMsgHandler(); // 0x004A6000
 extern "C" void __cdecl TEXT_WheelCaptureMsg(); // 0x004A6310
 extern "C" void __cdecl TEXT_ButtonCaptureMsg(); // 0x004A6350
-extern "C" void __cdecl sub_004A63B0_WheelMsgHandler(); // 0x004A63B0
+extern "C" void __cdecl TEXT_WheelMsgHandler(); // 0x004A63B0
 
 #pragma pack(push, 1)
 struct d2data_00724810_t

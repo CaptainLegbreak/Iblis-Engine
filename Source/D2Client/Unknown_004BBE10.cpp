@@ -24,37 +24,7 @@ class SpinnerImplementation;
 
 #pragma pack(push, 2)
 
-class UIWidget
-{
-public:
-    static void* operator new(size_t nSize)
-    {
-        return SMemAlloc(nSize, gszNew, -1, 0);
-    }
-
-    static void operator delete(void* pMemory)
-    {
-        if (pMemory)
-        {
-            SMemFree(pMemory, "delete", -1, 0);
-        }
-    }
-
-    virtual ~UIWidget() = 0;
-    virtual void Draw() = 0;
-    virtual int OnMouseWheel(SMSGHANDLER_PARAMS* pMsg) = 0;
-    virtual int OnLButtonDown(SMSGHANDLER_PARAMS* pMsg) = 0;
-    virtual int OnLButtonUp(SMSGHANDLER_PARAMS* pMsg) = 0;
-    virtual int MsgSlot05(SMSGHANDLER_PARAMS* pMsg) = 0;
-    virtual int OnKeyDown(SMSGHANDLER_PARAMS* pMsg) = 0;
-    virtual int MsgSlot07(SMSGHANDLER_PARAMS* pMsg) = 0;
-    virtual int MsgSlot08(SMSGHANDLER_PARAMS* pMsg) = 0;
-    virtual int OnKeyRight(SMSGHANDLER_PARAMS* pMsg) = 0;
-    virtual int OnKeyLeft(SMSGHANDLER_PARAMS* pMsg) = 0;
-    virtual int GetValue() = 0;
-
-    int unk0x04;
-};
+#include "D2ClientUiWidget.h"
 
 
 
@@ -77,7 +47,7 @@ public:
     virtual int OnKeyRight(SMSGHANDLER_PARAMS* pMsg);
     virtual int OnKeyLeft(SMSGHANDLER_PARAMS* pMsg);
     virtual int GetValue();
-    virtual int sub_004BBFB0_GetRepeatStep();
+    virtual int EDITBOX_GetRepeatStep();
 
     int HitTestUpArrow(SMSGHANDLER_PARAMS* pMsg);
     int HitTestDownArrow(SMSGHANDLER_PARAMS* pMsg);
@@ -325,7 +295,7 @@ int SpinnerImplementation::GetValue()
 }
 
 // 0x004BBFB0
-int SpinnerImplementation::sub_004BBFB0_GetRepeatStep()
+int SpinnerImplementation::EDITBOX_GetRepeatStep()
 {
     if (!bUpPressed && !bDownPressed)
         return 0;
@@ -555,7 +525,7 @@ int SpinnerWrapper::GetValue()
 // 0x004BC330
 int SpinnerWrapper::sub_004BC330_ForwardSlot30(int nArg)
 {
-    return pImpl->sub_004BBFB0_GetRepeatStep();
+    return pImpl->EDITBOX_GetRepeatStep();
 }
 
 // 0x004BC340

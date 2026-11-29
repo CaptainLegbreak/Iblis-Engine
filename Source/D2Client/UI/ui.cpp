@@ -345,7 +345,7 @@ const Unicode* __fastcall D2LANG_GetStringByReferenceString(const char* szKey); 
 Unicode* __fastcall UNICODE_ToUnicode(Unicode* pDest, const char* szSource, int nLength); // 0x00526320
 
 
-void __fastcall sub_005272B0_FormatText(Unicode* pDst, const Unicode* pText, const Unicode* pFormat, int nMaxLength, int nLanguage); // 0x005272B0
+void __fastcall UNICODE_FormatText(Unicode* pDst, const Unicode* pText, const Unicode* pFormat, int nMaxLength, int nLanguage); // 0x005272B0
 
 
 
@@ -815,7 +815,7 @@ static void __stdcall UI_GetPlayerHoverName(D2UnitStrc* pUnit, Unicode* pDst, in
         for (int i = 0; i < 0x80; i++)
             wszName[i] = 0;
         sub_00526F20_ToUnicode((Unicode*)wszName, szName, 0x80);
-        sub_005272B0_FormatText(pDst, (Unicode*)wszName, D2LANG_GetStringFromTblIndex(0x90B), nMaxLength, STRTABLE_GetLanguage());
+        UNICODE_FormatText(pDst, (Unicode*)wszName, D2LANG_GetStringFromTblIndex(0x90B), nMaxLength, STRTABLE_GetLanguage());
         *pFlag = 1;
         return;
     }
@@ -1379,7 +1379,7 @@ void __cdecl UI_LoadPlayerUI()
 {
     PANEL_LoadPartyCels();
     TEXT_InitTextEntryLengths();
-    sub_004AA920_LoadPanelCel();
+    SKILLTREE_LoadPanelCel();
     SPELLSEL_InitSkillIcons();
     MONSTER_ResetTradeState();
     INV_ResetHover();
@@ -1396,7 +1396,7 @@ void __cdecl UI_FreePlayerUI()
 {
     PANEL_FreePartyCels();
     sub_004A7AD0_Nop();
-    sub_004AA980_FreePanelCel();
+    SKILLTREE_FreePanelCel();
     SPELLSEL_FreeSkillIcons();
     TEXT_ClearQuestFlags();
     NPCMENU_ResetNpcMenu();
@@ -2333,7 +2333,7 @@ void __fastcall UI_ClearPanelHandlers(int nPanel)
     case 0x4:
         AUTOMAP_UnregisterHandlerTable(WINDOW_GetWindow(), gaSkillTreeHandlers, 0x2);
         UI_StartUIVarDelay();
-        sub_004ABF10_ClearSkillStates();
+        SKILLTREE_ClearSkillStates();
         return;
     case 0x2:
         UI_CloseGoldDialog();
@@ -2960,7 +2960,7 @@ void __cdecl UI_ShutdownUI()
     if (CUNIT_GetPlayerUnit())
     {
         SPELLSEL_FreeSkillIcons();
-        sub_004AA980_FreePanelCel();
+        SKILLTREE_FreePanelCel();
     }
     FONT_UnloadFonts();
     TEXT_FreeTextResources();
@@ -3061,7 +3061,7 @@ void __fastcall UI_DrawUIPanels(D2ViewStrc* pView)
     }
     UI_DrawProgressiveStates();
     if (gaUIVarStates[4])
-        sub_004AC690_DrawSkillPanel();
+        SKILLTREE_DrawPanel();
     if (gaUIVarStates[2])
         TEXT_DrawCharStats();
     if (gaUIVarStates[22])

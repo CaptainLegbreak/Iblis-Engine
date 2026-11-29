@@ -222,7 +222,7 @@ enum
     SKILLSFLAGINDEX_TARGETALLY = 26,
 };
 
-extern unsigned int gdwBitMasks[]; // 0x006CE268
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
 
 
 
@@ -440,6 +440,8 @@ typedef void (__fastcall* SUNIT_IterateFn)(D2GameStrc* pGame, D2UnitStrc* pUnit,
 extern D2ServerCallbacks* gpServerCallbacks; // 0x00883D50
 
 extern const unsigned int gdwInvBitMasks[]; // 0x006CE2E8
+
+#include "D2LanguageNames.h"
 
 #define STAT_HITPOINTS 6
 #define STAT_MANA 8

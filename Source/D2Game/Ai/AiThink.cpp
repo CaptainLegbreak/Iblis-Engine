@@ -531,14 +531,6 @@ int __fastcall AITHINK_HandleMonsterAiPreActions(D2GameStrc* pGame, D2UnitStrc* 
 
 struct D2AiCallback11ArgStrc;
 
-struct D2AiCallback11ArgStrc
-{
-    D2UnitStrc* pTarget;
-    int nDistance;
-    D2UnitStrc* unk0x08;
-    int unk0x0C[7];
-};
-
 // 0x005B13E0
 int __fastcall AITHINK_HandleMonsterAiPreActions(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam)
 {
@@ -588,7 +580,7 @@ int __fastcall AITHINK_HandleMonsterAiPreActions(D2GameStrc* pGame, D2UnitStrc* 
     D2AiCallback11ArgStrc arg;
     arg.pTarget = 0;
     arg.nDistance = 0x7FFFFFFF;
-    arg.unk0x08 = pTarget;
+    arg.pExcludedUnit = pTarget;
     AIUTIL_FindTargetWithCallback(pGame, pUnit, &arg, 0, 11);
 
     if (!arg.pTarget)
@@ -846,7 +838,7 @@ void __fastcall AITHINK_Fn039_PinHead(D2GameStrc* pGame, D2UnitStrc* pUnit, D2Ai
 void __fastcall AITHINK_Fn040_MaggotEgg(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005F6530
 void __fastcall AITHINK_Fn041_Towner(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005E7540
 void __fastcall AITHINK_Fn042_Vendor(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005E9E00
-extern "C" void __cdecl sub_005F6630_InitAiParamsFrame(); // 0x005F6630
+void __fastcall AITHINK_InitializeSpawnTimerAndCount(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005F6630
 void __fastcall AITHINK_Fn043_FoulCrowNest(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005F6650
 void __fastcall AITHINK_Fn044_Duriel(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005F67B0
 void __fastcall AITHINK_Fn045_Sarcophagus(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005F6A10
@@ -1065,9 +1057,9 @@ extern D2AiTableStrc gaAiTable[148] = {
     { 1, 0, (AiFn)&AITHINK_Fn040_MaggotEgg },
     { 0, 0, (AiFn)&AITHINK_Fn041_Towner },
     { 0, 0, (AiFn)&AITHINK_Fn042_Vendor },
-    { 1, (AiFn)&sub_005F6630_InitAiParamsFrame, (AiFn)&AITHINK_Fn043_FoulCrowNest },
+    { 1, (AiFn)&AITHINK_InitializeSpawnTimerAndCount, (AiFn)&AITHINK_Fn043_FoulCrowNest },
     { 1, 0, (AiFn)&AITHINK_Fn044_Duriel },
-    { 1, (AiFn)&sub_005F6630_InitAiParamsFrame, (AiFn)&AITHINK_Fn045_Sarcophagus },
+    { 1, (AiFn)&AITHINK_InitializeSpawnTimerAndCount, (AiFn)&AITHINK_Fn045_Sarcophagus },
     { 1, 0, (AiFn)&AITHINK_Fn046_ElementalBeast },
     { 1, 0, (AiFn)&AITHINK_Fn047_FlyingScimitar },
     { 1, 0, (AiFn)&AITHINK_Fn048_ZakarumZealot },
@@ -1143,7 +1135,7 @@ extern D2AiTableStrc gaAiTable[148] = {
     { 1, 0, (AiFn)&AITHINK_Fn118_Succubus },
     { 1, 0, (AiFn)&AITHINK_Fn119_SuccubusWitch },
     { 1, 0, (AiFn)&AITHINK_Fn120_Overseer },
-    { 1, (AiFn)&sub_005F6630_InitAiParamsFrame, (AiFn)&AITHINK_Fn121_MinionSpawner },
+    { 1, (AiFn)&AITHINK_InitializeSpawnTimerAndCount, (AiFn)&AITHINK_Fn121_MinionSpawner },
     { 1, (AiFn)&AITHINK_InitializeImpMountTarget, (AiFn)&AITHINK_Fn122_Imp },
     { 1, 0, (AiFn)&AITHINK_Fn123_Catapult },
     { 1, 0, (AiFn)&AITHINK_Fn124_FrozenHorror },

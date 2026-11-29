@@ -125,7 +125,7 @@ void __fastcall TEXT_ShowNpcMessage(D2UnitStrc* pUnit, unsigned short nMessage, 
         D2Win_10127_SetFont(nPreviousFont);
         SOUNDINST_LockSpeechSounds();
         gtTextState.hHintSound = 0;
-        int nSound = sub_004E0650_GetStringSound(nMessage);
+        int nSound = SOUNDINST_GetStringSound(nMessage);
         if (nSound)
         {
             UNITSND_ReleaseSkillSfx(pUnit);

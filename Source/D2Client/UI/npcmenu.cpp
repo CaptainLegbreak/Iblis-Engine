@@ -151,7 +151,7 @@ public:
     virtual void Draw(); virtual void Slot02(); virtual void Slot03(); virtual void Slot04(); virtual void Slot05();
     virtual void Slot06(); virtual void Slot07(); virtual void Slot08(); virtual void Slot09(); virtual void Slot10();
     virtual int GetCount();
-    virtual void sub_004BBFB0_GetRepeatStep();
+    virtual void EDITBOX_GetRepeatStep();
     virtual unsigned int GetAt(int nIndex);
 };
 
@@ -3154,35 +3154,6 @@ int __cdecl NPCMENU_CloseSubMenuToMain()
     return 1;
 }
 
-struct Handler;
-
-
-struct SelectionEntry;
-
-struct Message
-{
-    char pad00[10];
-    short wheel;
-    char padWheel[24-10-2];
-    int handled;
-    int result;
-};
-
-struct Handler
-{
-    virtual int unused0(Message*);
-    virtual int unused1(Message*);
-    virtual int wheel(Message*);
-    virtual int unused3(Message*);
-    virtual int unused4(Message*);
-    virtual int unused5(Message*);
-    virtual int unused6(Message*);
-    virtual int previous2(Message*);
-    virtual int next2(Message*);
-    virtual int previous1(Message*);
-    virtual int next1(Message*);
-};
-
 // 0x004B5850
 int __cdecl NPCMENU_CloseConfirmAndRebuild()
 {
@@ -3663,7 +3634,7 @@ void __fastcall NPCMENU_NpcInteractPacket(unsigned char nUnitType, int nUnitId, 
 struct D2TextHeaderStrc;
 
 // 0x004B6C70
-int __cdecl sub_004B6C70_OpenNpcMenu()
+int __cdecl NPCMENU_OpenMainPanel()
 {
     if (!NPC_GET_INTERACT_UNIT())
     {
@@ -3712,7 +3683,7 @@ int __cdecl NPCMENU_OpenConfirm()
 }
 
 // 0x004B6DA0
-int __cdecl sub_004B6DA0_InitHandler()
+int __cdecl NPCMENU_InitNpcIndex()
 {
     gaNpcIndex[0].nCount = 4;
     gaNpcIndex[0].apfHandlers[2] = NPCMENU_OpenConfirm;
@@ -4101,54 +4072,54 @@ extern "C" struct d2data_0072739C_t gData_0072739C = {
 extern int gnNpcIndexCount = 48; // 0x00725A74
 
 extern D2NpcIndexStrc gaNpcIndex[48] = {
-    { 148, 3, { 0xD35, 0xD44 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
-    { 176, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu }, 1 },
-    { 146, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu } },
-    { 154, 3, { 0xD35, 0xD06 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
-    { 177, 3, { 0xD35, 0xD44 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
-    { 199, 4, { 0xD35, 0xD44, 0xD46 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_OpenTradeShop, (int (__cdecl*)())&NPCMENU_OpenGambleShop }, 1 },
-    { 200, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu }, 1 },
-    { 147, 4, { 0xD35, 0xD44, 0xD46 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_OpenTradeShop, (int (__cdecl*)())&NPCMENU_OpenGambleShop }, 1 },
-    { 198, 3, { 0xD35, 0xD45 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_ShowMainMenu }, 1 },
-    { 201, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu }, 1 },
-    { 202, 3, { 0xD35, 0xD44 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
-    { 150, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu }, 1 },
-    { 178, 3, { 0xD35, 0xD06 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
-    { 155, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu }, 1 },
-    { 175, 3, { 0xD35, 0xD37 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_TravelToRogueEncampment }, 1 },
-    { 210, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu }, 1 },
-    { 244, 3, { 0xD35, 0xFB4 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_IdentifyItemsWait }, 1 },
-    { 265, 3, { 0xD35, 0xFB4 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_IdentifyItemsWait }, 1 },
-    { 245, 3, { 0xD35, 0xFB4 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_IdentifyItemsWait }, 1 },
-    { 246, 3, { 0xD35, 0xFB4 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_IdentifyItemsWait }, 1 },
-    { 251, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu } },
-    { 367, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu }, 1 },
+    { 148, 3, { 0xD35, 0xD44 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
+    { 176, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel }, 1 },
+    { 146, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel } },
+    { 154, 3, { 0xD35, 0xD06 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
+    { 177, 3, { 0xD35, 0xD44 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
+    { 199, 4, { 0xD35, 0xD44, 0xD46 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_OpenTradeShop, (int (__cdecl*)())&NPCMENU_OpenGambleShop }, 1 },
+    { 200, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel }, 1 },
+    { 147, 4, { 0xD35, 0xD44, 0xD46 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_OpenTradeShop, (int (__cdecl*)())&NPCMENU_OpenGambleShop }, 1 },
+    { 198, 3, { 0xD35, 0xD45 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_ShowMainMenu }, 1 },
+    { 201, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel }, 1 },
+    { 202, 3, { 0xD35, 0xD44 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
+    { 150, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel }, 1 },
+    { 178, 3, { 0xD35, 0xD06 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
+    { 155, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel }, 1 },
+    { 175, 3, { 0xD35, 0xD37 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_TravelToRogueEncampment }, 1 },
+    { 210, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel }, 1 },
+    { 244, 3, { 0xD35, 0xFB4 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_IdentifyItemsWait }, 1 },
+    { 265, 3, { 0xD35, 0xFB4 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_IdentifyItemsWait }, 1 },
+    { 245, 3, { 0xD35, 0xFB4 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_IdentifyItemsWait }, 1 },
+    { 246, 3, { 0xD35, 0xFB4 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_IdentifyItemsWait }, 1 },
+    { 251, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel } },
+    { 367, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel }, 1 },
     { 257, 2, { 0xD06 }, { (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
     { 405, 3, { 0xD44, 0xD46 }, { (int (__cdecl*)())&NPCMENU_OpenTradeShop, (int (__cdecl*)())&NPCMENU_OpenGambleShop }, 1 },
-    { 252, 4, { 0xD35, 0xD45, 0xD44 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_ShowMainMenu, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
-    { 253, 3, { 0xD35, 0xD06 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
-    { 254, 4, { 0xD35, 0xD44, 0xD46 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_OpenTradeShop, (int (__cdecl*)())&NPCMENU_OpenGambleShop }, 1 },
-    { 255, 3, { 0xD35, 0xD44 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
-    { 406, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu }, 1 },
-    { 257, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu }, 1 },
-    { 264, 3, { 0xD35, 0xD39 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_NpcMenuAction28b }, 1 },
-    { 297, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu }, 1 },
-    { 266, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu }, 1 },
-    { 331, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu }, 1 },
-    { 408, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu }, 1 },
-    { 378, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu }, 1 },
-    { 377, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu }, 1 },
-    { 521, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu }, 1 },
-    { 520, 3, { 0xD35, 0xFB4 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_IdentifyItemsWait }, 1 },
-    { 511, 3, { 0xD35, 0xD06 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
-    { 513, 3, { 0xD35, 0xD44 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
-    { 512, 4, { 0xD35, 0xD44, 0xD46 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_OpenTradeShop, (int (__cdecl*)())&NPCMENU_OpenGambleShop }, 1 },
-    { 514, 3, { 0xD35, 0xD46 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu, (int (__cdecl*)())&NPCMENU_OpenGambleShop }, 1 },
-    { 515, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu }, 1 },
-    { 527, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu } },
-    { 537, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu } },
-    { 538, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu } },
-    { 539, 2, { 0xD35 }, { (int (__cdecl*)())&sub_004B6C70_OpenNpcMenu } }
+    { 252, 4, { 0xD35, 0xD45, 0xD44 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_ShowMainMenu, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
+    { 253, 3, { 0xD35, 0xD06 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
+    { 254, 4, { 0xD35, 0xD44, 0xD46 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_OpenTradeShop, (int (__cdecl*)())&NPCMENU_OpenGambleShop }, 1 },
+    { 255, 3, { 0xD35, 0xD44 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
+    { 406, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel }, 1 },
+    { 257, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel }, 1 },
+    { 264, 3, { 0xD35, 0xD39 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_NpcMenuAction28b }, 1 },
+    { 297, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel }, 1 },
+    { 266, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel }, 1 },
+    { 331, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel }, 1 },
+    { 408, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel }, 1 },
+    { 378, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel }, 1 },
+    { 377, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel }, 1 },
+    { 521, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel }, 1 },
+    { 520, 3, { 0xD35, 0xFB4 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_IdentifyItemsWait }, 1 },
+    { 511, 3, { 0xD35, 0xD06 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
+    { 513, 3, { 0xD35, 0xD44 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_OpenTradeShop }, 1 },
+    { 512, 4, { 0xD35, 0xD44, 0xD46 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_OpenTradeShop, (int (__cdecl*)())&NPCMENU_OpenGambleShop }, 1 },
+    { 514, 3, { 0xD35, 0xD46 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel, (int (__cdecl*)())&NPCMENU_OpenGambleShop }, 1 },
+    { 515, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel }, 1 },
+    { 527, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel } },
+    { 537, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel } },
+    { 538, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel } },
+    { 539, 2, { 0xD35 }, { (int (__cdecl*)())&NPCMENU_OpenMainPanel } }
 }; // 0x00726C48
 
 extern "C" struct d2data_00727398_t gData_00727398 = {
@@ -4651,7 +4622,7 @@ extern D2NpcQuestHandlerStrc gaNpcHandlers[9] = {
     { 210, 14, 0, 1, (int (__cdecl *)())&NPCMENU_InitTravelKurastDocksHandler },
     { 150, 2, 0, 1, (int (__cdecl *)())&NPCMENU_InitHireHandler },
     { 154, 3, 1, 1, (int (__cdecl *)())&NPCMENU_InitImbueHandler },
-    { 148, 1, 0, 1, (int (__cdecl *)())&sub_004B6DA0_InitHandler },
+    { 148, 1, 0, 1, (int (__cdecl *)())&NPCMENU_InitNpcIndex },
     { 511, 35, 1, 1, (int (__cdecl *)())&NPCMENU_InitSocketHandler },
     { 512, 38, 1, 1, (int (__cdecl *)())&NPCMENU_InitPersonalizeHandler },
     { 515, 36, 0, 1, (int (__cdecl *)())&NPCMENU_InitHandler },

@@ -1981,7 +1981,7 @@ extern "C" void __cdecl TEXT_HotkeyMsg(); // 0x004A1870
 extern "C" void __cdecl TEXT_KeyDownMsg(); // 0x004A18C0
 extern "C" void __cdecl TEXT_WheelCaptureMsg(); // 0x004A6310
 extern "C" void __cdecl TEXT_ButtonCaptureMsg(); // 0x004A6350
-extern "C" void __cdecl sub_004A63B0_WheelMsgHandler(); // 0x004A63B0
+extern "C" void __cdecl TEXT_WheelMsgHandler(); // 0x004A63B0
 
 #pragma pack(push, 1)
 struct d2data_007246D8_t
@@ -2134,7 +2134,7 @@ extern D2MsgHandlerEntryStrc gaKeyCaptureHandlers[6] = {
 
 extern D2MsgHandlerEntryStrc gaKeyCaptureXButtonHandlers[1] = { { 0, 523, (void*)(unsigned int)&TEXT_ButtonCaptureMsg } }; // 0x00724780
 
-extern D2MsgHandlerEntryStrc gaKeyCaptureWheelHandlers[1] = { { 0, 522, (void*)(unsigned int)&sub_004A63B0_WheelMsgHandler } }; // 0x0072478C
+extern D2MsgHandlerEntryStrc gaKeyCaptureWheelHandlers[1] = { { 0, 522, (void*)(unsigned int)&TEXT_WheelMsgHandler } }; // 0x0072478C
 
 extern "C" struct d2data_007246D8_t gData_007246D8 = {
     { 0x86, 0x0F },
