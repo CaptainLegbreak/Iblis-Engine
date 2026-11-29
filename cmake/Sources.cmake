@@ -98,7 +98,6 @@ set(IBLIS_D2Client_SOURCES
     Source/D2Client/UI/spellsel.cpp
     Source/D2Client/UI/text.cpp
     Source/D2Client/UI/text_0049C9C0.cpp
-    Source/D2Client/UI/text_0049D5A0.cpp
     Source/D2Client/UI/text_004A10E0.cpp
     Source/D2Client/UI/ui.cpp
     Source/D2Client/UI/UseItem.cpp
@@ -174,7 +173,6 @@ set(IBLIS_D2Common_SOURCES
     Source/D2Common/Chat/Ignorelist.cpp
     Source/D2Common/COLLISN/Collisn.cpp
     Source/D2Common/COMPOSIT/Composit.cpp
-    Source/D2Common/COMPOSIT/Composit_0064F060.cpp
     Source/D2Common/DATATBLS/AnimTbls.cpp
     Source/D2Common/DATATBLS/Arena.cpp
     Source/D2Common/DATATBLS/BeltTbls.cpp
@@ -291,7 +289,6 @@ set(IBLIS_D2Game_SOURCES
     Source/D2Game/GAME/SCmd_0053E2C0.cpp
     Source/D2Game/GAME/Targets.cpp
     Source/D2Game/GAME/Task.cpp
-    Source/D2Game/GAME/Task_005645E0.cpp
     Source/D2Game/INVENTORY/InvMode.cpp
     Source/D2Game/ITEMS/ItemMode.cpp
     Source/D2Game/ITEMS/Items.cpp
@@ -424,6 +421,7 @@ set(IBLIS_D2Hell_SOURCES
     Source/D2Hell/SRC/Archive.cpp
     Source/D2Hell/SRC/CRC.cpp
     Source/D2Hell/Unknown_00516D8B.cpp
+    Source/D2Hell/Unknown_005173D3.cpp
     Source/D2Hell/Unknown_00517623.cpp
     Source/D2Hell/Unknown_005176D3.cpp
     Source/D2Hell/Unknown_006C9A38.cpp
@@ -773,7 +771,6 @@ set_source_files_properties(
     Source/D2Client/UI/spellsel.cpp
     Source/D2Client/UI/text.cpp
     Source/D2Client/UI/text_0049C9C0.cpp
-    Source/D2Client/UI/text_0049D5A0.cpp
     Source/D2Client/UI/text_004A10E0.cpp
     Source/D2Client/UI/ui.cpp
     Source/D2Client/UI/UseItem.cpp
@@ -850,7 +847,6 @@ set_source_files_properties(
     Source/D2Common/Chat/Ignorelist.cpp
     Source/D2Common/COLLISN/Collisn.cpp
     Source/D2Common/COMPOSIT/Composit.cpp
-    Source/D2Common/COMPOSIT/Composit_0064F060.cpp
     Source/D2Common/DATATBLS/AnimTbls.cpp
     Source/D2Common/DATATBLS/Arena.cpp
     Source/D2Common/DATATBLS/BeltTbls.cpp
@@ -1033,7 +1029,6 @@ set_source_files_properties(
     Source/Bnclient/Unknown_00527BE0.cpp
     Source/Bnclient/Unknown_00528030.cpp
     Source/Bnclient/Unknown_0052A240.cpp
-    Source/D2Game/GAME/Task_005645E0.cpp
     Source/D2Game/ITEMS/ItemMode.cpp
     Source/D2Hell/Unknown_00517623.cpp
     Source/D2Hell/Unknown_005176D3.cpp
@@ -1142,6 +1137,7 @@ set_source_files_properties(
     Source/D2Hell/SRC/Archive.cpp
     Source/D2Hell/SRC/CRC.cpp
     Source/D2Hell/Unknown_00516D8B.cpp
+    Source/D2Hell/Unknown_005173D3.cpp
     Source/D2Hell/Unknown_006C9A38.cpp
     PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd;/O1")
 
