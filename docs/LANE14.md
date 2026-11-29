@@ -97,13 +97,15 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-28 16:26 PT: **PR #34, 6b sync to Codex a5fb578 (#520).** 524/524 compile, 62 warnings (4 new: zlib inflate.c compiled as C since #514); 719 unresolved (790), 388 defined twice (391), 2,176 aliases, 117 interface refusals (unchanged).
+- 2026-11-28 17:11 PT: **PR #35, 6b sync to Codex f7aea8d (#521).** 523/523 compile, 62 warnings; 662 unresolved (719), 387 defined twice (388), 2,157 aliases, 117 interface refusals (unchanged). #34 merged.
+- 2026-11-28 17:11 PT: **PR #36: R1 addendum (the 16:25 answer) + replay groundwork.** docs/RUNTIME.md now answers lane 12's list: what eax holds at each void function's return in stock 1.14d (read from the code; Storm's big numbers measured by a new `eax` case) and who depends on it. **Only `WINDOW_PlayCutscene` (0x004F5D60) reaches behaviour**: `D2Win_10003` returns it and the front end branches on it (D2Launch MainMenus.cpp ×3, D2Client Unknown_00482C70.cpp); it is the driver's `pfPlayCutscene` result, so the fix is `return gpGraphicsInterface->pfPlayCutscene();` in Codex. All other values are discarded by every caller (including `PARTY_IteratePartyMembers`, which ignores the quest callback's result). Also in #36: replay level 2, the `tables` probe and the `drlg` case (all waiting on d2exp.mpq).
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
 
 ## Findings
 
+- 2026-11-28 17:11 PT: **For Codex lane 12 (please copy to lanes/from-lane14.md):** of your void-callee list, one fix matters for 1:1 play: `WINDOW_PlayCutscene` (D2Gfx SRC/Window.cpp, 0x004F5D60) should return the driver's result (`return gpGraphicsInterface->pfPlayCutscene();`; the original's tail `jmp` suggests it builds byte-identical). Every other value on the list is discarded by all its callers (details in Iblis-Engine docs/RUNTIME.md). Also from the #517 sync: `TEXTURE_CelDraw` declared int in Cursor.cpp and `MAINMENUS_SetGatewayFlag` declared __fastcall in Unknown_004370B0.cpp.
 - 2026-11-28 13:37 PT: **R3, what stands between the link and zero** (on #515, with the 2,675 aliases): 819 unresolved and 396 defined twice. By kind, symbols (references), and whose they are:
   - unsourced data 313 (417): data no source defines (D2Client 127, D2Common 105, Fog 53 refs): Codex lanes 11/13.
   - no `// 0x` address on the declaration 145 (202; D2Client 118, D2Hell 47): Codex lane 12.
@@ -315,6 +317,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Status
 
+- 2026-11-28 17:11 PT: check-in. Ready: #35, #36. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 16:26 PT: check-in. #33 merged. Ready: #34. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 15:45 PT: check-in. #32 merged. Ready: #33. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 15:03 PT: check-in. #32 brought up to Codex #518. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
