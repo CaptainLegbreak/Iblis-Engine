@@ -1,6 +1,7 @@
 #include "D2Common.h"
 #include "D2ProfileCounter.h"
 #include "FogApi.h"
+#include "D2LanguageNames.h"
 
 struct D2GameStrc;
 struct D2ProfileCounterStrc;
@@ -78,47 +79,6 @@ void __cdecl PROFCORE_DumpAndResetProfile()
         gaProfEntries[i].nCount = 0;
     }
 }
-
-#pragma pack(push, 1)
-struct d2data_007437C0_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
-extern "C" struct d2data_007437C0_t gData_007437C0; // 0x007437C0
-
-extern "C" struct d2data_007437C0_t gData_007437C0 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x007437C0
 
 extern D2ProfileCounterStrc gaProfEntries[23] = {
     { "Sample", 0i64 },

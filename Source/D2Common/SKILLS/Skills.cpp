@@ -45,6 +45,7 @@
 #include "FogApi.h"
 #include "D2CommonApi.h"
 #include "D2ClientApi.h"
+#include "D2LanguageNames.h"
 
 #define LVLSUB_UNUSED_INVALID -1
 
@@ -153,8 +154,6 @@ extern unsigned int gdwBitMasks[]; // 0x006CE268
 extern int gnPathResetPrecisionX; // 0x006EB7C8
 
 extern int gnPathResetPrecisionY; // 0x006EB7CC
-
-extern const int gaPathHeuristicTable[]; // 0x006F1698
 
 extern const int gaIdaStar_PointCacheHashMaskX[]; // 0x006F1998
 
@@ -4605,55 +4604,15 @@ void __fastcall SKILLS_FixThrowWeaponClassCode(unsigned int* pWeaponClassCode, i
 extern "C" void __cdecl sub_00646C00(); // 0x00646C00
 
 #pragma pack(push, 1)
-struct d2data_00745738_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
 struct d2data_006EB3EC_t
 {
     unsigned char b0[4];
 };
 #pragma pack(pop)
 
-extern "C" struct d2data_00745738_t gData_00745738; // 0x00745738
 extern "C" const int gData_006F0630[12][4]; // 0x006F0630
 extern "C" const int gData_006F0FD0[46]; // 0x006F0FD0
 extern "C" const struct d2data_006EB3EC_t gData_006EB3EC; // 0x006EB3EC
-
-extern "C" struct d2data_00745738_t gData_00745738 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x00745738
 
 extern "C" const int gData_006F0630[12][4] = {
     { 0, 4, 364, 799 },

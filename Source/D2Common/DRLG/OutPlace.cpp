@@ -1180,6 +1180,9 @@ void __fastcall DRLGOUTPLACE_SetAct1OutdoorFlags(D2DrlgLevelStrc* pLevel, int nI
     }
 }
 
+// Included here and not with the other headers: its names ahead of the unit's code change 0x00677880
+// (docs/declaration-order.md).
+#include "D2LanguageNames.h"
 extern "C" void __cdecl sub_006760F0(); // 0x006760F0
 int __fastcall DRLGOUTROOM_LinkLevelsByLevelCoords(D2DrlgLevelLinkDataStrc*); // 0x0067D830
 int __fastcall DRLGOUTROOM_LinkLevelsByLevelDef(D2DrlgLevelLinkDataStrc*); // 0x0067D8E0
@@ -1201,27 +1204,6 @@ struct d2data_006F13F0_t
 #pragma pack(pop)
 
 #pragma pack(push, 1)
-struct d2data_007499E4_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
 struct d2data_006F1258_t
 {
     unsigned char b0[356];
@@ -1236,9 +1218,9 @@ struct d2data_006F13BC_t
 #pragma pack(pop)
 
 #pragma pack(push, 1)
-struct d2data_006F0620_t
+struct d2data_006F062C_t
 {
-    unsigned char b0[16];
+    unsigned char b0[4];
 };
 #pragma pack(pop)
 
@@ -1251,10 +1233,9 @@ struct d2data_006F0FC0_t
 
 extern "C" const struct d2data_006F1500_t gData_006F1500; // 0x006F1500
 extern "C" const struct d2data_006F13F0_t gData_006F13F0; // 0x006F13F0
-extern "C" struct d2data_007499E4_t gData_007499E4; // 0x007499E4
 extern "C" const struct d2data_006F1258_t gData_006F1258; // 0x006F1258
 extern "C" const struct d2data_006F13BC_t gData_006F13BC; // 0x006F13BC
-extern "C" const struct d2data_006F0620_t gData_006F0620; // 0x006F0620
+extern "C" const struct d2data_006F062C_t gData_006F062C; // 0x006F062C
 extern "C" const int gData_006F06F0[12][2]; // 0x006F06F0
 extern "C" const int gData_006F1088[41]; // 0x006F1088
 extern "C" const D2DrlgLinkStrc gData_006F0750[15]; // 0x006F0750
@@ -1295,24 +1276,6 @@ extern "C" const struct d2data_006F13F0_t gData_006F13F0 = {
     }
 }; // 0x006F13F0
 
-extern "C" struct d2data_007499E4_t gData_007499E4 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x007499E4
-
 extern "C" const struct d2data_006F1258_t gData_006F1258 = {
     {
         0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
@@ -1351,9 +1314,9 @@ extern "C" const struct d2data_006F13BC_t gData_006F13BC = {
     }
 }; // 0x006F13BC
 
-extern "C" const struct d2data_006F0620_t gData_006F0620 = {
-    { 0x00, 0x20, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x80 }
-}; // 0x006F0620
+extern "C" const struct d2data_006F062C_t gData_006F062C = {
+    { 0x00 }
+}; // 0x006F062C
 
 extern "C" const int gData_006F06F0[12][2] = {
     { 881, 957 },

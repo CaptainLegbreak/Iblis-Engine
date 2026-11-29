@@ -40,6 +40,7 @@
 #include "D2NetApi.h"
 #include "D2MCPClientApi.h"
 #include "D2MultiApi.h"
+#include "D2LanguageNames.h"
 
 int __stdcall MAINMENUS_AskEmailRegistration(int nArg); // 0x00436C90
 
@@ -6110,27 +6111,6 @@ struct d2data_00708D00_t
 };
 #pragma pack(pop)
 
-#pragma pack(push, 1)
-struct d2data_00708970_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
 extern "C" struct d2data_00708C30_t gData_00708C30; // 0x00708C30
 extern "C" struct d2data_00708C80_t gData_00708C80; // 0x00708C80
 extern "C" D2LaunchControlTemplateStrc gData_00708D10[333]; // 0x00708D10
@@ -6157,7 +6137,6 @@ extern "C" struct d2data_00708CE8_t gData_00708CE8; // 0x00708CE8
 extern "C" struct d2data_00708CF4_t gData_00708CF4; // 0x00708CF4
 extern "C" struct d2data_00708D00_t gData_00708D00; // 0x00708D00
 extern "C" const unsigned char gData_006D4D88[20]; // 0x006D4D88
-extern "C" struct d2data_00708970_t gData_00708970; // 0x00708970
 
 extern "C" struct d2data_00708C30_t gData_00708C30 = {
     (const void*)&gpD2LogoBlackLeftCelFile,
@@ -6702,21 +6681,3 @@ extern "C" struct d2data_00708D00_t gData_00708D00 = {
 
 extern "C" const unsigned char gData_006D4D88[20] = { 1, 1, 1, 1, 1, 0, 0, 0, 1, 1 }; // 0x006D4D88
 #pragma comment(linker, "/alternatename:_gabDefault=_gData_006D4D88")
-
-extern "C" struct d2data_00708970_t gData_00708970 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x00708970

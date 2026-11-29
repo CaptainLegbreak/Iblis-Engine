@@ -6,6 +6,7 @@
 #include "D2DrlgPresets.h"
 #include "D2PathFoWallContext.h"
 #include "FogApi.h"
+#include "D2LanguageNames.h"
 
 struct D2DynamicPathStrc;
 
@@ -231,7 +232,7 @@ static int __stdcall PATH_BresenhamLine(D2PathPointStrc tStartPoint, D2PathPoint
 // 0x0067BBC0
 int __stdcall PATH_GetAdjacentPointDirection(D2PathPointStrc tPoint1, D2PathPointStrc tPoint2)
 {
-    return gaPathDeltaTable[3 * (tPoint2.Y - tPoint1.Y) + (tPoint2.X - tPoint1.X)];
+    return gnCellOffsetsToDirections[3 * (tPoint2.Y - tPoint1.Y) + (tPoint2.X - tPoint1.X) + 4];
 }
 
 static __forceinline int PATH_TestNewTargetPoint(D2PathMovStrc* pMov, D2ActiveRoomStrc* pRoom, int nCollisionPattern, int nCollisionMask)
@@ -544,76 +545,23 @@ int __fastcall PATH_ComputePathOrSlideAlongObstacles(D2PathInfoStrc* pPathInfo)
     return PATH_SimplifyToLines(tStart, ptPathInfo->PathPoints, aPathPoints, nPoints);
 }
 
-#pragma pack(push, 1)
-struct d2data_006F1E18_t
-{
-    unsigned char b0[16];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00749B34_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
-extern "C" const struct d2data_006F1E18_t gData_006F1E18; // 0x006F1E18
-extern "C" struct d2data_00749B34_t gData_00749B34; // 0x00749B34
-
-extern "C" const struct d2data_006F1E18_t gData_006F1E18 = {
-    { 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x06 }
-}; // 0x006F1E18
-
-extern const int gaPathDeltaTable[6] = { -1, 2, 5, 4, 3 }; // 0x006F1E28
-
-extern "C" struct d2data_00749B34_t gData_00749B34 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x00749B34
-
-extern const D2CoordStrc gnDirectionsToAdjacentCellOffsets[16] = {
+extern const D2CoordStrc gnDirectionsToAdjacentCellOffsets[16] = { // 0x006F1D98
     { 0, -1 },
     { 1, -1 },
-    { 1 },
+    { 1, 0 },
     { 1, 1 },
     { 0, 1 },
     { -1, 1 },
-    { -1 },
+    { -1, 0 },
     { -1, -1 },
     { 0, -1 },
     { 1, -1 },
-    { 1 },
+    { 1, 0 },
     { 1, 1 },
     { 0, 1 },
     { -1, 1 },
-    { -1 },
+    { -1, 0 },
     { -1, -1 }
-}; // 0x006F1D98
+};
+
+extern const int gnCellOffsetsToDirections[9] = { 7, 0, 1, 6, -1, 2, 5, 4, 3 }; // 0x006F1E18

@@ -640,27 +640,9 @@ int __stdcall DATATBLS_GetMissileVelocityFromMissilesTxt(int nMissileId, int nLe
     return 0;
 }
 
-#pragma pack(push, 1)
-struct d2data_00746660_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
+// Included here and not with the other headers: its names ahead of the unit's code change 0x00661B20
+// (docs/declaration-order.md).
+#include "D2LanguageNames.h"
 #pragma pack(push, 1)
 struct d2data_0074669C_t
 {
@@ -668,7 +650,6 @@ struct d2data_0074669C_t
 };
 #pragma pack(pop)
 
-extern "C" struct d2data_00746660_t gData_00746660; // 0x00746660
 extern "C" struct d2data_0074669C_t gData_0074669C; // 0x0074669C
 
 extern "C" const char gszTxtField_ELevLen3[9] = "ELevLen3"; // 0x006E68B0
@@ -968,24 +949,6 @@ extern "C" const char gszTxtField_Explosion[12] = "Explosion"; // 0x006EE3F0
 extern "C" const char gszTxtField_LastCollide[12] = "LastCollide"; // 0x006EE3FC
 
 extern "C" const char gszTxtField_Missile[8] = "Missile"; // 0x006EE408
-
-extern "C" struct d2data_00746660_t gData_00746660 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x00746660
 
 extern "C" struct d2data_0074669C_t gData_0074669C = {
     { 0x00 }

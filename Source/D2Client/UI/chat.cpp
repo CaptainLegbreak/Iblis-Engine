@@ -28,6 +28,7 @@
 #include "D2WinApi2.h"
 #include "D2SquelchList.h"
 #include "D2Packets.h"
+#include "D2LanguageNames.h"
 
 struct D2MsgHandlerEntryStrc;
 
@@ -2021,27 +2022,6 @@ extern "C" char gData_006D7280[]; // 0x006D7280
 extern "C" char gData_006D7284[]; // 0x006D7284
 
 #pragma pack(push, 1)
-struct d2data_00712F08_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
 struct d2data_00712F4C_t
 {
     unsigned char b0[8];
@@ -2075,28 +2055,9 @@ struct d2data_00712FA8_t
 };
 #pragma pack(pop)
 
-extern "C" struct d2data_00712F08_t gData_00712F08; // 0x00712F08
 extern "C" struct d2data_00712F4C_t gData_00712F4C; // 0x00712F4C
 extern "C" struct d2data_00712FA8_t gData_00712FA8; // 0x00712FA8
 extern "C" char gData_00712FFC[4]; // 0x00712FFC
-
-extern "C" struct d2data_00712F08_t gData_00712F08 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x00712F08
 
 extern "C" struct d2data_00712F4C_t gData_00712F4C = {
     { 0x00, 0x00, 0x00, 0x00, 0x02, 0x01 },

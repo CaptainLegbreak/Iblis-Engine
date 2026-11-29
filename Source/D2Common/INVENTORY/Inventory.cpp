@@ -205,7 +205,7 @@ BOOL __stdcall INVENTORY_GetFreePosition(D2InventoryStrc* pInventory, D2UnitStrc
 void __stdcall DATATBLS_GetInventoryGridInfo(int nInventoryRecordId, int nUnused, D2InventoryGridInfoStrc* pInventoryGridInfo); // 0x0065C1F0
 
 extern unsigned char gabDirection64To16[64]; // 0x007455C0
-extern unsigned char gabDirection64To8[256]; // 0x00745600
+extern unsigned char gabDirection64To8[64]; // 0x00745600
 extern unsigned char gabDirection8To64[8]; // 0x00745640
 
 extern const signed char gaDirectionDeltaX[32]; // 0x006EA998
@@ -2424,7 +2424,7 @@ int __stdcall INVENTORY_GetUseableItemFromBeltSlot(D2InventoryStrc* inventory, D
     if (width != 1 || height != 1)
         return 0;
     D2ItemsTxt* record = DATATBLS_GetItemsTxtRecord(!item ? -1 : item->dwClassId);
-    if (!record || record->bFlag0x11D != 1 || record->nBelt != 1)
+    if (!record || record->nUseable != 1 || record->nBelt != 1)
         return 0;
     *previous = INVENTORY_GetItemFromBeltSlot(inventory, slot);
     return 1;
@@ -3757,7 +3757,7 @@ enum
     ANIMSEQ_EVENT_MISSILE_ATTACK = 2,
 };
 
-extern int gnMonStatsMissileOffsets[];                                                             // 0x006EA938
+extern const int gnMonStatsMissileOffsets[];                                                             // 0x006EA938
 
 inline D2MonStatsTxt* MONSTERS_GetMonStatsTxtRecordFromUnit(D2UnitStrc* pUnit)
 {
@@ -4277,19 +4277,21 @@ BOOL __stdcall INVENTORY_CanItemsBeTraded(D2PoolSystemStrc* pMemPool, D2UnitStrc
     return bResult;
 }
 
-#pragma pack(push, 1)
-struct d2data_007455C0_t
-{
-    unsigned char b0[64];
+unsigned char gabDirection64To16[64] = { // 0x007455C0
+    0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4,
+    4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7, 7, 8, 8,
+    8, 8, 9, 9, 9, 9, 10, 10, 10, 10, 11, 11, 11, 11, 12, 12,
+    12, 12, 13, 13, 13, 13, 14, 14, 14, 14, 15, 15, 15, 15, 0, 0
 };
-#pragma pack(pop)
 
-#pragma pack(push, 1)
-struct d2data_00745640_t
-{
-    unsigned char b0[8];
+unsigned char gabDirection64To8[64] = { // 0x00745600
+    0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2,
+    2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4,
+    4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6,
+    6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 0, 0, 0, 0
 };
-#pragma pack(pop)
+
+unsigned char gabDirection8To64[8] = { 4, 12, 20, 28, 36, 44, 52, 60 }; // 0x00745640
 
 #pragma pack(push, 1)
 struct d2data_007447CC_t
@@ -4319,35 +4321,10 @@ struct d2data_00744760_t
 };
 #pragma pack(pop)
 
-#pragma pack(push, 1)
-struct d2data_00745600_t
-{
-    unsigned char b0[64];
-};
-#pragma pack(pop)
-
-extern "C" struct d2data_007455C0_t gData_007455C0; // 0x007455C0
-extern "C" struct d2data_00745640_t gData_00745640; // 0x00745640
 extern "C" struct d2data_007447CC_t gData_007447CC; // 0x007447CC
 extern "C" struct d2data_00744760_t gData_00744760; // 0x00744760
-extern "C" struct d2data_00745600_t gData_00745600; // 0x00745600
 
 extern "C" const char gszInventorySourceFile[26] = ".\\INVENTORY\\Inventory.cpp"; // 0x006EA918
-
-extern "C" struct d2data_007455C0_t gData_007455C0 = {
-    {
-        0x00, 0x00, 0x01, 0x01, 0x01, 0x01, 0x02, 0x02, 0x02, 0x02, 0x03, 0x03, 0x03, 0x03, 0x04, 0x04,
-        0x04, 0x04, 0x05, 0x05, 0x05, 0x05, 0x06, 0x06, 0x06, 0x06, 0x07, 0x07, 0x07, 0x07, 0x08, 0x08,
-        0x08, 0x08, 0x09, 0x09, 0x09, 0x09, 0x0A, 0x0A, 0x0A, 0x0A, 0x0B, 0x0B, 0x0B, 0x0B, 0x0C, 0x0C,
-        0x0C, 0x0C, 0x0D, 0x0D, 0x0D, 0x0D, 0x0E, 0x0E, 0x0E, 0x0E, 0x0F, 0x0F, 0x0F, 0x0F
-    }
-}; // 0x007455C0
-#pragma comment(linker, "/alternatename:?gabDirection64To16@@3PAEA=_gData_007455C0")
-
-extern "C" struct d2data_00745640_t gData_00745640 = {
-    { 0x04, 0x0C, 0x14, 0x1C, 0x24, 0x2C, 0x34, 0x3C }
-}; // 0x00745640
-#pragma comment(linker, "/alternatename:?gabDirection8To64@@3PAEA=_gData_00745640")
 
 extern D2InventoryComponentItemTypeStrc gaComponentItemTypeMap[283] = {
     { 0, 1 },
@@ -4747,15 +4724,5 @@ extern "C" struct d2data_00744760_t gData_00744760 = {
     (const void*)"Unknown",
     (const void*)"14"
 }; // 0x00744760
-
-extern "C" struct d2data_00745600_t gData_00745600 = {
-    {
-        0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x02, 0x02, 0x02, 0x02,
-        0x02, 0x02, 0x02, 0x02, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x04, 0x04, 0x04, 0x04,
-        0x04, 0x04, 0x04, 0x04, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x06, 0x06, 0x06, 0x06,
-        0x06, 0x06, 0x06, 0x06, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07
-    }
-}; // 0x00745600
-#pragma comment(linker, "/alternatename:?gabDirection64To8@@3PAEA=_gData_00745600")
 
 extern D2InventoryGridInfoStrc gBodyLocInventoryGridInfo = { 0xD, 1 }; // 0x0074479C

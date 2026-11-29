@@ -2313,6 +2313,8 @@ int __fastcall MISSMODE_UnitFindCallback_CanCollideWithPlayerOrMonster(D2UnitStr
     return MONSTERMODE_CanCollideWithUnit(pArg->pGame, pArg->pMissile, pUnit, pArg->pOwner, pArg->pMissilesTxtRecord) != 0;
 }
 
+unsigned char gbModeReset[16] = { 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 }; // 0x0073C6D0
+
 void __fastcall SKILLS_EventCallback_ActiveState(D2GameStrc*, D2UnitStrc*, int, int); // 0x0056D790
 void __fastcall SKILLS_EventCallback_PeriodicSkillAura(D2GameStrc*, D2UnitStrc*, int, int); // 0x0056FCB0
 void __fastcall SKILLS_EventCallback_ItemAura(D2GameStrc*, D2UnitStrc*, int, int); // 0x0056FE40
@@ -2361,16 +2363,8 @@ struct d2data_0073C578_t
 };
 #pragma pack(pop)
 
-#pragma pack(push, 1)
-struct d2data_0073C6D0_t
-{
-    unsigned char b0[16];
-};
-#pragma pack(pop)
-
 extern "C" struct d2data_0073C578_t gData_0073C578; // 0x0073C578
 extern "C" const D2MonModeInfoTableStrc gData_006E23D0[16]; // 0x006E23D0
-extern "C" struct d2data_0073C6D0_t gData_0073C6D0; // 0x0073C6D0
 
 extern MonEventFunc const gpMonsterEventFunctions[16] = { (MonEventFunc)&MONSTERMODE_EventModeChange, (MonEventFunc)&MONSTERMODE_EventEndAnimation, (MonEventFunc)&AITHINK_ExecuteMonsterAiTick, (MonEventFunc)&MONSTERMODE_ApplyStatRegen, 0, (MonEventFunc)&SKILLS_EventCallback_ActiveState, (MonEventFunc)&MONSTERMODE_EventFreeHoverText, (MonEventFunc)&MONSTERUNIQUE_EventExecuteUModCallbacks, (MonEventFunc)&SKILLS_EventCallback_PeriodicSkillAura, (MonEventFunc)&SKILLS_EventCallback_ItemAura, (MonEventFunc)&MONSTERMODE_EventClearTargetOverride, 0, (MonEventFunc)&sub_005A7EF0 }; // 0x006E2490
 
@@ -2460,8 +2454,3 @@ extern "C" const D2MonModeInfoTableStrc gData_006E23D0[16] = {
     { 1 }
 }; // 0x006E23D0
 #pragma comment(linker, "/alternatename:?gtMonsterModeEventPolicies@@3PAUD2MonModeInfoTableStrc@@A=_gData_006E23D0")
-
-extern "C" struct d2data_0073C6D0_t gData_0073C6D0 = {
-    { 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01 }
-}; // 0x0073C6D0
-#pragma comment(linker, "/alternatename:?gbModeReset@@3PAEA=_gData_0073C6D0")

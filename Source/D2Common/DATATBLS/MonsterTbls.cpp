@@ -24,6 +24,7 @@
 #include "D2CommonApi.h"
 #include "FogApi2.h"
 #include "StormApi.h"
+#include "D2LanguageNames.h"
 struct D2PoolSystemStrc;
 extern "C" const char* __cdecl sub_00408090(); // 0x00408090
 extern "C" void __cdecl FOG_DisplayHalt(const char* szText, const char* szFile, int nLine); // 0x00408A60
@@ -3423,29 +3424,6 @@ void __fastcall DATATBLS_UnloadSomeMonsterTxts()
 
 extern "C" char gData_006ED5B4[]; // 0x006ED5B4
 
-#pragma pack(push, 1)
-struct d2data_007459D4_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
-extern "C" struct d2data_007459D4_t gData_007459D4; // 0x007459D4
-
 extern "C" const char gszMonStats2TxtName[12] = "monstats2"; // 0x006ECE74
 
 extern "C" const char gszTxtField_ResurrectSkill[16] = "ResurrectSkill"; // 0x006ECE80
@@ -3663,21 +3641,3 @@ extern const char gszField_oninit[8] = "oninit"; // 0x006ED56C
 extern const char gszField_monster[8] = "monster"; // 0x006ED574
 
 extern const char gszField_monequip[12] = "monequip"; // 0x006ED57C
-
-extern "C" struct d2data_007459D4_t gData_007459D4 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x007459D4

@@ -37,6 +37,7 @@
 #include "StormApi.h"
 #include "D2CommonApi.h"
 #include "D2ClientApi.h"
+#include "D2LanguageNames.h"
 
 #define FP16_SHIFT 16
 
@@ -2739,7 +2740,7 @@ int __stdcall UNITS_GetMeleeRange(D2UnitStrc* hUnit)
     case UNIT_MONSTER: {
         D2MonStats2Txt* record = UNITS_GetMonStats2TxtRecordFromMonsterId(hUnit->dwClassId);
         if (!record) goto fail;
-        range = record->nSteps;
+        range = record->nMeleeRng;
         if (range == 255) {
             int weaponClass;
             COMPOSIT_GetWeaponClassId(hUnit, hUnit->pInventory, &weaponClass, -1, 1);
@@ -4128,32 +4129,10 @@ struct d2data_006E8E22_t
 };
 #pragma pack(pop)
 
-#pragma pack(push, 1)
-struct d2data_00744508_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
 extern "C" const struct d2data_006E8E22_t gData_006E8E22; // 0x006E8E22
 extern "C" const D2AnimModeStatBasePercentageStrc gData_006E8E24[5]; // 0x006E8E24
 extern "C" const D2AnimModeModulatorStrc gData_006E8A00[20]; // 0x006E8A00
 extern "C" const int gData_006E8E60[14][7]; // 0x006E8E60
-extern "C" struct d2data_00744508_t gData_00744508; // 0x00744508
 
 extern "C" const struct d2data_006E8E22_t gData_006E8E22 = {
     { 0x00 }
@@ -4255,21 +4234,3 @@ extern "C" const int gData_006E8E60[14][7] = {
     { 2, 2 }
 }; // 0x006E8E60
 #pragma comment(linker, "/alternatename:?gaClassesWeaponFrameBonus@@3PAY06HA=_gData_006E8E60")
-
-extern "C" struct d2data_00744508_t gData_00744508 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x00744508

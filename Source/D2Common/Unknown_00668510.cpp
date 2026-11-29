@@ -4,6 +4,7 @@
 #include "D2LevelTxt.h"
 #include "D2Records.h"
 #include "D2DataTbls.h"
+#include "D2LanguageNames.h"
 
 extern D2DataTablesStrc sgtDataTables; // 0x0096BC30
 
@@ -678,50 +679,9 @@ void __fastcall DATATBLS_CubeMainParamLinker(char* pSrc, void* pRecord, int nOff
     }
 }
 
-#pragma pack(push, 1)
-struct d2data_00749690_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
-extern "C" struct d2data_00749690_t gData_00749690; // 0x00749690
-
 extern "C" const char gszEqualComma[3] = "=,"; // 0x006EE824
 
 extern "C" const char gszComma[2] = ","; // 0x006EE82C
-
-extern "C" struct d2data_00749690_t gData_00749690 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x00749690
 
 extern "C" const char gszPandemoniumFinalePortal[28] = "Pandemonium Finale Portal"; // 0x006EE85C
 

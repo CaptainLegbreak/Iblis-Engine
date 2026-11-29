@@ -711,7 +711,7 @@ int __fastcall MONSTERSPAWN_SpawnLinkedMinionsAtCoordinates(D2GameStrc* pGame, D
     return nResult;
 }
 
-extern const D2CoordStrc gaMinionSpawnOffsets[3][6];                                               // 0x006E2CF0
+extern const D2CoordStrc gaMinionSpawnOffsets[2][6];                                               // 0x006E2CF0
 
 inline int UNITS_GetUnitXPositionInline(D2UnitStrc* pUnit)
 {
@@ -1192,14 +1192,11 @@ int __fastcall MONSTERSPAWN_SpawnRandomMonsterForLevel(D2GameStrc* pGame, D2Acti
     return D2GAME_SpawnNormalMonster(&monCreate) != 0;
 }
 
-#pragma pack(push, 1)
-struct d2data_006E2CF0_t
-{
-    unsigned char b0[96];
+extern const D2CoordStrc gaMinionSpawnOffsets[2][6] = { // 0x006E2CF0
+    { { -1, -4 }, { 1, 4 }, { 1, -3 }, { -1, 3 }, { 0, 2 }, { 0, -2 } },
+    { { -3, -1 }, { 3, 1 }, { 2, -1 }, { -2, 1 }, { 1, 0 }, { -1, 0 } }
 };
-#pragma pack(pop)
 
-extern "C" const struct d2data_006E2CF0_t gData_006E2CF0; // 0x006E2CF0
 extern "C" const D2CoordStrc gData_006E2D50[4]; // 0x006E2D50
 
 extern D2UnkMonCreateStrc2 gtBonePrisonSpawnInfo = { 4, 0, 1, { 0 }, {
@@ -1223,18 +1220,6 @@ extern const D2MonsterEquipmentStrc gtAncientEquipment[12] = {
     { 544498280, 9, 1 },
     { 544109155, 1, 1 }
 }; // 0x006E2C90
-
-extern "C" const struct d2data_006E2CF0_t gData_006E2CF0 = {
-    {
-        0xFF, 0xFF, 0xFF, 0xFF, 0xFC, 0xFF, 0xFF, 0xFF, 0x01, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00,
-        0x01, 0x00, 0x00, 0x00, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x03, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFE, 0xFF, 0xFF, 0xFF,
-        0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
-        0x02, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFE, 0xFF, 0xFF, 0xFF, 0x01, 0x00, 0x00, 0x00,
-        0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF
-    }
-}; // 0x006E2CF0
-#pragma comment(linker, "/alternatename:?gaMinionSpawnOffsets@@3QAY05$$CBUD2CoordStrc@@A=_gData_006E2CF0")
 
 extern "C" const D2CoordStrc gData_006E2D50[4] = {
     { 0, -3 },

@@ -5,6 +5,7 @@
 #include "D2Structs.h"
 #include "D2Path.h"
 #include "D2DrlgRooms.h"
+#include "D2LanguageNames.h"
 
 struct D2PoolSystemStrc;
 struct D2DrlgVertexStrc;
@@ -232,29 +233,6 @@ void __fastcall DRLGOUTDOORS_SpawnAct1DirtPaths(D2DrlgLevelStrc* pLevel)
     }
 }
 
-#pragma pack(push, 1)
-struct d2data_00749D68_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
-extern "C" struct d2data_00749D68_t gData_00749D68; // 0x00749D68
-
 extern const int gnOutdoorScanYOffsets[4] = { 0, 1, -1 }; // 0x006F2800
 
 extern const int gnOutdoorScanXOffsets[4] = { -1, 0, 0, 1 }; // 0x006F2810
@@ -262,21 +240,3 @@ extern const int gnOutdoorScanXOffsets[4] = { -1, 0, 0, 1 }; // 0x006F2810
 extern const int gnAct1PathOffsetX[4] = { 1, 0, -1 }; // 0x006F2820
 
 extern const int gnAct1PathOffsetY[4] = { 0, 1, 0, -1 }; // 0x006F2830
-
-extern "C" struct d2data_00749D68_t gData_00749D68 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x00749D68
