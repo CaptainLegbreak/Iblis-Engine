@@ -309,7 +309,7 @@ void __fastcall AITHINK_ExecuteAiFn(D2GameStrc* pGame, D2UnitStrc* hUnit, D2AiCo
 struct D2DoorObjectAiCallbackArgStrc;
 
 
-unsigned short __stdcall D2Common_10201(D2DynamicPathStrc* pDynamicPath); // 0x00648EB0
+unsigned short __stdcall PATH_GetCollidedWithMask(D2DynamicPathStrc* pDynamicPath); // 0x00648EB0
 
 #define MONSTATSFLAGINDEX_OPENDOORS 3
 
@@ -322,7 +322,7 @@ extern unsigned int gdwBitMasks[]; // 0x006CE268
 // 0x005B0F50
 int __fastcall AITHINK_TryOpenNearbyDoor(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam)
 {
-    if (BITARRAY_CHECK(pAiTickParam->pMonstatsTxt->nMonStatsFlags, MONSTATSFLAGINDEX_OPENDOORS) && D2Common_10201(pUnit->pDynamicPath) & 0x800)
+    if (BITARRAY_CHECK(pAiTickParam->pMonstatsTxt->nMonStatsFlags, MONSTATSFLAGINDEX_OPENDOORS) && PATH_GetCollidedWithMask(pUnit->pDynamicPath) & 0x800)
     {
         D2DoorObjectAiCallbackArgStrc arg;
         arg.pDoor = 0;
@@ -909,7 +909,7 @@ void __fastcall AITHINK_Fn096_FetishBlowgun(D2GameStrc* pGame, D2UnitStrc* pUnit
 void __fastcall AITHINK_Fn097_Spirit(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005E3840
 void __fastcall AITHINK_Fn098_Smith(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005E3890
 void __fastcall AITHINK_Fn099_TrappedSoul(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005E9F10
-extern "C" void __cdecl sub_005E7F50(); // 0x005E7F50
+extern "C" void __cdecl AITHINK_Fn100_Idle_Buffy(); // 0x005E7F50
 void __fastcall AITHINK_InitializeAssassinSentry(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005EA290
 void __fastcall AITHINK_Fn101_AssassinSentry(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005EA3D0
 void __fastcall AITHINK_InitializeBladeCreeper(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005EA510
@@ -1122,7 +1122,7 @@ extern D2AiTableStrc gaAiTable[148] = {
     { 1, 0, (AiFn)&AITHINK_Fn097_Spirit },
     { 1, 0, (AiFn)&AITHINK_Fn098_Smith },
     { 1, 0, (AiFn)&AITHINK_Fn099_TrappedSoul },
-    { 0, 0, (AiFn)&sub_005E7F50 },
+    { 0, 0, (AiFn)&AITHINK_Fn100_Idle_Buffy },
     { 0, (AiFn)&AITHINK_InitializeAssassinSentry, (AiFn)&AITHINK_Fn101_AssassinSentry },
     { 0, (AiFn)&AITHINK_InitializeBladeCreeper, (AiFn)&AITHINK_Fn102_BladeCreeper },
     { 0, 0, (AiFn)&AITHINK_Fn103_InvisoPet },

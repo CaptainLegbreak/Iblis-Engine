@@ -75,7 +75,7 @@ extern "C" __declspec(noreturn) void __cdecl exit(int nCode); // 0x00681E09
 
 
 
-void __fastcall sub_0040B480(D2PoolSystemStrc* pMemPool, void* pMemory, const char* szFile, int nLine, int n0); // 0x0040B480
+int __fastcall FOG_FreePool(D2PoolSystemStrc* pMemPool, void* pFree, const char* szFile, int nLine, int n0); // 0x0040B480
 
 
 void __fastcall DRLGPRESET_FreePresetUnit(D2PoolSystemStrc* pMemPool, D2PresetUnitStrc* pPresetUnit); // 0x006675D0
@@ -167,7 +167,7 @@ void __fastcall DRLGROOM_FreeRoomTiles(D2PoolSystemStrc* pMemPool, D2DrlgRoomStr
     {
         D2RoomTileStrc* pFree = pRoomTile;
         pRoomTile = pRoomTile->pNext;
-        sub_0040B480(pMemPool, pFree, ".\\DRLG\\DrlgRoom.cpp", 88, 0);
+        FOG_FreePool(pMemPool, pFree, ".\\DRLG\\DrlgRoom.cpp", 88, 0);
     }
 
     pDrlgRoom->pRoomTiles = 0;
@@ -615,7 +615,7 @@ void __fastcall DRLGROOM_FreeRoomEx(D2DrlgRoomStrc* pDrlgRoom)
 
     if (pDrlgRoom->ppRoomsNear)
     {
-        sub_0040B480(pMemPool, pDrlgRoom->ppRoomsNear, ".\\DRLG\\DrlgRoom.cpp", 105, 0);
+        FOG_FreePool(pMemPool, pDrlgRoom->ppRoomsNear, ".\\DRLG\\DrlgRoom.cpp", 105, 0);
         pDrlgRoom->nRoomsNear = 0;
         pDrlgRoom->ppRoomsNear = 0;
     }
@@ -678,7 +678,7 @@ void __fastcall DRLGROOM_FreeRoomEx(D2DrlgRoomStrc* pDrlgRoom)
 
     DRLGROOMTILE_FreeTileGrid(pDrlgRoom);
     DRLGLOGIC_FreeDrlgCoordList(pDrlgRoom);
-    sub_0040B480(pMemPool, pDrlgRoom, ".\\DRLG\\DrlgRoom.cpp", 174, 0);
+    FOG_FreePool(pMemPool, pDrlgRoom, ".\\DRLG\\DrlgRoom.cpp", 174, 0);
 }
 
 // 0x0066B530
@@ -689,7 +689,7 @@ void __fastcall DRLGROOM_FreeRoomData(D2PoolSystemStrc* pMemPool, D2DrlgOrthStrc
     {
         D2DrlgOrthStrc* pFree = pRoomData;
         pRoomData = pRoomData->pNext;
-        sub_0040B480(pMemPool, pFree, ".\\DRLG\\DrlgRoom.cpp", 189, 0);
+        FOG_FreePool(pMemPool, pFree, ".\\DRLG\\DrlgRoom.cpp", 189, 0);
     }
 }
 
@@ -936,7 +936,7 @@ void __fastcall DRLGROOM_FreeDrlgOrthToRoom(D2PoolSystemStrc* pMemPool, D2DrlgOr
         pDrlgOrth->pNext = pNext->pNext;
     }
 
-    sub_0040B480(pMemPool, pNext, ".\\DRLG\\DrlgRoom.cpp", 277, 0);
+    FOG_FreePool(pMemPool, pNext, ".\\DRLG\\DrlgRoom.cpp", 277, 0);
 }
 
 // 0x0066BB60

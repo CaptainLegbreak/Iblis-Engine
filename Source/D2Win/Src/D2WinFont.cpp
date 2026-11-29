@@ -48,7 +48,7 @@ D2CharStrc* __fastcall FONT_GetCharInfoByIndex(unsigned short wChar);           
 D2CharStrc* __fastcall FONT_FindCharInfo(unsigned short wChar);                                                  // 0x00501690
 
 
-void __fastcall sub_00526320_ToUnicode(wchar_t* pDest, const char* szSource, int nLength);                  // 0x00526320
+void __fastcall UNICODE_ToUnicode(wchar_t* pDest, const char* szSource, int nLength);                  // 0x00526320
 
 extern "C" const char gszDataGlobal[];                                                             // 0x006D4118
 
@@ -114,9 +114,8 @@ int gnFramedTextX;                                                              
 
 int gnFramedTextY;                                                                                 // 0x008426CC
 
-int __fastcall D2Win_10122(const Unicode* wszText, int nTextLength);                                        // 0x005017D0
+int __fastcall FONT_GetPartialTextWidth(const Unicode* wszText, int nTextLength);                                        // 0x005017D0
 
-Unicode* __fastcall sub_005267E0(Unicode* pDst, const Unicode* pSrc);                                     // 0x005267E0
 
 typedef unsigned int size_t;
 
@@ -201,7 +200,7 @@ static void FONT_LoadFontTable(int nFont)
 }
 
 // 0x005015F0
-void __stdcall D2Win_10116()
+void __stdcall FONT_UnloadFonts()
 {
     for (int i = 0; i < 14; ++i)
     {
@@ -281,7 +280,7 @@ D2CharStrc* __fastcall FONT_FindCharInfo(unsigned short wChar)
 }
 
 // 0x00501730
-int __fastcall D2Win_10123(const Unicode* wszText, int nTextLength)
+int __fastcall FONT_GetPartialTextWidthNoColor(const Unicode* wszText, int nTextLength)
 {
     int nWidth = 0;
     int nCount = 0;
@@ -314,7 +313,7 @@ int __fastcall D2Win_10123(const Unicode* wszText, int nTextLength)
 }
 
 // 0x005017D0
-int __fastcall D2Win_10122(const Unicode* wszText, int nTextLength)
+int __fastcall FONT_GetPartialTextWidth(const Unicode* wszText, int nTextLength)
 {
     int nCount = 0;
     int nWidth = 0;
@@ -333,7 +332,7 @@ int __fastcall D2Win_10122(const Unicode* wszText, int nTextLength)
 // 0x00501820
 int __fastcall D2Win_10121_GetTextWidth(const Unicode* wszText)
 {
-    return D2Win_10122(wszText, UNICODE_StrLen(wszText));
+    return FONT_GetPartialTextWidth(wszText, UNICODE_StrLen(wszText));
 }
 
 // 0x00501840
@@ -424,7 +423,7 @@ static int FONT_GetTextHeight(const Unicode* pText)
 }
 
 // 0x00501A40
-int __stdcall D2Win_10125()
+int __stdcall FONT_GetFontHeight()
 {
     return gatFontCache[gnCurrentFont].pFontInfo[1]->nHeight;
 }
@@ -821,7 +820,7 @@ static void D2Win_10126_DrawTextFromCache(const Unicode* pText, int nX, int nY)
 void __fastcall D2Win_10129_DrawFramedText(const Unicode* wszText, int nX, int nY, int nTextColor, int nAlign)
 {
     if (wszText && UNICODE_StrLen(wszText) < 1024)
-        sub_005267E0(gwszFramedText, wszText);
+        Unicode::strcpy(gwszFramedText, wszText);
     else
         memset(gwszFramedText, 0, sizeof(gwszFramedText));
     gnFramedTextX = nX;
@@ -869,7 +868,7 @@ static inline void sub_005023B0_GetTextDimensions(const Unicode* pText, int* pWi
 }
 
 // 0x005023B0
-void __fastcall D2Win_10132(const Unicode* wszText, int nX, int nY, unsigned int dwColor, int eDrawMode, int nColor)
+void __fastcall FONT_DrawTextWithBox(const Unicode* wszText, int nX, int nY, unsigned int dwColor, int eDrawMode, int nColor)
 {
     int nTextWidth = 0;
     int nTextHeight = 0;
@@ -893,7 +892,7 @@ void __fastcall D2Win_10132(const Unicode* wszText, int nX, int nY, unsigned int
 }
 
 // 0x00502480
-void __fastcall D2Win_10133(const Unicode* wszText, int nX, int nY, int nColor, int nDrawMode, int nTextColor)
+void __fastcall FONT_DrawHighlightedText(const Unicode* wszText, int nX, int nY, int nColor, int nDrawMode, int nTextColor)
 {
     int nScreenWidth;
     int nLeft;
@@ -930,7 +929,7 @@ void __fastcall D2Win_10131_GetTextDimensions(const Unicode* pText, int* pWidth,
 // Returns whether the font can draw a character: 0 for the colour-code prefix 0xFF, else the character's bit in its
 // row of gaFontCharValidBits.
 // 0x00502550
-unsigned int __fastcall D2Win_10128(unsigned char nCharCode)
+unsigned int __fastcall FONT_IsCharValid(unsigned char nCharCode)
 {
     if (Unicode(nCharCode).isPipe())
     {
@@ -1029,7 +1028,7 @@ void __fastcall D2Win_10134_DrawCellFile(D2CelFileStrc* pCell, int nX, int nY, i
 }
 
 // 0x00502750
-void __fastcall D2Win_10120(const Unicode* text,int x,int y,int color,int centered,int fill)
+void __fastcall FONT_DrawTextWithFillBar(const Unicode* text,int x,int y,int color,int centered,int fill)
 {
  if(!UNICODE_StrLen(text)) return;
  const int width=FONT_GetMaxLineWidth(text)+8;
@@ -1054,7 +1053,7 @@ void __fastcall D2Win_10120(const Unicode* text,int x,int y,int color,int center
 }
 
 // 0x005028A0
-void __fastcall D2Win_10200(D2SplittedTextStrc* pLines)
+void __fastcall FONT_FreeSplitText(D2SplittedTextStrc* pLines)
 {
     while (pLines)
     {
@@ -1107,7 +1106,7 @@ D2SplittedTextStrc* __fastcall D2WINFONT_SplitText(const Unicode* wszText, int* 
     D2SplittedTextStrc* pLast = 0;
     D2SplittedTextStrc* pFirst = 0;
     *pLineCount = 0;
-    if (D2Win_10123(wszText, nLength) <= nWidth)
+    if (FONT_GetPartialTextWidthNoColor(wszText, nLength) <= nWidth)
     {
         *pLineCount = 1;
         return AllocSplitTextLine_Inline(wszText, nLength + 1, 0);
@@ -1120,7 +1119,7 @@ D2SplittedTextStrc* __fastcall D2WINFONT_SplitText(const Unicode* wszText, int* 
         int nTextWidth = 0;
         for (; nEnd > nStart; --nEnd)
         {
-            nTextWidth = D2Win_10123(&wszText[nStart], nEnd - nStart + 1);
+            nTextWidth = FONT_GetPartialTextWidthNoColor(&wszText[nStart], nEnd - nStart + 1);
             if (nTextWidth <= nWidth)
             {
                 break;
@@ -1138,7 +1137,7 @@ D2SplittedTextStrc* __fastcall D2WINFONT_SplitText(const Unicode* wszText, int* 
         {
             for (nEnd = nLength; nEnd > nStart; --nEnd)
             {
-                if (D2Win_10123(&wszText[nStart], nEnd - nStart + 1) <= nWidth)
+                if (FONT_GetPartialTextWidthNoColor(&wszText[nStart], nEnd - nStart + 1) <= nWidth)
                 {
                     break;
                 }
@@ -1168,7 +1167,7 @@ D2SplittedTextStrc* __fastcall D2WINFONT_SplitText(const Unicode* wszText, int* 
             {
                 for (nEnd = nLength; nEnd > nStart; --nEnd)
                 {
-                    if (D2Win_10123(&wszText[nStart], nEnd - nStart + 1) <= nWidth)
+                    if (FONT_GetPartialTextWidthNoColor(&wszText[nStart], nEnd - nStart + 1) <= nWidth)
                     {
                         break;
                     }
@@ -1185,7 +1184,7 @@ D2SplittedTextStrc* __fastcall D2WINFONT_SplitText(const Unicode* wszText, int* 
                 {
                     for (nEnd = nLength; nEnd > nStart; --nEnd)
                     {
-                        if (D2Win_10123(&wszText[nStart], nEnd - nStart + 1) <= nWidth)
+                        if (FONT_GetPartialTextWidthNoColor(&wszText[nStart], nEnd - nStart + 1) <= nWidth)
                         {
                             break;
                         }
@@ -1331,9 +1330,9 @@ void __fastcall D2Win_10115_FONT()
     gpFontCache = &gatFontCache[1];
     memset(gwszFramedText, 0, 0x800);
     *(unsigned short*)szFile = 'c';
-    sub_00526320_ToUnicode((wchar_t*)gwszColorCode_008426E0, szFile, 2);
+    UNICODE_ToUnicode((wchar_t*)gwszColorCode_008426E0, szFile, 2);
     *(unsigned short*)szFile = 'm';
-    sub_00526320_ToUnicode((wchar_t*)gwszMonsterCode_008426DC, szFile, 2);
+    UNICODE_ToUnicode((wchar_t*)gwszMonsterCode_008426DC, szFile, 2);
 }
 
 // 0x00502EF0
@@ -1388,7 +1387,7 @@ int __fastcall D2Win_10127_SetFont(int nFontSize)
 }
 
 // 0x00503000
-void __stdcall D2Win_10124()
+void __stdcall FONT_DrawQueuedFramedText()
 {
     const int nSavedFont = gnCurrentFont;
     int nFont = gnCurrentFont;

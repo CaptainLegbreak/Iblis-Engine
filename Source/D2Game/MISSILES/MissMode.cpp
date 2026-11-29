@@ -363,7 +363,7 @@ int __stdcall MISSILE_GetLevel(D2UnitStrc* pMissile); // 0x0064A210
 int __fastcall D2GAME_GetSummonIdFromSkill(D2UnitStrc*,int,int,int,int*,int,int); // 0x0056E620
 
 
-D2UnitStrc* __fastcall sub_0056D940_Summon(D2GameStrc*,D2SummonArgs*); // 0x0056D940
+D2UnitStrc* __fastcall D2GAME_SummonPet(D2GameStrc*,D2SummonArgs*); // 0x0056D940
 
 
 void __fastcall AIGENERAL_AllocMinionList(D2GameStrc*,D2UnitStrc*,D2UnitStrc*); // 0x0058F100
@@ -4834,7 +4834,7 @@ int __fastcall MISSMODE_SrvDo13_BoneWallMaker(D2GameStrc* game,D2UnitStrc* unit)
    memset(&args,0,sizeof(args));
    args.mode=13;args.owner=owner;args.monsterId=monsterId;args.unknown=0;args.variant=variant;
    args.x=CLIENTS_GetUnitX(unit);args.y=CLIENTS_GetUnitY(unit);args.petType=petType;
-   D2UnitStrc* summoned=sub_0056D940_Summon(game,&args);
+   D2UnitStrc* summoned=D2GAME_SummonPet(game,&args);
    if(summoned) {
     AIGENERAL_SetOwnerData(game,summoned,!target ? -1 : target->dwUnitId,1,0,0);
     AIGENERAL_AllocMinionList(game,target,summoned);
@@ -6012,7 +6012,7 @@ extern "C" void __cdecl AITHINK_ResetBloodRavenReturnState(); // 0x005E6300
 extern "C" void __cdecl AITHINK_Fn059_BloodRaven(); // 0x005E6320
 extern "C" void __cdecl AITHINK_Fn054_NpcStationary(); // 0x005E73A0
 extern "C" void __cdecl AITHINK_Fn031_NpcOutOfTown(); // 0x005E7880
-extern "C" void __cdecl sub_005E7F50(); // 0x005E7F50
+extern "C" void __cdecl AITHINK_Fn100_Idle_Buffy(); // 0x005E7F50
 extern "C" void __cdecl AITHINK_ResetAiAndPreserveHomeCommand(); // 0x005E8480
 extern "C" void __cdecl sub_005E9170(); // 0x005E9170
 extern "C" void __cdecl AITHINK_Fn086_Hydra(); // 0x005E9E60

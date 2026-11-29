@@ -83,17 +83,6 @@ extern int gnSrpSize2 = 32; // 0x0073018C
 #include "D2BnCryptTypes.h"
 #include "FogApi.h"
 
-// 0x00522BB0
-static long BNDOWNLOAD_GetTime(long* pTime)
-{
-    return _time32(pTime);
-}
-
-long __stdcall sub_M106_Emit_0051DC70(long* pTime)
-{
-    return BNDOWNLOAD_GetTime(pTime);
-}
-
 // 0x005241A0
 void __cdecl sub_005241A0_ClearHashContexts()
 {

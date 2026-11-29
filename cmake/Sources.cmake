@@ -4,12 +4,11 @@
 set(IBLIS_MODULES Bnclient D2BNClient D2CMP D2Client D2Common D2DDraw D2Direct3D D2Game D2Gdi D2Gfx D2Glide D2Hell D2Lang D2Launch D2MCPClient D2Multi D2Net D2Sound D2Win Fog Main SRP Storm)
 
 set(IBLIS_Bnclient_SOURCES
-    Source/Bnclient/Unknown_00520DC0.cpp
     Source/Bnclient/Unknown_00523AF0.cpp
     Source/Bnclient/Unknown_00524140.cpp
+    Source/Bnclient/Unknown_005241A0.cpp
     Source/Bnclient/Unknown_00524780.cpp
-    Source/Bnclient/Unknown_00527BE0.cpp
-    Source/Bnclient/Unknown_00528030.cpp
+    Source/Bnclient/Unknown_00528760.cpp
     Source/Bnclient/Unknown_0052A240.cpp
 )
 
@@ -421,8 +420,8 @@ set(IBLIS_D2Glide_SOURCES
 set(IBLIS_D2Hell_SOURCES
     Source/D2Hell/SRC/Archive.cpp
     Source/D2Hell/SRC/CRC.cpp
+    Source/D2Hell/SRC/Fault.cpp
     Source/D2Hell/Unknown_00516D8B.cpp
-    Source/D2Hell/Unknown_005173D3.cpp
     Source/D2Hell/Unknown_00517623.cpp
     Source/D2Hell/Unknown_005176D3.cpp
     Source/D2Hell/Unknown_006C9A38.cpp
@@ -502,7 +501,6 @@ set(IBLIS_D2Win_SOURCES
     Source/D2Win/Src/D2WinTextBox.cpp
     Source/D2Win/Src/D2WinTimer.cpp
     Source/D2Win/Src/D2WRegister.cpp
-    Source/D2Win/Unknown_004F6F60.cpp
     Source/D2Win/Unknown_004FDA80.cpp
 )
 
@@ -1018,18 +1016,16 @@ set_source_files_properties(
     Source/D2Win/Src/D2WinTextBox.cpp
     Source/D2Win/Src/D2WinTimer.cpp
     Source/D2Win/Src/D2WRegister.cpp
-    Source/D2Win/Unknown_004F6F60.cpp
     Source/D2Win/Unknown_004FDA80.cpp
     PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob1;/Gd;/GS-")
 
 # /TP /Gy /O2 /Oy- /Ob2 /Gd
 set_source_files_properties(
-    Source/Bnclient/Unknown_00520DC0.cpp
     Source/Bnclient/Unknown_00523AF0.cpp
     Source/Bnclient/Unknown_00524140.cpp
+    Source/Bnclient/Unknown_005241A0.cpp
     Source/Bnclient/Unknown_00524780.cpp
-    Source/Bnclient/Unknown_00527BE0.cpp
-    Source/Bnclient/Unknown_00528030.cpp
+    Source/Bnclient/Unknown_00528760.cpp
     Source/Bnclient/Unknown_0052A240.cpp
     Source/D2Game/ITEMS/ItemMode.cpp
     Source/D2Hell/Unknown_00517623.cpp
@@ -1138,8 +1134,8 @@ set_source_files_properties(
 set_source_files_properties(
     Source/D2Hell/SRC/Archive.cpp
     Source/D2Hell/SRC/CRC.cpp
+    Source/D2Hell/SRC/Fault.cpp
     Source/D2Hell/Unknown_00516D8B.cpp
-    Source/D2Hell/Unknown_005173D3.cpp
     Source/D2Hell/Unknown_006C9A38.cpp
     PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd;/O1")
 
