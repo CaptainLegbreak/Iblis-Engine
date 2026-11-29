@@ -85,7 +85,7 @@ instructions left there; a VS 2022 build gives no such guarantee. For each, two 
 plays differently: what eax holds in stock 1.14d, and whether any caller's behaviour depends on it.
 
 What eax holds was read from the stock code (each return walked back to the instruction that last writes eax,
-following calls into void callees: `tools`-side analysis, facts about the code) and, where the code runs at replay
+following calls into void callees; facts about the code, no bytes kept) and, where the code runs at replay
 level 1, measured: the `eax` replay case calls each function through an int-returning pointer, as the game's callers
 do, and prints eax. Who depends on it was read from every caller in the source, following `return f(...)` chains up
 to the first caller that doesn't pass the value on.
@@ -98,7 +98,7 @@ to the first caller that doesn't pass the value on.
 | `MSG_SendWardenPacket` (0x00478830) | what `CLIENT_Send` (int) returns, through `MSG_SendToServer` | Nobody: the Warden client's virtual `SendWardenPacket` returns it; no caller reads it |
 | `sub_006B77B0_Call` (0x006B77B0) | what its last indirect call returns | Nobody found: `sub_006B7ED0_CallRect` returns it; no caller reads it |
 | `Mul` (0x004242C0) | its fourth argument (the big-number stack pointer, `mov eax,[ebp+14h]`) | Storm's `SBigMul` path only; no caller of the wrapper reads it |
-| `SBigAdd`, `SBigSub`, `SBigShl`, `SBigMod`, `SBigDiv`, `SBigFromBinary`, `SBigDel` (0x00423790, 0x00423AC0, 0x00423A80, 0x00424ED0, 0x00424E70, 0x00423850, 0x00424E40) | Measured (`eax` case, 791 lines): `SBigAdd` a heap pointer (non-zero, the same every run); `SBigSub` 1; `SBigShl` a heap pointer, 1 for a shift of 0; `SBigMod` and `SBigDiv` a heap pointer, 0 when the divisor exceeds the dividend; `SBigFromBinary` a word count; `SBigDel` 1 | Nobody: Bnclient's wrappers (`sub_0052A330` … `sub_0052A4B0`), `WINMAIN_SetExitApplication` and `BigNum::FromBinary` return them, and every caller of those discards the result (Bnclient Unknown_00527BE0.cpp, SRP.cpp, D2Client ui.cpp, Item.cpp, ...) |
+| `SBigAdd`, `SBigSub`, `SBigShl`, `SBigMod`, `SBigDiv`, `SBigFromBinary`, `SBigDel` (0x00423790, 0x00423AC0, 0x00423A80, 0x00424ED0, 0x00424E70, 0x00423850, 0x00424E40) | Measured (`eax` case, 791 lines): `SBigAdd` a heap pointer (non-zero, the same every run); `SBigSub` 1; `SBigShl` a heap pointer, 1 for a shift of 0; `SBigMod` and `SBigDiv` a heap pointer, 0 when the divisor exceeds the dividend; `SBigFromBinary` a word count; `SBigDel` 1 | Nobody: Bnclient's wrappers (`sub_0052A330` … `sub_0052A4B0`; `SBigNew`, `SBigFromUnsigned` and `SBigDiv`, declared int there, are only called as statements inside them), `WINMAIN_SetExitApplication` and `BigNum::FromBinary` return them, and every caller of those discards the result (Bnclient Unknown_00527BE0.cpp, SRP.cpp, D2Client ui.cpp, Item.cpp, ...) |
 | `BNDOWNLOAD_DecodeCDKey` (0x00522AE0) | the value before its stack-cookie check | Nobody: all three callers (BNNews.cpp, BnSend.cpp ×2) discard it and return their own constant |
 | `TEXTURE_CelDraw` (0x004F6480) | what the graphics driver's draw call returns | Nobody: every call (Cursor.cpp, D2WinFont.cpp, Unknown_004A43E0.cpp) is a statement |
 | `INV_BuildItemDamageText` (0x00485410) | what `Unicode::strcpy` or `Unicode::strcat` returns | Nobody: its one call (inv_0048DD90.cpp) is a statement |
