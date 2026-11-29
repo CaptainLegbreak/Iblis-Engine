@@ -97,7 +97,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-29 05:56 PT: **PR #46, 6b sync to Codex fd24416 (#538).** 515/515 compile, **57 warnings**; **508 unresolved (505), 220 defined twice**, 1,551 aliases, 92 interface refusals (1 fixed; 1 new for lane 12: D2Client GAME/Record.cpp `FAULT_ExchangeRecordHandler` 0x005173D3, __stdcall vs __fastcall). #45 merged.
+- 2026-11-29 06:34 PT: **PR #47, 6b sync to Codex bf0eb0b (#539).** 514/514 compile (D2Game SCmd_0053E2C0.cpp joined SCmd.cpp), **57 warnings**; **508 unresolved, 220 defined twice** (both unchanged), 1,539 aliases, **91 interface refusals (92)**: Inventory.cpp `sub_0063D710_InitCodes` fixed, none new. #46 merged.
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
@@ -444,3 +444,4 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
   sandbox: msvc-wine, MSVC 14.44.35207, cl 19.44.35230 for x86, link 14.44.35230.0, SDK 10.0.26100.0, under
   wine 11.0 (Ubuntu's wine 9.0 crashes on this kernel). Starting item 2.
 - 2026-11-29: #538 sync up as PR #46. New refusal for lane 12: D2Client GAME/Record.cpp declares FAULT_ExchangeRecordHandler (0x005173D3) __stdcall, definition is __fastcall. R2 still waits on d2exp.mpq; R3 duplicate-copies proposal still open.
+- 2026-11-29 06:34 PT: #539 sync up as PR #47. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
