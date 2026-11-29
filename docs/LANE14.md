@@ -97,7 +97,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-29 06:34 PT: **PR #47, 6b sync to Codex bf0eb0b (#539).** 514/514 compile (D2Game SCmd_0053E2C0.cpp joined SCmd.cpp), **57 warnings**; **508 unresolved, 220 defined twice** (both unchanged), 1,539 aliases, **91 interface refusals (92)**: Inventory.cpp `sub_0063D710_InitCodes` fixed, none new. #46 merged.
+- 2026-11-29 07:12 PT: **PR #48, 6b sync to Codex e2d5a69 (#541).** 514/514 compile, **57 warnings**; **507 unresolved (508), 220 defined twice**, 1,523 aliases, **90 interface refusals (91)**: Bnclient `sub_00528480_HashThreeBlocks` fixed, none new. Note for Codex: gen/data's MainMenus.inc `gData_00708D10` predates ac9407d6c's renames (stale generated copy, source is right). #47 merged.
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
@@ -445,3 +445,4 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
   wine 11.0 (Ubuntu's wine 9.0 crashes on this kernel). Starting item 2.
 - 2026-11-29: #538 sync up as PR #46. New refusal for lane 12: D2Client GAME/Record.cpp declares FAULT_ExchangeRecordHandler (0x005173D3) __stdcall, definition is __fastcall. R2 still waits on d2exp.mpq; R3 duplicate-copies proposal still open.
 - 2026-11-29 06:34 PT: #539 sync up as PR #47. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
+- 2026-11-29 07:12 PT: #541 sync up as PR #48. R2 waits on d2exp.mpq (uploads still hold only d2data, d2sfx, Patch_D2); R3 duplicate-copies proposal still unanswered.
