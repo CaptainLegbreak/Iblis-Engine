@@ -33,10 +33,6 @@ struct Unicode
     static Unicode* __fastcall win2Unicode(Unicode* pDest, const char* szSource, int nCount);              // 0x00526F20
 };
 
-typedef int (__stdcall* D2WinEditBoxFilterFn)(D2WinEditBoxStrc* pEditBox, int nCaret, char* pKey);
-
-typedef void (__stdcall* D2WinEditBoxChangeFn)(int nArg);
-
 typedef void (__stdcall* D2WinEditBoxEnterFn)(Unicode* pText);
 
 typedef int (__stdcall* D2WinMsgHandler)(SMSGHANDLER_PARAMS* pMsg);
@@ -683,13 +679,13 @@ int __fastcall EDITBOX_HandleKeyDown(D2WinEditBoxStrc* ptEditData, char nKey)
     }
     ptEditData->nCaretPosition = pChar - (Unicode*)ptEditData->wszText;
     EDITBOX_UpdateVisibleChars(ptEditData);
-    if (bChanged && ptEditData->pfFilter && !((D2WinEditBoxFilterFn)ptEditData->pfFilter)(ptEditData, ptEditData->nCaretPosition, &nKey) && nKey != 8 && nKey != 46)
+    if (bChanged && ptEditData->pfFilter && !ptEditData->pfFilter(ptEditData, ptEditData->nCaretPosition, &nKey) && nKey != 8 && nKey != 46)
     {
         return 0;
     }
     if (ptEditData->pfOnChange)
     {
-        ((D2WinEditBoxChangeFn)ptEditData->pfOnChange)(0);
+        ptEditData->pfOnChange(0);
     }
     return 1;
 }
@@ -1035,7 +1031,7 @@ int __fastcall D2Win_10071_EDITBOX_Destroy(D2WinEditBoxStrc* ptEditData)
 }
 
 // 0x004FDAD0
-void __fastcall EDITBOX_SetKeyFilter(D2WinEditBoxStrc* ptEditData, void* pfKeyFilter)
+void __fastcall EDITBOX_SetKeyFilter(D2WinEditBoxStrc* ptEditData, D2WinEditBoxFilterFn pfKeyFilter)
 {
     D2_ASSERT(ptEditData, 0x79);
     D2_ASSERT(ptEditData->eType == D2WIN_EDITBOX, 0x7B);
@@ -1043,7 +1039,7 @@ void __fastcall EDITBOX_SetKeyFilter(D2WinEditBoxStrc* ptEditData, void* pfKeyFi
 }
 
 // 0x004FDB00
-void __fastcall EDITBOX_SetChangeCallback(D2WinEditBoxStrc* ptEditData, void* pfOnChange)
+void __fastcall EDITBOX_SetChangeCallback(D2WinEditBoxStrc* ptEditData, D2WinEditBoxChangeFn pfOnChange)
 {
     D2_ASSERT(ptEditData, 0x86);
     D2_ASSERT(ptEditData->eType == D2WIN_EDITBOX, 0x88);
@@ -1210,7 +1206,7 @@ int __fastcall EDITBOX_HandleChar(D2WinEditBoxStrc* pEditBox, char nChar)
         if (pEditBox->pfFilter)
         {
             ++gnWinCallbackDepth;
-            ((D2WinEditBoxFilterFn)pEditBox->pfFilter)(pEditBox, pEditBox->nCaretPosition, &nChar);
+            pEditBox->pfFilter(pEditBox, pEditBox->nCaretPosition, &nChar);
             --gnWinCallbackDepth;
         }
         return 0;
@@ -1230,7 +1226,7 @@ int __fastcall EDITBOX_HandleChar(D2WinEditBoxStrc* pEditBox, char nChar)
             }
         }
     }
-    if (pEditBox->pfFilter && !((D2WinEditBoxFilterFn)pEditBox->pfFilter)(pEditBox, pEditBox->nCaretPosition, &nChar)
+    if (pEditBox->pfFilter && !pEditBox->pfFilter(pEditBox, pEditBox->nCaretPosition, &nChar)
         && nChar != 0x16 && nChar != 3 && nChar != 0x18 && nChar != 1)
     {
         return 0;
@@ -1262,7 +1258,7 @@ int __fastcall EDITBOX_HandleChar(D2WinEditBoxStrc* pEditBox, char nChar)
                 {
                     return 0;
                 }
-                if (!((D2WinEditBoxFilterFn)pEditBox->pfFilter)(pEditBox, nCaret + i, (char*)&szClip[i]))
+                if (!pEditBox->pfFilter(pEditBox, nCaret + i, &szClip[i]))
                 {
                     return 0;
                 }
@@ -1374,7 +1370,7 @@ int __fastcall EDITBOX_HandleChar(D2WinEditBoxStrc* pEditBox, char nChar)
     EDITBOX_UpdateVisibleChars(pEditBox);
     if (pEditBox->pfOnChange)
     {
-        ((D2WinEditBoxChangeFn)pEditBox->pfOnChange)(0);
+        pEditBox->pfOnChange(0);
     }
     return 1;
 }
@@ -1405,7 +1401,7 @@ int __fastcall EDITBOX_SetText(D2WinEditBoxStrc* pEditBox, const Unicode* pText)
     EDITBOX_UpdateVisibleChars(pEditBox);
     if (pEditBox->pfOnChange)
     {
-        ((D2WinEditBoxChangeFn)pEditBox->pfOnChange)(0);
+        pEditBox->pfOnChange(0);
     }
     return 1;
 }

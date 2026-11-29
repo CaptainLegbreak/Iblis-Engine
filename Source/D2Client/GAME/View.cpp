@@ -41,7 +41,6 @@ struct D2MapAIStrc;
 
 struct D2PlayerDataStrc;
 
-struct D2ClientRecordStrc;
 
 struct D2ClientEntryStrc;
 
@@ -69,11 +68,6 @@ struct D2ActiveRoomStrc;
 
 struct D2PresetUnitStrc;
 
-struct D2ClientRecordStrc
-{
-    int unk0x00[3];
-    int nKey;
-};
 
 extern "C" const char gszEmptyAssertText; // 0x006CC837
 
@@ -299,11 +293,11 @@ extern void* gpCel_007B9554; // 0x007B9554
 extern void* gpCel_007B9558; // 0x007B9558
 
 // 0x00467410
-void __fastcall VIEW_SetPetEntryValue(void* pOwner, D2ClientRecordStrc* pRecord, int nValue)
+void __fastcall VIEW_SetPetEntryValue(D2UnitStrc* pOwner, D2UnitStrc* pPet, int nValue)
 {
-    if (pOwner && pRecord)
+    if (pOwner && pPet)
     {
-        ROSTERPETS_FindEntry(pRecord->nKey)->nValue = nValue;
+        ROSTERPETS_FindEntry(pPet->dwUnitId)->nValue = nValue;
     }
 }
 
@@ -495,7 +489,7 @@ void __fastcall VIEW_PrepareSceneLighting(D2ViewStrc* pView)
     GFX_DrawWeatherLayers();
     if (pView->tGrid.dwFlags & gdwBitMasks[3])
     {
-        pView->sub_004DF510_DrawCellNodes();
+        pView->SKILLS_DrawCellNodes();
     }
     WALL2_UpdateFadingTileLights(pView);
     if (pView->tGrid.dwFlags & gdwBitMasks[1])
