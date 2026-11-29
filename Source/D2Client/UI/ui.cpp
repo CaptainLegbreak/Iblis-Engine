@@ -2071,6 +2071,12 @@ int __fastcall UI_GetHoverRect(D2RectStrc* pRect)
     return pRect->nLeft != pRect->nRight;
 }
 
+// 0x00454970
+extern "C" int __cdecl INV_GetScreenHeightMinusPanel()
+{
+    return gnScreenHeight - 49;
+}
+
 // 0x00454980
 void __cdecl UI_RegisterKeyConfigHandlers()
 {
