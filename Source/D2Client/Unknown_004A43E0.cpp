@@ -378,7 +378,7 @@ struct D2HotkeyActionStrc
     int nState1C;
 };
 
-extern "C" int __stdcall sub_00420290_HandleMsg(void* pMessage); // 0x00420290
+extern "C" int __stdcall SMsgBreakHandlerChain(void* pMessage); // 0x00420290
 
 extern D2MsgHandlerEntryStrc gaKeyCaptureMButtonHandlers[]; // 0x0072472C
 
@@ -466,7 +466,7 @@ static int TEXT_IsOnPressedButton(int nX, int nY);
 
 
 
-int __fastcall sub_004B9A00(int nSoundId, int nArg1, int nArg2, int nArg3, int nArg4); // 0x004B9A00
+int __fastcall SOUNDINST_PlaySound(int nSoundId, int nArg1, int nArg2, int nArg3, int nArg4); // 0x004B9A00
 
 
 
@@ -897,7 +897,7 @@ struct D2SetsTxt;
 
 
 
-void __fastcall sub_00451E10_RegisterHandlerTable(void* hWnd, D2MsgHandlerEntryStrc* pTable, int nCount); // 0x00451E10
+void __fastcall AUTOMAP_UnregisterHandlerTable(void* hWnd, D2MsgHandlerEntryStrc* pTable, int nCount); // 0x00451E10
 
 
 
@@ -1541,11 +1541,11 @@ int __stdcall TEXT_KeyConfigWheelMsg(D2HotkeyActionStrc* pAction)
     if (nDuration)
     {
         TEXT_ScrollKeyConfigList(-nDuration * 2);
-        sub_004B9A00(1, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(1, 0, 0, 0, 0);
     }
     pAction->nState18 = 1;
     pAction->nState1C = 0;
-    return sub_00420290_HandleMsg(pAction);
+    return SMsgBreakHandlerChain(pAction);
 }
 
 // 0x004A5A40
@@ -1567,7 +1567,7 @@ void __stdcall TEXT_PrevEntryMsg(SMSGHANDLER_PARAMS* pMsg)
 
     if (nOldIndex != gnKeyConfigSelected)
     {
-        sub_004B9A00(1, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(1, 0, 0, 0, 0);
     }
 
     pMsg->bReturn = 1;
@@ -1594,7 +1594,7 @@ void __stdcall TEXT_NextEntryMsg(SMSGHANDLER_PARAMS* pMsg)
 
     if (nOldIndex != gnKeyConfigSelected)
     {
-        sub_004B9A00(1, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(1, 0, 0, 0, 0);
     }
 
     pMsg->bReturn = 1;
@@ -1614,7 +1614,7 @@ void __stdcall TEXT_SelectSecondaryColumnMsg(SMSGHANDLER_PARAMS* pMsg)
     if (gnKeyConfigColumn == 0)
     {
         gnKeyConfigColumn = 1;
-        sub_004B9A00(1, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(1, 0, 0, 0, 0);
     }
 
     pMsg->bReturn = 1;
@@ -1634,7 +1634,7 @@ void __stdcall TEXT_SelectPrimaryColumnMsg(SMSGHANDLER_PARAMS* pMsg)
     if (gnKeyConfigColumn == 1)
     {
         gnKeyConfigColumn = 0;
-        sub_004B9A00(1, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(1, 0, 0, 0, 0);
     }
 
     pMsg->bReturn = 1;
@@ -1656,7 +1656,7 @@ void __stdcall TEXT_ClearEntryKeyMsg(SMSGHANDLER_PARAMS* pMsg)
         if (!(pMsg->lParam & 0x40000000))
         {
             CUNIT_ClearHotkeyBinding(gpListEntries[gnKeyConfigSelected].nId, gnKeyConfigColumn);
-            sub_004B9A00(2, 0, 0, 0, 0);
+            SOUNDINST_PlaySound(2, 0, 0, 0, 0);
         }
     }
     else
@@ -1679,7 +1679,7 @@ void __stdcall TEXT_CancelKeyConfigMsg(SMSGHANDLER_PARAMS* message)
             CMDTBL_RestoreHotkeys();
             UI_SetUIVar(UI_VARIABLE, 1, 0);
             WARDENCLIENT_ToggleEscMenuUIState(0, 1);
-            sub_004B9A00(1, 0, 0, 0, 0);
+            SOUNDINST_PlaySound(1, 0, 0, 0, 0);
         }
     } else gbKeyConfigReady = 1;
     message->bReturn = 1;
@@ -1701,10 +1701,10 @@ void __cdecl TEXT_RegisterKeyCaptureHandlers()
 // 0x004A5D70
 void __stdcall TEXT_UnregisterKeyConfigHandlers(int bReset)
 {
-    sub_00451E10_RegisterHandlerTable(WINDOW_GetWindow(), gaKeyCaptureHandlers, 6);
-    sub_00451E10_RegisterHandlerTable(WINDOW_GetWindow(), gaKeyCaptureWheelHandlers, 1);
-    sub_00451E10_RegisterHandlerTable(WINDOW_GetWindow(), gaKeyCaptureXButtonHandlers, 1);
-    sub_00451E10_RegisterHandlerTable(WINDOW_GetWindow(), gaKeyCaptureMButtonHandlers, 1);
+    AUTOMAP_UnregisterHandlerTable(WINDOW_GetWindow(), gaKeyCaptureHandlers, 6);
+    AUTOMAP_UnregisterHandlerTable(WINDOW_GetWindow(), gaKeyCaptureWheelHandlers, 1);
+    AUTOMAP_UnregisterHandlerTable(WINDOW_GetWindow(), gaKeyCaptureXButtonHandlers, 1);
+    AUTOMAP_UnregisterHandlerTable(WINDOW_GetWindow(), gaKeyCaptureMButtonHandlers, 1);
     if (bReset)
     {
         UI_RegisterKeyConfigHandlers();
@@ -1738,7 +1738,7 @@ static void TEXT_ReleaseKeyConfigPress(int nX, int nY)
         if (TEXT_IsOnSelectedLine(nX, nY) && gpListEntries[gnKeyConfigSelected].nId != 0x39)
         {
             TEXT_RegisterKeyCaptureHandlers();
-            sub_004B9A00(2, 0, 0, 0, 0);
+            SOUNDINST_PlaySound(2, 0, 0, 0, 0);
         }
     }
     if (gaPressed[6])
@@ -1747,7 +1747,7 @@ static void TEXT_ReleaseKeyConfigPress(int nX, int nY)
         if (nButton != 3 && TEXT_GetKeyConfigButtonAt(nX, nY) == nButton)
         {
             gaKeyConfigButtons[nButton].pfnClick();
-            sub_004B9A00(2, 0, 0, 0, 0);
+            SOUNDINST_PlaySound(2, 0, 0, 0, 0);
         }
     }
     gbKeyConfigPressRepeat = 0;
@@ -1793,7 +1793,7 @@ void __stdcall TEXT_ApplyEntryMsg(SMSGHANDLER_PARAMS* pMsg)
         if (!(pMsg->lParam & 0x40000000) && gpListEntries[gnKeyConfigSelected].nId != 0x39)
         {
             TEXT_RegisterKeyCaptureHandlers();
-            sub_004B9A00(2, 0, 0, 0, 0);
+            SOUNDINST_PlaySound(2, 0, 0, 0, 0);
             gbKeyConfigReady = 0;
         }
     }
@@ -1818,10 +1818,10 @@ void __stdcall TEXT_RegisterPressMsgHandler(SMSGHANDLER_PARAMS* pMsg)
 
     int nX = pMsg->nXpos;
     int nY = pMsg->nYpos;
-    sub_00451E10_RegisterHandlerTable(WINDOW_GetWindow(), gaKeyCaptureHandlers, 6);
-    sub_00451E10_RegisterHandlerTable(WINDOW_GetWindow(), gaKeyCaptureWheelHandlers, 1);
-    sub_00451E10_RegisterHandlerTable(WINDOW_GetWindow(), gaKeyCaptureXButtonHandlers, 1);
-    sub_00451E10_RegisterHandlerTable(WINDOW_GetWindow(), gaKeyCaptureMButtonHandlers, 1);
+    AUTOMAP_UnregisterHandlerTable(WINDOW_GetWindow(), gaKeyCaptureHandlers, 6);
+    AUTOMAP_UnregisterHandlerTable(WINDOW_GetWindow(), gaKeyCaptureWheelHandlers, 1);
+    AUTOMAP_UnregisterHandlerTable(WINDOW_GetWindow(), gaKeyCaptureXButtonHandlers, 1);
+    AUTOMAP_UnregisterHandlerTable(WINDOW_GetWindow(), gaKeyCaptureMButtonHandlers, 1);
     UI_RegisterKeyConfigHandlers();
     gbKeyCaptureActive = 0;
     gbRedraw = 1;
@@ -1853,7 +1853,7 @@ void __stdcall TEXT_KeyDownMsgHandler(SMSGHANDLER_PARAMS* pMsg)
         if (pMsg->wParam == 0x1B)
         {
             TEXT_UnregisterKeyConfigHandlers(1);
-            sub_004B9A00(1, 0, 0, 0, 0);
+            SOUNDINST_PlaySound(1, 0, 0, 0, 0);
             gbKeyConfigReady = 0;
         }
         else
@@ -1861,7 +1861,7 @@ void __stdcall TEXT_KeyDownMsgHandler(SMSGHANDLER_PARAMS* pMsg)
             if (CMDTBL_QueryKey(gpListEntries[gnKeyConfigSelected].nId, gnKeyConfigColumn, (unsigned short)pMsg->wParam, &wKey))
             {
                 TEXT_UnregisterKeyConfigHandlers(1);
-                sub_004B9A00(2, 0, 0, 0, 0);
+                SOUNDINST_PlaySound(2, 0, 0, 0, 0);
                 if (pMsg->wParam == 0x0D || pMsg->wParam == 0x2E || pMsg->wParam == 0x08 || pMsg->wParam == 0x20)
                 {
                     gbKeyConfigReady = 0;
@@ -1898,7 +1898,7 @@ void __stdcall TEXT_KeyUpMsgHandler(SMSGHANDLER_PARAMS* pMsg)
         if (CMDTBL_QueryKey(gpListEntries[gnKeyConfigSelected].nId, gnKeyConfigColumn, (unsigned short)pMsg->wParam, &wKey))
         {
             TEXT_UnregisterKeyConfigHandlers(1);
-            sub_004B9A00(2, 0, 0, 0, 0);
+            SOUNDINST_PlaySound(2, 0, 0, 0, 0);
         }
     }
     else

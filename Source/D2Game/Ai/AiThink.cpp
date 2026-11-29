@@ -821,7 +821,7 @@ void __fastcall AITHINK_SpecialFn015_SandMaggot(D2GameStrc* pGame, D2UnitStrc* p
 void __fastcall AITHINK_Fn016_ClawViper(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005F1B60
 void __fastcall AITHINK_Fn017_SandLeaper(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005F20A0
 void __fastcall AITHINK_Fn018_PantherWoman(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005F22B0
-void __fastcall sub_005F2460_AiThink(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005F2460
+void __fastcall AITHINK_Fn019_Swarm(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005F2460
 void __fastcall AITHINK_Fn020_Scarab(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005F2540
 void __fastcall AITHINK_Fn021_Mummy(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005F2850
 void __fastcall AITHINK_Fn022_GreaterMummy(D2GameStrc* pGame,D2UnitStrc* pUnit,D2AiTickParamStrc* pAiTickParam); // 0x005F2B10
@@ -976,9 +976,9 @@ extern "C" void __cdecl AITHINK_InitializeMountedImpSkills(); // 0x005E2CD0
 void __fastcall AITHINK_SpecialState16_MountedImp(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005E2D80
 void __fastcall AITHINK_Fn130_DeathMauler(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005EE260
 void __fastcall AITHINK_Fn127_NpcBarb(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam); // 0x005EDC50
-void __stdcall sub_005EDC40_Nop(int nUnused); // 0x005EDC40
-void __stdcall sub_005EE5C0_Nop(int nUnused); // 0x005EE5C0
-void __stdcall sub_005EF310_Nop(int nUnused); // 0x005EF310
+void __stdcall AITHINK_InitializeNpcBarb(int nUnused); // 0x005EDC40
+void __stdcall AITHINK_InitializeNihlathak(int nUnused); // 0x005EE5C0
+void __stdcall AITHINK_InitializeBaalThrone(int nUnused); // 0x005EF310
 
 #pragma pack(push, 1)
 struct d2data_0073C9DC_t
@@ -1041,7 +1041,7 @@ extern D2AiTableStrc gaAiTable[148] = {
     { 1, 0, (AiFn)&AITHINK_Fn016_ClawViper },
     { 1, 0, (AiFn)&AITHINK_Fn017_SandLeaper },
     { 1, 0, (AiFn)&AITHINK_Fn018_PantherWoman },
-    { 1, 0, (AiFn)&sub_005F2460_AiThink },
+    { 1, 0, (AiFn)&AITHINK_Fn019_Swarm },
     { 1, 0, (AiFn)&AITHINK_Fn020_Scarab },
     { 1, 0, (AiFn)&AITHINK_Fn021_Mummy },
     { 1, 0, (AiFn)&AITHINK_Fn022_GreaterMummy },
@@ -1149,14 +1149,14 @@ extern D2AiTableStrc gaAiTable[148] = {
     { 1, 0, (AiFn)&AITHINK_Fn124_FrozenHorror },
     { 1, 0, (AiFn)&AITHINK_Fn125_BloodLord },
     { 1, 0, (AiFn)&AITHINK_Fn126_CatapultSpotter },
-    { 2, (AiFn)&sub_005EDC40_Nop, (AiFn)&AITHINK_Fn127_NpcBarb },
-    { 2, (AiFn)&sub_005EE5C0_Nop, (AiFn)&AITHINK_Fn128_Nihlathak, (AiFn)&AITHINK_ClearInfernoAndResetAi },
+    { 2, (AiFn)&AITHINK_InitializeNpcBarb, (AiFn)&AITHINK_Fn127_NpcBarb },
+    { 2, (AiFn)&AITHINK_InitializeNihlathak, (AiFn)&AITHINK_Fn128_Nihlathak, (AiFn)&AITHINK_ClearInfernoAndResetAi },
     { 1, (AiFn)&AITHINK_InitializeGenericSpawner, (AiFn)&AITHINK_Fn129_GenericSpawner },
     { 1, 0, (AiFn)&AITHINK_Fn130_DeathMauler },
     { 2, 0, (AiFn)&AITHINK_Fn131_Wussie },
     { 0, 0, (AiFn)&AITHINK_Fn132_AncientStatue },
     { 2, 0, (AiFn)&AITHINK_Fn133_Ancient },
-    { 2, (AiFn)&sub_005EF310_Nop, (AiFn)&AITHINK_Fn134_BaalThrone },
+    { 2, (AiFn)&AITHINK_InitializeBaalThrone, (AiFn)&AITHINK_Fn134_BaalThrone },
     { 0, 0, (AiFn)&AITHINK_Fn135_BaalCrab, (AiFn)&AIBAAL_RunSpecialAiState },
     { 1, 0, (AiFn)&AITHINK_Fn136_BaalTaunt },
     { 1, 0, (AiFn)&AITHINK_Fn137_PutridDefiler },

@@ -210,6 +210,7 @@ set(IBLIS_D2Common_SOURCES
     Source/D2Common/DUNGEON/Dungeon.cpp
     Source/D2Common/ENVIRONMENT/Env.cpp
     Source/D2Common/INVENTORY/Inventory.cpp
+    Source/D2Common/INVENTORY/Unknown_0063E780.cpp
     Source/D2Common/ITEMS/ItemMods.cpp
     Source/D2Common/ITEMS/Items.cpp
     Source/D2Common/Logging/Logging.cpp
@@ -884,6 +885,7 @@ set_source_files_properties(
     Source/D2Common/DUNGEON/Dungeon.cpp
     Source/D2Common/ENVIRONMENT/Env.cpp
     Source/D2Common/INVENTORY/Inventory.cpp
+    Source/D2Common/INVENTORY/Unknown_0063E780.cpp
     Source/D2Common/ITEMS/ItemMods.cpp
     Source/D2Common/ITEMS/Items.cpp
     Source/D2Common/Logging/Logging.cpp

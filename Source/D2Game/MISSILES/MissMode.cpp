@@ -289,7 +289,7 @@ int __stdcall D2Common_10229(D2DynamicPathStrc* pDynamicPath, D2UnitStrc* pUnit,
 void __fastcall MISSMODE_CreateImmolationArrowHitSubmissiles(D2GameStrc*, D2UnitStrc*, int, int, int); // 0x005A9530
 
 
-void __stdcall D2COMMON_10170_PathSetTargetPos(D2DynamicPathStrc* pPath, int nX, int nY); // 0x00648AD0
+void __stdcall PATH_SetTargetPos(D2DynamicPathStrc* pDynamicPath, unsigned short nX, unsigned short nY); // 0x00648AD0
 
 unsigned short __stdcall PATH_GetCollidedWithMask(D2DynamicPathStrc* pDynamicPath); // 0x00648EB0
 
@@ -2096,7 +2096,7 @@ static void __stdcall MISSMODE_SetGuidedMissileTarget(D2UnitStrc* pTarget, D2Uni
         const unsigned int nParamHigh = nParam >> 16;
         const int nX = CLIENTS_GetUnitXInline(pMissile) + (short)nParam;
         const int nY = CLIENTS_GetUnitYInline(pMissile) + (short)nParamHigh;
-        D2COMMON_10170_PathSetTargetPos(pPath, nX, nY);
+        PATH_SetTargetPos(pPath, nX, nY);
         MISSILE_SetTargetX(pMissile, 6);
         nDistance = DRLG_GetDistanceToXY(pMissile, nX, nY);
     }
@@ -4767,7 +4767,7 @@ int __fastcall MISSMODE_SrvDo11_FingerMageSpider(D2GameStrc* pGame, D2UnitStrc* 
                 nY = -nParam;
             }
 
-            D2COMMON_10170_PathSetTargetPos(pMissile->pDynamicPath, nX + CLIENTS_GetUnitX(pMissile), nY + CLIENTS_GetUnitY(pMissile));
+            PATH_SetTargetPos(pMissile->pDynamicPath, nX + CLIENTS_GetUnitX(pMissile), nY + CLIENTS_GetUnitY(pMissile));
             D2Common_10142(pMissile->pDynamicPath, pMissile, 0);
         }
     }
@@ -4930,7 +4930,7 @@ int __fastcall MISSMODE_SrvDo16_FrozenOrbNova(D2GameStrc* pGame, D2UnitStrc* pMi
         __assume(nNegY != (-2147483647 - 1)); // __assume only keeps the original neg+add for x - y (written plainly it compiles to mov/sub)
         nNewX = (nNegY + nNewX) / 2;
         nNewY = (nOldX + nNewY) / 2;
-        D2COMMON_10170_PathSetTargetPos(pMissile->pDynamicPath, CLIENTS_GetUnitX(pMissile) + nNewX, CLIENTS_GetUnitY(pMissile) + nNewY);
+        PATH_SetTargetPos(pMissile->pDynamicPath, CLIENTS_GetUnitX(pMissile) + nNewX, CLIENTS_GetUnitY(pMissile) + nNewY);
         D2Common_10142(pMissile->pDynamicPath, pMissile, 0);
         MISSILE_SetTargetX(pMissile, nNewX);
         MISSILE_SetTargetY(pMissile, nNewY);
@@ -5551,7 +5551,7 @@ int __fastcall MISSMODE_SrvDo35_RoyalStrikeChaosIce(D2GameStrc* pGame, D2UnitStr
         nNextOffsetY = 1;
     }
 
-    D2COMMON_10170_PathSetTargetPos(pMissile->pDynamicPath, nNextOffsetX + CLIENTS_GetUnitX(pMissile), nNextOffsetY + CLIENTS_GetUnitY(pMissile));
+    PATH_SetTargetPos(pMissile->pDynamicPath, nNextOffsetX + CLIENTS_GetUnitX(pMissile), nNextOffsetY + CLIENTS_GetUnitY(pMissile));
     D2Common_10142(pMissile->pDynamicPath, pMissile, 0);
 
     MISSILE_SetTargetX(pMissile, SEED_GetLowSeed(pSeed));
@@ -6038,7 +6038,7 @@ extern "C" void __cdecl AITHINK_Fn009_Wraith(); // 0x005F0A20
 extern "C" void __cdecl AITHINK_Fn012_019_Goatman_Swarm(); // 0x005F12A0
 extern "C" void __cdecl AITHINK_SpecialFn015_SandMaggot(); // 0x005F1750
 extern "C" void __cdecl AITHINK_Fn018_PantherWoman(); // 0x005F22B0
-extern "C" void __cdecl sub_005F2460_AiThink(); // 0x005F2460
+extern "C" void __cdecl AITHINK_Fn019_Swarm(); // 0x005F2460
 extern "C" void __cdecl sub_005F2B10(); // 0x005F2B10
 extern "C" void __cdecl sub_005F3170(); // 0x005F3170
 extern "C" void __cdecl AITHINK_Fn025_Willowisp(); // 0x005F39B0
@@ -6127,9 +6127,9 @@ extern "C" void __cdecl sub_005AD0F0(); // 0x005AD0F0
 extern "C" void __cdecl MISSMODE_SrvHit22_FistOfTheHeavensDelay(); // 0x005ADD20
 extern "C" void __cdecl AITHINK_Fn000(); // 0x005B0CC0
 extern "C" void __cdecl AITHINK_Fn127_NpcBarb(); // 0x005EDC50
-extern "C" void __cdecl sub_005EDC40_Nop(); // 0x005EDC40
-extern "C" void __cdecl sub_005EE5C0_Nop(); // 0x005EE5C0
-extern "C" void __cdecl sub_005EF310_Nop(); // 0x005EF310
+extern "C" void __cdecl AITHINK_InitializeNpcBarb(); // 0x005EDC40
+extern "C" void __cdecl AITHINK_InitializeNihlathak(); // 0x005EE5C0
+extern "C" void __cdecl AITHINK_InitializeBaalThrone(); // 0x005EF310
 
 extern const int gnSrvHit52_YOffsets[8] = { 0, 16, 16, 16, 0, -16, -16, -16 }; // 0x006E2A38
 

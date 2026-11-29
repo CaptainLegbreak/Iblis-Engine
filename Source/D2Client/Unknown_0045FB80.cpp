@@ -27,13 +27,13 @@ extern "C" int gbSkillPointsHighlight;
 extern int gaSkillButtonFrame[];
 extern int gaSkillButtonState[];
 
-void __stdcall sub_00420290_HandleMsg(SMSGHANDLER_PARAMS* pMsg);
+void __stdcall SMsgBreakHandlerChain(SMSGHANDLER_PARAMS* pMsg);
 D2UnitStrc* __cdecl sub_00463DD0();
 void __stdcall CURSOR_HandleButtonUp(SMSGHANDLER_PARAMS* pMsg); // 0x00467FA0
 void __fastcall TEXT_DrawCenteredText(int nLeft, int nY, int nRight, const Unicode* wszText, int nColor); // 0x004A7080
 void* __fastcall SPELLSEL_GetSkillIconCel(D2SkillsTxt* pSkillsTxt); // 0x004A8C80
 int __fastcall SPELLSEL_GetSkillMaxLevel(int nSkillId); // 0x004AA8B0
-int __fastcall sub_004B9A00(int nSoundId, int nArg1, int nArg2, int nArg3, int nArg4);
+int __fastcall SOUNDINST_PlaySound(int nSoundId, int nArg1, int nArg2, int nArg3, int nArg4);
 void __fastcall sub_00502280_SetPopUpText(const Unicode* wszText, int nX, int nY, int nArg4, int nArg5);
 #define BITARRAY_CHECK(pBytes, nBit) ((pBytes)[(nBit) >> 3] & gdwBitMasks[(nBit) & 7])
 
@@ -133,7 +133,7 @@ void __stdcall SKILLTREE_OnLButtonDown(SMSGHANDLER_PARAMS* pMsg)
         GAME_ResetMouseButtons();
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_00420290_HandleMsg(pMsg);
+        SMsgBreakHandlerChain(pMsg);
         return;
     }
 
@@ -169,12 +169,12 @@ void __stdcall SKILLTREE_OnLButtonDown(SMSGHANDLER_PARAMS* pMsg)
 
                 pMsg->bReturn = 1;
                 pMsg->lResult = 0;
-                sub_00420290_HandleMsg(pMsg);
+                SMsgBreakHandlerChain(pMsg);
             }
 
             pMsg->bReturn = 1;
             pMsg->lResult = 0;
-            sub_00420290_HandleMsg(pMsg);
+            SMsgBreakHandlerChain(pMsg);
         }
     }
 
@@ -190,19 +190,19 @@ void __stdcall SKILLTREE_OnLButtonDown(SMSGHANDLER_PARAMS* pMsg)
             if (nMouseY > gnScreenHeight + gnPanelOffsetY - 0x9C && nMouseY < gnScreenHeight - 0x31)
                 gnSkillPage = 1;
             if (gnSkillPage != nOldPage)
-                sub_004B9A00(6, 0, 0, 0, 0);
+                SOUNDINST_PlaySound(6, 0, 0, 0, 0);
         }
 
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_00420290_HandleMsg(pMsg);
+        SMsgBreakHandlerChain(pMsg);
     }
 
     if (gnTabSelection == 1)
     {
         if (SKILLTREE_IsMouseInRect(gnScreenWidth - gnPanelOffsetX - 0x95, gnScreenHeight + gnPanelOffsetY - 0x3F, 0x22, 0x22))
         {
-            sub_004B9A00(4, 0, 0, 0, 0);
+            SOUNDINST_PlaySound(4, 0, 0, 0, 0);
             gbSkillTabPressed = 1;
         }
     }
@@ -210,7 +210,7 @@ void __stdcall SKILLTREE_OnLButtonDown(SMSGHANDLER_PARAMS* pMsg)
     {
         if (SKILLTREE_IsMouseInRect(gnScreenWidth - gnPanelOffsetX - 0xDC, gnScreenHeight + gnPanelOffsetY - 0x3F, 0x22, 0x22))
         {
-            sub_004B9A00(4, 0, 0, 0, 0);
+            SOUNDINST_PlaySound(4, 0, 0, 0, 0);
             gbSkillTabPressed = 1;
         }
     }
@@ -218,7 +218,7 @@ void __stdcall SKILLTREE_OnLButtonDown(SMSGHANDLER_PARAMS* pMsg)
     {
         if (SKILLTREE_IsMouseInRect(gnScreenWidth - gnPanelOffsetX - 0x131, gnScreenHeight + gnPanelOffsetY - 0x3F, 0x22, 0x22))
         {
-            sub_004B9A00(4, 0, 0, 0, 0);
+            SOUNDINST_PlaySound(4, 0, 0, 0, 0);
             gbSkillTabPressed = 1;
         }
     }
@@ -253,20 +253,20 @@ void __stdcall SKILLTREE_OnLButtonDown(SMSGHANDLER_PARAMS* pMsg)
                 CURSOR_HandleButtonDown(pMsg);
                 pMsg->bReturn = 1;
                 pMsg->lResult = 0;
-                sub_004B9A00(5, 0, 0, 0, 0);
-                sub_00420290_HandleMsg(pMsg);
+                SOUNDINST_PlaySound(5, 0, 0, 0, 0);
+                SMsgBreakHandlerChain(pMsg);
                 return;
             }
 
             pMsg->bReturn = 1;
             pMsg->lResult = 0;
-            sub_00420290_HandleMsg(pMsg);
+            SMsgBreakHandlerChain(pMsg);
             return;
         }
 
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_00420290_HandleMsg(pMsg);
+        SMsgBreakHandlerChain(pMsg);
         return;
     }
 
@@ -292,7 +292,7 @@ LNotHandled:
         GAME_ResetMouseButtons();
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_00420290_HandleMsg(pMsg);
+        SMsgBreakHandlerChain(pMsg);
         return;
     }
 
@@ -317,7 +317,7 @@ LNotHandled:
 
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_00420290_HandleMsg(pMsg);
+        SMsgBreakHandlerChain(pMsg);
         return;
     }
 
@@ -374,7 +374,7 @@ LDone:
                             gaSkillButtonFrame[i] = 0;
                             pMsg->bReturn = 1;
                             pMsg->lResult = 0;
-                            sub_00420290_HandleMsg(pMsg);
+                            SMsgBreakHandlerChain(pMsg);
                             return;
                         }
                     }
