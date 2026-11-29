@@ -24,6 +24,7 @@ set(IBLIS_D2BNClient_SOURCES
     Source/D2BNClient/Unknown_00518B90.cpp
     Source/D2BNClient/Unknown_00518C00.cpp
     Source/D2BNClient/Unknown_0051A470.cpp
+    Source/D2BNClient/Unknown_00521BF0.cpp
 )
 
 set(IBLIS_D2CMP_SOURCES
@@ -165,8 +166,6 @@ set(IBLIS_D2Client_SOURCES
     Source/D2Client/Unknown_004E1320.cpp
     Source/D2Client/Unknown_004E40A0.cpp
     Source/D2Client/Unknown_004E4670.cpp
-    Source/D2Client/Unknown_004E89A0.cpp
-    Source/D2Client/Unknown_004EDCA0.cpp
     Source/D2Client/Unknown_004F1430.cpp
     Source/D2Client/Unknown_004F3FB0.cpp
     Source/D2Client/Unknown_004F4170.cpp
@@ -190,11 +189,9 @@ set(IBLIS_D2Common_SOURCES
     Source/D2Common/DATATBLS/HoradricCube.cpp
     Source/D2Common/DATATBLS/InvTbls.cpp
     Source/D2Common/DATATBLS/ItemTbls.cpp
-    Source/D2Common/DATATBLS/ItemTbls_00633730.cpp
     Source/D2Common/DATATBLS/ItemTbls_00634DC0.cpp
     Source/D2Common/DATATBLS/LvlTbls.cpp
     Source/D2Common/DATATBLS/MissileTbls.cpp
-    Source/D2Common/DATATBLS/MissileTbls_00663270.cpp
     Source/D2Common/DATATBLS/MonsterTbls.cpp
     Source/D2Common/DATATBLS/OverlayTbls.cpp
     Source/D2Common/DATATBLS/Sequence.cpp
@@ -455,7 +452,6 @@ set(IBLIS_D2Launch_SOURCES
     Source/D2Launch/Src/CharSel_0042FFE0.cpp
     Source/D2Launch/Src/MainMenus.cpp
     Source/D2Launch/Unknown_0042E590.cpp
-    Source/D2Launch/Unknown_0042E5A0.cpp
     Source/D2Launch/Unknown_0042E5D0.cpp
     Source/D2Launch/Unknown_004370B0.cpp
     Source/D2Launch/Unknown_0043B7A0.cpp
@@ -714,8 +710,6 @@ set_source_files_properties(
     Source/D2Client/Unknown_004E1320.cpp
     Source/D2Client/Unknown_004E40A0.cpp
     Source/D2Client/Unknown_004E4670.cpp
-    Source/D2Client/Unknown_004E89A0.cpp
-    Source/D2Client/Unknown_004EDCA0.cpp
     Source/D2Client/Unknown_004F1430.cpp
     Source/D2Client/Unknown_004F3FB0.cpp
     Source/D2Client/Unknown_004F4170.cpp
@@ -752,7 +746,6 @@ set_source_files_properties(
     Source/D2Launch/Src/CharSel_0042FFE0.cpp
     Source/D2Launch/Src/MainMenus.cpp
     Source/D2Launch/Unknown_0042E590.cpp
-    Source/D2Launch/Unknown_0042E5A0.cpp
     Source/D2Launch/Unknown_0042E5D0.cpp
     Source/D2Launch/Unknown_004370B0.cpp
     Source/D2Launch/Unknown_0043B7A0.cpp
@@ -812,6 +805,7 @@ set_source_files_properties(
     Source/D2BNClient/Unknown_00518B90.cpp
     Source/D2BNClient/Unknown_00518C00.cpp
     Source/D2BNClient/Unknown_0051A470.cpp
+    Source/D2BNClient/Unknown_00521BF0.cpp
     Source/D2Game/Ai/AiBaal.cpp
     Source/D2Game/Ai/AiGeneral.cpp
     Source/D2Game/Ai/AiTatics.cpp
@@ -981,11 +975,9 @@ set_source_files_properties(
     Source/D2Common/DATATBLS/HoradricCube.cpp
     Source/D2Common/DATATBLS/InvTbls.cpp
     Source/D2Common/DATATBLS/ItemTbls.cpp
-    Source/D2Common/DATATBLS/ItemTbls_00633730.cpp
     Source/D2Common/DATATBLS/ItemTbls_00634DC0.cpp
     Source/D2Common/DATATBLS/LvlTbls.cpp
     Source/D2Common/DATATBLS/MissileTbls.cpp
-    Source/D2Common/DATATBLS/MissileTbls_00663270.cpp
     Source/D2Common/DATATBLS/MonsterTbls.cpp
     Source/D2Common/DATATBLS/OverlayTbls.cpp
     Source/D2Common/DATATBLS/Sequence.cpp

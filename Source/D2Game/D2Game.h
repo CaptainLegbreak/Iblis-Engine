@@ -258,7 +258,7 @@ extern unsigned char gnObjectGoreLevel; // 0x00731BBC
 extern unsigned char gnObjectPopulateDensity; // 0x00731BBD
 extern unsigned int gdwBitMasks_006CE268[]; // 0x006CE268
 extern void __fastcall DEBUG_Stub9(Game*,Unit*,Unit*,int,int,int,int,const char*,unsigned char); // 0x005347D0
-extern void __fastcall sub_005347E0_ReportAbsorb(Game*,Unit*,Unit*,int,const char*); // 0x005347E0
+extern void __fastcall DEBUG_ReportAbsorb(Game*,Unit*,Unit*,int,const char*); // 0x005347E0
 extern void __fastcall EVENT_FreeEventQueue(D2GameStrc*); // 0x00541400
 extern void __fastcall sub_00553970_SetTimer(D2UnitStrc*, D2EventTimerStrc*); // 0x00553970
 extern void* __fastcall sub_0040B430_Alloc(void*, unsigned int, const char*, int, int); // 0x0040B430
@@ -320,7 +320,7 @@ int __stdcall D2COMMON_11019(D2UnitStrc* pUnit); // 0x006455E0
 int __stdcall D2COMMON_11039_CheckWeaponIsMissileBased(D2UnitStrc* pUnit, int* pValue); // 0x00645F00
 int __stdcall D2COMMON_11068_GetCompInfo(D2UnitStrc* pMonster, int nComponent); // 0x006647C0
 int __stdcall D2Common_10087(D2ActiveRoomStrc* ptRoom); // 0x0061ABB0
-int __stdcall D2Common_11034(int nLevel, int nSkillId); // 0x00645B70
+int __stdcall SKILLS_EvaluateDm12(int nLevel, int nSkillId); // 0x00645B70
 int __stdcall D2Common_11050(D2UnitStrc* pUnit, int a2); // 0x0063E6B0
 unsigned int __stdcall DATATBLS_GetExpRatio(int nLevel); // 0x00613E60
 int __stdcall DATATBLS_GetItemIdFromItemCode(unsigned int dwCode); // 0x00633680
@@ -434,7 +434,7 @@ void __cdecl sub_0052DF40_UnlockFirstGame(); // 0x0052DF40
 void __fastcall ACT1Q4_SpawnCainPortalInTown(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x005944F0
 void __fastcall ACT2Q2_Callback10_PlayerLeavesGame(D2QuestDataStrc* pQuestData, D2QuestArgStrc* pQuestArg); // 0x00599A10
 void __fastcall AIUTIL_ToggleAiControlFlag(D2AiControlStrc* pAiControl, unsigned short nFlag, int bSet); // 0x005DD230
-void __fastcall sub_0055A6D0_DropTC(D2GameStrc* pGame, D2UnitStrc* pMonster, D2UnitStrc* pPlayer, D2TCExShortStrc* pTCTxtRecord, int nQuality, int nLvl, int bIgnoreNoDrop, D2UnitStrc** ppItems, int* pnItemsDropped, int nMaxItems); // 0x0055A6D0
+void __fastcall ITEMS_DropTreasureClass(D2GameStrc* pGame, D2UnitStrc* pMonster, D2UnitStrc* pPlayer, D2TCExShortStrc* pTCTxtRecord, int nQuality, int nLvl, int bIgnoreNoDrop, D2UnitStrc** ppItems, int* pnItemsDropped, int nMaxItems); // 0x0055A6D0
 void __fastcall D2GAME_ITEMS_UpdateInventoryItems(D2GameStrc* pGame, D2UnitStrc* pUnit, int nUnused, int bRefresh); // 0x0055DF00
 void __fastcall D2GAME_NPC_AssignMercenary(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nNpcId); // 0x00579180
 void __fastcall D2GAME_PACKETS_SendPacket0x3F(D2ClientStrc* pClient, D2UnitStrc* pUnit, unsigned char nType, int bClear, int nUnused, unsigned short nValue); // 0x0053D220

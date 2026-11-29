@@ -324,16 +324,16 @@ struct D2ItemsTxt;
 unsigned char __stdcall ITEMS_GetBodyLocation(D2UnitStrc* pItem); // 0x00627D40
 
 
-int __stdcall D2Common_11034(int nSkillLevel, int nSkillId); // 0x00645B70
+int __stdcall SKILLS_EvaluateDm12(int nSkillLevel, int nSkillId); // 0x00645B70
 
-int __stdcall D2Common_11035(int nSkillLevel, int nSkillId); // 0x00645BC0
+int __stdcall SKILLS_EvaluateDm34(int nSkillLevel, int nSkillId); // 0x00645BC0
 
 int __fastcall SKILLS_GetSkillParam7Formula(int nSkillId, int nSkillLevel); // 0x00643580
 
 
 int __stdcall SKILLS_GetElementalLength(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int bFlag); // 0x00644F20
 
-int __stdcall D2Common_11032(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nType); // 0x00647E00
+int __stdcall SKILLS_GetPassiveMasteryValue(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nType); // 0x00647E00
 
 static D2SkillStrc* SKILLS_GetHighestLevelSkillFromSkillId(D2UnitStrc* pUnit, int nSkillId);
 
@@ -838,7 +838,7 @@ void* __stdcall D2Common_10958(D2UnitStrc* pUnit, void* pValue)
 }
 
 // 0x00643A30
-void* __stdcall D2Common_10959(D2UnitStrc* pUnit)
+void* __stdcall SKILLS_GetSkillListLight(D2UnitStrc* pUnit)
 {
     if (!pUnit)
     {
@@ -1420,7 +1420,7 @@ int __stdcall SKILLS_GetSkillMode(D2SkillStrc* pSkill)
 }
 
 // 0x00644380
-int __stdcall D2Common_10969(D2SkillStrc* ptSkill)
+int __stdcall SKILLS_GetFirstExportValue(D2SkillStrc* ptSkill)
 {
     SKILLS_ASSERT(ptSkill, 2595);
 
@@ -1428,7 +1428,7 @@ int __stdcall D2Common_10969(D2SkillStrc* ptSkill)
 }
 
 // 0x006443B0
-void __stdcall D2Common_10970(D2SkillStrc* ptSkill, int nValue)
+void __stdcall SKILLS_SetFirstExportValue(D2SkillStrc* ptSkill, int nValue)
 {
     SKILLS_ASSERT(ptSkill, 2604);
 
@@ -1436,7 +1436,7 @@ void __stdcall D2Common_10970(D2SkillStrc* ptSkill, int nValue)
 }
 
 // 0x006443F0
-int __stdcall D2Common_10971(D2SkillStrc* ptSkill)
+int __stdcall SKILLS_GetSecondExportValue(D2SkillStrc* ptSkill)
 {
     SKILLS_ASSERT(ptSkill, 2613);
 
@@ -1444,7 +1444,7 @@ int __stdcall D2Common_10971(D2SkillStrc* ptSkill)
 }
 
 // 0x00644420
-void __stdcall D2Common_10972(D2SkillStrc* ptSkill, int nValue)
+void __stdcall SKILLS_SetSecondExportValue(D2SkillStrc* ptSkill, int nValue)
 {
     SKILLS_ASSERT(ptSkill, 2622);
 
@@ -1452,7 +1452,7 @@ void __stdcall D2Common_10972(D2SkillStrc* ptSkill, int nValue)
 }
 
 // 0x00644460
-void __stdcall D2Common_10973(D2SkillStrc* ptSkill)
+void __stdcall SKILLS_ClearExportValues(D2SkillStrc* ptSkill)
 {
     SKILLS_ASSERT(ptSkill, 2631);
 
@@ -2210,7 +2210,7 @@ void __stdcall D2COMMON_11013_ConvertMode(D2UnitStrc* pUnit, int* pType, int* pC
 }
 
 // 0x00645390
-void __stdcall D2Common_11015(D2UnitStrc* pUnit, int bByUnitId, int nSkillId)
+void __stdcall SKILLS_AdvanceSkillSeed(D2UnitStrc* pUnit, int bByUnitId, int nSkillId)
 {
     D2SkillStrc* ptSkill = SKILLS_GetSkillInl(pUnit, nSkillId, -1);
     int nPosition;
@@ -2441,13 +2441,13 @@ int __stdcall SKILLS_GetSpecialParamValue(D2UnitStrc* pUnit, int nParamId, int n
         nResult = SKILLDESC_GetSkillParamByLevel(nSkillId, nSkillLevel);
         break;
     case 1:
-        nResult = D2Common_11034(nSkillLevel, nSkillId);
+        nResult = SKILLS_EvaluateDm12(nSkillLevel, nSkillId);
         break;
     case 2:
         nResult = MISSILE_GetSkillMissileRange(nSkillId, nSkillLevel);
         break;
     case 3:
-        nResult = D2Common_11035(nSkillLevel, nSkillId);
+        nResult = SKILLS_EvaluateDm34(nSkillLevel, nSkillId);
         break;
     case 4:
         nResult = SKILLDESC_GetSummonLevel(nSkillId, nSkillLevel);
@@ -2459,7 +2459,7 @@ int __stdcall SKILLS_GetSpecialParamValue(D2UnitStrc* pUnit, int nParamId, int n
         nResult = SKILLS_GetSkillParam7Formula(nSkillId, nSkillLevel);
         break;
     case 7:
-        nResult = D2Common_11033(nSkillLevel, pSkillsTxtRecord->dwParam[6], pSkillsTxtRecord->dwParam[7]);
+        nResult = SKILLS_CalcDiminishingValue(nSkillLevel, pSkillsTxtRecord->dwParam[6], pSkillsTxtRecord->dwParam[7]);
         break;
     case 8:
         nResult = SKILLS_GetFirstSkillParam(nSkillId);
@@ -2517,13 +2517,13 @@ int __stdcall SKILLS_GetSpecialParamValue(D2UnitStrc* pUnit, int nParamId, int n
         nResult = 0;
         break;
     case 23:
-        nResult = D2Common_11032(pUnit, nSkillId, nSkillLevel, 0);
+        nResult = SKILLS_GetPassiveMasteryValue(pUnit, nSkillId, nSkillLevel, 0);
         break;
     case 24:
-        nResult = D2Common_11032(pUnit, nSkillId, nSkillLevel, 1);
+        nResult = SKILLS_GetPassiveMasteryValue(pUnit, nSkillId, nSkillLevel, 1);
         break;
     case 25:
-        nResult = D2Common_11032(pUnit, nSkillId, nSkillLevel, 2);
+        nResult = SKILLS_GetPassiveMasteryValue(pUnit, nSkillId, nSkillLevel, 2);
         break;
     case 26:
     case 29:
@@ -3931,7 +3931,7 @@ void __stdcall D2Common_11031(D2UnitStrc* pUnit, int nSkillId, int nBonus)
 }
 
 // 0x00647E00
-int __stdcall D2Common_11032(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nType)
+int __stdcall SKILLS_GetPassiveMasteryValue(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nType)
 {
     unsigned short nThrowStatId = 0;
     unsigned short nMeleeStatId = 0;
@@ -4082,7 +4082,7 @@ int __stdcall SKILLS_GetShiftedManaCosts(int nSkillId, int nSkillLevel)
 }
 
 // 0x00645A70
-int __stdcall D2Common_11028(int nLevel)
+int __stdcall SKILLS_GetLevelDiminishFactor(int nLevel)
 {
     return 20 * (5 * nLevel + 5) / (nLevel + 8);
 }
@@ -4107,7 +4107,7 @@ int __fastcall SKILLS_GetDiminishingValue(int nLevel, int nMin, int nMax)
 }
 
 // 0x00645B20
-int __stdcall D2Common_11033(int nLevel, int nParam, int nMax)
+int __stdcall SKILLS_CalcDiminishingValue(int nLevel, int nParam, int nMax)
 {
     int nValue = nParam + (nMax - nParam) * (110 * nLevel / (nLevel + 6)) / 100;
 
@@ -4120,7 +4120,7 @@ int __stdcall D2Common_11033(int nLevel, int nParam, int nMax)
 }
 
 // 0x00645B70
-int __stdcall D2Common_11034(int nLevel, int nSkillId)
+int __stdcall SKILLS_EvaluateDm12(int nLevel, int nSkillId)
 {
     D2SkillsTxt* pSkillsTxtRecord = DATATBLS_GetSkillsTxtRecord(nSkillId);
 
@@ -4134,11 +4134,11 @@ int __stdcall D2Common_11034(int nLevel, int nSkillId)
         return 0;
     }
 
-    return D2Common_11033(nLevel, pSkillsTxtRecord->dwParam[0], pSkillsTxtRecord->dwParam[1]);
+    return SKILLS_CalcDiminishingValue(nLevel, pSkillsTxtRecord->dwParam[0], pSkillsTxtRecord->dwParam[1]);
 }
 
 // 0x00645BC0
-int __stdcall D2Common_11035(int nLevel, int nSkillId)
+int __stdcall SKILLS_EvaluateDm34(int nLevel, int nSkillId)
 {
     D2SkillsTxt* pSkillsTxtRecord = DATATBLS_GetSkillsTxtRecord(nSkillId);
 
@@ -4152,7 +4152,7 @@ int __stdcall D2Common_11035(int nLevel, int nSkillId)
         return 0;
     }
 
-    return D2Common_11033(nLevel, pSkillsTxtRecord->dwParam[2], pSkillsTxtRecord->dwParam[3]);
+    return SKILLS_CalcDiminishingValue(nLevel, pSkillsTxtRecord->dwParam[2], pSkillsTxtRecord->dwParam[3]);
 }
 
 // 0x00645C10
@@ -4170,7 +4170,7 @@ int __stdcall D2COMMON_11036_GetMonCurseResistanceSubtraction(int nLevel, int nS
         return 0;
     }
 
-    return D2Common_11033(nLevel, pSkillsTxtRecord->dwParam[4], pSkillsTxtRecord->dwParam[5]);
+    return SKILLS_CalcDiminishingValue(nLevel, pSkillsTxtRecord->dwParam[4], pSkillsTxtRecord->dwParam[5]);
 }
 
 // 0x00645C60
