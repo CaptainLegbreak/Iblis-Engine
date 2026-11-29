@@ -761,7 +761,7 @@ static __declspec(noreturn) void FatalMemoryError(unsigned int nError, const cha
 }
 
 // 0x004134D0
-const char* __stdcall SStrChrR(const char* szString, char nChar)
+char* __stdcall SStrChrR(const char* szString, char nChar)
 {
     VALIDATEBEGIN;
     VALIDATE(szString);
@@ -772,7 +772,7 @@ const char* __stdcall SStrChrR(const char* szString, char nChar)
         if (*pString == nChar)
             pLast = pString;
     }
-    return nValid ? pLast : 0;
+    return nValid ? (char*)pLast : 0;
 }
 
 // 0x00413A00

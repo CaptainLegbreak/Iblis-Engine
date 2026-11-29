@@ -130,7 +130,6 @@ void __fastcall ACT5Q3_UpdateResistances(D2GameStrc* pGame, D2UnitStrc* pUnit, i
 
 void* __fastcall FOG_AllocPool(D2PoolSystemStrc* pMemPool, int nSize, const char* szFile, int nLine, int n0); // 0x0040B430
 
-extern D2NPCMessageTableStrc gpAct5Q3NpcMessages[10]; // 0x00734320
 
 void __fastcall QUESTS_ResetPlayerGUIDCount(D2QuestGUIDStrc* pQuestGUID); // 0x00545300
 
@@ -170,11 +169,13 @@ void __fastcall ACT5Q3_UnitIterate_CheckForDefrostPotion(D2GameStrc* pGame, D2Un
 
 struct D2QuestRewardItemsStrc { unsigned int* pCodes; int nCount; };
 
-extern D2QuestRewardItemsStrc gNormalRewards[]; // 0x00735F6C
+extern D2NPCMessageTableStrc gpAct5Q3NpcMessages[10]; // 0x00734320
 
-extern D2QuestRewardItemsStrc gNightmareRewards[]; // 0x00735EFC
+extern D2QuestRewardItemsStrc gNormalRewards[7]; // 0x00735F6C
 
-extern D2QuestRewardItemsStrc gHellRewards[]; // 0x00735F34
+extern D2QuestRewardItemsStrc gNightmareRewards[7]; // 0x00735EFC
+
+extern D2QuestRewardItemsStrc gHellRewards[7]; // 0x00735F34
 
 int __fastcall ACT5Q3_RemoveDrehyaIced(D2GameStrc*, D2UnitStrc*, void*); // 0x005890B0
 
@@ -1701,397 +1702,190 @@ void __fastcall ACT5Q3_UpdateResistances(D2GameStrc* pGame, D2UnitStrc* pUnit, i
     D2GAME_UpdateAttribute(pUnit, STAT_POISONRESIST, nValue, pUnit);
 }
 
-#pragma pack(push, 1)
-struct d2data_00735FA4_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
+unsigned int gnAct5Q3MessageIndices[7] = { 0xFFFFFFFF, 0, 1, 2, 3, 4, 5 }; // 0x00734304
 
-#pragma pack(push, 1)
-struct d2data_00735FB8_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00735FCC_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00735FE0_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00735FF4_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00736008_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_0073601C_t
-{
-    unsigned char b0[28];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00736038_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_0073604C_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00736060_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00736074_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00736088_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_0073609C_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007360B0_t
-{
-    unsigned char b0[28];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007360CC_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007360E0_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007360F4_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00736108_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_0073611C_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00736130_t
-{
-    unsigned char b0[20];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00736144_t
-{
-    unsigned char b0[28];
-};
-#pragma pack(pop)
-
-extern "C" struct d2data_00735FA4_t gdwAmazonNormalQuestRewardCodes; // 0x00735FA4
-extern "C" struct d2data_00735FB8_t gdwSorceressNormalQuestRewardCodes; // 0x00735FB8
-extern "C" struct d2data_00735FCC_t gdwNecromancerNormalQuestRewardCodes; // 0x00735FCC
-extern "C" struct d2data_00735FE0_t gdwPaladinNormalQuestRewardCodes; // 0x00735FE0
-extern "C" struct d2data_00735FF4_t gdwBarbarianNormalQuestRewardCodes; // 0x00735FF4
-extern "C" struct d2data_00736008_t gdwDruidNormalQuestRewardCodes; // 0x00736008
-extern "C" struct d2data_0073601C_t gdwAssassinNormalQuestRewardCodes; // 0x0073601C
-extern "C" struct d2data_00736038_t gdwAmazonExceptionalQuestRewardCodes; // 0x00736038
-extern "C" struct d2data_0073604C_t gdwSorceressExceptionalQuestRewardCodes; // 0x0073604C
-extern "C" struct d2data_00736060_t gdwNecromancerExceptionalQuestRewardCodes; // 0x00736060
-extern "C" struct d2data_00736074_t gdwPaladinExceptionalQuestRewardCodes; // 0x00736074
-extern "C" struct d2data_00736088_t gdwBarbarianExceptionalQuestRewardCodes; // 0x00736088
-extern "C" struct d2data_0073609C_t gdwDruidExceptionalQuestRewardCodes; // 0x0073609C
-extern "C" struct d2data_007360B0_t gdwAssassinEliteQuestRewardCodes; // 0x007360B0
-extern "C" struct d2data_007360CC_t gdwAmazonEliteQuestRewardCodes; // 0x007360CC
-extern "C" struct d2data_007360E0_t gdwSorceressEliteQuestRewardCodes; // 0x007360E0
-extern "C" struct d2data_007360F4_t gdwNecromancerEliteQuestRewardCodes; // 0x007360F4
-extern "C" struct d2data_00736108_t gdwPaladinEliteQuestRewardCodes; // 0x00736108
-extern "C" struct d2data_0073611C_t gdwBarbarianEliteQuestRewardCodes; // 0x0073611C
-extern "C" struct d2data_00736130_t gdwDruidEliteQuestRewardCodes; // 0x00736130
-extern "C" struct d2data_00736144_t gData_00736144; // 0x00736144
-
-extern unsigned int gnAct5Q3MessageIndices[7] = { 0xFFFFFFFF, 0, 1, 2, 3, 4, 5 }; // 0x00734304
-
-extern D2QuestRewardItemsStrc gNightmareRewards[7] = {
-    { (unsigned int*)&gdwAmazonEliteQuestRewardCodes, 5 },
-    { (unsigned int*)&gdwSorceressEliteQuestRewardCodes, 5 },
-    { (unsigned int*)&gdwNecromancerEliteQuestRewardCodes, 5 },
-    { (unsigned int*)&gdwPaladinEliteQuestRewardCodes, 5 },
-    { (unsigned int*)&gdwBarbarianEliteQuestRewardCodes, 5 },
-    { (unsigned int*)&gdwDruidEliteQuestRewardCodes, 5 },
-    { (unsigned int*)&gData_00736144, 7 }
-}; // 0x00735EFC
-
-extern D2QuestRewardItemsStrc gHellRewards[7] = {
-    { (unsigned int*)&gdwAmazonExceptionalQuestRewardCodes, 5 },
-    { (unsigned int*)&gdwSorceressExceptionalQuestRewardCodes, 5 },
-    { (unsigned int*)&gdwNecromancerExceptionalQuestRewardCodes, 5 },
-    { (unsigned int*)&gdwPaladinExceptionalQuestRewardCodes, 5 },
-    { (unsigned int*)&gdwBarbarianExceptionalQuestRewardCodes, 5 },
-    { (unsigned int*)&gdwDruidExceptionalQuestRewardCodes, 5 },
-    { (unsigned int*)&gdwAssassinEliteQuestRewardCodes, 7 }
-}; // 0x00735F34
-
-extern D2QuestRewardItemsStrc gNormalRewards[7] = {
-    { (unsigned int*)&gdwAmazonNormalQuestRewardCodes, 5 },
-    { (unsigned int*)&gdwSorceressNormalQuestRewardCodes, 5 },
-    { (unsigned int*)&gdwNecromancerNormalQuestRewardCodes, 5 },
-    { (unsigned int*)&gdwPaladinNormalQuestRewardCodes, 5 },
-    { (unsigned int*)&gdwBarbarianNormalQuestRewardCodes, 5 },
-    { (unsigned int*)&gdwDruidNormalQuestRewardCodes, 5 },
-    { (unsigned int*)&gdwAssassinNormalQuestRewardCodes, 7 }
-}; // 0x00735F6C
-
-extern "C" struct d2data_00735FA4_t gdwAmazonNormalQuestRewardCodes = {
+D2NPCMessageTableStrc gpAct5Q3NpcMessages[10] = { // 0x00734320
     {
-        0x61, 0x6D, 0x31, 0x20, 0x61, 0x6D, 0x32, 0x20, 0x61, 0x6D, 0x33, 0x20, 0x61, 0x6D, 0x34, 0x20,
-        0x61, 0x6D, 0x35, 0x20
-    }
-}; // 0x00735FA4
-
-extern "C" struct d2data_00735FB8_t gdwSorceressNormalQuestRewardCodes = {
+        {
+            { MONSTER_MALAH, 20116, 0, 0 }
+        },
+        1
+    },
     {
-        0x6F, 0x62, 0x31, 0x20, 0x6F, 0x62, 0x32, 0x20, 0x6F, 0x62, 0x33, 0x20, 0x6F, 0x62, 0x34, 0x20,
-        0x6F, 0x62, 0x35, 0x20
-    }
-}; // 0x00735FB8
-
-extern "C" struct d2data_00735FCC_t gdwNecromancerNormalQuestRewardCodes = {
+        {
+            { MONSTER_LARZUK, 20119, 0, 2 },
+            { MONSTER_CAIN6, 20118, 0, 2 },
+            { MONSTER_MALAH, 20117, 0, 2 },
+            { MONSTER_NIHLATHAK, 20120, 0, 2 },
+            { MONSTER_QUAL_KEHK, 20121, 0, 2 }
+        },
+        5
+    },
     {
-        0x6E, 0x65, 0x31, 0x20, 0x6E, 0x65, 0x32, 0x20, 0x6E, 0x65, 0x33, 0x20, 0x6E, 0x65, 0x34, 0x20,
-        0x6E, 0x65, 0x35, 0x20
-    }
-}; // 0x00735FCC
-
-extern "C" struct d2data_00735FE0_t gdwPaladinNormalQuestRewardCodes = {
+        {
+            { MONSTER_LARZUK, 20124, 0, 2 },
+            { MONSTER_CAIN6, 20123, 0, 2 },
+            { MONSTER_MALAH, 20122, 0, 2 },
+            { MONSTER_NIHLATHAK, 20125, 0, 2 },
+            { MONSTER_QUAL_KEHK, 20126, 0, 2 }
+        },
+        5
+    },
     {
-        0x70, 0x61, 0x31, 0x20, 0x70, 0x61, 0x32, 0x20, 0x70, 0x61, 0x33, 0x20, 0x70, 0x61, 0x34, 0x20,
-        0x70, 0x61, 0x35, 0x20
-    }
-}; // 0x00735FE0
-
-extern "C" struct d2data_00735FF4_t gdwBarbarianNormalQuestRewardCodes = {
+        {
+            { MONSTER_LARZUK, 20129, 0, 2 },
+            { MONSTER_CAIN6, 20128, 0, 2 },
+            { MONSTER_DREHYAICED, 20131, 0, 0 },
+            { MONSTER_MALAH, 20127, 0, 0 },
+            { MONSTER_QUAL_KEHK, 20130, 0, 2 }
+        },
+        5
+    },
     {
-        0x62, 0x61, 0x31, 0x20, 0x62, 0x61, 0x32, 0x20, 0x62, 0x61, 0x33, 0x20, 0x62, 0x61, 0x34, 0x20,
-        0x62, 0x61, 0x35, 0x20
-    }
-}; // 0x00735FF4
-
-extern "C" struct d2data_00736008_t gdwDruidNormalQuestRewardCodes = {
+        {
+            { MONSTER_LARZUK, 20129, 0, 2 },
+            { MONSTER_CAIN6, 20128, 0, 2 },
+            { MONSTER_QUAL_KEHK, 20130, 0, 2 }
+        },
+        3
+    },
     {
-        0x64, 0x72, 0x31, 0x20, 0x64, 0x72, 0x32, 0x20, 0x64, 0x72, 0x33, 0x20, 0x64, 0x72, 0x34, 0x20,
-        0x64, 0x72, 0x35, 0x20
-    }
-}; // 0x00736008
-
-extern "C" struct d2data_0073601C_t gdwAssassinNormalQuestRewardCodes = {
+        {
+            { MONSTER_LARZUK, 20134, 0, 2 },
+            { MONSTER_CAIN6, 20133, 0, 2 },
+            { MONSTER_DREHYA, 20136, 0, 0 },
+            { MONSTER_MALAH, 20132, 0, 0 },
+            { MONSTER_QUAL_KEHK, 20135, 0, 2 }
+        },
+        5
+    },
     {
-        0x6B, 0x74, 0x72, 0x20, 0x77, 0x72, 0x62, 0x20, 0x61, 0x78, 0x66, 0x20, 0x63, 0x65, 0x73, 0x20,
-        0x63, 0x6C, 0x77, 0x20, 0x62, 0x74, 0x6C, 0x20, 0x73, 0x6B, 0x72, 0x20
-    }
-}; // 0x0073601C
-
-extern "C" struct d2data_00736038_t gdwAmazonExceptionalQuestRewardCodes = {
+        {
+            { MONSTER_LARZUK, 20134, 0, 2 },
+            { MONSTER_CAIN6, 20133, 0, 2 },
+            { MONSTER_DREHYA, 20136, 0, 2 },
+            { MONSTER_MALAH, 20132, 0, 2 },
+            { MONSTER_QUAL_KEHK, 20135, 0, 2 }
+        },
+        5
+    },
     {
-        0x61, 0x6D, 0x62, 0x20, 0x61, 0x6D, 0x63, 0x20, 0x61, 0x6D, 0x64, 0x20, 0x61, 0x6D, 0x65, 0x20,
-        0x61, 0x6D, 0x66, 0x20
-    }
-}; // 0x00736038
-
-extern "C" struct d2data_0073604C_t gdwSorceressExceptionalQuestRewardCodes = {
+        {
+            { -1, 0, 0, 2 }
+        },
+        0
+    },
     {
-        0x6F, 0x62, 0x62, 0x20, 0x6F, 0x62, 0x63, 0x20, 0x6F, 0x62, 0x64, 0x20, 0x6F, 0x62, 0x65, 0x20,
-        0x6F, 0x62, 0x66, 0x20
-    }
-}; // 0x0073604C
-
-extern "C" struct d2data_00736060_t gdwNecromancerExceptionalQuestRewardCodes = {
+        {
+            { -1, 0, 0, 2 }
+        },
+        0
+    },
     {
-        0x6E, 0x65, 0x62, 0x20, 0x6E, 0x65, 0x63, 0x20, 0x6E, 0x65, 0x64, 0x20, 0x6E, 0x65, 0x65, 0x20,
-        0x6E, 0x65, 0x66, 0x20
+        {
+            { -1, 0, 0, 2 }
+        },
+        0
     }
-}; // 0x00736060
+};
 
-extern "C" struct d2data_00736074_t gdwPaladinExceptionalQuestRewardCodes = {
-    {
-        0x70, 0x61, 0x62, 0x20, 0x70, 0x61, 0x63, 0x20, 0x70, 0x61, 0x64, 0x20, 0x70, 0x61, 0x65, 0x20,
-        0x70, 0x61, 0x66, 0x20
-    }
-}; // 0x00736074
+// The reward lists follow the three tables in the image, so the tables are written first.
+extern unsigned int gdwAmazonNormalQuestRewardCodes[5];
+extern unsigned int gdwSorceressNormalQuestRewardCodes[5];
+extern unsigned int gdwNecromancerNormalQuestRewardCodes[5];
+extern unsigned int gdwPaladinNormalQuestRewardCodes[5];
+extern unsigned int gdwBarbarianNormalQuestRewardCodes[5];
+extern unsigned int gdwDruidNormalQuestRewardCodes[5];
+extern unsigned int gdwAssassinNormalQuestRewardCodes[7];
+extern unsigned int gdwAmazonEliteQuestRewardCodes[5];
+extern unsigned int gdwSorceressEliteQuestRewardCodes[5];
+extern unsigned int gdwNecromancerEliteQuestRewardCodes[5];
+extern unsigned int gdwPaladinEliteQuestRewardCodes[5];
+extern unsigned int gdwBarbarianEliteQuestRewardCodes[5];
+extern unsigned int gdwDruidEliteQuestRewardCodes[5];
+extern unsigned int gdwAssassinEliteQuestRewardCodes[7];
+extern unsigned int gdwAmazonExceptionalQuestRewardCodes[5];
+extern unsigned int gdwSorceressExceptionalQuestRewardCodes[5];
+extern unsigned int gdwNecromancerExceptionalQuestRewardCodes[5];
+extern unsigned int gdwPaladinExceptionalQuestRewardCodes[5];
+extern unsigned int gdwBarbarianExceptionalQuestRewardCodes[5];
+extern unsigned int gdwDruidExceptionalQuestRewardCodes[5];
+extern unsigned int gdwAssassinExceptionalQuestRewardCodes[7];
 
-extern "C" struct d2data_00736088_t gdwBarbarianExceptionalQuestRewardCodes = {
-    {
-        0x62, 0x61, 0x62, 0x20, 0x62, 0x61, 0x63, 0x20, 0x62, 0x61, 0x64, 0x20, 0x62, 0x61, 0x65, 0x20,
-        0x62, 0x61, 0x66, 0x20
-    }
-}; // 0x00736088
+D2QuestRewardItemsStrc gNightmareRewards[7] = { // 0x00735EFC
+    { gdwAmazonExceptionalQuestRewardCodes, 5 },
+    { gdwSorceressExceptionalQuestRewardCodes, 5 },
+    { gdwNecromancerExceptionalQuestRewardCodes, 5 },
+    { gdwPaladinExceptionalQuestRewardCodes, 5 },
+    { gdwBarbarianExceptionalQuestRewardCodes, 5 },
+    { gdwDruidExceptionalQuestRewardCodes, 5 },
+    { gdwAssassinExceptionalQuestRewardCodes, 7 }
+};
 
-extern "C" struct d2data_0073609C_t gdwDruidExceptionalQuestRewardCodes = {
-    {
-        0x64, 0x72, 0x62, 0x20, 0x64, 0x72, 0x63, 0x20, 0x64, 0x72, 0x64, 0x20, 0x64, 0x72, 0x65, 0x20,
-        0x64, 0x72, 0x66, 0x20
-    }
-}; // 0x0073609C
+D2QuestRewardItemsStrc gHellRewards[7] = { // 0x00735F34
+    { gdwAmazonEliteQuestRewardCodes, 5 },
+    { gdwSorceressEliteQuestRewardCodes, 5 },
+    { gdwNecromancerEliteQuestRewardCodes, 5 },
+    { gdwPaladinEliteQuestRewardCodes, 5 },
+    { gdwBarbarianEliteQuestRewardCodes, 5 },
+    { gdwDruidEliteQuestRewardCodes, 5 },
+    { gdwAssassinEliteQuestRewardCodes, 7 }
+};
 
-extern "C" struct d2data_007360B0_t gdwAssassinEliteQuestRewardCodes = {
-    {
-        0x37, 0x61, 0x72, 0x20, 0x37, 0x77, 0x62, 0x20, 0x37, 0x78, 0x66, 0x20, 0x37, 0x63, 0x73, 0x20,
-        0x37, 0x6C, 0x77, 0x20, 0x37, 0x74, 0x77, 0x20, 0x37, 0x71, 0x72, 0x20
-    }
-}; // 0x007360B0
+D2QuestRewardItemsStrc gNormalRewards[7] = { // 0x00735F6C
+    { gdwAmazonNormalQuestRewardCodes, 5 },
+    { gdwSorceressNormalQuestRewardCodes, 5 },
+    { gdwNecromancerNormalQuestRewardCodes, 5 },
+    { gdwPaladinNormalQuestRewardCodes, 5 },
+    { gdwBarbarianNormalQuestRewardCodes, 5 },
+    { gdwDruidNormalQuestRewardCodes, 5 },
+    { gdwAssassinNormalQuestRewardCodes, 7 }
+};
 
-extern "C" struct d2data_007360CC_t gdwAmazonEliteQuestRewardCodes = {
-    {
-        0x61, 0x6D, 0x36, 0x20, 0x61, 0x6D, 0x37, 0x20, 0x61, 0x6D, 0x38, 0x20, 0x61, 0x6D, 0x39, 0x20,
-        0x61, 0x6D, 0x61, 0x20
-    }
-}; // 0x007360CC
+unsigned int gdwAmazonNormalQuestRewardCodes[5] = { ' 1ma', ' 2ma', ' 3ma', ' 4ma', ' 5ma' }; // 0x00735FA4
 
-extern "C" struct d2data_007360E0_t gdwSorceressEliteQuestRewardCodes = {
-    {
-        0x6F, 0x62, 0x36, 0x20, 0x6F, 0x62, 0x37, 0x20, 0x6F, 0x62, 0x38, 0x20, 0x6F, 0x62, 0x39, 0x20,
-        0x6F, 0x62, 0x61, 0x20
-    }
-}; // 0x007360E0
+unsigned int gdwSorceressNormalQuestRewardCodes[5] = { ' 1bo', ' 2bo', ' 3bo', ' 4bo', ' 5bo' }; // 0x00735FB8
 
-extern "C" struct d2data_007360F4_t gdwNecromancerEliteQuestRewardCodes = {
-    {
-        0x6E, 0x65, 0x36, 0x20, 0x6E, 0x65, 0x37, 0x20, 0x6E, 0x65, 0x38, 0x20, 0x6E, 0x65, 0x39, 0x20,
-        0x6E, 0x65, 0x61, 0x20
-    }
-}; // 0x007360F4
+unsigned int gdwNecromancerNormalQuestRewardCodes[5] = { ' 1en', ' 2en', ' 3en', ' 4en', ' 5en' }; // 0x00735FCC
 
-extern "C" struct d2data_00736108_t gdwPaladinEliteQuestRewardCodes = {
-    {
-        0x70, 0x61, 0x36, 0x20, 0x70, 0x61, 0x37, 0x20, 0x70, 0x61, 0x38, 0x20, 0x70, 0x61, 0x39, 0x20,
-        0x70, 0x61, 0x61, 0x20
-    }
-}; // 0x00736108
+unsigned int gdwPaladinNormalQuestRewardCodes[5] = { ' 1ap', ' 2ap', ' 3ap', ' 4ap', ' 5ap' }; // 0x00735FE0
 
-extern "C" struct d2data_0073611C_t gdwBarbarianEliteQuestRewardCodes = {
-    {
-        0x62, 0x61, 0x36, 0x20, 0x62, 0x61, 0x37, 0x20, 0x62, 0x61, 0x38, 0x20, 0x62, 0x61, 0x39, 0x20,
-        0x62, 0x61, 0x61, 0x20
-    }
-}; // 0x0073611C
+unsigned int gdwBarbarianNormalQuestRewardCodes[5] = { ' 1ab', ' 2ab', ' 3ab', ' 4ab', ' 5ab' }; // 0x00735FF4
 
-extern "C" struct d2data_00736130_t gdwDruidEliteQuestRewardCodes = {
-    {
-        0x64, 0x72, 0x36, 0x20, 0x64, 0x72, 0x37, 0x20, 0x64, 0x72, 0x38, 0x20, 0x64, 0x72, 0x39, 0x20,
-        0x64, 0x72, 0x61, 0x20
-    }
-}; // 0x00736130
+unsigned int gdwDruidNormalQuestRewardCodes[5] = { ' 1rd', ' 2rd', ' 3rd', ' 4rd', ' 5rd' }; // 0x00736008
 
-extern "C" struct d2data_00736144_t gData_00736144 = {
-    {
-        0x39, 0x61, 0x72, 0x20, 0x39, 0x77, 0x62, 0x20, 0x39, 0x78, 0x66, 0x20, 0x39, 0x63, 0x73, 0x20,
-        0x39, 0x6C, 0x77, 0x20, 0x39, 0x74, 0x77, 0x20, 0x39, 0x71, 0x72, 0x20
-    }
-}; // 0x00736144
+unsigned int gdwAssassinNormalQuestRewardCodes[7] = { // 0x0073601C
+    ' rtk', ' brw', ' fxa', ' sec', ' wlc', ' ltb', ' rks'
+};
 
-extern D2NPCMessageTableStrc gpAct5Q3NpcMessages[10] = {
-    { { { 513, 0x4E94 } }, 1 },
-    { {
-    { 511, 0x4E97, 0, 2 },
-    { 520, 0x4E96, 0, 2 },
-    { 513, 0x4E95, 0, 2 },
-    { 514, 0x4E98, 0, 2 },
-    { 515, 0x4E99, 0, 2 }
-}, 5 },
-    { {
-    { 511, 0x4E9C, 0, 2 },
-    { 520, 0x4E9B, 0, 2 },
-    { 513, 0x4E9A, 0, 2 },
-    { 514, 0x4E9D, 0, 2 },
-    { 515, 0x4E9E, 0, 2 }
-}, 5 },
-    { {
-    { 511, 0x4EA1, 0, 2 },
-    { 520, 0x4EA0, 0, 2 },
-    { 527, 0x4EA3 },
-    { 513, 0x4E9F },
-    { 515, 0x4EA2, 0, 2 }
-}, 5 },
-    { {
-    { 511, 0x4EA1, 0, 2 },
-    { 520, 0x4EA0, 0, 2 },
-    { 515, 0x4EA2, 0, 2 }
-}, 3 },
-    { {
-    { 511, 0x4EA6, 0, 2 },
-    { 520, 0x4EA5, 0, 2 },
-    { 512, 0x4EA8 },
-    { 513, 0x4EA4 },
-    { 515, 0x4EA7, 0, 2 }
-}, 5 },
-    { {
-    { 511, 0x4EA6, 0, 2 },
-    { 520, 0x4EA5, 0, 2 },
-    { 512, 0x4EA8, 0, 2 },
-    { 513, 0x4EA4, 0, 2 },
-    { 515, 0x4EA7, 0, 2 }
-}, 5 },
-    { { { -1, 0, 0, 2 } } },
-    { { { -1, 0, 0, 2 } } },
-    { { { -1, 0, 0, 2 } } }
-}; // 0x00734320
+unsigned int gdwAmazonEliteQuestRewardCodes[5] = { ' bma', ' cma', ' dma', ' ema', ' fma' }; // 0x00736038
+
+unsigned int gdwSorceressEliteQuestRewardCodes[5] = { ' bbo', ' cbo', ' dbo', ' ebo', ' fbo' }; // 0x0073604C
+
+unsigned int gdwNecromancerEliteQuestRewardCodes[5] = { ' ben', ' cen', ' den', ' een', ' fen' }; // 0x00736060
+
+unsigned int gdwPaladinEliteQuestRewardCodes[5] = { ' bap', ' cap', ' dap', ' eap', ' fap' }; // 0x00736074
+
+unsigned int gdwBarbarianEliteQuestRewardCodes[5] = { ' bab', ' cab', ' dab', ' eab', ' fab' }; // 0x00736088
+
+unsigned int gdwDruidEliteQuestRewardCodes[5] = { ' brd', ' crd', ' drd', ' erd', ' frd' }; // 0x0073609C
+
+unsigned int gdwAssassinEliteQuestRewardCodes[7] = { // 0x007360B0
+    ' ra7', ' bw7', ' fx7', ' sc7', ' wl7', ' wt7', ' rq7'
+};
+
+unsigned int gdwAmazonExceptionalQuestRewardCodes[5] = { ' 6ma', ' 7ma', ' 8ma', ' 9ma', ' ama' }; // 0x007360CC
+
+unsigned int gdwSorceressExceptionalQuestRewardCodes[5] = { ' 6bo', ' 7bo', ' 8bo', ' 9bo', ' abo' }; // 0x007360E0
+
+unsigned int gdwNecromancerExceptionalQuestRewardCodes[5] = { ' 6en', ' 7en', ' 8en', ' 9en', ' aen' }; // 0x007360F4
+
+unsigned int gdwPaladinExceptionalQuestRewardCodes[5] = { ' 6ap', ' 7ap', ' 8ap', ' 9ap', ' aap' }; // 0x00736108
+
+unsigned int gdwBarbarianExceptionalQuestRewardCodes[5] = { ' 6ab', ' 7ab', ' 8ab', ' 9ab', ' aab' }; // 0x0073611C
+
+unsigned int gdwDruidExceptionalQuestRewardCodes[5] = { ' 6rd', ' 7rd', ' 8rd', ' 9rd', ' ard' }; // 0x00736130
+
+unsigned int gdwAssassinExceptionalQuestRewardCodes[7] = { // 0x00736144
+    ' ra9', ' bw9', ' fx9', ' sc9', ' wl9', ' wt9', ' rq9'
+};

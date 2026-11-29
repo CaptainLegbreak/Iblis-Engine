@@ -1938,7 +1938,7 @@ static int sub_00406BA0_GetModuleDirectoryAndSave(char* szPath, unsigned int nSi
     const unsigned long nLength = GetModuleFileNameA(0, szPath, nSize);
     if (nLength && nLength != nSize)
     {
-        char* pSlash = (char*)SStrChrR(szPath, '\\');
+        char* pSlash = SStrChrR(szPath, '\\');
         if (pSlash)
         {
             pSlash[1] = 0;
@@ -2842,7 +2842,7 @@ __declspec(noinline) int __fastcall ERRORMANAGER_GetModuleDirectory(char* szPath
     const unsigned long nLength = GetModuleFileNameA(0, szPath, nSize);
     if (nLength && nLength != nSize)
     {
-        char* pSlash = (char*)SStrChrR(szPath, '\\');
+        char* pSlash = SStrChrR(szPath, '\\');
         if (pSlash)
         {
             pSlash[1] = 0;

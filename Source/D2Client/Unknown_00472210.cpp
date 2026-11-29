@@ -1492,3 +1492,9 @@ extern "C" const D2WeatherLineStrc gData_006D6E78[9] = {
 #pragma comment(linker, "/alternatename:?gaWeatherLines@@3PAUD2WeatherLineStrc@@A=_gData_006D6E78")
 
 extern int gbPlayThunderSound = 1; // 0x00712B4C
+int gnWeatherAngle; // 0x007A89C4
+int gnPhaseLevel; // 0x007A89E0
+int gnTargetAngle; // 0x007A89F8
+int gnWindAngleMin; // 0x007A89D8
+int gnWindAngleMax; // 0x007A8998
+int gnWindCountdown; // 0x007A89E4

@@ -607,3 +607,4 @@ extern D2WaypointLayoutStrc gaLayouts[9] = {
     { 17, 342, 80, 329, 17, 313 },
     { 17, 378, 80, 364, 17, 349 }
 }; // 0x007224E8
+D2WaypointDataStrc* gpWaypointData; // 0x007BF081

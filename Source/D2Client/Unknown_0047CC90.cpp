@@ -2563,3 +2563,4 @@ extern "C" struct d2data_00713160_t gData_00713160 = {
         0x00, 0x00, 0x00, 0x00, 0x01
     }
 }; // 0x00713160
+int gbSmallPanel; // 0x007BC978

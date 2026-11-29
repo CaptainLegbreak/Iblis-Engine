@@ -11,13 +11,7 @@ struct D2StormHashBufferStrc;
 
 namespace Crypt { struct RSA; }
 
-struct CBitInput;
-
-struct HUFFNODE;
-
 struct D2StormHuffLinkSlotStrc;
-
-struct CHuffman;
 
 
 
@@ -109,37 +103,11 @@ struct RSA
 
     RSA();                                                                                                  // 0x0041D4D0
     ~RSA();                                                                                                 // 0x0041D530
-    void Prepare(const void* pExponent, unsigned int nExponentSize, const void* pModulus, int nModulusSize); // 0x00426070
-    void Process(unsigned char* pData, unsigned int nSize);                                    // 0x004260A0
+    void Prepare(const void* pExponent, unsigned int nExponentSize, const void* pModulus, unsigned int nModulusSize); // 0x00426070
+    void Process(void* pBuffer, unsigned int nSize);                                          // 0x004260A0
 };
 
 }
-
-struct HUFFNODE
-{
-    D2StormLinkStrc tLink;
-    unsigned int nValue;
-    unsigned int nWeight;
-    HUFFNODE* pParent;
-    HUFFNODE* pChild;
-};
-
-struct CHuffman
-{
-    int unk0x00[2];
-    HUFFNODE aItems[0x203];
-    D2StormNodeListStrc tFreeList;
-    D2StormNodeListStrc tItemList;
-    unsigned int nItemsUsed;
-    HUFFNODE* pItemsByValue[0x102];
-    D2StormHuffLinkSlotStrc aQuickLinks[0x80];
-
-    CHuffman();                                                                                  // 0x0041F950
-    ~CHuffman();                                                                                 // 0x0041F6A0
-    void IncWeights(HUFFNODE* pItem);                                               // 0x0041F350
-    unsigned int Decompress(void* pOutput, unsigned int nOutputSize, CBitInput* pInput); // 0x0041F740
-    void AddSymbol(unsigned int nValue);
-};
 
 #include "D2StormArrayA.h"
 
@@ -169,32 +137,6 @@ struct BigStack
 inline void* operator new(unsigned int, void* pPlace) throw();
 
 void __stdcall SMemMove(void* pDest, const void* pSource, unsigned int nSize);                             // 0x0041D2E0
-
-struct CBitInput
-{
-    unsigned char* pInput;
-    unsigned int nBitBuffer;
-    unsigned int nBitCount;
-
-    CBitInput(void* pInputBuffer);                                                                          // 0x0041D880
-    unsigned int Peek(unsigned int nBits, unsigned int nMask)
-    {
-        if (nBitCount <= nBits)
-        {
-            nBitBuffer |= *(unsigned short*)pInput << nBitCount;
-            nBitCount += 16;
-            pInput += 2;
-        }
-        return nBitBuffer & nMask;
-    }
-    void Skip(unsigned int nBits)
-    {
-        nBitBuffer >>= nBits;
-        nBitCount -= nBits;
-    }
-    unsigned int sub_0041D8D0_Peek(unsigned int nBits, unsigned int nMask);
-    void sub_0041D900_Skip(unsigned int nBits);
-};
 
 struct D2StormNodeListAStrc
 {
@@ -384,14 +326,6 @@ void __fastcall CrcBuffer(const unsigned char* pData, unsigned int nSize, unsign
         *pCrc = nCrc;
 }
 
-// 0x0041F9E0
-void __fastcall HuffmanDecompress(void* pOutput, unsigned int* pOutputSize, void* pInput, unsigned int nInputSize, int nUnused)
-{
-    CBitInput tInput(pInput);
-    CHuffman tTree;
-    *pOutputSize = tTree.Decompress(pOutput, *pOutputSize, &tInput);
-}
-
 // 0x00420DB0
 int BigBuffer::sub_00420DB0_InRange(unsigned int nIndex)
 {
@@ -412,12 +346,11 @@ void BigStack::Drop(unsigned int nCount)
     nUsed -= nCount;
 }
 
-extern "C" const char gData_006D0224[20]; // 0x006D0224
+extern "C" const char gszSEvtCpp[20]; // 0x006D0224
 
 extern "C" const char gszNew[4] = "new"; // 0x006CC82C
 
-extern "C" const char gData_006D0224[20] = ".\\SOURCE\\SEVT.CPP"; // 0x006D0224
-#pragma comment(linker, "/alternatename:_gszSEvtCpp=_gData_006D0224")
+extern "C" const char gszSEvtCpp[20] = ".\\SOURCE\\SEVT.CPP"; // 0x006D0224
 
 extern unsigned int gaCrc32Table_00708448[256] = {
     0, 0x77073096, 0xEE0E612C, 0x990951BA, 0x76DC419, 0x706AF48F, 0xE963A535, 0x9E6495A3, 0xEDB8832, 0x79DCB8A4, 0xE0D5E91E, 0x97D2D988, 0x9B64C2B, 0x7EB17CBD, 0xE7B82D07, 0x90BF1D91,

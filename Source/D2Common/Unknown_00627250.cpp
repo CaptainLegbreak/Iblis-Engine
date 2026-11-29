@@ -39,7 +39,7 @@ static inline D2ItemStatCostTxt* ITEMS_GetItemStatCostTxtRecord(int nStatId)
     return 0;
 }
 
-static int sub_00624B90_FindStatIndex(D2StatsArrayStrc* pStatsArray, int nLayer_StatId)
+static int STATLIST_FindStatIndex(D2StatsArrayStrc* pStatsArray, int nLayer_StatId)
 {
     D2StatStrc* pStat = pStatsArray->pStat;
     int nMax = pStatsArray->nStatCount;
@@ -66,7 +66,7 @@ static int sub_00624B90_FindStatIndex(D2StatsArrayStrc* pStatsArray, int nLayer_
 
 static D2StatStrc* STATLIST_FindStat(D2StatsArrayStrc* pStatsArray, int nLayer_StatId)
 {
-    const int nIndex = sub_00624B90_FindStatIndex(pStatsArray, nLayer_StatId);
+    const int nIndex = STATLIST_FindStatIndex(pStatsArray, nLayer_StatId);
     if (nIndex < 0)
     {
         return 0;
