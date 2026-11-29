@@ -2056,10 +2056,10 @@ void __fastcall D2COMMON_10916_Return()
 {
 }
 
-extern "C" void __cdecl PATH_AStar_ComputePath(); // 0x0067B850
-extern "C" void __cdecl PATH_BackupTurn_Compute(); // 0x00679E60
-extern "C" void __cdecl PATH_Knockback_Client(); // 0x00679FD0
-extern "C" void __cdecl PATH_Straight_Compute(); // 0x00679ED0
+int __fastcall PATH_AStar_ComputePath(D2PathInfoStrc*); // 0x0067B850
+int __fastcall PATH_BackupTurn_Compute(D2PathInfoStrc*); // 0x00679E60
+int __fastcall PATH_Knockback_Client(D2PathInfoStrc*); // 0x00679FD0
+int __fastcall PATH_Straight_Compute(D2PathInfoStrc*); // 0x00679ED0
 extern "C" void __cdecl sub_00679C80(); // 0x00679C80
 extern "C" void __cdecl sub_00679E50(); // 0x00679E50
 extern "C" void __cdecl sub_00679F70(); // 0x00679F70

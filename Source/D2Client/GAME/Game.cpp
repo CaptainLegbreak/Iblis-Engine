@@ -1654,7 +1654,6 @@ unsigned long gdwPingSamples; // 0x007A04CC
 struct D2LaunchMsgStrc;
 struct D2MsgRecordStrc;
 struct D2MsgRecordChunkStrc;
-struct D2ChatMessageStrc { D2WinControlStrc* pControl; unsigned int nMessage; };
 
 static int GetRoomBlankScreen(D2ActiveRoomStrc* pRoom)
 {

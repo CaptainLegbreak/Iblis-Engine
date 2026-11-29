@@ -66,7 +66,7 @@ static inline D2SkillsTxt* SKILLS_GetSkillsTxtRecord(int nSkillId)
 }
 
 // 0x004F03C0
-int __fastcall sub_004F03C0_CltMissileRequest(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+int __fastcall SKILLSEMON_CltMissileRequest(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
 {
     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
     if (!pSkillsTxtRecord)
@@ -91,7 +91,7 @@ static inline D2SkillsTxt* GetSkill(int nSkill)
 }
 
 // 0x004F0430
-int __fastcall sub_004F0430_CreateTargetMissile(D2UnitStrc* pUnit, int nSkill, int nUnused)
+int __fastcall SKILLSEMON_CreateTargetMissile(D2UnitStrc* pUnit, int nSkill, int nUnused)
 {
     D2SkillsTxt* pSkill = GetSkill(nSkill);
     if (!pSkill)
@@ -222,7 +222,7 @@ int __fastcall sub_004F0650_CltSkillMissileFan(D2UnitStrc* pUnit, int nSkillId, 
 }
 
 // 0x004F0EF0
-int __fastcall sub_004F0EF0_UpdateRiderPath(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+int __fastcall SKILLSEMON_UpdateRiderPath(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
 {
     D2UnitStrc* pOwner = CUNIT_GetOwnerUnit(pUnit);
     if (!pOwner)
@@ -320,7 +320,7 @@ int __fastcall SKILLSEMON_CltSkillMonMissile(D2UnitStrc* pUnit, int nSkillId, in
 }
 
 // 0x004F26D0
-int __fastcall sub_004F26D0_ApplyCltCalc(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+int __fastcall SKILLSEMON_ApplyCltCalc(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
 {
     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
     SKILLS_ApplyClientSkillCalc(pUnit, !pSkillsTxtRecord ? 0 : pSkillsTxtRecord->dwParam[3]);
