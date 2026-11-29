@@ -735,34 +735,6 @@ static D2StatListStrc* __stdcall ITEMMODS_GetOrCreateStatList(D2UnitStrc* pUnit,
     return hStatsList;
 }
 
-int __fastcall sub_0065E070_AddStatTriple(int nType, D2UnitStrc* pUnit, D2UnitStrc* pItem, const D2PropertyStrc* pProperty, int nStatId, int nApplyType, int nState, int fStatList, D2UnitStrc* pTargetUnit)
-{
-    int nMin = pProperty->nMin;
-    int nMax = pProperty->nMax;
-    int nLayer = pProperty->nLayer;
-    const int nStatId1 = nStatId + 1;
-    const int nStatId2 = nStatId + 2;
-    ITEMMODS_ShiftStatValue(nStatId, &nMin);
-    ITEMMODS_ShiftStatValue(nStatId1, &nMax);
-    ITEMMODS_ShiftStatValue(nStatId2, &nLayer);
-    D2StatListStrc* pStatList = ITEMMODS_GetOrCreateStatList(pUnit, pItem, nState, fStatList);
-    D2_ASSERT(pStatList, 1197);
-    if (nApplyType)
-    {
-        nMin = -STATLIST_GetStatValue(pStatList, nStatId, 0);
-        nMax = -STATLIST_GetStatValue(pStatList, nStatId1, 0);
-        nLayer = -STATLIST_GetStatValue(pStatList, nStatId2, 0);
-    }
-    STATLIST_AddStat(pStatList, nStatId, nMin, 0);
-    STATLIST_AddStat(pStatList, nStatId1, nMax, 0);
-    STATLIST_AddStat(pStatList, nStatId2, nLayer, 0);
-    if (nStatId == 57)
-    {
-        STATLIST_AddStat(pStatList, STAT_POISON_COUNT, 1, 0);
-    }
-    return 1;
-}
-
 static inline int IsStatInRange(int nStatId, int nMin, int nMax)
 {
     if (nStatId < nMin)
@@ -2942,10 +2914,10 @@ void __stdcall ITEMMODS_AddCraftPropertyList(D2UnitStrc* pItem, D2PropertyStrc* 
     }
 }
 
-extern "C" void __cdecl sub_0065F470(); // 0x0065F470
-extern "C" void __cdecl sub_0065F6A0(); // 0x0065F6A0
-extern "C" void __cdecl sub_0065D220(); // 0x0065D220
-extern "C" void __cdecl sub_0065DBC0(); // 0x0065DBC0
+int __fastcall ITEMMODS_PropertyFunc11(int nType, D2UnitStrc* pUnit, D2UnitStrc* pItem, const D2PropertyStrc* pProperty, int nSet, short nStatId, int nLayer, int nValue, int nState, int fStatList, D2UnitStrc* pTargetUnit); // 0x0065F470
+int __fastcall ITEMMODS_PropertyFunc19(int nType, D2UnitStrc* pUnit, D2UnitStrc* pItem, const D2PropertyStrc* pProperty, int nSet, short nStatId, int nLayer, int nValue, int nState, int fStatList, D2UnitStrc* pTargetUnit); // 0x0065F6A0
+int __fastcall ITEMMODS_AssignSockets(int nType, D2UnitStrc* pUnit, D2UnitStrc* pItem, const D2PropertyStrc* ptProperty, int nStatId, int nApplyType, int nState, int fStatList, D2UnitStrc* pTargetUnit); // 0x0065D220
+int __fastcall ITEMMODS_AssignChargedSkill(int nType, D2UnitStrc* pUnit, D2UnitStrc* pItem, const D2PropertyStrc* pProperty, int nStatId, int nApplyType, int nState, int fStatList, D2UnitStrc* pTargetUnit); // 0x0065DBC0
 
 extern const int gnSetItemsCount[64] = {
     0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4,
@@ -2957,8 +2929,8 @@ extern const int gnSetItemsCount[64] = {
 extern int gnPropertyFunctionCount = 37; // 0x00745B54
 
 extern PROPERTYASSIGNFN gpfPropertyFunctions[37] = {
-    0, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc01, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc02, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc03, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc04, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc05, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc06, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc07, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc08, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc09, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc10, (PROPERTYASSIGNFN)&sub_0065F470, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc12, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc13, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc14, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc15,
-    (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc16, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc17, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc18, (PROPERTYASSIGNFN)&sub_0065F6A0, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc20, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc21, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc22, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc23, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc24, 0, 0, 0, 0, 0, 0, 0,
+    0, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc01, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc02, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc03, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc04, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc05, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc06, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc07, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc08, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc09, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc10, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc11, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc12, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc13, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc14, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc15,
+    (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc16, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc17, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc18, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc19, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc20, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc21, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc22, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc23, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc24, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc36
 }; // 0x007462F8
 
@@ -3100,12 +3072,12 @@ extern D2PropertyAssignStrc gaPropertyAssignTable[244] = {
     { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&ITEMMODS_AssignNothing, -1 },
     { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&ITEMMODS_AssignNothing, -1 },
     { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&ITEMMODS_AssignNothing, -1 },
-    { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&sub_0065D220, 194 },
+    { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&ITEMMODS_AssignSockets, 194 },
     { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&ITEMMODS_AssignStatPair, 48 },
     { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&ITEMMODS_AssignStatPair, 50 },
     { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&ITEMMODS_AssignStatPair, 52 },
-    { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&sub_0065E070_AddStatTriple, 54 },
-    { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&sub_0065E070_AddStatTriple, 57 },
+    { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&ITEMMODS_AssignStatTriple, 54 },
+    { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&ITEMMODS_AssignStatTriple, 57 },
     { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&ITEMMODS_AssignStatPair, 159 },
     { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&ITEMMODS_AssignStatPair, 21 },
     { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&ITEMMODS_AssignLayerStat, 214 },
@@ -3210,7 +3182,7 @@ extern D2PropertyAssignStrc gaPropertyAssignTable[244] = {
     { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&ITEMMODS_AssignNothing, -1 },
     { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&ITEMMODS_AssignNothing, -1 },
     { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&ITEMMODS_AssignIndestructible, -1 },
-    { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&sub_0065DBC0, 204 }
+    { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&ITEMMODS_AssignChargedSkill, 204 }
 }; // 0x00745B58
 
 extern int gaItemFileIndices[6] = { 0, 1, 2, 3, 9, 7 }; // 0x0074638C

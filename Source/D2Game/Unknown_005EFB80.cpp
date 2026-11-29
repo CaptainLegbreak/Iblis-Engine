@@ -140,7 +140,6 @@ D2MonStatsTxt* __fastcall DATATBLS_GetMonStatsTxtRecord(int nMonsterId);        
 
 extern "C" void* __cdecl memcpy(void*,const void*,unsigned int);
 
-#pragma intrinsic(memcpy)
 
 struct D2SkillStrc;
 

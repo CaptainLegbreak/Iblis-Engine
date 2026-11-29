@@ -542,7 +542,6 @@ inline D2AiControlStrc* AIGENERAL_GetAiControlFromUnitInl(D2UnitStrc* pUnit)
     return 0;
 }
 
-#pragma intrinsic(memset)
 
 inline D2MonsterDataStrc* MONSTERUNIQUE_GetMonsterDataInl(D2UnitStrc* pUnit)
 {
@@ -720,7 +719,6 @@ static void __stdcall SUNITINACTIVE_SaveSpecialMonsterParameters(D2GameStrc* pGa
     }
 }
 
-#pragma function(memset)
 
 // 0x005421A0
 static void __stdcall SUNITINACTIVE_CompressInactiveMonster(D2GameStrc* pGame, D2UnitStrc* pUnit)

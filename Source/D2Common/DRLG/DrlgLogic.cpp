@@ -9,7 +9,6 @@
 #include "FogApi.h"
 #include "D2LanguageNames.h"
 
-#pragma function(memset)
 
 struct D2PoolSystemStrc;
 struct D2DrlgCoordStrc;

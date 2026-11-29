@@ -1183,11 +1183,11 @@ void __fastcall DRLGOUTPLACE_SetAct1OutdoorFlags(D2DrlgLevelStrc* pLevel, int nI
 // Included here and not with the other headers: its names ahead of the unit's code change 0x00677880
 // (docs/declaration-order.md).
 #include "D2LanguageNames.h"
-extern "C" void __cdecl sub_006760F0(); // 0x006760F0
+int __fastcall DRLGOUTPLACE_PlaceAtLevelDefOffset(D2DrlgLevelLinkDataStrc* pLevelLinkData); // 0x006760F0
 int __fastcall DRLGOUTROOM_LinkLevelsByLevelCoords(D2DrlgLevelLinkDataStrc*); // 0x0067D830
 int __fastcall DRLGOUTROOM_LinkLevelsByLevelDef(D2DrlgLevelLinkDataStrc*); // 0x0067D8E0
 int __fastcall DRLGOUTROOM_LinkLevelsByOffsetCoords(D2DrlgLevelLinkDataStrc*); // 0x0067D980
-extern "C" void __cdecl sub_00676AE0(); // 0x00676AE0
+int __fastcall DRLGOUTPLACE_TryNextCenteredSide(D2DrlgLevelLinkDataStrc* pLevelLinkData); // 0x00676AE0
 
 #pragma pack(push, 1)
 struct d2data_006F1500_t
@@ -1346,7 +1346,7 @@ extern const int gaDesertBorderIds[5][2] = {
 }; // 0x006F112C
 
 extern "C" const D2DrlgLinkStrc gData_006F0750[15] = {
-    { (void*)(unsigned int)&sub_006760F0, 4, -1, -1 },
+    { (void*)(unsigned int)&DRLGOUTPLACE_PlaceAtLevelDefOffset, 4, -1, -1 },
     { (void*)(unsigned int)&DRLGOUTPLACE_TryNextSideOffset, 3, 0, -1 },
     { (void*)(unsigned int)&DRLGOUTPLACE_LinkStepDirectionSideSized, 2, 1, -1 },
     { (void*)(unsigned int)&DRLGOUTPLACE_LinkStepDirectionSide, 1, 2, -1 },
@@ -1363,8 +1363,8 @@ extern const int gnAct1WildernessLinkTable[64] = {
 }; // 0x006F1158
 
 extern "C" const D2DrlgLinkStrc gData_006F0840[15] = {
-    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&sub_006760F0, 39, -1, -1 },
-    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&sub_006760F0, 26, -1, -1 },
+    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_PlaceAtLevelDefOffset, 39, -1, -1 },
+    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_PlaceAtLevelDefOffset, 26, -1, -1 },
     { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_PlaceLevel, 7, 1, -1 },
     { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_TryNextSideOffset, 6, 2, -1 },
     { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_TryNextSideOffset, 5, 3, -1 },
@@ -1373,31 +1373,31 @@ extern "C" const D2DrlgLinkStrc gData_006F0840[15] = {
 #pragma comment(linker, "/alternatename:?gAct1MonasteryDrlgLink@@3PAUD2DrlgLinkStrc@@A=_gData_006F0840")
 
 extern "C" const D2DrlgLinkStrc gData_006F0930[15] = {
-    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&sub_006760F0, 40, -1, -1 },
+    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_PlaceAtLevelDefOffset, 40, -1, -1 },
     { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_RollLinkDirection, 41, 0, -1 },
     { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_TryNextCenteredSideOffset, 42, 1, -1 },
     { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_TryNextCenteredSideOffset, 43, 2, -1 },
     { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_TryNextCenteredSideOffset, 44, 3, -1 },
-    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&sub_00676AE0, 45, 4, -1 },
+    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_TryNextCenteredSide, 45, 4, -1 },
     { 0, 0, -1, -1 }
 }; // 0x006F0930
 #pragma comment(linker, "/alternatename:?gAct2OutdoorDrlgLink@@3PAUD2DrlgLinkStrc@@A=_gData_006F0930")
 
 extern "C" const D2DrlgLinkStrc gData_006F0A20[15] = {
-    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&sub_006760F0, 46, -1, -1 },
+    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_PlaceAtLevelDefOffset, 46, -1, -1 },
     { 0, 0, -1, -1 }
 }; // 0x006F0A20
 #pragma comment(linker, "/alternatename:?gAct2CanyonDrlgLink@@3PAUD2DrlgLinkStrc@@A=_gData_006F0A20")
 
 extern "C" const D2DrlgLinkStrc gData_006F0B10[15] = {
-    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&sub_006760F0, 134, -1, -1 },
-    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&sub_006760F0, 136, -1, -1 },
+    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_PlaceAtLevelDefOffset, 134, -1, -1 },
+    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_PlaceAtLevelDefOffset, 136, -1, -1 },
     { 0, 0, -1, -1 }
 }; // 0x006F0B10
 #pragma comment(linker, "/alternatename:?gAct5UbersDrlgLink@@3PAUD2DrlgLinkStrc@@A=_gData_006F0B10")
 
 extern "C" const D2DrlgLinkStrc gData_006F0C00[15] = {
-    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&sub_006760F0, 103, -1, -1 },
+    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_PlaceAtLevelDefOffset, 103, -1, -1 },
     { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_PlaceLevelNextTo, 104, 0, -1 },
     { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_TryNextSideOffset, 105, 1, -1 },
     { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_TryNextSideOffset, 106, 2, -1 },
@@ -1406,14 +1406,14 @@ extern "C" const D2DrlgLinkStrc gData_006F0C00[15] = {
 #pragma comment(linker, "/alternatename:?gAct4OutdoorDrlgLink@@3PAUD2DrlgLinkStrc@@A=_gData_006F0C00")
 
 extern "C" const D2DrlgLinkStrc gData_006F0CF0[15] = {
-    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&sub_006760F0, 108, -1, -1 },
+    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_PlaceAtLevelDefOffset, 108, -1, -1 },
     { 0, 0, -1, -1 }
 }; // 0x006F0CF0
 #pragma comment(linker, "/alternatename:?gAct4ChaosSanctumDrlgLink@@3PAUD2DrlgLinkStrc@@A=_gData_006F0CF0")
 
 extern "C" const D2DrlgLinkStrc gData_006F0DE0[15] = {
-    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&sub_006760F0, 109, -1, -1 },
-    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&sub_006760F0, 110, 0, -1 },
+    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_PlaceAtLevelDefOffset, 109, -1, -1 },
+    { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTPLACE_PlaceAtLevelDefOffset, 110, 0, -1 },
     { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTROOM_LinkLevelsByLevelCoords, 111, 1, -1 },
     { (int (__fastcall *)(D2DrlgLevelLinkDataStrc *))&DRLGOUTROOM_LinkLevelsByOffsetCoords, 112, 2, -1 },
     { 0, 0, -1, -1 }

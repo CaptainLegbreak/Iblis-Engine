@@ -2059,12 +2059,12 @@ int __fastcall PATH_AStar_ComputePath(D2PathInfoStrc*); // 0x0067B850
 int __fastcall PATH_BackupTurn_Compute(D2PathInfoStrc*); // 0x00679E60
 int __fastcall PATH_Knockback_Client(D2PathInfoStrc*); // 0x00679FD0
 int __fastcall PATH_Straight_Compute(D2PathInfoStrc*); // 0x00679ED0
-extern "C" void __cdecl sub_00679C80(); // 0x00679C80
-extern "C" void __cdecl sub_00679E50(); // 0x00679E50
-extern "C" void __cdecl sub_00679F70(); // 0x00679F70
-extern "C" void __cdecl sub_0067A000(); // 0x0067A000
-extern "C" void __cdecl sub_0067AD00(); // 0x0067AD00
-extern "C" void __cdecl sub_0067C2D0(); // 0x0067C2D0
+int __fastcall PATH_Toward(D2PathInfoStrc* pPathInfo); // 0x00679C80
+int __fastcall PATH_RestartToward(D2PathInfoStrc* pPathInfo); // 0x00679E50
+int __fastcall PATH_Leap(D2PathInfoStrc* pPathInfo); // 0x00679F70
+int __fastcall PATH_Knockback_Server(D2PathInfoStrc* pPathInfo); // 0x0067A000
+int __fastcall PATH_IdaStar(D2PathInfoStrc* pPathInfo); // 0x0067AD00
+int __fastcall PATH_ComputePathOrSlideAlongObstacles(D2PathInfoStrc* pPathInfo); // 0x0067C2D0
 
 #pragma pack(push, 1)
 struct d2data_006EB3D8_t
@@ -2116,6 +2116,6 @@ extern const int gaOffsetForPathType[18] = { 0, 0, 0, 0, 0, 2, -2, 0, 0, 0, 0, 0
 extern const int gaPathTypeFlags[18] = { 137472, 6400, 0, 0, 393216, 0, 0, 137472, 124416, 124928, 393216, 124420, 0, 256, 393216, 2048 }; // 0x006EB690
 
 extern PATH_FUNCTION const gpfnPathFunctions[17] = {
-    (PATH_FUNCTION)&sub_0067AD00, (PATH_FUNCTION)&PATH_AStar_ComputePath, (PATH_FUNCTION)&sub_00679C80, (PATH_FUNCTION)&sub_00679E50, 0, (PATH_FUNCTION)&sub_00679C80, (PATH_FUNCTION)&sub_00679C80, (PATH_FUNCTION)&PATH_Straight_Compute, (PATH_FUNCTION)&sub_0067A000, (PATH_FUNCTION)&sub_00679F70, 0, (PATH_FUNCTION)&PATH_Knockback_Client, (PATH_FUNCTION)&PATH_BackupTurn_Compute, (PATH_FUNCTION)&sub_00679C80, 0, (PATH_FUNCTION)&sub_0067C2D0,
-    (PATH_FUNCTION)&sub_0067AD00
+    (PATH_FUNCTION)&PATH_IdaStar, (PATH_FUNCTION)&PATH_AStar_ComputePath, (PATH_FUNCTION)&PATH_Toward, (PATH_FUNCTION)&PATH_RestartToward, 0, (PATH_FUNCTION)&PATH_Toward, (PATH_FUNCTION)&PATH_Toward, (PATH_FUNCTION)&PATH_Straight_Compute, (PATH_FUNCTION)&PATH_Knockback_Server, (PATH_FUNCTION)&PATH_Leap, 0, (PATH_FUNCTION)&PATH_Knockback_Client, (PATH_FUNCTION)&PATH_BackupTurn_Compute, (PATH_FUNCTION)&PATH_Toward, 0, (PATH_FUNCTION)&PATH_ComputePathOrSlideAlongObstacles,
+    (PATH_FUNCTION)&PATH_IdaStar
 }; // 0x006EB6D8

@@ -19,7 +19,6 @@
 #include "D2LanguageNames.h"
 #include "FogApi2.h"
 
-#pragma function(memset)
 
 struct D2PoolSystemStrc;
 struct D2DrlgTileDataStrc;

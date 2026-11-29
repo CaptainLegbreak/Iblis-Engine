@@ -1,7 +1,6 @@
 #include "FogApi.h"
 #include "D2TextMessage.h"
 #include "D2LanguageNames.h"
-#pragma intrinsic(memset)
 
 #define TEXT_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 

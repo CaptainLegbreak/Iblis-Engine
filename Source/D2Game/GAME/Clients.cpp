@@ -42,7 +42,6 @@
 #include "D2LangApi.h"
 #include "FogApi.h"
 
-#pragma intrinsic(strcpy)
 
 #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 #define CLIENTFLAGEX_PLAYER_UNIT_ALIVE 0x01
@@ -449,7 +448,7 @@ void* __fastcall FOG_AllocPool(D2PoolSystemStrc* pMemPool, int nSize, const char
 
 
 
-extern unsigned int gdwBitMasks[]; // 0x006CE268
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
 
 
 extern int gnCrossbowQuiverItemId; // 0x00883E9C

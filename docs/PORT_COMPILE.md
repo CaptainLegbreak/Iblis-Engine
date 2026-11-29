@@ -4,7 +4,7 @@ The state of the engine's source under Visual Studio 2022. Kept current after ea
 (`tools/codex_sync.py`); the source fixes go to the Codex lanes, which make them in Codex and keep the byte-exact
 build, and they come back with the next sync.
 
-Last measured: 2026-11-28, Source/ at Codex c2c6876 (#553).
+Last measured: 2026-11-28, Source/ at Codex 6cccebb (#554).
 
 ## Toolchain
 
@@ -47,7 +47,7 @@ The link is the next step: `docs/PORT_LINK.md`.
 
 ## Warnings worth a source fix
 
-At `/W1`, 57 warnings. Four are new with Codex #514, which compiles all of zlib as C (`/TC`): Storm `zlib/inflate.c` gets C's const-qualifier (C4090, 3) and pointer-type (C4133, 1) warnings that C++ didn't report; zlib's own code, unchanged in behaviour. Codex #506 named the empty assert text in D2Common.h's D2_ASSERT (`&gszEmptyAssertText`), and four files still define their own D2_ASSERT with `""`, so C4005 (macro redefined) is at those four: D2Gfx Window.cpp; D2Launch CharSel.cpp, CharSel_0042FFE0.cpp, MainMenus.cpp (the six in D2Common are fixed as of Codex #537). D2Common TokTbls.cpp redefines TBL_ASSERT the same way. Same text at runtime (an empty string); posted for the Codex lanes. None stops the build; the ones below point at code whose behaviour can depend on the
+At `/W1`, 32 warnings (57 before Codex #554, whose headers now declare the intrinsics below). Four are new with Codex #514, which compiles all of zlib as C (`/TC`): Storm `zlib/inflate.c` gets C's const-qualifier (C4090, 3) and pointer-type (C4133, 1) warnings that C++ didn't report; zlib's own code, unchanged in behaviour. Codex #506 named the empty assert text in D2Common.h's D2_ASSERT (`&gszEmptyAssertText`), and four files still define their own D2_ASSERT with `""`, so C4005 (macro redefined) is at those four: D2Gfx Window.cpp; D2Launch CharSel.cpp, CharSel_0042FFE0.cpp, MainMenus.cpp (the six in D2Common are fixed as of Codex #537). D2Common TokTbls.cpp redefines TBL_ASSERT the same way. Same text at runtime (an empty string); posted for the Codex lanes. None stops the build; the ones below point at code whose behaviour can depend on the
 compiler. Each is posted on the lane 14 board under Findings, by Codex module.
 
 ### A value-returning function that can end without `return` (C4715): 3 functions
@@ -77,8 +77,8 @@ leave something else there. The fix is to write the `return` with the value 1.14
 | D2Client | `UNIT/UnitSnd.cpp` lines 208, 210 | `extern` on a struct definition with no variable (C4091) |
 | D2Game | `Quests/a1q4.cpp` line 1255 | a type qualifier written twice (C4114) |
 
-### Intrinsics declared without their header (C4164): 35 sites
+### Intrinsics declared without their header (C4164): 10 sites
 
-`memset`, `memcpy`, `strlen`, `strcpy`, `strcmp` and `_ReadWriteBarrier` named in `#pragma intrinsic` before any
+`memset`, `memcpy`, `abs` and `_ReadWriteBarrier` (7 of the 10) named in `#pragma intrinsic` before any
 declaration. Harmless here; the source declares these functions itself instead of including the C headers.
 Listed for completeness, no fix needed for the port.

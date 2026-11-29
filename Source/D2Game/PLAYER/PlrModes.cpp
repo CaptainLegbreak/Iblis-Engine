@@ -273,7 +273,7 @@ D2UnitStrc* __fastcall PLRMODE_CreateDeadBody(D2GameStrc* pGame, D2UnitStrc* pUn
 
 
 
-void __fastcall PLAYER_CloseInteraction(D2GameStrc* pGame, D2UnitStrc* pPlayer); // 0x005350F0
+void __fastcall PLAYER_StopInteractions(D2GameStrc* pGame, D2UnitStrc* pPlayer); // 0x005350F0
 
 
 static void __stdcall PLRMODE_StartMovement(D2GameStrc*, D2UnitStrc*, int); // 0x0057F090
@@ -1717,7 +1717,7 @@ static void EVENTS_ManaRegen(D2UnitStrc* pUnit)
 }
 
 // 0x00580800
-void __fastcall MONSTERMODE_EventUpdateStatListExpirations(D2GameStrc* pGame, D2UnitStrc* pUnit, int nEventCustomId, int nEventCustomParam)
+void __fastcall PLRMODE_EventUpdateStatListsExpiration(D2GameStrc* pGame, D2UnitStrc* pUnit, int nEventCustomId, int nEventCustomParam)
 {
     STATLIST_UpdateStatListsExpiration(pUnit, pGame->dwGameFrame);
 }
@@ -2075,7 +2075,7 @@ void __fastcall PLRMODE_StartID_Death(D2GameStrc* pGame, D2UnitStrc* pDefender, 
         ARENA_ProcessKillEvent(pGame, pAttacker, pDefender);
     }
 
-    PLAYER_CloseInteraction(pGame, pDefender);
+    PLAYER_StopInteractions(pGame, pDefender);
 }
 
 #define PREFIX
@@ -2087,7 +2087,7 @@ void __fastcall PLRMODE_StartID_Death(D2GameStrc* pGame, D2UnitStrc* pDefender, 
 void __fastcall SKILLS_EventCallback_ActiveState(D2GameStrc*, D2UnitStrc*, int, int); // 0x0056D790
 void __fastcall SKILLS_EventCallback_PeriodicSkillAura(D2GameStrc*, D2UnitStrc*, int, int); // 0x0056FCB0
 void __fastcall SKILLS_EventCallback_ItemAura(D2GameStrc*, D2UnitStrc*, int, int); // 0x0056FE40
-void __fastcall MONSTERMODE_EventUpdateStatListExpirations(D2GameStrc* pGame, D2UnitStrc* pUnit, int nEventCustomId, int nEventCustomParam); // 0x00580800
+void __fastcall PLRMODE_EventUpdateStatListsExpiration(D2GameStrc* pGame, D2UnitStrc* pUnit, int nEventCustomId, int nEventCustomParam); // 0x00580800
 void __fastcall D2GAME_EVENTS_StatRegen(D2GameStrc* pGame, D2UnitStrc* pUnit, int nEventCustomId, int nEventCustomParam); // 0x00580810
 void __fastcall PLRMODE_EventFreeHoverText(D2GameStrc* pGame, D2UnitStrc* pUnit, int nEventCustomId, int nEventCustomParam); // 0x00580B70
 void __fastcall PLRMODE_EventSynchronizePartyAndPets(D2GameStrc* pGame, D2UnitStrc* pUnit, int nEventCustomId, int nEventCustomParam); // 0x00580BE0
@@ -2098,7 +2098,7 @@ extern "C" void __cdecl PLRMODE_StartXY_WalkRunKnockback(); // 0x0057F1F0
 int __fastcall PLRMODE_ModeCheck_Death(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nSkillId, int nSkillLevel); // 0x0057F070
 int __fastcall PLRMODE_UpdateMovement(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nEventCustomId, int nEventCustomParam); // 0x00580C20
 
-extern const EventCallbackFunction gpfnPlayerEventCallbacks[15] = { (EventCallbackFunction)&PLRMODE_EventModeUpdate, (EventCallbackFunction)&PLRMODE_EndAnimation, 0, (EventCallbackFunction)&D2GAME_EVENTS_StatRegen, 0, (EventCallbackFunction)&SKILLS_EventCallback_ActiveState, (EventCallbackFunction)&PLRMODE_EventFreeHoverText, 0, (EventCallbackFunction)&SKILLS_EventCallback_PeriodicSkillAura, (EventCallbackFunction)&SKILLS_EventCallback_ItemAura, 0, (EventCallbackFunction)&PLRMODE_EventSynchronizePartyAndPets, (EventCallbackFunction)&MONSTERMODE_EventUpdateStatListExpirations, (EventCallbackFunction)&PlayerTradeUpdate }; // 0x006E1810
+extern const EventCallbackFunction gpfnPlayerEventCallbacks[15] = { (EventCallbackFunction)&PLRMODE_EventModeUpdate, (EventCallbackFunction)&PLRMODE_EndAnimation, 0, (EventCallbackFunction)&D2GAME_EVENTS_StatRegen, 0, (EventCallbackFunction)&SKILLS_EventCallback_ActiveState, (EventCallbackFunction)&PLRMODE_EventFreeHoverText, 0, (EventCallbackFunction)&SKILLS_EventCallback_PeriodicSkillAura, (EventCallbackFunction)&SKILLS_EventCallback_ItemAura, 0, (EventCallbackFunction)&PLRMODE_EventSynchronizePartyAndPets, (EventCallbackFunction)&PLRMODE_EventUpdateStatListsExpiration, (EventCallbackFunction)&PlayerTradeUpdate }; // 0x006E1810
 
 extern const D2PlayerModeChartStrc gaPlayerModeChart[20] = {
     { 0, (void (__fastcall *)(D2GameStrc *, D2UnitStrc *, int, D2UnitStrc *))&PLRMODE_StartID_Death },
