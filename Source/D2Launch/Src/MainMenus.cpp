@@ -6038,8 +6038,6 @@ struct d2data_00708D00_t
 
 extern "C" struct d2data_00708C30_t gData_00708C30; // 0x00708C30
 extern "C" struct d2data_00708C80_t gData_00708C80; // 0x00708C80
-extern "C" D2LaunchControlTemplateStrc gData_00708D10[333]; // 0x00708D10
-extern "C" const char gData_006D48E8[16]; // 0x006D48E8
 extern "C" struct d2data_0070CB84_t gData_0070CB84; // 0x0070CB84
 extern "C" struct d2data_007089AC_t gData_007089AC; // 0x007089AC
 extern "C" struct d2data_007089B4_t gData_007089B4; // 0x007089B4
@@ -6061,7 +6059,6 @@ extern "C" struct d2data_00708CDC_t gData_00708CDC; // 0x00708CDC
 extern "C" struct d2data_00708CE8_t gData_00708CE8; // 0x00708CE8
 extern "C" struct d2data_00708CF4_t gData_00708CF4; // 0x00708CF4
 extern "C" struct d2data_00708D00_t gData_00708D00; // 0x00708D00
-extern "C" const unsigned char gData_006D4D88[20]; // 0x006D4D88
 
 extern "C" struct d2data_00708C30_t gData_00708C30 = {
     (const void*)&gpD2LogoBlackLeftCelFile,
@@ -6102,7 +6099,7 @@ extern "C" struct d2data_00708C80_t gData_00708C80 = {
     }
 }; // 0x00708C80
 
-extern "C" D2LaunchControlTemplateStrc gData_00708D10[333] = {
+extern D2LaunchControlTemplateStrc gatControlTemplates[333] = {
     { 2, 0, 479, 640, 480, 0, 0, (void*)&gpBlizNoCelFile, (D2LaunchCallback)(unsigned int)&MAINMENUS_PlayIntroAndLeave },
     { 8, 8, 0, 0, 0, 0, 0, 0, (D2LaunchCallback)(unsigned int)&MAINMENUS_PlayIntroAndLeave },
     { 2, 0, 599, 800, 600, 0, 0, (void*)&gpTrademarkCelFile, (D2LaunchCallback)(unsigned int)&MAINMENUS_LeaveTrademarkScreen, 0, (void*)(unsigned int)&MAINMENUS_LeaveTrademarkScreen },
@@ -6437,12 +6434,10 @@ extern "C" D2LaunchControlTemplateStrc gData_00708D10[333] = {
     { 6, 627, 572, 128, 35, 0, 11062, (void*)&gpMediumButtonBlankCelFile, (D2LaunchCallback)(unsigned int)&MAINMENUS_ChangePassword },
     { 6, 33, 572, 128, 35, 27, 5103, (void*)&gpMediumButtonBlankCelFile, (D2LaunchCallback)(unsigned int)&MAINMENUS_OnInfoScreen }
 }; // 0x00708D10
-#pragma comment(linker, "/alternatename:?gatControlTemplates@@3PAUD2LaunchControlTemplateStrc@@A=_gData_00708D10")
 
 extern int gnTextMode = -1; // 0x00708D0C
 
-extern "C" const char gData_006D48E8[16] = "tos-unicode_"; // 0x006D48E8
-#pragma comment(linker, "/alternatename:?gszTosPrefix@@3QBDB=_gData_006D48E8")
+extern const char gszTosPrefix[16] = "tos-unicode_"; // 0x006D48E8
 
 extern int gnTextSentinel = -1; // 0x0070CB80
 
@@ -6604,5 +6599,4 @@ extern "C" struct d2data_00708D00_t gData_00708D00 = {
     { 0x49, 0x02, 0x00, 0x00, 0xC9, 0x01, 0x00, 0x00, 0x6B, 0x01 }
 }; // 0x00708D00
 
-extern "C" const unsigned char gData_006D4D88[20] = { 1, 1, 1, 1, 1, 0, 0, 0, 1, 1 }; // 0x006D4D88
-#pragma comment(linker, "/alternatename:_gabDefault=_gData_006D4D88")
+extern "C" const unsigned char gabDefault[20] = { 1, 1, 1, 1, 1, 0, 0, 0, 1, 1 }; // 0x006D4D88

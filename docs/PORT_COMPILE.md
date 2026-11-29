@@ -4,7 +4,7 @@ The state of the engine's source under Visual Studio 2022. Kept current after ea
 (`tools/codex_sync.py`); the source fixes go to the Codex lanes, which make them in Codex and keep the byte-exact
 build, and they come back with the next sync.
 
-Last measured: 2026-11-28, Source/ at Codex b645aeb (#552).
+Last measured: 2026-11-28, Source/ at Codex c2c6876 (#553).
 
 ## Toolchain
 
@@ -40,7 +40,7 @@ With msvc-wine (its `bin/x86` first in `PATH`):
 
 ## Result
 
-**Every file compiles: 510 of 510 game source files**, plus the engine-only files (`Source/Storm/pklib`,
+**Every file compiles: 509 of 509 game source files**, plus the engine-only files (`Source/Storm/pklib`,
 `Source/Main/res/Game.rc`). There are no failing files, so there are no causes to fix for compiling.
 
 The link is the next step: `docs/PORT_LINK.md`.

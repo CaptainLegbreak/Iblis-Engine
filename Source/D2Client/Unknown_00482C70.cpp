@@ -1325,7 +1325,6 @@ unsigned char __cdecl INV_IsCinematicBusy()
 
 
 
-struct D2ClientTextDataStrc;
 
 
 

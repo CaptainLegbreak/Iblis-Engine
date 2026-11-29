@@ -22,7 +22,6 @@
 struct D2ActiveRoomStrc;
 struct D2GameStrc;
 struct D2UnitStrc;
-struct D2UnkCallRecordStrc;
 
 struct D2MonsterRegionStrc;
 struct D2StaticPathStrc;

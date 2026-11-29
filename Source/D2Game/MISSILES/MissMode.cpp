@@ -5856,11 +5856,6 @@ int __fastcall MISSMODE_SrvDo01_BasicMissile(D2GameStrc* pGame, D2UnitStrc* pMis
 
 struct D2LevelsTxt;
 
-// calling-convention shim (not game code)
-int __fastcall sub_005ADA80_Shim(D2UnitStrc* pMissile)
-{
-    return MISSMODE_GetPierceFlags(pMissile);
-}
 
 extern "C" void __cdecl MISSMODE_SrvDo37_Unused(); // 0x005B0AA0
 extern "C" void __cdecl sub_005AE520(); // 0x005AE520

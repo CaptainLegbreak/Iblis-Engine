@@ -1388,14 +1388,6 @@ static inline int AUTOMAP_UnitHasFlag(D2UnitStrc* pUnit, unsigned int nFlag);
 
 
 
-struct D2CropRectStrc
-{
-    int nLeft;
-    int nRight;
-    int nTop;
-    int nBottom;
-};
-
 
 
 static void AUTOMAP_WriteAutomapLayer(D2AutomapSaveStrc* pSave); // 0x00458200
@@ -2951,7 +2943,7 @@ void __fastcall AUTOMAP_DrawAutomapCells(D2AutomapCellStrc* pCell, D2AutomapDraw
             break;
         }
 
-        D2CropRectStrc tRect;
+        D2UiRectStrc tRect;
         switch (gnAutomapMode)
         {
         case 1:
