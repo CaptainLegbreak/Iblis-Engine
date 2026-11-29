@@ -97,8 +97,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-28 17:11 PT: **PR #35, 6b sync to Codex f7aea8d (#521).** 523/523 compile, 62 warnings; 662 unresolved (719), 387 defined twice (388), 2,157 aliases, 117 interface refusals (unchanged). #34 merged.
-- 2026-11-28 17:11 PT: **PR #36: R1 addendum (the 16:25 answer) + replay groundwork.** docs/RUNTIME.md now answers lane 12's list: what eax holds at each void function's return in stock 1.14d (read from the code; Storm's big numbers measured by a new `eax` case) and who depends on it. **Only `WINDOW_PlayCutscene` (0x004F5D60) reaches behaviour**: `D2Win_10003` returns it and the front end branches on it (D2Launch MainMenus.cpp ×3, D2Client Unknown_00482C70.cpp); it is the driver's `pfPlayCutscene` result, so the fix is `return gpGraphicsInterface->pfPlayCutscene();` in Codex. All other values are discarded by every caller (including `PARTY_IteratePartyMembers`, which ignores the quest callback's result). Also in #36: replay level 2, the `tables` probe and the `drlg` case (all waiting on d2exp.mpq).
+- 2026-11-28 17:53 PT: **PR #37, 6b sync to Codex ee449d5 (#522).** 523/523 compile, 62 warnings; 659 unresolved (662), 387 defined twice, 2,158 aliases, 117 interface refusals (2 new for lane 12: SkillItem.cpp `UnitGetClient` 0x005531C0, 20 argument bytes vs 12; StatsEx.cpp `STATLIST_ReturnZero` 0x00627B40, __fastcall vs __cdecl). #35 and #36 merged.
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
@@ -317,6 +316,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Status
 
+- 2026-11-28 17:53 PT: check-in. #35, #36 merged. Ready: #37. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 17:11 PT: check-in. Ready: #35, #36. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 16:26 PT: check-in. #33 merged. Ready: #34. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 15:45 PT: check-in. #32 merged. Ready: #33. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
