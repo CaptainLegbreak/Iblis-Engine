@@ -97,7 +97,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-29 14:05 PT: **PR #57, 6b sync to Codex c2c6876 (#553).** 509/509 compile, **57 warnings**; **451 unresolved (464), 214 defined twice (216)**, 1,309 aliases, **78 interface refusals (79)**: a1q6.cpp QUESTS_QuickRemovePlayerGUID fixed, none new. Codex d3904adf3 turns SetItems.txt's 86 `gszTxtField_*` records into string literals (same text, no longer at their addresses). #56 merged.
+- 2026-11-29 14:45 PT: **PR #58, 6b sync to Codex 6cccebb (#554).** 509/509 compile, **32 warnings (57; C4164 35 → 10)**; **440 unresolved (451), 207 defined twice (214)**, 1,275 aliases, **77 interface refusals (78)**: Cursor.cpp TEXTURE_CelDraw fixed, none new. Note for Codex: gen/data's PlrModes.inc names entry 12 of gpfnPlayerEventCallbacks MONSTERMODE_...; Game.exe holds 0x00580800 = PLRMODE_EventUpdateStatListsExpiration (source right, copy stale). #57 merged.
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
@@ -457,3 +457,4 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 - 2026-11-29 12:50 PT: #551 sync up as PR #56. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
 - 2026-11-29 13:28 PT: #552 added to PR #56 (still open). R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
 - 2026-11-29 14:05 PT: #553 sync up as PR #57. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
+- 2026-11-29 14:45 PT: #554 sync up as PR #58. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
