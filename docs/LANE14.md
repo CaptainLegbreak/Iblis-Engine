@@ -97,7 +97,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-28 23:18 PT: **PR #41, 6b sync to Codex 009cb01 (#529).** 518/518 compile, 62 warnings; 562 unresolved (587), 294 defined twice (302), 1,949 aliases, **95 interface refusals (106)**: 2 new for lane 12 (inv_0048DD90.cpp `INV_GetPanelY` 0x00486B00 __stdcall vs __cdecl; BnDownload.cpp `BNSEND_SendDisplayAd` 0x0051B060 __fastcall vs __cdecl). #40 merged.
+- 2026-11-28 23:59 PT: **PR #41, 6b sync, now to Codex e63472b (#530)** (first #529). 518/518 compile, 62 warnings; 562 unresolved (587 on #528), 292 defined twice (302), 1,902 aliases, 95 interface refusals (106 on #528; 2 new on #529 for lane 12: inv_0048DD90.cpp `INV_GetPanelY` 0x00486B00 __stdcall vs __cdecl; BnDownload.cpp `BNSEND_SendDisplayAd` 0x0051B060 __fastcall vs __cdecl).
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
@@ -316,6 +316,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Status
 
+- 2026-11-28 23:59 PT: check-in. #41 brought up to #530. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 23:18 PT: check-in. #40 merged. Ready: #41. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 22:36 PT: check-in. #40 brought up to #528. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 21:54 PT: check-in. #39 merged. Ready: #40. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
