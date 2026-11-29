@@ -17,7 +17,7 @@ struct D2LvlPrestTxt;
 
 struct D2OutdoorOffsetStrc { int nX; int nY; };
 
-extern D2OutdoorOffsetStrc gaOutLinkVisOffsets[]; // 0x006F05D8
+extern const D2OutdoorOffsetStrc gaOutLinkVisOffsets[]; // 0x006F05D8
 
 int __fastcall DRLGROOM_AreXYInsideCoordinates(D2DrlgCoordStrc* pDrlgCoord, int nX, int nY); // 0x0066B980
 
@@ -182,12 +182,9 @@ int __fastcall DRLGOUTDOORS_TestOutdoorLevelPreset(D2DrlgLevelStrc* pLevel, int 
     return 1;
 }
 
-extern "C" const D2OutdoorOffsetStrc gData_006F05D8[4]; // 0x006F05D8
-
-extern "C" const D2OutdoorOffsetStrc gData_006F05D8[4] = {
+extern const D2OutdoorOffsetStrc gaOutLinkVisOffsets[4] = {
     { -4, 4 },
     { 4, -4 },
     { 12, 4 },
     { 4, 12 }
 }; // 0x006F05D8
-#pragma comment(linker, "/alternatename:?gaOutLinkVisOffsets@@3PAUD2OutdoorOffsetStrc@@A=_gData_006F05D8")

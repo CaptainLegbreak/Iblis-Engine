@@ -498,7 +498,7 @@ typedef int (__fastcall* PacketCallback)(D2GameStrc*,D2UnitStrc*,unsigned char*,
 
 struct D2PacketTableStrc { PacketCallback pfCallback; int nSize; };
 
-extern D2PacketTableStrc sgcptIncomingMessageChart[]; // 0x006E0D18
+extern const D2PacketTableStrc sgcptIncomingMessageChart[]; // 0x006E0D18
 
 extern "C" __declspec(dllimport) int __stdcall IsBadCodePtr(void*); // 0x006CC34C
 
@@ -5145,8 +5145,6 @@ int __fastcall D2GAME_PACKETCALLBACK_Rcv0x5F_UpdatePlayerPos(D2GameStrc* pGame, 
 int __fastcall D2GAME_PACKETCALLBACK_Rcv0x60_SwapWeapons(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pPacket, int nSize); // 0x0054CE70
 int __fastcall D2GAME_PACKETCALLBACK_Rcv0x63_ShiftLeftClickItemToBelt(D2GameStrc* ptGame, D2UnitStrc* pUnit, void* pPacket, int nSize); // 0x0054D520
 
-extern "C" const D2PacketTableStrc gData_006E0D18[103]; // 0x006E0D18
-
 extern D2UnkPlrMsgStrc gaUnitModeMessages[20] = {
     { (void (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2ClientStrc *, int))&PLRMSG_SendDeathMode, 8, 8 },
     { (void (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2ClientStrc *, int))&PLRMSG_SendNeutralMode, 7, 7 },
@@ -5178,7 +5176,7 @@ extern const D2WarpDelayStrc gaWarpDelays[3] = {
     { 25, 4500 }
 }; // 0x006E1064
 
-extern "C" const D2PacketTableStrc gData_006E0D18[103] = {
+extern const D2PacketTableStrc sgcptIncomingMessageChart[103] = {
     { 0 },
     { (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, unsigned char*, int))&D2GAME_PACKETCALLBACK_Rcv0x01_Walk },
     { (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, unsigned char*, int))&D2GAME_PACKETCALLBACK_Rcv0x02_WalkToEntity },
@@ -5283,4 +5281,3 @@ extern "C" const D2PacketTableStrc gData_006E0D18[103] = {
     { 0 },
     { (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, unsigned char*, int))&D2GAME_PACKETCALLBACK_Rcv0x66_Ignored }
 }; // 0x006E0D18
-#pragma comment(linker, "/alternatename:?sgcptIncomingMessageChart@@3PAUD2PacketTableStrc@@A=_gData_006E0D18")

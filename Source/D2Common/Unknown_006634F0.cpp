@@ -315,7 +315,7 @@ int __stdcall MONSTERS_GetHirelingExpForNextLevel(int nLevel, int nExpPerLevel)
 }
 
 // 0x00663750
-int __fastcall MONSTERS_GetActFromHirelingTxt(int bExpansion, int nClassId, int nNameId)
+int __fastcall MONSTERS_GetActFromHirelingTxt(int bExpansion, int nClassId, unsigned short nNameId)
 {
     D2HirelingTxt* pHirelingTxtRecord = DATATBLS_GetNextHirelingTxtRecordFromClassId(bExpansion, nClassId, 0);
     if (pHirelingTxtRecord)
@@ -536,7 +536,6 @@ int __fastcall ITEMS_SetItemBonusStates(D2UnitStrc* pItem, unsigned int nSetItem
     return 0;
 }
 
-extern D2DataTablesStrc* sgptDataTables;                                                                    // 0x00744304
 D2SetItemsTxt* __fastcall DATATBLS_GetSetItemsTxtRecord(int nIndex);                                    // 0x00483440
 
 // 0x00663B40

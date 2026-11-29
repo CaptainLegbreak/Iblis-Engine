@@ -350,7 +350,7 @@ typedef int (__fastcall* D2UnitEventCallbackFunction)(D2GameStrc* pGame, int nEv
 
 typedef int (__fastcall* UNITFINDTEST)(D2UnitStrc* pUnit, D2UnitFindArgStrc* pUnitFindArg);
 
-extern SkillDoFunc gpfnSkillSrvDoFunctions[SKILLSRVDOFN_COUNT]; // 0x007322B0
+extern SkillDoFunc gpfnSkillSrvDoFunctions[]; // 0x007322B0
 
 extern const D2UnitEventCallbackFunction gpfnSkillEventCallbacks[EVENTFN_COUNT]; // 0x007325B0
 
@@ -4540,7 +4540,6 @@ struct d2data_007325B0_t
 
 extern "C" struct d2data_00732100_t gData_00732100; // 0x00732100
 extern "C" struct d2data_007325B0_t gData_007325B0; // 0x007325B0
-extern "C" SkillDoFunc gData_007322B0[192]; // 0x007322B0
 
 extern "C" struct d2data_00732100_t gData_00732100 = {
     (const void*)"English",
@@ -4620,7 +4619,7 @@ extern SkillStartFunc gpfnSkillSrvStartFunctions[92] = {
     (SkillStartFunc)&SKILLS_HasTarget, (SkillStartFunc)&SKILLS_SrvSt65_Throw_LeftHandThrow
 }; // 0x00732140
 
-extern "C" SkillDoFunc gData_007322B0[192] = {
+extern SkillDoFunc gpfnSkillSrvDoFunctions[192] = {
     0, (SkillDoFunc)&SKILLS_SrvDo001_Attack_LeftHandSwing, (SkillDoFunc)&SKILLS_SrvDo002_Kick_PowerStrike_MonIceSpear_Impale_Bash_Stun_Concentrate_BearSmite_Vengeance_Berserk_FireClaws, (SkillDoFunc)&SKILLS_SrvDo003_Throw, (SkillDoFunc)&SKILLS_SrvDo004_Unsummon, (SkillDoFunc)&SKILLS_SrvDo005_LeftHandThrow, (SkillDoFunc)&SKILLS_SrvDo006_InnerSight_SlowMissiles, (SkillDoFunc)&SKILLS_SrvDo007_Jab, (SkillDoFunc)&SKILLS_SrvDo008_MultipleShot_Teeth_ShockWave, (SkillDoFunc)&SKILLS_SrvDo009_Frenzy, (SkillDoFunc)&SKILLS_SrvDo010_GuidedArrow_BoneSpirit, (SkillDoFunc)&SKILLS_SrvDo011_ChargedStrike, (SkillDoFunc)&SKILLS_SrvDo012_Strafe, (SkillDoFunc)&SKILLS_SrvDo013_Fend_Zeal_Fury, (SkillDoFunc)&SKILLS_SrvDo014_LightningStrike, (SkillDoFunc)&SKILLS_SrvDo015_Dopplezon,
     (SkillDoFunc)&SKILLS_SrvDo016_Valkyrie, (SkillDoFunc)&SKILLS_SrvDo017_ChargedBolt_BoltSentry, (SkillDoFunc)&SKILLS_SrvDo018_DefensiveBuff, (SkillDoFunc)&SKILLS_SrvDo019_Inferno_ArcticBlast, (SkillDoFunc)&SKILLS_SrvDo020_StaticField, (SkillDoFunc)&SKILLS_SrvDo021_Telekinesis, (SkillDoFunc)&SKILLS_SrvDo022_NovaAttack, (SkillDoFunc)&SKILLS_SrvDo023_Blaze_EnergyShield_SpiderLay, (SkillDoFunc)&SKILLS_SrvDo024_FireWall, (SkillDoFunc)&SKILLS_SrvDo025_Enchant, (SkillDoFunc)&SKILLS_SrvDo026_ChainLightning, (SkillDoFunc)&SKILLS_SrvDo027_Teleport, (SkillDoFunc)&SKILLS_SrvDo028_Meteor_Blizzard_Eruption_BaalTaunt_Catapult, (SkillDoFunc)&SKILLS_SrvDo029_ThunderStorm, (SkillDoFunc)&SKILLS_SrvDo030_Curse, (SkillDoFunc)&SKILLS_SrvDo031_RaiseSkeleton_Mage,
     (SkillDoFunc)&SKILLS_SrvDo032_PoisonDagger, (SkillDoFunc)&SKILLS_SrvDo033_PsychicHammer, (SkillDoFunc)&SKILLS_SrvDo034_TigerStrike_CobraStrike_RoyalStrike, (SkillDoFunc)&SKILLS_SrvDo035_FistsOfFire_ClawsOfThunder_BladesOfIce, (SkillDoFunc)&SKILLS_SrvDo036_ClawsOfThunder_ProgressiveFn2, (SkillDoFunc)&SKILLS_SrvDo037_ClawsOfThunder_ProgressiveFn3, (SkillDoFunc)&SKILLS_SrvDo038_FistsOfFire_BladesOfIce_ProgressiveFn2, (SkillDoFunc)&SKILLS_SrvDo039_FistsOfFire_BladesOfIce_ProgressiveFn3, (SkillDoFunc)&SKILLS_SrvDo040_RoyalStrike_ProgressiveFn1, (SkillDoFunc)&SKILLS_SrvDo041_RoyalStrike_ProgressiveFn3, (SkillDoFunc)&SKILLS_SrvDo042_DragonTalon, (SkillDoFunc)&SKILLS_SrvDo043_ShockField, (SkillDoFunc)&SKILLS_SrvDo044_BladeSentinel, (SkillDoFunc)&SKILLS_SrvDo045_Sentry, (SkillDoFunc)&SKILLS_SrvDo046_DragonClaw, (SkillDoFunc)&SKILLS_SrvDo047_CloakOfShadows,
@@ -4632,4 +4631,3 @@ extern "C" SkillDoFunc gData_007322B0[192] = {
     (SkillDoFunc)&SKILLS_SrvDo128_CryHelp, (SkillDoFunc)&SKILLS_SrvDo129_ImpTeleport, (SkillDoFunc)&SKILLS_SrvDo130_VineAttack, (SkillDoFunc)&SKILLS_SrvDo131_OverseerWhip, (SkillDoFunc)&SKILLS_SrvDo132_ImpFireMissile, (SkillDoFunc)&SKILLS_SrvDo133_Impregnate, (SkillDoFunc)&SKILLS_SrvDo134_SiegeBeastStomp, (SkillDoFunc)&SKILLS_SrvDo135_MinionSpawner, (SkillDoFunc)&SKILLS_SrvDo136_DeathMaul, (SkillDoFunc)&SKILLS_SrvDo137_FenrisRage, (SkillDoFunc)&SKILLS_SrvDo138_CreatePerpendicularMissileLine, (SkillDoFunc)&SKILLS_SrvDo139_BaalColdMissiles, (SkillDoFunc)&SKILLS_SrvDo140_BaalTentacle, (SkillDoFunc)&SKILLS_SrvDo141_BaalCorpseExplode, (SkillDoFunc)&SKILLS_SrvDo142_ApplyAreaCombat, (SkillDoFunc)&SKILLS_SrvDo143_FistsOfFire_RoyalStrike_ProgressiveFn,
     (SkillDoFunc)&SKILLS_SrvDo144_Hydra, (SkillDoFunc)&SKILLS_SrvDo145_PeriodicAreaDamage, (SkillDoFunc)&SKILLS_SrvDo146_PeriodicRandomMissile, (SkillDoFunc)&SKILLS_SrvDo147_UpdateRiderPath, (SkillDoFunc)&SKILLS_SrvDo148_DoomKnightMissile, (SkillDoFunc)&SKILLS_SrvDo149_NecromageMissile, (SkillDoFunc)&SKILLS_SrvDo150_Smite, (SkillDoFunc)&SKILLS_SrvDo151_CreateMissileAtTargetOffset, (SkillDoFunc)&SKILLS_SrvDo152_DiabLight
 }; // 0x007322B0
-#pragma comment(linker, "/alternatename:?gpfnSkillSrvDoFunctions@@3PAP6IHPAUD2GameStrc@@PAUD2UnitStrc@@HH@ZA=_gData_007322B0")

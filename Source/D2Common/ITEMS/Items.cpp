@@ -164,8 +164,6 @@ extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize); // 
 
 void* __fastcall FOG_AllocPool(D2PoolSystemStrc* pMemPool, int nSize, const char* szFile, int nLine, int n0); // 0x0040B430
 
-extern D2DataTablesStrc* sgptDataTables; // 0x00744304
-
 extern const unsigned int gdwBitMasks[32]; // 0x006CE268
 
 
@@ -213,8 +211,6 @@ int __stdcall DATATBLS_GetItemIdFromItemCode(unsigned int dwCode); // 0x00633680
 
 
 
-void __stdcall STATLIST_SetUnitStat(D2UnitStrc* pUnit, int nStat, int nValue, int nLayer); // 0x00627260
-
 
 int __fastcall ITEMS_GetRequiredLevel(D2UnitStrc* pItem, D2UnitStrc* pUnit); // 0x0062B5B0
 
@@ -237,8 +233,6 @@ extern "C" char* __cdecl strcpy(char* pDst, const char* pSrc);
 unsigned int __stdcall ITEMS_GetNormalCode(D2UnitStrc* pItem); // 0x006287D0
 
 D2ItemsTxt* __stdcall DATATBLS_GetItemRecordFromItemCode(unsigned int dwCode, int* pItemId); // 0x00633640
-
-void __stdcall STATLIST_SetStatIfListIsValid(D2StatListStrc* pStatList, int nStatId, int nValue, int nLayer); // 0x00627150
 
 
 int __stdcall STATLIST_GetUnitBaseStat(D2UnitStrc* pUnit, int nStatId, unsigned short nLayer); // 0x006253B0
@@ -1070,8 +1064,6 @@ inline D2SkillsTxt* DATATBLS_GetSkillsTxtRecord(int nSkillId)
 
     return 0;
 }
-
-extern "C" D2StatesTxt* __fastcall GAME_GetStatesTxtRecord(int nStateId); // 0x00452040
 
 extern "C" D2MonLvlTxt* __fastcall MISSILES_GetMonLvlTxtRecord(int nLevel); // 0x005A0000
 
@@ -8164,7 +8156,4 @@ int __fastcall ITEMS_GetRequiredLevel(D2UnitStrc* pItem, D2UnitStrc* pPlayer)
     return nRequiredLevel > 0 ? nRequiredLevel : 0;
 }
 
-extern "C" const int gData_006E90B8[5]; // 0x006E90B8
-
-extern "C" const int gData_006E90B8[5] = { 165, 166, 167, 168, 169 }; // 0x006E90B8
-#pragma comment(linker, "/alternatename:?gnItemSetStatesBySetIndex@@3PAHA=_gData_006E90B8")
+extern const int gnItemSetStatesBySetIndex[5] = { 165, 166, 167, 168, 169 }; // 0x006E90B8

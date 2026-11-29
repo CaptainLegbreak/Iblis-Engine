@@ -97,7 +97,7 @@ struct D2PlayerModeChartStrc
     PLRMODESTARTID pfnStartID;
 };
 
-extern D2PlayerModeChartStrc gaPlayerModeChart[]; // 0x006E1740
+extern const D2PlayerModeChartStrc gaPlayerModeChart[]; // 0x006E1740
 
 
 extern D2DataTablesStrc* sgptDataTables; // 0x00744304
@@ -2116,11 +2116,9 @@ extern "C" void __cdecl PLRMODE_StartXY_WalkRunKnockback(); // 0x0057F1F0
 int __fastcall PLRMODE_ModeCheck_Death(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nSkillId, int nSkillLevel); // 0x0057F070
 int __fastcall PLRMODE_UpdateMovement(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nEventCustomId, int nEventCustomParam); // 0x00580C20
 
-extern "C" const D2PlayerModeChartStrc gData_006E1740[20]; // 0x006E1740
-
 extern const EventCallbackFunction gpfnPlayerEventCallbacks[15] = { (EventCallbackFunction)&PLRMODE_EventModeUpdate, (EventCallbackFunction)&PLRMODE_EndAnimation, 0, (EventCallbackFunction)&D2GAME_EVENTS_StatRegen, 0, (EventCallbackFunction)&SKILLS_EventCallback_ActiveState, (EventCallbackFunction)&PLRMODE_EventFreeHoverText, 0, (EventCallbackFunction)&SKILLS_EventCallback_PeriodicSkillAura, (EventCallbackFunction)&SKILLS_EventCallback_ItemAura, 0, (EventCallbackFunction)&PLRMODE_EventSynchronizePartyAndPets, (EventCallbackFunction)&MONSTERMODE_EventUpdateStatListExpirations, (EventCallbackFunction)&PlayerTradeUpdate }; // 0x006E1810
 
-extern "C" const D2PlayerModeChartStrc gData_006E1740[20] = {
+extern const D2PlayerModeChartStrc gaPlayerModeChart[20] = {
     { 0, (void (__fastcall *)(D2GameStrc *, D2UnitStrc *, int, D2UnitStrc *))&PLRMODE_StartID_Death },
     { (void (__fastcall *)(D2GameStrc *, D2UnitStrc *, int, int, int))&PLRMODE_StartXY_Neutral },
     { (void (__fastcall *)(D2GameStrc *, D2UnitStrc *, int, int, int))&PLRMODE_StartXY_WalkRunKnockback, (void (__fastcall *)(D2GameStrc *, D2UnitStrc *, int, D2UnitStrc *))&PLRMODE_StartID_WalkRunKnockback },
@@ -2142,7 +2140,6 @@ extern "C" const D2PlayerModeChartStrc gData_006E1740[20] = {
     { (void (__fastcall *)(D2GameStrc *, D2UnitStrc *, int, int, int))&PLRMODE_StartXY_AttackCastThrowKickSpecialSequence, (void (__fastcall *)(D2GameStrc *, D2UnitStrc *, int, D2UnitStrc *))&PLRMODE_StartID_AttackCastThrowKickSpecialSequence },
     { (void (__fastcall *)(D2GameStrc *, D2UnitStrc *, int, int, int))&PLRMODE_StartXY_WalkRunKnockback, (void (__fastcall *)(D2GameStrc *, D2UnitStrc *, int, D2UnitStrc *))&PLRMODE_StartID_WalkRunKnockback }
 }; // 0x006E1740
-#pragma comment(linker, "/alternatename:?gaPlayerModeChart@@3PAUD2PlayerModeChartStrc@@A=_gData_006E1740")
 
 extern D2ModeCheckFn gpfnModeChecks[40] = {
     (D2ModeCheckFn)&PLRMODE_ModeCheck_Death, (D2ModeCheckFn)&PLRMODE_ModeCheck_Neutral, (D2ModeCheckFn)&PLRMODE_UpdateMovement, (D2ModeCheckFn)&PLRMODE_UpdateMovement, (D2ModeCheckFn)&PLRMODE_ModeCheck_GetHit, (D2ModeCheckFn)&PLRMODE_ModeCheck_Neutral, (D2ModeCheckFn)&PLRMODE_UpdateMovement, (D2ModeCheckFn)&PLRMODE_UpdateSkill, (D2ModeCheckFn)&PLRMODE_UpdateSkill, (D2ModeCheckFn)&PLRMODE_ModeCheck_GetHit, (D2ModeCheckFn)&PLRMODE_UpdateSkill, (D2ModeCheckFn)&PLRMODE_UpdateSkill, (D2ModeCheckFn)&PLRMODE_UpdateSkill, (D2ModeCheckFn)&PLRMODE_UpdateSkill, (D2ModeCheckFn)&PLRMODE_UpdateSkill, (D2ModeCheckFn)&PLRMODE_UpdateSkill,

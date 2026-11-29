@@ -205,7 +205,7 @@ int __stdcall MISSILE_GetTargetX(D2UnitStrc* pMissile); // 0x0064A730
 
 unsigned int __stdcall sub_00620510(D2UnitStrc*); // 0x00620510
 
-extern int gnUnitDistanceTable[64]; // 0x006EB180
+extern const int gnUnitDistanceTable[64]; // 0x006EB180
 
 
 void __fastcall PLAYER_SetPlayerMode(int nMode, D2UnitStrc* pUnit, int nArg1, int nArg2); // 0x00460780
@@ -1642,17 +1642,14 @@ void __fastcall DRLGOUTPLACE_SetOutGridLinkFlags(D2DrlgLevelStrc* pLevel)
     while (pVertex != pOutdoors->pVertex);
 }
 
-extern "C" const int gData_006EB180[64]; // 0x006EB180
-
 extern const int gnFirstLevelIdByAct[6] = { 1, 40, 75, 103, 109, 1024 }; // 0x006EB2F0
 
-extern "C" const int gData_006EB180[64] = {
+extern const int gnUnitDistanceTable[64] = {
     -1, -1, -1, 0, 2, 4, 6, 8, -1, -1, 0, 1, 2, 4, 6, 8,
     -1, 0, 0, 2, 3, 5, 7, 8, 0, 1, 2, 2, 4, 5, 7, 8,
     2, 2, 3, 4, 5, 6, 7, 9, 4, 4, 5, 5, 6, 7, 8, 9,
     6, 6, 7, 7, 7, 8, 10, 10, 8, 8, 8, 8, 9, 9, 10, 11
 }; // 0x006EB180
-#pragma comment(linker, "/alternatename:?gnUnitDistanceTable@@3PAHA=_gData_006EB180")
 
 extern const int gnTileTypeMappingTable[26] = {
     0, 1, 2, 1, 2, 3, 3, 5, 5, 6, 6, 7, 7, 8, 9, 10,

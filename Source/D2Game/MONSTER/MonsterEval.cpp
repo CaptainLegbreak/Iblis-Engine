@@ -114,7 +114,7 @@ typedef void(__fastcall* PartyCommandFunc)(D2GameStrc* pGame, D2UnitStrc* pPlaye
 typedef int(__stdcall* FARPROC)();
 
 
-extern PartyCommandFunc gpfnPartyCommands[10]; // 0x006E2218
+extern const PartyCommandFunc gpfnPartyCommands[10]; // 0x006E2218
 
 
 
