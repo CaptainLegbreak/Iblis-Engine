@@ -97,7 +97,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-28 21:12 PT: **PR #39, 6b sync, now to Codex 993d0cd (#526)** (first #525). 520/520 compile, 62 warnings; 598 unresolved (606 on #524), **306 defined twice (385): Codex #526 merged 77 duplicate definitions**, 2,002 aliases, 106 interface refusals (1 new on #525 for lane 12: ErrorManager.cpp `STRTABLE_GetLanguage` 0x00525150, __stdcall vs __cdecl).
+- 2026-11-28 21:54 PT: **PR #40, 6b sync to Codex 41fb243 (#527).** 520/520 compile, 62 warnings; 590 unresolved (598), 306 defined twice, 1,993 aliases, 106 interface refusals (unchanged). #39 merged.
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
@@ -316,6 +316,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Status
 
+- 2026-11-28 21:54 PT: check-in. #39 merged. Ready: #40. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 21:12 PT: check-in. #39 brought up to #526. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3; Codex is now merging the copies itself: 385 -> 306).
 - 2026-11-28 20:30 PT: check-in. #38 merged. Ready: #39. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 19:48 PT: check-in. Ready: #38. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
