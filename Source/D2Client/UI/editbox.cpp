@@ -57,13 +57,13 @@ public:
     virtual int OnKeyRight(SMSGHANDLER_PARAMS* pMsg);
     virtual int OnKeyLeft(SMSGHANDLER_PARAMS* pMsg);
     virtual int GetValue();
-    virtual void sub_004BB5B0_Slot12(char* szBuffer);
+    virtual void GetText(char* szBuffer);
     virtual void Slot13();
-    virtual void sub_004BB530_Slot14(const char* szText);
-    virtual void sub_004BB4D0_Slot15(int nValue);
-    virtual void sub_004BB990_SetUnk18(int nValue);
-    virtual void sub_004BB9A0_SetUnk24(int nValue);
-    virtual void sub_004BB200_SetUnk20(int nValue);
+    virtual void SetText(const char* szText);
+    virtual void SetValue(int nValue);
+    virtual void SetTextWidth(int nValue);
+    virtual void SetAllowRepeat(int nValue);
+    virtual void SetNumeric(int nValue);
 
     void sub_004BB980_SetUnk04(int nValue);
 
@@ -109,12 +109,12 @@ public:
     virtual int OnKeyLeft(SMSGHANDLER_PARAMS* pMsg);
     virtual int GetValue();
     virtual void sub_004BBB30_Slot12(int nValue);
-    virtual void sub_004BBB50_Slot13(const char* szText);
-    virtual void sub_004BBB40_Slot14(int nValue);
-    virtual void sub_004BBB60_Slot15(char* szBuffer);
-    virtual void sub_004BBB80_Forward(int nArg);
-    virtual void sub_004BBB90_SetUnk24(int nValue);
-    virtual void sub_004BBBA0_SetUnk20(int nValue);
+    virtual void SetText(const char* szText);
+    virtual void SetValue(int nValue);
+    virtual void GetText(char* szBuffer);
+    virtual void SetTextWidth(int nArg);
+    virtual void SetAllowRepeat(int nValue);
+    virtual void SetNumeric(int nValue);
 
     void sub_004BBB70_SetUnk04(int nValue);
 
@@ -192,7 +192,7 @@ EditBoxImplementation::~EditBoxImplementation()
 }
 
 // 0x004BB200
-void EditBoxImplementation::sub_004BB200_SetUnk20(int nValue)
+void EditBoxImplementation::SetNumeric(int nValue)
 {
     bNumeric = nValue;
 }
@@ -307,7 +307,7 @@ void EditBoxImplementation::Draw()
 }
 
 // 0x004BB4D0
-void EditBoxImplementation::sub_004BB4D0_Slot15(int nValue)
+void EditBoxImplementation::SetValue(int nValue)
 {
     char szBuffer[0x14];
     sprintf(szBuffer, szIntFormat_006D57BC, nValue);
@@ -322,7 +322,7 @@ void EditBoxImplementation::sub_004BB4D0_Slot15(int nValue)
 }
 
 // 0x004BB530
-void EditBoxImplementation::sub_004BB530_Slot14(const char* szText)
+void EditBoxImplementation::SetText(const char* szText)
 {
     sub_00526F20_ToUnicode(pText, szText, nMaxLength);
     const int nLength = UNICODE_StrLen(pText);
@@ -348,7 +348,7 @@ int EditBoxImplementation::GetValue()
 }
 
 // 0x004BB5B0
-void EditBoxImplementation::sub_004BB5B0_Slot12(char* szBuffer)
+void EditBoxImplementation::GetText(char* szBuffer)
 {
     UNICODE_ToUtf8(szBuffer, pText, nMaxLength);
 }
@@ -558,13 +558,13 @@ inline void EditBoxImplementation::sub_004BB980_SetUnk04(int nValue)
 }
 
 // 0x004BB990
-void EditBoxImplementation::sub_004BB990_SetUnk18(int nValue)
+void EditBoxImplementation::SetTextWidth(int nValue)
 {
     nTextWidth = nValue;
 }
 
 // 0x004BB9A0
-void EditBoxImplementation::sub_004BB9A0_SetUnk24(int nValue)
+void EditBoxImplementation::SetAllowRepeat(int nValue)
 {
     bAllowRepeat = nValue;
 }
@@ -663,21 +663,21 @@ void EditBoxWrapper::sub_004BBB30_Slot12(int nValue)
 }
 
 // 0x004BBB40
-void EditBoxWrapper::sub_004BBB40_Slot14(int nValue)
+void EditBoxWrapper::SetValue(int nValue)
 {
-    pImpl->sub_004BB4D0_Slot15(nValue);
+    pImpl->SetValue(nValue);
 }
 
 // 0x004BBB50
-void EditBoxWrapper::sub_004BBB50_Slot13(const char* szText)
+void EditBoxWrapper::SetText(const char* szText)
 {
-    pImpl->sub_004BB530_Slot14(szText);
+    pImpl->SetText(szText);
 }
 
 // 0x004BBB60
-void EditBoxWrapper::sub_004BBB60_Slot15(char* szBuffer)
+void EditBoxWrapper::GetText(char* szBuffer)
 {
-    pImpl->sub_004BB5B0_Slot12(szBuffer);
+    pImpl->GetText(szBuffer);
 }
 
 // 0x004BBB70
@@ -687,15 +687,15 @@ void EditBoxWrapper::sub_004BBB70_SetUnk04(int nValue)
 }
 
 // 0x004BBB90
-void EditBoxWrapper::sub_004BBB90_SetUnk24(int nValue)
+void EditBoxWrapper::SetAllowRepeat(int nValue)
 {
-    pImpl->sub_004BB9A0_SetUnk24(nValue);
+    pImpl->SetAllowRepeat(nValue);
 }
 
 // 0x004BBBA0
-void EditBoxWrapper::sub_004BBBA0_SetUnk20(int nValue)
+void EditBoxWrapper::SetNumeric(int nValue)
 {
-    pImpl->sub_004BB200_SetUnk20(nValue);
+    pImpl->SetNumeric(nValue);
 }
 
 // 0x004BBBB0
@@ -776,9 +776,9 @@ int EditBoxImplementation::OnMouseWheel(SMSGHANDLER_PARAMS* pMsg)
 
 
 // 0x004BBB80
-void EditBoxWrapper::sub_004BBB80_Forward(int nArg)
+void EditBoxWrapper::SetTextWidth(int nArg)
 {
-    pImpl->sub_004BB990_SetUnk18(nArg);
+    pImpl->SetTextWidth(nArg);
 }
 
 

@@ -23,7 +23,6 @@
 
 struct D2ActiveRoomStrc;
 
-struct D2UnkCallRecordStrc;
 
 struct D2MonsterRegionStrc;
 

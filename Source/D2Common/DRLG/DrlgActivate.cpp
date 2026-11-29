@@ -17,7 +17,6 @@
 #include "D2Structs.h"
 
 #include "D2DrlgRooms.h"
-#include "D2CommonLevelNode.h"
 #include "FogApi.h"
 #include "D2LanguageNames.h"
 
@@ -255,44 +254,42 @@ static inline bool RoomExHasRefCount(D2DrlgRoomStrc* pDrlgRoom, int nMaxStatus)
     return false;
 }
 
-typedef void (__fastcall* LEVELNODEFN)(D2CommonLevelNodeStrc* pNode);
-extern LEVELNODEFN gpfnRoomExSetStatus[]; // 0x00744384
 typedef void (__fastcall* ROOMEXSTATUSFN)(D2DrlgRoomStrc* pDrlgRoom);
-void __fastcall DRLGROOM_InitNearRooms(void* pContext, D2CommonLevelNodeStrc* pNode); // 0x0066C370
-static inline int sub_F45_IsFirstAtLevel(D2CommonLevelNodeStrc* pNode, int nLevel)
+extern ROOMEXSTATUSFN gpfnRoomExSetStatus[]; // 0x00744384
+static inline int sub_F45_IsFirstAtLevel(D2DrlgRoomStrc* pDrlgRoom, int nLevel)
 {
     for (int i = 0; i <= nLevel; ++i)
     {
-        if (pNode->wLevelCounts[i])
+        if (pDrlgRoom->wRoomsInList[i])
             return 0;
     }
     return 1;
 }
-static inline void sub_F45_VisitChild(D2CommonLevelNodeStrc* pChild, int nLevel)
+static inline void sub_F45_VisitChild(D2DrlgRoomStrc* pNear, int nLevel)
 {
-    if (pChild->nMaxLevel >= nLevel && sub_F45_IsFirstAtLevel(pChild, nLevel))
-        gpfnRoomExSetStatus[nLevel](pChild);
-    ++pChild->wLevelCounts[nLevel];
+    if (pNear->fRoomStatus >= nLevel && sub_F45_IsFirstAtLevel(pNear, nLevel))
+        gpfnRoomExSetStatus[nLevel](pNear);
+    ++pNear->wRoomsInList[nLevel];
 }
 
 // 0x0061B390
-void __fastcall DRLGACTIVATE_RoomExPropagateSetStatus(void* pContext, D2CommonLevelNodeStrc* pNode, unsigned char nLevel)
+void __fastcall DRLGACTIVATE_RoomExPropagateSetStatus(D2PoolSystemStrc* pMemPool, D2DrlgRoomStrc* pDrlgRoom, unsigned char nStatus)
 {
-    if (!pNode->nChildren)
-        DRLGROOM_InitNearRooms(pContext, pNode);
-    if (nLevel < 3)
+    if (!pDrlgRoom->nRoomsNear)
+        DRLGROOM_InitNearRooms(pMemPool, pDrlgRoom);
+    if (nStatus < 3)
     {
-        for (int i = 0; i < pNode->nChildren; ++i)
+        for (int i = 0; i < pDrlgRoom->nRoomsNear; ++i)
         {
-            D2CommonLevelNodeStrc* pChild = pNode->ppChildren[i];
-            DRLGACTIVATE_RoomExPropagateSetStatus(pContext, pChild, nLevel + 1);
-            sub_F45_VisitChild(pChild, nLevel);
+            D2DrlgRoomStrc* pNear = pDrlgRoom->ppRoomsNear[i];
+            DRLGACTIVATE_RoomExPropagateSetStatus(pMemPool, pNear, nStatus + 1);
+            sub_F45_VisitChild(pNear, nStatus);
         }
     }
     else
     {
-        for (int i = 0; i < pNode->nChildren; ++i)
-            sub_F45_VisitChild(pNode->ppChildren[i], nLevel);
+        for (int i = 0; i < pDrlgRoom->nRoomsNear; ++i)
+            sub_F45_VisitChild(pDrlgRoom->ppRoomsNear[i], nStatus);
     }
 }
 
@@ -694,7 +691,7 @@ void __stdcall sub_K14_EmitSetColorForId(D2ColorRecordStrc* pRecord, int nId)
     DRLGACTIVATE_ApplyArreatSummitLightColor(pRecord, nId);
 }
 
-extern LEVELNODEFN gpfnRoomExSetStatus[4] = { (LEVELNODEFN)&DRLGACTIVATE_RoomExSetStatus_ClientInRoom, (LEVELNODEFN)&DRLGACTIVATE_RoomExSetStatus_ClientInSight, (LEVELNODEFN)&DRLGACTIVATE_RoomExSetStatus_ClientOutOfSight, (LEVELNODEFN)&DRLGACTIVATE_RoomExSetStatus_Untile }; // 0x00744384
+extern ROOMEXSTATUSFN gpfnRoomExSetStatus[4] = { (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExSetStatus_ClientInRoom, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExSetStatus_ClientInSight, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExSetStatus_ClientOutOfSight, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExSetStatus_Untile }; // 0x00744384
 
 extern ROOMEXSTATUSFN gRoomExUnsetStatus[4] = { (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExStatusUnset_ClientInRoom, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExStatusUnset_ClientInSight, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExStatusUnset_ClientOutOfSight, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExStatusUnset_Untile }; // 0x00744394
 #include "D2CommonApi.h"

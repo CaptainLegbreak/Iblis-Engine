@@ -32,30 +32,7 @@ extern "C" __declspec(noreturn) void __cdecl exit(int nCode); // 0x00681E09
 
 void __cdecl SOUNDINST_ShutdownSound(); // 0x004DFA60
 
-#pragma pack(push, 1)
-
-struct D2SlotObjectStrc
-{
-    char unk0x00[0x04];
-    int nSoundId; // 0x04
-    char unk0x08[0x04];
-    D2SoundPosStrc tPos; // 0x0C
-    char unk0x18[0x04];
-    int nVolume; // 0x1C
-    float fAttenuation; // 0x20
-    int nField0x24; // 0x24
-    char unk0x28[0x04];
-    int nField0x2C; // 0x2C
-    int nField0x30; // 0x30
-    unsigned int nKey; // 0x34
-    unsigned char nFlags; // 0x38
-    char unk0x39[0x03];
-    unsigned char nPriority; // 0x3C
-    int nField0x3D; // 0x3D
-    unsigned int f_41; // 0x41
-};
-
-#pragma pack(pop)
+#include "D2ClientSoundInst.h"
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile* pAddend); // 0x006CC208
 
@@ -76,7 +53,7 @@ extern D2NpcSoundStrc gaNpcSounds[];                                            
 
 
 
-int __fastcall SOUNDINST_CompareSounds(D2SlotObjectStrc* pA, D2SlotObjectStrc* pB, int bCompareFloat, int bCompareValue); // 0x004B9DA0
+int __fastcall SOUNDINST_CompareSounds(D2ClientSoundStrc* pA, D2ClientSoundStrc* pB, int bCompareFloat, int bCompareValue); // 0x004B9DA0
 
 void __fastcall SOUNDINST_UpdateSoundSlot(D2SlotStrc* pSlot); // 0x004DFC20
 
@@ -100,8 +77,8 @@ void __fastcall SOUNDINST_ReleaseSlotObject(D2SlotStrc* pSlot)
 {
     if (pSlot->pObject)
     {
-        pSlot->pObject->nField0x30 = 2;
-        pSlot->pObject->nField0x2C = 0;
+        pSlot->pObject->nType = 2;
+        pSlot->pObject->pStream = 0;
         pSlot->pObject = 0;
     }
 }
@@ -113,7 +90,7 @@ inline void __fastcall SOUNDINST_StopSlot(D2SlotStrc* pSlot)
     {
         if (pSlot->pObject)
         {
-            pSlot->pObject->f_41 = D2SOUNDSMP_GetStreamPosition(pSlot->pSound);
+            pSlot->pObject->nRestart = D2SOUNDSMP_GetStreamPosition(pSlot->pSound);
         }
 
         D2SOUNDSMP_StopSound(pSlot->pSound);
@@ -121,8 +98,8 @@ inline void __fastcall SOUNDINST_StopSlot(D2SlotStrc* pSlot)
 
     if (pSlot->pObject)
     {
-        pSlot->pObject->nField0x30 = 2;
-        pSlot->pObject->nField0x2C = 0;
+        pSlot->pObject->nType = 2;
+        pSlot->pObject->pStream = 0;
         pSlot->pObject = 0;
     }
 }
@@ -171,8 +148,8 @@ void __cdecl SOUNDINST_ReleaseFinishedSlots()
 
             if (pSlot->pObject)
             {
-                pSlot->pObject->nField0x30 = 2;
-                pSlot->pObject->nField0x2C = 0;
+                pSlot->pObject->nType = 2;
+                pSlot->pObject->pStream = 0;
                 pSlot->pObject = 0;
             }
         }
@@ -263,7 +240,7 @@ D2SlotStrc* __fastcall SoundChannelFind(int nOwner)
         D2SlotStrc* pSlot = &gaSlots[i];
         if (D2SOUNDSMP_GetSoundPlayingFlag(pSlot->pSound) && pSlot->pObject && pSlot->pObject->nSoundId == nOwner)
         {
-            if (!pBest || pSlot->pObject->nKey < pBest->pObject->nKey)
+            if (!pBest || pSlot->pObject->dwStartTick < pBest->pObject->dwStartTick)
             {
                 pBest = pSlot;
             }
@@ -332,7 +309,7 @@ static int SOUNDINST_InitSoundChannels(int nMode)
 }
 
 // 0x004DFB50
-static D2SlotStrc* __stdcall SOUNDINST_GetFreeSlot(D2SlotObjectStrc* pObject, int nType)
+static D2SlotStrc* __stdcall SOUNDINST_GetFreeSlot(D2ClientSoundStrc* pObject, int nType)
 {
     for (int i = 0; i < 16; ++i)
     {
@@ -354,13 +331,13 @@ static D2SlotStrc* __stdcall SOUNDINST_GetFreeSlot(D2SlotObjectStrc* pObject, in
     if (pBest->pSound)
     {
         if (pBest->pObject)
-            pBest->pObject->f_41 = D2SOUNDSMP_GetStreamPosition(pBest->pSound);
+            pBest->pObject->nRestart = D2SOUNDSMP_GetStreamPosition(pBest->pSound);
         D2SOUNDSMP_StopSound(pBest->pSound);
     }
     if (pBest->pObject)
     {
-        pBest->pObject->nField0x30 = 2;
-        pBest->pObject->nField0x2C = 0;
+        pBest->pObject->nType = 2;
+        pBest->pObject->pStream = 0;
         pBest->pObject = 0;
     }
     return pBest;
@@ -375,9 +352,9 @@ void __fastcall SOUNDINST_UpdateSoundSlot(D2SlotStrc* pSlot)
         exit(-1);
     }
 
-    D2SlotObjectStrc* const pObject = pSlot->pObject;
+    D2ClientSoundStrc* const pObject = pSlot->pObject;
 
-    const D2SoundPosStrc* pPos = &pObject->tPos;
+    const D2SoundPosStrc* pPos = &pObject->vPos;
     D2SoundsTxt* pRecord = SOUNDHDR_GetSoundRecord(pObject->nSoundId);
     float fMin = SOUNDHDR_GetFalloffVolume(pObject->nSoundId);
     float fMax = SOUNDHDR_GetFalloffRange(pObject->nSoundId);
@@ -410,7 +387,7 @@ void __fastcall SOUNDINST_UpdateSoundSlot(D2SlotStrc* pSlot)
         }
     }
 
-    if (nVolume == pSlot->nVolume && pObject->fAttenuation == pSlot->fAttenuation && !memcmp(pPos, &pSlot->tPos, sizeof(D2SoundPosStrc)))
+    if (nVolume == pSlot->nVolume && pObject->fPan == pSlot->fAttenuation && !memcmp(pPos, &pSlot->tPos, sizeof(D2SoundPosStrc)))
         return;
 
     int nFinal = nVolume;
@@ -439,11 +416,11 @@ void __fastcall SOUNDINST_UpdateSoundSlot(D2SlotStrc* pSlot)
     if (pSlot->nType & 2)
         D2SOUNDSMP_SetSoundPosition(pSlot->pSound, fX, fY, fZ);
 
-    D2SOUNDSMP_SetSoundAttenuation(pSlot->pSound, pObject->fAttenuation);
+    D2SOUNDSMP_SetSoundAttenuation(pSlot->pSound, pObject->fPan);
     D2SOUNDSMP_SetSoundVolume(pSlot->pSound, nFinal);
     pSlot->tPos = *pPos;
     pSlot->nVolume = nVolume;
-    pSlot->fAttenuation = pObject->fAttenuation;
+    pSlot->fAttenuation = pObject->fPan;
 }
 
 // 0x004E0000
@@ -524,13 +501,13 @@ int __cdecl SOUNDINST_ToggleSoundMode12()
 }
 
 // 0x004E01B0
-D2SlotStrc* __fastcall SOUNDINST_PlaySlotSound(D2SlotObjectStrc* pObject)
+D2SlotStrc* __fastcall SOUNDINST_PlaySlotSound(D2ClientSoundStrc* pObject)
 {
     D2SoundsTxt* pFirst = SOUNDHDR_GetSoundRecord(pObject->nSoundId);
-    if (!(pObject->nFlags & 1))
+    if (!(pObject->nArg3 & 1))
         pObject->nSoundId = SOUNDHDR_PickVariant(pObject->nSoundId);
     D2SlotStrc* pOld = SoundChannelFind(pObject->nSoundId);
-    if (pOld && !pOld->pObject->nField0x3D && pObject->nKey - pOld->pObject->nKey < 2 && pOld->pObject->nPriority >= pObject->nPriority)
+    if (pOld && !pOld->pObject->bLocked && pObject->dwStartTick - pOld->pObject->dwStartTick < 2 && pOld->pObject->nPriority >= pObject->nPriority)
         return 0;
     D2SoundsTxt* pRecord = SOUNDHDR_GetSoundRecord(pObject->nSoundId);
     pFirst->anRecent[1] = pFirst->anRecent[0];
@@ -584,7 +561,7 @@ D2SlotStrc* __fastcall SOUNDINST_PlaySlotSound(D2SlotObjectStrc* pObject)
     {
         char szPath[0x50];
         SOUNDHDR_GetSoundPath(pObject->nSoundId, szPath);
-        bOk = D2SOUNDSMP_StartSoundStream(pSlot->pSound, szPath, pObject->nField0x24, pRecord->nLoop);
+        bOk = D2SOUNDSMP_StartSoundStream(pSlot->pSound, szPath, pObject->nArg4, pRecord->nLoop);
     }
     if (!bOk)
     {
