@@ -97,7 +97,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-29 07:12 PT: **PR #48, 6b sync to Codex e2d5a69 (#541).** 514/514 compile, **57 warnings**; **507 unresolved (508), 220 defined twice**, 1,523 aliases, **90 interface refusals (91)**: Bnclient `sub_00528480_HashThreeBlocks` fixed, none new. Note for Codex: gen/data's MainMenus.inc `gData_00708D10` predates ac9407d6c's renames (stale generated copy, source is right). #47 merged.
+- 2026-11-29 07:51 PT: **PR #49, 6b sync to Codex a75d7c1 (#542).** 513/513 compile, **57 warnings**; **507 unresolved, 219 defined twice (220)**, 1,513 aliases, 91 interface refusals (90; the extra one is a split: `D2Win_10142_CompUnitDestroy` 0x005041B0, declared int / defined void, now two decorated names in D2Multi ComCallback.cpp and ChatDlg.cpp). Codex 84a6dd14b's /Ob1 lists carried into cmake/Sources.cmake (64 files). gen/data is stale for 3 records (MainMenus, ddCore, gdiCore: renames only, checked by address). #48 merged.
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
@@ -446,3 +446,4 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 - 2026-11-29: #538 sync up as PR #46. New refusal for lane 12: D2Client GAME/Record.cpp declares FAULT_ExchangeRecordHandler (0x005173D3) __stdcall, definition is __fastcall. R2 still waits on d2exp.mpq; R3 duplicate-copies proposal still open.
 - 2026-11-29 06:34 PT: #539 sync up as PR #47. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
 - 2026-11-29 07:12 PT: #541 sync up as PR #48. R2 waits on d2exp.mpq (uploads still hold only d2data, d2sfx, Patch_D2); R3 duplicate-copies proposal still unanswered.
+- 2026-11-29 07:51 PT: #542 sync up as PR #49. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
