@@ -1633,14 +1633,14 @@ void __fastcall GAME_ActivateRoom(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom)
     {
         GAME_PopulateRoom(pGame, pRoom);
         pRoom->dwFlags |= 1;
-        D2Common_10075(pRoom, 1);
+        DUNGEON_SetRoomUnitsActive(pRoom, 1);
     }
     else
     {
-        if (!D2Common_10074(pRoom))
+        if (!DUNGEON_AreRoomUnitsActive(pRoom))
         {
             SUNITINACTIVE_RestoreInactiveUnits(pGame, pRoom);
-            D2Common_10075(pRoom, 1);
+            DUNGEON_SetRoomUnitsActive(pRoom, 1);
         }
     }
 }
@@ -1677,12 +1677,12 @@ static void GAME_UpdatePendingRooms(D2GameStrc* pGame)
                     OBJECTS_PopulationHandler(pGame, pRoom);
                     D2GAME_PopulateRoom(pGame, pRoom);
                     pRoom->dwFlags |= 1;
-                    D2Common_10075(pRoom, 1);
+                    DUNGEON_SetRoomUnitsActive(pRoom, 1);
                 }
-                else if (!D2Common_10074(pRoom))
+                else if (!DUNGEON_AreRoomUnitsActive(pRoom))
                 {
                     SUNITINACTIVE_RestoreInactiveUnits(pGame, pRoom);
-                    D2Common_10075(pRoom, 1);
+                    DUNGEON_SetRoomUnitsActive(pRoom, 1);
                 }
             }
 
@@ -1839,7 +1839,7 @@ static void GAME_UpdateAllClients(D2GameStrc* pGame)
         {
             CLIENTS_SynchronizePlayer(pGame, pClient);
 
-            if (D2Common_10073(pClient->hRoom) && CLIENTS_GetPlayerFromClient(pClient, 0))
+            if (DUNGEON_AreNearRoomsPopulated(pClient->hRoom) && CLIENTS_GetPlayerFromClient(pClient, 0))
             {
                 GAME_LogMessage(6, "[JOIN 6] %d clientid, sUpdateClients: SCMD_STARTACT - Player(%s)", pClient->dwClientId, pClient->szName);
                 D2GAME_PACKETS_SendHeaderOnlyPacket(pClient, 4);
@@ -1893,7 +1893,7 @@ static void GAME_UpdateAllClients(D2GameStrc* pGame)
         {
             CLIENTS_SynchronizePlayer(pGame, pClient);
 
-            if (D2Common_10073(pClient->hRoom))
+            if (DUNGEON_AreNearRoomsPopulated(pClient->hRoom))
             {
                 D2GAME_PACKETS_SendHeaderOnlyPacket(pClient, 4);
                 CLIENTS_SetClientState(pClient, 4);
@@ -3235,7 +3235,7 @@ int __cdecl GAME_GetExpansionClientsCount()
 // 0x0052DB90
 int __cdecl GAME_GetFrameRate()
 {
-    return gdwGlobal_00731010;
+    return gnFrameRate;
 }
 
 // 0x0052DBA0

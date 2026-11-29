@@ -1181,9 +1181,9 @@ void __fastcall DRLGOUTPLACE_SetAct1OutdoorFlags(D2DrlgLevelStrc* pLevel, int nI
 }
 
 extern "C" void __cdecl sub_006760F0(); // 0x006760F0
-extern "C" void __cdecl DRLGOUTROOM_LinkLevelsByLevelCoords(); // 0x0067D830
-extern "C" void __cdecl DRLGOUTROOM_LinkLevelsByLevelDef(); // 0x0067D8E0
-extern "C" void __cdecl DRLGOUTROOM_LinkLevelsByOffsetCoords(); // 0x0067D980
+int __fastcall DRLGOUTROOM_LinkLevelsByLevelCoords(D2DrlgLevelLinkDataStrc*); // 0x0067D830
+int __fastcall DRLGOUTROOM_LinkLevelsByLevelDef(D2DrlgLevelLinkDataStrc*); // 0x0067D8E0
+int __fastcall DRLGOUTROOM_LinkLevelsByOffsetCoords(D2DrlgLevelLinkDataStrc*); // 0x0067D980
 extern "C" void __cdecl sub_00676AE0(); // 0x00676AE0
 
 #pragma pack(push, 1)
