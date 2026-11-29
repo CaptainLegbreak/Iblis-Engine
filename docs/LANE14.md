@@ -97,7 +97,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-28 19:48 PT: **PR #38, 6b sync to Codex 55fa5e4 (#524).** 523/523 compile, 62 warnings; 606 unresolved (652), 385 defined twice, 2,088 aliases, 107 interface refusals (110). 1,649 records from Game.exe (1,735): more of Codex's data is source now.
+- 2026-11-28 20:30 PT: **PR #39, 6b sync to Codex 63253c2 (#525).** 520/520 compile, 62 warnings; 604 unresolved (606), 383 defined twice (385), 2,065 aliases, 106 interface refusals (107; 1 new for lane 12: ErrorManager.cpp `STRTABLE_GetLanguage` 0x00525150, __stdcall vs __cdecl). #38 merged.
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
@@ -316,6 +316,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Status
 
+- 2026-11-28 20:30 PT: check-in. #38 merged. Ready: #39. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 19:48 PT: check-in. Ready: #38. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 19:06 PT: check-in. No change: engine at Codex #523, nothing Ready. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 18:51 PT: check-in. #37 merged (engine at Codex #523: 652 unresolved, 385 defined twice, 110 interface refusals). Nothing Ready. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
