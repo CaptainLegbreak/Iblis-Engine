@@ -4690,7 +4690,7 @@ static void CHATDLG_ShowGameInfo(int nIndex)
     }
 }
 
-int __stdcall sub_004450D0_OnGameListEvent(SMSGHANDLER_PARAMS* pMsg)
+static int __stdcall sub_004450D0_OnGameListEvent(SMSGHANDLER_PARAMS* pMsg)
 {
     const int nSelection = sub_004FB990_GetSelection(gpGameList);
     sub_004FB6A0_ClearText(gpGameInfoText);

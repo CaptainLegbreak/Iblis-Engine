@@ -86,15 +86,15 @@ extern D2WinControlStrc* gpLevelDiffCheck; // 0x00798C40
 
 extern D2WinControlStrc* gpLevelDiffBoxImage; // 0x00798C44
 
-D2WinControlStrc* gpControl_00798CB0; // 0x00798CB0
+extern D2WinControlStrc* gpControl_00798CB0; // 0x00798CB0
 
-D2WinControlStrc* gpControl_00798CB4; // 0x00798CB4
+extern D2WinControlStrc* gpControl_00798CB4; // 0x00798CB4
 
-D2WinControlStrc* gpControl_00798CB8; // 0x00798CB8
+extern D2WinControlStrc* gpControl_00798CB8; // 0x00798CB8
 
-D2WinControlStrc* gpHelpBckgImage; // 0x00798CBC
+extern D2WinControlStrc* gpHelpBckgImage; // 0x00798CBC
 
-int gfGameListControlsCreated; // 0x00798CC0
+extern int gfGameListControlsCreated; // 0x00798CC0
 
 extern "C" const unsigned char gData_006FFC46[18] = { // 0x006FFC46
     0x00, 0x00, 0x25, 0x2A, 0x73, 0x00, 0x20, 0x25, 0x73, 0x2B, 0x25, 0x6C, 0x6C, 0x75, 0x00, 0x00,

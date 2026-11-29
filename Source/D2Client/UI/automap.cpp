@@ -4024,7 +4024,7 @@ void __cdecl AUTOMAP_DrawAutomapUnits()
 
 struct D2StoredUnitRecordStrc;
 
-void __fastcall ITEM_GetAdjacentPosition(D2UnitStrc* pUnit, int* pX, int* pY)
+static void __fastcall ITEM_GetAdjacentPosition(D2UnitStrc* pUnit, int* pX, int* pY)
 {
     const int nDirection = UNITS_GetDirection(pUnit) >> 3;
     int aOffsetX[8] = { 0, -1, -2, -1, 0, 1, 2, 1 };

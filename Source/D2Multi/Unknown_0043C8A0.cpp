@@ -44,7 +44,7 @@ extern const char gtCharSaveId[]; // 0x0070CCC8
 
 unsigned int __stdcall FOG_ComputeChecksum(const unsigned char* pData, unsigned int nSize); // 0x00411130
 extern "C" const char gszSaveFormat_006D4230[]; // 0x006D4230
-D2CharSaveHeaderStrc gtCharSaveHeader; // 0x0077AC10
+extern D2CharSaveHeaderStrc gtCharSaveHeader; // 0x0077AC10
 extern unsigned int gdwHeaderHash_0077AD64; // 0x0077AD64
 unsigned int gdwHeaderHash_0077AD64 = SStrHash("Header", 0, 0);
 extern unsigned int gdwGameTimeHash_0077AD60; // 0x0077AD60
