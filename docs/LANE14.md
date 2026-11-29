@@ -97,7 +97,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-28 21:54 PT: **PR #40, 6b sync to Codex 41fb243 (#527).** 520/520 compile, 62 warnings; 590 unresolved (598), 306 defined twice, 1,993 aliases, 106 interface refusals (unchanged). #39 merged.
+- 2026-11-28 22:36 PT: **PR #40, 6b sync, now to Codex 21de898 (#528)** (first #527). 519/519 compile, 62 warnings; 587 unresolved (598 on #526), 302 defined twice (306), 1,985 aliases, 106 interface refusals (unchanged); 1,461 records from Game.exe (1,649).
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
@@ -316,6 +316,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Status
 
+- 2026-11-28 22:36 PT: check-in. #40 brought up to #528. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 21:54 PT: check-in. #39 merged. Ready: #40. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 21:12 PT: check-in. #39 brought up to #526. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3; Codex is now merging the copies itself: 385 -> 306).
 - 2026-11-28 20:30 PT: check-in. #38 merged. Ready: #39. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
