@@ -1105,7 +1105,7 @@ static int COMCALLBACK_Classify(int code) {
  }
 }
 
-static int CHANNEL_IsMaleClass(int nClass)
+static inline int CHANNEL_IsMaleClass(int nClass)
 {
     switch (nClass)
     {
@@ -1915,7 +1915,7 @@ int __stdcall COMCALLBACK_PrintNormalText(int nUnused, const char* szText)
     return 1;
 }
 
-static const char* SkipStarPrefix_Inl(const char* szName)
+static inline const char* SkipStarPrefix_Inl(const char* szName)
 {
     const char* p = SStrChr(szName, '*');
     if (p)
