@@ -97,7 +97,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-29 10:58 PT: **PR #53, 6b sync to Codex 547010a (#548; #547 and #548).** 511/511 compile, **57 warnings**; **485 unresolved (492), 216 defined twice (218)**, 1,406 aliases, **83 interface refusals (84)**: OutSiege.cpp's two fixed; for lane 12: D2Game CCmd.cpp `sub_0052DAF0_Return1` 0x0052DAF0 (referenced __fastcall(int), defined __cdecl(void); same pattern as PlrSave.cpp's `sub_00564CA0_Return1`). 9 gen/data copies stale vs renames (all checked by address). #52 merged.
+- 2026-11-29 11:35 PT: **PR #54, 6b sync to Codex 23ffdf8 (#549).** 511/511 compile, **57 warnings**; **482 unresolved (485), 216 defined twice**, 1,378 aliases, 83 interface refusals (unchanged). 35 gen/data copies stale vs renames, all checked by address token for token (note for Codex: FieldTbls.cpp's two offset tables lost `const`). #53 merged.
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
@@ -452,3 +452,4 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 - 2026-11-29 09:42 PT: #545 added to PR #51 (still open). R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
 - 2026-11-29 10:20 PT: #546 sync up as PR #52. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
 - 2026-11-29 10:58 PT: #548 sync up as PR #53. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
+- 2026-11-29 11:35 PT: #549 sync up as PR #54. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
