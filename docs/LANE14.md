@@ -443,3 +443,4 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
   Game.exe, by inverting gendata's rendering, checked by re-rendering all 2,481 old records). Toolchain in the
   sandbox: msvc-wine, MSVC 14.44.35207, cl 19.44.35230 for x86, link 14.44.35230.0, SDK 10.0.26100.0, under
   wine 11.0 (Ubuntu's wine 9.0 crashes on this kernel). Starting item 2.
+- 2026-11-29: #538 sync up as PR #46. New refusal for lane 12: D2Client GAME/Record.cpp declares FAULT_ExchangeRecordHandler (0x005173D3) __stdcall, definition is __fastcall. R2 still waits on d2exp.mpq; R3 duplicate-copies proposal still open.
