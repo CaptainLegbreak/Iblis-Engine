@@ -84,14 +84,11 @@ const Unicode* __fastcall sub_004FDD90_GetEditText(D2WinControlStrc* pControl); 
 
 
 
-Unicode* __fastcall sub_00526700(Unicode* pDest, const Unicode* pSource); // 0x00526700
 
-Unicode* __fastcall sub_005267E0(Unicode* pDst, const Unicode* pSrc); // 0x005267E0
 
 int __fastcall UNICODE_StrLen(const Unicode* pString); // 0x00526800
 
 
-void __fastcall sub_00526F20_ToUnicode(Unicode* pDst, const char* szSrc, int nMaxLength); // 0x00526F20
 
 
 extern D2WinControlInitStrc gtBlankBckgImageInit; // 0x0070D300
@@ -696,17 +693,17 @@ void __cdecl COMCALLBACK_BuildCreateScreen()
     gpCharInfo->nByte210 = 0;
     gpPanelBackground = CONTROL_Create(&gtCreateGameBckgImageInit);
     gpPanelTitle = CONTROL_Create(&gtCreateGameTitleInit);
-    D2Win_10044(gpPanelTitle, D2LANG_GetStringFromTblIndex(0x141E));
+    TEXTBOX_AddText(gpPanelTitle, D2LANG_GetStringFromTblIndex(0x141E));
     gpPanelText = CONTROL_Create(&gtCreateNameLabelInit);
-    D2Win_10044(gpPanelText, D2LANG_GetStringFromTblIndex(0x149A));
+    TEXTBOX_AddText(gpPanelText, D2LANG_GetStringFromTblIndex(0x149A));
     gpCreatePasswordLabel = CONTROL_Create(&gtCreatePasswordLabelInit);
-    D2Win_10044(gpCreatePasswordLabel, D2LANG_GetStringFromTblIndex(0x1488));
+    TEXTBOX_AddText(gpCreatePasswordLabel, D2LANG_GetStringFromTblIndex(0x1488));
     gpCreateDescLabel = CONTROL_Create(&gtCreateDescLabelInit);
-    D2Win_10044(gpCreateDescLabel, D2LANG_GetStringFromTblIndex(0x1489));
+    TEXTBOX_AddText(gpCreateDescLabel, D2LANG_GetStringFromTblIndex(0x1489));
     if (MCPCONNECT_QueryAddress())
     {
         gpMaxPlayersLabel = CONTROL_Create(&gtMaxPlayersLabelInit);
-        D2Win_10044(gpMaxPlayersLabel, D2LANG_GetStringFromTblIndex(0x148A));
+        TEXTBOX_AddText(gpMaxPlayersLabel, D2LANG_GetStringFromTblIndex(0x148A));
     }
     gpCreateButton = CONTROL_Create(&gtCreateButtonInit);
     gpPanelCancelButton = CONTROL_Create(&gtControlInit_0070E110);
@@ -750,10 +747,10 @@ void __cdecl COMCALLBACK_BuildCreateScreen()
         gpLevelDiffGreyArrows = CONTROL_Create(&gtLevelDiffGreyArrowsInit);
         sub_00500B20_SetValue(gpMaxPlayersDownButton, 2);
         sub_00500B20_SetValue(gpLevelDiffDownButton, 2);
-        sub_004F9740_SetControlState(gpLevelDiffGreyArrows, 1);
+        CONTROL_SetVisible(gpLevelDiffGreyArrows, 1);
         CONTROL_SetEnabled(gpLevelDiffGreyArrows, 0);
-        sub_004F9740_SetControlState(gpLevelDiffUpButton, 0);
-        sub_004F9740_SetControlState(gpLevelDiffDownButton, 0);
+        CONTROL_SetVisible(gpLevelDiffUpButton, 0);
+        CONTROL_SetVisible(gpLevelDiffDownButton, 0);
         CONTROL_SetEnabled(gpLevelDiffUpButton, 0);
         CONTROL_SetEnabled(gpLevelDiffDownButton, 0);
         sub_004FDDD0_LinkTab(gpCreateName, gpCreatePassword);
@@ -776,14 +773,14 @@ void __cdecl COMCALLBACK_BuildCreateScreen()
         gpControl_00798C08 = CONTROL_Create(&gtControlInit_0070DBA0);
         sub_004FC9B0_SetText(gpControl_00798C08, D2LANG_GetStringFromTblIndex(0x148C), 5, 0, 0);
         gpLevelDiffBoxImage = CONTROL_Create(&gtLevelDiffBoxImageInit);
-        sub_004F9740_SetControlState(gpLevelDiffBoxImage, 1);
+        CONTROL_SetVisible(gpLevelDiffBoxImage, 1);
         gpLevelDiffGreyArrows = CONTROL_Create(&gtLevelDiffGreyArrowsInit);
-        sub_004F9740_SetControlState(gpLevelDiffGreyArrows, 1);
+        CONTROL_SetVisible(gpLevelDiffGreyArrows, 1);
         CONTROL_SetEnabled(gpLevelDiffGreyArrows, 0);
         gpMaxPlayersBoxImage = CONTROL_Create(&gtMaxPlayersBoxImageInit);
-        sub_004F9740_SetControlState(gpMaxPlayersBoxImage, 1);
+        CONTROL_SetVisible(gpMaxPlayersBoxImage, 1);
         gpControl_00798C10 = CONTROL_Create(&gtControlInit_0070DF90);
-        sub_004F9740_SetControlState(gpControl_00798C10, 1);
+        CONTROL_SetVisible(gpControl_00798C10, 1);
         CONTROL_SetEnabled(gpControl_00798C10, 0);
     }
     int bSelected = 0;
@@ -1604,7 +1601,7 @@ void __cdecl COMCALLBACK_RefreshChatButtons()
     unsigned int nFlags = 0;
     if (gpSelectedChannelUser && gpSelectedChannelUser->pComposite)
     {
-        const unsigned int nComposite = D2Win_10155((D2CompositeUnitStrc*)gpSelectedChannelUser->pComposite);
+        const unsigned int nComposite = D2COMP_GetFlags((D2CompositeUnitStrc*)gpSelectedChannelUser->pComposite);
         nFlags = gdwBitMasks[9] & nComposite;
     }
 
@@ -1619,19 +1616,19 @@ void __fastcall COMCALLBACK_AppendNumberText(Unicode* pText, int nValue)
 
     Unicode wszBuffer[0x200];
     Unicode wszNumber[3];
-    sub_005267E0(wszBuffer, D2LANG_GetStringFromTblIndex(0xF9A));
+    Unicode::strcpy(wszBuffer, D2LANG_GetStringFromTblIndex(0xF9A));
     wsprintfA(szNumber, gszFormatD, nValue);
-    sub_00526320_ToUnicode(wszNumber, szNumber, 2);
-    sub_00526700(wszBuffer, wszNumber);
+    UNICODE_ToUnicode(wszNumber, szNumber, 2);
+    Unicode::strcat(wszBuffer, wszNumber);
 
     if (!pText[0].wChar)
     {
-        sub_005267E0(pText, wszBuffer);
+        Unicode::strcpy(pText, wszBuffer);
     }
     else
     {
         D2_ASSERT(UNICODE_StrLen(pText) < 500, 0xB7D);
-        sub_00526700(pText, wszBuffer);
+        Unicode::strcat(pText, wszBuffer);
     }
 }
 
@@ -1642,20 +1639,20 @@ void __fastcall COMCALLBACK_PrependNumberText(Unicode* pText, int nValue)
 
     Unicode wszBuffer[0x200];
     Unicode wszNumber[3];
-    sub_005267E0(wszBuffer, D2LANG_GetStringFromTblIndex(0xF9A));
+    Unicode::strcpy(wszBuffer, D2LANG_GetStringFromTblIndex(0xF9A));
     wsprintfA(szNumber, gszFormatD, nValue);
-    sub_00526320_ToUnicode(wszNumber, szNumber, 2);
-    sub_00526700(wszBuffer, wszNumber);
+    UNICODE_ToUnicode(wszNumber, szNumber, 2);
+    Unicode::strcat(wszBuffer, wszNumber);
 
     if (!pText[0].wChar)
     {
-        sub_005267E0(pText, wszBuffer);
+        Unicode::strcpy(pText, wszBuffer);
     }
     else
     {
         D2_ASSERT(UNICODE_StrLen(pText) < 500, 0xB9B);
-        sub_00526700(wszBuffer, pText);
-        sub_005267E0(pText, wszBuffer);
+        Unicode::strcat(wszBuffer, pText);
+        Unicode::strcpy(pText, wszBuffer);
     }
 }
 
@@ -1694,7 +1691,7 @@ int __stdcall COMCALLBACK_OnActivate(SMSGHANDLER_PARAMS* pMsg)
 static int __stdcall COMCALLBACK_AddChatLine(const char* szText, int nColor)
 {
     Unicode wszText[0x240];
-    sub_00526E40_Utf8ToUnicode(wszText, szText, 0x240);
+    UNICODE_Utf8ToUnicode(wszText, szText, 0x240);
     COMCALLBACK_RemoveTableString(wszText);
     CHATDLG_PrintText(wszText, nColor);
     return 1;
@@ -1711,7 +1708,7 @@ static void __stdcall COMCALLBACK_PrintChannelLine(const char* szText, int nPref
     COMCALLBACK_RemoveTableString(wszText);
     COMCALLBACK_PrependNumberText(wszName, nPrefix);
     COMCALLBACK_AppendNumberText(wszName, nColor);
-    sub_00526700(wszName, wszText);
+    Unicode::strcat(wszName, wszText);
     CHATDLG_PrintText(wszName, nColor);
 }
 
@@ -1810,7 +1807,7 @@ void __cdecl COMCALLBACK_RefreshChannelList()
         D2ChannelFlagsStrc tFlags;
         if (n >= gnChannelScroll && n < gnChannelScroll + 11)
         {
-            D2Win_10152(pUser->pComposite, nY);
+            D2COMP_SetX(pUser->pComposite, nY);
             nState = 0xF;
             CHAN_SETBIT(nState, 11, pUser->tFlags90.dwFlags & 9);
             const unsigned short wFlags = pUser->wFlags8A;
@@ -1848,7 +1845,7 @@ void __cdecl COMCALLBACK_RefreshChannelList()
             CHAN_SETBIT(nState, 9, tFlags.dwFlags & 0x20);
             CHAN_SETBIT(nState, 10, pUser == (D2ChatChannelMemberStrc*)gpSelectedChannelUser);
         }
-        D2Win_10156(pUser->pComposite, nState);
+        D2COMP_SetFlags(pUser->pComposite, nState);
         n++;
         pUser = pUser->pNext;
     } while (pUser);
@@ -1878,8 +1875,8 @@ void __cdecl COMCALLBACK_ClearSelectedUser()
     if (gpSelectedChannelUser)
     {
         D2_ASSERT((D2CompositeUnitStrc*)gpSelectedChannelUser->pComposite, 0x85A);
-        const unsigned int nFlags = D2Win_10155((D2CompositeUnitStrc*)gpSelectedChannelUser->pComposite);
-        D2Win_10156((D2CompositeUnitStrc*)gpSelectedChannelUser->pComposite, nFlags & gdwInvBitMasks[10]);
+        const unsigned int nFlags = D2COMP_GetFlags((D2CompositeUnitStrc*)gpSelectedChannelUser->pComposite);
+        D2COMP_SetFlags((D2CompositeUnitStrc*)gpSelectedChannelUser->pComposite, nFlags & gdwInvBitMasks[10]);
         gpSelectedChannelUser = 0;
         gnSelectedLine = -1;
     }
@@ -1915,7 +1912,7 @@ int __fastcall COMCALLBACK_OnUserUpdate(unsigned int nFlags, int nUnused, const 
 int __stdcall COMCALLBACK_PrintNormalText(int nUnused, const char* szText)
 {
     Unicode wszText[0x240];
-    sub_00526E40_Utf8ToUnicode(wszText, szText, 0x240);
+    UNICODE_Utf8ToUnicode(wszText, szText, 0x240);
     COMCALLBACK_RemoveTableString(wszText);
     CHATDLG_PrintText(wszText, 0);
     return 1;
@@ -2038,7 +2035,7 @@ int __stdcall COMCALLBACK_OnChannelTalk(const char* szSender, const char* szMess
 int __stdcall COMCALLBACK_PrintInfoText(int nUnused, const char* szText)
 {
     Unicode wszText[0x240];
-    sub_00526E40_Utf8ToUnicode(wszText, szText, 0x240);
+    UNICODE_Utf8ToUnicode(wszText, szText, 0x240);
     COMCALLBACK_RemoveTableString(wszText);
     CHATDLG_PrintText(wszText, 3);
     return 1;
@@ -2048,7 +2045,7 @@ int __stdcall COMCALLBACK_PrintInfoText(int nUnused, const char* szText)
 int __stdcall COMCALLBACK_PrintErrorText(int nUnused, const char* szText)
 {
     Unicode wszText[0x240];
-    sub_00526E40_Utf8ToUnicode(wszText, szText, 0x240);
+    UNICODE_Utf8ToUnicode(wszText, szText, 0x240);
     COMCALLBACK_RemoveTableString(wszText);
     CHATDLG_PrintText(wszText, 1);
     return 1;
@@ -2060,7 +2057,7 @@ int __stdcall COMCALLBACK_OnChannelFull(int nUnused, const char* szText)
     char szBuffer[0x1F4];
     sprintf(szBuffer, "The channel \"%s\" is full. If you are having problems using Battle.net commands, please click the Help button.", szText);
     Unicode wszText[0x240];
-    sub_00526E40_Utf8ToUnicode(wszText, szBuffer, 0x240);
+    UNICODE_Utf8ToUnicode(wszText, szBuffer, 0x240);
     COMCALLBACK_RemoveTableString(wszText);
     CHATDLG_PrintText(wszText, 1);
     return 1;
@@ -2072,7 +2069,7 @@ int __stdcall COMCALLBACK_OnChannelRestricted(int nUnused, const char* szText)
     char szBuffer[0x1F4];
     sprintf(szBuffer, "The channel \"%s\" is restricted. If you are having problems using Battle.net commands, please click the Help button.", szText);
     Unicode wszText[0x240];
-    sub_00526E40_Utf8ToUnicode(wszText, szBuffer, 0x240);
+    UNICODE_Utf8ToUnicode(wszText, szBuffer, 0x240);
     COMCALLBACK_RemoveTableString(wszText);
     CHATDLG_PrintText(wszText, 1);
     return 1;
@@ -2084,7 +2081,7 @@ static void COMCALLBACK_PrintEmote(const char* szName, const char* szMessage)
     char szText[0x1F4];
     sprintf(szText, "*%s %s*", szName, szMessage);
     Unicode wszText[0x240];
-    sub_00526E40_Utf8ToUnicode(wszText, szText, 0x240);
+    UNICODE_Utf8ToUnicode(wszText, szText, 0x240);
     COMCALLBACK_RemoveTableString(wszText);
     CHATDLG_PrintText(wszText, 5);
 }
@@ -2133,7 +2130,7 @@ static void __stdcall COMCALLBACK_PrintWhisper(const char* szSender, const char*
         sprintf(szText, "%s whispers: %s", szAccount, szMessage);
     }
     Unicode wszText[0x240];
-    sub_00526E40_Utf8ToUnicode(wszText, szText, 0x240);
+    UNICODE_Utf8ToUnicode(wszText, szText, 0x240);
     COMCALLBACK_RemoveTableString(wszText);
     CHATDLG_PrintText(wszText, 2);
 }
@@ -2174,7 +2171,7 @@ static void COMCALLBACK_PrintWhisperSent(const char* szName, const char* szText)
     char szLine[0x1F4];
     sprintf(szLine, "You whisper to %s: %s", szName, szText);
     Unicode wszLine[0x240];
-    sub_00526E40_Utf8ToUnicode(wszLine, szLine, 0x240);
+    UNICODE_Utf8ToUnicode(wszLine, szLine, 0x240);
     COMCALLBACK_RemoveTableString(wszLine);
     CHATDLG_PrintText(wszLine, 2);
 }
@@ -2293,8 +2290,8 @@ found:
             if (n == nLine)
             {
                 D2_ASSERT(pUser->pComposite,0x135);
-                const unsigned int nFlags = D2Win_10155((D2CompositeUnitStrc*)pUser->pComposite);
-                D2Win_10156((D2CompositeUnitStrc*)pUser->pComposite, gdwBitMasks[10] | nFlags);
+                const unsigned int nFlags = D2COMP_GetFlags((D2CompositeUnitStrc*)pUser->pComposite);
+                D2COMP_SetFlags((D2CompositeUnitStrc*)pUser->pComposite, gdwBitMasks[10] | nFlags);
                 gpSelectedChannelUser = pUser;
                 gnSelectedLine = nLine;
                 gdwSelectionTick = nTick;
@@ -2450,7 +2447,7 @@ D2MultiChannelUserStrc* __stdcall COMCALLBACK_AddChannelUser(const char* szName,
         gbRandSeeded = 1;
     }
 
-    const int nFrames = D2Win_10169(pUser->pComposite) << 8;
+    const int nFrames = D2COMP_GetFrameCount(pUser->pComposite) << 8;
     sub_00505260(pUser->pComposite, rand() % nFrames);
     COMCALLBACK_UpdateUserText(pUser);
 
@@ -2605,7 +2602,7 @@ void __stdcall COMCALLBACK_RemoveChannelUser(const char* szName)
     char szCount[0x100];
     sprintf(szCount, "%s (%d)", gszChannelName, gnChannelUserCount);
     Unicode wszCount[0x240];
-    sub_00526F20_ToUnicode(wszCount, szCount, 0x240);
+    Unicode::win2Unicode(wszCount, szCount, 0x240);
     CHATDLG_ShowChannelText(wszCount);
     CHATDLG_UpdateScroll(0);
     COMCALLBACK_RefreshChannelList();
@@ -2639,7 +2636,7 @@ void __cdecl COMCALLBACK_ClearChannel()
     gnChannelUserCount = 0;
     sprintf(szText, "%s (%d)", gszChannelName, 0);
     Unicode wszText[0x240];
-    sub_00526F20_ToUnicode(wszText, szText, 0x240);
+    Unicode::win2Unicode(wszText, szText, 0x240);
     CHATDLG_ShowChannelText(wszText);
     gnChannelScroll = 0;
     CHATDLG_UpdateScroll(0);
@@ -2658,7 +2655,7 @@ int __fastcall COMCALLBACK_OnJoinChannel(int nA, int nB, int nC, const char* szC
     char szText[500];
     sprintf(szText, "You have joined channel: %s", szChannel);
     Unicode wszText[0x240];
-    sub_00526E40_Utf8ToUnicode(wszText, szText, 0x240);
+    UNICODE_Utf8ToUnicode(wszText, szText, 0x240);
     COMCALLBACK_RemoveTableString(wszText);
     CHATDLG_PrintText(wszText, 5);
     strcpy(gszChannelName, szChannel);
@@ -2671,7 +2668,7 @@ int __fastcall COMCALLBACK_OnJoinChannel(int nA, int nB, int nC, const char* szC
     {
         CONTROL_SetEnabled(gapChatButtons[i], 1);
     }
-    sub_004F9740_SetControlState(gpChatControl_0077BC44, 0);
+    CONTROL_SetVisible(gpChatControl_0077BC44, 0);
     COMCALLBACK_ClearChannel();
     return 1;
 }

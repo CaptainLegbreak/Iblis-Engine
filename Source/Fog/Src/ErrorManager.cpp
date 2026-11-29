@@ -1295,11 +1295,7 @@ inline void D2StormArray408Strc::ReserveInline(unsigned int nCount, int bRound)
     }
 }
 
-void __fastcall BNNEWS_CopyNewsItem(D2Storm408ElemStrc* pDst, const D2Storm408ElemStrc* pSrc)
-{
-    if (pDst)
-        *pDst = *pSrc;
-}
+void __fastcall BNNEWS_CopyNewsItem(D2Storm408ElemStrc* pDst, const D2Storm408ElemStrc* pSrc); // 0x0051D350
 
 // 0x00407A80
 bool crashy::Report::WriteInspectorHeader()

@@ -124,7 +124,7 @@ extern "C" char* __cdecl strcpy(char* szDest, const char* szSource);
 
 extern "C" char* __cdecl strcat(char* szDest, const char* szSource);
 
-void __fastcall sub_0040B480(D2PoolSystemStrc* pMemPool, void* pMemory, const char* szFile, int nLine, int n0); // 0x0040B480
+int __fastcall FOG_FreePool(D2PoolSystemStrc* pMemPool, void* pFree, const char* szFile, int nLine, int n0); // 0x0040B480
 
 void __stdcall DATATBLS_WriteBinFile(char* szFileName, void* pWriteBuffer, unsigned int nBufferSize, int nRecordCount); // 0x006121F0
 
@@ -282,11 +282,9 @@ extern "C" const char gszCloseBracket[]; // 0x006E6434
 
 const Unicode* __fastcall D2LANG_GetStringByReferenceString(const char* szKey); // 0x00524E20
 
-Unicode* __fastcall sub_00526320_ToUnicode(Unicode* pDest, const char* szSource, int nLength); // 0x00526320
+Unicode* __fastcall UNICODE_ToUnicode(Unicode* pDest, const char* szSource, int nLength); // 0x00526320
 
-Unicode* __fastcall sub_005267E0(Unicode* pDst, const Unicode* pSrc); // 0x005267E0
 
-Unicode* __fastcall sub_00526700(Unicode* pDest, const Unicode* pSource); // 0x00526700
 
 Unicode* __fastcall sub_00526790(Unicode* pDest, const Unicode* pSource, int nCount); // 0x00526790
 
@@ -929,7 +927,7 @@ void* __stdcall DATATBLS_CompileTxt(void* hArchive, const char* szName, D2BinFie
         strcpy(szPath, szName);
         strcat(szPath, ".bin");
         DATATBLS_WriteBinFile(szPath, pTxt, nRecordSize * nRecordCount, nRecordCount);
-        sub_0040B480(0, pTxt, ".\\DATATBLS\\DataTbls.cpp", 2262, 0);
+        FOG_FreePool(0, pTxt, ".\\DATATBLS\\DataTbls.cpp", 2262, 0);
     }
 
     if (DATATBLS_LoadFromBin)
@@ -1002,8 +1000,8 @@ void __fastcall DATATBLS_InitUnicodeClassNamesInCharStatsTxt(void* pTable, int n
     Unicode wszOpen[16] = {};
     Unicode wszClose[16] = {};
 
-    sub_00526320_ToUnicode(wszOpen, "<", 16);
-    sub_00526320_ToUnicode(wszClose, ">", 16);
+    UNICODE_ToUnicode(wszOpen, "<", 16);
+    UNICODE_ToUnicode(wszClose, ">", 16);
 
     for (int i = 0; i < nRecordCount; ++i)
     {
@@ -1013,10 +1011,10 @@ void __fastcall DATATBLS_InitUnicodeClassNamesInCharStatsTxt(void* pTable, int n
         const Unicode* pString = D2LANG_GetStringByReferenceString(pRecord + nNameOffset);
         if (!pString)
         {
-            sub_005267E0(wszClass, wszOpen);
-            sub_00526320_ToUnicode(wszName, pRecord + nNameOffset, nNameLength - 1);
-            sub_00526700(wszClass, wszName);
-            sub_00526700(wszClass, wszClose);
+            Unicode::strcpy(wszClass, wszOpen);
+            UNICODE_ToUnicode(wszName, pRecord + nNameOffset, nNameLength - 1);
+            Unicode::strcat(wszClass, wszName);
+            Unicode::strcat(wszClass, wszClose);
             sub_00526790((Unicode*)(pRecord + nUnicodeNameOffset), wszClass, nNameLength);
         }
         else

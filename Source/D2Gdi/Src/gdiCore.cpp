@@ -349,19 +349,19 @@ extern D2GraphicsInterfaceStrc gtGdiGraphicsInterface; // 0x0074C4A8
 // Screen width and height for each resolution mode.
 extern int gaGdiResolutionSizes[2][4]; // 0x0074C580
 
-extern "C" void __cdecl GDISMACK_PlaySmacker(); // 0x006C9900
-extern "C" void __cdecl sub_006C8C80_GdiDrawLine(); // 0x006C8C80
-extern "C" void __cdecl sub_006C8F70_RectDiamond(); // 0x006C8F70
-extern "C" void __cdecl sub_006C9030_DrawRect(); // 0x006C9030
-extern "C" void __cdecl sub_006C90E0_FillRect(); // 0x006C90E0
+void __fastcall GDISMACK_PlaySmacker(D2SmackRecordStrc* pRecord); // 0x006C9900
+void __fastcall sub_006C8C80_GdiDrawLine(int, int, int, int, unsigned char, int); // 0x006C8C80
+void __fastcall sub_006C8F70_RectDiamond(tagRECT*, int); // 0x006C8F70
+void __fastcall sub_006C9030_DrawRect(tagRECT*, int); // 0x006C9030
+void __fastcall sub_006C90E0_FillRect(tagRECT*, int); // 0x006C90E0
 void __fastcall sub_006C91D0_GdiUtilPoint(tagPOINT* pPoint, unsigned char nSize, unsigned char nPaletteIndex); // 0x006C91D0
 void __fastcall sub_006C9270_Apply(int enabled); // 0x006C9270
-extern "C" void __cdecl sub_006C9290_DrawWallTile(); // 0x006C9290
-extern "C" void __cdecl sub_006C93A0_DrawLitTile(); // 0x006C93A0
-extern "C" void __cdecl sub_006C94B0_DrawTile(); // 0x006C94B0
-extern "C" void __cdecl sub_006C95D0_DrawShifted(); // 0x006C95D0
-extern "C" void __cdecl GDISMACK_GdiCloseSmacker(); // 0x006C9640
-extern "C" void __cdecl GDISMACK_GdiDecodeSmacker(); // 0x006C9710
+int __fastcall sub_006C9290_DrawWallTile(D2TileLibraryEntryStrc*, int, int, void*, int); // 0x006C9290
+int __fastcall sub_006C93A0_DrawLitTile(D2TileLibraryEntryStrc*, int, int, unsigned char*, int, int); // 0x006C93A0
+int __fastcall sub_006C94B0_DrawTile(D2TileLibraryEntryStrc*, int, int, unsigned char*, int); // 0x006C94B0
+void __fastcall sub_006C95D0_DrawShifted(void*, void*, int, int, int, int, int, int, int); // 0x006C95D0
+void __fastcall GDISMACK_GdiCloseSmacker(D2SmackRecordStrc* pRecord); // 0x006C9640
+void __fastcall GDISMACK_GdiDecodeSmacker(const char*, D2SmackRecordStrc*, unsigned char); // 0x006C9710
 
 int gaGdiResolutionSizes[2][4] = { { 640, 800, 0, 0 }, { 480, 600, 0, 0 } }; // 0x0074C580
 
@@ -369,19 +369,19 @@ int gaSelectorValues[8] = { 2, 2, 2, 1, 1, 0, 1, 0 }; // 0x0074C5A0
 
 unsigned long gdwGdiDebugTextColor = 0xFFFFFF; // 0x0074C5C0
 
-extern "C" void __cdecl GDISMACK_PlaySmacker(); // 0x006C9900
-extern "C" void __cdecl sub_006C8C80_GdiDrawLine(); // 0x006C8C80
-extern "C" void __cdecl sub_006C8F70_RectDiamond(); // 0x006C8F70
-extern "C" void __cdecl sub_006C9030_DrawRect(); // 0x006C9030
-extern "C" void __cdecl sub_006C90E0_FillRect(); // 0x006C90E0
+void __fastcall GDISMACK_PlaySmacker(D2SmackRecordStrc* pRecord); // 0x006C9900
+void __fastcall sub_006C8C80_GdiDrawLine(int, int, int, int, unsigned char, int); // 0x006C8C80
+void __fastcall sub_006C8F70_RectDiamond(tagRECT*, int); // 0x006C8F70
+void __fastcall sub_006C9030_DrawRect(tagRECT*, int); // 0x006C9030
+void __fastcall sub_006C90E0_FillRect(tagRECT*, int); // 0x006C90E0
 extern "C" void __cdecl sub_006C91D0_GdiUtilPoint(); // 0x006C91D0
 extern "C" void __cdecl sub_006C9270_Apply(); // 0x006C9270
-extern "C" void __cdecl sub_006C9290_DrawWallTile(); // 0x006C9290
-extern "C" void __cdecl sub_006C93A0_DrawLitTile(); // 0x006C93A0
-extern "C" void __cdecl sub_006C94B0_DrawTile(); // 0x006C94B0
-extern "C" void __cdecl sub_006C95D0_DrawShifted(); // 0x006C95D0
-extern "C" void __cdecl GDISMACK_GdiCloseSmacker(); // 0x006C9640
-extern "C" void __cdecl GDISMACK_GdiDecodeSmacker(); // 0x006C9710
+int __fastcall sub_006C9290_DrawWallTile(D2TileLibraryEntryStrc*, int, int, void*, int); // 0x006C9290
+int __fastcall sub_006C93A0_DrawLitTile(D2TileLibraryEntryStrc*, int, int, unsigned char*, int, int); // 0x006C93A0
+int __fastcall sub_006C94B0_DrawTile(D2TileLibraryEntryStrc*, int, int, unsigned char*, int); // 0x006C94B0
+void __fastcall sub_006C95D0_DrawShifted(void*, void*, int, int, int, int, int, int, int); // 0x006C95D0
+void __fastcall GDISMACK_GdiCloseSmacker(D2SmackRecordStrc* pRecord); // 0x006C9640
+void __fastcall GDISMACK_GdiDecodeSmacker(const char*, D2SmackRecordStrc*, unsigned char); // 0x006C9710
 
 extern D2GraphicsInterfaceStrc gtGdiGraphicsInterface = { (int (__fastcall*)(void* hInstance))&GDICORE_Detect, (int (__fastcall*)(D2GfxSettingsStrc* pSettings, const void* pHelpers))&GDICORE_Init, (int (__fastcall*)())&GDICORE_Close, (int (__fastcall*)(void* hWnd, int nResolutionMode))&GDICORE_CreateSurface, (int (__fastcall*)())&GDICORE_CloseSurface, (void (__fastcall*)(void* hWnd, int nResolutionMode, int nWindowState))&GDICORE_PauseSurface, (int (__fastcall*)(int bClear, unsigned char nRed, unsigned char nGreen, unsigned char nBlue))&GDICORE_LockAndSend, (int (__fastcall*)())&GDICORE_EndDraw, (int (__fastcall*)())&GDICORE_BlitWindow, (int (__fastcall*)(void* hWnd, int nResolutionMode))&GDICORE_ChangeRes, (int (__fastcall*)(unsigned char* pBuffer))&GDICORE_ConvertPalette, (int (__fastcall*)(int bActive, int bWindowed))&GDICORE_ActivateWindow, (int (__fastcall*)(int nOption, int nValue))&GDICORE_SetOption, (int (__fastcall*)())&GDICORE_PlayCutscene, (void (__fastcall*)(const char* szFile, int nResolutionMode, void* pfFrame))&GDICORE_OpenSmackCutscene, (int (__fastcall*)())&GDICORE_CheckCutScene, (void (__fastcall*)(const char* szSmacker, unsigned char* pBuffer, int nVersion))&GDISMACK_GdiDecodeSmacker, (void (__fastcall*)(void* pContext))&GDISMACK_PlaySmacker, (void (__fastcall*)(void* pContext))&GDISMACK_GdiCloseSmacker, (D2CacheStatsStrc* (__fastcall*)())&GDICORE_GetCacheResults, (int (__fastcall*)(int* pWidth, int* pHeight))&GDICORE_GetScreenSize, (void (__fastcall*)(int nScaleFactor))&GDICORE_SetGlobalScale, (int (__fastcall*)(int nGamma))&GDICORE_SetGamma, (int (__fastcall*)())&GDICORE_GammaCanBeControlled, (void (__fastcall*)(int nScaleX, int nScaleY))&GDICORE_UpdatePerspective, (void (__fastcall*)(int nPosX, int nPosY, int nBias, int* pXAdjust, int* pYAdjust))&GDICORE_PerspectiveTransform, (void (__fastcall*)(int nPosX, int nPosY, int nAngle, int* pXAdjust, int* pYAdjust, int bOrder))&GDICORE_PerspectiveTransformScale, (void (__fastcall*)())&GDICORE_PerspectiveClearScale, (void (__fastcall*)(tagPALETTEENTRY* pPalette))&GDICORE_SetPalette, (void (__fastcall*)(D2PaletteTableStrc* pPaletteTables))&GDICORE_SetPaletteView, (void (__fastcall*)(int nRed, int nGreen, int nBlue))&GDICORE_SetAmbientColor, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, D2GfxLightExStrc* pLight, int nPosX, int nPosY, int nWorldXpos, int nWorldYpos, unsigned char nAlpha, int nScreenPanels, void* pTileData))&sub_006C95D0_DrawShifted, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned int dwGamma, int eDrawMode, int nScreenMode, unsigned char* pPalette))&GDICORE_ForwardDraw, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned int dwGamma, int eDrawMode, unsigned char* pPalette))&GDICORE_DrawImage, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned int dwGamma, int eDrawMode, int nGlobalPaletteShift))&GDICORE_CelDrawColor, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, int nSkipLines, int nDrawLines, int eDrawMode))&GDICORE_DrawImageRows, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY))&GDICORE_DrawShadow, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned char nPaletteIndex))&GDICORE_CelDrawHilight, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, void* pCropRect, int eDrawMode))&GDICORE_DrawCelClipped, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, int nPosX, int nPosY, D2GfxLightStrc* pLight, int nScreenPanels))&sub_006C94B0_DrawTile, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, int nPosX, int nPosY, D2GfxLightStrc* pLight, int nScreenPanels, unsigned char nAlpha))&sub_006C93A0_DrawLitTile, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, int nPosX, int nPosY, int eDrawMode, int nScreenPanels))&sub_006C9290_DrawWallTile, (void (__fastcall*)(tagRECT* pRect, unsigned char nPaletteIndex))&sub_006C8F70_RectDiamond, (void (__fastcall*)(tagRECT* pRect, unsigned char nPaletteIndex))&sub_006C9030_DrawRect, (void (__fastcall*)(tagRECT* pRect, unsigned char nPaletteIndex))&sub_006C90E0_FillRect, (void (__fastcall*)(tagPOINT* pPoint, unsigned char nSize, unsigned char nPaletteIndex))&sub_006C91D0_GdiUtilPoint, (void (__fastcall*)(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, int eDrawMode))&sub_006C8A60_Draw, (void (__fastcall*)(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, unsigned char nAlpha))&GDICORE_DrawAlpha, (void (__fastcall*)(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, unsigned char nAlpha))&sub_006C8C80_GdiDrawLine, (void (__fastcall*)(int bPartial))&sub_006C9270_Apply, (void (__fastcall*)(int nPosX, int nPosY, const char* szFormat, char* va))&GDICORE_GdiDebugPrintf, (void (__fastcall*)(unsigned int* pLight, unsigned int* pPlayerLight, int nPosX, int nPosY))&GDICORE_DebugDraw, (void (__fastcall*)(int nPosX, int nPosY))&GDICORE_DrawAt, (void (__fastcall*)())&GDICORE_ClearCaches }; // 0x0074C4A8
 
