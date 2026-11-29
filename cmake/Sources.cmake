@@ -90,7 +90,6 @@ set(IBLIS_D2Client_SOURCES
     Source/D2Client/UI/showitems.cpp
     Source/D2Client/UI/SkillDesc.cpp
     Source/D2Client/UI/SkillDesc_004E1FF0.cpp
-    Source/D2Client/UI/SkillDesc_004F30A0.cpp
     Source/D2Client/UI/spellsel.cpp
     Source/D2Client/UI/text.cpp
     Source/D2Client/UI/text_0049C9C0.cpp
@@ -761,7 +760,6 @@ set_source_files_properties(
     Source/D2Client/UI/showitems.cpp
     Source/D2Client/UI/SkillDesc.cpp
     Source/D2Client/UI/SkillDesc_004E1FF0.cpp
-    Source/D2Client/UI/SkillDesc_004F30A0.cpp
     Source/D2Client/UI/spellsel.cpp
     Source/D2Client/UI/text.cpp
     Source/D2Client/UI/text_0049C9C0.cpp
