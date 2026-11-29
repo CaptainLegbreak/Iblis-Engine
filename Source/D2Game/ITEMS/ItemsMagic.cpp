@@ -1871,7 +1871,4 @@ extern "C" void __cdecl sub_005BE3F0(); // 0x005BE3F0
 extern "C" void __cdecl sub_005BE7B0(); // 0x005BE7B0
 extern "C" void __cdecl sub_005BEAC0(); // 0x005BEAC0
 
-extern "C" const int gData_006E3014[8]; // 0x006E3014
-
-extern "C" const int gData_006E3014[8] = { 3, 4, 4, 5, 5, 5, 6, 6 }; // 0x006E3014
-#pragma comment(linker, "/alternatename:?gnRareAffixCounts@@3QBHB=_gData_006E3014")
+extern const int gnRareAffixCounts[8] = { 3, 4, 4, 5, 5, 5, 6, 6 }; // 0x006E3014

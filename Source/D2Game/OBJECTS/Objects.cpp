@@ -2613,13 +2613,12 @@ struct d2data_00731E28_t
 };
 #pragma pack(pop)
 
-extern "C" const D2ObjectTableStrc gData_006E1080[6]; // 0x006E1080
 extern "C" struct d2data_00731D9C_t gData_00731D9C; // 0x00731D9C
 extern "C" struct d2data_00731DD0_t gData_00731DD0; // 0x00731DD0
 extern "C" struct d2data_00731DFC_t gData_00731DFC; // 0x00731DFC
 extern "C" struct d2data_00731E28_t gData_00731E28; // 0x00731E28
 
-extern "C" const D2ObjectTableStrc gData_006E1080[6] = {
+extern const D2ObjectTableStrc gaShrineObjectTable[6] = {
     { 136, 2, 6 },
     { 136, 7, 7 },
     { 136, 8, 11 },
@@ -2627,7 +2626,6 @@ extern "C" const D2ObjectTableStrc gData_006E1080[6] = {
     { 136, 1, 5 },
     { 136, 14, 14 }
 }; // 0x006E1080
-#pragma comment(linker, "/alternatename:?gaShrineObjectTable@@3QBUD2ObjectTableStrc@@B=_gData_006E1080")
 
 extern unsigned char gnObjectPopulateDensity = 0x40; // 0x00731BBD
 

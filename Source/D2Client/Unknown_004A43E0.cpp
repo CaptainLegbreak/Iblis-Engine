@@ -361,17 +361,6 @@ extern int gnAutomapHeight; // 0x007A521C
 
 int gnKeyConfigThumbY = (gnAutomapHeight - 420) / 2 + 47; // 0x007C02CC
 
-#pragma pack(push, 2)
-
-struct D2ClientListEntryStrc
-{
-    int nId;
-    unsigned short nString;
-    unsigned char unk0x06[4];
-};
-
-#pragma pack(pop)
-
 
 extern "C" void __cdecl GAME_UnregisterMouseHandlers(); // 0x0044DCE0
 
