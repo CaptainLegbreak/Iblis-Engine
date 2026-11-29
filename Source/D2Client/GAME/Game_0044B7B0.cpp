@@ -483,22 +483,3 @@ void __stdcall GAME_HandleRightButtonDown(SMSGHANDLER_PARAMS* pMsg); // 0x0044C1
 
 
 struct D2UnitStrc;
-
-extern "C" void __cdecl TEXT_ClearTextPanel()
-{
-    TEXT_ResetTextBox();
-    Allocation* allocation=gAllocation;
-    gCleanupState=0;
-    if(allocation) {
-        TEXT_FreeTextHeader(allocation);
-        gAllocation=(Allocation*)0;
-    }
-}
-
-extern "C" int __cdecl INV_GetPanelY()
-{
-    if(!GAME_IsExpansion())
-        return gCoordinateOffset+gCoordinateBase-65;
-    return gCoordinateOffset+gCoordinateBase-64;
-}
-

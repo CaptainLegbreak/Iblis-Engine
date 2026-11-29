@@ -35,8 +35,6 @@ struct D2UnitStrc;
 
 extern void* gpGlobal_007A0634; // 0x007A0634
 
-extern int gnAutomapTextY; // 0x007A51BC
-
 struct D2ActiveRoomStrc;
 
 // 0x0045AD60
@@ -150,8 +148,6 @@ int __cdecl UI_GetPanelSlideMode()
 }
 
 
-
-extern D2ViewStrc* gpClientView; // 0x007A0640
 
 
 

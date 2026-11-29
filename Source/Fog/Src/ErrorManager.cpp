@@ -394,7 +394,7 @@ extern "C" __declspec(dllimport) short __stdcall GetKeyState(int nVirtKey); // 0
 
 extern "C" int __cdecl _snprintf(char* szDest, size_t nCount, const char* szFormat, ...); // 0x006831DB
 
-extern long volatile gnCrashReportBusy; // 0x007076BC
+extern long gnCrashReportBusy; // 0x007076BC
 
 bool __fastcall ERRORMANAGER_ShowErrorReport(const char* szSummary, const char* szUnused, const char** ppszFiles, int nFiles, unsigned int nLine, bool bFlag); // 0x00408660
 
@@ -2021,7 +2021,7 @@ void __cdecl ERRORMANAGER_DebugPrintLog(const char* szFormat, ...)
     ERRORMANAGER_DebugPrintV(1, szFormat, (va_list)(&szFormat + 1));
 }
 
-extern long volatile gnReportBusy;                                                                 // 0x007076B8
+extern long gnReportBusy;                                                                 // 0x007076B8
 
 extern "C" const char gszCrashFile[];                                                              // 0x006CD1C0
 
@@ -4210,9 +4210,9 @@ extern const char gszCrashDetail[8] = " (%s)"; // 0x006CD1A0
 
 extern const char gszCrashSummary[24] = "<Inspector.Summary:>\n%s"; // 0x006CD1A8
 
-extern long volatile gnReportBusy = -1; // 0x007076B8
+extern long gnReportBusy = -1; // 0x007076B8
 
-extern long volatile gnCrashReportBusy = -1; // 0x007076BC
+extern long gnCrashReportBusy = -1; // 0x007076BC
 
 extern const unsigned int gadwLowBitMasks[33] = {
     0, 1, 3, 7, 0xF, 0x1F, 0x3F, 0x7F, 0xFF, 0x1FF, 0x3FF, 0x7FF, 0xFFF, 0x1FFF, 0x3FFF, 0x7FFF,

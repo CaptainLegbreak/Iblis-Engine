@@ -36,6 +36,7 @@
 #include "D2WinApi2.h"
 #include "D2LaunchApi.h"
 #include "D2MultiApi.h"
+#include "D2McpInfo.h"
 
 #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", sub_00408090(), line); exit(-1); }
 
@@ -45,8 +46,6 @@ struct PairStrc_0044BE20;
 struct PairStrc_0044DE50;
 
 struct PairStrc_0044DEE0;
-
-struct D2McpInfoStrc;
 
 struct D2ClientNotifyStrc;
 
@@ -352,25 +351,6 @@ extern "C" __declspec(dllimport) void __stdcall LeaveCriticalSection(D2CriticalS
 extern "C" __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds); // 0x006CC258
 
 extern "C" __declspec(dllimport) void __stdcall OutputDebugStringA(const char* lpOutputString); // 0x006CC200
-
-struct D2McpInfoStrc
-{
-    unsigned short f_0;
-    unsigned short unk0x02;
-    int unk0x04;
-    int nValue;
-    unsigned char nByte0C;
-    unsigned char nByte0D;
-    unsigned char nByte0E;
-    unsigned char unk0x0F;
-    int nCount;
-    int nToken;
-    char unk0x18[0x10];
-    char szName[0x20];
-    unsigned short aFirst[16];
-    unsigned short aSecond[16];
-    char aNames[16][0x10];
-};
 
 int __stdcall GAME_GetPlayerUnitsCount(unsigned short nGameId); // 0x0052EFF0
 
@@ -2252,8 +2232,7 @@ int __cdecl GAME_IsStandStillHeld()
     return gbStandStillHeld;
 }
 
-// 0x0044BEC0
-unsigned short __cdecl GAME_GetClickFlags()
+static inline int GAME_GetClickFlagsInline()
 {
     int nFlags = 0;
     if (gbRunKeyHeld)
@@ -2263,6 +2242,12 @@ unsigned short __cdecl GAME_GetClickFlags()
     if (gbStandStillHeld)
         nFlags |= 4;
     return nFlags;
+}
+
+// 0x0044BEC0
+unsigned short __cdecl GAME_GetClickFlags()
+{
+    return GAME_GetClickFlagsInline();
 }
 
 // 0x0044BEF0
@@ -2328,18 +2313,6 @@ int __cdecl GAME_IsLeftClickRepeating()
     return gbLeftClickRepeating != 0;
 }
 
-static unsigned short __cdecl sub_0044BEC0_GetClickFlags_static()
-{
-    int nFlags = 0;
-    if (gbRunKeyHeld)
-        nFlags = 8;
-    if (gbAlwaysRun)
-        nFlags |= 8;
-    if (gbStandStillHeld)
-        nFlags |= 4;
-    return nFlags;
-}
-
 // 0x0044BFF0
 int __cdecl INV_IsRightClickConsumed()
 {
@@ -2354,7 +2327,7 @@ void __cdecl GAME_StartClick()
     {
         gbLeftClickRepeating = 1;
         D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
-        const int nFlags = sub_0044BEC0_GetClickFlags_static();
+        const int nFlags = GAME_GetClickFlags();
         if (pPlayer && pPlayer->dwUnitType == UNIT_PLAYER)
         {
             PLAYER_PlayerCommand(1, sub_00468730(), sub_00468740(), nFlags);
@@ -2362,16 +2335,12 @@ void __cdecl GAME_StartClick()
     }
 }
 
-static __forceinline int CLIENT_GetClickFlags_inl()
+// An inline test, as the image has GAME_GetClickFlagsInline expanded behind it in GAME_ResetLeftClick: written
+// out as `pPlayer && pPlayer->dwUnitType == UNIT_PLAYER` the call sits one condition deeper and the compiler
+// calls the helper instead of expanding it.
+static inline int GAME_IsPlayerUnit(D2UnitStrc* pUnit)
 {
-    int nFlags = 0;
-    if (gbRunKeyHeld)
-        nFlags = 8;
-    if (gbAlwaysRun)
-        nFlags |= 8;
-    if (gbStandStillHeld)
-        nFlags |= 4;
-    return nFlags;
+    return pUnit && pUnit->dwUnitType == UNIT_PLAYER;
 }
 
 // 0x0044C060
@@ -2385,8 +2354,8 @@ void __cdecl GAME_ResetLeftClick()
     if (gbPositionalSound)
     {
         D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
-        if (pPlayer && pPlayer->dwUnitType == UNIT_PLAYER)
-            PLAYER_PlayerCommand(2, sub_00468730(), sub_00468740(), CLIENT_GetClickFlags_inl());
+        if (GAME_IsPlayerUnit(pPlayer))
+            PLAYER_PlayerCommand(2, sub_00468730(), sub_00468740(), GAME_GetClickFlagsInline());
     }
 }
 
@@ -2449,7 +2418,7 @@ void __stdcall GAME_HandleRightButtonDown(SMSGHANDLER_PARAMS* pMsg)
     }
     gbRightButtonDown = 1;
     D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
-    const int nFlags = sub_0044BEC0_GetClickFlags_static();
+    const int nFlags = GAME_GetClickFlags();
     if (pPlayer && pPlayer->dwUnitType == UNIT_PLAYER)
     {
         gbRightButtonDown = PLAYER_PlayerCommand(3, pMsg->nXpos, pMsg->nYpos, nFlags);
@@ -2467,7 +2436,7 @@ void __cdecl GAME_StartRightClick()
     {
         gbRightClickConsumed = 1;
         D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
-        const int nFlags = CLIENT_GetClickFlags_inl();
+        const int nFlags = GAME_GetClickFlagsInline();
         if (pPlayer && pPlayer->dwUnitType == UNIT_PLAYER)
             PLAYER_PlayerCommand(4, sub_00468730(), sub_00468740(), nFlags);
     }
@@ -5322,24 +5291,6 @@ int __fastcall GAME_GetUIVarState(unsigned int nUIVar)
 {
     D2_ASSERT(nUIVar < 0x26, 0xC34);
     return gaUIVarStates[nUIVar];
-}
-
-extern "C" void __cdecl TEXT_ClearTextPanel()
-{
-    TEXT_ResetTextBox();
-    Allocation* allocation=gAllocation;
-    gCleanupState=0;
-    if(allocation) {
-        TEXT_FreeTextHeader(allocation);
-        gAllocation=(Allocation*)0;
-    }
-}
-
-extern "C" int __cdecl INV_GetPanelY()
-{
-    if(!GAME_IsExpansion())
-        return gCoordinateOffset+gCoordinateBase-65;
-    return gCoordinateOffset+gCoordinateBase-64;
 }
 
 extern "C" void __cdecl UI_DrawLoadingScreen2(); // 0x0045FDE0

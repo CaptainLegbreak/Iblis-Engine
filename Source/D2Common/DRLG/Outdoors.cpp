@@ -435,7 +435,7 @@ void __fastcall DRLGOUTDOORS_SpawnAct12Waypoint(D2DrlgLevelStrc* pLevel)
     }
 }
 
-static int __fastcall DRLGOUTDOORS_TestGridCellSpawnValid(D2DrlgLevelStrc* pLevel, int nX, int nY)
+static inline int __fastcall DRLGOUTDOORS_TestGridCellSpawnValid(D2DrlgLevelStrc* pLevel, int nX, int nY)
 {
     D2DrlgOutdoorInfoStrc* pOutdoors = pLevel->pOutdoors;
     return !(DRLGGRID_GetGridEntry(&pOutdoors->pGrid[2], nX, nY) & 0x1B81);
@@ -729,7 +729,7 @@ void __fastcall DRLGOUTDOORS_FreeOutdoorInfo(D2DrlgLevelStrc* pLevel, int bKeepR
 }
 
 // 0x006755C0
-int __fastcall DRLGOUTDOORS_GetBorderLevelPrestId(int nA, int nB, int nC)
+inline int __fastcall DRLGOUTDOORS_GetBorderLevelPrestId(int nA, int nB, int nC)
 {
     const int nRow = gaBorderIndices[nA + 3 * nB];
     if (nC >= 4)
@@ -740,7 +740,7 @@ int __fastcall DRLGOUTDOORS_GetBorderLevelPrestId(int nA, int nB, int nC)
 }
 
 // 0x00675600
-int __fastcall DRLGOUTDOORS_GetCornerPresetId(int nA, int nB, int nC, int nD, int nE)
+inline int __fastcall DRLGOUTDOORS_GetCornerPresetId(int nA, int nB, int nC, int nD, int nE)
 {
     if (nA < 0)
     {
@@ -775,7 +775,7 @@ int __fastcall DRLGOUTDOORS_GetCornerPresetId(int nA, int nB, int nC, int nD, in
 }
 
 // 0x006757E0
-int __fastcall DRLGOUTDOORS_GetBorderLookupId(D2DrlgLevelStrc* pLevel, bool bFlag)
+inline int __fastcall DRLGOUTDOORS_GetBorderLookupId(D2DrlgLevelStrc* pLevel, bool bFlag)
 {
     switch (pLevel->nLevelType)
     {

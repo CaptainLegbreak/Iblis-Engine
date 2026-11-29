@@ -262,7 +262,7 @@ void __fastcall PATH_CheckPathInRoom(D2DynamicPathStrc* pDynamicPath)
 }
 
 // 0x00648020
-static void __stdcall PATH_GetTablePair(int b, int a, int* pOut1, int* pOut2)
+static inline void __stdcall PATH_GetTablePair(int b, int a, int* pOut1, int* pOut2)
 {
     *pOut1 = gaOffsetsForSnappingToCardinalDirection[a + PATH_SNAP_CENTER][b + PATH_SNAP_CENTER];
     *pOut2 = gaOffsetsForSnappingToCardinalDirection[b + PATH_SNAP_CENTER][a + PATH_SNAP_CENTER];
@@ -586,7 +586,7 @@ int __stdcall D2COMMON_10209_PathCheckPathingFlag(D2DynamicPathStrc* pDynamicPat
 }
 
 // 0x006487C0
-int __stdcall D2Common_10155(D2DynamicPathStrc* pDynamicPath)
+int __stdcall PATH_GetCurrentPointIndex(D2DynamicPathStrc* pDynamicPath)
 {
     return pDynamicPath->dwCurrentPointIdx;
 }
@@ -730,7 +730,7 @@ void __stdcall PATH_SetVelocity(D2DynamicPathStrc* pDynamicPath, int nVelocity, 
 }
 
 // 0x00649F50
-void __stdcall D2Common_10228(D2UnitStrc* pUnit)
+inline void __stdcall D2Common_10228(D2UnitStrc* pUnit)
 {
     if (pUnit->pDynamicPath)
     {
@@ -1518,7 +1518,7 @@ int __stdcall PATH_GetStepNum(D2DynamicPathStrc* pDynamicPath)
 }
 
 // 0x006490C0
-void __stdcall D2Common_10207(D2DynamicPathStrc* pDynamicPath, char nSpeedParam, char dwSpeed)
+void __stdcall PATH_SetSpeedParams(D2DynamicPathStrc* pDynamicPath, char nSpeedParam, char dwSpeed)
 {
     pDynamicPath->nSpeedParam = nSpeedParam;
     pDynamicPath->dwSpeed = dwSpeed;
@@ -1912,7 +1912,7 @@ void __stdcall PATH_SetType(D2DynamicPathStrc* ptPath, int eType)
     D2_ASSERT((eType != 4) || (ptPath->bDistMax < 78), 0x873);
 }
 
-int __stdcall PATH_GetFootprintCollisionMask(D2DynamicPathStrc* pDynamicPath)
+inline int __stdcall PATH_GetFootprintCollisionMask(D2DynamicPathStrc* pDynamicPath)
 {
     if (!pDynamicPath)
     {
@@ -1979,7 +1979,7 @@ extern "C" __declspec(dllexport) int __stdcall PATH_ComputeSquaredDistance(int n
 }
 
 // 0x006492C0
-int __stdcall D2Common_10237(D2UnitStrc* pUnit)
+int __stdcall PATH_HasPointsLeft(D2UnitStrc* pUnit)
 {
     if (!pUnit)
     {

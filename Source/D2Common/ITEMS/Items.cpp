@@ -244,8 +244,6 @@ void __stdcall STATLIST_SetStat(D2StatListStrc* pStatList, int nStatId, int nVal
 int __stdcall STATLIST_GetUnitBaseStat(D2UnitStrc* pUnit, int nStatId, unsigned short nLayer); // 0x006253B0
 
 
-extern char* gpszDefaultString; // 0x007446E4
-
 static int ITEMS_IsPlainQuality(int nQuality);
 
 inline D2ItemDataStrc* ITEMS_GetItemDataInl(D2UnitStrc* pItem);
@@ -258,9 +256,25 @@ struct D2WeaponClassCodeStrc
     int nWeaponClassId;
 };
 
-extern D2WeaponClassCodeStrc gWeaponClassTable[]; // 0x007446A0
+D2WeaponClassCodeStrc gWeaponClassTable[8] = // 0x007446A0
+{
+    { ' wob', 1 },
+    { ' sh1', 2 },
+    { ' th1', 3 },
+    { ' fts', 4 },
+    { ' sh2', 5 },
+    { ' th2', 6 },
+    { ' wbx', 7 },
+    { ' 1th', 12 },
+};
 
-extern unsigned int gnWeaponClassTableCount; // 0x007446E0
+unsigned int gnWeaponClassTableCount = 8; // 0x007446E0
+
+char* gpszDefaultString = ""; // 0x007446E4
+
+// Included here and not with the other headers: the original has this unit's copy of the table after the
+// three definitions above.
+#include "D2LanguageNames.h"
 
 int __stdcall ITEMS_IsNotQuestItemByItemId(int nItemId); // 0x00629D40
 
@@ -830,9 +844,8 @@ void __stdcall ITEMS_AssignRareSuffix(D2UnitStrc* pItem, unsigned short nSuffix)
     }
 }
 
-// Kept noinline: ITEMS_CalculateTransactionCost (0x0062EFB0) calls it twice out of line in the image, and inlining it here changes that caller.
 // 0x006280A0
-__declspec(noinline) int __stdcall ITEMS_CheckItemFlag(D2UnitStrc* pItem, unsigned int dwFlag, int nLine, const char* szFile)
+int __stdcall ITEMS_CheckItemFlag(D2UnitStrc* pItem, unsigned int dwFlag, int nLine, const char* szFile)
 {
     if (pItem && pItem->dwUnitType == UNIT_ITEM && pItem->pItemData)
     {
@@ -1316,7 +1329,7 @@ unsigned int __stdcall ITEMS_GetNormalCode(D2UnitStrc* hItem)
 }
 
 // 0x00628830
-static int __fastcall ITEMS_ApplyAffixLevelRequirement(int required, D2MagicAffixTxt* record, D2UnitStrc* player)
+static inline int __fastcall ITEMS_ApplyAffixLevelRequirement(int required, D2MagicAffixTxt* record, D2UnitStrc* player)
 {
     if (!record)
         return required;
@@ -1453,12 +1466,12 @@ unsigned int __stdcall ITEMS_CheckIfBeltable(D2UnitStrc* pItem)
 // 0x00628A40
 int __stdcall ITEMS_ComparePotionTypes(D2UnitStrc* pItem1, D2UnitStrc* pItem2)
 {
-    static int gdwHealthPotionCodes[] = { 0x20317068, 0x20327068, 0x20337068, 0x20347068, 0x20357068 };  // 0x00744684
-    extern unsigned int gnHealthPotionCodeCount; // 0x00744698
-    static int gdwManaPotionCodes[] = { 0x2031706D, 0x2032706D, 0x2033706D, 0x2034706D, 0x2035706D };    // 0x0074466C
-    extern unsigned int gnManaPotionCodeCount; // 0x00744680
-    static int gdwRejuvPotionCodes[] = { 0x206C7672, 0x20737672 };                                       // 0x00744660
-    extern unsigned int gnRejuvPotionCodeCount; // 0x00744668
+    static int gdwHealthPotionCodes[] = { ' 1ph', ' 2ph', ' 3ph', ' 4ph', ' 5ph' }; // 0x00744684
+    static unsigned int gnHealthPotionCodeCount = sizeof(gdwHealthPotionCodes) / sizeof(gdwHealthPotionCodes[0]); // 0x00744698
+    static int gdwManaPotionCodes[] = { ' 1pm', ' 2pm', ' 3pm', ' 4pm', ' 5pm' }; // 0x0074466C
+    static unsigned int gnManaPotionCodeCount = sizeof(gdwManaPotionCodes) / sizeof(gdwManaPotionCodes[0]); // 0x00744680
+    static int gdwRejuvPotionCodes[] = { ' lvr', ' svr' }; // 0x00744660
+    static unsigned int gnRejuvPotionCodeCount = sizeof(gdwRejuvPotionCodes) / sizeof(gdwRejuvPotionCodes[0]); // 0x00744668
 
     if (pItem1 && pItem2)
     {
@@ -1535,7 +1548,7 @@ int __stdcall ITEMS_ComparePotionTypes(D2UnitStrc* pItem1, D2UnitStrc* pItem2)
     return 0;
 }
 
-static D2SkillsTxt* SKILLS_GetSkillsTxtRecord_Inl(int nSkillId)
+static inline D2SkillsTxt* SKILLS_GetSkillsTxtRecord_Inl(int nSkillId)
 {
     if (nSkillId >= 0 && nSkillId < sgptDataTables->nSkillsTxtRecordCount)
     {
@@ -1919,7 +1932,7 @@ int __stdcall ITEMS_IsMagSetRarUniCrfOrTmp(D2UnitStrc* pItem)
 }
 
 // 0x0062BBD0
-int __stdcall ITEMS_GetStaffMods(D2UnitStrc* pItem)
+inline int __stdcall ITEMS_GetStaffMods(D2UnitStrc* pItem)
 {
     if (pItem && pItem->dwUnitType == UNIT_ITEM)
     {
@@ -1979,7 +1992,7 @@ short __stdcall ITEMS_GetDexBonus(D2UnitStrc* pItem)
 }
 
 // 0x006298E0
-int __stdcall ITEMS_CheckIfSocketableByItemId(int nItemId)
+inline int __stdcall ITEMS_CheckIfSocketableByItemId(int nItemId)
 {
     D2ItemsTxt* pItemsTxtRecord = DATATBLS_GetItemsTxtRecord(nItemId);
     if (!pItemsTxtRecord)
@@ -2017,7 +2030,7 @@ int __stdcall ITEMS_HasDurability(D2UnitStrc* pItem)
 }
 
 // 0x00629990
-unsigned char __stdcall ITEMS_GetAllowedGemSocketsFromItemId(int nItemId)
+inline unsigned char __stdcall ITEMS_GetAllowedGemSocketsFromItemId(int nItemId)
 {
     D2ItemsTxt* pItemsTxtRecord = DATATBLS_GetItemsTxtRecord(nItemId);
     if (!pItemsTxtRecord)
@@ -2639,7 +2652,7 @@ int __stdcall ITEMS_Is1Or2Handed(D2UnitStrc* hPlayer, D2UnitStrc* hItem)
 }
 
 // 0x0062A250
-static unsigned char ITEMS_PackTransformColor(int nTransform, int nColor)
+static inline unsigned char ITEMS_PackTransformColor(int nTransform, int nColor)
 {
     if (nTransform <= 0 || nTransform >= 9 || nColor < 0 || nColor >= 0x15)
     {
@@ -3395,9 +3408,8 @@ static int __stdcall ITEMS_DecodeItemBitstreamCompact(D2UnitStrc* pItem, D2BitBu
     return 1;
 }
 
-// Kept noinline: a static whose callers here pass its arguments in registers (the #368 case).
 // 0x0062AC80
-static __declspec(noinline) void __stdcall ITEMS_ReadStatFromItemBitstream(D2BitBufferStrc* pBuffer, D2StatListStrc* pStatList, D2ItemStatCostTxt* pItemStatCostTxtRecord, int nStatId, unsigned int dwVersion, int n109)
+static void __stdcall ITEMS_ReadStatFromItemBitstream(D2BitBufferStrc* pBuffer, D2StatListStrc* pStatList, D2ItemStatCostTxt* pItemStatCostTxtRecord, int nStatId, unsigned int dwVersion, int n109)
 {
     int nParamBits = (&pItemStatCostTxtRecord->nSaveParamBits)[n109];
     int nSaveBits = (&pItemStatCostTxtRecord->nSaveBits)[n109];
@@ -3533,7 +3545,7 @@ void __stdcall sub_0062BCB0_AddSockets(D2UnitStrc* item, int sockets) {
     }
 }
 
-static void ITEMS_GetDimensionsInl(D2UnitStrc* pItem, unsigned char* pWidth, unsigned char* pHeight)
+static inline void ITEMS_GetDimensionsInl(D2UnitStrc* pItem, unsigned char* pWidth, unsigned char* pHeight)
 {
     *pWidth = 0;
     *pHeight = 0;
@@ -3549,7 +3561,7 @@ static void ITEMS_GetDimensionsInl(D2UnitStrc* pItem, unsigned char* pWidth, uns
     }
 }
 
-static void ITEMS_SetOrRemoveFlagInl(unsigned int* pFlags, unsigned int nFlag, int bSet)
+static inline void ITEMS_SetOrRemoveFlagInl(unsigned int* pFlags, unsigned int nFlag, int bSet)
 {
     if (bSet)
     {
@@ -3561,7 +3573,7 @@ static void ITEMS_SetOrRemoveFlagInl(unsigned int* pFlags, unsigned int nFlag, i
     }
 }
 
-static void ITEMS_SetItemFlagInl(D2UnitStrc* pItem, unsigned int dwFlag, int bSet)
+static inline void ITEMS_SetItemFlagInl(D2UnitStrc* pItem, unsigned int dwFlag, int bSet)
 {
     if (pItem && pItem->dwUnitType == UNIT_ITEM && pItem->pItemData)
     {
@@ -3655,7 +3667,7 @@ int __stdcall ITEMS_GetCompactItemDataFromBitstream(unsigned char* pBitstream, u
     return 1;
 }
 
-static int ITEMS_IsMagSetRarUniCrfOrTmp_Inline(D2UnitStrc* pItem)
+static inline int ITEMS_IsMagSetRarUniCrfOrTmp_Inline(D2UnitStrc* pItem)
 {
     const int nType = pItem ? pItem->dwUnitType : UNIT_INVALID;
     if (nType == 4 && pItem->pItemData)
@@ -3785,9 +3797,8 @@ const D2RunesTxt* __stdcall ITEMS_GetRunesTxtRecordFromItem(D2UnitStrc* pItem)
     return 0;
 }
 
-// Kept noinline: a static whose callers here pass its arguments in registers (the #368 case).
 // 0x0062AF50
-static __declspec(noinline) void __stdcall ITEMS_WriteBitsToBitstream(D2BitBufferStrc* pBuffer, unsigned int nData, int nBits)
+static void __stdcall ITEMS_WriteBitsToBitstream(D2BitBufferStrc* pBuffer, unsigned int nData, int nBits)
 {
     if (nBits != 32)
     {
@@ -7377,9 +7388,8 @@ void __stdcall STATES_ToggleState(D2UnitStrc* pUnit, int nState, int bSet)
     }
 }
 
-// Kept noinline: ITEMS_GetColor (0x0062C100) calls it once out of line in the image, and inlining it here changes that caller.
 // 0x00639DF0
-__declspec(noinline) int __stdcall STATES_CheckState(D2UnitStrc* pUnit, int nState)
+int __stdcall STATES_CheckState(D2UnitStrc* pUnit, int nState)
 {
     if (pUnit)
     {
@@ -8215,68 +8225,7 @@ int __fastcall ITEMS_GetRequiredLevel(D2UnitStrc* pItem, D2UnitStrc* pPlayer)
     return nRequiredLevel > 0 ? nRequiredLevel : 0;
 }
 
-#pragma pack(push, 1)
-struct d2data_007446E8_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
 extern "C" const int gData_006E90B8[5]; // 0x006E90B8
-extern "C" struct d2data_007446E8_t gData_007446E8; // 0x007446E8
-
-extern unsigned int gnRejuvPotionCodeCount = 2; // 0x00744668
-
-extern unsigned int gnManaPotionCodeCount = 5; // 0x00744680
-
-extern unsigned int gnHealthPotionCodeCount = 5; // 0x00744698
-
-extern char* gpszDefaultString = (char*)""; // 0x007446E4
-
-extern D2WeaponClassCodeStrc gWeaponClassTable[8] = {
-    { 0x20776F62, 1 },
-    { 0x20736831, 2 },
-    { 0x20746831, 3 },
-    { 0x20667473, 4 },
-    { 0x20736832, 5 },
-    { 0x20746832, 6 },
-    { 0x20776278, 7 },
-    { 0x20317468, 12 }
-}; // 0x007446A0
-
-extern unsigned int gnWeaponClassTableCount = 8; // 0x007446E0
 
 extern "C" const int gData_006E90B8[5] = { 165, 166, 167, 168, 169 }; // 0x006E90B8
 #pragma comment(linker, "/alternatename:?gnItemSetStatesBySetIndex@@3PAHA=_gData_006E90B8")
-
-extern "C" struct d2data_007446E8_t gData_007446E8 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x007446E8

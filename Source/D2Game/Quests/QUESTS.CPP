@@ -1155,7 +1155,7 @@ int __stdcall QUESTS_CheckNotIntroQuest(D2GameStrc* ptGame, int nQuestId)
 }
 
 // 0x00544520
-__declspec(noinline) void __fastcall QUESTS_SendCurrentFlags(D2GameStrc* pGame, D2ClientStrc* pClient)
+void __fastcall QUESTS_SendCurrentFlags(D2GameStrc* pGame, D2ClientStrc* pClient)
 {
     D2QuestInfoStrc* pQuestHead = pGame->pQuestControl;
     D2_ASSERT(pQuestHead->bPickedSet, 2013);
@@ -2799,7 +2799,7 @@ static inline int MONSTERREGION_SanitizeMonsterId(int nMonsterId)
     return -1;
 }
 
-static __forceinline D2MonStats2Txt* MONSTERREGION_GetMonStats2TxtRecord(int nMonsterId)
+static inline D2MonStats2Txt* MONSTERREGION_GetMonStats2TxtRecord(int nMonsterId)
 {
     if (nMonsterId >= 0 && nMonsterId < sgptDataTables->nMonStatsTxtRecordCount)
     {

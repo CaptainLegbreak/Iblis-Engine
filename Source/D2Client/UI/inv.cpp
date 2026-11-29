@@ -118,7 +118,7 @@ extern "C" __declspec(noreturn) void __cdecl exit(int nCode); // 0x00681E09
 
 
 
-void __stdcall sub_00420290_HandleMsg(SMSGHANDLER_PARAMS* pMsg); // 0x00420290
+int __stdcall SMsgBreakHandlerChain(SMSGHANDLER_PARAMS* pMsg); // 0x00420290
 
 void __cdecl GAME_ResetMouseButtons(); // 0x0044DA70
 
@@ -146,13 +146,13 @@ void __fastcall MSG_SendShorts(char nHeader, short nArg1, short nArg2, short nAr
 
 void __cdecl WARDENCLIENT_ActivatePendingModule(); // 0x00480230
 
-void __cdecl sub_0048A730(); // 0x0048A730
+void __cdecl INV_ResetEquipSounds(); // 0x0048A730
 
 void __cdecl HIREABLES_CloseHelpUi(); // 0x00494FC0
 
 void __fastcall sub_0049EB10_PostRecord(D2ClientRecordStrc* pRecord); // 0x0049EB10
 
-void __stdcall sub_004A1770(SMSGHANDLER_PARAMS* pMsg); // 0x004A1770
+void __stdcall TEXT_KeyUpMsg(SMSGHANDLER_PARAMS* pMsg); // 0x004A1770
 
 void __cdecl sub_004B8CB0_BeginTradeWait(); // 0x004B8CB0
 
@@ -245,11 +245,11 @@ void __fastcall MSG_SendHeaderOnly(char nValue); // 0x00478590
 
 void __fastcall ARCHIVE_FreeClientCellFile(void* pCel); // 0x00478A00
 
-void __fastcall sub_00480930(int nType, int nUnitId); // 0x00480930
+void __fastcall UNITMODE_InteractWithUnit(unsigned short nType, int nUnitId); // 0x00480930
 
 void __cdecl sub_004B90B0(); // 0x004B90B0
 
-int __fastcall sub_004B9A00(int nSoundId, int nArg1, int nArg2, int nArg3, int nArg4); // 0x004B9A00
+int __fastcall SOUNDINST_PlaySound(int nSoundId, D2UnitStrc* pUnit, int nDelay, int nArg3, int nArg4); // 0x004B9A00
 
 
 extern int gnStashObjectId; // 0x00721E54
@@ -282,7 +282,7 @@ D2InventoryGridInfoStrc gtPlayerInvGrid; // 0x007BCB88
 
 void __fastcall MSG_SendDword(char nHeader, int nArg); // 0x00478680
 
-void __fastcall sub_004786D0_SendPacket(char nHeader, int nArg1, int nArg2, int nArg3); // 0x004786D0
+void __fastcall MSG_SendDwords3(unsigned char nHeader, unsigned int d1, unsigned int d5, unsigned int d9); // 0x004786D0
 
 int __cdecl INV_CheckTradeClickDelay(); // 0x00486D10
 
@@ -294,7 +294,7 @@ int __stdcall UNITS_GetInventoryRecordId(D2UnitStrc* pUnit, unsigned char nInvPa
 
 unsigned int __stdcall ITEMS_GetBaseCode(D2UnitStrc* hItem); // 0x00628590
 
-int __stdcall sub_0062A0A0(D2UnitStrc* pItem); // 0x0062A0A0
+unsigned int __stdcall ITEMS_GetTransmogrify(D2UnitStrc* pItem); // 0x0062A0A0
 
 
 
@@ -361,9 +361,9 @@ extern "C" unsigned int gValue_007BB5D8;
 
 extern "C" unsigned int gValue_007BB5E8;
 
-extern "C" unsigned int gValue_007BCBF0; // 0x007BCBF0
+extern int gnInvPanelMode; // 0x007BCBF0
 
-extern "C" unsigned int gValue_007BCE2C; // 0x007BCE2C
+extern int gbGoldButtonDisabled; // 0x007BCE2C
 
 extern "C" unsigned short gValue_007BB5E4;
 
@@ -378,7 +378,7 @@ extern int gScreenHeight;
 
 extern int gScreenWidth;
 
-extern unsigned int gUiState; // 0x007BCBF0
+extern int gnInvPanelMode; // 0x007BCBF0
 
 extern void* gResourceA;
 
@@ -407,7 +407,7 @@ extern int gnAutomapWidth; // 0x007A5220
 
 int __fastcall ROSTERPETS_FindPetIdByOwner(D2UnitStrc* pOwner, int nPetType, int bAny); // 0x00478F20
 
-void __stdcall sub_00467FA0(SMSGHANDLER_PARAMS* pMsg); // 0x00467FA0
+void __stdcall CURSOR_HandleButtonUp(SMSGHANDLER_PARAMS* pMsg); // 0x00467FA0
 
 int __fastcall ITEM_GetDropSound(D2UnitStrc* pItem); // 0x004C1D60
 
@@ -425,9 +425,9 @@ extern "C" unsigned char gbFlag_007BC9D8; // 0x007BC9D8
 
 void __cdecl GAME_ResetMouseState(); // 0x0044DA40
 
-void __fastcall sub_0046EE80_DrawCursorItem(D2UnitStrc* pItem, int nX, int nY); // 0x0046EE80
+int __fastcall GFX_DrawItemCel(D2UnitStrc* pItem, int nX, int nY); // 0x0046EE80
 
-void __stdcall sub_00483E40(D2UnitStrc* pItem, D2InventoryGridInfoStrc* pGrid, int nX, int nY); // 0x00483E40
+void __stdcall INV_DrawItemSockets(D2UnitStrc* item, D2InventoryGridInfoStrc* grid, int x, int y); // 0x00483E40
 
 void __fastcall INV_DrawMercEquipHighlights(D2UnitStrc* pUnit); // 0x0048B3F0
 
@@ -449,11 +449,11 @@ extern unsigned char gPaletteD;
 
 void __fastcall CUNIT_ForEachObject(UnitCallback callback); // 0x004649D0
 
-void __fastcall sub_00489DA0(D2UnitStrc* unit); // 0x00489DA0
+void __fastcall INV_RecordStashUnitId(D2UnitStrc* pUnit); // 0x00489DA0
 
 unsigned int __stdcall PaletteColor(unsigned int red, unsigned int green, unsigned int blue);
 
-void __fastcall sub_00478600(unsigned char command, unsigned short value, unsigned int word2, unsigned int word3); // 0x00478600
+void __fastcall MSG_SendShorts(char nHeader, short nArg1, short nArg2, short nArg3); // 0x00478600
 
 static void INV_DrawUnitEquippedItems(D2UnitStrc* pUnit); // 0x0048B540
 
@@ -476,7 +476,7 @@ static void __stdcall INV_GetItemDamageRange(D2UnitStrc* pItem, D2UnitStrc* pUni
 
 Unicode* __fastcall sub_00526F20(Unicode* pDst, const char* szSrc, int nMaxLength); // 0x00526F20
 
-void __fastcall sub_004521C0_SetTextColor(Unicode* pText, int nColor); // 0x004521C0
+Unicode* __fastcall INV_PrefixColorCode(Unicode* pText, int nDigit); // 0x004521C0
 
 
 
@@ -489,13 +489,13 @@ int __stdcall ITEMS_CheckIfThrowable(D2UnitStrc* pItem); // 0x0062BA80
 
 
 
-extern D2CelFileStrc* gpGoldButtonCel_007BCC34; // 0x007BCC34
+extern void* gpGoldButtonCel; // 0x007BCC34
 
-extern int gbGoldButtonDown_007BCE30; // 0x007BCE30
+extern int gbInvGoldButtonDown; // 0x007BCE30
 
-extern int gbGoldButtonDown_007BCE34; // 0x007BCE34
+extern int gbStashGoldButtonDown; // 0x007BCE34
 
-extern "C" const char szFmtD_006D57BC[]; // 0x006D57BC
+extern "C" const char gszFormatD[]; // 0x006D57BC
 
 static int __stdcall INV_IsMouseInBox(int nLeft, int nBottom, int nWidth, int nHeight); // 0x00486820
 
@@ -514,17 +514,17 @@ void __fastcall TEXT_DrawCenteredText(int nLeft, int nY, int nRight, const Unico
 
 const Unicode* __fastcall CUNIT_GetUnitName(D2UnitStrc* pUnit); // 0x00464A60
 
-int __fastcall sub_004A7660_SplitAtNewLine(Unicode* wszText, Unicode** ppSecond); // 0x004A7660
+int __fastcall TEXT_SplitAtNewline(Unicode* wszText, Unicode** ppNext); // 0x004A7660
 
 unsigned short __fastcall CUNIT_GetHotkeyBinding(int nA, int nB); // 0x00469AA0
 
 const Unicode* __fastcall CMDTBL_GetKeyName(int nA, int nB); // 0x0046A530
 
-extern D2CelFileStrc* gpBankCel; // 0x007BCC2C
+extern void* gArchiveA; // 0x007BCC2C
 
-extern D2CelFileStrc* gpTradeStashCel; // 0x007BCC3C
+extern void* gArchiveB; // 0x007BCC3C
 
-extern D2CelFileStrc* gpSuperTransmogrifierCel; // 0x007BCC30
+extern void* gUiArchive; // 0x007BCC30
 
 extern D2PanelLabelStrc gaPanelLabels[12]; // 0x006D9AE8
 
@@ -532,13 +532,13 @@ extern void* gpBtnCel; // 0x007BEF7C
 
 extern void* gpCellFile_007BEF78; // 0x007BEF78
 
-extern void* gpCellFile_007BEF10; // 0x007BEF10
+extern void* gpPopBeltCel; // 0x007BEF10
 
 extern void* gpCellFile_007BEF2C; // 0x007BEF2C
 
 extern void* gpCellFile_007BEF20; // 0x007BEF20
 
-extern D2HirelingIconRecordStrc* gpHirelingRecords_007BEEAC; // 0x007BEEAC
+extern void** gpHirelingRecords; // 0x007BEEAC
 
 int gdwGlobal_007BC974; // 0x007BC974
 
@@ -568,7 +568,7 @@ void __cdecl NPCMENU_CloseNpcShop();                                            
 
 int __fastcall sub_004DF9D0_CheckCacheEntry(int nId);                                                       // 0x004DF9D0
 
-int __stdcall sub_004F6480(D2GfxDataStrc* pContext, int nX, int nY, int nGamma, int nDrawMode, int nPalette); // 0x004F6480
+void __stdcall TEXTURE_CelDraw(D2GfxDataStrc* pData, int nXPos, int nYPos, unsigned int dwGamma, int eDrawMode, unsigned char* pPalette); // 0x004F6480
 
 
 
@@ -746,11 +746,11 @@ static void INV_SetSellButton(int nButton); // 0x00487E60
 
 static void INV_ClearButton(int nButton); // 0x00487EA0
 
-extern D2CelFileStrc* gpTorsoCell_007BCE68; // 0x007BCE68
+extern void* gpCelInvArmor; // 0x007BCE68
 
-extern D2CelFileStrc* gpHeadCell_007BCE74; // 0x007BCE74
+extern void* gpCelInvHelmGlove; // 0x007BCE74
 
-extern D2CelFileStrc* gpArmCell_007BCE7C; // 0x007BCE7C
+extern void* gpCelInvWeapons; // 0x007BCE7C
 
 
 
@@ -946,9 +946,9 @@ int __stdcall ITEMS_GetItemQuality(D2UnitStrc* pItem);                          
 
 unsigned short __stdcall ITEMS_GetSuffixId(D2UnitStrc* pItem, int nSuffix);                                 // 0x00627F80
 
-unsigned short __stdcall ITEMS_GetRarePrefixId(D2UnitStrc* pItem);                                          // 0x00627FE0
+unsigned short __stdcall ITEMS_GetRarePrefixIndex(D2UnitStrc* pItem); // 0x00627FE0
 
-unsigned short __stdcall ITEMS_GetRareSuffixId(D2UnitStrc* pItem);                                          // 0x00628040
+unsigned short __stdcall ITEMS_GetRareSuffixIndex(D2UnitStrc* pItem); // 0x00628040
 
 
 unsigned char __stdcall ITEMS_GetEarLevel(D2UnitStrc* pItem);                                               // 0x006283A0
@@ -1036,7 +1036,7 @@ void __cdecl UI_CancelCursorItemUse(); // 0x00453EC0
 
 int __fastcall AUTOMAP_IsCursorOverMiniPanelButton(SMSGHANDLER_PARAMS*); // 0x00498DC0
 
-void __cdecl sub_0048A730_SwapWeapons(); // 0x0048A730
+void __cdecl INV_ResetEquipSounds(); // 0x0048A730
 
 extern "C" void __cdecl sub_004B90B0_SendState(); // 0x004B90B0
 
@@ -1255,7 +1255,7 @@ static void INV_DrawMercStats(D2UnitStrc* pUnit); // 0x0048A990
 
 D2SetsTxt* __fastcall DATATBLS_GetSetsTxtRecord(int nSetId); // 0x00483410
 
-int __stdcall sub_00485410_AppendDamage(D2UnitStrc* pItem, Unicode* pText); // 0x00485410
+void __stdcall INV_BuildItemDamageText(D2UnitStrc* pItem, Unicode* pBuffer); // 0x00485410
 
 void __stdcall INV_AppendDefense(D2UnitStrc* pUnit, D2UnitStrc* pItem, Unicode* pText); // 0x00485EE0
 
@@ -1390,17 +1390,17 @@ D2UnitStrc* __cdecl NPCMENU_GetInteractNpc();                                   
 
 int __stdcall ITEMS_GetAllRepairCosts(D2GameStrc* pGame, D2UnitStrc* pUnit, int nNpcId, int nDifficulty, D2BitBufferStrc* pQuestFlags, void (__fastcall* pfCallback)(D2GameStrc*, D2UnitStrc*, D2UnitStrc*)); // 0x0062FE60
 
-D2UnitStrc* __cdecl sub_00463DD0();
+D2UnitStrc* __cdecl CUNIT_GetPlayerUnit();
 #define _INTSIZEOF(n) ((sizeof(n) + sizeof(int) - 1) & ~(sizeof(int) - 1))
 #define va_arg(ap, t) (*(t*)((ap += _INTSIZEOF(t)) - _INTSIZEOF(t)))
 struct D2DynamicPathStrc;
 extern int gnAutomapHeight_007A521C; // 0x007A521C
 
-extern int gnGlobal_0072215C; // 0x0072215C
+extern int gnButtonRow; // 0x0072215C
 
-extern int gaButtonY_00722168[][4]; // 0x00722168
+extern int gaNpcButtonX[][4]; // 0x00722168
 
-extern unsigned char gnGlobal_007BCC05; // 0x007BCC05
+extern unsigned char gnMaxTab; // 0x007BCC05
 
 typedef char* va_list;
 extern int gbNpcButtonHandled; // 0x007BCC48
@@ -1992,7 +1992,7 @@ void __stdcall INV_DrawItemSockets(D2UnitStrc* item, D2InventoryGridInfoStrc* gr
         context.pCelFile = gpGemSocketCel;
         context.nDirection = 0;
         context.nFrame = 0;
-        sub_004F6480(&context, drawX - 1, drawY, -1, 0, 0);
+        TEXTURE_CelDraw(&context, drawX - 1, drawY, -1, 0, 0);
         if (socketItem)
         {
             D2UnitStrc* checked = INVENTORY_UnitIsItem(socketItem);
@@ -2702,7 +2702,7 @@ void __stdcall INV_BuildItemDamageText(D2UnitStrc* pItem, Unicode* pBuffer)
         nElemMin = MISSILE_GetMinElemDamage(0, pPlayer, nMin, 1);
         nMax = MISSILE_GetMaxElemDamage(0, pPlayer, nMin, 1);
         sub_005267E0(wszText, D2LANG_GetStringFromTblIndex(0xD8B));
-        sub_004521C0_SetTextColor(wszText, 0);
+        INV_PrefixColorCode(wszText, 0);
 
         switch (MISSILE_GetElemTypeFromMissileId(nMin))
         {
@@ -2736,7 +2736,7 @@ void __stdcall INV_BuildItemDamageText(D2UnitStrc* pItem, Unicode* pBuffer)
 
         SStrPrintf(szValue, sizeof(szValue), "%i", nElemMin);
         sub_00526F20(wszValue, szValue, 9);
-        sub_004521C0_SetTextColor(wszValue, nColor);
+        INV_PrefixColorCode(wszValue, nColor);
         sub_00526700(wszText, wszSpace);
         sub_00526700(wszText, wszValue);
         if (nElemMin != nElemMax)
@@ -2745,7 +2745,7 @@ void __stdcall INV_BuildItemDamageText(D2UnitStrc* pItem, Unicode* pBuffer)
             sub_00526700(wszText, D2LANG_GetStringFromTblIndex(0xD88));
             SStrPrintf(szValue, sizeof(szValue), "%i", nElemMax);
             sub_00526F20(wszValue, szValue, 9);
-            sub_004521C0_SetTextColor(wszValue, nColor);
+            INV_PrefixColorCode(wszValue, nColor);
             sub_00526700(wszText, wszSpace);
             sub_00526700(wszText, wszValue);
         }
@@ -2770,7 +2770,7 @@ void __stdcall INV_BuildItemDamageText(D2UnitStrc* pItem, Unicode* pBuffer)
         SStrPrintf(szValue, sizeof(szValue), "%i", nMin);
         sub_00526F20(wszValue, szValue, 5);
         if (bModified)
-            sub_004521C0_SetTextColor(wszValue, 3);
+            INV_PrefixColorCode(wszValue, 3);
         sub_00526700(wszTwoHand, wszValue);
         sub_00526700(wszTwoHand, wszSpace);
         sub_00526700(wszTwoHand, D2LANG_GetStringFromTblIndex(0xD88));
@@ -2788,7 +2788,7 @@ void __stdcall INV_BuildItemDamageText(D2UnitStrc* pItem, Unicode* pBuffer)
         SStrPrintf(szValue, sizeof(szValue), "%i", nMin);
         sub_00526F20(wszValue, szValue, 5);
         if (bModified)
-            sub_004521C0_SetTextColor(wszValue, 3);
+            INV_PrefixColorCode(wszValue, 3);
         sub_00526700(wszOneHand, wszValue);
         sub_00526700(wszOneHand, wszSpace);
         sub_00526700(wszOneHand, D2LANG_GetStringFromTblIndex(0xD88));
@@ -2798,8 +2798,8 @@ void __stdcall INV_BuildItemDamageText(D2UnitStrc* pItem, Unicode* pBuffer)
         sub_00526700(wszOneHand, wszValue);
         sub_00526700(wszOneHand, wszNewLine);
 
-        sub_004521C0_SetTextColor(wszTwoHand, 0);
-        sub_004521C0_SetTextColor(wszOneHand, 0);
+        INV_PrefixColorCode(wszTwoHand, 0);
+        INV_PrefixColorCode(wszOneHand, 0);
         sub_005267E0(pBuffer, wszTwoHand);
         sub_00526700(pBuffer, wszOneHand);
     }
@@ -2824,7 +2824,7 @@ void __stdcall INV_BuildItemDamageText(D2UnitStrc* pItem, Unicode* pBuffer)
         sub_00526F20(wszValue, szValue, 9);
         sub_00526700(pBuffer, wszSpace);
         if (bModified)
-            sub_004521C0_SetTextColor(wszValue, 3);
+            INV_PrefixColorCode(wszValue, 3);
         sub_00526700(pBuffer, wszValue);
         sub_00526700(pBuffer, wszSpace);
         sub_00526700(pBuffer, D2LANG_GetStringFromTblIndex(0xD88));
@@ -2847,19 +2847,19 @@ void __stdcall INV_BuildItemDamageText(D2UnitStrc* pItem, Unicode* pBuffer)
         for (int i = 0; i < sizeof(wszTextBuf) / sizeof(wszText[0]); ++i)
             wszText[i].wChar = 0;
         sub_005267E0(wszText, D2LANG_GetStringFromTblIndex(0xD8B));
-        sub_004521C0_SetTextColor(wszText, 0);
+        INV_PrefixColorCode(wszText, 0);
         INV_GetItemDamageRange(pItem, pPlayer, 0x9F, 0xA0, &nMin, &nMax, &bModified);
         SStrPrintf(szValue, sizeof(szValue), "%i", nMin);
         sub_00526F20(wszValue, szValue, 9);
         const int nColor = bModified ? 3 : 0;
-        sub_004521C0_SetTextColor(wszValue, nColor);
+        INV_PrefixColorCode(wszValue, nColor);
         sub_00526700(wszText, wszSpace);
         sub_00526700(wszText, wszValue);
         sub_00526700(wszText, wszSpace);
         sub_00526700(wszText, D2LANG_GetStringFromTblIndex(0xD88));
         SStrPrintf(szValue, sizeof(szValue), "%i", nMax);
         sub_00526F20(wszValue, szValue, 9);
-        sub_004521C0_SetTextColor(wszValue, nColor);
+        INV_PrefixColorCode(wszValue, nColor);
         sub_00526700(wszText, wszSpace);
         sub_00526700(wszText, wszValue);
         sub_00526700(wszText, wszNewLine);
@@ -4031,7 +4031,7 @@ static int __stdcall INV_ClickGridItem(D2UnitStrc* pPlayer, D2InventoryStrc* pIn
     D2UnitStrc* pItem = INVENTORY_GetItemFromInventoryPage(pInventory, nGridX, nGridY, &nOutX, &nOutY, nRecord, nPage);
     if (pItem)
     {
-        if (!INVENTORY_GetCursorItem(pInventory) && sub_0062A0A0(pItem))
+        if (!INVENTORY_GetCursorItem(pInventory) && ITEMS_GetTransmogrify(pItem))
         {
             if (!ITEM_IsItemActionBlocked(pItem))
             {
@@ -4051,9 +4051,9 @@ static int __stdcall INV_ClickGridItem(D2UnitStrc* pPlayer, D2InventoryStrc* pIn
                     gbCubeItemClicked = 1;
                 }
 
-                sub_004786D0_SendPacket(0x20, pItem->dwUnitId, nUnitX, nUnitY);
+                MSG_SendDwords3(0x20, pItem->dwUnitId, nUnitX, nUnitY);
                 ITEM_SetUninterruptableState(pItem);
-                sub_004B9A00(ITEM_GetItemUseSound(pItem), 0, 0, 0, 0);
+                SOUNDINST_PlaySound(ITEM_GetItemUseSound(pItem), 0, 0, 0, 0);
                 gbHoverInGrid = 0;
                 return 1;
             }
@@ -4490,7 +4490,7 @@ void __fastcall INV_DrawGold(int nType)
             nIconY = gnScreenHeight + gnPanelOffsetY - 0xF2;
         }
         nIconX = gnPanelOffsetX + 0x49;
-        nFrame = gbGoldButtonDown_007BCE34 != 0;
+        nFrame = gbStashGoldButtonDown != 0;
         if (GAME_IsExpansion())
         {
             if (INV_IsMouseInBox(gnPanelOffsetX + 0x49, gnScreenHeight + gnPanelOffsetY - 0x1B6, 0x14, 0x12))
@@ -4513,7 +4513,7 @@ void __fastcall INV_DrawGold(int nType)
         nTextY = gnScreenHeight + gnPanelOffsetY - 0x48;
         nIconY = gnScreenHeight + gnPanelOffsetY - 0x45;
         nIconX = gnScreenWidth - gnPanelOffsetX - 0xED;
-        nFrame = gbGoldButtonDown_007BCE30 != 0;
+        nFrame = gbInvGoldButtonDown != 0;
         break;
 
     default:
@@ -4530,7 +4530,7 @@ void __fastcall INV_DrawGold(int nType)
     {
         Unicode wszGold[20] = {};
         char szGold[20];
-        SStrPrintf(szGold, 20, szFmtD_006D57BC, nGold);
+        SStrPrintf(szGold, 20, gszFormatD, nGold);
         sub_00526F20(wszGold, szGold, 19);
         if (nType == 2)
         {
@@ -4542,25 +4542,25 @@ void __fastcall INV_DrawGold(int nType)
     switch (nType)
     {
     case 0:
-        if (gbGoldButtonDown_007BCE34)
+        if (gbStashGoldButtonDown)
         {
             ++nIconY;
         }
         nIconX += 2;
         nIconY -= 2;
-        tData.pCelFile = gpGoldButtonCel_007BCC34;
+        tData.pCelFile = gpGoldButtonCel;
         tData.nFrame = nFrame;
         TEXTURE_CelDraw(&tData, nIconX, nIconY, -1, 5, 0);
         break;
 
     case 1:
-        if (gbGoldButtonDown_007BCE30)
+        if (gbInvGoldButtonDown)
         {
             ++nIconY;
         }
         nIconX += 1;
         nIconY -= 2;
-        tData.pCelFile = gpGoldButtonCel_007BCC34;
+        tData.pCelFile = gpGoldButtonCel;
         tData.nFrame = nFrame;
         TEXTURE_CelDraw(&tData, nIconX, nIconY, -1, 5, 0);
         break;
@@ -4593,13 +4593,13 @@ void __cdecl INV_DrawNpcShopPanel()
     tContext.pCelFile = gtNpcMenu.pBuySellCel;
     tContext.nDirection = 0;
     tContext.nFrame = 0;
-    sub_004F6480(&tContext, gnPanelOffsetX, gnScreenHeight + gnPanelOffsetY - 0xE0, -1, 5, 0);
+    TEXTURE_CelDraw(&tContext, gnPanelOffsetX, gnScreenHeight + gnPanelOffsetY - 0xE0, -1, 5, 0);
     tContext.nFrame = 1;
-    sub_004F6480(&tContext, gnPanelOffsetX + 0x100, gnScreenHeight + gnPanelOffsetY - 0xE0, -1, 5, 0);
+    TEXTURE_CelDraw(&tContext, gnPanelOffsetX + 0x100, gnScreenHeight + gnPanelOffsetY - 0xE0, -1, 5, 0);
     tContext.nFrame = 2;
-    sub_004F6480(&tContext, gnPanelOffsetX, gnScreenHeight + gnPanelOffsetY - 0x30, -1, 5, 0);
+    TEXTURE_CelDraw(&tContext, gnPanelOffsetX, gnScreenHeight + gnPanelOffsetY - 0x30, -1, 5, 0);
     tContext.nFrame = 3;
-    sub_004F6480(&tContext, gnPanelOffsetX + 0x100, gnScreenHeight + gnPanelOffsetY - 0x30, -1, 5, 0);
+    TEXTURE_CelDraw(&tContext, gnPanelOffsetX + 0x100, gnScreenHeight + gnPanelOffsetY - 0x30, -1, 5, 0);
 
     int nUnitId;
     if (NPCMENU_GetInteractNpcId(&nUnitId))
@@ -4615,7 +4615,7 @@ void __cdecl INV_DrawNpcShopPanel()
     for (int i = 0; i < gnButtonCount; ++i)
     {
         tContext.nFrame = gaPanelButtons_007BC9E0[i].nValue + gaPanelButtons_007BC9E0[i].nFrame;
-        sub_004F6480(&tContext, gaNpcButtonX[gnButtonRow][i] + gnPanelOffsetX - 1,
+        TEXTURE_CelDraw(&tContext, gaNpcButtonX[gnButtonRow][i] + gnPanelOffsetX - 1,
             gnScreenHeight + gnPanelOffsetY - 0x3F, -1, 5, 0);
     }
 
@@ -4640,7 +4640,7 @@ void __cdecl INV_DrawNpcShopPanel()
             {
                 tContext.nFrame = i + 4;
             }
-            sub_004F6480(&tContext, i * 0x50 + gnPanelOffsetX, gnScreenHeight + gnPanelOffsetY - 0x1C1, -1, 5, 0);
+            TEXTURE_CelDraw(&tContext, i * 0x50 + gnPanelOffsetX, gnScreenHeight + gnPanelOffsetY - 0x1C1, -1, 5, 0);
             if (!NPCMENU_IsGambleShop())
             {
                 D2Win_10117_DrawText(wszText, gaNpcTabs[i].nX - nWidth / 2 + gnPanelOffsetX,
@@ -4820,8 +4820,8 @@ void __stdcall INV_NpcPanelButtonUpMsg(SMSGHANDLER_PARAMS* pMsg)
                     continue;
                 }
 
-                if (gnInvMouseX > gnPanelOffsetX + gaButtonY_00722168[gnGlobal_0072215C][i]
-                    && gnInvMouseX < gnPanelOffsetX + gaButtonY_00722168[gnGlobal_0072215C][i] + 0x2D
+                if (gnInvMouseX > gnPanelOffsetX + gaNpcButtonX[gnButtonRow][i]
+                    && gnInvMouseX < gnPanelOffsetX + gaNpcButtonX[gnButtonRow][i] + 0x2D
                     && gnInvMouseY > sub_00488B00_PanelTop()
                     && gnInvMouseY < sub_00488B00_PanelTop() + 0x2C
                     && pButton->bActive == 1)
@@ -4844,7 +4844,7 @@ void __stdcall INV_NpcPanelButtonUpMsg(SMSGHANDLER_PARAMS* pMsg)
                     }
 
                     gnInvPanelMode = pButton->nMode;
-                    D2_ASSERT(gnGlobal_007BCC05 < 5, 0x22E0);
+                    D2_ASSERT(gnMaxTab < 5, 0x22E0);
                     const unsigned short nKey = pButton->nKey;
                     if (nKey == 0x0E)
                     {
@@ -4913,7 +4913,7 @@ void __stdcall INV_ConsumeMsg(SMSGHANDLER_PARAMS* pMsg)
 {
     pMsg->bReturn = 1;
     pMsg->lResult = 0;
-    sub_00420290_HandleMsg(pMsg);
+    SMsgBreakHandlerChain(pMsg);
 }
 
 // 0x00488E10
@@ -4949,7 +4949,7 @@ void __stdcall INV_ShopKeyMsg(SMSGHANDLER_PARAMS* pMsg)
         CMDTBL_ShowBelt();
     pMsg->bReturn = 1;
     pMsg->lResult = 1;
-    sub_00420290_HandleMsg(pMsg);
+    SMsgBreakHandlerChain(pMsg);
 }
 
 // 0x00488F10
@@ -5069,7 +5069,7 @@ void __fastcall INV_SetTradePanelOpen(int bOpen)
     char szPath[0x104];
     if (gbTradeAcceptedSelf || gbTradeAcceptedOther)
     {
-        sub_004B9A00(3, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(3, 0, 0, 0, 0);
     }
     gbTradeAcceptedSelf = 0;
     gbTradeAcceptedOther = 0;
@@ -5245,7 +5245,7 @@ void __stdcall INV_TradeBlockMsg(SMSGHANDLER_PARAMS* pMsg)
     {
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_00420290_HandleMsg(pMsg);
+        SMsgBreakHandlerChain(pMsg);
     }
 }
 
@@ -5256,7 +5256,7 @@ void __stdcall INV_TradeCancelMsg(SMSGHANDLER_PARAMS* pMsg)
     {
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_00420290_HandleMsg(pMsg);
+        SMsgBreakHandlerChain(pMsg);
         if (!UI_GetUIVarUnchecked(5))
             sub_004B8CB0_BeginTradeWait();
     }
@@ -5267,11 +5267,11 @@ void __fastcall INV_UpdateTradeAcceptSound(int bFirst, int bSecond)
 {
     if ((gbTradeAcceptedSelf || gbTradeAcceptedOther) && (!bFirst || !bSecond))
     {
-        sub_004B9A00(3, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(3, 0, 0, 0, 0);
     }
     else if ((!gbTradeAcceptedSelf && bFirst) || (bSecond && !gbTradeAcceptedOther))
     {
-        sub_004B9A00(1, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(1, 0, 0, 0, 0);
     }
     gbTradeAcceptedSelf = bFirst;
     gbTradeAcceptedOther = bSecond;
@@ -5292,18 +5292,6 @@ int __cdecl INV_IsInvPanelTradeMode()
 int __cdecl INV_IsSellMode()
 {
     return gnInvPanelMode == 4;
-}
-
-extern "C" RangeNode* __fastcall EXCEPTIONS_FindModuleByAddress(unsigned int address, RangeNode* node)
-{
-    while (node)
-    {
-        unsigned int start = node->start;
-        if (address >= start && address < start + node->size)
-            return node;
-        node = node->next;
-    }
-    return 0;
 }
 
 extern "C" void __fastcall sub_00468040_SetMode(unsigned int value, unsigned int alternate)
@@ -5327,22 +5315,13 @@ extern "C" unsigned int __fastcall sub_00479080_FindListValue(unsigned int key)
     return 0;
 }
 
-extern "C" void __cdecl CHAT_ResetChatHistory()
-{
-    gValue_00712F44 = 0x7;
-    gValue_00712F48 = 0x7;
-    gValue_007BB5D8 = 0;
-    gValue_007BB5E4 = 0;
-    gValue_007BB5E8 = 0;
-}
-
 // 0x00489880
 extern "C" void __cdecl INV_ReturnToStashState()
 {
-    bool transition = gValue_007BCBF0 == 0xD;
-    gValue_007BCE2C = 0;
+    bool transition = gnInvPanelMode == 0xD;
+    gbGoldButtonDisabled = 0;
     if (transition)
-        gValue_007BCBF0 = 0xC;
+        gnInvPanelMode = 0xC;
 }
 
 // 0x00489920
@@ -5499,7 +5478,7 @@ void __stdcall INV_StashCloseMsg(SMSGHANDLER_PARAMS* pMsg)
     {
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_00420290_HandleMsg(pMsg);
+        SMsgBreakHandlerChain(pMsg);
         if (!UI_GetUIVarUnchecked(5))
         {
             UI_SetUIVar(0x19, 1, 0);
@@ -5525,7 +5504,7 @@ void __stdcall INV_KeyNoRepeatMsg(SMSGHANDLER_PARAMS* pMsg)
         CMDTBL_ShowBelt();
     pMsg->bReturn = 1;
     pMsg->lResult = 0;
-    sub_00420290_HandleMsg(pMsg);
+    SMsgBreakHandlerChain(pMsg);
 }
 
 // 0x00489DA0
@@ -5567,8 +5546,8 @@ void __cdecl INV_OpenStashPanel()
     if (UI_SetUIVar(25, 0, 0))
     {
         gSelectionState = 0;
-        CUNIT_ForEachObject(sub_00489DA0);
-        gUiState = 12;
+        CUNIT_ForEachObject(INV_RecordStashUnitId);
+        gnInvPanelMode = 12;
         GAME_ResetMouseState();
         gButtonA = 0;
         gButtonB = 0;
@@ -5582,14 +5561,14 @@ void __cdecl INV_LoadStashPanelCels()
 {
     char szPath[0x104];
     gnGlobal_007BCAF0 = 0;
-    if (!gpBankCel)
+    if (!gArchiveA)
     {
         SStrPrintf(szPath, sizeof(szPath), "%s\\ui\\panel\\bank", gszDataGlobal);
-        gpBankCel = ARCHIVE_LoadClientCellFile(szPath, 0);
+        gArchiveA = ARCHIVE_LoadClientCellFile(szPath, 0);
         if (FOG_IsExpansion())
         {
             SStrPrintf(szPath, sizeof(szPath), "%s\\ui\\panel\\TradeStash", gszDataGlobal);
-            gpTradeStashCel = ARCHIVE_LoadClientCellFile(szPath, 0);
+            gArchiveB = ARCHIVE_LoadClientCellFile(szPath, 0);
         }
     }
 }
@@ -5597,11 +5576,11 @@ void __cdecl INV_LoadStashPanelCels()
 // 0x00489EE0
 void __cdecl INV_CloseStashPanel()
 {
-    if (gUiState == 12 || gUiState == 13)
+    if (gnInvPanelMode == 12 || gnInvPanelMode == 13)
     {
-        gUiState = 0;
+        gnInvPanelMode = 0;
         UI_SetUIVar(25, 1, 0);
-        sub_00478600(79, 18, 0, 0);
+        MSG_SendShorts(79, 18, 0, 0);
     }
     if (gArchiveA)
     {
@@ -5618,9 +5597,9 @@ void __cdecl INV_CloseStashPanel()
 // 0x00489F50
 void __cdecl INV_ResetStashPanel()
 {
-    if (gUiState == 12 || gUiState == 13)
+    if (gnInvPanelMode == 12 || gnInvPanelMode == 13)
     {
-        gUiState = 0;
+        gnInvPanelMode = 0;
         UI_SetUIVar(25, 1, 0);
     }
     if (gArchiveA)
@@ -5672,7 +5651,7 @@ void __cdecl INV_CloseCubePanel()
     {
         if (CUNIT_FindClientUnit(gnStashObjectId, 2))
         {
-            sub_00480930(2, gnStashObjectId);
+            UNITMODE_InteractWithUnit(2, gnStashObjectId);
         }
         gbCubeItemClicked = 0;
     }
@@ -5822,7 +5801,7 @@ void __stdcall INV_CubeBlockMsg(SMSGHANDLER_PARAMS* pMsg)
     {
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_00420290_HandleMsg(pMsg);
+        SMsgBreakHandlerChain(pMsg);
     }
 }
 
@@ -5833,7 +5812,7 @@ void __stdcall INV_CubeCloseMsg(SMSGHANDLER_PARAMS* pMsg)
     {
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_00420290_HandleMsg(pMsg);
+        SMsgBreakHandlerChain(pMsg);
         if (!GAME_GetUIVarState(1))
         {
             gnHoverTopX = -1;
@@ -5873,10 +5852,10 @@ void __cdecl INV_LoadCubePanelCel()
 {
     char szPath[0x104];
     gnGlobal_007BCAF0 = 0;
-    if (!gpSuperTransmogrifierCel)
+    if (!gUiArchive)
     {
         SStrPrintf(szPath, sizeof(szPath), "%s\\ui\\panel\\supertransmogrifier", gszDataGlobal);
-        gpSuperTransmogrifierCel = ARCHIVE_LoadClientCellFile(szPath, 0);
+        gUiArchive = ARCHIVE_LoadClientCellFile(szPath, 0);
     }
 }
 
@@ -5889,9 +5868,9 @@ void __cdecl sub_00494EB0_DrawUiRectangle()
 // 0x0048A500
 void __cdecl INV_ShutdownCubePanel()
 {
-    if (gUiState == 14)
+    if (gnInvPanelMode == 14)
     {
-        gUiState = 0;
+        gnInvPanelMode = 0;
         INV_CloseCubePanel();
     }
     if (gUiArchive)
@@ -6023,7 +6002,7 @@ void __cdecl INV_ResetEquipSounds()
     {
         return;
     }
-    sub_004B9A00(1, 0, 0, 0, 0);
+    SOUNDINST_PlaySound(1, 0, 0, 0, 0);
     MSG_SendHeaderOnly(0x60);
     D2InventoryStrc* pInventory = CUNIT_GetPlayerUnit()->pInventory;
     D2UnitStrc* pItem = INVENTORY_GetItemFromBodyLoc(pInventory, 4);
@@ -6088,7 +6067,7 @@ void __cdecl INV_DrawPanelLabels()
         const int nRight = gaPanelLabels[i].nX2 + gnPanelOffsetX;
         const int nY = gaPanelLabels[i].nY - gnPanelOffsetY;
         Unicode* pSecond;
-        if (sub_004A7660_SplitAtNewLine(wszText, &pSecond))
+        if (TEXT_SplitAtNewline(wszText, &pSecond))
         {
             TEXT_DrawCenteredText(nLeft, nY - 4, nRight, wszText, 0);
             TEXT_DrawCenteredText(nLeft, nY + 4, nRight, pSecond, 0);
@@ -6415,14 +6394,14 @@ void __stdcall INV_DrawMercEmptyBodyLocs(D2UnitStrc* pUnit)
     D2InventoryStrc* pInventory = pUnit->pInventory;
     if (!pInventory || !INVENTORY_GetItemFromBodyLoc(pInventory, 3))
     {
-        tGfx.pCelFile = gpTorsoCell_007BCE68;
+        tGfx.pCelFile = gpCelInvArmor;
         tGfx.nFrame = 0;
         TEXTURE_CelDraw(&tGfx, gaBodyLocRects[3].rect.nLeft + gtOffsetTorso.nX, gaBodyLocRects[3].rect.nBottom + gtOffsetTorso.nY, -1, 5, 0);
     }
 
     if (!pInventory || !INVENTORY_GetItemFromBodyLoc(pInventory, 1))
     {
-        tGfx.pCelFile = gpHeadCell_007BCE74;
+        tGfx.pCelFile = gpCelInvHelmGlove;
         tGfx.nFrame = 1;
         TEXTURE_CelDraw(&tGfx, gaBodyLocRects[1].rect.nLeft + gtOffsetHead.nX, gaBodyLocRects[1].rect.nBottom + gtOffsetHead.nY, -1, 5, 0);
     }
@@ -6433,7 +6412,7 @@ void __stdcall INV_DrawMercEmptyBodyLocs(D2UnitStrc* pUnit)
 
     if (!pLeftItem)
     {
-        tGfx.pCelFile = gpArmCell_007BCE7C;
+        tGfx.pCelFile = gpCelInvWeapons;
         tGfx.nFrame = 0;
         if (pRightItem)
         {
@@ -6450,7 +6429,7 @@ void __stdcall INV_DrawMercEmptyBodyLocs(D2UnitStrc* pUnit)
 
     if (!pRightItem)
     {
-        tGfx.pCelFile = gpArmCell_007BCE7C;
+        tGfx.pCelFile = gpCelInvWeapons;
         tGfx.nFrame = 0;
         if (pLeftItem)
         {
@@ -6600,11 +6579,11 @@ static void INV_DrawUnitEquippedItems(D2UnitStrc* pUnit)
                 + (gaBodyLocRects[i].nWidth - nWidth * gtHirelingInvGrid.nGridBoxWidth) / 2;
             const int nY = gaBodyLocRects[i].rect.nTop
                 + (gaBodyLocRects[i].nHeight - nHeight * gtHirelingInvGrid.nGridBoxWidth) / 2;
-            sub_0046EE80_DrawCursorItem(pItem, nX, nY);
+            GFX_DrawItemCel(pItem, nX, nY);
             if (gpHoverItem == pItem && ITEMS_CheckIfSocketable(pItem) && ITEMS_GetMaxSockets(pItem) > 0
                 && ITEMS_CheckItemFlag(pItem, 0x800, 0x30C8, ".\\UI\\inv.cpp"))
             {
-                sub_00483E40(pItem, &gtHirelingInvGrid, nX, nY);
+                INV_DrawItemSockets(pItem, &gtHirelingInvGrid, nX, nY);
             }
         }
     }
@@ -6653,7 +6632,7 @@ void __stdcall INV_MercPanelClickMsg(SMSGHANDLER_PARAMS* pMsg)
         gbBuySellPressed = 1;
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_004B9A00(4, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(4, 0, 0, 0, 0);
         SMsgBreakHandlerChain(pMsg);
         return;
     }
@@ -6686,7 +6665,7 @@ void __stdcall INV_MercInvClickMsg(SMSGHANDLER_PARAMS* pMsg)
     }
 
     pMsg->bReturn = 0;
-    sub_00467FA0(pMsg);
+    CURSOR_HandleButtonUp(pMsg);
     gbBuySellPressed = 0;
     if (!IsCursorInRectInline(0, 0, gnScreenWidth / 2, gnScreenHeight - 0x31))
     {
@@ -6712,7 +6691,7 @@ void __stdcall INV_MercInvClickMsg(SMSGHANDLER_PARAMS* pMsg)
                 if (ITEMS_CheckBodyLocation(pCursorItem, i) && ITEMS_CheckRequirements(pCursorItem, pPet, 0, 0, 0, 0) && INV_CanMercEquipItem(pPet, pCursorItem, &bSlotMatch))
                 {
                     ITEM_SetUninterruptableState(pCursorItem);
-                    sub_004B9A00(ITEM_GetDropSound(pCursorItem), 0, 0, 0, 0);
+                    SOUNDINST_PlaySound(ITEM_GetDropSound(pCursorItem), 0, 0, 0, 0);
                     MSG_SendWord(0x61, 0);
                 }
                 else if (ITEMS_CheckBodyLocation(pCursorItem, i) && INV_CanMercEquipItem(pPet, pCursorItem, &bSlotMatch) && bSlotMatch)
@@ -6726,7 +6705,7 @@ void __stdcall INV_MercInvClickMsg(SMSGHANDLER_PARAMS* pMsg)
 
                 pMsg->bReturn = 1;
                 pMsg->lResult = 0;
-                sub_00420290_HandleMsg(pMsg);
+                SMsgBreakHandlerChain(pMsg);
                 return;
             }
 
@@ -6748,7 +6727,7 @@ void __stdcall INV_MercInvClickMsg(SMSGHANDLER_PARAMS* pMsg)
     GAME_ResetMouseButtons();
     pMsg->bReturn = 1;
     pMsg->lResult = 0;
-    sub_00420290_HandleMsg(pMsg);
+    SMsgBreakHandlerChain(pMsg);
 }
 
 // 0x0048BA50
@@ -7109,8 +7088,8 @@ void __fastcall INV_BuildItemName(D2UnitStrc* pItem, Unicode* pOut, int nMaxLen)
             case ITEMQUAL_CRAFT:
             case ITEMQUAL_TEMPERED:
             {
-                D2RareAffixTxt* pRarePrefix = DATATBLS_GetRareAffixTxtRecord(ITEMS_GetRarePrefixId(pItem));
-                D2RareAffixTxt* pRareSuffix = DATATBLS_GetRareAffixTxtRecord(ITEMS_GetRareSuffixId(pItem));
+                D2RareAffixTxt* pRarePrefix = DATATBLS_GetRareAffixTxtRecord(ITEMS_GetRarePrefixIndex(pItem));
+                D2RareAffixTxt* pRareSuffix = DATATBLS_GetRareAffixTxtRecord(ITEMS_GetRareSuffixIndex(pItem));
                 if (pRarePrefix)
                 {
                     if (pRarePrefix->wStringId)
@@ -7550,7 +7529,7 @@ void __fastcall INV_DrawSetItemTooltip(D2UnitStrc* pUnit)
 
         if (STATLIST_GetMinDamageFromUnit(gpHoverItem, 0) >= 0 && STATLIST_GetMaxDamageFromUnit(gpHoverItem, 0) >= 0)
         {
-            sub_00485410_AppendDamage(gpHoverItem, wszDamage);
+            INV_BuildItemDamageText(gpHoverItem, wszDamage);
             INV_PrefixColorCode(wszDamage, 0);
             sub_00526700(wszStats, wszDamage);
         }
@@ -7883,7 +7862,7 @@ static int __stdcall INV_ClickInvGrid(D2UnitStrc* pUnit, D2InventoryStrc* pInven
                     else if ((nFlags & 4) && ITEMS_CheckIfBeltable(pHit) && !ITEMS_GetInvPage(pHit))
                     {
                         MSG_SendDword(0x63, pHit->dwUnitId);
-                        sub_004B9A00(0xEB, 0, 0, 0, 0);
+                        SOUNDINST_PlaySound(0xEB, 0, 0, 0, 0);
                     }
                     else
                     {
@@ -7926,7 +7905,7 @@ static int __stdcall INV_ClickInvGrid(D2UnitStrc* pUnit, D2InventoryStrc* pInven
                 {
                     MSG_SendTwoDwords(0x21, (!pCursorItem ? -1 : pCursorItem->dwUnitId), !pHit ? -1 : pHit->dwUnitId);
                     ITEM_SetUninterruptableState(pCursorItem);
-                    sub_004B9A00(ITEM_GetDropSound(pCursorItem), 0, 0, 0, 0);
+                    SOUNDINST_PlaySound(ITEM_GetDropSound(pCursorItem), 0, 0, 0, 0);
                     nResult = 1;
                 }
             }
@@ -7936,7 +7915,7 @@ static int __stdcall INV_ClickInvGrid(D2UnitStrc* pUnit, D2InventoryStrc* pInven
                 {
                     MSG_SendTwoDwords(0x28, (!pCursorItem ? -1 : pCursorItem->dwUnitId), !pHit ? -1 : pHit->dwUnitId);
                     ITEM_SetUninterruptableState(pCursorItem);
-                    sub_004B9A00(ITEM_GetDropSound(pHit), 0, 0, 0, 0);
+                    SOUNDINST_PlaySound(ITEM_GetDropSound(pHit), 0, 0, 0, 0);
                     bPlace = 0;
                     nResult = 1;
                 }
@@ -7948,7 +7927,7 @@ static int __stdcall INV_ClickInvGrid(D2UnitStrc* pUnit, D2InventoryStrc* pInven
                     SPELLSEL_UpdateSkillIcons();
                     MSG_SendTwoDwords(0x29, (!pCursorItem ? -1 : pCursorItem->dwUnitId), !pHit ? -1 : pHit->dwUnitId);
                     ITEM_SetUninterruptableState(pCursorItem);
-                    sub_004B9A00(ITEM_GetDropSound(pHit), 0, 0, 0, 0);
+                    SOUNDINST_PlaySound(ITEM_GetDropSound(pHit), 0, 0, 0, 0);
                     bPlace = 0;
                     nResult = 1;
                 }
@@ -7965,7 +7944,7 @@ LBL_CUBE:
                         {
                             MSG_SendTwoDwords(0x2A, (!pCursorItem ? -1 : pCursorItem->dwUnitId), !pHit ? -1 : pHit->dwUnitId);
                             ITEM_SetUninterruptableState(pCursorItem);
-                            sub_004B9A00(ITEM_GetDropSound(pHit), 0, 0, 0, 0);
+                            SOUNDINST_PlaySound(ITEM_GetDropSound(pHit), 0, 0, 0, 0);
                             nResult = 1;
                         }
                         else
@@ -7981,7 +7960,7 @@ LBL_CUBE:
                 {
                     MSG_SendFourDwords(0x1F, (!pCursorItem ? -1 : pCursorItem->dwUnitId), !pOther ? -1 : pOther->dwUnitId, gnHoverCellX, gnHoverCellY);
                     ITEM_SetUninterruptableState(pCursorItem);
-                    sub_004B9A00(ITEM_GetDropSound(pCursorItem), 0, 0, 0, 0);
+                    SOUNDINST_PlaySound(ITEM_GetDropSound(pCursorItem), 0, 0, 0, 0);
                     nResult = 1;
                 }
 LBL_DONE:
@@ -8010,7 +7989,7 @@ LBL_DONE:
             {
                 MSG_SendFourDwords(0x18, (!pCursorItem ? -1 : pCursorItem->dwUnitId), nCellX, nCellY, nPage);
                 ITEM_SetUninterruptableState(pCursorItem);
-                sub_004B9A00(ITEM_GetDropSound(pCursorItem), 0, 0, 0, 0);
+                SOUNDINST_PlaySound(ITEM_GetDropSound(pCursorItem), 0, 0, 0, 0);
                 nResult = 1;
             }
         }
@@ -8086,7 +8065,7 @@ int __fastcall sub_00490780_ClickRightArm(D2UnitStrc* pPlayer, D2InventoryStrc* 
         {
             MSG_SendTwoDwords(PACKET(0x1A), !pItem ? -1 : pItem->dwUnitId, MV(4));
             ITEM_SetUninterruptableState(pItem);
-            sub_004B9A00(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
+            SOUNDINST_PlaySound(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
             nResult = 1;
         }
         break;
@@ -8096,7 +8075,7 @@ int __fastcall sub_00490780_ClickRightArm(D2UnitStrc* pPlayer, D2InventoryStrc* 
             MSG_SendTwoDwords(PACKET(0x1B), !pItem ? -1 : pItem->dwUnitId, MV(4));
             ITEM_SetUninterruptableState(pOther);
             ITEM_SetUninterruptableState(pItem);
-            sub_004B9A00(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
+            SOUNDINST_PlaySound(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
             gbNpcTradeClicked = 1;
             nResult = 1;
         }
@@ -8135,7 +8114,7 @@ int __fastcall sub_00490780_ClickRightArm(D2UnitStrc* pPlayer, D2InventoryStrc* 
         {
             MSG_SendTwoDwords(PACKET(0x1D), !pItem ? -1 : pItem->dwUnitId, MV(4));
             ITEM_SetUninterruptableState(pItem);
-            sub_004B9A00(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
+            SOUNDINST_PlaySound(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
             nResult = 1;
         }
         break;
@@ -8154,7 +8133,7 @@ int __fastcall sub_00490780_ClickRightArm(D2UnitStrc* pPlayer, D2InventoryStrc* 
         {
             MSG_SendTwoDwords(PACKET(0x21), !pItem ? -1 : pItem->dwUnitId, !pSelected ? -1 : pSelected->dwUnitId);
             ITEM_SetUninterruptableState(pItem);
-            sub_004B9A00(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
+            SOUNDINST_PlaySound(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
             nResult = 1;
         }
         break;
@@ -8210,7 +8189,7 @@ int __fastcall sub_00490BA0_ClickLeftArm(D2UnitStrc* pPlayer, D2InventoryStrc* p
         {
             MSG_SendTwoDwords(PACKET(0x1A), !pItem ? -1 : pItem->dwUnitId, MV(5));
             ITEM_SetUninterruptableState(pItem);
-            sub_004B9A00(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
+            SOUNDINST_PlaySound(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
             nResult = 1;
         }
         break;
@@ -8220,7 +8199,7 @@ int __fastcall sub_00490BA0_ClickLeftArm(D2UnitStrc* pPlayer, D2InventoryStrc* p
             MSG_SendTwoDwords(PACKET(0x1B), !pItem ? -1 : pItem->dwUnitId, MV(5));
             ITEM_SetUninterruptableState(pRight);
             ITEM_SetUninterruptableState(pItem);
-            sub_004B9A00(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
+            SOUNDINST_PlaySound(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
             gbNpcTradeClicked = 1;
             nResult = 1;
         }
@@ -8259,7 +8238,7 @@ int __fastcall sub_00490BA0_ClickLeftArm(D2UnitStrc* pPlayer, D2InventoryStrc* p
         {
             MSG_SendTwoDwords(PACKET(0x1D), !pItem ? -1 : pItem->dwUnitId, MV(5));
             ITEM_SetUninterruptableState(pItem);
-            sub_004B9A00(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
+            SOUNDINST_PlaySound(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
             nResult = 1;
         }
         break;
@@ -8278,7 +8257,7 @@ int __fastcall sub_00490BA0_ClickLeftArm(D2UnitStrc* pPlayer, D2InventoryStrc* p
         {
             MSG_SendTwoDwords(PACKET(0x21), !pItem ? -1 : pItem->dwUnitId, !pLeft ? -1 : pLeft->dwUnitId);
             ITEM_SetUninterruptableState(pItem);
-            sub_004B9A00(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
+            SOUNDINST_PlaySound(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
             nResult = 1;
         }
         break;
@@ -8336,7 +8315,7 @@ int __fastcall sub_00490FC0_ClickBodyLoc(D2UnitStrc* pPlayer, D2InventoryStrc* p
             {
                 MSG_SendTwoDwords(MV(0x1A), !pItem ? -1 : pItem->dwUnitId, (unsigned short)nBodyLoc);
                 ITEM_SetUninterruptableState(pItem);
-                sub_004B9A00(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
+                SOUNDINST_PlaySound(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
                 gbNpcTradeClicked = 1;
                 nResult = 1;
             }
@@ -8362,7 +8341,7 @@ int __fastcall sub_00490FC0_ClickBodyLoc(D2UnitStrc* pPlayer, D2InventoryStrc* p
             {
                 MSG_SendTwoDwords(MV(0x1D), !pItem ? -1 : pItem->dwUnitId, (unsigned short)nBodyLoc);
                 ITEM_SetUninterruptableState(pItem);
-                sub_004B9A00(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
+                SOUNDINST_PlaySound(ITEM_GetDropSound(pItem), 0, 0, 0, 0);
                 nResult = 1;
             }
             break;
@@ -8392,13 +8371,13 @@ void __stdcall INV_HandlePanelClick(SMSGHANDLER_PARAMS* pMsg)
     if(!HIREABLES_AreBeltRowsShown()) {
         if(INV_IsOverGoldButton(x,y) && (gnInvPanelMode==0 || gnInvPanelMode==11 || gnInvPanelMode==12 || gnInvPanelMode==15)) {
             gbInvGoldButtonDown=1;
-            sub_004B9A00(4,0,0,0,0);
+            SOUNDINST_PlaySound(4,0,0,0,0);
         }
         if(INV_IsInNpcPanelRect(x,y) && (gnInvPanelMode==0 || gnInvPanelMode==19)) {
             gbPanelButtonDown=1;
             pMsg->bReturn=1;
             pMsg->lResult=0;
-            sub_004B9A00(4,0,0,0,0);
+            SOUNDINST_PlaySound(4,0,0,0,0);
             SMsgBreakHandlerChain(pMsg);
             return;
         }
@@ -8409,7 +8388,7 @@ void __stdcall INV_HandlePanelClick(SMSGHANDLER_PARAMS* pMsg)
             UI_SetUIVar(1,1,0);
             pMsg->bReturn=1;
             pMsg->lResult=0;
-            sub_004B9A00(4,0,0,0,0);
+            SOUNDINST_PlaySound(4,0,0,0,0);
             SMsgBreakHandlerChain(pMsg);
             return;
         }
@@ -8440,7 +8419,7 @@ USE_BODY_ACTION:
                     if(!ITEM_IsItemActionBlocked(cursor) && INV_CheckTradeClickDelay()) {
                         MSG_SendTwoDwords(0x28,!cursor?-1:cursor->dwUnitId,!bodyItem?-1:bodyItem->dwUnitId);
                         ITEM_SetUninterruptableState(cursor);
-                        sub_004B9A00(ITEM_GetDropSound(bodyItem),0,0,0,0);
+                        SOUNDINST_PlaySound(ITEM_GetDropSound(bodyItem),0,0,0,0);
                         handled=1;
                     }
                     result=0;
@@ -8449,7 +8428,7 @@ USE_BODY_ACTION:
 AFTER_BODY:
             if(!handled && GAME_IsExpansion() && INV_IsOverWeaponSwapTab(x,y)) {
                 pMsg->bReturn=1;
-                sub_0048A730_SwapWeapons();
+                INV_ResetEquipSounds();
                 SMsgBreakHandlerChain(pMsg);
                 return;
             }
@@ -8733,7 +8712,7 @@ void __stdcall INV_HandleNpcClick(SMSGHANDLER_PARAMS* msg)
     if(gnInvPanelMode!=0 && gnInvPanelMode!=1 && gnInvPanelMode!=3 && gnInvPanelMode!=2 && gnInvPanelMode!=4) goto HANDLE;
     if(!AUTOMAP_IsCursorOverMiniPanelButton(msg) && INV_IsInNpcPanelRect(x,y) && INV_IsNpcStateIdle()) {
         gbPanelButtonDown=1;msg->bReturn=1;msg->lResult=0;
-        sub_004B9A00(4,0,0,0,0);
+        SOUNDINST_PlaySound(4,0,0,0,0);
         SMsgBreakHandlerChain(msg);return;
     }
     if(CURSOR_GetCursorItem()) {
@@ -8757,19 +8736,19 @@ void __stdcall INV_HandleNpcClick(SMSGHANDLER_PARAMS* msg)
     if(x>=gnPanelOffsetX && x<=gnScreenWidth/2-1 && y>=gnScreenHeight + gnPanelOffsetY-0x1DF && y<=gnPanelOffsetY+gnScreenHeight-0x1C1) {
         if(x>=GetNpcTabLeft(0) && x<=GetNpcTabRight(0)) {
             if(gaNpcTabs[0].bEnabled && gnSelectedTab!=0) {
-                sub_004B9A00(6,0,0,0,0);gdwNpcPanelDelayTick=0;INV_SelectItemPageTab(0);
+                SOUNDINST_PlaySound(6,0,0,0,0);gdwNpcPanelDelayTick=0;INV_SelectItemPageTab(0);
             }
         } else if(x>=GetNpcTabLeft(1) && x<=GetNpcTabRight(1)) {
             if(gaNpcTabs[1].bEnabled && gnSelectedTab!=1) {
-                sub_004B9A00(6,0,0,0,0);gdwNpcPanelDelayTick=0;INV_SelectItemPageTab(1);
+                SOUNDINST_PlaySound(6,0,0,0,0);gdwNpcPanelDelayTick=0;INV_SelectItemPageTab(1);
             }
         } else if(x>=GetNpcTabLeft(2) && x<=GetNpcTabRight(2)) {
             if(gaNpcTabs[2].bEnabled && gnSelectedTab!=2) {
-                sub_004B9A00(6,0,0,0,0);gdwNpcPanelDelayTick=0;INV_SelectItemPageTab(2);
+                SOUNDINST_PlaySound(6,0,0,0,0);gdwNpcPanelDelayTick=0;INV_SelectItemPageTab(2);
             }
         } else if(x>GetNpcTabLeft(3) && x<GetNpcTabRight(3)) {
             if(gaNpcTabs[3].bEnabled && gnSelectedTab!=3) {
-                sub_004B9A00(6,0,0,0,0);gdwNpcPanelDelayTick=0;INV_SelectItemPageTab(3);
+                SOUNDINST_PlaySound(6,0,0,0,0);gdwNpcPanelDelayTick=0;INV_SelectItemPageTab(3);
             }
         } else {
             msg->bReturn=1;msg->lResult=0;SMsgBreakHandlerChain(msg);return;
@@ -8787,7 +8766,7 @@ void __stdcall INV_HandleNpcClick(SMSGHANDLER_PARAMS* msg)
             }
             if(clicked!=-1) {
                 if(gaNpcButtons[clicked].nId==1) {
-                    sub_004B9A00(1,0,0,0,0);
+                    SOUNDINST_PlaySound(1,0,0,0,0);
                     if(hasSelected==1) {
                         if(clicked==selected) {
                             gaNpcButtons[clicked].bActive=0;gnInvPanelMode=1;
@@ -8835,7 +8814,7 @@ void __stdcall INV_StashButtonDownMsg(SMSGHANDLER_PARAMS* pMsg)
         gbPanelButtonDown = 1;
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_004B9A00(4, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(4, 0, 0, 0, 0);
         SMsgBreakHandlerChain(pMsg);
         return;
     }
@@ -8844,7 +8823,7 @@ void __stdcall INV_StashButtonDownMsg(SMSGHANDLER_PARAMS* pMsg)
         gbStashGoldButtonDown = 1;
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_004B9A00(4, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(4, 0, 0, 0, 0);
         SMsgBreakHandlerChain(pMsg);
         return;
     }
@@ -8855,7 +8834,7 @@ void __stdcall INV_StashButtonDownMsg(SMSGHANDLER_PARAMS* pMsg)
         gbPanelButtonClicked = 1;
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_004B9A00(4, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(4, 0, 0, 0, 0);
         SMsgBreakHandlerChain(pMsg);
         return;
     }
@@ -8898,7 +8877,7 @@ void __stdcall INV_StashButtonDownMsg(SMSGHANDLER_PARAMS* pMsg)
         gbStashButtonDown = 0;
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_004B9A00(4, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(4, 0, 0, 0, 0);
         SMsgBreakHandlerChain(pMsg);
         gbTradeAcceptButtonDown = 0;
         gbStashButtonClicked = 0;
@@ -8913,7 +8892,7 @@ void __stdcall INV_StashButtonDownMsg(SMSGHANDLER_PARAMS* pMsg)
         gbStashButtonDown = 0;
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_004B9A00(4, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(4, 0, 0, 0, 0);
         SMsgBreakHandlerChain(pMsg);
         gbStashButtonClicked = 0;
         return;
@@ -8942,10 +8921,10 @@ void __stdcall INV_WeaponSwapKeyMsg(SMSGHANDLER_PARAMS* pMsg)
     if (GAME_IsExpansion())
     {
         if (!(pMsg->lParam & 0x40000000) && !UI_GetUIVarUnchecked(5))
-            sub_0048A730();
+            INV_ResetEquipSounds();
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_00420290_HandleMsg(pMsg);
+        SMsgBreakHandlerChain(pMsg);
     }
 }
 
@@ -9011,7 +8990,7 @@ void __stdcall INV_CubeButtonUpMsg(SMSGHANDLER_PARAMS* pMsg)
         gbPanelButtonDown = 1;
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_004B9A00(4, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(4, 0, 0, 0, 0);
         SMsgBreakHandlerChain(pMsg);
         return;
     }
@@ -9024,7 +9003,7 @@ void __stdcall INV_CubeButtonUpMsg(SMSGHANDLER_PARAMS* pMsg)
         gbPanelButtonClicked = 1;
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_004B9A00(4, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(4, 0, 0, 0, 0);
         SMsgBreakHandlerChain(pMsg);
         return;
     }
@@ -9038,7 +9017,7 @@ void __stdcall INV_CubeButtonUpMsg(SMSGHANDLER_PARAMS* pMsg)
             gbCubeCloseButtonDown = 1;
             gbPanelButtonClicked = 1;
             pMsg->bReturn = 1;
-            sub_004B9A00(4, 0, 0, 0, 0);
+            SOUNDINST_PlaySound(4, 0, 0, 0, 0);
         }
         pMsg->lResult = 0;
         SMsgBreakHandlerChain(pMsg);
@@ -9072,7 +9051,7 @@ void __stdcall INV_CubeButtonUpMsg(SMSGHANDLER_PARAMS* pMsg)
         gbCubeCloseButtonDown = 0;
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_004B9A00(4, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(4, 0, 0, 0, 0);
         SMsgBreakHandlerChain(pMsg);
     }
     else if (nX >= gnGlobal_007BCB30 && nX < gnGlobal_007BCB34 && nY >= 0 && nY <= gnGlobal_007BCB3C)

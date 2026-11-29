@@ -295,7 +295,6 @@ set(IBLIS_D2Game_SOURCES
     Source/D2Game/INVENTORY/InvMode.cpp
     Source/D2Game/ITEMS/ItemMode.cpp
     Source/D2Game/ITEMS/Items.cpp
-    Source/D2Game/ITEMS/Items_00558110.cpp
     Source/D2Game/ITEMS/ItemsMagic.cpp
     Source/D2Game/MISSILES/Missiles.cpp
     Source/D2Game/MISSILES/MissMode.cpp
@@ -591,6 +590,137 @@ set(IBLIS_Storm_SOURCES
     Source/Storm/zlib/zutil.c
 )
 
+# /TP /Gy /O2 /Oy- /Ob1 /Gd
+set_source_files_properties(
+    Source/D2BNClient/BnDownload.cpp
+    Source/D2BNClient/BNetGW.cpp
+    Source/D2BNClient/BnMessQueue.cpp
+    Source/D2BNClient/BNNews.cpp
+    Source/D2BNClient/BnSend.cpp
+    Source/D2BNClient/CACHE.CPP
+    Source/D2BNClient/grid.cpp
+    Source/D2BNClient/Unknown_00518B90.cpp
+    Source/D2BNClient/Unknown_00518C00.cpp
+    Source/D2BNClient/Unknown_0051A470.cpp
+    Source/D2BNClient/Unknown_00521BF0.cpp
+    Source/D2Game/Ai/AiBaal.cpp
+    Source/D2Game/Ai/AiGeneral.cpp
+    Source/D2Game/Ai/AiTatics.cpp
+    Source/D2Game/Ai/AiThink.cpp
+    Source/D2Game/Ai/AiThink4.cpp
+    Source/D2Game/Ai/AiUtil.cpp
+    Source/D2Game/DEBUG/Debug.cpp
+    Source/D2Game/GAME/Arena.cpp
+    Source/D2Game/GAME/CCmd.cpp
+    Source/D2Game/GAME/Clients.cpp
+    Source/D2Game/GAME/Event.cpp
+    Source/D2Game/GAME/Game.cpp
+    Source/D2Game/GAME/Level.cpp
+    Source/D2Game/GAME/SCmd.cpp
+    Source/D2Game/GAME/SCmd_0053E2C0.cpp
+    Source/D2Game/GAME/Targets.cpp
+    Source/D2Game/INVENTORY/InvMode.cpp
+    Source/D2Game/ITEMS/Items.cpp
+    Source/D2Game/ITEMS/ItemsMagic.cpp
+    Source/D2Game/MISSILES/Missiles.cpp
+    Source/D2Game/MISSILES/MissMode.cpp
+    Source/D2Game/MONSTER/Monster.cpp
+    Source/D2Game/MONSTER/MonsterAI.cpp
+    Source/D2Game/MONSTER/MonsterChoose.cpp
+    Source/D2Game/MONSTER/MonsterEval.cpp
+    Source/D2Game/MONSTER/MonsterMode.cpp
+    Source/D2Game/MONSTER/MonsterMsg.cpp
+    Source/D2Game/MONSTER/MonsterRegion.cpp
+    Source/D2Game/MONSTER/MonsterSpawn.cpp
+    Source/D2Game/MONSTER/MonsterUnique.cpp
+    Source/D2Game/OBJECTS/Objects.cpp
+    Source/D2Game/OBJECTS/OBJEVAL.CPP
+    Source/D2Game/OBJECTS/ObjMode.cpp
+    Source/D2Game/OBJECTS/objrgn.cpp
+    Source/D2Game/PLAYER/PartyScreen.cpp
+    Source/D2Game/PLAYER/PartyScreen_005A5DC0.cpp
+    Source/D2Game/PLAYER/Player.cpp
+    Source/D2Game/PLAYER/PlayerPets.cpp
+    Source/D2Game/PLAYER/PlrIntro.cpp
+    Source/D2Game/PLAYER/PlrModes.cpp
+    Source/D2Game/PLAYER/PlrMsg.cpp
+    Source/D2Game/PLAYER/PlrSave.cpp
+    Source/D2Game/PLAYER/PlrSave2.cpp
+    Source/D2Game/PLAYER/PlrTrade.cpp
+    Source/D2Game/Quests/a1q0.cpp
+    Source/D2Game/Quests/a1q1.cpp
+    Source/D2Game/Quests/a1q2.cpp
+    Source/D2Game/Quests/a1q3.cpp
+    Source/D2Game/Quests/a1q4.cpp
+    Source/D2Game/Quests/a1q5.cpp
+    Source/D2Game/Quests/a1q6.cpp
+    Source/D2Game/Quests/a2q0.cpp
+    Source/D2Game/Quests/a2q1.cpp
+    Source/D2Game/Quests/a2q2.cpp
+    Source/D2Game/Quests/a2q3.cpp
+    Source/D2Game/Quests/a2q4.cpp
+    Source/D2Game/Quests/a2q5.cpp
+    Source/D2Game/Quests/a2q6.cpp
+    Source/D2Game/Quests/a2q7.cpp
+    Source/D2Game/Quests/a2q8.cpp
+    Source/D2Game/Quests/a3q0.cpp
+    Source/D2Game/Quests/a3q1.cpp
+    Source/D2Game/Quests/a3q2.cpp
+    Source/D2Game/Quests/a3q3.cpp
+    Source/D2Game/Quests/a3q4.cpp
+    Source/D2Game/Quests/a3q5.cpp
+    Source/D2Game/Quests/a3q6.cpp
+    Source/D2Game/Quests/a3q7.cpp
+    Source/D2Game/Quests/a4q1.cpp
+    Source/D2Game/Quests/a4q2.cpp
+    Source/D2Game/Quests/a4q3.cpp
+    Source/D2Game/Quests/a5q0.cpp
+    Source/D2Game/Quests/a5q1.cpp
+    Source/D2Game/Quests/a5q2.cpp
+    Source/D2Game/Quests/a5q3.cpp
+    Source/D2Game/Quests/a5q4.cpp
+    Source/D2Game/Quests/a5q5.cpp
+    Source/D2Game/Quests/a5q6.cpp
+    Source/D2Game/Quests/QUESTS.CPP
+    Source/D2Game/Quests/QuestsFX.cpp
+    Source/D2Game/SKILLS/SkillAma.cpp
+    Source/D2Game/SKILLS/SkillAss.cpp
+    Source/D2Game/SKILLS/SkillBar.cpp
+    Source/D2Game/SKILLS/SkillDruid.cpp
+    Source/D2Game/SKILLS/SkillItem.cpp
+    Source/D2Game/SKILLS/SkillMonst.cpp
+    Source/D2Game/SKILLS/SkillNec.cpp
+    Source/D2Game/SKILLS/Skills.cpp
+    Source/D2Game/SKILLS/SkillSor.cpp
+    Source/D2Game/SKILLS/SkilPal.cpp
+    Source/D2Game/UNIT/Friendly.cpp
+    Source/D2Game/UNIT/Party.cpp
+    Source/D2Game/UNIT/PlayerList.cpp
+    Source/D2Game/UNIT/SUnit.cpp
+    Source/D2Game/UNIT/SUnitDmg.cpp
+    Source/D2Game/UNIT/SUnitEvent.cpp
+    Source/D2Game/UNIT/SUnitInactive.cpp
+    Source/D2Game/UNIT/SUnitMsg.cpp
+    Source/D2Game/UNIT/SUNITNPC.CPP
+    Source/D2Game/UNIT/sunitproxy.cpp
+    Source/D2Game/Unknown_00535E80.cpp
+    Source/D2Game/Unknown_005415A0.cpp
+    Source/D2Game/Unknown_0054DAC0.cpp
+    Source/D2Game/Unknown_00555C90.cpp
+    Source/D2Game/Unknown_0055B7E0.cpp
+    Source/D2Game/Unknown_00570420.cpp
+    Source/D2Game/Unknown_005947E0.cpp
+    Source/D2Game/Unknown_00596BB0.cpp
+    Source/D2Game/Unknown_0059F440.cpp
+    Source/D2Game/Unknown_005D1080.cpp
+    Source/D2Game/Unknown_005EFB80.cpp
+    Source/D2Game/Unknown_005FD470.cpp
+    Source/D2Game/Unknown_005FD850.cpp
+    Source/SRP/SHA.cpp
+    Source/SRP/SRP.cpp
+    Source/Storm/SOURCE/SSignature.cpp
+    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob1;/Gd")
+
 # /TP /Gy /O2 /Oy- /Ob1 /Gd /GS- /EHsc
 set_source_files_properties(
     Source/D2Client/CORE/ARCHIVE.CPP
@@ -714,146 +844,8 @@ set_source_files_properties(
     Source/D2Client/WARDEN/WardenClient.cpp
     PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob1;/Gd;/GS-;/EHsc")
 
-# /TP /Gy /O2 /Oy- /Ob1 /Gd
+# /TP /Gy /O2 /Oy- /Ob1 /Gd /EHsc
 set_source_files_properties(
-    Source/D2Game/Ai/AiBaal.cpp
-    Source/D2Game/Ai/AiGeneral.cpp
-    Source/D2Game/Ai/AiTatics.cpp
-    Source/D2Game/Ai/AiThink.cpp
-    Source/D2Game/Ai/AiThink4.cpp
-    Source/D2Game/Ai/AiUtil.cpp
-    Source/D2Game/DEBUG/Debug.cpp
-    Source/D2Game/GAME/Arena.cpp
-    Source/D2Game/GAME/CCmd.cpp
-    Source/D2Game/GAME/Clients.cpp
-    Source/D2Game/GAME/Event.cpp
-    Source/D2Game/GAME/Game.cpp
-    Source/D2Game/GAME/Level.cpp
-    Source/D2Game/GAME/SCmd.cpp
-    Source/D2Game/GAME/SCmd_0053E2C0.cpp
-    Source/D2Game/GAME/Targets.cpp
-    Source/D2Game/INVENTORY/InvMode.cpp
-    Source/D2Game/ITEMS/Items.cpp
-    Source/D2Game/ITEMS/Items_00558110.cpp
-    Source/D2Game/ITEMS/ItemsMagic.cpp
-    Source/D2Game/MISSILES/Missiles.cpp
-    Source/D2Game/MISSILES/MissMode.cpp
-    Source/D2Game/MONSTER/Monster.cpp
-    Source/D2Game/MONSTER/MonsterAI.cpp
-    Source/D2Game/MONSTER/MonsterChoose.cpp
-    Source/D2Game/MONSTER/MonsterEval.cpp
-    Source/D2Game/MONSTER/MonsterMode.cpp
-    Source/D2Game/MONSTER/MonsterMsg.cpp
-    Source/D2Game/MONSTER/MonsterRegion.cpp
-    Source/D2Game/MONSTER/MonsterSpawn.cpp
-    Source/D2Game/MONSTER/MonsterUnique.cpp
-    Source/D2Game/OBJECTS/Objects.cpp
-    Source/D2Game/OBJECTS/OBJEVAL.CPP
-    Source/D2Game/OBJECTS/ObjMode.cpp
-    Source/D2Game/OBJECTS/objrgn.cpp
-    Source/D2Game/PLAYER/PartyScreen.cpp
-    Source/D2Game/PLAYER/PartyScreen_005A5DC0.cpp
-    Source/D2Game/PLAYER/Player.cpp
-    Source/D2Game/PLAYER/PlayerPets.cpp
-    Source/D2Game/PLAYER/PlrIntro.cpp
-    Source/D2Game/PLAYER/PlrModes.cpp
-    Source/D2Game/PLAYER/PlrMsg.cpp
-    Source/D2Game/PLAYER/PlrSave.cpp
-    Source/D2Game/PLAYER/PlrSave2.cpp
-    Source/D2Game/PLAYER/PlrTrade.cpp
-    Source/D2Game/Quests/a1q0.cpp
-    Source/D2Game/Quests/a1q1.cpp
-    Source/D2Game/Quests/a1q2.cpp
-    Source/D2Game/Quests/a1q3.cpp
-    Source/D2Game/Quests/a1q4.cpp
-    Source/D2Game/Quests/a1q5.cpp
-    Source/D2Game/Quests/a1q6.cpp
-    Source/D2Game/Quests/a2q0.cpp
-    Source/D2Game/Quests/a2q1.cpp
-    Source/D2Game/Quests/a2q2.cpp
-    Source/D2Game/Quests/a2q3.cpp
-    Source/D2Game/Quests/a2q4.cpp
-    Source/D2Game/Quests/a2q5.cpp
-    Source/D2Game/Quests/a2q6.cpp
-    Source/D2Game/Quests/a2q7.cpp
-    Source/D2Game/Quests/a2q8.cpp
-    Source/D2Game/Quests/a3q0.cpp
-    Source/D2Game/Quests/a3q1.cpp
-    Source/D2Game/Quests/a3q2.cpp
-    Source/D2Game/Quests/a3q3.cpp
-    Source/D2Game/Quests/a3q4.cpp
-    Source/D2Game/Quests/a3q5.cpp
-    Source/D2Game/Quests/a3q6.cpp
-    Source/D2Game/Quests/a3q7.cpp
-    Source/D2Game/Quests/a4q1.cpp
-    Source/D2Game/Quests/a4q2.cpp
-    Source/D2Game/Quests/a4q3.cpp
-    Source/D2Game/Quests/a5q0.cpp
-    Source/D2Game/Quests/a5q1.cpp
-    Source/D2Game/Quests/a5q2.cpp
-    Source/D2Game/Quests/a5q3.cpp
-    Source/D2Game/Quests/a5q4.cpp
-    Source/D2Game/Quests/a5q5.cpp
-    Source/D2Game/Quests/a5q6.cpp
-    Source/D2Game/Quests/QUESTS.CPP
-    Source/D2Game/Quests/QuestsFX.cpp
-    Source/D2Game/SKILLS/SkillAma.cpp
-    Source/D2Game/SKILLS/SkillAss.cpp
-    Source/D2Game/SKILLS/SkillBar.cpp
-    Source/D2Game/SKILLS/SkillDruid.cpp
-    Source/D2Game/SKILLS/SkillItem.cpp
-    Source/D2Game/SKILLS/SkillMonst.cpp
-    Source/D2Game/SKILLS/SkillNec.cpp
-    Source/D2Game/SKILLS/Skills.cpp
-    Source/D2Game/SKILLS/SkillSor.cpp
-    Source/D2Game/SKILLS/SkilPal.cpp
-    Source/D2Game/UNIT/Friendly.cpp
-    Source/D2Game/UNIT/Party.cpp
-    Source/D2Game/UNIT/PlayerList.cpp
-    Source/D2Game/UNIT/SUnit.cpp
-    Source/D2Game/UNIT/SUnitDmg.cpp
-    Source/D2Game/UNIT/SUnitEvent.cpp
-    Source/D2Game/UNIT/SUnitInactive.cpp
-    Source/D2Game/UNIT/SUnitMsg.cpp
-    Source/D2Game/UNIT/SUNITNPC.CPP
-    Source/D2Game/UNIT/sunitproxy.cpp
-    Source/D2Game/Unknown_00535E80.cpp
-    Source/D2Game/Unknown_005415A0.cpp
-    Source/D2Game/Unknown_0054DAC0.cpp
-    Source/D2Game/Unknown_00555C90.cpp
-    Source/D2Game/Unknown_0055B7E0.cpp
-    Source/D2Game/Unknown_00570420.cpp
-    Source/D2Game/Unknown_005947E0.cpp
-    Source/D2Game/Unknown_00596BB0.cpp
-    Source/D2Game/Unknown_0059F440.cpp
-    Source/D2Game/Unknown_005D1080.cpp
-    Source/D2Game/Unknown_005EFB80.cpp
-    Source/D2Game/Unknown_005FD470.cpp
-    Source/D2Game/Unknown_005FD850.cpp
-    Source/SRP/SHA.cpp
-    Source/SRP/SRP.cpp
-    Source/Storm/SOURCE/SSignature.cpp
-    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob1;/Gd")
-
-# /TP /Gy /O2 /Oy- /Ob2 /Gd /EHsc
-set_source_files_properties(
-    Source/D2CMP/SRC/CelCmp.cpp
-    Source/D2CMP/SRC/CelCmp_00603280.cpp
-    Source/D2CMP/SRC/CelDataHash.cpp
-    Source/D2CMP/SRC/Codec.cpp
-    Source/D2CMP/SRC/FastCmp.cpp
-    Source/D2CMP/SRC/FindTiles.cpp
-    Source/D2CMP/SRC/GfxHash.cpp
-    Source/D2CMP/SRC/LRUCache.cpp
-    Source/D2CMP/SRC/Palette.cpp
-    Source/D2CMP/SRC/Raw.cpp
-    Source/D2CMP/SRC/SpriteCache.cpp
-    Source/D2CMP/SRC/SubTile.cpp
-    Source/D2CMP/SRC/Tilecmp.cpp
-    Source/D2CMP/SRC/TileLib.cpp
-    Source/D2CMP/SRC/TileProjects.cpp
-    Source/D2CMP/Unknown_006008D0.cpp
-    Source/D2CMP/Unknown_0060AE80.cpp
     Source/D2Common/Chat/Chat.cpp
     Source/D2Common/Chat/Ignorelist.cpp
     Source/D2Common/COLLISN/Collisn.cpp
@@ -933,13 +925,32 @@ set_source_files_properties(
     Source/D2Common/Unknown_00681000.cpp
     Source/D2Common/Unknown_00681490.cpp
     Source/D2Common/Waypoint/Waypoint.cpp
-    Source/Fog/Unknown_00401DF0.cpp
-    Source/Fog/Unknown_00402280.cpp
-    Source/Fog/Unknown_00402380.cpp
-    Source/Fog/Unknown_00402530.cpp
-    Source/Fog/Unknown_004025F0.cpp
-    Source/Storm/Unknown_00425720.cpp
-    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd;/EHsc")
+    Source/D2Game/GAME/Task.cpp
+    Source/Storm/SOURCE/SBig.cpp
+    Source/Storm/SOURCE/SBig_00423100.cpp
+    Source/Storm/SOURCE/SBig_004242C0.cpp
+    Source/Storm/SOURCE/SBig_00424B00.cpp
+    Source/Storm/SOURCE/SBig_00425350.cpp
+    Source/Storm/SOURCE/SBMP.CPP
+    Source/Storm/SOURCE/SCMD.CPP
+    Source/Storm/SOURCE/SCOMP.CPP
+    Source/Storm/SOURCE/SERR.CPP
+    Source/Storm/SOURCE/SEVT.CPP
+    Source/Storm/SOURCE/SFILE.CPP
+    Source/Storm/SOURCE/SLOG.CPP
+    Source/Storm/SOURCE/SMEM.CPP
+    Source/Storm/SOURCE/SMSG.CPP
+    Source/Storm/SOURCE/SREG.CPP
+    Source/Storm/SOURCE/SSignature_0041D4D0.cpp
+    Source/Storm/SOURCE/SSTR.CPP
+    Source/Storm/SOURCE/STORM.CPP
+    Source/Storm/SOURCE/SUNI.CPP
+    Source/Storm/Unknown_0041E9C0.cpp
+    Source/Storm/Unknown_0041F6A0.cpp
+    Source/Storm/Unknown_00421EA0.cpp
+    Source/Storm/Unknown_006C9A68.cpp
+    Source/Storm/Unknown_006CACE0.cpp
+    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob1;/Gd;/EHsc")
 
 # /TP /Gy /O2 /Oy- /Ob1 /Gd /GS-
 set_source_files_properties(
@@ -1022,16 +1033,6 @@ set_source_files_properties(
     Source/Bnclient/Unknown_00527BE0.cpp
     Source/Bnclient/Unknown_00528030.cpp
     Source/Bnclient/Unknown_0052A240.cpp
-    Source/D2BNClient/BnDownload.cpp
-    Source/D2BNClient/BNetGW.cpp
-    Source/D2BNClient/BnMessQueue.cpp
-    Source/D2BNClient/BnSend.cpp
-    Source/D2BNClient/CACHE.CPP
-    Source/D2BNClient/grid.cpp
-    Source/D2BNClient/Unknown_00518B90.cpp
-    Source/D2BNClient/Unknown_00518C00.cpp
-    Source/D2BNClient/Unknown_0051A470.cpp
-    Source/D2BNClient/Unknown_00521BF0.cpp
     Source/D2Game/GAME/Task_005645E0.cpp
     Source/D2Game/ITEMS/ItemMode.cpp
     Source/D2Hell/Unknown_00517623.cpp
@@ -1054,34 +1055,32 @@ set_source_files_properties(
     Source/Main/Unknown_004059D0.cpp
     PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd")
 
-# /TP /Gy /O2 /Oy- /Ob1 /Gd /EHsc
+# /TP /Gy /O2 /Oy- /Ob2 /Gd /EHsc
 set_source_files_properties(
-    Source/D2Game/GAME/Task.cpp
-    Source/Storm/SOURCE/SBig.cpp
-    Source/Storm/SOURCE/SBig_00423100.cpp
-    Source/Storm/SOURCE/SBig_004242C0.cpp
-    Source/Storm/SOURCE/SBig_00424B00.cpp
-    Source/Storm/SOURCE/SBig_00425350.cpp
-    Source/Storm/SOURCE/SBMP.CPP
-    Source/Storm/SOURCE/SCMD.CPP
-    Source/Storm/SOURCE/SCOMP.CPP
-    Source/Storm/SOURCE/SERR.CPP
-    Source/Storm/SOURCE/SEVT.CPP
-    Source/Storm/SOURCE/SFILE.CPP
-    Source/Storm/SOURCE/SLOG.CPP
-    Source/Storm/SOURCE/SMEM.CPP
-    Source/Storm/SOURCE/SMSG.CPP
-    Source/Storm/SOURCE/SREG.CPP
-    Source/Storm/SOURCE/SSignature_0041D4D0.cpp
-    Source/Storm/SOURCE/SSTR.CPP
-    Source/Storm/SOURCE/STORM.CPP
-    Source/Storm/SOURCE/SUNI.CPP
-    Source/Storm/Unknown_0041E9C0.cpp
-    Source/Storm/Unknown_0041F6A0.cpp
-    Source/Storm/Unknown_00421EA0.cpp
-    Source/Storm/Unknown_006C9A68.cpp
-    Source/Storm/Unknown_006CACE0.cpp
-    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob1;/Gd;/EHsc")
+    Source/D2CMP/SRC/CelCmp.cpp
+    Source/D2CMP/SRC/CelCmp_00603280.cpp
+    Source/D2CMP/SRC/CelDataHash.cpp
+    Source/D2CMP/SRC/Codec.cpp
+    Source/D2CMP/SRC/FastCmp.cpp
+    Source/D2CMP/SRC/FindTiles.cpp
+    Source/D2CMP/SRC/GfxHash.cpp
+    Source/D2CMP/SRC/LRUCache.cpp
+    Source/D2CMP/SRC/Palette.cpp
+    Source/D2CMP/SRC/Raw.cpp
+    Source/D2CMP/SRC/SpriteCache.cpp
+    Source/D2CMP/SRC/SubTile.cpp
+    Source/D2CMP/SRC/Tilecmp.cpp
+    Source/D2CMP/SRC/TileLib.cpp
+    Source/D2CMP/SRC/TileProjects.cpp
+    Source/D2CMP/Unknown_006008D0.cpp
+    Source/D2CMP/Unknown_0060AE80.cpp
+    Source/Fog/Unknown_00401DF0.cpp
+    Source/Fog/Unknown_00402280.cpp
+    Source/Fog/Unknown_00402380.cpp
+    Source/Fog/Unknown_00402530.cpp
+    Source/Fog/Unknown_004025F0.cpp
+    Source/Storm/Unknown_00425720.cpp
+    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd;/EHsc")
 
 # /TP /Gy /O2 /Oy- /Ob2 /Gd /EHa
 set_source_files_properties(
@@ -1145,11 +1144,6 @@ set_source_files_properties(
     Source/D2Hell/Unknown_00516D8B.cpp
     Source/D2Hell/Unknown_006C9A38.cpp
     PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd;/O1")
-
-# /TP /Gy /O2 /Oy- /Ob2 /Gd /Ob1
-set_source_files_properties(
-    Source/D2BNClient/BNNews.cpp
-    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd;/Ob1")
 
 # /TP /Gy /O2 /Oy /Ob2 /Gd /EHa
 set_source_files_properties(

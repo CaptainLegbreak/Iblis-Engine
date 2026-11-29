@@ -283,22 +283,11 @@ extern "C" const char gszCmnItemsH[];                                           
 
 extern "C" const char gszInvCpp[];                                                                  // 0x006D9BC0
 
-struct D2BodyLocRectStrc
-{
-    int nLeft;
-    int nRight;
-    int nTop;
-    int nBottom;
-    int unk0x10;
-};
-
 int __fastcall ROSTERPETS_FindPetIdByOwner(D2UnitStrc* pUnit, int nType, int bAny);                       // 0x00478F20
 
 void __cdecl INV_ResetHover();                                                                     // 0x00487990
 
 int __stdcall INV_IsCursorInRect(int nLeft, int nTop, int nRight, int nBottom);                    // 0x0048A790
-
-extern D2BodyLocRectStrc gaBodyLocRects[11];                                                       // 0x007BCD38
 
 extern int gbBuySellPressed; // 0x007BCEA0
 
@@ -595,7 +584,7 @@ static int INV_IsOverCubeButton(int nX, int nY); // 0x0048A000
 void __stdcall INV_CubeClickMsg(SMSGHANDLER_PARAMS* pMsg); // 0x0048A190
 
 
-static __forceinline int IsCursorInRectInline(int nLeft, int nTop, int nRight, int nBottom)
+static inline int IsCursorInRectInline(int nLeft, int nTop, int nRight, int nBottom)
 {
     int nX = sub_00468730();
     int nY = sub_00468740();
