@@ -3610,7 +3610,7 @@ typedef int (__stdcall* FARPROC)();
 
 typedef void (__fastcall* EventCallbackFunction)(D2GameStrc* pGame, D2UnitStrc* pUnit);
 
-extern EventCallbackFunction gpfnItemEventFunctions[15]; // 0x006E117C
+extern const EventCallbackFunction gpfnItemEventFunctions[15]; // 0x006E117C
 
 extern "C" __declspec(dllimport) int __stdcall IsBadCodePtr(FARPROC lpfn); // 0x006CC34C
 
@@ -6188,10 +6188,7 @@ void __fastcall ITEMMODE_DetachItemFromOwner(D2GameStrc* pGame, D2UnitStrc* pUni
     }
 }
 
-extern "C" const EventCallbackFunction gData_006E117C[15]; // 0x006E117C
-
-extern "C" const EventCallbackFunction gData_006E117C[15] = { 0, 0, 0, (EventCallbackFunction)&ITEMMODE_ReplenishItem, (EventCallbackFunction)&ITEMMODE_EventFn4_Return, 0, 0, 0, 0, 0, 0, 0, (EventCallbackFunction)&ITEMMODE_UpdateItemStatListExpiration }; // 0x006E117C
-#pragma comment(linker, "/alternatename:?gpfnItemEventFunctions@@3PAP6IXPAUD2GameStrc@@PAUD2UnitStrc@@@ZA=_gData_006E117C")
+extern const EventCallbackFunction gpfnItemEventFunctions[15] = { 0, 0, 0, (EventCallbackFunction)&ITEMMODE_ReplenishItem, (EventCallbackFunction)&ITEMMODE_EventFn4_Return, 0, 0, 0, 0, 0, 0, 0, (EventCallbackFunction)&ITEMMODE_UpdateItemStatListExpiration }; // 0x006E117C
 
 extern D2QuestItemPairStrc gaQuestItemPairs[4] = {
     { 3, 4 },

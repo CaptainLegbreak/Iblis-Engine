@@ -3856,16 +3856,12 @@ struct d2data_00741B14_t
 };
 #pragma pack(pop)
 
-extern "C" const int gData_006E328C[8]; // 0x006E328C
-extern "C" const int gData_006E32AC[8]; // 0x006E32AC
 extern "C" struct d2data_00741B14_t gData_00741B14; // 0x00741B14
 extern "C" const int gData_006E1274; // 0x006E1274
 
-extern "C" const int gData_006E328C[8] = { 0, 2, 2, 2, 0, -2, -2, -2 }; // 0x006E328C
-#pragma comment(linker, "/alternatename:?gnCurvingPathOffsetY@@3QBHB=_gData_006E328C")
+extern const int gnCurvingPathOffsetY[8] = { 0, 2, 2, 2, 0, -2, -2, -2 }; // 0x006E328C
 
-extern "C" const int gData_006E32AC[8] = { 2, 2, 0, -2, -2, -2, 0, 2 }; // 0x006E32AC
-#pragma comment(linker, "/alternatename:?gnCurvingPathOffsetX@@3QBHB=_gData_006E32AC")
+extern const int gnCurvingPathOffsetX[8] = { 2, 2, 0, -2, -2, -2, 0, 2 }; // 0x006E32AC
 
 extern int gnSrvChargedBoltTurnEvery = 15; // 0x00741B0C
 

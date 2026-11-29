@@ -266,7 +266,7 @@ static inline D2ActiveRoomStrc* DRLGWARP_GetActiveRoomFromRoomEx(D2DrlgRoomStrc*
     return pDrlgRoom->pRoom;
 }
 
-extern D2TileGroupStrc gaTileGroups[];                                                             // 0x006EED88
+extern const D2TileGroupStrc gaTileGroups[];                                                             // 0x006EED88
 
 static inline int TileMatches(int nTileIndex, int nOther)
 {
@@ -652,9 +652,7 @@ void __cdecl DRLGWARP_Nop()
 {
 }
 
-extern "C" const D2TileGroupStrc gData_006EED88[14]; // 0x006EED88
-
-extern "C" const D2TileGroupStrc gData_006EED88[14] = {
+extern const D2TileGroupStrc gaTileGroups[14] = {
     { 1 },
     { 0 },
     { 0 },
@@ -670,4 +668,3 @@ extern "C" const D2TileGroupStrc gData_006EED88[14] = {
     { 0, 4 },
     { 0, 5 }
 }; // 0x006EED88
-#pragma comment(linker, "/alternatename:?gaTileGroups@@3PAUD2TileGroupStrc@@A=_gData_006EED88")

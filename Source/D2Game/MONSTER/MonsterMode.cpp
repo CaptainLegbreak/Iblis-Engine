@@ -108,7 +108,7 @@ extern "C" __declspec(noreturn) void __cdecl exit(int nCode); // 0x00681E09
 
 extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize); // 0x00681EF0
 
-extern D2MonModeInfoTableStrc gtMonsterModeEventPolicies[]; // 0x006E23D0
+extern const D2MonModeInfoTableStrc gtMonsterModeEventPolicies[]; // 0x006E23D0
 
 int __fastcall MONSTERMODE_StartNeutral(D2GameStrc* pGame, D2ModeChangeStrc* pModeChange); // 0x005A73E0
 
@@ -2346,7 +2346,6 @@ struct d2data_0073C578_t
 #pragma pack(pop)
 
 extern "C" struct d2data_0073C578_t gData_0073C578; // 0x0073C578
-extern "C" const D2MonModeInfoTableStrc gData_006E23D0[16]; // 0x006E23D0
 
 extern MonEventFunc const gpMonsterEventFunctions[16] = { (MonEventFunc)&MONSTERMODE_EventModeChange, (MonEventFunc)&MONSTERMODE_EventEndAnimation, (MonEventFunc)&AITHINK_ExecuteMonsterAiTick, (MonEventFunc)&MONSTERMODE_ApplyStatRegen, 0, (MonEventFunc)&SKILLS_EventCallback_ActiveState, (MonEventFunc)&MONSTERMODE_EventFreeHoverText, (MonEventFunc)&MONSTERUNIQUE_EventExecuteUModCallbacks, (MonEventFunc)&SKILLS_EventCallback_PeriodicSkillAura, (MonEventFunc)&SKILLS_EventCallback_ItemAura, (MonEventFunc)&MONSTERMODE_EventClearTargetOverride, 0, (MonEventFunc)&MONSTERMODE_EventUpdateStatListExpirations }; // 0x006E2490
 
@@ -2417,7 +2416,7 @@ extern const D2MonModeCallbackTableStrc gTrappedSoul_Skill_Callbacks = { (MonMod
 
 extern const D2MonModeCallbackTableStrc gShadowMasterWarrior_Skill4_Callbacks = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_HandleEndAnimation, 1 }; // 0x006E23A0
 
-extern "C" const D2MonModeInfoTableStrc gData_006E23D0[16] = {
+extern const D2MonModeInfoTableStrc gtMonsterModeEventPolicies[16] = {
     { 0, 1 },
     { 0, 1 },
     { 1 },
@@ -2435,4 +2434,3 @@ extern "C" const D2MonModeInfoTableStrc gData_006E23D0[16] = {
     { 1 },
     { 1 }
 }; // 0x006E23D0
-#pragma comment(linker, "/alternatename:?gtMonsterModeEventPolicies@@3PAUD2MonModeInfoTableStrc@@A=_gData_006E23D0")

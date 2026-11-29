@@ -149,7 +149,7 @@ typedef void (__fastcall* StatListRemoveCallback)(D2UnitStrc* pUnit, int nState,
 
 D2GfxLightStrc* __fastcall DLIGHTMAP_MakeLightEntry(D2UnitStrc* pUnit, int nArg1, int nArg2, int nArg3, int nArg4, int nArg5, int nArg6); // 0x00474160
 
-void __fastcall sub_00474290(D2GfxLightStrc* pLight, int nRadius); // 0x00474290
+void __fastcall DLIGHTMAP_SetLightSize(D2GfxLightStrc* pLight, int nRadius); // 0x00474290
 
 void __fastcall DLIGHTMAP_ReleaseLight(void* pResource); // 0x004743D0
 
@@ -454,7 +454,7 @@ void __stdcall SKILLS_SetSpeedToTarget(D2UnitStrc* pMissile, D2UnitStrc* pUnit)
     int nTargetY;
     if (ITEM_GetTargetPosition(pUnit, &nTargetX, &nTargetY))
     {
-        int nDistance = UNITS_GetDistanceToCoordinates(pUnit, nTargetX, nTargetY);
+        int nDistance = DRLG_GetDistanceToXY(pUnit, nTargetX, nTargetY);
         if (nDistance < 1)
         {
             nDistance = 1;
@@ -479,7 +479,7 @@ void __fastcall SKILLS_AttachMissileLight(D2UnitStrc* pUnit, int nMissileId)
     if (pMissilesTxt->nLight)
     {
         D2GfxLightStrc* pLight = DLIGHTMAP_MakeLightEntry(pUnit, 1, 1, 0xFF, pMissilesTxt->nRGB[0], pMissilesTxt->nRGB[1], pMissilesTxt->nRGB[2]);
-        sub_00474290(pLight, pMissilesTxt->nLight);
+        DLIGHTMAP_SetLightSize(pLight, pMissilesTxt->nLight);
         void* pOld = SKILLS_SwapSkillListLight(pUnit, pLight);
         if (pOld)
             DLIGHTMAP_ReleaseLight(pOld);
@@ -2414,7 +2414,7 @@ void __fastcall SKILLS_ApplyClientSkillCalc(D2UnitStrc* pUnit, int nValue)
 
 extern void* gpfnClientStateEvents[2]; // 0x00727DB4
 
-int __fastcall sub_004DC110(void* pArg1, int nArg2, int nArg3, int nArg4, void* pfnCallback, int nArg6, int nArg7); // 0x004DC110
+int __fastcall CUNITEVENT_AddCltUnitEvent(void* pArg1, int nArg2, int nArg3, int nArg4, void* pfnCallback, int nArg6, int nArg7); // 0x004DC110
 
 // 0x004C7C40
 int __fastcall SKILLS_CallClientStateEvent(void* pArg1, int nArg2, int nArg3, int nArg4, unsigned int nIndex, int nArg6, int nArg7)
@@ -2424,7 +2424,7 @@ int __fastcall SKILLS_CallClientStateEvent(void* pArg1, int nArg2, int nArg3, in
         void* pfnCallback = gpfnClientStateEvents[nIndex];
         if (pfnCallback)
         {
-            return sub_004DC110(pArg1, nArg2, nArg3, nArg4, pfnCallback, nArg6, nArg7);
+            return CUNITEVENT_AddCltUnitEvent(pArg1, nArg2, nArg3, nArg4, pfnCallback, nArg6, nArg7);
         }
     }
 
@@ -2848,7 +2848,7 @@ extern "C" void __cdecl SKILLSMON_CheckTargetRoom(); // 0x004E39A0
 extern "C" void __cdecl SKILLDESC_CltDoSoundMissile(); // 0x004F0160
 extern "C" void __cdecl SKILLDESC_CltDoDirectionMissile(); // 0x004F01F0
 extern "C" void __cdecl SKILLSMON_RequestMissile(); // 0x004F0350
-extern "C" void __cdecl sub_004F0650_CreateClientMissiles(); // 0x004F0650
+extern "C" void __cdecl SKILLSEMON_CltMissileFan(); // 0x004F0650
 extern "C" void __cdecl SKILLSMON_StartTimedState(); // 0x004F0AB0
 extern "C" void __cdecl SKILLSMON_StoreTargetPos(); // 0x004F0C20
 extern "C" void __cdecl SKILLSMON_StoreTargetInfo(); // 0x004F0DD0
@@ -2956,5 +2956,5 @@ extern CLIENTSKILLSTARTFN gpfnClientSkillStartFuncs[70] = {
     0, (CLIENTSKILLSTARTFN)&SKILLS_CheckWeaponStart, (CLIENTSKILLSTARTFN)&SKILLS_CheckThrowStart, (CLIENTSKILLSTARTFN)&SKILLS_CheckPetTarget, (CLIENTSKILLSTARTFN)&sub_004C6020_AlwaysOne, (CLIENTSKILLSTARTFN)&SKILLDESC_CanTargetHostile, (CLIENTSKILLSTARTFN)&GFXUTIL_CltDoSetParamFromCalc, (CLIENTSKILLSTARTFN)&SKILLDESC_IsAuraStateOff, (CLIENTSKILLSTARTFN)&SKILLS_StartStateListEntry, (CLIENTSKILLSTARTFN)&SKILLSEMON_ApplyCltCalc, (CLIENTSKILLSTARTFN)&SKILLDESC_IsTargetPlayerOrMonster, (CLIENTSKILLSTARTFN)&SKILLS_CanThrowCheck, (CLIENTSKILLSTARTFN)&SKILLS_ClearSkillParam, (CLIENTSKILLSTARTFN)&sub_004F4170, (CLIENTSKILLSTARTFN)&sub_004F42E0, (CLIENTSKILLSTARTFN)&SKILLDESC_CltDoPrgState,
     (CLIENTSKILLSTARTFN)&MISSILE_CheckTargetInRange, (CLIENTSKILLSTARTFN)&SKILLSMON_CheckTargetRoom, (CLIENTSKILLSTARTFN)&GFXUTIL_CltDoMissileC, (CLIENTSKILLSTARTFN)&SKILLDESC_CltStartMissileC, (CLIENTSKILLSTARTFN)&SKILLS_SetTargetPosParams, (CLIENTSKILLSTARTFN)&SKILLDESC_CltStartSetTargetParams, (CLIENTSKILLSTARTFN)&SKILLSMON_CheckTargetRoom2, (CLIENTSKILLSTARTFN)&SKILLSNEC_CheckNecromancerSkill, (CLIENTSKILLSTARTFN)&PLRSKILLS_MissileByOverlay, (CLIENTSKILLSTARTFN)&SKILLSPAL_StartCharge, (CLIENTSKILLSTARTFN)&SKILLS_TestTarget11018, (CLIENTSKILLSTARTFN)&SKILLS_EvaluateClientSkillCalc, (CLIENTSKILLSTARTFN)&SKILLS_TestTarget11019, (CLIENTSKILLSTARTFN)&SKILLSBAR_SkillCltStartPosition, (CLIENTSKILLSTARTFN)&SKILLSBAR_SkillCltStartLeap, (CLIENTSKILLSTARTFN)&SKILLSBAR_SkillCltStartRun,
     (CLIENTSKILLSTARTFN)&GFXUTIL_SkillStartPlace, (CLIENTSKILLSTARTFN)&GFXUTIL_CltStartClearCollision, (CLIENTSKILLSTARTFN)&GFXUTIL_SetSkillTargetPos, (CLIENTSKILLSTARTFN)&GFXUTIL_CltStartPathToTarget, (CLIENTSKILLSTARTFN)&PLRSKILLS_SkillStartMarkTarget, (CLIENTSKILLSTARTFN)&SKILLS_ClearTargetFlags, (CLIENTSKILLSTARTFN)&SKILLS_SetTargetFlags, (CLIENTSKILLSTARTFN)&SKILLS_NeedTarget, (CLIENTSKILLSTARTFN)&MISSILE_SkillStartCltCalc, (CLIENTSKILLSTARTFN)&SKILLSMON_ClearUsedSkillFlags, (CLIENTSKILLSTARTFN)&sub_004E2320, (CLIENTSKILLSTARTFN)&GFXUTIL_CltDoMissileA, (CLIENTSKILLSTARTFN)&MISSILE_SkillStartSpawnRing, (CLIENTSKILLSTARTFN)&SKILLS_AuraStateOverlay, (CLIENTSKILLSTARTFN)&SKILLDESC_CltDoSoundMissile, (CLIENTSKILLSTARTFN)&SKILLDESC_CltDoDirectionMissile,
-    (CLIENTSKILLSTARTFN)&SKILLSMON_RequestMissile, (CLIENTSKILLSTARTFN)&sub_004F0650_CreateClientMissiles, (CLIENTSKILLSTARTFN)&SKILLSMON_StoreTargetPos, (CLIENTSKILLSTARTFN)&SKILLSMON_StoreTargetInfo, (CLIENTSKILLSTARTFN)&SKILLSMON_StartTimedState, (CLIENTSKILLSTARTFN)&SKILLS_InitializeSkillTarget
+    (CLIENTSKILLSTARTFN)&SKILLSMON_RequestMissile, (CLIENTSKILLSTARTFN)&SKILLSEMON_CltMissileFan, (CLIENTSKILLSTARTFN)&SKILLSMON_StoreTargetPos, (CLIENTSKILLSTARTFN)&SKILLSMON_StoreTargetInfo, (CLIENTSKILLSTARTFN)&SKILLSMON_StartTimedState, (CLIENTSKILLSTARTFN)&SKILLS_InitializeSkillTarget
 }; // 0x00727A90

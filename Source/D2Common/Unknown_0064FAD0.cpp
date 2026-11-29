@@ -32,7 +32,7 @@ struct D2AnimDataRecordStrc;
 
 struct D2MonStatsTxt;
 
-extern int gaTanToDirectionTable[128 * 3]; // 0x006EB7E0
+extern const int gaTanToDirectionTable[128 * 3]; // 0x006EB7E0
 
 typedef int BOOL;
 
@@ -301,7 +301,6 @@ extern "C" const struct d2data_006EB7CC_t gData_006EB7CC; // 0x006EB7CC
 extern "C" const struct d2data_006EB7D0_t gData_006EB7D0; // 0x006EB7D0
 extern "C" const struct d2data_006EB7D4_t gData_006EB7D4; // 0x006EB7D4
 extern "C" const struct d2data_006EB7DC_t gData_006EB7DC; // 0x006EB7DC
-extern "C" const int gData_006EB7E0[128 * 3]; // 0x006EB7E0
 
 extern "C" const struct d2data_006EB7C8_t gData_006EB7C8 = {
     { 0x00 }
@@ -326,7 +325,7 @@ extern "C" const struct d2data_006EB7DC_t gData_006EB7DC = {
     { 0x00 }
 }; // 0x006EB7DC
 
-extern "C" const int gData_006EB7E0[128 * 3] = {
+extern const int gaTanToDirectionTable[128 * 3] = {
     0, 4096, 0, 32, 4095, 0, 64, 4095, 0, 96, 4094, 0, 128, 4093, 0, 161,
     4092, 0, 193, 4091, 0, 225, 4089, 0, 257, 4087, 0, 289, 4085, 0, 321, 4083,
     0, 353, 4080, 0, 385, 4077, 0, 417, 4074, 1, 448, 4071, 1, 480, 4067, 1,
@@ -352,7 +351,6 @@ extern "C" const int gData_006EB7E0[128 * 3] = {
     3012, 7, 2788, 3000, 7, 2800, 2988, 7, 2813, 2977, 7, 2825, 2965, 7, 2837, 2953,
     7, 2849, 2942, 7, 2861, 2930, 7, 2873, 2919, 7, 2884, 2907, 7, 2896, 2896, 7
 }; // 0x006EB7E0
-#pragma comment(linker, "/alternatename:?gaTanToDirectionTable@@3PAHA=_gData_006EB7E0")
 #include "D2CommonApi.h"
 
 inline unsigned int PATH_ToFP16Center(unsigned int nValue)

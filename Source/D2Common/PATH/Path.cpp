@@ -139,7 +139,7 @@ typedef char check_DirectionRecord_angle[OFFSET(DirectionRecord,angle)==8?1:-1];
 
 typedef char check_DirectionRecord_size[sizeof(DirectionRecord)==12?1:-1];
 
-extern DirectionRecord gaTanToDirectionTable[128];
+extern const DirectionRecord gaTanToDirectionTable[128];
 
 void __stdcall PATH_SetFootprintCollisionMask(D2DynamicPathStrc* pDynamicPath, int nCollisionMask); // 0x00648C30
 
@@ -177,9 +177,9 @@ int __stdcall D2Common_11281_CollisionPatternFromSize(D2UnitStrc* pUnit, int nSi
 
 int __stdcall PATH_IsAtTarget(D2UnitStrc* pUnit); // 0x00650540
 
-extern int gaOffsetForPathType[]; // 0x006EB648
+extern const int gaOffsetForPathType[]; // 0x006EB648
 
-extern int gaPathTypeFlags[]; // 0x006EB690
+extern const int gaPathTypeFlags[]; // 0x006EB690
 
 void __stdcall DUNGEON_ClientToGameCoords(int* pX, int* pY); // 0x00643540
 
@@ -2074,9 +2074,6 @@ struct d2data_006EB3D8_t
 #pragma pack(pop)
 
 extern "C" const struct d2data_006EB3D8_t gData_006EB3D8; // 0x006EB3D8
-extern "C" const int gData_006EB548[64]; // 0x006EB548
-extern "C" const int gData_006EB648[18]; // 0x006EB648
-extern "C" const int gData_006EB690[18]; // 0x006EB690
 
 extern "C" const struct d2data_006EB3D8_t gData_006EB3D8 = {
     { 0x00 }
@@ -2107,19 +2104,16 @@ extern const D2CoordStrc gaDirectionToOffset[8] = {
     { 1, -1 }
 }; // 0x006EB398
 
-extern "C" const int gData_006EB548[64] = {
+extern const int gnDirectionDiffTable[64] = {
     0, 1, 1, 1, 1, 1, 1, 1, 1, 4, 4, 4, 4, 4, 4, 4,
     4, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
     -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8,
     -4, -4, -4, -4, -4, -4, -4, -4, -1, -1, -1, -1, -1, -1, -1, -1
 }; // 0x006EB548
-#pragma comment(linker, "/alternatename:?gnDirectionDiffTable@@3PAHA=_gData_006EB548")
 
-extern "C" const int gData_006EB648[18] = { 0, 0, 0, 0, 0, 2, -2, 0, 0, 0, 0, 0, -4 }; // 0x006EB648
-#pragma comment(linker, "/alternatename:?gaOffsetForPathType@@3PAHA=_gData_006EB648")
+extern const int gaOffsetForPathType[18] = { 0, 0, 0, 0, 0, 2, -2, 0, 0, 0, 0, 0, -4 }; // 0x006EB648
 
-extern "C" const int gData_006EB690[18] = { 137472, 6400, 0, 0, 393216, 0, 0, 137472, 124416, 124928, 393216, 124420, 0, 256, 393216, 2048 }; // 0x006EB690
-#pragma comment(linker, "/alternatename:?gaPathTypeFlags@@3PAHA=_gData_006EB690")
+extern const int gaPathTypeFlags[18] = { 137472, 6400, 0, 0, 393216, 0, 0, 137472, 124416, 124928, 393216, 124420, 0, 256, 393216, 2048 }; // 0x006EB690
 
 extern PATH_FUNCTION const gpfnPathFunctions[17] = {
     (PATH_FUNCTION)&sub_0067AD00, (PATH_FUNCTION)&PATH_AStar_ComputePath, (PATH_FUNCTION)&sub_00679C80, (PATH_FUNCTION)&sub_00679E50, 0, (PATH_FUNCTION)&sub_00679C80, (PATH_FUNCTION)&sub_00679C80, (PATH_FUNCTION)&PATH_Straight_Compute, (PATH_FUNCTION)&sub_0067A000, (PATH_FUNCTION)&sub_00679F70, 0, (PATH_FUNCTION)&PATH_Knockback_Client, (PATH_FUNCTION)&PATH_BackupTurn_Compute, (PATH_FUNCTION)&sub_00679C80, 0, (PATH_FUNCTION)&sub_0067C2D0,

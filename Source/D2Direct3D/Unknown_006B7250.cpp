@@ -543,7 +543,7 @@ void __fastcall D3D_UtilPoint(D2Point006B7F20Strc* pPoint, unsigned char nSize, 
 
 // 0x006B7F70
 void __fastcall D3D_ClearScreen(int){
-    if (gnRenderFlags_0096F3A8 & gdwBitMasks[10])
+    if (gdwRenderFlags & gdwBitMasks[10])
     {
         D3DCORE_Flush();
         return;

@@ -4585,11 +4585,9 @@ struct d2data_006EB3EC_t
 };
 #pragma pack(pop)
 
-extern "C" const int gData_006F0630[12][4]; // 0x006F0630
-extern "C" const int gData_006F0FD0[46]; // 0x006F0FD0
 extern "C" const struct d2data_006EB3EC_t gData_006EB3EC; // 0x006EB3EC
 
-extern "C" const int gData_006F0630[12][4] = {
+extern const int gaBorderLevelPrestIds[12][4] = {
     { 0, 4, 364, 799 },
     { 16, 5, 365, 800 },
     { 17, 6, 366, 801 },
@@ -4603,14 +4601,12 @@ extern "C" const int gData_006F0630[12][4] = {
     { 0, 14, 374, 809 },
     { 0, 15, 375, 810 }
 }; // 0x006F0630
-#pragma comment(linker, "/alternatename:?gaBorderLevelPrestIds@@3PAY03HA=_gData_006F0630")
 
-extern "C" const int gData_006F0FD0[46] = {
+extern const int gaBorderIndices[46] = {
     -1, 2, -1, 3, -1, 0, 1, 9, 9, -1, -1, 1, 8, -1, -1, 12,
     -1, -1, -1, -1, 12, 4, -1, -1, 5, 2, 2, 10, -1, -1, -1, -1,
     10, 1, 9, 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
 }; // 0x006F0FD0
-#pragma comment(linker, "/alternatename:?gaBorderIndices@@3PAHA=_gData_006F0FD0")
 
 extern const int gaPathHeuristicTable[64] = {
     -1, -1, -1, 0, 2, 4, 6, 8, -1, -1, 0, 1, 2, 4, 6, 8,

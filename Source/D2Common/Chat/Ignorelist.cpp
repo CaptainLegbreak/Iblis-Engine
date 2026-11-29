@@ -18,6 +18,7 @@
 #include "FogApi.h"
 #include "StormApi.h"
 #include "StormApi2.h"
+#include "D2BNClientApi.h"
 
 struct D2PoolSystemStrc;
 __declspec(nothrow) char* __stdcall SStrDup(const char* szString);                                                             // 0x00414310
@@ -1938,12 +1939,6 @@ inline void D2StormArray408Strc::ReserveInline(unsigned int nCount, int bRound)
         ReallocData(nCount);
     }
 }
-
-
-
-void __fastcall BNNEWS_CopyNewsItem(D2Storm408ElemStrc* pDst, const D2Storm408ElemStrc* pSrc); // 0x0051D350
-
-
 
 
 

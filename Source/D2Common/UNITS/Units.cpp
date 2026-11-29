@@ -288,7 +288,7 @@ extern D2AnimModeModulatorStrc gaMonModesAnimModulators_006E8B90[]; // 0x006E8B9
 
 extern D2AnimModeModulatorStrc gaMonModesAnimModulatorsExpansion_006E8CD0[]; // 0x006E8CD0
 
-extern D2AnimModeStatBasePercentageStrc gaAnimModeStatBasePercentage[]; // 0x006E8E24
+extern const D2AnimModeStatBasePercentageStrc gaAnimModeStatBasePercentage[]; // 0x006E8E24
 
 int __fastcall UNITS_CanAnimModeUseAttackRate(int nAnimMode, int nUnitType, D2UnitStrc* pUnit, int nClassId); // 0x00621580
 
@@ -419,7 +419,7 @@ static int UNITS_GetBaseAnimSpeed(int nUnitType, int nClassId, int nAnimMode);
 void __stdcall DUNGEON_GameSubtileToClientCoords(int* pX, int* pY); // 0x00643260
 
 
-extern int gaClassesWeaponFrameBonus[][7]; // 0x006E8E60
+extern const int gaClassesWeaponFrameBonus[][7]; // 0x006E8E60
 
 
 static int __stdcall UNITS_UpdateSequenceFrame(D2UnitStrc* pUnit, int nPrevFrame);
@@ -563,7 +563,7 @@ void __fastcall UNITS_SetTileUnitCoords(D2UnitStrc* pUnit, int nX, int nY, int n
 }
 
 // 0x006203B0
-int __stdcall UNITS_GetPrecisionX(D2UnitStrc* ptUnit)
+unsigned int __stdcall UNITS_GetPrecisionX(D2UnitStrc* ptUnit)
 {
     D2_ASSERT(ptUnit, 1732);
 
@@ -4130,9 +4130,7 @@ struct d2data_006E8E22_t
 #pragma pack(pop)
 
 extern "C" const struct d2data_006E8E22_t gData_006E8E22; // 0x006E8E22
-extern "C" const D2AnimModeStatBasePercentageStrc gData_006E8E24[5]; // 0x006E8E24
 extern "C" const D2AnimModeModulatorStrc gData_006E8A00[20]; // 0x006E8A00
-extern "C" const int gData_006E8E60[14][7]; // 0x006E8E60
 
 extern "C" const struct d2data_006E8E22_t gData_006E8E22 = {
     { 0x00 }
@@ -4192,14 +4190,13 @@ extern unsigned int gdwNoBlockItemCodes[1] = { 0x20686374 }; // 0x00744580
 
 extern unsigned int gnNoBlockItemCodeCount = 1; // 0x00744584
 
-extern "C" const D2AnimModeStatBasePercentageStrc gData_006E8E24[5] = {
+extern const D2AnimModeStatBasePercentageStrc gaAnimModeStatBasePercentage[5] = {
     { 1, 120, 93 },
     { 1, 120, 99 },
     { 1, 120, 105 },
     { 1, 120, 102 },
     { 1, 150, 96 }
 }; // 0x006E8E24
-#pragma comment(linker, "/alternatename:?gaAnimModeStatBasePercentage@@3PAUD2AnimModeStatBasePercentageStrc@@A=_gData_006E8E24")
 
 extern "C" const D2AnimModeModulatorStrc gData_006E8A00[20] = {
     { 0, 0, 0, 0, 1 },
@@ -4224,7 +4221,7 @@ extern "C" const D2AnimModeModulatorStrc gData_006E8A00[20] = {
 }; // 0x006E8A00
 #pragma comment(linker, "/alternatename:?gaPlayerModesAnimModulators_006E8A00@@3PAUD2AnimModeModulatorStrc@@A=_gData_006E8A00")
 
-extern "C" const int gData_006E8E60[14][7] = {
+extern const int gaClassesWeaponFrameBonus[14][7] = {
     { 1, 1 },
     { 0 },
     { 2, 2 },
@@ -4233,4 +4230,3 @@ extern "C" const int gData_006E8E60[14][7] = {
     { 2, 2 },
     { 2, 2 }
 }; // 0x006E8E60
-#pragma comment(linker, "/alternatename:?gaClassesWeaponFrameBonus@@3PAY06HA=_gData_006E8E60")
