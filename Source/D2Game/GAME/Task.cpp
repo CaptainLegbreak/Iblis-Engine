@@ -14,8 +14,6 @@ struct D2TaskStrc;
 
 struct D2LargeIntegerStrc;
 
-struct D2TaskQueueStrc;
-
 struct D2GameTaskStrc;
 
 struct D2CriticalSectionStrc;
@@ -68,14 +66,6 @@ CCritSect gtTaskQueuesCriticalSections[32]; // 0x0088C7A8
 
 CStaticCritSect gTaskSlotsCriticalSection; // 0x0088CAA8
 
-struct D2TaskQueueStrc
-{
-    int nQueueIndex;
-    int nGameCount;
-    D2LinkStrc tGameTasks;
-    D2LinkStrc tQueueLink;
-};
-
 struct D2GameTaskStrc
 {
     int nScheduledTime;
@@ -91,8 +81,6 @@ D2LargeIntegerStrc gPerformanceFrequency; // 0x0088C790
 extern "C" __declspec(dllimport) int __stdcall QueryPerformanceCounter(D2LargeIntegerStrc* pCount); // 0x006CC25C
 
 extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void); // 0x006CC260
-
-extern D2TaskQueueStrc* gpTaskQueues_0088C708[32]; // 0x0088C708
 
 static D2LinkStrc gpTaskQueueLink; // 0x0088C788
 
@@ -281,9 +269,9 @@ static void TASK_QueueIncrement(D2TaskStrc* ptTaskQueue, int* pTaskType, int nTa
     TASK_LinkList_Insert(ptPrev, &TASK_GetTaskFromTaskType(pTaskType)->pTaskQueueLink);
 }
 
-static inline D2TaskQueueStrc* TASK_GetTaskQueueFromLink(D2LinkStrc* pLink)
+static inline D2TaskStrc* TASK_GetTaskQueueFromLink(D2LinkStrc* pLink)
 {
-    return (D2TaskQueueStrc*)((char*)pLink - 0x10);
+    return (D2TaskStrc*)((char*)pLink - 0x10);
 }
 
 static inline int TASK_GetScheduledTimeDelta(D2LinkStrc* pTaskLink, D2LinkStrc* pOtherTaskLink)
@@ -293,7 +281,7 @@ static inline int TASK_GetScheduledTimeDelta(D2LinkStrc* pTaskLink, D2LinkStrc* 
 }
 
 // 0x00564460
-void __stdcall TASK_BalanceQueues(D2TaskQueueStrc* pNewQueue)
+void __stdcall TASK_BalanceQueues(D2TaskStrc* pNewQueue)
 {
     const unsigned int nGamesPerQueue = gnGamesCount / gnNumberOfTasksCreated;
     const unsigned int nExtraGames = gnGamesCount % gnNumberOfTasksCreated;
@@ -306,14 +294,14 @@ void __stdcall TASK_BalanceQueues(D2TaskQueueStrc* pNewQueue)
 
     for (D2LinkStrc* pQueueLink = gpTaskQueueLink.pNext; pQueueLink != &gpTaskQueueLink; pQueueLink = pQueueLink->pNext)
     {
-        D2TaskQueueStrc* pQueue = TASK_GetTaskQueueFromLink(pQueueLink);
+        D2TaskStrc* pQueue = TASK_GetTaskQueueFromLink(pQueueLink);
         const bool bExtraGame = --nQueuesWithExtraGame >= 0;
         const unsigned int nQueueShare = nGamesPerQueue + (bExtraGame ? 1 : 0);
-        int nWalkSteps = pQueue->nGameCount - (nQueueShare == 0 ? 1 : 0);
+        int nWalkSteps = pQueue->nType - (nQueueShare == 0 ? 1 : 0);
 
-        EnterCriticalSection(&gtTaskQueuesCriticalSections[pQueue->nQueueIndex]);
-        D2LinkStrc* pLastMoved = pQueue->tGameTasks.pPrev;
-        D2LinkStrc* pGameTasks = &pQueue->tGameTasks;
+        EnterCriticalSection(&gtTaskQueuesCriticalSections[pQueue->dwTaskQ]);
+        D2LinkStrc* pLastMoved = pQueue->pTaskBalanceLink.pPrev;
+        D2LinkStrc* pGameTasks = &pQueue->pTaskBalanceLink;
         D2LinkStrc* pLastKept = pLastMoved;
         for (; nWalkSteps; pLastKept = pLastKept->pNext)
         {
@@ -326,13 +314,13 @@ void __stdcall TASK_BalanceQueues(D2TaskQueueStrc* pNewQueue)
         D2LinkStrc* pMoved = pLastKept->pNext;
         pLastKept->pNext = pGameTasks;
         pGameTasks->pPrev = pLastKept;
-        LeaveCriticalSection(&gtTaskQueuesCriticalSections[pQueue->nQueueIndex]);
+        LeaveCriticalSection(&gtTaskQueuesCriticalSections[pQueue->dwTaskQ]);
         if (pMoved == pGameTasks)
         {
             continue;
         }
 
-        D2LinkStrc* pNewGameTasks = &pNewQueue->tGameTasks;
+        D2LinkStrc* pNewGameTasks = &pNewQueue->pTaskBalanceLink;
         pLastMoved->pNext = 0;
         D2LinkStrc* pInsertAfter = pNewGameTasks->pPrev;
         while (pInsertAfter != pNewGameTasks && TASK_GetScheduledTimeDelta(pMoved, pInsertAfter) < 0)
@@ -367,7 +355,7 @@ next_queue:
         ;
     }
 
-    D2LinkStrc* pLink = &pNewQueue->tQueueLink;
+    D2LinkStrc* pLink = &pNewQueue->pTaskQueueLink;
     if (!pLink)
     {
         FOG_DisplayHalt("", FOG_GetReturnAddress(), 0x78);
@@ -615,11 +603,11 @@ int __fastcall TASK_QueueGame(D2TaskGameStrc* pTaskGame, int nArg, unsigned int 
 }
 
 
-static inline D2TaskQueueStrc* TASK_LockQueueSlot(int nTaskNumber)
+static inline D2TaskStrc* TASK_LockQueueSlot(int nTaskNumber)
 {
     const int nIndex = nTaskNumber & 0x1F;
     EnterCriticalSection(&gtTaskQueuesCriticalSections[nIndex]);
-    D2TaskQueueStrc* pQueue = gpTaskQueues_0088C708[nIndex];
+    D2TaskStrc* pQueue = gtTaskSlots[nIndex];
     if (!pQueue)
     {
         LeaveCriticalSection(&gtTaskQueuesCriticalSections[nIndex]);
@@ -627,12 +615,12 @@ static inline D2TaskQueueStrc* TASK_LockQueueSlot(int nTaskNumber)
     return pQueue;
 }
 
-static inline void TASK_UnlockQueueSlot(D2TaskQueueStrc* pQueue)
+static inline void TASK_UnlockQueueSlot(D2TaskStrc* pQueue)
 {
     if (pQueue)
     {
-        D2_ASSERT((unsigned int)pQueue->nQueueIndex < 32, 0x97);
-        LeaveCriticalSection(&gtTaskQueuesCriticalSections[pQueue->nQueueIndex]);
+        D2_ASSERT((unsigned int)pQueue->dwTaskQ < 32, 0x97);
+        LeaveCriticalSection(&gtTaskQueuesCriticalSections[pQueue->dwTaskQ]);
     }
 }
 
@@ -642,13 +630,13 @@ int __fastcall TASK_DequeueGame(int nTaskNumber, D2GameTaskStrc** ppTask)
     int nResult = 100;
     *ppTask = 0;
 
-    D2TaskQueueStrc* pQueue = TASK_LockQueueSlot(nTaskNumber);
+    D2TaskStrc* pQueue = TASK_LockQueueSlot(nTaskNumber);
     if (!pQueue)
     {
         return nResult;
     }
 
-    D2LinkStrc* const pHead = &pQueue->tGameTasks;
+    D2LinkStrc* const pHead = &pQueue->pTaskBalanceLink;
     D2LinkStrc* pLink = pHead->pNext;
     if (pLink != pHead && pLink)
     {
@@ -671,13 +659,13 @@ int __fastcall TASK_GetQueueDelay(int nTaskNumber)
 {
     int nResult = 100;
 
-    D2TaskQueueStrc* pQueue = TASK_LockQueueSlot(nTaskNumber);
+    D2TaskStrc* pQueue = TASK_LockQueueSlot(nTaskNumber);
     if (!pQueue)
     {
         return nResult;
     }
 
-    D2LinkStrc* const pHead = &pQueue->tGameTasks;
+    D2LinkStrc* const pHead = &pQueue->pTaskBalanceLink;
     D2LinkStrc* pLink = pHead->pNext;
     if (pLink != pHead && pLink)
     {
