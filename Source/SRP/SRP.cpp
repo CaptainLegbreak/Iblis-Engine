@@ -507,6 +507,24 @@ int D2BigPairStrc::VerifyClientProof(D2BigServerRecordStrc* pRecord, const unsig
     return memcmp(pRecord->abClientProof, pClientProof, sizeof(pRecord->abClientProof)) == 0;
 }
 
+extern "C" const char* gData_00730AA0[15] = { // 0x00730AA0
+    "English",
+    "Spanish",
+    "German",
+    "French",
+    "Portuguese",
+    "Italian",
+    "Japanese",
+    "Korean",
+    "Simplified Chinese",
+    "Traditional Chinese",
+    "Polish",
+    "Russian",
+    "English with Korean Chat",
+    "Unknown",
+    "14"
+};
+
 extern const char* gpszSrpSeparator = ":"; // 0x00730ADC
 
 extern "C" const unsigned char gabSha1Pad80[4] = { 0x80 }; // 0x006E03F0

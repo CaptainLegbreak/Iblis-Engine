@@ -286,7 +286,6 @@ set(IBLIS_D2Game_SOURCES
     Source/D2Game/GAME/Game.cpp
     Source/D2Game/GAME/Level.cpp
     Source/D2Game/GAME/SCmd.cpp
-    Source/D2Game/GAME/SCmd_0053E2C0.cpp
     Source/D2Game/GAME/Targets.cpp
     Source/D2Game/GAME/Task.cpp
     Source/D2Game/INVENTORY/InvMode.cpp
@@ -614,7 +613,6 @@ set_source_files_properties(
     Source/D2Game/GAME/Game.cpp
     Source/D2Game/GAME/Level.cpp
     Source/D2Game/GAME/SCmd.cpp
-    Source/D2Game/GAME/SCmd_0053E2C0.cpp
     Source/D2Game/GAME/Targets.cpp
     Source/D2Game/INVENTORY/InvMode.cpp
     Source/D2Game/ITEMS/Items.cpp

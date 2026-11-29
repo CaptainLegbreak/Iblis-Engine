@@ -18,6 +18,7 @@
 #include "D2CommonApi.h"
 #include "D2CommonApi2.h"
 #include "D2LanguageNames.h"
+#include "D2ClientApi.h"
 
 #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", sub_00408090(), line); exit(-1); }
 
@@ -29,21 +30,9 @@
 
 extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize); // 0x00681EF0
 
-D2UnitStrc* __fastcall MISSILE_CreateClientMissile(D2MissileStrc* pMissileParams); // 0x004CD540
-
 #pragma pack(push, 1)
 
 #pragma pack(pop)
-
-extern D2DataTablesStrc* sgptDataTables; // 0x00744304
-
-
-
-
-
-
-
-
 
 void __fastcall SOUNDINST_StopSound(void* pUnitSfx); // 0x004BA840
 
@@ -55,8 +44,6 @@ void __fastcall SOUNDINST_StopSound(void* pUnitSfx); // 0x004BA840
 
 
 unsigned int __fastcall SEED_RollLimitedRandomNumber(D2SeedStrc* pSeed, int nMax); // 0x0045C390
-
-unsigned int __fastcall ITEMS_RollLimitedRandomNumber(D2SeedStrc* pSeed, int nMax); // 0x0045C3E0
 
 inline D2SkillsTxt* SKILLS_GetSkillsTxtRecord(int nSkillId)
 {
