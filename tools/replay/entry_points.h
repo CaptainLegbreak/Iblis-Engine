@@ -5,6 +5,9 @@
 
 #include "../../Source/Include/D2Structs.h"
 #include "../../Source/Include/D2Primitives.h"
+#include "../../Source/Include/D2DataTbls.h"
+#include "../../Source/Include/D2Drlg.h"
+#include "../../Source/Include/D2DrlgRooms.h"
 
 namespace replay
 {
@@ -24,7 +27,34 @@ namespace replay
     X(SFileOpenFileEx, 0x004192F0, int(__stdcall*)(void*, const char*, unsigned int, void**))                 \
     X(SFileGetFileSize, 0x00416370, int(__stdcall*)(void*, unsigned int*))                                    \
     X(SFileReadFile, 0x0041B050, int(__stdcall*)(void*, void*, int, int*, void*))                             \
-    X(SFileCloseFile, 0x004198D0, int(__stdcall*)(void*))
+    X(SFileCloseFile, 0x004198D0, int(__stdcall*)(void*))                                                     \
+    X(DATATBLS_LoadAllTxts, 0x00619300, void(__stdcall*)(void*, int, int))                                    \
+    X(FOG_SetLogPrefix, 0x00407960, void(__fastcall*)(const char*))                                           \
+    X(FOG_InitErrorMgr, 0x00408CE0, void(__fastcall*)(const char*, const char*, int))                         \
+    X(MAINMENUS_InitStorm, 0x00406870, void(__fastcall*)(int, int))                                           \
+    X(FOG_AsyncDataInitialize, 0x0040A390, void(__fastcall*)(int, int))                                       \
+    X(FOG_InitHuffman, 0x0040B0C0, void(__cdecl*)())                                                          \
+    X(STRTABLE_GetLanguage, 0x00525150, int(__cdecl*)())                                                      \
+    X(STRTABLE_LoadStringTables, 0x005259C0, int(__fastcall*)(D2PoolSystemStrc*, const char*, int))          \
+    X(DUNGEON_AllocAct, 0x006194A0,                                                                           \
+      D2DrlgActStrc*(__stdcall*)(unsigned char, unsigned int, int, D2GameStrc*, unsigned char, D2PoolSystemStrc*, \
+                                 int, void(__stdcall*)(void*), void(__stdcall*)(int, int, int, int)))         \
+    X(DUNGEON_FreeAct, 0x0061AFD0, void(__stdcall*)(D2DrlgActStrc*))                                          \
+    X(DRLG_GetLevel, 0x00642BB0, D2DrlgLevelStrc*(__stdcall*)(D2DrlgStrc*, int))                              \
+    X(DRLG_InitLevel, 0x006424A0, void(__stdcall*)(D2DrlgLevelStrc*))                                         \
+    X(SBigNew, 0x00423950, void(__stdcall*)(void**))                                                          \
+    X(SBigDel, 0x00424E40, void(__stdcall*)(void*))                                                           \
+    X(SBigFromUnsigned, 0x004238B0, void(__stdcall*)(void*, unsigned int))                                    \
+    X(SBigToUnsigned, 0x00421550, void(__stdcall*)(void*, unsigned int*))                                     \
+    X(SBigAdd, 0x00423790, void(__stdcall*)(void*, void*, void*))                                             \
+    X(SBigSub, 0x00423AC0, void(__stdcall*)(void*, void*, void*))                                             \
+    X(SBigShl, 0x00423A80, void(__stdcall*)(void*, void*, unsigned int))                                      \
+    X(SBigMod, 0x00424ED0, void(__stdcall*)(void*, void*, void*))                                             \
+    X(SBigDiv, 0x00424E70, void(__stdcall*)(void*, void*, void*))                                             \
+    X(SBigFromBinary, 0x00423850, void(__stdcall*)(void*, const void*, unsigned int))
+
+// The game's globals the cases read: their 1.14d addresses, for both runners.
+#define REPLAY_GLOBALS(X) X(sgtDataTables, 0x0096BC30, D2DataTablesStrc)
 
 template <class T> using Type = T;     // lets a function-pointer type be written before its name
 
@@ -33,6 +63,9 @@ struct Functions
 #define REPLAY_MEMBER(name, va, type) Type<type> name;
     REPLAY_FUNCTIONS(REPLAY_MEMBER)
 #undef REPLAY_MEMBER
+#define REPLAY_GLOBAL_MEMBER(name, va, type) type* name;
+    REPLAY_GLOBALS(REPLAY_GLOBAL_MEMBER)
+#undef REPLAY_GLOBAL_MEMBER
 };
 
 // The address of WinMain in 1.14d: the oracle's startup stops there (see Start).

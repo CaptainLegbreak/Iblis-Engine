@@ -169,6 +169,183 @@ void CaseStartup(const replay::Functions& f)
     CaseBitBuffer(f);
 }
 
+// Opens the --mpq archives with the priorities the game gives them (ARCHIVE_LoadArchives, 0x004FAB90).
+bool OpenGameArchives(const replay::Functions& f)
+{
+    bool bOk = true;
+    for (size_t m = 0; m < gMpqs.size(); ++m)
+    {
+        const char* szName = strrchr(gMpqs[m], '\\') ? strrchr(gMpqs[m], '\\') + 1 : gMpqs[m];
+        const int nPriority = !_stricmp(szName, "patch_d2.mpq") ? 5000 : !_stricmp(szName, "d2exp.mpq") ? 3000 : 1000;
+        void* hMpq = 0;
+        if (!f.SFileOpenArchive(gMpqs[m], nPriority, 0, &hMpq) || !hMpq)
+        {
+            printf("archive %s: can't open\n", szName);
+            bOk = false;
+        }
+    }
+    return bOk;
+}
+
+// Level 2: the data tables, loaded from the player's archives as the game loads them (DATATBLS_LoadAllTxts),
+// then the record count of each table.
+// Level 2's setup: the start of the game's own GameInit/GameStart (0x004064C0, 0x00405C30) up to the archives:
+// Fog's log and error manager, Storm, Fog's async reads and Huffman tables, then the player's archives.
+bool Level2(const replay::Functions& f)
+{
+    f.FOG_SetLogPrefix("D2");
+    f.FOG_InitErrorMgr("Diablo II", "v1.14", 1);
+    f.MAINMENUS_InitStorm(0, 0);
+    f.FOG_AsyncDataInitialize(1, 0);
+    f.FOG_InitHuffman();
+    if (!OpenGameArchives(f))
+        return false;
+    f.STRTABLE_GetLanguage();
+    // The string tables, as the client loads them before its data tables (D2Client CORE/WINMAIN.CPP): the txt
+    // loaders look names up in them.
+    if (!f.STRTABLE_LoadStringTables(0, 0, 0))
+    {
+        printf("level 2: string tables didn't load\n");
+        return false;
+    }
+    return true;
+}
+
+void CaseTables(const replay::Functions& f)
+{
+    if (!Level2(f))
+        return;
+    static const char* const kProbe[] = {"data\\global\\excel\\arena.bin", "data\\global\\excel\\armor.bin", "data\\global\\excel\\armtype.bin", "data\\global\\excel\\automagic.bin", "data\\global\\excel\\automap.bin", "data\\global\\excel\\belts.bin", "data\\global\\excel\\bodylocs.bin", "data\\global\\excel\\books.bin", "data\\global\\excel\\charstats.bin", "data\\global\\excel\\chartemplate.bin", "data\\global\\excel\\colors.bin", "data\\global\\excel\\compcode.bin", "data\\global\\excel\\composit.bin", "data\\global\\excel\\cubemain.bin", "data\\global\\excel\\difficultylevels.bin", "data\\global\\excel\\elemtypes.bin", "data\\global\\excel\\events.bin", "data\\global\\excel\\experience.bin", "data\\global\\excel\\gamble.bin", "data\\global\\excel\\gems.bin", "data\\global\\excel\\hiredesc.bin", "data\\global\\excel\\inventory.bin", "data\\global\\excel\\itemratio.bin", "data\\global\\excel\\itemstatcost.bin", "data\\global\\excel\\itemtypes.bin", "data\\global\\excel\\leveldefs.bin", "data\\global\\excel\\levels.bin", "data\\global\\excel\\lowqualityitems.bin", "data\\global\\excel\\lvlmaze.bin", "data\\global\\excel\\lvlprest.bin", "data\\global\\excel\\lvltypes.bin", "data\\global\\excel\\lvlwarp.bin", "data\\global\\excel\\magicprefix.bin", "data\\global\\excel\\magicsuffix.bin", "data\\global\\excel\\misc.bin", "data\\global\\excel\\misscalc.bin", "data\\global\\excel\\monai.bin", "data\\global\\excel\\monitempercent.bin", "data\\global\\excel\\monlvl.bin", "data\\global\\excel\\monmode.bin", "data\\global\\excel\\monplace.bin", "data\\global\\excel\\monpreset.bin", "data\\global\\excel\\monprop.bin", "data\\global\\excel\\monseq.bin", "data\\global\\excel\\monsounds.bin", "data\\global\\excel\\monstats.bin", "data\\global\\excel\\montype.bin", "data\\global\\excel\\monumod.bin", "data\\global\\excel\\npc.bin", "data\\global\\excel\\objects.bin", "data\\global\\excel\\objgroup.bin", "data\\global\\excel\\objmode.bin", "data\\global\\excel\\objtype.bin", "data\\global\\excel\\overlay.bin", "data\\global\\excel\\pettype.bin", "data\\global\\excel\\playerclass.bin", "data\\global\\excel\\plrmode.bin", "data\\global\\excel\\plrtype.bin", "data\\global\\excel\\properties.bin", "data\\global\\excel\\qualityitems.bin", "data\\global\\excel\\rareprefix.bin", "data\\global\\excel\\raresuffix.bin", "data\\global\\excel\\runes.bin", "data\\global\\excel\\sets.bin", "data\\global\\excel\\shrines.bin", "data\\global\\excel\\skillcalc.bin", "data\\global\\excel\\skilldesc.bin", "data\\global\\excel\\skills.bin", "data\\global\\excel\\sounds.bin", "data\\global\\excel\\states.bin", "data\\global\\excel\\storepage.bin", "data\\global\\excel\\superuniques.bin", "data\\global\\excel\\treasureclassex.bin", "data\\global\\excel\\uniqueappellation.bin", "data\\global\\excel\\uniqueitems.bin", "data\\global\\excel\\uniqueprefix.bin", "data\\global\\excel\\uniquesuffix.bin", "data\\global\\excel\\uniquetitle.bin", "data\\global\\excel\\weapons.bin"};
+    for (int i = 0; i < (int)(sizeof(kProbe) / sizeof(kProbe[0])); ++i)
+    {
+        void* h = 0;
+        const int ok = f.SFileOpenFileEx(0, kProbe[i], 0, &h);
+        if (!ok || !h)
+            printf("tables missing %s\n", kProbe[i]);
+        else
+            f.SFileCloseFile(h);
+    }
+    fflush(stdout);
+    f.DATATBLS_LoadAllTxts(0, 0, 0);
+    const D2DataTablesStrc& t = *f.sgtDataTables;
+    printf("tables levels %d lvlprest %d monstats %d monstats2 %d superuniques %d missiles %d skills %d skilldesc %d\n",
+           t.nLevelsTxtRecordCount, t.nLvlPrestTxtRecordCount, t.nMonStatsTxtRecordCount, t.nMonStats2TxtRecordCount,
+           t.nSuperUniquesTxtRecordCount, t.nMissilesTxtRecordCount, t.nSkillsTxtRecordCount, t.nSkillDescTxtRecordCount);
+    printf("tables itemstatcost %d itemtypes %d uniqueitems %d sets %d setitems %d properties %d states %d charstats %d\n",
+           t.nItemStatCostTxtRecordCount, t.nItemTypesTxtRecordCount, t.nUniqueItemsTxtRecordCount, t.nSetsTxtRecordCount,
+           t.nSetItemsTxtRecordCount, t.nPropertiesTxtRecordCount, t.nStatesTxtRecordCount, t.nCharStatsTxtRecordCount);
+    printf("tables montype %d monumod %d monprop %d hireling %d npc %d difficultylevels %d overlay %d pettype %d\n",
+           t.nMonTypeTxtRecordCount, t.nMonUModTxtRecordCount, t.nMonPropTxtRecordCount, t.nHirelingTxtRecordCount,
+           t.nNpcTxtRecordCount, t.nDifficultyLevelsTxtRecordCount, t.nOverlayTxtRecordCount, t.nPetTypeTxtRecordCount);
+}
+
+// Level 3: map generation. For each difficulty, act and seed: the act allocated as the server allocates it
+// (DUNGEON_AllocAct, no client, no automap), every level of the act initialised (DRLG_GetLevel, DRLG_InitLevel), and
+// per level its type, position and size and each room's seed, position, size, type, flags and status, in the
+// game's own room order. Then the act is freed.
+void CaseDrlg(const replay::Functions& f)
+{
+    if (!Level2(f))
+        return;
+    f.DATATBLS_LoadAllTxts(0, 1, 0);
+    static const int kFirstLevel[6] = {1, 40, 75, 103, 109, 137};   // levels.txt: each act's first level id
+    static const unsigned int kSeeds[] = {1, 2, 3, 666, 0x12345678, 0x7FFFFFFF, 0xDEADBEEF, 1234567};
+    for (int nDifficulty = 0; nDifficulty < 3; ++nDifficulty)
+        for (int nAct = 0; nAct < 5; ++nAct)
+            for (unsigned int s = 0; s < sizeof(kSeeds) / sizeof(kSeeds[0]); ++s)
+            {
+                D2DrlgActStrc* pAct =
+                    f.DUNGEON_AllocAct((unsigned char)nAct, kSeeds[s], 0, 0, (unsigned char)nDifficulty, 0,
+                                       kFirstLevel[nAct], 0, 0);
+                printf("drlg diff %d act %d seed %08X act %s town %d\n", nDifficulty, nAct, kSeeds[s],
+                       pAct ? "allocated" : "null", pAct ? pAct->nTownId : -1);
+                if (!pAct)
+                    continue;
+                for (int nLevel = kFirstLevel[nAct]; nLevel < kFirstLevel[nAct + 1]; ++nLevel)
+                {
+                    D2DrlgLevelStrc* pLevel = f.DRLG_GetLevel(pAct->pDrlg, nLevel);
+                    if (!pLevel)
+                    {
+                        printf("drlg level %d none\n", nLevel);
+                        continue;
+                    }
+                    f.DRLG_InitLevel(pLevel);
+                    printf("drlg level %d type %d leveltype %d pos %d %d size %d %d rooms %d seed %08X %08X\n",
+                           pLevel->eLevelId, pLevel->nDrlgType, pLevel->nLevelType, pLevel->nPosX, pLevel->nPosY,
+                           pLevel->nWidth, pLevel->nHeight, pLevel->nRooms, pLevel->pSeed.nLowSeed,
+                           pLevel->pSeed.nHighSeed);
+                    int n = 0;
+                    for (D2DrlgRoomStrc* pRoom = pLevel->ptRoomFirst; pRoom; pRoom = pRoom->pDrlgRoomNext, ++n)
+                        printf("drlg level %d room %d seed %08X at %d %d size %d %d type %d flags %08X status %d\n",
+                               pLevel->eLevelId, n, pRoom->dwInitSeed, pRoom->pDrlgCoord.nPosX,
+                               pRoom->pDrlgCoord.nPosY, pRoom->pDrlgCoord.nWidth, pRoom->pDrlgCoord.nHeight,
+                               pRoom->nType, pRoom->dwFlags, pRoom->fRoomStatus);
+                }
+                fflush(stdout);
+                f.DUNGEON_FreeAct(pAct);
+            }
+}
+
+// The value a void function leaves in eax, read the way the game's callers read it (docs/FROM-CODEX-LANE12.md):
+// the function called through an int-returning pointer type of the same convention and arguments.
+template <class R, class... A> unsigned int Eax(void(__stdcall* pfn)(A...), A... args)
+{
+    return (unsigned int)((R(__stdcall*)(A...))pfn)(args...);
+}
+
+// Level 1: Storm's big-number calls that Bnclient, Warden and the game return to their own callers as values
+// (SBigAdd, SBigSub, SBigShl, SBigMod, SBigDiv, SBigFromBinary, SBigDel): what eax holds after each, on numbers
+// of every size, with each result's value so a wrong computation shows too.
+void CaseEax(const replay::Functions& f)
+{
+    static const unsigned int kValues[] = {0, 1, 2, 3, 7, 255, 256, 65535, 65536, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF};
+    const int n = sizeof(kValues) / sizeof(kValues[0]);
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+        {
+            void *a = 0, *b = 0, *r = 0;
+            f.SBigNew(&a);
+            f.SBigNew(&b);
+            f.SBigNew(&r);
+            f.SBigFromUnsigned(a, kValues[i]);
+            f.SBigFromUnsigned(b, kValues[j]);
+            unsigned int v = 0;
+            const unsigned int eAdd = Eax<int>(f.SBigAdd, r, a, b);
+            f.SBigToUnsigned(r, &v);
+            printf("eax add %08X %08X -> %08X eax %08X\n", kValues[i], kValues[j], v, eAdd);
+            if (kValues[i] >= kValues[j])
+            {
+                const unsigned int eSub = Eax<int>(f.SBigSub, r, a, b);
+                f.SBigToUnsigned(r, &v);
+                printf("eax sub %08X %08X -> %08X eax %08X\n", kValues[i], kValues[j], v, eSub);
+            }
+            const unsigned int eShl = Eax<int>(f.SBigShl, r, a, kValues[j] & 63);
+            f.SBigToUnsigned(r, &v);
+            printf("eax shl %08X %u -> %08X eax %08X\n", kValues[i], kValues[j] & 63, v, eShl);
+            if (kValues[j])
+            {
+                const unsigned int eMod = Eax<int>(f.SBigMod, r, a, b);
+                f.SBigToUnsigned(r, &v);
+                printf("eax mod %08X %08X -> %08X eax %08X\n", kValues[i], kValues[j], v, eMod);
+                const unsigned int eDiv = Eax<int>(f.SBigDiv, r, a, b);
+                f.SBigToUnsigned(r, &v);
+                printf("eax div %08X %08X -> %08X eax %08X\n", kValues[i], kValues[j], v, eDiv);
+            }
+            printf("eax del %08X %08X %08X\n", Eax<int>(f.SBigDel, a), Eax<int>(f.SBigDel, b), Eax<int>(f.SBigDel, r));
+        }
+    static const unsigned char kBytes[64] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF, 0xFF, 0x00, 0x80, 0x7F};
+    for (unsigned int nSize = 0; nSize <= 64; nSize += (nSize < 12 ? 1 : 13))
+    {
+        void* p = 0;
+        f.SBigNew(&p);
+        const unsigned int e = Eax<int>(f.SBigFromBinary, p, (const void*)kBytes, nSize);
+        unsigned int v = 0;
+        f.SBigToUnsigned(p, &v);
+        printf("eax frombinary %u -> %08X eax %08X\n", nSize, v, e);
+        f.SBigDel(p);
+    }
+}
+
 // Level 1: the C runtime functions the game calls (crt_case.cpp, docs/RUNTIME.md), with the game's runtime started.
 void CaseRuntime(const replay::Functions&)
 {
@@ -183,7 +360,7 @@ struct Case
 };
 
 const Case kCases[] = {{"rng", CaseRng, 0}, {"bitbuf", CaseBitBuffer, 0}, {"startup", CaseStartup, 1},
-                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}};
+                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"eax", CaseEax, 1}};
 
 replay::Functions gFunctions;
 const Case* gpCase;
@@ -205,7 +382,7 @@ int main(int argc, char** argv)
             gMpqs.push_back(argv[i + 1]);
     if (!szCase)
     {
-        fprintf(stderr, "usage: %s [--game PATH\\Game.exe] --case NAME   (cases: rng, bitbuf, startup, sfile [--mpq PATH ...], crt)\n", argv[0]);
+        fprintf(stderr, "usage: %s [--game PATH\\Game.exe] --case NAME   (cases: rng, bitbuf, startup, sfile [--mpq PATH ...], crt, tables, drlg [--mpq PATH ...], eax)\n", argv[0]);
         return 2;
     }
     if (!replay::Bind(&gFunctions, argc, argv))
