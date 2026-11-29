@@ -66,7 +66,7 @@ struct D2UnitFindArgStrc
     UnitFilter pfnUnitTest; // 0x24
 };
 
-extern unsigned int gdwBitMasks[]; // 0x006CE268
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
 
 
 
