@@ -622,7 +622,7 @@ update:
         break;
 
     case 1:
-        D2Common_10474(pUnit, pStatList);
+        STATLIST_ExpireUnitStatList(pUnit, pStatList);
         STATLIST_FreeStatList(pStatList);
         break;
     }
