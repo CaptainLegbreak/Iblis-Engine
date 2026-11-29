@@ -97,7 +97,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-28 15:45 PT: **PR #33, 6b sync to Codex 14df6ab (#519)** (#32 merged at #517, so this covers #518 and #519). 526/526 compile, 58 warnings; 790 unresolved (814), 391 defined twice (390), 2,178 aliases, 117 interface refusals (unchanged).
+- 2026-11-28 16:26 PT: **PR #34, 6b sync to Codex a5fb578 (#520).** 524/524 compile, 62 warnings (4 new: zlib inflate.c compiled as C since #514); 719 unresolved (790), 388 defined twice (391), 2,176 aliases, 117 interface refusals (unchanged).
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
@@ -315,6 +315,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Status
 
+- 2026-11-28 16:26 PT: check-in. #33 merged. Ready: #34. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 15:45 PT: check-in. #32 merged. Ready: #33. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 15:03 PT: check-in. #32 brought up to Codex #518. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 14:19 PT: check-in. #31 merged (docs/ARCHITECTURE.md, the gates). Ready: #32 (sync to #517). Waiting: the user's d2exp.mpq (R2 data tables) and the coordinator's answer on the duplicate-copies proposal (R3). Codex main still #517.
