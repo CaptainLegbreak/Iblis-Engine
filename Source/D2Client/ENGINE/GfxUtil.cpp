@@ -130,8 +130,6 @@ extern "C" __declspec(noreturn) void __cdecl exit(int nCode); // 0x00681E09
 
 extern "C" void* __cdecl memset(void* pDest, int nValue, unsigned int nSize); // 0x00681EF0
 
-D2UnitGfxDataStrc* __fastcall CUNIT_GetGfxData(D2UnitStrc* pUnit); // 0x00463E10
-
 
 
 
@@ -164,11 +162,6 @@ struct D2DrawBoundsStrc
 
 extern "C" double __cdecl sqrt(double x); // 0x006879C0
 
-extern D2DataTablesStrc* sgptDataTables; // 0x00744304
-
-
-
-
 int __fastcall sub_004648F0_GetPathValue(D2UnitStrc* pUnit); // 0x004648F0
 
 
@@ -179,11 +172,7 @@ int __fastcall sub_004648F0_GetPathValue(D2UnitStrc* pUnit); // 0x004648F0
 
 
 
-extern int gbCharArchiveLoaded; // 0x007A8928
 
-
-
-D2MonGfxCacheStrc* __fastcall GFX_GetMonGfxCache(int nMonsterId); // 0x0046F9D0
 
 
 void __stdcall sub_006488A0_SetDirection(D2DynamicPathStrc* pPath, int nDirection); // 0x006488A0
@@ -281,12 +270,6 @@ int __stdcall ITEMS_CheckItemFlag(D2UnitStrc* pItem, unsigned int dwFlag, int nL
 int __stdcall INVENTORY_GetEquippedShield(D2InventoryStrc* pInventory, D2UnitStrc** ppItem);                // 0x0063C8F0
 
 int __stdcall D2CMPSpriteValidate(D2GfxDataStrc* pContext, int nArg2, int nArg3);                // 0x006001F0
-
-extern "C" int __cdecl PLAYER_GetScreenOffsetY();                                                      // 0x0045AFD0
-
-extern "C" int __cdecl PLAYER_GetScreenOffsetX();                                                          // 0x0045AFC0
-
-int __fastcall GFX_IsUnitOnScreen(D2UnitStrc* pUnit, int nX, int nY, int nArg1, int nArg2);            // 0x004709A0
 
 struct D2GfxCodeRecordStrc;
 

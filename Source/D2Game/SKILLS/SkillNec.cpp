@@ -313,7 +313,7 @@ int __fastcall SKILLS_AuraCallback_SetAttractTarget(D2UnitStrc* pUnit, void* pAr
 
 void __fastcall SKILLS_CurseStateCallback_EndAttract(D2UnitStrc* pUnit, int nState, D2StatListStrc* pStatList); // 0x005C3B00
 
-extern const D2NecroSkeletonComponentStrc gaNecroSkeletonComponents[]; // 0x00741940
+extern D2NecroSkeletonComponentStrc gaNecroSkeletonComponents[11]; // 0x00741940
 
 void __fastcall AITHINK_SetAiControlParams(D2AiControlStrc* pAiControl, int nParam0, int nParam1, int nParam2); // 0x005B0D70
 
@@ -2898,6 +2898,20 @@ int __fastcall SKILLS_SharePotionLifeWithBloodGolem(D2GameStrc* pGame, D2UnitStr
     return nLife;
 }
 
+D2NecroSkeletonComponentStrc gaNecroSkeletonComponents[11] = { // 0x00741940
+    { 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { 0, 1, 0, 0, 0, 0, 0, 0, 1 },
+    { 0, 1, 0, 0, 0, 0, 0, 1, 1 },
+    { 1, 1, 0, 0, 0, 0, 1, 1, 2 },
+    { 1, 1, 0, 0, 0, 0, 1, 1, 2 },
+    { 1, 1, 1, 0, 0, 1, 1, 1, 3 },
+    { 2, 2, 1, 0, 0, 1, 1, 1, 3 },
+    { 2, 2, 1, 0, 0, 1, 1, 2, 4 },
+    { 2, 3, 1, 0, 0, 1, 2, 2, 4 },
+    { 2, 3, 1, 0, 0, 1, 2, 2, 4 }
+};
+
 #pragma pack(push, 1)
 struct d2data_00741900_t
 {
@@ -2920,15 +2934,7 @@ struct d2data_00741900_t
 };
 #pragma pack(pop)
 
-#pragma pack(push, 1)
-struct d2data_00741940_t
-{
-    unsigned char b0[100];
-};
-#pragma pack(pop)
-
 extern "C" struct d2data_00741900_t gData_00741900; // 0x00741900
-extern "C" struct d2data_00741940_t gData_00741940; // 0x00741940
 
 extern const char gszSkillNecSourceFile[22] = ".\\SKILLS\\SkillNec.cpp"; // 0x006E3034
 
@@ -2950,19 +2956,6 @@ extern "C" struct d2data_00741900_t gData_00741900 = {
     (const void*)"14",
     { 0x00 }
 }; // 0x00741900
-
-extern "C" struct d2data_00741940_t gData_00741940 = {
-    {
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x02, 0x01, 0x01, 0x00,
-        0x00, 0x00, 0x00, 0x01, 0x01, 0x02, 0x01, 0x01, 0x01, 0x00, 0x00, 0x01, 0x01, 0x01, 0x03, 0x02,
-        0x02, 0x01, 0x00, 0x00, 0x01, 0x01, 0x01, 0x03, 0x02, 0x02, 0x01, 0x00, 0x00, 0x01, 0x01, 0x02,
-        0x04, 0x02, 0x03, 0x01, 0x00, 0x00, 0x01, 0x02, 0x02, 0x04, 0x02, 0x03, 0x01, 0x00, 0x00, 0x01,
-        0x02, 0x02, 0x04
-    }
-}; // 0x00741940
-#pragma comment(linker, "/alternatename:?gaNecroSkeletonComponents@@3QBUD2NecroSkeletonComponentStrc@@B=_gData_00741940")
 
 extern const int gnBonePrisonOffsetX[12] = { -1, 1, 3, 4, 4, 3, -1, 1, -3, -4, -4, -3 }; // 0x006E304C
 

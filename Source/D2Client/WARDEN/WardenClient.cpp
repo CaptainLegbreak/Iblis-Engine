@@ -31,6 +31,7 @@
 #include "D2WinApi2.h"
 #include "D2WardenRC4.h"
 #include "D2ClientTextBox.h"
+#include "D2LanguageNames.h"
 
 #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", sub_00408090(), line); exit(-1); }
 
@@ -91,10 +92,6 @@ int __stdcall sub_004F6480(D2GfxDataStrc* pContext, int nX, int nY, int nGamma, 
 void __cdecl GAME_ResetMouseState(); // 0x0044DA40
 
 
-extern "C" int __cdecl PLAYER_GetScreenOffsetX(); // 0x0045AFC0
-
-extern "C" int __cdecl PLAYER_GetScreenOffsetY(); // 0x0045AFD0
-
 
 
 void __fastcall SCMD_RegisterMsgHandlers(void* hWnd, D2MsgHandlerEntryStrc* pTable, unsigned int nCount); // 0x00451DB0
@@ -106,11 +103,7 @@ void* __fastcall sub_0046E570_GetGfxEntry(D2UnitStrc* pUnit, int nMode); // 0x00
 void* __fastcall sub_0046E5A0_FindGfxNode(D2UnitStrc* pUnit, int nWeaponClassId, int nArg); // 0x0046E5A0
 
 
-int __fastcall GFX_IsUnitOnScreen(D2UnitStrc* pUnit, int nX, int nY, int nArg1, int nArg2); // 0x004709A0
 
-
-
-int __fastcall GFXUTIL_GetCofLayerValue(void* pEntry, int nArg); // 0x004DB0D0
 
 int __fastcall SKILLDESC_AddSetPropText(D2UnitStrc* pItem, int nArg1, int nArg2, int nArg3, int nProp, int nArg5, int nArg6, int nArg7); // 0x004E60A0
 
@@ -122,8 +115,6 @@ void __fastcall sub_00467430(D2RectStrc* pRect); // 0x00467430
 
 D2TextBoxStrc* __fastcall TEXT_CreateTextBox(const Unicode* wszText, int nMode); // 0x004A05E0
 
-int __fastcall SKILLS_ScanFindCallback(void* pArg, D2UnitStrc* pUnit); // 0x004C5E70
-
 int __fastcall sub_004B9A00(int nSoundId, D2UnitStrc* pUnit, int nArg2, int nArg3, int nArg4); // 0x004B9A00
 
 void __fastcall SOUNDINST_ArmHint(int nKey, int nGroup, int nOffset, unsigned int nCount); // 0x004B9EF0
@@ -133,8 +124,6 @@ void __fastcall SOUNDINST_ArmHint(int nKey, int nGroup, int nOffset, unsigned in
 
 
 void __stdcall INV_HandlePanelClick(SMSGHANDLER_PARAMS* pMsg); // 0x004912A0
-
-int __stdcall HIREABLES_CanEquipHirelingItem(int nArg); // 0x004934D0
 
 int __fastcall SPELLSEL_GetSkillIconCel(D2SkillsTxt* pSkillsTxt); // 0x004A8C80
 
@@ -151,12 +140,8 @@ void __fastcall SPELLSEL_DrawSkillInfoBase(int nValue, D2SkillsTxt* pSkillsTxt, 
 
 
 
-void __cdecl CHAT_RecallChatLine(); // 0x0047B9C0
-
 
 extern const int gdwBitMasks[]; // 0x006CE268
-
-extern D2DataTablesStrc* sgptDataTables; // 0x00744304
 
 extern int gaSetPartialCounts_006DBD90[]; // 0x006DBD90
 
@@ -202,10 +187,6 @@ extern D2InvRectStrc gtPlayerInvRect; // 0x007BCAA0
 
 
 
-
-extern int gnWaypointCount; // 0x007BF08A
-
-extern int gnWaypointEnabledCount; // 0x007BF08E
 
 extern D2TextBoxStrc* gpTextBox; // 0x007BF0A4
 
@@ -302,10 +283,6 @@ struct D2ClientServiceStrc
     int (__fastcall* pfnCall)(const char* szName, int nArg2, int nArg3, _FILETIME* pTime, int nArg5, int nArg6);
 };
 
-extern WardenModule* gpPendingWarden; // 0x007BC994
-
-extern D2ClientServiceStrc* gpService; // 0x007BC998
-
 static void __stdcall WARDENCLIENT_HashModule(const char* szName, unsigned char* pDigest, const unsigned char* pData, unsigned int nSkip, unsigned int nSize); // 0x0047F990
 
 static int __stdcall WARDENCLIENT_LoadModuleByKey(const unsigned char* pRc4Key, const unsigned char* pModuleKey); // 0x0047FEE0
@@ -314,8 +291,6 @@ static void __stdcall WARDENCLIENT_HashModule(const char* szName, unsigned char*
 
 static int __stdcall WARDENCLIENT_VerifyModuleSignature(const char* szName, unsigned char* pData, const unsigned char* pModulus, const unsigned char* pExponent, unsigned int nExponentSize, unsigned int nSkip, unsigned int nSize, unsigned int nSignatureSize); // 0x0047FA20
 
-
-extern WardenModule* gpSlotHolder; // 0x007BC990
 
 
 
@@ -372,15 +347,7 @@ int __fastcall UNICODE_StrLen(const Unicode* pString); // 0x00526800
 void __fastcall TEXT_PrintChatLine(const Unicode* pText, char nColor);                              // 0x0049E3A0
 
 
-extern int gnLanguageId;                                                                           // 0x007BB5DC
 
-extern unsigned char gbChatInputOpen;                                                              // 0x007BB5E1
-
-
-extern int gnChatDrawCount;                                                                              // 0x007BB5EC
-
-
-extern unsigned short gwChatHistoryCount;                                                          // 0x007BB5E4
 
 extern Unicode gawszChatHistory_007BB840[8][257];                                                           // 0x007BB840
 
@@ -394,11 +361,7 @@ const Unicode* __fastcall CMDTBL_GetKeyText(int nKey, int nArg2); // 0x00469DE0
 
 
 
-void __stdcall MINIPANEL_DrawSlots(int bDraw); // 0x0047E9A0
 
-
-
-extern void* gpMiniPanelCel; // 0x007BC960
 
 extern int gbSlotBarBlocked; // 0x007BC970
 
@@ -958,27 +921,6 @@ void __fastcall WARDENCLIENT_OpenTextPanel(unsigned short nStringId, int bSide, 
 
 
 #pragma pack(push, 1)
-struct d2data_00721C58_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
 struct d2data_006D8778_t
 {
     unsigned char b0[1432];
@@ -987,31 +929,12 @@ struct d2data_006D8778_t
 #pragma pack(pop)
 
 extern "C" const int gData_006DBD70[6]; // 0x006DBD70
-extern "C" struct d2data_00721C58_t gData_00721C58; // 0x00721C58
 extern "C" const struct d2data_006D8778_t gData_006D8778; // 0x006D8778
 
 extern int gnWardenIfaceValue = -1; // 0x00721C94
 
 extern "C" const int gData_006DBD70[6] = { 165, 166, 167, 168, 169, 170 }; // 0x006DBD70
 #pragma comment(linker, "/alternatename:?gaSetPropIds@@3PAHA=_gData_006DBD70")
-
-extern "C" struct d2data_00721C58_t gData_00721C58 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x00721C58
 
 extern "C" const unsigned char gabBuiltinModule[4792] = {
     1, 0xEE, 0xDB, 0x35, 0xEF, 0x65, 0x51, 0x7F, 0xEA, 0xBA, 0x42, 0x1C, 0x6F, 0x96, 0xD7, 0x4B,

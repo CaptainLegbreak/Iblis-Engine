@@ -37,6 +37,7 @@
 #include "D2SoundApi.h"
 #include "StormApi2.h"
 #include "D2WinApi2.h"
+#include "D2LanguageNames.h"
 
 #define OFFSET(T,F) ((unsigned int)&(((T*)0)->F))
 
@@ -3896,27 +3897,6 @@ extern "C" void __cdecl TEXT_ButtonCaptureMsg(); // 0x004A6350
 extern "C" void __cdecl sub_004A63B0_WheelMsgHandler(); // 0x004A63B0
 
 #pragma pack(push, 1)
-struct d2data_007225C0_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
 struct d2data_00722F38_t
 {
     unsigned char b0[296];
@@ -3972,7 +3952,6 @@ struct d2data_00723750_t
 };
 #pragma pack(pop)
 
-extern "C" struct d2data_007225C0_t gData_007225C0; // 0x007225C0
 extern "C" struct d2data_00722F38_t gData_00722F38; // 0x00722F38
 extern "C" struct d2data_00723060_t gData_00723060; // 0x00723060
 extern "C" struct d2data_00723188_t gData_00723188; // 0x00723188
@@ -3982,24 +3961,6 @@ extern "C" struct d2data_00723500_t gData_00723500; // 0x00723500
 extern "C" struct d2data_00723628_t gData_00723628; // 0x00723628
 extern "C" struct d2data_00723750_t gData_00723750; // 0x00723750
 extern "C" const char* const gData_006DA2C8[27]; // 0x006DA2C8
-
-extern "C" struct d2data_007225C0_t gData_007225C0 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x007225C0
 
 extern int gnTextTop = 12; // 0x007225FC
 

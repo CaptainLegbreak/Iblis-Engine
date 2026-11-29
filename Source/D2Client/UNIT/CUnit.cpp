@@ -36,6 +36,7 @@
 #include "D2ClientHireling.h"
 #include "D2TxtTables.h"
 #include "D2ClientUnitSpawn.h"
+#include "D2LanguageNames.h"
 
 struct D2PoolSystemStrc;
 extern "C" const char gszEmptyAssertText;                                                                   // 0x006CC837
@@ -3003,13 +3004,13 @@ D2UnitStrc* __fastcall CUNIT_AddClientMonster(D2UnitSpawnStrc* pSpawn, void* pAr
     }
 
     MONSTER_InitMonster(pUnit, pRoom, nX, nY, nClassId, pSpawn->nMode);
-    PATH_SetStepNum(pUnit->pDynamicPath, pMonStats2TxtRecord->nSteps);
+    PATH_SetStepNum(pUnit->pDynamicPath, pMonStats2TxtRecord->nMeleeRng);
     PLAYERLIST_InitGfxData(pUnit);
     CUNIT_ApplyClassEffects(pUnit, nClassId);
     int nMode = 2;
-    if (pMonStatsTxtRecord->nMode4D < 8)
+    if (pMonStatsTxtRecord->nTransLvl < 8)
     {
-        nMode = pMonStatsTxtRecord->nMode4D + 2;
+        nMode = pMonStatsTxtRecord->nTransLvl + 2;
     }
 
     if (MONSTER_IsUniqueMonster(pUnit) && !MONSTERREGION_CheckMonStats2Flag(nClassId, 15))
@@ -3342,47 +3343,6 @@ void __cdecl DDDEBUGFONT_FreeDebugFont(); // 0x005125B0
 void __cdecl BNSEND_FreeGamesList(); // 0x0051B210
 
 void __cdecl GRID_UnlockCDKeys(); // 0x005239C0
-
-#pragma pack(push, 1)
-struct d2data_00711EF4_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
-extern "C" struct d2data_00711EF4_t gData_00711EF4; // 0x00711EF4
-
-extern "C" struct d2data_00711EF4_t gData_00711EF4 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x00711EF4
 
 extern unsigned int gnPresetUnitId = 1; // 0x00711F30
 

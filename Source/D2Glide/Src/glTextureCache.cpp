@@ -73,9 +73,8 @@ int __fastcall GLTEXTURECACHE_TexCacheInit(D2GlideTexCacheStrc* pCache, unsigned
     return pCache->nCount * nBlockSize + nStart;
 }
 
-// Kept noinline: a static whose callers here pass its arguments in registers (the #368 case).
 // 0x0050EA40
-static __declspec(noinline) void GLTEXTURECACHE_TexCacheAppendUsed(D2GlideTexCacheEntryStrc* pEntry, D2GlideTexCacheStrc* pCache)
+static void GLTEXTURECACHE_TexCacheAppendUsed(D2GlideTexCacheEntryStrc* pEntry, D2GlideTexCacheStrc* pCache)
 {
     if (!pCache->pHead)
     {
@@ -153,7 +152,7 @@ static void GLTEXTURECACHE_TexCacheAppendFree(D2GlideTexCacheEntryStrc* pEntry, 
 }
 
 // 0x0050EA80
-static D2GlideTexCacheEntryStrc* GLTEXTURECACHE_TexCachePopUsed(D2GlideTexCacheStrc* pCache)
+static inline D2GlideTexCacheEntryStrc* GLTEXTURECACHE_TexCachePopUsed(D2GlideTexCacheStrc* pCache)
 {
     D2GlideTexCacheEntryStrc* pEntry = pCache->pHead;
     if (!pEntry)
@@ -185,7 +184,7 @@ static D2GlideTexCacheEntryStrc* GLTEXTURECACHE_TexCachePopFree(D2GlideTexCacheS
 }
 
 // 0x0050EC40
-void __fastcall GLTEXTURECACHE_TexCacheEvict(D2GlideTexCacheStrc* pCache)
+inline void __fastcall GLTEXTURECACHE_TexCacheEvict(D2GlideTexCacheStrc* pCache)
 {
     if (!pCache->nUsed)
         return;
@@ -323,35 +322,5 @@ void __fastcall GLTEXTURECACHE_TexCacheDestroy(D2GlideTexCacheStrc* pCache, int 
 }
 
 
-// 0x0050FAD0
-int __fastcall GLTEXTURECACHE_BindFloorTexture(D2TileLibraryEntryStrc* pTile)
-{
-    int bResult = 0;
-    if (D2CMPTileValidate(pTile, 1, 0))
-    {
-        D2_ASSERT(pTile->nCacheIndex >= 0, 0xD8);
-        int nTexAddress;
-        if (pTile->nCacheIndex == 0)
-        {
-            GLVERTEX_DecodeTileBlocks(pTile, gpGlideFloorDecodeBuffer);
-            pTile->nCacheIndex = GLFLOORCACHE_FloorCacheAdd(&gtGlideFloorCache);
-            const int nEntry = pTile->nCacheIndex - 1;
-            D2_ASSERT(nEntry >= 0, 0xE5);
-            D2_ASSERT(nEntry < gtGlideFloorCache.nCount, 0xE6);
-            gtGlideFloorCache.pEntries[pTile->nCacheIndex - 1].pTile = pTile;
-            nTexAddress = gtGlideFloorCache.pEntries[pTile->nCacheIndex - 1].nAddress;
-            gpfnGrTexDownloadMipMap(gnGlideTileTmu, nTexAddress, 3, &gtGlideFloorTexInfo);
-        }
-        else
-        {
-            GLFLOORCACHE_FloorCacheTouch(&gtGlideFloorCache, pTile->nCacheIndex);
-            nTexAddress = gtGlideFloorCache.pEntries[pTile->nCacheIndex - 1].nAddress;
-        }
-        gpfnGrTexSource(gnGlideTileTmu, nTexAddress, 3, &gtGlideFloorTexInfo);
-        GLCORE_SetTextureCombineMode(gnGlideTileTmu);
-        bResult = 1;
-    }
-    return bResult;
-}
 
 D2GrTexInfoStrc gtGlideFloorTexInfo = { 8, 8, 1, 5 }; // 0x0072F6BC

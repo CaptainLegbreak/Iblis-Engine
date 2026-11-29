@@ -10,6 +10,7 @@
 #include "D2CommonApi2.h"
 #include "D2GfxApi.h"
 #include "D2WinApi2.h"
+#include "D2LanguageNames.h"
 
 extern "C" const char gszEmptyAssertText;                                                                   // 0x006CC837
 
@@ -136,49 +137,6 @@ static inline unsigned int UnitIsSelectable(D2UnitStrc* pUnit)
     return (pUnit->dwFlagEx>>7)&1;
 }
 
-int __fastcall sub_004C0640_AdjustLabel(int* pLeft, int* pTop, int* pRight, int* pBottom, int nMode, int nMaxX, int nMinX)
-{
-    int nMaxY = gnScreenHeight - 48;
-
-    sub_004C0640_ClampToScreen(pLeft, pTop, pRight, pBottom, nMaxX, nMinX, nMaxY);
-
-    if (gnItemLabelCount >= 32)
-    {
-        FOG_DisplayHalt("", sub_00408090(), 0x47);
-        exit(-1);
-    }
-
-    for (int i = 0; i < gnItemLabelCount; ++i)
-    {
-        const int bX = (*pLeft <= gaItemLabels[i].nRight && *pRight >= gaItemLabels[i].nLeft) ? 1 : 0;
-        const int bY = (*pTop <= gaItemLabels[i].nBottom && *pBottom >= gaItemLabels[i].nTop) ? 1 : 0;
-        if (bX && bY)
-        {
-            int nDelta;
-            if (nMode > 6)
-            {
-                if ((*pRight - *pLeft) / 2 && *pLeft >= nMaxX)
-                    nDelta = gaItemLabels[i].nLeft - *pRight - 1;
-                else
-                    nDelta = gaItemLabels[i].nRight - *pLeft + 1;
-                *pLeft += nDelta;
-                *pRight += nDelta;
-                return 0;
-            }
-
-            if ((*pBottom - *pTop) / 2 && *pTop <= nMaxY)
-                nDelta = gaItemLabels[i].nTop - *pBottom - 3;
-            else
-                nDelta = gaItemLabels[i].nBottom - *pTop + 5;
-            *pTop += nDelta;
-            *pBottom += nDelta;
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
 // 0x004C0810
 void __cdecl SHOWITEMS_DrawUnitNames()
 {
@@ -248,7 +206,7 @@ void __cdecl SHOWITEMS_DrawUnitNames()
             int bPlaced=1;
             for(;nTry<12;++nTry)
             {
-                if(sub_004C0640_AdjustLabel(&nX,&nTop,&nRight,&nBottom,nTry,nMaxX,nMinX))
+                if(SHOWITEMS_ClampRectToScreen(&nX,&nTop,&nRight,&nBottom,nTry,nMaxX,nMinX))
                     goto Placed;
             }
             bPlaced=0;
@@ -329,46 +287,5 @@ void __cdecl USEITEM_LeaveGame()
     GAME_RequestExit();
 }
 
-
-#pragma pack(push, 1)
-struct d2data_007279B0_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
-extern "C" struct d2data_007279B0_t gData_007279B0; // 0x007279B0
-
-extern "C" struct d2data_007279B0_t gData_007279B0 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x007279B0
 
 extern "C" const char gszShowItems[20] = ".\\UI\\showitems.cpp"; // 0x006DAB64

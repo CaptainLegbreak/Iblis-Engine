@@ -2056,7 +2056,7 @@ int __fastcall OBJMODE_IsMonsterShrineCandidate(D2UnitStrc* pMonster, D2UnitStrc
         return 0;
     }
     D2MonStats2Txt* pMonStats2TxtRecord = UNITS_GetMonStats2TxtRecordFromMonsterId(nClassId);
-    if (!pMonStats2TxtRecord || !pMonStats2TxtRecord->nType)
+    if (!pMonStats2TxtRecord || !pMonStats2TxtRecord->nHeight)
     {
         return 0;
     }
@@ -2207,7 +2207,7 @@ static void OBJMODE_SpawnTrapMonster(D2GameStrc* pGame, D2UnitStrc* pUnit, int n
     if (!MONSTERSPAWN_SpawnAtCoordinates(pGame, UNITS_GetRoom(pUnit), tCoord.nX, tCoord.nY, nMonsterId, 1, 136))
     {
         D2ActiveRoomStrc* pRoom;
-        D2Common_10136(UNITS_GetRoom(pUnit), &tCoord, 0, COLLIDE_MASK_PLACEMENT, &pRoom);
+        COLLISION_FindFreeSpotNear(UNITS_GetRoom(pUnit), &tCoord, 0, COLLIDE_MASK_PLACEMENT, &pRoom);
         if (pRoom)
         {
             D2GAME_SpawnMonster(pGame, pRoom, tCoord.nX, tCoord.nY, nMonsterId, 1, 3, 8);

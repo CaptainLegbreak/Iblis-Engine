@@ -47,6 +47,7 @@
 #include "FogApi.h"
 #include "D2CommonApi.h"
 #include "D2ClientApi.h"
+#include "D2LanguageNames.h"
 
 #define PATH_UNKNOWN_FLAG_0x00001 0x00001
 
@@ -2072,29 +2073,7 @@ struct d2data_006EB3D8_t
 };
 #pragma pack(pop)
 
-#pragma pack(push, 1)
-struct d2data_007457B0_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
 extern "C" const struct d2data_006EB3D8_t gData_006EB3D8; // 0x006EB3D8
-extern "C" struct d2data_007457B0_t gData_007457B0; // 0x007457B0
 extern "C" const int gData_006EB548[64]; // 0x006EB548
 extern "C" const int gData_006EB648[18]; // 0x006EB648
 extern "C" const int gData_006EB690[18]; // 0x006EB690
@@ -2104,24 +2083,6 @@ extern "C" const struct d2data_006EB3D8_t gData_006EB3D8 = {
 }; // 0x006EB3D8
 
 extern const int gaCollisionPatternsFromSize[4] = { 0, 1, 1, 2 }; // 0x006EB3DC
-
-extern "C" struct d2data_007457B0_t gData_007457B0 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x007457B0
 
 extern const int gaOffsetsForSnappingToCardinalDirection[9][9] = {
     { -1, 0, 0, 0, 0, 0, 0, 0, 1 },

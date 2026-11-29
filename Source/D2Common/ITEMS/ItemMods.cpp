@@ -47,6 +47,7 @@
 #include "D2SetsTxt.h"
 #include "FogApi.h"
 #include "D2CommonApi.h"
+#include "D2LanguageNames.h"
 
 #pragma intrinsic(_ReadWriteBarrier)
 
@@ -2968,29 +2969,6 @@ extern "C" void __cdecl sub_0065F6A0(); // 0x0065F6A0
 extern "C" void __cdecl sub_0065D220(); // 0x0065D220
 extern "C" void __cdecl sub_0065DBC0(); // 0x0065DBC0
 
-#pragma pack(push, 1)
-struct d2data_00745B18_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
-extern "C" struct d2data_00745B18_t gData_00745B18; // 0x00745B18
-
 extern const int gnSetItemsCount[64] = {
     0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4,
     1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5,
@@ -3009,24 +2987,6 @@ extern PROPERTYASSIGNFN gpfPropertyFunctions[37] = {
 extern const int gnSetItemStates[7] = { 0, 0, 165, 166, 167, 168, 169 }; // 0x006EDB40
 
 extern const int gnSetItemStatlistFlags[7] = { 64, 64, 8256, 8256, 8256, 8256, 8256 }; // 0x006EDB5C
-
-extern "C" struct d2data_00745B18_t gData_00745B18 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x00745B18
 
 extern D2PropertyAssignStrc gaPropertyAssignTable[244] = {
     { (int (__fastcall *)(int, D2UnitStrc *, D2UnitStrc *, const D2PropertyStrc *, int, int, int, int, D2UnitStrc *))&ITEMMODS_AssignRolledStat, 31 },

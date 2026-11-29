@@ -23,6 +23,7 @@
 #include "D2Skills.h"
 #include "FogApi.h"
 #include "D2ClientApi.h"
+#include "D2LanguageNames.h"
 
 #define STATLIST_SET 0x2000
 
@@ -3032,47 +3033,6 @@ int __stdcall ITEMMODS_EvaluateItemFormula(D2UnitStrc* pUnit, D2UnitStrc* pItem,
     pItemCalc.pItem = pItem;
     return DATATBLS_CalcEvaluateExpression(&sgptDataTables->pItemsCode[nCalc], sgptDataTables->nItemsCodeSize - nCalc, STATLIST_ReturnZero, gpItemsCalcFunctions, gnItemsCalcFunctions, &pItemCalc);
 }
-
-#pragma pack(push, 1)
-struct d2data_00744600_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
-extern "C" struct d2data_00744600_t gData_00744600; // 0x00744600
-
-extern "C" struct d2data_00744600_t gData_00744600 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x00744600
 
 extern void* gpItemsCalcFunctions[8] = { (void*)(unsigned int)&STATLIST_GetMinimum, (void*)0x2, (void*)(unsigned int)&STATLIST_GetMaximum, (void*)0x2, (void*)(unsigned int)&DUNGEON_ItemCalcGetRandomNumberInRange, (void*)0x2, (void*)(unsigned int)&STATLIST_ItemCalcGetStatValue, (void*)0x2 }; // 0x0074463C
 

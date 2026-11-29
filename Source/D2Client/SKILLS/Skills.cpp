@@ -24,6 +24,7 @@
 #include "D2CommonApi2.h"
 #include "D2CMPApi.h"
 #include "D2CommonApi3.h"
+#include "D2LanguageNames.h"
 
 #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", sub_00408090(), line); exit(-1); }
 
@@ -553,12 +554,12 @@ static int SKILLS_GetAttackMode(D2UnitStrc* pUnit)
     if (pTarget && pTarget->dwUnitType == UNIT_MONSTER)
     {
         D2MonStats2Txt* pMonStats2TxtRecord = UNITS_GetMonStats2TxtRecordFromMonsterId(pTarget->dwClassId);
-        if (pMonStats2TxtRecord->nType == 2)
+        if (pMonStats2TxtRecord->nHeight == 2)
         {
             nMode = 8;
             bRandom = 0;
         }
-        if (pMonStats2TxtRecord->nType == 1)
+        if (pMonStats2TxtRecord->nHeight == 1)
         {
             bRandom = 0;
         }
@@ -2922,30 +2923,8 @@ struct d2data_006DADFC_t
 };
 #pragma pack(pop)
 
-#pragma pack(push, 1)
-struct d2data_00727A50_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
 extern "C" const struct d2data_006DADDC_t gData_006DADDC; // 0x006DADDC
 extern "C" const struct d2data_006DADFC_t gData_006DADFC; // 0x006DADFC
-extern "C" struct d2data_00727A50_t gData_00727A50; // 0x00727A50
 
 extern const int gaSpiralOuterY[7] = { 0, 0, 20, -20, 14, 14, -14 }; // 0x006DADC0
 
@@ -2992,24 +2971,6 @@ extern CLIENTSKILLDOFN gpfnClientSkillDoFuncs[130] = {
     (CLIENTSKILLDOFN)&SKILLDESC_CltDoMissileLine, (CLIENTSKILLDOFN)&SKILLDESC_CltDoFirstMissileTurned, (CLIENTSKILLDOFN)&SKILLS_MissilesOnUnitsInRadius, (CLIENTSKILLDOFN)&SKILLS_CltMissileRing2, (CLIENTSKILLDOFN)&SKILLDESC_MissileAtTargetUnit, (CLIENTSKILLDOFN)&SKILLS_TickEvent, (CLIENTSKILLDOFN)&sub_004C97C0, (CLIENTSKILLDOFN)&SKILLDESC_CltDoScatterMissile, (CLIENTSKILLDOFN)&SKILLSEMON_UpdateRiderPath, (CLIENTSKILLDOFN)&sub_004F0F30, (CLIENTSKILLDOFN)&SKILLS_CltDoSpray, (CLIENTSKILLDOFN)&SKILLS_FireTwinCltMissiles, (CLIENTSKILLDOFN)&PLRSKILLS_MotionMissiles, (CLIENTSKILLDOFN)&SKILLSMON_MissileFromTarget, (CLIENTSKILLDOFN)&SKILLDESC_CltDoComponentMissileA, (CLIENTSKILLDOFN)&SKILLDESC_CltDoComponentMissileB,
     (CLIENTSKILLDOFN)&SKILLDESC_CltDoMissileAtTargetOffset
 }; // 0x00727BA8
-
-extern "C" struct d2data_00727A50_t gData_00727A50 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x00727A50
 
 extern int gnClientSkillStartFuncs = 70; // 0x00727A8C
 

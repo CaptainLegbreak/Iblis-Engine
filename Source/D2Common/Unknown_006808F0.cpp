@@ -2,6 +2,7 @@
 #include "D2Drlg.h"
 #include "D2DrlgMaps.h"
 #include "D2DrlgRooms.h"
+#include "D2LanguageNames.h"
 
 struct D2DrlgCoordStrc;
 struct D2DrlgVertexStrc;
@@ -143,29 +144,6 @@ void __fastcall DRLG_OUTDOORS_GenerateDirtPath(D2DrlgLevelStrc* pLevel, D2DrlgRo
     DRLGOUTDOORS_PlaceRoadTiles(pRoom);
 }
 
-#pragma pack(push, 1)
-struct d2data_00749D2C_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
-extern "C" struct d2data_00749D2C_t gData_00749D2C; // 0x00749D2C
-
 extern const unsigned char gRoadPatternCodes[256] = {
     0, 0, 0x10, 0x10, 0, 0, 0x10, 0x10, 0xE, 0xE, 6, 0x13, 0xE, 0xE, 6, 0x13,
     0xF, 0xF, 5, 5, 0xF, 0xF, 0x15, 0x15, 8, 8, 0xA, 0x26, 8, 8, 0x28, 0x14,
@@ -184,24 +162,6 @@ extern const unsigned char gRoadPatternCodes[256] = {
     0xD, 0xD, 7, 7, 0xD, 0xD, 0xD, 7, 0x17, 0x17, 0x29, 0x11, 0x17, 0x17, 0x29, 0x11,
     0x12, 0x12, 0x23, 0x23, 0x12, 0x12, 0x16, 0x16, 0x18, 0x18, 0x19, 0x20, 0x18, 0x18, 0x1E, 1
 }; // 0x006F2700
-
-extern "C" struct d2data_00749D2C_t gData_00749D2C = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x00749D2C
 
 static void DRLGOUTDOORS_CalculatePathCoordinates(D2DrlgLevelStrc* pLevel, D2DrlgVertexStrc* pVertex1, D2DrlgVertexStrc* pVertex2)
 {

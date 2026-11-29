@@ -64,7 +64,7 @@ static void __stdcall DDSMACK_RemapRows(int nWidth, D2SmackRecordStrc* pRect, un
 }
 
 // 0x00513330
-void __fastcall DDSMACK_CloseSmacker(D2SmackRecordStrc* pRecord)
+inline void __fastcall DDSMACK_CloseSmacker(D2SmackRecordStrc* pRecord)
 {
     if (gpDDrawSmackBuffer)
     {
