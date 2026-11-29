@@ -347,7 +347,7 @@ int __fastcall SKILLSBAR_SetRunPath(D2UnitStrc* pUnit, D2SkillStrc* pSkill)
     }
 
     PATH_SetVelocity(pDynamicPath, nVelocity, gszSkillsBarSourceFile, 567);
-    D2Common_10142(pDynamicPath, pUnit, 0);
+    PATH_CalculatePath(pDynamicPath, pUnit, 0);
     return 1;
 }
 
@@ -458,7 +458,7 @@ static void __stdcall SKILLSBAR_LeapBounceFromTarget(D2UnitStrc* pUnit, D2SkillS
         D2COMMON_10170_PathSetTargetPos(pPath, nX, nY);
         PATH_SetType(pPath, 11);
         D2COMMON_10190_PATH_SetDistance(pPath, 5);
-        D2Common_10142(pPath, pUnit, 0);
+        PATH_CalculatePath(pPath, pUnit, 0);
     }
 }
 
@@ -839,7 +839,7 @@ int __fastcall SKILLSBAR_SkillCltStartRun(D2UnitStrc* pUnit, int nSkillId, int n
 
     PATH_SetMoveTestCollisionMask(pPath, 0xC01);
     PATH_SetType(pPath, 7);
-    if (!D2Common_10142(pPath, pUnit, 0))
+    if (!PATH_CalculatePath(pPath, pUnit, 0))
     {
         PATH_SetMoveTestCollisionMask(pPath, nRestoreMask);
         return 0;

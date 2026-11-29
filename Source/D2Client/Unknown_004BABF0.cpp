@@ -323,7 +323,6 @@ void ButtonWrapper::sub_004BAF10_SetUnk24(int nValue)
 }
 
 
-extern "C" D2CelStrc* __stdcall CelGetHandle(D2GfxDataStrc* pContext);                                        // 0x00601840
 
 // 0x004BAF20
 ButtonImplementation::ButtonImplementation(int nX, int nY, int nStringSlot, int (__cdecl* pfnCallback)())
