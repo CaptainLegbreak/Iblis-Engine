@@ -29,7 +29,7 @@
 #include "D2ClientApi.h"
 #include "D2LanguageNames.h"
 
-#define CHECK(p,line) if (!(p)) { FOG_DisplayHalt("",sub_00408090(),line); sub_00681E09(-1); }
+#define CHECK(p,line) if (!(p)) { FOG_DisplayHalt("",FOG_GetReturnAddress(),line); sub_00681E09(-1); }
 
 struct Unicode;
 
