@@ -97,7 +97,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-29 08:28 PT: **PR #50, 6b sync to Codex 0ba706f (#543).** 513/513 compile, **57 warnings**; **506 unresolved (507), 219 defined twice**, 1,493 aliases, 91 interface refusals (unchanged; Clients.cpp `INVENTORY_GetItemSaveGfxInfo` and ObjMode.cpp `OBJECTS_OperateFunction47_Stair` now carry the definition's name but still disagree). #49 merged.
+- 2026-11-29 09:05 PT: **PR #51, 6b sync to Codex 52966f7 (#544).** 513/513 compile, **57 warnings**; **506 unresolved, 219 defined twice**, 1,489 aliases, 91 interface refusals (all unchanged). #50 merged.
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
@@ -448,3 +448,4 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 - 2026-11-29 07:12 PT: #541 sync up as PR #48. R2 waits on d2exp.mpq (uploads still hold only d2data, d2sfx, Patch_D2); R3 duplicate-copies proposal still unanswered.
 - 2026-11-29 07:51 PT: #542 sync up as PR #49. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
 - 2026-11-29 08:28 PT: #543 sync up as PR #50. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
+- 2026-11-29 09:05 PT: #544 sync up as PR #51. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
