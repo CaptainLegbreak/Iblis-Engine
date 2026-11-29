@@ -19,7 +19,7 @@ extern unsigned int gaLightSampleCounts[];                                      
 extern D2LightOffsetsStrc gaLightOffsetsB[];                                                         // 0x0072A9E8
 extern D2LightOffsetsStrc gaLightOffsetsA[];                                                         // 0x0072ABC8
 
-static D2LightOffsetsStrc* __stdcall WALL2_GetLightOffsets(D2TileLibraryEntryStrc* pTile, unsigned int* pCount, int bAlternate)
+static inline D2LightOffsetsStrc* __stdcall WALL2_GetLightOffsets(D2TileLibraryEntryStrc* pTile, unsigned int* pCount, int bAlternate)
 {
     *pCount = gaLightSampleCounts[pTile->nLightDirection];
     if (bAlternate)

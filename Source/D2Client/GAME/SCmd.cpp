@@ -1734,7 +1734,7 @@ void __fastcall sub_0045D0C0_UnitPacketNop(D2UnitStrc* pUnit, const unsigned cha
 {
 }
 
-static D2SkillsTxt* SKILLS_GetSkillsTxtRecord(int nSkillId)
+static inline D2SkillsTxt* SKILLS_GetSkillsTxtRecord(int nSkillId)
 {
     if (nSkillId >= 0 && nSkillId < sgptDataTables->nSkillsTxtRecordCount)
     {
@@ -2745,7 +2745,7 @@ void __fastcall SCMD_HandleAssignSkills(const D2GSPacketSrv94* pPacket)
     }
 }
 
-int __fastcall ERRORMANAGER_GetBitWidth(unsigned int nValue)
+inline int __fastcall ERRORMANAGER_GetBitWidth(unsigned int nValue)
 {
     if (!nValue)
     {

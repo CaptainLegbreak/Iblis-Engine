@@ -101,7 +101,7 @@ void __fastcall PARTYSCREEN_PlayerIterate_RefreshPartyRelations(D2GameStrc* pGam
     }
 }
 
-static bool IsFemaleClass(D2UnitStrc* pUnit)
+static inline bool IsFemaleClass(D2UnitStrc* pUnit)
 {
     switch ((unsigned int)pUnit->dwClassId)
     {

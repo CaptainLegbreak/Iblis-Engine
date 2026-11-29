@@ -1207,7 +1207,7 @@ extern CLIENTSTATEFN gpfnClientStateRemFuncs[150] = {
     (CLIENTSTATEFN)(void*)"Traditional Chinese", (CLIENTSTATEFN)(void*)"Polish", (CLIENTSTATEFN)(void*)"Russian", (CLIENTSTATEFN)(void*)"English with Korean Chat", (CLIENTSTATEFN)(void*)"Unknown", (CLIENTSTATEFN)(void*)"14"
 }; // 0x0072A710
 
-static D2StatesTxt* STATES_GetStatesTxtRecord_J03(int nState)
+static inline D2StatesTxt* STATES_GetStatesTxtRecord_J03(int nState)
 {
     if (nState >= 0 && nState < sgptDataTables->nStatesTxtRecordCount)
     {

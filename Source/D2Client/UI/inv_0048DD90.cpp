@@ -1000,7 +1000,7 @@ static void __stdcall INV_AppendSocketedGemLetters(Unicode* pText, D2UnitStrc* p
     }
 }
 
-static int __stdcall INV_IsMouseInBox(int nLeft, int nBottom, int nWidth, int nHeight)
+static inline int __stdcall INV_IsMouseInBox(int nLeft, int nBottom, int nWidth, int nHeight)
 {
     const int nMouseX = sub_00468730();
     const int nMouseY = sub_00468740();
@@ -1056,7 +1056,7 @@ static void __stdcall INV_AppendShopPriceText(const Unicode* pSource, Unicode* p
     }
 }
 
-static int UNITS_GetWeaponClass(D2UnitStrc* pUnit)
+static inline int UNITS_GetWeaponClass(D2UnitStrc* pUnit)
 {
     return !pUnit ? -1 : pUnit->dwClassId;
 }
@@ -1968,8 +1968,7 @@ timer_done:
     INV_DrawItemTooltip(pPanelUnit, bOther);
 }
 
-// noinline: the original calls this; without it the compiler expands it into its callers.
-static __declspec(noinline) int INV_IsInTradeGrid(int nX, int nY)
+static int INV_IsInTradeGrid(int nX, int nY)
 {
     if (nX > gnGlobal_007BCA34 && nX < gnGlobal_007BCA38 && nY >= gnGlobal_007BCA3C && nY <= gnGlobal_007BCA40)
     {

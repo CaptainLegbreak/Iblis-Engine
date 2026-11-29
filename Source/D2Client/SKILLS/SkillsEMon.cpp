@@ -115,7 +115,7 @@ int __fastcall SKILLSEMON_CreateTargetMissile(D2UnitStrc* pUnit, int nSkill, int
     return 1;
 }
 
-static D2SkillsTxt* SKILLS_GetSkillsTxtRecordInline(int nSkillId)
+static inline D2SkillsTxt* SKILLS_GetSkillsTxtRecordInline(int nSkillId)
 {
     if (nSkillId >= 0 && nSkillId < sgptDataTables->nSkillsTxtRecordCount)
     {
@@ -124,7 +124,7 @@ static D2SkillsTxt* SKILLS_GetSkillsTxtRecordInline(int nSkillId)
     return 0;
 }
 
-static int UNITS_GetXPositionInline(D2UnitStrc* pUnit)
+static inline int UNITS_GetXPositionInline(D2UnitStrc* pUnit)
 {
     if (pUnit->dwUnitType == UNIT_OBJECT || (pUnit->dwUnitType > 3 && pUnit->dwUnitType <= 5))
     {
@@ -133,7 +133,7 @@ static int UNITS_GetXPositionInline(D2UnitStrc* pUnit)
     return pUnit->pDynamicPath ? PATH_GetXPosition(pUnit->pDynamicPath) : 0;
 }
 
-static int UNITS_GetYPositionInline(D2UnitStrc* pUnit)
+static inline int UNITS_GetYPositionInline(D2UnitStrc* pUnit)
 {
     if (pUnit->dwUnitType == UNIT_OBJECT || (pUnit->dwUnitType > 3 && pUnit->dwUnitType <= 5))
     {
@@ -142,7 +142,7 @@ static int UNITS_GetYPositionInline(D2UnitStrc* pUnit)
     return pUnit->pDynamicPath ? PATH_GetYPosition(pUnit->pDynamicPath) : 0;
 }
 
-static void MISSILE_SetPathDirectionInline(D2UnitStrc* pMissile, unsigned char nDirection)
+static inline void MISSILE_SetPathDirectionInline(D2UnitStrc* pMissile, unsigned char nDirection)
 {
     D2DynamicPathStrc* pPath = pMissile->pDynamicPath;
     PATH_SetDirection(pPath, nDirection);
