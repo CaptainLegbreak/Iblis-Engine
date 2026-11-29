@@ -5,7 +5,7 @@
 #include "D2LanguageNames.h"
 #include "FogApi.h"
 
-#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", sub_00408090(), line); exit(-1); }
+#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 
 struct D2PoolSystemStrc;
 struct D2LinkStrc;
@@ -370,7 +370,7 @@ next_queue:
     D2LinkStrc* pLink = &pNewQueue->tQueueLink;
     if (!pLink)
     {
-        FOG_DisplayHalt("", sub_00408090(), 0x78);
+        FOG_DisplayHalt("", FOG_GetReturnAddress(), 0x78);
         exit(-1);
     }
     pLink->pPrev = &gpTaskQueueLink;

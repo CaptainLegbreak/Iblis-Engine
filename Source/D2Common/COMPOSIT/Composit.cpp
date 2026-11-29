@@ -6,7 +6,7 @@
 #include "D2LanguageNames.h"
 #include "D2CommonApi.h"
 
-#define CP_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", sub_00408090(), line); exit(-1); }
+#define CP_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 #define COF_PAD 0x20
 #define TOKEN_CHAR(c) ((char)(c) == COF_PAD ? 0 : (char)(c))
 
@@ -349,7 +349,7 @@ unsigned int __stdcall COMPOSIT_GetArmorTypeFromComponent(int eComponent, unsign
         return pArmorComponents[5];
 
     default:
-        FOG_DisplayHalt("", sub_00408090(), 628);
+        FOG_DisplayHalt("", FOG_GetReturnAddress(), 628);
         exit(-1);
     }
 }

@@ -9,7 +9,7 @@
 #include "D2ClientApi.h"
 #include "D2LanguageNames.h"
 
-#define UF_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", sub_00408090(), line); exit(-1); }
+#define UF_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 
 struct D2PoolSystemStrc;
 struct D2UnitFindArgStrc;
@@ -38,7 +38,6 @@ extern "C" __declspec(dllimport) int __stdcall IsBadCodePtr(void* pfn); // 0x006
 
 void* __fastcall FOG_AllocPool(D2PoolSystemStrc* pMemPool, int nSize, const char* szFile, int nLine, int n0); // 0x0040B430
 
-void __fastcall sub_0040B480(D2PoolSystemStrc* pMemPool, void* pMemory, const char* szFile, int nLine, int n0); // 0x0040B480
 
 extern "C" const char gszEmptyAssertText; // 0x006CC837
 
@@ -88,7 +87,7 @@ inline int UnitGetType(D2UnitStrc* pUnit) { return pUnit ? pUnit->dwUnitType : U
 
 inline int UnitGetClassId(D2UnitStrc* pUnit) { return pUnit ? pUnit->dwClassId : -1; }
 
-#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", sub_00408090(), line); exit(-1); }
+#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 
 void* __fastcall FOG_ReallocPool(D2PoolSystemStrc* pMemPool, void* pMemory, int nSize, const char* szFile, int nLine, int n0); // 0x0040B4B0
 

@@ -180,7 +180,7 @@ void __cdecl GRID_LockCDKeys()
 
     if (gpGidFileData || gpClhFileData)
     {
-        FOG_DisplayHalt("", sub_00408090(), 0x213);
+        FOG_DisplayHalt("", FOG_GetReturnAddress(), 0x213);
         exit(-1);
     }
 
