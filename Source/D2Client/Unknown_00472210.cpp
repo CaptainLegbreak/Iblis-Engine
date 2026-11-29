@@ -306,13 +306,13 @@ int __fastcall SEED_RollInRange(D2SeedStrc* pSeed, int nOffset, int nRange)
 }
 
 // 0x004722F0
-float __stdcall sub_004722F0_AbsFloatStd(float fValue)
+float __stdcall GFX_AbsFloatStd(float fValue)
 {
     return (float)fabs(fValue);
 }
 
 // 0x00472310
-inline float __cdecl sub_00472310_AbsFloat(float fValue)
+inline float __cdecl GFX_AbsFloat(float fValue)
 {
     return (float)fabs(fValue);
 }
@@ -856,7 +856,7 @@ void __stdcall GFX_StepParticles(D2SeedStrc* pSeed)
     float fScale;
     if (gbWeatherSplash)
     {
-        const double dAbs = sub_00472310_AbsFloat(FOG_10083_Cos_LUT(gnWeatherAngle));
+        const double dAbs = GFX_AbsFloat(FOG_10083_Cos_LUT(gnWeatherAngle));
         fScale = (float)dAbs;
         fScale = fScale < 0.25f ? 0.25f : fScale;
     }

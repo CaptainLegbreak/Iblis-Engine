@@ -57,8 +57,6 @@ struct D2SlotObjectStrc
 
 #pragma pack(pop)
 
-struct S { int pad; int type; };
-
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile* pAddend); // 0x006CC208
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile* pAddend); // 0x006CC204
@@ -95,7 +93,7 @@ extern int gnEnvVolume; // 0x00727568
 
 
 // 0x004DF770
-static bool __fastcall sub_004DF770_IsType(S* p, char unused, int x) { return p->type == x; }
+static bool __fastcall SOUNDINST_IsType(D2SlotStrc* pSlot, char unused, int nType) { return pSlot->nType == nType; }
 
 // 0x004DF790
 void __fastcall SOUNDINST_ReleaseSlotObject(D2SlotStrc* pSlot)
@@ -770,7 +768,7 @@ void __fastcall SOUNDINST_SetNpcSpeechAudio(int nValue)
 }
 
 // calling-convention shim (not game code)
-void sub_004DF770_Shim(S* p, int x) { (void)sub_004DF770_IsType(p, 0, x); }
+void sub_004DF770_Shim(D2SlotStrc* pSlot, int nType) { (void)SOUNDINST_IsType(pSlot, 0, nType); }
 
 #pragma pack(push, 1)
 struct d2data_0072B0E0_t
