@@ -32,8 +32,8 @@ struct D2StormArray408Strc
     D2Storm408ElemStrc* m_data;
     unsigned int m_chunk;
     D2Storm408ElemStrc* BNNEWS_At(unsigned int nIndex); // 0x0051D2A0
-    unsigned int sub_0051D2F0_CalcChunkSize(unsigned int nCount);                                           // 0x0051D2F0
-    void sub_0051D5D0_ReallocData(unsigned int nCount);                                                     // 0x0051D5D0
+    unsigned int CalcChunkSize(unsigned int nCount);                                           // 0x0051D2F0
+    void ReallocData(unsigned int nCount);                                                     // 0x0051D5D0
     void BNNEWS_Reserve(unsigned int nCount, int bRound); // 0x0051D6D0
     void BNNEWS_Grow(unsigned int nCount); // 0x0051D7F0
     D2StormArray408Strc* sub_0051D2C0_InitBase();
@@ -130,10 +130,10 @@ inline void D2StormArray408Strc::ReserveInline(unsigned int nCount, int bRound)
     {
         if (bRound)
         {
-            unsigned int nChunk = m_chunk ? m_chunk : sub_0051D2F0_CalcChunkSize(nCount);
+            unsigned int nChunk = m_chunk ? m_chunk : CalcChunkSize(nCount);
             nCount = RoundUpInline(nCount, nChunk);
         }
-        sub_0051D5D0_ReallocData(nCount);
+        ReallocData(nCount);
     }
 }
 
@@ -157,7 +157,7 @@ void __cdecl sub_0051D2E0_Nop()
 }
 
 // 0x0051D2F0
-unsigned int D2StormArray408Strc::sub_0051D2F0_CalcChunkSize(unsigned int nCount)
+unsigned int D2StormArray408Strc::CalcChunkSize(unsigned int nCount)
 {
     if (nCount < 8)
     {
@@ -275,7 +275,7 @@ void D2StormArray408Strc::sub_0051D570_FreeData()
 }
 
 // 0x0051D5D0
-void D2StormArray408Strc::sub_0051D5D0_ReallocData(unsigned int nAlloc)
+void D2StormArray408Strc::ReallocData(unsigned int nAlloc)
 {
     D2Storm408ElemStrc* pOld = m_data;
     m_alloc = nAlloc;
@@ -328,10 +328,10 @@ void D2StormArray408Strc::BNNEWS_Reserve(unsigned int nCount, int bRound)
     {
         if (bRound)
         {
-            unsigned int nChunk = m_chunk ? m_chunk : sub_0051D2F0_CalcChunkSize(nCount);
+            unsigned int nChunk = m_chunk ? m_chunk : CalcChunkSize(nCount);
             nCount = RoundUp(nCount, nChunk);
         }
-        sub_0051D5D0_ReallocData(nCount);
+        ReallocData(nCount);
     }
 }
 
@@ -378,7 +378,7 @@ void D2StormArray408Strc::BNNEWS_Grow(unsigned int nCount)
 {
     const unsigned int nNewCount = m_count + nCount;
     if (nNewCount > m_alloc)
-        sub_0051D5D0_ReallocData(nNewCount);
+        ReallocData(nNewCount);
 }
 
 // 0x0051D810
@@ -388,12 +388,12 @@ void D2StormArray408Strc::BNNEWS_SetCount(unsigned int nCount)
     {
         unsigned int nChunk = m_chunk;
         if (!nChunk)
-            nChunk = sub_0051D2F0_CalcChunkSize(nCount);
+            nChunk = CalcChunkSize(nCount);
         unsigned int nAlloc = nCount;
         const unsigned int nRemainder = nCount % nChunk;
         if (nRemainder)
             nAlloc = nCount + nChunk - nRemainder;
-        sub_0051D5D0_ReallocData(nAlloc);
+        ReallocData(nAlloc);
     }
     m_count = nCount;
 }
@@ -464,7 +464,7 @@ int __cdecl BNNEWS_LoadNews()
         {
             gtNewsItems.BNNEWS_SetCount(0);
             if (gtNewsItems.m_count + nCount > gtNewsItems.m_alloc)
-                gtNewsItems.sub_0051D5D0_ReallocData(gtNewsItems.m_count + nCount);
+                gtNewsItems.ReallocData(gtNewsItems.m_count + nCount);
             gnNewsFirstIndex = 0;
             unsigned int nLastStamp = 0;
             unsigned int i;
@@ -474,11 +474,11 @@ int __cdecl BNNEWS_LoadNews()
                 if (nNewCount > gtNewsItems.m_alloc)
                 {
                     unsigned int nChunk = gtNewsItems.m_chunk;
-                    if (!nChunk) nChunk = gtNewsItems.sub_0051D2F0_CalcChunkSize(nNewCount);
+                    if (!nChunk) nChunk = gtNewsItems.CalcChunkSize(nNewCount);
                     unsigned int nAlloc = nNewCount;
                     const unsigned int nRemainder = nNewCount % nChunk;
                     if (nRemainder) nAlloc = nNewCount + nChunk - nRemainder;
-                    gtNewsItems.sub_0051D5D0_ReallocData(nAlloc);
+                    gtNewsItems.ReallocData(nAlloc);
                 }
                 D2Storm408ElemStrc* pItem = &gtNewsItems.m_data[gtNewsItems.m_count++];
                 pItem->nFlags = 0;

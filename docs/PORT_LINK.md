@@ -8,13 +8,13 @@ fixes come back with the next sync. Remeasure after each sync:
     ninja -C build -k 0 2> link.log                       # or the Visual Studio build's output
     python tools/link_report.py build link.log ../Iblis-Codex --md links.md
 
-Last measured: 2026-11-29, Source/ at Codex e2d5a69 (#541) (tools/CODEX_SYNC), `link` 14.44.35230.0, the CMake build of
+Last measured: 2026-11-29, Source/ at Codex a75d7c1 (#542) (tools/CODEX_SYNC), `link` 14.44.35230.0, the CMake build of
 docs/PORT_COMPILE.md (every object of the 22 module libraries and the program, `/WHOLEARCHIVE`).
 
 ## Result
 
-The link of Game.exe fails with **507 unresolved symbols** (LNK2001/LNK2019) and **220 symbols defined more than once** (LNK2005).
-Counted as references, one per symbol and file that asks for it: **1158**.
+The link of Game.exe fails with **507 unresolved symbols** (LNK2001/LNK2019) and **219 symbols defined more than once** (LNK2005).
+Counted as references, one per symbol and file that asks for it: **1155**.
 
 Codex's count (21,648 references on Codex #492) counts every place in the code that uses a symbol; this report
 counts each symbol once per file. The categories are the same, with three differences:
@@ -40,14 +40,14 @@ on calling convention, argument bytes and return register (`tools/abi.py`); a re
 of function pointers) is bound for its address alone. No game source is changed, and an alias drops out when Codex
 fixes the declaration.
 
-At Codex e2d5a69: **1523 aliases** (355 of them address-only), unresolved symbols with them **507** (1222 at 16572ad). Checked against
+At Codex a75d7c1: **1513 aliases** (355 of them address-only), unresolved symbols with them **507** (1222 at 16572ad). Checked against
 Codex's own `LINK_DEBT.json` (linkdebt.py with the user's Game.exe): 2803 agree; 3 bind the same address through the
 one external definition where Codex names it differently (`gpHoverItem`, `gbGoldButtonDisabled`); 25 aren't in Codex's
 list (references in code Codex's ordinary link leaves out, or tables the engine holds as source) and were checked by
 hand: each binds to the definition carrying the declared address.
 
 Not aliased because the reference and the definition disagree on the calling interface (a real ABI disagreement, a
-crash risk, for Codex lane 12): **90**, by kind: calling convention 43, return eax 25, argument bytes 22. They are listed on the lane 14 board.
+crash risk, for Codex lane 12): **91**, by kind: calling convention 43, return eax 26, argument bytes 22. They are listed on the lane 14 board.
 
 ## Totals
 
@@ -55,16 +55,16 @@ crash risk, for Codex lane 12): **90**, by kind: calling convention 43, return e
 |---|---:|---:|
 | import | 0 | 0 |
 | runtime_library | 2 | 1 |
-| type_disagreement | 76 | 65 |
+| type_disagreement | 78 | 67 |
 | different_identifier | 32 | 29 |
-| placeholder | 123 | 72 |
+| placeholder | 120 | 70 |
 | renamed_definition | 81 | 46 |
 | interior | 6 | 6 |
 | unsourced_data | 203 | 175 |
 | no_address | 123 | 115 |
 | duplicate_data | 49 | 22 |
-| local_copy | 463 | 198 |
-| **total** | 1158 | 727 |
+| local_copy | 461 | 197 |
+| **total** | 1155 | 726 |
 
 ## By module (references)
 
@@ -74,12 +74,12 @@ crash risk, for Codex lane 12): **90**, by kind: calling convention 43, return e
 | Storm | 0 | 0 | 0 | 0 | 1 | 3 | 0 | 6 | 2 | 2 | 134 | 148 |
 | D2Common | 0 | 0 | 6 | 5 | 7 | 3 | 0 | 57 | 4 | 0 | 61 | 143 |
 | D2Game | 0 | 2 | 21 | 4 | 18 | 20 | 0 | 4 | 3 | 0 | 65 | 137 |
-| Fog | 0 | 0 | 1 | 0 | 4 | 9 | 0 | 37 | 5 | 0 | 29 | 85 |
+| Fog | 0 | 0 | 1 | 0 | 4 | 9 | 0 | 37 | 5 | 0 | 27 | 83 |
 | D2Launch | 0 | 0 | 8 | 2 | 11 | 6 | 4 | 13 | 7 | 0 | 6 | 57 |
-| D2Hell | 0 | 0 | 0 | 1 | 2 | 0 | 0 | 3 | 47 | 0 | 3 | 56 |
+| D2Hell | 0 | 0 | 0 | 1 | 2 | 0 | 0 | 3 | 46 | 0 | 3 | 55 |
 | D2CMP | 0 | 0 | 2 | 2 | 4 | 3 | 0 | 7 | 7 | 0 | 14 | 39 |
-| D2BNClient | 0 | 0 | 4 | 3 | 3 | 1 | 0 | 5 | 1 | 2 | 10 | 29 |
-| D2Multi | 0 | 0 | 3 | 0 | 7 | 1 | 2 | 13 | 1 | 0 | 2 | 29 |
+| D2BNClient | 0 | 0 | 4 | 3 | 3 | 1 | 0 | 5 | 2 | 2 | 10 | 30 |
+| D2Multi | 0 | 0 | 5 | 0 | 4 | 1 | 2 | 13 | 1 | 0 | 2 | 28 |
 | D2Direct3D | 0 | 0 | 1 | 7 | 1 | 0 | 0 | 6 | 2 | 0 | 0 | 17 |
 | D2Win | 0 | 0 | 0 | 1 | 9 | 2 | 0 | 1 | 0 | 0 | 2 | 15 |
 | Bnclient | 0 | 0 | 9 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 2 | 13 |

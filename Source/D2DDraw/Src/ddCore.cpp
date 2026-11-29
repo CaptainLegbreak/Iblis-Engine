@@ -552,7 +552,7 @@ int __fastcall DDCORE_StartDraw(int bClear, unsigned char nRed, unsigned char nG
 
     D2_ASSERT(gpRenderCriticalSection, 0x3BF);
     EnterCriticalSection(gpRenderCriticalSection);
-    sub_00512ED0_ClearScreen(1);
+    DDRAW_ClearScreen(1);
     D2DDSurfaceDescStrc tDesc = { sizeof(tDesc) };
     long nResult = gpDDrawOffscreenSurface->Lock(0, &tDesc, 0x21, 0);
     if (nResult)
@@ -690,7 +690,7 @@ void __cdecl DDCORE_ReleaseSurfaces()
     {
         for (int i = 0; i < 3; ++i)
         {
-            sub_00512ED0_ClearScreen(0);
+            DDRAW_ClearScreen(0);
             DDCORE_Blit();
         }
         if (gpDDrawOffscreenSurface)
@@ -890,7 +890,7 @@ void __fastcall DDCORE_DrawBoxAlpha(int nXStart, int nYStart, int nXEnd, int nYE
         nDrawMode = 0;
     else
         return;
-    sub_00512710_DDrawDrawBox(nXStart, nYStart, nXEnd, nYEnd, dwColor, nDrawMode);
+    DDRAW_DrawBox(nXStart, nYStart, nXEnd, nYEnd, dwColor, nDrawMode);
 }
 
 // 0x00512900
@@ -908,7 +908,7 @@ void __fastcall DDCORE_UtilPoint(tagPOINT* pPoint, unsigned char nSize, unsigned
         --nSize;
         tagRECT tRect;
         SetRect(&tRect, pPoint->x - nSize, pPoint->y - nSize, pPoint->x + nSize + 1, pPoint->y + nSize + 1);
-        sub_00512D90_DDrawUtilFilledRect(&tRect, nPaletteIndex);
+        DDRAW_UtilFilledRect(&tRect, nPaletteIndex);
     }
 }
 
@@ -1370,18 +1370,18 @@ void __fastcall DDDEBUGFONT_DebugPrintf(int nX, int nY, const char* szFormat, ch
 void __stdcall DDRAW_CelDrawHilight(int, int); // 0x005123A0
 void __fastcall DDSMACK_DecodeSmacker(const char*, D2SmackRecordStrc*, unsigned char); // 0x00513400
 void __fastcall DDSMACK_PlaySmacker(D2SmackRecordStrc* pRecord); // 0x005135F0
-int __fastcall sub_00511FB0_DrawImage(void*, int, int, unsigned int, int, void*); // 0x00511FB0
-int __fastcall sub_005120A0_DrawImagePalette(void*, int, int, unsigned int, int, int); // 0x005120A0
-void __fastcall sub_005121A0_DrawClipped(D2CmpCelContextStrc*, int, int, int, int, int); // 0x005121A0
-void __fastcall sub_00512250_DrawCel(D2GfxDataStrc*, int, int, const D2BoundsStrc*, int); // 0x00512250
-void __fastcall sub_005122E0_DrawShadow(D2CmpCelContextStrc*, int, int); // 0x005122E0
-void __fastcall sub_005123B0_DDrawDebugFillBackBuffer(int nX, int nY); // 0x005123B0
-void __fastcall sub_00512930_DDrawDrawLine(int, int, int, int, unsigned char, int); // 0x00512930
-void __fastcall sub_00512C20_DrawDiamond(tagRECT*, int); // 0x00512C20
-void __fastcall sub_00512CE0_DrawRect(tagRECT*, int); // 0x00512CE0
-int __fastcall sub_00512F90_DrawWallTile(D2TileLibraryEntryStrc*, int, int, void*, int); // 0x00512F90
-int __fastcall sub_005130A0_DrawLitTile(D2TileLibraryEntryStrc*, int, int, unsigned char*, int, int); // 0x005130A0
-int __fastcall sub_005131B0_DrawTile(D2TileLibraryEntryStrc*, int, int, unsigned char*, int); // 0x005131B0
+int __fastcall DDRAW_CelDraw(void*, int, int, unsigned int, int, void*); // 0x00511FB0
+int __fastcall DDRAW_CelDrawColor(void*, int, int, unsigned int, int, int); // 0x005120A0
+void __fastcall DDRAW_CelDrawEx(D2CmpCelContextStrc*, int, int, int, int, int); // 0x005121A0
+void __fastcall DDRAW_CelDrawClipped(D2GfxDataStrc*, int, int, const D2BoundsStrc*, int); // 0x00512250
+void __fastcall DDRAW_CelDrawShadow(D2CmpCelContextStrc*, int, int); // 0x005122E0
+void __fastcall DDRAW_DebugFillBackBuffer(int nX, int nY); // 0x005123B0
+void __fastcall DDRAW_DrawLine(int, int, int, int, unsigned char, int); // 0x00512930
+void __fastcall DDRAW_UtilDiamond(tagRECT*, int); // 0x00512C20
+void __fastcall DDRAW_UtilRect(tagRECT*, int); // 0x00512CE0
+int __fastcall DDRAW_ShadowTileDraw(D2TileLibraryEntryStrc*, int, int, void*, int); // 0x00512F90
+int __fastcall DDRAW_TileDrawTrans(D2TileLibraryEntryStrc*, int, int, unsigned char*, int, int); // 0x005130A0
+int __fastcall DDRAW_TileDrawLit(D2TileLibraryEntryStrc*, int, int, unsigned char*, int); // 0x005131B0
 int __fastcall GLVERTEX_CelFlatSpriteDraw(void*, int, int, unsigned int, int, int, void*); // 0x00512410
 
 int gaDDrawModeWidth[4] = { 640, 800, 800, 0 }; // 0x0072F7A8
@@ -1400,20 +1400,20 @@ extern "C" void __cdecl DDDEBUGFONT_DebugPrintf(); // 0x00512680
 void __stdcall DDRAW_CelDrawHilight(int, int); // 0x005123A0
 void __fastcall DDSMACK_DecodeSmacker(const char*, D2SmackRecordStrc*, unsigned char); // 0x00513400
 void __fastcall DDSMACK_PlaySmacker(D2SmackRecordStrc* pRecord); // 0x005135F0
-int __fastcall sub_00511FB0_DrawImage(void*, int, int, unsigned int, int, void*); // 0x00511FB0
-int __fastcall sub_005120A0_DrawImagePalette(void*, int, int, unsigned int, int, int); // 0x005120A0
-void __fastcall sub_005121A0_DrawClipped(D2CmpCelContextStrc*, int, int, int, int, int); // 0x005121A0
-void __fastcall sub_00512250_DrawCel(D2GfxDataStrc*, int, int, const D2BoundsStrc*, int); // 0x00512250
-void __fastcall sub_005122E0_DrawShadow(D2CmpCelContextStrc*, int, int); // 0x005122E0
-extern "C" void __cdecl sub_005123B0_DDrawDebugFillBackBuffer(); // 0x005123B0
-void __fastcall sub_00512930_DDrawDrawLine(int, int, int, int, unsigned char, int); // 0x00512930
-void __fastcall sub_00512C20_DrawDiamond(tagRECT*, int); // 0x00512C20
-void __fastcall sub_00512CE0_DrawRect(tagRECT*, int); // 0x00512CE0
-int __fastcall sub_00512F90_DrawWallTile(D2TileLibraryEntryStrc*, int, int, void*, int); // 0x00512F90
-int __fastcall sub_005130A0_DrawLitTile(D2TileLibraryEntryStrc*, int, int, unsigned char*, int, int); // 0x005130A0
-int __fastcall sub_005131B0_DrawTile(D2TileLibraryEntryStrc*, int, int, unsigned char*, int); // 0x005131B0
+int __fastcall DDRAW_CelDraw(void*, int, int, unsigned int, int, void*); // 0x00511FB0
+int __fastcall DDRAW_CelDrawColor(void*, int, int, unsigned int, int, int); // 0x005120A0
+void __fastcall DDRAW_CelDrawEx(D2CmpCelContextStrc*, int, int, int, int, int); // 0x005121A0
+void __fastcall DDRAW_CelDrawClipped(D2GfxDataStrc*, int, int, const D2BoundsStrc*, int); // 0x00512250
+void __fastcall DDRAW_CelDrawShadow(D2CmpCelContextStrc*, int, int); // 0x005122E0
+extern "C" void __cdecl DDRAW_DebugFillBackBuffer(); // 0x005123B0
+void __fastcall DDRAW_DrawLine(int, int, int, int, unsigned char, int); // 0x00512930
+void __fastcall DDRAW_UtilDiamond(tagRECT*, int); // 0x00512C20
+void __fastcall DDRAW_UtilRect(tagRECT*, int); // 0x00512CE0
+int __fastcall DDRAW_ShadowTileDraw(D2TileLibraryEntryStrc*, int, int, void*, int); // 0x00512F90
+int __fastcall DDRAW_TileDrawTrans(D2TileLibraryEntryStrc*, int, int, unsigned char*, int, int); // 0x005130A0
+int __fastcall DDRAW_TileDrawLit(D2TileLibraryEntryStrc*, int, int, unsigned char*, int); // 0x005131B0
 int __fastcall GLVERTEX_CelFlatSpriteDraw(void*, int, int, unsigned int, int, int, void*); // 0x00512410
 
 extern "C" const char gszDirectDrawCreateFailed[25] = "DirectDrawCreate failed!"; // 0x006DE1B4
 
-extern D2GraphicsInterfaceStrc gtDDrawGraphicsInterface = { (int (__fastcall*)(void* hInstance))&DDCORE_Detect, (int (__fastcall*)(D2GfxSettingsStrc* pSettings, const void* pHelpers))&DDCORE_Init, (int (__fastcall*)())&DDCORE_Close, (int (__fastcall*)(void* hWnd, int nResolutionMode))&DDCORE_CreateSurface, (int (__fastcall*)())&DDCORE_CloseSurface, (void (__fastcall*)(void* hWnd, int nResolutionMode, int nWindowState))&DDCORE_PauseSurface, (int (__fastcall*)(int bClear, unsigned char nRed, unsigned char nGreen, unsigned char nBlue))&DDCORE_StartDraw, (int (__fastcall*)())&DDCORE_EndDraw, (int (__fastcall*)())&DDCORE_Blit, (int (__fastcall*)(void* hWnd, int nResolutionMode))&DDCORE_ChangeRes, (int (__fastcall*)(unsigned char* pBuffer))&DDRAW_GetBackBuffer, (int (__fastcall*)(int bActive, int bWindowed))&DDRAW_ActivateWindow, (int (__fastcall*)(int nOption, int nValue))&DDCORE_SetOption, (int (__fastcall*)())&DDCORE_PlayCutscene, (void (__fastcall*)(const char* szFile, int nResolutionMode, void* pfFrame))&DDRAW_OpenSmackCutscene, (int (__fastcall*)())&DDRAW_CheckCutScene, (void (__fastcall*)(const char* szSmacker, unsigned char* pBuffer, int nVersion))&DDSMACK_DecodeSmacker, (void (__fastcall*)(void* pContext))&DDSMACK_PlaySmacker, (void (__fastcall*)(void* pContext))&DDSMACK_CloseSmacker, (D2CacheStatsStrc* (__fastcall*)())&DDRAW_GetCacheResults, (int (__fastcall*)(int* pWidth, int* pHeight))&DDCORE_GetDimensions, (void (__fastcall*)(int nScaleFactor))&DDCORE_SetGlobalScale, (int (__fastcall*)(int nGamma))&DDCORE_SetGamma, (int (__fastcall*)())&DDCORE_GammaCanBeControlled, (void (__fastcall*)(int nScaleX, int nScaleY))&DDCORE_UpdatePerspective, (void (__fastcall*)(int nPosX, int nPosY, int nBias, int* pXAdjust, int* pYAdjust))&DDCORE_PerspectiveTransform, (void (__fastcall*)(int nPosX, int nPosY, int nAngle, int* pXAdjust, int* pYAdjust, int bOrder))&DDCORE_PerspectiveTransformScale, (void (__fastcall*)())&DDCORE_PerspectiveClearScale, (void (__fastcall*)(tagPALETTEENTRY* pPalette))&DDCORE_SetPalette, (void (__fastcall*)(D2PaletteTableStrc* pPaletteTables))&DDCORE_SetPaletteTables, (void (__fastcall*)(int nRed, int nGreen, int nBlue))&DDRAW_SetAmbientColor, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, D2GfxLightExStrc* pLight, int nPosX, int nPosY, int nWorldXpos, int nWorldYpos, unsigned char nAlpha, int nScreenPanels, void* pTileData))&DDCORE_FloorTileDraw, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned int dwGamma, int eDrawMode, int nScreenMode, unsigned char* pPalette))&GLVERTEX_CelFlatSpriteDraw, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned int dwGamma, int eDrawMode, unsigned char* pPalette))&sub_00511FB0_DrawImage, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned int dwGamma, int eDrawMode, int nGlobalPaletteShift))&sub_005120A0_DrawImagePalette, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, int nSkipLines, int nDrawLines, int eDrawMode))&sub_005121A0_DrawClipped, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY))&sub_005122E0_DrawShadow, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned char nPaletteIndex))&DDRAW_CelDrawHilight, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, void* pCropRect, int eDrawMode))&sub_00512250_DrawCel, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, int nPosX, int nPosY, D2GfxLightStrc* pLight, int nScreenPanels))&sub_005131B0_DrawTile, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, int nPosX, int nPosY, D2GfxLightStrc* pLight, int nScreenPanels, unsigned char nAlpha))&sub_005130A0_DrawLitTile, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, int nPosX, int nPosY, int eDrawMode, int nScreenPanels))&sub_00512F90_DrawWallTile, (void (__fastcall*)(tagRECT* pRect, unsigned char nPaletteIndex))&sub_00512C20_DrawDiamond, (void (__fastcall*)(tagRECT* pRect, unsigned char nPaletteIndex))&sub_00512CE0_DrawRect, (void (__fastcall*)(tagRECT* pRect, unsigned char nPaletteIndex))&sub_00512D90_DDrawUtilFilledRect, (void (__fastcall*)(tagPOINT* pPoint, unsigned char nSize, unsigned char nPaletteIndex))&DDCORE_UtilPoint, (void (__fastcall*)(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, int eDrawMode))&sub_00512710_DDrawDrawBox, (void (__fastcall*)(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, unsigned char nAlpha))&DDCORE_DrawBoxAlpha, (void (__fastcall*)(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, unsigned char nAlpha))&sub_00512930_DDrawDrawLine, (void (__fastcall*)(int bPartial))&sub_00512ED0_ClearScreen, (void (__fastcall*)(int nPosX, int nPosY, const char* szFormat, char* va))&DDDEBUGFONT_DebugPrintf, (void (__fastcall*)(unsigned int* pLight, unsigned int* pPlayerLight, int nPosX, int nPosY))&DDRAW_DebugDraw, (void (__fastcall*)(int nPosX, int nPosY))&sub_005123B0_DDrawDebugFillBackBuffer, (void (__fastcall*)())&DDCORE_ClearCaches }; // 0x0072F6D0
+extern D2GraphicsInterfaceStrc gtDDrawGraphicsInterface = { (int (__fastcall*)(void* hInstance))&DDCORE_Detect, (int (__fastcall*)(D2GfxSettingsStrc* pSettings, const void* pHelpers))&DDCORE_Init, (int (__fastcall*)())&DDCORE_Close, (int (__fastcall*)(void* hWnd, int nResolutionMode))&DDCORE_CreateSurface, (int (__fastcall*)())&DDCORE_CloseSurface, (void (__fastcall*)(void* hWnd, int nResolutionMode, int nWindowState))&DDCORE_PauseSurface, (int (__fastcall*)(int bClear, unsigned char nRed, unsigned char nGreen, unsigned char nBlue))&DDCORE_StartDraw, (int (__fastcall*)())&DDCORE_EndDraw, (int (__fastcall*)())&DDCORE_Blit, (int (__fastcall*)(void* hWnd, int nResolutionMode))&DDCORE_ChangeRes, (int (__fastcall*)(unsigned char* pBuffer))&DDRAW_GetBackBuffer, (int (__fastcall*)(int bActive, int bWindowed))&DDRAW_ActivateWindow, (int (__fastcall*)(int nOption, int nValue))&DDCORE_SetOption, (int (__fastcall*)())&DDCORE_PlayCutscene, (void (__fastcall*)(const char* szFile, int nResolutionMode, void* pfFrame))&DDRAW_OpenSmackCutscene, (int (__fastcall*)())&DDRAW_CheckCutScene, (void (__fastcall*)(const char* szSmacker, unsigned char* pBuffer, int nVersion))&DDSMACK_DecodeSmacker, (void (__fastcall*)(void* pContext))&DDSMACK_PlaySmacker, (void (__fastcall*)(void* pContext))&DDSMACK_CloseSmacker, (D2CacheStatsStrc* (__fastcall*)())&DDRAW_GetCacheResults, (int (__fastcall*)(int* pWidth, int* pHeight))&DDCORE_GetDimensions, (void (__fastcall*)(int nScaleFactor))&DDCORE_SetGlobalScale, (int (__fastcall*)(int nGamma))&DDCORE_SetGamma, (int (__fastcall*)())&DDCORE_GammaCanBeControlled, (void (__fastcall*)(int nScaleX, int nScaleY))&DDCORE_UpdatePerspective, (void (__fastcall*)(int nPosX, int nPosY, int nBias, int* pXAdjust, int* pYAdjust))&DDCORE_PerspectiveTransform, (void (__fastcall*)(int nPosX, int nPosY, int nAngle, int* pXAdjust, int* pYAdjust, int bOrder))&DDCORE_PerspectiveTransformScale, (void (__fastcall*)())&DDCORE_PerspectiveClearScale, (void (__fastcall*)(tagPALETTEENTRY* pPalette))&DDCORE_SetPalette, (void (__fastcall*)(D2PaletteTableStrc* pPaletteTables))&DDCORE_SetPaletteTables, (void (__fastcall*)(int nRed, int nGreen, int nBlue))&DDRAW_SetAmbientColor, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, D2GfxLightExStrc* pLight, int nPosX, int nPosY, int nWorldXpos, int nWorldYpos, unsigned char nAlpha, int nScreenPanels, void* pTileData))&DDCORE_FloorTileDraw, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned int dwGamma, int eDrawMode, int nScreenMode, unsigned char* pPalette))&GLVERTEX_CelFlatSpriteDraw, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned int dwGamma, int eDrawMode, unsigned char* pPalette))&DDRAW_CelDraw, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned int dwGamma, int eDrawMode, int nGlobalPaletteShift))&DDRAW_CelDrawColor, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, int nSkipLines, int nDrawLines, int eDrawMode))&DDRAW_CelDrawEx, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY))&DDRAW_CelDrawShadow, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned char nPaletteIndex))&DDRAW_CelDrawHilight, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, void* pCropRect, int eDrawMode))&DDRAW_CelDrawClipped, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, int nPosX, int nPosY, D2GfxLightStrc* pLight, int nScreenPanels))&DDRAW_TileDrawLit, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, int nPosX, int nPosY, D2GfxLightStrc* pLight, int nScreenPanels, unsigned char nAlpha))&DDRAW_TileDrawTrans, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, int nPosX, int nPosY, int eDrawMode, int nScreenPanels))&DDRAW_ShadowTileDraw, (void (__fastcall*)(tagRECT* pRect, unsigned char nPaletteIndex))&DDRAW_UtilDiamond, (void (__fastcall*)(tagRECT* pRect, unsigned char nPaletteIndex))&DDRAW_UtilRect, (void (__fastcall*)(tagRECT* pRect, unsigned char nPaletteIndex))&DDRAW_UtilFilledRect, (void (__fastcall*)(tagPOINT* pPoint, unsigned char nSize, unsigned char nPaletteIndex))&DDCORE_UtilPoint, (void (__fastcall*)(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, int eDrawMode))&DDRAW_DrawBox, (void (__fastcall*)(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, unsigned char nAlpha))&DDCORE_DrawBoxAlpha, (void (__fastcall*)(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, unsigned char nAlpha))&DDRAW_DrawLine, (void (__fastcall*)(int bPartial))&DDRAW_ClearScreen, (void (__fastcall*)(int nPosX, int nPosY, const char* szFormat, char* va))&DDDEBUGFONT_DebugPrintf, (void (__fastcall*)(unsigned int* pLight, unsigned int* pPlayerLight, int nPosX, int nPosY))&DDRAW_DebugDraw, (void (__fastcall*)(int nPosX, int nPosY))&DDRAW_DebugFillBackBuffer, (void (__fastcall*)())&DDCORE_ClearCaches }; // 0x0072F6D0

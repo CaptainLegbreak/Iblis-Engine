@@ -50,7 +50,7 @@ crashy::Report::Report()
 }
 
 // 0x004010D0
-crashy::Report::~Report()
+inline crashy::Report::~Report()
 {
     if (m_pFile)
     {

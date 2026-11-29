@@ -62,7 +62,7 @@ BnClientInterface* __cdecl sub_00518C00_GetInterface()
 }
 
 // 0x0051A480
-void __cdecl sub_0051A480_DebugLog(const char* szFormat, ...)
+void __cdecl BNCLIENT_DebugLog(const char* szFormat, ...)
 {
 }
 
@@ -73,7 +73,7 @@ int __cdecl BNCLIENT_GetServerToken()
 }
 
 // 0x0051BEC0
-int __cdecl sub_0051BEC0_IsExpansion()
+int __cdecl BNCLIENT_IsExpansion()
 {
     return FOG_IsExpansion();
 }
