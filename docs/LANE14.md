@@ -316,6 +316,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Status
 
+- 2026-11-29 01:53 PT: check-in. No new Codex merge (main #532). Ready: #43. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
 - 2026-11-29 01:21 PT: check-in. #42 merged. Ready: #43. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
 - 2026-11-29 00:40 PT: check-in. #41 merged. Ready: #42. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 23:59 PT: check-in. #41 brought up to #530. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
