@@ -315,6 +315,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Status
 
+- 2026-11-28 19:06 PT: check-in. No change: engine at Codex #523, nothing Ready. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 18:51 PT: check-in. #37 merged (engine at Codex #523: 652 unresolved, 385 defined twice, 110 interface refusals). Nothing Ready. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 18:35 PT: check-in. #37 brought up to #523. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 17:53 PT: check-in. #35, #36 merged. Ready: #37. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
