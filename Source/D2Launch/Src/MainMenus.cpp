@@ -138,7 +138,7 @@ extern D2ServiceStatusStrc gD2ServerServiceStatus; // 0x007065FC
 
 extern void* ghD2ServerServiceStatus; // 0x0074C714
 
-extern int gnLaunchDirectFlags; // 0x0074C82C
+extern int gnStormDirectFlags; // 0x0074C82C
 
 int gnFlag_007798D0; // 0x007798D0
 
@@ -235,7 +235,7 @@ int __stdcall MAINMENUS_FilterRestrictedChar(D2WinControlStrc* pControl, int nUn
 
 int __stdcall MAINMENUS_OnEditChange(int nArg); // 0x00436F20
 
-int __stdcall sub_004372A0_OnEnter(int nArg); // 0x004372A0
+int __stdcall MAINMENUS_OnChangePasswordEnter(int nArg); // 0x004372A0
 
 void __cdecl MAINMENUS_UpdateEmailOk(); // 0x00436EB0
 
@@ -711,7 +711,7 @@ int __cdecl MAINMENUS_PromptPlayDisc(); // 0x00434220
 
 int __cdecl MAINMENUS_PromptExpansionDisc(); // 0x004342E0
 
-extern D2ConfigStrc* gpConfig_007795D4; // 0x007795D4
+extern D2ConfigStrc* gpLaunchRecord; // 0x007795D4
 
 extern "C" const char gszMainMenusFile[]; // 0x006D41C0
 
@@ -1025,7 +1025,7 @@ int __stdcall MAINMENUS_OnNameChanged(int nArg); // 0x00433BD0
 
 void __stdcall CONTROL_SetEscapeButton(void* pButton); // 0x004FA450
 
-void __fastcall sub_004FB740(D2WinControlStrc* pList, int nA, int nB); // 0x004FB740
+void __fastcall TEXTBOX_SetLineGaps(D2WinControlStrc* pList, int nA, int nB); // 0x004FB740
 
 extern "C" const char gszFeCharPalDat[]; // 0x006D39E8
 
@@ -1137,7 +1137,7 @@ void __fastcall MAINMENUS_CreateExpansionDiscPopup(int bFlag); // 0x00431570
 
 int __fastcall TEXTBOX_GetVisibleLineCount(D2WinTextBoxStrc* ptTextData); // 0x004FBAB0
 
-void __fastcall sub_004FB9D0_Select(D2WinControlStrc* pControl, int nLine); // 0x004FB9D0
+void __fastcall D2Win_10050_TEXTBOX_SetLine(D2WinControlStrc* pControl, int nLine); // 0x004FB9D0
 
 
 
@@ -1197,7 +1197,7 @@ int __stdcall D2Win_RunMessageLoop(int (__stdcall* pCallback)(int));            
 void* __stdcall sub_004FAC80(int nArg);                                                                     // 0x004FAC80
 
 
-void __cdecl sub_0042F880_DestroyControls(); // 0x0042F880
+void __cdecl MAINMENUS_DestroyStatusScreen(); // 0x0042F880
 
 D2WinControlStrc* gpControl_00779338; // 0x00779338
 
@@ -1207,9 +1207,9 @@ D2WinControlStrc* gpControl_007795A0; // 0x007795A0
 
 D2WinControlStrc* gpControl_007795A4; // 0x007795A4
 
-void __cdecl sub_0042F800_CreateControls(); // 0x0042F800
+void __cdecl MAINMENUS_CreateTermsScreen(); // 0x0042F800
 
-void __cdecl sub_0042FA20_ClearStopMainLoop(); // 0x0042FA20
+void __cdecl MAINMENUS_ClearStopMainLoop(); // 0x0042FA20
 
 int __fastcall WINMAIN_DecodeCdKey(const char* szCdKey, unsigned int* pProduct, unsigned int* pValue); // 0x00449920
 extern D2WinControlStrc* gpControl_007795AC; // 0x007795AC
@@ -1239,7 +1239,7 @@ void __fastcall MAINMENUS_InitStorm(int nDirectFlags, int nValue)
     SFileEnableDirectAccess(nDirectFlags);
     SFileSetIoErrorMode(0, 0);
     SFileEnableSeekOptimization(nValue);
-    gnLaunchDirectFlags = nDirectFlags;
+    gnStormDirectFlags = nDirectFlags;
     int nChunkSize = 0x8000;
     StormGetOption(2, &nChunkSize, 4);
     int bEnable = 1;
@@ -1662,7 +1662,7 @@ int __stdcall MAINMENUS_ShowCantConnect(SMSGHANDLER_PARAMS* pMsg)
 }
 
 // 0x0042F800
-void __cdecl sub_0042F800_CreateControls()
+void __cdecl MAINMENUS_CreateTermsScreen()
 {
     MAINMENUS_DestroyControls();
     gbGatewayFlag = 1;
@@ -1679,7 +1679,7 @@ void __cdecl sub_0042F800_CreateControls()
 }
 
 // 0x0042F880
-void __cdecl sub_0042F880_DestroyControls()
+void __cdecl MAINMENUS_DestroyStatusScreen()
 {
     MAINMENUS_DestroyControls();
 }
@@ -1738,7 +1738,7 @@ void __cdecl MAINMENUS_UpdateProgress()
 }
 
 // 0x0042FA20
-void __cdecl sub_0042FA20_ClearStopMainLoop()
+void __cdecl MAINMENUS_ClearStopMainLoop()
 {
     gbStopMainLoop = 0;
 }
@@ -1913,7 +1913,7 @@ int __stdcall MAINMENUS_FilterRestrictedChar(D2WinControlStrc* pControl, int nUn
 }
 
 // 0x0042FF00
-int __stdcall sub_0042FF00_FilterChar(D2WinControlStrc* pControl, int nUnused, const char* pChar)
+int __stdcall MAINMENUS_FilterPasswordChar(D2WinControlStrc* pControl, int nUnused, const char* pChar)
 {
     return 1;
 }
@@ -1978,7 +1978,7 @@ void __cdecl CHARSEL_CreateTcpIpScreen()
     TEXTBOX_AddText(gpControl_007795E4, D2LANG_GetStringFromTblIndex(0x1403));
     CONTROL_SetVisible(gpControl_007795E0, 0);
     CONTROL_SetVisible(gpControl_007795E4, 0);
-    sub_004FA450_SetActive(MAINMENUS_CreateControl(0x10A));
+    CONTROL_SetEscapeButton(MAINMENUS_CreateControl(0x10A));
     gpControl_00779344 = MAINMENUS_CreateControl(0x10B);
     sub_004FD830(gpControl_00779344);
     sub_004FDA50(gpControl_00779344);
@@ -2033,12 +2033,12 @@ void __cdecl MAINMENUS_CreateMultiplayerScreen()
     gpAccountEdit = MAINMENUS_CreateControl(0x54);
     sub_004FDAD0_SetKeyCallback(gpAccountEdit, MAINMENUS_FilterLoginChar);
     sub_004FDD50_SetMaxLength(gpAccountEdit, 0x10);
-    sub_004FFE10_SetTextA(gpAccountEdit, gpLaunchRecord->szAccount);
+    EDITBOX_SetAnsiText(gpAccountEdit, gpLaunchRecord->szAccount);
 
     gpPasswordEdit = MAINMENUS_CreateControl(0x55);
-    sub_004FDAD0_SetKeyCallback(gpPasswordEdit, sub_0042FF00_FilterChar);
+    sub_004FDAD0_SetKeyCallback(gpPasswordEdit, MAINMENUS_FilterPasswordChar);
     sub_004FDD50_SetMaxLength(gpPasswordEdit, 0x0D);
-    sub_004FFE10_SetTextA(gpPasswordEdit, gpLaunchRecord->szPassword);
+    EDITBOX_SetAnsiText(gpPasswordEdit, gpLaunchRecord->szPassword);
 
     gpCreatePasswordConfirmEdit = MAINMENUS_CreateControl(0x56);
     sub_004FDD50_SetMaxLength(gpCreatePasswordConfirmEdit, 0x0D);
@@ -3108,10 +3108,10 @@ int __stdcall MAINMENUS_CreateTcpIpScreen(int nArg)
     gpAddressEdit = MAINMENUS_CreateFromTemplate(0x10D);
     if (!gszLastTcpIpAddress[0])
         SRegLoadString("Diablo II", "LastTcpIp", 0, gszLastTcpIpAddress, 0x100);
-    sub_004FFE10_SetTextA(gpAddressEdit, gszLastTcpIpAddress);
+    EDITBOX_SetAnsiText(gpAddressEdit, gszLastTcpIpAddress);
     CONTROL_SetFocusedEditBox(static_cast<D2WinEditBoxStrc*>(gpAddressEdit));
     EDITBOX_SelectAll(static_cast<D2WinEditBoxStrc*>(gpAddressEdit));
-    sub_004FA450_SetActive(MAINMENUS_CreateFromTemplate(0x110));
+    CONTROL_SetEscapeButton(MAINMENUS_CreateFromTemplate(0x110));
     MAINMENUS_CreateFromTemplate(0x111);
     return 1;
 }
@@ -3283,9 +3283,9 @@ void __cdecl MAINMENUS_CreateLoginScreen()
     gpAccountEdit = MAINMENUS_CreateControl(0x59);
     sub_004FDAD0_SetKeyCallback(gpAccountEdit, MAINMENUS_FilterLoginChar);
     sub_004FDD50_SetMaxLength(gpAccountEdit, 0x10);
-    sub_004FFE10_SetTextA(gpAccountEdit, gpLaunchRecord->szAccount);
+    EDITBOX_SetAnsiText(gpAccountEdit, gpLaunchRecord->szAccount);
     gpPasswordEdit = MAINMENUS_CreateControl(0x5A);
-    sub_004FDAD0_SetKeyCallback(gpPasswordEdit, sub_0042FF00_FilterChar);
+    sub_004FDAD0_SetKeyCallback(gpPasswordEdit, MAINMENUS_FilterPasswordChar);
     sub_004FDD50_SetMaxLength(gpPasswordEdit, 0xD);
     gpCreatePasswordEdit = MAINMENUS_CreateControl(0x5B);
     sub_004FDD50_SetMaxLength(gpCreatePasswordEdit, 0xD);
@@ -3451,10 +3451,10 @@ void __cdecl MAINMENUS_CreateScreen()
     int nValue = FONT_GetFontHeight();
     D2Win_10127_SetFont(nOld);
     sub_004FC9B0_SetText(pList, D2LANG_GetStringFromTblIndex(0x146C), 0, 0, 0);
-    sub_004FB740(pList, nValue / -10, 0);
+    TEXTBOX_SetLineGaps(pList, nValue / -10, 0);
     pControl = MAINMENUS_CreateFromTemplate(0x61);
     sub_004FC9B0_SetText(pControl, D2LANG_GetStringFromTblIndex(0x146D), 0, 0, 0);
-    sub_004FB740(pControl, nValue / -10, 0);
+    TEXTBOX_SetLineGaps(pControl, nValue / -10, 0);
     pControl = MAINMENUS_CreateFromTemplate(0x62);
     sub_004FC9B0_SetText(pControl, D2LANG_GetStringFromTblIndex(0x2B77), 0, 0, 0);
 }
@@ -3605,7 +3605,7 @@ extern "C" void __cdecl MAINMENUS_ConfigureLanguageLayout()
 // 0x00432FA0
 int __stdcall MAINMENUS_PollCharCreate(int nArg)
 {
-    sub_00449B70_Receive();
+    WINMAIN_PollMcpConnection();
     if (GAME_IsMcpCharCreateReceived() || !MCPCONNECT_QueryAddress() || gfMenusDone)
     {
         CHATDLG_SetCharCreateReceived(0);
@@ -3617,7 +3617,7 @@ int __stdcall MAINMENUS_PollCharCreate(int nArg)
 // 0x00432FE0
 int __stdcall MAINMENUS_PollCharLogon(int nArg)
 {
-    sub_00449B70_Receive();
+    WINMAIN_PollMcpConnection();
     if (GAME_IsMcpCharLogonReceived() || !MCPCONNECT_QueryAddress() || gfMenusDone)
     {
         CHATDLG_SetCharLogonReceived(0);
@@ -3648,7 +3648,7 @@ int __cdecl sub_00432400_GetWaitStatus()
 // 0x00433020
 int __stdcall MAINMENUS_PollCharDelete(int nArg)
 {
-    sub_00449B70_Receive();
+    WINMAIN_PollMcpConnection();
     if (GAME_IsMcpCharDeleteReceived() || !MCPCONNECT_QueryAddress() || gfMenusDone)
     {
         CHATDLG_SetCharDeleteReceived(0);
@@ -3660,7 +3660,7 @@ int __stdcall MAINMENUS_PollCharDelete(int nArg)
 // 0x00433060
 int __stdcall MAINMENUS_PollCharUpgrade(int nArg)
 {
-    sub_00449B70_Receive();
+    WINMAIN_PollMcpConnection();
     if (GAME_IsMcpCharUpgradeReceived() || !MCPCONNECT_QueryAddress() || gfMenusDone)
     {
         CHATDLG_SetCharUpgradeReceived(0);
@@ -3934,7 +3934,7 @@ int __cdecl MAINMENUS_ShowTerms()
     unsigned short wszLine[200];
     char szFileName[128];
     gbStopMainLoop = 0;
-    sub_0042F800_CreateControls();
+    MAINMENUS_CreateTermsScreen();
     STRTABLE_GetLanguageInfoField(szLanguage, 2);
     SStrCopy(szFileName, gszTosPrefix, 128);
     SStrPack(szFileName, szLanguage, 128);
@@ -4291,7 +4291,7 @@ int __stdcall MAINMENUS_PlayClassicIntro(int nArg)
     if (!ARCHIVE_LoadVideoArchives((void*)MAINMENUS_ShowArchiveMessage, 0, 0))
     {
         ARCHIVE_UnloadExpansionArchives();
-        ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpConfig_007795D4);
+        ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpLaunchRecord);
         return 0;
     }
     MAINMENUS_PlayVideo(nArg, "%s\\video\\%s\\d2intro%s.bik");
@@ -4305,7 +4305,7 @@ int __stdcall MAINMENUS_PlayActTwoStart(int nArg)
     if (!ARCHIVE_LoadVideoArchives((void*)MAINMENUS_ShowArchiveMessage, 0, 0))
     {
         ARCHIVE_UnloadExpansionArchives();
-        ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpConfig_007795D4);
+        ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpLaunchRecord);
         return 0;
     }
     MAINMENUS_PlayVideo(nArg, "%s\\video\\%s\\Act02start%s.bik");
@@ -4319,7 +4319,7 @@ int __stdcall MAINMENUS_PlayActThreeStart(int nArg)
     if (!ARCHIVE_LoadVideoArchives((void*)MAINMENUS_ShowArchiveMessage, 0, 0))
     {
         ARCHIVE_UnloadExpansionArchives();
-        ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpConfig_007795D4);
+        ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpLaunchRecord);
         return 0;
     }
     MAINMENUS_PlayVideo(nArg, "%s\\video\\%s\\Act03start%s.bik");
@@ -4333,7 +4333,7 @@ int __stdcall MAINMENUS_PlayActFourStart(int nArg)
     if (!ARCHIVE_LoadVideoArchives((void*)MAINMENUS_ShowArchiveMessage, 0, 0))
     {
         ARCHIVE_UnloadExpansionArchives();
-        ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpConfig_007795D4);
+        ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpLaunchRecord);
         return 0;
     }
     MAINMENUS_PlayVideo(nArg, "%s\\video\\%s\\Act04start%s.bik");
@@ -4347,7 +4347,7 @@ int __stdcall MAINMENUS_PlayActFourEnd(int nArg)
     if (!ARCHIVE_LoadVideoArchives((void*)MAINMENUS_ShowArchiveMessage, 0, 0))
     {
         ARCHIVE_UnloadExpansionArchives();
-        ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpConfig_007795D4);
+        ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpLaunchRecord);
         return 0;
     }
     MAINMENUS_PlayVideo(nArg, "%s\\video\\%s\\Act04end%s.bik");
@@ -4358,8 +4358,8 @@ int __stdcall MAINMENUS_PlayActFourEnd(int nArg)
 int __stdcall MAINMENUS_PlayExpansionIntro(int nArg)
 {
     ARCHIVE_UnloadExpansionArchives();
-    if (!ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpConfig_007795D4))
-        ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpConfig_007795D4);
+    if (!ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpLaunchRecord))
+        ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpLaunchRecord);
     MAINMENUS_PlayVideo(nArg, "%s\\video\\%s\\D2x_Intro_%s.bik");
     return 1;
 }
@@ -4368,8 +4368,8 @@ int __stdcall MAINMENUS_PlayExpansionIntro(int nArg)
 int __stdcall MAINMENUS_PlayExpansionOutro(int nArg)
 {
     ARCHIVE_UnloadExpansionArchives();
-    if (!ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpConfig_007795D4))
-        ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpConfig_007795D4);
+    if (!ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpLaunchRecord))
+        ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpLaunchRecord);
     MAINMENUS_PlayVideo(nArg, "%s\\video\\%s\\D2x_Out_%s.bik");
     return 1;
 }
@@ -4378,7 +4378,7 @@ int __stdcall MAINMENUS_PlayExpansionOutro(int nArg)
 int __stdcall MAINMENUS_ReloadAndLeave(int nArg)
 {
     ARCHIVE_UnloadExpansionArchives();
-    ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpConfig_007795D4);
+    ARCHIVE_LoadExpansionArchives(MAINMENUS_PromptPlayDisc, MAINMENUS_PromptExpansionDisc, 0, gpLaunchRecord);
     if (D2SOUND_GetOptionsMusicOption())
         D2SOUND_SetStreamChannelValue(1);
     MAINMENUS_ShowMainMenu();
@@ -4409,12 +4409,12 @@ int __stdcall MAINMENUS_CreateGatewayScreen(int nUnused)
         TEXTBOX_SetCurrentLine(static_cast<D2WinTextBoxStrc*>(gpGatewayList), nLine);
         nLine = 0;
     }
-    sub_004FB9D0_Select(gpGatewayList, nLine);
+    D2Win_10050_TEXTBOX_SetLine(gpGatewayList, nLine);
     MAINMENUS_ShowCurrentGateway();
     return 1;
 }
 
-int __fastcall sub_004FB990_GetSelection(D2WinControlStrc* pControl);                                       // 0x004FB990
+int __fastcall D2Win_10049(D2WinControlStrc* pControl);                                       // 0x004FB990
 
 int __stdcall SetCurGateway(D2FuncRecordStrc* pRecord, int nIndex);                                          // 0x00518150
 
@@ -4425,7 +4425,7 @@ struct D2ComInterfaceStrc;
 int __stdcall MAINMENUS_OnRealmSelected(SMSGHANDLER_PARAMS* pMsg)
 {
     D2FuncRecordStrc* pRecord = gpFuncTable->pfnGetBnGatewayAccess();
-    int nSelection = sub_004FB990_GetSelection(gpGatewayList);
+    int nSelection = D2Win_10049(gpGatewayList);
     if (nSelection != -1)
     {
         nSelection += 1;
@@ -4471,7 +4471,7 @@ int __stdcall MAINMENUS_JoinTcpIp(int nUnused)
         }
         else
         {
-            sub_004FFE10_SetTextA(gpAddressEdit, &gszEmptyAssertText);
+            EDITBOX_SetAnsiText(gpAddressEdit, &gszEmptyAssertText);
             return 1;
         }
     }
@@ -4707,7 +4707,7 @@ int __stdcall MAINMENUS_PlayIntroAndLeave(int nArg)
 }
 
 // 0x00434DC0
-int __stdcall sub_00434DC0_Leave(int nArg)
+int __stdcall MAINMENUS_LeaveTrademarkScreen(int nArg)
 {
     MAINMENUS_ShowMainMenu();
     return 1;
@@ -4722,7 +4722,7 @@ int __stdcall MAINMENUS_DisconnectAndLeave(int nArg)
 }
 
 // 0x00434DF0
-int __stdcall sub_00434DF0_Leave(int nArg)
+int __stdcall MAINMENUS_LeaveTcpIpScreen(int nArg)
 {
     MAINMENUS_ShowMainMenu();
     return 1;
@@ -4973,7 +4973,7 @@ void __cdecl MAINMENUS_CreateCharCreateScreen()
     if (gnLaunchMode == 1)
     {
         gpControl_0077933C = MAINMENUS_CreateControl(0xC7);
-        sub_004FB740(gpControl_0077933C, -6, 0);
+        TEXTBOX_SetLineGaps(gpControl_0077933C, -6, 0);
         sub_004FC9B0_SetText(gpControl_0077933C, D2LANG_GetStringFromTblIndex(0x2B87), 1, 0, 0);
         sub_004FC9B0_SetText(gpControl_0077933C, D2LANG_GetStringFromTblIndex(0x2B88), 1, 0, 0);
     }
@@ -5752,11 +5752,11 @@ void __fastcall MAINMENUS_DeleteCharFiles(const char* szCharName, const char* sz
 }
 
 extern "C" void __cdecl MAINMENUS_OnConnectCancel(); // 0x00436CD0
-extern "C" void __cdecl sub_004371B0_OnLoginScreen(); // 0x004371B0
+extern "C" void __cdecl MAINMENUS_OpenLoginScreen(); // 0x004371B0
 extern "C" void __cdecl MAINMENUS_OnEmailScreen(); // 0x004371C0
 extern "C" void __cdecl sub_004371D0_OnShowLogin(); // 0x004371D0
 extern "C" void __cdecl MAINMENUS_OnInfoScreen(); // 0x004374E0
-extern "C" void __cdecl sub_00437710_OnInfoScreen(); // 0x00437710
+extern "C" void __cdecl MAINMENUS_ShowInfoScreen(); // 0x00437710
 extern "C" void __cdecl MAINMENUS_OnPasswordScreen(); // 0x00437720
 extern "C" void __cdecl MAINMENUS_ChangePassword(); // 0x00437730
 extern "C" void __cdecl CHARSEL_SubmitPasswordReset(); // 0x004378D0
@@ -6108,8 +6108,8 @@ extern "C" struct d2data_00708C80_t gData_00708C80 = {
 extern "C" D2LaunchControlTemplateStrc gData_00708D10[333] = {
     { 2, 0, 479, 640, 480, 0, 0, (void*)&gpBlizNoCelFile, (D2LaunchCallback)(unsigned int)&MAINMENUS_PlayIntroAndLeave },
     { 8, 8, 0, 0, 0, 0, 0, 0, (D2LaunchCallback)(unsigned int)&MAINMENUS_PlayIntroAndLeave },
-    { 2, 0, 599, 800, 600, 0, 0, (void*)&gpTrademarkCelFile, (D2LaunchCallback)(unsigned int)&sub_00434DC0_Leave, 0, (void*)(unsigned int)&sub_00434DC0_Leave },
-    { 8, 9, 0, 0, 0, 0, 0, 0, (D2LaunchCallback)(unsigned int)&sub_00434DC0_Leave },
+    { 2, 0, 599, 800, 600, 0, 0, (void*)&gpTrademarkCelFile, (D2LaunchCallback)(unsigned int)&MAINMENUS_LeaveTrademarkScreen, 0, (void*)(unsigned int)&MAINMENUS_LeaveTrademarkScreen },
+    { 8, 9, 0, 0, 0, 0, 0, 0, (D2LaunchCallback)(unsigned int)&MAINMENUS_LeaveTrademarkScreen },
     { 4, 100, 580, 600, 80, 0, 0, 0, 0, 0, (void*)&gData_007089DC, 2 },
     { 2, 240, 120, 320, 151, 0, 0, (void*)&gpDiablo2LogoCelFile },
     { 3, 400, 120, 181, 170, 0, 0, 0, 0, (void*)&gData_00708C30 },
@@ -6363,7 +6363,7 @@ extern "C" D2LaunchControlTemplateStrc gData_00708D10[333] = {
     { 4, 268, 337, 264, 120, 10, 8, 0, 0, 0, (void*)&gData_007089BC, 2 },
     { 6, 264, 310, 272, 35, 0, 5115, (void*)&gpWideButtonBlankCelFile, (D2LaunchCallback)(unsigned int)&MAINMENUS_OnOpenBattleNet },
     { 6, 264, 350, 272, 35, 0, 5116, (void*)&gpWideButtonBlankCelFile, (D2LaunchCallback)(unsigned int)&MAINMENUS_OpenTcpIpScreen },
-    { 6, 264, 568, 272, 35, 27, 5103, (void*)&gpWideButtonBlankCelFile, (D2LaunchCallback)(unsigned int)&sub_00434DF0_Leave },
+    { 6, 264, 568, 272, 35, 27, 5103, (void*)&gpWideButtonBlankCelFile, (D2LaunchCallback)(unsigned int)&MAINMENUS_LeaveTcpIpScreen },
     { 2, 0, 599, 800, 600, 0, 0, (void*)&gpTcpIpBckgCelFile },
     { 4, 100, 76, 600, 40, 0, 0, 0, 0, 0, (void*)&gData_007089AC, 2 },
     { 4, 270, 156, 272, 40, 0, 0, 0, 0, 0, (void*)&gData_007089C4, 2 },
@@ -6407,7 +6407,7 @@ extern "C" D2LaunchControlTemplateStrc gData_00708D10[333] = {
     { 6, 33, 572, 128, 35, 27, 5103, (void*)&gpMediumButtonBlankCelFile, (D2LaunchCallback)(unsigned int)&MAINMENUS_OnConnectCancel },
     { 4, 0, 310, 800, 50, 0, 0, 0, 0, 0, (void*)&gData_007089B4, 2 },
     { 6, 627, 572, 128, 35, 0, 11062, (void*)&gpMediumButtonBlankCelFile, (D2LaunchCallback)(unsigned int)&CHARSEL_SubmitPasswordReset },
-    { 6, 33, 572, 128, 35, 27, 5103, (void*)&gpMediumButtonBlankCelFile, (D2LaunchCallback)(unsigned int)&sub_00437710_OnInfoScreen },
+    { 6, 33, 572, 128, 35, 27, 5103, (void*)&gpMediumButtonBlankCelFile, (D2LaunchCallback)(unsigned int)&MAINMENUS_ShowInfoScreen },
     { 4, 158, 500, 480, 220, 10, 8, 0, 0, 0, (void*)&gData_007089C4, 2 },
     { 2, 248, 427, 300, 26, 0, 0, (void*)&gpEditTextBoxWideCelFile },
     { 4, 250, 420, 300, 32, 0, 0, 0, 0, 0, (void*)&gData_007089C4 },
@@ -6419,7 +6419,7 @@ extern "C" D2LaunchControlTemplateStrc gData_00708D10[333] = {
     { 4, 0, 300, 800, 16, 0, 0, 0, 0, 0, (void*)&gData_007089C4, 2 },
     { 4, 0, 385, 800, 16, 0, 0, 0, 0, 0, (void*)&gData_007089C4, 2 },
     { 4, 0, 470, 800, 16, 0, 0, 0, 0, 0, (void*)&gData_007089C4, 2 },
-    { 6, 264, 335, 272, 35, 0, 11050, (void*)&gp3WideButtonBlankCelFile, (D2LaunchCallback)(unsigned int)&sub_004371B0_OnLoginScreen },
+    { 6, 264, 335, 272, 35, 0, 11050, (void*)&gp3WideButtonBlankCelFile, (D2LaunchCallback)(unsigned int)&MAINMENUS_OpenLoginScreen },
     { 6, 264, 420, 272, 35, 0, 11113, (void*)&gp3WideButtonBlankCelFile, (D2LaunchCallback)(unsigned int)&MAINMENUS_OnEmailScreen },
     { 6, 264, 505, 272, 35, 0, 11115, (void*)&gp3WideButtonBlankCelFile, (D2LaunchCallback)(unsigned int)&MAINMENUS_OnPasswordScreen },
     { 6, 33, 572, 128, 35, 27, 5103, (void*)&gpMediumButtonBlankCelFile, (D2LaunchCallback)(unsigned int)&sub_004371D0_OnShowLogin },
