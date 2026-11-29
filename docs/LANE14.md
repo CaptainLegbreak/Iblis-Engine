@@ -97,7 +97,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-29 05:13 PT: **PR #45, 6b sync to Codex ebe0191 (#537).** 515/515 compile, **57 warnings (62)**; **505 unresolved (535), 220 defined twice (290)**, 1,575 aliases, 92 interface refusals (94; 1 new for lane 12: ObjMode.cpp `sub_00581F60_HandleState` 0x00581F60, 8 argument bytes vs 4). #44 merged.
+- 2026-11-29 05:56 PT: **PR #46, 6b sync to Codex fd24416 (#538).** 515/515 compile, **57 warnings**; **508 unresolved (505), 220 defined twice**, 1,551 aliases, 92 interface refusals (1 fixed; 1 new for lane 12: D2Client GAME/Record.cpp `FAULT_ExchangeRecordHandler` 0x005173D3, __stdcall vs __fastcall). #45 merged.
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
