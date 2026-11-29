@@ -125,7 +125,6 @@ set(IBLIS_D2Client_SOURCES
     Source/D2Client/Unknown_0045C370.cpp
     Source/D2Client/Unknown_0045FB80.cpp
     Source/D2Client/Unknown_00460420.cpp
-    Source/D2Client/Unknown_00463BC0.cpp
     Source/D2Client/Unknown_0046ACE0.cpp
     Source/D2Client/Unknown_0046C570.cpp
     Source/D2Client/Unknown_00472210.cpp
@@ -670,7 +669,6 @@ set_source_files_properties(
     Source/D2Client/Unknown_0045C370.cpp
     Source/D2Client/Unknown_0045FB80.cpp
     Source/D2Client/Unknown_00460420.cpp
-    Source/D2Client/Unknown_00463BC0.cpp
     Source/D2Client/Unknown_0046ACE0.cpp
     Source/D2Client/Unknown_0046C570.cpp
     Source/D2Client/Unknown_00472210.cpp

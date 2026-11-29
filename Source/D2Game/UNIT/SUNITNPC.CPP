@@ -172,7 +172,7 @@ struct D2NpcVendorChainStrc
 
 D2NpcVendorChainStrc* __fastcall SUNITPROXY_GetVendorChain(D2GameStrc* pGame, D2NpcRecordStrc* pNpcRecord, D2UnitStrc* pPlayer); // 0x00536CB0
 
-#define SEND_GOLD(code,line,guid,kind) D2GAME_SendPacket0x2A(UnitGetClient(pPlayer,gszNpcSourceFile,line),0x2A,code,STATLIST_UnitGetStatValue(pPlayer,STAT_GOLD,0),guid,kind)
+#define SEND_GOLD(code,line,guid,kind) D2GAME_SendPacket0x2A(UnitGetClient(pPlayer,".\\UNIT\\SUNITNPC.CPP",line),0x2A,code,STATLIST_UnitGetStatValue(pPlayer,STAT_GOLD,0),guid,kind)
 
 extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize); // 0x00681EF0
 
@@ -349,7 +349,7 @@ void __fastcall SUNITNPC_RepairItemCallback(D2GameStrc* pGame, D2UnitStrc* pItem
 int __stdcall ITEMS_GetAllRepairCosts(D2GameStrc* pGame, D2UnitStrc* pUnit, int nNpcId, int nDifficulty, D2BitBufferStrc* pQuestFlags, void (__fastcall* pfCallback)(D2GameStrc*, D2UnitStrc*, D2UnitStrc*)); // 0x0062FE60
 
 
-#define SEND_0x2A(nResult, nLine, bSuccess) D2GAME_SendPacket0x2A(UnitGetClient(pUnit, gszNpcSourceFile, nLine), 0x2A, nResult, STATLIST_UnitGetStatValue(pUnit, STAT_GOLD, 0), -1, bSuccess)
+#define SEND_0x2A(nResult, nLine, bSuccess) D2GAME_SendPacket0x2A(UnitGetClient(pUnit, ".\\UNIT\\SUNITNPC.CPP", nLine), 0x2A, nResult, STATLIST_UnitGetStatValue(pUnit, STAT_GOLD, 0), -1, bSuccess)
 
 
 int __fastcall SUNITNPC_IsUniqueCarryOneItem(D2UnitStrc*); // 0x00575FA0
@@ -362,7 +362,7 @@ void __stdcall ITEMS_SetItemCell(D2UnitStrc*,unsigned char); // 0x00628320
 
 static inline int GetMode(D2UnitStrc* unit) { if (unit) return unit->dwAnimMode; return 0; }
 
-#define SEND_ERROR(code,line) D2GAME_SendPacket0x2A(UnitGetClient(player,gszNpcSourceFile,line),0x2A,code,STATLIST_UnitGetStatValue(player,STAT_GOLD,0),-1,0)
+#define SEND_ERROR(code,line) D2GAME_SendPacket0x2A(UnitGetClient(player,".\\UNIT\\SUNITNPC.CPP",line),0x2A,code,STATLIST_UnitGetStatValue(player,STAT_GOLD,0),-1,0)
 
 int gnRingId; // 0x0088CACC
 
@@ -570,13 +570,13 @@ void __fastcall D2GAME_NPC_RepairItem(D2GameStrc* pGame, D2UnitStrc* pItem, D2Un
 
             if (pPlayer)
             {
-                D2GAME_PACKETS_SendPacket0x3E(UnitGetClient(pPlayer, gszNpcSourceFile, 185), pItem, 1, STAT_QUANTITY, nMaxStack, 0);
+                D2GAME_PACKETS_SendPacket0x3E(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 185), pItem, 1, STAT_QUANTITY, nMaxStack, 0);
             }
         }
 
         D2GAME_RechargeItem(pGame, pPlayer, pItem);
 
-        if (ITEMS_CheckItemFlag(pItem, IFLAG_BROKEN, 191, gszNpcSourceFile))
+        if (ITEMS_CheckItemFlag(pItem, IFLAG_BROKEN, 191, ".\\UNIT\\SUNITNPC.CPP"))
         {
             D2GAME_RepairBrokenItem(pGame, pPlayer, pItem);
         }
@@ -589,7 +589,7 @@ void __fastcall D2GAME_NPC_RepairItem(D2GameStrc* pGame, D2UnitStrc* pItem, D2Un
 
                 if (pPlayer)
                 {
-                    D2GAME_PACKETS_SendPacket0x3E(UnitGetClient(pPlayer, gszNpcSourceFile, 203), pItem, 1, STAT_DURABILITY, nMaxDurability, 0);
+                    D2GAME_PACKETS_SendPacket0x3E(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 203), pItem, 1, STAT_DURABILITY, nMaxDurability, 0);
                 }
             }
         }
@@ -618,7 +618,7 @@ void __fastcall SUNITNPC_SetItemTradeFlags(D2UnitStrc* pPlayer, D2UnitStrc* pIte
             pItem->dwFlagEx |= 4;
         }
 
-        if (D2GAME_CheckHasFilledSockets(pItem, gszNpcSourceFile, 233))
+        if (D2GAME_CheckHasFilledSockets(pItem, ".\\UNIT\\SUNITNPC.CPP", 233))
         {
             ITEMS_SetItemFlag(pItem, IFLAG_NEWITEM, 1);
         }
@@ -724,13 +724,13 @@ D2UnitStrc* __fastcall D2GAME_NPC_GenerateStoreItem(D2UnitStrc* hNPC, unsigned i
         ITEMS_SetInvPage(pItem, nPage);
         D2GAME_NPC_RepairItem(ptGame, pItem, 0);
         int nUnitId = pItem->dwUnitId;
-        if (!D2GAME_PlaceItem(gszNpcSourceFile, 0x16C, ptGame, hNPC, nUnitId, CLIENTS_GetUnitX(pItem), CLIENTS_GetUnitY(pItem), 1, 1, 0))
+        if (!D2GAME_PlaceItem(".\\UNIT\\SUNITNPC.CPP", 0x16C, ptGame, hNPC, nUnitId, CLIENTS_GetUnitX(pItem), CLIENTS_GetUnitY(pItem), 1, 1, 0))
         {
             if (nPage == 1)
             {
                 ITEMS_SetInvPage(pItem, 2);
                 int nRetryUnitId = pItem->dwUnitId;
-                if (D2GAME_PlaceItem(gszNpcSourceFile, 0x172, ptGame, hNPC, nRetryUnitId, CLIENTS_GetUnitX(pItem), CLIENTS_GetUnitY(pItem), 1, 1, 0))
+                if (D2GAME_PlaceItem(".\\UNIT\\SUNITNPC.CPP", 0x172, ptGame, hNPC, nRetryUnitId, CLIENTS_GetUnitX(pItem), CLIENTS_GetUnitY(pItem), 1, 1, 0))
                 {
                     SUNITNPC_SetItemTradeFlags(hNPC, pItem, ptGame, bVendorItem, 0);
                     return pItem;
@@ -1016,7 +1016,7 @@ void __fastcall SUNITNPC_AddItemsToTrade(D2UnitStrc* pPlayer, D2InventoryStrc* p
             pCurrent->dwFlagEx |= 4;
         }
 
-        if (D2GAME_CheckHasFilledSockets(pCurrent, gszNpcSourceFile, 730))
+        if (D2GAME_CheckHasFilledSockets(pCurrent, ".\\UNIT\\SUNITNPC.CPP", 730))
         {
             ITEMS_SetItemFlag(pCurrent, IFLAG_NEWITEM, 1);
         }
@@ -1110,7 +1110,7 @@ void __fastcall SUNITNPC_DecreaseSkillQuantity(D2UnitStrc* unit, int skillId, in
     int id, type;
     if (!unit) { id = -1; type = 6; }
     else { id = unit->dwUnitId; type = unit->dwUnitType; }
-    D2GAME_PACKETS_SendPacket0x22(UnitGetClient(unit, gszNpcSourceFile, 0x40b), (unsigned char)type, id, skillId, quantity);
+    D2GAME_PACKETS_SendPacket0x22(UnitGetClient(unit, ".\\UNIT\\SUNITNPC.CPP", 0x40b), (unsigned char)type, id, skillId, quantity);
 }
 
 // 0x00576ED0
@@ -1206,7 +1206,7 @@ void __fastcall SUNITNPC_RefreshHirelingRoster(D2GameStrc* pGame, int nVendorId,
     }
     if (!nAvailable)
     {
-        FOG_FreeServerMemory(pGame->pMemoryPool, pNpcRecord->pMercData, gszNpcSourceFile, 0x63D, 0);
+        FOG_FreeServerMemory(pGame->pMemoryPool, pNpcRecord->pMercData, ".\\UNIT\\SUNITNPC.CPP", 0x63D, 0);
         pNpcRecord->pMercData = 0;
         pNpcRecord->bInitialized = 0;
         SUNITNPC_InitializeHirelingRoster(pGame, nVendorId, pNpcRecord);
@@ -1227,7 +1227,7 @@ void __fastcall SUNITNPC_HireMercenaryFromRoster(D2GameStrc* pGame, D2UnitStrc* 
             D2BitBufferStrc* pQuestRecord = UNITS_GetPlayerData(pPlayer)->pQuestData[pGame->nDifficulty];
             if (!QUESTRECORD_GetQuestState(pQuestRecord, 0x24, 0))
             {
-                D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 0x654), 0x2A, 0x0B, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+                D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0x654), 0x2A, 0x0B, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
                 return;
             }
         }
@@ -1237,7 +1237,7 @@ void __fastcall SUNITNPC_HireMercenaryFromRoster(D2GameStrc* pGame, D2UnitStrc* 
             D2BitBufferStrc* pQuestRecord = UNITS_GetPlayerData(pPlayer)->pQuestData[pGame->nDifficulty];
             if (!QUESTRECORD_GetQuestState(pQuestRecord, 2, 0))
             {
-                D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 0x65F), 0x2A, 0x0B, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+                D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0x65F), 0x2A, 0x0B, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
                 return;
             }
         }
@@ -1247,7 +1247,7 @@ void __fastcall SUNITNPC_HireMercenaryFromRoster(D2GameStrc* pGame, D2UnitStrc* 
     D2NpcRecordStrc* pNpcRecord = SUNITPROXY_GetNpcRecordFromUnit(pGame, pNpc, &nUnused);
     if (!pNpcRecord)
     {
-        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 0x66C), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0x66C), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
         return;
     }
 
@@ -1268,20 +1268,20 @@ void __fastcall SUNITNPC_HireMercenaryFromRoster(D2GameStrc* pGame, D2UnitStrc* 
 
     if (wName < nNameFirst || wName > nNameLast)
     {
-        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 0x685), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0x685), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
         return;
     }
 
     D2MercDataStrc* pMercData = &pNpcRecord->pMercData[wName - nNameFirst];
     if (pMercData->nMercName != wName)
     {
-        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 0x693), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0x693), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
         return;
     }
 
     if (pMercData->bHired)
     {
-        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 0x69A), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0x69A), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
         return;
     }
 
@@ -1295,7 +1295,7 @@ void __fastcall SUNITNPC_HireMercenaryFromRoster(D2GameStrc* pGame, D2UnitStrc* 
 
     if (!SUNITNPC_SpendGold(pGame, pPlayer, hirelingInit.nGold))
     {
-        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 0x6AE), 0x2A, 0x0C, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0x6AE), 0x2A, 0x0C, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
         return;
     }
 
@@ -1305,15 +1305,15 @@ void __fastcall SUNITNPC_HireMercenaryFromRoster(D2GameStrc* pGame, D2UnitStrc* 
         pMerc = MONSTERSPAWN_SpawnAtUnit(pGame, pPlayer, nClass, 1, 4, 0);
         if (!pMerc)
         {
-            D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 0x6BA), 0x2A, 0x0F, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+            D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0x6BA), 0x2A, 0x0F, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
             return;
         }
     }
 
     pMercData->bHired = 1;
     MONSTERAI_AssignHireling(pGame, pPlayer, pMerc, -1, pMercData, 0);
-    D2GAME_NPC_BuildHirelingList(pGame, UnitGetClient(pPlayer, gszNpcSourceFile, 0x6C5), pNpc, MONSTERAI_GetInteractUnitCount(sub_00535E80_GetMonInteract(pNpc)) <= 1);
-    D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 0x6C6), 0x2A, 5, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), !pMerc ? -1 : pMerc->dwUnitId, 0);
+    D2GAME_NPC_BuildHirelingList(pGame, UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0x6C5), pNpc, MONSTERAI_GetInteractUnitCount(sub_00535E80_GetMonInteract(pNpc)) <= 1);
+    D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0x6C6), 0x2A, 5, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), !pMerc ? -1 : pMerc->dwUnitId, 0);
     SUNITNPC_RefreshHirelingRoster(pGame, nVendorId, pNpcRecord);
 }
 
@@ -1331,9 +1331,9 @@ D2UnitStrc* __fastcall D2GAME_MERCS_Create(D2GameStrc* pGame, D2UnitStrc* pPlaye
 {
     const int nMercAct = MONSTERS_GetActFromHirelingTxt(pGame->bExpansion, 0, wName);
     int nAct = pPlayer->nAct;
-    if (UnitGetClient(pPlayer, gszNpcSourceFile, 0x735))
+    if (UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0x735))
     {
-        nAct = CLIENTS_GetActNo(UnitGetClient(pPlayer, gszNpcSourceFile, 0x737));
+        nAct = CLIENTS_GetActNo(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0x737));
     }
 
     if (!pGame->bExpansion && (nMercAct < 0 || nAct != nMercAct))
@@ -1508,7 +1508,7 @@ int __fastcall D2GAME_NPC_BuyItemHandler(D2GameStrc* ptGame, D2UnitStrc* pPlayer
         return SUNITNPC_BuyItem(ptGame, pPlayer, pNpc, nItemId, nItemMode, nTransactionType, nCost, bMultibuy);
     }
 
-    D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 2380), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+    D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 2380), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
     return 1;
 }
 
@@ -1642,7 +1642,7 @@ int __fastcall SUNITNPC_BuyItem(D2GameStrc* ptGame,D2UnitStrc* pPlayer,D2UnitStr
             if(!SUNITNPC_SpendGold(ptGame,pPlayer,nCount*nCost)){SEND_GOLD(12,2207,-1,0);return 0;}
             SUNITNPC_RemovePurchasedItemFromStore(ptGame,pNpc,pItem,pPlayer,nTransaction);
             STATLIST_AddUnitStat(pStack,STAT_QUANTITY,nCount,0);
-            D2GAME_PACKETS_SendPacket0x3E(UnitGetClient(pPlayer,gszNpcSourceFile,2214),pStack,1,70,STATLIST_UnitGetStatValue(pStack,STAT_QUANTITY,0),0);
+            D2GAME_PACKETS_SendPacket0x3E(UnitGetClient(pPlayer,".\\UNIT\\SUNITNPC.CPP",2214),pStack,1,70,STATLIST_UnitGetStatValue(pStack,STAT_QUANTITY,0),0);
             int nGuid=pStack->dwUnitId;
             SEND_GOLD(0,2216,nGuid,5);return 0;
         }
@@ -1688,7 +1688,7 @@ int __fastcall SUNITNPC_BuyItem(D2GameStrc* ptGame,D2UnitStrc* pPlayer,D2UnitStr
 inventory:
             if(bBought)goto failed;
             ITEMS_SetInvPage(pItem,0);
-            bPlaced=D2GAME_PlaceItem(gszNpcSourceFile,2316,ptGame,pPlayer,!pItem ? -1 : pItem->dwUnitId,0,0,1,1,0);
+            bPlaced=D2GAME_PlaceItem(".\\UNIT\\SUNITNPC.CPP",2316,ptGame,pPlayer,!pItem ? -1 : pItem->dwUnitId,0,0,1,1,0);
             if(!bPlaced)goto failed;
         }
 placed:
@@ -1720,7 +1720,7 @@ void __fastcall D2GAME_NPC_ResurrectMerc(D2GameStrc* pGame, D2UnitStrc* pPlayer,
     D2UnitStrc* pNpc = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, nNpcUnitId);
     if (!pNpc || pInteractUnit != pNpc)
     {
-        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 2397), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 2397), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
         return;
     }
 
@@ -1733,20 +1733,20 @@ void __fastcall D2GAME_NPC_ResurrectMerc(D2GameStrc* pGame, D2UnitStrc* pPlayer,
     case 515:
         break;
     default:
-        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 2412), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 2412), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
         return;
     }
 
     D2UnitStrc* pHireling = PLAYERPETS_GetFirstPetByType(pGame, pPlayer, 7, 1);
     if (!pHireling)
     {
-        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 2419), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 2419), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
         return;
     }
 
     if (!SUNITNPC_SpendGold(pGame, pPlayer, MONSTERS_GetHirelingResurrectionCost(pHireling)))
     {
-        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 2452), 0x2A, 12, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 2452), 0x2A, 12, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
         return;
     }
 
@@ -1754,9 +1754,9 @@ void __fastcall D2GAME_NPC_ResurrectMerc(D2GameStrc* pGame, D2UnitStrc* pPlayer,
     UNITS_ChangeAnimMode(pHireling, 1);
     STATLIST_SetUnitStat(pHireling, STAT_HITPOINTS, STATLIST_GetMaxLifeFromUnit(pHireling), 0);
     SUNITNPC_ResurrectHireling(pGame, pPlayer, pHireling);
-    D2GAME_PACKETS_SendPacket0x9B(UnitGetClient(pPlayer, gszNpcSourceFile, 2461), 0xFFFF, 0);
+    D2GAME_PACKETS_SendPacket0x9B(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 2461), 0xFFFF, 0);
     const int nHirelingGUID = pHireling->dwUnitId;
-    D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 2462), 0x2A, 5, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), nHirelingGUID, 0);
+    D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 2462), 0x2A, 5, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), nHirelingGUID, 0);
 }
 
 // 0x00577FE0
@@ -1770,7 +1770,7 @@ void __fastcall D2GAME_NPC_HireMerc(D2GameStrc* pGame, D2UnitStrc* pPlayer, int 
     }
     else
     {
-        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 2477), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 2477), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
     }
 }
 
@@ -1865,14 +1865,14 @@ lNotRepairable:
             if (nGold > 0 && nDivisor < nGold << 10 && nDivisor > 0)
             {
                 const int nRepairDurability = (nGold << 10) / nDivisor;
-                if (!ITEMS_CheckItemFlag(pItem, 0x100, 0xA43, gszNpcSourceFile))
+                if (!ITEMS_CheckItemFlag(pItem, 0x100, 0xA43, ".\\UNIT\\SUNITNPC.CPP"))
                 {
                     if (SUNITNPC_SpendGold(ptGame, pUnit, nGold))
                     {
                         const int nNewDurability = D2_MIN(nMaxDurability, nDurability + nRepairDurability);
 
                         STATLIST_SetUnitStat(pItem, STAT_DURABILITY, nNewDurability, 0);
-                        D2GAME_PACKETS_SendPacket0x3E(UnitGetClient(pUnit, gszNpcSourceFile, 0xA4A), pItem, 1, 72, nNewDurability, 0);
+                        D2GAME_PACKETS_SendPacket0x3E(UnitGetClient(pUnit, ".\\UNIT\\SUNITNPC.CPP", 0xA4A), pItem, 1, 72, nNewDurability, 0);
                         SEND_0x2A(2, 0xA4B, 1);
                         return 0;
                     }
@@ -1899,7 +1899,7 @@ void __fastcall D2GAME_NPC_IdentifyAllItems(D2GameStrc* pGame, D2UnitStrc* pPlay
     D2UnitStrc* pNpc = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, nNpcGUID);
     if (!pNpc || pInteractUnit != pNpc)
     {
-        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 2669), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 2669), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
         return;
     }
 
@@ -1914,7 +1914,7 @@ void __fastcall D2GAME_NPC_IdentifyAllItems(D2GameStrc* pGame, D2UnitStrc* pPlay
         const int nUnidentifiedItems = ITEMS_GetNoOfUnidItems(pPlayer);
         if (!nUnidentifiedItems)
         {
-            D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 2689), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+            D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 2689), 0x2A, 9, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
             return;
         }
 
@@ -1923,7 +1923,7 @@ void __fastcall D2GAME_NPC_IdentifyAllItems(D2GameStrc* pGame, D2UnitStrc* pPlay
         {
             if (!SUNITNPC_SpendGold(pGame, pPlayer, 100 * nUnidentifiedItems))
             {
-                D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 2704), 0x2A, 12, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+                D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 2704), 0x2A, 12, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
                 return;
             }
         }
@@ -1936,14 +1936,14 @@ void __fastcall D2GAME_NPC_IdentifyAllItems(D2GameStrc* pGame, D2UnitStrc* pPlay
             D2UnitStrc* pItem = INVENTORY_UnitIsItem(pNode);
             if ((nPage == 1 && (ITEMS_GetInvPage(pItem) == 0 || ITEMS_GetInvPage(pItem) == 3)) || nPage == 3)
             {
-                if (!ITEMS_CheckItemFlag(pItem, IFLAG_IDENTIFIED, 2721, gszNpcSourceFile))
+                if (!ITEMS_CheckItemFlag(pItem, IFLAG_IDENTIFIED, 2721, ".\\UNIT\\SUNITNPC.CPP"))
                 {
                     D2GAME_ITEMS_Identify(pGame, pPlayer, pItem);
                 }
             }
         }
 
-        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, gszNpcSourceFile, 2730), 0x2A, 3, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+        D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 2730), 0x2A, 3, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
         break;
     }
     default:
@@ -1982,7 +1982,7 @@ void __fastcall D2GAME_NPC_IdentifyBoughtItem(D2GameStrc* pGame, D2UnitStrc* pPl
     }
 
     D2UnitStrc* pItem = SUNIT_GetServerUnit(pGame, 4, nGUID);
-    if (!pItem || ITEMS_CheckItemFlag(pItem, 0x10, 0xD1F, gszNpcSourceFile))
+    if (!pItem || ITEMS_CheckItemFlag(pItem, 0x10, 0xD1F, ".\\UNIT\\SUNITNPC.CPP"))
     {
         return;
     }
@@ -2073,7 +2073,7 @@ void __fastcall D2GAME_STORES_FillGamble(D2GameStrc* pGame,D2UnitStrc* pNpc,D2Un
  int nQualityChance = pDifficulty->dwGambleRare+pDifficulty->dwGambleSet+pDifficulty->dwGambleUnique;
  if(!gnRingId) DATATBLS_GetItemRecordFromItemCode(0x206E6972,&gnRingId);
  if(!gnAmuletId) DATATBLS_GetItemRecordFromItemCode(0x20756D61,&gnAmuletId);
- D2NpcGambleStrc* pNpcGamble = (D2NpcGambleStrc*)FOG_AllocPool(pGame->pMemoryPool,sizeof(D2NpcGambleStrc),gszNpcSourceFile,0xD94,0);
+ D2NpcGambleStrc* pNpcGamble = (D2NpcGambleStrc*)FOG_AllocPool(pGame->pMemoryPool,sizeof(D2NpcGambleStrc),".\\UNIT\\SUNITNPC.CPP",0xD94,0);
  if(!pNpcGamble) return;
  pNpcGamble->pInventory = INVENTORY_AllocInventory(pGame->pMemoryPool,0);
  pNpcGamble->dwGUID = !pPlayer ? -1 : pPlayer->dwUnitId;
@@ -2119,7 +2119,7 @@ void __fastcall D2GAME_STORES_FillGamble(D2GameStrc* pGame,D2UnitStrc* pNpc,D2Un
    const int nY = UnitY(pItem);
    const int nX = UnitX(pItem);
    const int nItemGUID = !pItem ? -1 : pItem->dwUnitId;
-   if(!D2GAME_PlaceItem(gszNpcSourceFile,0xDE4,pGame,pNpc,nItemGUID,nX,nY,1,0,pNpcGamble->pInventory))
+   if(!D2GAME_PlaceItem(".\\UNIT\\SUNITNPC.CPP",0xDE4,pGame,pNpc,nItemGUID,nX,nY,1,0,pNpcGamble->pInventory))
    {
     ITEMS_RemoveFromAllPlayers(pGame,pItem);
     return;
@@ -2293,7 +2293,7 @@ void __fastcall D2GAME_NPC_PurchaseHeal(D2GameStrc* pGame, D2UnitStrc* pUnit, in
     const int nMaxStamina = STATLIST_GetMaxStaminaFromUnit(pUnit);
     if (STATLIST_UnitGetStatValue(pUnit, STAT_STAMINA, 0) == nMaxStamina && !nStatRestored)
     {
-        D2GAME_SendPacket0x2A(UnitGetClient(pUnit, gszNpcSourceFile, 3848), 0x2A, 14, STATLIST_UnitGetStatValue(pUnit, STAT_GOLD, 0), -1, 0);
+        D2GAME_SendPacket0x2A(UnitGetClient(pUnit, ".\\UNIT\\SUNITNPC.CPP", 3848), 0x2A, 14, STATLIST_UnitGetStatValue(pUnit, STAT_GOLD, 0), -1, 0);
         return;
     }
 
@@ -2301,16 +2301,16 @@ void __fastcall D2GAME_NPC_PurchaseHeal(D2GameStrc* pGame, D2UnitStrc* pUnit, in
     {
         if (!SUNITNPC_SpendGold(pGame, pUnit, nHealingCost))
         {
-            D2GAME_SendPacket0x2A(UnitGetClient(pUnit, gszNpcSourceFile, 3861), 0x2A, 9, STATLIST_UnitGetStatValue(pUnit, STAT_GOLD, 0), -1, 0);
+            D2GAME_SendPacket0x2A(UnitGetClient(pUnit, ".\\UNIT\\SUNITNPC.CPP", 3861), 0x2A, 9, STATLIST_UnitGetStatValue(pUnit, STAT_GOLD, 0), -1, 0);
             return;
         }
 
         D2GAME_NPC_HealPlayer(pGame, pUnit, pNpc);
-        D2GAME_SendPacket0x2A(UnitGetClient(pUnit, gszNpcSourceFile, 3874), 0x2A, 6, STATLIST_UnitGetStatValue(pUnit, STAT_GOLD, 0), -1, 0);
+        D2GAME_SendPacket0x2A(UnitGetClient(pUnit, ".\\UNIT\\SUNITNPC.CPP", 3874), 0x2A, 6, STATLIST_UnitGetStatValue(pUnit, STAT_GOLD, 0), -1, 0);
     }
     else
     {
-        D2GAME_SendPacket0x2A(UnitGetClient(pUnit, gszNpcSourceFile, 3868), 0x2A, 12, STATLIST_UnitGetStatValue(pUnit, STAT_GOLD, 0), -1, 0);
+        D2GAME_SendPacket0x2A(UnitGetClient(pUnit, ".\\UNIT\\SUNITNPC.CPP", 3868), 0x2A, 12, STATLIST_UnitGetStatValue(pUnit, STAT_GOLD, 0), -1, 0);
     }
 }
 
@@ -2392,7 +2392,7 @@ void __fastcall D2GAME_NPC_AssignMercenary(D2GameStrc* pGame, D2UnitStrc* pPlaye
             packet50.nQuestId = 2;
             packet50.nParams[0] = pMercData[nIdx].nMercName;
             pMercData[nIdx].bHired = 1;
-            D2GAME_SendPacket0x50(UnitGetClient(pPlayer, gszNpcSourceFile, 0xFC7), &packet50);
+            D2GAME_SendPacket0x50(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0xFC7), &packet50);
 
             D2UnitStrc* pUnit = MONSTERSPAWN_SpawnAtUnit(pGame, pPlayer, nClass, 1, 4, 0);
             if (!pUnit)
@@ -2448,7 +2448,7 @@ int __fastcall D2GAME_NPC_IsItemInNpcInventory(D2GameStrc* pGame, D2UnitStrc* pP
                 return 0;
             }
         }
-        else if (!ITEMS_CheckItemFlag(pItem, 0x10, 4109, gszNpcSourceFile))
+        else if (!ITEMS_CheckItemFlag(pItem, 0x10, 4109, ".\\UNIT\\SUNITNPC.CPP"))
         {
             return 0;
         }
@@ -2663,11 +2663,11 @@ int __fastcall D2GAME_STORES_SellItem(D2GameStrc* ptGame,D2UnitStrc* player,int 
     int price=ITEMS_GetTransactionCost(player,item,ptGame->nDifficulty,QUESTS_GetPlayerQuestRecord(ptGame,player),vendorId,1);
     int keep=1;
     if (ITEMS_GetItemQuality(item)==ITEMQUAL_INFERIOR) { const char* name=DATATBLS_GetLowQualityItemsTxtRecord(ITEMS_GetFileIndex(item))->name; if (!_stricmp(name,"Cracked")) keep=0; }
-    if (ITEMS_CheckItemFlag(item,0x100,0x505,gszNpcSourceFile)) keep=0;
+    if (ITEMS_CheckItemFlag(item,0x100,0x505,".\\UNIT\\SUNITNPC.CPP")) keep=0;
     if (ITEMS_GetItemType(item)==ITEMTYPE_PLAYER_BODY_PART) keep=0;
-    if (ITEMS_CheckItemFlag(item,0x1000000,0x50D,gszNpcSourceFile)) keep=0;
-    if (ITEMS_CheckItemFlag(item,0x400000,0x511,gszNpcSourceFile)) keep=0;
-    if (D2GAME_CheckHasFilledSockets(item,gszNpcSourceFile,0x513)) keep=0;
+    if (ITEMS_CheckItemFlag(item,0x1000000,0x50D,".\\UNIT\\SUNITNPC.CPP")) keep=0;
+    if (ITEMS_CheckItemFlag(item,0x400000,0x511,".\\UNIT\\SUNITNPC.CPP")) keep=0;
+    if (D2GAME_CheckHasFilledSockets(item,".\\UNIT\\SUNITNPC.CPP",0x513)) keep=0;
     if (SUNITNPC_IsUniqueCarryOneItem(item)) keep=0;
     int npcIndex;
     D2NpcRecordStrc* npcRecord=SUNITPROXY_GetNpcRecordFromUnit(ptGame,npc,&npcIndex);
@@ -2682,11 +2682,11 @@ int __fastcall D2GAME_STORES_SellItem(D2GameStrc* ptGame,D2UnitStrc* player,int 
         else {
             ITEMS_SetInvPage(copy,page);
             const int copyId=GetId(copy);
-            if (!D2GAME_PlaceItem(gszNpcSourceFile,0x558,ptGame,npc,copyId,CLIENTS_GetUnitX(copy),CLIENTS_GetUnitY(copy),1,1,0)) {
+            if (!D2GAME_PlaceItem(".\\UNIT\\SUNITNPC.CPP",0x558,ptGame,npc,copyId,CLIENTS_GetUnitX(copy),CLIENTS_GetUnitY(copy),1,1,0)) {
                 if (page==1) {
                     ITEMS_SetInvPage(copy,2);
                     const int copyId=GetId(copy);
-                    if (!D2GAME_PlaceItem(gszNpcSourceFile,0x55E,ptGame,npc,copyId,CLIENTS_GetUnitX(copy),CLIENTS_GetUnitY(copy),1,1,0)) ITEMS_RemoveFromAllPlayers(ptGame,copy);
+                    if (!D2GAME_PlaceItem(".\\UNIT\\SUNITNPC.CPP",0x55E,ptGame,npc,copyId,CLIENTS_GetUnitX(copy),CLIENTS_GetUnitY(copy),1,1,0)) ITEMS_RemoveFromAllPlayers(ptGame,copy);
                     else {
                         SUNITNPC_SetItemTradeFlags(npc,copy,ptGame,1,1);
                         const int durability=STATLIST_GetMaxDurabilityFromUnit(copy);
@@ -2718,7 +2718,7 @@ int __fastcall D2GAME_STORES_SellItem(D2GameStrc* ptGame,D2UnitStrc* player,int 
             int quantity=STATLIST_UnitGetStatValue(item,STAT_QUANTITY,0);
             if (quantity>=0) SUNITNPC_DecreaseSkillQuantity(player,DATATBLS_GetBooksTxtRecord(ITEMS_GetSuffixId(item,0))->dwBookSkillId,quantity);
         }
-        D2ClientStrc* client=UnitGetClient(player,gszNpcSourceFile,0x594);
+        D2ClientStrc* client=UnitGetClient(player,".\\UNIT\\SUNITNPC.CPP",0x594);
         int flags=0;
         ITEMS_SetOrRemoveFlag(&flags,0x20,1);
         ITEMS_SetItemCell(item,ITEMS_GetInvPage(item));
@@ -2736,7 +2736,7 @@ int __fastcall D2GAME_STORES_SellItem(D2GameStrc* ptGame,D2UnitStrc* player,int 
         }
     }
     ITEMS_HandleGoldTransaction(ptGame,player,price);
-    D2GAME_SendPacket0x2A(UnitGetClient(player,gszNpcSourceFile,0x5BD),0x2A,1,STATLIST_UnitGetStatValue(player,STAT_GOLD,0),itemId,3);
+    D2GAME_SendPacket0x2A(UnitGetClient(player,".\\UNIT\\SUNITNPC.CPP",0x5BD),0x2A,1,STATLIST_UnitGetStatValue(player,STAT_GOLD,0),itemId,3);
     return 0;
     }
     SEND_ERROR(9,0x4C7);
@@ -2907,7 +2907,7 @@ int __fastcall NPC_HandleDialogMessage(D2GameStrc* pGame, D2UnitStrc* pPlayer, i
 
     if (nType == 3)
     {
-        D2GAME_NPC_BuildHirelingList(pGame, UnitGetClient(pPlayer, gszNpcSourceFile, 0xB50), pMonster,
+        D2GAME_NPC_BuildHirelingList(pGame, UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0xB50), pMonster,
             MONSTERAI_GetInteractUnitCount(sub_00535E80_GetMonInteract(pMonster)) <= 1);
         return 0;
     }
@@ -2918,7 +2918,7 @@ int __fastcall NPC_HandleDialogMessage(D2GameStrc* pGame, D2UnitStrc* pPlayer, i
         packet58.nHeader = 0x58;
         packet58.nUnitId = nNpcGUID;
 
-        D2ClientStrc* pClient = UnitGetClient(pPlayer, gszNpcSourceFile, 0xB59);
+        D2ClientStrc* pClient = UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0xB59);
         if (!SUNITNPC_IsCursorItem(nItemGUID, pPlayer))
         {
             return 3;
@@ -2989,7 +2989,7 @@ int __fastcall NPC_HandleDialogMessage(D2GameStrc* pGame, D2UnitStrc* pPlayer, i
             }
 
             const int nOutputGUID = pOutput->dwUnitId;
-            if (!D2GAME_PlaceItem(gszNpcSourceFile, 0xBA9, pGame, pPlayer, nOutputGUID, 0, 0, 1, 1, 0))
+            if (!D2GAME_PlaceItem(".\\UNIT\\SUNITNPC.CPP", 0xBA9, pGame, pPlayer, nOutputGUID, 0, 0, 1, 1, 0))
             {
                 UNITS_ChangeAnimMode(pOutput, 3);
                 D2CoordStrc coords;
@@ -3036,7 +3036,7 @@ int __fastcall NPC_HandleDialogMessage(D2GameStrc* pGame, D2UnitStrc* pPlayer, i
         packet58.nHeader = 0x58;
         packet58.nUnitId = nNpcGUID;
 
-        D2ClientStrc* pClient = UnitGetClient(pPlayer, gszNpcSourceFile, 0xBE2);
+        D2ClientStrc* pClient = UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0xBE2);
         if (!SUNITNPC_IsCursorItem(nItemGUID, pPlayer))
         {
             return 3;
@@ -3107,7 +3107,7 @@ int __fastcall NPC_HandleDialogMessage(D2GameStrc* pGame, D2UnitStrc* pPlayer, i
             ITEMS_SetInvPage(pOutput, 0);
 
             const int nOutputGUID = pOutput->dwUnitId;
-            if (!D2GAME_PlaceItem(gszNpcSourceFile, 0xC36, pGame, pPlayer, nOutputGUID, 0, 0, 1, 1, 0))
+            if (!D2GAME_PlaceItem(".\\UNIT\\SUNITNPC.CPP", 0xC36, pGame, pPlayer, nOutputGUID, 0, 0, 1, 1, 0))
             {
                 UNITS_ChangeAnimMode(pOutput, 3);
                 D2CoordStrc coords;
@@ -3135,7 +3135,7 @@ int __fastcall NPC_HandleDialogMessage(D2GameStrc* pGame, D2UnitStrc* pPlayer, i
         packet58.nHeader = 0x58;
         packet58.nUnitId = nNpcGUID;
 
-        D2ClientStrc* pClient = UnitGetClient(pPlayer, gszNpcSourceFile, 0xC57);
+        D2ClientStrc* pClient = UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0xC57);
         if (!SUNITNPC_IsCursorItem(nItemGUID, pPlayer))
         {
             return 3;
@@ -3178,7 +3178,7 @@ int __fastcall NPC_HandleDialogMessage(D2GameStrc* pGame, D2UnitStrc* pPlayer, i
             ITEMS_SetInvPage(pOutput, 0);
 
             const int nOutputGUID = UNITS_GetUnitId(pOutput);
-            if (!D2GAME_PlaceItem(gszNpcSourceFile, 0xC91, pGame, pPlayer, nOutputGUID, 0, 0, 1, 1, 0))
+            if (!D2GAME_PlaceItem(".\\UNIT\\SUNITNPC.CPP", 0xC91, pGame, pPlayer, nOutputGUID, 0, 0, 1, 1, 0))
             {
                 UNITS_ChangeAnimMode(pOutput, 3);
                 D2CoordStrc coords;
