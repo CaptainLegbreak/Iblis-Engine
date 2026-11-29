@@ -42,7 +42,7 @@ struct D2UnitStrc;
 
 #define IFLAG_BROKEN 0x00000100
 
-#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt(&gszEmptyAssertText, sub_00408090(), line); exit(-1); }
+#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", sub_00408090(), line); exit(-1); }
 
 #define UNIT_MONSTER 1
 
@@ -62,7 +62,7 @@ struct D2UnitStrc;
 
 #define NPC_CLASS_198 198
 
-#define CHECK(p,line) if (!(p)) { FOG_DisplayHalt(&gszEmptyAssertText,sub_00408090(),line); exit(-1); }
+#define CHECK(p,line) if (!(p)) { FOG_DisplayHalt("",sub_00408090(),line); exit(-1); }
 
 struct D2PlayerDataStrc;
 
@@ -276,7 +276,7 @@ int __fastcall SUNITNPC_RollStoreItemQuality(D2SeedStrc* pSeed, unsigned int dwC
 
 extern "C" char* __cdecl strcpy(char* szDst, const char* szSrc);
 
-D2MonsterInteractStrc* __fastcall sub_00535E80_GetMonInteract(D2UnitStrc* pUnit); // 0x00535E80
+extern "C" D2MonsterInteractStrc* __fastcall MONSTER_GetMonInteract(D2UnitStrc* pUnit); // 0x00535E80
 
 
 void __fastcall QUESTS_ActChange_HirelingChangeAct(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pVendor, unsigned int dwDestLvl, unsigned int nUnused); // 0x005467E0
@@ -1312,7 +1312,7 @@ void __fastcall SUNITNPC_HireMercenaryFromRoster(D2GameStrc* pGame, D2UnitStrc* 
 
     pMercData->bHired = 1;
     MONSTERAI_AssignHireling(pGame, pPlayer, pMerc, -1, pMercData, 0);
-    D2GAME_NPC_BuildHirelingList(pGame, UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0x6C5), pNpc, MONSTERAI_GetInteractUnitCount(sub_00535E80_GetMonInteract(pNpc)) <= 1);
+    D2GAME_NPC_BuildHirelingList(pGame, UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0x6C5), pNpc, MONSTERAI_GetInteractUnitCount(MONSTER_GetMonInteract(pNpc)) <= 1);
     D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0x6C6), 0x2A, 5, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), !pMerc ? -1 : pMerc->dwUnitId, 0);
     SUNITNPC_RefreshHirelingRoster(pGame, nVendorId, pNpcRecord);
 }
@@ -1353,7 +1353,7 @@ D2UnitStrc* __fastcall D2GAME_MERCS_Create(D2GameStrc* pGame, D2UnitStrc* pPlaye
 
     if (!pHirelingTxtRecord)
     {
-        FOG_DisplayHalt(&gszEmptyAssertText, sub_00408090(), 0x744);
+        FOG_DisplayHalt("", sub_00408090(), 0x744);
         exit(-1);
     }
 
@@ -1577,7 +1577,7 @@ D2UnitStrc* __fastcall sub_00577700_FindStack(D2GameStrc* pGame, D2UnitStrc* pUn
 // 0x00577830
 int __fastcall SUNITNPC_BuyItem(D2GameStrc* ptGame,D2UnitStrc* pPlayer,D2UnitStrc* pNpc,int nItemGuid,int nItemMode,unsigned short nTransaction,int nQuotedCost,int bMultibuy)
 {
-    if(!ptGame){FOG_DisplayHalt(&gszEmptyAssertText,sub_00408090(),2010);exit(-1);}
+    if(!ptGame){FOG_DisplayHalt("",sub_00408090(),2010);exit(-1);}
     D2UnitStrc* pItem=SUNIT_GetServerUnit(ptGame,4,nItemGuid);
     D2UnitStrc* pVendorItem=pItem;
     if(pItem)
@@ -2362,7 +2362,7 @@ void __fastcall D2GAME_NPC_AssignMercenary(D2GameStrc* pGame, D2UnitStrc* pPlaye
     D2HirelingTxt* pHirelingTxt = DATATBLS_GetNextHirelingTxtRecordFromVendorIdAndDifficulty(pGame->bExpansion, nVendorId, pGame->nDifficulty, 0);
     if (!pHirelingTxt)
     {
-        FOG_DisplayHalt(&gszEmptyAssertText, sub_00408090(), 0xFA2);
+        FOG_DisplayHalt("", sub_00408090(), 0xFA2);
         exit(-1);
     }
 
@@ -2650,7 +2650,7 @@ static inline int GetId(D2UnitStrc* u){ if(u) return u->dwUnitId; return -1; }
 // 0x00579510
 int __fastcall D2GAME_STORES_SellItem(D2GameStrc* ptGame,D2UnitStrc* player,int npcId,int itemId,unsigned short itemMode,int unused)
 {
-    if (!ptGame) { FOG_DisplayHalt(&gszEmptyAssertText,sub_00408090(),0x4AE); exit(-1); }
+    if (!ptGame) { FOG_DisplayHalt("",sub_00408090(),0x4AE); exit(-1); }
     D2UnitStrc* interact=SUNIT_GetInteractUnit(ptGame,player);
     D2UnitStrc* npc=SUNIT_GetServerUnit(ptGame,1,npcId);
     D2UnitStrc* item=SUNIT_GetServerUnit(ptGame,4,itemId);
@@ -2908,7 +2908,7 @@ int __fastcall NPC_HandleDialogMessage(D2GameStrc* pGame, D2UnitStrc* pPlayer, i
     if (nType == 3)
     {
         D2GAME_NPC_BuildHirelingList(pGame, UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0xB50), pMonster,
-            MONSTERAI_GetInteractUnitCount(sub_00535E80_GetMonInteract(pMonster)) <= 1);
+            MONSTERAI_GetInteractUnitCount(MONSTER_GetMonInteract(pMonster)) <= 1);
         return 0;
     }
 

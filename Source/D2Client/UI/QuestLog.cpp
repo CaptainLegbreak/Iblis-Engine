@@ -1357,7 +1357,7 @@ void __stdcall TEXT_LoadQuestPage(int nPage, int bReset)
     {
         if (!gtQuestLog.apIconCels[i])
         {
-            sprintf(szPath, "%s\\ui\\menu\\%s", gszDataGlobal_006D4118, gaszQuestCelNames[i]);
+            sprintf(szPath, "%s\\ui\\menu\\%s", gszDataGlobal, gaszQuestCelNames[i]);
             gtQuestLog.apIconCels[i] = ARCHIVE_LoadClientCellFile(szPath, 0);
         }
     }

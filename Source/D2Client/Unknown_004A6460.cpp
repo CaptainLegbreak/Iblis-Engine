@@ -351,7 +351,7 @@ int __stdcall sub_B05_Sink(int nA, int nB);
 
 extern "C" void __cdecl sub_00517ABB(void* pMemory); // 0x00517ABB
 
-extern "C" int __stdcall sub_00420290_HandleMsg(void* pMessage); // 0x00420290
+extern "C" int __stdcall SMsgBreakHandlerChain(void* pMessage); // 0x00420290
 
 extern D2MsgHandlerEntryStrc gaKeyCaptureMButtonHandlers[]; // 0x0072472C
 
@@ -447,7 +447,7 @@ static int TEXT_IsOnPressedButton(int nX, int nY);
 
 
 
-int __fastcall sub_004B9A00(int nSoundId, int nArg1, int nArg2, int nArg3, int nArg4); // 0x004B9A00
+int __fastcall SOUNDINST_PlaySound(int nSoundId, int nArg1, int nArg2, int nArg3, int nArg4); // 0x004B9A00
 
 
 
@@ -461,7 +461,7 @@ int __fastcall sub_004B9A00(int nSoundId, int nArg1, int nArg2, int nArg3, int n
 
 
 
-int __cdecl MONSTER_GetQuestFlags(); // 0x004B32D0
+D2BitBufferStrc* __cdecl MONSTER_GetQuestFlags(); // 0x004B32D0
 
 
 static int TEXT_FindQuestIndex(int nKey);
@@ -649,8 +649,6 @@ void __stdcall TEXT_QuestLButtonUpMsg(SMSGHANDLER_PARAMS* pMsg); // 0x004A42A0
 int __stdcall TEXT_GetChanceToHit(int nAttackRate);
 
 struct D2QuestTableStrc;
-
-struct D2UiEntry10Strc;
 
 
 
@@ -927,7 +925,7 @@ void __stdcall TEXT_StatButtonDownMsg(SMSGHANDLER_PARAMS* message)
         if (TEXT_IsInPanelButton(border, x, y))
         {
             gbStatButtonPressed = 1;
-            sub_004B9A00(4, 0, 0, 0, 0);
+            SOUNDINST_PlaySound(4, 0, 0, 0, 0);
             CURSOR_HandleButtonDown(message);
             if (border == 2 && NPCMENU_IsNpcTalkActive()) return;
             message->bReturn = 1;
@@ -941,7 +939,7 @@ void __stdcall TEXT_StatButtonDownMsg(SMSGHANDLER_PARAMS* message)
         if (TEXT_IsMouseOnStatButton())
         {
             gbStatButtonPressed = 1;
-            sub_004B9A00(4, 0, 0, 0, 0);
+            SOUNDINST_PlaySound(4, 0, 0, 0, 0);
             CURSOR_HandleButtonDown(message);
             if (border == 2 && NPCMENU_IsNpcTalkActive()) return;
             message->bReturn = 1;
@@ -957,7 +955,7 @@ static inline void MarkRightButtonPressed()
 {
     gbSkillButtonPressed = 1;
     const int nClickSound = 4;
-    sub_004B9A00(nClickSound, 0, 0, 0, 0);
+    SOUNDINST_PlaySound(nClickSound, 0, 0, 0, 0);
 }
 
 // 0x004A6790
@@ -1614,7 +1612,7 @@ void __stdcall TEXT_OnLButtonDown(SMSGHANDLER_PARAMS* pMsg)
         gbStatScreenButtonDown = 1;
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
-        sub_004B9A00(4, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(4, 0, 0, 0, 0);
         SMsgBreakHandlerChain(pMsg);
         return;
     }
@@ -1631,7 +1629,7 @@ void __stdcall TEXT_OnLButtonDown(SMSGHANDLER_PARAMS* pMsg)
                     CURSOR_HandleButtonDown(pMsg);
                     pMsg->bReturn = 1;
                     pMsg->lResult = 0;
-                    sub_004B9A00(5, 0, 0, 0, 0);
+                    SOUNDINST_PlaySound(5, 0, 0, 0, 0);
                     SMsgBreakHandlerChain(pMsg);
                     return;
                 }

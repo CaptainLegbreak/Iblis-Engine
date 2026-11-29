@@ -151,7 +151,7 @@ unsigned int __stdcall UNITS_GetInventoryGoldLimit(D2UnitStrc* pUnit); // 0x0062
 
 int __stdcall UNITS_ChangeAnimMode(D2UnitStrc* pUnit, int nMode); // 0x00624690
 
-int __stdcall STATLIST_UnitGetStatValue(D2UnitStrc* pUnit, int nStatId, int nLayer); // 0x00625480
+int __stdcall STATLIST_UnitGetStatValue(D2UnitStrc* pUnit, int nStatId, unsigned short nLayer); // 0x00625480
 
 void __stdcall STATLIST_SetUnitStat(D2UnitStrc* pUnit, int nStatId, int nValue, int nLayer); // 0x00627260
 
@@ -199,7 +199,7 @@ extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize); // 
 
 int __stdcall ITEMS_CheckIfThrowable(D2UnitStrc* pItem); // 0x0062BA80
 
-int __stdcall STATLIST_UnitGetItemStatOrSkillStatValue(D2UnitStrc* pUnit, int nStatId, int nLayer); // 0x00625500
+int __stdcall STATLIST_UnitGetItemStatOrSkillStatValue(D2UnitStrc* pUnit, int nStatId, unsigned short nLayer); // 0x00625500
 
 int __stdcall ITEMS_GetItemType(D2UnitStrc* pItem); // 0x0062B400
 
@@ -352,7 +352,7 @@ struct SwapEntry;
 D2SkillsTxt* __fastcall SCMD_GetSkillsTxtRecord(int); // 0x0045C4B0
 
 
-D2MonStatsTxt* __fastcall sub_0055B7E0_GetMonStatsTxtFromUnit(D2UnitStrc*); // 0x0055B7E0
+extern "C" D2MonStatsTxt* __fastcall MONSTER_GetMonStatsTxtFromUnit(D2UnitStrc*); // 0x0055B7E0
 
 void __fastcall SKILLS_UpdatePetLimitForSkill(D2GameStrc*, D2UnitStrc*, int); // 0x0056BD90
 
@@ -725,7 +725,7 @@ void __fastcall D2GAME_ITEMMODE_ServerStatlistCallback(D2GameStrc* pGame, D2Unit
                 int nValue = (int)fValue;
                 STATLIST_SetUnitStat(pUnit, STAT_HITPOINTS, D2_MIN(D2_MAX(nValue, 1), nNewValue), 0);
                 if (pUnit->dwUnitType == UNIT_MONSTER) {
-                    D2MonStatsTxt* pMonStats = sub_0055B7E0_GetMonStatsTxtFromUnit(pUnit);
+                    D2MonStatsTxt* pMonStats = MONSTER_GetMonStatsTxtFromUnit(pUnit);
                     if (pMonStats && pMonStats->nDamageRegen) STATLIST_SetUnitStat(pUnit, STAT_HPREGEN, ((nNewValue >> 8) * pMonStats->nDamageRegen) >> 4, 0);
                 }
             }

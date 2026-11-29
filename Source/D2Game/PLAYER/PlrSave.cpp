@@ -37,7 +37,7 @@
 
 #pragma function(memset)
 
-#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt(&gszEmptyAssertText, sub_00408090(), line); exit(-1); }
+#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", sub_00408090(), line); exit(-1); }
 
 #define UNIT_PLAYER 0
 
@@ -202,7 +202,7 @@ extern "C" __declspec(noreturn) void __cdecl exit(int nCode); // 0x00681E09
 
 
 
-int __stdcall SUNIT_GetInteractInfo(D2UnitStrc* pUnit, int* pUnitType, int* pUnitGUID); // 0x00554100
+extern "C" int __stdcall SUNIT_GetInteractInfo(D2UnitStrc* pUnit, int* pUnitType, int* pUnitGUID); // 0x00554100
 
 
 int __fastcall sub_00564CA0_Return1(D2UnitStrc* pItem); // 0x00564CA0
@@ -290,7 +290,6 @@ D2SaveHeaderStrc* __fastcall CLIENTS_GetSaveHeader(D2ClientStrc* pClient); // 0x
 
 void __fastcall D2GAME_SetSaveLoadComplete(D2ClientStrc* pClient); // 0x00538F80
 
-extern "C" int __stdcall sub_00554100(D2UnitStrc* pUnit, int* pUnitType, int* pUnitGUID); // 0x00554100
 
 extern "C" void __fastcall CLIENTS_GetCharSaveTransactionToken(D2ClientStrc* pClient, unsigned int* pOut); // 0x00539300
 
@@ -708,7 +707,7 @@ struct D2NpcControlStrc
 };
 
 
-D2MonsterInteractStrc* __fastcall sub_00535E80_GetMonInteract(D2UnitStrc* pUnit);                           // 0x00535E80
+extern "C" D2MonsterInteractStrc* __fastcall MONSTER_GetMonInteract(D2UnitStrc* pUnit);                           // 0x00535E80
 
 struct D2NpcVendorStateStrc
 {
@@ -1302,7 +1301,7 @@ static int __stdcall D2GAME_SAVE_WriteFileOnRealm(D2GameStrc* pGame, D2UnitStrc*
         nTotalSize = nSize + 2;
         }
     *(unsigned short*)pData = (unsigned short)nTotalSize;
-    D2ClientStrc* pClient = UnitGetClient(pPlayer, gszPlrSaveSourceFile, 0xA3B);
+    D2ClientStrc* pClient = UnitGetClient(pPlayer, ".\\PLAYER\\PlrSave.cpp", 0xA3B);
     unsigned int nOldChecksum = D2GAME_GetSaveChecksumFromClient(pClient);
     unsigned int nChecksum = D2GAME_SAVE_CalculateChecksum((D2SaveHeaderStrc*)(pData + 2), nTotalSize - 2);
     int bMatching = nChecksum == nOldChecksum;
@@ -1407,7 +1406,7 @@ static void __stdcall PLRSAVE_SaveToLocalFile(int bInteractsWithPlayer, unsigned
     unsigned int nSize;
 
     FOG_GetSavePath(szPath, sizeof(szPath));
-    sprintf(szFile, gszSaveFormat_006D4230, szPath, szName);
+    sprintf(szFile, "%s%s.d2s", szPath, szName);
     nSize = 0;
     PLRSAVE2_CreateSaveFile(pGame, pPlayer, pData, &nSize, sizeof(pData), bInteractsWithPlayer, dwArg);
     if ((int)nSize <= 0)
@@ -1415,7 +1414,7 @@ static void __stdcall PLRSAVE_SaveToLocalFile(int bInteractsWithPlayer, unsigned
         return;
     }
 
-    _iobuf* pFile = fopen(szFile, gszFileModeWb);
+    _iobuf* pFile = fopen(szFile, "wb");
     if (pFile)
     {
         fwrite(pData, nSize, 1, pFile);
@@ -1460,12 +1459,12 @@ int __fastcall D2GAME_SAVE_WriteFile(D2GameStrc* pGame, D2UnitStrc* pPlayer, con
     int bInteractsWithPlayer = 0;
     int nUnitType = 6;
     int nUnitGUID;
-    if (sub_00554100(pPlayer, &nUnitType, &nUnitGUID) && nUnitType == 0)
+    if (SUNIT_GetInteractInfo(pPlayer, &nUnitType, &nUnitGUID) && nUnitType == 0)
     {
         bInteractsWithPlayer = 1;
     }
 
-    D2ClientStrc* pClient = UnitGetClient(pPlayer, gszPlrSaveSourceFile, 2919);
+    D2ClientStrc* pClient = UnitGetClient(pPlayer, ".\\PLAYER\\PlrSave.cpp", 2919);
     char szAccountName[50];
     CLIENTS_CopyAccountNameToBuffer(pClient, szAccountName);
     unsigned int nToken;
@@ -2167,7 +2166,7 @@ static int __stdcall PLRSAVE_ReadCorpse(D2UnitStrc* pUnit, D2GameStrc* pGame, un
 
     pUnit->dwFlags &= ~4;
     {
-        D2ClientStrc* pClient = UnitGetClient(pPlayer, gszPlrSaveSourceFile, 0x1511);
+        D2ClientStrc* pClient = UnitGetClient(pPlayer, ".\\PLAYER\\PlrSave.cpp", 0x1511);
         SUNIT_InitClientInPlayerData(pUnit, pClient);
         char* const szName = CLIENTS_GetName(pClient);
         UNITS_SetNameInPlayerData(pUnit, szName);
@@ -2349,7 +2348,7 @@ static int __stdcall PLRSAVE_ReadLegacyMerc(D2GameStrc* pGame, D2UnitStrc* pPlay
                 D2HirelingTxt* pMercStats = DATATBLS_GetHirelingTxtRecordFromIdAndLevel(pGame->bExpansion, pMercSave->wHirelingId, nLevel);
                 if (!pMercStats)
                 {
-                    FOG_DisplayHalt(&gszEmptyAssertText, sub_00408090(), 0x1660);
+                    FOG_DisplayHalt("", sub_00408090(), 0x1660);
                     exit(-1);
                 }
                 const int nNextLevel = nLevel + 1;
@@ -2584,9 +2583,9 @@ static int __stdcall D2GAME_SAVE_ReadFile(D2GameStrc* pGame, D2ClientStrc* pClie
 
     *ppPlayer = 0;
     FOG_GetSavePath(szPath, sizeof(szPath));
-    sprintf(szFileName, gszSaveFormat_006D4230, szPath, szName);
+    sprintf(szFileName, "%s%s.d2s", szPath, szName);
 
-    _iobuf* pSaveFile = fopen(szFileName, gszFileModeRb);
+    _iobuf* pSaveFile = fopen(szFileName, "rb");
     if (pSaveFile)
     {
         const unsigned int nFileSize = fread(saveFile, 1, sizeof(saveFile), pSaveFile);
@@ -2951,7 +2950,7 @@ void __stdcall SUNITPROXY_UpdateVendorInventory(D2GameStrc* pGame, unsigned char
                 D2UnitStrc* pNpc = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, pNpcRecord->dwNPCGUID);
                 if (pNpc && (!pNpc ? -1 : pNpc->dwClassId) == pNpcRecord->nNPC)
                 {
-                    if (!MONSTERAI_GetInteractUnitCount(sub_00535E80_GetMonInteract(pNpc)))
+                    if (!MONSTERAI_GetInteractUnitCount(MONSTER_GetMonInteract(pNpc)))
                     {
                         SUNITPROXY_AllocNpcInventory(pGame, pNpcRecord, pNpc);
                     }

@@ -5215,7 +5215,7 @@ int* __fastcall GAME_ClearBlock(int* pData)
 }
 
 // 0x004520C0
-void* __fastcall GAME_LoadUiCelFile(const char* szFile)
+D2CelFileStrc* __fastcall GAME_LoadUiCelFile(const char* szFile)
 {
     char szPath[0x104];
     wsprintfA(szPath, "%s\\UI\\", gszDataGlobal);

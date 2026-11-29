@@ -26,7 +26,7 @@
 #include "D2TxtItems.h"
 #include "D2ClientApi.h"
 
-#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt(&gszEmptyAssertText, sub_00408090(), line); exit(-1); }
+#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", sub_00408090(), line); exit(-1); }
 
 #define UNIT_OBJECT 2
 
@@ -58,10 +58,6 @@ struct D2ObjectTableStrc;
 struct D2LvlWarpTxt;
 
 struct D2PlayerDataStrc;
-
-struct D2WarpDelayStrc;
-
-struct D2WarpEventArgStrc;
 
 
 struct R00601DC0;
@@ -115,23 +111,6 @@ int __fastcall FOG_FreePool(D2PoolSystemStrc* pMemPool, void* pFree, const char*
 
 void __fastcall OBJECTS_InitFunction02_Urn(D2ObjInitFnStrc* pOp); // 0x0054FBB0
 
-struct D2WarpDelayStrc
-{
-    char unk0x00[0xDC];
-    unsigned int dwWarpDelay;
-};
-
-struct D2WarpEventArgStrc
-{
-    D2GameStrc* pGame;
-    D2UnitStrc* pUnit;
-    D2ActiveRoomStrc* pRoom;
-    int unk0x0C;
-    D2WarpDelayStrc* pDelay;
-    int nX;
-    int nY;
-};
-
 extern "C" const char gszSUnitSourceFile[]; // 0x006E10F8
 
 int __fastcall SUNIT_TeleportUnit(D2GameStrc* pGame, D2UnitStrc* pUnit, D2ActiveRoomStrc* pRoom, int nX, int nY, int bSkipCollisionSearch, int bSyncOtherPlayersOnly); // 0x00554EA0
@@ -163,15 +142,7 @@ D2UnitStrc* __fastcall OBJECTS_SpawnPresetChest(D2GameStrc* pGame, D2ActiveRoomS
 
 static int __stdcall OBJECTS_CanPlaceObject(D2DrlgCoordsStrc* pDrlgCoords, D2CoordStrc* pCoord, D2ActiveRoomStrc* pRoom, int nSizeX, int nSizeY);
 
-struct D2ObjGroupTxt
-{
-    unsigned int dwId[8];
-    unsigned char nDensity[8];
-    unsigned char nProbability[8];
-    unsigned char nShrines;
-    unsigned char nWells;
-    unsigned short pad0x32;
-};
+#include "D2ObjGroupTxt.h"
 
 typedef int (__fastcall* OBJTHEMEFN)(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, D2DrlgCoordsStrc* pDrlgCoords);
 
@@ -288,7 +259,7 @@ D2UnitStrc* __fastcall OBJECTS_PopulateFn3_CommonObjects(D2GameStrc* pGame, D2Ac
 
 D2UnitStrc* __stdcall SUNIT_GetTargetUnit(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x00553540
 
-int __stdcall SUNIT_GetInteractInfo(D2UnitStrc* pUnit, int* pUnitType, int* pUnitGUID); // 0x00554100
+extern "C" int __stdcall SUNIT_GetInteractInfo(D2UnitStrc* pUnit, int* pUnitType, int* pUnitGUID); // 0x00554100
 
 
 void __fastcall D2GAME_PACKETS_SendPacketSize06(D2ClientStrc* pClient, unsigned char nHeader, int dwUnitType, int dwUnitId); // 0x0053B3D0
@@ -748,7 +719,7 @@ static int __stdcall OBJECTS_GetShrineId(D2GameStrc* pGame, unsigned int nLevelI
         } while (nRetries > 0);
         return nShrineId;
     }
-    FOG_DisplayHalt(&gszEmptyAssertText,sub_00408090(),716);
+    FOG_DisplayHalt("",sub_00408090(),716);
     exit(-1);
 }
 
@@ -1133,18 +1104,18 @@ static inline int sub_E03_GetAnimMode(D2UnitStrc* pUnit)
 }
 
 // 0x00550140
-void __fastcall OBJECTS_InitFunction11_Portal(D2WarpEventArgStrc* pArgs)
+void __fastcall OBJECTS_InitFunction11_Portal(D2ObjInitFnStrc* pArgs)
 {
     const unsigned char nAct = DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(pArgs->pRoom));
     const int eLevelId = DUNGEON_GetTownLevelIdFromActNo(nAct);
     D2_ASSERT(eLevelId <= 0xFF, 0x46F);
 
-    pArgs->pUnit->pObjectData->InteractType = (unsigned char)eLevelId;
+    pArgs->pObject->pObjectData->InteractType = (unsigned char)eLevelId;
 
-    if (sub_E03_GetAnimMode(pArgs->pUnit) == 1)
+    if (sub_E03_GetAnimMode(pArgs->pObject) == 1)
     {
-        UNITS_BlockCollisionPath(pArgs->pUnit, pArgs->pRoom, pArgs->nX, pArgs->nY);
-        EVENT_SetEvent(pArgs->pGame, pArgs->pUnit, 1, pArgs->pGame->dwGameFrame + (pArgs->pDelay->dwWarpDelay >> 8) + 1, 0, 0);
+        UNITS_BlockCollisionPath(pArgs->pObject, pArgs->pRoom, pArgs->nX, pArgs->nY);
+        EVENT_SetEvent(pArgs->pGame, pArgs->pObject, 1, pArgs->pGame->dwGameFrame + (pArgs->pObjectTxt->dwFrameCnt[1] >> 8) + 1, 0, 0);
     }
 }
 
