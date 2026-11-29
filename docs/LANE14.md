@@ -97,7 +97,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-29 03:16 PT: **PR #44, 6b sync to Codex 56d3ccf (#534).** 516/516 compile, 62 warnings; 541 unresolved (545), 290 defined twice, 1,665 aliases, 95 interface refusals (unchanged). #43 merged.
+- 2026-11-29 04:31 PT: **PR #44, 6b sync, now to Codex 704ccfa (#535)** (first #534). 517/517 compile, 62 warnings; 535 unresolved (545 on #533), 290 defined twice, 1,625 aliases, 94 interface refusals (95; 1 new for lane 12: SpriteCache.cpp declares `D2CelDataHashStrc::sub_0060B130_Destroy` 0x0060B130 __thiscall vs __cdecl).
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
@@ -316,6 +316,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Status
 
+- 2026-11-29 04:31 PT: check-in. #44 brought up to #535. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
 - 2026-11-29 03:49 PT: check-in. No new Codex merge (main #534). Ready: #44. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
 - 2026-11-29 03:16 PT: check-in. #43 merged. Ready: #44. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
 - 2026-11-29 02:35 PT: check-in. #43 brought up to #533. Waiting: d2exp.mpq (R2), the answer on the duplicate-copies proposal (R3).
