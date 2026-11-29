@@ -97,7 +97,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-29 09:42 PT: **PR #51, 6b sync to Codex abfb947 (#545; #544 and #545).** 513/513 compile, **57 warnings**; **506 unresolved, 219 defined twice**, 1,473 aliases, 91 interface refusals (all unchanged). #50 merged.
+- 2026-11-29 10:20 PT: **PR #52, 6b sync to Codex f69b537 (#546).** 511/511 compile (Gfx pieces joined Gfx.cpp), **57 warnings**; **492 unresolved (506), 218 defined twice (219)**, 1,435 aliases, **84 interface refusals (91)**: 10 fixed; for lane 12: D2Game PlrSave.cpp `sub_00564CA0_Return1` 0x00564CA0 (referenced __fastcall(D2UnitStrc*), defined __cdecl(void), newly reachable), and D2Client WINMAIN.CPP `D2Win_GetArchive` 0x004FAC80 (__stdcall, 4 argument bytes vs 0; was `sub_004FAC80`, which MainMenus.cpp still uses). #51 merged.
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
@@ -450,3 +450,4 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 - 2026-11-29 08:28 PT: #543 sync up as PR #50. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
 - 2026-11-29 09:05 PT: #544 sync up as PR #51. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
 - 2026-11-29 09:42 PT: #545 added to PR #51 (still open). R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
+- 2026-11-29 10:20 PT: #546 sync up as PR #52. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
