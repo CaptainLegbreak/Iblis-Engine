@@ -60,6 +60,8 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Answers (coordinator)
 
+- 2026-11-28 16:25 PT: **docs/FROM-CODEX-LANE12.md** (copied from Codex lanes/from-lane12-for-engine.md): the void callees whose callers read eax. Under VS 2022 that register holds something else, so for 1:1 each must return, in the engine, the value the original's eax actually held at that return (measure it in the replay harness against stock). Add it to R1.
+
 - 2026-11-28 12:25 PT, **lane 14 is back on Iblis-Engine (the user)** for what decides 1:1 gameplay. New queue, top down (6b syncs continue):
   - **R1, the runtime audit.** List every C runtime and math function the game code calls (link report and objects: qsort, rand/srand, sqrt, atan2, sin/cos, pow, fmod, floor/ceil, float-to-int conversion (_ftol/_ftol2), sprintf/strtod wherever gameplay reads the result, memcpy/memmove on overlapping data). For each: does VS 2022's runtime give exactly the 2005 libcmt result on the inputs the game passes? Test in the replay harness against the user's stock Game.exe (its own libcmt), not by reading docs. Where it differs, an engine replacement that matches 2005 bit for bit, built in, with its own test. docs/RUNTIME.md.
   - **R2, the replay cases:** map generation over many seeds (every act, every difficulty), item drops from seeded kills (treasure class, affixes, item level), a monster AI and combat tick, a skill, and a save file round trip (engine-saved .d2s equals stock-saved).
