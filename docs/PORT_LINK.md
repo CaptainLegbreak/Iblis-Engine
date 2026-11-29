@@ -8,13 +8,13 @@ fixes come back with the next sync. Remeasure after each sync:
     ninja -C build -k 0 2> link.log                       # or the Visual Studio build's output
     python tools/link_report.py build link.log ../Iblis-Codex --md links.md
 
-Last measured: 2026-11-29, Source/ at Codex bf0eb0b (#539) (tools/CODEX_SYNC), `link` 14.44.35230.0, the CMake build of
+Last measured: 2026-11-29, Source/ at Codex e2d5a69 (#541) (tools/CODEX_SYNC), `link` 14.44.35230.0, the CMake build of
 docs/PORT_COMPILE.md (every object of the 22 module libraries and the program, `/WHOLEARCHIVE`).
 
 ## Result
 
-The link of Game.exe fails with **508 unresolved symbols** (LNK2001/LNK2019) and **220 symbols defined more than once** (LNK2005).
-Counted as references, one per symbol and file that asks for it: **1160**.
+The link of Game.exe fails with **507 unresolved symbols** (LNK2001/LNK2019) and **220 symbols defined more than once** (LNK2005).
+Counted as references, one per symbol and file that asks for it: **1158**.
 
 Codex's count (21,648 references on Codex #492) counts every place in the code that uses a symbol; this report
 counts each symbol once per file. The categories are the same, with three differences:
@@ -40,14 +40,14 @@ on calling convention, argument bytes and return register (`tools/abi.py`); a re
 of function pointers) is bound for its address alone. No game source is changed, and an alias drops out when Codex
 fixes the declaration.
 
-At Codex bf0eb0b: **1539 aliases** (360 of them address-only), unresolved symbols with them **508** (1222 at 16572ad). Checked against
+At Codex e2d5a69: **1523 aliases** (355 of them address-only), unresolved symbols with them **507** (1222 at 16572ad). Checked against
 Codex's own `LINK_DEBT.json` (linkdebt.py with the user's Game.exe): 2803 agree; 3 bind the same address through the
 one external definition where Codex names it differently (`gpHoverItem`, `gbGoldButtonDisabled`); 25 aren't in Codex's
 list (references in code Codex's ordinary link leaves out, or tables the engine holds as source) and were checked by
 hand: each binds to the definition carrying the declared address.
 
 Not aliased because the reference and the definition disagree on the calling interface (a real ABI disagreement, a
-crash risk, for Codex lane 12): **91**, by kind: calling convention 44, return eax 25, argument bytes 22. They are listed on the lane 14 board.
+crash risk, for Codex lane 12): **90**, by kind: calling convention 43, return eax 25, argument bytes 22. They are listed on the lane 14 board.
 
 ## Totals
 
@@ -55,7 +55,7 @@ crash risk, for Codex lane 12): **91**, by kind: calling convention 44, return e
 |---|---:|---:|
 | import | 0 | 0 |
 | runtime_library | 2 | 1 |
-| type_disagreement | 78 | 66 |
+| type_disagreement | 76 | 65 |
 | different_identifier | 32 | 29 |
 | placeholder | 123 | 72 |
 | renamed_definition | 81 | 46 |
@@ -64,7 +64,7 @@ crash risk, for Codex lane 12): **91**, by kind: calling convention 44, return e
 | no_address | 123 | 115 |
 | duplicate_data | 49 | 22 |
 | local_copy | 463 | 198 |
-| **total** | 1160 | 728 |
+| **total** | 1158 | 727 |
 
 ## By module (references)
 
@@ -82,14 +82,13 @@ crash risk, for Codex lane 12): **91**, by kind: calling convention 44, return e
 | D2Multi | 0 | 0 | 3 | 0 | 7 | 1 | 2 | 13 | 1 | 0 | 2 | 29 |
 | D2Direct3D | 0 | 0 | 1 | 7 | 1 | 0 | 0 | 6 | 2 | 0 | 0 | 17 |
 | D2Win | 0 | 0 | 0 | 1 | 9 | 2 | 0 | 1 | 0 | 0 | 2 | 15 |
-| Bnclient | 0 | 0 | 10 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 2 | 14 |
+| Bnclient | 0 | 0 | 9 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 2 | 13 |
 | D2Glide | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 1 | 2 | 4 | 2 | 10 |
 | D2Sound | 0 | 0 | 0 | 0 | 2 | 4 | 0 | 1 | 0 | 2 | 0 | 9 |
 | D2Lang | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 2 | 4 |
 | D2Gfx | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 2 |
 | D2MCPClient | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 2 |
 | D2Net | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2 |
-| SRP | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
 | D2DDraw | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
 | D2Gdi | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
 

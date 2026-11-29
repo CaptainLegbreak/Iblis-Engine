@@ -1,9 +1,7 @@
-// These five functions (the Lng module functions 0x00451260-0x00451330 and 0x00452130 GAME_InitColors) stay out
-// of Game.cpp. (0x0044E200 GAME_InitGameState was here too; it writes one of Game.cpp's statics and names Game.cpp
-// in its allocation, so it is Game.cpp's.) This object's data starts with its own copy of the
-// language-name table (0x0070F728, the marker below), past the end of Game.cpp's data (0x0070F564), so the two are
-// separate objects. Joined into Game.cpp, the copy goes and its bytes have no source, and GAME_LoadAct (0x0044E100)
-// expands GAME_InitColors, which the image calls out of line.
+// D2Client's Lng.cpp object (0x00451260-0x004513FA, between Game.cpp's template members and Record.cpp): the lng
+// argument, loading and freeing the language DLL, and its message source. Its fallback message names the file:
+// "Stupid Lng.cpp error." (0x006D5EA8). Its data starts with its own copy of the language-name table (0x0070F728,
+// the marker below), past the end of Game.cpp's data (0x0070F564), so it is its own object.
 #include "D2LanguageNames.h"
 
 #include "D2Client.h"
@@ -317,19 +315,6 @@ int __cdecl GAME_LoadLngModule()
     SErrRegisterMessageSource(0xFFF, ghLngModule, 0);
     FAULT_SetLoadStringFn(COMCALLBACK_LoadLngString);
     return 1;
-}
-
-// 0x00452130
-void __cdecl GAME_InitColors()
-{
-    INV_InitColorTable();
-    PANEL_SetRedColour();
-    PANEL_SetBlackColour();
-    sub_004AB2F0();
-    VIEW_InitTextColorRed();
-    HIREABLES_InitTextColorA();
-    VIEW_InitBeltColors();
-    HIREABLES_InitTextColorB();
 }
 
 Unicode* __fastcall sub_00452170_ReturnText(Unicode* pText); // 0x00452170

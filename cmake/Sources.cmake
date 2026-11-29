@@ -57,7 +57,7 @@ set(IBLIS_D2Client_SOURCES
     Source/D2Client/ENGINE/GfxUtil.cpp
     Source/D2Client/ENGINE/Particle.cpp
     Source/D2Client/GAME/Game.cpp
-    Source/D2Client/GAME/Game_0044B7B0.cpp
+    Source/D2Client/GAME/Lng.cpp
     Source/D2Client/GAME/Msg.cpp
     Source/D2Client/GAME/PalShift.cpp
     Source/D2Client/GAME/Record.cpp
@@ -728,7 +728,7 @@ set_source_files_properties(
     Source/D2Client/ENGINE/GfxUtil.cpp
     Source/D2Client/ENGINE/Particle.cpp
     Source/D2Client/GAME/Game.cpp
-    Source/D2Client/GAME/Game_0044B7B0.cpp
+    Source/D2Client/GAME/Lng.cpp
     Source/D2Client/GAME/Msg.cpp
     Source/D2Client/GAME/PalShift.cpp
     Source/D2Client/GAME/Record.cpp

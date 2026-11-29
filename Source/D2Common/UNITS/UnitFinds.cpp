@@ -96,9 +96,6 @@ void* __fastcall FOG_ReallocPool(D2PoolSystemStrc* pMemPool, void* pMemory, int 
 int __stdcall UNITS_GetDistanceToCoordinates(D2UnitStrc* pUnit, int nX, int nY);
 
 static int UNITFINDS_IsAreaNearRoomEdge(D2ActiveRoomStrc* pRoom, int nX, int nY, int nSize);
-
-static int sub_0065A710_IsAreaInRoomRange(D2ActiveRoomStrc* pRoom, int nX, int nY, int nSize);
-
 D2UnitStrc* __stdcall UNITFINDS_GetNearestTestedUnit(D2UnitStrc* pUnit, int nX, int nY, int nSize, int (__fastcall* pfnUnitTest)(D2UnitStrc*, D2UnitStrc*));
 
 static void UNITFINDS_GrowUnitsArray(D2UnitFindDataStrc* pUnitFindData);
@@ -231,33 +228,6 @@ int __stdcall UNITFINDS_GetTestedUnitsFromRoom(D2ActiveRoomStrc* pRoom, D2UnitSt
 
     return nUnitIndex;
 }
-
-static int sub_0065A710_IsAreaInRoomRange(D2ActiveRoomStrc* pRoom, int nX, int nY, int nSize)
-{
-    D2DrlgCoordsStrc pCoords;
-    DUNGEON_GetRoomCoordinates(pRoom, &pCoords);
-
-    if (nX + nSize >= pCoords.nSubtileX)
-    {
-        if (nY + nSize >= pCoords.nSubtileY || nY - nSize <= pCoords.nSubtileY + pCoords.nSubtileHeight)
-        {
-            return 1;
-        }
-        return 0;
-    }
-
-    if (nX - nSize > pCoords.nSubtileX + pCoords.nSubtileWidth)
-    {
-        return 0;
-    }
-
-    if (nY + nSize >= pCoords.nSubtileY || nY - nSize <= pCoords.nSubtileY + pCoords.nSubtileHeight)
-    {
-        return 1;
-    }
-    return 0;
-}
-
 // 0x0065A800
 D2UnitStrc* __stdcall UNITFINDS_GetNearestTestedUnit(D2UnitStrc* pUnit, int nX, int nY, int nSize, int (__fastcall* pfnUnitTest)(D2UnitStrc*, D2UnitStrc*))
 {
@@ -280,7 +250,7 @@ D2UnitStrc* __stdcall UNITFINDS_GetNearestTestedUnit(D2UnitStrc* pUnit, int nX, 
 
     for (int i = 0; i < nNumRooms; ++i)
     {
-        if (sub_0065A710_IsAreaInRoomRange(ppRoomList[i], nX, nY, nSize))
+        if (UNITFINDS_IsInRoomRange(ppRoomList[i], nX, nY, nSize))
         {
             for (D2UnitStrc* j = ppRoomList[i]->pUnitFirst; j; j = j->ptRoomNext)
             {
@@ -436,7 +406,7 @@ int __stdcall UNITFINDS_FindAllMatchingUnitsInNeighboredRooms(D2UnitFindDataStrc
         if ((pUnitFindData->nFlags & 0x2000) && DUNGEON_IsRoomInTown(ppRoomList[i]))
             continue;
 
-        if (!sub_0065A710_IsAreaInRoomRange(ppRoomList[i], pUnitFindData->nX, pUnitFindData->nY, pUnitFindData->nSize))
+        if (!UNITFINDS_IsInRoomRange(ppRoomList[i], pUnitFindData->nX, pUnitFindData->nY, pUnitFindData->nSize))
             continue;
 
         D2UnitStrc* pUnit = ppRoomList[i]->pUnitFirst;

@@ -5227,6 +5227,19 @@ D2CelFileStrc* __fastcall GAME_LoadUiCelFile(const char* szFile)
     return ARCHIVE_LoadClientCellFile(szPath, 0);
 }
 
+// 0x00452130
+void __cdecl GAME_InitColors()
+{
+    INV_InitColorTable();
+    PANEL_SetRedColour();
+    PANEL_SetBlackColour();
+    sub_004AB2F0();
+    VIEW_InitTextColorRed();
+    HIREABLES_InitTextColorA();
+    VIEW_InitBeltColors();
+    HIREABLES_InitTextColorB();
+}
+
 // 0x00452160
 void __cdecl sub_00452160_Nop()
 {
