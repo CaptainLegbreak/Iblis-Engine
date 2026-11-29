@@ -1032,12 +1032,12 @@ int D2CmpStringStrc::EqualsNoCase(const D2CmpStringStrc* pOther)
 }
 
 // 0x0060DD50
-D2CommonChatIgnoreListStrc::~ChatIgnoreList()
+inline D2CommonChatIgnoreListStrc::~ChatIgnoreList()
 {
 }
 
 // 0x0060DDD0
-D2CommonChatIgnoreListStrc::ChatIgnoreList()
+inline D2CommonChatIgnoreListStrc::ChatIgnoreList()
 {
 }
 
@@ -1231,7 +1231,7 @@ inline void* __cdecl operator new(unsigned int nSize, void* pWhere) throw()
     return pWhere;
 }
 
-static unsigned int __stdcall STORM_RoundUp(unsigned int nValue, unsigned int nAlign)
+static inline unsigned int __stdcall STORM_RoundUp(unsigned int nValue, unsigned int nAlign)
 {
     unsigned int nRemainder = nValue % nAlign;
     if (nRemainder)
@@ -1497,7 +1497,7 @@ char* D2CommonStormHashTableBStrc::IGNORELIST_GetMappingTableNext(char* pNode)
 }
 
 // 0x0060EC40
-D2CommonStormSlotListAStrc::~D2CommonStormSlotListAStrc()
+inline D2CommonStormSlotListAStrc::~D2CommonStormSlotListAStrc()
 {
     UnlinkAll();
 }
@@ -1529,7 +1529,7 @@ D2CommonStormListEStrc::D2CommonStormListEStrc(const D2CommonStormListEStrc& sou
 }
 
 // 0x0060ED30
-D2CommonMappingEntryNodeStrc::~D2CommonMappingEntryNodeStrc()
+inline D2CommonMappingEntryNodeStrc::~D2CommonMappingEntryNodeStrc()
 {
     if (pMapped)
         SMemFree(pMapped, ".\\Chat\\Ignorelist.cpp", 0x11, 0);
@@ -1551,7 +1551,7 @@ char* D2CommonStormHashTableAStrc::IGNORELIST_DeleteStringTableNodeAndGetNext(D2
 }
 
 // 0x0060EDB0
-D2StormSlotList0060EDB0Strc::~D2StormSlotList0060EDB0Strc()
+inline D2StormSlotList0060EDB0Strc::~D2StormSlotList0060EDB0Strc()
 {
 }
 
@@ -1593,7 +1593,7 @@ void D2CommonStormHashTableBStrc::IGNORELIST_InternalClearMappingTable(int bWarn
 }
 
 // 0x0060EEF0
-D2CommonStormSlotListBStrc::~D2CommonStormSlotListBStrc()
+inline D2CommonStormSlotListBStrc::~D2CommonStormSlotListBStrc()
 {
     UnlinkAll();
 }
@@ -1680,7 +1680,7 @@ inline void D2CommonStringEntryNodeStrc::operator delete(void* pMemory)
 }
 
 // 0x0060F190
-D2CommonStormSlotListCStrc::~D2CommonStormSlotListCStrc()
+inline D2CommonStormSlotListCStrc::~D2CommonStormSlotListCStrc()
 {
 }
 
@@ -1948,7 +1948,7 @@ void __fastcall BNNEWS_CopyNewsItem(D2Storm408ElemStrc* pDst, const D2Storm408El
 
 
 // 0x0060F930
-D2CommonStormSlotArrayAViewStrc::~D2CommonStormSlotArrayAViewStrc()
+inline D2CommonStormSlotArrayAViewStrc::~D2CommonStormSlotArrayAViewStrc()
 {
 }
 
@@ -2151,7 +2151,7 @@ inline void D2CommonStormSlotArrayAStrc::operator delete(void* pMemory)
 }
 
 // 0x00610000
-void D2CommonStormSlotArrayAStrc::IGNORELIST_ClearStringSlotArray()
+inline void D2CommonStormSlotArrayAStrc::IGNORELIST_ClearStringSlotArray()
 {
     this->~D2CommonStormSlotArrayAStrc();
     m_alloc = 0;
@@ -2176,7 +2176,7 @@ inline void D2CommonStormHashTableAStrc::operator delete(void* pMemory)
 }
 
 // 0x00610080
-D2CommonStormSlotGrowArrayBStrc::~D2CommonStormSlotGrowArrayBStrc()
+inline D2CommonStormSlotGrowArrayBStrc::~D2CommonStormSlotGrowArrayBStrc()
 {
 }
 
