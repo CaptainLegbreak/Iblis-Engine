@@ -100,7 +100,7 @@ extern const D2MonModeCallbackTableStrc gShadowMasterWarrior_Skill4_Callbacks; /
 
 
 
-void __fastcall FOG_FreeServerMemory(D2PoolSystemStrc* pMemPool, void* pMemory, const char* szFile, int nLine, int n0); // 0x0040B480
+int __fastcall FOG_FreePool(D2PoolSystemStrc* pMemPool, void* pFree, const char* szFile, int nLine, int n0); // 0x0040B480
 
 
 struct D2Field14Strc
@@ -214,7 +214,7 @@ D2BitBufferStrc* __fastcall QUESTS_GetPlayerQuestRecord(D2GameStrc* pGame, D2Uni
 void __fastcall ITEMS_DropTreasureClassById(D2GameStrc* pGame, D2UnitStrc* pMonster, D2UnitStrc* pPlayer, int nTCId, int nQuality, int nItemLevel, int bIgnoreNoDrop, D2UnitStrc** ppItems, int* pnItemsDropped, int nMaxItems); // 0x0055AFA0
 
 
-int __fastcall MONSTERUNIQUE_CheckMonTypeFlag(D2UnitStrc* pUnit, int nFlag); // 0x005A0180
+extern "C" int __fastcall MONSTERUNIQUE_CheckMonTypeFlag(D2UnitStrc* pUnit, unsigned short wMask); // 0x005A0180
 
 int __fastcall MONSTERUNIQUE_GetSuperUniqueBossHcIdx(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x005A03A0
 
@@ -554,7 +554,7 @@ D2MonsterModeDataStrc* __fastcall MONSTERMODE_AllocParams(D2GameStrc* pGame)
 // 0x005A64D0
 void __fastcall D2GAME_MONSTERMODE_FreeParams(D2GameStrc* pGame, D2AiParamStrc* pAiParam)
 {
-    FOG_FreeServerMemory(pGame->pMemoryPool, pAiParam, ".\\MONSTER\\MonsterMode.cpp", 327, 0);
+    FOG_FreePool(pGame->pMemoryPool, pAiParam, ".\\MONSTER\\MonsterMode.cpp", 327, 0);
 }
 
 // 0x005A64F0
@@ -884,7 +884,7 @@ void __stdcall MONSTERMODE_FireMissileVolley(D2GameStrc* pGame, D2UnitStrc* pUni
 
         int nOffsetX = 5;
         int nOffsetY = 5;
-        PATH_SetTargetUnit(pPath, 0);
+        PATH_SetPathTarget(pPath, 0);
 
         D2SeedStrc tSeed;
         SEED_InitSeed(&tSeed);
@@ -907,7 +907,7 @@ void __stdcall MONSTERMODE_FireMissileVolley(D2GameStrc* pGame, D2UnitStrc* pUni
             SKILLS_CreateMissileAtOffset(pGame, nMissileId, pUnit, 0, 1, 0, 0, 0, 0, 0);
         }
 
-        PATH_SetTargetUnit(pPath, pTarget);
+        PATH_SetPathTarget(pPath, pTarget);
     }
 }
 
@@ -1183,7 +1183,7 @@ int __stdcall D2GAME_ModeChange(D2GameStrc* pGame, D2ModeChangeStrc* pModeChange
     {
         if (pModeChange->pTargetUnit)
         {
-            PATH_SetTargetUnit(pPath, pModeChange->pTargetUnit);
+            PATH_SetPathTarget(pPath, pModeChange->pTargetUnit);
         }
         else
         {
@@ -1787,11 +1787,11 @@ int __fastcall MONSTERMODE_StartKnockback(D2GameStrc* pGame, D2ModeChangeStrc* p
 
         if (nBaseId != MONSTER_SANDLEAPER1)
         {
-            D2COMMON_10190_PATH_SetDistance(pPath, 5);
+            PATH_SetDist(pPath, 5);
         }
         else
         {
-            D2COMMON_10190_PATH_SetDistance(pPath, 10);
+            PATH_SetDist(pPath, 10);
         }
         D2Common_10142(pPath, pUnit, 0);
         SUNIT_SetCombatMode(pGame, pUnit, 13);
@@ -2318,27 +2318,27 @@ unsigned char gbModeReset[16] = { 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1
 void __fastcall SKILLS_EventCallback_ActiveState(D2GameStrc*, D2UnitStrc*, int, int); // 0x0056D790
 void __fastcall SKILLS_EventCallback_PeriodicSkillAura(D2GameStrc*, D2UnitStrc*, int, int); // 0x0056FCB0
 void __fastcall SKILLS_EventCallback_ItemAura(D2GameStrc*, D2UnitStrc*, int, int); // 0x0056FE40
-extern "C" void __cdecl sub_005A7EF0(); // 0x005A7EF0
+void __fastcall MONSTERMODE_EventUpdateStatListExpirations(D2GameStrc* pGame, D2UnitStrc* pUnit, int nEventCustomId, int nEventCustomParam); // 0x005A7EF0
 void __fastcall AITHINK_ExecuteMonsterAiTick(D2GameStrc*, D2UnitStrc*, int, int); // 0x005B1740
-extern "C" void __cdecl sub_005A6DE0(); // 0x005A6DE0
-extern "C" void __cdecl sub_005A72B0(); // 0x005A72B0
-extern "C" void __cdecl sub_005A7350(); // 0x005A7350
-extern "C" void __cdecl sub_005A7490(); // 0x005A7490
-extern "C" void __cdecl sub_005A74A0(); // 0x005A74A0
-extern "C" void __cdecl sub_005A74E0(); // 0x005A74E0
-extern "C" void __cdecl sub_005A7520(); // 0x005A7520
-extern "C" void __cdecl sub_005A7550(); // 0x005A7550
-extern "C" void __cdecl sub_005A7580(); // 0x005A7580
-extern "C" void __cdecl sub_005A77C0(); // 0x005A77C0
-extern "C" void __cdecl sub_005A7870(); // 0x005A7870
-extern "C" void __cdecl sub_005A8030(); // 0x005A8030
-extern "C" void __cdecl sub_005A8330(); // 0x005A8330
-extern "C" void __cdecl sub_005A83E0(); // 0x005A83E0
-extern "C" void __cdecl sub_005A8490(); // 0x005A8490
-extern "C" void __cdecl sub_005A84F0(); // 0x005A84F0
-extern "C" void __cdecl sub_005A8520(); // 0x005A8520
-extern "C" void __cdecl sub_005A8630(); // 0x005A8630
-extern "C" void __cdecl sub_005A8670(); // 0x005A8670
+int __fastcall D2GAME_RemoveModeChangeEventCallback(D2GameStrc* pGame, D2UnitStrc* pMonster); // 0x005A6DE0
+void __fastcall MONSTERMODE_EndDeath(D2GameStrc* pGame, D2UnitStrc* pAttacker); // 0x005A72B0
+int __fastcall MONSTERMODE_UpdateDeath(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x005A7350
+int __fastcall MONSTERMODE_StartSkill3(D2GameStrc* pGame, D2ModeChangeStrc* pModeChange); // 0x005A7490
+int __fastcall MONSTERMODE_UpdateSkill3(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x005A74A0
+int __fastcall MONSTERMODE_StartSkill4(D2GameStrc* pGame, D2ModeChangeStrc* pModeChange); // 0x005A74E0
+int __fastcall MONSTERMODE_StartWalk(D2GameStrc* pGame, D2ModeChangeStrc* pModeChange); // 0x005A7520
+int __fastcall MONSTERMODE_StartRun(D2GameStrc* pGame, D2ModeChangeStrc* pModeChange); // 0x005A7550
+int __fastcall MONSTERMODE_StartGetHit(D2GameStrc* pGame, D2ModeChangeStrc* pModeChange); // 0x005A7580
+int __fastcall MONSTERMODE_StartBlock(D2GameStrc* pGame, D2ModeChangeStrc* pModeChange); // 0x005A77C0
+int __fastcall MONSTERMODE_StartSequence(D2GameStrc* pGame, D2ModeChangeStrc* pModeChange); // 0x005A7870
+void __fastcall MONSTERMODE_HandleEndAnimation(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x005A8030
+void __fastcall MONSTERMODE_EndTrappedSoulAttack(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x005A8330
+void __fastcall MONSTERMODE_EndTrappedSoulSkill(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x005A83E0
+int __fastcall MONSTERMODE_UpdateWalk(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x005A8490
+int __fastcall MONSTERMODE_UpdateRun(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x005A84F0
+void __fastcall MONSTERMODE_EndKnockback(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x005A8520
+int __fastcall MONSTERMODE_UpdateKnockback(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x005A8630
+int __fastcall MONSTERMODE_UpdateSequence(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x005A8670
 void __fastcall MONSTERUNIQUE_EventExecuteUModCallbacks(D2GameStrc*, D2UnitStrc*, int, int); // 0x005A4370
 
 #pragma pack(push, 1)
@@ -2366,7 +2366,7 @@ struct d2data_0073C578_t
 extern "C" struct d2data_0073C578_t gData_0073C578; // 0x0073C578
 extern "C" const D2MonModeInfoTableStrc gData_006E23D0[16]; // 0x006E23D0
 
-extern MonEventFunc const gpMonsterEventFunctions[16] = { (MonEventFunc)&MONSTERMODE_EventModeChange, (MonEventFunc)&MONSTERMODE_EventEndAnimation, (MonEventFunc)&AITHINK_ExecuteMonsterAiTick, (MonEventFunc)&MONSTERMODE_ApplyStatRegen, 0, (MonEventFunc)&SKILLS_EventCallback_ActiveState, (MonEventFunc)&MONSTERMODE_EventFreeHoverText, (MonEventFunc)&MONSTERUNIQUE_EventExecuteUModCallbacks, (MonEventFunc)&SKILLS_EventCallback_PeriodicSkillAura, (MonEventFunc)&SKILLS_EventCallback_ItemAura, (MonEventFunc)&MONSTERMODE_EventClearTargetOverride, 0, (MonEventFunc)&sub_005A7EF0 }; // 0x006E2490
+extern MonEventFunc const gpMonsterEventFunctions[16] = { (MonEventFunc)&MONSTERMODE_EventModeChange, (MonEventFunc)&MONSTERMODE_EventEndAnimation, (MonEventFunc)&AITHINK_ExecuteMonsterAiTick, (MonEventFunc)&MONSTERMODE_ApplyStatRegen, 0, (MonEventFunc)&SKILLS_EventCallback_ActiveState, (MonEventFunc)&MONSTERMODE_EventFreeHoverText, (MonEventFunc)&MONSTERUNIQUE_EventExecuteUModCallbacks, (MonEventFunc)&SKILLS_EventCallback_PeriodicSkillAura, (MonEventFunc)&SKILLS_EventCallback_ItemAura, (MonEventFunc)&MONSTERMODE_EventClearTargetOverride, 0, (MonEventFunc)&MONSTERMODE_EventUpdateStatListExpirations }; // 0x006E2490
 
 extern "C" struct d2data_0073C578_t gData_0073C578 = {
     (const void*)"English",
@@ -2407,33 +2407,33 @@ extern "C" struct d2data_0073C578_t gData_0073C578 = {
 }; // 0x0073C578
 
 extern const D2MonModeCallbackTableStrc gMonModeCallbacks[16] = {
-    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartDeath, (MonModeUnitFunc)(unsigned int)&sub_005A7350, (MonModeUnitFunc)(unsigned int)&sub_005A72B0, 1 },
-    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartNeutral, (MonModeUnitFunc)(unsigned int)&sub_005A6DE0 },
-    { (MonModeStartFunc)(unsigned int)&sub_005A7520, (MonModeUnitFunc)(unsigned int)&sub_005A8490, 0, 1 },
-    { (MonModeStartFunc)(unsigned int)&sub_005A7580, (MonModeUnitFunc)(unsigned int)&sub_005A6DE0, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 },
-    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 },
-    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 },
-    { (MonModeStartFunc)(unsigned int)&sub_005A77C0, (MonModeUnitFunc)(unsigned int)&sub_005A6DE0, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 },
-    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 },
-    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 },
-    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 },
-    { (MonModeStartFunc)(unsigned int)&sub_005A7490, (MonModeUnitFunc)(unsigned int)&sub_005A74A0, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_EndSkill3 },
-    { (MonModeStartFunc)(unsigned int)&sub_005A74E0, (MonModeUnitFunc)(unsigned int)&sub_005A6DE0 },
-    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartDead, (MonModeUnitFunc)(unsigned int)&sub_005A6DE0 },
-    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartKnockback, (MonModeUnitFunc)(unsigned int)&sub_005A8630, (MonModeUnitFunc)(unsigned int)&sub_005A8520, 1 },
-    { (MonModeStartFunc)(unsigned int)&sub_005A7870, (MonModeUnitFunc)(unsigned int)&sub_005A8670, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 },
-    { (MonModeStartFunc)(unsigned int)&sub_005A7550, (MonModeUnitFunc)(unsigned int)&sub_005A84F0, 0, 1 }
+    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartDeath, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateDeath, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_EndDeath, 1 },
+    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartNeutral, (MonModeUnitFunc)(unsigned int)&D2GAME_RemoveModeChangeEventCallback },
+    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartWalk, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateWalk, 0, 1 },
+    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartGetHit, (MonModeUnitFunc)(unsigned int)&D2GAME_RemoveModeChangeEventCallback, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_HandleEndAnimation, 1 },
+    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_HandleEndAnimation, 1 },
+    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_HandleEndAnimation, 1 },
+    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartBlock, (MonModeUnitFunc)(unsigned int)&D2GAME_RemoveModeChangeEventCallback, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_HandleEndAnimation, 1 },
+    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_HandleEndAnimation, 1 },
+    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_HandleEndAnimation, 1 },
+    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_HandleEndAnimation, 1 },
+    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartSkill3, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateSkill3, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_EndSkill3 },
+    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartSkill4, (MonModeUnitFunc)(unsigned int)&D2GAME_RemoveModeChangeEventCallback },
+    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartDead, (MonModeUnitFunc)(unsigned int)&D2GAME_RemoveModeChangeEventCallback },
+    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartKnockback, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateKnockback, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_EndKnockback, 1 },
+    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartSequence, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateSequence, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_HandleEndAnimation, 1 },
+    { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartRun, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateRun, 0, 1 }
 }; // 0x006E2260
 
-extern const D2MonModeCallbackTableStrc gDiablo_Skill4_Callbacks = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 }; // 0x006E2360
+extern const D2MonModeCallbackTableStrc gDiablo_Skill4_Callbacks = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_HandleEndAnimation, 1 }; // 0x006E2360
 
-extern const D2MonModeCallbackTableStrc gDiablo_Skill3_Callbacks = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 }; // 0x006E2370
+extern const D2MonModeCallbackTableStrc gDiablo_Skill3_Callbacks = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_HandleEndAnimation, 1 }; // 0x006E2370
 
-extern const D2MonModeCallbackTableStrc gTrappedSoul_Attack_Callbacks = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A8330, 1 }; // 0x006E2380
+extern const D2MonModeCallbackTableStrc gTrappedSoul_Attack_Callbacks = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_EndTrappedSoulAttack, 1 }; // 0x006E2380
 
-extern const D2MonModeCallbackTableStrc gTrappedSoul_Skill_Callbacks = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A83E0, 1 }; // 0x006E2390
+extern const D2MonModeCallbackTableStrc gTrappedSoul_Skill_Callbacks = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_EndTrappedSoulSkill, 1 }; // 0x006E2390
 
-extern const D2MonModeCallbackTableStrc gShadowMasterWarrior_Skill4_Callbacks = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&sub_005A8030, 1 }; // 0x006E23A0
+extern const D2MonModeCallbackTableStrc gShadowMasterWarrior_Skill4_Callbacks = { (MonModeStartFunc)(unsigned int)&MONSTERMODE_StartAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_UpdateAttackOrSkill, (MonModeUnitFunc)(unsigned int)&MONSTERMODE_HandleEndAnimation, 1 }; // 0x006E23A0
 
 extern "C" const D2MonModeInfoTableStrc gData_006E23D0[16] = {
     { 0, 1 },

@@ -162,7 +162,7 @@ int __stdcall STATLIST_GetMaxLifeFromUnit(D2UnitStrc* pUnit); // 0x00625D10
 
 void __stdcall UNITS_SetOverlay(D2UnitStrc* pUnit, int nOverlay, int nUnused); // 0x00621E40
 
-int __fastcall MONSTERUNIQUE_CheckMonTypeFlag(D2UnitStrc* pUnit, int nFlag); // 0x005A0180
+extern "C" int __fastcall MONSTERUNIQUE_CheckMonTypeFlag(D2UnitStrc* pUnit, unsigned short wMask); // 0x005A0180
 
 int __stdcall MONSTERS_IsBoss(D2MonStatsTxt* pMonStatsTxtRecord, D2UnitStrc* pMonster); // 0x0063E9F0
 
@@ -196,7 +196,7 @@ int __stdcall DUNGEON_IsRoomInTown(D2ActiveRoomStrc* pRoom); // 0x0061AB00
 int __stdcall STATLIST_GetStatValue(D2StatListStrc* pStatList, int nStatId, unsigned short nLayer); // 0x00625D00
 
 
-extern "C" int __fastcall sub_005A0180(D2UnitStrc* pUnit, unsigned short wMask); // 0x005A0180
+extern "C" int __fastcall MONSTERUNIQUE_CheckMonTypeFlag(D2UnitStrc* pUnit, unsigned short wMask); // 0x005A0180
 
 
 int __fastcall MONSTER_GetHpBonus(int nPlayerCount); // 0x005738F0
@@ -1372,7 +1372,7 @@ int __fastcall SKILLITEM_EventFunc15_OpenWounds(D2GameStrc* pGame, int nEvent, D
             nHpRegen /= 2;
         }
     }
-    else if (pUnit->dwUnitType == UNIT_MONSTER && sub_005A0180(pUnit, 0x0C))
+    else if (pUnit->dwUnitType == UNIT_MONSTER && MONSTERUNIQUE_CheckMonTypeFlag(pUnit, 0x0C))
     {
         nHpRegen /= 2;
     }
@@ -1422,7 +1422,7 @@ int __fastcall SKILLITEM_EventFunc16_CrushingBlow(D2GameStrc* pGame, int nEvent,
         }
         else
         {
-            if (MONSTERS_IsBoss(0, pUnit) || sub_005A0180(pUnit, 2))
+            if (MONSTERS_IsBoss(0, pUnit) || MONSTERUNIQUE_CheckMonTypeFlag(pUnit, 2))
             {
                 nDivisor = 8;
             }
@@ -2302,9 +2302,9 @@ int __fastcall MONSTERSPAWN_CanSpawnAtSpawnerExit(int nMonsterId, D2ActiveRoomSt
 
 extern "C" void __cdecl SKILLITEM_pSpell08_ExperienceElixir(); // 0x005BF060
 extern "C" void __cdecl SKILLITEM_pSpell09_AntidoteThawingPotion(); // 0x005BEF90
-extern "C" void __cdecl sub_005BE3F0(); // 0x005BE3F0
-extern "C" void __cdecl sub_005BE7B0(); // 0x005BE7B0
-extern "C" void __cdecl sub_005BEAC0(); // 0x005BEAC0
+int __fastcall SKILLITEM_pSpell03_Potion(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem, int pTarget, int nX, int nY, int nSkillId); // 0x005BE3F0
+int __fastcall SKILLITEM_pSpell04_ApplyPotionStats(D2GameStrc* game,D2UnitStrc* unit,D2UnitStrc* item,D2UnitStrc* target,int x,int y,int skillId); // 0x005BE7B0
+int __fastcall SKILLITEM_pSpell05_RejuvPotion(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem, D2UnitStrc* pTarget, int nX, int nY, int nSkillId); // 0x005BEAC0
 
 extern int gnPSpellTableCount = 31; // 0x0074178C
 
@@ -2312,9 +2312,9 @@ extern D2pSpellTblStrc gaPSpellTable[31] = {
     { 0 },
     { (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, D2UnitStrc *, int, int, int))&SKILLITEM_pSpell01_Initializer, (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, D2UnitStrc *, int, int, int))&SKILLITEM_pSpell01_IdentifyItem },
     { 0, (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, D2UnitStrc *, int, int, int))&SKILLITEM_pSpell02_CastPortal },
-    { 0, (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, D2UnitStrc *, int, int, int))&sub_005BE3F0 },
-    { 0, (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, D2UnitStrc *, int, int, int))&sub_005BE7B0 },
-    { 0, (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, D2UnitStrc *, int, int, int))&sub_005BEAC0 },
+    { 0, (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, D2UnitStrc *, int, int, int))&SKILLITEM_pSpell03_Potion },
+    { 0, (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, D2UnitStrc *, int, int, int))&SKILLITEM_pSpell04_ApplyPotionStats },
+    { 0, (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, D2UnitStrc *, int, int, int))&SKILLITEM_pSpell05_RejuvPotion },
     { 0, (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, D2UnitStrc *, int, int, int))&SKILLITEM_pSpell09_AntidoteThawingPotion },
     { 0, (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, D2UnitStrc *, int, int, int))&SKILLITEM_pSpell07_OpenCube },
     { 0, (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, D2UnitStrc *, int, int, int))&SKILLITEM_pSpell08_ExperienceElixir },
