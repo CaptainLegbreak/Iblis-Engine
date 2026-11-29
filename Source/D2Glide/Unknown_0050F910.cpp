@@ -52,7 +52,6 @@ extern int gnRenderHeight; // 0x007C913C
 extern "C" __declspec(noreturn) void __cdecl exit(int nCode);
 extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize);
 
-D2GrTexInfoStrc gtGlideTileTexInfo = { 5, 5, 0, 5 }; // 0x0072F6A8
 
 unsigned int gnGlideBinkX; // 0x00880C08
 

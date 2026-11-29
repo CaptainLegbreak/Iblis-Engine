@@ -307,7 +307,7 @@ int __fastcall ITEMS_ResolveItemCalcKeyword(char* szText, int* a2, int a3, int n
     {
         if (sgtDataTables.pItemStatCostLinker)
         {
-            nRow = FOG_GetRowFromTxt(sgtDataTables.pItemStatCostLinker, szText, 0);
+            nRow = FOG_GetLinkIndex(sgtDataTables.pItemStatCostLinker, szText, 0);
             if (nRow >= 0)
             {
                 *a2 = 1;
@@ -706,7 +706,7 @@ void __fastcall DATATBLS_ItemParamLinker(char* pSrc, void* pRecord, int nOffset,
 
             if (sgtDataTables.pSkillsLinker)
             {
-                nRow = FOG_GetRowFromTxt(sgtDataTables.pSkillsLinker, pSrc, 0);
+                nRow = FOG_GetLinkIndex(sgtDataTables.pSkillsLinker, pSrc, 0);
                 if (nRow >= 0)
                 {
                     *pValue = nRow;
@@ -716,7 +716,7 @@ void __fastcall DATATBLS_ItemParamLinker(char* pSrc, void* pRecord, int nOffset,
 
             if (sgtDataTables.pMonTypeLinker)
             {
-                nRow = FOG_GetRowFromTxt(sgtDataTables.pMonTypeLinker, pSrc, 0);
+                nRow = FOG_GetLinkIndex(sgtDataTables.pMonTypeLinker, pSrc, 0);
                 if (nRow >= 0)
                 {
                     *pValue = nRow;
@@ -724,7 +724,7 @@ void __fastcall DATATBLS_ItemParamLinker(char* pSrc, void* pRecord, int nOffset,
                 }
             }
 
-            if (!sgtDataTables.pStatesLinker || (nRow = FOG_GetRowFromTxt(sgtDataTables.pStatesLinker, pSrc, 0)) < 0)
+            if (!sgtDataTables.pStatesLinker || (nRow = FOG_GetLinkIndex(sgtDataTables.pStatesLinker, pSrc, 0)) < 0)
             {
                 *pValue = 0;
                 return;

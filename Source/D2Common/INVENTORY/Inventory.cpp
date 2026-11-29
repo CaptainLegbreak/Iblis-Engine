@@ -1824,10 +1824,10 @@ D2UnitStrc* __stdcall INVENTORY_GetLeftHandWeapon(D2InventoryStrc* pInventory)
     if (pInventory->dwLeftItemGUID == -1)
         return 0;
     D2UnitStrc* pItem = GetBodyItemSigInl(pInventory, BODYLOC_LARM);
-    if (pItem && sub_00629BB0_CheckItemType(pItem, 45) && (!pItem ? -1 : pItem->dwUnitId) == pInventory->dwLeftItemGUID)
+    if (pItem && ITEMSIsA(pItem, 45) && (!pItem ? -1 : pItem->dwUnitId) == pInventory->dwLeftItemGUID)
         return pItem;
     pItem = GetBodyItemSigInl(pInventory, BODYLOC_RARM);
-    if (pItem && sub_00629BB0_CheckItemType(pItem, 45) && (!pItem ? -1 : pItem->dwUnitId) == pInventory->dwLeftItemGUID)
+    if (pItem && ITEMSIsA(pItem, 45) && (!pItem ? -1 : pItem->dwUnitId) == pInventory->dwLeftItemGUID)
         return pItem;
     return 0;
 }
@@ -1865,7 +1865,7 @@ D2UnitStrc* __stdcall INVENTORY_GetSecondaryWeapon(D2InventoryStrc* pInventory)
     if (pItem)
     {
         pLeftItem = pItem;
-        if (!sub_00629BB0_CheckItemType(pItem, 45))
+        if (!ITEMSIsA(pItem, 45))
             pLeftItem = 0;
     }
     else
@@ -1874,7 +1874,7 @@ D2UnitStrc* __stdcall INVENTORY_GetSecondaryWeapon(D2InventoryStrc* pInventory)
     }
 
     D2UnitStrc* pRightItem = GetBodyItem(pInventory, BODYLOC_RARM);
-    if (!pRightItem || !sub_00629BB0_CheckItemType(pRightItem, 45))
+    if (!pRightItem || !ITEMSIsA(pRightItem, 45))
         pRightItem = 0;
 
     if (pLeftItem && (!pLeftItem ? -1 : pLeftItem->dwUnitId) == pInventory->dwLeftItemGUID)
