@@ -998,7 +998,7 @@ int __fastcall INV_GetCenteredX(unsigned short nString, int nX)
 }
 
 // 0x00495410
-void __cdecl sub_00495410_DrawHelpText()
+void __cdecl HIREABLES_DrawHelpText()
 {
     unsigned short wszLine1Buf[100];
     Unicode* wszLine1 = (Unicode*)wszLine1Buf;
@@ -1102,7 +1102,7 @@ void __cdecl sub_00495410_DrawHelpText()
 }
 
 // 0x00495DC0
-void __cdecl sub_00495DC0_DrawHelpText()
+void __cdecl HIREABLES_DrawHelpText2()
 {
     unsigned short wszLine1Buf[100];
     Unicode* wszLine1 = (Unicode*)wszLine1Buf;
@@ -1215,7 +1215,7 @@ void __cdecl INV_DrawHelpScreen()
         VIEW_DrawHelpPanelCel();
         ROSTERPETS_DrawHelpColumn();
         VIEW_DrawHelpLinesHighRes();
-        sub_00495410_DrawHelpText();
+        HIREABLES_DrawHelpText();
     }
     else
     {
@@ -1223,7 +1223,7 @@ void __cdecl INV_DrawHelpScreen()
         VIEW_DrawHelpPanelCel();
         ROSTERPETS_DrawHelpColumn();
         VIEW_DrawHelpLinesLowRes();
-        sub_00495DC0_DrawHelpText();
+        HIREABLES_DrawHelpText2();
     }
 }
 

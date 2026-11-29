@@ -32,10 +32,10 @@ static inline void __stdcall TEXT_UnregisterKeyConfigHandlers(int bReset)
     }
 }
 
-static void sub_004A6260_UpdateKeyState(int nCommand);
+static void TEXT_UpdateKeyState(int nCommand);
 
 // 0x004A6260
-static void sub_004A6260_UpdateKeyState(int nCommand)
+static void TEXT_UpdateKeyState(int nCommand)
 {
     int nKey = 0;
     if (CMDTBL_QueryKey(gpListEntries[gnKeyConfigSelected].nId, gnKeyConfigColumn, nCommand, &nKey))
@@ -58,7 +58,7 @@ void __stdcall TEXT_WheelCaptureMsg(SMSGHANDLER_PARAMS* pMsg)
         return;
     }
 
-    sub_004A6260_UpdateKeyState(0x100);
+    TEXT_UpdateKeyState(0x100);
     pMsg->bReturn = 1;
     pMsg->lResult = 0;
     SMsgBreakHandlerChain(pMsg);
@@ -76,10 +76,10 @@ void __stdcall TEXT_ButtonCaptureMsg(SMSGHANDLER_PARAMS* pMsg)
     switch (pMsg->wParamHigh)
     {
     case 1:
-        sub_004A6260_UpdateKeyState(0x101);
+        TEXT_UpdateKeyState(0x101);
         break;
     case 2:
-        sub_004A6260_UpdateKeyState(0x102);
+        TEXT_UpdateKeyState(0x102);
         break;
     }
 
@@ -89,7 +89,7 @@ void __stdcall TEXT_ButtonCaptureMsg(SMSGHANDLER_PARAMS* pMsg)
 }
 
 // 0x004A63B0
-void __stdcall sub_004A63B0_WheelMsgHandler(SMSGHANDLER_PARAMS* pMsg)
+void __stdcall TEXT_WheelMsgHandler(SMSGHANDLER_PARAMS* pMsg)
 {
     if (GAME_IsExitPending())
     {

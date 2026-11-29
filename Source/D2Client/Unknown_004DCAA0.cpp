@@ -6,17 +6,7 @@
 #include "D2MultiTypes.h"
 #include "D2SoundApi.h"
 
-struct D2TimedHintStrc
-{
-    int bActive;
-    int nSoundId;
-    unsigned int nEndTickA;
-    int bActive2;
-    int nArgE;
-    unsigned int nEndTickF;
-    int nArgG;
-    unsigned int nEndTickC;
-};
+#include "D2ClientTimedHint.h"
 
 unsigned int gdwLevelEnterTick;                                                                             // 0x007C89D0
 unsigned int gdwSongStartTick;                                                                             // 0x007C89D4
@@ -40,7 +30,7 @@ extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize); // 
 extern "C" int gnGlobal_007C89E4; // 0x007C89E4
 
 // 0x004DCAA0
-void __fastcall sub_004DCAA0_UpdateLevelSong(unsigned int dwTick)
+void __fastcall SOUNDHDR_UpdateLevelSong(unsigned int dwTick)
 {
     int nLevelId = UNITMODE_GetPlayerLevelId();
     if (!nLevelId)
@@ -207,7 +197,7 @@ void __fastcall ITEM_ShowTimedHint(int nSoundId, int nDelayA, int nDelayC, unsig
 }
 
 // 0x004DCE10
-void __fastcall sub_004DCE10_UpdateTimedHint(int nDelay, int nArg)
+void __fastcall SOUNDHDR_UpdateTimedHint(int nDelay, int nArg)
 {
     if (gtTimedHint.bActive)
     {

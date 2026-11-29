@@ -118,7 +118,7 @@ static inline void win2UnicodeInline(Unicode* pDst, const char* szSrc, int nMaxL
 }
 
 // 0x005272B0
-void __fastcall sub_005272B0_FormatText(Unicode* pDst, const Unicode* pOwner, const Unicode* pItem, int nMaxLength, int nLanguage)
+void __fastcall UNICODE_FormatText(Unicode* pDst, const Unicode* pOwner, const Unicode* pItem, int nMaxLength, int nLanguage)
 {
     const int nOwnerLength = UNICODE_StrLen(pOwner);
     const int nItemLength = UNICODE_StrLen(pItem);
