@@ -36,10 +36,22 @@ D2DrlgActStrc* __stdcall DUNGEON_AllocAct(unsigned char nAct, unsigned int nInit
 void __stdcall DUNGEON_FreeAct(D2DrlgActStrc* ptAct);
 D2DrlgLevelStrc* __stdcall DRLG_GetLevel(D2DrlgStrc* pDrlg, int nLevelId);
 void __stdcall DRLG_InitLevel(D2DrlgLevelStrc* pLevel);
+// Storm's big numbers, declared as the eax case calls them (the engine's own declarations name D2StormBigStrc).
+struct D2StormBigStrc;
+void __stdcall SBigNew(D2StormBigStrc** ppBig);
+void __stdcall SBigDel(D2StormBigStrc* pBig);
+void __stdcall SBigFromUnsigned(D2StormBigStrc* pBig, unsigned int nValue);
+void __stdcall SBigToUnsigned(D2StormBigStrc* pBig, unsigned int* pnResult);
+void __stdcall SBigAdd(D2StormBigStrc* pResult, D2StormBigStrc* pA, D2StormBigStrc* pB);
+void __stdcall SBigSub(D2StormBigStrc* pResult, D2StormBigStrc* pA, D2StormBigStrc* pB);
+void __stdcall SBigShl(D2StormBigStrc* pResult, D2StormBigStrc* pA, unsigned int nShift);
+void __stdcall SBigMod(D2StormBigStrc* pResult, D2StormBigStrc* pA, D2StormBigStrc* pB);
+void __stdcall SBigDiv(D2StormBigStrc* pResult, D2StormBigStrc* pA, D2StormBigStrc* pB);
+void __stdcall SBigFromBinary(D2StormBigStrc* pBig, const void* pData, unsigned int nSize);
 
 bool replay::Bind(Functions* f, int, char**)
 {
-#define REPLAY_BIND(name, va, type) f->name = &::name;
+#define REPLAY_BIND(name, va, type) f->name = (Type<type>)&::name;
     REPLAY_FUNCTIONS(REPLAY_BIND)
 #undef REPLAY_BIND
 #define REPLAY_GLOBAL_BIND(name, va, type) f->name = &::name;

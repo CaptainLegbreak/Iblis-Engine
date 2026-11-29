@@ -41,7 +41,17 @@ namespace replay
                                  int, void(__stdcall*)(void*), void(__stdcall*)(int, int, int, int)))         \
     X(DUNGEON_FreeAct, 0x0061AFD0, void(__stdcall*)(D2DrlgActStrc*))                                          \
     X(DRLG_GetLevel, 0x00642BB0, D2DrlgLevelStrc*(__stdcall*)(D2DrlgStrc*, int))                              \
-    X(DRLG_InitLevel, 0x006424A0, void(__stdcall*)(D2DrlgLevelStrc*))
+    X(DRLG_InitLevel, 0x006424A0, void(__stdcall*)(D2DrlgLevelStrc*))                                         \
+    X(SBigNew, 0x00423950, void(__stdcall*)(void**))                                                          \
+    X(SBigDel, 0x00424E40, void(__stdcall*)(void*))                                                           \
+    X(SBigFromUnsigned, 0x004238B0, void(__stdcall*)(void*, unsigned int))                                    \
+    X(SBigToUnsigned, 0x00421550, void(__stdcall*)(void*, unsigned int*))                                     \
+    X(SBigAdd, 0x00423790, void(__stdcall*)(void*, void*, void*))                                             \
+    X(SBigSub, 0x00423AC0, void(__stdcall*)(void*, void*, void*))                                             \
+    X(SBigShl, 0x00423A80, void(__stdcall*)(void*, void*, unsigned int))                                      \
+    X(SBigMod, 0x00424ED0, void(__stdcall*)(void*, void*, void*))                                             \
+    X(SBigDiv, 0x00424E70, void(__stdcall*)(void*, void*, void*))                                             \
+    X(SBigFromBinary, 0x00423850, void(__stdcall*)(void*, const void*, unsigned int))
 
 // The game's globals the cases read: their 1.14d addresses, for both runners.
 #define REPLAY_GLOBALS(X) X(sgtDataTables, 0x0096BC30, D2DataTablesStrc)
