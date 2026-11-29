@@ -2071,6 +2071,12 @@ int __fastcall UI_GetHoverRect(D2RectStrc* pRect)
     return pRect->nLeft != pRect->nRight;
 }
 
+// 0x00454970
+extern "C" int __cdecl INV_GetScreenHeightMinusPanel()
+{
+    return gnScreenHeight - 49;
+}
+
 // 0x00454980
 void __cdecl UI_RegisterKeyConfigHandlers()
 {
@@ -2673,7 +2679,7 @@ void __fastcall UI_ClearPanelHandlers(int nPanel)
 }
 
 // 0x00455F20
-int __fastcall UI_SetUIVar(unsigned int nUIVar, unsigned int nState, int nArg)
+inline int __fastcall UI_SetUIVar(unsigned int nUIVar, unsigned int nState, int nArg)
 {
     D2_ASSERT(nUIVar < 0x26, 0x13FB);
     D2_ASSERT(nState <= 2, 0x13FC);

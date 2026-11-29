@@ -652,7 +652,7 @@ int __fastcall GFXUTIL_GetGfxMotionFlag5(D2UnitStrc* pUnit)
 
 
 
-static int UNITS_GetClassIdInline(D2UnitStrc* pUnit)
+static inline int UNITS_GetClassIdInline(D2UnitStrc* pUnit)
 {
     if (!pUnit)
     {
@@ -1019,7 +1019,7 @@ inline D2SkillsTxt* DATATBLS_GetSkillsTxtRecordStd(int nSkillId)
     return 0;
 }
 
-static int UNITS_GetUnitXPosition(D2UnitStrc* pUnit)
+static inline int UNITS_GetUnitXPosition(D2UnitStrc* pUnit)
 {
     switch (pUnit->dwUnitType)
     {
@@ -1032,7 +1032,7 @@ static int UNITS_GetUnitXPosition(D2UnitStrc* pUnit)
     return pUnit->pDynamicPath ? PATH_GetXPosition(pUnit->pDynamicPath) : 0;
 }
 
-static int UNITS_GetUnitYPosition(D2UnitStrc* pUnit)
+static inline int UNITS_GetUnitYPosition(D2UnitStrc* pUnit)
 {
     switch (pUnit->dwUnitType)
     {
@@ -1298,25 +1298,6 @@ int __fastcall GFXUTIL_CltDoResetActionFrame2(D2UnitStrc* pUnit, int nSkillId, i
     return 1;
 }
 
-// 0x004E24D0
-int __fastcall GFXUTIL_CltDoMissileA(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
-{
-    D2SkillsTxt* pSkillsTxtRecord = DATATBLS_GetSkillsTxtRecord(nSkillId);
-    if (!pSkillsTxtRecord)
-    {
-        return 0;
-    }
-
-    const int nMissileId = pSkillsTxtRecord->wCltMissileA;
-    if (nMissileId >= 0 && nMissileId < sgptDataTables->nMissilesTxtRecordCount)
-    {
-        AUTOMAP_RequestAtTarget(pUnit, nMissileId, nSkillId, nSkillLevel);
-        return 1;
-    }
-
-    return 0;
-}
-
 // 0x004E3330
 int __fastcall GFXUTIL_CltDoTest(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
 {
@@ -1473,7 +1454,7 @@ extern "C" void* __fastcall GFXUTIL_identity(void* pointer)
     return pointer;
 }
 
-static D2OverlayTxt* DATATBLS_GetOverlayTxtRecordInline(int nOverlay)
+static inline D2OverlayTxt* DATATBLS_GetOverlayTxtRecordInline(int nOverlay)
 {
     if (nOverlay >= 0 && nOverlay < sgptDataTables->nOverlayTxtRecordCount)
     {
@@ -1854,7 +1835,7 @@ int __fastcall GFXUTIL_GetCompTransparency(D2UnitStrc* pUnit, int nComponent, in
 }
 
 // 0x004DBB50
-int __fastcall GFXUTIL_InitUnitCelContext(D2GfxDataStrc* pToken, D2UnitStrc* pUnit, int nArg34, int nArg40, int nArg0, int* pItemId, unsigned char nComponent, int nMode)
+inline int __fastcall GFXUTIL_InitUnitCelContext(D2GfxDataStrc* pToken, D2UnitStrc* pUnit, int nArg34, int nArg40, int nArg0, int* pItemId, unsigned char nComponent, int nMode)
 {
     pToken->nArg34 = nArg34;
     pToken->nDirection = nArg40;
@@ -1863,7 +1844,7 @@ int __fastcall GFXUTIL_InitUnitCelContext(D2GfxDataStrc* pToken, D2UnitStrc* pUn
     return GFXUTIL_ResolveUnitCelContext(pUnit, pToken, nMode, pItemId);
 }
 
-static int UNITS_GetUnitTypeInline(D2UnitStrc* pUnit)
+static inline int UNITS_GetUnitTypeInline(D2UnitStrc* pUnit)
 {
     if (!pUnit)
     {

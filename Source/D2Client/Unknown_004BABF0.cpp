@@ -126,12 +126,12 @@ int __stdcall sub_004F6480(D2GfxDataStrc* pContext, int nX, int nY, int nGamma, 
 extern D2ButtonStringStrc gaButtonStrings[]; // 0x007275A8
 
 // 0x004BABF0
-ButtonImplementation::~ButtonImplementation()
+inline ButtonImplementation::~ButtonImplementation()
 {
 }
 
 // 0x004BAC00
-int ButtonImplementation::HitTestButton(SMSGHANDLER_PARAMS* pMsg)
+inline int ButtonImplementation::HitTestButton(SMSGHANDLER_PARAMS* pMsg)
 {
     const int nMouseX = pMsg->nXpos;
     const int nMouseY = pMsg->nYpos;
@@ -465,7 +465,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void); // 
 struct D2CelFileStrc;
 
 // 0x004BABE0
-UIWidget::UIWidget()
+inline UIWidget::UIWidget()
 {
 }
 

@@ -50,7 +50,6 @@ set(IBLIS_D2CMP_SOURCES
 set(IBLIS_D2Client_SOURCES
     Source/D2Client/CORE/ARCHIVE.CPP
     Source/D2Client/CORE/WINMAIN.CPP
-    Source/D2Client/DRAW/dFloor.cpp
     Source/D2Client/DRAW/dLightMap.cpp
     Source/D2Client/DRAW/dWall.cpp
     Source/D2Client/ENGINE/Cursor.cpp
@@ -595,211 +594,8 @@ set(IBLIS_Storm_SOURCES
     Source/Storm/zlib/zutil.c
 )
 
-# /TP /Gy /O2 /Oy- /Ob2 /Gd /GS-
+# /TP /Gy /O2 /Oy- /Ob1 /Gd
 set_source_files_properties(
-    Source/D2Client/CORE/ARCHIVE.CPP
-    Source/D2Client/CORE/WINMAIN.CPP
-    Source/D2Client/DRAW/dFloor.cpp
-    Source/D2Client/DRAW/dLightMap.cpp
-    Source/D2Client/DRAW/dWall.cpp
-    Source/D2Client/ENGINE/Cursor.cpp
-    Source/D2Client/ENGINE/Gfx.cpp
-    Source/D2Client/ENGINE/Gfx_0046DB90.cpp
-    Source/D2Client/ENGINE/Gfx_0046F870.cpp
-    Source/D2Client/ENGINE/GfxUtil.cpp
-    Source/D2Client/ENGINE/Particle.cpp
-    Source/D2Client/GAME/Game_0044B7B0.cpp
-    Source/D2Client/GAME/Msg.cpp
-    Source/D2Client/GAME/PalShift.cpp
-    Source/D2Client/GAME/Record.cpp
-    Source/D2Client/GAME/Roster.cpp
-    Source/D2Client/GAME/RosterPets.cpp
-    Source/D2Client/GAME/SCmd.cpp
-    Source/D2Client/GAME/Select.cpp
-    Source/D2Client/GAME/View.cpp
-    Source/D2Client/GAME/Wall2.cpp
-    Source/D2Client/SKILLS/Skills.cpp
-    Source/D2Client/SKILLS/SkillsAma.cpp
-    Source/D2Client/SKILLS/SkillsBar.cpp
-    Source/D2Client/SKILLS/SkillsEMon.cpp
-    Source/D2Client/SKILLS/SkillsMon.cpp
-    Source/D2Client/SKILLS/SkillsNec.cpp
-    Source/D2Client/SKILLS/SkillsPal.cpp
-    Source/D2Client/Sound/SoundHdr.cpp
-    Source/D2Client/Sound/SoundInst.cpp
-    Source/D2Client/UI/automap.cpp
-    Source/D2Client/UI/chat.cpp
-    Source/D2Client/UI/CmdTbl.cpp
-    Source/D2Client/UI/dialog.cpp
-    Source/D2Client/UI/Hireables.cpp
-    Source/D2Client/UI/inv.cpp
-    Source/D2Client/UI/inv_0048BC10.cpp
-    Source/D2Client/UI/inv_0048DD90.cpp
-    Source/D2Client/UI/inv_00491D20.cpp
-    Source/D2Client/UI/npcmenu.cpp
-    Source/D2Client/UI/panel.cpp
-    Source/D2Client/UI/Party.cpp
-    Source/D2Client/UI/QuestLog.cpp
-    Source/D2Client/UI/showitems.cpp
-    Source/D2Client/UI/SkillDesc.cpp
-    Source/D2Client/UI/SkillDesc_004E1FF0.cpp
-    Source/D2Client/UI/SkillDesc_004F30A0.cpp
-    Source/D2Client/UI/spellsel.cpp
-    Source/D2Client/UI/text_0049C9C0.cpp
-    Source/D2Client/UI/text_0049D5A0.cpp
-    Source/D2Client/UI/text_004A10E0.cpp
-    Source/D2Client/UI/UseItem.cpp
-    Source/D2Client/UNIT/CUnit.cpp
-    Source/D2Client/UNIT/CUnitEvent.cpp
-    Source/D2Client/UNIT/Item.cpp
-    Source/D2Client/UNIT/Missile.cpp
-    Source/D2Client/UNIT/Monster.cpp
-    Source/D2Client/UNIT/MonUnique.cpp
-    Source/D2Client/UNIT/Object.cpp
-    Source/D2Client/UNIT/Player.cpp
-    Source/D2Client/UNIT/PlayerList.cpp
-    Source/D2Client/UNIT/PlrSkills.cpp
-    Source/D2Client/UNIT/UnitMode.cpp
-    Source/D2Client/UNIT/UnitSnd.cpp
-    Source/D2Client/Unknown_0044B400.cpp
-    Source/D2Client/Unknown_0044BA20.cpp
-    Source/D2Client/Unknown_00451E70.cpp
-    Source/D2Client/Unknown_0045AE90.cpp
-    Source/D2Client/Unknown_0045B5F0.cpp
-    Source/D2Client/Unknown_0045C370.cpp
-    Source/D2Client/Unknown_0045FB80.cpp
-    Source/D2Client/Unknown_00460420.cpp
-    Source/D2Client/Unknown_0046ACE0.cpp
-    Source/D2Client/Unknown_0046C570.cpp
-    Source/D2Client/Unknown_00472210.cpp
-    Source/D2Client/Unknown_00477620.cpp
-    Source/D2Client/Unknown_0047A980.cpp
-    Source/D2Client/Unknown_0047CC90.cpp
-    Source/D2Client/Unknown_00482C70.cpp
-    Source/D2Client/Unknown_0049AF60.cpp
-    Source/D2Client/Unknown_0049BB40.cpp
-    Source/D2Client/Unknown_004A43E0.cpp
-    Source/D2Client/Unknown_004A6260.cpp
-    Source/D2Client/Unknown_004A6460.cpp
-    Source/D2Client/Unknown_004A9BD0.cpp
-    Source/D2Client/Unknown_004AA9C0.cpp
-    Source/D2Client/Unknown_004B5810.cpp
-    Source/D2Client/Unknown_004B8720.cpp
-    Source/D2Client/Unknown_004B9200.cpp
-    Source/D2Client/Unknown_004BC1B0_004BE770.cpp
-    Source/D2Client/Unknown_004BC500.cpp
-    Source/D2Client/Unknown_004BDFD0.cpp
-    Source/D2Client/Unknown_004C9420.cpp
-    Source/D2Client/Unknown_004C9D50.cpp
-    Source/D2Client/Unknown_004D1300.cpp
-    Source/D2Client/Unknown_004D9FC0.cpp
-    Source/D2Client/Unknown_004DC7B0.cpp
-    Source/D2Client/Unknown_004DCAA0.cpp
-    Source/D2Client/Unknown_004DEDB0.cpp
-    Source/D2Client/Unknown_004DF1C0.cpp
-    Source/D2Client/Unknown_004DF4B0.cpp
-    Source/D2Client/Unknown_004DF6C0.cpp
-    Source/D2Client/Unknown_004DF770.cpp
-    Source/D2Client/Unknown_004E12D0.cpp
-    Source/D2Client/Unknown_004E1320.cpp
-    Source/D2Client/Unknown_004E40A0.cpp
-    Source/D2Client/Unknown_004E4670.cpp
-    Source/D2Client/Unknown_004F1430.cpp
-    Source/D2Client/Unknown_004F3FB0.cpp
-    Source/D2Client/Unknown_004F4170.cpp
-    Source/D2Client/Unknown_004F42E0.cpp
-    Source/D2Client/Unknown_004F4450.cpp
-    Source/D2Client/Unknown_004F4590.cpp
-    Source/D2Client/WARDEN/WardenClient.cpp
-    Source/D2DDraw/Src/ddCore.cpp
-    Source/D2DDraw/Src/ddDebugFont.cpp
-    Source/D2DDraw/Src/ddSmack.cpp
-    Source/D2DDraw/Unknown_00511DF0.cpp
-    Source/D2DDraw/Unknown_005125E0.cpp
-    Source/D2Gdi/Src/gdiCore.cpp
-    Source/D2Gdi/Src/gdiSmack.cpp
-    Source/D2Gdi/Unknown_006C8930.cpp
-    Source/D2Gdi/Unknown_006C8A50.cpp
-    Source/D2Gdi/Unknown_006C8A60.cpp
-    Source/D2Gdi/Unknown_006C8DA0.cpp
-    Source/D2Gfx/SRC/Window.cpp
-    Source/D2Glide/Src/glBlocks.cpp
-    Source/D2Glide/Src/glCore.cpp
-    Source/D2Glide/Src/glDebugFont.cpp
-    Source/D2Glide/Src/glFloorCache.cpp
-    Source/D2Glide/Src/glPerspective.cpp
-    Source/D2Glide/Src/glSmack.cpp
-    Source/D2Glide/Src/glSprite.cpp
-    Source/D2Glide/Src/glSubtileCache.cpp
-    Source/D2Glide/Src/glTextureCache.cpp
-    Source/D2Glide/Src/glVertex.cpp
-    Source/D2Glide/Unknown_0050BD30.cpp
-    Source/D2Glide/Unknown_0050F910.cpp
-    Source/D2Launch/Src/CharSel.cpp
-    Source/D2Launch/Src/CharSel_0042E600.cpp
-    Source/D2Launch/Src/CharSel_0042FFE0.cpp
-    Source/D2Launch/Src/MainMenus.cpp
-    Source/D2Launch/Unknown_0042E590.cpp
-    Source/D2Launch/Unknown_0042E5D0.cpp
-    Source/D2Launch/Unknown_004370B0.cpp
-    Source/D2Launch/Unknown_0043B7A0.cpp
-    Source/D2Launch/Unknown_0043C4F0.cpp
-    Source/D2MCPClient/Src/McpConnect.cpp
-    Source/D2MCPClient/Unknown_0044A170.cpp
-    Source/D2Multi/Src/ChatDlg.cpp
-    Source/D2Multi/Src/ComCallback.cpp
-    Source/D2Multi/Unknown_0043C8A0.cpp
-    Source/D2Multi/Unknown_0043CBE0.cpp
-    Source/D2Multi/Unknown_00444020.cpp
-    Source/D2Multi/Unknown_004450D0.cpp
-    Source/D2Multi/Unknown_004456D0.cpp
-    Source/D2Sound/Src/D2SoundFast.cpp
-    Source/D2Sound/Src/D2SoundSmp.cpp
-    Source/D2Sound/Src/D2SoundUtil.cpp
-    Source/D2Sound/Unknown_00513A20.cpp
-    Source/D2Sound/Unknown_00513BC0.cpp
-    Source/D2Sound/Unknown_00514B60.cpp
-    Source/D2Win/D2WinAnimImage.cpp
-    Source/D2Win/Src/D2Comp.cpp
-    Source/D2Win/Src/D2WinAccountList.cpp
-    Source/D2Win/Src/D2WinArchive.cpp
-    Source/D2Win/Src/D2WinButton.cpp
-    Source/D2Win/Src/D2WinEditBox.cpp
-    Source/D2Win/Src/D2WinFont.cpp
-    Source/D2Win/Src/D2WinImage.cpp
-    Source/D2Win/Src/D2WinList.cpp
-    Source/D2Win/Src/D2WinMain.cpp
-    Source/D2Win/Src/D2WinPalette.cpp
-    Source/D2Win/Src/D2WinPopup.cpp
-    Source/D2Win/Src/D2WinProgressBar.cpp
-    Source/D2Win/Src/D2WinScrollbar.cpp
-    Source/D2Win/Src/D2WinSmack.cpp
-    Source/D2Win/Src/D2WinTextBox.cpp
-    Source/D2Win/Src/D2WinTimer.cpp
-    Source/D2Win/Src/D2WRegister.cpp
-    Source/D2Win/Unknown_004F6F60.cpp
-    Source/D2Win/Unknown_004FDA80.cpp
-    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd;/GS-")
-
-# /TP /Gy /O2 /Oy- /Ob2 /Gd
-set_source_files_properties(
-    Source/Bnclient/Unknown_00520DC0.cpp
-    Source/Bnclient/Unknown_00523AF0.cpp
-    Source/Bnclient/Unknown_00524140.cpp
-    Source/Bnclient/Unknown_00524780.cpp
-    Source/Bnclient/Unknown_00527BE0.cpp
-    Source/Bnclient/Unknown_00528030.cpp
-    Source/Bnclient/Unknown_0052A240.cpp
-    Source/D2BNClient/BnDownload.cpp
-    Source/D2BNClient/BNetGW.cpp
-    Source/D2BNClient/BnMessQueue.cpp
-    Source/D2BNClient/BnSend.cpp
-    Source/D2BNClient/CACHE.CPP
-    Source/D2BNClient/grid.cpp
-    Source/D2BNClient/Unknown_00518B90.cpp
-    Source/D2BNClient/Unknown_00518C00.cpp
-    Source/D2BNClient/Unknown_0051A470.cpp
-    Source/D2BNClient/Unknown_00521BF0.cpp
     Source/D2Game/Ai/AiBaal.cpp
     Source/D2Game/Ai/AiGeneral.cpp
     Source/D2Game/Ai/AiTatics.cpp
@@ -816,9 +612,7 @@ set_source_files_properties(
     Source/D2Game/GAME/SCmd.cpp
     Source/D2Game/GAME/SCmd_0053E2C0.cpp
     Source/D2Game/GAME/Targets.cpp
-    Source/D2Game/GAME/Task_005645E0.cpp
     Source/D2Game/INVENTORY/InvMode.cpp
-    Source/D2Game/ITEMS/ItemMode.cpp
     Source/D2Game/ITEMS/Items.cpp
     Source/D2Game/ITEMS/Items_00558110.cpp
     Source/D2Game/ITEMS/ItemsMagic.cpp
@@ -917,25 +711,146 @@ set_source_files_properties(
     Source/D2Game/Unknown_005EFB80.cpp
     Source/D2Game/Unknown_005FD470.cpp
     Source/D2Game/Unknown_005FD850.cpp
-    Source/D2Hell/Unknown_00517623.cpp
-    Source/D2Hell/Unknown_005176D3.cpp
-    Source/D2Lang/StrTable/strtable.cpp
-    Source/D2Lang/Unicode/UNISYS.CPP
-    Source/D2Lang/Unknown_00526100.cpp
-    Source/D2Lang/Unknown_005262F0.cpp
-    Source/D2Lang/Unknown_00526490.cpp
-    Source/D2Lang/Unknown_00527090.cpp
-    Source/D2Lang/Unknown_00730538.cpp
-    Source/D2Net/SRC/Client.cpp
-    Source/D2Net/SRC/D2Net.cpp
-    Source/D2Net/SRC/Server.cpp
-    Source/D2Net/Unknown_0052B910.cpp
-    Source/D2Net/Unknown_0052B920.cpp
-    Source/D2Net/Unknown_0052BDA0.cpp
-    Source/Main/Main.cpp
-    Source/Main/Unknown_004053F0.cpp
-    Source/Main/Unknown_004059D0.cpp
-    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd")
+    Source/SRP/SHA.cpp
+    Source/SRP/SRP.cpp
+    Source/Storm/SOURCE/SBig_00423100.cpp
+    Source/Storm/SOURCE/SBig_004242C0.cpp
+    Source/Storm/SOURCE/SBig_00424B00.cpp
+    Source/Storm/SOURCE/SBig_00425350.cpp
+    Source/Storm/SOURCE/SBMP.CPP
+    Source/Storm/SOURCE/SCMD.CPP
+    Source/Storm/SOURCE/SERR.CPP
+    Source/Storm/SOURCE/SEVT.CPP
+    Source/Storm/SOURCE/SLOG.CPP
+    Source/Storm/SOURCE/SMEM.CPP
+    Source/Storm/SOURCE/SMSG.CPP
+    Source/Storm/SOURCE/SREG.CPP
+    Source/Storm/SOURCE/SSignature.cpp
+    Source/Storm/SOURCE/SSTR.CPP
+    Source/Storm/SOURCE/STORM.CPP
+    Source/Storm/SOURCE/SUNI.CPP
+    Source/Storm/Unknown_0041E9C0.cpp
+    Source/Storm/Unknown_0041EBC0.cpp
+    Source/Storm/Unknown_0041F6A0.cpp
+    Source/Storm/Unknown_00421EA0.cpp
+    Source/Storm/Unknown_006C9A68.cpp
+    Source/Storm/Unknown_006CACE0.cpp
+    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob1;/Gd")
+
+# /TP /Gy /O2 /Oy- /Ob1 /Gd /GS-
+set_source_files_properties(
+    Source/D2Client/CORE/ARCHIVE.CPP
+    Source/D2Client/CORE/WINMAIN.CPP
+    Source/D2Client/DRAW/dLightMap.cpp
+    Source/D2Client/DRAW/dWall.cpp
+    Source/D2Client/ENGINE/Cursor.cpp
+    Source/D2Client/ENGINE/Gfx.cpp
+    Source/D2Client/ENGINE/Gfx_0046DB90.cpp
+    Source/D2Client/ENGINE/Gfx_0046F870.cpp
+    Source/D2Client/ENGINE/GfxUtil.cpp
+    Source/D2Client/ENGINE/Particle.cpp
+    Source/D2Client/GAME/Game_0044B7B0.cpp
+    Source/D2Client/GAME/Msg.cpp
+    Source/D2Client/GAME/PalShift.cpp
+    Source/D2Client/GAME/Record.cpp
+    Source/D2Client/GAME/Roster.cpp
+    Source/D2Client/GAME/RosterPets.cpp
+    Source/D2Client/GAME/SCmd.cpp
+    Source/D2Client/GAME/Select.cpp
+    Source/D2Client/GAME/View.cpp
+    Source/D2Client/GAME/Wall2.cpp
+    Source/D2Client/SKILLS/Skills.cpp
+    Source/D2Client/SKILLS/SkillsAma.cpp
+    Source/D2Client/SKILLS/SkillsBar.cpp
+    Source/D2Client/SKILLS/SkillsEMon.cpp
+    Source/D2Client/SKILLS/SkillsMon.cpp
+    Source/D2Client/SKILLS/SkillsNec.cpp
+    Source/D2Client/SKILLS/SkillsPal.cpp
+    Source/D2Client/Sound/SoundHdr.cpp
+    Source/D2Client/Sound/SoundInst.cpp
+    Source/D2Client/UI/automap.cpp
+    Source/D2Client/UI/chat.cpp
+    Source/D2Client/UI/CmdTbl.cpp
+    Source/D2Client/UI/dialog.cpp
+    Source/D2Client/UI/Hireables.cpp
+    Source/D2Client/UI/inv_0048BC10.cpp
+    Source/D2Client/UI/inv_0048DD90.cpp
+    Source/D2Client/UI/inv_00491D20.cpp
+    Source/D2Client/UI/panel.cpp
+    Source/D2Client/UI/Party.cpp
+    Source/D2Client/UI/QuestLog.cpp
+    Source/D2Client/UI/showitems.cpp
+    Source/D2Client/UI/SkillDesc.cpp
+    Source/D2Client/UI/SkillDesc_004E1FF0.cpp
+    Source/D2Client/UI/SkillDesc_004F30A0.cpp
+    Source/D2Client/UI/spellsel.cpp
+    Source/D2Client/UI/text_0049C9C0.cpp
+    Source/D2Client/UI/text_0049D5A0.cpp
+    Source/D2Client/UI/text_004A10E0.cpp
+    Source/D2Client/UI/UseItem.cpp
+    Source/D2Client/UNIT/CUnit.cpp
+    Source/D2Client/UNIT/CUnitEvent.cpp
+    Source/D2Client/UNIT/Item.cpp
+    Source/D2Client/UNIT/Missile.cpp
+    Source/D2Client/UNIT/Monster.cpp
+    Source/D2Client/UNIT/MonUnique.cpp
+    Source/D2Client/UNIT/Object.cpp
+    Source/D2Client/UNIT/Player.cpp
+    Source/D2Client/UNIT/PlayerList.cpp
+    Source/D2Client/UNIT/PlrSkills.cpp
+    Source/D2Client/UNIT/UnitMode.cpp
+    Source/D2Client/UNIT/UnitSnd.cpp
+    Source/D2Client/Unknown_0044B400.cpp
+    Source/D2Client/Unknown_0044BA20.cpp
+    Source/D2Client/Unknown_00451E70.cpp
+    Source/D2Client/Unknown_0045AE90.cpp
+    Source/D2Client/Unknown_0045B5F0.cpp
+    Source/D2Client/Unknown_0045C370.cpp
+    Source/D2Client/Unknown_0045FB80.cpp
+    Source/D2Client/Unknown_00460420.cpp
+    Source/D2Client/Unknown_0046ACE0.cpp
+    Source/D2Client/Unknown_0046C570.cpp
+    Source/D2Client/Unknown_00472210.cpp
+    Source/D2Client/Unknown_00477620.cpp
+    Source/D2Client/Unknown_0047A980.cpp
+    Source/D2Client/Unknown_0047CC90.cpp
+    Source/D2Client/Unknown_00482C70.cpp
+    Source/D2Client/Unknown_0049AF60.cpp
+    Source/D2Client/Unknown_0049BB40.cpp
+    Source/D2Client/Unknown_004A43E0.cpp
+    Source/D2Client/Unknown_004A6260.cpp
+    Source/D2Client/Unknown_004A6460.cpp
+    Source/D2Client/Unknown_004A9BD0.cpp
+    Source/D2Client/Unknown_004AA9C0.cpp
+    Source/D2Client/Unknown_004B5810.cpp
+    Source/D2Client/Unknown_004B8720.cpp
+    Source/D2Client/Unknown_004B9200.cpp
+    Source/D2Client/Unknown_004BC1B0_004BE770.cpp
+    Source/D2Client/Unknown_004BC500.cpp
+    Source/D2Client/Unknown_004BDFD0.cpp
+    Source/D2Client/Unknown_004C9420.cpp
+    Source/D2Client/Unknown_004C9D50.cpp
+    Source/D2Client/Unknown_004D1300.cpp
+    Source/D2Client/Unknown_004D9FC0.cpp
+    Source/D2Client/Unknown_004DC7B0.cpp
+    Source/D2Client/Unknown_004DCAA0.cpp
+    Source/D2Client/Unknown_004DEDB0.cpp
+    Source/D2Client/Unknown_004DF1C0.cpp
+    Source/D2Client/Unknown_004DF4B0.cpp
+    Source/D2Client/Unknown_004DF6C0.cpp
+    Source/D2Client/Unknown_004DF770.cpp
+    Source/D2Client/Unknown_004E12D0.cpp
+    Source/D2Client/Unknown_004E1320.cpp
+    Source/D2Client/Unknown_004E40A0.cpp
+    Source/D2Client/Unknown_004E4670.cpp
+    Source/D2Client/Unknown_004F1430.cpp
+    Source/D2Client/Unknown_004F3FB0.cpp
+    Source/D2Client/Unknown_004F4170.cpp
+    Source/D2Client/Unknown_004F42E0.cpp
+    Source/D2Client/Unknown_004F4450.cpp
+    Source/D2Client/Unknown_004F4590.cpp
+    Source/D2Client/WARDEN/WardenClient.cpp
+    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob1;/Gd;/GS-")
 
 # /TP /Gy /O2 /Oy- /Ob2 /Gd /EHsc
 set_source_files_properties(
@@ -1035,7 +950,6 @@ set_source_files_properties(
     Source/D2Common/Unknown_00681000.cpp
     Source/D2Common/Unknown_00681490.cpp
     Source/D2Common/Waypoint/Waypoint.cpp
-    Source/D2Game/GAME/Task.cpp
     Source/Fog/Unknown_00401DF0.cpp
     Source/Fog/Unknown_00402280.cpp
     Source/Fog/Unknown_00402380.cpp
@@ -1044,33 +958,120 @@ set_source_files_properties(
     Source/Storm/Unknown_00425720.cpp
     PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd;/EHsc")
 
-# /TP /Gy /O2 /Oy- /Ob1 /Gd
+# /TP /Gy /O2 /Oy- /Ob2 /Gd /GS-
 set_source_files_properties(
-    Source/SRP/SHA.cpp
-    Source/SRP/SRP.cpp
-    Source/Storm/SOURCE/SBig_00423100.cpp
-    Source/Storm/SOURCE/SBig_004242C0.cpp
-    Source/Storm/SOURCE/SBig_00424B00.cpp
-    Source/Storm/SOURCE/SBig_00425350.cpp
-    Source/Storm/SOURCE/SBMP.CPP
-    Source/Storm/SOURCE/SCMD.CPP
-    Source/Storm/SOURCE/SERR.CPP
-    Source/Storm/SOURCE/SEVT.CPP
-    Source/Storm/SOURCE/SLOG.CPP
-    Source/Storm/SOURCE/SMEM.CPP
-    Source/Storm/SOURCE/SMSG.CPP
-    Source/Storm/SOURCE/SREG.CPP
-    Source/Storm/SOURCE/SSignature.cpp
-    Source/Storm/SOURCE/SSTR.CPP
-    Source/Storm/SOURCE/STORM.CPP
-    Source/Storm/SOURCE/SUNI.CPP
-    Source/Storm/Unknown_0041E9C0.cpp
-    Source/Storm/Unknown_0041EBC0.cpp
-    Source/Storm/Unknown_0041F6A0.cpp
-    Source/Storm/Unknown_00421EA0.cpp
-    Source/Storm/Unknown_006C9A68.cpp
-    Source/Storm/Unknown_006CACE0.cpp
-    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob1;/Gd")
+    Source/D2Client/UI/inv.cpp
+    Source/D2Client/UI/npcmenu.cpp
+    Source/D2DDraw/Src/ddCore.cpp
+    Source/D2DDraw/Src/ddDebugFont.cpp
+    Source/D2DDraw/Src/ddSmack.cpp
+    Source/D2DDraw/Unknown_00511DF0.cpp
+    Source/D2DDraw/Unknown_005125E0.cpp
+    Source/D2Gdi/Src/gdiCore.cpp
+    Source/D2Gdi/Src/gdiSmack.cpp
+    Source/D2Gdi/Unknown_006C8930.cpp
+    Source/D2Gdi/Unknown_006C8A50.cpp
+    Source/D2Gdi/Unknown_006C8A60.cpp
+    Source/D2Gdi/Unknown_006C8DA0.cpp
+    Source/D2Gfx/SRC/Window.cpp
+    Source/D2Glide/Src/glBlocks.cpp
+    Source/D2Glide/Src/glCore.cpp
+    Source/D2Glide/Src/glDebugFont.cpp
+    Source/D2Glide/Src/glFloorCache.cpp
+    Source/D2Glide/Src/glPerspective.cpp
+    Source/D2Glide/Src/glSmack.cpp
+    Source/D2Glide/Src/glSprite.cpp
+    Source/D2Glide/Src/glSubtileCache.cpp
+    Source/D2Glide/Src/glTextureCache.cpp
+    Source/D2Glide/Src/glVertex.cpp
+    Source/D2Glide/Unknown_0050BD30.cpp
+    Source/D2Glide/Unknown_0050F910.cpp
+    Source/D2Launch/Src/CharSel.cpp
+    Source/D2Launch/Src/CharSel_0042E600.cpp
+    Source/D2Launch/Src/CharSel_0042FFE0.cpp
+    Source/D2Launch/Src/MainMenus.cpp
+    Source/D2Launch/Unknown_0042E590.cpp
+    Source/D2Launch/Unknown_0042E5D0.cpp
+    Source/D2Launch/Unknown_004370B0.cpp
+    Source/D2Launch/Unknown_0043B7A0.cpp
+    Source/D2Launch/Unknown_0043C4F0.cpp
+    Source/D2MCPClient/Src/McpConnect.cpp
+    Source/D2MCPClient/Unknown_0044A170.cpp
+    Source/D2Multi/Src/ChatDlg.cpp
+    Source/D2Multi/Src/ComCallback.cpp
+    Source/D2Multi/Unknown_0043C8A0.cpp
+    Source/D2Multi/Unknown_0043CBE0.cpp
+    Source/D2Multi/Unknown_00444020.cpp
+    Source/D2Multi/Unknown_004450D0.cpp
+    Source/D2Multi/Unknown_004456D0.cpp
+    Source/D2Sound/Src/D2SoundFast.cpp
+    Source/D2Sound/Src/D2SoundSmp.cpp
+    Source/D2Sound/Src/D2SoundUtil.cpp
+    Source/D2Sound/Unknown_00513A20.cpp
+    Source/D2Sound/Unknown_00513BC0.cpp
+    Source/D2Sound/Unknown_00514B60.cpp
+    Source/D2Win/D2WinAnimImage.cpp
+    Source/D2Win/Src/D2Comp.cpp
+    Source/D2Win/Src/D2WinAccountList.cpp
+    Source/D2Win/Src/D2WinArchive.cpp
+    Source/D2Win/Src/D2WinButton.cpp
+    Source/D2Win/Src/D2WinEditBox.cpp
+    Source/D2Win/Src/D2WinFont.cpp
+    Source/D2Win/Src/D2WinImage.cpp
+    Source/D2Win/Src/D2WinList.cpp
+    Source/D2Win/Src/D2WinMain.cpp
+    Source/D2Win/Src/D2WinPalette.cpp
+    Source/D2Win/Src/D2WinPopup.cpp
+    Source/D2Win/Src/D2WinProgressBar.cpp
+    Source/D2Win/Src/D2WinScrollbar.cpp
+    Source/D2Win/Src/D2WinSmack.cpp
+    Source/D2Win/Src/D2WinTextBox.cpp
+    Source/D2Win/Src/D2WinTimer.cpp
+    Source/D2Win/Src/D2WRegister.cpp
+    Source/D2Win/Unknown_004F6F60.cpp
+    Source/D2Win/Unknown_004FDA80.cpp
+    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd;/GS-")
+
+# /TP /Gy /O2 /Oy- /Ob2 /Gd
+set_source_files_properties(
+    Source/Bnclient/Unknown_00520DC0.cpp
+    Source/Bnclient/Unknown_00523AF0.cpp
+    Source/Bnclient/Unknown_00524140.cpp
+    Source/Bnclient/Unknown_00524780.cpp
+    Source/Bnclient/Unknown_00527BE0.cpp
+    Source/Bnclient/Unknown_00528030.cpp
+    Source/Bnclient/Unknown_0052A240.cpp
+    Source/D2BNClient/BnDownload.cpp
+    Source/D2BNClient/BNetGW.cpp
+    Source/D2BNClient/BnMessQueue.cpp
+    Source/D2BNClient/BnSend.cpp
+    Source/D2BNClient/CACHE.CPP
+    Source/D2BNClient/grid.cpp
+    Source/D2BNClient/Unknown_00518B90.cpp
+    Source/D2BNClient/Unknown_00518C00.cpp
+    Source/D2BNClient/Unknown_0051A470.cpp
+    Source/D2BNClient/Unknown_00521BF0.cpp
+    Source/D2Game/GAME/Task_005645E0.cpp
+    Source/D2Game/ITEMS/ItemMode.cpp
+    Source/D2Hell/Unknown_00517623.cpp
+    Source/D2Hell/Unknown_005176D3.cpp
+    Source/D2Lang/StrTable/strtable.cpp
+    Source/D2Lang/Unicode/UNISYS.CPP
+    Source/D2Lang/Unknown_00526100.cpp
+    Source/D2Lang/Unknown_005262F0.cpp
+    Source/D2Lang/Unknown_00526490.cpp
+    Source/D2Lang/Unknown_00527090.cpp
+    Source/D2Lang/Unknown_00730538.cpp
+    Source/D2Net/SRC/Client.cpp
+    Source/D2Net/SRC/D2Net.cpp
+    Source/D2Net/SRC/Server.cpp
+    Source/D2Net/Unknown_0052B910.cpp
+    Source/D2Net/Unknown_0052B920.cpp
+    Source/D2Net/Unknown_0052BDA0.cpp
+    Source/Main/Main.cpp
+    Source/Main/Unknown_004053F0.cpp
+    Source/Main/Unknown_004059D0.cpp
+    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd")
 
 # /TP /Gy /O2 /Oy- /Ob2 /Gd /EHa
 set_source_files_properties(
@@ -1101,7 +1102,6 @@ set_source_files_properties(
 
 # /TP /Gy /O2 /Oy- /Ob2 /Gd /GS- /EHsc
 set_source_files_properties(
-    Source/D2Client/UI/ui.cpp
     Source/D2Direct3D/Src/d3dCore.cpp
     Source/D2Direct3D/Src/d3dFloorCache.cpp
     Source/D2Direct3D/Src/d3dSmack.cpp
@@ -1127,7 +1127,7 @@ set_source_files_properties(
     Source/Storm/zlib/zutil.c
     PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd;/TC")
 
-# /TP /Gy /O2 /Oy- /Ob2 /Gd /EHsc /GS-
+# /TP /Gy /O2 /Oy- /Ob1 /Gd /EHsc /GS-
 set_source_files_properties(
     Source/D2Client/GAME/Game.cpp
     Source/D2Client/UI/editbox.cpp
@@ -1136,7 +1136,16 @@ set_source_files_properties(
     Source/D2Client/Unknown_004BABF0.cpp
     Source/D2Client/Unknown_004BBE10.cpp
     Source/D2Client/Unknown_004BC1B0.cpp
-    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd;/EHsc;/GS-")
+    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob1;/Gd;/EHsc;/GS-")
+
+# /TP /Gy /O2 /Oy- /Ob1 /Gd /EHsc
+set_source_files_properties(
+    Source/D2Game/GAME/Task.cpp
+    Source/Storm/SOURCE/SBig.cpp
+    Source/Storm/SOURCE/SCOMP.CPP
+    Source/Storm/SOURCE/SFILE.CPP
+    Source/Storm/SOURCE/SSignature_0041D4D0.cpp
+    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob1;/Gd;/EHsc")
 
 # /TP /Gy /O2 /Oy- /Ob2 /Gd /O1
 set_source_files_properties(
@@ -1146,18 +1155,15 @@ set_source_files_properties(
     Source/D2Hell/Unknown_006C9A38.cpp
     PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd;/O1")
 
-# /TP /Gy /O2 /Oy- /Ob1 /Gd /EHsc
-set_source_files_properties(
-    Source/Storm/SOURCE/SBig.cpp
-    Source/Storm/SOURCE/SCOMP.CPP
-    Source/Storm/SOURCE/SFILE.CPP
-    Source/Storm/SOURCE/SSignature_0041D4D0.cpp
-    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob1;/Gd;/EHsc")
-
 # /TP /Gy /O2 /Oy- /Ob2 /Gd /Ob1
 set_source_files_properties(
     Source/D2BNClient/BNNews.cpp
     PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd;/Ob1")
+
+# /TP /Gy /O2 /Oy- /Ob1 /Gd /GS- /EHsc
+set_source_files_properties(
+    Source/D2Client/UI/ui.cpp
+    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob1;/Gd;/GS-;/EHsc")
 
 # /TP /Gy /O2 /Oy /Ob2 /Gd /EHa
 set_source_files_properties(

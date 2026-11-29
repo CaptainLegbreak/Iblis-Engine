@@ -457,7 +457,7 @@ static int D2GAME_GetMonsterBaseId(D2UnitStrc* pUnit)
     return -1;
 }
 
-static D2MissilesTxt* SKILLS_GetMissilesTxtRecordFromUnit(D2UnitStrc* pMissile)
+static inline D2MissilesTxt* SKILLS_GetMissilesTxtRecordFromUnit(D2UnitStrc* pMissile)
 {
     if (pMissile && pMissile->dwClassId >= 0 && pMissile->dwClassId < sgptDataTables->nMissilesTxtRecordCount)
     {
@@ -468,7 +468,7 @@ static D2MissilesTxt* SKILLS_GetMissilesTxtRecordFromUnit(D2UnitStrc* pMissile)
 }
 
 // 0x005A8910
-static int __stdcall MISSMODE_RollDamageValue(D2UnitStrc* pUnit, int nMinDamStat, int nMasteryStat, int nMaxDamStat)
+static inline int __stdcall MISSMODE_RollDamageValue(D2UnitStrc* pUnit, int nMinDamStat, int nMasteryStat, int nMaxDamStat)
 {
     int nMaxDam = STATLIST_UnitGetStatValue(pUnit, nMaxDamStat, 0);
     if (nMaxDam <= 0)
@@ -569,7 +569,7 @@ int __fastcall MISSMODE_CreatePoisonCloudHitSubmissiles(D2GameStrc* pGame, D2Uni
 }
 
 // 0x005A94C0
-static int __stdcall MISSMODE_CheckDistanceAndLineOfSight(int nMaxDistanceSq, int nX, int nY, D2ActiveRoomStrc* pRoom, int nOffsetX, int nOffsetY)
+static inline int __stdcall MISSMODE_CheckDistanceAndLineOfSight(int nMaxDistanceSq, int nX, int nY, D2ActiveRoomStrc* pRoom, int nOffsetX, int nOffsetY)
 {
     if (!pRoom)
     {
@@ -773,7 +773,7 @@ int __fastcall MISSMODE_SrvHit31_FireHead(D2GameStrc* pGame, D2UnitStrc* pMissil
     return 2;
 }
 
-static int UNITS_GetXPositionInline(D2UnitStrc* pUnit)
+static inline int UNITS_GetXPositionInline(D2UnitStrc* pUnit)
 {
     switch (pUnit->dwUnitType)
     {
@@ -786,7 +786,7 @@ static int UNITS_GetXPositionInline(D2UnitStrc* pUnit)
     return pUnit->pDynamicPath ? PATH_GetXPosition(pUnit->pDynamicPath) : 0;
 }
 
-static int UNITS_GetYPositionInline(D2UnitStrc* pUnit)
+static inline int UNITS_GetYPositionInline(D2UnitStrc* pUnit)
 {
     switch (pUnit->dwUnitType)
     {
@@ -1440,14 +1440,14 @@ int __fastcall MISSMODE_SrvHit07_HolyBolt_FistOfTheHeavenBolt(D2GameStrc* pGame,
     return 4;
 }
 
-static D2MissilesTxt* GetMissileRecord(D2UnitStrc* pMissile)
+static inline D2MissilesTxt* GetMissileRecord(D2UnitStrc* pMissile)
 {
     if (pMissile && pMissile->dwClassId >= 0 && pMissile->dwClassId < sgptDataTables->nMissilesTxtRecordCount)
         return &sgptDataTables->pMissilesTxt[pMissile->dwClassId];
     return 0;
 }
 
-static D2SkillsTxt* GetSkillRecord(int nSkill)
+static inline D2SkillsTxt* GetSkillRecord(int nSkill)
 {
     if (nSkill >= 0 && nSkill < sgptDataTables->nSkillsTxtRecordCount)
         return &sgptDataTables->pSkillsTxt[nSkill];
@@ -1598,7 +1598,7 @@ int __fastcall MISSMODE_SrvHit15_SpiderGooLay(D2GameStrc* pGame, D2UnitStrc* pMi
     return 0;
 }
 
-static D2SkillsTxt* SKILLS_GetSkillsTxtRecord(int nSkillId)
+static inline D2SkillsTxt* SKILLS_GetSkillsTxtRecord(int nSkillId)
 {
     if (nSkillId >= 0 && nSkillId < sgptDataTables->nSkillsTxtRecordCount)
     {
@@ -1961,27 +1961,27 @@ int __fastcall MISSMODE_LightningFury_AuraCallback(D2AuraCallbackStrc* pAuraCall
     return 1;
 }
 
-static D2MissilesTxt* GetMissilesTxt(D2UnitStrc* pMissile)
+static inline D2MissilesTxt* GetMissilesTxt(D2UnitStrc* pMissile)
 {
     if (pMissile && pMissile->dwClassId >= 0 && pMissile->dwClassId < sgptDataTables->nMissilesTxtRecordCount)
         return &sgptDataTables->pMissilesTxt[pMissile->dwClassId];
     return 0;
 }
 
-static D2SkillsTxt* SkillsRecordFor(int nSkillId)
+static inline D2SkillsTxt* SkillsRecordFor(int nSkillId)
 {
     if (nSkillId >= 0 && nSkillId < sgptDataTables->nSkillsTxtRecordCount)
         return &sgptDataTables->pSkillsTxt[nSkillId];
     return 0;
 }
 
-static int GetX(D2UnitStrc* pUnit)
+static inline int GetX(D2UnitStrc* pUnit)
 {
     switch (pUnit->dwUnitType) { case UNIT_OBJECT: case UNIT_ITEM: case UNIT_TILE: return pUnit->pStaticPath->nXPos; }
     return pUnit->pDynamicPath ? PATH_GetXPosition(pUnit->pDynamicPath) : 0;
 }
 
-static int GetY(D2UnitStrc* pUnit)
+static inline int GetY(D2UnitStrc* pUnit)
 {
     switch (pUnit->dwUnitType) { case UNIT_OBJECT: case UNIT_ITEM: case UNIT_TILE: return pUnit->pStaticPath->nYPos; }
     return pUnit->pDynamicPath ? PATH_GetYPosition(pUnit->pDynamicPath) : 0;
@@ -3030,7 +3030,7 @@ int __fastcall MISSMODE_SrvHit57_BaalFxControl(D2GameStrc* pGame, D2UnitStrc* pM
     return 0;
 }
 
-static D2MissilesTxt* SKILLS_GetMissilesTxtRecord(int nMissileId)
+static inline D2MissilesTxt* SKILLS_GetMissilesTxtRecord(int nMissileId)
 {
     if (nMissileId >= 0 && nMissileId < sgptDataTables->nMissilesTxtRecordCount)
     {
@@ -3652,7 +3652,7 @@ void __fastcall MISSMODE_SrvDmg12_LightningJavelin(D2GameStrc* pGame, D2UnitStrc
     MISSMODE_AddDamageValue(pGame, pMissile, pUnit, pDamage, nDamage);
 }
 
-int __fastcall DATATBLS_ApplyRatio(int nValue, int nMultiplier, int nDivisor)
+inline int __fastcall DATATBLS_ApplyRatio(int nValue, int nMultiplier, int nDivisor)
 {
     if (!nDivisor)
     {
@@ -4424,7 +4424,7 @@ CollisionCleanup:
     return 2;
 }
 
-static D2SkillsTxt* MISSMODE_GetSkillsTxtRecord(int nSkillId)
+static inline D2SkillsTxt* MISSMODE_GetSkillsTxtRecord(int nSkillId)
 {
     if (nSkillId >= 0 && nSkillId < sgptDataTables->nSkillsTxtRecordCount)
     {
@@ -4631,7 +4631,7 @@ int __fastcall MISSMODE_SrvDo10_BlizzardCenter(D2GameStrc* pGame, D2UnitStrc* pM
     return MISSMODE_HandleMissileCollision(pGame, pMissile);
 }
 
-static D2MissilesTxt* GetMissileRecordById(int nMissileId)
+static inline D2MissilesTxt* GetMissileRecordById(int nMissileId)
 {
     if (nMissileId >= 0 && nMissileId < sgptDataTables->nMissilesTxtRecordCount)
         return &sgptDataTables->pMissilesTxt[nMissileId];

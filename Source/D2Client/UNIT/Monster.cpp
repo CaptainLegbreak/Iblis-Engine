@@ -524,7 +524,7 @@ void __fastcall MONSTER_FreeMonsterName(D2UnitStrc* pUnit)
 }
 
 // 0x004AE110
-extern "C" __declspec(dllexport) unsigned int* __fastcall MONSTER_GetMonInteractPtr(D2UnitStrc* pUnit) {
+extern "C" unsigned int* __fastcall MONSTER_GetMonInteractPtr(D2UnitStrc* pUnit) {
     D2MonsterDataStrc* pMonsterData = (pUnit && pUnit->dwUnitType == UNIT_MONSTER) ? pUnit->pMonsterData : 0;
     if (!pMonsterData) {
         return 0;
@@ -555,14 +555,14 @@ int __fastcall MONSTER_GetOwnerGUID(D2UnitStrc* pUnit)
 }
 
 // 0x004AE150
-extern "C" __declspec(dllexport) void __fastcall MONSTER_SetOwnerGUID(D2UnitStrc* pUnit, int nValue) {
+extern "C" void __fastcall MONSTER_SetOwnerGUID(D2UnitStrc* pUnit, int nValue) {
     if (pUnit && pUnit->dwUnitType == UNIT_MONSTER && pUnit->pMonsterData) {
         pUnit->pMonsterData->nOwnerGUID = nValue;
     }
 }
 
 // 0x004AE170
-extern "C" __declspec(dllexport) int* __fastcall MONSTER_GetAiValuePtr(D2UnitStrc* pUnit) {
+extern "C" int* __fastcall MONSTER_GetAiValuePtr(D2UnitStrc* pUnit) {
     D2MonsterDataStrc* pMonsterData = (pUnit && pUnit->dwUnitType == UNIT_MONSTER) ? pUnit->pMonsterData : 0;
     if (!pMonsterData) {
         return 0;
@@ -593,8 +593,7 @@ int __fastcall MONSTER_GetMinionSpawnClassId(D2UnitStrc* pUnit)
 }
 
 // 0x004AE1D0
-// noinline: the original calls this; without it the compiler expands it into 0x004AFF60.
-static __declspec(noinline) void MONSTER_RefreshMonsterMode(D2UnitStrc* pUnit)
+static void MONSTER_RefreshMonsterMode(D2UnitStrc* pUnit)
 {
     if (pUnit && pUnit->dwUnitType == UNIT_MONSTER)
     {
@@ -831,7 +830,7 @@ static void MONSTER_HandleMonsterEvent(D2UnitStrc* pUnit, int nEvent)
     }
 }
 
-static D2MonStatsTxt* FACING_GetMonStatsTxtRecordInline(int nMonsterId)
+static inline D2MonStatsTxt* FACING_GetMonStatsTxtRecordInline(int nMonsterId)
 {
     if (nMonsterId >= 0 && nMonsterId < sgptDataTables->nMonStatsTxtRecordCount)
     {
@@ -840,7 +839,7 @@ static D2MonStatsTxt* FACING_GetMonStatsTxtRecordInline(int nMonsterId)
     return 0;
 }
 
-static int FACING_GetBaseIdInline(int nClassId)
+static inline int FACING_GetBaseIdInline(int nClassId)
 {
     D2MonStatsTxt* pMonStatsTxtRecord = FACING_GetMonStatsTxtRecordInline(nClassId);
     if (pMonStatsTxtRecord)
@@ -2670,8 +2669,7 @@ void __fastcall MONSTER_InitHireling(D2UnitStrc* pUnit, D2HirelingInfoStrc* pInf
     ITEM_RefreshUnitEquipment(pUnit);
 }
 
-// noinline: the original calls this; without it the compiler expands it into 0x004AFF60.
-__declspec(noinline) void __fastcall CUNIT_SetOverlayWithSound(D2UnitStrc* pUnit, int nOverlay, int nArg)
+void __fastcall CUNIT_SetOverlayWithSound(D2UnitStrc* pUnit, int nOverlay, int nArg)
 {
     if (!pUnit)
         return;
@@ -2778,7 +2776,7 @@ void __fastcall MONSTER_SetMinionSpawnClass(D2GSPacketSrv98* pPacket)
 }
 
 
-static D2MonStatsTxt* MONSTATS_GetRecord(int nMonsterId)
+static inline D2MonStatsTxt* MONSTATS_GetRecord(int nMonsterId)
 {
     if (nMonsterId >= 0 && nMonsterId < sgptDataTables->nMonStatsTxtRecordCount)
     {
@@ -2788,7 +2786,7 @@ static D2MonStatsTxt* MONSTATS_GetRecord(int nMonsterId)
     return 0;
 }
 
-static D2MonStatsTxt* MONSTATS_GetUnitRecord(D2UnitStrc* pUnit, int nType)
+static inline D2MonStatsTxt* MONSTATS_GetUnitRecord(D2UnitStrc* pUnit, int nType)
 {
     if (pUnit && nType == UNIT_MONSTER)
     {

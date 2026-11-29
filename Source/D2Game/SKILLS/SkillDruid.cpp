@@ -89,7 +89,7 @@ enum
 };
 
 
-void __stdcall D2COMMON_10476(D2StatListStrc* pStatList, int nExpireFrame); // 0x006260B0
+void __stdcall STATLIST_SetListExpireFrame(D2StatListStrc* pStatList, int nExpireFrame); // 0x006260B0
 
 
 extern const unsigned int gdwBitMasks[32]; // 0x006CE268
@@ -202,7 +202,7 @@ int __fastcall SUNIT_TeleportUnit(D2GameStrc* pGame, D2UnitStrc* pUnit, D2Active
 
 
 
-void __stdcall STATLIST_SetStat(D2StatListStrc* pStatList, int nStatId, int nValue, unsigned short nLayer); // 0x00627150
+void __stdcall STATLIST_SetStatIfListIsValid(D2StatListStrc* pStatList, int nStatId, int nValue, int nLayer); // 0x00627150
 
 
 
@@ -512,7 +512,7 @@ void __fastcall SKILLS_ApplyAuraStatsToStatList(D2UnitStrc* pUnit, D2StatListStr
                 STATLIST_SetStatValue(pStatList, nStatId, nValue, 0);
                 if (nStatId == STAT_ATTACKRATE)
                 {
-                    STATLIST_SetStat(pStatList, STAT_OTHER_ANIMRATE, nValue, 0);
+                    STATLIST_SetStatIfListIsValid(pStatList, STAT_OTHER_ANIMRATE, nValue, 0);
                 }
             }
         }
@@ -556,7 +556,7 @@ void __fastcall SKILLS_ApplyPassiveStatsToStatList(D2UnitStrc* pUnit, D2StatList
                 STATLIST_SetStatValue(pStatList, nStatId, nValue, 0);
                 if (nStatId == STAT_ATTACKRATE)
                 {
-                    STATLIST_SetStat(pStatList, STAT_OTHER_ANIMRATE, nValue, 0);
+                    STATLIST_SetStatIfListIsValid(pStatList, STAT_OTHER_ANIMRATE, nValue, 0);
                 }
             }
         }
@@ -1465,7 +1465,7 @@ int __fastcall SKILLS_SrvDo124_Armageddon_Hurricane(D2GameStrc* pGame, D2UnitStr
         STATES_ToggleState(pUnit, pSkillsTxtRecord->nAuraState, 1);
     }
 
-    D2COMMON_10476(pStatList, nExpireFrame);
+    STATLIST_SetListExpireFrame(pStatList, nExpireFrame);
     EVENT_SetEvent(pGame, pUnit, EVENTTYPE_REMOVESTATE, nExpireFrame, 0, 0);
     SKILLS_ApplyAuraStatsToStatList(pUnit, pStatList, pSkillsTxtRecord, nSkillId, nSkillLevel);
     STATLIST_SetStatIfListIsValid(pStatList, STAT_MODIFIERLIST_SKILL, nSkillId, 0);

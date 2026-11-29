@@ -76,7 +76,7 @@ int __fastcall CLIENTS_GetUnitX(D2UnitStrc* pUnit); // 0x0045ADF0
 int __fastcall CLIENTS_GetUnitY(D2UnitStrc* pUnit); // 0x0045AE20
 
 
-void __stdcall D2COMMON_10170_PathSetTargetPos(D2DynamicPathStrc* pPath, int nX, int nY); // 0x00648AD0
+void __stdcall PATH_SetTargetPos(D2DynamicPathStrc* pDynamicPath, unsigned short nX, unsigned short nY); // 0x00648AD0
 
 
 D2UnitStrc* __fastcall SUNIT_GetServerUnit(D2GameStrc* ptGame, int nUnitType, int nUnitGUID); // 0x00552F60
@@ -487,7 +487,7 @@ int __fastcall SKILLS_SrvDo085_UnholyBolt_ShamanFire(D2GameStrc* pGame, D2UnitSt
     return 1;
 }
 
-static int UNITS_GetUnitXPosition(D2UnitStrc* pUnit)
+static inline int UNITS_GetUnitXPosition(D2UnitStrc* pUnit)
 {
     switch (pUnit->dwUnitType)
     {
@@ -499,7 +499,7 @@ static int UNITS_GetUnitXPosition(D2UnitStrc* pUnit)
     return pUnit->pDynamicPath ? PATH_GetXPosition(pUnit->pDynamicPath) : 0;
 }
 
-static int UNITS_GetUnitYPosition(D2UnitStrc* pUnit)
+static inline int UNITS_GetUnitYPosition(D2UnitStrc* pUnit)
 {
     switch (pUnit->dwUnitType)
     {
@@ -858,7 +858,7 @@ int __fastcall SKILLS_SrvDo089_Jump(D2GameStrc* pGame, D2UnitStrc* pUnit, int nS
                     PATH_SetTargetUnit(pPath, 0);
                     const int nTargetX = 3 * nX - 2 * CLIENTS_GetUnitX(pTarget);
                     const int nTargetY = 3 * nY - 2 * CLIENTS_GetUnitY(pTarget);
-                    D2COMMON_10170_PathSetTargetPos(pPath, nTargetX, nTargetY);
+                    PATH_SetTargetPos(pPath, nTargetX, nTargetY);
                     PATH_SetType(pPath, PATHTYPE_KNOCKBACK_SERVER);
                     D2COMMON_10190_PATH_SetDistance(pPath, 5);
                     D2Common_10142(pPath, pUnit, 0);
@@ -885,7 +885,7 @@ int __fastcall SKILLS_SrvDo089_Jump(D2GameStrc* pGame, D2UnitStrc* pUnit, int nS
         SKILLS_SetFlags(pSkill, 0x101);
         PATH_SetMoveTestCollisionMask(pPath, 0);
         PATH_SetFootprintCollisionMask(pPath, 0);
-        D2COMMON_10170_PathSetTargetPos(pPath, nX, nY);
+        PATH_SetTargetPos(pPath, nX, nY);
         PATH_SetType(pPath, PATHTYPE_LEAP);
         PATH_SetVelocity(pPath, SKILLS_GetBaseWalkVelocity(pUnit), ".\\SKILLS\\SkillMonst.cpp", 0x282);
         D2Common_10142(pPath, pUnit, 0);
@@ -1128,7 +1128,7 @@ static inline D2SkillsTxt* GetSkillsTxtRecord(int nId)
     return 0;
 }
 
-static int SKILLS_Abs(int nValue)
+static inline int SKILLS_Abs(int nValue)
 {
     return nValue < 0 ? -nValue : nValue;
 }
@@ -1955,7 +1955,7 @@ int __fastcall SKILLS_SrvSt54_DiabRun(D2GameStrc* pGame, D2UnitStrc* pUnit, int 
     const int nTargetType = sub_0044BE50(pTarget);
     SKILLS_SetParam2(pSkill, nTargetType);
     PATH_SetTargetUnit(pUnit->pDynamicPath, 0);
-    D2COMMON_10170_PathSetTargetPos(pUnit->pDynamicPath, CLIENTS_GetUnitXInline(pTarget), CLIENTS_GetUnitYInline(pTarget));
+    PATH_SetTargetPos(pUnit->pDynamicPath, CLIENTS_GetUnitXInline(pTarget), CLIENTS_GetUnitYInline(pTarget));
     return 1;
 }
 
@@ -2258,7 +2258,7 @@ int __fastcall SKILLS_IterateTargetsAroundTarget(D2GameStrc* pGame, unsigned int
 
 int __fastcall SKILLS_AuraCallback_ApplyCurse(D2UnitStrc* pUnit, void* pArgs); // 0x005C35C0
 
-static int UNITS_GetXPositionInline(D2UnitStrc* pUnit)
+static inline int UNITS_GetXPositionInline(D2UnitStrc* pUnit)
 {
     switch (pUnit->dwUnitType)
     {
@@ -2270,7 +2270,7 @@ static int UNITS_GetXPositionInline(D2UnitStrc* pUnit)
     return pUnit->pDynamicPath ? PATH_GetXPosition(pUnit->pDynamicPath) : 0;
 }
 
-static int UNITS_GetYPositionInline(D2UnitStrc* pUnit)
+static inline int UNITS_GetYPositionInline(D2UnitStrc* pUnit)
 {
     switch (pUnit->dwUnitType)
     {

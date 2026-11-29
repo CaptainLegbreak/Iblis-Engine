@@ -273,7 +273,7 @@ void __cdecl TEXT_InitWaypointData()
 }
 
 // 0x0049C6C0
-void __cdecl TEXT_SendWaypointClose()
+inline void __cdecl TEXT_SendWaypointClose()
 {
     if (!gbSent && CUNIT_GetPlayerUnit() && UNITS_GetRoom(CUNIT_GetPlayerUnit()))
     {
@@ -408,7 +408,7 @@ void __cdecl WARDENCLIENT_BuildWaypointList()
 }
 
 // 0x0049C980
-void __cdecl TEXT_UpdateWaypointAct()
+inline void __cdecl TEXT_UpdateWaypointAct()
 {
     D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
     if (pPlayer)

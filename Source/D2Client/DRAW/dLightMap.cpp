@@ -239,8 +239,7 @@ int __fastcall DLIGHTMAP_GetDistance(int nDX, int nDY)
 }
 
 // 0x004740D0
-// noinline: the original calls this; without it the compiler expands it into 0x004748D0, 0x004755A0.
-static __declspec(noinline) unsigned int __stdcall DLIGHTMAP_ApproxDistance(int nB, int nA)
+static unsigned int __stdcall DLIGHTMAP_ApproxDistance(int nB, int nA)
 {
     const int nAbsA = abs(nA);
     const int nAbsB = abs(nB);
@@ -863,7 +862,7 @@ static void DLIGHTMAP_BlendLightCell(int nCol, int nRow)
     }
 }
 
-static unsigned int __stdcall sub_004740D0_ApproxDistanceInl(int nB, int nA)
+static inline unsigned int __stdcall sub_004740D0_ApproxDistanceInl(int nB, int nA)
 {
     const int nAbsA = abs(nA);
     const int nAbsB = abs(nB);
@@ -1411,21 +1410,10 @@ int gbCacheStatsChecked;                                                        
 
 
 
-// 0x00486E00
-int __cdecl sub_00486E00_Return0()
-{
-    return 0;
-}
-
 // 0x00489870
 int __cdecl DLIGHTMAP_GetNpcButtonHandled()
 {
     return gbNpcButtonHandled;
-}
-
-// 0x00489CD0
-void __stdcall sub_00489CD0_Nop(int nUnused1)
-{
 }
 
 // 0x0048BDF0

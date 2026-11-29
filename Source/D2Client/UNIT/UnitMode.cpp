@@ -180,6 +180,12 @@ int __fastcall UNITMODE_SetPathTargetPos(D2UnitStrc* pUnit, int nX, int nY)
     return D2Common_10142(pPath, pUnit, UNITS_GetFlag21Inl(pUnit));
 }
 
+// 0x004804D0
+unsigned int __cdecl VIEW_GetPingScaled()
+{
+    return (sub_0044CE60_GetPing() + 0x32) >> 7;
+}
+
 // 0x004804E0
 void __fastcall UNITMODE_SetPosition(D2UnitStrc* pUnit, unsigned short nX, unsigned short nY, int nMode, int nTargetX, int nTargetY)
 {
@@ -695,7 +701,7 @@ void __fastcall UNITMODE_SetModeOverlay(D2UnitStrc* pUnit, int nMode)
 }
 
 // 0x00480E30
-static int __stdcall UNITMODE_ChangeModeAndRefresh(D2UnitStrc* pUnit, int nMode)
+static inline int __stdcall UNITMODE_ChangeModeAndRefresh(D2UnitStrc* pUnit, int nMode)
 {
     sub_004E4020_Nop(pUnit);
     if (pUnit)
@@ -1118,7 +1124,7 @@ static int __stdcall UNITMODE_TryUnitAction(D2UnitStrc* pUnit, D2UnitStrc* pPlay
     return 1;
 }
 
-static int sub_0044BE50(D2UnitStrc* pUnit)
+static inline int sub_0044BE50(D2UnitStrc* pUnit)
 {
     int nType = 6;
     if (pUnit)

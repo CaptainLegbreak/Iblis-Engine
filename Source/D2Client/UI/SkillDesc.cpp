@@ -296,11 +296,9 @@ static int SKILLDESC_AppendSkillDescStrLong(Unicode* wszOut, int nSkillId);
 
 
 
-// noinline: the original calls this; without it the compiler expands it into 0x004E7A90.
-__declspec(noinline) static int __stdcall SKILLDESC_FormatSignedInt(Unicode* wszText, int bPrefixSign, int nValue);
+static int __stdcall SKILLDESC_FormatSignedInt(Unicode* wszText, int bPrefixSign, int nValue);
 
-// noinline: the original calls this; without it the compiler expands it into 0x004E7A90, 0x004E85C0.
-__declspec(noinline) static int __stdcall SKILLDESC_FormatSignedDecimal(Unicode* wszText, int bPrefixSign, int nValue, int nFraction);
+static int __stdcall SKILLDESC_FormatSignedDecimal(Unicode* wszText, int bPrefixSign, int nValue, int nFraction);
 
 static int SKILLDESC_FormatIntOrDecimal(Unicode* wszText, int bPrefixSign, int nValue, int nFraction);
 
@@ -1117,14 +1115,14 @@ static int __stdcall SKILLDESC_GetStatDisplayValue(int nValue, D2ItemStatCostTxt
 }
 
 
-static D2SkillsTxt* sub_H14_GetSkillsTxtRecord(int nSkillId)
+static inline D2SkillsTxt* sub_H14_GetSkillsTxtRecord(int nSkillId)
 {
     if (nSkillId >= 0 && nSkillId < sgptDataTables->nSkillsTxtRecordCount)
         return &sgptDataTables->pSkillsTxt[nSkillId];
     return 0;
 }
 
-static D2SkillDescTxt* sub_H14_GetSkillDescTxtRecord(int nSkillDesc)
+static inline D2SkillDescTxt* sub_H14_GetSkillDescTxtRecord(int nSkillDesc)
 {
     if (nSkillDesc >= 0 && nSkillDesc < sgptDataTables->nSkillDescTxtRecordCount)
         return &sgptDataTables->pSkillDescTxt[nSkillDesc];
@@ -1289,7 +1287,7 @@ static unsigned short SKILLDESC_GetETypeDamageStr(int nEType)
 }
 
 // 0x004E6FB0
-static int SKILLDESC_GetETypeColor(int nEType)
+static inline int SKILLDESC_GetETypeColor(int nEType)
 {
     switch (nEType)
     {
@@ -1415,8 +1413,7 @@ int __stdcall SKILLDESC_AddProgressiveDamage(D2UnitStrc* pUnit, int* pMinDamage,
 }
 
 // 0x004E73E0
-// noinline: the original calls this; without it the compiler expands it into 0x004E7A90.
-static __declspec(noinline) int __stdcall SKILLDESC_FormatSignedInt(Unicode* wszText, int bPrefixSign, int nValue)
+static int __stdcall SKILLDESC_FormatSignedInt(Unicode* wszText, int bPrefixSign, int nValue)
 {
     char szText[32];
     if (bPrefixSign && nValue >= 0)
@@ -1428,8 +1425,7 @@ static __declspec(noinline) int __stdcall SKILLDESC_FormatSignedInt(Unicode* wsz
 }
 
 // 0x004E7430
-// noinline: the original calls this; without it the compiler expands it into 0x004E7A90, 0x004E85C0.
-static __declspec(noinline) int __stdcall SKILLDESC_FormatSignedDecimal(Unicode* wszText, int bPrefixSign, int nValue, int nFraction)
+static int __stdcall SKILLDESC_FormatSignedDecimal(Unicode* wszText, int bPrefixSign, int nValue, int nFraction)
 {
     char szText[32];
     if (bPrefixSign && nValue >= 0)
@@ -1441,7 +1437,7 @@ static __declspec(noinline) int __stdcall SKILLDESC_FormatSignedDecimal(Unicode*
 }
 
 // 0x004E7480
-static int SKILLDESC_FormatIntOrDecimal(Unicode* wszText, int bPrefixSign, int nValue, int nFraction)
+static inline int SKILLDESC_FormatIntOrDecimal(Unicode* wszText, int bPrefixSign, int nValue, int nFraction)
 {
     if (!nValue && !nFraction)
         return 0;
@@ -2402,7 +2398,7 @@ static int __stdcall SKILLDESC_EvaluateForEachWeapon(int* pValue1, int* pValue2,
 }
 
 // 0x004E94E0
-static int __stdcall SKILLDESC_AttackRatingForEachWeapon(D2UnitStrc* pUnit, int* pValue1, int* pValue2, int* pValue3, int* pValue4, D2SkillStrc* pSkill, int nLevel)
+static inline int __stdcall SKILLDESC_AttackRatingForEachWeapon(D2UnitStrc* pUnit, int* pValue1, int* pValue2, int* pValue3, int* pValue4, D2SkillStrc* pSkill, int nLevel)
 {
     return SKILLDESC_EvaluateForEachWeapon(pValue1, pValue2, 0, pValue3, pValue4, 0, pSkill, SKILLDESC_AttackRatingCallback, 0, pUnit, nLevel);
 }
@@ -3681,7 +3677,7 @@ static unsigned short sub_004E6F60_GetElemDamageText(int nElemType)
 }
 
 // 0x004EC140
-static int __stdcall SKILLDESC_AddElemRange(Unicode* wszText, int nMin, unsigned short nString, int nMax, int nElemType)
+static inline int __stdcall SKILLDESC_AddElemRange(Unicode* wszText, int nMin, unsigned short nString, int nMax, int nElemType)
 {
     Unicode wszNumber[32];
     char szNumber[32];
@@ -3979,7 +3975,7 @@ static int __stdcall sub_004E7E70_AddValueTwoTexts(unsigned short nString1, unsi
     return 1;
 }
 
-static int __stdcall sub_004E80F0_AddRangeText(Unicode* wszText, int bSeparator, int nMin, int nMax, unsigned short nString, int bPlus)
+static inline int __stdcall sub_004E80F0_AddRangeText(Unicode* wszText, int bSeparator, int nMin, int nMax, unsigned short nString, int bPlus)
 {
     if (nMin == nMax)
     {
@@ -4206,7 +4202,7 @@ void __fastcall SKILLDESC_RefreshSkills(D2UnitStrc* pUnit)
 }
 
 
-static int UNITS_GetXPositionInline(D2UnitStrc* pUnit)
+static inline int UNITS_GetXPositionInline(D2UnitStrc* pUnit)
 {
     switch (pUnit->dwUnitType)
     {
@@ -4219,7 +4215,7 @@ static int UNITS_GetXPositionInline(D2UnitStrc* pUnit)
     return pUnit->pDynamicPath ? PATH_GetXPosition(pUnit->pDynamicPath) : 0;
 }
 
-static int UNITS_GetYPositionInline(D2UnitStrc* pUnit)
+static inline int UNITS_GetYPositionInline(D2UnitStrc* pUnit)
 {
     switch (pUnit->dwUnitType)
     {
@@ -5064,7 +5060,7 @@ static int __stdcall SKILLDESC_AddPhysDamage(D2UnitStrc* pUnit, Unicode* wszText
 
 
 // 0x004EC510
-static int SKILLDESC_AddToHit(Unicode* wszText, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+static inline int SKILLDESC_AddToHit(Unicode* wszText, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
 {
     const int nToHit = SKILLS_GetToHitFactor(pUnit, nSkillId, nSkillLevel);
     if (!nToHit)

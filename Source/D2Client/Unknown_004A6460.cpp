@@ -1046,7 +1046,7 @@ void __stdcall TEXT_SkillButtonDownMsg(SMSGHANDLER_PARAMS* message)
     message->bReturn = 0;
 }
 
-static int __fastcall CLIENT_HitPanelButton(int nMode, int nX, int nY)
+static inline int __fastcall CLIENT_HitPanelButton(int nMode, int nX, int nY)
 {
     return TEXT_IsInPanelButton(nMode, nX, nY);
 }
@@ -1092,7 +1092,7 @@ void __stdcall TEXT_StatButtonUpMsg(SMSGHANDLER_PARAMS* pMsg)
     pMsg->bReturn = 0;
 }
 
-static int __fastcall CLIENT_HitRightPanelButton(int nMode, int nX, int nY)
+static inline int __fastcall CLIENT_HitRightPanelButton(int nMode, int nX, int nY)
 {
     return TEXT_IsInRightPanelButton(nMode, nX, nY);
 }
@@ -1329,7 +1329,7 @@ void __cdecl TEXT_DrawSkillButton()
 }
 
 // 0x004A7080
-void __fastcall TEXT_DrawCenteredText(int nLeft, int nY, int nRight, const Unicode* wszText, int nColor)
+inline void __fastcall TEXT_DrawCenteredText(int nLeft, int nY, int nRight, const Unicode* wszText, int nColor)
 {
     int nSpan = nRight - nLeft + 1;
     int nWidth = D2Win_10121_GetTextWidth(wszText);

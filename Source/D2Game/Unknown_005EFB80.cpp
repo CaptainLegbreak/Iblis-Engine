@@ -869,12 +869,12 @@ static __forceinline int AI_RollPercentageInline(D2UnitStrc* pUnit)
     return (unsigned int)lSeed % 100;
 }
 
-static int AI_RollPercentage(D2UnitStrc* pUnit)
+static inline int AI_RollPercentage(D2UnitStrc* pUnit)
 {
     return (unsigned int)SEED_RollRandomNumber(&pUnit->pSeed) % 100;
 }
 
-static int AI_RollPercentage_005EFE20(D2UnitStrc* pUnit)
+static inline int AI_RollPercentage_005EFE20(D2UnitStrc* pUnit)
 {
     const unsigned __int64 lSeed = pUnit->pSeed.nHighSeed + 0x6AC690C5i64 * pUnit->pSeed.nLowSeed;
     pUnit->pSeed.nHighSeed = (unsigned int)(lSeed >> 32);
@@ -898,7 +898,7 @@ static __forceinline int AI_RollPercentage_005F0CD0(D2SeedStrc* pSeed)
     return (unsigned int)lSeed % 100;
 }
 
-static int AI_RollPercentage_005F4850(D2UnitStrc* pUnit)
+static inline int AI_RollPercentage_005F4850(D2UnitStrc* pUnit)
 {
     const unsigned __int64 lSeed = pUnit->pSeed.nHighSeed + 0x6AC690C5i64 * pUnit->pSeed.nLowSeed;
     pUnit->pSeed.nHighSeed = (unsigned int)(lSeed >> 32);
@@ -906,7 +906,7 @@ static int AI_RollPercentage_005F4850(D2UnitStrc* pUnit)
     return (unsigned int)lSeed % 100;
 }
 
-static int AI_RollPercentage_005F1800(D2UnitStrc* pUnit)
+static inline int AI_RollPercentage_005F1800(D2UnitStrc* pUnit)
 {
     const unsigned __int64 lSeed = pUnit->pSeed.nHighSeed + 0x6AC690C5i64 * pUnit->pSeed.nLowSeed;
     pUnit->pSeed.nHighSeed = (unsigned int)(lSeed >> 32);
@@ -4563,7 +4563,7 @@ void __fastcall AITHINK_Fn015_SandMaggot(D2GameStrc* pGame, D2UnitStrc* pUnit, D
     pAiControl->dwAiParam[0] = 2;
 }
 
-static int AI_RollPercentage_005F1B60(D2UnitStrc* pUnit)
+static inline int AI_RollPercentage_005F1B60(D2UnitStrc* pUnit)
 {
     const unsigned __int64 lSeed = pUnit->pSeed.nHighSeed + 0x6AC690C5i64 * pUnit->pSeed.nLowSeed;
     pUnit->pSeed.nHighSeed = (unsigned int)(lSeed >> 32);
@@ -4571,7 +4571,7 @@ static int AI_RollPercentage_005F1B60(D2UnitStrc* pUnit)
     return (unsigned int)lSeed % 100;
 }
 
-static short AI_GetParam_005F1B60(D2GameStrc* pGame, D2MonStatsTxt* pMonStatsTxt, int nParamId)
+static inline short AI_GetParam_005F1B60(D2GameStrc* pGame, D2MonStatsTxt* pMonStatsTxt, int nParamId)
 {
     return pMonStatsTxt->wAiParam[nParamId][pGame->nDifficulty];
 }
@@ -5926,7 +5926,7 @@ void __fastcall AITHINK_Fn030_Fetish(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiT
     AITACTICS_IdleInNeutralMode(pGame, pUnit, 10);
 }
 
-static int AI_RollSeedPercentage(D2SeedStrc* pSeed)
+static inline int AI_RollSeedPercentage(D2SeedStrc* pSeed)
 {
     const unsigned __int64 lSeed = pSeed->nHighSeed + 0x6AC690C5i64 * pSeed->nLowSeed;
     pSeed->nHighSeed = (unsigned int)(lSeed >> 32);
@@ -6456,7 +6456,7 @@ void __fastcall AITHINK_Fn144_UberIzual(D2GameStrc* pGame, D2UnitStrc* pUnit, D2
     AITACTICS_ChangeModeAndTargetUnit(pGame, pUnit, MONMODE_ATTACK1, pTarget);
 }
 
-static int AI_RollPercentage_005F9490(D2UnitStrc* pUnit)
+static inline int AI_RollPercentage_005F9490(D2UnitStrc* pUnit)
 {
     const unsigned __int64 lSeed = pUnit->pSeed.nHighSeed + 0x6AC690C5i64 * pUnit->pSeed.nLowSeed;
     pUnit->pSeed.nHighSeed = (unsigned int)(lSeed >> 32);
@@ -6806,7 +6806,7 @@ void __fastcall AITHINK_Fn075_QuillMother(D2GameStrc* pGame, D2UnitStrc* pUnit, 
     AITACTICS_IdleInNeutralMode(pGame, pUnit, AI_PARAM(pGame, pMonStatsTxt, QUILLMOTHER_AI_PARAM_IDLE_STALL_DURATION));
 }
 
-static int UNITS_GetAnimMode_FB410(D2UnitStrc* pUnit)
+static inline int UNITS_GetAnimMode_FB410(D2UnitStrc* pUnit)
 {
     if (!pUnit)
     {
