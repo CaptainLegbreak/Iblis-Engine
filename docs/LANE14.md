@@ -97,7 +97,6 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-28 18:35 PT: **PR #37, 6b sync, now to Codex 3271aec (#523)** (first #522). 522/522 compile, 62 warnings; 652 unresolved (662 on #521), 385 defined twice (387), 2,156 aliases, **110 interface refusals (117): 7 fixed in #523**.
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
@@ -316,6 +315,7 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Status
 
+- 2026-11-28 18:51 PT: check-in. #37 merged (engine at Codex #523: 652 unresolved, 385 defined twice, 110 interface refusals). Nothing Ready. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 18:35 PT: check-in. #37 brought up to #523. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 17:53 PT: check-in. #35, #36 merged. Ready: #37. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
 - 2026-11-28 17:11 PT: check-in. Ready: #35, #36. Still waiting: d2exp.mpq (R2) and the answer on the duplicate-copies proposal (R3).
