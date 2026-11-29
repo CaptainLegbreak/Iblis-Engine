@@ -400,7 +400,7 @@ void __cdecl D3DCORE_ReleaseResources(); // 0x006B3320
 void __cdecl D3DCORE_InitBufferPools(); // 0x006B3080
 
 
-void __cdecl sub_006B8F10_CreateGridVertexBuffer(); // 0x006B8F10
+void __cdecl D3D_CreateGridVertexBuffer(); // 0x006B8F10
 
 
 static int D3DCORE_InitFullscreen(void*,int); // 0x006B4FD0
@@ -457,7 +457,7 @@ int __stdcall sub_006B1350_DirectDrawCreate(D2GuidStrc* pGuid, D2ComObjectStrc**
 
 void __cdecl D3DCORE_CloseAtExit(); // 0x006B5990
 
-void __cdecl sub_006B80A0_InitializeDrawingGeometry(); // 0x006B80A0
+void __cdecl D3D_InitDrawingGeometry(); // 0x006B80A0
 
 void __cdecl sub_006B96C0_BuildScaleTable(); // 0x006B96C0
 
@@ -526,15 +526,15 @@ int gnFilterMode; // 0x00970E5C
 
 int gnAlphaBlendMode; // 0x00970E58
 
-void __fastcall sub_006B7F70_ClearTarget(int); // 0x006B7F70
+void __fastcall D3D_ClearScreen(int); // 0x006B7F70
 
-void __fastcall sub_006B9710_SetColorComponents(int, int, int); // 0x006B9710
+void __fastcall D3D_SetAmbientColor(int, int, int); // 0x006B9710
 
 extern D2ComObjectStrc* gpInterface_00970E78; // 0x00970E78
 
 void __cdecl D3DCORE_ReleaseRenderer(); // 0x006B32B0
 
-void __cdecl sub_006B9150_ReleaseResource(); // 0x006B9150
+void __cdecl D3D_ReleaseGridBuffer(); // 0x006B9150
 
 
 unsigned int gadwColors[256]; // 0x009702C0
@@ -1384,7 +1384,7 @@ void __cdecl D3DCORE_ReleaseResources()
         return;
     }
 
-    sub_006B9150_ReleaseResource();
+    D3D_ReleaseGridBuffer();
     D3DFLOORCACHE_ReleaseTileSurfaces();
     D3DCORE_ReleaseRenderer();
 
@@ -2175,7 +2175,7 @@ static int D3DCORE_InitFullscreen(void* window,int mode)
     gpDevice->SetTextureStageState(0,3,0);
     gpDevice->SetTextureStageState(0,5,2);
     gpDevice->SetTextureStageState(0,6,0);
-    D3DCORE_InitBufferPools(); D3DFLOORCACHE_CreateTileSurfaces(); sub_006B8F10_CreateGridVertexBuffer();
+    D3DCORE_InitBufferPools(); D3DFLOORCACHE_CreateTileSurfaces(); D3D_CreateGridVertexBuffer();
     return 1;
 D3DFail:
     D3DCORE_ShowD3DError(msg,error);
@@ -2278,11 +2278,11 @@ int __fastcall D3DCORE_StartDraw(int clear, int unused, int unusedA, int unusedB
     if (gbRenderPaused) return 0;
     if (!gpRenderCriticalSection) { FOG_DisplayHalt("", sub_00408090(), 0x842); exit(-1); }
     EnterCriticalSection(gpRenderCriticalSection);
-    if (clear) sub_006B7F70_ClearTarget(0);
+    if (clear) D3D_ClearScreen(0);
     gnColorCombineMode = 0;
     gnAlphaBlendMode = 0;
     gnFilterMode = 0;
-    sub_006B9710_SetColorComponents(255, 255, 255);
+    D3D_SetAmbientColor(255, 255, 255);
     long result = gpDevice_00970E78->lpVtbl->BeginScene(gpDevice_00970E78);
     if (result) D3DCORE_ShowD3DError("BeginScene failed!", result);
     return 1;
@@ -2409,7 +2409,7 @@ int __fastcall D3DCORE_Init(int nArg1, int nArg2)
     gbD3DInitialized = 1;
     sub_006B96C0_BuildScaleTable();
     sub_006B97D0_BuildScaleTable();
-    sub_006B80A0_InitializeDrawingGeometry();
+    D3D_InitDrawingGeometry();
     D3DSMACK_SmackInit();
     gpRenderCriticalSection = (D2CriticalSectionStrc*)FOG_Alloc(0x18, gszD3DCoreFile, 0x6EA, 0);
     InitializeCriticalSection(gpRenderCriticalSection);
@@ -2670,13 +2670,13 @@ extern BufferPool gAuxiliaryPool; // 0x0096FC80
 BufferPool gLargePool; // 0x00970EC8
 BufferPool gMediumPool; // 0x00970EE4
 BufferPool gSmallPool; // 0x00970F00
-char* __fastcall sub_006B76D0_InitVertices(char*); // 0x006B76D0
+char* __fastcall D3D_InitVertices(char*); // 0x006B76D0
 char* __fastcall D3DFLOORCACHE_FloorCacheInit(BufferPool*,char*,char*,unsigned int); // 0x006BAFC0
 char* __fastcall D3DSUBTILECACHE_SubtileCacheInit(BufferPool*,char*,char*,unsigned int); // 0x006BA9A0
 char* __fastcall sub_006BA420_Init(BufferPool*,char*,char*,unsigned int,unsigned int); // 0x006BA420
 void __stdcall TileSetHardwareFreeCallback(void*); // 0x00604A30
 extern D2ComObjectStrc* gpInterface_00970E78; // 0x00970E78
-void __cdecl sub_006B9150_ReleaseResource(); // 0x006B9150
+void __cdecl D3D_ReleaseGridBuffer(); // 0x006B9150
 int gbVideoUp; // 0x00970E40
 int gnVideoState; // 0x00970E44
 D2ComObjectStrc* gpPrimarySurface; // 0x00970E68
@@ -2709,7 +2709,7 @@ void __cdecl D3DCORE_InitBufferPools()
   unsigned int tileSize=2*width*height;
   unsigned int primary=memory/2<0x600000?memory/2:0x600000;
   unsigned int secondary=memory/8<0x300000?memory/8:0x300000;
-  current=sub_006B76D0_InitVertices(current);
+  current=D3D_InitVertices(current);
   gPrimaryBudget=primary;
   primary+=(unsigned int)current;
   current=D3DFLOORCACHE_FloorCacheInit(&gTilePool,current,(char*)primary,tileSize);
@@ -2740,7 +2740,7 @@ void __cdecl D3DCORE_ReleaseRenderer()
 {
     if (gnModeFlag)
     {
-        sub_006B7250_ReleaseAll();
+        D3D_ReleaseFontTextures();
         D3DFLOORCACHE_FloorCacheDestroy(&gTextureCache, 1);
         D3DSUBTILECACHE_SubtileCacheDestroy(&gtSubtileCache, 1);
     }
@@ -2767,23 +2767,23 @@ extern "C" void __cdecl D3DSPRITE_DrawFlatSprite(); // 0x006B6730
 extern "C" void __cdecl D3DSPRITE_DrawSpriteClipped(); // 0x006B6EE0
 extern "C" void __cdecl D3DSPRITE_DrawSpriteRows(); // 0x006B6C90
 void __fastcall D3DSPRITE_DrawSpriteShadow(D2GfxDataStrc*, int, int); // 0x006B7000
-void __fastcall sub_006B7630_DrawTextV(int, int, const char*, char*); // 0x006B7630
-extern "C" void __cdecl sub_006B76C0_Nop(); // 0x006B76C0
-extern "C" void __cdecl sub_006B77B0_Call(); // 0x006B77B0
-extern "C" void __cdecl sub_006B7980_DrawRectangle(); // 0x006B7980
-extern "C" void __cdecl sub_006B7B30_DrawLine(); // 0x006B7B30
-extern "C" void __cdecl sub_006B7C90_DrawDiamond(); // 0x006B7C90
-extern "C" void __cdecl sub_006B7D80_DrawRectangle(); // 0x006B7D80
-extern "C" void __cdecl sub_006B7ED0_CallRect(); // 0x006B7ED0
-extern "C" void __cdecl sub_006B7F20_CallSquare(); // 0x006B7F20
-extern "C" void __cdecl sub_006B86F0_DrawShadow(); // 0x006B86F0
-extern "C" void __cdecl sub_006B8E60_DrawRelay(); // 0x006B8E60
-extern "C" void __cdecl sub_006B8E90_DrawWallTile(); // 0x006B8E90
-extern "C" void __cdecl sub_006B9170_DrawGrid(); // 0x006B9170
-void __fastcall sub_006B9850_SetOrigin(int, int); // 0x006B9850
-void __fastcall sub_006B9860_Project(int, int, int, int*, int*); // 0x006B9860
-void __fastcall sub_006B9910_ProjectPoint(int, int, int, int*, int*, int); // 0x006B9910
-extern "C" void __cdecl sub_006B9A00_ResetScale(); // 0x006B9A00
+void __fastcall D3D_OutputString(int, int, const char*, char*); // 0x006B7630
+extern "C" void __cdecl D3D_DebugDraw(); // 0x006B76C0
+extern "C" void __cdecl D3D_DrawBox(); // 0x006B77B0
+extern "C" void __cdecl D3D_DrawBoxAlpha(); // 0x006B7980
+extern "C" void __cdecl D3D_DrawLine(); // 0x006B7B30
+extern "C" void __cdecl D3D_UtilDiamond(); // 0x006B7C90
+extern "C" void __cdecl D3D_UtilRect(); // 0x006B7D80
+extern "C" void __cdecl D3D_UtilFilledRect(); // 0x006B7ED0
+extern "C" void __cdecl D3D_UtilPoint(); // 0x006B7F20
+extern "C" void __cdecl D3D_ShadowTileDraw(); // 0x006B86F0
+extern "C" void __cdecl D3D_TileDrawTrans(); // 0x006B8E60
+extern "C" void __cdecl D3D_TileDrawLit(); // 0x006B8E90
+extern "C" void __cdecl D3D_FloorTileDraw(); // 0x006B9170
+void __fastcall D3D_UpdatePerspective(int, int); // 0x006B9850
+void __fastcall D3D_PerspectiveTransform(int, int, int, int*, int*); // 0x006B9860
+void __fastcall D3D_PerspectiveTransformScale(int, int, int, int*, int*, int); // 0x006B9910
+extern "C" void __cdecl D3D_PerspectiveClearScale(); // 0x006B9A00
 extern "C" void __cdecl D3DSPRITE_CelDraw(); // 0x006B6B40
 extern "C" void __cdecl D3DSPRITE_CelDrawColor(); // 0x006B6BF0
 
@@ -3351,28 +3351,28 @@ extern "C" void __cdecl D3DSPRITE_DrawFlatSprite(); // 0x006B6730
 extern "C" void __cdecl D3DSPRITE_DrawSpriteClipped(); // 0x006B6EE0
 extern "C" void __cdecl D3DSPRITE_DrawSpriteRows(); // 0x006B6C90
 void __fastcall D3DSPRITE_DrawSpriteShadow(D2GfxDataStrc*, int, int); // 0x006B7000
-void __fastcall sub_006B7630_DrawTextV(int, int, const char*, char*); // 0x006B7630
-extern "C" void __cdecl sub_006B76C0_Nop(); // 0x006B76C0
-extern "C" void __cdecl sub_006B77B0_Call(); // 0x006B77B0
-extern "C" void __cdecl sub_006B7980_DrawRectangle(); // 0x006B7980
-extern "C" void __cdecl sub_006B7B30_DrawLine(); // 0x006B7B30
-extern "C" void __cdecl sub_006B7C90_DrawDiamond(); // 0x006B7C90
-extern "C" void __cdecl sub_006B7D80_DrawRectangle(); // 0x006B7D80
-extern "C" void __cdecl sub_006B7ED0_CallRect(); // 0x006B7ED0
-extern "C" void __cdecl sub_006B7F20_CallSquare(); // 0x006B7F20
-extern "C" void __cdecl sub_006B86F0_DrawShadow(); // 0x006B86F0
-extern "C" void __cdecl sub_006B8E60_DrawRelay(); // 0x006B8E60
-extern "C" void __cdecl sub_006B8E90_DrawWallTile(); // 0x006B8E90
-extern "C" void __cdecl sub_006B9170_DrawGrid(); // 0x006B9170
-void __fastcall sub_006B9850_SetOrigin(int, int); // 0x006B9850
-void __fastcall sub_006B9860_Project(int, int, int, int*, int*); // 0x006B9860
-void __fastcall sub_006B9910_ProjectPoint(int, int, int, int*, int*, int); // 0x006B9910
-void __cdecl sub_006B9A00_ResetScale(); // 0x006B9A00
+void __fastcall D3D_OutputString(int, int, const char*, char*); // 0x006B7630
+extern "C" void __cdecl D3D_DebugDraw(); // 0x006B76C0
+extern "C" void __cdecl D3D_DrawBox(); // 0x006B77B0
+extern "C" void __cdecl D3D_DrawBoxAlpha(); // 0x006B7980
+extern "C" void __cdecl D3D_DrawLine(); // 0x006B7B30
+extern "C" void __cdecl D3D_UtilDiamond(); // 0x006B7C90
+extern "C" void __cdecl D3D_UtilRect(); // 0x006B7D80
+extern "C" void __cdecl D3D_UtilFilledRect(); // 0x006B7ED0
+extern "C" void __cdecl D3D_UtilPoint(); // 0x006B7F20
+extern "C" void __cdecl D3D_ShadowTileDraw(); // 0x006B86F0
+extern "C" void __cdecl D3D_TileDrawTrans(); // 0x006B8E60
+extern "C" void __cdecl D3D_TileDrawLit(); // 0x006B8E90
+extern "C" void __cdecl D3D_FloorTileDraw(); // 0x006B9170
+void __fastcall D3D_UpdatePerspective(int, int); // 0x006B9850
+void __fastcall D3D_PerspectiveTransform(int, int, int, int*, int*); // 0x006B9860
+void __fastcall D3D_PerspectiveTransformScale(int, int, int, int*, int*, int); // 0x006B9910
+void __cdecl D3D_PerspectiveClearScale(); // 0x006B9A00
 extern "C" void __cdecl D3DSPRITE_CelDraw(); // 0x006B6B40
 extern "C" void __cdecl D3DSPRITE_CelDrawColor(); // 0x006B6BF0
 
 extern const char gszCutscene[47] = "Failed to create primary surface for cutscenes"; // 0x006DE0F4
 
-extern D2GraphicsInterfaceStrc gtD3DGraphicsInterface = { (int (__fastcall*)(void* hInstance))&D3DCORE_LoadVideoConfiguration, (int (__fastcall*)(D2GfxSettingsStrc* pSettings, const void* pHelpers))&D3DCORE_Init, (int (__fastcall*)())&D3DCORE_Close, (int (__fastcall*)(void* hWnd, int nResolutionMode))&D3DCORE_CreateSurface, (int (__fastcall*)())&D3DCORE_ReleaseWindow, (void (__fastcall*)(void* hWnd, int nResolutionMode, int nWindowState))&D3DCORE_PauseSurface, (int (__fastcall*)(int bClear, unsigned char nRed, unsigned char nGreen, unsigned char nBlue))&D3DCORE_StartDraw, (int (__fastcall*)())&D3DCORE_EndDraw, (int (__fastcall*)())&D3DCORE_FlipPrimary, (int (__fastcall*)(void* hWnd, int nResolutionMode))&D3DCORE_ChangeRes, (int (__fastcall*)(unsigned char* pBuffer))&D3DCORE_GetBackBuffer, (int (__fastcall*)(int bActive, int bWindowed))&D3DCORE_ActivateWindow, (int (__fastcall*)(int nOption, int nValue))&D3DCORE_SetOption, (int (__fastcall*)())&D3DCORE_BeginCutScene, (void (__fastcall*)(const char* szFile, int nResolutionMode, void* pfFrame))&D3DCORE_OpenSmackCutscene, (int (__fastcall*)())&D3DCORE_CheckCutScene, (void (__fastcall*)(const char* szSmacker, unsigned char* pBuffer, int nVersion))&D3DSMACK_DecodeSmacker, (void (__fastcall*)(void* pContext))&D3DSMACK_PlaySmacker, (void (__fastcall*)(void* pContext))&D3DSMACK_CloseSmacker, (D2CacheStatsStrc* (__fastcall*)())&QSERVER_GetFloorCacheSize, (int (__fastcall*)(int* pWidth, int* pHeight))&D3DCORE_GetScreenSize, (void (__fastcall*)(int nScaleFactor))&D3DCORE_SetGlobalScale, (int (__fastcall*)(int nGamma))&D3DCORE_SetGamma, (int (__fastcall*)())&D3DCORE_GetMaskedFlags, (void (__fastcall*)(int nScaleX, int nScaleY))&sub_006B9850_SetOrigin, (void (__fastcall*)(int nPosX, int nPosY, int nBias, int* pXAdjust, int* pYAdjust))&sub_006B9860_Project, (void (__fastcall*)(int nPosX, int nPosY, int nAngle, int* pXAdjust, int* pYAdjust, int bOrder))&sub_006B9910_ProjectPoint, (void (__fastcall*)())&sub_006B9A00_ResetScale, (void (__fastcall*)(tagPALETTEENTRY* pPalette))&D3DCORE_SetPalette, (void (__fastcall*)(D2PaletteTableStrc* pPaletteTables))&D3DCORE_SetPaletteView, (void (__fastcall*)(int nRed, int nGreen, int nBlue))&sub_006B9710_SetColorComponents, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, D2GfxLightExStrc* pLight, int nPosX, int nPosY, int nWorldXpos, int nWorldYpos, unsigned char nAlpha, int nScreenPanels, void* pTileData))&sub_006B9170_DrawGrid, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned int dwGamma, int eDrawMode, int nScreenMode, unsigned char* pPalette))&D3DSPRITE_DrawFlatSprite, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned int dwGamma, int eDrawMode, unsigned char* pPalette))&D3DSPRITE_CelDraw, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned int dwGamma, int eDrawMode, int nGlobalPaletteShift))&D3DSPRITE_CelDrawColor, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, int nSkipLines, int nDrawLines, int eDrawMode))&D3DSPRITE_DrawSpriteRows, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY))&D3DSPRITE_DrawSpriteShadow, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned char nPaletteIndex))&D3DSPRITE_CelDrawHilight, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, void* pCropRect, int eDrawMode))&D3DSPRITE_DrawSpriteClipped, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, int nPosX, int nPosY, D2GfxLightStrc* pLight, int nScreenPanels))&sub_006B8E90_DrawWallTile, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, int nPosX, int nPosY, D2GfxLightStrc* pLight, int nScreenPanels, unsigned char nAlpha))&sub_006B8E60_DrawRelay, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, int nPosX, int nPosY, int eDrawMode, int nScreenPanels))&sub_006B86F0_DrawShadow, (void (__fastcall*)(tagRECT* pRect, unsigned char nPaletteIndex))&sub_006B7C90_DrawDiamond, (void (__fastcall*)(tagRECT* pRect, unsigned char nPaletteIndex))&sub_006B7D80_DrawRectangle, (void (__fastcall*)(tagRECT* pRect, unsigned char nPaletteIndex))&sub_006B7ED0_CallRect, (void (__fastcall*)(tagPOINT* pPoint, unsigned char nSize, unsigned char nPaletteIndex))&sub_006B7F20_CallSquare, (void (__fastcall*)(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, int eDrawMode))&sub_006B77B0_Call, (void (__fastcall*)(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, unsigned char nAlpha))&sub_006B7980_DrawRectangle, (void (__fastcall*)(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, unsigned char nAlpha))&sub_006B7B30_DrawLine, (void (__fastcall*)(int bPartial))&sub_006B7F70_ClearTarget, (void (__fastcall*)(int nPosX, int nPosY, const char* szFormat, char* va))&sub_006B7630_DrawTextV, (void (__fastcall*)(unsigned int* pLight, unsigned int* pPlayerLight, int nPosX, int nPosY))&sub_006B76C0_Nop, (void (__fastcall*)(int nPosX, int nPosY))&D3DSPRITE_DebugFillBackBuffer, (void (__fastcall*)())&D3DCORE_ClearCaches }; // 0x0074BF28
+extern D2GraphicsInterfaceStrc gtD3DGraphicsInterface = { (int (__fastcall*)(void* hInstance))&D3DCORE_LoadVideoConfiguration, (int (__fastcall*)(D2GfxSettingsStrc* pSettings, const void* pHelpers))&D3DCORE_Init, (int (__fastcall*)())&D3DCORE_Close, (int (__fastcall*)(void* hWnd, int nResolutionMode))&D3DCORE_CreateSurface, (int (__fastcall*)())&D3DCORE_ReleaseWindow, (void (__fastcall*)(void* hWnd, int nResolutionMode, int nWindowState))&D3DCORE_PauseSurface, (int (__fastcall*)(int bClear, unsigned char nRed, unsigned char nGreen, unsigned char nBlue))&D3DCORE_StartDraw, (int (__fastcall*)())&D3DCORE_EndDraw, (int (__fastcall*)())&D3DCORE_FlipPrimary, (int (__fastcall*)(void* hWnd, int nResolutionMode))&D3DCORE_ChangeRes, (int (__fastcall*)(unsigned char* pBuffer))&D3DCORE_GetBackBuffer, (int (__fastcall*)(int bActive, int bWindowed))&D3DCORE_ActivateWindow, (int (__fastcall*)(int nOption, int nValue))&D3DCORE_SetOption, (int (__fastcall*)())&D3DCORE_BeginCutScene, (void (__fastcall*)(const char* szFile, int nResolutionMode, void* pfFrame))&D3DCORE_OpenSmackCutscene, (int (__fastcall*)())&D3DCORE_CheckCutScene, (void (__fastcall*)(const char* szSmacker, unsigned char* pBuffer, int nVersion))&D3DSMACK_DecodeSmacker, (void (__fastcall*)(void* pContext))&D3DSMACK_PlaySmacker, (void (__fastcall*)(void* pContext))&D3DSMACK_CloseSmacker, (D2CacheStatsStrc* (__fastcall*)())&QSERVER_GetFloorCacheSize, (int (__fastcall*)(int* pWidth, int* pHeight))&D3DCORE_GetScreenSize, (void (__fastcall*)(int nScaleFactor))&D3DCORE_SetGlobalScale, (int (__fastcall*)(int nGamma))&D3DCORE_SetGamma, (int (__fastcall*)())&D3DCORE_GetMaskedFlags, (void (__fastcall*)(int nScaleX, int nScaleY))&D3D_UpdatePerspective, (void (__fastcall*)(int nPosX, int nPosY, int nBias, int* pXAdjust, int* pYAdjust))&D3D_PerspectiveTransform, (void (__fastcall*)(int nPosX, int nPosY, int nAngle, int* pXAdjust, int* pYAdjust, int bOrder))&D3D_PerspectiveTransformScale, (void (__fastcall*)())&D3D_PerspectiveClearScale, (void (__fastcall*)(tagPALETTEENTRY* pPalette))&D3DCORE_SetPalette, (void (__fastcall*)(D2PaletteTableStrc* pPaletteTables))&D3DCORE_SetPaletteView, (void (__fastcall*)(int nRed, int nGreen, int nBlue))&D3D_SetAmbientColor, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, D2GfxLightExStrc* pLight, int nPosX, int nPosY, int nWorldXpos, int nWorldYpos, unsigned char nAlpha, int nScreenPanels, void* pTileData))&D3D_FloorTileDraw, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned int dwGamma, int eDrawMode, int nScreenMode, unsigned char* pPalette))&D3DSPRITE_DrawFlatSprite, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned int dwGamma, int eDrawMode, unsigned char* pPalette))&D3DSPRITE_CelDraw, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned int dwGamma, int eDrawMode, int nGlobalPaletteShift))&D3DSPRITE_CelDrawColor, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, int nSkipLines, int nDrawLines, int eDrawMode))&D3DSPRITE_DrawSpriteRows, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY))&D3DSPRITE_DrawSpriteShadow, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, unsigned char nPaletteIndex))&D3DSPRITE_CelDrawHilight, (void (__fastcall*)(D2GfxDataStrc* pData, int nPosX, int nPosY, void* pCropRect, int eDrawMode))&D3DSPRITE_DrawSpriteClipped, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, int nPosX, int nPosY, D2GfxLightStrc* pLight, int nScreenPanels))&D3D_TileDrawLit, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, int nPosX, int nPosY, D2GfxLightStrc* pLight, int nScreenPanels, unsigned char nAlpha))&D3D_TileDrawTrans, (int (__fastcall*)(D2TileLibraryEntryStrc* pTile, int nPosX, int nPosY, int eDrawMode, int nScreenPanels))&D3D_ShadowTileDraw, (void (__fastcall*)(tagRECT* pRect, unsigned char nPaletteIndex))&D3D_UtilDiamond, (void (__fastcall*)(tagRECT* pRect, unsigned char nPaletteIndex))&D3D_UtilRect, (void (__fastcall*)(tagRECT* pRect, unsigned char nPaletteIndex))&D3D_UtilFilledRect, (void (__fastcall*)(tagPOINT* pPoint, unsigned char nSize, unsigned char nPaletteIndex))&D3D_UtilPoint, (void (__fastcall*)(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, int eDrawMode))&D3D_DrawBox, (void (__fastcall*)(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, unsigned char nAlpha))&D3D_DrawBoxAlpha, (void (__fastcall*)(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, unsigned char nAlpha))&D3D_DrawLine, (void (__fastcall*)(int bPartial))&D3D_ClearScreen, (void (__fastcall*)(int nPosX, int nPosY, const char* szFormat, char* va))&D3D_OutputString, (void (__fastcall*)(unsigned int* pLight, unsigned int* pPlayerLight, int nPosX, int nPosY))&D3D_DebugDraw, (void (__fastcall*)(int nPosX, int nPosY))&D3DSPRITE_DebugFillBackBuffer, (void (__fastcall*)())&D3DCORE_ClearCaches }; // 0x0074BF28
 
 extern "C" const char gszD3DCoreFile[18] = ".\\Src\\d3dCore.cpp"; // 0x006FC120

@@ -556,6 +556,7 @@ set(IBLIS_SRP_SOURCES
 )
 
 set(IBLIS_Storm_SOURCES
+    Source/Storm/SOURCE/HUFFMAN.CPP
     Source/Storm/SOURCE/SBig.cpp
     Source/Storm/SOURCE/SBig_00423100.cpp
     Source/Storm/SOURCE/SBig_004242C0.cpp
@@ -719,6 +720,7 @@ set_source_files_properties(
     Source/Storm/SOURCE/SBig_00425350.cpp
     Source/Storm/SOURCE/SBMP.CPP
     Source/Storm/SOURCE/SCMD.CPP
+    Source/Storm/SOURCE/SCOMP.CPP
     Source/Storm/SOURCE/SERR.CPP
     Source/Storm/SOURCE/SEVT.CPP
     Source/Storm/SOURCE/SLOG.CPP
@@ -1141,8 +1143,8 @@ set_source_files_properties(
 # /TP /Gy /O2 /Oy- /Ob1 /Gd /EHsc
 set_source_files_properties(
     Source/D2Game/GAME/Task.cpp
+    Source/Storm/SOURCE/HUFFMAN.CPP
     Source/Storm/SOURCE/SBig.cpp
-    Source/Storm/SOURCE/SCOMP.CPP
     Source/Storm/SOURCE/SFILE.CPP
     Source/Storm/SOURCE/SSignature_0041D4D0.cpp
     PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob1;/Gd;/EHsc")

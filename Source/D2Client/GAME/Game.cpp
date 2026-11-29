@@ -5344,15 +5344,15 @@ extern "C" int __cdecl INV_GetPanelY()
 
 extern "C" void __cdecl UI_DrawLoadingScreen2(); // 0x0045FDE0
 extern "C" void __cdecl UI_DrawFrame(); // 0x00460190
-extern "C" void __cdecl sub_0044AB70_McpIncomingIgnore(); // 0x0044AB70
-extern "C" void __cdecl sub_0044ABA0_McpIncoming02(); // 0x0044ABA0
-extern "C" void __cdecl sub_0044ABC0_McpIncoming07(); // 0x0044ABC0
-extern "C" void __cdecl sub_0044ABE0_McpIncoming03(); // 0x0044ABE0
-extern "C" void __cdecl sub_0044AC20_McpIncoming04(); // 0x0044AC20
+extern "C" void __cdecl WINMAIN_IgnoreMcpPacket(); // 0x0044AB70
+extern "C" void __cdecl WINMAIN_HandleMcpCharCreate(); // 0x0044ABA0
+extern "C" void __cdecl WINMAIN_HandleMcpCharLogon(); // 0x0044ABC0
+extern "C" void __cdecl WINMAIN_HandleMcpCreateGame(); // 0x0044ABE0
+extern "C" void __cdecl WINMAIN_HandleMcpJoinGame(); // 0x0044AC20
 extern "C" void __cdecl sub_0044ADF0_McpIncoming08(); // 0x0044ADF0
 extern "C" void __cdecl sub_0044AE10_McpIncoming09(); // 0x0044AE10
-extern "C" void __cdecl sub_0044AE30_McpIncoming0A(); // 0x0044AE30
-extern "C" void __cdecl sub_0044AE60_McpIncoming18(); // 0x0044AE60
+extern "C" void __cdecl WINMAIN_HandleMcpCharDelete(); // 0x0044AE30
+extern "C" void __cdecl WINMAIN_HandleMcpCharUpgrade(); // 0x0044AE60
 extern "C" void __cdecl sub_0044AE80_McpIncoming0B(); // 0x0044AE80
 extern "C" void __cdecl sub_0044AEA0_McpIncoming0C(); // 0x0044AEA0
 extern "C" void __cdecl sub_0044AEC0_McpIncoming0E(); // 0x0044AEC0

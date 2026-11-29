@@ -4875,3 +4875,4 @@ extern "C" struct d2data_0070F818_t gData_0070F818 = {
     (const void*)"Unknown",
     (const void*)"14"
 }; // 0x0070F818
+unsigned int gnGoldPanelValue; // 0x007A2A68

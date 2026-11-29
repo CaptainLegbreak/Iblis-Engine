@@ -14,8 +14,6 @@ struct D2PlayerWeaponSequencesStrc
     D2AnimSeqRecordStrc weaponRecords[14];
 };
 
-extern D2PlayerWeaponSequencesStrc* gPlayerWeaponsSequenceTable[];                                                           // 0x007483B8
-extern const int gWeaponIndexToClassMap[14][2];                                                               // 0x00748418
 int __fastcall SKILLS_GetSeqNumFromSkill(D2UnitStrc* pUnit, D2SkillStrc* pSkill);                                       // 0x00643D00
 D2AnimSeqRecordStrc* __stdcall DATATBLS_GetMonSeqTableRecord(int nSequence);                                                // 0x00659E30
 int __stdcall COMPOSIT_GetWeaponClassId(D2UnitStrc* pUnit, D2InventoryStrc* pInventory, int* pWeaponClass, int nAnimMode, int bUseConvertedMode); // 0x0064F380
@@ -23,6 +21,1072 @@ extern "C" const char gszEmptyAssertText;                                       
 extern "C" __declspec(noreturn) void __cdecl exit(int nCode);                                                // 0x00681E09
 
 #define SEQ_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", sub_00408090(), line); exit(-1); }
+
+#include "D2PlayerModes.h"
+#include "D2LanguageNames.h"
+
+D2AnimSeqTxt gaPlayerSequenceSacrifice_1HT[7] = { // 0x007466DC
+    { 0, PLRMODE_ATTACK2, 0, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 7, 0, 1 },
+    { 0, PLRMODE_ATTACK2, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 13, 0, 0 }
+};
+
+D2AnimSeqTxt gaPlayerSequenceHandToHand1[13] = { // 0x00746708
+    { 0, PLRMODE_ATTACK1, 0, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 3, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 5, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 6, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 7, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 8, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 9, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 11, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 12, 0, 0 }
+};
+
+D2AnimSeqTxt gaPlayerSequenceHandToHand2[14] = { // 0x00746758
+    { 0, PLRMODE_ATTACK1, 0, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 3, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 5, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 6, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 7, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 9, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 11, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 12, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 13, 0, 0 }
+};
+
+D2AnimSeqTxt gaPlayerSequenceJab_BOW[18] = { // 0x007467B0
+    { 0, PLRMODE_ATTACK1, 5, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 6, 0, 3 },
+    { 0, PLRMODE_ATTACK1, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 9, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 11, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 13, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 6, 0, 3 },
+    { 0, PLRMODE_ATTACK2, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 9, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 11, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 13, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 6, 0, 3 },
+    { 0, PLRMODE_ATTACK2, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 9, 0, 1 },
+    { 0, PLRMODE_ATTACK2, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 13, 0, 0 }
+};
+
+D2AnimSeqTxt gaPlayerSequenceJab_1HS[21] = { // 0x00746820
+    { 0, PLRMODE_ATTACK1, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 7, 0, 3 },
+    { 0, PLRMODE_ATTACK1, 9, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 10, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 12, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 13, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 15, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 6, 0, 3 },
+    { 0, PLRMODE_ATTACK2, 9, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 10, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 12, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 13, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 15, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 6, 0, 3 },
+    { 0, PLRMODE_ATTACK2, 9, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 10, 0, 1 },
+    { 0, PLRMODE_ATTACK2, 11, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 13, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 15, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceJab = { // 0x007468A0
+    {
+        { gaPlayerSequenceHandToHand1, 13, 13 },
+        { gaPlayerSequenceJab_BOW, 18, 18 },
+        { gaPlayerSequenceJab_1HS, 21, 21 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceSacrifice_STF[8] = { // 0x00746948
+    { 0, PLRMODE_ATTACK1, 0, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 6, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 8, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 13, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 15, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceSacrifice = { // 0x00746978
+    {
+        { gaPlayerSequenceHandToHand2, 14, 14 },
+        { 0 },
+        { 0 },
+        { gaPlayerSequenceSacrifice_1HT, 7, 7 },
+        { gaPlayerSequenceSacrifice_STF, 8, 8 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceChastise_1HT[16] = { // 0x00746A20
+    { 0, PLRMODE_SPECIAL1, 3, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 4, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 5, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 6, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 7, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 8, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 6, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 7, 0, 1 },
+    { 0, PLRMODE_ATTACK2, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 11, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 13, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceChastise = { // 0x00746A80
+    {
+        { gaPlayerSequenceHandToHand2, 14, 14 },
+        { 0 },
+        { 0 },
+        { gaPlayerSequenceChastise_1HT, 16, 16 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceCharge[15] = { // 0x00746B28
+    { 0, PLRMODE_RUN, 0, 0, 1 },
+    { 0, PLRMODE_RUN, 1, 0, 1 },
+    { 0, PLRMODE_RUN, 2, 0, 1 },
+    { 0, PLRMODE_RUN, 3, 0, 1 },
+    { 0, PLRMODE_RUN, 4, 0, 1 },
+    { 0, PLRMODE_RUN, 5, 0, 1 },
+    { 0, PLRMODE_RUN, 6, 0, 1 },
+    { 0, PLRMODE_RUN, 7, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 5, 0, 3 },
+    { 0, PLRMODE_ATTACK1, 6, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 12, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceCharge = { // 0x00746B88
+    {
+        { gaPlayerSequenceCharge, 15, 15 },
+        { gaPlayerSequenceCharge, 15, 15 },
+        { gaPlayerSequenceCharge, 15, 15 },
+        { gaPlayerSequenceCharge, 15, 15 },
+        { gaPlayerSequenceCharge, 15, 15 },
+        { 0 },
+        { 0 },
+        { gaPlayerSequenceCharge, 15, 15 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceDefiance_1HT[6] = { // 0x00746C30
+    { 0, PLRMODE_ATTACK2, 5, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 6, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 7, 0, 1 },
+    { 0, PLRMODE_ATTACK2, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 12, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceDefiance = { // 0x00746C58
+    {
+        { gaPlayerSequenceHandToHand2, 14, 14 },
+        { 0 },
+        { 0 },
+        { gaPlayerSequenceDefiance_1HT, 6, 6 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceInferno[15] = { // 0x00746D00
+    { 0, PLRMODE_CAST, 0, 0, 0 },
+    { 0, PLRMODE_CAST, 1, 0, 0 },
+    { 0, PLRMODE_CAST, 2, 0, 0 },
+    { 0, PLRMODE_CAST, 3, 0, 0 },
+    { 0, PLRMODE_CAST, 4, 0, 0 },
+    { 0, PLRMODE_CAST, 5, 0, 0 },
+    { 0, PLRMODE_CAST, 6, 0, 0 },
+    { 0, PLRMODE_CAST, 7, 0, 0 },
+    { 0, PLRMODE_CAST, 8, 0, 0 },
+    { 0, PLRMODE_CAST, 9, 0, 0 },
+    { 0, PLRMODE_CAST, 9, 0, 1 },
+    { 0, PLRMODE_CAST, 10, 0, 0 },
+    { 0, PLRMODE_CAST, 11, 0, 0 },
+    { 0, PLRMODE_CAST, 12, 0, 0 },
+    { 0, PLRMODE_CAST, 13, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceInferno = { // 0x00746D60
+    {
+        { gaPlayerSequenceInferno, 15, 15 },
+        { gaPlayerSequenceInferno, 15, 15 },
+        { gaPlayerSequenceInferno, 15, 15 },
+        { gaPlayerSequenceInferno, 15, 15 },
+        { gaPlayerSequenceInferno, 15, 15 },
+        { gaPlayerSequenceInferno, 15, 15 },
+        { gaPlayerSequenceInferno, 15, 15 },
+        { gaPlayerSequenceInferno, 15, 15 },
+        { gaPlayerSequenceInferno, 15, 15 },
+        { gaPlayerSequenceInferno, 15, 15 },
+        { gaPlayerSequenceInferno, 15, 15 },
+        { gaPlayerSequenceInferno, 15, 15 },
+        { gaPlayerSequenceInferno, 15, 15 },
+        { gaPlayerSequenceInferno, 15, 15 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceStrafe_2HS[13] = { // 0x00746E08
+    { 0, PLRMODE_ATTACK1, 0, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 3, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 6, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 7, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 9, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 11, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 12, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 13, 0, 0 }
+};
+
+D2AnimSeqTxt gaPlayerSequenceStrafe_2HT[20] = { // 0x00746E58
+    { 0, PLRMODE_ATTACK1, 0, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 3, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 5, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 6, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 7, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 9, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 11, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 12, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 13, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 14, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 15, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 16, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 17, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 18, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 19, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceStrafe = { // 0x00746ED0
+    {
+        { gaPlayerSequenceHandToHand1, 13, 13 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { gaPlayerSequenceStrafe_2HS, 13, 13 },
+        { gaPlayerSequenceStrafe_2HT, 20, 20 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceImpale_BOW[21] = { // 0x00746F78
+    { 0, PLRMODE_ATTACK1, 0, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 3, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 3, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 5, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 6, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 7, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 9, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 11, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 12, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 13, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 14, 0, 0 }
+};
+
+D2AnimSeqTxt gaPlayerSequenceImpale_1HS[24] = { // 0x00746FF8
+    { 0, PLRMODE_ATTACK1, 0, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 3, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 3, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 5, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 6, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 7, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 9, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 11, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 12, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 13, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 14, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 15, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 16, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 17, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceImpale = { // 0x00747088
+    {
+        { gaPlayerSequenceHandToHand1, 13, 13 },
+        { gaPlayerSequenceImpale_BOW, 21, 21 },
+        { gaPlayerSequenceImpale_1HS, 24, 24 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceFend_BOW[16] = { // 0x00747130
+    { 0, PLRMODE_ATTACK1, 0, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 3, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 5, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 6, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 6, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 9, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 9, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 12, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 12, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 13, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 14, 0, 0 }
+};
+
+D2AnimSeqTxt gaPlayerSequenceFend_1HS[16] = { // 0x00747190
+    { 0, PLRMODE_ATTACK1, 0, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 6, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 6, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 9, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 9, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 12, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 14, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 14, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 15, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 16, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 17, 0, 0 },
+    { 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceFend = { // 0x007471F0
+    {
+        { gaPlayerSequenceHandToHand1, 13, 13 },
+        { gaPlayerSequenceFend_BOW, 16, 16 },
+        { gaPlayerSequenceFend_1HS, 16, 16 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceWhirlwind[8] = { // 0x00747298
+    { 0, PLRMODE_ATTACK1, 0, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 3, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 3, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 5, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 6, 0, 1 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceWhirlwind = { // 0x007472C8
+    {
+        { gaPlayerSequenceWhirlwind, 8, 8 },
+        { gaPlayerSequenceWhirlwind, 8, 8 },
+        { gaPlayerSequenceWhirlwind, 8, 8 },
+        { gaPlayerSequenceWhirlwind, 8, 8 },
+        { gaPlayerSequenceWhirlwind, 8, 8 },
+        { 0 },
+        { 0 },
+        { gaPlayerSequenceWhirlwind, 8, 8 },
+        { gaPlayerSequenceWhirlwind, 8, 8 },
+        { gaPlayerSequenceWhirlwind, 8, 8 },
+        { gaPlayerSequenceWhirlwind, 8, 8 },
+        { gaPlayerSequenceWhirlwind, 8, 8 },
+        { gaPlayerSequenceWhirlwind, 8, 8 },
+        { gaPlayerSequenceWhirlwind, 8, 8 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceDoubleSwing[17] = { // 0x00747370
+    { 0, PLRMODE_ATTACK1, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 6, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 7, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 9, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 11, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 13, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 14, 0, 0 },
+    { 0, PLRMODE_SPECIAL3, 2, 0, 1 },
+    { 0, PLRMODE_SPECIAL3, 4, 0, 0 },
+    { 0, PLRMODE_SPECIAL3, 5, 0, 0 },
+    { 0, PLRMODE_SPECIAL3, 6, 0, 0 },
+    { 0, PLRMODE_SPECIAL3, 8, 0, 0 },
+    { 0, PLRMODE_SPECIAL3, 9, 0, 0 },
+    { 0, PLRMODE_SPECIAL3, 10, 0, 0 },
+    { 0, PLRMODE_SPECIAL3, 11, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceDoubleSwing = { // 0x007473D8
+    {
+        { gaPlayerSequenceDoubleSwing, 17, 17 },
+        { gaPlayerSequenceDoubleSwing, 17, 17 },
+        { gaPlayerSequenceDoubleSwing, 17, 17 },
+        { gaPlayerSequenceDoubleSwing, 17, 17 },
+        { gaPlayerSequenceDoubleSwing, 17, 17 },
+        { gaPlayerSequenceDoubleSwing, 17, 17 },
+        { gaPlayerSequenceDoubleSwing, 17, 17 },
+        { gaPlayerSequenceDoubleSwing, 17, 17 },
+        { gaPlayerSequenceDoubleSwing, 17, 17 },
+        { gaPlayerSequenceDoubleSwing, 17, 17 },
+        { gaPlayerSequenceDoubleSwing, 17, 17 },
+        { gaPlayerSequenceDoubleSwing, 17, 17 },
+        { gaPlayerSequenceDoubleSwing, 17, 17 },
+        { gaPlayerSequenceDoubleSwing, 17, 17 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceLightning[19] = { // 0x00747480
+    { 0, PLRMODE_CAST, 0, 0, 0 },
+    { 0, PLRMODE_CAST, 1, 0, 0 },
+    { 0, PLRMODE_CAST, 3, 0, 0 },
+    { 0, PLRMODE_CAST, 4, 0, 0 },
+    { 0, PLRMODE_CAST, 5, 0, 0 },
+    { 0, PLRMODE_CAST, 7, 0, 0 },
+    { 0, PLRMODE_CAST, 8, 0, 0 },
+    { 0, PLRMODE_CAST, 9, 0, 1 },
+    { 0, PLRMODE_CAST, 9, 0, 0 },
+    { 0, PLRMODE_CAST, 9, 0, 0 },
+    { 0, PLRMODE_CAST, 9, 0, 0 },
+    { 0, PLRMODE_CAST, 10, 0, 0 },
+    { 0, PLRMODE_CAST, 9, 0, 0 },
+    { 0, PLRMODE_CAST, 9, 0, 0 },
+    { 0, PLRMODE_CAST, 9, 0, 0 },
+    { 0, PLRMODE_CAST, 10, 0, 0 },
+    { 0, PLRMODE_CAST, 11, 0, 0 },
+    { 0, PLRMODE_CAST, 12, 0, 0 },
+    { 0, PLRMODE_CAST, 13, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceLightning = { // 0x007474F8
+    {
+        { gaPlayerSequenceLightning, 19, 19 },
+        { gaPlayerSequenceLightning, 19, 19 },
+        { gaPlayerSequenceLightning, 19, 19 },
+        { gaPlayerSequenceLightning, 19, 19 },
+        { gaPlayerSequenceLightning, 19, 19 },
+        { gaPlayerSequenceLightning, 19, 19 },
+        { gaPlayerSequenceLightning, 19, 19 },
+        { gaPlayerSequenceLightning, 19, 19 },
+        { gaPlayerSequenceLightning, 19, 19 },
+        { gaPlayerSequenceLightning, 19, 19 },
+        { gaPlayerSequenceLightning, 19, 19 },
+        { gaPlayerSequenceLightning, 19, 19 },
+        { gaPlayerSequenceLightning, 19, 19 },
+        { gaPlayerSequenceLightning, 19, 19 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceLeap[15] = { // 0x007475A0
+    { 0, PLRMODE_SPECIAL1, 0, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 1, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 2, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 3, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 4, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 5, 0, 1 },
+    { 0, PLRMODE_SPECIAL1, 6, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 7, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 8, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 9, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 10, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 11, 0, 1 },
+    { 0, PLRMODE_SPECIAL1, 12, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 13, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 14, 0, 1 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceLeap = { // 0x00747600
+    {
+        { gaPlayerSequenceLeap, 15, 15 },
+        { gaPlayerSequenceLeap, 15, 15 },
+        { gaPlayerSequenceLeap, 15, 15 },
+        { gaPlayerSequenceLeap, 15, 15 },
+        { gaPlayerSequenceLeap, 15, 15 },
+        { gaPlayerSequenceLeap, 15, 15 },
+        { gaPlayerSequenceLeap, 15, 15 },
+        { gaPlayerSequenceLeap, 15, 15 },
+        { gaPlayerSequenceLeap, 15, 15 },
+        { gaPlayerSequenceLeap, 15, 15 },
+        { gaPlayerSequenceLeap, 15, 15 },
+        { gaPlayerSequenceLeap, 15, 15 },
+        { gaPlayerSequenceLeap, 15, 15 },
+        { gaPlayerSequenceLeap, 15, 15 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceLeapAttack_HTH[22] = { // 0x007476A8
+    { 0, PLRMODE_SPECIAL1, 0, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 1, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 2, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 3, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 4, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 5, 0, 1 },
+    { 0, PLRMODE_SPECIAL1, 6, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 7, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 8, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 9, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 10, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 11, 0, 1 },
+    { 0, PLRMODE_SPECIAL1, 12, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 13, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 14, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 5, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 6, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 7, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 9, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 11, 0, 0 }
+};
+
+D2AnimSeqTxt gaPlayerSequenceLeapAttack_BOW_1HT[25] = { // 0x00747730
+    { 0, PLRMODE_SPECIAL1, 0, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 1, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 2, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 3, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 4, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 5, 0, 1 },
+    { 0, PLRMODE_SPECIAL1, 6, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 7, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 8, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 9, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 10, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 11, 0, 1 },
+    { 0, PLRMODE_SPECIAL1, 12, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 13, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 14, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 6, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 7, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 9, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 11, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 12, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 13, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 14, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 15, 0, 0 }
+};
+
+D2AnimSeqTxt gaPlayerSequenceLeapAttack_1HS_XBW[28] = { // 0x007477C8
+    { 0, PLRMODE_SPECIAL1, 0, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 1, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 2, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 3, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 4, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 5, 0, 1 },
+    { 0, PLRMODE_SPECIAL1, 6, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 7, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 8, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 9, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 10, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 11, 0, 1 },
+    { 0, PLRMODE_SPECIAL1, 12, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 13, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 14, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 6, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 7, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 9, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 11, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 12, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 13, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 14, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 15, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 16, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 17, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 18, 0, 0 }
+};
+
+D2AnimSeqTxt gaPlayerSequenceLeapAttack_STF[27] = { // 0x00747870
+    { 0, PLRMODE_SPECIAL1, 0, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 1, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 2, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 3, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 4, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 5, 0, 1 },
+    { 0, PLRMODE_SPECIAL1, 6, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 7, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 8, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 9, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 10, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 11, 0, 1 },
+    { 0, PLRMODE_SPECIAL1, 12, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 13, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 14, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 6, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 7, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 8, 0, 1 },
+    { 0, PLRMODE_ATTACK1, 9, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 11, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 12, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 13, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 14, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 15, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 16, 0, 0 },
+    { 0, PLRMODE_ATTACK1, 17, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceLeapAttack = { // 0x00747918
+    {
+        { gaPlayerSequenceLeapAttack_HTH, 22, 22 },
+        { gaPlayerSequenceLeapAttack_BOW_1HT, 25, 25 },
+        { gaPlayerSequenceLeapAttack_1HS_XBW, 28, 28 },
+        { gaPlayerSequenceLeapAttack_BOW_1HT, 25, 25 },
+        { gaPlayerSequenceLeapAttack_STF, 27, 27 },
+        { 0 },
+        { 0 },
+        { gaPlayerSequenceLeapAttack_1HS_XBW, 28, 28 },
+        { gaPlayerSequenceLeapAttack_HTH, 22, 22 },
+        { gaPlayerSequenceLeapAttack_HTH, 22, 22 },
+        { gaPlayerSequenceLeapAttack_HTH, 22, 22 },
+        { gaPlayerSequenceLeapAttack_HTH, 22, 22 },
+        { gaPlayerSequenceLeapAttack_HTH, 22, 22 },
+        { gaPlayerSequenceLeapAttack_HTH, 22, 22 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceDoubleThrow[12] = { // 0x007479C0
+    { 0, PLRMODE_THROW, 2, 0, 0 },
+    { 0, PLRMODE_THROW, 3, 0, 0 },
+    { 0, PLRMODE_THROW, 4, 0, 0 },
+    { 0, PLRMODE_THROW, 6, 0, 0 },
+    { 0, PLRMODE_THROW, 7, 0, 0 },
+    { 0, PLRMODE_THROW, 8, 0, 1 },
+    { 0, PLRMODE_SPECIAL3, 2, 0, 0 },
+    { 0, PLRMODE_SPECIAL3, 4, 0, 0 },
+    { 0, PLRMODE_SPECIAL3, 5, 0, 0 },
+    { 0, PLRMODE_SPECIAL3, 7, 0, 1 },
+    { 0, PLRMODE_SPECIAL3, 8, 0, 0 },
+    { 0, PLRMODE_SPECIAL3, 10, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceDoubleThrow = { // 0x00747A08
+    {
+        { gaPlayerSequenceDoubleThrow, 12, 12 },
+        { gaPlayerSequenceDoubleThrow, 12, 12 },
+        { gaPlayerSequenceDoubleThrow, 12, 12 },
+        { gaPlayerSequenceDoubleThrow, 12, 12 },
+        { gaPlayerSequenceDoubleThrow, 12, 12 },
+        { gaPlayerSequenceDoubleThrow, 12, 12 },
+        { gaPlayerSequenceDoubleThrow, 12, 12 },
+        { gaPlayerSequenceDoubleThrow, 12, 12 },
+        { gaPlayerSequenceDoubleThrow, 12, 12 },
+        { gaPlayerSequenceDoubleThrow, 12, 12 },
+        { gaPlayerSequenceDoubleThrow, 12, 12 },
+        { gaPlayerSequenceDoubleThrow, 12, 12 },
+        { gaPlayerSequenceDoubleThrow, 12, 12 },
+        { gaPlayerSequenceDoubleThrow, 12, 12 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceDragonClaw_HTH_HT1[12] = { // 0x00747AB0
+    { 0, PLRMODE_ATTACK2, 0, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 3, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 5, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 6, 0, 1 },
+    { 0, PLRMODE_ATTACK2, 7, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 8, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 9, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 10, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 11, 0, 0 }
+};
+
+D2AnimSeqTxt gaPlayerSequenceDragonClaw_HT2[16] = { // 0x00747AF8
+    { 0, PLRMODE_ATTACK2, 0, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 1, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 2, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 3, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 4, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 5, 0, 0 },
+    { 0, PLRMODE_ATTACK2, 6, 0, 1 },
+    { 0, PLRMODE_SPECIAL4, 3, 0, 0 },
+    { 0, PLRMODE_SPECIAL4, 4, 0, 0 },
+    { 0, PLRMODE_SPECIAL4, 5, 0, 0 },
+    { 0, PLRMODE_SPECIAL4, 6, 0, 1 },
+    { 0, PLRMODE_SPECIAL4, 7, 0, 0 },
+    { 0, PLRMODE_SPECIAL4, 8, 0, 0 },
+    { 0, PLRMODE_SPECIAL4, 9, 0, 0 },
+    { 0, PLRMODE_SPECIAL4, 10, 0, 0 },
+    { 0, PLRMODE_SPECIAL4, 11, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceDragonClaw = { // 0x00747B58
+    {
+        { gaPlayerSequenceDragonClaw_HTH_HT1, 12, 12 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { gaPlayerSequenceDragonClaw_HTH_HT1, 12, 12 },
+        { gaPlayerSequenceDragonClaw_HT2, 16, 16 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceProjection[19] = { // 0x00747C00
+    { 0, PLRMODE_CAST, 0, 0, 0 },
+    { 0, PLRMODE_CAST, 1, 0, 0 },
+    { 0, PLRMODE_CAST, 2, 0, 0 },
+    { 0, PLRMODE_CAST, 3, 0, 0 },
+    { 0, PLRMODE_CAST, 4, 0, 0 },
+    { 0, PLRMODE_CAST, 5, 0, 0 },
+    { 0, PLRMODE_CAST, 6, 0, 0 },
+    { 0, PLRMODE_CAST, 7, 0, 1 },
+    { 0, PLRMODE_CAST, 8, 0, 0 },
+    { 0, PLRMODE_CAST, 9, 0, 0 },
+    { 0, PLRMODE_CAST, 10, 0, 0 },
+    { 0, PLRMODE_CAST, 11, 0, 1 },
+    { 0, PLRMODE_CAST, 13, 0, 0 },
+    { 0, PLRMODE_CAST, 14, 0, 0 },
+    { 0, PLRMODE_CAST, 15, 0, 0 },
+    { 0, PLRMODE_CAST, 16, 0, 0 },
+    { 0, PLRMODE_CAST, 17, 0, 0 },
+    { 0, PLRMODE_CAST, 18, 0, 1 },
+    { 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceProjection = { // 0x00747C78
+    {
+        { gaPlayerSequenceProjection, 19, 19 },
+        { gaPlayerSequenceProjection, 19, 19 },
+        { gaPlayerSequenceProjection, 19, 19 },
+        { gaPlayerSequenceProjection, 19, 19 },
+        { gaPlayerSequenceProjection, 19, 19 },
+        { gaPlayerSequenceProjection, 19, 19 },
+        { gaPlayerSequenceProjection, 19, 19 },
+        { gaPlayerSequenceProjection, 19, 19 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { gaPlayerSequenceProjection, 19, 19 },
+        { gaPlayerSequenceProjection, 19, 19 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceDragonTalon[20] = { // 0x00747D20
+    { 0, PLRMODE_KICK, 0, 0, 0 },
+    { 0, PLRMODE_KICK, 1, 0, 0 },
+    { 0, PLRMODE_KICK, 2, 0, 0 },
+    { 0, PLRMODE_KICK, 3, 0, 0 },
+    { 0, PLRMODE_KICK, 4, 0, 1 },
+    { 0, PLRMODE_KICK, 5, 0, 0 },
+    { 0, PLRMODE_KICK, 2, 0, 0 },
+    { 0, PLRMODE_KICK, 3, 0, 0 },
+    { 0, PLRMODE_KICK, 4, 0, 1 },
+    { 0, PLRMODE_KICK, 5, 0, 0 },
+    { 0, PLRMODE_KICK, 2, 0, 0 },
+    { 0, PLRMODE_KICK, 3, 0, 0 },
+    { 0, PLRMODE_KICK, 4, 0, 0 },
+    { 0, PLRMODE_KICK, 5, 0, 1 },
+    { 0, PLRMODE_KICK, 6, 0, 0 },
+    { 0, PLRMODE_KICK, 7, 0, 0 },
+    { 0, PLRMODE_KICK, 8, 0, 0 },
+    { 0, PLRMODE_KICK, 9, 0, 0 },
+    { 0, PLRMODE_KICK, 10, 0, 0 },
+    { 0, PLRMODE_KICK, 11, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceDragonTalon = { // 0x00747D98
+    {
+        { gaPlayerSequenceDragonTalon, 20, 20 },
+        { gaPlayerSequenceDragonTalon, 20, 20 },
+        { gaPlayerSequenceDragonTalon, 20, 20 },
+        { gaPlayerSequenceDragonTalon, 20, 20 },
+        { gaPlayerSequenceDragonTalon, 20, 20 },
+        { gaPlayerSequenceDragonTalon, 20, 20 },
+        { gaPlayerSequenceDragonTalon, 20, 20 },
+        { gaPlayerSequenceDragonTalon, 20, 20 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { gaPlayerSequenceDragonTalon, 20, 20 },
+        { gaPlayerSequenceDragonTalon, 20, 20 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceArcticBlast[15] = { // 0x00747E40
+    { 0, PLRMODE_SPECIAL1, 0, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 1, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 2, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 3, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 4, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 5, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 6, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 7, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 8, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 9, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 9, 0, 1 },
+    { 0, PLRMODE_SPECIAL1, 10, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 11, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 12, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 13, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceArcticBlast = { // 0x00747EA0
+    {
+        { gaPlayerSequenceArcticBlast, 15, 15 },
+        { gaPlayerSequenceArcticBlast, 15, 15 },
+        { gaPlayerSequenceArcticBlast, 15, 15 },
+        { gaPlayerSequenceArcticBlast, 15, 15 },
+        { gaPlayerSequenceArcticBlast, 15, 15 },
+        { gaPlayerSequenceArcticBlast, 15, 15 },
+        { gaPlayerSequenceArcticBlast, 15, 15 },
+        { gaPlayerSequenceArcticBlast, 15, 15 },
+        { gaPlayerSequenceArcticBlast, 15, 15 },
+        { gaPlayerSequenceArcticBlast, 15, 15 },
+        { gaPlayerSequenceArcticBlast, 15, 15 },
+        { gaPlayerSequenceArcticBlast, 15, 15 },
+        { gaPlayerSequenceArcticBlast, 15, 15 },
+        { gaPlayerSequenceArcticBlast, 15, 15 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceDragonBreath[17] = { // 0x00747F48
+    { 0, PLRMODE_SPECIAL1, 0, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 1, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 2, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 3, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 4, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 5, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 6, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 7, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 8, 0, 1 },
+    { 0, PLRMODE_SPECIAL1, 9, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 10, 0, 1 },
+    { 0, PLRMODE_SPECIAL1, 11, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 12, 0, 1 },
+    { 0, PLRMODE_SPECIAL1, 12, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 13, 0, 1 },
+    { 0, PLRMODE_SPECIAL1, 13, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 14, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceDragonBreath = { // 0x00747FB0
+    {
+        { gaPlayerSequenceDragonBreath, 17, 17 },
+        { gaPlayerSequenceDragonBreath, 17, 17 },
+        { gaPlayerSequenceDragonBreath, 17, 17 },
+        { gaPlayerSequenceDragonBreath, 17, 17 },
+        { gaPlayerSequenceDragonBreath, 17, 17 },
+        { gaPlayerSequenceDragonBreath, 17, 17 },
+        { gaPlayerSequenceDragonBreath, 17, 17 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { 0 },
+        { gaPlayerSequenceDragonBreath, 17, 17 },
+        { gaPlayerSequenceDragonBreath, 17, 17 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceDragonFlight[23] = { // 0x00748058
+    { 0, PLRMODE_CAST, 0, 0, 0 },
+    { 0, PLRMODE_CAST, 1, 0, 0 },
+    { 0, PLRMODE_CAST, 2, 0, 0 },
+    { 0, PLRMODE_CAST, 3, 0, 0 },
+    { 0, PLRMODE_CAST, 4, 0, 0 },
+    { 0, PLRMODE_CAST, 5, 0, 0 },
+    { 0, PLRMODE_CAST, 6, 0, 0 },
+    { 0, PLRMODE_CAST, 7, 0, 0 },
+    { 0, PLRMODE_CAST, 8, 0, 0 },
+    { 0, PLRMODE_CAST, 9, 0, 1 },
+    { 0, PLRMODE_KICK, 0, 0, 0 },
+    { 0, PLRMODE_KICK, 1, 0, 0 },
+    { 0, PLRMODE_KICK, 2, 0, 0 },
+    { 0, PLRMODE_KICK, 3, 0, 0 },
+    { 0, PLRMODE_KICK, 4, 0, 1 },
+    { 0, PLRMODE_KICK, 5, 0, 0 },
+    { 0, PLRMODE_KICK, 6, 0, 0 },
+    { 0, PLRMODE_KICK, 7, 0, 0 },
+    { 0, PLRMODE_KICK, 8, 0, 0 },
+    { 0, PLRMODE_KICK, 9, 0, 0 },
+    { 0, PLRMODE_KICK, 10, 0, 0 },
+    { 0, PLRMODE_KICK, 11, 0, 0 },
+    { 0, PLRMODE_KICK, 12, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceDragonFlight = { // 0x007480E8
+    {
+        { gaPlayerSequenceDragonFlight, 23, 23 },
+        { gaPlayerSequenceDragonFlight, 23, 23 },
+        { gaPlayerSequenceDragonFlight, 23, 23 },
+        { gaPlayerSequenceDragonFlight, 23, 23 },
+        { gaPlayerSequenceDragonFlight, 23, 23 },
+        { gaPlayerSequenceDragonFlight, 23, 23 },
+        { gaPlayerSequenceDragonFlight, 23, 23 },
+        { gaPlayerSequenceDragonFlight, 23, 23 },
+        { gaPlayerSequenceDragonFlight, 23, 23 },
+        { gaPlayerSequenceDragonFlight, 23, 23 },
+        { gaPlayerSequenceDragonFlight, 23, 23 },
+        { gaPlayerSequenceDragonFlight, 23, 23 },
+        { gaPlayerSequenceDragonFlight, 23, 23 },
+        { gaPlayerSequenceDragonFlight, 23, 23 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceUnmorph[16] = { // 0x00748190
+    { 0, PLRMODE_SPECIAL1, 15, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 14, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 13, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 12, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 11, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 10, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 9, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 8, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 7, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 6, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 5, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 4, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 3, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 2, 0, 1 },
+    { 0, PLRMODE_SPECIAL1, 1, 0, 0 },
+    { 0, PLRMODE_SPECIAL1, 0, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceUnmorph = { // 0x007481F0
+    {
+        { gaPlayerSequenceUnmorph, 16, 16 },
+        { gaPlayerSequenceUnmorph, 16, 16 },
+        { gaPlayerSequenceUnmorph, 16, 16 },
+        { gaPlayerSequenceUnmorph, 16, 16 },
+        { gaPlayerSequenceUnmorph, 16, 16 },
+        { gaPlayerSequenceUnmorph, 16, 16 },
+        { gaPlayerSequenceUnmorph, 16, 16 },
+        { gaPlayerSequenceUnmorph, 16, 16 },
+        { gaPlayerSequenceUnmorph, 16, 16 },
+        { gaPlayerSequenceUnmorph, 16, 16 },
+        { gaPlayerSequenceUnmorph, 16, 16 },
+        { gaPlayerSequenceUnmorph, 16, 16 },
+        { gaPlayerSequenceUnmorph, 16, 16 },
+        { gaPlayerSequenceUnmorph, 16, 16 }
+    }
+};
+
+D2AnimSeqTxt gaPlayerSequenceBladeFury[19] = { // 0x00748298
+    { 0, PLRMODE_CAST, 0, 0, 0 },
+    { 0, PLRMODE_CAST, 1, 0, 0 },
+    { 0, PLRMODE_CAST, 2, 0, 0 },
+    { 0, PLRMODE_CAST, 3, 0, 0 },
+    { 0, PLRMODE_CAST, 4, 0, 0 },
+    { 0, PLRMODE_CAST, 5, 0, 0 },
+    { 0, PLRMODE_CAST, 6, 0, 0 },
+    { 0, PLRMODE_CAST, 7, 0, 0 },
+    { 0, PLRMODE_CAST, 8, 0, 0 },
+    { 0, PLRMODE_CAST, 9, 0, 0 },
+    { 0, PLRMODE_CAST, 9, 0, 0 },
+    { 0, PLRMODE_CAST, 9, 0, 0 },
+    { 0, PLRMODE_CAST, 10, 0, 1 },
+    { 0, PLRMODE_CAST, 11, 0, 0 },
+    { 0, PLRMODE_CAST, 12, 0, 0 },
+    { 0, PLRMODE_CAST, 13, 0, 0 },
+    { 0, PLRMODE_CAST, 14, 0, 0 },
+    { 0, PLRMODE_CAST, 15, 0, 0 },
+    { 0, PLRMODE_CAST, 16, 0, 0 }
+};
+
+D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceBladeFury = { // 0x00748310
+    {
+        { gaPlayerSequenceBladeFury, 19, 19 },
+        { gaPlayerSequenceBladeFury, 19, 19 },
+        { gaPlayerSequenceBladeFury, 19, 19 },
+        { gaPlayerSequenceBladeFury, 19, 19 },
+        { gaPlayerSequenceBladeFury, 19, 19 },
+        { gaPlayerSequenceBladeFury, 19, 19 },
+        { gaPlayerSequenceBladeFury, 19, 19 },
+        { gaPlayerSequenceBladeFury, 19, 19 },
+        { gaPlayerSequenceBladeFury, 19, 19 },
+        { gaPlayerSequenceBladeFury, 19, 19 },
+        { gaPlayerSequenceBladeFury, 19, 19 },
+        { gaPlayerSequenceBladeFury, 19, 19 },
+        { gaPlayerSequenceBladeFury, 19, 19 },
+        { gaPlayerSequenceBladeFury, 19, 19 }
+    }
+};
+
+D2PlayerWeaponSequencesStrc* gPlayerWeaponsSequenceTable[24] = { // 0x007483B8
+    0, &gtPlayerWeaponsSequenceJab, &gtPlayerWeaponsSequenceSacrifice, &gtPlayerWeaponsSequenceChastise,
+    &gtPlayerWeaponsSequenceCharge, &gtPlayerWeaponsSequenceDefiance, &gtPlayerWeaponsSequenceInferno, &gtPlayerWeaponsSequenceStrafe,
+    &gtPlayerWeaponsSequenceImpale, &gtPlayerWeaponsSequenceFend, &gtPlayerWeaponsSequenceWhirlwind, &gtPlayerWeaponsSequenceDoubleSwing,
+    &gtPlayerWeaponsSequenceLightning, &gtPlayerWeaponsSequenceLeap, &gtPlayerWeaponsSequenceLeapAttack, &gtPlayerWeaponsSequenceDoubleThrow,
+    &gtPlayerWeaponsSequenceDragonClaw, &gtPlayerWeaponsSequenceProjection, &gtPlayerWeaponsSequenceArcticBlast, &gtPlayerWeaponsSequenceDragonTalon,
+    &gtPlayerWeaponsSequenceDragonBreath, &gtPlayerWeaponsSequenceDragonFlight, &gtPlayerWeaponsSequenceUnmorph, &gtPlayerWeaponsSequenceBladeFury
+};
+
+const int gWeaponIndexToClassMap[14][2] = { // 0x00748418
+    { 0 },
+    { 1, 3 },
+    { 2, 6 },
+    { 3, 2 },
+    { 4, 5 },
+    { 5, 1 },
+    { 6, 7 },
+    { 7, 4 },
+    { 8, 8 },
+    { 9, 9 },
+    { 10, 10 },
+    { 11, 11 },
+    { 12, 12 },
+    { 13, 13 }
+};
 
 // 0x006632C0
 static int DATATBLS_GetWeaponClassIndexFromUnit(D2UnitStrc* pUnit)
@@ -160,1790 +1224,3 @@ void __stdcall DATATBLS_GetSequenceEvent(D2AnimSeqTxt* pMonSeqTxt, int nSeqFrame
 
     *pEvent = pMonSeqTxt[nSeqFramePoint >> 8].nEvent;
 }
-
-#pragma pack(push, 1)
-struct d2data_007466DC_t
-{
-    unsigned char b0[44];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746708_t
-{
-    unsigned char b0[80];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746758_t
-{
-    unsigned char b0[88];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007467B0_t
-{
-    unsigned char b0[112];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746820_t
-{
-    unsigned char b0[128];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007468A0_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[140];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746948_t
-{
-    unsigned char b0[48];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746978_t
-{
-    const void* p0;
-    unsigned char b1[32];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[116];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746A20_t
-{
-    unsigned char b0[96];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746A80_t
-{
-    const void* p0;
-    unsigned char b1[32];
-    const void* p2;
-    unsigned char b3[128];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746B28_t
-{
-    unsigned char b0[96];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746B88_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[8];
-    const void* p6;
-    unsigned char b7[8];
-    const void* p8;
-    unsigned char b9[32];
-    const void* p10;
-    unsigned char b11[80];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746C30_t
-{
-    unsigned char b0[40];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746C58_t
-{
-    const void* p0;
-    unsigned char b1[32];
-    const void* p2;
-    unsigned char b3[128];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746D00_t
-{
-    unsigned char b0[96];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746D60_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[8];
-    const void* p6;
-    unsigned char b7[8];
-    const void* p8;
-    unsigned char b9[8];
-    const void* p10;
-    unsigned char b11[8];
-    const void* p12;
-    unsigned char b13[8];
-    const void* p14;
-    unsigned char b15[8];
-    const void* p16;
-    unsigned char b17[8];
-    const void* p18;
-    unsigned char b19[8];
-    const void* p20;
-    unsigned char b21[8];
-    const void* p22;
-    unsigned char b23[8];
-    const void* p24;
-    unsigned char b25[8];
-    const void* p26;
-    unsigned char b27[8];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746E08_t
-{
-    unsigned char b0[80];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746E58_t
-{
-    unsigned char b0[120];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746ED0_t
-{
-    const void* p0;
-    unsigned char b1[56];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[92];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746F78_t
-{
-    unsigned char b0[128];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00746FF8_t
-{
-    unsigned char b0[144];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747088_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[140];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747130_t
-{
-    unsigned char b0[96];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747190_t
-{
-    unsigned char b0[96];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007471F0_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[140];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747298_t
-{
-    unsigned char b0[48];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007472C8_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[8];
-    const void* p6;
-    unsigned char b7[8];
-    const void* p8;
-    unsigned char b9[32];
-    const void* p10;
-    unsigned char b11[8];
-    const void* p12;
-    unsigned char b13[8];
-    const void* p14;
-    unsigned char b15[8];
-    const void* p16;
-    unsigned char b17[8];
-    const void* p18;
-    unsigned char b19[8];
-    const void* p20;
-    unsigned char b21[8];
-    const void* p22;
-    unsigned char b23[8];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747370_t
-{
-    unsigned char b0[104];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007473D8_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[8];
-    const void* p6;
-    unsigned char b7[8];
-    const void* p8;
-    unsigned char b9[8];
-    const void* p10;
-    unsigned char b11[8];
-    const void* p12;
-    unsigned char b13[8];
-    const void* p14;
-    unsigned char b15[8];
-    const void* p16;
-    unsigned char b17[8];
-    const void* p18;
-    unsigned char b19[8];
-    const void* p20;
-    unsigned char b21[8];
-    const void* p22;
-    unsigned char b23[8];
-    const void* p24;
-    unsigned char b25[8];
-    const void* p26;
-    unsigned char b27[8];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747480_t
-{
-    unsigned char b0[120];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007474F8_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[8];
-    const void* p6;
-    unsigned char b7[8];
-    const void* p8;
-    unsigned char b9[8];
-    const void* p10;
-    unsigned char b11[8];
-    const void* p12;
-    unsigned char b13[8];
-    const void* p14;
-    unsigned char b15[8];
-    const void* p16;
-    unsigned char b17[8];
-    const void* p18;
-    unsigned char b19[8];
-    const void* p20;
-    unsigned char b21[8];
-    const void* p22;
-    unsigned char b23[8];
-    const void* p24;
-    unsigned char b25[8];
-    const void* p26;
-    unsigned char b27[8];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007475A0_t
-{
-    unsigned char b0[96];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747600_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[8];
-    const void* p6;
-    unsigned char b7[8];
-    const void* p8;
-    unsigned char b9[8];
-    const void* p10;
-    unsigned char b11[8];
-    const void* p12;
-    unsigned char b13[8];
-    const void* p14;
-    unsigned char b15[8];
-    const void* p16;
-    unsigned char b17[8];
-    const void* p18;
-    unsigned char b19[8];
-    const void* p20;
-    unsigned char b21[8];
-    const void* p22;
-    unsigned char b23[8];
-    const void* p24;
-    unsigned char b25[8];
-    const void* p26;
-    unsigned char b27[8];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007476A8_t
-{
-    unsigned char b0[136];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747730_t
-{
-    unsigned char b0[152];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007477C8_t
-{
-    unsigned char b0[168];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747870_t
-{
-    unsigned char b0[168];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747918_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[8];
-    const void* p6;
-    unsigned char b7[8];
-    const void* p8;
-    unsigned char b9[32];
-    const void* p10;
-    unsigned char b11[8];
-    const void* p12;
-    unsigned char b13[8];
-    const void* p14;
-    unsigned char b15[8];
-    const void* p16;
-    unsigned char b17[8];
-    const void* p18;
-    unsigned char b19[8];
-    const void* p20;
-    unsigned char b21[8];
-    const void* p22;
-    unsigned char b23[8];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007479C0_t
-{
-    unsigned char b0[72];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747A08_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[8];
-    const void* p6;
-    unsigned char b7[8];
-    const void* p8;
-    unsigned char b9[8];
-    const void* p10;
-    unsigned char b11[8];
-    const void* p12;
-    unsigned char b13[8];
-    const void* p14;
-    unsigned char b15[8];
-    const void* p16;
-    unsigned char b17[8];
-    const void* p18;
-    unsigned char b19[8];
-    const void* p20;
-    unsigned char b21[8];
-    const void* p22;
-    unsigned char b23[8];
-    const void* p24;
-    unsigned char b25[8];
-    const void* p26;
-    unsigned char b27[8];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747AB0_t
-{
-    unsigned char b0[72];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747AF8_t
-{
-    unsigned char b0[96];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747B58_t
-{
-    const void* p0;
-    unsigned char b1[140];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[8];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747C00_t
-{
-    unsigned char b0[120];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747C78_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[8];
-    const void* p6;
-    unsigned char b7[8];
-    const void* p8;
-    unsigned char b9[8];
-    const void* p10;
-    unsigned char b11[8];
-    const void* p12;
-    unsigned char b13[8];
-    const void* p14;
-    unsigned char b15[56];
-    const void* p16;
-    unsigned char b17[8];
-    const void* p18;
-    unsigned char b19[8];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747D20_t
-{
-    unsigned char b0[120];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747D98_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[8];
-    const void* p6;
-    unsigned char b7[8];
-    const void* p8;
-    unsigned char b9[8];
-    const void* p10;
-    unsigned char b11[8];
-    const void* p12;
-    unsigned char b13[8];
-    const void* p14;
-    unsigned char b15[56];
-    const void* p16;
-    unsigned char b17[8];
-    const void* p18;
-    unsigned char b19[8];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747E40_t
-{
-    unsigned char b0[96];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747EA0_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[8];
-    const void* p6;
-    unsigned char b7[8];
-    const void* p8;
-    unsigned char b9[8];
-    const void* p10;
-    unsigned char b11[8];
-    const void* p12;
-    unsigned char b13[8];
-    const void* p14;
-    unsigned char b15[8];
-    const void* p16;
-    unsigned char b17[8];
-    const void* p18;
-    unsigned char b19[8];
-    const void* p20;
-    unsigned char b21[8];
-    const void* p22;
-    unsigned char b23[8];
-    const void* p24;
-    unsigned char b25[8];
-    const void* p26;
-    unsigned char b27[8];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747F48_t
-{
-    unsigned char b0[104];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00747FB0_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[8];
-    const void* p6;
-    unsigned char b7[8];
-    const void* p8;
-    unsigned char b9[8];
-    const void* p10;
-    unsigned char b11[8];
-    const void* p12;
-    unsigned char b13[68];
-    const void* p14;
-    unsigned char b15[8];
-    const void* p16;
-    unsigned char b17[8];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00748058_t
-{
-    unsigned char b0[144];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007480E8_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[8];
-    const void* p6;
-    unsigned char b7[8];
-    const void* p8;
-    unsigned char b9[8];
-    const void* p10;
-    unsigned char b11[8];
-    const void* p12;
-    unsigned char b13[8];
-    const void* p14;
-    unsigned char b15[8];
-    const void* p16;
-    unsigned char b17[8];
-    const void* p18;
-    unsigned char b19[8];
-    const void* p20;
-    unsigned char b21[8];
-    const void* p22;
-    unsigned char b23[8];
-    const void* p24;
-    unsigned char b25[8];
-    const void* p26;
-    unsigned char b27[8];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00748190_t
-{
-    unsigned char b0[96];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007481F0_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[8];
-    const void* p6;
-    unsigned char b7[8];
-    const void* p8;
-    unsigned char b9[8];
-    const void* p10;
-    unsigned char b11[8];
-    const void* p12;
-    unsigned char b13[8];
-    const void* p14;
-    unsigned char b15[8];
-    const void* p16;
-    unsigned char b17[8];
-    const void* p18;
-    unsigned char b19[8];
-    const void* p20;
-    unsigned char b21[8];
-    const void* p22;
-    unsigned char b23[8];
-    const void* p24;
-    unsigned char b25[8];
-    const void* p26;
-    unsigned char b27[8];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00748298_t
-{
-    unsigned char b0[120];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_00748310_t
-{
-    const void* p0;
-    unsigned char b1[8];
-    const void* p2;
-    unsigned char b3[8];
-    const void* p4;
-    unsigned char b5[8];
-    const void* p6;
-    unsigned char b7[8];
-    const void* p8;
-    unsigned char b9[8];
-    const void* p10;
-    unsigned char b11[8];
-    const void* p12;
-    unsigned char b13[8];
-    const void* p14;
-    unsigned char b15[8];
-    const void* p16;
-    unsigned char b17[8];
-    const void* p18;
-    unsigned char b19[8];
-    const void* p20;
-    unsigned char b21[8];
-    const void* p22;
-    unsigned char b23[8];
-    const void* p24;
-    unsigned char b25[8];
-    const void* p26;
-    unsigned char b27[8];
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-struct d2data_007466A0_t
-{
-    const void* p0;
-    const void* p1;
-    const void* p2;
-    const void* p3;
-    const void* p4;
-    const void* p5;
-    const void* p6;
-    const void* p7;
-    const void* p8;
-    const void* p9;
-    const void* p10;
-    const void* p11;
-    const void* p12;
-    const void* p13;
-    const void* p14;
-};
-#pragma pack(pop)
-
-extern "C" struct d2data_007466DC_t gaPlayerSequenceSacrifice_1HT; // 0x007466DC
-extern "C" struct d2data_00746708_t gaPlayerSequenceHandToHand1; // 0x00746708
-extern "C" struct d2data_00746758_t gaPlayerSequenceHandToHand2; // 0x00746758
-extern "C" struct d2data_007467B0_t gaPlayerSequenceJab_BOW; // 0x007467B0
-extern "C" struct d2data_00746820_t gaPlayerSequenceJab_1HS; // 0x00746820
-extern "C" struct d2data_007468A0_t gtPlayerWeaponsSequenceJab; // 0x007468A0
-extern "C" struct d2data_00746948_t gaPlayerSequenceSacrifice_STF; // 0x00746948
-extern "C" struct d2data_00746978_t gtPlayerWeaponsSequenceSacrifice; // 0x00746978
-extern "C" struct d2data_00746A20_t gaPlayerSequenceChastise_1HT; // 0x00746A20
-extern "C" struct d2data_00746A80_t gtPlayerWeaponsSequenceChastise; // 0x00746A80
-extern "C" struct d2data_00746B28_t gaPlayerSequenceCharge; // 0x00746B28
-extern "C" struct d2data_00746B88_t gtPlayerWeaponsSequenceCharge; // 0x00746B88
-extern "C" struct d2data_00746C30_t gaPlayerSequenceDefiance_1HT; // 0x00746C30
-extern "C" struct d2data_00746C58_t gtPlayerWeaponsSequenceDefiance; // 0x00746C58
-extern "C" struct d2data_00746D00_t gaPlayerSequenceInferno; // 0x00746D00
-extern "C" struct d2data_00746D60_t gtPlayerWeaponsSequenceInferno; // 0x00746D60
-extern "C" struct d2data_00746E08_t gaPlayerSequenceStrafe_2HS; // 0x00746E08
-extern "C" struct d2data_00746E58_t gaPlayerSequenceStrafe_2HT; // 0x00746E58
-extern "C" struct d2data_00746ED0_t gtPlayerWeaponsSequenceStrafe; // 0x00746ED0
-extern "C" struct d2data_00746F78_t gaPlayerSequenceImpale_BOW; // 0x00746F78
-extern "C" struct d2data_00746FF8_t gaPlayerSequenceImpale_1HS; // 0x00746FF8
-extern "C" struct d2data_00747088_t gtPlayerWeaponsSequenceImpale; // 0x00747088
-extern "C" struct d2data_00747130_t gaPlayerSequenceFend_BOW; // 0x00747130
-extern "C" struct d2data_00747190_t gaPlayerSequenceFend_1HS; // 0x00747190
-extern "C" struct d2data_007471F0_t gtPlayerWeaponsSequenceFend; // 0x007471F0
-extern "C" struct d2data_00747298_t gaPlayerSequenceWhirlwind; // 0x00747298
-extern "C" struct d2data_007472C8_t gtPlayerWeaponsSequenceWhirlwind; // 0x007472C8
-extern "C" struct d2data_00747370_t gaPlayerSequenceDoubleSwing; // 0x00747370
-extern "C" struct d2data_007473D8_t gtPlayerWeaponsSequenceDoubleSwing; // 0x007473D8
-extern "C" struct d2data_00747480_t gaPlayerSequenceLightning; // 0x00747480
-extern "C" struct d2data_007474F8_t gtPlayerWeaponsSequenceLightning; // 0x007474F8
-extern "C" struct d2data_007475A0_t gaPlayerSequenceLeap; // 0x007475A0
-extern "C" struct d2data_00747600_t gtPlayerWeaponsSequenceLeap; // 0x00747600
-extern "C" struct d2data_007476A8_t gaPlayerSequenceLeapAttack_HTH; // 0x007476A8
-extern "C" struct d2data_00747730_t gaPlayerSequenceLeapAttack_BOW_1HT; // 0x00747730
-extern "C" struct d2data_007477C8_t gaPlayerSequenceLeapAttack_1HS_XBW; // 0x007477C8
-extern "C" struct d2data_00747870_t gaPlayerSequenceLeapAttack_STF; // 0x00747870
-extern "C" struct d2data_00747918_t gtPlayerWeaponsSequenceLeapAttack; // 0x00747918
-extern "C" struct d2data_007479C0_t gaPlayerSequenceDoubleThrow; // 0x007479C0
-extern "C" struct d2data_00747A08_t gtPlayerWeaponsSequenceDoubleThrow; // 0x00747A08
-extern "C" struct d2data_00747AB0_t gaPlayerSequenceDragonClaw_HTH_HT1; // 0x00747AB0
-extern "C" struct d2data_00747AF8_t gaPlayerSequenceDragonClaw_HT2; // 0x00747AF8
-extern "C" struct d2data_00747B58_t gtPlayerWeaponsSequenceDragonClaw; // 0x00747B58
-extern "C" struct d2data_00747C00_t gaPlayerSequenceProjection; // 0x00747C00
-extern "C" struct d2data_00747C78_t gtPlayerWeaponsSequenceProjection; // 0x00747C78
-extern "C" struct d2data_00747D20_t gaPlayerSequenceDragonTalon; // 0x00747D20
-extern "C" struct d2data_00747D98_t gtPlayerWeaponsSequenceDragonTalon; // 0x00747D98
-extern "C" struct d2data_00747E40_t gaPlayerSequenceArcticBlast; // 0x00747E40
-extern "C" struct d2data_00747EA0_t gtPlayerWeaponsSequenceArcticBlast; // 0x00747EA0
-extern "C" struct d2data_00747F48_t gaPlayerSequenceDragonBreath; // 0x00747F48
-extern "C" struct d2data_00747FB0_t gtPlayerWeaponsSequenceDragonBreath; // 0x00747FB0
-extern "C" struct d2data_00748058_t gaPlayerSequenceDragonFlight; // 0x00748058
-extern "C" struct d2data_007480E8_t gtPlayerWeaponsSequenceDragonFlight; // 0x007480E8
-extern "C" struct d2data_00748190_t gaPlayerSequenceUnmorph; // 0x00748190
-extern "C" struct d2data_007481F0_t gtPlayerWeaponsSequenceUnmorph; // 0x007481F0
-extern "C" struct d2data_00748298_t gaPlayerSequenceBladeFury; // 0x00748298
-extern "C" struct d2data_00748310_t gtPlayerWeaponsSequenceBladeFury; // 0x00748310
-extern "C" struct d2data_007466A0_t gData_007466A0; // 0x007466A0
-
-extern "C" struct d2data_007466DC_t gaPlayerSequenceSacrifice_1HT = {
-    {
-        0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x02, 0x00, 0x00, 0x00, 0x00, 0x08, 0x04,
-        0x00, 0x00, 0x00, 0x00, 0x08, 0x07, 0x00, 0x01, 0x00, 0x00, 0x08, 0x08, 0x00, 0x00, 0x00, 0x00,
-        0x08, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x08, 0x0D
-    }
-}; // 0x007466DC
-
-extern "C" struct d2data_00746708_t gaPlayerSequenceHandToHand1 = {
-    {
-        0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0x01, 0x00, 0x00, 0x00, 0x00, 0x07, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x03, 0x00, 0x00, 0x00, 0x00, 0x07, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x05, 0x00, 0x00, 0x00, 0x00, 0x07, 0x06, 0x00, 0x00, 0x00, 0x00, 0x07, 0x07, 0x00, 0x00,
-        0x00, 0x00, 0x07, 0x08, 0x00, 0x01, 0x00, 0x00, 0x07, 0x09, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0A,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x0B, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0C
-    }
-}; // 0x00746708
-
-extern "C" struct d2data_00746758_t gaPlayerSequenceHandToHand2 = {
-    {
-        0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0x01, 0x00, 0x00, 0x00, 0x00, 0x07, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x03, 0x00, 0x00, 0x00, 0x00, 0x07, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x05, 0x00, 0x00, 0x00, 0x00, 0x07, 0x06, 0x00, 0x00, 0x00, 0x00, 0x07, 0x07, 0x00, 0x01,
-        0x00, 0x00, 0x07, 0x08, 0x00, 0x00, 0x00, 0x00, 0x07, 0x09, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0A,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x0B, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0C, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x0D
-    }
-}; // 0x00746758
-
-extern "C" struct d2data_007467B0_t gaPlayerSequenceJab_BOW = {
-    {
-        0x00, 0x00, 0x07, 0x05, 0x00, 0x00, 0x00, 0x00, 0x07, 0x06, 0x00, 0x03, 0x00, 0x00, 0x07, 0x08,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x09, 0x00, 0x01, 0x00, 0x00, 0x07, 0x0A, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x0B, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x08, 0x06, 0x00, 0x03,
-        0x00, 0x00, 0x08, 0x08, 0x00, 0x00, 0x00, 0x00, 0x08, 0x09, 0x00, 0x01, 0x00, 0x00, 0x07, 0x0A,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x0B, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0D, 0x00, 0x00, 0x00, 0x00,
-        0x08, 0x06, 0x00, 0x03, 0x00, 0x00, 0x08, 0x08, 0x00, 0x00, 0x00, 0x00, 0x08, 0x09, 0x00, 0x01,
-        0x00, 0x00, 0x08, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x08, 0x0D
-    }
-}; // 0x007467B0
-
-extern "C" struct d2data_00746820_t gaPlayerSequenceJab_1HS = {
-    {
-        0x00, 0x00, 0x07, 0x02, 0x00, 0x00, 0x00, 0x00, 0x07, 0x07, 0x00, 0x03, 0x00, 0x00, 0x07, 0x09,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x0A, 0x00, 0x01, 0x00, 0x00, 0x07, 0x0C, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x08, 0x04, 0x00, 0x00,
-        0x00, 0x00, 0x08, 0x06, 0x00, 0x03, 0x00, 0x00, 0x08, 0x09, 0x00, 0x00, 0x00, 0x00, 0x08, 0x0A,
-        0x00, 0x01, 0x00, 0x00, 0x07, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0D, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x08, 0x04, 0x00, 0x00, 0x00, 0x00, 0x08, 0x06, 0x00, 0x03,
-        0x00, 0x00, 0x08, 0x09, 0x00, 0x00, 0x00, 0x00, 0x08, 0x0A, 0x00, 0x01, 0x00, 0x00, 0x08, 0x0B,
-        0x00, 0x00, 0x00, 0x00, 0x08, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x08, 0x0F
-    }
-}; // 0x00746820
-
-extern "C" struct d2data_007468A0_t gtPlayerWeaponsSequenceJab = {
-    (const void*)&gaPlayerSequenceHandToHand1,
-    { 0x0D, 0x00, 0x00, 0x00, 0x0D },
-    (const void*)&gaPlayerSequenceJab_BOW,
-    { 0x12, 0x00, 0x00, 0x00, 0x12 },
-    (const void*)&gaPlayerSequenceJab_1HS,
-    { 0x15, 0x00, 0x00, 0x00, 0x15 }
-}; // 0x007468A0
-
-extern "C" struct d2data_00746948_t gaPlayerSequenceSacrifice_STF = {
-    {
-        0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0x02, 0x00, 0x00, 0x00, 0x00, 0x07, 0x04,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x06, 0x00, 0x00, 0x00, 0x00, 0x07, 0x08, 0x00, 0x01, 0x00, 0x00,
-        0x07, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0F
-    }
-}; // 0x00746948
-
-extern "C" struct d2data_00746978_t gtPlayerWeaponsSequenceSacrifice = {
-    (const void*)&gaPlayerSequenceHandToHand2,
-    { 0x0E, 0x00, 0x00, 0x00, 0x0E },
-    (const void*)&gaPlayerSequenceSacrifice_1HT,
-    { 0x07, 0x00, 0x00, 0x00, 0x07 },
-    (const void*)&gaPlayerSequenceSacrifice_STF,
-    { 0x08, 0x00, 0x00, 0x00, 0x08 }
-}; // 0x00746978
-
-extern "C" struct d2data_00746A20_t gaPlayerSequenceChastise_1HT = {
-    {
-        0x00, 0x00, 0x0D, 0x03, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x04, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x05,
-        0x00, 0x00, 0x00, 0x00, 0x0D, 0x06, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x07, 0x00, 0x00, 0x00, 0x00,
-        0x0D, 0x08, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x08, 0x01, 0x00, 0x00,
-        0x00, 0x00, 0x08, 0x02, 0x00, 0x00, 0x00, 0x00, 0x08, 0x04, 0x00, 0x00, 0x00, 0x00, 0x08, 0x06,
-        0x00, 0x00, 0x00, 0x00, 0x08, 0x07, 0x00, 0x01, 0x00, 0x00, 0x08, 0x08, 0x00, 0x00, 0x00, 0x00,
-        0x08, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x08, 0x0B, 0x00, 0x00, 0x00, 0x00, 0x08, 0x0D
-    }
-}; // 0x00746A20
-
-extern "C" struct d2data_00746A80_t gtPlayerWeaponsSequenceChastise = {
-    (const void*)&gaPlayerSequenceHandToHand2,
-    { 0x0E, 0x00, 0x00, 0x00, 0x0E },
-    (const void*)&gaPlayerSequenceChastise_1HT,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 }
-}; // 0x00746A80
-
-extern "C" struct d2data_00746B28_t gaPlayerSequenceCharge = {
-    {
-        0x00, 0x00, 0x03, 0x00, 0x00, 0x01, 0x00, 0x00, 0x03, 0x01, 0x00, 0x01, 0x00, 0x00, 0x03, 0x02,
-        0x00, 0x01, 0x00, 0x00, 0x03, 0x03, 0x00, 0x01, 0x00, 0x00, 0x03, 0x04, 0x00, 0x01, 0x00, 0x00,
-        0x03, 0x05, 0x00, 0x01, 0x00, 0x00, 0x03, 0x06, 0x00, 0x01, 0x00, 0x00, 0x03, 0x07, 0x00, 0x01,
-        0x00, 0x00, 0x07, 0x01, 0x00, 0x00, 0x00, 0x00, 0x07, 0x04, 0x00, 0x00, 0x00, 0x00, 0x07, 0x05,
-        0x00, 0x03, 0x00, 0x00, 0x07, 0x06, 0x00, 0x01, 0x00, 0x00, 0x07, 0x08, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0C
-    }
-}; // 0x00746B28
-
-extern "C" struct d2data_00746B88_t gtPlayerWeaponsSequenceCharge = {
-    (const void*)&gaPlayerSequenceCharge,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceCharge,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceCharge,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceCharge,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceCharge,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceCharge,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F }
-}; // 0x00746B88
-
-extern "C" struct d2data_00746C30_t gaPlayerSequenceDefiance_1HT = {
-    {
-        0x00, 0x00, 0x08, 0x05, 0x00, 0x00, 0x00, 0x00, 0x08, 0x06, 0x00, 0x00, 0x00, 0x00, 0x08, 0x07,
-        0x00, 0x01, 0x00, 0x00, 0x08, 0x08, 0x00, 0x00, 0x00, 0x00, 0x08, 0x0A, 0x00, 0x00, 0x00, 0x00,
-        0x08, 0x0C
-    }
-}; // 0x00746C30
-
-extern "C" struct d2data_00746C58_t gtPlayerWeaponsSequenceDefiance = {
-    (const void*)&gaPlayerSequenceHandToHand2,
-    { 0x0E, 0x00, 0x00, 0x00, 0x0E },
-    (const void*)&gaPlayerSequenceDefiance_1HT,
-    { 0x06, 0x00, 0x00, 0x00, 0x06 }
-}; // 0x00746C58
-
-extern "C" struct d2data_00746D00_t gaPlayerSequenceInferno = {
-    {
-        0x00, 0x00, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x0A, 0x03, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x0A, 0x05, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x06, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x07, 0x00, 0x00,
-        0x00, 0x00, 0x0A, 0x08, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x09,
-        0x00, 0x01, 0x00, 0x00, 0x0A, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x0B, 0x00, 0x00, 0x00, 0x00,
-        0x0A, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x0D
-    }
-}; // 0x00746D00
-
-extern "C" struct d2data_00746D60_t gtPlayerWeaponsSequenceInferno = {
-    (const void*)&gaPlayerSequenceInferno,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceInferno,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceInferno,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceInferno,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceInferno,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceInferno,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceInferno,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceInferno,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceInferno,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceInferno,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceInferno,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceInferno,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceInferno,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceInferno,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F }
-}; // 0x00746D60
-
-extern "C" struct d2data_00746E08_t gaPlayerSequenceStrafe_2HS = {
-    {
-        0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0x01, 0x00, 0x00, 0x00, 0x00, 0x07, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x03, 0x00, 0x00, 0x00, 0x00, 0x07, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x06, 0x00, 0x01, 0x00, 0x00, 0x07, 0x07, 0x00, 0x00, 0x00, 0x00, 0x07, 0x08, 0x00, 0x00,
-        0x00, 0x00, 0x07, 0x09, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0B,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0D
-    }
-}; // 0x00746E08
-
-extern "C" struct d2data_00746E58_t gaPlayerSequenceStrafe_2HT = {
-    {
-        0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0x01, 0x00, 0x00, 0x00, 0x00, 0x07, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x03, 0x00, 0x00, 0x00, 0x00, 0x07, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x05, 0x00, 0x00, 0x00, 0x00, 0x07, 0x06, 0x00, 0x00, 0x00, 0x00, 0x07, 0x07, 0x00, 0x00,
-        0x00, 0x00, 0x07, 0x08, 0x00, 0x00, 0x00, 0x00, 0x07, 0x09, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0A,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x0B, 0x00, 0x01, 0x00, 0x00, 0x07, 0x0C, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0F, 0x00, 0x00,
-        0x00, 0x00, 0x07, 0x10, 0x00, 0x00, 0x00, 0x00, 0x07, 0x11, 0x00, 0x00, 0x00, 0x00, 0x07, 0x12,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x13
-    }
-}; // 0x00746E58
-
-extern "C" struct d2data_00746ED0_t gtPlayerWeaponsSequenceStrafe = {
-    (const void*)&gaPlayerSequenceHandToHand1,
-    { 0x0D, 0x00, 0x00, 0x00, 0x0D },
-    (const void*)&gaPlayerSequenceStrafe_2HS,
-    { 0x0D, 0x00, 0x00, 0x00, 0x0D },
-    (const void*)&gaPlayerSequenceStrafe_2HT,
-    { 0x14, 0x00, 0x00, 0x00, 0x14 }
-}; // 0x00746ED0
-
-extern "C" struct d2data_00746F78_t gaPlayerSequenceImpale_BOW = {
-    {
-        0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0x01, 0x00, 0x00, 0x00, 0x00, 0x07, 0x01,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x01, 0x00, 0x00, 0x00, 0x00, 0x07, 0x02, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x02, 0x00, 0x00, 0x00, 0x00, 0x07, 0x02, 0x00, 0x00, 0x00, 0x00, 0x07, 0x03, 0x00, 0x00,
-        0x00, 0x00, 0x07, 0x03, 0x00, 0x00, 0x00, 0x00, 0x07, 0x04, 0x00, 0x00, 0x00, 0x00, 0x07, 0x04,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x05, 0x00, 0x00, 0x00, 0x00, 0x07, 0x06, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x07, 0x00, 0x01, 0x00, 0x00, 0x07, 0x08, 0x00, 0x00, 0x00, 0x00, 0x07, 0x09, 0x00, 0x00,
-        0x00, 0x00, 0x07, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0B, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0C,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0E
-    }
-}; // 0x00746F78
-
-extern "C" struct d2data_00746FF8_t gaPlayerSequenceImpale_1HS = {
-    {
-        0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0x01, 0x00, 0x00, 0x00, 0x00, 0x07, 0x01,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x01, 0x00, 0x00, 0x00, 0x00, 0x07, 0x02, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x02, 0x00, 0x00, 0x00, 0x00, 0x07, 0x02, 0x00, 0x00, 0x00, 0x00, 0x07, 0x03, 0x00, 0x00,
-        0x00, 0x00, 0x07, 0x03, 0x00, 0x00, 0x00, 0x00, 0x07, 0x04, 0x00, 0x00, 0x00, 0x00, 0x07, 0x04,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x05, 0x00, 0x00, 0x00, 0x00, 0x07, 0x06, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x07, 0x00, 0x00, 0x00, 0x00, 0x07, 0x08, 0x00, 0x00, 0x00, 0x00, 0x07, 0x09, 0x00, 0x01,
-        0x00, 0x00, 0x07, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0B, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0C,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0E, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x07, 0x10, 0x00, 0x00, 0x00, 0x00, 0x07, 0x11
-    }
-}; // 0x00746FF8
-
-extern "C" struct d2data_00747088_t gtPlayerWeaponsSequenceImpale = {
-    (const void*)&gaPlayerSequenceHandToHand1,
-    { 0x0D, 0x00, 0x00, 0x00, 0x0D },
-    (const void*)&gaPlayerSequenceImpale_BOW,
-    { 0x15, 0x00, 0x00, 0x00, 0x15 },
-    (const void*)&gaPlayerSequenceImpale_1HS,
-    { 0x18, 0x00, 0x00, 0x00, 0x18 }
-}; // 0x00747088
-
-extern "C" struct d2data_00747130_t gaPlayerSequenceFend_BOW = {
-    {
-        0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0x01, 0x00, 0x00, 0x00, 0x00, 0x07, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x03, 0x00, 0x00, 0x00, 0x00, 0x07, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x05, 0x00, 0x00, 0x00, 0x00, 0x07, 0x06, 0x00, 0x00, 0x00, 0x00, 0x08, 0x06, 0x00, 0x00,
-        0x00, 0x00, 0x07, 0x08, 0x00, 0x00, 0x00, 0x00, 0x08, 0x08, 0x00, 0x00, 0x00, 0x00, 0x07, 0x09,
-        0x00, 0x00, 0x00, 0x00, 0x08, 0x09, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0C, 0x00, 0x00, 0x00, 0x00,
-        0x08, 0x0C, 0x00, 0x01, 0x00, 0x00, 0x07, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0E
-    }
-}; // 0x00747130
-
-extern "C" struct d2data_00747190_t gaPlayerSequenceFend_1HS = {
-    {
-        0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0x01, 0x00, 0x00, 0x00, 0x00, 0x07, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x08, 0x02, 0x00, 0x00, 0x00, 0x00, 0x07, 0x06, 0x00, 0x00, 0x00, 0x00,
-        0x08, 0x06, 0x00, 0x00, 0x00, 0x00, 0x07, 0x09, 0x00, 0x00, 0x00, 0x00, 0x08, 0x09, 0x00, 0x00,
-        0x00, 0x00, 0x07, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x08, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0E,
-        0x00, 0x00, 0x00, 0x00, 0x08, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0F, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x10, 0x00, 0x00, 0x00, 0x00, 0x07, 0x11
-    }
-}; // 0x00747190
-
-extern "C" struct d2data_007471F0_t gtPlayerWeaponsSequenceFend = {
-    (const void*)&gaPlayerSequenceHandToHand1,
-    { 0x0D, 0x00, 0x00, 0x00, 0x0D },
-    (const void*)&gaPlayerSequenceFend_BOW,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 },
-    (const void*)&gaPlayerSequenceFend_1HS,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 }
-}; // 0x007471F0
-
-extern "C" struct d2data_00747298_t gaPlayerSequenceWhirlwind = {
-    {
-        0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0x01, 0x00, 0x00, 0x00, 0x00, 0x07, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x03, 0x00, 0x01, 0x00, 0x00, 0x07, 0x03, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x04, 0x00, 0x00, 0x00, 0x00, 0x07, 0x05, 0x00, 0x00, 0x00, 0x00, 0x07, 0x06, 0x00, 0x01
-    }
-}; // 0x00747298
-
-extern "C" struct d2data_007472C8_t gtPlayerWeaponsSequenceWhirlwind = {
-    (const void*)&gaPlayerSequenceWhirlwind,
-    { 0x08, 0x00, 0x00, 0x00, 0x08 },
-    (const void*)&gaPlayerSequenceWhirlwind,
-    { 0x08, 0x00, 0x00, 0x00, 0x08 },
-    (const void*)&gaPlayerSequenceWhirlwind,
-    { 0x08, 0x00, 0x00, 0x00, 0x08 },
-    (const void*)&gaPlayerSequenceWhirlwind,
-    { 0x08, 0x00, 0x00, 0x00, 0x08 },
-    (const void*)&gaPlayerSequenceWhirlwind,
-    { 0x08, 0x00, 0x00, 0x00, 0x08 },
-    (const void*)&gaPlayerSequenceWhirlwind,
-    { 0x08, 0x00, 0x00, 0x00, 0x08 },
-    (const void*)&gaPlayerSequenceWhirlwind,
-    { 0x08, 0x00, 0x00, 0x00, 0x08 },
-    (const void*)&gaPlayerSequenceWhirlwind,
-    { 0x08, 0x00, 0x00, 0x00, 0x08 },
-    (const void*)&gaPlayerSequenceWhirlwind,
-    { 0x08, 0x00, 0x00, 0x00, 0x08 },
-    (const void*)&gaPlayerSequenceWhirlwind,
-    { 0x08, 0x00, 0x00, 0x00, 0x08 },
-    (const void*)&gaPlayerSequenceWhirlwind,
-    { 0x08, 0x00, 0x00, 0x00, 0x08 },
-    (const void*)&gaPlayerSequenceWhirlwind,
-    { 0x08, 0x00, 0x00, 0x00, 0x08 }
-}; // 0x007472C8
-
-extern "C" struct d2data_00747370_t gaPlayerSequenceDoubleSwing = {
-    {
-        0x00, 0x00, 0x07, 0x01, 0x00, 0x00, 0x00, 0x00, 0x07, 0x02, 0x00, 0x00, 0x00, 0x00, 0x07, 0x04,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x06, 0x00, 0x00, 0x00, 0x00, 0x07, 0x07, 0x00, 0x01, 0x00, 0x00,
-        0x07, 0x09, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0B, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0D, 0x00, 0x00,
-        0x00, 0x00, 0x07, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x0F, 0x02, 0x00, 0x01, 0x00, 0x00, 0x0F, 0x04,
-        0x00, 0x00, 0x00, 0x00, 0x0F, 0x05, 0x00, 0x00, 0x00, 0x00, 0x0F, 0x06, 0x00, 0x00, 0x00, 0x00,
-        0x0F, 0x08, 0x00, 0x00, 0x00, 0x00, 0x0F, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0F, 0x0A, 0x00, 0x00,
-        0x00, 0x00, 0x0F, 0x0B
-    }
-}; // 0x00747370
-
-extern "C" struct d2data_007473D8_t gtPlayerWeaponsSequenceDoubleSwing = {
-    (const void*)&gaPlayerSequenceDoubleSwing,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDoubleSwing,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDoubleSwing,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDoubleSwing,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDoubleSwing,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDoubleSwing,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDoubleSwing,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDoubleSwing,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDoubleSwing,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDoubleSwing,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDoubleSwing,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDoubleSwing,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDoubleSwing,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDoubleSwing,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 }
-}; // 0x007473D8
-
-extern "C" struct d2data_00747480_t gaPlayerSequenceLightning = {
-    {
-        0x00, 0x00, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x03,
-        0x00, 0x00, 0x00, 0x00, 0x0A, 0x04, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x05, 0x00, 0x00, 0x00, 0x00,
-        0x0A, 0x07, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x08, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x09, 0x00, 0x01,
-        0x00, 0x00, 0x0A, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x09,
-        0x00, 0x00, 0x00, 0x00, 0x0A, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x09, 0x00, 0x00, 0x00, 0x00,
-        0x0A, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x0A, 0x00, 0x00,
-        0x00, 0x00, 0x0A, 0x0B, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x0D
-    }
-}; // 0x00747480
-
-extern "C" struct d2data_007474F8_t gtPlayerWeaponsSequenceLightning = {
-    (const void*)&gaPlayerSequenceLightning,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceLightning,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceLightning,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceLightning,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceLightning,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceLightning,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceLightning,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceLightning,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceLightning,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceLightning,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceLightning,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceLightning,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceLightning,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceLightning,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 }
-}; // 0x007474F8
-
-extern "C" struct d2data_007475A0_t gaPlayerSequenceLeap = {
-    {
-        0x00, 0x00, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x0D, 0x03, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x0D, 0x05, 0x00, 0x01, 0x00, 0x00, 0x0D, 0x06, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x07, 0x00, 0x00,
-        0x00, 0x00, 0x0D, 0x08, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0A,
-        0x00, 0x00, 0x00, 0x00, 0x0D, 0x0B, 0x00, 0x01, 0x00, 0x00, 0x0D, 0x0C, 0x00, 0x00, 0x00, 0x00,
-        0x0D, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0E, 0x00, 0x01
-    }
-}; // 0x007475A0
-
-extern "C" struct d2data_00747600_t gtPlayerWeaponsSequenceLeap = {
-    (const void*)&gaPlayerSequenceLeap,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceLeap,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceLeap,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceLeap,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceLeap,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceLeap,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceLeap,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceLeap,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceLeap,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceLeap,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceLeap,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceLeap,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceLeap,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceLeap,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F }
-}; // 0x00747600
-
-extern "C" struct d2data_007476A8_t gaPlayerSequenceLeapAttack_HTH = {
-    {
-        0x00, 0x00, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x0D, 0x03, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x0D, 0x05, 0x00, 0x01, 0x00, 0x00, 0x0D, 0x06, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x07, 0x00, 0x00,
-        0x00, 0x00, 0x0D, 0x08, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0A,
-        0x00, 0x00, 0x00, 0x00, 0x0D, 0x0B, 0x00, 0x01, 0x00, 0x00, 0x0D, 0x0C, 0x00, 0x00, 0x00, 0x00,
-        0x0D, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x07, 0x05, 0x00, 0x00,
-        0x00, 0x00, 0x07, 0x06, 0x00, 0x01, 0x00, 0x00, 0x07, 0x07, 0x00, 0x00, 0x00, 0x00, 0x07, 0x08,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x09, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0A, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x0B
-    }
-}; // 0x007476A8
-
-extern "C" struct d2data_00747730_t gaPlayerSequenceLeapAttack_BOW_1HT = {
-    {
-        0x00, 0x00, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x0D, 0x03, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x0D, 0x05, 0x00, 0x01, 0x00, 0x00, 0x0D, 0x06, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x07, 0x00, 0x00,
-        0x00, 0x00, 0x0D, 0x08, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0A,
-        0x00, 0x00, 0x00, 0x00, 0x0D, 0x0B, 0x00, 0x01, 0x00, 0x00, 0x0D, 0x0C, 0x00, 0x00, 0x00, 0x00,
-        0x0D, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x07, 0x06, 0x00, 0x00,
-        0x00, 0x00, 0x07, 0x07, 0x00, 0x01, 0x00, 0x00, 0x07, 0x08, 0x00, 0x00, 0x00, 0x00, 0x07, 0x09,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0B, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0E, 0x00, 0x00,
-        0x00, 0x00, 0x07, 0x0F
-    }
-}; // 0x00747730
-
-extern "C" struct d2data_007477C8_t gaPlayerSequenceLeapAttack_1HS_XBW = {
-    {
-        0x00, 0x00, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x0D, 0x03, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x0D, 0x05, 0x00, 0x01, 0x00, 0x00, 0x0D, 0x06, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x07, 0x00, 0x00,
-        0x00, 0x00, 0x0D, 0x08, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0A,
-        0x00, 0x00, 0x00, 0x00, 0x0D, 0x0B, 0x00, 0x01, 0x00, 0x00, 0x0D, 0x0C, 0x00, 0x00, 0x00, 0x00,
-        0x0D, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x07, 0x06, 0x00, 0x00,
-        0x00, 0x00, 0x07, 0x07, 0x00, 0x00, 0x00, 0x00, 0x07, 0x08, 0x00, 0x00, 0x00, 0x00, 0x07, 0x09,
-        0x00, 0x01, 0x00, 0x00, 0x07, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0B, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0E, 0x00, 0x00,
-        0x00, 0x00, 0x07, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x07, 0x10, 0x00, 0x00, 0x00, 0x00, 0x07, 0x11,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x12
-    }
-}; // 0x007477C8
-
-extern "C" struct d2data_00747870_t gaPlayerSequenceLeapAttack_STF = {
-    {
-        0x00, 0x00, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x0D, 0x03, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x0D, 0x05, 0x00, 0x01, 0x00, 0x00, 0x0D, 0x06, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x07, 0x00, 0x00,
-        0x00, 0x00, 0x0D, 0x08, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0A,
-        0x00, 0x00, 0x00, 0x00, 0x0D, 0x0B, 0x00, 0x01, 0x00, 0x00, 0x0D, 0x0C, 0x00, 0x00, 0x00, 0x00,
-        0x0D, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x07, 0x06, 0x00, 0x00,
-        0x00, 0x00, 0x07, 0x07, 0x00, 0x00, 0x00, 0x00, 0x07, 0x08, 0x00, 0x01, 0x00, 0x00, 0x07, 0x09,
-        0x00, 0x00, 0x00, 0x00, 0x07, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0B, 0x00, 0x00, 0x00, 0x00,
-        0x07, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x07, 0x0E, 0x00, 0x00,
-        0x00, 0x00, 0x07, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x07, 0x10, 0x00, 0x00, 0x00, 0x00, 0x07, 0x11
-    }
-}; // 0x00747870
-
-extern "C" struct d2data_00747918_t gtPlayerWeaponsSequenceLeapAttack = {
-    (const void*)&gaPlayerSequenceLeapAttack_HTH,
-    { 0x16, 0x00, 0x00, 0x00, 0x16 },
-    (const void*)&gaPlayerSequenceLeapAttack_BOW_1HT,
-    { 0x19, 0x00, 0x00, 0x00, 0x19 },
-    (const void*)&gaPlayerSequenceLeapAttack_1HS_XBW,
-    { 0x1C, 0x00, 0x00, 0x00, 0x1C },
-    (const void*)&gaPlayerSequenceLeapAttack_BOW_1HT,
-    { 0x19, 0x00, 0x00, 0x00, 0x19 },
-    (const void*)&gaPlayerSequenceLeapAttack_STF,
-    { 0x1B, 0x00, 0x00, 0x00, 0x1B },
-    (const void*)&gaPlayerSequenceLeapAttack_1HS_XBW,
-    { 0x1C, 0x00, 0x00, 0x00, 0x1C },
-    (const void*)&gaPlayerSequenceLeapAttack_HTH,
-    { 0x16, 0x00, 0x00, 0x00, 0x16 },
-    (const void*)&gaPlayerSequenceLeapAttack_HTH,
-    { 0x16, 0x00, 0x00, 0x00, 0x16 },
-    (const void*)&gaPlayerSequenceLeapAttack_HTH,
-    { 0x16, 0x00, 0x00, 0x00, 0x16 },
-    (const void*)&gaPlayerSequenceLeapAttack_HTH,
-    { 0x16, 0x00, 0x00, 0x00, 0x16 },
-    (const void*)&gaPlayerSequenceLeapAttack_HTH,
-    { 0x16, 0x00, 0x00, 0x00, 0x16 },
-    (const void*)&gaPlayerSequenceLeapAttack_HTH,
-    { 0x16, 0x00, 0x00, 0x00, 0x16 }
-}; // 0x00747918
-
-extern "C" struct d2data_007479C0_t gaPlayerSequenceDoubleThrow = {
-    {
-        0x00, 0x00, 0x0B, 0x02, 0x00, 0x00, 0x00, 0x00, 0x0B, 0x03, 0x00, 0x00, 0x00, 0x00, 0x0B, 0x04,
-        0x00, 0x00, 0x00, 0x00, 0x0B, 0x06, 0x00, 0x00, 0x00, 0x00, 0x0B, 0x07, 0x00, 0x00, 0x00, 0x00,
-        0x0B, 0x08, 0x00, 0x01, 0x00, 0x00, 0x0F, 0x02, 0x00, 0x00, 0x00, 0x00, 0x0F, 0x04, 0x00, 0x00,
-        0x00, 0x00, 0x0F, 0x05, 0x00, 0x00, 0x00, 0x00, 0x0F, 0x07, 0x00, 0x01, 0x00, 0x00, 0x0F, 0x08,
-        0x00, 0x00, 0x00, 0x00, 0x0F, 0x0A
-    }
-}; // 0x007479C0
-
-extern "C" struct d2data_00747A08_t gtPlayerWeaponsSequenceDoubleThrow = {
-    (const void*)&gaPlayerSequenceDoubleThrow,
-    { 0x0C, 0x00, 0x00, 0x00, 0x0C },
-    (const void*)&gaPlayerSequenceDoubleThrow,
-    { 0x0C, 0x00, 0x00, 0x00, 0x0C },
-    (const void*)&gaPlayerSequenceDoubleThrow,
-    { 0x0C, 0x00, 0x00, 0x00, 0x0C },
-    (const void*)&gaPlayerSequenceDoubleThrow,
-    { 0x0C, 0x00, 0x00, 0x00, 0x0C },
-    (const void*)&gaPlayerSequenceDoubleThrow,
-    { 0x0C, 0x00, 0x00, 0x00, 0x0C },
-    (const void*)&gaPlayerSequenceDoubleThrow,
-    { 0x0C, 0x00, 0x00, 0x00, 0x0C },
-    (const void*)&gaPlayerSequenceDoubleThrow,
-    { 0x0C, 0x00, 0x00, 0x00, 0x0C },
-    (const void*)&gaPlayerSequenceDoubleThrow,
-    { 0x0C, 0x00, 0x00, 0x00, 0x0C },
-    (const void*)&gaPlayerSequenceDoubleThrow,
-    { 0x0C, 0x00, 0x00, 0x00, 0x0C },
-    (const void*)&gaPlayerSequenceDoubleThrow,
-    { 0x0C, 0x00, 0x00, 0x00, 0x0C },
-    (const void*)&gaPlayerSequenceDoubleThrow,
-    { 0x0C, 0x00, 0x00, 0x00, 0x0C },
-    (const void*)&gaPlayerSequenceDoubleThrow,
-    { 0x0C, 0x00, 0x00, 0x00, 0x0C },
-    (const void*)&gaPlayerSequenceDoubleThrow,
-    { 0x0C, 0x00, 0x00, 0x00, 0x0C },
-    (const void*)&gaPlayerSequenceDoubleThrow,
-    { 0x0C, 0x00, 0x00, 0x00, 0x0C }
-}; // 0x00747A08
-
-extern "C" struct d2data_00747AB0_t gaPlayerSequenceDragonClaw_HTH_HT1 = {
-    {
-        0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x01, 0x00, 0x00, 0x00, 0x00, 0x08, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x08, 0x03, 0x00, 0x00, 0x00, 0x00, 0x08, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x08, 0x05, 0x00, 0x00, 0x00, 0x00, 0x08, 0x06, 0x00, 0x01, 0x00, 0x00, 0x08, 0x07, 0x00, 0x00,
-        0x00, 0x00, 0x08, 0x08, 0x00, 0x00, 0x00, 0x00, 0x08, 0x09, 0x00, 0x00, 0x00, 0x00, 0x08, 0x0A,
-        0x00, 0x00, 0x00, 0x00, 0x08, 0x0B
-    }
-}; // 0x00747AB0
-
-extern "C" struct d2data_00747AF8_t gaPlayerSequenceDragonClaw_HT2 = {
-    {
-        0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x01, 0x00, 0x00, 0x00, 0x00, 0x08, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x08, 0x03, 0x00, 0x00, 0x00, 0x00, 0x08, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x08, 0x05, 0x00, 0x00, 0x00, 0x00, 0x08, 0x06, 0x00, 0x01, 0x00, 0x00, 0x10, 0x03, 0x00, 0x00,
-        0x00, 0x00, 0x10, 0x04, 0x00, 0x00, 0x00, 0x00, 0x10, 0x05, 0x00, 0x00, 0x00, 0x00, 0x10, 0x06,
-        0x00, 0x01, 0x00, 0x00, 0x10, 0x07, 0x00, 0x00, 0x00, 0x00, 0x10, 0x08, 0x00, 0x00, 0x00, 0x00,
-        0x10, 0x09, 0x00, 0x00, 0x00, 0x00, 0x10, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x10, 0x0B
-    }
-}; // 0x00747AF8
-
-extern "C" struct d2data_00747B58_t gtPlayerWeaponsSequenceDragonClaw = {
-    (const void*)&gaPlayerSequenceDragonClaw_HTH_HT1,
-    { 0x0C, 0x00, 0x00, 0x00, 0x0C },
-    (const void*)&gaPlayerSequenceDragonClaw_HTH_HT1,
-    { 0x0C, 0x00, 0x00, 0x00, 0x0C },
-    (const void*)&gaPlayerSequenceDragonClaw_HT2,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 }
-}; // 0x00747B58
-
-extern "C" struct d2data_00747C00_t gaPlayerSequenceProjection = {
-    {
-        0x00, 0x00, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x0A, 0x03, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x0A, 0x05, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x06, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x07, 0x00, 0x01,
-        0x00, 0x00, 0x0A, 0x08, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x0A,
-        0x00, 0x00, 0x00, 0x00, 0x0A, 0x0B, 0x00, 0x01, 0x00, 0x00, 0x0A, 0x0D, 0x00, 0x00, 0x00, 0x00,
-        0x0A, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x10, 0x00, 0x00,
-        0x00, 0x00, 0x0A, 0x11, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x12, 0x00, 0x01
-    }
-}; // 0x00747C00
-
-extern "C" struct d2data_00747C78_t gtPlayerWeaponsSequenceProjection = {
-    (const void*)&gaPlayerSequenceProjection,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceProjection,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceProjection,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceProjection,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceProjection,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceProjection,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceProjection,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceProjection,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceProjection,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceProjection,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 }
-}; // 0x00747C78
-
-extern "C" struct d2data_00747D20_t gaPlayerSequenceDragonTalon = {
-    {
-        0x00, 0x00, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x0C, 0x03, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x04, 0x00, 0x01, 0x00, 0x00,
-        0x0C, 0x05, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x02, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x03, 0x00, 0x00,
-        0x00, 0x00, 0x0C, 0x04, 0x00, 0x01, 0x00, 0x00, 0x0C, 0x05, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x0C, 0x03, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x0C, 0x05, 0x00, 0x01, 0x00, 0x00, 0x0C, 0x06, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x07, 0x00, 0x00,
-        0x00, 0x00, 0x0C, 0x08, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0A,
-        0x00, 0x00, 0x00, 0x00, 0x0C, 0x0B
-    }
-}; // 0x00747D20
-
-extern "C" struct d2data_00747D98_t gtPlayerWeaponsSequenceDragonTalon = {
-    (const void*)&gaPlayerSequenceDragonTalon,
-    { 0x14, 0x00, 0x00, 0x00, 0x14 },
-    (const void*)&gaPlayerSequenceDragonTalon,
-    { 0x14, 0x00, 0x00, 0x00, 0x14 },
-    (const void*)&gaPlayerSequenceDragonTalon,
-    { 0x14, 0x00, 0x00, 0x00, 0x14 },
-    (const void*)&gaPlayerSequenceDragonTalon,
-    { 0x14, 0x00, 0x00, 0x00, 0x14 },
-    (const void*)&gaPlayerSequenceDragonTalon,
-    { 0x14, 0x00, 0x00, 0x00, 0x14 },
-    (const void*)&gaPlayerSequenceDragonTalon,
-    { 0x14, 0x00, 0x00, 0x00, 0x14 },
-    (const void*)&gaPlayerSequenceDragonTalon,
-    { 0x14, 0x00, 0x00, 0x00, 0x14 },
-    (const void*)&gaPlayerSequenceDragonTalon,
-    { 0x14, 0x00, 0x00, 0x00, 0x14 },
-    (const void*)&gaPlayerSequenceDragonTalon,
-    { 0x14, 0x00, 0x00, 0x00, 0x14 },
-    (const void*)&gaPlayerSequenceDragonTalon,
-    { 0x14, 0x00, 0x00, 0x00, 0x14 }
-}; // 0x00747D98
-
-extern "C" struct d2data_00747E40_t gaPlayerSequenceArcticBlast = {
-    {
-        0x00, 0x00, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x0D, 0x03, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x0D, 0x05, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x06, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x07, 0x00, 0x00,
-        0x00, 0x00, 0x0D, 0x08, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x09,
-        0x00, 0x01, 0x00, 0x00, 0x0D, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0B, 0x00, 0x00, 0x00, 0x00,
-        0x0D, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0D
-    }
-}; // 0x00747E40
-
-extern "C" struct d2data_00747EA0_t gtPlayerWeaponsSequenceArcticBlast = {
-    (const void*)&gaPlayerSequenceArcticBlast,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceArcticBlast,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceArcticBlast,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceArcticBlast,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceArcticBlast,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceArcticBlast,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceArcticBlast,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceArcticBlast,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceArcticBlast,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceArcticBlast,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceArcticBlast,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceArcticBlast,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceArcticBlast,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F },
-    (const void*)&gaPlayerSequenceArcticBlast,
-    { 0x0F, 0x00, 0x00, 0x00, 0x0F }
-}; // 0x00747EA0
-
-extern "C" struct d2data_00747F48_t gaPlayerSequenceDragonBreath = {
-    {
-        0x00, 0x00, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x0D, 0x03, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x0D, 0x05, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x06, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x07, 0x00, 0x00,
-        0x00, 0x00, 0x0D, 0x08, 0x00, 0x01, 0x00, 0x00, 0x0D, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0A,
-        0x00, 0x01, 0x00, 0x00, 0x0D, 0x0B, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0C, 0x00, 0x01, 0x00, 0x00,
-        0x0D, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0D, 0x00, 0x01, 0x00, 0x00, 0x0D, 0x0D, 0x00, 0x00,
-        0x00, 0x00, 0x0D, 0x0E
-    }
-}; // 0x00747F48
-
-extern "C" struct d2data_00747FB0_t gtPlayerWeaponsSequenceDragonBreath = {
-    (const void*)&gaPlayerSequenceDragonBreath,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDragonBreath,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDragonBreath,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDragonBreath,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDragonBreath,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDragonBreath,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDragonBreath,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDragonBreath,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 },
-    (const void*)&gaPlayerSequenceDragonBreath,
-    { 0x11, 0x00, 0x00, 0x00, 0x11 }
-}; // 0x00747FB0
-
-extern "C" struct d2data_00748058_t gaPlayerSequenceDragonFlight = {
-    {
-        0x00, 0x00, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x0A, 0x03, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x0A, 0x05, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x06, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x07, 0x00, 0x00,
-        0x00, 0x00, 0x0A, 0x08, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x09, 0x00, 0x01, 0x00, 0x00, 0x0C, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x0C, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x02, 0x00, 0x00, 0x00, 0x00,
-        0x0C, 0x03, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x04, 0x00, 0x01, 0x00, 0x00, 0x0C, 0x05, 0x00, 0x00,
-        0x00, 0x00, 0x0C, 0x06, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x07, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x08,
-        0x00, 0x00, 0x00, 0x00, 0x0C, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0A, 0x00, 0x00, 0x00, 0x00,
-        0x0C, 0x0B, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C
-    }
-}; // 0x00748058
-
-extern "C" struct d2data_007480E8_t gtPlayerWeaponsSequenceDragonFlight = {
-    (const void*)&gaPlayerSequenceDragonFlight,
-    { 0x17, 0x00, 0x00, 0x00, 0x17 },
-    (const void*)&gaPlayerSequenceDragonFlight,
-    { 0x17, 0x00, 0x00, 0x00, 0x17 },
-    (const void*)&gaPlayerSequenceDragonFlight,
-    { 0x17, 0x00, 0x00, 0x00, 0x17 },
-    (const void*)&gaPlayerSequenceDragonFlight,
-    { 0x17, 0x00, 0x00, 0x00, 0x17 },
-    (const void*)&gaPlayerSequenceDragonFlight,
-    { 0x17, 0x00, 0x00, 0x00, 0x17 },
-    (const void*)&gaPlayerSequenceDragonFlight,
-    { 0x17, 0x00, 0x00, 0x00, 0x17 },
-    (const void*)&gaPlayerSequenceDragonFlight,
-    { 0x17, 0x00, 0x00, 0x00, 0x17 },
-    (const void*)&gaPlayerSequenceDragonFlight,
-    { 0x17, 0x00, 0x00, 0x00, 0x17 },
-    (const void*)&gaPlayerSequenceDragonFlight,
-    { 0x17, 0x00, 0x00, 0x00, 0x17 },
-    (const void*)&gaPlayerSequenceDragonFlight,
-    { 0x17, 0x00, 0x00, 0x00, 0x17 },
-    (const void*)&gaPlayerSequenceDragonFlight,
-    { 0x17, 0x00, 0x00, 0x00, 0x17 },
-    (const void*)&gaPlayerSequenceDragonFlight,
-    { 0x17, 0x00, 0x00, 0x00, 0x17 },
-    (const void*)&gaPlayerSequenceDragonFlight,
-    { 0x17, 0x00, 0x00, 0x00, 0x17 },
-    (const void*)&gaPlayerSequenceDragonFlight,
-    { 0x17, 0x00, 0x00, 0x00, 0x17 }
-}; // 0x007480E8
-
-extern "C" struct d2data_00748190_t gaPlayerSequenceUnmorph = {
-    {
-        0x00, 0x00, 0x0D, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0D,
-        0x00, 0x00, 0x00, 0x00, 0x0D, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x0B, 0x00, 0x00, 0x00, 0x00,
-        0x0D, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x08, 0x00, 0x00,
-        0x00, 0x00, 0x0D, 0x07, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x06, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x05,
-        0x00, 0x00, 0x00, 0x00, 0x0D, 0x04, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x03, 0x00, 0x00, 0x00, 0x00,
-        0x0D, 0x02, 0x00, 0x01, 0x00, 0x00, 0x0D, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0D
-    }
-}; // 0x00748190
-
-extern "C" struct d2data_007481F0_t gtPlayerWeaponsSequenceUnmorph = {
-    (const void*)&gaPlayerSequenceUnmorph,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 },
-    (const void*)&gaPlayerSequenceUnmorph,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 },
-    (const void*)&gaPlayerSequenceUnmorph,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 },
-    (const void*)&gaPlayerSequenceUnmorph,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 },
-    (const void*)&gaPlayerSequenceUnmorph,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 },
-    (const void*)&gaPlayerSequenceUnmorph,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 },
-    (const void*)&gaPlayerSequenceUnmorph,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 },
-    (const void*)&gaPlayerSequenceUnmorph,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 },
-    (const void*)&gaPlayerSequenceUnmorph,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 },
-    (const void*)&gaPlayerSequenceUnmorph,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 },
-    (const void*)&gaPlayerSequenceUnmorph,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 },
-    (const void*)&gaPlayerSequenceUnmorph,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 },
-    (const void*)&gaPlayerSequenceUnmorph,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 },
-    (const void*)&gaPlayerSequenceUnmorph,
-    { 0x10, 0x00, 0x00, 0x00, 0x10 }
-}; // 0x007481F0
-
-extern "C" struct d2data_00748298_t gaPlayerSequenceBladeFury = {
-    {
-        0x00, 0x00, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x02,
-        0x00, 0x00, 0x00, 0x00, 0x0A, 0x03, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x04, 0x00, 0x00, 0x00, 0x00,
-        0x0A, 0x05, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x06, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x07, 0x00, 0x00,
-        0x00, 0x00, 0x0A, 0x08, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x09,
-        0x00, 0x00, 0x00, 0x00, 0x0A, 0x09, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x0A, 0x00, 0x01, 0x00, 0x00,
-        0x0A, 0x0B, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x0D, 0x00, 0x00,
-        0x00, 0x00, 0x0A, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x10
-    }
-}; // 0x00748298
-
-extern "C" struct d2data_00748310_t gtPlayerWeaponsSequenceBladeFury = {
-    (const void*)&gaPlayerSequenceBladeFury,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceBladeFury,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceBladeFury,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceBladeFury,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceBladeFury,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceBladeFury,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceBladeFury,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceBladeFury,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceBladeFury,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceBladeFury,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceBladeFury,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceBladeFury,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceBladeFury,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 },
-    (const void*)&gaPlayerSequenceBladeFury,
-    { 0x13, 0x00, 0x00, 0x00, 0x13 }
-}; // 0x00748310
-
-extern D2PlayerWeaponSequencesStrc* gPlayerWeaponsSequenceTable[24] = {
-    0, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceJab, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceSacrifice, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceChastise, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceCharge, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceDefiance, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceInferno, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceStrafe, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceImpale, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceFend, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceWhirlwind, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceDoubleSwing, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceLightning, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceLeap, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceLeapAttack, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceDoubleThrow,
-    (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceDragonClaw, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceProjection, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceArcticBlast, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceDragonTalon, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceDragonBreath, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceDragonFlight, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceUnmorph, (D2PlayerWeaponSequencesStrc*)&gtPlayerWeaponsSequenceBladeFury
-}; // 0x007483B8
-
-extern const int gWeaponIndexToClassMap[14][2] = {
-    { 0 },
-    { 1, 3 },
-    { 2, 6 },
-    { 3, 2 },
-    { 4, 5 },
-    { 5, 1 },
-    { 6, 7 },
-    { 7, 4 },
-    { 8, 8 },
-    { 9, 9 },
-    { 10, 10 },
-    { 11, 11 },
-    { 12, 12 },
-    { 13, 13 }
-}; // 0x00748418
-
-extern "C" struct d2data_007466A0_t gData_007466A0 = {
-    (const void*)"English",
-    (const void*)"Spanish",
-    (const void*)"German",
-    (const void*)"French",
-    (const void*)"Portuguese",
-    (const void*)"Italian",
-    (const void*)"Japanese",
-    (const void*)"Korean",
-    (const void*)"Simplified Chinese",
-    (const void*)"Traditional Chinese",
-    (const void*)"Polish",
-    (const void*)"Russian",
-    (const void*)"English with Korean Chat",
-    (const void*)"Unknown",
-    (const void*)"14"
-}; // 0x007466A0
