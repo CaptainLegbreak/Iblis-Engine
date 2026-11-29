@@ -65,7 +65,7 @@ void __fastcall GFXUTIL_ApplySoundEnviron(int nEnvironId)
     }
 
     D2SoundEnvironTxtStrc* pTxt = SOUNDHDR_GetSoundEnvironTxtRecord(nEnvironId);
-    if ((sub_00514C90_GetSoundMode() == 2 || !nEnvironId) && D2SOUND_IsEaxEnabled())
+    if ((D2SOUND_GetSoundMixerOption() == 2 || !nEnvironId) && D2SOUND_IsEaxEnabled())
     {
         D2SoundEnvironStrc tEnviron;
         tEnviron.nEnviron = pTxt->nEAXEnviron;
