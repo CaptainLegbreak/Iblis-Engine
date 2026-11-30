@@ -35,6 +35,7 @@ CATEGORIES = ("import", "runtime_library", "type_disagreement", "different_ident
               "renamed_definition", "interior", "unsourced_data", "no_address", "duplicate_data", "local_copy")
 PLACEHOLDER = re.compile(r"^(?:gData_|sub_|dword_|byte_|word_|unk_|off_|stru_)|(?:^|_)[0-9A-F]{8}(?:_|$)")
 MARK = re.compile(r"//\s*(0x[0-9A-Fa-f]{8})\b")
+BUILD_SYMBOL = re.compile(r"^\s*//\s*build:\s*symbol\s+(\S+)\s+(0x[0-9A-Fa-f]{8})\b")
 LINE = re.compile(r'^(?:(\w+)\.lib\()?([^()]+\.obj)\)? : error (LNK20(?:01|19|05)): (.*)$')
 CRT = set("""abs atof atoi atol bsearch calloc ceil cos exit _exit fabs fclose feof fflush fgetc fgets floor fmod fopen
 fprintf fputc fputs fread free fscanf fseek ftell fwrite getenv isalnum isalpha isdigit islower isspace isupper
@@ -181,16 +182,29 @@ class SourceIndex:
                         order.append(q); break
         out = {}; lines = {}
         for f in seen:
+            stmt = []                              # the lines of the declaration this line ends
             for line in self.read(f).split("\n"):
+                code = line.split("//")[0].strip()
+                bm = BUILD_SYMBOL.match(line)
+                if bm:                             # "// build: symbol NAME 0x<VA>": Codex's linker places NAME there
+                    n = ident(bm.group(1).replace("@*", ""))
+                    if n:
+                        out.setdefault(n, int(bm.group(2), 16)); lines.setdefault(n, line)
+                    continue
+                stmt.append(line)
+                ends = code.endswith((";", "{", "}")) or code.startswith("#") or not code
                 m = MARK.search(line)
+                text = " ".join(x.split("//")[0] for x in stmt) + (" //" + line.split("//", 1)[1] if m else "")
+                if ends:
+                    stmt = []
                 if not m:
                     continue
                 va = int(m.group(1), 16)
-                for n in marked_names(line):
+                for n in marked_names(text):
                     out.setdefault(n, va)
                     out.setdefault(bare(n), va)
-                    lines.setdefault(n, line)
-                    lines.setdefault(bare(n), line)
+                    lines.setdefault(n, text)
+                    lines.setdefault(bare(n), text)
         self.marks[path] = out
         self.lines[path] = lines
         return out
