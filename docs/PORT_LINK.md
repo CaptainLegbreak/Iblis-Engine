@@ -94,6 +94,24 @@ calls is what 1.14d passed. Neither caller is ever called: nothing in Codex's so
 refers to `SCMD_ShowPopUpText` or `sub_005776E0` by name or address (they were DLL exports before 1.14). So the
 two are unreachable, and the engine leaves them unbound rather than guess a register's contents.
 
+## Runtime routines and import thunks; emit-helper sinks
+
+Codex's source names some C runtime routines and Windows import thunks by their 1.14d address
+(`sub_006829C0_Copy // 0x006829C0`, `sub_006B0174_Receive // 0x006B0174`); Codex's linker binds the name to the
+address. `link_aliases.py` reads the name the library itself gives the function at that address from Codex's own link
+map (`out/link/linked.map`, written by Codex's build: `_memcpy`, `_recv@16`, `_DirectDrawCreate@12`; Microsoft's
+names, from the 2005 C runtime and the import libraries) and binds the reference to it, after the same calling-interface
+check. With `--map FILE` another map can be given; with none the references stay unresolved as before.
+
+Codex's emit helpers (`sub_K06_Emittier1`, `sub_M127_Emit_00402B50`, ...) exist so a 2005-compiled file keeps a static
+1.14d had; no game code calls them, and the sinks they call (`sub_K06_EmitGettier1`, `sub_M127_EmitSink`) have no
+address in 1.14d. A sink the link reports as referenced only from emit helpers is bound to `iblis_unreachable_emit`,
+which fails fast: reaching it would be a bug, not 1.14d behaviour.
+
+Measured on a tree synced from Codex lane14/data-2 (objects of data-1), with #63/#64's lists: 32 runtime routines and
+13 sinks bound (one runtime reference refused: grid.cpp's `sub_006829C0_CopyBuffer`, whose declaration the check can't
+read), the two documented refusals unchanged.
+
 ## Totals
 
 | Category | References | Symbols |
