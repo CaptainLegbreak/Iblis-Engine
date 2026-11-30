@@ -76,6 +76,12 @@ int __fastcall D2GAME_SAVE_GetUnitDataFromFile(D2GameStrc* pGame, D2ClientStrc* 
                                                D2UnitStrc** ppPlayer, D2ActiveRoomStrc* pRoomArg, int nXArg, int nYArg);
 int __fastcall PLRSAVE2_CreateSaveFile(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned char* pData, unsigned int* pSize,
                                        unsigned int nMaxSize, int bUseTradeInventory, int nUnused);
+void __fastcall CLIENTS_SpawnPlayer(D2ClientStrc* pClient, D2UnitStrc* pPlayer, D2GameStrc* pGame, D2ActiveRoomStrc* hRoom,
+                                    int nXArg, int nYArg);
+void __fastcall GAME_UpdateProgress(D2GameStrc* pGame);
+int __fastcall D2GAME_PACKETCALLBACK_Rcv0x01_Walk(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pPacket, int nSize);
+int __fastcall D2GAME_PACKETCALLBACK_Rcv0x03_Run(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pPacket, int nSize);
+int __fastcall D2GAME_PACKETCALLBACK_Rcv0x08_ShiftLeftSkillHold(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pPacket, int nSize);
 struct D2GameDataTableStrc;
 extern D2GameDataTableStrc gtGameDataTable;
 extern char gtGameList[4];

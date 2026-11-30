@@ -265,7 +265,7 @@ int gnLevel4Guid;
 
 // Level 4's setup: a server game as a realm server creates one (SrvCreateNewEmptyGame, with the seed fixed by
 // GAME_SetInitSeed), locked, with its first act allocated the way the server allocates it when a player enters.
-D2GameStrc* Level4Game(const replay::Functions& f, int nDifficulty, unsigned int nSeed)
+D2GameStrc* Level4Game(const replay::Functions& f, int nDifficulty, unsigned int nSeed, unsigned int nFlags = 0)
 {
     static bool bServer = false;
     if (!bServer)
@@ -280,7 +280,7 @@ D2GameStrc* Level4Game(const replay::Functions& f, int nDifficulty, unsigned int
     char szName[16];
     sprintf(szName, "replay%d", ++nGames);
     unsigned short nGameId = 0;
-    if (!f.SrvCreateNewEmptyGame(szName, "", "", 0x100000 | ((unsigned int)nDifficulty << 12), 0, 0xFF, 8, &nGameId))
+    if (!f.SrvCreateNewEmptyGame(szName, "", "", 0x100000 | nFlags | ((unsigned int)nDifficulty << 12), 0, 0xFF, 8, &nGameId))
         return 0;
     gnLevel4Guid = f.GAME_GetGameGUIDFromGameId(nGameId);
     D2GameStrc* pGame = f.GAME_LockGame(gnLevel4Guid);
@@ -410,6 +410,82 @@ void CaseSave(const replay::Functions& f)
             }
 }
 
+// Level 4: movement. For each class and game seed: a new player spawned in the Rogue Encampment as a joining client
+// is spawned (CLIENTS_SpawnPlayer), then a fixed script of client commands (walk, run, and the Shift-held left skill
+// that attacks in place) each followed by game ticks (GAME_UpdateProgress, the server's frame): per tick the
+// player's mode, 16.16 position, animation frame and path target.
+struct MoveStep
+{
+    int nCommand;   // 1 walk, 3 run, 8 Shift + left skill (stand still)
+    int nDX, nDY;   // target, from the spawn point
+    int nTicks;
+};
+
+void CaseMovement(const replay::Functions& f)
+{
+    if (!Level2(f))
+        return;
+    f.DATATBLS_LoadAllTxts(0, 1, 0);
+    static const unsigned int kSeeds[] = {1, 0x12345678};
+    static const MoveStep kScript[] = {{1, 8, 0, 40}, {3, 8, 12, 40}, {8, 14, 12, 30}, {1, 0, 6, 10},
+                                       {8, -6, 6, 20}, {3, -10, -4, 40}, {1, 2, -2, 10}, {8, 2, -2, 6},
+                                       {1, 6, -2, 30}};
+    int nClientId = 100;
+    for (unsigned int s = 0; s < sizeof(kSeeds) / sizeof(kSeeds[0]); ++s)
+        for (int nClass = 0; nClass < 7; ++nClass)
+        {
+            // Flag 4: the arena record's "update clients" bit (GAME_UpdateAllClients asserts it), set for every game a client
+            // joins and ticks.
+            D2GameStrc* pGame = Level4Game(f, 0, kSeeds[s], 4);
+            printf("move seed %08X class %d game %s\n", kSeeds[s], nClass, pGame ? "created" : "none");
+            fflush(stdout);
+            if (!pGame || !pGame->pAct[0])
+                continue;
+            D2ClientStrc* pClient = f.ClientAddToGame(pGame, ++nClientId, (unsigned char)nClass, "Replay", "", 0, 0, 0, 0);
+            D2UnitStrc* pPlayer = 0;
+            if (pClient)
+                f.D2GAME_SAVE_GetUnitDataFromFile(pGame, pClient, "Replay", 0, &pPlayer, 0, 0, 0);
+            if (pPlayer)
+                f.CLIENTS_SpawnPlayer(pClient, pPlayer, pGame, 0, 0, 0);
+            D2DynamicPathStrc* pPath = pPlayer ? pPlayer->pDynamicPath : 0;
+            printf("move player %s path %s\n", pPlayer ? "spawned" : "none", pPath ? "yes" : "no");
+            fflush(stdout);
+            if (!pPath)
+            {
+                f.SrvFreeGame(gnLevel4Guid, pGame);
+                continue;
+            }
+            const int nX0 = pPath->wPosX, nY0 = pPath->wPosY;
+            printf("move spawn %d %d\n", nX0, nY0);
+            for (unsigned int k = 0; k < sizeof(kScript) / sizeof(kScript[0]); ++k)
+            {
+                const MoveStep& step = kScript[k];
+                unsigned char aPacket[5];
+                const int nX = nX0 + step.nDX, nY = nY0 + step.nDY;
+                aPacket[0] = (unsigned char)step.nCommand;
+                aPacket[1] = (unsigned char)nX;
+                aPacket[2] = (unsigned char)(nX >> 8);
+                aPacket[3] = (unsigned char)nY;
+                aPacket[4] = (unsigned char)(nY >> 8);
+                const int nResult = step.nCommand == 1 ? f.D2GAME_PACKETCALLBACK_Rcv0x01_Walk(pGame, pPlayer, aPacket, 5)
+                                    : step.nCommand == 3 ? f.D2GAME_PACKETCALLBACK_Rcv0x03_Run(pGame, pPlayer, aPacket, 5)
+                                    : f.D2GAME_PACKETCALLBACK_Rcv0x08_ShiftLeftSkillHold(pGame, pPlayer, aPacket, 5);
+                printf("move step %u command %d to %d %d result %d\n", k, step.nCommand, nX, nY, nResult);
+                for (int t = 0; t < step.nTicks; ++t)
+                {
+                    f.GAME_UpdateProgress(pGame);
+                    pPath = pPlayer->pDynamicPath;
+                    printf("move tick %d mode %d pos %08X %08X frame %d/%d %d target %d %d\n", pGame->dwGameFrame,
+                           pPlayer->dwAnimMode, pPath ? pPath->dwPrecisionX : 0, pPath ? pPath->dwPrecisionY : 0,
+                           pPlayer->dwSeqFrame, pPlayer->dwSeqFrameCount, pPlayer->nSeqCurrentFramePrecise,
+                           pPath ? pPath->tTargetCoord.X : 0, pPath ? pPath->tTargetCoord.Y : 0);
+                }
+                fflush(stdout);
+            }
+            f.SrvFreeGame(gnLevel4Guid, pGame);
+        }
+}
+
 // Level 3: map generation. For each difficulty, act and seed: the act allocated as the server allocates it
 // (DUNGEON_AllocAct, no client, no automap), every level of the act initialised (DRLG_GetLevel, DRLG_InitLevel), and
 // per level its type, position and size and each room's seed, position, size, type, flags and status, in the
@@ -534,7 +610,7 @@ struct Case
 };
 
 const Case kCases[] = {{"rng", CaseRng, 0}, {"bitbuf", CaseBitBuffer, 0}, {"startup", CaseStartup, 1},
-                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"sysinfo", CaseSysInfo, 1}, {"drops", CaseDrops, 1}, {"save", CaseSave, 1}, {"eax", CaseEax, 1}};
+                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"sysinfo", CaseSysInfo, 1}, {"drops", CaseDrops, 1}, {"save", CaseSave, 1}, {"movement", CaseMovement, 1}, {"eax", CaseEax, 1}};
 
 replay::Functions gFunctions;
 const Case* gpCase;

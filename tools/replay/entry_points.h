@@ -79,7 +79,14 @@ namespace replay
     X(D2GAME_SAVE_GetUnitDataFromFile, 0x005345A0,                                                            \
       int(__fastcall*)(D2GameStrc*, D2ClientStrc*, const char*, int, D2UnitStrc**, D2ActiveRoomStrc*, int, int)) \
     X(PLRSAVE2_CreateSaveFile, 0x00569AD0,                                                                    \
-      int(__fastcall*)(D2GameStrc*, D2UnitStrc*, unsigned char*, unsigned int*, unsigned int, int, int))
+      int(__fastcall*)(D2GameStrc*, D2UnitStrc*, unsigned char*, unsigned int*, unsigned int, int, int))   \
+    X(CLIENTS_SpawnPlayer, 0x005394A0,                                                                        \
+      void(__fastcall*)(D2ClientStrc*, D2UnitStrc*, D2GameStrc*, D2ActiveRoomStrc*, int, int))                \
+    X(GAME_UpdateProgress, 0x0052D870, void(__fastcall*)(D2GameStrc*))                                        \
+    X(D2GAME_PACKETCALLBACK_Rcv0x01_Walk, 0x005497E0, int(__fastcall*)(D2GameStrc*, D2UnitStrc*, void*, int)) \
+    X(D2GAME_PACKETCALLBACK_Rcv0x03_Run, 0x005498D0, int(__fastcall*)(D2GameStrc*, D2UnitStrc*, void*, int))  \
+    X(D2GAME_PACKETCALLBACK_Rcv0x08_ShiftLeftSkillHold, 0x00549E80,                                           \
+      int(__fastcall*)(D2GameStrc*, D2UnitStrc*, void*, int))
 
 // The game's globals the cases read: their 1.14d addresses, for both runners.
 #define REPLAY_GLOBALS(X) X(sgtDataTables, 0x0096BC30, D2DataTablesStrc) X(gtGameDataTable, 0x007A0690, char) \
