@@ -74,7 +74,31 @@ of PR #62: 184 symbols defined more than once by code: 142 with identical copies
 name; 47 copies dropped). **Defined twice 203 → 6**; unresolved 299 (unchanged by the drops: every dropped copy's
 references found the definition). The 6 left: D2Hell's `D2ListStrc` constructor (one placeholder type for two
 classes), Fog's three `ERRORMANAGER_VisitModule` copies, two emit helpers (`sub_M106_Emit_0051DC70`,
-`sub_M117_Emit_0050F150`), none of which Codex places; and `Unicode::isWhitespace` and `SEED_RollRandomNumber`, whose drop lines are in the list but didn't take (to check).
+`sub_M117_Emit_0050F150`), none of which Codex places. (`Unicode::isWhitespace` and `SEED_RollRandomNumber` were
+third copies, which a link reports only once the first two are settled: `dup_report.py --merge` adds them; with them,
+**defined twice 203 → 4**.)
+
+## Statics of one 1.14d object (tools/static_export.py)
+
+Some 1.14d objects had file-local (static) globals and functions that every function of the object used. Codex
+splits a few of those objects into pieces (`inv.cpp`, `inv_0048BC10.cpp`, `CharSel.cpp`, `CharSel_0042E600.cpp`, ...)
+so each piece compiles as 1.14d's code did, and a piece names its object's statics as externals. The byte-exact build
+places the pieces into one image by address. An ordinary link sees an undefined external (`renamed_definition`), and
+where a piece keeps its own static copy, two separate variables where 1.14d had one: an inventory hover flag set in
+one piece and read in another would never change. Removing `static` in Codex changes the 2005 compiler's code for the
+home file (measured: 9 of 13 units flip), so the link does it. `tools/static_export.py` writes two more kinds of line
+for `cmake/comdat_any.txt`:
+
+- `export SOURCE SYMBOL`: the home object's static definition becomes external;
+- `drop SOURCE SYMBOL` (as for functions, now also for a static): another piece's own copy becomes a reference to
+  the exported one, so all pieces share one variable or function, as 1.14d's object did.
+
+The home is the copy Codex places at the address (`build/units.json`, by name or names.csv address), else the piece
+without an address suffix. Measured on a tree synced from Codex lane14/data-1: 30 statics exported, 13 copies dropped;
+**unresolved 303 → 227** (renamed_definition 44 → 15, with data-1's literals unsourced_data 128 → 85), no new
+duplicates. Codex lane14/data-2 takes the rest of renamed_definition except 7: `SubTileConvertPixels24To8` and
+`NPCMENU_ClearUnicode` (declared with other types than their definitions), `GrowListArray` (a placeholder struct for
+Storm's hash-table template), and Ignorelist's three RTTI type-name strings (as literals, Codex's borrowed data rises).
 
 ## Totals
 
