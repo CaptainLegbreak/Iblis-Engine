@@ -6,7 +6,7 @@
 // in Codex's source (one name, one declaration); it drops out of this file when that fix arrives with a
 // sync.
 //
-// 1275 aliases. Not aliased, by reason: abi: argument bytes 22, abi: calling convention 43, abi: return eax 12, definition_not_one_symbol 53, duplicate_data 20, interior 6, local_copy 187, no_address 123, renamed_definition 49, runtime_library 2, unsourced_data 184
+// 1275 aliases. Not aliased, by reason: abi: argument bytes 22, abi: calling convention 43, abi: return eax 12, definition_not_one_symbol 53, duplicate_data 17, interior 6, local_copy 187, no_address 123, renamed_definition 49, runtime_library 2, unsourced_data 184
 
 #pragma comment(linker, "/alternatename:??0D2UiControlAStrc@@QAE@HHHP6AHXZ@Z=??0SpinnerWrapper@@QAE@HHHH@Z")
 #pragma comment(linker, "/alternatename:??0D2UiControlBStrc@@QAE@HHHHHHP6AHXZH@Z=??0EditBoxWrapper@@QAE@HHHHHGHH@Z")
