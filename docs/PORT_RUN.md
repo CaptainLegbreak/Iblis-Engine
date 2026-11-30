@@ -11,12 +11,16 @@ The engine ships no Blizzard data or art. The build runs from your own Diablo II
 1. Copy your Diablo II 1.14d folder somewhere new (keep your install untouched). It needs the files 1.14d itself
    uses: the `.mpq` archives (`d2data`, `d2exp`, `d2sfx`, `d2char`, `d2music`, `d2speech`, `d2video`, `Patch_D2`)
    and `binkw32.dll`, `ijl11.dll`, `SmackW32.dll`.
-2. Put the M1 `Game.exe` in that copy, in place of the original.
+2. Put the M1 `Game.exe` in that copy, in place of the original. It must be the only `Game.exe` there, under that
+   exact name: D2DX reads the version of the file called `Game.exe` in the folder, not of the exe that runs, so a
+   stock `Game.exe` beside a renamed port makes D2DX take the port for 1.14d and patch it at 1.14d's code addresses
+   (crashes at the first frame on every other start, black cinematics). With the port alone D2DX says "not
+   supported"; click OK and it runs as a plain Glide wrapper, which is what the test wants.
 3. Make a fresh `save` folder for the test (or back up yours): a test character should not touch real ones.
 
 ## Checklist
 
-Tick each, or note where it stopped. Run windowed first (`Game.exe -w`), then full screen.
+Tick each, or note where it stopped. Run windowed first (`Game.exe -w`), then full screen. Cinematics play only with a renderer that has them (`-3dfx`, or the default full-screen DirectDraw, or `-d3d`); `-w` alone is GDI, which skips every movie, as stock does.
 
 | # | Check | 1.14d behaviour to compare against |
 |---|-------|------------------------------------|
