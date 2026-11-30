@@ -49,6 +49,20 @@ hand: each binds to the definition carrying the declared address.
 Not aliased because the reference and the definition disagree on the calling interface (a real ABI disagreement, a
 crash risk, for Codex lane 12): **77**, by kind: calling convention 43, return eax 12, argument bytes 22. They are listed on the lane 14 board.
 
+## Copies of one function (tools/comdat_any.py)
+
+Iblis Codex keeps some functions in more than one file: a copy compiled next to its call sites so their code comes
+out as 1.14d's did. Codex's byte-exact build places only the original; an ordinary link sees two definitions of one
+name (LNK2005). `tools/dup_report.py` compares the engine-compiled code of every copy (llvm-objdump, jump targets and
+object-local labels taken out, relocations compared by the symbol they name). Where all copies are identical they
+are one function, as in 1.14d: `cmake/comdat_any.txt` lists them, and before each library (and the program) is
+archived or linked, `tools/comdat_any.py` marks their COMDAT sections select-any so the linker keeps one. Copies
+that differ are fixed in Codex (one definition; the other files declare it). The list is regenerated after each sync
+from a link without it, like the aliases. Needs Python 3 at build time (CMake warns if it isn't found).
+
+Measured on Codex lane14/addr-1 (on abi-3): 195 symbols defined more than once, by code: 139 with identical copies
+(folded), 44 with copies that differ, 12 data. **Defined twice 203 → 64**; unresolved 299.
+
 ## Totals
 
 | Category | References | Symbols |
