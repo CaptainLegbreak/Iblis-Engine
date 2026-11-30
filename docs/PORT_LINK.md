@@ -74,7 +74,7 @@ of PR #62: 184 symbols defined more than once by code: 142 with identical copies
 name; 47 copies dropped). **Defined twice 203 → 6**; unresolved 299 (unchanged by the drops: every dropped copy's
 references found the definition). The 6 left: D2Hell's `D2ListStrc` constructor (one placeholder type for two
 classes), Fog's three `ERRORMANAGER_VisitModule` copies, two emit helpers (`sub_M106_Emit_0051DC70`,
-`sub_M117_Emit_0050F150`), none of which Codex places, and two more.
+`sub_M117_Emit_0050F150`), none of which Codex places; and `Unicode::isWhitespace` and `SEED_RollRandomNumber`, whose drop lines are in the list but didn't take (to check).
 
 ## Totals
 
