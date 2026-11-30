@@ -49,6 +49,29 @@ hand: each binds to the definition carrying the declared address.
 Not aliased because the reference and the definition disagree on the calling interface (a real ABI disagreement, a
 crash risk, for Codex lane 12): **77**, by kind: calling convention 43, return eax 12, argument bytes 22. They are listed on the lane 14 board.
 
+## How the alias check decides a call is safe (tools/abi.py)
+
+An alias binds a call to a definition whose declaration differs, so `tools/abi.py` checks that the call still
+works: by what the x86 calling conventions do at the call, not by their names. The definition must pop the stack
+bytes the caller expects popped, read only registers the caller sets (ECX, EDX) and stack bytes the caller pushes,
+and return a value in EAX where the caller reads one. So:
+
+- a function of no arguments is called the same way under `__cdecl`, `__stdcall` and `__fastcall` (no stack
+  arguments, nothing to pop, no register read);
+- a caller that passes `__fastcall` register arguments to a definition that takes none is safe (the definition
+  never reads ECX or EDX);
+- a member declared `__stdcall` pushes `this` as its first stack argument, as a free `__stdcall` function whose
+  first argument is the object does;
+- how the stack bytes are split into parameters doesn't matter to the call (two `int`s and an `__int64`), only that
+  the definition reads no more than the caller pushes.
+
+Many of these pairs can't be made to agree in Codex: the 2005 compiler schedules a caller's code differently for a
+`__fastcall` declaration even with no arguments, so 1.14d's callers saw one declaration and the definition another
+(they were separate DLLs before 1.14). Measured on Codex ce6a7ea (#561): the old check refused 77, this one 37, with
+40 more aliases (1,237) and **358 unresolved** (398). No other alias changed. The 37 left are real at the x86
+level (a definition reading a register the caller doesn't set, popping a different number of bytes, or a
+caller reading a return the definition doesn't give) and go to Codex as source fixes.
+
 ## Totals
 
 | Category | References | Symbols |

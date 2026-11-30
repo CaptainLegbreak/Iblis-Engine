@@ -89,8 +89,14 @@ def parse_text(text):
     s = re.sub(r"^(extern\s+\"C\"\s+|extern\s+|static\s+|inline\s+|__declspec\(\w+\)\s+)+", "", s)
     s = re.sub(r"^(public|private|protected):\s*", "", s)
     s = re.sub(r"^(static|virtual)\s+", "", s)
-    m = re.search(r"\b(__cdecl|__stdcall|__fastcall|__thiscall)\b", s)
-    p = s.find("(") if not m else s.find("(", m.end())
+    # the function's own convention is the one right before its name and argument list; one inside a
+    # function-pointer type (a pointer return or parameter) is not
+    m = re.search(r"\b(__cdecl|__stdcall|__fastcall|__thiscall)\s+(?:[\w:~]+::)*[\w~]+\s*\(", s)
+    for mm in ([] if m else re.finditer(r"\b(__cdecl|__stdcall|__fastcall|__thiscall)\b", s)):
+        # skip a convention inside parentheses (a function-pointer return or parameter type)
+        if s[:mm.start()].count("(") == s[:mm.start()].count(")"):
+            m = mm; break
+    p = s.find("(") if not m else (m.end() - 1 if s[m.end() - 1] == "(" else s.find("(", m.end()))
     if p < 0 or (m is None and not re.search(r"\w\s*\(", s)):
         return Sig("data", text=text)
     conv = m.group(1) if m else "__cdecl"
@@ -152,8 +158,14 @@ def sig_of(sym, source_text=None):
         if "`" in d or re.match(r"^\?[A-Za-z_0-9]+(?:@[A-Za-z_0-9]+)*@@[23]", sym):   # @@3 global, @@2 static member
             return Sig("data", text=d)
         sg = parse_text(d)
-        if sg.kind == "func" and re.search(r"\b(public|private|protected):", d) and "__thiscall" not in d and "static" not in d:
-            sg.conv = "__thiscall"
+        if sg.kind == "func" and re.search(r"\b(public|private|protected):", d) and "static" not in d:
+            # a non-static member: `this` comes first. __thiscall passes it in ECX; a member declared __stdcall or
+            # __cdecl pushes it as the first stack argument
+            if re.search(r"\b(__stdcall|__cdecl)\b", d.split("(")[0]):
+                if sg.params is not None:
+                    sg.params = [4] + sg.params
+            else:
+                sg.conv = "__thiscall"
         return sg
     kind, conv, nbytes = c
     if source_text:
@@ -164,8 +176,55 @@ def sig_of(sym, source_text=None):
     return Sig(kind, conv, None, nbytes)
 
 
+def layout(sg):
+    """How a call with this signature passes its arguments on x86: (registers, stack slots, bytes the callee pops),
+    or None where the parameters aren't known. Registers is a list like ['ecx', 'edx']; stack slots a list of
+    sizes (4, 8 or 'S:<type>')."""
+    if sg.params is None:
+        if sg.nbytes is None:
+            return None
+        n = sg.nbytes
+        if sg.conv == "__fastcall":       # a C name @f@N: up to two 4-byte arguments in ECX and EDX, the rest pushed
+            regs = ["ecx", "edx"][:min(n // 4, 2)]
+            rest = n - 4 * len(regs)
+            return regs, [4] * (rest // 4), rest
+        if sg.conv == "__stdcall":
+            return [], [4] * (n // 4), n
+        return None
+    regs, stack = [], []
+    params = list(sg.params)
+    unknown = [i for i, x in enumerate(params) if not isinstance(x, int)]
+    if len(unknown) == 1 and sg.nbytes is not None:
+        # a C name's @N counts every argument: one parameter of unknown size (a typedef'd pointer, a small struct)
+        # is the rest, and is then placed like any argument of that size
+        rest = sg.nbytes - sum(x for x in params if isinstance(x, int))
+        if rest > 0 and rest % 4 == 0:
+            params[unknown[0]] = rest
+    if sg.conv == "__thiscall":
+        regs.append("ecx")
+    for x in params:
+        if sg.conv == "__fastcall" and x == 4 and len(regs) < 2:
+            regs.append(["ecx", "edx"][len(regs)])
+        else:
+            stack.append(x)
+    if any(not isinstance(x, int) for x in stack):
+        nbytes = sg.nbytes if sg.conv != "__cdecl" else None
+        if nbytes is not None:
+            nbytes -= 4 * len(regs)
+    else:
+        nbytes = sum(stack)
+    pops = 0 if sg.conv == "__cdecl" or sg.variadic else nbytes
+    return regs, stack, pops
+
+
 def compatible(ref, dfn):
-    """'' when an alias ref -> dfn keeps the call right, else why not."""
+    """'' when an alias ref -> dfn keeps the call right, else why not.
+
+    Decided by what the x86 calling conventions do at the call, not by their names: the callee must pop the bytes
+    the caller expects popped, read only registers the caller sets and stack slots the caller pushes, and give a
+    value in EAX if the caller reads one. So a function of no arguments is called the same way under __cdecl,
+    __stdcall and __fastcall, and a __stdcall member (`this` pushed first) the same way as a free __stdcall
+    function whose first argument is the object."""
     if ref is None or dfn is None:
         return "signature unknown"
     if ref.kind == "data" and dfn.kind == "data":
@@ -175,32 +234,38 @@ def compatible(ref, dfn):
             ("signature unknown" if ref.params is None and dfn.params is None else "")
     if ref.kind != dfn.kind:
         return "function and data"
-    if ref.conv != dfn.conv:
-        return "calling convention %s vs %s" % (ref.conv, dfn.conv)
-    if ref.conv in ("__stdcall", "__fastcall", "__thiscall"):
-        a, b = ref.bytes(), dfn.bytes()
-        if a is None or b is None:
-            if ref.params is not None and dfn.params is not None and ref.params == dfn.params:
-                pass
-            else:
-                return "argument bytes unknown"
-        elif a != b:
-            return "argument bytes %d vs %d" % (a, b)
-        known = lambda sg: sg.params is not None and all(isinstance(x, int) for x in sg.params)
-        if ref.conv == "__fastcall" and known(ref) and known(dfn):
-            # ECX and EDX take the first two arguments of 4 bytes or less: the same sequence of slots
-            if [p if p in (4, 8) else "S" for p in ref.params] != [p if p in (4, 8) else "S" for p in dfn.params]:
-                return "fastcall argument order differs"
-    else:
-        if ref.params is None or dfn.params is None:
-            return "parameters unknown"
-        if ref.variadic != dfn.variadic:
+    if ref.variadic or dfn.variadic:
+        if ref.conv != dfn.conv or ref.variadic != dfn.variadic:
             return "variadic vs not"
-        if len(ref.params) != len(dfn.params):
-            return "parameter count %d vs %d" % (len(ref.params), len(dfn.params))
-        for x, y in zip(ref.params, dfn.params):
-            if x != y and not (x == 4 and y == 4):
-                return "parameter size %s vs %s" % (x, y)
+    la, lb = layout(ref), layout(dfn)
+    if la is None or lb is None:
+        if ref.conv == dfn.conv and ref.params is not None and ref.params == dfn.params:
+            pass
+        else:
+            return "argument bytes unknown"
+    else:
+        (ra, sa, pa), (rb, sb, pb) = la, lb
+        if pa is None or pb is None:
+            if sa != sb:
+                return "argument bytes unknown"
+        elif pa != pb:
+            return "callee pops %d vs %d bytes (%s vs %s)" % (pa, pb, ref.conv, dfn.conv)
+        for r in rb:
+            if r not in ra:
+                return "definition reads %s, the caller doesn't set it (%s vs %s)" % (r.upper(), ref.conv, dfn.conv)
+            if ra.index(r) != rb.index(r):
+                return "register arguments in another order (%s vs %s)" % (ref.conv, dfn.conv)
+        # the stack bytes the definition reads must be bytes the caller pushes. How they are split into
+        # parameters doesn't matter to the call (two ints and one __int64 are the same 8 bytes); what they mean is
+        # the source's business, and Codex's byte-exact build already shows each side reads what 1.14d's did
+        known = lambda sl: all(isinstance(s, int) for s in sl)
+        if known(sa) and known(sb):
+            if sum(sb) > sum(sa):
+                return "definition reads %d stack bytes, the caller pushes %d (%s vs %s)" % (
+                    sum(sb), sum(sa), ref.conv, dfn.conv)
+        elif sa != sb:
+            # equal up to the first slot of unknown size, and the same unknown type there
+            return "argument bytes unknown"
     r, d = ref.ret, dfn.ret
     if r == d or r == "void" or r is None or d is None:
         return ""
