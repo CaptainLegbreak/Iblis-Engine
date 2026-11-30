@@ -32,6 +32,7 @@ import abi
 
 ENGINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ENGINE, "Source", "Main", "link_aliases.cpp")
+RETARGET = os.path.join(ENGINE, "cmake", "link_retarget.txt")     # read by tools/comdat_any.py
 ALIASED = ("type_disagreement", "different_identifier", "placeholder")
 
 
@@ -60,6 +61,34 @@ def literal_text(sym):
         else:
             return None
     return bytes(out) if len(out) == length else None
+
+
+def map_names(path, every=False):
+    """{VA: [names]} of every data symbol in Codex's link map (section 3 and 2), any object."""
+    out = collections.defaultdict(list)
+    if not path or not os.path.exists(path):
+        return out
+    for line in open(path, errors="replace"):
+        m = MAPLINE.match(line)
+        if m and (every or (line.lstrip().startswith(("0002:", "0003:")) and not m.group(3))):
+            out[int(m.group(2), 16)].append(m.group(1))
+    return out
+
+
+CONTRIB = re.compile(r"^\s*000[23]:[0-9a-f]{8} ([0-9a-f]{8})H \.(bss|data|rdata)\$d2([0-9A-F]{8})\s")
+
+
+def contributions(path):
+    """[(VA, size, kind)] of Codex's link: Codex gives each 1.14d global its own section (.bss$d2<VA>), so a
+    contribution is one global as 1.14d laid it out."""
+    out = []
+    if not path or not os.path.exists(path):
+        return out
+    for line in open(path, errors="replace"):
+        m = CONTRIB.match(line)
+        if m:
+            out.append((int(m.group(3), 16), int(m.group(1), 16), m.group(2)))
+    return sorted(out)
 
 
 def library_names(path):
@@ -106,6 +135,14 @@ def main():
         if m:
             referrers[m.group(1) or m.group(2)].add(m.group(3) or m.group(4))
     unreachable = []
+    contrib = contributions(mapfile)
+    cstarts = [c[0] for c in contrib]
+    names_at = map_names(mapfile)
+    all_names_at = map_names(mapfile, every=True)
+    engine_defined = set().union(*defined_ids.values()) if defined_ids else set()
+    import bisect
+    storage = {}                                 # block start -> size, for the blocks a reference needs
+    retarget = {}                                # reference -> (target symbol, offset)
     want = collections.defaultdict(set)          # reference symbol -> definition symbols it means
     meta = {}
     units_of = collections.defaultdict(set)
@@ -117,6 +154,51 @@ def main():
             # a C runtime routine or an import thunk the source names by its address: bound to the library's own
             runtime[it["symbol"]] = (libnames[va], it)
             continue
+        if it["category"] == "unsourced_data" and va is not None:
+            # Codex's map names the global at that address; where the engine defines one of those names (another
+            # file's name for the same global), the reference binds to it, as in Codex's link
+            have = sorted({n for n in names_at.get(va, ()) if n in engine_defined and n != it["symbol"]})
+            if len(have) == 1:
+                retarget[it["symbol"]] = (have[0], 0)
+                why["same_address_in_map"] += 1
+                continue
+            lit = sorted(n for n in names_at.get(va, ()) if (n.startswith("??_C@") and literal_text(n)) or
+                         re.match(r"^__real@[0-9a-f]{8}$", n))
+            if lit:
+                # a string literal or float constant of Codex's source the global is: the engine defines it (below)
+                retarget[it["symbol"]] = (lit[0], 0)
+                why["source_constant"] += 1
+                continue
+            j = bisect.bisect_right(cstarts, va) - 1
+            if j >= 0 and va < contrib[j][0] + contrib[j][1]:
+                c0, size, kind = contrib[j]
+                owner = sorted({n for n in names_at.get(c0, ()) if n in engine_defined})
+                if va > c0 and len(owner) == 1:
+                    retarget[it["symbol"]] = (owner[0], va - c0)        # inside a global the engine defines
+                    why["inside_a_global"] += 1
+                    continue
+                if kind == "bss" and not owner:
+                    # a zero-initialised global no source defines: the engine defines it, its 1.14d size
+                    storage[c0] = size
+                    retarget[it["symbol"]] = ("_iblis_bss_%08X" % c0, va - c0)
+                    continue
+        if it["category"] == "interior" and "+0x" in (it.get("definition") or ""):
+            dname, k = it["definition"].rsplit("+", 1)
+            syms = defined_ids.get(dname) or defined_ids.get(LR.bare(dname)) or set()
+            if len(syms) == 1:
+                retarget[it["symbol"]] = (next(iter(syms)), int(k, 16))   # a place inside a global the source defines
+                continue
+        if it["category"] not in ALIASED + ("import",) and va is not None:
+            # the definition at the address under a name Codex's map gives it, which the engine defines (a
+            # compiler-generated function such as a constructor closure, a static another file names): bound to it
+            # through the usual check
+            cand = sorted({n for n in all_names_at.get(va, ()) if n in engine_defined and n != it["symbol"]})
+            if len(cand) == 1:
+                want[it["symbol"]].add(cand[0])
+                meta.setdefault(it["symbol"], it)
+                units_of[it["symbol"]].add(it["unit"])
+                why["by_map_name"] += 1
+                continue
         if it["category"] not in ALIASED:
             # a reference only Codex's emit helpers make (functions that exist so a 2005-compiled file keeps a static
             # 1.14d had; no game code calls them, and their sinks have no address): bound to a trap
@@ -129,6 +211,10 @@ def main():
             continue
         d = it.get("definition") or ""
         syms = defined_ids.get(d) or defined_ids.get(LR.bare(d)) or set()
+        if len(syms) != 1 and va is not None:
+            syms = {n for n in all_names_at.get(va, ()) if n in engine_defined and n != it["symbol"]}
+            if len(syms) == 1:
+                why["by_map_name"] += 1
         if len(syms) != 1:
             why["definition_not_one_symbol"] += 1
             continue
@@ -204,6 +290,12 @@ def main():
             continue
         aliases[ref] = lname
         why["runtime_routine"] += 1
+    for ref, (tgt, k) in list(retarget.items()):
+        if k == 0:
+            aliases[ref] = tgt; del retarget[ref]
+    if storage:
+        why["bss_block"] = sum(1 for r in list(aliases.values()) + [t for t, _ in retarget.values()] if r.startswith("_iblis_bss_"))
+    why["retarget"] = len(retarget)
     if unreachable:
         why["emit_sink_trap"] = len(set(unreachable))
     lines = ["// Generated by tools/link_aliases.py; do not edit. Engine-only.",
@@ -230,6 +322,20 @@ def main():
         for r in aliases:
             if aliases[r] in lit_name:
                 aliases[r] = "_" + lit_name[aliases[r]]
+    reals = sorted({aliases[r] for r in aliases if re.match(r"^__real@[0-9a-f]{8}$", aliases[r])})
+    if reals:
+        lines += ["// Float constants of the source a global is (the compiler's __real@<bits> symbols)."]
+        lines += ['extern "C" const unsigned int iblis_%s = 0x%su;' % (r[2:].replace("@", "_"), r[7:]) for r in reals]
+        lines.append("")
+        for r in aliases:
+            if aliases[r] in reals:
+                aliases[r] = "_iblis_" + aliases[r][2:].replace("@", "_")
+    if storage:
+        lines += ["// Zero-initialised globals no source defines (Codex's linker generates them): one block per run of",
+                  "// them, its size up to the next symbol of Codex's map; names inside a block are pointed at it by",
+                  "// cmake/link_retarget.txt."]
+        lines += ['extern "C" __declspec(align(16)) char iblis_bss_%08X[0x%X] = {0};' % (b, n) for b, n in sorted(storage.items())]
+        lines.append("")
     if unreachable:
         lines += ["// Sinks only Codex's emit helpers call (never called by the game: a call is a bug, so it traps).",
                   "#include <intrin.h>",
@@ -240,6 +346,10 @@ def main():
     for ref in sorted(aliases):
         lines.append('#pragma comment(linker, "/alternatename:%s=%s")' % (ref, aliases[ref]))
     open(OUT, "w", newline="\n").write("\n".join(lines) + "\n")
+    open(RETARGET, "w", newline="\n").write(
+        "# Generated by tools/link_aliases.py; do not edit. SYMBOL TARGET OFFSET: references to SYMBOL point at\n"
+        "# TARGET+OFFSET (tools/comdat_any.py applies it before each library is archived).\n" +
+        "".join("%s %s 0x%X\n" % (r, t, k) for r, (t, k) in sorted(retarget.items())))
     if report:
         json.dump(dict(aliases=aliases, address_only=why_address_only[0], refused=refused, not_aliased=dict(why)),
                   open(report, "w"), indent=1)

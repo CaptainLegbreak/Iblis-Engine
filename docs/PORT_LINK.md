@@ -113,8 +113,27 @@ address in 1.14d. A sink the link reports as referenced only from emit helpers i
 which fails fast: reaching it would be a bug, not 1.14d behaviour.
 
 Measured on a tree synced from Codex lane14/data-2 with lane14/addr-2 (Fault.cpp), with #63/#64's lists: 52 runtime routines and
-library data and 13 sinks bound, **unresolved 227 → 112** (one runtime reference refused: grid.cpp's `sub_006829C0_CopyBuffer`, whose declaration the check can't
+library data and 13 sinks bound, **unresolved 227 → 112**, and with the map's globals and #64's retargets and exports **→ 26** (plus the 4 duplicates) (one runtime reference refused: grid.cpp's `sub_006829C0_CopyBuffer`, whose declaration the check can't
 read), the two documented refusals unchanged.
+
+## Globals by Codex's map
+
+Codex gives each 1.14d global its own section in its link (`.bss$d2<VA>`, `.data$d2<VA>`), so its map holds 1.14d's
+data layout and every name Codex binds to each address. `link_aliases.py` uses it for the data references no
+source defines under their name:
+
+- a name the engine defines at the same address (another file's name for the same global) binds to it;
+- a place inside a global the engine defines (`gnGlobal_007BCA34`, a field of `gtTradePage2Grid`; `gaResourceGroups`
+  inside `gLargePool`) is pointed at that global plus the offset (`cmake/link_retarget.txt`, applied by #64's
+  `comdat_any.py`);
+- a zero-initialised global no source defines is defined by the engine, its 1.14d size (`iblis_bss_<VA>`), and
+  every name in it points into it (ChatDlg's `gaNewGames`, `gatReplyEntries` and `gaGames` share one block, as in
+  1.14d);
+- a string literal or float constant of Codex's source (`??_C@...`, `__real@42c80000`) is defined from its symbol.
+
+Functions likewise: where a reference's definition can't be found by name, the name the map gives the address and
+the engine defines is used, through the usual check (0x0042F530 is the compiler's default-constructor closure
+`??_FUnicode@@QAEXXZ`, which Codex's source calls `NPCMENU_ClearUnicode` and `UnicodeChar::UnicodeChar`).
 
 ## Totals
 

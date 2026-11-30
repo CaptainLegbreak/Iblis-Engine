@@ -158,6 +158,8 @@ def sig_of(sym, source_text=None):
         d = _cache[sym] if sym in _cache else undname([sym]).get(sym)
         if not d:
             return None
+        d = re.sub(r"`(default constructor closure|vector deleting destructor|scalar deleting destructor)'",
+                   lambda m: m.group(1).replace(" ", "_"), d)       # compiler-generated methods: still functions
         if "`" in d or re.match(r"^\?[A-Za-z_0-9]+(?:@[A-Za-z_0-9]+)*@@[23]", sym):   # @@3 global, @@2 static member
             return Sig("data", text=d)
         sg = parse_text(d)
