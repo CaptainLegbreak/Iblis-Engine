@@ -94,7 +94,7 @@ for `cmake/comdat_any.txt`:
   the exported one, so all pieces share one variable or function, as 1.14d's object did.
 
 The home is the copy Codex places at the address (`build/units.json`, by name or names.csv address), else the piece
-without an address suffix. Measured on a tree synced from Codex lane14/data-1: 30 statics exported, 13 copies dropped;
+without an address suffix. Measured on a tree synced from Codex lane14/data-1: 27 statics exported, 13 copies dropped;
 **unresolved 303 → 227** (renamed_definition 44 → 15, with data-1's literals unsourced_data 128 → 85), no new
 duplicates. Codex lane14/data-2 takes the rest of renamed_definition except 7: `SubTileConvertPixels24To8` and
 `NPCMENU_ClearUnicode` (declared with other types than their definitions), `GrowListArray` (a placeholder struct for
