@@ -217,7 +217,7 @@ def layout(sg):
     return regs, stack, pops
 
 
-def compatible(ref, dfn):
+def compatible(ref, dfn, dead=None):
     """'' when an alias ref -> dfn keeps the call right, else why not.
 
     Decided by what the x86 calling conventions do at the call, not by their names: the callee must pop the bytes
@@ -251,6 +251,8 @@ def compatible(ref, dfn):
         elif pa != pb:
             return "callee pops %d vs %d bytes (%s vs %s)" % (pa, pb, ref.conv, dfn.conv)
         for r in rb:
+            if (r not in ra or ra.index(r) != rb.index(r)) and dead is not None and dead(r):
+                continue        # declared as an argument, but the definition's code never reads it (see reg_dead_on_entry)
             if r not in ra:
                 return "definition reads %s, the caller doesn't set it (%s vs %s)" % (r.upper(), ref.conv, dfn.conv)
             if ra.index(r) != rb.index(r):
@@ -305,3 +307,44 @@ def code_references(obj_path):
         for r in range(nrel):
             out.add(name(struct.unpack_from("<I", d, rel + 10 * r + 4)[0]))
     return out
+
+_ALIAS = {"ecx": ("ecx", "cx", "cl", "ch"), "edx": ("edx", "dx", "dl", "dh")}
+
+
+def reg_dead_on_entry(obj_path, symbol, reg):
+    """True only when the definition's compiled code (the engine's own object) writes `reg` before any instruction
+    reads it, within its entry block (before the first branch, call or return, which every path runs). A register
+    argument the declaration names but the code never reads is then safe to leave unset. Anything this can't decide
+    (a read, a partial write, a branch or call first) is False."""
+    exe = shutil.which("llvm-objdump")
+    if not exe or not obj_path or not os.path.exists(obj_path):
+        return False
+    out = subprocess.run([exe, "-d", "--x86-asm-syntax=intel", "--no-show-raw-insn", "--disassemble-symbols=" + symbol,
+                          obj_path], capture_output=True, text=True, errors="replace").stdout
+    names = _ALIAS[reg]
+    mention = re.compile(r"\b(%s)\b" % "|".join(names))
+    started = False
+    for line in out.splitlines():
+        if line.rstrip().endswith(">:"):
+            started = True
+            continue
+        if not started:
+            continue
+        m = re.match(r"\s*[0-9a-f]+:\s+(\S+)\s*(.*)$", line)
+        if not m:
+            continue
+        op, args = m.group(1), m.group(2).split("<")[0].strip()
+        if op.startswith("j") or op in ("call", "ret", "retn", "int3", "ud2"):
+            return False
+        if op == "cdq" and reg == "edx":
+            return True                                     # EDX = the sign of EAX: a write
+        if not mention.search(args):
+            continue
+        dst, _, src = args.partition(",")
+        dst, src = dst.strip(), src.strip()
+        if dst == reg and not mention.search(src) and op in ("mov", "movzx", "movsx", "lea", "pop"):
+            return True
+        if op in ("xor", "sub") and dst == reg and src == reg:
+            return True
+        return False                                        # any other mention reads it (or writes part of it)
+    return False

@@ -67,8 +67,12 @@ and return a value in EAX where the caller reads one. So:
 
 Many of these pairs can't be made to agree in Codex: the 2005 compiler schedules a caller's code differently for a
 `__fastcall` declaration even with no arguments, so 1.14d's callers saw one declaration and the definition another
-(they were separate DLLs before 1.14). Measured on Codex ce6a7ea (#561): the old check refused 77, this one 37, with
-40 more aliases (1,237) and **358 unresolved** (398). No other alias changed. The 37 left are real at the x86
+(they were separate DLLs before 1.14). One more case is safe: a register the declaration names as an argument
+but the definition's code never reads. `abi.reg_dead_on_entry` proves that from the engine's own object (llvm-objdump):
+the register is written before any read in the definition's entry block, which every path runs; a branch, a call or a
+partial write first leaves the refusal in place. Measured on Codex ce6a7ea (#561): the old check refused 77, this one
+35, with 42 more aliases (1,239) and **358 unresolved** (398); two of the 42 by the entry-block proof
+(`GfxHashFreeEntry`, `SKILLS_SpawnOffsetMissile`). No other alias changed. The 37 left are real at the x86
 level (a definition reading a register the caller doesn't set, popping a different number of bytes, or a
 caller reading a return the definition doesn't give) and go to Codex as source fixes.
 

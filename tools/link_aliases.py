@@ -24,7 +24,7 @@ listed in --report for Codex, never aliased. Not aliased (listed in the output's
 counts): a reference whose name is bound to different definitions in different files, a definition several
 symbols share, and every other category (interior, unsourced data, no address, static definitions, duplicates).
 """
-import sys, os, json, collections
+import sys, os, json, collections, shutil, subprocess
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import link_report as LR
@@ -72,6 +72,18 @@ def main():
             if called[unit] is None or sym in called[unit]:
                 return True
         return False
+    defined_in = {}                               # symbol -> the object that defines it (filled on first use)
+
+    def defining_object(sym):
+        if not defined_in:
+            nm = shutil.which("llvm-nm")
+            for path in objects.values():
+                out = subprocess.run([nm, "--defined-only", "--format=just-symbols", path] if nm else ["true"],
+                                     capture_output=True, text=True, errors="replace").stdout
+                for s in out.split():
+                    defined_in.setdefault(s, path)
+            defined_in.setdefault("", None)
+        return defined_in.get(sym)
     aliases = {}; refused = []; why_address_only = [0]
     for ref, defs in sorted(want.items()):
         if len(defs) != 1:
@@ -87,7 +99,14 @@ def main():
             aliases[ref] = dsym                   # address only (a table entry): the table's type makes the call
             why_address_only[0] += 1
             continue
-        bad = abi.compatible(abi.sig_of(ref, rline), abi.sig_of(dsym, dline))
+        rsig, dsig = abi.sig_of(ref, rline), abi.sig_of(dsym, dline)
+        bad = abi.compatible(rsig, dsig)
+        if bad.startswith(("definition reads", "register arguments")):
+            # a register the declaration passes no value in: fine if the definition's own code never reads it
+            dobj = defining_object(dsym)
+            bad = abi.compatible(rsig, dsig, dead=lambda r: abi.reg_dead_on_entry(dobj, dsym, r))
+            if not bad:
+                why["abi: register argument never read"] += 1
         if bad:
             refused.append(dict(reference=ref, definition=dsym, address=it.get("address"), unit=it["unit"],
                                 reason=bad, category=it["category"]))
