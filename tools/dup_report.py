@@ -19,11 +19,34 @@ build, log, out = sys.argv[1:4]
 lst = sys.argv[sys.argv.index("--list") + 1] if "--list" in sys.argv else None
 codex = sys.argv[sys.argv.index("--codex") + 1] if "--codex" in sys.argv else None
 placed = {}                                            # decorated name -> the Codex unit (source path) that places it
+unit_at = {}                                           # address -> the Codex unit that places the function there
+addrs_of = collections.defaultdict(set)                # plain name -> its addresses in names.csv
 if codex:
     for u in json.load(open(os.path.join(codex, "build", "units.json")))["units"]:
         for f in u["functions"]:
+            unit_at[int(f["va"], 16)] = u["file"]
             if f.get("name"):
                 placed.setdefault(f["name"], u["file"])
+    import csv
+    for row in csv.DictReader(open(os.path.join(codex, "names.csv"))):
+        addrs_of[row["name"]].add(int(row["address"], 16))
+        if row.get("alias"):
+            addrs_of[row["alias"]].add(int(row["address"], 16))
+
+
+def plain_name(sym):
+    m = re.match(r"^\?(\w+)@", sym) or re.match(r"^[_@]?(\w+?)(?:@\d+)?$", sym)
+    return m.group(1) if m else sym
+
+
+def home_of(sym, sources):
+    """The copy Codex places: by its decorated name in units.json, else by the address names.csv gives its name,
+    if exactly one of the copies' units places a function there."""
+    h = placed.get(sym)
+    if h in sources:
+        return h
+    homes = {unit_at[a] for a in addrs_of.get(plain_name(sym), ()) if a in unit_at} & set(sources)
+    return homes.pop() if len(homes) == 1 else None
 objs = {}
 for dp, _, fs in os.walk(os.path.join(build, "CMakeFiles")):
     for f in fs:
@@ -31,9 +54,10 @@ for dp, _, fs in os.walk(os.path.join(build, "CMakeFiles")):
             objs[f] = objs.get(f, []) + [os.path.join(dp, f)]
 dups = collections.defaultdict(set)
 for line in open(log, errors="replace"):
-    m = re.search(r"^(?:(\w+)\.lib\()?([^()\s]+\.obj)\)? : error LNK2005: .*\((\S+)\) already defined in (?:(\w+)\.lib\()?([^()\s]+\.obj)", line)
+    m = re.search(r"^(?:(\w+)\.lib\()?([^()\s]+\.obj)\)? : error LNK2005: (?:.*\((\S+)\)|(\S+)) already defined in (?:(\w+)\.lib\()?([^()\s]+\.obj)", line)
     if m:
-        dups[m.group(3)].update([(m.group(1) or "Game") + "/" + m.group(2), (m.group(4) or "Game") + "/" + m.group(5)])
+        sym = m.group(3) or m.group(4)          # a C++ name comes as "demangled" (decorated), a C name bare
+        dups[sym].update([(m.group(1) or "Game") + "/" + m.group(2), (m.group(5) or "Game") + "/" + m.group(6)])
 def path(o):
     lib, f = o.split("/", 1)
     p = [x for x in objs.get(f, []) if os.sep + lib + ".dir" + os.sep in x]
@@ -75,8 +99,8 @@ for sym, os_ in sorted(dups.items()):
     res[sym] = {"objects": sorted(os_), "verdict": "identical" if same else "different", "sizes": [len(b) for b in bodies],
                 "sources": [source_of(p) for p in ps]}
     if not same:
-        home = placed.get(sym)
-        if home and home in res[sym]["sources"]:
+        home = home_of(sym, res[sym]["sources"])
+        if home:
             res[sym]["definition"] = home
             res[sym]["drop"] = [s for s in res[sym]["sources"] if s != home]
 json.dump(res, open(out, "w"), indent=1)
