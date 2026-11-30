@@ -140,12 +140,20 @@ map's address; a placeholder name carries its own (`gwValue_0077905C`). Compiler
 two compilers' decorations (`??_H`, the vector constructor iterator, takes `int` in 2005 and `size_t` now). The game
 links `wintrust` (1.14d imports WinVerifyTrust from it).
 
-**Measured** on a tree synced from Codex lane14/data-2 + addr-2 (+ two address markers of addr-3, Storm.h and
+A reference still unbound after all of that, made only by Codex's emit helpers, by functions Codex's link leaves out
+of 1.14d's image (its map lists them `<absolute>`), or by functions nothing refers to (no object asks for them, their
+file names them once: dead in 1.14d too), binds to the trap. That covers the two calling-interface refusals:
+`SCMD_ShowPopUpText` and `sub_005776E0` are called by nothing.
+
+**Measured, earlier** on a tree synced from Codex lane14/data-2 + addr-2 (+ two address markers of addr-3, Storm.h and
 Unknown_0045FB80.cpp), with #63/#64's lists: **unresolved 7, defined twice 4** (from 299 and 203 this morning).
 Left: the two documented calling-interface refusals; `SubTileConvertPixels24To8` (declared with other struct types
 than its definition); two destructors CelCmp's copy of a Storm container calls that nothing defines;
 `sub_006C9B7C_SetLastSocketError`, a WS2_32 import by ordinal that Codex's map names only by Codex's own name; and
 MainMenus.cpp's `gControl`, which no file defines. The four duplicates are Codex's.
+
+**Measured** on a tree synced from Codex lane14/link-1 (main #562 + addr-2, addr-3, link-1), with #64's lists:
+**unresolved 0, defined twice 0: Game.exe links**, no linker warnings.
 
 ## Totals
 

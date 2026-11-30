@@ -144,6 +144,12 @@ def main():
     names_at = map_names(mapfile)
     all_names_at = map_names(mapfile, every=True)
     map_addr = {}
+    map_absent = set()
+    if mapfile and os.path.exists(mapfile):
+        for line in open(mapfile, errors="replace"):
+            m = re.match(r"^\s*0000:00000000\s+(\S+)\s+00000000\s+<absolute>", line)
+            if m:
+                map_absent.add(m.group(1))
     for a, ns in all_names_at.items():
         for n in ns:
             map_addr.setdefault(n, a)
@@ -171,13 +177,6 @@ def main():
             it["address"] = "0x%08X" % va
             it["category"] = "unsourced_data" if va >= DATA_START else "placeholder"
             why["address_from_map"] += 1
-        # a reference only Codex's emit helpers make (functions that exist so a 2005-compiled file keeps a static
-        # 1.14d had; no game code calls them): bound to a trap
-        refs = referrers.get(it["symbol"])
-        if refs and all(EMIT.match(LR.ident(f) or "") for f in refs) and "@@3" not in it["symbol"] and \
-                not it["symbol"].startswith("_g"):
-            unreachable.append(it["symbol"])
-            continue
         lib = [n for n in libnames.get(va, ()) if n != it["symbol"]]
         if it["category"] in ("unsourced_data", "no_address", "runtime_library") and lib:
             # a C runtime routine or an import thunk the source names by its address: bound to the library's own
@@ -322,6 +321,41 @@ def main():
             continue
         aliases[ref] = lname
         why["runtime_routine"] += 1
+    asked = None
+
+    def referenced(fn):
+        """Whether anything refers to fn: another object (an undefined symbol of that name), or its own file's
+        text names it more than once (a call, its address in a table). A function nothing refers to is dead in
+        1.14d as well (its code is equal to 1.14d's, and no relocation of 1.14d's names it)."""
+        nonlocal asked
+        if asked is None:
+            asked = set()
+            for dp, _, fs in os.walk(os.path.join(build, "CMakeFiles")):
+                objs = [os.path.join(dp, f) for f in fs if f.endswith(".obj")]
+                if objs:
+                    out = subprocess.run(["llvm-nm", "-u"] + objs, capture_output=True, text=True, errors="replace").stdout
+                    asked.update(w.split()[-1] for w in out.splitlines() if w.strip().startswith("U "))
+        if fn in asked:
+            return True
+        idn = LR.ident(fn) or ""
+        for u in {it["unit"] for it in items if it["symbol"] in referrers and fn in referrers[it["symbol"]]}:
+            text = LR.SOURCE.read(u) if hasattr(LR.SOURCE, "read") else ""
+            if len(re.findall(r"\b%s\b" % re.escape(LR.bare(idn)), text)) > 1:
+                return True
+        return False
+
+    # what is still unbound and is referred to only by Codex's emit helpers (functions that exist so a 2005-compiled
+    # file keeps a static 1.14d had) or by functions Codex's link leaves out of 1.14d's image (its map lists them
+    # <absolute> at 0: no 1.14d code calls them): bound to a trap
+    bound = set(aliases) | set(retarget) | {r for r, (_, _) in runtime.items() if r in aliases}
+    for it in items:
+        sym = it["symbol"]
+        refs = referrers.get(sym)
+        if sym in bound or sym.startswith("__imp_") or "@@3" in sym or sym.startswith("_g") or not refs:
+            continue
+        if all(EMIT.match(LR.ident(f) or "") or f in map_absent or not referenced(f) for f in refs):
+            unreachable.append(sym)
+    unreachable = sorted(set(unreachable))
     for ref, (tgt, k) in list(retarget.items()):
         if k == 0:
             aliases[ref] = tgt; del retarget[ref]
