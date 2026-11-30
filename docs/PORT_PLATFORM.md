@@ -100,7 +100,7 @@ first implementation; the interface doesn't expose SDL types, so a console or we
 
 | Subsystem | 1.14d today | Seam the engine replaces at | Platform implementation |
 |---|---|---|---|
-| Video | D2Gfx picks one of four renderers (D2DDraw, D2Direct3D, D2Glide, D2Gdi), each a `D2GraphicsInterfaceStrc` of 54 functions (`pfInit`, `pfCreateSurface`, `pfStartDraw`, `pfEndDraw`, the cel, tile and shadow draws, gamma, palette) | A fifth implementation of that same interface | Software renderer into an 8-bit indexed buffer (as D2Gdi/D2DDraw do now), palette applied and presented through an SDL texture. The draw routines are the game's own (D2CMP, D2Gfx); only the surface, palette and present move. The other four renderers stay in the Windows build until this one passes, then are retired |
+| Video | D2Gfx picks one of four renderers (D2DDraw, D2Direct3D, D2Glide, D2Gdi), each a `D2GraphicsInterfaceStrc` of 54 functions (`pfInit`, `pfCreateSurface`, `pfStartDraw`, `pfEndDraw`, the cel, tile and shadow draws, gamma, palette) | A fifth implementation of that same interface | The Glide renderer's behaviour over SDL's GPU textures (§2a): indexed tiles and cels, palette and light in a shader, scaled once to the window. The draw routines are the game's own (D2CMP, D2Gfx); only the surface, palette and present move. The other four renderers stay in the Windows build until this one passes, then are retired |
 | Window, messages | Win32 window, `WndProc`, D2Win's message hooks (`SMSGHANDLER_PARAMS`), IMM32 for IME | D2Win's message dispatch and D2Gfx's window creation | SDL window and events, translated into the message records D2Win's handlers already take, so the UI code above is unchanged. IME through SDL's text input |
 | Input | `WM_KEY*`, `WM_MOUSE*`, `GetKeyState`, `GetAsyncKeyState`, cursor clipping | Same as above | SDL keyboard, mouse, and later gamepad (M4); key codes mapped to the VK codes the key config stores |
 | Audio | D2Sound over DirectSound (primary and secondary buffers, 3D and EAX flags) | D2Sound's driver functions (buffer create, lock/unlock, play, stop, volume, pan, frequency) | SDL audio stream with a small mixer of the buffers D2Sound describes. EAX is dropped (setting off), as on any modern system |
@@ -114,6 +114,37 @@ first implementation; the interface doesn't expose SDL types, so a console or we
 | Crash handling | Fog's SEH filter, `dbghelp` minidumps, Fog's error dialogs | Fog's exception manager | Platform crash handler writing a log and a dump (F9) |
 | Paths | `SHGetFolderPathA`, current directory | Fog's and D2Launch's path helpers | `SDL_GetPrefPath` for saves and settings, the install folder (the player's MPQs) found at first run (F8) |
 | Not ported | Service control (ADVAPI32), `WinVerifyTrust`/CRYPT32 (signature checks on update files), PSAPI process info, the Warden module | — | Removed or stubbed: none is gameplay. Each removal listed in docs/DIFFERENCES.md |
+
+### 2a. Presentation: the Glide look, scaled once
+
+The goal for the engine's renderer is the best picture 1.14d itself gives, which is the Glide renderer's (and
+D2DX's, which wraps it), not D2DDraw's. Nothing here changes what the game draws, only how it reaches the screen.
+
+- **The Glide path's colour, not the palette path's.** Glide lights and blends in full colour: light falls off
+  smoothly, transparent effects blend properly. D2DDraw and D2Gdi do both through the 256-colour palette, so light
+  falls off in visible bands and transparency is dithered. The new renderer implements the Glide interface's
+  behaviour (D2Glide's `D2GraphicsInterfaceStrc`, the same 54 functions) over SDL's GPU textures: tiles, cels and
+  shadows uploaded as indexed textures, the palette and light applied in a shader, blends done by the GPU.
+- **The game's frame at its real size, scaled once.** 1.14d draws 640×480 or 800×600. That frame goes straight to
+  the window in one scale step, never through an intermediate resize. (D2R's legacy mode draws about 668×502,
+  resizes it to 800×600, then again to the display; the 1.2× step in the middle makes pixels uneven and shimmer in
+  motion. That is the mistake to avoid.)
+- **Sharp bilinear for factors that aren't whole.** 800×600 to 1080 lines is 1.8×. A plain nearest-neighbour copy
+  would make some pixels 2 wide and some 1. Instead: nearest-neighbour up to the next whole factor (2×, 1600×1200),
+  then linear down to the window. Pixels stay even and crisp, and only their edges soften. Whole factors
+  (e.g. 640×480 at 2× in 1280×960) use nearest-neighbour only.
+- **Shape kept.** The default is 4:3 at its true shape with bars at the sides; nothing cropped, nothing stretched.
+- **A pixel-perfect widescreen view, off by default.** 960×540 doubles exactly to 1920×1080 (and triples to 2880×1620,
+  quadruples to 3840×2160). It shows a different slice of the world than 800×600, so it isn't 1:1 with stock and is
+  an option, never the default.
+- **The camera stays on whole pixels,** as 1.14d's does, so scrolling doesn't swim; the scale happens after.
+- **Gamma and contrast** (the game's own settings) applied once, at the end, in linear-safe maths so the darks
+  don't crush.
+- **The window doesn't disturb the desktop.** A normal resizable window (or borderless full screen at the desktop's
+  own resolution); the display mode is never changed, so other windows don't move.
+
+Checked by screenshots: a fixed scene (the replay harness's level 4 game, a fixed camera) rendered by the engine
+compared with the same scene through D2DX on stock 1.14d, at each scale.
 
 **Order:** files and time first (the headless server, F4, needs only these and the network), then video and
 input, then audio, then movies. Each step lands only when M2's replays pass and the M1 checklist passes by hand.
