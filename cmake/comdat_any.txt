@@ -181,6 +181,7 @@ drop Source/D2Client/Unknown_0049AF60.cpp ?PARTY_DrawRosterButtonHints@@YAXXZ
 drop Source/D2Client/Unknown_0049AF60.cpp ?PARTY_DrawRosterHoverHints@@YAXXZ
 drop Source/D2Client/UI/Party.cpp ?PARTY_OnRosterClick@@YGXPAUSMSGHANDLER_PARAMS@@@Z
 drop Source/D2Client/Unknown_004BC500.cpp ?SEED_RollRandomNumber@@YI_KPATD2SeedStrc@@@Z
+drop Source/D2Game/OBJECTS/Objects.cpp ?SEED_RollRandomNumber@@YI_KPATD2SeedStrc@@@Z
 drop Source/D2Client/GAME/Game.cpp ?SFileGetLocale@@YGGXZ
 drop Source/D2Client/UI/SkillDesc_004E1FF0.cpp ?SKILLDESC_DrawPhysWeaponElemDamage@@YIXPAUD2UnitStrc@@PAUD2SkillStrc@@PAUD2SkillsTxt@@HHHH@Z
 drop Source/D2Common/DRLG/Preset.cpp ?SKILLDESC_ValidateMonsterId@@YIHH@Z
@@ -190,3 +191,4 @@ drop Source/D2Client/Unknown_0045FB80.cpp ?SKILLTREE_OnLButtonDown@@YGXPAUSMSGHA
 drop Source/D2Client/Unknown_0045FB80.cpp ?SKILLTREE_OnLButtonUp@@YGXPAUSMSGHANDLER_PARAMS@@@Z
 drop Source/Storm/Unknown_0041E9C0.cpp ?Square@@YGXPAUBigBuffer@@0PAUBigStack@@@Z
 drop Source/D2Client/UI/chat.cpp ?isWhitespace@Unicode@@QBEHXZ
+drop Source/D2Lang/Unknown_00526490.cpp ?isWhitespace@Unicode@@QBEHXZ
