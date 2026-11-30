@@ -11,6 +11,10 @@ in the given objects, so the linker keeps one and drops the rest. The list (cmak
 tools/dup_report.py from a build, and holds only symbols whose copies were compared identical; it is regenerated
 after each sync, like Source/Main/link_aliases.cpp.
 
+Two more kinds of line, written by tools/static_export.py: "export SOURCE SYMBOL" makes that object's static
+definition external (a static of one 1.14d object that Codex's pieces of the object refer to by name), and
+"drop SOURCE SYMBOL" also takes a static copy (the piece's own copy then refers to the exported one).
+
 usage: comdat_any.py LIST OBJ_OR_DIR...   (run before each static library is archived; a directory is searched for
                                           .obj files; changes nothing else)
 """
@@ -114,7 +118,8 @@ def drop(path, wanted):
         sec = struct.unpack_from(secfmt, data, off + 12)[0]
         storage = data[off + 12 + secsize + 2]
         naux = data[off + 12 + secsize + 3]
-        if storage == 2 and sec > 0 and name(off) in wanted:
+        nm = name(off)
+        if storage in (2, 3) and sec > 0 and not nm.startswith(".") and nm in wanted and not (storage == 3 and naux):
             ext = bytearray(rec)
             ext[0:8] = data[off:off + 8]                               # the same name (short, or string offset)
             struct.pack_into("<H", ext, 12 + secsize, struct.unpack_from("<H", data, off + 12 + secsize)[0])
@@ -147,9 +152,39 @@ def drop(path, wanted):
     return len(remap)
 
 
+def export(path, wanted):
+    """Make this object's static definitions of the wanted symbols external, so other objects bind to them."""
+    data = bytearray(open(path, "rb").read())
+    symptr, nsym, rec, secsize = coff_layout(data)
+    strtab = symptr + nsym * rec
+    secfmt = "<i" if secsize == 4 else "<h"
+
+    def name(off):
+        raw = data[off:off + 8]
+        if raw[:4] == b"\0\0\0\0":
+            s = strtab + struct.unpack_from("<I", raw, 4)[0]
+            return data[s:data.index(b"\0", s)].decode("latin-1")
+        return raw.rstrip(b"\0").decode("latin-1")
+
+    changed = 0
+    i = 0
+    while i < nsym:
+        off = symptr + i * rec
+        sec = struct.unpack_from(secfmt, data, off + 12)[0]
+        storage = data[off + 12 + secsize + 2]
+        naux = data[off + 12 + secsize + 3]
+        if storage == 3 and naux == 0 and sec > 0 and name(off) in wanted:
+            data[off + 12 + secsize + 2] = 2
+            changed += 1
+        i += 1 + naux
+    if changed:
+        open(path, "wb").write(bytes(data))
+    return changed
+
+
 def main():
     lst, args = sys.argv[1], sys.argv[2:]
-    wanted, drops = set(), {}
+    wanted, drops, exports = set(), {}, {}
     for line in open(lst):
         line = line.split("#")[0].strip()
         if not line:
@@ -157,6 +192,8 @@ def main():
         w = line.split()
         if w[0] == "drop" and len(w) == 3:
             drops.setdefault(w[1], set()).add(w[2])
+        elif w[0] == "export" and len(w) == 3:
+            exports.setdefault(w[1], set()).add(w[2])
         else:
             wanted.add(w[0])
     objs = []
@@ -171,6 +208,8 @@ def main():
         src = src.split(".dir/", 1)[1][:-4] if ".dir/" in src else src
         if src in drops:
             drop(o, drops[src])
+        if src in exports:
+            export(o, exports[src])
         mark(o, wanted)
     return 0
 
