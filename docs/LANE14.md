@@ -13,6 +13,7 @@ declarations, data layout: Codex lanes 1, 11, 12 and 13). The engine's game sour
 re-synced the way item 0 did it; lane 14 doesn't hand-edit game code here. It finds out what a modern compiler
 needs and posts the source fixes for the Codex lanes to make, and it builds the engine-only pieces.
 
+- Mon Nov 30 09:25 PST 2026: PR #65 (runtime routines/library data/emit sinks bound; multi-line declarations read): unresolved 227 → 112 on a tree synced from Codex data-2 + addr-2. Codex lane14/addr-2 ready (Fault.cpp's dead copies). Left: unsourced_data 38, placeholder 20, different_identifier 12, renamed_definition 12, no_address 16, defined twice 4.
 - Mon Nov 30 08:25 PST 2026: PR #64 (static_export: pieces of one 1.14d object share its statics): unresolved 303 → 227 on a tree synced from Codex data-1. Codex lane14/data-2 ready (renamed_definition 86 → 34 by linkdebt). Next: no_address (82).
 - Mon Nov 30 07:10 PST 2026: Codex lane14/data-1 ready (unsourced strings as literals; linkdebt unsourced_data 206 → 163). PR #63 list merged: defined twice 203 → 4. Next: no_address (82) and renamed_definition (44).
 - ~~0. Bring Source/ up to Codex main~~ done (PR #1). Repeat it after Codex rounds when the board asks.
