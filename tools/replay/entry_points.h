@@ -8,6 +8,8 @@
 #include "../../Source/Include/D2DataTbls.h"
 #include "../../Source/Include/D2Drlg.h"
 #include "../../Source/Include/D2DrlgRooms.h"
+#include "../../Source/Include/D2GameStrc.h"
+#include "../../Source/Include/D2ItemsWorld.h"
 
 namespace replay
 {
@@ -52,10 +54,28 @@ namespace replay
     X(SBigMod, 0x00424ED0, void(__stdcall*)(void*, void*, void*))                                             \
     X(SBigDiv, 0x00424E70, void(__stdcall*)(void*, void*, void*))                                             \
     X(SBigFromBinary, 0x00423850, void(__stdcall*)(void*, const void*, unsigned int))                         \
-    X(FOG_GetSystemInfo, 0x00407360, int*(__cdecl*)())
+    X(FOG_GetSystemInfo, 0x00407360, int*(__cdecl*)())                                                       \
+    X(SERVER_Initialize, 0x0052B7A0, void(__stdcall*)(int, int))                                              \
+    X(GAME_InitGameDataTable, 0x0052C0A0, void(__stdcall*)(void*, void*))                                    \
+    X(GAME_Initialize, 0x00530690, int(__stdcall*)())                                                         \
+    X(GAME_SetInitSeed, 0x0052C320, void(__stdcall*)(int))                                                    \
+    X(SrvCreateNewEmptyGame, 0x00530930,                                                                      \
+      int(__stdcall*)(char*, const char*, const char*, unsigned int, unsigned char, unsigned char, unsigned char, \
+                      unsigned short*))                                                                       \
+    X(GAME_GetGameGUIDFromGameId, 0x0052C060, int(__fastcall*)(unsigned short))                               \
+    X(GAME_LockGame, 0x0052E860, D2GameStrc*(__fastcall*)(int))                                              \
+    X(SrvFreeGame, 0x0052C7F0, void(__fastcall*)(int, D2GameStrc*))                                               \
+    X(DUNGEON_GetTownLevelIdFromActNo, 0x0061AB70, int(__stdcall*)(unsigned char))                            \
+    X(DUNGEON_FindActSpawnLocationEx, 0x0061B060,                                                             \
+      D2ActiveRoomStrc*(__stdcall*)(D2DrlgActStrc*, int, int, int*, int*, int))                               \
+    X(D2GAME_SpawnMonster, 0x005B2F20,                                                                        \
+      D2UnitStrc*(__fastcall*)(D2GameStrc*, D2ActiveRoomStrc*, int, int, int, int, int, short))               \
+    X(ITEMS_DropTreasureClassById, 0x0055AFA0,                                                                \
+      void(__fastcall*)(D2GameStrc*, D2UnitStrc*, D2UnitStrc*, int, int, int, int, D2UnitStrc**, int*, int))
 
 // The game's globals the cases read: their 1.14d addresses, for both runners.
-#define REPLAY_GLOBALS(X) X(sgtDataTables, 0x0096BC30, D2DataTablesStrc)
+#define REPLAY_GLOBALS(X) X(sgtDataTables, 0x0096BC30, D2DataTablesStrc) X(gtGameDataTable, 0x007A0690, char) \
+    X(gtGameList, 0x007A0630, char)
 
 template <class T> using Type = T;     // lets a function-pointer type be written before its name
 

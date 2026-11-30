@@ -260,6 +260,103 @@ void CaseSysInfo(const replay::Functions& f)
         printf("sysinfo captured %d memory %s\n", p[0], (unsigned int)p[3] >= 0x167D000 ? "enough" : "too little");
 }
 
+
+int gnLevel4Guid;
+
+// Level 4's setup: a server game as a realm server creates one (SrvCreateNewEmptyGame, with the seed fixed by
+// GAME_SetInitSeed), locked, with its first act allocated the way the server allocates it when a player enters.
+D2GameStrc* Level4Game(const replay::Functions& f, int nDifficulty, unsigned int nSeed)
+{
+    static bool bServer = false;
+    if (!bServer)
+    {
+        f.SERVER_Initialize(1, 1);                // single player's local server (WINMAIN_StartSession, 0x0044BC30)
+        f.GAME_InitGameDataTable(f.gtGameDataTable, f.gtGameList);
+        f.GAME_Initialize();
+        bServer = true;
+    }
+    f.GAME_SetInitSeed((int)nSeed);
+    static int nGames = 0;
+    char szName[16];
+    sprintf(szName, "replay%d", ++nGames);
+    unsigned short nGameId = 0;
+    if (!f.SrvCreateNewEmptyGame(szName, "", "", 0x100000 | ((unsigned int)nDifficulty << 12), 0, 0xFF, 8, &nGameId))
+        return 0;
+    gnLevel4Guid = f.GAME_GetGameGUIDFromGameId(nGameId);
+    D2GameStrc* pGame = f.GAME_LockGame(gnLevel4Guid);
+    if (pGame && !pGame->pAct[0])
+        pGame->pAct[0] = f.DUNGEON_AllocAct(0, pGame->dwInitSeed, 0, pGame, (unsigned char)nDifficulty, pGame->pMemoryPool,
+                                            f.DUNGEON_GetTownLevelIdFromActNo(0), 0, 0);
+    return pGame;
+}
+
+void PrintItem(const char* szWhat, int i, D2UnitStrc* pItem)
+{
+    const D2ItemDataStrc* d = pItem->pItemData;
+    printf("%s item %d class %d quality %d level %d seed %08X flags %08X file %d rare %d %d auto %d"
+           " prefix %d %d %d suffix %d %d %d gfx %d", szWhat, i, pItem->dwClassId, d ? d->dwQualityNo : -1,
+           d ? d->dwItemLevel : -1, pItem->dwInitSeed, d ? d->dwItemFlags : 0, d ? d->dwFileIndex : -1,
+           d ? d->wRarePrefix : 0, d ? d->wRareSuffix : 0, d ? d->wAutoAffix : 0, d ? d->wMagicPrefix[0] : 0,
+           d ? d->wMagicPrefix[1] : 0, d ? d->wMagicPrefix[2] : 0, d ? d->wMagicSuffix[0] : 0,
+           d ? d->wMagicSuffix[1] : 0, d ? d->wMagicSuffix[2] : 0, d ? d->nInvGfxIdx : 0);
+    if (pItem->pStatListEx)
+    {
+        const D2StatsArrayStrc& a = pItem->pStatListEx->FullStats;
+        printf(" stats");
+        for (int k = 0; k < a.nStatCount; ++k)
+            printf(" %u:%u=%d", a.pStat[k].nStat, a.pStat[k].nLayer, a.pStat[k].nValue);
+    }
+    printf("\n");
+}
+
+// Level 4: item drops. For each difficulty and game seed, a monster of each of a few classes spawned at the Blood
+// Moor's entrance, and from it a run of treasure classes dropped (ITEMS_DropTreasureClassById, as a kill drops
+// them): every item with its class, quality, level, seed, flags, affixes, graphics index and stats.
+void CaseDrops(const replay::Functions& f)
+{
+    if (!Level2(f))
+        return;
+    f.DATATBLS_LoadAllTxts(0, 1, 0);
+    static const unsigned int kSeeds[] = {1, 666, 0x12345678};
+    static const int kMonsters[] = {2, 19, 5};                // monstats.txt rows: zombie, fallen, a skeleton
+    for (int nDifficulty = 0; nDifficulty < 3; ++nDifficulty)
+        for (unsigned int s = 0; s < sizeof(kSeeds) / sizeof(kSeeds[0]); ++s)
+        {
+            D2GameStrc* pGame = Level4Game(f, nDifficulty, kSeeds[s]);
+            printf("drops diff %d seed %08X game %s\n", nDifficulty, kSeeds[s], pGame ? "created" : "none");
+            fflush(stdout);
+            if (!pGame || !pGame->pAct[0])
+                continue;
+            int nX = 0, nY = 0;
+            D2ActiveRoomStrc* pRoom = f.DUNGEON_FindActSpawnLocationEx(pGame->pAct[0], 2, 0, &nX, &nY, 2);
+            printf("drops room %s at %d %d\n", pRoom ? "found" : "none", nX, nY);
+            if (!pRoom)
+                continue;
+            for (unsigned int m = 0; m < sizeof(kMonsters) / sizeof(kMonsters[0]); ++m)
+            {
+                D2UnitStrc* pMonster = f.D2GAME_SpawnMonster(pGame, pRoom, nX + 4 * (int)m, nY, kMonsters[m], 1, -1, 0);
+                printf("drops monster %d %s seed %08X %08X\n", kMonsters[m], pMonster ? "spawned" : "none",
+                       pMonster ? pMonster->pSeed.nLowSeed : 0, pMonster ? pMonster->pSeed.nHighSeed : 0);
+                if (!pMonster)
+                    continue;
+                for (int nTC = 1; nTC < 900; nTC += 5)
+                {
+                    D2UnitStrc* apItems[32] = {0};
+                    int nDropped = 0;
+                    f.ITEMS_DropTreasureClassById(pGame, pMonster, 0, nTC, 0, 0, 0, apItems, &nDropped, 32);
+                    printf("drops tc %d dropped %d\n", nTC, nDropped);
+                    char szWhat[64];
+                    sprintf(szWhat, "drops tc %d", nTC);
+                    for (int i = 0; i < nDropped && i < 32; ++i)
+                        if (apItems[i])
+                            PrintItem(szWhat, i, apItems[i]);
+                    fflush(stdout);
+                }
+            }
+            f.SrvFreeGame(gnLevel4Guid, pGame);    // the game's pools go back: a server holds only a few
+        }
+}
+
 // Level 3: map generation. For each difficulty, act and seed: the act allocated as the server allocates it
 // (DUNGEON_AllocAct, no client, no automap), every level of the act initialised (DRLG_GetLevel, DRLG_InitLevel), and
 // per level its type, position and size and each room's seed, position, size, type, flags and status, in the
@@ -384,7 +481,7 @@ struct Case
 };
 
 const Case kCases[] = {{"rng", CaseRng, 0}, {"bitbuf", CaseBitBuffer, 0}, {"startup", CaseStartup, 1},
-                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"sysinfo", CaseSysInfo, 1}, {"eax", CaseEax, 1}};
+                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"sysinfo", CaseSysInfo, 1}, {"drops", CaseDrops, 1}, {"eax", CaseEax, 1}};
 
 replay::Functions gFunctions;
 const Case* gpCase;

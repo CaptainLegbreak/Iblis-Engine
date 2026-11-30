@@ -117,6 +117,8 @@ Measured on a tree synced from Codex lane14/link-1 with Iblis-Engine #63–#65 (
 | `sfile` | 938 | identical (Storm's caller globals now have storage: #65's bss blocks) |
 | `tables` | 1,094 | identical: the record counts, and lvlprest.txt record by record |
 | `drlg` | 174,393 | **identical**: 3 difficulties × 5 acts × 8 seeds, every level initialised, every room's seed, position, size, type, flags and status |
+| `sysinfo` | 2 | identical: Fog's system record as a game start reads it |
+| `drops` | 11,578 | **identical**: 3 difficulties × 3 game seeds, 3 monsters each spawned at the Blood Moor's entrance, every 5th treasure class dropped from each (6,673 items: class, quality, level, seed, flags, affixes, graphics, every stat) |
 | `crt` | 131,174 | identical but for 10 lines, none of them anything the game does (docs/RUNTIME.md) |
 | `eax` | 791 | the values identical; what eax holds after the void calls differs (heap addresses), as expected: it records lane 12's question, not a game result |
 
@@ -124,4 +126,9 @@ Measured on a tree synced from Codex lane14/link-1 with Iblis-Engine #63–#65 (
 before it, which an ordinary link places elsewhere. The engine now keeps 1.14d's data order (docs/PORT_LINK.md,
 "1.14d's data order"), and the whole case is identical.
 
-Next: `drops` and `save` (level 4, a server game), then combat.
+Level 4's setup (both runners): single player's local server (`SERVER_Initialize(1, 1)`), the game table and
+`GAME_Initialize`, then per game `GAME_SetInitSeed` and `SrvCreateNewEmptyGame` as a realm server creates one, the
+game locked and its first act allocated as the server allocates it; each game is freed after its case
+(`SrvFreeGame`: the server holds only a few memory pools at once).
+
+Next: `save` and a per-tick movement case (the Shift walk), then combat.

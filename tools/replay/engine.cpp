@@ -50,6 +50,27 @@ void __stdcall SBigMod(D2StormBigStrc* pResult, D2StormBigStrc* pA, D2StormBigSt
 void __stdcall SBigDiv(D2StormBigStrc* pResult, D2StormBigStrc* pA, D2StormBigStrc* pB);
 void __stdcall SBigFromBinary(D2StormBigStrc* pBig, const void* pData, unsigned int nSize);
 
+void __stdcall GAME_InitGameDataTable(struct D2GameDataTableStrc* pGameDataTbl, void* pGameList);
+int __stdcall GAME_Initialize();
+void __stdcall SERVER_Initialize(int nState, int bDisableNt);
+void __stdcall GAME_SetInitSeed(int nInitSeed);
+int __stdcall SrvCreateNewEmptyGame(char* szGameName, const char* szPassword, const char* szGameDescription,
+                                    unsigned int nFlags, unsigned char nArenaTemplate, unsigned char nMaxLevelDifference,
+                                    unsigned char nMaxPlayers, unsigned short* pGameId);
+int __fastcall GAME_GetGameGUIDFromGameId(unsigned short nGameId);
+D2GameStrc* __fastcall GAME_LockGame(int nGameGUID);
+void __fastcall SrvFreeGame(int nGameGUID, D2GameStrc* pGame);
+int __stdcall DUNGEON_GetTownLevelIdFromActNo(unsigned char nAct);
+D2ActiveRoomStrc* __stdcall DUNGEON_FindActSpawnLocationEx(D2DrlgActStrc* ptAct, int nLevelId, int nTileIndex, int* pX,
+                                                           int* pY, int nUnitSize);
+D2UnitStrc* __fastcall D2GAME_SpawnMonster(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nMonsterId,
+                                           int nAnimMode, int nMaxSearchRings, short nFlags);
+void __fastcall ITEMS_DropTreasureClassById(D2GameStrc* pGame, D2UnitStrc* pMonster, D2UnitStrc* pPlayer, int nTCId,
+                                            int nQuality, int nItemLevel, int bIgnoreNoDrop, D2UnitStrc** ppItems,
+                                            int* pnItemsDropped, int nMaxItems);
+struct D2GameDataTableStrc;
+extern D2GameDataTableStrc gtGameDataTable;
+extern char gtGameList[4];
 struct D2FogSystemInfoStrc;
 D2FogSystemInfoStrc* __cdecl FOG_GetSystemInfo();
 
@@ -58,7 +79,7 @@ bool replay::Bind(Functions* f, int, char**)
 #define REPLAY_BIND(name, va, type) f->name = (Type<type>)&::name;
     REPLAY_FUNCTIONS(REPLAY_BIND)
 #undef REPLAY_BIND
-#define REPLAY_GLOBAL_BIND(name, va, type) f->name = &::name;
+#define REPLAY_GLOBAL_BIND(name, va, type) f->name = (type*)&::name;
     REPLAY_GLOBALS(REPLAY_GLOBAL_BIND)
 #undef REPLAY_GLOBAL_BIND
     int i = 0;
