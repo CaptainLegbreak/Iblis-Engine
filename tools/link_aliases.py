@@ -34,6 +34,7 @@ ENGINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ENGINE, "Source", "Main", "link_aliases.cpp")
 RETARGET = os.path.join(ENGINE, "cmake", "link_retarget.txt")     # read by tools/comdat_any.py
 LAYOUT = os.path.join(ENGINE, "cmake", "link_layout.txt")         # read by tools/comdat_any.py
+BSS = os.path.join(ENGINE, "cmake", "link_bss.txt")               # read by tools/comdat_any.py
 ALIASED = ("type_disagreement", "different_identifier", "placeholder")
 
 
@@ -94,6 +95,42 @@ def contributions(path):
     return sorted(out)
 
 
+BSS_IMAGE = "_iblis_bss_image"
+
+
+def bss_image(path):
+    """(base, size, {name: offset}) of 1.14d's zero-initialised game data, from Codex's map: every global of the
+    game's objects (not the C runtime's) in a .bss part, at its offset from the page 1.14d's .bss starts on."""
+    if not path or not os.path.exists(path):
+        return None
+    spans, names = [], {}
+    for line in open(path, errors="replace"):
+        m = CONTRIB.match(line)
+        if m and m.group(2) == "bss":
+            spans.append((int(m.group(3), 16), int(m.group(1), 16)))
+    if not spans:
+        return None
+    spans.sort()
+    lo, hi = spans[0][0], spans[-1][0] + spans[-1][1]
+    import bisect
+    starts = [a for a, _ in spans]
+    for line in open(path, errors="replace"):
+        m = MAPLINE.match(line)
+        if not m or not line.lstrip().startswith("0003:") or m.group(3):
+            continue
+        name, va, obj = m.group(1), int(m.group(2), 16), m.group(4)
+        if not (lo <= va < hi) or not re.match(r"^(o\d+|data_\w+)\.obj$", obj) or name.startswith("_d2va_"):
+            continue
+        j = bisect.bisect_right(starts, va) - 1
+        if j >= 0 and va < spans[j][0] + spans[j][1]:
+            names.setdefault(name, va)
+    base = lo & ~0xFFF
+    end = max(names.values()) if names else lo
+    j = bisect.bisect_right(starts, end) - 1
+    size = spans[j][0] + spans[j][1] - base
+    return base, size, {n: v - base for n, v in names.items()}
+
+
 def library_names(path):
     """{VA: name} of the C runtime routines and import thunks in Codex's link map (out/link/linked.map): the name
     the library itself gives the function at that address (not one of Codex's own names for it). The names are
@@ -141,6 +178,7 @@ def main():
             referrers[m.group(1) or m.group(2)].add(m.group(3) or m.group(4))
     unreachable = []
     contrib = contributions(mapfile)
+    image = bss_image(mapfile)
     cstarts = [c[0] for c in contrib]
     names_at = map_names(mapfile)
     all_names_at = map_names(mapfile, every=True)
@@ -197,6 +235,10 @@ def main():
                 # a string literal or float constant of Codex's source the global is: the engine defines it (below)
                 retarget[it["symbol"]] = (lit[0], 0)
                 why["source_constant"] += 1
+                continue
+            if image and image[0] <= va < image[0] + image[1]:
+                retarget[it["symbol"]] = (BSS_IMAGE, va - image[0])   # 1.14d's zero-initialised data (below)
+                why["in_bss_image"] += 1
                 continue
             j = bisect.bisect_right(cstarts, va) - 1
             if j >= 0 and va < contrib[j][0] + contrib[j][1]:
@@ -357,6 +399,14 @@ def main():
         if all(EMIT.match(LR.ident(f) or "") or f in map_absent or not referenced(f) for f in refs):
             unreachable.append(sym)
     unreachable = sorted(set(unreachable))
+    if image:
+        # a target that is one of 1.14d's zero-initialised globals lives in the image now (comdat_any.py moves it)
+        for ref, tgt in list(aliases.items()):
+            if tgt in image[2]:
+                retarget[ref] = (BSS_IMAGE, image[2][tgt]); del aliases[ref]
+        for ref, (tgt, k) in list(retarget.items()):
+            if tgt in image[2]:
+                retarget[ref] = (BSS_IMAGE, image[2][tgt] + k)
     for ref, (tgt, k) in list(retarget.items()):
         if k == 0:
             aliases[ref] = tgt; del retarget[ref]
@@ -397,6 +447,12 @@ def main():
         for r in aliases:
             if aliases[r] in reals:
                 aliases[r] = "_iblis_" + aliases[r][2:].replace("@", "_")
+    if image:
+        lines += ["// 1.14d's zero-initialised game data as one block, every global at its 1.14d offset (cmake/link_bss.txt:",
+                  "// tools/comdat_any.py points every object's definition and reference of each into it), so code that",
+                  "// reads one global as part of another (Fog's system information) reads what it read in 1.14d.",
+                  'extern "C" __declspec(align(4096)) char iblis_bss_image[0x%X] = {0}; // 1.14d 0x%08X' % (image[1], image[0]),
+                  ""]
     if storage:
         lines += ["// Zero-initialised globals no source defines (Codex's linker generates them): one block per run of",
                   "// them, its size up to the next symbol of Codex's map; names inside a block are pointed at it by",
@@ -413,6 +469,12 @@ def main():
     for ref in sorted(aliases):
         lines.append('#pragma comment(linker, "/alternatename:%s=%s")' % (ref, aliases[ref]))
     open(OUT, "w", newline="\n").write("\n".join(lines) + "\n")
+    with open(BSS, "w", newline="\n") as f:
+        f.write("# Generated by tools/link_aliases.py; do not edit. SYMBOL OFFSET: where each of 1.14d's zero-initialised\n"
+                "# globals sits in iblis_bss_image (Source/Main/link_aliases.cpp); tools/comdat_any.py moves it there.\n")
+        if image:
+            for n, off in sorted(image[2].items(), key=lambda kv: (kv[1], kv[0])):
+                f.write("%s 0x%X\n" % (n, off))
     # every global's 1.14d address by its name, for comdat_any.py to lay the program's data out in 1.14d's order
     with open(LAYOUT, "w", newline="\n") as f:
         f.write("# Generated by tools/link_aliases.py; do not edit. SYMBOL VA: the 1.14d address of each global, from\n"
