@@ -12,7 +12,10 @@ build/units.json names the unit that verifies each function (--codex DIR). The o
 file compiles as 1.14d's did; the list marks them "drop", and tools/comdat_any.py turns them into references to
 the definition (the copy becomes local, the file's calls bind to the definition by name).
 
-usage: dup_report.py BUILD_DIR LINK_LOG OUT_JSON [--list FILE] [--codex DIR]
+A link reports one conflict per symbol, so a third copy shows only once the first two are settled: with --merge,
+entries already in the list are kept and the new ones added; run it again on each new link until nothing is added.
+
+usage: dup_report.py BUILD_DIR LINK_LOG OUT_JSON [--list FILE] [--codex DIR] [--merge]
 """
 import re, sys, os, json, subprocess, collections
 build, log, out = sys.argv[1:4]
@@ -108,12 +111,23 @@ print(collections.Counter(v["verdict"] for v in res.values()),
       "different with a Codex definition:", sum(1 for v in res.values() if v.get("definition")))
 if lst:
     same = sorted(k for k, v in res.items() if v["verdict"] == "identical")
+    old_any, old_drop = set(), set()
+    if "--merge" in sys.argv and os.path.exists(lst):
+        for line in open(lst):
+            w = line.split("#")[0].split()
+            if len(w) == 1:
+                old_any.add(w[0])
+            elif len(w) == 3 and w[0] == "drop":
+                old_drop.add((w[1], w[2]))
+    same = sorted(set(same) | old_any)
+    for s, v in res.items():
+        for src in v.get("drop", []):
+            old_drop.add((src, s))
     with open(lst, "w") as f:
         f.write("# Symbols whose copies compile to identical code in every object that defines them (tools/dup_report.py).\n")
         f.write("# tools/comdat_any.py marks their COMDATs select-any, so the link keeps one. Regenerated after each sync.\n")
         for s in same:
             f.write(s + "\n")
         f.write("# Copies that differ from the definition Iblis Codex places (build/units.json): dropped in these files.\n")
-        for s, v in sorted(res.items()):
-            for src in v.get("drop", []):
-                f.write("drop %s %s\n" % (src, s))
+        for src, s in sorted(old_drop, key=lambda x: (x[1], x[0])):
+            f.write("drop %s %s\n" % (src, s))
