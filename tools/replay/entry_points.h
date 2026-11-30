@@ -11,6 +11,8 @@
 #include "../../Source/Include/D2GameStrc.h"
 #include "../../Source/Include/D2ItemsWorld.h"
 
+struct D2ClientStrc;
+
 namespace replay
 {
 // A function of the game: its 1.14d address and its type, for both runners.
@@ -71,7 +73,13 @@ namespace replay
     X(D2GAME_SpawnMonster, 0x005B2F20,                                                                        \
       D2UnitStrc*(__fastcall*)(D2GameStrc*, D2ActiveRoomStrc*, int, int, int, int, int, short))               \
     X(ITEMS_DropTreasureClassById, 0x0055AFA0,                                                                \
-      void(__fastcall*)(D2GameStrc*, D2UnitStrc*, D2UnitStrc*, int, int, int, int, D2UnitStrc**, int*, int))
+      void(__fastcall*)(D2GameStrc*, D2UnitStrc*, D2UnitStrc*, int, int, int, int, D2UnitStrc**, int*, int))   \
+    X(ClientAddToGame, 0x00539A30,                                                                            \
+      D2ClientStrc*(__fastcall*)(D2GameStrc*, int, unsigned char, const char*, const char*, int, unsigned char, int, int)) \
+    X(D2GAME_SAVE_GetUnitDataFromFile, 0x005345A0,                                                            \
+      int(__fastcall*)(D2GameStrc*, D2ClientStrc*, const char*, int, D2UnitStrc**, D2ActiveRoomStrc*, int, int)) \
+    X(PLRSAVE2_CreateSaveFile, 0x00569AD0,                                                                    \
+      int(__fastcall*)(D2GameStrc*, D2UnitStrc*, unsigned char*, unsigned int*, unsigned int, int, int))
 
 // The game's globals the cases read: their 1.14d addresses, for both runners.
 #define REPLAY_GLOBALS(X) X(sgtDataTables, 0x0096BC30, D2DataTablesStrc) X(gtGameDataTable, 0x007A0690, char) \

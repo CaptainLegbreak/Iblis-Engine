@@ -357,6 +357,59 @@ void CaseDrops(const replay::Functions& f)
         }
 }
 
+// Level 4: new characters' saves. For each class, difficulty and game seed: a client added to the game as a local
+// server adds one, its new player created (D2GAME_SAVE_GetUnitDataFromFile with no save, as character creation does:
+// stats, start items, start skill) and the save written (PLRSAVE2_CreateSaveFile). Every byte of the .d2s, with the
+// last-played time (the clock, at 0x30) set to 0 and the checksum (0x0C) computed again over that.
+void CaseSave(const replay::Functions& f)
+{
+    if (!Level2(f))
+        return;
+    f.DATATBLS_LoadAllTxts(0, 1, 0);
+    static const unsigned int kSeeds[] = {1, 0x12345678};
+    int nClientId = 0;
+    for (int nDifficulty = 0; nDifficulty < 3; ++nDifficulty)
+        for (unsigned int s = 0; s < sizeof(kSeeds) / sizeof(kSeeds[0]); ++s)
+            for (int nClass = 0; nClass < 7; ++nClass)
+            {
+                D2GameStrc* pGame = Level4Game(f, nDifficulty, kSeeds[s]);
+                printf("save diff %d seed %08X class %d game %s\n", nDifficulty, kSeeds[s], nClass,
+                       pGame ? "created" : "none");
+                fflush(stdout);
+                if (!pGame)
+                    continue;
+                D2ClientStrc* pClient = f.ClientAddToGame(pGame, ++nClientId, (unsigned char)nClass, "Replay", "", 0, 0, 0, 0);
+                D2UnitStrc* pPlayer = 0;
+                const int nError = pClient ? f.D2GAME_SAVE_GetUnitDataFromFile(pGame, pClient, "Replay", 0, &pPlayer, 0, 0, 0) : -1;
+                printf("save client %s player %s error %d\n", pClient ? "added" : "none", pPlayer ? "created" : "none", nError);
+                fflush(stdout);
+                if (pPlayer)
+                {
+                    static unsigned char aData[0x2000];
+                    memset(aData, 0, sizeof(aData));
+                    unsigned int nSize = 0;
+                    const int nResult = f.PLRSAVE2_CreateSaveFile(pGame, pPlayer, aData, &nSize, sizeof(aData), 0, 0);
+                    if (nSize >= 0x34 && nSize <= sizeof(aData))
+                    {
+                        memset(aData + 0x30, 0, 4);
+                        memset(aData + 0x0C, 0, 4);
+                        const unsigned int nChecksum = (unsigned int)f.FOG_ComputeChecksum(aData, (int)nSize);
+                        memcpy(aData + 0x0C, &nChecksum, 4);
+                    }
+                    printf("save result %d size %u\n", nResult, nSize);
+                    for (unsigned int i = 0; i < nSize && i < sizeof(aData); i += 32)
+                    {
+                        printf("save %04X", i);
+                        for (unsigned int k = i; k < i + 32 && k < nSize; ++k)
+                            printf(" %02X", aData[k]);
+                        printf("\n");
+                    }
+                    fflush(stdout);
+                }
+                f.SrvFreeGame(gnLevel4Guid, pGame);
+            }
+}
+
 // Level 3: map generation. For each difficulty, act and seed: the act allocated as the server allocates it
 // (DUNGEON_AllocAct, no client, no automap), every level of the act initialised (DRLG_GetLevel, DRLG_InitLevel), and
 // per level its type, position and size and each room's seed, position, size, type, flags and status, in the
@@ -481,7 +534,7 @@ struct Case
 };
 
 const Case kCases[] = {{"rng", CaseRng, 0}, {"bitbuf", CaseBitBuffer, 0}, {"startup", CaseStartup, 1},
-                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"sysinfo", CaseSysInfo, 1}, {"drops", CaseDrops, 1}, {"eax", CaseEax, 1}};
+                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"sysinfo", CaseSysInfo, 1}, {"drops", CaseDrops, 1}, {"save", CaseSave, 1}, {"eax", CaseEax, 1}};
 
 replay::Functions gFunctions;
 const Case* gpCase;

@@ -68,6 +68,14 @@ D2UnitStrc* __fastcall D2GAME_SpawnMonster(D2GameStrc* pGame, D2ActiveRoomStrc* 
 void __fastcall ITEMS_DropTreasureClassById(D2GameStrc* pGame, D2UnitStrc* pMonster, D2UnitStrc* pPlayer, int nTCId,
                                             int nQuality, int nItemLevel, int bIgnoreNoDrop, D2UnitStrc** ppItems,
                                             int* pnItemsDropped, int nMaxItems);
+struct D2ClientStrc;
+D2ClientStrc* __fastcall ClientAddToGame(D2GameStrc* pGame, int nClientId, unsigned char nClassIdOrCharTemplate,
+                                         const char* szClientName, const char* szAccount, int nCharSaveTransactionToken,
+                                         unsigned char nLocale, int nUnused1, int nUnused2);
+int __fastcall D2GAME_SAVE_GetUnitDataFromFile(D2GameStrc* pGame, D2ClientStrc* pClient, const char* szName, int bLoadSave,
+                                               D2UnitStrc** ppPlayer, D2ActiveRoomStrc* pRoomArg, int nXArg, int nYArg);
+int __fastcall PLRSAVE2_CreateSaveFile(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned char* pData, unsigned int* pSize,
+                                       unsigned int nMaxSize, int bUseTradeInventory, int nUnused);
 struct D2GameDataTableStrc;
 extern D2GameDataTableStrc gtGameDataTable;
 extern char gtGameList[4];
