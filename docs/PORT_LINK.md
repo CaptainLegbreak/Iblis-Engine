@@ -101,15 +101,18 @@ Codex's source names some C runtime routines and Windows import thunks by their 
 address. `link_aliases.py` reads the name the library itself gives the function at that address from Codex's own link
 map (`out/link/linked.map`, written by Codex's build: `_memcpy`, `_recv@16`, `_DirectDrawCreate@12`; Microsoft's
 names, from the 2005 C runtime and the import libraries) and binds the reference to it, after the same calling-interface
-check. With `--map FILE` another map can be given; with none the references stay unresolved as before.
+check. Data the libraries hold is bound the same way: a string literal or a vftable by its own symbol, which is named by
+its content (`??_C@_03MKABNOCG@Dec?$AA@`, `??_7type_info@@6B@`), so whichever object of the engine's runtime holds the
+same literal defines it (ErrorManager's month-name table points at strftime's names; Storm's type descriptors at
+`type_info`'s vftable). With `--map FILE` another map can be given; with none the references stay unresolved as before.
 
 Codex's emit helpers (`sub_K06_Emittier1`, `sub_M127_Emit_00402B50`, ...) exist so a 2005-compiled file keeps a static
 1.14d had; no game code calls them, and the sinks they call (`sub_K06_EmitGettier1`, `sub_M127_EmitSink`) have no
 address in 1.14d. A sink the link reports as referenced only from emit helpers is bound to `iblis_unreachable_emit`,
 which fails fast: reaching it would be a bug, not 1.14d behaviour.
 
-Measured on a tree synced from Codex lane14/data-2 (objects of data-1), with #63/#64's lists: 32 runtime routines and
-13 sinks bound (one runtime reference refused: grid.cpp's `sub_006829C0_CopyBuffer`, whose declaration the check can't
+Measured on a tree synced from Codex lane14/data-2 (objects of data-1), with #63/#64's lists: 52 runtime routines and
+library data and 13 sinks bound (one runtime reference refused: grid.cpp's `sub_006829C0_CopyBuffer`, whose declaration the check can't
 read), the two documented refusals unchanged.
 
 ## Totals

@@ -36,24 +36,34 @@ ALIASED = ("type_disagreement", "different_identifier", "placeholder")
 
 
 EMIT = re.compile(r"^sub_[A-Z]\d+_Emit")
-MAPLINE = re.compile(r"^\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s+f\s+(?:i\s+)?(\S+)")
+MAPLINE = re.compile(r"^\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s+(f\s+)?(?:i\s+)?(\S+)\s*$")
 
 
 def library_names(path):
     """{VA: name} of the C runtime routines and import thunks in Codex's link map (out/link/linked.map): the name
     the library itself gives the function at that address (not one of Codex's own names for it). The names are
     Microsoft's (the 2005 C runtime, the Windows import libraries)."""
-    out = {}
+    out = {}; data = {}
     if not path or not os.path.exists(path):
         return out
     for line in open(path, errors="replace"):
         m = MAPLINE.match(line)
         if not m:
             continue
-        name, va, obj = m.group(1), int(m.group(2), 16), m.group(3)
+        name, va, func, obj = m.group(1), int(m.group(2), 16), m.group(3), m.group(4)
         lib = obj.endswith((".dll", ".DLL")) or re.match(r"^m\d+_\w+\.obj$", obj)
-        if lib and not name.startswith(("?", "_sub_", "@sub_")) and not LR.PLACEHOLDER.search(name.lstrip("_@")):
+        if not lib or name.startswith(("_sub_", "@sub_")) or LR.PLACEHOLDER.search(name.lstrip("_@?")):
+            continue
+        if func and not name.startswith("?"):
             out.setdefault(va, name)
+        elif not func:
+            # data: a string literal's or a vftable's own symbol (named by its content, so any object holding the
+            # same literal defines it) before a library-internal name
+            rank = 0 if name.startswith(("??_C@", "??_7")) else 1
+            if va not in data or rank < data[va][0]:
+                data[va] = (rank, name)
+    for va, (_, name) in data.items():
+        out.setdefault(va, name)
     return out
 
 
