@@ -258,3 +258,21 @@ is renamed to the target and the offset added to each relocation's in-place adde
 - `D2Storm4168F0Strc::~D2Storm4168F0Strc`, in Source/D2CMP/SRC/CelCmp.cpp, Source/D2Client/GAME/Game.cpp, Source/D2Common/DRLG/Preset.cpp, Source/D2Game/GAME/Game.cpp
 - `DRLGPRESET_GetLinkRawNext`, in Source/D2Client/GAME/Game.cpp, Source/D2Common/DRLG/Preset.cpp, Source/D2Common/Unknown_00650D70.cpp, Source/D2Game/GAME
 
+
+## 1.14d's data order (cmake/link_layout.txt)
+
+Some of the game's code reads past one global into the next, as 1.14d's compiler laid them out: a table indexed
+from its middle (Outdoors.cpp's `gaBorderIndices[nA + 3 * nB]` reads the four entries before it, Codex's
+`gData_006F0FC0`), a record list that runs into its neighbour. An ordinary link puts globals in its own order, so
+such a read finds something else: the drlg replay crashed on Act I's Cold Plains with a preset index from the
+wrong bytes. So the engine lays its data out in 1.14d's order:
+
+- every global is compiled into a section of its own (`/Gw`);
+- `comdat_any.py` names each global's section after its 1.14d address, read from Codex's map
+  (`cmake/link_layout.txt`, written by #65's `link_aliases.py`): `.rdata$d2006F0FC0`, `.data$d2...`, `.bss$d2...`;
+  the linker sorts a section's `$` parts by name, so the globals come out in 1.14d's order, each next to its 1.14d
+  neighbour;
+- the program links with `/OPT:NOREF /OPT:NOICF`: no global is dropped for having no reference (`gData_006F0FC0`
+  is only ever read through its neighbour) and none is folded into an identical one.
+
+With it the drlg replay is identical to 1.14d (docs/REPLAY.md).

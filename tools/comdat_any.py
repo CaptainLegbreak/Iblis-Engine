@@ -283,6 +283,61 @@ def retarget(path, wanted):
     return len(offset_of)
 
 
+IMAGE_SCN_LNK_COMDAT = 0x1000
+
+
+def layout(path, va_of):
+    """Name each data COMDAT section of this object after the 1.14d address of the global it holds
+    (.data$d2<VA>, .rdata$d2<VA>, .bss$d2<VA>): the linker sorts a section's $-parts by name, so the program's
+    globals come out in 1.14d's order, and code that reads past one global into the next (a table indexed from
+    its middle) reads what it read in 1.14d. va_of: {symbol: VA} (cmake/link_layout.txt, from Codex's map)."""
+    data = bytearray(open(path, "rb").read())
+    symptr, nsym, rec, secsize = coff_layout(data)
+    strtab = symptr + nsym * rec
+    shoff, nsec = section_headers(data)
+    secfmt = "<i" if secsize == 4 else "<h"
+    strsize = struct.unpack_from("<I", data, strtab)[0]
+
+    def name(off):
+        raw = data[off:off + 8]
+        if raw[:4] == b"\0\0\0\0":
+            s = strtab + struct.unpack_from("<I", raw, 4)[0]
+            return data[s:data.index(b"\0", s)].decode("latin-1")
+        return raw.rstrip(b"\0").decode("latin-1")
+
+    rename = {}
+    i = 0
+    while i < nsym:
+        off = symptr + i * rec
+        sec = struct.unpack_from(secfmt, data, off + 12)[0]
+        storage = data[off + 12 + secsize + 2]
+        naux = data[off + 12 + secsize + 3]
+        if storage in (2, 3) and sec > 0 and not naux:
+            va = va_of.get(name(off))
+            if va is not None:
+                rename.setdefault(sec, va)
+        i += 1 + naux
+    newstr = bytearray()
+    changed = 0
+    for sec, va in rename.items():
+        hdr = shoff + (sec - 1) * 40
+        ch = struct.unpack_from("<I", data, hdr + 36)[0]
+        raw = bytes(data[hdr:hdr + 8]).rstrip(b"\0").decode("latin-1")
+        base = raw if not raw.startswith("/") else None
+        if not (ch & IMAGE_SCN_LNK_COMDAT) or base not in (".data", ".rdata", ".bss"):
+            continue                               # only a global of its own section (/Gw) moves
+        full = ("%s$d2%08X" % (base, va)).encode("latin-1")
+        off = strsize + len(newstr)
+        newstr.extend(full + b"\0")
+        data[hdr:hdr + 8] = ("/%d" % off).encode("latin-1").ljust(8, b"\0")
+        changed += 1
+    if changed:
+        data[strtab + strsize:strtab + strsize] = newstr
+        struct.pack_into("<I", data, strtab, strsize + len(newstr))
+        open(path, "wb").write(bytes(data))
+    return changed
+
+
 def main():
     lst, args = sys.argv[1], sys.argv[2:]
     wanted, drops, exports, locals_ = set(), {}, {}, {}
@@ -306,6 +361,13 @@ def main():
             w = line.split("#")[0].split()
             if len(w) == 3:
                 retargets[w[0]] = (w[1], int(w[2], 0))
+    va_of = {}                                     # written by tools/link_aliases.py, next to the list
+    lf = os.path.join(os.path.dirname(os.path.abspath(lst)), "link_layout.txt")
+    if os.path.exists(lf):
+        for line in open(lf):
+            w = line.split("#")[0].split()
+            if len(w) == 2:
+                va_of[w[0]] = int(w[1], 16)
     objs = []
     for a in args:
         if os.path.isdir(a):
@@ -324,6 +386,8 @@ def main():
             localize(o, locals_[src])
         if retargets:
             retarget(o, retargets)
+        if va_of:
+            layout(o, va_of)
         mark(o, wanted)
     return 0
 
