@@ -68,10 +68,13 @@ applies it:
 Copies that differ with no copy Codex places, and duplicate data, are fixed in Codex. The list is regenerated after
 each sync from a link without it, like the aliases. Needs Python 3 at build time (CMake warns if it isn't found).
 
-Measured on Codex lane14/addr-1 (on abi-3), with the alias check of PR #62: 193 symbols defined more than once by
-code: 139 with identical copies (folded), 42 with copies that differ (28 of them with the definition Codex places:
-36 copies dropped), 12 data. **Defined twice 203 → 36**; unresolved 299 (unchanged by the drops: every dropped
-copy's references found the definition).
+Measured on Codex lane14/dup-2 (Codex's own duplicate-data fixes, on abi-1..3, addr-1, dup-1), with the alias check
+of PR #62: 184 symbols defined more than once by code: 142 with identical copies (folded), 42 with copies that differ,
+38 of them with the copy Codex places (found by decorated name in units.json, or by the address names.csv gives the
+name; 47 copies dropped). **Defined twice 203 → 6**; unresolved 299 (unchanged by the drops: every dropped copy's
+references found the definition). The 6 left: D2Hell's `D2ListStrc` constructor (one placeholder type for two
+classes), Fog's three `ERRORMANAGER_VisitModule` copies, two emit helpers (`sub_M106_Emit_0051DC70`,
+`sub_M117_Emit_0050F150`), none of which Codex places, and two more.
 
 ## Totals
 
