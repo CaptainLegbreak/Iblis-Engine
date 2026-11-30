@@ -578,6 +578,58 @@ void CaseCombat(const replay::Functions& f)
         }
 }
 
+// Level 2: the cinematics' files, as the renderers open them for Bink (GLIDE_PlayVideoFile and its D2DDraw and
+// D2Direct3D twins): each movie the main menu plays, opened through Storm with scope 0 (the menu's presence check),
+// 4 and 5 (the Win32 handle, placed at the movie's data in its archive, that Bink reads with BINKFILEHANDLE).
+// For a handle: its file type, its position, its size and the first 16 bytes read from it.
+extern "C" __declspec(dllimport) unsigned long __stdcall GetFileType(void*);
+extern "C" __declspec(dllimport) unsigned long __stdcall SetFilePointer(void*, long, long*, unsigned long);
+extern "C" __declspec(dllimport) unsigned long __stdcall GetFileSize(void*, unsigned long*);
+extern "C" __declspec(dllimport) int __stdcall ReadFile(void*, void*, unsigned long, unsigned long*, void*);
+extern "C" __declspec(dllimport) int __stdcall CloseHandle(void*);
+
+void CaseVideo(const replay::Functions& f)
+{
+    if (!Level2(f))
+        return;
+    static const char* const kMovies[] = {"d2intro", "Act02start", "Act03start", "Act04start", "Act04end", "Act05start"};
+    static const char* const kExp[] = {"D2x_Intro_", "D2x_Out_"};
+    static const char* const kSizes[] = {"640x292", "640x146", "640x480", "800x600"};
+    std::vector<std::string> names;
+    for (unsigned int i = 0; i < sizeof(kMovies) / sizeof(kMovies[0]); ++i)
+        for (unsigned int k = 0; k < 2; ++k)
+            names.push_back(std::string("data\\local\\video\\ENG\\") + kMovies[i] + kSizes[k] + ".bik");
+    for (unsigned int i = 0; i < sizeof(kExp) / sizeof(kExp[0]); ++i)
+        for (unsigned int k = 0; k < 4; ++k)
+            names.push_back(std::string("data\\local\\video\\ENG\\") + kExp[i] + kSizes[k] + ".bik");
+    names.push_back("data\\local\\video\\BlizNorth640x480.bik");
+    names.push_back("data\\local\\video\\New_Bliz640x480.bik");
+    static const unsigned int kScopes[] = {0, 4, 5};
+    for (size_t n = 0; n < names.size(); ++n)
+        for (unsigned int s = 0; s < 3; ++s)
+        {
+            void* h = 0;
+            const int ok = f.SFileOpenFileEx(0, names[n].c_str(), kScopes[s], &h);
+            printf("video %s scope %u open %d %s", names[n].c_str(), kScopes[s], ok, h ? "handle" : "none");
+            if (ok && h && kScopes[s] != 0)
+            {
+                unsigned long nHigh = 0, nRead = 0;
+                const unsigned long nType = GetFileType(h);
+                const unsigned long nPos = SetFilePointer(h, 0, 0, 1);
+                const unsigned long nSize = GetFileSize(h, &nHigh);
+                unsigned char a[16] = {0};
+                const int bRead = ReadFile(h, a, 16, &nRead, 0);
+                printf(" type %lu pos %lu size %lu read %d %lu:", nType, nPos, nSize, bRead, nRead);
+                for (int b = 0; b < 16; ++b)
+                    printf(" %02X", a[b]);
+                CloseHandle(h);
+            }
+            else if (ok && h)
+                f.SFileCloseFile(h);
+            printf("\n");
+        }
+}
+
 // Level 3: map generation. For each difficulty, act and seed: the act allocated as the server allocates it
 // (DUNGEON_AllocAct, no client, no automap), every level of the act initialised (DRLG_GetLevel, DRLG_InitLevel), and
 // per level its type, position and size and each room's seed, position, size, type, flags and status, in the
@@ -702,7 +754,7 @@ struct Case
 };
 
 const Case kCases[] = {{"rng", CaseRng, 0}, {"bitbuf", CaseBitBuffer, 0}, {"startup", CaseStartup, 1},
-                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"sysinfo", CaseSysInfo, 1}, {"drops", CaseDrops, 1}, {"save", CaseSave, 1}, {"movement", CaseMovement, 1}, {"combat", CaseCombat, 1}, {"eax", CaseEax, 1}};
+                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"sysinfo", CaseSysInfo, 1}, {"drops", CaseDrops, 1}, {"save", CaseSave, 1}, {"movement", CaseMovement, 1}, {"combat", CaseCombat, 1}, {"video", CaseVideo, 1}, {"eax", CaseEax, 1}};
 
 replay::Functions gFunctions;
 const Case* gpCase;
