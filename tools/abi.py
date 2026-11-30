@@ -55,10 +55,9 @@ def slot(t):
     t = re.sub(r"=.*$", "", t).strip()                          # a default argument
     if "*" in t or "&" in t or "[" in t or "(" in t:
         return 4
-    words = re.sub(r"\b(const|volatile)\b", " ", t).split()
+    words = [w for w in re.sub(r"\b(const|volatile)\b", " ", t).split() if w not in ("struct", "union", "class")]
     if len(words) >= 2 and words[-1] not in TYPE_WORDS and re.match(r"^[A-Za-z_]\w*$", words[-1]):
         words = words[:-1]                                      # the parameter's name, in source text
-    words = [w for w in words if w not in ("struct", "union", "class")]
     t = " ".join(words)
     if any(k in t for k in SLOT8):
         return 8
@@ -193,6 +192,15 @@ def layout(sg):
         return None
     regs, stack = [], []
     params = list(sg.params)
+    by_value = set()                                # structs by value: always on the stack, even under __fastcall
+    for i, x in enumerate(params):
+        if isinstance(x, str) and x.startswith("S:"):
+            name = x[2:].split()[-1]
+            if name in _struct_index():
+                by_value.add(i)                    # a struct or union the source defines (not a typedef'd pointer)
+            sz = struct_size(name)
+            if sz is not None:
+                params[i] = (sz[0] + 3) // 4 * 4   # a struct by value fills whole 4-byte stack slots
     unknown = [i for i, x in enumerate(params) if not isinstance(x, int)]
     if len(unknown) == 1 and sg.nbytes is not None:
         # a C name's @N counts every argument: one parameter of unknown size (a typedef'd pointer, a small struct)
@@ -202,8 +210,8 @@ def layout(sg):
             params[unknown[0]] = rest
     if sg.conv == "__thiscall":
         regs.append("ecx")
-    for x in params:
-        if sg.conv == "__fastcall" and x == 4 and len(regs) < 2:
+    for i, x in enumerate(params):
+        if sg.conv == "__fastcall" and x == 4 and len(regs) < 2 and i not in by_value:
             regs.append(["ecx", "edx"][len(regs)])
         else:
             stack.append(x)
@@ -308,43 +316,211 @@ def code_references(obj_path):
             out.add(name(struct.unpack_from("<I", d, rel + 10 * r + 4)[0]))
     return out
 
+_STRUCTS = None
+_PRIM = {"char": 1, "bool": 1, "short": 2, "wchar_t": 2, "int": 4, "long": 4, "float": 4, "double": 8,
+         "__int64": 8, "BYTE": 1, "WORD": 2, "DWORD": 4, "BOOL": 4, "UINT": 4, "ULONG": 4, "LONG": 4}
+
+
+def _struct_index():
+    """{name: body} for every struct or union the engine's source defines (Source/, from the current directory)."""
+    global _STRUCTS
+    if _STRUCTS is None:
+        _STRUCTS = {}
+        for dp, _, fs in os.walk("Source"):
+            for f in fs:
+                if not f.endswith((".h", ".cpp", ".H", ".CPP")):
+                    continue
+                try:
+                    s = open(os.path.join(dp, f), encoding="latin-1").read()
+                except OSError:
+                    continue
+                for m in re.finditer(r"^(struct|union)\s+(\w+)\s*\{", s, re.M):
+                    depth, i = 0, m.end() - 1
+                    for j in range(i, len(s)):
+                        if s[j] == "{":
+                            depth += 1
+                        elif s[j] == "}":
+                            depth -= 1
+                            if depth == 0:
+                                _STRUCTS.setdefault(m.group(2), (m.group(1), s[i + 1:j]))
+                                break
+    return _STRUCTS
+
+
+def _fields(body):
+    """[(size, align)] of a struct body's members, or None if one isn't understood. Nested anonymous
+    structs/unions are members of their own."""
+    out = []
+    body = re.sub(r"//[^\n]*", "", body)
+    i = 0
+    while i < len(body):
+        m = re.compile(r"\s*(struct|union)\s*\{").match(body, i)
+        if m:
+            depth, j = 0, m.end() - 1
+            for k in range(j, len(body)):
+                if body[k] == "{":
+                    depth += 1
+                elif body[k] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        break
+            inner = _aggregate(m.group(1), body[j + 1:k])
+            if inner is None:
+                return None
+            out.append(inner)
+            e = body.index(";", k)
+            i = e + 1
+            continue
+        e = body.find(";", i)
+        if e < 0:
+            if body[i:].strip():
+                return None
+            break
+        decl = body[i:e].strip()
+        i = e + 1
+        if not decl:
+            continue
+        if "(" in decl or ":" in decl or decl.startswith(("static", "typedef", "enum")):
+            return None                            # methods, bit fields, statics: not handled
+        n = 1
+        for a in re.findall(r"\[(\w+)\]", decl):
+            if not a.isdigit():
+                return None
+            n *= int(a)
+        decl = re.sub(r"\[\w+\]", "", decl)
+        if "*" in decl:
+            out.append((4 * n, 4))
+            continue
+        words = [w for w in re.sub(r"\b(const|volatile|unsigned|signed|struct|union)\b", " ", decl).split()]
+        if len(words) < 2:
+            return None
+        ty = words[-2]
+        if ty in _PRIM:
+            sz = _PRIM[ty]
+            out.append((sz * n, sz))
+        else:
+            sub = struct_size(ty)
+            if sub is None:
+                return None
+            out.append((sub[0] * n, sub[1]))
+    return out
+
+
+def _aggregate(kind, body):
+    """(size, align) of a struct or union body, or None. Natural alignment; refused (None) where packing would
+    give another size, since this doesn't see #pragma pack."""
+    fs = _fields(body)
+    if not fs:
+        return None
+    if kind == "union":
+        size = max(s for s, _ in fs); align = max(a for _, a in fs)
+        return ((size + align - 1) // align * align, align)
+    off = 0; packed = 0; align = 1
+    for s, a in fs:
+        off = (off + a - 1) // a * a + s
+        packed += s
+        align = max(align, a)
+    size = (off + align - 1) // align * align
+    if size != packed:
+        return None
+    return (size, align)
+
+
+def struct_size(name):
+    """(size, align) of a struct or union by name, from the engine's own definitions, or None."""
+    d = _struct_index().get(name)
+    return _aggregate(*d) if d else None
+
+
 _ALIAS = {"ecx": ("ecx", "cx", "cl", "ch"), "edx": ("edx", "dx", "dl", "dh")}
 
 
 def reg_dead_on_entry(obj_path, symbol, reg):
-    """True only when the definition's compiled code (the engine's own object) writes `reg` before any instruction
-    reads it, within its entry block (before the first branch, call or return, which every path runs). A register
-    argument the declaration names but the code never reads is then safe to leave unset. Anything this can't decide
-    (a read, a partial write, a branch or call first) is False."""
+    """True only when, on every path from the definition's entry, its compiled code (the engine's own object) writes
+    `reg` (or calls a function that clobbers it without reading it) before any instruction reads it. A register
+    argument the declaration names but the code never reads is then safe to leave unset. Paths are followed through
+    branches; a call's callee is read from its relocation: a __cdecl or __stdcall callee neither reads ECX/EDX nor
+    keeps them, a __fastcall or __thiscall one may read them. Anything this can't decide is False."""
     exe = shutil.which("llvm-objdump")
     if not exe or not obj_path or not os.path.exists(obj_path):
         return False
-    out = subprocess.run([exe, "-d", "--x86-asm-syntax=intel", "--no-show-raw-insn", "--disassemble-symbols=" + symbol,
-                          obj_path], capture_output=True, text=True, errors="replace").stdout
+    out = subprocess.run([exe, "-d", "-r", "--x86-asm-syntax=intel", "--no-show-raw-insn",
+                          "--disassemble-symbols=" + symbol, obj_path],
+                         capture_output=True, text=True, errors="replace").stdout
     names = _ALIAS[reg]
     mention = re.compile(r"\b(%s)\b" % "|".join(names))
-    started = False
+    code, order, started, last = {}, [], False, None
     for line in out.splitlines():
         if line.rstrip().endswith(">:"):
             started = True
             continue
         if not started:
             continue
-        m = re.match(r"\s*[0-9a-f]+:\s+(\S+)\s*(.*)$", line)
+        r = re.match(r"\s*([0-9a-f]+):\s+IMAGE_REL_I386_\w+\s+(\S+)", line)
+        if r and last is not None:
+            code[last]["reloc"] = r.group(2)
+            continue
+        m = re.match(r"\s*([0-9a-f]+):\s+(\S+)\s*(.*)$", line)
         if not m:
             continue
-        op, args = m.group(1), m.group(2).split("<")[0].strip()
-        if op.startswith("j") or op in ("call", "ret", "retn", "int3", "ud2"):
-            return False
+        a = int(m.group(1), 16)
+        args = m.group(3).split("<")[0].strip()
+        code[a] = {"op": m.group(2), "args": args}
+        order.append(a); last = a
+    if not order:
+        return False
+    nxt = {order[k]: order[k + 1] for k in range(len(order) - 1)}
+
+    def step(a):
+        """'read', 'dead' (written, or clobbered by a call), or the list of next addresses."""
+        ins = code[a]; op, args = ins["op"], ins["args"]
+        if op == "call":
+            callee = ins.get("reloc")
+            sg = sig_of(callee) if callee else None
+            if sg is not None and sg.kind == "?" and sg.conv == "__cdecl" and callee.startswith("_"):
+                return "dead"                              # a C name `_f` called: __cdecl, takes nothing in registers
+            if sg is None or sg.kind != "func" or sg.conv is None:
+                return "read"                              # unknown callee: can't tell
+            lay = layout(sg)
+            if sg.conv in ("__fastcall", "__thiscall") and (lay is None or reg in lay[0]):
+                return "read"                              # the callee may take it as an argument
+            return "dead"
+        if op in ("ret", "retn"):
+            return "dead"                                  # leaves without having read it
+        if op in ("int3", "ud2"):
+            return "read"
+        if mention.search(args):
+            dst, _, src = args.partition(",")
+            dst, src = dst.strip(), src.strip()
+            if dst == reg and not mention.search(src) and op in ("mov", "movzx", "movsx", "lea", "pop"):
+                return "dead"
+            if op in ("xor", "sub") and dst == reg and src == reg:
+                return "dead"
+            return "read"
         if op == "cdq" and reg == "edx":
-            return True                                     # EDX = the sign of EAX: a write
-        if not mention.search(args):
+            return "dead"
+        if op.startswith("j"):
+            tm = re.match(r"(0x[0-9a-f]+)$", args)
+            if not tm:
+                return "read"                              # an indirect jump: can't follow
+            target = int(tm.group(1), 16)
+            if op == "jmp":
+                return [target]
+            return [target] + ([nxt[a]] if a in nxt else [])
+        return [nxt[a]] if a in nxt else "read"
+
+    todo, seen = [order[0]], set()
+    while todo:
+        a = todo.pop()
+        if a in seen:
             continue
-        dst, _, src = args.partition(",")
-        dst, src = dst.strip(), src.strip()
-        if dst == reg and not mention.search(src) and op in ("mov", "movzx", "movsx", "lea", "pop"):
-            return True
-        if op in ("xor", "sub") and dst == reg and src == reg:
-            return True
-        return False                                        # any other mention reads it (or writes part of it)
-    return False
+        seen.add(a)
+        if a not in code:
+            return False
+        res = step(a)
+        if res == "read":
+            return False
+        if res == "dead":
+            continue
+        todo.extend(res)
+    return True

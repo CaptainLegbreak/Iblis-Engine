@@ -67,14 +67,32 @@ and return a value in EAX where the caller reads one. So:
 
 Many of these pairs can't be made to agree in Codex: the 2005 compiler schedules a caller's code differently for a
 `__fastcall` declaration even with no arguments, so 1.14d's callers saw one declaration and the definition another
-(they were separate DLLs before 1.14). One more case is safe: a register the declaration names as an argument
-but the definition's code never reads. `abi.reg_dead_on_entry` proves that from the engine's own object (llvm-objdump):
-the register is written before any read in the definition's entry block, which every path runs; a branch, a call or a
-partial write first leaves the refusal in place. Measured on Codex ce6a7ea (#561): the old check refused 77, this one
-35, with 42 more aliases (1,239) and **358 unresolved** (398); two of the 42 by the entry-block proof
-(`GfxHashFreeEntry`, `SKILLS_SpawnOffsetMissile`). No other alias changed. The 37 left are real at the x86
-level (a definition reading a register the caller doesn't set, popping a different number of bytes, or a
-caller reading a return the definition doesn't give) and go to Codex as source fixes.
+(they were separate DLLs before 1.14). Two more cases are safe:
+
+- a register the declaration names as an argument but the definition's code never reads: `abi.reg_dead_on_entry`
+  proves it from the engine's own object (llvm-objdump with relocations), following every path from the entry:
+  the register must be written, or clobbered by a call to a `__cdecl`/`__stdcall` function (read from the call's
+  relocation), before anything reads it. A call whose convention can't be told, an indirect jump or a partial
+  write leaves the refusal in place;
+- a struct or union passed by value whose size the source defines: `abi.struct_size` sizes it from its definition
+  in Source/ (natural alignment; left unknown where packing would give another size), so `D2CoordStrc` is the same
+  8 stack bytes as two `int`s, and a one-byte struct the same slot as an `unsigned char`. Under `__fastcall` a
+  struct still never goes in a register.
+
+Measured on Codex ce6a7ea (#561) with the old check: 77 refused. With this one, and Codex lanes14/abi-1 to abi-3
+(declaration fixes made in Codex, byte-exact) on top: **2 refused, unresolved 323** (398 on #561 with the old
+check). The two left are 1.14d's own calls, not declaration errors:
+
+- D2Client `SCMD_ShowPopUpText` (0x00452510, `__stdcall`, four stack arguments) calls D2Win's
+  `D2Win_10130_DrawFramedTextEx` (0x005022F0), a `__fastcall` function that reads its first two arguments from
+  ECX and EDX, which the caller never sets.
+- D2Game `sub_005776E0` (`__stdcall`, one argument) calls `ITEMS_Duplicate` (0x0055A2A0, `__fastcall`), which reads
+  ECX and EDX the same way.
+
+Codex's byte-exact build shows both callers are compiled exactly so in 1.14d: whatever ECX and EDX held at those
+calls is what 1.14d passed. Neither caller is ever called: nothing in Codex's source, data tables or data plan
+refers to `SCMD_ShowPopUpText` or `sub_005776E0` by name or address (they were DLL exports before 1.14). So the
+two are unreachable, and the engine leaves them unbound rather than guess a register's contents.
 
 ## Totals
 
