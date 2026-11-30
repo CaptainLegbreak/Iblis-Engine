@@ -270,3 +270,4 @@ export Source/D2Client/UI/inv.cpp ?gpLastHoverItem@@3PAUD2UnitStrc@@A
 drop Source/D2Client/UI/inv_00491D20.cpp ?gpLastHoverItem@@3PAUD2UnitStrc@@A
 export Source/D2Launch/Src/MainMenus.cpp ?s_bGatewayFlag_00779954@@3HA
 export Source/D2Multi/Src/ComCallback.cpp ?s_pNamedValues_00798F38@@3PAUD2NamedValueStrc@@A
+export Source/D2Client/WARDEN/WardenClient.cpp ?gbTextHandlersRegistered@@3HA

@@ -44,6 +44,9 @@ for dp, _, fs in os.walk(os.path.join(build, "CMakeFiles")):
         continue
     out = subprocess.run(["llvm-nm", "--defined-only"] + objs, capture_output=True, text=True, errors="replace").stdout
     cur = None
+    if len(objs) == 1:                               # llvm-nm names the file only when given several
+        cur = objs[0].replace(os.sep, "/")
+        cur = cur.split(".dir/", 1)[1][:-4] if ".dir/" in cur else cur
     for line in out.splitlines():
         if line.endswith(":") and line.startswith("/"):
             cur = line[:-1].replace(os.sep, "/")
