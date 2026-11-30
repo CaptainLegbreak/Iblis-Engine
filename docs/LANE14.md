@@ -13,6 +13,7 @@ declarations, data layout: Codex lanes 1, 11, 12 and 13). The engine's game sour
 re-synced the way item 0 did it; lane 14 doesn't hand-edit game code here. It finds out what a modern compiler
 needs and posts the source fixes for the Codex lanes to make, and it builds the engine-only pieces.
 
+- Mon Nov 30 11:55 PST 2026: **Game.exe links** (0 unresolved, 0 defined twice, no warnings) on a tree synced from Codex lane14/link-1 with #63–#65. M1 Game.exe (sha256 2a1a5633…) sent to the user with docs/PORT_RUN.md (PR #66). Codex lane14/link-1 ready (replaces addr-2/addr-3).
 - Mon Nov 30 10:45 PST 2026: engine link at **7 unresolved, 4 defined twice** (299/203 this morning) with #63–#65 on a tree synced from Codex data-2 + addr-2 + addr-3. Left: 2 calling-interface refusals, SubTile declaration types, two CelCmp destructors nothing defines, one WS2_32 ordinal import, MainMenus gControl, 4 Codex duplicates. Codex lane14/addr-3 ready.
 - Mon Nov 30 09:25 PST 2026: PR #65 (runtime routines/library data/emit sinks bound; multi-line declarations read): unresolved 227 → 112 on a tree synced from Codex data-2 + addr-2. Codex lane14/addr-2 ready (Fault.cpp's dead copies). Left: unsourced_data 38, placeholder 20, different_identifier 12, renamed_definition 12, no_address 16, defined twice 4.
 - Mon Nov 30 08:25 PST 2026: PR #64 (static_export: pieces of one 1.14d object share its statics): unresolved 303 → 227 on a tree synced from Codex data-1. Codex lane14/data-2 ready (renamed_definition 86 → 34 by linkdebt). Next: no_address (82).
