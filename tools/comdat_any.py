@@ -74,9 +74,91 @@ def mark(path, wanted):
     return changed
 
 
+IMAGE_SCN_LNK_REMOVE = 0x800
+
+
+def section_headers(data):
+    """Offset of the section table and the section count."""
+    if data[:4] == b"\x00\x00\xff\xff" and data[12:28] == BIGOBJ_CLASSID:
+        return 56, struct.unpack_from("<I", data, 44)[0]
+    nsec = struct.unpack_from("<H", data, 2)[0]
+    opt = struct.unpack_from("<H", data, 16)[0]
+    return 20 + opt, nsec
+
+
+def drop(path, wanted):
+    """Turn this object's copies of the wanted functions into references to the one definition elsewhere.
+
+    The copy's own symbol becomes local (static: it stays the leader of its COMDAT section, which nothing outside
+    can then bind to), and a new undefined external symbol of the same name is added; every relocation in the
+    object that pointed at the copy now points at that external, so the object's calls bind by name to the
+    definition another object exports. Returns how many were dropped."""
+    data = bytearray(open(path, "rb").read())
+    symptr, nsym, rec, secsize = coff_layout(data)
+    strtab = symptr + nsym * rec
+    shoff, nsec = section_headers(data)
+    secfmt = "<i" if secsize == 4 else "<h"
+
+    def name(off):
+        raw = data[off:off + 8]
+        if raw[:4] == b"\0\0\0\0":
+            s = strtab + struct.unpack_from("<I", raw, 4)[0]
+            return data[s:data.index(b"\0", s)].decode("latin-1")
+        return raw.rstrip(b"\0").decode("latin-1")
+
+    remap = {}                                     # old symbol index -> new external's index
+    added = []
+    i = 0
+    while i < nsym:
+        off = symptr + i * rec
+        sec = struct.unpack_from(secfmt, data, off + 12)[0]
+        storage = data[off + 12 + secsize + 2]
+        naux = data[off + 12 + secsize + 3]
+        if storage == 2 and sec > 0 and name(off) in wanted:
+            ext = bytearray(rec)
+            ext[0:8] = data[off:off + 8]                               # the same name (short, or string offset)
+            struct.pack_into("<H", ext, 12 + secsize, struct.unpack_from("<H", data, off + 12 + secsize)[0])
+            ext[12 + secsize + 2] = 2                                  # external, undefined (section 0, value 0)
+            remap[i] = nsym + len(added)
+            added.append(bytes(ext))
+            data[off + 12 + secsize + 2] = 3                           # the copy itself: static
+        i += 1 + naux
+    if not remap:
+        return 0
+    for k in range(nsec):
+        hdr = shoff + k * 40
+        relptr = struct.unpack_from("<I", data, hdr + 24)[0]
+        nrel = struct.unpack_from("<H", data, hdr + 32)[0]
+        ch = struct.unpack_from("<I", data, hdr + 36)[0]
+        if ch & 0x01000000:                                            # IMAGE_SCN_LNK_NRELOC_OVFL
+            nrel = struct.unpack_from("<I", data, relptr)[0]
+        for r in range(nrel):
+            ro = relptr + r * 10
+            idx = struct.unpack_from("<I", data, ro + 4)[0]
+            if idx in remap:
+                struct.pack_into("<I", data, ro + 4, remap[idx])
+    # the new symbols go after the old ones, ahead of the string table (whose offsets don't change)
+    out = data[:strtab] + b"".join(added) + data[strtab:]
+    if secsize == 4:
+        struct.pack_into("<I", out, 52, nsym + len(added))
+    else:
+        struct.pack_into("<I", out, 12, nsym + len(added))
+    open(path, "wb").write(bytes(out))
+    return len(remap)
+
+
 def main():
     lst, args = sys.argv[1], sys.argv[2:]
-    wanted = {l.split("#")[0].strip() for l in open(lst) if l.split("#")[0].strip()}
+    wanted, drops = set(), {}
+    for line in open(lst):
+        line = line.split("#")[0].strip()
+        if not line:
+            continue
+        w = line.split()
+        if w[0] == "drop" and len(w) == 3:
+            drops.setdefault(w[1], set()).add(w[2])
+        else:
+            wanted.add(w[0])
     objs = []
     for a in args:
         if os.path.isdir(a):
@@ -84,10 +166,13 @@ def main():
                 objs += [os.path.join(dp, f) for f in sorted(fs) if f.endswith(".obj")]
         else:
             objs.append(a)
-    n = 0
     for o in objs:
-        n += mark(o, wanted)
-    return 0 if n >= 0 else 1
+        src = o.replace(os.sep, "/")
+        src = src.split(".dir/", 1)[1][:-4] if ".dir/" in src else src
+        if src in drops:
+            drop(o, drops[src])
+        mark(o, wanted)
+    return 0
 
 
 if __name__ == "__main__":

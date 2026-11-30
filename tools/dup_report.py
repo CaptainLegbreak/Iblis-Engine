@@ -7,11 +7,23 @@ Run it on a link without that list (an empty cmake/comdat_any.txt), after each s
 Code is compared as llvm-objdump disassembles it, with jump and call targets and object-local labels ($SG, $LN)
 taken out and relocations compared by the symbol they name.
 
-usage: dup_report.py BUILD_DIR LINK_LOG OUT_JSON [--list FILE]
+Where copies differ, the one Iblis Codex places at the function's address is the definition: Codex's
+build/units.json names the unit that verifies each function (--codex DIR). The other copies exist so their own
+file compiles as 1.14d's did; the list marks them "drop", and tools/comdat_any.py turns them into references to
+the definition (the copy becomes local, the file's calls bind to the definition by name).
+
+usage: dup_report.py BUILD_DIR LINK_LOG OUT_JSON [--list FILE] [--codex DIR]
 """
 import re, sys, os, json, subprocess, collections
 build, log, out = sys.argv[1:4]
 lst = sys.argv[sys.argv.index("--list") + 1] if "--list" in sys.argv else None
+codex = sys.argv[sys.argv.index("--codex") + 1] if "--codex" in sys.argv else None
+placed = {}                                            # decorated name -> the Codex unit (source path) that places it
+if codex:
+    for u in json.load(open(os.path.join(codex, "build", "units.json")))["units"]:
+        for f in u["functions"]:
+            if f.get("name"):
+                placed.setdefault(f["name"], u["file"])
 objs = {}
 for dp, _, fs in os.walk(os.path.join(build, "CMakeFiles")):
     for f in fs:
@@ -45,6 +57,10 @@ def body(objpath, sym):
             ins = re.sub(r"0x[0-9a-f]+", "N", ins) if ins.split()[0].startswith(("j", "call")) else ins
             lines.append(ins)
     return lines
+def source_of(objpath):
+    """CMakeFiles/<target>.dir/Source/.../X.cpp.obj -> Source/.../X.cpp"""
+    rel = objpath.split(".dir" + os.sep, 1)[1] if ".dir" + os.sep in objpath else objpath
+    return rel[:-4].replace(os.sep, "/")
 res = {}
 for sym, os_ in sorted(dups.items()):
     ps = [path(o) for o in sorted(os_)]
@@ -56,9 +72,16 @@ for sym, os_ in sorted(dups.items()):
     if any(not b for b in bodies):
         res[sym] = {"objects": sorted(os_), "verdict": "function in some, not others"}; continue
     same = all(b == bodies[0] for b in bodies)
-    res[sym] = {"objects": sorted(os_), "verdict": "identical" if same else "different", "sizes": [len(b) for b in bodies]}
+    res[sym] = {"objects": sorted(os_), "verdict": "identical" if same else "different", "sizes": [len(b) for b in bodies],
+                "sources": [source_of(p) for p in ps]}
+    if not same:
+        home = placed.get(sym)
+        if home and home in res[sym]["sources"]:
+            res[sym]["definition"] = home
+            res[sym]["drop"] = [s for s in res[sym]["sources"] if s != home]
 json.dump(res, open(out, "w"), indent=1)
-print(collections.Counter(v["verdict"] for v in res.values()))
+print(collections.Counter(v["verdict"] for v in res.values()),
+      "different with a Codex definition:", sum(1 for v in res.values() if v.get("definition")))
 if lst:
     same = sorted(k for k, v in res.items() if v["verdict"] == "identical")
     with open(lst, "w") as f:
@@ -66,3 +89,7 @@ if lst:
         f.write("# tools/comdat_any.py marks their COMDATs select-any, so the link keeps one. Regenerated after each sync.\n")
         for s in same:
             f.write(s + "\n")
+        f.write("# Copies that differ from the definition Iblis Codex places (build/units.json): dropped in these files.\n")
+        for s, v in sorted(res.items()):
+            for src in v.get("drop", []):
+                f.write("drop %s %s\n" % (src, s))
