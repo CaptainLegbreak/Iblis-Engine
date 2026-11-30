@@ -23,7 +23,7 @@ items = json.load(open(report))["items"]
 wanted = {x["symbol"] for x in items if x["category"] == "renamed_definition"}
 # a reference under another name than its definition's (placeholder, different_identifier): the definition, if it
 # is a static, is exported too, so tools/link_aliases.py can bind the reference to it
-other_ids = {x["definition"] for x in items if x["category"] in ("placeholder", "different_identifier")
+other_ids = {x["definition"] for x in items if x["category"] in ("placeholder", "different_identifier", "renamed_definition")
              and x.get("definition") and re.match(r"^\w+$", x["definition"])}
 
 unit_at, placed, addrs_of = {}, {}, collections.defaultdict(set)

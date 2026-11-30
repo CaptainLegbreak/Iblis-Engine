@@ -106,12 +106,16 @@ for sym, os_ in sorted(dups.items()):
         if home:
             res[sym]["definition"] = home
             res[sym]["drop"] = [s for s in res[sym]["sources"] if s != home]
+        else:
+            # no copy Codex places: copies of one 1.14d function compiled for their own file (or Codex's emit
+            # helpers, which nothing calls). Each file keeps its own: every copy but one becomes local to its object
+            res[sym]["local"] = sorted(res[sym]["sources"])[1:]
 json.dump(res, open(out, "w"), indent=1)
 print(collections.Counter(v["verdict"] for v in res.values()),
       "different with a Codex definition:", sum(1 for v in res.values() if v.get("definition")))
 if lst:
     same = sorted(k for k, v in res.items() if v["verdict"] == "identical")
-    old_any, old_drop = set(), set()
+    old_any, old_drop, old_local, other = set(), set(), set(), []
     if "--merge" in sys.argv and os.path.exists(lst):
         for line in open(lst):
             w = line.split("#")[0].split()
@@ -119,10 +123,16 @@ if lst:
                 old_any.add(w[0])
             elif len(w) == 3 and w[0] == "drop":
                 old_drop.add((w[1], w[2]))
+            elif len(w) == 3 and w[0] == "local":
+                old_local.add((w[1], w[2]))
+            elif w:
+                other.append(line.rstrip("\n"))      # lines other tools write (static_export.py's export/drop)
     same = sorted(set(same) | old_any)
     for s, v in res.items():
         for src in v.get("drop", []):
             old_drop.add((src, s))
+        for src in v.get("local", []):
+            old_local.add((src, s))
     with open(lst, "w") as f:
         f.write("# Symbols whose copies compile to identical code in every object that defines them (tools/dup_report.py).\n")
         f.write("# tools/comdat_any.py marks their COMDATs select-any, so the link keeps one. Regenerated after each sync.\n")
@@ -131,3 +141,8 @@ if lst:
         f.write("# Copies that differ from the definition Iblis Codex places (build/units.json): dropped in these files.\n")
         for src, s in sorted(old_drop, key=lambda x: (x[1], x[0])):
             f.write("drop %s %s\n" % (src, s))
+        f.write("# Copies that differ with none Codex places: each file keeps its own (local to its object).\n")
+        for src, s in sorted(old_local, key=lambda x: (x[1], x[0])):
+            f.write("local %s %s\n" % (src, s))
+        for line in other:
+            f.write(line + "\n")

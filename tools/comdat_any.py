@@ -13,7 +13,7 @@ after each sync, like Source/Main/link_aliases.cpp.
 
 Two more kinds of line, written by tools/static_export.py: "export SOURCE SYMBOL" makes that object's static
 definition external (a static of one 1.14d object that Codex's pieces of the object refer to by name), and
-"drop SOURCE SYMBOL" also takes a static copy (the piece's own copy then refers to the exported one).
+"local SOURCE SYMBOL" (written by dup_report.py) makes that object's copy local to it, and "drop SOURCE SYMBOL" also takes a static copy (the piece's own copy then refers to the exported one).
 
 A file link_retarget.txt next to the list (written by tools/link_aliases.py) holds "SYMBOL TARGET OFFSET" lines:
 every object's references to SYMBOL are pointed at TARGET+OFFSET (a name for a place inside a global, which
@@ -156,6 +156,37 @@ def drop(path, wanted):
     return len(remap)
 
 
+def localize(path, wanted):
+    """Make this object's external definitions of the wanted symbols local (static): its own calls keep binding to
+    its own copy, and the copy no longer meets the other objects' copies in the link."""
+    data = bytearray(open(path, "rb").read())
+    symptr, nsym, rec, secsize = coff_layout(data)
+    strtab = symptr + nsym * rec
+    secfmt = "<i" if secsize == 4 else "<h"
+
+    def name(off):
+        raw = data[off:off + 8]
+        if raw[:4] == b"\0\0\0\0":
+            s = strtab + struct.unpack_from("<I", raw, 4)[0]
+            return data[s:data.index(b"\0", s)].decode("latin-1")
+        return raw.rstrip(b"\0").decode("latin-1")
+
+    changed = 0
+    i = 0
+    while i < nsym:
+        off = symptr + i * rec
+        sec = struct.unpack_from(secfmt, data, off + 12)[0]
+        storage = data[off + 12 + secsize + 2]
+        naux = data[off + 12 + secsize + 3]
+        if storage == 2 and sec > 0 and name(off) in wanted:
+            data[off + 12 + secsize + 2] = 3
+            changed += 1
+        i += 1 + naux
+    if changed:
+        open(path, "wb").write(bytes(data))
+    return changed
+
+
 def export(path, wanted):
     """Make this object's static definitions of the wanted symbols external, so other objects bind to them."""
     data = bytearray(open(path, "rb").read())
@@ -254,7 +285,7 @@ def retarget(path, wanted):
 
 def main():
     lst, args = sys.argv[1], sys.argv[2:]
-    wanted, drops, exports = set(), {}, {}
+    wanted, drops, exports, locals_ = set(), {}, {}, {}
     for line in open(lst):
         line = line.split("#")[0].strip()
         if not line:
@@ -262,6 +293,8 @@ def main():
         w = line.split()
         if w[0] == "drop" and len(w) == 3:
             drops.setdefault(w[1], set()).add(w[2])
+        elif w[0] == "local" and len(w) == 3:
+            locals_.setdefault(w[1], set()).add(w[2])
         elif w[0] == "export" and len(w) == 3:
             exports.setdefault(w[1], set()).add(w[2])
         else:
@@ -287,6 +320,8 @@ def main():
             drop(o, drops[src])
         if src in exports:
             export(o, exports[src])
+        if src in locals_:
+            localize(o, locals_[src])
         if retargets:
             retarget(o, retargets)
         mark(o, wanted)

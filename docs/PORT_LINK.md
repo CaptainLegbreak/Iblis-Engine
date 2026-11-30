@@ -65,7 +65,10 @@ applies it:
   same name takes over every relocation that pointed at it, so the file's calls bind to the real definition by
   name. (A placeholder constructor's stub body in one file no longer stands in for the real one.)
 
-Copies that differ with no copy Codex places, and duplicate data, are fixed in Codex. The list is regenerated after
+Copies that differ with no copy Codex places (Codex's emit helpers, which nothing calls; D2Hell's two classes under
+one placeholder name; Fog's `ERRORMANAGER_VisitModule` copies, each compiled for its file) are **local**: every copy
+but one becomes local to its object (`local SOURCE SYMBOL`), so each file keeps calling its own, as it was compiled
+to. Duplicate data is fixed in Codex. `--merge` keeps the lines other tools write (static_export's). The list is regenerated after
 each sync from a link without it, like the aliases. Needs Python 3 at build time (CMake warns if it isn't found).
 
 Measured on Codex lane14/dup-2 (Codex's own duplicate-data fixes, on abi-1..3, addr-1, dup-1), with the alias check
