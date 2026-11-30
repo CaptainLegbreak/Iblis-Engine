@@ -13,6 +13,7 @@ declarations, data layout: Codex lanes 1, 11, 12 and 13). The engine's game sour
 re-synced the way item 0 did it; lane 14 doesn't hand-edit game code here. It finds out what a modern compiler
 needs and posts the source fixes for the Codex lanes to make, and it builds the engine-only pieces.
 
+- Mon Nov 30 07:10 PST 2026: Codex lane14/data-1 ready (unsourced strings as literals; linkdebt unsourced_data 206 → 163). PR #63 list merged: defined twice 203 → 4. Next: no_address (82) and renamed_definition (44).
 - ~~0. Bring Source/ up to Codex main~~ done (PR #1). Repeat it after Codex rounds when the board asks.
 
 **Now:**
