@@ -139,3 +139,39 @@
 ?sub_0060E690_Unlink@D2ChatStormLinkStrc@@QAEXXZ
 ?sub_0060E760_Unlink@D2ChatStormLinkStrc@@QAEXXZ
 ?toUpper@Unicode@@QBE?AU1@XZ
+# Copies that differ from the definition Iblis Codex places (build/units.json): dropped in these files.
+drop Source/D2Client/GAME/Game.cpp ??0sub_00417780@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??0sub_00417850@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??0sub_004178B0@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??0sub_00417940@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??0sub_00417990@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??0sub_00418760@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??0sub_00418770@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??0sub_00418A40@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??0sub_00418DE0@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??0sub_00418DF0@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??0sub_00418E00@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??0sub_00418E50@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??0sub_00418FF0@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??0sub_00419060@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??0sub_00426CA0@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??0sub_00426D70@@QAE@XZ
+drop Source/D2CMP/SRC/CelCmp.cpp ??1D2CommonMappingEntryNodeStrc@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??1D2CommonMappingEntryNodeStrc@@QAE@XZ
+drop Source/Storm/SOURCE/SFILE.CPP ??1D2CommonMappingEntryNodeStrc@@QAE@XZ
+drop Source/D2CMP/SRC/CelCmp.cpp ??1D2CommonStormSlotListAStrc@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??1D2CommonStormSlotListAStrc@@QAE@XZ
+drop Source/Storm/SOURCE/SFILE.CPP ??1D2CommonStormSlotListAStrc@@QAE@XZ
+drop Source/D2CMP/SRC/CelCmp.cpp ??1D2CommonStormSlotListBStrc@@QAE@XZ
+drop Source/D2Client/GAME/Game.cpp ??1D2CommonStormSlotListBStrc@@QAE@XZ
+drop Source/Storm/SOURCE/SFILE.CPP ??1D2CommonStormSlotListBStrc@@QAE@XZ
+drop Source/D2Game/Unknown_005947E0.cpp ?ACT1Q5_ActiveFilterCallback@@YI_NPAUD2QuestDataStrc@@HPAUD2UnitStrc@@PAUD2BitBufferStrc@@1@Z
+drop Source/Fog/Unknown_00404AB0.cpp ?ERRORMANAGER_EnumModulesPsapi@@YG_NPAX@Z
+drop Source/D2Common/ITEMS/Items.cpp ?INVENTORY_RemoveItem@@YIHPAUD2UnitStrc@@@Z
+drop Source/D2Client/Unknown_004BC500.cpp ?SEED_RollRandomNumber@@YI_KPATD2SeedStrc@@@Z
+drop Source/D2Client/GAME/Game.cpp ?SFileGetLocale@@YGGXZ
+drop Source/D2Common/DRLG/Preset.cpp ?SKILLDESC_ValidateMonsterId@@YIHH@Z
+drop Source/D2Common/DRLG/RoomTile.cpp ?SKILLDESC_ValidateMonsterId@@YIHH@Z
+drop Source/D2Client/Unknown_0045FB80.cpp ?SKILLTREE_DrawTabHint@@YAXXZ
+drop Source/D2Client/Unknown_0045FB80.cpp ?SKILLTREE_OnLButtonDown@@YGXPAUSMSGHANDLER_PARAMS@@@Z
+drop Source/D2Client/UI/chat.cpp ?isWhitespace@Unicode@@QBEHXZ

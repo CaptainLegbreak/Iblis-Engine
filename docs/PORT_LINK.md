@@ -52,16 +52,26 @@ crash risk, for Codex lane 12): **77**, by kind: calling convention 43, return e
 ## Copies of one function (tools/comdat_any.py)
 
 Iblis Codex keeps some functions in more than one file: a copy compiled next to its call sites so their code comes
-out as 1.14d's did. Codex's byte-exact build places only the original; an ordinary link sees two definitions of one
-name (LNK2005). `tools/dup_report.py` compares the engine-compiled code of every copy (llvm-objdump, jump targets and
-object-local labels taken out, relocations compared by the symbol they name). Where all copies are identical they
-are one function, as in 1.14d: `cmake/comdat_any.txt` lists them, and before each library (and the program) is
-archived or linked, `tools/comdat_any.py` marks their COMDAT sections select-any so the linker keeps one. Copies
-that differ are fixed in Codex (one definition; the other files declare it). The list is regenerated after each sync
-from a link without it, like the aliases. Needs Python 3 at build time (CMake warns if it isn't found).
+out as 1.14d's did. Codex's byte-exact build places only the one at the function's address; an ordinary link sees
+two definitions of one name (LNK2005). `tools/dup_report.py` compares the engine-compiled code of every copy
+(llvm-objdump, jump targets and object-local labels taken out, relocations compared by the symbol they name) and
+writes `cmake/comdat_any.txt`; before each library (and the program) is archived or linked, `tools/comdat_any.py`
+applies it:
 
-Measured on Codex lane14/addr-1 (on abi-3): 195 symbols defined more than once, by code: 139 with identical copies
-(folded), 44 with copies that differ, 12 data. **Defined twice 203 → 64**; unresolved 299.
+- **identical copies** are one function, as in 1.14d: their COMDAT sections are marked select-any, and the linker
+  keeps one;
+- **copies that differ** from the one Codex places (Codex's `build/units.json` names the unit that verifies each
+  function) are dropped in the other files: the copy's symbol becomes local, and a new external reference of the
+  same name takes over every relocation that pointed at it, so the file's calls bind to the real definition by
+  name. (A placeholder constructor's stub body in one file no longer stands in for the real one.)
+
+Copies that differ with no copy Codex places, and duplicate data, are fixed in Codex. The list is regenerated after
+each sync from a link without it, like the aliases. Needs Python 3 at build time (CMake warns if it isn't found).
+
+Measured on Codex lane14/addr-1 (on abi-3), with the alias check of PR #62: 193 symbols defined more than once by
+code: 139 with identical copies (folded), 42 with copies that differ (28 of them with the definition Codex places:
+36 copies dropped), 12 data. **Defined twice 203 → 36**; unresolved 299 (unchanged by the drops: every dropped
+copy's references found the definition).
 
 ## Totals
 
