@@ -36,7 +36,7 @@ RETARGET = os.path.join(ENGINE, "cmake", "link_retarget.txt")     # read by tool
 ALIASED = ("type_disagreement", "different_identifier", "placeholder")
 
 
-EMIT = re.compile(r"^sub_[A-Z]\d+_Emit")
+EMIT = re.compile(r"^sub_(?:[A-Z]\d+|[0-9A-F]{8})_Emit")
 MAPLINE = re.compile(r"^\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s+(f\s+)?(?:i\s+)?(\S+)\s*$")
 
 
@@ -70,10 +70,12 @@ def map_names(path, every=False):
         return out
     for line in open(path, errors="replace"):
         m = MAPLINE.match(line)
-        if m and (every or (line.lstrip().startswith(("0002:", "0003:")) and not m.group(3))):
+        if m and int(m.group(2), 16) and (every or (line.lstrip().startswith(("0002:", "0003:")) and not m.group(3))):
             out[int(m.group(2), 16)].append(m.group(1))
     return out
 
+
+DATA_START = 0x006CC000                          # 1.14d's .rdata and the sections after it hold data
 
 CONTRIB = re.compile(r"^\s*000[23]:[0-9a-f]{8} ([0-9a-f]{8})H \.(bss|data|rdata)\$d2([0-9A-F]{8})\s")
 
@@ -95,7 +97,7 @@ def library_names(path):
     """{VA: name} of the C runtime routines and import thunks in Codex's link map (out/link/linked.map): the name
     the library itself gives the function at that address (not one of Codex's own names for it). The names are
     Microsoft's (the 2005 C runtime, the Windows import libraries)."""
-    out = {}; data = {}
+    out = {}; data = {}; funcs = {}
     if not path or not os.path.exists(path):
         return out
     for line in open(path, errors="replace"):
@@ -107,7 +109,7 @@ def library_names(path):
         if not lib or name.startswith(("_sub_", "@sub_")) or LR.PLACEHOLDER.search(name.lstrip("_@?")):
             continue
         if func and not name.startswith("?"):
-            out.setdefault(va, name)
+            funcs.setdefault(va, []).append(name)
         elif not func:
             # data: a string literal's or a vftable's own symbol (named by its content, so any object holding the
             # same literal defines it) before a library-internal name
@@ -115,8 +117,10 @@ def library_names(path):
             rank = 0 if name.startswith("??_7") else 1 if name.startswith("??_C@") else 2
             if va not in data or rank < data[va][0]:
                 data[va] = (rank, name)
+    for va, names in funcs.items():
+        out[va] = names                          # a thunk's import name next to Codex's own C name for it
     for va, (_, name) in data.items():
-        out.setdefault(va, name)
+        out.setdefault(va, [name])
     return out
 
 
@@ -139,6 +143,10 @@ def main():
     cstarts = [c[0] for c in contrib]
     names_at = map_names(mapfile)
     all_names_at = map_names(mapfile, every=True)
+    map_addr = {}
+    for a, ns in all_names_at.items():
+        for n in ns:
+            map_addr.setdefault(n, a)
     engine_defined = set().union(*defined_ids.values()) if defined_ids else set()
     import bisect
     storage = {}                                 # block start -> size, for the blocks a reference needs
@@ -149,10 +157,31 @@ def main():
     why = collections.Counter()
     for it in items:
         va = int(it["address"], 16) if it.get("address") else None
-        if it["category"] in ("unsourced_data", "no_address", "runtime_library") and va in libnames and \
-                libnames[va] != it["symbol"]:
+        if va is None:
+            # Codex's placeholder names carry their address (sub_<VA>_..., g..._<VA>)
+            m = re.match(r"^(?:sub_([0-9A-F]{8})\b|\w*_([0-9A-F]{8})$)", LR.bare(it["identifier"]).lstrip("_"))
+            if m and int(m.group(1) or m.group(2), 16) >= 0x00401000:
+                va = int(m.group(1) or m.group(2), 16)
+                it["address"] = "0x%08X" % va
+                it["category"] = "unsourced_data" if va >= DATA_START else "placeholder"
+                why["address_from_name"] += 1
+        if va is None and it["symbol"] in map_addr:
+            # no declaration with an address, but Codex's link placed this very name: its address from the map
+            va = map_addr[it["symbol"]]
+            it["address"] = "0x%08X" % va
+            it["category"] = "unsourced_data" if va >= DATA_START else "placeholder"
+            why["address_from_map"] += 1
+        # a reference only Codex's emit helpers make (functions that exist so a 2005-compiled file keeps a static
+        # 1.14d had; no game code calls them): bound to a trap
+        refs = referrers.get(it["symbol"])
+        if refs and all(EMIT.match(LR.ident(f) or "") for f in refs) and "@@3" not in it["symbol"] and \
+                not it["symbol"].startswith("_g"):
+            unreachable.append(it["symbol"])
+            continue
+        lib = [n for n in libnames.get(va, ()) if n != it["symbol"]]
+        if it["category"] in ("unsourced_data", "no_address", "runtime_library") and lib:
             # a C runtime routine or an import thunk the source names by its address: bound to the library's own
-            runtime[it["symbol"]] = (libnames[va], it)
+            runtime[it["symbol"]] = (lib[-1], it)
             continue
         if it["category"] == "unsourced_data" and va is not None:
             # Codex's map names the global at that address; where the engine defines one of those names (another
@@ -200,19 +229,17 @@ def main():
                 why["by_map_name"] += 1
                 continue
         if it["category"] not in ALIASED:
-            # a reference only Codex's emit helpers make (functions that exist so a 2005-compiled file keeps a static
-            # 1.14d had; no game code calls them, and their sinks have no address): bound to a trap
-            refs = referrers.get(it["symbol"])
-            if it["category"] == "no_address" and refs and all(EMIT.match(LR.ident(f) or "") for f in refs) and \
-                    "@@3" not in it["symbol"]:
-                unreachable.append(it["symbol"])
-                continue
             why[it["category"]] += 1
             continue
         d = it.get("definition") or ""
         syms = defined_ids.get(d) or defined_ids.get(LR.bare(d)) or set()
         if len(syms) != 1 and va is not None:
             syms = {n for n in all_names_at.get(va, ()) if n in engine_defined and n != it["symbol"]}
+            if not syms:
+                # a compiler-generated helper (vector constructor iterator ??_H, ...): the engine compiler's own,
+                # whose decoration differs only in the count's type (int vs size_t)
+                kinds = {n[:5] for n in all_names_at.get(va, ()) if re.match(r"^\?\?_[HILM]@", n)}
+                syms = {n for n in engine_defined if n[:5] in kinds}
             if len(syms) == 1:
                 why["by_map_name"] += 1
         if len(syms) != 1:
@@ -282,7 +309,12 @@ def main():
     for ref, (lname, it) in sorted(runtime.items()):
         rline = LR.SOURCE.lines.get(it["unit"], {}).get(it["identifier"]) or \
             LR.SOURCE.lines.get(it["unit"], {}).get(LR.bare(it["identifier"]))
-        bad = abi.compatible(abi.sig_of(ref, rline), abi.sig_of(lname, rline))
+        rsig = abi.sig_of(ref, rline)
+        dsig = abi.sig_of(lname, rline)
+        bad = abi.compatible(rsig, dsig)
+        if bad.startswith("argument bytes unknown") and "@" not in lname and rsig is not None and \
+                getattr(rsig, "conv", None) == "__cdecl":
+            bad = ""                              # a cdecl C routine: the caller pops what it pushed
         if bad:
             refused.append(dict(reference=ref, definition=lname, address=it.get("address"), unit=it["unit"],
                                 reason=bad, category="runtime"))

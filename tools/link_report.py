@@ -131,6 +131,7 @@ def object_paths(build):
 HEADER = re.compile(r'^[ \t]*#[ \t]*include[ \t]+"([^"\n]+)"', re.M)
 DECL_FN = re.compile(r"([A-Za-z_~][\w:~]*)\s*\(")
 DECL_DATA = re.compile(r"([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*(?:=|;|\{)")
+DECL_FPTR = re.compile(r"\(\s*(?:__\w+\s*)?\*\s*(?:const\s+)?([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*\)\s*\(")
 CONV = {"__cdecl", "__stdcall", "__fastcall", "__thiscall", "extern", "static", "const", "struct", "unsigned",
         "signed", "int", "char", "void", "short", "long", "float", "double", "bool", "class", "union", "enum",
         "operator", "sizeof", "return", "if", "while", "for", "switch", "__declspec", "dllimport", "inline"}
@@ -139,6 +140,9 @@ CONV = {"__cdecl", "__stdcall", "__fastcall", "__thiscall", "extern", "static", 
 def marked_names(line):
     """The identifiers a line with an address marker declares."""
     code = line.split("//")[0]
+    m = DECL_FPTR.search(code)
+    if m and "(" not in code[:m.start()]:
+        return [m.group(1)]                        # a function pointer (or an array of them): data
     names = []
     for m in DECL_FN.finditer(code):
         n = m.group(1)
