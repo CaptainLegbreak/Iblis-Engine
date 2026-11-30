@@ -51,7 +51,8 @@ namespace replay
     X(SBigShl, 0x00423A80, void(__stdcall*)(void*, void*, unsigned int))                                      \
     X(SBigMod, 0x00424ED0, void(__stdcall*)(void*, void*, void*))                                             \
     X(SBigDiv, 0x00424E70, void(__stdcall*)(void*, void*, void*))                                             \
-    X(SBigFromBinary, 0x00423850, void(__stdcall*)(void*, const void*, unsigned int))
+    X(SBigFromBinary, 0x00423850, void(__stdcall*)(void*, const void*, unsigned int))                         \
+    X(FOG_GetSystemInfo, 0x00407360, int*(__cdecl*)())
 
 // The game's globals the cases read: their 1.14d addresses, for both runners.
 #define REPLAY_GLOBALS(X) X(sgtDataTables, 0x0096BC30, D2DataTablesStrc)

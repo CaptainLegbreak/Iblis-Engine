@@ -50,6 +50,9 @@ void __stdcall SBigMod(D2StormBigStrc* pResult, D2StormBigStrc* pA, D2StormBigSt
 void __stdcall SBigDiv(D2StormBigStrc* pResult, D2StormBigStrc* pA, D2StormBigStrc* pB);
 void __stdcall SBigFromBinary(D2StormBigStrc* pBig, const void* pData, unsigned int nSize);
 
+struct D2FogSystemInfoStrc;
+D2FogSystemInfoStrc* __cdecl FOG_GetSystemInfo();
+
 bool replay::Bind(Functions* f, int, char**)
 {
 #define REPLAY_BIND(name, va, type) f->name = (Type<type>)&::name;

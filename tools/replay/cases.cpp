@@ -247,6 +247,19 @@ void CaseTables(const replay::Functions& f)
     }
 }
 
+// Level 2: Fog's system information as the game's start leaves it (the record SKILLS_InitGfxCaches reads when a
+// game starts: captured, OS kind, and whether the memory it found passes the game's minimum). Not the machine's
+// numbers, which differ from one computer to another.
+void CaseSysInfo(const replay::Functions& f)
+{
+    if (!Level2(f))
+        return;
+    const int* p = f.FOG_GetSystemInfo();
+    printf("sysinfo record %s\n", p ? "present" : "null");
+    if (p)
+        printf("sysinfo captured %d memory %s\n", p[0], (unsigned int)p[3] >= 0x167D000 ? "enough" : "too little");
+}
+
 // Level 3: map generation. For each difficulty, act and seed: the act allocated as the server allocates it
 // (DUNGEON_AllocAct, no client, no automap), every level of the act initialised (DRLG_GetLevel, DRLG_InitLevel), and
 // per level its type, position and size and each room's seed, position, size, type, flags and status, in the
@@ -371,7 +384,7 @@ struct Case
 };
 
 const Case kCases[] = {{"rng", CaseRng, 0}, {"bitbuf", CaseBitBuffer, 0}, {"startup", CaseStartup, 1},
-                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"eax", CaseEax, 1}};
+                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"sysinfo", CaseSysInfo, 1}, {"eax", CaseEax, 1}};
 
 replay::Functions gFunctions;
 const Case* gpCase;
