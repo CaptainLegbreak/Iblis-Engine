@@ -649,6 +649,112 @@ void CaseVideo(const replay::Functions& f)
         }
 }
 
+// Level 4: a save round trip. For each class: a new player placed at the Blood Moor's entrance fights a zombie for
+// 160 ticks (left skill every 8), then is saved (save 1); a second game loads save 1 as a joining player's save is
+// loaded (PLRSAVE_ReadSaveData) and saves it again (save 2). Both saves' bytes, clock zeroed and checksum
+// recomputed; save 2 equal to save 1 is 1.14d's own round trip, the oracle's save 1 equal to the engine's means a
+// save either writes the other reads the same.
+static unsigned int WriteSave(const replay::Functions& f, D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned char* aData,
+                              unsigned int nMax)
+{
+    memset(aData, 0, nMax);
+    unsigned int nSize = 0;
+    f.PLRSAVE2_CreateSaveFile(pGame, pPlayer, aData, &nSize, nMax, 0, 0);
+    if (nSize >= 0x34 && nSize <= nMax)
+    {
+        memset(aData + 0x30, 0, 4);
+        memset(aData + 0x0C, 0, 4);
+        const unsigned int nChecksum = (unsigned int)f.FOG_ComputeChecksum(aData, (int)nSize);
+        memcpy(aData + 0x0C, &nChecksum, 4);
+    }
+    return nSize;
+}
+
+static void PrintSave(const char* szWhat, const unsigned char* aData, unsigned int nSize, unsigned int nMax)
+{
+    printf("%s size %u\n", szWhat, nSize);
+    for (unsigned int i = 0; i < nSize && i < nMax; i += 32)
+    {
+        printf("%s %04X", szWhat, i);
+        for (unsigned int k = i; k < i + 32 && k < nSize; ++k)
+            printf(" %02X", aData[k]);
+        printf("\n");
+    }
+}
+
+void CaseRoundTrip(const replay::Functions& f)
+{
+    if (!Level2(f))
+        return;
+    f.DATATBLS_LoadAllTxts(0, 1, 0);
+    static unsigned char aSave1[0x2000], aSave2[0x2000];
+    int nClientId = 300;
+    for (int nClass = 0; nClass < 7; ++nClass)
+    {
+        D2GameStrc* pGame = Level4Game(f, 0, 0x2468ACE0u + nClass, 4);
+        if (!pGame || !pGame->pAct[0])
+            continue;
+        int nX = 0, nY = 0;
+        D2ActiveRoomStrc* pRoom = f.DUNGEON_FindActSpawnLocationEx(pGame->pAct[0], 2, 0, &nX, &nY, 2);
+        D2ClientStrc* pClient = f.ClientAddToGame(pGame, ++nClientId, (unsigned char)nClass, "Replay", "", 0, 0, 0, 0);
+        D2UnitStrc* pPlayer = 0;
+        if (pClient && pRoom)
+            f.D2GAME_SAVE_GetUnitDataFromFile(pGame, pClient, "Replay", 0, &pPlayer, 0, 0, 0);
+        if (pPlayer)
+            f.CLIENTS_SpawnPlayer(pClient, pPlayer, pGame, pRoom, nX, nY);
+        printf("trip class %d player %s\n", nClass, pPlayer ? "placed" : "none");
+        if (!pPlayer)
+        {
+            f.SrvFreeGame(gnLevel4Guid, pGame);
+            continue;
+        }
+        const int nPlayerGUID = (int)pPlayer->dwUnitId;
+        D2UnitStrc* pMonster = f.D2GAME_SpawnMonster(pGame, pRoom, nX + 5, nY, 2, 1, 4, 0);
+        const int nMonsterGUID = pMonster ? (int)pMonster->dwUnitId : -1;
+        for (int t = 0; t < 160; ++t)
+        {
+            D2UnitStrc* pMe = f.SUNIT_GetServerUnit(pGame, 0, nPlayerGUID);
+            if (!pMe)
+                break;
+            if (t % 8 == 0 && nMonsterGUID >= 0 && f.SUNIT_GetServerUnit(pGame, 1, nMonsterGUID))
+            {
+                unsigned char aPacket[9] = {6, 1, 0, 0, 0};
+                memcpy(aPacket + 5, &nMonsterGUID, 4);
+                f.D2GAME_PACKETCALLBACK_Rcv0x06_LeftSkillOnUnit(pGame, pMe, aPacket, 9);
+            }
+            f.GAME_UpdateProgress(pGame);
+        }
+        pPlayer = f.SUNIT_GetServerUnit(pGame, 0, nPlayerGUID);
+        const unsigned int nSize1 = pPlayer ? WriteSave(f, pGame, pPlayer, aSave1, sizeof(aSave1)) : 0;
+        PrintSave("trip save1", aSave1, nSize1, sizeof(aSave1));
+        f.SrvFreeGame(gnLevel4Guid, pGame);
+        fflush(stdout);
+        if (!nSize1)
+            continue;
+
+        pGame = Level4Game(f, 0, 0x13579BDFu + nClass, 4);
+        if (!pGame)
+            continue;
+        pClient = f.ClientAddToGame(pGame, ++nClientId, (unsigned char)nClass, "Replay", "", 0, 0, 0, 0);
+        if (pClient)
+            f.CLIENTS_SetPlayerUnitAlive(pClient);    // as ClientAddPlayerToGame does before it loads the save
+        D2UnitStrc* pLoaded = 0;
+        static unsigned char aLoad[0x2000];
+        memcpy(aLoad, aSave1, nSize1);
+        const int nError = pClient ? f.PLRSAVE_ReadSaveData(pGame, pClient, aLoad, nSize1, &pLoaded, 0, 0, 0) : -1;
+        printf("trip load error %d player %s level %d xp %d\n", nError, pLoaded ? "loaded" : "none",
+               pLoaded ? f.STATLIST_UnitGetStatValue(pLoaded, 12, 0) : 0, pLoaded ? f.STATLIST_UnitGetStatValue(pLoaded, 13, 0) : 0);
+        if (pLoaded)
+        {
+            const unsigned int nSize2 = WriteSave(f, pGame, pLoaded, aSave2, sizeof(aSave2));
+            PrintSave("trip save2", aSave2, nSize2, sizeof(aSave2));
+            printf("trip same %d\n", nSize2 == nSize1 && !memcmp(aSave1, aSave2, nSize1));
+        }
+        f.SrvFreeGame(gnLevel4Guid, pGame);
+        fflush(stdout);
+    }
+}
+
 // Level 3: map generation. For each difficulty, act and seed: the act allocated as the server allocates it
 // (DUNGEON_AllocAct, no client, no automap), every level of the act initialised (DRLG_GetLevel, DRLG_InitLevel), and
 // per level its type, position and size and each room's seed, position, size, type, flags and status, in the
@@ -773,7 +879,7 @@ struct Case
 };
 
 const Case kCases[] = {{"rng", CaseRng, 0}, {"bitbuf", CaseBitBuffer, 0}, {"startup", CaseStartup, 1},
-                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"sysinfo", CaseSysInfo, 1}, {"drops", CaseDrops, 1}, {"save", CaseSave, 1}, {"movement", CaseMovement, 1}, {"combat", CaseCombat, 1}, {"video", CaseVideo, 1}, {"skills", CaseSkills, 1}, {"eax", CaseEax, 1}};
+                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"sysinfo", CaseSysInfo, 1}, {"drops", CaseDrops, 1}, {"save", CaseSave, 1}, {"movement", CaseMovement, 1}, {"combat", CaseCombat, 1}, {"video", CaseVideo, 1}, {"skills", CaseSkills, 1}, {"roundtrip", CaseRoundTrip, 1}, {"eax", CaseEax, 1}};
 
 replay::Functions gFunctions;
 const Case* gpCase;
