@@ -97,12 +97,14 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 
 ## Ready
 
-- 2026-11-29 15:22 PT: **PR #59, 6b sync to Codex 8413b4d (#555).** 509/509 compile, 32 warnings; 440 unresolved, **204 defined twice (207)**, 1,275 aliases, 77 interface refusals (unchanged). #58 merged.
+- 2026-11-30 01:31 PT: **PR #60, sync to Codex ce6a7ea (#561; #556-#561).** 507/507 compile, **29 warnings (32)**; **398 unresolved (440), 203 defined twice (204)**, 1,197 aliases, 77 interface refusals (77; WINMAIN.CPP's DATATBLS_LoadAllTxts now DataTablesInitAll, still 8 vs 12 argument bytes). #59 merged.
+- 2026-11-30 01:31 PT: **PR #61, docs/PORT_PLATFORM.md** (design only): 64-bit (pointer-width structs, pointers in ints, packet/save/table layouts), the platform layer behind 1.14d's own seams (renderer interface, D2Win messages, D2Sound, Storm files, Bink/Smacker names, Fog sockets, registry → config), deterministic maths (the six gameplay float files; explicit precision in Codex, no FMA, own transcendentals, every replay on every build).
 ## Claimed
 
 - 2026-11-28 13:17 PT: R2 (replay cases): level 2 setup (archives, data tables) in the oracle first, then drlg.
 
 ## Findings
+- 2026-11-30 01:31 PT, after the sync to Codex #561 (PR #60): **posted on Codex `lanes/from-lane14.md` (coord ca4a5a0e4)**: all 77 calling-interface refusals, each with address, calling files, both prototypes and the disagreement (lane 12), most-referenced first; the unresolved and duplicate symbols by the lane that can fix them (11: unsourced_data 128, placeholder 39, interior 6; 12: local_copy 186, renamed_definition 44, type_disagreement 59, different_identifier 16, duplicate_data 17); the 107 no-address declarations by file (lane 12).
 
 - 2026-11-28 17:11 PT: **For Codex lane 12 (please copy to lanes/from-lane14.md):** of your void-callee list, one fix matters for 1:1 play: `WINDOW_PlayCutscene` (D2Gfx SRC/Window.cpp, 0x004F5D60) should return the driver's result (`return gpGraphicsInterface->pfPlayCutscene();`; the original's tail `jmp` suggests it builds byte-identical). Every other value on the list is discarded by all its callers (details in Iblis-Engine docs/RUNTIME.md). Also from the #517 sync: `TEXTURE_CelDraw` declared int in Cursor.cpp and `MAINMENUS_SetGatewayFlag` declared __fastcall in Unknown_004370B0.cpp.
 - 2026-11-28 13:37 PT: **R3, what stands between the link and zero** (on #515, with the 2,675 aliases): 819 unresolved and 396 defined twice. By kind, symbols (references), and whose they are:
@@ -460,3 +462,4 @@ needs and posts the source fixes for the Codex lanes to make, and it builds the 
 - 2026-11-29 14:45 PT: #554 sync up as PR #58. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
 - 2026-11-29 15:22 PT: #555 sync up as PR #59. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
 - 2026-11-29 15:54 PT: no Codex merge since #555; PR #59 open for review. R2 waits on d2exp.mpq; R3 duplicate-copies proposal still unanswered.
+- 2026-11-30 01:31 PT: new brief from the user (loop steps 1-6). #561 synced (PR #60), findings posted to Codex coord, PORT_PLATFORM.md up (PR #61). Next: link-to-zero triage (what only an engine alias or shim can fix), replay cases (drops, combat, AI, packets, save) as far as they go without d2exp.mpq. R2 drlg still waits on the user's d2exp.mpq.
