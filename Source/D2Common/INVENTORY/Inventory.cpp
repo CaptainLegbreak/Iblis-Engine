@@ -101,10 +101,6 @@ struct D2BeltsTxt;
 
 extern D2DataTablesStrc* sgptDataTables; // 0x00744304
 
-int __fastcall CLIENTS_GetUnitX(D2UnitStrc* pUnit); // 0x0045ADF0
-
-int __fastcall CLIENTS_GetUnitY(D2UnitStrc* pUnit); // 0x0045AE20
-
 void __stdcall ITEMS_GetDimensions(D2UnitStrc* pItem, unsigned char* pWidth, unsigned char* pHeight, const char* szSource, int nLine); // 0x006286C0
 
 void __stdcall ITEMS_SetOwnerId(D2UnitStrc* pItem, int nCell); // 0x00629ED0
@@ -2542,7 +2538,7 @@ void __stdcall INVENTORY_FreeTradeInventory(D2InventoryStrc* pInventory)
         for (D2InventoryNodeStrc* pNode = pInventory->pFirstNode; pNode; pNode = pNextNode)
         {
             pNextNode = pNode->pNext;
-            FOG_FreeServerMemory(pInventory->pMemPool, pNode, gszInventorySourceFile, 3259, 0);
+            FOG_FreePool(pInventory->pMemPool, pNode, gszInventorySourceFile, 3259, 0);
         }
 
         pInventory->pFirstNode = 0;
@@ -3188,7 +3184,7 @@ int __stdcall INVENTORY_FreeCorpse(D2InventoryStrc* pInventory, unsigned int nUn
         --pInventory->nCorpseCount;
     }
 
-    FOG_FreeServerMemory(pInventory->pMemPool, pCorpse, gszInventorySourceFile, 4148, 0);
+    FOG_FreePool(pInventory->pMemPool, pCorpse, gszInventorySourceFile, 4148, 0);
     return 1;
 }
 
@@ -3217,7 +3213,7 @@ void __stdcall INVENTORY_FreeAllCorpses(D2InventoryStrc* pInventory)
         for (D2CorpseStrc* pCorpse = pInventory->pFirstCorpse; pCorpse; pCorpse = pNextCorpse)
         {
             pNextCorpse = pCorpse->pNextCorpse;
-            FOG_FreeServerMemory(pInventory->pMemPool, pCorpse, gszInventorySourceFile, 4209, 0);
+            FOG_FreePool(pInventory->pMemPool, pCorpse, gszInventorySourceFile, 4209, 0);
         }
 
         pInventory->pFirstCorpse = 0;
@@ -3523,16 +3519,11 @@ void __stdcall sub_0063DB80_Nop(int nUnused1, int nUnused2)
 }
 
 // 0x0063DB90
-static int __stdcall INVENTORY_SelectValue(int a, int b)
+static inline int __stdcall INVENTORY_SelectValue(D2UnitStrc* pEquipped, D2UnitStrc* pItem)
 {
-    if (b)
-        return a ? 5 : 1;
-    return a ? 3 : 0;
-}
-
-int __stdcall sub_K15_Emit5(int* p, int n)
-{
-    return INVENTORY_SelectValue(p[0], n) + INVENTORY_SelectValue(p[n], p[3]);
+    if (pItem)
+        return pEquipped ? 5 : 1;
+    return pEquipped ? 3 : 0;
 }
 
 // 0x0063DBC0
@@ -3882,12 +3873,7 @@ int __stdcall INVENTORY_CanEquipItemAtBodyLoc(D2UnitStrc* pUnit, int nBodyLoc, D
 
     default:
     {
-        D2UnitStrc* pEquipped = INVENTORY_GetItemFromBodyLoc(pInventory, nBodyLoc);
-        if (pItem)
-        {
-            return pEquipped ? 5 : 1;
-        }
-        return pEquipped ? 3 : 0;
+        return INVENTORY_SelectValue(INVENTORY_GetItemFromBodyLoc(pInventory, nBodyLoc), pItem);
     }
     }
 }

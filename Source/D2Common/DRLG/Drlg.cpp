@@ -341,6 +341,12 @@ static inline int SizeDifference(D2UnitStrc* a,D2UnitStrc* b)
  return value<0 ? -value:value;
 }
 
+// 0x00641500
+int __cdecl DATATBLS_GetShrinesTxtRecordCount()
+{
+    return gnShrinesTxtRecordCount;
+}
+
 // 0x00641510
 void __fastcall DATATBLS_UnloadShrinesTxt()
 {
@@ -1509,7 +1515,7 @@ int __stdcall DRLG_FreeInactiveVisRoomTiles(D2DrlgLevelStrc* pLevel)
                         DRLGROOM_FreeRoomTiles(pMemPool, pRoom);
                         if (pRoom->ppRoomsNear)
                         {
-                            FOG_FreeServerMemory(pMemPool, pRoom->ppRoomsNear, ".\\DRLG\\Drlg.cpp", 367, 0);
+                            FOG_FreePool(pMemPool, pRoom->ppRoomsNear, ".\\DRLG\\Drlg.cpp", 367, 0);
                             pRoom->ppRoomsNear = 0;
                             pRoom->nRoomsNear = 0;
                         }

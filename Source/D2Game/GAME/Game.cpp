@@ -83,8 +83,6 @@ struct D2StormLinkStrc;
 struct D2StormListAStrc;
 
 
-struct D2StormListArrayStrc;
-
 struct D2StormHashTableStrc;
 
 
@@ -128,7 +126,7 @@ struct D2StormSlotArray00530600Strc;
 
 struct D2StormHashTable00530600Strc;
 
-extern int gdwGlobal_00882750; // 0x00882750
+extern int gpClhFileData; // 0x00882750
 
 int __stdcall SBigDel(void* pArg); // 0x00424E40
 
@@ -310,15 +308,7 @@ struct D2StormListAStrc
 };
 
 
-struct D2StormListArrayStrc
-{
-    unsigned int m_alloc;
-    unsigned int m_count;
-    D2StormListAStrc* m_data;
-    unsigned int m_chunk;
-
-    void sub_00450110_SetCount(unsigned int nCount);                                                        // 0x00450110
-};
+#include "D2StormListArray.h"
 
 struct D2StormHashTableStrc
 {

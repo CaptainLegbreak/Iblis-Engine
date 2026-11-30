@@ -70,10 +70,6 @@ struct D2ItemsTxt;
 
 struct D2SkillsTxt;
 
-struct D2AnimUnkStrc;
-
-struct D2ValueRecordStrc;
-
 struct D2MonStats2Txt;
 
 extern "C" const char gszEmptyAssertText; // 0x006CC837
@@ -123,24 +119,9 @@ void __fastcall SKILLS_SetUsedSkillInSkillList(D2SkillListStrc* pSkillList, D2Sk
 
 extern struct D2DataTablesStrc* sgptDataTables; // 0x00744304
 
-struct D2AnimUnkStrc
-{
-    int bCanUseVelocityModifierByPassiveSkill;
-    int bCanUseVelocityModifier;
-    int bCanUseSkillAttackRate;
-    int bCanUseAttackRate;
-    int bAllowAnimSpeed;
-};
-
 extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize); // 0x00681EF0
 
 extern const unsigned int gdwBitMasks[]; // 0x006CE268
-
-extern D2AnimUnkStrc gaPlayerModesAnimModulators[]; // 0x006E8A00
-
-extern D2AnimUnkStrc gaMonModesAnimModulators[]; // 0x006E8B90
-
-extern D2AnimUnkStrc gaMonModesAnimModulatorsExpansion[]; // 0x006E8CD0
 
 void* __fastcall FOG_AllocPool(D2PoolSystemStrc* pMemPool, int nSize, const char* szFile, int nLine, int n0); // 0x0040B430
 
@@ -149,15 +130,6 @@ extern void __stdcall STATLIST_FreeStatListEx(D2UnitStrc*); // 0x00626D10
 extern void __stdcall SKILLS_FreeSkillList(D2UnitStrc*); // 0x00643A60
 
 int __fastcall FOG_FreePool(D2PoolSystemStrc* pMemPool, void* pFree, const char* szFile, int nLine, int n0); // 0x0040B480
-
-struct D2ValueRecordStrc
-{
-    int nValues[5];
-};
-
-extern const D2ValueRecordStrc gTable_006E8B90[]; // 0x006E8B90
-
-extern const D2ValueRecordStrc gTable_006E8CD0[]; // 0x006E8CD0
 
 
 
@@ -282,11 +254,11 @@ struct D2AnimModeStatBasePercentageStrc
     int nStatId;
 };
 
-extern D2AnimModeModulatorStrc gaPlayerModesAnimModulators_006E8A00[]; // 0x006E8A00
+extern const D2AnimModeModulatorStrc gaPlayerModesAnimModulators[20]; // 0x006E8A00
 
-extern D2AnimModeModulatorStrc gaMonModesAnimModulators_006E8B90[]; // 0x006E8B90
+extern const D2AnimModeModulatorStrc gaMonModesAnimModulators[16]; // 0x006E8B90
 
-extern D2AnimModeModulatorStrc gaMonModesAnimModulatorsExpansion_006E8CD0[]; // 0x006E8CD0
+extern const D2AnimModeModulatorStrc gaMonModesAnimModulatorsExpansion[16]; // 0x006E8CD0
 
 extern const D2AnimModeStatBasePercentageStrc gaAnimModeStatBasePercentage[]; // 0x006E8E24
 
@@ -299,7 +271,7 @@ void __stdcall UNITS_MergeDualWieldWeaponStatLists(D2UnitStrc* pUnit, int bSet);
 
 unsigned int __stdcall SKILLS_GetShapeshiftedAttackRate(D2UnitStrc* pUnit); // 0x00646170
 
-void __stdcall STATLIST_SetStat(D2StatListStrc* pStatList, int nStatId, int nValue, int nLayer); // 0x00627150
+void __stdcall STATLIST_SetStatIfListIsValid(D2StatListStrc* pStatList, int nStatId, int nValue, int nLayer); // 0x00627150
 
 
 int __stdcall INVENTORY_GetEquippedShield(D2InventoryStrc* pInventory, D2UnitStrc** ppItem); // 0x0063C8F0
@@ -383,7 +355,7 @@ static inline unsigned int DATATBLS_CheckMonStatsFlag_Inl(D2MonStatsTxt* pMonSta
 
 #define MONSTATS2_SOFT 12
 
-struct D2GfxLightStrc;
+struct D2R01LightStrc;
 
 struct D2ShrinesTxt;
 
@@ -1298,11 +1270,11 @@ int __stdcall UNITS_GetInventoryRecordId(D2UnitStrc* hUnit, unsigned char nInvPa
 }
 
 // 0x00621150
-D2GfxLightStrc* __stdcall UNITS_ResetLightMap(D2UnitStrc* ptUnit)
+D2R01LightStrc* __stdcall UNITS_ResetLightMap(D2UnitStrc* ptUnit)
 {
     D2_ASSERT(ptUnit, 2669);
 
-    D2GfxLightStrc* pLight = ptUnit->pLight;
+    D2R01LightStrc* pLight = ptUnit->pLight;
     ptUnit->pLight = 0;
 
     return pLight;
@@ -1474,17 +1446,11 @@ static int UNITS_GetBaseAnimSpeed(int nUnitType, int nClassId, int nAnimMode)
 }
 
 // 0x00621420
-static const D2ValueRecordStrc* __stdcall UNITS_GetMonModeAnimModulator(int nIndex, int nValue)
+static inline const D2AnimModeModulatorStrc* __stdcall UNITS_GetMonModeAnimModulator(int nAnimMode, int nClassId)
 {
-    if (nValue < 0x19A)
-        return &gTable_006E8B90[nIndex];
-    return &gTable_006E8CD0[nIndex];
-}
-
-// calling-convention shim (not game code)
-int __stdcall sub_K14_EmitGetRecordForValue(int nIndex, int nValue)
-{
-    return UNITS_GetMonModeAnimModulator(nIndex, nValue)->nValues[0] + UNITS_GetMonModeAnimModulator(nIndex + 1, nValue)->nValues[1];
+    if (nClassId < 0x19A)
+        return &gaMonModesAnimModulators[nAnimMode];
+    return &gaMonModesAnimModulatorsExpansion[nAnimMode];
 }
 
 // 0x00621450
@@ -1516,44 +1482,25 @@ static inline int UNITS_IsWalkOrRunMode(int nAnimMode)
     return 0;
 }
 
-static inline int UNITS_IsWalkOrRunMode_Inl(int nAnimMode)
-{
-    switch (nAnimMode)
-    {
-    case 2:
-    case 0xF:
-        return 1;
-    }
-
-    return 0;
-}
-
 // 0x006214A0
 static int __stdcall UNITS_CanAnimModeUseVelocityModifier(int nUnitType, int nAnimMode, D2UnitStrc* pUnit, int nClassId)
 {
-    D2AnimModeModulatorStrc* pAnimModeModulators;
+    const D2AnimModeModulatorStrc* pAnimModeModulators;
     switch (nUnitType)
     {
     case 0:
-        pAnimModeModulators = &gaPlayerModesAnimModulators_006E8A00[nAnimMode];
+        pAnimModeModulators = &gaPlayerModesAnimModulators[nAnimMode];
         break;
     case 1:
         if (D2MonStatsTxt* pMonStatsTxtRecord = DATATBLS_GetMonStatsTxtRecord_Inl(nClassId))
         {
             if (DATATBLS_CheckMonStatsFlag_Inl(pMonStatsTxtRecord))
             {
-                return UNITS_IsWalkOrRunMode_Inl(nAnimMode);
+                return UNITS_IsWalkOrRunMode(nAnimMode);
             }
         }
 
-        if (nClassId < 0x19A)
-        {
-            pAnimModeModulators = &gaMonModesAnimModulators_006E8B90[nAnimMode];
-        }
-        else
-        {
-            pAnimModeModulators = &gaMonModesAnimModulatorsExpansion_006E8CD0[nAnimMode];
-        }
+        pAnimModeModulators = UNITS_GetMonModeAnimModulator(nAnimMode, nClassId);
         break;
     default:
         D2_ASSERT(nUnitType == 0 || nUnitType == 1, 0xBD2);
@@ -1585,7 +1532,7 @@ static int __stdcall UNITS_CanAnimModeUseVelocityModifier(int nUnitType, int nAn
 // 0x00621580
 int __fastcall UNITS_CanAnimModeUseAttackRate(int nAnimMode, int nUnitType, D2UnitStrc* pUnit, int nClassId)
 {
-    D2AnimUnkStrc* pAnimModeModulators = 0;
+    const D2AnimModeModulatorStrc* pAnimModeModulators = 0;
     switch (nUnitType)
     {
     case UNIT_PLAYER:
@@ -1593,10 +1540,7 @@ int __fastcall UNITS_CanAnimModeUseAttackRate(int nAnimMode, int nUnitType, D2Un
         break;
 
     case UNIT_MONSTER:
-        if (nClassId < MONSTER_FIRST_EXPANSION)
-            pAnimModeModulators = &gaMonModesAnimModulators[nAnimMode];
-        else
-            pAnimModeModulators = &gaMonModesAnimModulatorsExpansion[nAnimMode];
+        pAnimModeModulators = UNITS_GetMonModeAnimModulator(nAnimMode, nClassId);
         break;
 
     default:
@@ -1633,20 +1577,10 @@ static int __stdcall UNITS_AnimModeAllowsAnimSpeed(int nUnitType, int nAnimMode,
     switch (nUnitType)
     {
     case 0:
-        return gaPlayerModesAnimModulators_006E8A00[nAnimMode].bAllowAnimSpeed;
+        return gaPlayerModesAnimModulators[nAnimMode].bAllowAnimSpeed;
     case 1:
     {
-        D2AnimModeModulatorStrc* pAnimModeModulators;
-        if (nClassId < 0x19A)
-        {
-            pAnimModeModulators = &gaMonModesAnimModulators_006E8B90[nAnimMode];
-        }
-        else
-        {
-            pAnimModeModulators = &gaMonModesAnimModulatorsExpansion_006E8CD0[nAnimMode];
-        }
-
-        return pAnimModeModulators->bAllowAnimSpeed;
+        return UNITS_GetMonModeAnimModulator(nAnimMode, nClassId)->bAllowAnimSpeed;
     }
     }
 
@@ -1668,15 +1602,6 @@ static inline int UNITS_IsAnimModeGetHit(int nUnitType, int nAnimMode)
         break;
     }
     return 0;
-}
-
-int __stdcall sub_M110_Emit_00621450(int nUnitType, int nAnimMode)
-{
-    if (UNITS_IsAnimModeKnockBack(nUnitType, nAnimMode))
-        return 7;
-    if (UNITS_IsAnimModeGetHit(nUnitType, nAnimMode))
-        return 9;
-    return UNITS_IsWalkOrRunMode(nAnimMode);
 }
 
 // 0x006216B0
@@ -1789,11 +1714,6 @@ void __stdcall UNITS_GetShiftedFrameMetrics(D2UnitStrc* ptUnit, int* pFrameNo, i
         *pFrameNo = ptUnit->nSeqCurrentFramePrecise >> 8;
         *pFrameCount = ptUnit->dwFrameCountPrecise >> 8;
     }
-}
-
-int __fastcall sub_M119_Emit_006216B0(int nMode, int nValue, int nOther)
-{
-    return UNITS_IsAnimModeBlock(nMode, nOther) + nValue;
 }
 
 // 0x00621870
@@ -2196,7 +2116,7 @@ void __stdcall UNITS_FreePlayerData(D2PoolSystemStrc* pMemPool, D2UnitStrc* ptUn
 
     sub_0066A260_PlayerDataFreeHook(ptUnit);
 
-    FOG_FreeServerMemory(pMemPool, ptUnit->pPlayerData, ".\\UNITS\\Units.cpp", 3958, 0);
+    FOG_FreePool(pMemPool, ptUnit->pPlayerData, ".\\UNITS\\Units.cpp", 3958, 0);
     ptUnit->pPlayerData = 0;
 }
 
@@ -3583,7 +3503,7 @@ void __stdcall UNITS_FreeStaticPath(D2UnitStrc* pUnit)
 {
     if (pUnit->pStaticPath)
     {
-        FOG_FreeServerMemory(pUnit->pMemoryPool, pUnit->pStaticPath, ".\\UNITS\\Units.cpp", 5419, 0);
+        FOG_FreePool(pUnit->pMemoryPool, pUnit->pStaticPath, ".\\UNITS\\Units.cpp", 5419, 0);
     }
 }
 
@@ -3710,48 +3630,6 @@ void __stdcall UNITS_StopSequence(D2UnitStrc* pUnit)
     }
 }
 
-static inline int UNITS_IsAnimModeBlockingCase_Inl(int nUnitType, int nAnimMode)
-{
-    switch (nUnitType)
-    {
-    case 0:
-        if (nAnimMode == 9) return 1;
-        break;
-    case 1:
-        if (nAnimMode == 6) return 1;
-        break;
-    }
-    return 0;
-}
-
-static inline int UNITS_IsAnimModeGetHitCase_Inl(int nUnitType, int nAnimMode)
-{
-    switch (nUnitType)
-    {
-    case 0:
-        if (nAnimMode == 4) return 1;
-        break;
-    case 1:
-        if (nAnimMode == 3) return 1;
-        break;
-    }
-    return 0;
-}
-
-static inline int UNITS_IsAnimModeKnockBackCase_Inl(int nUnitType, int nAnimMode)
-{
-    switch (nUnitType)
-    {
-    case 0:
-        if (nAnimMode == 0x13) return 1;
-        break;
-    case 1:
-        if (nAnimMode == 0xD) return 1;
-        break;
-    }
-    return 0;
-}
-
 // 0x00623F50
 void __stdcall UnitUpdateAnimRateAndVel(D2UnitStrc* pUnit, const char* szFile, int nLine)
 {
@@ -3790,7 +3668,7 @@ void __stdcall UnitUpdateAnimRateAndVel(D2UnitStrc* pUnit, const char* szFile, i
         return;
     }
 
-    if (UNITS_IsAnimModeBlockingCase_Inl(nUnitType, nAnimMode))
+    if (UNITS_IsAnimModeBlock(nUnitType, nAnimMode))
     {
         const int nFasterBlockRate = UNITS_GetAnimStatBasePercentage(pUnit, 3);
         int nBlockRateBonus = 0x32;
@@ -3804,14 +3682,14 @@ void __stdcall UnitUpdateAnimRateAndVel(D2UnitStrc* pUnit, const char* szFile, i
         return;
     }
 
-    if (UNITS_IsAnimModeGetHitCase_Inl(nUnitType, nAnimMode))
+    if (UNITS_IsAnimModeGetHit(nUnitType, nAnimMode))
     {
         const int nRate = UNITS_GetAnimStatBasePercentage(pUnit, 1) + 0x32;
         UNITS_SetAnimationSpeed_Inl(pUnit, nRate * pAnimData->dwAnimSpeed / 100);
         return;
     }
 
-    if (UNITS_IsAnimModeKnockBackCase_Inl(nUnitType, nAnimMode))
+    if (UNITS_IsAnimModeKnockBack(nUnitType, nAnimMode))
     {
         UNITS_SetAnimationSpeed_Inl(pUnit, UNITS_GetBaseAnimSpeed(nUnitType, nClassId, nAnimMode));
         PATH_SetVelocity(pUnit->pDynamicPath, 0x1000, ".\\UNITS\\Units.cpp", 0xCE9);
@@ -4128,48 +4006,47 @@ struct d2data_006E8E22_t
 #pragma pack(pop)
 
 extern "C" const struct d2data_006E8E22_t gData_006E8E22; // 0x006E8E22
-extern "C" const D2AnimModeModulatorStrc gData_006E8A00[20]; // 0x006E8A00
 
 extern "C" const struct d2data_006E8E22_t gData_006E8E22 = {
     { 0x00 }
 }; // 0x006E8E22
 
-extern const D2ValueRecordStrc gTable_006E8B90[16] = {
-    { { 0, 0, 0, 0, 1 } },
-    { { 0 } },
-    { { 0, 1 } },
-    { { 0 } },
-    { { 0, 0, 0, 1 } },
-    { { 0, 0, 0, 1 } },
-    { { 0 } },
-    { { 0 } },
-    { { 1, 1, 1 } },
-    { { 1, 1, 1 } },
-    { { 1, 1, 1 } },
-    { { 1, 1, 1 } },
-    { { 0, 0, 0, 0, 1 } },
-    { { 0 } },
-    { { 1, 0, 1 } },
-    { { 0, 1 } }
+extern const D2AnimModeModulatorStrc gaMonModesAnimModulators[16] = {
+    { 0, 0, 0, 0, 1 },
+    { 0 },
+    { 0, 1 },
+    { 0 },
+    { 0, 0, 0, 1 },
+    { 0, 0, 0, 1 },
+    { 0 },
+    { 0 },
+    { 1, 1, 1 },
+    { 1, 1, 1 },
+    { 1, 1, 1 },
+    { 1, 1, 1 },
+    { 0, 0, 0, 0, 1 },
+    { 0 },
+    { 1, 0, 1 },
+    { 0, 1 }
 }; // 0x006E8B90
 
-extern const D2ValueRecordStrc gTable_006E8CD0[16] = {
-    { { 0, 0, 0, 0, 1 } },
-    { { 0 } },
-    { { 0, 1 } },
-    { { 0 } },
-    { { 0, 0, 0, 1 } },
-    { { 0, 0, 0, 1 } },
-    { { 0 } },
-    { { 0 } },
-    { { 1, 0, 1 } },
-    { { 1, 0, 1 } },
-    { { 1, 0, 1 } },
-    { { 1, 0, 1 } },
-    { { 0, 0, 0, 0, 1 } },
-    { { 0 } },
-    { { 1, 0, 1 } },
-    { { 0, 1 } }
+extern const D2AnimModeModulatorStrc gaMonModesAnimModulatorsExpansion[16] = {
+    { 0, 0, 0, 0, 1 },
+    { 0 },
+    { 0, 1 },
+    { 0 },
+    { 0, 0, 0, 1 },
+    { 0, 0, 0, 1 },
+    { 0 },
+    { 0 },
+    { 1, 0, 1 },
+    { 1, 0, 1 },
+    { 1, 0, 1 },
+    { 1, 0, 1 },
+    { 0, 0, 0, 0, 1 },
+    { 0 },
+    { 1, 0, 1 },
+    { 0, 1 }
 }; // 0x006E8CD0
 
 extern D2InventoryRecordMapStrc gaInventoryRecordMap[7] = {
@@ -4196,7 +4073,7 @@ extern const D2AnimModeStatBasePercentageStrc gaAnimModeStatBasePercentage[5] = 
     { 1, 150, 96 }
 }; // 0x006E8E24
 
-extern "C" const D2AnimModeModulatorStrc gData_006E8A00[20] = {
+extern const D2AnimModeModulatorStrc gaPlayerModesAnimModulators[20] = {
     { 0, 0, 0, 0, 1 },
     { 0 },
     { 0, 1 },
@@ -4217,7 +4094,6 @@ extern "C" const D2AnimModeModulatorStrc gData_006E8A00[20] = {
     { 0, 0, 0, 0, 1 },
     { 1, 0, 1 }
 }; // 0x006E8A00
-#pragma comment(linker, "/alternatename:?gaPlayerModesAnimModulators_006E8A00@@3PAUD2AnimModeModulatorStrc@@A=_gData_006E8A00")
 
 extern const int gaClassesWeaponFrameBonus[14][7] = {
     { 1, 1 },

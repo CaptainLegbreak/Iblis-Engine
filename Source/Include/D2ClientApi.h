@@ -59,7 +59,7 @@ D2MonStats2Txt* __fastcall UNITS_GetMonStats2TxtRecordFromMonsterId(int nMonster
 extern "C" D2StatesTxt* __fastcall GAME_GetStatesTxtRecord(int nStateId); // 0x00452040
 void __cdecl UI_DrawProgressiveStates(); // 0x00453470
 int __fastcall UI_SetUIVar(unsigned int nUIVar, unsigned int nState, int nArg); // 0x00455F20
-void __fastcall UI_DrawLoadingScreen(int bAdvanceFrame); // 0x004565E0
+void __fastcall UIDrawLoadScreen(int bAdvanceFrame); // 0x004565E0
 int __fastcall MONSTERUNIQUE_CheckMonStatsFlag(int nMonsterId, int nFlag); // 0x00457490
 void __cdecl AUTOMAP_SaveAutomapLayer(); // 0x004584C0
 void __cdecl AUTOMAP_ResetAutomapCells(); // 0x00458680
@@ -74,7 +74,8 @@ D2ItemStatCostTxt* __fastcall PLAYER_GetItemStatCostTxtRecord(int nStatId); // 0
 void __fastcall SCMD_HandleSystemPacket(unsigned char* pPacket, int nSize); // 0x0045C850
 void __fastcall SCMD_ProcessPackets(unsigned char* pData, int nSize); // 0x0045F7B0
 unsigned char __stdcall AUTOMAP_GetItemComponent(D2UnitStrc* pUnit, D2UnitStrc* pItem); // 0x00462EE0
-void __fastcall SCMD_DropUnitItems(D2UnitDropItemsPacketStrc* pPacket); // 0x00462F60
+struct D2GSPacketSrv74;
+void __fastcall SCMD_DropUnitItems(D2GSPacketSrv74* pPacket); // 0x00462F60
 int __fastcall ITEMS_CheckUnitFlagEx(D2UnitStrc* pUnit, unsigned int dwMask); // 0x00463720
 D2ActiveRoomStrc* __fastcall COLLISION_GetRoomBySubTileCoordinates(D2ActiveRoomStrc* room, int x, int y); // 0x00463740
 int __fastcall MONSTERREGION_CheckMonStats2Flag(int nMonsterId, int nFlag); // 0x004638A0
@@ -94,7 +95,7 @@ void __fastcall GFX_ClearGfxBytes(D2UnitStrc* pUnit, int nIndex); // 0x0046F280
 void __fastcall GFX_RefreshUnitGfx(D2UnitStrc* pUnit, int nArg); // 0x00470610
 int __fastcall SEED_RollMasked(D2SeedStrc* pSeed, int nMax); // 0x00472210
 int __fastcall SEED_RollInRange(D2SeedStrc* pSeed, int nOffset, int nRange); // 0x00472280
-void __fastcall SCMD_SetLightColorBytes(D2ByteRecordStrc* pRecord, unsigned char nValue0, unsigned char nValue1, unsigned char nValue2); // 0x00474390
+void __fastcall SCMD_SetLightColorBytes(D2R01LightStrc* pLight, unsigned char nRed, unsigned char nGreen, unsigned char nBlue); // 0x00474390
 void __fastcall DLIGHTMAP_ReleaseLight(D2R01LightStrc* pLight); // 0x004743D0
 void __cdecl DLIGHTMAP_ScanGridCollision(); // 0x004756D0
 void __fastcall MSG_ShowProgressSteps(int nDone, int nTotal); // 0x00478160
@@ -152,7 +153,7 @@ extern int gbMcpCharCreateReceived; // 0x007992E8
 extern int gbMcpCharUpgradeReceived; // 0x007992F0
 extern char gszClientCharName[16]; // 0x007A05C4
 extern int gnRecordPos; // 0x007A2784
-extern int gnAutomapHeight_007A521C; // 0x007A521C
+extern int gnAutomapHeight; // 0x007A521C
 extern D2UnitStrc* gapAiTargets[8]; // 0x007A7470
 extern int gnProgress; // 0x007BB3B4
 extern int gdwGlobal_007BC974; // 0x007BC974

@@ -9,8 +9,9 @@
 #include "FogApi.h"
 #include "D2CommonApi.h"
 #include "D2SquelchList.h"
+#include "D2ClientDecls.h"
 
-#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt(&gszEmptyAssertText, FOG_GetReturnAddress(), line); exit(-1); }
+#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 
 struct D2RosterInfoStrc;
 
@@ -85,9 +86,6 @@ struct Unicode
 
     int isWhitespace() const;
 };
-
-unsigned short __fastcall CUNIT_GetPlayerPartyId(D2UnitStrc* pUnit);                           // 0x00465400
-
 
 static void ROSTER_ToggleRelationFlag(D2StoredUnitRecordStrc* pEntry, unsigned short nFlag); // 0x00479D30
 

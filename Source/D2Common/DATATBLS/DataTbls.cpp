@@ -286,7 +286,6 @@ Unicode* __fastcall UNICODE_ToUnicode(Unicode* pDest, const char* szSource, int 
 
 
 
-Unicode* __fastcall sub_00526790(Unicode* pDest, const Unicode* pSource, int nCount); // 0x00526790
 
 extern "C" const char gszTxtField_Amazon[]; // 0x006E070C
 
@@ -1015,11 +1014,11 @@ void __fastcall DATATBLS_InitUnicodeClassNamesInCharStatsTxt(void* pTable, int n
             UNICODE_ToUnicode(wszName, pRecord + nNameOffset, nNameLength - 1);
             Unicode::strcat(wszClass, wszName);
             Unicode::strcat(wszClass, wszClose);
-            sub_00526790((Unicode*)(pRecord + nUnicodeNameOffset), wszClass, nNameLength);
+            Unicode::strncpy((Unicode*)(pRecord + nUnicodeNameOffset), wszClass, nNameLength);
         }
         else
         {
-            sub_00526790((Unicode*)(pRecord + nUnicodeNameOffset), pString, nNameLength);
+            Unicode::strncpy((Unicode*)(pRecord + nUnicodeNameOffset), pString, nNameLength);
         }
     }
 }
@@ -2169,7 +2168,7 @@ void __stdcall DATATBLS_UnloadAllBins()
 }
 
 // 0x00619300
-void __stdcall DATATBLS_LoadAllTxts(void* hArchive, int bLoadFiles, int extra)
+void __stdcall DataTablesInitAll(void* hArchive, int bLoadFiles, int extra)
 {
     DATATBLS_LoadSomeTxts(hArchive);
     DATATBLS_LoadItemTypesTxt(hArchive);

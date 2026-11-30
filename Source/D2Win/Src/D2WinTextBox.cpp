@@ -29,6 +29,7 @@
 #include "D2GfxApi.h"
 #include "D2HellApi.h"
 #include "D2GlideApi.h"
+#include "D2ClientDecls.h"
 
 #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 
@@ -137,10 +138,6 @@ int __fastcall D2Win_10058_0(D2WinControlStrc* pControl, const Unicode* pText, i
 int __fastcall UNICODE_StrLen(const Unicode* pString); // 0x00526800
 
 extern D2FontCacheStrc gatFontCache[]; // 0x00841DA8
-
-void __fastcall TEXT_BuildItemPropTextB(D2UnitStrc* pItem, int nArg, int nArg2, Unicode* wszText, int nArg3, int nArg4); // 0x004E6720
-
-void __fastcall SKILLDESC_BuildItemPropText(D2UnitStrc* pItem, int nArg, int nArg2, Unicode* wszText, int nArg3, int nArg4); // 0x004E67D0
 
 int __stdcall PALETTE_LoadPaletteFiles(const char* szDatFileName, const char* szPL2FileName); // 0x004FB1E0
 
@@ -259,8 +256,6 @@ extern unsigned long gdwPaletteFlashTick; // 0x00841B6C
 
 
 
-
-void __fastcall SKILLDESC_BuildSocketFillerText(D2UnitStrc* pItem, Unicode* pBuffer, int nSize); // 0x004E6850
 
 // 0x004FB480
 int __fastcall PALETTE_LoadActPalette(unsigned char nAct)
@@ -732,7 +727,7 @@ int __fastcall TEXTBOX_Draw(D2WinTextBoxStrc* pTextBox)
     D2_ASSERT(pTextBox, 0x3BC);
     D2_ASSERT(pTextBox->eType == 4, 0x3BD);
 
-    if (!(pTextBox->dwFlags & gdwBitMasks_006CE268[2]) || !(pTextBox->dwFlags & gdwBitMasks_006CE268[0]))
+    if (!(pTextBox->dwFlags & gdwBitMasks[2]) || !(pTextBox->dwFlags & gdwBitMasks[0]))
     {
         return 0;
     }
@@ -920,7 +915,7 @@ int __stdcall TEXTBOX_HandleMouseDown(SMSGHANDLER_PARAMS* pMsg)
     D2_ASSERT(pTextBox, 0x4D0);
     D2_ASSERT(pTextBox->eType == 4, 0x4D1);
 
-    if (!(pTextBox->dwFlags & gdwBitMasks_006CE268[2]) || !(pTextBox->dwFlags & gdwBitMasks_006CE268[0]) || pTextBox->nNumLines < 1)
+    if (!(pTextBox->dwFlags & gdwBitMasks[2]) || !(pTextBox->dwFlags & gdwBitMasks[0]) || pTextBox->nNumLines < 1)
     {
         return 0;
     }
@@ -956,7 +951,7 @@ int __stdcall TEXTBOX_HandleVirtualKeyInput(SMSGHANDLER_PARAMS* pMsg)
     D2_ASSERT(pTextBox, 0x501);
     D2_ASSERT(pTextBox->eType == D2WIN_TEXTBOX, 0x502);
 
-    if (!(pTextBox->dwFlags & gdwBitMasks_006CE268[2]) || !(pTextBox->dwFlags & gdwBitMasks_006CE268[0])
+    if (!(pTextBox->dwFlags & gdwBitMasks[2]) || !(pTextBox->dwFlags & gdwBitMasks[0])
         || pTextBox->nNumLines < 1 || pTextBox->nCurrentLine == -1 || CONTROL_GetFocusedEditBox())
     {
         return 0;
@@ -1171,7 +1166,7 @@ static inline int sub_B03_AddLineRecord(D2WinTextBoxStrc* pTextBox, const Unicod
         if (TEXTBOX_CountLinesFromCurrent(pTextBox) > nVisible)
         {
             D2WinScrollBarStrc* pScrollBar = pTextBox->pScrollBar;
-            if (!pScrollBar || SCROLLBAR_GetMaxSteps(pScrollBar) == SCROLLBAR_GetCurrentStep(pScrollBar))
+            if (!pScrollBar || SCROLLBAR_GetScrollBarField48(pScrollBar) == SCROLLBAR_GetCurrentStep(pScrollBar))
             {
                 bScrolled = 1;
                 pTextBox->pCurrentLine = pTextBox->pCurrentLine->pNext;
@@ -1209,8 +1204,8 @@ D2WinTextBoxStrc* __fastcall D2Win_10042_TEXTBOX_Create(int nX, int nY, int nWid
     }
 
     pTextBox->eType = 4;
-    pTextBox->dwFlags |= gdwBitMasks_006CE268[0];
-    pTextBox->dwFlags |= gdwBitMasks_006CE268[2];
+    pTextBox->dwFlags |= gdwBitMasks[0];
+    pTextBox->dwFlags |= gdwBitMasks[2];
     pTextBox->pCellFile = pCellFile;
     pTextBox->nImageX = nX;
     pTextBox->nImageY = nY;

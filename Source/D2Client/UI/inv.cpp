@@ -65,7 +65,7 @@ extern D2NpcButtonStrc gaNpcButtons[4]; // 0x007BC9E0
 
 
 
-#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt(&gszEmptyAssertText, FOG_GetReturnAddress(), line); exit(-1); }
+#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 
 #define OFFSET(T,F) ((unsigned int)&(((T*)0)->F))
 
@@ -494,7 +494,7 @@ extern void* gArchiveB; // 0x007BCC3C
 
 extern void* gUiArchive; // 0x007BCC30
 
-extern D2PanelLabelStrc gaPanelLabels[12]; // 0x006D9AE8
+extern const D2PanelLabelStrc gaPanelLabels[12]; // 0x006D9AE8
 
 extern void* gpBtnCel; // 0x007BEF7C
 
@@ -834,7 +834,7 @@ int gbTradeAcceptedOther; // 0x007BCE14
 
 static int gbTradeAccepted; // 0x007BCE18
 
-static int gbTradeCancelClicked; // 0x007BCE1C
+int gbTradeCancelClicked; // 0x007BCE1C
 
 static int gbTradeAcceptButtonDown; // 0x007BCE20
 
@@ -1276,24 +1276,7 @@ static int INV_IsInCubeRect(int nX, int nY); // 0x00483BF0
 
 #define LOBYTE(w) ((unsigned char)(((unsigned long)(w)) & 0xFF))
 #define HIBYTE(w) ((unsigned char)((((unsigned long)(w)) >> 8) & 0xFF))
-struct D2ClientPacket67Strc;
 struct D2ConfigStrc;
-
-struct D2ClientPacket67Strc
-{
-    unsigned char nHeader;
-    char szName[16];
-    unsigned char nGameType;
-    unsigned char nClass;
-    unsigned char nByte13;
-    unsigned char nByte14;
-    char szCharName[16];
-    unsigned char aWord[2];
-    unsigned char aFlags[4];
-    unsigned char nByte2B;
-    unsigned char nByte2C;
-    unsigned char f_2D;
-};
 
 extern "C" void* __cdecl memcpy(void* pDst, const void* pSrc, size_t nSize);
 extern unsigned char gnCharClass; // 0x007A0522
@@ -1348,7 +1331,7 @@ D2UnitStrc* __cdecl CUNIT_GetPlayerUnit();
 #define _INTSIZEOF(n) ((sizeof(n) + sizeof(int) - 1) & ~(sizeof(int) - 1))
 #define va_arg(ap, t) (*(t*)((ap += _INTSIZEOF(t)) - _INTSIZEOF(t)))
 struct D2DynamicPathStrc;
-extern int gnAutomapHeight_007A521C; // 0x007A521C
+extern int gnAutomapHeight; // 0x007A521C
 
 extern int gnButtonRow; // 0x0072215C
 
@@ -1442,9 +1425,9 @@ extern "C" { int gnFlag_007C02EC; } // 0x007C02EC
 // 0x00477CA0
 void __fastcall INV_SendPacket67(const char* szName)
 {
-    D2ClientPacket67Strc tPacket;
+    D2GSPacketClt66 tPacket;
     tPacket.nHeader = 0x67;
-    SStrCopy(tPacket.szName, szName, 0x7FFFFFFF);
+    SStrCopy(tPacket.szGameName, szName, 0x7FFFFFFF);
     switch (gnGameType)
     {
     case 0:
@@ -1461,22 +1444,22 @@ void __fastcall INV_SendPacket67(const char* szName)
         break;
     }
     if (CHAT_HasClassOverride())
-        tPacket.nClass = sub_0047AA20_GetClassOverride();
+        tPacket.nPlayerClass = sub_0047AA20_GetClassOverride();
     else
-        tPacket.nClass = gnCharClass;
-    tPacket.f_2D = STRTABLE_GetLanguage();
+        tPacket.nPlayerClass = gnCharClass;
+    tPacket.nLocale = STRTABLE_GetLanguage();
     if (!gpClientConfig->dwFlags209)
     {
         gpClientConfig->dwFlags209 = 4;
         gpClientConfig->dwFlags209 |= 0x100000;
     }
-    memcpy(tPacket.aWord, gpClientConfig->aWord207, sizeof(tPacket.aWord));
-    memcpy(tPacket.aFlags, gpClientConfig->aState209, sizeof(tPacket.aFlags));
-    tPacket.nByte13 = gpClientConfig->nArenaTemplate;
-    tPacket.nByte2B = gpClientConfig->nArenaParam1;
-    tPacket.nByte2C = gpClientConfig->nArenaParam2;
-    tPacket.nByte14 = gpClientConfig->nByte210;
-    SStrCopy(tPacket.szCharName, gszClientCharName, 0x7FFFFFFF);
+    memcpy(&tPacket.wArena, gpClientConfig->aWord207, sizeof(tPacket.wArena));
+    memcpy(&tPacket.nGameFlags, gpClientConfig->aState209, sizeof(tPacket.nGameFlags));
+    tPacket.nTemplate = gpClientConfig->nArenaTemplate;
+    tPacket.nArenaParam1 = gpClientConfig->nArenaParam1;
+    tPacket.nArenaParam2 = gpClientConfig->nArenaParam2;
+    tPacket.nDifficulty = gpClientConfig->nByte210;
+    SStrCopy(tPacket.szClientName, gszClientCharName, 0x7FFFFFFF);
     CLIENT_Send(sizeof(tPacket), 0, &tPacket);
     gnSentBytes += sizeof(tPacket);
     gnSentPackets += 1;
@@ -1869,7 +1852,7 @@ static void __stdcall INV_DrawCursorPlacement(D2InventoryStrc* pInventory, D2Inv
     }
     unsigned char nWidth;
     unsigned char nHeight;
-    ITEMS_GetDimensions(pCursorItem, &nWidth, &nHeight, gszCmnItemsH, 0x6DC);
+    ITEMS_GetDimensions(pCursorItem, &nWidth, &nHeight, "d:\\diablo2\\Diablo2\\Source\\D2Common/CmnItems.h", 0x6DC);
     if (gnHoverCellX < 0 || gnHoverCellY < 0)
     {
         return;
@@ -1907,7 +1890,7 @@ static void __stdcall INV_DrawCursorPlacement(D2InventoryStrc* pInventory, D2Inv
         }
         unsigned char nOtherWidth;
         unsigned char nOtherHeight;
-        ITEMS_GetDimensions(pOther, &nOtherWidth, &nOtherHeight, gszCmnItemsH, 0x6DC);
+        ITEMS_GetDimensions(pOther, &nOtherWidth, &nOtherHeight, "d:\\diablo2\\Diablo2\\Source\\D2Common/CmnItems.h", 0x6DC);
         INV_DrawGridCells(pGrid, CLIENTS_GetUnitX(pOther), CLIENTS_GetUnitY(pOther), nOtherWidth, nOtherHeight, 3);
     }
 }
@@ -2069,7 +2052,7 @@ void __stdcall INV_DrawUnitInventory(D2UnitStrc* pUnit)
         }
         unsigned char nWidth;
         unsigned char nHeight;
-        ITEMS_GetDimensions(pItem, &nWidth, &nHeight, gszCmnItemsH, 0x6DC);
+        ITEMS_GetDimensions(pItem, &nWidth, &nHeight, "d:\\diablo2\\Diablo2\\Source\\D2Common/CmnItems.h", 0x6DC);
         if (ITEMS_GetInvPage(pItem) != gnSelectedTab)
         {
             pNode = INVENTORY_GetNextItem(pNode);
@@ -2086,16 +2069,16 @@ void __stdcall INV_DrawUnitInventory(D2UnitStrc* pUnit)
                 INV_DrawGridCells(pGrid, nX, nY, nWidth, nHeight, 0);
             }
             GFX_DrawItemCel(pItem, pGrid->nGridBoxWidth * nX + pGrid->nGridLeft, pGrid->nGridBoxHeight * nY + pGrid->nGridTop);
-            if (ITEMS_CheckIfSocketable(pItem) && ITEMS_GetMaxSockets(pItem) > 0 && ITEMS_CheckItemFlag(pItem, 0x800, 0x51C, gszInvCpp))
+            if (ITEMS_CheckIfSocketable(pItem) && ITEMS_GetMaxSockets(pItem) > 0 && ITEMS_CheckItemFlag(pItem, 0x800, 0x51C, ".\\UI\\inv.cpp"))
             {
                 INV_DrawItemSockets(pItem, pGrid, pGrid->nGridBoxWidth * nX + pGrid->nGridLeft, pGrid->nGridBoxHeight * nY + pGrid->nGridTop);
             }
             goto Next;
         }
-        if (ITEMS_CheckRequirements(pItem, pPlayer, 0, 0, 0, 0) && !ITEMS_CheckItemFlag(pItem, 4, 0x53D, gszInvCpp)
+        if (ITEMS_CheckRequirements(pItem, pPlayer, 0, 0, 0, 0) && !ITEMS_CheckItemFlag(pItem, 4, 0x53D, ".\\UI\\inv.cpp")
             && !ITEM_IsItemActionBlocked(pItem) && ITEMS_CanBeEquipped(pItem))
         {
-            if (!ITEMS_CheckItemFlag(pItem, 0x10, 0x541, gszInvCpp))
+            if (!ITEMS_CheckItemFlag(pItem, 0x10, 0x541, ".\\UI\\inv.cpp"))
             {
                 INV_DrawGridCells(pGrid, nX, nY, nWidth, nHeight, 4);
             }
@@ -2246,7 +2229,7 @@ static void INV_DrawBodyLocPlacement(D2InventoryStrc* pInventory)
     }
     unsigned char nWidth;
     unsigned char nHeight;
-    ITEMS_GetDimensions(pCursorItem, &nWidth, &nHeight, gszCmnItemsH, 0x6DC);
+    ITEMS_GetDimensions(pCursorItem, &nWidth, &nHeight, "d:\\diablo2\\Diablo2\\Source\\D2Common/CmnItems.h", 0x6DC);
     if (ITEMS_CheckBodyLocation(pCursorItem, gnHoverBodyLoc) && ITEMS_CheckRequirements(pCursorItem, CUNIT_GetPlayerUnit(), 0, 0, 0, 0))
     {
         INV_DrawSlotFrame(&gaCompGrids[gnHoverBodyLoc], 1);
@@ -2297,7 +2280,7 @@ void __cdecl INV_DrawEquippedItems()
         pOther=0;
         pItem=INVENTORY_GetItemFromBodyLoc(pInventory,nBodyLoc);
         if(!pItem)continue;
-        ITEMS_GetDimensions(pItem,&nWidth,&nHeight,gszCmnItemsH,0x6DC);
+        ITEMS_GetDimensions(pItem,&nWidth,&nHeight,"d:\\diablo2\\Diablo2\\Source\\D2Common/CmnItems.h",0x6DC);
         int bDualWield=INVENTORY_GetWieldType(pPlayer,pInventory)==2;
         switch(nBodyLoc)
         {
@@ -2335,7 +2318,7 @@ void __cdecl INV_DrawEquippedItems()
             if(CURSOR_GetCursorState()==8)INV_DrawSlotFrame(&gaCompGrids[nBodyLoc],0);
             else INV_DrawSlotFrame(&gaCompGrids[nBodyLoc],1); // 0x00483A70
             GFX_DrawItemCel(pItem,nX,nY);
-            if(ITEMS_CheckIfSocketable(pItem) && ITEMS_GetMaxSockets(pItem)>0 && ITEMS_CheckItemFlag(pItem,0x800,0x673,gszInvCpp))
+            if(ITEMS_CheckIfSocketable(pItem) && ITEMS_GetMaxSockets(pItem)>0 && ITEMS_CheckItemFlag(pItem,0x800,0x673,".\\UI\\inv.cpp"))
                 INV_DrawItemSockets(pItem,&gtPlayerInvGrid,nX,nY);
         }
         else
@@ -2344,7 +2327,7 @@ void __cdecl INV_DrawEquippedItems()
             {
                 if (ITEMS_CheckRequirements(pItem,pPlayer,0,0,0,0) && !ITEM_IsItemActionBlocked(pItem) && ITEMS_CanBeEquipped(pItem))
                 {
-                    if(!ITEMS_CheckItemFlag(pItem,0x10,0x682,gszInvCpp))INV_DrawSlotFrame(&gaCompGrids[nBodyLoc],4);
+                    if(!ITEMS_CheckItemFlag(pItem,0x10,0x682,".\\UI\\inv.cpp"))INV_DrawSlotFrame(&gaCompGrids[nBodyLoc],4);
                 }
                 else
                 {
@@ -2387,7 +2370,7 @@ static const Unicode* INV_GetClassNameText(unsigned int nClass)
         return 0;
     }
 
-    FOG_DisplayHalt(&gszEmptyAssertText, FOG_GetReturnAddress(), 0x69C);
+    FOG_DisplayHalt("", FOG_GetReturnAddress(), 0x69C);
     exit(-1);
 }
 
@@ -2397,7 +2380,7 @@ static void __stdcall INV_AppendEtherealSocketed(D2UnitStrc* pItem, Unicode* pTe
     int bEthereal = 0;
     Unicode wszLabel[16];
     const Unicode* pColorEnd = D2LANG_GetStringFromTblIndex(0xF9E);
-    sub_00526F20(wszLabel, &gszEmptyAssertText, 15);
+    sub_00526F20(wszLabel, "", 15);
     sub_005267E0(pText, wszLabel);
     if (ITEMS_CheckItemFlag(pItem, 0x400000, 0x6C1, ".\\UI\\inv.cpp"))
     {
@@ -2475,7 +2458,7 @@ static void __stdcall INV_AppendQuantity(D2ItemsTxt* pItemsTxt, D2UnitStrc* pIte
     if (STATLIST_UnitGetStatValue(pItem, STAT_QUANTITY, 0) > 0)
     {
         sub_005267E0(pText, D2LANG_GetStringFromTblIndex(0xD86));
-        SStrPrintf(szNumber, 10, gszFormatLd, STATLIST_UnitGetStatValue(pItem, STAT_QUANTITY, 0));
+        SStrPrintf(szNumber, 10, "%ld", STATLIST_UnitGetStatValue(pItem, STAT_QUANTITY, 0));
         sub_00526F20(wszNumber, szNumber, 9);
         sub_00526700(pText, pColorStart);
         sub_00526700(pText, wszNumber);
@@ -2988,7 +2971,7 @@ static void __stdcall INV_AppendStackQuantity(D2UnitStrc* pItem, Unicode* pText)
     if (STATLIST_UnitGetStatValue(pItem, STAT_QUANTITY, 0) > 0 || ITEMS_GetTotalMaxStack(pItem) > 0)
     {
         sub_005267E0(pText, D2LANG_GetStringFromTblIndex(0xD86));
-        SStrPrintf(szNumber, 10, gszFormatLd, STATLIST_UnitGetStatValue(pItem, STAT_QUANTITY, 0));
+        SStrPrintf(szNumber, 10, "%ld", STATLIST_UnitGetStatValue(pItem, STAT_QUANTITY, 0));
         sub_00526F20(wszNumber, szNumber, 9);
         sub_00526700(pText, pColorStart);
         sub_00526700(pText, wszNumber);
@@ -3093,7 +3076,7 @@ static void __stdcall INV_AppendItemFormulaText(D2UnitStrc* pItem, D2ItemsTxt* p
             break;
         }
         sub_005267E0(pBuffer, D2LANG_GetStringFromTblIndex(pRecord->wStringId));
-        SStrPrintf(szValue, 10, gszFormatLd, nValue);
+        SStrPrintf(szValue, 10, "%ld", nValue);
         sub_00526F20_ToUnicode(wszValue, szValue, 9);
         sub_00526700(pBuffer, pSeparator);
         sub_00526700(pBuffer, wszValue);
@@ -3107,7 +3090,7 @@ static void __stdcall INV_AppendItemFormulaText(D2UnitStrc* pItem, D2ItemsTxt* p
         Unicode wszValue[10];
         int nValue = ITEMMODS_EvaluateItemFormula(pPlayer, pItem, pRecord->dwCalc[0]);
         sub_005267E0(pBuffer, D2LANG_GetStringFromTblIndex(pRecord->wStringId));
-        SStrPrintf(szValue, 10, gszFormatLd, nValue);
+        SStrPrintf(szValue, 10, "%ld", nValue);
         sub_00526F20_ToUnicode(wszValue, szValue, 9);
         sub_00526700(pBuffer, pSeparator);
         sub_00526700(pBuffer, wszValue);
@@ -3188,7 +3171,7 @@ static void __stdcall INV_AppendSocketedGemLetters(Unicode* pText, D2UnitStrc* p
     }
     if (bAny)
     {
-        UNICODE_ToUnicode(wszLetter, gszQuote, 5);
+        UNICODE_ToUnicode(wszLetter, "'", 5);
         sub_00526700(pText, wszLetter);
         sub_00526700(pText, pColorEnd);
     }
@@ -7207,7 +7190,7 @@ void __fastcall INV_BuildItemName(D2UnitStrc* pItem, Unicode* pOut, int nMaxLen)
                 break;
             }
             default:
-                FOG_DisplayHalt(&gszEmptyAssertText, FOG_GetReturnAddress(), 0x8CE);
+                FOG_DisplayHalt("", FOG_GetReturnAddress(), 0x8CE);
                 exit(-1);
             }
         }
@@ -9045,7 +9028,6 @@ struct d2data_00721DF8_t
 extern "C" struct d2data_00721EAC_t gData_00721EAC; // 0x00721EAC
 extern "C" struct d2data_00722298_t gData_00722298; // 0x00722298
 extern "C" struct d2data_00722164_t gData_00722164; // 0x00722164
-extern "C" const D2PanelLabelStrc gData_006D9AE8[12]; // 0x006D9AE8
 extern "C" struct d2data_00721DF8_t gData_00721DF8; // 0x00721DF8
 
 extern int gnStashObjectId = -1; // 0x00721E54
@@ -9323,7 +9305,7 @@ extern int gaNpcButtonX[4][4] = {
     { 116, 169, 221, 273 }
 }; // 0x00722168
 
-extern "C" const D2PanelLabelStrc gData_006D9AE8[12] = {
+extern const D2PanelLabelStrc gaPanelLabels[12] = {
     { 15, 0, 236, 0xFDA },
     { 145, 0, 236, 0xFD9 },
     { 200, 0, 236, 0xFDB },
@@ -9337,7 +9319,6 @@ extern "C" const D2PanelLabelStrc gData_006D9AE8[12] = {
     { 180, 245, 353, 0xFEA },
     { 180, 0, 214, 0xFE4 }
 }; // 0x006D9AE8
-#pragma comment(linker, "/alternatename:?gaPanelLabels@@3PAUD2PanelLabelStrc@@A=_gData_006D9AE8")
 
 extern D2BodyClickFn gaBodyClick[12] = { 0, (D2BodyClickFn)&INV_ClickBodyLoc, (D2BodyClickFn)&INV_ClickBodyLoc, (D2BodyClickFn)&INV_ClickBodyLoc, (D2BodyClickFn)&INV_ClickRightArm, (D2BodyClickFn)&INV_ClickLeftArm, (D2BodyClickFn)&INV_ClickBodyLoc, (D2BodyClickFn)&INV_ClickBodyLoc, (D2BodyClickFn)&INV_ClickBodyLoc, (D2BodyClickFn)&INV_ClickBodyLoc, (D2BodyClickFn)&INV_ClickBodyLoc }; // 0x00721E58
 

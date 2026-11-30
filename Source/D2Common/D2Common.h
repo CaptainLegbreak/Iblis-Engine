@@ -137,7 +137,7 @@ extern int gnObjectsTxtRecordCount; // 0x0096D474
 extern int gnShrinesTxtRecordCount; // 0x0096D46C
 extern int gnSkillsCalcFunctions; // 0x007457AC
 extern int gnTimeRates[]; // 0x007443E4
-extern unsigned int gdwBitMasks_006CE268[]; // 0x006CE268
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
 extern void (__fastcall* gRoomExSetStatus[4])(D2DrlgRoomStrc*); // 0x00744384
 extern void (__fastcall* gRoomExUnsetStatus[4])(D2DrlgRoomStrc*); // 0x00744394
 extern void __fastcall DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(D2DrlgLevelStrc* pLevel, int nX, int nY, int nPreset, int nFile, int nFlag); // 0x006743C0
@@ -192,7 +192,7 @@ void __fastcall DRLGROOMTILE_InitTileShadow(D2DrlgRoomStrc* pDrlgRoom, int nX, i
 void __fastcall DRLGROOMTILE_ReallocRoofTileGrid(D2PoolSystemStrc* pMemPool, D2DrlgTileGridStrc* pTileGrid, int nCount); // 0x0066EFB0
 void __fastcall DRLGROOM_AllocDrlgOrthsForRooms(D2DrlgRoomStrc* pDrlgRoom1, D2DrlgRoomStrc* pDrlgRoom2, int nDirection); // 0x0066B5E0
 void __fastcall DRLGROOM_FreeRoomTiles(D2PoolSystemStrc* pMemPool, D2DrlgRoomStrc* pDrlgRoom); // 0x0066B4F0
-void __fastcall FOG_FreeServerMemory(D2PoolSystemStrc* pMemPool, void* pMemory, const char* szFile, int nLine, int n0); // 0x0040B480
+int __fastcall FOG_FreePool(D2PoolSystemStrc* pMemPool, void* pFree, const char* szFile, int nLine, int n0); // 0x0040B480
 void __fastcall PATHUTIL_AdvanceTowardsTarget(D2DynamicPathStrc* pPath); // 0x00679190
 void __fastcall PATH_CheckPathInRoom(D2DynamicPathStrc* pPath); // 0x00647FB0
 void __fastcall PATH_GetAltDirectionTriplet(int* pTestDir, D2PathPointStrc tPoint1, D2PathPointStrc tPoint2); // 0x00678DF0

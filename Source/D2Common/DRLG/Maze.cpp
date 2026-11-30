@@ -82,8 +82,6 @@ static D2DrlgRoomStrc* DRLGMAZE_GetFreeLocationForRoomSouth(D2DrlgLevelStrc* pLe
 
 static inline unsigned int MAZE_RollSeed(D2SeedStrc* pSeed);
 
-static inline D2DrlgRoomStrc* MAZE_ReplaceRoomPreset(D2DrlgLevelStrc* pLevel, int nLevelPrestId1, int nLevelPrestId2, int nPickedFile);
-
 static D2DrlgRoomStrc* __stdcall DRLGMAZE_PlaceAdjacentPresetRoom(D2DrlgRoomStrc* pDrlgRoom, int nDirection, int bMergeRooms); // 0x00670D70
 
 static D2DrlgRoomStrc* __stdcall DRLGMAZE_AddSpecialPreset(int nDirection, int nLvlPrestId, int nFile, D2DrlgLevelStrc* pLevel);
@@ -115,8 +113,6 @@ void __fastcall DRLGMAZE_PlaceSummonerPreset(D2DrlgLevelStrc* pLevel);
 #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 
 int __fastcall FOG_FreePool(D2PoolSystemStrc* pMemPool, void* pFree, const char* szFile, int nLine, int n0); // 0x0040B480
-
-unsigned int __fastcall SEED_RollLimitedRandomNumber(D2SeedStrc* pSeed, int nMax); // 0x0045C390
 
 void __fastcall DRLG_UpdateRoomExCoordinates(D2DrlgLevelStrc* pLevel);                      // 0x00642590
 
@@ -386,7 +382,7 @@ static inline D2DrlgRoomStrc* __stdcall DRLGMAZE_SetPickedFileAndPresetId(D2Drlg
 }
 
 // 0x006709A0
-static void DRLGMAZE_SetPickedFile(D2DrlgRoomStrc* pDrlgRoom, int nPickedFile)
+static inline void DRLGMAZE_SetPickedFile(D2DrlgRoomStrc* pDrlgRoom, int nPickedFile)
 {
     pDrlgRoom->pMaze->nPickedFile = nPickedFile;
 }
@@ -540,7 +536,7 @@ static D2DrlgRoomStrc* __stdcall sSetChamberPreset(int bResetFlag, D2DrlgRoomStr
 }
 
 // 0x00670C10
-static D2DrlgRoomStrc* __stdcall DRLGMAZE_ReplaceRoomPreset(D2DrlgLevelStrc* pLevel, int nLevelPrestId1, int nLevelPrestId2, int nPickedFile, int bResetFlag)
+static inline D2DrlgRoomStrc* __stdcall DRLGMAZE_ReplaceRoomPreset(D2DrlgLevelStrc* pLevel, int nLevelPrestId1, int nLevelPrestId2, int nPickedFile, int bResetFlag)
 {
     for (D2DrlgRoomStrc* pDrlgRoom = pLevel->ptRoomFirst; pDrlgRoom; pDrlgRoom = pDrlgRoom->pDrlgRoomNext)
     {
@@ -548,13 +544,6 @@ static D2DrlgRoomStrc* __stdcall DRLGMAZE_ReplaceRoomPreset(D2DrlgLevelStrc* pLe
             return DRLGMAZE_SetPickedFileAndPresetId(pDrlgRoom, nLevelPrestId2, nPickedFile, bResetFlag);
     }
     return 0;
-}
-
-D2DrlgRoomStrc* __fastcall sub_M116_Emit_00670860(D2DrlgRoomStrc* pDrlgRoom, int nFile)
-{
-    DRLGMAZE_SetRoomSize(pDrlgRoom);
-    DRLGMAZE_SetPickedFile(pDrlgRoom, nFile);
-    return DRLGMAZE_ReplaceRoomPreset(pDrlgRoom->ptDrlgLevel, nFile, 0x2C5, -1, 0);
 }
 
 static inline unsigned int MAZE_RollSeed(D2SeedStrc* pSeed)
@@ -976,11 +965,11 @@ void __fastcall DRLGMAZE_PlaceArcaneSanctuary(D2DrlgLevelStrc* pLevel)
     {
         if (pRooms[j])
         {
-            pRooms[j]->pMaze->nPickedFile = (j / 15 + nRand) % 4;
+            DRLGMAZE_SetPickedFile(pRooms[j], (j / 15 + nRand) % 4);
         }
     }
 
-    pFirstRoomEx->pMaze->nPickedFile = 4;
+    DRLGMAZE_SetPickedFile(pFirstRoomEx, 4);
 }
 
 // 0x00672340
@@ -1149,19 +1138,6 @@ D2DrlgRoomStrc* __fastcall DRLGMAZE_GetFreeLocationForRoomEast(D2DrlgLevelStrc* 
     return pResult;
 }
 
-static __forceinline D2DrlgRoomStrc* MAZE_ReplaceRoomPreset(D2DrlgLevelStrc* pLevel, int nLevelPrestId1, int nLevelPrestId2, int nPickedFile)
-{
-    for (D2DrlgRoomStrc* pDrlgRoom = pLevel->ptRoomFirst; pDrlgRoom; pDrlgRoom = pDrlgRoom->pDrlgRoomNext)
-    {
-        if (DRLGMAZE_HasMapDS1(pDrlgRoom) && pDrlgRoom->pMaze->nLevelPrest == nLevelPrestId1)
-        {
-            DRLGMAZE_SetPickedFileAndPresetId(pDrlgRoom, nLevelPrestId2, nPickedFile, 0);
-            return pDrlgRoom;
-        }
-    }
-    return 0;
-}
-
 // 0x00672460
 D2DrlgRoomStrc* __fastcall DRLGMAZE_GetFreeLocationForRoomWest(D2DrlgLevelStrc* pLevel)
 {
@@ -1194,7 +1170,7 @@ D2DrlgRoomStrc* __fastcall DRLGMAZE_GetFreeLocationForRoomNorth(D2DrlgLevelStrc*
 // 0x006724E0
 static void __stdcall DRLGMAZE_ScanReplaceSpecialPreset(D2DrlgLevelStrc* pLevel, const D2MazeLevelIdStrc* pMazeInit, int* pRand)
 {
-    if (!MAZE_ReplaceRoomPreset(pLevel, pMazeInit->nLevelPrestId1, pMazeInit->nLevelPrestId2, pMazeInit->nPickedFile))
+    if (!DRLGMAZE_ReplaceRoomPreset(pLevel, pMazeInit->nLevelPrestId1, pMazeInit->nLevelPrestId2, pMazeInit->nPickedFile, 0))
     {
         DRLGMAZE_AddSpecialPreset(pMazeInit->nDirection, pMazeInit->nLevelPrestId2, pMazeInit->nPickedFile, pLevel);
     }
@@ -1870,10 +1846,10 @@ void __fastcall MazeLevelGenerate(D2DrlgLevelStrc* ptDrlgLevel)
         if (ptDrlgLevel->eLevelId == LEVEL_SEWERSA3LEV1)
         {
             DRLGMAZE_InitBasicMazeLayout(5, ptDrlgLevel);
-            D2_ASSERT(MAZE_ReplaceRoomPreset(ptDrlgLevel, 709, 735, -1), 2121);
-            D2_ASSERT(MAZE_ReplaceRoomPreset(ptDrlgLevel, 710, 736, -1), 2122);
-            D2_ASSERT(MAZE_ReplaceRoomPreset(ptDrlgLevel, 713, 737, -1), 2123);
-            D2_ASSERT(MAZE_ReplaceRoomPreset(ptDrlgLevel, 714, 738, -1), 2124);
+            D2_ASSERT(DRLGMAZE_ReplaceRoomPreset(ptDrlgLevel, 709, 735, -1, 0), 2121);
+            D2_ASSERT(DRLGMAZE_ReplaceRoomPreset(ptDrlgLevel, 710, 736, -1, 0), 2122);
+            D2_ASSERT(DRLGMAZE_ReplaceRoomPreset(ptDrlgLevel, 713, 737, -1, 0), 2123);
+            D2_ASSERT(DRLGMAZE_ReplaceRoomPreset(ptDrlgLevel, 714, 738, -1, 0), 2124);
             DRLGMAZE_BuildBasicMaze(ptDrlgLevel);
             DRLGMAZE_PlaceAct3SewerStuff(ptDrlgLevel);
         }

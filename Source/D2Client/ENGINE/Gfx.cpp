@@ -53,7 +53,7 @@ struct D2UnitTargetStrc;
 
 #define MONSTATSFLAGINDEX_INTERACT 9
 
-struct D2GfxLightStrc;
+struct D2R01LightStrc;
 
 union D2SeedStrc;
 
@@ -82,9 +82,9 @@ extern "C" __declspec(noreturn) void __cdecl exit(int nCode); // 0x00681E09
 extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize); // 0x00681EF0
 
 
-D2GfxLightStrc* __fastcall DLIGHTMAP_MakeLightEntry(D2UnitStrc* pUnit, int nArg1, int nArg2, int nArg3, int nArg4, int nArg5, int nArg6); // 0x00474160
+D2R01LightStrc* __fastcall DLIGHTMAP_MakeLightEntry(D2UnitStrc* pUnit, int nArg1, int nArg2, int nArg3, int nArg4, int nArg5, int nArg6); // 0x00474160
 
-void __fastcall DLIGHTMAP_SetLightSize(D2GfxLightStrc* pLight, int nRadius); // 0x00474290
+void __fastcall DLIGHTMAP_SetLightSize(D2R01LightStrc* pLight, int nRadius); // 0x00474290
 
 int __fastcall GFXUTIL_GetOverlayFrameCount(D2UnitStrc* pUnit, D2UnitOverlayStrc* pOverlay); // 0x004DBE20
 
@@ -93,7 +93,7 @@ int __fastcall GFXUTIL_GetOverlayFrameCount(D2UnitStrc* pUnit, D2UnitOverlayStrc
 
 void __fastcall DLIGHTMAP_ReleaseLight(void* pResource); // 0x004743D0
 
-extern unsigned int gdwBitMasks_006CE268[]; // 0x006CE268
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
 
 
 
@@ -175,7 +175,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(); // 0x00
 
 extern D2MonGfxCacheStrc gaPlayerGfxCache[7]; // 0x007A7490
 
-extern unsigned int gdwBitMasks[]; // 0x006CE268
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
 
 int gbCharArchiveLoaded; // 0x007A8928
 
@@ -1500,7 +1500,7 @@ int __stdcall D2CMPSpriteValidate(D2GfxDataStrc* pContext, int nArg2, int nArg3)
 
 
 
-extern unsigned int gdwBitMasks[]; // 0x006CE268
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
 
 extern D2CofModeEntryStrc gaCofModeCodes[]; // 0x00712B04
 
@@ -1515,7 +1515,7 @@ static int GFX_LoadGfxNodeSetByte(D2UnitStrc* pUnit, int nIndex); // 0x0046EA50
 
 extern "C" const char gszPathFormat[]; // 0x006D4124
 
-extern const char* gaszHashedFileNames[]; // 0x006D6C30
+extern const char* const gaszHashedFileNames[]; // 0x006D6C30
 
 extern "C" int __cdecl sprintf(char* szDest, const char* szFormat, ...); // 0x006823FD
 
@@ -1624,7 +1624,7 @@ extern "C" char* __cdecl _strlwr(char* szString); // 0x006864E1
 extern "C" __declspec(dllimport) int __cdecl wsprintfA(char* szOut, const char* szFormat, ...); // 0x006CC468
 int __fastcall GFXUTIL_InitMonsterCelContext(D2GfxDataStrc* pContext, int nA, int nB, unsigned char nLayer, int nMode, unsigned int dwCode, D2HashedFileEntryStrc* pEntry, D2MonCofInfoStrc* pInfo, D2MonStatsTxt* pMonStats, int nIndex); // 0x004DBCF0
 int __stdcall D2CMPSpriteValidate(D2GfxDataStrc* pContext, int nArg2, int nArg3); // 0x006001F0
-extern unsigned int gdwBitMasks[]; // 0x006CE268
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
 extern D2CofModeEntryStrc gaCofModeCodes[]; // 0x00712B04
 extern D2HashedFileStrc gtGlobalHashedFile; // 0x007A78F0
 extern D2HashedFileStrc gtUnitGfxHashedFile; // 0x007A8100
@@ -2470,7 +2470,7 @@ static unsigned char GFX_GetHealthBarColor(D2UnitStrc* pUnit)
         return gabHealthBarColors[0];
     }
     D2MonStatsTxt* pMonStatsTxtRecord = DATATBLS_GetMonStatsTxtRecordInl(nClass);
-    if (pMonStatsTxtRecord->nMonStatsFlags[MONSTATSFLAGINDEX_INTERACT >> 3] & gdwBitMasks_006CE268[MONSTATSFLAGINDEX_INTERACT & 7])
+    if (pMonStatsTxtRecord->nMonStatsFlags[MONSTATSFLAGINDEX_INTERACT >> 3] & gdwBitMasks[MONSTATSFLAGINDEX_INTERACT & 7])
     {
         return gabHealthBarColors[3];
     }
@@ -3284,7 +3284,7 @@ static void GFX_PreloadRoomUnits(int bAsync)
             {
                 if ((nCounter++ & 0x1F) != 0)
                 {
-                    UI_DrawLoadingScreen(1);
+                    UIDrawLoadScreen(1);
                 }
             }
         }
@@ -4194,10 +4194,10 @@ int __fastcall GFX_DrawUnitShadow(D2UnitStrc* pUnit)
         switch (UI_GetPanelSlideMode())
         {
         case 1:
-            nDrawX += -(gnScreenWidth_0071146C / 4);
+            nDrawX += -(gnScreenWidth / 4);
             break;
         case 2:
-            nDrawX += gnScreenWidth_0071146C / 4;
+            nDrawX += gnScreenWidth / 4;
             break;
         }
     }
@@ -4649,12 +4649,9 @@ void __fastcall GFX_RefreshPathTarget(D2UnitStrc* pUnit)
     }
 }
 
-extern "C" const char* const gData_006D6C30[5]; // 0x006D6C30
-
 extern "C" const char gszPathFormat[6] = "%s\\%s"; // 0x006D4124
 
-extern "C" const char* const gData_006D6C30[5] = { "cmncof_a1.d2", "cmncof_a2.d2", "cmncof_a3.d2", "cmncof_a4.d2", "cmncof_a6.d2" }; // 0x006D6C30
-#pragma comment(linker, "/alternatename:?gaszHashedFileNames@@3PAPBDA=_gData_006D6C30")
+extern const char* const gaszHashedFileNames[5] = { "cmncof_a1.d2", "cmncof_a2.d2", "cmncof_a3.d2", "cmncof_a4.d2", "cmncof_a6.d2" }; // 0x006D6C30
 
 extern "C" const char gszMonstersDir[21] = "DATA\\GLOBAL\\MONSTERS"; // 0x006D6CAC
 
