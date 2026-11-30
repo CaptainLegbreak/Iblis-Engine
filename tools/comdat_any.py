@@ -15,6 +15,10 @@ Two more kinds of line, written by tools/static_export.py: "export SOURCE SYMBOL
 definition external (a static of one 1.14d object that Codex's pieces of the object refer to by name), and
 "local SOURCE SYMBOL" (written by dup_report.py) makes that object's copy local to it, and "drop SOURCE SYMBOL" also takes a static copy (the piece's own copy then refers to the exported one).
 
+A file link_bss.txt next to the list (written by tools/link_aliases.py) holds "SYMBOL OFFSET" lines: 1.14d's
+zero-initialised globals, each object's definition of one dropped and every reference pointed into one block laid
+out as 1.14d's .bss (iblis_bss_image).
+
 A file link_retarget.txt next to the list (written by tools/link_aliases.py) holds "SYMBOL TARGET OFFSET" lines:
 every object's references to SYMBOL are pointed at TARGET+OFFSET (a name for a place inside a global, which
 /alternatename can't express).
@@ -368,6 +372,15 @@ def main():
             w = line.split("#")[0].split()
             if len(w) == 2:
                 va_of[w[0]] = int(w[1], 16)
+    bss = {}                                       # 1.14d's zero-initialised globals: name -> offset in the image
+    bf = os.path.join(os.path.dirname(os.path.abspath(lst)), "link_bss.txt")
+    if os.path.exists(bf):
+        for line in open(bf):
+            w = line.split("#")[0].split()
+            if len(w) == 2:
+                bss[w[0]] = int(w[1], 0)
+    for n, off in bss.items():
+        retargets.setdefault(n, ("_iblis_bss_image", off))
     objs = []
     for a in args:
         if os.path.isdir(a):
@@ -384,6 +397,8 @@ def main():
             export(o, exports[src])
         if src in locals_:
             localize(o, locals_[src])
+        if bss:
+            drop(o, set(bss))                      # this object's own copy: its references now go to the name
         if retargets:
             retarget(o, retargets)
         if va_of:
