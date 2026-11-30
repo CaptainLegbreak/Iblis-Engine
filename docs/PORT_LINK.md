@@ -112,7 +112,7 @@ Codex's emit helpers (`sub_K06_Emittier1`, `sub_M127_Emit_00402B50`, ...) exist 
 address in 1.14d. A sink the link reports as referenced only from emit helpers is bound to `iblis_unreachable_emit`,
 which fails fast: reaching it would be a bug, not 1.14d behaviour.
 
-Measured on a tree synced from Codex lane14/data-2 (objects of data-1), with #63/#64's lists: 52 runtime routines and
+Measured on a tree synced from Codex lane14/data-2 with lane14/addr-2 (Fault.cpp), with #63/#64's lists: 52 runtime routines and
 library data and 13 sinks bound, **unresolved 227 → 112** (one runtime reference refused: grid.cpp's `sub_006829C0_CopyBuffer`, whose declaration the check can't
 read), the two documented refusals unchanged.
 
