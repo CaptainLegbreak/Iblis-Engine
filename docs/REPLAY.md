@@ -123,6 +123,7 @@ Measured on a tree synced from Codex lane14/link-1 with Iblis-Engine #63–#65 (
 | `drops` | 11,578 | **identical**: 3 difficulties × 3 game seeds, 3 monsters each spawned at the Blood Moor's entrance, every 5th treasure class dropped from each (6,673 items: class, quality, level, seed, flags, affixes, graphics, every stat) |
 | `save` | 1,416 | **identical**: a new character of each class, 3 difficulties × 2 game seeds (42 saves, all distinct), created as character creation creates it and written by `PLRSAVE2_CreateSaveFile`: every `.d2s` byte (958–981 bytes each: header, quests, waypoints, stats, skills, start items), with the last-played clock set to 0 and the checksum recomputed |
 | `movement` | 3,332 | **identical**: a new player of each class spawned in the Rogue Encampment as a joining client is (2 game seeds), then a script of walk, run and Shift + left-click commands, each followed by server ticks: per tick the mode (town walk, run, town neutral: Shift stands the player still on the server, as in 1.14d), the 16.16 position and the path target. Per-tick server movement is 1.14d's; the Shift-walk animation the player sees is drawn by the client and isn't covered here |
+| `combat` | 6,082 | **identical**: a new player of each class placed at the Blood Moor's entrance with a zombie, a fallen and a skeleton beside it (2 game seeds, all 42 monsters spawned); the player attacks with its left skill every 8 ticks while the monsters' AI fights back, up to 400 ticks: per tick the player's mode, life, experience and position and each monster's mode, life and position (attacks, hits, kills, experience, player deaths) |
 | `crt` | 131,174 | identical but for 10 lines, none of them anything the game does (docs/RUNTIME.md) |
 | `eax` | 791 | the values identical; what eax holds after the void calls differs (heap addresses), as expected: it records lane 12's question, not a game result |
 
@@ -135,4 +136,4 @@ Level 4's setup (both runners): single player's local server (`SERVER_Initialize
 game locked and its first act allocated as the server allocates it; each game is freed after its case
 (`SrvFreeGame`: the server holds only a few memory pools at once).
 
-Next: the save after a script (move, pick up, equip, level up) and a stock save loaded and written again; movement outside town and the client's side of it (the Shift-walk animation); then combat.
+Next: the save after a script (move, pick up, equip, level up) and a stock save loaded and written again; skills (each class's start skill on the right button), the client's side of movement (the Shift-walk animation), and a stock-written save loaded and written again.

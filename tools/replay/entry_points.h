@@ -86,7 +86,11 @@ namespace replay
     X(D2GAME_PACKETCALLBACK_Rcv0x01_Walk, 0x005497E0, int(__fastcall*)(D2GameStrc*, D2UnitStrc*, void*, int)) \
     X(D2GAME_PACKETCALLBACK_Rcv0x03_Run, 0x005498D0, int(__fastcall*)(D2GameStrc*, D2UnitStrc*, void*, int))  \
     X(D2GAME_PACKETCALLBACK_Rcv0x08_ShiftLeftSkillHold, 0x00549E80,                                           \
-      int(__fastcall*)(D2GameStrc*, D2UnitStrc*, void*, int))
+      int(__fastcall*)(D2GameStrc*, D2UnitStrc*, void*, int))                                                   \
+    X(D2GAME_PACKETCALLBACK_Rcv0x06_LeftSkillOnUnit, 0x00549D80,                                              \
+      int(__fastcall*)(D2GameStrc*, D2UnitStrc*, void*, int))                                                 \
+    X(SUNIT_GetServerUnit, 0x00552F60, D2UnitStrc*(__fastcall*)(D2GameStrc*, int, int))                        \
+    X(STATLIST_UnitGetStatValue, 0x00625480, int(__stdcall*)(D2UnitStrc*, int, unsigned short))
 
 // The game's globals the cases read: their 1.14d addresses, for both runners.
 #define REPLAY_GLOBALS(X) X(sgtDataTables, 0x0096BC30, D2DataTablesStrc) X(gtGameDataTable, 0x007A0690, char) \

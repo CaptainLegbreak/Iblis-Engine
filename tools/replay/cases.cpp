@@ -486,6 +486,98 @@ void CaseMovement(const replay::Functions& f)
         }
 }
 
+// Level 4: combat. For each class and game seed: a new player placed at the Blood Moor's entrance, three monsters
+// spawned beside it, and the player attacking them with its left skill (the client's left click on a unit, packet
+// 0x06) every 8 ticks while the monsters' AI fights back. Per tick: the player's mode, life and experience, and each
+// monster's mode and life, until 400 ticks or the monsters are gone.
+void CaseCombat(const replay::Functions& f)
+{
+    if (!Level2(f))
+        return;
+    f.DATATBLS_LoadAllTxts(0, 1, 0);
+    static const unsigned int kSeeds[] = {1, 0x12345678};
+    static const int kMonsters[] = {2, 19, 5};
+    int nClientId = 200;
+    for (unsigned int s = 0; s < sizeof(kSeeds) / sizeof(kSeeds[0]); ++s)
+        for (int nClass = 0; nClass < 7; ++nClass)
+        {
+            D2GameStrc* pGame = Level4Game(f, 0, kSeeds[s], 4);
+            printf("combat seed %08X class %d game %s\n", kSeeds[s], nClass, pGame ? "created" : "none");
+            fflush(stdout);
+            if (!pGame || !pGame->pAct[0])
+                continue;
+            int nX = 0, nY = 0;
+            D2ActiveRoomStrc* pRoom = f.DUNGEON_FindActSpawnLocationEx(pGame->pAct[0], 2, 0, &nX, &nY, 2);
+            D2ClientStrc* pClient = f.ClientAddToGame(pGame, ++nClientId, (unsigned char)nClass, "Replay", "", 0, 0, 0, 0);
+            D2UnitStrc* pPlayer = 0;
+            if (pClient && pRoom)
+                f.D2GAME_SAVE_GetUnitDataFromFile(pGame, pClient, "Replay", 0, &pPlayer, 0, 0, 0);
+            if (pPlayer)
+                f.CLIENTS_SpawnPlayer(pClient, pPlayer, pGame, pRoom, nX, nY);
+            printf("combat player %s at %d %d\n", pPlayer && pPlayer->pDynamicPath ? "placed" : "none", nX, nY);
+            if (!pPlayer || !pPlayer->pDynamicPath)
+            {
+                f.SrvFreeGame(gnLevel4Guid, pGame);
+                continue;
+            }
+            const unsigned int nPlayerGUID = pPlayer->dwUnitId;
+            int anGUID[3];
+            for (int m = 0; m < 3; ++m)
+            {
+                D2UnitStrc* pMonster = f.D2GAME_SpawnMonster(pGame, pRoom, nX + 5 + 2 * m, nY + 2 * m - 2, kMonsters[m], 1, 4, 0);
+                anGUID[m] = pMonster ? (int)pMonster->dwUnitId : -1;
+                printf("combat monster %d guid %d\n", kMonsters[m], anGUID[m]);
+            }
+            int nTarget = 0;
+            for (int t = 0; t < 400; ++t)
+            {
+                D2UnitStrc* pMe = f.SUNIT_GetServerUnit(pGame, 0, (int)nPlayerGUID);
+                if (!pMe)
+                {
+                    printf("combat tick %d player gone\n", pGame->dwGameFrame);
+                    break;
+                }
+                while (nTarget < 3 && (anGUID[nTarget] < 0 || !f.SUNIT_GetServerUnit(pGame, 1, anGUID[nTarget]) ||
+                                       f.SUNIT_GetServerUnit(pGame, 1, anGUID[nTarget])->dwAnimMode == 12 ||
+                                       f.STATLIST_UnitGetStatValue(f.SUNIT_GetServerUnit(pGame, 1, anGUID[nTarget]), 6, 0) <= 0))
+                    ++nTarget;
+                if (nTarget == 3)
+                {
+                    printf("combat tick %d monsters done\n", pGame->dwGameFrame);
+                    break;
+                }
+                if (t % 8 == 0)
+                {
+                    unsigned char aPacket[9] = {6, 1, 0, 0, 0};
+                    memcpy(aPacket + 5, &anGUID[nTarget], 4);
+                    const int nResult = f.D2GAME_PACKETCALLBACK_Rcv0x06_LeftSkillOnUnit(pGame, pMe, aPacket, 9);
+                    printf("combat attack %d result %d\n", anGUID[nTarget], nResult);
+                }
+                f.GAME_UpdateProgress(pGame);
+                pMe = f.SUNIT_GetServerUnit(pGame, 0, (int)nPlayerGUID);
+                if (!pMe)
+                    continue;
+                printf("combat tick %d player mode %d life %d xp %d pos %08X %08X", pGame->dwGameFrame, pMe->dwAnimMode,
+                       f.STATLIST_UnitGetStatValue(pMe, 6, 0), f.STATLIST_UnitGetStatValue(pMe, 13, 0),
+                       pMe->pDynamicPath ? pMe->pDynamicPath->dwPrecisionX : 0, pMe->pDynamicPath ? pMe->pDynamicPath->dwPrecisionY : 0);
+                for (int m = 0; m < 3; ++m)
+                {
+                    D2UnitStrc* pMonster = anGUID[m] < 0 ? 0 : f.SUNIT_GetServerUnit(pGame, 1, anGUID[m]);
+                    if (pMonster)
+                        printf(" | m%d mode %d life %d pos %08X %08X", m, pMonster->dwAnimMode,
+                               f.STATLIST_UnitGetStatValue(pMonster, 6, 0),
+                               pMonster->pDynamicPath ? pMonster->pDynamicPath->dwPrecisionX : 0,
+                               pMonster->pDynamicPath ? pMonster->pDynamicPath->dwPrecisionY : 0);
+                    else
+                        printf(" | m%d gone", m);
+                }
+                printf("\n");
+                fflush(stdout);
+            }
+            f.SrvFreeGame(gnLevel4Guid, pGame);
+        }
+}
+
 // Level 3: map generation. For each difficulty, act and seed: the act allocated as the server allocates it
 // (DUNGEON_AllocAct, no client, no automap), every level of the act initialised (DRLG_GetLevel, DRLG_InitLevel), and
 // per level its type, position and size and each room's seed, position, size, type, flags and status, in the
@@ -610,7 +702,7 @@ struct Case
 };
 
 const Case kCases[] = {{"rng", CaseRng, 0}, {"bitbuf", CaseBitBuffer, 0}, {"startup", CaseStartup, 1},
-                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"sysinfo", CaseSysInfo, 1}, {"drops", CaseDrops, 1}, {"save", CaseSave, 1}, {"movement", CaseMovement, 1}, {"eax", CaseEax, 1}};
+                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"sysinfo", CaseSysInfo, 1}, {"drops", CaseDrops, 1}, {"save", CaseSave, 1}, {"movement", CaseMovement, 1}, {"combat", CaseCombat, 1}, {"eax", CaseEax, 1}};
 
 replay::Functions gFunctions;
 const Case* gpCase;
