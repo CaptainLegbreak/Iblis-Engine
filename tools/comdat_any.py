@@ -26,6 +26,7 @@ every object's references to SYMBOL are pointed at TARGET+OFFSET (a name for a p
 usage: comdat_any.py LIST OBJ_OR_DIR...   (run before each static library is archived; a directory is searched for
                                           .obj files; changes nothing else)
 """
+import collections
 import os
 import struct
 import sys
@@ -290,11 +291,14 @@ def retarget(path, wanted):
 IMAGE_SCN_LNK_COMDAT = 0x1000
 
 
-def layout(path, va_of):
-    """Name each data COMDAT section of this object after the 1.14d address of the global it holds
-    (.data$d2<VA>, .rdata$d2<VA>, .bss$d2<VA>): the linker sorts a section's $-parts by name, so the program's
-    globals come out in 1.14d's order, and code that reads past one global into the next (a table indexed from
-    its middle) reads what it read in 1.14d. va_of: {symbol: VA} (cmake/link_layout.txt, from Codex's map)."""
+def layout(path, va_of, next_of):
+    """Give each data COMDAT section of this object the 1.14d place of the global it holds: named after its
+    address (.data$d2<VA>, .rdata$d2<VA>, so the linker sorts them in 1.14d's order), aligned on 1 byte, and
+    exactly as long as 1.14d's slot for it, up to the next global's address (next_of): a zero tail longer than the
+    slot is cut, a slot longer than the global is padded with zeros. Then every global starts where 1.14d's did
+    relative to its neighbours, and code that reads one global as part of the one before (a menu header whose
+    last fields are the next record, a count read with the table after it) reads what it read in 1.14d.
+    va_of: {symbol: VA} (cmake/link_layout.txt, from Codex's map)."""
     data = bytearray(open(path, "rb").read())
     symptr, nsym, rec, secsize = coff_layout(data)
     strtab = symptr + nsym * rec
@@ -309,28 +313,48 @@ def layout(path, va_of):
             return data[s:data.index(b"\0", s)].decode("latin-1")
         return raw.rstrip(b"\0").decode("latin-1")
 
-    rename = {}
+    rename, secaux = {}, {}
     i = 0
     while i < nsym:
         off = symptr + i * rec
         sec = struct.unpack_from(secfmt, data, off + 12)[0]
         storage = data[off + 12 + secsize + 2]
         naux = data[off + 12 + secsize + 3]
-        if storage in (2, 3) and sec > 0 and not naux:
-            va = va_of.get(name(off))
+        nm = name(off)
+        if storage == 3 and naux >= 1 and sec > 0 and nm.startswith("."):
+            secaux.setdefault(sec, off + rec)
+        elif storage in (2, 3) and sec > 0 and not naux and struct.unpack_from("<I", data, off + 8)[0] == 0:
+            va = va_of.get(nm)
             if va is not None:
                 rename.setdefault(sec, va)
         i += 1 + naux
-    newstr = bytearray()
+    newstr, tail = bytearray(), bytearray()
+    end = len(data)
     changed = 0
     for sec, va in rename.items():
         hdr = shoff + (sec - 1) * 40
         ch = struct.unpack_from("<I", data, hdr + 36)[0]
         raw = bytes(data[hdr:hdr + 8]).rstrip(b"\0").decode("latin-1")
-        base = raw if not raw.startswith("/") else None
-        if not (ch & IMAGE_SCN_LNK_COMDAT) or base not in (".data", ".rdata", ".bss"):
+        if not (ch & IMAGE_SCN_LNK_COMDAT) or raw not in (".data", ".rdata"):
             continue                               # only a global of its own section (/Gw) moves
-        full = ("%s$d2%08X" % (base, va)).encode("latin-1")
+        size, ptr = struct.unpack_from("<II", data, hdr + 16)
+        relptr, nrel = struct.unpack_from("<I", data, hdr + 24)[0], struct.unpack_from("<H", data, hdr + 32)[0]
+        slot = next_of.get(va, 0) - va
+        if 0 < slot < size:
+            reach = max([struct.unpack_from("<I", data, relptr + r * 10)[0] + 4 for r in range(nrel)] or [0])
+            if reach <= slot and not any(data[ptr + slot:ptr + size]):
+                size = slot                        # the tail is zeros and nothing points into it: 1.14d's slot
+        elif slot > size and slot - size < 0x10000:
+            body = bytes(data[ptr:ptr + size]) + bytes(slot - size)
+            struct.pack_into("<I", data, hdr + 20, end + len(tail))   # the padded body goes at the file's end
+            tail.extend(body)
+            size = slot
+        struct.pack_into("<I", data, hdr + 16, size)
+        if sec in secaux:
+            struct.pack_into("<I", data, secaux[sec], size)          # the COMDAT's length
+        ch = (ch & ~0x00F00000) | 0x00100000                         # IMAGE_SCN_ALIGN_1BYTES
+        struct.pack_into("<I", data, hdr + 36, ch)
+        full = ("%s$d2%08X" % (raw, va)).encode("latin-1")
         off = strsize + len(newstr)
         newstr.extend(full + b"\0")
         data[hdr:hdr + 8] = ("/%d" % off).encode("latin-1").ljust(8, b"\0")
@@ -338,6 +362,14 @@ def layout(path, va_of):
     if changed:
         data[strtab + strsize:strtab + strsize] = newstr
         struct.pack_into("<I", data, strtab, strsize + len(newstr))
+        if tail:                                   # the string table grew in front of the end: move the bodies
+            shift = len(newstr)
+            for sec in rename:
+                hdr = shoff + (sec - 1) * 40
+                p = struct.unpack_from("<I", data, hdr + 20)[0]
+                if p >= end:
+                    struct.pack_into("<I", data, hdr + 20, p + shift)
+            data.extend(tail)
         open(path, "wb").write(bytes(data))
     return changed
 
@@ -365,22 +397,36 @@ def main():
             w = line.split("#")[0].split()
             if len(w) == 3:
                 retargets[w[0]] = (w[1], int(w[2], 0))
-    va_of = {}                                     # written by tools/link_aliases.py, next to the list
+    va_of, va_src = {}, {}                         # written by tools/link_aliases.py, next to the list
     lf = os.path.join(os.path.dirname(os.path.abspath(lst)), "link_layout.txt")
     if os.path.exists(lf):
         for line in open(lf):
             w = line.split("#")[0].split()
             if len(w) == 2:
                 va_of[w[0]] = int(w[1], 16)
-    bss = {}                                       # 1.14d's zero-initialised globals: name -> offset in the image
+            elif len(w) == 3:                      # a file's own global (a static, by its address comment)
+                va_src.setdefault(w[0], {})[w[1]] = int(w[2], 16)
+    vas = sorted(set(va_of.values()) | {v for d in va_src.values() for v in d.values()})
+    next_of = {a: b for a, b in zip(vas, vas[1:])}
+    bss, bss_src = {}, {}                          # 1.14d's zero-initialised globals: name -> offset in the image
     bf = os.path.join(os.path.dirname(os.path.abspath(lst)), "link_bss.txt")
     if os.path.exists(bf):
         for line in open(bf):
             w = line.split("#")[0].split()
             if len(w) == 2:
                 bss[w[0]] = int(w[1], 0)
+            elif len(w) == 3:                      # a file's own (a static, by its address comment)
+                bss_src.setdefault(w[0], {})[w[1]] = int(w[2], 0)
     for n, off in bss.items():
         retargets.setdefault(n, ("_iblis_bss_image", off))
+    # a file's own: other files that name it (an exported static) point there too, unless files disagree
+    seen = collections.defaultdict(set)
+    for d in bss_src.values():
+        for n, off in d.items():
+            seen[n].add(off)
+    for n, offs in seen.items():
+        if len(offs) == 1 and n not in retargets:
+            retargets[n] = ("_iblis_bss_image", next(iter(offs)))
     objs = []
     for a in args:
         if os.path.isdir(a):
@@ -397,12 +443,13 @@ def main():
             export(o, exports[src])
         if src in locals_:
             localize(o, locals_[src])
-        if bss:
-            drop(o, set(bss))                      # this object's own copy: its references now go to the name
-        if retargets:
-            retarget(o, retargets)
-        if va_of:
-            layout(o, va_of)
+        own = bss_src.get(src, {})
+        if bss or own:
+            drop(o, set(bss) | set(own))           # this object's own copy: its references now go to the name
+        if retargets or own:
+            retarget(o, dict(retargets, **{n: ("_iblis_bss_image", off) for n, off in own.items()}))
+        if va_of or src in va_src:
+            layout(o, dict(va_of, **va_src.get(src, {})), next_of)
         mark(o, wanted)
     return 0
 
