@@ -97,40 +97,31 @@ The oracle doesn't call the C runtime's init functions one by one: it runs Game.
 at a stock start (heap, locks, I/O, the static constructors of every module) and the case runs where the game
 would begin. The case then leaves with `ExitProcess`, never returning into the game.
 
-## The engine runner until the engine links
+## The engine runner
 
-`replay_engine` links only the game files its cases call (`IBLIS_REPLAY_GAME_SOURCES` in CMakeLists.txt) with
-`/FORCE:UNRESOLVED`, and for `sfile` the Storm and Fog libraries with the link aliases
-(`Source/Main/link_aliases.cpp`). Two rules keep that honest:
-
-- Every function and global a case reaches must be bound to its definition. Those files still name some of
-  them differently from the definitions (docs/PORT_LINK.md); `tools/replay/engine_links.cpp` binds those names
-  to the definition at the address their declaration gives, taken once from Codex's `LINK_DEBT.json` for these
-  files. When a case or a file is added, extend it the same way.
-- What stays unresolved must be code no case reaches. An unresolved global becomes address 0: under wine a read
-  of it gives zeros instead of a crash, which is how the first `bitbuf` run differed (Fog's mask table,
-  `gadwLowMasks`, is defined as `gData_006CE368`). So a new case that differs is first checked for this: link
-  the runner by hand without `/FORCE:UNRESOLVED` and look for its globals in the list.
-
-Once the engine links as a whole, the runner links the engine's libraries instead and both rules go.
+`replay_engine` links the whole engine, as `Game.exe` links it: every module with `/WHOLEARCHIVE`, the game's
+Main sources, the link aliases and the comdat lists (docs/PORT_LINK.md), `/OPT:NOREF /OPT:NOICF` so the data keeps
+1.14d's order. It writes `replay_engine.map`; a case that crashes prints the faulting address and the frame chain
+on stderr (`engine_crash.cpp`), to name the function with the map.
 
 ## State
 
-- `sfile`: the oracle side runs; the engine side waits for Storm's unsourced globals (see the case).
-- `crt`: identical but for 10 of 131,174 lines, none of them anything the game does (docs/RUNTIME.md).
-- `rng`, `bitbuf`, `startup`: identical between stock 1.14d and the engine (2,169, 1,993 and 4,163 lines; MSVC
-  19.44 under wine, the user's 1.14d install).
-- Next: level 2 (Storm with the player's MPQs, D2Lang, the data tables), toward `drlg`. What the source says:
-  - The game's order (`GameInit` 0x004064C0, `GameStart` 0x00405C30): `FOG_SetLogPrefix`, `FOG_InitErrorMgr`,
-    `MAINMENUS_InitStorm`, `FOG_AsyncDataInitialize(1, 0)`, `ARCHIVE_LoadArchives` (0x004FAB90),
-    `ARCHIVE_LoadExpansionArchives` (0x004FAEC0), `STRTABLE_GetLanguage`; the data tables come later, from the
-    module that starts (`DATATBLS_LoadAllTxts`, 0x00619300). The oracle's level 2 calls this sequence from
-    the case, after level 1, instead of `GameStart`.
-  - Where the archives are found: `FOG_GetInstallPath` reads the registry's `InstallPath`, else the folder of
-    the running exe, which in the oracle is the runner's, not Game.exe's. The oracle must not write the
-    player's registry; it needs Storm's base path pointed at the game folder (`SFileSetBasePath`, 0x004164B0)
-    and the install-path lookup answered with the `--game` folder. Which of the two the archive loader
-    honours is the first thing to establish.
-  - The engine side of any level 2 case needs the engine to link as a whole (lane 14 queue item 6): the data
-    tables reach most of D2Common, Fog, Storm and D2Lang, beyond what `/FORCE:UNRESOLVED` can keep honest.
-- `drlg`, `drops` and `save`: designed above, not written.
+Measured on a tree synced from Codex lane14/link-1 with Iblis-Engine #63–#65 (the engine links as a whole), MSVC
+19.44 under wine, the user's 1.14d install (d2data, d2exp, d2sfx, Patch_D2):
+
+| Case | Lines | Result |
+|---|---|---|
+| `rng` | 2,169 | identical |
+| `bitbuf` | 1,993 | identical |
+| `startup` | 4,163 | identical |
+| `sfile` | 938 | identical (Storm's caller globals now have storage: #65's bss blocks) |
+| `tables` | 1,094 | identical: the record counts, and lvlprest.txt record by record |
+| `drlg` | 174,393 | **identical**: 3 difficulties × 5 acts × 8 seeds, every level initialised, every room's seed, position, size, type, flags and status |
+| `crt` | 131,174 | identical but for 10 lines, none of them anything the game does (docs/RUNTIME.md) |
+| `eax` | 791 | the values identical; what eax holds after the void calls differs (heap addresses), as expected: it records lane 12's question, not a game result |
+
+`drlg` first crashed on Act I's Cold Plains: Outdoors.cpp reads its border table from the middle, into the global
+before it, which an ordinary link places elsewhere. The engine now keeps 1.14d's data order (docs/PORT_LINK.md,
+"1.14d's data order"), and the whole case is identical.
+
+Next: `drops` and `save` (level 4, a server game), then combat.

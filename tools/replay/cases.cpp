@@ -2,6 +2,7 @@
 // prints what they computed, one fact per line.
 #include "entry_points.h"
 #include "crt_points.h"
+#include "../../Source/Include/D2LevelTxt.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -237,6 +238,13 @@ void CaseTables(const replay::Functions& f)
     printf("tables montype %d monumod %d monprop %d hireling %d npc %d difficultylevels %d overlay %d pettype %d\n",
            t.nMonTypeTxtRecordCount, t.nMonUModTxtRecordCount, t.nMonPropTxtRecordCount, t.nHirelingTxtRecordCount,
            t.nNpcTxtRecordCount, t.nDifficultyLevelsTxtRecordCount, t.nOverlayTxtRecordCount, t.nPetTypeTxtRecordCount);
+    // lvlprest.txt record by record (no pointers in it): what map generation reads for each preset
+    for (int i = 0; i < t.nLvlPrestTxtRecordCount; ++i)
+    {
+        const D2LvlPrestTxt& r = t.pLvlPrestTxt[i];
+        printf("tables lvlprest %d def %d level %d files %d size %d %d crc %08X\n", i, r.dwDef, r.dwLevelId, r.dwFiles,
+               r.nSizeX, r.nSizeY, Crc32((const unsigned char*)&r, sizeof(r)));
+    }
 }
 
 // Level 3: map generation. For each difficulty, act and seed: the act allocated as the server allocates it
@@ -269,11 +277,14 @@ void CaseDrlg(const replay::Functions& f)
                         printf("drlg level %d none\n", nLevel);
                         continue;
                     }
+                    printf("drlg level %d init\n", nLevel);
+                    fflush(stdout);
                     f.DRLG_InitLevel(pLevel);
                     printf("drlg level %d type %d leveltype %d pos %d %d size %d %d rooms %d seed %08X %08X\n",
                            pLevel->eLevelId, pLevel->nDrlgType, pLevel->nLevelType, pLevel->nPosX, pLevel->nPosY,
                            pLevel->nWidth, pLevel->nHeight, pLevel->nRooms, pLevel->pSeed.nLowSeed,
                            pLevel->pSeed.nHighSeed);
+                    fflush(stdout);                 // a crash in the next level leaves this one's lines
                     int n = 0;
                     for (D2DrlgRoomStrc* pRoom = pLevel->ptRoomFirst; pRoom; pRoom = pRoom->pDrlgRoomNext, ++n)
                         printf("drlg level %d room %d seed %08X at %d %d size %d %d type %d flags %08X status %d\n",

@@ -20,7 +20,8 @@ int __stdcall SFileOpenFileEx(void* hMpq, const char* szFileName, unsigned int d
 int __stdcall SFileGetFileSize(void* hFile, unsigned int* pdwFileSizeHigh);
 int __stdcall SFileReadFile(void* hFile, void* pBuffer, int nToRead, int* pnRead, void* pOverlapped);
 int __stdcall SFileCloseFile(void* hFile);
-void __stdcall DATATBLS_LoadAllTxts(void* hArchive, int bLoadFiles, int extra);
+void __stdcall DataTablesInitAll(void* hArchive, int bLoadFiles, int extra);   // 0x00619300 (Codex's name)
+static auto& DATATBLS_LoadAllTxts = DataTablesInitAll;
 extern D2DataTablesStrc sgtDataTables;
 void __fastcall FOG_SetLogPrefix(const char* szLogPrefix);
 void __fastcall FOG_InitErrorMgr(const char* szProgramName, const char* szVersion, int bLogToFile);
@@ -64,8 +65,11 @@ bool replay::Bind(Functions* f, int, char**)
     return true;
 }
 
+void ReplayInstallCrashReport();                 // engine_crash.cpp
+
 int replay::Start(int, void (*pfnCase)())
 {
+    ReplayInstallCrashReport();
     pfnCase();
     return 0;
 }
