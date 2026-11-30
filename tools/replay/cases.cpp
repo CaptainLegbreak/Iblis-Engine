@@ -3,6 +3,7 @@
 #include "entry_points.h"
 #include "crt_points.h"
 #include "../../Source/Include/D2LevelTxt.h"
+#include "../../Source/Include/D2UnitData.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -490,7 +491,7 @@ void CaseMovement(const replay::Functions& f)
 // spawned beside it, and the player attacking them with its left skill (the client's left click on a unit, packet
 // 0x06) every 8 ticks while the monsters' AI fights back. Per tick: the player's mode, life and experience, and each
 // monster's mode and life, until 400 ticks or the monsters are gone.
-void CaseCombat(const replay::Functions& f)
+void CaseFight(const replay::Functions& f, bool bSkill)
 {
     if (!Level2(f))
         return;
@@ -548,17 +549,22 @@ void CaseCombat(const replay::Functions& f)
                 }
                 if (t % 8 == 0)
                 {
-                    unsigned char aPacket[9] = {6, 1, 0, 0, 0};
+                    unsigned char aPacket[9] = {(unsigned char)(bSkill ? 0x0D : 6), 1, 0, 0, 0};
                     memcpy(aPacket + 5, &anGUID[nTarget], 4);
-                    const int nResult = f.D2GAME_PACKETCALLBACK_Rcv0x06_LeftSkillOnUnit(pGame, pMe, aPacket, 9);
+                    const int nResult = bSkill ? f.D2GAME_PACKETCALLBACK_Rcv0x0D_RightSkillOnUnit(pGame, pMe, aPacket, 9)
+                                               : f.D2GAME_PACKETCALLBACK_Rcv0x06_LeftSkillOnUnit(pGame, pMe, aPacket, 9);
                     printf("combat attack %d result %d\n", anGUID[nTarget], nResult);
                 }
                 f.GAME_UpdateProgress(pGame);
                 pMe = f.SUNIT_GetServerUnit(pGame, 0, (int)nPlayerGUID);
                 if (!pMe)
                     continue;
-                printf("combat tick %d player mode %d life %d xp %d pos %08X %08X", pGame->dwGameFrame, pMe->dwAnimMode,
-                       f.STATLIST_UnitGetStatValue(pMe, 6, 0), f.STATLIST_UnitGetStatValue(pMe, 13, 0),
+                printf("combat tick %d player mode %d life %d xp %d", pGame->dwGameFrame, pMe->dwAnimMode,
+                       f.STATLIST_UnitGetStatValue(pMe, 6, 0), f.STATLIST_UnitGetStatValue(pMe, 13, 0));
+                if (bSkill)
+                    printf(" mana %d skill %d", f.STATLIST_UnitGetStatValue(pMe, 8, 0),
+                           pMe->pPlayerData ? pMe->pPlayerData->nRightSkillId : -1);
+                printf(" pos %08X %08X",
                        pMe->pDynamicPath ? pMe->pDynamicPath->dwPrecisionX : 0, pMe->pDynamicPath ? pMe->pDynamicPath->dwPrecisionY : 0);
                 for (int m = 0; m < 3; ++m)
                 {
@@ -576,6 +582,19 @@ void CaseCombat(const replay::Functions& f)
             }
             f.SrvFreeGame(gnLevel4Guid, pGame);
         }
+}
+
+void CaseCombat(const replay::Functions& f)
+{
+    CaseFight(f, false);
+}
+
+// Level 4: skills. The combat case with the player's right-button skill on the monster (packet 0x0D): each class's
+// start skill where charstats.txt gives one (Fire Bolt, Raise Skeleton, ...), otherwise its plain attack; per tick
+// mana and the skill in hand as well.
+void CaseSkills(const replay::Functions& f)
+{
+    CaseFight(f, true);
 }
 
 // Level 2: the cinematics' files, as the renderers open them for Bink (GLIDE_PlayVideoFile and its D2DDraw and
@@ -754,7 +773,7 @@ struct Case
 };
 
 const Case kCases[] = {{"rng", CaseRng, 0}, {"bitbuf", CaseBitBuffer, 0}, {"startup", CaseStartup, 1},
-                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"sysinfo", CaseSysInfo, 1}, {"drops", CaseDrops, 1}, {"save", CaseSave, 1}, {"movement", CaseMovement, 1}, {"combat", CaseCombat, 1}, {"video", CaseVideo, 1}, {"eax", CaseEax, 1}};
+                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"sysinfo", CaseSysInfo, 1}, {"drops", CaseDrops, 1}, {"save", CaseSave, 1}, {"movement", CaseMovement, 1}, {"combat", CaseCombat, 1}, {"video", CaseVideo, 1}, {"skills", CaseSkills, 1}, {"eax", CaseEax, 1}};
 
 replay::Functions gFunctions;
 const Case* gpCase;

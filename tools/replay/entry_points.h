@@ -89,6 +89,8 @@ namespace replay
       int(__fastcall*)(D2GameStrc*, D2UnitStrc*, void*, int))                                                   \
     X(D2GAME_PACKETCALLBACK_Rcv0x06_LeftSkillOnUnit, 0x00549D80,                                              \
       int(__fastcall*)(D2GameStrc*, D2UnitStrc*, void*, int))                                                 \
+    X(D2GAME_PACKETCALLBACK_Rcv0x0D_RightSkillOnUnit, 0x0054A040,                                             \
+      int(__fastcall*)(D2GameStrc*, D2UnitStrc*, void*, int))                                                 \
     X(SUNIT_GetServerUnit, 0x00552F60, D2UnitStrc*(__fastcall*)(D2GameStrc*, int, int))                        \
     X(STATLIST_UnitGetStatValue, 0x00625480, int(__stdcall*)(D2UnitStrc*, int, unsigned short))
 
