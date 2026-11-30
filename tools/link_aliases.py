@@ -39,6 +39,29 @@ EMIT = re.compile(r"^sub_[A-Z]\d+_Emit")
 MAPLINE = re.compile(r"^\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s+(f\s+)?(?:i\s+)?(\S+)\s*$")
 
 
+def literal_text(sym):
+    """The bytes of a string literal from its symbol (??_C@_<len><hash>@<text>), or None where the name doesn't
+    hold the whole string (MSVC keeps the first 32 bytes in the name) or uses an escape not handled here."""
+    m = re.match(r"^\?\?_C@_0(\d|[A-P]+@)([A-P]+)@(.*)@$", sym)       # _0: a narrow string
+    if not m:
+        return None
+    n = m.group(1)
+    length = int(n) + 1 if n.isdigit() else int("".join("%X" % (ord(c) - 65) for c in n[:-1]), 16)
+    body, out, i = m.group(3), bytearray(), 0
+    special = ",/\\:. \n\t'-"
+    while i < len(body):
+        c = body[i]
+        if c != "?":
+            out.append(ord(c)); i += 1
+        elif body[i + 1] == "$":
+            out.append((ord(body[i + 2]) - 65) * 16 + ord(body[i + 3]) - 65); i += 4
+        elif body[i + 1].isdigit():
+            out.append(ord(special[int(body[i + 1])])); i += 2
+        else:
+            return None
+    return bytes(out) if len(out) == length else None
+
+
 def library_names(path):
     """{VA: name} of the C runtime routines and import thunks in Codex's link map (out/link/linked.map): the name
     the library itself gives the function at that address (not one of Codex's own names for it). The names are
@@ -59,7 +82,8 @@ def library_names(path):
         elif not func:
             # data: a string literal's or a vftable's own symbol (named by its content, so any object holding the
             # same literal defines it) before a library-internal name
-            rank = 0 if name.startswith(("??_C@", "??_7")) else 1
+            # (a vftable first: identical bytes are folded, and a vftable's can read as a short literal)
+            rank = 0 if name.startswith("??_7") else 1 if name.startswith("??_C@") else 2
             if va not in data or rank < data[va][0]:
                 data[va] = (rank, name)
     for va, (_, name) in data.items():
@@ -192,6 +216,20 @@ def main():
              "//",
              "// %d aliases. Not aliased, by reason: %s" % (len(aliases), ", ".join("%s %d" % kv for kv in sorted(why.items()))),
              ""]
+    lits = sorted({aliases[r] for r in aliases if aliases[r].startswith("??_C@") and literal_text(aliases[r])})
+    if lits:
+        # the runtime's copy of a literal isn't linked in (the C runtime is a DLL here, and literals are pooled per
+        # object): the engine defines each one the game's data points at, and the references bind to that
+        def c_str(b):
+            return '"' + "".join(chr(x) if 32 <= x < 127 and chr(x) not in '"\\?' else "\\x%02x\"\"" % x
+                                 for x in b[:-1]) + '"'
+        lit_name = {l: "iblis_runtime_literal_%d" % k for k, l in enumerate(lits)}
+        lines += ["// String literals of the C runtime that the game's data points at (named by the runtime's symbol)."]
+        lines += ['extern "C" const char %s[] = %s; // %s' % (lit_name[l], c_str(literal_text(l)), l) for l in lits]
+        lines.append("")
+        for r in aliases:
+            if aliases[r] in lit_name:
+                aliases[r] = "_" + lit_name[aliases[r]]
     if unreachable:
         lines += ["// Sinks only Codex's emit helpers call (never called by the game: a call is a bug, so it traps).",
                   "#include <intrin.h>",
