@@ -15,6 +15,10 @@ Two more kinds of line, written by tools/static_export.py: "export SOURCE SYMBOL
 definition external (a static of one 1.14d object that Codex's pieces of the object refer to by name), and
 "drop SOURCE SYMBOL" also takes a static copy (the piece's own copy then refers to the exported one).
 
+A file link_retarget.txt next to the list (written by tools/link_aliases.py) holds "SYMBOL TARGET OFFSET" lines:
+every object's references to SYMBOL are pointed at TARGET+OFFSET (a name for a place inside a global, which
+/alternatename can't express).
+
 usage: comdat_any.py LIST OBJ_OR_DIR...   (run before each static library is archived; a directory is searched for
                                           .obj files; changes nothing else)
 """
@@ -182,6 +186,72 @@ def export(path, wanted):
     return changed
 
 
+def retarget(path, wanted):
+    """Point this object's references to the wanted symbols at another symbol, at an offset: {symbol: (target,
+    offset)}. The undefined symbol is renamed to the target (so nothing of the old name is left for the linker to
+    look for), and the offset is added to the value each relocation to it holds in place (x86 COFF keeps the addend
+    in the section's bytes). Returns how many symbols were retargeted."""
+    data = bytearray(open(path, "rb").read())
+    symptr, nsym, rec, secsize = coff_layout(data)
+    strtab = symptr + nsym * rec
+    shoff, nsec = section_headers(data)
+    secfmt = "<i" if secsize == 4 else "<h"
+    strsize = struct.unpack_from("<I", data, strtab)[0]
+    newstr = bytearray()
+    placed = {}
+
+    def name(off):
+        raw = data[off:off + 8]
+        if raw[:4] == b"\0\0\0\0":
+            s = strtab + struct.unpack_from("<I", raw, 4)[0]
+            return data[s:data.index(b"\0", s)].decode("latin-1")
+        return raw.rstrip(b"\0").decode("latin-1")
+
+    offset_of = {}                                 # symbol index -> offset to add
+    i = 0
+    while i < nsym:
+        off = symptr + i * rec
+        sec = struct.unpack_from(secfmt, data, off + 12)[0]
+        value = struct.unpack_from("<I", data, off + 8)[0]
+        storage = data[off + 12 + secsize + 2]
+        naux = data[off + 12 + secsize + 3]
+        nm = name(off)
+        if storage == 2 and sec == 0 and value == 0 and nm in wanted:
+            tgt, k = wanted[nm]
+            b = tgt.encode("latin-1")
+            if len(b) <= 8:
+                data[off:off + 8] = b.ljust(8, b"\0")
+            else:
+                if tgt not in placed:
+                    placed[tgt] = strsize + len(newstr); newstr.extend(b + b"\0")
+                struct.pack_into("<II", data, off, 0, placed[tgt])
+            offset_of[i] = k
+        i += 1 + naux
+    if not offset_of:
+        return 0
+    for s in range(nsec):
+        hdr = shoff + s * 40
+        raw = struct.unpack_from("<I", data, hdr + 20)[0]
+        relptr = struct.unpack_from("<I", data, hdr + 24)[0]
+        nrel = struct.unpack_from("<H", data, hdr + 32)[0]
+        ch = struct.unpack_from("<I", data, hdr + 36)[0]
+        first = 0
+        if ch & 0x01000000:
+            nrel = struct.unpack_from("<I", data, relptr)[0]; first = 1
+        for r in range(first, nrel):
+            ro = relptr + r * 10
+            k = offset_of.get(struct.unpack_from("<I", data, ro + 4)[0])
+            if k:
+                typ = struct.unpack_from("<H", data, ro + 8)[0]
+                if typ in (0x06, 0x07, 0x14):             # DIR32, DIR32NB, REL32: a 32-bit addend in place
+                    at = raw + struct.unpack_from("<I", data, ro)[0]
+                    struct.pack_into("<i", data, at, struct.unpack_from("<i", data, at)[0] + k)
+    data[strtab + strsize:strtab + strsize] = newstr
+    struct.pack_into("<I", data, strtab, strsize + len(newstr))
+    open(path, "wb").write(bytes(data))
+    return len(offset_of)
+
+
 def main():
     lst, args = sys.argv[1], sys.argv[2:]
     wanted, drops, exports = set(), {}, {}
@@ -196,6 +266,13 @@ def main():
             exports.setdefault(w[1], set()).add(w[2])
         else:
             wanted.add(w[0])
+    retargets = {}                                 # written by tools/link_aliases.py, next to the list
+    rt = os.path.join(os.path.dirname(os.path.abspath(lst)), "link_retarget.txt")
+    if os.path.exists(rt):
+        for line in open(rt):
+            w = line.split("#")[0].split()
+            if len(w) == 3:
+                retargets[w[0]] = (w[1], int(w[2], 0))
     objs = []
     for a in args:
         if os.path.isdir(a):
@@ -210,6 +287,8 @@ def main():
             drop(o, drops[src])
         if src in exports:
             export(o, exports[src])
+        if retargets:
+            retarget(o, retargets)
         mark(o, wanted)
     return 0
 

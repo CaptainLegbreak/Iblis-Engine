@@ -100,6 +100,15 @@ duplicates. Codex lane14/data-2 takes the rest of renamed_definition except 7: `
 `NPCMENU_ClearUnicode` (declared with other types than their definitions), `GrowListArray` (a placeholder struct for
 Storm's hash-table template), and Ignorelist's three RTTI type-name strings (as literals, Codex's borrowed data rises).
 
+A static that a file names under another name (link_report's placeholder and different_identifier: CharSel.cpp's
+`gpCurrentCharEntry`, which another piece calls `gpCharEntry_00779DC0`) is exported the same way, so the alias check
+of #62/#65 can bind the other name to it: 21 more exports and drops.
+
+`comdat_any.py` also applies `cmake/link_retarget.txt` (written by #65's `link_aliases.py`): `SYMBOL TARGET OFFSET`
+points every reference to SYMBOL at TARGET+OFFSET, for a name that is a place inside a global (1.14d's
+`gnGlobal_007BCA34` is a field of `gtTradePage2Grid`), which `/alternatename` can't express. The undefined symbol
+is renamed to the target and the offset added to each relocation's in-place addend.
+
 ## Totals
 
 | Category | References | Symbols |

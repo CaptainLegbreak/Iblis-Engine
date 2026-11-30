@@ -19,8 +19,12 @@ usage: static_export.py BUILD_DIR LINK_REPORT_JSON CODEX_DIR >> cmake/comdat_any
 import collections, csv, json, os, re, subprocess, sys
 
 build, report, codex = sys.argv[1:4]
-items = [x for x in json.load(open(report))["items"] if x["category"] == "renamed_definition"]
-wanted = {x["symbol"] for x in items}
+items = json.load(open(report))["items"]
+wanted = {x["symbol"] for x in items if x["category"] == "renamed_definition"}
+# a reference under another name than its definition's (placeholder, different_identifier): the definition, if it
+# is a static, is exported too, so tools/link_aliases.py can bind the reference to it
+other_ids = {x["definition"] for x in items if x["category"] in ("placeholder", "different_identifier")
+             and x.get("definition") and re.match(r"^\w+$", x["definition"])}
 
 unit_at, placed, addrs_of = {}, {}, collections.defaultdict(set)
 for u in json.load(open(os.path.join(codex, "build", "units.json")))["units"]:
@@ -46,8 +50,10 @@ for dp, _, fs in os.walk(os.path.join(build, "CMakeFiles")):
             cur = cur.split(".dir/", 1)[1][:-4] if ".dir/" in cur else cur
             continue
         w = line.split()
-        if cur and len(w) == 3 and w[1] in "tdbr" and w[2] in wanted:
-            local[w[2]].append(cur)
+        if cur and len(w) == 3 and w[1] in "tdbr":
+            m = re.match(r"^\?(\w+)@@[23Y]", w[2]) or re.match(r"^_(\w+)$", w[2])
+            if w[2] in wanted or (m and m.group(1) in other_ids):
+                local[w[2]].append(cur)
 
 
 def plain(sym):
@@ -55,7 +61,7 @@ def plain(sym):
     return m.group(1) if m else sym.lstrip("_").split("@")[0]
 
 
-for sym in sorted(wanted):
+for sym in sorted(set(local) | wanted):
     srcs = sorted(set(local.get(sym, ())))
     if not srcs:
         print("# no local definition: %s" % sym)
