@@ -110,7 +110,10 @@ applies it:
   same name takes over every relocation that pointed at it, so the file's calls bind to the real definition by
   name. (A placeholder constructor's stub body in one file no longer stands in for the real one.)
 
-Copies that differ with no copy Codex places, and duplicate data, are fixed in Codex. The list is regenerated after
+Copies that differ with no copy Codex places (Codex's emit helpers, which nothing calls; D2Hell's two classes under
+one placeholder name; Fog's `ERRORMANAGER_VisitModule` copies, each compiled for its file) are **local**: every copy
+but one becomes local to its object (`local SOURCE SYMBOL`), so each file keeps calling its own, as it was compiled
+to. Duplicate data is fixed in Codex. `--merge` keeps the lines other tools write (static_export's). The list is regenerated after
 each sync from a link without it, like the aliases. Needs Python 3 at build time (CMake warns if it isn't found).
 
 Measured on Codex lane14/dup-2 (Codex's own duplicate-data fixes, on abi-1..3, addr-1, dup-1), with the alias check
@@ -119,7 +122,40 @@ of PR #62: 184 symbols defined more than once by code: 142 with identical copies
 name; 47 copies dropped). **Defined twice 203 → 6**; unresolved 299 (unchanged by the drops: every dropped copy's
 references found the definition). The 6 left: D2Hell's `D2ListStrc` constructor (one placeholder type for two
 classes), Fog's three `ERRORMANAGER_VisitModule` copies, two emit helpers (`sub_M106_Emit_0051DC70`,
-`sub_M117_Emit_0050F150`), none of which Codex places; and `Unicode::isWhitespace` and `SEED_RollRandomNumber`, whose drop lines are in the list but didn't take (to check).
+`sub_M117_Emit_0050F150`), none of which Codex places. (`Unicode::isWhitespace` and `SEED_RollRandomNumber` were
+third copies, which a link reports only once the first two are settled: `dup_report.py --merge` adds them; with them,
+**defined twice 203 → 4**.)
+
+## Statics of one 1.14d object (tools/static_export.py)
+
+Some 1.14d objects had file-local (static) globals and functions that every function of the object used. Codex
+splits a few of those objects into pieces (`inv.cpp`, `inv_0048BC10.cpp`, `CharSel.cpp`, `CharSel_0042E600.cpp`, ...)
+so each piece compiles as 1.14d's code did, and a piece names its object's statics as externals. The byte-exact build
+places the pieces into one image by address. An ordinary link sees an undefined external (`renamed_definition`), and
+where a piece keeps its own static copy, two separate variables where 1.14d had one: an inventory hover flag set in
+one piece and read in another would never change. Removing `static` in Codex changes the 2005 compiler's code for the
+home file (measured: 9 of 13 units flip), so the link does it. `tools/static_export.py` writes two more kinds of line
+for `cmake/comdat_any.txt`:
+
+- `export SOURCE SYMBOL`: the home object's static definition becomes external;
+- `drop SOURCE SYMBOL` (as for functions, now also for a static): another piece's own copy becomes a reference to
+  the exported one, so all pieces share one variable or function, as 1.14d's object did.
+
+The home is the copy Codex places at the address (`build/units.json`, by name or names.csv address), else the piece
+without an address suffix. Measured on a tree synced from Codex lane14/data-1: 27 statics exported, 13 copies dropped;
+**unresolved 303 → 227** (renamed_definition 44 → 15, with data-1's literals unsourced_data 128 → 85), no new
+duplicates. Codex lane14/data-2 takes the rest of renamed_definition except 7: `SubTileConvertPixels24To8` and
+`NPCMENU_ClearUnicode` (declared with other types than their definitions), `GrowListArray` (a placeholder struct for
+Storm's hash-table template), and Ignorelist's three RTTI type-name strings (as literals, Codex's borrowed data rises).
+
+A static that a file names under another name (link_report's placeholder and different_identifier: CharSel.cpp's
+`gpCurrentCharEntry`, which another piece calls `gpCharEntry_00779DC0`) is exported the same way, so the alias check
+of #62/#65 can bind the other name to it: 21 more exports and drops.
+
+`comdat_any.py` also applies `cmake/link_retarget.txt` (written by #65's `link_aliases.py`): `SYMBOL TARGET OFFSET`
+points every reference to SYMBOL at TARGET+OFFSET, for a name that is a place inside a global (1.14d's
+`gnGlobal_007BCA34` is a field of `gtTradePage2Grid`), which `/alternatename` can't express. The undefined symbol
+is renamed to the target and the offset added to each relocation's in-place addend.
 
 ## Totals
 
@@ -266,3 +302,21 @@ classes), Fog's three `ERRORMANAGER_VisitModule` copies, two emit helpers (`sub_
 - `D2Storm4168F0Strc::~D2Storm4168F0Strc`, in Source/D2CMP/SRC/CelCmp.cpp, Source/D2Client/GAME/Game.cpp, Source/D2Common/DRLG/Preset.cpp, Source/D2Game/GAME/Game.cpp
 - `DRLGPRESET_GetLinkRawNext`, in Source/D2Client/GAME/Game.cpp, Source/D2Common/DRLG/Preset.cpp, Source/D2Common/Unknown_00650D70.cpp, Source/D2Game/GAME
 
+
+## 1.14d's data order (cmake/link_layout.txt)
+
+Some of the game's code reads past one global into the next, as 1.14d's compiler laid them out: a table indexed
+from its middle (Outdoors.cpp's `gaBorderIndices[nA + 3 * nB]` reads the four entries before it, Codex's
+`gData_006F0FC0`), a record list that runs into its neighbour. An ordinary link puts globals in its own order, so
+such a read finds something else: the drlg replay crashed on Act I's Cold Plains with a preset index from the
+wrong bytes. So the engine lays its data out in 1.14d's order:
+
+- every global is compiled into a section of its own (`/Gw`);
+- `comdat_any.py` names each global's section after its 1.14d address, read from Codex's map
+  (`cmake/link_layout.txt`, written by #65's `link_aliases.py`): `.rdata$d2006F0FC0`, `.data$d2...`, `.bss$d2...`;
+  the linker sorts a section's `$` parts by name, so the globals come out in 1.14d's order, each next to its 1.14d
+  neighbour;
+- the program links with `/OPT:NOREF /OPT:NOICF`: no global is dropped for having no reference (`gData_006F0FC0`
+  is only ever read through its neighbour) and none is folded into an identical one.
+
+With it the drlg replay is identical to 1.14d (docs/REPLAY.md).

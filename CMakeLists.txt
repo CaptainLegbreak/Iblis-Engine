@@ -39,7 +39,7 @@ set(IBLIS_MSVC2005_COMPAT
 # Options every game source file shares, besides its own.
 # runtime2005.h renames the game's calls to the C runtime functions whose 2005 results the engine reproduces
 # (docs/RUNTIME.md).
-set(IBLIS_COMMON_OPTIONS ${IBLIS_MSVC2005_COMPAT} /Z7 /W1 /bigobj "/FI${CMAKE_SOURCE_DIR}/Source/Runtime/runtime2005.h")
+set(IBLIS_COMMON_OPTIONS ${IBLIS_MSVC2005_COMPAT} /Gw /Z7 /W1 /bigobj "/FI${CMAKE_SOURCE_DIR}/Source/Runtime/runtime2005.h")
 set(IBLIS_COMMON_DEFINITIONS _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_DEPRECATE)
 
 include(cmake/Sources.cmake)
@@ -119,7 +119,8 @@ foreach(_dll binkw32 smackw32 ijl11)
   target_link_libraries(Game PRIVATE ${_dll}_import)
 endforeach()
 
-target_link_options(Game PRIVATE /SAFESEH:NO /LARGEADDRESSAWARE /MANIFEST:NO)
+# /OPT:NOREF,NOICF: every global stays, and none folds into another, so 1.14d's data order holds (cmake/link_layout.txt)
+target_link_options(Game PRIVATE /SAFESEH:NO /LARGEADDRESSAWARE /MANIFEST:NO /OPT:NOREF /OPT:NOICF)
 target_link_libraries(Game PRIVATE kernel32 user32 gdi32 advapi32 shell32 ole32 oleaut32 comctl32 comdlg32
   winmm wsock32 ws2_32 version imm32 ddraw dsound dxguid psapi crypt32 legacy_stdio_definitions)
 
