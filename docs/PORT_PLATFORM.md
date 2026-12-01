@@ -1,7 +1,7 @@
 # Platform plan: 64-bit, the platform layer, deterministic maths
 
 Design only: no code is written from this until G1 (link) and G3 (replays) hold (docs/ROADMAP.md). It plans M3
-(the SDL 3 platform layer) and M7 (64-bit, ARM, Linux and macOS) so the work Codex is doing now (naming
+(the SDL 3 platform layer, in the 32-bit engine) and M7 (64-bit, ARM, Linux and macOS, as a separate build, §1) so the work Codex is doing now (naming
 structures, one declaration per function) is used for them, and so nothing done before then makes them harder.
 
 Counts below are measured on Codex ce6a7ea (#561), from the engine's synced Source/ and from the import table of
@@ -23,6 +23,23 @@ the user's Game.exe.
    path passes the same replays and M1's manual check.
 
 ## 1. What 64-bit needs
+
+**The 64-bit build is kept separate from the engine build** (the user, Nov 30 2026). The engine build is the
+32-bit Game.exe that plays 1.14d 1:1 (M1): it stays x86 only, and no 64-bit work goes into its CMake project,
+its link lists (`cmake/comdat_any.txt`, `link_*.txt`, `link_aliases.cpp`) or its release. The 64-bit build is its
+own CMake project in its own folder (`x64/`), with its own build directory, its own platform code where it needs
+it, and its own CI job, so a 64-bit change can never break, slow down or block the 32-bit engine. What the two
+share is only what the 32-bit engine already uses unchanged:
+
+- **Game source:** both take `Source/` from Codex through tools/codex_sync.py. A source fix 64-bit needs goes into
+  Codex under Codex's rules (the 2005 build stays byte-identical), so the 32-bit engine compiles the same bytes
+  either way.
+- **The replay goldens:** the 64-bit build runs the same cases against the same outputs from stock 1.14d; it is
+  measured against the 32-bit engine, never the other way round.
+
+Nothing in the 32-bit engine waits for 64-bit, and a 64-bit failure is reported on its own job, not on the
+engine's.
+
 
 1.14d assumes 4-byte pointers throughout. Three kinds of change, in order of risk.
 
