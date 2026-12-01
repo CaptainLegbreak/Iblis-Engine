@@ -25,8 +25,11 @@
 #include "D2CommonApi2.h"
 #include "D2HellApi.h"
 #include "StormApi2.h"
+#include "D2ClientDecls.h"
 
-#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt(&gszEmptyAssertText, FOG_GetReturnAddress(), line); exit(-1); }
+#include "D2GameApi.h"
+
+#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 
 struct D2PoolSystemStrc;
 struct D2CmpCellStrc;
@@ -307,7 +310,7 @@ extern D2SpriteCacheStrc gCmpTileCache; // 0x0089DB60
 
 extern "C" void* __cdecl memset(void* pDst, int nValue, size_t nSize); // 0x00681EF0
 typedef void(__fastcall* CELFILECELLOPFN)(D2CelStrc* pCel, int nArg);
-extern CELFILECELLOPFN gpfnCelFileCellOp[]; // 0x006E3698
+extern const CELFILECELLOPFN gpfnCelFileCellOp[]; // 0x006E3698
 
 void __fastcall D2CMPTileCacheReleaseTile(D2LRUNodeStrc* pNode); // 0x005FDE50
 
@@ -335,15 +338,15 @@ extern int gnCmpGfxMode; // 0x00741F08
 
 extern unsigned char gaItemShiftMaps[][105][256]; // 0x008ADBB8
 
-extern int gaDirectionIndex32[][32]; // 0x006E3A20
+extern const int gaDirectionIndex32[][32]; // 0x006E3A20
 
 typedef void(__fastcall* CELFILECONVERTFN)(D2CelFileStrc* pSource, D2CelFileStrc* pTarget, int nArg1, int nArg2);
 
-extern CELFILECONVERTFN gpfCelFileConvert[]; // 0x006E3690
+extern const CELFILECONVERTFN gpfCelFileConvert[]; // 0x006E3690
 
 typedef void(__fastcall* CELDRAWFN)(D2CelStrc* pCel, unsigned char* pDst, int nX, int nArg4, int nArg5, int nPitch, int nSkipRows, int nRows, int nArg9, int nArg10, int nArg13);
 
-extern CELDRAWFN gpfnCelDraw[]; // 0x006E3688
+extern const CELDRAWFN gpfnCelDraw[]; // 0x006E3688
 
 
 
@@ -925,7 +928,7 @@ extern "C" const char gszTypeNewsTableItem[];
 
 typedef void (__fastcall* CelFileBuildFn)(CELLIST* pList, D2CelFileStrc* pCelFile);
 
-extern CelFileBuildFn gapfnCelFileBuilders[]; // 0x006E3680
+extern const CelFileBuildFn gapfnCelFileBuilders[]; // 0x006E3680
 
 void __fastcall RawBuildCelFile(CELLIST* pList, D2CelFileStrc* pCelFile); // 0x0060D190
 
@@ -982,8 +985,6 @@ extern "C" const char gszEmptyAssertText;                                       
 
 
 
-
-int gnShrinesTxtRecordCount; // 0x0096D46C
 
 char* __fastcall sub_0060E280_AddLinkOffset(char* pNode, int nLinkOffset);
 
@@ -1196,11 +1197,11 @@ int __stdcall sub_00436E90_AlwaysOne(int nArg); // 0x00436E90
 
 
 
+int __stdcall OBJECTS_SpawnNothing(int nArg); // 0x00551FF0
+
 int __stdcall sub_004C6020_AlwaysOne(int nArg); // 0x004C6020
 
 
-
-int __stdcall OBJECTS_SpawnNothing(int nArg); // 0x00551FF0
 
 typedef void(__fastcall* PixelDataFreeCallback)(void* pData);
 
@@ -1448,12 +1449,12 @@ int __stdcall CelGetRawData(CellTable* p, int nDirection, int nIndex, void* pDst
 {
     if (p->type != 6)
     {
-        FOG_DisplayHalt(&gszEmptyAssertText, FOG_GetReturnAddress(), 0x4a0);
+        FOG_DisplayHalt("", FOG_GetReturnAddress(), 0x4a0);
         exit(-1);
     }
     if ((p->flags & 4) == 0)
     {
-        FOG_DisplayHalt(&gszEmptyAssertText, FOG_GetReturnAddress(), 0x4a1);
+        FOG_DisplayHalt("", FOG_GetReturnAddress(), 0x4a1);
         exit(-1);
     }
     int idx = CelGameDirToFileDir(nDirection, p->nDirections) * p->stride + nIndex;
@@ -2458,22 +2459,6 @@ void D2StormListEStrc::sub_0060E390_CopyLinkOffset(const D2StormListEStrc* pSour
     InitializeTerminator();
 }
 
-// 0x00611610
-void __stdcall sub_00611610(int nUnused1)
-{
-}
-
-// 0x00611640
-void __stdcall sub_00611640(int nUnused1)
-{
-}
-
-// 0x00641500
-int __cdecl DATATBLS_GetShrinesTxtRecordCount()
-{
-    return gnShrinesTxtRecordCount;
-}
-
 // 0x00600C00
 void __stdcall D2CMPPalShiftSetAct(int nMode)
 {
@@ -2840,16 +2825,13 @@ extern "C" void __cdecl CelFileConvertRle24To8(); // 0x00606B50
 extern "C" void __cdecl CelDrawRle(); // 0x00608540
 extern "C" void __cdecl CelCompressEncodeRleCels(); // 0x00608EE0
 
-extern "C" const CelFileBuildFn gData_006E3680[2] = { (CelFileBuildFn)&CelCompressEncodeRleCels, 0 }; // 0x006E3680
-#pragma comment(linker, "/alternatename:?gapfnCelFileBuilders@@3PAP6IXPAUCELLIST@@PAUD2CelFileStrc@@@ZA=_gData_006E3680")
+extern const CelFileBuildFn gapfnCelFileBuilders[2] = { (CelFileBuildFn)&CelCompressEncodeRleCels, 0 }; // 0x006E3680
 
-extern "C" const CELDRAWFN gData_006E3688[2] = { (CELDRAWFN)&CelDrawRle, 0 }; // 0x006E3688
-#pragma comment(linker, "/alternatename:?gpfnCelDraw@@3PAP6IXPAUD2CelStrc@@PAEHHHHHHHHH@ZA=_gData_006E3688")
+extern const CELDRAWFN gpfnCelDraw[2] = { (CELDRAWFN)&CelDrawRle, 0 }; // 0x006E3688
 
-extern "C" const CELFILECONVERTFN gData_006E3690[2] = { (CELFILECONVERTFN)&CelFileConvertRle24To8, 0 }; // 0x006E3690
-#pragma comment(linker, "/alternatename:?gpfCelFileConvert@@3PAP6IXPAUD2CmpCelFileStrc@@0HH@ZA=_gData_006E3690")
+extern const CELFILECONVERTFN gpfCelFileConvert[2] = { (CELFILECONVERTFN)&CelFileConvertRle24To8, 0 }; // 0x006E3690
 
-extern "C" const int gData_006E3A20[23][32] = { // 0x006E3A20
+extern const int gaDirectionIndex32[23][32] = { // 0x006E3A20
     { 0 },
     { 0 },
     { 0 },
@@ -2874,9 +2856,8 @@ extern "C" const int gData_006E3A20[23][32] = { // 0x006E3A20
     { 0, 32, 16, 33, 8, 34, 17, 35, 4, 36, 18, 37, 9, 38, 19, 39, 2, 40, 20, 41, 10, 42, 21, 43, 5, 44, 22, 45, 11, 46, 23, 47 },
     { 1, 48, 24, 49, 12, 50, 25, 51, 6, 52, 26, 53, 13, 54, 27, 55, 3, 56, 28, 57, 14, 58, 29, 59, 7, 60, 30, 61, 15, 62, 31, 63 }
 };
-#pragma comment(linker, "/alternatename:?gaDirectionIndex32@@3PAY0CA@HA=_gData_006E3A20")
 
-extern "C" const int gData_006E45A0[8][64] = { // 0x006E45A0
+extern const int gaDirectionIndex64[8][64] = { // 0x006E45A0
     { 0 },
     { 0 },
     { 0 },
@@ -2911,7 +2892,6 @@ extern "C" const int gData_006E45A0[8][64] = { // 0x006E45A0
         7, 56, 28, 57, 14, 58, 29, 59, 3, 60, 30, 61, 15, 62, 31, 63
     }
 };
-#pragma comment(linker, "/alternatename:?gaDirectionIndex64@@3PAY0EA@HA=_gData_006E45A0")
 
 int gbCmpCompressedDataMode = 1; // 0x00741EFC
 

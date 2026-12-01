@@ -39,6 +39,7 @@
 #include "BnclientApi.h"
 #include "D2DDrawApi.h"
 #include "D2GameApi.h"
+#include "D2ClientDecls.h"
 
 #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 
@@ -169,6 +170,13 @@ extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize);
 extern "C" unsigned int __cdecl strlen(const char* szString);
 
 extern "C" long __cdecl _time32(long* pTime); // 0x006850E6
+
+// 0x0051DC70
+// <time.inl>'s wrapper: every use is expanded and the unit still gets its own copy.
+static inline long time(long* pTime)
+{
+    return _time32(pTime);
+}
 
 
 int __fastcall BNSEND_SendReportVersion(unsigned int dwExeVersion, unsigned int dwExeHash, const char* szExeInfo); // 0x0051A8F0
@@ -323,7 +331,7 @@ unsigned long __cdecl BattleConnectFastest(void* pParameter); // 0x0051D0A0
 int __fastcall BNSEND_SendAccountChange(const char* szAccountName, const char* szOldPassword, const char* szNewPassword); // 0x005221F0
 
 
-extern "C" const char gszNewsItemTypeName_0072FF8C[]; // 0x0072FF8C
+extern "C" const char gszTypeNewsTableItem_0072FF8C[]; // 0x0072FF8C
 
 extern int (__fastcall* gpfnNewsMessage)(unsigned int nStamp, const char* szText); // 0x00881C28
 
@@ -564,8 +572,6 @@ FSafeSock* __fastcall FOG_SOCKET_ConnectEx(char* szHostAddress, int nPortNumber,
 int __cdecl sub_00521DC0_SendAuthCheck();
 
 unsigned short __fastcall CUNIT_GetHotkeyBinding(int nA, int nB); // 0x00469AA0
-
-void __fastcall CUNIT_DisableGoldButton(int nMode); // 0x004898A0
 
 // 0x0051A490
 int __cdecl BNSEND_SendClientId()
@@ -897,7 +903,7 @@ int __cdecl BNSEND_CheckAd()
     tPacket.dwPlatform = 0x49583836;
     tPacket.dwProduct = BNCLIENT_IsExpansion() ? 0x44325850 : 0x44324456;
     tPacket.dwVersion = gnVersion;
-    tPacket.nTime = _time32(0);
+    tPacket.nTime = time(0);
     BNSEND_SendPacket(0x15, &tPacket, sizeof(tPacket));
     return 1;
 }
@@ -1986,7 +1992,7 @@ int __fastcall BNSEND_LoadBNetNews(int (__fastcall* pfnMessage)(unsigned int nSt
     gpfnNewsMessage = pfnMessage;
     gpfnNewsRefresh = pfnRefresh;
     if (gtNewsItems.m_data)
-        SMemFree(gtNewsItems.m_data, gszNewsItemTypeName_0072FF8C, -2, 0);
+        SMemFree(gtNewsItems.m_data, gszTypeNewsTableItem_0072FF8C, -2, 0);
     gtNewsItems.m_alloc = 0;
     gtNewsItems.m_count = 0;
     gtNewsItems.m_data = 0;
@@ -2053,12 +2059,6 @@ int __stdcall BNSEND_SendAuthCheck(); // 0x0051E0B0
 
 unsigned int gdwClientToken; // 0x00881C48
 
-// 0x0051DC70
-static long BNDOWNLOAD_GetTime(long* pTime)
-{
-    return _time32(pTime);
-}
-
 // 0x0051DC80
 void __fastcall BNSEND_ComputeShaDigest(unsigned char* pDigest, const unsigned char* pData, unsigned int nLength)
 {
@@ -2101,7 +2101,7 @@ static inline void __stdcall BNSEND_EncodeChar(char* pChar, unsigned int* pBits,
 }
 
 // 0x0051DD10
-static unsigned int BNSEND_NibbleToHex(unsigned int nValue)
+static inline unsigned int BNSEND_NibbleToHex(unsigned int nValue)
 {
     nValue &= 0xF;
     if (nValue >= 10)
@@ -2110,7 +2110,7 @@ static unsigned int BNSEND_NibbleToHex(unsigned int nValue)
 }
 
 // 0x0051DD20
-static int BNSEND_HexToNibble(char cChar)
+static inline int BNSEND_HexToNibble(char cChar)
 {
     char cLower = (char)tolower(cChar);
     if (cLower >= 'a')
@@ -2119,29 +2119,9 @@ static int BNSEND_HexToNibble(char cChar)
 }
 
 // 0x0051DD40
-static int BNSEND_MapKeyChar(unsigned char cChar)
+static inline int BNSEND_MapKeyChar(unsigned char cChar)
 {
     return gacCDKeyMap[cChar];
-}
-
-long __stdcall sub_M106_Emit_0051DC70(long* pTime)
-{
-    return BNDOWNLOAD_GetTime(pTime);
-}
-
-unsigned int __stdcall sub_M106_Emit_0051DD10(int n)
-{
-    return BNSEND_NibbleToHex(tolower(n)) + BNSEND_NibbleToHex(tolower(n + 1));
-}
-
-int __stdcall sub_M106_Emit_0051DD20(int n)
-{
-    return BNSEND_HexToNibble((char)tolower(n)) * 16 + BNSEND_HexToNibble((char)tolower(n + 1));
-}
-
-int __stdcall sub_M106_Emit_0051DD40(int n)
-{
-    return BNSEND_MapKeyChar((unsigned char)tolower(n)) * 24 + BNSEND_MapKeyChar((unsigned char)tolower(n + 1));
 }
 
 // 0x0051DD50
@@ -2151,34 +2131,15 @@ static void BNSEND_DecodeKeyPairs(char* szKey, unsigned int* pValue)
     *pValue = 0;
     for (int i = 0; i < 16; i += 2, nBit <<= 1)
     {
-        unsigned int nPair = gacCDKeyMap[(unsigned char)szKey[i]] * 24 + gacCDKeyMap[(unsigned char)szKey[i + 1]];
+        unsigned int nPair = BNSEND_MapKeyChar(szKey[i]) * 24 + BNSEND_MapKeyChar(szKey[i + 1]);
         if (nPair >= 0x100)
         {
             nPair -= 0x100;
             *pValue |= nBit;
         }
 
-        unsigned int nHigh = (nPair >> 4) & 0xF;
-        if (nHigh >= 10)
-        {
-            nHigh += 0x37;
-        }
-        else
-        {
-            nHigh += 0x30;
-        }
-        szKey[i] = nHigh;
-
-        unsigned int nLow = nPair & 0xF;
-        if (nLow >= 10)
-        {
-            nLow += 0x37;
-        }
-        else
-        {
-            nLow += 0x30;
-        }
-        szKey[i + 1] = nLow;
+        szKey[i] = BNSEND_NibbleToHex(nPair >> 4);
+        szKey[i + 1] = BNSEND_NibbleToHex(nPair);
     }
 }
 
@@ -2202,9 +2163,7 @@ int __fastcall BNSEND_DecodeCDKey16(int* pProduct, int* pValue1, const char* szK
     unsigned int nChecksum = 3;
     for (unsigned int i = 0; i < 0x10; ++i)
     {
-        const char c = tolower(szBuffer[i]);
-        const int nDigit = c >= 0x61 ? c - 0x57 : c - 0x30;
-        nChecksum += (nChecksum * 2) ^ nDigit;
+        nChecksum += (nChecksum * 2) ^ BNSEND_HexToNibble(szBuffer[i]);
     }
 
     if ((unsigned char)nChecksum != nValue)
@@ -2286,7 +2245,7 @@ int __stdcall BNSEND_SendAuthCheck()
     const char* szKey0 = GRID_GetCDKey(0);
     const char* szKey1 = GRID_GetCDKey(1);
     const unsigned int dwExeHash = GAME_GetExeHash();
-    gdwClientToken += _time32(0);
+    gdwClientToken += time(0);
     gdwClientToken += GetTickCount();
     if (BNCLIENT_IsExpansion())
     {

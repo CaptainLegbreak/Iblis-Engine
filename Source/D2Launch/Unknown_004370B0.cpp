@@ -523,7 +523,6 @@ void __cdecl MAINMENUS_CreateStatusScreen()
     MAINMENUS_UpdateStatus();
 }
 
-int __fastcall sub_005264F0_Compare(const Unicode* pString1, const Unicode* pString2); // 0x005264F0
 
 // 0x00437620
 int __stdcall MAINMENUS_ConfirmText(int nArg)
@@ -531,7 +530,7 @@ int __stdcall MAINMENUS_ConfirmText(int nArg)
     char szText[0x100];
     const Unicode* pText1 = sub_004FDD90_GetEditText(static_cast<D2WinEditBoxStrc*>(gpEdit_007799CC));
     const Unicode* pText2 = sub_004FDD90_GetEditText(static_cast<D2WinEditBoxStrc*>(gpEdit_007799D0));
-    if (!sub_005264F0_Compare(pText1, pText2))
+    if (!Unicode::strcmp(pText1, pText2))
     {
         UNICODE_ToUtf8(szText, pText1, 0x100);
         if (!MAINMENUS_CheckAtAndDot(szText))
@@ -583,9 +582,9 @@ int __stdcall MAINMENUS_ChangePassword(int bOk)
     const Unicode* pName = sub_004FDD90_GetEditText(static_cast<D2WinEditBoxStrc*>(gpChangePwAccountEdit));
     const Unicode* pOld = sub_004FDD90_GetEditText(static_cast<D2WinEditBoxStrc*>(gpOldPasswordEdit));
     const Unicode* pNew = sub_004FDD90_GetEditText(static_cast<D2WinEditBoxStrc*>(gpNewPasswordEdit));
-    if (!sub_005264F0_Compare(pNew, sub_004FDD90_GetEditText(static_cast<D2WinEditBoxStrc*>(gpNewPasswordConfirmEdit))))
+    if (!Unicode::strcmp(pNew, sub_004FDD90_GetEditText(static_cast<D2WinEditBoxStrc*>(gpNewPasswordConfirmEdit))))
     {
-        if (sub_005264F0_Compare(pOld, pNew))
+        if (Unicode::strcmp(pOld, pNew))
         {
             UNICODE_ToUtf8(szName, pName, 0x100);
             UNICODE_ToUtf8(szOld, pOld, 0x100);

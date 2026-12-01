@@ -136,7 +136,7 @@ static void __stdcall GFX_GetPeriodLight(unsigned char* pOut2, int nValue, unsig
 
 struct D2ActiveRoomStrc;
 
-struct D2GfxLightStrc;
+struct D2R01LightStrc;
 
 
 static inline unsigned __int64 sub_U01_RollSeedInline(D2SeedStrc* pSeed)
@@ -187,7 +187,7 @@ struct D2WeatherLineStrc
     int nX2;
     int nY2;
 };
-extern D2WeatherLineStrc gaWeatherLines[]; // 0x006D6E78
+extern const D2WeatherLineStrc gaWeatherLines[]; // 0x006D6E78
 void __fastcall GFX_DrawWeatherSplashes(D2DataArrayStrc* pWeather, D2WeatherLayerStateStrc* pState); // 0x00473A70
 int __fastcall sub_004B9A00(int nSoundId, int nArg1, int nArg2, int nArg3, int nArg4);
 extern "C" void __cdecl GFX_DrawPanelShade(); // 0x004736C0
@@ -1451,8 +1451,6 @@ void __cdecl GFX_UpdateWeather()
     }
 }
 
-extern "C" const D2WeatherLineStrc gData_006D6E78[9]; // 0x006D6E78
-
 extern const D2PeriodLightStrc gaPeriodLights[4] = {
     { 0x50, 0xC8 },
     { 0x40, 0xA0 },
@@ -1460,7 +1458,7 @@ extern const D2PeriodLightStrc gaPeriodLights[4] = {
     { 0x40, 0xA0 }
 }; // 0x006D6E40
 
-extern "C" const D2WeatherLineStrc gData_006D6E78[9] = {
+extern const D2WeatherLineStrc gaWeatherLines[9] = {
     { 0, 0, 0, 1 },
     { -1, -1 },
     { 0, -1, 0, 1 },
@@ -1471,7 +1469,6 @@ extern "C" const D2WeatherLineStrc gData_006D6E78[9] = {
     { 2, 1, -2, -1 },
     { 2, -1, -2, 2 }
 }; // 0x006D6E78
-#pragma comment(linker, "/alternatename:?gaWeatherLines@@3PAUD2WeatherLineStrc@@A=_gData_006D6E78")
 
 extern int gbPlayThunderSound = 1; // 0x00712B4C
 int gnWeatherAngle; // 0x007A89C4

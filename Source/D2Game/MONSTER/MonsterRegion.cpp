@@ -22,6 +22,7 @@
 #include "D2LanguageNames.h"
 #include "FogApi.h"
 #include "D2CommonApi.h"
+#include "D2GameDecls.h"
 
 struct D2PoolSystemStrc;
 struct D2DifficultyLevelsTxt;
@@ -51,8 +52,6 @@ void* __fastcall FOG_AllocPool(void*,int,const char*,int,int); // 0x0040B430
 
 
 D2LevelsTxt* __stdcall DATATBLS_GetLevelsTxtRecord(int); // 0x0061DB70
-
-void __stdcall MONSTERCHOOSE_GenerateComponentVariants(D2SeedStrc* pSeed, D2MonRegDataStrc* pMonRegData, int nCount); // 0x005BDB20
 
 static void __stdcall MONSTERREGION_SelectMonsters(D2SeedStrc* pSeed, int bHigher, D2LevelsTxt* pLevels, D2MonsterRegionStrc* pRegion); // 0x005475E0
 
@@ -175,8 +174,6 @@ typedef int (__stdcall* FARPROC)();
 
 
 extern "C" const char gszQuestsSourceFile[]; // 0x006E0BE4
-
-extern int gbQuestDebug; // 0x008846DC
 
 extern const D2UnkPlrMsgStrc gaUnitModeMessages[]; // 0x007319E8
 
@@ -302,7 +299,6 @@ struct D2CoordStrc;
 
 
 
-extern const unsigned char gnSpawnMask; // 0x006CE268
 
 
 extern "C" void* __cdecl memmove(void*,const void*,unsigned int); // 0x00683840
@@ -376,7 +372,7 @@ static void __stdcall MONSTERREGION_SelectMonsters(D2SeedStrc* pSeed, int bHighe
             memmove(&nMonsterIds[nIndex], &nMonsterIds[nIndex + 1], 2 * (nAvailable - nIndex));
 
         D2MonStatsTxt* pMonStatsTxtRecord = MonStats(nMonsterId);
-        if (pMonStatsTxtRecord && (pMonStatsTxtRecord->nMonStatsFlags[0] & gnSpawnMask))
+        if (pMonStatsTxtRecord && (pMonStatsTxtRecord->nMonStatsFlags[0] & gdwBitMasks[0]))
         {
             pMonData->nMonHcIdx = nMonsterId;
             pMonData->nRarity = pMonStatsTxtRecord->rarity;
@@ -438,8 +434,6 @@ inline D2MonsterRegionStrc* __fastcall MONSTERREGION_GetMonsterRegionFromLevelId
 {
     return ppMonsterRegion[nLevelId];
 }
-
-void __stdcall MONSTERCHOOSE_GenerateComponentVariants(D2SeedStrc* pSeed, D2MonRegDataStrc* pMonRegData, int nCount); // 0x005BDB20
 
 static inline int MONSTERREGION_SanitizeMonsterId(int nMonsterId)
 {

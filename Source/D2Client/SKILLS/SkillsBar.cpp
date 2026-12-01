@@ -36,7 +36,7 @@ enum D2C_SkillsTxtFlagIndices
     SKILLSFLAGINDEX_INTOWN = 8,
 };
 
-extern unsigned int gdwBitMasks[]; // 0x006CE268
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
 
 
 
@@ -130,7 +130,7 @@ struct D2LobBracketStrc
     int nAddend;
 };
 
-extern D2LobBracketStrc gaLobBrackets[2]; // 0x006DAE70
+extern const D2LobBracketStrc gaLobBrackets[2]; // 0x006DAE70
 
 #define D2_MIN(a, b) (((a) < (b)) ? (a) : (b))
 
@@ -893,12 +893,9 @@ int __fastcall SKILLSBAR_SkillCltDoCollide(D2UnitStrc* pUnit, int nSkillId, int 
 }
 
 
-extern "C" const D2LobBracketStrc gData_006DAE70[2]; // 0x006DAE70
-
 extern "C" const char gszSkillsBarSourceFile[23] = ".\\SKILLS\\SkillsBar.cpp"; // 0x006DAE58
 
-extern "C" const D2LobBracketStrc gData_006DAE70[2] = {
+extern const D2LobBracketStrc gaLobBrackets[2] = {
     { 27, -270, 8462 },
     { 36, -72, 1224 }
 }; // 0x006DAE70
-#pragma comment(linker, "/alternatename:?gaLobBrackets@@3PAUD2LobBracketStrc@@A=_gData_006DAE70")

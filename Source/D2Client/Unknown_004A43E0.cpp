@@ -37,6 +37,8 @@
 #include "StormApi2.h"
 #include "D2GameApi.h"
 #include "D2WinApi2.h"
+#include "D2ClientDecls.h"
+#include "D2ClientApi.h"
 
 #define OFFSET(T,F) ((unsigned int)&(((T*)0)->F))
 
@@ -77,10 +79,6 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(); // 0x00
 
 
 
-void __fastcall AUTOMAP_DrawFramedBox(int nX, int nY, int nWidth, int nHeight, int nArg5, int nArg6); // 0x0046EFD0
-
-
-
 extern int gbNpcTradeClicked; // 0x007BCBEC
 
 
@@ -96,27 +94,12 @@ extern int gnPetIconPopupState; // 0x007BEECC
 
 
 
-void __fastcall AUTOMAP_UnregisterHandlerTable(void* hWnd, D2MsgHandlerEntryStrc* pTable, unsigned int nCount); // 0x00451E10
-
-void __fastcall SCMD_RegisterMsgHandlers(void* hWnd, D2MsgHandlerEntryStrc* pTable, unsigned int nCount); // 0x00451DB0
-
-
 extern D2MsgHandlerEntryStrc gaTextMsgHandlers[]; // 0x00722600
 
 
 extern "C" __declspec(dllimport) int __stdcall MultiByteToWideChar(unsigned int nCodePage, unsigned long dwFlags, const char* szSource, int nSource, Unicode* wszDest, int nDest); // 0x006CC29C
 
 extern "C" unsigned int __cdecl strlen(const char* szString);
-
-
-Unicode* __fastcall INV_PrefixColorCode(Unicode* pText, int nDigit); // 0x004521C0
-
-Unicode* __fastcall SCMD_StripColorCodes(Unicode* pText); // 0x00452300
-
-
-void __fastcall INV_OpenRecipeScroll(const Unicode* wszName, int nUnused, int nArg); // 0x0048BBE0
-
-void __fastcall TEXT_PrintChatLine(const Unicode* wszText, char nColor); // 0x0049E3A0
 
 
 Unicode* __fastcall sub_005267E0(Unicode* pDest, const Unicode* pSource); // 0x005267E0
@@ -130,12 +113,6 @@ static bool TEXT_IsLanguageCompatible(int nLangId);
 
 
 
-
-
-void __stdcall TEXT_FreeTextList(void* pList); // 0x0049D4D0
-
-
-D2SplittedTextStrc* __stdcall TEXT_BuildTextLines(const Unicode* wszText, int* pLineCount, unsigned short* pMaxLines); // 0x004A0320
 
 
 void __fastcall SOUNDINST_ArmHint(int nKey, int nGroup, int nOffset, unsigned int nCount); // 0x004B9EF0
@@ -154,11 +131,6 @@ int __fastcall UNICODE_StrLen(const Unicode* pString); // 0x00526800
 
 
 
-void __cdecl GAME_ResetMouseState(); // 0x0044DA40
-
-
-
-
 extern "C" int gRecordCount_007BC9A4;
 
 extern "C" unsigned int gValue_007BF254; // 0x007BF254
@@ -170,13 +142,9 @@ static bool TEXT_ConvertHoverText(int nLangId, Unicode* wszText, const char* szT
 static void __stdcall TEXT_SetHoverText(int nLangId, const char* szText, D2UnitStrc* pUnit); // 0x0049F410
 
 
-void __fastcall DIALOG_AddWidget(D2ClientDialogStrc* pDialog, void* pWidget, int nArg8, int nArgC); // 0x004B7C00
-
 D2ClientDialogStrc* __fastcall DIALOG_CreateDialog(int nArg1, int nArg2, int nArg8, int nArgC, int nArg10, int nArg14,
     int nArg18, int nArg1C, int nArg20, int nArg24, int nArg28); // 0x004B7EB0
 
-
-void __fastcall ROSTER_SetCtrlState(D2ClientDialogStrc* pDialog, int nValue); // 0x004B8370
 
 void __fastcall DIALOG_AddTextLine(D2ClientDialogStrc* pDialog, const Unicode* wszText, int nArg8, int nArgC,
     int nArg10, int nArg14, int (__cdecl* pfnCallback)(), int nArg1C); // 0x004B85F0
@@ -186,15 +154,6 @@ void __fastcall DIALOG_AddTextLine(D2ClientDialogStrc* pDialog, const Unicode* w
 extern "C" void* __cdecl memset(void* pDst, int nValue, size_t nSize); // 0x00681EF0
 
 extern "C" void* __cdecl memcpy(void* pDst, const void* pSrc, size_t nSize); // 0x00681EB0
-
-
-
-extern D2TextBoxStrc* gpTextBox; // 0x007BF0A4
-
-
-
-
-
 
 
 
@@ -327,8 +286,6 @@ static int gnKeyConfigEntryCount; // 0x007C0274
 
 static int gnKeyConfigFirstVisible; // 0x007C02AC
 
-extern int gnAutomapHeight; // 0x007A521C
-
 int gnKeyConfigThumbY = (gnAutomapHeight - 420) / 2 + 47; // 0x007C02CC
 
 
@@ -360,8 +317,6 @@ extern D2MsgHandlerEntryStrc gaKeyCaptureXButtonHandlers[]; // 0x00724780
 
 extern D2MsgHandlerEntryStrc gaKeyCaptureWheelHandlers[]; // 0x0072478C
 
-int __cdecl GAME_GetLadderFlag(); // 0x0044DCA0
-
 static int TEXT_GetKeyConfigButtonAt(int nX, int nY);
 
 
@@ -381,10 +336,6 @@ unsigned long gdwKeyConfigRepeatTick; // 0x007C02C0
 
 
 
-D2MonStatsTxt* __fastcall DATATBLS_GetMonStatsTxtRecord(int nMonsterId); // 0x00451F80
-
-
-
 #define STAT_STATPTS 4
 
 #define STAT_NEWSKILLS 5
@@ -400,10 +351,6 @@ enum { REPEAT_MASK = 0x40000000, UI_VARIABLE = 11 };
 
 
 extern "C" int gnFlag_007C02EC; // 0x007C02EC
-
-void __stdcall CURSOR_HandleButtonUp(SMSGHANDLER_PARAMS* pMsg); // 0x00467FA0
-
-
 
 void* gpKeyConfigSliderCel; // 0x007C02BC
 
@@ -436,23 +383,6 @@ static int TEXT_IsOnPressedButton(int nX, int nY);
 
 
 
-
-
-int __fastcall SOUNDINST_PlaySound(int nSoundId, D2UnitStrc* pUnit, int nDelay, int nArg3, int nArg4); // 0x004B9A00
-
-
-
-
-
-
-
-
-
-
-
-
-
-D2BitBufferStrc* __cdecl MONSTER_GetQuestFlags(); // 0x004B32D0
 
 
 static int TEXT_FindQuestIndex(int nKey);
@@ -503,37 +433,14 @@ struct D2StoredUnitRecordStrc;
 
 struct D2SuperUniquesTxt;
 
-void __fastcall SKILLDESC_BuildPropText(D2UnitStrc* pItem, Unicode* wszText, int nArg, int bFlag, int nArg2); // 0x004E6410
-
-
-
-
 extern Unicode gwszTradePartnerName[]; // 0x007C0E84
 
 extern "C" char* __cdecl strcpy(char* szDst, const char* szSrc);
 
 extern "C" int __cdecl strcmp(const char* sz1, const char* sz2);
 
-void __fastcall TEXT_PrintPartyText(const Unicode* wszText, char nColor); // 0x0049E5C0
-
-
-extern D2DrlgActStrc* gpAct; // 0x007A0634
-
-void __fastcall TEXT_PrintChatLine(const Unicode* wszText, char nColor); // 0x0049E3A0
-
-
 extern "C" __declspec(dllimport) int __stdcall SetRect(D2RectStrc* pRect, int nLeft, int nTop, int nRight, int nBottom);
 
-
-void __fastcall VIEW_GetViewRect(D2ViewStrc* pView, int* pLeft, int* pTop, int* pRight, int* pBottom); // 0x00476070
-
-
-
-
-
-
-
-void __fastcall DIALOG_DrawDialog(D2ClientDialogStrc* pDialog); // 0x004B8100
 
 extern D2RectStrc gtTextRect_007BF1D0; // 0x007BF1D0
 
@@ -551,16 +458,13 @@ inline void* operator new(unsigned int, void* pWhere) { return pWhere; }
 
 #define gbDownPressed_007C0290 (gaPressed[2])
 
-#define KEYCFG_X ((gnScreenWidth_0071146C - 620) / 2)
+#define KEYCFG_X ((gnScreenWidth - 620) / 2)
 
 #define KEYCFG_Y ((gnAutomapHeight - 420) / 2)
 
 
 
 
-
-
-const Unicode* __fastcall CMDTBL_GetKeyText(int nKey, int nArg2); // 0x00469DE0
 
 
 extern unsigned long gdwMessageTick; // 0x007C02C8
@@ -583,8 +487,6 @@ extern void* gpHint_007BF202; // 0x007BF202
 
 
 extern void* gpHint_007BF24B; // 0x007BF24B
-
-void __fastcall SELECT_SetSelectionRect(D2RectStrc* pRect); // 0x00467430
 
 struct D2MessageListStrc;
 
@@ -642,8 +544,6 @@ static int TEXT_AddToHitFactor(D2UnitStrc* pUnit, int nAttackRate); // 0x004A730
 static void TEXT_SetQuestPage(int nPageArg); // 0x004A2220
 
 
-
-void __stdcall TEXT_QuestLButtonUpMsg(SMSGHANDLER_PARAMS* pMsg); // 0x004A42A0
 
 struct D2QuestTableStrc;
 
@@ -756,7 +656,7 @@ static inline int sub_KEYCFG_ListTop()
 
 static inline int sub_KEYCFG_PanelRight()
 {
-    return KEYCFG_X + (gnScreenWidth_0071146C - KEYCFG_X * 2);
+    return KEYCFG_X + (gnScreenWidth - KEYCFG_X * 2);
 }
 
 static inline int sub_KEYCFG_IsOnUpArrow(int nX, int nY)
@@ -864,10 +764,6 @@ struct D2SetsTxt;
 
 
 
-
-
-
-void __fastcall AUTOMAP_UnregisterHandlerTable(void* hWnd, D2MsgHandlerEntryStrc* pTable, unsigned int nCount); // 0x00451E10
 
 
 
@@ -1400,20 +1296,20 @@ void __cdecl TEXT_DrawKeyConfigPanel()
     }
 
     const int nOldFont = D2Win_10127_SetFont(13);
-    AUTOMAP_DrawFramedBox(KEYCFG_X, KEYCFG_Y, gnScreenWidth_0071146C - 2 * KEYCFG_X, (KEYCFG_Y + 0x171) - KEYCFG_Y, 0, 1);
+    AUTOMAP_DrawFramedBox(KEYCFG_X, KEYCFG_Y, gnScreenWidth - 2 * KEYCFG_X, (KEYCFG_Y + 0x171) - KEYCFG_Y, 0, 1);
 
     D2RectStrc tRect;
     tRect.nLeft = KEYCFG_X;
     tRect.nTop = KEYCFG_Y + 3;
-    tRect.nRight = gnScreenWidth_0071146C - KEYCFG_X - 3;
+    tRect.nRight = gnScreenWidth - KEYCFG_X - 3;
     tRect.nBottom = KEYCFG_Y + 0x170;
     UI_DrawRectangleBorder(&tRect);
     tRect.nTop = KEYCFG_Y + 0x143;
     UI_DrawRectangleBorder(&tRect);
 
     D2Win_10117_DrawText(D2LANG_GetStringFromTblIndex(0xF51), KEYCFG_X + 0x12, KEYCFG_Y + 0x1E, 4, 0);
-    D2Win_10117_DrawText(D2LANG_GetStringFromTblIndex(0xF52), KEYCFG_X + 0x12 + (gnScreenWidth_0071146C - 2 * KEYCFG_X - 0x31) / 3, KEYCFG_Y + 0x1E, 4, 0);
-    D2Win_10117_DrawText(D2LANG_GetStringFromTblIndex(0xF53), KEYCFG_X + 0x12 + 2 * ((gnScreenWidth_0071146C - 2 * KEYCFG_X - 0x31) / 3), KEYCFG_Y + 0x1E, 4, 0);
+    D2Win_10117_DrawText(D2LANG_GetStringFromTblIndex(0xF52), KEYCFG_X + 0x12 + (gnScreenWidth - 2 * KEYCFG_X - 0x31) / 3, KEYCFG_Y + 0x1E, 4, 0);
+    D2Win_10117_DrawText(D2LANG_GetStringFromTblIndex(0xF53), KEYCFG_X + 0x12 + 2 * ((gnScreenWidth - 2 * KEYCFG_X - 0x31) / 3), KEYCFG_Y + 0x1E, 4, 0);
 
     int i = 0;
     while (i < sub_KEYCFG_VisibleLines() && i < gnKeyConfigEntryCount)
@@ -1433,7 +1329,7 @@ void __cdecl TEXT_DrawKeyConfigPanel()
 
         if (nIndex == gnKeyConfigSelected)
         {
-            AUTOMAP_DrawFramedBox(KEYCFG_X + 0x12, nY + 1, 3 * ((gnScreenWidth_0071146C - 2 * KEYCFG_X - 0x31) / 3), 0x12, 0, 1);
+            AUTOMAP_DrawFramedBox(KEYCFG_X + 0x12, nY + 1, 3 * ((gnScreenWidth - 2 * KEYCFG_X - 0x31) / 3), 0x12, 0, 1);
             D2Win_10117_DrawText(D2LANG_GetStringFromTblIndex(gpListEntries[nIndex].nString), KEYCFG_X + 0x1E, nY + 0x12, gbKeyCaptureActive ? 3 : 0, 0);
         }
         else
@@ -1443,12 +1339,12 @@ void __cdecl TEXT_DrawKeyConfigPanel()
 
         if (bVisible || !gnKeyConfigColumn)
         {
-            D2Win_10117_DrawText(CMDTBL_GetKeyText(gpListEntries[nIndex].nId, 1), KEYCFG_X + 0x1E + (gnScreenWidth_0071146C - 2 * KEYCFG_X - 0x31) / 3, nY + 0x12, TEXT_GetKeyConfigEntryState(nIndex, 1), 0);
+            D2Win_10117_DrawText(CMDTBL_GetKeyText(gpListEntries[nIndex].nId, 1), KEYCFG_X + 0x1E + (gnScreenWidth - 2 * KEYCFG_X - 0x31) / 3, nY + 0x12, TEXT_GetKeyConfigEntryState(nIndex, 1), 0);
         }
 
         if (bVisible || gnKeyConfigColumn)
         {
-            D2Win_10117_DrawText(CMDTBL_GetKeyText(gpListEntries[nIndex].nId, 0), KEYCFG_X + 0x1E + 2 * ((gnScreenWidth_0071146C - 2 * KEYCFG_X - 0x31) / 3), nY + 0x12, TEXT_GetKeyConfigEntryState(nIndex, 0), 0);
+            D2Win_10117_DrawText(CMDTBL_GetKeyText(gpListEntries[nIndex].nId, 0), KEYCFG_X + 0x1E + 2 * ((gnScreenWidth - 2 * KEYCFG_X - 0x31) / 3), nY + 0x12, TEXT_GetKeyConfigEntryState(nIndex, 0), 0);
         }
     }
 
@@ -1487,7 +1383,7 @@ void __cdecl TEXT_DrawKeyConfigPanel()
 
     if (GetTickCount() < gdwMessageTick + 2000)
     {
-        const int nCenterX = gnScreenWidth_0071146C / 2;
+        const int nCenterX = gnScreenWidth / 2;
         const int nTextY = KEYCFG_Y + ((KEYCFG_Y + 0x171) - KEYCFG_Y) + 0x1E;
         const int nTextX = nCenterX - D2Win_10121_GetTextWidth(D2LANG_GetStringFromTblIndex(gnMessage)) / 2;
         D2Win_10117_DrawText(D2LANG_GetStringFromTblIndex(gnMessage), nTextX, nTextY, 1, 1);
@@ -1801,9 +1697,6 @@ void __stdcall TEXT_RegisterPressMsgHandler(SMSGHANDLER_PARAMS* pMsg)
     SMsgBreakHandlerChain(pMsg);
 }
 
-
-
-int __fastcall CMDTBL_QueryKey(int nId, int nMode, int nCommand, unsigned short* pKey);               // 0x00469C20
 
 
 unsigned long gdwMessageTick;                                                                            // 0x007C02C8

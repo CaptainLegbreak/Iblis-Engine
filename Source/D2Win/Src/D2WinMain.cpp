@@ -1023,7 +1023,7 @@ void __stdcall D2Win_UpdateAndDraw()
 
         for (D2WinControlStrc* i = gpControlList; i; i = i->pNext)
         {
-            if (i->pfDraw && !(i->dwFlags & gdwBitMasks_006CE268[3]))
+            if (i->pfDraw && !(i->dwFlags & gdwBitMasks[3]))
             {
                 i->pfDraw(i);
             }
@@ -1038,7 +1038,7 @@ void __stdcall D2Win_UpdateAndDraw()
 
         for (D2WinControlStrc* i = gpControlList; i; i = i->pNext)
         {
-            if (i->pfDraw && (i->dwFlags & gdwBitMasks_006CE268[3]))
+            if (i->pfDraw && (i->dwFlags & gdwBitMasks[3]))
             {
                 i->pfDraw(i);
             }
@@ -1049,13 +1049,6 @@ void __stdcall D2Win_UpdateAndDraw()
     }
 
     CONTROL_FreeDeadList();
-}
-
-static inline int CONTROL_IsMouseInside_004FA860(D2WinControlStrc* pControl)
-{
-    const int nImageY = pControl->nImageY;
-    return gtMousePosition.x >= pControl->nImageX && gtMousePosition.y >= nImageY - pControl->nHeight
-        && gtMousePosition.x < pControl->nImageX + pControl->nWidth && gtMousePosition.y < nImageY;
 }
 
 // 0x004F9A80
@@ -1508,8 +1501,6 @@ static D2WinControlStrc* __stdcall CONTROL_PickClosestToMouse(D2WinControlStrc* 
     return second;
 }
 
-int __stdcall emit_hit_test_004FA1B0(D2WinControlStrc* pControl, const tagPOINT* pPoint) { return CONTROL_IsPointInside(pControl, pPoint); }
-
 inline int CONTROL_IsInActiveList(void* pControl)
 {
     if (!gpActiveControlList)
@@ -1583,7 +1574,7 @@ void __stdcall D2Win_10030_CONTROL_ToggleFourthFlag(D2WinControlStrc* pControl, 
 {
     if (bSet)
     {
-        pControl->dwFlags |= gdwBitMasks_006CE268[3];
+        pControl->dwFlags |= gdwBitMasks[3];
     }
     else
     {
@@ -1868,7 +1859,7 @@ void __stdcall D2Win_COMMANDS_MouseButton(SMSGHANDLER_PARAMS* pMsg)
         gbIsMouseButtonPressed = 1;
         while (pControl)
         {
-            if (pControl->pfShouldMouseInputBeHandled ? pControl->pfShouldMouseInputBeHandled(pControl) : CONTROL_IsMouseInside_004FA860(pControl))
+            if (CONTROL_IsPointInside(pControl, &gtMousePosition))
             {
                 pMsg->hWnd = pControl;
                 if (pControl->pfHandleMouseDown)

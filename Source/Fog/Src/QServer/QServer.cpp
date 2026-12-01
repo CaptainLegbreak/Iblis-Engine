@@ -87,7 +87,7 @@ extern const char gszLogTag_006FC4A8[]; // 0x006FC4A8
 
 static int QSERVER_SendToClientId(D2QueueServerStrc* pServer, unsigned int nKey, char* pData, int nSize); // 0x006C0140
 
-static int __fastcall QSERVER_SendToClient(D2QueueServerStrc* pServer, D2QClientStrc* pClient, char* pData, int nSize); // 0x006BF500
+static inline int __fastcall QSERVER_SendToClient(D2QueueServerStrc* pServer, D2QClientStrc* pClient, char* pData, int nSize); // 0x006BF500
 
 static void QSERVER_StartServer(D2QueueServerStrc* pServer, int nValue); // 0x006BF520
 
@@ -145,7 +145,7 @@ extern const char gszQServerCppFile[]; // 0x006FC460
 // already in EDI, where the static definition below takes it.
 void __stdcall QSERVER_BanClient(D2QueueServerStrc* table, int client, const char* file, int line); // 0x006C0770
 
-unsigned int gnLastHackListLog_00989C34; // 0x00989C34
+unsigned long gdwLastHackListLog; // 0x00989C34
 
 
 static void QSERVER_FreeRecords(D2QueueServerStrc* pServer); // 0x006BF0F0
@@ -411,10 +411,10 @@ void D2QueueServerStrc::ExpireEntries()
         {
             unsigned int count = nRecordCount;
             unsigned int logTick = GetTickCount();
-            if (logTick - gnLastHackListLog_00989C34 > 2000)
+            if (logTick - gdwLastHackListLog > 2000)
             {
                 LOGMANAGER_LogWritePrefixedLine("HACK", "[HACKLIST]  Hacklist size is %d", count);
-                gnLastHackListLog_00989C34 = logTick;
+                gdwLastHackListLog = logTick;
             }
         }
     }
@@ -963,26 +963,11 @@ void __stdcall FOG_SetHackListEnabled(D2QueueServerStrc* pServer, int bEnabled)
 }
 
 // 0x006BF500
-static int __fastcall QSERVER_SendToClient(D2QueueServerStrc* pServer, D2QClientStrc* pClient, char* pData, int nSize)
+static inline int __fastcall QSERVER_SendToClient(D2QueueServerStrc* pServer, D2QClientStrc* pClient, char* pData, int nSize)
 {
     if (!pClient || pClient->bClosing) return 0;
     if (pServer->bAltSend) return QSERVERNT_SendLocal(pServer, pClient, pData, nSize);
     return QSERVER98_Send(pServer, pClient, pData, nSize);
-}
-
-// calling-convention shim (not game code)
-int __stdcall sub_Emit_006BF500(D2QueueServerStrc* pServer, unsigned int nKey, char* pData, int nSize)
-{
-    if (!pServer)
-    {
-        return 0;
-    }
-    if ((pServer->nState == 1 || pServer->nState == 2) && pServer->pfnHandler)
-    {
-        return pServer->pfnHandler(pServer, pData, nSize);
-    }
-    D2QClientStrc* pClient = QSERVER_FindClient(pServer, nKey);
-    return QSERVER_SendToClient(pServer, pClient, pData, nSize);
 }
 
 // 0x006BF520
@@ -1199,21 +1184,11 @@ int __stdcall QSERVER_BroadcastToAllClients(D2QueueServerStrc* pServer, char* pD
                 break;
             }
 
-            if (!pClient->bClosing)
-            {
-                if (pServer->bAltSend)
-                {
-                    QSERVERNT_SendLocal(pServer, pClient, pData, nSize);
-                }
-                else
-                {
-                    QSERVER98_Send(pServer, pClient, pData, nSize);
-                }
-            }
-
+            QSERVER_SendToClient(pServer, pClient, pData, nSize);
             pClient = pClient->pNext;
         }
         while (pClient);
+
         LeaveCriticalSection(&pServer->pLocks[i]);
     }
 
@@ -1475,15 +1450,7 @@ static int QSERVER_SendToClientId(D2QueueServerStrc* pServer, unsigned int nKey,
         return 0;
     }
     D2QClientStrc* pConnection = QSERVER_FindClient(pServer, nKey);
-    if (!pConnection || pConnection->bClosing)
-    {
-        return 0;
-    }
-    if (pServer->bAltSend)
-    {
-        return QSERVERNT_SendLocal(pServer, pConnection, pData, nSize);
-    }
-    return QSERVER98_Send(pServer, pConnection, pData, nSize);
+    return QSERVER_SendToClient(pServer, pConnection, pData, nSize);
 }
 
 
@@ -1577,15 +1544,7 @@ int __stdcall FOG_SendToClient(D2QueueServerStrc* pServer, unsigned int nKey, ch
         return pServer->pfnHandler(pServer, pData, nSize);
     }
     D2QClientStrc* pConnection = QSERVER_FindClient(pServer, nKey);
-    if (!pConnection || pConnection->bClosing)
-    {
-        return 0;
-    }
-    if (pServer->bAltSend)
-    {
-        return QSERVERNT_SendLocal(pServer, pConnection, pData, nSize);
-    }
-    return QSERVER98_Send(pServer, pConnection, pData, nSize);
+    return QSERVER_SendToClient(pServer, pConnection, pData, nSize);
 }
 
 // 0x006C0420
@@ -1763,8 +1722,7 @@ void __fastcall QSERVER_ProcessReceived(D2QueueServerStrc* server, D2QClientStrc
     }
 }
 
-extern "C" const char gData_006FC548[44] = "[QSInit]       Allocated TQSERVER = 0x%08X"; // 0x006FC548
-#pragma comment(linker, "/alternatename:_gszQServerAllocated=_gData_006FC548")
+extern "C" const char gszQServerAllocated[44] = "[QSInit]       Allocated TQSERVER = 0x%08X"; // 0x006FC548
 
 extern int gnLockCount = 16; // 0x0074C3E0
 

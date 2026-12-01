@@ -2957,7 +2957,7 @@ int __fastcall OBJECTS_OperateFunction48_TrappedSoul(D2ObjOperateFnStrc* pOp, in
 
 typedef void (__fastcall* EventCallbackFunction)(D2GameStrc* pGame, D2UnitStrc* pUnit);
 
-extern EventCallbackFunction gpfnObjectEventFunctions[15]; // 0x006E19B0
+extern const EventCallbackFunction gpfnObjectEventFunctions[15]; // 0x006E19B0
 
 // 0x00586AD0
 void __fastcall D2GAME_OBJMODE_InvokeEventFunction(D2GameStrc* pGame, D2UnitStrc* pObject, int eEventType)
@@ -4002,14 +4002,11 @@ int __fastcall OBJECTS_OperateFunction31_GidbinnDecoy(D2ObjOperateFnStrc*); // 0
 extern "C" void __cdecl OBJMODE_ObjectTimer_Light(); // 0x00581250
 extern "C" void __cdecl OBJMODE_OpenLinkPortal(); // 0x00581410
 
-extern "C" const EventCallbackFunction gData_006E19B0[15]; // 0x006E19B0
-
-extern "C" const EventCallbackFunction gData_006E19B0[15] = { (EventCallbackFunction)&OBJMODE_UpdateTrapProximity, (EventCallbackFunction)&OBJMODE_CompleteObjectAnimation, (EventCallbackFunction)&OBJMODE_RegenerateWell, (EventCallbackFunction)&D2GAME_SpikeTraps, (EventCallbackFunction)&OBJMODE_DispatchTrap, (EventCallbackFunction)&OBJMODE_ResetShrine, (EventCallbackFunction)&OBJMODE_ExpireHoverText, (EventCallbackFunction)&OBJMODE_HandleQuestObjectEvent, (EventCallbackFunction)&OBJMODE_ObjectTimer_Light, (EventCallbackFunction)&OBJMODE_UpdateTrappedSoul, (EventCallbackFunction)&OBJMODE_DropJungleStashItems, (EventCallbackFunction)&OBJMODE_OpenLinkPortal }; // 0x006E19B0
-#pragma comment(linker, "/alternatename:?gpfnObjectEventFunctions@@3PAP6IXPAUD2GameStrc@@PAUD2UnitStrc@@@ZA=_gData_006E19B0")
+extern const EventCallbackFunction gpfnObjectEventFunctions[15] = { (EventCallbackFunction)&OBJMODE_UpdateTrapProximity, (EventCallbackFunction)&OBJMODE_CompleteObjectAnimation, (EventCallbackFunction)&OBJMODE_RegenerateWell, (EventCallbackFunction)&D2GAME_SpikeTraps, (EventCallbackFunction)&OBJMODE_DispatchTrap, (EventCallbackFunction)&OBJMODE_ResetShrine, (EventCallbackFunction)&OBJMODE_ExpireHoverText, (EventCallbackFunction)&OBJMODE_HandleQuestObjectEvent, (EventCallbackFunction)&OBJMODE_ObjectTimer_Light, (EventCallbackFunction)&OBJMODE_UpdateTrappedSoul, (EventCallbackFunction)&OBJMODE_DropJungleStashItems, (EventCallbackFunction)&OBJMODE_OpenLinkPortal }; // 0x006E19B0
 
 extern ObjTrapHandlerFunction sgObjectTrapHandlers[10] = { 0, (ObjTrapHandlerFunction)&sub_00582490, (ObjTrapHandlerFunction)&sub_005824B0, (ObjTrapHandlerFunction)&sub_005824D0, (ObjTrapHandlerFunction)&sub_005824F0, (ObjTrapHandlerFunction)&D2GAME_OBJECTS_TrapHandler5_7, (ObjTrapHandlerFunction)&sub_005824B0, (ObjTrapHandlerFunction)&D2GAME_OBJECTS_TrapHandler5_7, (ObjTrapHandlerFunction)&sub_005822F0, (ObjTrapHandlerFunction)&sub_005822F0 }; // 0x00732CEC
 
-extern int gnObjectTrapHandlers_00732D14 = 10; // 0x00732D14
+extern int gnObjectTrapHandlerCount = 10; // 0x00732D14
 
 extern int gnShrineTableCount = 24; // 0x00732EAC
 

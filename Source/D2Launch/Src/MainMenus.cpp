@@ -1073,9 +1073,9 @@ D2WinControlStrc* gpControl_007795C4; // 0x007795C4
 
 D2WinControlStrc* gpControl_007795CC; // 0x007795CC
 
-int gnGlobal_00779DA4; // 0x00779DA4
+int gfHasCharEntries; // 0x00779DA4
 
-#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt(&gszEmptyAssertText, FOG_GetReturnAddress(), line); exit(-1); }
+#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 
 
 
@@ -1129,6 +1129,7 @@ int __stdcall MAINMENUS_LoopCallback(int nArg); // 0x00431950
 void __fastcall MAINMENUS_CreateExpansionDiscPopup(int bFlag); // 0x00431570
 
 #include "BNGatewayAccess.h"
+#include "D2ClientApi.h"
 
 int __fastcall TEXTBOX_GetVisibleLineCount(D2WinTextBoxStrc* ptTextData); // 0x004FBAB0
 
@@ -1206,7 +1207,6 @@ void __cdecl MAINMENUS_CreateTermsScreen(); // 0x0042F800
 
 void __cdecl MAINMENUS_ClearStopMainLoop(); // 0x0042FA20
 
-int __fastcall WINMAIN_DecodeCdKey(const char* szCdKey, unsigned int* pProduct, unsigned int* pValue); // 0x00449920
 extern D2WinControlStrc* gpControl_007795AC; // 0x007795AC
 extern int gbFeCharPalette; // 0x007795F0
 extern const char gszTextExt[]; // 0x006D48E0
@@ -1497,7 +1497,7 @@ void __cdecl MAINMENUS_RestorePalette()
 {
     if (gbPaletteBusy)
     {
-        MAINMENUS_ReadPaletteFiles(gszFeCharPalDat, "palette\\fechar\\pal.pl2");
+        MAINMENUS_ReadPaletteFiles("palette\\fechar\\pal.dat", "palette\\fechar\\pal.pl2");
         gbPaletteBusy = 0;
     }
 }
@@ -1542,7 +1542,7 @@ void __cdecl MAINMENUS_Reset()
     BACKGROUND_SetCellFile(0);
     if (gbPaletteBusy)
     {
-        MAINMENUS_ReadPaletteFiles(gszFeCharPalDat, "palette\\fechar\\pal.pl2");
+        MAINMENUS_ReadPaletteFiles("palette\\fechar\\pal.dat", "palette\\fechar\\pal.pl2");
         gbPaletteBusy = 0;
     }
     CHARSEL_FreeCharList();
@@ -2196,13 +2196,7 @@ void __cdecl MAINMENUS_UpdateNameOk()
             const char cFirst = szText[0];
             if (cLast != '_' && cFirst != '_' && cLast != '-' && cFirst != '-')
             {
-                int nCount = 0;
-                for (int i = 0; i < nLen; i += 1)
-                {
-                    if (szText[i] == '-' || szText[i] == '_')
-                        nCount += 1;
-                }
-                if (nCount < 2)
+                if (MAINMENUS_CountNameSeparators(szText, nLen) < 2)
                     bValid = 1;
             }
         }
@@ -2381,8 +2375,6 @@ int __cdecl MAINMENUS_FreeSlots()
     return 1;
 }
 
-int __stdcall sub_M121_Emit_00430600(const char* szText, int nLength) { return MAINMENUS_CountNameSeparators(szText, nLength); }
-
 // 0x00430B00
 int __cdecl MAINMENUS_CompareNames(const void* pEntry1, const void* pEntry2)
 {
@@ -2425,7 +2417,7 @@ int __cdecl MAINMENUS_HasSaveFiles()
     char szPattern[0x400];
     D2FindDataStrc tFind;
     FOG_GetSavePath(szDir, 0x400);
-    sprintf(szPattern, gszSaveMask, szDir);
+    sprintf(szPattern, "%s*.d2s", szDir);
     void* hFind = FindFirstFileA(szPattern, &tFind);
     if (hFind != (void*)-1)
     {
@@ -2460,7 +2452,7 @@ D2WinControlStrc* gpCreditsList;                                                
 void __cdecl MAINMENUS_FillCreditsList()
 {
     for (int i = 0; i < 50; i++)
-        TEXTBOX_AddAnsiText(gpCreditsList, &gszEmptyAssertText);
+        TEXTBOX_AddAnsiText(gpCreditsList, "");
     TEXTBOX_AddAnsiText(gpCreditsList, "The End");
     gnListPos = sub_004FB950_GetFirstVisible(gpCreditsList);
 }
@@ -2484,7 +2476,7 @@ Unicode* __stdcall MAINMENUS_LoadCreditsText(int* pnLength)
         return 0;
 
     const int nSize = FOG_FGetFileSize(hFile, 0);
-    char* pBuffer = (char*)FOG_Alloc(nSize, gszMainMenusFile, 0x138B, 0);
+    char* pBuffer = (char*)FOG_Alloc(nSize, ".\\Src\\MainMenus.cpp", 0x138B, 0);
     D2_ASSERT(pBuffer, 0x138C);
 
     memset(pBuffer, 0, nSize);
@@ -2500,25 +2492,25 @@ Unicode* __stdcall MAINMENUS_LoadCreditsText(int* pnLength)
     {
         const int nLength = (nSize - 2) / 2;
         *pnLength = nLength;
-        pText = (Unicode*)FOG_Alloc(sizeof(Unicode) * nLength, gszMainMenusFile, 0x13B8, 0);
+        pText = (Unicode*)FOG_Alloc(sizeof(Unicode) * nLength, ".\\Src\\MainMenus.cpp", 0x13B8, 0);
         memcpy(pText, pBuffer + 2, sizeof(Unicode) * *pnLength);
     }
     else if (*(unsigned short*)pBuffer == 0xFFFE)
     {
         const int nLength = (nSize - 2) / 2;
         *pnLength = nLength;
-        pText = (Unicode*)FOG_Alloc(sizeof(Unicode) * nLength, gszMainMenusFile, 0x13BF, 0);
+        pText = (Unicode*)FOG_Alloc(sizeof(Unicode) * nLength, ".\\Src\\MainMenus.cpp", 0x13BF, 0);
         memcpy(pText, pBuffer + 2, sizeof(Unicode) * *pnLength);
         CHARSEL_SwapUnicodeBytes(pText, *pnLength);
     }
     else
     {
         *pnLength = nSize;
-        pText = (Unicode*)FOG_Alloc(sizeof(Unicode) * nSize + 1, gszMainMenusFile, 0x13C8, 0);
+        pText = (Unicode*)FOG_Alloc(sizeof(Unicode) * nSize + 1, ".\\Src\\MainMenus.cpp", 0x13C8, 0);
         Unicode::win2Unicode(pText, pBuffer, nSize);
     }
 
-    FOG_Free(pBuffer, gszMainMenusFile, 0x13CC, 0);
+    FOG_Free(pBuffer, ".\\Src\\MainMenus.cpp", 0x13CC, 0);
 
     int i = 0;
     while (i < *pnLength)
@@ -2547,40 +2539,40 @@ void __cdecl MAINMENUS_SyncCreditsLists()
     int nThird = sub_004FB950_GetFirstVisible(gpCreditsRightList);
     while (nSecond > nThird)
     {
-        TEXTBOX_AddAnsiText(gpCreditsRightList, &gszEmptyAssertText);
+        TEXTBOX_AddAnsiText(gpCreditsRightList, "");
         nThird = sub_004FB950_GetFirstVisible(gpCreditsRightList);
     }
     while (nSecond < nThird)
     {
-        TEXTBOX_AddAnsiText(gpCreditsLeftList, &gszEmptyAssertText);
+        TEXTBOX_AddAnsiText(gpCreditsLeftList, "");
         nSecond = sub_004FB950_GetFirstVisible(gpCreditsLeftList);
     }
     while (nFirst > nSecond)
     {
-        TEXTBOX_AddAnsiText(gpCreditsLeftList, &gszEmptyAssertText);
+        TEXTBOX_AddAnsiText(gpCreditsLeftList, "");
         nSecond = sub_004FB950_GetFirstVisible(gpCreditsLeftList);
-        TEXTBOX_AddAnsiText(gpCreditsRightList, &gszEmptyAssertText);
+        TEXTBOX_AddAnsiText(gpCreditsRightList, "");
     }
     while (nFirst < nSecond)
     {
-        TEXTBOX_AddAnsiText(gpCreditsList, &gszEmptyAssertText);
+        TEXTBOX_AddAnsiText(gpCreditsList, "");
         nFirst = sub_004FB950_GetFirstVisible(gpCreditsList);
     }
-    TEXTBOX_AddAnsiText(gpCreditsList, &gszEmptyAssertText);
-    TEXTBOX_AddAnsiText(gpCreditsLeftList, &gszEmptyAssertText);
-    TEXTBOX_AddAnsiText(gpCreditsRightList, &gszEmptyAssertText);
+    TEXTBOX_AddAnsiText(gpCreditsList, "");
+    TEXTBOX_AddAnsiText(gpCreditsLeftList, "");
+    TEXTBOX_AddAnsiText(gpCreditsRightList, "");
 }
 
 // 0x00431020
 void __cdecl MAINMENUS_ClearCreditsLists()
 {
-    TEXTBOX_AddAnsiText(gpCreditsLeftList, &gszEmptyAssertText);
-    TEXTBOX_AddAnsiText(gpCreditsRightList, &gszEmptyAssertText);
+    TEXTBOX_AddAnsiText(gpCreditsLeftList, "");
+    TEXTBOX_AddAnsiText(gpCreditsRightList, "");
 }
 
 // 0x00431040
 void __cdecl MAINMENUS_ClearCreditsList() {
- TEXTBOX_AddAnsiText(gpCreditsList,&gszEmptyAssertText);
+ TEXTBOX_AddAnsiText(gpCreditsList,"");
 }
 
 // 0x00431050
@@ -2593,9 +2585,9 @@ int __fastcall MAINMENUS_ShowCredits(int nUnused)
 
     for (int i = 0; i < 50; ++i)
     {
-        TEXTBOX_AddAnsiText(gpCreditsList, &gszEmptyAssertText);
-        TEXTBOX_AddAnsiText(gpCreditsLeftList, &gszEmptyAssertText);
-        TEXTBOX_AddAnsiText(gpCreditsRightList, &gszEmptyAssertText);
+        TEXTBOX_AddAnsiText(gpCreditsList, "");
+        TEXTBOX_AddAnsiText(gpCreditsLeftList, "");
+        TEXTBOX_AddAnsiText(gpCreditsRightList, "");
     }
 
     int nRemain = nLength;
@@ -2604,8 +2596,8 @@ int __fastcall MAINMENUS_ShowCredits(int nUnused)
     {
         if (pCursor->wChar == 0x2A)
         {
-            TEXTBOX_AddAnsiText(gpCreditsLeftList, &gszEmptyAssertText);
-            TEXTBOX_AddAnsiText(gpCreditsRightList, &gszEmptyAssertText);
+            TEXTBOX_AddAnsiText(gpCreditsLeftList, "");
+            TEXTBOX_AddAnsiText(gpCreditsRightList, "");
             ++pCursor;
             if (Unicode::strcpy(wszLine, pCursor))
                 sub_004FC9B0_SetText(gpCreditsList, wszLine, 1, 0, 0);
@@ -2661,7 +2653,7 @@ int __fastcall MAINMENUS_ShowCredits(int nUnused)
                 {
                     TEXTBOX_AddText(gpCreditsList, wszLeft);
                 }
-                TEXTBOX_AddAnsiText(gpCreditsList, &gszEmptyAssertText);
+                TEXTBOX_AddAnsiText(gpCreditsList, "");
             } while (pCursor->wChar != 0x2A);
         }
         MAINMENUS_SyncCreditsLists();
@@ -3201,7 +3193,7 @@ int __cdecl MAINMENUS_SaveExists()
     const Unicode* pText = sub_004FDD90_GetEditText(static_cast<D2WinEditBoxStrc*>(gpNameEdit));
     UNICODE_ToUtf8(szUtf8, pText, 0x100);
     sprintf(szName, gszStringFormat, szUtf8);
-    sprintf(szPath, gszSavePathFormat_006D4230, szDir, szName);
+    sprintf(szPath, "%s%s.d2s", szDir, szName);
     void* hFile = FOG_CreateFileA(szPath, 0x80000000, 0, 0, 3, 0x8000000, 0);
     if (hFile != (void*)-1)
     {
@@ -3933,7 +3925,7 @@ int __cdecl MAINMENUS_ShowTerms()
     STRTABLE_GetLanguageInfoField(szLanguage, 2);
     SStrCopy(szFileName, gszTosPrefix, 128);
     SStrPack(szFileName, szLanguage, 128);
-    SStrPack(szFileName, gszTextExt, 128);
+    SStrPack(szFileName, ".txt", 128);
     gpFuncTable->pfnRequestNamedFile(szFileName, strlen(szFileName));
     sub_004FA590_RunLoop(MAINMENUS_PollDownloadDone);
     if (gbStopMainLoop) { MAINMENUS_DestroyControls(); return 0; }
@@ -3955,7 +3947,7 @@ int __cdecl MAINMENUS_ShowTerms()
         return 0;
     }
     unsigned long nSize = GetFileSize(hFile, 0);
-    void* pBuffer = FOG_Alloc(nSize, gszMainMenusFile, 0xC4D, 0);
+    void* pBuffer = FOG_Alloc(nSize, ".\\Src\\MainMenus.cpp", 0xC4D, 0);
     unsigned long nRead;
     FOG_ReadFile(hFile, pBuffer, nSize, &nRead, 0);
     FOG_CloseFile(hFile);
@@ -3977,9 +3969,9 @@ int __cdecl MAINMENUS_ShowTerms()
         }
         else
         {
-            pChars = (Unicode*)FOG_Alloc(2*nSize+1, gszMainMenusFile, 0xC6B, 0);
+            pChars = (Unicode*)FOG_Alloc(2*nSize+1, ".\\Src\\MainMenus.cpp", 0xC6B, 0);
             Unicode::win2Unicode(pChars, (const char*)pBuffer, nSize);
-            FOG_Free(pBuffer, gszMainMenusFile, 0xC6D, 0);
+            FOG_Free(pBuffer, ".\\Src\\MainMenus.cpp", 0xC6D, 0);
             pBuffer = pChars;
             nCount = nSize;
         }
@@ -4019,7 +4011,7 @@ int __cdecl MAINMENUS_ShowTerms()
         }
         nStart = i;
     }
-    FOG_Free(pBuffer, gszMainMenusFile, 0xCB4, 0);
+    FOG_Free(pBuffer, ".\\Src\\MainMenus.cpp", 0xCB4, 0);
     TEXTBOX_SetCurrentLine(static_cast<D2WinTextBoxStrc*>(pText), 0);
     MAINMENUS_CreateControl(0x4F);
     MAINMENUS_CreateControl(0x50);
@@ -4216,18 +4208,18 @@ void __cdecl MAINMENUS_BuildRealmList()
     if (gnSlotCount)
     {
         const unsigned int nSize = gnSlotCount * sizeof(D2LaunchSlotStrc*);
-        gppSlots = (D2LaunchSlotStrc**)FOG_Alloc(nSize, gszMainMenusFile, 4492, 0);
+        gppSlots = (D2LaunchSlotStrc**)FOG_Alloc(nSize, ".\\Src\\MainMenus.cpp", 4492, 0);
         memset(gppSlots, 0, nSize);
         for (int i = 0; i < nCount; ++i)
         {
-            D2LaunchSlotStrc* pSlot = (D2LaunchSlotStrc*)FOG_Alloc(sizeof(D2LaunchSlotStrc), gszMainMenusFile, 4498, 0);
+            D2LaunchSlotStrc* pSlot = (D2LaunchSlotStrc*)FOG_Alloc(sizeof(D2LaunchSlotStrc), ".\\Src\\MainMenus.cpp", 4498, 0);
             pText += sizeof(int);
             unsigned int nLength = strlen(pText) + 1;
-            pSlot->szName = (char*)FOG_Alloc(nLength, gszMainMenusFile, 4511, 0);
+            pSlot->szName = (char*)FOG_Alloc(nLength, ".\\Src\\MainMenus.cpp", 4511, 0);
             SStrCopy(pSlot->szName, pText, nLength);
             pText += nLength;
             nLength = strlen(pText) + 1;
-            pSlot->pData = FOG_Alloc(nLength, gszMainMenusFile, 4516, 0);
+            pSlot->pData = FOG_Alloc(nLength, ".\\Src\\MainMenus.cpp", 4516, 0);
             SStrCopy((char*)pSlot->pData, pText, nLength);
             pText += nLength;
             MAINMENUS_AddToSlots(pSlot);
@@ -4466,7 +4458,7 @@ int __stdcall MAINMENUS_JoinTcpIp(int nUnused)
         }
         else
         {
-            EDITBOX_SetAnsiText(gpAddressEdit, &gszEmptyAssertText);
+            EDITBOX_SetAnsiText(gpAddressEdit, "");
             return 1;
         }
     }
@@ -4957,7 +4949,7 @@ void __cdecl MAINMENUS_CreateCharCreateScreen()
     gnTextMode = -1;
     gnTextSentinel = -1;
     gpLaunchRecord->wFlags1EF = 0;
-    MAINMENUS_ReadPaletteFiles(gszFeCharPalDat, "palette\\fechar\\pal.pl2");
+    MAINMENUS_ReadPaletteFiles("palette\\fechar\\pal.dat", "palette\\fechar\\pal.pl2");
 
     MAINMENUS_CreateControl(0xB1);
     gpTextControl1 = MAINMENUS_CreateControl(0xC5);
@@ -4996,7 +4988,7 @@ void __cdecl MAINMENUS_CreateCharCreateScreen()
         gpControl_007795C4 = MAINMENUS_CreateControl(0xBE);
         if (gnLaunchMode == 1)
         {
-            if (gnGlobal_00779DA4)
+            if (gfHasCharEntries)
             {
                 gpControl_007795B8 = MAINMENUS_CreateControl(0xC3);
                 gpControl_00779348 = MAINMENUS_CreateControl(0xC4);
@@ -5015,7 +5007,7 @@ void __cdecl MAINMENUS_CreateCharCreateScreen()
         gpControl_007795C4 = MAINMENUS_CreateControl(0xCB);
         if (gnLaunchMode == 1)
         {
-            if (gnGlobal_00779DA4)
+            if (gfHasCharEntries)
             {
                 gpControl_007795B8 = MAINMENUS_CreateControl(0xC1);
                 gpControl_00779348 = MAINMENUS_CreateControl(0xC2);
@@ -5034,7 +5026,7 @@ void __cdecl MAINMENUS_CreateCharCreateScreen()
     }
 
     gpOkButton = MAINMENUS_CreateControl(0xB0);
-    if (!gnGlobal_00779DA4)
+    if (!gfHasCharEntries)
     {
         CONTROL_SetEnabled(gpControl_007795C4, 0);
         CONTROL_SetEnabled(gpControl_007795B0, 0);
@@ -5696,7 +5688,7 @@ int __fastcall CHATDLG_WriteSaveHeader(const char* szName)
     unsigned long dwWritten;
 
     FOG_GetSavePath(szDir, 0x400);
-    sprintf(szPath, gszSaveFormat_006D4230, szDir, szName);
+    sprintf(szPath, "%s%s.d2s", szDir, szName);
 
     void* hFile = FOG_CreateFileA(szPath, 0x40000000, 0, 0, 2, 0x8000000, 0);
     if (!hFile)
@@ -5746,33 +5738,33 @@ void __fastcall MAINMENUS_DeleteCharFiles(const char* szCharName, const char* sz
     }
 }
 
-extern "C" void __cdecl MAINMENUS_OnConnectCancel(); // 0x00436CD0
-extern "C" void __cdecl MAINMENUS_OpenLoginScreen(); // 0x004371B0
-extern "C" void __cdecl MAINMENUS_OnEmailScreen(); // 0x004371C0
-extern "C" void __cdecl sub_004371D0_OnShowLogin(); // 0x004371D0
-extern "C" void __cdecl MAINMENUS_OnInfoScreen(); // 0x004374E0
-extern "C" void __cdecl MAINMENUS_ShowInfoScreen(); // 0x00437710
-extern "C" void __cdecl MAINMENUS_OnPasswordScreen(); // 0x00437720
-extern "C" void __cdecl MAINMENUS_ChangePassword(); // 0x00437730
-extern "C" void __cdecl CHARSEL_SubmitPasswordReset(); // 0x004378D0
-extern "C" void __cdecl CHARSEL_OnNormalDifficulty(); // 0x00439B80
-extern "C" void __cdecl CHARSEL_OnNightmareDifficulty(); // 0x00439BA0
-extern "C" void __cdecl CHARSEL_OnHellDifficulty(); // 0x00439BC0
-extern "C" void __cdecl CHARSEL_CreateExpansionControls(); // 0x00439BE0
-extern "C" void __cdecl CHARSEL_DestroyIfExpansion(); // 0x00439CA0
-extern "C" void __cdecl CHARSEL_OnClosePopup(); // 0x00439D40
-extern "C" void __cdecl sub_00439D50_CreateControls(); // 0x00439D50
-extern "C" void __cdecl CHARSEL_ScrollUp(); // 0x00439D60
-extern "C" void __cdecl CHARSEL_ScrollDown(); // 0x00439DA0
-extern "C" void __cdecl CHARSEL_OnScroll(); // 0x00439DF0
-extern "C" void __cdecl CHARSEL_OnListKeyDown(); // 0x0043A0D0
-extern "C" void __cdecl CHARSEL_CopyName(); // 0x0043A9A0
-extern "C" void __cdecl CHARSEL_OnListClick(); // 0x0043A9D0
-extern "C" void __cdecl CHARSEL_PollConnect(); // 0x0043AC00
-extern "C" void __cdecl CHARSEL_OnName(); // 0x0043B490
-extern "C" void __cdecl CHARSEL_OnCharSelect(); // 0x0043B520
-extern "C" void __cdecl CHARSEL_JoinSelected(); // 0x0043B6B0
-extern "C" void __cdecl CHARSEL_OnCharSelectOk(); // 0x00439840
+int __stdcall MAINMENUS_OnConnectCancel(int); // 0x00436CD0
+int __stdcall MAINMENUS_OpenLoginScreen(int); // 0x004371B0
+int __stdcall MAINMENUS_OnEmailScreen(int); // 0x004371C0
+int __stdcall sub_004371D0_OnShowLogin(int); // 0x004371D0
+int __stdcall MAINMENUS_OnInfoScreen(int); // 0x004374E0
+int __stdcall MAINMENUS_ShowInfoScreen(int); // 0x00437710
+int __stdcall MAINMENUS_OnPasswordScreen(int); // 0x00437720
+int __stdcall MAINMENUS_ChangePassword(int); // 0x00437730
+int __stdcall CHARSEL_SubmitPasswordReset(int); // 0x004378D0
+int __stdcall CHARSEL_OnNormalDifficulty(SMSGHANDLER_PARAMS*); // 0x00439B80
+int __stdcall CHARSEL_OnNightmareDifficulty(SMSGHANDLER_PARAMS*); // 0x00439BA0
+int __stdcall CHARSEL_OnHellDifficulty(SMSGHANDLER_PARAMS*); // 0x00439BC0
+int __stdcall CHARSEL_CreateExpansionControls(SMSGHANDLER_PARAMS*); // 0x00439BE0
+int __stdcall CHARSEL_DestroyIfExpansion(SMSGHANDLER_PARAMS*); // 0x00439CA0
+int __stdcall CHARSEL_OnClosePopup(SMSGHANDLER_PARAMS*); // 0x00439D40
+int __stdcall sub_00439D50_CreateControls(SMSGHANDLER_PARAMS*); // 0x00439D50
+int __stdcall CHARSEL_ScrollUp(SMSGHANDLER_PARAMS*); // 0x00439D60
+int __stdcall CHARSEL_ScrollDown(SMSGHANDLER_PARAMS*); // 0x00439DA0
+int __stdcall CHARSEL_OnScroll(SMSGHANDLER_PARAMS*); // 0x00439DF0
+int __stdcall CHARSEL_OnListKeyDown(SMSGHANDLER_PARAMS*); // 0x0043A0D0
+int __stdcall CHARSEL_CopyName(int); // 0x0043A9A0
+int __stdcall CHARSEL_OnListClick(SMSGHANDLER_PARAMS*); // 0x0043A9D0
+int __stdcall CHARSEL_PollConnect(int); // 0x0043AC00
+int __stdcall CHARSEL_OnName(SMSGHANDLER_PARAMS*); // 0x0043B490
+int __stdcall CHARSEL_OnCharSelect(int); // 0x0043B520
+int __stdcall CHARSEL_JoinSelected(int); // 0x0043B6B0
+int __stdcall CHARSEL_OnCharSelectOk(int); // 0x00439840
 
 #pragma pack(push, 1)
 struct d2data_00708C30_t

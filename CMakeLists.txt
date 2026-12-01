@@ -39,7 +39,7 @@ set(IBLIS_MSVC2005_COMPAT
 # Options every game source file shares, besides its own.
 # runtime2005.h renames the game's calls to the C runtime functions whose 2005 results the engine reproduces
 # (docs/RUNTIME.md).
-set(IBLIS_COMMON_OPTIONS ${IBLIS_MSVC2005_COMPAT} /Z7 /W1 /bigobj "/FI${CMAKE_SOURCE_DIR}/Source/Runtime/runtime2005.h")
+set(IBLIS_COMMON_OPTIONS ${IBLIS_MSVC2005_COMPAT} /Gw /Z7 /W1 /bigobj "/FI${CMAKE_SOURCE_DIR}/Source/Runtime/runtime2005.h")
 set(IBLIS_COMMON_DEFINITIONS _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_DEPRECATE)
 
 include(cmake/Sources.cmake)
@@ -54,6 +54,13 @@ list(APPEND IBLIS_Storm_SOURCES
 set_source_files_properties(Source/Storm/pklib/explode.cpp Source/Storm/pklib/implode.cpp
   Source/Storm/pklib/tables.cpp Source/Storm/pklib/codex_names.cpp PROPERTIES COMPILE_OPTIONS "/O2;/GS-")
 
+# Python runs tools/comdat_any.py before each library is archived (see below); without it the link reports the
+# copies Codex keeps for call sites as duplicate definitions.
+find_package(Python3 COMPONENTS Interpreter)
+if(NOT Python3_Interpreter_FOUND)
+  message(WARNING "Python 3 not found: identical function copies won't be folded (duplicate definitions at link)")
+endif()
+
 # One static library per original module folder, and the program from Source/Main. Bare-name headers resolve in
 # the file's own module folder first, then in Source/Include.
 foreach(_module IN LISTS IBLIS_MODULES)
@@ -65,6 +72,14 @@ foreach(_module IN LISTS IBLIS_MODULES)
   target_compile_definitions(${_module} PRIVATE ${IBLIS_COMMON_DEFINITIONS})
   target_include_directories(${_module} PRIVATE Source/${_module} Source/Include .)
   list(APPEND IBLIS_LIBRARIES ${_module})
+  # Identical copies of a function kept in several files (Codex's call-site copies) become one: their COMDATs are
+  # marked select-any before the library is archived (tools/comdat_any.py, list in cmake/comdat_any.txt)
+  if(Python3_Interpreter_FOUND)
+    add_custom_command(TARGET ${_module} PRE_LINK
+      COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/comdat_any.py ${CMAKE_SOURCE_DIR}/cmake/comdat_any.txt
+              ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${_module}.dir
+      VERBATIM)
+  endif()
 endforeach()
 
 # Engine-only: the C runtime functions whose VS 2022 results differ from the 2005 libcmt 1.14d carries, written to
@@ -78,6 +93,12 @@ target_compile_options(Game PRIVATE ${IBLIS_COMMON_OPTIONS})
 target_compile_definitions(Game PRIVATE ${IBLIS_COMMON_DEFINITIONS})
 target_include_directories(Game PRIVATE Source/Main Source/Include .)
 target_link_libraries(Game PRIVATE ${IBLIS_LIBRARIES})
+if(Python3_Interpreter_FOUND)
+  add_custom_command(TARGET Game PRE_LINK
+    COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/comdat_any.py ${CMAKE_SOURCE_DIR}/cmake/comdat_any.txt
+            ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/Game.dir
+    VERBATIM)
+endif()
 # Every object of every module goes into the program, as in the original link (a static library would otherwise
 # leave out objects nothing names, with their static constructors).
 foreach(_lib IN LISTS IBLIS_LIBRARIES)
@@ -98,7 +119,8 @@ foreach(_dll binkw32 smackw32 ijl11)
   target_link_libraries(Game PRIVATE ${_dll}_import)
 endforeach()
 
-target_link_options(Game PRIVATE /SAFESEH:NO /LARGEADDRESSAWARE /MANIFEST:NO)
+# /OPT:NOREF,NOICF: every global stays, and none folds into another, so 1.14d's data order holds (cmake/link_layout.txt)
+target_link_options(Game PRIVATE /SAFESEH:NO /LARGEADDRESSAWARE /MANIFEST:NO /OPT:NOREF /OPT:NOICF)
 target_link_libraries(Game PRIVATE kernel32 user32 gdi32 advapi32 shell32 ole32 oleaut32 comctl32 comdlg32
   winmm wsock32 ws2_32 wintrust version imm32 ddraw dsound dxguid psapi crypt32 legacy_stdio_definitions)
 

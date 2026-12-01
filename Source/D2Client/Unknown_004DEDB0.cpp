@@ -218,7 +218,6 @@ struct d2data_0072A9A8_t
 #pragma pack(pop)
 
 extern "C" struct d2data_0072A9A8_t gData_0072A9A8; // 0x0072A9A8
-extern "C" const unsigned int gData_006DB9D8[10]; // 0x006DB9D8
 
 extern "C" struct d2data_0072A9A8_t gData_0072A9A8 = {
     (const void*)"English",
@@ -239,8 +238,7 @@ extern "C" struct d2data_0072A9A8_t gData_0072A9A8 = {
     { 0x00 }
 }; // 0x0072A9A8
 
-extern "C" const unsigned int gData_006DB9D8[10] = { 0, 6, 6, 6, 6, 6, 6, 6, 6, 6 }; // 0x006DB9D8
-#pragma comment(linker, "/alternatename:?gaLightSampleCounts@@3PAIA=_gData_006DB9D8")
+extern const unsigned int gaLightSampleCounts[10] = { 0, 6, 6, 6, 6, 6, 6, 6, 6, 6 }; // 0x006DB9D8
 
 extern D2LightOffsetsStrc gaLightOffsetsB[10] = {
     { { 0 } },

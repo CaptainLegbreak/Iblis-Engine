@@ -1071,7 +1071,7 @@ struct D2StatesTxt;
 
 
 
-extern unsigned int gdwBitMasks[]; // 0x006CE268
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
 
 extern int gnProgressiveStatesBottomWide; // 0x007111CC
 
@@ -1792,7 +1792,7 @@ int __cdecl UI_GetLoadingAct()
 }
 
 // 0x004547B0
-void __fastcall UI_FreeLoadingScreen()
+void __fastcall UICloseLoadScreen()
 {
     if (gpLoadingScreen)
     {
@@ -2640,7 +2640,7 @@ int __fastcall UI_CloseUIVars(int bArg1, int nArg2)
 }
 
 // 0x004565E0
-void __fastcall UI_DrawLoadingScreen(int bAdvanceFrame)
+void __fastcall UIDrawLoadScreen(int bAdvanceFrame)
 {
     if (!WINDOW_GetState())
     {

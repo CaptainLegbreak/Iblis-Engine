@@ -8,6 +8,7 @@
 #include "D2LangApi.h"
 #include "StormApi.h"
 #include "D2GfxApi.h"
+#include "D2ClientDecls.h"
 
 struct D2CelFileStrc;
 
@@ -16,8 +17,6 @@ void __cdecl SCMD_DrawLoadingTexts();                                           
 void __stdcall VIEW_DrawPanelCel(int nFrame);                                                       // 0x0045FD20
 void __cdecl UI_DrawCenteredString();                                                             // 0x0045FD80
 void __fastcall UI_DrawFrame(int nUnused);                                                        // 0x00460190
-void __fastcall SCMD_RegisterMsgHandlers(void* hWnd, D2MsgHandlerEntryStrc* pTable, unsigned int nCount); // 0x00451DB0
-void __fastcall AUTOMAP_UnregisterHandlerTable(void* hWnd, D2MsgHandlerEntryStrc* pTable, unsigned int nCount); // 0x00451E10
 void __cdecl UI_FreeCels();                                                                       // 0x00460430
 
 extern D2MsgHandlerEntryStrc gaPopupHandlers[];                                                      // 0x00711D40
@@ -47,7 +46,7 @@ struct D2GfxDataStrc;
 
 extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize); // 0x00681EF0
 
-int __stdcall sub_004F6480(D2GfxDataStrc* pContext, int nX, int nY, int nGamma, int nDrawMode, int nPalette); // 0x004F6480
+void __stdcall TEXTURE_CelDraw(D2GfxDataStrc* pData, int nXPos, int nYPos, unsigned int dwGamma, int eDrawMode, unsigned char* pPalette); // 0x004F6480
 
 
 void __fastcall TEXT_DrawCenteredText(int nLeft, int nY, int nRight, const Unicode* wszText, int nColor); // 0x004A7080
@@ -71,9 +70,9 @@ void __stdcall UI_DrawCelPair(int bFirst)
         tContext.pCelFile = gpPopupOkCelB;
     tContext.nDirection = 0;
     tContext.nFrame = 0;
-    sub_004F6480(&tContext, gnPanelOffsetX + 0xBC, 0x148 - gnPanelOffsetY, -1, 5, 0);
+    TEXTURE_CelDraw(&tContext, gnPanelOffsetX + 0xBC, 0x148 - gnPanelOffsetY, -1, 5, 0);
     tContext.nFrame = 1;
-    sub_004F6480(&tContext, gnPanelOffsetX + 0x1BC, 0x148 - gnPanelOffsetY, -1, 5, 0);
+    TEXTURE_CelDraw(&tContext, gnPanelOffsetX + 0x1BC, 0x148 - gnPanelOffsetY, -1, 5, 0);
 }
 
 
@@ -101,7 +100,7 @@ void __stdcall VIEW_DrawPanelCel(int nFrame)
     tContext.pCelFile = gpOkCancelButtonCel;
     tContext.nFrame = nFrame;
     tContext.nDirection = 0;
-    sub_004F6480(&tContext, gnPanelOffsetX + 0x110, 0x13E - gnPanelOffsetY, -1, 5, 0);
+    TEXTURE_CelDraw(&tContext, gnPanelOffsetX + 0x110, 0x13E - gnPanelOffsetY, -1, 5, 0);
 }
 
 // 0x0045FD80
@@ -144,7 +143,7 @@ struct SMSGHANDLER_PARAMS;
 
 
 
-int __fastcall sub_004B9A00(int nSoundId, int nArg1, int nArg2, int nArg3, int nArg4); // 0x004B9A00
+int __fastcall SOUNDINST_PlaySound(int nSoundId, D2UnitStrc* pUnit, int nDelay, int nArg3, int nArg4); // 0x004B9A00
 
 static int gbPopupMouseDown; // 0x007A5248
 
@@ -161,7 +160,7 @@ void __stdcall AUTOMAP_PopupButtonDownMsg(SMSGHANDLER_PARAMS* pMsg)
     {
         gbPopupOkPressed = 1;
         gbPopupMouseDown = 1;
-        sub_004B9A00(4, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(4, 0, 0, 0, 0);
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
         SMsgBreakHandlerChain(pMsg);
@@ -236,9 +235,9 @@ void __stdcall VIEW_DrawPanelCels(int nFrame1, int nFrame2)
     tContext.pCelFile = gpOkCancelButtonCel;
     tContext.nFrame = nFrame1;
     tContext.nDirection = 0;
-    sub_004F6480(&tContext, gnPanelOffsetX + 0xCE, 0x13E - gnPanelOffsetY, -1, 5, 0);
+    TEXTURE_CelDraw(&tContext, gnPanelOffsetX + 0xCE, 0x13E - gnPanelOffsetY, -1, 5, 0);
     tContext.nFrame = nFrame2;
-    sub_004F6480(&tContext, gnPanelOffsetX + 0x152, 0x13E - gnPanelOffsetY, -1, 5, 0);
+    TEXTURE_CelDraw(&tContext, gnPanelOffsetX + 0x152, 0x13E - gnPanelOffsetY, -1, 5, 0);
 }
 
 // 0x004600F0
@@ -286,7 +285,7 @@ void __stdcall AUTOMAP_PopupTwoButtonDownMsg(SMSGHANDLER_PARAMS* pMsg)
     {
         gbPopupOkPressed = 1;
         gbPopupMouseDown = 1;
-        sub_004B9A00(4, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(4, 0, 0, 0, 0);
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
         SMsgBreakHandlerChain(pMsg);
@@ -300,7 +299,7 @@ void __stdcall AUTOMAP_PopupTwoButtonDownMsg(SMSGHANDLER_PARAMS* pMsg)
     {
         gbPopupCancelPressed = 1;
         gbPopupMouseDown = 1;
-        sub_004B9A00(4, 0, 0, 0, 0);
+        SOUNDINST_PlaySound(4, 0, 0, 0, 0);
         pMsg->bReturn = 1;
         pMsg->lResult = 0;
         SMsgBreakHandlerChain(pMsg);

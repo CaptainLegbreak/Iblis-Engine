@@ -7,7 +7,7 @@
 
 #include "D2CMPApi.h"
 
-#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt(&gszEmptyAssertText, FOG_GetReturnAddress(), line); exit(-1); }
+#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 
 struct D2SaveFilePacketStrc;
 
@@ -160,7 +160,7 @@ static unsigned char* MSG_ReadSaveFile(int* pnFileSize)
     D2_ASSERT(gszClientCharName[0], 0x1EB);
     FOG_GetSavePath(szSavePath, 0x400);
     sprintf(szFileName, "%s%s.d2s", szSavePath, gszClientCharName);
-    _iobuf* pFile = fopen(szFileName, gszFileModeRb);
+    _iobuf* pFile = fopen(szFileName, "rb");
     if (!pFile)
         return 0;
     if (fseek(pFile, 0, 2))
@@ -206,7 +206,7 @@ void __fastcall MSG_ShowProgressSteps(int nDone, int nTotal)
             gnProgress = 0;
         else
             gnProgress = (nPosition * 0x100) / nDivisor;
-        UI_DrawLoadingScreen(0);
+        UIDrawLoadScreen(0);
         Sleep(250);
         ++nPosition;
     }
