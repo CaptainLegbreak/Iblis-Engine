@@ -13,6 +13,7 @@
 #include "D2CommonApi.h"
 #include "StormApi2.h"
 #include "D2CommonApi3.h"
+#include "D2ClientDecls.h"
 
 
 class UIWidget
@@ -70,11 +71,8 @@ public:
 extern "C" __declspec(dllimport) int __cdecl wsprintfA(char* szDest, const char* szFormat, ...);          // 0x006CC468
 
 D2UnitStrc* __fastcall sub_00463DD0();                                                             // 0x00463DD0
-void __cdecl INV_FormatArgs(Unicode* pDest, const Unicode* pFormat, ...); // 0x0048BE80
-void __fastcall DIALOG_AddWidget(D2ClientDialogStrc* pDialog, void* pWidget, int nArg8, int nArgC); // 0x004B7C00
 D2ClientDialogStrc* __fastcall DIALOG_CreateDialog(int nArg1, int nArg2, int nArg8, int nArgC, int nArg10, int nArg14,
     int nArg18, int nArg1C, int nArg20, int nArg24, int nArg28);                                            // 0x004B7EB0
-void __fastcall ROSTER_SetCtrlState(D2ClientDialogStrc* pDialog, int nValue);                           // 0x004B8370
 void __fastcall DIALOG_AddTextLine(D2ClientDialogStrc* pDialog, const Unicode* wszText, int nArg8, int nArgC,
     int nArg10, int nArg14, int (__cdecl* pfnCallback)(), int nArg1C);                                      // 0x004B85F0
 Unicode* __fastcall sub_005267E0(Unicode* pDst, const Unicode* pSrc);                                     // 0x005267E0
@@ -101,7 +99,7 @@ int __cdecl NPCMENU_ShowMainMenu()
         return 0;
     }
 
-    gtNpcMenu.pHireDialog = DIALOG_CreateDialog((gnScreenWidth - 0x1EA) / 2, gnAutomapHeight_007A521C / 2 - 0xC3,
+    gtNpcMenu.pHireDialog = DIALOG_CreateDialog((gnScreenWidth - 0x1EA) / 2, gnAutomapHeight / 2 - 0xC3,
         (int)NPCMENU_CloseHireDialog, 0, 0, 0, 0, 0x1EA, 0x15E, 0, 1);
     ROSTER_SetCtrlState(gtNpcMenu.pHireDialog, 1);
 
@@ -111,7 +109,7 @@ int __cdecl NPCMENU_ShowMainMenu()
     DIALOG_AddTextLine(gtNpcMenu.pHireDialog, wszGold, 0x15, 0, 4, 1, 0, 0);
     DIALOG_AddTextLine(gtNpcMenu.pHireDialog, D2LANG_GetStringFromTblIndex(0xD48), 0x13B, 0, 0, 1, NPCMENU_CloseHireDialog, 1);
 
-    gtNpcMenu.pListBox = new ListBoxWrapper((gnScreenWidth - 0x1EA) / 2, gnAutomapHeight_007A521C / 2 - 0xA0, 0x1EA,
+    gtNpcMenu.pListBox = new ListBoxWrapper((gnScreenWidth - 0x1EA) / 2, gnAutomapHeight / 2 - 0xA0, 0x1EA,
         0x118, 6, 0, 1, (int)NPCMENU_HireMercHandler, 0);
     if (!gtNpcMenu.pListBox)
     {

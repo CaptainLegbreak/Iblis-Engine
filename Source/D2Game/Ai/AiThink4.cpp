@@ -941,7 +941,7 @@ enum D2C_M422FingerMageAi
     FINGERMAGE_AI_PARAM_IDLE_FRAMES = 7,
 };
 
-extern D2CoordStrc gaHighPriestSkillOffsets[]; // 0x006E337C
+extern const D2CoordStrc gaHighPriestSkillOffsets[]; // 0x006E337C
 
 static inline D2AiControlStrc* AIGENERAL_GetAiControlFromUnitInline(D2UnitStrc* pUnit)
 {
@@ -9858,7 +9858,6 @@ struct d2data_006E3512_t
 #pragma pack(pop)
 
 extern "C" const struct d2data_006E3512_t gData_006E3512; // 0x006E3512
-extern "C" const D2CoordStrc gData_006E337C[4]; // 0x006E337C
 
 extern "C" const struct d2data_006E3512_t gData_006E3512 = {
     { 0x00 }
@@ -9886,13 +9885,12 @@ extern "C" const int gnDesertTurretIndices[64] = {
     7, 0, 3, 4, 5, 6, 6, 6, 7, 0, 1, 4, 5, 6, 7, 7
 }; // 0x006E33E0
 
-extern "C" const D2CoordStrc gData_006E337C[4] = {
+extern const D2CoordStrc gaHighPriestSkillOffsets[4] = {
     { -5, -5 },
     { 5, -5 },
     { 5, 5 },
     { -5, 5 }
 }; // 0x006E337C
-#pragma comment(linker, "/alternatename:?gaHighPriestSkillOffsets@@3PAUD2CoordStrc@@A=_gData_006E337C")
 
 extern const int skill_choices[2][2] = {
     { 2 },

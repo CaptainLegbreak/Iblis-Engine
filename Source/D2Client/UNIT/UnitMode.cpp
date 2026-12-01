@@ -59,7 +59,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount();
 int __fastcall SKILLS_StartSkillOnUnit(D2UnitStrc* pUnit, D2ClientSkillArgsStrc* pArgs); // 0x004C6EB0
 
 
-extern unsigned int gdwBitMasks[]; // 0x006CE268
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
 
 extern "C" const char gszEmptyAssertText; // 0x006CC837
 
@@ -110,7 +110,7 @@ static int __stdcall UNITMODE_ActOnPlayer(int nAction, int nType, int nId, D2Uni
 
 extern "C" void __fastcall sub_00480420_ValidatePath(D2UnitStrc* unit);
 
-extern "C" int __stdcall sub_00639DF0_CheckState(D2UnitStrc* unit, int state);
+int __stdcall STATES_CheckState(D2UnitStrc* pUnit, int nState); // 0x00639DF0
 
 extern "C" unsigned int __cdecl sub_0044DB10_GetFrame();
 
@@ -324,9 +324,9 @@ int __fastcall UNITMODE_SetPathTargetUnit(D2UnitStrc* pUnit, int nUnitType, int 
 extern "C" int __fastcall UNITMODE_UpdateUnitPath(D2UnitStrc* unit)
 {
     sub_00480420_ValidatePath(unit);
-    if (sub_00639DF0_CheckState(unit, 13))
+    if (STATES_CheckState(unit, 13))
         SKILLDESC_CreateBlazeMissile(unit);
-    if (sub_00639DF0_CheckState(unit, 22))
+    if (STATES_CheckState(unit, 22))
         SKILLSMON_UpdateSpiderLay(unit);
     return sub_00650840_UpdatePath(unit, sub_0044DB10_GetFrame()) ? 0 : 1;
 }
@@ -396,7 +396,7 @@ void __fastcall UNITMODE_UpdateUnit(D2UnitStrc* unit)
     GFX_UpdateStateOverlays(unit);
     switch (unit->dwUnitType)
     {
-    case UNIT_PLAYER: PLAYER_UpdatePlayerMode(unit); break; // 0x00463390
+    case UNIT_PLAYER: UnitProcessPlayerModeSimulation(unit); break; // 0x00463390
     case UNIT_MONSTER: MONSTER_UpdateMonsterClient(unit); break; // 0x004B13A0
     case UNIT_OBJECT: OBJECT_UpdateObject(unit); break; // 0x004BDFF0
     case UNIT_MISSILE: MISSILE_CltDoMissile(unit); break; // 0x004D2C70

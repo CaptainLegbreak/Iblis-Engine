@@ -32,6 +32,7 @@
 #include "D2WardenRC4.h"
 #include "D2ClientTextBox.h"
 #include "D2LanguageNames.h"
+#include "D2ClientDecls.h"
 
 #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 
@@ -87,31 +88,12 @@ extern "C" __declspec(noreturn) void __cdecl exit(int nCode); // 0x00681E09
 
 
 
-void __cdecl GAME_ResetMouseState(); // 0x0044DA40
-
-
-
-
-void __fastcall SCMD_RegisterMsgHandlers(void* hWnd, D2MsgHandlerEntryStrc* pTable, unsigned int nCount); // 0x00451DB0
-
-
-
 void* __fastcall sub_0046E5A0_FindGfxNode(D2UnitStrc* pUnit, int nWeaponClassId, int nArg); // 0x0046E5A0
 
 
 
 
-int __fastcall SKILLDESC_AddSetPropText(D2UnitStrc* pItem, int nArg1, int nArg2, int nArg3, int nProp, int nArg5, int nArg6, int nArg7); // 0x004E60A0
-
-
-
-
-
-void __fastcall SELECT_SetSelectionRect(D2RectStrc* pRect); // 0x00467430
-
 D2TextBoxStrc* __fastcall TEXT_CreateTextBox(const Unicode* wszText, int nMode); // 0x004A05E0
-
-int __fastcall SOUNDINST_PlaySound(int nSoundId, D2UnitStrc* pUnit, int nDelay, int nArg3, int nArg4); // 0x004B9A00
 
 void __fastcall SOUNDINST_ArmHint(int nKey, int nGroup, int nOffset, unsigned int nCount); // 0x004B9EF0
 
@@ -119,27 +101,9 @@ void __fastcall SOUNDINST_ArmHint(int nKey, int nGroup, int nOffset, unsigned in
 
 
 
-void __stdcall INV_HandlePanelClick(SMSGHANDLER_PARAMS* pMsg); // 0x004912A0
-
-int __fastcall SPELLSEL_GetSkillIconCel(D2SkillsTxt* pSkillsTxt); // 0x004A8C80
-
-
-void __fastcall SPELLSEL_DrawSkillInfoBase(int nValue, D2SkillsTxt* pSkillsTxt, int nOwnerGUID, int nCharges, int nState, int nX, int nY, int nArg); // 0x004A9690
-
-
-
-
-
-
-
-
-
-
-
-
 extern const int gdwBitMasks[]; // 0x006CE268
 
-extern int gaSetPartialCounts_006DBD90[]; // 0x006DBD90
+extern int gaSetMaskToBonusMappingTable[]; // 0x006DBD90
 
 
 extern D2OptionHeaderStrc gtMainOptionHeader; // 0x00713044
@@ -184,16 +148,8 @@ extern D2InvRectStrc gtPlayerInvRect; // 0x007BCAA0
 
 
 
-extern D2TextBoxStrc* gpTextBox; // 0x007BF0A4
-
-
-
-
-
-
 extern int gnGlobal_007BEEE8; // 0x007BEEE8
 
-void __fastcall MSG_SendWardenPacket(const void* pData, unsigned int nLength); // 0x00478830
 // MSG_SendWardenPacket is void, but WARDENCLIENT_SendWardenPacket returns the eax it leaves (a tail call).
 typedef int (__fastcall* D2WardenSendResultFn)(const void* pData, unsigned int nLength);
 
@@ -321,19 +277,7 @@ extern "C" int __cdecl atoi(const char* szString);                              
 
 
 
-bool __fastcall CHAT_IsNarrowText(const Unicode* pText);                                            // 0x0047BD00
-
-int __stdcall CHAT_ParseChatCommand(char** ppText, char* pCode, char* szArgument);                  // 0x0047BAD0
-
-
-
-
 int __fastcall UNICODE_StrLen(const Unicode* pString); // 0x00526800
-
-void __fastcall TEXT_PrintChatLine(const Unicode* pText, char nColor);                              // 0x0049E3A0
-
-
-
 
 extern Unicode gawszChatHistory_007BB840[8][257];                                                           // 0x007BB840
 
@@ -342,12 +286,6 @@ extern Unicode gwszChatLine_007BB638[];                                         
 int __stdcall CHAT_HandleWhisperCommand(int bCheckStored, char* szInput, const char* szCommand); // 0x0047C1F0
 
 Unicode* __fastcall sub_005267E0(Unicode* pDst, const Unicode* pSrc); // 0x005267E0
-
-const Unicode* __fastcall CMDTBL_GetKeyText(int nKey, int nArg2); // 0x00469DE0
-
-
-
-
 
 extern int gbSlotBarBlocked; // 0x007BC970
 
@@ -914,13 +852,11 @@ struct d2data_006D8778_t
 };
 #pragma pack(pop)
 
-extern "C" const int gData_006DBD70[6]; // 0x006DBD70
 extern "C" const struct d2data_006D8778_t gData_006D8778; // 0x006D8778
 
 extern int gnWardenIfaceValue = -1; // 0x00721C94
 
-extern "C" const int gData_006DBD70[6] = { 165, 166, 167, 168, 169, 170 }; // 0x006DBD70
-#pragma comment(linker, "/alternatename:?gaSetPropIds@@3PAHA=_gData_006DBD70")
+extern const int gaSetPropIds[6] = { 165, 166, 167, 168, 169, 170 }; // 0x006DBD70
 
 extern "C" const unsigned char gabBuiltinModule[4792] = {
     1, 0xEE, 0xDB, 0x35, 0xEF, 0x65, 0x51, 0x7F, 0xEA, 0xBA, 0x42, 0x1C, 0x6F, 0x96, 0xD7, 0x4B,

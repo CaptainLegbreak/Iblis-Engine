@@ -17,6 +17,8 @@
 #include "D2CommonApi.h"
 #include "D2CommonApi2.h"
 #include "D2LanguageNames.h"
+#include "D2ClientApi.h"
+#include "D2ClientDecls.h"
 struct D2PoolSystemStrc;
 struct D2ActiveRoomStrc;
 struct D2SkillStrc;
@@ -33,7 +35,7 @@ extern "C" __declspec(dllimport) void __stdcall OutputDebugStringA(const char* s
 extern "C" int __cdecl sprintf(char* szDest, const char* szFormat, ...);                                    // 0x006823FD
 extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize);                                // 0x00681EF0
 
-extern unsigned int gdwBitMasks[];                                                                          // 0x006CE268
+extern const unsigned int gdwBitMasks[];                                                                          // 0x006CE268
 static int gbHoverLocked;                                                                              // 0x007A6A98
 static int gbHasSelectedUnit;                                                                              // 0x007A6A94
 static int gnSelectedUnitType;                                                                     // 0x007A6A8C
@@ -45,8 +47,6 @@ int gnSelectionTop;                                                             
 int gnSelectionBottom;                                                                      // 0x007A6A88
 static int gbWarpTileHovered;                                                                              // 0x007A6AA0
 
-D2MonStatsTxt* __fastcall DATATBLS_GetMonStatsTxtRecord(int nMonsterId);                                    // 0x00451F80
-unsigned int __cdecl GAME_GetInteractDeadline(); // 0x0044DAC0
 void __stdcall UNITFINDS_InitializeUnitFindData(D2PoolSystemStrc* pMemPool, D2UnitFindDataStrc* pUnitFindData, D2ActiveRoomStrc* pRoom, int nX, int nY, int nSize, D2UnitFindCallback pfnUnitTest, D2UnitFindArgStrc* pUnitFindArg); // 0x0065A950
 int __fastcall SELECT_IsMetalItemUnit(D2UnitStrc* pUnit, void* pArg);                                    // 0x00467470
 D2UnitStrc* __stdcall DRLG_FindUnitAtPoint(D2ActiveRoomStrc* pRoom, int nX, int nY, D2UnitFindCallback pCallback, void* pArg, int nSize); // 0x00641CB0

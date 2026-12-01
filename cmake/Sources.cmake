@@ -4,8 +4,6 @@
 set(IBLIS_MODULES Bnclient D2BNClient D2CMP D2Client D2Common D2DDraw D2Direct3D D2Game D2Gdi D2Gfx D2Glide D2Hell D2Lang D2Launch D2MCPClient D2Multi D2Net D2Sound D2Win Fog Main SRP Storm)
 
 set(IBLIS_Bnclient_SOURCES
-    Source/Bnclient/Unknown_00523AF0.cpp
-    Source/Bnclient/Unknown_00524140.cpp
     Source/Bnclient/Unknown_005241A0.cpp
     Source/Bnclient/Unknown_00524780.cpp
     Source/Bnclient/Unknown_00528760.cpp
@@ -1042,33 +1040,6 @@ set_source_files_properties(
     Source/D2Win/Unknown_004FDA80.cpp
     PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob1;/Gd;/GS-")
 
-# /TP /Gy /O2 /Oy- /Ob2 /Gd
-set_source_files_properties(
-    Source/Bnclient/Unknown_00523AF0.cpp
-    Source/Bnclient/Unknown_00524140.cpp
-    Source/Bnclient/Unknown_005241A0.cpp
-    Source/Bnclient/Unknown_00524780.cpp
-    Source/Bnclient/Unknown_00528760.cpp
-    Source/Bnclient/Unknown_0052A240.cpp
-    Source/D2Game/ITEMS/ItemMode.cpp
-    Source/D2Lang/StrTable/strtable.cpp
-    Source/D2Lang/Unicode/UNISYS.CPP
-    Source/D2Lang/Unknown_00526100.cpp
-    Source/D2Lang/Unknown_005262F0.cpp
-    Source/D2Lang/Unknown_00526490.cpp
-    Source/D2Lang/Unknown_00527090.cpp
-    Source/D2Lang/Unknown_00730538.cpp
-    Source/D2Net/SRC/Client.cpp
-    Source/D2Net/SRC/D2Net.cpp
-    Source/D2Net/SRC/Server.cpp
-    Source/D2Net/Unknown_0052B910.cpp
-    Source/D2Net/Unknown_0052B920.cpp
-    Source/D2Net/Unknown_0052BDA0.cpp
-    Source/Main/Main.cpp
-    Source/Main/Unknown_004053F0.cpp
-    Source/Main/Unknown_004059D0.cpp
-    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd")
-
 # /TP /Gy /O2 /Oy- /Ob1 /Gd /EHa
 set_source_files_properties(
     Source/Fog/Src/AsyncData.cpp
@@ -1094,6 +1065,31 @@ set_source_files_properties(
     Source/Fog/Unknown_00404100.cpp
     Source/Fog/Unknown_004047D0.cpp
     PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob1;/Gd;/EHa")
+
+# /TP /Gy /O2 /Oy- /Ob2 /Gd
+set_source_files_properties(
+    Source/Bnclient/Unknown_005241A0.cpp
+    Source/Bnclient/Unknown_00524780.cpp
+    Source/Bnclient/Unknown_00528760.cpp
+    Source/Bnclient/Unknown_0052A240.cpp
+    Source/D2Game/ITEMS/ItemMode.cpp
+    Source/D2Lang/StrTable/strtable.cpp
+    Source/D2Lang/Unicode/UNISYS.CPP
+    Source/D2Lang/Unknown_00526100.cpp
+    Source/D2Lang/Unknown_005262F0.cpp
+    Source/D2Lang/Unknown_00526490.cpp
+    Source/D2Lang/Unknown_00527090.cpp
+    Source/D2Lang/Unknown_00730538.cpp
+    Source/D2Net/SRC/Client.cpp
+    Source/D2Net/SRC/D2Net.cpp
+    Source/D2Net/SRC/Server.cpp
+    Source/D2Net/Unknown_0052B910.cpp
+    Source/D2Net/Unknown_0052B920.cpp
+    Source/D2Net/Unknown_0052BDA0.cpp
+    Source/Main/Main.cpp
+    Source/Main/Unknown_004053F0.cpp
+    Source/Main/Unknown_004059D0.cpp
+    PROPERTIES COMPILE_OPTIONS "/TP;/Gy;/O2;/Oy-;/Ob2;/Gd")
 
 # /TP /Gy /O2 /Oy- /Ob2 /Gd /TC
 set_source_files_properties(

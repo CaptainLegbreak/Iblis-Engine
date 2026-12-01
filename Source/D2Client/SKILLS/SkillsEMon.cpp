@@ -11,6 +11,8 @@
 #include "D2CommonApi.h"
 #include "D2CommonApi2.h"
 #include "D2CommonApi3.h"
+#include "D2ClientDecls.h"
+#include "D2ClientApi.h"
 
 struct D2SkillsTxt;
 struct D2SkillDescTxt;
@@ -27,13 +29,9 @@ struct D2MissileStrc;
 
 
 
-D2UnitStrc* __fastcall MISSILE_SubmitMissileRequest(D2UnitStrc* pUnit, int nRequest, int nX, int nY, int nA, int nB); // 0x004CDB40
-
-
 typedef int (__fastcall* D2UnitFindCallback)(D2UnitStrc* pUnit, void* pArg);
 
 extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize); // 0x00681EF0
-unsigned int __fastcall SEED_RollLimitedRandomNumber(D2SeedStrc* pSeed, int nMax); // 0x0045C390
 D2UnitStrc* __stdcall DRLG_FindUnitAtPoint(D2ActiveRoomStrc* pRoom, int nX, int nY, D2UnitFindCallback pCallback, void* pArg, int nSize); // 0x00641CB0
 extern "C" void __cdecl SKILLDESC_SkillDescAttackRatingMain(); // 0x004E9000
 extern "C" void __cdecl PLRSKILLS_DescAttackRating(); // 0x004E9040
@@ -41,14 +39,9 @@ extern "C" void __cdecl SKILLDESC_DescAttackRating(); // 0x004E9510
 extern "C" void __cdecl SKILLDESC_DescAttackRate(); // 0x004E9590
 extern "C" void __cdecl SKILLDESC_DescAttackRatingOffhand(); // 0x004E95C0
 
-extern "C" const int gData_006DBF50[8]; // 0x006DBF50
-extern "C" const int gData_006DBF70[8]; // 0x006DBF70
+extern const int gaFanOffsetX[8] = { 0, 0, 1, -1, 1, -1, -1, 1 }; // 0x006DBF50
 
-extern "C" const int gData_006DBF50[8] = { 0, 0, 1, -1, 1, -1, -1, 1 }; // 0x006DBF50
-#pragma comment(linker, "/alternatename:?gaFanOffsetX@@3PAHA=_gData_006DBF50")
-
-extern "C" const int gData_006DBF70[8] = { 1, -1, 0, 0, 1, -1, 1, -1 }; // 0x006DBF70
-#pragma comment(linker, "/alternatename:?gaFanOffsetY@@3PAHA=_gData_006DBF70")
+extern const int gaFanOffsetY[8] = { 1, -1, 0, 0, 1, -1, 1, -1 }; // 0x006DBF70
 
 extern "C" const char gszSkillsEMonCpp[24] = ".\\SKILLS\\SkillsEMon.cpp"; // 0x006DBF90
 struct D2UnitStrc;

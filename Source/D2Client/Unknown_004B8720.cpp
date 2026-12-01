@@ -16,6 +16,7 @@
 #include "D2CommonApi2.h"
 #include "D2WinApi2.h"
 #include "D2Packets.h"
+#include "D2ClientDecls.h"
 
 #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 
@@ -25,7 +26,6 @@ struct D2HintKeyListStrc;
 extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(); // 0x006CC260
 D2ClientDialogStrc* __fastcall DIALOG_CreateDialog(int nArg1, int nArg2, int (__cdecl* pfnArg8)(),
     int (__cdecl* pfnArgC)(), int nArg10, int nArg14, int nArg18, int nArg1C, int nArg20, int nArg24, int nArg28); // 0x004B7EB0
-void __fastcall ROSTER_SetCtrlState(D2ClientDialogStrc* pDialog, int nValue); // 0x004B8370
 void __fastcall DIALOG_AddTextLine(void* pPanel, const Unicode* pText, int nArg3, int nArg4, int nArg5, int nArg6,
     int (__cdecl* pfnArg7)(), int nArg8); // 0x004B85F0
 int __cdecl MONSTER_OnCancel(); // 0x004B8A30
@@ -38,8 +38,6 @@ extern "C" __declspec(noreturn) void __cdecl exit(int nCode); // 0x00681E09
 int __cdecl MONSTER_OnClose2(); // 0x004B8BA0
 
 
-unsigned int __cdecl DLIGHTMAP_GetSoundTick(); // 0x00481820
-
 D2ClientDialogStrc* gpTradeRequestDialog; // 0x007C0E64
 
 unsigned long gdwPrimaryTradeGold; // 0x007C0E68
@@ -50,7 +48,7 @@ int gnTradeState; // 0x007C0E7C
 
 char gbTradeActive; // 0x007C0E80
 
-int __fastcall sub_004B9A00(int nSoundId, int nArg1, int nArg2, int nArg3, int nArg4); // 0x004B9A00
+int __fastcall SOUNDINST_PlaySound(int nSoundId, D2UnitStrc* pUnit, int nDelay, int nArg3, int nArg4); // 0x004B9A00
 
 
 
@@ -70,10 +68,6 @@ extern "C" void* __cdecl memcpy(void* pDst, const void* pSrc, size_t nSize); // 
 
 void __fastcall sub_00526F20_ToUnicode(Unicode* pDst, const char* szSrc, int nMaxLength); // 0x00526F20
 
-
-
-
-void __fastcall DIALOG_DrawDialog(D2ClientDialogStrc* pDialog); // 0x004B8100
 
 
 
@@ -256,7 +250,7 @@ int __cdecl CUNIT_IsTrading()
 // 0x004B8A30
 int __cdecl MONSTER_OnCancel()
 {
-    sub_004B9A00(2, 0, 0, 0, 0);
+    SOUNDINST_PlaySound(2, 0, 0, 0, 0);
     DIALOG_DestroyDialog(gpTradeRequestDialog);
     gpTradeRequestDialog = 0;
     gnTradeState = 3;
@@ -267,7 +261,7 @@ int __cdecl MONSTER_OnCancel()
 // 0x004B8A80
 int __cdecl MONSTER_OnClose()
 {
-    sub_004B9A00(2, 0, 0, 0, 0);
+    SOUNDINST_PlaySound(2, 0, 0, 0, 0);
     DIALOG_DestroyDialog(gpTradeRequestDialog);
     gpTradeRequestDialog = 0;
     gnTradeState = 7;
@@ -279,7 +273,7 @@ int __cdecl MONSTER_OnClose()
 // 0x004B8BA0
 int __cdecl MONSTER_OnClose2()
 {
-    sub_004B9A00(2, 0, 0, 0, 0);
+    SOUNDINST_PlaySound(2, 0, 0, 0, 0);
     DIALOG_DestroyDialog(gpTradeWaitDialog);
     gpTradeWaitDialog = 0;
     gnTradeState = 7;

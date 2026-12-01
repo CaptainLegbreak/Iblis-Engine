@@ -37,6 +37,8 @@
 #include "D2LaunchApi.h"
 #include "D2MultiApi.h"
 #include "D2McpInfo.h"
+#include "D2GameDecls.h"
+#include "D2GameApi.h"
 
 #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 
@@ -352,9 +354,6 @@ extern "C" __declspec(dllimport) void __stdcall Sleep(unsigned long dwMillisecon
 
 extern "C" __declspec(dllimport) void __stdcall OutputDebugStringA(const char* lpOutputString); // 0x006CC200
 
-int __stdcall GAME_GetPlayerUnitsCount(unsigned short nGameId); // 0x0052EFF0
-
-int __stdcall GAME_UpdateGamesProgress(int bLimitCatchUp); // 0x0052FC20
 void __cdecl GAME_RegisterWindowHandlers(); // 0x00451F20
 
 extern unsigned short gwMcpRequestId; // 0x00798F8C
@@ -1293,8 +1292,6 @@ extern "C" int gCoordinateOffset;
 
 D2SGameDataSyncTable gtGameDataTable; // 0x007A0690
 
-int __stdcall GAME_Shutdown(); // 0x0052C030
-
 D2McpInfoStrc gtMcpInfo; // 0x0079910C
 
 extern "C" __declspec(dllimport) int __cdecl wsprintfA(char* szOut, const char* szFormat, ...);           // 0x006CC468
@@ -1516,7 +1513,7 @@ void __fastcall INV_SendGameLogon(unsigned short wJoinId, int nServerHash); // 0
 
 int __cdecl DLIGHTMAP_GetClientFlags(); // 0x0047A990
 
-void __fastcall SOUNDHDR_UpdateSoundSystem(int); // 0x00482260
+void __fastcall SoundProcessTick(int); // 0x00482260
 
 void __cdecl SOUNDHDR_ShutdownSound(); // 0x00482940
 
@@ -1572,8 +1569,6 @@ void __stdcall TEXTURE_CelDraw(D2GfxDataStrc* pData, int nXPos, int nYPos, unsig
 void __cdecl RECORD_FreeMsgRecordChunks(); // 0x00451850
 void __cdecl ROSTER_FreeRosterLists(); // 0x004794B0
 void __cdecl ROSTERPETS_FreeRosterPets(); // 0x00478A50
-void __fastcall PLRSAVE_EnableSaveFileWriting(int nValue); // 0x00530F30
-void __stdcall GAME_SetGlobalAct(int nAct); // 0x0052DFA0
 extern "C" char* __cdecl strncpy(char* szDest, const char* szSource, unsigned int nCount); // 0x00687330
 extern "C" __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void* hHandle, unsigned long dwMilliseconds); // 0x006CC230
 void __cdecl WINMAIN_DrainPacketQueues(); // 0x0044C6E0
@@ -2361,7 +2356,7 @@ static inline int GAME_IsInLeftPanel(int nX, int nY)
 static inline int GAME_IsInRightPanel(int nX, int nY)
 {
     int bRightPanel = 0;
-    if (UI_GetPanelSlideMode() == 1 && nX > gnScreenWidth / 2 && nX < gnScreenWidth && nY > 0 && nY < gnAutomapHeight_007A521C)
+    if (UI_GetPanelSlideMode() == 1 && nX > gnScreenWidth / 2 && nX < gnScreenWidth && nY > 0 && nY < gnAutomapHeight)
     {
         bRightPanel = 1;
     }
@@ -2386,7 +2381,7 @@ void __stdcall GAME_HandleRightButtonDown(SMSGHANDLER_PARAMS* pMsg)
         bLeftPanel = 1;
     }
     int bRightPanel = 0;
-    if (UI_GetPanelSlideMode() == 1 && nX > gnScreenWidth / 2 && nX < gnScreenWidth && nY > 0 && nY < gnAutomapHeight_007A521C)
+    if (UI_GetPanelSlideMode() == 1 && nX > gnScreenWidth / 2 && nX < gnScreenWidth && nY > 0 && nY < gnAutomapHeight)
     {
         bRightPanel = 1;
     }
@@ -2643,13 +2638,13 @@ void __cdecl GAME_UpdateGameState()
     gdwTickCount_007A048C = GetTickCount();
     GAME_InitRooms();
     CUNIT_ResetUnitTables();
-    DUNGEON_AnimateTiles(CUNIT_GetPlayerRoom());
+    DungeonAnimateTiles(CUNIT_GetPlayerRoom());
     VIEW_UpdateTimers();
     GFX_PreloadTick(1);
     if (ENVIRONMENT_UpdatePeriodOfDay(gpAct, CUNIT_GetPlayerRoom()))
         CUNIT_UpdateObjectsForPeriod();
     DRLGACTIVATE_Update(DUNGEON_GetDrlgFromAct(gpAct));
-    AUTOMAP_UpdateAutomapReveal();
+    AutoMapUpdate();
     if (++gnTickCounter_007A0498 % 13 == 0)
         DUNGEON_UpdateAndFreeInactiveRooms(gpAct);
 }
@@ -2735,7 +2730,7 @@ unsigned int __cdecl GAME_GetLevelBlankScreen()
 // 0x0044C990
 void __fastcall GAME_DrawGameView(int bNoCursor)
 {
-    UI_FreeLoadingScreen();
+    UICloseLoadScreen();
     if (WINDOW_GetState())
         return;
 
@@ -2768,7 +2763,7 @@ void __fastcall GAME_DrawGameView(int bNoCursor)
     D2Win_10179_UpdatePaletteFlash();
     AUTOMAP_UpdateAutomapOrigin();
     if (UI_GetPanelSlideMode() != 3)
-        VIEW_PrepareSceneLighting(gpClientView);
+        ViewDraw2(gpClientView);
     UI_DrawUIPanels(gpClientView);
     D2Win_UpdateAndDraw();
     sub_00468820_Nop(10, 10);
@@ -3891,7 +3886,7 @@ void __fastcall GAME_LoadAct(unsigned char nAct, unsigned int dwGameSeed, unsign
 
     gbEnvironmentPending = 0;
     UI_SetLoadingAct(nAct);
-    UI_DrawLoadingScreen(1);
+    UIDrawLoadScreen(1);
 
     *gpAutomapRecord = D2AutomapRecordStrc();
     gpAutomapRecord->nGameSeed = dwGameSeed;
@@ -3990,7 +3985,7 @@ void __cdecl GAME_InitGameState()
         gpClientView = VIEW_CreateView();
     MINIPANEL_LoadResolution();
     GAME_LoadLoadingScreen();
-    UI_DrawLoadingScreen(1);
+    UIDrawLoadScreen(1);
     if (gnGameType == 7 || gnGameType == 9 || gnGameType == 6 || gnGameType == 8)
         MSG_UploadSaveFile(1);
     FAULT_ExchangeRecordHandler(GAME_DestroyWindowAndGfx);
@@ -4057,7 +4052,7 @@ int __stdcall GAME_LoadingTimerCallback(void* pArg)
     int bResult = 0;
     if (GAME_IsTimerExpired(&gtLoadingTimer))
     {
-        UI_FreeLoadingScreen();
+        UICloseLoadScreen();
         bResult = 1;
     }
     else
@@ -4918,7 +4913,7 @@ int __cdecl GAME_RunGameSession()
         INV_SendGameLogon(gwJoinId,gnServerHash);
         if(gnGameType==2 || gnGameType==3)WARDENCLIENT_InitWarden(gnServerHash);
     }
-    SOUNDHDR_UpdateSoundSystem(gpClientConfig->bSoundBackground);
+    SoundProcessTick(gpClientConfig->bSoundBackground);
     GAME_InitGameState();
     if(RECORD_IsRecordingEnabled() || RECORD_IsPlaybackEnabled())
     {
@@ -5696,7 +5691,7 @@ void __cdecl GAME_DrawLevelLoadingScreen()
 void __cdecl GAME_LoadLoadingScreen()
 {
     char szPath[0x104];
-    UI_FreeLoadingScreen();
+    UICloseLoadScreen();
     GAME_LoadLoadingPalette();
     if (STRTABLE_GetLanguage())
     {

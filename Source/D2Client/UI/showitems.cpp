@@ -11,6 +11,7 @@
 #include "D2GfxApi.h"
 #include "D2WinApi2.h"
 #include "D2LanguageNames.h"
+#include "D2ClientDecls.h"
 
 extern "C" const char gszEmptyAssertText;                                                                   // 0x006CC837
 
@@ -36,8 +37,6 @@ void __stdcall DUNGEON_GetAdjacentRoomsListFromRoom(D2ActiveRoomStrc*,D2ActiveRo
 
 
 
-
-void __fastcall UI_BuildItemHoverName(D2UnitStrc*,Unicode*,int); // 0x004527D0
 
 int __stdcall ITEMS_CheckItemFlag(D2UnitStrc*,unsigned int,int,const char*); // 0x006280A0
 
@@ -163,8 +162,8 @@ void __cdecl SHOWITEMS_DrawUnitNames()
                 SCALE_AdjustPerspectivePosition(nPrecisionX,nPrecisionY,0,&nProjectedX,&nProjectedY);
                 switch(UI_GetPanelSlideMode())
                 {
-                case 1:nProjectedX+=-(gnScreenWidth_0071146C/4);break;
-                case 2:nProjectedX+=gnScreenWidth_0071146C/4;break;
+                case 1:nProjectedX+=-(gnScreenWidth/4);break;
+                case 2:nProjectedX+=gnScreenWidth/4;break;
                 }
                 nX=nProjectedX;
                 nY=nProjectedY;
@@ -177,11 +176,11 @@ void __cdecl SHOWITEMS_DrawUnitNames()
                 nBottom=nY;
             }
             int nMinX=0;
-            int nMaxX=gnScreenWidth_0071146C;
+            int nMaxX=gnScreenWidth;
             switch(UI_GetPanelSlideMode())
             {
-            case 1:nMaxX=gnScreenWidth_0071146C/2-32;break;
-            case 2:nMinX=gnScreenWidth_0071146C/2;break;
+            case 1:nMaxX=gnScreenWidth/2-32;break;
+            case 2:nMinX=gnScreenWidth/2;break;
             }
             if(nX<nMinX || nX>nMaxX || nY<-8 || nY>gnScreenHeight-16)continue;
             pLabel->wszText[0].wChar=0;

@@ -216,7 +216,7 @@ extern const char gszCUnitFile[]; // 0x006D6A48
 extern const char gszDataGlobal_006D4118[]; // 0x006D4118
 extern const char gszEmptyString[]; // 0x006CC837
 extern const char gszFormatInt_006D57BC[]; // 0x006D57BC
-extern const char* gaszQuestCelNames[]; // 0x006DA2C8
+extern const char* const gaszQuestCelNames[]; // 0x006DA2C8
 extern const int gaHitRingX[18]; // 0x006DB540
 extern const int gaHitRingY[18]; // 0x006DB588
 extern const int gaRandomCurseSkills[]; // 0x006DA5DC
@@ -240,7 +240,7 @@ extern int __stdcall sub_004150E0_SaveValue(const char*,const char*,int,int); //
 extern int gaBeltKeys[4]; // 0x00722404
 extern int gaCofModes[]; // 0x00712AC4
 extern int gaPlayerModes[]; // 0x00712AA0
-extern int gaSetPropIds[]; // 0x006DBD70
+extern const int gaSetPropIds[]; // 0x006DBD70
 extern int ganRowValues_007799FC[]; // 0x007799FC
 extern int gbMiniPanelButtonDown; // 0x007BEFD0
 extern int gbSmallPanel; // 0x007BC978
@@ -289,8 +289,8 @@ extern int gnCltDoFuncs; // 0x0072A34C
 extern int gnCofModeCount; // 0x00712B00
 extern int gnCombinedStatCount; // 0x0072CDCC
 extern int gnCursorAnimCount; // 0x007120D4
-extern int gaFanOffsetX[]; // 0x006DBF50
-extern int gaFanOffsetY[]; // 0x006DBF70
+extern const int gaFanOffsetX[]; // 0x006DBF50
+extern const int gaFanOffsetY[]; // 0x006DBF70
 extern int gnLevelEffectTick; // 0x007129D0
 extern int gbPlayThunderSound; // 0x00712B4C
 extern int gbBlendLightColor; // 0x00712B8C
@@ -323,7 +323,7 @@ extern int gnNpcIndexCount; // 0x00725A74
 extern int gnPhaseLevel; // 0x007A89E0
 extern int gnKeyConfigPressedButton; // 0x007C02B4
 extern int gnScreenHeight; // 0x00711470
-extern int gnScreenWidth_0071146C; // 0x0071146C
+extern int gnScreenWidth; // 0x0071146C
 extern int gnSkillSelectProcs; // 0x00711F50
 extern int gaSlotState[]; // 0x007BC8F8
 extern int gaSkillTabX[][3]; // 0x00724CE4
@@ -343,7 +343,7 @@ extern short gwGlobal_007BC850; // 0x007BC850
 extern unsigned char gaKeyTable[0x474]; // 0x00712220
 extern unsigned char gabGlobal_007BEF30[0x30]; // 0x007BEF30
 extern unsigned char gnCharClass; // 0x007A0522
-extern unsigned int gaLightSampleCounts[]; // 0x006DB9D8
+extern const unsigned int gaLightSampleCounts[]; // 0x006DB9D8
 extern unsigned int gdwLightTick_007B9530; // 0x007B9530
 extern unsigned int gnCofModeCodeCount; // 0x00712B0C
 extern unsigned int gnFileIndexTextCount; // 0x0072D720
@@ -700,7 +700,7 @@ void __fastcall CHARSEL_SetFlagBit2(int bSet); // 0x0043C6A0
 void __fastcall UI_BuildItemHoverName(D2UnitStrc* pUnit, int nA, int nB); // 0x004527D0
 void __fastcall UI_TogglePanelHandlers(int bSet); // 0x004545C0
 void __fastcall UI_ClearPanelHandlers(int nUIVar); // 0x00455AE0
-void __fastcall UI_DrawLoadingScreen(int bAdvanceFrame); // 0x004565E0
+void __fastcall UIDrawLoadScreen(int bAdvanceFrame); // 0x004565E0
 void __fastcall AUTOMAP_RefreshItemStats(D2UnitStrc* pUnit); // 0x0045D3E0
 void __fastcall PLAYER_InitClientPlayer(D2UnitStrc* pUnit, D2ActiveRoomStrc* pRoom, int nX, int nY); // 0x00460BF0
 void __fastcall PLAYER_FreeClientPlayer(D2UnitStrc* pUnit); // 0x00460D50
