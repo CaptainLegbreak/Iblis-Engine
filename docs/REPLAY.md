@@ -87,6 +87,8 @@ On Windows with the build configured with `-DIBLIS_REPLAY=ON`:
     replay_engine.exe --case rng > engine.txt
     python tools\replay\compare.py oracle.txt engine.txt
 
+Cases from level 2 up read the player's archives: pass each with `--mpq PATH` (d2data, d2exp, d2sfx, Patch_D2).
+
 Under Linux the same with wine. The oracle checks that Game.exe is 1.14d (its size and a SHA-256) before it
 maps it.
 
@@ -97,40 +99,43 @@ The oracle doesn't call the C runtime's init functions one by one: it runs Game.
 at a stock start (heap, locks, I/O, the static constructors of every module) and the case runs where the game
 would begin. The case then leaves with `ExitProcess`, never returning into the game.
 
-## The engine runner until the engine links
+## The engine runner
 
-`replay_engine` links only the game files its cases call (`IBLIS_REPLAY_GAME_SOURCES` in CMakeLists.txt) with
-`/FORCE:UNRESOLVED`, and for `sfile` the Storm and Fog libraries with the link aliases
-(`Source/Main/link_aliases.cpp`). Two rules keep that honest:
-
-- Every function and global a case reaches must be bound to its definition. Those files still name some of
-  them differently from the definitions (docs/PORT_LINK.md); `tools/replay/engine_links.cpp` binds those names
-  to the definition at the address their declaration gives, taken once from Codex's `LINK_DEBT.json` for these
-  files. When a case or a file is added, extend it the same way.
-- What stays unresolved must be code no case reaches. An unresolved global becomes address 0: under wine a read
-  of it gives zeros instead of a crash, which is how the first `bitbuf` run differed (Fog's mask table,
-  `gadwLowMasks`, is defined as `gData_006CE368`). So a new case that differs is first checked for this: link
-  the runner by hand without `/FORCE:UNRESOLVED` and look for its globals in the list.
-
-Once the engine links as a whole, the runner links the engine's libraries instead and both rules go.
+`replay_engine` links the whole engine, as `Game.exe` links it: every module with `/WHOLEARCHIVE`, the game's
+Main sources, the link aliases and the comdat lists (docs/PORT_LINK.md), `/OPT:NOREF /OPT:NOICF` so the data keeps
+1.14d's order. It writes `replay_engine.map`; a case that crashes prints the faulting address and the frame chain
+on stderr (`engine_crash.cpp`), to name the function with the map.
 
 ## State
 
-- `sfile`: the oracle side runs; the engine side waits for Storm's unsourced globals (see the case).
-- `crt`: identical but for 10 of 131,174 lines, none of them anything the game does (docs/RUNTIME.md).
-- `rng`, `bitbuf`, `startup`: identical between stock 1.14d and the engine (2,169, 1,993 and 4,163 lines; MSVC
-  19.44 under wine, the user's 1.14d install).
-- Next: level 2 (Storm with the player's MPQs, D2Lang, the data tables), toward `drlg`. What the source says:
-  - The game's order (`GameInit` 0x004064C0, `GameStart` 0x00405C30): `FOG_SetLogPrefix`, `FOG_InitErrorMgr`,
-    `MAINMENUS_InitStorm`, `FOG_AsyncDataInitialize(1, 0)`, `ARCHIVE_LoadArchives` (0x004FAB90),
-    `ARCHIVE_LoadExpansionArchives` (0x004FAEC0), `STRTABLE_GetLanguage`; the data tables come later, from the
-    module that starts (`DATATBLS_LoadAllTxts`, 0x00619300). The oracle's level 2 calls this sequence from
-    the case, after level 1, instead of `GameStart`.
-  - Where the archives are found: `FOG_GetInstallPath` reads the registry's `InstallPath`, else the folder of
-    the running exe, which in the oracle is the runner's, not Game.exe's. The oracle must not write the
-    player's registry; it needs Storm's base path pointed at the game folder (`SFileSetBasePath`, 0x004164B0)
-    and the install-path lookup answered with the `--game` folder. Which of the two the archive loader
-    honours is the first thing to establish.
-  - The engine side of any level 2 case needs the engine to link as a whole (lane 14 queue item 6): the data
-    tables reach most of D2Common, Fog, Storm and D2Lang, beyond what `/FORCE:UNRESOLVED` can keep honest.
-- `drlg`, `drops` and `save`: designed above, not written.
+Measured on a tree synced from Codex lane14/link-1 with Iblis-Engine #63–#65 (the engine links as a whole), MSVC
+19.44 under wine, the user's 1.14d install (d2data, d2exp, d2sfx, Patch_D2):
+
+| Case | Lines | Result |
+|---|---|---|
+| `rng` | 2,169 | identical |
+| `bitbuf` | 1,993 | identical |
+| `startup` | 4,163 | identical |
+| `sfile` | 938 | identical (Storm's caller globals now have storage: #65's bss blocks) |
+| `tables` | 1,094 | identical: the record counts, and lvlprest.txt record by record |
+| `drlg` | 174,393 | **identical**: 3 difficulties × 5 acts × 8 seeds, every level initialised, every room's seed, position, size, type, flags and status |
+| `sysinfo` | 2 | identical: Fog's system record as a game start reads it |
+| `drops` | 11,578 | **identical**: 3 difficulties × 3 game seeds, 3 monsters each spawned at the Blood Moor's entrance, every 5th treasure class dropped from each (6,673 items: class, quality, level, seed, flags, affixes, graphics, every stat) |
+| `save` | 1,416 | **identical**: a new character of each class, 3 difficulties × 2 game seeds (42 saves, all distinct), created as character creation creates it and written by `PLRSAVE2_CreateSaveFile`: every `.d2s` byte (958–981 bytes each: header, quests, waypoints, stats, skills, start items), with the last-played clock set to 0 and the checksum recomputed |
+| `movement` | 3,332 | **identical**: a new player of each class spawned in the Rogue Encampment as a joining client is (2 game seeds), then a script of walk, run and Shift + left-click commands, each followed by server ticks: per tick the mode (town walk, run, town neutral: Shift stands the player still on the server, as in 1.14d), the 16.16 position and the path target. Per-tick server movement is 1.14d's; the Shift-walk animation the player sees is drawn by the client and isn't covered here |
+| `combat` | 6,082 | **identical**: a new player of each class placed at the Blood Moor's entrance with a zombie, a fallen and a skeleton beside it (2 game seeds, all 42 monsters spawned); the player attacks with its left skill every 8 ticks while the monsters' AI fights back, up to 400 ticks: per tick the player's mode, life, experience and position and each monster's mode, life and position (attacks, hits, kills, experience, player deaths) |
+| `skills` | 5,434 | **identical**: the combat scene with the right-button skill on the monster (packet 0x0D): Fire Bolt for the Sorceress, Raise Skeleton for the Necromancer (charstats.txt's start skills), the plain attack for the classes 1.14d gives none; per tick mana and the skill in hand as well (casts, mana spent, the skeleton fighting) |
+| `roundtrip` | 472 | **identical**: a new player of each class fights a zombie at the Blood Moor's entrance for 160 ticks and is saved; a second game loads that save as a joining player's is loaded (`PLRSAVE_ReadSaveData`) and saves it again. Both saves byte for byte. In 1.14d itself save 2 differs from save 1 only where it must: the checksum, the map seed at 0xAB (the second game's) and the items' unit IDs (assigned again by the new game) |
+| `crt` | 131,174 | identical but for 10 lines, none of them anything the game does (docs/RUNTIME.md) |
+| `eax` | 791 | the values identical; what eax holds after the void calls differs (heap addresses), as expected: it records lane 12's question, not a game result |
+
+`drlg` first crashed on Act I's Cold Plains: Outdoors.cpp reads its border table from the middle, into the global
+before it, which an ordinary link places elsewhere. The engine now keeps 1.14d's data order (docs/PORT_LINK.md,
+"1.14d's data order"), and the whole case is identical.
+
+Level 4's setup (both runners): single player's local server (`SERVER_Initialize(1, 1)`), the game table and
+`GAME_Initialize`, then per game `GAME_SetInitSeed` and `SrvCreateNewEmptyGame` as a realm server creates one, the
+game locked and its first act allocated as the server allocates it; each game is freed after its case
+(`SrvFreeGame`: the server holds only a few memory pools at once).
+
+Next: the client's side of movement (the Shift-walk animation), and a stock-written save loaded and written again.

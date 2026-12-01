@@ -142,22 +142,28 @@ if(IBLIS_REPLAY)
   target_link_libraries(replay_oracle PRIVATE bcrypt)
   target_link_options(replay_oracle PRIVATE /DYNAMICBASE:NO /BASE:0x20000000)
 
-  # Until the engine links as a whole, the engine runner links only the game files its cases call; what they
-  # don't call stays unresolved (/FORCE:UNRESOLVED).
-  set(IBLIS_REPLAY_GAME_SOURCES Source/D2Client/GAME/SCmd.cpp Source/D2Common/Unknown_00650D70.cpp
-    Source/Fog/Src/BitManip/BitManip.cpp)
-  add_executable(replay_engine tools/replay/engine.cpp tools/replay/engine_links.cpp tools/replay/cases.cpp
-    tools/replay/crt_case.cpp tools/replay/engine_crt.c ${IBLIS_RUNTIME2005_SOURCES}
-    ${IBLIS_REPLAY_GAME_SOURCES})
-  foreach(_src IN LISTS IBLIS_REPLAY_GAME_SOURCES)
-    string(REGEX MATCH "^Source/[^/]+" _module "${_src}")
-    set_property(SOURCE ${_src} APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/${_module}")
-  endforeach()
-  target_include_directories(replay_engine PRIVATE Source/Include .)
+  # The engine runner calls the engine's own code: every module, linked as the program links them (with the link
+  # aliases, the same comdat lists and every object of every module), the game's Main sources included.
+  add_executable(replay_engine tools/replay/engine.cpp tools/replay/engine_crash.cpp tools/replay/cases.cpp
+    tools/replay/crt_case.cpp
+    tools/replay/engine_crt.c ${IBLIS_RUNTIME2005_SOURCES} ${IBLIS_Main_SOURCES} Source/Main/link_aliases.cpp)
+  target_include_directories(replay_engine PRIVATE Source/Main Source/Include .)
   target_compile_options(replay_engine PRIVATE ${IBLIS_COMMON_OPTIONS})
   target_compile_definitions(replay_engine PRIVATE ${IBLIS_COMMON_DEFINITIONS})
-  # The sfile case reads archives through the engine's Storm (and what it uses of Fog), with the link aliases.
-  target_sources(replay_engine PRIVATE Source/Main/link_aliases.cpp)
-  target_link_options(replay_engine PRIVATE /FORCE:UNRESOLVED /FORCE:MULTIPLE)
-  target_link_libraries(replay_engine PRIVATE Storm Fog legacy_stdio_definitions)
+  target_link_libraries(replay_engine PRIVATE ${IBLIS_LIBRARIES})
+  foreach(_lib IN LISTS IBLIS_LIBRARIES)
+    target_link_options(replay_engine PRIVATE "/WHOLEARCHIVE:${_lib}.lib")
+  endforeach()
+  foreach(_dll binkw32 smackw32 ijl11)
+    target_link_libraries(replay_engine PRIVATE ${_dll}_import)
+  endforeach()
+  if(Python3_Interpreter_FOUND)
+    add_custom_command(TARGET replay_engine PRE_LINK
+      COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/comdat_any.py ${CMAKE_SOURCE_DIR}/cmake/comdat_any.txt
+              ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/replay_engine.dir
+      VERBATIM)
+  endif()
+  target_link_options(replay_engine PRIVATE /SAFESEH:NO /LARGEADDRESSAWARE /MANIFEST:NO /OPT:NOREF /OPT:NOICF /MAP)   # the map: where a differing case stops
+  target_link_libraries(replay_engine PRIVATE kernel32 user32 gdi32 advapi32 shell32 ole32 oleaut32 comctl32
+    comdlg32 winmm wsock32 ws2_32 wintrust version imm32 ddraw dsound dxguid psapi crypt32 legacy_stdio_definitions)
 endif()
