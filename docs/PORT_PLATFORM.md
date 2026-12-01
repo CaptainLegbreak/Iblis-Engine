@@ -1,7 +1,8 @@
 # Platform plan: 64-bit, the platform layer, deterministic maths
 
 Design only: no code is written from this until G1 (link) and G3 (replays) hold (docs/ROADMAP.md). It plans M3
-(the SDL 3 platform layer, in the 32-bit engine) and M7 (64-bit, ARM, Linux and macOS, as a separate build, §1) so the work Codex is doing now (naming
+(the SDL 3 platform layer, for Iblis Engine) and M7 (64-bit, ARM, Linux and macOS: the raw 64-bit port and Iblis
+Engine, each a separate build, §1) so the work Codex is doing now (naming
 structures, one declaration per function) is used for them, and so nothing done before then makes them harder.
 
 Counts below are measured on Codex ce6a7ea (#561), from the engine's synced Source/ and from the import table of
@@ -24,21 +25,28 @@ the user's Game.exe.
 
 ## 1. What 64-bit needs
 
-**The 64-bit build is kept separate from the engine build** (the user, Nov 30 2026). The engine build is the
-32-bit Game.exe that plays 1.14d 1:1 (M1): it stays x86 only, and no 64-bit work goes into its CMake project,
-its link lists (`cmake/comdat_any.txt`, `link_*.txt`, `link_aliases.cpp`) or its release. The 64-bit build is its
-own CMake project in its own folder (`x64/`), with its own build directory, its own platform code where it needs
-it, and its own CI job, so a 64-bit change can never break, slow down or block the 32-bit engine. What the two
-share is only what the 32-bit engine already uses unchanged:
+**Three separate builds** (the user, Nov 30 2026):
 
-- **Game source:** both take `Source/` from Codex through tools/codex_sync.py. A source fix 64-bit needs goes into
-  Codex under Codex's rules (the 2005 build stays byte-identical), so the 32-bit engine compiles the same bytes
+| Build | What it is | Measured against |
+|---|---|---|
+| **32-bit port** | 1.14d's code from Codex as a 32-bit Game.exe, 1:1 with stock (M1). The reference. | stock 1.14d, directly (the replay oracle loads stock into the same process) |
+| **Raw 64-bit port** | The same game code built for x64, nothing added: same game, same rules, 64-bit. | the 32-bit port's replay goldens (= stock's) |
+| **Iblis Engine** | Its own thing: the engine the Iblis mods run on (the platform layer, the new renderer, options, mod support). | stock's goldens for anything that claims 1.14d behaviour |
+
+Each has its own CMake project, build directory and CI job; none waits on, carries or can break another. The 32-bit
+port stays x86 only and keeps its link lists (`cmake/comdat_any.txt`, `link_*.txt`, `link_aliases.cpp`) to itself.
+What they share is only:
+
+- **Game source:** all take `Source/` from Codex through tools/codex_sync.py. A fix either 64-bit build needs goes
+  into Codex under Codex's rules (the 2005 build stays byte-identical), so the 32-bit port compiles the same bytes
   either way.
-- **The replay goldens:** the 64-bit build runs the same cases against the same outputs from stock 1.14d; it is
-  measured against the 32-bit engine, never the other way round.
+- **The replay cases and goldens** from stock 1.14d.
 
-Nothing in the 32-bit engine waits for 64-bit, and a 64-bit failure is reported on its own job, not on the
-engine's.
+Note for the raw 64-bit port: 1.14d's video, sound and graphics libraries (binkw32.dll, SmackW32.dll, glide3x.dll,
+and D2DX) are 32-bit DLLs a 64-bit process cannot load, so even the raw build needs 64-bit replacements behind the
+same seams (§2); those are the first pieces it shares with Iblis Engine's platform layer, as code each build
+includes, not as a dependency between builds.
+
 
 
 1.14d assumes 4-byte pointers throughout. Three kinds of change, in order of risk.
