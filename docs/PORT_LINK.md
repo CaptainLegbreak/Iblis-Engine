@@ -49,6 +49,51 @@ hand: each binds to the definition carrying the declared address.
 Not aliased because the reference and the definition disagree on the calling interface (a real ABI disagreement, a
 crash risk, for Codex lane 12): **77**, by kind: calling convention 43, return eax 12, argument bytes 22. They are listed, each with both prototypes, on the lane 14 board and Codex `lanes/from-lane14.md` (coord branch).
 
+## How the alias check decides a call is safe (tools/abi.py)
+
+An alias binds a call to a definition whose declaration differs, so `tools/abi.py` checks that the call still
+works: by what the x86 calling conventions do at the call, not by their names. The definition must pop the stack
+bytes the caller expects popped, read only registers the caller sets (ECX, EDX) and stack bytes the caller pushes,
+and return a value in EAX where the caller reads one. So:
+
+- a function of no arguments is called the same way under `__cdecl`, `__stdcall` and `__fastcall` (no stack
+  arguments, nothing to pop, no register read);
+- a caller that passes `__fastcall` register arguments to a definition that takes none is safe (the definition
+  never reads ECX or EDX);
+- a member declared `__stdcall` pushes `this` as its first stack argument, as a free `__stdcall` function whose
+  first argument is the object does;
+- how the stack bytes are split into parameters doesn't matter to the call (two `int`s and an `__int64`), only that
+  the definition reads no more than the caller pushes.
+
+Many of these pairs can't be made to agree in Codex: the 2005 compiler schedules a caller's code differently for a
+`__fastcall` declaration even with no arguments, so 1.14d's callers saw one declaration and the definition another
+(they were separate DLLs before 1.14). Two more cases are safe:
+
+- a register the declaration names as an argument but the definition's code never reads: `abi.reg_dead_on_entry`
+  proves it from the engine's own object (llvm-objdump with relocations), following every path from the entry:
+  the register must be written, or clobbered by a call to a `__cdecl`/`__stdcall` function (read from the call's
+  relocation), before anything reads it. A call whose convention can't be told, an indirect jump or a partial
+  write leaves the refusal in place;
+- a struct or union passed by value whose size the source defines: `abi.struct_size` sizes it from its definition
+  in Source/ (natural alignment; left unknown where packing would give another size), so `D2CoordStrc` is the same
+  8 stack bytes as two `int`s, and a one-byte struct the same slot as an `unsigned char`. Under `__fastcall` a
+  struct still never goes in a register.
+
+Measured on Codex ce6a7ea (#561) with the old check: 77 refused. With this one, and Codex lanes14/abi-1 to abi-3
+(declaration fixes made in Codex, byte-exact) on top: **2 refused, unresolved 323** (398 on #561 with the old
+check). The two left are 1.14d's own calls, not declaration errors:
+
+- D2Client `SCMD_ShowPopUpText` (0x00452510, `__stdcall`, four stack arguments) calls D2Win's
+  `D2Win_10130_DrawFramedTextEx` (0x005022F0), a `__fastcall` function that reads its first two arguments from
+  ECX and EDX, which the caller never sets.
+- D2Game `sub_005776E0` (`__stdcall`, one argument) calls `ITEMS_Duplicate` (0x0055A2A0, `__fastcall`), which reads
+  ECX and EDX the same way.
+
+Codex's byte-exact build shows both callers are compiled exactly so in 1.14d: whatever ECX and EDX held at those
+calls is what 1.14d passed. Neither caller is ever called: nothing in Codex's source, data tables or data plan
+refers to `SCMD_ShowPopUpText` or `sub_005776E0` by name or address (they were DLL exports before 1.14). So the
+two are unreachable, and the engine leaves them unbound rather than guess a register's contents.
+
 ## Totals
 
 | Category | References | Symbols |
