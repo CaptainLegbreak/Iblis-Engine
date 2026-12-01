@@ -94,6 +94,33 @@ calls is what 1.14d passed. Neither caller is ever called: nothing in Codex's so
 refers to `SCMD_ShowPopUpText` or `sub_005776E0` by name or address (they were DLL exports before 1.14). So the
 two are unreachable, and the engine leaves them unbound rather than guess a register's contents.
 
+## Copies of one function (tools/comdat_any.py)
+
+Iblis Codex keeps some functions in more than one file: a copy compiled next to its call sites so their code comes
+out as 1.14d's did. Codex's byte-exact build places only the one at the function's address; an ordinary link sees
+two definitions of one name (LNK2005). `tools/dup_report.py` compares the engine-compiled code of every copy
+(llvm-objdump, jump targets and object-local labels taken out, relocations compared by the symbol they name) and
+writes `cmake/comdat_any.txt`; before each library (and the program) is archived or linked, `tools/comdat_any.py`
+applies it:
+
+- **identical copies** are one function, as in 1.14d: their COMDAT sections are marked select-any, and the linker
+  keeps one;
+- **copies that differ** from the one Codex places (Codex's `build/units.json` names the unit that verifies each
+  function) are dropped in the other files: the copy's symbol becomes local, and a new external reference of the
+  same name takes over every relocation that pointed at it, so the file's calls bind to the real definition by
+  name. (A placeholder constructor's stub body in one file no longer stands in for the real one.)
+
+Copies that differ with no copy Codex places, and duplicate data, are fixed in Codex. The list is regenerated after
+each sync from a link without it, like the aliases. Needs Python 3 at build time (CMake warns if it isn't found).
+
+Measured on Codex lane14/dup-2 (Codex's own duplicate-data fixes, on abi-1..3, addr-1, dup-1), with the alias check
+of PR #62: 184 symbols defined more than once by code: 142 with identical copies (folded), 42 with copies that differ,
+38 of them with the copy Codex places (found by decorated name in units.json, or by the address names.csv gives the
+name; 47 copies dropped). **Defined twice 203 → 6**; unresolved 299 (unchanged by the drops: every dropped copy's
+references found the definition). The 6 left: D2Hell's `D2ListStrc` constructor (one placeholder type for two
+classes), Fog's three `ERRORMANAGER_VisitModule` copies, two emit helpers (`sub_M106_Emit_0051DC70`,
+`sub_M117_Emit_0050F150`), none of which Codex places; and `Unicode::isWhitespace` and `SEED_RollRandomNumber`, whose drop lines are in the list but didn't take (to check).
+
 ## Totals
 
 | Category | References | Symbols |

@@ -54,6 +54,13 @@ list(APPEND IBLIS_Storm_SOURCES
 set_source_files_properties(Source/Storm/pklib/explode.cpp Source/Storm/pklib/implode.cpp
   Source/Storm/pklib/tables.cpp Source/Storm/pklib/codex_names.cpp PROPERTIES COMPILE_OPTIONS "/O2;/GS-")
 
+# Python runs tools/comdat_any.py before each library is archived (see below); without it the link reports the
+# copies Codex keeps for call sites as duplicate definitions.
+find_package(Python3 COMPONENTS Interpreter)
+if(NOT Python3_Interpreter_FOUND)
+  message(WARNING "Python 3 not found: identical function copies won't be folded (duplicate definitions at link)")
+endif()
+
 # One static library per original module folder, and the program from Source/Main. Bare-name headers resolve in
 # the file's own module folder first, then in Source/Include.
 foreach(_module IN LISTS IBLIS_MODULES)
@@ -65,6 +72,14 @@ foreach(_module IN LISTS IBLIS_MODULES)
   target_compile_definitions(${_module} PRIVATE ${IBLIS_COMMON_DEFINITIONS})
   target_include_directories(${_module} PRIVATE Source/${_module} Source/Include .)
   list(APPEND IBLIS_LIBRARIES ${_module})
+  # Identical copies of a function kept in several files (Codex's call-site copies) become one: their COMDATs are
+  # marked select-any before the library is archived (tools/comdat_any.py, list in cmake/comdat_any.txt)
+  if(Python3_Interpreter_FOUND)
+    add_custom_command(TARGET ${_module} PRE_LINK
+      COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/comdat_any.py ${CMAKE_SOURCE_DIR}/cmake/comdat_any.txt
+              ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${_module}.dir
+      VERBATIM)
+  endif()
 endforeach()
 
 # Engine-only: the C runtime functions whose VS 2022 results differ from the 2005 libcmt 1.14d carries, written to
@@ -78,6 +93,12 @@ target_compile_options(Game PRIVATE ${IBLIS_COMMON_OPTIONS})
 target_compile_definitions(Game PRIVATE ${IBLIS_COMMON_DEFINITIONS})
 target_include_directories(Game PRIVATE Source/Main Source/Include .)
 target_link_libraries(Game PRIVATE ${IBLIS_LIBRARIES})
+if(Python3_Interpreter_FOUND)
+  add_custom_command(TARGET Game PRE_LINK
+    COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/comdat_any.py ${CMAKE_SOURCE_DIR}/cmake/comdat_any.txt
+            ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/Game.dir
+    VERBATIM)
+endif()
 # Every object of every module goes into the program, as in the original link (a static library would otherwise
 # leave out objects nothing names, with their static constructors).
 foreach(_lib IN LISTS IBLIS_LIBRARIES)
