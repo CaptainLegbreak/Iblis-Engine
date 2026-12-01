@@ -171,13 +171,18 @@ set(IBLIS_D2Common_SOURCES
     Source/D2Common/DATATBLS/DataTbls.cpp
     Source/D2Common/DATATBLS/FieldTbls.cpp
     Source/D2Common/DATATBLS/HoradricCube.cpp
+    Source/D2Common/DATATBLS/HoradricCube_00668510.cpp
+    Source/D2Common/DATATBLS/HoradricCube_0066A1A0.cpp
     Source/D2Common/DATATBLS/InvTbls.cpp
     Source/D2Common/DATATBLS/ItemTbls.cpp
     Source/D2Common/DATATBLS/ItemTbls_00634DC0.cpp
     Source/D2Common/DATATBLS/LvlTbls.cpp
     Source/D2Common/DATATBLS/MissileTbls.cpp
     Source/D2Common/DATATBLS/MonsterTbls.cpp
+    Source/D2Common/DATATBLS/ObjectsTbls.cpp
+    Source/D2Common/DATATBLS/ObjectsTbls_00640F20.cpp
     Source/D2Common/DATATBLS/OverlayTbls.cpp
+    Source/D2Common/DATATBLS/OverlayTbls_00664530.cpp
     Source/D2Common/DATATBLS/Sequence.cpp
     Source/D2Common/DATATBLS/TokTbls.cpp
     Source/D2Common/DRLG/Drlg.cpp
@@ -191,6 +196,7 @@ set(IBLIS_D2Common_SOURCES
     Source/D2Common/DRLG/Maze.cpp
     Source/D2Common/DRLG/OutDesr.cpp
     Source/D2Common/DRLG/Outdoors.cpp
+    Source/D2Common/DRLG/Outdoors_00674040.cpp
     Source/D2Common/DRLG/OutJung.cpp
     Source/D2Common/DRLG/OutPlace.cpp
     Source/D2Common/DRLG/OutRoom.cpp
@@ -225,17 +231,11 @@ set(IBLIS_D2Common_SOURCES
     Source/D2Common/UNITS/Units.cpp
     Source/D2Common/Unknown_00624740.cpp
     Source/D2Common/Unknown_00627250.cpp
-    Source/D2Common/Unknown_0063F690.cpp
-    Source/D2Common/Unknown_00640F20.cpp
     Source/D2Common/Unknown_0064FAA0.cpp
     Source/D2Common/Unknown_0064FAD0.cpp
     Source/D2Common/Unknown_00650D70.cpp
     Source/D2Common/Unknown_006634F0.cpp
-    Source/D2Common/Unknown_00664530.cpp
     Source/D2Common/Unknown_006647C0.cpp
-    Source/D2Common/Unknown_00668510.cpp
-    Source/D2Common/Unknown_0066A1A0.cpp
-    Source/D2Common/Unknown_00674040.cpp
     Source/D2Common/Unknown_006808F0.cpp
     Source/D2Common/Unknown_00681000.cpp
     Source/D2Common/Unknown_00681490.cpp
@@ -270,6 +270,7 @@ set(IBLIS_D2Game_SOURCES
     Source/D2Game/Ai/AiTatics.cpp
     Source/D2Game/Ai/AiThink.cpp
     Source/D2Game/Ai/AiThink4.cpp
+    Source/D2Game/Ai/AiThink_005EFB80.cpp
     Source/D2Game/Ai/AiUtil.cpp
     Source/D2Game/DEBUG/Debug.cpp
     Source/D2Game/GAME/Arena.cpp
@@ -350,7 +351,9 @@ set(IBLIS_D2Game_SOURCES
     Source/D2Game/SKILLS/SkillAss.cpp
     Source/D2Game/SKILLS/SkillBar.cpp
     Source/D2Game/SKILLS/SkillDruid.cpp
+    Source/D2Game/SKILLS/SkillDruid_005D1080.cpp
     Source/D2Game/SKILLS/SkillItem.cpp
+    Source/D2Game/SKILLS/SkillItem_005FD850.cpp
     Source/D2Game/SKILLS/SkillMonst.cpp
     Source/D2Game/SKILLS/SkillNec.cpp
     Source/D2Game/SKILLS/Skills.cpp
@@ -375,10 +378,7 @@ set(IBLIS_D2Game_SOURCES
     Source/D2Game/Unknown_005947E0.cpp
     Source/D2Game/Unknown_00596BB0.cpp
     Source/D2Game/Unknown_0059F440.cpp
-    Source/D2Game/Unknown_005D1080.cpp
-    Source/D2Game/Unknown_005EFB80.cpp
     Source/D2Game/Unknown_005FD470.cpp
-    Source/D2Game/Unknown_005FD850.cpp
 )
 
 set(IBLIS_D2Gdi_SOURCES
@@ -597,6 +597,7 @@ set_source_files_properties(
     Source/D2Game/Ai/AiTatics.cpp
     Source/D2Game/Ai/AiThink.cpp
     Source/D2Game/Ai/AiThink4.cpp
+    Source/D2Game/Ai/AiThink_005EFB80.cpp
     Source/D2Game/Ai/AiUtil.cpp
     Source/D2Game/DEBUG/Debug.cpp
     Source/D2Game/GAME/Arena.cpp
@@ -675,7 +676,9 @@ set_source_files_properties(
     Source/D2Game/SKILLS/SkillAss.cpp
     Source/D2Game/SKILLS/SkillBar.cpp
     Source/D2Game/SKILLS/SkillDruid.cpp
+    Source/D2Game/SKILLS/SkillDruid_005D1080.cpp
     Source/D2Game/SKILLS/SkillItem.cpp
+    Source/D2Game/SKILLS/SkillItem_005FD850.cpp
     Source/D2Game/SKILLS/SkillMonst.cpp
     Source/D2Game/SKILLS/SkillNec.cpp
     Source/D2Game/SKILLS/Skills.cpp
@@ -700,10 +703,7 @@ set_source_files_properties(
     Source/D2Game/Unknown_005947E0.cpp
     Source/D2Game/Unknown_00596BB0.cpp
     Source/D2Game/Unknown_0059F440.cpp
-    Source/D2Game/Unknown_005D1080.cpp
-    Source/D2Game/Unknown_005EFB80.cpp
     Source/D2Game/Unknown_005FD470.cpp
-    Source/D2Game/Unknown_005FD850.cpp
     Source/D2Hell/Unknown_00517623.cpp
     Source/D2Hell/Unknown_005176D3.cpp
     Source/SRP/SHA.cpp
@@ -868,13 +868,18 @@ set_source_files_properties(
     Source/D2Common/DATATBLS/DataTbls.cpp
     Source/D2Common/DATATBLS/FieldTbls.cpp
     Source/D2Common/DATATBLS/HoradricCube.cpp
+    Source/D2Common/DATATBLS/HoradricCube_00668510.cpp
+    Source/D2Common/DATATBLS/HoradricCube_0066A1A0.cpp
     Source/D2Common/DATATBLS/InvTbls.cpp
     Source/D2Common/DATATBLS/ItemTbls.cpp
     Source/D2Common/DATATBLS/ItemTbls_00634DC0.cpp
     Source/D2Common/DATATBLS/LvlTbls.cpp
     Source/D2Common/DATATBLS/MissileTbls.cpp
     Source/D2Common/DATATBLS/MonsterTbls.cpp
+    Source/D2Common/DATATBLS/ObjectsTbls.cpp
+    Source/D2Common/DATATBLS/ObjectsTbls_00640F20.cpp
     Source/D2Common/DATATBLS/OverlayTbls.cpp
+    Source/D2Common/DATATBLS/OverlayTbls_00664530.cpp
     Source/D2Common/DATATBLS/Sequence.cpp
     Source/D2Common/DATATBLS/TokTbls.cpp
     Source/D2Common/DRLG/Drlg.cpp
@@ -888,6 +893,7 @@ set_source_files_properties(
     Source/D2Common/DRLG/Maze.cpp
     Source/D2Common/DRLG/OutDesr.cpp
     Source/D2Common/DRLG/Outdoors.cpp
+    Source/D2Common/DRLG/Outdoors_00674040.cpp
     Source/D2Common/DRLG/OutJung.cpp
     Source/D2Common/DRLG/OutPlace.cpp
     Source/D2Common/DRLG/OutRoom.cpp
@@ -922,17 +928,11 @@ set_source_files_properties(
     Source/D2Common/UNITS/Units.cpp
     Source/D2Common/Unknown_00624740.cpp
     Source/D2Common/Unknown_00627250.cpp
-    Source/D2Common/Unknown_0063F690.cpp
-    Source/D2Common/Unknown_00640F20.cpp
     Source/D2Common/Unknown_0064FAA0.cpp
     Source/D2Common/Unknown_0064FAD0.cpp
     Source/D2Common/Unknown_00650D70.cpp
     Source/D2Common/Unknown_006634F0.cpp
-    Source/D2Common/Unknown_00664530.cpp
     Source/D2Common/Unknown_006647C0.cpp
-    Source/D2Common/Unknown_00668510.cpp
-    Source/D2Common/Unknown_0066A1A0.cpp
-    Source/D2Common/Unknown_00674040.cpp
     Source/D2Common/Unknown_006808F0.cpp
     Source/D2Common/Unknown_00681000.cpp
     Source/D2Common/Unknown_00681490.cpp
