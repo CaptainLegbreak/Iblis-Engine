@@ -119,8 +119,11 @@ foreach(_dll binkw32 smackw32 ijl11)
   target_link_libraries(Game PRIVATE ${_dll}_import)
 endforeach()
 
+# Loaded where 1.14d loads: a fixed base at 0x00400000, no relocations, no ASLR, no DEP opt-in, as stock Game.exe
+# (DllCharacteristics 0). Tools made for 1.14d (D2DX's glide3x, among others) read the game at its fixed
+# addresses; under ASLR Windows placed the engine elsewhere and they faulted at start-up.
 # /OPT:NOREF,NOICF: every global stays, and none folds into another, so 1.14d's data order holds (cmake/link_layout.txt)
-target_link_options(Game PRIVATE /SAFESEH:NO /LARGEADDRESSAWARE /MANIFEST:NO /OPT:NOREF /OPT:NOICF)
+target_link_options(Game PRIVATE /SAFESEH:NO /LARGEADDRESSAWARE /MANIFEST:NO /BASE:0x400000 /FIXED /DYNAMICBASE:NO /NXCOMPAT:NO /OPT:NOREF /OPT:NOICF)
 target_link_libraries(Game PRIVATE kernel32 user32 gdi32 advapi32 shell32 ole32 oleaut32 comctl32 comdlg32
   winmm wsock32 ws2_32 wintrust version imm32 ddraw dsound dxguid psapi crypt32 legacy_stdio_definitions)
 
