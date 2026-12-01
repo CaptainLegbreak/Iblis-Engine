@@ -35,6 +35,7 @@ CATEGORIES = ("import", "runtime_library", "type_disagreement", "different_ident
               "renamed_definition", "interior", "unsourced_data", "no_address", "duplicate_data", "local_copy")
 PLACEHOLDER = re.compile(r"^(?:gData_|sub_|dword_|byte_|word_|unk_|off_|stru_)|(?:^|_)[0-9A-F]{8}(?:_|$)")
 MARK = re.compile(r"//\s*(0x[0-9A-Fa-f]{8})\b")
+BUILD_SYMBOL = re.compile(r"^\s*//\s*build:\s*symbol\s+(\S+)\s+(0x[0-9A-Fa-f]{8})\b")
 LINE = re.compile(r'^(?:(\w+)\.lib\()?([^()]+\.obj)\)? : error (LNK20(?:01|19|05)): (.*)$')
 CRT = set("""abs atof atoi atol bsearch calloc ceil cos exit _exit fabs fclose feof fflush fgetc fgets floor fmod fopen
 fprintf fputc fputs fread free fscanf fseek ftell fwrite getenv isalnum isalpha isdigit islower isspace isupper
@@ -130,6 +131,7 @@ def object_paths(build):
 HEADER = re.compile(r'^[ \t]*#[ \t]*include[ \t]+"([^"\n]+)"', re.M)
 DECL_FN = re.compile(r"([A-Za-z_~][\w:~]*)\s*\(")
 DECL_DATA = re.compile(r"([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*(?:=|;|\{)")
+DECL_FPTR = re.compile(r"\(\s*(?:__\w+\s*)?\*\s*(?:const\s+)?([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*\)\s*\(")
 CONV = {"__cdecl", "__stdcall", "__fastcall", "__thiscall", "extern", "static", "const", "struct", "unsigned",
         "signed", "int", "char", "void", "short", "long", "float", "double", "bool", "class", "union", "enum",
         "operator", "sizeof", "return", "if", "while", "for", "switch", "__declspec", "dllimport", "inline"}
@@ -138,6 +140,9 @@ CONV = {"__cdecl", "__stdcall", "__fastcall", "__thiscall", "extern", "static", 
 def marked_names(line):
     """The identifiers a line with an address marker declares."""
     code = line.split("//")[0]
+    m = DECL_FPTR.search(code)
+    if m and "(" not in code[:m.start()]:
+        return [m.group(1)]                        # a function pointer (or an array of them): data
     names = []
     for m in DECL_FN.finditer(code):
         n = m.group(1)
@@ -181,16 +186,29 @@ class SourceIndex:
                         order.append(q); break
         out = {}; lines = {}
         for f in seen:
+            stmt = []                              # the lines of the declaration this line ends
             for line in self.read(f).split("\n"):
+                code = line.split("//")[0].strip()
+                bm = BUILD_SYMBOL.match(line)
+                if bm:                             # "// build: symbol NAME 0x<VA>": Codex's linker places NAME there
+                    n = ident(bm.group(1).replace("@*", ""))
+                    if n:
+                        out.setdefault(n, int(bm.group(2), 16)); lines.setdefault(n, line)
+                    continue
+                stmt.append(line)
+                ends = code.endswith((";", "{", "}")) or code.startswith("#") or not code
                 m = MARK.search(line)
+                text = " ".join(x.split("//")[0] for x in stmt) + (" //" + line.split("//", 1)[1] if m else "")
+                if ends:
+                    stmt = []
                 if not m:
                     continue
                 va = int(m.group(1), 16)
-                for n in marked_names(line):
+                for n in marked_names(text):
                     out.setdefault(n, va)
                     out.setdefault(bare(n), va)
-                    lines.setdefault(n, line)
-                    lines.setdefault(bare(n), line)
+                    lines.setdefault(n, text)
+                    lines.setdefault(bare(n), text)
         self.marks[path] = out
         self.lines[path] = lines
         return out

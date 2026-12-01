@@ -139,21 +139,27 @@ def undname(syms):
     wine = [] if os.name == "nt" else ["wine"]
     for i in range(0, len(todo), 200):
         chunk = todo[i:i + 200]
-        out = subprocess.run(wine + [exe] + chunk, capture_output=True, text=True, errors="replace",
-                             env=dict(os.environ, WINEDEBUG="-all")).stdout
-        got = re.findall(r'is :- "(.*)"', out)
-        for s, d in zip(chunk, got):
-            _cache[s] = d
-    return {s: _cache.get(s) for s in syms if s.startswith("?")}
+        try:
+            out = subprocess.run(wine + [exe] + chunk, capture_output=True, text=True, errors="replace",
+                                 stdin=subprocess.DEVNULL, timeout=120, env=dict(os.environ, WINEDEBUG="-all")).stdout
+        except subprocess.TimeoutExpired:
+            out = ""
+        # pairs, so one name undname can't read doesn't shift the others
+        got = dict(re.findall(r'Undecoration of :- "(.*)"\r?\nis :- "(.*)"', out))
+        for s in chunk:
+            _cache[s] = got.get(s, "")              # "" = undname gave nothing: not asked again
+    return {s: (_cache.get(s) or None) for s in syms if s.startswith("?")}
 
 
 def sig_of(sym, source_text=None):
     """The Sig of a decorated symbol; source_text (its declaration in the source) fills in a C name's parameters."""
     c = c_name(sym)
     if c is None:
-        d = _cache.get(sym) or undname([sym]).get(sym)
+        d = _cache[sym] if sym in _cache else undname([sym]).get(sym)
         if not d:
             return None
+        d = re.sub(r"`(default constructor closure|vector deleting destructor|scalar deleting destructor|vector constructor iterator|eh vector constructor iterator|vector destructor iterator|eh vector destructor iterator)'",
+                   lambda m: m.group(1).replace(" ", "_"), d)       # compiler-generated methods: still functions
         if "`" in d or re.match(r"^\?[A-Za-z_0-9]+(?:@[A-Za-z_0-9]+)*@@[23]", sym):   # @@3 global, @@2 static member
             return Sig("data", text=d)
         sg = parse_text(d)

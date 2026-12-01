@@ -94,6 +94,67 @@ calls is what 1.14d passed. Neither caller is ever called: nothing in Codex's so
 refers to `SCMD_ShowPopUpText` or `sub_005776E0` by name or address (they were DLL exports before 1.14). So the
 two are unreachable, and the engine leaves them unbound rather than guess a register's contents.
 
+## Runtime routines and import thunks; emit-helper sinks
+
+Codex's source names some C runtime routines and Windows import thunks by their 1.14d address
+(`sub_006829C0_Copy // 0x006829C0`, `sub_006B0174_Receive // 0x006B0174`); Codex's linker binds the name to the
+address. `link_aliases.py` reads the name the library itself gives the function at that address from Codex's own link
+map (`out/link/linked.map`, written by Codex's build: `_memcpy`, `_recv@16`, `_DirectDrawCreate@12`; Microsoft's
+names, from the 2005 C runtime and the import libraries) and binds the reference to it, after the same calling-interface
+check. Data the libraries hold is bound the same way: a vftable by its own symbol (`??_7type_info@@6B@`: Storm's type
+descriptors point at it), and a string literal the game's data points at (ErrorManager's month-name table points at
+strftime's names; `gszEmptyAssertText` is the runtime's "") is defined by the engine in the generated file, its text
+read from the literal's symbol (`??_C@_03MKABNOCG@Dec?$AA@` holds "Dec"): the engine's runtime is a DLL, and its
+literals aren't there to bind to. With `--map FILE` another map can be given; with none the references stay unresolved as before.
+
+Codex's emit helpers (`sub_K06_Emittier1`, `sub_M127_Emit_00402B50`, ...) exist so a 2005-compiled file keeps a static
+1.14d had; no game code calls them, and the sinks they call (`sub_K06_EmitGettier1`, `sub_M127_EmitSink`) have no
+address in 1.14d. A sink the link reports as referenced only from emit helpers is bound to `iblis_unreachable_emit`,
+which fails fast: reaching it would be a bug, not 1.14d behaviour.
+
+Measured on a tree synced from Codex lane14/data-2 with lane14/addr-2 (Fault.cpp), with #63/#64's lists: 52 runtime routines and
+library data and 13 sinks bound, **unresolved 227 → 112**, and with the map's globals and #64's retargets and exports **→ 26** (plus the 4 duplicates) (one runtime reference refused: grid.cpp's `sub_006829C0_CopyBuffer`, whose declaration the check can't
+read), the two documented refusals unchanged.
+
+## Globals by Codex's map
+
+Codex gives each 1.14d global its own section in its link (`.bss$d2<VA>`, `.data$d2<VA>`), so its map holds 1.14d's
+data layout and every name Codex binds to each address. `link_aliases.py` uses it for the data references no
+source defines under their name:
+
+- a name the engine defines at the same address (another file's name for the same global) binds to it;
+- a place inside a global the engine defines (`gnGlobal_007BCA34`, a field of `gtTradePage2Grid`; `gaResourceGroups`
+  inside `gLargePool`) is pointed at that global plus the offset (`cmake/link_retarget.txt`, applied by #64's
+  `comdat_any.py`);
+- a zero-initialised global no source defines is defined by the engine, its 1.14d size (`iblis_bss_<VA>`), and
+  every name in it points into it (ChatDlg's `gaNewGames`, `gatReplyEntries` and `gaGames` share one block, as in
+  1.14d);
+- a string literal or float constant of Codex's source (`??_C@...`, `__real@42c80000`) is defined from its symbol.
+
+Functions likewise: where a reference's definition can't be found by name, the name the map gives the address and
+the engine defines is used, through the usual check (0x0042F530 is the compiler's default-constructor closure
+`??_FUnicode@@QAEXXZ`, which Codex's source calls `NPCMENU_ClearUnicode` and `UnicodeChar::UnicodeChar`).
+
+Names Codex's map places but no declaration gives an address (a reference from code Codex's link drops) take the
+map's address; a placeholder name carries its own (`gwValue_0077905C`). Compiler-generated helpers bind across the
+two compilers' decorations (`??_H`, the vector constructor iterator, takes `int` in 2005 and `size_t` now). The game
+links `wintrust` (1.14d imports WinVerifyTrust from it).
+
+A reference still unbound after all of that, made only by Codex's emit helpers, by functions Codex's link leaves out
+of 1.14d's image (its map lists them `<absolute>`), or by functions nothing refers to (no object asks for them, their
+file names them once: dead in 1.14d too), binds to the trap. That covers the two calling-interface refusals:
+`SCMD_ShowPopUpText` and `sub_005776E0` are called by nothing.
+
+**Measured, earlier** on a tree synced from Codex lane14/data-2 + addr-2 (+ two address markers of addr-3, Storm.h and
+Unknown_0045FB80.cpp), with #63/#64's lists: **unresolved 7, defined twice 4** (from 299 and 203 this morning).
+Left: the two documented calling-interface refusals; `SubTileConvertPixels24To8` (declared with other struct types
+than its definition); two destructors CelCmp's copy of a Storm container calls that nothing defines;
+`sub_006C9B7C_SetLastSocketError`, a WS2_32 import by ordinal that Codex's map names only by Codex's own name; and
+MainMenus.cpp's `gControl`, which no file defines. The four duplicates are Codex's.
+
+**Measured** on a tree synced from Codex lane14/link-1 (main #562 + addr-2, addr-3, link-1), with #64's lists:
+**unresolved 0, defined twice 0: Game.exe links**, no linker warnings.
+
 ## Copies of one function (tools/comdat_any.py)
 
 Iblis Codex keeps some functions in more than one file: a copy compiled next to its call sites so their code comes

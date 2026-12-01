@@ -122,7 +122,7 @@ endforeach()
 # /OPT:NOREF,NOICF: every global stays, and none folds into another, so 1.14d's data order holds (cmake/link_layout.txt)
 target_link_options(Game PRIVATE /SAFESEH:NO /LARGEADDRESSAWARE /MANIFEST:NO /OPT:NOREF /OPT:NOICF)
 target_link_libraries(Game PRIVATE kernel32 user32 gdi32 advapi32 shell32 ole32 oleaut32 comctl32 comdlg32
-  winmm wsock32 ws2_32 version imm32 ddraw dsound dxguid psapi crypt32 legacy_stdio_definitions)
+  winmm wsock32 ws2_32 wintrust version imm32 ddraw dsound dxguid psapi crypt32 legacy_stdio_definitions)
 
 if(IBLIS_TESTS)
   add_executable(pklib_test tests/pklib_test.cpp Source/Storm/pklib/explode.cpp Source/Storm/pklib/implode.cpp
