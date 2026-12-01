@@ -1088,7 +1088,7 @@ Source/D2DDraw/Src/ddCore.cpp ?gpDDrawPalette@@3PAVD2DDrawPaletteClass@@A 008812
 Source/D2DDraw/Src/ddCore.cpp ?gpDDrawPrimarySurface@@3PAVD2DDrawSurfaceClass@@A 00881278
 Source/D2DDraw/Src/ddCore.cpp ?gpDirectDraw@@3PAVD2DirectDrawClass@@A 00881270
 Source/D2DDraw/Src/ddCore.cpp ?gpGfxPaletteView@@3PAUD2PaletteTableStrc@@A 007C9150
-Source/D2DDraw/Src/ddCore.cpp ?gppGlideDebugBuffer@@3PAPAXA 00880454
+Source/D2DDraw/Src/ddCore.cpp ?gppGlideDebugBuffer@@3PAPAUD2GlideDebugCellStrc@@A 00880454
 Source/D2DDraw/Src/ddCore.cpp ?gszDDrawDeviceName@@3PADA 00881154
 Source/D2DDraw/Src/ddCore.cpp ?gtDDrawPaletteView@@3UD2PaletteTableStrc@@A 00880C20
 Source/D2DDraw/Src/ddDebugFont.cpp ?gaDDrawDebugFontCharWidths@@3PAHA 00881428
@@ -1302,7 +1302,7 @@ Source/D2Gdi/Src/gdiCore.cpp ?ghPalette@@3PAXA 0098A160
 Source/D2Gdi/Src/gdiCore.cpp ?ghRenderWindow@@3PAXA 007C9140
 Source/D2Gdi/Src/gdiCore.cpp ?gnGdiOriginX@@3HA 0098A168
 Source/D2Gdi/Src/gdiCore.cpp ?gnModeWidth@@3HA 0098A16C
-Source/D2Gdi/Src/gdiCore.cpp ?gpSurfaceBits@@3PAXA 007C9154
+Source/D2Gdi/Src/gdiCore.cpp ?gpSurfaceBits@@3PAEA 007C9154
 Source/D2Gdi/Src/gdiCore.cpp ?gtPaletteView@@3UD2PaletteTableStrc@@A 0098A040
 Source/D2Gdi/Src/gdiSmack.cpp ?gabGdiSmackPaletteMap@@3PAEA 0098A178
 Source/D2Gdi/Src/gdiSmack.cpp ?gbRemapValid@@3HA 0098A27C
@@ -1764,7 +1764,7 @@ Source/D2Launch/Unknown_0043B7A0.cpp ?gpFuncTable@@3PAUD2ComInterfaceStrc@@A 007
 Source/D2MCPClient/Src/McpConnect.cpp ?ghConnectEvent@@3PAXA 007992EC
 Source/D2MCPClient/Src/McpConnect.cpp ?ghThread@@3PAXA 007992A4
 Source/D2MCPClient/Src/McpConnect.cpp ?gnConnectError@@3HA 0079929C
-Source/D2MCPClient/Src/McpConnect.cpp ?gpMcpConnection@@3PAXA 00798FB4
+Source/D2MCPClient/Src/McpConnect.cpp ?gpMcpConnection@@3PAUD2ThreadRecord006BC5A0Strc@@A 00798FB4
 Source/D2MCPClient/Src/McpConnect.cpp ?gpMcpPacket@@3PADA 007992F4
 Source/D2MCPClient/Src/McpConnect.cpp ?gtThreadRecord@@3UD2LaunchThreadRecordStrc@@A 00798FB8
 Source/D2MCPClient/Unknown_0044A170.cpp ?gabChunkBuffer@@3PAEA 00799318
@@ -2577,7 +2577,6 @@ _gszCmdHomeChannel 006D5654
 _gszCmdD2Notify 006D56C0
 _gszCmdReply 006D56CC
 _gszCmdR 006D56D4
-?gszFormatInt_006D57BC@@3QBDB 006D57BC
 _gszFormatD 006D57BC
 ?gabCdKeyMap@@3QBEB 006D59F0
 ?gpfnLaunchInit@@3QBQ6AHXZB 006D5BE0
@@ -5819,7 +5818,7 @@ _gData_0077BD84 0077BD84
 ?gdwMcpGameHash@@3HA 00798F88
 ?gwMcpRequestId@@3GA 00798F8C
 ?gnMcpGameToken@@3HA 00798FB0
-?gpMcpConnection@@3PAXA 00798FB4
+?gpMcpConnection@@3PAUD2ThreadRecord006BC5A0Strc@@A 00798FB4
 ?gtThreadRecord@@3UD2LaunchThreadRecordStrc@@A 00798FB8
 ?gbMcpPacket0BReceived@@3HA 00799100
 ?gnMcpCreateQueuePosition@@3HA 00799104
@@ -6624,7 +6623,6 @@ _gnGlobal_007C89E4 007C89E4
 ?gpPixels_007C9154@@3PAEA 007C9154
 ?gpScreenBuffer_007C9154@@3PAEA 007C9154
 ?gpSurfaceBits@@3PAEA 007C9154
-?gpSurfaceBits@@3PAXA 007C9154
 ?gpSurfaceBits_007C9154@@3PAEA 007C9154
 ?gszWindowClassName@@3PBDB 007C9158
 ?gtWindowRect@@3UtagRECT@@A 007C9160
@@ -6768,7 +6766,6 @@ _gnGlobal_007C89E4 007C89E4
 ?gnSelectedCelFileFrame@@3HA 0087E858
 ?gbCompItemsInit@@3HA 0087E85C
 ?gszSmackFileName@@3PADA 0087E860
-?gnSmackVersion@@3DA 0087E964
 ?gnSmackVersion@@3EA 0087E964
 ?gbSmackKeepFile@@3HA 0087E968
 ?sghPentagram@@3PAUD2CelFileStrc@@A 0087E96C

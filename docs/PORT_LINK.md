@@ -8,14 +8,14 @@ fixes come back with the next sync. Remeasure after each sync:
     ninja -C build -k 0 2> link.log                       # or the Visual Studio build's output
     python tools/link_report.py build link.log ../Iblis-Codex --md links.md
 
-Last measured: 2026-12-01, Source/ at Codex 8702528 (#569) (tools/CODEX_SYNC), `link` 14.44.35230.0, the CMake build of
+Last measured: 2026-12-01, Source/ at Codex 3cdf1e5 (#572) (tools/CODEX_SYNC), `link` 14.44.35230.0, the CMake build of
 docs/PORT_COMPILE.md (every object of the 22 module libraries and the program, `/WHOLEARCHIVE`).
 
 ## Result
 
-Without the link lists (an empty `link_aliases.cpp`), the link of Game.exe fails with **1,105 unresolved symbols**
+Without the link lists (an empty `link_aliases.cpp`), the link of Game.exe fails with **1,077 unresolved symbols**
 (LNK2001/LNK2019) and **no symbol defined more than once** (LNK2005). Counted as references, one per symbol and file
-that asks for it: **1,401**. With the lists regenerated (`link_aliases.py` with Codex's link map: 912 aliases, and
+that asks for it: **1,358**. With the lists regenerated (`link_aliases.py` with Codex's link map: 886 aliases, and
 `cmake/link_retarget.txt`, `link_layout.txt`, `link_bss.txt`): **unresolved 0, defined twice 0, Game.exe links**.
 
 (At Codex ce6a7ea, #561: 398 unresolved and 203 defined twice, 919 references, measured with the aliases of that time.)
@@ -44,7 +44,7 @@ on calling convention, argument bytes and return register (`tools/abi.py`); a re
 of function pointers) is bound for its address alone. No game source is changed, and an alias drops out when Codex
 fixes the declaration.
 
-At Codex 8702528 (#569): **912 aliases** (83 of them address-only), with Codex's map; at ce6a7ea: 1197 aliases (311 of them address-only), unresolved symbols with them **398** (1222 at 16572ad). Checked against
+At Codex 3cdf1e5 (#572): **886 aliases** (82 of them address-only), with Codex's map; at ce6a7ea: 1197 aliases (311 of them address-only), unresolved symbols with them **398** (1222 at 16572ad). Checked against
 Codex's own `LINK_DEBT.json` (linkdebt.py with the user's Game.exe): 2803 agree; 3 bind the same address through the
 one external definition where Codex names it differently (`gpHoverItem`, `gbGoldButtonDisabled`); 25 aren't in Codex's
 list (references in code Codex's ordinary link leaves out, or tables the engine holds as source) and were checked by
@@ -228,38 +228,38 @@ is renamed to the target and the offset added to each relocation's in-place adde
 |---|---:|---:|
 | import | 0 | 0 |
 | runtime_library | 2 | 1 |
-| type_disagreement | 668 | 532 |
+| type_disagreement | 637 | 509 |
 | different_identifier | 88 | 69 |
-| placeholder | 481 | 363 |
-| renamed_definition | 28 | 24 |
+| placeholder | 476 | 361 |
+| renamed_definition | 21 | 21 |
 | interior | 6 | 6 |
 | unsourced_data | 95 | 83 |
 | no_address | 33 | 29 |
 | duplicate_data | 0 | 0 |
 | local_copy | 0 | 0 |
-| **total** | 1401 | 1105 |
+| **total** | 1358 | 1077 |
 
 ## By module (references)
 
 | Module | import | crt | type | ident | plchld | renamed | inter | unsrc | noaddr | dup | copy | total |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| D2Client | 0 | 0 | 255 | 15 | 213 | 6 | 0 | 21 | 15 | 0 | 0 | 525 |
+| D2Client | 0 | 0 | 255 | 15 | 208 | 6 | 0 | 21 | 15 | 0 | 0 | 520 |
 | D2Game | 0 | 2 | 173 | 26 | 51 | 1 | 0 | 3 | 1 | 0 | 0 | 257 |
 | D2Common | 0 | 0 | 60 | 8 | 16 | 4 | 0 | 12 | 2 | 0 | 0 | 102 |
-| D2Direct3D | 0 | 0 | 27 | 20 | 39 | 2 | 0 | 6 | 2 | 0 | 0 | 96 |
+| D2Direct3D | 0 | 0 | 26 | 20 | 39 | 2 | 0 | 6 | 2 | 0 | 0 | 95 |
 | D2Launch | 0 | 0 | 17 | 3 | 50 | 3 | 4 | 2 | 1 | 0 | 0 | 80 |
-| D2Win | 0 | 0 | 41 | 2 | 18 | 1 | 0 | 0 | 0 | 0 | 0 | 62 |
 | D2Multi | 0 | 0 | 15 | 1 | 38 | 0 | 2 | 6 | 0 | 0 | 0 | 62 |
-| Fog | 0 | 0 | 14 | 0 | 4 | 3 | 0 | 30 | 5 | 0 | 0 | 56 |
+| Fog | 0 | 0 | 12 | 0 | 4 | 3 | 0 | 30 | 5 | 0 | 0 | 54 |
+| D2Win | 0 | 0 | 27 | 2 | 18 | 0 | 0 | 0 | 0 | 0 | 0 | 47 |
 | D2CMP | 0 | 0 | 18 | 2 | 4 | 1 | 0 | 4 | 4 | 0 | 0 | 33 |
-| D2BNClient | 0 | 0 | 19 | 3 | 5 | 0 | 0 | 2 | 1 | 0 | 0 | 30 |
 | D2Hell | 0 | 0 | 4 | 1 | 15 | 0 | 0 | 3 | 0 | 0 | 0 | 23 |
-| D2Gdi | 0 | 0 | 5 | 0 | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 17 |
+| D2BNClient | 0 | 0 | 11 | 3 | 5 | 0 | 0 | 2 | 1 | 0 | 0 | 22 |
+| D2Gdi | 0 | 0 | 4 | 0 | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 16 |
 | Storm | 0 | 0 | 1 | 6 | 1 | 1 | 0 | 3 | 2 | 0 | 0 | 14 |
-| D2Glide | 0 | 0 | 4 | 0 | 6 | 1 | 0 | 0 | 0 | 0 | 0 | 11 |
-| D2MCPClient | 0 | 0 | 8 | 0 | 1 | 0 | 0 | 2 | 0 | 0 | 0 | 11 |
-| D2DDraw | 0 | 0 | 2 | 0 | 3 | 5 | 0 | 0 | 0 | 0 | 0 | 10 |
+| D2Glide | 0 | 0 | 4 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 10 |
+| D2MCPClient | 0 | 0 | 4 | 0 | 1 | 0 | 0 | 2 | 0 | 0 | 0 | 7 |
 | D2Sound | 0 | 0 | 2 | 0 | 2 | 0 | 0 | 1 | 0 | 0 | 0 | 5 |
+| D2DDraw | 0 | 0 | 1 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 4 |
 | D2Lang | 0 | 0 | 0 | 1 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
 | D2Gfx | 0 | 0 | 2 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
 | Main | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
