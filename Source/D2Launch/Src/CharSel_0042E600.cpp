@@ -71,7 +71,7 @@ void __stdcall sub_00649190_SetPathMode(D2UnitStrc* pUnit, int nMode); // 0x0064
 int __stdcall PATH_PlaceUnitAtDestination(D2DynamicPathStrc* pDynamicPath, D2UnitStrc* pUnit, D2ActiveRoomStrc* pRoom, int nX, int nY); // 0x00650BE0
 void __stdcall sub_006488A0_SetDirection(D2DynamicPathStrc* pPath, int nDirection); // 0x006488A0
 extern D2DataTablesStrc* sgptDataTables; // 0x00744304
-extern unsigned int gdwBitMasks[]; // 0x006CE268
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
 extern int gnProgressiveStatesBottomWide; // 0x007111CC
 extern int gnProgressiveStatesRight; // 0x007111D0
 extern int gnProgressiveStatesBottom; // 0x007111D4
@@ -88,7 +88,7 @@ extern int gnBusy; // 0x00779DAC
 extern "C" unsigned int __cdecl strlen(const char* sz);
 #include "D2LaunchCharEntry.h"
 int __stdcall D2Win_10142_CompUnitDestroy(D2CelFileStrc* pCellFile, int nFlag); // 0x005041B0
-extern D2LaunchCharEntryStrc* gpCharEntry_00779DC0; // 0x00779DC0
+extern D2LaunchCharEntryStrc* gpCurrentCharEntry; // 0x00779DC0
 struct D2WinTextBoxStrc;
 struct D2WinButtonStrc;
 int __fastcall MAINMENUS_ReadPaletteFiles(const char* szFile1, const char* szFile2);                          // 0x0042F2E0

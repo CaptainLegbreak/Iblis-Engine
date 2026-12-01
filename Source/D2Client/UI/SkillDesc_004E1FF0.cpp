@@ -21,12 +21,14 @@
 #include "D2CommonApi3.h"
 #include "D2WinApi2.h"
 #include "D2MonTypeTxt.h"
+#include "D2ClientDecls.h"
+#include "D2ClientApi.h"
 
 #define UNIT_ITEM 4
 
 struct D2StaticPathStrc;
 
-struct D2GfxLightStrc;
+struct D2R01LightStrc;
 
 struct D2SkillDescTxt;
 
@@ -80,37 +82,10 @@ enum
 
 
 
-int __fastcall SOUNDINST_PlaySound(int nSoundId, D2UnitStrc* pUnit, int nDelay, int nArg3, int nArg4); // 0x004B9A00
-
-
 void __stdcall D2COMMON_10475_PostStatToStatList(D2UnitStrc* pUnit, D2StatListStrc* pStatList, int bResetFlag); // 0x00626E10
 
 
 void __stdcall STATLIST_SetStatRemoveCallback(D2StatListStrc* pStatList, StatListRemoveCallback pfStatRemove); // 0x00625CE0
-
-
-
-unsigned int __fastcall SEED_RollLimitedRandomNumber(D2SeedStrc* pSeed, int nMax); // 0x0045C390
-
-
-
-
-
-int __fastcall SKILLS_ScanFindUnit(D2UnitStrc* pUnit, int nX, int nY, int nRange, int nFlags, int nArg, int* pOut); // 0x004C5EB0
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -129,20 +104,16 @@ void __fastcall SOUNDINST_ArmHint(int nKey, int nGroup, int nOffset, unsigned in
 
 
 
-void __fastcall SOUNDINST_StopSound(int nHandle); // 0x004BA840
-
 extern "C" int __fastcall SKILLDESC_RandomInRange(int nMin, int nMax); // 0x004E4100
 
 
 extern const int gaSetMaskToBonusMappingTable[0x40]; // 0x006DBD90
 
 
-void __fastcall SKILLDESC_BuildPropText(D2UnitStrc* pItem, Unicode* wszText, int nArg, int bFlag, int nArg2); // 0x004E6410
-
 int __fastcall UNICODE_StrLen(const Unicode* pString); // 0x00526800
 
 
-extern unsigned int gdwBitMasks_006CE268[]; // 0x006CE268
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
 
 
 typedef char chkSkillsTxt_M125[sizeof(D2SkillsTxt) == 0x23C ? 1 : -1];
@@ -170,21 +141,6 @@ extern "C" __declspec(dllimport) int __cdecl wsprintfA(char* szOut, const char* 
 extern "C" const char gszFormatD[];                                                                    // 0x006D57BC
 
 extern "C" const char gszFmtRange[];                                                                // 0x006D9D70
-
-void __fastcall SKILLDESC_DrawTwoTexts(const Unicode* wszText1, const Unicode* wszText2, int nLeft, int nY, int nRight, int nColor1, int nColor2); // 0x004E9870
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 char gbTextOffsetInit; // 0x007C8C9C
 
@@ -901,7 +857,7 @@ static int __stdcall SKILLDESC_GetWeaponDamage(int* pMinDamage, int* pMaxDamage,
     nBonus += SKILLS_GetWeaponMasteryBonus(pUnit, pItem, pSkill, 1);
     int nMinPercent = STATLIST_UnitGetStatValue(pUnit, STAT_ITEM_MINDAMAGE_PERCENT, 0);
     int nMaxPercent = STATLIST_UnitGetStatValue(pUnit, STAT_ITEM_MAXDAMAGE_PERCENT, 0);
-    if (pSkillsTxt->nFlags[3 >> 3] & gdwBitMasks_006CE268[3 & 7])
+    if (pSkillsTxt->nFlags[3 >> 3] & gdwBitMasks[3 & 7])
     {
         int nProgressive = SKILLDESC_SumProgressiveBonus();
         if (nProgressive)

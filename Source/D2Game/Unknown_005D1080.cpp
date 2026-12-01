@@ -46,6 +46,7 @@ typedef void(__fastcall* StatListRemoveCallback)(D2UnitStrc* pUnit, int nState, 
 #include "D2CommonApi2.h"
 #include "D2CommonApi3.h"
 #include "D2ClientApi.h"
+#include "D2GameDecls.h"
 
 
 
@@ -90,14 +91,6 @@ enum D2C_Z09SkillConstants
     PATHTYPE_LEAP = 0x09,
     PATHTYPE_MON_OTHER_2 = 0x65,
 };
-
-
-
-
-
-
-
-D2AiControlStrc* __fastcall AIGENERAL_GetAiControlFromUnit(D2UnitStrc* pUnit);                              // 0x00541860
 
 
 
@@ -336,8 +329,6 @@ static inline void SKILLS_ResetEventsAndScheduleAiThink(D2GameStrc* pGame, D2Uni
     EVENT_SetEvent(pGame, pUnit, 2, pGame->dwGameFrame + 13, 0, 0);
 }
 
-void __stdcall sub_M121_Emit_005D1320(D2GameStrc* pGame, D2UnitStrc* pUnit) { SKILLS_ResetEventsAndScheduleAiThink(pGame, pUnit); }
-
 // 0x005D1350
 int __fastcall SKILLS_SrvDo126_ImpInferno(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
 {
@@ -407,8 +398,7 @@ int __fastcall SKILLS_SrvDo126_ImpInferno(D2GameStrc* pGame, D2UnitStrc* pUnit, 
     }
     else
     {
-        D2GAME_EVENTS_Delete(pGame, pUnit, EVENTTYPE_MODECHANGE, 0);
-        EVENT_SetEvent(pGame, pUnit, EVENTTYPE_AITHINK, pGame->dwGameFrame + 13, 0, 0);
+        SKILLS_ResetEventsAndScheduleAiThink(pGame, pUnit);
     }
 
     return 1;

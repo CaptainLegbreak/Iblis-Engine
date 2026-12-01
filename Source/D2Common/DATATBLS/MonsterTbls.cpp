@@ -497,6 +497,8 @@ void* gpObjgroupTxt; // 0x0096D478
 
 D2ShrinesTxt* gpShrinesTxt; // 0x0096D468
 
+int gnShrinesTxtRecordCount; // 0x0096D46C
+
 
 #define TC_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 
@@ -1496,7 +1498,7 @@ void __cdecl DATATBLS_CreateItemTypeTreasureClasses()
     char szName[32];
     char szCode[8];
 
-    DATATBLS_NewTreasureClassEx(&gszEmptyAssertText);
+    DATATBLS_NewTreasureClassEx("");
     D2ItemDataTbl* pItemDataTables = DATATBLS_GetItemDataTables();
 
     for (int i = 0; i < sgptDataTables->nItemTypesTxtRecordCount; ++i)

@@ -94,15 +94,12 @@ struct D2ItemStatCostTxt;
 
 #include "D2GameFuncs.h"
 #include "D2CommonApi2.h"
+#include "D2GameDecls.h"
 
 
 
 
 extern D2pSpellTblStrc gaPSpellTable[]; // 0x00741790
-
-void __fastcall D2GAME_PACKETS_SendPacketSize06(D2ClientStrc* pClient, unsigned char nHeader, int dwUnitType, int dwUnitId); // 0x0053B3D0
-
-
 
 typedef void(__fastcall* StatListRemoveCallback)(D2UnitStrc*, int, D2StatListStrc*);
 
@@ -135,7 +132,6 @@ extern const unsigned int gdwBitMasks[]; // 0x006CE268
 extern "C" const char gszEmptyAssertText; // 0x006CC837
 
 
-extern "C" __declspec(noreturn) void __cdecl exit(int nCode); // 0x00681E09
 
 
 
@@ -183,9 +179,6 @@ enum D2C_J10SkillItemConstants
 
 
 
-
-
-void __fastcall D2GAME_PACKETS_SendPacketSize06(D2ClientStrc* pClient, unsigned char nHeader, int dwUnitType, int dwUnitId); // 0x0053B3D0
 
 
 static inline int GetUnitType(D2UnitStrc* unit) { return unit?unit->dwUnitType:UNIT_INVALID; }
@@ -237,15 +230,6 @@ int __fastcall FOG_FreePool(D2PoolSystemStrc* pMemPool, void* pFree, const char*
 
 
 struct D2ModeChangeStrc;
-
-
-D2UnitStrc* __fastcall SUNIT_GetServerUnit(D2GameStrc* ptGame, int nUnitType, int nUnitGUID); // 0x00552F60
-
-
-
-
-
-
 
 
 enum D2C_SkillItemConstants
@@ -413,17 +397,6 @@ extern "C" const char gszEmptyAssertText; // 0x006CC837
 
 
 
-D2UnitStrc* __fastcall SUNIT_GetServerUnit(D2GameStrc* ptGame, int nUnitType, int nUnitGUID); // 0x00552F60
-
-
-
-
-
-
-
-
-
-
 extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize); // 0x00681EF0
 
 
@@ -444,7 +417,7 @@ typedef void (__fastcall* MonEventFunc)(D2GameStrc* pGame, D2UnitStrc* pUnit, in
 
 extern const EventCallbackFunction gpfnItemEventFunctions[15]; // 0x006E117C
 
-extern EventCallbackFunction gpfnObjectEventFunctions[15]; // 0x006E19B0
+extern const EventCallbackFunction gpfnObjectEventFunctions[15]; // 0x006E19B0
 
 extern MonEventFunc const gpMonsterEventFunctions[16]; // 0x006E2490
 

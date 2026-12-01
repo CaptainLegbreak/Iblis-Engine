@@ -30,6 +30,8 @@
 #include "D2MCPClientApi.h"
 #include "D2WinApi2.h"
 #include "D2GameApi.h"
+#include "D2ClientDecls.h"
+#include "D2ClientApi.h"
 
 #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 
@@ -44,15 +46,6 @@ extern "C" const char gszEmptyAssertText; // 0x006CC837
 extern "C" __declspec(noreturn) void __cdecl exit(int nCode); // 0x00681E09
 
 extern "C" unsigned int __cdecl strlen(const char* pString);
-
-
-
-
-
-void __cdecl UI_ToggleListDialog(); // 0x004549B0
-
-
-
 
 
 
@@ -96,16 +89,6 @@ extern "C" __declspec(dllimport) void* __stdcall LoadAcceleratorsA(void* hInstan
 extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize);                                // 0x00681EF0
 
 int __cdecl FOG_CreateNewPoolSystem(D2PoolSystemStrc** ppPoolSystem, const char* szName, int nSize, int nUnused); // 0x00409DD0
-
-
-
-
-
-
-
-void __fastcall GAME_DrawGameView(void* pArg);                                                                   // 0x0044C990
-
-
 
 
 
@@ -247,19 +230,6 @@ struct Unicode;
 
 
 
-int __cdecl GAME_GetLadderFlag(); // 0x0044DCA0
-
-
-
-
-
-
-
-
-
-
-D2MonStatsTxt* __fastcall DATATBLS_GetMonStatsTxtRecord(int nMonsterId); // 0x00451F80
-
 
 // 0x00451260
 int __cdecl RECORD_RegisterLngArgument()
@@ -317,15 +287,6 @@ int __cdecl GAME_LoadLngModule()
     return 1;
 }
 
-Unicode* __fastcall sub_00452170_ReturnText(Unicode* pText); // 0x00452170
-
-void __fastcall GAME_StrToUpper(Unicode* pText); // 0x00452180
-
-void __fastcall GAME_SetHoverLine(const Unicode* pText, int nColor); // 0x00452520
-
-
-
-
 inline void* __cdecl operator new(unsigned int nSize, void* pWhere) throw()
 {
     return pWhere;
@@ -335,13 +296,6 @@ inline void* __cdecl operator new(unsigned int nSize, void* pWhere) throw()
 
 void __cdecl GAME_FreeLngModule(); // 0x00451290
 
-
-
-
-
-
-
-void __cdecl GAME_ResetMouseState(); // 0x0044DA40
 
 
 

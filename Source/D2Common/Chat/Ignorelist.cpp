@@ -2730,7 +2730,7 @@ extern "C" struct d2data_0074366C_t gData_0074366C = {
 }; // 0x0074366C
 #pragma comment(linker, "/alternatename:_gszTypeNameStringEntryList_0074366C=_gData_0074366C")
 
-extern "C" const char gszTypeNameMappingEntryList_007436AC[56] = ".?AV?$TSExplicitList@UMappingEntryNode@@$0?CCCCCCCD@@@"; // 0x007436AC
+extern "C" const char gszTypeNameMappingEntryList[56] = ".?AV?$TSExplicitList@UMappingEntryNode@@$0?CCCCCCCD@@@"; // 0x007436AC
 
 extern const char gszBangLineFormat[8] = "!%s\n"; // 0x006E62A8
 

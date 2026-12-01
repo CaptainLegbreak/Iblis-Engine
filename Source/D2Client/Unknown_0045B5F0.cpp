@@ -360,4 +360,4 @@ extern int gnSavedScreenWidth = 640; // 0x00711474
 
 extern int gnScreenHeight = 480; // 0x00711470
 
-extern int gnScreenWidth_0071146C = 640; // 0x0071146C
+extern int gnScreenWidth = 640; // 0x0071146C

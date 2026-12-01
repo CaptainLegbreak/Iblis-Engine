@@ -149,11 +149,9 @@ typedef int (__stdcall* FARPROC)();
 
 typedef int (__stdcall* ROOMCALLBACKFN)(D2ActiveRoomStrc* pRoom, void* pArgs);
 
-typedef void (__fastcall* ROOMEXSTATUSFN)(D2DrlgRoomStrc* pDrlgRoom);
 
 extern "C" __declspec(dllimport) int __stdcall IsBadCodePtr(FARPROC lpfn); // 0x006CC34C
 
-extern const ROOMEXSTATUSFN gpfnRoomExSetStatus[]; // 0x00744384
 
 void __fastcall DUNGEON_FreeRoom(D2PoolSystemStrc* pMemPool, D2ActiveRoomStrc* pRoom); // 0x0061A840
 
@@ -954,11 +952,11 @@ void __fastcall DUNGEON_FreeRoom(D2PoolSystemStrc* pMemPool, D2ActiveRoomStrc* p
 
     if (pRoom->ppClients)
     {
-        FOG_FreeServerMemory(pRoom->pAct->pMemPool, pRoom->ppClients, ".\\DUNGEON\\Dungeon.cpp", 0x4E2, 0);
+        FOG_FreePool(pRoom->pAct->pMemPool, pRoom->ppClients, ".\\DUNGEON\\Dungeon.cpp", 0x4E2, 0);
     }
 
-    FOG_FreeServerMemory(pMemPool, pRoom->ppRoomList, ".\\DUNGEON\\Dungeon.cpp", 0x4E4, 0);
-    FOG_FreeServerMemory(pMemPool, pRoom, ".\\DUNGEON\\Dungeon.cpp", 0x4E5, 0);
+    FOG_FreePool(pMemPool, pRoom->ppRoomList, ".\\DUNGEON\\Dungeon.cpp", 0x4E4, 0);
+    FOG_FreePool(pMemPool, pRoom, ".\\DUNGEON\\Dungeon.cpp", 0x4E5, 0);
 }
 
 // 0x0061A2C0
@@ -1307,7 +1305,7 @@ void __stdcall DUNGEON_ToggleHasPortalFlag(D2ActiveRoomStrc* pRoom, int bReset)
 }
 
 // 0x0061AEF0
-void __stdcall DUNGEON_AnimateTiles(D2ActiveRoomStrc* pRoom)
+void __stdcall DungeonAnimateTiles(D2ActiveRoomStrc* pRoom)
 {
     if (pRoom)
     {

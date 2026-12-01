@@ -37,6 +37,7 @@
 #include "D2TxtTables.h"
 #include "D2ClientUnitSpawn.h"
 #include "D2LanguageNames.h"
+#include "D2GameDecls.h"
 
 struct D2PoolSystemStrc;
 extern "C" const char gszEmptyAssertText;                                                                   // 0x006CC837
@@ -45,7 +46,7 @@ extern "C" const char gszEmptyAssertText;                                       
 
 extern "C" __declspec(noreturn) void __cdecl exit(int nCode);                                               // 0x00681E09
 
-#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt(&gszEmptyAssertText, FOG_GetReturnAddress(), line); exit(-1); }
+#define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
 
 enum
 {
@@ -111,14 +112,14 @@ extern SKILLSELECTPROC gpfnSkillSelectProcs[];                                  
 
 int __stdcall sub_O05_EmitArg_SkillId(D2UnitStrc* pUnit);
 
-struct D2GfxLightStrc;
+struct D2R01LightStrc;
 
 
 
 
-void __fastcall DLIGHTMAP_ReleaseLight(D2GfxLightStrc* pLight);                                   // 0x004743D0
+void __fastcall DLIGHTMAP_ReleaseLight(D2R01LightStrc* pLight);                                   // 0x004743D0
 
-D2GfxLightStrc* __stdcall SKILLS_SwapSkillListLight(D2UnitStrc* pUnit, void* pValue);                                         // 0x00643A00
+D2R01LightStrc* __stdcall SKILLS_SwapSkillListLight(D2UnitStrc* pUnit, void* pValue);                                         // 0x00643A00
 
 
 
@@ -404,7 +405,7 @@ void __fastcall CUNIT_FreeUnitModStats(D2UnitStrc* pUnit); // 0x00463D80
 void __fastcall CUNIT_SyncFromServerUnit(D2UnitStrc* pUnit); // 0x00465070
 
 
-extern unsigned int gdwBitMasks[]; // 0x006CE268
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
 
 
 
@@ -445,8 +446,6 @@ void __stdcall STATLIST_FreeModStats(void* pArg); // 0x00625960
 
 // 0x004645B0
 static int __stdcall CUNIT_CanInterruptSequence(D2SkillStrc* pUnused, D2UnitStrc* pUnit); // 0x004645B0
-
-D2UnitStrc* __stdcall DEBUG_GetUnitFromTypeAndGUID(int nUnitType, int nUnitId); // 0x00534650
 
 int __stdcall D2COMMON_10209_PathCheckPathingFlag(D2DynamicPathStrc* pPath); // 0x00648770
 
@@ -2254,7 +2253,7 @@ static void CUNIT_FreeUnit(D2UnitStrc* pUnit)
         pUnit->pLight = 0;
     }
 
-    D2GfxLightStrc* pRoomLight = SKILLS_SwapSkillListLight(pUnit, 0);
+    D2R01LightStrc* pRoomLight = SKILLS_SwapSkillListLight(pUnit, 0);
     if (pRoomLight)
     {
         DLIGHTMAP_ReleaseLight(pRoomLight);
@@ -3067,8 +3066,8 @@ int __fastcall CUNIT_IsUnitSelectable(D2UnitStrc* pUnit, int nX, int nY, int bHi
     switch(UI_GetPanelSlideMode())
     {
     case 3: return 0;
-    case 1: if(nMouseX>=gnScreenWidth_0071146C/2) return 0; break;
-    case 2: if(nMouseX<gnScreenWidth_0071146C/2) return 0; break;
+    case 1: if(nMouseX>=gnScreenWidth/2) return 0; break;
+    case 2: if(nMouseX<gnScreenWidth/2) return 0; break;
     }
     D2UnitStrc* pPlayer=gpPlayerUnit;
     if(UNIT_HasFlag(pUnit,0x200000)) return 0;
@@ -3089,7 +3088,7 @@ int __fastcall CUNIT_IsUnitSelectable(D2UnitStrc* pUnit, int nX, int nY, int bHi
     int nMode=UNITS_GetAnimOrSeqMode(pUnit);
     int nClassId=pUnit->dwClassId;
     int nType=pUnit->dwUnitType;
-    D2COMMON_11013_ConvertMode(pUnit,&nType,&nClassId,&nMode,gszCUnitFile,0x6ED);
+    D2COMMON_11013_ConvertMode(pUnit,&nType,&nClassId,&nMode,".\\UNIT\\CUnit.cpp",0x6ED);
     D2ObjectsTxt* ptObjectData=0;
     int nUnitX=UNITS_GetClientCoordX(pUnit);
     int nUnitY=UNITS_GetClientCoordY(pUnit);

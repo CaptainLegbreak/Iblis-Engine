@@ -71,8 +71,6 @@ extern "C" const char gszNameTagFormat[]; // 0x006D4E34
 #include "D2WinApi.h"
 #include "D2MultiApi.h"
 
-static long BNDOWNLOAD_GetTime(long* pTime);
-
 
 
 static int gnCharEntryCount; // 0x00779DC4
@@ -120,7 +118,7 @@ void __stdcall sub_006488A0_SetDirection(D2DynamicPathStrc* pPath, int nDirectio
 
 extern D2DataTablesStrc* sgptDataTables; // 0x00744304
 
-extern unsigned int gdwBitMasks[]; // 0x006CE268
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
 
 extern int gnGlobal_007111CC; // 0x007111CC
 
@@ -326,6 +324,13 @@ D2ChatMessageStrc* gpChatQueueTail;                                             
 
 extern "C" long __cdecl _time32(long* pTime); // 0x006850E6
 
+// 0x004379C0
+// <time.inl>'s wrapper: every use is expanded and the unit still gets its own copy.
+static inline long time(long* pTime)
+{
+    return _time32(pTime);
+}
+
 void __fastcall sub_A15_UseText(const Unicode* pText);
 
 void __cdecl sub_00439CC0_CreateControls(); // 0x00439CC0
@@ -512,7 +517,7 @@ extern D2WinControlStrc* gpLevelDiffCheck; // 0x00798C40
 
 static void CHARSEL_SelectNamedSlot(const char* szName); // 0x00437CB0
 
-D2WinControlStrc* gpButton_007799E4; // 0x007799E4
+D2WinControlStrc* gpButton; // 0x007799E4
 
 int gbCharSelBusy; // 0x00779DA0
 
@@ -580,6 +585,7 @@ int gnCharCount;                                                                
 static int CHARSEL_IsNotListedCode(int nValue); // 0x00438030
 
 static int gnSelectionB = -999;                                                                             // 0x0070CC08
+#include "D2ClientDecls.h"
 
 extern int gnCount_00779DC4; // 0x00779DC4
 
@@ -675,12 +681,6 @@ extern "C" __declspec(dllexport) void __fastcall CHARSEL_SwapUnicodeBytes(unsign
     for (unsigned int i = 0; i < nCount; i++) {
         pValues[i] = (unsigned short)((pValues[i] << 8) | (pValues[i] >> 8));
     }
-}
-
-// 0x004379C0
-static long BNDOWNLOAD_GetTime(long* pTime)
-{
-    return _time32(pTime);
 }
 
 // 0x004379D0
@@ -931,7 +931,7 @@ void __cdecl CHARSEL_FreeCharEntry()
 static unsigned int CHARSEL_GetDaysLeft(unsigned int nExpireTime)
 {
     long nNow;
-    const unsigned int nTime = _time32(&nNow);
+    const unsigned int nTime = time(&nNow);
     if (nExpireTime <= nTime)
     {
         return 0;
@@ -1075,7 +1075,7 @@ void __cdecl CHARSEL_UpdateCharList()
 
                 const unsigned int nExpireTime = pEntry->nExpireTime;
                 long nNow;
-                const unsigned int nTime = _time32(&nNow);
+                const unsigned int nTime = time(&nNow);
                 const unsigned int nDays = nExpireTime <= nTime ? 0 : (nExpireTime - nTime) / 86400;
                 if (gnLaunchMode == 1 && nDays <= 60)
                 {
@@ -1196,13 +1196,13 @@ void __cdecl CHARSEL_RefreshCharList()
             if(strlen(entry->szCode32A)) {
                 int length=strlen(text);
                 char* end=text+length;
-                sprintf(end,gszTagFormat,entry->szCode32A);
+                sprintf(end," {%s}",entry->szCode32A);
             }
             TEXTBOX_AddUtf8TextColored(gapRowControls[row],text,hardcore?1:4);
             CHARSEL_GetClassName(className,entry->nType);
             Unicode description[100];
             Unicode level[10];
-            sprintf(text,gszLevelFormat,entry->nLevel);
+            sprintf(text," %d ",entry->nLevel);
             Unicode::win2Unicode(level,text,9);
             Unicode::strcpy(description,D2LANG_GetStringFromTblIndex(0xFD9));
             Unicode::strcat(description,level);
@@ -1229,7 +1229,7 @@ VISIBLE_END:
 // 0x00438AD0
 static int __stdcall CHARSEL_AddCharEntry(const char* szName, const char* szStats, int nFlag, unsigned int nKeyLow, unsigned int nKeyHigh, const char* szRealm)
 {
-    D2LaunchCharEntryStrc* pEntry = (D2LaunchCharEntryStrc*)FOG_Alloc(sizeof(D2LaunchCharEntryStrc), gszCharSelFile, 0x414, 0);
+    D2LaunchCharEntryStrc* pEntry = (D2LaunchCharEntryStrc*)FOG_Alloc(sizeof(D2LaunchCharEntryStrc), ".\\Src\\CharSel.cpp", 0x414, 0);
     pEntry->nKeyLow = nKeyLow;
     pEntry->nKeyHigh = nKeyHigh;
     pEntry->nFlag348 = nFlag;
@@ -1539,10 +1539,10 @@ int __cdecl CHARSEL_Redraw()
     if(!entry) return 1;
     if(gpCurrentCharEntry) {
         if(!gpCurrentCharEntry->nState) sub_005041B0_FreeAnim(gpCurrentCharEntry->pAnim,1);
-        FOG_Free(gpCurrentCharEntry,gszCharSelFile,0x5DE,0);
+        FOG_Free(gpCurrentCharEntry,".\\Src\\CharSel.cpp",0x5DE,0);
         gpCurrentCharEntry=0;
     }
-    gpCurrentCharEntry=(D2LaunchCharEntryStrc*)FOG_Alloc(0x350,gszCharSelFile,0x5E2,0);
+    gpCurrentCharEntry=(D2LaunchCharEntryStrc*)FOG_Alloc(0x350,".\\Src\\CharSel.cpp",0x5E2,0);
     SMemCopy(gpCurrentCharEntry,entry,0x350);
     gpCurrentCharEntry->pNext=0;
     unsigned short statusText;
@@ -1585,14 +1585,14 @@ BUILD_MODEL:
     char text[100];
     sub_004FB6A0_ClearText(gpCharNameText);
     if(strlen(gpCurrentCharEntry->szCode32A)) {
-        sprintf(text,gszNameTagFormat,gpCurrentCharEntry->szName,gpCurrentCharEntry->szCode32A);
+        sprintf(text,"%s {%s}",gpCurrentCharEntry->szName,gpCurrentCharEntry->szCode32A);
         TEXTBOX_AddUtf8TextColored(gpCharNameText,text,0);
     } else TEXTBOX_AddUtf8TextColored(gpCharNameText,gpCurrentCharEntry->szName,0);
     sub_004FB6A0_ClearText(gpCharDescriptionText);
     CHARSEL_GetClassName(className,gpCurrentCharEntry->nType);
     Unicode description[100];
     Unicode level[10];
-    sprintf(text,gszLevelFormat,entry->nLevel);
+    sprintf(text," %d ",entry->nLevel);
     Unicode::win2Unicode(level,text,9);
     Unicode::strcpy(description,D2LANG_GetStringFromTblIndex(0xFD9));
     Unicode::strcat(description,level);
@@ -2592,7 +2592,6 @@ int __stdcall CHARSEL_OnName(SMSGHANDLER_PARAMS* pMsg)
 }
 
 int gfCharSelCancelled; // 0x0077AC04
-extern int gbBattleNetConnected; // 0x0077AC08
 static int gbConnecting; // 0x0077AC0C
 
 int __stdcall CHARSEL_OnDownloadTick(SMSGHANDLER_PARAMS* pMsg); // 0x0043B850
@@ -2769,11 +2768,6 @@ static int BNSEND_HexToNibble(char cChar)
 static int BNSEND_MapKeyChar(unsigned char cChar)
 {
     return gacCDKeyMap[cChar];
-}
-
-long __stdcall sub_M106_Emit_0051DC70(long* pTime)
-{
-    return BNDOWNLOAD_GetTime(pTime);
 }
 
 #pragma pack(push, 1)

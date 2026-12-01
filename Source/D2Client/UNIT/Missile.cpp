@@ -32,7 +32,7 @@
 #define MAX(a, b) ((a) < (b) ? (b) : (a))
 
 struct D2PoolSystemStrc;
-struct D2GfxLightStrc;
+struct D2R01LightStrc;
 
 struct D2StaticPathStrc;
 
@@ -79,7 +79,7 @@ extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize); // 
 // whose stores it schedules freely (seven functions need that form with this pragma).
 #pragma function(memset)
 
-void __fastcall SCMD_SetLightColorBytes(D2GfxLightStrc* pLight, unsigned char nValue0, unsigned char nValue1, unsigned char nValue2); // 0x00474390
+void __fastcall SCMD_SetLightColorBytes(D2R01LightStrc* pLight, unsigned char nValue0, unsigned char nValue1, unsigned char nValue2); // 0x00474390
 
 
 
@@ -117,7 +117,7 @@ extern const int gaEffectRingOffsetX[16]; // 0x006DAF48
 
 
 
-void __fastcall DLIGHTMAP_FadeOutLight(D2GfxLightStrc* pLight); // 0x00474470
+void __fastcall DLIGHTMAP_FadeOutLight(D2R01LightStrc* pLight); // 0x00474470
 
 
 
@@ -218,7 +218,7 @@ extern const D2CltRateStrc gaCltRateJitter[4]; // 0x006DB890
 
 
 
-D2GfxLightStrc* __fastcall DLIGHTMAP_MakeLightEntry(D2UnitStrc* pUnit, int nArg1, int nArg2, int nArg3, int nArg4, int nArg5, int nArg6); // 0x00474160
+D2R01LightStrc* __fastcall DLIGHTMAP_MakeLightEntry(D2UnitStrc* pUnit, int nArg1, int nArg2, int nArg3, int nArg4, int nArg5, int nArg6); // 0x00474160
 
 struct D2ScatterRateStrc
 {
@@ -235,9 +235,9 @@ extern const unsigned int gdwBitMasks[32]; // 0x006CE268
 
 extern D2CltDoFunc gpfnCltDoFuncs[]; // 0x0072A398
 
-int __fastcall DLIGHTMAP_GetLightSize(D2GfxLightStrc* pLight); // 0x00474350
+int __fastcall DLIGHTMAP_GetLightSize(D2R01LightStrc* pLight); // 0x00474350
 
-void __fastcall DLIGHTMAP_SetLightSize(D2GfxLightStrc* pLight, int nSize); // 0x00474290
+void __fastcall DLIGHTMAP_SetLightSize(D2R01LightStrc* pLight, int nSize); // 0x00474290
 
 
 enum
@@ -482,7 +482,7 @@ static inline int __stdcall MISSILE_CheckDistanceAndLineOfSight(int nMaxDistance
 
 struct D2StormPhaseStrc { int nFrameLimit,nPeriod,bSpawn; };
 
-extern D2StormPhaseStrc gaBaalStormPhases[5]; // 0x006DB908
+extern const D2StormPhaseStrc gaBaalStormPhases[5]; // 0x006DB908
 
 
 
@@ -558,9 +558,9 @@ struct D2MissileScanStateStrc
 
 int __fastcall MISSILE_CreateCallbackMissile(void* pArgument, D2UnitStrc* pUnit); // 0x004CFD70
 
-extern int gaMissileFanTargetX[]; // 0x006DB100
+extern const int gaMissileFanTargetX[]; // 0x006DB100
 
-extern int gaMissileFanTargetY[]; // 0x006DB120
+extern const int gaMissileFanTargetY[]; // 0x006DB120
 
 
 
@@ -1083,7 +1083,7 @@ void __fastcall MISSILE_StatRemoveToggleStateOff(D2UnitStrc* pUnit, int nState, 
 #define D2_MIN(a, b) (((a) < (b)) ? (a) : (b))
 
 
-void __fastcall DLIGHTMAP_ResetLightSize(D2GfxLightStrc* pLight, int nSize); // 0x004742D0
+void __fastcall DLIGHTMAP_ResetLightSize(D2R01LightStrc* pLight, int nSize); // 0x004742D0
 
 
 #define UNIT_INVALID 6
@@ -1146,7 +1146,7 @@ static void MISSILE_FlickerLight(D2UnitStrc* pMissile)
     D2MissilesTxt* pMissilesTxtRecord = SKILLS_GetMissilesTxtRecord(pMissile ? pMissile->dwClassId : -1);
     if (pMissile->nSeqCurrentFramePrecise & 0x300)
         return;
-    D2GfxLightStrc* pLight = pMissile->pLight;
+    D2R01LightStrc* pLight = pMissile->pLight;
     if (!pLight)
         return;
     if (DLIGHTMAP_GetLightSize(pLight) < pMissilesTxtRecord->nLight)
@@ -1953,7 +1953,7 @@ void __fastcall MISSILE_CltDoOnScreen(D2UnitStrc* pMissile)
     if (nX >= 0 && nX <= gnAutomapWidth)
     {
         int nY = UNITS_GetClientCoordY(pMissile) - PLAYER_GetScreenOffsetY();
-        if (nY >= 0 && nY <= gnAutomapHeight_007A521C + 0x40)
+        if (nY >= 0 && nY <= gnAutomapHeight + 0x40)
         {
             MISSILE_SetCurrentFrame(pMissile, 0x80);
             MISSILE_CltDoCommon(pMissile);
@@ -2188,7 +2188,7 @@ void __fastcall MISSILE_CltDoDefault(D2UnitStrc* pMissile)
         }
     }
 
-    D2GfxLightStrc* pLight = UNITS_ResetLightMap(pMissile);
+    D2R01LightStrc* pLight = UNITS_ResetLightMap(pMissile);
     if (pLight)
     {
         DLIGHTMAP_FadeOutLight(pLight);
@@ -2269,7 +2269,7 @@ void __fastcall MISSILE_CltDoLightGrow(D2UnitStrc* pMissile)
     nSteps = D2_MIN(D2_MAX(nSteps, 1), 0x3C);
 
     const int nInterval = 0x3C / nSteps;
-    D2GfxLightStrc* pLight = pMissile->pLight;
+    D2R01LightStrc* pLight = pMissile->pLight;
     const int nLightSize = pLight ? DLIGHTMAP_GetLightSize(pLight) : 0;
     const int nFrames = MISSILE_GetRemainingFrames(pMissile);
     if (!((nFrames + 1) % nInterval) && nLightSize < nSteps && pLight)
@@ -6030,7 +6030,7 @@ D2UnitStrc* __fastcall MISSILE_CltMissileHit(D2UnitStrc* pMissile, D2UnitStrc* p
                 SOUNDINST_UpdateUnitHint(pUnitSfx, pMissile, 0);
         }
 
-        D2GfxLightStrc* pLight = UNITS_ResetLightMap(pMissile);
+        D2R01LightStrc* pLight = UNITS_ResetLightMap(pMissile);
         if (pLight)
             DLIGHTMAP_FadeOutLight(pLight);
 
@@ -7800,11 +7800,8 @@ struct d2data_006DB8FC_t
 extern "C" struct d2data_0072A300_t gData_0072A300; // 0x0072A300
 extern "C" const struct d2data_006DB7F0_t gData_006DB7F0; // 0x006DB7F0
 extern "C" const struct d2data_006DB8C0_t gData_006DB8C0; // 0x006DB8C0
-extern "C" const int gData_006DB100[8]; // 0x006DB100
-extern "C" const int gData_006DB120[8]; // 0x006DB120
 extern "C" const struct d2data_006DB7F8_t gData_006DB7F8; // 0x006DB7F8
 extern "C" const struct d2data_006DB8FC_t gData_006DB8FC; // 0x006DB8FC
-extern "C" const D2StormPhaseStrc gData_006DB908[5]; // 0x006DB908
 
 extern D2CltMissileModeStrc gaCltMissileModes[9] = {
     { 0 },
@@ -7940,11 +7937,9 @@ extern const int gaRing5OffsetY[5] = { 0, 0, 4, 0, -4 }; // 0x006DB0D8
 
 extern const int gaRing5OffsetX[5] = { 0, 4, 0, -4 }; // 0x006DB0EC
 
-extern "C" const int gData_006DB100[8] = { 0, 2, 2, 2, 0, -2, -2, -2 }; // 0x006DB100
-#pragma comment(linker, "/alternatename:?gaMissileFanTargetX@@3PAHA=_gData_006DB100")
+extern const int gaMissileFanTargetX[8] = { 0, 2, 2, 2, 0, -2, -2, -2 }; // 0x006DB100
 
-extern "C" const int gData_006DB120[8] = { 2, 2, 0, -2, -2, -2, 0, 2 }; // 0x006DB120
-#pragma comment(linker, "/alternatename:?gaMissileFanTargetY@@3PAHA=_gData_006DB120")
+extern const int gaMissileFanTargetY[8] = { 2, 2, 0, -2, -2, -2, 0, 2 }; // 0x006DB120
 
 extern const int gaCollisionBurstMissiles[3] = { 69, 104, 105 }; // 0x0072A33C
 
@@ -7999,11 +7994,10 @@ extern "C" const struct d2data_006DB8FC_t gData_006DB8FC = {
     { 0x00, 0x00, 0x00, 0x00, 0x64, 0x00, 0x00, 0x00, 0x05 }
 }; // 0x006DB8FC
 
-extern "C" const D2StormPhaseStrc gData_006DB908[5] = {
+extern const D2StormPhaseStrc gaBaalStormPhases[5] = {
     { 420, 64 },
     { 435, 20, 1 },
     { 470, 8, 1 },
     { 270, 5, 1 },
     { 0, 64 }
 }; // 0x006DB908
-#pragma comment(linker, "/alternatename:?gaBaalStormPhases@@3PAUD2StormPhaseStrc@@A=_gData_006DB908")

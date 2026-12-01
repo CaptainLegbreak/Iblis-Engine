@@ -20,6 +20,7 @@
 #include "D2CommonApi2.h"
 #include "D2GfxApi.h"
 #include "D2WinApi2.h"
+#include "D2ClientDecls.h"
 
 struct D2SkillStrc;
 
@@ -50,7 +51,7 @@ D2SpellSelSlotsStrc gtHotkeySlots; // 0x007C0300
 
 int gaSkillRowY[4];                                                                                 // 0x007C070C
 
-extern unsigned int gdwBitMasks_006CE268[];                                                                  // 0x006CE268
+extern const unsigned int gdwBitMasks[];                                                                  // 0x006CE268
 
 extern "C" void* __cdecl memset(void* pDst, int nValue, unsigned int nSize);                               // 0x00681EF0
 
@@ -70,17 +71,6 @@ extern "C" const char gszEmptyAssertText; // 0x006CC837
 
 
 extern "C" __declspec(noreturn) void __cdecl exit(int nCode); // 0x00681E09
-
-
-void __cdecl GAME_ResetMouseState(); // 0x0044DA40
-
-
-
-
-
-
-
-
 
 
 int gbSkillSelectRight; // 0x007C07FC
@@ -131,8 +121,6 @@ unsigned short gawIconValues[8]; // 0x007C07A8
 extern "C" char* __cdecl _itoa(int nValue, char* szOut, int nRadix);
 
 int __fastcall UNICODE_StrLen(const Unicode* pString); // 0x00526800
-
-const Unicode* __fastcall CMDTBL_GetKeyName(int nA, int nB);                                          // 0x0046A530
 
 // 0x004A8C00
 void __cdecl SPELLSEL_FreeSkillIcons()
@@ -398,7 +386,7 @@ void __stdcall SPELLSEL_ClearChargedSkillHotkeys(D2SkillsTxt* pSkillsTxt, int nQ
 
 #define BITARRAY_CHECK(pBytes, nBit) ((pBytes)[(nBit) >> 3] & gdwBitMasks[(nBit) & 7])
 
-extern unsigned int gdwBitMasks[]; // 0x006CE268
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
 
 // 0x004A9DF0
 void __cdecl SPELLSEL_UpdateSkillIcons()
@@ -626,9 +614,9 @@ void __fastcall SPELLSEL_BuildSkillRows(D2UnitStrc* pUnit, int nStartX, int bLef
             D2SkillDescTxt* pSkillDescTxt = CLIENT_GetSkillDescTxtRecord(pSkillsTxt->nSkillId);
             if (!pSkillDescTxt)
                 continue;
-            if (bLeft && !(pSkillsTxt->nFlags[SKILLSFLAGINDEX_LEFTSKILL >> 3] & gdwBitMasks_006CE268[SKILLSFLAGINDEX_LEFTSKILL & 7]))
+            if (bLeft && !(pSkillsTxt->nFlags[SKILLSFLAGINDEX_LEFTSKILL >> 3] & gdwBitMasks[SKILLSFLAGINDEX_LEFTSKILL & 7]))
                 continue;
-            if (pSkillsTxt->nFlags[SKILLSFLAGINDEX_PASSIVE >> 3] & gdwBitMasks_006CE268[SKILLSFLAGINDEX_PASSIVE & 7])
+            if (pSkillsTxt->nFlags[SKILLSFLAGINDEX_PASSIVE >> 3] & gdwBitMasks[SKILLSFLAGINDEX_PASSIVE & 7])
                 continue;
             if (SKILLS_GetFlags(pSkill) & 8)
                 continue;
@@ -639,7 +627,7 @@ void __fastcall SPELLSEL_BuildSkillRows(D2UnitStrc* pUnit, int nStartX, int bLef
             if (!bLeft && !bItem)
             {
                 nQuantity = SKILLS_GetQuantity(pSkill);
-                if (nQuantity > 0 && (pSkillsTxt->nFlags[4 + (SKILLSFLAGINDEX2_SCROLL >> 3)] & gdwBitMasks_006CE268[SKILLSFLAGINDEX2_SCROLL & 7]))
+                if (nQuantity > 0 && (pSkillsTxt->nFlags[4 + (SKILLSFLAGINDEX2_SCROLL >> 3)] & gdwBitMasks[SKILLSFLAGINDEX2_SCROLL & 7]))
                     bItem = 1;
             }
             if (nRow < 4)

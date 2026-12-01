@@ -957,7 +957,7 @@ void __cdecl STRTABLE_InitUnitSuffixes()
 // 0x00525920
 static D2TblHeaderStrc* STRTABLE_LoadTblFile(const char* szPath)
 {
-    D2TblHeaderStrc* pHeader = (D2TblHeaderStrc*)sub_00517079(ghD2DataMpq, szPath, 0, ".\\StrTable\\strtable.cpp", 0xC0);
+    D2TblHeaderStrc* pHeader = (D2TblHeaderStrc*)ARCHIVE_AllocateBufferAndReadFile(ghD2DataMpq, szPath, 0, ".\\StrTable\\strtable.cpp", 0xC0);
 
     unsigned short nCRC;
     CRC16_CalculateChecksum(&nCRC, (const unsigned char*)pHeader, pHeader->dwIndexStart, pHeader->dwFileSize);
@@ -1045,7 +1045,6 @@ D2LanguageInfoStrc gaLanguageInfo[13] = { // 0x007303D8
 
 Unicode gawszUnitSuffix[4][2] = { { { 'K' }, { 0 } }, { { 'M' }, { 0 } }, { { 'B' }, { 0 } }, { { 'T' }, { 0 } } }; // 0x00730510
 
-extern "C" const char gData_00730520[4] = { ' ', '-', 'n', 'o' }; // 0x00730520
-#pragma comment(linker, "/alternatename:_gszNotTranslated=_gData_00730520")
+extern "C" const char gszNotTranslated[4] = { ' ', '-', 'n', 'o' }; // 0x00730520
 
 extern "C" char gData_00730524[20] = "t xlated call ken w"; // 0x00730524

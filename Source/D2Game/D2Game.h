@@ -158,7 +158,7 @@ extern "C" const char szPlayerCppFile[]; // 0x006E0A1C
 extern "C" int gnAct2Quest5NpcIndices[]; // 0x0073B278
 extern "C" unsigned int gnA5Q2NpcActivateIndices[]; // 0x00734270
 extern "C" int __fastcall sub_0045C390_Roll(Seed*, int); // 0x0045C390
-extern "C" int __fastcall CUNIT_GetMonsterBaseId(Unit*); // 0x00463860
+int __fastcall CUNIT_GetMonsterBaseId(D2UnitStrc* pUnit); // 0x00463860
 int __fastcall CUNIT_ValidateMonsterId(int nMonsterId); // 0x00463900
 int __fastcall SKILLS_GetMonsterClassFromChain(int nMonsterId, int nNoInChain); // 0x0054DA60
 extern "C" int __fastcall SUNIT_IsDead(Unit*); // 0x005541B0
@@ -253,7 +253,7 @@ extern int gnAct3NpcIds[7]; // 0x007318F4
 extern int gnAct5NpcIds[7]; // 0x00731910
 extern unsigned char gnObjectGoreLevel; // 0x00731BBC
 extern unsigned char gnObjectPopulateDensity; // 0x00731BBD
-extern unsigned int gdwBitMasks_006CE268[]; // 0x006CE268
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
 extern void __fastcall DEBUG_Stub9(Game*,Unit*,Unit*,int,int,int,int,const char*,unsigned char); // 0x005347D0
 extern void __fastcall DEBUG_ReportAbsorb(Game*,Unit*,Unit*,int,const char*); // 0x005347E0
 extern void __fastcall EVENT_FreeEventQueue(D2GameStrc*); // 0x00541400

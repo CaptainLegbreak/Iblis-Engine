@@ -23,30 +23,9 @@
 struct D2PoolSystemStrc;
 struct D2DrlgStrc;
 
-struct D2DrlgTableRefStrc;
-
-struct D2ColorRecordStrc;
-
-struct D2DrlgTableRefStrc
-{
-    char unk0x00[0x28];
-    int nValue;
-    int nIndex;
-};
-
-
 void __fastcall DRLGACTIVATE_RoomExPropagateUnsetStatus(D2DrlgRoomStrc* pDrlgRoom, unsigned char nStatus); // 0x0061B5B0
 
 void __fastcall DRLGROOM_InitNearRooms(D2PoolSystemStrc* pMemPool, D2DrlgRoomStrc* pDrlgRoom); // 0x0066C370
-
-
-struct D2ColorRecordStrc
-{
-    char unk0x00[0x18];
-    unsigned char nRed;
-    unsigned char nGreen;
-    unsigned char nBlue;
-};
 
 
 static void DRLGACTIVATE_ForceRoomExStatusImpl(D2DrlgRoomStrc* pDrlgRoom, unsigned char nStatus); // 0x0061B210
@@ -242,33 +221,10 @@ static inline void DRLGACTIVATE_SetStatusIfUnreferenced(D2DrlgRoomStrc* pDrlgRoo
     }
 }
 
-static inline bool RoomExHasRefCount(D2DrlgRoomStrc* pDrlgRoom, int nMaxStatus)
-{
-    for (int i = 0; i <= nMaxStatus; i++)
-    {
-        if (pDrlgRoom->wRoomsInList[i])
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
 typedef void (__fastcall* ROOMEXSTATUSFN)(D2DrlgRoomStrc* pDrlgRoom);
-extern ROOMEXSTATUSFN gpfnRoomExSetStatus[]; // 0x00744384
-static inline int sub_F45_IsFirstAtLevel(D2DrlgRoomStrc* pDrlgRoom, int nLevel)
-{
-    for (int i = 0; i <= nLevel; ++i)
-    {
-        if (pDrlgRoom->wRoomsInList[i])
-            return 0;
-    }
-    return 1;
-}
 static inline void sub_F45_VisitChild(D2DrlgRoomStrc* pNear, int nLevel)
 {
-    if (pNear->fRoomStatus >= nLevel && sub_F45_IsFirstAtLevel(pNear, nLevel))
-        gpfnRoomExSetStatus[nLevel](pNear);
+    DRLGACTIVATE_SetStatusIfUnreferenced(pNear, nLevel);
     ++pNear->wRoomsInList[nLevel];
 }
 
@@ -298,13 +254,7 @@ static void DRLGACTIVATE_RoomSetAndPropagateStatus(D2DrlgRoomStrc* pDrlgRoom, un
 {
     DRLGACTIVATE_RoomExPropagateSetStatus(pDrlgRoom->ptDrlgLevel->pDrlg->pMempool, pDrlgRoom, nStatus + 1);
     const int nIndex = nStatus;
-    if (pDrlgRoom->fRoomStatus >= nIndex)
-    {
-        if (!RoomExHasRefCount(pDrlgRoom, nIndex))
-        {
-            gRoomExSetStatus[nIndex](pDrlgRoom);
-        }
-    }
+    DRLGACTIVATE_SetStatusIfUnreferenced(pDrlgRoom, nIndex);
     ++pDrlgRoom->wRoomsInList[nIndex];
 }
 
@@ -353,7 +303,6 @@ void __fastcall DRLGACTIVATE_RoomExStatusUnset_Untile(D2DrlgRoomStrc* pDrlgRoom)
     }
 }
 
-void __stdcall sub_M121_Emit_0061B360(D2DrlgRoomStrc* pDrlgRoom, int nStatus) { DRLGACTIVATE_SetStatusIfUnreferenced(pDrlgRoom, nStatus); }
 
 // 0x0061B5A0
 static inline void DRLGACTIVATE_CallRoomExUnsetStatus(D2DrlgRoomStrc* pDrlgRoom, unsigned char nStatus)
@@ -414,11 +363,9 @@ void __fastcall DRLGACTIVATE_UnsetClientIsInSight(D2DrlgStrc* pDrlg, int nLevelI
         pDrlgRoomHint = 0;
     }
     D2DrlgRoomStrc* pDrlgRoom = DRLG_GetRoomExFromCoordinates(nX, nY, pDrlg, pDrlgRoomHint, pLevel);
-    if (pDrlgRoom && pDrlgRoom->wRoomsInList[1])
+    if (pDrlgRoom)
     {
-        --pDrlgRoom->wRoomsInList[1];
-        DRLGACTIVATE_CallRoomExUnsetStatus(pDrlgRoom, 1);
-        DRLGACTIVATE_RoomExPropagateUnsetStatus(pDrlgRoom, 2);
+        DRLGACTIVATE_RoomUnsetAndPropagateStatus(pDrlgRoom, 1);
     }
 }
 
@@ -433,11 +380,9 @@ void __fastcall DRLGACTIVATE_ChangeClientRoom(D2DrlgRoomStrc* pPreviousRoom, D2D
     {
         DRLGACTIVATE_RoomSetAndPropagateStatus(pNewRoom, 0);
     }
-    if (pPreviousRoom && pPreviousRoom->wRoomsInList[0])
+    if (pPreviousRoom)
     {
-        --pPreviousRoom->wRoomsInList[0];
-        DRLGACTIVATE_CallRoomExUnsetStatus(pPreviousRoom, 0);
-        DRLGACTIVATE_RoomExPropagateUnsetStatus(pPreviousRoom, 1);
+        DRLGACTIVATE_RoomUnsetAndPropagateStatus(pPreviousRoom, 0);
     }
 }
 
@@ -488,7 +433,6 @@ void __fastcall DRLGACTIVATE_InitializeRoomExStatusLists(D2DrlgStrc* pDrlg)
     }
 }
 
-void __stdcall sub_M121_Emit_0061B610(D2DrlgRoomStrc* pDrlgRoom, unsigned char nStatus) { DRLGACTIVATE_RoomUnsetAndPropagateStatus(pDrlgRoom, nStatus); }
 
 // 0x0061B810
 static inline D2DrlgRoomStrc* DRLGACTIVATE_RoomExStatusList_GetFirst(D2DrlgStrc* pDrlg, unsigned char nStatus)
@@ -605,7 +549,11 @@ static inline int DRLGACTIVATE_CanUntileLevel(int nLevelId)
     {
         return 0;
     }
-    return nLevelId != LEVEL_ROCKYSUMMIT;
+    if (nLevelId == LEVEL_ROCKYSUMMIT)
+    {
+        return 0;
+    }
+    return 1;
 }
 
 // 0x0061BA30
@@ -620,7 +568,7 @@ int __fastcall DRLGACTIVATE_TestRoomCanUnTile(D2DrlgRoomStrc* ptRoom)
         return 0;
 
     int nLevelId = ptRoom->ptDrlgLevel->eLevelId;
-    if (DRLG_IsTownLevel(nLevelId) || nLevelId == LEVEL_ROCKYSUMMIT)
+    if (!DRLGACTIVATE_CanUntileLevel(nLevelId))
     {
         for (D2DrlgRoomStrc* pCurrentRoomEx = ptRoom->ptDrlgLevel->ptRoomFirst; pCurrentRoomEx; pCurrentRoomEx = pCurrentRoomEx->pDrlgRoomNext)
         {
@@ -664,34 +612,8 @@ void __fastcall DRLGACTIVATE_RoomExSetStatus_ClientOutOfSight(D2DrlgRoomStrc* pD
     }
 }
 
-int __stdcall sub_M121_Emit_0061BA10(int nLevelId) { return DRLGACTIVATE_CanUntileLevel(nLevelId); }
 
-// 0x0061BB50
-static inline void DRLGACTIVATE_ApplyTimeRate(D2DrlgTableRefStrc* pRecord)
-{
-    pRecord->nValue = gnTimeRates[pRecord->nIndex];
-}
-
-void __stdcall sub_M121_Emit_0061BB50(D2DrlgTableRefStrc* pRecord) { DRLGACTIVATE_ApplyTimeRate(pRecord); }
-
-// 0x0061BB60
-static void __stdcall DRLGACTIVATE_ApplyArreatSummitLightColor(D2ColorRecordStrc* pRecord, int nId)
-{
-    if (nId == 0x78)
-    {
-        pRecord->nRed = 0xF5;
-        pRecord->nGreen = 0xF0;
-        pRecord->nBlue = 0xFF;
-    }
-}
-
-// calling-convention shim (not game code)
-void __stdcall sub_K14_EmitSetColorForId(D2ColorRecordStrc* pRecord, int nId)
-{
-    DRLGACTIVATE_ApplyArreatSummitLightColor(pRecord, nId);
-}
-
-extern ROOMEXSTATUSFN gpfnRoomExSetStatus[4] = { (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExSetStatus_ClientInRoom, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExSetStatus_ClientInSight, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExSetStatus_ClientOutOfSight, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExSetStatus_Untile }; // 0x00744384
+extern ROOMEXSTATUSFN gRoomExSetStatus[4] = { (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExSetStatus_ClientInRoom, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExSetStatus_ClientInSight, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExSetStatus_ClientOutOfSight, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExSetStatus_Untile }; // 0x00744384
 
 extern ROOMEXSTATUSFN gRoomExUnsetStatus[4] = { (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExStatusUnset_ClientInRoom, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExStatusUnset_ClientInSight, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExStatusUnset_ClientOutOfSight, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExStatusUnset_Untile }; // 0x00744394
 #include "D2CommonApi.h"

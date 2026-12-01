@@ -8,6 +8,10 @@
 #include "../../Source/Include/D2DataTbls.h"
 #include "../../Source/Include/D2Drlg.h"
 #include "../../Source/Include/D2DrlgRooms.h"
+#include "../../Source/Include/D2GameStrc.h"
+#include "../../Source/Include/D2ItemsWorld.h"
+
+struct D2ClientStrc;
 
 namespace replay
 {
@@ -51,10 +55,51 @@ namespace replay
     X(SBigShl, 0x00423A80, void(__stdcall*)(void*, void*, unsigned int))                                      \
     X(SBigMod, 0x00424ED0, void(__stdcall*)(void*, void*, void*))                                             \
     X(SBigDiv, 0x00424E70, void(__stdcall*)(void*, void*, void*))                                             \
-    X(SBigFromBinary, 0x00423850, void(__stdcall*)(void*, const void*, unsigned int))
+    X(SBigFromBinary, 0x00423850, void(__stdcall*)(void*, const void*, unsigned int))                         \
+    X(FOG_GetSystemInfo, 0x00407360, int*(__cdecl*)())                                                       \
+    X(SERVER_Initialize, 0x0052B7A0, void(__stdcall*)(int, int))                                              \
+    X(GAME_InitGameDataTable, 0x0052C0A0, void(__stdcall*)(void*, void*))                                    \
+    X(GAME_Initialize, 0x00530690, int(__stdcall*)())                                                         \
+    X(GAME_SetInitSeed, 0x0052C320, void(__stdcall*)(int))                                                    \
+    X(SrvCreateNewEmptyGame, 0x00530930,                                                                      \
+      int(__stdcall*)(char*, const char*, const char*, unsigned int, unsigned char, unsigned char, unsigned char, \
+                      unsigned short*))                                                                       \
+    X(GAME_GetGameGUIDFromGameId, 0x0052C060, int(__fastcall*)(unsigned short))                               \
+    X(GAME_LockGame, 0x0052E860, D2GameStrc*(__fastcall*)(int))                                              \
+    X(SrvFreeGame, 0x0052C7F0, void(__fastcall*)(int, D2GameStrc*))                                               \
+    X(DUNGEON_GetTownLevelIdFromActNo, 0x0061AB70, int(__stdcall*)(unsigned char))                            \
+    X(DUNGEON_FindActSpawnLocationEx, 0x0061B060,                                                             \
+      D2ActiveRoomStrc*(__stdcall*)(D2DrlgActStrc*, int, int, int*, int*, int))                               \
+    X(D2GAME_SpawnMonster, 0x005B2F20,                                                                        \
+      D2UnitStrc*(__fastcall*)(D2GameStrc*, D2ActiveRoomStrc*, int, int, int, int, int, short))               \
+    X(ITEMS_DropTreasureClassById, 0x0055AFA0,                                                                \
+      void(__fastcall*)(D2GameStrc*, D2UnitStrc*, D2UnitStrc*, int, int, int, int, D2UnitStrc**, int*, int))   \
+    X(ClientAddToGame, 0x00539A30,                                                                            \
+      D2ClientStrc*(__fastcall*)(D2GameStrc*, int, unsigned char, const char*, const char*, int, unsigned char, int, int)) \
+    X(D2GAME_SAVE_GetUnitDataFromFile, 0x005345A0,                                                            \
+      int(__fastcall*)(D2GameStrc*, D2ClientStrc*, const char*, int, D2UnitStrc**, D2ActiveRoomStrc*, int, int)) \
+    X(PLRSAVE2_CreateSaveFile, 0x00569AD0,                                                                    \
+      int(__fastcall*)(D2GameStrc*, D2UnitStrc*, unsigned char*, unsigned int*, unsigned int, int, int))   \
+    X(CLIENTS_SpawnPlayer, 0x005394A0,                                                                        \
+      void(__fastcall*)(D2ClientStrc*, D2UnitStrc*, D2GameStrc*, D2ActiveRoomStrc*, int, int))                \
+    X(GAME_UpdateProgress, 0x0052D870, void(__fastcall*)(D2GameStrc*))                                        \
+    X(D2GAME_PACKETCALLBACK_Rcv0x01_Walk, 0x005497E0, int(__fastcall*)(D2GameStrc*, D2UnitStrc*, void*, int)) \
+    X(D2GAME_PACKETCALLBACK_Rcv0x03_Run, 0x005498D0, int(__fastcall*)(D2GameStrc*, D2UnitStrc*, void*, int))  \
+    X(D2GAME_PACKETCALLBACK_Rcv0x08_ShiftLeftSkillHold, 0x00549E80,                                           \
+      int(__fastcall*)(D2GameStrc*, D2UnitStrc*, void*, int))                                                   \
+    X(D2GAME_PACKETCALLBACK_Rcv0x06_LeftSkillOnUnit, 0x00549D80,                                              \
+      int(__fastcall*)(D2GameStrc*, D2UnitStrc*, void*, int))                                                 \
+    X(D2GAME_PACKETCALLBACK_Rcv0x0D_RightSkillOnUnit, 0x0054A040,                                             \
+      int(__fastcall*)(D2GameStrc*, D2UnitStrc*, void*, int))                                                 \
+    X(CLIENTS_SetPlayerUnitAlive, 0x00537970, void(__fastcall*)(D2ClientStrc*))                              \
+    X(PLRSAVE_ReadSaveData, 0x00534330,                                                                       \
+      int(__fastcall*)(D2GameStrc*, D2ClientStrc*, void*, unsigned int, D2UnitStrc**, D2ActiveRoomStrc*, int, int)) \
+    X(SUNIT_GetServerUnit, 0x00552F60, D2UnitStrc*(__fastcall*)(D2GameStrc*, int, int))                        \
+    X(STATLIST_UnitGetStatValue, 0x00625480, int(__stdcall*)(D2UnitStrc*, int, unsigned short))
 
 // The game's globals the cases read: their 1.14d addresses, for both runners.
-#define REPLAY_GLOBALS(X) X(sgtDataTables, 0x0096BC30, D2DataTablesStrc)
+#define REPLAY_GLOBALS(X) X(sgtDataTables, 0x0096BC30, D2DataTablesStrc) X(gtGameDataTable, 0x007A0690, char) \
+    X(gtGameList, 0x007A0630, char)
 
 template <class T> using Type = T;     // lets a function-pointer type be written before its name
 

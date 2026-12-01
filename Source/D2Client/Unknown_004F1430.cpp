@@ -43,11 +43,11 @@ enum D2C_SkillsTxtFlagIndices
     SKILLSFLAGINDEX_PROGRESSIVE = 2,
 };
 
-extern unsigned int gdwBitMasks[]; // 0x006CE268
-extern int gaMissileRingX[]; // 0x006DBFE8
-extern int gaMissileRingY[]; // 0x006DC0E8
-extern int gaMissileRing2X[]; // 0x006DC228
-extern int gaMissileRing2Y[]; // 0x006DC328
+extern const unsigned int gdwBitMasks[]; // 0x006CE268
+extern const int gaMissileRingX[]; // 0x006DBFE8
+extern const int gaMissileRingY[]; // 0x006DC0E8
+extern const int gaMissileRing2X[]; // 0x006DC228
+extern const int gaMissileRing2Y[]; // 0x006DC328
 
 inline D2SkillsTxt* SKILLS_GetSkillsTxtRecord(int nSkillId)
 {
@@ -532,42 +532,33 @@ int __fastcall SKILLS_CltMissileRing(D2UnitStrc* pUnit, int nSkillId, int nSkill
     return 1;
 }
 
-extern "C" const int gData_006DBFE8[64]; // 0x006DBFE8
-extern "C" const int gData_006DC0E8[64]; // 0x006DC0E8
-extern "C" const int gData_006DC228[64]; // 0x006DC228
-extern "C" const int gData_006DC328[64]; // 0x006DC328
-
-extern "C" const int gData_006DBFE8[64] = {
+extern const int gaMissileRingX[64] = {
     30, 29, 29, 28, 27, 26, 24, 23, 21, 19, 16, 14, 11, 8, 5, 2,
     0, -2, -5, -8, -11, -14, -16, -19, -21, -23, -24, -26, -27, -28, -29, -29,
     -30, -29, -29, -28, -27, -26, -24, -23, -21, -19, -16, -14, -11, -8, -5, -2,
     0, 2, 5, 8, 11, 14, 16, 19, 21, 23, 24, 26, 27, 28, 29, 29
 }; // 0x006DBFE8
-#pragma comment(linker, "/alternatename:?gaMissileRingX@@3PAHA=_gData_006DBFE8")
 
-extern "C" const int gData_006DC0E8[64] = {
+extern const int gaMissileRingY[64] = {
     0, 2, 5, 8, 11, 14, 16, 19, 21, 23, 24, 26, 27, 28, 29, 29,
     30, 29, 29, 28, 27, 26, 24, 23, 21, 19, 16, 14, 11, 8, 5, 2,
     0, -2, -5, -8, -11, -14, -16, -19, -21, -23, -24, -26, -27, -28, -29, -29,
     -30, -29, -29, -28, -27, -26, -24, -23, -21, -19, -16, -14, -11, -8, -5, -2
 }; // 0x006DC0E8
-#pragma comment(linker, "/alternatename:?gaMissileRingY@@3PAHA=_gData_006DC0E8")
 
-extern "C" const int gData_006DC228[64] = {
+extern const int gaMissileRing2X[64] = {
     30, 29, 29, 28, 27, 26, 24, 23, 21, 19, 16, 14, 11, 8, 5, 2,
     0, -2, -5, -8, -11, -14, -16, -19, -21, -23, -24, -26, -27, -28, -29, -29,
     -30, -29, -29, -28, -27, -26, -24, -23, -21, -19, -16, -14, -11, -8, -5, -2,
     0, 2, 5, 8, 11, 14, 16, 19, 21, 23, 24, 26, 27, 28, 29, 29
 }; // 0x006DC228
-#pragma comment(linker, "/alternatename:?gaMissileRing2X@@3PAHA=_gData_006DC228")
 
-extern "C" const int gData_006DC328[64] = {
+extern const int gaMissileRing2Y[64] = {
     0, 2, 5, 8, 11, 14, 16, 19, 21, 23, 24, 26, 27, 28, 29, 29,
     30, 29, 29, 28, 27, 26, 24, 23, 21, 19, 16, 14, 11, 8, 5, 2,
     0, -2, -5, -8, -11, -14, -16, -19, -21, -23, -24, -26, -27, -28, -29, -29,
     -30, -29, -29, -28, -27, -26, -24, -23, -21, -19, -16, -14, -11, -8, -5, -2
 }; // 0x006DC328
-#pragma comment(linker, "/alternatename:?gaMissileRing2Y@@3PAHA=_gData_006DC328")
 
 // 0x004F2DD0
 static void __stdcall SKILLS_CltCreateMissileRing2(D2UnitStrc* pUnit, int nMissile, int nX, int nY, int nSkillLevel, int nCount, unsigned int nInitSeed, int nSkillId)

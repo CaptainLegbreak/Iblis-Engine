@@ -193,7 +193,7 @@ void __fastcall GAME_SetResolution(int nResolution)
         break;
     }
     gnAutomapWidth = gnScreenWidth;
-    gnAutomapHeight_007A521C = gnScreenHeight - 40;
+    gnAutomapHeight = gnScreenHeight - 40;
     gnSavedScreenWidth = gnScreenWidth;
     sub_004F90A0(nResolution);
     PLAYER_SetPanelSlide(UI_GetPanelSlideMode());

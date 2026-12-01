@@ -53,7 +53,8 @@ docs/ARCHITECTURE.md records the design those milestones follow.
 | G3 Plays like 1.14d (M2) | Every M2 replay case identical against stock 1.14d, with the golden outputs, desync hashes and game recordings of docs/ARCHITECTURE.md (F1-F3) | `rng`, `bitbuf`, `startup` and `crt` pass (docs/REPLAY.md, docs/RUNTIME.md). The data tables need the player's `d2exp.mpq`; then `drlg` (written), `drops`, combat, a skill and `save`. The engine side of each needs G1 |
 
 The 64-bit audit (docs/ARCHITECTURE.md, F7) and the audit of hard-coded limits are read-only and run alongside the
-gates.
+gates. docs/PORT_PLATFORM.md plans M3 and M7 (64-bit, the platform layer, deterministic floating-point maths); design
+only until G1 and G3 hold.
 
 ## Engine milestones
 
