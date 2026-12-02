@@ -34,11 +34,15 @@ Storm and Battle.net networking) for SDL 3.
 | M1 | The relinked exe: the source linked as an ordinary Windows program, every reference resolved to one definition with its calling interface agreeing, and the globals the code reaches across fixed so they work on their own (Iblis Codex reconstructs all 14,927 functions; no stand-ins remain) | On a clean 1.14d install, with the exe in place of `Game.exe`: menus, a new character of each class, Act 1, save and reload, a TCP/IP game against stock 1.14d |
 | M2 | Replay test harness, as DevilutionX does with recorded demos: fixed-seed replays checked against stock 1.14d | Map generation, item drops, combat and saves give identical results in the engine and in stock 1.14d |
 | M3 | SDL 3 platform layer: video, audio, input, files and MPQ access, timing, threads, sockets; settings in a config file instead of the registry | Same game with no DirectX or Win32 calls; original `.d2s` characters load and save; M2's replays pass |
-| M4 | Settings layer: resolutions and widescreen, automatic gold pickup, controller support, realm-only content offline. Every addition is an option that defaults to stock | With every option at its default, M2's replays pass; each option has its own test and an entry in `docs/DIFFERENCES.md` |
+| M4 | Settings layer: native high resolutions (1920×1080, 2560×1440; docs/PORT_PLATFORM.md), automatic gold pickup, controller support, realm-only content offline. Every addition is an option that defaults to stock | With every option at its default, M2's replays pass; each option has its own test and an entry in `docs/DIFFERENCES.md` |
 | M5 | Mod loading, the OpenMW way: data folders stacked over the game's MPQs in a load order, Lua for logic (see the engine milestones) | A test mod loads, and with no mods M2's replays pass |
 | M6 | Crossroads, in place of Battle.net. A server list like Minecraft's: add a server by its address and it stays in your list, showing its name, status, ping and player count; join, edit or delete it. Joining a server opens its Battle.net-style lobby: chat, friends, and the list of game sessions to browse, create and join. Anyone can host a server, headless or from the game | Add, join and play on a server across Windows and Linux with no desyncs in a scripted session |
 | M7 | Linux, macOS, 64-bit and ARM builds | M2's replays pass on each; saves identical across platforms |
 | M8 | Releases | One download per platform with the engine alone. On first run it finds the player's own 1.14d MPQs, or says clearly which ones are missing. No Blizzard data is ever shipped |
+
+Since Dec 2 2026 the engine is based on [Iblis-64](https://github.com/CaptainLegbreak/Iblis-64), which holds the
+raw 64-bit port and the 32-bit 1:1 port; the engine pulls from it. M0 to M2 and the 64-bit part of M7 are done
+there (the relinked exe, the replays, x64 play and TCP/IP against stock 1.14d); the engine's work starts at M3.
 
 ## Ready to build on
 

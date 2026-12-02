@@ -134,9 +134,12 @@ D2DX's, which wraps it), not D2DDraw's. Nothing here changes what the game draws
   then linear down to the window. Pixels stay even and crisp, and only their edges soften. Whole factors
   (e.g. 640×480 at 2× in 1280×960) use nearest-neighbour only.
 - **Shape kept.** The default is 4:3 at its true shape with bars at the sides; nothing cropped, nothing stretched.
-- **A pixel-perfect widescreen view, off by default.** 960×540 doubles exactly to 1920×1080 (and triples to 2880×1620,
-  quadruples to 3840×2160). It shows a different slice of the world than 800×600, so it isn't 1:1 with stock and is
-  an option, never the default.
+- **Native high resolutions, off by default: 1920×1080 and 2560×1440** (the owner's choice, Dec 2 2026). The game
+  draws the larger frame itself, at 1:1, and shows more of the world than 800×600; it is not an upscale. The view
+  rectangle and the UI anchor to the screen's edges and centre; the control panel widens to the screen, its gaps
+  filled with panel art drawn from the player's own MPQs at run time (nothing from Blizzard committed); the client
+  keeps rooms loaded further out so the wider view never shows unloaded map. It shows a different slice of the world
+  than 800×600, so it isn't 1:1 with stock and is an option, never the default.
 - **The camera stays on whole pixels,** as 1.14d's does, so scrolling doesn't swim; the scale happens after.
 - **Gamma and contrast** (the game's own settings) applied once, at the end, in linear-safe maths so the darks
   don't crush.
