@@ -87,6 +87,7 @@ def body(objpath, sym):
 def source_of(objpath):
     """CMakeFiles/<target>.dir/Source/.../X.cpp.obj -> Source/.../X.cpp"""
     rel = objpath.split(".dir" + os.sep, 1)[1] if ".dir" + os.sep in objpath else objpath
+    rel = rel[len("x64" + os.sep + "tree" + os.sep):] if rel.startswith("x64" + os.sep + "tree" + os.sep) else rel
     return rel[:-4].replace(os.sep, "/")
 res = {}
 for sym, os_ in sorted(dups.items()):

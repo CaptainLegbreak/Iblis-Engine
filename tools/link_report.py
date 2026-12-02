@@ -30,7 +30,8 @@ show up here as interior, placeholder or type_disagreement.
 """
 import sys, os, re, json, struct, bisect, collections
 
-ENGINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ENGINE = os.path.join(REPO, "x64", "tree")   # the source the x64 build compiles (tools/x64_apply.py)
 CATEGORIES = ("import", "runtime_library", "type_disagreement", "different_identifier", "placeholder",
               "renamed_definition", "interior", "unsourced_data", "no_address", "duplicate_data", "local_copy")
 PLACEHOLDER = re.compile(r"^(?:gData_|sub_|dword_|byte_|word_|unk_|off_|stru_)|(?:^|_)[0-9A-F]{8}(?:_|$)")
@@ -121,6 +122,7 @@ def object_paths(build):
             p = os.path.join(dp, f)
             objs.append(p)
             rel = p.split(".dir" + os.sep, 1)[-1][:-4].replace(os.sep, "/")
+            rel = rel[len("x64/tree/"):] if rel.startswith("x64/tree/") else rel
             mod = os.path.basename(p.split(".dir" + os.sep, 1)[0])
             found[(mod, f)] = rel
     return found, objs

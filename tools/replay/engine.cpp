@@ -1,9 +1,5 @@
 // The engine runner: binds the replay functions to the engine's own definitions. See docs/REPLAY.md.
 #include "entry_points.h"
-#include "crt_points.h"
-
-// The engine runtime's addresses of the functions in crt_list.h, in its order (engine_crt.c).
-extern "C" void* const gReplayEngineCrt[];
 
 void __fastcall SEED_InitLowSeed(D2SeedStrc* pSeed, unsigned int nLowSeed);
 unsigned __int64 __fastcall SEED_RollRandomNumber(D2SeedStrc* pSeed);
@@ -104,10 +100,6 @@ bool replay::Bind(Functions* f, int, char**)
 #define REPLAY_GLOBAL_BIND(name, va, type) f->name = (type*)&::name;
     REPLAY_GLOBALS(REPLAY_GLOBAL_BIND)
 #undef REPLAY_GLOBAL_BIND
-    int i = 0;
-#define REPLAY_CRT_BIND(field, va, sym) gCrt.field = gReplayEngineCrt[i++];
-    REPLAY_CRT(REPLAY_CRT_BIND)
-#undef REPLAY_CRT_BIND
     return true;
 }
 

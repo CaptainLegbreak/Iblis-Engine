@@ -1,17 +1,15 @@
-// The replay cases, shared by both runners: each calls the game's functions through replay::Functions and
+// The replay cases (Iblis-Engine tools/replay/cases.cpp, without its crt and eax cases, which measure the 32-bit
+// 2005 runtime and x86 registers), run by the x64 engine runner. Shared with the 32-bit runners: each calls the game's functions through replay::Functions and
 // prints what they computed, one fact per line.
 #include "entry_points.h"
-#include "crt_points.h"
-#include "../../Source/Include/D2LevelTxt.h"
-#include "../../Source/Include/D2UnitData.h"
+#include "D2LevelTxt.h"
+#include "D2UnitData.h"
 
 #include <stdio.h>
 #include <string.h>
 #include <string>
 #include <vector>
 
-replay::Crt replay::gCrt;
-void CaseCrt();                                  // crt_case.cpp
 
 namespace
 {
@@ -805,72 +803,6 @@ void CaseDrlg(const replay::Functions& f)
             }
 }
 
-// The value a void function leaves in eax, read the way the game's callers read it (docs/FROM-CODEX-LANE12.md):
-// the function called through an int-returning pointer type of the same convention and arguments.
-template <class R, class... A> unsigned int Eax(void(__stdcall* pfn)(A...), A... args)
-{
-    return (unsigned int)((R(__stdcall*)(A...))pfn)(args...);
-}
-
-// Level 1: Storm's big-number calls that Bnclient, Warden and the game return to their own callers as values
-// (SBigAdd, SBigSub, SBigShl, SBigMod, SBigDiv, SBigFromBinary, SBigDel): what eax holds after each, on numbers
-// of every size, with each result's value so a wrong computation shows too.
-void CaseEax(const replay::Functions& f)
-{
-    static const unsigned int kValues[] = {0, 1, 2, 3, 7, 255, 256, 65535, 65536, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF};
-    const int n = sizeof(kValues) / sizeof(kValues[0]);
-    for (int i = 0; i < n; ++i)
-        for (int j = 0; j < n; ++j)
-        {
-            void *a = 0, *b = 0, *r = 0;
-            f.SBigNew(&a);
-            f.SBigNew(&b);
-            f.SBigNew(&r);
-            f.SBigFromUnsigned(a, kValues[i]);
-            f.SBigFromUnsigned(b, kValues[j]);
-            unsigned int v = 0;
-            const unsigned int eAdd = Eax<int>(f.SBigAdd, r, a, b);
-            f.SBigToUnsigned(r, &v);
-            printf("eax add %08X %08X -> %08X eax %08X\n", kValues[i], kValues[j], v, eAdd);
-            if (kValues[i] >= kValues[j])
-            {
-                const unsigned int eSub = Eax<int>(f.SBigSub, r, a, b);
-                f.SBigToUnsigned(r, &v);
-                printf("eax sub %08X %08X -> %08X eax %08X\n", kValues[i], kValues[j], v, eSub);
-            }
-            const unsigned int eShl = Eax<int>(f.SBigShl, r, a, kValues[j] & 63);
-            f.SBigToUnsigned(r, &v);
-            printf("eax shl %08X %u -> %08X eax %08X\n", kValues[i], kValues[j] & 63, v, eShl);
-            if (kValues[j])
-            {
-                const unsigned int eMod = Eax<int>(f.SBigMod, r, a, b);
-                f.SBigToUnsigned(r, &v);
-                printf("eax mod %08X %08X -> %08X eax %08X\n", kValues[i], kValues[j], v, eMod);
-                const unsigned int eDiv = Eax<int>(f.SBigDiv, r, a, b);
-                f.SBigToUnsigned(r, &v);
-                printf("eax div %08X %08X -> %08X eax %08X\n", kValues[i], kValues[j], v, eDiv);
-            }
-            printf("eax del %08X %08X %08X\n", Eax<int>(f.SBigDel, a), Eax<int>(f.SBigDel, b), Eax<int>(f.SBigDel, r));
-        }
-    static const unsigned char kBytes[64] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF, 0xFF, 0x00, 0x80, 0x7F};
-    for (unsigned int nSize = 0; nSize <= 64; nSize += (nSize < 12 ? 1 : 13))
-    {
-        void* p = 0;
-        f.SBigNew(&p);
-        const unsigned int e = Eax<int>(f.SBigFromBinary, p, (const void*)kBytes, nSize);
-        unsigned int v = 0;
-        f.SBigToUnsigned(p, &v);
-        printf("eax frombinary %u -> %08X eax %08X\n", nSize, v, e);
-        f.SBigDel(p);
-    }
-}
-
-// Level 1: the C runtime functions the game calls (crt_case.cpp, docs/RUNTIME.md), with the game's runtime started.
-void CaseRuntime(const replay::Functions&)
-{
-    CaseCrt();
-}
-
 struct Case
 {
     const char* szName;
@@ -879,7 +811,7 @@ struct Case
 };
 
 const Case kCases[] = {{"rng", CaseRng, 0}, {"bitbuf", CaseBitBuffer, 0}, {"startup", CaseStartup, 1},
-                       {"sfile", CaseSFile, 1}, {"crt", CaseRuntime, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"sysinfo", CaseSysInfo, 1}, {"drops", CaseDrops, 1}, {"save", CaseSave, 1}, {"movement", CaseMovement, 1}, {"combat", CaseCombat, 1}, {"video", CaseVideo, 1}, {"skills", CaseSkills, 1}, {"roundtrip", CaseRoundTrip, 1}, {"eax", CaseEax, 1}};
+                       {"sfile", CaseSFile, 1}, {"tables", CaseTables, 1}, {"drlg", CaseDrlg, 1}, {"sysinfo", CaseSysInfo, 1}, {"drops", CaseDrops, 1}, {"save", CaseSave, 1}, {"movement", CaseMovement, 1}, {"combat", CaseCombat, 1}, {"video", CaseVideo, 1}, {"skills", CaseSkills, 1}, {"roundtrip", CaseRoundTrip, 1}};
 
 replay::Functions gFunctions;
 const Case* gpCase;

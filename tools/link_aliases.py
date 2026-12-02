@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes Source/Main/link_aliases.cpp: links each reference that names its target differently from the target's
+"""Writes x64/link/link_aliases.cpp (Iblis-64: the x64 names; see docs/X64_LINK.md): links each reference that names its target differently from the target's
 definition to that definition, the way Iblis Codex's linker binds it by address.
 
     python tools/link_aliases.py BUILD_DIR LINK_LOG CODEX_DIR [--report OUT.json]
@@ -29,12 +29,18 @@ import sys, os, re, json, collections, shutil, subprocess
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import link_report as LR
 import abi
+import abi64
+import x64names
 
-ENGINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ENGINE, "Source", "Main", "link_aliases.cpp")
-RETARGET = os.path.join(ENGINE, "cmake", "link_retarget.txt")     # read by tools/comdat_any.py
-LAYOUT = os.path.join(ENGINE, "cmake", "link_layout.txt")         # read by tools/comdat_any.py
-BSS = os.path.join(ENGINE, "cmake", "link_bss.txt")               # read by tools/comdat_any.py
+# x86 name (Codex's map) -> the x64 build's name for it; set in main()
+T = lambda n: n
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ENGINE = os.path.join(REPO, "x64", "tree")   # the source the x64 build compiles (tools/x64_apply.py)
+OUT = os.path.join(REPO, "x64", "link", "link_aliases.cpp")
+RETARGET = os.path.join(REPO, "x64", "link", "link_retarget.txt")     # read by tools/comdat_any.py
+LAYOUT = os.path.join(REPO, "x64", "link", "link_layout.txt")         # read by tools/comdat_any.py
+BSS = os.path.join(REPO, "x64", "link", "link_bss.txt")               # read by tools/comdat_any.py
 ALIASED = ("type_disagreement", "different_identifier", "placeholder")
 
 
@@ -73,7 +79,7 @@ def map_names(path, every=False):
     for line in open(path, errors="replace"):
         m = MAPLINE.match(line)
         if m and int(m.group(2), 16) and (every or (line.lstrip().startswith(("0002:", "0003:")) and not m.group(3))):
-            out[int(m.group(2), 16)].append(m.group(1))
+            out[int(m.group(2), 16)].append(T(m.group(1)))
     return out
 
 
@@ -95,7 +101,7 @@ def contributions(path):
     return sorted(out)
 
 
-BSS_IMAGE = "_iblis_bss_image"
+BSS_IMAGE = "iblis_bss_image"   # x64: a C name has no leading underscore
 
 
 def bss_image(path):
@@ -118,7 +124,7 @@ def bss_image(path):
         m = MAPLINE.match(line)
         if not m or not line.lstrip().startswith("0003:") or m.group(3):
             continue
-        name, va, obj = m.group(1), int(m.group(2), 16), m.group(4)
+        name, va, obj = T(m.group(1)), int(m.group(2), 16), m.group(4)
         if not (lo <= va < hi) or not re.match(r"^(o\d+|data_\w+)\.obj$", obj) or name.startswith("_d2va_"):
             continue
         j = bisect.bisect_right(starts, va) - 1
@@ -147,14 +153,14 @@ def library_names(path):
         if not lib or name.startswith(("_sub_", "@sub_")) or LR.PLACEHOLDER.search(name.lstrip("_@?")):
             continue
         if func and not name.startswith("?"):
-            funcs.setdefault(va, []).append(name)
+            funcs.setdefault(va, []).append(T(name))
         elif not func:
             # data: a string literal's or a vftable's own symbol (named by its content, so any object holding the
             # same literal defines it) before a library-internal name
             # (a vftable first: identical bytes are folded, and a vftable's can read as a short literal)
             rank = 0 if name.startswith("??_7") else 1 if name.startswith("??_C@") else 2
             if va not in data or rank < data[va][0]:
-                data[va] = (rank, name)
+                data[va] = (rank, T(name))
     for va, names in funcs.items():
         out[va] = names                          # a thunk's import name next to Codex's own C name for it
     for va, (_, name) in data.items():
@@ -168,6 +174,17 @@ def main():
     items, defined_ids = LR.analyse(build, log, codex)
     mapfile = sys.argv[sys.argv.index("--map") + 1] if "--map" in sys.argv else \
         os.path.join(codex, "out", "link", "linked.map")
+    # the x64 build's own names for Codex's x86 ones (tools/x64names.py)
+    global T
+    universe = set()
+    for dp, _, fs in os.walk(os.path.join(build, "CMakeFiles")):
+        objs = [os.path.join(dp, f) for f in fs if f.endswith(".obj")]
+        if objs:
+            out = subprocess.run(["llvm-nm"] + objs, capture_output=True, text=True, errors="replace").stdout
+            universe.update(w.split()[-1] for w in out.splitlines() if w.strip() and not w.endswith(":"))
+    T = x64names.Names(universe)
+    if mapfile and os.path.exists(mapfile):
+        T.prepare([m.group(1) for m in (MAPLINE.match(l) for l in open(mapfile, errors="replace")) if m])
     libnames = library_names(mapfile)
     runtime = {}                                 # reference -> the library routine at its address
     referrers = collections.defaultdict(set)     # symbol -> the functions the link says refer to it
@@ -178,7 +195,11 @@ def main():
             referrers[m.group(1) or m.group(2)].add(m.group(3) or m.group(4))
     unreachable = []
     contrib = contributions(mapfile)
-    image = bss_image(mapfile)
+    # x64: no 1.14d .bss image. Its globals sit at their 1.14d offsets, and on x64 a global that holds a pointer is
+    # larger than its 1.14d slot (docs/X64_LINK.md): each global keeps its own definition instead.
+    image = None
+    import coffsym
+    sizes64 = coffsym.all_sizes(build)
     cstarts = [c[0] for c in contrib]
     names_at = map_names(mapfile)
     all_names_at = map_names(mapfile, every=True)
@@ -188,12 +209,13 @@ def main():
         for line in open(mapfile, errors="replace"):
             m = re.match(r"^\s*0000:00000000\s+(\S+)\s+00000000\s+<absolute>", line)
             if m:
-                map_absent.add(m.group(1))
+                map_absent.add(T(m.group(1)))
     for a, ns in all_names_at.items():
         for n in ns:
             map_addr.setdefault(n, a)
     engine_defined = set().union(*defined_ids.values()) if defined_ids else set()
     import bisect
+    refused = []
     storage = {}                                 # block start -> size, for the blocks a reference needs
     retarget = {}                                # reference -> (target symbol, offset)
     want = collections.defaultdict(set)          # reference symbol -> definition symbols it means
@@ -226,6 +248,14 @@ def main():
             # file's name for the same global), the reference binds to it, as in Codex's link
             have = sorted({n for n in names_at.get(va, ()) if n in engine_defined and n != it["symbol"]})
             if len(have) == 1:
+                rl = LR.SOURCE.lines.get(it["unit"], {}).get(it["identifier"]) or \
+                    LR.SOURCE.lines.get(it["unit"], {}).get(LR.bare(it["identifier"]))
+                bad = abi64.compatible(abi64.sig_of(it["symbol"], rl), abi64.sig_of(have[0], None))
+                if bad.startswith("data:"):
+                    refused.append(dict(reference=it["symbol"], definition=have[0], address=it.get("address"),
+                                        unit=it["unit"], reason=bad, category=it["category"]))
+                    why["abi: data"] += 1
+                    continue
                 retarget[it["symbol"]] = (have[0], 0)
                 why["same_address_in_map"] += 1
                 continue
@@ -245,19 +275,30 @@ def main():
                 c0, size, kind = contrib[j]
                 owner = sorted({n for n in names_at.get(c0, ()) if n in engine_defined})
                 if va > c0 and len(owner) == 1:
+                    if not (abi64.same_layout(owner[0]) and va - c0 < sizes64.get(owner[0], 0)):
+                        # x64: the global's x64 layout isn't 1.14d's (a pointer in it): the offset means another field
+                        why["x64: inside a global of another size"] += 1
+                        continue
                     retarget[it["symbol"]] = (owner[0], va - c0)        # inside a global the engine defines
                     why["inside_a_global"] += 1
                     continue
                 if kind == "bss" and not owner:
                     # a zero-initialised global no source defines: the engine defines it, its 1.14d size
                     storage[c0] = size
-                    retarget[it["symbol"]] = ("_iblis_bss_%08X" % c0, va - c0)
+                    retarget[it["symbol"]] = ("iblis_bss_%08X" % c0, va - c0)
                     continue
         if it["category"] == "interior" and "+0x" in (it.get("definition") or ""):
             dname, k = it["definition"].rsplit("+", 1)
             syms = defined_ids.get(dname) or defined_ids.get(LR.bare(dname)) or set()
             if len(syms) == 1:
-                retarget[it["symbol"]] = (next(iter(syms)), int(k, 16))   # a place inside a global the source defines
+                owner = next(iter(syms))
+                va0 = map_addr.get(owner)
+                j = bisect.bisect_right(cstarts, va0) - 1 if va0 is not None else -1
+                size86 = contrib[j][1] if j >= 0 and contrib[j][0] == va0 else None
+                if not (abi64.same_layout(owner) and int(k, 16) < sizes64.get(owner, 0)):
+                    why["x64: inside a global of another size"] += 1
+                    continue
+                retarget[it["symbol"]] = (owner, int(k, 16))   # a place inside a global the source defines
                 continue
         if it["category"] not in ALIASED + ("import",) and va is not None:
             # the definition at the address under a name Codex's map gives it, which the engine defines (a
@@ -296,15 +337,25 @@ def main():
     for dp, _, fs in os.walk(os.path.join(build, "CMakeFiles")):
         for f in fs:
             if f.endswith(".obj") and ".dir" + os.sep in os.path.join(dp, f):
-                objects[os.path.join(dp, f).split(".dir" + os.sep, 1)[1][:-4].replace(os.sep, "/")] = os.path.join(dp, f)
+                rel = os.path.join(dp, f).split(".dir" + os.sep, 1)[1][:-4].replace(os.sep, "/")
+                objects[rel[len("x64/tree/"):] if rel.startswith("x64/tree/") else rel] = os.path.join(dp, f)
     called = {}                                   # source path -> symbols its code refers to
 
+    used = {}                                     # source path -> symbols its code refers to at all
+
     def from_code(sym):
-        """Whether any file that asks for sym does so from code (a call, or its address taken in code)."""
+        """Whether any file that asks for sym goes through its own declaration of it: for a function, a call or a
+        jump (x64: an address taken is called through its pointer's type, tools/abi64.py); for data, any use in
+        code."""
+        data = sym.startswith("?") and re.match(r"^\?[A-Za-z_0-9]+(?:@[A-Za-z_0-9]+)*@@[23]", sym) or \
+            (not sym.startswith("?") and abi64.sig_of(sym, LR.SOURCE.lines.get(next(iter(units_of[sym])), {}).get(
+                LR.ident(sym) or sym)).kind == "data")
         for unit in units_of[sym]:
-            if unit not in called:
-                called[unit] = abi.code_references(objects[unit]) if unit in objects else None
-            if called[unit] is None or sym in called[unit]:
+            table = used if data else called
+            if unit not in table:
+                table[unit] = (abi.code_references if data else abi64.called_references)(objects[unit]) \
+                    if unit in objects else None
+            if table[unit] is None or sym in table[unit]:
                 return True
         return False
     defined_in = {}                               # symbol -> the object that defines it (filled on first use)
@@ -319,7 +370,7 @@ def main():
                     defined_in.setdefault(s, path)
             defined_in.setdefault("", None)
         return defined_in.get(sym)
-    aliases = {}; refused = []; why_address_only = [0]
+    aliases = {}; why_address_only = [0]
     for ref, defs in sorted(want.items()):
         if len(defs) != 1:
             why["bound_differently_by_file"] += 1
@@ -334,29 +385,22 @@ def main():
             aliases[ref] = dsym                   # address only (a table entry): the table's type makes the call
             why_address_only[0] += 1
             continue
-        rsig, dsig = abi.sig_of(ref, rline), abi.sig_of(dsym, dline)
-        bad = abi.compatible(rsig, dsig)
-        if bad.startswith(("definition reads", "register arguments")):
-            # a register the declaration passes no value in: fine if the definition's own code never reads it
-            dobj = defining_object(dsym)
-            bad = abi.compatible(rsig, dsig, dead=lambda r: abi.reg_dead_on_entry(dobj, dsym, r))
-            if not bad:
-                why["abi: register argument never read"] += 1
+        # x64: one calling convention; the check is on registers, widths and the return (tools/abi64.py)
+        rsig, dsig = abi64.sig_of(ref, rline), abi64.sig_of(dsym, dline)
+        bad = abi64.compatible(rsig, dsig)
         if bad:
             refused.append(dict(reference=ref, definition=dsym, address=it.get("address"), unit=it["unit"],
                                 reason=bad, category=it["category"]))
-            why["abi: " + bad.split(" ")[0] + (" " + bad.split(" ")[1] if bad.startswith(("argument", "parameter", "calling", "return")) else "")] += 1
+            why["abi: " + bad.split(":")[0].split(" (")[0]] += 1
             continue
         aliases[ref] = dsym
     for ref, (lname, it) in sorted(runtime.items()):
         rline = LR.SOURCE.lines.get(it["unit"], {}).get(it["identifier"]) or \
             LR.SOURCE.lines.get(it["unit"], {}).get(LR.bare(it["identifier"]))
-        rsig = abi.sig_of(ref, rline)
-        dsig = abi.sig_of(lname, rline)
-        bad = abi.compatible(rsig, dsig)
-        if bad.startswith("argument bytes unknown") and "@" not in lname and rsig is not None and \
-                getattr(rsig, "conv", None) == "__cdecl":
-            bad = ""                              # a cdecl C routine: the caller pops what it pushed
+        # a C runtime routine or an import, declared by the source: its own declaration is the only one there is
+        rsig = abi64.sig_of(ref, rline)
+        dsig = abi64.sig_of(lname, rline)
+        bad = abi64.compatible(rsig, dsig)
         if bad:
             refused.append(dict(reference=ref, definition=lname, address=it.get("address"), unit=it["unit"],
                                 reason=bad, category="runtime"))
@@ -411,17 +455,15 @@ def main():
         if k == 0:
             aliases[ref] = tgt; del retarget[ref]
     if storage:
-        why["bss_block"] = sum(1 for r in list(aliases.values()) + [t for t, _ in retarget.values()] if r.startswith("_iblis_bss_"))
+        why["bss_block"] = sum(1 for r in list(aliases.values()) + [t for t, _ in retarget.values()] if r.startswith("iblis_bss_"))
     why["retarget"] = len(retarget)
     if unreachable:
         why["emit_sink_trap"] = len(set(unreachable))
     lines = ["// Generated by tools/link_aliases.py; do not edit. Engine-only.",
              "//",
              "// Binds references the game source names differently from their definitions to the definition at the",
-             "// address the reference's declaration names, as Iblis Codex's linker does, where the two agree on",
-             "// calling convention, argument bytes and return register (tools/abi.py). Each one is a fix that belongs",
-             "// in Codex's source (one name, one declaration); it drops out of this file when that fix arrives with a",
-             "// sync.",
+             "// address the reference's declaration names, as Iblis Codex's linker does, where the call keeps x64's",
+             "// registers, widths and return right (tools/abi64.py). Names are the x64 build's (tools/x64names.py).",
              "//",
              "// %d aliases. Not aliased, by reason: %s" % (len(aliases), ", ".join("%s %d" % kv for kv in sorted(why.items()))),
              ""]
@@ -438,7 +480,7 @@ def main():
         lines.append("")
         for r in aliases:
             if aliases[r] in lit_name:
-                aliases[r] = "_" + lit_name[aliases[r]]
+                aliases[r] = lit_name[aliases[r]]
     reals = sorted({aliases[r] for r in aliases if re.match(r"^__real@[0-9a-f]{8}$", aliases[r])})
     if reals:
         lines += ["// Float constants of the source a global is (the compiler's __real@<bits> symbols)."]
@@ -446,7 +488,7 @@ def main():
         lines.append("")
         for r in aliases:
             if aliases[r] in reals:
-                aliases[r] = "_iblis_" + aliases[r][2:].replace("@", "_")
+                aliases[r] = "iblis_" + aliases[r][2:].replace("@", "_")
     if image:
         lines += ["// 1.14d's zero-initialised game data as one block, every global at its 1.14d offset (cmake/link_bss.txt:",
                   "// tools/comdat_any.py points every object's definition and reference of each into it), so code that",
@@ -464,7 +506,7 @@ def main():
                   "#include <intrin.h>",
                   'extern "C" __declspec(noreturn) void __cdecl iblis_unreachable_emit() { __fastfail(7); }']
         for ref in sorted(set(unreachable)):
-            lines.append('#pragma comment(linker, "/alternatename:%s=_iblis_unreachable_emit")' % ref)
+            lines.append('#pragma comment(linker, "/alternatename:%s=iblis_unreachable_emit")' % ref)
         lines.append("")
     for ref in sorted(aliases):
         lines.append('#pragma comment(linker, "/alternatename:%s=%s")' % (ref, aliases[ref]))

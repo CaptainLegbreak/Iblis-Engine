@@ -90,6 +90,18 @@ def mark(path, wanted):
 IMAGE_SCN_LNK_REMOVE = 0x800
 
 
+def machine_of(data):
+    """The COFF machine of an object, plain or /bigobj (0x14C x86, 0x8664 x64)."""
+    if data[:4] == b"\0\0\xff\xff" and data[12:28] == BIGOBJ_CLASSID:
+        return struct.unpack_from("<H", data, 6)[0]
+    return struct.unpack_from("<H", data, 0)[0]
+
+
+def reloc_size(data, ro):
+    """How many bytes the relocation record at ro patches: 8 for AMD64 ADDR64, else 4."""
+    return 8 if machine_of(data) == 0x8664 and struct.unpack_from("<H", data, ro + 8)[0] == 0x01 else 4
+
+
 def section_headers(data):
     """Offset of the section table and the section count."""
     if data[:4] == b"\x00\x00\xff\xff" and data[12:28] == BIGOBJ_CLASSID:
@@ -236,6 +248,7 @@ def retarget(path, wanted):
     newstr = bytearray()
     placed = {}
 
+    machine = machine_of(data)
     def name(off):
         raw = data[off:off + 8]
         if raw[:4] == b"\0\0\0\0":
@@ -254,6 +267,8 @@ def retarget(path, wanted):
         nm = name(off)
         if storage == 2 and sec == 0 and value == 0 and nm in wanted:
             tgt, k = wanted[nm]
+            if machine == 0x8664 and tgt.startswith("_iblis_"):
+                tgt = tgt[1:]                      # x64 C names have no leading underscore
             b = tgt.encode("latin-1")
             if len(b) <= 8:
                 data[off:off + 8] = b.ljust(8, b"\0")
@@ -279,8 +294,11 @@ def retarget(path, wanted):
             k = offset_of.get(struct.unpack_from("<I", data, ro + 4)[0])
             if k:
                 typ = struct.unpack_from("<H", data, ro + 8)[0]
-                if typ in (0x06, 0x07, 0x14):             # DIR32, DIR32NB, REL32: a 32-bit addend in place
-                    at = raw + struct.unpack_from("<I", data, ro)[0]
+                at = raw + struct.unpack_from("<I", data, ro)[0]
+                if machine == 0x8664 and typ == 0x01:     # AMD64 ADDR64: a 64-bit addend in place
+                    struct.pack_into("<q", data, at, struct.unpack_from("<q", data, at)[0] + k)
+                elif (machine == 0x8664 and 0x02 <= typ <= 0x09) or (machine != 0x8664 and typ in (0x06, 0x07, 0x14)):
+                    # AMD64 ADDR32, ADDR32NB, REL32 and REL32_1..5; x86 DIR32, DIR32NB, REL32: a 32-bit addend
                     struct.pack_into("<i", data, at, struct.unpack_from("<i", data, at)[0] + k)
     data[strtab + strsize:strtab + strsize] = newstr
     struct.pack_into("<I", data, strtab, strsize + len(newstr))
@@ -340,8 +358,11 @@ def layout(path, va_of, next_of):
         size, ptr = struct.unpack_from("<II", data, hdr + 16)
         relptr, nrel = struct.unpack_from("<I", data, hdr + 24)[0], struct.unpack_from("<H", data, hdr + 32)[0]
         slot = next_of.get(va, 0) - va
-        if 0 < slot < size:
-            reach = max([struct.unpack_from("<I", data, relptr + r * 10)[0] + 4 for r in range(nrel)] or [0])
+        if 0 < slot < size and machine_of(data) != 0x8664:
+            # (x64: never cut. A global that holds a pointer is longer than its 1.14d slot, and its zero tail is
+            # still its own)
+            reach = max([struct.unpack_from("<I", data, relptr + r * 10)[0] + reloc_size(data, relptr + r * 10)
+                         for r in range(nrel)] or [0])
             if reach <= slot and not any(data[ptr + slot:ptr + size]):
                 size = slot                        # the tail is zeros and nothing points into it: 1.14d's slot
         elif slot > size and slot - size < 0x10000:
@@ -437,10 +458,12 @@ def main():
     for o in objs:
         src = o.replace(os.sep, "/")
         src = src.split(".dir/", 1)[1][:-4] if ".dir/" in src else src
+        src = src[len("x64/tree/"):] if src.startswith("x64/tree/") else src   # the x64 build compiles x64/tree
         if src in drops:
             drop(o, drops[src])
         if src in exports:
-            export(o, exports[src])
+            # a copy dropped for the definition Codex places isn't exported too (static_export.py can ask for both)
+            export(o, exports[src] - drops.get(src, set()))
         if src in locals_:
             localize(o, locals_[src])
         own = bss_src.get(src, {})

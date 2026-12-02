@@ -612,7 +612,7 @@ _gData_0077BD84 0x2FD84
 ?gdwMcpGameHash@@3HA 0x4CF88
 ?gwMcpRequestId@@3GA 0x4CF8C
 ?gnMcpGameToken@@3HA 0x4CFB0
-?gpMcpConnection@@3PAXA 0x4CFB4
+?gpMcpConnection@@3PAUD2ThreadRecord006BC5A0Strc@@A 0x4CFB4
 ?gtThreadRecord@@3UD2LaunchThreadRecordStrc@@A 0x4CFB8
 ?gbMcpPacket0BReceived@@3HA 0x4D100
 ?gnMcpCreateQueuePosition@@3HA 0x4D104
@@ -1417,7 +1417,6 @@ _gnGlobal_007C89E4 0x7C9E4
 ?gpPixels_007C9154@@3PAEA 0x7D154
 ?gpScreenBuffer_007C9154@@3PAEA 0x7D154
 ?gpSurfaceBits@@3PAEA 0x7D154
-?gpSurfaceBits@@3PAXA 0x7D154
 ?gpSurfaceBits_007C9154@@3PAEA 0x7D154
 ?gszWindowClassName@@3PBDB 0x7D158
 ?gtWindowRect@@3UtagRECT@@A 0x7D160
@@ -1561,7 +1560,6 @@ _gnGlobal_007C89E4 0x7C9E4
 ?gnSelectedCelFileFrame@@3HA 0x132858
 ?gbCompItemsInit@@3HA 0x13285C
 ?gszSmackFileName@@3PADA 0x132860
-?gnSmackVersion@@3DA 0x132964
 ?gnSmackVersion@@3EA 0x132964
 ?gbSmackKeepFile@@3HA 0x132968
 ?sghPentagram@@3PAUD2CelFileStrc@@A 0x13296C
@@ -2406,7 +2404,6 @@ Source/D2Common/INVENTORY/Inventory.cpp ?gnComponentArrayRecordCount@@3HA 0x2214
 Source/D2DDraw/Src/ddCore.cpp ?gbPaletteDirty@@3HA 0x135298
 Source/D2DDraw/Src/ddCore.cpp ?gnScreenHeight2@@3HA 0x135254
 Source/D2DDraw/Src/ddCore.cpp ?gnScreenWidth2@@3HA 0x135258
-Source/D2DDraw/Src/ddCore.cpp ?gppGlideDebugBuffer@@3PAPAXA 0x134454
 Source/D2DDraw/Src/ddSmack.cpp ?gpDDrawSmackBuffer@@3PAXA 0x1356B0
 Source/D2Direct3D/Src/d3dSprite.cpp ?gnVertexBufferPos@@3HA 0x224F40
 Source/D2Game/GAME/Game.cpp ?gnPeakMemoryUsageInLast10s@@3IA 0x137D48

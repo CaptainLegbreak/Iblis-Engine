@@ -83,7 +83,6 @@
 ?gnMouseX_007D55A4@@3HA _iblis_bss_image 0x895A4
 ?gnPreviousTextActive_007BF1C4@@3HA _iblis_bss_image 0x731C4
 ?gnRecipeScrollColor@@3HA _iblis_bss_image 0x70EA4
-?gnSmackVersion@@3DA _iblis_bss_image 0x132964
 ?gnTexAlign@@3IA _iblis_bss_image 0x132FBC
 ?gnTickCounter_007A0498@@3IA _iblis_bss_image 0x54498
 ?gnValue_007C9140@@3HA _iblis_bss_image 0x7D140
@@ -134,7 +133,6 @@
 ?gpScreenBuffer_007C9154@@3PAEA _iblis_bss_image 0x7D154
 ?gpShadowTable_007C9150@@3PAHA _iblis_bss_image 0x7D150
 ?gpSoundWaveList_00881800@@3PAUD2SoundWaveStrc@@A _iblis_bss_image 0x135800
-?gpSurfaceBits@@3PAEA _iblis_bss_image 0x7D154
 ?gpSurfaceBits_007C9154@@3PAEA _iblis_bss_image 0x7D154
 ?gpSurface_00989C00@@3PAUD2ComPtr006BB640Strc@@A _iblis_bss_image 0x23DC00
 ?gpView@@3PAUView@@A _iblis_bss_image 0x224E7C

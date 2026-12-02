@@ -1,13 +1,15 @@
-# Build output
 /out/
-/build/
+/build*/
 *.obj
 *.pdb
 *.ilk
-__pycache__/
-
-# Game files
+*.exe
+*.dll
 *.mpq
-*.MPQ
-Game.exe
-*.d2s
+*.webm
+*.bik
+*.smk
+
+# the 64-bit source tree tools/x64_apply.py builds (Source/ plus x64/patches)
+/x64/tree/
+__pycache__/
