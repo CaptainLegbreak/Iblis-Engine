@@ -17,10 +17,16 @@ mode 2 (800×600). The engine's helpers are in `Source/Include/IblisResolution.h
   `gnScreenHeight` (704 uses). Its 37 mode checks ask `IBLIS_GetLayoutMode()`, which reports mode 3 as 2.
 - **Side panels** anchor to the screen's left and right edges, centred vertically (`gnPanelOffsetX` 0,
   `gnPanelOffsetY` −(H − 480)/2). The positions inventory.txt and belts.txt give for 800×600 move by the difference.
-  The 800×600 border strips beside the panels aren't drawn, because there is no gap to fill. When one panel is open,
-  the view slides half a panel's width (160). The client, the floor drawer and the wall drawer all use that one
-  rule (`IBLIS_SlideFor`), and the renderer's culling under a panel uses the panel's width (`IBLIS_PanelCoverFor`).
-  With both panels open the world still shows between them.
+  The 800×600 border strips beside the panels aren't drawn, because there is no gap to fill. 1.14d slides the view a
+  quarter of the screen when one panel is open, and doesn't draw the world under the panel's whole column. Its
+  panels fill the full height, so neither shows. A high-resolution panel is 320 wide and 432 rows tall, so the view
+  doesn't slide (`IBLIS_SlideFor` is 0) and the world is drawn everywhere, with the panel over it
+  (`IBLIS_WorldCoverFor` is 0). 1.14d's click and hover tests ask which half of the screen the mouse is in: the
+  game's own two, each panel's handler (character, skill tree, quest log, party, waypoint, NPC text, inventory and
+  trade) and unit hover and labels. At a high resolution they ask about the panel's 320 columns and 432 rows instead
+  (`IBLIS_LeftPanelEdge`, `IBLIS_RightPanelEdge`, `IBLIS_InPanelRows`), so a click anywhere else reaches the world.
+  The client, the floor drawer, the wall drawer and the renderer all use these helpers. With both panels open the
+  world still shows between them.
 - **Control panel.** The belt and the middle box stay at the bottom centre. Between each skill button and the middle
   box is a bridge level with the box (its 47 rows), made from the scrollwork rectangle along the top of 1.14d's
   800×600 panel border (`Panel\800BorderFrame`, x 460–741 and rows 4–35 of the frame as 1.14d places it, 282 × 32).
@@ -49,6 +55,10 @@ mode 2 (800×600). The engine's helpers are in `Source/Include/IblisResolution.h
   - the control panel bridge;
   - walking across the Rogue Encampment, where rooms load and release around the player and no black edges show
     except the map's own border.
+  - the quest log, the skill tree, the stash (with the inventory) and the automap, each with the world drawn all
+    around the panel and no black edges.
+  - with the quest log, the character panel or the inventory open, clicks beside, above and below the panel walk the
+    player, and a click on the inventory still picks up an item.
 
 ## Not yet
 
@@ -59,5 +69,6 @@ mode 2 (800×600). The engine's helpers are in `Source/Include/IblisResolution.h
   settings layer (M4) will name the sizes.
 - **Unchecked screens.**
   - Arreat Summit's sky backdrop is a fixed grid of 256-pixel tiles.
-  - The automap, the NPC trade and stash screens, the cube, the hireling panel and the quest log are laid out by
-    the same rules, but haven't been looked at yet at these sizes.
+  - The NPC trade screen, the cube and the hireling panel are laid out by the same rules as the stash, but haven't
+    been looked at at these sizes. The test character has no cube or hireling, and the trade screen needs a scripted
+    walk to a merchant.
