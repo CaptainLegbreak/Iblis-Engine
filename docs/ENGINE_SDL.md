@@ -1,0 +1,55 @@
+# The SDL 3 presenter (`-sdl`)
+
+The first step of the engine's SDL 3 video (ROADMAP M3, docs/PORT_PLATFORM.md). With `-sdl` the game draws exactly as
+it does with the GDI renderer, and the finished frame reaches the screen through SDL 3 and the GPU instead of
+through GDI. That brings fullscreen, and fullscreen at the display's own resolution.
+
+| Command line | What it gives |
+|---|---|
+| `-sdl` | Fullscreen at the desktop's size, drawn 1:1 (a 1920×1080 display plays at 1920×1080, as `-res 1920x1080` does). The menus' 800×600 frame is scaled to fit, its shape kept, with bars at the sides |
+| `-sdl -res WxH` | Fullscreen at that size, scaled to fit the display if it isn't the display's size |
+| `-sdl -w` | Windowed, as `-w`, presented through SDL |
+| (no `-sdl`) | 1.14d's renderers, unchanged |
+
+## How it works
+
+- **The drawing is the GDI renderer's.** `-sdl` selects video mode 1 (GDI), so every draw routine, the light map
+  mode, the layout and every check on the display type are the ones the windowed game uses. Two of 1.14d's
+  start-up rules tie these to the windowed switch, so `-sdl` sets them too: video mode 1 (Main.cpp), and the light
+  map's GDI mode (`GAME_ApplyConfigWindow`). Without the second, a fullscreen game drew GDI's floor with Direct3D's
+  light map, in stripes. `main` no longer sets Direct3D for a fullscreen `-sdl` game.
+- **The present is SDL's.** GDI's `GDICORE_BlitWindow` hands the 8-bit frame and its palette to
+  `engine/platform/SdlVideo.cpp`. It turns them into an `XRGB8888` streaming texture and draws that with an SDL
+  renderer (SDL's default; under Wine it picked Direct3D) on the game's own window, which SDL wraps (`SDL_PROP_WINDOW_CREATE_WIN32_HWND_POINTER`).
+  D2Gfx still creates the window, and the game's message loop and input are unchanged.
+- **Fullscreen** is a borderless window covering the desktop, made by D2Gfx as for Glide. The frame is drawn 1:1
+  when it's the window's size. Otherwise it's scaled to fit with its shape kept, using SDL's pixel-art scaling
+  (nearest pixel, edges smoothed), as docs/PORT_PLATFORM.md §2a asks.
+- **The mouse.** A window procedure in front of SDL's moves mouse positions from the window into the frame's
+  coordinates before the game sees them. The cursor warp the game does in fullscreen (`CURSOR_SetCursorPosition`)
+  goes the other way. The same procedure keeps SDL from fixing the window's size, which it does for any window it
+  doesn't see as resizable, so D2Gfx can still size the window for a new resolution.
+- **SDL 3** is release 3.4.22, fetched and built as a static library at configure time (engine/engine.cmake;
+  `IBLIS_SDL3_SOURCE_DIR` points it at a local checkout). Zlib licence (NOTICE-SDL.txt).
+
+## What was checked
+
+- **Replays:** all 14 cases are identical with stock 1.14d. `-sdl` is only read at start-up, and the replays don't
+  pass it.
+- **Fullscreen `-sdl`** on a 1920×1080 desktop (Wine, Xvfb):
+  - the main menu and character select, scaled to fit and clicked through;
+  - the Rogue Encampment at 1920×1080, 1:1, with no stripes;
+  - the inventory and quest log;
+  - a click beside the panels walks the player.
+- **`-sdl -w`** at 800×600 (the game and the inventory) and at 1920×1080. At 1920×1080, the control panel is
+  identical pixel for pixel to GDI's (`-w`) frame.
+- **`-w` without `-sdl`** still draws through GDI.
+
+## Not yet
+
+- **The menus are 800×600, scaled.** Only the game itself uses the high resolution, as with `-res`.
+- **Glide's colour.** The picture is the GDI renderer's: light and transparency through the 256-colour palette.
+  The next step (docs/PORT_PLATFORM.md §2a) moves the tile and cel drawing to the GPU with Glide's full-colour
+  lighting and blending, as a renderer of its own.
+- **Input, sound, files and the rest of M3** are still Win32. SDL only presents the frame for now.
+- **Alt-Tab and changing displays** in fullscreen haven't been tried on real Windows.
