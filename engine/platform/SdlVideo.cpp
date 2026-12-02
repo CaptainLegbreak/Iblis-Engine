@@ -1,0 +1,253 @@
+// Iblis Engine: the SDL 3 video presenter (docs/ENGINE_SDL.md).
+//
+// The game still draws with its GDI renderer's software routines into its 8-bit frame (gdiCore.cpp). With -sdl,
+// the renderer hands each finished frame here instead of to GDI's StretchBlt: the frame goes through the palette
+// into an SDL texture and onto the game's own window, drawn by the GPU. The window is the one D2Gfx creates;
+// SDL wraps it, and the game's message loop and input are unchanged. When the window isn't the frame's size
+// (fullscreen, where the window covers the desktop and the menus' frame is 800x600), the frame is scaled to fit with
+// its shape kept, and the mouse positions the window receives are moved into the frame's coordinates before the
+// game sees them.
+//
+// Modern code with its own compiler options; the game's 2005 options and the link lists don't apply to it.
+
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+
+#include <SDL3/SDL.h>
+
+#include <cstdint>
+#include <cstring>
+#include <cctype>
+
+namespace
+{
+SDL_Window* gpWindow;
+SDL_Renderer* gpRenderer;
+SDL_Texture* gpTexture;
+int gnTextureWidth;
+int gnTextureHeight;
+HWND ghWindow;
+WNDPROC gpfnNextProc;
+SDL_FRect gtFrameRect;   // where the frame is in the window, in window pixels
+
+// Whether the command line has the token -NAME or /NAME on its own (no value after it), case ignored.
+bool HasArgument(const char* szName)
+{
+    const size_t nLength = std::strlen(szName);
+    const char* p = GetCommandLineA();
+    if (!p)
+        return false;
+    while (*p)
+    {
+        while (*p == ' ' || *p == '\t')
+            ++p;
+        const char* pStart = p;
+        while (*p && *p != ' ' && *p != '\t')
+            ++p;
+        if ((*pStart == '-' || *pStart == '/') && static_cast<size_t>(p - pStart - 1) == nLength)
+        {
+            bool bSame = true;
+            for (size_t i = 0; i < nLength; ++i)
+            {
+                if (std::tolower(static_cast<unsigned char>(pStart[1 + i])) != szName[i])
+                {
+                    bSame = false;
+                    break;
+                }
+            }
+            if (bSame)
+                return true;
+        }
+    }
+    return false;
+}
+
+// Window pixels to frame pixels, clamped to the frame.
+void WindowToFrame(int* pX, int* pY)
+{
+    if (gtFrameRect.w <= 0 || gtFrameRect.h <= 0)
+        return;
+    int nX = static_cast<int>((*pX - gtFrameRect.x) * gnTextureWidth / gtFrameRect.w);
+    int nY = static_cast<int>((*pY - gtFrameRect.y) * gnTextureHeight / gtFrameRect.h);
+    *pX = nX < 0 ? 0 : nX >= gnTextureWidth ? gnTextureWidth - 1 : nX;
+    *pY = nY < 0 ? 0 : nY >= gnTextureHeight ? gnTextureHeight - 1 : nY;
+}
+
+// In front of SDL's window procedure (which passes every message on to the game's): mouse positions in the frame's
+// coordinates, and the window's size left to the game.
+LRESULT CALLBACK FrameMouseProc(HWND hWnd, UINT nMessage, WPARAM wParam, LPARAM lParam)
+{
+    // SDL fixes a window it doesn't see as resizable at its current size, through the window's minimum and maximum
+    // track sizes, so D2Gfx couldn't size it for a new resolution. The game sizes its window itself.
+    if (nMessage == WM_GETMINMAXINFO)
+        return DefWindowProcA(hWnd, nMessage, wParam, lParam);
+    if ((nMessage >= WM_MOUSEMOVE && nMessage <= WM_MBUTTONDBLCLK) || (nMessage >= WM_XBUTTONDOWN && nMessage <= WM_XBUTTONDBLCLK))
+    {
+        int nX = static_cast<short>(LOWORD(lParam));
+        int nY = static_cast<short>(HIWORD(lParam));
+        WindowToFrame(&nX, &nY);
+        lParam = MAKELPARAM(nX, nY);
+    }
+    return CallWindowProcA(gpfnNextProc, hWnd, nMessage, wParam, lParam);
+}
+
+void PlaceFrame(int nWidth, int nHeight)
+{
+    int nWindowWidth = nWidth, nWindowHeight = nHeight;
+    SDL_GetRenderOutputSize(gpRenderer, &nWindowWidth, &nWindowHeight);
+    if (nWindowWidth == nWidth && nWindowHeight == nHeight)
+    {
+        gtFrameRect = { 0, 0, static_cast<float>(nWidth), static_cast<float>(nHeight) };
+        SDL_SetTextureScaleMode(gpTexture, SDL_SCALEMODE_NEAREST);
+        return;
+    }
+    // Whole frame, its shape kept, centred; scaled sharply (nearest pixel, edges smoothed).
+    SDL_FRect tDst;
+    if (static_cast<long long>(nWindowWidth) * nHeight >= static_cast<long long>(nWindowHeight) * nWidth)
+    {
+        tDst.h = static_cast<float>(nWindowHeight);
+        tDst.w = static_cast<float>(nWindowHeight) * nWidth / nHeight;
+    }
+    else
+    {
+        tDst.w = static_cast<float>(nWindowWidth);
+        tDst.h = static_cast<float>(nWindowWidth) * nHeight / nWidth;
+    }
+    tDst.x = (nWindowWidth - tDst.w) / 2;
+    tDst.y = (nWindowHeight - tDst.h) / 2;
+    gtFrameRect = tDst;
+    SDL_SetTextureScaleMode(gpTexture, SDL_SCALEMODE_PIXELART);
+}
+
+bool MakeTexture(int nWidth, int nHeight)
+{
+    if (gpTexture)
+        SDL_DestroyTexture(gpTexture);
+    gpTexture = SDL_CreateTexture(gpRenderer, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, nWidth, nHeight);
+    if (!gpTexture)
+        return false;
+    gnTextureWidth = nWidth;
+    gnTextureHeight = nHeight;
+    return true;
+}
+}
+
+// -sdl: present through SDL 3.
+extern "C" int IBLIS_SDL_Requested()
+{
+    static int nRequested = -1;
+    if (nRequested < 0)
+        nRequested = HasArgument("sdl") ? 1 : 0;
+    return nRequested;
+}
+
+// -w, -window or -windowed: the game's own windowed switches.
+extern "C" int IBLIS_SDL_WindowedRequested()
+{
+    return HasArgument("w") || HasArgument("window") || HasArgument("windowed");
+}
+
+// The desktop's size, for a fullscreen frame drawn at the display's own resolution.
+extern "C" int IBLIS_SDL_GetDesktopSize(long* pWidth, long* pHeight)
+{
+    if (!SDL_WasInit(SDL_INIT_VIDEO) && !SDL_InitSubSystem(SDL_INIT_VIDEO))
+        return 0;
+    const SDL_DisplayMode* pMode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+    if (!pMode)
+        return 0;
+    *pWidth = pMode->w;
+    *pHeight = pMode->h;
+    return 1;
+}
+
+extern "C" int IBLIS_SDL_Open(void* hWnd, int nWidth, int nHeight)
+{
+    if (!SDL_WasInit(SDL_INIT_VIDEO) && !SDL_InitSubSystem(SDL_INIT_VIDEO))
+        return 0;
+    SDL_PropertiesID nProps = SDL_CreateProperties();
+    SDL_SetPointerProperty(nProps, SDL_PROP_WINDOW_CREATE_WIN32_HWND_POINTER, hWnd);
+    gpWindow = SDL_CreateWindowWithProperties(nProps);
+    SDL_DestroyProperties(nProps);
+    if (!gpWindow)
+        return 0;
+    gpRenderer = SDL_CreateRenderer(gpWindow, nullptr);
+    if (!gpRenderer || !MakeTexture(nWidth, nHeight))
+        return 0;
+    SDL_SetRenderDrawColor(gpRenderer, 0, 0, 0, 255);
+    PlaceFrame(nWidth, nHeight);
+    ghWindow = static_cast<HWND>(hWnd);
+    gpfnNextProc = reinterpret_cast<WNDPROC>(SetWindowLongPtrA(ghWindow, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(FrameMouseProc)));
+    return 1;
+}
+
+extern "C" void IBLIS_SDL_Resize(int nWidth, int nHeight)
+{
+    if (gpRenderer)
+        MakeTexture(nWidth, nHeight);
+}
+
+// The frame: nWidth x nHeight palette indexes, rows packed; pColors: 256 entries of blue, green, red, unused
+// (Windows' RGBQUAD, which is SDL's XRGB8888 in memory).
+extern "C" void IBLIS_SDL_Present(const unsigned char* pPixels, int nWidth, int nHeight, const unsigned char* pColors)
+{
+    if (!gpRenderer || !pPixels)
+        return;
+    if ((nWidth != gnTextureWidth || nHeight != gnTextureHeight) && !MakeTexture(nWidth, nHeight))
+        return;
+
+    std::uint32_t aColors[256];
+    std::memcpy(aColors, pColors, sizeof(aColors));
+    void* pBits;
+    int nPitch;
+    if (!SDL_LockTexture(gpTexture, nullptr, &pBits, &nPitch))
+        return;
+    for (int y = 0; y < nHeight; ++y)
+    {
+        const unsigned char* pSrc = pPixels + static_cast<size_t>(y) * nWidth;
+        std::uint32_t* pDst = reinterpret_cast<std::uint32_t*>(static_cast<unsigned char*>(pBits) + static_cast<size_t>(y) * nPitch);
+        for (int x = 0; x < nWidth; ++x)
+            pDst[x] = aColors[pSrc[x]];
+    }
+    SDL_UnlockTexture(gpTexture);
+
+    PlaceFrame(nWidth, nHeight);
+    SDL_RenderClear(gpRenderer);
+    SDL_RenderTexture(gpRenderer, gpTexture, nullptr, &gtFrameRect);
+    SDL_RenderPresent(gpRenderer);
+
+    // The game's message loop dispatches the window's messages; SDL sees them on their way and queues events,
+    // which nothing reads yet (input stays the game's). Drop them so the queue doesn't grow.
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+}
+
+// A frame position to the screen position SetCursorPos takes (the game warps the cursor in fullscreen).
+extern "C" void IBLIS_SDL_FrameToScreen(int* pX, int* pY)
+{
+    if (!ghWindow || gnTextureWidth <= 0 || gnTextureHeight <= 0)
+        return;
+    POINT tPoint;
+    tPoint.x = static_cast<LONG>(gtFrameRect.x + (*pX + 0.5f) * gtFrameRect.w / gnTextureWidth);
+    tPoint.y = static_cast<LONG>(gtFrameRect.y + (*pY + 0.5f) * gtFrameRect.h / gnTextureHeight);
+    ClientToScreen(ghWindow, &tPoint);
+    *pX = tPoint.x;
+    *pY = tPoint.y;
+}
+
+extern "C" void IBLIS_SDL_Close()
+{
+    if (ghWindow && gpfnNextProc)
+        SetWindowLongPtrA(ghWindow, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(gpfnNextProc));
+    ghWindow = nullptr;
+    gpfnNextProc = nullptr;
+    if (gpTexture)
+        SDL_DestroyTexture(gpTexture);
+    if (gpRenderer)
+        SDL_DestroyRenderer(gpRenderer);
+    if (gpWindow)
+        SDL_DestroyWindow(gpWindow);
+    gpTexture = nullptr;
+    gpRenderer = nullptr;
+    gpWindow = nullptr;
+    gnTextureWidth = gnTextureHeight = 0;
+}

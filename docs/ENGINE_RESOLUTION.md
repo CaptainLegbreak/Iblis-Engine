@@ -62,9 +62,9 @@ mode 2 (800×600). The engine's helpers are in `Source/Include/IblisResolution.h
 
 ## Not yet
 
-- **Renderers.** Only the GDI renderer (`-w`) draws a high resolution. Direct3D, DirectDraw and Glide still have
-  mode 3 at 1344×700, and the bridge is drawn in software. The new SDL renderer (ROADMAP M3) takes over here.
-- **Fullscreen.** High resolutions are windowed only for now, for the same reason.
+- **Renderers.** Only the GDI renderer's drawing draws a high resolution: windowed with `-w`, or presented through
+  SDL 3 with `-sdl` (docs/ENGINE_SDL.md), which also gives fullscreen at the display's size. Direct3D, DirectDraw
+  and Glide still have mode 3 at 1344×700, and the bridge is drawn in software.
 - **Options.** The in-game resolution option still reads "800×600"; with `-res` it selects the high resolution. The
   settings layer (M4) will name the sizes.
 - **Unchecked screens.**
