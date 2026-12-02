@@ -1,5 +1,5 @@
 diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
---- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-02 08:30:18.290704213 -0800
+--- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-02 09:09:20.427945304 -0800
 +++ b/Source/D2Client/ENGINE/Gfx.cpp	2026-12-02 08:05:54.365455547 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_INTPTR
@@ -99,7 +99,7 @@ diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
          }
      }
 diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.cpp
---- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-02 08:30:18.227356137 -0800
+--- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-02 09:09:20.323305610 -0800
 +++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-02 08:05:54.364351538 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_UINTPTR
@@ -133,7 +133,7 @@ diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.
              return 1;
          }
 diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
---- a/Source/D2Client/GAME/Game.cpp	2026-12-02 08:30:18.291373388 -0800
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-02 09:09:20.428753644 -0800
 +++ b/Source/D2Client/GAME/Game.cpp	2026-12-02 08:05:54.367991786 -0800
 @@ -10,6 +10,7 @@
  #ifndef D2_UINTPTR
@@ -186,7 +186,7 @@ diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
      UI_DrawUIPanels(gpClientView);
      D2Win_UpdateAndDraw();
 diff -ruN a/Source/D2Client/GAME/View.cpp b/Source/D2Client/GAME/View.cpp
---- a/Source/D2Client/GAME/View.cpp	2026-12-02 08:30:18.228819881 -0800
+--- a/Source/D2Client/GAME/View.cpp	2026-12-02 09:09:20.325997494 -0800
 +++ b/Source/D2Client/GAME/View.cpp	2026-12-02 08:05:54.366728885 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_INTPTR
@@ -215,8 +215,8 @@ diff -ruN a/Source/D2Client/GAME/View.cpp b/Source/D2Client/GAME/View.cpp
              tGfxData.nFrame = nFrame + 8;
              TEXTURE_CelDraw(&tGfxData, nX, 0x300, -1, 5, 0);
 diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
---- a/Source/D2Client/GAME/Wall2.cpp	2026-12-02 08:30:18.229129224 -0800
-+++ b/Source/D2Client/GAME/Wall2.cpp	2026-12-02 08:05:31.740295609 -0800
+--- a/Source/D2Client/GAME/Wall2.cpp	2026-12-02 09:09:20.326717199 -0800
++++ b/Source/D2Client/GAME/Wall2.cpp	2026-12-02 08:39:18.215163294 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_INTPTR
  #define D2_INTPTR int
@@ -225,7 +225,49 @@ diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
  #include "D2Client.h"
  #include "D2ClientFuncs.h"
  #include "D2Structs.h"
-@@ -751,10 +752,10 @@
+@@ -141,6 +142,13 @@
+ 
+ void __stdcall ENVIRONMENT_GetLightColorFromAct(void* pAct, unsigned char* pR, unsigned char* pG, unsigned char* pB); // 0x0061C0B0
+ 
++// Iblis Engine: the rooms a high-resolution view needs beyond the player room's list (IBLIS_DUNGEON_UpdateViewRooms
++// in D2Common's DrlgActivate.cpp), found by the wall pass each frame and drawn by the floor pass too.
++int __stdcall IBLIS_DUNGEON_UpdateViewRooms(D2ActiveRoomStrc* pPlayerRoom, int nTileX, int nTileY, int nRange,
++                                            D2ActiveRoomStrc** ppRooms, int nMaxRooms);
++static D2ActiveRoomStrc* s_apIblisViewRooms[256];
++static int s_nIblisViewRooms;
++
+ // 0x004DDB70
+ void __fastcall WALL2_PrepareWallCells(D2ViewStrc* pCtx, int nValue)
+ {
+@@ -180,6 +188,27 @@
+     s_nPlayerY = GetUnitYPosition_Inline(pPlayer) / 5;
+     s_nCollision = DUNGEON_GetCoordListIndex(UNITS_GetRoom(pPlayer), GetUnitXPosition_Inline(pPlayer), GetUnitYPosition_Inline(pPlayer));
+     DUNGEON_CallRoomCallback(tArg.pRoom, WALL2_VisitRoom, &tArg);
++
++    // Iblis Engine: at a high resolution, hold and visit the rooms the wider view reaches beyond the player room's
++    // list: the view's half-diagonal in tiles (a subtile is 32x16 pixels on screen, a tile 5 subtiles), plus 3.
++    s_nIblisViewRooms = 0;
++    const int nRange = IBLIS_IsHighResolution() ? ((gnScreenWidth / 32 + gnScreenHeight / 16) / 2) / 5 + 3 : 0;
++    D2ActiveRoomStrc* apRooms[256];
++    const int nRooms = IBLIS_DUNGEON_UpdateViewRooms(tArg.pRoom, s_nPlayerX, s_nPlayerY, nRange, apRooms, 256);
++    D2ActiveRoomStrc** ppNear = 0;
++    int nNear = 0;
++    if (tArg.pRoom)
++        DUNGEON_GetAdjacentRoomsListFromRoom(tArg.pRoom, &ppNear, &nNear);
++    for (int i = 0; i < nRooms; ++i)
++    {
++        int bNear = 0;
++        for (int j = 0; j < nNear && !bNear; ++j)
++            bNear = ppNear[j] == apRooms[i];
++        if (bNear)
++            continue;
++        s_apIblisViewRooms[s_nIblisViewRooms++] = apRooms[i];
++        WALL2_VisitRoom(apRooms[i], &tArg);
++    }
+ }
+ 
+ // 0x004DCF10
+@@ -751,10 +780,10 @@
      switch (nMode)
      {
      case 1:
@@ -238,7 +280,7 @@ diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
          break;
      }
  
-@@ -784,10 +785,10 @@
+@@ -784,10 +813,10 @@
      switch (nMode)
      {
      case 1:
@@ -251,7 +293,7 @@ diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
          break;
      }
  
-@@ -824,10 +825,10 @@
+@@ -824,10 +853,10 @@
      switch (nMode)
      {
      case 1:
@@ -264,7 +306,7 @@ diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
          break;
      }
  
-@@ -884,11 +885,11 @@
+@@ -884,11 +913,11 @@
      switch (nMode)
      {
      case 1:
@@ -278,7 +320,7 @@ diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
          break;
      }
  
-@@ -1068,7 +1069,7 @@
+@@ -1068,7 +1097,7 @@
      pArg = (D2FloorViewArgStrc*)pArgument;
  
      D2ActiveRoomStrc* pRoom = CUNIT_GetPlayerRoom();
@@ -287,8 +329,27 @@ diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
  
      nMinX = 0x7FFFFFFF;
      nMaxX = 0x80000000;
+@@ -1104,14 +1133,15 @@
+     const int bNoFilter = pLevelsTxt->dwFloorFilter == 0;
+ 
+     const int& nViewX = nOffsetX;
+-    for (int i = 0; i < nRooms; ++i)
++    for (int i = 0; i < nRooms + s_nIblisViewRooms; ++i)   // Iblis Engine: and the wider view's rooms
+     {
++        D2ActiveRoomStrc* pDrawRoom = i < nRooms ? ppRooms[i] : s_apIblisViewRooms[i - nRooms];
+         D2DrlgCoordsStrc tCoords;
+-        DUNGEON_GetRoomCoordinates(ppRooms[i], &tCoords);
++        DUNGEON_GetRoomCoordinates(pDrawRoom, &tCoords);
+         for (unsigned int nLayer = 1; nLayer < 3; ++nLayer)
+         {
+             const int bArg = !bNoFilter && nLayer == 1;
+-            D2DrlgTileDataStrc* pTile = DUNGEON_GetFloorTilesFromRoom(ppRooms[i], &nTiles);
++            D2DrlgTileDataStrc* pTile = DUNGEON_GetFloorTilesFromRoom(pDrawRoom, &nTiles);
+             while (nTiles)
+             {
+                 if (((pTile->dwFlags >> 0xE) & 7) == nLayer)
 diff -ruN a/Source/D2Client/UI/Hireables.cpp b/Source/D2Client/UI/Hireables.cpp
---- a/Source/D2Client/UI/Hireables.cpp	2026-12-02 08:30:18.292949220 -0800
+--- a/Source/D2Client/UI/Hireables.cpp	2026-12-02 09:09:20.430373543 -0800
 +++ b/Source/D2Client/UI/Hireables.cpp	2026-12-02 07:38:46.103304431 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_INTPTR
@@ -344,7 +405,7 @@ diff -ruN a/Source/D2Client/UI/Hireables.cpp b/Source/D2Client/UI/Hireables.cpp
              if (nX >= 0x2AD && nX <= 0x2CD && nY >= 0x18 && nY <= 0x38)
              {
 diff -ruN a/Source/D2Client/UI/QuestLog.cpp b/Source/D2Client/UI/QuestLog.cpp
---- a/Source/D2Client/UI/QuestLog.cpp	2026-12-02 08:30:18.210920490 -0800
+--- a/Source/D2Client/UI/QuestLog.cpp	2026-12-02 09:09:20.299610688 -0800
 +++ b/Source/D2Client/UI/QuestLog.cpp	2026-12-02 07:38:46.098342187 -0800
 @@ -1,3 +1,4 @@
 +#include "IblisResolution.h"
@@ -386,7 +447,7 @@ diff -ruN a/Source/D2Client/UI/QuestLog.cpp b/Source/D2Client/UI/QuestLog.cpp
          if ((int)(pMsg->lParam >> 16) > gnScreenHeight - 0x2F) return;
      }
 diff -ruN a/Source/D2Client/UI/automap.cpp b/Source/D2Client/UI/automap.cpp
---- a/Source/D2Client/UI/automap.cpp	2026-12-02 08:30:18.232194370 -0800
+--- a/Source/D2Client/UI/automap.cpp	2026-12-02 09:09:20.334880275 -0800
 +++ b/Source/D2Client/UI/automap.cpp	2026-12-02 08:05:54.362544032 -0800
 @@ -5,6 +5,7 @@
  #define D2_UINTPTR unsigned int
@@ -428,7 +489,7 @@ diff -ruN a/Source/D2Client/UI/automap.cpp b/Source/D2Client/UI/automap.cpp
          {
              gbAutomapLeftPrev = gbAutomapLeft;
 diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
---- a/Source/D2Client/UI/inv.cpp	2026-12-02 08:30:18.334491286 -0800
+--- a/Source/D2Client/UI/inv.cpp	2026-12-02 09:09:20.474188925 -0800
 +++ b/Source/D2Client/UI/inv.cpp	2026-12-02 08:00:16.331154439 -0800
 @@ -29,6 +29,7 @@
  // Its definition stays below. Add or remove nothing above it.
@@ -479,8 +540,8 @@ diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
          return;
      }
 diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
---- a/Source/D2Client/UI/panel.cpp	2026-12-02 08:30:18.235042664 -0800
-+++ b/Source/D2Client/UI/panel.cpp	2026-12-02 08:26:19.331412506 -0800
+--- a/Source/D2Client/UI/panel.cpp	2026-12-02 09:09:20.341089531 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-02 09:05:03.846768468 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_INTPTR
  #define D2_INTPTR int
@@ -522,43 +583,107 @@ diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
      if (gnBeltBox < 0 || gnBeltBox >= tRecord.nBoxes)
          return;
  
-@@ -1283,12 +1289,47 @@
+@@ -1283,12 +1289,111 @@
      }
  }
  
-+// Iblis Engine: at a high resolution the 800x600 control panel's pieces leave gaps between the skill buttons
-+// (0xA5 in from each edge, where 1.14d's middle pieces start and end at 800 wide) and the middle pieces. Each gap is
-+// filled with copies of the scrollwork end cap of the middle piece beside it, cut from the player's own
-+// Panel\800CtrlPnl7 with a clipped draw.
++// Iblis Engine: at a high resolution the 800x600 control panel's pieces leave a gap on each side between the skill
++// button (0xA5 in from the edge, where 1.14d's middle pieces start and end at 800 wide) and the middle box with the
++// stamina bar. Each gap gets a bridge level with that box (its 47 rows, gnScreenHeight - 47 down), made of whole
++// copies of the scrollwork rectangle along the top of 1.14d's 800x600 panel border (Panel\800BorderFrame, pieces 5
++// and 6 as 1.14d places them over the right-hand panel: x 460-741, rows 17-48 of the 800x600 screen, 282 x 32),
++// each copy scaled to the 47 rows and the copies together to exactly the gap. The art is the player's own, read
++// from the MPQs at run time; the bridge is built once per gap width and copied in each frame (GDI only).
++struct IblisBridgeStrc
++{
++    int nWidth;
++    unsigned char* pPixels;   // nWidth x IBLIS_BRIDGE_ROWS
++};
++
++enum { IBLIS_BRIDGE_ROWS = 47, IBLIS_BAND_X = 460, IBLIS_BAND_Y = 4, IBLIS_BAND_W = 282, IBLIS_BAND_H = 32 };
++
++static D2CelFileStrc* gpIblisBandCel;
++static unsigned char* gpIblisBand;   // the rectangle, IBLIS_BAND_W x IBLIS_BAND_H
++static IblisBridgeStrc gaIblisBridges[2];
++
++static int PANEL_IblisLoadBand()
++{
++    if (gpIblisBand)
++        return 1;
++    if (!gpIblisBandCel)
++        gpIblisBandCel = GAME_LoadUiCelFile("Panel\\800BorderFrame");
++    if (!gpIblisBandCel)
++        return 0;
++    const int nW = 800, nH = 260;
++    unsigned char* pScreen = (unsigned char*)FOG_Alloc(nW * nH, ".\\UI\\panel.cpp", __LINE__, 0);
++    if (!pScreen)
++        return 0;
++    memset(pScreen, 0, nW * nH);
++    D2GfxDataStrc tContext;
++    memset(&tContext, 0, sizeof(tContext));
++    tContext.pCelFile = gpIblisBandCel;
++    tContext.nFrame = 5;
++    IBLIS_GDI_RenderCel(&tContext, 400, 63, pScreen, nW, nH);    // as PANEL_DrawBorderFrameRight places them
++    memset(&tContext, 0, sizeof(tContext));
++    tContext.pCelFile = gpIblisBandCel;
++    tContext.nFrame = 6;
++    IBLIS_GDI_RenderCel(&tContext, 544, 253, pScreen, nW, nH);
++    gpIblisBand = (unsigned char*)FOG_Alloc(IBLIS_BAND_W * IBLIS_BAND_H, ".\\UI\\panel.cpp", __LINE__, 0);
++    if (gpIblisBand)
++    {
++        for (int y = 0; y < IBLIS_BAND_H; ++y)
++            for (int x = 0; x < IBLIS_BAND_W; ++x)
++                gpIblisBand[y * IBLIS_BAND_W + x] = pScreen[(IBLIS_BAND_Y + y) * nW + IBLIS_BAND_X + x];
++    }
++    FOG_Free(pScreen, ".\\UI\\panel.cpp", __LINE__, 0);
++    return gpIblisBand != 0;
++}
++
++// Whole copies of the rectangle, as many as keep them closest to its own shape at 47 rows, scaled (nearest pixel)
++// to fill nWidth exactly.
++static void PANEL_IblisBuildBridge(IblisBridgeStrc* pBridge, int nWidth)
++{
++    if (pBridge->pPixels)
++        FOG_Free(pBridge->pPixels, ".\\UI\\panel.cpp", __LINE__, 0);
++    pBridge->pPixels = 0;
++    pBridge->nWidth = nWidth;
++    if (nWidth <= 0 || !(pBridge->pPixels = (unsigned char*)FOG_Alloc(nWidth * IBLIS_BRIDGE_ROWS, ".\\UI\\panel.cpp", __LINE__, 0)))
++        return;
++    const int nNatural = IBLIS_BAND_W * IBLIS_BRIDGE_ROWS / IBLIS_BAND_H;    // a copy's width at 47 rows
++    int nCopies = (nWidth + nNatural / 2) / nNatural;
++    if (nCopies < 1)
++        nCopies = 1;
++    for (int nCopy = 0; nCopy < nCopies; ++nCopy)
++    {
++        const int nStart = nCopy * nWidth / nCopies;
++        const int nEnd = (nCopy + 1) * nWidth / nCopies;
++        for (int y = 0; y < IBLIS_BRIDGE_ROWS; ++y)
++        {
++            const unsigned char* pSrc = gpIblisBand + (y * IBLIS_BAND_H / IBLIS_BRIDGE_ROWS) * IBLIS_BAND_W;
++            unsigned char* pDst = pBridge->pPixels + y * nWidth;
++            for (int x = nStart; x < nEnd; ++x)
++                pDst[x] = pSrc[(x - nStart) * IBLIS_BAND_W / (nEnd - nStart)];
++        }
++    }
++}
++
++static void PANEL_IblisDrawBridge(int nSide, int nLeft, int nRight)
++{
++    IblisBridgeStrc* pBridge = &gaIblisBridges[nSide];
++    if (pBridge->nWidth != nRight - nLeft || !pBridge->pPixels)
++        PANEL_IblisBuildBridge(pBridge, nRight - nLeft);
++    if (pBridge->pPixels)
++        IBLIS_GDI_Blit(nLeft, gnScreenHeight - IBLIS_BRIDGE_ROWS, pBridge->nWidth, IBLIS_BRIDGE_ROWS, pBridge->pPixels);
++}
++
 +static void PANEL_IblisFillControlPanel(D2GfxDataStrc* pContext)
 +{
-+    const int nCap = 40;    // the end cap: the scrollwork and the stone before the first button
-+    const int nEdge = 3;    // its gold edge line, left out so the copies run on as one band
-+    const int nTile = nCap - nEdge;
-+    D2BoundsStrc tClip;
-+    tClip.nTop = 0;
-+    tClip.nBottom = gnScreenHeight - 1;
-+
-+    // Left gap: piece 1's left end (piece 1 is drawn at gnScreenWidth / 2 - 0xEB), repeated leftwards from it.
-+    pContext->nFrame = 1;
-+    const int nLeftEnd = gnScreenWidth / 2 - 0xEB;
-+    for (int nX = nLeftEnd - nTile; nX + nTile > 0xA5; nX -= nTile)
-+    {
-+        tClip.nLeft = nX < 0xA5 ? 0xA5 : nX;
-+        tClip.nRight = nX + nTile - 1;
-+        TEXTURE_CelDrawClipped(pContext, nX - nEdge, gnScreenHeight, &tClip, 5);
-+    }
-+
-+    // Right gap: piece 4's right end (piece 4 is drawn at gnScreenWidth / 2 + 0x95), repeated rightwards from it.
++    if (D2GFX_GetDisplayType() != 1 || !PANEL_IblisLoadBand())   // the bridge is drawn in software: GDI only
++        return;
 +    pContext->nFrame = 4;
 +    const int nWidth4 = CelGetWidth(CelGetHandle(pContext));
-+    const int nRightStart = gnScreenWidth / 2 + 0x95 + nWidth4;
-+    for (int nX = nRightStart; nX < gnScreenWidth - 0xA5; nX += nTile)
-+    {
-+        tClip.nLeft = nX;
-+        tClip.nRight = (nX + nTile > gnScreenWidth - 0xA5 ? gnScreenWidth - 0xA5 : nX + nTile) - 1;
-+        TEXTURE_CelDrawClipped(pContext, nX - (nWidth4 - nCap), gnScreenHeight, &tClip, 5);
-+    }
++    PANEL_IblisDrawBridge(0, 0xA5, gnScreenWidth / 2 - 0xEB);
++    PANEL_IblisDrawBridge(1, gnScreenWidth / 2 + 0x95 + nWidth4, gnScreenWidth - 0xA5);
 +}
 +
  // 0x004983D0
@@ -571,7 +696,7 @@ diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
      {
          if (!gpCtrlPnl7Cel)
          {
-@@ -1342,6 +1383,8 @@
+@@ -1342,6 +1447,8 @@
          TEXTURE_CelDraw(&tContext, gnScreenWidth / 2 + 0x95, gnScreenHeight, -1, 5, 0);
          tContext.nFrame = 5;
          TEXTURE_CelDraw(&tContext, gnScreenWidth - 0x75, gnScreenHeight - nOffset, -1, 5, 0);
@@ -580,7 +705,7 @@ diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
      }
  }
  
-@@ -1397,10 +1440,12 @@
+@@ -1397,10 +1504,12 @@
      D2BeltsTxt tRecord;
      int nResult = -1;
      DATATBLS_GetBeltsTxtRecord(gnUiRecordIndex, gnBeltUiRecordRow, &tRecord);
@@ -593,7 +718,7 @@ diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
          if (nX >= tRect.nLeft && nX <= tRect.nRight && nY >= tRect.nTop && nY <= tRect.nBottom)
          {
              nResult = i;
-@@ -1490,6 +1535,7 @@
+@@ -1490,6 +1599,7 @@
          D2InvRectStrc tRect;
          const int nBoxId = CLIENTS_GetUnitX(pItem);
          DATATBLS_GetInvRectFromBeltsTxt(gnUiRecordIndex, gnBeltUiRecordRow, &tRect, nBoxId);
@@ -601,7 +726,7 @@ diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
          gpBeltItemA = pItem;
          gpBeltItemB_007BEFAC = pItem;
          gnBeltRectX = tRect.nLeft + 0xE;
-@@ -1817,6 +1863,7 @@
+@@ -1817,6 +1927,7 @@
  
      D2BeltsTxt tRecord;
      DATATBLS_GetBeltsTxtRecord(gnUiRecordIndex, gnBeltUiRecordRow, &tRecord);
@@ -609,7 +734,7 @@ diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
      for (int nSlot = 0; nSlot < tRecord.nBoxes; ++nSlot)
      {
          if (nSlot > 3 && !gbBeltRowsShown)
-@@ -1856,6 +1903,7 @@
+@@ -1856,6 +1967,7 @@
  
          D2InvRectStrc tRect;
          DATATBLS_GetInvRectFromBeltsTxt(gnUiRecordIndex, gnBeltUiRecordRow, &tRect, nBox);
@@ -617,7 +742,7 @@ diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
          GFX_DrawItemCel(pItem, tRect.nLeft, tRect.nTop);
          if (nSlot < sizeof(gaBeltKeys) / sizeof(gaBeltKeys[0]) && ITEMS_CheckIfUseable(pItem))
          {
-@@ -1896,7 +1944,7 @@
+@@ -1896,7 +2008,7 @@
      {
          nOffset = 1;
      }
@@ -646,7 +771,7 @@ diff -ruN a/Source/D2Client/UI/showitems.cpp b/Source/D2Client/UI/showitems.cpp
                  nX=nProjectedX;
                  nY=nProjectedY;
 diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
---- a/Source/D2Client/UI/text.cpp	2026-12-02 08:30:18.335933199 -0800
+--- a/Source/D2Client/UI/text.cpp	2026-12-02 09:09:20.476360069 -0800
 +++ b/Source/D2Client/UI/text.cpp	2026-12-02 08:05:54.363260257 -0800
 @@ -10,6 +10,7 @@
  #ifndef D2_INTPTR
@@ -683,7 +808,7 @@ diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
      case 3:
          return;
 diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
---- a/Source/D2Client/UI/ui.cpp	2026-12-02 08:30:18.284188418 -0800
+--- a/Source/D2Client/UI/ui.cpp	2026-12-02 09:09:20.421051871 -0800
 +++ b/Source/D2Client/UI/ui.cpp	2026-12-02 08:05:54.361707033 -0800
 @@ -4,6 +4,7 @@
  #ifndef D2_INTPTR
@@ -789,7 +914,7 @@ diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
          gnPanelOffsetX = 0x50;
          gnPanelOffsetY = -0x3C;
 diff -ruN a/Source/D2Client/Unknown_0044BA20.cpp b/Source/D2Client/Unknown_0044BA20.cpp
---- a/Source/D2Client/Unknown_0044BA20.cpp	2026-12-02 08:30:17.972787676 -0800
+--- a/Source/D2Client/Unknown_0044BA20.cpp	2026-12-02 09:09:20.046885316 -0800
 +++ b/Source/D2Client/Unknown_0044BA20.cpp	2026-12-02 07:38:46.105626819 -0800
 @@ -1,3 +1,4 @@
 +#include "IblisResolution.h"
@@ -843,7 +968,7 @@ diff -ruN a/Source/D2Client/Unknown_0045AE90.cpp b/Source/D2Client/Unknown_0045A
      {
      case 0:
 diff -ruN a/Source/D2Client/Unknown_00472210.cpp b/Source/D2Client/Unknown_00472210.cpp
---- a/Source/D2Client/Unknown_00472210.cpp	2026-12-02 08:30:18.113926546 -0800
+--- a/Source/D2Client/Unknown_00472210.cpp	2026-12-02 09:09:20.185148946 -0800
 +++ b/Source/D2Client/Unknown_00472210.cpp	2026-12-02 08:05:54.366238179 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_INTPTR
@@ -898,7 +1023,7 @@ diff -ruN a/Source/D2Client/Unknown_00472210.cpp b/Source/D2Client/Unknown_00472
      }
  
 diff -ruN a/Source/D2Client/Unknown_0047CC90.cpp b/Source/D2Client/Unknown_0047CC90.cpp
---- a/Source/D2Client/Unknown_0047CC90.cpp	2026-12-02 08:30:18.336758018 -0800
+--- a/Source/D2Client/Unknown_0047CC90.cpp	2026-12-02 09:09:20.477826059 -0800
 +++ b/Source/D2Client/Unknown_0047CC90.cpp	2026-12-02 07:38:46.106430288 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_INTPTR
@@ -936,7 +1061,7 @@ diff -ruN a/Source/D2Client/Unknown_0047CC90.cpp b/Source/D2Client/Unknown_0047C
      {
          nResolution = 0;
 diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
---- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-02 08:30:18.215396119 -0800
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-02 09:09:20.306051849 -0800
 +++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-02 07:38:46.095241782 -0800
 @@ -4,6 +4,7 @@
  #ifndef D2_INTPTR
@@ -1108,7 +1233,7 @@ diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6
          if (CURSOR_GetCursorState() == 6)
              UI_CancelCursorItemUse();
 diff -ruN a/Source/D2Client/Unknown_004BC1B0.cpp b/Source/D2Client/Unknown_004BC1B0.cpp
---- a/Source/D2Client/Unknown_004BC1B0.cpp	2026-12-02 08:30:18.182827387 -0800
+--- a/Source/D2Client/Unknown_004BC1B0.cpp	2026-12-02 09:09:20.258741538 -0800
 +++ b/Source/D2Client/Unknown_004BC1B0.cpp	2026-12-02 07:38:46.094211556 -0800
 @@ -7,6 +7,7 @@
  #ifndef D2_INTPTR
@@ -1127,9 +1252,133 @@ diff -ruN a/Source/D2Client/Unknown_004BC1B0.cpp b/Source/D2Client/Unknown_004BC
      {
          nLineHeight = bLargeFont ? 0x1C : 0x12;
      }
+diff -ruN a/Source/D2Common/DRLG/Drlg.cpp b/Source/D2Common/DRLG/Drlg.cpp
+--- a/Source/D2Common/DRLG/Drlg.cpp	2026-12-02 09:09:20.352623826 -0800
++++ b/Source/D2Common/DRLG/Drlg.cpp	2026-12-02 08:38:52.464907986 -0800
+@@ -767,8 +767,11 @@
+ }
+ 
+ // 0x00642190
++void __stdcall IBLIS_DRLG_ForgetViewRooms(D2DrlgStrc* pDrlg); // Iblis Engine (DrlgActivate.cpp)
++
+ void __fastcall DRLG_FreeDrlg(D2DrlgStrc* pDrlg)
+ {
++    IBLIS_DRLG_ForgetViewRooms(pDrlg);   // Iblis Engine: the view holds go with the map
+     D2DrlgLevelStrc* pNextLevel = pDrlg->pLevel;
+     if (pNextLevel)
+     {
+diff -ruN a/Source/D2Common/DRLG/DrlgActivate.cpp b/Source/D2Common/DRLG/DrlgActivate.cpp
+--- a/Source/D2Common/DRLG/DrlgActivate.cpp	2026-12-02 04:43:09.184916477 -0800
++++ b/Source/D2Common/DRLG/DrlgActivate.cpp	2026-12-02 08:38:52.464361092 -0800
+@@ -20,6 +20,10 @@
+ #include "FogApi.h"
+ #include "D2LanguageNames.h"
+ 
++// Iblis Engine: the client's own holds on a room (IBLIS_DUNGEON_UpdateViewRooms, below), kept in a word 1.14d leaves
++// unused. They are part of the in-sight count wRoomsInList[1]; the server's share is that count less them.
++#define IBLIS_ROOM_HOLDS(pDrlgRoom) ((pDrlgRoom)->unused0x6C[0])
++
+ struct D2PoolSystemStrc;
+ struct D2DrlgStrc;
+ 
+@@ -348,7 +352,7 @@
+         pDrlgRoomHint = 0;
+     }
+     D2DrlgRoomStrc* pDrlgRoom = DRLG_GetRoomExFromCoordinates(nX, nY, pDrlg, pDrlgRoomHint, pLevel);
+-    if (!pDrlgRoom->wRoomsInList[1])
++    if (pDrlgRoom->wRoomsInList[1] == IBLIS_ROOM_HOLDS(pDrlgRoom))   // Iblis Engine: 1.14d's test of !count, less the engine's holds
+     {
+         DRLGACTIVATE_RoomSetAndPropagateStatus(pDrlgRoom, 1);
+     }
+@@ -617,3 +621,85 @@
+ 
+ extern ROOMEXSTATUSFN gRoomExUnsetStatus[4] = { (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExStatusUnset_ClientInRoom, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExStatusUnset_ClientInSight, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExStatusUnset_ClientOutOfSight, (ROOMEXSTATUSFN)&DRLGACTIVATE_RoomExStatusUnset_Untile }; // 0x00744394
+ #include "D2CommonApi.h"
++
++// Iblis Engine: a wider view (docs/PORT_PLATFORM.md). At a high resolution the screen shows rooms beyond the ones the
++// server puts in sight, so the client holds those rooms in sight itself: their tiles load and the floor and wall
++// passes draw them. Client-only: the client builds its own map from the game's seed, and the server's rooms and
++// units are untouched. With no holds (every mode but the high-resolution one) this is 1.14d.
++static D2DrlgStrc* gpIblisViewDrlg;
++static D2DrlgRoomStrc* gapIblisViewRooms[256];
++static int gnIblisViewRooms;
++
++static void IBLIS_ReleaseViewRoom(int nIndex)
++{
++    D2DrlgRoomStrc* pDrlgRoom = gapIblisViewRooms[nIndex];
++    if (IBLIS_ROOM_HOLDS(pDrlgRoom) > 0)
++    {
++        --IBLIS_ROOM_HOLDS(pDrlgRoom);
++        DRLGACTIVATE_RoomUnsetAndPropagateStatus(pDrlgRoom, 1);
++    }
++    gapIblisViewRooms[nIndex] = gapIblisViewRooms[--gnIblisViewRooms];
++}
++
++static int IBLIS_ViewRoomInRange(D2DrlgRoomStrc* pDrlgRoom, int nTileX, int nTileY, int nRange)
++{
++    const D2DrlgCoordStrc* pCoord = &pDrlgRoom->pDrlgCoord;
++    return pCoord->nPosX <= nTileX + nRange && pCoord->nPosX + pCoord->nWidth >= nTileX - nRange &&
++           pCoord->nPosY <= nTileY + nRange && pCoord->nPosY + pCoord->nHeight >= nTileY - nRange;
++}
++
++// The map is being freed: its rooms go with it, holds included.
++void __stdcall IBLIS_DRLG_ForgetViewRooms(D2DrlgStrc* pDrlg)
++{
++    if (pDrlg == gpIblisViewDrlg)
++    {
++        gpIblisViewDrlg = 0;
++        gnIblisViewRooms = 0;
++    }
++}
++
++// Holds in sight every room of the player's map within nRange tiles of (nTileX, nTileY), releases the held rooms
++// that have left it (with 2 tiles' slack), and writes the held rooms that have loaded to ppRooms (at most nMaxRooms).
++// nRange 0 releases every hold. Returns the number written.
++int __stdcall IBLIS_DUNGEON_UpdateViewRooms(D2ActiveRoomStrc* pPlayerRoom, int nTileX, int nTileY, int nRange,
++                                            D2ActiveRoomStrc** ppRooms, int nMaxRooms)
++{
++    D2DrlgRoomStrc* pHere = pPlayerRoom ? pPlayerRoom->pDrlgRoom : 0;
++    D2DrlgStrc* pDrlg = pHere ? pHere->ptDrlgLevel->pDrlg : 0;
++    if (pDrlg != gpIblisViewDrlg || !nRange)
++    {
++        while (gnIblisViewRooms)
++            IBLIS_ReleaseViewRoom(gnIblisViewRooms - 1);
++        gpIblisViewDrlg = pDrlg;
++    }
++    if (!pDrlg || !nRange)
++        return 0;
++
++    for (int i = gnIblisViewRooms - 1; i >= 0; --i)
++    {
++        if (!IBLIS_ViewRoomInRange(gapIblisViewRooms[i], nTileX, nTileY, nRange + 2))
++            IBLIS_ReleaseViewRoom(i);
++    }
++
++    for (D2DrlgLevelStrc* pLevel = pDrlg->pLevel; pLevel; pLevel = pLevel->pNextLevel)
++    {
++        for (D2DrlgRoomStrc* pDrlgRoom = pLevel->ptRoomFirst; pDrlgRoom; pDrlgRoom = pDrlgRoom->pDrlgRoomNext)
++        {
++            if (IBLIS_ROOM_HOLDS(pDrlgRoom) || !IBLIS_ViewRoomInRange(pDrlgRoom, nTileX, nTileY, nRange))
++                continue;
++            if (gnIblisViewRooms >= (int)(sizeof(gapIblisViewRooms) / sizeof(gapIblisViewRooms[0])))
++                break;
++            ++IBLIS_ROOM_HOLDS(pDrlgRoom);
++            DRLGACTIVATE_RoomSetAndPropagateStatus(pDrlgRoom, 1);
++            gapIblisViewRooms[gnIblisViewRooms++] = pDrlgRoom;
++        }
++    }
++
++    int nRooms = 0;
++    for (int i = 0; i < gnIblisViewRooms && nRooms < nMaxRooms; ++i)
++    {
++        if (gapIblisViewRooms[i]->pRoom)
++            ppRooms[nRooms++] = gapIblisViewRooms[i]->pRoom;
++    }
++    return nRooms;
++}
 diff -ruN a/Source/D2Gdi/Src/gdiCore.cpp b/Source/D2Gdi/Src/gdiCore.cpp
---- a/Source/D2Gdi/Src/gdiCore.cpp	2026-12-02 08:30:18.310287469 -0800
-+++ b/Source/D2Gdi/Src/gdiCore.cpp	2026-12-02 07:38:29.503212320 -0800
+--- a/Source/D2Gdi/Src/gdiCore.cpp	2026-12-02 09:09:20.446781148 -0800
++++ b/Source/D2Gdi/Src/gdiCore.cpp	2026-12-02 08:59:52.576457209 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_INTPTR
  #define D2_INTPTR int
@@ -1167,8 +1416,44 @@ diff -ruN a/Source/D2Gdi/Src/gdiCore.cpp b/Source/D2Gdi/Src/gdiCore.cpp
      }
      else
      {
+@@ -839,3 +848,35 @@
+ {
+     return GDICORE_DrawImage(context, second, third, fourth, fifth, last);
+ }
++
++// Iblis Engine: two software-drawing helpers for engine UI built from the game's own art (the high-resolution
++// control panel bridge, D2Client/UI/panel.cpp). GDI only: they read and write its 8-bit back buffer.
++
++// Draws a cel into an 8-bit buffer of nWidth x nHeight (pitch nWidth) instead of the screen, as GDICORE_DrawImage
++// draws it there (draw mode 5, no gamma, no palette).
++int __stdcall IBLIS_GDI_RenderCel(D2GfxDataStrc* pContext, int nX, int nY, unsigned char* pBuffer, int nWidth, int nHeight)
++{
++    if (!D2CMPSpriteValidate(pContext, 0, 1))
++        return 0;
++    int nValue;
++    const D2_INTPTR nCaps = GDICORE_GetSetting(5, &nValue);
++    CelDraw(pContext, nX, nY, 0, nWidth, pBuffer, nHeight, nWidth, 0, nCaps, 0);
++    return 1;
++}
++
++// Copies an 8-bit image (pitch nWidth) into the back buffer at (nX, nY), clipped to it.
++void __stdcall IBLIS_GDI_Blit(int nX, int nY, int nWidth, int nHeight, const unsigned char* pPixels)
++{
++    if (!gpScreenBuffer_007C9154)
++        return;
++    for (int nRow = 0; nRow < nHeight; ++nRow)
++    {
++        const int nY2 = nY + nRow;
++        if (nY2 < 0 || nY2 >= gnRenderHeight)
++            continue;
++        int nX0 = nX < 0 ? 0 : nX;
++        int nX1 = nX + nWidth > gnRenderWidth ? gnRenderWidth : nX + nWidth;
++        if (nX1 > nX0)
++            memcpy(gpScreenBuffer_007C9154 + nY2 * gnRenderWidth + nX0, pPixels + nRow * nWidth + (nX0 - nX), nX1 - nX0);
++    }
++}
 diff -ruN a/Source/D2Gdi/Unknown_006C8A60.cpp b/Source/D2Gdi/Unknown_006C8A60.cpp
---- a/Source/D2Gdi/Unknown_006C8A60.cpp	2026-12-02 08:30:18.019632102 -0800
+--- a/Source/D2Gdi/Unknown_006C8A60.cpp	2026-12-02 09:09:20.085740989 -0800
 +++ b/Source/D2Gdi/Unknown_006C8A60.cpp	2026-12-02 08:05:31.738091639 -0800
 @@ -1,3 +1,4 @@
 +#include "IblisResolution.h"
@@ -1236,7 +1521,7 @@ diff -ruN a/Source/D2Gdi/Unknown_006C8DA0.cpp b/Source/D2Gdi/Unknown_006C8DA0.cp
          }
  
 diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
---- a/Source/D2Gfx/SRC/Window.cpp	2026-12-02 08:30:18.269531155 -0800
+--- a/Source/D2Gfx/SRC/Window.cpp	2026-12-02 09:09:20.403290572 -0800
 +++ b/Source/D2Gfx/SRC/Window.cpp	2026-12-02 08:16:46.204019841 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_UINTPTR
@@ -1376,7 +1661,7 @@ diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
          ganRowOffsets[i] = nValue;
          nValue += gnScreenPitch;
 diff -ruN a/Source/D2Win/D2Win.h b/Source/D2Win/D2Win.h
---- a/Source/D2Win/D2Win.h	2026-12-02 08:30:18.143467338 -0800
+--- a/Source/D2Win/D2Win.h	2026-12-02 09:09:20.213027926 -0800
 +++ b/Source/D2Win/D2Win.h	2026-12-02 07:49:20.966742681 -0800
 @@ -46,7 +46,7 @@
  extern int gnDDrawGammaScale; // 0x0072F7C8
@@ -1401,8 +1686,8 @@ diff -ruN a/Source/Include/D2GfxApi2.h b/Source/Include/D2GfxApi2.h
  extern int gnInnerLeft; // 0x007D2328
 diff -ruN a/Source/Include/IblisResolution.h b/Source/Include/IblisResolution.h
 --- a/Source/Include/IblisResolution.h	1969-12-31 16:00:00.000000000 -0800
-+++ b/Source/Include/IblisResolution.h	2026-12-02 08:05:39.029036728 -0800
-@@ -0,0 +1,128 @@
++++ b/Source/Include/IblisResolution.h	2026-12-02 08:59:52.576457209 -0800
+@@ -0,0 +1,133 @@
 +// Iblis Engine: native high resolutions (docs/PORT_PLATFORM.md).
 +//
 +// Mode 3 (1344x700 in 1.14d) is the high-resolution mode: its size is the one given as -res WIDTHxHEIGHT on the
@@ -1531,3 +1816,8 @@ diff -ruN a/Source/Include/IblisResolution.h b/Source/Include/IblisResolution.h
 +{
 +    return IBLIS_IsHighResolution() ? 320 : nWidth / 2;
 +}
++
++// Software-drawing helpers for engine UI built from the game's own art (D2Gdi/Src/gdiCore.cpp; GDI only).
++struct D2GfxDataStrc;
++int __stdcall IBLIS_GDI_RenderCel(D2GfxDataStrc* pContext, int nX, int nY, unsigned char* pBuffer, int nWidth, int nHeight);
++void __stdcall IBLIS_GDI_Blit(int nX, int nY, int nWidth, int nHeight, const unsigned char* pPixels);
