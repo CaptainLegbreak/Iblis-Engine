@@ -47,14 +47,16 @@ for dp, _, fs in os.walk(os.path.join(build, "CMakeFiles")):
     if len(objs) == 1:                               # llvm-nm names the file only when given several
         cur = objs[0].replace(os.sep, "/")
         cur = cur.split(".dir/", 1)[1][:-4] if ".dir/" in cur else cur
+        cur = cur[len("x64/tree/"):] if cur.startswith("x64/tree/") else cur
     for line in out.splitlines():
         if line.endswith(":") and line.startswith("/"):
             cur = line[:-1].replace(os.sep, "/")
             cur = cur.split(".dir/", 1)[1][:-4] if ".dir/" in cur else cur
+            cur = cur[len("x64/tree/"):] if cur.startswith("x64/tree/") else cur
             continue
         w = line.split()
         if cur and len(w) == 3 and w[1] in "tdbr":
-            m = re.match(r"^\?(\w+)@@[23Y]", w[2]) or re.match(r"^_(\w+)$", w[2])
+            m = re.match(r"^\?(\w+)@@[23Y]", w[2]) or re.match(r"^_?(\w+)$", w[2])
             if w[2] in wanted or (m and m.group(1) in other_ids):
                 local[w[2]].append(cur)
 

@@ -1,5 +1,7 @@
 # Running the port (M1)
 
+> The 32-bit 1:1 port, the x86 build of this repo (`x86/build.cmake`, configured with `-A Win32`). It moved here from Iblis-Engine on 2026-12-02, and "the engine" below means this 32-bit build.
+
 M1 is the first Game.exe the ordinary toolchain links from Iblis Codex's source (docs/PORT_COMPILE.md,
 docs/PORT_LINK.md). It is the 1.14d game, built by Visual Studio 2022 instead of 2005: no gameplay changes, no new
 features. This checklist is how a build gets tried and what to report.

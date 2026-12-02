@@ -3,13 +3,13 @@
 // calls the same functions by name.
 #pragma once
 
-#include "../../Source/Include/D2Structs.h"
-#include "../../Source/Include/D2Primitives.h"
-#include "../../Source/Include/D2DataTbls.h"
-#include "../../Source/Include/D2Drlg.h"
-#include "../../Source/Include/D2DrlgRooms.h"
-#include "../../Source/Include/D2GameStrc.h"
-#include "../../Source/Include/D2ItemsWorld.h"
+#include "D2Structs.h"
+#include "D2Primitives.h"
+#include "D2DataTbls.h"
+#include "D2Drlg.h"
+#include "D2DrlgRooms.h"
+#include "D2GameStrc.h"
+#include "D2ItemsWorld.h"
 
 struct D2ClientStrc;
 

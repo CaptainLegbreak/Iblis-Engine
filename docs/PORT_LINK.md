@@ -1,22 +1,24 @@
 # Linking with a current linker
 
+> The 32-bit 1:1 port, the x86 build of this repo (`x86/build.cmake`, configured with `-A Win32`). It moved here from Iblis-Engine on 2026-12-02, and "the engine" below means this 32-bit build.
+
 What keeps the engine from linking as an ordinary program: every unresolved and duplicate symbol of the link with
 the modern linker, sorted the way Iblis Codex's `tools/linkdebt.py` sorts its link debt. A measurement: nothing in
 the game source is fixed here. The Codex lanes fix the source in Codex (lanes 11 and 12 on link debt), and the
 fixes come back with the next sync. Remeasure after each sync:
 
     ninja -C build -k 0 2> link.log                       # or the Visual Studio build's output
-    python tools/link_report.py build link.log ../Iblis-Codex --md links.md
+    python x86/tools/link_report.py build link.log ../Iblis-Codex --md links.md
 
-Last measured: 2026-12-01, Source/ at Codex 8702528 (#569) (tools/CODEX_SYNC), `link` 14.44.35230.0, the CMake build of
+Last measured: 2026-12-01, Source/ at Codex 3cdf1e5 (#572) (tools/CODEX_SYNC), `link` 14.44.35230.0, the CMake build of
 docs/PORT_COMPILE.md (every object of the 22 module libraries and the program, `/WHOLEARCHIVE`).
 
 ## Result
 
-Without the link lists (an empty `link_aliases.cpp`), the link of Game.exe fails with **1,105 unresolved symbols**
+Without the link lists (an empty `link_aliases.cpp`), the link of Game.exe fails with **1,077 unresolved symbols**
 (LNK2001/LNK2019) and **no symbol defined more than once** (LNK2005). Counted as references, one per symbol and file
-that asks for it: **1,401**. With the lists regenerated (`link_aliases.py` with Codex's link map: 912 aliases, and
-`cmake/link_retarget.txt`, `link_layout.txt`, `link_bss.txt`): **unresolved 0, defined twice 0, Game.exe links**.
+that asks for it: **1,358**. With the lists regenerated (`link_aliases.py` with Codex's link map: 886 aliases, and
+`x86/cmake/link_retarget.txt`, `link_layout.txt`, `link_bss.txt`): **unresolved 0, defined twice 0, Game.exe links**.
 
 (At Codex ce6a7ea, #561: 398 unresolved and 203 defined twice, 919 references, measured with the aliases of that time.)
 
@@ -37,14 +39,14 @@ inline); `import` is empty because the Bink, Smacker and IJL imports link agains
 
 ## Link aliases (Source/Main/link_aliases.cpp)
 
-Before measuring, the build links `Source/Main/link_aliases.cpp`, which `tools/link_aliases.py` regenerates after each
+Before measuring, the build links `Source/Main/link_aliases.cpp`, which `x86/tools/link_aliases.py` regenerates after each
 sync. It binds each reference whose name differs from its definition's (type, ident, placeholder) to the definition at
 the address the reference's declaration names, as Codex's linker binds by address. It aliases only where the two agree
-on calling convention, argument bytes and return register (`tools/abi.py`); a reference used only from data (a table
+on calling convention, argument bytes and return register (`x86/tools/abi.py`); a reference used only from data (a table
 of function pointers) is bound for its address alone. No game source is changed, and an alias drops out when Codex
 fixes the declaration.
 
-At Codex 8702528 (#569): **912 aliases** (83 of them address-only), with Codex's map; at ce6a7ea: 1197 aliases (311 of them address-only), unresolved symbols with them **398** (1222 at 16572ad). Checked against
+At Codex 3cdf1e5 (#572): **886 aliases** (82 of them address-only), with Codex's map; at ce6a7ea: 1197 aliases (311 of them address-only), unresolved symbols with them **398** (1222 at 16572ad). Checked against
 Codex's own `LINK_DEBT.json` (linkdebt.py with the user's Game.exe): 2803 agree; 3 bind the same address through the
 one external definition where Codex names it differently (`gpHoverItem`, `gbGoldButtonDisabled`); 25 aren't in Codex's
 list (references in code Codex's ordinary link leaves out, or tables the engine holds as source) and were checked by
@@ -53,9 +55,9 @@ hand: each binds to the definition carrying the declared address.
 Not aliased because the reference and the definition disagree on the calling interface (a real ABI disagreement, a
 crash risk, for Codex lane 12): **77**, by kind: calling convention 43, return eax 12, argument bytes 22. They are listed, each with both prototypes, on the lane 14 board and Codex `lanes/from-lane14.md` (coord branch).
 
-## How the alias check decides a call is safe (tools/abi.py)
+## How the alias check decides a call is safe (x86/tools/abi.py)
 
-An alias binds a call to a definition whose declaration differs, so `tools/abi.py` checks that the call still
+An alias binds a call to a definition whose declaration differs, so `x86/tools/abi.py` checks that the call still
 works: by what the x86 calling conventions do at the call, not by their names. The definition must pop the stack
 bytes the caller expects popped, read only registers the caller sets (ECX, EDX) and stack bytes the caller pushes,
 and return a value in EAX where the caller reads one. So:
@@ -128,7 +130,7 @@ source defines under their name:
 
 - a name the engine defines at the same address (another file's name for the same global) binds to it;
 - a place inside a global the engine defines (`gnGlobal_007BCA34`, a field of `gtTradePage2Grid`; `gaResourceGroups`
-  inside `gLargePool`) is pointed at that global plus the offset (`cmake/link_retarget.txt`, applied by #64's
+  inside `gLargePool`) is pointed at that global plus the offset (`x86/cmake/link_retarget.txt`, applied by #64's
   `comdat_any.py`);
 - a zero-initialised global no source defines is defined by the engine, its 1.14d size (`iblis_bss_<VA>`), and
   every name in it points into it (ChatDlg's `gaNewGames`, `gatReplyEntries` and `gaGames` share one block, as in
@@ -159,13 +161,13 @@ MainMenus.cpp's `gControl`, which no file defines. The four duplicates are Codex
 **Measured** on a tree synced from Codex lane14/link-1 (main #562 + addr-2, addr-3, link-1), with #64's lists:
 **unresolved 0, defined twice 0: Game.exe links**, no linker warnings.
 
-## Copies of one function (tools/comdat_any.py)
+## Copies of one function (x86/tools/comdat_any.py)
 
 Iblis Codex keeps some functions in more than one file: a copy compiled next to its call sites so their code comes
 out as 1.14d's did. Codex's byte-exact build places only the one at the function's address; an ordinary link sees
-two definitions of one name (LNK2005). `tools/dup_report.py` compares the engine-compiled code of every copy
+two definitions of one name (LNK2005). `x86/tools/dup_report.py` compares the engine-compiled code of every copy
 (llvm-objdump, jump targets and object-local labels taken out, relocations compared by the symbol they name) and
-writes `cmake/comdat_any.txt`; before each library (and the program) is archived or linked, `tools/comdat_any.py`
+writes `x86/cmake/comdat_any.txt`; before each library (and the program) is archived or linked, `x86/tools/comdat_any.py`
 applies it:
 
 - **identical copies** are one function, as in 1.14d: their COMDAT sections are marked select-any, and the linker
@@ -191,7 +193,7 @@ classes), Fog's three `ERRORMANAGER_VisitModule` copies, two emit helpers (`sub_
 third copies, which a link reports only once the first two are settled: `dup_report.py --merge` adds them; with them,
 **defined twice 203 → 4**.)
 
-## Statics of one 1.14d object (tools/static_export.py)
+## Statics of one 1.14d object (x86/tools/static_export.py)
 
 Some 1.14d objects had file-local (static) globals and functions that every function of the object used. Codex
 splits a few of those objects into pieces (`inv.cpp`, `inv_0048BC10.cpp`, `CharSel.cpp`, `CharSel_0042E600.cpp`, ...)
@@ -199,8 +201,8 @@ so each piece compiles as 1.14d's code did, and a piece names its object's stati
 places the pieces into one image by address. An ordinary link sees an undefined external (`renamed_definition`), and
 where a piece keeps its own static copy, two separate variables where 1.14d had one: an inventory hover flag set in
 one piece and read in another would never change. Removing `static` in Codex changes the 2005 compiler's code for the
-home file (measured: 9 of 13 units flip), so the link does it. `tools/static_export.py` writes two more kinds of line
-for `cmake/comdat_any.txt`:
+home file (measured: 9 of 13 units flip), so the link does it. `x86/tools/static_export.py` writes two more kinds of line
+for `x86/cmake/comdat_any.txt`:
 
 - `export SOURCE SYMBOL`: the home object's static definition becomes external;
 - `drop SOURCE SYMBOL` (as for functions, now also for a static): another piece's own copy becomes a reference to
@@ -217,7 +219,7 @@ A static that a file names under another name (link_report's placeholder and dif
 `gpCurrentCharEntry`, which another piece calls `gpCharEntry_00779DC0`) is exported the same way, so the alias check
 of #62/#65 can bind the other name to it: 21 more exports and drops.
 
-`comdat_any.py` also applies `cmake/link_retarget.txt` (written by #65's `link_aliases.py`): `SYMBOL TARGET OFFSET`
+`comdat_any.py` also applies `x86/cmake/link_retarget.txt` (written by #65's `link_aliases.py`): `SYMBOL TARGET OFFSET`
 points every reference to SYMBOL at TARGET+OFFSET, for a name that is a place inside a global (1.14d's
 `gnGlobal_007BCA34` is a field of `gtTradePage2Grid`), which `/alternatename` can't express. The undefined symbol
 is renamed to the target and the offset added to each relocation's in-place addend.
@@ -228,38 +230,38 @@ is renamed to the target and the offset added to each relocation's in-place adde
 |---|---:|---:|
 | import | 0 | 0 |
 | runtime_library | 2 | 1 |
-| type_disagreement | 668 | 532 |
+| type_disagreement | 637 | 509 |
 | different_identifier | 88 | 69 |
-| placeholder | 481 | 363 |
-| renamed_definition | 28 | 24 |
+| placeholder | 476 | 361 |
+| renamed_definition | 21 | 21 |
 | interior | 6 | 6 |
 | unsourced_data | 95 | 83 |
 | no_address | 33 | 29 |
 | duplicate_data | 0 | 0 |
 | local_copy | 0 | 0 |
-| **total** | 1401 | 1105 |
+| **total** | 1358 | 1077 |
 
 ## By module (references)
 
 | Module | import | crt | type | ident | plchld | renamed | inter | unsrc | noaddr | dup | copy | total |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| D2Client | 0 | 0 | 255 | 15 | 213 | 6 | 0 | 21 | 15 | 0 | 0 | 525 |
+| D2Client | 0 | 0 | 255 | 15 | 208 | 6 | 0 | 21 | 15 | 0 | 0 | 520 |
 | D2Game | 0 | 2 | 173 | 26 | 51 | 1 | 0 | 3 | 1 | 0 | 0 | 257 |
 | D2Common | 0 | 0 | 60 | 8 | 16 | 4 | 0 | 12 | 2 | 0 | 0 | 102 |
-| D2Direct3D | 0 | 0 | 27 | 20 | 39 | 2 | 0 | 6 | 2 | 0 | 0 | 96 |
+| D2Direct3D | 0 | 0 | 26 | 20 | 39 | 2 | 0 | 6 | 2 | 0 | 0 | 95 |
 | D2Launch | 0 | 0 | 17 | 3 | 50 | 3 | 4 | 2 | 1 | 0 | 0 | 80 |
-| D2Win | 0 | 0 | 41 | 2 | 18 | 1 | 0 | 0 | 0 | 0 | 0 | 62 |
 | D2Multi | 0 | 0 | 15 | 1 | 38 | 0 | 2 | 6 | 0 | 0 | 0 | 62 |
-| Fog | 0 | 0 | 14 | 0 | 4 | 3 | 0 | 30 | 5 | 0 | 0 | 56 |
+| Fog | 0 | 0 | 12 | 0 | 4 | 3 | 0 | 30 | 5 | 0 | 0 | 54 |
+| D2Win | 0 | 0 | 27 | 2 | 18 | 0 | 0 | 0 | 0 | 0 | 0 | 47 |
 | D2CMP | 0 | 0 | 18 | 2 | 4 | 1 | 0 | 4 | 4 | 0 | 0 | 33 |
-| D2BNClient | 0 | 0 | 19 | 3 | 5 | 0 | 0 | 2 | 1 | 0 | 0 | 30 |
 | D2Hell | 0 | 0 | 4 | 1 | 15 | 0 | 0 | 3 | 0 | 0 | 0 | 23 |
-| D2Gdi | 0 | 0 | 5 | 0 | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 17 |
+| D2BNClient | 0 | 0 | 11 | 3 | 5 | 0 | 0 | 2 | 1 | 0 | 0 | 22 |
+| D2Gdi | 0 | 0 | 4 | 0 | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 16 |
 | Storm | 0 | 0 | 1 | 6 | 1 | 1 | 0 | 3 | 2 | 0 | 0 | 14 |
-| D2Glide | 0 | 0 | 4 | 0 | 6 | 1 | 0 | 0 | 0 | 0 | 0 | 11 |
-| D2MCPClient | 0 | 0 | 8 | 0 | 1 | 0 | 0 | 2 | 0 | 0 | 0 | 11 |
-| D2DDraw | 0 | 0 | 2 | 0 | 3 | 5 | 0 | 0 | 0 | 0 | 0 | 10 |
+| D2Glide | 0 | 0 | 4 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 10 |
+| D2MCPClient | 0 | 0 | 4 | 0 | 1 | 0 | 0 | 2 | 0 | 0 | 0 | 7 |
 | D2Sound | 0 | 0 | 2 | 0 | 2 | 0 | 0 | 1 | 0 | 0 | 0 | 5 |
+| D2DDraw | 0 | 0 | 1 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 4 |
 | D2Lang | 0 | 0 | 0 | 1 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
 | D2Gfx | 0 | 0 | 2 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
 | Main | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
@@ -369,7 +371,7 @@ is renamed to the target and the offset added to each relocation's in-place adde
 - `DRLGPRESET_GetLinkRawNext`, in Source/D2Client/GAME/Game.cpp, Source/D2Common/DRLG/Preset.cpp, Source/D2Common/Unknown_00650D70.cpp, Source/D2Game/GAME
 
 
-## 1.14d's data order (cmake/link_layout.txt)
+## 1.14d's data order (x86/cmake/link_layout.txt)
 
 Some of the game's code reads past one global into the next, as 1.14d's compiler laid them out: a table indexed
 from its middle (Outdoors.cpp's `gaBorderIndices[nA + 3 * nB]` reads the four entries before it, Codex's
@@ -379,7 +381,7 @@ wrong bytes. So the engine lays its data out in 1.14d's order:
 
 - every global is compiled into a section of its own (`/Gw`);
 - `comdat_any.py` names each global's section after its 1.14d address, read from Codex's map
-  (`cmake/link_layout.txt`, written by #65's `link_aliases.py`): `.rdata$d2006F0FC0`, `.data$d2...`, `.bss$d2...`;
+  (`x86/cmake/link_layout.txt`, written by #65's `link_aliases.py`): `.rdata$d2006F0FC0`, `.data$d2...`, `.bss$d2...`;
   the linker sorts a section's `$` parts by name, so the globals come out in 1.14d's order, each next to its 1.14d
   neighbour;
 - the program links with `/OPT:NOREF /OPT:NOICF`: no global is dropped for having no reference (`gData_006F0FC0`

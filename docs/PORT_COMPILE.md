@@ -1,10 +1,12 @@
 # Compiling with a current compiler
 
+> The 32-bit 1:1 port, the x86 build of this repo (`x86/build.cmake`, configured with `-A Win32`). It moved here from Iblis-Engine on 2026-12-02, and "the engine" below means this 32-bit build.
+
 The state of the engine's source under Visual Studio 2022. Kept current after each sync from Iblis Codex
 (`tools/codex_sync.py`); the source fixes go to the Codex lanes, which make them in Codex and keep the byte-exact
 build, and they come back with the next sync.
 
-Last measured: 2026-12-01, Source/ at Codex 8702528 (#569): 507 of 507 files compile, 29 warnings (unchanged).
+Last measured: 2026-12-01, Source/ at Codex 3cdf1e5 (#572): 507 of 507 files compile, 29 warnings (unchanged).
 
 ## Toolchain
 
@@ -31,8 +33,8 @@ With msvc-wine (its `bin/x86` first in `PATH`):
   D2Direct3D, D2Game, D2Gdi, D2Gfx, D2Glide, D2Hell, D2Lang, D2Launch, D2MCPClient, D2Multi, D2Net, D2Sound,
   D2Win, Fog, SRP, Storm), and the program from `Source/Main`, linked with `/WHOLEARCHIVE` so every object is in
   the program, as in the original link.
-- Each file keeps the compiler options it was originally built with (`cmake/Sources.cmake`, written by
-  `tools/cmake_sources.py` from Codex's `build/units.json`): `/O2 /Oy- /Ob2 /Gd` and the file's own `/GS-`,
+- Each file keeps the compiler options it was originally built with (`x86/cmake/Sources.cmake`, written by
+  `x86/tools/cmake_sources.py` from Codex's `build/units.json`): `/O2 /Oy- /Ob2 /Gd` and the file's own `/GS-`,
   `/EHsc`, `/EHa`, `/Ob1`, `/Oy`, `/O1`, `/Od`, `/TC`. No `/GL`.
 - The switches that make v143 treat the code as Visual C++ 2005 did are one list, `IBLIS_MSVC2005_COMPAT` in
   `CMakeLists.txt`: `/arch:IA32` (x87 floating point, no SSE2 code), `/permissive`, `/Zc:threadSafeInit-`,

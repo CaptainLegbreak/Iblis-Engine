@@ -1,18 +1,34 @@
-# Iblis Engine: the game as one Windows program.
+# Iblis 64: Diablo II 1.14d from Iblis Codex's source, as two builds of the same Source/.
 #
-#   cmake -G "Visual Studio 17 2022" -A Win32 -S . -B build
+# The x64 build (this file): x64/tree, which is Source/ with x64/patches applied by tools/x64_apply.py.
+#   python3 tools/x64_apply.py
+#   cmake -G "Visual Studio 17 2022" -A x64 -S . -B build
 #   cmake --build build --config Release
+#   State of the link: docs/X64_LINK.md.
 #
-# Needs Visual Studio 2022 (v143) for 32-bit x86, and nothing else: no game files, no Iblis Codex.
-# State of the port: docs/PORT_COMPILE.md (compiling) and docs/PORT_LINK.md (linking).
+# The 32-bit 1:1 port (x86/build.cmake): Source/ unpatched, linked in 1.14d's layout.
+#   cmake -G "Visual Studio 17 2022" -A Win32 -S . -B build32
+#   cmake --build build32 --config Release
+#   State of the port: docs/PORT_LINK.md.
+#
+# Each needs Visual Studio 2022 (v143) for its target, and nothing else: no game files, no Iblis Codex.
 cmake_minimum_required(VERSION 3.21)
-project(IblisEngine C CXX)
+project(Iblis64 C CXX)
 
-option(IBLIS_TESTS "Build the engine's tests" OFF)
-option(IBLIS_REPLAY "Build the replay test runners (docs/REPLAY.md)" OFF)
+if(NOT MSVC)
+  message(FATAL_ERROR "Iblis 64 builds with MSVC (Visual Studio 2022): -A x64, or -A Win32 for the 32-bit port.")
+endif()
+if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+  include(x86/build.cmake)
+  return()
+endif()
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+  message(FATAL_ERROR "Iblis 64 builds for x64 (-A x64) or 32-bit x86 (-A Win32).")
+endif()
 
-if(NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
-  message(FATAL_ERROR "Iblis Engine builds with 32-bit MSVC for now (Visual Studio 2022, -A Win32).")
+set(IBLIS_TREE "${CMAKE_SOURCE_DIR}/x64/tree")
+if(NOT EXISTS "${IBLIS_TREE}/Source/Main/Main.cpp")
+  message(FATAL_ERROR "x64/tree is missing: run python3 tools/x64_apply.py first.")
 endif()
 
 # The static runtime, as the original links it.
@@ -25,41 +41,34 @@ foreach(_lang C CXX)
   endforeach()
 endforeach()
 
-# What the game's 2005 code needs from a current compiler: every switch that makes v143 treat the code the way
-# Visual C++ 2005 did, in one place.
-set(IBLIS_MSVC2005_COMPAT
-  /arch:IA32               # x87 floating point, as the original (no SSE2 code generation)
-  /permissive              # 2005's lookup and conversion rules
-  /Zc:threadSafeInit-      # function-local statics initialised without the thread-safe guard 2005 didn't have
-  /Zc:sizedDealloc-        # no sized operator delete, which 2005 didn't have
-  /Zc:wchar_t              # wchar_t a type of its own, as in 2005's default
-  /Zc:forScope             # for-loop variables scoped to the loop (2005's default)
-)
+# What the game's 2005 code needs from a current compiler (as Iblis-Engine's build, less /arch:IA32: x64 has SSE2
+# floating point only).
+set(IBLIS_MSVC2005_COMPAT /permissive /Zc:threadSafeInit- /Zc:sizedDealloc- /Zc:wchar_t /Zc:forScope)
 
-# Options every game source file shares, besides its own.
-# runtime2005.h renames the game's calls to the C runtime functions whose 2005 results the engine reproduces
-# (docs/RUNTIME.md).
-set(IBLIS_COMMON_OPTIONS ${IBLIS_MSVC2005_COMPAT} /Gw /Z7 /W1 /bigobj "/FI${CMAKE_SOURCE_DIR}/Source/Runtime/runtime2005.h")
-set(IBLIS_COMMON_DEFINITIONS _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_DEPRECATE)
+# The 64-bit widths of the patch layer's macros (docs/X64_PATCHES.md). Layout checks on structures that only live in
+# memory are off; every other check (packets, saves, files) is on.
+set(IBLIS_X64_DEFINITIONS
+  "D2_SIZE_T=unsigned __int64" D2_INTPTR=__int64 "D2_UINTPTR=unsigned __int64" D2_LONGPTR=__int64
+  "D2_ULONGPTR=unsigned __int64" D2_MEM_LAYOUT_CHECK_FAIL=1)
+
+set(IBLIS_COMMON_OPTIONS ${IBLIS_MSVC2005_COMPAT} /Gw /Z7 /W1 /bigobj "/FI${IBLIS_TREE}/Source/Runtime/runtime2005.h")
+set(IBLIS_COMMON_DEFINITIONS _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_DEPRECATE ${IBLIS_X64_DEFINITIONS})
 
 include(cmake/Sources.cmake)
 
-# Engine-only code in the original module folders: not from the original build.
-list(APPEND IBLIS_Storm_SOURCES
-  Source/Storm/pklib/explode.cpp
-  Source/Storm/pklib/implode.cpp
-  Source/Storm/pklib/tables.cpp
-  Source/Storm/pklib/codex_names.cpp
-)
-set_source_files_properties(Source/Storm/pklib/explode.cpp Source/Storm/pklib/implode.cpp
-  Source/Storm/pklib/tables.cpp Source/Storm/pklib/codex_names.cpp PROPERTIES COMPILE_OPTIONS "/O2;/GS-")
-
-# Python runs tools/comdat_any.py before each library is archived (see below); without it the link reports the
-# copies Codex keeps for call sites as duplicate definitions.
 find_package(Python3 COMPONENTS Interpreter)
 if(NOT Python3_Interpreter_FOUND)
-  message(WARNING "Python 3 not found: identical function copies won't be folded (duplicate definitions at link)")
+  message(WARNING "Python 3 not found: the link lists (x64/link) aren't applied, and the link fails")
 endif()
+
+# Engine-only code in the original module folders (from Iblis-Engine): Storm's PKWARE routines.
+set(IBLIS_PKLIB_SOURCES
+  ${IBLIS_TREE}/Source/Storm/pklib/explode.cpp
+  ${IBLIS_TREE}/Source/Storm/pklib/implode.cpp
+  ${IBLIS_TREE}/Source/Storm/pklib/tables.cpp
+  ${IBLIS_TREE}/Source/Storm/pklib/codex_names.cpp)
+list(APPEND IBLIS_Storm_SOURCES ${IBLIS_PKLIB_SOURCES})
+set_source_files_properties(${IBLIS_PKLIB_SOURCES} PROPERTIES COMPILE_OPTIONS "/O2;/GS-")
 
 # One static library per original module folder, and the program from Source/Main. Bare-name headers resolve in
 # the file's own module folder first, then in Source/Include.
@@ -70,103 +79,79 @@ foreach(_module IN LISTS IBLIS_MODULES)
   add_library(${_module} STATIC ${IBLIS_${_module}_SOURCES})
   target_compile_options(${_module} PRIVATE ${IBLIS_COMMON_OPTIONS})
   target_compile_definitions(${_module} PRIVATE ${IBLIS_COMMON_DEFINITIONS})
-  target_include_directories(${_module} PRIVATE Source/${_module} Source/Include .)
+  target_include_directories(${_module} PRIVATE ${IBLIS_TREE}/Source/${_module} ${IBLIS_TREE}/Source/Include ${IBLIS_TREE})
   list(APPEND IBLIS_LIBRARIES ${_module})
-  # Identical copies of a function kept in several files (Codex's call-site copies) become one: their COMDATs are
-  # marked select-any before the library is archived (tools/comdat_any.py, list in cmake/comdat_any.txt)
+  # The link lists (x64/link, docs/X64_LINK.md) applied to the objects before the library is archived:
+  # tools/comdat_any.py folds identical copies, drops and localises others, exports statics, retargets and lays out
+  # data (it also reads x64/link/link_retarget.txt, link_layout.txt and link_bss.txt next to the list).
   if(Python3_Interpreter_FOUND)
     add_custom_command(TARGET ${_module} PRE_LINK
-      COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/comdat_any.py ${CMAKE_SOURCE_DIR}/cmake/comdat_any.txt
+      COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/comdat_any.py ${CMAKE_SOURCE_DIR}/x64/link/comdat_any.txt
               ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${_module}.dir
       VERBATIM)
   endif()
 endforeach()
 
-# Engine-only: the C runtime functions whose VS 2022 results differ from the 2005 libcmt 1.14d carries, written to
-# give the 2005 results (docs/RUNTIME.md). Objects of the program itself, so they come before the runtime libraries.
-set(IBLIS_RUNTIME2005_SOURCES Source/Runtime/runtime2005.cpp Source/Runtime/runtime2005_c.c)
+# The C runtime functions whose results differ from the 2005 libcmt 1.14d carries (Iblis-Engine's docs/RUNTIME.md).
+set(IBLIS_RUNTIME2005_SOURCES ${IBLIS_TREE}/Source/Runtime/runtime2005.cpp ${IBLIS_TREE}/Source/Runtime/runtime2005_c.c)
 set_source_files_properties(${IBLIS_RUNTIME2005_SOURCES} PROPERTIES COMPILE_OPTIONS "/O2;/GS-")
 
-add_executable(Game WIN32 ${IBLIS_Main_SOURCES} Source/Main/link_aliases.cpp Source/Main/res/Game.rc
-  ${IBLIS_RUNTIME2005_SOURCES})
+# The movie player behind 1.14d's binkw32, smackw32 and ijl11 imports, which have no x64 DLLs (docs/X64_VIDEO.md).
+# Modern code with its own options: the game's 2005 options and the link lists don't apply to it.
+add_library(IblisVideo STATIC ${CMAKE_SOURCE_DIR}/x64/video/BinkDecoder.cpp ${CMAKE_SOURCE_DIR}/x64/video/BinkApi.cpp
+  ${CMAKE_SOURCE_DIR}/x64/video/JpegApi.cpp)
+target_compile_options(IblisVideo PRIVATE /O2 /EHsc /W3)
+target_compile_definitions(IblisVideo PRIVATE _CRT_SECURE_NO_WARNINGS)
+target_link_libraries(IblisVideo PUBLIC winmm windowscodecs ole32 oleaut32)
+
+# Source/Main/link_aliases.cpp is Iblis-Engine's (x86 symbol names); the x64 link uses x64/link/link_aliases.cpp,
+# written by tools/link_aliases.py for the x64 names.
+add_executable(Game WIN32 ${IBLIS_Main_SOURCES} ${CMAKE_SOURCE_DIR}/x64/link/link_aliases.cpp ${CMAKE_SOURCE_DIR}/x64/link/shims.cpp
+  ${IBLIS_TREE}/Source/Main/res/Game.rc ${IBLIS_RUNTIME2005_SOURCES})
 target_compile_options(Game PRIVATE ${IBLIS_COMMON_OPTIONS})
 target_compile_definitions(Game PRIVATE ${IBLIS_COMMON_DEFINITIONS})
-target_include_directories(Game PRIVATE Source/Main Source/Include .)
+target_include_directories(Game PRIVATE ${IBLIS_TREE}/Source/Main ${IBLIS_TREE}/Source/Include ${IBLIS_TREE})
 target_link_libraries(Game PRIVATE ${IBLIS_LIBRARIES})
-if(Python3_Interpreter_FOUND)
-  add_custom_command(TARGET Game PRE_LINK
-    COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/comdat_any.py ${CMAKE_SOURCE_DIR}/cmake/comdat_any.txt
-            ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/Game.dir
-    VERBATIM)
-endif()
-# Every object of every module goes into the program, as in the original link (a static library would otherwise
-# leave out objects nothing names, with their static constructors).
+# Every object of every module goes into the program, as in the original link.
 foreach(_lib IN LISTS IBLIS_LIBRARIES)
   target_link_options(Game PRIVATE "/WHOLEARCHIVE:${_lib}.lib")
 endforeach()
+if(Python3_Interpreter_FOUND)
+  add_custom_command(TARGET Game PRE_LINK
+    COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/comdat_any.py ${CMAKE_SOURCE_DIR}/x64/link/comdat_any.txt
+            ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/Game.dir
+    VERBATIM)
+endif()
 
-# Import libraries for the video and JPEG DLLs that ship with the game (Bink, Smacker, Intel JPEG Library), built
-# from stubs that only name their exports, into their own folder so they never sit next to Game.exe.
-foreach(_dll binkw32 smackw32 ijl11)
-  set(_stub cmake/imports/${_dll}.cpp)
-  if(EXISTS "${CMAKE_SOURCE_DIR}/cmake/imports/${_dll}.def")
-    list(APPEND _stub cmake/imports/${_dll}.def)
-  endif()
-  add_library(${_dll}_import SHARED ${_stub})
-  set_target_properties(${_dll}_import PROPERTIES OUTPUT_NAME ${_dll}
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/import-stubs"
-    ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/import-stubs")
-  target_link_libraries(Game PRIVATE ${_dll}_import)
-endforeach()
-
-# Loaded where 1.14d loads: a fixed base at 0x00400000, no relocations, no ASLR, no DEP opt-in, as stock Game.exe
-# (DllCharacteristics 0). Tools made for 1.14d (D2DX's glide3x, among others) read the game at its fixed
-# addresses; under ASLR Windows placed the engine elsewhere and they faulted at start-up.
-# /OPT:NOREF,NOICF: every global stays, and none folds into another, so 1.14d's data order holds (cmake/link_layout.txt)
-target_link_options(Game PRIVATE /SAFESEH:NO /LARGEADDRESSAWARE /MANIFEST:NO /BASE:0x400000 /FIXED /DYNAMICBASE:NO /NXCOMPAT:NO /OPT:NOREF /OPT:NOICF)
+# /OPT:NOREF,NOICF: every global stays, and none folds into another, as Iblis-Engine links.
+target_link_options(Game PRIVATE /MANIFEST:NO /OPT:NOREF /OPT:NOICF /MAP)
+target_link_libraries(Game PRIVATE IblisVideo)
 target_link_libraries(Game PRIVATE kernel32 user32 gdi32 advapi32 shell32 ole32 oleaut32 comctl32 comdlg32
   winmm wsock32 ws2_32 wintrust version imm32 ddraw dsound dxguid psapi crypt32 legacy_stdio_definitions)
 
-if(IBLIS_TESTS)
-  add_executable(pklib_test tests/pklib_test.cpp Source/Storm/pklib/explode.cpp Source/Storm/pklib/implode.cpp
-    Source/Storm/pklib/tables.cpp)
-  target_compile_options(pklib_test PRIVATE /EHsc)
-
-  # The 2005-exact runtime functions (docs/RUNTIME.md), against the stock runtime's own results.
-  add_executable(runtime2005_test tests/runtime2005_test.cpp ${IBLIS_RUNTIME2005_SOURCES})
-  target_compile_options(runtime2005_test PRIVATE ${IBLIS_COMMON_OPTIONS})
-  target_compile_definitions(runtime2005_test PRIVATE ${IBLIS_COMMON_DEFINITIONS})
-endif()
-
+# The x64 replay runner (docs/X64_REPLAY.md): Iblis-Engine's replay cases run against the x64 game, linked as Game
+# links, with a console main in place of the game's start. Its outputs are compared with stock 1.14d's (the
+# 32-bit oracle's) by tools/replay/compare.py.
+option(IBLIS_REPLAY "Build the x64 replay runner (docs/X64_REPLAY.md)" ON)
 if(IBLIS_REPLAY)
-  # The oracle maps the player's stock 1.14d Game.exe at 0x00400000, so it keeps that address free.
-  add_executable(replay_oracle tools/replay/oracle.cpp tools/replay/oracle_image.cpp tools/replay/cases.cpp
-    tools/replay/crt_case.cpp)
-  target_link_libraries(replay_oracle PRIVATE bcrypt)
-  target_link_options(replay_oracle PRIVATE /DYNAMICBASE:NO /BASE:0x20000000)
-
-  # The engine runner calls the engine's own code: every module, linked as the program links them (with the link
-  # aliases, the same comdat lists and every object of every module), the game's Main sources included.
-  add_executable(replay_engine tools/replay/engine.cpp tools/replay/engine_crash.cpp tools/replay/cases.cpp
-    tools/replay/crt_case.cpp
-    tools/replay/engine_crt.c ${IBLIS_RUNTIME2005_SOURCES} ${IBLIS_Main_SOURCES} Source/Main/link_aliases.cpp)
-  target_include_directories(replay_engine PRIVATE Source/Main Source/Include .)
+  add_executable(replay_engine ${CMAKE_SOURCE_DIR}/tools/replay/engine.cpp ${CMAKE_SOURCE_DIR}/tools/replay/engine_crash.cpp
+    ${CMAKE_SOURCE_DIR}/tools/replay/cases.cpp
+    ${IBLIS_Main_SOURCES} ${CMAKE_SOURCE_DIR}/x64/link/link_aliases.cpp ${CMAKE_SOURCE_DIR}/x64/link/shims.cpp
+    ${IBLIS_RUNTIME2005_SOURCES})
   target_compile_options(replay_engine PRIVATE ${IBLIS_COMMON_OPTIONS})
   target_compile_definitions(replay_engine PRIVATE ${IBLIS_COMMON_DEFINITIONS})
+  target_include_directories(replay_engine PRIVATE ${IBLIS_TREE}/Source/Main ${IBLIS_TREE}/Source/Include ${IBLIS_TREE})
   target_link_libraries(replay_engine PRIVATE ${IBLIS_LIBRARIES})
   foreach(_lib IN LISTS IBLIS_LIBRARIES)
     target_link_options(replay_engine PRIVATE "/WHOLEARCHIVE:${_lib}.lib")
   endforeach()
-  foreach(_dll binkw32 smackw32 ijl11)
-    target_link_libraries(replay_engine PRIVATE ${_dll}_import)
-  endforeach()
   if(Python3_Interpreter_FOUND)
     add_custom_command(TARGET replay_engine PRE_LINK
-      COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/comdat_any.py ${CMAKE_SOURCE_DIR}/cmake/comdat_any.txt
+      COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/comdat_any.py ${CMAKE_SOURCE_DIR}/x64/link/comdat_any.txt
               ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/replay_engine.dir
       VERBATIM)
   endif()
-  target_link_options(replay_engine PRIVATE /SAFESEH:NO /LARGEADDRESSAWARE /MANIFEST:NO /OPT:NOREF /OPT:NOICF /MAP)   # the map: where a differing case stops
-  target_link_libraries(replay_engine PRIVATE kernel32 user32 gdi32 advapi32 shell32 ole32 oleaut32 comctl32
+  target_link_options(replay_engine PRIVATE /SUBSYSTEM:CONSOLE /MANIFEST:NO /OPT:NOREF /OPT:NOICF /MAP)
+  target_link_libraries(replay_engine PRIVATE IblisVideo kernel32 user32 gdi32 advapi32 shell32 ole32 oleaut32 comctl32
     comdlg32 winmm wsock32 ws2_32 wintrust version imm32 ddraw dsound dxguid psapi crypt32 legacy_stdio_definitions)
 endif()

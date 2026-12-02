@@ -1,0 +1,15 @@
+# Iblis Engine: rules for sessions working here
+
+- This is Iblis Engine (README.md): the engine the Iblis mods run on, based on Iblis-64 (the raw 64-bit port, which
+  also holds the 32-bit 1:1 port). The ports' work is done in Iblis-64 and pulled here with a merge of its main;
+  the engine's own work (renderer, resolutions, platform layer, options, mods) is done here and never goes back.
+- With every option at its default the game plays as 1.14d: the replay cases against stock 1.14d stay identical
+  (docs/X64_REPLAY.md). Every addition is an option, listed in docs/DIFFERENCES.md.
+- Iblis-Codex stays strictly the 1.14d source reconstruction (the owner's ruling): nothing from here goes into it.
+- Source/ is a copy synced from Codex (through Iblis-64): don't hand-edit it. Changes to the game source are
+  patches: the 64-bit port's in x64/patches/ (from Iblis-64; change them there), the engine's in engine/patches/,
+  applied after them.
+- Never commit Blizzard data: no game files, art, sound, video, MPQ/CASC contents, keys. Never commit build
+  output.
+- One PR per step, each with a "What was checked" section. Sessions may merge their own PRs once the checks pass
+  (the owner's permission, Dec 1 2026).
