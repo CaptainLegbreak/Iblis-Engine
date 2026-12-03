@@ -25,6 +25,10 @@ through GDI. That brings fullscreen, and fullscreen at the display's own resolut
 - **Fullscreen** is a borderless window covering the desktop, made by D2Gfx as for Glide. The frame is drawn 1:1
   when it's the window's size. Otherwise it's scaled to fit with its shape kept, using SDL's pixel-art scaling
   (nearest pixel, edges smoothed), as docs/PORT_PLATFORM.md §2a asks.
+- **Focus.** 1.14d's fullscreen modes minimise the window, hide the taskbar and pause drawing when the game loses
+  focus, which exclusive fullscreen needs. SDL's fullscreen is a borderless window, so `-sdl` skips that
+  (`D2Win_COMMANDS_ActivateApp`): Alt-Tab switches windows and the game keeps running behind, as windowed. With
+  the 1.14d behaviour, the picture stayed stuck after Alt-Tab on real Windows.
 - **The mouse.** A window procedure in front of SDL's moves mouse positions from the window into the frame's
   coordinates before the game sees them. The cursor warp the game does in fullscreen (`CURSOR_SetCursorPosition`)
   goes the other way. The same procedure keeps SDL from fixing the window's size, which it does for any window it
@@ -52,4 +56,5 @@ through GDI. That brings fullscreen, and fullscreen at the display's own resolut
   The next step (docs/PORT_PLATFORM.md §2a) moves the tile and cel drawing to the GPU with Glide's full-colour
   lighting and blending, as a renderer of its own.
 - **Input, sound, files and the rest of M3** are still Win32. SDL only presents the frame for now.
-- **Alt-Tab and changing displays** in fullscreen haven't been tried on real Windows.
+- **Changing displays and multiple monitors** in fullscreen haven't been tried on real Windows. Alt-Tab is fixed
+  as above, but couldn't be checked here: Wine doesn't send the focus loss real Windows does.
