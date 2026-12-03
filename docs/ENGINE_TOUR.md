@@ -23,3 +23,22 @@ fight either.
 
 First run (Dec 2 2026, engine main after #83): 22 of 22 steps, no faults. Found by looking at the sheet: the help
 screen (H) draws its labels and arrows at 800x600 places, not at the high-resolution control panel.
+
+## Other sizes and flags
+
+    python3 tools/engine_tour.py GAMEDIR OUTDIR --size 1366x768 --args "-sdl -hud"
+
+`--size` sets the display's size and `--args` sets the game's flags (default `-sdl`; `-seed 1234` is always
+added). The steps are written for 1920x1080 and moved to the size in use:
+
+- menus are 800x600 scaled to fit;
+- the game's frame fills the screen (with `-hud`, 600 rows at the screen's shape);
+- side panels sit at the frame's edges, centred vertically;
+- the belt and control panel sit at its bottom centre;
+- world clicks are offsets from the player.
+
+`IBLIS_TOUR_EXE` runs another exe instead of build/Game.exe, for example a delivered test build.
+
+Run at 1024x768, 1280x720, 1280x1024, 1366x768, 1600x900, 1920x1080, 2560x1440 and 3840x2160, each plain and with
+`-hud`, it found the crash on entering the game at some sizes (Iblis-64's 0047-pool-index). With that fixed, all
+16 runs go 23 of 23 steps with 0 faults.

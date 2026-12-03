@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """A scripted tour of the game's screens at 1920x1080 under Wine (docs/ENGINE_TOUR.md).
 
-    python3 tools/engine_tour.py GAMEDIR [OUTDIR]
+    python3 tools/engine_tour.py GAMEDIR [OUTDIR] [--size WxH] [--args "-sdl -hud"]
 
 GAMEDIR holds the player's own 1.14d MPQs and at least two characters in the second slot's place (nothing from it
 is committed); build/Game.exe is copied in as Game64.exe. The game runs with `-sdl -seed 1234` on a fresh Xvfb
 display (:91, 1920x1080), so the window is fullscreen and Rogue Encampment's layout is the same every run. Every
 step's screenshot goes to OUTDIR (default /tmp/engine_tour), with a contact sheet (tour.png). The report lists
 the faults in the Wine log and the IblisCrash.txt entries of the run; it fails if the game faulted or exited early.
+--size runs it on a display of that size (default 1920x1080) and --args replaces the game's flags (default
+`-sdl`; `-seed 1234` is always added). Coordinates are written for 1920x1080 and moved to the size and flags in use:
+menus are 800x600 scaled to fit, the game's frame fills the screen (`-hud`: 600 rows at the screen's shape, scaled),
+side panels sit at the frame's edges and centre vertically, and the belt and control panel at its bottom centre.
 Needs Xvfb, python-xlib and ImageMagick.
 """
 import os, re, shutil, subprocess, sys, time
@@ -15,25 +19,69 @@ from Xlib import X, XK, display
 from Xlib.ext import xtest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GAMEDIR = sys.argv[1]
-OUT = sys.argv[2] if len(sys.argv) > 2 else '/tmp/engine_tour'
+ARGS = sys.argv[1:]
+SIZE, FLAGS = '1920x1080', '-sdl'
+for opt in ('--size', '--args'):
+    if opt in ARGS:
+        i = ARGS.index(opt)
+        if opt == '--size':
+            SIZE = ARGS[i + 1]
+        else:
+            FLAGS = ARGS[i + 1]
+        del ARGS[i:i + 2]
+GAMEDIR = ARGS[0]
+OUT = ARGS[1] if len(ARGS) > 1 else '/tmp/engine_tour'
+W, H = map(int, SIZE.split('x'))
+# The game's frame: the screen's own size, or with -hud 600 rows at its shape (at least 800 wide), scaled to fill.
+if '-hud' in FLAGS.split() and H > 600:
+    FW, FH = max(800, (W * 600 // H) & ~1), 600
+else:
+    FW, FH = W, H
+FS = W / FW
+
+def menu(x, y):
+    """A point of an 800x600 menu given at 1920x1080 (scaled 1.8, 240 px bars), on this screen."""
+    mx, my = (x - 240) / 1.8, y / 1.8
+    s = min(W / 800, H / 600)
+    return round((W - 800 * s) / 2 + mx * s), round((H - 600 * s) / 2 + my * s)
+
+def frame(x, y):
+    return round(x * FS), round(y * FS)
+
+def world(x, y):
+    """A point given at 1920x1080 as an offset from the screen's centre (the player), in frame pixels."""
+    return frame(FW / 2 + (x - 960), FH / 2 + (y - 540))
+
+def right_panel(x, y):
+    return frame(FW - (1920 - x), (FH - 600) / 2 + (y - 240))
+
+def left_panel(x, y):
+    return frame(x, (FH - 600) / 2 + (y - 240))
+
+def centre(x, y):
+    """A point of the screen's middle (the Esc menu), given at 1920x1080."""
+    return frame(FW / 2 + (x - 960), (FH - 600) / 2 + (y - 240))
+
+def bottom(x800, y800):
+    """A point of the bottom centre (belt, control panel) in 800x600 coordinates."""
+    return frame((FW - 800) / 2 + x800, FH - 600 + y800)
 DPY = ':91'
 os.makedirs(OUT, exist_ok=True)
 for f in os.listdir(OUT):
     if f.endswith('.png'):
         os.remove(os.path.join(OUT, f))
-shutil.copy(os.path.join(ROOT, 'build', 'Game.exe'), os.path.join(GAMEDIR, 'Game64.exe'))
+shutil.copy(os.environ.get('IBLIS_TOUR_EXE', os.path.join(ROOT, 'build', 'Game.exe')), os.path.join(GAMEDIR, 'Game64.exe'))
 crashlog = os.path.join(GAMEDIR, 'IblisCrash.txt')
 if os.path.exists(crashlog):
     os.remove(crashlog)
 
 subprocess.run(['pkill', '-f', 'Xvfb %s ' % DPY])
 time.sleep(1)
-xvfb = subprocess.Popen(['Xvfb', DPY, '-screen', '0', '1920x1080x24'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+xvfb = subprocess.Popen(['Xvfb', DPY, '-screen', '0', '%sx24' % SIZE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(2)
 env = dict(os.environ, DISPLAY=DPY, WINEDEBUG='-all,+seh')
 log = open(os.path.join(OUT, 'wine.log'), 'w')
-game = subprocess.Popen(['wine', 'Game64.exe', '-sdl', '-seed', '1234'], cwd=GAMEDIR, env=env, stdout=log, stderr=subprocess.STDOUT)
+game = subprocess.Popen(['wine', 'Game64.exe'] + FLAGS.split() + ['-seed', '1234'], cwd=GAMEDIR, env=env, stdout=log, stderr=subprocess.STDOUT)
 d = display.Display(DPY)
 shots = []
 
@@ -48,12 +96,20 @@ def key(name):
     xtest.fake_input(d, X.KeyPress, c); d.sync(); time.sleep(0.08)
     xtest.fake_input(d, X.KeyRelease, c); d.sync(); time.sleep(0.25)
 
-def click(x, y):
+def click(p, y=None):
+    x, y = p if y is None else (p, y)
+    return _click(x, y)
+
+def _click(x, y):
     xtest.fake_input(d, X.MotionNotify, x=x, y=y); d.sync(); time.sleep(0.3)
     xtest.fake_input(d, X.ButtonPress, 1); d.sync(); time.sleep(0.12)
     xtest.fake_input(d, X.ButtonRelease, 1); d.sync(); time.sleep(0.3)
 
-def move(x, y):
+def move(p, y=None):
+    x, y = p if y is None else (p, y)
+    return _move(x, y)
+
+def _move(x, y):
     xtest.fake_input(d, X.MotionNotify, x=x, y=y); d.sync(); time.sleep(0.3)
 
 def shot(name):
@@ -66,10 +122,11 @@ def shot(name):
 # (step name, actions). Coordinates are for the fullscreen 1920x1080 window and seed 1234.
 tour = [
     ('menu', lambda: wait(40)),
-    ('char_select', lambda: (click(960, 553), wait(6))),
-    ('class_screen', lambda: (click(450, 896), wait(6))),
+    ('char_select', lambda: (click(menu(960, 553)), wait(6))),
+    ('class_screen', lambda: (click(menu(450, 896)), wait(6))),
     ('back_to_select', lambda: (key('Escape'), wait(4))),
-    ('town', lambda: (click(1000, 220), wait(1), click(1482, 998), wait(30))),
+    ('town', lambda: (click(menu(1000, 220)), wait(1), click(menu(1482, 998)), wait(30))),
+    ('belt_hover', lambda: (move(bottom(436, 577)), wait(1))),
     ('inventory', lambda: (key('i'), wait(1))),
     ('inventory_character', lambda: (key('c'), wait(1))),
     ('character_skilltree', lambda: (key('i'), key('t'), wait(1))),
@@ -81,12 +138,12 @@ tour = [
     ('automap_inventory', lambda: (key('i'), wait(1))),
     ('message_log', lambda: (key('i'), key('Tab'), key('m'), wait(1))),
     ('skill_select', lambda: (key('m'), key('s'), wait(1))),
-    ('stash', lambda: (key('s'), click(828, 462), wait(4))),
-    ('stash_item_held', lambda: (click(1890, 628), wait(1), move(120, 400), wait(1))),
-    ('stash_item_placed', lambda: (click(122, 402), wait(1), move(1300, 900), wait(1))),
-    ('stash_item_back', lambda: (click(122, 402), wait(1), click(1890, 628), wait(1))),
+    ('stash', lambda: (key('s'), click(world(828, 462)), wait(4))),
+    ('stash_item_held', lambda: (click(right_panel(1890, 628)), wait(1), move(left_panel(120, 400)), wait(1))),
+    ('stash_item_placed', lambda: (click(left_panel(122, 402)), wait(1), move(world(1300, 900)), wait(1))),
+    ('stash_item_back', lambda: (click(left_panel(122, 402)), wait(1), click(right_panel(1890, 628)), wait(1))),
     ('esc_menu', lambda: (key('Escape'), wait(1), key('Escape'), wait(1))),
-    ('saved_and_exited', lambda: (click(960, 497), wait(10))),
+    ('saved_and_exited', lambda: (click(centre(960, 497)), wait(10))),
 ]
 
 for name, act in tour:
@@ -108,7 +165,7 @@ entries = []
 if os.path.exists(crashlog):
     entries = [l.rstrip() for l in open(crashlog, errors='replace') if re.match(r'^\d{4}-', l)]
 if shots:
-    subprocess.run(['montage'] + shots + ['-tile', '4x', '-geometry', '480x270+3+3', '-title', 'engine tour',
+    subprocess.run(['montage'] + shots + ['-tile', '4x', '-geometry', '480x270+3+3', '-title', 'engine tour %s %s' % (SIZE, FLAGS),
                                           os.path.join(OUT, 'tour.png')])
 print('%d of %d steps, %s' % (len(shots), len(tour), 'game ran to the end' if ok else 'GAME EXITED EARLY'))
 print('faults in the Wine log: %d' % len(faults))
