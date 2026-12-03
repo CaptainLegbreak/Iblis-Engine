@@ -79,6 +79,10 @@ crashlog = os.path.join(GAMEDIR, 'IblisCrash.txt')
 if os.path.exists(crashlog):
     os.remove(crashlog)
 
+# The Video Options menu's saved resolution would replace the screen's own size: the tour starts without it.
+subprocess.run(['wine', 'reg', 'delete', r'HKCU\Software\Blizzard Entertainment\Diablo II', '/v', 'Iblis Resolution', '/f'],
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+subprocess.run(['wineserver', '-w'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 subprocess.run(['pkill', '-f', 'Xvfb %s ' % DPY])
 time.sleep(1)
 xvfb = subprocess.Popen(['Xvfb', DPY, '-screen', '0', '%sx24' % SIZE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

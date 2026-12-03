@@ -291,8 +291,23 @@ extern "C" void IBLIS_SDL_PresentLayers(const unsigned char* pWorld, int nWorldW
     PlaceFrame(nWidth, nHeight);
     SDL_SetTextureScaleMode(spHud, gtFrameRect.w == nWidth ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_PIXELART);
     SDL_SetTextureScaleMode(spWorld, SDL_SCALEMODE_LINEAR);
+    // The world centred on the HUD's rectangle, one HUD pixel covering nNum / nDen world pixels as in the game
+    // (IblisResolution.h's IBLIS_HudLayerScale): it fills the screen, and the HUD fits in it (by its width on a 5:4
+    // screen, the world showing above and below).
+    float fNum = static_cast<float>(nWorldHeight), fDen = static_cast<float>(nHeight);
+    if (static_cast<long long>(nWorldWidth) * nHeight < static_cast<long long>(nWorldHeight) * nWidth)
+    {
+        fNum = static_cast<float>(nWorldWidth);
+        fDen = static_cast<float>(nWidth);
+    }
+    const float fScale = gtFrameRect.w / nWidth * fDen / fNum;   // screen pixels per world pixel
+    SDL_FRect tWorld;
+    tWorld.w = nWorldWidth * fScale;
+    tWorld.h = nWorldHeight * fScale;
+    tWorld.x = gtFrameRect.x + (gtFrameRect.w - tWorld.w) / 2;
+    tWorld.y = gtFrameRect.y + (gtFrameRect.h - tWorld.h) / 2;
     SDL_RenderClear(gpRenderer);
-    SDL_RenderTexture(gpRenderer, spWorld, nullptr, &gtFrameRect);
+    SDL_RenderTexture(gpRenderer, spWorld, nullptr, &tWorld);
     SDL_RenderTexture(gpRenderer, spHud, nullptr, &gtFrameRect);
     SDL_RenderPresent(gpRenderer);
     SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
