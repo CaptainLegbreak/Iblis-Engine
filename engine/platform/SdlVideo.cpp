@@ -20,6 +20,8 @@
 #include <cstring>
 #include <cctype>
 
+extern "C" const char* IBLIS_CommandLine();
+
 namespace
 {
 SDL_Window* gpWindow;
@@ -35,7 +37,7 @@ SDL_FRect gtFrameRect;   // where the frame is in the window, in window pixels
 bool HasArgument(const char* szName)
 {
     const size_t nLength = std::strlen(szName);
-    const char* p = GetCommandLineA();
+    const char* p = IBLIS_CommandLine();   // the command line and the settings file's flags (Settings.cpp)
     if (!p)
         return false;
     while (*p)
