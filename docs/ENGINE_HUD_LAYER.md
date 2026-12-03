@@ -22,8 +22,13 @@ How it works:
   (`SELECT_AdjustCursorPerspective`) and click targets (`AUTOMAP_ScreenToMap`), `IBLIS_HudToWorldPoint` moves it
   onto the world's screen first.
 
-Not done yet (step 2): text and marks placed by world position but drawn with the HUD. That covers hover names,
-item labels on the ground (Alt), life bars and overhead text. They are still placed for the 600-row screen, so they
-sit off their units toward the centre.
+## Labels that follow the world
+
+Hover names, life-bar names, warp names, item labels on the ground (Alt) and overhead text are drawn with the HUD,
+at positions worked out the 1.14d way: a world position less the HUD screen's origin or view position. Each is
+moved to where that world position shows (`IBLIS_WorldToHudPoint`), so it sits on its unit at the HUD's size. A
+height above the feet (monster heights, the name's 0x48) is scaled the same way (`IBLIS_WorldToHudLength`). The
+sites are UI_DrawUnitHover's position and its heights in ui.cpp, the ground item labels in showitems.cpp, and the
+overhead texts in text.cpp.
 
 Without `-hudlayer` nothing here runs.
