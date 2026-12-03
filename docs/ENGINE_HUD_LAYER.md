@@ -43,13 +43,16 @@ At 1920x1080 under Wine, with `-sdl -hudlayer`:
 
 The engine tour passes (23 of 23 steps, no faults) at all 16 sizes: 800x600, 1024x768, 1152x864, 1280x720,
 1280x800, 1280x1024, 1360x768, 1366x768, 1440x900, 1536x864, 1600x900, 1680x1050, 1920x1080, 1920x1200,
-2560x1080 and 2560x1440.
+2560x1080 and 2560x1440. The tour clears the Video Options menu's saved resolution first. A size saved there replaces
+the screen's own when `-res` isn't given, and an earlier run of this check had left 1440x900 saved.
 
-Known gaps:
+## Screens narrower than 4:3
 
-- At a screen narrower than 4:3 (5:4, such as 1280x1024), the game's screen stays at least 800 wide. World and HUD
-  together are letterboxed to 4:3.
-- In the tour on Xvfb, Wine reports a 2560x1080 desktop with a 16:10 shape, so the frame is pillarboxed there. With
-  `-res 2560x1080` it fills the screen.
+The game's screen is never less than 800 wide. On a 5:4 screen (1280x1024) that makes the HUD wider than 600 rows at
+the screen's shape, so the HUD fits by its width instead: 1280x960, centred. The world still fills the whole
+screen, showing above and below it. One HUD pixel covers the same number of world pixels everywhere that converts
+between the two: `IBLIS_HudLayerScale` (IblisResolution.h) for the cursor, labels and heights, and its copies in
+gdiCore.cpp (the HUD frame's starting picture) and SdlVideo.cpp (where the world is drawn). Both screens are centred on
+the same spot. At every other shape this gives the same result as before.
 
 Without `-hudlayer` nothing here runs.
