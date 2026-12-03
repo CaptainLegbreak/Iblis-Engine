@@ -33,6 +33,16 @@ through GDI. That brings fullscreen, and fullscreen at the display's own resolut
   coordinates before the game sees them. The cursor warp the game does in fullscreen (`CURSOR_SetCursorPosition`)
   goes the other way. The same procedure keeps SDL from fixing the window's size, which it does for any window it
   doesn't see as resizable, so D2Gfx can still size the window for a new resolution.
+- **Cinematics.** 1.14d's GDI renderer has no movie path: its `pfPlayCutscene` returns 0, so the game skips every
+  movie, as stock 1.14d does with `-w`. Under `-sdl`, GDI's three movie functions (gdiCore.cpp) play them the way
+  1.14d's DirectDraw renderer does (`DDCORE_PlayBinkMovie`):
+  - the same file flags for each mode;
+  - a frame decoded when `BinkWait` says it's due;
+  - a key or a mouse button skips the movie, and WM_QUIT ends the game;
+  - half a second's hold after the last frame.
+  Each frame is copied as 32-bit BGRX and drawn by `IBLIS_SDL_PresentMovie`, scaled to fit with its shape kept,
+  smoothly, on black: the 640×292 movies fill a 1920×1080 screen's width. The menus then go back to their own
+  frames. Without `-sdl`, GDI is 1.14d's.
 - **SDL 3** is release 3.4.22, fetched and built as a static library at configure time (engine/engine.cmake;
   `IBLIS_SDL3_SOURCE_DIR` points it at a local checkout). Zlib licence (NOTICE-SDL.txt).
 
@@ -48,6 +58,11 @@ through GDI. That brings fullscreen, and fullscreen at the display's own resolut
 - **`-sdl -w`** at 800×600 (the game and the inventory) and at 1920×1080. At 1920×1080, the control panel is
   identical pixel for pixel to GDI's (`-w`) frame.
 - **`-w` without `-sdl`** still draws through GDI.
+- **Cinematics** under `-sdl` at 1920×1080:
+  - the Blizzard and Blizzard North logos at start-up, each skipped with a click;
+  - The Sister's Lament from the main menu's Cinematics, then a click back to the list.
+  - The in-game act movies end through `WINDOW_Resize` to the high resolution, the path the Video Options
+    Resolution entry already takes. They haven't been played in a game here.
 
 ## Not yet
 

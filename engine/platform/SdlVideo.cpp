@@ -313,6 +313,47 @@ extern "C" void IBLIS_SDL_PresentLayers(const unsigned char* pWorld, int nWorldW
     SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
 }
 
+// A cinematic's frame (GDICORE_OpenSmackCutscene, 32-bit BGRX as BinkCopyToBuffer's type 2 writes it): scaled to fit
+// the window with its shape kept, centred on black, smoothly (the movies are video, not pixel art).
+extern "C" void IBLIS_SDL_PresentMovie(const unsigned char* pPixels, int nWidth, int nHeight)
+{
+    static SDL_Texture* spMovie;
+    static int snWidth, snHeight;
+    if (!gpRenderer || !pPixels || nWidth <= 0 || nHeight <= 0)
+        return;
+    if (!spMovie || nWidth != snWidth || nHeight != snHeight)
+    {
+        if (spMovie)
+            SDL_DestroyTexture(spMovie);
+        spMovie = SDL_CreateTexture(gpRenderer, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, nWidth, nHeight);
+        if (!spMovie)
+            return;
+        SDL_SetTextureScaleMode(spMovie, SDL_SCALEMODE_LINEAR);
+        snWidth = nWidth;
+        snHeight = nHeight;
+    }
+    SDL_UpdateTexture(spMovie, nullptr, pPixels, nWidth * 4);
+    int nWindowWidth = nWidth, nWindowHeight = nHeight;
+    SDL_GetRenderOutputSize(gpRenderer, &nWindowWidth, &nWindowHeight);
+    SDL_FRect tDst;
+    if (static_cast<long long>(nWindowWidth) * nHeight >= static_cast<long long>(nWindowHeight) * nWidth)
+    {
+        tDst.h = static_cast<float>(nWindowHeight);
+        tDst.w = static_cast<float>(nWindowHeight) * nWidth / nHeight;
+    }
+    else
+    {
+        tDst.w = static_cast<float>(nWindowWidth);
+        tDst.h = static_cast<float>(nWindowWidth) * nHeight / nWidth;
+    }
+    tDst.x = (nWindowWidth - tDst.w) / 2;
+    tDst.y = (nWindowHeight - tDst.h) / 2;
+    SDL_SetRenderDrawColor(gpRenderer, 0, 0, 0, 255);
+    SDL_RenderClear(gpRenderer);
+    SDL_RenderTexture(gpRenderer, spMovie, nullptr, &tDst);
+    SDL_RenderPresent(gpRenderer);
+}
+
 // A frame position to the screen position SetCursorPos takes (the game warps the cursor in fullscreen).
 extern "C" void IBLIS_SDL_FrameToScreen(int* pX, int* pY)
 {
