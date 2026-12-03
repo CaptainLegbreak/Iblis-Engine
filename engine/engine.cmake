@@ -22,6 +22,10 @@ target_compile_options(IblisPlatform PRIVATE /O2 /EHsc /W3)
 target_link_libraries(IblisPlatform PUBLIC SDL3::SDL3-static)
 
 target_link_libraries(Game PRIVATE IblisPlatform)
+# The engine's own crash log (docs/ENGINE_CRASHLOG.md): a static object that installs itself, so it goes into the exe
+# directly (in a library nothing would pull it in).
+target_sources(Game PRIVATE ${CMAKE_SOURCE_DIR}/engine/platform/CrashLog.cpp)
+set_source_files_properties(${CMAKE_SOURCE_DIR}/engine/platform/CrashLog.cpp PROPERTIES COMPILE_OPTIONS "/O2;/EHsc;/W3")
 if(TARGET replay_engine)
   target_link_libraries(replay_engine PRIVATE IblisPlatform)
 endif()
