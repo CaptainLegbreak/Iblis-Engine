@@ -223,6 +223,81 @@ extern "C" void IBLIS_SDL_Present(const unsigned char* pPixels, int nWidth, int 
     SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
 }
 
+// -hudlayer (docs/ENGINE_HUD_LAYER.md): the world frame, drawn at its own size, under the HUD frame (the game's own,
+// -hud's 600 rows) scaled to the same rectangle. The HUD frame's pixels that still hold the world's scaled-down copy
+// (pBase) are see-through; the others are the HUD's. The mouse keeps mapping to the HUD frame.
+extern "C" void IBLIS_SDL_PresentLayers(const unsigned char* pWorld, int nWorldWidth, int nWorldHeight,
+                                        const unsigned char* pHud, const unsigned char* pBase, int nWidth, int nHeight,
+                                        const unsigned char* pColors)
+{
+    static SDL_Texture* spWorld;
+    static int snWorldWidth, snWorldHeight;
+    if (!gpRenderer || !pWorld || !pHud || !pBase)
+        return;
+    if ((nWidth != gnTextureWidth || nHeight != gnTextureHeight) && !MakeTexture(nWidth, nHeight))
+        return;
+    if (!spWorld || nWorldWidth != snWorldWidth || nWorldHeight != snWorldHeight)
+    {
+        if (spWorld)
+            SDL_DestroyTexture(spWorld);
+        spWorld = SDL_CreateTexture(gpRenderer, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, nWorldWidth, nWorldHeight);
+        if (!spWorld)
+            return;
+        snWorldWidth = nWorldWidth;
+        snWorldHeight = nWorldHeight;
+    }
+    static SDL_Texture* spHud;   // the HUD frame with an alpha channel (gpTexture stays the plain frame's)
+    static int snHudWidth, snHudHeight;
+    if (!spHud || nWidth != snHudWidth || nHeight != snHudHeight)
+    {
+        if (spHud)
+            SDL_DestroyTexture(spHud);
+        spHud = SDL_CreateTexture(gpRenderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, nWidth, nHeight);
+        if (!spHud)
+            return;
+        SDL_SetTextureBlendMode(spHud, SDL_BLENDMODE_BLEND);
+        snHudWidth = nWidth;
+        snHudHeight = nHeight;
+    }
+
+    std::uint32_t aColors[256];
+    std::memcpy(aColors, pColors, sizeof(aColors));
+    void* pBits;
+    int nPitch;
+    if (!SDL_LockTexture(spWorld, nullptr, &pBits, &nPitch))
+        return;
+    for (int y = 0; y < nWorldHeight; ++y)
+    {
+        const unsigned char* pSrc = pWorld + static_cast<size_t>(y) * nWorldWidth;
+        std::uint32_t* pDst = reinterpret_cast<std::uint32_t*>(static_cast<unsigned char*>(pBits) + static_cast<size_t>(y) * nPitch);
+        for (int x = 0; x < nWorldWidth; ++x)
+            pDst[x] = aColors[pSrc[x]];
+    }
+    SDL_UnlockTexture(spWorld);
+    if (!SDL_LockTexture(spHud, nullptr, &pBits, &nPitch))
+        return;
+    for (int y = 0; y < nHeight; ++y)
+    {
+        const size_t nRow = static_cast<size_t>(y) * nWidth;
+        std::uint32_t* pDst = reinterpret_cast<std::uint32_t*>(static_cast<unsigned char*>(pBits) + static_cast<size_t>(y) * nPitch);
+        for (int x = 0; x < nWidth; ++x)
+        {
+            const unsigned char c = pHud[nRow + x];
+            pDst[x] = c == pBase[nRow + x] ? 0 : (aColors[c] | 0xFF000000u);
+        }
+    }
+    SDL_UnlockTexture(spHud);
+
+    PlaceFrame(nWidth, nHeight);
+    SDL_SetTextureScaleMode(spHud, gtFrameRect.w == nWidth ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_PIXELART);
+    SDL_SetTextureScaleMode(spWorld, SDL_SCALEMODE_LINEAR);
+    SDL_RenderClear(gpRenderer);
+    SDL_RenderTexture(gpRenderer, spWorld, nullptr, &gtFrameRect);
+    SDL_RenderTexture(gpRenderer, spHud, nullptr, &gtFrameRect);
+    SDL_RenderPresent(gpRenderer);
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+}
+
 // A frame position to the screen position SetCursorPos takes (the game warps the cursor in fullscreen).
 extern "C" void IBLIS_SDL_FrameToScreen(int* pX, int* pY)
 {

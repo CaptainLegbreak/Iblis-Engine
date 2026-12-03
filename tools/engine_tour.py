@@ -33,7 +33,8 @@ GAMEDIR = ARGS[0]
 OUT = ARGS[1] if len(ARGS) > 1 else '/tmp/engine_tour'
 W, H = map(int, SIZE.split('x'))
 # The game's frame: the screen's own size, or with -hud 600 rows at its shape (at least 800 wide), scaled to fill.
-if '-hud' in FLAGS.split() and H > 600:
+LAYER = '-hudlayer' in FLAGS.split()
+if ('-hud' in FLAGS.split() or LAYER) and H > 600:
     FW, FH = max(800, (W * 600 // H) & ~1), 600
 else:
     FW, FH = W, H
@@ -49,7 +50,10 @@ def frame(x, y):
     return round(x * FS), round(y * FS)
 
 def world(x, y):
-    """A point given at 1920x1080 as an offset from the screen's centre (the player), in frame pixels."""
+    """A point given at 1920x1080 as an offset from the screen's centre (the player), in world pixels: the frame's
+    own, or with -hudlayer the world layer's (drawn at the screen's size)."""
+    if LAYER:
+        return round(W / 2 + (x - 960)), round(H / 2 + (y - 540))
     return frame(FW / 2 + (x - 960), FH / 2 + (y - 540))
 
 def right_panel(x, y):
