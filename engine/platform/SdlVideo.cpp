@@ -234,6 +234,16 @@ extern "C" void IBLIS_SDL_FrameToScreen(int* pX, int* pY)
     *pY = tPoint.y;
 }
 
+// A frame position to the window's client pixels, which the window procedure above turns back into the same frame
+// position: for the mouse messages the game sends itself (UI_SendMouseMove), which would otherwise be scaled twice.
+extern "C" void IBLIS_SDL_FrameToWindow(int* pX, int* pY)
+{
+    if (!ghWindow || gnTextureWidth <= 0 || gnTextureHeight <= 0)
+        return;
+    *pX = static_cast<int>(gtFrameRect.x + (*pX + 0.5f) * gtFrameRect.w / gnTextureWidth);
+    *pY = static_cast<int>(gtFrameRect.y + (*pY + 0.5f) * gtFrameRect.h / gnTextureHeight);
+}
+
 extern "C" void IBLIS_SDL_Close()
 {
     if (ghWindow && gpfnNextProc)
