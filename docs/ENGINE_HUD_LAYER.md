@@ -31,4 +31,25 @@ height above the feet (monster heights, the name's 0x48) is scaled the same way 
 sites are UI_DrawUnitHover's position and its heights in ui.cpp, the ground item labels in showitems.cpp, and the
 overhead texts in text.cpp.
 
+## Checked in play (step 3)
+
+At 1920x1080 under Wine, with `-sdl -hudlayer`:
+
+- **The Resolution option** in Video Options cycles the list (1920x1080, 1680x1050, 1600x900, 1280x1024,
+  1440x900, ...). The world changes size and is pillarboxed where its shape differs, and the HUD stays the same size.
+- **The automap (Tab)** draws at the HUD's size, with the player's marker on the player.
+- **A click on the ground** walks to the clicked spot.
+- **Talking to an NPC** (Warriv) shows the dialogue box centred, with the text scrolling.
+
+The engine tour passes (23 of 23 steps, no faults) at all 16 sizes: 800x600, 1024x768, 1152x864, 1280x720,
+1280x800, 1280x1024, 1360x768, 1366x768, 1440x900, 1536x864, 1600x900, 1680x1050, 1920x1080, 1920x1200,
+2560x1080 and 2560x1440.
+
+Known gaps:
+
+- At a screen narrower than 4:3 (5:4, such as 1280x1024), the game's screen stays at least 800 wide. World and HUD
+  together are letterboxed to 4:3.
+- In the tour on Xvfb, Wine reports a 2560x1080 desktop with a 16:10 shape, so the frame is pillarboxed there. With
+  `-res 2560x1080` it fills the screen.
+
 Without `-hudlayer` nothing here runs.
