@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Client/ENGINE/Cursor.cpp b/Source/D2Client/ENGINE/Cursor.cpp
---- a/Source/D2Client/ENGINE/Cursor.cpp	2026-12-02 21:04:03.825174230 -0800
-+++ b/Source/D2Client/ENGINE/Cursor.cpp	2026-12-02 21:03:58.198959717 -0800
+--- a/Source/D2Client/ENGINE/Cursor.cpp	2026-12-02 22:59:32.387988359 -0800
++++ b/Source/D2Client/ENGINE/Cursor.cpp	2026-12-02 22:59:13.485999644 -0800
 @@ -17,6 +17,7 @@
  #include "FogApi.h"
  #include "D2GfxApi.h"
@@ -22,8 +22,8 @@ diff -ruN a/Source/D2Client/ENGINE/Cursor.cpp b/Source/D2Client/ENGINE/Cursor.cp
      gnCursorY = nY;
      gnCursorX = nX;
 diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
---- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-02 21:04:03.747750345 -0800
-+++ b/Source/D2Client/ENGINE/Gfx.cpp	2026-12-02 21:03:58.199561732 -0800
+--- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-02 22:59:32.474284963 -0800
++++ b/Source/D2Client/ENGINE/Gfx.cpp	2026-12-02 22:59:13.487104740 -0800
 @@ -1,3 +1,4 @@
 +#include "IblisResolution.h"
  #include "D2LanguageNames.h"
@@ -119,8 +119,8 @@ diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
          }
      }
 diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.cpp
---- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-02 21:04:03.748462377 -0800
-+++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-02 21:03:58.201660618 -0800
+--- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-02 22:59:32.327258945 -0800
++++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-02 22:59:13.488025956 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_UINTPTR
  #define D2_UINTPTR unsigned int
@@ -153,8 +153,8 @@ diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.
              return 1;
          }
 diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
---- a/Source/D2Client/GAME/Game.cpp	2026-12-02 21:04:03.834757674 -0800
-+++ b/Source/D2Client/GAME/Game.cpp	2026-12-02 21:03:58.202422450 -0800
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-02 22:59:32.393797250 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-02 22:59:13.488671805 -0800
 @@ -10,6 +10,7 @@
  #ifndef D2_UINTPTR
  #define D2_UINTPTR unsigned int
@@ -223,8 +223,8 @@ diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
  }
  
 diff -ruN a/Source/D2Client/GAME/Select.cpp b/Source/D2Client/GAME/Select.cpp
---- a/Source/D2Client/GAME/Select.cpp	2026-12-02 21:04:03.454200577 -0800
-+++ b/Source/D2Client/GAME/Select.cpp	2026-12-02 21:03:58.203144529 -0800
+--- a/Source/D2Client/GAME/Select.cpp	2026-12-02 22:59:32.088646171 -0800
++++ b/Source/D2Client/GAME/Select.cpp	2026-12-02 22:59:13.489218000 -0800
 @@ -1,6 +1,7 @@
  #include "D2SkillIds.h"
  #include "D2Client.h"
@@ -252,8 +252,8 @@ diff -ruN a/Source/D2Client/GAME/Select.cpp b/Source/D2Client/GAME/Select.cpp
              SELECT_SetHoverUnit(0);
              return 1;
 diff -ruN a/Source/D2Client/GAME/View.cpp b/Source/D2Client/GAME/View.cpp
---- a/Source/D2Client/GAME/View.cpp	2026-12-02 21:04:03.749637855 -0800
-+++ b/Source/D2Client/GAME/View.cpp	2026-12-02 21:03:58.203550187 -0800
+--- a/Source/D2Client/GAME/View.cpp	2026-12-02 22:59:32.328699990 -0800
++++ b/Source/D2Client/GAME/View.cpp	2026-12-02 22:59:13.489598801 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_INTPTR
  #define D2_INTPTR int
@@ -281,8 +281,8 @@ diff -ruN a/Source/D2Client/GAME/View.cpp b/Source/D2Client/GAME/View.cpp
              tGfxData.nFrame = nFrame + 8;
              TEXTURE_CelDraw(&tGfxData, nX, 0x300, -1, 5, 0);
 diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
---- a/Source/D2Client/GAME/Wall2.cpp	2026-12-02 21:04:03.749937320 -0800
-+++ b/Source/D2Client/GAME/Wall2.cpp	2026-12-02 21:03:58.203877370 -0800
+--- a/Source/D2Client/GAME/Wall2.cpp	2026-12-02 22:59:32.328952632 -0800
++++ b/Source/D2Client/GAME/Wall2.cpp	2026-12-02 22:59:13.489834447 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_INTPTR
  #define D2_INTPTR int
@@ -415,8 +415,8 @@ diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
              {
                  if (((pTile->dwFlags >> 0xE) & 7) == nLayer)
 diff -ruN a/Source/D2Client/UI/Hireables.cpp b/Source/D2Client/UI/Hireables.cpp
---- a/Source/D2Client/UI/Hireables.cpp	2026-12-02 21:04:03.751876385 -0800
-+++ b/Source/D2Client/UI/Hireables.cpp	2026-12-02 21:03:58.204244901 -0800
+--- a/Source/D2Client/UI/Hireables.cpp	2026-12-02 22:59:32.332410494 -0800
++++ b/Source/D2Client/UI/Hireables.cpp	2026-12-02 22:59:13.490337966 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_INTPTR
  #define D2_INTPTR int
@@ -471,8 +471,8 @@ diff -ruN a/Source/D2Client/UI/Hireables.cpp b/Source/D2Client/UI/Hireables.cpp
              if (nX >= 0x2AD && nX <= 0x2CD && nY >= 0x18 && nY <= 0x38)
              {
 diff -ruN a/Source/D2Client/UI/Party.cpp b/Source/D2Client/UI/Party.cpp
---- a/Source/D2Client/UI/Party.cpp	2026-12-02 21:04:03.752439683 -0800
-+++ b/Source/D2Client/UI/Party.cpp	2026-12-02 21:03:58.204851077 -0800
+--- a/Source/D2Client/UI/Party.cpp	2026-12-02 22:59:32.332833007 -0800
++++ b/Source/D2Client/UI/Party.cpp	2026-12-02 22:59:13.490842518 -0800
 @@ -4,6 +4,7 @@
  #include "D2LanguageNames.h"
  
@@ -491,8 +491,8 @@ diff -ruN a/Source/D2Client/UI/Party.cpp b/Source/D2Client/UI/Party.cpp
          nX = sub_00468730();
          int nY = sub_00468740();
 diff -ruN a/Source/D2Client/UI/QuestLog.cpp b/Source/D2Client/UI/QuestLog.cpp
---- a/Source/D2Client/UI/QuestLog.cpp	2026-12-02 21:04:03.722761123 -0800
-+++ b/Source/D2Client/UI/QuestLog.cpp	2026-12-02 21:03:58.205373017 -0800
+--- a/Source/D2Client/UI/QuestLog.cpp	2026-12-02 22:59:32.305730362 -0800
++++ b/Source/D2Client/UI/QuestLog.cpp	2026-12-02 22:59:13.491864578 -0800
 @@ -1,3 +1,4 @@
 +#include "IblisResolution.h"
  #include "D2Client.h"
@@ -538,8 +538,8 @@ diff -ruN a/Source/D2Client/UI/QuestLog.cpp b/Source/D2Client/UI/QuestLog.cpp
          if ((int)(pMsg->lParam >> 16) > gnScreenHeight - 0x2F) return;
      }
 diff -ruN a/Source/D2Client/UI/automap.cpp b/Source/D2Client/UI/automap.cpp
---- a/Source/D2Client/UI/automap.cpp	2026-12-02 21:04:03.753804740 -0800
-+++ b/Source/D2Client/UI/automap.cpp	2026-12-02 21:03:58.206056173 -0800
+--- a/Source/D2Client/UI/automap.cpp	2026-12-02 22:59:32.334119009 -0800
++++ b/Source/D2Client/UI/automap.cpp	2026-12-02 22:59:13.492527386 -0800
 @@ -5,6 +5,7 @@
  #define D2_UINTPTR unsigned int
  #endif
@@ -580,8 +580,8 @@ diff -ruN a/Source/D2Client/UI/automap.cpp b/Source/D2Client/UI/automap.cpp
          {
              gbAutomapLeftPrev = gbAutomapLeft;
 diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
---- a/Source/D2Client/UI/inv.cpp	2026-12-02 21:04:03.870868817 -0800
-+++ b/Source/D2Client/UI/inv.cpp	2026-12-02 21:04:03.314501154 -0800
+--- a/Source/D2Client/UI/inv.cpp	2026-12-02 22:59:32.447751153 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-02 22:59:13.493455875 -0800
 @@ -28,6 +28,7 @@
  // Its definition stays below. Add or remove nothing above it.
  extern D2NpcButtonStrc gaNpcButtons[4]; // 0x007BC9E0
@@ -659,8 +659,8 @@ diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
          return;
      }
 diff -ruN a/Source/D2Client/UI/inv_0048DD90.cpp b/Source/D2Client/UI/inv_0048DD90.cpp
---- a/Source/D2Client/UI/inv_0048DD90.cpp	2026-12-02 21:04:03.891518126 -0800
-+++ b/Source/D2Client/UI/inv_0048DD90.cpp	2026-12-02 21:03:58.208240483 -0800
+--- a/Source/D2Client/UI/inv_0048DD90.cpp	2026-12-02 22:59:32.467842088 -0800
++++ b/Source/D2Client/UI/inv_0048DD90.cpp	2026-12-02 22:59:13.495191081 -0800
 @@ -110,6 +110,7 @@
  #include "D2ClientUi.h"
  #include "D2TxtItems.h"
@@ -679,8 +679,8 @@ diff -ruN a/Source/D2Client/UI/inv_0048DD90.cpp b/Source/D2Client/UI/inv_0048DD9
          int nUnitId;
          if (NPCMENU_GetInteractNpcId(&nUnitId))
 diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
---- a/Source/D2Client/UI/panel.cpp	2026-12-02 21:04:03.758271713 -0800
-+++ b/Source/D2Client/UI/panel.cpp	2026-12-02 21:03:58.208921943 -0800
+--- a/Source/D2Client/UI/panel.cpp	2026-12-02 22:59:32.336634298 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-02 22:59:13.495761332 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_INTPTR
  #define D2_INTPTR int
@@ -892,7 +892,7 @@ diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
          {
 diff -ruN a/Source/D2Client/UI/showitems.cpp b/Source/D2Client/UI/showitems.cpp
 --- a/Source/D2Client/UI/showitems.cpp	2026-12-02 04:43:09.176916477 -0800
-+++ b/Source/D2Client/UI/showitems.cpp	2026-12-02 21:03:58.209432487 -0800
++++ b/Source/D2Client/UI/showitems.cpp	2026-12-02 22:59:13.496274512 -0800
 @@ -1,3 +1,4 @@
 +#include "IblisResolution.h"
  #include "D2Client.h"
@@ -910,8 +910,8 @@ diff -ruN a/Source/D2Client/UI/showitems.cpp b/Source/D2Client/UI/showitems.cpp
                  nX=nProjectedX;
                  nY=nProjectedY;
 diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
---- a/Source/D2Client/UI/text.cpp	2026-12-02 21:04:03.873137784 -0800
-+++ b/Source/D2Client/UI/text.cpp	2026-12-02 21:03:58.209708719 -0800
+--- a/Source/D2Client/UI/text.cpp	2026-12-02 22:59:32.449407575 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-02 22:59:13.496482117 -0800
 @@ -10,6 +10,7 @@
  #ifndef D2_INTPTR
  #define D2_INTPTR int
@@ -956,8 +956,8 @@ diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
      case 3:
          return;
 diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
---- a/Source/D2Client/UI/ui.cpp	2026-12-02 21:04:03.827083941 -0800
-+++ b/Source/D2Client/UI/ui.cpp	2026-12-02 21:03:58.210445794 -0800
+--- a/Source/D2Client/UI/ui.cpp	2026-12-02 22:59:32.389174217 -0800
++++ b/Source/D2Client/UI/ui.cpp	2026-12-02 22:59:13.497220338 -0800
 @@ -4,6 +4,7 @@
  #ifndef D2_INTPTR
  #define D2_INTPTR int
@@ -1065,8 +1065,8 @@ diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
          gnPanelOffsetX = 0x50;
          gnPanelOffsetY = -0x3C;
 diff -ruN a/Source/D2Client/Unknown_0044BA20.cpp b/Source/D2Client/Unknown_0044BA20.cpp
---- a/Source/D2Client/Unknown_0044BA20.cpp	2026-12-02 21:04:03.463275345 -0800
-+++ b/Source/D2Client/Unknown_0044BA20.cpp	2026-12-02 21:03:58.211102458 -0800
+--- a/Source/D2Client/Unknown_0044BA20.cpp	2026-12-02 22:59:32.097336447 -0800
++++ b/Source/D2Client/Unknown_0044BA20.cpp	2026-12-02 22:59:13.497900114 -0800
 @@ -1,3 +1,4 @@
 +#include "IblisResolution.h"
  #include "D2LanguageNames.h"
@@ -1092,7 +1092,7 @@ diff -ruN a/Source/D2Client/Unknown_0044BA20.cpp b/Source/D2Client/Unknown_0044B
      gnSavedScreenWidth = gnScreenWidth;
 diff -ruN a/Source/D2Client/Unknown_0045AE90.cpp b/Source/D2Client/Unknown_0045AE90.cpp
 --- a/Source/D2Client/Unknown_0045AE90.cpp	2026-12-02 05:01:09.368980687 -0800
-+++ b/Source/D2Client/Unknown_0045AE90.cpp	2026-12-02 21:03:58.211625532 -0800
++++ b/Source/D2Client/Unknown_0045AE90.cpp	2026-12-02 22:59:13.498128670 -0800
 @@ -1,3 +1,4 @@
 +#include "IblisResolution.h"
  #include "D2LanguageNames.h"
@@ -1119,8 +1119,8 @@ diff -ruN a/Source/D2Client/Unknown_0045AE90.cpp b/Source/D2Client/Unknown_0045A
      {
      case 0:
 diff -ruN a/Source/D2Client/Unknown_0045FB80.cpp b/Source/D2Client/Unknown_0045FB80.cpp
---- a/Source/D2Client/Unknown_0045FB80.cpp	2026-12-02 21:04:03.764081588 -0800
-+++ b/Source/D2Client/Unknown_0045FB80.cpp	2026-12-02 21:03:58.211813823 -0800
+--- a/Source/D2Client/Unknown_0045FB80.cpp	2026-12-02 22:59:32.341302165 -0800
++++ b/Source/D2Client/Unknown_0045FB80.cpp	2026-12-02 22:59:13.498222866 -0800
 @@ -6,6 +6,7 @@
  #endif
  #include "D2StatIds.h"
@@ -1139,8 +1139,8 @@ diff -ruN a/Source/D2Client/Unknown_0045FB80.cpp b/Source/D2Client/Unknown_0045F
          const int nNewSkills = STATLIST_GetUnitBaseStat(pPlayer, STAT_SKILLPTS, 0);
          if (nNewSkills > 0)
 diff -ruN a/Source/D2Client/Unknown_00472210.cpp b/Source/D2Client/Unknown_00472210.cpp
---- a/Source/D2Client/Unknown_00472210.cpp	2026-12-02 21:04:03.584362454 -0800
-+++ b/Source/D2Client/Unknown_00472210.cpp	2026-12-02 21:03:58.212204329 -0800
+--- a/Source/D2Client/Unknown_00472210.cpp	2026-12-02 22:59:32.200897525 -0800
++++ b/Source/D2Client/Unknown_00472210.cpp	2026-12-02 22:59:13.498519791 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_INTPTR
  #define D2_INTPTR int
@@ -1194,8 +1194,8 @@ diff -ruN a/Source/D2Client/Unknown_00472210.cpp b/Source/D2Client/Unknown_00472
      }
  
 diff -ruN a/Source/D2Client/Unknown_0047CC90.cpp b/Source/D2Client/Unknown_0047CC90.cpp
---- a/Source/D2Client/Unknown_0047CC90.cpp	2026-12-02 21:04:03.874698873 -0800
-+++ b/Source/D2Client/Unknown_0047CC90.cpp	2026-12-02 21:03:58.212863944 -0800
+--- a/Source/D2Client/Unknown_0047CC90.cpp	2026-12-02 22:59:32.450413016 -0800
++++ b/Source/D2Client/Unknown_0047CC90.cpp	2026-12-02 22:59:13.499017699 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_INTPTR
  #define D2_INTPTR int
@@ -1233,7 +1233,7 @@ diff -ruN a/Source/D2Client/Unknown_0047CC90.cpp b/Source/D2Client/Unknown_0047C
          nResolution = 0;
 diff -ruN a/Source/D2Client/Unknown_0049AF60.cpp b/Source/D2Client/Unknown_0049AF60.cpp
 --- a/Source/D2Client/Unknown_0049AF60.cpp	2026-12-02 04:43:09.180916477 -0800
-+++ b/Source/D2Client/Unknown_0049AF60.cpp	2026-12-02 21:03:58.213493650 -0800
++++ b/Source/D2Client/Unknown_0049AF60.cpp	2026-12-02 22:59:13.499583668 -0800
 @@ -1,4 +1,5 @@
  #include "D2Client.h"
 +#include "IblisResolution.h"   // Iblis Engine
@@ -1251,7 +1251,7 @@ diff -ruN a/Source/D2Client/Unknown_0049AF60.cpp b/Source/D2Client/Unknown_0049A
          int nY = sub_00468740();
 diff -ruN a/Source/D2Client/Unknown_0049BB40.cpp b/Source/D2Client/Unknown_0049BB40.cpp
 --- a/Source/D2Client/Unknown_0049BB40.cpp	2026-12-02 04:43:09.180916477 -0800
-+++ b/Source/D2Client/Unknown_0049BB40.cpp	2026-12-02 21:03:58.213680427 -0800
++++ b/Source/D2Client/Unknown_0049BB40.cpp	2026-12-02 22:59:13.499826249 -0800
 @@ -1,6 +1,7 @@
  #include "D2LanguageNames.h"
  
@@ -1279,8 +1279,8 @@ diff -ruN a/Source/D2Client/Unknown_0049BB40.cpp b/Source/D2Client/Unknown_0049B
          if (!gbSent && CUNIT_GetPlayerUnit() && UNITS_GetRoom(CUNIT_GetPlayerUnit()))
          {
 diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
---- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-02 21:04:03.730059467 -0800
-+++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-02 21:03:58.213871081 -0800
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-02 22:59:32.310776206 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-02 22:59:13.500219229 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_UINTPTR
  #define D2_UINTPTR unsigned int
@@ -1469,8 +1469,8 @@ diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6
          D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
          if (STATLIST_GetUnitBaseStat(pPlayer, STAT_STATPTS, 0))
 diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA9C0.cpp
---- a/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-02 21:04:03.829071027 -0800
-+++ b/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-02 21:03:58.214395548 -0800
+--- a/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-02 22:59:32.390248947 -0800
++++ b/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-02 22:59:13.500692032 -0800
 @@ -1,6 +1,7 @@
  #include "D2StateIds.h"
  #include "D2StatIds.h"
@@ -1489,8 +1489,8 @@ diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA
          const int nNewSkills = STATLIST_GetUnitBaseStat(pPlayer, STAT_SKILLPTS, 0);
          if (nNewSkills > 0)
 diff -ruN a/Source/D2Client/Unknown_004BC1B0.cpp b/Source/D2Client/Unknown_004BC1B0.cpp
---- a/Source/D2Client/Unknown_004BC1B0.cpp	2026-12-02 21:04:03.684087229 -0800
-+++ b/Source/D2Client/Unknown_004BC1B0.cpp	2026-12-02 21:03:58.214952040 -0800
+--- a/Source/D2Client/Unknown_004BC1B0.cpp	2026-12-02 22:59:32.273314528 -0800
++++ b/Source/D2Client/Unknown_004BC1B0.cpp	2026-12-02 22:59:13.500995259 -0800
 @@ -7,6 +7,7 @@
  #ifndef D2_INTPTR
  #define D2_INTPTR int
@@ -1509,8 +1509,8 @@ diff -ruN a/Source/D2Client/Unknown_004BC1B0.cpp b/Source/D2Client/Unknown_004BC
          nLineHeight = bLargeFont ? 0x1C : 0x12;
      }
 diff -ruN a/Source/D2Common/DRLG/Drlg.cpp b/Source/D2Common/DRLG/Drlg.cpp
---- a/Source/D2Common/DRLG/Drlg.cpp	2026-12-02 21:04:03.765567927 -0800
-+++ b/Source/D2Common/DRLG/Drlg.cpp	2026-12-02 21:03:58.215536241 -0800
+--- a/Source/D2Common/DRLG/Drlg.cpp	2026-12-02 22:59:32.342873789 -0800
++++ b/Source/D2Common/DRLG/Drlg.cpp	2026-12-02 22:59:13.501553689 -0800
 @@ -767,8 +767,11 @@
  }
  
@@ -1525,7 +1525,7 @@ diff -ruN a/Source/D2Common/DRLG/Drlg.cpp b/Source/D2Common/DRLG/Drlg.cpp
      {
 diff -ruN a/Source/D2Common/DRLG/DrlgActivate.cpp b/Source/D2Common/DRLG/DrlgActivate.cpp
 --- a/Source/D2Common/DRLG/DrlgActivate.cpp	2026-12-02 04:43:09.184916477 -0800
-+++ b/Source/D2Common/DRLG/DrlgActivate.cpp	2026-12-02 21:04:03.308908763 -0800
++++ b/Source/D2Common/DRLG/DrlgActivate.cpp	2026-12-02 22:59:13.501923949 -0800
 @@ -20,6 +20,10 @@
  #include "FogApi.h"
  #include "D2LanguageNames.h"
@@ -1653,8 +1653,8 @@ diff -ruN a/Source/D2Common/DRLG/DrlgActivate.cpp b/Source/D2Common/DRLG/DrlgAct
 +    return nRooms;
 +}
 diff -ruN a/Source/D2Common/DRLG/DrlgRoom.cpp b/Source/D2Common/DRLG/DrlgRoom.cpp
---- a/Source/D2Common/DRLG/DrlgRoom.cpp	2026-12-02 21:04:03.469655640 -0800
-+++ b/Source/D2Common/DRLG/DrlgRoom.cpp	2026-12-02 21:04:03.312061725 -0800
+--- a/Source/D2Common/DRLG/DrlgRoom.cpp	2026-12-02 22:59:32.102295713 -0800
++++ b/Source/D2Common/DRLG/DrlgRoom.cpp	2026-12-02 22:59:13.502099082 -0800
 @@ -602,8 +602,11 @@
  }
  
@@ -1668,8 +1668,8 @@ diff -ruN a/Source/D2Common/DRLG/DrlgRoom.cpp b/Source/D2Common/DRLG/DrlgRoom.cp
  
      DRLGROOM_FreeRoomTiles(pMemPool, pDrlgRoom);
 diff -ruN a/Source/D2Gdi/Src/gdiCore.cpp b/Source/D2Gdi/Src/gdiCore.cpp
---- a/Source/D2Gdi/Src/gdiCore.cpp	2026-12-02 21:04:03.793393225 -0800
-+++ b/Source/D2Gdi/Src/gdiCore.cpp	2026-12-02 21:03:58.216256010 -0800
+--- a/Source/D2Gdi/Src/gdiCore.cpp	2026-12-02 22:59:32.371495056 -0800
++++ b/Source/D2Gdi/Src/gdiCore.cpp	2026-12-02 22:59:13.503360271 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_INTPTR
  #define D2_INTPTR int
@@ -1797,8 +1797,8 @@ diff -ruN a/Source/D2Gdi/Src/gdiCore.cpp b/Source/D2Gdi/Src/gdiCore.cpp
 +    }
 +}
 diff -ruN a/Source/D2Gdi/Unknown_006C8A60.cpp b/Source/D2Gdi/Unknown_006C8A60.cpp
---- a/Source/D2Gdi/Unknown_006C8A60.cpp	2026-12-02 21:04:03.494043767 -0800
-+++ b/Source/D2Gdi/Unknown_006C8A60.cpp	2026-12-02 21:03:58.216832568 -0800
+--- a/Source/D2Gdi/Unknown_006C8A60.cpp	2026-12-02 22:59:32.123311952 -0800
++++ b/Source/D2Gdi/Unknown_006C8A60.cpp	2026-12-02 22:59:13.504133752 -0800
 @@ -1,3 +1,4 @@
 +#include "IblisResolution.h"
  #include "D2Gdi.h"
@@ -1832,7 +1832,7 @@ diff -ruN a/Source/D2Gdi/Unknown_006C8A60.cpp b/Source/D2Gdi/Unknown_006C8A60.cp
          gpTileDrawFunctions->pfDrawFloorTile(pTile, nX, nY, pLight);
 diff -ruN a/Source/D2Gdi/Unknown_006C8DA0.cpp b/Source/D2Gdi/Unknown_006C8DA0.cpp
 --- a/Source/D2Gdi/Unknown_006C8DA0.cpp	2026-12-02 04:43:09.208916479 -0800
-+++ b/Source/D2Gdi/Unknown_006C8DA0.cpp	2026-12-02 21:03:58.217439289 -0800
++++ b/Source/D2Gdi/Unknown_006C8DA0.cpp	2026-12-02 22:59:13.504507849 -0800
 @@ -1,3 +1,4 @@
 +#include "IblisResolution.h"
  #include "D2Gdi.h"
@@ -1865,8 +1865,8 @@ diff -ruN a/Source/D2Gdi/Unknown_006C8DA0.cpp b/Source/D2Gdi/Unknown_006C8DA0.cp
          }
  
 diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
---- a/Source/D2Gfx/SRC/Window.cpp	2026-12-02 21:04:03.804865616 -0800
-+++ b/Source/D2Gfx/SRC/Window.cpp	2026-12-02 21:03:58.217691645 -0800
+--- a/Source/D2Gfx/SRC/Window.cpp	2026-12-02 22:59:32.472022183 -0800
++++ b/Source/D2Gfx/SRC/Window.cpp	2026-12-02 22:59:26.430051931 -0800
 @@ -1,6 +1,7 @@
  #ifndef D2_UINTPTR
  #define D2_UINTPTR unsigned int
@@ -1895,7 +1895,7 @@ diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
  
  D2PaletteTableStrc gtPaletteTables; // 0x007D5458
  
-@@ -626,6 +631,65 @@
+@@ -663,6 +668,92 @@
      }
  }
  
@@ -1938,7 +1938,26 @@ diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
 +                break;
 +            }
 +        }
-+        // Fullscreen through SDL without -res: the desktop's own size, drawn 1:1.
++        // -hud [HEIGHT] (fullscreen SDL, without -res): the game drawn HEIGHT rows tall (600 when no number is
++        // given) at the desktop's shape, and scaled up to fill the screen. The panels, the control panel and the
++        // view then keep the same share of the screen at every desktop size, as in Resurrected.
++        int nHudHeight = 0;
++        for (const char* p = GetCommandLineA(); p && *p; ++p)
++        {
++            if ((p[0] == '-' || p[0] == '/') && (p[1] == 'h' || p[1] == 'H') && (p[2] == 'u' || p[2] == 'U') &&
++                (p[3] == 'd' || p[3] == 'D') && (p[4] == ' ' || !p[4]))
++            {
++                const char* q = p + 4;
++                while (*q == ' ')
++                    ++q;
++                while (*q >= '0' && *q <= '9')
++                    nHudHeight = nHudHeight * 10 + (*q++ - '0');
++                if (!nHudHeight)
++                    nHudHeight = 600;
++                break;
++            }
++        }
++        // Fullscreen through SDL without -res: the desktop's own size, drawn 1:1 (or at -hud's height, scaled).
 +        long nDesktopWidth = 0, nDesktopHeight = 0;
 +        if (!gnIblisResWidth && IBLIS_SDL_Requested() && !IBLIS_SDL_WindowedRequested() &&
 +            IBLIS_SDL_GetDesktopSize(&nDesktopWidth, &nDesktopHeight) &&
@@ -1947,6 +1966,14 @@ diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
 +        {
 +            gnIblisResWidth = nDesktopWidth;
 +            gnIblisResHeight = nDesktopHeight;
++            if (nHudHeight >= 600 && nHudHeight < nDesktopHeight)
++            {
++                long nWidth = (nDesktopWidth * nHudHeight / nDesktopHeight) & ~1L;
++                if (nWidth < 800)
++                    nWidth = 800;
++                gnIblisResWidth = nWidth;
++                gnIblisResHeight = nHudHeight;
++            }
 +        }
 +    }
 +    if (!gnIblisResWidth)
@@ -1961,7 +1988,7 @@ diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
  // 0x004F5570
  void __stdcall WINDOW_GetResolutionSize(int nResolution, long* pWidth, long* pHeight)
  {
-@@ -643,6 +707,8 @@
+@@ -680,6 +771,8 @@
          break;
  
      case 3:
@@ -1970,7 +1997,7 @@ diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
          *pWidth = 1344;
          *pHeight = 700;
          break;
-@@ -711,7 +777,7 @@
+@@ -748,7 +841,7 @@
              nY = 0;
          }
      }
@@ -1979,7 +2006,7 @@ diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
      {
          nX = 0;
          nY = 0;
-@@ -865,14 +931,17 @@
+@@ -902,14 +995,17 @@
      {
          tagRECT tClientRect = { 0 };
          GetClientRect(ghWnd, &tClientRect);
@@ -1999,7 +2026,7 @@ diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
          }
      }
  
-@@ -893,7 +962,7 @@
+@@ -930,7 +1026,7 @@
          void* hWnd = ghWnd;
          tagRECT tClientRect = { 0 };
          GetClientRect(hWnd, &tClientRect);
@@ -2008,7 +2035,7 @@ diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
          {
              tagRECT tWorkArea = { 0 };
              SystemParametersInfoA(0x30, 0, &tWorkArea, 0);
-@@ -1946,11 +2015,11 @@
+@@ -1983,11 +2079,11 @@
      const int nBottom = nHeight - 0x2F;
      if (gnViewMatrixAdjust == 1)
      {
@@ -2022,7 +2049,7 @@ diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
      }
      gnScreen_7D2338 = nBottom;
      gnInnerBlockLeft = nLeft;
-@@ -1978,7 +2047,7 @@
+@@ -2015,7 +2111,7 @@
  void __cdecl CMNSUBTILE_BuildLineOffsets()
  {
      int nValue = -32 * gnScreenPitch;
@@ -2032,8 +2059,8 @@ diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
          ganRowOffsets[i] = nValue;
          nValue += gnScreenPitch;
 diff -ruN a/Source/D2Win/D2Win.h b/Source/D2Win/D2Win.h
---- a/Source/D2Win/D2Win.h	2026-12-02 21:04:03.626858562 -0800
-+++ b/Source/D2Win/D2Win.h	2026-12-02 21:03:58.218403640 -0800
+--- a/Source/D2Win/D2Win.h	2026-12-02 22:59:32.231179595 -0800
++++ b/Source/D2Win/D2Win.h	2026-12-02 22:59:13.505207142 -0800
 @@ -46,7 +46,7 @@
  extern int gnDDrawGammaScale; // 0x0072F7C8
  extern int gnDDrawGamma; // 0x0072F7CC
@@ -2044,8 +2071,8 @@ diff -ruN a/Source/D2Win/D2Win.h b/Source/D2Win/D2Win.h
  extern int ganSubtileRowSrcOffset[15]; // 0x0072DBC0
  extern int ganSubtileRowWidth[15]; // 0x0072DB84
 diff -ruN a/Source/D2Win/Src/D2WinMain.cpp b/Source/D2Win/Src/D2WinMain.cpp
---- a/Source/D2Win/Src/D2WinMain.cpp	2026-12-02 21:04:03.806115817 -0800
-+++ b/Source/D2Win/Src/D2WinMain.cpp	2026-12-02 21:03:58.219015585 -0800
+--- a/Source/D2Win/Src/D2WinMain.cpp	2026-12-02 22:59:32.380025833 -0800
++++ b/Source/D2Win/Src/D2WinMain.cpp	2026-12-02 22:59:13.505550607 -0800
 @@ -37,6 +37,7 @@
  #include "D2GlideApi.h"
  #include "D2LangDecls.h"
@@ -2067,7 +2094,7 @@ diff -ruN a/Source/D2Win/Src/D2WinMain.cpp b/Source/D2Win/Src/D2WinMain.cpp
          }
 diff -ruN a/Source/Include/D2GfxApi2.h b/Source/Include/D2GfxApi2.h
 --- a/Source/Include/D2GfxApi2.h	2026-12-02 04:43:09.224916480 -0800
-+++ b/Source/Include/D2GfxApi2.h	2026-12-02 21:03:58.219493751 -0800
++++ b/Source/Include/D2GfxApi2.h	2026-12-02 22:59:13.505901436 -0800
 @@ -22,7 +22,7 @@
  extern int gnClipBottom; // 0x007C978C
  extern int gnInnerBottom; // 0x007C9790
@@ -2079,7 +2106,7 @@ diff -ruN a/Source/Include/D2GfxApi2.h b/Source/Include/D2GfxApi2.h
  extern int gnInnerLeft; // 0x007D2328
 diff -ruN a/Source/Include/IblisPlatform.h b/Source/Include/IblisPlatform.h
 --- a/Source/Include/IblisPlatform.h	1969-12-31 16:00:00.000000000 -0800
-+++ b/Source/Include/IblisPlatform.h	2026-12-02 21:03:58.219625969 -0800
++++ b/Source/Include/IblisPlatform.h	2026-12-02 22:59:13.505954779 -0800
 @@ -0,0 +1,12 @@
 +#pragma once
 +// Iblis Engine: the platform layer's entry points for the game source (engine/platform/, docs/ENGINE_SDL.md).
@@ -2095,7 +2122,7 @@ diff -ruN a/Source/Include/IblisPlatform.h b/Source/Include/IblisPlatform.h
 +extern "C" void IBLIS_SDL_Close();
 diff -ruN a/Source/Include/IblisResolution.h b/Source/Include/IblisResolution.h
 --- a/Source/Include/IblisResolution.h	1969-12-31 16:00:00.000000000 -0800
-+++ b/Source/Include/IblisResolution.h	2026-12-02 21:03:58.219697611 -0800
++++ b/Source/Include/IblisResolution.h	2026-12-02 22:59:13.505998158 -0800
 @@ -0,0 +1,154 @@
 +// Iblis Engine: native high resolutions (docs/PORT_PLATFORM.md).
 +//
@@ -2252,8 +2279,8 @@ diff -ruN a/Source/Include/IblisResolution.h b/Source/Include/IblisResolution.h
 +int __stdcall IBLIS_GDI_RenderCel(D2GfxDataStrc* pContext, int nX, int nY, unsigned char* pBuffer, int nWidth, int nHeight);
 +void __stdcall IBLIS_GDI_Blit(int nX, int nY, int nWidth, int nHeight, const unsigned char* pPixels);
 diff -ruN a/Source/Main/Main.cpp b/Source/Main/Main.cpp
---- a/Source/Main/Main.cpp	2026-12-02 21:04:03.782555405 -0800
-+++ b/Source/Main/Main.cpp	2026-12-02 21:03:58.219806070 -0800
+--- a/Source/Main/Main.cpp	2026-12-02 22:59:32.356983557 -0800
++++ b/Source/Main/Main.cpp	2026-12-02 22:59:13.506109886 -0800
 @@ -19,6 +19,7 @@
  #include "D2LangApi.h"
  #include "D2CommonApi2.h"
