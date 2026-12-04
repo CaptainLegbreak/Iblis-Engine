@@ -37,7 +37,13 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
     the number of files each mod has, and every file in more than one mod with the winner. An `.mpq` mod's files
     are listed from its `(listfile)`.
   - A mod's `manifest.json` is never served as a game file.
-- Not yet: pins, a character recording its mod list (E2's next step), patch tables (E3).
+- **E2, second step (characters record their mods):** saving a character under a profile writes `<name>.mods`
+  beside its `.d2s` (`PLRSAVE_SaveToLocalFile`, engine/patches/0001): one `id version` line per mod in load order,
+  `-` for a classic mod's version. Saving without a profile removes it. Loading a character
+  (`D2GAME_SAVE_ReadFile`) whose record differs from the mods loaded now shows what's no longer loaded, newly loaded
+  or another version. OK plays on; Cancel returns to the main menu without loading it. A character with no record
+  loads without a word.
+- Not yet: pins; deleting a character in the game leaves its `.mods` behind; patch tables (E3).
 
 ## What other games taught
 
@@ -134,9 +140,10 @@ most often collide. Mods change them with **patch tables** rather than whole cop
 - Each profile saves in `Profiles\<profile>\` inside 1.14d's save folder (`Saved Games\Diablo II\` by default), so
   saves stay in the player's own folder rather than next to the exe, which may not be writable. Vanilla (no profile)
   keeps 1.14d's save folder and writes `.d2s` files byte for byte as 1.14d does.
-- A modded character records the profile's mods and their versions. Loading it with a different set warns, naming
-  what was added, removed or changed. Loading it into vanilla is refused rather than risking an item that doesn't
-  exist.
+- A modded character records the profile's mods and their versions in `<name>.mods` beside its `.d2s`, which stays
+  1.14d's format. Loading it with a different set (vanilla included) warns, naming what was added, removed or
+  changed: OK plays it, Cancel goes back without loading it. Since profiles save apart, this only happens when a
+  profile's mods change or a character is moved by hand.
 
 ## The conflict report (E2)
 
