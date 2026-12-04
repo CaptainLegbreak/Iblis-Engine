@@ -6,7 +6,7 @@ through GDI. That brings fullscreen, and fullscreen at the display's own resolut
 
 | Command line | What it gives |
 |---|---|
-| `-sdl` | Fullscreen at the desktop's size, drawn 1:1 (a 1920×1080 display plays at 1920×1080, as `-res 1920x1080` does). The menus' 800×600 frame is scaled to fit, its shape kept, with bars at the sides |
+| `-sdl` | Fullscreen at the desktop's size: the world drawn 1:1 under the HUD layer's large HUD (docs/ENGINE_HUD_LAYER.md; `-nohudlayer` draws the HUD at 1.14d's size instead, as `-res 1920x1080` does). The menus' 800×600 frame is scaled to fit, its shape kept, with bars at the sides |
 | `-sdl -res WxH` | Fullscreen at that size, scaled to fit the display if it isn't the display's size |
 | `-sdl -w` | Windowed, as `-w`, presented through SDL |
 | (no `-sdl`) | 1.14d's renderers, unchanged |
