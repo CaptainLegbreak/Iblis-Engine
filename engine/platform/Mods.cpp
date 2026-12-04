@@ -1191,3 +1191,121 @@ extern "C" int IBLIS_ModFindFile(const char* szName, char* szOut, int nOutSize, 
     }
     return 0;
 }
+
+// ---- Characters and their mods (E2) ----
+//
+// A character saved under a profile gets <name>.mods beside its .d2s: the mods it was saved with, one "id version"
+// line each, in load order. The .d2s itself stays 1.14d's. Saved without a profile, the file is removed.
+namespace
+{
+std::string ModsFileFor(const char* szSavePath)
+{
+    std::string sPath(szSavePath ? szSavePath : "");
+    if (sPath.size() > 4 && _stricmp(sPath.c_str() + sPath.size() - 4, ".d2s") == 0)
+        sPath.resize(sPath.size() - 4);
+    return sPath + ".mods";
+}
+
+// "id version" lines (version "-" for a classic mod), comments and blank lines skipped.
+std::vector<std::pair<std::string, std::string>> ParseModsFile(const std::string& sText)
+{
+    std::vector<std::pair<std::string, std::string>> aMods;
+    size_t nStart = 0;
+    while (nStart < sText.size())
+    {
+        size_t nEnd = sText.find('\n', nStart);
+        if (nEnd == std::string::npos)
+            nEnd = sText.size();
+        std::string sLine = sText.substr(nStart, nEnd - nStart);
+        nStart = nEnd + 1;
+        const size_t nHash = sLine.find('#');
+        if (nHash != std::string::npos)
+            sLine.resize(nHash);
+        const size_t nFirst = sLine.find_first_not_of(" \t\r");
+        if (nFirst == std::string::npos)
+            continue;
+        sLine = sLine.substr(nFirst, sLine.find_last_not_of(" \t\r") - nFirst + 1);
+        const size_t nSpace = sLine.find_first_of(" \t");
+        if (nSpace == std::string::npos)
+            aMods.emplace_back(sLine, "-");
+        else
+            aMods.emplace_back(sLine.substr(0, nSpace), sLine.substr(sLine.find_first_not_of(" \t", nSpace)));
+    }
+    return aMods;
+}
+
+std::vector<std::pair<std::string, std::string>> CurrentMods()
+{
+    std::vector<std::pair<std::string, std::string>> aMods;
+    for (const auto& pMod : State().aMods)
+        aMods.emplace_back(pMod->sId, pMod->bManifest ? pMod->sVersion : std::string("-"));
+    return aMods;
+}
+}
+
+// After a character's .d2s is written: record the mods it was saved with (or, without a profile, drop the record).
+extern "C" void IBLIS_ModRecordCharacter(const char* szSavePath)
+{
+    const std::string sPath = ModsFileFor(szSavePath);
+    const ModState& tState = State();
+    if (!tState.bActive)
+    {
+        DeleteFileA(sPath.c_str());
+        return;
+    }
+    std::string sText = "# Iblis Engine: the mods this character was last saved with (profile " + tState.sProfile + "), in load order.\r\n";
+    for (const auto& tMod : CurrentMods())
+        sText += tMod.first + " " + tMod.second + "\r\n";
+    HANDLE hFile = CreateFileA(sPath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE)
+        return;
+    DWORD nWritten = 0;
+    WriteFile(hFile, sText.data(), static_cast<DWORD>(sText.size()), &nWritten, nullptr);
+    CloseHandle(hFile);
+}
+
+// Before a character's .d2s is read: 1 to go on, 0 when the player cancels after being told that the mods differ
+// from the ones it was last saved with. A character with no record (never saved with mods) just goes on.
+extern "C" int IBLIS_ModCheckCharacter(const char* szSavePath)
+{
+    const std::string sText = ReadDiskFile(ModsFileFor(szSavePath));
+    if (sText.empty())
+        return 1;
+    const auto aSaved = ParseModsFile(sText);
+    const auto aNow = CurrentMods();
+    std::string sAdded, sRemoved, sChanged;
+    for (const auto& tNow : aNow)
+    {
+        bool bFound = false;
+        for (const auto& tSaved : aSaved)
+        {
+            if (_stricmp(tSaved.first.c_str(), tNow.first.c_str()) == 0)
+            {
+                bFound = true;
+                if (tSaved.second != tNow.second)
+                    sChanged += "  " + tNow.first + " " + tSaved.second + " -> " + tNow.second + "\n";
+            }
+        }
+        if (!bFound)
+            sAdded += "  " + tNow.first + " " + tNow.second + "\n";
+    }
+    for (const auto& tSaved : aSaved)
+    {
+        bool bFound = false;
+        for (const auto& tNow : aNow)
+            bFound = bFound || _stricmp(tSaved.first.c_str(), tNow.first.c_str()) == 0;
+        if (!bFound)
+            sRemoved += "  " + tSaved.first + " " + tSaved.second + "\n";
+    }
+    if (sAdded.empty() && sRemoved.empty() && sChanged.empty())
+        return 1;
+    std::string sMessage = "This character was last saved with different mods.\n\n";
+    if (!sRemoved.empty())
+        sMessage += "No longer loaded:\n" + sRemoved + "\n";
+    if (!sAdded.empty())
+        sMessage += "Newly loaded:\n" + sAdded + "\n";
+    if (!sChanged.empty())
+        sMessage += "Another version:\n" + sChanged + "\n";
+    sMessage += "Items or skills from a missing mod can be lost when the character is saved.\nPlay it anyway?";
+    return MessageBoxA(nullptr, sMessage.c_str(), "Iblis Engine: mods", MB_OKCANCEL | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND) == IDOK;
+}
