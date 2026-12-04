@@ -18,8 +18,15 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
 - **E1, second step (saves per profile):** with `-profile NAME`, characters are listed from, created in and saved
   to `Profiles\NAME\` inside 1.14d's save folder (`FOG_GetSavePath`, engine/patches/0001), created when first
   used. The registry keeps the base folder, so vanilla is unchanged.
-- Not yet: a character recording its mod list (with E2's manifests and versions), packed `.zip`/`.mpq` mods,
-  manifests (E2), patch tables (E3).
+- **E1, third step (packed mods):** a mod can also be `Mods/<id>.mpq` or `Mods/<id>.zip`, with the folder's layout
+  inside (one of the three per id; two is an error naming the mod).
+  - **An `.mpq` mod** is opened by Storm at the lowest priority on first use. A search across every archive still
+    finds the game's files first, and the mod lookup asks the mod's archive directly, at its place in the load order.
+  - **A `.zip` mod**'s directory is read at start-up; Zip64 and encrypted entries aren't read. Each file it serves is
+    unpacked once, stored or deflated with Storm's zlib, into `%LOCALAPPDATA%\IblisEngine\ModCache\<id>-<size>-<time>\`
+    and served from there as a loose file. A changed zip gets a new cache folder.
+  - `-modlog` names the packed file, and for a zip the cache file too.
+- Not yet: a character recording its mod list (with E2's manifests and versions), manifests (E2), patch tables (E3).
 
 ## What other games taught
 
@@ -38,7 +45,7 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
 
 - **A mod** is a folder under `Mods/` next to the exe, named by its id (`Mods/iblis-unearthed/`). It holds
   `manifest.json` and files laid out as in the MPQs (`data/global/excel/…`, `data/global/ui/…`). For download it can
-  be one `.zip` or `.mpq` of that folder; it is read the same way.
+  be one `Mods/<id>.zip` or `Mods/<id>.mpq` with the same layout inside; it is read the same way.
 - **The base game is the first entry** of every load order: the player's own MPQs, as 1.14d reads them.
 - **A profile** is an ordered list of enabled mods plus its own save folder. Profiles are files under `Profiles/`;
   `-profile NAME` (on the command line, or in IblisEngine.ini: docs/ENGINE_SETTINGS.md) picks one. No profile is
