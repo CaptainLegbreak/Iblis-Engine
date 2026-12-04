@@ -1,0 +1,138 @@
+# Modding design
+
+How mods are found, ordered, combined and saved (engine milestones E1 to E6, docs/ROADMAP.md). It builds on
+docs/ARCHITECTURE.md: vanilla is data in the same load order as mods (§1), the server is deterministic (§3), native
+mods use a versioned C interface (§4), and a multiplayer game locks every player to the same content (§5). Recorded
+2026-12-03, before E1 is built.
+
+## What other games taught
+
+| System | How it works | What we take | What we avoid |
+|---|---|---|---|
+| Morrowind / OpenMW | Data folders stacked in a load order; the engine reads them as one virtual tree, nothing copied into the install. Lua scripting | The virtual filesystem (E1), built into the engine | Nothing: it's the model |
+| Skyrim / Fallout (Bethesda plugins) | A plugin changes records (one weapon, one NPC), not whole files; the later plugin in the load order wins each record | Changes by record (E3), with the base game as one more entry in the load order | Whole-record overrides. Two mods editing different fields of one record lose the earlier mod's edits, which the community fixes with Bashed Patch, xEdit and Synthesis. We merge by field |
+| Mod Organizer 2 / Vortex | Tools on top of Bethesda games: a virtual folder per profile, which mod each file comes from, switching mod lists | Profiles, a per-file view of who wins, a clean game folder: in the engine (E2), not a separate tool | Hooking the game or hard-linking files into it |
+| LOOT | Sorts the load order from rules (this mod after that one) | Order worked out from the manifests | A separate masterlist the mods don't carry themselves |
+| Factorio | A manifest with dependencies and versions; data changes in three stages (data, updates, final fixes); multiplayer checks that the mod sets match | Dependencies and versions, load stages, the multiplayer check (E6) | Nothing: it's the closest model |
+| Stardew Valley (SMAPI, Content Patcher) | Data edits as declarative patches; code mods separately | The tiers: data patches, Lua, native code | Nothing |
+| D2R `-mod` | A folder with `modinfo.json`; characters saved separately per mod | Saves kept per profile | One mod at a time, whole tables replaced |
+| Classic D2 (`-direct -txt`, PlugY, D2SE) | Loose `.txt` tables and art over the MPQs; mod managers swap whole installs | Classic mods still load, as whole-file mods | Exe patching (docs/ARCHITECTURE.md §6) |
+
+## Mods and profiles
+
+- **A mod** is a folder under `Mods/` next to the exe, named by its id (`Mods/iblis-unearthed/`). It holds
+  `manifest.json` and files laid out as in the MPQs (`data/global/excel/…`, `data/global/ui/…`). For download it can
+  be one `.zip` or `.mpq` of that folder; it is read the same way.
+- **The base game is the first entry** of every load order: the player's own MPQs, as 1.14d reads them.
+- **A profile** is an ordered list of enabled mods plus its own save folder. Profiles are files under `Profiles/`;
+  `-profile NAME` (or `profile=` in IblisEngine.ini, docs/ENGINE_SETTINGS.md) picks one. No profile is vanilla: no
+  mods, and saves where 1.14d keeps them.
+
+## The manifest
+
+```json
+{
+  "id": "iblis-unearthed",
+  "name": "Iblis: Unearthed",
+  "version": "0.3.0",
+  "engine": ">=0.5 <0.6",
+  "requires": [ { "id": "iblis-resurrected", "version": ">=1.0" } ],
+  "optional": [ "some-loot-filter" ],
+  "loadAfter": [ "some-loot-filter" ],
+  "loadBefore": [],
+  "incompatible": [ "other-overhaul" ],
+  "kind": "gameplay"
+}
+```
+
+- `engine` is the mod interface versions it works with (docs/ARCHITECTURE.md §4): a mismatch stops loading with a
+  message naming the mod, never a silent break.
+- `kind` is `gameplay` (the default), `visual` (art, sound, UI only: no effect on the simulation) or `server`
+  (server-side only). It decides what the multiplayer lock checks (below).
+
+## Load order: worked out, then pinned
+
+1. `requires` and `incompatible` are checked first: a missing or wrong-version dependency, or two incompatible mods
+   enabled together, stops loading with the mods named.
+2. The order is sorted from `requires`, `loadAfter` and `loadBefore` (a required mod loads before the mod that
+   needs it). Where the rules leave a choice, the profile's own list order decides.
+3. The player can pin a mod's place; a pin that breaks a rule is reported, not obeyed silently.
+4. A cycle is an error naming the mods in it.
+
+## Files: the virtual filesystem (E1)
+
+Every file the game opens is looked up through the load order, last mod first, then the MPQs: the latest mod that
+has the file wins, as in OpenMW. Nothing is copied into the install. A mod with no manifest is a classic mod (loose
+`.txt` tables and art, as for `-direct -txt`): it loads as a whole-file mod, with its tables replacing the base ones
+whole.
+
+## Tables: merged by field, in stages (E3)
+
+The excel tables (`weapons.txt`, `skills.txt`, `monstats.txt`, …) are where most D2 mods live, and where two mods
+most often collide. Mods change them with **patch tables** rather than whole copies.
+
+- **A patch table** is a tab-separated file like the original, named `<table>.patch.txt`, with the table's key
+  column and only the columns it changes. A blank cell leaves that field alone. A row whose key the table lacks is
+  added. A `*remove` column set to 1 removes the row.
+- **Each table has a key column** listed by the engine: `code` for the item tables, `skill` for skills.txt, `Id` for
+  monstats.txt, `Treasure Class` for treasureclassex.txt, and so on. Tables with no unique name are keyed by their
+  1.14d row number until the registries give them names (docs/ARCHITECTURE.md §1).
+- **Merging is by field.** If one mod sets a sword's damage and another its speed, both changes stay. Only when two
+  mods set the same field of the same row does the later one win, and that is reported.
+- **Three stages**, as in Factorio:
+  - `base`: a mod's own content;
+  - `update`: changes to other mods' content;
+  - `final`: compatibility patches and balance passes that must see everything else.
+  Every mod's `base` files apply, in load order, before any `update` file, and every `update` before any `final`.
+  The stage is a folder: `patches/base/`, `patches/update/`, `patches/final/`.
+- A whole `<table>.txt` in a mod replaces the table as merged so far (classic behaviour), and the report says so.
+- The merged tables are built at start-up, in memory, in place of 1.14d's `.txt` to `.bin` step.
+
+## Saves per profile
+
+- Each profile saves in `Saves/<profile>/`. Vanilla (no profile) keeps 1.14d's save folder and writes `.d2s` files
+  byte for byte as 1.14d does.
+- A modded character records the profile's mods and their versions. Loading it with a different set warns, naming
+  what was added, removed or changed. Loading it into vanilla is refused rather than risking an item that doesn't
+  exist.
+
+## The conflict report (E2)
+
+`-modreport` writes `ModReport.txt`, and later the mod manager shows the same:
+
+- for each file, which mods have it and which one wins;
+- for each table field set by more than one mod, every value and the winner;
+- each whole-table replacement, and the patches applied before it that it hides;
+- Lua hooks and native detours that two mods register on the same behaviour;
+- dependency, version and order problems.
+
+## Scripts and native code (E4, E5)
+
+Lua mods (sandboxed, deterministic on the server: docs/ARCHITECTURE.md §3) and native mods (the versioned C
+interface: §4) load in the same order, so a later mod's hook runs after an earlier one's. Both appear in the report.
+
+## Multiplayer (E6)
+
+A Crossroads game requires every player to match the host's `gameplay` and `server` content: the manifests, the
+hash of every file, and the hash of the merged tables. `visual` mods may differ per player. `server` mods run only
+on the server, and the lock tells clients which ones to expect. The table hash also goes into the desync check
+(docs/ARCHITECTURE.md F2), so a mismatch is found at the tick it matters.
+
+## The milestones with these parts
+
+| # | Milestone | This document's parts |
+|---|---|---|
+| E1 | Virtual filesystem | Mods and profiles, files, classic mods, saves per profile |
+| E2 | Manifest and mod manager | The manifest, load order, the conflict report, interface versions |
+| E3 | Data mods | Patch tables, field merging, stages, key columns |
+| E4 | Lua | Sandboxed scripts in load order, hooks in the report |
+| E5 | Native mods | The C interface in load order, detours in the report |
+| E6 | Multiplayer content lock | Kinds, hashes of files and merged tables |
+| E7 | Iblis: Resurrected through the whole pipeline | Everything above |
+
+## Checks
+
+- With no profile, every M2 replay case stays identical with stock 1.14d, and saves are byte for byte 1.14d's.
+- Each stage gets its own test mods: two mods editing different fields of one row keep both; the same field
+  reports a conflict; a cycle is an error; a whole-table mod hides earlier patches and says so; a character from
+  one profile warns in another and is refused in vanilla.
