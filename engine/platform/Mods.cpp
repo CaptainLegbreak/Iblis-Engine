@@ -1,10 +1,12 @@
 // Iblis Engine: mod folders and packed mods over the game's MPQs (engine milestone E1, docs/MODDING.md).
 //
 // -profile NAME (on the command line or in IblisEngine.ini) loads Profiles/NAME.txt, next to the exe: the ids of the
-// mods to load, one per line, in load order. A mod is Mods/<id>/ (a folder laid out as in the MPQs), Mods/<id>.mpq
+// mods to load, one per line. A mod's manifest.json (E2) gives its version and rules; the load order keeps every rule
+// and otherwise the profile's order. A mod is Mods/<id>/ (a folder laid out as in the MPQs), Mods/<id>.mpq
 // or Mods/<id>.zip (the same layout, packed). Every file the game opens through Storm is looked up in the mods first,
 // the last mod first, then in the MPQs as 1.14d does. -modlog also writes ModLog.txt next to the exe: each file
-// served from a mod, once, with where it came from. Without -profile nothing here runs.
+// served from a mod, once, with where it came from. -modreport writes ModReport.txt: the load order and every file in
+// more than one mod. Without -profile nothing here runs.
 //
 // Modern code with its own compiler options; the game's 2005 options and the link lists don't apply to it.
 
@@ -25,6 +27,10 @@ extern "C" const char* IBLIS_CommandLine();   // Settings.cpp
 // Storm (Source/Storm/SOURCE/SFILE.CPP): an .mpq mod is one more archive, asked by its handle.
 int __stdcall SFileOpenArchive(const char* szMpqName, int nPriority, unsigned int dwFlags, void** phMpq);
 int __stdcall SFileFileExistsEx(void* hArchive, const char* szFileName, int nFlags);
+int __stdcall SFileOpenFileEx(void* hMpq, const char* szFileName, unsigned int dwFlags, void** phFile);
+int __stdcall SFileGetFileSize(void* hFile, unsigned int* pdwFileSizeHigh);
+int __stdcall SFileReadFile(void* hFile, void* pBuffer, int nToRead, int* pnRead, void* pOverlapped);
+int __stdcall SFileCloseFile(void* hFile);
 
 // Storm's zlib (Source/Storm/zlib), for a .zip mod's deflated files; its stream record, as Storm's zlib.h has it.
 namespace stormzlib
@@ -76,6 +82,12 @@ struct ZipEntry
     std::uint16_t nMethod = 0;   // 0 stored, 8 deflated
 };
 
+struct Requirement
+{
+    std::string sId;
+    std::string sRange;   // a version range, or "" for any
+};
+
 struct Mod
 {
     enum Kind { Folder, Mpq, Zip } eKind = Folder;
@@ -85,6 +97,11 @@ struct Mod
     bool bOpened = false;
     std::map<std::string, ZipEntry> aZip;  // .zip: lower-case name with backslashes -> entry
     std::string sCache;                    // .zip: where its files are unpacked, with a trailing backslash
+    // manifest.json (E2); a mod without one is a classic mod: no rules, and its files replace the game's whole.
+    bool bManifest = false;
+    std::string sName, sVersion, sKind;
+    std::vector<Requirement> aRequires;
+    std::vector<std::string> aOptional, aLoadAfter, aLoadBefore, aIncompatible;
 };
 
 struct ModState
@@ -344,6 +361,649 @@ std::string Unpack(const Mod& tMod, const std::string& sKey, const ZipEntry& tEn
     return sOut;
 }
 
+// ---- Manifests (E2): manifest.json, read with a small JSON reader ----
+
+// The mod interface version manifests declare compatibility with ("engine"): raised when a change would break mods
+// (docs/ARCHITECTURE.md §4).
+const char* const kEngineVersion = "0.1.0";
+
+struct Json
+{
+    enum Type { Null, Bool, Number, String, Array, Object } eType = Null;
+    bool bValue = false;
+    double fValue = 0;
+    std::string sValue;
+    std::vector<Json> aItems;
+    std::vector<std::pair<std::string, Json>> aMembers;
+    const Json* Get(const char* szKey) const
+    {
+        for (const auto& tMember : aMembers)
+        {
+            if (tMember.first == szKey)
+                return &tMember.second;
+        }
+        return nullptr;
+    }
+};
+
+struct JsonReader
+{
+    const std::string& s;
+    size_t n = 0;
+    std::string sError;
+    explicit JsonReader(const std::string& sText) : s(sText) {}
+    void Space()
+    {
+        while (n < s.size() && (s[n] == ' ' || s[n] == '\t' || s[n] == '\r' || s[n] == '\n'))
+            ++n;
+    }
+    bool Fail(const char* szWhat)
+    {
+        if (sError.empty())
+        {
+            size_t nLine = 1;
+            for (size_t i = 0; i < n && i < s.size(); ++i)
+                nLine += s[i] == '\n';
+            sError = std::string(szWhat) + " at line " + std::to_string(nLine);
+        }
+        return false;
+    }
+    bool ReadString(std::string& sOut)
+    {
+        if (n >= s.size() || s[n] != '"')
+            return Fail("a string expected");
+        ++n;
+        while (n < s.size() && s[n] != '"')
+        {
+            char c = s[n++];
+            if (c == '\\')
+            {
+                if (n >= s.size())
+                    return Fail("an unfinished string");
+                const char e = s[n++];
+                if (e == 'n') c = '\n';
+                else if (e == 't') c = '\t';
+                else if (e == 'r') c = '\r';
+                else if (e == 'b') c = '\b';
+                else if (e == 'f') c = '\f';
+                else if (e == 'u')
+                {
+                    if (n + 4 > s.size())
+                        return Fail("a bad \\u escape");
+                    const unsigned nCode = std::stoul(s.substr(n, 4), nullptr, 16);
+                    n += 4;
+                    if (nCode < 0x80)
+                        sOut += static_cast<char>(nCode);
+                    else if (nCode < 0x800)
+                    {
+                        sOut += static_cast<char>(0xC0 | (nCode >> 6));
+                        sOut += static_cast<char>(0x80 | (nCode & 0x3F));
+                    }
+                    else
+                    {
+                        sOut += static_cast<char>(0xE0 | (nCode >> 12));
+                        sOut += static_cast<char>(0x80 | ((nCode >> 6) & 0x3F));
+                        sOut += static_cast<char>(0x80 | (nCode & 0x3F));
+                    }
+                    continue;
+                }
+                else c = e;
+            }
+            sOut += c;
+        }
+        if (n >= s.size())
+            return Fail("an unfinished string");
+        ++n;
+        return true;
+    }
+    bool Read(Json& tOut, int nDepth = 0)
+    {
+        if (nDepth > 32)
+            return Fail("too deep");
+        Space();
+        if (n >= s.size())
+            return Fail("a value expected");
+        const char c = s[n];
+        if (c == '{')
+        {
+            tOut.eType = Json::Object;
+            ++n;
+            Space();
+            if (n < s.size() && s[n] == '}')
+            {
+                ++n;
+                return true;
+            }
+            for (;;)
+            {
+                Space();
+                std::string sKey;
+                if (!ReadString(sKey))
+                    return false;
+                Space();
+                if (n >= s.size() || s[n] != ':')
+                    return Fail("':' expected");
+                ++n;
+                Json tValue;
+                if (!Read(tValue, nDepth + 1))
+                    return false;
+                tOut.aMembers.emplace_back(sKey, tValue);
+                Space();
+                if (n < s.size() && s[n] == ',')
+                {
+                    ++n;
+                    continue;
+                }
+                if (n < s.size() && s[n] == '}')
+                {
+                    ++n;
+                    return true;
+                }
+                return Fail("',' or '}' expected");
+            }
+        }
+        if (c == '[')
+        {
+            tOut.eType = Json::Array;
+            ++n;
+            Space();
+            if (n < s.size() && s[n] == ']')
+            {
+                ++n;
+                return true;
+            }
+            for (;;)
+            {
+                Json tValue;
+                if (!Read(tValue, nDepth + 1))
+                    return false;
+                tOut.aItems.push_back(tValue);
+                Space();
+                if (n < s.size() && s[n] == ',')
+                {
+                    ++n;
+                    continue;
+                }
+                if (n < s.size() && s[n] == ']')
+                {
+                    ++n;
+                    return true;
+                }
+                return Fail("',' or ']' expected");
+            }
+        }
+        if (c == '"')
+        {
+            tOut.eType = Json::String;
+            return ReadString(tOut.sValue);
+        }
+        if (s.compare(n, 4, "true") == 0 || s.compare(n, 5, "false") == 0)
+        {
+            tOut.eType = Json::Bool;
+            tOut.bValue = s[n] == 't';
+            n += tOut.bValue ? 4 : 5;
+            return true;
+        }
+        if (s.compare(n, 4, "null") == 0)
+        {
+            n += 4;
+            return true;
+        }
+        if (c == '-' || (c >= '0' && c <= '9'))
+        {
+            size_t nEnd = n + 1;
+            while (nEnd < s.size() && (std::strchr("0123456789.eE+-", s[nEnd]) != nullptr))
+                ++nEnd;
+            tOut.eType = Json::Number;
+            tOut.fValue = std::atof(s.substr(n, nEnd - n).c_str());
+            n = nEnd;
+            return true;
+        }
+        return Fail("an unexpected character");
+    }
+};
+
+// Versions are dotted numbers ("1.2.3"); missing parts are 0.
+bool ParseVersion(const std::string& sText, std::vector<long>& aOut)
+{
+    aOut.clear();
+    if (sText.empty())
+        return false;
+    size_t n = 0;
+    while (n < sText.size())
+    {
+        if (sText[n] < '0' || sText[n] > '9')
+            return false;
+        long nPart = 0;
+        while (n < sText.size() && sText[n] >= '0' && sText[n] <= '9')
+            nPart = nPart * 10 + (sText[n++] - '0');
+        aOut.push_back(nPart);
+        if (n < sText.size())
+        {
+            if (sText[n] != '.' || n + 1 == sText.size())
+                return false;
+            ++n;
+        }
+    }
+    return aOut.size() <= 4;
+}
+
+int CompareVersions(const std::vector<long>& a, const std::vector<long>& b)
+{
+    for (size_t i = 0; i < 4; ++i)
+    {
+        const long x = i < a.size() ? a[i] : 0, y = i < b.size() ? b[i] : 0;
+        if (x != y)
+            return x < y ? -1 : 1;
+    }
+    return 0;
+}
+
+// A range is comparisons separated by spaces, all of which must hold: ">=1.0 <2.0", "=1.2.3", "1.2" (the same as
+// "=1.2"). An empty range is any version. 0 when the range itself is malformed.
+int VersionInRange(const std::string& sVersion, const std::string& sRange, bool* pBadRange)
+{
+    *pBadRange = false;
+    std::vector<long> aVersion;
+    if (!ParseVersion(sVersion, aVersion))
+        return 0;
+    size_t n = 0;
+    while (n < sRange.size())
+    {
+        while (n < sRange.size() && sRange[n] == ' ')
+            ++n;
+        if (n >= sRange.size())
+            break;
+        size_t nEnd = sRange.find(' ', n);
+        if (nEnd == std::string::npos)
+            nEnd = sRange.size();
+        std::string sPart = sRange.substr(n, nEnd - n);
+        n = nEnd;
+        std::string sOp;
+        while (!sPart.empty() && (sPart[0] == '<' || sPart[0] == '>' || sPart[0] == '='))
+        {
+            sOp += sPart[0];
+            sPart.erase(0, 1);
+        }
+        std::vector<long> aBound;
+        if (!ParseVersion(sPart, aBound) || (sOp != "" && sOp != "=" && sOp != "<" && sOp != ">" && sOp != "<=" && sOp != ">="))
+        {
+            *pBadRange = true;
+            return 0;
+        }
+        const int nCompare = CompareVersions(aVersion, aBound);
+        const bool bHolds = sOp == "<" ? nCompare < 0 : sOp == "<=" ? nCompare <= 0 : sOp == ">" ? nCompare > 0 : sOp == ">=" ? nCompare >= 0 : nCompare == 0;
+        if (!bHolds)
+            return 0;
+    }
+    return 1;
+}
+
+// manifest.json's text from a mod, or "" when it has none.
+std::string ManifestText(Mod& tMod);
+
+// A list of mod ids: an array of strings.
+std::vector<std::string> IdList(const Mod& tMod, const Json& tManifest, const char* szKey)
+{
+    std::vector<std::string> aIds;
+    const Json* pList = tManifest.Get(szKey);
+    if (!pList)
+        return aIds;
+    if (pList->eType != Json::Array)
+        Fail("The mod \"" + tMod.sId + "\": \"" + szKey + "\" in manifest.json is a list of mod ids.");
+    for (const Json& tItem : pList->aItems)
+    {
+        if (tItem.eType != Json::String || !ValidName(tItem.sValue))
+            Fail("The mod \"" + tMod.sId + "\": \"" + szKey + "\" in manifest.json lists something that isn't a mod id.");
+        aIds.push_back(tItem.sValue);
+    }
+    return aIds;
+}
+
+void ReadManifest(Mod& tMod)
+{
+    const std::string sText = ManifestText(tMod);
+    if (sText.empty())
+        return;   // a classic mod: no manifest
+    Json tManifest;
+    JsonReader tReader(sText);
+    if (!tReader.Read(tManifest) || tManifest.eType != Json::Object)
+        Fail("The mod \"" + tMod.sId + "\": manifest.json isn't valid JSON (" + (tReader.sError.empty() ? std::string("not an object") : tReader.sError) + ").");
+    tMod.bManifest = true;
+    auto String = [&](const char* szKey, bool bRequired) -> std::string {
+        const Json* p = tManifest.Get(szKey);
+        if (!p)
+        {
+            if (bRequired)
+                Fail("The mod \"" + tMod.sId + "\": manifest.json has no \"" + szKey + "\".");
+            return std::string();
+        }
+        if (p->eType != Json::String)
+            Fail("The mod \"" + tMod.sId + "\": \"" + szKey + "\" in manifest.json is a string.");
+        return p->sValue;
+    };
+    const std::string sId = String("id", true);
+    if (_stricmp(sId.c_str(), tMod.sId.c_str()) != 0)
+        Fail("The mod in " + tMod.sPath + " says its id is \"" + sId + "\": a mod's folder or file is named by its id.");
+    tMod.sName = String("name", false);
+    tMod.sVersion = String("version", true);
+    std::vector<long> aVersion;
+    if (!ParseVersion(tMod.sVersion, aVersion))
+        Fail("The mod \"" + tMod.sId + "\": its version \"" + tMod.sVersion + "\" isn't dotted numbers (1.2.3).");
+    const std::string sEngine = String("engine", false);
+    if (!sEngine.empty())
+    {
+        bool bBad = false;
+        const int bFits = VersionInRange(kEngineVersion, sEngine, &bBad);
+        if (bBad)
+            Fail("The mod \"" + tMod.sId + "\": its \"engine\" range \"" + sEngine + "\" isn't valid (for example \">=0.1 <0.2\").");
+        if (!bFits)
+            Fail("The mod \"" + tMod.sId + "\" needs engine interface " + sEngine + "; this engine has " + kEngineVersion + ".");
+    }
+    tMod.sKind = String("kind", false);
+    if (tMod.sKind.empty())
+        tMod.sKind = "gameplay";
+    if (tMod.sKind != "gameplay" && tMod.sKind != "visual" && tMod.sKind != "server")
+        Fail("The mod \"" + tMod.sId + "\": \"kind\" is \"gameplay\", \"visual\" or \"server\", not \"" + tMod.sKind + "\".");
+    if (const Json* pRequires = tManifest.Get("requires"))
+    {
+        if (pRequires->eType != Json::Array)
+            Fail("The mod \"" + tMod.sId + "\": \"requires\" in manifest.json is a list.");
+        for (const Json& tItem : pRequires->aItems)
+        {
+            Requirement tRequirement;
+            if (tItem.eType == Json::String)
+                tRequirement.sId = tItem.sValue;
+            else if (tItem.eType == Json::Object && tItem.Get("id") && tItem.Get("id")->eType == Json::String)
+            {
+                tRequirement.sId = tItem.Get("id")->sValue;
+                if (const Json* pRange = tItem.Get("version"))
+                {
+                    if (pRange->eType != Json::String)
+                        Fail("The mod \"" + tMod.sId + "\": a requirement's \"version\" is a string.");
+                    tRequirement.sRange = pRange->sValue;
+                }
+            }
+            if (!ValidName(tRequirement.sId))
+                Fail("The mod \"" + tMod.sId + "\": each \"requires\" entry is a mod id, or { \"id\": ..., \"version\": ... }.");
+            tMod.aRequires.push_back(tRequirement);
+        }
+    }
+    tMod.aOptional = IdList(tMod, tManifest, "optional");
+    tMod.aLoadAfter = IdList(tMod, tManifest, "loadAfter");
+    tMod.aLoadBefore = IdList(tMod, tManifest, "loadBefore");
+    tMod.aIncompatible = IdList(tMod, tManifest, "incompatible");
+}
+
+// The order mods load in: every rule kept (a required or optional mod, and loadAfter, before the mod; loadBefore
+// after it), and where the rules leave a choice, the profile's order. A cycle stops loading, naming its mods.
+void SortMods(ModState& tState)
+{
+    auto& aMods = tState.aMods;
+    const size_t nCount = aMods.size();
+    auto Find = [&](const std::string& sId) -> int {
+        for (size_t i = 0; i < nCount; ++i)
+        {
+            if (_stricmp(aMods[i]->sId.c_str(), sId.c_str()) == 0)
+                return static_cast<int>(i);
+        }
+        return -1;
+    };
+    // Requirements and incompatibilities first.
+    for (const auto& pMod : aMods)
+    {
+        for (const Requirement& tRequirement : pMod->aRequires)
+        {
+            const int nOther = Find(tRequirement.sId);
+            if (nOther < 0)
+                Fail("The mod \"" + pMod->sId + "\" requires \"" + tRequirement.sId + "\", which profile \"" + tState.sProfile + "\" doesn't load. Add it to Profiles\\" + tState.sProfile + ".txt.");
+            if (!tRequirement.sRange.empty())
+            {
+                const Mod& tOther = *aMods[nOther];
+                if (!tOther.bManifest)
+                    Fail("The mod \"" + pMod->sId + "\" requires \"" + tRequirement.sId + "\" " + tRequirement.sRange + ", but that mod has no manifest.json to give its version.");
+                bool bBad = false;
+                const int bFits = VersionInRange(tOther.sVersion, tRequirement.sRange, &bBad);
+                if (bBad)
+                    Fail("The mod \"" + pMod->sId + "\": the version range \"" + tRequirement.sRange + "\" for \"" + tRequirement.sId + "\" isn't valid (for example \">=1.0 <2.0\").");
+                if (!bFits)
+                    Fail("The mod \"" + pMod->sId + "\" requires \"" + tRequirement.sId + "\" " + tRequirement.sRange + "; the installed one is " + tOther.sVersion + ".");
+            }
+        }
+        for (const std::string& sOther : pMod->aIncompatible)
+        {
+            if (Find(sOther) >= 0)
+                Fail("The mods \"" + pMod->sId + "\" and \"" + sOther + "\" can't be loaded together (\"" + pMod->sId + "\" says they're incompatible).");
+        }
+    }
+    // Edges: aBefore[i] lists the mods that must load before mod i.
+    std::vector<std::vector<int>> aBefore(nCount);
+    for (size_t i = 0; i < nCount; ++i)
+    {
+        const Mod& tMod = *aMods[i];
+        auto After = [&](const std::string& sOther) {
+            const int nOther = Find(sOther);
+            if (nOther >= 0 && nOther != static_cast<int>(i))
+                aBefore[i].push_back(nOther);
+        };
+        for (const Requirement& tRequirement : tMod.aRequires)
+            After(tRequirement.sId);
+        for (const std::string& sOther : tMod.aOptional)
+            After(sOther);
+        for (const std::string& sOther : tMod.aLoadAfter)
+            After(sOther);
+        for (const std::string& sOther : tMod.aLoadBefore)
+        {
+            const int nOther = Find(sOther);
+            if (nOther >= 0 && nOther != static_cast<int>(i))
+                aBefore[nOther].push_back(static_cast<int>(i));
+        }
+    }
+    // Kahn's algorithm, taking the earliest mod in the profile among those whose rules are met.
+    std::vector<int> aOrder;
+    std::vector<bool> aPlaced(nCount, false);
+    while (aOrder.size() < nCount)
+    {
+        int nNext = -1;
+        for (size_t i = 0; i < nCount && nNext < 0; ++i)
+        {
+            if (aPlaced[i])
+                continue;
+            bool bReady = true;
+            for (const int nOther : aBefore[i])
+                bReady = bReady && aPlaced[nOther];
+            if (bReady)
+                nNext = static_cast<int>(i);
+        }
+        if (nNext < 0)
+        {
+            std::string sCycle;
+            for (size_t i = 0; i < nCount; ++i)
+            {
+                if (!aPlaced[i])
+                    sCycle += (sCycle.empty() ? "\"" : ", \"") + aMods[i]->sId + "\"";
+            }
+            Fail("The mods " + sCycle + " can't be ordered: their requires, optional, loadAfter and loadBefore rules go round in a circle.");
+        }
+        aPlaced[nNext] = true;
+        aOrder.push_back(nNext);
+    }
+    std::vector<std::unique_ptr<Mod>> aSorted;
+    for (const int i : aOrder)
+        aSorted.push_back(std::move(aMods[i]));
+    aMods.swap(aSorted);
+}
+
+// Every file a mod has, as lower-case game paths with backslashes (for the report).
+std::vector<std::string> ModFiles(Mod& tMod);
+
+// -modreport: ModReport.txt next to the exe.
+void WriteReport(ModState& tState)
+{
+    std::string sText = "Iblis Engine mod report\r\nProfile: " + tState.sProfile + "\r\nEngine interface: " + kEngineVersion + "\r\n\r\nLoad order (the last mod wins a file):\r\n";
+    int nIndex = 1;
+    for (const auto& pMod : tState.aMods)
+    {
+        sText += "  " + std::to_string(nIndex++) + ". " + pMod->sId;
+        if (pMod->bManifest)
+            sText += " " + pMod->sVersion + (pMod->sName.empty() ? "" : " (" + pMod->sName + ")") + ", " + pMod->sKind;
+        else
+            sText += " (no manifest.json: a classic mod)";
+        sText += "\r\n      " + pMod->sPath + "\r\n";
+    }
+    std::map<std::string, std::vector<std::string>> aWho;   // file -> mods that have it, in load order
+    std::map<std::string, size_t> aCount;
+    for (const auto& pMod : tState.aMods)
+    {
+        const std::vector<std::string> aFiles = ModFiles(*pMod);
+        aCount[pMod->sId] = aFiles.size();
+        for (const std::string& sFile : aFiles)
+            aWho[sFile].push_back(pMod->sId);
+    }
+    sText += "\r\nFiles per mod:\r\n";
+    for (const auto& pMod : tState.aMods)
+        sText += "  " + pMod->sId + ": " + std::to_string(aCount[pMod->sId]) + (pMod->eKind == Mod::Mpq && !aCount[pMod->sId] ? " (no (listfile) in the .mpq, so its files can't be listed)" : "") + "\r\n";
+    std::string sConflicts;
+    size_t nConflicts = 0;
+    for (const auto& tEntry : aWho)
+    {
+        if (tEntry.second.size() < 2)
+            continue;
+        ++nConflicts;
+        sConflicts += "  " + tEntry.first + "\r\n      ";
+        for (size_t i = 0; i < tEntry.second.size(); ++i)
+            sConflicts += (i ? ", " : "") + tEntry.second[i];
+        sConflicts += "  ->  " + tEntry.second.back() + " wins\r\n";
+    }
+    sText += "\r\nFiles in more than one mod (" + std::to_string(nConflicts) + "):\r\n" + (nConflicts ? sConflicts : std::string("  none\r\n"));
+    HANDLE hFile = CreateFileA((tState.sBase + "ModReport.txt").c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE)
+        return;
+    DWORD nWritten = 0;
+    WriteFile(hFile, sText.data(), static_cast<DWORD>(sText.size()), &nWritten, nullptr);
+    CloseHandle(hFile);
+}
+
+std::string ReadDiskFile(const std::string& sPath)
+{
+    std::string sText;
+    HANDLE hFile = CreateFileA(sPath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE)
+        return sText;
+    char aBuffer[4096];
+    DWORD nRead = 0;
+    while (sText.size() < (1u << 20) && ReadFile(hFile, aBuffer, sizeof(aBuffer), &nRead, nullptr) && nRead)
+        sText.append(aBuffer, nRead);
+    CloseHandle(hFile);
+    return sText;
+}
+
+void OpenMpq(Mod& tMod)
+{
+    if (tMod.bOpened)
+        return;
+    tMod.bOpened = true;
+    // The lowest priority: a search of every archive still finds the game's files first, and this one is asked by
+    // its handle, at its place in the load order.
+    if (!SFileOpenArchive(tMod.sPath.c_str(), 1, 0, &tMod.hArchive))
+        Fail("Can't open the mod \"" + tMod.sId + "\" as an MPQ: " + tMod.sPath);
+}
+
+// A file from an .mpq mod's own archive, or "" when it doesn't have it.
+std::string ReadMpqFile(Mod& tMod, const char* szName)
+{
+    OpenMpq(tMod);
+    std::string sText;
+    void* hFile = nullptr;
+    if (!tMod.hArchive || !SFileFileExistsEx(tMod.hArchive, szName, 0) || !SFileOpenFileEx(tMod.hArchive, szName, 0, &hFile) || !hFile)
+        return sText;
+    const int nSize = SFileGetFileSize(hFile, nullptr);
+    if (nSize > 0 && nSize < (1 << 22))
+    {
+        sText.resize(static_cast<size_t>(nSize));
+        int nRead = 0;
+        if (!SFileReadFile(hFile, &sText[0], nSize, &nRead, nullptr))
+            nRead = 0;
+        sText.resize(static_cast<size_t>(nRead > 0 ? nRead : 0));
+    }
+    SFileCloseFile(hFile);
+    return sText;
+}
+
+std::string ManifestText(Mod& tMod)
+{
+    if (tMod.eKind == Mod::Folder)
+        return ReadDiskFile(tMod.sPath + "manifest.json");
+    if (tMod.eKind == Mod::Mpq)
+        return ReadMpqFile(tMod, "manifest.json");
+    const auto itEntry = tMod.aZip.find("manifest.json");
+    if (itEntry == tMod.aZip.end())
+        return std::string();
+    const std::string sPath = Unpack(tMod, "manifest.json", itEntry->second);
+    if (sPath.empty())
+        Fail("Can't unpack manifest.json from the mod \"" + tMod.sId + "\" (" + tMod.sPath + ").");
+    return ReadDiskFile(sPath);
+}
+
+bool NotContent(const std::string& sKey)
+{
+    return sKey == "manifest.json" || sKey == "(listfile)" || sKey == "(attributes)" || sKey == "(signature)";
+}
+
+void ListFolder(const std::string& sRoot, const std::string& sSub, std::vector<std::string>& aOut, int nDepth)
+{
+    if (nDepth > 16 || aOut.size() > 200000)
+        return;
+    WIN32_FIND_DATAA tData;
+    HANDLE hFind = FindFirstFileA((sRoot + sSub + "*").c_str(), &tData);
+    if (hFind == INVALID_HANDLE_VALUE)
+        return;
+    do
+    {
+        const std::string sName = tData.cFileName;
+        if (sName == "." || sName == "..")
+            continue;
+        if (tData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+            ListFolder(sRoot, sSub + sName + "\\", aOut, nDepth + 1);
+        else
+            aOut.push_back(Lower(sSub + sName));
+    } while (FindNextFileA(hFind, &tData));
+    FindClose(hFind);
+}
+
+std::vector<std::string> ModFiles(Mod& tMod)
+{
+    std::vector<std::string> aFiles;
+    if (tMod.eKind == Mod::Folder)
+        ListFolder(tMod.sPath, "", aFiles, 0);
+    else if (tMod.eKind == Mod::Zip)
+    {
+        for (const auto& tEntry : tMod.aZip)
+            aFiles.push_back(tEntry.first);
+    }
+    else
+    {
+        const std::string sList = ReadMpqFile(tMod, "(listfile)");
+        size_t nStart = 0;
+        while (nStart < sList.size())
+        {
+            size_t nEnd = sList.find_first_of("\r\n;", nStart);
+            if (nEnd == std::string::npos)
+                nEnd = sList.size();
+            if (nEnd > nStart && SFileFileExistsEx(tMod.hArchive, sList.substr(nStart, nEnd - nStart).c_str(), 0))
+                aFiles.push_back(Lower(sList.substr(nStart, nEnd - nStart)));
+            nStart = nEnd + 1;
+        }
+    }
+    std::vector<std::string> aContent;
+    for (const std::string& sFile : aFiles)
+    {
+        if (!NotContent(sFile))
+            aContent.push_back(sFile);
+    }
+    return aContent;
+}
+
 const ModState& State()
 {
     static ModState sState;
@@ -420,6 +1080,11 @@ const ModState& State()
         sState.aMods.push_back(std::move(pMod));
     }
     sState.sProfile = sProfile;
+    for (auto& pMod : sState.aMods)
+        ReadManifest(*pMod);
+    SortMods(sState);
+    if (HasFlag("modreport"))
+        WriteReport(sState);
     sState.bActive = true;
     sState.bLog = HasFlag("modlog");
     if (sState.bLog)
@@ -483,7 +1148,7 @@ extern "C" int IBLIS_ModFindFile(const char* szName, char* szOut, int nOutSize, 
         if (c == '/')
             c = '\\';
     }
-    if (sName[0] == '\\' || sName.find(':') != std::string::npos || sName.find("..") != std::string::npos)
+    if (sName[0] == '\\' || sName.find(':') != std::string::npos || sName.find("..") != std::string::npos || NotContent(Lower(sName)))
         return 0;
     for (auto it = tState.aMods.rbegin(); it != tState.aMods.rend(); ++it)
     {
@@ -502,14 +1167,7 @@ extern "C" int IBLIS_ModFindFile(const char* szName, char* szOut, int nOutSize, 
         }
         if (tMod.eKind == Mod::Mpq)
         {
-            if (!tMod.bOpened)
-            {
-                tMod.bOpened = true;
-                // The lowest priority: a search of every archive still finds the game's files first, and this one is
-                // asked by its handle, at its place in the load order.
-                if (!SFileOpenArchive(tMod.sPath.c_str(), 1, 0, &tMod.hArchive))
-                    Fail("Can't open the mod \"" + tMod.sId + "\" as an MPQ: " + tMod.sPath);
-            }
+            OpenMpq(tMod);
             if (!tMod.hArchive || !phArchive || !SFileFileExistsEx(tMod.hArchive, sName.c_str(), 0))
                 continue;
             *phArchive = tMod.hArchive;

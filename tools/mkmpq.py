@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes a small MPQ (format 0) for mod tests (docs/MODDING.md): files stored as they are, the hash and block tables
-encrypted as Storm reads them. No compression, no (listfile).
+encrypted as Storm reads them. No compression; a (listfile) naming the files is added, as tools that list an MPQ expect.
 
     python3 tools/mkmpq.py OUT.mpq "data\\global\\palette\\act1\\pal.pl2=PATH" ...
 """
@@ -29,6 +29,7 @@ def enc(data, key):
         out += struct.pack('<I', c)
     return bytes(out)
 def build(out, files):
+    files = list(files) + [('(listfile)', ''.join(name + '\r\n' for name, _ in files).encode())]
     n = 16
     while n < len(files)*2: n *= 2
     data = b''; blocks = []
