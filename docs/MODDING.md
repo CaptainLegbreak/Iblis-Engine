@@ -15,7 +15,11 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
   with other characters than letters, digits, `-`, `_` and `.`, or the same mod twice stops the game with a message
   naming it. `-modlog` writes `ModLog.txt` next to the exe: the mods in load order, then each file served from a
   mod, once, with the folder it came from (engine/platform/Mods.cpp; the Storm hook is in engine/patches/0001).
-  Not yet: saves per profile, packed `.zip`/`.mpq` mods, manifests (E2), patch tables (E3).
+- **E1, second step (saves per profile):** with `-profile NAME`, characters are listed from, created in and saved
+  to `Profiles\NAME\` inside 1.14d's save folder (`FOG_GetSavePath`, engine/patches/0001), created when first
+  used. The registry keeps the base folder, so vanilla is unchanged.
+- Not yet: a character recording its mod list (with E2's manifests and versions), packed `.zip`/`.mpq` mods,
+  manifests (E2), patch tables (E3).
 
 ## What other games taught
 
@@ -37,8 +41,8 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
   be one `.zip` or `.mpq` of that folder; it is read the same way.
 - **The base game is the first entry** of every load order: the player's own MPQs, as 1.14d reads them.
 - **A profile** is an ordered list of enabled mods plus its own save folder. Profiles are files under `Profiles/`;
-  `-profile NAME` (or `profile=` in IblisEngine.ini, docs/ENGINE_SETTINGS.md) picks one. No profile is vanilla: no
-  mods, and saves where 1.14d keeps them.
+  `-profile NAME` (on the command line, or in IblisEngine.ini: docs/ENGINE_SETTINGS.md) picks one. No profile is
+  vanilla: no mods, and saves where 1.14d keeps them.
 
 ## The manifest
 
@@ -102,8 +106,9 @@ most often collide. Mods change them with **patch tables** rather than whole cop
 
 ## Saves per profile
 
-- Each profile saves in `Saves/<profile>/`. Vanilla (no profile) keeps 1.14d's save folder and writes `.d2s` files
-  byte for byte as 1.14d does.
+- Each profile saves in `Profiles\<profile>\` inside 1.14d's save folder (`Saved Games\Diablo II\` by default), so
+  saves stay in the player's own folder rather than next to the exe, which may not be writable. Vanilla (no profile)
+  keeps 1.14d's save folder and writes `.d2s` files byte for byte as 1.14d does.
 - A modded character records the profile's mods and their versions. Loading it with a different set warns, naming
   what was added, removed or changed. Loading it into vanilla is refused rather than risking an item that doesn't
   exist.
