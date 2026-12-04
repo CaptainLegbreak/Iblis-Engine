@@ -26,7 +26,18 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
     unpacked once, stored or deflated with Storm's zlib, into `%LOCALAPPDATA%\IblisEngine\ModCache\<id>-<size>-<time>\`
     and served from there as a loose file. A changed zip gets a new cache folder.
   - `-modlog` names the packed file, and for a zip the cache file too.
-- Not yet: a character recording its mod list (with E2's manifests and versions), manifests (E2), patch tables (E3).
+- **E2, first step (manifests and the load order):** each mod's `manifest.json` (in a folder, or inside the `.mpq`
+  or `.zip`) is read and checked at start-up. The profile's mods are then put in an order that keeps every
+  `requires`, `optional`, `loadAfter` and `loadBefore` rule, taking the profile's order where the rules leave a
+  choice (a stable topological sort).
+  - These stop the game with a message naming the mods: a missing or wrong-version requirement, two incompatible
+    mods, a cycle, invalid JSON, an id that doesn't match the mod's name, a bad version or range, an engine
+    interface the mod doesn't support.
+  - `-modreport` writes `ModReport.txt` next to the exe: the load order with each mod's version, name and kind,
+    the number of files each mod has, and every file in more than one mod with the winner. An `.mpq` mod's files
+    are listed from its `(listfile)`.
+  - A mod's `manifest.json` is never served as a game file.
+- Not yet: pins, a character recording its mod list (E2's next step), patch tables (E3).
 
 ## What other games taught
 
@@ -58,7 +69,7 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
   "id": "iblis-unearthed",
   "name": "Iblis: Unearthed",
   "version": "0.3.0",
-  "engine": ">=0.5 <0.6",
+  "engine": ">=0.1 <0.2",
   "requires": [ { "id": "iblis-resurrected", "version": ">=1.0" } ],
   "optional": [ "some-loot-filter" ],
   "loadAfter": [ "some-loot-filter" ],
@@ -68,8 +79,15 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
 }
 ```
 
+- `id` (required) is the name of the mod's folder or file in `Mods/`; `version` (required) is dotted numbers
+  (`1.2.3`); `name` is for people.
 - `engine` is the mod interface versions it works with (docs/ARCHITECTURE.md §4): a mismatch stops loading with a
-  message naming the mod, never a silent break.
+  message naming the mod, never a silent break. The interface is 0.1.0 now.
+- A version range is comparisons separated by spaces, all of which must hold: `>=1.0 <2.0`, `=1.2.3`, or `1.2`
+  (the same as `=1.2`). A `requires` entry is a mod id, or `{ "id": ..., "version": range }`. A versioned
+  requirement needs the other mod to have a manifest.
+- `optional` mods load before this one when the profile has them; nothing happens when it doesn't.
+- A mod with no `manifest.json` is a classic mod: no rules, and nothing can require a version of it.
 - `kind` is `gameplay` (the default), `visual` (art, sound, UI only: no effect on the simulation) or `server`
   (server-side only). It decides what the multiplayer lock checks (below).
 
@@ -79,7 +97,7 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
    enabled together, stops loading with the mods named.
 2. The order is sorted from `requires`, `loadAfter` and `loadBefore` (a required mod loads before the mod that
    needs it). Where the rules leave a choice, the profile's own list order decides.
-3. The player can pin a mod's place; a pin that breaks a rule is reported, not obeyed silently.
+3. The player can pin a mod's place; a pin that breaks a rule is reported, not obeyed silently. (Not built yet.)
 4. A cycle is an error naming the mods in it.
 
 ## Files: the virtual filesystem (E1)
