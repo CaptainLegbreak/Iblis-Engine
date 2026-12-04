@@ -42,3 +42,5 @@ added). The steps are written for 1920x1080 and moved to the size in use:
 Run at 1024x768, 1280x720, 1280x1024, 1366x768, 1600x900, 1920x1080, 2560x1440 and 3840x2160, each plain and with
 `-hud`, it found the crash on entering the game at some sizes (Iblis-64's 0047-pool-index). With that fixed, all
 16 runs go 23 of 23 steps with 0 faults.
+
+Under `-sdl` the tour expects the HUD layer, the game's default (docs/ENGINE_HUD_LAYER.md); `-nohudlayer` and `-hud` in `--args` move its clicks to those modes.

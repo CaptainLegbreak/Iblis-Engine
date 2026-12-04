@@ -33,7 +33,10 @@ GAMEDIR = ARGS[0]
 OUT = ARGS[1] if len(ARGS) > 1 else '/tmp/engine_tour'
 W, H = map(int, SIZE.split('x'))
 # The game's frame: the screen's own size, or with -hud 600 rows at its shape (at least 800 wide), scaled to fill.
-LAYER = '-hudlayer' in FLAGS.split()
+# The HUD layer: the default under -sdl, off with -nohudlayer, replaced by -hud's scaled game unless -hudlayer is
+# given too (docs/ENGINE_HUD_LAYER.md).
+_F = FLAGS.split()
+LAYER = '-nohudlayer' not in _F and ('-hudlayer' in _F or ('-sdl' in _F and '-hud' not in _F))
 if ('-hud' in FLAGS.split() or LAYER) and H > 600:
     FW, FH = max(800, (W * 600 // H) & ~1), 600
 else:
@@ -51,7 +54,7 @@ def frame(x, y):
 
 def world(x, y):
     """A point given at 1920x1080 as an offset from the screen's centre (the player), in world pixels: the frame's
-    own, or with -hudlayer the world layer's (drawn at the screen's size)."""
+    own, or with the HUD layer the world layer's (drawn at the screen's size)."""
     if LAYER:
         return round(W / 2 + (x - 960)), round(H / 2 + (y - 540))
     return frame(FW / 2 + (x - 960), FH / 2 + (y - 540))

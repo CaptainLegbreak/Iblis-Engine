@@ -1,7 +1,15 @@
-# -hudlayer: the world at full resolution under a big HUD
+# The HUD layer: the world at full resolution under a big HUD
 
-`-sdl -hudlayer` keeps `-hud`'s large HUD at every resolution while the world is drawn sharp at the full
-resolution, as in Resurrected. The world is the desktop's size, or the size chosen in Video Options.
+Under `-sdl` the HUD layer is the default (since 2026-12-03): `-hud`'s large HUD at every resolution while the
+world is drawn sharp at the full resolution, as in Resurrected. The world is the desktop's size, or the size chosen
+in Video Options (or given with `-res`).
+
+| Flags | What you get |
+|---|---|
+| `-sdl` | The HUD layer, at any size above 600 rows |
+| `-sdl -nohudlayer` | The high resolution with 1.14d's HUD at its own size (docs/ENGINE_RESOLUTION.md) |
+| `-sdl -hud [HEIGHT]` | The whole game drawn HEIGHT rows tall and scaled up (`-hud -hudlayer` gives the layer) |
+| no `-sdl` | 1.14d's renderers: no layer, as the replays run |
 
 How it works:
 
@@ -55,4 +63,4 @@ between the two: `IBLIS_HudLayerScale` (IblisResolution.h) for the cursor, label
 gdiCore.cpp (the HUD frame's starting picture) and SdlVideo.cpp (where the world is drawn). Both screens are centred on
 the same spot. At every other shape this gives the same result as before.
 
-Without `-hudlayer` nothing here runs.
+Without `-sdl`, with `-nohudlayer`, or with `-hud` alone, nothing here runs.
