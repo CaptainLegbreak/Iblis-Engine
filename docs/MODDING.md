@@ -5,6 +5,18 @@ docs/ARCHITECTURE.md: vanilla is data in the same load order as mods (§1), the 
 mods use a versioned C interface (§4), and a multiplayer game locks every player to the same content (§5). Recorded
 2026-12-03, before E1 is built.
 
+## Built so far
+
+- **E1, first step (mod folders):** `-profile NAME` loads `Profiles/NAME.txt` next to the exe. It holds one mod id
+  per line, in load order; `#` starts a comment. Each id is a folder `Mods/<id>/`, laid out as in the MPQs. Every
+  file the game opens through Storm (`SFileOpenFileEx`, and `SFileFileExistsEx` for existence checks) is looked up
+  in those folders first, the last mod first, then in the MPQs as 1.14d does. Only opens that search every archive
+  are redirected; one naming a single archive reads that archive. A profile that names a missing mod, an id
+  with other characters than letters, digits, `-`, `_` and `.`, or the same mod twice stops the game with a message
+  naming it. `-modlog` writes `ModLog.txt` next to the exe: the mods in load order, then each file served from a
+  mod, once, with the folder it came from (engine/platform/Mods.cpp; the Storm hook is in engine/patches/0001).
+  Not yet: saves per profile, packed `.zip`/`.mpq` mods, manifests (E2), patch tables (E3).
+
 ## What other games taught
 
 | System | How it works | What we take | What we avoid |

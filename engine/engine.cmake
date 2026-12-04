@@ -17,7 +17,8 @@ FetchContent_MakeAvailable(SDL3)
 
 # The platform layer (docs/ENGINE_SDL.md). Modern code with its own options: the game's 2005 options and the link
 # lists don't apply to it. The game source reaches it through Source/Include/IblisPlatform.h (engine/patches).
-add_library(IblisPlatform STATIC ${CMAKE_SOURCE_DIR}/engine/platform/SdlVideo.cpp ${CMAKE_SOURCE_DIR}/engine/platform/Settings.cpp)
+add_library(IblisPlatform STATIC ${CMAKE_SOURCE_DIR}/engine/platform/SdlVideo.cpp ${CMAKE_SOURCE_DIR}/engine/platform/Settings.cpp
+    ${CMAKE_SOURCE_DIR}/engine/platform/Mods.cpp)
 target_compile_options(IblisPlatform PRIVATE /O2 /EHsc /W3)
 target_link_libraries(IblisPlatform PUBLIC SDL3::SDL3-static)
 
