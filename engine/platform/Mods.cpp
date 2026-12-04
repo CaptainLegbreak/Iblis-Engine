@@ -5,7 +5,7 @@
 // and otherwise the profile's order. A mod is Mods/<id>/ (a folder laid out as in the MPQs), Mods/<id>.mpq
 // or Mods/<id>.zip (the same layout, packed). Every file the game opens through Storm is looked up in the mods first,
 // the last mod first, then in the MPQs as 1.14d does. -modlog also writes ModLog.txt next to the exe: each file
-// served from a mod, once, with where it came from. -modreport writes ModReport.txt: the load order and every file in
+// served from a mod, once, with where it came from, and each patched table merged into ModMerged\<table>.txt. -modreport writes ModReport.txt: the load order and every file in
 // more than one mod. Without -profile nothing here runs.
 //
 // Modern code with its own compiler options; the game's 2005 options and the link lists don't apply to it.
@@ -947,7 +947,7 @@ std::string ManifestText(Mod& tMod)
 
 bool NotContent(const std::string& sKey)
 {
-    return sKey == "manifest.json" || sKey == "(listfile)" || sKey == "(attributes)" || sKey == "(signature)";
+    return sKey == "manifest.json" || sKey == "(listfile)" || sKey == "(attributes)" || sKey == "(signature)" || sKey.compare(0, 8, "patches\\") == 0;
 }
 
 void ListFolder(const std::string& sRoot, const std::string& sSub, std::vector<std::string>& aOut, int nDepth)
@@ -1308,4 +1308,317 @@ extern "C" int IBLIS_ModCheckCharacter(const char* szSavePath)
         sMessage += "Another version:\n" + sChanged + "\n";
     sMessage += "Items or skills from a missing mod can be lost when the character is saved.\nPlay it anyway?";
     return MessageBoxA(nullptr, sMessage.c_str(), "Iblis Engine: mods", MB_OKCANCEL | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND) == IDOK;
+}
+
+// ---- Patch tables (E3) ----
+//
+// A mod changes an excel table with patches/<stage>/<table>.patch.txt (stage base, update or final): tab-separated
+// like the table, its first header cell naming the key column (or *row for row numbers), then only the columns it
+// changes, and *remove to remove rows. A blank cell leaves the field alone, *clear empties it, a key the table lacks
+// adds a row at the end. Every mod's base patches apply in load order, then every update, then every final; a field
+// two mods set to different values goes to the later one and is reported. A whole <table>.txt in a mod replaces the
+// table first, through the file lookup above.
+namespace
+{
+const char* const kStages[] = {"base", "update", "final"};
+
+std::vector<std::string> SplitTabs(const std::string& sLine)
+{
+    std::vector<std::string> aCells;
+    size_t nStart = 0;
+    for (;;)
+    {
+        const size_t nTab = sLine.find('\t', nStart);
+        aCells.push_back(sLine.substr(nStart, nTab == std::string::npos ? std::string::npos : nTab - nStart));
+        if (nTab == std::string::npos)
+            return aCells;
+        nStart = nTab + 1;
+    }
+}
+
+std::vector<std::string> SplitLines(const std::string& sText)
+{
+    std::vector<std::string> aLines;
+    size_t nStart = 0;
+    while (nStart < sText.size())
+    {
+        size_t nEnd = sText.find('\n', nStart);
+        if (nEnd == std::string::npos)
+            nEnd = sText.size();
+        std::string sLine = sText.substr(nStart, nEnd - nStart);
+        if (!sLine.empty() && sLine.back() == '\r')
+            sLine.pop_back();
+        aLines.push_back(sLine);
+        nStart = nEnd + 1;
+    }
+    while (!aLines.empty() && aLines.back().empty())
+        aLines.pop_back();
+    return aLines;
+}
+
+// A file inside a mod, by its path from the mod's root, or "" when the mod hasn't it.
+std::string ReadModFile(Mod& tMod, const std::string& sRelative)
+{
+    if (tMod.eKind == Mod::Folder)
+        return ReadDiskFile(tMod.sPath + sRelative);
+    if (tMod.eKind == Mod::Mpq)
+        return ReadMpqFile(tMod, sRelative.c_str());
+    const std::string sKey = Lower(sRelative);
+    const auto itEntry = tMod.aZip.find(sKey);
+    if (itEntry == tMod.aZip.end())
+        return std::string();
+    const std::string sPath = Unpack(tMod, sKey, itEntry->second);
+    if (sPath.empty())
+        Fail("Can't unpack " + sRelative + " from the mod \"" + tMod.sId + "\" (" + tMod.sPath + ").");
+    return ReadDiskFile(sPath);
+}
+
+std::string PatchPath(const char* szStage, const std::string& sTable)
+{
+    return std::string("patches\\") + szStage + "\\" + sTable + ".patch.txt";
+}
+
+int FindColumn(const std::vector<std::string>& aHeader, const std::string& sName)
+{
+    for (size_t i = 0; i < aHeader.size(); ++i)
+    {
+        if (_stricmp(aHeader[i].c_str(), sName.c_str()) == 0)
+            return static_cast<int>(i);
+    }
+    return -1;
+}
+
+struct FieldSet
+{
+    std::string sMod;
+    std::string sValue;
+};
+
+void AppendFile(const std::string& sPath, const std::string& sText)
+{
+    HANDLE hFile = CreateFileA(sPath.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, 0, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE)
+        return;
+    DWORD nWritten = 0;
+    WriteFile(hFile, sText.data(), static_cast<DWORD>(sText.size()), &nWritten, nullptr);
+    CloseHandle(hFile);
+}
+
+// One patch over the table so far. Field writes are recorded in aSet (row key | column -> mod and value) and a
+// different value over another mod's goes into sConflicts.
+void ApplyPatch(const Mod& tMod, const char* szStage, const std::string& sTable, const std::string& sPatch,
+                std::vector<std::string>& aHeader, std::vector<std::vector<std::string>>& aRows,
+                std::map<std::string, FieldSet>& aSet, std::string& sConflicts)
+{
+    const std::string sWhere = "The mod \"" + tMod.sId + "\", " + PatchPath(szStage, sTable);
+    const std::vector<std::string> aLines = SplitLines(sPatch);
+    if (aLines.empty())
+        return;
+    const std::vector<std::string> aPatchHeader = SplitTabs(aLines[0]);
+    const bool bByRow = _stricmp(aPatchHeader[0].c_str(), "*row") == 0;
+    const int nKey = bByRow ? -1 : FindColumn(aHeader, aPatchHeader[0]);
+    if (!bByRow && nKey < 0)
+        Fail(sWhere + ": the key column \"" + aPatchHeader[0] + "\" isn't in " + sTable + ".txt (or use *row for row numbers).");
+    std::vector<int> aColumns;   // the table's column for each patch column; -2 for *remove
+    for (size_t i = 1; i < aPatchHeader.size(); ++i)
+    {
+        if (_stricmp(aPatchHeader[i].c_str(), "*remove") == 0)
+        {
+            aColumns.push_back(-2);
+            continue;
+        }
+        const int nColumn = FindColumn(aHeader, aPatchHeader[i]);
+        if (nColumn < 0)
+            Fail(sWhere + ": the column \"" + aPatchHeader[i] + "\" isn't in " + sTable + ".txt.");
+        aColumns.push_back(nColumn);
+    }
+    // The rows by key, as the table stands before this patch.
+    std::map<std::string, std::vector<size_t>> aByKey;
+    if (!bByRow)
+    {
+        for (size_t i = 0; i < aRows.size(); ++i)
+            aByKey[Lower(nKey < static_cast<int>(aRows[i].size()) ? aRows[i][nKey] : std::string())].push_back(i);
+    }
+    std::vector<bool> aRemove(aRows.size(), false);
+    for (size_t nLine = 1; nLine < aLines.size(); ++nLine)
+    {
+        const std::vector<std::string> aCells = SplitTabs(aLines[nLine]);
+        const std::string& sKey = aCells[0];
+        if (sKey.empty())
+            continue;
+        long nRow = -1;
+        if (bByRow)
+        {
+            char* szEnd = nullptr;
+            const long nNumber = std::strtol(sKey.c_str(), &szEnd, 10);
+            if (!szEnd || *szEnd || nNumber < 1 || nNumber > static_cast<long>(aRows.size()))
+                Fail(sWhere + ", line " + std::to_string(nLine + 1) + ": \"" + sKey + "\" isn't a row number of " + sTable + ".txt (1 to " + std::to_string(aRows.size()) + ").");
+            nRow = nNumber - 1;
+        }
+        else
+        {
+            const auto itRows = aByKey.find(Lower(sKey));
+            if (itRows != aByKey.end())
+            {
+                if (itRows->second.size() > 1)
+                    Fail(sWhere + ", line " + std::to_string(nLine + 1) + ": " + std::to_string(itRows->second.size()) + " rows of " + sTable + ".txt have \"" + sKey + "\" in " + aPatchHeader[0] + "; key this table by another column, or by *row.");
+                nRow = static_cast<long>(itRows->second[0]);
+            }
+        }
+        bool bRemove = false;
+        for (size_t i = 0; i < aColumns.size(); ++i)
+        {
+            if (aColumns[i] == -2 && i + 1 < aCells.size() && aCells[i + 1] == "1")
+                bRemove = true;
+        }
+        if (bRemove)
+        {
+            if (nRow < 0)
+                Fail(sWhere + ", line " + std::to_string(nLine + 1) + ": it removes \"" + sKey + "\", which " + sTable + ".txt doesn't have.");
+            aRemove[static_cast<size_t>(nRow)] = true;
+            continue;
+        }
+        if (nRow < 0)
+        {
+            // A new row: the key and the patch's cells, every other field blank.
+            aRows.emplace_back(aHeader.size());
+            aRows.back()[static_cast<size_t>(nKey)] = sKey;
+            aRemove.push_back(false);
+            nRow = static_cast<long>(aRows.size()) - 1;
+            aByKey[Lower(sKey)].push_back(static_cast<size_t>(nRow));
+        }
+        std::vector<std::string>& aRow = aRows[static_cast<size_t>(nRow)];
+        if (aRow.size() < aHeader.size())
+            aRow.resize(aHeader.size());
+        for (size_t i = 0; i < aColumns.size(); ++i)
+        {
+            if (aColumns[i] < 0 || i + 1 >= aCells.size() || aCells[i + 1].empty())
+                continue;
+            const std::string sValue = aCells[i + 1] == "*clear" ? std::string() : aCells[i + 1];
+            const std::string sField = (bByRow ? "row " + sKey : sKey) + " | " + aHeader[static_cast<size_t>(aColumns[i])];
+            const auto itSet = aSet.find(Lower(sField));
+            if (itSet != aSet.end() && _stricmp(itSet->second.sMod.c_str(), tMod.sId.c_str()) != 0 && itSet->second.sValue != sValue)
+                sConflicts += "  " + sTable + ": " + sField + "\r\n      " + itSet->second.sMod + " \"" + itSet->second.sValue + "\", then " + tMod.sId + " \"" + sValue + "\"  ->  " + tMod.sId + " wins\r\n";
+            aSet[Lower(sField)] = FieldSet{tMod.sId, sValue};
+            aRow[static_cast<size_t>(aColumns[i])] = sValue;
+        }
+    }
+    std::vector<std::vector<std::string>> aKept;
+    for (size_t i = 0; i < aRows.size(); ++i)
+    {
+        if (!aRemove[i])
+            aKept.push_back(std::move(aRows[i]));
+    }
+    aRows.swap(aKept);
+}
+}
+
+// 1 when the tables are to be loaded from their .txt: some mod in the profile has a patch table, or -txttables is
+// given (every table from its .txt, for a classic mod's whole tables or for checking that path; the test environment's
+// IBLIS_TXT_TABLES=1 does the same where there's no command line, as for the replay harness).
+extern "C" int IBLIS_ModTxtTables()
+{
+    static int nAnswer = -1;
+    if (nAnswer >= 0)
+        return nAnswer;
+    nAnswer = 0;
+    char szEnv[8];
+    if (HasFlag("txttables") || (GetEnvironmentVariableA("IBLIS_TXT_TABLES", szEnv, sizeof(szEnv)) && szEnv[0] == '1'))
+        return nAnswer = 1;
+    ModState& tState = const_cast<ModState&>(State());
+    if (!tState.bActive)
+        return nAnswer;
+    for (auto& pMod : tState.aMods)
+    {
+        std::vector<std::string> aFiles;
+        if (pMod->eKind == Mod::Folder)
+            ListFolder(pMod->sPath, "", aFiles, 0);
+        else if (pMod->eKind == Mod::Zip)
+        {
+            for (const auto& tEntry : pMod->aZip)
+                aFiles.push_back(tEntry.first);
+        }
+        else
+        {
+            const std::string sList = ReadMpqFile(*pMod, "(listfile)");
+            for (const std::string& sLine : SplitLines(sList))
+                aFiles.push_back(Lower(sLine));
+        }
+        for (const std::string& sFile : aFiles)
+        {
+            if (sFile.compare(0, 8, "patches\\") == 0 && sFile.size() > 10 && sFile.compare(sFile.size() - 10, 10, ".patch.txt") == 0)
+                return nAnswer = 1;
+        }
+    }
+    return nAnswer;
+}
+
+// The table's text with every mod's patches applied, in a new buffer (free it with IBLIS_ModFree), or null when no
+// mod patches it (or there is no profile).
+extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int nBaseSize, int* pnSize)
+{
+    ModState& tState = const_cast<ModState&>(State());
+    if (pnSize)
+        *pnSize = 0;
+    if (!tState.bActive || !szTable || !pBase || nBaseSize <= 0)
+        return nullptr;
+    const std::string sTable = Lower(szTable);
+    std::vector<std::string> aLines = SplitLines(std::string(static_cast<const char*>(pBase), static_cast<size_t>(nBaseSize)));
+    if (aLines.empty())
+        return nullptr;
+    std::vector<std::string> aHeader = SplitTabs(aLines[0]);
+    std::vector<std::vector<std::string>> aRows;
+    for (size_t i = 1; i < aLines.size(); ++i)
+        aRows.push_back(SplitTabs(aLines[i]));
+    std::map<std::string, FieldSet> aSet;
+    std::string sConflicts, sApplied;
+    for (const char* szStage : kStages)
+    {
+        for (auto& pMod : tState.aMods)
+        {
+            const std::string sPatch = ReadModFile(*pMod, PatchPath(szStage, sTable));
+            if (sPatch.empty())
+                continue;
+            ApplyPatch(*pMod, szStage, sTable, sPatch, aHeader, aRows, aSet, sConflicts);
+            sApplied += (sApplied.empty() ? "" : ", ") + pMod->sId + " (" + szStage + ")";
+        }
+    }
+    if (sApplied.empty())
+        return nullptr;
+    std::string sText = aLines[0] + "\r\n";
+    for (const auto& aRow : aRows)
+    {
+        for (size_t i = 0; i < aRow.size(); ++i)
+            sText += (i ? "\t" : "") + aRow[i];
+        sText += "\r\n";
+    }
+    if (tState.bLog)
+    {
+        // The merged table as the game reads it, for checking a patch: ModMerged\<table>.txt next to the exe.
+        const std::string sMerged = tState.sBase + "ModMerged\\" + sTable + ".txt";
+        CreateDirectoryA((tState.sBase + "ModMerged").c_str(), nullptr);
+        HANDLE hMerged = CreateFileA(sMerged.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, 0, nullptr);
+        if (hMerged != INVALID_HANDLE_VALUE)
+        {
+            DWORD nWritten = 0;
+            WriteFile(hMerged, sText.data(), static_cast<DWORD>(sText.size()), &nWritten, nullptr);
+            CloseHandle(hMerged);
+        }
+        AppendFile(tState.sBase + "ModLog.txt", "  table " + sTable + ".txt  <-  patched by " + sApplied + " (merged: " + sMerged + ")\r\n");
+    }
+    if (HasFlag("modreport"))
+        AppendFile(tState.sBase + "ModReport.txt", "\r\nTable " + sTable + ".txt, patched by " + sApplied + "; fields set by more than one mod:\r\n" + (sConflicts.empty() ? std::string("  none\r\n") : sConflicts));
+    char* pOut = static_cast<char*>(std::malloc(sText.size() + 1));
+    if (!pOut)
+        return nullptr;
+    std::memcpy(pOut, sText.data(), sText.size());
+    pOut[sText.size()] = 0;
+    if (pnSize)
+        *pnSize = static_cast<int>(sText.size());
+    return pOut;
+}
+
+extern "C" void IBLIS_ModFree(void* p)
+{
+    std::free(p);
 }

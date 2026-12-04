@@ -43,7 +43,15 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
   (`D2GAME_SAVE_ReadFile`) whose record differs from the mods loaded now shows what's no longer loaded, newly loaded
   or another version. OK plays on; Cancel returns to the main menu without loading it. A character with no record
   loads without a word.
-- Not yet: pins; deleting a character in the game leaves its `.mods` behind; patch tables (E3).
+- **E3 (patch tables):** as described under "Tables" below (engine/platform/Mods.cpp, and DataTbls.cpp in
+  engine/patches/0001).
+  - `-modlog` writes each merged table to `ModMerged\<table>.txt` next to the exe, and names the mods and stages
+    that patched it.
+  - `-modreport` adds each patched table's fields that two mods set differently, with the winner, as the tables
+    load at the first game.
+  - These stop the game with a message naming the mod, its patch and the line: a key or column the table lacks, a
+    key that more than one row has, a row number out of range, removing a row that isn't there.
+- Not yet: pins; deleting a character in the game leaves its `.mods` behind.
 
 ## What other games taught
 
@@ -118,22 +126,38 @@ whole.
 The excel tables (`weapons.txt`, `skills.txt`, `monstats.txt`, …) are where most D2 mods live, and where two mods
 most often collide. Mods change them with **patch tables** rather than whole copies.
 
-- **A patch table** is a tab-separated file like the original, named `<table>.patch.txt`, with the table's key
-  column and only the columns it changes. A blank cell leaves that field alone. A row whose key the table lacks is
-  added. A `*remove` column set to 1 removes the row.
-- **Each table has a key column** listed by the engine: `code` for the item tables, `skill` for skills.txt, `Id` for
-  monstats.txt, `Treasure Class` for treasureclassex.txt, and so on. Tables with no unique name are keyed by their
-  1.14d row number until the registries give them names (docs/ARCHITECTURE.md §1).
+- **A patch table** is `patches/<stage>/<table>.patch.txt` inside the mod, with `<stage>` one of `base`, `update` or
+  `final`, and `<table>` the table's file name (`misc`, `weapons`, `levels`, …). It is tab-separated like the table.
+  - **Its first header cell names the key column** that picks rows: `code` for the item tables, `skill` for
+    skills.txt, `Id` for monstats.txt, `Treasure Class` for treasureclassex.txt. The engine checks the key: when two
+    rows share the value a patch names (magicprefix has three "Sturdy"), it stops and says so. `*row` instead keys
+    rows by their number in the table (1 is the first row after the header), as it stands when the patch applies.
+  - **Then only the columns it changes**, by their names in the table. A blank cell leaves that field alone.
+    `*clear` empties it.
+  - **A key the table lacks adds a row** at the end, its other fields blank. A `*remove` column set to `1` removes
+    the row. Rows the game refers to by number (items, monsters, levels, skills) shift when one before them is
+    removed, so removing is for tables that refer to rows by name.
+  ```
+  code	cost	namestr
+  hp1	999	hp5
+  ```
 - **Merging is by field.** If one mod sets a sword's damage and another its speed, both changes stay. Only when two
-  mods set the same field of the same row does the later one win, and that is reported.
+  mods set the same field of the same row to different values does the later one win, and that is reported.
 - **Three stages**, as in Factorio:
   - `base`: a mod's own content;
   - `update`: changes to other mods' content;
   - `final`: compatibility patches and balance passes that must see everything else.
-  Every mod's `base` files apply, in load order, before any `update` file, and every `update` before any `final`.
-  The stage is a folder: `patches/base/`, `patches/update/`, `patches/final/`.
-- A whole `<table>.txt` in a mod replaces the table as merged so far (classic behaviour), and the report says so.
-- The merged tables are built at start-up, in memory, in place of 1.14d's `.txt` to `.bin` step.
+  Every mod's `base` patches apply, in load order, before any `update` patch, and every `update` before any `final`.
+- **A whole `<table>.txt`** in a mod (`data/global/excel/<table>.txt`, the classic way) replaces the player's table
+  through the file lookup; the patches then apply over it.
+- **How it loads.** When any mod in the profile has a patch table, the game loads every table from its `.txt`, in
+  memory, through Blizzard's own text path (`DATATBLS_LoadFromBin` 0; 1.14d's `-txt` still uses the `.bin` data). Each
+  patched table is merged just before it's parsed. Parsing every table fills the link tables a text table's
+  columns resolve through (sounds, states, item types, stats), and the calc expressions compiled from the text
+  replace the `.bin` code (`itemscode`, `skillscode`, `misscode`, `skilldesccode`). Nothing is written to disk.
+  `-txttables` loads the tables this way without patches, for classic mods' whole tables. With every table read so,
+  all 14 replay cases match stock 1.14d, the table dump included (`IBLIS_TXT_TABLES=1`, the same switch for the
+  replay harness). Without a patch table or `-txttables`, the tables load from the `.bin` files as in 1.14d.
 
 ## Saves per profile
 
