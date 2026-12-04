@@ -66,9 +66,9 @@ Built by refactoring the port, with the port's behaviour as the baseline every c
 
 | # | Milestone |
 |---|---|
-| E1 | Virtual filesystem: mod folders layered over the game's MPQs in a load order |
-| E2 | Mod manifest (`manifest.json`) and mod manager, with a conflict checker that warns when two mods change the same thing |
-| E3 | Data mods: table changes applied as keyed patches over the player's own tables |
+| E1 | Virtual filesystem: mod folders layered over the game's MPQs in a load order; profiles, each with its own save folder; classic loose-file mods load as whole-file mods (docs/MODDING.md) |
+| E2 | Mod manifest (`manifest.json`) and mod manager: dependencies, versions and a load order worked out from them; a conflict report of every file and table field two mods both change (docs/MODDING.md) |
+| E3 | Data mods: patch tables merged field by field over the player's own tables, in three stages (base, update, final) (docs/MODDING.md) |
 | E4 | Lua 5.4 scripting, sandboxed |
 | E5 | Native mods |
 | E6 | Multiplayer content lock: every player in a Crossroads game runs the same mods, except server-only and visual-only mods |
