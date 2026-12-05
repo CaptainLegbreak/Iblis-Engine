@@ -39,7 +39,7 @@ the right arrow steps forward; the left arrow steps back.
 - **The choice is saved** in the registry next to 1.14d's own "Resolution", as "Iblis Resolution": the width
   times 65536 plus the height, or 1 for 800x600. The next start uses it unless `-res` is given.
 
-Without `-sdl` or `-res` the entry is 1.14d's 640x480/800x600 toggle, and nothing is saved besides 1.14d's own value.
+With `-nosdl` and no `-res` the entry is 1.14d's 640x480/800x600 toggle, and nothing is saved besides 1.14d's own value.
 
 Code: D2Gfx's `IBLIS_GetResolutionChoices`/`IBLIS_SetHighResolution` (engine/patches/0001, Window.cpp) and the
 entry's callbacks and value drawing in D2Client's Unknown_0047CC90.cpp.

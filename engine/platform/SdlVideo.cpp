@@ -135,13 +135,13 @@ bool MakeTexture(int nWidth, int nHeight)
 }
 }
 
-// -sdl: present through SDL 3. -3dfx (Glide) or -d3d picks that 1.14d renderer instead, with its perspective mode, even
-// with -sdl in IblisEngine.ini.
+// SDL 3 presents the game: the engine's default renderer (since 2026-12-05; -sdl still names it). -3dfx (Glide), -d3d
+// or -opengl picks that 1.14d renderer instead, and -nosdl 1.14d's own choice, even with -sdl in IblisEngine.ini.
 extern "C" int IBLIS_SDL_Requested()
 {
     static int nRequested = -1;
     if (nRequested < 0)
-        nRequested = HasArgument("sdl") && !HasArgument("d3d") && !HasArgument("3dfx") ? 1 : 0;
+        nRequested = !HasArgument("nosdl") && !HasArgument("d3d") && !HasArgument("3dfx") && !HasArgument("opengl") ? 1 : 0;
     return nRequested;
 }
 
