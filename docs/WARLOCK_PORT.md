@@ -1,0 +1,51 @@
+# Porting the Warlock
+
+The Warlock is Iblis: Resurrected's eighth class, D2R's (Reign of the Warlock). This page tracks its port to the
+engine: what each step did, how to rebuild its tables, and what is still missing. The class itself is a mod; the
+engine only gains what a mod needs to add a class.
+
+## Steps
+
+| Step | What | State |
+|---|---|---|
+| 1 | The class count comes from the tables, not a fixed 7 | done (engine/patches/0002) |
+| 2 | A mod can add a class; an empty one is playable | done (engine/patches/0003, docs/MODDING.md "Classes") |
+| 3 | The Warlock's tables, from the player's own D2R files | first part done: `tools/resurrected_tables.py` |
+| 4 | The Warlock's skill code and the demon and pet framework | not started |
+| 5 | Art, icons, skill tree panel, create-screen figure, sounds | not started |
+
+## Step 3: the tables
+
+    python3 tools/resurrected_tables.py --d2r D2R_EXCEL --base TABLES_114D --out Mods/iblis-warlock
+
+- `D2R_EXCEL`: D2R 3.4's excel tables as text. `TABLES_114D`: the player's 1.14d tables as text (a profile whose
+  mod has a patch table for each, run with `-modlog`, writes them to `ModMerged\`). Neither is committed, and
+  neither is the mod it writes: it holds Blizzard's rows.
+- It writes the class's manifest entry and patch tables with the rows D2R has and 1.14d lacks for 15 tables:
+  playerclass, plrtype, charstats, events, itemstatcost, states, skillcalc, misscalc, overlay, missiles, monstats,
+  monstats2, pettype, skilldesc and skills. Rows are added in D2R's order, so skills, states, missiles and monsters
+  get D2R's numbers (the Warlock's skills are 373 to 402). Only the columns 1.14d's tables have are written.
+- A row D2R renamed in place keeps its 1.14d name (Sword Mastery, the Nihlathak missiles, the second
+  `cr_lancer8`), and new rows refer to it by that name. itemstatcost is the exception: its 22 unused stats that D2R
+  turned into real ones are renamed, since the new skills name them.
+- `--token` sets the class's animation token: the Necromancer's (`NE`) until the Warlock's art is installed.
+
+With that mod in a profile (checked under Wine): the create screen offers the Warlock, the character has D2R's
+starting stats and items, the skill tree shows its skills at D2R's places, the character saves and reloads, and
+choosing and using a Warlock skill in town does nothing and does not crash.
+
+## What the tables still point at that the engine lacks
+
+- **Skill code.** The new skills call server do functions 154 to 171, server start functions up to 70, client do
+  functions up to 109 and client start functions up to 61, and aura event functions up to 40. The numbers fit
+  1.14d's function lists, where those entries are empty, so the skills do nothing. Step 4 fills them from the
+  matched D2R functions.
+- **Columns 1.14d doesn't read**: 90 of skills.txt's 322 (calc5 to calc10, Param9 to Param14, passivestat6 and up,
+  `requirespettype`, `requiresweapon`, `localdelay`, …), 33 of monstats', 29 of missiles', and the tables only D2R
+  has (monpet, moncalc). They are left out until the code that reads them is ported.
+- **Sounds**: the 29 Warlock sounds the skills name are D2R's own rows and files; the skills are silent.
+- **Strings**: skill and item names are D2R's string keys, which the 1.14d string tables lack, so they show as the
+  game's missing-string text. Mods need a way to add strings.
+- **Art**: the Warlock looks like the Necromancer and its skill icons are the Necromancer's, at the Warlock's
+  places. Its items (grimoires, the `warl` item type) and their tables are not generated yet.
+- Not checked: a Warlock skill used outside town, and the summons' rows (monstats) in play.
