@@ -1,0 +1,244 @@
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-05 04:43:51.632403331 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-05 04:37:00.088776983 -0800
+@@ -2921,7 +2921,17 @@
+     (CLIENTSKILLDOFN)&SKILLDESC_CltDoFrameSteps, (CLIENTSKILLDOFN)&SKILLSMON_StreamAtTarget, (CLIENTSKILLDOFN)&SKILLDESC_CltDoWeaponOrSkillMissile, (CLIENTSKILLDOFN)&SKILLDESC_CltDoMissileFanA, (CLIENTSKILLDOFN)&SKILLDESC_CltDoMissileFanB, (CLIENTSKILLDOFN)&SKILLDESC_CltDoMissileFanC, (CLIENTSKILLDOFN)&SKILLDESC_CltDoTurnedMissile, (CLIENTSKILLDOFN)&SKILLDESC_CltDoLobMissile, (CLIENTSKILLDOFN)&sub_004F0050, (CLIENTSKILLDOFN)&SKILLSEMON_CltMissileRequest, (CLIENTSKILLDOFN)&SKILLSEMON_CreateTargetMissile, (CLIENTSKILLDOFN)&SKILLSMON_SetParamTimes, (CLIENTSKILLDOFN)&sub_004F0830, (CLIENTSKILLDOFN)&SKILLSMON_TimedMissile, (CLIENTSKILLDOFN)&SKILLSMON_RequestAtSkillPos, (CLIENTSKILLDOFN)&SKILLSMON_MoveToSkillPos,
+     (CLIENTSKILLDOFN)&SKILLDESC_CltDoMissileLine, (CLIENTSKILLDOFN)&SKILLDESC_CltDoFirstMissileTurned, (CLIENTSKILLDOFN)&SKILLS_MissilesOnUnitsInRadius, (CLIENTSKILLDOFN)&SKILLS_CltMissileRing2, (CLIENTSKILLDOFN)&SKILLDESC_MissileAtTargetUnit, (CLIENTSKILLDOFN)&SKILLS_TickEvent, (CLIENTSKILLDOFN)&sub_004C97C0, (CLIENTSKILLDOFN)&SKILLDESC_CltDoScatterMissile, (CLIENTSKILLDOFN)&SKILLSEMON_UpdateRiderPath, (CLIENTSKILLDOFN)&sub_004F0F30, (CLIENTSKILLDOFN)&SKILLS_CltDoSpray, (CLIENTSKILLDOFN)&SKILLS_FireTwinCltMissiles, (CLIENTSKILLDOFN)&PLRSKILLS_MotionMissiles, (CLIENTSKILLDOFN)&SKILLSMON_MissileFromTarget, (CLIENTSKILLDOFN)&SKILLDESC_CltDoComponentMissileA, (CLIENTSKILLDOFN)&SKILLDESC_CltDoComponentMissileB,
+     (CLIENTSKILLDOFN)&SKILLDESC_CltDoMissileAtTargetOffset
+-}; // 0x00727BA8
++};
++
++// Iblis Engine: a client skill do function for a number past 1.14d's 96 (the ones D2R added, docs/WARLOCK_PORT.md).
++void __fastcall SKILLS_RegisterCltDoFunction(int nDoFunc, int (__fastcall* pfnDo)(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel))
++{
++    if (nDoFunc > 96 && nDoFunc < 130)
++    {
++        gpfnClientSkillDoFuncs[nDoFunc] = (CLIENTSKILLDOFN)pfnDo;
++    }
++}
++ // 0x00727BA8
+ 
+ extern int gnClientSkillStartFuncs = 70; // 0x00727A8C
+ 
+diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
+--- a/Source/D2Client/UNIT/Missile.cpp	2026-12-05 04:43:51.582988925 -0800
++++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-05 04:37:00.089239984 -0800
+@@ -5170,6 +5170,76 @@
+     return 1;
+ }
+ 
++// Iblis Engine: D2R's client skill do function 99 (Ring of Fire), the client's side of server do 154: Nova's ring
++// with the skill's calc2 as the missile count.
++int __fastcall MISSILE_CltDo099_MissileRing(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord)
++    {
++        return 0;
++    }
++
++    const int nMissile = SKILLDESC_GetCltMissileId(pUnit, nSkillId);
++    if (nMissile < 0 || nMissile >= sgptDataTables->nMissilesTxtRecordCount)
++    {
++        return 0;
++    }
++
++    if (pUnit)
++    {
++        pUnit->dwFlags |= 0x40;
++    }
++
++    int nVelocity = DATATBLS_GetMissileVelocityFromMissilesTxt(nMissile, nSkillLevel);
++    nVelocity += SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[2], nSkillId, nSkillLevel);
++    const int nCount = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[1], nSkillId, nSkillLevel);
++
++    static const int kRingX[64] =
++    {
++        30, 29, 29, 28, 27, 26, 24, 23, 21, 19, 16, 14, 11, 8, 5, 2, 0, -2, -5, -8, -11, -14, -16, -19, -21, -23, -24,
++        -26, -27, -28, -29, -29, -30, -29, -29, -28, -27, -26, -24, -23, -21, -19, -16, -14, -11, -8, -5, -2, 0, 2, 5,
++        8, 11, 14, 16, 19, 21, 23, 24, 26, 27, 28, 29, 29
++    };
++    static const int kRingY[64] =
++    {
++        0, 2, 5, 8, 11, 14, 16, 19, 21, 23, 24, 26, 27, 28, 29, 29, 30, 29, 29, 28, 27, 26, 24, 23, 21, 19, 16, 14, 11,
++        8, 5, 2, 0, -2, -5, -8, -11, -14, -16, -19, -21, -23, -24, -26, -27, -28, -29, -29, -30, -29, -29, -28, -27,
++        -26, -24, -23, -21, -19, -16, -14, -11, -8, -5, -2
++    };
++    // The count is rounded up to a power of two and kept between 1 and 64, as D2R does.
++    int nRounded = 1;
++    while (nRounded < nCount && nRounded < 64)
++        nRounded *= 2;
++    const int nStride = 64 / nRounded;
++
++    D2MissileStrc tParams;
++    memset(&tParams, 0, sizeof(tParams));
++    tParams.dwFlags = 3;
++    tParams.nX = UNITS_GetUnitXPosition(pUnit);
++    tParams.nY = UNITS_GetUnitYPosition(pUnit);
++    tParams.nMissile = nMissile;
++    tParams.pOwner = pUnit;
++    tParams.nSkill = nSkillId;
++    tParams.nSkillLevel = nSkillLevel;
++    if (nVelocity)
++    {
++        tParams.dwFlags |= 4;
++        tParams.nVelocity = nVelocity;
++    }
++
++    for (int i = 0; i < 64; i += nStride)
++    {
++        tParams.nTargetX = kRingX[i];
++        tParams.nTargetY = kRingY[i];
++        MISSILE_CreateClientMissile(&tParams);
++    }
++    return 1;
++}
++
++void __fastcall SKILLS_RegisterCltDoFunction(int nDoFunc, int (__fastcall* pfnDo)(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel));
++static const int gbIblisCltDo099 = (SKILLS_RegisterCltDoFunction(99, &MISSILE_CltDo099_MissileRing), 1);
++
+ // 0x004D14A0
+ int __fastcall MISSILE_CltHitFollowUp(D2UnitStrc* pMissile, D2UnitStrc* pHitUnit)
+ {
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-05 04:43:51.524447696 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-05 04:37:00.089869342 -0800
+@@ -6095,7 +6095,35 @@
+ 
+ extern int gnMissileSrvDmgFnCount = 31; // 0x0073C95C
+ 
+-extern MISSILESRVDMGFN gpfnMissileSrvDmgFunctions[31] = { 0, (MISSILESRVDMGFN)&MISSMODE_SrvDmg01_FireArrow_MagicArrow_ColdArrow, (MISSILESRVDMGFN)&MISSMODE_SrvDmg02_IceArrow_RoyalStrikeChaos, (MISSILESRVDMGFN)&MISSMODE_SrvDmg03_Blaze_FireWall_ImmolationFire_MeteorFire, (MISSILESRVDMGFN)&MISSMODE_SrvDmg04_IceBlast, (MISSILESRVDMGFN)&MISSMODE_SrvDmg05_BlessedHammer, (MISSILESRVDMGFN)&MISSMODE_SrvDmg06_MarkTargetNoTreasureClass, (MISSILESRVDMGFN)&MISSMODE_SrvDmg07_Warcry_ShockWave, (MISSILESRVDMGFN)&MISSMODE_SrvDmg08_EruptionCrack, (MISSILESRVDMGFN)&MISSMODE_SrvDmg09_Twister, (MISSILESRVDMGFN)&MISSMODE_SrvDmg10_BladesOfIceCubes, (MISSILESRVDMGFN)&MISSMODE_SrvDmg11_RabiesContagion, (MISSILESRVDMGFN)&sub_005AD0F0, (MISSILESRVDMGFN)&MISSMODE_SrvDmg13_BlessedHammerEx, (MISSILESRVDMGFN)&MISSMODE_SrvDmg14_MoltenBoulder }; // 0x0073C960
++extern MISSILESRVDMGFN gpfnMissileSrvDmgFunctions[31] = { 0, (MISSILESRVDMGFN)&MISSMODE_SrvDmg01_FireArrow_MagicArrow_ColdArrow, (MISSILESRVDMGFN)&MISSMODE_SrvDmg02_IceArrow_RoyalStrikeChaos, (MISSILESRVDMGFN)&MISSMODE_SrvDmg03_Blaze_FireWall_ImmolationFire_MeteorFire, (MISSILESRVDMGFN)&MISSMODE_SrvDmg04_IceBlast, (MISSILESRVDMGFN)&MISSMODE_SrvDmg05_BlessedHammer, (MISSILESRVDMGFN)&MISSMODE_SrvDmg06_MarkTargetNoTreasureClass, (MISSILESRVDMGFN)&MISSMODE_SrvDmg07_Warcry_ShockWave, (MISSILESRVDMGFN)&MISSMODE_SrvDmg08_EruptionCrack, (MISSILESRVDMGFN)&MISSMODE_SrvDmg09_Twister, (MISSILESRVDMGFN)&MISSMODE_SrvDmg10_BladesOfIceCubes, (MISSILESRVDMGFN)&MISSMODE_SrvDmg11_RabiesContagion, (MISSILESRVDMGFN)&sub_005AD0F0, (MISSILESRVDMGFN)&MISSMODE_SrvDmg13_BlessedHammerEx, (MISSILESRVDMGFN)&MISSMODE_SrvDmg14_MoltenBoulder };
++
++// Iblis Engine: D2R's missile damage function 17 (ringoffire; D2R 0x1404549F0): the row's DmgCalc1, not below 0, is
++// a percentage of the missile's damage.
++void __fastcall MISSMODE_SrvDmg17_DamagePercent(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit, D2DamageStrc* pDamage)
++{
++    D2MissilesTxt* pMissilesTxtRecord = SKILLS_GetMissilesTxtRecordFromUnit(pMissile);
++    if (!pMissilesTxtRecord || pMissilesTxtRecord->dwDmgCalc == (unsigned int)-1)
++    {
++        return;
++    }
++
++    int nPercentage = MISSILE_EvaluateMissileFormula(pMissile, SUNIT_GetOwner(pGame, pMissile), pMissilesTxtRecord->dwDmgCalc, !pMissile ? -1 : pMissile->dwClassId, MISSILE_GetLevel(pMissile));
++    if (nPercentage < 0)
++    {
++        nPercentage = 0;
++    }
++
++    pDamage->dwPhysDamage = DATATBLS_ApplyRatio(pDamage->dwPhysDamage, nPercentage, 100);
++    pDamage->dwFireDamage = DATATBLS_ApplyRatio(pDamage->dwFireDamage, nPercentage, 100);
++    pDamage->dwBurnDamage = DATATBLS_ApplyRatio(pDamage->dwBurnDamage, nPercentage, 100);
++    pDamage->dwLtngDamage = DATATBLS_ApplyRatio(pDamage->dwLtngDamage, nPercentage, 100);
++    pDamage->dwMagDamage = DATATBLS_ApplyRatio(pDamage->dwMagDamage, nPercentage, 100);
++    pDamage->dwColdDamage = DATATBLS_ApplyRatio(pDamage->dwColdDamage, nPercentage, 100);
++    pDamage->dwPoisDamage = DATATBLS_ApplyRatio(pDamage->dwPoisDamage, nPercentage, 100);
++}
++
++static const int gbIblisSrvDmg17 = ((gpfnMissileSrvDmgFunctions[17] = &MISSMODE_SrvDmg17_DamagePercent), 1);
++ // 0x0073C960
+ 
+ extern D2MissileUnitFindTableStrc gtMissileCollisionModes[9] = {
+     { 0 },
+diff -ruN a/Source/D2Game/SKILLS/SkillSor.cpp b/Source/D2Game/SKILLS/SkillSor.cpp
+--- a/Source/D2Game/SKILLS/SkillSor.cpp	2026-12-05 04:43:51.532622277 -0800
++++ b/Source/D2Game/SKILLS/SkillSor.cpp	2026-12-05 04:37:00.088475510 -0800
+@@ -789,6 +789,79 @@
+     return 1;
+ }
+ 
++// Iblis Engine: D2R's skill do function 154 (Ring of Fire; D2R 0x140523DB0 and its ring 0x140435AE0): Nova's ring with
++// a missile count, the skill's calc2, and the velocity from the missile's row plus calc3.
++static void SKILLS_CreateMissileRingOfCount(D2GameStrc* pGame, D2UnitStrc* pOwner, D2UnitStrc* pOrigin, int nCount, int nMissileId, int nSkillId, int nSkillLevel, int nVelocity)
++{
++    static const int kRingX[64] =
++    {
++        30, 29, 29, 28, 27, 26, 24, 23, 21, 19, 16, 14, 11, 8, 5, 2, 0, -2, -5, -8, -11, -14, -16, -19, -21, -23, -24,
++        -26, -27, -28, -29, -29, -30, -29, -29, -28, -27, -26, -24, -23, -21, -19, -16, -14, -11, -8, -5, -2, 0, 2, 5,
++        8, 11, 14, 16, 19, 21, 23, 24, 26, 27, 28, 29, 29
++    };
++    static const int kRingY[64] =
++    {
++        0, 2, 5, 8, 11, 14, 16, 19, 21, 23, 24, 26, 27, 28, 29, 29, 30, 29, 29, 28, 27, 26, 24, 23, 21, 19, 16, 14, 11,
++        8, 5, 2, 0, -2, -5, -8, -11, -14, -16, -19, -21, -23, -24, -26, -27, -28, -29, -29, -30, -29, -29, -28, -27,
++        -26, -24, -23, -21, -19, -16, -14, -11, -8, -5, -2
++    };
++    // The count is rounded up to a power of two and kept between 1 and 64, as D2R does.
++    int nRounded = 1;
++    while (nRounded < nCount && nRounded < 64)
++        nRounded *= 2;
++    const int nStride = 64 / nRounded;
++
++    D2MissileStrc missileParams = {};
++    missileParams.dwFlags = 3;
++    missileParams.nX = CLIENTS_GetUnitX(pOrigin);
++    missileParams.nY = CLIENTS_GetUnitY(pOrigin);
++    missileParams.nMissile = nMissileId;
++    missileParams.pOwner = pOwner;
++    missileParams.nSkill = nSkillId;
++    missileParams.nSkillLevel = nSkillLevel;
++    if (nVelocity)
++    {
++        missileParams.nVelocity = nVelocity;
++        missileParams.dwFlags |= 4;
++    }
++
++    for (int i = 0; i < 64; i += nStride)
++    {
++        missileParams.nTargetX = kRingX[i];
++        missileParams.nTargetY = kRingY[i];
++        MISSILES_CreateMissileFromParams(pGame, &missileParams);
++    }
++}
++
++int __fastcall SKILLS_SrvDo154_MissileRing(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    if (pUnit)
++    {
++        pUnit->dwFlags |= UNITFLAG_SKSRVDOFUNC;
++    }
++
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord)
++    {
++        return 0;
++    }
++
++    const int nMissileId = SKILLS_GetProgressiveSkillMissileId(pUnit, nSkillId);
++    if (nMissileId < 0 || nMissileId >= sgptDataTables->nMissilesTxtRecordCount)
++    {
++        return 0;
++    }
++
++    int nVelocity = DATATBLS_GetMissileVelocityFromMissilesTxt(nMissileId, nSkillLevel);
++    nVelocity += SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[2], nSkillId, nSkillLevel);
++    const int nCount = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[1], nSkillId, nSkillLevel);
++    SKILLS_CreateMissileRingOfCount(pGame, pUnit, pUnit, nCount, nMissileId, nSkillId, nSkillLevel, nVelocity);
++    return 1;
++}
++
++void __fastcall SKILLS_RegisterSrvDoFunction(int nDoFunc, int (__fastcall* pfnDo)(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel));
++static const int gbIblisSrvDo154 = (SKILLS_RegisterSrvDoFunction(154, &SKILLS_SrvDo154_MissileRing), 1);
++
+ // 0x005C9C10
+ int __fastcall SKILLS_SrvDo023_Blaze_EnergyShield_SpiderLay(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-05 04:43:51.618644817 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-05 04:37:00.087111361 -0800
+@@ -4639,4 +4639,14 @@
+     (SkillDoFunc)&SKILLS_SrvDo112_MonCurseCast, (SkillDoFunc)&SKILLS_SrvDo113_Scroll_Book, (SkillDoFunc)&SKILLS_SrvDo114_Raven, (SkillDoFunc)&SKILLS_SrvDo115_Vines, (SkillDoFunc)&SKILLS_SrvDo116_Wearwolf_Wearbear, (SkillDoFunc)&SKILLS_SrvDo117_Firestorm, (SkillDoFunc)&SKILLS_SrvDo118_Twister_Tornado, (SkillDoFunc)&SKILLS_SrvDo119_DruidSummon, (SkillDoFunc)&SKILLS_SrvDo120_FeralRage_Maul, (SkillDoFunc)&SKILLS_SrvDo121_Rabies, (SkillDoFunc)&SKILLS_SrvDo122_Hunger, (SkillDoFunc)&SKILLS_SrvDo123_Volcano, (SkillDoFunc)&SKILLS_SrvDo124_Armageddon_Hurricane, (SkillDoFunc)&SKILLS_SrvDo125_WakeOfDestruction, (SkillDoFunc)&SKILLS_SrvDo126_ImpInferno, (SkillDoFunc)&SKILLS_SrvDo127_SuckBlood,
+     (SkillDoFunc)&SKILLS_SrvDo128_CryHelp, (SkillDoFunc)&SKILLS_SrvDo129_ImpTeleport, (SkillDoFunc)&SKILLS_SrvDo130_VineAttack, (SkillDoFunc)&SKILLS_SrvDo131_OverseerWhip, (SkillDoFunc)&SKILLS_SrvDo132_ImpFireMissile, (SkillDoFunc)&SKILLS_SrvDo133_Impregnate, (SkillDoFunc)&SKILLS_SrvDo134_SiegeBeastStomp, (SkillDoFunc)&SKILLS_SrvDo135_MinionSpawner, (SkillDoFunc)&SKILLS_SrvDo136_DeathMaul, (SkillDoFunc)&SKILLS_SrvDo137_FenrisRage, (SkillDoFunc)&SKILLS_SrvDo138_CreatePerpendicularMissileLine, (SkillDoFunc)&SKILLS_SrvDo139_BaalColdMissiles, (SkillDoFunc)&SKILLS_SrvDo140_BaalTentacle, (SkillDoFunc)&SKILLS_SrvDo141_BaalCorpseExplode, (SkillDoFunc)&SKILLS_SrvDo142_ApplyAreaCombat, (SkillDoFunc)&SKILLS_SrvDo143_FistsOfFire_RoyalStrike_ProgressiveFn,
+     (SkillDoFunc)&SKILLS_SrvDo144_Hydra, (SkillDoFunc)&SKILLS_SrvDo145_PeriodicAreaDamage, (SkillDoFunc)&SKILLS_SrvDo146_PeriodicRandomMissile, (SkillDoFunc)&SKILLS_SrvDo147_UpdateRiderPath, (SkillDoFunc)&SKILLS_SrvDo148_DoomKnightMissile, (SkillDoFunc)&SKILLS_SrvDo149_NecromageMissile, (SkillDoFunc)&SKILLS_SrvDo150_Smite, (SkillDoFunc)&SKILLS_SrvDo151_CreateMissileAtTargetOffset, (SkillDoFunc)&SKILLS_SrvDo152_DiabLight
+-}; // 0x007322B0
++};
++
++// Iblis Engine: a skill do function for a number past 1.14d's 152 (the ones D2R added, docs/WARLOCK_PORT.md).
++void __fastcall SKILLS_RegisterSrvDoFunction(int nDoFunc, int (__fastcall* pfnDo)(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel))
++{
++    if (nDoFunc > 152 && nDoFunc < 192)
++    {
++        gpfnSkillSrvDoFunctions[nDoFunc] = (SkillDoFunc)pfnDo;
++    }
++}
++ // 0x007322B0
