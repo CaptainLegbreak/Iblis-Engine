@@ -132,6 +132,11 @@ def main():
                 if table == 'plrtype' and key.lower() == 'warlock':
                     r = list(r)
                     r[column(dh, 'Token')] = a.token
+                if table == 'armor' and cell(r, column(dh, 'component')) == '10':
+                    # D2R gives the grimoires a component of their own; 1.14d draws an off-hand item as the shield
+                    # component, which is also where the classic Warlock's art has them
+                    r = list(r)
+                    r[column(dh, 'component')] = '7'
                 rows.append(line(key, r, base_rows + len(rows)))
             with open(os.path.join(a.out, 'patches', 'base', table + '.patch.txt'), 'w', encoding='latin-1', newline='') as f:
                 f.write('\t'.join(c for c, _ in cols) + '\r\n' + '\r\n'.join(rows) + '\r\n')
