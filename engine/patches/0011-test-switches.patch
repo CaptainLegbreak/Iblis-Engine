@@ -1,7 +1,7 @@
 diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
---- a/Source/D2Game/GAME/Game.cpp	2026-12-05 11:09:16.285113228 -0800
-+++ b/Source/D2Game/GAME/Game.cpp	2026-12-05 11:09:16.286354670 -0800
-@@ -1685,6 +1685,129 @@
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-05 11:36:12.251221191 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-05 11:36:12.252683900 -0800
+@@ -1685,6 +1685,181 @@
  }
  
  // 0x0052D870
@@ -9,6 +9,35 @@ diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
 +D2UnitStrc* __stdcall CLIENTS_GetPlayerFromClient(D2ClientStrc* ptClient, int bIgnoreDeath);
 +void __fastcall LEVEL_WarpUnit(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nDestinationLevelId, int nTileCalc);
 +D2UnitStrc* __fastcall D2GAME_SpawnMonster(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nMonsterId, int nAnimMode, int nMaxSearchRings, short nFlags);
++
++// Iblis Engine: the numbers after a switch on the command line (-testcast 373,375), up to nMax; how many.
++static int IBLIS_TestSwitchList(const char* szSwitch, int* pValues, int nMax)
++{
++    const char* p = IBLIS_CommandLine();
++    const int nLength = (int)strlen(szSwitch);
++    for (; p && *p; ++p)
++    {
++        if (*p == '-' && !_strnicmp(p, szSwitch, nLength) && (p[nLength] == ' ' || p[nLength] == '='))
++        {
++            p += nLength + 1;
++            while (*p == ' ')
++                ++p;
++            int nCount = 0;
++            while (nCount < nMax && *p >= '0' && *p <= '9')
++            {
++                int nValue = 0;
++                while (*p >= '0' && *p <= '9')
++                    nValue = nValue * 10 + (*p++ - '0');
++                pValues[nCount++] = nValue;
++                if (*p != ',')
++                    break;
++                ++p;
++            }
++            return nCount;
++        }
++    }
++    return 0;
++}
 +
 +// Iblis Engine: the value after a switch on the command line (-testlevel 38), or -1.
 +static int IBLIS_TestSwitch(const char* szSwitch)
@@ -39,7 +68,12 @@ diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
 +    int nLevel;
 +    int nDummy;
 +    int nSkillLevel;
++    int nCasts;
++    const int* pCasts;
 +};
++
++void __fastcall SKILLS_ExecuteServerDoFunction(D2GameStrc* pGame, D2UnitStrc* pUnit, int nDoFunc, int nSkillId, int nSkillLevel);
++void __stdcall UNITS_SetTargetUnitForPlayerOrMonster(D2UnitStrc* ptUnit, D2UnitStrc* pTargetUnit);
 +
 +void __fastcall D2GAME_SetSkills(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int bRemove);
 +
@@ -47,6 +81,7 @@ diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
 +static int gnIblisTestWarped[8];
 +static int gnIblisTestDummy[8];
 +static int gnIblisTestSkills[8];
++static int gnIblisTestCast[8];
 +
 +static void __fastcall IBLIS_TestClient(D2ClientStrc* pClient, void* pContext)
 +{
@@ -80,9 +115,21 @@ diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
 +        return;
 +
 +    D2UnitStrc* pDummy = gnIblisTestDummy[nSlot] ? SUNIT_GetServerUnit(pGame, UNIT_MONSTER, gnIblisTestDummy[nSlot]) : 0;
-+    if (pDummy && pDummy->dwAnimMode != 0 && pDummy->dwAnimMode != 12)
++    if (pDummy && pDummy->dwAnimMode != 0 && pDummy->dwAnimMode != 12)   // not dying or dead
 +    {
 +        STATES_ToggleState(pDummy, 21 /* stunned */, 1);
++
++        // -testcast: the next skill of the list, at the dummy, through its server do function (no animation)
++        if (pState->nCasts > 0 && !(pGame->dwGameFrame % 75))
++        {
++            const int nSkillId = pState->pCasts[gnIblisTestCast[nSlot]++ % pState->nCasts];
++            if (nSkillId > 0 && nSkillId < sgptDataTables->nSkillsTxtRecordCount)
++            {
++                UNITS_SetTargetUnitForPlayerOrMonster(pPlayer, pDummy);
++                SKILLS_ExecuteServerDoFunction(pGame, pPlayer, sgptDataTables->pSkillsTxt[nSkillId].wSrvDoFunc, nSkillId,
++                    pState->nSkillLevel > 0 ? pState->nSkillLevel : 1);
++            }
++        }
 +        return;
 +    }
 +
@@ -101,19 +148,23 @@ diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
 +// Iblis Engine: the test switches, every 25 frames. -testlevel N warps each player to level N once (Tristram is 38);
 +// -testdummy M keeps a monster of monstats row M (stunned, 100,000 life) beside each player, in that level if one is
 +// given, and makes a new one when it dies. -testskills L gives each player every skill of its class at level L.
-+// Without any of them nothing happens.
++// -testcast A,B,... has each player use those skills in turn at its dummy every three seconds, through their server
++// do functions (the server's side only: no animation, mana or client function). Without any of them nothing happens.
 +static void IBLIS_TestUpdate(D2GameStrc* pGame)
 +{
 +    static int nLevel = -2;
 +    static int nDummy = -2;
 +    static int nSkillLevel = -2;
++    static int anCasts[16];
++    static int nCasts = 0;
 +    if (nLevel == -2)
 +    {
 +        nLevel = IBLIS_TestSwitch("-testlevel");
 +        nDummy = IBLIS_TestSwitch("-testdummy");
 +        nSkillLevel = IBLIS_TestSwitch("-testskills");
++        nCasts = IBLIS_TestSwitchList("-testcast", anCasts, 16);
 +    }
-+    if (nLevel <= 0 && nDummy < 0 && nSkillLevel <= 0)
++    if (nLevel <= 0 && nDummy < 0 && nSkillLevel <= 0 && nCasts <= 0)
 +        return;
 +
 +    if (gpIblisTestGame != pGame)
@@ -122,16 +173,17 @@ diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
 +        memset(gnIblisTestWarped, 0, sizeof(gnIblisTestWarped));
 +        memset(gnIblisTestDummy, 0, sizeof(gnIblisTestDummy));
 +        memset(gnIblisTestSkills, 0, sizeof(gnIblisTestSkills));
++        memset(gnIblisTestCast, 0, sizeof(gnIblisTestCast));
 +    }
 +
-+    IblisTestState tState = { pGame, nLevel, nDummy, nSkillLevel };
++    IblisTestState tState = { pGame, nLevel, nDummy, nSkillLevel, nCasts, anCasts };
 +    GAME_ForEachIngameClient(pGame, IBLIS_TestClient, &tState);
 +}
 +
  void __fastcall GAME_UpdateProgress(D2GameStrc* pGame)
  {
      const int nDebugBreakTrigger = pGame->nDebugBreakTrigger;
-@@ -1731,6 +1854,10 @@
+@@ -1731,6 +1906,10 @@
      }
  
      GAME_DeleteInactiveItems(pGame);

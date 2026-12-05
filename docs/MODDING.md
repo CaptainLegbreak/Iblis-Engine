@@ -291,7 +291,10 @@ For trying a mod's skills without playing to them; each is off unless given on t
 - `-testdummy M` keeps a monster of monstats row M beside each player (in that level, with `-testlevel`): stunned, so
   it neither moves nor fights back, with 100,000 life, and a new one when it dies. 2 is a skeleton.
 - `-testskills L` gives each player every skill of its class at level L.
+- `-testcast A,B,...` has each player use those skills (skills.txt row numbers) in turn at its dummy, one every three
+  seconds, by calling their server do functions: the server's side of a skill only, with no animation, mana, start
+  or client function, for checking what a ported function does.
 
-`GAME_ARGS="-w -profile wcast -testlevel 38 -testdummy 2 -testskills 5"` puts a Warlock in Tristram with all his
-skills and something to cast them at.
+`GAME_ARGS="-w -profile wcast -testlevel 38 -testdummy 2 -testskills 5 -testcast 373,373,375"` puts a Warlock in
+Tristram with all his skills, something to cast them at, and has him summon two Goatmen and cast Death Mark.
 
