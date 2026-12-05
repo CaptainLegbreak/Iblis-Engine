@@ -1,0 +1,227 @@
+diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cpp
+--- a/Source/D2Launch/Src/MainMenus.cpp	2026-12-05 13:11:46.721733921 -0800
++++ b/Source/D2Launch/Src/MainMenus.cpp	2026-12-05 13:11:46.189479085 -0800
+@@ -4087,7 +4087,20 @@
+ 
+ static D2LaunchControlTemplateStrc gatModClassTemplates[IBLIS_MAX_MOD_CLASS_FIGURES];
+ static D2WinControlStrc* gapModClassImages[IBLIS_MAX_MOD_CLASS_FIGURES];
++static int gaModClassImageClass[IBLIS_MAX_MOD_CLASS_FIGURES];   // the class each figure stands for
+ static int gnModClassImages;
++// The classes without a figure ("figure" not set in their manifest entry): a "Classes" button opens a list of
++// them, IBLIS_CLASS_LIST_ROWS at a time; with more than that, its last row turns the page.
++enum { IBLIS_CLASS_LIST_ROWS = 5, IBLIS_MAX_LISTED_CLASSES = 32 };
++extern "C" int IBLIS_ModClassHasFigure(int nClass);
++static D2LaunchControlTemplateStrc gatClassListTemplates[IBLIS_CLASS_LIST_ROWS + 1];
++static D2WinControlStrc* gpClassListButton;                       // "Classes", or the listed class chosen
++static D2WinControlStrc* gapClassListRows[IBLIS_CLASS_LIST_ROWS];
++static int gaClassListRowClass[IBLIS_CLASS_LIST_ROWS];             // the class a row stands for; -2 turns the page
++static int gaListedClasses[IBLIS_MAX_LISTED_CLASSES];
++static int gnListedClasses;
++static int gnClassListPage;
++static int gbClassListOpen;
+ // A class's own figure ("art": "createScreen", the files' common start, e.g. data\\global\\ui\\FrontEnd\\warlock\\wk):
+ // eight cel files as the Sorceress has them, nu1, nu2, fw, nu3, bw and the overlays fws, nu3s, bws.
+ extern "C" const char* IBLIS_ModClassArt(int nClass, const char* szWhat);
+@@ -4120,10 +4133,60 @@
+ 
+ template <int N> static int __stdcall MAINMENUS_OnHoverModClass(SMSGHANDLER_PARAMS* pMsg)
+ {
+-    MAINMENUS_ShowModClassDescription((unsigned int)pMsg->lParam, 7 + N);
++    MAINMENUS_ShowModClassDescription((unsigned int)pMsg->lParam, gaModClassImageClass[N]);
+     return 1;
+ }
+ 
++static void MAINMENUS_SetButtonLabel(D2WinControlStrc* pButton, const char* szText)
++{
++    Unicode wszText[64];
++    Unicode::win2Unicode(wszText, szText, 63);
++    BUTTON_SetText(static_cast<D2WinButtonStrc*>(pButton), 0, wszText, 0);
++}
++
++// Shows the list's rows for its page when it is open, and hides them when it is not.
++static void MAINMENUS_LayOutClassList()
++{
++    const int nPerPage = gnListedClasses > IBLIS_CLASS_LIST_ROWS ? IBLIS_CLASS_LIST_ROWS - 1 : IBLIS_CLASS_LIST_ROWS;
++    const int nPages = (gnListedClasses + nPerPage - 1) / nPerPage;
++    if (gnClassListPage >= nPages)
++        gnClassListPage = 0;
++    for (int nRow = 0; nRow < IBLIS_CLASS_LIST_ROWS; ++nRow)
++    {
++        if (!gapClassListRows[nRow])
++            continue;
++        const int nEntry = gnClassListPage * nPerPage + nRow;
++        int nClass = -1;
++        if (nRow < nPerPage && nEntry < gnListedClasses)
++            nClass = gaListedClasses[nEntry];
++        else if (nRow == nPerPage && nPages > 1)
++            nClass = -2;
++        gaClassListRowClass[nRow] = nClass;
++        if (nClass >= 0)
++            MAINMENUS_SetButtonLabel(gapClassListRows[nRow], IBLIS_ModClassName(nClass));
++        else if (nClass == -2)
++            MAINMENUS_SetButtonLabel(gapClassListRows[nRow], "Next page");
++        CONTROL_SetVisible(gapClassListRows[nRow], gbClassListOpen && nClass != -1);
++    }
++}
++
++static int __stdcall MAINMENUS_OnClassListToggle(SMSGHANDLER_PARAMS* pMsg)
++{
++    gbClassListOpen = !gbClassListOpen;
++    MAINMENUS_LayOutClassList();
++    return 1;
++}
++
++static int __stdcall MAINMENUS_OnHoverClassListRow(SMSGHANDLER_PARAMS* pMsg)
++{
++    for (int nRow = 0; nRow < IBLIS_CLASS_LIST_ROWS; ++nRow)
++        if ((void*)gapClassListRows[nRow] == (void*)pMsg->hWnd && gaClassListRowClass[nRow] >= 0)
++            MAINMENUS_ShowModClassDescription(gbClassListOpen ? (unsigned int)pMsg->lParam : 0, gaClassListRowClass[nRow]);
++    return 1;
++}
++
++static int __stdcall MAINMENUS_OnPickListedClass(SMSGHANDLER_PARAMS* pMsg);
++
+ static void MAINMENUS_CreateModClassImages()
+ {
+     // The create screen's template of each stock class's figure (expansion), by class id.
+@@ -4135,11 +4198,24 @@
+         (void*)(D2_UINTPTR)&MAINMENUS_OnHoverModClass<6>, (void*)(D2_UINTPTR)&MAINMENUS_OnHoverModClass<7>,
+     };
+     gnModClassImages = 0;
++    gnListedClasses = 0;
++    gnClassListPage = 0;
++    gbClassListOpen = 0;
++    gpClassListButton = nullptr;
++    for (int nRow = 0; nRow < IBLIS_CLASS_LIST_ROWS; ++nRow)
++        gapClassListRows[nRow] = nullptr;
+     if (!FOG_IsExpansion())
+         return;
+-    for (int nClass = 7; nClass < IBLIS_ModClassCount() && gnModClassImages < IBLIS_MAX_MOD_CLASS_FIGURES; ++nClass)
++    for (int nClass = 7; nClass < IBLIS_ModClassCount(); ++nClass)
+     {
++        if (!IBLIS_ModClassHasFigure(nClass) || gnModClassImages >= IBLIS_MAX_MOD_CLASS_FIGURES)
++        {
++            if (gnListedClasses < IBLIS_MAX_LISTED_CLASSES)
++                gaListedClasses[gnListedClasses++] = nClass;
++            continue;
++        }
+         const int i = gnModClassImages++;
++        gaModClassImageClass[i] = nClass;
+         gatModClassTemplates[i] = gatControlTemplates[kFigure[IBLIS_ModClassBase(nClass)]];
+         const char* szFigure = IBLIS_ModClassArt(nClass, "createScreen");
+         int nFigureLength = 0;
+@@ -4175,6 +4251,73 @@
+         gapModClassImages[i] = CONTROL_Create(&gatModClassTemplates[i]);
+         gapControlsB[gnControlCountB++] = gapModClassImages[i];
+     }
++    if (!gnListedClasses)
++        return;
++    // The button above Exit, and the list opening upwards from it (a control's y is its bottom edge).
++    for (int nRow = 0; nRow <= IBLIS_CLASS_LIST_ROWS && (nRow == 0 || nRow <= gnListedClasses); ++nRow)
++    {
++        D2LaunchControlTemplateStrc& tTemplate = gatClassListTemplates[nRow];
++        tTemplate = gatControlTemplates[0xAF];   // Exit: a 128 x 35 button
++        tTemplate.nX = 33;
++        tTemplate.nY = 530 - 35 * nRow;
++        tTemplate.nFlags = 0;
++        tTemplate.nStringId = 0;
++        tTemplate.pfnCallback = nRow ? (D2LaunchCallback)(D2_UINTPTR)&MAINMENUS_OnPickListedClass : (D2LaunchCallback)(D2_UINTPTR)&MAINMENUS_OnClassListToggle;
++        tTemplate.unk0x28 = nRow ? (void*)(D2_UINTPTR)&MAINMENUS_OnHoverClassListRow : nullptr;
++        D2_ASSERT(gnControlCountB < 0x40, __LINE__);
++        D2WinControlStrc* pButton = CONTROL_Create(&tTemplate);
++        gapControlsB[gnControlCountB++] = pButton;
++        if (nRow)
++            gapClassListRows[nRow - 1] = pButton;
++        else
++        {
++            gpClassListButton = pButton;
++            MAINMENUS_SetButtonLabel(pButton, "Classes");
++        }
++    }
++    MAINMENUS_LayOutClassList();
++}
++
++static int MAINMENUS_ApplyClassChoice(int nImageState);
++
++// Iblis Engine: a class picked from the "Classes" list: as a click on its figure would, with no figure to walk.
++static int __stdcall MAINMENUS_OnPickListedClass(SMSGHANDLER_PARAMS* pMsg)
++{
++    int nClass = -1;
++    for (int nRow = 0; nRow < IBLIS_CLASS_LIST_ROWS; ++nRow)
++        if ((void*)gapClassListRows[nRow] == (void*)pMsg->hWnd)
++            nClass = gaClassListRowClass[nRow];
++    if (nClass == -2)
++    {
++        ++gnClassListPage;
++        MAINMENUS_LayOutClassList();
++        return 1;
++    }
++    if (nClass < 0)
++        return 0;
++    // A figure still walking refuses the choice, as it refuses a click on another figure; one standing forward walks back.
++    for (int i = 0; i < 7; ++i)
++        if (!IMAGE_StartAnim(static_cast<D2WinAnimImageStrc*>(gapClassImages[i]))) return 0;
++    for (int i = 0; i < gnModClassImages; ++i)
++        if (!IMAGE_StartAnim(static_cast<D2WinAnimImageStrc*>(gapModClassImages[i]))) return 0;
++    if (nClass != gnTextSentinel)
++    {
++        D2SOUNDFAST_FadeOutWaves();
++        switch (IBLIS_ModClassBase(nClass))
++        {
++        case 0: D2SOUNDFAST_PlayWave("data\\global\\sfx\\cursor\\intro\\amazon select.wav"); break;
++        case 4: D2SOUNDFAST_PlayWave("data\\global\\sfx\\cursor\\intro\\barbarian select.wav"); break;
++        case 3: D2SOUNDFAST_PlayWave("data\\global\\sfx\\cursor\\intro\\paladin select.wav"); break;
++        case 2: D2SOUNDFAST_PlayWave("data\\global\\sfx\\cursor\\intro\\necromancer select.wav"); break;
++        case 1: D2SOUNDFAST_PlayWave("data\\global\\sfx\\cursor\\intro\\sorceress select.wav"); break;
++        case 6: D2SOUNDFAST_PlayWave("data\\global\\sfx\\cursor\\intro\\assassin select.wav"); break;
++        case 5: D2SOUNDFAST_PlayWave("data\\global\\sfx\\cursor\\intro\\druid select.wav"); break;
++        }
++    }
++    gnTextSentinel = -1;
++    MAINMENUS_ShowModClassDescription(1, nClass);
++    gnTextSentinel = nClass;
++    return MAINMENUS_ApplyClassChoice(0);
+ }
+ 
+ // 0x00433BF0
+@@ -4214,7 +4357,7 @@
+     {
+         if (pArg->pControl == gapModClassImages[i])
+         {
+-            nClass = 7 + i;
++            nClass = gaModClassImageClass[i];
+             MAINMENUS_ShowModClassDescription(pArg->nArg, nClass);
+         }
+     }
+@@ -4272,6 +4415,21 @@
+     }
+     else if (nImageState != 2 && nImageState != 3 && nImageState != 4)
+         gnTextSentinel = nClass;
++    return MAINMENUS_ApplyClassChoice(nImageState);
++}
++
++// Iblis Engine: what follows a class chosen (gnTextSentinel), or none, from a figure or from the "Classes" list.
++static int MAINMENUS_ApplyClassChoice(int nImageState)
++{
++    if (gpClassListButton)
++    {
++        int bListed = 0;
++        for (int i = 0; i < gnListedClasses; ++i)
++            bListed |= gaListedClasses[i] == gnTextSentinel;
++        MAINMENUS_SetButtonLabel(gpClassListButton, bListed ? IBLIS_ModClassName(gnTextSentinel) : "Classes");
++        gbClassListOpen = 0;
++        MAINMENUS_LayOutClassList();
++    }
+     MAINMENUS_SetModeFlags((char)gnTextSentinel);
+     if (gnTextSentinel == -1 && nImageState != 1)
+     {
+diff -ruN a/Source/Include/IblisPlatform.h b/Source/Include/IblisPlatform.h
+--- a/Source/Include/IblisPlatform.h	2026-12-05 13:11:46.723021204 -0800
++++ b/Source/Include/IblisPlatform.h	2026-12-05 13:11:46.194662128 -0800
+@@ -29,5 +29,6 @@
+ extern "C" void IBLIS_ModCheckClassCount(int nRows);          // stops with a message when charstats.txt and the manifests disagree
+ extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);   // a mod's string: its index (30000 and up) or 0
+ extern "C" const wchar_t* IBLIS_ModStringByIndex(int nIndex);
++extern "C" int IBLIS_ModClassHasFigure(int nClass);   // 1: it stands on the create screen; 0: it is in the "Classes" list
+ extern "C" const char* IBLIS_ModClassArt(int nClass, const char* szWhat);   // the class's own createScreen, skillIcons or skillTree file, or ""
+ extern "C" void* IBLIS_ModMergeAnimData(const void* pBase, int* pnSize);     // AnimData.d2 with the mods' animdata\*.txt records, or null

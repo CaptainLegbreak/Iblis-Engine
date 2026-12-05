@@ -97,6 +97,7 @@ struct ModClass
     std::string aSkillTabs[3];                 // "skillTabs": the string keys naming skill pages 1 to 3
     std::string sSoundPrefix;                  // "soundPrefix": its sounds' names in place of its base's (warlock_hit_1 for necromancer_hit_1)
     int nBase = 0;   // the stock class (0 to 6) whose art, sounds and UI layout it uses where it has none of its own
+    bool bFigure = false;   // "figure": stands on the create screen; without it the class is in its "Classes" list
 };
 
 struct Mod
@@ -777,6 +778,12 @@ void ReadManifest(Mod& tMod)
                     tClass.aArt[tMember.first] = tMember.second.sValue;
                 }
             }
+            if (const Json* pFigure = tItem.Get("figure"))
+            {
+                if (pFigure->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"figure\" that isn't true or false.");
+                tClass.bFigure = pFigure->bValue;
+            }
             if (const Json* pPrefix = tItem.Get("soundPrefix"))
             {
                 if (pPrefix->eType != Json::String || pPrefix->sValue.empty())
@@ -1235,6 +1242,13 @@ extern "C" const char* IBLIS_ModClassName(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass ? pClass->sName.c_str() : "";
+}
+
+// Whether a class stands on the create screen ("figure": true) rather than in its "Classes" list.
+extern "C" int IBLIS_ModClassHasFigure(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass ? (int)pClass->bFigure : 1;
 }
 
 // A class's own art, by what it is for (createScreen, skillIcons, skillTree), or "" when it uses its base's.

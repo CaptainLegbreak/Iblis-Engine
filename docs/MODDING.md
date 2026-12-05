@@ -182,7 +182,13 @@ A mod adds a player class with two things, in the same order when it adds severa
 
 Classes are numbered in load order after 1.14d's seven (the first is class 7). The game stops with a message when
 `charstats.txt`'s rows and the manifests' classes don't add up. The limits now: 32 classes in all, and figures on
-the create screen for the first eight a profile adds.
+the create screen for at most eight.
+
+- **The create screen** (the owner's ruling, 2026-12-05): a class with `"figure": true` in its manifest entry stands
+  on the create screen beside the stock seven, as the Warlock does. Every other class a mod adds is in the "Classes
+  classes" list: a button above Exit that opens a list upwards, five rows at a time (with more classes, the last row
+  turns the page). Hovering a row shows the class's name and description, picking it chooses the class as clicking
+  a figure would, and the button then shows its name (engine/patches/0013-class-list.patch).
 
 - **In the game's code** the class count is `DATATBLS_GetPlayerClassCount()` (charstats.txt's rows; also the "no
   class" value, as in D2R) and, in the menus, where the tables aren't loaded yet, `IBLIS_ModClassCount()`.

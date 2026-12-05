@@ -188,7 +188,7 @@ def main():
         'classes': [dict({'name': 'Warlock', 'base': 'necromancer',
                           'description': 'A wielder of forbidden magic who binds demons to his will.',
                           'skillTabs': ['SkillCategoryWa1', 'SkillCategoryWa2', 'SkillCategoryWa3'],
-                          'soundPrefix': 'warlock'},
+                          'soundPrefix': 'warlock', 'figure': True},
                          **({'art': {'createScreen': 'data\\global\\ui\\FrontEnd\\warlock\\wk', 'skillIcons': 'Spells\\WaSkillicon',
                                      'skillTree': 'Spells\\skltree_w_back', 'token': 'WK'}} if a.token.upper() == 'WK' else {}))],
     }
