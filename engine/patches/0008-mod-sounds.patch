@@ -1,0 +1,39 @@
+diff -ruN a/Source/D2Client/Sound/SoundHdr.cpp b/Source/D2Client/Sound/SoundHdr.cpp
+--- a/Source/D2Client/Sound/SoundHdr.cpp	2026-12-05 09:30:39.732477375 -0800
++++ b/Source/D2Client/Sound/SoundHdr.cpp	2026-12-05 09:30:39.734192534 -0800
+@@ -25,6 +25,8 @@
+ struct D2SoundEnvironTxtStrc;
+ 
+ extern "C" const char gszEmptyAssertText; // 0x006CC837
++extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int nBaseSize, int* pnSize); // Iblis Engine: a table's text with the mods' patches (docs/MODDING.md)
++extern "C" void IBLIS_ModFree(void* p);
+ 
+ 
+ 
+@@ -45,6 +47,7 @@
+ #define D2_SIZE_T unsigned int
+ #endif
+ extern "C" void* __cdecl memset(void* pDst, int nValue, D2_SIZE_T nSize); // 0x00681EF0
++extern "C" void* __cdecl memcpy(void* pDst, const void* pSrc, D2_SIZE_T nSize); // Iblis Engine: for the merged sounds.txt
+ 
+ extern "C" __declspec(dllimport) int __cdecl wsprintfA(char* szDest, const char* szFormat, ...);
+ 
+@@ -283,6 +286,18 @@
+     int nSize;
+     wsprintfA(szPath, "%s\\sounds.txt", "DATA\\GLOBAL\\EXCEL");
+     void* pData = ARCHIVE_AllocateBufferAndReadFile(D2Win_GetArchive(), szPath, &nSize, ".\\Sound\\SoundHdr.cpp", 0x101);
++    // Iblis Engine: the client reads sounds.txt itself, so the mods' patches to it are merged here too, as the common
++    // tables have them; otherwise a mod's skill could name a sound past the client's table
++    int nMerged = 0;
++    if (void* pMerged = pData ? IBLIS_ModMergeTable("sounds", pData, nSize, &nMerged) : nullptr)
++    {
++        FOG_Free(pData, ".\\Sound\\SoundHdr.cpp", __LINE__, 0);
++        pData = FOG_Alloc(nMerged + 800, ".\\Sound\\SoundHdr.cpp", __LINE__, 0);
++        memcpy(pData, pMerged, nMerged);
++        memset((char*)pData + nMerged, 0, 800);
++        nSize = nMerged;
++        IBLIS_ModFree(pMerged);
++    }
+     D2BinFileStrc* pBinFile = FOG_CreateBinFile(pData, nSize);
+     gnClientSoundsTxtRecordCount = FOG_GetRecordCountFromBinFile(pBinFile);
+     D2SoundsTxt* pSounds = (D2SoundsTxt*)FOG_Alloc(gnClientSoundsTxtRecordCount * sizeof(D2SoundsTxt), ".\\Sound\\SoundHdr.cpp", 0x106, 0);

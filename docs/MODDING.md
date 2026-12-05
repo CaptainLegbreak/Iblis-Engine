@@ -158,6 +158,9 @@ most often collide. Mods change them with **patch tables** rather than whole cop
   patched table is merged just before it's parsed. Parsing every table fills the link tables a text table's
   columns resolve through (sounds, states, item types, stats), and the calc expressions compiled from the text
   replace the `.bin` code (`itemscode`, `skillscode`, `misscode`, `skilldesccode`). Nothing is written to disk.
+  The client reads `sounds.txt` itself, for its sound table; a mod's patch to it is merged there too
+  (engine/patches/0008-mod-sounds.patch), so a sound a mod adds has the same number in both. Its files are WAV,
+  served from the mod's `data\global\sfx` like any other file.
   `-txttables` loads the tables this way without patches, for classic mods' whole tables. With every table read so,
   all 14 replay cases match stock 1.14d, the table dump included (`IBLIS_TXT_TABLES=1`, the same switch for the
   replay harness). Without a patch table or `-txttables`, the tables load from the `.bin` files as in 1.14d.
