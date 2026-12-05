@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+r"""Builds the Warlock's tables as an Iblis Engine mod from the player's own files (docs/WARLOCK_PORT.md).
+
+    python3 tools/resurrected_tables.py --d2r D2R_EXCEL --base TABLES_114D --out MODS/iblis-warlock [--token NE]
+
+D2R_EXCEL is a folder with D2R's excel tables (data/global/excel of the player's D2R, as text), TABLES_114D a folder
+with the player's 1.14d tables as text (`-profile` with any patch table and `-modlog` writes them to ModMerged\).
+Nothing from either is committed: the mod it writes holds Blizzard's rows and stays on the player's disk.
+
+It writes a mod with a manifest (the class), and for each table below a patch table (docs/MODDING.md) with the rows
+D2R has and 1.14d lacks, in D2R's order, so the rows the game numbers (skills, states, missiles, monsters) get D2R's
+numbers. Only columns the 1.14d table has are written. A row D2R renamed in place (Sword Mastery to Blade Mastery)
+is not a new row: it keeps its 1.14d name, and the new rows' references to it are written with that name. The one
+table whose renames are applied is itemstatcost, where D2R turned unused stats into real ones.
+
+--token is the animation token the class's plrtype row gets: the base class's (NE, the default) until the Warlock's
+own art is installed, then WK.
+"""
+import argparse, json, os, re, sys
+
+# table -> its key column (the name other tables refer to its rows by)
+TABLES = {
+    'playerclass': 'Player Class', 'plrtype': 'Name', 'charstats': 'class', 'events': 'event',
+    'itemstatcost': 'Stat', 'states': 'state', 'skillcalc': 'code', 'misscalc': 'code', 'overlay': 'overlay',
+    'missiles': 'Missile', 'monstats2': 'Id', 'monstats': 'Id', 'pettype': 'pet type', 'skilldesc': 'skilldesc',
+    'skills': 'skill',
+}
+RENAME_IN_PLACE = {'itemstatcost'}
+
+
+def load(folder, table):
+    for name in os.listdir(folder):
+        if name.lower() == table + '.txt':
+            with open(os.path.join(folder, name), encoding='latin-1', newline='') as f:
+                rows = [line.rstrip('\r\n').split('\t') for line in f if line.strip('\r\n')]
+            return rows[0], rows[1:]
+    sys.exit('%s has no %s.txt' % (folder, table))
+
+
+def column(header, name):
+    low = [c.lower() for c in header]
+    if name.lower() not in low:
+        sys.exit('no column %r' % name)
+    return low.index(name.lower())
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--d2r', required=True)
+    ap.add_argument('--base', required=True)
+    ap.add_argument('--out', required=True)
+    ap.add_argument('--token', default='NE')
+    a = ap.parse_args()
+
+    plans, renamed = {}, {}   # renamed: D2R's name (lower case) -> the 1.14d name, for rows renamed in place
+    for table, key in TABLES.items():
+        bh, br = load(a.base, table)
+        dh, dr = load(a.d2r, table)
+        bk, dk = column(bh, key), column(dh, key)
+        cell = lambda r, i: r[i] if i < len(r) else ''
+        bkeys = [cell(r, bk) for r in br]
+        dkeys = [cell(r, dk) for r in dr]
+        bset, dset = {k.lower() for k in bkeys}, {k.lower() for k in dkeys}
+        lows = [k.lower() for k in bkeys]
+        inplace = {}   # row number (from 0) -> D2R's row, for rows renamed in place
+        for i in range(min(len(bkeys), len(dkeys))):
+            # the same place under a name 1.14d doesn't have: renamed, not new (1.14d's second cr_lancer8 is D2R's cr_lancer9)
+            if bkeys[i].lower() != dkeys[i].lower() and dkeys[i].lower() not in bset and (bkeys[i].lower() not in dset or lows.count(bkeys[i].lower()) > 1):
+                inplace[i] = dr[i]
+                if table not in RENAME_IN_PLACE:
+                    renamed[dkeys[i].lower()] = bkeys[i]
+        skip = {cell(r, dk).lower() for r in inplace.values()}
+        added, seen = [], set()
+        for r in dr:
+            k = cell(r, dk)
+            if not k or k.lower() == 'expansion' or k.lower() in bset or k.lower() in skip:
+                continue
+            if k.lower() in seen:
+                sys.exit('%s: D2R has two new rows named %r' % (table, k))
+            seen.add(k.lower())
+            added.append(r)
+        plans[table] = (bh, dh, bk, dk, added, inplace if table in RENAME_IN_PLACE else {})
+
+    def fix(value):
+        if value.lower() in renamed:
+            return renamed[value.lower()]
+        if "'" in value:   # a calc: skill('Blade Mastery'.blvl)
+            return re.sub(r"'([^']*)'", lambda m: "'%s'" % renamed.get(m.group(1).lower(), m.group(1)), value)
+        return value
+
+    os.makedirs(os.path.join(a.out, 'patches', 'base'), exist_ok=True)
+    os.makedirs(os.path.join(a.out, 'patches', 'update'), exist_ok=True)
+    report = []
+    for table, (bh, dh, bk, dk, added, inplace) in plans.items():
+        dlow = [c.lower() for c in dh]
+        # the columns both tables have, key first, spelled as 1.14d spells them; comment columns (*name) left out
+        cols = [(bh[bk], dk)] + [(c, dlow.index(c.lower())) for i, c in enumerate(bh)
+                                 if i != bk and c.lower() in dlow and c and not c.startswith('*')]
+        def line(first, r):
+            out = [first]
+            for name, i in cols[1:]:
+                out.append(fix(r[i]) if i < len(r) else '')
+            return '\t'.join(out)
+        if added:
+            rows = []
+            for r in added:
+                key = r[dk]
+                if table == 'plrtype' and key.lower() == 'warlock':
+                    r = list(r)
+                    r[column(dh, 'Token')] = a.token
+                rows.append(line(key, r))
+            with open(os.path.join(a.out, 'patches', 'base', table + '.patch.txt'), 'w', encoding='latin-1', newline='') as f:
+                f.write('\t'.join(c for c, _ in cols) + '\r\n' + '\r\n'.join(rows) + '\r\n')
+        if inplace:
+            head = ['*row', bh[bk]] + [c for c, _ in cols[1:]]
+            rows = ['\t'.join([str(i + 1), r[dk]] + line('', r).split('\t')[1:]) for i, r in sorted(inplace.items())]
+            with open(os.path.join(a.out, 'patches', 'update', table + '.patch.txt'), 'w', encoding='latin-1', newline='') as f:
+                f.write('\t'.join(head) + '\r\n' + '\r\n'.join(rows) + '\r\n')
+        report.append('%-13s %3d new rows, %2d renamed in place, %3d of D2R\'s %3d columns' % (table, len(added), len(inplace), len(cols), len(dh)))
+
+    manifest = {
+        'id': os.path.basename(os.path.normpath(a.out)), 'name': 'Iblis: Resurrected, the Warlock (tables)', 'version': '0.1.0',
+        'classes': [{'name': 'Warlock', 'base': 'necromancer',
+                     'description': 'A wielder of forbidden magic who binds demons to his will.'}],
+    }
+    with open(os.path.join(a.out, 'manifest.json'), 'w') as f:
+        json.dump(manifest, f, indent=2)
+    print('\n'.join(report))
+    if renamed:
+        print('kept 1.14d names for:', ', '.join(sorted(set(renamed.values()))))
+
+
+if __name__ == '__main__':
+    main()
