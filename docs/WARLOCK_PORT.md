@@ -103,7 +103,10 @@ code that `ringoffire`'s DmgCalc1 uses (it reads as 0, so the ring does 100%), a
   his sounds, inventory layout and skill tab label places. His place on the create screen is the engine's default
   for an added class, in front of the Sorceress. The grimoires are in: `resurrected_tables.py` adds D2R's new item
   types (`warl`, `grim` and four more) and the 15 grimoire rows, taken with `--armor` from the IblisRoW mod's
-  armor.txt so they name his own art, and `resurrected_art.py --items` copies the inventory and drop art. Not done:
+  armor.txt so they name his own art, and `resurrected_art.py --items` copies the inventory and drop art. The tool
+  writes their `component` as 7 (the shield's) where D2R has 10: 1.14d draws an off-hand item as the shield
+  component, and the classic art has the books there, so with D2R's value he held nothing; with 7 the book shows
+  in his off hand (checked standing, in six facings). Not done:
   the other new items (misc.txt, uniques, sets), spell effects, the hand glow.
 - **Casting**: Miasma Bolt works from the tables alone: like Fire Bolt it only names a missile, whose functions
   1.14d has. Checked in town with a test mod that sets `InTown` on the skill and `Town` on its missiles (a town
