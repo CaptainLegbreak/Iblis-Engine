@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 r"""Adds the classic Warlock's art to the Warlock mod from the player's own files (docs/WARLOCK_PORT.md).
 
-    python3 tools/resurrected_art.py --chars CHARS_WK --out MODS/iblis-warlock [--ui UI_DIR] [--select SELECT_DIR]
+    python3 tools/resurrected_art.py --chars CHARS_WK --out MODS/iblis-warlock [--ui UI_DIR] [--select SELECT_DIR] [--items ITEMS_DIR]
 
 CHARS_WK is the Warlock's classic character folder (data\global\chars\wk: cof\ and the component folders, as the
 IblisRoW mod has it). It is copied to the mod as data\global\chars\WK, and animdata\wk.txt is written from its COFs:
 each animation's frames per direction, speed and frame events, which the engine adds to the game's AnimData.d2.
 UI_DIR is a data\global\ui folder with the class's skill icons and skill tree (spells\waskillicon.dc6,
 spells\skltree_w_back.dc6); SELECT_DIR holds the create screen's eight wk*.dc6 files. Both are copied under
-data\global\ui. Nothing here is committed: the art is the player's.
+data\global\ui. ITEMS_DIR holds inventory and drop art (inv*.dc6, flp*.dc6), copied to data\global\items. Nothing here is committed: the art is the player's.
 
 Run tools/resurrected_tables.py with --token WK so the class uses the folder.
 """
@@ -21,6 +21,7 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--ui')
     ap.add_argument('--select')
+    ap.add_argument('--items')
     a = ap.parse_args()
 
     dst = os.path.join(a.out, 'data', 'global', 'chars', 'WK')
@@ -60,6 +61,15 @@ def main():
                 if name.lower().endswith('.dc6'):
                     shutil.copyfile(os.path.join(root, name), os.path.join(out, name))
                     ui += 1
+    items = 0
+    if a.items:
+        out = os.path.join(a.out, 'data', 'global', 'items')
+        os.makedirs(out, exist_ok=True)
+        for name in os.listdir(a.items):
+            if name.lower().endswith('.dc6'):
+                shutil.copyfile(os.path.join(a.items, name), os.path.join(out, name))
+                items += 1
+    print('%d item files' % items)
     print('%d character files, %d animation records, %d UI files' % (files, len(lines) - 1, ui))
 
 

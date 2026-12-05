@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 r"""Builds the Warlock's tables as an Iblis Engine mod from the player's own files (docs/WARLOCK_PORT.md).
 
-    python3 tools/resurrected_tables.py --d2r D2R_EXCEL --base TABLES_114D --out MODS/iblis-warlock [--token NE] [--strings DIR]
+    python3 tools/resurrected_tables.py --d2r D2R_EXCEL --base TABLES_114D --out MODS/iblis-warlock [--token NE] [--strings DIR] [--armor FILE]
 
 D2R_EXCEL is a folder with D2R's excel tables (data/global/excel of the player's D2R, as text), TABLES_114D a folder
 with the player's 1.14d tables as text (`-profile` with any patch table and `-modlog` writes them to ModMerged\).
@@ -13,6 +13,9 @@ numbers. Only columns the 1.14d table has are written, with the ids the
 game reads and D2R keeps as comment columns (skills' Id, monstats' hcIdx). A row D2R renamed in place (Sword Mastery to Blade Mastery)
 is not a new row: it keeps its 1.14d name, and the new rows' references to it are written with that name. The one
 table whose renames are applied is itemstatcost, where D2R turned unused stats into real ones.
+
+--armor is an armor.txt to take the new armour rows from in place of D2R's: the IblisRoW mod's, whose grimoire rows
+name the classic Warlock's inventory and drop art (invwa1 to invwa5, flpwa1 to flpwa5).
 
 --strings is a folder with D2R's legacy string files (data/local/lng/strings-legacy/*.json of the player's D2R): they
 are copied into the mod, for the real names and descriptions. Without it the new skills are named from the tables.
@@ -27,7 +30,7 @@ TABLES = {
     'playerclass': 'Player Class', 'plrtype': 'Name', 'charstats': 'class', 'events': 'event',
     'itemstatcost': 'Stat', 'states': 'state', 'skillcalc': 'code', 'misscalc': 'code', 'overlay': 'overlay',
     'missiles': 'Missile', 'monstats2': 'Id', 'monstats': 'Id', 'pettype': 'pet type', 'skilldesc': 'skilldesc',
-    'skills': 'skill',
+    'skills': 'skill', 'itemtypes': 'Code', 'armor': 'code',
 }
 RENAME_IN_PLACE = {'itemstatcost'}
 
@@ -55,12 +58,17 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--token', default='NE')
     ap.add_argument('--strings')
+    ap.add_argument('--armor')
     a = ap.parse_args()
 
     plans, renamed = {}, {}   # renamed: D2R's name (lower case) -> the 1.14d name, for rows renamed in place
     for table, key in TABLES.items():
         bh, br = load(a.base, table)
         dh, dr = load(a.d2r, table)
+        if table == 'armor' and a.armor:   # the classic Warlock's armor.txt: the grimoires' rows name his own art
+            with open(a.armor, encoding='latin-1', newline='') as f:
+                rows = [line.rstrip('\r\n').split('\t') for line in f if line.strip('\r\n')]
+            dh, dr = rows[0], rows[1:]
         bk, dk = column(bh, key), column(dh, key)
         cell = lambda r, i: r[i] if i < len(r) else ''
         bkeys = [cell(r, bk) for r in br]
@@ -72,7 +80,7 @@ def main():
             # the same place under a name 1.14d doesn't have: renamed, not new (1.14d's second cr_lancer8 is D2R's cr_lancer9)
             if bkeys[i].lower() != dkeys[i].lower() and dkeys[i].lower() not in bset and (bkeys[i].lower() not in dset or lows.count(bkeys[i].lower()) > 1):
                 inplace[i] = dr[i]
-                if table not in RENAME_IN_PLACE:
+                if table not in RENAME_IN_PLACE and bkeys[i]:
                     renamed[dkeys[i].lower()] = bkeys[i]
         skip = {cell(r, dk).lower() for r in inplace.values()}
         added, seen = [], set()
