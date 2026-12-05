@@ -1,7 +1,7 @@
 # Iblis Engine: rules for sessions working here
 
-- This is Iblis Engine (README.md): the engine the Iblis mods run on, based on Iblis-64 (the raw 64-bit port, which
-  also holds the 32-bit 1:1 port). The ports' work is done in Iblis-64 and pulled here with a merge of its main;
+- This is Iblis Engine (README.md): the engine the Iblis mods run on, based on Iblis-64 (the 64-bit build of 1.14d;
+  its 32-bit port was dropped on 2026-12-05). The port's work is done in Iblis-64 and pulled here with a merge of its main;
   the engine's own work (renderer, resolutions, platform layer, options, mods) is done here and never goes back.
 - With every option at its default the game plays as 1.14d: the replay cases against stock 1.14d stay identical
   (docs/X64_REPLAY.md). Every addition is an option, listed in docs/DIFFERENCES.md.

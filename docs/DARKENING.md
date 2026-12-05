@@ -56,6 +56,6 @@ twenty drafted spells, balance.
 
 ## What it needs to be built and checked
 
-- The engine's MSVC 2022 x64 build (docs/PORT_COMPILE.md), under msvc-wine in the cloud or Visual Studio on the
+- The engine's MSVC 2022 x64 build (docs/X64_LINK.md), under msvc-wine in the cloud or Visual Studio on the
   owner's PC, and runs under Wine with the owner's 1.14d files for the checks (docs/X64_RUN.md).
 - The converted Darkening art from the owner's Diablo I files, kept on his machine, never committed.

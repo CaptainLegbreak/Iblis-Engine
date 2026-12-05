@@ -37,8 +37,8 @@ source, and pulls from it. With Visual Studio 2022, for x64:
     cmake --build build --config Release
 
 The x64 build plays from the main menu into the game, saves, and plays TCP/IP against stock 1.14d; every replay case
-gives stock 1.14d's results (docs/X64_REPLAY.md). The 32-bit 1:1 port builds from the same tree with `-A Win32` and is
-the reference (docs/PORT_LINK.md).
+gives stock 1.14d's results (docs/X64_REPLAY.md). The only 32-bit program is the replay oracle (`tools/oracle`, built
+with `-A Win32`), which runs the cases on the player's own stock Game.exe.
 
 ## Repository layout
 
@@ -46,7 +46,6 @@ the reference (docs/PORT_LINK.md).
 |---|---|
 | `Source/` | the game source synced from Iblis Codex, laid out like Blizzard's own source tree, one folder per original module; never hand-edited |
 | `x64/` | the 64-bit port: the patch layer (`x64/patches/`), the link lists, the video replacements; `x64/tree/` is build output |
-| `x86/` | the 32-bit 1:1 port's build, link lists and replay harness |
 | `tools/` | sync, patch, build, replay and test tools |
 | `docs/` | the roadmap, design notes, and the state of each port |
 
