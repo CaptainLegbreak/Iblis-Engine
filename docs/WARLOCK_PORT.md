@@ -54,10 +54,11 @@ choosing and using a Warlock skill in town does nothing and does not crash.
   his sounds, inventory layout and skill tab label places. His place on the create screen is the engine's default
   for an added class, in front of the Sorceress. Not done: the grimoires and the `warl` item type (tables and
   inventory art), spell effects, the hand glow.
-- **Casting**: Miasma Bolt needs no new code (like Fire Bolt it only names a missile, whose functions 1.14d has),
-  but it doesn't fire yet. With the skill allowed in town for testing (a test mod setting `InTown`), D2Common's
-  use check passes (`SKILLS_GetUseState` returns 0 for skill 395) while the skill button stays red and a right-click
-  does nothing; the client's own checks are the next place to look.
+- **Casting**: Miasma Bolt works from the tables alone: like Fire Bolt it only names a missile, whose functions
+  1.14d has. Checked in town with a test mod that sets `InTown` on the skill and `Town` on its missiles (a town
+  otherwise refuses the skill and removes the missile at once): the server starts skill 395, the Warlock plays his
+  cast animation and the bolt flies (holy bolt art, D2R's own legacy choice). Its impact cloud is not checked yet,
+  nor any skill that needs new code.
 - **Ids**: the generated rows carry the ids the game reads from columns D2R keeps only as comments (skills' `Id`,
   missiles' `Id`, monstats' `hcIdx`, states' `id`, itemstatcost's `ID`, pettype's `idx`). Without them every new
   skill had id 0.
