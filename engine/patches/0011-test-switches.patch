@@ -1,0 +1,144 @@
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-05 11:09:16.285113228 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-05 11:09:16.286354670 -0800
+@@ -1685,6 +1685,129 @@
+ }
+ 
+ // 0x0052D870
++extern "C" const char* IBLIS_CommandLine();
++D2UnitStrc* __stdcall CLIENTS_GetPlayerFromClient(D2ClientStrc* ptClient, int bIgnoreDeath);
++void __fastcall LEVEL_WarpUnit(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nDestinationLevelId, int nTileCalc);
++D2UnitStrc* __fastcall D2GAME_SpawnMonster(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nMonsterId, int nAnimMode, int nMaxSearchRings, short nFlags);
++
++// Iblis Engine: the value after a switch on the command line (-testlevel 38), or -1.
++static int IBLIS_TestSwitch(const char* szSwitch)
++{
++    const char* p = IBLIS_CommandLine();
++    if (!p)
++        return -1;
++    const int nLength = (int)strlen(szSwitch);
++    for (; *p; ++p)
++    {
++        if (*p == '-' && !_strnicmp(p, szSwitch, nLength) && (p[nLength] == ' ' || p[nLength] == '='))
++        {
++            p += nLength + 1;
++            while (*p == ' ')
++                ++p;
++            int nValue = 0;
++            while (*p >= '0' && *p <= '9')
++                nValue = nValue * 10 + (*p++ - '0');
++            return nValue;
++        }
++    }
++    return -1;
++}
++
++struct IblisTestState
++{
++    D2GameStrc* pGame;
++    int nLevel;
++    int nDummy;
++    int nSkillLevel;
++};
++
++void __fastcall D2GAME_SetSkills(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int bRemove);
++
++static D2GameStrc* gpIblisTestGame;
++static int gnIblisTestWarped[8];
++static int gnIblisTestDummy[8];
++static int gnIblisTestSkills[8];
++
++static void __fastcall IBLIS_TestClient(D2ClientStrc* pClient, void* pContext)
++{
++    IblisTestState* pState = (IblisTestState*)pContext;
++    D2GameStrc* pGame = pState->pGame;
++    D2UnitStrc* pPlayer = CLIENTS_GetPlayerFromClient(pClient, 0);
++    if (!pPlayer || pPlayer->dwUnitId >= 8 || !UNITS_GetRoom(pPlayer))
++        return;
++
++    const int nSlot = pPlayer->dwUnitId;
++    if (pState->nSkillLevel > 0 && !gnIblisTestSkills[nSlot])
++    {
++        // every skill of the player's class at the given level, for trying them without levelling
++        gnIblisTestSkills[nSlot] = 1;
++        for (int i = 0; i < sgptDataTables->nSkillsTxtRecordCount; ++i)
++            if (sgptDataTables->pSkillsTxt[i].nCharClass == (char)pPlayer->dwClassId)
++                D2GAME_SetSkills(pPlayer, i, pState->nSkillLevel, 0);
++    }
++
++    if (pState->nLevel > 0 && !gnIblisTestWarped[nSlot])
++    {
++        gnIblisTestWarped[nSlot] = 1;
++        if (DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer)) != pState->nLevel)
++        {
++            LEVEL_WarpUnit(pGame, pPlayer, pState->nLevel, 0);
++            return;
++        }
++    }
++
++    if (pState->nDummy < 0 || (pState->nLevel > 0 && DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer)) != pState->nLevel))
++        return;
++
++    D2UnitStrc* pDummy = gnIblisTestDummy[nSlot] ? SUNIT_GetServerUnit(pGame, UNIT_MONSTER, gnIblisTestDummy[nSlot]) : 0;
++    if (pDummy && pDummy->dwAnimMode != 0 && pDummy->dwAnimMode != 12)
++    {
++        STATES_ToggleState(pDummy, 21 /* stunned */, 1);
++        return;
++    }
++
++    // a new dummy 8 subtiles east of the player: stunned so it neither moves nor attacks, with a lot of life
++    D2CoordStrc tCoords = {};
++    UNITS_GetCoords(pPlayer, &tCoords);
++    pDummy = D2GAME_SpawnMonster(pGame, UNITS_GetRoom(pPlayer), tCoords.nX + 8, tCoords.nY, pState->nDummy, 1 /* neutral */, 4, 0);
++    if (!pDummy)
++        return;
++    gnIblisTestDummy[nSlot] = pDummy->dwUnitId;
++    STATLIST_SetUnitStat(pDummy, STAT_MAXHP, 100000 << 8, 0);
++    STATLIST_SetUnitStat(pDummy, STAT_HITPOINTS, 100000 << 8, 0);
++    STATES_ToggleState(pDummy, 21 /* stunned */, 1);
++}
++
++// Iblis Engine: the test switches, every 25 frames. -testlevel N warps each player to level N once (Tristram is 38);
++// -testdummy M keeps a monster of monstats row M (stunned, 100,000 life) beside each player, in that level if one is
++// given, and makes a new one when it dies. -testskills L gives each player every skill of its class at level L.
++// Without any of them nothing happens.
++static void IBLIS_TestUpdate(D2GameStrc* pGame)
++{
++    static int nLevel = -2;
++    static int nDummy = -2;
++    static int nSkillLevel = -2;
++    if (nLevel == -2)
++    {
++        nLevel = IBLIS_TestSwitch("-testlevel");
++        nDummy = IBLIS_TestSwitch("-testdummy");
++        nSkillLevel = IBLIS_TestSwitch("-testskills");
++    }
++    if (nLevel <= 0 && nDummy < 0 && nSkillLevel <= 0)
++        return;
++
++    if (gpIblisTestGame != pGame)
++    {
++        gpIblisTestGame = pGame;
++        memset(gnIblisTestWarped, 0, sizeof(gnIblisTestWarped));
++        memset(gnIblisTestDummy, 0, sizeof(gnIblisTestDummy));
++        memset(gnIblisTestSkills, 0, sizeof(gnIblisTestSkills));
++    }
++
++    IblisTestState tState = { pGame, nLevel, nDummy, nSkillLevel };
++    GAME_ForEachIngameClient(pGame, IBLIS_TestClient, &tState);
++}
++
+ void __fastcall GAME_UpdateProgress(D2GameStrc* pGame)
+ {
+     const int nDebugBreakTrigger = pGame->nDebugBreakTrigger;
+@@ -1731,6 +1854,10 @@
+     }
+ 
+     GAME_DeleteInactiveItems(pGame);
++
++    // Iblis Engine: -testlevel / -testdummy, for checking skills (docs/MODDING.md, "Test switches"); off by default
++    if (!(pGame->dwGameFrame % 25))
++        IBLIS_TestUpdate(pGame);
+ }
+ 
+ // 0x0052D240

@@ -167,6 +167,16 @@ function there, so its behaviour has to come from D2R's own (3.4) code or be wri
 | missile client do 77 | heraldspawner | D2RLoader slot | not in the image |
 | missile client hit 65 | miasmachains | `0x1401b5280` | verified |
 
+## Testing outside town
+
+`-testlevel 38 -testdummy 2 -testskills 5` (docs/MODDING.md, "Test switches") puts the Warlock in Tristram with
+all his skills next to a stunned skeleton. Doing so found two crashes, both fixed: his demons' AI (`GenericPet`) is
+one D2R added, so `resurrected_tables.py` gives them the Necromancer's pets' (`NecroPet`; the Colossal Ancients' AIs
+get the Ancients'); and a missile whose function is one of D2R's not yet ported called an empty slot (Miasma Bolt's
+hit and cloud), so those slots now do nothing until a port fills them. Hotkeys can be set in the test save with a
+script (the d2s header's skill keys at 0x38 and right skill at 0x7C, then its checksum); selecting skills by
+scripted clicks on the skill menu was not reliable.
+
 ## Porting order
 
 Each Warlock skill with every new function it reaches: its own server and client functions and, through its
