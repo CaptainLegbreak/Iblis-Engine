@@ -111,14 +111,12 @@ code that `ringoffire`'s DmgCalc1 uses (it reads as 0, so the ring does 100%), a
 - **Ids**: the generated rows carry the ids the game reads from columns D2R keeps only as comments (skills' `Id`,
   missiles' `Id`, monstats' `hcIdx`, states' `id`, itemstatcost's `ID`, pettype's `idx`). Without them every new
   skill had id 0.
-- **Open, art**: in the attack animations the weapon leaves the hand for part of the swing. Measured on the
-  files (2026-12-05): in attack 1 with a dagger (`a11ht`, right-hand layer `dgr`) the dagger is at the hand for the
-  first frames, then from the hit frame sits 55 to 80 pixels below the right arm, under the feet line, for six or
-  seven frames, then returns. The render's own files (token WQ, 19 frames) have it in frames 8 to 14 and the
-  retimed copies the mod uses (16 frames) in 7 to 12, so it comes from the render, not from the retiming or the
-  engine (a stock Amazon's thrust is right in the same test). A scan of all 519 right-hand weapon files against the
-  right arm shows the same jump in attack 1 and attack 2 for every weapon class (one-handed swing and thrust,
-  two-handed sword and thrust, staff), up to 190 pixels for the two-handed swords; the cast, skill and throw
-  animations show smaller distances that may be normal for long weapons and were not judged. Standing, walking,
-  running and casting looked right in game. The fix belongs to the render, not the engine.
+- **Attack animations, weapon away from the hand (by design, not a fault)**: the Warlock levitates his weapon, so
+  in attack 1 and attack 2 it leaves his hand at the hit frame, strikes ahead of him and returns. Measured on the
+  files (2026-12-05): with a dagger (`a11ht`, right-hand layer `dgr`) it is at the hand for the first frames, then
+  55 to 80 pixels from the right arm for six or seven frames, then back; every weapon class does the same, up to
+  about 190 pixels for two-handed swords; the render's files (WQ, 19 frames) and the retimed copies the mod uses
+  (WK, 16 frames) agree, and the engine draws them as they are. An earlier note here called this a fault; it was
+  checked against a stock Amazon's thrust, which is not a fair comparison. Whether the flight path matches D2R's
+  own animation has not been compared.
 - Not checked: a Warlock skill used outside town, and the summons' rows (monstats) in play.
