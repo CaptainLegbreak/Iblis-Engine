@@ -6,10 +6,10 @@ through GDI. That brings fullscreen, and fullscreen at the display's own resolut
 
 | Command line | What it gives |
 |---|---|
-| `-sdl` | Fullscreen at the desktop's size: the whole game drawn 600 rows tall and scaled up, as `-hud` (the classic zoom, also at a size from `-res` or Video Options; `-hudlayer` draws the world 1:1 under the large HUD instead, and `-nohudlayer` the HUD at 1.14d's size; docs/ENGINE_HUD_LAYER.md). The menus' 800×600 frame is scaled to fit, its shape kept, with bars at the sides |
+| `-sdl`, or no renderer flag (the default since 2026-12-05) | Fullscreen at the desktop's size: the whole game drawn 600 rows tall and scaled up, as `-hud` (the classic zoom, also at a size from `-res` or Video Options; `-hudlayer` draws the world 1:1 under the large HUD instead, and `-nohudlayer` the HUD at 1.14d's size; docs/ENGINE_HUD_LAYER.md). The menus' 800×600 frame is scaled to fit, its shape kept, with bars at the sides |
 | `-sdl -res WxH` | Fullscreen at that size, scaled to fit the display if it isn't the display's size |
 | `-sdl -w` | Windowed, as `-w`, presented through SDL |
-| (no `-sdl`) | 1.14d's renderers, unchanged |
+| `-nosdl` | 1.14d's renderers, unchanged (before 2026-12-05 this was the default) |
 | `-3dfx` | 1.14d's Glide renderer with its Perspective option, through a 64-bit glide3x.dll in `Iblis64\` next to the exe (dgVoodoo2's `3Dfx\x64\Glide3x.dll`; Iblis-64's 0052). In game it uses the classic zoom at the desktop's shape, with the centred HUD, and dgVoodoo2 scales it to the screen (docs/ENGINE_GLIDE.md). Wins over IblisEngine.ini's `-sdl` |
 | `-d3d` | 1.14d's Direct3D renderer, the same way (Iblis-64's 0051). It runs under Wine, but real 64-bit Windows has no 64-bit DirectX 6/7 Direct3D, so there it stops at "Found no valid Direct3D devices" |
 
@@ -44,7 +44,7 @@ through GDI. That brings fullscreen, and fullscreen at the display's own resolut
   - half a second's hold after the last frame.
   Each frame is copied as 32-bit BGRX and drawn by `IBLIS_SDL_PresentMovie`, scaled to fit with its shape kept,
   smoothly, on black: the 640×292 movies fill a 1920×1080 screen's width. The menus then go back to their own
-  frames. Without `-sdl`, GDI is 1.14d's.
+  frames. With `-nosdl`, GDI is 1.14d's.
 - **SDL 3** is release 3.4.22, fetched and built as a static library at configure time (engine/engine.cmake;
   `IBLIS_SDL3_SOURCE_DIR` points it at a local checkout). Zlib licence (NOTICE-SDL.txt).
 
@@ -59,7 +59,7 @@ through GDI. That brings fullscreen, and fullscreen at the display's own resolut
   - a click beside the panels walks the player.
 - **`-sdl -w`** at 800×600 (the game and the inventory) and at 1920×1080. At 1920×1080, the control panel is
   identical pixel for pixel to GDI's (`-w`) frame.
-- **`-w` without `-sdl`** still draws through GDI.
+- **`-w -nosdl`** still draws through GDI (`-w` alone is SDL windowed).
 - **Cinematics** under `-sdl` at 1920×1080:
   - the Blizzard and Blizzard North logos at start-up, each skipped with a click;
   - The Sister's Lament from the main menu's Cinematics, then a click back to the list.

@@ -70,4 +70,4 @@ between the two: `IBLIS_HudLayerScale` (IblisResolution.h) for the cursor, label
 gdiCore.cpp (the HUD frame's starting picture) and SdlVideo.cpp (where the world is drawn). Both screens are centred on
 the same spot. At every other shape this gives the same result as before.
 
-Without `-sdl`, with `-nohudlayer`, or with `-hud` alone, nothing here runs.
+With `-nosdl` (or another 1.14d renderer), with `-nohudlayer`, or with `-hud` alone, nothing here runs.
