@@ -4,7 +4,7 @@
     python3 tools/x64_drive.py GAMEDIR STEP...
 
 GAMEDIR holds the user's own MPQs (nothing from it is committed); build/Game.exe is copied in as Game64.exe. Steps:
-wait:SECONDS  click:X,Y  rclick:X,Y  key:KEYSYM  keydown:KEYSYM  keyup:KEYSYM  type:TEXT  shot:NAME (screenshot to /tmp/drive_NAME.png). The Wine log
+wait:SECONDS  click:X,Y  move:X,Y  rclick:X,Y  key:KEYSYM  keydown:KEYSYM  keyup:KEYSYM  type:TEXT  shot:NAME (screenshot to /tmp/drive_NAME.png). The Wine log
 (WINEDEBUG, default -all,+seh; set WD to change it) goes to /tmp/drive.log; the faults it lists are counted at the end.
 GAME_ARGS sets the game's arguments (default -w); EXE runs another exe in GAMEDIR (e.g. a stock Game.exe, for
 comparison shots); DPY and SIZE pick the Xvfb display and its size (default :77, 1024x768), e.g. DPY=:80
@@ -37,6 +37,9 @@ for s in sys.argv[2:]:
         xtest.fake_input(d, X.MotionNotify, x=x, y=y); d.sync(); time.sleep(0.3)
         xtest.fake_input(d, X.ButtonPress, 1); d.sync(); time.sleep(0.12)
         xtest.fake_input(d, X.ButtonRelease, 1); d.sync(); time.sleep(0.3)
+    elif op == 'move':
+        x, y = map(int, arg.split(','))
+        xtest.fake_input(d, X.MotionNotify, x=x, y=y); d.sync(); time.sleep(0.3)
     elif op == 'rclick':
         x, y = map(int, arg.split(','))
         xtest.fake_input(d, X.MotionNotify, x=x, y=y); d.sync(); time.sleep(0.3)

@@ -94,6 +94,7 @@ struct ModClass
 {
     std::string sName, sDescription;
     std::map<std::string, std::string> aArt;   // "art": what -> file, for the art the class brings
+    std::string aSkillTabs[3];                 // "skillTabs": the string keys naming skill pages 1 to 3
     int nBase = 0;   // the stock class (0 to 6) whose art, sounds and UI layout it uses where it has none of its own
 };
 
@@ -775,6 +776,17 @@ void ReadManifest(Mod& tMod)
                     tClass.aArt[tMember.first] = tMember.second.sValue;
                 }
             }
+            if (const Json* pTabs = tItem.Get("skillTabs"))
+            {
+                if (pTabs->eType != Json::Array || pTabs->aItems.size() != 3)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has \"skillTabs\" that aren't three string keys (skill pages 1, 2, 3).");
+                for (size_t i = 0; i < 3 && i < pTabs->aItems.size(); ++i)
+                {
+                    if (pTabs->aItems[i].eType != Json::String)
+                        Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"skillTabs\" entry that isn't a string key.");
+                    tClass.aSkillTabs[i] = pTabs->aItems[i].sValue;
+                }
+            }
             tMod.aClasses.push_back(tClass);
         }
     }
@@ -937,7 +949,7 @@ std::string ReadDiskFile(const std::string& sPath)
         return sText;
     char aBuffer[4096];
     DWORD nRead = 0;
-    while (sText.size() < (1u << 20) && ReadFile(hFile, aBuffer, sizeof(aBuffer), &nRead, nullptr) && nRead)
+    while (sText.size() < (64u << 20) && ReadFile(hFile, aBuffer, sizeof(aBuffer), &nRead, nullptr) && nRead)
         sText.append(aBuffer, nRead);
     CloseHandle(hFile);
     return sText;
@@ -1226,6 +1238,13 @@ extern "C" const char* IBLIS_ModClassArt(int nClass, const char* szWhat)
         return "";
     const auto itArt = pClass->aArt.find(szWhat);
     return itArt == pClass->aArt.end() ? "" : itArt->second.c_str();
+}
+
+// The string key naming a class's skill page (1 to 3), or "" when the manifest gives none.
+extern "C" const char* IBLIS_ModClassSkillTab(int nClass, int nPage)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && nPage >= 1 && nPage <= 3 ? pClass->aSkillTabs[nPage - 1].c_str() : "";
 }
 
 extern "C" const char* IBLIS_ModClassDescription(int nClass)

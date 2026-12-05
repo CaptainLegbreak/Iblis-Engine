@@ -17,13 +17,18 @@ table whose renames are applied is itemstatcost, where D2R turned unused stats i
 --armor is an armor.txt to take the new armour rows from in place of D2R's: the IblisRoW mod's, whose grimoire rows
 name the classic Warlock's inventory and drop art (invwa1 to invwa5, flpwa1 to flpwa5).
 
---strings is a folder with D2R's legacy string files (data/local/lng/strings-legacy/*.json of the player's D2R): they
-are copied into the mod, for the real names and descriptions. Without it the new skills are named from the tables.
+--strings is a folder with D2R's string files (data/local/lng/strings/*.json of the player's D2R, which has the
+Warlock's text; strings-legacy does not). Of them skills.json, item-modifiers.json, item-names.json,
+item-nameaffixes.json and monsters.json are copied into the mod, for the real names and descriptions; the others
+(ui.json and the rest) are left out so the stock menus keep 1.14d's wording. Without it the new skills are named from
+the tables.
 
 --token is the animation token the class's plrtype row gets: the base class's (NE, the default) until the Warlock's
 own art is installed, then WK.
 """
 import argparse, json, os, re, sys
+
+STRING_FILES = ('skills.json', 'item-modifiers.json', 'item-names.json', 'item-nameaffixes.json', 'monsters.json')
 
 # table -> its key column (the name other tables refer to its rows by)
 TABLES = {
@@ -155,12 +160,14 @@ def main():
     bh, dh, bk, dk, added, _ = plans['skilldesc']
     name_key = {r[dk].lower(): r[column(dh, 'str name')] for r in added}
     names = {name_key[d.lower()]: skill for skill, d in desc_of.items() if name_key.get(d.lower())}
+    # the skill pages' names, for the skill tree's tabs (D2R's skills.json has the same keys)
+    names.update({'SkillCategoryWa1': 'Demon', 'SkillCategoryWa2': 'Eldritch', 'SkillCategoryWa3': 'Chaos'})
     with open(os.path.join(a.out, 'strings', '00-names.json'), 'w', encoding='utf-8') as f:
         json.dump(names, f, indent=1)
     copied = 0
     if a.strings:
         for name in sorted(os.listdir(a.strings)):
-            if name.lower().endswith('.json'):
+            if name.lower() in STRING_FILES:
                 with open(os.path.join(a.strings, name), 'rb') as src, open(os.path.join(a.out, 'strings', name.lower()), 'wb') as dst:
                     dst.write(src.read())
                 copied += 1
@@ -169,7 +176,8 @@ def main():
     manifest = {
         'id': os.path.basename(os.path.normpath(a.out)), 'name': 'Iblis: Resurrected, the Warlock (tables)', 'version': '0.1.0',
         'classes': [dict({'name': 'Warlock', 'base': 'necromancer',
-                          'description': 'A wielder of forbidden magic who binds demons to his will.'},
+                          'description': 'A wielder of forbidden magic who binds demons to his will.',
+                          'skillTabs': ['SkillCategoryWa1', 'SkillCategoryWa2', 'SkillCategoryWa3']},
                          **({'art': {'createScreen': 'data\\global\\ui\\FrontEnd\\warlock\\wk', 'skillIcons': 'Spells\\WaSkillicon',
                                      'skillTree': 'Spells\\skltree_w_back', 'token': 'WK'}} if a.token.upper() == 'WK' else {}))],
     }
