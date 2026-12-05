@@ -68,6 +68,13 @@ void LogCallerStack()
 void LogContextStack(const CONTEXT* pContext)
 {
     CONTEXT tContext = *pContext;
+    if (!tContext.Rip)
+    {
+        // a call through a null pointer: the caller's return address is on top of the stack
+        LogAddress("in", 0);
+        tContext.Rip = *(DWORD64*)tContext.Rsp;
+        tContext.Rsp += 8;
+    }
     for (int i = 0; i < 48 && tContext.Rip; ++i)
     {
         LogAddress(i ? "at" : "in", tContext.Rip);

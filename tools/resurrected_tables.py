@@ -28,6 +28,11 @@ own art is installed, then WK.
 """
 import argparse, json, os, re, sys
 
+# The AIs D2R added, and the 1.14d AI each monster using one gets until its code is ported: the Warlock's demons get
+# the Necromancer's pets' (follow the owner, attack what is near), the Colossal Ancients the Ancients'.
+AI_STAND_INS = {'GenericPet': 'NecroPet', 'ColossalWhirlwind': 'Ancient', 'ColossalThrow': 'Ancient',
+                'ColossalLeap': 'Ancient', 'ColBarbWhirl': 'Ancient', 'ColBarbThrow': 'Ancient', 'ColBarbFrenzy': 'Ancient'}
+
 STRING_FILES = ('skills.json', 'item-modifiers.json', 'item-names.json', 'item-nameaffixes.json', 'monsters.json')
 
 # table -> its key column (the name other tables refer to its rows by)
@@ -137,6 +142,11 @@ def main():
                 if table == 'plrtype' and key.lower() == 'warlock':
                     r = list(r)
                     r[column(dh, 'Token')] = a.token
+                if table == 'monstats' and cell(r, column(dh, 'AI')) in AI_STAND_INS:
+                    # an AI D2R added (monai.txt rows 1.14d lacks): the nearest 1.14d one, or the monster calls an
+                    # empty slot of the AI table and the game crashes when it first thinks
+                    r = list(r)
+                    r[column(dh, 'AI')] = AI_STAND_INS[cell(r, column(dh, 'AI'))]
                 if table == 'armor' and cell(r, column(dh, 'component')) == '10':
                     # D2R gives the grimoires a component of their own; 1.14d draws an off-hand item as the shield
                     # component, which is also where the classic Warlock's art has them

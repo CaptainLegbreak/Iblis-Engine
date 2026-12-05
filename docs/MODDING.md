@@ -280,3 +280,18 @@ on the server, and the lock tells clients which ones to expect. The table hash a
 - Each stage gets its own test mods: two mods editing different fields of one row keep both; the same field
   reports a conflict; a cycle is an error; a whole-table mod hides earlier patches and says so; a character from
   one profile warns in another and is refused in vanilla.
+
+## Test switches
+
+For trying a mod's skills without playing to them; each is off unless given on the command line
+(engine/patches/0011-test-switches.patch):
+
+- `-testlevel N` warps each player to level N once, after it joins (38 is Tristram, outside town, where every skill
+  works).
+- `-testdummy M` keeps a monster of monstats row M beside each player (in that level, with `-testlevel`): stunned, so
+  it neither moves nor fights back, with 100,000 life, and a new one when it dies. 2 is a skeleton.
+- `-testskills L` gives each player every skill of its class at level L.
+
+`GAME_ARGS="-w -profile wcast -testlevel 38 -testdummy 2 -testskills 5"` puts a Warlock in Tristram with all his
+skills and something to cast them at.
+
