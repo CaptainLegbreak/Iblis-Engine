@@ -29,7 +29,8 @@ Hard-coded counts (5 acts, 7 classes, 8 directions, act palettes, fixed tables) 
 - **Likely first:** acts (Hellfire, Act 6), class slots (Diablo 1 classes, mercenary classes, the Warlock),
   per-level palettes, direction counts.
 - **The audit of hard-coded limits** (fixed arrays sized by act, class or direction count, switches over class IDs,
-  palette lookups by act) is read-only and can be done at any time; it sizes the registry work.
+  palette lookups by act) is read-only and can be done at any time; it sizes the registry work. First pass:
+  docs/LIMITS_AUDIT.md (the listing in docs/LIMITS_SITES.md, from `tools/limits_audit.py`).
 - **Vanilla saves stay stock:** with no mods, the engine writes `.d2s` files byte for byte as 1.14d does (M2's save
   case). The name-keyed format is for modded characters only.
 
