@@ -14,9 +14,9 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
   are redirected; one naming a single archive reads that archive. A profile that names a missing mod, an id
   with other characters than letters, digits, `-`, `_` and `.`, or the same mod twice stops the game with a message
   naming it. `-modlog` writes `ModLog.txt` next to the exe: the mods in load order, then each file served from a
-  mod, once, with the folder it came from (engine/platform/Mods.cpp; the Storm hook is in engine/patches/0001).
+  mod, once, with the folder it came from (engine/platform/Mods.cpp; the Storm hook is in engine/patches/0001-mod-hooks.patch).
 - **E1, second step (saves per profile):** with `-profile NAME`, characters are listed from, created in and saved
-  to `Profiles\NAME\` inside 1.14d's save folder (`FOG_GetSavePath`, engine/patches/0001), created when first
+  to `Profiles\NAME\` inside 1.14d's save folder (`FOG_GetSavePath`, engine/patches/0001-mod-hooks.patch), created when first
   used. The registry keeps the base folder, so vanilla is unchanged.
 - **E1, third step (packed mods):** a mod can also be `Mods/<id>.mpq` or `Mods/<id>.zip`, with the folder's layout
   inside (one of the three per id; two is an error naming the mod).
@@ -38,13 +38,13 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
     are listed from its `(listfile)`.
   - A mod's `manifest.json` is never served as a game file.
 - **E2, second step (characters record their mods):** saving a character under a profile writes `<name>.mods`
-  beside its `.d2s` (`PLRSAVE_SaveToLocalFile`, engine/patches/0001): one `id version` line per mod in load order,
+  beside its `.d2s` (`PLRSAVE_SaveToLocalFile`, engine/patches/0001-mod-hooks.patch): one `id version` line per mod in load order,
   `-` for a classic mod's version. Saving without a profile removes it. Loading a character
   (`D2GAME_SAVE_ReadFile`) whose record differs from the mods loaded now shows what's no longer loaded, newly loaded
   or another version. OK plays on; Cancel returns to the main menu without loading it. A character with no record
   loads without a word.
 - **E3 (patch tables):** as described under "Tables" below (engine/platform/Mods.cpp, and DataTbls.cpp in
-  engine/patches/0001).
+  engine/patches/0001-mod-hooks.patch).
   - `-modlog` writes each merged table to `ModMerged\<table>.txt` next to the exe, and names the mods and stages
     that patched it.
   - `-modreport` adds each patched table's fields that two mods set differently, with the winner, as the tables

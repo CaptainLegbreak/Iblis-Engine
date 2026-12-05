@@ -45,7 +45,7 @@ through GDI. That brings fullscreen, and fullscreen at the display's own resolut
   Each frame is copied as 32-bit BGRX and drawn by `IBLIS_SDL_PresentMovie`, scaled to fit with its shape kept,
   smoothly, on black: the 640×292 movies fill a 1920×1080 screen's width. The menus then go back to their own
   frames. With `-nosdl`, GDI is 1.14d's.
-- **SDL 3** is release 3.4.22, fetched and built as a static library at configure time (engine/engine.cmake;
+- **SDL 3** is release 3.4.22, fetched and built as a static library at configure time (CMakeLists.txt;
   `IBLIS_SDL3_SOURCE_DIR` points it at a local checkout). Zlib licence (NOTICE-SDL.txt).
 
 ## What was checked
