@@ -10,6 +10,7 @@ through GDI. That brings fullscreen, and fullscreen at the display's own resolut
 | `-sdl -res WxH` | Fullscreen at that size, scaled to fit the display if it isn't the display's size |
 | `-sdl -w` | Windowed, as `-w`, presented through SDL |
 | (no `-sdl`) | 1.14d's renderers, unchanged |
+| `-d3d` | 1.14d's Direct3D renderer at 800x600, with its Perspective option (x64 since Iblis-64's 0051), even when IblisEngine.ini has `-sdl`. None of the engine's resolution, HUD or zoom work applies to it |
 
 ## How it works
 
