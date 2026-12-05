@@ -16,7 +16,7 @@ engine only gains what a mod needs to add a class.
 
 ## Step 3: the tables
 
-    python3 tools/resurrected_tables.py --d2r D2R_EXCEL --base TABLES_114D --out Mods/iblis-warlock
+    python3 tools/resurrected_tables.py --d2r D2R_EXCEL --base TABLES_114D --out Mods/iblis-warlock [--strings D2R_STRINGS]
 
 - `D2R_EXCEL`: D2R 3.4's excel tables as text. `TABLES_114D`: the player's 1.14d tables as text (a profile whose
   mod has a patch table for each, run with `-modlog`, writes them to `ModMerged\`). Neither is committed, and
@@ -44,8 +44,9 @@ choosing and using a Warlock skill in town does nothing and does not crash.
   `requirespettype`, `requiresweapon`, `localdelay`, …), 33 of monstats', 29 of missiles', and the tables only D2R
   has (monpet, moncalc). They are left out until the code that reads them is ported.
 - **Sounds**: the 29 Warlock sounds the skills name are D2R's own rows and files; the skills are silent.
-- **Strings**: skill and item names are D2R's string keys, which the 1.14d string tables lack, so they show as the
-  game's missing-string text. Mods need a way to add strings.
+- **Strings**: the tool names the new skills from the tables (`strings/00-names.json`). Their descriptions, and the
+  class's and items' text, come from D2R's legacy string files (`data/local/lng/strings-legacy/*.json`), copied into the
+  mod with `--strings DIR`; without them those lines show the game's missing-string text. Not yet run with D2R's files.
 - **Art**: the Warlock looks like the Necromancer and its skill icons are the Necromancer's, at the Warlock's
   places. Its items (grimoires, the `warl` item type) and their tables are not generated yet.
 - Not checked: a Warlock skill used outside town, and the summons' rows (monstats) in play.

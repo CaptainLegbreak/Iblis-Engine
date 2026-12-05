@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <string>
@@ -1596,6 +1597,110 @@ void ApplyPatch(const Mod& tMod, const char* szStage, const std::string& sTable,
     }
     aRows.swap(aKept);
 }
+}
+
+// ---- Strings ----
+//
+// A mod adds or replaces the game's text with strings\*.json: D2R's own layout, a list of { "Key": ..., "enUS": ... }
+// entries (other members ignored), or one object of "key": "text" pairs. Later mods win a key. A key the tables
+// name (a skill's "str name") is looked up here before the game's string tables; each mod string gets an index from
+// kModStringBase up, past the three tables' ranges, for the fields that keep a string by index.
+namespace
+{
+const int kModStringBase = 30000;
+
+struct ModStrings
+{
+    std::map<std::string, int> aByKey;
+    std::vector<std::wstring> aText;
+};
+
+std::wstring Widen(const std::string& sUtf8)
+{
+    const int nChars = MultiByteToWideChar(CP_UTF8, 0, sUtf8.c_str(), (int)sUtf8.size(), nullptr, 0);
+    std::wstring sWide(nChars, L'\0');
+    if (nChars)
+        MultiByteToWideChar(CP_UTF8, 0, sUtf8.c_str(), (int)sUtf8.size(), &sWide[0], nChars);
+    return sWide;
+}
+
+const ModStrings& Strings()
+{
+    static ModStrings sStrings;
+    static bool bLoaded = false;
+    if (bLoaded)
+        return sStrings;
+    bLoaded = true;
+    ModState& tState = const_cast<ModState&>(State());
+    auto Set = [&](Mod& tMod, const std::string& sFile, const std::string& sKey, const std::string& sText) {
+        if (sKey.empty())
+            return;
+        const auto itKey = sStrings.aByKey.find(sKey);
+        if (itKey != sStrings.aByKey.end())
+        {
+            sStrings.aText[itKey->second] = Widen(sText);
+            return;
+        }
+        if (kModStringBase + sStrings.aText.size() >= 0xFFFF)
+            Fail("The profile's mods have more than " + std::to_string(0xFFFF - kModStringBase) + " strings (reached in " + sFile + " of the mod \"" + tMod.sId + "\").");
+        sStrings.aByKey[sKey] = (int)sStrings.aText.size();
+        sStrings.aText.push_back(Widen(sText));
+    };
+    for (const auto& pMod : tState.aMods)
+    {
+        std::vector<std::string> aFiles = ModFiles(*pMod);
+        std::sort(aFiles.begin(), aFiles.end());
+        for (const std::string& sFile : aFiles)
+        {
+            if (sFile.compare(0, 8, "strings\\") != 0 || sFile.size() < 14 || sFile.compare(sFile.size() - 5, 5, ".json") != 0)
+                continue;
+            std::string sText = ReadModFile(*pMod, sFile);
+            if (sText.compare(0, 3, "\xEF\xBB\xBF") == 0)
+                sText.erase(0, 3);
+            Json tJson;
+            JsonReader tReader(sText);
+            if (!tReader.Read(tJson) || (tJson.eType != Json::Array && tJson.eType != Json::Object))
+                Fail("The mod \"" + pMod->sId + "\": " + sFile + " isn't valid JSON (" + (tReader.sError.empty() ? std::string("not a list or an object") : tReader.sError) + ").");
+            if (tJson.eType == Json::Object)
+            {
+                for (const auto& tMember : tJson.aMembers)
+                    if (tMember.second.eType == Json::String)
+                        Set(*pMod, sFile, tMember.first, tMember.second.sValue);
+                continue;
+            }
+            for (const Json& tItem : tJson.aItems)
+            {
+                const Json* pKey = tItem.eType == Json::Object ? tItem.Get("Key") : nullptr;
+                const Json* pText = tItem.eType == Json::Object ? tItem.Get("enUS") : nullptr;
+                if (pKey && pText && pKey->eType == Json::String && pText->eType == Json::String)
+                    Set(*pMod, sFile, pKey->sValue, pText->sValue);
+            }
+        }
+    }
+    return sStrings;
+}
+}
+
+// A mod's string by key: its index (kModStringBase and up) and text, or 0 when no mod has the key.
+extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText)
+{
+    if (State().aMods.empty())
+        return 0;
+    const ModStrings& tStrings = Strings();
+    const auto itKey = tStrings.aByKey.find(szKey);
+    if (itKey == tStrings.aByKey.end())
+        return 0;
+    *ppText = tStrings.aText[itKey->second].c_str();
+    return kModStringBase + itKey->second;
+}
+
+// A mod's string by the index IBLIS_ModStringByKey gave, or null.
+extern "C" const wchar_t* IBLIS_ModStringByIndex(int nIndex)
+{
+    if (nIndex < kModStringBase || State().aMods.empty())
+        return nullptr;
+    const ModStrings& tStrings = Strings();
+    return nIndex - kModStringBase < (int)tStrings.aText.size() ? tStrings.aText[nIndex - kModStringBase].c_str() : nullptr;
 }
 
 // 1 when the tables are to be loaded from their .txt: some mod in the profile has a patch table, or -txttables is
