@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 r"""Gives the Warlock mod the sounds its tables name, from the player's own D2R files (docs/WARLOCK_PORT.md).
 
-    python3 tools/resurrected_sounds.py --sounds D2R_SOUNDS_TXT --base TABLES_114D --mod MODS/iblis-warlock --sfx DIR [--sfx DIR ...]
+    python3 tools/resurrected_sounds.py --sounds D2R_SOUNDS_TXT --base TABLES_114D --mod MODS/iblis-warlock --sfx DIR [--sfx DIR ...] [--voice warlock:necromancer]
 
 Run it after tools/resurrected_tables.py. It reads the mod's patch tables for the sound names their sound columns
 give (skills' stsound and dosound, missiles' TravelSound and HitSound, overlays', states'), keeps those 1.14d's
 sounds.txt lacks, and takes their rows from D2R's sounds.txt (data/global/excel/sounds.txt of the player's D2R, as
 text) with the rest of each row's group (Group Size rows from it, which the game picks among), into
 patches/base/sounds.patch.txt. D2R's columns map to 1.14d's by name; Volume is D2R's Volume Max.
+
+--voice PREFIX:BASE also takes the class's voice and body sounds: for each 1.14d row named BASE_x (necromancer_hit_1,
+necromancer_cantcarry_1, necromancer_act1_complete_andariel) the row PREFIX_x, when D2R has it. The manifest's
+soundPrefix makes the game play those in place of the base class's.
 
 Each row's file is looked for under the --sfx folders (D2R's data/global/sfx and data/hd/global/sfx, extracted from
 the player's install), converted with ffmpeg from FLAC to the WAV 1.14d plays (16-bit PCM, 22,050 Hz, mono) and
@@ -46,6 +50,7 @@ def main():
     ap.add_argument('--base', required=True)
     ap.add_argument('--mod', required=True)
     ap.add_argument('--sfx', action='append', default=[])
+    ap.add_argument('--voice')
     a = ap.parse_args()
 
     bh, brows = load(os.path.join(a.base, 'sounds.txt'))
@@ -66,6 +71,16 @@ def main():
                 v = r[i].strip() if i < len(r) else ''
                 if v and v.lower() not in have and v.lower() not in wanted:
                     wanted.append(v.lower())
+
+    # the class's voice: its rows named as the base class's
+    if a.voice:
+        prefix, base = (s.lower() for s in a.voice.split(':'))
+        for r in brows:
+            n = r[0].lower()
+            if n.startswith(base + '_'):
+                own = prefix + n[len(base):]
+                if own in at and own not in have and own not in wanted:
+                    wanted.append(own)
 
     # their rows, each with the rest of its group, in D2R's order
     take, unknown = set(), []

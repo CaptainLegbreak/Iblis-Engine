@@ -99,8 +99,10 @@ code that `ringoffire`'s DmgCalc1 uses (it reads as 0, so the ring does 100%), a
   not found are D2R's HD versions of stock sounds (the Tainted's fire, Vengeance), which weren't extracted, so those
   stay silent. In game (Wine, a null audio sink): casting plays his skills' WAVs from the mod. Before the client
   merged sounds.txt (engine/patches/0008-mod-sounds.patch), a cast crashed: the skill named a sound past the
-  client's table. His voice lines (death, get-hit, "I can't") are still the Necromancer's: 1.14d picks them by
-  class in code.
+  client's table. With `--voice warlock:necromancer` it also adds his voice and body sounds, each row
+  the Necromancer has as necromancer_x that D2R has as warlock_x (86 names), from D2R's data/local/sfx; the table tool
+  writes `"soundPrefix": "warlock"` so the game plays them in his place (engine/patches/0009-mod-class-voice.patch).
+  Checked in game: casting until his mana ran out played his own "need mana" line from the mod.
 - **Strings**: the tool names the new skills and the three skill pages (Demon, Eldritch, Chaos) itself
   (`strings/00-names.json`). Their descriptions, the class's and the items' text come from D2R's string files
   (`data/local/lng/strings/`: the legacy folder has none of the Warlock's), of which `--strings DIR` copies skills,

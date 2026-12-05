@@ -1,0 +1,70 @@
+diff -ruN a/Source/D2Client/Sound/SoundHdr.cpp b/Source/D2Client/Sound/SoundHdr.cpp
+--- a/Source/D2Client/Sound/SoundHdr.cpp	2026-12-05 09:45:49.251186376 -0800
++++ b/Source/D2Client/Sound/SoundHdr.cpp	2026-12-05 09:45:49.255048096 -0800
+@@ -27,6 +27,7 @@
+ extern "C" const char gszEmptyAssertText; // 0x006CC837
+ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int nBaseSize, int* pnSize); // Iblis Engine: a table's text with the mods' patches (docs/MODDING.md)
+ extern "C" void IBLIS_ModFree(void* p);
++extern "C" void IBLIS_ModSoundNames(const char* pText, int nSize); // Iblis Engine: the rows' names, for a mod class's soundPrefix
+ 
+ 
+ 
+@@ -298,6 +299,7 @@
+         nSize = nMerged;
+         IBLIS_ModFree(pMerged);
+     }
++    IBLIS_ModSoundNames((const char*)pData, pData ? nSize : 0);
+     D2BinFileStrc* pBinFile = FOG_CreateBinFile(pData, nSize);
+     gnClientSoundsTxtRecordCount = FOG_GetRecordCountFromBinFile(pBinFile);
+     D2SoundsTxt* pSounds = (D2SoundsTxt*)FOG_Alloc(gnClientSoundsTxtRecordCount * sizeof(D2SoundsTxt), ".\\Sound\\SoundHdr.cpp", 0x106, 0);
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-05 09:45:49.248681187 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-05 09:45:49.252449012 -0800
+@@ -505,6 +505,7 @@
+ #include "D2SquelchList.h"
+ 
+ extern "C" int IBLIS_ModClassBase(int nClass); // Iblis Engine: the stock class a mod's class uses where a list has seven entries (docs/MODDING.md, "Classes")
++extern "C" int IBLIS_ModClassSound(int nClass, int nSound); // Iblis Engine: a mod class's own sound for its base's (manifest soundPrefix)
+ extern D2WaypointLayoutStrc gaLayouts[9]; // 0x007224E8
+ 
+ 
+@@ -2931,7 +2932,7 @@
+         {
+             if (pTable[i].wStringId == nStringId)
+             {
+-                sprintf(szText, gszFormatSound, -1, -1, pTable[i].wSoundId);
++                sprintf(szText, gszFormatSound, -1, -1, IBLIS_ModClassSound(nClassId, pTable[i].wSoundId));
+                 TEXT_SetHoverText(STRTABLE_GetLanguage(), szText, pUnit);
+                 return;
+             }
+diff -ruN a/Source/D2Client/UNIT/UnitSnd.cpp b/Source/D2Client/UNIT/UnitSnd.cpp
+--- a/Source/D2Client/UNIT/UnitSnd.cpp	2026-12-05 09:45:49.249992857 -0800
++++ b/Source/D2Client/UNIT/UnitSnd.cpp	2026-12-05 09:45:49.253742202 -0800
+@@ -49,6 +49,7 @@
+ #include "D2CommonApi.h"
+ 
+ extern "C" int IBLIS_ModClassBase(int nClass); // Iblis Engine: the stock class a mod's class uses where a list has seven entries (docs/MODDING.md, "Classes")
++extern "C" int IBLIS_ModClassSound(int nClass, int nSound); // Iblis Engine: a mod class's own sound for its base's (manifest soundPrefix)
+ 
+ #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt(&gszEmptyAssertText, FOG_GetReturnAddress(), line); exit(-1); }
+ 
+@@ -304,6 +305,19 @@
+ // 0x004CA3E0
+ static D2UnitSndPlayerStrc* UNITSND_GetPlayerSoundRecord(unsigned int nClass)
+ {
++    // Iblis Engine: a mod's class gets its base's record with its own sounds in it (manifest soundPrefix)
++    if (nClass >= 7 && nClass < 32)
++    {
++        static D2UnitSndPlayerStrc aModRecords[32];
++        D2UnitSndPlayerStrc* pRecord = &aModRecords[nClass];
++        const D2UnitSndPlayerStrc* pBase = gapUnitSndPlayers[IBLIS_ModClassBase(nClass)];
++        pRecord->nGetHitSound = IBLIS_ModClassSound(nClass, pBase->nGetHitSound);
++        pRecord->nDeathSound = IBLIS_ModClassSound(nClass, pBase->nDeathSound);
++        for (int i = 0; i < 8; ++i)
++            pRecord->anEventSounds[i] = IBLIS_ModClassSound(nClass, pBase->anEventSounds[i]);
++        pRecord->nFootstep = IBLIS_ModClassSound(nClass, pBase->nFootstep);
++        return pRecord;
++    }
+     nClass = IBLIS_ModClassBase(nClass);
+     D2_ASSERT(nClass < 7, 0xB22);
+     return gapUnitSndPlayers[nClass];
