@@ -83,6 +83,90 @@ skill's calc2, rounded up to a power of two, 1 to 64) and calc3 added to the vel
 17 takes the row's DmgCalc1 as a percentage of the damage (D2R 0x1404549F0). Not yet: the `fnum` missile calc
 code that `ringoffire`'s DmgCalc1 uses (it reads as 0, so the ring does 100%), and D2R's cast id on the missiles.
 
+## Which function each new number calls
+
+D2R's own function lists, read from the decoded build 93847 image the Iblis-Resurrected repo matches against
+(D2RLoader's copy, the SHA-256 in that repo's build/config.json; the image is never committed). The lists are
+pointer tables in its `.data`, slot 0 empty:
+
+| List | Address | Slots |
+|---|---|---|
+| server start | `0x14238e710` | 94 |
+| server do | `0x14238ea00` | 191 |
+| client do | `0x14235f7d0` | 132 |
+| client start | `0x14235f580` | 74 |
+| missile server do | `0x142390e80` | 54 |
+| missile server hit | `0x142391030` | 72 |
+| missile server damage | `0x142391270` | 35 |
+| missile client do | `0x142358430` | 92 |
+| missile client hit | `0x142358710` | 81 |
+
+(Server do 154 is `0x140523db0`, the Ring of Fire function ported in engine PR #130, and 158 is `0x140520cf0`, as an
+earlier note on the image had it.) The installed D2R.exe (3.4.95032) has the same lists, but its code is encrypted on
+disk, so its functions can't be read.
+
+Every number the Warlock mod's tables use past 1.14d's lists, with the function it calls and that function's state in
+Iblis-Resurrected (verified: a source that compiles to the image's bytes; submitted: waiting for the verifier; parked:
+tried and set aside; not started). A D2RLoader slot is a table entry D2RLoader points at its own code; the image has no
+function there, so its behaviour has to come from D2R's own (3.4) code or be written from the skill's description.
+
+| Function | Used by | 93847 address | Resurrected |
+|---|---|---|---|
+| server start 66 | Blood Oath | `0x14042fa90` | not started |
+| server start 67 | Goatman Frenzy | `0x140569c30` | submitted |
+| server start 68 | Cleave, Mirrored Blades, Goatman Cleave | `0x140569b20` | not started |
+| server start 69 | Consume | `0x140524740` | verified |
+| server start 70 | Health Link | `0x140524820` | verified |
+| server do 153 | Sigil Death Explosion | `0x1405241e0` | verified |
+| server do 154 | Ring of Fire | `0x140523db0` | verified |
+| server do 155 | Death Mark | `0x140521ec0` | verified |
+| server do 156 | Flame Wave | `0x1405227b0` | parked |
+| server do 157 | Sigil Lethargy, Sigil Rancor, Sigil Death | D2RLoader slot | not in the image |
+| server do 158 | Bind Demon | `0x140520cf0` | parked |
+| server do 159 | Consume | `0x140521970` | parked |
+| server do 160 | Blood Boil | `0x140520f80` | verified |
+| server do 161 | Engorge | `0x140522390` | verified |
+| server do 162 | Health Link | `0x140522a70` | verified |
+| server do 163 | (not the Warlock's) | `0x140520a00` | verified |
+| server do 164 | Cleave, Goatman Cleave | `0x140521750` | parked |
+| server do 165 | Eldritch Blast | `0x140523690` | verified |
+| server do 166 | Echoing Strike, Blade Warp, Mirrored Blades | `0x140522e70` | parked |
+| server do 167 | Miasma Chains | `0x140522cd0` | verified |
+| server do 168 | Talic's Whirlwind | `0x140567740` | verified |
+| server do 169 | UberAncientsHeal | `0x14057d030` | verified |
+| server do 170 | Korlic's Leap Attack | `0x140567650` | verified |
+| server do 171 | Charged Bolt Disk | `0x140579280` | not started |
+| client do 97 | Colossal Volcano | `0x1402b2120` | not started |
+| client do 98 | Sigil Death Explosion | `0x1402b5930` | verified |
+| client do 99 | Ring of Fire | `0x1402b6300` | verified |
+| client do 100 | Flame Wave | `0x1402b5cd0` | parked |
+| client do 101 | Sigil Lethargy, Sigil Rancor, Sigil Death | `0x1402b6450` | parked |
+| client do 102 | Engorge | `0x1402b5ab0` | parked |
+| client do 103 | Cleave, Goatman Cleave | `0x1402b5030` | verified |
+| client do 104 | Echoing Strike, Blade Warp, Mirrored Blades | `0x1402b5f40` | verified |
+| client do 105 | Blood Boil | `0x1402b4f40` | parked |
+| client do 106 | Bind Demon | `0x1402131c0` | parked |
+| client do 108 | Charged Bolt Disk | `0x1402b7420` | not started |
+| client do 109 | Eldritch Blast | `0x1402b5a30` | verified |
+| missile server do 37 | miasmaboltcloudmaker | `0x140454d30` | verified |
+| missile server do 38 | flamewave | `0x140455290` | verified |
+| missile server do 39 | abysscenter, abyssexplode | `0x1404576b0` | parked |
+| missile server do 41 | miasmaboltdot, miasmachainscloud, miasmaboltcloud | `0x140455690` | parked |
+| missile server do 42 | flamewaveunveiling | `0x1404550f0` | verified |
+| missile server do 43 | miasmachainsmaker, miasmachainscloudmaker, binddemonchannelmaker | `0x140455880` | parked |
+| missile server do 44 | echoingstrike | `0x140457a10` | parked |
+| missile server do 45 | miasmachains | `0x140457b10` | parked |
+| missile server hit 60 | colossal throwing axe | `0x1404607f0` | verified |
+| missile server damage 16 | echoingstrike | D2RLoader slot | not in the image |
+| missile server damage 17 | ringoffire | `0x1404549f0` | verified |
+| missile client do 71 | flamewave | `0x1401b4c70` | parked |
+| missile client do 73 | flamewaveunveiling | `0x1401b4ac0` | verified |
+| missile client do 74 | miasmachainscloud, binddemonchannel | `0x1401b50f0` | verified |
+| missile client do 75 | echoingstrike | `0x1401b5170` | verified |
+| missile client do 76 | miasmachains | `0x1401b52a0` | parked |
+| missile client do 77 | heraldspawner | D2RLoader slot | not in the image |
+| missile client hit 65 | miasmachains | `0x1401b5280` | verified |
+
 ## What the tables still point at that the engine lacks
 
 - **Skill code.** The new skills call server do functions 154 to 171, server start functions up to 70, client do
