@@ -1,7 +1,7 @@
 diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
---- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-05 10:21:24.544259185 -0800
-+++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-05 10:21:24.546199665 -0800
-@@ -2918,3 +2918,140 @@
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-05 11:40:15.559702942 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-05 11:40:15.561137639 -0800
+@@ -2918,3 +2918,141 @@
  extern const int gnBonePrisonOffsetX[12] = { -1, 1, 3, 4, 4, 3, -1, 1, -3, -4, -4, -3 }; // 0x006E304C
  
  extern const int gnBonePrisonOffsetY[12] = { -4, -4, -3, -1, 1, 3, 4, 4, 3, -1, 1, -3 }; // 0x006E307C
@@ -72,7 +72,8 @@ diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cp
 +    const int nRange = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwAuraRangeCalc, nSkillId, nSkillLevel);
 +    D2CoordStrc tCoords = {};
 +    UNITS_GetCoords(pUnit, &tCoords);
-+    if ((tCoords.nX - nX) * (tCoords.nX - nX) + (tCoords.nY - nY) * (tCoords.nY - nY) > nRange * nRange)
++    // D2R's range is its Param9, which 1.14d's skills.txt lacks (Param1 to Param8): there the calc gives 0, read as no limit
++    if (nRange > 0 && (tCoords.nX - nX) * (tCoords.nX - nX) + (tCoords.nY - nY) * (tCoords.nY - nY) > nRange * nRange)
 +        return 0;
 +
 +    D2LevelsTxt* pLevelsTxt = DATATBLS_GetLevelsTxtRecord(DUNGEON_GetLevelIdFromRoom(pRoom));
