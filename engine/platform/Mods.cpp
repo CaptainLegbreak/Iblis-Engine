@@ -95,6 +95,7 @@ struct ModClass
     std::string sName, sDescription;
     std::map<std::string, std::string> aArt;   // "art": what -> file, for the art the class brings
     std::string aSkillTabs[3];                 // "skillTabs": the string keys naming skill pages 1 to 3
+    std::string sSoundPrefix;                  // "soundPrefix": its sounds' names in place of its base's (warlock_hit_1 for necromancer_hit_1)
     int nBase = 0;   // the stock class (0 to 6) whose art, sounds and UI layout it uses where it has none of its own
 };
 
@@ -776,6 +777,12 @@ void ReadManifest(Mod& tMod)
                     tClass.aArt[tMember.first] = tMember.second.sValue;
                 }
             }
+            if (const Json* pPrefix = tItem.Get("soundPrefix"))
+            {
+                if (pPrefix->eType != Json::String || pPrefix->sValue.empty())
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"soundPrefix\" that isn't a name (warlock for warlock_hit_1).");
+                tClass.sSoundPrefix = Lower(pPrefix->sValue);
+            }
             if (const Json* pTabs = tItem.Get("skillTabs"))
             {
                 if (pTabs->eType != Json::Array || pTabs->aItems.size() != 3)
@@ -1238,6 +1245,60 @@ extern "C" const char* IBLIS_ModClassArt(int nClass, const char* szWhat)
         return "";
     const auto itArt = pClass->aArt.find(szWhat);
     return itArt == pClass->aArt.end() ? "" : itArt->second.c_str();
+}
+
+namespace
+{
+std::vector<std::string> gaSoundNames;                          // the client's sounds.txt rows' names, lower case
+std::map<std::string, int> gaSoundByName;
+std::map<std::pair<int, int>, int> gaClassSounds;               // (class, base sound) -> the class's sound
+}
+
+// The client's sound table as it loads (its text, the mods' patches merged): the rows' names, for soundPrefix.
+extern "C" void IBLIS_ModSoundNames(const char* pText, int nSize)
+{
+    gaSoundNames.clear();
+    gaSoundByName.clear();
+    gaClassSounds.clear();
+    if (!pText || nSize <= 0)
+        return;
+    const std::string sText(pText, pText + nSize);
+    size_t nAt = sText.find('\n');                               // the header line
+    while (nAt != std::string::npos && nAt + 1 < sText.size())
+    {
+        const size_t nStart = nAt + 1;
+        nAt = sText.find('\n', nStart);
+        const std::string sLine = sText.substr(nStart, (nAt == std::string::npos ? sText.size() : nAt) - nStart);
+        if (sLine.empty() || sLine == "\r")
+            continue;
+        const std::string sName = Lower(sLine.substr(0, sLine.find('\t')));
+        gaSoundByName.emplace(sName, (int)gaSoundNames.size());
+        gaSoundNames.push_back(sName);
+    }
+}
+
+// The sound a class plays in place of its base's sound nSound: for a mod's class with a soundPrefix, the row named
+// as the base's with the class's prefix (warlock_hit_1 for necromancer_hit_1) when there is one, else nSound.
+extern "C" int IBLIS_ModClassSound(int nClass, int nSound)
+{
+    const ModClass* pClass = nClass >= 7 ? ModClassAt(nClass) : nullptr;
+    if (!pClass || pClass->sSoundPrefix.empty() || nSound <= 0 || nSound >= (int)gaSoundNames.size())
+        return nSound;
+    const auto itCached = gaClassSounds.find({ nClass, nSound });
+    if (itCached != gaClassSounds.end())
+        return itCached->second;
+    static const char* const kStock[7] = { "amazon", "sorceress", "necromancer", "paladin", "barbarian", "druid", "assassin" };
+    const std::string sBase = std::string(kStock[pClass->nBase]) + "_";
+    const std::string& sName = gaSoundNames[nSound];
+    int nOut = nSound;
+    if (sName.compare(0, sBase.size(), sBase) == 0)
+    {
+        const auto itOwn = gaSoundByName.find(pClass->sSoundPrefix + "_" + sName.substr(sBase.size()));
+        if (itOwn != gaSoundByName.end())
+            nOut = itOwn->second;
+    }
+    gaClassSounds[{ nClass, nSound }] = nOut;
+    return nOut;
 }
 
 // The string key naming a class's skill page (1 to 3), or "" when the manifest gives none.
