@@ -111,4 +111,8 @@ code that `ringoffire`'s DmgCalc1 uses (it reads as 0, so the ring does 100%), a
 - **Ids**: the generated rows carry the ids the game reads from columns D2R keeps only as comments (skills' `Id`,
   missiles' `Id`, monstats' `hcIdx`, states' `id`, itemstatcost's `ID`, pettype's `idx`). Without them every new
   skill had id 0.
+- **Open, art**: in the dagger thrust (attack 1, one-handed thrust) the dagger is drawn well ahead of the Warlock's
+  hand at the thrust's reach, in both directions tried; a stock Amazon's javelin thrust in the same test stays in
+  her hand, so it is the Warlock's files (or their retiming), not the engine's drawing. To be checked against the
+  render's own frames. Standing, walking, running and casting looked right.
 - Not checked: a Warlock skill used outside town, and the summons' rows (monstats) in play.
