@@ -108,7 +108,12 @@ code that `ringoffire`'s DmgCalc1 uses (it reads as 0, so the ring does 100%), a
   component, and the classic art has the books there, so with D2R's value he held nothing; with 7 the book shows
   in his off hand (checked standing, in six facings). Dropped from the pack, a grimoire plays its own flip
   animation and lies on the ground as a book. The violet rim on his weapons is in the classic art itself (the
-  levitation glow, on every right-hand weapon sprite), not a palette fault. Not done:
+  levitation glow, on every right-hand weapon sprite), not a palette fault. Walking, the book stays at his side;
+  casting, he raises it open while the dagger floats above his shoulder. A scan of the 988 right-hand, left-hand
+  and shield sprites for facings with nothing drawn found six (the Flail running, the four throwing potions
+  standing in town, the oil potion walking in town), and the dagger is blank in some town-standing frames of one
+  facing: small weapons the classic render hides behind his body. Not checked: blocking, a grimoire with a
+  two-handed weapon. Not done:
   the other new items (misc.txt, uniques, sets), spell effects, the hand glow.
 - **Casting**: Miasma Bolt works from the tables alone: like Fire Bolt it only names a missile, whose functions
   1.14d has. Checked in town with a test mod that sets `InTown` on the skill and `Town` on its missiles (a town
