@@ -609,7 +609,7 @@ diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cp
 +        const int i = gnModClassImages++;
 +        gatModClassTemplates[i] = gatControlTemplates[kFigure[IBLIS_ModClassBase(nClass)]];
 +        // In front of the stock row, to the fire's right and left in turn.
-+        static const int kX[IBLIS_MAX_MOD_CLASS_FIGURES] = { 560, 190, 660, 90, 480, 270, 740, 20 };
++        static const int kX[IBLIS_MAX_MOD_CLASS_FIGURES] = { 262, 560, 660, 90, 480, 270, 740, 20 };
 +        gatModClassTemplates[i].nX = kX[i];
 +        gatModClassTemplates[i].nY = 420;
 +        gatModClassTemplates[i].unk0x28 = kHover[i];
