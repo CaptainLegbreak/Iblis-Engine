@@ -102,6 +102,14 @@ struct ModClass
     bool bWholeSprite = false;   // "sprite": "whole": drawn from whole-body sprites (docs/MODDING.md, "Whole-sprite classes")   // "figure": stands on the create screen; without it the class is in its "Classes" list
 };
 
+// A level a mod adds outside the act chains (manifest.json "places"): docs/MODDING.md, "Places".
+struct ModPlace
+{
+    std::string sLevel;        // its levels.txt Name
+    std::string sFrom;         // the levels.txt Name of the level its way in stands in
+    bool bTown = false;        // "town": safe as a town is (no fighting), townsfolk
+};
+
 struct Mod
 {
     enum Kind { Folder, Mpq, Zip } eKind = Folder;
@@ -117,6 +125,7 @@ struct Mod
     std::vector<Requirement> aRequires;
     std::vector<std::string> aOptional, aLoadAfter, aLoadBefore, aIncompatible;
     std::vector<ModClass> aClasses;
+    std::vector<ModPlace> aPlaces;
 };
 
 struct ModState
@@ -748,6 +757,26 @@ void ReadManifest(Mod& tMod)
     tMod.aLoadAfter = IdList(tMod, tManifest, "loadAfter");
     tMod.aLoadBefore = IdList(tMod, tManifest, "loadBefore");
     tMod.aIncompatible = IdList(tMod, tManifest, "incompatible");
+    if (const Json* pPlaces = tManifest.Get("places"))
+    {
+        if (pPlaces->eType != Json::Array)
+            Fail("The mod \"" + tMod.sId + "\": \"places\" in manifest.json is a list.");
+        for (const Json& tItem : pPlaces->aItems)
+        {
+            const Json* pLevel = tItem.eType == Json::Object ? tItem.Get("level") : nullptr;
+            const Json* pFrom = tItem.eType == Json::Object ? tItem.Get("from") : nullptr;
+            const Json* pTown = tItem.eType == Json::Object ? tItem.Get("town") : nullptr;
+            const Json* pWay = tItem.eType == Json::Object ? tItem.Get("way") : nullptr;
+            if (!pLevel || pLevel->eType != Json::String || pLevel->sValue.empty() || (pFrom && pFrom->eType != Json::String)
+                || (pTown && pTown->eType != Json::Bool) || (pWay && (pWay->eType != Json::String || pWay->sValue != "portal")))
+                Fail("The mod \"" + tMod.sId + "\": each \"places\" entry is { \"level\": its levels.txt Name, \"from\": the level its way in stands in, \"way\": \"portal\", \"town\": true or false }.");
+            ModPlace tPlace;
+            tPlace.sLevel = pLevel->sValue;
+            tPlace.sFrom = pFrom ? pFrom->sValue : std::string();
+            tPlace.bTown = pTown && pTown->bValue;
+            tMod.aPlaces.push_back(tPlace);
+        }
+    }
     if (const Json* pClasses = tManifest.Get("classes"))
     {
         static const char* const kStock[7] = { "amazon", "sorceress", "necromancer", "paladin", "barbarian", "druid", "assassin" };
@@ -1435,6 +1464,94 @@ extern "C" int IBLIS_ModPrefersDc6(const char* szDccPath)
     return nResult;
 }
 
+// ---- Places outside the acts (Darkening framework D3) ----
+//
+// levels.txt as merged: each row's Name (lower case) -> its level id, kept when the table loads, for the places'
+// names and for lvlprest.txt's LevelId given as a level's Name.
+namespace
+{
+std::map<std::string, int> gaLevelIds;
+
+int LevelIdByName(const std::string& sName)
+{
+    const auto it = gaLevelIds.find(Lower(sName));
+    return it == gaLevelIds.end() ? -1 : it->second;
+}
+
+const ModPlace* PlaceOfLevel(int nLevelId)
+{
+    for (const auto& pMod : State().aMods)
+        for (const ModPlace& tPlace : pMod->aPlaces)
+            if (LevelIdByName(tPlace.sLevel) == nLevelId)
+                return &tPlace;
+    return nullptr;
+}
+}
+
+// Whether a level a mod adds is a town ("town": true): no fighting there, as in the acts' towns.
+extern "C" int IBLIS_ModLevelIsTown(int nLevelId)
+{
+    const ModPlace* pPlace = PlaceOfLevel(nLevelId);
+    return pPlace && pPlace->bTown;
+}
+
+// The places whose way in stands in level nLevelId: the nIndex-th one's level id, or 0 after the last.
+extern "C" int IBLIS_ModWayIn(int nLevelId, int nIndex)
+{
+    for (const auto& pMod : State().aMods)
+    {
+        for (const ModPlace& tPlace : pMod->aPlaces)
+        {
+            if (tPlace.sFrom.empty() || LevelIdByName(tPlace.sFrom) != nLevelId)
+                continue;
+            const int nPlace = LevelIdByName(tPlace.sLevel);
+            if (nPlace <= 0)
+                Fail("The mod \"" + pMod->sId + "\": the place \"" + tPlace.sLevel + "\" is not a levels.txt Name.");
+            if (nIndex-- == 0)
+                return nPlace;
+        }
+    }
+    return 0;
+}
+
+// The tables a place needs numbers in: levels.txt rows a mod adds get their Id (their row's number, the
+// "Expansion" line not counted), lvlprest.txt rows their Def, and lvlprest.txt's LevelId may name a level.
+static void NumberAddedRows(const std::string& sTable, const std::vector<std::string>& aHeader, std::vector<std::vector<std::string>>& aRows)
+{
+    const bool bLevels = sTable == "levels", bPresets = sTable == "lvlprest";
+    if (!bLevels && !bPresets)
+        return;
+    const auto Column = [&](const char* szName) {
+        for (size_t i = 0; i < aHeader.size(); ++i)
+            if (Lower(aHeader[i]) == Lower(szName))
+                return static_cast<int>(i);
+        return -1;
+    };
+    const int nNumber = Column(bLevels ? "Id" : "Def");
+    const int nLevel = bPresets ? Column("LevelId") : -1;
+    int nIndex = 0;
+    for (auto& aRow : aRows)
+    {
+        if (aRow.empty() || Lower(aRow[0]) == "expansion")
+            continue;
+        if (nNumber >= 0 && static_cast<int>(aRow.size()) > nNumber && aRow[nNumber].empty())
+            aRow[nNumber] = std::to_string(nIndex);
+        if (bLevels && nNumber >= 0 && static_cast<int>(aRow.size()) > nNumber)
+            gaLevelIds[Lower(aRow[0])] = std::atoi(aRow[nNumber].c_str());
+        if (nLevel >= 0 && static_cast<int>(aRow.size()) > nLevel && !aRow[nLevel].empty()
+            && aRow[nLevel].find_first_not_of("-0123456789") != std::string::npos)
+        {
+            const int nId = LevelIdByName(aRow[nLevel]);
+            if (nId < 0)
+                Fail("lvlprest.txt: the row \"" + aRow[0] + "\" names the level \"" + aRow[nLevel] + "\", which levels.txt has no row for.");
+            aRow[nLevel] = std::to_string(nId);
+        }
+        ++nIndex;
+    }
+    if (bLevels && nIndex > 255)
+        Fail("levels.txt has " + std::to_string(nIndex) + " levels; the game has room for 255.");
+}
+
 // ---- Characters and their mods (E2) ----
 //
 // A character saved under a profile gets <name>.mods beside its .d2s: the mods it was saved with, one "id version"
@@ -1998,6 +2115,13 @@ extern "C" int IBLIS_ModTxtTables()
 
 // The table's text with every mod's patches applied, in a new buffer (free it with IBLIS_ModFree), or null when no
 // mod patches it (or there is no profile).
+// A line for ModLog.txt (-modlog), from the game's side of a mod feature.
+extern "C" void IBLIS_ModLogLine(const char* szLine)
+{
+    if (State().bLog && szLine)
+        AppendFile(State().sBase + "ModLog.txt", std::string("  ") + szLine + "\r\n");
+}
+
 extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int nBaseSize, int* pnSize)
 {
     ModState& tState = const_cast<ModState&>(State());
@@ -2026,6 +2150,7 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
             sApplied += (sApplied.empty() ? "" : ", ") + pMod->sId + " (" + szStage + ")";
         }
     }
+    NumberAddedRows(sTable, aHeader, aRows);
     if (sApplied.empty())
         return nullptr;
     std::string sText = aLines[0] + "\r\n";

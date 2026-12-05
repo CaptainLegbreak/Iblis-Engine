@@ -225,6 +225,28 @@ the create screen for at most eight.
   class's own inventory layout, and class-only checks written against a stock
   class id (an Assassin's claws, a Barbarian's two-handed swords), which a new class doesn't get from its base.
 
+## Places outside the acts
+
+A mod adds a level that belongs to no act's chain (the Darkening's Tristram, a guild hall, a test town) with table
+rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 in docs/DARKENING.md):
+
+- **A levels.txt row** (`patches/base/levels.patch.txt`, keyed by `Name`), with `Id` left blank: the engine numbers
+  each added row after 1.14d's 136 (the "Expansion" line is not counted). `Act` names the act the level is loaded
+  with (0 to 4); its other columns are levels.txt's own (tiles, size, monsters, `LevelName`, `EntryFile`).
+- **What its map is made of**, as for any level: a preset level (`DrlgType` 2) has a `lvlprest.txt` row whose
+  `LevelId` may be the level's `Name` (the engine puts the number in) and whose `Def` is left blank (numbered the
+  same way); a maze or an outdoor level uses those tables.
+- **A manifest entry**:
+  `"places": [ { "level": "Iblis Test Town", "from": "Act 1 - Town", "way": "portal", "town": true } ]`.
+  `from` is the levels.txt `Name` of the level the way in stands in, in the same act. The first player there opens
+  it: a red portal beside him, with its partner in the place leading back, which stays for the game. `town` makes
+  the place a town: no fighting, as in the acts' towns.
+- 1.14d's levels are untouched: the act ranges, towns and portals of levels 0 to 136 work as before, and a profile
+  without places has nothing more to do. With `-modlog`, ModLog.txt notes each way that opens.
+- Limits now: 255 levels in all (levels.txt's `Id` is a byte); a place's way in is a portal (doors and stairs are
+  level links, the map generator's tables, docs/LIMITS_AUDIT.md); a place lies in its act, so the way in is in a
+  level of the same act; what happens on dying there is not checked yet.
+
 ## Strings
 
 A mod adds or replaces the game's text with `strings/*.json`, read in file-name order, later mods last:
