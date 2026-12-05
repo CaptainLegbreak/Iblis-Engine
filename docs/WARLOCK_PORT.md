@@ -92,7 +92,15 @@ code that `ringoffire`'s DmgCalc1 uses (it reads as 0, so the ring does 100%), a
 - **Columns 1.14d doesn't read**: 90 of skills.txt's 322 (calc5 to calc10, Param9 to Param14, passivestat6 and up,
   `requirespettype`, `requiresweapon`, `localdelay`, …), 33 of monstats', 29 of missiles', and the tables only D2R
   has (monpet, moncalc). They are left out until the code that reads them is ported.
-- **Sounds**: the 29 Warlock sounds the skills name are D2R's own rows and files; the skills are silent.
+- **Sounds**: `tools/resurrected_sounds.py --sounds D2R_SOUNDS_TXT --base TABLES_114D --mod Mods/iblis-warlock --sfx
+  D2R/data/global/sfx --sfx D2R/data/hd/global/sfx` (after the table tool) adds the rows of the 62 sounds the mod's
+  tables name, with the rest of their groups (194 rows), and converts their FLAC files to the WAV 1.14d plays (mono,
+  22,050 Hz) under the mod's `data\global\sfx`. Run with the player's D2R 3.4 files: 164 files converted; the 30
+  not found are D2R's HD versions of stock sounds (the Tainted's fire, Vengeance), which weren't extracted, so those
+  stay silent. In game (Wine, a null audio sink): casting plays his skills' WAVs from the mod. Before the client
+  merged sounds.txt (engine/patches/0008-mod-sounds.patch), a cast crashed: the skill named a sound past the
+  client's table. His voice lines (death, get-hit, "I can't") are still the Necromancer's: 1.14d picks them by
+  class in code.
 - **Strings**: the tool names the new skills and the three skill pages (Demon, Eldritch, Chaos) itself
   (`strings/00-names.json`). Their descriptions, the class's and the items' text come from D2R's string files
   (`data/local/lng/strings/`: the legacy folder has none of the Warlock's), of which `--strings DIR` copies skills,
