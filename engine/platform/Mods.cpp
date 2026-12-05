@@ -93,6 +93,7 @@ struct Requirement
 struct ModClass
 {
     std::string sName, sDescription;
+    std::map<std::string, std::string> aArt;   // "art": what -> file, for the art the class brings
     int nBase = 0;   // the stock class (0 to 6) whose art, sounds and UI layout it uses where it has none of its own
 };
 
@@ -763,6 +764,17 @@ void ReadManifest(Mod& tMod)
                     tClass.nBase = i;
             if (tClass.nBase < 0)
                 Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has the base \"" + pBase->sValue + "\"; a base is amazon, sorceress, necromancer, paladin, barbarian, druid or assassin.");
+            if (const Json* pArt = tItem.Get("art"))
+            {
+                if (pArt->eType != Json::Object)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has an \"art\" that isn't { \"what\": \"file\", ... }.");
+                for (const auto& tMember : pArt->aMembers)
+                {
+                    if (tMember.second.eType != Json::String || (tMember.first != "createScreen" && tMember.first != "skillIcons" && tMember.first != "skillTree" && tMember.first != "token"))
+                        Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has art \"" + tMember.first + "\"; art is createScreen, skillIcons, skillTree (file names) or token (the two letters of its data\\global\\chars folder).");
+                    tClass.aArt[tMember.first] = tMember.second.sValue;
+                }
+            }
             tMod.aClasses.push_back(tClass);
         }
     }
@@ -1206,6 +1218,16 @@ extern "C" const char* IBLIS_ModClassName(int nClass)
     return pClass ? pClass->sName.c_str() : "";
 }
 
+// A class's own art, by what it is for (createScreen, skillIcons, skillTree), or "" when it uses its base's.
+extern "C" const char* IBLIS_ModClassArt(int nClass, const char* szWhat)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    if (!pClass)
+        return "";
+    const auto itArt = pClass->aArt.find(szWhat);
+    return itArt == pClass->aArt.end() ? "" : itArt->second.c_str();
+}
+
 extern "C" const char* IBLIS_ModClassDescription(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
@@ -1597,6 +1619,102 @@ void ApplyPatch(const Mod& tMod, const char* szStage, const std::string& sTable,
     }
     aRows.swap(aKept);
 }
+}
+
+// ---- Animation data ----
+//
+// AnimData.d2 holds, for each animation (a COF's name), its frames per direction, its speed and its per-frame events,
+// in 256 buckets by the name's byte sum. A mod adds or replaces records with animdata\*.txt: tab-separated, a header
+// line, then CofName, FramesPerDirection, AnimationSpeed and up to 144 frame events per line.
+extern "C" void* IBLIS_ModMergeAnimData(const void* pBase, int* pnSize)
+{
+    ModState& tState = const_cast<ModState&>(State());
+    struct Record { char szName[8]; unsigned int nFrames, nSpeed; unsigned char aEvents[144]; };
+    std::vector<Record> aAdded;
+    for (const auto& pMod : tState.aMods)
+    {
+        std::vector<std::string> aFiles = ModFiles(*pMod);
+        std::sort(aFiles.begin(), aFiles.end());
+        for (const std::string& sFile : aFiles)
+        {
+            if (sFile.compare(0, 9, "animdata\\") != 0 || sFile.size() < 14 || sFile.compare(sFile.size() - 4, 4, ".txt") != 0)
+                continue;
+            const std::vector<std::string> aLines = SplitLines(ReadModFile(*pMod, sFile));
+            for (size_t nLine = 1; nLine < aLines.size(); ++nLine)
+            {
+                const std::vector<std::string> aCells = SplitTabs(aLines[nLine]);
+                if (aCells.size() < 3 || aCells[0].empty())
+                    continue;
+                if (aCells[0].size() > 7)
+                    Fail("The mod \"" + pMod->sId + "\": " + sFile + " line " + std::to_string(nLine + 1) + ": an animation name has at most 7 characters.");
+                Record tRecord = {};
+                for (size_t i = 0; i < aCells[0].size(); ++i)
+                    tRecord.szName[i] = (char)toupper((unsigned char)aCells[0][i]);
+                tRecord.nFrames = (unsigned int)atoi(aCells[1].c_str());
+                tRecord.nSpeed = (unsigned int)atoi(aCells[2].c_str());
+                for (size_t i = 3; i < aCells.size() && i < 147; ++i)
+                    tRecord.aEvents[i - 3] = (unsigned char)atoi(aCells[i].c_str());
+                bool bReplaced = false;
+                for (Record& tOld : aAdded)
+                    if (!memcmp(tOld.szName, tRecord.szName, 8))
+                    {
+                        tOld = tRecord;
+                        bReplaced = true;
+                    }
+                if (!bReplaced)
+                    aAdded.push_back(tRecord);
+            }
+        }
+    }
+    if (aAdded.empty())
+        return nullptr;
+
+    std::vector<Record> aBuckets[256];
+    const unsigned char* p = static_cast<const unsigned char*>(pBase);
+    for (int nBucket = 0; nBucket < 256; ++nBucket)
+    {
+        unsigned int nCount;
+        memcpy(&nCount, p, 4);
+        p += 4;
+        for (unsigned int i = 0; i < nCount; ++i, p += sizeof(Record))
+        {
+            Record tRecord;
+            memcpy(&tRecord, p, sizeof(Record));
+            aBuckets[nBucket].push_back(tRecord);
+        }
+    }
+    for (const Record& tRecord : aAdded)
+    {
+        int nSum = 0;
+        for (int i = 0; i < 8 && tRecord.szName[i]; ++i)
+            nSum += (unsigned char)tRecord.szName[i];
+        std::vector<Record>& aBucket = aBuckets[nSum & 0xFF];
+        bool bReplaced = false;
+        for (Record& tOld : aBucket)
+            if (!memcmp(tOld.szName, tRecord.szName, 8))
+            {
+                tOld = tRecord;
+                bReplaced = true;
+            }
+        if (!bReplaced)
+            aBucket.push_back(tRecord);
+    }
+    size_t nSize = 0;
+    for (const auto& aBucket : aBuckets)
+        nSize += 4 + aBucket.size() * sizeof(Record);
+    unsigned char* pOut = static_cast<unsigned char*>(malloc(nSize));
+    unsigned char* q = pOut;
+    for (const auto& aBucket : aBuckets)
+    {
+        const unsigned int nCount = (unsigned int)aBucket.size();
+        memcpy(q, &nCount, 4);
+        q += 4;
+        if (nCount)
+            memcpy(q, aBucket.data(), nCount * sizeof(Record));
+        q += nCount * sizeof(Record);
+    }
+    *pnSize = (int)nSize;
+    return pOut;
 }
 
 // ---- Strings ----

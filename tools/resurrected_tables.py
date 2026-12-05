@@ -143,8 +143,10 @@ def main():
 
     manifest = {
         'id': os.path.basename(os.path.normpath(a.out)), 'name': 'Iblis: Resurrected, the Warlock (tables)', 'version': '0.1.0',
-        'classes': [{'name': 'Warlock', 'base': 'necromancer',
-                     'description': 'A wielder of forbidden magic who binds demons to his will.'}],
+        'classes': [dict({'name': 'Warlock', 'base': 'necromancer',
+                          'description': 'A wielder of forbidden magic who binds demons to his will.'},
+                         **({'art': {'createScreen': 'data\\global\\ui\\FrontEnd\\warlock\\wk', 'skillIcons': 'Spells\\WaSkillicon',
+                                     'skillTree': 'Spells\\skltree_w_back', 'token': 'WK'}} if a.token.upper() == 'WK' else {}))],
     }
     with open(os.path.join(a.out, 'manifest.json'), 'w') as f:
         json.dump(manifest, f, indent=2)
