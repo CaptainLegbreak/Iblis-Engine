@@ -106,7 +106,9 @@ code that `ringoffire`'s DmgCalc1 uses (it reads as 0, so the ring does 100%), a
   armor.txt so they name his own art, and `resurrected_art.py --items` copies the inventory and drop art. The tool
   writes their `component` as 7 (the shield's) where D2R has 10: 1.14d draws an off-hand item as the shield
   component, and the classic art has the books there, so with D2R's value he held nothing; with 7 the book shows
-  in his off hand (checked standing, in six facings). Not done:
+  in his off hand (checked standing, in six facings). Dropped from the pack, a grimoire plays its own flip
+  animation and lies on the ground as a book. The violet rim on his weapons is in the classic art itself (the
+  levitation glow, on every right-hand weapon sprite), not a palette fault. Not done:
   the other new items (misc.txt, uniques, sets), spell effects, the hand glow.
 - **Casting**: Miasma Bolt works from the tables alone: like Fire Bolt it only names a missile, whose functions
   1.14d has. Checked in town with a test mod that sets `InTown` on the skill and `Town` on its missiles (a town
