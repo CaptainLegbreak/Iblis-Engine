@@ -9,7 +9,8 @@ Nothing from either is committed: the mod it writes holds Blizzard's rows and st
 
 It writes a mod with a manifest (the class), and for each table below a patch table (docs/MODDING.md) with the rows
 D2R has and 1.14d lacks, in D2R's order, so the rows the game numbers (skills, states, missiles, monsters) get D2R's
-numbers. Only columns the 1.14d table has are written. A row D2R renamed in place (Sword Mastery to Blade Mastery)
+numbers. Only columns the 1.14d table has are written, with the ids the
+game reads and D2R keeps as comment columns (skills' Id, monstats' hcIdx). A row D2R renamed in place (Sword Mastery to Blade Mastery)
 is not a new row: it keeps its 1.14d name, and the new rows' references to it are written with that name. The one
 table whose renames are applied is itemstatcost, where D2R turned unused stats into real ones.
 
@@ -98,12 +99,23 @@ def main():
     for table, (bh, dh, bk, dk, added, inplace) in plans.items():
         dlow = [c.lower() for c in dh]
         # the columns both tables have, key first, spelled as 1.14d spells them; comment columns (*name) left out
-        cols = [(bh[bk], dk)] + [(c, dlow.index(c.lower())) for i, c in enumerate(bh)
-                                 if i != bk and c.lower() in dlow and c and not c.startswith('*')]
-        def line(first, r):
+        cols = [(bh[bk], dk)]
+        for i, c in enumerate(bh):
+            if i == bk or not c or c.startswith('*'):
+                continue
+            if c.lower() in dlow:
+                cols.append((c, dlow.index(c.lower())))
+            elif '*' + c.lower() in dlow:   # a column the game reads that D2R keeps as a comment: Id, hcIdx, eol
+                cols.append((c, dlow.index('*' + c.lower())))
+            elif c.lower() == 'idx':        # the row's number, which D2R dropped (pettype)
+                cols.append((c, -1))
+            elif c.lower() == 'eol':
+                cols.append((c, -2))
+        base_rows = len(load(a.base, table)[1])
+        def line(first, r, number=''):
             out = [first]
             for name, i in cols[1:]:
-                out.append(fix(r[i]) if i < len(r) else '')
+                out.append(str(number) if i == -1 else '0' if i == -2 else fix(r[i]) if i < len(r) else '')
             return '\t'.join(out)
         if added:
             rows = []
@@ -112,7 +124,7 @@ def main():
                 if table == 'plrtype' and key.lower() == 'warlock':
                     r = list(r)
                     r[column(dh, 'Token')] = a.token
-                rows.append(line(key, r))
+                rows.append(line(key, r, base_rows + len(rows)))
             with open(os.path.join(a.out, 'patches', 'base', table + '.patch.txt'), 'w', encoding='latin-1', newline='') as f:
                 f.write('\t'.join(c for c, _ in cols) + '\r\n' + '\r\n'.join(rows) + '\r\n')
         if inplace:
