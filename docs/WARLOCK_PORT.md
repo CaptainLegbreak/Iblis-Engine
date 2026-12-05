@@ -64,13 +64,24 @@ effects are unchecked).
 | Cleave | client do 103, client start 59, server do 164, server start 68 | none |
 | Mirrored Blades | client do 104, client start 57, server do 166, server start 68 | none |
 | Sigil Lethargy | client do 101, server do 157 | none |
-| Ring of Fire | client do 99, server do 154 | `ringoffire` damage 17 |
+| Ring of Fire | **ported** (engine/patches/0006): client do 99, server do 154 | **ported**: `ringoffire` damage 17 |
 | Miasma Bolt | none | `miasmaboltcloud` do 41 |
 | Sigil Rancor | client do 101, server do 157 | none |
 | Flame Wave | client do 100, server do 156 | `flamewave` do 38, `flamewaveunveiling` do 42 |
 | Miasma Chains | server do 167 | `miasmachains` do 45, `miasmachainscloud` do 41, `miasmachainscloudmaker` do 43, `miasmachainsmaker` do 43 |
 | Sigil Death | client do 101, server do 157 | none |
 | Abyss | none | `abysscenter` do 39, `abyssexplode` do 39 |
+
+### How a D2R skill function is ported
+
+The engine's lists have room past 1.14d's numbers (192 server do, 130 client do, 31 missile damage functions), so a
+D2R function takes its own number: `SKILLS_RegisterSrvDoFunction`, `SKILLS_RegisterCltDoFunction`, or the damage
+list directly. The code is written against the engine's source from the matched D2R function, next to the 1.14d
+function it grew from. Ring of Fire (0006) is the model: server do 154 is Nova's ring with a missile count (the
+skill's calc2, rounded up to a power of two, 1 to 64) and calc3 added to the velocity (D2R 0x140523DB0 and
+0x140435AE0); client do 99 is its client side, written to mirror it (D2R's own is not matched yet); missile damage
+17 takes the row's DmgCalc1 as a percentage of the damage (D2R 0x1404549F0). Not yet: the `fnum` missile calc
+code that `ringoffire`'s DmgCalc1 uses (it reads as 0, so the ring does 100%), and D2R's cast id on the missiles.
 
 ## What the tables still point at that the engine lacks
 
