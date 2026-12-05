@@ -1,0 +1,13 @@
+{
+  "id": "test-place",
+  "name": "Test place outside the acts",
+  "version": "0.1.0",
+  "places": [
+    {
+      "level": "Iblis Test Town",
+      "from": "Act 1 - Town",
+      "way": "portal",
+      "town": true
+    }
+  ]
+}

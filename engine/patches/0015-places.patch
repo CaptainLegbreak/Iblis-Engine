@@ -1,0 +1,139 @@
+diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-05 15:36:56.688169580 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-05 15:23:23.048133210 -0800
+@@ -5728,7 +5728,7 @@
+     }
+ 
+     D2LevelsTxt* pLevelsTxt = DATATBLS_GetLevelsTxtRecord(nLevelId);
+-    if (nLevelId >= 109)
++    if (nLevelId >= 109 && nLevelId <= 136)   // Iblis Engine: a level a mod adds (137 and up) by its act's folder
+     {
+         strcpy(szAct, "EXPANSION");
+     }
+@@ -5751,7 +5751,8 @@
+     {
+         gpLoadingCell = ARCHIVE_LoadClientCellFile(szPath, 0);
+     }
+-    D2Win_10134_DrawCellFile(gpLoadingCell, gnScreenWidth / 2, gnScreenHeight / 2 - 140, 1, 5, 1);
++    if (gpLoadingCell)   // Iblis Engine: a mod's level without its own title picture shows none
++        D2Win_10134_DrawCellFile(gpLoadingCell, gnScreenWidth / 2, gnScreenHeight / 2 - 140, 1, 5, 1);
+ }
+ 
+ // 0x00456550
+diff -ruN a/Source/D2Common/DRLG/Drlg.cpp b/Source/D2Common/DRLG/Drlg.cpp
+--- a/Source/D2Common/DRLG/Drlg.cpp	2026-12-05 15:36:56.668665264 -0800
++++ b/Source/D2Common/DRLG/Drlg.cpp	2026-12-05 14:29:39.781312169 -0800
+@@ -1048,9 +1048,19 @@
+     return 0;
+ }
+ 
++// Iblis Engine: levels a mod adds after 1.14d's last (136) belong to the act their levels.txt row names; 1.14d's own
++// are placed by these ranges, the last of which is open-ended (docs/MODDING.md, "Places").
++extern "C" int IBLIS_ModLevelIsTown(int nLevelId);
++static __forceinline D2LevelsTxt* DRLG_ModLevelRecord(int nLevelId)
++{
++    return nLevelId > LEVEL_PANDEMONIUMFINALE && nLevelId < sgptDataTables->nLevelsTxtRecordCount ? &sgptDataTables->pLevelsTxt[nLevelId] : 0;
++}
++
+ // 0x006426A0
+ int __fastcall DRLG_IsTownLevel(int nLevelId)
+ {
++    if (DRLG_ModLevelRecord(nLevelId))
++        return IBLIS_ModLevelIsTown(nLevelId);
+     switch (nLevelId)
+     {
+     case LEVEL_ROGUEENCAMPMENT:
+@@ -1132,6 +1142,8 @@
+ // 0x006427F0
+ unsigned char __stdcall DRLG_GetActNoFromLevelId(int nLevelId)
+ {
++    if (D2LevelsTxt* pModLevel = DRLG_ModLevelRecord(nLevelId))
++        return pModLevel->nAct < 5 ? pModLevel->nAct : 0;
+     for (int nAct = 1; nAct <= 5; ++nAct)
+     {
+         if (nLevelId < gnFirstLevelIdByAct[nAct])
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-05 15:36:56.629289822 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-05 15:19:07.628997867 -0800
+@@ -835,6 +835,57 @@
+     return 0;
+ }
+ 
++// Iblis Engine: the ways in to the places a mod adds outside the act chains (manifest "places", docs/MODDING.md):
++// a player in the level a way stands in opens it when it isn't (looked for once a second), a red portal beside him, with its partner in
++// the place leading back; it stays for the game.
++extern "C" int IBLIS_ModWayIn(int nLevelId, int nIndex);
++extern "C" void IBLIS_ModLogLine(const char* szLine);
++extern "C" __declspec(dllimport) int __cdecl wsprintfA(char*, const char*, ...);
++static void CLIENTS_OpenModWaysIn(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nLevelId)
++{
++    if (!IBLIS_ModWayIn(nLevelId, 0))
++        return;
++    for (int nIndex = 0;; ++nIndex)
++    {
++        const int nPlace = IBLIS_ModWayIn(nLevelId, nIndex);
++        if (nPlace <= 0)
++            return;
++        // the ways this process opened: per game (its address and id), level and place, the portal's id
++        static struct { D2GameStrc* pGame; int nGameId, nLevelId, nPlace, nPortalId; } aOpened[64];
++        static int nNextOpened;
++        int bOpen = 0;
++        for (int i = 0; i < 64 && !bOpen; ++i)
++        {
++            if (aOpened[i].pGame == pGame && aOpened[i].nGameId == pGame->nGameId && aOpened[i].nLevelId == nLevelId && aOpened[i].nPlace == nPlace)
++            {
++                D2UnitStrc* pObject = SUNIT_GetServerUnit(pGame, UNIT_OBJECT, aOpened[i].nPortalId);
++                bOpen = pObject && pObject->dwClassId == 60 && pObject->pObjectData && pObject->pObjectData->InteractType == nPlace;
++            }
++        }
++        D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pPlayer);
++        if (bOpen || !pRoom)
++            continue;
++        char szLine[160];
++        D2UnitStrc* pPortal = 0;
++        if (DRLG_GetActNoFromLevelId(nPlace) != DRLG_GetActNoFromLevelId(nLevelId))
++            wsprintfA(szLine, "place %d: its act is not level %d's, so no way in opens there", nPlace, nLevelId);
++        else if (!D2GAME_CreatePortalObject(pGame, 0, pRoom, CLIENTS_GetUnitX(pPlayer) + 4 + 3 * nIndex, CLIENTS_GetUnitY(pPlayer) + 4, nPlace, &pPortal, 60 /* the permanent portal */, 0) || !pPortal)
++            wsprintfA(szLine, "place %d: the way in from level %d did not open", nPlace, nLevelId);
++        else
++        {
++            pPortal->pObjectData->InteractType = nPlace;   // the permanent portal's own init points a town's at the cow level
++            aOpened[nNextOpened].pGame = pGame;
++            aOpened[nNextOpened].nGameId = pGame->nGameId;
++            aOpened[nNextOpened].nLevelId = nLevelId;
++            aOpened[nNextOpened].nPlace = nPlace;
++            aOpened[nNextOpened].nPortalId = pPortal->dwUnitId;
++            nNextOpened = (nNextOpened + 1) % 64;
++            wsprintfA(szLine, "place %d: way in opened in level %d at %d,%d (player at %d,%d)", nPlace, nLevelId, CLIENTS_GetUnitX(pPortal), CLIENTS_GetUnitY(pPortal), CLIENTS_GetUnitX(pPlayer), CLIENTS_GetUnitY(pPlayer));
++        }
++        IBLIS_ModLogLine(szLine);
++    }
++}
++
+ // 0x005380D0
+ void __fastcall CLIENTS_SynchronizePlayer(D2GameStrc* pGame, D2ClientStrc* pClient)
+ {
+@@ -849,6 +900,9 @@
+         return;
+     }
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pPlayer);
++    // before the rooms' new units go out to the client below
++    if (pRoom && pClient->dwClientState == 4 && pClient->nPlayerSyncCount % 25 == 1)   // in the game, once a second
++        CLIENTS_OpenModWaysIn(pGame, pPlayer, DUNGEON_GetLevelIdFromRoom(pRoom));
+     LEVEL_RemoveUnitsExceptClientPlayer(pClientRoom, pClient);
+     LEVEL_UpdateUnitsInAdjacentRooms(pGame, pClientRoom, pClient);
+     STATLIST_ReportModifiedStats(pPlayer, pPlayer, D2GAME_UpdateAttribute);
+diff -ruN a/Source/D2Game/OBJECTS/Objects.cpp b/Source/D2Game/OBJECTS/Objects.cpp
+--- a/Source/D2Game/OBJECTS/Objects.cpp	2026-12-05 15:36:56.547049507 -0800
++++ b/Source/D2Game/OBJECTS/Objects.cpp	2026-12-05 14:56:49.030507396 -0800
+@@ -986,6 +986,10 @@
+         EVENT_SetEvent(pOp->pGame, pOp->pObject, 1, (pOp->pObjectTxt->dwFrameCnt[1] >> 8) + pOp->pGame->dwGameFrame + 1, 0, 0);
+     }
+ 
++    // Iblis Engine: a way to or from a place a mod adds (docs/MODDING.md, "Places") keeps the level it was opened to.
++    if (nLevelId > LEVEL_PANDEMONIUMFINALE || pOp->pObject->pObjectData->InteractType > LEVEL_PANDEMONIUMFINALE)
++        return;
++
+     const int nTombLevelId = DUNGEON_GetHoradricStaffTombLevelId(pOp->pGame->pAct[1]);
+     switch (nLevelId)
+     {
