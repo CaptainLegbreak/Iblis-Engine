@@ -1,4 +1,4 @@
-# Native high resolutions (engine/patches/0001)
+# Native high resolutions (x64/patches/0054)
 
     Game.exe -w -res 1920x1080
     Game.exe -w -res 2560x1440

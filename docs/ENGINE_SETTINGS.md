@@ -21,9 +21,9 @@ How the file is read:
 `engine/platform/Settings.cpp` reads the file once. Two functions expose the result:
 
 - `IBLIS_CommandLine()`: the command line with the file's flags. The engine's parsers use it (SdlVideo.cpp, and
-  D2Gfx's `-res`/`-hud` in engine/patches/0001).
+  D2Gfx's `-res`/`-hud` in x64/patches/0054).
 - `IBLIS_CommandLineArgs()`: WinMain's argument line with the file's flags, for the game's own flags (Main.cpp,
-  engine/patches/0001).
+  x64/patches/0054).
 
 ## The Resolution option
 
@@ -41,5 +41,5 @@ the right arrow steps forward; the left arrow steps back.
 
 With `-nosdl` and no `-res` the entry is 1.14d's 640x480/800x600 toggle, and nothing is saved besides 1.14d's own value.
 
-Code: D2Gfx's `IBLIS_GetResolutionChoices`/`IBLIS_SetHighResolution` (engine/patches/0001, Window.cpp) and the
+Code: D2Gfx's `IBLIS_GetResolutionChoices`/`IBLIS_SetHighResolution` (x64/patches/0054, Window.cpp) and the
 entry's callbacks and value drawing in D2Client's Unknown_0047CC90.cpp.

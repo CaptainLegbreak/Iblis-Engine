@@ -1,0 +1,192 @@
+diff -ruN a/Source/D2Common/DATATBLS/DataTbls.cpp b/Source/D2Common/DATATBLS/DataTbls.cpp
+--- a/Source/D2Common/DATATBLS/DataTbls.cpp	2026-12-05 13:10:02.139453121 -0800
++++ b/Source/D2Common/DATATBLS/DataTbls.cpp	2026-12-05 13:10:02.179523552 -0800
+@@ -20,6 +20,8 @@
+ #include "D2DataTbls.h"
+ #include "D2ExperienceTxt.h"
+ #include "D2HellApi.h"
++#include "IblisPlatform.h"   // Iblis Engine: patch tables (docs/MODDING.md)
++#include "FogApi.h"         // Iblis Engine: FOG_Alloc and FOG_Free for a patched table's text
+ 
+ struct D2PoolSystemStrc;
+ struct D2SkillListStrc;
+@@ -146,6 +148,9 @@
+ 
+ // Set while the tables are compiled from .txt; it follows the struct and is not a member of it.
+ int gbCompileTxt; // 0x0096C8B4
++// Iblis Engine: every table from its .txt (with the mods' patch tables merged in), as Blizzard's own text path
++// (DATATBLS_LoadFromBin 0) reads them: set by DataTablesInitAll when IBLIS_ModTxtTables asks for it.
++int gbIblisTxtTables;
+ 
+ void __fastcall DATATBLS_LoadItemTypesTxt(void* hArchive); // 0x00638D80
+ 
+@@ -983,7 +988,9 @@
+         nRecordSize = pImage->nImageSize;
+ #endif
+ 
+-    if (gbCompileTxt)
++    // Iblis Engine: text tables (IBLIS_ModTxtTables) parse each table once, in the branch below, instead of compiling
++    // and writing a .bin.
++    if (gbCompileTxt && !gbIblisTxtTables)
+     {
+         if (!_stricmp(szName, "leveldefs"))
+         {
+@@ -1018,6 +1025,19 @@
+             pData = DATATBLS_ReadExcelFile(hArchive, "levels", ".txt", &nDataSize, ".\\DATATBLS\\DataTbls.cpp", 2274);
+         else
+             pData = DATATBLS_ReadExcelFile(hArchive, szName, ".txt", &nDataSize, ".\\DATATBLS\\DataTbls.cpp", 2276);
++
++        // Iblis Engine: the profile's mods' patch tables merged into the table's text (docs/MODDING.md).
++        int nMerged = 0;
++        void* pMerged = gbIblisTxtTables && pData ? IBLIS_ModMergeTable(!_stricmp(szName, "leveldefs") ? "levels" : szName, pData, nDataSize, &nMerged) : 0;
++        if (pMerged)
++        {
++            FOG_Free(pData, ".\\DATATBLS\\DataTbls.cpp", __LINE__, 0);
++            pData = FOG_Alloc(nMerged + 800, ".\\DATATBLS\\DataTbls.cpp", __LINE__, 0);
++            memcpy(pData, pMerged, nMerged);
++            memset((char*)pData + nMerged, 0, 800);
++            nDataSize = nMerged;
++            IBLIS_ModFree(pMerged);
++        }
+     }
+     D2_ASSERT(pData, 2279);
+ 
+@@ -1421,6 +1441,10 @@
+ {
+     int nSize;
+     char szFilePath[0x104];
++    // Iblis Engine: text tables keep the code the parse just compiled from the .txt (the MPQ's .bin is the
++    // vanilla tables' code).
++    if (gbIblisTxtTables)
++        return;
+     if (gbCompileTxt && *ppFileHandle)
+     {
+         wsprintfA(szFilePath, "%s\\%s.bin", gszExcelDirectory, szFile);
+@@ -2258,6 +2282,13 @@
+ // 0x00619300
+ void __stdcall DataTablesInitAll(void* hArchive, int bLoadFiles, int extra)
+ {
++    // Iblis Engine: a profile with patch tables (or -txttables) loads every table from its .txt (docs/MODDING.md).
++    if (IBLIS_ModTxtTables())
++    {
++        gbIblisTxtTables = 1;
++        gbCompileTxt = 1;
++        DATATBLS_LoadFromBin = 0;
++    }
+     DATATBLS_LoadSomeTxts(hArchive);
+     DATATBLS_LoadItemTypesTxt(hArchive);
+     DATATBLS_LoadMonTypeTxt(hArchive);
+diff -ruN a/Source/D2Game/PLAYER/PlrSave.cpp b/Source/D2Game/PLAYER/PlrSave.cpp
+--- a/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-05 13:10:02.142300910 -0800
++++ b/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-05 13:10:02.179839299 -0800
+@@ -40,6 +40,7 @@
+ #include "D2CommonApi.h"
+ #include "FogApi.h"
+ #include "D2ClientApi.h"
++#include "IblisPlatform.h"   // Iblis Engine: characters record their mods (docs/MODDING.md)
+ 
+ 
+ #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
+@@ -1383,6 +1384,7 @@
+     {
+         fwrite(pData, nSize, 1, pFile);
+         fclose(pFile);
++        IBLIS_ModRecordCharacter(szFile);   // Iblis Engine: the mods it was saved with
+     }
+     else
+     {
+@@ -2549,6 +2551,10 @@
+     FOG_GetSavePath(szPath, sizeof(szPath));
+     sprintf(szFileName, "%s%s.d2s", szPath, szName);
+ 
++    // Iblis Engine: told when the mods differ from the ones it was last saved with; Cancel doesn't load it.
++    if (!IBLIS_ModCheckCharacter(szFileName))
++        return SYSERROR_UNK_14;
++
+     _iobuf* pSaveFile = fopen(szFileName, "rb");
+     if (pSaveFile)
+     {
+diff -ruN a/Source/Fog/Src/ErrorManager.cpp b/Source/Fog/Src/ErrorManager.cpp
+--- a/Source/Fog/Src/ErrorManager.cpp	2026-12-05 13:10:02.155569965 -0800
++++ b/Source/Fog/Src/ErrorManager.cpp	2026-12-05 13:10:02.180239337 -0800
+@@ -27,6 +27,7 @@
+ #include "FogApi.h"
+ #include "StormApi.h"
+ #include "StormApi2.h"
++#include "IblisPlatform.h"   // Iblis Engine: saves per mod profile (docs/MODDING.md)
+ #include "D2ClientApi.h"
+ #include "CrashyReport.h"
+ 
+@@ -1594,6 +1595,18 @@
+     {
+         return 0;
+     }
++    // Iblis Engine: a mod profile's characters are kept in Profiles\<name>\ inside the save folder, apart from
++    // vanilla's and every other profile's (docs/MODDING.md). The registry keeps the base folder.
++    const char* szProfile = IBLIS_ModProfile();
++    if (szProfile && *szProfile)
++    {
++        const unsigned int nUsed = (unsigned int)strlen(szPath);
++        if (nUsed + 9 + strlen(szProfile) + 2 > (unsigned int)nSize)
++            return 0;
++        unsigned int nAt = nUsed + SStrCopy(szPath + nUsed, "Profiles\\", nSize - nUsed);
++        nAt += SStrCopy(szPath + nAt, szProfile, nSize - nAt);
++        SStrCopy(szPath + nAt, "\\", nSize - nAt);
++    }
+     return FOG_CreatePathHierarchy(szPath);
+ }
+ 
+diff -ruN a/Source/Include/IblisPlatform.h b/Source/Include/IblisPlatform.h
+--- a/Source/Include/IblisPlatform.h	2026-12-05 13:10:02.150576750 -0800
++++ b/Source/Include/IblisPlatform.h	2026-12-05 13:10:08.085959388 -0800
+@@ -14,3 +14,10 @@
+ extern "C" void IBLIS_FrameToScreen(int* pX, int* pY);                    // a game position to the screen: SDL's, or -3dfx's dgVoodoo2 scaling (D2Gfx Window.cpp)
+ extern "C" void IBLIS_SDL_FrameToWindow(int* pX, int* pY);                // a frame position to the window's client pixels
+ extern "C" void IBLIS_SDL_Close();
++extern "C" int IBLIS_ModFindFile(const char* szName, char* szOut, int nOutSize, void** phArchive);   // docs/MODDING.md: 1 a file on disk, 2 an .mpq mod's archive
++extern "C" void IBLIS_ModRecordCharacter(const char* szSavePath);   // after a .d2s is written: <name>.mods
++extern "C" int IBLIS_ModCheckCharacter(const char* szSavePath);     // before one is read: 0 if the player cancels
++extern "C" const char* IBLIS_ModProfile();
++extern "C" int IBLIS_ModTxtTables();   // E3: load every table from its .txt (a profile's patch tables, or -txttables)
++extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int nBaseSize, int* pnSize);
++extern "C" void IBLIS_ModFree(void* p);                                          // -profile's name, or ""
+diff -ruN a/Source/Storm/SOURCE/SFILE.CPP b/Source/Storm/SOURCE/SFILE.CPP
+--- a/Source/Storm/SOURCE/SFILE.CPP	2026-12-05 13:10:02.141130751 -0800
++++ b/Source/Storm/SOURCE/SFILE.CPP	2026-12-05 13:10:02.180576962 -0800
+@@ -14,6 +14,7 @@
+ #include "D2Win32SystemInfo.h"
+ #include "StormApi.h"
+ #include "CCritSect.h"
++#include "IblisPlatform.h"   // Iblis Engine: mod folders (docs/MODDING.md)
+ 
+ struct D2FileStrc;
+ 
+@@ -2564,7 +2565,10 @@
+     VALIDATEEND;
+     gBasePathLock_00779068.Enter();
+     InitCryptTable();
+-    int nResult = GetFileBlockEntry(hArchive, szFileName, nFlags, 0, 0, 0);
++    char szModPath[0x104];   // Iblis Engine: a file in the profile's mods exists (docs/MODDING.md)
++    void* hModArchive = 0;
++    const int nMod = hArchive ? 0 : IBLIS_ModFindFile(szFileName, szModPath, sizeof(szModPath), &hModArchive);
++    int nResult = nMod == 1 ? 2 : nMod == 2 ? 1 : GetFileBlockEntry(hArchive, szFileName, nFlags, 0, 0, 0);
+     gBasePathLock_00779068.Leave();
+     return nResult;
+ }
+@@ -4102,7 +4106,15 @@
+     ARCHIVEREC* pArchive;
+     char szPath[0x104];
+     int nResult = 0;
+-    const int nFound = GetFileBlockEntry(hMpq, szFileName, dwFlags, &pArchive, &pBlock, szPath);
++    // Iblis Engine: a file in the profile's mods comes from there (docs/MODDING.md): a folder's or an unpacked .zip's
++    // file as a loose file, an .mpq mod's from that archive.
++    int nFound = 0;
++    void* hModArchive = 0;
++    const int nMod = hMpq ? 0 : IBLIS_ModFindFile(szFileName, szPath, sizeof(szPath), &hModArchive);
++    if (nMod == 1)
++        nFound = 2;
++    else
++        nFound = GetFileBlockEntry(nMod == 2 ? hModArchive : hMpq, szFileName, nMod == 2 ? (dwFlags & ~3u) : dwFlags, &pArchive, &pBlock, szPath);
+     if (nFound)
+     {
+         if (nFound == 2)
