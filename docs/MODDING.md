@@ -51,6 +51,8 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
     load at the first game.
   - These stop the game with a message naming the mod, its patch and the line: a key or column the table lacks, a
     key that more than one row has, a row number out of range, removing a row that isn't there.
+- **Classes, first step (a class a mod adds is playable):** as described under "Classes" below (engine/platform/Mods.cpp,
+  engine/patches/0002 and 0003). `tests/mods/test-class/` is a mod with one empty class, used to check it.
 - Not yet: pins; deleting a character in the game leaves its `.mods` behind.
 
 ## What other games taught
@@ -158,6 +160,36 @@ most often collide. Mods change them with **patch tables** rather than whole cop
   `-txttables` loads the tables this way without patches, for classic mods' whole tables. With every table read so,
   all 14 replay cases match stock 1.14d, the table dump included (`IBLIS_TXT_TABLES=1`, the same switch for the
   replay harness). Without a patch table or `-txttables`, the tables load from the `.bin` files as in 1.14d.
+
+## Classes
+
+A mod adds a player class with two things, in the same order when it adds several:
+
+- **A manifest entry**: `"classes": [ { "name": "Test Class", "base": "necromancer", "description": "…" } ]`. `name`
+  is what the game shows (create screen, character list, character screen, ears); `description` is the create
+  screen's line under it. `base` is one of the seven stock classes: the new class uses its figure and sounds on the
+  create screen, its preview in the character list, its skill tree panel, tab positions and skill icon file, its
+  inventory layout, its voice lines and sounds, and its row in the lists that have one entry per stock class
+  (attack speed, weapon frame bonuses, Anya's class reward, the Uber minions' choice of target, male or female
+  titles), until the class brings its own.
+- **Table rows**, as patch tables: a `charstats.txt` row (stats, start skills and items), a `playerclass.txt` row
+  (its code, for `skills.txt`'s `charclass` and the item tables) and a `plrtype.txt` row (its animation token; the
+  base's token reuses the base's art).
+
+Classes are numbered in load order after 1.14d's seven (the first is class 7). The game stops with a message when
+`charstats.txt`'s rows and the manifests' classes don't add up. The limits now: 32 classes in all, and figures on
+the create screen for the first eight a profile adds.
+
+- **In the game's code** the class count is `DATATBLS_GetPlayerClassCount()` (charstats.txt's rows; also the "no
+  class" value, as in D2R) and, in the menus, where the tables aren't loaded yet, `IBLIS_ModClassCount()`.
+  `IBLIS_ModClassBase(nClass)` gives the stock class to use where a list has seven entries.
+- **Saves** keep 1.14d's format: the class byte is the class id, and the skill section is padded to the header's
+  length for a class with fewer skills than the stock classes' 30. A stock class's save is byte for byte 1.14d's.
+- **Experience** has one column per stock class in `experience.txt`; a new class levels by the first (Amazon), as
+  1.14d does for a class id outside the seven. 1.14d's columns are all the same.
+- **Not yet:** the Battle.net and TCP/IP screens (their class lists and ladder buttons have seven entries), the
+  class's own art, icons, skill tree panel and create-screen figure, and class-only checks written against a stock
+  class id (an Assassin's claws, a Barbarian's two-handed swords), which a new class doesn't get from its base.
 
 ## Saves per profile
 

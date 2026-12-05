@@ -1,0 +1,730 @@
+diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
+--- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-05 01:32:39.649231988 -0800
++++ b/Source/D2Client/ENGINE/Gfx.cpp	2026-12-05 00:49:44.071843952 -0800
+@@ -179,7 +179,7 @@
+ 
+ 
+ 
+-extern D2MonGfxCacheStrc gaPlayerGfxCache[7]; // 0x007A7490
++extern D2MonGfxCacheStrc gaPlayerGfxCache[32]; // 0x007A7490
+ 
+ extern const unsigned int gdwBitMasks[]; // 0x006CE268
+ 
+@@ -1541,7 +1541,7 @@
+ 
+ 
+ 
+-D2MonGfxCacheStrc gaPlayerGfxCache[7]; // 0x007A7490
++D2MonGfxCacheStrc gaPlayerGfxCache[32]; // 0x007A7490
+ 
+ int gbPreloadForce; // 0x007A8920
+ 
+diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-05 01:32:39.650528976 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-05 00:51:15.255159601 -0800
+@@ -1417,6 +1417,8 @@
+ #include "D2Win32Types.h"
+ #include "D2Win32OsVersion.h"
+ #include "IblisPlatform.h"   // Iblis Engine: -sdl
++
++extern "C" int IBLIS_ModClassCount(); // Iblis Engine: 7 plus the classes the profile's mods add
+ typedef unsigned long (__stdcall* D2ThreadProc)(void*);
+ extern "C" __declspec(dllimport) int __stdcall GetVersionExA(D2OsVersionInfoStrc*); // 0x006CC1F8
+ 
+@@ -3300,6 +3302,10 @@
+     if (pConfig->bBarbarian) gnCharClass = 4;
+     if (pConfig->bDruid) gnCharClass = 5;
+     if (pConfig->bAssassin) gnCharClass = 6;
++    // Iblis Engine: a class a mod adds has no flag of its own; the menus leave its id in the record.
++    if (!pConfig->bAmazon && !pConfig->bPaladin && !pConfig->bSorceress && !pConfig->bNecromancer && !pConfig->bBarbarian && !pConfig->bDruid && !pConfig->bAssassin
++        && pConfig->nClass >= 7 && pConfig->nClass < IBLIS_ModClassCount())
++        gnCharClass = pConfig->nClass;
+ }
+ 
+ // 0x0044D730
+diff -ruN a/Source/D2Client/UI/automap.cpp b/Source/D2Client/UI/automap.cpp
+--- a/Source/D2Client/UI/automap.cpp	2026-12-05 01:32:39.653422735 -0800
++++ b/Source/D2Client/UI/automap.cpp	2026-12-05 00:50:19.510410054 -0800
+@@ -1491,7 +1491,7 @@
+     gtCharSaveHeader.dwSize = 0x14F;
+     gtCharSaveHeader.nUnk0x29 = 0x10;
+     gtCharSaveHeader.nUnk0x2A = 0x1E;
+-    if (nClass == 6 || nClass == 5)
++    if (nClass >= 5)
+         gtCharSaveHeader.dwFlags |= 0x20;
+     FOG_Encode14BitsToString(pStream, 0xE);
+     pStream += 2;
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-05 01:32:39.670055915 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-05 00:54:56.237243647 -0800
+@@ -39,6 +39,9 @@
+ extern "C" const char gszEmptyAssertText; // 0x006CC837
+ 
+ #include "IblisResolution.h"
++extern "C" const char* IBLIS_ModClassName(int nClass); // Iblis Engine: the name of a class a mod adds
++extern "C" int IBLIS_ModClassBase(int nClass); // Iblis Engine: the stock class a mod's class uses where a list has seven entries (docs/MODDING.md, "Classes")
++int __fastcall DATATBLS_GetPlayerClassCount(); // Iblis Engine: charstats.txt's class count (7 with stock tables); it is also the "no class" value
+ #include "D2ClientUi.h"
+ #include "D2Txt.h"
+ #include "D2Unicode.h"
+@@ -2495,6 +2498,12 @@
+ // 0x00484A70
+ static const Unicode* INV_GetClassNameText(unsigned int nClass)
+ {
++    if (nClass >= 7 && nClass < (unsigned int)DATATBLS_GetPlayerClassCount())
++    {
++        static Unicode wszName[32];
++        sub_00526F20(wszName, IBLIS_ModClassName(nClass), 31);
++        return wszName;
++    }
+     if (nClass < 7)
+     {
+         switch (nClass)
+@@ -3154,7 +3163,7 @@
+         D2UnitStrc* pUnit = CUNIT_GetPlayerUnit2();
+         const int bMissile = (ITEMSIsA(pItem, 0x23) || ITEMSIsA(pItem, 0x1B)) ? 1 : 0;
+         const int nClass = !pUnit ? -1 : pUnit->dwClassId;
+-        nSpeed = gaSpeedTable[nAttackSpeed - 10][gaClassSpeedOffsets[nClass][bMissile]];
++        nSpeed = gaSpeedTable[nAttackSpeed - 10][gaClassSpeedOffsets[IBLIS_ModClassBase(nClass)][bMissile]];
+     }
+     int nFound = -1;
+     for (int i = 0; i < 15; ++i)
+@@ -6831,7 +6840,7 @@
+ 
+ #include "D2LowQualityItemDataTbl.h"
+ 
+-int __fastcall DATATBLS_GetPlayerClassCount(); // Iblis Engine: charstats.txt's class count (7 with stock tables); it is also the "no class" value
++
+ 
+ struct D2RareAffixTxt
+ {
+diff -ruN a/Source/D2Client/UI/spellsel.cpp b/Source/D2Client/UI/spellsel.cpp
+--- a/Source/D2Client/UI/spellsel.cpp	2026-12-05 01:32:39.656300989 -0800
++++ b/Source/D2Client/UI/spellsel.cpp	2026-12-05 00:49:44.070513232 -0800
+@@ -24,6 +24,10 @@
+ #include "D2ClientDecls.h"
+ #include "D2LangDecls.h"
+ 
++int __fastcall DATATBLS_GetPlayerClassCount();
++
++extern "C" int IBLIS_ModClassBase(int nClass); // Iblis Engine: the stock class a mod's class uses where a list has seven entries (docs/MODDING.md, "Classes")
++
+ struct D2SkillStrc;
+ 
+ struct D2UnitStrc;
+@@ -134,10 +138,10 @@
+         gpSkillIconCel = 0;
+     }
+ 
+-    if (gaSkillIconCels[gnCharClass].pCelFile)
++    if (gaSkillIconCels[IBLIS_ModClassBase(gnCharClass)].pCelFile)
+     {
+-        ARCHIVE_FreeClientCellFile(gaSkillIconCels[gnCharClass].pCelFile);
+-        gaSkillIconCels[gnCharClass].pCelFile = 0;
++        ARCHIVE_FreeClientCellFile(gaSkillIconCels[IBLIS_ModClassBase(gnCharClass)].pCelFile);
++        gaSkillIconCels[IBLIS_ModClassBase(gnCharClass)].pCelFile = 0;
+     }
+ 
+     for (int i = 0; i < 7; ++i)
+@@ -157,11 +161,13 @@
+ {
+     if (!pSkillsTxt)
+     {
+-        return gaSkillIconCels[gnCharClass].pCelFile;
++        return gaSkillIconCels[IBLIS_ModClassBase(gnCharClass)].pCelFile;
+     }
+ 
+     int nClass = pSkillsTxt->nSkillId;
+     nClass = SKILLS_GetClassIdFromSkillId(nClass);
++    if (nClass > 6)
++        nClass = IBLIS_ModClassBase(nClass);
+     if (nClass >= 0 && nClass <= 6)
+     {
+         if (!gaSkillIconCels[nClass].pCelFile)
+@@ -817,7 +823,7 @@
+ void __cdecl SPELLSEL_InitSkillIcons()
+ {
+     gpSkillIconCel = GAME_LoadUiCelFile("Spells\\Skillicon");
+-    gaSkillIconCels[gnCharClass].pCelFile = GAME_LoadUiCelFile(gaSkillIconCels[gnCharClass].szPath);
++    gaSkillIconCels[IBLIS_ModClassBase(gnCharClass)].pCelFile = GAME_LoadUiCelFile(gaSkillIconCels[IBLIS_ModClassBase(gnCharClass)].szPath);
+ 
+     int i;
+     for (i = 0; i < 16; ++i)
+@@ -1010,6 +1016,7 @@
+ void __fastcall SPELLSEL_DrawSkillSlot(D2SkillsTxt* skills,int owner,int charges,int state,int x,int y,int left) {
+  void* cell;
+  unsigned int classId=SKILLS_GetClassIdFromSkillId(skills->nSkillId);
++ if(classId>6&&classId<(unsigned int)DATATBLS_GetPlayerClassCount())classId=IBLIS_ModClassBase(classId);
+  if(classId<=6) {
+   if(!gaSkillIconCels[classId].pCelFile)gaSkillIconCels[classId].pCelFile=GAME_LoadUiCelFile(gaSkillIconCels[classId].szPath);
+   cell=gaSkillIconCels[classId].pCelFile;
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-05 01:32:39.656687203 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-05 00:49:44.071502132 -0800
+@@ -503,6 +503,8 @@
+ #include "D2WaypointLayout.h"
+ #include "D2GameApi.h"
+ #include "D2SquelchList.h"
++
++extern "C" int IBLIS_ModClassBase(int nClass); // Iblis Engine: the stock class a mod's class uses where a list has seven entries (docs/MODDING.md, "Classes")
+ extern D2WaypointLayoutStrc gaLayouts[9]; // 0x007224E8
+ 
+ 
+@@ -2924,7 +2926,7 @@
+     if (nUnitType == 0)
+     {
+         const int nClassId = !pUnit ? -1 : pUnit->dwClassId;
+-        D2StringSoundStrc* pTable = gapClassStringSounds[nClassId];
++        D2StringSoundStrc* pTable = gapClassStringSounds[IBLIS_ModClassBase(nClassId)];
+         for (unsigned int i = 0; i < 0x4A; ++i)
+         {
+             if (pTable[i].wStringId == nStringId)
+diff -ruN a/Source/D2Client/UNIT/UnitSnd.cpp b/Source/D2Client/UNIT/UnitSnd.cpp
+--- a/Source/D2Client/UNIT/UnitSnd.cpp	2026-12-05 01:32:39.576786206 -0800
++++ b/Source/D2Client/UNIT/UnitSnd.cpp	2026-12-05 00:49:44.069759960 -0800
+@@ -48,6 +48,8 @@
+ #include "FogApi.h"
+ #include "D2CommonApi.h"
+ 
++extern "C" int IBLIS_ModClassBase(int nClass); // Iblis Engine: the stock class a mod's class uses where a list has seven entries (docs/MODDING.md, "Classes")
++
+ #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt(&gszEmptyAssertText, FOG_GetReturnAddress(), line); exit(-1); }
+ 
+ #define UNIT_INVALID 6
+@@ -302,6 +304,7 @@
+ // 0x004CA3E0
+ static D2UnitSndPlayerStrc* UNITSND_GetPlayerSoundRecord(unsigned int nClass)
+ {
++    nClass = IBLIS_ModClassBase(nClass);
+     D2_ASSERT(nClass < 7, 0xB22);
+     return gapUnitSndPlayers[nClass];
+ }
+diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA9C0.cpp
+--- a/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-05 01:32:39.660732075 -0800
++++ b/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-05 00:49:44.068938173 -0800
+@@ -20,6 +20,8 @@
+ #include "D2WinApi2.h"
+ #include "D2ClientDecls.h"
+ #include "D2ClientApi.h"
++
++extern "C" int IBLIS_ModClassBase(int nClass); // Iblis Engine: the stock class a mod's class uses where a list has seven entries (docs/MODDING.md, "Classes")
+ struct D2SkillStrc;
+ 
+ #ifndef D2_SIZE_T
+@@ -100,18 +102,18 @@
+ // 0x004AA920
+ void __cdecl SKILLTREE_LoadPanelCel()
+ {
+-    char* szPath = gaPanelCels[gnCharClass].szPath;
++    char* szPath = gaPanelCels[IBLIS_ModClassBase(gnCharClass)].szPath;
+     D2_ASSERT(szPath, 136);
+-    gaPanelCels[gnCharClass].pCelFile = GAME_LoadUiCelFile(szPath);
++    gaPanelCels[IBLIS_ModClassBase(gnCharClass)].pCelFile = GAME_LoadUiCelFile(szPath);
+ }
+ 
+ // 0x004AA980
+ void __cdecl SKILLTREE_FreePanelCel()
+ {
+-    if (gaPanelCels[gnCharClass].pCelFile)
++    if (gaPanelCels[IBLIS_ModClassBase(gnCharClass)].pCelFile)
+     {
+-        ARCHIVE_FreeClientCellFile(gaPanelCels[gnCharClass].pCelFile);
+-        gaPanelCels[gnCharClass].pCelFile = 0;
++        ARCHIVE_FreeClientCellFile(gaPanelCels[IBLIS_ModClassBase(gnCharClass)].pCelFile);
++        gaPanelCels[IBLIS_ModClassBase(gnCharClass)].pCelFile = 0;
+     }
+ }
+ 
+@@ -351,7 +353,7 @@
+ // 0x004AB530
+ void __cdecl SKILLTREE_DrawTabCel()
+ {
+-    int nX = gaSkillTabX[gnCharClass][gnSkillPage];
++    int nX = gaSkillTabX[IBLIS_ModClassBase(gnCharClass)][gnSkillPage];
+     if (nX == -149)
+     {
+         gnTabSelection = 1;
+@@ -992,7 +994,7 @@
+     D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
+     D2Win_10127_SetFont(1);
+     gbSkillPanelDrawn = 1;
+-    SKILLTREE_DrawPagedPanel(gaPanelCels[gnCharClass].pCelFile, gnSkillPage);
++    SKILLTREE_DrawPagedPanel(gaPanelCels[IBLIS_ModClassBase(gnCharClass)].pCelFile, gnSkillPage);
+     SKILLTREE_DrawTexts();
+     if (STATLIST_GetUnitBaseStat(pPlayer, STAT_SKILLPTS, 0) > 0)
+     {
+diff -ruN a/Source/D2Common/DATATBLS/DataTbls.cpp b/Source/D2Common/DATATBLS/DataTbls.cpp
+--- a/Source/D2Common/DATATBLS/DataTbls.cpp	2026-12-05 01:32:39.671562980 -0800
++++ b/Source/D2Common/DATATBLS/DataTbls.cpp	2026-12-05 01:28:22.183592400 -0800
+@@ -1092,6 +1092,9 @@
+ }
+ 
+ // 0x00612600
++extern "C" const char* IBLIS_ModClassName(int nClass); // Iblis Engine: the name of a class a mod adds
++extern "C" void IBLIS_ModCheckClassCount(int nRows);
++
+ void __fastcall DATATBLS_InitUnicodeClassNamesInCharStatsTxt(void* pTable, int nRecordCount, int nRecordSize, int nNameOffset, int nUnicodeNameOffset, int nNameLength)
+ {
+     Unicode wszClass[512];
+@@ -1116,7 +1119,13 @@
+         memset(pRecord + nUnicodeNameOffset, 0, nNameLength);
+ 
+         const Unicode* pString = D2LANG_GetStringByReferenceString(pRecord + nNameOffset);
+-        if (!pString)
++        if (IBLIS_ModClassName(i)[0])
++        {
++            // Iblis Engine: a class a mod adds is shown by its manifest name.
++            UNICODE_ToUnicode(wszName, IBLIS_ModClassName(i), nNameLength - 1);
++            Unicode::strncpy((Unicode*)(pRecord + nUnicodeNameOffset), wszName, nNameLength);
++        }
++        else if (!pString)
+         {
+             Unicode::strcpy(wszClass, wszOpen);
+             UNICODE_ToUnicode(wszName, pRecord + nNameOffset, nNameLength - 1);
+@@ -1402,6 +1411,7 @@
+     };
+ 
+     sgtDataTables.pCharStatsTxt = (D2CharStatsTxt*)DATATBLS_CompileTxt(hArchive, "charstats", pTbl, &sgtDataTables.nCharStatsTxtRecordCount, 196);
++    IBLIS_ModCheckClassCount(sgtDataTables.nCharStatsTxtRecordCount);   // Iblis Engine: the manifests' classes and the table's agree
+     DATATBLS_InitUnicodeClassNamesInCharStatsTxt(sgtDataTables.pCharStatsTxt, sgtDataTables.nCharStatsTxtRecordCount, 196, 32, 0, 16);
+ }
+ 
+@@ -1462,14 +1472,14 @@
+ }
+ 
+ // 0x00613F80
+-// Iblis Engine: the number of player classes. skills.txt loads before charstats.txt, so the class skill lists are
+-// sized by the highest class skills.txt names; everything else asks DATATBLS_GetPlayerClassCount.
+-int gnSkillClassCount = 7;
++// Iblis Engine: the number of player classes is charstats.txt's row count, 7 with 1.14d's tables and at most
++// IBLIS_MAX_PLAYER_CLASSES. skills.txt loads before charstats.txt, so the class skill lists have room for the most.
++enum { IBLIS_MAX_PLAYER_CLASSES = 32 };
+ 
+ int __fastcall DATATBLS_GetPlayerClassCount()
+ {
+-    const int nClasses = sgtDataTables.nCharStatsTxtRecordCount > gnSkillClassCount ? sgtDataTables.nCharStatsTxtRecordCount : gnSkillClassCount;
+-    return nClasses > 7 ? nClasses : 7;
++    const int nClasses = sgtDataTables.nCharStatsTxtRecordCount;
++    return nClasses < 7 ? 7 : (nClasses > IBLIS_MAX_PLAYER_CLASSES ? IBLIS_MAX_PLAYER_CLASSES : nClasses);
+ }
+ 
+ void __stdcall DATATBLS_LoadSkills_SkillDescTxt(void* hArchive)
+@@ -1891,16 +1901,8 @@
+     DATATBLS_GetBinFileHandle(hArchive, "skillscode", &sgtDataTables.pSkillsCode, &sgtDataTables.nSkillsCodeSize, &sgtDataTables.nSkillsCodeSizeEx);
+     DATATBLS_GetBinFileHandle(hArchive, "skilldesccode", &sgtDataTables.pSkillDescCode, &sgtDataTables.nSkillDescCodeSize, &sgtDataTables.nSkillDescCodeSizeEx);
+ 
+-    gnSkillClassCount = 7;
+-    for (int nSkill = 0; nSkill < sgtDataTables.nSkillsTxtRecordCount; ++nSkill)
+-    {
+-        if (sgtDataTables.pSkillsTxt[nSkill].nCharClass >= gnSkillClassCount)
+-        {
+-            gnSkillClassCount = sgtDataTables.pSkillsTxt[nSkill].nCharClass + 1;
+-        }
+-    }
+-    sgtDataTables.nClassSkillCount = (int*)FOG_AllocPool(0, gnSkillClassCount * sizeof(int), ".\\DATATBLS\\DataTbls.cpp", 1366, 0);
+-    for (int nClass = 0; nClass < gnSkillClassCount; ++nClass)
++    sgtDataTables.nClassSkillCount = (int*)FOG_AllocPool(0, IBLIS_MAX_PLAYER_CLASSES * sizeof(int), ".\\DATATBLS\\DataTbls.cpp", 1366, 0);
++    for (int nClass = 0; nClass < IBLIS_MAX_PLAYER_CLASSES; ++nClass)
+     {
+         sgtDataTables.nClassSkillCount[nClass] = 0;
+     }
+@@ -1909,7 +1911,7 @@
+     for (nSkillId = 0; nSkillId < sgtDataTables.nSkillsTxtRecordCount; ++nSkillId)
+     {
+         pSkillsTxtRecord = &sgtDataTables.pSkillsTxt[nSkillId];
+-        if (pSkillsTxtRecord->nCharClass >= 0 && pSkillsTxtRecord->nCharClass < gnSkillClassCount)
++        if (pSkillsTxtRecord->nCharClass >= 0 && pSkillsTxtRecord->nCharClass < IBLIS_MAX_PLAYER_CLASSES)
+         {
+             ++sgtDataTables.nClassSkillCount[pSkillsTxtRecord->nCharClass];
+         }
+@@ -1934,7 +1936,7 @@
+     }
+ 
+     sgtDataTables.nHighestClassSkillCount = 0;
+-    for (int nClass = 0; nClass < gnSkillClassCount; ++nClass)
++    for (int nClass = 0; nClass < IBLIS_MAX_PLAYER_CLASSES; ++nClass)
+     {
+         if (sgtDataTables.nClassSkillCount[nClass] > sgtDataTables.nHighestClassSkillCount)
+         {
+@@ -1942,10 +1944,10 @@
+         }
+     }
+ 
+-    sgtDataTables.nClassSkillList = (short*)FOG_AllocPool(0, sizeof(short) * gnSkillClassCount * sgtDataTables.nHighestClassSkillCount, ".\\DATATBLS\\DataTbls.cpp", 1398, 0);
+-    memset(sgtDataTables.nClassSkillList, 0, sizeof(short) * gnSkillClassCount * sgtDataTables.nHighestClassSkillCount);
++    sgtDataTables.nClassSkillList = (short*)FOG_AllocPool(0, sizeof(short) * IBLIS_MAX_PLAYER_CLASSES * sgtDataTables.nHighestClassSkillCount, ".\\DATATBLS\\DataTbls.cpp", 1398, 0);
++    memset(sgtDataTables.nClassSkillList, 0, sizeof(short) * IBLIS_MAX_PLAYER_CLASSES * sgtDataTables.nHighestClassSkillCount);
+ 
+-    for (int nClass = 0; nClass < gnSkillClassCount; ++nClass)
++    for (int nClass = 0; nClass < IBLIS_MAX_PLAYER_CLASSES; ++nClass)
+     {
+         sgtDataTables.nClassSkillCount[nClass] = 0;
+     }
+@@ -1957,7 +1959,7 @@
+     for (int i = 0; i < sgtDataTables.nSkillsTxtRecordCount; ++i)
+     {
+         pSkillsTxtRecord = &sgtDataTables.pSkillsTxt[i];
+-        if (pSkillsTxtRecord->nCharClass >= 0 && pSkillsTxtRecord->nCharClass < gnSkillClassCount)
++        if (pSkillsTxtRecord->nCharClass >= 0 && pSkillsTxtRecord->nCharClass < IBLIS_MAX_PLAYER_CLASSES)
+         {
+             sgtDataTables.nClassSkillList[pSkillsTxtRecord->nCharClass * sgtDataTables.nHighestClassSkillCount + sgtDataTables.nClassSkillCount[pSkillsTxtRecord->nCharClass]] = i;
+             ++sgtDataTables.nClassSkillCount[pSkillsTxtRecord->nCharClass];
+diff -ruN a/Source/D2Common/UNITS/Units.cpp b/Source/D2Common/UNITS/Units.cpp
+--- a/Source/D2Common/UNITS/Units.cpp	2026-12-05 01:32:39.567797344 -0800
++++ b/Source/D2Common/UNITS/Units.cpp	2026-12-05 01:10:47.775113076 -0800
+@@ -44,6 +44,8 @@
+ #include "D2LanguageNames.h"
+ #include "D2CMPDecls.h"
+ 
++extern "C" int IBLIS_ModClassBase(int nClass); // Iblis Engine: the stock class a mod's class uses where a list has seven entries (docs/MODDING.md, "Classes")
++
+ #define FP16_SHIFT 16
+ 
+ #define OBJSUBCLASS_SHRINE 0x01
+@@ -1241,7 +1243,7 @@
+ 
+         default:
+         {
+-            const int nClassId = hUnit->dwClassId;
++            const int nClassId = IBLIS_ModClassBase(hUnit->dwClassId);   // Iblis Engine: inventory.txt has a layout for each stock class
+             for (unsigned int i = 0; i < gnInventoryRecordMapCount; ++i)
+             {
+                 if (nClassId == gaInventoryRecordMap[i].nClassId)
+@@ -3476,7 +3478,7 @@
+         unsigned short nWeaponClass = 0;
+         if (pWeapon)
+             nWeaponClass = ITEMS_GetWeaponClassId(pWeapon);
+-        return gaClassesWeaponFrameBonus[nWeaponClass][nClassId];
++        return gaClassesWeaponFrameBonus[nWeaponClass][IBLIS_ModClassBase(nClassId)];
+     }
+     case 15:
+     case 16:
+@@ -3486,7 +3488,7 @@
+             unsigned short nWeaponClass = 0;
+             if (pWeapon)
+                 nWeaponClass = ITEMS_GetWeaponClassId(pWeapon);
+-            return gaClassesWeaponFrameBonus[nWeaponClass][nClassId];
++            return gaClassesWeaponFrameBonus[nWeaponClass][IBLIS_ModClassBase(nClassId)];
+         }
+         break;
+     }
+diff -ruN a/Source/D2Game/Ai/AiThink_005EFB80.cpp b/Source/D2Game/Ai/AiThink_005EFB80.cpp
+--- a/Source/D2Game/Ai/AiThink_005EFB80.cpp	2026-12-05 01:32:39.292994013 -0800
++++ b/Source/D2Game/Ai/AiThink_005EFB80.cpp	2026-12-05 00:49:44.074411978 -0800
+@@ -38,6 +38,8 @@
+ #include "D2ClientApi.h"
+ #include "D2GameDecls.h"
+ 
++extern "C" int IBLIS_ModClassBase(int nClass); // Iblis Engine: the stock class a mod's class uses where a list has seven entries (docs/MODDING.md, "Classes")
++
+ 
+ typedef D2UnitStrc* (__fastcall* AITARGETCALLBACK)(D2GameStrc*, D2UnitStrc*, D2UnitStrc*, void*);
+ 
+@@ -5991,7 +5993,7 @@
+                 const int nClassChance[7] = { 35, 40, 30, 20, 0, 25, 10 };
+                 const int nClass = pPlayer->dwClassId;
+                 const unsigned int nRoll = ITEMS_RollRandomNumber(&pUnit->pSeed);
+-                if (nClassChance[nClass] + (int)(nRoll % 20) > -1)
++                if (nClassChance[IBLIS_ModClassBase(nClass)] + (int)(nRoll % 20) > -1)
+                 {
+                     pTarget = pPlayer;
+                 }
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-05 01:32:39.673561225 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-05 01:07:21.284561373 -0800
+@@ -727,6 +727,8 @@
+ #include "StormApi2.h"
+ #include "D2CommonApi3.h"
+ 
++extern "C" const char* IBLIS_ModClassName(int nClass); // Iblis Engine: the name of a class a mod adds
++
+ int __fastcall DATATBLS_GetPlayerClassCount(); // Iblis Engine: charstats.txt's class count (7 with stock tables); it is also the "no class" value
+ 
+ 
+@@ -1173,7 +1175,7 @@
+     {
+         return 0;
+     }
+-    return nPlayerClass < 7u;
++    return nPlayerClass < (unsigned int)DATATBLS_GetPlayerClassCount();
+ }
+ 
+ // 0x0052C3E0
+@@ -3292,7 +3294,7 @@
+     case PCLASS_BARBARIAN: strcpy(szDescription, "Barbarian"); break;
+     case PCLASS_DRUID: strcpy(szDescription, "Druid"); break;
+     case PCLASS_ASSASSIN: strcpy(szDescription, "Assassin"); break;
+-    default: strcpy(szDescription, "Invalid Class"); break;
++    default: strcpy(szDescription, IBLIS_ModClassName(nClassId)[0] ? IBLIS_ModClassName(nClassId) : "Invalid Class"); break;
+     }
+ }
+ 
+diff -ruN a/Source/D2Game/PLAYER/PlrSave2.cpp b/Source/D2Game/PLAYER/PlrSave2.cpp
+--- a/Source/D2Game/PLAYER/PlrSave2.cpp	2026-12-05 01:32:39.673998859 -0800
++++ b/Source/D2Game/PLAYER/PlrSave2.cpp	2026-12-05 01:28:13.201157864 -0800
+@@ -678,6 +678,12 @@
+         *pData = SKILLS_GetSkillLevel(pUnit, SKILLS_GetSkillById(pUnit, nSkillId, -1), 0);
+         ++pData;
+     }
++    // Iblis Engine: the header gives every class the longest skill list's length; a class with fewer skills pads its own.
++    for (int i = SKILLS_GetPlayerSkillCount(nClassId); i < sgptDataTables->nHighestClassSkillCount; ++i)
++    {
++        *pData = 0;
++        ++pData;
++    }
+ 
+     *ppSection = pData;
+     return 0;
+diff -ruN a/Source/D2Game/Quests/a5q3.cpp b/Source/D2Game/Quests/a5q3.cpp
+--- a/Source/D2Game/Quests/a5q3.cpp	2026-12-05 01:32:39.304388697 -0800
++++ b/Source/D2Game/Quests/a5q3.cpp	2026-12-05 00:49:44.074975731 -0800
+@@ -65,6 +65,8 @@
+ #include "D2ClientApi.h"
+ #include "D2GameDecls.h"
+ 
++extern "C" int IBLIS_ModClassBase(int nClass); // Iblis Engine: the stock class a mod's class uses where a list has seven entries (docs/MODDING.md, "Classes")
++
+ 
+ typedef int (__fastcall* QUESTUNITITERATE)(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pData);
+ 
+@@ -1379,7 +1381,7 @@
+         }
+         if (QUESTRECORD_GetQuestState(pQuestFlags, 37, 10))
+             return;
+-        const int nClassId = !pQuestArg->pPlayer ? -1 : pQuestArg->pPlayer->dwClassId;
++        const int nClassId = !pQuestArg->pPlayer ? -1 : IBLIS_ModClassBase(pQuestArg->pPlayer->dwClassId);
+         const unsigned int nIndex = SEED_RollLimitedRandomNumber(QUESTS_GetGlobalSeed(pQuestArg->pGame), pRewardTable[nClassId].nCount);
+         const unsigned int nCode = pRewardTable[nClassId].pCodes[nIndex];
+         D2UnitStrc* pItem = QUESTS_CreateItem(pQuestArg->pGame, pQuestArg->pPlayer, nCode, ITEMS_GetItemLevelForNewItem(pQuestArg->pPlayer, 0), 6, 1);
+diff -ruN a/Source/D2Launch/Src/CharSel.cpp b/Source/D2Launch/Src/CharSel.cpp
+--- a/Source/D2Launch/Src/CharSel.cpp	2026-12-05 01:32:39.616739873 -0800
++++ b/Source/D2Launch/Src/CharSel.cpp	2026-12-05 00:50:19.509146040 -0800
+@@ -622,6 +622,10 @@
+ static int gnSelectionB = -999;                                                                             // 0x0070CC08
+ #include "D2ClientDecls.h"
+ 
++extern "C" const char* IBLIS_ModClassName(int nClass); // Iblis Engine: the name of a class a mod adds
++
++extern "C" int IBLIS_ModClassBase(int nClass); // Iblis Engine: the stock class a mod's class uses where a list has seven entries (docs/MODDING.md, "Classes")
++
+ extern int gnCharEntryCount; // 0x00779DC4
+ 
+ static D2LaunchCharEntryStrc* gpCurrentCharEntry; // 0x00779DC0
+@@ -931,6 +935,11 @@
+     case 6:
+         return Unicode::strcpy(pBuffer, D2LANG_GetStringFromTblIndex(0x2772));
+     }
++    if (IBLIS_ModClassName(nClass)[0])
++    {
++        Unicode::win2Unicode(pBuffer, IBLIS_ModClassName(nClass), 31);
++        return pBuffer;
++    }
+ 
+     return Unicode::strcpy(pBuffer, D2LANG_GetStringFromTblIndex(0x1507));
+ }
+@@ -1333,7 +1342,7 @@
+     pEntry->nByte330 = pEntry->nByte330 == 0xFF ? 0 : pEntry->nByte330;
+     strncpy(pEntry->szCode32A, (const char*)pData, 3);
+ 
+-    unsigned char nSel = pEntry->nType;
++    unsigned char nSel = (unsigned char)IBLIS_ModClassBase(pEntry->nType);
+     int nMode = 5;
+     if (pEntry->nWord324 & 4)
+     {
+@@ -1593,7 +1602,7 @@
+     sub_004FB6A0_ClearText(gpControl_00779C70);
+     return 1;
+ BUILD_MODEL:
+-    unsigned char type=gpCurrentCharEntry->nType;
++    unsigned char type=(unsigned char)IBLIS_ModClassBase(gpCurrentCharEntry->nType);
+     int mode=5;
+     if(gpCurrentCharEntry->wFlags&4) {
+         if(gpCurrentCharEntry->wFlags&8) type=8+(CHARSEL_IsNotListedCode(type)!=0);
+diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cpp
+--- a/Source/D2Launch/Src/MainMenus.cpp	2026-12-05 01:32:39.617570401 -0800
++++ b/Source/D2Launch/Src/MainMenus.cpp	2026-12-05 01:03:35.456461702 -0800
+@@ -4057,6 +4057,78 @@
+     return 1;
+ }
+ 
++// Iblis Engine: the classes the profile's mods add (manifest.json "classes", docs/MODDING.md). Each gets a figure on
++// the create screen: its base class's, at a place of its own, until it brings its own art.
++extern "C" int IBLIS_ModClassCount();
++extern "C" int IBLIS_ModClassBase(int nClass);
++extern "C" const char* IBLIS_ModClassName(int nClass);
++extern "C" const char* IBLIS_ModClassDescription(int nClass);
++
++enum { IBLIS_MAX_MOD_CLASS_FIGURES = 8 };
++static D2LaunchControlTemplateStrc gatModClassTemplates[IBLIS_MAX_MOD_CLASS_FIGURES];
++static D2WinControlStrc* gapModClassImages[IBLIS_MAX_MOD_CLASS_FIGURES];
++static int gnModClassImages;
++
++static int MAINMENUS_ShowModClassDescription(unsigned int nArg, int nClass)
++{
++    if (gnTextSentinel == -1)
++    {
++        if (nArg)
++        {
++            Unicode wszName[64];
++            Unicode wszText[256];
++            Unicode::win2Unicode(wszName, IBLIS_ModClassName(nClass), 63);
++            Unicode::win2Unicode(wszText, IBLIS_ModClassDescription(nClass), 255);
++            sub_004FB6A0_ClearText(gpTextControl1);
++            sub_004FC9B0_SetText(gpTextControl1, wszName, 0, 0, 0);
++            sub_004FB6A0_ClearText(gpTextControl2);
++            sub_004FC9B0_SetText(gpTextControl2, wszText, 0, 0, 0);
++            gnTextMode = nClass;
++            return 1;
++        }
++        if (gnTextMode == nClass)
++        {
++            sub_004FB6A0_ClearText(gpTextControl1);
++            sub_004FB6A0_ClearText(gpTextControl2);
++        }
++    }
++    return 1;
++}
++
++template <int N> static int __stdcall MAINMENUS_OnHoverModClass(SMSGHANDLER_PARAMS* pMsg)
++{
++    MAINMENUS_ShowModClassDescription((unsigned int)pMsg->lParam, 7 + N);
++    return 1;
++}
++
++static void MAINMENUS_CreateModClassImages()
++{
++    // The create screen's template of each stock class's figure (expansion), by class id.
++    static const int kFigure[7] = { 0xBC, 0xBA, 0xB5, 0xBB, 0xB6, 0xD2, 0xD1 };
++    static void* const kHover[IBLIS_MAX_MOD_CLASS_FIGURES] = {
++        (void*)(D2_UINTPTR)&MAINMENUS_OnHoverModClass<0>, (void*)(D2_UINTPTR)&MAINMENUS_OnHoverModClass<1>,
++        (void*)(D2_UINTPTR)&MAINMENUS_OnHoverModClass<2>, (void*)(D2_UINTPTR)&MAINMENUS_OnHoverModClass<3>,
++        (void*)(D2_UINTPTR)&MAINMENUS_OnHoverModClass<4>, (void*)(D2_UINTPTR)&MAINMENUS_OnHoverModClass<5>,
++        (void*)(D2_UINTPTR)&MAINMENUS_OnHoverModClass<6>, (void*)(D2_UINTPTR)&MAINMENUS_OnHoverModClass<7>,
++    };
++    gnModClassImages = 0;
++    if (!FOG_IsExpansion())
++        return;
++    for (int nClass = 7; nClass < IBLIS_ModClassCount() && gnModClassImages < IBLIS_MAX_MOD_CLASS_FIGURES; ++nClass)
++    {
++        const int i = gnModClassImages++;
++        gatModClassTemplates[i] = gatControlTemplates[kFigure[IBLIS_ModClassBase(nClass)]];
++        // In front of the stock row, to the fire's right and left in turn.
++        static const int kX[IBLIS_MAX_MOD_CLASS_FIGURES] = { 560, 190, 660, 90, 480, 270, 740, 20 };
++        gatModClassTemplates[i].nX = kX[i];
++        gatModClassTemplates[i].nY = 420;
++        gatModClassTemplates[i].unk0x28 = kHover[i];
++        D2_ASSERT(gnControlCountB < 0x40, __LINE__);
++        gapModClassImages[i] = CONTROL_Create(&gatModClassTemplates[i]);
++        gapControlsB[gnControlCountB++] = gapModClassImages[i];
++    }
++}
++
+ // 0x00433BF0
+ int __stdcall MAINMENUS_SelectCharacterClass(D2MenuCallbackArgStrc* pArg)
+ {
+@@ -4065,6 +4137,8 @@
+     {
+         for (int i = 0; i < 7; ++i)
+             if (!IMAGE_StartAnim(static_cast<D2WinAnimImageStrc*>(gapClassImages[i]))) return 0;
++        for (int i = 0; i < gnModClassImages; ++i)
++            if (!IMAGE_StartAnim(static_cast<D2WinAnimImageStrc*>(gapModClassImages[i]))) return 0;
+     }
+     else
+     {
+@@ -4077,7 +4151,7 @@
+     if (nPreviousClass != -1)
+     {
+         D2SOUNDFAST_FadeOutWaves();
+-        switch (nPreviousClass)
++        switch (IBLIS_ModClassBase(nPreviousClass))
+         {
+         case 0: D2SOUNDFAST_PlayWave("data\\global\\sfx\\cursor\\intro\\amazon deselect.wav"); break;
+         case 4: D2SOUNDFAST_PlayWave("data\\global\\sfx\\cursor\\intro\\barbarian deselect.wav"); break;
+@@ -4088,7 +4162,18 @@
+         case 6: D2SOUNDFAST_PlayWave("data\\global\\sfx\\cursor\\intro\\assassin deselect.wav"); break;
+         }
+     }
+-    if (pArg->pControl == gapClassImages[0])
++    for (int i = 0; i < gnModClassImages; ++i)
++    {
++        if (pArg->pControl == gapModClassImages[i])
++        {
++            nClass = 7 + i;
++            MAINMENUS_ShowModClassDescription(pArg->nArg, nClass);
++        }
++    }
++    if (nClass != -1)
++    {
++    }
++    else if (pArg->pControl == gapClassImages[0])
+     {
+         nClass = 4;
+         MAINMENUS_ShowOptionDescription(pArg->nArg, 4, 0xFA7, 0x140A);
+@@ -4125,7 +4210,7 @@
+     }
+     if (nClass != nPreviousClass && nImageState == 1)
+     {
+-        switch (nClass)
++        switch (IBLIS_ModClassBase(nClass))
+         {
+         case 0: D2SOUNDFAST_PlayWave("data\\global\\sfx\\cursor\\intro\\amazon select.wav"); break;
+         case 4: D2SOUNDFAST_PlayWave("data\\global\\sfx\\cursor\\intro\\barbarian select.wav"); break;
+@@ -4183,7 +4268,7 @@
+     }
+     if (FOG_IsExpansion())
+     {
+-        if (gnTextSentinel == 6 || gnTextSentinel == 5)
++        if (gnTextSentinel >= 5)
+         {
+             CONTROL_SetVisible(gpControl_00779568, 1);
+             CONTROL_SetVisible(gpControl_007795C8, 0);
+@@ -5075,6 +5160,7 @@
+         gapClassImages[2] = MAINMENUS_CreateControl(0xBC);
+         gapClassImages[5] = MAINMENUS_CreateControl(0xD2);
+         MAINMENUS_CreateControl(0xB2);
++        MAINMENUS_CreateModClassImages();
+     }
+     else
+     {
+@@ -5461,7 +5547,7 @@
+ // 0x00436360
+ int __stdcall MAINMENUS_SubmitCharacter(int nArg)
+ {
+-    if (gpLaunchRecord->nClass == 6 || gpLaunchRecord->nClass == 5)
++    if (gpLaunchRecord->nClass >= 5)
+         gpLaunchRecord->wFlags1EF |= 0x20;
+     if (gnLaunchMode == 3)
+     {
+diff -ruN a/Source/D2Win/Src/D2Comp.cpp b/Source/D2Win/Src/D2Comp.cpp
+--- a/Source/D2Win/Src/D2Comp.cpp	2026-12-05 01:32:39.531899737 -0800
++++ b/Source/D2Win/Src/D2Comp.cpp	2026-12-05 00:50:19.509966807 -0800
+@@ -40,6 +40,8 @@
+ #include "D2CMPApi.h"
+ #include "D2HellApi.h"
+ 
++extern "C" int IBLIS_ModClassBase(int nClass); // Iblis Engine: the stock class a mod's class uses where a list has seven entries (docs/MODDING.md, "Classes")
++
+ #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
+ 
+ #define COF_PAD 0x20
+@@ -1028,6 +1030,7 @@
+ // 0x00503F70
+ static inline int D2COMP_IsMaleClass(unsigned int nClass)
+ {
++    nClass = IBLIS_ModClassBase(nClass);
+     switch (nClass) {
+     case 0:
+     case 1:
+diff -ruN a/Source/Include/IblisPlatform.h b/Source/Include/IblisPlatform.h
+--- a/Source/Include/IblisPlatform.h	2026-12-05 01:32:39.667012971 -0800
++++ b/Source/Include/IblisPlatform.h	2026-12-05 01:23:33.737537134 -0800
+@@ -21,3 +21,9 @@
+ extern "C" int IBLIS_ModTxtTables();   // E3: load every table from its .txt (a profile's patch tables, or -txttables)
+ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int nBaseSize, int* pnSize);
+ extern "C" void IBLIS_ModFree(void* p);                                          // -profile's name, or ""
++// Player classes (docs/MODDING.md, "Classes"): 1.14d's seven, then each mod's manifest "classes" in load order.
++extern "C" int IBLIS_ModClassCount();
++extern "C" int IBLIS_ModClassBase(int nClass);                  // the stock class it uses where a list has seven entries; a stock class is its own
++extern "C" const char* IBLIS_ModClassName(int nClass);          // "" for a stock class
++extern "C" const char* IBLIS_ModClassDescription(int nClass);
++extern "C" void IBLIS_ModCheckClassCount(int nRows);          // stops with a message when charstats.txt and the manifests disagree

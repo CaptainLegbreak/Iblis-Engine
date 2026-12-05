@@ -1,0 +1,8 @@
+{
+  "id": "test-class",
+  "name": "Test class",
+  "version": "0.1.0",
+  "classes": [
+    { "name": "Test Class", "base": "necromancer", "description": "An eighth class with no skills, for testing the engine." }
+  ]
+}

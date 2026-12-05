@@ -88,6 +88,13 @@ struct Requirement
     std::string sRange;   // a version range, or "" for any
 };
 
+// A player class a mod adds (manifest.json "classes"): docs/MODDING.md, "Classes".
+struct ModClass
+{
+    std::string sName, sDescription;
+    int nBase = 0;   // the stock class (0 to 6) whose art, sounds and UI layout it uses where it has none of its own
+};
+
 struct Mod
 {
     enum Kind { Folder, Mpq, Zip } eKind = Folder;
@@ -102,6 +109,7 @@ struct Mod
     std::string sName, sVersion, sKind;
     std::vector<Requirement> aRequires;
     std::vector<std::string> aOptional, aLoadAfter, aLoadBefore, aIncompatible;
+    std::vector<ModClass> aClasses;
 };
 
 struct ModState
@@ -733,6 +741,30 @@ void ReadManifest(Mod& tMod)
     tMod.aLoadAfter = IdList(tMod, tManifest, "loadAfter");
     tMod.aLoadBefore = IdList(tMod, tManifest, "loadBefore");
     tMod.aIncompatible = IdList(tMod, tManifest, "incompatible");
+    if (const Json* pClasses = tManifest.Get("classes"))
+    {
+        static const char* const kStock[7] = { "amazon", "sorceress", "necromancer", "paladin", "barbarian", "druid", "assassin" };
+        if (pClasses->eType != Json::Array)
+            Fail("The mod \"" + tMod.sId + "\": \"classes\" in manifest.json is a list.");
+        for (const Json& tItem : pClasses->aItems)
+        {
+            const Json* pName = tItem.eType == Json::Object ? tItem.Get("name") : nullptr;
+            const Json* pBase = tItem.eType == Json::Object ? tItem.Get("base") : nullptr;
+            const Json* pText = tItem.eType == Json::Object ? tItem.Get("description") : nullptr;
+            if (!pName || pName->eType != Json::String || pName->sValue.empty() || !pBase || pBase->eType != Json::String || (pText && pText->eType != Json::String))
+                Fail("The mod \"" + tMod.sId + "\": each \"classes\" entry is { \"name\": ..., \"base\": ..., \"description\": ... }.");
+            ModClass tClass;
+            tClass.sName = pName->sValue;
+            tClass.sDescription = pText ? pText->sValue : std::string();
+            tClass.nBase = -1;
+            for (int i = 0; i < 7; ++i)
+                if (Lower(pBase->sValue) == kStock[i])
+                    tClass.nBase = i;
+            if (tClass.nBase < 0)
+                Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has the base \"" + pBase->sValue + "\"; a base is amazon, sorceress, necromancer, paladin, barbarian, druid or assassin.");
+            tMod.aClasses.push_back(tClass);
+        }
+    }
 }
 
 // The order mods load in: every rule kept (a required or optional mod, and loadAfter, before the mod; loadBefore
@@ -1126,6 +1158,59 @@ void LogServed(const std::string& sName, const std::string& sFrom)
 }
 
 // The profile's name, or "" without -profile.
+// The player classes: 1.14d's seven, then each mod's "classes" in load order. Class ids are positions in this list,
+// so a mod's charstats.txt, playerclass.txt and plrtype.txt rows are added in the same order.
+static const ModClass* ModClassAt(int nClass)
+{
+    if (nClass < 7)
+        return nullptr;
+    int n = 7;
+    for (const auto& pMod : State().aMods)
+        for (const ModClass& tClass : pMod->aClasses)
+            if (n++ == nClass)
+                return &tClass;
+    return nullptr;
+}
+
+extern "C" int IBLIS_ModClassCount()
+{
+    int n = 7;
+    for (const auto& pMod : State().aMods)
+        n += (int)pMod->aClasses.size();
+    return n;
+}
+
+// The stock class a class stands in for where a list has only 1.14d's seven entries; a stock class is its own.
+extern "C" int IBLIS_ModClassBase(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass ? pClass->nBase : nClass;
+}
+
+// charstats.txt has loaded with nRows classes: they must be the classes the manifests name, row for row.
+extern "C" void IBLIS_ModCheckClassCount(int nRows)
+{
+    const int nClasses = IBLIS_ModClassCount();
+    if (nRows == nClasses || (nRows <= 7 && nClasses == 7))
+        return;
+    if (nClasses > 32)
+        Fail("The profile's mods add " + std::to_string(nClasses - 7) + " classes; the engine has room for 25.");
+    Fail("charstats.txt has " + std::to_string(nRows) + " classes, and the profile's mods name " + std::to_string(nClasses - 7)
+        + " new ones in manifest.json (\"classes\"). Each class a mod adds needs both: a charstats.txt row and a manifest entry, in the same order.");
+}
+
+extern "C" const char* IBLIS_ModClassName(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass ? pClass->sName.c_str() : "";
+}
+
+extern "C" const char* IBLIS_ModClassDescription(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass ? pClass->sDescription.c_str() : "";
+}
+
 extern "C" const char* IBLIS_ModProfile()
 {
     return State().sProfile.c_str();
