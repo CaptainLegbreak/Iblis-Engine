@@ -186,10 +186,18 @@ the create screen for the first eight a profile adds.
   `IBLIS_ModClassBase(nClass)` gives the stock class to use where a list has seven entries.
 - **Saves** keep 1.14d's format: the class byte is the class id, and the skill section is padded to the header's
   length for a class with fewer skills than the stock classes' 30. A stock class's save is byte for byte 1.14d's.
+- **Its own art**, each optional, in the manifest entry's `"art"`:
+  - `"token"`: the two letters of its `data\global\chars\` folder (the same as its plrtype row's), for the
+    character list's preview; in the game the plrtype token alone decides.
+  - `"createScreen"`: the common start of its eight create-screen cel files, as the Sorceress has them
+    (`…nu1`, `nu2`, `fw`, `nu3`, `bw` and the overlays `fws`, `nu3s`, `bws`).
+  - `"skillIcons"` and `"skillTree"`: its skill icon file and skill tree panel, as names under `data\global\ui\`
+    (`Spells\\WaSkillicon`), at most 29 characters.
+  - Its animations' records go in `animdata\*.txt` (below).
 - **Experience** has one column per stock class in `experience.txt`; a new class levels by the first (Amazon), as
   1.14d does for a class id outside the seven. 1.14d's columns are all the same.
 - **Not yet:** the Battle.net and TCP/IP screens (their class lists and ladder buttons have seven entries), the
-  class's own art, icons, skill tree panel and create-screen figure, and class-only checks written against a stock
+  class's own sounds, inventory layout and place on the create screen, and class-only checks written against a stock
   class id (an Assassin's claws, a Barbarian's two-handed swords), which a new class doesn't get from its base.
 
 ## Strings
@@ -204,6 +212,13 @@ A key is looked up in the mods' strings before the game's three string tables, s
 items and monsters (the keys its table rows give) and replace a stock text that the game finds by key. Text the
 game finds by number (most of the menus) is not replaced. Each mod string gets a number from 30000 up, past the
 tables' ranges, for the table fields that keep a string by number; 35,535 strings fit.
+
+## Animation data
+
+`AnimData.d2` gives each animation (a COF's name) its frames per direction, its speed and its per-frame events
+(the attack's hit frame, a footstep). A mod adds or replaces records with `animdata/*.txt`: tab-separated, a header
+line, then `CofName`, `FramesPerDirection`, `AnimationSpeed` and up to 144 frame events per line. The engine adds
+them to the game's file when it loads; without them a new character folder's animations have no length.
 
 ## Saves per profile
 

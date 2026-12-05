@@ -12,7 +12,7 @@ engine only gains what a mod needs to add a class.
 | 2 | A mod can add a class; an empty one is playable | done (engine/patches/0003, docs/MODDING.md "Classes") |
 | 3 | The Warlock's tables, from the player's own D2R files | first part done: `tools/resurrected_tables.py` |
 | 4 | The Warlock's skill code and the demon and pet framework | not started |
-| 5 | Art, icons, skill tree panel, create-screen figure, sounds | not started |
+| 5 | Art, icons, skill tree panel, create-screen figure, sounds | character art, create screen, skill tree and icons done: `tools/resurrected_art.py`; sounds, items' art and spell effects not started |
 
 ## Step 3: the tables
 
@@ -47,6 +47,11 @@ choosing and using a Warlock skill in town does nothing and does not crash.
 - **Strings**: the tool names the new skills from the tables (`strings/00-names.json`). Their descriptions, and the
   class's and items' text, come from D2R's legacy string files (`data/local/lng/strings-legacy/*.json`), copied into the
   mod with `--strings DIR`; without them those lines show the game's missing-string text. Not yet run with D2R's files.
-- **Art**: the Warlock looks like the Necromancer and its skill icons are the Necromancer's, at the Warlock's
-  places. Its items (grimoires, the `warl` item type) and their tables are not generated yet.
+- **Art**: `tools/resurrected_art.py --chars CHARS_WK --out Mods/iblis-warlock --ui UI_DIR --select SELECT_DIR`
+  copies the classic Warlock's character folder (the IblisRoW mod's `data\global\chars\wk`, the standard for his
+  look and timing), writes his animation records from its COFs, and copies his skill icons, skill tree panel and
+  create-screen figure; `resurrected_tables.py --token WK` then points the class at them. Still the Necromancer's:
+  his sounds, inventory layout and skill tab label places. His place on the create screen is the engine's default
+  for an added class, in front of the Sorceress. Not done: the grimoires and the `warl` item type (tables and
+  inventory art), spell effects, the hand glow.
 - Not checked: a Warlock skill used outside town, and the summons' rows (monstats) in play.

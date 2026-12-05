@@ -1,0 +1,402 @@
+diff -ruN a/Source/D2Client/UI/spellsel.cpp b/Source/D2Client/UI/spellsel.cpp
+--- a/Source/D2Client/UI/spellsel.cpp	2026-12-05 02:40:54.398616350 -0800
++++ b/Source/D2Client/UI/spellsel.cpp	2026-12-05 02:32:02.001355920 -0800
+@@ -129,6 +129,29 @@
+ 
+ extern "C" char* __cdecl _itoa(int nValue, char* szOut, int nRadix);
+ 
++
++// Iblis Engine: a class a mod adds draws its own skill icons when its manifest names the file ("art": "skillIcons",
++// a name under data\global\ui\ like the stock classes'); otherwise its base class's.
++extern "C" const char* IBLIS_ModClassArt(int nClass, const char* szWhat);
++static D2UiCelFileStrc gaModSkillIconCels[32];
++static D2UiCelFileStrc* SPELLSEL_SkillIconSlot(int nClass)
++{
++    if (nClass >= 7 && nClass < 32)
++    {
++        const char* szFile = IBLIS_ModClassArt(nClass, "skillIcons");
++        int nLength = 0;
++        while (szFile[nLength])
++            ++nLength;
++        if (nLength && nLength < (int)sizeof(gaModSkillIconCels[0].szPath))
++        {
++            for (int i = 0; i <= nLength; ++i)
++                gaModSkillIconCels[nClass].szPath[i] = szFile[i];
++            return &gaModSkillIconCels[nClass];
++        }
++    }
++    return &gaSkillIconCels[IBLIS_ModClassBase(nClass)];
++}
++
+ // 0x004A8C00
+ void __cdecl SPELLSEL_FreeSkillIcons()
+ {
+@@ -138,12 +161,20 @@
+         gpSkillIconCel = 0;
+     }
+ 
+-    if (gaSkillIconCels[IBLIS_ModClassBase(gnCharClass)].pCelFile)
++    if ((*SPELLSEL_SkillIconSlot(gnCharClass)).pCelFile)
+     {
+-        ARCHIVE_FreeClientCellFile(gaSkillIconCels[IBLIS_ModClassBase(gnCharClass)].pCelFile);
+-        gaSkillIconCels[IBLIS_ModClassBase(gnCharClass)].pCelFile = 0;
++        ARCHIVE_FreeClientCellFile((*SPELLSEL_SkillIconSlot(gnCharClass)).pCelFile);
++        (*SPELLSEL_SkillIconSlot(gnCharClass)).pCelFile = 0;
+     }
+ 
++    for (int i = 7; i < 32; ++i)
++    {
++        if (gaModSkillIconCels[i].pCelFile)
++        {
++            ARCHIVE_FreeClientCellFile(gaModSkillIconCels[i].pCelFile);
++            gaModSkillIconCels[i].pCelFile = 0;
++        }
++    }
+     for (int i = 0; i < 7; ++i)
+     {
+         if (gaSkillIconCels[i].pCelFile)
+@@ -161,20 +192,19 @@
+ {
+     if (!pSkillsTxt)
+     {
+-        return gaSkillIconCels[IBLIS_ModClassBase(gnCharClass)].pCelFile;
++        return (*SPELLSEL_SkillIconSlot(gnCharClass)).pCelFile;
+     }
+ 
+     int nClass = pSkillsTxt->nSkillId;
+     nClass = SKILLS_GetClassIdFromSkillId(nClass);
+-    if (nClass > 6)
+-        nClass = IBLIS_ModClassBase(nClass);
+-    if (nClass >= 0 && nClass <= 6)
++    if (nClass >= 0 && nClass < DATATBLS_GetPlayerClassCount())
+     {
+-        if (!gaSkillIconCels[nClass].pCelFile)
++        D2UiCelFileStrc* pSlot = SPELLSEL_SkillIconSlot(nClass);
++        if (!pSlot->pCelFile)
+         {
+-            gaSkillIconCels[nClass].pCelFile = GAME_LoadUiCelFile(gaSkillIconCels[nClass].szPath);
++            pSlot->pCelFile = GAME_LoadUiCelFile(pSlot->szPath);
+         }
+-        return gaSkillIconCels[nClass].pCelFile;
++        return pSlot->pCelFile;
+     }
+ 
+     return gpSkillIconCel;
+@@ -823,7 +853,7 @@
+ void __cdecl SPELLSEL_InitSkillIcons()
+ {
+     gpSkillIconCel = GAME_LoadUiCelFile("Spells\\Skillicon");
+-    gaSkillIconCels[IBLIS_ModClassBase(gnCharClass)].pCelFile = GAME_LoadUiCelFile(gaSkillIconCels[IBLIS_ModClassBase(gnCharClass)].szPath);
++    (*SPELLSEL_SkillIconSlot(gnCharClass)).pCelFile = GAME_LoadUiCelFile((*SPELLSEL_SkillIconSlot(gnCharClass)).szPath);
+ 
+     int i;
+     for (i = 0; i < 16; ++i)
+@@ -1016,10 +1046,10 @@
+ void __fastcall SPELLSEL_DrawSkillSlot(D2SkillsTxt* skills,int owner,int charges,int state,int x,int y,int left) {
+  void* cell;
+  unsigned int classId=SKILLS_GetClassIdFromSkillId(skills->nSkillId);
+- if(classId>6&&classId<(unsigned int)DATATBLS_GetPlayerClassCount())classId=IBLIS_ModClassBase(classId);
+- if(classId<=6) {
+-  if(!gaSkillIconCels[classId].pCelFile)gaSkillIconCels[classId].pCelFile=GAME_LoadUiCelFile(gaSkillIconCels[classId].szPath);
+-  cell=gaSkillIconCels[classId].pCelFile;
++ if(classId<(unsigned int)DATATBLS_GetPlayerClassCount()) {
++  D2UiCelFileStrc* pSlot=SPELLSEL_SkillIconSlot(classId);
++  if(!pSlot->pCelFile)pSlot->pCelFile=GAME_LoadUiCelFile(pSlot->szPath);
++  cell=pSlot->pCelFile;
+  } else cell=gpSkillIconCel;
+  int id=skills->nSkillId;
+  D2SkillsTxt* record;
+diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA9C0.cpp
+--- a/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-05 02:40:54.399691850 -0800
++++ b/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-05 02:32:02.002057548 -0800
+@@ -99,21 +99,44 @@
+     return gbSkillPointsHighlight;
+ }
+ 
++
++// Iblis Engine: a class a mod adds draws its own skill tree panel when its manifest names the file ("art":
++// "skillTree", a name under data\global\ui\); otherwise its base class's.
++extern "C" const char* IBLIS_ModClassArt(int nClass, const char* szWhat);
++static D2UiCelFileStrc gaModPanelCels[32];
++static D2UiCelFileStrc* SKILLTREE_PanelSlot(int nClass)
++{
++    if (nClass >= 7 && nClass < 32)
++    {
++        const char* szFile = IBLIS_ModClassArt(nClass, "skillTree");
++        int nLength = 0;
++        while (szFile[nLength])
++            ++nLength;
++        if (nLength && nLength < (int)sizeof(gaModPanelCels[0].szPath))
++        {
++            for (int i = 0; i <= nLength; ++i)
++                gaModPanelCels[nClass].szPath[i] = szFile[i];
++            return &gaModPanelCels[nClass];
++        }
++    }
++    return &gaPanelCels[IBLIS_ModClassBase(nClass)];
++}
++
+ // 0x004AA920
+ void __cdecl SKILLTREE_LoadPanelCel()
+ {
+-    char* szPath = gaPanelCels[IBLIS_ModClassBase(gnCharClass)].szPath;
++    char* szPath = (*SKILLTREE_PanelSlot(gnCharClass)).szPath;
+     D2_ASSERT(szPath, 136);
+-    gaPanelCels[IBLIS_ModClassBase(gnCharClass)].pCelFile = GAME_LoadUiCelFile(szPath);
++    (*SKILLTREE_PanelSlot(gnCharClass)).pCelFile = GAME_LoadUiCelFile(szPath);
+ }
+ 
+ // 0x004AA980
+ void __cdecl SKILLTREE_FreePanelCel()
+ {
+-    if (gaPanelCels[IBLIS_ModClassBase(gnCharClass)].pCelFile)
++    if ((*SKILLTREE_PanelSlot(gnCharClass)).pCelFile)
+     {
+-        ARCHIVE_FreeClientCellFile(gaPanelCels[IBLIS_ModClassBase(gnCharClass)].pCelFile);
+-        gaPanelCels[IBLIS_ModClassBase(gnCharClass)].pCelFile = 0;
++        ARCHIVE_FreeClientCellFile((*SKILLTREE_PanelSlot(gnCharClass)).pCelFile);
++        (*SKILLTREE_PanelSlot(gnCharClass)).pCelFile = 0;
+     }
+ }
+ 
+@@ -994,7 +1017,7 @@
+     D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
+     D2Win_10127_SetFont(1);
+     gbSkillPanelDrawn = 1;
+-    SKILLTREE_DrawPagedPanel(gaPanelCels[IBLIS_ModClassBase(gnCharClass)].pCelFile, gnSkillPage);
++    SKILLTREE_DrawPagedPanel((*SKILLTREE_PanelSlot(gnCharClass)).pCelFile, gnSkillPage);
+     SKILLTREE_DrawTexts();
+     if (STATLIST_GetUnitBaseStat(pPlayer, STAT_SKILLPTS, 0) > 0)
+     {
+diff -ruN a/Source/D2Common/DATATBLS/AnimTbls.cpp b/Source/D2Common/DATATBLS/AnimTbls.cpp
+--- a/Source/D2Common/DATATBLS/AnimTbls.cpp	2026-12-05 02:40:53.869242090 -0800
++++ b/Source/D2Common/DATATBLS/AnimTbls.cpp	2026-12-05 02:24:19.260904969 -0800
+@@ -37,6 +37,10 @@
+ 
+ #define ANIM_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
+ 
++extern "C" void* IBLIS_ModMergeAnimData(const void* pBase, int* pnSize);
++extern "C" void IBLIS_ModFree(void* p);
++extern "C" void* __cdecl memcpy(void* pDst, const void* pSrc, size_t nSize);
++
+ // 0x0066A770
+ D2AnimDataTableStrc* __fastcall DATATBLS_LoadAnimDataD2(void* hArchive)
+ {
+@@ -46,6 +50,15 @@
+     char szPath[260];
+     wsprintfA(szPath, "%s\\AnimData.d2", gszDataGlobal);
+     pAnimDataTable->pBinaryData = ARCHIVE_AllocateBufferAndReadFile(hArchive, szPath, 0, ".\\DATATBLS\\AnimTbls.cpp", 138);
++    // Iblis Engine: the profile's mods' animation records (animdata\*.txt, docs/MODDING.md) added to the file's.
++    int nMergedSize = 0;
++    if (void* pMerged = IBLIS_ModMergeAnimData(pAnimDataTable->pBinaryData, &nMergedSize))
++    {
++        FOG_Free(pAnimDataTable->pBinaryData, ".\\DATATBLS\\AnimTbls.cpp", __LINE__, 0);
++        pAnimDataTable->pBinaryData = FOG_Alloc(nMergedSize, ".\\DATATBLS\\AnimTbls.cpp", __LINE__, 0);
++        memcpy(pAnimDataTable->pBinaryData, pMerged, nMergedSize);
++        IBLIS_ModFree(pMerged);
++    }
+ 
+     D2AnimDataBucketStrc* pBucket = (D2AnimDataBucketStrc*)pAnimDataTable->pBinaryData;
+     for (int i = 0; i < 256; ++i)
+diff -ruN a/Source/D2Launch/Src/CharSel.cpp b/Source/D2Launch/Src/CharSel.cpp
+--- a/Source/D2Launch/Src/CharSel.cpp	2026-12-05 02:40:54.402628532 -0800
++++ b/Source/D2Launch/Src/CharSel.cpp	2026-12-05 02:37:26.104854777 -0800
+@@ -624,6 +624,7 @@
+ 
+ extern "C" const char* IBLIS_ModClassName(int nClass); // Iblis Engine: the name of a class a mod adds
+ 
++unsigned int __stdcall D2COMP_GetModClassUnitIndex(unsigned int nClass); // Iblis Engine: the preview's unit index for a class (D2Comp.cpp)
+ extern "C" int IBLIS_ModClassBase(int nClass); // Iblis Engine: the stock class a mod's class uses where a list has seven entries (docs/MODDING.md, "Classes")
+ 
+ extern int gnCharEntryCount; // 0x00779DC4
+@@ -1342,7 +1343,7 @@
+     pEntry->nByte330 = pEntry->nByte330 == 0xFF ? 0 : pEntry->nByte330;
+     strncpy(pEntry->szCode32A, (const char*)pData, 3);
+ 
+-    unsigned char nSel = (unsigned char)IBLIS_ModClassBase(pEntry->nType);
++    unsigned char nSel = (unsigned char)D2COMP_GetModClassUnitIndex(pEntry->nType);
+     int nMode = 5;
+     if (pEntry->nWord324 & 4)
+     {
+@@ -1602,7 +1603,7 @@
+     sub_004FB6A0_ClearText(gpControl_00779C70);
+     return 1;
+ BUILD_MODEL:
+-    unsigned char type=(unsigned char)IBLIS_ModClassBase(gpCurrentCharEntry->nType);
++    unsigned char type=(unsigned char)D2COMP_GetModClassUnitIndex(gpCurrentCharEntry->nType);
+     int mode=5;
+     if(gpCurrentCharEntry->wFlags&4) {
+         if(gpCurrentCharEntry->wFlags&8) type=8+(CHARSEL_IsNotListedCode(type)!=0);
+diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cpp
+--- a/Source/D2Launch/Src/MainMenus.cpp	2026-12-05 02:40:54.403096499 -0800
++++ b/Source/D2Launch/Src/MainMenus.cpp	2026-12-05 02:32:02.003047178 -0800
+@@ -1398,9 +1398,30 @@
+     gpEditTextBoxWideCelFile = ARCHIVE_LoadCellFile(szPath, 0);
+ }
+ 
++// Iblis Engine: the create screen's figures for the classes mods add (MAINMENUS_CreateModClassImages).
++enum { IBLIS_MAX_MOD_CLASS_FIGURES = 8 };
++// D2Win's five animation descriptors of a figure: two cel-file handles, the draw mode and the speed.
++struct IblisAnimImageStrc
++{
++    struct { const void* pCel1; const void* pCel2; int eDrawMode; int nAnimSpeed; } a[5];
++};
++static D2CelFileStrc* gapModClassCels[IBLIS_MAX_MOD_CLASS_FIGURES][8];
++static IblisAnimImageStrc gatModClassAnims[IBLIS_MAX_MOD_CLASS_FIGURES];
++
+ // 0x0042EF50
+ void __cdecl MAINMENUS_FreeFrontEndCells()
+ {
++    for (int i = 0; i < IBLIS_MAX_MOD_CLASS_FIGURES; ++i)
++    {
++        for (int nPart = 0; nPart < 8; ++nPart)
++        {
++            if (gapModClassCels[i][nPart])
++            {
++                ARCHIVE_FreeCellFile(gapModClassCels[i][nPart]);
++                gapModClassCels[i][nPart] = 0;
++            }
++        }
++    }
+     ARCHIVE_FreeCellFile(gpBlizNoCelFile);
+     ARCHIVE_FreeCellFile(gpTrademarkCelFile);
+     ARCHIVE_FreeCellFile(gpCellFile);
+@@ -4064,10 +4085,12 @@
+ extern "C" const char* IBLIS_ModClassName(int nClass);
+ extern "C" const char* IBLIS_ModClassDescription(int nClass);
+ 
+-enum { IBLIS_MAX_MOD_CLASS_FIGURES = 8 };
+ static D2LaunchControlTemplateStrc gatModClassTemplates[IBLIS_MAX_MOD_CLASS_FIGURES];
+ static D2WinControlStrc* gapModClassImages[IBLIS_MAX_MOD_CLASS_FIGURES];
+ static int gnModClassImages;
++// A class's own figure ("art": "createScreen", the files' common start, e.g. data\\global\\ui\\FrontEnd\\warlock\\wk):
++// eight cel files as the Sorceress has them, nu1, nu2, fw, nu3, bw and the overlays fws, nu3s, bws.
++extern "C" const char* IBLIS_ModClassArt(int nClass, const char* szWhat);
+ 
+ static int MAINMENUS_ShowModClassDescription(unsigned int nArg, int nClass)
+ {
+@@ -4118,6 +4141,31 @@
+     {
+         const int i = gnModClassImages++;
+         gatModClassTemplates[i] = gatControlTemplates[kFigure[IBLIS_ModClassBase(nClass)]];
++        const char* szFigure = IBLIS_ModClassArt(nClass, "createScreen");
++        int nFigureLength = 0;
++        while (szFigure[nFigureLength])
++            ++nFigureLength;
++        if (nFigureLength && nFigureLength < 240)
++        {
++            static const char* const kPart[8] = { "nu1", "nu2", "fw", "nu3", "bw", "fws", "nu3s", "bws" };
++            for (int nPart = 0; nPart < 8; ++nPart)
++            {
++                if (!gapModClassCels[i][nPart])
++                {
++                    char szPath[260];
++                    wsprintfA(szPath, "%s%s", szFigure, kPart[nPart]);
++                    gapModClassCels[i][nPart] = ARCHIVE_LoadCellFile(szPath, 0);
++                }
++            }
++            const IblisAnimImageStrc tAnim = { {
++                { (const void*)&gapModClassCels[i][0], 0, 5, 2 },
++                { (const void*)&gapModClassCels[i][1], 0, 5, 2 },
++                { (const void*)&gapModClassCels[i][2], (const void*)&gapModClassCels[i][5], 3, 1 },
++                { (const void*)&gapModClassCels[i][3], (const void*)&gapModClassCels[i][6], 3, 1 },
++                { (const void*)&gapModClassCels[i][4], (const void*)&gapModClassCels[i][7], 3, 1 } } };
++            gatModClassAnims[i] = tAnim;
++            gatModClassTemplates[i].unk0x24 = &gatModClassAnims[i];
++        }
+         // In front of the stock row, to the fire's right and left in turn.
+         static const int kX[IBLIS_MAX_MOD_CLASS_FIGURES] = { 560, 190, 660, 90, 480, 270, 740, 20 };
+         gatModClassTemplates[i].nX = kX[i];
+diff -ruN a/Source/D2Win/Src/D2Comp.cpp b/Source/D2Win/Src/D2Comp.cpp
+--- a/Source/D2Win/Src/D2Comp.cpp	2026-12-05 02:40:54.403786129 -0800
++++ b/Source/D2Win/Src/D2Comp.cpp	2026-12-05 02:37:26.104466455 -0800
+@@ -613,7 +613,7 @@
+ // 0x005034B0
+ static void __stdcall D2COMP_BuildCofPath(unsigned int nClass, unsigned int nMode, unsigned int dwWeaponClass, char* szPath)
+ {
+-    D2_ASSERT(nClass < 25, 0x488);
++    D2_ASSERT(nClass < 33, 0x488);
+     D2_ASSERT(nMode < gnModeTokens, 0x489);
+ 
+     char szWeaponClass[4];
+@@ -636,7 +636,7 @@
+     szMode[3] = 0;
+ 
+     const char* szDir = "DATA\\GLOBAL\\CHARS";
+-    if (nClass >= 7)
++    if (nClass >= 7 && nClass < 25)
+     {
+         szDir = "DATA\\GLOBAL\\MONSTERS";
+     }
+@@ -728,7 +728,7 @@
+         D2_ASSERT(nComponent < 16, 0x50E);
+         if (pLayer->nComponent == nComponent)
+         {
+-            pGfxData->nUnitType = pGfxData->nUnitIndex >= 7;
++            pGfxData->nUnitType = pGfxData->nUnitIndex >= 7 && pGfxData->nUnitIndex < 25;
+             pGfxData->dwModeToken = gadwModeTokens[pGfxData->nMode];
+             D2_ASSERT(pGfxData->dwArmorType, 0x51F);
+             unsigned int dwHitClass = 0;
+@@ -1602,7 +1602,7 @@
+     pGfxInfo->pCofInfo = 0;
+     pCompositeUnit->pGfxInfo = pGfxInfo;
+     pCompositeUnit->nUnitIndex = nUnitIndex;
+-    if (nUnitIndex >= 7)
++    if (nUnitIndex >= 7 && nUnitIndex < 25)
+     {
+         pCompositeUnit->nWClassTokenIndex = 1;
+     }
+@@ -2249,7 +2249,7 @@
+     D2COMP_InitCompItems();
+     unsigned char* pComponent = pComponents;
+     ptNewUnit->nUnitIndex = nUnitIndex;
+-    if (nUnitIndex >= 7)
++    if (nUnitIndex >= 7 && nUnitIndex < 25)
+     {
+         ptNewUnit->nWClassTokenIndex = 1;
+     }
+@@ -2408,15 +2408,32 @@
+     "14"
+ };
+ 
+-unsigned int gnUnitTokens = 25; // 0x0072E04C
++unsigned int gnUnitTokens = 33; // 0x0072E04C (Iblis Engine: 25, plus eight for the classes mods add, D2COMP_GetModClassUnitIndex)
+ 
+-unsigned int gadwUnitTokens[25] = { // 0x0072E050
++unsigned int gadwUnitTokens[33] = { // 0x0072E050
+     0x20204D41, 0x20204F53, 0x2020454E, 0x20204150, 0x20204142, 0x20205A44, 0x20204941, 0x20204F52,
+     0x20204852, 0x20204852, 0x2020314F, 0x2020324F, 0x2020334F, 0x2020344F, 0x2020444D, 0x2020394F,
+     0x2020594F, 0x2020594F, 0x2020354F, 0x2020374F, 0x2020384F, 0x2020364F, 0x2020304F, 0x20204354,
+-    0x20204F52
++    0x20204F52,
++    0x2020454E, 0x2020454E, 0x2020454E, 0x2020454E, 0x2020454E, 0x2020454E, 0x2020454E, 0x2020454E
+ };
+ 
++// Iblis Engine: the preview's unit index for a class: its own for a stock class; for a class a mod adds, one of the
++// eight after 1.14d's 25 when its manifest names its token ("art": "token"), else its base class's.
++extern "C" const char* IBLIS_ModClassArt(int nClass, const char* szWhat);
++unsigned int __stdcall D2COMP_GetModClassUnitIndex(unsigned int nClass)
++{
++    if (nClass < 7)
++        return nClass;
++    const char* szToken = IBLIS_ModClassArt(nClass, "token");
++    if (nClass - 7 < 8 && szToken[0] && szToken[1] && !szToken[2])
++    {
++        gadwUnitTokens[25 + nClass - 7] = 0x20200000 | ((unsigned char)szToken[1] << 8) | (unsigned char)szToken[0];
++        return 25 + nClass - 7;
++    }
++    return IBLIS_ModClassBase(nClass);
++}
++
+ unsigned int gnModeTokens = 20; // 0x0072E0B4
+ 
+ unsigned int gadwModeTokens[20] = { // 0x0072E0B8
+diff -ruN a/Source/Include/IblisPlatform.h b/Source/Include/IblisPlatform.h
+--- a/Source/Include/IblisPlatform.h	2026-12-05 02:40:54.405885380 -0800
++++ b/Source/Include/IblisPlatform.h	2026-12-05 02:31:21.063144363 -0800
+@@ -29,3 +29,5 @@
+ extern "C" void IBLIS_ModCheckClassCount(int nRows);          // stops with a message when charstats.txt and the manifests disagree
+ extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);   // a mod's string: its index (30000 and up) or 0
+ extern "C" const wchar_t* IBLIS_ModStringByIndex(int nIndex);
++extern "C" const char* IBLIS_ModClassArt(int nClass, const char* szWhat);   // the class's own createScreen, skillIcons or skillTree file, or ""
++extern "C" void* IBLIS_ModMergeAnimData(const void* pBase, int* pnSize);     // AnimData.d2 with the mods' animdata\*.txt records, or null
