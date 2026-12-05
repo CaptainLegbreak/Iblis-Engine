@@ -167,6 +167,54 @@ function there, so its behaviour has to come from D2R's own (3.4) code or be wri
 | missile client do 77 | heraldspawner | D2RLoader slot | not in the image |
 | missile client hit 65 | miasmachains | `0x1401b5280` | verified |
 
+## Porting order
+
+Each Warlock skill with every new function it reaches: its own server and client functions and, through its
+missiles and their sub-missiles, theirs (built from the mod's tables and the list above). A skill is ready to port when
+each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (engine PR #130).
+
+| Skill | State | New functions it needs (their state in Iblis-Resurrected) |
+|---|---|---|
+| Death Mark | ready to port | server do 155 (verified) |
+| Eldritch Blast | ready to port | server do 165 (verified); client do 109 (verified) |
+| Ring of Fire | ready to port | server do 154 (verified); client do 99 (verified); ringoffire: missile damage 17 (verified) |
+| Blood Oath | waits on a function | server start 66 (not started) |
+| Engorge | waits on a function | server do 161 (verified); client do 102 (parked) |
+| Blood Boil | waits on a function | server do 160 (verified); client do 105 (parked) |
+| Consume | waits on a function | server start 69 (verified); server do 159 (parked) |
+| Bind Demon | waits on a function | server do 158 (parked); client do 106 (parked); binddemonchannelmaker: missile server do 43 (parked); binddemonchannel: missile client do 74 (verified) |
+| Echoing Strike | waits on a function | server do 166 (parked); client do 104 (verified); echoingstrike: missile server do 44 (parked); echoingstrike: missile damage 16 (loader); echoingstrike: missile client do 75 (verified) |
+| Blade Warp | waits on a function | server do 166 (parked); client do 104 (verified) |
+| Cleave | waits on a function | server start 68 (not started); server do 164 (parked); client do 103 (verified) |
+| Mirrored Blades | waits on a function | server start 68 (not started); server do 166 (parked); client do 104 (verified) |
+| Sigil Lethargy | waits on a function | server do 157 (loader); client do 101 (parked) |
+| Miasma Bolt | waits on a function | miasmaboltcloudmaker: missile server do 37 (verified); miasmaboltcloud: missile server do 41 (parked) |
+| Sigil Rancor | waits on a function | server do 157 (loader); client do 101 (parked) |
+| Flame Wave | waits on a function | server do 156 (parked); client do 100 (parked); flamewaveunveiling: missile server do 42 (verified); flamewaveunveiling: missile client do 73 (verified); flamewave: missile server do 38 (verified); flamewave: missile client do 71 (parked) |
+| Miasma Chains | waits on a function | server do 167 (verified); miasmachainsmaker: missile server do 43 (parked); miasmachains: missile server do 45 (parked); miasmachains: missile client do 76 (parked); miasmachains: missile client hit 65 (verified); miasmachainscloudmaker: missile server do 43 (parked); miasmachainscloud: missile server do 41 (parked); miasmachainscloud: missile client do 74 (verified) |
+| Sigil Death | waits on a function | server do 157 (loader); client do 101 (parked) |
+| Abyss | waits on a function | abysscenter: missile server do 39 (parked); abyssexplode: missile server do 39 (parked) |
+| Summon Goatman | no new code | - |
+| Demonic Mastery | no new code | - |
+| Summon Tainted | no new code | - |
+| Summon Defiler | no new code | - |
+| Levitate | no new code | - |
+| Hex Bane | no new code | - |
+| Hex Siphon | no new code | - |
+| Psychic Ward | no new code | - |
+| Hex Purge | no new code | - |
+| Enhanced Entropy | no new code | - |
+| Apocalypse | no new code | - |
+
+Two things the sources show that the port has to keep:
+
+- Eldritch Blast's server do (165) and client do (109) act only when the unit's extra flag 0x20000000 is set (unit
+  +0x128 in D2R's layout), and return at once otherwise. D2R sets that flag only around one call to the server skill
+  dispatcher, in `0x1404372e8`, which runs a skill outside a normal cast. Where the blast itself comes from on a
+  normal cast is still to be found.
+- A D2RLoader slot (the Sigils' server do 157, Echoing Strike's damage 16) has no function in the image; those
+  behaviours have to come from D2R's 3.4 code or the skill's description.
+
 ## What the tables still point at that the engine lacks
 
 - **Skill code.** The new skills call server do functions 154 to 171, server start functions up to 70, client do
