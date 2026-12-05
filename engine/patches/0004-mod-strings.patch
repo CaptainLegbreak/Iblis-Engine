@@ -1,0 +1,36 @@
+diff -ruN a/Source/D2Lang/StrTable/strtable.cpp b/Source/D2Lang/StrTable/strtable.cpp
+--- a/Source/D2Lang/StrTable/strtable.cpp	2026-12-05 02:13:15.230027004 -0800
++++ b/Source/D2Lang/StrTable/strtable.cpp	2026-12-05 01:58:28.030658669 -0800
+@@ -238,8 +238,14 @@
+ }
+ 
+ // 0x00524A30
++// Iblis Engine: the profile's mods' strings (strings\*.json, docs/MODDING.md), found by key before the tables.
++extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
++extern "C" const wchar_t* IBLIS_ModStringByIndex(int nIndex);
++
+ const Unicode* __fastcall D2LANG_GetStringFromTblIndex(unsigned short nIndex)
+ {
++    if (const wchar_t* pModText = IBLIS_ModStringByIndex(nIndex))
++        return (const Unicode*)pModText;
+     if (nIndex >= 0x4E20)
+     {
+         if (!sghExpansionStringTable)
+@@ -320,6 +326,8 @@
+         *ppText = gwszEmptyString;
+         return 0;
+     }
++    if (const int nModIndex = IBLIS_ModStringByKey(szKey, ppText))
++        return (unsigned short)nModIndex;
+     unsigned short nIndex = STRTABLE_FindKey((void**)gppPatchStringIndex, szKey, (void**)ppText, sghPatchStringTable);
+     if (nIndex != 0xFFFF)
+         return nIndex + 10000;
+diff -ruN a/Source/Include/IblisPlatform.h b/Source/Include/IblisPlatform.h
+--- a/Source/Include/IblisPlatform.h	2026-12-05 02:13:15.515868002 -0800
++++ b/Source/Include/IblisPlatform.h	2026-12-05 01:58:28.030960571 -0800
+@@ -27,3 +27,5 @@
+ extern "C" const char* IBLIS_ModClassName(int nClass);          // "" for a stock class
+ extern "C" const char* IBLIS_ModClassDescription(int nClass);
+ extern "C" void IBLIS_ModCheckClassCount(int nRows);          // stops with a message when charstats.txt and the manifests disagree
++extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);   // a mod's string: its index (30000 and up) or 0
++extern "C" const wchar_t* IBLIS_ModStringByIndex(int nIndex);

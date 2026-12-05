@@ -53,6 +53,7 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
     key that more than one row has, a row number out of range, removing a row that isn't there.
 - **Classes, first step (a class a mod adds is playable):** as described under "Classes" below (engine/platform/Mods.cpp,
   engine/patches/0002 and 0003). `tests/mods/test-class/` is a mod with one empty class, used to check it.
+- **Strings:** as described under "Strings" below (engine/platform/Mods.cpp, engine/patches/0004).
 - Not yet: pins; deleting a character in the game leaves its `.mods` behind.
 
 ## What other games taught
@@ -190,6 +191,19 @@ the create screen for the first eight a profile adds.
 - **Not yet:** the Battle.net and TCP/IP screens (their class lists and ladder buttons have seven entries), the
   class's own art, icons, skill tree panel and create-screen figure, and class-only checks written against a stock
   class id (an Assassin's claws, a Barbarian's two-handed swords), which a new class doesn't get from its base.
+
+## Strings
+
+A mod adds or replaces the game's text with `strings/*.json`, read in file-name order, later mods last:
+
+- D2R's own layout, so a player's D2R string files work as they are: a list of `{ "Key": "skillname384", "enUS":
+  "Eldritch Blast", … }` entries (other members are ignored; `enUS` is the language read for now); or
+- one object of `"key": "text"` pairs.
+
+A key is looked up in the mods' strings before the game's three string tables, so a mod can name its own skills,
+items and monsters (the keys its table rows give) and replace a stock text that the game finds by key. Text the
+game finds by number (most of the menus) is not replaced. Each mod string gets a number from 30000 up, past the
+tables' ranges, for the table fields that keep a string by number; 35,535 strings fit.
 
 ## Saves per profile
 

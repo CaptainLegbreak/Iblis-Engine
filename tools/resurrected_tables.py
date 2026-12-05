@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 r"""Builds the Warlock's tables as an Iblis Engine mod from the player's own files (docs/WARLOCK_PORT.md).
 
-    python3 tools/resurrected_tables.py --d2r D2R_EXCEL --base TABLES_114D --out MODS/iblis-warlock [--token NE]
+    python3 tools/resurrected_tables.py --d2r D2R_EXCEL --base TABLES_114D --out MODS/iblis-warlock [--token NE] [--strings DIR]
 
 D2R_EXCEL is a folder with D2R's excel tables (data/global/excel of the player's D2R, as text), TABLES_114D a folder
 with the player's 1.14d tables as text (`-profile` with any patch table and `-modlog` writes them to ModMerged\).
@@ -12,6 +12,9 @@ D2R has and 1.14d lacks, in D2R's order, so the rows the game numbers (skills, s
 numbers. Only columns the 1.14d table has are written. A row D2R renamed in place (Sword Mastery to Blade Mastery)
 is not a new row: it keeps its 1.14d name, and the new rows' references to it are written with that name. The one
 table whose renames are applied is itemstatcost, where D2R turned unused stats into real ones.
+
+--strings is a folder with D2R's legacy string files (data/local/lng/strings-legacy/*.json of the player's D2R): they
+are copied into the mod, for the real names and descriptions. Without it the new skills are named from the tables.
 
 --token is the animation token the class's plrtype row gets: the base class's (NE, the default) until the Warlock's
 own art is installed, then WK.
@@ -50,6 +53,7 @@ def main():
     ap.add_argument('--base', required=True)
     ap.add_argument('--out', required=True)
     ap.add_argument('--token', default='NE')
+    ap.add_argument('--strings')
     a = ap.parse_args()
 
     plans, renamed = {}, {}   # renamed: D2R's name (lower case) -> the 1.14d name, for rows renamed in place
@@ -117,6 +121,25 @@ def main():
             with open(os.path.join(a.out, 'patches', 'update', table + '.patch.txt'), 'w', encoding='latin-1', newline='') as f:
                 f.write('\t'.join(head) + '\r\n' + '\r\n'.join(rows) + '\r\n')
         report.append('%-13s %3d new rows, %2d renamed in place, %3d of D2R\'s %3d columns' % (table, len(added), len(inplace), len(cols), len(dh)))
+
+    # Text. The new skills' names, from the tables themselves, so they read right without D2R's string files; then
+    # D2R's own legacy strings (--strings), which sort after and so win, with the descriptions too.
+    os.makedirs(os.path.join(a.out, 'strings'), exist_ok=True)
+    bh, dh, bk, dk, added, _ = plans['skills']
+    desc_of = {r[dk]: r[column(dh, 'skilldesc')] for r in added if r[column(dh, 'skilldesc')]}
+    bh, dh, bk, dk, added, _ = plans['skilldesc']
+    name_key = {r[dk].lower(): r[column(dh, 'str name')] for r in added}
+    names = {name_key[d.lower()]: skill for skill, d in desc_of.items() if name_key.get(d.lower())}
+    with open(os.path.join(a.out, 'strings', '00-names.json'), 'w', encoding='utf-8') as f:
+        json.dump(names, f, indent=1)
+    copied = 0
+    if a.strings:
+        for name in sorted(os.listdir(a.strings)):
+            if name.lower().endswith('.json'):
+                with open(os.path.join(a.strings, name), 'rb') as src, open(os.path.join(a.out, 'strings', name.lower()), 'wb') as dst:
+                    dst.write(src.read())
+                copied += 1
+    report.append('strings       %d skill names from the tables, %d of D2R\'s string files' % (len(names), copied))
 
     manifest = {
         'id': os.path.basename(os.path.normpath(a.out)), 'name': 'Iblis: Resurrected, the Warlock (tables)', 'version': '0.1.0',
