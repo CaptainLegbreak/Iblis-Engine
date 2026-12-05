@@ -111,8 +111,14 @@ code that `ringoffire`'s DmgCalc1 uses (it reads as 0, so the ring does 100%), a
 - **Ids**: the generated rows carry the ids the game reads from columns D2R keeps only as comments (skills' `Id`,
   missiles' `Id`, monstats' `hcIdx`, states' `id`, itemstatcost's `ID`, pettype's `idx`). Without them every new
   skill had id 0.
-- **Open, art**: in the dagger thrust (attack 1, one-handed thrust) the dagger is drawn well ahead of the Warlock's
-  hand at the thrust's reach, in both directions tried; a stock Amazon's javelin thrust in the same test stays in
-  her hand, so it is the Warlock's files (or their retiming), not the engine's drawing. To be checked against the
-  render's own frames. Standing, walking, running and casting looked right.
+- **Open, art**: in the attack animations the weapon leaves the hand for part of the swing. Measured on the
+  files (2026-12-05): in attack 1 with a dagger (`a11ht`, right-hand layer `dgr`) the dagger is at the hand for the
+  first frames, then from the hit frame sits 55 to 80 pixels below the right arm, under the feet line, for six or
+  seven frames, then returns. The render's own files (token WQ, 19 frames) have it in frames 8 to 14 and the
+  retimed copies the mod uses (16 frames) in 7 to 12, so it comes from the render, not from the retiming or the
+  engine (a stock Amazon's thrust is right in the same test). A scan of all 519 right-hand weapon files against the
+  right arm shows the same jump in attack 1 and attack 2 for every weapon class (one-handed swing and thrust,
+  two-handed sword and thrust, staff), up to 190 pixels for the two-handed swords; the cast, skill and throw
+  animations show smaller distances that may be normal for long weapons and were not judged. Standing, walking,
+  running and casting looked right in game. The fix belongs to the render, not the engine.
 - Not checked: a Warlock skill used outside town, and the summons' rows (monstats) in play.
