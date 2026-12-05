@@ -1,0 +1,61 @@
+# The framework for Iblis: The Darkening
+
+What the engine needs so Diablo I and Hellfire can be played inside Diablo II, and the order it is built in. The
+mod itself is CaptainLegbreak/Iblis-The-Darkening: its tables, text and converters (art and sound come from the
+player's own Diablo I files). Recorded 2026-12-05.
+
+## The owner's ruling (2026-12-05)
+
+"diablo 1 won't be a new act if the code doesn't need it to be. it can have its own quest trackers and menu and
+such. maybe a separate quest tab for darkening quests."
+
+So the Darkening is not Act 6. Its places are reached by a way in from Diablo II (a portal or an object in town),
+sit outside the act chain, and keep their own quests, quest log tab and menus. That also keeps it clear of the two
+largest items in docs/LIMITS_AUDIT.md: the act count and the map generator's level links ("Areas reached by
+portal avoid it").
+
+## Rules every piece follows
+
+- **General, not Darkening-only.** Each piece is an engine feature any mod can use (docs/ARCHITECTURE.md §1, §7):
+  Death's Dominion, Unearthed's Guild Hall and the Fallout fork need the same ones.
+- **Off until a mod asks for it.** Nothing changes for vanilla or for a profile without such a mod; the replay
+  cases stay identical after every step (CLAUDE.md).
+- **Data names behaviour.** Tables and the manifest name what to use (a generator, a sprite mode, a quest); the
+  code is a named behaviour in the engine or in the mod's native code.
+- **Saves:** vanilla characters stay byte for byte 1.14d's. What the Darkening adds to a character (its quests,
+  Hellfire progress) is kept by name beside the `.d2s`, like `<name>.mods` (docs/MODDING.md).
+
+## The pieces, in build order
+
+Each step is one PR with its check.
+
+| # | Piece | What it does | Check |
+|---|---|---|---|
+| D1 | The mod in the engine's format | The Darkening repo's `build.py` writes the pack the engine loads: `manifest.json` with its four classes, patch tables in `patches/base/`, `strings/*.json`, `animdata/*.txt` | A profile with the mod starts; `-modreport` lists it with no errors; the Warrior, Rogue, Sorcerer and Monk are on the create screen |
+| D2 | Whole-sprite units | A class or monster can be drawn from whole-body DC6 sprites per mode and direction instead of COF layers; for players the set is picked from the worn gear (Diablo I's rule: armour weight, weapon and shield class). Exact fractional animation rates (n frames every m ticks; Diablo I's 20 fps is 4 every 5) | A Diablo I Warrior made and played in the Rogue Encampment: stands, walks, runs, attacks, casts, gets hit and dies in 8 directions, the set changing with his armour; a Diablo I Zombie as the test dummy |
+| D3 | Places outside the acts | A mod adds levels that belong to no act chain: reached by a named way in (a portal object, a door, stairs), with a town flag per level (safe, townsfolk, no combat) instead of the act's town, and its own way back | From the Rogue Encampment through a portal to a test town and back, in single player and a TCP/IP game; town rules hold there |
+| D4 | The Diablo I tile layer | A level drawn from the converted CEL, MIN and TIL files, with SOL collision on Diablo II's grid (one Diablo I square is 2 x 2 sub-tiles), its own palette's lower half and colour cycling | Old Tristram drawn, lit and walkable, matching `render_town.py`'s picture; the Caves' lava cycles |
+| D5 | Native mod code | The mod's own compiled code, loaded through a versioned C interface (docs/ARCHITECTURE.md §4, milestone E5): it registers behaviours by name | A test mod's native behaviour is called; a missing or wrong-version library stops the game with a message naming the mod |
+| D6 | Diablo I's levels | Its fixed layouts (DUN) and its dungeon generators (Cathedral, Catacombs, Caves, Hell, Hive, Crypt) as the mod's native behaviours, so levels are random the way Diablo I's are | For a seed, each generator's layout matches Diablo I's for the same seed; stairs connect the 16 levels and Hellfire's 8 |
+| D7 | Monster AI and spells by name | Diablo I's AI routines, spells and missiles as named behaviours that monstats, skills and missiles rows name | Each Diablo I monster's AI in a scripted test; each spell cast and hits |
+| D8 | Quests by name | A mod defines quests with named states and triggers (talk, kill, pick up, enter a level, use an object), kept by name per character; the quest log gets a tab per mod, so the Darkening's quests have their own page beside Acts I to V | The Butcher quest given, done, rewarded, saved and loaded; it shows on the Darkening tab, and a vanilla character's log is unchanged |
+| D9 | Diablo I's interface | Talk boxes with scrolling speech, the text-menu shops, Cain's identify, item boxes and ground labels in Diablo I's look; the classic inventory option (the Darkening repo's PIPELINE.md, decision 6) | Every Tristram townsperson talks and trades through Diablo I's screens; an item's box matches Diablo I's |
+| D10 | Content switches | A host setting that leaves out rows a mod marks (the `hellfire` mark): Hellfire's quests, townsfolk and places, with its progress kept, never cleared | A Hellfire-off game shows no Hive, Crypt or Hellfire townsfolk; the same character's Hellfire progress is back in a Hellfire-on game |
+
+After D10 the work is the mod's content on these pieces: every quest (cut ones included), the Uber bosses, the
+twenty drafted spells, balance.
+
+## Where the code goes
+
+- D2, D3, D4, D8 to D10 are engine features: `engine/patches/` for the game source, `engine/platform/` for new code,
+  each listed in docs/DIFFERENCES.md.
+- D5 is the engine's native mod interface, general.
+- D6 and D7's Diablo I code (generators, AI, spells) is the Darkening's own native code, in its repository, built
+  against D5's interface. Ported from Diablo I's behaviour as the Darkening repo records it; any code taken from
+  DevilutionX only after checking its licence (docs/ARCHITECTURE.md §7).
+
+## What it needs to be built and checked
+
+- The engine's MSVC 2022 x64 build (docs/PORT_COMPILE.md), under msvc-wine in the cloud or Visual Studio on the
+  owner's PC, and runs under Wine with the owner's 1.14d files for the checks (docs/X64_RUN.md).
+- The converted Darkening art from the owner's Diablo I files, kept on his machine, never committed.
