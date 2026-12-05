@@ -1,0 +1,56 @@
+diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
+--- a/Source/D2Client/UNIT/Missile.cpp	2026-12-05 11:09:16.305205915 -0800
++++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-05 11:09:16.306456230 -0800
+@@ -8093,3 +8093,14 @@
+     { 270, 5, 1 },
+     { 0, 64 }
+ }; // 0x006DB908
++
++// Iblis Engine: the missile client do numbers past 1.14d's (D2R's, docs/WARLOCK_PORT.md) that no port has filled
++// draw the missile as a plain one; stock calls them without a null check.
++static int MISSILE_FillUnportedCltDo()
++{
++    for (int i = 69; i < 91; ++i)
++        if (!gpfnCltDoFuncs[i])
++            gpfnCltDoFuncs[i] = &MISSILE_CltDoDefault;
++    return 1;
++}
++static const int gbIblisUnportedCltDo = MISSILE_FillUnportedCltDo();
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-05 11:09:16.298851687 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-05 11:09:16.300258263 -0800
+@@ -6150,3 +6150,34 @@
+     -30, -29, -29, -28, -27, -26, -24, -23, -21, -19, -16, -14, -11, -8, -5, -2,
+     0, 2, 5, 8, 11, 14, 16, 19, 21, 23, 24, 26, 27, 28, 29, 29
+ }; // 0x006E2B78
++
++// Iblis Engine: the missile server do, hit and damage numbers past 1.14d's (and hit slots it left empty) (D2R's, docs/WARLOCK_PORT.md) that no port
++// has filled do nothing, so the missile flies and hits as a plain one; stock calls them without a null check.
++static int __fastcall MISSMODE_SrvDoUnported(D2GameStrc* pGame, D2UnitStrc* pMissile)
++{
++    return 0;
++}
++
++static void __fastcall MISSMODE_SrvDmgUnported(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit, D2DamageStrc* pDamage)
++{
++}
++
++static int __fastcall MISSMODE_SrvHitUnported(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit)
++{
++    return 2;   // what a missile with no hit function gets: its damage applies
++}
++
++static int MISSMODE_FillUnported()
++{
++    for (int i = 1; i < 71; ++i)   // D2R reuses slots 1.14d left empty (Miasma Bolt's hit 41)
++        if (!gpfMissileSrvHitFn[i])
++            gpfMissileSrvHitFn[i] = &MISSMODE_SrvHitUnported;
++    for (int i = 38; i < 53; ++i)
++        if (!gpfnMissileSrvDoFunctions[i])
++            gpfnMissileSrvDoFunctions[i] = &MISSMODE_SrvDoUnported;
++    for (int i = 15; i < 31; ++i)
++        if (!gpfnMissileSrvDmgFunctions[i])
++            gpfnMissileSrvDmgFunctions[i] = &MISSMODE_SrvDmgUnported;
++    return 1;
++}
++static const int gbIblisUnported = MISSMODE_FillUnported();
