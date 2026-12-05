@@ -93,9 +93,13 @@ code that `ringoffire`'s DmgCalc1 uses (it reads as 0, so the ring does 100%), a
   `requirespettype`, `requiresweapon`, `localdelay`, …), 33 of monstats', 29 of missiles', and the tables only D2R
   has (monpet, moncalc). They are left out until the code that reads them is ported.
 - **Sounds**: the 29 Warlock sounds the skills name are D2R's own rows and files; the skills are silent.
-- **Strings**: the tool names the new skills from the tables (`strings/00-names.json`). Their descriptions, and the
-  class's and items' text, come from D2R's legacy string files (`data/local/lng/strings-legacy/*.json`), copied into the
-  mod with `--strings DIR`; without them those lines show the game's missing-string text. Not yet run with D2R's files.
+- **Strings**: the tool names the new skills and the three skill pages (Demon, Eldritch, Chaos) itself
+  (`strings/00-names.json`). Their descriptions, the class's and the items' text come from D2R's string files
+  (`data/local/lng/strings/`: the legacy folder has none of the Warlock's), of which `--strings DIR` copies skills,
+  item-modifiers, item-names, item-nameaffixes and monsters into the mod. Run with the player's D2R 3.4 files: of the
+  224 string keys the Warlock's skilldesc and charstats rows name, all but 17 controller-only ones are there; his
+  skill tree tabs read Chaos, Eldritch and Demon Skills. The skill descriptions were not seen in game: the test rig
+  can't hover (the game ignores the scripted mouse moves).
 - **Art**: `tools/resurrected_art.py --chars CHARS_WK --out Mods/iblis-warlock --ui UI_DIR --select SELECT_DIR`
   copies the classic Warlock's character folder (the IblisRoW mod's `data\global\chars\wk`, the standard for his
   look and timing), writes his animation records from its COFs, and copies his skill icons, skill tree panel and

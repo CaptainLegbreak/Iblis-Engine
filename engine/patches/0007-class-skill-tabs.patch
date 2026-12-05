@@ -1,0 +1,35 @@
+diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA9C0.cpp
+--- a/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-05 09:06:10.400083271 -0800
++++ b/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-05 09:06:10.402145755 -0800
+@@ -22,6 +22,8 @@
+ #include "D2ClientApi.h"
+ 
+ extern "C" int IBLIS_ModClassBase(int nClass); // Iblis Engine: the stock class a mod's class uses where a list has seven entries (docs/MODDING.md, "Classes")
++extern "C" const char* IBLIS_ModClassSkillTab(int nClass, int nPage); // Iblis Engine: the string key naming a mod class's skill page (docs/MODDING.md, "Classes")
++extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
+ struct D2SkillStrc;
+ 
+ #ifndef D2_SIZE_T
+@@ -274,6 +276,22 @@
+         TEXT(0x114, 0x57EF);
+         TEXT(0x172, 0x57ED);
+     }
++    else
++    {
++        // Iblis Engine: a mod's class names its three pages by string keys, each drawn over the word "Skills" where
++        // the Necromancer's two-line labels go (page 3 on top, page 1 at the bottom)
++        static const int kY[3] = { 0x172, 0x108, 0x9C };
++        for (int nPage = 1; nPage <= 3; ++nPage)
++        {
++            const wchar_t* wszText = nullptr;
++            const char* szKey = IBLIS_ModClassSkillTab(gnCharClass, nPage);
++            if (szKey[0] && IBLIS_ModStringByKey(szKey, &wszText))
++            {
++                SKILLTREE_DrawText(reinterpret_cast<const Unicode*>(wszText), kY[nPage - 1]);
++                TEXT(kY[nPage - 1] + 0xC, 0x1086);
++            }
++        }
++    }
+ }
+ 
+ unsigned char gbColor; // 0x007C0C50

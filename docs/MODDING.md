@@ -194,10 +194,13 @@ the create screen for the first eight a profile adds.
   - `"skillIcons"` and `"skillTree"`: its skill icon file and skill tree panel, as names under `data\global\ui\`
     (`Spells\\WaSkillicon`), at most 29 characters.
   - Its animations' records go in `animdata\*.txt` (below).
+- **Its skill tab names**: `"skillTabs": ["KEY1", "KEY2", "KEY3"]`, the string keys naming skill pages 1 to 3 (from
+  any string table or a mod's `strings/*.json`). The skill tree draws each over the word "Skills", page 3 on top as
+  the stock classes have it (engine/patches/0007-class-skill-tabs.patch). Without it the tabs are blank.
 - **Experience** has one column per stock class in `experience.txt`; a new class levels by the first (Amazon), as
   1.14d does for a class id outside the seven. 1.14d's columns are all the same.
 - **Not yet:** the Battle.net and TCP/IP screens (their class lists and ladder buttons have seven entries), the
-  class's own sounds, inventory layout and place on the create screen, and class-only checks written against a stock
+  class's own sounds and inventory layout, and class-only checks written against a stock
   class id (an Assassin's claws, a Barbarian's two-handed swords), which a new class doesn't get from its base.
 
 ## Strings
