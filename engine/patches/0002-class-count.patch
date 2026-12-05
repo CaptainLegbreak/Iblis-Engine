@@ -1,0 +1,322 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-05 00:31:07.305827265 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-05 00:28:06.644665618 -0800
+@@ -6831,6 +6831,8 @@
+ 
+ #include "D2LowQualityItemDataTbl.h"
+ 
++int __fastcall DATATBLS_GetPlayerClassCount(); // Iblis Engine: charstats.txt's class count (7 with stock tables); it is also the "no class" value
++
+ struct D2RareAffixTxt
+ {
+     char unk0x00[0x0C];
+@@ -7488,7 +7490,7 @@
+     sub_00526700(wszStats, INV_PrefixColorCode(wszDexReq, bDexRed));
+ 
+     const int nClass = ITEMS_GetClassOfClassSpecificItem(gpHoverItem);
+-    if (nClass != 7)
++    if (nClass != DATATBLS_GetPlayerClassCount())
+     {
+         sub_00526700(wszClass, D2LANG_GetStringFromTblIndex(nClass + 0x2AA5));
+         sub_00526700(wszClass, pNewline);
+@@ -7900,7 +7902,7 @@
+             }
+ 
+             const int nClass = ITEMS_GetClassOfClassSpecificItem(gpHoverItem);
+-            if (nClass != 7)
++            if (nClass != DATATBLS_GetPlayerClassCount())
+             {
+                 Unicode::strcat(wszClassReq, D2LANG_GetStringFromTblIndex(nClass + 0x2AA5));
+                 Unicode::strcat(wszClassReq, pColorEnd);
+diff -ruN a/Source/D2Client/Unknown_004E4670.cpp b/Source/D2Client/Unknown_004E4670.cpp
+--- a/Source/D2Client/Unknown_004E4670.cpp	2026-12-05 00:31:07.166297967 -0800
++++ b/Source/D2Client/Unknown_004E4670.cpp	2026-12-05 00:30:39.091007232 -0800
+@@ -51,6 +51,8 @@
+ #include "D2ClientApi.h"
+ #include "D2LangDecls.h"
+ 
++int __fastcall DATATBLS_GetPlayerClassCount(); // Iblis Engine: charstats.txt's class count (7 with stock tables); it is also the "no class" value
++
+ 
+ 
+ 
+@@ -181,10 +183,10 @@
+         if (nStatId == 0x6B)
+         {
+             Unicode::strcat((Unicode*)wszLine, wszSpace);
+-            int nClass = 7;
++            int nClass = DATATBLS_GetPlayerClassCount();
+             if (SKILLS_IsPlayerClassSkill(nSkillId, &nClass))
+             {
+-                if (nClass < 0 || nClass >= 7)
++                if (nClass < 0 || nClass >= DATATBLS_GetPlayerClassCount())
+                 {
+                     Unicode::strcat((Unicode*)wszLine, wszNewLine);
+                     Unicode::strcat(pBuffer, (Unicode*)wszLine);
+@@ -846,10 +848,10 @@
+         Unicode::strcat(pOut, pSkillName);
+         Unicode::strcat(pOut, pSpace);
+ 
+-        nCharClass = 7;
++        nCharClass = DATATBLS_GetPlayerClassCount();
+         if (!SKILLS_IsPlayerClassSkill(nLayer, &nCharClass))
+             break;
+-        if (nCharClass < 0 || nCharClass > 6)
++        if (nCharClass < 0 || nCharClass >= DATATBLS_GetPlayerClassCount())
+             break;
+ 
+         D2CharStatsTxt* pCharStats = INV_GetCharStatsTxtRecord(nCharClass);
+diff -ruN a/Source/D2Common/D2Common.h b/Source/D2Common/D2Common.h
+--- a/Source/D2Common/D2Common.h	2026-12-05 00:31:07.081697660 -0800
++++ b/Source/D2Common/D2Common.h	2026-12-05 00:28:06.641514465 -0800
+@@ -374,7 +374,8 @@
+ #define PCLASS_ASSASSIN 6
+ #define PCLASS_BARBARIAN 4
+ #define PCLASS_DRUID 5
+-#define PCLASS_INVALID 7
++int __fastcall DATATBLS_GetPlayerClassCount();
++#define PCLASS_INVALID DATATBLS_GetPlayerClassCount() // Iblis Engine: "no class" is the class count, as in D2R
+ #define PCLASS_NECROMANCER 2
+ #define PCLASS_PALADIN 3
+ #define PCLASS_SORCERESS 1
+diff -ruN a/Source/D2Common/DATATBLS/DataTbls.cpp b/Source/D2Common/DATATBLS/DataTbls.cpp
+--- a/Source/D2Common/DATATBLS/DataTbls.cpp	2026-12-05 00:31:07.311933276 -0800
++++ b/Source/D2Common/DATATBLS/DataTbls.cpp	2026-12-05 00:27:57.002512629 -0800
+@@ -1462,6 +1462,16 @@
+ }
+ 
+ // 0x00613F80
++// Iblis Engine: the number of player classes. skills.txt loads before charstats.txt, so the class skill lists are
++// sized by the highest class skills.txt names; everything else asks DATATBLS_GetPlayerClassCount.
++int gnSkillClassCount = 7;
++
++int __fastcall DATATBLS_GetPlayerClassCount()
++{
++    const int nClasses = sgtDataTables.nCharStatsTxtRecordCount > gnSkillClassCount ? sgtDataTables.nCharStatsTxtRecordCount : gnSkillClassCount;
++    return nClasses > 7 ? nClasses : 7;
++}
++
+ void __stdcall DATATBLS_LoadSkills_SkillDescTxt(void* hArchive)
+ {
+     D2TxtLinkStrc* pRangeLinker = 0;
+@@ -1881,8 +1891,16 @@
+     DATATBLS_GetBinFileHandle(hArchive, "skillscode", &sgtDataTables.pSkillsCode, &sgtDataTables.nSkillsCodeSize, &sgtDataTables.nSkillsCodeSizeEx);
+     DATATBLS_GetBinFileHandle(hArchive, "skilldesccode", &sgtDataTables.pSkillDescCode, &sgtDataTables.nSkillDescCodeSize, &sgtDataTables.nSkillDescCodeSizeEx);
+ 
+-    sgtDataTables.nClassSkillCount = (int*)FOG_AllocPool(0, 7 * sizeof(int), ".\\DATATBLS\\DataTbls.cpp", 1366, 0);
+-    for (int nClass = 0; nClass < 7; ++nClass)
++    gnSkillClassCount = 7;
++    for (int nSkill = 0; nSkill < sgtDataTables.nSkillsTxtRecordCount; ++nSkill)
++    {
++        if (sgtDataTables.pSkillsTxt[nSkill].nCharClass >= gnSkillClassCount)
++        {
++            gnSkillClassCount = sgtDataTables.pSkillsTxt[nSkill].nCharClass + 1;
++        }
++    }
++    sgtDataTables.nClassSkillCount = (int*)FOG_AllocPool(0, gnSkillClassCount * sizeof(int), ".\\DATATBLS\\DataTbls.cpp", 1366, 0);
++    for (int nClass = 0; nClass < gnSkillClassCount; ++nClass)
+     {
+         sgtDataTables.nClassSkillCount[nClass] = 0;
+     }
+@@ -1891,7 +1909,7 @@
+     for (nSkillId = 0; nSkillId < sgtDataTables.nSkillsTxtRecordCount; ++nSkillId)
+     {
+         pSkillsTxtRecord = &sgtDataTables.pSkillsTxt[nSkillId];
+-        if (pSkillsTxtRecord->nCharClass >= 0 && pSkillsTxtRecord->nCharClass < 7)
++        if (pSkillsTxtRecord->nCharClass >= 0 && pSkillsTxtRecord->nCharClass < gnSkillClassCount)
+         {
+             ++sgtDataTables.nClassSkillCount[pSkillsTxtRecord->nCharClass];
+         }
+@@ -1916,7 +1934,7 @@
+     }
+ 
+     sgtDataTables.nHighestClassSkillCount = 0;
+-    for (int nClass = 0; nClass < 7; ++nClass)
++    for (int nClass = 0; nClass < gnSkillClassCount; ++nClass)
+     {
+         if (sgtDataTables.nClassSkillCount[nClass] > sgtDataTables.nHighestClassSkillCount)
+         {
+@@ -1924,10 +1942,10 @@
+         }
+     }
+ 
+-    sgtDataTables.nClassSkillList = (short*)FOG_AllocPool(0, sizeof(short) * 7 * sgtDataTables.nHighestClassSkillCount, ".\\DATATBLS\\DataTbls.cpp", 1398, 0);
+-    memset(sgtDataTables.nClassSkillList, 0, sizeof(short) * 7 * sgtDataTables.nHighestClassSkillCount);
++    sgtDataTables.nClassSkillList = (short*)FOG_AllocPool(0, sizeof(short) * gnSkillClassCount * sgtDataTables.nHighestClassSkillCount, ".\\DATATBLS\\DataTbls.cpp", 1398, 0);
++    memset(sgtDataTables.nClassSkillList, 0, sizeof(short) * gnSkillClassCount * sgtDataTables.nHighestClassSkillCount);
+ 
+-    for (int nClass = 0; nClass < 7; ++nClass)
++    for (int nClass = 0; nClass < gnSkillClassCount; ++nClass)
+     {
+         sgtDataTables.nClassSkillCount[nClass] = 0;
+     }
+@@ -1939,7 +1957,7 @@
+     for (int i = 0; i < sgtDataTables.nSkillsTxtRecordCount; ++i)
+     {
+         pSkillsTxtRecord = &sgtDataTables.pSkillsTxt[i];
+-        if (pSkillsTxtRecord->nCharClass >= 0 && pSkillsTxtRecord->nCharClass < 7)
++        if (pSkillsTxtRecord->nCharClass >= 0 && pSkillsTxtRecord->nCharClass < gnSkillClassCount)
+         {
+             sgtDataTables.nClassSkillList[pSkillsTxtRecord->nCharClass * sgtDataTables.nHighestClassSkillCount + sgtDataTables.nClassSkillCount[pSkillsTxtRecord->nCharClass]] = i;
+             ++sgtDataTables.nClassSkillCount[pSkillsTxtRecord->nCharClass];
+diff -ruN a/Source/D2Common/ITEMS/Items.cpp b/Source/D2Common/ITEMS/Items.cpp
+--- a/Source/D2Common/ITEMS/Items.cpp	2026-12-05 00:31:07.101073185 -0800
++++ b/Source/D2Common/ITEMS/Items.cpp	2026-12-05 00:28:12.210300384 -0800
+@@ -89,7 +89,7 @@
+ 
+ #define IFLAG_NOSELL 0x00001000
+ 
+-#define NUMBER_OF_PLAYERCLASSES 7
++#define NUMBER_OF_PLAYERCLASSES DATATBLS_GetPlayerClassCount()
+ 
+ #define WEAPONCLASS_HTH 0
+ 
+@@ -338,6 +338,8 @@
+ #include "D2NpcTxt.h"
+ #include "D2GameDecls.h"
+ 
++int __fastcall DATATBLS_GetPlayerClassCount(); // Iblis Engine: charstats.txt's class count (7 with stock tables); it is also the "no class" value
++
+ 
+ unsigned short __stdcall ITEMS_GetAutoAffix(D2UnitStrc* pItem);                                             // 0x00627F20
+ 
+@@ -2073,7 +2075,7 @@
+         D2ItemTypesTxt* pItemTypesTxtRecord = DATATBLS_GetItemTypesTxtRecord(ITEMS_GetItemType(pItem));
+         if (pItemTypesTxtRecord)
+         {
+-            return pItemTypesTxtRecord->nClass < 7;
++            return pItemTypesTxtRecord->nClass < DATATBLS_GetPlayerClassCount();
+         }
+     }
+ 
+@@ -2086,13 +2088,13 @@
+     if (pItem && pItem->dwUnitType == UNIT_ITEM)
+     {
+         D2ItemTypesTxt* pItemTypesTxtRecord = DATATBLS_GetItemTypesTxtRecord(ITEMS_GetItemType(pItem));
+-        if (pItemTypesTxtRecord && pItemTypesTxtRecord->nClass < 7)
++        if (pItemTypesTxtRecord && pItemTypesTxtRecord->nClass < DATATBLS_GetPlayerClassCount())
+         {
+             return pItemTypesTxtRecord->nClass;
+         }
+     }
+ 
+-    return 7;
++    return DATATBLS_GetPlayerClassCount();
+ }
+ 
+ // 0x00629B50
+@@ -8102,7 +8104,7 @@
+             char nCharClass;
+             if (pPlayer && !GAME_GetUnitTypeOrInvalid(pPlayer) && (nCharClass = pSkillsTxtRecord->nCharClass) >= 0)
+             {
+-                if (nCharClass < 7 && (unsigned char)GAME_GetUnitClassId(pPlayer) == nCharClass)
++                if (nCharClass < DATATBLS_GetPlayerClassCount() && (unsigned char)GAME_GetUnitClassId(pPlayer) == nCharClass)
+                 {
+                     nLevel = pSkillsTxtRecord->wReqLevel;
+                     if (nLevel > nRequiredLevel)
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-05 00:31:07.082394434 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-05 00:27:57.004599354 -0800
+@@ -50,6 +50,8 @@
+ #include "D2ClientApi.h"
+ #include "D2LanguageNames.h"
+ 
++int __fastcall DATATBLS_GetPlayerClassCount(); // Iblis Engine: charstats.txt's class count (7 with stock tables); it is also the "no class" value
++
+ #define LVLSUB_UNUSED_INVALID -1
+ 
+ #define PATH_CURRENT_ROOM_INVALID 2
+@@ -4391,7 +4393,7 @@
+ // 0x006460F0
+ int __stdcall SKILLS_GetClassSkillId(int nClassId, int nPosition)
+ {
+-    if (nClassId >= 0 && nClassId < 7)
++    if (nClassId >= 0 && nClassId < DATATBLS_GetPlayerClassCount())
+     {
+         if (nPosition >= 0 && nPosition < sgptDataTables->nClassSkillCount[nClassId])
+         {
+@@ -4407,7 +4409,7 @@
+ // 0x00646140
+ int __stdcall SKILLS_GetPlayerSkillCount(int nClassId)
+ {
+-    if (nClassId >= 0 && nClassId < 7)
++    if (nClassId >= 0 && nClassId < DATATBLS_GetPlayerClassCount())
+     {
+         return sgptDataTables->nClassSkillCount[nClassId];
+     }
+diff -ruN a/Source/D2Game/D2Game.h b/Source/D2Game/D2Game.h
+--- a/Source/D2Game/D2Game.h	2026-12-05 00:31:07.171341564 -0800
++++ b/Source/D2Game/D2Game.h	2026-12-05 00:27:57.012638635 -0800
+@@ -647,7 +647,8 @@
+ #define N84 84
+ #define NNEG1 -1
+ #define NRNG 0x6ac690c5u
+-#define NUMBER_OF_PLAYERCLASSES 7
++int __fastcall DATATBLS_GetPlayerClassCount();
++#define NUMBER_OF_PLAYERCLASSES DATATBLS_GetPlayerClassCount()
+ #define NUM_ACTS 5
+ #define OBJECT_EXPLODINGBARREL 11
+ #define OBJECT_INTERACT_TRAPPED 0x80
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-05 00:31:07.272328395 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-05 00:27:57.009964435 -0800
+@@ -727,6 +727,8 @@
+ #include "StormApi2.h"
+ #include "D2CommonApi3.h"
+ 
++int __fastcall DATATBLS_GetPlayerClassCount(); // Iblis Engine: charstats.txt's class count (7 with stock tables); it is also the "no class" value
++
+ 
+ 
+ 
+@@ -1311,7 +1313,7 @@
+     {
+         return 0;
+     }
+-    if (nPlayerClass >= 7)
++    if (nPlayerClass >= DATATBLS_GetPlayerClassCount())
+     {
+         return 0;
+     }
+diff -ruN a/Source/D2Game/PLAYER/PlrSave2.cpp b/Source/D2Game/PLAYER/PlrSave2.cpp
+--- a/Source/D2Game/PLAYER/PlrSave2.cpp	2026-12-05 00:31:07.174899415 -0800
++++ b/Source/D2Game/PLAYER/PlrSave2.cpp	2026-12-05 00:27:57.012237873 -0800
+@@ -265,6 +265,8 @@
+ 
+ #include "D2CorpseSave.h"
+ 
++int __fastcall DATATBLS_GetPlayerClassCount(); // Iblis Engine: charstats.txt's class count (7 with stock tables); it is also the "no class" value
++
+ D2UnitStrc* __fastcall SUNIT_GetServerUnit(D2GameStrc* ptGame, int nUnitType, int nUnitGUID); // 0x00552F60
+ 
+ 
+@@ -1138,7 +1140,7 @@
+     int nError = PLRSAVE2_CheckPlayerFlags(pGame, (unsigned short)pHeader->dwSaveFlags, pClient);
+     if (nError)
+         return nError;
+-    if (pHeader->nClass > 7)
++    if (pHeader->nClass > DATATBLS_GetPlayerClassCount())
+         return 4;
+     int nClass = pHeader->nClass;
+     CLIENTS_SetClassId(pClient, nClass);
+diff -ruN a/Source/D2Game/UNIT/SUnit.cpp b/Source/D2Game/UNIT/SUnit.cpp
+--- a/Source/D2Game/UNIT/SUnit.cpp	2026-12-05 00:31:06.960488289 -0800
++++ b/Source/D2Game/UNIT/SUnit.cpp	2026-12-05 00:27:57.011207800 -0800
+@@ -94,6 +94,8 @@
+ #include "D2CommonApi2.h"
+ #include "D2ClientApi.h"
+ 
++int __fastcall DATATBLS_GetPlayerClassCount(); // Iblis Engine: charstats.txt's class count (7 with stock tables); it is also the "no class" value
++
+ 
+ int __stdcall UNITS_ChangeAnimMode(D2UnitStrc* pUnit, int nMode); // 0x00624690
+ 
+@@ -2112,7 +2114,7 @@
+     switch (nUnitType)
+     {
+     case UNIT_PLAYER:
+-        if ((unsigned int)nClassId >= 7)
++        if ((unsigned int)nClassId >= (unsigned int)DATATBLS_GetPlayerClassCount())
+         {
+             return 0;
+         }
