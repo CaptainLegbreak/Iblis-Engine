@@ -6,7 +6,7 @@ through GDI. That brings fullscreen, and fullscreen at the display's own resolut
 
 | Command line | What it gives |
 |---|---|
-| `-sdl` | Fullscreen at the desktop's size: the whole game drawn 600 rows tall and scaled up, as `-hud` (the original zoom; `-hudlayer` draws the world 1:1 under the large HUD instead, and `-nohudlayer` the HUD at 1.14d's size; docs/ENGINE_HUD_LAYER.md). The menus' 800×600 frame is scaled to fit, its shape kept, with bars at the sides |
+| `-sdl` | Fullscreen at the desktop's size: the whole game drawn 600 rows tall and scaled up, as `-hud` (the classic zoom, also at a size from `-res` or Video Options; `-hudlayer` draws the world 1:1 under the large HUD instead, and `-nohudlayer` the HUD at 1.14d's size; docs/ENGINE_HUD_LAYER.md). The menus' 800×600 frame is scaled to fit, its shape kept, with bars at the sides |
 | `-sdl -res WxH` | Fullscreen at that size, scaled to fit the display if it isn't the display's size |
 | `-sdl -w` | Windowed, as `-w`, presented through SDL |
 | (no `-sdl`) | 1.14d's renderers, unchanged |

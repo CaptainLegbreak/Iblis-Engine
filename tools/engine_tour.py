@@ -33,13 +33,11 @@ GAMEDIR = ARGS[0]
 OUT = ARGS[1] if len(ARGS) > 1 else '/tmp/engine_tour'
 W, H = map(int, SIZE.split('x'))
 # The game's frame: the screen's own size, or with -hud 600 rows at its shape (at least 800 wide), scaled to fill.
-# Under -sdl the default is -hud's (the original zoom). The HUD layer: -hudlayer, or -sdl with -res; off with
-# -nohudlayer (docs/ENGINE_HUD_LAYER.md).
+# Under -sdl the default is the classic zoom, -hud's scaled game, at every size. The HUD layer: -hudlayer; off with
+# -nohudlayer (docs/ENGINE_HUD_LAYER.md). The frame below assumes a -res of the screen's shape.
 _F = FLAGS.split()
-_RES = '-res' in _F
-_HUD = '-hud' in _F or ('-sdl' in _F and not _RES and '-w' not in _F and
-                        '-hudlayer' not in _F and '-nohudlayer' not in _F)
-LAYER = '-nohudlayer' not in _F and ('-hudlayer' in _F or ('-sdl' in _F and _RES and '-hud' not in _F))
+_HUD = '-hud' in _F or ('-sdl' in _F and '-hudlayer' not in _F and '-nohudlayer' not in _F)
+LAYER = '-nohudlayer' not in _F and '-hudlayer' in _F
 if (_HUD or LAYER) and H > 600:
     FW, FH = max(800, (W * 600 // H) & ~1), 600
 else:
