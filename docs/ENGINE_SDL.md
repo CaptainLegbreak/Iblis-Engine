@@ -10,7 +10,7 @@ through GDI. That brings fullscreen, and fullscreen at the display's own resolut
 | `-sdl -res WxH` | Fullscreen at that size, scaled to fit the display if it isn't the display's size |
 | `-sdl -w` | Windowed, as `-w`, presented through SDL |
 | (no `-sdl`) | 1.14d's renderers, unchanged |
-| `-3dfx` | 1.14d's Glide renderer at 800x600, with its Perspective option, through a 64-bit glide3x.dll in `Iblis64\` next to the exe (dgVoodoo2's `3Dfx\x64\Glide3x.dll`; Iblis-64's 0052). Wins over IblisEngine.ini's `-sdl`. None of the engine's resolution, HUD or zoom work applies to it |
+| `-3dfx` | 1.14d's Glide renderer with its Perspective option, through a 64-bit glide3x.dll in `Iblis64\` next to the exe (dgVoodoo2's `3Dfx\x64\Glide3x.dll`; Iblis-64's 0052). In game it uses the classic zoom at the desktop's shape, with the centred HUD, and dgVoodoo2 scales it to the screen (docs/ENGINE_GLIDE.md). Wins over IblisEngine.ini's `-sdl` |
 | `-d3d` | 1.14d's Direct3D renderer, the same way (Iblis-64's 0051). It runs under Wine, but real 64-bit Windows has no 64-bit DirectX 6/7 Direct3D, so there it stops at "Found no valid Direct3D devices" |
 
 ## How it works
