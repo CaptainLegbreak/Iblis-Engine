@@ -43,7 +43,10 @@ the engine's lists, 2026-12-05. The missiles' hit and client functions are not i
 
 **No new skill function numbers (11):** Summon Goatman, Demonic Mastery, Summon Tainted, Summon Defiler, Levitate, Hex Bane, Hex Siphon, Psychic Ward, Hex Purge, Enhanced Entropy, Apocalypse. Of these the three summons also need the demons' monster rows and
 the pet framework, the masteries and Levitate their passive states, and the hexes and Apocalypse their aura states,
-so "no new number" is not yet "works": only Miasma Bolt's cast has been seen in game.
+so "no new number" is not yet "works". Seen in game so far (in town, with the test mod): Miasma Bolt casts and
+flies; Summon Goatman raises a goatman that stands by the Warlock (D2R's demon scaling from monpet.txt is not
+applied); Hex Bane and Psychic Ward play the cast and do nothing visible (no target in town; their states and
+effects are unchecked).
 
 **Need new functions (19):**
 
