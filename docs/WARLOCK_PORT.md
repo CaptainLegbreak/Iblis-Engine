@@ -34,6 +34,41 @@ With that mod in a profile (checked under Wine): the create screen offers the Wa
 starting stats and items, the skill tree shows its skills at D2R's places, the character saves and reloads, and
 choosing and using a Warlock skill in town does nothing and does not crash.
 
+## The 30 skills against 1.14d's function lists
+
+1.14d fills skill server do functions 0 to 152, server start 0 to 65, client do 0 to 96 and client start 0 to 53,
+and missile server do functions 0 to 37 and damage functions 0 to 14. A skill whose rows only use those numbers
+runs on code the engine has; a higher number is code to port from the matched D2R functions. (From the tables and
+the engine's lists, 2026-12-05. The missiles' hit and client functions are not in this count yet.)
+
+**No new skill function numbers (11):** Summon Goatman, Demonic Mastery, Summon Tainted, Summon Defiler, Levitate, Hex Bane, Hex Siphon, Psychic Ward, Hex Purge, Enhanced Entropy, Apocalypse. Of these the three summons also need the demons' monster rows and
+the pet framework, the masteries and Levitate their passive states, and the hexes and Apocalypse their aura states,
+so "no new number" is not yet "works": only Miasma Bolt's cast has been seen in game.
+
+**Need new functions (19):**
+
+| Skill | Skill functions past 1.14d's | Missile functions past 1.14d's |
+|---|---|---|
+| Death Mark | server do 155 | none |
+| Blood Oath | server start 66 | none |
+| Engorge | client do 102, server do 161 | none |
+| Blood Boil | client do 105, server do 160 | none |
+| Consume | client start 56, server do 159, server start 69 | none |
+| Bind Demon | client do 106, client start 61, server do 158 | `binddemonchannelmaker` do 43 |
+| Eldritch Blast | client do 109, client start 60, server do 165 | none |
+| Echoing Strike | client do 104, server do 166 | `echoingstrike` damage 16, `echoingstrike` do 44 |
+| Blade Warp | client do 104, server do 166 | none |
+| Cleave | client do 103, client start 59, server do 164, server start 68 | none |
+| Mirrored Blades | client do 104, client start 57, server do 166, server start 68 | none |
+| Sigil Lethargy | client do 101, server do 157 | none |
+| Ring of Fire | client do 99, server do 154 | `ringoffire` damage 17 |
+| Miasma Bolt | none | `miasmaboltcloud` do 41 |
+| Sigil Rancor | client do 101, server do 157 | none |
+| Flame Wave | client do 100, server do 156 | `flamewave` do 38, `flamewaveunveiling` do 42 |
+| Miasma Chains | server do 167 | `miasmachains` do 45, `miasmachainscloud` do 41, `miasmachainscloudmaker` do 43, `miasmachainsmaker` do 43 |
+| Sigil Death | client do 101, server do 157 | none |
+| Abyss | none | `abysscenter` do 39, `abyssexplode` do 39 |
+
 ## What the tables still point at that the engine lacks
 
 - **Skill code.** The new skills call server do functions 154 to 171, server start functions up to 70, client do
