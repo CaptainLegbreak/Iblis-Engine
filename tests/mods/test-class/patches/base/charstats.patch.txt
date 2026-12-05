@@ -1,0 +1,2 @@
+class	str	dex	int	vit	stamina	hpadd	ManaRegen	ToHitFactor	WalkVelocity	RunVelocity	RunDrain	LifePerLevel	StaminaPerLevel	ManaPerLevel	LifePerVitality	StaminaPerVitality	ManaPerMagic	StatPerLevel	BlockFactor	baseWClass	Skill 1	Skill 2	Skill 3	Skill 4	Skill 5	item1	item1loc	item1count	item2	item2count	item3	item3count	item4	item4count
+TestClass	15	25	25	15	79	10	300	-10	6	9	20	6	4	8	8	4	8	5	15	hth	Attack	Kick	Throw	Unsummon	Left Hand Throw	wnd	rarm	1	hp1	4	tsc	1	isc	1
