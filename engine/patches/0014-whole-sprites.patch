@@ -1,0 +1,74 @@
+diff -ruN a/Source/D2CMP/SRC/SpriteCache.cpp b/Source/D2CMP/SRC/SpriteCache.cpp
+--- a/Source/D2CMP/SRC/SpriteCache.cpp	2026-12-05 13:48:25.020230148 -0800
++++ b/Source/D2CMP/SRC/SpriteCache.cpp	2026-12-05 13:48:04.045983964 -0800
+@@ -196,6 +196,8 @@
+ 
+ 
+ static int D2CMPSpriteBuildName(D2GfxDataStrc* pContext, char* szOut); // 0x005FE2B0
++extern "C" const char* IBLIS_ModProfile();
++extern "C" int IBLIS_ModPrefersDc6(const char* szDccPath);
+ 
+ void __stdcall D2CMPSpriteInitFrames(D2CmpSpriteFileStrc* pFile, D2GfxDataStrc* pContext, D2CmpSpriteEntryStrc* pEntry);
+ 
+@@ -494,6 +496,12 @@
+         {
+             wsprintfA(szOut, "%s\\%s\\%s\\%s.dcc", szDir, szToken, szComponent, szName);
+             pContext->dwFlags |= 1;
++            // Iblis Engine: a mod's whole-body sprite, a .dc6 where Diablo II has a .dcc (docs/MODDING.md).
++            if (*IBLIS_ModProfile() && IBLIS_ModPrefersDc6(szOut))
++            {
++                wsprintfA(szOut, "%s\\%s\\%s\\%s.dc6", szDir, szToken, szComponent, szName);
++                pContext->dwFlags &= ~1;
++            }
+         }
+         else
+         {
+@@ -605,6 +613,12 @@
+         if (SpriteCache_IsCompressible(pContext) && gbCmpCompressedDataMode)
+         {
+             pContext->dwFlags |= 1;
++            // Iblis Engine: the path decides whether a mod's .dc6 stands in for the .dcc (it clears the flag then).
++            if (*IBLIS_ModProfile())
++            {
++                char szPath[0x104];
++                D2CMPSpriteBuildPath(szOut, pContext, szPath);
++            }
+         }
+         return 1;
+     }
+diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.cpp
+--- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-05 13:48:25.081827338 -0800
++++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-05 13:48:24.608827114 -0800
+@@ -1943,6 +1943,21 @@
+     return nDefault;
+ }
+ 
++// Iblis Engine: a whole-sprite class (manifest "sprite": "whole", docs/MODDING.md) is drawn by its torso layer
++// alone, whose files are named by the body armour's weight (lit, med, hvy) in every mode, death included, and with a
++// shield in either hand by that weight's shield set: the token's last letter becomes s (lis, mes, hvs).
++extern "C" int IBLIS_ModClassWholeSprite(int nClass);
++static unsigned int GFXUTIL_WholeSpriteArmorToken(D2InventoryStrc* pInventory, unsigned int dwToken)
++{
++    for (int nBodyLoc = 4; nBodyLoc <= 5; ++nBodyLoc)
++    {
++        D2UnitStrc* pItem = INVENTORY_GetItemFromBodyLoc(pInventory, nBodyLoc);
++        if (pItem && ITEMS_CanBeEquipped(pItem) && ITEMS_CheckItemTypeIdByItemId(pItem->dwClassId, 51))
++            return (dwToken & 0xFF00FFFF) | ((unsigned int)'s' << 16);
++    }
++    return dwToken;
++}
++
+ // 0x004DB7B0
+ static int __stdcall GFXUTIL_ResolveUnitCelContext(D2UnitStrc* pUnit, D2GfxDataStrc* pToken, int nMode, int* pItemId)
+ {
+@@ -2019,7 +2034,9 @@
+             D2UnitStrc* pItem = INVENTORY_GetCompositItem(pInventory, pToken->nComponent);
+             if (COMPOSIT_IsArmorComponent(pToken->nComponent))
+             {
+-                if (pToken->nMode != 0x11 && pToken->nMode != 0)
++                if (pToken->nComponent == 1 && IBLIS_ModClassWholeSprite(pToken->nUnitIndex))
++                    pToken->dwArmorType = GFXUTIL_WholeSpriteArmorToken(pInventory, gaClassTokens[COMPOSIT_GetArmorTypeFromComponent(1, &tComps.n0)]);
++                else if (pToken->nMode != 0x11 && pToken->nMode != 0)
+                     pToken->dwArmorType = gaClassTokens[COMPOSIT_GetArmorTypeFromComponent(pToken->nComponent, &tComps.n0)];
+                 else
+                     pToken->dwArmorType = 0x2074696C;
