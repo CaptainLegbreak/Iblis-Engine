@@ -4,15 +4,16 @@ The HUD layer is `-hud`'s large HUD at every resolution while the world is drawn
 world is the desktop's size, or the size chosen in Video Options (or given with `-res`). Because the world is drawn
 1:1 at that size, the camera is zoomed out: the view shows much more of the level than 800x600 did.
 
-Under `-sdl` the default is the original zoom (since 2026-12-04; from 2026-12-03 the layer was): fullscreen at the
-desktop's size, the game runs as with `-hud`, so the world shows as much as at 800x600 and the HUD is as large as
-the layer's. The layer is chosen with `-hudlayer`.
+Under `-sdl` the default is the classic zoom (since 2026-12-04; from 2026-12-03 the layer was), at every size: the
+desktop's, the one given with `-res` or the one chosen in Video Options. The screen (or the window, with `-w`) keeps
+that size, and the game runs as with `-hud`: 600 rows tall at the screen's shape, scaled up to fill it. The HUD and
+the view are 800x600's at every resolution; the art's pixels are larger. The menu shows the size chosen (1920x1080),
+not the game's own (1066x600). The layer is chosen with `-hudlayer`.
 
 | Flags | What you get |
 |---|---|
-| `-sdl` | Fullscreen at the desktop's size: the whole game drawn 600 rows tall and scaled up (as `-hud`) |
+| `-sdl`, `-sdl -res WxH`, or a size chosen in Video Options | The classic zoom: the whole game drawn 600 rows tall at the size's shape and scaled up to fill it |
 | `-sdl -hudlayer` | The HUD layer: the same HUD, the world at the full resolution (zoomed out) |
-| `-sdl -res WxH`, or a size chosen in Video Options | The HUD layer at that size |
 | `-sdl -nohudlayer` | The high resolution with 1.14d's HUD at its own size (docs/ENGINE_RESOLUTION.md) |
 | `-sdl -hud [HEIGHT]` | The whole game drawn HEIGHT rows tall and scaled up (`-hud -hudlayer` gives the layer) |
 | no `-sdl` | 1.14d's renderers: no layer, as the replays run |

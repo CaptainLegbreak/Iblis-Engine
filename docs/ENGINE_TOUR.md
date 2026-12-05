@@ -43,4 +43,4 @@ Run at 1024x768, 1280x720, 1280x1024, 1366x768, 1600x900, 1920x1080, 2560x1440 a
 `-hud`, it found the crash on entering the game at some sizes (Iblis-64's 0047-pool-index). With that fixed, all
 16 runs go 23 of 23 steps with 0 faults.
 
-Under `-sdl` the tour expects the game's default, `-hud`'s scaled game (docs/ENGINE_HUD_LAYER.md); `-hudlayer`, `-res` and `-nohudlayer` in `--args` move its clicks to those modes.
+Under `-sdl` the tour expects the game's default, the classic zoom (docs/ENGINE_HUD_LAYER.md), also with a `-res` of the screen's shape; `-hudlayer` and `-nohudlayer` in `--args` move its clicks to those modes.
