@@ -42,6 +42,8 @@ Each step is one PR with its check.
 | D9 | Diablo I's interface | Talk boxes with scrolling speech, the text-menu shops, Cain's identify, item boxes and ground labels in Diablo I's look; the classic inventory option (the Darkening repo's PIPELINE.md, decision 6) | Every Tristram townsperson talks and trades through Diablo I's screens; an item's box matches Diablo I's |
 | D10 | Content switches | A host setting that leaves out rows a mod marks (the `hellfire` mark): Hellfire's quests, townsfolk and places, with its progress kept, never cleared | A Hellfire-off game shows no Hive, Crypt or Hellfire townsfolk; the same character's Hellfire progress is back in a Hellfire-on game |
 
+Status: D1 and D2 are done (2026-12-05). D2's whole-sprite monsters need only data on the same engine change (a one-layer COF and `.dc6` files); the Diablo I Zombie waits on the Darkening's monster rows (held until D7). Diablo I's 20 frames a second are written as Diablo II speed 205 (204.8 exactly; one frame in 1,280 early, and every animation restarts long before), so no fractional rate was needed.
+
 After D10 the work is the mod's content on these pieces: every quest (cut ones included), the Uber bosses, the
 twenty drafted spells, balance.
 

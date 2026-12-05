@@ -203,6 +203,15 @@ the create screen for at most eight.
   - `"skillIcons"` and `"skillTree"`: its skill icon file and skill tree panel, as names under `data\global\ui\`
     (`Spells\\WaSkillicon`), at most 29 characters.
   - Its animations' records go in `animdata\*.txt` (below).
+- **Whole-sprite classes** (`"sprite": "whole"`, engine/patches/0014-whole-sprites.patch): the class is drawn as
+  one figure per mode and direction, as Diablo I draws its heroes, instead of Diablo II's layers. Its COFs have one
+  layer, the torso (`TR`), and that layer's files are named by the body armour's weight (`lit`, `med`, `hvy`, from
+  the armour's `Torso` column) in every mode, death included, and with a shield in either hand by that weight's
+  shield set (`lis`, `mes`, `hvs`): `DWTRlisA11hs.dc6` is a Darkening Warrior in light armour with a shield,
+  attacking with a one-handed swinging weapon. The weapon class comes from the item as for any class.
+- **DC6 files for units**: a player, monster or object sprite that a mod brings as a `.dc6` and that no mod brings
+  as a `.dcc` is read as the `.dc6` (Diablo II itself reads `.dcc` for nearly every unit). That is how whole-body
+  sprites, which are already cut frame by frame, come in.
 - **Its voice and body sounds**: `"soundPrefix": "warlock"` plays, in place of each base-class sound named
   `<base>_x` (necromancer_hit_1, necromancer_cantcarry_1, necromancer_act1_complete_andariel), the row named
   `warlock_x` when the sound table has one (the mod adds those rows in `sounds.txt`); the rest stay the base's

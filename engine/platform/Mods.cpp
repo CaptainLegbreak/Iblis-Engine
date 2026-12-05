@@ -19,6 +19,7 @@
 #include <cstring>
 #include <algorithm>
 #include <map>
+#include <mutex>
 #include <memory>
 #include <string>
 #include <vector>
@@ -97,7 +98,8 @@ struct ModClass
     std::string aSkillTabs[3];                 // "skillTabs": the string keys naming skill pages 1 to 3
     std::string sSoundPrefix;                  // "soundPrefix": its sounds' names in place of its base's (warlock_hit_1 for necromancer_hit_1)
     int nBase = 0;   // the stock class (0 to 6) whose art, sounds and UI layout it uses where it has none of its own
-    bool bFigure = false;   // "figure": stands on the create screen; without it the class is in its "Classes" list
+    bool bFigure = false;
+    bool bWholeSprite = false;   // "sprite": "whole": drawn from whole-body sprites (docs/MODDING.md, "Whole-sprite classes")   // "figure": stands on the create screen; without it the class is in its "Classes" list
 };
 
 struct Mod
@@ -784,6 +786,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"figure\" that isn't true or false.");
                 tClass.bFigure = pFigure->bValue;
             }
+            if (const Json* pSprite = tItem.Get("sprite"))
+            {
+                if (pSprite->eType != Json::String || (pSprite->sValue != "whole" && pSprite->sValue != "layers"))
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"sprite\" that isn't \"whole\" or \"layers\".");
+                tClass.bWholeSprite = pSprite->sValue == "whole";
+            }
             if (const Json* pPrefix = tItem.Get("soundPrefix"))
             {
                 if (pPrefix->eType != Json::String || pPrefix->sValue.empty())
@@ -1251,6 +1259,14 @@ extern "C" int IBLIS_ModClassHasFigure(int nClass)
     return pClass ? (int)pClass->bFigure : 1;
 }
 
+// Whether a class is drawn from whole-body sprites ("sprite": "whole"): its torso layer is the whole figure, named
+// by its armour's weight and, with a shield worn, that weight's shield set.
+extern "C" int IBLIS_ModClassWholeSprite(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && pClass->bWholeSprite;
+}
+
 // A class's own art, by what it is for (createScreen, skillIcons, skillTree), or "" when it uses its base's.
 extern "C" const char* IBLIS_ModClassArt(int nClass, const char* szWhat)
 {
@@ -1392,6 +1408,31 @@ extern "C" int IBLIS_ModFindFile(const char* szName, char* szOut, int nOutSize, 
         return 1;
     }
     return 0;
+}
+
+// A unit's sprite file (the .dcc path Diablo II asks for) that a mod brings as a .dc6 and no mod brings as a .dcc:
+// 1, and the game reads the .dc6 (whole-body sprites, docs/MODDING.md). Answers are kept per path.
+extern "C" int IBLIS_ModPrefersDc6(const char* szDccPath)
+{
+    static std::mutex tLock;
+    static std::map<std::string, int> aKnown;
+    if (!State().bActive || !szDccPath)
+        return 0;
+    std::lock_guard<std::mutex> tGuard(tLock);
+    const std::string sDcc = Lower(szDccPath);
+    const auto itKnown = aKnown.find(sDcc);
+    if (itKnown != aKnown.end())
+        return itKnown->second;
+    int nResult = 0;
+    if (sDcc.size() > 4 && sDcc.compare(sDcc.size() - 4, 4, ".dcc") == 0)
+    {
+        const std::string sDc6 = sDcc.substr(0, sDcc.size() - 4) + ".dc6";
+        char szPath[MAX_PATH];
+        void* hArchive = nullptr;
+        nResult = IBLIS_ModFindFile(sDc6.c_str(), szPath, sizeof(szPath), &hArchive) && !IBLIS_ModFindFile(sDcc.c_str(), szPath, sizeof(szPath), &hArchive);
+    }
+    aKnown[sDcc] = nResult;
+    return nResult;
 }
 
 // ---- Characters and their mods (E2) ----
