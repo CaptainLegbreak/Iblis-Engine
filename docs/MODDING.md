@@ -382,7 +382,8 @@ A mod's skill can be a scroll's (engine/patches/0061-mod-scroll-skills.patch): a
 `ScrollSkill` of an item code (a scroll: an item type whose equivalent is `scro`), and its skills.txt row is marked
 `scroll` with `checkfunc` 5 but keeps its own do function (or a native `skill.cast` behaviour) instead of the scrolls'
 113. Carrying such items puts the skill in the player's skill list with their count, as Diablo II does for its scrolls of
-Town Portal, and each cast that does something uses one of them up. The Darkening's Hellfire runes are the example.
+Town Portal, and each cast that does something uses one of them up (a native behaviour's by its result; a cast on a
+spell's own do function whenever it reaches it, engine/patches/0062-scroll-missile-spells.patch). The Darkening's Hellfire runes are the example.
 
 A mod's items can be used in its native code (engine/patches/0054-item-use.patch; framework step D7). An `item.use`
 behaviour registered under an item's code (case-blind, its three or four letters) runs on the server when a player

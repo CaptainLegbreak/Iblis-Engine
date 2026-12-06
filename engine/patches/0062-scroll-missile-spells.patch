@@ -1,0 +1,16 @@
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 14:18:39.472343568 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 14:11:08.249562987 -0800
+@@ -3222,8 +3222,10 @@
+         nResult = pDoFunc(pGame, pUnit, nSkillId, nSkillLevel);
+     }
+     // Iblis Engine: a mod's scroll skill (marked scroll, with a do function other than the scrolls' own, 113, which
+-    // uses its item itself) uses up one of its scrolls when the cast did something (engine/patches/0061)
+-    if (nResult && pUnit->dwUnitType == UNIT_PLAYER && SKILLS_CHECK_FLAG(pSkillsTxtRecord, 36 /* scroll */)
++    // uses its item itself) uses up one of its scrolls when the cast did something (engine/patches/0061): a native
++    // behaviour says so by its result; a spell's own do function often returns 0 when its work is its missile (a
++    // fireball), so there the cast reaching this point counts (engine/patches/0062)
++    if ((pfnNative ? nResult : 1) && pUnit->dwUnitType == UNIT_PLAYER && SKILLS_CHECK_FLAG(pSkillsTxtRecord, 36 /* scroll */)
+         && pSkillsTxtRecord->wSrvDoFunc != 113)
+         IBLIS_ItemUseUpScroll(pGame, pUnit, nSkillId);
+ 
