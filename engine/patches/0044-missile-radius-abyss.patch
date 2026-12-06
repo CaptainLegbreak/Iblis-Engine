@@ -1,0 +1,147 @@
+diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
+--- a/Source/D2Client/UNIT/Missile.cpp	2026-12-06 06:14:52.646618384 -0800
++++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-06 06:03:53.954311803 -0800
+@@ -481,6 +481,8 @@
+ void __stdcall PATH_AllocDynamicPath(D2PoolSystemStrc* pMemPool, D2ActiveRoomStrc* pRoom, int nX, int nY, D2UnitStrc* pUnit, int bSetFlag); // 0x00649D00
+ 
+ extern "C" int IBLIS_MissileRangeCalc(int nMissile);
++extern "C" int IBLIS_MissileRadiusCalc(int nMissile);
++void __stdcall MISSILE_SetStreamRange(D2UnitStrc* pMissile, short nStreamRange); // 0x0064A540
+ 
+ // 0x004CC800
+ static inline int __stdcall MISSILE_CheckDistanceAndLineOfSight(int nMaxDistanceSq, int nX, int nY, D2ActiveRoomStrc* pRoom, int nOffsetX, int nOffsetY)
+@@ -6553,6 +6555,11 @@
+     }
+ 
+     MISSILE_SetTotalFrames(pMissile, nRange);
++    {
++        const int nIblisRadiusCalc = IBLIS_MissileRadiusCalc(pMissileParams->nMissile);   // Iblis Engine: D2R's Radius
++        if (nIblisRadiusCalc >= 0)
++            MISSILE_SetStreamRange(pMissile, (short)MISSILE_EvaluateMissileFormula(pMissile, pMissileParams->pOwner, nIblisRadiusCalc, pMissileParams->nMissile, pMissileParams->nSkillLevel));
++    }
+     MISSILE_SetCurrentFrame(pMissile, nRange);
+ 
+     if (pMissileParams->dwFlags & 0x800)
+diff -ruN a/Source/D2Common/DATATBLS/MissileTbls.cpp b/Source/D2Common/DATATBLS/MissileTbls.cpp
+--- a/Source/D2Common/DATATBLS/MissileTbls.cpp	2026-12-06 06:14:52.647632381 -0800
++++ b/Source/D2Common/DATATBLS/MissileTbls.cpp	2026-12-06 06:03:46.335544577 -0800
+@@ -348,6 +348,7 @@
+ // (IBLIS_MissileRangeCalc). docs/WARLOCK_PORT.md, "Missile ranges as formulas".
+ #include <stdlib.h>
+ static int* gpIblisRangeCalc;
++static int* gpIblisRadiusCalc;
+ static int gnIblisRangeCalc;
+ 
+ extern "C" int IBLIS_MissileRangeCalc(int nMissile)
+@@ -355,6 +356,15 @@
+     return nMissile >= 0 && nMissile < gnIblisRangeCalc ? gpIblisRangeCalc[nMissile] : -1;
+ }
+ 
++// Iblis Engine: D2R's missiles.txt Radius, a formula the mod loader keeps beside the table (engine/platform/Mods.cpp,
++// IBLIS_ModMissileRadius), compiled with the row's Range; -1 for a row without one (every stock row). The create
++// functions put it in the missile's stream range, where D2R's missile functions read it (engine/patches/0044).
++extern "C" const char* IBLIS_ModMissileRadius(int nRow);
++extern "C" int IBLIS_MissileRadiusCalc(int nMissile)
++{
++    return nMissile >= 0 && nMissile < gnIblisRangeCalc ? gpIblisRadiusCalc[nMissile] : -1;
++}
++
+ static void __fastcall IBLIS_MissileRangeCalcLinker(char* pSrc, void* pRecord, int nOffset, int nPosition, int nTxtRow, int nTxtColumn)
+ {
+     if (!pRecord || nTxtRow < 0 || nTxtRow >= 0x10000)
+@@ -365,12 +375,27 @@
+         int* pNew = (int*)realloc(gpIblisRangeCalc, nNew * sizeof(int));
+         if (!pNew)
+             return;
++        gpIblisRangeCalc = pNew;
++        int* pNewRadius = (int*)realloc(gpIblisRadiusCalc, nNew * sizeof(int));
++        if (!pNewRadius)
++            return;
++        gpIblisRadiusCalc = pNewRadius;
+         for (int i = gnIblisRangeCalc; i < nNew; ++i)
++        {
+             pNew[i] = -1;
+-        gpIblisRangeCalc = pNew;
++            pNewRadius[i] = -1;
++        }
+         gnIblisRangeCalc = nNew;
+     }
+     gpIblisRangeCalc[nTxtRow] = -1;
++    gpIblisRadiusCalc[nTxtRow] = -1;
++    if (const char* szRadius = IBLIS_ModMissileRadius(nTxtRow))
++    {
++        char pRadius[1024];
++        const int nRadiusSize = DATATBLS_CompileExpression(szRadius, pRadius, sizeof(pRadius), DATATBLS_MapMissilesTxtKeywordToNumber, 0, DATATBLS_MissileLinkerResolveKeyword);
++        if (nRadiusSize > 0)
++            gpIblisRadiusCalc[nTxtRow] = DATATBLS_AppendMemoryBuffer(&sgtDataTables.pMissCode, &sgtDataTables.nMissCodeSize, &sgtDataTables.nMissCodeSizeEx, pRadius, nRadiusSize);
++    }
+     if (!pSrc)
+         return;
+     const char* p = pSrc;
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 06:14:52.650413906 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 06:14:45.516905450 -0800
+@@ -6502,8 +6502,39 @@
+     return 2;
+ }
+ 
++// - Server do 39 (D2R 0x1404576B0, parked; written from its disassembly), Abyss's abysscenter and abyssexplode:
++//   every Param1 frames (at least 1) the missile's damage, with its row's hit and result flags, to the units within
++//   its Radius (D2R's formula column, engine/patches/0044; none, no pulse), units filter 0xA783 as D2R passes; result
++//   flag 0x40 only on the first pulse, as D2R clears it after. D2R's pull toward the centre (its callback) is not ported.
++extern "C" int IBLIS_MissileRadiusCalc(int nMissile);
++static int __fastcall MISSMODE_SrvDo39_Abyss(D2GameStrc* pGame, D2UnitStrc* pMissile)
++{
++    D2MissilesTxt* pTxt = SKILLS_GetMissilesTxtRecordFromUnit(pMissile);
++    if (!pTxt)
++        return 2;
++    const int nEvery = pTxt->dwParam[0] < 1 ? 1 : pTxt->dwParam[0];
++    if (IBLIS_WaveFramesElapsed(pMissile) % nEvery)
++        return MISSMODE_SrvDo01_BasicMissile(pGame, pMissile);
++    D2UnitStrc* pOwner = SUNIT_GetOwner(pGame, pMissile);
++    const int nRadiusCalc = IBLIS_MissileRadiusCalc(pMissile->dwClassId);
++    const int nRadius = pOwner && nRadiusCalc >= 0 ? MISSILE_EvaluateMissileFormula(pMissile, pOwner, nRadiusCalc, pMissile->dwClassId, MISSILE_GetLevel(pMissile)) : 0;
++    if (nRadius <= 0)
++        return MISSMODE_SrvDo01_BasicMissile(pGame, pMissile);
++    D2DamageStrc damage;
++    MISSMODE_FillDamageParams(pGame, pOwner, pMissile, 0, &damage);
++    damage.dwHitFlags |= pTxt->dwHitFlags;
++    damage.wResultFlags |= pTxt->wResultFlags;
++    if (IBLIS_WaveGet(pMissile) & 4)
++        damage.wResultFlags &= ~0x40;
++    else
++        IBLIS_WaveSet(pMissile, IBLIS_WaveGet(pMissile) | 4);
++    SKILLS_ApplyAreaDamage(pGame, pMissile, 0, 0, nRadius, &damage, 0xA783);
++    return MISSMODE_SrvDo01_BasicMissile(pGame, pMissile);
++}
++
+ static int MISSMODE_IblisRegisterMiasma()
+ {
++    gpfnMissileSrvDoFunctions[39] = &MISSMODE_SrvDo39_Abyss;
+     gpfnMissileSrvDoFunctions[43] = &MISSMODE_SrvDo43_MiasmaMaker;
+     gpfnMissileSrvDoFunctions[45] = &MISSMODE_SrvDo01_BasicMissile;
+     gpfnMissileSrvDoFunctions[37] = &MISSMODE_SrvDo37_MiasmaCloudMaker;
+diff -ruN a/Source/D2Game/MISSILES/Missiles.cpp b/Source/D2Game/MISSILES/Missiles.cpp
+--- a/Source/D2Game/MISSILES/Missiles.cpp	2026-12-06 06:14:52.651276553 -0800
++++ b/Source/D2Game/MISSILES/Missiles.cpp	2026-12-06 06:03:53.952585267 -0800
+@@ -63,6 +63,8 @@
+ 
+ 
+ extern "C" int IBLIS_MissileRangeCalc(int nMissile);
++extern "C" int IBLIS_MissileRadiusCalc(int nMissile);
++void __stdcall MISSILE_SetStreamRange(D2UnitStrc* pMissile, short nStreamRange); // 0x0064A540
+ 
+ // 0x0059F840
+ void __fastcall MISSILES_RemoveAll(D2GameStrc* pGame)
+@@ -358,6 +360,11 @@
+     }
+ 
+     MISSILE_SetTotalFrames(pMissile, nRange);
++    {
++        const int nIblisRadiusCalc = IBLIS_MissileRadiusCalc(pMissileParams->nMissile);   // Iblis Engine: D2R's Radius
++        if (nIblisRadiusCalc >= 0)
++            MISSILE_SetStreamRange(pMissile, (short)MISSILE_EvaluateMissileFormula(pMissile, pMissileParams->pOwner, nIblisRadiusCalc, pMissileParams->nMissile, pMissileParams->nSkillLevel));
++    }
+     MISSILE_SetCurrentFrame(pMissile, nRange);
+ 
+     if (pMissileParams->dwFlags & 0x800)
