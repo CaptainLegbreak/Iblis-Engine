@@ -249,6 +249,9 @@ typedef struct IblisEngine
      * its side knows them, nearest first: nMask 1 for players, 2 for monsters, 3 for both; bSkipOwner leaves its owner
      * out. Returns how many it wrote to aUnits. */
     int (*MissileFindUnits)(int nRadius, int nMask, int bSkipOwner, IblisFoundUnit* aUnits, int nMax);
+
+    /* The caster (or a server missile's owner) pays nLife life for the skill, never going below 1; on the server */
+    int (*SkillLifeCost)(int nLife);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);
