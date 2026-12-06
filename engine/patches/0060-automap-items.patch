@@ -1,0 +1,38 @@
+diff -ruN a/Source/D2Client/UI/automap.cpp b/Source/D2Client/UI/automap.cpp
+--- a/Source/D2Client/UI/automap.cpp	2026-12-06 13:21:52.490559402 -0800
++++ b/Source/D2Client/UI/automap.cpp	2026-12-06 13:12:37.000108788 -0800
+@@ -3682,9 +3682,34 @@
+     }
+ }
+ 
++// Iblis Engine: while the player has a state whose states.txt row a mod flags showitems (Hellfire's Search), the items
++// lying on the ground in the rooms around him show on the automap as yellow crosses (engine/patches/0060). Without such
++// a mod no state is flagged and nothing changes.
++extern "C" int IBLIS_ModStatesShowingItems(int* anStates, int nMax);
++
++static int IBLIS_AutomapShowsItems()
++{
++    int anStates[16];
++    const int nStates = IBLIS_ModStatesShowingItems(anStates, 16);
++    D2UnitStrc* pPlayer = nStates > 0 ? CUNIT_GetPlayerUnit() : 0;
++    for (int i = 0; pPlayer && i < nStates; ++i)
++        if (STATES_CheckState(pPlayer, anStates[i]))
++            return 1;
++    return 0;
++}
++
+ // 0x0045A860
+ static void AUTOMAP_DrawAutomapUnit(D2UnitStrc* pUnit)
+ {
++    if (pUnit && pUnit->dwUnitType == UNIT_ITEM && pUnit->dwAnimMode == 3 /* on the ground */ && IBLIS_AutomapShowsItems())
++    {
++        const int nItemX = UNITS_GetClientCoordX(pUnit) / gnAutomapScale - gnAutomapOffsetX + 8;
++        const int nItemY = UNITS_GetClientCoordY(pUnit) / gnAutomapScale - gnAutomapOffsetY - 8;
++        if (nItemX >= gnAutomapClipLeft && nItemX <= gnAutomapClipRight && nItemY >= gnAutomapClipTop && nItemY <= gnAutomapClipBottom)
++            AUTOMAP_DrawAutomapCross(gabAutomapColors[8], nItemX, nItemY);
++        return;
++    }
++
+     int nUnitType;
+     if (!pUnit)
+     {

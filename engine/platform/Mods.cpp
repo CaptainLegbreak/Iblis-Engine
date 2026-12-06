@@ -2161,8 +2161,8 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
         return Lower(sColumn) == "bindhp" || Lower(sColumn).compare(0, 23, "treasureclassdesecrated") == 0;
     if (sTable == "superuniques")   // D2R's "TC Desecrated", "TC(N) Desecrated", "TC(H) Desecrated" (IBLIS_ModTerrorTreasure)
         return Lower(sColumn).find("desecrated") != std::string::npos;
-    if (sTable == "states")   // D2R's states.txt sunderfull and sunder-res-reduce (IBLIS_ModStateSunderFlags)
-        return Lower(sColumn) == "sunderfull" || Lower(sColumn) == "sunder-res-reduce";
+    if (sTable == "states")   // D2R's states.txt sunderfull and sunder-res-reduce (IBLIS_ModStateSunderFlags), the engine's showitems
+        return Lower(sColumn) == "sunderfull" || Lower(sColumn) == "sunder-res-reduce" || Lower(sColumn) == "showitems";
     if (sTable != "skills")
         return false;
     const std::string sName = Lower(sColumn);
@@ -2258,7 +2258,20 @@ extern "C" int IBLIS_ModStateSunderFlags(int nState)
     const auto& aFlags = StateSunderFlags();
     if (nState < 0 || static_cast<size_t>(nState) >= aFlags.size())
         return 0;
-    return aFlags[static_cast<size_t>(nState)];
+    return aFlags[static_cast<size_t>(nState)] & 3;
+}
+
+// The states a mod's states.txt flags showitems (the engine's own column, bit 4 of the same flags): while the player
+// has one, the items on the ground around him show on the automap (D2Client/UI/automap.cpp; engine/patches/0060),
+// as Hellfire's Search shows them. Up to nMax of them; none without such a mod.
+extern "C" int IBLIS_ModStatesShowingItems(int* anStates, int nMax)
+{
+    const auto& aFlags = StateSunderFlags();
+    int nCount = 0;
+    for (size_t nState = 0; nState < aFlags.size() && nCount < nMax; ++nState)
+        if (aFlags[nState] & 4)
+            anStates[nCount++] = static_cast<int>(nState);
+    return nCount;
 }
 
 // Terror Zones (D2R's "desecrated zones"), with -terrorzones: D2R's own data, data\hd\global\excel\desecratedzones.json
@@ -3753,7 +3766,7 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
             for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
             {
                 const std::string sName = Lower(aHeader[nColumn]);
-                const int nBit = sName == "sunderfull" ? 1 : sName == "sunder-res-reduce" ? 2 : 0;
+                const int nBit = sName == "sunderfull" ? 1 : sName == "sunder-res-reduce" ? 2 : sName == "showitems" ? 4 : 0;
                 if (!nBit)
                     continue;
                 size_t nState = 0;

@@ -374,6 +374,10 @@ targeting) is cast at the object clicked, so its behaviour gets `nTargetType` 2 
 0 none) and `SkillObjectSetTrap` sets it, 0 disarming it, and `SkillAreaLevel` gives the monster level of the caster's
 area for the game's difficulty. The Darkening's Trap Disarm is the example.
 
+A mod's states.txt can flag a state `showitems` (the engine's own column, engine/patches/0060-automap-items.patch):
+while the player has such a state, the items lying on the ground in the rooms around him show on the automap as
+yellow crosses, as Hellfire's Search shows them. The Darkening's Search is the example.
+
 A mod's items can be used in its native code (engine/patches/0054-item-use.patch; framework step D7). An `item.use`
 behaviour registered under an item's code (case-blind, its three or four letters) runs on the server when a player
 uses one (a right click in the inventory or belt), before Diablo II's own use. It is given an `IblisItemUse`: the
