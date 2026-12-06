@@ -1,0 +1,158 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 04:33:37.840362154 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 04:33:36.600424293 -0800
+@@ -3739,3 +3739,154 @@
+ void __fastcall SKILLS_RegisterSrvStartFunction(int nStartFunc, int (__fastcall* pfnStart)(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel));
+ static const int gbIblisSrvSt69 = (SKILLS_RegisterSrvStartFunction(69, &SKILLS_SrvSt69_Consume), 1);
+ static const int gbIblisSrvDo159 = (SKILLS_RegisterSrvDoFunction(159, &SKILLS_SrvDo159_Consume), 1);
++
++// Iblis Engine: Health Link, the Defiler's skill (D2R build 93847: server start 70, 0x140524820, server do 162,
++// 0x140522A70, its target callbacks 0x140522C30 and 0x14051DE30, and event function 38, 0x14051FAA0, all verified;
++// the shared hit's callback 0x14051E830 from its parked source). The Defiler links its target and up to calc3 more
++// enemies within the aura range with the skill's aura target state (auralencalc frames); while linked, a real hit on
++// one of them (not a kill, with damage) is shared: every other linked unit within calc2 subtiles of the one hit takes
++// calc1 percent of it, from the same attacker, once per hit (a shared hit doesn't share again). The start function
++// refuses when the Defiler already holds its limit of linked units. docs/WARLOCK_PORT.md.
++struct IblisHealthLinkArgs
++{
++    D2UnkNecSkillStrc tCurse;
++    int nCharges;
++};
++
++static int __fastcall SKILLS_AuraCallback_HealthLink(D2AuraCallbackStrc* pAuraCallback, D2UnitStrc* pTarget)
++{
++    IblisHealthLinkArgs* pArgs = (IblisHealthLinkArgs*)pAuraCallback->pArgs;
++    if (!pTarget || pTarget->dwUnitType != UNIT_MONSTER || pArgs->nCharges <= 0 || STATES_CheckState(pTarget, pArgs->tCurse.nAuraTargetState))
++        return 0;
++    if (SKILLS_AuraCallback_ApplyCurse(pTarget, &pArgs->tCurse))
++        --pArgs->nCharges;
++    return 1;
++}
++
++int __fastcall SKILLS_SrvSt70_HealthLink(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkill = SKILLS_GetSkillsTxtRecord(nSkillId);
++    D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
++    if (!pSkill || !pTarget || pSkill->wAuraTargetState < 0 || pSkill->wAuraTargetState >= sgptDataTables->nStatesTxtRecordCount)
++        return 0;
++    // a target that already carries the link gains nothing
++    return !STATES_CheckState(pTarget, pSkill->wAuraTargetState);
++}
++
++int __fastcall SKILLS_SrvDo162_HealthLink(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkill = SKILLS_GetSkillsTxtRecord(nSkillId);
++    D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
++    if (!pSkill || !pTarget || pSkill->wAuraTargetState < 0 || pSkill->wAuraTargetState >= sgptDataTables->nStatesTxtRecordCount)
++        return 0;
++
++    IblisHealthLinkArgs tArgs = {};
++    D2UnkNecSkillStrc& tCurse = tArgs.tCurse;
++    tCurse.pGame = pGame;
++    tCurse.pUnit = pUnit;
++    tCurse.nSkillId = nSkillId;
++    tCurse.nSkillLevel = nSkillLevel;
++    tCurse.nDuration = SKILLS_EvaluateSkillFormula(pUnit, pSkill->dwAuraLenCalc, nSkillId, nSkillLevel);
++    for (int i = 0; i < 6; ++i)
++    {
++        if (pSkill->wAuraStat[i] < 0 || pSkill->wAuraStat[i] >= sgptDataTables->nItemStatCostTxtRecordCount)
++        {
++            tCurse.nAuraStat[i] = -1;
++            break;
++        }
++        tCurse.nAuraStat[i] = pSkill->wAuraStat[i];
++        tCurse.nAuraStatCalc[i] = SKILLS_EvaluateSkillFormula(pUnit, pSkill->dwAuraStatCalc[i], nSkillId, nSkillLevel);
++    }
++    tCurse.nAuraTargetState = pSkill->wAuraTargetState;
++    for (int i = 0; i < 3; ++i)
++    {
++        tCurse.nAuraEvent[i] = pSkill->wAuraEvent[i];
++        tCurse.nAuraEventFunc[i] = pSkill->wAuraEventFunc[i];
++    }
++    tArgs.nCharges = SKILLS_EvaluateSkillFormula(pUnit, pSkill->dwCalc[2], nSkillId, nSkillLevel);
++    if (tArgs.nCharges <= 0)
++        tArgs.nCharges = 1;
++
++    if (!STATES_CheckState(pTarget, tCurse.nAuraTargetState) && SKILLS_AuraCallback_ApplyCurse(pTarget, &tCurse))
++        --tArgs.nCharges;
++    if (tArgs.nCharges > 0 && !DUNGEON_IsRoomInTown(UNITS_GetRoom(pTarget)))
++    {
++        const int nRange = SKILLS_EvaluateSkillFormula(pUnit, pSkill->dwAuraRangeCalc, nSkillId, nSkillLevel);
++        SKILLS_IterateAuraTargets(pGame, pUnit, CLIENTS_GetUnitX(pTarget), CLIENTS_GetUnitY(pTarget), nRange, pSkill->dwAuraFilter, SKILLS_AuraCallback_HealthLink, &tArgs, 0, __FILE__, __LINE__);
++    }
++    return 1;
++}
++
++struct IblisHealthShareArgs
++{
++    D2UnitStrc* pHit;
++    D2UnitStrc* pSource;
++    D2DamageStrc* pDamage;
++    int nState;
++    int nPercent;
++    int nRangeSq;
++};
++
++static int __fastcall SKILLS_AuraCallback_HealthShare(D2AuraCallbackStrc* pAuraCallback, D2UnitStrc* pTarget)
++{
++    IblisHealthShareArgs* pArgs = (IblisHealthShareArgs*)pAuraCallback->pArgs;
++    if (!pTarget || pTarget == pArgs->pHit || SUNIT_IsDead(pTarget) || !STATES_CheckState(pTarget, pArgs->nState))
++        return 0;
++    const int nDX = CLIENTS_GetUnitX(pTarget) - CLIENTS_GetUnitX(pArgs->pHit);
++    const int nDY = CLIENTS_GetUnitY(pTarget) - CLIENTS_GetUnitY(pArgs->pHit);
++    if (nDX * nDX + nDY * nDY > pArgs->nRangeSq)
++        return 0;
++
++    D2DamageStrc tDamage = {};
++    const D2DamageStrc* pFrom = pArgs->pDamage;
++    tDamage.wResultFlags = (unsigned short)((pFrom->wResultFlags & ~2) | 0x20);
++    tDamage.dwHitFlags = pFrom->dwHitFlags;
++    tDamage.dwPhysDamage = DATATBLS_ApplyRatio(pFrom->dwPhysDamage, pArgs->nPercent, 100);
++    tDamage.dwFireDamage = DATATBLS_ApplyRatio(pFrom->dwFireDamage, pArgs->nPercent, 100);
++    tDamage.dwLtngDamage = DATATBLS_ApplyRatio(pFrom->dwLtngDamage, pArgs->nPercent, 100);
++    tDamage.dwMagDamage = DATATBLS_ApplyRatio(pFrom->dwMagDamage, pArgs->nPercent, 100);
++    tDamage.dwColdDamage = DATATBLS_ApplyRatio(pFrom->dwColdDamage, pArgs->nPercent, 100);
++    tDamage.dwPoisDamage = DATATBLS_ApplyRatio(pFrom->dwPoisDamage, pArgs->nPercent, 100);
++    tDamage.dwPoisLen = pFrom->dwPoisLen;
++    SUNITDMG_ExecuteEvents(pAuraCallback->pGame, pArgs->pSource, pTarget, 1, &tDamage);
++    SUNITDMG_ExecuteMissileDamage(pAuraCallback->pGame, pArgs->pSource, pTarget, &tDamage);
++    return 1;
++}
++
++static int __fastcall SKILLS_EventFunc38_HealthLink(D2GameStrc* pGame, int nEvent, D2UnitStrc* pDefender, D2UnitStrc* pAttacker, D2DamageStrc* pDamage, int nSkillId, int nSkillLevel)
++{
++    static int nIblisSharing;
++    if (nIblisSharing || !pDefender || !pAttacker || !pDamage || (pDamage->wResultFlags & 0x21) != 1)
++        return 0;
++    if (!pDamage->dwPhysDamage && !pDamage->dwFireDamage && !pDamage->dwLtngDamage && !pDamage->dwMagDamage && !pDamage->dwColdDamage && !pDamage->dwPoisDamage)
++        return 0;
++    D2SkillsTxt* pSkill = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkill || pSkill->wAuraTargetState < 0)
++        return 0;
++    D2StatListStrc* pList = STATLIST_GetStatListFromUnitAndState(pDefender, pSkill->wAuraTargetState);
++    if (!pList)
++        return 0;
++    D2UnitStrc* pOwner = SUNIT_GetServerUnit(pGame, pList->dwOwnerType, pList->dwOwnerId);
++    if (!pOwner)
++        return 0;
++
++    IblisHealthShareArgs tArgs = {};
++    tArgs.pHit = pDefender;
++    tArgs.pSource = pAttacker;
++    tArgs.pDamage = pDamage;
++    tArgs.nState = pSkill->wAuraTargetState;
++    tArgs.nPercent = SKILLS_EvaluateSkillFormula(pOwner, pSkill->dwCalc[0], nSkillId, nSkillLevel);
++    const int nRange = SKILLS_EvaluateSkillFormula(pOwner, pSkill->dwCalc[1], nSkillId, nSkillLevel);
++    tArgs.nRangeSq = nRange * nRange;
++    if (tArgs.nPercent <= 0 || nRange <= 0)
++        return 0;
++
++    ++nIblisSharing;
++    SKILLS_IterateAuraTargets(pGame, pOwner, CLIENTS_GetUnitX(pDefender), CLIENTS_GetUnitY(pDefender), nRange, pSkill->dwAuraFilter, SKILLS_AuraCallback_HealthShare, &tArgs, 0, __FILE__, __LINE__);
++    --nIblisSharing;
++    return 1;
++}
++
++static const int gbIblisSrvSt70 = (SKILLS_RegisterSrvStartFunction(70, &SKILLS_SrvSt70_HealthLink), 1);
++static const int gbIblisSrvDo162 = (SKILLS_RegisterSrvDoFunction(162, &SKILLS_SrvDo162_HealthLink), 1);
++static const int gbIblisEventFunc38 = (SKILLS_RegisterEventFunction(38, &SKILLS_EventFunc38_HealthLink), 1);

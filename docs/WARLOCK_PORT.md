@@ -218,6 +218,13 @@ it, and takes calc1 (100) percent of the demon's life. On the skill's periodic r
 is back to its full number. D2R's monpet.txt bonuses from the consumed demon are left out (1.14d has no such table).
 Checked in game at level 5: the state for 3000 frames, +9% life, faster movement, and its end when a new goatman came.
 
+Health Link, the Defiler's skill (engine/patches/0038): server start 70, server do 162 and event function 38 (all
+verified, the shared hit's callback from its parked source). The Defiler links its target and up to calc3 more
+enemies within the aura range (the link state, auralencalc frames, with absorbdamage firing event 38); a real hit on
+a linked unit is shared: each other linked unit within calc2 subtiles takes calc1 percent of it from the same
+attacker, and a shared hit doesn't share again. Checked in game: the link and event 38 on hits (47%, 4 subtiles with
+Summon Defiler at 10); the sharing itself not seen (the test rig has one target).
+
 ## Porting order
 
 Each Warlock skill with every new function it reaches: its own server and client functions and, through its
