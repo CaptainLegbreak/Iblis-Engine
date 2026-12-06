@@ -1,0 +1,36 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 07:11:52.749297151 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 07:11:51.520439186 -0800
+@@ -6532,8 +6532,32 @@
+     return MISSMODE_SrvDo01_BasicMissile(pGame, pMissile);
+ }
+ 
++// - Server hit 42 (D2R 0x140460A40, parked; from its source), Blade Warp's bladewarp: its living owner teleports to the
++//   missile's spot where the level allows teleporting (a level with Teleport 2 not onto a blocked spot), then the hit
++//   explodes as 1.14d's hit 44 (Exploding Javelin) does, over the hit's range or the skill's aura range.
++int __fastcall SUNIT_TeleportUnit(D2GameStrc* pGame, D2UnitStrc* hUnit, D2ActiveRoomStrc* pInputRoom, int nX, int nY, int bSkipCollisionSearch, int bSyncOtherPlayersOnly); // 0x00554EA0
++int __stdcall UNITS_TestCollisionByCoordinates(D2UnitStrc* pUnit, int nX, int nY, int nCollisionMask); // 0x006229F0
++int __stdcall DUNGEON_GetLevelIdFromRoom(D2ActiveRoomStrc* pRoom); // 0x0061A1B0
++static int __fastcall MISSMODE_SrvHit42_BladeWarp(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit)
++{
++    D2UnitStrc* pOwner = SUNIT_GetOwner(pGame, pMissile);
++    if (!pOwner || SUNIT_IsDead(pOwner))
++        return 1;
++    const int nX = CLIENTS_GetUnitX(pMissile);
++    const int nY = CLIENTS_GetUnitY(pMissile);
++    D2LevelsTxt* pLevelsTxtRecord = DATATBLS_GetLevelsTxtRecord(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pMissile)));
++    if (pLevelsTxtRecord && pLevelsTxtRecord->nTeleport)
++    {
++        if (pLevelsTxtRecord->nTeleport == 2 && UNITS_TestCollisionByCoordinates(pOwner, nX, nY, 0x804))
++            return 1;
++        SUNIT_TeleportUnit(pGame, pOwner, 0, nX, nY, 0, 0);
++    }
++    return MISSMODE_SrvHit44_ExplodingJavelin(pGame, pMissile, pUnit);
++}
++
+ static int MISSMODE_IblisRegisterMiasma()
+ {
++    gpfMissileSrvHitFn[42] = &MISSMODE_SrvHit42_BladeWarp;
+     gpfnMissileSrvDoFunctions[39] = &MISSMODE_SrvDo39_Abyss;
+     gpfnMissileSrvDoFunctions[43] = &MISSMODE_SrvDo43_MiasmaMaker;
+     gpfnMissileSrvDoFunctions[45] = &MISSMODE_SrvDo01_BasicMissile;

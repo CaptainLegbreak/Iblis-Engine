@@ -243,7 +243,7 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Consume | **ported** (0036) | server start 69 (verified); server do 159 (parked, ported from its source) |
 | Bind Demon | waits on a function | server do 158 (parked); client do 106 (parked); binddemonchannelmaker: missile server do 43 (parked); binddemonchannel: missile client do 74 (verified) |
 | Echoing Strike | **ported, in part** (0047) | server do 166 (parked, ported from its source); client do 104 (verified, not ported); echoingstrike: missile server do 44 (parked; moves as do 1, the return trip left out); missile damage 16 (loader, not ported) |
-| Blade Warp | **ported, in part** (0047) | server do 166; bladewarp's server hit 42 (not read: no warp, no explosion yet) |
+| Blade Warp | **ported** (0047, 0048) | server do 166; bladewarp's server hit 42 (parked, ported from its source) |
 | Cleave | **ported** (0045) | server start 68 (written from its two calls); server do 164 (parked, ported from its source); client do 103 (verified, not ported: the client swings without it) |
 | Mirrored Blades | **ported** (0047) | server start 68 (0045); server do 166; sequence 25 (0045); client do 104 (not ported) |
 | Sigil Lethargy | **ported** (0033) | server do 157 (loader slot, written from the tables); client do 101 (parked) |
@@ -476,11 +476,19 @@ D2R's server do 166 (`0x140522E70`, parked, with `0x140523370` and `0x1405230A0`
   stepped to either side (1, -1, 2, -2...), lobbed when the skill lobs; calc6 - 100 to their damagepercent (D2R
   scales a missile damage stat of its own). `echoingstrike`'s do 44 moves as do 1: its return trip to the caster
   (`0x140457A10`, which reads a field D2R sets elsewhere) and its damage function 16 (a loader slot) are not ported;
-  nor is `bladewarp`'s hit 42 (the warp and its explosion).
+  `bladewarp`'s hit 42 is engine/patches/0048 (below).
 - **Mirrored Blades** (no missile): calc5 melee hits on the target, as 1.14d's Whirlwind hits, all but the first with
   the skill's source damage scaled by calc6. D2R's ranged-weapon branch is not ported.
 - **Checked** with `-testuse 388`, `392,392` and `390` and a temporary log: Echoing Strike sends 3 missiles at 16%
   for the echoes, Mirrored Blades strikes 4 times at 97%, Blade Warp sends its one missile; no faults.
+
+## Blade Warp's warp (engine/patches/0048)
+
+`bladewarp`'s server hit 42 (D2R `0x140460A40`, parked; from its source): its living owner teleports to where the
+missile hit, where the level allows teleporting (on a Teleport 2 level not onto a blocked spot, mask 0x804), then the
+hit explodes as 1.14d's hit 44 (Exploding Javelin) does, over the hit's range or the skill's aura range (Param1,
+4). D2R skips the warp for a missile with a flag of its own (0x40000) that nothing here sets. Checked with
+`-testuse 390` in Tristram and the Blood Moor and a temporary log: the Warlock lands where the blade hit.
 
 ## Skill descriptions (engine/patches/0020)
 
