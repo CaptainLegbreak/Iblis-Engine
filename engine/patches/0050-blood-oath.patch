@@ -1,0 +1,94 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 07:38:04.801465044 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 07:33:09.551097830 -0800
+@@ -4250,3 +4250,70 @@
+ }
+ 
+ static const int gbIblisSrvDo158 = (SKILLS_RegisterSrvDoFunction(158, &SKILLS_SrvDo158_BindDemon), 1);
++
++// Iblis Engine: Blood Oath, the Warlock's passive: D2R's event 35 (D2R build 93847 0x14051F4D0, verified), fired by
++// D2R's absorbresisteddamage event, which 1.14d has no such point for; here SUNITDMG_ExecuteEvents calls it on each
++// hit a player takes, before the life is drained (engine/patches/0050). The player's Blood Oath (the skill whose
++// srvstfunc is 66: its start, 0x14042FA90, registers the event) moves calc1 percent (at most 100) of the hit to its
++// pets of the skill's pet type (demon), at most calc2 of them, shared evenly; each takes its share as a hit from the
++// attacker. docs/WARLOCK_PORT.md "Blood Oath".
++extern "C" void IBLIS_BloodOath(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pDefender, D2DamageStrc* pDamage)
++{
++    static int nBloodOath = -2;
++    if (nBloodOath == -2)
++    {
++        nBloodOath = -1;
++        for (int nSkill = 0; nSkill < sgptDataTables->nSkillsTxtRecordCount; ++nSkill)
++            if (sgptDataTables->pSkillsTxt[nSkill].wSrvStartFunc == 66)
++            {
++                nBloodOath = nSkill;
++                break;
++            }
++    }
++    if (nBloodOath < 0 || !pDefender || !pAttacker || !pDamage || pDefender->dwUnitType != UNIT_PLAYER || SUNIT_IsDead(pDefender)
++        || pDamage->dwDmgTotal <= 0)
++        return;
++    D2SkillStrc* pSkill = SKILLS_GetHighestLevelSkillFromUnitAndId(pDefender, nBloodOath);
++    const int nSkillLevel = pSkill ? SKILLS_GetSkillLevel(pDefender, pSkill, 1) : 0;
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nBloodOath);
++    if (nSkillLevel <= 0 || !pSkillsTxtRecord)
++        return;
++    const int nLimit = SKILLS_EvaluateSkillFormula(pDefender, pSkillsTxtRecord->dwCalc[1], nBloodOath, nSkillLevel);
++    int nPercent = SKILLS_EvaluateSkillFormula(pDefender, pSkillsTxtRecord->dwCalc[0], nBloodOath, nSkillLevel);
++    if (nLimit <= 0 || nPercent <= 0)
++        return;
++    if (nPercent > 100)
++        nPercent = 100;
++    D2PlayerDataStrc* pPlayerData = UNITS_GetPlayerData(pDefender);
++    const int nPetType = pSkillsTxtRecord->nPetType;
++    if (!pPlayerData || !pPlayerData->pPlayerPets || nPetType <= 0 || nPetType >= sgptDataTables->nPetTypeTxtRecordCount)
++        return;
++    D2UnitStrc* apPets[32];
++    int nPets = 0;
++    for (D2PetDataStrc* pPetData = pPlayerData->pPlayerPets->pPetList[nPetType].pPetData; pPetData && nPets < 32 && nPets < nLimit; pPetData = pPetData->pNext)
++    {
++        if (pPetData->nFlags & 1)
++            continue;
++        D2UnitStrc* pPet = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, pPetData->nUnitGUID);
++        if (pPet && !SUNIT_IsDead(pPet))
++            apPets[nPets++] = pPet;
++    }
++    if (!nPets)
++        return;
++    const int nRedirected = DATATBLS_ApplyRatio(pDamage->dwDmgTotal, nPercent, 100);
++    pDamage->dwDmgTotal -= nRedirected;
++    if (pDamage->dwDmgTotal < 0)
++        pDamage->dwDmgTotal = 0;
++    const int nShare = nRedirected / nPets;
++    if (nShare <= 0)
++        return;
++    for (int i = 0; i < nPets; ++i)
++    {
++        D2DamageStrc tShare;
++        memset(&tShare, 0, sizeof(tShare));
++        tShare.wResultFlags = 1;
++        tShare.dwHitFlags = 0x1000;
++        tShare.dwPhysDamage = nShare;
++        SKILLS_ApplyDamageToTarget(pGame, pAttacker, apPets[i], &tShare, 0);
++    }
++}
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-06 07:38:04.363705625 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-06 07:33:09.569485633 -0800
+@@ -428,6 +428,8 @@
+     return 0;
+ }
+ 
++extern "C" void IBLIS_BloodOath(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pDefender, D2DamageStrc* pDamage);
++
+ // 0x0057A830
+ int __fastcall SUNITDMG_CheckMonType(int nMonType1, int nMonType2)
+ {
+@@ -1788,6 +1790,7 @@
+ 
+     SUNITDMG_AddLeechedLife(pDefender, pDamage->dwAbsLife);
+ 
++    IBLIS_BloodOath(pGame, pAttacker, pDefender, pDamage);   // Iblis Engine: a player's Blood Oath (D2Game/SKILLS/SkillNec.cpp)
+     SUNITDMG_DrainLife(pDefender, pDamage->dwDmgTotal);
+ 
+     SUNITDMG_DrainMana(pDefender, pDamage->dwManaLeech);
