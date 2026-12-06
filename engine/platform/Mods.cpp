@@ -1258,6 +1258,7 @@ extern "C" int IBLIS_MissileEnd(void);
 extern "C" int IBLIS_MissileSpawn(const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);
 extern "C" int IBLIS_MissileFindUnit(int nRadius, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);
 extern "C" int IBLIS_SkillUnitLife(int nUnitType, unsigned int nUnitId, int* pnLife, int* pnMaxLife);
+extern "C" int IBLIS_MissileFindUnits(int nRadius, int nMask, int bSkipOwner, IblisFoundUnit* aUnits, int nMax);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
     const char* szAfterState, int nAfterFrames, int nEndLifeCost);
 namespace
@@ -1377,6 +1378,7 @@ void LoadNatives(ModState& tState)
         tEngine.MissileSpawn = &IBLIS_MissileSpawn;
         tEngine.MissileFindUnit = &IBLIS_MissileFindUnit;
         tEngine.SkillUnitLife = &IBLIS_SkillUnitLife;
+        tEngine.MissileFindUnits = &IBLIS_MissileFindUnits;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -2885,7 +2887,7 @@ struct IblisMissileSide
     int (*pfnTurn)(void* pUnit, int nX, int nY);
     int (*pfnEnd)(void* pUnit);
     int (*pfnSpawn)(void* pUnit, const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);
-    int (*pfnFindUnit)(void* pUnit, int nRadius, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);
+    int (*pfnFindUnits)(void* pUnit, int nRadius, int nMask, int bSkipOwner, int* anTypes, unsigned int* anIds, int* anX, int* anY, int nMax);
 };
 struct IblisMissileState
 {
@@ -3026,7 +3028,8 @@ extern "C" int IBLIS_MissileFindUnit(int nRadius, int* pnUnitType, unsigned int*
 {
     int nType = -1, nX = 0, nY = 0;
     unsigned int nId = 0;
-    const int bFound = gpMissileSide && gpMissileSide->pfnFindUnit ? gpMissileSide->pfnFindUnit(gpMissileSide->pUnit, nRadius, &nType, &nId, &nX, &nY) : 0;
+    const int bFound = gpMissileSide && gpMissileSide->pfnFindUnits
+        ? gpMissileSide->pfnFindUnits(gpMissileSide->pUnit, nRadius, 3, 0, &nType, &nId, &nX, &nY, 1) : 0;
     if (pnX)
         *pnX = bFound ? nX : 0;
     if (pnY)
@@ -3036,6 +3039,27 @@ extern "C" int IBLIS_MissileFindUnit(int nRadius, int* pnUnitType, unsigned int*
     if (pnUnitId)
         *pnUnitId = bFound ? nId : 0;
     return bFound;
+}
+
+// up to nMax living players and monsters (nMask: 1 players, 2 monsters) within nRadius sub-tiles of the missile, its
+// owner left out if bSkipOwner, nearest first; how many
+extern "C" int IBLIS_MissileFindUnits(int nRadius, int nMask, int bSkipOwner, IblisFoundUnit* aUnits, int nMax)
+{
+    if (!gpMissileSide || !gpMissileSide->pfnFindUnits || !aUnits || nMax <= 0)
+        return 0;
+    if (nMax > 64)
+        nMax = 64;
+    int anTypes[64], anX[64], anY[64];
+    unsigned int anIds[64];
+    const int nFound = gpMissileSide->pfnFindUnits(gpMissileSide->pUnit, nRadius, nMask, bSkipOwner, anTypes, anIds, anX, anY, nMax);
+    for (int i = 0; i < nFound; ++i)
+    {
+        aUnits[i].nUnitType = anTypes[i];
+        aUnits[i].nUnitId = anIds[i];
+        aUnits[i].nX = anX[i];
+        aUnits[i].nY = anY[i];
+    }
+    return nFound;
 }
 
 extern "C" void IBLIS_ModMonsterThink(void* pfnBehaviour, const IblisAiState* pState)

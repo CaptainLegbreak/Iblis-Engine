@@ -1,0 +1,184 @@
+diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
+--- a/Source/D2Client/UNIT/Missile.cpp	2026-12-06 05:26:05.938561826 -0800
++++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-06 05:14:56.670012648 -0800
+@@ -1989,45 +1989,54 @@
+ }
+ 
+ 
+-// the nearest living player or monster within nRadius sub-tiles of the missile on either axis, in its room and those
+-// beside it
+-static int IBLIS_CltMissileFindUnit(void* pUnit, int nRadius, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY)
++// the living players and monsters (nMask: 1 players, 2 monsters) within nRadius sub-tiles of the missile on either
++// axis, in its room and those beside it, its owner left out if bSkipOwner: the nearest nMax, nearest first; how many
++static int IBLIS_CltMissileFindUnits(void* pUnit, int nRadius, int nMask, int bSkipOwner, int* anTypes, unsigned int* anIds,
++    int* anX, int* anY, int nMax)
+ {
+     D2UnitStrc* pMissile = (D2UnitStrc*)pUnit;
+     D2ActiveRoomStrc* pRoom = pMissile ? UNITS_GetRoom(pMissile) : 0;
+-    if (!pRoom)
++    if (!pRoom || nMax <= 0)
+         return 0;
++    D2UnitStrc* pOwner = bSkipOwner ? CUNIT_GetOwnerUnit(pMissile) : 0;
+     const int nX = CLIENTS_GetUnitX(pMissile), nY = CLIENTS_GetUnitY(pMissile);
+     D2ActiveRoomStrc** ppRooms = 0;
+     int nRooms = 0;
+     DUNGEON_GetAdjacentRoomsListFromRoom(pRoom, &ppRooms, &nRooms);
+-    D2UnitStrc* pBest = 0;
+-    int nBest = nRadius + 1;
++    int nFound = 0;
++    int anDist[64];
++    if (nMax > 64)
++        nMax = 64;
+     for (int r = 0; r < nRooms; ++r)
+     {
+         for (D2UnitStrc* p = ppRooms[r] ? ppRooms[r]->pUnitFirst : 0; p; p = p->ptRoomNext)
+         {
+-            if (p->dwUnitType == UNIT_PLAYER ? (p->dwAnimMode == 0 || p->dwAnimMode == 17)
+-                : p->dwUnitType == UNIT_MONSTER ? (p->dwAnimMode == 0 || p->dwAnimMode == 12) : 1)
+-                continue;   // not a player or monster, or dying or dead
++            if (p == pOwner || (p->dwUnitType == UNIT_PLAYER ? !(nMask & 1) || p->dwAnimMode == 0 || p->dwAnimMode == 17
++                : p->dwUnitType == UNIT_MONSTER ? !(nMask & 2) || p->dwAnimMode == 0 || p->dwAnimMode == 12 : 1))
++                continue;   // left out, not a player or monster asked for, or dying or dead
+             int dx = CLIENTS_GetUnitX(p) - nX, dy = CLIENTS_GetUnitY(p) - nY;
+             dx = dx < 0 ? -dx : dx;
+             dy = dy < 0 ? -dy : dy;
+             const int d = dx > dy ? dx : dy;
+-            if (d < nBest)
++            if (d > nRadius || (nFound == nMax && d >= anDist[nFound - 1]))
++                continue;
++            int i = nFound < nMax ? nFound++ : nFound - 1;   // kept nearest first
++            for (; i > 0 && anDist[i - 1] > d; --i)
+             {
+-                nBest = d;
+-                pBest = p;
++                anDist[i] = anDist[i - 1];
++                anTypes[i] = anTypes[i - 1];
++                anIds[i] = anIds[i - 1];
++                anX[i] = anX[i - 1];
++                anY[i] = anY[i - 1];
+             }
++            anDist[i] = d;
++            anTypes[i] = p->dwUnitType == UNIT_PLAYER ? 0 : 1;
++            anIds[i] = p->dwUnitId;
++            anX[i] = CLIENTS_GetUnitX(p);
++            anY[i] = CLIENTS_GetUnitY(p);
+         }
+     }
+-    if (!pBest)
+-        return 0;
+-    *pnUnitType = pBest->dwUnitType == UNIT_PLAYER ? 0 : 1;
+-    *pnUnitId = pBest->dwUnitId;
+-    *pnX = CLIENTS_GetUnitX(pBest);
+-    *pnY = CLIENTS_GetUnitY(pBest);
+-    return 1;
++    return nFound;
+ }
+ 
+ static void IBLIS_CltMissileNative(D2UnitStrc* pMissile)
+@@ -2064,7 +2073,7 @@
+     tState.nOwnerId = pOwner ? pOwner->dwUnitId : 0;
+     tState.nSkillId = MISSILE_GetSkill(pMissile);
+     tState.nSkillLevel = MISSILE_GetLevel(pMissile);
+-    IblisMissileSide tSide = { pMissile, &IBLIS_CltMissileTurn, &IBLIS_CltMissileEnd, &IBLIS_CltMissileSpawn, &IBLIS_CltMissileFindUnit };
++    IblisMissileSide tSide = { pMissile, &IBLIS_CltMissileTurn, &IBLIS_CltMissileEnd, &IBLIS_CltMissileSpawn, &IBLIS_CltMissileFindUnits };
+     IBLIS_ModMissileMove(apBehaviours[nClass], &tState, &tSide);
+ }
+ 
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 05:26:05.946024967 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 05:14:56.669031397 -0800
+@@ -4104,45 +4104,54 @@
+ }
+ 
+ 
+-// the nearest living player or monster within nRadius sub-tiles of the missile on either axis, in its room and those
+-// beside it
+-static int IBLIS_SrvMissileFindUnit(void* pUnit, int nRadius, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY)
++// the living players and monsters (nMask: 1 players, 2 monsters) within nRadius sub-tiles of the missile on either
++// axis, in its room and those beside it, its owner left out if bSkipOwner: the nearest nMax, nearest first; how many
++static int IBLIS_SrvMissileFindUnits(void* pUnit, int nRadius, int nMask, int bSkipOwner, int* anTypes, unsigned int* anIds,
++    int* anX, int* anY, int nMax)
+ {
+     D2UnitStrc* pMissile = (D2UnitStrc*)pUnit;
+     D2ActiveRoomStrc* pRoom = pMissile ? UNITS_GetRoom(pMissile) : 0;
+-    if (!pRoom)
++    if (!pRoom || nMax <= 0)
+         return 0;
++    D2UnitStrc* pOwner = bSkipOwner ? SUNIT_GetOwner(gpIblisMissileGame, pMissile) : 0;
+     const int nX = CLIENTS_GetUnitX(pMissile), nY = CLIENTS_GetUnitY(pMissile);
+     D2ActiveRoomStrc** ppRooms = 0;
+     int nRooms = 0;
+     DUNGEON_GetAdjacentRoomsListFromRoom(pRoom, &ppRooms, &nRooms);
+-    D2UnitStrc* pBest = 0;
+-    int nBest = nRadius + 1;
++    int nFound = 0;
++    int anDist[64];
++    if (nMax > 64)
++        nMax = 64;
+     for (int r = 0; r < nRooms; ++r)
+     {
+         for (D2UnitStrc* p = ppRooms[r] ? ppRooms[r]->pUnitFirst : 0; p; p = p->ptRoomNext)
+         {
+-            if (p->dwUnitType == UNIT_PLAYER ? (p->dwAnimMode == 0 || p->dwAnimMode == 17)
+-                : p->dwUnitType == UNIT_MONSTER ? (p->dwAnimMode == 0 || p->dwAnimMode == 12) : 1)
+-                continue;   // not a player or monster, or dying or dead
++            if (p == pOwner || (p->dwUnitType == UNIT_PLAYER ? !(nMask & 1) || p->dwAnimMode == 0 || p->dwAnimMode == 17
++                : p->dwUnitType == UNIT_MONSTER ? !(nMask & 2) || p->dwAnimMode == 0 || p->dwAnimMode == 12 : 1))
++                continue;   // left out, not a player or monster asked for, or dying or dead
+             int dx = CLIENTS_GetUnitX(p) - nX, dy = CLIENTS_GetUnitY(p) - nY;
+             dx = dx < 0 ? -dx : dx;
+             dy = dy < 0 ? -dy : dy;
+             const int d = dx > dy ? dx : dy;
+-            if (d < nBest)
++            if (d > nRadius || (nFound == nMax && d >= anDist[nFound - 1]))
++                continue;
++            int i = nFound < nMax ? nFound++ : nFound - 1;   // kept nearest first
++            for (; i > 0 && anDist[i - 1] > d; --i)
+             {
+-                nBest = d;
+-                pBest = p;
++                anDist[i] = anDist[i - 1];
++                anTypes[i] = anTypes[i - 1];
++                anIds[i] = anIds[i - 1];
++                anX[i] = anX[i - 1];
++                anY[i] = anY[i - 1];
+             }
++            anDist[i] = d;
++            anTypes[i] = p->dwUnitType == UNIT_PLAYER ? 0 : 1;
++            anIds[i] = p->dwUnitId;
++            anX[i] = CLIENTS_GetUnitX(p);
++            anY[i] = CLIENTS_GetUnitY(p);
+         }
+     }
+-    if (!pBest)
+-        return 0;
+-    *pnUnitType = pBest->dwUnitType == UNIT_PLAYER ? 0 : 1;
+-    *pnUnitId = pBest->dwUnitId;
+-    *pnX = CLIENTS_GetUnitX(pBest);
+-    *pnY = CLIENTS_GetUnitY(pBest);
+-    return 1;
++    return nFound;
+ }
+ 
+ // the behaviour registered under the missile's name, looked up once per class (none without a mod profile); 1 when it
+@@ -4179,7 +4188,7 @@
+     tState.nOwnerId = pOwner ? pOwner->dwUnitId : 0;
+     tState.nSkillId = MISSILE_GetSkill(pMissile);
+     tState.nSkillLevel = MISSILE_GetLevel(pMissile);
+-    IblisMissileSide tSide = { pMissile, &IBLIS_SrvMissileTurn, &IBLIS_SrvMissileEnd, &IBLIS_SrvMissileSpawn, &IBLIS_SrvMissileFindUnit };
++    IblisMissileSide tSide = { pMissile, &IBLIS_SrvMissileTurn, &IBLIS_SrvMissileEnd, &IBLIS_SrvMissileSpawn, &IBLIS_SrvMissileFindUnits };
+     gpIblisMissileGame = pGame;
+     // the Skill commands act for the missile's owner, with its skill and level (engine/patches/0039)
+     D2GameStrc* pSkillGame = pGame;
+diff -ruN a/Source/Include/IblisModMissile.h b/Source/Include/IblisModMissile.h
+--- a/Source/Include/IblisModMissile.h	2026-12-06 05:26:05.942149342 -0800
++++ b/Source/Include/IblisModMissile.h	2026-12-06 05:14:56.670344310 -0800
+@@ -10,7 +10,7 @@
+     int (*pfnTurn)(void* pUnit, int nX, int nY);
+     int (*pfnEnd)(void* pUnit);
+     int (*pfnSpawn)(void* pUnit, const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);
+-    int (*pfnFindUnit)(void* pUnit, int nRadius, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);
++    int (*pfnFindUnits)(void* pUnit, int nRadius, int nMask, int bSkipOwner, int* anTypes, unsigned int* anIds, int* anX, int* anY, int nMax);
+ };
+ 
+ struct IblisMissileState

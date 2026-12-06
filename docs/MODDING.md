@@ -346,7 +346,8 @@ of its siblings (same row, start and aim, fired together) came before it. It act
 functions: turn to a point (the missile keeps its speed), end it (removed as when its own do function ends it), or
 fire another missiles.txt missile from a point at a point (same owner, skill and level), or
 (engine/patches/0037-missile-find-unit.patch) find the nearest living player or monster within some sub-tiles of
-it, as that side knows them (its type, id and position). A missile a `skill.cast` behaviour fires whose row is marked
+it, as that side knows them (its type, id and position), or (engine/patches/0041-missile-find-units.patch) up to 64
+of them, players, monsters or both, its owner left out if asked, nearest first. A missile a `skill.cast` behaviour fires whose row is marked
 `ClientSend` is sent to the clients when it is made (Diablo II sends such a row only to a client that comes into its
 room), so a still missile laid by a cast, such as a rune, is on both sides; once a behaviour ends its missile, it is not
 run for it again on that side. On the server's side (engine/patches/0039-missile-skill-commands.patch) a missile's
