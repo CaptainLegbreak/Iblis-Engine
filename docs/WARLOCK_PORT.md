@@ -313,3 +313,14 @@ Two things the sources show that the port has to keep:
   of that run); Hex Purge's explosions (its event setup for `hexpurgedebuff`); and synergies written with Param9 and
   above, which 1.14d's skills.txt lacks (Hex Bane's debuff duration from Eldritch Blast, so it stays 150 frames).
 
+## Skill descriptions (engine/patches/0020)
+
+D2R's skilldesc rows fill most numbers into their string's own codes (`Duration: %d seconds`), with line types 36, 74,
+75, 76, 78 and 79; 1.14d's code fills a number before or after its text, and its 1.14d strings for the same keys say
+"seconds". `resurrected_tables.py` writes the Warlock's 36 lines (and a 74 that divides) as 136, the engine's number
+for D2R's 36, and points every line of those types at a copy of D2R's string under `D2R.<key>`
+(`strings/zz-d2r-lines.json`), so stock skills keep 1.14d's text for the same keys. Hovering a Warlock skill halted
+the game before: 1.14d's formatter stopped on D2R's `%+d`. Still open: synergy values from Param9 and above (0 in
+1.14d's skills.txt), and the Warlock's skill tree background (from the classic Warlock art) has empty frames where
+D2R puts no skill.
+

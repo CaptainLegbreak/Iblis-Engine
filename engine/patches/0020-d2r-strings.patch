@@ -1,0 +1,149 @@
+diff -ruN a/Source/D2Client/UI/SkillDesc.cpp b/Source/D2Client/UI/SkillDesc.cpp
+--- a/Source/D2Client/UI/SkillDesc.cpp	2026-12-05 18:04:51.150744465 -0800
++++ b/Source/D2Client/UI/SkillDesc.cpp	2026-12-05 18:19:08.633825173 -0800
+@@ -6206,6 +6206,51 @@
+         sub_00526700(wszText, D2LANG_GetStringFromTblIndex(0xF9E));
+         break;
+ 
++    // Iblis Engine: D2R's line types (a mod's skilldesc rows; docs/WARLOCK_PORT.md). Each fills its string's own
++    // codes. 76: textA with textB (a skill name) and calcA, a synergy per level; 78: textA with the string textB;
++    // 79: as 76 with calcA divided by calcB; 136 is D2R's 36 (1.14d's 36 is another line): calcA divided by calcB
++    // (frames to seconds) into textA, or into textB when that is given and the value isn't 1.
++    case 76:
++    case 79:
++    {
++        if ((unsigned short)nStringA == 0x1506)
++        {
++            return 0;
++        }
++        const int nValue = (pSkillDescTxt->nDescLine[nLine] == 79 && nCalcB) ? nCalcA / nCalcB : nCalcA;
++        sub_00403040_VectorConstructor(wszMessage, 2, 0x64, NPCMENU_ClearUnicode);
++        UNICODE_Sprintf(0x64, wszMessage, D2LANG_GetStringFromTblIndex(nStringA), D2LANG_GetStringFromTblIndex(nStringB), nValue);
++        sub_00526700(wszText, wszMessage);
++        sub_00526700(wszText, D2LANG_GetStringFromTblIndex(0xF9E));
++        break;
++    }
++
++    case 78:
++        if ((unsigned short)nStringA == 0x1506)
++        {
++            return 0;
++        }
++        sub_00403040_VectorConstructor(wszMessage, 2, 0x64, NPCMENU_ClearUnicode);
++        UNICODE_Sprintf(0x64, wszMessage, D2LANG_GetStringFromTblIndex(nStringA), D2LANG_GetStringFromTblIndex(nStringB));
++        sub_00526700(wszText, wszMessage);
++        sub_00526700(wszText, D2LANG_GetStringFromTblIndex(0xF9E));
++        break;
++
++    case 136:
++    {
++        if ((unsigned short)nStringA == 0x1506 || !nCalcA)
++        {
++            return 0;
++        }
++        const int nValue = nCalcB ? nCalcA / nCalcB : nCalcA;
++        const int nString = (nValue != 1 && (unsigned short)nStringB != 0x1506 && nStringB) ? nStringB : nStringA;
++        sub_00403040_VectorConstructor(wszMessage, 2, 0x64, NPCMENU_ClearUnicode);
++        UNICODE_Sprintf(0x64, wszMessage, D2LANG_GetStringFromTblIndex(nString), nValue);
++        sub_00526700(wszText, wszMessage);
++        sub_00526700(wszText, D2LANG_GetStringFromTblIndex(0xF9E));
++        break;
++    }
++
+     default:
+         return 0;
+     }
+diff -ruN a/Source/D2Lang/StrTable/strtable.cpp b/Source/D2Lang/StrTable/strtable.cpp
+--- a/Source/D2Lang/StrTable/strtable.cpp	2026-12-05 18:04:51.149415130 -0800
++++ b/Source/D2Lang/StrTable/strtable.cpp	2026-12-05 18:19:08.632745472 -0800
+@@ -241,6 +241,7 @@
+ // Iblis Engine: the profile's mods' strings (strings\*.json, docs/MODDING.md), found by key before the tables.
+ extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
+ extern "C" const wchar_t* IBLIS_ModStringByIndex(int nIndex);
++extern "C" int IBLIS_StringArgumentsMatch(const wchar_t* pA, const wchar_t* pB);
+ 
+ const Unicode* __fastcall D2LANG_GetStringFromTblIndex(unsigned short nIndex)
+ {
+@@ -326,8 +327,28 @@
+         *ppText = gwszEmptyString;
+         return 0;
+     }
+-    if (const int nModIndex = IBLIS_ModStringByKey(szKey, ppText))
++    const wchar_t* pModText = 0;
++    if (const int nModIndex = IBLIS_ModStringByKey(szKey, &pModText))
++    {
++        // Iblis Engine: a mod's string takes a key the game has only when it takes the same arguments (numbers and
++        // strings, in order) as the game's: the game's code fills it the game's way (a D2R string written for D2R's
++        // code, "Duration: %d seconds" where 1.14d's is "seconds", keeps 1.14d's).
++        const wchar_t* pGameText = 0;
++        unsigned short nGame = STRTABLE_FindKey((void**)gppPatchStringIndex, szKey, (void**)&pGameText, sghPatchStringTable);
++        if (nGame != 0xFFFF)
++            nGame += 10000;
++        else if (sghExpansionStringTable && (nGame = STRTABLE_FindKey((void**)gppExpansionStringIndex, szKey, (void**)&pGameText, sghExpansionStringTable)) != 0xFFFF)
++            nGame += 20000;
++        else
++            nGame = STRTABLE_FindKey((void**)gppStringIndex, szKey, (void**)&pGameText, sghStringTable);
++        if (nGame != 0xFFFF && pGameText && !IBLIS_StringArgumentsMatch(pModText, pGameText))
++        {
++            *ppText = pGameText;
++            return nGame;
++        }
++        *ppText = pModText;
+         return (unsigned short)nModIndex;
++    }
+     unsigned short nIndex = STRTABLE_FindKey((void**)gppPatchStringIndex, szKey, (void**)ppText, sghPatchStringTable);
+     if (nIndex != 0xFFFF)
+         return nIndex + 10000;
+diff -ruN a/Source/D2Lang/Unknown_00526490.cpp b/Source/D2Lang/Unknown_00526490.cpp
+--- a/Source/D2Lang/Unknown_00526490.cpp	2026-12-05 17:56:02.032677578 -0800
++++ b/Source/D2Lang/Unknown_00526490.cpp	2026-12-05 18:19:08.631632249 -0800
+@@ -367,6 +367,32 @@
+ 
+         D2_ASSERT(pFound, 0x10D);
+ 
++        // Iblis Engine: D2R's strings (a mod's) also use %+d (the sign always shown) and %i, which 1.14d's own strings
++        // never do. Any other code is written out as it stands instead of halting (D2R's %0/%1, a bare "100% Life").
++        int bSign = 0;
++        if (wSpec.wChar == '+' && (pFound[2].wChar == 'd' || pFound[2].wChar == 'i'))
++        {
++            bSign = 1;
++            wSpec = pFound[2];
++            ++pFormat;
++        }
++        if (wSpec.wChar == 'i')
++        {
++            wSpec.wChar = 'd';
++        }
++        if (wSpec.wChar != 'd' && wSpec.wChar != 'u' && wSpec.wChar != 's' && wSpec.wChar != '%' && wSpec.wChar != 0)
++        {
++            if (nPos + 1 >= nBufferSize)
++            {
++                pBuffer->wChar = 0;
++                return;
++            }
++            *pBuffer++ = *pFormat++;   // the '%', as text; the argument stays for the next code
++            ++nPos;
++            pBuffer->wChar = 0;
++            continue;
++        }
++
+         switch (wSpec.wChar)
+         {
+         case 'd':
+@@ -377,7 +403,15 @@
+             memset(wszNumber, 0, sizeof(wszNumber));
+             if (wSpec.wChar == 'd')
+             {
+-                _itoa(nArg, szNumber, 10);
++                if (bSign && (int)nArg >= 0)
++                {
++                    szNumber[0] = '+';
++                    _itoa((int)nArg, szNumber + 1, 10);
++                }
++                else
++                {
++                    _itoa(nArg, szNumber, 10);
++                }
+             }
+             else
+             {
