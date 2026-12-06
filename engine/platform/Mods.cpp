@@ -106,6 +106,7 @@ struct ModClass
                                                // panel's right edge: -305, -220, -149), 0 for its base's
     int nBase = 0;   // the stock class (0 to 6) whose art, sounds and UI layout it uses where it has none of its own
     bool bFigure = false;
+    bool bNoSkillPoints = false;   // "skillPoints": false: no skill points from levels or quests (skills learned another way)
     bool bWholeSprite = false;   // "sprite": "whole": drawn from whole-body sprites (docs/MODDING.md, "Whole-sprite classes")   // "figure": stands on the create screen; without it the class is in its "Classes" list
 };
 
@@ -947,6 +948,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"sprite\" that isn't \"whole\" or \"layers\".");
                 tClass.bWholeSprite = pSprite->sValue == "whole";
             }
+            if (const Json* pPoints = tItem.Get("skillPoints"))
+            {
+                if (pPoints->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"skillPoints\" that isn't true or false.");
+                tClass.bNoSkillPoints = !pPoints->bValue;
+            }
             if (const Json* pPrefix = tItem.Get("soundPrefix"))
             {
                 if (pPrefix->eType != Json::String || pPrefix->sValue.empty())
@@ -1620,6 +1627,14 @@ extern "C" int IBLIS_ModClassWholeSprite(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && pClass->bWholeSprite;
+}
+
+// How many skill points a class gets where Diablo II gives nPoints (a level, a quest): none for a class whose manifest
+// entry says "skillPoints": false, nPoints for every other.
+extern "C" int IBLIS_ModClassSkillPoints(int nClass, int nPoints)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && pClass->bNoSkillPoints ? 0 : nPoints;
 }
 
 // A class's own art, by what it is for (createScreen, skillIcons, skillTree), or "" when it uses its base's.
