@@ -344,8 +344,12 @@ owner and skill level, a seed, eight ints of memory kept for that missile on tha
 call. The seed is the same on every side for the same missile: it comes from the row, the start, the aim and how many
 of its siblings (same row, start and aim, fired together) came before it. It acts through `IblisEngine`'s `Missile`
 functions: turn to a point (the missile keeps its speed), end it (removed as when its own do function ends it), or
-fire another missiles.txt missile from a point at a point (same owner, skill and level). The Darkening's
-Charged Bolt is the example: each spark keeps Diablo's zigzag from the seed.
+fire another missiles.txt missile from a point at a point (same owner, skill and level), or
+(engine/patches/0036-missile-find-unit.patch) find the nearest living player or monster within some sub-tiles of
+it, as that side knows them (its type, id and position). A missile a `skill.cast` behaviour fires whose row is marked
+`ClientSend` is sent to the clients when it is made (Diablo II sends such a row only to a client that comes into its
+room), so a still missile laid by a cast, such as a rune, is on both sides; once a behaviour ends its missile, it is not
+run for it again on that side. The Darkening's Charged Bolt, Lightning and runes are the examples.
 
 A place's `"populate": "<a level.populate behaviour>"` plans its monsters: once per game, level and difficulty, the
 behaviour lists monstats Ids and the squares they stand on (from the level's corner, as a Diablo I grid's), up to
@@ -444,7 +448,7 @@ The kinds of behaviour so far:
 | `level.populate` | On the server, once per game, level and difficulty, when the place's first room is filled | `IblisPopulateRequest`: the level, the place's `param`, the game's seed and difficulty; it writes the monsters and their squares |
 | `monster.ai` | On the server, each time a monster whose monai row names it is ready for its next action | `IblisMonster`; it gives one command through `IblisEngine`'s `Ai` functions |
 | `skill.cast` | On the server, when a cast of the skills.txt row of the same name lands, in place of its `srvdofunc` | `IblisSkillCast`: the skill and its level, the caster (class, position, life, mana, attributes), the target unit or point; it acts through `IblisEngine`'s `Skill` functions |
-| `missile.move` | On the server and each client, every frame of each missile of the missiles.txt row of the same name, after its own do function | `IblisMissile`: the side, its age and range, where it is, started and was aimed, its target, owner, skill level, a seed both sides share, eight ints of memory; it acts through `IblisEngine`'s `Missile` functions |
+| `missile.move` | On the server and each client, every frame of each missile of the missiles.txt row of the same name, after its own do function | `IblisMissile`: the side, its age and range, where it is, started and was aimed, its target, owner, skill level, a seed both sides share, eight ints of memory; it acts through `IblisEngine`'s `Missile` functions (turn, end, spawn, find a unit near it) |
 | `level.generate` | On the server and each client, when a Diablo I place whose `"d1"` names it as `"generate"` is first needed in a game | `IblisLevelRequest`: the level, the place's `param` and the game's seed; it writes the grid and the exits (see "Generated levels and exits") |
 
 `tests/mods/test-native` is the example: its library (the CMake target `test_native`) writes a line to ModLog.txt
