@@ -1,0 +1,540 @@
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-06 05:20:33.819297835 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-06 05:17:46.881884831 -0800
+@@ -3153,3 +3153,51 @@
+ }
+ 
+ static const int gbIblisCltDo101 = (SKILLS_RegisterCltDoFunction(101, &SKILLS_CltDo101_Sigil), 1);
++
++// Iblis Engine: Flame Wave's cast, D2R's client skill do 100 (D2R build 93847 0x1402B5CD0, not matched yet: written
++// from its parked source); the client twin of the server's do 156 (D2Game/SKILLS/SkillNec.cpp).
++#include "D2MissileData.h"
++static int __fastcall SKILLS_CltDo100_FlameWave(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    if (!pUnit)
++        return 0;
++    pUnit->dwFlags |= 0x40;
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord)
++        return 0;
++    const int nMissile = pSkillsTxtRecord->wCltMissileA;
++    if (nMissile < 0 || nMissile >= sgptDataTables->nMissilesTxtRecordCount)
++        return 0;
++    int nTargetX = 0;
++    int nTargetY = 0;
++    if (!ITEM_GetTargetPosition(pUnit, &nTargetX, &nTargetY))
++        return 0;
++    const int nLanes = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
++    const int nDelay = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[1], nSkillId, nSkillLevel);
++
++    D2MissileStrc tParams;
++    memset(&tParams, 0, sizeof(tParams));
++    tParams.dwFlags = 0x21;
++    tParams.pOwner = pUnit;
++    tParams.nMissile = nMissile;
++    tParams.nX = CLIENTS_GetUnitX(pUnit);
++    tParams.nY = CLIENTS_GetUnitY(pUnit);
++    tParams.nTargetX = nTargetX;
++    tParams.nTargetY = nTargetY;
++    tParams.nSkill = nSkillId;
++    tParams.nSkillLevel = nSkillLevel;
++    if (nDelay > 0)
++    {
++        tParams.dwFlags |= 4;
++        tParams.nVelocity = 1;
++    }
++    D2UnitStrc* pMissile = MISSILE_CreateClientMissile(&tParams);
++    if (pMissile && pMissile->pMissileData)
++    {
++        const unsigned int nLanesByte = (unsigned int)nLanes < 15 ? (unsigned int)nLanes : 15;
++        pMissile->pMissileData->nIblisWave = (nLanesByte << 8) | (((unsigned int)nDelay & 0xFF) << 16);
++    }
++    return 1;
++}
++
++static const int gbIblisCltDo100 = (SKILLS_RegisterCltDoFunction(100, &SKILLS_CltDo100_FlameWave), 1);
+diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
+--- a/Source/D2Client/UNIT/Missile.cpp	2026-12-06 05:20:33.826627621 -0800
++++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-06 05:17:46.853786881 -0800
+@@ -8235,3 +8235,68 @@
+     return 1;
+ }
+ static const int gbIblisUnportedCltDo = MISSILE_FillUnportedCltDo();
++
++// ---- Iblis Engine: D2R's flame wave missiles, the client's side (Include/IblisFlameWave.h, docs/WARLOCK_PORT.md) ----
++// - Client do 73 (D2R build 93847 0x1401B4AC0, verified): the unveiling missile lays out lanes of its client
++//   sub-missile, then moves as do 1.
++// - Client do 71 (0x1401B4C70, not matched yet: written from its parked source): a lane leaves its client fires,
++//   each taking the lane's direction and precise position (and the row's CltParam1 as its loops), then moves as
++//   do 1. D2R also hands the fires a light/animation value and a frame stamp that 1.14d has no field for.
++#include "IblisFlameWave.h"
++
++static void __fastcall MISSILE_CltDo73_FlameWaveUnveiling(D2UnitStrc* pMissile)
++{
++    D2MissilesTxt* pTxt = pMissile ? IBLIS_WaveTxt(pMissile->dwClassId) : 0;
++    D2MissilesTxt* pSubTxt = pTxt ? IBLIS_WaveTxt(pTxt->wCltSubMissile[0]) : 0;
++    if (!pSubTxt || !pMissile->pDynamicPath)
++    {
++        MISSILE_CltDoDefault(pMissile);
++        return;
++    }
++    D2MissileStrc aParams[IBLIS_WAVE_MAX];
++    unsigned int aWaves[IBLIS_WAVE_MAX];
++    int nCount = 0;
++    if (IBLIS_UnveilLayout(pMissile, CUNIT_GetOwnerUnit(pMissile), pTxt->wCltSubMissile[0], pSubTxt->wCltSubMissile[0], aParams, aWaves, &nCount))
++    {
++        for (int i = 0; i < nCount; ++i)
++            IBLIS_WaveSet(MISSILE_CreateClientMissile(&aParams[i]), aWaves[i]);
++    }
++    MISSILE_CltDoCommon(pMissile);
++}
++
++static void __fastcall MISSILE_CltDo71_FlameWave(D2UnitStrc* pMissile)
++{
++    D2MissilesTxt* pTxt = pMissile ? IBLIS_WaveTxt(pMissile->dwClassId) : 0;
++    if (!pTxt || pTxt->wCltSubMissile[0] < 0 || !pMissile->pDynamicPath)
++    {
++        MISSILE_CltDoCommon(pMissile);
++        return;
++    }
++    const int nMissile = pTxt->wCltSubMissile[0];
++    const int nSubMissile = pTxt->wCltSubMissile[1] < 0 ? nMissile : pTxt->wCltSubMissile[1];
++    D2MissileStrc aParams[2];
++    int nCount = 0;
++    if (IBLIS_WaveLayout(pMissile, CUNIT_GetOwnerUnit(pMissile), nMissile, nSubMissile, aParams, &nCount))
++    {
++        for (int i = 0; i < nCount; ++i)
++        {
++            aParams[i].nLoops = pTxt->dwCltParam[0];
++            D2UnitStrc* pFire = MISSILE_CreateClientMissile(&aParams[i]);
++            if (pFire && pFire->pDynamicPath)
++            {
++                PATH_SetDirection(pFire->pDynamicPath, PATH_GetDirection(pMissile->pDynamicPath));
++                PATH_SetPrecisionX(pFire->pDynamicPath, UNITS_GetPrecisionX(pMissile));
++                PATH_SetPrecisionY(pFire->pDynamicPath, UNITS_GetPrecisionY(pMissile));
++            }
++        }
++    }
++    MISSILE_CltDoCommon(pMissile);
++}
++
++static int MISSILE_IblisRegisterFlameWave()
++{
++    gpfnCltDoFuncs[71] = &MISSILE_CltDo71_FlameWave;
++    gpfnCltDoFuncs[73] = &MISSILE_CltDo73_FlameWaveUnveiling;
++    return 1;
++}
++static const int gbIblisFlameWave = MISSILE_IblisRegisterFlameWave();
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 05:20:33.833964686 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 05:17:46.853699023 -0800
+@@ -6320,3 +6320,61 @@
+     return 1;
+ }
+ static const int gbIblisUnported = MISSMODE_FillUnported();
++
++// ---- Iblis Engine: D2R's flame wave missiles (Include/IblisFlameWave.h, docs/WARLOCK_PORT.md) ----
++// - Server do 42 (D2R build 93847 0x1404550F0, verified): the unveiling missile lays out lanes of its sub-missile
++//   (each a missile of that row, given its packed wave values), then moves as do 1.
++// - Server do 38 (0x140455290, verified): a lane leaves its fires (sub-missiles 1 and 2), then moves as do 1. D2R also
++//   hands each fire a frame stamp of the lane's that 1.14d has no field for.
++#include "IblisFlameWave.h"
++
++static int __fastcall MISSMODE_SrvDo42_FlameWaveUnveiling(D2GameStrc* pGame, D2UnitStrc* pMissile)
++{
++    D2UnitStrc* pOwner = SUNIT_GetOwner(pGame, pMissile);
++    if (!pOwner)
++        return 2;
++    D2MissilesTxt* pTxt = SKILLS_GetMissilesTxtRecord(pMissile->dwClassId);
++    if (!pTxt || pTxt->wSubMissile[0] < 0 || !pMissile->pDynamicPath)
++        return 2;
++    const int nSubMissile = pTxt->wSubMissile[0];
++    D2MissilesTxt* pSubTxt = IBLIS_WaveTxt(nSubMissile);
++    if (!pSubTxt)
++        return 2;
++    D2MissileStrc aParams[IBLIS_WAVE_MAX];
++    unsigned int aWaves[IBLIS_WAVE_MAX];
++    int nCount = 0;
++    if (IBLIS_UnveilLayout(pMissile, pOwner, nSubMissile, pSubTxt->wSubMissile[0], aParams, aWaves, &nCount))
++    {
++        for (int i = 0; i < nCount; ++i)
++            IBLIS_WaveSet(MISSILES_CreateMissileFromParams(pGame, &aParams[i]), aWaves[i]);
++    }
++    return MISSMODE_SrvDo01_BasicMissile(pGame, pMissile);
++}
++
++static int __fastcall MISSMODE_SrvDo38_FlameWave(D2GameStrc* pGame, D2UnitStrc* pMissile)
++{
++    D2UnitStrc* pOwner = SUNIT_GetOwner(pGame, pMissile);
++    if (!pOwner)
++        return 2;
++    D2MissilesTxt* pTxt = SKILLS_GetMissilesTxtRecord(pMissile->dwClassId);
++    if (!pTxt || pTxt->wSubMissile[0] < 0 || !pMissile->pDynamicPath)
++        return 2;
++    const int nMissile = pTxt->wSubMissile[0];
++    const int nSubMissile = IBLIS_WaveTxt(pTxt->wSubMissile[1]) ? pTxt->wSubMissile[1] : nMissile;
++    D2MissileStrc aParams[2];
++    int nCount = 0;
++    if (IBLIS_WaveLayout(pMissile, pOwner, nMissile, nSubMissile, aParams, &nCount))
++    {
++        for (int i = 0; i < nCount; ++i)
++            MISSILES_CreateMissileFromParams(pGame, &aParams[i]);
++    }
++    return MISSMODE_SrvDo01_BasicMissile(pGame, pMissile);
++}
++
++static int MISSMODE_IblisRegisterFlameWave()
++{
++    gpfnMissileSrvDoFunctions[38] = &MISSMODE_SrvDo38_FlameWave;
++    gpfnMissileSrvDoFunctions[42] = &MISSMODE_SrvDo42_FlameWaveUnveiling;
++    return 1;
++}
++static const int gbIblisFlameWave = MISSMODE_IblisRegisterFlameWave();
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 05:20:33.831337145 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 05:17:46.853699023 -0800
+@@ -3890,3 +3890,51 @@
+ static const int gbIblisSrvSt70 = (SKILLS_RegisterSrvStartFunction(70, &SKILLS_SrvSt70_HealthLink), 1);
+ static const int gbIblisSrvDo162 = (SKILLS_RegisterSrvDoFunction(162, &SKILLS_SrvDo162_HealthLink), 1);
+ static const int gbIblisEventFunc38 = (SKILLS_RegisterEventFunction(38, &SKILLS_EventFunc38_HealthLink), 1);
++
++// Iblis Engine: Flame Wave's cast, D2R's skill do 156 (D2R build 93847 0x1405227B0, not matched yet: written from its
++// parked source and disassembly). The skill's missile (flamewaveunveiling) goes from the caster toward the target
++// point, holding still (velocity 1) when calc2 gives its lanes a delay, with the packed wave values calc1 lanes a
++// side (at most 15) and calc2 frames of delay (Include/IblisFlameWave.h). docs/WARLOCK_PORT.md.
++#include "D2MissileData.h"
++int __fastcall SKILLS_SrvDo156_FlameWave(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    pUnit->dwFlags |= 0x40;
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord)
++        return 0;
++    const int nMissile = pSkillsTxtRecord->wSrvMissileA;
++    if (nMissile < 0 || nMissile >= sgptDataTables->nMissilesTxtRecordCount)
++        return 0;
++    int nTargetX = 0;
++    int nTargetY = 0;
++    if (!D2GAME_GetXAndYFromTargetUnit(pGame, pUnit, &nTargetX, &nTargetY))
++        return 1;
++    const int nLanes = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
++    const int nDelay = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[1], nSkillId, nSkillLevel);
++
++    D2MissileStrc missileParams;
++    memset(&missileParams, 0, sizeof(missileParams));
++    missileParams.dwFlags = 0x21;
++    missileParams.pOwner = pUnit;
++    missileParams.nMissile = nMissile;
++    missileParams.nX = CLIENTS_GetUnitX(pUnit);
++    missileParams.nY = CLIENTS_GetUnitY(pUnit);
++    missileParams.nTargetX = nTargetX;
++    missileParams.nTargetY = nTargetY;
++    missileParams.nSkill = nSkillId;
++    missileParams.nSkillLevel = nSkillLevel;
++    if (nDelay > 0)
++    {
++        missileParams.dwFlags |= 4;
++        missileParams.nVelocity = 1;
++    }
++    D2UnitStrc* pMissile = MISSILES_CreateMissileFromParams(pGame, &missileParams);
++    if (pMissile && pMissile->pMissileData)
++    {
++        const unsigned int nLanesByte = (unsigned int)nLanes < 15 ? (unsigned int)nLanes : 15;
++        pMissile->pMissileData->nIblisWave = (nLanesByte << 8) | (((unsigned int)nDelay & 0xFF) << 16);
++    }
++    return 1;
++}
++
++static const int gbIblisSrvDo156 = (SKILLS_RegisterSrvDoFunction(156, &SKILLS_SrvDo156_FlameWave), 1);
+diff -ruN a/Source/Include/D2MissileData.h b/Source/Include/D2MissileData.h
+--- a/Source/Include/D2MissileData.h	2026-12-04 22:30:55.175390635 -0800
++++ b/Source/Include/D2MissileData.h	2026-12-06 05:17:46.872006483 -0800
+@@ -23,4 +23,5 @@
+     int nTargetX; // 0x28
+     int nTargetY; // 0x2C
+     void* pStream; // 0x30
++    unsigned int nIblisWave; // Iblis Engine: D2R's packed wave parameters (Include/IblisFlameWave.h)
+ };
+diff -ruN a/Source/Include/IblisFlameWave.h b/Source/Include/IblisFlameWave.h
+--- a/Source/Include/IblisFlameWave.h	1969-12-31 16:00:00.000000000 -0800
++++ b/Source/Include/IblisFlameWave.h	2026-12-06 05:17:46.853699023 -0800
+@@ -0,0 +1,280 @@
++// Iblis Engine: D2R's flame wave layouts (the Warlock's Flame Wave, docs/WARLOCK_PORT.md), shared by the server's and
++// the client's missile do functions. Each takes the missile's packed wave parameters (D2MissileDataStrc::nIblisWave,
++// where D2R keeps them at its missile data +0x3C) and fills the missiles to create; the caller creates them.
++// - IBLIS_WavePack: D2R build 93847 0x1403BF600 (not matched yet; written from its disassembly). Bytes: lane (or
++//   lanes made), lanes per side (at most 15), delay in frames, and either the range the lane's fires take or, for
++//   the unveiling missile, the lanes free to its left (high nibble) and right (low nibble).
++// - IBLIS_WaveOffsets: 0x1403390D0. The centre, then each step to the right and left of the line from (nX, nY) to
++//   (nTargetX, nTargetY), one subtile apart.
++// - IBLIS_WaveReach: 0x1403C1500 with 0x1403C1450. How many lanes on each side are free of walls (collision mask 5).
++// - IBLIS_UnveilLayout: 0x1403BEDE0, the unveiling missile (server do 42, client do 73): every Param1 frames, Param2
++//   more lanes a side, each a missile of the sub-missile's row from the lane's spot to the lane's target.
++// - IBLIS_WaveLayout: 0x1403BE8C0, a lane (server do 38, client do 71): it waits its delay, then moves at its row's
++//   speed, and on each new subtile leaves a fire (the first sub-missile, with the lane's range) and, where the 9x9
++//   table at 0x142381DE0 says so, a lingering one (the second, its range plus Param2).
++// D2R's range formula column is 1.14d's Range and LevRange here.
++#pragma once
++#include "D2MissileData.h"
++
++#define IBLIS_WAVE_MAX 16
++
++void __stdcall PATH_SetVelocity(D2DynamicPathStrc* pDynamicPath, int nVelocity, const char* szFile, int nLine); // 0x00648690
++
++static inline unsigned int IBLIS_WaveGet(D2UnitStrc* pMissile)
++{
++    if (!pMissile || pMissile->dwUnitType != UNIT_MISSILE || !pMissile->pMissileData)
++        return 0;
++    return pMissile->pMissileData->nIblisWave;
++}
++
++static inline void IBLIS_WaveSet(D2UnitStrc* pMissile, unsigned int nWave)
++{
++    if (pMissile && pMissile->dwUnitType == UNIT_MISSILE && pMissile->pMissileData)
++        pMissile->pMissileData->nIblisWave = nWave;
++}
++
++static inline unsigned int IBLIS_WavePack(int nArg0, int nArg1, int nArg2, int nArg3, int nArg4)
++{
++    const unsigned int nLanes = (unsigned int)nArg1 < 15 ? (unsigned int)nArg1 : 15;
++    return ((unsigned int)nArg0 & 0xFF) | ((nLanes & 0xFF) << 8) | (((unsigned int)nArg2 & 0xFF) << 16)
++        | ((((nArg3 & 0xF) << 4) | (nArg4 & 0xF)) << 24);
++}
++
++static inline int IBLIS_WaveFramesElapsed(D2UnitStrc* pMissile)
++{
++    return MISSILE_GetTotalFrames(pMissile) - MISSILE_GetCurrentFrame(pMissile);
++}
++
++static inline D2MissilesTxt* IBLIS_WaveTxt(int nMissile)
++{
++    if (nMissile < 0 || nMissile >= sgptDataTables->nMissilesTxtRecordCount)
++        return 0;
++    return &sgptDataTables->pMissilesTxt[nMissile];
++}
++
++static inline int IBLIS_WaveRange(D2MissilesTxt* pTxt, int nLevel)
++{
++    return pTxt->wRange + nLevel * pTxt->wLevRange;
++}
++
++// pOffsets gets 2 * (2 * nLanes + 1) ints; returns the count of points.
++static inline int IBLIS_WaveOffsets(int nX, int nY, int nTargetX, int nTargetY, int nLanes, int* pOffsets)
++{
++    int nCount = 0;
++    pOffsets[0] = 0;
++    pOffsets[1] = 0;
++    ++nCount;
++    int nDX = nTargetX - nX;
++    int nDY = nTargetY - nY;
++    if (nDY * nDY + nDX * nDX < 4)
++    {
++        nDX *= 4;
++        nDY *= 4;
++    }
++    const int bShort = nDY * nDY + nDX * nDX < 16;
++    int nPX = bShort ? 2 * nDY : nDY;
++    int nPY = -(bShort ? 2 * nDX : nDX);
++    while (nPX * nPX + nPY * nPY > 3)
++    {
++        nPX /= 2;
++        nPY /= 2;
++    }
++    for (int k = 1; k <= nLanes; ++k)
++    {
++        pOffsets[2 * nCount] = k * nPX;
++        pOffsets[2 * nCount + 1] = k * nPY;
++        ++nCount;
++        pOffsets[2 * nCount] = -k * nPX;
++        pOffsets[2 * nCount + 1] = -k * nPY;
++        ++nCount;
++    }
++    return nCount;
++}
++
++static inline int IBLIS_WaveIsFree(D2UnitStrc* pMissile, int nMissile, int nX, int nY)
++{
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pMissile);
++    D2MissilesTxt* pTxt = IBLIS_WaveTxt(nMissile);
++    if (!pRoom || !nX || !nY || !pTxt)
++        return 0;
++    return COLLISION_CheckMaskWithSize(pRoom, nX, nY, pTxt->nSize, 5) == 0;
++}
++
++static inline int IBLIS_WaveReach(D2UnitStrc* pMissile, int nMissile, int nLanes, int* pLeft, int* pRight)
++{
++    const int nX = CLIENTS_GetUnitX(pMissile);
++    const int nY = CLIENTS_GetUnitY(pMissile);
++    if (!IBLIS_WaveIsFree(pMissile, nMissile, nX, nY))
++        return 0;
++    int aOffsets[2 * (2 * 15 + 1)];
++    const int nCount = IBLIS_WaveOffsets(nX, nY, pMissile->pDynamicPath->tTargetCoord.X, pMissile->pDynamicPath->tTargetCoord.Y, nLanes, aOffsets);
++    *pRight = 0;
++    for (int i = 1; i < nCount; i += 2)
++    {
++        if (!IBLIS_WaveIsFree(pMissile, nMissile, nX + aOffsets[2 * i], nY + aOffsets[2 * i + 1]))
++            break;
++        ++*pRight;
++    }
++    *pLeft = 0;
++    for (int i = 2; i < nCount; i += 2)
++    {
++        if (!IBLIS_WaveIsFree(pMissile, nMissile, nX + aOffsets[2 * i], nY + aOffsets[2 * i + 1]))
++            break;
++        ++*pLeft;
++    }
++    return 1;
++}
++
++// Fills up to IBLIS_WAVE_MAX lanes (params and packed wave values); returns 0 when there is nothing to do.
++static inline int IBLIS_UnveilLayout(D2UnitStrc* pMissile, D2UnitStrc* pOwner, int nMissile, int nRangeMissile,
++    D2MissileStrc* pParams, unsigned int* pWaves, int* pCount)
++{
++    *pCount = 0;
++    D2MissilesTxt* pTxt = pMissile ? IBLIS_WaveTxt(pMissile->dwClassId) : 0;
++    if (!pTxt || !pMissile->pDynamicPath)
++        return 0;
++    const unsigned int nWave = IBLIS_WaveGet(pMissile);
++    int nMade = (signed char)(nWave & 0xFF);
++    const int nLanes = (signed char)((nWave >> 8) & 0xFF);
++    const int nDelay = (signed char)((nWave >> 16) & 0xFF);
++    int nLeft = ((signed char)(nWave >> 24) >> 4) & 0xF;
++    int nRight = (nWave >> 24) & 0xF;
++    if ((unsigned int)nMade >= (unsigned int)(2 * nLanes + 1))
++        return 0;
++    const int nEvery = pTxt->dwParam[0] < 1 ? 1 : pTxt->dwParam[0];
++    const int nPerStep = pTxt->dwParam[1] < 1 ? 1 : pTxt->dwParam[1];
++    if (!IBLIS_WaveReach(pMissile, nMissile, nLanes, &nLeft, &nRight))
++        return 0;
++    if (IBLIS_WaveFramesElapsed(pMissile) % nEvery)
++        return 0;
++
++    const int nX = CLIENTS_GetUnitX(pMissile);
++    const int nY = CLIENTS_GetUnitY(pMissile);
++    const int nTargetX = pMissile->pDynamicPath->tTargetCoord.X;
++    const int nTargetY = pMissile->pDynamicPath->tTargetCoord.Y;
++    const int nSkill = MISSILE_GetSkill(pMissile);
++    const int nLevel = MISSILE_GetLevel(pMissile);
++    int aOffsets[2 * (2 * 15 + 1)];
++    const int nOffsets = IBLIS_WaveOffsets(nX, nY, nTargetX, nTargetY, nLanes, aOffsets);
++    int nLimit = nMade + 2 * nPerStep + (nMade ? 0 : 1);
++    if (nLimit > nOffsets)
++        nLimit = nOffsets;
++
++    for (; nMade < nLimit; ++nMade)
++    {
++        if (nMade)
++        {
++            if ((nMade & 1) ? (nMade + 1) / 2 > nRight : nMade / 2 > nLeft)
++                continue;
++        }
++        if (*pCount >= IBLIS_WAVE_MAX)
++            break;
++        D2MissileStrc* pParam = &pParams[*pCount];
++        memset(pParam, 0, sizeof(*pParam));
++        pParam->dwFlags = 0x21;
++        pParam->pOwner = pOwner;
++        pParam->nMissile = nMissile;
++        pParam->nX = nX + aOffsets[2 * nMade];
++        pParam->nY = nY + aOffsets[2 * nMade + 1];
++        pParam->nTargetX = nTargetX + aOffsets[2 * nMade];
++        pParam->nTargetY = nTargetY + aOffsets[2 * nMade + 1];
++        pParam->nSkill = nSkill;
++        pParam->nSkillLevel = nLevel;
++        if (nDelay)
++        {
++            pParam->nVelocity = 1;
++            pParam->dwFlags = 0x25;
++        }
++
++        int nRange = 0;
++        D2MissilesTxt* pLaneTxt = IBLIS_WaveTxt(nMissile);
++        D2MissilesTxt* pRangeTxt = IBLIS_WaveTxt(nRangeMissile);
++        if (pLaneTxt && pRangeTxt)
++        {
++            nRange = IBLIS_WaveRange(pRangeTxt, nLevel);
++            const int nFalloff = pLaneTxt->dwParam[0];
++            if (nMade)
++            {
++                const int nHalf = (int)((unsigned int)nLanes >> 1);
++                const int nStep = (nMade + 1) / 2;
++                const int nInner = nHalf - (nStep < nHalf ? nStep : nHalf);
++                const int nAbs = nFalloff < 0 ? -nFalloff : nFalloff;
++                const int nKept = nInner < nAbs ? nInner : nAbs;
++                nRange -= (nAbs - nKept) * (nFalloff < 0 ? -1 : nFalloff > 0 ? 1 : 0);
++            }
++            if (nRange < 0)
++                nRange = 0;
++        }
++        pWaves[*pCount] = ((unsigned int)nMade & 0xFF) | (((unsigned int)nLanes & 0xFF) << 8)
++            | (((unsigned int)nDelay & 0xFF) << 16) | (((unsigned int)nRange & 0xFF) << 24);
++        ++*pCount;
++    }
++
++    IBLIS_WaveSet(pMissile, IBLIS_WavePack(nMade, nLanes, nDelay, nLeft, nRight));
++    return 1;
++}
++
++static const int gaIblisWaveLinger[81] = {
++    0, 0, 0, 0, 0, 0, 0, 0, 0,
++    0, 1, 0, 0, 0, 0, 0, 0, 0,
++    0, 0, 0, 0, 0, 0, 0, 0, 1,
++    0, 0, 0, 0, 0, 0, 0, 0, 0,
++    0, 0, 1, 0, 0, 0, 0, 0, 0,
++    0, 0, 0, 0, 0, 0, 0, 0, 0,
++    0, 0, 0, 0, 0, 1, 0, 0, 0,
++    0, 0, 0, 0, 0, 0, 0, 0, 0,
++    0, 0, 0, 0, 0, 0, 0, 0, 0,
++};
++
++// Fills up to two fires; returns 0 when there is nothing to do.
++static inline int IBLIS_WaveLayout(D2UnitStrc* pMissile, D2UnitStrc* pOwner, int nMissile, int nSubMissile, D2MissileStrc* pParams, int* pCount)
++{
++    *pCount = 0;
++    D2MissilesTxt* pTxt = pMissile ? IBLIS_WaveTxt(pMissile->dwClassId) : 0;
++    D2DynamicPathStrc* pPath = pMissile ? pMissile->pDynamicPath : 0;
++    if (!pTxt || !pPath)
++        return 0;
++    const unsigned int nWave = IBLIS_WaveGet(pMissile);
++    const int nLane = (signed char)(nWave & 0xFF);
++    const int nDelay = (signed char)((nWave >> 16) & 0xFF);
++    const int nRange = (signed char)((nWave >> 24) & 0xFF);
++    if (!((nWave >> 8) & 0xFF))
++        return 0;
++    const int nFrames = IBLIS_WaveFramesElapsed(pMissile);
++    const int nLevel = MISSILE_GetLevel(pMissile);
++    if (nDelay && nFrames >= nDelay && PATH_GetVelocity(pPath) <= 0x100)
++        PATH_SetVelocity(pPath, (pTxt->nVelLev * nLevel / 8 + pTxt->nVel) << 8, __FILE__, __LINE__);
++    if (nFrames < pTxt->nInitSteps + nDelay || !PATH_HasEnteredNewSubtile(pPath))
++        return 0;
++
++    D2MissileStrc tParam;
++    memset(&tParam, 0, sizeof(tParam));
++    tParam.dwFlags = 0x8001;
++    tParam.pOwner = pOwner;
++    tParam.nX = CLIENTS_GetUnitX(pMissile);
++    tParam.nY = CLIENTS_GetUnitY(pMissile);
++    tParam.nSkill = MISSILE_GetSkill(pMissile);
++    tParam.nSkillLevel = nLevel;
++    if (nMissile >= 0)
++    {
++        tParam.nMissile = nMissile;
++        tParam.nRange = nRange;
++        pParams[(*pCount)++] = tParam;
++    }
++
++    D2MissilesTxt* pSubTxt = IBLIS_WaveTxt(nSubMissile);
++    if (pSubTxt)
++    {
++        const int nStep = nFrames - pTxt->nInitSteps;
++        const int nRow = nStep % 9;
++        const int nColumn = (int)((unsigned int)(nStep + nLane) % 9);
++        const int nLinger = (pTxt->dwParam[1] + IBLIS_WaveRange(pSubTxt, nLevel)) * gaIblisWaveLinger[nRow * 9 + nColumn];
++        if (nLinger > 0)
++        {
++            tParam.nMissile = nSubMissile;
++            tParam.nRange = nLinger;
++            pParams[(*pCount)++] = tParam;
++        }
++    }
++    return 1;
++}
