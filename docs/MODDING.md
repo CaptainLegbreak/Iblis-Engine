@@ -357,6 +357,16 @@ damage, a heal, a state, a draw from the owner's seed), and `SkillUnitLife` give
 (engine/patches/0046-skill-life-cost.patch); on a client's side they do nothing and return 0. The Darkening's Charged Bolt, Lightning, runes and
 Bone Spirit are the examples.
 
+A mod's items can be used in its native code (engine/patches/0054-item-use.patch; framework step D7). An `item.use`
+behaviour registered under an item's code (case-blind, its three or four letters) runs on the server when a player
+uses one (a right click in the inventory or belt), before Diablo II's own use. It is given an `IblisItemUse`: the
+item's code, level and quality, the skill its first `item_singleskill` property names (stat 107; -1 without one), the
+user's class code and unit id and the game's difficulty. It answers 0 to let Diablo II use the item as before, 1 when
+it used it up (the item is removed, as a used potion is), or 2 to refuse (the item stays and the user hears his
+"I can't" sound). While it runs, `ItemUserSkillLevel` gives the user's base level in a skill and `ItemUserSetSkill`
+sets it (0 takes it away), so a book can teach a spell. The Darkening's spell books are the example: a magic book
+"of Firebolt" raises the reader's Firebolt by one, and only the Diablo classes can read it.
+
 A place's `"populate": "<a level.populate behaviour>"` plans its monsters: once per game, level and difficulty, the
 behaviour lists monstats Ids and the squares they stand on (from the level's corner, as a Diablo I grid's), up to
 1,024. Each room of the place is filled with the planned monsters standing in it when Diablo II would populate it,
@@ -455,6 +465,7 @@ The kinds of behaviour so far:
 | `monster.ai` | On the server, each time a monster whose monai row names it is ready for its next action | `IblisMonster`; it gives one command through `IblisEngine`'s `Ai` functions |
 | `skill.cast` | On the server, when a cast of the skills.txt row of the same name lands, in place of its `srvdofunc` | `IblisSkillCast`: the skill and its level, the caster (class, position, life, mana, attributes), the target unit or point; it acts through `IblisEngine`'s `Skill` functions |
 | `missile.move` | On the server and each client, every frame of each missile of the missiles.txt row of the same name, after its own do function | `IblisMissile`: the side, its age and range, where it is, started and was aimed, its target, owner, skill level, a seed both sides share, eight ints of memory; it acts through `IblisEngine`'s `Missile` functions (turn, end, spawn, find a unit near it) |
+| `item.use` | On the server, when a player uses an item whose code names it, before Diablo II's own use | `IblisItemUse`: the item's code, level, quality and its skill property, the user's class and id, the difficulty; it answers keep, used up or refused, and can change the user's skills through `IblisEngine`'s `ItemUser` functions |
 | `level.generate` | On the server and each client, when a Diablo I place whose `"d1"` names it as `"generate"` is first needed in a game | `IblisLevelRequest`: the level, the place's `param` and the game's seed; it writes the grid and the exits (see "Generated levels and exits") |
 
 `tests/mods/test-native` is the example: its library (the CMake target `test_native`) writes a line to ModLog.txt
@@ -508,6 +519,9 @@ For trying a mod's skills without playing to them; each is off unless given on t
   skill's hits show; with it the switches run every frame. The cast is also sent to the player's own client (a click starts it there first, so the
   server tells only the others), so the skill's client missiles fly too (engine/patches/0033).
 
+- `-testitem A,B,...` makes each player one of each item code (item level 30, magic, so a book gets a spell), in
+  turn every three seconds, and uses it as a right click does; `-modlog` gets a line per item: the code, whether it was
+  made, the skill it names, that skill's level before and after, and the use's result (engine/patches/0054).
 - `-teststat S,V,...` sets each player's base stat S to V (itemstatcost.txt row numbers), for trying an item's stat
   without the item: `-teststat 189,300` is a Flame Rift's Sunder value.
 - `-testdummystat S,V,...` sets the dummy's base stat S to V: `-testdummystat 39,110` makes it immune to fire.
