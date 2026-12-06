@@ -111,6 +111,7 @@ struct ModPlace
     std::string sD1Map, sD1Floors, sD1Pillars;   // "d1": drawn by the Diablo I tile layer (docs/MODDING.md)
     std::string sD1Palette;                      // its .d1pal: Diablo I's colours, and Diablo II's nearest
     std::vector<std::pair<int, int>> aD1Cycle;   // the palette ranges turned one step each Diablo I tick
+    std::string sOnEnter;                        // "onEnter": the place.enter behaviour called when a player comes in
 };
 
 struct Mod
@@ -129,6 +130,8 @@ struct Mod
     std::vector<std::string> aOptional, aLoadAfter, aLoadBefore, aIncompatible;
     std::vector<ModClass> aClasses;
     std::vector<ModPlace> aPlaces;
+    std::string sNativeLibrary;   // "native": its library, inside the mod (docs/MODDING.md, "Native mods")
+    int nNativeInterface = 0;
 };
 
 struct ModState
@@ -760,6 +763,15 @@ void ReadManifest(Mod& tMod)
     tMod.aLoadAfter = IdList(tMod, tManifest, "loadAfter");
     tMod.aLoadBefore = IdList(tMod, tManifest, "loadBefore");
     tMod.aIncompatible = IdList(tMod, tManifest, "incompatible");
+    if (const Json* pNative = tManifest.Get("native"))
+    {
+        const Json* pLibrary = pNative->eType == Json::Object ? pNative->Get("library") : nullptr;
+        const Json* pInterface = pNative->eType == Json::Object ? pNative->Get("interface") : nullptr;
+        if (!pLibrary || pLibrary->eType != Json::String || pLibrary->sValue.empty() || !pInterface || pInterface->eType != Json::Number)
+            Fail("The mod \"" + tMod.sId + "\": \"native\" in manifest.json is { \"library\": the DLL inside the mod, \"interface\": the engine interface it was built for }.");
+        tMod.sNativeLibrary = pLibrary->sValue;
+        tMod.nNativeInterface = static_cast<int>(pInterface->fValue);
+    }
     if (const Json* pPlaces = tManifest.Get("places"))
     {
         if (pPlaces->eType != Json::Array)
@@ -777,6 +789,12 @@ void ReadManifest(Mod& tMod)
             tPlace.sLevel = pLevel->sValue;
             tPlace.sFrom = pFrom ? pFrom->sValue : std::string();
             tPlace.bTown = pTown && pTown->bValue;
+            if (const Json* pEnter = tItem.Get("onEnter"))
+            {
+                if (pEnter->eType != Json::String || pEnter->sValue.empty())
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has an \"onEnter\" that isn't a behaviour's name.");
+                tPlace.sOnEnter = pEnter->sValue;
+            }
             if (const Json* pD1 = tItem.Get("d1"))
             {
                 const Json* pMap = pD1->eType == Json::Object ? pD1->Get("map") : nullptr;
@@ -1147,6 +1165,131 @@ std::vector<std::string> ModFiles(Mod& tMod)
     return aContent;
 }
 
+// ---- Native mods (E5; Darkening framework D5) ----
+//
+// Each mod's "native" library, in load order: loaded, its IblisModInit called with the engine's interface
+// (engine/include/IblisModApi.h), and its behaviours kept by name.
+}
+#include "../include/IblisModApi.h"
+namespace
+{
+struct Behaviour
+{
+    std::string sKind, sMod;
+    void* pfn;
+};
+// Function statics, not globals: State() can run before this file's globals are constructed.
+std::map<std::string, Behaviour>& Behaviours()   // by name
+{
+    static std::map<std::string, Behaviour> aBehaviours;
+    return aBehaviours;
+}
+std::string& Initialising()   // the mod whose code is running (its IblisModInit or a behaviour)
+{
+    static std::string s;
+    return s;
+}
+std::string& BehaviourReport()
+{
+    static std::string s;
+    return s;
+}
+
+const char* const kBehaviourKinds[] = { "place.enter" };
+
+void NativeLog(const char* szLine);
+void AppendFile(const std::string& sPath, const std::string& sText);
+int NativeRegister(const char* szKind, const char* szName, void* pfnBehaviour)
+{
+    if (!szKind || !szName || !*szName || !pfnBehaviour)
+        return 0;
+    bool bKnown = false;
+    for (const char* szKnown : kBehaviourKinds)
+        bKnown |= std::strcmp(szKind, szKnown) == 0;
+    if (!bKnown)
+    {
+        BehaviourReport() += "  " + Initialising() + ": the kind \"" + szKind + "\" (of " + szName + ") isn't one this engine has\r\n";
+        return 0;
+    }
+    const auto it = Behaviours().find(szName);
+    if (it != Behaviours().end())
+    {
+        BehaviourReport() += "  " + std::string(szName) + " (" + szKind + "): registered by " + it->second.sMod + ", and again by " + Initialising() + ", which is refused\r\n";
+        return 0;
+    }
+    Behaviours()[szName] = Behaviour{ szKind, Initialising(), pfnBehaviour };
+    BehaviourReport() += "  " + std::string(szName) + " (" + szKind + "): " + Initialising() + "\r\n";
+    return 1;
+}
+int NativeLevelIdByName(const char* szName);
+
+void LoadNatives(ModState& tState)
+{
+    for (auto& pMod : tState.aMods)
+    {
+        if (pMod->sNativeLibrary.empty())
+            continue;
+        const std::string sWho = "The mod \"" + pMod->sId + "\"";
+        if (pMod->nNativeInterface != IBLIS_MOD_INTERFACE)
+            Fail(sWho + " has a native library for the engine's interface " + std::to_string(pMod->nNativeInterface) + "; this engine has interface "
+                + std::to_string(IBLIS_MOD_INTERFACE) + ". The mod needs a version built for it.");
+        std::string sPath;
+        if (pMod->eKind == Mod::Folder)
+            sPath = pMod->sPath + pMod->sNativeLibrary;
+        else if (pMod->eKind == Mod::Zip)
+        {
+            const std::string sKey = Lower(pMod->sNativeLibrary);
+            const auto itEntry = pMod->aZip.find(sKey);
+            if (itEntry != pMod->aZip.end())
+                sPath = Unpack(*pMod, sKey, itEntry->second);
+        }
+        else
+            Fail(sWho + " is an .mpq with a native library: native libraries load from a folder or a .zip mod.");
+        if (sPath.empty() || !IsFile(sPath))
+            Fail(sWho + " names the native library " + pMod->sNativeLibrary + ", which isn't in the mod.");
+        HMODULE hLibrary = LoadLibraryA(sPath.c_str());
+        if (!hLibrary)
+            Fail(sWho + ": its native library " + pMod->sNativeLibrary + " didn't load (Windows error " + std::to_string(GetLastError())
+                + "): it may be built for another platform (the engine is 64-bit) or need a library that's missing.");
+        const IblisModInitFn pfnInit = reinterpret_cast<IblisModInitFn>(GetProcAddress(hLibrary, "IblisModInit"));
+        if (!pfnInit)
+            Fail(sWho + ": its native library " + pMod->sNativeLibrary + " has no IblisModInit (engine/include/IblisModApi.h).");
+        static const std::string sVersion = kEngineVersion;
+        // the library keeps the pointer: one per mod, for the game's life
+        static std::vector<std::unique_ptr<IblisEngine>> aEngines;
+        aEngines.push_back(std::make_unique<IblisEngine>());
+        IblisEngine& tEngine = *aEngines.back();
+        tEngine.nSize = sizeof(tEngine);
+        tEngine.nInterface = IBLIS_MOD_INTERFACE;
+        tEngine.szEngineVersion = sVersion.c_str();
+        tEngine.szModId = pMod->sId.c_str();
+        tEngine.Log = &NativeLog;
+        tEngine.Register = &NativeRegister;
+        tEngine.LevelIdByName = &NativeLevelIdByName;
+        Initialising() = pMod->sId;
+        const int nBuilt = pfnInit(&tEngine);
+        Initialising().clear();
+        if (nBuilt != IBLIS_MOD_INTERFACE)
+            Fail(sWho + ": its native library " + pMod->sNativeLibrary + " was built for the engine's interface " + std::to_string(nBuilt)
+                + "; this engine has interface " + std::to_string(IBLIS_MOD_INTERFACE) + ". The mod needs a version built for it.");
+    }
+    // every behaviour a place names must be there
+    for (auto& pMod : tState.aMods)
+    {
+        for (const ModPlace& tPlace : pMod->aPlaces)
+        {
+            if (tPlace.sOnEnter.empty())
+                continue;
+            const auto it = Behaviours().find(tPlace.sOnEnter);
+            if (it == Behaviours().end() || it->second.sKind != "place.enter")
+                Fail("The mod \"" + pMod->sId + "\": the place \"" + tPlace.sLevel + "\" calls \"" + tPlace.sOnEnter
+                    + "\" when a player comes in, and no native library in the profile registers a place.enter behaviour of that name.");
+        }
+    }
+    if (HasFlag("modreport") && !Behaviours().empty())
+        AppendFile(tState.sBase + "ModReport.txt", "\r\nNative behaviours, by name (kind): the mod that registered each\r\n" + BehaviourReport());
+}
+
 const ModState& State()
 {
     static ModState sState;
@@ -1244,6 +1387,7 @@ const ModState& State()
             CloseHandle(hLog);
         }
     }
+    LoadNatives(sState);   // after the report and the log, so a library's lines land in both
     return sState;
 }
 
@@ -2272,6 +2416,49 @@ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId)
     }
     aLevels[nLevelId] = pLevel;
     return pLevel;
+}
+
+namespace
+{
+void NativeLog(const char* szLine)
+{
+    if (State().bLog && szLine)
+        AppendFile(State().sBase + "ModLog.txt", "  [" + (Initialising().empty() ? std::string("native") : Initialising()) + "] " + szLine + "\r\n");
+}
+int NativeLevelIdByName(const char* szName)
+{
+    return szName ? LevelIdByName(szName) : -1;
+}
+}
+
+extern "C" void IBLIS_ModLogLine(const char* szLine);
+// A player has come into level nLevelId: the place.enter behaviour its place names, if any (server side).
+extern "C" void IBLIS_ModPlaceEnter(int nLevelId, int nPreviousLevelId, unsigned int nPlayerId, const char* szPlayerName)
+{
+    if (nLevelId <= 136 || !State().bActive)
+        return;
+    for (const auto& pMod : State().aMods)
+    {
+        for (const ModPlace& tPlace : pMod->aPlaces)
+        {
+            if (tPlace.sOnEnter.empty() || LevelIdByName(tPlace.sLevel) != nLevelId)
+                continue;
+            const auto it = Behaviours().find(tPlace.sOnEnter);
+            if (it == Behaviours().end())
+                return;
+            Initialising() = it->second.sMod;   // its Log lines go under its mod
+            IblisPlaceEvent tEvent = {};
+            tEvent.nSize = sizeof(tEvent);
+            tEvent.nLevelId = nLevelId;
+            tEvent.nPreviousLevelId = nPreviousLevelId;
+            tEvent.nPlayerId = nPlayerId;
+            tEvent.szPlayerName = szPlayerName ? szPlayerName : "";
+            tEvent.szLevelName = tPlace.sLevel.c_str();
+            reinterpret_cast<IblisPlaceEnterFn>(it->second.pfn)(&tEvent);
+            Initialising().clear();
+            return;
+        }
+    }
 }
 
 // A line for ModLog.txt (-modlog), from the game's side of a mod feature.

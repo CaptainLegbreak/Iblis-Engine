@@ -7,3 +7,12 @@ target_sources(IblisPlatform PRIVATE ${CMAKE_SOURCE_DIR}/engine/platform/Mods.cp
 # directly (in a library nothing would pull it in).
 target_sources(Game PRIVATE ${CMAKE_SOURCE_DIR}/engine/platform/CrashLog.cpp)
 set_source_files_properties(${CMAKE_SOURCE_DIR}/engine/platform/CrashLog.cpp PROPERTIES COMPILE_OPTIONS "/O2;/EHsc;/W3")
+
+# The native mod interface (docs/MODDING.md, "Native mods"): the public header, and the test mod's library, built
+# twice: as itself and as a library that answers the wrong interface (the engine must refuse it). Copy the one to
+# test into tests/mods/test-native/native/test_native.dll in the game's mods folder (never into the repo).
+add_library(test_native SHARED ${CMAKE_SOURCE_DIR}/tests/mods/test-native/src/test_native.c)
+target_include_directories(test_native PRIVATE ${CMAKE_SOURCE_DIR}/engine/include)
+add_library(test_native_wrong SHARED ${CMAKE_SOURCE_DIR}/tests/mods/test-native/src/test_native.c)
+target_include_directories(test_native_wrong PRIVATE ${CMAKE_SOURCE_DIR}/engine/include)
+target_compile_definitions(test_native_wrong PRIVATE IBLIS_TEST_WRONG_INTERFACE)
