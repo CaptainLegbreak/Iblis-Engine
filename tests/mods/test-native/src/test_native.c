@@ -16,11 +16,32 @@ static void Hello(const IblisPlaceEvent* pEvent)
     gpEngine->Log(szLine);
 }
 
+/* skill.cast: Teeth (a Necromancer skill no test casts otherwise) runs this instead, to check every Skill command:
+ * a missile at the target, the skill's own hit and a fixed one on the target, the freeze state on it, armour on the
+ * caster for 250 frames, a draw, a heal; the log line lists what each returned (-testuse 67 at the dummy) */
+static int Teeth(const IblisSkillCast* pCast)
+{
+    char szLine[256];
+    const int nMissile = gpEngine->SkillMissile("firebolt", pCast->nX, pCast->nY, pCast->nTargetX, pCast->nTargetY);
+    const int nHit = gpEngine->SkillHit(pCast->nTargetType, pCast->nTargetId, 100);
+    const int nDamage = gpEngine->SkillDamage(pCast->nTargetType, pCast->nTargetId, 50, "fire");
+    const int nFreeze = gpEngine->SkillState(pCast->nTargetType, pCast->nTargetId, "freeze", 50, 0, 0);
+    const int nArmour = gpEngine->SkillState(pCast->nCasterType, pCast->nCasterId, "frozenarmor", 250, "armorclass", 100);
+    const int nDraw = gpEngine->SkillRandom(10);
+    const int nHeal = gpEngine->SkillHeal(pCast->nCasterType, pCast->nCasterId, 1, 1);
+    snprintf(szLine, sizeof(szLine), "skill.cast %s (level %d, class %s) at %d,%d: missile %d, hit %d, damage %d, freeze %d, armour %d, draw %d, heal %d",
+             pCast->szSkill, pCast->nSkillLevel, pCast->szCasterClass, pCast->nTargetX, pCast->nTargetY, nMissile, nHit,
+             nDamage, nFreeze, nArmour, nDraw, nHeal);
+    gpEngine->Log(szLine);
+    return 1;
+}
+
 IBLIS_MOD_EXPORT int IblisModInit(const IblisEngine* pEngine)
 {
     gpEngine = pEngine;
     pEngine->Log("initialised");
     pEngine->Register("place.enter", "test-native.hello", (void*)&Hello);
+    pEngine->Register("skill.cast", "teeth", (void*)&Teeth);
 #ifdef IBLIS_TEST_WRONG_INTERFACE
     return IBLIS_MOD_INTERFACE + 1;
 #else

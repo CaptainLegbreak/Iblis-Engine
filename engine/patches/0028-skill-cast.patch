@@ -1,0 +1,303 @@
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 01:21:02.662640954 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 01:13:37.435172700 -0800
+@@ -2543,6 +2543,248 @@
+     return 1;
+ }
+ 
++// ---- Iblis Engine: native skill behaviours (Include/IblisModSkill.h; docs/MODDING.md, "Skills in native code") ----
++#include "IblisModSkill.h"
++const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback);
++
++static D2GameStrc* gpIblisSkillGame;
++static D2UnitStrc* gpIblisSkillUnit;
++static int gnIblisSkillId;
++static int gnIblisSkillLevel;
++
++static int IBLIS_SkillSame(const char* a, const char* b)
++{
++    while (*a && *a == *b)
++        ++a, ++b;
++    return *a == *b;
++}
++
++static void IBLIS_SkillLower(const char* szIn, char* szOut, int nSize)
++{
++    int i = 0;
++    for (; szIn && szIn[i] && i < nSize - 1; ++i)
++        szOut[i] = (szIn[i] >= 'A' && szIn[i] <= 'Z') ? (char)(szIn[i] - 'A' + 'a') : szIn[i];
++    szOut[i] = 0;
++}
++
++static int IBLIS_SkillLink(D2TxtLinkStrc* pLinker, const char* szName)
++{
++    if (!pLinker || !szName || !*szName)
++        return -1;
++    char szLower[128];
++    IBLIS_SkillLower(szName, szLower, sizeof(szLower));
++    int nIndex = FOG_GetLinkIndex(pLinker, szLower, 0);
++    if (nIndex < 0)
++        nIndex = FOG_GetLinkIndex(pLinker, szName, 0);
++    return nIndex;
++}
++
++// the behaviour registered under a skill's name, looked up once per skill (none without a mod profile)
++static void* IBLIS_SkillNativeBehaviour(int nSkillId)
++{
++    static void* apBehaviours[4096];   // by skill id: unknown, none (pNone) or the behaviour
++    static void* const pNone = (void*)&apBehaviours;
++    if (nSkillId < 0 || nSkillId >= sgptDataTables->nSkillsTxtRecordCount || nSkillId >= 4096)
++        return 0;
++    if (!apBehaviours[nSkillId])
++    {
++        const char* szName = FOG_GetLinkNodeText(sgptDataTables->pSkillsLinker, nSkillId, 0);
++        void* pfn = szName ? IBLIS_ModSkillBehaviour(szName) : 0;
++        apBehaviours[nSkillId] = pfn ? pfn : pNone;
++    }
++    return apBehaviours[nSkillId] == pNone ? 0 : apBehaviours[nSkillId];
++}
++
++static int IBLIS_SkillCastNative(void* pfnBehaviour, D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    IblisSkillCastState tState = {};
++    tState.szSkill = FOG_GetLinkNodeText(sgptDataTables->pSkillsLinker, nSkillId, 0);
++    tState.nSkillId = nSkillId;
++    tState.nSkillLevel = nSkillLevel;
++    tState.nCasterType = pUnit->dwUnitType;
++    tState.nCasterId = pUnit->dwUnitId;
++    tState.nX = CLIENTS_GetUnitX(pUnit);
++    tState.nY = CLIENTS_GetUnitY(pUnit);
++    tState.nTargetType = -1;
++    D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
++    if (pTarget)
++    {
++        tState.nTargetType = pTarget->dwUnitType;
++        tState.nTargetId = pTarget->dwUnitId;
++    }
++    D2GAME_GetXAndYFromTargetUnit(pGame, pUnit, &tState.nTargetX, &tState.nTargetY);
++    tState.nLevelId = DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit));
++    tState.nDifficulty = pGame->nDifficulty;
++    tState.nLife = STATLIST_UnitGetStatValue(pUnit, STAT_HITPOINTS, 0) >> 8;
++    tState.nMaxLife = STATLIST_GetMaxLifeFromUnit(pUnit) >> 8;
++    tState.nMana = STATLIST_UnitGetStatValue(pUnit, STAT_MANA, 0) >> 8;
++    tState.nMaxMana = STATLIST_GetMaxManaFromUnit(pUnit) >> 8;
++    tState.nCharLevel = STATLIST_UnitGetStatValue(pUnit, STAT_LEVEL, 0);
++    tState.nStrength = STATLIST_UnitGetStatValue(pUnit, STAT_STRENGTH, 0);
++    tState.nDexterity = STATLIST_UnitGetStatValue(pUnit, STAT_DEXTERITY, 0);
++    tState.nEnergy = STATLIST_UnitGetStatValue(pUnit, STAT_ENERGY, 0);
++    tState.nVitality = STATLIST_UnitGetStatValue(pUnit, STAT_VITALITY, 0);
++    tState.nSeed = (unsigned int)SEED_RollRandomNumber(&pUnit->pSeed);
++    static char aszClasses[64][5];   // playerclass.txt codes, kept as 4 characters a row
++    if (pUnit->dwUnitType == UNIT_PLAYER && sgptDataTables->pPlayerClassTxt && pUnit->dwClassId < 64)
++    {
++        char* szCode = aszClasses[pUnit->dwClassId];
++        for (int i = 0; i < 4; ++i)
++            szCode[i] = ((const char*)sgptDataTables->pPlayerClassTxt)[4 * pUnit->dwClassId + i];
++        szCode[4] = 0;
++        for (int i = 3; i >= 0 && (szCode[i] == ' ' || !szCode[i]); --i)
++            szCode[i] = 0;
++        tState.szCasterClass = szCode;
++    }
++    else if (pUnit->dwUnitType == UNIT_MONSTER)
++        tState.szCasterClass = FOG_GetLinkNodeText(sgptDataTables->pMonStatsLinker, pUnit->dwClassId, 0);
++    gpIblisSkillGame = pGame;
++    gpIblisSkillUnit = pUnit;
++    gnIblisSkillId = nSkillId;
++    gnIblisSkillLevel = nSkillLevel;
++    const int nResult = IBLIS_ModSkillCast(pfnBehaviour, &tState);
++    gpIblisSkillUnit = 0;
++    return nResult;
++}
++
++static D2UnitStrc* IBLIS_SkillUnit(int nUnitType, unsigned int nUnitId)
++{
++    if (!gpIblisSkillUnit)
++        return 0;
++    if (nUnitType == (int)gpIblisSkillUnit->dwUnitType && nUnitId == gpIblisSkillUnit->dwUnitId)
++        return gpIblisSkillUnit;
++    return SUNIT_GetServerUnit(gpIblisSkillGame, nUnitType, nUnitId);
++}
++
++extern "C" int IBLIS_SkillMissile(const char* szMissile, int nX, int nY, int nTargetX, int nTargetY)
++{
++    if (!gpIblisSkillUnit)
++        return 0;
++    const int nMissile = IBLIS_SkillLink(sgptDataTables->pMissilesLinker, szMissile);
++    if (nMissile < 0)
++        return 0;
++    D2MissileStrc tParams = {};
++    tParams.dwFlags = 0x21;   // from (nX, nY) at (nTargetX, nTargetY)
++    tParams.pOwner = gpIblisSkillUnit;
++    tParams.pOrigin = gpIblisSkillUnit;
++    tParams.nX = nX;
++    tParams.nY = nY;
++    tParams.nTargetX = nTargetX;
++    tParams.nTargetY = nTargetY;
++    tParams.nMissile = nMissile;
++    tParams.nSkill = gnIblisSkillId;
++    tParams.nSkillLevel = gnIblisSkillLevel;
++    return MISSILES_CreateMissileFromParams(gpIblisSkillGame, &tParams) ? 1 : 0;
++}
++
++extern "C" int IBLIS_SkillHit(int nUnitType, unsigned int nUnitId, int nPercent)
++{
++    D2UnitStrc* pTarget = IBLIS_SkillUnit(nUnitType, nUnitId);
++    if (!pTarget || pTarget == gpIblisSkillUnit || !SUNIT_AreUnitsHostile(gpIblisSkillGame, gpIblisSkillUnit, pTarget))
++        return 0;
++    D2DamageStrc tDamage;
++    memset(&tDamage, 0, sizeof(tDamage));
++    D2GAME_RollPhysicalDamage(gpIblisSkillUnit, &tDamage, gnIblisSkillId, gnIblisSkillLevel);
++    D2GAME_RollElementalDamage(gpIblisSkillUnit, &tDamage, gnIblisSkillId, gnIblisSkillLevel);
++    if (nPercent != 100)
++    {
++        tDamage.dwPhysDamage = tDamage.dwPhysDamage * nPercent / 100;
++        tDamage.dwFireDamage = tDamage.dwFireDamage * nPercent / 100;
++        tDamage.dwLtngDamage = tDamage.dwLtngDamage * nPercent / 100;
++        tDamage.dwMagDamage = tDamage.dwMagDamage * nPercent / 100;
++        tDamage.dwColdDamage = tDamage.dwColdDamage * nPercent / 100;
++        tDamage.dwPoisDamage = tDamage.dwPoisDamage * nPercent / 100;
++    }
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(gnIblisSkillId);
++    if (pSkillsTxtRecord)
++    {
++        tDamage.wResultFlags |= pSkillsTxtRecord->wResultFlags;
++        tDamage.dwHitFlags |= pSkillsTxtRecord->dwHitFlags;
++        if (pSkillsTxtRecord->dwHitClass)
++            tDamage.dwHitClass = pSkillsTxtRecord->dwHitClass;
++    }
++    SUNITDMG_ExecuteEvents(gpIblisSkillGame, gpIblisSkillUnit, pTarget, 1, &tDamage);
++    SUNITDMG_ExecuteMissileDamage(gpIblisSkillGame, gpIblisSkillUnit, pTarget, &tDamage);
++    return 1;
++}
++
++extern "C" int IBLIS_SkillDamage(int nUnitType, unsigned int nUnitId, int nAmount, const char* szElement)
++{
++    D2UnitStrc* pTarget = IBLIS_SkillUnit(nUnitType, nUnitId);
++    if (!pTarget || pTarget == gpIblisSkillUnit || nAmount <= 0 || !SUNIT_AreUnitsHostile(gpIblisSkillGame, gpIblisSkillUnit, pTarget))
++        return 0;
++    D2DamageStrc tDamage;
++    memset(&tDamage, 0, sizeof(tDamage));
++    char szLower[16];
++    IBLIS_SkillLower(szElement ? szElement : "", szLower, sizeof(szLower));
++    const int nValue = nAmount << 8;
++    if (IBLIS_SkillSame(szLower, "fire"))
++        tDamage.dwFireDamage = nValue;
++    else if (IBLIS_SkillSame(szLower, "ltng"))
++        tDamage.dwLtngDamage = nValue;
++    else if (IBLIS_SkillSame(szLower, "mag"))
++        tDamage.dwMagDamage = nValue;
++    else if (IBLIS_SkillSame(szLower, "cold"))
++        tDamage.dwColdDamage = nValue;
++    else
++        tDamage.dwPhysDamage = nValue;
++    SUNITDMG_ExecuteEvents(gpIblisSkillGame, gpIblisSkillUnit, pTarget, 1, &tDamage);
++    SUNITDMG_ExecuteMissileDamage(gpIblisSkillGame, gpIblisSkillUnit, pTarget, &tDamage);
++    return 1;
++}
++
++extern "C" int IBLIS_SkillHeal(int nUnitType, unsigned int nUnitId, int nLife, int nMana)
++{
++    D2UnitStrc* pTarget = IBLIS_SkillUnit(nUnitType, nUnitId);
++    if (!pTarget)
++        return 0;
++    if (nLife > 0)
++    {
++        const int nMax = STATLIST_GetMaxLifeFromUnit(pTarget);
++        int nNew = STATLIST_UnitGetStatValue(pTarget, STAT_HITPOINTS, 0) + (nLife << 8);
++        STATLIST_SetUnitStat(pTarget, STAT_HITPOINTS, nNew > nMax ? nMax : nNew, 0);
++    }
++    if (nMana > 0)
++    {
++        const int nMax = STATLIST_GetMaxManaFromUnit(pTarget);
++        int nNew = STATLIST_UnitGetStatValue(pTarget, STAT_MANA, 0) + (nMana << 8);
++        STATLIST_SetUnitStat(pTarget, STAT_MANA, nNew > nMax ? nMax : nNew, 0);
++    }
++    return 1;
++}
++
++extern "C" int IBLIS_SkillMove(int nX, int nY)
++{
++    if (!gpIblisSkillUnit)
++        return 0;
++    return SUNIT_TeleportUnit(gpIblisSkillGame, gpIblisSkillUnit, 0, nX, nY, 0, 0) ? 1 : 0;
++}
++
++extern "C" int IBLIS_SkillState(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStat, int nValue)
++{
++    D2UnitStrc* pTarget = IBLIS_SkillUnit(nUnitType, nUnitId);
++    const int nState = IBLIS_SkillLink(sgptDataTables->pStatesLinker, szState);
++    if (!pTarget || nState < 0)
++        return 0;
++    D2CurseStrc tCurse = {};
++    tCurse.pUnit = gpIblisSkillUnit;
++    tCurse.pTarget = pTarget;
++    tCurse.nSkill = gnIblisSkillId;
++    tCurse.nSkillLevel = gnIblisSkillLevel;
++    tCurse.nDuration = nFrames;
++    tCurse.nStat = szStat && *szStat ? IBLIS_SkillLink(sgptDataTables->pItemStatCostLinker, szStat) : -1;
++    tCurse.nStatValue = nValue;
++    tCurse.nState = nState;
++    return SKILLS_ApplyStateEffect(&tCurse) ? 1 : 0;
++}
++
++extern "C" int IBLIS_SkillRandom(int nRange)
++{
++    if (!gpIblisSkillUnit || nRange <= 0)
++        return 0;
++    return (int)(SEED_RollRandomNumber(&gpIblisSkillUnit->pSeed) % (unsigned int)nRange);
++}
++
+ // 0x0056F7F0
+ int __fastcall SKILLS_ExecuteSkill(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int bApplyCosts, int bSkipSkillCheck, int bItemEffect)
+ {
+@@ -2606,7 +2848,13 @@
+     }
+ 
+     SKILLDOFUNC pDoFunc = gpfnSkillSrvDoFunctions[nDoFunc];
+-    if (pDoFunc)
++    // Iblis Engine: a mod's skill.cast behaviour named as the skill runs in place of the do function
++    void* pfnNative = IBLIS_SkillNativeBehaviour(nSkillId);
++    if (pfnNative)
++    {
++        nResult = IBLIS_SkillCastNative(pfnNative, pGame, pUnit, nSkillId, nSkillLevel);
++    }
++    else if (pDoFunc)
+     {
+         nResult = pDoFunc(pGame, pUnit, nSkillId, nSkillLevel);
+     }
+diff -ruN a/Source/Include/IblisModSkill.h b/Source/Include/IblisModSkill.h
+--- a/Source/Include/IblisModSkill.h	1969-12-31 16:00:00.000000000 -0800
++++ b/Source/Include/IblisModSkill.h	2026-12-06 01:03:21.063855311 -0800
+@@ -0,0 +1,32 @@
++// Iblis Engine: native skill behaviours (docs/MODDING.md, "Skills in native code"; engine/platform/Mods.cpp). A
++// skill.cast behaviour registered under a skills.txt row's name runs, on the server, when the cast lands (in place
++// of the row's srvdofunc), and gives its commands through the IBLIS_Skill* functions below while it runs.
++#pragma once
++
++struct IblisSkillCastState
++{
++    const char* szSkill;
++    int nSkillId, nSkillLevel;
++    int nCasterType;
++    unsigned int nCasterId;
++    int nX, nY;                  // the caster, in sub-tiles
++    int nTargetType;             // -1 without a target unit
++    unsigned int nTargetId;
++    int nTargetX, nTargetY;      // the target unit's square or the point cast at
++    int nLevelId, nDifficulty;
++    int nLife, nMaxLife, nMana, nMaxMana;   // the caster's, whole points
++    int nCharLevel, nStrength, nDexterity, nEnergy, nVitality;
++    unsigned int nSeed;          // the caster's seed, for its draws
++    const char* szCasterClass;   // playerclass.txt code for a player, monstats Id for a monster
++};
++
++extern "C" void* IBLIS_ModSkillBehaviour(const char* szSkill);
++extern "C" int IBLIS_ModSkillCast(void* pfnBehaviour, const IblisSkillCastState* pState);
++
++extern "C" int IBLIS_SkillMissile(const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);
++extern "C" int IBLIS_SkillHit(int nUnitType, unsigned int nUnitId, int nPercent);
++extern "C" int IBLIS_SkillDamage(int nUnitType, unsigned int nUnitId, int nAmount, const char* szElement);
++extern "C" int IBLIS_SkillHeal(int nUnitType, unsigned int nUnitId, int nLife, int nMana);
++extern "C" int IBLIS_SkillMove(int nX, int nY);
++extern "C" int IBLIS_SkillState(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStat, int nValue);
++extern "C" int IBLIS_SkillRandom(int nRange);
