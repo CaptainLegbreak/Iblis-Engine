@@ -1253,6 +1253,8 @@ extern "C" int IBLIS_SkillHeal(int nUnitType, unsigned int nUnitId, int nLife, i
 extern "C" int IBLIS_SkillMove(int nX, int nY);
 extern "C" int IBLIS_SkillState(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStat, int nValue);
 extern "C" int IBLIS_SkillRandom(int nRange);
+extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
+    const char* szAfterState, int nAfterFrames, int nEndLifeCost);
 namespace
 {
 struct Behaviour
@@ -1364,6 +1366,7 @@ void LoadNatives(ModState& tState)
         tEngine.SkillMove = &IBLIS_SkillMove;
         tEngine.SkillState = &IBLIS_SkillState;
         tEngine.SkillRandom = &IBLIS_SkillRandom;
+        tEngine.SkillStates = &IBLIS_SkillStates;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();

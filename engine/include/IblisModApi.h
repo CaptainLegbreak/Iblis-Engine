@@ -195,6 +195,11 @@ typedef struct IblisEngine
     int (*SkillState)(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStat, int nValue);
                                                          /* a states.txt state for nFrames (0: until removed), with an itemstatcost stat at nValue while it lasts (szStat null for none) */
     int (*SkillRandom)(int nRange);                      /* 0 to nRange - 1 from the caster's seed */
+    /* a states.txt state for nFrames with several itemstatcost stats ("strength=30;dexterity=22"); when it ends,
+     * szAfterState (null for none) for nAfterFrames with the same stats negated; as the last of them ends the unit
+     * loses nEndLifeCost life, never below 1 */
+    int (*SkillStates)(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
+                       const char* szAfterState, int nAfterFrames, int nEndLifeCost);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);
