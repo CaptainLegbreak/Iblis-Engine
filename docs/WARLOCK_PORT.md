@@ -423,6 +423,9 @@ field it adds, `D2MissileDataStrc::nIblisWave` (Include/IblisFlameWave.h has the
   reaching the point (1.14d's create flag 0x400). The missile is sent to every client, ClientSend or not, as D2R's
   maker sends its own batch of packet 0x73 (`IBLIS_MissileSendToClients`). Not ported yet: D2R's choice of target by
   Param1/Param2 (`0x140466820`) and the batch's extra fields.
+- **The target** (engine/patches/0051): the cast passes its target unit to the maker, and the maker passes it on to
+  the chain, so the chain's path carries the unit (1.14d's `PATH_SetPathTarget`) and aims at where it stands, as
+  D2R's chains are bound to a unit rather than a point.
 - **The chains** (`miasmachains`): move as do 1 for now; D2R's do 45 (`0x140457B10`) and client do 76
   (`0x1401B52A0`) are not read yet. On a hit, server hit 41 (0042) drops `miasmachainscloudmaker`, whose do 43 drops
   `miasmachainscloud` on the spot; the cloud lasts its Range formula (100 frames with Enhanced Entropy 10) and

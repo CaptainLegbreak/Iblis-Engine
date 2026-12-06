@@ -1,0 +1,24 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 08:38:30.993281738 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 08:34:05.570863833 -0800
+@@ -6486,6 +6486,7 @@
+     D2UnitStrc* pTarget = PATH_GetTargetUnit(pMissile->pDynamicPath);
+     if (pTarget)
+     {
++        missileParams.pTarget = pTarget;   // the chain follows the unit it binds (D2R's client do 76 keeps it on the unit)
+         missileParams.nTargetX = CLIENTS_GetUnitX(pTarget);
+         missileParams.nTargetY = CLIENTS_GetUnitY(pTarget);
+     }
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 08:38:30.998251784 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 08:34:05.571824790 -0800
+@@ -3965,6 +3965,9 @@
+     missileParams.nSkill = nSkillId;
+     missileParams.nSkillLevel = nSkillLevel;
+     missileParams.nMissile = nMissile;
++    D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
++    if (pTarget && pTarget != pUnit)
++        missileParams.pTarget = pTarget;   // the maker passes the unit on to the chain (engine/patches/0051)
+     return MISSILES_CreateMissileFromParams(pGame, &missileParams) ? 1 : 0;
+ }
+ 
