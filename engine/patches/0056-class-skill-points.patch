@@ -1,0 +1,81 @@
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-06 11:18:06.883092765 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-06 11:18:06.084854339 -0800
+@@ -657,6 +657,7 @@
+ 
+ void __stdcall STATLIST_AllocStatListEx(D2UnitStrc* pUnit, int nFlags, void* pCallbackFunc, void* pGame); // 0x00626D40
+ 
++extern "C" int IBLIS_ModClassSkillPoints(int nClass, int nPoints);   // Iblis Engine: a mod class may get none (engine/patches/0056)
+ // 0x00555D20
+ void __fastcall ITEMMODE_InitializeItemUnit(D2UnitStrc* pUnit, D2GameStrc* pGame, int nUnitGUID, D2ActiveRoomStrc* pRoom)
+ {
+@@ -3139,7 +3140,7 @@
+         ITEMMODE_ClearTargetingFlags(hUnit, ".\\ITEMS\\ItemMode.cpp", 0x10D5);
+         if (QUESTRECORD_GetQuestState(flags, 9, 5)) {
+             QUESTRECORD_ClearQuestState(flags, 9, 5);
+-            STATLIST_AddUnitStat(hUnit, STAT_SKILLPTS, 1, 0);
++            STATLIST_AddUnitStat(hUnit, STAT_SKILLPTS, IBLIS_ModClassSkillPoints(hUnit->dwClassId, 1), 0);
+             QUESTS_SendLogUpdate(hUnit, 8);
+             ITEMMODE_RemoveItemAndNotify(ptGame, hUnit, item);
+             return 1;
+diff -ruN a/Source/D2Game/Quests/a1q1.cpp b/Source/D2Game/Quests/a1q1.cpp
+--- a/Source/D2Game/Quests/a1q1.cpp	2026-12-06 11:18:06.253643693 -0800
++++ b/Source/D2Game/Quests/a1q1.cpp	2026-12-06 11:18:06.076472096 -0800
+@@ -212,6 +212,7 @@
+ 
+ struct D2QuestDataStrc;
+ 
++extern "C" int IBLIS_ModClassSkillPoints(int nClass, int nPoints);   // Iblis Engine: a mod class may get none (engine/patches/0056)
+ // 0x0058FBE0
+ int __fastcall ACT1Q1_UnitIterate_StatusCyclerEx(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pData)
+ {
+@@ -449,7 +450,7 @@
+         QUESTRECORD_SetQuestState(pQuestFlags, pQuest->eFilter2, 0xD);
+         QUESTRECORD_SetQuestState(pQuestFlags, pQuest->eFilter2, 1);
+         QUESTRECORD_ResetIntermediateStateFlags(pQuestFlags, pQuest->eFilter);
+-        STATLIST_AddUnitStat(pArg->pPlayer, STAT_SKILLPTS, 1, 0);
++        STATLIST_AddUnitStat(pArg->pPlayer, STAT_SKILLPTS, IBLIS_ModClassSkillPoints(pArg->pPlayer ? pArg->pPlayer->dwClassId : -1, 1), 0);
+         QUESTS_AddPlayerGUID(&pQuest->tPlayerGUIDs, !pArg->pPlayer ? -1 : pArg->pPlayer->dwUnitId);
+         QUESTS_NPCActivateSpeeches(pArg->pGame, pArg->pPlayer, pArg->pTarget);
+     }
+diff -ruN a/Source/D2Game/Quests/a4q1.cpp b/Source/D2Game/Quests/a4q1.cpp
+--- a/Source/D2Game/Quests/a4q1.cpp	2026-12-06 11:18:06.256801225 -0800
++++ b/Source/D2Game/Quests/a4q1.cpp	2026-12-06 11:18:06.080601918 -0800
+@@ -632,6 +632,7 @@
+ 
+ int gnAct4Q1NpcMessageIndices[6] = { -1, 0, 1, 2, 3, 4 }; // 0x0073DBA0
+ 
++extern "C" int IBLIS_ModClassSkillPoints(int nClass, int nPoints);   // Iblis Engine: a mod class may get none (engine/patches/0056)
+ // 0x005B36A0
+ void __fastcall ACT4Q0_Callback11_ScrollMessage(D2QuestDataStrc* pQuestData, D2QuestArgStrc* pQuestArg)
+ {
+@@ -834,7 +835,7 @@
+             QUESTRECORD_SetQuestState(pFlags, pQuestData->eFilter, 0);
+             QUESTRECORD_ClearQuestState(pFlags, pQuestData->eFilter, 1);
+             QUESTRECORD_ResetIntermediateStateFlags(pFlags, pQuestData->eFilter);
+-            STATLIST_AddUnitStat(pQuestArg->pPlayer, STAT_SKILLPTS, 2, 0);
++            STATLIST_AddUnitStat(pQuestArg->pPlayer, STAT_SKILLPTS, IBLIS_ModClassSkillPoints(pQuestArg->pPlayer ? pQuestArg->pPlayer->dwClassId : -1, 2), 0);
+             QUESTS_SendLogUpdate(pQuestArg->pPlayer, 22);
+             QUESTS_AddPlayerGUID(&pQuestData->tPlayerGUIDs, !pQuestArg->pPlayer ? -1 : pQuestArg->pPlayer->dwUnitId);
+             QUESTS_NPCActivateSpeeches(pQuestArg->pGame, pQuestArg->pPlayer, pQuestArg->pTarget);
+diff -ruN a/Source/D2Game/Unknown_00570420.cpp b/Source/D2Game/Unknown_00570420.cpp
+--- a/Source/D2Game/Unknown_00570420.cpp	2026-12-05 11:24:22.684664667 -0800
++++ b/Source/D2Game/Unknown_00570420.cpp	2026-12-06 11:18:06.018132946 -0800
+@@ -170,6 +170,8 @@
+     SUNIT_IterateLivingPlayers(pGame, (SUNIT_IterateFn)PLAYERSTATS_OnPlayerLeveledUp, pUnit);
+ }
+ 
++extern "C" int IBLIS_ModClassSkillPoints(int nClass, int nPoints);   // Iblis Engine: a mod class may get none (engine/patches/0056)
++
+ // 0x00570880
+ void __fastcall PLAYERSTATS_LevelUp(D2GameStrc* game,D2UnitStrc* unit)
+ {
+@@ -195,7 +197,7 @@
+   int maxStamina=STATLIST_GetMaxStaminaFromUnit(unit);
+   STATLIST_SetUnitStat(unit,STAT_STAMINA,maxStamina,0);
+   STATLIST_AddUnitStat(unit,STAT_STATPTS,record->statPerLevel*gained,0);
+-  STATLIST_AddUnitStat(unit,STAT_SKILLPTS,gained,0);
++  STATLIST_AddUnitStat(unit,STAT_SKILLPTS,IBLIS_ModClassSkillPoints(classId,gained),0);
+   SUNITPROXY_InitializeNpcEventChain(game,unit,level);
+   SUNIT_AttachSound(unit,2,unit);
+    PLAYERSTATS_ForwardToLivingPlayers(game,unit);
