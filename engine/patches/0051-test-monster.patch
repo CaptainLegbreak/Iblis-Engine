@@ -1,0 +1,279 @@
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-06 09:21:43.152921269 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-06 08:51:26.473739684 -0800
+@@ -1752,6 +1752,8 @@
+     const int* pCasts;
+     int nUses;
+     const int* pUses;
++    int nMonsters;
++    const int* pMonsters;
+ };
+ 
+ int __fastcall D2GAME_PACKETCALLBACK_Rcv0x0D_RightSkillOnUnit(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pPacket, int nSize);
+@@ -1777,6 +1779,100 @@
+ static int gnIblisTestSkills[8];
+ static int gnIblisTestCast[8];
+ 
++// -testmonster A,B,...: each monstats row in turn, awake and hostile, 4 subtiles east of the player for 150 frames,
++// the player kept at full life; one line a monster: the modes it went through and the life it took
++struct IblisTestMonster
++{
++    int nNext, nRow, nFrames, nModes, nHits, nLife;
++    unsigned int dwUnitId;
++    char szModes[48];
++};
++static IblisTestMonster gaIblisTestMonster[8];
++void __fastcall SUNIT_RemoveUnit(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x00555600
++
++static void IBLIS_TestMonsterLine(const IblisTestMonster& t)
++{
++    static const char* const aszModes[] = { "DT", "NU", "WL", "GH", "A1", "A2", "BL", "SC", "S1", "S2", "S3", "S4", "DD", "SQ", "RN" };
++    char szLine[256] = "-testmonster: row, its modes, hits on the player, life taken:";
++    int n = 0;
++    while (szLine[n])
++        ++n;
++    const int anValues[3] = { t.nRow, t.nHits, t.nLife };
++    for (int k = 0; k < 3; ++k)
++    {
++        char szDigits[12];
++        int d = 0;
++        unsigned int u = anValues[k] < 0 ? 0u - (unsigned int)anValues[k] : (unsigned int)anValues[k];
++        do { szDigits[d++] = (char)('0' + u % 10); u /= 10; } while (u && d < 11);
++        szLine[n++] = ' ';
++        if (anValues[k] < 0)
++            szLine[n++] = '-';
++        while (d)
++            szLine[n++] = szDigits[--d];
++        if (k == 0)
++        {
++            for (int m = 0; m < t.nModes && n < 200; ++m)
++            {
++                szLine[n++] = ' ';
++                const int nMode = (unsigned char)t.szModes[m];
++                const char* sz = nMode < 15 ? aszModes[nMode] : "??";
++                szLine[n++] = sz[0];
++                szLine[n++] = sz[1];
++            }
++            szLine[n++] = ' ';
++            szLine[n++] = '|';
++        }
++    }
++    szLine[n] = 0;
++    IBLIS_ModLogLine(szLine);
++}
++
++static void IBLIS_TestMonsterFrame(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nSlot, int nMonsters, const int* pMonsters)
++{
++    IblisTestMonster& t = gaIblisTestMonster[nSlot];
++    D2UnitStrc* pMonster = t.dwUnitId ? SUNIT_GetServerUnit(pGame, UNIT_MONSTER, t.dwUnitId) : 0;
++    // the player's life: each drop is a hit, then it is full again
++    const int nMax = STATLIST_GetMaxLifeFromUnit(pPlayer);
++    const int nNow = STATLIST_UnitGetStatValue(pPlayer, STAT_HITPOINTS, 0);
++    if (pMonster && nNow < nMax)
++    {
++        ++t.nHits;
++        t.nLife += (nMax - nNow) >> 8;
++    }
++    if (nNow < nMax)
++        STATLIST_SetUnitStat(pPlayer, STAT_HITPOINTS, nMax, 0);
++    if (pMonster)
++    {
++        const int nMode = (int)pMonster->dwAnimMode;
++        if (t.nModes < (int)sizeof(t.szModes) && (!t.nModes || (unsigned char)t.szModes[t.nModes - 1] != nMode))
++            t.szModes[t.nModes++] = (char)nMode;
++    }
++    if (t.nNext >= nMonsters && !t.dwUnitId)
++        return;   // all done
++    if (++t.nFrames < 150 && pMonster)
++        return;
++    if (t.dwUnitId)
++    {
++        IBLIS_TestMonsterLine(t);
++        if (pMonster)
++            SUNIT_RemoveUnit(pGame, pMonster);
++        t.dwUnitId = 0;
++    }
++    if (t.nNext >= nMonsters)
++        return;
++    const int nRow = pMonsters[t.nNext++];
++    t.nRow = nRow;
++    t.nFrames = t.nModes = t.nHits = t.nLife = 0;
++    t.dwUnitId = 0;
++    D2CoordStrc tCoords = {};
++    UNITS_GetCoords(pPlayer, &tCoords);
++    pMonster = D2GAME_SpawnMonster(pGame, UNITS_GetRoom(pPlayer), tCoords.nX + 4, tCoords.nY, nRow, 1 /* neutral */, 4, 0);
++    if (pMonster)
++        t.dwUnitId = pMonster->dwUnitId;
++    else
++        IBLIS_TestMonsterLine(t);   // no modes: it couldn't be made there
++}
++
+ static void __fastcall IBLIS_TestClient(D2ClientStrc* pClient, void* pContext)
+ {
+     IblisTestState* pState = (IblisTestState*)pContext;
+@@ -1805,6 +1901,9 @@
+         }
+     }
+ 
++    if (pState->nMonsters > 0 && (pState->nLevel <= 0 || DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer)) == pState->nLevel))
++        IBLIS_TestMonsterFrame(pGame, pPlayer, nSlot, pState->nMonsters, pState->pMonsters);
++
+     if (pState->nDummy < 0 || (pState->nLevel > 0 && DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer)) != pState->nLevel))
+         return;
+ 
+@@ -1949,7 +2048,7 @@
+     if (nUse == -2)
+     {
+         int anUses[1];
+-        nUse = IBLIS_TestSwitchList("-testuse", anUses, 1);
++        nUse = IBLIS_TestSwitchList("-testuse", anUses, 1) + IBLIS_TestSwitchList("-testmonster", anUses, 1);
+     }
+     return nUse > 0;
+ }
+@@ -1963,6 +2062,8 @@
+     static int nCasts = 0;
+     static int anUses[32];
+     static int nUses = 0;
++    static int anMonsters[64];
++    static int nMonsters = 0;
+     if (nLevel == -2)
+     {
+         nLevel = IBLIS_TestSwitch("-testlevel");
+@@ -1970,8 +2071,9 @@
+         nSkillLevel = IBLIS_TestSwitch("-testskills");
+         nCasts = IBLIS_TestSwitchList("-testcast", anCasts, 16);
+         nUses = IBLIS_TestSwitchList("-testuse", anUses, 32);
++        nMonsters = IBLIS_TestSwitchList("-testmonster", anMonsters, 64);
+     }
+-    if (nLevel <= 0 && nDummy < 0 && nSkillLevel <= 0 && nCasts <= 0 && nUses <= 0)
++    if (nLevel <= 0 && nDummy < 0 && nSkillLevel <= 0 && nCasts <= 0 && nUses <= 0 && nMonsters <= 0)
+         return;
+ 
+     if (gpIblisTestGame != pGame)
+@@ -1981,9 +2083,10 @@
+         memset(gnIblisTestDummy, 0, sizeof(gnIblisTestDummy));
+         memset(gnIblisTestSkills, 0, sizeof(gnIblisTestSkills));
+         memset(gnIblisTestCast, 0, sizeof(gnIblisTestCast));
++        memset(gaIblisTestMonster, 0, sizeof(gaIblisTestMonster));
+     }
+ 
+-    IblisTestState tState = { pGame, nLevel, nDummy, nSkillLevel, nCasts, anCasts, nUses, anUses };
++    IblisTestState tState = { pGame, nLevel, nDummy, nSkillLevel, nCasts, anCasts, nUses, anUses, nMonsters, anMonsters };
+     GAME_ForEachIngameClient(pGame, IBLIS_TestClient, &tState);
+ }
+ 
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 09:21:43.206538757 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 07:42:40.456153637 -0800
+@@ -6486,7 +6486,6 @@
+     D2UnitStrc* pTarget = PATH_GetTargetUnit(pMissile->pDynamicPath);
+     if (pTarget)
+     {
+-        missileParams.pTarget = pTarget;   // the chain follows the unit it binds (D2R's client do 76 keeps it on the unit)
+         missileParams.nTargetX = CLIENTS_GetUnitX(pTarget);
+         missileParams.nTargetY = CLIENTS_GetUnitY(pTarget);
+     }
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 09:21:43.207274604 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 07:42:40.458609058 -0800
+@@ -3965,9 +3965,6 @@
+     missileParams.nSkill = nSkillId;
+     missileParams.nSkillLevel = nSkillLevel;
+     missileParams.nMissile = nMissile;
+-    D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+-    if (pTarget && pTarget != pUnit)
+-        missileParams.pTarget = pTarget;   // the maker passes the unit on to the chain (engine/patches/0051)
+     return MISSILES_CreateMissileFromParams(pGame, &missileParams) ? 1 : 0;
+ }
+ 
+@@ -4253,70 +4250,3 @@
+ }
+ 
+ static const int gbIblisSrvDo158 = (SKILLS_RegisterSrvDoFunction(158, &SKILLS_SrvDo158_BindDemon), 1);
+-
+-// Iblis Engine: Blood Oath, the Warlock's passive: D2R's event 35 (D2R build 93847 0x14051F4D0, verified), fired by
+-// D2R's absorbresisteddamage event, which 1.14d has no such point for; here SUNITDMG_ExecuteEvents calls it on each
+-// hit a player takes, before the life is drained (engine/patches/0050). The player's Blood Oath (the skill whose
+-// srvstfunc is 66: its start, 0x14042FA90, registers the event) moves calc1 percent (at most 100) of the hit to its
+-// pets of the skill's pet type (demon), at most calc2 of them, shared evenly; each takes its share as a hit from the
+-// attacker. docs/WARLOCK_PORT.md "Blood Oath".
+-extern "C" void IBLIS_BloodOath(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pDefender, D2DamageStrc* pDamage)
+-{
+-    static int nBloodOath = -2;
+-    if (nBloodOath == -2)
+-    {
+-        nBloodOath = -1;
+-        for (int nSkill = 0; nSkill < sgptDataTables->nSkillsTxtRecordCount; ++nSkill)
+-            if (sgptDataTables->pSkillsTxt[nSkill].wSrvStartFunc == 66)
+-            {
+-                nBloodOath = nSkill;
+-                break;
+-            }
+-    }
+-    if (nBloodOath < 0 || !pDefender || !pAttacker || !pDamage || pDefender->dwUnitType != UNIT_PLAYER || SUNIT_IsDead(pDefender)
+-        || pDamage->dwDmgTotal <= 0)
+-        return;
+-    D2SkillStrc* pSkill = SKILLS_GetHighestLevelSkillFromUnitAndId(pDefender, nBloodOath);
+-    const int nSkillLevel = pSkill ? SKILLS_GetSkillLevel(pDefender, pSkill, 1) : 0;
+-    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nBloodOath);
+-    if (nSkillLevel <= 0 || !pSkillsTxtRecord)
+-        return;
+-    const int nLimit = SKILLS_EvaluateSkillFormula(pDefender, pSkillsTxtRecord->dwCalc[1], nBloodOath, nSkillLevel);
+-    int nPercent = SKILLS_EvaluateSkillFormula(pDefender, pSkillsTxtRecord->dwCalc[0], nBloodOath, nSkillLevel);
+-    if (nLimit <= 0 || nPercent <= 0)
+-        return;
+-    if (nPercent > 100)
+-        nPercent = 100;
+-    D2PlayerDataStrc* pPlayerData = UNITS_GetPlayerData(pDefender);
+-    const int nPetType = pSkillsTxtRecord->nPetType;
+-    if (!pPlayerData || !pPlayerData->pPlayerPets || nPetType <= 0 || nPetType >= sgptDataTables->nPetTypeTxtRecordCount)
+-        return;
+-    D2UnitStrc* apPets[32];
+-    int nPets = 0;
+-    for (D2PetDataStrc* pPetData = pPlayerData->pPlayerPets->pPetList[nPetType].pPetData; pPetData && nPets < 32 && nPets < nLimit; pPetData = pPetData->pNext)
+-    {
+-        if (pPetData->nFlags & 1)
+-            continue;
+-        D2UnitStrc* pPet = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, pPetData->nUnitGUID);
+-        if (pPet && !SUNIT_IsDead(pPet))
+-            apPets[nPets++] = pPet;
+-    }
+-    if (!nPets)
+-        return;
+-    const int nRedirected = DATATBLS_ApplyRatio(pDamage->dwDmgTotal, nPercent, 100);
+-    pDamage->dwDmgTotal -= nRedirected;
+-    if (pDamage->dwDmgTotal < 0)
+-        pDamage->dwDmgTotal = 0;
+-    const int nShare = nRedirected / nPets;
+-    if (nShare <= 0)
+-        return;
+-    for (int i = 0; i < nPets; ++i)
+-    {
+-        D2DamageStrc tShare;
+-        memset(&tShare, 0, sizeof(tShare));
+-        tShare.wResultFlags = 1;
+-        tShare.dwHitFlags = 0x1000;
+-        tShare.dwPhysDamage = nShare;
+-        SKILLS_ApplyDamageToTarget(pGame, pAttacker, apPets[i], &tShare, 0);
+-    }
+-}
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-06 09:21:43.203129632 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-06 07:42:40.020917632 -0800
+@@ -428,8 +428,6 @@
+     return 0;
+ }
+ 
+-extern "C" void IBLIS_BloodOath(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pDefender, D2DamageStrc* pDamage);
+-
+ // 0x0057A830
+ int __fastcall SUNITDMG_CheckMonType(int nMonType1, int nMonType2)
+ {
+@@ -1790,7 +1788,6 @@
+ 
+     SUNITDMG_AddLeechedLife(pDefender, pDamage->dwAbsLife);
+ 
+-    IBLIS_BloodOath(pGame, pAttacker, pDefender, pDamage);   // Iblis Engine: a player's Blood Oath (D2Game/SKILLS/SkillNec.cpp)
+     SUNITDMG_DrainLife(pDefender, pDamage->dwDmgTotal);
+ 
+     SUNITDMG_DrainMana(pDefender, pDamage->dwManaLeech);
