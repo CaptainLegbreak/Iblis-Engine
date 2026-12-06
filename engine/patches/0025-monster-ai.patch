@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Game/Ai/AiThink.cpp b/Source/D2Game/Ai/AiThink.cpp
---- a/Source/D2Game/Ai/AiThink.cpp	2026-12-05 21:31:54.170877132 -0800
-+++ b/Source/D2Game/Ai/AiThink.cpp	2026-12-05 21:20:20.745175586 -0800
+--- a/Source/D2Game/Ai/AiThink.cpp	2026-12-05 22:59:38.464232939 -0800
++++ b/Source/D2Game/Ai/AiThink.cpp	2026-12-05 22:59:38.362592503 -0800
 @@ -619,12 +619,19 @@
      return 0;
  }
@@ -21,7 +21,7 @@ diff -ruN a/Source/D2Game/Ai/AiThink.cpp b/Source/D2Game/Ai/AiThink.cpp
      return &gaAiTable[0];
  }
  
-@@ -1159,3 +1166,128 @@
+@@ -1159,3 +1166,138 @@
  }; // 0x0073D358
  
  extern const char* gaszLanguageNames_0073D478[15] = { "English", "Spanish", "German", "French", "Portuguese", "Italian", "Japanese", "Korean", "Simplified Chinese", "Traditional Chinese", "Polish", "Russian", "English with Korean Chat", "Unknown", "14" }; // 0x0073D478
@@ -30,6 +30,7 @@ diff -ruN a/Source/D2Game/Ai/AiThink.cpp b/Source/D2Game/Ai/AiThink.cpp
 +// Iblis Engine: native monster AI (IblisModAi.h; docs/MODDING.md, "Monster AI and population"). The monster being
 +// thought for, while its behaviour runs, for the commands below; the first command given is the one done.
 +#include "IblisModAi.h"
++#include "D2Drlg.h"
 +const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback); // 0x006BD380
 +int __stdcall STATLIST_UnitGetStatValue(D2UnitStrc* pUnit, int nStatId, unsigned short nLayer); // 0x00625480
 +int __fastcall AITACTICS_ChangeModeAndTargetUnit(D2GameStrc* pGame, D2UnitStrc* pUnit, int nMode, D2UnitStrc* pTargetUnit); // 0x005DDF90
@@ -73,6 +74,15 @@ diff -ruN a/Source/D2Game/Ai/AiThink.cpp b/Source/D2Game/Ai/AiThink.cpp
 +        for (int i = 0; i < 8; ++i)
 +            tState.aParams[i] = pMonStats->wAiParam[i][pGame->nDifficulty];
 +        tState.pMemory = (int*)pAiTickParam->pAiControl->dwAiParam;
++        D2ActiveRoomStrc* pAiRoom = UNITS_GetRoom(pUnit);
++        if (pAiRoom && pAiRoom->pDrlgRoom && pAiRoom->pDrlgRoom->ptDrlgLevel)
++        {
++            D2DrlgLevelStrc* pAiLevel = pAiRoom->pDrlgRoom->ptDrlgLevel;
++            tState.nOriginX = 5 * pAiLevel->nPosX;
++            tState.nOriginY = 5 * pAiLevel->nPosY;
++            if (pAiLevel->pDrlg)
++                tState.nSeed = pAiLevel->pDrlg->dwGameLowSeed;
++        }
 +        gpIblisAiGame = pGame;
 +        gpIblisAiUnit = pUnit;
 +        gpIblisAiTick = pAiTickParam;
@@ -151,8 +161,8 @@ diff -ruN a/Source/D2Game/Ai/AiThink.cpp b/Source/D2Game/Ai/AiThink.cpp
 +    return (int)(SEED_RollRandomNumberInline(&gpIblisAiUnit->pSeed) % (unsigned int)nRange);
 +}
 diff -ruN a/Source/D2Game/Unknown_0054DAC0.cpp b/Source/D2Game/Unknown_0054DAC0.cpp
---- a/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-05 21:31:54.362970994 -0800
-+++ b/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-05 21:21:36.743657003 -0800
+--- a/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-05 22:59:38.660457549 -0800
++++ b/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-05 22:59:21.208278018 -0800
 @@ -801,8 +801,53 @@
  }
  
@@ -209,8 +219,8 @@ diff -ruN a/Source/D2Game/Unknown_0054DAC0.cpp b/Source/D2Game/Unknown_0054DAC0.
          return;
 diff -ruN a/Source/Include/IblisModAi.h b/Source/Include/IblisModAi.h
 --- a/Source/Include/IblisModAi.h	1969-12-31 16:00:00.000000000 -0800
-+++ b/Source/Include/IblisModAi.h	2026-12-05 21:18:20.334337561 -0800
-@@ -0,0 +1,36 @@
++++ b/Source/Include/IblisModAi.h	2026-12-05 22:59:38.362075439 -0800
+@@ -0,0 +1,38 @@
 +#pragma once
 +// Iblis Engine: native monster AI and population (Darkening framework D7; docs/MODDING.md "Monster AI and
 +// population"). The game's side is in D2Game (Ai/AiThink.cpp, Unknown_0054DAC0.cpp), the mods' side in
@@ -224,6 +234,8 @@ diff -ruN a/Source/Include/IblisModAi.h b/Source/Include/IblisModAi.h
 +    int nTargetX, nTargetY, nTargetDistance, bInMeleeRange, bGettingHit;
 +    int aParams[8];
 +    int* pMemory;
++    int nOriginX, nOriginY;     // the level's top corner in sub-tiles
++    unsigned int nSeed;         // the game's seed (dwGameLowSeed)
 +};
 +// The monster.ai behaviour a monai.txt row names (by the row's AI text), or null.
 +extern "C" void* IBLIS_ModAiBehaviour(const char* szAi);
