@@ -2290,6 +2290,42 @@ extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText)
     return kModStringBase + itKey->second;
 }
 
+// The arguments a format string takes, in order: 'n' for a number (%d, %+d, %i, %u), 's' for a string, '?' for a code
+// 1.14d's formatter doesn't fill (D2R's %0/%1). "%%" and a '%' before a space or the end take none.
+static std::string FormatArguments(const wchar_t* pText)
+{
+    std::string sArgs;
+    for (const wchar_t* p = pText; p && *p; ++p)
+    {
+        if (*p != L'%')
+            continue;
+        const wchar_t* q = p + 1;
+        while (*q == L'+' || *q == L'-' || *q == L'#' || *q == L'0')
+            ++q;
+        if (*q == L'%')
+        {
+            p = q;
+            continue;
+        }
+        if (!*q || *q == L' ')
+            continue;
+        if (*q == L'd' || *q == L'i' || *q == L'u')
+            sArgs += 'n';
+        else if (*q == L's')
+            sArgs += 's';
+        else
+            sArgs += '?';
+        p = q;
+    }
+    return sArgs;
+}
+
+// 1 when a mod's string can stand in for the game's: it takes the same arguments in the same order.
+extern "C" int IBLIS_StringArgumentsMatch(const wchar_t* pModText, const wchar_t* pGameText)
+{
+    return FormatArguments(pModText) == FormatArguments(pGameText);
+}
+
 // A mod's string by the index IBLIS_ModStringByKey gave, or null.
 extern "C" const wchar_t* IBLIS_ModStringByIndex(int nIndex)
 {

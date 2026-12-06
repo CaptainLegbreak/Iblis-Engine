@@ -280,7 +280,7 @@ framework step D4 in docs/DARKENING.md). Its `places` entry names three files:
 
 ### Generated levels and exits
 
-A place's grid can be made by the mod's native code instead of read from a map (engine/patches/0020-d1-generated-levels.patch;
+A place's grid can be made by the mod's native code instead of read from a map (engine/patches/0021-d1-generated-levels.patch;
 framework step D6): `"d1": { "generate": "<a level.generate behaviour>", "param": "any text", "floors": ..., "pillars": ... }`.
 The behaviour (engine/include/IblisModApi.h, `IblisLevelRequest`) is given the level, the place's `param` and the game's
 seed, and writes the size (at most 256 x 256 squares), each square's pillar and SOL, and the squares its exits stand on.
@@ -312,6 +312,18 @@ A key is looked up in the mods' strings before the game's three string tables, s
 items and monsters (the keys its table rows give) and replace a stock text that the game finds by key. Text the
 game finds by number (most of the menus) is not replaced. Each mod string gets a number from 30000 up, past the
 tables' ranges, for the table fields that keep a string by number; 35,535 strings fit.
+
+A mod's text replaces a stock key only when it takes the same arguments as the game's, in order (a number for `%d`,
+`%+d`, `%i` or `%u`, a string for `%s`): the game's code fills it as it fills its own. Otherwise the game's text stays,
+so D2R's "Duration: %d seconds", written for D2R's code, doesn't replace 1.14d's "seconds", which 1.14d's code puts
+after a number. Wording changes come through: D2R's "%+d to Strength" for 1.14d's "+%d to Strength". The game's
+formatter also takes `%+d` (sign always shown) and `%i`, and writes any other code as it stands where 1.14d halted
+(engine/patches/0020).
+
+Skill descriptions: skilldesc lines 76 (a synergy: textA filled with the skill name textB and calcA), 78 (textA filled
+with the string textB) and 79 (as 76, calcA divided by calcB) are D2R's; 136 is D2R's 36 (calcA divided by calcB into
+textA, or into textB when that is given and the value isn't 1), since 1.14d's 36 is another line. 74 and 75 are the
+same in both.
 
 ## Animation data
 
@@ -355,7 +367,9 @@ A mod brings compiled code by naming a 64-bit DLL inside it and the interface it
 
 The interface is `engine/include/IblisModApi.h`, plain C. After the profile's mods are read the engine loads each
 library in load order (from a folder mod, or unpacked from a `.zip` mod; not from an `.mpq`) and calls its one export,
-`int IblisModInit(const IblisEngine* pEngine)`. The mod registers its behaviours there by kind and name
+`int IblisModInit(const IblisEngine* pEngine)` (a mod built for a newer engine of the same interface checks
+`pEngine->nSize` before using a function added at the end: `ReadFile` came after the first). The mod registers its
+behaviours there by kind and name
 (`pEngine->Register("place.enter", "mymod.welcome", &Welcome)`) and returns the `IBLIS_MOD_INTERFACE` it was built
 with. The game stops with a message naming the mod when the manifest's `interface` or the library's answer isn't the
 engine's, the library isn't in the mod or doesn't load, it has no `IblisModInit`, or a manifest names a behaviour no
