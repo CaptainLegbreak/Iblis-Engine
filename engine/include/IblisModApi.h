@@ -146,7 +146,7 @@ typedef struct IblisSkillCast
     int nCasterType;
     unsigned int nCasterId;
     int nX, nY;                 /* the caster */
-    int nTargetType;            /* -1 when the cast has no target unit */
+    int nTargetType;            /* -1 when the cast has no target unit; 4 (an item) when it runs for the item the player chose */
     unsigned int nTargetId;
     int nTargetX, nTargetY;     /* the target unit's position, or the point cast at */
     int nLevelId, nDifficulty;
@@ -278,6 +278,18 @@ typedef struct IblisEngine
     /* The user's base value of an itemstatcost.txt stat (0 strength, 1 energy, 2 dexterity, 3 vitality, ...), for a
      * requirement such as a Diablo book's Magic */
     int (*ItemUserStat)(int nStatId);
+
+    /* A player's skill.cast behaviour can aim the skill at one of his items: SkillTargetItem shows his item cursor
+     * (frame nCursor of the shop cursors) over his opened inventory; when he clicks an item the behaviour runs again,
+     * with nTargetType 4 and the item's id, and reads and changes that item's base stats (layer 0 for most; a charged
+     * skill's, stat 204, is the skill's id << 6 | its level, its value charges | most charges << 8) */
+    int (*SkillTargetItem)(int nCursor);
+    int (*SkillItemStat)(int nStatId, int nLayer);
+    int (*SkillItemStats)(int nStatId, int* anLayers, int* anValues, int nMax);
+    int (*SkillSetItemStat)(int nStatId, int nLayer, int nValue);
+
+    /* A skills.txt row's id by its skill name (case-blind; "darkening:Firebolt"), or -1; on either side */
+    int (*SkillIdByName)(const char* szSkill);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);

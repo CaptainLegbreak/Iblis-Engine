@@ -1287,6 +1287,11 @@ extern "C" int IBLIS_MissileFindUnit(int nRadius, int* pnUnitType, unsigned int*
 extern "C" int IBLIS_SkillUnitLife(int nUnitType, unsigned int nUnitId, int* pnLife, int* pnMaxLife);
 extern "C" int IBLIS_MissileFindUnits(int nRadius, int nMask, int bSkipOwner, IblisFoundUnit* aUnits, int nMax);
 extern "C" int IBLIS_SkillLifeCost(int nLife);
+extern "C" int IBLIS_SkillTargetItem(int nCursor);
+extern "C" int IBLIS_SkillItemStat(int nStatId, int nLayer);
+extern "C" int IBLIS_SkillItemStats(int nStatId, int* anLayers, int* anValues, int nMax);
+extern "C" int IBLIS_SkillSetItemStat(int nStatId, int nLayer, int nValue);
+extern "C" int IBLIS_SkillIdByName(const char* szSkill);
 extern "C" int IBLIS_ItemUserSkillLevel(int nSkillId);
 extern "C" int IBLIS_ItemUserSetSkill(int nSkillId, int nLevel);
 extern "C" int IBLIS_ItemUserStat(int nStatId);
@@ -1414,6 +1419,11 @@ void LoadNatives(ModState& tState)
         tEngine.ItemUserSkillLevel = &IBLIS_ItemUserSkillLevel;
         tEngine.ItemUserSetSkill = &IBLIS_ItemUserSetSkill;
         tEngine.ItemUserStat = &IBLIS_ItemUserStat;
+        tEngine.SkillTargetItem = &IBLIS_SkillTargetItem;
+        tEngine.SkillItemStat = &IBLIS_SkillItemStat;
+        tEngine.SkillItemStats = &IBLIS_SkillItemStats;
+        tEngine.SkillSetItemStat = &IBLIS_SkillSetItemStat;
+        tEngine.SkillIdByName = &IBLIS_SkillIdByName;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();

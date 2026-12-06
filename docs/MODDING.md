@@ -361,6 +361,15 @@ damage, a heal, a state, a draw from the owner's seed), and `SkillUnitLife` give
 (engine/patches/0046-skill-life-cost.patch); on a client's side they do nothing and return 0. The Darkening's Charged Bolt, Lightning, runes and
 Bone Spirit are the examples.
 
+A player's `skill.cast` behaviour can aim the skill at one of his items (engine/patches/0058-skill-item-target.patch),
+as Diablo's Repair and Recharge do: `SkillTargetItem(nCursor)` opens his inventory with an item cursor (frame
+`nCursor` of the shop cursors, 1 the repair hammer; the cursor state 1.14d kept for Transmogrify and never showed).
+When he clicks one of his items the behaviour runs again, with `nTargetType` 4 and the item's id, and reads and
+changes the item's base stats with `SkillItemStat`, `SkillItemStats` (each of one stat's layers, such as a staff's
+charged skills, stat 204: layer skill << 6 | level, value charges | most charges << 8) and `SkillSetItemStat` (the
+owner's client is told). Clicking anything else cancels. `SkillIdByName` gives a skills.txt row's id by name. The
+Darkening's Item Repair and Staff Recharge are the examples.
+
 A mod's items can be used in its native code (engine/patches/0054-item-use.patch; framework step D7). An `item.use`
 behaviour registered under an item's code (case-blind, its three or four letters) runs on the server when a player
 uses one (a right click in the inventory or belt), before Diablo II's own use. It is given an `IblisItemUse`: the
