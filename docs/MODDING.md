@@ -542,6 +542,8 @@ For trying a mod's skills without playing to them; each is off unless given on t
 - `-testdummystat S,V,...` sets the dummy's base stat S to V: `-testdummystat 39,110` makes it immune to fire.
 - `-terrorzone N` (with `-terrorzones`) keeps terror zone N of the mod's desecratedzones.json terrorized, for
   trying a zone without waiting for it (docs/DIFFERENCES.md, "Terror Zones").
+- `-testdrop N` rolls the dummy's treasure N times, once, as its death would with the player as the killer (for checking
+  what a monster drops where it stands, as in a Terror Zone).
 - `-testunique U,...` drops, once, a unique of uniqueitems.txt row U's base item at each player's feet, identified, at
   item level 99. The game picks among that base item's uniques, so a base with one unique gives that one: in the
   Resurrected mod `-testunique 408,409,410,411` gives the four Warlock grimoires.
