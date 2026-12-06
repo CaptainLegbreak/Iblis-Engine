@@ -1,0 +1,262 @@
+diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
+--- a/Source/D2Client/UNIT/Missile.cpp	2026-12-06 03:03:42.834231569 -0800
++++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-06 02:59:21.402071946 -0800
+@@ -1938,6 +1938,94 @@
+     return 1;
+ }
+ 
++// ---- Iblis Engine: native missile behaviours, a client's side (Include/IblisModMissile.h) ----
++#include "IblisModMissile.h"
++const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback);
++
++static int IBLIS_CltMissileTurn(void* pUnit, int nX, int nY)
++{
++    D2UnitStrc* pMissile = (D2UnitStrc*)pUnit;
++    if (!pMissile || !pMissile->pDynamicPath)
++        return 0;
++    PATH_SetType(pMissile->pDynamicPath, 4);   // a plain missile path: a turn replaces any path the row's skill gave it
++    D2COMMON_10170_PathSetTargetPos(pMissile->pDynamicPath, nX, nY);
++    PATH_CalculatePath(pMissile->pDynamicPath, pMissile, 0);
++    return 1;
++}
++
++static int IBLIS_CltMissileEnd(void* pUnit)
++{
++    if (!pUnit)
++        return 0;
++    CUNIT_MarkUnitDead((D2UnitStrc*)pUnit);
++    return 1;
++}
++
++static int IBLIS_CltMissileSpawn(void* pUnit, const char* szMissile, int nX, int nY, int nTargetX, int nTargetY)
++{
++    D2UnitStrc* pMissile = (D2UnitStrc*)pUnit;
++    char szLower[128];
++    int i = 0;
++    for (; szMissile && szMissile[i] && i < 127; ++i)
++        szLower[i] = (szMissile[i] >= 'A' && szMissile[i] <= 'Z') ? (char)(szMissile[i] - 'A' + 'a') : szMissile[i];
++    szLower[i] = 0;
++    const int nClass = FOG_GetLinkIndex(sgptDataTables->pMissilesLinker, szLower, 0);
++    if (!pMissile || nClass < 0)
++        return 0;
++    D2UnitStrc* pOwner = CUNIT_GetOwnerUnit(pMissile);
++    D2MissileStrc tParams;
++    memset(&tParams, 0, sizeof(tParams));
++    tParams.dwFlags = 0x21;   // from (nX, nY) at (nTargetX, nTargetY)
++    tParams.pOwner = pOwner ? pOwner : pMissile;
++    tParams.pOrigin = pMissile;
++    tParams.nX = nX;
++    tParams.nY = nY;
++    tParams.nTargetX = nTargetX;
++    tParams.nTargetY = nTargetY;
++    tParams.nMissile = nClass;
++    tParams.nSkill = MISSILE_GetSkill(pMissile);
++    tParams.nSkillLevel = MISSILE_GetLevel(pMissile);
++    return MISSILE_CreateClientMissile(&tParams) ? 1 : 0;
++}
++
++static void IBLIS_CltMissileNative(D2UnitStrc* pMissile)
++{
++    static void* apBehaviours[4096];
++    static void* const pNone = (void*)&apBehaviours;
++    const int nClass = pMissile ? pMissile->dwClassId : -1;
++    if (nClass < 0 || nClass >= 4096 || nClass >= sgptDataTables->nMissilesTxtRecordCount)
++        return;
++    if (!apBehaviours[nClass])
++    {
++        const char* szName = FOG_GetLinkNodeText(sgptDataTables->pMissilesLinker, nClass, 0);
++        void* pfn = szName ? IBLIS_ModMissileBehaviour(szName) : 0;
++        apBehaviours[nClass] = pfn ? pfn : pNone;
++    }
++    if (apBehaviours[nClass] == pNone)
++        return;
++    D2UnitStrc* pOwner = CUNIT_GetOwnerUnit(pMissile);
++    IblisMissileState tState;
++    memset(&tState, 0, sizeof(tState));
++    tState.bServer = 0;
++    tState.szMissile = FOG_GetLinkNodeText(sgptDataTables->pMissilesLinker, nClass, 0);
++    tState.nClassId = nClass;
++    tState.nFrames = MISSILE_GetTotalFrames(pMissile);
++    tState.nAge = MISSILE_GetRemainingFrames(pMissile);   // despite its name, the frames flown (counts up)
++    tState.nX = CLIENTS_GetUnitX(pMissile);
++    tState.nY = CLIENTS_GetUnitY(pMissile);
++    if (pMissile->pDynamicPath)
++    {
++        tState.nTargetX = pMissile->pDynamicPath->tTargetCoord.X;
++        tState.nTargetY = pMissile->pDynamicPath->tTargetCoord.Y;
++    }
++    tState.nOwnerType = pOwner ? (int)pOwner->dwUnitType : -1;
++    tState.nOwnerId = pOwner ? pOwner->dwUnitId : 0;
++    tState.nSkillId = MISSILE_GetSkill(pMissile);
++    tState.nSkillLevel = MISSILE_GetLevel(pMissile);
++    IblisMissileSide tSide = { pMissile, &IBLIS_CltMissileTurn, &IBLIS_CltMissileEnd, &IBLIS_CltMissileSpawn };
++    IBLIS_ModMissileMove(apBehaviours[nClass], &tState, &tSide);
++}
++
+ // 0x004D2C70
+ void __fastcall MISSILE_CltDoMissile(D2UnitStrc* pMissile)
+ {
+@@ -1960,6 +2048,7 @@
+     const short nCltDoFunc = pMissilesTxtRecord->wCltDoFunc;
+     if (nCltDoFunc > 0 && nCltDoFunc < gnCltDoFuncs)
+         gpfnCltDoFuncs[nCltDoFunc](pMissile);
++    IBLIS_CltMissileNative(pMissile);   // Iblis Engine: a mod's missile.move behaviour
+ }
+ 
+ // 0x004D33E0
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-06 03:03:42.891555436 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-06 02:52:43.950208005 -0800
+@@ -1864,6 +1864,11 @@
+                 memcpy(aPacket + 1, &dwType, 4);
+                 memcpy(aPacket + 5, &dwGuid, 4);
+                 const int nResult = D2GAME_PACKETCALLBACK_Rcv0x0D_RightSkillOnUnit(pGame, pPlayer, aPacket, sizeof(aPacket));
++                // a click casts on the player's own client first, so the server tells every client but that one; this
++                // cast began on the server, so its own client hears of it too, and runs the skill's client side
++                if (D2ClientStrc* pClient = UnitGetClient(pPlayer, __FILE__, __LINE__))
++                    SCMD_SendSkillUseOnUnit(pClient, UNIT_PLAYER, pPlayer->dwUnitId, UNIT_MONSTER, pDummy->dwUnitId, nSkillId, 0,
++                        (unsigned char)(pState->nSkillLevel > 0 ? pState->nSkillLevel : 1), 0);
+                 D2SkillStrc* pRight = UNITS_GetRightSkill(pPlayer);
+                 // the log line: the dummy's life (what the casts before did), skill, right skill, its use state and mode, the request's result, the player's mode
+                 const int anValues[8] = { (int)pDummy->dwUnitId, STATLIST_UnitGetStatValue(pDummy, STAT_HITPOINTS, 0) >> 8, nSkillId, pRight ? SKILLS_GetSkillIdFromSkill(pRight, __FILE__, __LINE__) : -1,
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 03:03:42.837295180 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 02:41:50.702275800 -0800
+@@ -4053,6 +4053,94 @@
+     return pRoom && DUNGEON_IsRoomInTown(pRoom);
+ }
+ 
++// ---- Iblis Engine: native missile behaviours, the server's side (Include/IblisModMissile.h) ----
++#include "IblisModMissile.h"
++const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback);
++void __stdcall D2COMMON_10170_PathSetTargetPos(D2DynamicPathStrc* pDynamicPath, int nX, int nY);
++
++static D2GameStrc* gpIblisMissileGame;
++
++static int IBLIS_SrvMissileTurn(void* pUnit, int nX, int nY)
++{
++    D2UnitStrc* pMissile = (D2UnitStrc*)pUnit;
++    if (!pMissile || !pMissile->pDynamicPath)
++        return 0;
++    PATH_SetType(pMissile->pDynamicPath, 4);   // a plain missile path: a turn replaces any path the row's skill gave it
++    D2COMMON_10170_PathSetTargetPos(pMissile->pDynamicPath, nX, nY);
++    PATH_CalculatePath(pMissile->pDynamicPath, pMissile, 0);
++    return 1;
++}
++
++static int IBLIS_SrvMissileEnd(void* pUnit)
++{
++    return pUnit ? 1 : 0;   // the handler removes it when the behaviour returns
++}
++
++static int IBLIS_SrvMissileSpawn(void* pUnit, const char* szMissile, int nX, int nY, int nTargetX, int nTargetY)
++{
++    D2UnitStrc* pMissile = (D2UnitStrc*)pUnit;
++    char szLower[128];
++    int i = 0;
++    for (; szMissile && szMissile[i] && i < 127; ++i)
++        szLower[i] = (szMissile[i] >= 'A' && szMissile[i] <= 'Z') ? (char)(szMissile[i] - 'A' + 'a') : szMissile[i];
++    szLower[i] = 0;
++    const int nClass = FOG_GetLinkIndex(sgptDataTables->pMissilesLinker, szLower, 0);
++    if (!pMissile || nClass < 0)
++        return 0;
++    D2UnitStrc* pOwner = SUNIT_GetOwner(gpIblisMissileGame, pMissile);
++    D2MissileStrc tParams = {};
++    tParams.dwFlags = 0x21;   // from (nX, nY) at (nTargetX, nTargetY)
++    tParams.pOwner = pOwner ? pOwner : pMissile;
++    tParams.pOrigin = pMissile;
++    tParams.nX = nX;
++    tParams.nY = nY;
++    tParams.nTargetX = nTargetX;
++    tParams.nTargetY = nTargetY;
++    tParams.nMissile = nClass;
++    tParams.nSkill = MISSILE_GetSkill(pMissile);
++    tParams.nSkillLevel = MISSILE_GetLevel(pMissile);
++    return MISSILES_CreateMissileFromParams(gpIblisMissileGame, &tParams) ? 1 : 0;
++}
++
++// the behaviour registered under the missile's name, looked up once per class (none without a mod profile); 1 when it
++// ended the missile
++static int IBLIS_SrvMissileNative(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pOwner)
++{
++    static void* apBehaviours[4096];
++    static void* const pNone = (void*)&apBehaviours;
++    const int nClass = pMissile ? pMissile->dwClassId : -1;
++    if (nClass < 0 || nClass >= 4096 || nClass >= sgptDataTables->nMissilesTxtRecordCount)
++        return 0;
++    if (!apBehaviours[nClass])
++    {
++        const char* szName = FOG_GetLinkNodeText(sgptDataTables->pMissilesLinker, nClass, 0);
++        void* pfn = szName ? IBLIS_ModMissileBehaviour(szName) : 0;
++        apBehaviours[nClass] = pfn ? pfn : pNone;
++    }
++    if (apBehaviours[nClass] == pNone)
++        return 0;
++    IblisMissileState tState = {};
++    tState.bServer = 1;
++    tState.szMissile = FOG_GetLinkNodeText(sgptDataTables->pMissilesLinker, nClass, 0);
++    tState.nClassId = nClass;
++    tState.nFrames = MISSILE_GetTotalFrames(pMissile);
++    tState.nAge = MISSILE_GetRemainingFrames(pMissile);   // despite its name, the frames flown (counts up)
++    tState.nX = CLIENTS_GetUnitX(pMissile);
++    tState.nY = CLIENTS_GetUnitY(pMissile);
++    if (pMissile->pDynamicPath)
++    {
++        tState.nTargetX = pMissile->pDynamicPath->tTargetCoord.X;
++        tState.nTargetY = pMissile->pDynamicPath->tTargetCoord.Y;
++    }
++    tState.nOwnerType = pOwner ? (int)pOwner->dwUnitType : -1;
++    tState.nOwnerId = pOwner ? pOwner->dwUnitId : 0;
++    tState.nSkillId = MISSILE_GetSkill(pMissile);
++    tState.nSkillLevel = MISSILE_GetLevel(pMissile);
++    IblisMissileSide tSide = { pMissile, &IBLIS_SrvMissileTurn, &IBLIS_SrvMissileEnd, &IBLIS_SrvMissileSpawn };
++    gpIblisMissileGame = pGame;
++    return IBLIS_ModMissileMove(apBehaviours[nClass], &tState, &tSide);
++}
++
+ // 0x005ADBB0
+ static void __stdcall MISSMODE_SrvDoHandler(D2GameStrc* pGame, D2UnitStrc* pMissile)
+ {
+@@ -4077,7 +4165,8 @@
+     if ((pMissilesTxtRecord->nMissileFlags[MISSILESFLAGINDEX_SRCTOWN >> 3] & gdwBitMasks[MISSILESFLAGINDEX_SRCTOWN & 7]) && pOwner && IsUnitInTown(pOwner)
+         || pOwner && pOwner->dwUnitType == UNIT_PLAYER && IsUnitInTown(pOwner)
+         || !(pMissilesTxtRecord->nMissileFlags[MISSILESFLAGINDEX_TOWN >> 3] & gdwBitMasks[MISSILESFLAGINDEX_TOWN & 7]) && DUNGEON_IsRoomInTown(pRoom)
+-        || gpfnMissileSrvDoFunctions[(short)pMissilesTxtRecord->wSrvDoFunc](pGame, pMissile) == 2)
++        || gpfnMissileSrvDoFunctions[(short)pMissilesTxtRecord->wSrvDoFunc](pGame, pMissile) == 2
++        || IBLIS_SrvMissileNative(pGame, pMissile, pOwner))   // Iblis Engine: a mod's missile.move behaviour
+     {
+         SUNIT_RemoveUnit(pGame, pMissile);
+     }
+diff -ruN a/Source/Include/IblisModMissile.h b/Source/Include/IblisModMissile.h
+--- a/Source/Include/IblisModMissile.h	1969-12-31 16:00:00.000000000 -0800
++++ b/Source/Include/IblisModMissile.h	2026-12-06 02:24:38.747379195 -0800
+@@ -0,0 +1,29 @@
++// Iblis Engine: native missile behaviours (docs/MODDING.md, "Missiles in native code"; engine/platform/Mods.cpp). A
++// missile.move behaviour registered under a missiles.txt row's name runs every frame of each such missile, on the
++// server and on each client (each side simulates its own missiles), after the row's own do function. Each side gives
++// the engine its unit and the side's commands; the engine keeps each missile's memory and seed.
++#pragma once
++
++struct IblisMissileSide
++{
++    void* pUnit;
++    int (*pfnTurn)(void* pUnit, int nX, int nY);
++    int (*pfnEnd)(void* pUnit);
++    int (*pfnSpawn)(void* pUnit, const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);
++};
++
++struct IblisMissileState
++{
++    int bServer;
++    const char* szMissile;
++    int nClassId, nAge, nFrames;
++    int nX, nY;                 // now, in sub-tiles
++    int nTargetX, nTargetY;     // the path's target now
++    int nOwnerType;             // -1 without an owner
++    unsigned int nOwnerId;
++    int nSkillId, nSkillLevel;
++};
++
++extern "C" void* IBLIS_ModMissileBehaviour(const char* szMissile);
++// runs the behaviour; 1 when it ended the missile
++extern "C" int IBLIS_ModMissileMove(void* pfnBehaviour, const IblisMissileState* pState, const IblisMissileSide* pSide);

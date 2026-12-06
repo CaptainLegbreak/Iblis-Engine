@@ -1253,6 +1253,9 @@ extern "C" int IBLIS_SkillHeal(int nUnitType, unsigned int nUnitId, int nLife, i
 extern "C" int IBLIS_SkillMove(int nX, int nY);
 extern "C" int IBLIS_SkillState(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStat, int nValue);
 extern "C" int IBLIS_SkillRandom(int nRange);
+extern "C" int IBLIS_MissileTurn(int nX, int nY);
+extern "C" int IBLIS_MissileEnd(void);
+extern "C" int IBLIS_MissileSpawn(const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
     const char* szAfterState, int nAfterFrames, int nEndLifeCost);
 namespace
@@ -1279,7 +1282,7 @@ std::string& BehaviourReport()
     return s;
 }
 
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -1367,6 +1370,9 @@ void LoadNatives(ModState& tState)
         tEngine.SkillState = &IBLIS_SkillState;
         tEngine.SkillRandom = &IBLIS_SkillRandom;
         tEngine.SkillStates = &IBLIS_SkillStates;
+        tEngine.MissileTurn = &IBLIS_MissileTurn;
+        tEngine.MissileEnd = &IBLIS_MissileEnd;
+        tEngine.MissileSpawn = &IBLIS_MissileSpawn;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -2866,6 +2872,143 @@ extern "C" int IBLIS_ModSkillCast(void* pfnBehaviour, const IblisSkillCastState*
     tCast.nSeed = pState->nSeed;
     tCast.szCasterClass = pState->szCasterClass ? pState->szCasterClass : "";
     return reinterpret_cast<IblisSkillCastFn>(pfnBehaviour)(&tCast);
+}
+
+// ---- Missiles in native code (D7; the tree's Source/Include/IblisModMissile.h) ----
+struct IblisMissileSide
+{
+    void* pUnit;
+    int (*pfnTurn)(void* pUnit, int nX, int nY);
+    int (*pfnEnd)(void* pUnit);
+    int (*pfnSpawn)(void* pUnit, const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);
+};
+struct IblisMissileState
+{
+    int bServer;
+    const char* szMissile;
+    int nClassId, nAge, nFrames;
+    int nX, nY;
+    int nTargetX, nTargetY;
+    int nOwnerType;
+    unsigned int nOwnerId;
+    int nSkillId, nSkillLevel;
+};
+
+namespace {
+struct MissileMemory
+{
+    int nClassId = -1, nLastAge = -1, nStartX = 0, nStartY = 0, nAimX = 0, nAimY = 0;
+    unsigned int nSeed = 0, nSeen = 0;
+    int aMemory[8] = {};
+};
+std::map<std::pair<int, void*>, MissileMemory>& MissileMemories()
+{
+    static std::map<std::pair<int, void*>, MissileMemory> aMemories;   // by side and unit
+    return aMemories;
+}
+const IblisMissileSide* gpMissileSide;
+int gbMissileEnded;
+}
+
+extern "C" void* IBLIS_ModMissileBehaviour(const char* szMissile)
+{
+    if (!szMissile || !State().bActive)
+        return nullptr;
+    void* pfn = nullptr;
+    for (const auto& tBehaviour : Behaviours())
+    {
+        if (tBehaviour.second.sKind == "missile.move" && _stricmp(tBehaviour.first.c_str(), szMissile) == 0)
+            pfn = tBehaviour.second.pfn;
+    }
+    if (pfn && State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  missile \"" + std::string(szMissile) + "\" runs its missile.move behaviour\r\n");
+    return pfn;
+}
+
+extern "C" int IBLIS_ModMissileMove(void* pfnBehaviour, const IblisMissileState* pState, const IblisMissileSide* pSide)
+{
+    static std::recursive_mutex tLock;   // the server and the client run in their own threads; a spawn may come back here
+    std::lock_guard<std::recursive_mutex> tGuard(tLock);
+    static unsigned int nCalls;
+    ++nCalls;
+    auto& aMemories = MissileMemories();
+    MissileMemory& tMemory = aMemories[{ pState->bServer, pSide->pUnit }];
+    const bool bFirst = tMemory.nClassId != pState->nClassId || pState->nAge < tMemory.nLastAge;   // a new missile in that unit
+    if (bFirst)
+    {
+        tMemory = MissileMemory();
+        tMemory.nClassId = pState->nClassId;
+        tMemory.nStartX = pState->nX;
+        tMemory.nStartY = pState->nY;
+        tMemory.nAimX = pState->nTargetX;
+        tMemory.nAimY = pState->nTargetY;
+        // its place among the missiles of the same kind, start and aim this side has just begun (a cast's sparks):
+        // both sides make them in the same order
+        int nSibling = 0;
+        for (const auto& tOther : aMemories)
+            if (tOther.first.first == pState->bServer && &tOther.second != &tMemory && tOther.second.nClassId == pState->nClassId
+                && tOther.second.nStartX == pState->nX && tOther.second.nStartY == pState->nY && tOther.second.nAimX == pState->nTargetX
+                && tOther.second.nAimY == pState->nTargetY && tOther.second.nLastAge <= pState->nAge + 1 && nCalls - tOther.second.nSeen < 4096)
+                ++nSibling;
+        unsigned int h = 2166136261u;   // FNV-1a over what both sides see the same
+        for (int v : { pState->nClassId, pState->nX, pState->nY, pState->nTargetX, pState->nTargetY, nSibling })
+            for (int b = 0; b < 4; ++b)
+                h = (h ^ ((unsigned int)v >> (8 * b) & 0xFF)) * 16777619u;
+        tMemory.nSeed = h;
+    }
+    tMemory.nLastAge = pState->nAge;
+    tMemory.nSeen = nCalls;
+    IblisMissile tMissile = {};
+    tMissile.nSize = sizeof(tMissile);
+    tMissile.bServer = pState->bServer;
+    tMissile.szMissile = pState->szMissile ? pState->szMissile : "";
+    tMissile.nAge = pState->nAge;
+    tMissile.nFrames = pState->nFrames;
+    tMissile.nX = pState->nX;
+    tMissile.nY = pState->nY;
+    tMissile.nStartX = tMemory.nStartX;
+    tMissile.nStartY = tMemory.nStartY;
+    tMissile.nAimX = tMemory.nAimX;
+    tMissile.nAimY = tMemory.nAimY;
+    tMissile.nTargetX = pState->nTargetX;
+    tMissile.nTargetY = pState->nTargetY;
+    tMissile.nOwnerType = pState->nOwnerType;
+    tMissile.nOwnerId = pState->nOwnerId;
+    tMissile.nSkillLevel = pState->nSkillLevel;
+    tMissile.nSeed = tMemory.nSeed;
+    tMissile.pMemory = tMemory.aMemory;
+    tMissile.bFirst = bFirst ? 1 : 0;
+    const IblisMissileSide* pOuterSide = gpMissileSide;
+    const int bOuterEnded = gbMissileEnded;
+    gpMissileSide = pSide;
+    gbMissileEnded = 0;
+    reinterpret_cast<IblisMissileMoveFn>(pfnBehaviour)(&tMissile);
+    const int bEnded = gbMissileEnded;
+    gpMissileSide = pOuterSide;
+    gbMissileEnded = bOuterEnded;
+    // missiles that ended long ago: dropped once there are many
+    if (aMemories.size() > 4096)
+        for (auto it = aMemories.begin(); it != aMemories.end();)
+            it = nCalls - it->second.nSeen > 20000 ? aMemories.erase(it) : std::next(it);
+    return bEnded;
+}
+
+extern "C" int IBLIS_MissileTurn(int nX, int nY)
+{
+    return gpMissileSide ? gpMissileSide->pfnTurn(gpMissileSide->pUnit, nX, nY) : 0;
+}
+
+extern "C" int IBLIS_MissileEnd(void)
+{
+    if (!gpMissileSide || !gpMissileSide->pfnEnd(gpMissileSide->pUnit))
+        return 0;
+    gbMissileEnded = 1;
+    return 1;
+}
+
+extern "C" int IBLIS_MissileSpawn(const char* szMissile, int nX, int nY, int nTargetX, int nTargetY)
+{
+    return gpMissileSide ? gpMissileSide->pfnSpawn(gpMissileSide->pUnit, szMissile, nX, nY, nTargetX, nTargetY) : 0;
 }
 
 extern "C" void IBLIS_ModMonsterThink(void* pfnBehaviour, const IblisAiState* pState)

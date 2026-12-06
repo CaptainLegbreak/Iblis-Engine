@@ -335,6 +335,18 @@ own frames, the unit losing some life as the last ends (Diablo's Blood Boil). A 
 after 1.14d's 185 for such states. Damage reaches only units hostile to the caster. `tests/mods/test-native` runs every command
 from Teeth (`-profile nativetest -testuse 67`).
 
+A mod's missiles can move in its native code (engine/patches/0033-missile-move.patch; framework step D7). A
+`missile.move` behaviour registered under a missiles.txt row's name (case-blind) runs every frame of each missile of
+that row, after its own do function, on the server and on each client: Diablo II flies a missile separately on each
+side, so the behaviour must make the same choices on both. It is given an `IblisMissile`: the side, the frames flown
+and the missile's range, where it is, where it started and what it was first aimed at, its current target point, its
+owner and skill level, a seed, eight ints of memory kept for that missile on that side, and whether this is its first
+call. The seed is the same on every side for the same missile: it comes from the row, the start, the aim and how many
+of its siblings (same row, start and aim, fired together) came before it. It acts through `IblisEngine`'s `Missile`
+functions: turn to a point (the missile keeps its speed), end it (removed as when its own do function ends it), or
+fire another missiles.txt missile from a point at a point (same owner, skill and level). The Darkening's
+Charged Bolt is the example: each spark keeps Diablo's zigzag from the seed.
+
 A place's `"populate": "<a level.populate behaviour>"` plans its monsters: once per game, level and difficulty, the
 behaviour lists monstats Ids and the squares they stand on (from the level's corner, as a Diablo I grid's), up to
 1,024. Each room of the place is filled with the planned monsters standing in it when Diablo II would populate it,
@@ -432,6 +444,7 @@ The kinds of behaviour so far:
 | `level.populate` | On the server, once per game, level and difficulty, when the place's first room is filled | `IblisPopulateRequest`: the level, the place's `param`, the game's seed and difficulty; it writes the monsters and their squares |
 | `monster.ai` | On the server, each time a monster whose monai row names it is ready for its next action | `IblisMonster`; it gives one command through `IblisEngine`'s `Ai` functions |
 | `skill.cast` | On the server, when a cast of the skills.txt row of the same name lands, in place of its `srvdofunc` | `IblisSkillCast`: the skill and its level, the caster (class, position, life, mana, attributes), the target unit or point; it acts through `IblisEngine`'s `Skill` functions |
+| `missile.move` | On the server and each client, every frame of each missile of the missiles.txt row of the same name, after its own do function | `IblisMissile`: the side, its age and range, where it is, started and was aimed, its target, owner, skill level, a seed both sides share, eight ints of memory; it acts through `IblisEngine`'s `Missile` functions |
 | `level.generate` | On the server and each client, when a Diablo I place whose `"d1"` names it as `"generate"` is first needed in a game | `IblisLevelRequest`: the level, the place's `param` and the game's seed; it writes the grid and the exits (see "Generated levels and exits") |
 
 `tests/mods/test-native` is the example: its library (the CMake target `test_native`) writes a line to ModLog.txt
@@ -482,7 +495,8 @@ For trying a mod's skills without playing to them; each is off unless given on t
   `-testskills` level (or 1), set as its right skill and cast at the dummy as a click on it does (the animation, the
   client side and the mana, with mana raised to 1,000 first), whatever class the skill belongs to. `-modlog` gets a
   line per cast (the request's result, the skill's use state and mode) and one per drop in the dummy's life, so each
-  skill's hits show; with it the switches run every frame.
+  skill's hits show; with it the switches run every frame. The cast is also sent to the player's own client (a click starts it there first, so the
+  server tells only the others), so the skill's client missiles fly too (engine/patches/0033).
 
 `GAME_ARGS="-w -profile wcast -testlevel 38 -testdummy 2 -testskills 5 -testcast 373,373,375"` puts a Warlock in
 Tristram with all his skills, something to cast them at, and has him summon two Goatmen and cast Death Mark.

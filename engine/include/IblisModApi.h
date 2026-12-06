@@ -157,6 +157,29 @@ typedef struct IblisSkillCast
 } IblisSkillCast;
 typedef int (*IblisSkillCastFn)(const IblisSkillCast* pCast);
 
+/* A missile.move behaviour, registered under a missiles.txt row's name (case-blind), runs every frame of each such
+ * missile after the row's own do function, on the server and on each client: each side flies its own copy of a cast's
+ * missiles, so a behaviour must decide from what both sides share (nSeed, the start and aim, the age, its memory), and
+ * anything it draws from elsewhere makes the sides disagree. Commands through IblisEngine's Missile functions. */
+typedef struct IblisMissile
+{
+    int nSize;                  /* sizeof(IblisMissile) as the engine fills it */
+    int bServer;                /* 1 on the server (hits count there), 0 on a client (drawing only) */
+    const char* szMissile;      /* the row's name, as the game keeps it (lower case) */
+    int nAge, nFrames;          /* frames flown, and its range in frames */
+    int nX, nY;                 /* where it is, in sub-tiles */
+    int nStartX, nStartY;       /* where it was first seen */
+    int nAimX, nAimY;           /* where it was first headed */
+    int nTargetX, nTargetY;     /* where it is headed now */
+    int nOwnerType;             /* IBLIS_UNIT_..., -1 without an owner */
+    unsigned int nOwnerId;
+    int nSkillLevel;
+    unsigned int nSeed;         /* the same on every side: from the missile, its start and its aim */
+    int* pMemory;               /* eight ints kept with this missile on this side, 0 at its first frame */
+    int bFirst;                 /* its first frame here */
+} IblisMissile;
+typedef void (*IblisMissileMoveFn)(const IblisMissile* pMissile);
+
 typedef struct IblisEngine
 {
     int nSize;                  /* sizeof(IblisEngine) as the engine has it */
@@ -200,6 +223,11 @@ typedef struct IblisEngine
      * loses nEndLifeCost life, never below 1 */
     int (*SkillStates)(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
                        const char* szAfterState, int nAfterFrames, int nEndLifeCost);
+
+    /* The commands of a missile.move behaviour, for the missile it is called for, on its side. */
+    int (*MissileTurn)(int nX, int nY);                  /* head for that point, at its speed */
+    int (*MissileEnd)(void);                             /* gone after this frame (as if it hit nothing) */
+    int (*MissileSpawn)(const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);   /* another, on this side, its owner's, same skill and level */
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);
