@@ -201,6 +201,7 @@ typedef struct IblisItemUse
     const char* szUserClass;    /* the user's playerclass.txt code */
     unsigned int nUserId;
     int nDifficulty;
+    const char* szSkill;        /* nSkillId's skills.txt name ("" without one); came after the first item.use */
 } IblisItemUse;
 typedef int (*IblisItemUseFn)(const IblisItemUse* pUse);
 
@@ -273,6 +274,10 @@ typedef struct IblisEngine
      * raising a skill to a level (a book of Diablo's) */
     int (*ItemUserSkillLevel)(int nSkillId);
     int (*ItemUserSetSkill)(int nSkillId, int nLevel);
+
+    /* The user's base value of an itemstatcost.txt stat (0 strength, 1 energy, 2 dexterity, 3 vitality, ...), for a
+     * requirement such as a Diablo book's Magic */
+    int (*ItemUserStat)(int nStatId);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);

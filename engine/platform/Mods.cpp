@@ -1262,6 +1262,7 @@ extern "C" int IBLIS_MissileFindUnits(int nRadius, int nMask, int bSkipOwner, Ib
 extern "C" int IBLIS_SkillLifeCost(int nLife);
 extern "C" int IBLIS_ItemUserSkillLevel(int nSkillId);
 extern "C" int IBLIS_ItemUserSetSkill(int nSkillId, int nLevel);
+extern "C" int IBLIS_ItemUserStat(int nStatId);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
     const char* szAfterState, int nAfterFrames, int nEndLifeCost);
 namespace
@@ -1385,6 +1386,7 @@ void LoadNatives(ModState& tState)
         tEngine.SkillLifeCost = &IBLIS_SkillLifeCost;
         tEngine.ItemUserSkillLevel = &IBLIS_ItemUserSkillLevel;
         tEngine.ItemUserSetSkill = &IBLIS_ItemUserSetSkill;
+        tEngine.ItemUserStat = &IBLIS_ItemUserStat;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -3151,6 +3153,7 @@ struct IblisItemUseSide
     void* pUser;
     int (*pfnSkillLevel)(void* pUser, int nSkillId);
     int (*pfnSetSkill)(void* pGame, void* pUser, int nSkillId, int nLevel);
+    int (*pfnBaseStat)(void* pUser, int nStatId);
 };
 struct IblisItemUseState
 {
@@ -3160,6 +3163,7 @@ struct IblisItemUseState
     const char* szUserClass;
     unsigned int nUserId;
     int nDifficulty;
+    const char* szSkill;
 };
 namespace {
 thread_local const IblisItemUseSide* gpItemUseSide;
@@ -3191,6 +3195,7 @@ extern "C" int IBLIS_ModItemUse(void* pfnBehaviour, const IblisItemUseState* pSt
     tUse.szUserClass = pState->szUserClass ? pState->szUserClass : "";
     tUse.nUserId = pState->nUserId;
     tUse.nDifficulty = pState->nDifficulty;
+    tUse.szSkill = pState->szSkill ? pState->szSkill : "";
     const IblisItemUseSide* pOuter = gpItemUseSide;
     gpItemUseSide = pSide;
     const int nResult = reinterpret_cast<IblisItemUseFn>(pfnBehaviour)(&tUse);
@@ -3206,6 +3211,11 @@ extern "C" int IBLIS_ItemUserSkillLevel(int nSkillId)
 extern "C" int IBLIS_ItemUserSetSkill(int nSkillId, int nLevel)
 {
     return gpItemUseSide ? gpItemUseSide->pfnSetSkill(gpItemUseSide->pGame, gpItemUseSide->pUser, nSkillId, nLevel) : 0;
+}
+
+extern "C" int IBLIS_ItemUserStat(int nStatId)
+{
+    return gpItemUseSide && gpItemUseSide->pfnBaseStat ? gpItemUseSide->pfnBaseStat(gpItemUseSide->pUser, nStatId) : 0;
 }
 
 extern "C" void IBLIS_ModMonsterThink(void* pfnBehaviour, const IblisAiState* pState)
