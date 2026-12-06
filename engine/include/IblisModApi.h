@@ -188,6 +188,22 @@ typedef struct IblisFoundUnit
 } IblisFoundUnit;
 typedef void (*IblisMissileMoveFn)(const IblisMissile* pMissile);
 
+/* An item.use behaviour, registered under an item's code (items.txt's code, case-blind), runs on the server when a
+ * player uses such an item (a right click in the inventory), before the game's own use. It returns 0 to leave the
+ * use to the game, 1 when the item is used up (it goes), 2 when it is not used (it stays, and the user says he
+ * can't). Commands through IblisEngine's Item functions, for the user. */
+typedef struct IblisItemUse
+{
+    int nSize;                  /* sizeof(IblisItemUse) as the engine fills it */
+    const char* szCode;         /* the item's code (lower case as the table has it, no trailing spaces) */
+    int nItemLevel, nQuality;
+    int nSkillId;               /* the first skill the item names (its item_singleskill stat's parameter), or -1 */
+    const char* szUserClass;    /* the user's playerclass.txt code */
+    unsigned int nUserId;
+    int nDifficulty;
+} IblisItemUse;
+typedef int (*IblisItemUseFn)(const IblisItemUse* pUse);
+
 typedef struct IblisEngine
 {
     int nSize;                  /* sizeof(IblisEngine) as the engine has it */
@@ -252,6 +268,11 @@ typedef struct IblisEngine
 
     /* The caster (or a server missile's owner) pays nLife life for the skill, never going below 1; on the server */
     int (*SkillLifeCost)(int nLife);
+
+    /* The commands of an item.use behaviour, for the user: a skill's base level (0 if he hasn't it), and learning or
+     * raising a skill to a level (a book of Diablo's) */
+    int (*ItemUserSkillLevel)(int nSkillId);
+    int (*ItemUserSetSkill)(int nSkillId, int nLevel);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);

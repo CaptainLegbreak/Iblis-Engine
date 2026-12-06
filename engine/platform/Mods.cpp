@@ -1260,6 +1260,8 @@ extern "C" int IBLIS_MissileFindUnit(int nRadius, int* pnUnitType, unsigned int*
 extern "C" int IBLIS_SkillUnitLife(int nUnitType, unsigned int nUnitId, int* pnLife, int* pnMaxLife);
 extern "C" int IBLIS_MissileFindUnits(int nRadius, int nMask, int bSkipOwner, IblisFoundUnit* aUnits, int nMax);
 extern "C" int IBLIS_SkillLifeCost(int nLife);
+extern "C" int IBLIS_ItemUserSkillLevel(int nSkillId);
+extern "C" int IBLIS_ItemUserSetSkill(int nSkillId, int nLevel);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
     const char* szAfterState, int nAfterFrames, int nEndLifeCost);
 namespace
@@ -1286,7 +1288,7 @@ std::string& BehaviourReport()
     return s;
 }
 
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move", "item.use" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -1381,6 +1383,8 @@ void LoadNatives(ModState& tState)
         tEngine.SkillUnitLife = &IBLIS_SkillUnitLife;
         tEngine.MissileFindUnits = &IBLIS_MissileFindUnits;
         tEngine.SkillLifeCost = &IBLIS_SkillLifeCost;
+        tEngine.ItemUserSkillLevel = &IBLIS_ItemUserSkillLevel;
+        tEngine.ItemUserSetSkill = &IBLIS_ItemUserSetSkill;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -3138,6 +3142,70 @@ extern "C" int IBLIS_MissileFindUnits(int nRadius, int nMask, int bSkipOwner, Ib
         aUnits[i].nY = anY[i];
     }
     return nFound;
+}
+
+// ---- Items in native code (the tree's Source/Include/IblisModItem.h) ----
+struct IblisItemUseSide
+{
+    void* pGame;
+    void* pUser;
+    int (*pfnSkillLevel)(void* pUser, int nSkillId);
+    int (*pfnSetSkill)(void* pGame, void* pUser, int nSkillId, int nLevel);
+};
+struct IblisItemUseState
+{
+    const char* szCode;
+    int nItemLevel, nQuality;
+    int nSkillId;
+    const char* szUserClass;
+    unsigned int nUserId;
+    int nDifficulty;
+};
+namespace {
+thread_local const IblisItemUseSide* gpItemUseSide;
+}
+
+extern "C" void* IBLIS_ModItemBehaviour(const char* szCode)
+{
+    if (!szCode || !State().bActive)
+        return nullptr;
+    void* pfn = nullptr;
+    for (const auto& tBehaviour : Behaviours())
+    {
+        if (tBehaviour.second.sKind == "item.use" && _stricmp(tBehaviour.first.c_str(), szCode) == 0)
+            pfn = tBehaviour.second.pfn;
+    }
+    if (pfn && State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  item \"" + std::string(szCode) + "\" runs its item.use behaviour\r\n");
+    return pfn;
+}
+
+extern "C" int IBLIS_ModItemUse(void* pfnBehaviour, const IblisItemUseState* pState, const IblisItemUseSide* pSide)
+{
+    IblisItemUse tUse = {};
+    tUse.nSize = sizeof(tUse);
+    tUse.szCode = pState->szCode ? pState->szCode : "";
+    tUse.nItemLevel = pState->nItemLevel;
+    tUse.nQuality = pState->nQuality;
+    tUse.nSkillId = pState->nSkillId;
+    tUse.szUserClass = pState->szUserClass ? pState->szUserClass : "";
+    tUse.nUserId = pState->nUserId;
+    tUse.nDifficulty = pState->nDifficulty;
+    const IblisItemUseSide* pOuter = gpItemUseSide;
+    gpItemUseSide = pSide;
+    const int nResult = reinterpret_cast<IblisItemUseFn>(pfnBehaviour)(&tUse);
+    gpItemUseSide = pOuter;
+    return nResult == 1 || nResult == 2 ? nResult : 0;
+}
+
+extern "C" int IBLIS_ItemUserSkillLevel(int nSkillId)
+{
+    return gpItemUseSide ? gpItemUseSide->pfnSkillLevel(gpItemUseSide->pUser, nSkillId) : 0;
+}
+
+extern "C" int IBLIS_ItemUserSetSkill(int nSkillId, int nLevel)
+{
+    return gpItemUseSide ? gpItemUseSide->pfnSetSkill(gpItemUseSide->pGame, gpItemUseSide->pUser, nSkillId, nLevel) : 0;
 }
 
 extern "C" void IBLIS_ModMonsterThink(void* pfnBehaviour, const IblisAiState* pState)
