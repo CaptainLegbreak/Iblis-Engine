@@ -368,7 +368,11 @@ When he clicks one of his items the behaviour runs again, with `nTargetType` 4 a
 changes the item's base stats with `SkillItemStat`, `SkillItemStats` (each of one stat's layers, such as a staff's
 charged skills, stat 204: layer skill << 6 | level, value charges | most charges << 8) and `SkillSetItemStat` (the
 owner's client is told). Clicking anything else cancels. `SkillIdByName` gives a skills.txt row's id by name. The
-Darkening's Item Repair and Staff Recharge are the examples.
+Darkening's Item Repair and Staff Recharge are the examples. A skill whose row has `TargetItem` (Telekinesis's
+targeting) is cast at the object clicked, so its behaviour gets `nTargetType` 2 and the object's id; there
+(engine/patches/0059-skill-objects.patch) `SkillObjectTrap` gives the object's trap (Diablo II's chest and door traps,
+0 none) and `SkillObjectSetTrap` sets it, 0 disarming it, and `SkillAreaLevel` gives the monster level of the caster's
+area for the game's difficulty. The Darkening's Trap Disarm is the example.
 
 A mod's items can be used in its native code (engine/patches/0054-item-use.patch; framework step D7). An `item.use`
 behaviour registered under an item's code (case-blind, its three or four letters) runs on the server when a player
