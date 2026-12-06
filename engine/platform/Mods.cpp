@@ -106,7 +106,8 @@ struct ModClass
                                                // panel's right edge: -305, -220, -149), 0 for its base's
     int nBase = 0;   // the stock class (0 to 6) whose art, sounds and UI layout it uses where it has none of its own
     bool bFigure = false;
-    bool bNoSkillPoints = false;   // "skillPoints": false: no skill points from levels or quests (skills learned another way)
+    bool bNoSkillPoints = false;
+    bool bSpellbook = false;       // "skillPanel": "spellbook": the skill panel shows the classless skills the player has   // "skillPoints": false: no skill points from levels or quests (skills learned another way)
     bool bWholeSprite = false;   // "sprite": "whole": drawn from whole-body sprites (docs/MODDING.md, "Whole-sprite classes")   // "figure": stands on the create screen; without it the class is in its "Classes" list
 };
 
@@ -948,6 +949,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"sprite\" that isn't \"whole\" or \"layers\".");
                 tClass.bWholeSprite = pSprite->sValue == "whole";
             }
+            if (const Json* pPanel = tItem.Get("skillPanel"))
+            {
+                if (pPanel->eType != Json::String || (pPanel->sValue != "spellbook" && pPanel->sValue != "tree"))
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"skillPanel\" that isn't \"spellbook\" or \"tree\".");
+                tClass.bSpellbook = pPanel->sValue == "spellbook";
+            }
             if (const Json* pPoints = tItem.Get("skillPoints"))
             {
                 if (pPoints->eType != Json::Bool)
@@ -1643,6 +1650,14 @@ extern "C" int IBLIS_ModClassWholeSprite(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && pClass->bWholeSprite;
+}
+
+// Whether a class's skill panel is a spellbook ("skillPanel": "spellbook"): the classless skills the player has, at their
+// skilldesc.txt pages, rows and columns, instead of its class's skills (D2Client/Unknown_004AA9C0.cpp; engine/patches/0063)
+extern "C" int IBLIS_ModClassSpellbook(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && pClass->bSpellbook;
 }
 
 // How many skill points a class gets where Diablo II gives nPoints (a level, a quest): none for a class whose manifest

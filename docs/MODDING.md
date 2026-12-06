@@ -211,6 +211,10 @@ the create screen for at most eight.
   - `"skillIcons"` and `"skillTree"`: its skill icon file and skill tree panel, as names under `data\global\ui\`
     (`Spells\\WaSkillicon`), at most 29 characters.
   - Its animations' records go in `animdata\*.txt` (below).
+- **A spellbook panel** (`"skillPanel": "spellbook"`, engine/patches/0063-spellbook-panel.patch): the skill panel shows,
+  as Diablo's spellbook does, the skills the player has that belong to no class and that skilldesc.txt puts on a page,
+  each at its page, row and column, in place of the class's own skills. For a class that learns its skills another way
+  (the Darkening's Diablo classes learn spells from books). Without it, or with `"tree"`, the class's tree as before.
 - **No skill points** (`"skillPoints": false`, engine/patches/0056-class-skill-points.patch): the class gets no skill
   points from its levels or from the quests that give them (the Den of Evil, Radament's book, Izual), for a class that
   learns its skills another way, as the Darkening's Diablo classes learn spells from books. Without it, or with
@@ -393,7 +397,7 @@ user's class code and unit id, the game's difficulty, and (engine/patches/0055-i
 skills.txt name. It answers 0 to let Diablo II use the item as before, 1 when
 it used it up (the item is removed, as a used potion is), or 2 to refuse (the item stays and the user hears his
 "I can't" sound). While it runs, `ItemUserSkillLevel` gives the user's base level in a skill and `ItemUserSetSkill`
-sets it (0 takes it away), so a book can teach a spell, and `ItemUserStat` gives one of his base stats
+sets it (0 takes it away; the user's client is told, engine/patches/0063), so a book can teach a spell, and `ItemUserStat` gives one of his base stats
 (itemstatcost.txt row: 1 is energy) for a requirement. The Darkening's spell books are the example: a magic book
 "of Firebolt" raises the reader's Firebolt by one, and only the Diablo classes with Diablo's Magic for it can read it.
 
