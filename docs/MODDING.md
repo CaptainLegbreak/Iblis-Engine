@@ -356,13 +356,16 @@ For trying a mod's skills without playing to them; each is off unless given on t
 
 - `-testlevel N` warps each player to level N once, after it joins (38 is Tristram, outside town, where every skill
   works).
-- `-testdummy M` keeps a monster of monstats row M beside each player (in that level, with `-testlevel`): stunned, so
-  it neither moves nor fights back, with 100,000 life, and a new one when it dies. 2 is a skeleton.
+- `-testdummy M` keeps a monster of monstats row M 4 subtiles from each player (in that level, with `-testlevel`):
+  stunned, so it neither moves nor fights back, with 100,000 life, and a new one when it dies. 2 is a skeleton.
 - `-testskills L` gives each player every skill of its class at level L.
 - `-testcast A,B,...` has each player use those skills (skills.txt row numbers) in turn at its dummy, one every three
-  seconds, by calling their server do functions: the server's side of a skill only, with no animation, mana, start
-  or client function, for checking what a ported function does.
+  seconds, as a cast runs them on the server: the start function, the do function, then the periodic run if the skill
+  has one; no animation, mana or client function. 0 (Attack) instead lands a plain hit on the dummy, firing the
+  player's hit events (a real attack needs its animation to reach the hit frame).
 
 `GAME_ARGS="-w -profile wcast -testlevel 38 -testdummy 2 -testskills 5 -testcast 373,373,375"` puts a Warlock in
 Tristram with all his skills, something to cast them at, and has him summon two Goatmen and cast Death Mark.
+`-testlevel 2 -testdummy 2 -testskills 10 -testcast 385,0,384,0,0` (in the Blood Moor) hexes the dummy with Hex Bane,
+hits it, and casts Eldritch Blast, whose periodic runs then blast it.
 

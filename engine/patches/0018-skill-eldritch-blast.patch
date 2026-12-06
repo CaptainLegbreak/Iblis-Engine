@@ -1,0 +1,287 @@
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-05 17:04:42.023029461 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-05 17:29:22.948194733 -0800
+@@ -1753,6 +1753,10 @@
+ };
+ 
+ void __fastcall SKILLS_ExecuteServerDoFunction(D2GameStrc* pGame, D2UnitStrc* pUnit, int nDoFunc, int nSkillId, int nSkillLevel);
++int __fastcall SKILLS_SchedulePeriodicSkill(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int bUseRightSkill);
++void __fastcall SKILLS_ApplyDamageToTarget(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pUnit, D2DamageStrc* pDamage, int nUnused);
++typedef int(__fastcall* IblisTestStartFunc)(D2GameStrc*, D2UnitStrc*, int, int);
++extern IblisTestStartFunc gpfnSkillSrvStartFunctions[];
+ void __stdcall UNITS_SetTargetUnitForPlayerOrMonster(D2UnitStrc* ptUnit, D2UnitStrc* pTargetUnit);
+ 
+ void __fastcall D2GAME_SetSkills(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int bRemove);
+@@ -1803,20 +1807,36 @@
+         if (pState->nCasts > 0 && !(pGame->dwGameFrame % 75))
+         {
+             const int nSkillId = pState->pCasts[gnIblisTestCast[nSlot]++ % pState->nCasts];
+-            if (nSkillId > 0 && nSkillId < sgptDataTables->nSkillsTxtRecordCount)
++            if (nSkillId >= 0 && nSkillId < sgptDataTables->nSkillsTxtRecordCount)
+             {
++                const int nCastLevel = pState->nSkillLevel > 0 ? pState->nSkillLevel : 1;
++                D2SkillsTxt* pCastTxt = &sgptDataTables->pSkillsTxt[nSkillId];
+                 UNITS_SetTargetUnitForPlayerOrMonster(pPlayer, pDummy);
+-                SKILLS_ExecuteServerDoFunction(pGame, pPlayer, sgptDataTables->pSkillsTxt[nSkillId].wSrvDoFunc, nSkillId,
+-                    pState->nSkillLevel > 0 ? pState->nSkillLevel : 1);
++                // as a cast runs them: the start function, the do function, then the periodic run if the skill has one
++                if (pCastTxt->wSrvStartFunc > 0 && pCastTxt->wSrvStartFunc < 92 && gpfnSkillSrvStartFunctions[pCastTxt->wSrvStartFunc])
++                    gpfnSkillSrvStartFunctions[pCastTxt->wSrvStartFunc](pGame, pPlayer, nSkillId, nCastLevel);
++                if (nSkillId == 0)
++                {
++                    // 0: a plain hit on the dummy through 1.14d's damage path, firing the player's hit events (a cast
++                    // here has no animation, so a real attack never reaches its hit frame)
++                    D2DamageStrc tHit = {};
++                    tHit.wResultFlags = 1;
++                    tHit.dwHitFlags = 0x22;
++                    tHit.dwPhysDamage = 1 << 8;
++                    SKILLS_ApplyDamageToTarget(pGame, pPlayer, pDummy, &tHit, 0);
++                }
++                else
++                    SKILLS_ExecuteServerDoFunction(pGame, pPlayer, pCastTxt->wSrvDoFunc, nSkillId, nCastLevel);
++                SKILLS_SchedulePeriodicSkill(pGame, pPlayer, nSkillId, nCastLevel, 0);
+             }
+         }
+         return;
+     }
+ 
+-    // a new dummy 8 subtiles east of the player: stunned so it neither moves nor attacks, with a lot of life
++    // a new dummy 4 subtiles east of the player (within short aura ranges): stunned so it neither moves nor attacks, with a lot of life
+     D2CoordStrc tCoords = {};
+     UNITS_GetCoords(pPlayer, &tCoords);
+-    pDummy = D2GAME_SpawnMonster(pGame, UNITS_GetRoom(pPlayer), tCoords.nX + 8, tCoords.nY, pState->nDummy, 1 /* neutral */, 4, 0);
++    pDummy = D2GAME_SpawnMonster(pGame, UNITS_GetRoom(pPlayer), tCoords.nX + 4, tCoords.nY, pState->nDummy, 1 /* neutral */, 4, 0);
+     if (!pDummy)
+         return;
+     gnIblisTestDummy[nSlot] = pDummy->dwUnitId;
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-05 16:53:08.830834898 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-05 17:29:22.946860762 -0800
+@@ -3056,3 +3056,163 @@
+ 
+ void __fastcall SKILLS_RegisterSrvDoFunction(int nDoFunc, int (__fastcall* pfnDo)(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel));
+ static const int gbIblisSrvDo155 = (SKILLS_RegisterSrvDoFunction(155, &SKILLS_SrvDo155_DeathMark), 1);
++
++// Iblis Engine: D2R's event function 36 (the Warlock's hexes; D2R build 93847 0x14051FDA0). Hex Bane, Hex Siphon and
++// Hex Purge put their state on the Warlock with 1.14d's server do 23, which registers this for his attacks: the unit
++// hit gets the hex's aura target state for calc1 frames (its "debuff duration"), with the hex's aura stats and the
++// skill and level recorded, replacing another hex of the same group. calc3, where it is above 0, goes in as the
++// charges (Hex Purge's explosions, not ported yet). docs/WARLOCK_PORT.md.
++int __fastcall SKILLS_RemoveStatesInGroup(D2UnitStrc* pUnit, int nStateId, int bIncludeState); // 0x0056C740
++void __fastcall SKILLS_ApplyDamageToTarget(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pUnit, D2DamageStrc* pDamage, int nUnused); // 0x0056B9C0
++void __fastcall D2GAME_RollPhysicalDamage(D2UnitStrc* pUnit, D2DamageStrc* pDamage, int nSkillId, int nSkillLevel); // 0x0056E170
++D2StatesTxt* __fastcall DATATBLS_GetStatesTxtRecord(int nStateId);
++void __fastcall SKILLS_ApplyAuraStatsToStatList(D2UnitStrc* pUnit, D2StatListStrc* pStatList, D2SkillsTxt* pSkillsTxtRecord, int nSkillId, int nSkillLevel); // 0x005C6CC0
++
++static int __fastcall SKILLS_EventFunc36_Hex(D2GameStrc* pGame, int nEvent, D2UnitStrc* pAttacker, D2UnitStrc* pTarget, D2DamageStrc* pDamage, int nSkillId, int nSkillLevel)
++{
++    if (!pAttacker || !pTarget || (pTarget->dwUnitType != UNIT_MONSTER && pTarget->dwUnitType != UNIT_PLAYER))
++        return 0;
++    if (SUNIT_IsDead(pAttacker) || SUNIT_IsDead(pTarget))
++        return 0;
++
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord)
++        return 0;
++
++    const int nDuration = SKILLS_EvaluateSkillFormula(pAttacker, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
++    const int nState = pSkillsTxtRecord->wAuraTargetState;
++    if (nDuration <= 0 || nState < 0 || nState >= sgptDataTables->nStatesTxtRecordCount)
++        return 0;
++
++    SKILLS_RemoveStatesInGroup(pTarget, nState, 0);
++
++    D2CurseStrc curse = {};
++    curse.pUnit = pAttacker;
++    curse.pTarget = pTarget;
++    curse.nSkill = nSkillId;
++    curse.nSkillLevel = nSkillLevel;
++    curse.nDuration = nDuration;
++    curse.nStat = -1;
++    curse.nState = nState;
++    D2StatListStrc* pStatList = SKILLS_ApplyStateEffect(&curse);
++    if (!pStatList)
++        return 0;
++
++    SKILLS_ApplyAuraStatsToStatList(pAttacker, pStatList, pSkillsTxtRecord, nSkillId, nSkillLevel);
++    STATLIST_SetStatIfListIsValid(pStatList, STAT_MODIFIERLIST_SKILL, nSkillId, 0);
++    STATLIST_SetStatIfListIsValid(pStatList, STAT_MODIFIERLIST_LEVEL, nSkillLevel, 0);
++
++    const int nCharges = SKILLS_EvaluateSkillFormula(pAttacker, pSkillsTxtRecord->dwCalc[2], nSkillId, nSkillLevel);
++    if (nCharges > 0)
++        STATLIST_SetStatIfListIsValid(pStatList, STAT_UNSENTPARAM1, nCharges, 0);
++
++    return 1;
++}
++
++// Iblis Engine: D2R's skill do function 165 (Eldritch Blast; D2R build 93847 0x140523690, its target callback
++// 0x140523AB0). Server start 28 gives the Warlock the skill's aura state for its auralencalc; while it lasts the
++// periodic run (every perdelay frames) calls this, and only that run does anything, as in D2R: every unit within the
++// aura range that carries a state of the aura target state's group (the hex debuffs) gets the skill's damage, with
++// calc1/calc2 as life and mana steal, its hexes renewed for their hex skill's calc1 frames, and the srvoverlay.
++struct IblisEldritchBlastArgs
++{
++    D2DamageStrc tDamage;
++    int nOverlay;
++    int nStates;
++    int anStates[32];
++};
++
++int __fastcall SKILLS_IsPeriodicSkillRun();
++
++static int __fastcall SKILLS_AuraCallback_EldritchBlast(D2AuraCallbackStrc* pAuraCallback, D2UnitStrc* pTarget)
++{
++    if (!pTarget)
++        return 0;
++
++    IblisEldritchBlastArgs* pArgs = (IblisEldritchBlastArgs*)pAuraCallback->pArgs;
++    D2GameStrc* pGame = pAuraCallback->pGame;
++    int bHexed = 0;
++    for (int i = 0; i < pArgs->nStates; ++i)
++    {
++        if (!STATES_CheckState(pTarget, pArgs->anStates[i]))
++            continue;
++
++        bHexed = 1;
++        D2StatListStrc* pStatList = STATLIST_GetStatListFromUnitAndState(pTarget, pArgs->anStates[i]);
++        if (!pStatList)
++            continue;
++
++        const int nHexSkill = STATLIST_GetStatValue(pStatList, STAT_MODIFIERLIST_SKILL, 0);
++        const int nHexLevel = STATLIST_GetStatValue(pStatList, STAT_MODIFIERLIST_LEVEL, 0);
++        if (nHexSkill <= 0 || nHexSkill >= sgptDataTables->nSkillsTxtRecordCount)
++            continue;
++
++        D2SkillsTxt* pHexTxt = SKILLS_GetSkillsTxtRecord(nHexSkill);
++        if (!pHexTxt)
++            continue;
++
++        const int nExpireFrame = pGame->dwGameFrame + SKILLS_EvaluateSkillFormula(pAuraCallback->pOwner, pHexTxt->dwCalc[0], nHexSkill, nHexLevel);
++        STATLIST_SetExpireFrame(pStatList, nExpireFrame);
++        EVENT_SetEvent(pGame, pTarget, 12, nExpireFrame, 0, 0);
++    }
++
++    if (bHexed)
++    {
++        D2DamageStrc tDamage = pArgs->tDamage;
++        SKILLS_ApplyDamageToTarget(pGame, pAuraCallback->pOwner, pTarget, &tDamage, 0);
++        if (pArgs->nOverlay > 0 && pArgs->nOverlay < sgptDataTables->nOverlayTxtRecordCount)
++            UNITS_SetOverlay(pTarget, pArgs->nOverlay, 0);
++    }
++
++    return 1;
++}
++
++int __fastcall SKILLS_SrvDo165_EldritchBlast(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    if (!SKILLS_IsPeriodicSkillRun())
++        return 1;
++
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord)
++        return 0;
++
++    const int nState = pSkillsTxtRecord->wAuraTargetState;
++    if (nState < 0 || nState >= sgptDataTables->nStatesTxtRecordCount)
++        return 0;
++
++    IblisEldritchBlastArgs tArgs = {};
++    D2GAME_RollPhysicalDamage(pUnit, &tArgs.tDamage, nSkillId, nSkillLevel);
++    D2GAME_RollElementalDamage(pUnit, &tArgs.tDamage, nSkillId, nSkillLevel);
++    tArgs.tDamage.dwLifeLeech += SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
++    tArgs.tDamage.dwManaLeech += SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[1], nSkillId, nSkillLevel);
++    tArgs.tDamage.wResultFlags |= pSkillsTxtRecord->wResultFlags | 1;
++    tArgs.tDamage.dwHitFlags |= pSkillsTxtRecord->dwHitFlags | 0x20;
++
++    const int nGroup = (short)DATATBLS_GetStatesTxtRecord(nState)->wGroup;
++    if (nGroup)
++    {
++        for (int i = 0; i < sgptDataTables->nStatesTxtRecordCount && tArgs.nStates < 32; ++i)
++        {
++            D2StatesTxt* pStatesTxt = DATATBLS_GetStatesTxtRecord(i);
++            if (pStatesTxt && (short)pStatesTxt->wGroup == nGroup)
++                tArgs.anStates[tArgs.nStates++] = i;
++        }
++    }
++    else
++    {
++        tArgs.anStates[tArgs.nStates++] = nState;
++    }
++    tArgs.nOverlay = pSkillsTxtRecord->wSrvOverlay;
++
++    if (!DUNGEON_IsRoomInTown(UNITS_GetRoom(pUnit)))
++    {
++        const int nRange = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwAuraRangeCalc, nSkillId, nSkillLevel);
++        SKILLS_IterateAuraTargets(pGame, pUnit, 0, 0, nRange, pSkillsTxtRecord->dwAuraFilter, SKILLS_AuraCallback_EldritchBlast, &tArgs, 0, __FILE__, __LINE__);
++    }
++
++    return 1;
++}
++
++void __fastcall SKILLS_RegisterEventFunction(int nEventFunc, D2UnitEventCallbackFunction pfnEvent);
++static const int gbIblisSrvDo165 = (SKILLS_RegisterSrvDoFunction(165, &SKILLS_SrvDo165_EldritchBlast), 1);
++static const int gbIblisEventFunc36 = (SKILLS_RegisterEventFunction(36, &SKILLS_EventFunc36_Hex), 1);
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-05 16:53:08.830759140 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-05 17:29:22.946744800 -0800
+@@ -328,6 +328,18 @@
+ 
+ extern const D2UnitEventCallbackFunction gpfnSkillEventCallbacks[EVENTFN_COUNT]; // 0x007325B0
+ 
++// Iblis Engine: the event functions D2R added, by number (SKILLS_RegisterEventFunction), and the periodic-run depth.
++static D2UnitEventCallbackFunction* IBLIS_EventFunctions()
++{
++    static D2UnitEventCallbackFunction apfnEvents[EVENTFN_COUNT];
++    return apfnEvents;
++}
++static int& IBLIS_PeriodicSkillDepth()
++{
++    static int nDepth;
++    return nDepth;
++}
++
+ void __fastcall SKILLS_IterateAuraTargets(D2GameStrc* pGame, D2UnitStrc* pUnit, int nX, int nY, int nAuraRange, unsigned int nAuraFilter, AURACALLBACK pCallback, void* pCallbackArgs, int bCheckMonAuraFlag, const char* szFile, int nLine); // 0x0056B7E0
+ 
+ int __fastcall SKILLS_AuraCallback_ApplyAreaDamage(D2AuraCallbackStrc* pAuraCallback, D2UnitStrc* pUnit); // 0x0056BA90
+@@ -2719,7 +2731,9 @@
+         const int nSkillLevel = STATLIST_GetStatValue(pStatList, STAT_MODIFIERLIST_LEVEL, 0);
+         if (SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nSkillIdArg) && nSkillIdArg == STATLIST_GetStatValue(pStatList, STAT_MODIFIERLIST_SKILL, 0))
+         {
++            ++IBLIS_PeriodicSkillDepth();   // Iblis Engine: D2R marks this run (unit flag 0x20000000) for its periodic skills
+             SKILLS_ExecuteSkill(pGame, pUnit, nSkillIdArg, nSkillLevel, 1, 0, 0);
++            --IBLIS_PeriodicSkillDepth();
+             SKILLS_SchedulePeriodicSkill(pGame, pUnit, nSkillIdArg, nSkillLevel, 0);
+         }
+         else
+@@ -4175,9 +4189,31 @@
+         return SUNITEVENT_Register(pGame, pUnit, nUnitEventType, nParam1, nParam2, gpfnSkillEventCallbacks[nEventFunc], nEventGroup, nEventKey);
+     }
+ 
++    // Iblis Engine: an event function D2R added (1.14d's slots from 32 on are empty)
++    if (nEventFunc >= 0 && nEventFunc < EVENTFN_COUNT && IBLIS_EventFunctions()[nEventFunc])
++    {
++        return SUNITEVENT_Register(pGame, pUnit, nUnitEventType, nParam1, nParam2, IBLIS_EventFunctions()[nEventFunc], nEventGroup, nEventKey);
++    }
++
+     return 0;
+ }
+ 
++// Iblis Engine: an event function for a number 1.14d's list leaves empty (docs/WARLOCK_PORT.md).
++void __fastcall SKILLS_RegisterEventFunction(int nEventFunc, D2UnitEventCallbackFunction pfnEvent)
++{
++    if (nEventFunc > 0 && nEventFunc < EVENTFN_COUNT && !gpfnSkillEventCallbacks[nEventFunc])
++    {
++        IBLIS_EventFunctions()[nEventFunc] = pfnEvent;
++    }
++}
++
++// Iblis Engine: 1 while a periodic skill's timed run executes it (SKILLS_EventCallback_PeriodicSkillAura's call),
++// where D2R sets the unit's flag 0x20000000. Eldritch Blast acts only then.
++int __fastcall SKILLS_IsPeriodicSkillRun()
++{
++    return IBLIS_PeriodicSkillDepth() > 0;
++}
++
+ int __fastcall SKILLS_SrvSt05_Jab(D2GameStrc*, D2UnitStrc*, int, int); // 0x005DA8F0
+ int __fastcall SKILLS_SrvSt06_PowerStrike_ChargedStrike(D2GameStrc*, D2UnitStrc*, int, int); // 0x005DA940
+ int __fastcall SKILLS_SrvSt08_Strafe(D2GameStrc*, D2UnitStrc*, int, int); // 0x005DACD0
