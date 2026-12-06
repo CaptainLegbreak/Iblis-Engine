@@ -1,0 +1,212 @@
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-06 10:44:15.322717721 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-06 10:25:58.207103175 -0800
+@@ -2048,6 +2048,35 @@
+     GAME_ForEachIngameClient(pGame, IBLIS_TestClient, &tState);
+ }
+ 
++// Iblis Engine, -terrorzones (engine/patches/0054): the character level a terrorized zone's monsters are raised from,
++// D2R's game +0x102: the level of the game's first player (the end of the client list, as D2R's 0x14052DA30 walks it),
++// -1 with none.
++static void __fastcall IBLIS_TerrorFirstPlayer(D2ClientStrc* pClient, void* pContext)
++{
++    if (D2UnitStrc* pPlayer = CLIENTS_GetPlayerFromClient(pClient, 0))
++        *(int*)pContext = STATLIST_GetUnitBaseStat(pPlayer, STAT_LEVEL, 0);
++}
++
++int IBLIS_TerrorCharacterLevel(D2GameStrc* pGame)
++{
++    int nLevel = -1;
++    if (pGame)
++        GAME_ForEachIngameClient(pGame, IBLIS_TerrorFirstPlayer, &nLevel);
++    return nLevel;
++}
++
++extern "C" int IBLIS_TerrorMonsterLevel(int nLevel, int nDifficulty, int nCharacterLevel, int nBaseLevel);
++
++// The monster level of an area with the terrorized zone's raise, as D2R's 0x140508F80 stands in for 1.14d's
++// DATATBLS_GetMonsterLevelInArea in D2Game (item levels, chests, ...). 1.14d's level when the option is off.
++int IBLIS_GameMonsterLevelInArea(D2GameStrc* pGame, int nLevelId)
++{
++    const int nLevel = DATATBLS_GetMonsterLevelInArea(nLevelId, pGame->nDifficulty, pGame->bExpansion);
++    if (!pGame->bExpansion)
++        return nLevel;
++    return IBLIS_TerrorMonsterLevel(nLevelId, pGame->nDifficulty, IBLIS_TerrorCharacterLevel(pGame), nLevel);
++}
++
+ void __fastcall GAME_UpdateProgress(D2GameStrc* pGame)
+ {
+     const int nDebugBreakTrigger = pGame->nDebugBreakTrigger;
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-06 10:44:11.976599351 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-06 10:26:05.501758150 -0800
+@@ -72,6 +72,9 @@
+ 
+ #include "D2GameFuncs.h"
+ #include "D2CommonApi3.h"
++struct D2GameStrc;
++int IBLIS_GameMonsterLevelInArea(D2GameStrc* pGame, int nLevelId);   // engine/patches/0054 (Game.cpp)
++
+ 
+ 
+ static int __stdcall ITEMS_SelectRandomDropItemId(D2GameStrc* pGame, D2SeedStrc* pSeed, int nLevelId, int nItemType, int bIgnoreRarity, int bAllowBodyParts); // 0x00556240
+@@ -1918,7 +1921,7 @@
+     }
+ 
+     D2GameStrc* pGame = SUNIT_GetGameFromUnit(pUnit);
+-    const int nLevel = DATATBLS_GetMonsterLevelInArea(nLevelId, pGame->nDifficulty, pGame->bExpansion);
++    const int nLevel = IBLIS_GameMonsterLevelInArea(pGame, nLevelId);
+     return nLevel > 1 ? nLevel : 1;
+ }
+ 
+@@ -2642,7 +2645,7 @@
+ D2UnitStrc* __fastcall ITEMS_DropRandomItemNearCoordinates(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, D2CoordStrc* pCoords, D2ItemDropStrc* pItemDropOut)
+ {
+     const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+-    int nItemLevel = DATATBLS_GetMonsterLevelInArea(nLevelId, pGame->nDifficulty, pGame->bExpansion);
++    int nItemLevel = IBLIS_GameMonsterLevelInArea(pGame, nLevelId);
+     if (nItemLevel > 1)
+     {
+         nItemLevel -= 1;
+@@ -2707,7 +2710,7 @@
+ D2UnitStrc* __fastcall ITEMS_DropGoldAtCoordinates(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, D2CoordStrc* pCoords)
+ {
+     const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+-    int nItemLevel = DATATBLS_GetMonsterLevelInArea(nLevelId, pGame->nDifficulty, pGame->bExpansion);
++    int nItemLevel = IBLIS_GameMonsterLevelInArea(pGame, nLevelId);
+     if (nItemLevel > 1)
+     {
+         nItemLevel -= 1;
+@@ -2773,7 +2776,7 @@
+ D2UnitStrc* __fastcall D2GAME_DropArmor(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, D2CoordStrc* pCoords, int nItemType, int bIgnoreRarity, D2UnitStrc* pUnit)
+ {
+     const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+-    int nItemLevel = DATATBLS_GetMonsterLevelInArea(nLevelId, pGame->nDifficulty, pGame->bExpansion);
++    int nItemLevel = IBLIS_GameMonsterLevelInArea(pGame, nLevelId);
+     if (nItemLevel > 1)
+     {
+         nItemLevel -= 1;
+@@ -2822,7 +2825,7 @@
+ D2UnitStrc* __fastcall D2GAME_DropWeapon(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, D2CoordStrc* pCoords, int nItemType, int bIgnoreRarity, D2UnitStrc* pUnit)
+ {
+     const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+-    int nItemLevel = DATATBLS_GetMonsterLevelInArea(nLevelId, pGame->nDifficulty, pGame->bExpansion);
++    int nItemLevel = IBLIS_GameMonsterLevelInArea(pGame, nLevelId);
+     if (nItemLevel > 1)
+     {
+         nItemLevel -= 1;
+@@ -3090,7 +3093,7 @@
+     int nItemLevel;
+     if (nLevelId && !DUNGEON_IsRoomInTown(pRoom))
+     {
+-        nItemLevel = DATATBLS_GetMonsterLevelInArea(nLevelId, pGame->nDifficulty, pGame->bExpansion);
++        nItemLevel = IBLIS_GameMonsterLevelInArea(pGame, nLevelId);
+         if (nItemLevel > 1)
+         {
+             nItemLevel -= 1;
+@@ -3237,7 +3240,7 @@
+ D2UnitStrc* __fastcall ITEMS_DropRandomItemAtCoordinates(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, D2CoordStrc* pCoords, D2ItemDropStrc* pItemDrop)
+ {
+     const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+-    int nItemLevel = DATATBLS_GetMonsterLevelInArea(nLevelId, pGame->nDifficulty, pGame->bExpansion);
++    int nItemLevel = IBLIS_GameMonsterLevelInArea(pGame, nLevelId);
+     if (nItemLevel > 1)
+     {
+         nItemLevel -= 1;
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 10:44:15.251285621 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 10:27:53.768640228 -0800
+@@ -5,6 +5,9 @@
+ #define D2_INTPTR int
+ #endif
+ #include "D2GameEvents.h"
++struct D2GameStrc;
++int IBLIS_GameMonsterLevelInArea(D2GameStrc* pGame, int nLevelId);   // engine/patches/0054 (Game.cpp)
++
+ #include "D2StateIds.h"
+ #include "D2SkillIds.h"
+ #include "D2MonsterIds.h"
+@@ -5082,7 +5085,7 @@
+             D2ActiveRoomStrc* pRoom = D2GAME_GetFreeSpaceEx(UNITS_GetRoom(pMissile), &coords, &returnCoords, 1, 1);
+             if (pRoom)
+             {
+-                const int nItemLevel = DATATBLS_GetMonsterLevelInArea(DUNGEON_GetLevelIdFromRoom(pRoom), pGame->nDifficulty, pGame->bExpansion);
++                const int nItemLevel = IBLIS_GameMonsterLevelInArea(pGame, DUNGEON_GetLevelIdFromRoom(pRoom));
+                 D2ItemDropStrc drop;
+                 memset(&drop, 0, sizeof(drop));
+                 drop.pUnit = pMissile;
+@@ -6337,6 +6340,7 @@
+ //   hands each fire a frame stamp of the lane's that 1.14d has no field for.
+ #include "IblisFlameWave.h"
+ 
++
+ static int __fastcall MISSMODE_SrvDo42_FlameWaveUnveiling(D2GameStrc* pGame, D2UnitStrc* pMissile)
+ {
+     D2UnitStrc* pOwner = SUNIT_GetOwner(pGame, pMissile);
+diff -ruN a/Source/D2Game/MONSTER/Monster.cpp b/Source/D2Game/MONSTER/Monster.cpp
+--- a/Source/D2Game/MONSTER/Monster.cpp	2026-12-06 10:44:12.244890600 -0800
++++ b/Source/D2Game/MONSTER/Monster.cpp	2026-12-06 10:40:06.005807875 -0800
+@@ -621,6 +621,10 @@
+     return nSeed;
+ }
+ 
++extern "C" int IBLIS_TerrorMonsterLevel(int nLevel, int nDifficulty, int nCharacterLevel, int nBaseLevel);
++extern "C" int IBLIS_TerrorExperiencePercent(int nLevel, int nDifficulty);
++int IBLIS_TerrorCharacterLevel(D2GameStrc* pGame);
++
+ // 0x00573CB0
+ static void __stdcall MONSTER_InitializeStats(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, D2MonRegDataStrc* pMonRegData, D2UnitStrc* pMonster)
+ {
+@@ -690,6 +694,16 @@
+         nLevel = DATATBLS_GetMonsterLevelInArea(DUNGEON_GetLevelIdFromRoom(pRoom), nDifficulty, pGame->bExpansion);
+     }
+ 
++    // Iblis Engine, -terrorzones: in the terrorized zone, D2R's level (0x140543C1C through 0x140508DA0/0x140508F80;
++    // engine/patches/0054) over the level 1.14d gives, and D2R's experience bonus below. Not for hirelings.
++    int nTerrorExperience = 0;
++    if (pGame->bExpansion && !MONSTERS_GetHirelingTypeId(pMonster))
++    {
++        const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
++        nLevel = IBLIS_TerrorMonsterLevel(nLevelId, nDifficulty, IBLIS_TerrorCharacterLevel(pGame), nLevel);
++        nTerrorExperience = IBLIS_TerrorExperiencePercent(nLevelId, nDifficulty);
++    }
++
+     STATLIST_AllocStatListEx(pMonster, 0, D2GAME_ITEMMODE_ServerStatlistCallback, pGame);
+     STATLIST_SetUnitStat(pMonster, STAT_LEVEL, nLevel, 0);
+     STATLIST_SetUnitStat(pMonster, STAT_MONSTER_PLAYERCOUNT, nPlayerCount, 0);
+@@ -721,7 +735,12 @@
+     STATLIST_SetUnitStat(pMonster, STAT_MAXHP, nShiftedLife, 0);
+     STATLIST_SetUnitStat(pMonster, STAT_HITPOINTS, nShiftedLife, 0);
+     STATLIST_SetUnitStat(pMonster, STAT_ARMORCLASS, tMonStatsInit.nAC, 0);
+-    STATLIST_SetUnitStat(pMonster, STAT_EXPERIENCE, tMonStatsInit.nExp + DATATBLS_ApplyRatio(tMonStatsInit.nExp, tBonus.nExperience, 100), 0);
++    int nExperience = tMonStatsInit.nExp + DATATBLS_ApplyRatio(tMonStatsInit.nExp, tBonus.nExperience, 100);
++    if (nTerrorExperience)
++    {
++        nExperience += DATATBLS_ApplyRatio(nExperience, nTerrorExperience, 100);
++    }
++    STATLIST_SetUnitStat(pMonster, STAT_EXPERIENCE, nExperience, 0);
+     STATLIST_SetUnitStat(pMonster, STAT_HPREGEN, MONSTER_GetRegeneration(nShiftedLife, pMonStatsTxt->nDamageRegen), 0);
+     MONSTERS_ApplyClassicScaling(pMonster, pGame->bExpansion, pGame->nDifficulty);
+ 
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-06 10:44:12.246563695 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-06 10:26:05.506079165 -0800
+@@ -247,6 +247,9 @@
+ void __fastcall ACT2Q4_SetPortalMode(D2GameStrc* pGame, int nLevelId); // 0x0059BAF0
+ 
+ #include "D2ObjTimerArg.h"
++struct D2GameStrc;
++int IBLIS_GameMonsterLevelInArea(D2GameStrc* pGame, int nLevelId);   // engine/patches/0054 (Game.cpp)
++
+ 
+ 
+ D2UnitStrc* __fastcall SUNIT_GetServerUnit(D2GameStrc* ptGame, int nUnitType, int nUnitGUID); // 0x00552F60
+@@ -2636,7 +2639,7 @@
+     const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+     const unsigned char nAct = DRLG_GetActNoFromLevelId(nLevelId);
+ 
+-    const int nCurrentMonsterLevel = DATATBLS_GetMonsterLevelInArea(nLevelId, ptGame->nDifficulty, ptGame->bExpansion);
++    const int nCurrentMonsterLevel = IBLIS_GameMonsterLevelInArea(ptGame, nLevelId);
+     const int nMinMonsterLevel = DATATBLS_GetMonsterLevelInArea(gnChestActLevelIds[2 * nAct], ptGame->nDifficulty, ptGame->bExpansion);
+     const int nMaxMonsterLevel = DATATBLS_GetMonsterLevelInArea(gnChestActLevelIds[2 * nAct + 1], ptGame->nDifficulty, ptGame->bExpansion);
+ 

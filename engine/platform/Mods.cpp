@@ -17,6 +17,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
+#include <cstdio>
 #include <algorithm>
 #include <map>
 #include <set>
@@ -165,6 +167,24 @@ bool HasFlag(const char* szFlag)
             return true;
     }
     return false;
+}
+
+// The number after -NAME on the line (the command line's, then the settings file's), or nDefault.
+int SwitchValue(const char* szName, int nDefault)
+{
+    const size_t nLength = std::strlen(szName);
+    for (const char* p = IBLIS_CommandLine(); p && *p; ++p)
+    {
+        if ((p[0] == '-' || p[0] == '/') && _strnicmp(p + 1, szName, nLength) == 0 && (p[1 + nLength] == ' ' || p[1 + nLength] == '\t'))
+        {
+            const char* q = p + 1 + nLength;
+            while (*q == ' ' || *q == '\t')
+                ++q;
+            if ((*q >= '0' && *q <= '9') || *q == '-')
+                return std::atoi(q);
+        }
+    }
+    return nDefault;
 }
 
 std::string ExeFolder()
@@ -2164,6 +2184,176 @@ extern "C" int IBLIS_ModStateSunderFlags(int nState)
     if (nState < 0 || static_cast<size_t>(nState) >= aFlags.size())
         return 0;
     return aFlags[static_cast<size_t>(nState)];
+}
+
+// Terror Zones (D2R's "desecrated zones"), with -terrorzones: D2R's own data, data\hd\global\excel\desecratedzones.json
+// at its D2R path in a mod (the last mod in load order that has it), read the way D2R's loader 0x140356F30 reads it:
+// the zones (each a list of levels.txt rows) and, per difficulty, bound_incl_min, bound_incl_max, boost_level and
+// boost_experience_percent (the expansion's; D2R's "rotw" block is for its new campaign). The terrorized zone changes
+// every zone_duration_minutes. D2R picks it online from its seed; the engine counts the windows since
+// start_time_utc and steps through the zones in a fixed shuffle of that seed, so it is not D2R's sequence.
+// -terrorzone N terrorizes zone N (0 is the file's first) for good. engine/patches/0054.
+struct TerrorDifficulty
+{
+    int nMin = 0, nMax = 0, nBoost = 0, nScale = 0, nExperience = 0;
+};
+
+struct TerrorZones
+{
+    bool bLoaded = false;
+    std::vector<std::vector<int>> aZones;   // levels.txt rows, by zone
+    std::vector<std::string> aNames;
+    TerrorDifficulty aDifficulty[3];
+    unsigned long long nSeed = 0;
+    long long nStart = 0;                   // start_time_utc, seconds since 1970
+    int nMinutes = 30;
+};
+
+static long long ParseUtc(const std::string& sTime)
+{
+    int nYear = 0, nMonth = 0, nDay = 0, nHour = 0, nMinute = 0, nSecond = 0;
+    if (std::sscanf(sTime.c_str(), "%d-%d-%d %d:%d:%d", &nYear, &nMonth, &nDay, &nHour, &nMinute, &nSecond) < 3)
+        return 0;
+    // days from 1970-01-01 (the civil-from-days inverse)
+    nYear -= nMonth <= 2;
+    const long long nEra = (nYear >= 0 ? nYear : nYear - 399) / 400;
+    const long long nYearOfEra = nYear - nEra * 400;
+    const long long nDayOfYear = (153 * (nMonth + (nMonth > 2 ? -3 : 9)) + 2) / 5 + nDay - 1;
+    const long long nDayOfEra = nYearOfEra * 365 + nYearOfEra / 4 - nYearOfEra / 100 + nDayOfYear;
+    const long long nDays = nEra * 146097 + nDayOfEra - 719468;
+    return nDays * 86400 + nHour * 3600 + nMinute * 60 + nSecond;
+}
+
+static const TerrorZones& Terror()
+{
+    static TerrorZones tZones;
+    if (tZones.bLoaded)
+        return tZones;
+    tZones.bLoaded = true;
+    if (!HasFlag("terrorzones"))
+        return tZones;
+    ModState& tState = const_cast<ModState&>(State());
+    std::string sText;
+    for (const auto& pMod : tState.aMods)
+        for (const std::string& sFile : ModFiles(*pMod))
+            if (_stricmp(sFile.c_str(), "data\\hd\\global\\excel\\desecratedzones.json") == 0)
+                sText = ReadModFile(*pMod, sFile);
+    if (sText.compare(0, 3, "\xEF\xBB\xBF") == 0)
+        sText.erase(0, 3);
+    Json tJson;
+    JsonReader tReader(sText);
+    if (sText.empty() || !tReader.Read(tJson))
+        return tZones;
+    const Json* pList = tJson.Get("desecrated_zones");
+    if (!pList || pList->eType != Json::Array || pList->aItems.empty())
+        return tZones;
+    const Json& tConfig = pList->aItems[0];
+    auto Number = [](const Json* pValue, double fDefault) { return pValue && pValue->eType == Json::Number ? pValue->fValue : fDefault; };
+    tZones.nSeed = (unsigned long long)Number(tConfig.Get("seed"), 0);
+    tZones.nMinutes = (int)Number(tConfig.Get("zone_duration_minutes"), 30);
+    if (tZones.nMinutes <= 0)
+        tZones.nMinutes = 30;
+    if (const Json* pStart = tConfig.Get("start_time_utc"))
+        tZones.nStart = ParseUtc(pStart->sValue);
+    const char* aszDifficulty[3] = { "normal", "nightmare", "hell" };
+    const Json* pDifficulties = tConfig.Get("game_difficulties");
+    const Json* pExpansion = pDifficulties ? pDifficulties->Get("expansion") : nullptr;
+    for (int i = 0; i < 3; ++i)
+    {
+        const Json* pDifficulty = pExpansion ? pExpansion->Get(aszDifficulty[i]) : nullptr;
+        const Json* pDefaults = pDifficulty ? pDifficulty->Get("defaults") : nullptr;
+        if (!pDefaults)
+            continue;
+        TerrorDifficulty& tDifficulty = tZones.aDifficulty[i];
+        tDifficulty.nMin = (int)Number(pDefaults->Get("bound_incl_min"), 0);
+        tDifficulty.nMax = (int)Number(pDefaults->Get("bound_incl_max"), 0);
+        tDifficulty.nBoost = (int)Number(pDefaults->Get("boost_level"), 0);
+        tDifficulty.nScale = (int)Number(pDefaults->Get("difficulty_scale"), 0);
+        tDifficulty.nExperience = (int)Number(pDefaults->Get("boost_experience_percent"), 0);
+    }
+    if (const Json* pZones = tConfig.Get("zones"))
+        for (const Json& tZone : pZones->aItems)
+        {
+            std::vector<int> aLevels;
+            if (const Json* pLevels = tZone.Get("levels"))
+                for (const Json& tLevel : pLevels->aItems)
+                    aLevels.push_back((int)Number(tLevel.Get("level_id"), -1));
+            tZones.aZones.push_back(aLevels);
+            const Json* pId = tZone.Get("id");
+            tZones.aNames.push_back(pId ? pId->sValue : std::string());
+        }
+    return tZones;
+}
+
+// The terrorized zone now, or -1 (the option off, or no mod has D2R's file).
+static int TerrorZoneNow()
+{
+    const TerrorZones& tZones = Terror();
+    if (tZones.aZones.empty())
+        return -1;
+    const int nForced = SwitchValue("terrorzone", -1);
+    if (nForced >= 0)
+        return nForced < (int)tZones.aZones.size() ? nForced : -1;
+    const long long nNow = (long long)std::time(nullptr);
+    const long long nWindow = nNow > tZones.nStart ? (nNow - tZones.nStart) / (60LL * tZones.nMinutes) : 0;
+    // a fixed shuffle of the zones from the seed (xorshift64), then one zone per window in that order
+    const size_t nCount = tZones.aZones.size();
+    std::vector<int> aOrder(nCount);
+    for (size_t i = 0; i < nCount; ++i)
+        aOrder[i] = (int)i;
+    unsigned long long x = tZones.nSeed ? tZones.nSeed : 0x9E3779B97F4A7C15ULL;
+    for (size_t i = nCount - 1; i > 0; --i)
+    {
+        x ^= x << 13; x ^= x >> 7; x ^= x << 17;
+        std::swap(aOrder[i], aOrder[(size_t)(x % (i + 1))]);
+    }
+    return aOrder[(size_t)(nWindow % (long long)nCount)];
+}
+
+// 1 when levels.txt row nLevel is in the terrorized zone.
+extern "C" int IBLIS_TerrorZoneHasLevel(int nLevel)
+{
+    const int nZone = TerrorZoneNow();
+    if (nZone < 0)
+        return 0;
+    for (const int n : Terror().aZones[(size_t)nZone])
+        if (n == nLevel)
+            return 1;
+    return 0;
+}
+
+// The monster level for levels.txt row nLevel, D2R's 0x14035B340 with the zone's numbers (0x140508F80): the base level,
+// raised to bound_incl_min, and to the character level plus boost_level, that no higher than bound_incl_max; the base
+// level as it is outside the terrorized zone. nCharacterLevel is the first player's, -1 for none (D2R's game +0x102).
+extern "C" int IBLIS_TerrorMonsterLevel(int nLevel, int nDifficulty, int nCharacterLevel, int nBaseLevel)
+{
+    if (nDifficulty < 0 || nDifficulty > 2 || !IBLIS_TerrorZoneHasLevel(nLevel))
+        return nBaseLevel;
+    const TerrorDifficulty& t = Terror().aDifficulty[nDifficulty];
+    int nResult = nBaseLevel > t.nMin ? nBaseLevel : t.nMin;
+    if (nCharacterLevel == -1)
+        return nResult;
+    int nBoosted = nCharacterLevel + t.nBoost;
+    if (nBoosted < t.nMin)
+        return nResult;
+    if (nBoosted > t.nMax)
+        nBoosted = t.nMax;
+    return nResult > nBoosted ? nResult : nBoosted;
+}
+
+// boost_experience_percent for a monster of levels.txt row nLevel (0 outside the terrorized zone).
+extern "C" int IBLIS_TerrorExperiencePercent(int nLevel, int nDifficulty)
+{
+    if (nDifficulty < 0 || nDifficulty > 2 || !IBLIS_TerrorZoneHasLevel(nLevel))
+        return 0;
+    return Terror().aDifficulty[nDifficulty].nExperience;
+}
+
+// The terrorized zone's id ("Act1-BurialGrounds"), for the log and the screen; null when none.
+extern "C" const char* IBLIS_TerrorZoneName()
+{
+    const int nZone = TerrorZoneNow();
+    return nZone < 0 ? nullptr : Terror().aNames[(size_t)nZone].c_str();
 }
 
 // skills.txt's calc5-calc10 by skill row, from the merged table: D2R's formulas, compiled as skill formulas by the
