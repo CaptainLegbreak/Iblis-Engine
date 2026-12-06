@@ -211,6 +211,10 @@ the create screen for at most eight.
   - `"skillIcons"` and `"skillTree"`: its skill icon file and skill tree panel, as names under `data\global\ui\`
     (`Spells\\WaSkillicon`), at most 29 characters.
   - Its animations' records go in `animdata\*.txt` (below).
+- **No skill points** (`"skillPoints": false`, engine/patches/0056-class-skill-points.patch): the class gets no skill
+  points from its levels or from the quests that give them (the Den of Evil, Radament's book, Izual), for a class that
+  learns its skills another way, as the Darkening's Diablo classes learn spells from books. Without it, or with
+  `true`, it gets Diablo II's.
 - **Whole-sprite classes** (`"sprite": "whole"`, engine/patches/0014-whole-sprites.patch): the class is drawn as
   one figure per mode and direction, as Diablo I draws its heroes, instead of Diablo II's layers. Its COFs have one
   layer, the torso (`TR`), and that layer's files are named by the body armour's weight (`lit`, `med`, `hvy`, from
