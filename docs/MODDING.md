@@ -247,6 +247,28 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   level links, the map generator's tables, docs/LIMITS_AUDIT.md); a place lies in its act, so the way in is in a
   level of the same act; what happens on dying there is not checked yet.
 
+## Diablo I tile layer
+
+A place can be drawn from Diablo I's own level art instead of Diablo II's tiles (engine/patches/0016-d1-tile-layer.patch;
+framework step D4 in docs/DARKENING.md). Its `places` entry names three files:
+
+```
+"d1": { "map": "data\\global\\darkening\\levels\\oldtristram.d1lvl",
+        "floors": "data\\global\\darkening\\tiles\\town_floor", "pillars": "data\\global\\darkening\\tiles\\town_upper" }
+```
+
+- **The map** (`.d1lvl`): `D1LV`, version 1, width and height in squares (uint32 each), then each square's pillar
+  (uint16, 0xFFFF for none) and its Diablo I SOL byte, rows top first. A square is 2 x 2 sub-tiles from the level's
+  corner; the level's levels.txt size is its squares in Diablo II tiles (2.5 squares a tile).
+- **The pillars**, two cel files (DC6) with a frame per pillar: its floor (the bottom 32 rows), drawn under everything,
+  and the rest, drawn with the units in depth order (a square's pillar after the units behind it and before the
+  units on it). Each frame's offsets place it from its square's bottom corner. They are drawn in the level's palette
+  as Diablo II's sprites are, lit as a unit on the square is.
+- **Collision** comes from the squares' SOL: blocks walking, sight and missiles as Diablo II's sub-tile bits 1, 2
+  and 4, in place of the plain floor tiles of the level's preset map, which gives Diablo II its rooms.
+- **Not yet:** each tileset's own palette and its colour cycling (the Caves' lava); the walls going see-through in
+  front of the player (Diablo I's transparency); the automap.
+
 ## Strings
 
 A mod adds or replaces the game's text with `strings/*.json`, read in file-name order, later mods last:
