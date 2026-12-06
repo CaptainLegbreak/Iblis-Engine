@@ -361,11 +361,13 @@ A mod's items can be used in its native code (engine/patches/0054-item-use.patch
 behaviour registered under an item's code (case-blind, its three or four letters) runs on the server when a player
 uses one (a right click in the inventory or belt), before Diablo II's own use. It is given an `IblisItemUse`: the
 item's code, level and quality, the skill its first `item_singleskill` property names (stat 107; -1 without one), the
-user's class code and unit id and the game's difficulty. It answers 0 to let Diablo II use the item as before, 1 when
+user's class code and unit id, the game's difficulty, and (engine/patches/0055-item-use-stat.patch) the skill's
+skills.txt name. It answers 0 to let Diablo II use the item as before, 1 when
 it used it up (the item is removed, as a used potion is), or 2 to refuse (the item stays and the user hears his
 "I can't" sound). While it runs, `ItemUserSkillLevel` gives the user's base level in a skill and `ItemUserSetSkill`
-sets it (0 takes it away), so a book can teach a spell. The Darkening's spell books are the example: a magic book
-"of Firebolt" raises the reader's Firebolt by one, and only the Diablo classes can read it.
+sets it (0 takes it away), so a book can teach a spell, and `ItemUserStat` gives one of his base stats
+(itemstatcost.txt row: 1 is energy) for a requirement. The Darkening's spell books are the example: a magic book
+"of Firebolt" raises the reader's Firebolt by one, and only the Diablo classes with Diablo's Magic for it can read it.
 
 A place's `"populate": "<a level.populate behaviour>"` plans its monsters: once per game, level and difficulty, the
 behaviour lists monstats Ids and the squares they stand on (from the level's corner, as a Diablo I grid's), up to

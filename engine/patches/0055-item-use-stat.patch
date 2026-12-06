@@ -1,0 +1,59 @@
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-06 10:40:46.624240038 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-06 10:33:15.946745008 -0800
+@@ -3011,6 +3011,14 @@
+     return 1;
+ }
+ 
++const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback);
++int __stdcall STATLIST_GetUnitBaseStat(D2UnitStrc* pUnit, int nStatId, unsigned short nLayer); // 0x006253B0
++
++static int IBLIS_ItemBaseStat(void* pUser, int nStatId)
++{
++    return pUser && nStatId >= 0 ? STATLIST_GetUnitBaseStat((D2UnitStrc*)pUser, nStatId, 0) : 0;
++}
++
+ // the behaviour registered under the item's code, looked up once per items.txt record (none without a mod profile)
+ static int IBLIS_ItemUseNative(D2GameStrc* pGame, D2UnitStrc* pUser, D2UnitStrc* pItem)
+ {
+@@ -3042,6 +3050,12 @@
+     D2StatStrc aStats[4];
+     if (STATLIST_CopyStats(pItem, STAT_ITEM_SINGLESKILL, aStats, 4) > 0)
+         tState.nSkillId = aStats[0].nLayer;
++    tState.szSkill = "";
++    if (tState.nSkillId >= 0 && tState.nSkillId < sgptDataTables->nSkillsTxtRecordCount)
++    {
++        const char* szSkill = FOG_GetLinkNodeText(sgptDataTables->pSkillsLinker, tState.nSkillId, 0);
++        tState.szSkill = szSkill ? szSkill : "";
++    }
+     static char aszClasses[64][5];   // playerclass.txt codes, kept as 4 characters a row
+     if (sgptDataTables->pPlayerClassTxt && pUser->dwClassId < 64)
+     {
+@@ -3055,7 +3069,7 @@
+     }
+     tState.nUserId = pUser->dwUnitId;
+     tState.nDifficulty = pGame->nDifficulty;
+-    IblisItemUseSide tSide = { pGame, pUser, &IBLIS_ItemSkillLevel, &IBLIS_ItemSetSkill };
++    IblisItemUseSide tSide = { pGame, pUser, &IBLIS_ItemSkillLevel, &IBLIS_ItemSetSkill, &IBLIS_ItemBaseStat };
+     const int nResult = IBLIS_ModItemUse(apBehaviours[nRecord], &tState, &tSide);
+     if (nResult == 1)
+     {
+diff -ruN a/Source/Include/IblisModItem.h b/Source/Include/IblisModItem.h
+--- a/Source/Include/IblisModItem.h	2026-12-06 10:40:46.624919606 -0800
++++ b/Source/Include/IblisModItem.h	2026-12-06 10:33:15.945374839 -0800
+@@ -9,6 +9,7 @@
+     void* pUser;
+     int (*pfnSkillLevel)(void* pUser, int nSkillId);                           // its base level, 0 if it hasn't it
+     int (*pfnSetSkill)(void* pGame, void* pUser, int nSkillId, int nLevel);    // learnt or raised to nLevel
++    int (*pfnBaseStat)(void* pUser, int nStatId);                              // its base value (itemstatcost row)
+ };
+ 
+ struct IblisItemUseState
+@@ -19,6 +20,7 @@
+     const char* szUserClass;    // playerclass.txt code (lower case)
+     unsigned int nUserId;
+     int nDifficulty;
++    const char* szSkill;        // nSkillId's skills.txt name, or "" (engine/patches/0055)
+ };
+ 
+ extern "C" void* IBLIS_ModItemBehaviour(const char* szCode);
