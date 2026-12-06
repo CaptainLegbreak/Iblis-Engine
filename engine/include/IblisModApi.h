@@ -132,6 +132,31 @@ typedef int (*IblisLevelPopulateFn)(IblisPopulateRequest* pRequest);
 #define IBLIS_MODE_CAST 7
 #define IBLIS_MODE_SKILL1 8
 
+/* A skill.cast behaviour, registered under a skills.txt row's skill name (case-blind), runs on the server when a cast
+ * of that skill lands, in place of the row's srvdofunc (its start function, missile and client side stay the row's).
+ * It gives its commands through IblisEngine's Skill functions while it runs; it returns 1 when the cast did
+ * something. Units are named by type (IBLIS_UNIT_...) and id. Positions are sub-tiles. */
+#define IBLIS_UNIT_PLAYER 0
+#define IBLIS_UNIT_MONSTER 1
+typedef struct IblisSkillCast
+{
+    int nSize;                  /* sizeof(IblisSkillCast) as the engine fills it */
+    const char* szSkill;        /* the row's skill name, as the game keeps it (lower case) */
+    int nSkillId, nSkillLevel;
+    int nCasterType;
+    unsigned int nCasterId;
+    int nX, nY;                 /* the caster */
+    int nTargetType;            /* -1 when the cast has no target unit */
+    unsigned int nTargetId;
+    int nTargetX, nTargetY;     /* the target unit's position, or the point cast at */
+    int nLevelId, nDifficulty;
+    int nLife, nMaxLife, nMana, nMaxMana;   /* the caster's, in whole points */
+    int nCharLevel, nStrength, nDexterity, nEnergy, nVitality;
+    unsigned int nSeed;         /* a draw from the caster's seed */
+    const char* szCasterClass;  /* playerclass.txt code for a player (lower case), monstats Id for a monster */
+} IblisSkillCast;
+typedef int (*IblisSkillCastFn)(const IblisSkillCast* pCast);
+
 typedef struct IblisEngine
 {
     int nSize;                  /* sizeof(IblisEngine) as the engine has it */
@@ -159,6 +184,17 @@ typedef struct IblisEngine
     int (*AiIdle)(int nFrames);                         /* stand (25 frames a second) */
     int (*AiSkill)(const char* szSkill, int bAtTarget, int nX, int nY);   /* a skills.txt skill, by its name */
     int (*AiRandom)(int nRange);                        /* 0 to nRange - 1 from the monster's own seed */
+
+    /* The commands of a skill.cast behaviour, for the cast it is called for (outside it they do nothing and return
+     * 0). Each returns 1 when done. Damage goes only to units hostile to the caster. */
+    int (*SkillMissile)(const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);   /* a missiles.txt row, the caster's, with the skill and its level */
+    int (*SkillHit)(int nUnitType, unsigned int nUnitId, int nPercent);   /* the skill's own damage (its row), nPercent of it */
+    int (*SkillDamage)(int nUnitType, unsigned int nUnitId, int nAmount, const char* szElement);   /* phys, fire, ltng, mag or cold */
+    int (*SkillHeal)(int nUnitType, unsigned int nUnitId, int nLife, int nMana);   /* added, up to the maximum */
+    int (*SkillMove)(int nX, int nY);                    /* the caster, to the nearest free spot there */
+    int (*SkillState)(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStat, int nValue);
+                                                         /* a states.txt state for nFrames (0: until removed), with an itemstatcost stat at nValue while it lasts (szStat null for none) */
+    int (*SkillRandom)(int nRange);                      /* 0 to nRange - 1 from the caster's seed */
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);

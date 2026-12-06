@@ -1246,6 +1246,13 @@ extern "C" int IBLIS_AiFlee(int nDistance);
 extern "C" int IBLIS_AiIdle(int nFrames);
 extern "C" int IBLIS_AiSkill(const char* szSkill, int bAtTarget, int nX, int nY);
 extern "C" int IBLIS_AiRandom(int nRange);
+extern "C" int IBLIS_SkillMissile(const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);
+extern "C" int IBLIS_SkillHit(int nUnitType, unsigned int nUnitId, int nPercent);
+extern "C" int IBLIS_SkillDamage(int nUnitType, unsigned int nUnitId, int nAmount, const char* szElement);
+extern "C" int IBLIS_SkillHeal(int nUnitType, unsigned int nUnitId, int nLife, int nMana);
+extern "C" int IBLIS_SkillMove(int nX, int nY);
+extern "C" int IBLIS_SkillState(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStat, int nValue);
+extern "C" int IBLIS_SkillRandom(int nRange);
 namespace
 {
 struct Behaviour
@@ -1270,7 +1277,7 @@ std::string& BehaviourReport()
     return s;
 }
 
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -1350,6 +1357,13 @@ void LoadNatives(ModState& tState)
         tEngine.AiIdle = &IBLIS_AiIdle;
         tEngine.AiSkill = &IBLIS_AiSkill;
         tEngine.AiRandom = &IBLIS_AiRandom;
+        tEngine.SkillMissile = &IBLIS_SkillMissile;
+        tEngine.SkillHit = &IBLIS_SkillHit;
+        tEngine.SkillDamage = &IBLIS_SkillDamage;
+        tEngine.SkillHeal = &IBLIS_SkillHeal;
+        tEngine.SkillMove = &IBLIS_SkillMove;
+        tEngine.SkillState = &IBLIS_SkillState;
+        tEngine.SkillRandom = &IBLIS_SkillRandom;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -2784,6 +2798,71 @@ extern "C" void* IBLIS_ModAiBehaviour(const char* szAi)
         AppendFile(State().sBase + "ModLog.txt", "  monai row \"" + std::string(szAi) + "\" names no monster.ai behaviour: its monsters stand\r\n");
     aFound[szAi] = pfn;
     return pfn;
+}
+
+// ---- Skills in native code (D7; the tree's Source/Include/IblisModSkill.h) ----
+struct IblisSkillCastState
+{
+    const char* szSkill;
+    int nSkillId, nSkillLevel;
+    int nCasterType;
+    unsigned int nCasterId;
+    int nX, nY;
+    int nTargetType;
+    unsigned int nTargetId;
+    int nTargetX, nTargetY;
+    int nLevelId, nDifficulty;
+    int nLife, nMaxLife, nMana, nMaxMana;
+    int nCharLevel, nStrength, nDexterity, nEnergy, nVitality;
+    unsigned int nSeed;
+    const char* szCasterClass;
+};
+
+// a skill.cast behaviour registered under the skill's name (case-blind), or null; the game asks once per skill
+extern "C" void* IBLIS_ModSkillBehaviour(const char* szSkill)
+{
+    if (!szSkill || !State().bActive)
+        return nullptr;
+    void* pfn = nullptr;
+    for (const auto& tBehaviour : Behaviours())
+    {
+        if (tBehaviour.second.sKind == "skill.cast" && _stricmp(tBehaviour.first.c_str(), szSkill) == 0)
+            pfn = tBehaviour.second.pfn;
+    }
+    if (pfn && State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  skill \"" + std::string(szSkill) + "\" runs its skill.cast behaviour\r\n");
+    return pfn;
+}
+
+extern "C" int IBLIS_ModSkillCast(void* pfnBehaviour, const IblisSkillCastState* pState)
+{
+    IblisSkillCast tCast = {};
+    tCast.nSize = sizeof(tCast);
+    tCast.szSkill = pState->szSkill ? pState->szSkill : "";
+    tCast.nSkillId = pState->nSkillId;
+    tCast.nSkillLevel = pState->nSkillLevel;
+    tCast.nCasterType = pState->nCasterType;
+    tCast.nCasterId = pState->nCasterId;
+    tCast.nX = pState->nX;
+    tCast.nY = pState->nY;
+    tCast.nTargetType = pState->nTargetType;
+    tCast.nTargetId = pState->nTargetId;
+    tCast.nTargetX = pState->nTargetX;
+    tCast.nTargetY = pState->nTargetY;
+    tCast.nLevelId = pState->nLevelId;
+    tCast.nDifficulty = pState->nDifficulty;
+    tCast.nLife = pState->nLife;
+    tCast.nMaxLife = pState->nMaxLife;
+    tCast.nMana = pState->nMana;
+    tCast.nMaxMana = pState->nMaxMana;
+    tCast.nCharLevel = pState->nCharLevel;
+    tCast.nStrength = pState->nStrength;
+    tCast.nDexterity = pState->nDexterity;
+    tCast.nEnergy = pState->nEnergy;
+    tCast.nVitality = pState->nVitality;
+    tCast.nSeed = pState->nSeed;
+    tCast.szCasterClass = pState->szCasterClass ? pState->szCasterClass : "";
+    return reinterpret_cast<IblisSkillCastFn>(pfnBehaviour)(&tCast);
 }
 
 extern "C" void IBLIS_ModMonsterThink(void* pfnBehaviour, const IblisAiState* pState)

@@ -321,6 +321,17 @@ through `IblisEngine`'s `Ai` functions: attack in a mode, walk or run to its tar
 for some frames, use a skills.txt skill by name; `AiRandom` draws from the monster's own seed. A behaviour that gives
 no command stands for 10 frames. The row's text is matched without case (the game keeps it in lower case).
 
+A mod's skills can run in its native code (engine/patches/0029-skill-cast.patch; framework step D7). A `skill.cast`
+behaviour registered under a skills.txt row's skill name (case-blind; a mod's own row or a stock one) runs on the server
+when a cast of that skill lands, in place of the row's `srvdofunc`; the row still gives the start function, the
+animation, the targeting, the mana and the client side. It is given an `IblisSkillCast` (the skill and its level, the
+caster's type, id, class code, position, life, mana and attributes, the target unit if there is one and the point) and
+acts through `IblisEngine`'s `Skill` functions: a missiles.txt missile from a point at a point (the caster's, with the
+skill and its level), the skill's own damage on a unit (a share of it), a fixed amount of an element, a heal of life or
+mana, the caster moved, a states.txt state on a unit for some frames with an itemstatcost stat while it lasts, a draw
+from the caster's seed. Damage reaches only units hostile to the caster. `tests/mods/test-native` runs every command
+from Teeth (`-profile nativetest -testuse 67`).
+
 A place's `"populate": "<a level.populate behaviour>"` plans its monsters: once per game, level and difficulty, the
 behaviour lists monstats Ids and the squares they stand on (from the level's corner, as a Diablo I grid's), up to
 1,024. Each room of the place is filled with the planned monsters standing in it when Diablo II would populate it,
@@ -417,6 +428,7 @@ The kinds of behaviour so far:
 | `place.enter` | On the server, when a player comes into a place whose `places` entry names it as `"onEnter"` | `IblisPlaceEvent`: the level, the level he came from (0 when he starts there), his unit id and name, the place's name |
 | `level.populate` | On the server, once per game, level and difficulty, when the place's first room is filled | `IblisPopulateRequest`: the level, the place's `param`, the game's seed and difficulty; it writes the monsters and their squares |
 | `monster.ai` | On the server, each time a monster whose monai row names it is ready for its next action | `IblisMonster`; it gives one command through `IblisEngine`'s `Ai` functions |
+| `skill.cast` | On the server, when a cast of the skills.txt row of the same name lands, in place of its `srvdofunc` | `IblisSkillCast`: the skill and its level, the caster (class, position, life, mana, attributes), the target unit or point; it acts through `IblisEngine`'s `Skill` functions |
 | `level.generate` | On the server and each client, when a Diablo I place whose `"d1"` names it as `"generate"` is first needed in a game | `IblisLevelRequest`: the level, the place's `param` and the game's seed; it writes the grid and the exits (see "Generated levels and exits") |
 
 `tests/mods/test-native` is the example: its library (the CMake target `test_native`) writes a line to ModLog.txt
