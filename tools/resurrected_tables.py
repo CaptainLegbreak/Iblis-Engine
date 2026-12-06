@@ -66,6 +66,54 @@ def column(header, name):
     return low.index(name.lower())
 
 
+def skill_tree_close(path):
+    """Where the skill tree art leaves its close button's square on each page: left, middle or right.
+
+    The art (a .dc6 of 16 frames: the frame, then each page's four tiles) has, in its bottom row, one square of a single
+    colour where 1.14d draws the close button; the stock classes' places are in the engine (gaSkillTabX), so a class
+    with its own art names its own (manifest "skillTreeClose"). None when the file isn't there."""
+    if not os.path.isfile(path):
+        return None
+    import struct
+    d = open(path, 'rb').read()
+    dirs, per = struct.unpack_from('<ii', d, 16)
+    ptrs = struct.unpack_from('<%dI' % (dirs * per), d, 24)
+
+    def frame(k):
+        flip, w, h = struct.unpack_from('<iii', d, ptrs[k])
+        size = struct.unpack_from('<i', d, ptrs[k] + 28)[0]
+        data, img = d[ptrs[k] + 32:ptrs[k] + 32 + size], [[None] * w for _ in range(h)]
+        x, y, i = 0, (0 if flip else h - 1), 0
+        while i < len(data) and 0 <= y < h:
+            b = data[i]
+            i += 1
+            if b == 0x80:
+                x, y = 0, y + (1 if flip else -1)
+            elif b & 0x80:
+                x += b & 0x7f
+            else:
+                for n in range(b):
+                    if x < w:
+                        img[y][x] = data[i + n]
+                    x += 1
+                i += b
+        return img
+
+    if len(ptrs) < 16:
+        return None
+    out = []
+    for page in range(1, 4):
+        tile = frame(4 * page + 2)   # the page's bottom-left tile: the panel's x 0-255, y 256 down
+        best = None
+        for name, x0 in (('left', 20), ('middle', 105), ('right', 176)):
+            cells = [tile[y][x] for y in range(130, 154) for x in range(x0, x0 + 24) if y < len(tile) and x < len(tile[y])]
+            top = max((cells.count(v) for v in set(cells)), default=0)
+            if best is None or top > best[0]:
+                best = (top, name)
+        out.append(best[1])
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--d2r', required=True)
@@ -234,6 +282,10 @@ def main():
                          **({'art': {'createScreen': 'data\\global\\ui\\FrontEnd\\warlock\\wk', 'skillIcons': 'Spells\\WaSkillicon',
                                      'skillTree': 'Spells\\skltree_w_back', 'token': 'WK'}} if a.token.upper() == 'WK' else {}))],
     }
+    close = skill_tree_close(os.path.join(a.out, 'data', 'global', 'ui', 'spells', 'skltree_w_back.dc6'))
+    if close and a.token.upper() == 'WK':
+        manifest['classes'][0]['skillTreeClose'] = close
+        report.append('skill tree    close button squares: ' + ', '.join(close))
     with open(os.path.join(a.out, 'manifest.json'), 'w') as f:
         json.dump(manifest, f, indent=2)
     print('\n'.join(report))

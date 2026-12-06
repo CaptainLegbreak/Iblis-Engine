@@ -338,6 +338,7 @@ D2R's skilldesc rows fill most numbers into their string's own codes (`Duration:
 for D2R's 36, and points every line of those types at a copy of D2R's string under `D2R.<key>`
 (`strings/zz-d2r-lines.json`), so stock skills keep 1.14d's text for the same keys. Hovering a Warlock skill halted
 the game before: 1.14d's formatter stopped on D2R's `%+d`. Param9 and above work since engine/patches/0022 (synergies read +35%, Eldritch Blast's
-Hex Duration +0.2 seconds per level). Still open: the Warlock's skill tree background (from the classic Warlock art) has empty frames where
-D2R puts no skill.
+Hex Duration +0.2 seconds per level). The Warlock's skill tree art leaves its close button's square in other columns
+than the Necromancer's, so the button sat on a skill (Demon page) and left an empty square: `resurrected_tables.py`
+finds each page's square in the art and writes `skillTreeClose` (engine/patches/0028).
 

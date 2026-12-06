@@ -100,6 +100,8 @@ struct ModClass
     std::map<std::string, std::string> aArt;   // "art": what -> file, for the art the class brings
     std::string aSkillTabs[3];                 // "skillTabs": the string keys naming skill pages 1 to 3
     std::string sSoundPrefix;                  // "soundPrefix": its sounds' names in place of its base's (warlock_hit_1 for necromancer_hit_1)
+    int aSkillTreeClose[3] = {0, 0, 0};       // "skillTreeClose": the close button's column on skill pages 1 to 3 (1.14d's x from the
+                                               // panel's right edge: -305, -220, -149), 0 for its base's
     int nBase = 0;   // the stock class (0 to 6) whose art, sounds and UI layout it uses where it has none of its own
     bool bFigure = false;
     bool bWholeSprite = false;   // "sprite": "whole": drawn from whole-body sprites (docs/MODDING.md, "Whole-sprite classes")   // "figure": stands on the create screen; without it the class is in its "Classes" list
@@ -942,6 +944,20 @@ void ReadManifest(Mod& tMod)
                     tClass.aSkillTabs[i] = pTabs->aItems[i].sValue;
                 }
             }
+            if (const Json* pClose = tItem.Get("skillTreeClose"))
+            {
+                // The square its skill tree art leaves for the close button, per page: 1.14d's stock classes each have
+                // theirs (gaSkillTabX), and a class with its own art may put them elsewhere.
+                if (pClose->eType != Json::Array || pClose->aItems.size() != 3)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"skillTreeClose\" that isn't three of left, middle, right (skill pages 1, 2, 3).");
+                for (size_t i = 0; i < 3; ++i)
+                {
+                    const std::string sColumn = pClose->aItems[i].eType == Json::String ? Lower(pClose->aItems[i].sValue) : std::string();
+                    tClass.aSkillTreeClose[i] = sColumn == "left" ? -305 : sColumn == "middle" ? -220 : sColumn == "right" ? -149 : 0;
+                    if (!tClass.aSkillTreeClose[i])
+                        Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"skillTreeClose\" entry that isn't left, middle or right.");
+                }
+            }
             tMod.aClasses.push_back(tClass);
         }
     }
@@ -1618,6 +1634,14 @@ extern "C" const char* IBLIS_ModClassSkillTab(int nClass, int nPage)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && nPage >= 1 && nPage <= 3 ? pClass->aSkillTabs[nPage - 1].c_str() : "";
+}
+
+// Where a class's skill tree has its close button on page nPage (1 to 3, as gnSkillPage counts them): 1.14d's x from
+// the panel's right edge (-305, -220 or -149), or 0 for its base class's place.
+extern "C" int IBLIS_ModClassSkillTreeClose(int nClass, int nPage)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && nPage >= 1 && nPage <= 3 ? pClass->aSkillTreeClose[nPage - 1] : 0;
 }
 
 extern "C" const char* IBLIS_ModClassDescription(int nClass)
