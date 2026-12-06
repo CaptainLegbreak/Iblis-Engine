@@ -311,7 +311,7 @@ Two things the sources show that the port has to keep:
   Warp and Hex Purge synergies) with the overlay, no faults.
 - **Not yet:** the client do 109 (D2R's nova, `eldritchblastnova`, drawn on the periodic run; 1.14d's client isn't told
   of that run); Hex Purge's explosions (its event setup for `hexpurgedebuff`); and synergies written with Param9 and
-  above, which 1.14d's skills.txt lacks (Hex Bane's debuff duration from Eldritch Blast, so it stays 150 frames).
+  above now work (engine/patches/0022): Hex Bane's debuff lasts 150 frames plus 5 per Eldritch Blast level.
 
 ## Skill descriptions (engine/patches/0020)
 
@@ -320,7 +320,7 @@ D2R's skilldesc rows fill most numbers into their string's own codes (`Duration:
 "seconds". `resurrected_tables.py` writes the Warlock's 36 lines (and a 74 that divides) as 136, the engine's number
 for D2R's 36, and points every line of those types at a copy of D2R's string under `D2R.<key>`
 (`strings/zz-d2r-lines.json`), so stock skills keep 1.14d's text for the same keys. Hovering a Warlock skill halted
-the game before: 1.14d's formatter stopped on D2R's `%+d`. Still open: synergy values from Param9 and above (0 in
-1.14d's skills.txt), and the Warlock's skill tree background (from the classic Warlock art) has empty frames where
+the game before: 1.14d's formatter stopped on D2R's `%+d`. Param9 and above work since engine/patches/0022 (synergies read +35%, Eldritch Blast's
+Hex Duration +0.2 seconds per level). Still open: the Warlock's skill tree background (from the classic Warlock art) has empty frames where
 D2R puts no skill.
 

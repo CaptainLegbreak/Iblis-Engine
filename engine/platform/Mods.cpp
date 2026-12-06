@@ -21,6 +21,7 @@
 #include <map>
 #include <mutex>
 #include <memory>
+#include <array>
 #include <string>
 #include <vector>
 
@@ -1992,6 +1993,35 @@ void AppendFile(const std::string& sPath, const std::string& sText)
 
 // One patch over the table so far. Field writes are recorded in aSet (row key | column -> mod and value) and a
 // different value over another mod's goes into sConflicts.
+// Columns a mod's patch may give a table that 1.14d's lacks, which the engine keeps beside it rather than in the
+// game's record: D2R's skills.txt Param9-Param20 (read by D2R's skillcalc rows, engine/patches/0022). They aren't
+// passed to the game's parser.
+static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn)
+{
+    if (sTable != "skills")
+        return false;
+    const std::string sName = Lower(sColumn);
+    if (sName.size() < 6 || sName.compare(0, 5, "param") != 0)
+        return false;
+    const int nParam = std::atoi(sName.c_str() + 5);
+    return nParam >= 9 && nParam <= 20 && sName == "param" + std::to_string(nParam);
+}
+
+// skills.txt's Param9-Param20 by skill row, from the merged table (IBLIS_ModMergeTable).
+static std::vector<std::array<int, 12>>& SkillExtraParams()
+{
+    static std::vector<std::array<int, 12>> aParams;
+    return aParams;
+}
+
+extern "C" int IBLIS_SkillExtraParam(int nSkillId, int nParam)
+{
+    const auto& aParams = SkillExtraParams();
+    if (nSkillId < 0 || static_cast<size_t>(nSkillId) >= aParams.size() || nParam < 9 || nParam > 20)
+        return 0;
+    return aParams[static_cast<size_t>(nSkillId)][static_cast<size_t>(nParam - 9)];
+}
+
 void ApplyPatch(const Mod& tMod, const char* szStage, const std::string& sTable, const std::string& sPatch,
                 std::vector<std::string>& aHeader, std::vector<std::vector<std::string>>& aRows,
                 std::map<std::string, FieldSet>& aSet, std::string& sConflicts)
@@ -2013,7 +2043,13 @@ void ApplyPatch(const Mod& tMod, const char* szStage, const std::string& sTable,
             aColumns.push_back(-2);
             continue;
         }
-        const int nColumn = FindColumn(aHeader, aPatchHeader[i]);
+        int nColumn = FindColumn(aHeader, aPatchHeader[i]);
+        if (nColumn < 0 && IsEngineColumn(sTable, aPatchHeader[i]))
+        {
+            // a column the engine keeps beside the table (kEngineColumns): added after the table's own
+            aHeader.push_back(aPatchHeader[i]);
+            nColumn = static_cast<int>(aHeader.size()) - 1;
+        }
         if (nColumn < 0)
             Fail(sWhere + ": the column \"" + aPatchHeader[i] + "\" isn't in " + sTable + ".txt.");
         aColumns.push_back(nColumn);
@@ -2706,6 +2742,26 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
     NumberAddedRows(sTable, aHeader, aRows);
     if (sApplied.empty())
         return nullptr;
+    // The engine's own columns (IsEngineColumn): kept by row, then left out of what the game parses.
+    const size_t nTableColumns = SplitTabs(aLines[0]).size();
+    if (aHeader.size() > nTableColumns)
+    {
+        if (sTable == "skills")
+        {
+            auto& aParams = SkillExtraParams();
+            aParams.assign(aRows.size(), std::array<int, 12>{});
+            for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
+            {
+                const int nParam = std::atoi(aHeader[nColumn].c_str() + 5);
+                for (size_t nRow = 0; nRow < aRows.size(); ++nRow)
+                    if (nColumn < aRows[nRow].size())
+                        aParams[nRow][static_cast<size_t>(nParam - 9)] = std::atoi(aRows[nRow][nColumn].c_str());
+            }
+        }
+        for (auto& aRow : aRows)
+            if (aRow.size() > nTableColumns)
+                aRow.resize(nTableColumns);
+    }
     std::string sText = aLines[0] + "\r\n";
     for (const auto& aRow : aRows)
     {

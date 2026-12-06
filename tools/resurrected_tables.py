@@ -135,6 +135,11 @@ def main():
                 cols.append((c, -1))
             elif c.lower() == 'eol':
                 cols.append((c, -2))
+        # columns 1.14d's table lacks that the engine keeps beside it (engine/platform/Mods.cpp): skills' Param9-Param20
+        if table == 'skills':
+            for n in range(9, 21):
+                if f'param{n}' in dlow:
+                    cols.append((f'Param{n}', dlow.index(f'param{n}')))
         base_rows = len(load(a.base, table)[1])
         def line(first, r, number=''):
             out = [first]

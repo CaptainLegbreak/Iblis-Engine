@@ -137,6 +137,10 @@ most often collide. Mods change them with **patch tables** rather than whole cop
     rows by their number in the table (1 is the first row after the header), as it stands when the patch applies.
   - **Then only the columns it changes**, by their names in the table. A blank cell leaves that field alone.
     `*clear` empties it.
+  - **Columns 1.14d's table lacks** stop the load with a message, except the engine's own: skills.txt's
+    `Param9`-`Param20` (D2R's), kept beside the table for D2R's skillcalc names (`par9`, `pa10`-`pa20`, and
+    `ln91`/`dm91`, `ln21`/`dm21`, `ln43`-`ln92`, `dm43`-`dm92` over them) when a mod's skillcalc.txt adds those
+    rows (engine/patches/0022).
   - **A key the table lacks adds a row** at the end, its other fields blank. A `*remove` column set to `1` removes
     the row. Rows the game refers to by number (items, monsters, levels, skills) shift when one before them is
     removed, so removing is for tables that refer to rows by name.
@@ -323,7 +327,7 @@ formatter also takes `%+d` (sign always shown) and `%i`, and writes any other co
 Skill descriptions: skilldesc lines 76 (a synergy: textA filled with the skill name textB and calcA), 78 (textA filled
 with the string textB) and 79 (as 76, calcA divided by calcB) are D2R's; 136 is D2R's 36 (calcA divided by calcB into
 textA, or into textB when that is given and the value isn't 1), since 1.14d's 36 is another line. 74 and 75 are the
-same in both.
+same in both. 79 and 136 write a value that isn't whole with one decimal ("+0.2 seconds per level"), as D2R does.
 
 ## Animation data
 
