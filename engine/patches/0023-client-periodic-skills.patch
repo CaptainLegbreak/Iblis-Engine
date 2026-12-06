@@ -1,0 +1,84 @@
+diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-05 20:28:24.247670716 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-05 20:34:21.852157597 -0800
+@@ -2624,6 +2624,8 @@
+ }
+ 
+ // 0x0044C790
++void __cdecl SKILLS_IblisClientPeriodicRuns();
++
+ void __cdecl GAME_UpdateGameState()
+ {
+     gdwTickCount_007A048C = GetTickCount();
+@@ -2638,6 +2640,7 @@
+     AutoMapUpdate();
+     if (++gnTickCounter_007A0498 % 13 == 0)
+         DUNGEON_UpdateAndFreeInactiveRooms(gpAct);
++    SKILLS_IblisClientPeriodicRuns();   // Iblis Engine: D2R's client-side periodic skill runs (D2Client/SKILLS/Skills.cpp)
+ }
+ 
+ // 0x0044C820
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-05 20:28:24.246036508 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-05 20:34:21.850329464 -0800
+@@ -2941,3 +2941,60 @@
+     (CLIENTSKILLSTARTFN)&GFXUTIL_SkillStartPlace, (CLIENTSKILLSTARTFN)&GFXUTIL_CltStartClearCollision, (CLIENTSKILLSTARTFN)&GFXUTIL_SetSkillTargetPos, (CLIENTSKILLSTARTFN)&GFXUTIL_CltStartPathToTarget, (CLIENTSKILLSTARTFN)&PLRSKILLS_SkillStartMarkTarget, (CLIENTSKILLSTARTFN)&SKILLS_ClearTargetFlags, (CLIENTSKILLSTARTFN)&SKILLS_SetTargetFlags, (CLIENTSKILLSTARTFN)&SKILLS_NeedTarget, (CLIENTSKILLSTARTFN)&MISSILE_SkillStartCltCalc, (CLIENTSKILLSTARTFN)&SKILLSMON_ClearUsedSkillFlags, (CLIENTSKILLSTARTFN)&sub_004E2320, (CLIENTSKILLSTARTFN)&GFXUTIL_CltDoMissileA, (CLIENTSKILLSTARTFN)&MISSILE_SkillStartSpawnRing, (CLIENTSKILLSTARTFN)&SKILLS_AuraStateOverlay, (CLIENTSKILLSTARTFN)&SKILLDESC_CltDoSoundMissile, (CLIENTSKILLSTARTFN)&SKILLDESC_CltDoDirectionMissile,
+     (CLIENTSKILLSTARTFN)&SKILLSMON_RequestMissile, (CLIENTSKILLSTARTFN)&SKILLSEMON_CltMissileFan, (CLIENTSKILLSTARTFN)&SKILLSMON_StoreTargetPos, (CLIENTSKILLSTARTFN)&SKILLSMON_StoreTargetInfo, (CLIENTSKILLSTARTFN)&SKILLSMON_StartTimedState, (CLIENTSKILLSTARTFN)&SKILLS_InitializeSkillTarget
+ }; // 0x00727A90
++
++// Iblis Engine: D2R's client do 109 (Eldritch Blast; D2R 0x1402B5A30, verified): on the skill's periodic run it does
++// what client do 25 does (D2R 0x140220140; 1.14d's MISSILE_StartMissileEffect, Nova's and War Cry's: the cltmissilea
++// ring), and on a cast nothing, as in D2R, where the unit's flag 0x20000000 marks that run.
++static int gnIblisClientPeriodicDepth;
++
++static int __fastcall SKILLS_CltDo109_EldritchBlast(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    if (!gnIblisClientPeriodicDepth)
++        return 1;
++    return gpfnClientSkillDoFuncs[25] ? gpfnClientSkillDoFuncs[25](pUnit, nSkillId, nSkillLevel) : 0;
++}
++
++static const int gbIblisCltDo109 = (SKILLS_RegisterCltDoFunction(109, &SKILLS_CltDo109_EldritchBlast), 1);
++
++// Iblis Engine: D2R's client runs a periodic skill's client do on its own, every perdelay frames while the unit has
++// the skill's aura state, as the server runs its server do (1.14d's client has no such run). Done here for the
++// player units the client knows, and only for client do functions D2R added (past 1.14d's 96), so no 1.14d skill
++// changes. Called once a client game frame (GAME_UpdateGameState).
++extern D2UnitStrc* gapClientUnitTable[6 * 0x80];
++
++void __cdecl SKILLS_IblisClientPeriodicRuns()
++{
++    static unsigned int nFrame;
++    ++nFrame;
++    if (!sgptDataTables || !sgptDataTables->pSkillsTxt)
++        return;
++
++    for (int nSkill = 0; nSkill < sgptDataTables->nSkillsTxtRecordCount; ++nSkill)
++    {
++        D2SkillsTxt* pSkillsTxtRecord = &sgptDataTables->pSkillsTxt[nSkill];
++        const int nDo = pSkillsTxtRecord->clientDo;
++        if (nDo <= 96 || nDo >= gnClientSkillDoFuncs || !gpfnClientSkillDoFuncs[nDo] || pSkillsTxtRecord->nAuraState <= 0
++            || !BITARRAY_CHECK(pSkillsTxtRecord->nFlags, 6))   // periodic (D2Game's SKILLSFLAGINDEX_PERIODIC)
++            continue;
++
++        for (int i = 0; i < 0x80; ++i)
++        {
++            for (D2UnitStrc* pUnit = gapClientUnitTable[UNIT_PLAYER * 0x80 + i]; pUnit; pUnit = pUnit->pListNext)
++            {
++                if (!STATES_CheckState(pUnit, pSkillsTxtRecord->nAuraState))
++                    continue;
++                D2SkillStrc* pSkill = SKILLS_GetSkillById(pUnit, nSkill, -1);
++                const int nLevel = pSkill ? SKILLS_GetSkillLevel(pUnit, pSkill, 1) : 1;
++                int nDelay = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwPerDelay, nSkill, nLevel);
++                if (nDelay < 1)
++                    nDelay = 25;
++                if (nFrame % static_cast<unsigned int>(nDelay))
++                    continue;
++                ++gnIblisClientPeriodicDepth;
++                gpfnClientSkillDoFuncs[nDo](pUnit, nSkill, nLevel);
++                --gnIblisClientPeriodicDepth;
++            }
++        }
++    }
++}
++
