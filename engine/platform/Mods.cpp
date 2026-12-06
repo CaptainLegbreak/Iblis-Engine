@@ -24,6 +24,7 @@
 #include <array>
 #include <string>
 #include <vector>
+#include <tuple>
 
 extern "C" const char* IBLIS_CommandLine();   // Settings.cpp
 
@@ -120,6 +121,7 @@ struct ModPlace
         int nX = -1, nY = -1;      // "at": its square, for a place drawn from a map (a generator places its own)
     };
     std::vector<Exit> aExits;                    // "exits": the ways to other places, each a linked pair
+    std::string sPopulate;                       // "populate": its level.populate behaviour
 };
 
 struct Mod
@@ -844,6 +846,12 @@ void ReadManifest(Mod& tMod)
                     }
                 }
             }
+            if (const Json* pPopulate = tItem.Get("populate"))
+            {
+                if (pPopulate->eType != Json::String || pPopulate->sValue.empty())
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"populate\" that isn't a behaviour's name.");
+                tPlace.sPopulate = pPopulate->sValue;
+            }
             if (const Json* pExits = tItem.Get("exits"))
             {
                 const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has \"exits\" that aren't a list of { \"to\": a place or null (closed), \"at\": [x, y], its square (for a place drawn from a map) }, at most 16."); };
@@ -1213,6 +1221,14 @@ std::vector<std::string> ModFiles(Mod& tMod)
 // (engine/include/IblisModApi.h), and its behaviours kept by name.
 }
 #include "../include/IblisModApi.h"
+// the game's side of monster AI and population (D2Game; the tree's Source/Include/IblisModAi.h)
+extern "C" int IBLIS_AiAttack(int nMode);
+extern "C" int IBLIS_AiApproach(int bRun);
+extern "C" int IBLIS_AiWalkTo(int nX, int nY, int bRun);
+extern "C" int IBLIS_AiFlee(int nDistance);
+extern "C" int IBLIS_AiIdle(int nFrames);
+extern "C" int IBLIS_AiSkill(const char* szSkill, int bAtTarget, int nX, int nY);
+extern "C" int IBLIS_AiRandom(int nRange);
 namespace
 {
 struct Behaviour
@@ -1237,7 +1253,7 @@ std::string& BehaviourReport()
     return s;
 }
 
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -1310,6 +1326,13 @@ void LoadNatives(ModState& tState)
         tEngine.Register = &NativeRegister;
         tEngine.LevelIdByName = &NativeLevelIdByName;
         tEngine.ReadFile = &NativeReadFile;
+        tEngine.AiAttack = &IBLIS_AiAttack;
+        tEngine.AiApproach = &IBLIS_AiApproach;
+        tEngine.AiWalkTo = &IBLIS_AiWalkTo;
+        tEngine.AiFlee = &IBLIS_AiFlee;
+        tEngine.AiIdle = &IBLIS_AiIdle;
+        tEngine.AiSkill = &IBLIS_AiSkill;
+        tEngine.AiRandom = &IBLIS_AiRandom;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -1332,6 +1355,8 @@ void LoadNatives(ModState& tState)
                 Need(tPlace.sOnEnter, "place.enter", "when a player comes in");
             if (!tPlace.sD1Generate.empty())
                 Need(tPlace.sD1Generate, "level.generate", "to make its level");
+            if (!tPlace.sPopulate.empty())
+                Need(tPlace.sPopulate, "level.populate", "to plan its monsters");
         }
     }
     if (HasFlag("modreport") && !Behaviours().empty())
@@ -2675,6 +2700,137 @@ const void* NativeReadFile(const char* szPath, unsigned int* pnSize)
 }
 
 extern "C" void IBLIS_ModLogLine(const char* szLine);
+// ---- Monster AI and population (D7; the tree's Source/Include/IblisModAi.h) ----
+struct IblisAiState
+{
+    unsigned int nUnitId;
+    const char* szClass;
+    int nLevelId, nDifficulty, nX, nY, nMode, nHitPoints, nMaxHitPoints;
+    unsigned int nTargetId;
+    int nTargetX, nTargetY, nTargetDistance, bInMeleeRange, bGettingHit;
+    int aParams[8];
+    int* pMemory;
+};
+struct IblisSpawnPlan
+{
+    int nSpawns;
+    const char* const* aszMonster;
+    const int* aSquares;
+};
+
+extern "C" void* IBLIS_ModAiBehaviour(const char* szAi)
+{
+    if (!szAi || !State().bActive)
+        return nullptr;
+    static std::mutex tLock;
+    static std::map<std::string, void*> aFound;   // by the monai row's text
+    std::lock_guard<std::mutex> tGuard(tLock);
+    const auto it = aFound.find(szAi);
+    if (it != aFound.end())
+        return it->second;
+    void* pfn = nullptr;
+    for (const auto& tBehaviour : Behaviours())   // the game's linker keeps the row's text in lower case
+    {
+        if (tBehaviour.second.sKind == "monster.ai" && _stricmp(tBehaviour.first.c_str(), szAi) == 0)
+            pfn = tBehaviour.second.pfn;
+    }
+    if (!pfn && State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  monai row \"" + std::string(szAi) + "\" names no monster.ai behaviour: its monsters stand\r\n");
+    aFound[szAi] = pfn;
+    return pfn;
+}
+
+extern "C" void IBLIS_ModMonsterThink(void* pfnBehaviour, const IblisAiState* pState)
+{
+    IblisMonster tMonster = {};
+    tMonster.nSize = sizeof(tMonster);
+    tMonster.nUnitId = pState->nUnitId;
+    tMonster.szClass = pState->szClass ? pState->szClass : "";
+    tMonster.nLevelId = pState->nLevelId;
+    tMonster.nDifficulty = pState->nDifficulty;
+    tMonster.nX = pState->nX;
+    tMonster.nY = pState->nY;
+    tMonster.nMode = pState->nMode;
+    tMonster.nHitPoints = pState->nHitPoints;
+    tMonster.nMaxHitPoints = pState->nMaxHitPoints;
+    tMonster.nTargetId = pState->nTargetId;
+    tMonster.nTargetX = pState->nTargetX;
+    tMonster.nTargetY = pState->nTargetY;
+    tMonster.nTargetDistance = pState->nTargetDistance;
+    tMonster.bInMeleeRange = pState->bInMeleeRange;
+    tMonster.bGettingHit = pState->bGettingHit;
+    std::memcpy(tMonster.aParams, pState->aParams, sizeof(tMonster.aParams));
+    tMonster.pMemory = pState->pMemory;
+    reinterpret_cast<IblisMonsterAiFn>(pfnBehaviour)(&tMonster);
+}
+
+extern "C" const IblisSpawnPlan* IBLIS_ModPopulate(int nLevelId, unsigned int nGameSeed, int nDifficulty)
+{
+    if (nLevelId <= 136 || !State().bActive)
+        return nullptr;
+    struct Plan
+    {
+        IblisSpawnPlan tPlan = {};
+        std::vector<std::string> aNames;
+        std::vector<const char*> aszNames;
+        std::vector<int> aSquares;
+    };
+    static std::mutex tLock;
+    static std::map<std::tuple<int, unsigned int, int>, Plan*> aPlans;   // kept for the game
+    std::lock_guard<std::mutex> tGuard(tLock);
+    const auto tKey = std::make_tuple(nLevelId, nGameSeed, nDifficulty);
+    const auto it = aPlans.find(tKey);
+    if (it != aPlans.end())
+        return it->second ? &it->second->tPlan : nullptr;
+    Plan* pPlan = nullptr;
+    for (const auto& pMod : State().aMods)
+    {
+        for (const ModPlace& tPlace : pMod->aPlaces)
+        {
+            if (tPlace.sPopulate.empty() || LevelIdByName(tPlace.sLevel) != nLevelId)
+                continue;
+            const auto itBehaviour = Behaviours().find(tPlace.sPopulate);
+            std::vector<IblisSpawn> aSpawns(IBLIS_POPULATE_MAX);
+            IblisPopulateRequest tRequest = {};
+            tRequest.nSize = sizeof(tRequest);
+            tRequest.nLevelId = nLevelId;
+            tRequest.szLevelName = tPlace.sLevel.c_str();
+            tRequest.szParam = tPlace.sD1Param.c_str();
+            tRequest.nGameSeed = nGameSeed;
+            tRequest.nDifficulty = nDifficulty;
+            tRequest.pSpawns = aSpawns.data();
+            const std::string sWas = Initialising();
+            Initialising() = itBehaviour->second.sMod;
+            const int bMade = reinterpret_cast<IblisLevelPopulateFn>(itBehaviour->second.pfn)(&tRequest);
+            Initialising() = sWas;
+            if (!bMade || tRequest.nSpawns < 0 || tRequest.nSpawns > IBLIS_POPULATE_MAX || tRequest.pSpawns != aSpawns.data())
+                Fail("The mod \"" + pMod->sId + "\": the place \"" + tPlace.sLevel + "\"'s level.populate behaviour " + tPlace.sPopulate
+                    + " didn't plan its monsters (at most " + std::to_string(IBLIS_POPULATE_MAX) + ", in the engine's buffer).");
+            pPlan = new Plan();
+            pPlan->aNames.reserve(tRequest.nSpawns);
+            for (int i = 0; i < tRequest.nSpawns; ++i)
+            {
+                pPlan->aNames.emplace_back(aSpawns[i].szMonster ? aSpawns[i].szMonster : "");
+                pPlan->aSquares.push_back(aSpawns[i].nX);
+                pPlan->aSquares.push_back(aSpawns[i].nY);
+            }
+            for (const std::string& sName : pPlan->aNames)
+                pPlan->aszNames.push_back(sName.c_str());
+            pPlan->tPlan.nSpawns = tRequest.nSpawns;
+            pPlan->tPlan.aszMonster = pPlan->aszNames.data();
+            pPlan->tPlan.aSquares = pPlan->aSquares.data();
+            if (State().bLog)
+                AppendFile(State().sBase + "ModLog.txt", "  level " + std::to_string(nLevelId) + ": " + std::to_string(tRequest.nSpawns) + " monsters planned by "
+                    + tPlace.sPopulate + " for seed " + std::to_string(nGameSeed) + ", difficulty " + std::to_string(nDifficulty) + "\r\n");
+            break;
+        }
+        if (pPlan)
+            break;
+    }
+    aPlans[tKey] = pPlan;
+    return pPlan ? &pPlan->tPlan : nullptr;
+}
+
 // A player has come into level nLevelId: the place.enter behaviour its place names, if any (server side).
 extern "C" void IBLIS_ModPlaceEnter(int nLevelId, int nPreviousLevelId, unsigned int nPlayerId, const char* szPlayerName)
 {
