@@ -237,7 +237,7 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Death Mark | **ported** (0010) | server do 155 (verified) |
 | Eldritch Blast | **ported** (0018, 0023) | server do 165 (verified); client do 109 (verified) |
 | Ring of Fire | **ported** (0006) | server do 154 (verified); client do 99 (verified); ringoffire: missile damage 17 (verified) |
-| Blood Oath | waits on a function | server start 66 (not started) |
+| Blood Oath | **ported** (0050; not checked in a game) | event 35 (verified), called from 1.14d's damage pipeline; server start 66 (registers it; not needed here) |
 | Engorge | **ported** (0032) | server do 161 (verified); client do 102 (parked, ported from its source) |
 | Blood Boil | **ported** (0031) | server do 160 (verified); client do 105 (submitted) |
 | Consume | **ported** (0036) | server start 69 (verified); server do 159 (parked, ported from its source) |
@@ -506,6 +506,16 @@ D2R's server do 158 (`0x140520CF0`, parked; from its source) with D2R's monpet.t
   bonuses, D2R's removal of the monster from its spawn region, the client do 106 (the held cast animation).
 - **Checked** with `-testlevel 2 -testdummy 19 -testskills 15 -testuse 382` (a Fallen) and a temporary log, the
   dummy's life lowered and the roll forced: bindhp 99, chance 82, bound, no faults.
+
+## Blood Oath (engine/patches/0050)
+
+D2R's event 35 (`0x14051F4D0`, verified), which D2R fires on its absorbresisteddamage event once Blood Oath's start
+(server start 66, `0x14042FA90`) has registered it. 1.14d has neither, so `SUNITDMG_ExecuteEvents` calls it
+(`IBLIS_BloodOath`) on every hit a player takes, just before the life is drained: a player with Blood Oath (the
+skill whose srvstfunc is 66) moves calc1 percent of the hit (at most 100) to its pets of the skill's pet type
+(demon), at most calc2 (3) of them, shared evenly; each takes its share as a hit from the attacker. Stock rows have
+no srvstfunc 66, so nothing changes without the mod. Not checked in a game yet: the test switches have no way to
+have the player struck with demons out; the replay cases are unchanged.
 
 ## Skill descriptions (engine/patches/0020)
 
