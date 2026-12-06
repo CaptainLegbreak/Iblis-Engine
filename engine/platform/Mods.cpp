@@ -1256,6 +1256,7 @@ extern "C" int IBLIS_SkillRandom(int nRange);
 extern "C" int IBLIS_MissileTurn(int nX, int nY);
 extern "C" int IBLIS_MissileEnd(void);
 extern "C" int IBLIS_MissileSpawn(const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);
+extern "C" int IBLIS_MissileFindUnit(int nRadius, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
     const char* szAfterState, int nAfterFrames, int nEndLifeCost);
 namespace
@@ -1373,6 +1374,7 @@ void LoadNatives(ModState& tState)
         tEngine.MissileTurn = &IBLIS_MissileTurn;
         tEngine.MissileEnd = &IBLIS_MissileEnd;
         tEngine.MissileSpawn = &IBLIS_MissileSpawn;
+        tEngine.MissileFindUnit = &IBLIS_MissileFindUnit;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -2881,6 +2883,7 @@ struct IblisMissileSide
     int (*pfnTurn)(void* pUnit, int nX, int nY);
     int (*pfnEnd)(void* pUnit);
     int (*pfnSpawn)(void* pUnit, const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);
+    int (*pfnFindUnit)(void* pUnit, int nRadius, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);
 };
 struct IblisMissileState
 {
@@ -2900,6 +2903,7 @@ struct MissileMemory
     int nClassId = -1, nLastAge = -1, nStartX = 0, nStartY = 0, nAimX = 0, nAimY = 0;
     unsigned int nSeed = 0, nSeen = 0;
     int aMemory[8] = {};
+    int bEnded = 0;   // its behaviour ended it: a side may keep the unit a few frames more, unrun
 };
 std::map<std::pair<int, void*>, MissileMemory>& MissileMemories()
 {
@@ -2958,6 +2962,8 @@ extern "C" int IBLIS_ModMissileMove(void* pfnBehaviour, const IblisMissileState*
     }
     tMemory.nLastAge = pState->nAge;
     tMemory.nSeen = nCalls;
+    if (tMemory.bEnded)
+        return 1;
     IblisMissile tMissile = {};
     tMissile.nSize = sizeof(tMissile);
     tMissile.bServer = pState->bServer;
@@ -2984,6 +2990,7 @@ extern "C" int IBLIS_ModMissileMove(void* pfnBehaviour, const IblisMissileState*
     gbMissileEnded = 0;
     reinterpret_cast<IblisMissileMoveFn>(pfnBehaviour)(&tMissile);
     const int bEnded = gbMissileEnded;
+    tMemory.bEnded = bEnded;
     gpMissileSide = pOuterSide;
     gbMissileEnded = bOuterEnded;
     // missiles that ended long ago: dropped once there are many
@@ -3009,6 +3016,24 @@ extern "C" int IBLIS_MissileEnd(void)
 extern "C" int IBLIS_MissileSpawn(const char* szMissile, int nX, int nY, int nTargetX, int nTargetY)
 {
     return gpMissileSide ? gpMissileSide->pfnSpawn(gpMissileSide->pUnit, szMissile, nX, nY, nTargetX, nTargetY) : 0;
+}
+
+// the nearest living player or monster within nRadius sub-tiles of the missile (either axis), on its side; 1 if one is,
+// with its type, id and position
+extern "C" int IBLIS_MissileFindUnit(int nRadius, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY)
+{
+    int nType = -1, nX = 0, nY = 0;
+    unsigned int nId = 0;
+    const int bFound = gpMissileSide && gpMissileSide->pfnFindUnit ? gpMissileSide->pfnFindUnit(gpMissileSide->pUnit, nRadius, &nType, &nId, &nX, &nY) : 0;
+    if (pnX)
+        *pnX = bFound ? nX : 0;
+    if (pnY)
+        *pnY = bFound ? nY : 0;
+    if (pnUnitType)
+        *pnUnitType = bFound ? nType : -1;
+    if (pnUnitId)
+        *pnUnitId = bFound ? nId : 0;
+    return bFound;
 }
 
 extern "C" void IBLIS_ModMonsterThink(void* pfnBehaviour, const IblisAiState* pState)
