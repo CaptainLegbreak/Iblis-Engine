@@ -298,7 +298,8 @@ grid (all plain floor; the squares give the collision). A behaviour reads the pr
 A generated place's behaviour says where each stands; a place drawn from a map gives it, `{ "to": ..., "at": [x, y] }`
 in squares. Each is a linked pair of permanent portals, one on the exit's square and its partner on the square of the
 target's exit leading back, opened the first time a player is in either place and kept for the game. An exit to a
-place with no exit back stays closed (the log says so). For now the pair is drawn as red portals; Diablo I's stairs
+place with no exit back stays closed (the log says so), and so does `{ "to": null }`, an exit the place has but
+that leads nowhere yet (its index still counts: a generator numbers its exits by the list). For now the pair is drawn as red portals; Diablo I's stairs
 themselves are in the pillars.
 
 `tests/mods/test-generate` (it needs the Darkening's converted files) makes two places from the Anvil of Fury's grid,

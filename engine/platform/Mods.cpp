@@ -846,17 +846,17 @@ void ReadManifest(Mod& tMod)
             }
             if (const Json* pExits = tItem.Get("exits"))
             {
-                const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has \"exits\" that aren't a list of { \"to\": a place, \"at\": [x, y], its square (for a place drawn from a map) }, at most 16."); };
+                const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has \"exits\" that aren't a list of { \"to\": a place or null (closed), \"at\": [x, y], its square (for a place drawn from a map) }, at most 16."); };
                 if (pExits->eType != Json::Array || pExits->aItems.size() > 16 || (tPlace.sD1Map.empty() && tPlace.sD1Generate.empty()))
                     Bad();
                 for (const Json& tExitItem : pExits->aItems)
                 {
                     const Json* pTo = tExitItem.eType == Json::Object ? tExitItem.Get("to") : nullptr;
                     const Json* pAt = tExitItem.eType == Json::Object ? tExitItem.Get("at") : nullptr;
-                    if (!pTo || pTo->eType != Json::String || pTo->sValue.empty())
+                    if (!pTo || (pTo->eType != Json::Null && (pTo->eType != Json::String || pTo->sValue.empty())))
                         Bad();
                     ModPlace::Exit tExit;
-                    tExit.sTo = pTo->sValue;
+                    tExit.sTo = pTo->eType == Json::String ? pTo->sValue : std::string();   // null: a closed exit
                     if (pAt)
                     {
                         if (pAt->eType != Json::Array || pAt->aItems.size() != 2 || pAt->aItems[0].eType != Json::Number || pAt->aItems[1].eType != Json::Number)
@@ -2620,8 +2620,8 @@ extern "C" int IBLIS_ModD1ExitTarget(int nLevelId, int nExit)
         {
             if (LevelIdByName(tPlace.sLevel) != nLevelId)
                 continue;
-            if (nExit >= static_cast<int>(tPlace.aExits.size()))
-                return 0;
+            if (nExit >= static_cast<int>(tPlace.aExits.size()) || tPlace.aExits[nExit].sTo.empty())
+                return 0;   // closed
             const int nTarget = LevelIdByName(tPlace.aExits[nExit].sTo);
             if (nTarget <= 0)
                 Fail("The mod \"" + pMod->sId + "\": the place \"" + tPlace.sLevel + "\" has an exit to \"" + tPlace.aExits[nExit].sTo + "\", which is not a levels.txt Name.");
