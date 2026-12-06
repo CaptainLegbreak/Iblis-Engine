@@ -49,11 +49,18 @@ TABLES = {
 }
 
 # Of these tables, only the new rows a rule takes: D2R's Sunder charms (patch 2.6), the six grand charms that break an
-# immunity, and the properties they name. Their other new rows need code not ported yet (properties' function 25)
-# or items the mod doesn't have (the crafted charms' cs2).
+# immunity, the Warlock's uniques, and the properties they name. The other new rows need code not ported yet
+# (properties' function 25), items the mod doesn't have (the crafted charms' cs2, the cjw charms) or are D2R's
+# placeholders (Warlock Class Pack, no item).
+NEW_PROPERTIES = ('pierce-immunity-cold', 'pierce-immunity-fire', 'pierce-immunity-light', 'pierce-immunity-poison',
+                  'pierce-immunity-damage', 'pierce-immunity-magic', 'war', 'pierce-mag', 'pierce-dmg', 'extra-mag',
+                  'dmg-mag/lvl')
+WARLOCK_UNIQUES = ("ars al'diablolos", "ars tor'baalos", "ars dul'mephistos", 'measured wrath', 'dreadfang',
+                   'wraithstep', 'bloodpact shard', 'sling', 'opalvein', 'entropy locket', "gheed's wager",
+                   'unique warlock helm')
 NEW_ROWS = {
-    'properties': lambda name, row: name.lower().startswith('pierce-immunity-'),
-    'uniqueitems': lambda name, row: any(c.lower().startswith('pierce-immunity-') for c in row) and not name.lower().startswith(('precrafted', 'crafted')),
+    'properties': lambda name, row: name.lower() in NEW_PROPERTIES,
+    'uniqueitems': lambda name, row: name.lower() in WARLOCK_UNIQUES or (any(c.lower().startswith('pierce-immunity-') for c in row) and not name.lower().startswith(('precrafted', 'crafted'))),
 }
 RENAME_IN_PLACE = {'itemstatcost'}
 
@@ -155,6 +162,23 @@ def main():
                 inplace[i] = dr[i]
                 if table not in RENAME_IN_PLACE and bkeys[i]:
                     renamed[dkeys[i].lower()] = bkeys[i]
+        if table == 'itemstatcost':
+            # a stat both have that 1.14d left without a description and D2R describes (passive_mag_mastery,
+            # passive_mag_pierce, which the Warlock's items give): D2R's description columns on 1.14d's row, every other
+            # column (save bits and the rest) kept as 1.14d has it
+            dlow_ = [c.lower() for c in dh]
+            desc = [c for c in bh if c.lower().startswith('desc')]
+            byname = {cell(r, dk).lower(): r for r in dr}
+            for i, br_ in enumerate(br):
+                d = byname.get(cell(br_, bk).lower())
+                fi, dfi = column(bh, 'descfunc'), column(dh, 'descfunc')
+                if i in inplace or not d or not cell(br_, bk).lower().startswith('passive_') or cell(br_, fi).strip() or not cell(d, dfi).strip():
+                    continue
+                row = list(d) + [''] * (len(dh) - len(d))
+                for j, c in enumerate(bh):
+                    if c and c.lower() in dlow_ and not c.lower().startswith('desc'):
+                        row[dlow_.index(c.lower())] = cell(br_, j)
+                inplace[i] = row
         skip = {cell(r, dk).lower() for r in inplace.values()}
         added, seen = [], set()
         for r in dr:
@@ -233,6 +257,22 @@ def main():
                         value = re.sub(r'(?<![\w.])clc(\d+)', inline, value)
                 out.append(value)
             return '\t'.join(out)
+        if table == 'uniqueitems':
+            # a property neither 1.14d's properties.txt nor the new rows have (D2R's own Wraithstep and Opalvein name
+            # two, skilltab-war and magdam-rand, that D2R's properties.txt lacks too) is left out with its numbers
+            known = {r[0].lower() for r in load(a.base, 'properties')[1] if r} | set(NEW_PROPERTIES)
+            fixed = []
+            for r in added:
+                r = list(r)
+                for n in range(1, 13):
+                    pi = dlow.index('prop%d' % n) if 'prop%d' % n in dlow else None
+                    if pi is not None and pi < len(r) and r[pi].strip() and r[pi].strip().lower() not in known:
+                        for c in ('prop', 'par', 'min', 'max'):
+                            ci = dlow.index('%s%d' % (c, n))
+                            if ci < len(r):
+                                r[ci] = ''
+                fixed.append(r)
+            added = fixed
         if added:
             rows = []
             for r in added:
@@ -351,6 +391,14 @@ def main():
                         d2r_text[e['Key']] = e.get('enUS', '')
         # the copies the new skills' description lines name (above), in D2R's wording
         private = {PRIVATE_PREFIX + k: d2r_text[k] for k in sorted(private_strings) if k in d2r_text}
+        # a new class's "+# to [Class] Skills" (charstats StrAllSkills): 1.14d writes the number itself and wants the
+        # text after it ("to Amazon Skill Levels"), so D2R's leading "+%d " is left out; this file sorts last and wins
+        cd = plans['charstats'][1]
+        ci = column(cd, 'StrAllSkills')
+        for r in plans['charstats'][4]:
+            k = r[ci] if ci < len(r) else ''
+            if k in d2r_text:
+                private[k] = re.sub(r'^\s*%\+?d\s*|^\s*\+%d\s*', '', d2r_text[k])
         with open(os.path.join(a.out, 'strings', 'zz-d2r-lines.json'), 'w', encoding='utf-8') as f:
             json.dump(private, f, indent=1, ensure_ascii=False)
         report.append('strings       %d of D2R\'s strings copied for the new description lines' % len(private))

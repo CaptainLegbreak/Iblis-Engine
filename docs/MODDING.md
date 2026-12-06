@@ -511,6 +511,9 @@ For trying a mod's skills without playing to them; each is off unless given on t
 - `-teststat S,V,...` sets each player's base stat S to V (itemstatcost.txt row numbers), for trying an item's stat
   without the item: `-teststat 189,300` is a Flame Rift's Sunder value.
 - `-testdummystat S,V,...` sets the dummy's base stat S to V: `-testdummystat 39,110` makes it immune to fire.
+- `-testunique U,...` drops, once, a unique of uniqueitems.txt row U's base item at each player's feet, identified, at
+  item level 99. The game picks among that base item's uniques, so a base with one unique gives that one: in the
+  Resurrected mod `-testunique 408,409,410,411` gives the four Warlock grimoires.
 
 `GAME_ARGS="-w -profile wcast -testlevel 38 -testdummy 2 -testskills 5 -testcast 373,373,375"` puts a Warlock in
 Tristram with all his skills, something to cast them at, and has him summon two Goatmen and cast Death Mark.
