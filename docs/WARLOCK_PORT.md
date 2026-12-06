@@ -114,7 +114,7 @@ function there, so its behaviour has to come from D2R's own (3.4) code or be wri
 | Function | Used by | 93847 address | Resurrected |
 |---|---|---|---|
 | server start 66 | Blood Oath | `0x14042fa90` | not started |
-| server start 67 | Goatman Frenzy | `0x140569c30` | submitted |
+| server start 67 | Goatman Frenzy | `0x140569c30` | verified |
 | server start 68 | Cleave, Mirrored Blades, Goatman Cleave | `0x140569b20` | not started |
 | server start 69 | Consume | `0x140524740` | verified |
 | server start 70 | Health Link | `0x140524820` | verified |
@@ -145,7 +145,7 @@ function there, so its behaviour has to come from D2R's own (3.4) code or be wri
 | client do 102 | Engorge | `0x1402b5ab0` | parked |
 | client do 103 | Cleave, Goatman Cleave | `0x1402b5030` | verified |
 | client do 104 | Echoing Strike, Blade Warp, Mirrored Blades | `0x1402b5f40` | verified |
-| client do 105 | Blood Boil | `0x1402b4f40` | parked |
+| client do 105 | Blood Boil | `0x1402b4f40` | submitted |
 | client do 106 | Bind Demon | `0x1402131c0` | parked |
 | client do 108 | Charged Bolt Disk | `0x1402b7420` | not started |
 | client do 109 | Eldritch Blast | `0x1402b5a30` | verified |
@@ -183,6 +183,13 @@ died, leaving the pale bodies; Summon Tainted a goatman): 1.14d's monstats.txt n
 past it reach the row before. Since engine/patches/0026 the rows a mod adds are reached at their own number, and
 the goatmen stand by him in D2R's demon red (monstats2's `Utrans` 5).
 
+Blood Boil (engine/patches/0031) follows D2R's server do 160 and its pet callback: each demon gives up calc1, calc2
+or calc3 percent of its life (one, two or three demons; a demon the cost would kill is left out) and bursts, the
+skill's fire and physical damage (with its synergies) striking everything within the aura range of it, once per cast
+however many bursts reach a unit (D2R's next-hit delay). The client puts `bloodboilexplode` at each demon it bursts.
+Checked in game: the bursts at each goatman and the dummy's life dropping once per cast. The client's demons come
+from the party roster, which x64 never filled until Iblis-64's 0056 (the unit lists).
+
 ## Porting order
 
 Each Warlock skill with every new function it reaches: its own server and client functions and, through its
@@ -197,7 +204,7 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Ring of Fire | **ported** (0006) | server do 154 (verified); client do 99 (verified); ringoffire: missile damage 17 (verified) |
 | Blood Oath | waits on a function | server start 66 (not started) |
 | Engorge | waits on a function | server do 161 (verified); client do 102 (parked) |
-| Blood Boil | waits on a function | server do 160 (verified); client do 105 (parked) |
+| Blood Boil | **ported** (0031) | server do 160 (verified); client do 105 (submitted) |
 | Consume | waits on a function | server start 69 (verified); server do 159 (parked) |
 | Bind Demon | waits on a function | server do 158 (parked); client do 106 (parked); binddemonchannelmaker: missile server do 43 (parked); binddemonchannel: missile client do 74 (verified) |
 | Echoing Strike | waits on a function | server do 166 (parked); client do 104 (verified); echoingstrike: missile server do 44 (parked); echoingstrike: missile damage 16 (loader); echoingstrike: missile client do 75 (verified) |

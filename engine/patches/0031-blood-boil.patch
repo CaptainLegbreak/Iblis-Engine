@@ -1,0 +1,171 @@
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-06 02:41:41.186592711 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-06 02:41:28.437665887 -0800
+@@ -2998,3 +2998,61 @@
+     }
+ }
+ 
++
++// Iblis Engine: D2R's client do 105 (Blood Boil; D2R 0x1402B4F40, submitted in Iblis-Resurrected, and its pet callback
++// 0x1402B49F0): each of the caster's pets of the skill's pet type (any, without one) that the server bursts gets the
++// skill's cltmissilea at its feet, aimed a subtile off at random. The server skips a pet the cost would kill; here the
++// roster's life percent stands in for that, as the client knows no more of a pet's life. docs/WARLOCK_PORT.md.
++#include "D2ClientGame.h"
++extern D2RosterPetStrc* gpRosterPets;
++
++static int __fastcall SKILLS_CltDo105_BloodBoil(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pUnit || !pSkillsTxtRecord)
++        return 0;
++
++    const int nMissile = pSkillsTxtRecord->wCltMissileA;
++    if (nMissile < 0 || nMissile >= sgptDataTables->nMissilesTxtRecordCount)
++        return 1;
++
++    const int nPetType = pSkillsTxtRecord->nPetType > 0 && pSkillsTxtRecord->nPetType < sgptDataTables->nPetTypeTxtRecordCount ? pSkillsTxtRecord->nPetType : 0;
++    int nPets = 0;
++    for (D2RosterPetStrc* pPet = gpRosterPets; pPet; pPet = pPet->pNext)
++        if (pPet->dwOwnerId == (int)pUnit->dwUnitId && !pPet->bDead && (!nPetType || pPet->nType == nPetType))
++            ++nPets;
++    const int nMode = nPets == 2 ? 1 : nPets == 3 ? 2 : 0;
++
++    for (D2RosterPetStrc* pPet = gpRosterPets; pPet; pPet = pPet->pNext)
++    {
++        if (pPet->dwOwnerId != (int)pUnit->dwUnitId || pPet->bDead || (nPetType && pPet->nType != nPetType))
++            continue;
++        D2UnitStrc* pPetUnit = CUNIT_FindClientUnit(pPet->dwUnitId, UNIT_MONSTER);
++        if (!pPetUnit)
++            continue;
++        const int nPercent = SKILLS_EvaluateSkillFormula(pPetUnit, pSkillsTxtRecord->dwCalc[nMode], nSkillId, nSkillLevel);
++        if (pPet->nLifePercent && pPet->nLifePercent <= nPercent)
++            continue;
++
++        const int nX = UNITS_GetXInline(pPetUnit);
++        const int nY = UNITS_GetYInline(pPetUnit);
++        if (!nX || !nY)
++            continue;
++        D2MissileStrc tParams;
++        memset(&tParams, 0, sizeof(tParams));
++        tParams.dwFlags = 0x2021;
++        tParams.pOwner = pUnit;
++        tParams.pOrigin = pPetUnit;
++        tParams.nX = nX;
++        tParams.nY = nY;
++        tParams.nTargetX = nX - 1 + (int)(SEED_RollRandomNumber(&pUnit->pSeed) % 3);
++        tParams.nTargetY = nY - 1 + (int)(SEED_RollRandomNumber(&pUnit->pSeed) % 3);
++        tParams.nMissile = nMissile;
++        tParams.nSkill = nSkillId;
++        tParams.nSkillLevel = nSkillLevel;
++        MISSILE_CreateClientMissile(&tParams);
++    }
++    return 1;
++}
++
++static const int gbIblisCltDo105 = (SKILLS_RegisterCltDoFunction(105, &SKILLS_CltDo105_BloodBoil), 1);
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 02:41:41.189389126 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 02:41:28.439379255 -0800
+@@ -3291,3 +3291,102 @@
+ static const int gbIblisSrvDo165 = (SKILLS_RegisterSrvDoFunction(165, &SKILLS_SrvDo165_EldritchBlast), 1);
+ static const int gbIblisEventFunc36 = (SKILLS_RegisterEventFunction(36, &SKILLS_EventFunc36_Hex), 1);
+ static const int gbIblisEventFunc39 = (SKILLS_RegisterEventFunction(39, &SKILLS_EventFunc39_HexPurge), 1);
++
++// Iblis Engine: D2R's skill do function 160 (Blood Boil; D2R build 93847 0x140520F80, its pet callback 0x140521320
++// and the next-hit callback 0x1405210F0, all verified in Iblis-Resurrected). Each of the caster's pets of the skill's
++// pet type (any, without one) gives up calc1, calc2 or calc3 percent of its life (by how many such pets he has: one,
++// two, three or more), unless that would leave it with none, and bursts: every unit within the aura range of the pet
++// takes the skill's damage, once per cast however many bursts reach it (D2R's next-hit delay, calc4 frames, keeps one
++// cast's bursts from striking a unit twice). docs/WARLOCK_PORT.md.
++struct IblisBloodBoilArgs
++{
++    D2DamageStrc tDamage;
++    int nHits;
++    D2UnitStrc* apHit[256];
++};
++
++static int __fastcall SKILLS_AuraCallback_BloodBoil(D2AuraCallbackStrc* pAuraCallback, D2UnitStrc* pTarget)
++{
++    IblisBloodBoilArgs* pArgs = (IblisBloodBoilArgs*)pAuraCallback->pArgs;
++    if (!pTarget)
++        return 0;
++    for (int i = 0; i < pArgs->nHits; ++i)
++        if (pArgs->apHit[i] == pTarget)
++            return 1;
++    if (pArgs->nHits < 256)
++        pArgs->apHit[pArgs->nHits++] = pTarget;
++
++    D2DamageStrc tDamage = pArgs->tDamage;
++    SUNITDMG_ExecuteEvents(pAuraCallback->pGame, pAuraCallback->pOwner, pTarget, 1, &tDamage);
++    SUNITDMG_ExecuteMissileDamage(pAuraCallback->pGame, pAuraCallback->pOwner, pTarget, &tDamage);
++    return 1;
++}
++
++int __fastcall SKILLS_SrvDo160_BloodBoil(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord || !pUnit || pUnit->dwUnitType != UNIT_PLAYER)
++        return 0;
++
++    pUnit->dwFlags |= 0x40;
++
++    D2PlayerDataStrc* pPlayerData = UNITS_GetPlayerData(pUnit);
++    if (!pPlayerData || !pPlayerData->pPlayerPets)
++        return 1;
++
++    const int nPetType = pSkillsTxtRecord->nPetType > 0 && pSkillsTxtRecord->nPetType < sgptDataTables->nPetTypeTxtRecordCount ? pSkillsTxtRecord->nPetType : 0;
++    D2UnitStrc* apPets[64];
++    int nPets = 0;
++    for (int nType = 1; nType < sgptDataTables->nPetTypeTxtRecordCount; ++nType)
++    {
++        if (nPetType && nType != nPetType)
++            continue;
++        for (D2PetDataStrc* pPetData = pPlayerData->pPlayerPets->pPetList[nType].pPetData; pPetData && nPets < 64; pPetData = pPetData->pNext)
++        {
++            if (pPetData->nFlags & 1)
++                continue;
++            if (D2UnitStrc* pPet = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, pPetData->nUnitGUID))
++                if (!SUNIT_IsDead(pPet))
++                    apPets[nPets++] = pPet;
++        }
++    }
++    if (!nPets)
++        return 1;
++
++    const int nMode = nPets == 2 ? 1 : nPets == 3 ? 2 : 0;   // as D2R's: one pet, or four and more, take calc1
++    IblisBloodBoilArgs tArgs = {};
++    IblisBloodBoilArgs* pArgs = &tArgs;
++    D2GAME_RollPhysicalDamage(pUnit, &pArgs->tDamage, nSkillId, nSkillLevel);
++    D2GAME_RollElementalDamage(pUnit, &pArgs->tDamage, nSkillId, nSkillLevel);
++    pArgs->tDamage.dwHitFlags |= pSkillsTxtRecord->dwHitFlags;
++    pArgs->tDamage.wResultFlags = pSkillsTxtRecord->wResultFlags | 0x4001;
++
++    const int bTown = DUNGEON_IsRoomInTown(UNITS_GetRoom(pUnit));
++    for (int i = 0; i < nPets; ++i)
++    {
++        D2UnitStrc* pPet = apPets[i];
++        const int nMaxLife = STATLIST_GetMaxLifeFromUnit(pPet);
++        const int nLife = STATLIST_UnitGetStatValue(pPet, STAT_HITPOINTS, 0);
++        const int nPercent = SKILLS_EvaluateSkillFormula(pPet, pSkillsTxtRecord->dwCalc[nMode], nSkillId, nSkillLevel);
++        if (nLife <= DATATBLS_ApplyRatio(nMaxLife, nPercent, 100) + 1)
++            continue;
++
++        if (nPercent > 0)
++        {
++            D2DamageStrc tCost = {};
++            tCost.wResultFlags = 0x21;
++            tCost.dwHitFlags = 0x1000;
++            tCost.dwPhysDamage = DATATBLS_ApplyRatio(nMaxLife, nPercent, 100);
++            SUNITDMG_ExecuteEvents(pGame, pUnit, pPet, 0, &tCost);
++            SUNITDMG_ExecuteMissileDamage(pGame, pUnit, pPet, &tCost);
++        }
++
++        if (bTown)
++            continue;
++        const int nRange = SKILLS_EvaluateSkillFormula(pPet, pSkillsTxtRecord->dwAuraRangeCalc, nSkillId, nSkillLevel);
++        SKILLS_IterateAuraTargets(pGame, pUnit, CLIENTS_GetUnitX(pPet), CLIENTS_GetUnitY(pPet), nRange, pSkillsTxtRecord->dwAuraFilter, SKILLS_AuraCallback_BloodBoil, pArgs, 0, __FILE__, __LINE__);
++    }
++    return 1;
++}
++
++static const int gbIblisSrvDo160 = (SKILLS_RegisterSrvDoFunction(160, &SKILLS_SrvDo160_BloodBoil), 1);
