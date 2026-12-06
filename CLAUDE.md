@@ -1,7 +1,8 @@
 # Iblis Engine: rules for sessions working here
 
 - This is Iblis Engine (README.md): the engine the Iblis mods run on, based on Iblis-64 (the 64-bit build of 1.14d;
-  its 32-bit port was dropped on 2026-12-05). The port's work is done in Iblis-64 and pulled here with a merge of its main;
+  its 32-bit 1:1 port, dropped on 2026-12-05 and restored on 2026-12-06, comes here with each merge: x86/, built with
+  -A Win32, untouched by the engine's patches). The port's work is done in Iblis-64 and pulled here with a merge of its main;
   the engine's own work (renderer, options, mods) is done here and never goes back. Native resolutions, the scaled
   HUD and the SDL platform layer moved down to Iblis-64 on 2026-12-05 (the owner's call; its x64/patches/0054 and
   engine/platform/SdlVideo.cpp, Settings.cpp): change them there.
