@@ -1,0 +1,164 @@
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 02:08:05.202782848 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 01:56:56.551196358 -0800
+@@ -2778,6 +2778,151 @@
+     return SKILLS_ApplyStateEffect(&tCurse) ? 1 : 0;
+ }
+ 
++// SkillStates: a state with several stats ("strength=30;dexterity=22"), and when it ends a second state with the same
++// stats negated for its own frames, the unit then losing nEndLifeCost life (never below 1) as that one ends
++struct IblisAfterState
++{
++    D2UnitStrc* pUnit;
++    int nState, nAfterState, nAfterFrames, nEndLifeCost, nSkill, nSkillLevel;
++    int nStats, anStats[8], anValues[8];
++};
++static IblisAfterState gaIblisAfter[64];
++
++static int IBLIS_SkillParseStats(const char* szStats, int* anStats, int* anValues)
++{
++    int n = 0;
++    const char* p = szStats;
++    while (p && *p && n < 8)
++    {
++        char szName[64];
++        int i = 0;
++        while (*p && *p != '=' && *p != ';' && i < 63)
++            szName[i++] = *p++;
++        szName[i] = 0;
++        int nValue = 0, nSign = 1;
++        if (*p == '=')
++        {
++            ++p;
++            if (*p == '-')
++                nSign = -1, ++p;
++            while (*p >= '0' && *p <= '9')
++                nValue = nValue * 10 + (*p++ - '0');
++        }
++        while (*p && *p != ';')
++            ++p;
++        if (*p == ';')
++            ++p;
++        const int nStat = IBLIS_SkillLink(sgptDataTables->pItemStatCostLinker, szName);
++        if (nStat >= 0)
++        {
++            anStats[n] = nStat;
++            anValues[n] = nSign * nValue;
++            ++n;
++        }
++    }
++    return n;
++}
++
++static void __fastcall IBLIS_SkillStateEnded(D2UnitStrc* pUnit, int nState, D2StatListStrc* pStatList);
++
++static D2StatListStrc* IBLIS_SkillStateList(D2GameStrc* pGame, D2UnitStrc* pCaster, D2UnitStrc* pTarget, int nState, int nFrames,
++    int nSkill, int nSkillLevel, int nStats, const int* anStats, const int* anValues, int nSign)
++{
++    D2StatListStrc* pOld = STATLIST_GetStatListFromUnitAndState(pTarget, nState);
++    if (pOld)
++    {
++        STATLIST_ExpireUnitStatList(pTarget, pOld);
++        STATLIST_FreeStatList(pOld);
++    }
++    UNITROOM_RefreshUnit(pTarget);
++    STATES_ToggleState(pTarget, nState, 1);
++    unsigned int nFlags = 0;
++    int nExpireFrame = 0;
++    if (nFrames > 0)
++    {
++        nExpireFrame = pGame->dwGameFrame + nFrames;
++        nFlags |= 2;
++        EVENT_SetEvent(pGame, pTarget, 12, nExpireFrame, 0, 0);
++    }
++    D2StatListStrc* pStatList = STATLIST_AllocStatList(pTarget->pMemoryPool, nFlags, nExpireFrame,
++        pCaster ? pCaster->dwUnitType : 6, pCaster ? pCaster->dwUnitId : -1);
++    STATLIST_SetState(pStatList, nState);
++    STATLIST_SetSkillId(pStatList, nSkill);
++    STATLIST_SetSkillLevel(pStatList, nSkillLevel);
++    for (int i = 0; i < nStats; ++i)
++        STATLIST_SetStatIfListIsValid(pStatList, anStats[i], nSign * anValues[i], 0);
++    D2COMMON_10475_PostStatToStatList(pTarget, pStatList, 1);
++    STATLIST_SetStatRemoveCallback(pStatList, IBLIS_SkillStateEnded);
++    return pStatList;
++}
++
++static void __fastcall IBLIS_SkillStateEnded(D2UnitStrc* pUnit, int nState, D2StatListStrc* pStatList)
++{
++    SKILLS_RemoveStateAndRefreshPassives(pUnit, nState, pStatList);
++    for (IblisAfterState& tAfter : gaIblisAfter)
++    {
++        if (tAfter.pUnit != pUnit)
++            continue;
++        if (tAfter.nState == nState && tAfter.nAfterState >= 0 && !SUNIT_IsDead(pUnit))
++        {
++            // the first state ended: the second, the same stats the other way
++            D2GameStrc* pGame = SUNIT_GetGameFromUnit(pUnit);
++            const int nAfter = tAfter.nAfterState;
++            tAfter.nState = nAfter;
++            tAfter.nAfterState = -1;
++            IBLIS_SkillStateList(pGame, 0, pUnit, nAfter, tAfter.nAfterFrames, tAfter.nSkill, tAfter.nSkillLevel, tAfter.nStats,
++                tAfter.anStats, tAfter.anValues, -1);
++            return;
++        }
++        if (tAfter.nState == nState && tAfter.nAfterState < 0)
++        {
++            // the second ended: its life cost, then nothing more
++            if (tAfter.nEndLifeCost > 0 && !SUNIT_IsDead(pUnit))
++            {
++                int nLife = STATLIST_UnitGetStatValue(pUnit, STAT_HITPOINTS, 0) - (tAfter.nEndLifeCost << 8);
++                STATLIST_SetUnitStat(pUnit, STAT_HITPOINTS, nLife < 256 ? 256 : nLife, 0);
++            }
++            tAfter.pUnit = 0;
++            return;
++        }
++    }
++}
++
++extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
++    const char* szAfterState, int nAfterFrames, int nEndLifeCost)
++{
++    D2UnitStrc* pTarget = IBLIS_SkillUnit(nUnitType, nUnitId);
++    const int nState = IBLIS_SkillLink(sgptDataTables->pStatesLinker, szState);
++    if (!pTarget || nState < 0 || nFrames <= 0)
++        return 0;
++    const int nAfterState = szAfterState && *szAfterState ? IBLIS_SkillLink(sgptDataTables->pStatesLinker, szAfterState) : -1;
++    IblisAfterState tAfter = {};
++    tAfter.pUnit = pTarget;
++    tAfter.nState = nState;
++    tAfter.nAfterState = nAfterState;
++    tAfter.nAfterFrames = nAfterFrames;
++    tAfter.nEndLifeCost = nEndLifeCost;
++    tAfter.nSkill = gnIblisSkillId;
++    tAfter.nSkillLevel = gnIblisSkillLevel;
++    tAfter.nStats = IBLIS_SkillParseStats(szStats, tAfter.anStats, tAfter.anValues);
++    if (nAfterState >= 0 || nEndLifeCost > 0)
++    {
++        // one record a unit: a cast while one runs takes its place
++        IblisAfterState* pFree = 0;
++        for (IblisAfterState& t : gaIblisAfter)
++            if (t.pUnit == pTarget || (!pFree && !t.pUnit))
++                pFree = &t;
++        if (!pFree)
++            pFree = &gaIblisAfter[0];
++        if (nAfterState < 0)
++            tAfter.nAfterState = -1;
++        *pFree = tAfter;
++    }
++    IBLIS_SkillStateList(gpIblisSkillGame, gpIblisSkillUnit, pTarget, nState, nFrames, gnIblisSkillId, gnIblisSkillLevel,
++        tAfter.nStats, tAfter.anStats, tAfter.anValues, 1);
++    return 1;
++}
++
+ extern "C" int IBLIS_SkillRandom(int nRange)
+ {
+     if (!gpIblisSkillUnit || nRange <= 0)
+diff -ruN a/Source/Include/IblisModSkill.h b/Source/Include/IblisModSkill.h
+--- a/Source/Include/IblisModSkill.h	2026-12-06 02:08:05.203378183 -0800
++++ b/Source/Include/IblisModSkill.h	2026-12-06 01:56:56.549803836 -0800
+@@ -30,3 +30,5 @@
+ extern "C" int IBLIS_SkillMove(int nX, int nY);
+ extern "C" int IBLIS_SkillState(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStat, int nValue);
+ extern "C" int IBLIS_SkillRandom(int nRange);
++extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
++    const char* szAfterState, int nAfterFrames, int nEndLifeCost);

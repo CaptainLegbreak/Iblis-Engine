@@ -329,7 +329,10 @@ caster's type, id, class code, position, life, mana and attributes, the target u
 acts through `IblisEngine`'s `Skill` functions: a missiles.txt missile from a point at a point (the caster's, with the
 skill and its level), the skill's own damage on a unit (a share of it), a fixed amount of an element, a heal of life or
 mana, the caster moved, a states.txt state on a unit for some frames with an itemstatcost stat while it lasts, a draw
-from the caster's seed. Damage reaches only units hostile to the caster. `tests/mods/test-native` runs every command
+from the caster's seed; and (engine/patches/0030-skill-states.patch) a state with several stats
+(`"strength=30;dexterity=22"`) that, when it ends, can be followed by a second state with the same stats negated for its
+own frames, the unit losing some life as the last ends (Diablo's Blood Boil). A mod may add its own states.txt rows
+after 1.14d's 185 for such states. Damage reaches only units hostile to the caster. `tests/mods/test-native` runs every command
 from Teeth (`-profile nativetest -testuse 67`).
 
 A place's `"populate": "<a level.populate behaviour>"` plans its monsters: once per game, level and difficulty, the
