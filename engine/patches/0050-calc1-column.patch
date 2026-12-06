@@ -1,0 +1,16 @@
+diff -ruN a/Source/D2Common/DATATBLS/DataTbls.cpp b/Source/D2Common/DATATBLS/DataTbls.cpp
+--- a/Source/D2Common/DATATBLS/DataTbls.cpp	2026-12-06 07:42:38.694192218 -0800
++++ b/Source/D2Common/DATATBLS/DataTbls.cpp	2026-12-06 07:42:37.860154135 -0800
+@@ -1845,8 +1845,11 @@
+         { "Param6", 2, 0, 348, 0 },
+         { "Param7", 2, 0, 352, 0 },
+         { "Param8", 2, 0, 356, 0 },
++        // Iblis Engine: calc5-calc10 beside calc1. Of two fields with one name the txt parser gives the column to the
++        // later one and calls the other with no text, so this one goes first (it reads no text): calc1 itself must
++        // be the later, or every skill's calc1 under a mod profile is lost (engine/patches/0050)
++        { "calc1", 25, 0, 312, (void*)IBLIS_SkillExtraCalcLinker },
+         { "calc1", 25, 0, 312, (void*)DATATBLS_SkillCalcLinker },
+-        { "calc1", 25, 0, 312, (void*)IBLIS_SkillExtraCalcLinker },   // Iblis Engine: calc5-calc10 beside it
+         { "calc2", 25, 0, 316, (void*)DATATBLS_SkillCalcLinker },
+         { "calc3", 25, 0, 320, (void*)DATATBLS_SkillCalcLinker },
+         { "calc4", 25, 0, 324, (void*)DATATBLS_SkillCalcLinker },
