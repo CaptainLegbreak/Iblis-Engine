@@ -242,7 +242,7 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Blood Boil | **ported** (0031) | server do 160 (verified); client do 105 (submitted) |
 | Consume | **ported** (0036) | server start 69 (verified); server do 159 (parked, ported from its source) |
 | Bind Demon | **ported, in part** (0049) | server do 158 (parked, ported from its source, with monpet.txt's bind chance); client do 106 (parked, not ported); binddemonchannelmaker: missile server do 43 (0043) |
-| Echoing Strike | **ported, in part** (0047) | server do 166 (parked, ported from its source); client do 104 (verified, not ported); echoingstrike: missile server do 44 (parked; moves as do 1, the return trip left out); missile damage 16 (loader, not ported) |
+| Echoing Strike | **ported, in part** (0047) | server do 166 (parked, ported from its source); client do 104 (verified, not needed: the server's missiles reach the clients and are drawn); echoingstrike: missile server do 44 (parked; moves as do 1, the return trip left out); missile damage 16 (loader, not ported) |
 | Blade Warp | **ported** (0047, 0048) | server do 166; bladewarp's server hit 42 (parked, ported from its source) |
 | Cleave | **ported** (0045) | server start 68 (written from its two calls); server do 164 (parked, ported from its source); client do 103 (verified, not ported: the client swings without it) |
 | Mirrored Blades | **ported** (0047) | server start 68 (0045); server do 166; sequence 25 (0045); client do 104 (not ported) |
@@ -252,7 +252,7 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Flame Wave | **ported** (0040) | server do 156 (parked, ported from its source); client do 100 (parked, ported from its source); flamewaveunveiling: missile server do 42 (verified); flamewaveunveiling: missile client do 73 (verified); flamewave: missile server do 38 (verified); flamewave: missile client do 71 (parked, ported from its source); the layouts they call (written from their disassembly) |
 | Miasma Chains | **ported, in part** (0043) | server do 167 (verified); miasmachainsmaker and miasmachainscloudmaker: missile server do 43 (parked, written in part from its disassembly); miasmachains: missile server do 45 (parked, moves as do 1 for now); miasmachains: missile client do 76 (parked, not ported); miasmachains: missile client hit 65 (verified); miasmachainscloud: missile server do 41 (0042; D2R's Param1 pulse not read yet) |
 | Sigil Death | **ported** (0033, 0035) | server do 157; client do 101; events 33 and 34; Sigil Death Explosion's server do 153 (verified) |
-| Abyss | **ported** (0044) | abysscenter, abyssexplode: missile server do 39 (parked, written from its disassembly; the pull toward the centre left out) |
+| Abyss | **ported** (0044) | abysscenter, abyssexplode: missile server do 39 (parked, written from its disassembly) |
 | Summon Goatman | no new code | - |
 | Demonic Mastery | no new code | - |
 | Summon Tainted | no new code | - |
@@ -444,9 +444,13 @@ field it adds, `D2MissileDataStrc::nIblisWave` (Include/IblisFlameWave.h has the
   by `resurrected_tables.py`: the same for a missile its caster owns (Abyss: 9 at Enhanced Entropy 10).
 - **Abyss** (`abysscenter` and `abyssexplode`, server do 39, D2R `0x1404576B0`, parked; from the disassembly): every
   Param1 frames (12) the missile's damage, with its row's hit and result flags, to the units within its Radius (unit
-  filter 0xA783 as D2R passes); result flag 0x40 only on the first pulse, as D2R clears it after. D2R's callback
-  also pulls the units toward the centre (Param3/Param4, "pull range"); not ported. The cast is 1.14d's start 14
-  and do 28; `abysscenter`'s hit 11 is 1.14d's.
+  filter 0xA783 as D2R passes); result flag 0x40 only on the first pulse, as D2R clears it after. The cast is
+  1.14d's start 14 and do 28; `abysscenter`'s hit 11 is 1.14d's.
+- **No pull.** D2R's missiles.txt calls Param3/Param4 the "pull range", but they only feed the Radius formula (the
+  area the pulses reach, above). Read on 2026-12-06: do 39's per-unit callback (`0x140464610`) copies the damage and
+  calls the hit (`0x14044CE80`) and hit-recovery (`0x14044A9B0`) routines and nothing else, and Abyss's hit class
+  (221) is read nowhere in D2Game but a quest; nothing moves the units. An earlier note here said a pull was left out:
+  there is none to port.
 - **Checked** with `-testuse 402,0,0,0,0,0,0` and a temporary log: `abysscenter` lasts 50 frames (Range `par2`) and
   pulses at frames 0, 12, 24, 36, 48 (the first with result flags 0x45, then 0x05), then `abyssexplode` once.
 
@@ -532,3 +536,12 @@ Hex Duration +0.2 seconds per level). The Warlock's skill tree art leaves its cl
 than the Necromancer's, so the button sat on a skill (Demon page) and left an empty square: `resurrected_tables.py`
 finds each page's square in the art and writes `skillTreeClose` (engine/patches/0028).
 
+
+## Client functions left as they are (2026-12-06)
+
+- **Client do 104** (Echoing Strike, Blade Warp, Mirrored Blades; `0x1402B5F40`, verified, which hands the count and
+  missile to `0x1402B6060`, parked at 656 of 667 bytes): it fires the client's own copies of the skill's missiles in a
+  fan, every other one stepped to alternating sides. The engine's server do 166 makes those missiles and 1.14d sends
+  them to the clients, so they are drawn without it (`-testuse 388`: the streak flies from the Warlock to the dummy).
+- **Cleave's client start** (`0x1402B5030`, verified) sets the unit's flag 0x40 and calls `0x1402B5080`, which
+  drives D2R's HD effect renderer (three engine vtable calls, parked for that reason): nothing 1.14d can draw.
