@@ -1,0 +1,203 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-06 12:02:12.431473770 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-06 12:02:11.616430715 -0800
+@@ -2225,7 +2225,7 @@
+         }
+         if (pItem == gpHoverItem && gbHoverInGrid)
+         {
+-            if (CURSOR_GetCursorState() != 8 || ITEMS_GetTransmogrify(gpHoverItem))
++            if (1)   // Iblis Engine: 1.14d's "state 8 or transmogrifiable"; state 8 is now a mod skill's item cursor (engine/patches/0058)
+             {
+                 INV_DrawGridCells(pGrid, nX, nY, nWidth, nHeight, 1);
+             }
+@@ -7908,7 +7908,7 @@
+             }
+ 
+             const int nQuality = ITEMS_GetItemQuality(gpHoverItem);
+-            if (CURSOR_GetCursorState() == 8 || ITEMS_GetTransmogrify(gpHoverItem))
++            if (ITEMS_GetTransmogrify(gpHoverItem))   // Iblis Engine: state 8 shows the item's own text (engine/patches/0058)
+             {
+                 INV_DrawTransmogrifyTooltip();
+                 return;
+diff -ruN a/Source/D2Client/UNIT/Item.cpp b/Source/D2Client/UNIT/Item.cpp
+--- a/Source/D2Client/UNIT/Item.cpp	2026-12-06 12:02:12.058669562 -0800
++++ b/Source/D2Client/UNIT/Item.cpp	2026-12-06 12:02:11.614660212 -0800
+@@ -2900,8 +2900,19 @@
+ }
+ 
+ // 0x004C4620
++void __fastcall CURSOR_ResetCursorState(int nArg, int nArg2); // 0x00468040
++
+ void __fastcall ITEM_HandleUseStackableItem(D2GSPacketSrv3F* pPacket)
+ {
++    if (pPacket->nSkill != 0xFFFF && !pPacket->dwItemId)
++    {
++        // Iblis Engine: a mod's skill asks for one of the player's items (engine/patches/0058): the inventory opens
++        // with the item cursor of state 8, which 1.14d keeps for Transmogrify and never shows; a click sends 0x4C
++        if (!UI_GetUIVarUnchecked(1))
++            UI_SetUIVar(1, 0, 0);
++        CURSOR_ResetCursorState(pPacket->nCursor, 1);
++        return;
++    }
+     if (pPacket->nSkill != 0xFFFF)
+     {
+         for (unsigned int i = 0; i < gnCursorKindCount; ++i)
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 12:02:12.410561245 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 12:02:11.600622529 -0800
+@@ -1455,8 +1455,12 @@
+ }
+ 
+ // 0x0056C6A0
++static int IBLIS_SkillItemChosen(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem);
++
+ void __fastcall SKILLS_HandleTransmogrify(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem)
+ {
++    if (IBLIS_SkillItemChosen(pGame, pUnit, pItem))   // Iblis Engine: the item for a mod's skill (engine/patches/0058)
++        return;
+     if (pUnit)
+     {
+         pUnit->dwFlagEx &= 0xFFFFFFBF;
+@@ -2613,6 +2617,8 @@
+     return apBehaviours[nSkillId] == pNone ? 0 : apBehaviours[nSkillId];
+ }
+ 
++static thread_local D2UnitStrc* gpIblisSkillItemTarget;   // the item a player chose for his skill (IBLIS_SkillItemChosen), while it runs
++
+ static int IBLIS_SkillCastNative(void* pfnBehaviour, D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     IblisSkillCastState tState = {};
+@@ -2631,6 +2637,11 @@
+         tState.nTargetId = pTarget->dwUnitId;
+     }
+     D2GAME_GetXAndYFromTargetUnit(pGame, pUnit, &tState.nTargetX, &tState.nTargetY);
++    if (gpIblisSkillItemTarget)
++    {
++        tState.nTargetType = UNIT_ITEM;
++        tState.nTargetId = gpIblisSkillItemTarget->dwUnitId;
++    }
+     tState.nLevelId = DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit));
+     tState.nDifficulty = pGame->nDifficulty;
+     tState.nLife = STATLIST_UnitGetStatValue(pUnit, STAT_HITPOINTS, 0) >> 8;
+@@ -2982,6 +2993,121 @@
+     return (int)(SEED_RollRandomNumber(&gpIblisSkillUnit->pSeed) % (unsigned int)nRange);
+ }
+ 
++// ---- Iblis Engine: a skill aimed at an item (engine/patches/0058) ----
++// A player's skill.cast behaviour asks for one of his items: his client shows the item cursor over his inventory (the
++// cursor state 1.14d keeps for Transmogrify and never shows), and the item he clicks comes back in packet 0x4C; the
++// behaviour then runs again with that item as its target, and changes it through the SkillItem commands.
++D2UnitStrc* __stdcall INVENTORY_GetFirstItem(D2InventoryStrc* pInventory); // 0x0063B2C0
++D2UnitStrc* __stdcall INVENTORY_UnitIsItem(D2UnitStrc* pItem); // 0x0063DFD0
++D2UnitStrc* __stdcall INVENTORY_GetNextItem(D2UnitStrc* pItem); // 0x0063DFA0
++
++struct IblisSkillItemPending
++{
++    D2GameStrc* pGame;
++    unsigned int nUnitId;
++    int nSkillId, nSkillLevel;
++};
++static IblisSkillItemPending gaIblisSkillItemPending[64];
++
++static IblisSkillItemPending* IBLIS_SkillItemSlot(D2GameStrc* pGame, unsigned int nUnitId, int bMake)
++{
++    IblisSkillItemPending* pFree = 0;
++    for (IblisSkillItemPending& tSlot : gaIblisSkillItemPending)
++    {
++        if (tSlot.pGame == pGame && tSlot.nUnitId == nUnitId)
++            return &tSlot;
++        if (!tSlot.pGame && !pFree)
++            pFree = &tSlot;
++    }
++    if (!bMake)
++        return 0;
++    return pFree ? pFree : &gaIblisSkillItemPending[nUnitId % 64];
++}
++
++// from a player's skill.cast behaviour: his client shows the item cursor (frame nCursor of the shop cursors: 1 the
++// repair hammer) until he clicks one of his items or cancels
++extern "C" int IBLIS_SkillTargetItem(int nCursor)
++{
++    if (!gpIblisSkillUnit || gpIblisSkillUnit->dwUnitType != UNIT_PLAYER || gpIblisSkillItemTarget)
++        return 0;
++    IblisSkillItemPending* pSlot = IBLIS_SkillItemSlot(gpIblisSkillGame, gpIblisSkillUnit->dwUnitId, 1);
++    pSlot->pGame = gpIblisSkillGame;
++    pSlot->nUnitId = gpIblisSkillUnit->dwUnitId;
++    pSlot->nSkillId = gnIblisSkillId;
++    pSlot->nSkillLevel = gnIblisSkillLevel;
++    D2GAME_PACKETS_SendPacket0x3F(UnitGetClient(gpIblisSkillUnit, ".\SKILLS\Skills.cpp", __LINE__), 0, (unsigned char)nCursor, 0, 0,
++        (unsigned short)gnIblisSkillId);
++    return 1;
++}
++
++// packet 0x4C: the item a player chose (null when he cancelled); 1 when it answered his skill's request
++static int IBLIS_SkillItemChosen(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem)
++{
++    IblisSkillItemPending* pSlot = pUnit ? IBLIS_SkillItemSlot(pGame, pUnit->dwUnitId, 0) : 0;
++    if (!pSlot)
++        return 0;
++    const int nSkillId = pSlot->nSkillId;
++    const int nSkillLevel = pSlot->nSkillLevel;
++    pSlot->pGame = 0;
++    int bOwned = 0;
++    if (pItem && pUnit->pInventory)
++        for (D2UnitStrc* pInvItem = INVENTORY_GetFirstItem(pUnit->pInventory); pInvItem; pInvItem = INVENTORY_GetNextItem(pInvItem))
++            bOwned |= INVENTORY_UnitIsItem(pInvItem) == pItem;
++    void* pfnBehaviour = IBLIS_SkillNativeBehaviour(nSkillId);
++    if (bOwned && pfnBehaviour)
++    {
++        gpIblisSkillItemTarget = pItem;
++        IBLIS_SkillCastNative(pfnBehaviour, pGame, pUnit, nSkillId, nSkillLevel);
++        gpIblisSkillItemTarget = 0;
++    }
++    D2GAME_PACKETS_SendPacket0x3F(UnitGetClient(pUnit, ".\SKILLS\Skills.cpp", __LINE__), 0, 0xFF, 1, 0, 0xFFFF);
++    return 1;
++}
++
++// the chosen item's base stat (its layer: a charged skill's is skill << 6 | level, as items.txt has it)
++extern "C" int IBLIS_SkillItemStat(int nStatId, int nLayer)
++{
++    if (!gpIblisSkillItemTarget || nStatId < 0)
++        return 0;
++    return STATLIST_GetUnitBaseStat(gpIblisSkillItemTarget, nStatId, (unsigned short)nLayer);
++}
++
++// up to nMax of the chosen item's base stats of one kind, their layers and values (its charged skills: stat 204)
++extern "C" int IBLIS_SkillItemStats(int nStatId, int* anLayers, int* anValues, int nMax)
++{
++    if (!gpIblisSkillItemTarget || nStatId < 0 || nMax <= 0)
++        return 0;
++    D2StatStrc aStats[64];
++    int nCount = STATLIST_CopyStats(gpIblisSkillItemTarget, nStatId, aStats, 64);
++    if (nCount > nMax)
++        nCount = nMax;
++    for (int i = 0; i < nCount; ++i)
++    {
++        if (anLayers)
++            anLayers[i] = aStats[i].nLayer;
++        if (anValues)
++            anValues[i] = aStats[i].nValue;
++    }
++    return nCount;
++}
++
++// a skills.txt row's id by its skill name (case-blind), or -1
++extern "C" int IBLIS_SkillIdByName(const char* szSkill)
++{
++    return szSkill ? IBLIS_SkillLink(sgptDataTables->pSkillsLinker, szSkill) : -1;
++}
++
++// sets the chosen item's base stat and tells its owner's client
++extern "C" int IBLIS_SkillSetItemStat(int nStatId, int nLayer, int nValue)
++{
++    if (!gpIblisSkillItemTarget || !gpIblisSkillUnit || nStatId < 0)
++        return 0;
++    STATLIST_SetUnitStat(gpIblisSkillItemTarget, nStatId, nValue, (unsigned short)nLayer);
++    D2GAME_PACKETS_SendPacket0x3E(UnitGetClient(gpIblisSkillUnit, ".\SKILLS\Skills.cpp", __LINE__), gpIblisSkillItemTarget, 1, nStatId,
++        (unsigned int)nValue, (unsigned short)nLayer);
++    return 1;
++}
++
+ // 0x0056F7F0
+ int __fastcall SKILLS_ExecuteSkill(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int bApplyCosts, int bSkipSkillCheck, int bItemEffect)
+ {
