@@ -1,0 +1,83 @@
+diff -ruN a/Source/D2Common/DATATBLS/MissileTbls.cpp b/Source/D2Common/DATATBLS/MissileTbls.cpp
+--- a/Source/D2Common/DATATBLS/MissileTbls.cpp	2026-12-06 06:31:49.380356745 -0800
++++ b/Source/D2Common/DATATBLS/MissileTbls.cpp	2026-12-06 06:31:48.606109400 -0800
+@@ -350,6 +350,11 @@
+ static int* gpIblisRangeCalc;
+ static int* gpIblisRadiusCalc;
+ static int gnIblisRangeCalc;
++// a plain number's Range by row (-1 for a formula or none): the txt parser gives the "Range" column to only one of
++// its two fields, the later one (the formula's callback), and zeroes the numeric field, so the number is put back
++// after the table is read; without it every missile of a merged missiles.txt (any mod profile) had no range and ended
++// as it was made (engine/patches/0046)
++static int* gpIblisRangePlain;
+ 
+ extern "C" int IBLIS_MissileRangeCalc(int nMissile)
+ {
+@@ -380,15 +385,21 @@
+         if (!pNewRadius)
+             return;
+         gpIblisRadiusCalc = pNewRadius;
++        int* pNewPlain = (int*)realloc(gpIblisRangePlain, nNew * sizeof(int));
++        if (!pNewPlain)
++            return;
++        gpIblisRangePlain = pNewPlain;
+         for (int i = gnIblisRangeCalc; i < nNew; ++i)
+         {
+             pNew[i] = -1;
+             pNewRadius[i] = -1;
++            pNewPlain[i] = -1;
+         }
+         gnIblisRangeCalc = nNew;
+     }
+     gpIblisRangeCalc[nTxtRow] = -1;
+     gpIblisRadiusCalc[nTxtRow] = -1;
++    gpIblisRangePlain[nTxtRow] = -1;
+     if (const char* szRadius = IBLIS_ModMissileRadius(nTxtRow))
+     {
+         char pRadius[1024];
+@@ -408,7 +419,10 @@
+     while (*p == ' ')
+         ++p;
+     if (!*p)
+-        return;   // a plain number: Range as 1.14d reads it
++    {
++        gpIblisRangePlain[nTxtRow] = atoi(pSrc);   // a plain number: Range as 1.14d reads it, put back below
++        return;
++    }
+     char pBuffer[1024];
+     const int nBufferSize = DATATBLS_CompileExpression(pSrc, pBuffer, sizeof(pBuffer), DATATBLS_MapMissilesTxtKeywordToNumber, 0, DATATBLS_MissileLinkerResolveKeyword);
+     if (nBufferSize > 0)
+@@ -636,6 +650,9 @@
+ 
+     sgtDataTables.pMissilesLinker = FOG_AllocLinker(gszMissileTblsSourceFile, 393);
+     sgtDataTables.pMissilesTxt = (D2MissilesTxt*)DATATBLS_CompileTxt(hArchive, gszMissilesTxtName, pTbl, &sgtDataTables.nMissilesTxtRecordCount, sizeof(D2MissilesTxt));
++    for (int i = 0; gpIblisRangePlain && i < sgtDataTables.nMissilesTxtRecordCount && i < gnIblisRangeCalc; ++i)
++        if (gpIblisRangePlain[i] >= 0)
++            sgtDataTables.pMissilesTxt[i].wRange = (short)gpIblisRangePlain[i];   // Iblis Engine: see gpIblisRangePlain
+ 
+     for (int i = 0; i < sgtDataTables.nMissilesTxtRecordCount; ++i)
+     {
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 06:31:49.377516348 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 06:31:48.604461800 -0800
+@@ -2948,6 +2948,20 @@
+     return 1;
+ }
+ 
++// the caster pays nLife life for the skill (Diablo's Bone Spirit and Blood Star), never going below 1; nothing when
++// it has no more than that (engine/patches/0046)
++extern "C" int IBLIS_SkillLifeCost(int nLife)
++{
++    if (!gpIblisSkillUnit || nLife <= 0)
++        return 0;
++    const int nNow = STATLIST_UnitGetStatValue(gpIblisSkillUnit, STAT_HITPOINTS, 0);
++    if (nNow <= (1 << 8))
++        return 1;
++    const int nNew = nNow - (nLife << 8);
++    STATLIST_SetUnitStat(gpIblisSkillUnit, STAT_HITPOINTS, nNew < (1 << 8) ? (1 << 8) : nNew, 0);
++    return 1;
++}
++
+ // a unit's life and most life, whole points (the caster's own included)
+ extern "C" int IBLIS_SkillUnitLife(int nUnitType, unsigned int nUnitId, int* pnLife, int* pnMaxLife)
+ {
