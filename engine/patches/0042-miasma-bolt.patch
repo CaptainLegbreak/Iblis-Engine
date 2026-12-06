@@ -1,0 +1,201 @@
+diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
+--- a/Source/D2Client/UNIT/Missile.cpp	2026-12-06 05:35:03.659963073 -0800
++++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-06 05:34:55.594564078 -0800
+@@ -480,6 +480,8 @@
+ 
+ void __stdcall PATH_AllocDynamicPath(D2PoolSystemStrc* pMemPool, D2ActiveRoomStrc* pRoom, int nX, int nY, D2UnitStrc* pUnit, int bSetFlag); // 0x00649D00
+ 
++extern "C" int IBLIS_MissileRangeCalc(int nMissile);
++
+ // 0x004CC800
+ static inline int __stdcall MISSILE_CheckDistanceAndLineOfSight(int nMaxDistanceSq, int nX, int nY, D2ActiveRoomStrc* pRoom, int nOffsetX, int nOffsetY)
+ {
+@@ -6528,6 +6530,10 @@
+     }
+     else
+     {
++        const int nIblisRangeCalc = IBLIS_MissileRangeCalc(pMissileParams->nMissile);   // Iblis Engine: a formula Range
++        if (nIblisRangeCalc >= 0)
++            nRange = MISSILE_EvaluateMissileFormula(pMissile, pMissileParams->pOwner, nIblisRangeCalc, pMissileParams->nMissile, pMissileParams->nSkillLevel);
++        else
+         nRange = pMissilesTxtRecord->wRange + pMissileParams->nSkillLevel * pMissilesTxtRecord->wLevRange;
+         if (pMissileParams->dwFlags & 8 && pMissilesTxtRecord->nSubLoop)
+         {
+diff -ruN a/Source/D2Common/DATATBLS/MissileTbls.cpp b/Source/D2Common/DATATBLS/MissileTbls.cpp
+--- a/Source/D2Common/DATATBLS/MissileTbls.cpp	2026-12-04 22:30:55.143013530 -0800
++++ b/Source/D2Common/DATATBLS/MissileTbls.cpp	2026-12-06 05:34:55.595142331 -0800
+@@ -341,6 +341,55 @@
+     *(int*)((char*)pRecord + nOffset) = DATATBLS_AppendMemoryBuffer(&sgtDataTables.pMissCode, &sgtDataTables.nMissCodeSize, &sgtDataTables.nMissCodeSizeEx, pBuffer, nBufferSize);
+ }
+ 
++// Iblis Engine: D2R made missiles.txt's Range a formula ("par4+min(...)", "skill('Miasma Chains'.len)"); 1.14d reads
++// the column as a number, so such a row's missile would last its number's leading digits, or no frames at all. A
++// Range that is not a plain number is also compiled as a missile formula, kept here by the row (never for stock rows,
++// whose Range is a number), and the missile create functions use it in place of Range + LevRange
++// (IBLIS_MissileRangeCalc). docs/WARLOCK_PORT.md, "Missile ranges as formulas".
++#include <stdlib.h>
++static int* gpIblisRangeCalc;
++static int gnIblisRangeCalc;
++
++extern "C" int IBLIS_MissileRangeCalc(int nMissile)
++{
++    return nMissile >= 0 && nMissile < gnIblisRangeCalc ? gpIblisRangeCalc[nMissile] : -1;
++}
++
++static void __fastcall IBLIS_MissileRangeCalcLinker(char* pSrc, void* pRecord, int nOffset, int nPosition, int nTxtRow, int nTxtColumn)
++{
++    if (!pRecord || nTxtRow < 0 || nTxtRow >= 0x10000)
++        return;
++    if (nTxtRow >= gnIblisRangeCalc)
++    {
++        const int nNew = nTxtRow + 256;
++        int* pNew = (int*)realloc(gpIblisRangeCalc, nNew * sizeof(int));
++        if (!pNew)
++            return;
++        for (int i = gnIblisRangeCalc; i < nNew; ++i)
++            pNew[i] = -1;
++        gpIblisRangeCalc = pNew;
++        gnIblisRangeCalc = nNew;
++    }
++    gpIblisRangeCalc[nTxtRow] = -1;
++    if (!pSrc)
++        return;
++    const char* p = pSrc;
++    while (*p == ' ')
++        ++p;
++    if (*p == '-')
++        ++p;
++    while (*p >= '0' && *p <= '9')
++        ++p;
++    while (*p == ' ')
++        ++p;
++    if (!*p)
++        return;   // a plain number: Range as 1.14d reads it
++    char pBuffer[1024];
++    const int nBufferSize = DATATBLS_CompileExpression(pSrc, pBuffer, sizeof(pBuffer), DATATBLS_MapMissilesTxtKeywordToNumber, 0, DATATBLS_MissileLinkerResolveKeyword);
++    if (nBufferSize > 0)
++        gpIblisRangeCalc[nTxtRow] = DATATBLS_AppendMemoryBuffer(&sgtDataTables.pMissCode, &sgtDataTables.nMissCodeSize, &sgtDataTables.nMissCodeSizeEx, pBuffer, nBufferSize);
++}
++
+ // 0x00661A30
+ static int __stdcall DATATBLS_ClampMissileField(D2BinFieldStrc* pFields, int nMissileId, int nOffset, int nType, int nMin, int nMax)
+ {
+@@ -476,6 +525,7 @@
+         { gszTxtField_HitFlags, 8, 0, 168, 0 },
+         { gszTxtField_HitClass, 4, 0, 148, 0 },
+         { gszTxtField_Range, 3, 0, 150, 0 },
++        { gszTxtField_Range, 25, 0, 0x198, (void*)IBLIS_MissileRangeCalcLinker },   // Iblis Engine: a formula Range
+         { gszTxtField_LevRange, 3, 0, 152, 0 },
+         { gszTxtField_KnockBack, 4, 0, 174, 0 },
+         { gszTxtField_animrate, 3, 0, 160, 0 },
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 05:35:03.661460081 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 05:34:55.595601517 -0800
+@@ -6387,3 +6387,84 @@
+     return 1;
+ }
+ static const int gbIblisFlameWave = MISSMODE_IblisRegisterFlameWave();
++
++// ---- Iblis Engine: D2R's Miasma missiles (docs/WARLOCK_PORT.md, "Miasma Bolt") ----
++// - Server do 37 (D2R build 93847 0x140454D30, verified), miasmaboltcloudmaker: on the frame each of Param1..3 names
++//   it drops the matching sub-missile (when positive) at its spot for its owner, then moves as do 1.
++// - Server do 41 (0x140455690, parked: written from its source; the pulse 0x140466EA0 from its disassembly), the
++//   clouds: every InitSteps frames (at least 1) the missile's damage, with its row's hit and result flags, to every unit
++//   the skill's aura filter allows within its stream range (at least 1), as 1.14d's do 3 family pulses; then do 1.
++//   D2R takes another pulse (0x140466530, not read yet) for a row with Param1 set (miasmachainscloud); that row gets
++//   this one for now.
++// - Server hit 41 (0x140456270, not matched yet), miasmabolt: its first hit sub-missile at the unit hit (or where the
++//   missile is), for the missile's owner, skill and level. D2R's copies more of the missile's state across.
++static void MISSMODE_IblisDropAt(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pOwner, int nMissile, int nX, int nY)
++{
++    D2MissileStrc missileParams;
++    memset(&missileParams, 0, sizeof(missileParams));
++    missileParams.dwFlags = 1;
++    missileParams.pOwner = pOwner;
++    missileParams.nMissile = nMissile;
++    missileParams.nX = nX;
++    missileParams.nY = nY;
++    missileParams.nTargetX = nX;
++    missileParams.nTargetY = nY;
++    missileParams.nSkill = MISSILE_GetSkill(pMissile);
++    missileParams.nSkillLevel = MISSILE_GetLevel(pMissile);
++    MISSILES_CreateMissileFromParams(pGame, &missileParams);
++}
++
++static int __fastcall MISSMODE_SrvDo37_MiasmaCloudMaker(D2GameStrc* pGame, D2UnitStrc* pMissile)
++{
++    D2MissilesTxt* pTxt = SKILLS_GetMissilesTxtRecordFromUnit(pMissile);
++    if (!pTxt)
++        return 2;
++    D2UnitStrc* pOwner = SUNIT_GetOwner(pGame, pMissile);
++    for (int i = 0; i < 3; ++i)
++    {
++        if (pTxt->wSubMissile[i] > 0 && pOwner && IBLIS_WaveFramesElapsed(pMissile) == pTxt->dwParam[i])
++            MISSMODE_IblisDropAt(pGame, pMissile, pOwner, pTxt->wSubMissile[i], CLIENTS_GetUnitX(pMissile), CLIENTS_GetUnitY(pMissile));
++    }
++    return MISSMODE_SrvDo01_BasicMissile(pGame, pMissile);
++}
++
++static int __fastcall MISSMODE_SrvDo41_MiasmaCloud(D2GameStrc* pGame, D2UnitStrc* pMissile)
++{
++    D2MissilesTxt* pTxt = SKILLS_GetMissilesTxtRecordFromUnit(pMissile);
++    if (!pTxt)
++        return 2;
++    const int nEvery = pTxt->nInitSteps < 1 ? 1 : pTxt->nInitSteps;
++    const int nRadius = MISSILE_GetStreamRange(pMissile) < 1 ? 1 : MISSILE_GetStreamRange(pMissile);
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(MISSILE_GetSkill(pMissile));
++    D2UnitStrc* pOwner = SUNIT_GetOwner(pGame, pMissile);
++    if (pSkillsTxtRecord && pOwner && !(IBLIS_WaveFramesElapsed(pMissile) % nEvery))
++    {
++        D2DamageStrc damage;
++        MISSMODE_FillDamageParams(pGame, pOwner, pMissile, 0, &damage);
++        damage.dwHitFlags |= pTxt->dwHitFlags;
++        damage.wResultFlags |= pTxt->wResultFlags;
++        SKILLS_ApplyAreaDamage(pGame, pMissile, 0, 0, nRadius, &damage, pSkillsTxtRecord->dwAuraFilter);
++    }
++    return MISSMODE_SrvDo01_BasicMissile(pGame, pMissile);
++}
++
++static int __fastcall MISSMODE_SrvHit41_MiasmaBolt(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit)
++{
++    D2MissilesTxt* pTxt = SKILLS_GetMissilesTxtRecordFromUnit(pMissile);
++    D2UnitStrc* pOwner = SUNIT_GetOwner(pGame, pMissile);
++    if (pTxt && pOwner && pTxt->wHitSubMissile[0] >= 0)
++    {
++        D2UnitStrc* pAt = pUnit ? pUnit : pMissile;
++        MISSMODE_IblisDropAt(pGame, pMissile, pOwner, pTxt->wHitSubMissile[0], CLIENTS_GetUnitX(pAt), CLIENTS_GetUnitY(pAt));
++    }
++    return 2;
++}
++
++static int MISSMODE_IblisRegisterMiasma()
++{
++    gpfnMissileSrvDoFunctions[37] = &MISSMODE_SrvDo37_MiasmaCloudMaker;
++    gpfnMissileSrvDoFunctions[41] = &MISSMODE_SrvDo41_MiasmaCloud;
++    gpfMissileSrvHitFn[41] = &MISSMODE_SrvHit41_MiasmaBolt;
++    return 1;
++}
++static const int gbIblisMiasma = MISSMODE_IblisRegisterMiasma();
+diff -ruN a/Source/D2Game/MISSILES/Missiles.cpp b/Source/D2Game/MISSILES/Missiles.cpp
+--- a/Source/D2Game/MISSILES/Missiles.cpp	2026-12-04 22:30:55.154670989 -0800
++++ b/Source/D2Game/MISSILES/Missiles.cpp	2026-12-06 05:34:55.596056836 -0800
+@@ -62,6 +62,8 @@
+ }
+ 
+ 
++extern "C" int IBLIS_MissileRangeCalc(int nMissile);
++
+ // 0x0059F840
+ void __fastcall MISSILES_RemoveAll(D2GameStrc* pGame)
+ {
+@@ -338,6 +340,10 @@
+     }
+     else
+     {
++        const int nIblisRangeCalc = IBLIS_MissileRangeCalc(pMissileParams->nMissile);   // Iblis Engine: a formula Range
++        if (nIblisRangeCalc >= 0)
++            nRange = MISSILE_EvaluateMissileFormula(pMissile, pMissileParams->pOwner, nIblisRangeCalc, pMissileParams->nMissile, pMissileParams->nSkillLevel);
++        else
+         nRange = pMissilesTxtRecord->wRange + pMissileParams->nSkillLevel * pMissilesTxtRecord->wLevRange;
+         if ((pMissileParams->dwFlags & 8) && pMissilesTxtRecord->nSubLoop)
+         {

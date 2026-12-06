@@ -247,7 +247,7 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Cleave | waits on a function | server start 68 (not started); server do 164 (parked); client do 103 (verified) |
 | Mirrored Blades | waits on a function | server start 68 (not started); server do 166 (parked); client do 104 (verified) |
 | Sigil Lethargy | **ported** (0033) | server do 157 (loader slot, written from the tables); client do 101 (parked) |
-| Miasma Bolt | waits on a function | miasmaboltcloudmaker: missile server do 37 (verified); miasmaboltcloud: missile server do 41 (parked) |
+| Miasma Bolt | **ported** (0042) | miasmaboltcloudmaker: missile server do 37 (verified); miasmaboltcloud: missile server do 41 (parked, ported from its source); miasmabolt: missile server hit 41 (written from what it creates) |
 | Sigil Rancor | **ported** (0033) | server do 157 (loader slot, written from the tables); client do 101 (parked) |
 | Flame Wave | **ported** (0040) | server do 156 (parked, ported from its source); client do 100 (parked, ported from its source); flamewaveunveiling: missile server do 42 (verified); flamewaveunveiling: missile client do 73 (verified); flamewave: missile server do 38 (verified); flamewave: missile client do 71 (parked, ported from its source); the layouts they call (written from their disassembly) |
 | Miasma Chains | waits on a function | server do 167 (verified); miasmachainsmaker: missile server do 43 (parked); miasmachains: missile server do 45 (parked); miasmachains: missile client do 76 (parked); miasmachains: missile client hit 65 (verified); miasmachainscloudmaker: missile server do 43 (parked); miasmachainscloud: missile server do 41 (parked); miasmachainscloud: missile client do 74 (verified) |
@@ -391,6 +391,28 @@ field it adds, `D2MissileDataStrc::nIblisWave` (Include/IblisFlameWave.h has the
   log: 13 lanes in three steps (5, 4, 4), each waiting 17 frames, then fires of range 7 (6 on the outer lanes) on each
   subtile and lingering ones of 75 frames. The client side, cast from a temporary right-click hook (the test switches
   do not run a client do): the wave of big fire rolls out and leaves small lingering fires, no faults.
+
+## Miasma Bolt and missile ranges as formulas (engine/patches/0042)
+
+- **Ranges as formulas.** D2R made missiles.txt's Range a formula column: `par4+min(...)` (the Miasma clouds),
+  `skill('Miasma Chains'.len)`, `par1+2`, `100+(lvl*25)` (the Sigils). 1.14d reads the column as a number, so those
+  missiles lasted their leading digits or no frames at all. The engine also compiles a Range that is not a plain
+  number as a missile formula (D2Common/DATATBLS/MissileTbls.cpp, `IBLIS_MissileRangeCalc`), and both create
+  functions use it in place of Range + LevRange. Stock rows hold numbers and are untouched. The Sigils now last
+  100 + 25 per level frames, as in D2R, where they had 100.
+- **The bolt** (`miasmabolt`, 1.14d's do 1) on a hit runs server hit 41 (D2R `0x140456270`, not matched yet): its
+  hit sub-missile, `miasmaboltcloudmaker`, at the unit hit. D2R's also copies more of the bolt's state across.
+- **The maker** (server do 37, D2R `0x140454D30`, verified; 1.14d's do 37 was an empty slot): on the frame Param1
+  names (1) it drops `miasmaboltcloud`, then moves as do 1.
+- **The cloud** (server do 41, D2R `0x140455690`, parked, and its pulse `0x140466EA0`, from the disassembly): every
+  InitSteps frames (25) the cloud's damage, with its row's hit and result flags, to the units the skill's aura
+  filter allows within its stream range (at least 1), as 1.14d's do 3 family pulses, through
+  `SKILLS_ApplyAreaDamage`. ClientSend shows it on the client. D2R gives a row with Param1 set
+  (`miasmachainscloud`) another pulse (`0x140466530`), not read yet; that row gets this one meanwhile.
+- **Checked** with `-profile wcast -testlevel 38 -testdummy 2 -testskills 10 -testuse 395,0,0,0` and a temporary
+  log: the bolt hits the dummy, the maker drops the cloud, the cloud lasts 100 frames (50 + Enhanced Entropy 10 × 5,
+  from its Range formula) and pulses at frames 0, 25, 50 and 75. Not checked: the cloud's art on screen (none showed
+  in the shots).
 
 ## Skill descriptions (engine/patches/0020)
 
