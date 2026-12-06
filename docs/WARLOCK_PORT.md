@@ -100,6 +100,7 @@ pointer tables in its `.data`, slot 0 empty:
 | missile server damage | `0x142391270` | 35 |
 | missile client do | `0x142358430` | 92 |
 | missile client hit | `0x142358710` | 81 |
+| skill event | `0x14238e5c0` | 41 |
 
 (Server do 154 is `0x140523db0`, the Ring of Fire function ported in engine PR #130, and 158 is `0x140520cf0`, as an
 earlier note on the image had it.) The installed D2R.exe (3.4.95032) has the same lists, but its code is encrypted on
@@ -181,13 +182,14 @@ scripted clicks on the skill menu was not reliable.
 
 Each Warlock skill with every new function it reaches: its own server and client functions and, through its
 missiles and their sub-missiles, theirs (built from the mod's tables and the list above). A skill is ready to port when
-each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (engine PR #130).
+each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (engine PR #130), Death Mark
+(engine/patches/0010) and Eldritch Blast with the hexes' event 36 (engine/patches/0018).
 
 | Skill | State | New functions it needs (their state in Iblis-Resurrected) |
 |---|---|---|
-| Death Mark | ready to port | server do 155 (verified) |
-| Eldritch Blast | ready to port | server do 165 (verified); client do 109 (verified) |
-| Ring of Fire | ready to port | server do 154 (verified); client do 99 (verified); ringoffire: missile damage 17 (verified) |
+| Death Mark | **ported** (0010) | server do 155 (verified) |
+| Eldritch Blast | **ported** (0018), server side | server do 165 (verified); client do 109 (verified, not ported: the nova) |
+| Ring of Fire | **ported** (0006) | server do 154 (verified); client do 99 (verified); ringoffire: missile damage 17 (verified) |
 | Blood Oath | waits on a function | server start 66 (not started) |
 | Engorge | waits on a function | server do 161 (verified); client do 102 (parked) |
 | Blood Boil | waits on a function | server do 160 (verified); client do 105 (parked) |
@@ -209,19 +211,20 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Summon Tainted | no new code | - |
 | Summon Defiler | no new code | - |
 | Levitate | no new code | - |
-| Hex Bane | no new code | - |
-| Hex Siphon | no new code | - |
+| Hex Bane | **ported** (0018) | event 36 (parked, ported from its source) |
+| Hex Siphon | **ported** (0018) | event 36 |
 | Psychic Ward | no new code | - |
-| Hex Purge | no new code | - |
+| Hex Purge | hex ported (0018); explosions not | event 36 |
 | Enhanced Entropy | no new code | - |
 | Apocalypse | no new code | - |
 
 Two things the sources show that the port has to keep:
 
 - Eldritch Blast's server do (165) and client do (109) act only when the unit's extra flag 0x20000000 is set (unit
-  +0x128 in D2R's layout), and return at once otherwise. D2R sets that flag only around one call to the server skill
-  dispatcher, in `0x1404372e8`, which runs a skill outside a normal cast. Where the blast itself comes from on a
-  normal cast is still to be found.
+  +0x128 in D2R's layout), and return at once otherwise. D2R sets that flag around the periodic skill run
+  (`0x1404372e8`, 1.14d's `SKILLS_EventCallback_PeriodicSkillAura`): Eldritch Blast is a periodic skill (perdelay
+  30) whose server start 28 gives the Warlock its aura state, and each run then blasts hexed enemies. The engine marks
+  that run with a counter instead of the unit flag (`SKILLS_IsPeriodicSkillRun`, engine/patches/0018).
 - A D2RLoader slot (the Sigils' server do 157, Echoing Strike's damage 16) has no function in the image; those
   behaviours have to come from D2R's 3.4 code or the skill's description.
 
@@ -288,3 +291,25 @@ Two things the sources show that the port has to keep:
   checked against a stock Amazon's thrust, which is not a fair comparison. Whether the flight path matches D2R's
   own animation has not been compared.
 - Not checked: a Warlock skill used outside town, and the summons' rows (monstats) in play.
+
+## Eldritch Blast and the hexes (engine/patches/0018)
+
+- **The hexes** (Hex Bane, Hex Siphon, Hex Purge) keep 1.14d's server do 23, which puts the hex's state on the Warlock
+  and registers its aura events (`domeleeattack`, `domissiledamage`) with event function 36. 1.14d's event list
+  (`gpfnSkillEventCallbacks`, 50 slots) is fixed data whose slots from 32 on are empty, so the engine keeps the event
+  functions D2R added in a list of its own (`SKILLS_RegisterEventFunction`), used where 1.14d's slot is empty. Event 36
+  (D2R `0x14051FDA0`, parked in Iblis-Resurrected one byte off; ported from that source): the unit hit gets the hex's
+  aura target state (the debuffs, group 7) for the hex's calc1 frames, with its aura stats and the skill and level
+  recorded, replacing another hex of that group; calc3 goes in as charges.
+- **Eldritch Blast**, server do 165 (D2R `0x140523690`, its target callback `0x140523AB0`, both verified): on each
+  periodic run, every unit within the aura range (5) carrying a state of the aura target state's group gets the
+  skill's magic damage (with its synergies), calc1/calc2 as life and mana steal, its hexes renewed for their hex
+  skill's calc1 frames, and the srvoverlay (`surge_hex_explode`). Not in town. Its hits carry hit flag 0x20, so they
+  fire the Warlock's event 36 again, as in D2R.
+- **Checked** with `-profile wcast -testlevel 2 -testdummy 2 -testskills 10 -testcast 385,0,384,0,0`: Hex Bane on the
+  dummy for 150 frames on each hit, every periodic run hitting it (about 390 magic damage at level 10 with the Blade
+  Warp and Hex Purge synergies) with the overlay, no faults.
+- **Not yet:** the client do 109 (D2R's nova, `eldritchblastnova`, drawn on the periodic run; 1.14d's client isn't told
+  of that run); Hex Purge's explosions (its event setup for `hexpurgedebuff`); and synergies written with Param9 and
+  above, which 1.14d's skills.txt lacks (Hex Bane's debuff duration from Eldritch Blast, so it stays 150 frames).
+
