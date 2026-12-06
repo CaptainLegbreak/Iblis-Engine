@@ -19,6 +19,7 @@
 #include <cstring>
 #include <algorithm>
 #include <map>
+#include <set>
 #include <mutex>
 #include <memory>
 #include <array>
@@ -2891,9 +2892,21 @@ extern "C" void IBLIS_ModLogLine(const char* szLine)
         AppendFile(State().sBase + "ModLog.txt", std::string("  ") + szLine + "\r\n");
 }
 
+// The record number of the first row a mod added to the table being parsed, or -1 (IBLIS_ModMergeTable sets it,
+// Fog's Excel.cpp reads it, engine/patches/0026). A name column's index is the count of names seen so far, so in a table
+// with a name twice (1.14d's monstats.txt has cr_lancer8 twice) every row after the second lags its record by one;
+// 1.14d's own rows keep that, and rows a mod adds take their own record number, so a skill's "summon" or a row's
+// BaseId naming them reaches them, not the row before.
+static int gnIblisLinkAlignFrom = -1;
+extern "C" int IBLIS_ModLinkAlignFrom()
+{
+    return gnIblisLinkAlignFrom;
+}
+
 extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int nBaseSize, int* pnSize)
 {
     ModState& tState = const_cast<ModState&>(State());
+    gnIblisLinkAlignFrom = -1;
     if (pnSize)
         *pnSize = 0;
     if (!tState.bActive || !szTable || !pBase || nBaseSize <= 0)
@@ -2922,6 +2935,28 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
     NumberAddedRows(sTable, aHeader, aRows);
     if (sApplied.empty())
         return nullptr;
+    {
+        // The first row whose name the table didn't have: its record number, "Expansion" lines not counted.
+        std::set<std::string> aBaseNames;
+        for (size_t i = 1; i < aLines.size(); ++i)
+        {
+            const std::vector<std::string> aCells = SplitTabs(aLines[i]);
+            if (!aCells.empty())
+                aBaseNames.insert(Lower(aCells[0]));
+        }
+        int nRecord = 0;
+        for (const auto& aRow : aRows)
+        {
+            if (!aRow.empty() && aRow[0] == "Expansion")
+                continue;
+            if (!aRow.empty() && !aRow[0].empty() && !aBaseNames.count(Lower(aRow[0])))
+            {
+                gnIblisLinkAlignFrom = nRecord;
+                break;
+            }
+            ++nRecord;
+        }
+    }
     // The engine's own columns (IsEngineColumn): kept by row, then left out of what the game parses.
     const size_t nTableColumns = SplitTabs(aLines[0]).size();
     if (aHeader.size() > nTableColumns)

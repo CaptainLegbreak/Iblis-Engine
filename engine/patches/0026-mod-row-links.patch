@@ -1,0 +1,21 @@
+diff -ruN a/Source/Fog/Src/Excel/Excel.cpp b/Source/Fog/Src/Excel/Excel.cpp
+--- a/Source/Fog/Src/Excel/Excel.cpp	2026-12-06 00:31:06.658704725 -0800
++++ b/Source/Fog/Src/Excel/Excel.cpp	2026-12-06 00:30:53.550649895 -0800
+@@ -84,6 +84,7 @@
+ int __stdcall FOG_10216_AddRecordToLinkingTable(D2TxtLinkStrc* pLinker, const char* szCode); // 0x006BD500
+ 
+ int __fastcall EXCEL_GetOrAddLinkIndex(D2TxtLinkStrc* pLinker, const char* szText); // 0x006BD5A0
++extern "C" int IBLIS_ModLinkAlignFrom();   // Iblis Engine: engine/platform/Mods.cpp
+ 
+ extern "C" int __stdcall FOG_GetLinkIndexByCode(D2TxtLinkStrc* pLink, unsigned int nCode, int bLogError); // 0x006BD130
+ 
+@@ -356,6 +357,9 @@
+     }
+     case 16:{char* start=dst;char* end=dst+field->nFieldLength-1;while(*input&&dst<end)*dst++=*input++;*dst=0;while(*input)++input;++input;FOG_10216_AddRecordToLinkingTable(*(D2TxtLinkStrc**)field->pLinker,start);break;}
+     case 17:case 18:{char name[32];char* p=name;while(*input&&p<name+31)*p++=*input++;*p=0;while(*input)++input;++input;D2TxtLinkStrc* const tArg4 = *(D2TxtLinkStrc**)field->pLinker;
++    // Iblis Engine: a row a mod adds takes its own record number as its name's index, past any lag a name given twice
++    // left in the table's own rows (engine/platform/Mods.cpp, IBLIS_ModLinkAlignFrom).
++    {const int nIblisFrom=IBLIS_ModLinkAlignFrom();if(nIblisFrom>=0&&row>=nIblisFrom&&tArg4->count<row&&FOG_GetLinkIndex(tArg4,name,0)<0)tArg4->count=row;}
+     int index=EXCEL_GetOrAddLinkIndex(tArg4,name);char* rec=output+field->nFieldOffset;if(field->nFieldType==17)*(unsigned short*)rec=(unsigned short)index;else *(int*)rec=index;break;}
+     default:SKIP_CELL();break;
+     }
