@@ -1,0 +1,126 @@
+diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA9C0.cpp
+--- a/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-06 15:21:07.639065491 -0800
++++ b/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-06 15:04:07.348559983 -0800
+@@ -91,6 +91,39 @@
+ 
+ 
+ 
++// Iblis Engine: a mod class whose manifest entry says "skillPanel": "spellbook" (docs/MODDING.md, "Classes";
++// engine/patches/0063) shows in its skill panel, as Diablo's spellbook does, the skills the player has that belong to no
++// class and that skilldesc.txt puts on a page, each at its page, row and column, instead of its class's own list; every
++// other class's panel lists its class's skills as before.
++extern "C" int IBLIS_ModClassSpellbook(int nClass);
++static int gaIblisTreeSkills[128];
++
++static int IBLIS_TreeSkillCount(int nClass)
++{
++    if (!IBLIS_ModClassSpellbook(nClass))
++        return SKILLS_GetPlayerSkillCount(nClass);
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    int nCount = 0;
++    for (int nSkillId = 0; pPlayer && nSkillId < sgptDataTables->nSkillsTxtRecordCount && nCount < 128; ++nSkillId)
++    {
++        D2SkillsTxt* pSkillsTxt = &sgptDataTables->pSkillsTxt[nSkillId];
++        if (pSkillsTxt->nCharClass >= 0)
++            continue;
++        D2SkillDescTxt* pDesc = SKILLTREE_GetSkillDescRec(nSkillId);
++        if (!pDesc || !pDesc->nSkillPage || !SKILLS_GetSkillById(pPlayer, nSkillId, -1))
++            continue;
++        gaIblisTreeSkills[nCount++] = nSkillId;
++    }
++    return nCount;
++}
++
++static int IBLIS_TreeSkillId(int nClass, int nIndex)
++{
++    if (!IBLIS_ModClassSpellbook(nClass))
++        return SKILLS_GetClassSkillId(nClass, nIndex);
++    return nIndex >= 0 && nIndex < 128 ? gaIblisTreeSkills[nIndex] : -1;
++}
++
+ // 0x004AA900
+ int __cdecl SKILLTREE_IsSkillPointsHighlighted()
+ {
+@@ -496,9 +529,9 @@
+     {
+         if (STATLIST_GetUnitBaseStat(pPlayer, STAT_SKILLPTS, 0) <= 0)
+         {
+-            for (int i = 0; i < SKILLS_GetPlayerSkillCount(nClassId); ++i)
++            for (int i = 0; i < IBLIS_TreeSkillCount(nClassId); ++i)
+             {
+-                const int nSkillId = SKILLS_GetClassSkillId(nClassId, i);
++                const int nSkillId = IBLIS_TreeSkillId(nClassId, i);
+                 D2SkillsTxt* pSkillsTxt = SCMD_GetSkillsTxtRecord(nSkillId);
+                 if (!pSkillsTxt)
+                     continue;
+@@ -582,9 +615,9 @@
+     {
+         if (STATLIST_GetUnitBaseStat(pPlayer, STAT_SKILLPTS, 0) > 0)
+         {
+-            for (int i = 0; i < SKILLS_GetPlayerSkillCount(nClassId); ++i)
++            for (int i = 0; i < IBLIS_TreeSkillCount(nClassId); ++i)
+             {
+-                const int nSkillId = SKILLS_GetClassSkillId(nClassId, i);
++                const int nSkillId = IBLIS_TreeSkillId(nClassId, i);
+                 if (!SCMD_GetSkillsTxtRecord(nSkillId))
+                     continue;
+ 
+@@ -681,9 +714,9 @@
+         const int nNewSkills = STATLIST_GetUnitBaseStat(pPlayer, STAT_SKILLPTS, 0);
+         if (nNewSkills > 0)
+         {
+-            for (int i = 0; i < SKILLS_GetPlayerSkillCount(nClassId); ++i)
++            for (int i = 0; i < IBLIS_TreeSkillCount(nClassId); ++i)
+             {
+-                const int nSkillId = SKILLS_GetClassSkillId(nClassId, i);
++                const int nSkillId = IBLIS_TreeSkillId(nClassId, i);
+                 D2SkillsTxt* pSkillsTxt = SCMD_GetSkillsTxtRecord(nSkillId);
+                 if (!pSkillsTxt)
+                     continue;
+@@ -849,7 +882,7 @@
+     D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
+     if (pPlayer)
+     {
+-        for (int i = 0; i < SKILLS_GetPlayerSkillCount(GAME_GetUnitClassId(pPlayer)); ++i)
++        for (int i = 0; i < IBLIS_TreeSkillCount(GAME_GetUnitClassId(pPlayer)); ++i)
+         {
+             if (gaSkillButtonState[i] == 1)
+             {
+@@ -897,9 +930,9 @@
+     int bCanLearn;
+     int nLevel;
+     const int nPoints = STATLIST_GetUnitBaseStat(pPlayer, STAT_SKILLPTS, 0);
+-    for (int i = 0; i < SKILLS_GetPlayerSkillCount(nClass); ++i)
++    for (int i = 0; i < IBLIS_TreeSkillCount(nClass); ++i)
+     {
+-        const int nSkillId = SKILLS_GetClassSkillId(nClass, i);
++        const int nSkillId = IBLIS_TreeSkillId(nClass, i);
+         D2SkillsTxt* pSkillsTxtRecord = SKILLTREE_GetSkillsTxtRecord(nSkillId);
+         if (!pSkillsTxtRecord)
+         {
+@@ -994,9 +1027,9 @@
+         TEXT_DrawCenteredText(nX - 0x41, gnScreenHeight + gnPanelOffsetY - 0x190, nX - 0x19, wszText, 0);
+     }
+ 
+-    for (int i = 0; i < SKILLS_GetPlayerSkillCount(GAME_GetUnitClassId(pPlayer)); ++i)
++    for (int i = 0; i < IBLIS_TreeSkillCount(GAME_GetUnitClassId(pPlayer)); ++i)
+     {
+-        const int nSkillId = SKILLS_GetClassSkillId(GAME_GetUnitClassId(pPlayer), i);
++        const int nSkillId = IBLIS_TreeSkillId(GAME_GetUnitClassId(pPlayer), i);
+         D2SkillsTxt* pSkillsTxt = SKILLTREE_GetSkillsTxtRecord(nSkillId);
+         if (!pSkillsTxt)
+         {
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-06 15:21:07.766661450 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-06 15:11:53.449206223 -0800
+@@ -3009,6 +3009,10 @@
+     if (!pUser || nSkillId < 0 || nSkillId >= sgptDataTables->nSkillsTxtRecordCount || nLevel < 1)
+         return 0;
+     D2GAME_SetSkills((D2UnitStrc*)pUser, nSkillId, nLevel, 0);
++    // the client learns of it as from a respec or a load (engine/patches/0063): without this the skill shows only after
++    // the next load
++    D2GAME_PACKETS_SendPacket0x21_UpdateSkills(UnitGetClient((D2UnitStrc*)pUser, ".\\ITEMS\\ItemMode.cpp", __LINE__), (D2UnitStrc*)pUser,
++        nSkillId, nLevel, 0);
+     return 1;
+ }
+ 
