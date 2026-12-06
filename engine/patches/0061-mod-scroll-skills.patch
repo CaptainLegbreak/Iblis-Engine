@@ -1,0 +1,95 @@
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-06 13:50:01.578940688 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-06 13:43:41.274548191 -0800
+@@ -6311,3 +6311,67 @@
+     { 19, 0x12 },
+     { 27, 0x19 }
+ }; // 0x00731FEC
++
++// ---- Iblis Engine: a native skill that is a scroll's (engine/patches/0061) ----
++// A mod's skill whose skills.txt row is marked scroll, as the scroll and book skills are, but whose do function is its
++// own (a native skill.cast behaviour, or a spell's do function) rather than the scrolls' 113, uses up one of the scrolls
++// (or a charge of a book) naming it in books.txt when its cast did something: what Diablo II's own scroll skill does
++// through its item (SKILLS_SrvDo113_Scroll_Book and the use above), without the item's pSpell. Hellfire's runes are such
++// scrolls in the Darkening.
++extern "C" int IBLIS_ItemUseUpScroll(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId)
++{
++    if (!pGame || !pUnit || !pUnit->pInventory || nSkillId < 0)
++        return 0;
++    D2UnitStrc* pNode = INVENTORY_GetFirstItem(pUnit->pInventory);
++    D2UnitStrc* pItem = 0;
++    int bBook = 0;
++    for (; pNode; pNode = INVENTORY_GetNextItem(pNode))
++    {
++        pItem = INVENTORY_UnitIsItem(pNode);
++        const int nPage = INVENTORY_GetItemNodePage(pNode);
++        if (!pItem || (nPage != 1 && nPage != 2))
++            continue;
++        D2BooksTxt* pBook = DATATBLS_GetBooksTxtRecord(ITEMS_GetSuffixId(pItem, 0));
++        if (ITEMSIsA(pItem, ITEMTYPE_BOOK) && pBook && pBook->dwBookSkillId == nSkillId && STATLIST_UnitGetStatValue(pItem, STAT_QUANTITY, 0) > 0)
++        {
++            bBook = 1;
++            break;
++        }
++        if (ITEMSIsA(pItem, ITEMTYPE_SCROLL) && pBook && pBook->dwScrollSkillId == nSkillId)
++            break;
++    }
++    if (!pNode || !pItem)
++        return 0;
++    if (bBook)
++    {
++        STATLIST_AddUnitStat(pItem, STAT_QUANTITY, -1, 0);
++        D2GAME_PACKETS_SendPacket0x3E(UnitGetClient(pUnit, ".\\ITEMS\\ItemMode.cpp", __LINE__), pItem, 1, STAT_QUANTITY, STATLIST_UnitGetStatValue(pItem, STAT_QUANTITY, 0), 0);
++        ITEMMODE_DecrementBookScrollSkillQuantity(pUnit, nSkillId);
++        return 1;
++    }
++    D2SkillStrc* pSkill = SKILLS_GetSkillById(pUnit, nSkillId, -1);
++    if (pSkill)
++    {
++        int nQuantity = SKILLS_GetQuantity(pSkill) - 1;
++        if (nQuantity <= 0)
++        {
++            if (UNITS_GetRightSkill(pUnit) == pSkill)
++                D2GAME_AssignSkill(pUnit, 0, SKILL_ATTACK, -1);
++            nQuantity = 0;
++        }
++        SKILLS_SetQuantity(pSkill, nQuantity);
++        D2GAME_PACKETS_SendPacket0x22(UnitGetClient(pUnit, ".\\ITEMS\\ItemMode.cpp", __LINE__), pUnit->dwUnitType, pUnit->dwUnitId, nSkillId, nQuantity);
++    }
++    if (INVENTORY_GetItemNodePage(pNode) == 2)
++    {
++        const int nBeltX = CLIENTS_GetUnitX(pItem);
++        ITEMMODE_RemoveBeltItem(pGame, pUnit, pItem);
++        ITEMMODE_CompactBeltColumn(pGame, pUnit, nBeltX);
++    }
++    else
++    {
++        ITEMMODE_ClearTargetingFlags(pUnit, ".\\ITEMS\\ItemMode.cpp", __LINE__);
++        ITEMMODE_RemoveItemAndNotify(pGame, pUnit, pItem);
++    }
++    return 1;
++}
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 13:50:01.593897590 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 13:43:41.273946224 -0800
+@@ -3146,6 +3146,8 @@
+     return 1;
+ }
+ 
++extern "C" int IBLIS_ItemUseUpScroll(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId);   // D2Game/ITEMS/ItemMode.cpp
++
+ // 0x0056F7F0
+ int __fastcall SKILLS_ExecuteSkill(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int bApplyCosts, int bSkipSkillCheck, int bItemEffect)
+ {
+@@ -3219,6 +3221,11 @@
+     {
+         nResult = pDoFunc(pGame, pUnit, nSkillId, nSkillLevel);
+     }
++    // Iblis Engine: a mod's scroll skill (marked scroll, with a do function other than the scrolls' own, 113, which
++    // uses its item itself) uses up one of its scrolls when the cast did something (engine/patches/0061)
++    if (nResult && pUnit->dwUnitType == UNIT_PLAYER && SKILLS_CHECK_FLAG(pSkillsTxtRecord, 36 /* scroll */)
++        && pSkillsTxtRecord->wSrvDoFunc != 113)
++        IBLIS_ItemUseUpScroll(pGame, pUnit, nSkillId);
+ 
+     if (pSkillsTxtRecord->wSrvMissile >= 0 && VIEW_GetMissilesTxtRecord(pSkillsTxtRecord->wSrvMissile))
+     {
