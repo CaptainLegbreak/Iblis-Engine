@@ -231,6 +231,11 @@ typedef struct IblisEngine
     /* the nearest living player or monster (its owner too) within nRadius sub-tiles of the missile on either axis, as
      * this side knows them: 1 and its type (IBLIS_UNIT_*), id and position, or 0; any pointer may be null */
     int (*MissileFindUnit)(int nRadius, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);
+
+    /* A unit's life and most life, in whole points, on the server: from a skill.cast behaviour, or from a missile.move
+     * behaviour on the server's side, where the Skill commands act for the missile's owner with the missile's skill
+     * and level (on a client's side they do nothing and return 0) */
+    int (*SkillUnitLife)(int nUnitType, unsigned int nUnitId, int* pnLife, int* pnMaxLife);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);

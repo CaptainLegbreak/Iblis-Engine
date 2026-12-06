@@ -1257,6 +1257,7 @@ extern "C" int IBLIS_MissileTurn(int nX, int nY);
 extern "C" int IBLIS_MissileEnd(void);
 extern "C" int IBLIS_MissileSpawn(const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);
 extern "C" int IBLIS_MissileFindUnit(int nRadius, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);
+extern "C" int IBLIS_SkillUnitLife(int nUnitType, unsigned int nUnitId, int* pnLife, int* pnMaxLife);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
     const char* szAfterState, int nAfterFrames, int nEndLifeCost);
 namespace
@@ -1375,6 +1376,7 @@ void LoadNatives(ModState& tState)
         tEngine.MissileEnd = &IBLIS_MissileEnd;
         tEngine.MissileSpawn = &IBLIS_MissileSpawn;
         tEngine.MissileFindUnit = &IBLIS_MissileFindUnit;
+        tEngine.SkillUnitLife = &IBLIS_SkillUnitLife;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
