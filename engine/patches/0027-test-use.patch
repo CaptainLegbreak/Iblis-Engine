@@ -1,0 +1,162 @@
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-06 00:46:10.859464667 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-06 00:34:02.765279610 -0800
+@@ -1750,8 +1750,18 @@
+     int nSkillLevel;
+     int nCasts;
+     const int* pCasts;
++    int nUses;
++    const int* pUses;
+ };
+ 
++int __fastcall D2GAME_PACKETCALLBACK_Rcv0x0D_RightSkillOnUnit(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pPacket, int nSize);
++void __fastcall D2GAME_AssignSkill(D2UnitStrc* pUnit, int bLeftSkill, int nSkillId, int nFlags);
++extern "C" void IBLIS_ModLogLine(const char* szLine);
++D2SkillStrc* __stdcall UNITS_GetRightSkill(D2UnitStrc* hUnit);
++int __stdcall SKILLS_GetUseState(D2UnitStrc* pUnit, D2SkillStrc* ptSkill);
++int __stdcall SKILLS_GetSkillIdFromSkill(D2SkillStrc* pSkill, const char* szFile, int nLine);
++int __stdcall SKILLS_GetSkillModeFromUnit(D2UnitStrc* pUnit, D2SkillStrc* pSkill);
++
+ void __fastcall SKILLS_ExecuteServerDoFunction(D2GameStrc* pGame, D2UnitStrc* pUnit, int nDoFunc, int nSkillId, int nSkillLevel);
+ int __fastcall SKILLS_SchedulePeriodicSkill(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int bUseRightSkill);
+ void __fastcall SKILLS_ApplyDamageToTarget(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pUnit, D2DamageStrc* pDamage, int nUnused);
+@@ -1803,6 +1813,83 @@
+     {
+         STATES_ToggleState(pDummy, 21 /* stunned */, 1);
+ 
++        // -testuse: each drop in the dummy's life (checked every frame), so each cast's hits show in the log
++        static int anLastLife[8];
++        static int anLastSkill[8];
++        if (pState->nUses > 0)
++        {
++            const int nLife = STATLIST_UnitGetStatValue(pDummy, STAT_HITPOINTS, 0) >> 8;
++            if (nLife > anLastLife[nSlot])
++                anLastLife[nSlot] = nLife;   // healed: only the hits are logged
++            if (nLife < anLastLife[nSlot])
++            {
++                const int anValues[3] = { anLastSkill[nSlot], anLastLife[nSlot], nLife };
++                char szLine[96] = "-testuse: after skill, the dummy's life went from, to:";
++                int n = 0;
++                while (szLine[n])
++                    ++n;
++                for (int v : anValues)
++                {
++                    char szDigits[12];
++                    int d = 0;
++                    unsigned int u = v < 0 ? 0u - (unsigned int)v : (unsigned int)v;
++                    do { szDigits[d++] = (char)('0' + u % 10); u /= 10; } while (u && d < 11);
++                    szLine[n++] = ' ';
++                    if (v < 0)
++                        szLine[n++] = '-';
++                    while (d)
++                        szLine[n++] = szDigits[--d];
++                }
++                szLine[n] = 0;
++                IBLIS_ModLogLine(szLine);
++                anLastLife[nSlot] = nLife;
++            }
++        }
++
++        // -testuse: the next skill of the list, given to the player and cast at the dummy as the player's right skill,
++        // as a click on it does (the cast's animation, its client side and its mana, refilled first)
++        if (pState->nUses > 0 && !(pGame->dwGameFrame % 75))
++        {
++            const int nSkillId = pState->pUses[gnIblisTestCast[nSlot]++ % pState->nUses];
++            if (nSkillId > 0 && nSkillId < sgptDataTables->nSkillsTxtRecordCount)
++            {
++                anLastSkill[nSlot] = nSkillId;
++                D2GAME_SetSkills(pPlayer, nSkillId, pState->nSkillLevel > 0 ? pState->nSkillLevel : 1, 0);
++                D2GAME_AssignSkill(pPlayer, 0, nSkillId, -1);
++                STATLIST_SetUnitStat(pPlayer, STAT_MAXMANA, 1000 << 8, 0);   // enough for any spell
++                STATLIST_SetUnitStat(pPlayer, STAT_MANA, 1000 << 8, 0);
++                unsigned char aPacket[9] = { 0x0D };
++                const unsigned int dwType = UNIT_MONSTER;
++                const unsigned int dwGuid = pDummy->dwUnitId;
++                memcpy(aPacket + 1, &dwType, 4);
++                memcpy(aPacket + 5, &dwGuid, 4);
++                const int nResult = D2GAME_PACKETCALLBACK_Rcv0x0D_RightSkillOnUnit(pGame, pPlayer, aPacket, sizeof(aPacket));
++                D2SkillStrc* pRight = UNITS_GetRightSkill(pPlayer);
++                // the log line: the dummy's life (what the casts before did), skill, right skill, its use state and mode, the request's result, the player's mode
++                const int anValues[8] = { (int)pDummy->dwUnitId, STATLIST_UnitGetStatValue(pDummy, STAT_HITPOINTS, 0) >> 8, nSkillId, pRight ? SKILLS_GetSkillIdFromSkill(pRight, __FILE__, __LINE__) : -1,
++                    pRight ? SKILLS_GetUseState(pPlayer, pRight) : -1, pRight ? SKILLS_GetSkillModeFromUnit(pPlayer, pRight) : -1,
++                    nResult, (int)pPlayer->dwAnimMode };
++                char szLine[128] = "-testuse: dummy, its life, skill, right skill, use state, mode, request, player mode:";
++                int n = 0;
++                while (szLine[n])
++                    ++n;
++                for (int v : anValues)
++                {
++                    char szDigits[12];
++                    int d = 0;
++                    unsigned int u = v < 0 ? 0u - (unsigned int)v : (unsigned int)v;
++                    do { szDigits[d++] = (char)('0' + u % 10); u /= 10; } while (u && d < 11);
++                    szLine[n++] = ' ';
++                    if (v < 0)
++                        szLine[n++] = '-';
++                    while (d)
++                        szLine[n++] = szDigits[--d];
++                }
++                szLine[n] = 0;
++                IBLIS_ModLogLine(szLine);
++            }
++        }
++
+         // -testcast: the next skill of the list, at the dummy, through its server do function (no animation)
+         if (pState->nCasts > 0 && !(pGame->dwGameFrame % 75))
+         {
+@@ -1850,6 +1937,18 @@
+ // given, and makes a new one when it dies. -testskills L gives each player every skill of its class at level L.
+ // -testcast A,B,... has each player use those skills in turn at its dummy every three seconds, through their server
+ // do functions (the server's side only: no animation, mana or client function). Without any of them nothing happens.
++// -testuse watches the dummy's life every frame; the other switches run every 25
++static int IBLIS_TestEveryFrame()
++{
++    static int nUse = -2;
++    if (nUse == -2)
++    {
++        int anUses[1];
++        nUse = IBLIS_TestSwitchList("-testuse", anUses, 1);
++    }
++    return nUse > 0;
++}
++
+ static void IBLIS_TestUpdate(D2GameStrc* pGame)
+ {
+     static int nLevel = -2;
+@@ -1857,14 +1956,17 @@
+     static int nSkillLevel = -2;
+     static int anCasts[16];
+     static int nCasts = 0;
++    static int anUses[32];
++    static int nUses = 0;
+     if (nLevel == -2)
+     {
+         nLevel = IBLIS_TestSwitch("-testlevel");
+         nDummy = IBLIS_TestSwitch("-testdummy");
+         nSkillLevel = IBLIS_TestSwitch("-testskills");
+         nCasts = IBLIS_TestSwitchList("-testcast", anCasts, 16);
++        nUses = IBLIS_TestSwitchList("-testuse", anUses, 32);
+     }
+-    if (nLevel <= 0 && nDummy < 0 && nSkillLevel <= 0 && nCasts <= 0)
++    if (nLevel <= 0 && nDummy < 0 && nSkillLevel <= 0 && nCasts <= 0 && nUses <= 0)
+         return;
+ 
+     if (gpIblisTestGame != pGame)
+@@ -1876,7 +1978,7 @@
+         memset(gnIblisTestCast, 0, sizeof(gnIblisTestCast));
+     }
+ 
+-    IblisTestState tState = { pGame, nLevel, nDummy, nSkillLevel, nCasts, anCasts };
++    IblisTestState tState = { pGame, nLevel, nDummy, nSkillLevel, nCasts, anCasts, nUses, anUses };
+     GAME_ForEachIngameClient(pGame, IBLIS_TestClient, &tState);
+ }
+ 
+@@ -1928,7 +2030,7 @@
+     GAME_DeleteInactiveItems(pGame);
+ 
+     // Iblis Engine: -testlevel / -testdummy, for checking skills (docs/MODDING.md, "Test switches"); off by default
+-    if (!(pGame->dwGameFrame % 25))
++    if (!(pGame->dwGameFrame % 25) || IBLIS_TestEveryFrame())
+         IBLIS_TestUpdate(pGame);
+ }
+ 
