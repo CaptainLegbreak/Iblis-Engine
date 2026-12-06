@@ -252,7 +252,7 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Flame Wave | **ported** (0040) | server do 156 (parked, ported from its source); client do 100 (parked, ported from its source); flamewaveunveiling: missile server do 42 (verified); flamewaveunveiling: missile client do 73 (verified); flamewave: missile server do 38 (verified); flamewave: missile client do 71 (parked, ported from its source); the layouts they call (written from their disassembly) |
 | Miasma Chains | **ported, in part** (0043) | server do 167 (verified); miasmachainsmaker and miasmachainscloudmaker: missile server do 43 (parked, written in part from its disassembly); miasmachains: missile server do 45 (parked, moves as do 1 for now); miasmachains: missile client do 76 (parked, not ported); miasmachains: missile client hit 65 (verified); miasmachainscloud: missile server do 41 (0042; D2R's Param1 pulse not read yet) |
 | Sigil Death | **ported** (0033, 0035) | server do 157; client do 101; events 33 and 34; Sigil Death Explosion's server do 153 (verified) |
-| Abyss | waits on a function | abysscenter: missile server do 39 (parked); abyssexplode: missile server do 39 (parked) |
+| Abyss | **ported** (0044) | abysscenter, abyssexplode: missile server do 39 (parked, written from its disassembly; the pull toward the centre left out) |
 | Summon Goatman | no new code | - |
 | Demonic Mastery | no new code | - |
 | Summon Tainted | no new code | - |
@@ -429,6 +429,23 @@ field it adds, `D2MissileDataStrc::nIblisWave` (Include/IblisFlameWave.h has the
   pulses with do 41 (0042) every 25 frames.
 - **Checked** with `-testuse 399,0,0,0,0,0,0` and a temporary log: the maker, the chains' hit, the cloud maker and
   four cloud pulses, in order, no faults.
+
+## Abyss and missile Radius (engine/patches/0044)
+
+- **Radius.** D2R's missiles.txt has a Radius column, a formula (the Miasma clouds 2 to 4 by Enhanced Entropy's
+  level, Abyss `min((par3+(sksrc('Enhanced Entropy'.lvl)/par5)),11)`, the Sigils 4/6/8). `resurrected_tables.py`
+  now writes it; the mod loader keeps it beside the table (engine/platform/Mods.cpp, `IBLIS_ModMissileRadius`), the
+  table loader compiles it as a missile formula, and both create functions put its value in the missile's stream
+  range, where D2R's missile functions read it (the Miasma clouds' pulse, 0042). Rows without it (every stock row)
+  are untouched. Formulas with a keyword 1.14d lacks come out short: `sksrc` (the source unit's skill) gives Abyss a
+  radius of 3 where D2R's is 9 at Enhanced Entropy 10.
+- **Abyss** (`abysscenter` and `abyssexplode`, server do 39, D2R `0x1404576B0`, parked; from the disassembly): every
+  Param1 frames (12) the missile's damage, with its row's hit and result flags, to the units within its Radius (unit
+  filter 0xA783 as D2R passes); result flag 0x40 only on the first pulse, as D2R clears it after. D2R's callback
+  also pulls the units toward the centre (Param3/Param4, "pull range"); not ported. The cast is 1.14d's start 14
+  and do 28; `abysscenter`'s hit 11 is 1.14d's.
+- **Checked** with `-testuse 402,0,0,0,0,0,0` and a temporary log: `abysscenter` lasts 50 frames (Range `par2`) and
+  pulses at frames 0, 12, 24, 36, 48 (the first with result flags 0x45, then 0x05), then `abyssexplode` once.
 
 ## Skill descriptions (engine/patches/0020)
 

@@ -2096,6 +2096,8 @@ void AppendFile(const std::string& sPath, const std::string& sText)
 // passed to the game's parser.
 static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn)
 {
+    if (sTable == "missiles")
+        return Lower(sColumn) == "radius";   // D2R's missiles.txt Radius, a formula (IBLIS_ModMissileRadius)
     if (sTable != "skills")
         return false;
     const std::string sName = Lower(sColumn);
@@ -2103,6 +2105,22 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
         return false;
     const int nParam = std::atoi(sName.c_str() + 5);
     return nParam >= 9 && nParam <= 20 && sName == "param" + std::to_string(nParam);
+}
+
+// missiles.txt's Radius by missile row, from the merged table: D2R's formula, compiled as a missile formula by the
+// game's table loader (D2Common/DATATBLS/MissileTbls.cpp, IBLIS_MissileRadiusCalc; engine/patches/0044).
+static std::vector<std::string>& MissileRadius()
+{
+    static std::vector<std::string> aRadius;
+    return aRadius;
+}
+
+extern "C" const char* IBLIS_ModMissileRadius(int nRow)
+{
+    const auto& aRadius = MissileRadius();
+    if (nRow < 0 || static_cast<size_t>(nRow) >= aRadius.size() || aRadius[static_cast<size_t>(nRow)].empty())
+        return nullptr;
+    return aRadius[static_cast<size_t>(nRow)].c_str();
 }
 
 // skills.txt's Param9-Param20 by skill row, from the merged table (IBLIS_ModMergeTable).
@@ -3261,6 +3279,21 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
     const size_t nTableColumns = SplitTabs(aLines[0]).size();
     if (aHeader.size() > nTableColumns)
     {
+        if (sTable == "missiles")
+        {
+            auto& aRadius = MissileRadius();
+            aRadius.assign(aRows.size(), std::string());
+            for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
+                if (Lower(aHeader[nColumn]) == "radius")
+                    for (size_t nRow = 0; nRow < aRows.size(); ++nRow)
+                        if (nColumn < aRows[nRow].size())
+                        {
+                            std::string sValue = aRows[nRow][nColumn];
+                            if (sValue.size() >= 2 && sValue.front() == '"' && sValue.back() == '"')
+                                sValue = sValue.substr(1, sValue.size() - 2);
+                            aRadius[nRow] = sValue;
+                        }
+        }
         if (sTable == "skills")
         {
             auto& aParams = SkillExtraParams();
