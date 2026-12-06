@@ -1,0 +1,16 @@
+diff -ruN a/Source/D2CMP/SRC/SpriteCache.cpp b/Source/D2CMP/SRC/SpriteCache.cpp
+--- a/Source/D2CMP/SRC/SpriteCache.cpp	2026-12-05 23:26:25.978404301 -0800
++++ b/Source/D2CMP/SRC/SpriteCache.cpp	2026-12-05 23:26:25.579611049 -0800
+@@ -337,6 +337,12 @@
+     {
+         wsprintfA(szOut, "%s\\%s.dcc", szDir, szName);
+         pContext->dwFlags |= 1;
++        // Iblis Engine: a mod's missile (or other flat-path sprite) as a .dc6 where it has no .dcc (docs/MODDING.md).
++        if (*IBLIS_ModProfile() && IBLIS_ModPrefersDc6(szOut))
++        {
++            wsprintfA(szOut, "%s\\%s.dc6", szDir, szName);
++            pContext->dwFlags &= ~1;
++        }
+     }
+     else
+     {
