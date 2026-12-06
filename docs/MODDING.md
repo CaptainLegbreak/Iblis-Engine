@@ -266,8 +266,17 @@ framework step D4 in docs/DARKENING.md). Its `places` entry names three files:
   as Diablo II's sprites are, lit as a unit on the square is.
 - **Collision** comes from the squares' SOL: blocks walking, sight and missiles as Diablo II's sub-tile bits 1, 2
   and 4, in place of the plain floor tiles of the level's preset map, which gives Diablo II its rooms.
-- **Not yet:** each tileset's own palette and its colour cycling (the Caves' lava); the walls going see-through in
-  front of the player (Diablo I's transparency); the automap.
+- **Its own palette** (`"palette"`, a `.d1pal`: the level's 256 colours as red, green, blue, then each colour's
+  nearest in Diablo II's Act I palette) and **colour cycling** (`"cycle": [[1, 31]]`, up to four ranges each turned
+  one step per 50 ms, Diablo I's tick: the Caves' lava). With SDL presenting the frame (the default), the pillars are
+  drawn in the level's own indices, lit by Diablo I's light (16 levels, each colour's nearest at that brightness,
+  computed from the palette), and shown in the level's colours; everything else (units, missiles, the HUD) in the
+  game's (engine/patches/0017-d1-palettes.patch, engine/platform/SdlVideo.cpp). The frame is still one 8-bit
+  picture: the palette layer keeps its own copy of the pillars it drew, and a pixel shows in the level's colours
+  while it still holds its pillar's index. Without SDL (`-nosdl`, `-3dfx` ...) or with `-hudlayer` the pillars are
+  drawn in their nearest Diablo II colours and lit as Diablo II lights a unit.
+- **Not yet:** the walls going see-through in front of the player (Diablo I's transparency); the automap; a
+  see-through effect (a portal's glow) over a pillar can show a few of its pixels in the level's colours.
 
 ## Strings
 

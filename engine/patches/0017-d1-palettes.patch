@@ -1,0 +1,63 @@
+diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
+--- a/Source/D2Client/GAME/Wall2.cpp	2026-12-05 16:52:46.765487244 -0800
++++ b/Source/D2Client/GAME/Wall2.cpp	2026-12-05 16:32:46.109439874 -0800
+@@ -250,17 +250,34 @@
+     SCMD_ReadGridCell(pNode->nX, pNode->nY, &nValue0, &nValue1, &nValue2, &nValue3);
+     // the square's bottom corner: one sub-tile below its centre on both axes
+     const int nX = pNode->nX / 8 + 1, nY = pNode->nY / 8 + 1;
++    const int nScreenX = pView->tViewRect.left - pView->nPosX + 16 * (nX - nY);
++    const int nScreenY = pView->tViewRect.top - pView->nPosY + 8 * (nX + nY);
++    const int nFrame = (int)(D2_UINTPTR)pNode->pObject;
+     D2GfxDataStrc tContext;
+     memset(&tContext, 0, sizeof(tContext));
+     tContext.pCelFile = pCels;
+-    tContext.nFrame = (int)(D2_UINTPTR)pNode->pObject;
++    tContext.nFrame = nFrame;
+     tContext.nDirection = 0;
+-    TEXTURE_CelDraw(&tContext, pView->tViewRect.left - pView->nPosX + 16 * (nX - nY), pView->tViewRect.top - pView->nPosY + 8 * (nX + nY),
+-        (nValue3 << 24) | (nValue2 << 16) | (nValue1 << 8) | nValue0, 5, 0);
++    const IblisD1Level* pD1 = gpIblisD1Level;
++    if (pD1->pRgb && IBLIS_D1PaletteActive())
++    {
++        // Diablo I's colours and light (the palette layer shows these pixels in the level's palette)
++        const int nLevel = (255 - nValue0) * 15 / 255;
++        const unsigned char* pTable = pD1->pLight + 256 * nLevel;
++        TEXTURE_CelDraw(&tContext, nScreenX, nScreenY, (unsigned int)-1, 5, (unsigned char*)pTable);
++        IBLIS_D1Blit(bFloor ? pD1->pFloorsDc6 : pD1->pPillarsDc6, nFrame, nScreenX, nScreenY, pTable,
++            pView->tViewRect.left, pView->tViewRect.top, pView->tViewRect.right, pView->tViewRect.bottom);
++        return;
++    }
++    // without the palette layer: each colour's nearest in Diablo II's palette, lit as a unit on the square is
++    TEXTURE_CelDraw(&tContext, nScreenX, nScreenY, (nValue3 << 24) | (nValue2 << 16) | (nValue1 << 8) | nValue0, 5,
++        (unsigned char*)pD1->pToD2);
+ }
+ 
+ void WALL2_DrawD1Floors(D2ViewStrc* pView)
+ {
++    if (gnIblisPillarNodes && gpIblisD1Level && gpIblisD1Level->pRgb && IBLIS_D1PaletteActive())
++        IBLIS_D1Begin(gnScreenWidth, gnScreenHeight, gpIblisD1Level->pRgb, gpIblisD1Level->aCycle, gpIblisD1Level->nCycles);
+     for (int i = 0; i < gnIblisPillarNodes; ++i)
+         WALL2_DrawD1Node(pView, &gaIblisPillarNodes[i], 1);
+ }
+diff -ruN a/Source/Include/IblisD1Level.h b/Source/Include/IblisD1Level.h
+--- a/Source/Include/IblisD1Level.h	2026-12-05 16:52:46.766439698 -0800
++++ b/Source/Include/IblisD1Level.h	2026-12-05 16:32:11.983789801 -0800
+@@ -10,5 +10,18 @@
+     const unsigned char* pSol;      // per square: Diablo I's SOL bits (1 blocks walking, 2 sight, 4 missiles)
+     const char* szFloors;           // the floor pieces' cel file, without its extension
+     const char* szPillars;          // the pillars' upper parts
++    const unsigned char* pFloorsDc6;  // the same two files' bytes, for the palette layer's own copy of each frame
++    const unsigned char* pPillarsDc6;
++    const unsigned char* pRgb;      // the level's Diablo I palette (768 bytes, red green blue), or null
++    const unsigned char* pToD2;     // each of its colours' nearest in Diablo II's Act I palette
++    const unsigned char* pLight;    // 16 x 256: Diablo I's light, level 0 (full) to 15 (black)
++    int nCycles;
++    int aCycle[4][2];               // the colour ranges Diablo I turns one step each of its ticks (the Caves' lava)
+ };
++// The palette layer (engine/platform/SdlVideo.cpp): with SDL presenting the frame, a Diablo I level's pillars keep
++// Diablo I's colours. Each frame the layer keeps its own copy of the pillars it drew; a pixel still holding the pillar's
++// colour index is shown in the level's palette, every other in the game's.
++extern "C" int IBLIS_D1PaletteActive();
++extern "C" void IBLIS_D1Begin(int nWidth, int nHeight, const unsigned char* pRgb, const int (*pCycle)[2], int nCycles);
++extern "C" void IBLIS_D1Blit(const unsigned char* pDc6, int nFrame, int nX, int nY, const unsigned char* pTable, int nLeft, int nTop, int nRight, int nBottom);
+ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId);
