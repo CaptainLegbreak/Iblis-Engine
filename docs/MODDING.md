@@ -508,6 +508,10 @@ For trying a mod's skills without playing to them; each is off unless given on t
   skill's hits show; with it the switches run every frame. The cast is also sent to the player's own client (a click starts it there first, so the
   server tells only the others), so the skill's client missiles fly too (engine/patches/0033).
 
+- `-teststat S,V,...` sets each player's base stat S to V (itemstatcost.txt row numbers), for trying an item's stat
+  without the item: `-teststat 189,300` is a Flame Rift's Sunder value.
+- `-testdummystat S,V,...` sets the dummy's base stat S to V: `-testdummystat 39,110` makes it immune to fire.
+
 `GAME_ARGS="-w -profile wcast -testlevel 38 -testdummy 2 -testskills 5 -testcast 373,373,375"` puts a Warlock in
 Tristram with all his skills, something to cast them at, and has him summon two Goatmen and cast Death Mark.
 `-testlevel 2 -testdummy 2 -testskills 10 -testcast 385,0,384,0,0` (in the Blood Moor) hexes the dummy with Hex Bane,

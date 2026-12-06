@@ -45,7 +45,15 @@ TABLES = {
     'playerclass': 'Player Class', 'plrtype': 'Name', 'charstats': 'class', 'events': 'event',
     'itemstatcost': 'Stat', 'states': 'state', 'skillcalc': 'code', 'misscalc': 'code', 'overlay': 'overlay',
     'missiles': 'Missile', 'monstats2': 'Id', 'monstats': 'Id', 'pettype': 'pet type', 'skilldesc': 'skilldesc',
-    'skills': 'skill', 'itemtypes': 'Code', 'armor': 'code',
+    'skills': 'skill', 'itemtypes': 'Code', 'armor': 'code', 'properties': 'code', 'uniqueitems': 'index',
+}
+
+# Of these tables, only the new rows a rule takes: D2R's Sunder charms (patch 2.6), the six grand charms that break an
+# immunity, and the properties they name. Their other new rows need code not ported yet (properties' function 25)
+# or items the mod doesn't have (the crafted charms' cs2).
+NEW_ROWS = {
+    'properties': lambda name, row: name.lower().startswith('pierce-immunity-'),
+    'uniqueitems': lambda name, row: any(c.lower().startswith('pierce-immunity-') for c in row) and not name.lower().startswith(('precrafted', 'crafted')),
 }
 RENAME_IN_PLACE = {'itemstatcost'}
 
@@ -140,7 +148,8 @@ def main():
         bset, dset = {k.lower() for k in bkeys}, {k.lower() for k in dkeys}
         lows = [k.lower() for k in bkeys]
         inplace = {}   # row number (from 0) -> D2R's row, for rows renamed in place
-        for i in range(min(len(bkeys), len(dkeys))):
+        # (not in the tables of NEW_ROWS, whose new rows don't take a 1.14d row's place)
+        for i in range(min(len(bkeys), len(dkeys)) if table not in NEW_ROWS else 0):
             # the same place under a name 1.14d doesn't have: renamed, not new (1.14d's second cr_lancer8 is D2R's cr_lancer9)
             if bkeys[i].lower() != dkeys[i].lower() and dkeys[i].lower() not in bset and (bkeys[i].lower() not in dset or lows.count(bkeys[i].lower()) > 1):
                 inplace[i] = dr[i]
@@ -154,6 +163,8 @@ def main():
                 continue
             if k.lower() in seen:
                 sys.exit('%s: D2R has two new rows named %r' % (table, k))
+            if table in NEW_ROWS and not NEW_ROWS[table](k, r):
+                continue
             seen.add(k.lower())
             added.append(r)
         plans[table] = (bh, dh, bk, dk, added, inplace if table in RENAME_IN_PLACE else {})
@@ -185,6 +196,8 @@ def main():
                 cols.append((c, -1))
             elif c.lower() == 'eol':
                 cols.append((c, -2))
+            elif table == 'uniqueitems' and c.lower() == 'enabled':   # D2R's has a disabled column instead
+                cols.append((c, -3))
         # columns 1.14d's table lacks that the engine keeps beside it (engine/platform/Mods.cpp): skills' Param9-Param20 and calc5-calc10, missiles' Radius
         if table == 'skills':
             for n in range(9, 21):
@@ -197,11 +210,16 @@ def main():
                     cols.append((f'calc{n}', dlow.index(f'calc{n}')))
         if table == 'missiles' and 'radius' in dlow:
             cols.append(('Radius', dlow.index('radius')))
+        # and states' sunderfull and sunder-res-reduce, the Sunder charms' flags (engine/patches/0052)
+        if table == 'states':
+            for c in ('sunderfull', 'sunder-res-reduce'):
+                if c in dlow:
+                    cols.append((c, dlow.index(c)))
         base_rows = len(load(a.base, table)[1])
         def line(first, r, number=''):
             out = [first]
             for name, i in cols[1:]:
-                value = str(number) if i == -1 else '0' if i == -2 else fix(r[i]) if i < len(r) else ''
+                value = str(number) if i == -1 else '0' if i == -2 else '1' if i == -3 else fix(r[i]) if i < len(r) else ''
                 if table == 'skills' and name.lower().startswith('calc') and name[4:].isdigit() and int(name[4:]) >= 5:
                     # 1.14d's clc reads calc1-calc4 only: a calc5-calc10 naming another of them gets that formula
                     # written in (engine/patches/0047)
@@ -262,6 +280,23 @@ def main():
             with open(os.path.join(a.out, 'patches', 'update', table + '.patch.txt'), 'w', encoding='latin-1', newline='') as f:
                 f.write('\t'.join(head) + '\r\n' + '\r\n'.join(rows) + '\r\n')
         report.append('%-13s %3d new rows, %2d renamed in place, %3d of D2R\'s %3d columns' % (table, len(added), len(inplace), len(cols), len(dh)))
+
+    # D2R's states.txt sunderfull and sunder-res-reduce on states 1.14d has (Amplify Damage, Decrepify, Cold Mastery), by
+    # row number, as the engine's states columns of the same names (engine/patches/0052)
+    sh_b, srows_b = load(a.base, 'states')
+    sh_d, srows_d = load(a.d2r, 'states')
+    sdl = [c.lower() for c in sh_d]
+    if 'sunderfull' in sdl and 'sunder-res-reduce' in sdl:
+        row_of = {r[0].lower(): i + 1 for i, r in enumerate(srows_b) if r and r[0]}
+        flags = []
+        for r in srows_d:
+            vals = [r[sdl.index(c)] if sdl.index(c) < len(r) else '' for c in ('sunderfull', 'sunder-res-reduce')]
+            if r and r[0].lower() in row_of and any(v.strip() not in ('', '0') for v in vals):
+                flags.append('%d\t%s\t%s\t%s' % (row_of[r[0].lower()], r[0], vals[0], vals[1]))
+        if flags:
+            with open(os.path.join(a.out, 'patches', 'update', 'states.patch.txt'), 'w', encoding='latin-1', newline='') as f:
+                f.write('*row\tstate\tsunderfull\tsunder-res-reduce\r\n' + '\r\n'.join(flags) + '\r\n')
+            report.append('%-13s %3d states with a Sunder flag' % ('states', len(flags)))
 
     # monpet.txt (a table D2R added): each monster Bind Demon can take and the life percent below which it can, the
     # one number its bindchancecalc varies by, as the engine's monstats column bindhp (engine/patches/0049)
