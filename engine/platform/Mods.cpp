@@ -109,6 +109,8 @@ struct ModPlace
     std::string sFrom;         // the levels.txt Name of the level its way in stands in
     bool bTown = false;        // "town": safe as a town is (no fighting), townsfolk
     std::string sD1Map, sD1Floors, sD1Pillars;   // "d1": drawn by the Diablo I tile layer (docs/MODDING.md)
+    std::string sD1Palette;                      // its .d1pal: Diablo I's colours, and Diablo II's nearest
+    std::vector<std::pair<int, int>> aD1Cycle;   // the palette ranges turned one step each Diablo I tick
 };
 
 struct Mod
@@ -785,6 +787,27 @@ void ReadManifest(Mod& tMod)
                 tPlace.sD1Map = pMap->sValue;
                 tPlace.sD1Floors = pFloors->sValue;
                 tPlace.sD1Pillars = pPillars->sValue;
+                if (const Json* pPalette = pD1->Get("palette"))
+                {
+                    if (pPalette->eType != Json::String)
+                        Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"d1\" \"palette\" that isn't a file name.");
+                    tPlace.sD1Palette = pPalette->sValue;
+                }
+                if (const Json* pCycle = pD1->Get("cycle"))
+                {
+                    const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"d1\" \"cycle\" that isn't a list of [first, last] colours (1 to 255), at most 4."); };
+                    if (pCycle->eType != Json::Array || pCycle->aItems.size() > 4)
+                        Bad();
+                    for (const Json& tRange : pCycle->aItems)
+                    {
+                        if (tRange.eType != Json::Array || tRange.aItems.size() != 2 || tRange.aItems[0].eType != Json::Number || tRange.aItems[1].eType != Json::Number)
+                            Bad();
+                        const int nFirst = static_cast<int>(tRange.aItems[0].fValue), nLast = static_cast<int>(tRange.aItems[1].fValue);
+                        if (nFirst < 1 || nLast > 255 || nFirst >= nLast)
+                            Bad();
+                        tPlace.aD1Cycle.emplace_back(nFirst, nLast);
+                    }
+                }
             }
             tMod.aPlaces.push_back(tPlace);
         }
@@ -2127,15 +2150,64 @@ extern "C" int IBLIS_ModTxtTables()
 
 // The table's text with every mod's patches applied, in a new buffer (free it with IBLIS_ModFree), or null when no
 // mod patches it (or there is no profile).
-// The Diablo I tile layer (framework step D4): a place's square grid, read from its .d1lvl once.
+// The Diablo I tile layer (framework steps D4, D4b): a place's square grid, its pillars' cel files and its palette,
+// read once. The struct is Source/Include/IblisD1Level.h's.
 struct IblisD1Level
 {
-    int nWidth, nHeight;            // squares (one square is 2 x 2 sub-tiles)
-    const unsigned short* pPillars; // per square, rows top first: the pillar (a frame of the cel files), 0xFFFF none
-    const unsigned char* pSol;      // per square: Diablo I's SOL bits (1 blocks walking, 2 sight, 4 missiles)
-    const char* szFloors;           // the floor pieces' cel file, without its extension
-    const char* szPillars;          // the pillars' upper parts
+    int nWidth, nHeight;
+    const unsigned short* pPillars;
+    const unsigned char* pSol;
+    const char* szFloors;
+    const char* szPillars;
+    const unsigned char* pFloorsDc6;
+    const unsigned char* pPillarsDc6;
+    const unsigned char* pRgb;
+    const unsigned char* pToD2;
+    const unsigned char* pLight;
+    int nCycles;
+    int aCycle[4][2];
 };
+
+namespace
+{
+// Diablo I's light: 16 levels from full to black, each colour to the nearest of the palette at that brightness (the
+// cycling colours only stand for themselves).
+void MakeD1Light(const unsigned char* pRgb, const IblisD1Level& tLevel, unsigned char* pLight)
+{
+    const auto Cycles = [&](int c) {
+        for (int i = 0; i < tLevel.nCycles; ++i)
+            if (c >= tLevel.aCycle[i][0] && c <= tLevel.aCycle[i][1])
+                return true;
+        return false;
+    };
+    for (int nLevel = 0; nLevel < 16; ++nLevel)
+    {
+        for (int c = 0; c < 256; ++c)
+        {
+            if (nLevel == 0)
+            {
+                pLight[c] = static_cast<unsigned char>(c);
+                continue;
+            }
+            const int r = pRgb[3 * c] * (15 - nLevel) / 15, g = pRgb[3 * c + 1] * (15 - nLevel) / 15, b = pRgb[3 * c + 2] * (15 - nLevel) / 15;
+            int nBest = 0, nBestDistance = 1 << 30;
+            for (int k = 0; k < 256; ++k)
+            {
+                if (Cycles(k))
+                    continue;
+                const int dr = pRgb[3 * k] - r, dg = pRgb[3 * k + 1] - g, db = pRgb[3 * k + 2] - b;
+                const int nDistance = dr * dr + dg * dg + db * db;
+                if (nDistance < nBestDistance)
+                {
+                    nBestDistance = nDistance;
+                    nBest = k;
+                }
+            }
+            pLight[256 * nLevel + c] = static_cast<unsigned char>(nBest);
+        }
+    }
+}
+}
 
 extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId)
 {
@@ -2154,20 +2226,45 @@ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId)
         {
             if (tPlace.sD1Map.empty() || LevelIdByName(tPlace.sLevel) != nLevelId)
                 continue;
-            const std::string& sData = *new std::string(ReadModFile(*pMod, tPlace.sD1Map));   // kept for the game
+            const auto Keep = [&](const std::string& sFile) -> const std::string& {   // kept for the game
+                const std::string& sData = *new std::string(ReadModFile(*pMod, sFile));
+                if (sData.empty())
+                    Fail("The mod \"" + pMod->sId + "\": the place \"" + tPlace.sLevel + "\" names " + sFile + ", which the mod doesn't have.");
+                return sData;
+            };
+            const std::string& sData = Keep(tPlace.sD1Map);
             unsigned int aHead[3] = {};
             if (sData.size() >= 16)
                 std::memcpy(aHead, sData.data() + 4, 12);
             const size_t nSquares = static_cast<size_t>(aHead[1]) * aHead[2];
             if (sData.size() < 16 || sData.compare(0, 4, "D1LV") != 0 || aHead[0] != 1 || sData.size() < 16 + 3 * nSquares)
                 Fail("The mod \"" + pMod->sId + "\": " + tPlace.sD1Map + " is not a Diablo I level grid (D1LV, version 1).");
-            pLevel = new IblisD1Level;
+            pLevel = new IblisD1Level();
             pLevel->nWidth = static_cast<int>(aHead[1]);
             pLevel->nHeight = static_cast<int>(aHead[2]);
             pLevel->pPillars = reinterpret_cast<const unsigned short*>(sData.data() + 16);
             pLevel->pSol = reinterpret_cast<const unsigned char*>(sData.data() + 16 + 2 * nSquares);
             pLevel->szFloors = _strdup(tPlace.sD1Floors.c_str());
             pLevel->szPillars = _strdup(tPlace.sD1Pillars.c_str());
+            pLevel->pFloorsDc6 = reinterpret_cast<const unsigned char*>(Keep(tPlace.sD1Floors + ".dc6").data());
+            pLevel->pPillarsDc6 = reinterpret_cast<const unsigned char*>(Keep(tPlace.sD1Pillars + ".dc6").data());
+            pLevel->nCycles = static_cast<int>(tPlace.aD1Cycle.size());
+            for (int i = 0; i < pLevel->nCycles; ++i)
+            {
+                pLevel->aCycle[i][0] = tPlace.aD1Cycle[i].first;
+                pLevel->aCycle[i][1] = tPlace.aD1Cycle[i].second;
+            }
+            if (!tPlace.sD1Palette.empty())
+            {
+                const std::string& sPalette = Keep(tPlace.sD1Palette);
+                if (sPalette.size() < 768 + 256)
+                    Fail("The mod \"" + pMod->sId + "\": " + tPlace.sD1Palette + " is not a Diablo I palette (768 bytes of colours, then 256 of Diablo II's nearest).");
+                pLevel->pRgb = reinterpret_cast<const unsigned char*>(sPalette.data());
+                pLevel->pToD2 = pLevel->pRgb + 768;
+                unsigned char* pLight = new unsigned char[16 * 256];
+                MakeD1Light(pLevel->pRgb, *pLevel, pLight);
+                pLevel->pLight = pLight;
+            }
             break;
         }
         if (pLevel)

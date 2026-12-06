@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <cstring>
 #include <cctype>
+#include <vector>
 
 extern "C" const char* IBLIS_CommandLine();
 
@@ -190,6 +191,121 @@ extern "C" void IBLIS_SDL_Resize(int nWidth, int nHeight)
         MakeTexture(nWidth, nHeight);
 }
 
+// The palette layer (Source/Include/IblisD1Level.h; docs/MODDING.md, "Diablo I tile layer"): a Diablo I level's
+// pillars are drawn into the game's frame in Diablo I's colour indices, and the layer keeps its own copy of each.
+// Presenting, a pixel that still holds its pillar's index is shown in the level's palette (its cycling ranges turned
+// one step per 50 ms, Diablo I's tick), every other pixel in the game's.
+namespace
+{
+struct D1Layer
+{
+    bool bFrame = false;
+    int nWidth = 0, nHeight = 0;
+    std::vector<unsigned char> aCopy, aMask;
+    unsigned char aRgb[768];
+    int aCycle[4][2];
+    int nCycles = 0;
+};
+D1Layer gtD1;
+}
+
+extern "C" int IBLIS_D1PaletteActive()
+{
+    return IBLIS_SDL_Requested() && !HasArgument("hudlayer");
+}
+
+extern "C" void IBLIS_D1Begin(int nWidth, int nHeight, const unsigned char* pRgb, const int (*pCycle)[2], int nCycles)
+{
+    if (nWidth <= 0 || nHeight <= 0 || !pRgb)
+        return;
+    const size_t nSize = static_cast<size_t>(nWidth) * nHeight;
+    if (gtD1.aMask.size() != nSize)
+    {
+        gtD1.aMask.assign(nSize, 0);
+        gtD1.aCopy.assign(nSize, 0);
+    }
+    else
+        std::memset(gtD1.aMask.data(), 0, nSize);
+    gtD1.nWidth = nWidth;
+    gtD1.nHeight = nHeight;
+    std::memcpy(gtD1.aRgb, pRgb, 768);
+    gtD1.nCycles = nCycles < 0 ? 0 : (nCycles > 4 ? 4 : nCycles);
+    for (int i = 0; i < gtD1.nCycles; ++i)
+    {
+        gtD1.aCycle[i][0] = pCycle[i][0];
+        gtD1.aCycle[i][1] = pCycle[i][1];
+    }
+    gtD1.bFrame = true;
+}
+
+// One frame of a DC6 (pDc6: the file) drawn as the game draws it: its bottom row at nY + offset y, its left column at
+// nX + offset x, rows stored bottom first; each pixel through pTable, clipped to the rectangle.
+extern "C" void IBLIS_D1Blit(const unsigned char* pDc6, int nFrame, int nX, int nY, const unsigned char* pTable, int nLeft, int nTop, int nRight, int nBottom)
+{
+    if (!gtD1.bFrame || !pDc6)
+        return;
+    int aHead[6];
+    std::memcpy(aHead, pDc6, sizeof(aHead));
+    if (nFrame < 0 || nFrame >= aHead[4] * aHead[5])
+        return;
+    unsigned int nOffset;
+    std::memcpy(&nOffset, pDc6 + 24 + 4 * nFrame, 4);
+    int aFrame[8];
+    std::memcpy(aFrame, pDc6 + nOffset, sizeof(aFrame));
+    const int nW = aFrame[1], nH = aFrame[2], nLength = aFrame[7];
+    const unsigned char* p = pDc6 + nOffset + 32;
+    const unsigned char* pEnd = p + nLength;
+    if (nLeft < 0) nLeft = 0;
+    if (nTop < 0) nTop = 0;
+    if (nRight > gtD1.nWidth) nRight = gtD1.nWidth;
+    if (nBottom > gtD1.nHeight) nBottom = gtD1.nHeight;
+    const int x0 = nX + aFrame[3];
+    int y = nY + aFrame[4];
+    int x = x0;
+    (void)nW;
+    (void)nH;
+    while (p < pEnd)
+    {
+        const unsigned char b = *p++;
+        if (b == 0x80)
+        {
+            --y;
+            x = x0;
+        }
+        else if (b & 0x80)
+            x += b & 0x7F;
+        else
+        {
+            for (int i = 0; i < b && p < pEnd; ++i, ++x)
+            {
+                const unsigned char c = *p++;
+                if (x >= nLeft && x < nRight && y >= nTop && y < nBottom)
+                {
+                    const size_t n = static_cast<size_t>(y) * gtD1.nWidth + x;
+                    gtD1.aCopy[n] = pTable ? pTable[c] : c;
+                    gtD1.aMask[n] = 1;
+                }
+            }
+        }
+    }
+}
+
+// The game's colours, and the level's for the pixels its pillars still hold.
+static void D1Colours(std::uint32_t* pD1)
+{
+    unsigned char aRgb[768];
+    std::memcpy(aRgb, gtD1.aRgb, 768);
+    const unsigned int nStep = static_cast<unsigned int>(SDL_GetTicks() / 50);
+    for (int i = 0; i < gtD1.nCycles; ++i)
+    {
+        const int nFirst = gtD1.aCycle[i][0], nCount = gtD1.aCycle[i][1] - nFirst + 1;
+        for (int k = 0; k < nCount; ++k)
+            std::memcpy(aRgb + 3 * (nFirst + k), gtD1.aRgb + 3 * (nFirst + (k + nStep) % nCount), 3);
+    }
+    for (int c = 0; c < 256; ++c)
+        pD1[c] = 0xFF000000u | (aRgb[3 * c] << 16) | (aRgb[3 * c + 1] << 8) | aRgb[3 * c + 2];
+}
+
 // The frame: nWidth x nHeight palette indexes, rows packed; pColors: 256 entries of blue, green, red, unused
 // (Windows' RGBQUAD, which is SDL's XRGB8888 in memory).
 extern "C" void IBLIS_SDL_Present(const unsigned char* pPixels, int nWidth, int nHeight, const unsigned char* pColors)
@@ -205,10 +321,23 @@ extern "C" void IBLIS_SDL_Present(const unsigned char* pPixels, int nWidth, int 
     int nPitch;
     if (!SDL_LockTexture(gpTexture, nullptr, &pBits, &nPitch))
         return;
+    const bool bD1 = gtD1.bFrame && gtD1.nWidth == nWidth && gtD1.nHeight == nHeight;
+    gtD1.bFrame = false;
+    std::uint32_t aD1[256];
+    if (bD1)
+        D1Colours(aD1);
     for (int y = 0; y < nHeight; ++y)
     {
         const unsigned char* pSrc = pPixels + static_cast<size_t>(y) * nWidth;
         std::uint32_t* pDst = reinterpret_cast<std::uint32_t*>(static_cast<unsigned char*>(pBits) + static_cast<size_t>(y) * nPitch);
+        if (bD1)
+        {
+            const unsigned char* pMask = gtD1.aMask.data() + static_cast<size_t>(y) * nWidth;
+            const unsigned char* pCopy = gtD1.aCopy.data() + static_cast<size_t>(y) * nWidth;
+            for (int x = 0; x < nWidth; ++x)
+                pDst[x] = pMask[x] && pCopy[x] == pSrc[x] ? aD1[pSrc[x]] : aColors[pSrc[x]];
+            continue;
+        }
         for (int x = 0; x < nWidth; ++x)
             pDst[x] = aColors[pSrc[x]];
     }
