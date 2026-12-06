@@ -349,7 +349,11 @@ fire another missiles.txt missile from a point at a point (same owner, skill and
 it, as that side knows them (its type, id and position). A missile a `skill.cast` behaviour fires whose row is marked
 `ClientSend` is sent to the clients when it is made (Diablo II sends such a row only to a client that comes into its
 room), so a still missile laid by a cast, such as a rune, is on both sides; once a behaviour ends its missile, it is not
-run for it again on that side. The Darkening's Charged Bolt, Lightning and runes are the examples.
+run for it again on that side. On the server's side (engine/patches/0039-missile-skill-commands.patch) a missile's
+behaviour can also use the `Skill` commands, acting for the missile's owner with the missile's skill and level (a hit,
+damage, a heal, a state, a draw from the owner's seed), and `SkillUnitLife` gives a unit's life and most life (from a
+`skill.cast` too); on a client's side they do nothing and return 0. The Darkening's Charged Bolt, Lightning, runes and
+Bone Spirit are the examples.
 
 A place's `"populate": "<a level.populate behaviour>"` plans its monsters: once per game, level and difficulty, the
 behaviour lists monstats Ids and the squares they stand on (from the level's corner, as a Diablo I grid's), up to

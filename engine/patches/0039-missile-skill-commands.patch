@@ -1,0 +1,83 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 04:52:55.779245529 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 04:52:54.867484331 -0800
+@@ -4059,6 +4059,7 @@
+ void __stdcall D2COMMON_10170_PathSetTargetPos(D2DynamicPathStrc* pDynamicPath, int nX, int nY);
+ 
+ static D2GameStrc* gpIblisMissileGame;
++extern "C" void IBLIS_SkillContextSwap(D2GameStrc** ppGame, D2UnitStrc** ppUnit, int* pnSkillId, int* pnSkillLevel);
+ 
+ static int IBLIS_SrvMissileTurn(void* pUnit, int nX, int nY)
+ {
+@@ -4180,7 +4181,14 @@
+     tState.nSkillLevel = MISSILE_GetLevel(pMissile);
+     IblisMissileSide tSide = { pMissile, &IBLIS_SrvMissileTurn, &IBLIS_SrvMissileEnd, &IBLIS_SrvMissileSpawn, &IBLIS_SrvMissileFindUnit };
+     gpIblisMissileGame = pGame;
+-    return IBLIS_ModMissileMove(apBehaviours[nClass], &tState, &tSide);
++    // the Skill commands act for the missile's owner, with its skill and level (engine/patches/0039)
++    D2GameStrc* pSkillGame = pGame;
++    D2UnitStrc* pSkillUnit = pOwner;
++    int nSkillId = tState.nSkillId, nSkillLevel = tState.nSkillLevel;
++    IBLIS_SkillContextSwap(&pSkillGame, &pSkillUnit, &nSkillId, &nSkillLevel);
++    const int bEnded = IBLIS_ModMissileMove(apBehaviours[nClass], &tState, &tSide);
++    IBLIS_SkillContextSwap(&pSkillGame, &pSkillUnit, &nSkillId, &nSkillLevel);
++    return bEnded;
+ }
+ 
+ // 0x005ADBB0
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 04:52:55.780286729 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 04:52:54.865579806 -0800
+@@ -2547,10 +2547,28 @@
+ #include "IblisModSkill.h"
+ const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback);
+ 
+-static D2GameStrc* gpIblisSkillGame;
+-static D2UnitStrc* gpIblisSkillUnit;
+-static int gnIblisSkillId;
+-static int gnIblisSkillLevel;
++// the cast (or the missile, engine/patches/0039) the Skill commands act for; the server's thread's own, so a client's
++// missile behaviour finds none
++static thread_local D2GameStrc* gpIblisSkillGame;
++static thread_local D2UnitStrc* gpIblisSkillUnit;
++static thread_local int gnIblisSkillId;
++static thread_local int gnIblisSkillLevel;
++
++// a server missile's behaviour acts for the missile's owner, with the missile's skill and level: swaps that in and back
++extern "C" void IBLIS_SkillContextSwap(D2GameStrc** ppGame, D2UnitStrc** ppUnit, int* pnSkillId, int* pnSkillLevel)
++{
++    D2GameStrc* pGame = gpIblisSkillGame;
++    D2UnitStrc* pUnit = gpIblisSkillUnit;
++    const int nSkillId = gnIblisSkillId, nSkillLevel = gnIblisSkillLevel;
++    gpIblisSkillGame = *ppGame;
++    gpIblisSkillUnit = *ppUnit;
++    gnIblisSkillId = *pnSkillId;
++    gnIblisSkillLevel = *pnSkillLevel;
++    *ppGame = pGame;
++    *ppUnit = pUnit;
++    *pnSkillId = nSkillId;
++    *pnSkillLevel = nSkillLevel;
++}
+ 
+ static int IBLIS_SkillSame(const char* a, const char* b)
+ {
+@@ -2930,6 +2948,19 @@
+     return 1;
+ }
+ 
++// a unit's life and most life, whole points (the caster's own included)
++extern "C" int IBLIS_SkillUnitLife(int nUnitType, unsigned int nUnitId, int* pnLife, int* pnMaxLife)
++{
++    D2UnitStrc* pTarget = IBLIS_SkillUnit(nUnitType, nUnitId);
++    if (!pTarget)
++        return 0;
++    if (pnLife)
++        *pnLife = STATLIST_UnitGetStatValue(pTarget, STAT_HITPOINTS, 0) >> 8;
++    if (pnMaxLife)
++        *pnMaxLife = STATLIST_GetMaxLifeFromUnit(pTarget) >> 8;
++    return 1;
++}
++
+ extern "C" int IBLIS_SkillRandom(int nRange)
+ {
+     if (!gpIblisSkillUnit || nRange <= 0)
