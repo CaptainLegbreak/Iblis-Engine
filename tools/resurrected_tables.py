@@ -137,6 +137,8 @@ def main():
     ap.add_argument('--token', default='NE')
     ap.add_argument('--strings')
     ap.add_argument('--armor')
+    ap.add_argument('--desecrated', help="D2R's data/hd/global/excel/desecratedzones.json, copied into the mod at that path "
+                    "for the engine's -terrorzones (engine/patches/0054)")
     a = ap.parse_args()
 
     private_strings = set()   # D2R's string keys the new description lines name (D2R_FILLED_LINES)
@@ -403,6 +405,13 @@ def main():
             json.dump(private, f, indent=1, ensure_ascii=False)
         report.append('strings       %d of D2R\'s strings copied for the new description lines' % len(private))
     report.append('strings       %d skill names from the tables, %d of D2R\'s string files' % (len(names), copied))
+
+    if a.desecrated:
+        dst = os.path.join(a.out, 'data', 'hd', 'global', 'excel')
+        os.makedirs(dst, exist_ok=True)
+        with open(a.desecrated, 'rb') as src, open(os.path.join(dst, 'desecratedzones.json'), 'wb') as out:
+            out.write(src.read())
+        report.append('terror zones  D2R\'s desecratedzones.json copied (-terrorzones)')
 
     manifest = {
         'id': os.path.basename(os.path.normpath(a.out)), 'name': 'Iblis: Resurrected, the Warlock (tables)', 'version': '0.1.0',
