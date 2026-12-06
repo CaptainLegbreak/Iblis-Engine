@@ -250,7 +250,7 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Miasma Bolt | **ported** (0042) | miasmaboltcloudmaker: missile server do 37 (verified); miasmaboltcloud: missile server do 41 (parked, ported from its source); miasmabolt: missile server hit 41 (written from what it creates) |
 | Sigil Rancor | **ported** (0033) | server do 157 (loader slot, written from the tables); client do 101 (parked) |
 | Flame Wave | **ported** (0040) | server do 156 (parked, ported from its source); client do 100 (parked, ported from its source); flamewaveunveiling: missile server do 42 (verified); flamewaveunveiling: missile client do 73 (verified); flamewave: missile server do 38 (verified); flamewave: missile client do 71 (parked, ported from its source); the layouts they call (written from their disassembly) |
-| Miasma Chains | waits on a function | server do 167 (verified); miasmachainsmaker: missile server do 43 (parked); miasmachains: missile server do 45 (parked); miasmachains: missile client do 76 (parked); miasmachains: missile client hit 65 (verified); miasmachainscloudmaker: missile server do 43 (parked); miasmachainscloud: missile server do 41 (parked); miasmachainscloud: missile client do 74 (verified) |
+| Miasma Chains | **ported, in part** (0043) | server do 167 (verified); miasmachainsmaker and miasmachainscloudmaker: missile server do 43 (parked, written in part from its disassembly); miasmachains: missile server do 45 (parked, moves as do 1 for now); miasmachains: missile client do 76 (parked, not ported); miasmachains: missile client hit 65 (verified); miasmachainscloud: missile server do 41 (0042; D2R's Param1 pulse not read yet) |
 | Sigil Death | **ported** (0033, 0035) | server do 157; client do 101; events 33 and 34; Sigil Death Explosion's server do 153 (verified) |
 | Abyss | waits on a function | abysscenter: missile server do 39 (parked); abyssexplode: missile server do 39 (parked) |
 | Summon Goatman | no new code | - |
@@ -413,6 +413,22 @@ field it adds, `D2MissileDataStrc::nIblisWave` (Include/IblisFlameWave.h has the
   log: the bolt hits the dummy, the maker drops the cloud, the cloud lasts 100 frames (50 + Enhanced Entropy 10 × 5,
   from its Range formula) and pulses at frames 0, 25, 50 and 75. Not checked: the cloud's art on screen (none showed
   in the shots).
+
+## Miasma Chains (engine/patches/0043, in part)
+
+- **The cast** (server do 167, D2R `0x140522CD0`, verified): `miasmachainsmaker` from the caster toward the target
+  point.
+- **The makers** (server do 43, D2R `0x140455880`, parked): on their one frame they create their first sub-missile
+  from where they are toward their path's target unit (else its point); Param4 set (the chains maker) makes it end on
+  reaching the point (1.14d's create flag 0x400). The missile is sent to every client, ClientSend or not, as D2R's
+  maker sends its own batch of packet 0x73 (`IBLIS_MissileSendToClients`). Not ported yet: D2R's choice of target by
+  Param1/Param2 (`0x140466820`) and the batch's extra fields.
+- **The chains** (`miasmachains`): move as do 1 for now; D2R's do 45 (`0x140457B10`) and client do 76
+  (`0x1401B52A0`) are not read yet. On a hit, server hit 41 (0042) drops `miasmachainscloudmaker`, whose do 43 drops
+  `miasmachainscloud` on the spot; the cloud lasts its Range formula (100 frames with Enhanced Entropy 10) and
+  pulses with do 41 (0042) every 25 frames.
+- **Checked** with `-testuse 399,0,0,0,0,0,0` and a temporary log: the maker, the chains' hit, the cloud maker and
+  four cloud pulses, in order, no faults.
 
 ## Skill descriptions (engine/patches/0020)
 
