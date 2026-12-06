@@ -1,0 +1,75 @@
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 12:58:17.200216757 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 12:48:29.922111168 -0800
+@@ -3035,7 +3035,7 @@
+     pSlot->nUnitId = gpIblisSkillUnit->dwUnitId;
+     pSlot->nSkillId = gnIblisSkillId;
+     pSlot->nSkillLevel = gnIblisSkillLevel;
+-    D2GAME_PACKETS_SendPacket0x3F(UnitGetClient(gpIblisSkillUnit, ".\SKILLS\Skills.cpp", __LINE__), 0, (unsigned char)nCursor, 0, 0,
++    D2GAME_PACKETS_SendPacket0x3F(UnitGetClient(gpIblisSkillUnit, ".\\SKILLS\\Skills.cpp", __LINE__), 0, (unsigned char)nCursor, 0, 0,
+         (unsigned short)gnIblisSkillId);
+     return 1;
+ }
+@@ -3060,7 +3060,7 @@
+         IBLIS_SkillCastNative(pfnBehaviour, pGame, pUnit, nSkillId, nSkillLevel);
+         gpIblisSkillItemTarget = 0;
+     }
+-    D2GAME_PACKETS_SendPacket0x3F(UnitGetClient(pUnit, ".\SKILLS\Skills.cpp", __LINE__), 0, 0xFF, 1, 0, 0xFFFF);
++    D2GAME_PACKETS_SendPacket0x3F(UnitGetClient(pUnit, ".\\SKILLS\\Skills.cpp", __LINE__), 0, 0xFF, 1, 0, 0xFFFF);
+     return 1;
+ }
+ 
+@@ -3091,6 +3091,44 @@
+     return nCount;
+ }
+ 
++// ---- Iblis Engine: objects and the level for a skill (engine/patches/0059) ----
++// an object's trap: the low 7 bits of its interact type, as the operate functions set it off (OBJMODE_DispatchTrap):
++// 0 none; -1 when there is no such object
++extern "C" int IBLIS_SkillObjectTrap(unsigned int nObjectId)
++{
++    if (!gpIblisSkillUnit)
++        return -1;
++    D2UnitStrc* pObject = SUNIT_GetServerUnit(gpIblisSkillGame, UNIT_OBJECT, nObjectId);
++    if (!pObject || !pObject->pObjectData)
++        return -1;
++    return pObject->pObjectData->InteractType & 0x7F;
++}
++
++// sets an object's trap (0 disarms it), keeping the high bit of its interact type
++extern "C" int IBLIS_SkillObjectSetTrap(unsigned int nObjectId, int nTrap)
++{
++    if (!gpIblisSkillUnit || nTrap < 0 || nTrap > 0x7F)
++        return 0;
++    D2UnitStrc* pObject = SUNIT_GetServerUnit(gpIblisSkillGame, UNIT_OBJECT, nObjectId);
++    if (!pObject || !pObject->pObjectData)
++        return 0;
++    pObject->pObjectData->InteractType = (unsigned char)((pObject->pObjectData->InteractType & 0x80) | nTrap);
++    return 1;
++}
++
++// the monster level of the caster's area, as levels.txt gives it for the game's difficulty (MonLvlEx in the
++// expansion): Diablo's trap disarm and such scale with how deep the caster is
++extern "C" int IBLIS_SkillAreaLevel()
++{
++    if (!gpIblisSkillUnit)
++        return 0;
++    D2LevelsTxt* pLevel = DATATBLS_GetLevelsTxtRecord(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(gpIblisSkillUnit)));
++    if (!pLevel)
++        return 0;
++    const int nDifficulty = gpIblisSkillGame->nDifficulty;
++    return gpIblisSkillGame->bExpansion ? pLevel->wMonLvlEx[nDifficulty] : pLevel->wMonLvl[nDifficulty];
++}
++
+ // a skills.txt row's id by its skill name (case-blind), or -1
+ extern "C" int IBLIS_SkillIdByName(const char* szSkill)
+ {
+@@ -3103,7 +3141,7 @@
+     if (!gpIblisSkillItemTarget || !gpIblisSkillUnit || nStatId < 0)
+         return 0;
+     STATLIST_SetUnitStat(gpIblisSkillItemTarget, nStatId, nValue, (unsigned short)nLayer);
+-    D2GAME_PACKETS_SendPacket0x3E(UnitGetClient(gpIblisSkillUnit, ".\SKILLS\Skills.cpp", __LINE__), gpIblisSkillItemTarget, 1, nStatId,
++    D2GAME_PACKETS_SendPacket0x3E(UnitGetClient(gpIblisSkillUnit, ".\\SKILLS\\Skills.cpp", __LINE__), gpIblisSkillItemTarget, 1, nStatId,
+         (unsigned int)nValue, (unsigned short)nLayer);
+     return 1;
+ }

@@ -290,6 +290,13 @@ typedef struct IblisEngine
 
     /* A skills.txt row's id by its skill name (case-blind; "darkening:Firebolt"), or -1; on either side */
     int (*SkillIdByName)(const char* szSkill);
+
+    /* From a skill.cast behaviour on the server: an object's trap (a chest's or a door's, as Diablo II sets them off;
+     * 0 none, -1 no such object), setting it (0 disarms it), and the monster level of the caster's area. A skill whose
+     * row has TargetItem is cast at the object clicked (nTargetType 2), as Telekinesis is */
+    int (*SkillObjectTrap)(unsigned int nObjectId);
+    int (*SkillObjectSetTrap)(unsigned int nObjectId, int nTrap);
+    int (*SkillAreaLevel)(void);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);
