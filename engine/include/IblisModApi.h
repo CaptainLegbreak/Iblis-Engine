@@ -43,6 +43,8 @@ typedef struct IblisPlaceEvent
 } IblisPlaceEvent;
 typedef void (*IblisPlaceEnterFn)(const IblisPlaceEvent* pEvent);
 
+/* The kinds: "place.enter", "level.generate", "level.populate", "monster.ai". */
+
 /* "level.generate": the layout of a Diablo I place (manifest "places", "d1": { "generate": the behaviour's name,
  * "param": any text for it }), made when the place is first needed in a game, on the server and on each client
  * alike, so it must depend only on what the request gives it. The engine fills the request's first part and the
@@ -73,6 +75,61 @@ typedef struct IblisLevelRequest
 } IblisLevelRequest;
 typedef int (*IblisLevelGenerateFn)(IblisLevelRequest* pRequest);
 
+/* "monster.ai": a monster's thinking, for monsters whose monstats AI names a monai.txt row a mod adds (one past
+ * Diablo II's 148) with the behaviour's name. Called on the server each time the monster is ready for its next
+ * action, with what it knows; the behaviour gives one command through IblisEngine's Ai functions (a call that
+ * gives none idles the monster for 10 frames). Positions are sub-tiles (a Diablo I square is 2 x 2). */
+typedef struct IblisMonster
+{
+    int nSize;                  /* sizeof(IblisMonster) as the engine has it */
+    unsigned int nUnitId;
+    const char* szClass;        /* its monstats Id */
+    int nLevelId;
+    int nDifficulty;            /* 0 normal, 1 nightmare, 2 hell */
+    int nX, nY;
+    int nMode;                  /* its monster mode (0 death, 1 neutral, 2 walk, 3 get hit, 4 attack 1 ...) */
+    int nHitPoints, nMaxHitPoints;
+    unsigned int nTargetId;     /* 0: no target in sight */
+    int nTargetX, nTargetY;
+    int nTargetDistance;        /* in sub-tiles */
+    int bInMeleeRange;
+    int bGettingHit;
+    int aParams[8];             /* monstats aip1 to aip8 for the difficulty */
+    int* pMemory;               /* three ints kept with the monster for its behaviour (0 when it appears) */
+} IblisMonster;
+typedef void (*IblisMonsterAiFn)(const IblisMonster* pMonster);
+
+/* "level.populate": the monsters of a place (manifest "places", "populate": the behaviour's name), planned once
+ * per game on the server when the place's first room is filled; the engine places each in its room as the rooms are
+ * filled, as Diablo II populates its own. Squares are from the level's top corner, as a Diablo I grid's. */
+typedef struct IblisSpawn
+{
+    const char* szMonster;      /* a monstats Id; the text must outlive the call (a string literal or the mod's own) */
+    int nX, nY;                 /* the square */
+} IblisSpawn;
+
+#define IBLIS_POPULATE_MAX 1024
+
+typedef struct IblisPopulateRequest
+{
+    int nSize;
+    int nLevelId;
+    const char* szLevelName;
+    const char* szParam;        /* the place's "d1" "param", or "" */
+    unsigned int nGameSeed;
+    int nDifficulty;
+    /* written by the behaviour */
+    int nSpawns;                /* at most IBLIS_POPULATE_MAX */
+    IblisSpawn* pSpawns;        /* the engine's buffer */
+} IblisPopulateRequest;
+typedef int (*IblisLevelPopulateFn)(IblisPopulateRequest* pRequest);
+
+/* Monster modes for AiAttack */
+#define IBLIS_MODE_ATTACK1 4
+#define IBLIS_MODE_ATTACK2 5
+#define IBLIS_MODE_CAST 7
+#define IBLIS_MODE_SKILL1 8
+
 typedef struct IblisEngine
 {
     int nSize;                  /* sizeof(IblisEngine) as the engine has it */
@@ -90,6 +147,16 @@ typedef struct IblisEngine
     /* A file from the profile's mods (the last mod in the load order that has it wins), its size in *pnSize; null
      * when no mod has it. The bytes stay while the game runs. */
     const void* (*ReadFile)(const char* szPath, unsigned int* pnSize);
+
+    /* The commands of a monster.ai behaviour, for the monster it is called for (outside that call they do nothing
+     * and return 0). Each returns 1 when the monster took the command. The first command given is the one done. */
+    int (*AiAttack)(int nMode);                         /* at its target, in that mode (IBLIS_MODE_...) */
+    int (*AiApproach)(int bRun);                        /* walk or run to its target */
+    int (*AiWalkTo)(int nX, int nY, int bRun);
+    int (*AiFlee)(int nDistance);                       /* away from its target */
+    int (*AiIdle)(int nFrames);                         /* stand (25 frames a second) */
+    int (*AiSkill)(const char* szSkill, int bAtTarget, int nX, int nY);   /* a skills.txt skill, by its name */
+    int (*AiRandom)(int nRange);                        /* 0 to nRange - 1 from the monster's own seed */
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);

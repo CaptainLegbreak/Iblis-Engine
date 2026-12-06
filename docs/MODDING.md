@@ -302,8 +302,25 @@ place with no exit back stays closed (the log says so), and so does `{ "to": nul
 that leads nowhere yet (its index still counts: a generator numbers its exits by the list). For now the pair is drawn as red portals; Diablo I's stairs
 themselves are in the pillars.
 
+### Monster AI and population
+
+A mod's monsters can think in its native code (engine/patches/0025-monster-ai.patch; framework step D7). A monai.txt
+row the mod adds (`patches/base/monai.patch.txt`, keyed by `AI`) names a `monster.ai` behaviour; monstats rows whose
+`AI` is that row call it, on the server, each time the monster is ready for its next action. It is given an
+`IblisMonster` (position, mode, life, its target in sight with the distance and whether it's in reach, whether it is
+being hit, monstats `aip1`-`aip8` for the difficulty, and three ints kept with the monster) and gives one command
+through `IblisEngine`'s `Ai` functions: attack in a mode, walk or run to its target or to a point, walk away, stand
+for some frames, use a skills.txt skill by name; `AiRandom` draws from the monster's own seed. A behaviour that gives
+no command stands for 10 frames. The row's text is matched without case (the game keeps it in lower case).
+
+A place's `"populate": "<a level.populate behaviour>"` plans its monsters: once per game, level and difficulty, the
+behaviour lists monstats Ids and the squares they stand on (from the level's corner, as a Diablo I grid's), up to
+1,024. Each room of the place is filled with the planned monsters standing in it when Diablo II would populate it,
+in place of Diablo II's own choice; `-modlog` logs the plan and each room filled.
+
 `tests/mods/test-generate` (it needs the Darkening's converted files) makes two places from the Anvil of Fury's grid,
-mirrored by the seed, linked by one exit each.
+mirrored by the seed, linked by one exit each; the first has four of Diablo II's zombies planned by
+`test-generate.monsters`, given the native AI `IblisTestChase` by an update patch to monstats.
 
 ## Strings
 
@@ -390,6 +407,8 @@ The kinds of behaviour so far:
 | Kind | Called | Gets |
 |---|---|---|
 | `place.enter` | On the server, when a player comes into a place whose `places` entry names it as `"onEnter"` | `IblisPlaceEvent`: the level, the level he came from (0 when he starts there), his unit id and name, the place's name |
+| `level.populate` | On the server, once per game, level and difficulty, when the place's first room is filled | `IblisPopulateRequest`: the level, the place's `param`, the game's seed and difficulty; it writes the monsters and their squares |
+| `monster.ai` | On the server, each time a monster whose monai row names it is ready for its next action | `IblisMonster`; it gives one command through `IblisEngine`'s `Ai` functions |
 | `level.generate` | On the server and each client, when a Diablo I place whose `"d1"` names it as `"generate"` is first needed in a game | `IblisLevelRequest`: the level, the place's `param` and the game's seed; it writes the grid and the exits (see "Generated levels and exits") |
 
 `tests/mods/test-native` is the example: its library (the CMake target `test_native`) writes a line to ModLog.txt

@@ -1,0 +1,249 @@
+diff -ruN a/Source/D2Game/Ai/AiThink.cpp b/Source/D2Game/Ai/AiThink.cpp
+--- a/Source/D2Game/Ai/AiThink.cpp	2026-12-05 21:31:54.170877132 -0800
++++ b/Source/D2Game/Ai/AiThink.cpp	2026-12-05 21:20:20.745175586 -0800
+@@ -619,12 +619,19 @@
+     return 0;
+ }
+ 
++// Iblis Engine: a monai.txt row a mod adds (148 on) names a native monster.ai behaviour (IblisModAi.h)
++void __fastcall IBLIS_ModAiThink(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam);
++static D2AiTableStrc gtIblisModAi = { 1, 0, (AiFn)&IBLIS_ModAiThink };
++
+ static inline const D2AiTableStrc* GetByIndex(D2MonStatsTxt* pRecord)
+ {
+     short nIndex = pRecord->wAI;
+     if (nIndex >= 0 && (unsigned short)nIndex < 148) {
+         return &gaAiTable[nIndex];
+     }
++    if (nIndex >= 148 && nIndex < sgptDataTables->nMonAiTxtRecordCount) {
++        return &gtIblisModAi;
++    }
+     return &gaAiTable[0];
+ }
+ 
+@@ -1159,3 +1166,128 @@
+ }; // 0x0073D358
+ 
+ extern const char* gaszLanguageNames_0073D478[15] = { "English", "Spanish", "German", "French", "Portuguese", "Italian", "Japanese", "Korean", "Simplified Chinese", "Traditional Chinese", "Polish", "Russian", "English with Korean Chat", "Unknown", "14" }; // 0x0073D478
++
++
++// Iblis Engine: native monster AI (IblisModAi.h; docs/MODDING.md, "Monster AI and population"). The monster being
++// thought for, while its behaviour runs, for the commands below; the first command given is the one done.
++#include "IblisModAi.h"
++const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback); // 0x006BD380
++int __stdcall STATLIST_UnitGetStatValue(D2UnitStrc* pUnit, int nStatId, unsigned short nLayer); // 0x00625480
++int __fastcall AITACTICS_ChangeModeAndTargetUnit(D2GameStrc* pGame, D2UnitStrc* pUnit, int nMode, D2UnitStrc* pTargetUnit); // 0x005DDF90
++int __fastcall AITACTICS_WalkToTargetCoordinates(D2GameStrc* pGame, D2UnitStrc* pUnit, int nX, int nY); // 0x005DED90
++int __fastcall AITACTICS_RunToTargetCoordinates(D2GameStrc* pGame, D2UnitStrc* pUnit, int nX, int nY); // 0x005DEDE0
++int __fastcall AITACTICS_WalkToTargetUnit(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget); // 0x005DECA0
++int __fastcall AITACTICS_RunToTargetUnit(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget); // 0x005DED20
++
++static D2GameStrc* gpIblisAiGame;
++static D2UnitStrc* gpIblisAiUnit;
++static D2AiTickParamStrc* gpIblisAiTick;
++static int gbIblisAiDone;
++
++void __fastcall IBLIS_ModAiThink(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam)
++{
++    D2MonStatsTxt* pMonStats = pAiTickParam->pMonstatsTxt;
++    const char* szAi = pMonStats ? FOG_GetLinkNodeText(sgptDataTables->pMonAiLinker, pMonStats->wAI, 0) : 0;
++    void* pfnBehaviour = szAi ? IBLIS_ModAiBehaviour(szAi) : 0;
++    if (pfnBehaviour)
++    {
++        IblisAiState tState = {};
++        tState.nUnitId = pUnit->dwUnitId;
++        tState.szClass = FOG_GetLinkNodeText(sgptDataTables->pMonStatsLinker, pUnit->dwClassId, 0);
++        tState.nLevelId = DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit));
++        tState.nDifficulty = pGame->nDifficulty;
++        tState.nX = CLIENTS_GetUnitX(pUnit);
++        tState.nY = CLIENTS_GetUnitY(pUnit);
++        tState.nMode = pUnit->dwAnimMode;
++        tState.nHitPoints = STATLIST_UnitGetStatValue(pUnit, STAT_HITPOINTS, 0) >> 8;
++        tState.nMaxHitPoints = STATLIST_GetMaxLifeFromUnit(pUnit) >> 8;
++        D2UnitStrc* pTarget = pAiTickParam->pTarget;
++        if (pTarget)
++        {
++            tState.nTargetId = pTarget->dwUnitId;
++            tState.nTargetX = CLIENTS_GetUnitX(pTarget);
++            tState.nTargetY = CLIENTS_GetUnitY(pTarget);
++            tState.nTargetDistance = pAiTickParam->nTargetDistance;
++            tState.bInMeleeRange = pAiTickParam->bCombat;
++        }
++        tState.bGettingHit = AIUTIL_IsGettingHit(pUnit);
++        for (int i = 0; i < 8; ++i)
++            tState.aParams[i] = pMonStats->wAiParam[i][pGame->nDifficulty];
++        tState.pMemory = (int*)pAiTickParam->pAiControl->dwAiParam;
++        gpIblisAiGame = pGame;
++        gpIblisAiUnit = pUnit;
++        gpIblisAiTick = pAiTickParam;
++        gbIblisAiDone = 0;
++        IBLIS_ModMonsterThink(pfnBehaviour, &tState);
++        gpIblisAiUnit = 0;
++        if (gbIblisAiDone)
++            return;
++    }
++    AITACTICS_IdleInNeutralMode(pGame, pUnit, 10);
++}
++
++static inline int IBLIS_AiReady()
++{
++    return gpIblisAiUnit && !gbIblisAiDone;
++}
++
++extern "C" int IBLIS_AiAttack(int nMode)
++{
++    if (!IBLIS_AiReady() || !gpIblisAiTick->pTarget)
++        return 0;
++    gbIblisAiDone = AITACTICS_ChangeModeAndTargetUnit(gpIblisAiGame, gpIblisAiUnit, nMode, gpIblisAiTick->pTarget) ? 1 : 0;
++    return gbIblisAiDone;
++}
++
++extern "C" int IBLIS_AiApproach(int bRun)
++{
++    if (!IBLIS_AiReady() || !gpIblisAiTick->pTarget)
++        return 0;
++    gbIblisAiDone = (bRun ? AITACTICS_RunToTargetUnit(gpIblisAiGame, gpIblisAiUnit, gpIblisAiTick->pTarget)
++                          : AITACTICS_WalkToTargetUnit(gpIblisAiGame, gpIblisAiUnit, gpIblisAiTick->pTarget)) ? 1 : 0;
++    return gbIblisAiDone;
++}
++
++extern "C" int IBLIS_AiWalkTo(int nX, int nY, int bRun)
++{
++    if (!IBLIS_AiReady())
++        return 0;
++    gbIblisAiDone = (bRun ? AITACTICS_RunToTargetCoordinates(gpIblisAiGame, gpIblisAiUnit, nX, nY)
++                          : AITACTICS_WalkToTargetCoordinates(gpIblisAiGame, gpIblisAiUnit, nX, nY)) ? 1 : 0;
++    return gbIblisAiDone;
++}
++
++extern "C" int IBLIS_AiFlee(int nDistance)
++{
++    if (!IBLIS_AiReady() || !gpIblisAiTick->pTarget)
++        return 0;
++    gbIblisAiDone = AITACTICS_WalkAwayFromTarget(gpIblisAiGame, gpIblisAiUnit, gpIblisAiTick->pTarget, (unsigned char)(nDistance > 255 ? 255 : nDistance), 0) ? 1 : 0;
++    return gbIblisAiDone;
++}
++
++extern "C" int IBLIS_AiIdle(int nFrames)
++{
++    if (!IBLIS_AiReady())
++        return 0;
++    AITACTICS_IdleInNeutralMode(gpIblisAiGame, gpIblisAiUnit, nFrames > 0 ? nFrames : 1);
++    gbIblisAiDone = 1;
++    return 1;
++}
++
++extern "C" int IBLIS_AiSkill(const char* szSkill, int bAtTarget, int nX, int nY)
++{
++    if (!IBLIS_AiReady() || !szSkill)
++        return 0;
++    const int nSkillId = FOG_GetLinkIndex(sgptDataTables->pSkillsLinker, szSkill, 0);
++    if (nSkillId < 0 || (bAtTarget && !gpIblisAiTick->pTarget))
++        return 0;
++    gbIblisAiDone = AITACTICS_UseSkill(gpIblisAiGame, gpIblisAiUnit, MONMODE_SKILL1, nSkillId, bAtTarget ? gpIblisAiTick->pTarget : 0, nX, nY) ? 1 : 0;
++    return gbIblisAiDone;
++}
++
++extern "C" int IBLIS_AiRandom(int nRange)
++{
++    if (!gpIblisAiUnit || nRange <= 0)
++        return 0;
++    return (int)(SEED_RollRandomNumberInline(&gpIblisAiUnit->pSeed) % (unsigned int)nRange);
++}
+diff -ruN a/Source/D2Game/Unknown_0054DAC0.cpp b/Source/D2Game/Unknown_0054DAC0.cpp
+--- a/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-05 21:31:54.362970994 -0800
++++ b/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-05 21:21:36.743657003 -0800
+@@ -801,8 +801,53 @@
+ }
+ 
+ // 0x0054EC90
++// Iblis Engine: a place a mod adds may have its monsters planned by its level.populate behaviour (IblisModAi.h):
++// each room filled gets the planned monsters standing in it, in place of Diablo II's own choice.
++#include "IblisModAi.h"
++#include "D2Drlg.h"
++int __stdcall FOG_GetLinkIndex(D2TxtLinkStrc* pLink, const char* szText, int bLogError); // 0x006BD3C0
++void __stdcall DUNGEON_GetRoomCoordinates(D2ActiveRoomStrc* pRoom, D2DrlgCoordsStrc* pCoords); // 0x00619730
++D2UnitStrc* __fastcall D2GAME_SpawnMonster(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nMonsterId, int nAnimMode, int nMaxSearchRings, short nFlags); // 0x005B2F20
++extern "C" __declspec(dllimport) int __cdecl wsprintfA(char*, const char*, ...);
++
++static int D2GAME_PopulateModRoom(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom)
++{
++    const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
++    if (nLevelId <= 136 || !pRoom->pDrlgRoom || !pRoom->pDrlgRoom->ptDrlgLevel || !pRoom->pDrlgRoom->ptDrlgLevel->pDrlg)
++        return 0;
++    D2DrlgLevelStrc* pLevel = pRoom->pDrlgRoom->ptDrlgLevel;
++    const IblisSpawnPlan* pPlan = IBLIS_ModPopulate(nLevelId, pLevel->pDrlg->dwGameLowSeed, pGame->nDifficulty);
++    if (!pPlan)
++        return 0;
++    D2DrlgCoordsStrc tCoords;
++    DUNGEON_GetRoomCoordinates(pRoom, &tCoords);
++    int nPlaced = 0, nMissing = 0, nFailed = 0;
++    for (int i = 0; i < pPlan->nSpawns; ++i)
++    {
++        const int nX = 5 * pLevel->nPosX + 2 * pPlan->aSquares[2 * i] + 1, nY = 5 * pLevel->nPosY + 2 * pPlan->aSquares[2 * i + 1] + 1;
++        if (nX < tCoords.nSubtileX || nY < tCoords.nSubtileY || nX >= tCoords.nSubtileX + tCoords.nSubtileWidth || nY >= tCoords.nSubtileY + tCoords.nSubtileHeight)
++            continue;
++        const int nMonsterId = FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, pPlan->aszMonster[i], 0);
++        if (nMonsterId < 0)
++            ++nMissing;
++        else if (D2GAME_SpawnMonster(pGame, pRoom, nX, nY, nMonsterId, 1, 4, 0))
++            ++nPlaced;
++        else
++            ++nFailed;
++    }
++    char szLine[160];
++    wsprintfA(szLine, "level %d: a room at %d,%d filled with %d planned monsters (%d not in monstats, %d had no room)", nLevelId,
++              tCoords.nSubtileX, tCoords.nSubtileY, nPlaced, nMissing, nFailed);
++    IBLIS_ModLogLine(szLine);
++    return 1;
++}
++
+ void __fastcall D2GAME_PopulateRoom(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom)
+ {
++    if (D2GAME_PopulateModRoom(pGame, pRoom))
++    {
++        return;
++    }
+     if (!MONSTERREGION_CanPopulateRoom(pGame, pRoom))
+     {
+         return;
+diff -ruN a/Source/Include/IblisModAi.h b/Source/Include/IblisModAi.h
+--- a/Source/Include/IblisModAi.h	1969-12-31 16:00:00.000000000 -0800
++++ b/Source/Include/IblisModAi.h	2026-12-05 21:18:20.334337561 -0800
+@@ -0,0 +1,36 @@
++#pragma once
++// Iblis Engine: native monster AI and population (Darkening framework D7; docs/MODDING.md "Monster AI and
++// population"). The game's side is in D2Game (Ai/AiThink.cpp, Unknown_0054DAC0.cpp), the mods' side in
++// engine/platform/Mods.cpp, which hands a native behaviour engine/include/IblisModApi.h's IblisMonster.
++struct IblisAiState
++{
++    unsigned int nUnitId;
++    const char* szClass;
++    int nLevelId, nDifficulty, nX, nY, nMode, nHitPoints, nMaxHitPoints;
++    unsigned int nTargetId;
++    int nTargetX, nTargetY, nTargetDistance, bInMeleeRange, bGettingHit;
++    int aParams[8];
++    int* pMemory;
++};
++// The monster.ai behaviour a monai.txt row names (by the row's AI text), or null.
++extern "C" void* IBLIS_ModAiBehaviour(const char* szAi);
++// Calls it for the monster.
++extern "C" void IBLIS_ModMonsterThink(void* pfnBehaviour, const IblisAiState* pState);
++// A place's planned monsters (its level.populate behaviour's), or null: nSpawns, then per spawn its monstats Id and
++// square.
++struct IblisSpawnPlan
++{
++    int nSpawns;
++    const char* const* aszMonster;
++    const int* aSquares;   // x, y per spawn
++};
++extern "C" const IblisSpawnPlan* IBLIS_ModPopulate(int nLevelId, unsigned int nGameSeed, int nDifficulty);
++extern "C" void IBLIS_ModLogLine(const char* szLine);
++// The commands, for the monster being thought for (D2Game Ai/AiThink.cpp)
++extern "C" int IBLIS_AiAttack(int nMode);
++extern "C" int IBLIS_AiApproach(int bRun);
++extern "C" int IBLIS_AiWalkTo(int nX, int nY, int bRun);
++extern "C" int IBLIS_AiFlee(int nDistance);
++extern "C" int IBLIS_AiIdle(int nFrames);
++extern "C" int IBLIS_AiSkill(const char* szSkill, int bAtTarget, int nX, int nY);
++extern "C" int IBLIS_AiRandom(int nRange);

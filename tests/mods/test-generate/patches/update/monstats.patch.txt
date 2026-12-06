@@ -1,0 +1,2 @@
+Id	AI
+zombie1	IblisTestChase
