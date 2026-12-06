@@ -1,0 +1,20 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-05 17:14:05.407653057 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-05 17:14:04.829171392 -0800
+@@ -840,6 +840,8 @@
+ // the place leading back; it stays for the game.
+ extern "C" int IBLIS_ModWayIn(int nLevelId, int nIndex);
+ extern "C" void IBLIS_ModLogLine(const char* szLine);
++// a native mod's place.enter behaviour for the place (engine/platform/Mods.cpp; docs/MODDING.md, "Native mods")
++extern "C" void IBLIS_ModPlaceEnter(int nLevelId, int nPreviousLevelId, unsigned int nPlayerId, const char* szPlayerName);
+ extern "C" __declspec(dllimport) int __cdecl wsprintfA(char*, const char*, ...);
+ static void CLIENTS_OpenModWaysIn(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nLevelId)
+ {
+@@ -920,6 +922,7 @@
+         {
+             QUESTS_ChangeLevel(pGame, nSourceLevelId, nDestinationLevelId, pPlayer);
+             SUNITPROXY_UpdateNpcsOnActChange(pGame, pPlayer, nSourceLevelId, nDestinationLevelId);
++            IBLIS_ModPlaceEnter(nDestinationLevelId, nSourceLevelId, pPlayer->dwUnitId, pClient->szName);
+         }
+         CLIENTS_ChangeRoom(pRoom, pClient);
+     }

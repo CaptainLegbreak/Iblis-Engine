@@ -1,0 +1,9 @@
+{
+  "id": "test-native",
+  "name": "Test native mod",
+  "version": "0.1.0",
+  "native": { "library": "native\\test_native.dll", "interface": 1 },
+  "places": [
+    { "level": "Iblis Native Town", "from": "Act 1 - Town", "way": "portal", "town": true, "onEnter": "test-native.hello" }
+  ]
+}

@@ -323,6 +323,37 @@ them to the game's file when it loads; without them a new character folder's ani
 Lua mods (sandboxed, deterministic on the server: docs/ARCHITECTURE.md §3) and native mods (the versioned C
 interface: §4) load in the same order, so a later mod's hook runs after an earlier one's. Both appear in the report.
 
+### Native mods
+
+A mod brings compiled code by naming a 64-bit DLL inside it and the interface it was built for:
+
+```json
+"native": { "library": "native\\mymod.dll", "interface": 1 }
+```
+
+The interface is `engine/include/IblisModApi.h`, plain C. After the profile's mods are read the engine loads each
+library in load order (from a folder mod, or unpacked from a `.zip` mod; not from an `.mpq`) and calls its one export,
+`int IblisModInit(const IblisEngine* pEngine)`. The mod registers its behaviours there by kind and name
+(`pEngine->Register("place.enter", "mymod.welcome", &Welcome)`) and returns the `IBLIS_MOD_INTERFACE` it was built
+with. The game stops with a message naming the mod when the manifest's `interface` or the library's answer isn't the
+engine's, the library isn't in the mod or doesn't load, it has no `IblisModInit`, or a manifest names a behaviour no
+library registered. A name two libraries register goes to the first; the report (`-modreport`) lists every behaviour
+and the mod that registered it.
+
+Mods reach the engine only through the functions in `IblisEngine` and the plain event structs: never the game's own
+structures, which are still being named. Each struct starts with its size, so later engines add fields at the end
+and older mods keep working; a change that would break a built mod is a new interface number.
+
+The kinds of behaviour so far:
+
+| Kind | Called | Gets |
+|---|---|---|
+| `place.enter` | On the server, when a player comes into a place whose `places` entry names it as `"onEnter"` | `IblisPlaceEvent`: the level, the level he came from (0 when he starts there), his unit id and name, the place's name |
+
+`tests/mods/test-native` is the example: its library (the CMake target `test_native`) writes a line to ModLog.txt
+when a player comes into its test town. Libraries are build output, so they are never committed: a mod's repo keeps
+the source and its release carries the DLL.
+
 ## Multiplayer (E6)
 
 A Crossroads game requires every player to match the host's `gameplay` and `server` content: the manifests, the
@@ -338,7 +369,7 @@ on the server, and the lock tells clients which ones to expect. The table hash a
 | E2 | Manifest and mod manager | The manifest, load order, the conflict report, interface versions |
 | E3 | Data mods | Patch tables, field merging, stages, key columns |
 | E4 | Lua | Sandboxed scripts in load order, hooks in the report |
-| E5 | Native mods | The C interface in load order, detours in the report |
+| E5 | Native mods | The C interface in load order, behaviours by name in the report |
 | E6 | Multiplayer content lock | Kinds, hashes of files and merged tables |
 | E7 | Iblis: Resurrected through the whole pipeline | Everything above |
 
