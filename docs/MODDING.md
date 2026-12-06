@@ -321,7 +321,7 @@ through `IblisEngine`'s `Ai` functions: attack in a mode, walk or run to its tar
 for some frames, use a skills.txt skill by name; `AiRandom` draws from the monster's own seed. A behaviour that gives
 no command stands for 10 frames. The row's text is matched without case (the game keeps it in lower case).
 
-A mod's skills can run in its native code (engine/patches/0028-skill-cast.patch; framework step D7). A `skill.cast`
+A mod's skills can run in its native code (engine/patches/0029-skill-cast.patch; framework step D7). A `skill.cast`
 behaviour registered under a skills.txt row's skill name (case-blind; a mod's own row or a stock one) runs on the server
 when a cast of that skill lands, in place of the row's `srvdofunc`; the row still gives the start function, the
 animation, the targeting, the mana and the client side. It is given an `IblisSkillCast` (the skill and its level, the
