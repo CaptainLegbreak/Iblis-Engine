@@ -190,6 +190,12 @@ however many bursts reach a unit (D2R's next-hit delay). The client puts `bloodb
 Checked in game: the bursts at each goatman and the dummy's life dropping once per cast. The client's demons come
 from the party roster, which x64 never filled until Iblis-64's 0056 (the unit lists).
 
+Engorge (engine/patches/0032) follows D2R's server do 161 and its pet callback (parked; its source is clear): the
+Warlock feeds a corpse to his demons, each healing calc1 percent of its life and getting the skill's aura state for
+auralencalc frames with its aura stats; the corpse is used up. Checked in game at level 10: 39% healed, the state on
+for 800 frames, damage reduction up. The client's missiles (from the corpse to each demon, and one on the corpse)
+were not seen: the test rig casts on the server only.
+
 ## Porting order
 
 Each Warlock skill with every new function it reaches: its own server and client functions and, through its
@@ -203,7 +209,7 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Eldritch Blast | **ported** (0018, 0023) | server do 165 (verified); client do 109 (verified) |
 | Ring of Fire | **ported** (0006) | server do 154 (verified); client do 99 (verified); ringoffire: missile damage 17 (verified) |
 | Blood Oath | waits on a function | server start 66 (not started) |
-| Engorge | waits on a function | server do 161 (verified); client do 102 (parked) |
+| Engorge | **ported** (0032) | server do 161 (verified); client do 102 (parked, ported from its source) |
 | Blood Boil | **ported** (0031) | server do 160 (verified); client do 105 (submitted) |
 | Consume | waits on a function | server start 69 (verified); server do 159 (parked) |
 | Bind Demon | waits on a function | server do 158 (parked); client do 106 (parked); binddemonchannelmaker: missile server do 43 (parked); binddemonchannel: missile client do 74 (verified) |
