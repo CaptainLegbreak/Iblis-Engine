@@ -2729,6 +2729,8 @@ struct IblisAiState
     int nTargetX, nTargetY, nTargetDistance, bInMeleeRange, bGettingHit;
     int aParams[8];
     int* pMemory;
+    int nOriginX, nOriginY;
+    unsigned int nSeed;
 };
 struct IblisSpawnPlan
 {
@@ -2780,6 +2782,9 @@ extern "C" void IBLIS_ModMonsterThink(void* pfnBehaviour, const IblisAiState* pS
     tMonster.bGettingHit = pState->bGettingHit;
     std::memcpy(tMonster.aParams, pState->aParams, sizeof(tMonster.aParams));
     tMonster.pMemory = pState->pMemory;
+    tMonster.nOriginX = pState->nOriginX;
+    tMonster.nOriginY = pState->nOriginY;
+    tMonster.nSeed = pState->nSeed;
     reinterpret_cast<IblisMonsterAiFn>(pfnBehaviour)(&tMonster);
 }
 

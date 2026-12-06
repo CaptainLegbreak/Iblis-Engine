@@ -309,7 +309,8 @@ A mod's monsters can think in its native code (engine/patches/0025-monster-ai.pa
 row the mod adds (`patches/base/monai.patch.txt`, keyed by `AI`) names a `monster.ai` behaviour; monstats rows whose
 `AI` is that row call it, on the server, each time the monster is ready for its next action. It is given an
 `IblisMonster` (position, mode, life, its target in sight with the distance and whether it's in reach, whether it is
-being hit, monstats `aip1`-`aip8` for the difficulty, and three ints kept with the monster) and gives one command
+being hit, monstats `aip1`-`aip8` for the difficulty, three ints kept with the monster, and the level's corner and the game's
+seed, so a behaviour can rebuild the level's own grid as its generator made it) and gives one command
 through `IblisEngine`'s `Ai` functions: attack in a mode, walk or run to its target or to a point, walk away, stand
 for some frames, use a skills.txt skill by name; `AiRandom` draws from the monster's own seed. A behaviour that gives
 no command stands for 10 frames. The row's text is matched without case (the game keeps it in lower case).

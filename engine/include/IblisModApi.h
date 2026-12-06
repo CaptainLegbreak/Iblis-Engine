@@ -96,6 +96,8 @@ typedef struct IblisMonster
     int bGettingHit;
     int aParams[8];             /* monstats aip1 to aip8 for the difficulty */
     int* pMemory;               /* three ints kept with the monster for its behaviour (0 when it appears) */
+    int nOriginX, nOriginY;     /* the level's top corner in sub-tiles (its squares, as a Diablo I grid's, count from here) */
+    unsigned int nSeed;         /* the game's seed, as the level's generator and populate behaviours got it */
 } IblisMonster;
 typedef void (*IblisMonsterAiFn)(const IblisMonster* pMonster);
 
