@@ -211,6 +211,13 @@ server do 153 (verified) is the corpse explosion of 1.14d on that body. D2R mark
 flag 1.14d doesn't have; here the hit's total damage is raised to the monster's life, which the damaged events see
 before it is taken. Checked in game: the marked dummy brought to 10% died of the next hit and the explosion followed.
 
+Consume (engine/patches/0036; 1.14d's start-function list gets D2R's numbers 66 to 70 through
+`SKILLS_RegisterSrvStartFunction`): the start function wants one of the Warlock's own demons as the target; the do
+function gives him the skill's aura state for auralencalc frames with its aura stats, keeps the demon's pet type in
+it, and takes calc1 (100) percent of the demon's life. On the skill's periodic runs the state ends once that pet type
+is back to its full number. D2R's monpet.txt bonuses from the consumed demon are left out (1.14d has no such table).
+Checked in game at level 5: the state for 3000 frames, +9% life, faster movement, and its end when a new goatman came.
+
 ## Porting order
 
 Each Warlock skill with every new function it reaches: its own server and client functions and, through its
@@ -226,7 +233,7 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Blood Oath | waits on a function | server start 66 (not started) |
 | Engorge | **ported** (0032) | server do 161 (verified); client do 102 (parked, ported from its source) |
 | Blood Boil | **ported** (0031) | server do 160 (verified); client do 105 (submitted) |
-| Consume | waits on a function | server start 69 (verified); server do 159 (parked) |
+| Consume | **ported** (0036) | server start 69 (verified); server do 159 (parked, ported from its source) |
 | Bind Demon | waits on a function | server do 158 (parked); client do 106 (parked); binddemonchannelmaker: missile server do 43 (parked); binddemonchannel: missile client do 74 (verified) |
 | Echoing Strike | waits on a function | server do 166 (parked); client do 104 (verified); echoingstrike: missile server do 44 (parked); echoingstrike: missile damage 16 (loader); echoingstrike: missile client do 75 (verified) |
 | Blade Warp | waits on a function | server do 166 (parked); client do 104 (verified) |
