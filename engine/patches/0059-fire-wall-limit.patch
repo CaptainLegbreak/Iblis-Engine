@@ -1,0 +1,122 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 12:59:02.179465071 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 12:54:54.253801165 -0800
+@@ -5,6 +5,7 @@
+ #define D2_INTPTR int
+ #endif
+ #include "D2GameEvents.h"
++#include "D2MissileData.h" // Iblis Engine: D2R's Fire Wall limit
+ struct D2GameStrc;
+ int IBLIS_GameMonsterLevelInArea(D2GameStrc* pGame, int nLevelId);   // engine/patches/0054 (Game.cpp)
+ 
+@@ -4639,7 +4640,13 @@
+         missileParams.nMissile = pMissilesTxtRecord->wSubMissile[0];
+         missileParams.nTargetX = nX;
+         missileParams.nTargetY = nY;
+-        MISSILES_CreateMissileFromParams(pGame, &missileParams);
++        D2UnitStrc* pSubMissile = MISSILES_CreateMissileFromParams(pGame, &missileParams);
++        // Iblis Engine: D2R (0x140458527) passes the maker's Fire Wall count-down on to each flame it makes, so the
++        // whole wall goes together when the caster's limit is hit (SkillSor.cpp, SKILLS_SrvDo024_FireWall).
++        if (pSubMissile && pSubMissile->pMissileData && pMissile->pMissileData)
++        {
++            pSubMissile->pMissileData->nIblisWallCount = pMissile->pMissileData->nIblisWallCount;
++        }
+     }
+ 
+     return MISSMODE_HandleMissileCollision(pGame, pMissile);
+diff -ruN a/Source/D2Game/SKILLS/SkillSor.cpp b/Source/D2Game/SKILLS/SkillSor.cpp
+--- a/Source/D2Game/SKILLS/SkillSor.cpp	2026-12-06 12:59:01.442786241 -0800
++++ b/Source/D2Game/SKILLS/SkillSor.cpp	2026-12-06 12:59:00.110505812 -0800
+@@ -7,6 +7,7 @@
+ #include "D2GameEvents.h"
+ #include "D2MissileIds.h"
+ #include "D2StateIds.h"
++#include "D2MissileData.h" // Iblis Engine: D2R's Fire Wall limit
+ #include "D2MonsterIds.h"
+ #include "D2StatIds.h"
+ #include "D2Game.h"
+@@ -984,6 +985,15 @@
+     MISSILES_CreateMissileFromParams(pGame, &missileParams);
+ }
+ 
++// Iblis Engine: a new Fire Wall missile starts its count-down at the caster's limit (D2R 0x1403BD8A0 on each one).
++static void IBLIS_TagFireWall(D2UnitStrc* pMissile, int nWallLimit)
++{
++    if (pMissile && pMissile->pMissileData)
++    {
++        pMissile->pMissileData->nIblisWallCount = nWallLimit;
++    }
++}
++
+ // 0x005C9EA0
+ int __fastcall SKILLS_SrvDo024_FireWall(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+@@ -1029,6 +1039,36 @@
+     D2MissileStrc missileParams;
+     memset(&missileParams, 0, sizeof(missileParams));
+ 
++    // Iblis Engine: D2R's limit on Fire Walls (0x140553950): calc1 is the most walls a caster keeps ("the oldest is
++    // removed when the limit is hit", D2R's skills.txt). Each wall's missiles count down from it as new walls are cast
++    // (its callback 0x140555170) and go at 0. 1.14d's skills.txt and D2R's own (Param1 0) give 0: no limit.
++    const int nWallLimit = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
++    if (nWallLimit > 0)
++    {
++        for (int i = 0; i < 128; ++i)
++        {
++            D2UnitStrc* pNext = 0;
++            for (D2UnitStrc* pOld = pGame->pUnitList[4][i]; pOld; pOld = pNext)
++            {
++                pNext = pOld->pListNext;
++                if (!pOld->pMissileData || MISSILE_GetSkill(pOld) != nSkillId || SUNIT_GetOwner(pGame, pOld) != pUnit)
++                {
++                    continue;
++                }
++
++                const int nLeft = pOld->pMissileData->nIblisWallCount - 1;
++                if (nLeft <= 0)
++                {
++                    SUNIT_RemoveUnit(pGame, pOld);
++                }
++                else
++                {
++                    pOld->pMissileData->nIblisWallCount = nLeft;
++                }
++            }
++        }
++    }
++
+     missileParams.dwFlags = 0x21;
+     missileParams.pOwner = pUnit;
+     missileParams.nX = nX;
+@@ -1042,11 +1082,11 @@
+ 
+     missileParams.nTargetX = nX - nDiffY;
+     missileParams.nTargetY = nY + nDiffX;
+-    MISSILES_CreateMissileFromParams(pGame, &missileParams);
++    IBLIS_TagFireWall(MISSILES_CreateMissileFromParams(pGame, &missileParams), nWallLimit);
+ 
+     missileParams.nTargetX = nX + nDiffY;
+     missileParams.nTargetY = nY - nDiffX;
+-    MISSILES_CreateMissileFromParams(pGame, &missileParams);
++    IBLIS_TagFireWall(MISSILES_CreateMissileFromParams(pGame, &missileParams), nWallLimit);
+ 
+     const int nMissileB = pSkillsTxtRecord->wSrvMissileB;
+     if (nMissileB >= 0 && nMissileB < sgptDataTables->nMissilesTxtRecordCount)
+@@ -1055,7 +1095,7 @@
+         missileParams.nTargetY = 0;
+         missileParams.nMissile = nMissileB;
+         missileParams.dwFlags = 1;
+-        MISSILES_CreateMissileFromParams(pGame, &missileParams);
++        IBLIS_TagFireWall(MISSILES_CreateMissileFromParams(pGame, &missileParams), nWallLimit);
+     }
+ 
+     return 1;
+diff -ruN a/Source/Include/D2MissileData.h b/Source/Include/D2MissileData.h
+--- a/Source/Include/D2MissileData.h	2026-12-06 12:59:02.110336672 -0800
++++ b/Source/Include/D2MissileData.h	2026-12-06 12:27:50.973455575 -0800
+@@ -24,4 +24,5 @@
+     int nTargetY; // 0x2C
+     void* pStream; // 0x30
+     unsigned int nIblisWave; // Iblis Engine: D2R's packed wave parameters (Include/IblisFlameWave.h)
++    int nIblisWallCount; // Iblis Engine: D2R's Fire Wall count-down to removal (missile data +0x30 in D2R; SkillSor.cpp)
+ };
