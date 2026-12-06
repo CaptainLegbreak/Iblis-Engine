@@ -227,6 +227,9 @@ the create screen for at most eight.
 - **Its skill tab names**: `"skillTabs": ["KEY1", "KEY2", "KEY3"]`, the string keys naming skill pages 1 to 3 (from
   any string table or a mod's `strings/*.json`). The skill tree draws each over the word "Skills", page 3 on top as
   the stock classes have it (engine/patches/0007-class-skill-tabs.patch). Without it the tabs are blank.
+- **Its skill tree's close button**: `"skillTreeClose": ["middle", "left", "middle"]`, the column (left, middle or
+  right) of the bottom-row square the skill tree art leaves for the close button, on pages 1 to 3. 1.14d places it by
+  class; without this the class's buttons go where its base's art has them (engine/patches/0028).
 - **Experience** has one column per stock class in `experience.txt`; a new class levels by the first (Amazon), as
   1.14d does for a class id outside the seven. 1.14d's columns are all the same.
 - **Not yet:** the Battle.net and TCP/IP screens (their class lists and ladder buttons have seven entries), the

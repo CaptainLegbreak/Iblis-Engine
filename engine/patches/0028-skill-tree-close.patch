@@ -1,0 +1,23 @@
+diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA9C0.cpp
+--- a/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-06 00:57:23.180432356 -0800
++++ b/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-06 00:57:22.506715787 -0800
+@@ -23,6 +23,7 @@
+ 
+ extern "C" int IBLIS_ModClassBase(int nClass); // Iblis Engine: the stock class a mod's class uses where a list has seven entries (docs/MODDING.md, "Classes")
+ extern "C" const char* IBLIS_ModClassSkillTab(int nClass, int nPage); // Iblis Engine: the string key naming a mod class's skill page (docs/MODDING.md, "Classes")
++extern "C" int IBLIS_ModClassSkillTreeClose(int nClass, int nPage); // Iblis Engine: engine/platform/Mods.cpp
+ extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
+ struct D2SkillStrc;
+ 
+@@ -394,7 +395,10 @@
+ // 0x004AB530
+ void __cdecl SKILLTREE_DrawTabCel()
+ {
+-    int nX = gaSkillTabX[IBLIS_ModClassBase(gnCharClass)][gnSkillPage];
++    // Iblis Engine: a mod class's skill tree art may put the close button's square elsewhere ("skillTreeClose")
++    int nX = IBLIS_ModClassSkillTreeClose(gnCharClass, gnSkillPage);
++    if (!nX)
++        nX = gaSkillTabX[IBLIS_ModClassBase(gnCharClass)][gnSkillPage];
+     if (nX == -149)
+     {
+         gnTabSelection = 1;
