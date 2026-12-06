@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
---- a/Source/D2Game/GAME/Game.cpp	2026-12-06 11:38:02.564949730 -0800
-+++ b/Source/D2Game/GAME/Game.cpp	2026-12-06 11:35:23.422702655 -0800
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-06 11:38:31.532737540 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-06 11:38:21.753340862 -0800
 @@ -1693,6 +1693,7 @@
  
  // Iblis Engine: the numbers after a switch on the command line (-testcast 373,375), up to nMax; how many.
@@ -34,8 +34,8 @@ diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
          static int anDummyStats[16];
          static int nDummyStats = -2;
 diff -ruN a/Source/D2Game/MONSTER/MonsterMode.cpp b/Source/D2Game/MONSTER/MonsterMode.cpp
---- a/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-06 11:38:02.108648071 -0800
-+++ b/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-06 11:35:23.424007654 -0800
+--- a/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-06 11:38:30.986126806 -0800
++++ b/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-06 11:38:21.754309049 -0800
 @@ -670,6 +670,9 @@
      }
  }
@@ -50,7 +50,7 @@ diff -ruN a/Source/D2Game/MONSTER/MonsterMode.cpp b/Source/D2Game/MONSTER/Monste
          }
      }
  
-+    // Iblis Engine, -terrorzones (engine/patches/0056): in the terrorized zone, the monster's (or superunique's) Terror
++    // Iblis Engine, -terrorzones (engine/patches/0057): in the terrorized zone, the monster's (or superunique's) Terror
 +    // Zone treasure class, D2R's TreasureClassDesecrated columns, when a mod gives one
 +    if (pGame->bExpansion && IBLIS_TerrorZoneHasLevel(nLevelId))
 +    {

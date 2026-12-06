@@ -340,7 +340,7 @@ def main():
                 f.write('*row\tstate\tsunderfull\tsunder-res-reduce\r\n' + '\r\n'.join(flags) + '\r\n')
             report.append('%-13s %3d states with a Sunder flag' % ('states', len(flags)))
 
-    # Terror Zone treasure (engine/patches/0056, with -terrorzones): D2R's monstats.txt TreasureClassDesecrated,
+    # Terror Zone treasure (engine/patches/0057, with -terrorzones): D2R's monstats.txt TreasureClassDesecrated,
     # ...Champ, ...Unique (and their (N), (H)) and superuniques.txt "TC Desecrated" (and (N), (H)) name the treasure
     # classes a monster dropping in the terrorized zone uses instead of its own. They go to the engine's columns of the
     # same names (update patches by row), and the treasure classes they reach that 1.14d lacks go to the base patch,

@@ -2192,7 +2192,7 @@ extern "C" int IBLIS_ModMonsterBindHp(int nMonster)
     return aBindHp[static_cast<size_t>(nMonster)];
 }
 
-// The Terror Zone treasure classes by name (engine/patches/0056): monstats.txt's TreasureClassDesecrated,
+// The Terror Zone treasure classes by name (engine/patches/0057): monstats.txt's TreasureClassDesecrated,
 // ...Champ, ...Unique for each difficulty (index difficulty * 3 + kind: 0 normal, 1 champion, 2 unique) by monster
 // record, and superuniques.txt's "TC Desecrated" (index difficulty) by superunique record. Empty when no mod gives them.
 static std::vector<std::array<std::string, 9>>& MonsterTerrorTreasure()
@@ -3637,7 +3637,7 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
     if (sTable == "treasureclassex")
     {
         // 1.14d's treasureclassex.txt ends with a row whose name is empty, and its loader stops at the first such row
-        // (DATATBLS_CompileTreasureClassExTxt), so rows a mod adds go before it (engine/patches/0056)
+        // (DATATBLS_CompileTreasureClassExTxt), so rows a mod adds go before it (engine/patches/0057)
         std::stable_partition(aRows.begin(), aRows.end(), [](const std::vector<std::string>& aRow) { return !aRow.empty() && !aRow[0].empty(); });
     }
     {
