@@ -2101,7 +2101,9 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
     if (sTable == "missiles")
         return Lower(sColumn) == "radius";   // D2R's missiles.txt Radius, a formula (IBLIS_ModMissileRadius)
     if (sTable == "monstats")
-        return Lower(sColumn) == "bindhp";   // from D2R's monpet.txt: Bind Demon's life percent (IBLIS_ModMonsterBindHp)
+        return Lower(sColumn) == "bindhp";
+    if (sTable == "states")   // D2R's states.txt sunderfull and sunder-res-reduce (IBLIS_ModStateSunderFlags)
+        return Lower(sColumn) == "sunderfull" || Lower(sColumn) == "sunder-res-reduce";   // from D2R's monpet.txt: Bind Demon's life percent (IBLIS_ModMonsterBindHp)
     if (sTable != "skills")
         return false;
     const std::string sName = Lower(sColumn);
@@ -2145,6 +2147,23 @@ extern "C" int IBLIS_ModMonsterBindHp(int nMonster)
     if (nMonster < 0 || static_cast<size_t>(nMonster) >= aBindHp.size())
         return -1;
     return aBindHp[static_cast<size_t>(nMonster)];
+}
+
+// states.txt's sunderfull (1) and sunder-res-reduce (2) by state, from the merged table: how D2R's Sunder charms treat
+// a state's resistance reduction or pierce (D2Game/UNIT/SUnitDmg.cpp, SUNITDMG_ApplySunder; engine/patches/0052). 0
+// for every state when no mod gives the columns.
+static std::vector<int>& StateSunderFlags()
+{
+    static std::vector<int> aFlags;
+    return aFlags;
+}
+
+extern "C" int IBLIS_ModStateSunderFlags(int nState)
+{
+    const auto& aFlags = StateSunderFlags();
+    if (nState < 0 || static_cast<size_t>(nState) >= aFlags.size())
+        return 0;
+    return aFlags[static_cast<size_t>(nState)];
 }
 
 // skills.txt's calc5-calc10 by skill row, from the merged table: D2R's formulas, compiled as skill formulas by the
@@ -3333,6 +3352,30 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
                         const bool bSet = nColumn < aRow.size() && !aRow[nColumn].empty();
                         aBindHp.push_back(bSet ? std::atoi(aRow[nColumn].c_str()) : -1);
                     }
+        }
+        if (sTable == "states")
+        {
+            auto& aFlags = StateSunderFlags();
+            aFlags.clear();
+            for (const auto& aRow : aRows)
+                if (aRow.empty() || aRow[0] != "Expansion")
+                    aFlags.push_back(0);
+            for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
+            {
+                const std::string sName = Lower(aHeader[nColumn]);
+                const int nBit = sName == "sunderfull" ? 1 : sName == "sunder-res-reduce" ? 2 : 0;
+                if (!nBit)
+                    continue;
+                size_t nState = 0;
+                for (const auto& aRow : aRows)
+                {
+                    if (!aRow.empty() && aRow[0] == "Expansion")
+                        continue;
+                    if (nColumn < aRow.size() && std::atoi(aRow[nColumn].c_str()) != 0)
+                        aFlags[nState] |= nBit;
+                    ++nState;
+                }
+            }
         }
         if (sTable == "missiles")
         {

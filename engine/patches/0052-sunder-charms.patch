@@ -1,0 +1,162 @@
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-06 09:15:11.961379473 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-06 09:07:01.629686732 -0800
+@@ -1795,6 +1795,16 @@
+                 D2GAME_SetSkills(pPlayer, i, pState->nSkillLevel, 0);
+     }
+ 
++    // -teststat S,V,...: each player's base stat S set to V (for trying an item's stat without the item, as a Sunder
++    // charm's item_pierce_fire_immunity 300: -teststat 189,300)
++    static int anStats[16];
++    static int nStats = -2;
++    if (nStats == -2)
++        nStats = IBLIS_TestSwitchList("-teststat", anStats, 16);
++    for (int i = 0; i + 1 < nStats; i += 2)
++        if (STATLIST_GetUnitBaseStat(pPlayer, anStats[i], 0) != anStats[i + 1])
++            STATLIST_SetUnitStat(pPlayer, anStats[i], anStats[i + 1], 0);
++
+     if (pState->nLevel > 0 && !gnIblisTestWarped[nSlot])
+     {
+         gnIblisTestWarped[nSlot] = 1;
+@@ -1813,6 +1823,15 @@
+     {
+         STATES_ToggleState(pDummy, 21 /* stunned */, 1);
+ 
++        // -testdummystat S,V,...: the dummy's base stat S set to V (as fire resistance 110: -testdummystat 39,110)
++        static int anDummyStats[16];
++        static int nDummyStats = -2;
++        if (nDummyStats == -2)
++            nDummyStats = IBLIS_TestSwitchList("-testdummystat", anDummyStats, 16);
++        for (int i = 0; i + 1 < nDummyStats; i += 2)
++            if (STATLIST_GetUnitBaseStat(pDummy, anDummyStats[i], 0) != anDummyStats[i + 1])
++                STATLIST_SetUnitStat(pDummy, anDummyStats[i], anDummyStats[i + 1], 0);
++
+         // -testuse: each drop in the dummy's life (checked every frame), so each cast's hits show in the log
+         static int anLastLife[8];
+         static int anLastSkill[8];
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-06 09:15:12.026997641 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-06 09:11:41.928853418 -0800
+@@ -1250,6 +1250,85 @@
+     PLAYER_RestoreWeaponStats(pAttacker,nWeapon);
+ }
+ 
++// D2R's Sunder charms (patch 2.6), from D2R's SUNITDMG functions 0x14044F6D0 (Sunder) and 0x14044F8B0 (pierce),
++// called in that order on the resistance before the difficulty penalty and the cap (0x140452417). The stats are
++// 1.14d's unused 187 and 189-193, which D2R took for them (itemstatcost.txt's item_pierce_*_immunity); the state
++// flags are D2R's states.txt columns sunderfull and sunder-res-reduce, kept by the mod loader
++// (IBLIS_ModStateSunderFlags, engine/platform/Mods.cpp). Without a mod that gives them, nothing here changes 1.14d.
++extern "C" int IBLIS_ModStateSunderFlags(int nState);   // 1 sunderfull, 2 sunder-res-reduce
++
++static int SUNITDMG_GetSunderStat(int nResistanceStat)
++{
++    switch (nResistanceStat)
++    {
++    case STAT_DAMAGERESIST: return 192;   // item_pierce_damage_immunity
++    case STAT_MAGICRESIST: return 193;    // item_pierce_magic_immunity
++    case STAT_FIRERESIST: return 189;     // item_pierce_fire_immunity
++    case STAT_LIGHTRESIST: return 190;    // item_pierce_light_immunity
++    case STAT_COLDRESIST: return 187;     // item_pierce_cold_immunity
++    case STAT_POISONRESIST: return 191;   // item_pierce_poison_immunity
++    default: return -1;
++    }
++}
++
++// Sunder, D2R 0x14044F6D0: against a monster whose resistance before its reductions is over 95, the attacker's
++// Sunder value comes off that (to no lower than 95), and then the reductions apply again; a reduction from a state
++// flagged sunderfull (Amplify Damage, Decrepify), which 1.14d cut to a fifth on an immune monster
++// (SKILLS_ApplyResistanceImmunityPenalty), counts five times over once the immunity is broken (under 100).
++static int SUNITDMG_ApplySunder(Context* c, Record* r, int nResistance)
++{
++    const int nSunderStat = SUNITDMG_GetSunderStat(r->resistanceStat);
++    if (nSunderStat == -1 || !c->defenderFlag)
++    {
++        return nResistance;
++    }
++
++    const int nSunder = STATLIST_UnitGetStatValue(c->attacker, nSunderStat, 0);
++    if (!nSunder)
++    {
++        return nResistance;
++    }
++
++    const int bImmune = STATLIST_GetUnitBaseStat(c->defender, r->resistanceStat, 0) >= 100;
++    int nReductions = 0;
++    int nFullReductions = 0;
++    int nOtherReductions = 0;
++    if (c->defender->pStatListEx)
++    {
++        for (D2StatListStrc* pList = c->defender->pStatListEx->pMyLastList; pList; pList = pList->pPrevLink)
++        {
++            const int nValue = STATLIST_GetStatValue(pList, r->resistanceStat, 0);
++            if (nValue >= 0)
++            {
++                continue;
++            }
++
++            nReductions -= nValue;
++            if (pList->dwStateNo && bImmune && (IBLIS_ModStateSunderFlags(pList->dwStateNo) & 1))
++            {
++                nFullReductions -= nValue;
++            }
++            else
++            {
++                nOtherReductions -= nValue;
++            }
++        }
++    }
++
++    if (nResistance + nReductions <= 95)
++    {
++        return nResistance;
++    }
++
++    int nSundered = nResistance + nReductions - nSunder;
++    if (nSundered < 95)
++    {
++        nSundered = 95;
++    }
++
++    return nSundered - (nSundered < 100 ? 5 : 1) * nFullReductions - nOtherReductions;
++}
++
+ // 0x0057BDD0
+ static inline int SUNITDMG_ApplyPierce(Context* c, Record* r, int nResistance)
+ {
+@@ -1270,7 +1349,27 @@
+         return nResistance;
+     }
+ 
+-    return nResistance - nPierce;
++    // D2R 0x14044F8B0: pierce from a state flagged sunder-res-reduce (Cold Mastery) is a fifth as strong against a
++    // monster immune by its base resistance (one a Sunder charm has brought under 100). No 1.14d state has the flag.
++    int nWeakened = 0;
++    if (c->defenderFlag && c->attacker->pStatListEx && STATLIST_GetUnitBaseStat(c->defender, r->resistanceStat, 0) >= 100)
++    {
++        for (D2StatListStrc* pList = c->attacker->pStatListEx->pMyLastList; pList; pList = pList->pPrevLink)
++        {
++            if (!pList->dwStateNo || !(IBLIS_ModStateSunderFlags(pList->dwStateNo) & 2))
++            {
++                continue;
++            }
++
++            const int nValue = STATLIST_GetStatValue(pList, nPierceStat, 0);
++            if (nValue > 0)
++            {
++                nWeakened += nValue - nValue / 5;
++            }
++        }
++    }
++
++    return nResistance - nPierce + nWeakened;
+ }
+ 
+ // 0x0057BE00
+@@ -1279,6 +1378,7 @@
+     int resistance=0;
+     if(r->resistanceStat!=-1)
+         resistance=STATLIST_UnitGetStatValue(c->defender,r->resistanceStat,0);
++    resistance=SUNITDMG_ApplySunder(c,r,resistance);   // D2R's Sunder charms, before pierce as in D2R
+     resistance=SUNITDMG_ApplyPierce(c,r,resistance);
+     if(!c->defenderFlag && r->resistanceStat!=36 && r->resistanceStat!=37)
+     {
