@@ -241,11 +241,11 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Engorge | **ported** (0032) | server do 161 (verified); client do 102 (parked, ported from its source) |
 | Blood Boil | **ported** (0031) | server do 160 (verified); client do 105 (submitted) |
 | Consume | **ported** (0036) | server start 69 (verified); server do 159 (parked, ported from its source) |
-| Bind Demon | waits on a function | server do 158 (parked); client do 106 (parked); binddemonchannelmaker: missile server do 43 (parked); binddemonchannel: missile client do 74 (verified) |
-| Echoing Strike | waits on a function | server do 166 (parked); client do 104 (verified); echoingstrike: missile server do 44 (parked); echoingstrike: missile damage 16 (loader); echoingstrike: missile client do 75 (verified) |
-| Blade Warp | waits on a function | server do 166 (parked); client do 104 (verified) |
+| Bind Demon | **ported, in part** (0049) | server do 158 (parked, ported from its source, with monpet.txt's bind chance); client do 106 (parked, not ported); binddemonchannelmaker: missile server do 43 (0043) |
+| Echoing Strike | **ported, in part** (0047) | server do 166 (parked, ported from its source); client do 104 (verified, not ported); echoingstrike: missile server do 44 (parked; moves as do 1, the return trip left out); missile damage 16 (loader, not ported) |
+| Blade Warp | **ported** (0047, 0048) | server do 166; bladewarp's server hit 42 (parked, ported from its source) |
 | Cleave | **ported** (0045) | server start 68 (written from its two calls); server do 164 (parked, ported from its source); client do 103 (verified, not ported: the client swings without it) |
-| Mirrored Blades | waits on a function | server start 68 (not started); server do 166 (parked); client do 104 (verified) |
+| Mirrored Blades | **ported** (0047) | server start 68 (0045); server do 166; sequence 25 (0045); client do 104 (not ported) |
 | Sigil Lethargy | **ported** (0033) | server do 157 (loader slot, written from the tables); client do 101 (parked) |
 | Miasma Bolt | **ported** (0042) | miasmaboltcloudmaker: missile server do 37 (verified); miasmaboltcloud: missile server do 41 (parked, ported from its source); miasmabolt: missile server hit 41 (written from what it creates) |
 | Sigil Rancor | **ported** (0033) | server do 157 (loader slot, written from the tables); client do 101 (parked) |
@@ -465,6 +465,47 @@ field it adds, `D2MissileDataStrc::nIblisWave` (Include/IblisFlameWave.h has the
   damage, calc4 elemental, source damage). The arc test is an angle compare, not D2R's slice table (`0x1403C4C50`).
 - **Checked** with `-testuse 391,391,391,0` and a temporary log: the sequence reaches its event, the do runs with an
   arc of 20 of 30 slices and a range of 4, and the dummy beside the Warlock is struck each time (missed at level 1).
+
+## Echoing Strike, Blade Warp, Mirrored Blades (engine/patches/0047, in part)
+
+D2R's server do 166 (`0x140522E70`, parked, with `0x140523370` and `0x1405230A0`, parked; from their sources):
+- calc5 attacks (none, no cast); calc6 the damage percent the others take, all but the first when Param11 is set.
+  1.14d's `clc` reads calc1-calc4 only, so `resurrected_tables.py` writes a calc5-calc10 that names another of them
+  with that formula in its place (Echoing Strike's calc6, `(100/clc5)/2`, 16 at level 10).
+- **Echoing Strike, Blade Warp** (a missile): calc5 of it toward the target point, the first on the line, the others
+  stepped to either side (1, -1, 2, -2...), lobbed when the skill lobs; calc6 - 100 to their damagepercent (D2R
+  scales a missile damage stat of its own). `echoingstrike`'s do 44 moves as do 1: its return trip to the caster
+  (`0x140457A10`, which reads a field D2R sets elsewhere) and its damage function 16 (a loader slot) are not ported;
+  `bladewarp`'s hit 42 is engine/patches/0048 (below).
+- **Mirrored Blades** (no missile): calc5 melee hits on the target, as 1.14d's Whirlwind hits, all but the first with
+  the skill's source damage scaled by calc6. D2R's ranged-weapon branch is not ported.
+- **Checked** with `-testuse 388`, `392,392` and `390` and a temporary log: Echoing Strike sends 3 missiles at 16%
+  for the echoes, Mirrored Blades strikes 4 times at 97%, Blade Warp sends its one missile; no faults.
+
+## Blade Warp's warp (engine/patches/0048)
+
+`bladewarp`'s server hit 42 (D2R `0x140460A40`, parked; from its source): its living owner teleports to where the
+missile hit, where the level allows teleporting (on a Teleport 2 level not onto a blocked spot, mask 0x804), then the
+hit explodes as 1.14d's hit 44 (Exploding Javelin) does, over the hit's range or the skill's aura range (Param1,
+4). D2R skips the warp for a missile with a flag of its own (0x40000) that nothing here sets. Checked with
+`-testuse 390` in Tristram and the Blood Moor and a temporary log: the Warlock lands where the blade hit.
+
+## Bind Demon (engine/patches/0049, in part)
+
+D2R's server do 158 (`0x140520CF0`, parked; from its source) with D2R's monpet.txt (a table 1.14d lacks):
+- **Which monsters.** monpet.txt lists the monsters Bind Demon can take; their `bindchancecalc` varies only by the
+  life percent below which they can be taken. `resurrected_tables.py` writes that as the engine's monstats column
+  `bindhp` (patches/update/monstats.patch.txt, by `*row`: a few Ids are in monstats.txt twice), which the mod loader
+  keeps beside the table (`IBLIS_ModMonsterBindHp`); 148 of monpet's 171 monsters are in the 1.14d table.
+- **The roll** (monpet's calc1-calc4, as one formula): below bindhp percent of its life, a champion only from Bind
+  Demon level 10 and a unique or minion from 15, the chance is dm34 of Param3/Param4 (12 to 64) + Death Mark's level
+  + the missing life percent / 5 (/ 10 a champion, / 20 a unique or minion). D2R rolls on every twelfth tick of the
+  channel; this rolls on each with a twelfth of the chance.
+- **Taken**, the monster leaves its leader and becomes the caster's pet of the skill's pet type (`binddemon`, petmax
+  1), as Revive's pets are made (summon passive stats, the pet list, summon AI). Not ported: monpet's BoundStat
+  bonuses, D2R's removal of the monster from its spawn region, the client do 106 (the held cast animation).
+- **Checked** with `-testlevel 2 -testdummy 19 -testskills 15 -testuse 382` (a Fallen) and a temporary log, the
+  dummy's life lowered and the roll forced: bindhp 99, chance 82, bound, no faults.
 
 ## Skill descriptions (engine/patches/0020)
 

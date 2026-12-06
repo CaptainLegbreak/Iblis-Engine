@@ -1,0 +1,79 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 07:29:00.764776195 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 07:28:59.586033622 -0800
+@@ -4178,3 +4178,75 @@
+ }
+ 
+ static const int gbIblisSrvDo166 = (SKILLS_RegisterSrvDoFunction(166, &SKILLS_SrvDo166_EchoingStrike), 1);
++
++// Iblis Engine: Bind Demon, D2R's server do 158 (D2R build 93847 0x140520CF0, parked; written from its source and
++// D2R's monpet.txt). docs/WARLOCK_PORT.md "Bind Demon".
++// - The target, a monster D2R's monpet.txt lists (the engine's monstats column bindhp, IBLIS_ModMonsterBindHp), is
++//   rolled for: below bindhp percent of its life, and a champion only from Bind Demon level 10, a unique or a minion
++//   only from 15, its chance is dm34 of Param3/Param4 (12 to 64) + Death Mark's level + its missing life percent / 5
++//   (/ 10 a champion, / 20 a unique or minion), as monpet.txt's bindchancecalc. D2R rolls on every 12th tick of the
++//   channel (sctk); this rolls on each with a twelfth of the chance.
++// - Taken, it leaves its leader and becomes the caster's pet of the skill's pet type (petmax), as Revive's are
++//   (summon passive stats, pet list, summon AI). D2R's boundstat bonuses, its consume and its log are not ported.
++void __fastcall SKILLS_ClearMonsterMinionOwnership(D2UnitStrc* pUnit); // 0x0056E580
++extern "C" int IBLIS_ModMonsterBindHp(int nMonster);
++int __fastcall SKILLS_SrvDo158_BindDemon(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord)
++        return 0;
++    pUnit->dwFlags |= 0x40;
++    D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
++    if (!pTarget)
++        return 0;
++    unsigned char nPetType = pSkillsTxtRecord->nPetType;
++    if ((char)nPetType < 0 || nPetType >= sgptDataTables->nPetTypeTxtRecordCount)
++        return 0;
++    if (pTarget->dwUnitType != UNIT_MONSTER || SUNIT_IsDead(pTarget) || SUNIT_GetOwner(pGame, pTarget)
++        || !SUNIT_AreUnitsHostile(pGame, pUnit, pTarget))
++        return 1;
++    const int nBindHp = IBLIS_ModMonsterBindHp(pTarget->dwClassId);
++    if (nBindHp < 0)
++        return 1;
++    const int nMaxHp = STATLIST_UnitGetStatValue(pTarget, STAT_MAXHP, 0);
++    const int nHpPct = nMaxHp > 0 ? (int)((long long)STATLIST_UnitGetStatValue(pTarget, STAT_HITPOINTS, 0) * 100 / nMaxHp) : 100;
++    if (nHpPct >= nBindHp)
++        return 1;
++    const int bUnique = MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 8) || MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 0x10);
++    const int bChampion = MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 4);
++    if (bUnique && nSkillLevel < 15 || bChampion && nSkillLevel < 10)
++        return 1;
++    // dm34: (110 * lvl * (par4 - par3)) / (100 * (lvl + 6)) + par3
++    const int nPar3 = pSkillsTxtRecord->dwParam[2];
++    const int nPar4 = pSkillsTxtRecord->dwParam[3];
++    int nChance = 110 * nSkillLevel * (nPar4 - nPar3) / (100 * (nSkillLevel + 6)) + nPar3;
++    if (nChance > nPar4)
++        nChance = nPar4;
++    for (int nSkill = 0; nSkill < sgptDataTables->nSkillsTxtRecordCount; ++nSkill)
++    {
++        D2SkillsTxt* pOther = &sgptDataTables->pSkillsTxt[nSkill];
++        if (pOther->wSrvDoFunc == 155)   // Death Mark's server do (engine/patches/0010)
++        {
++            D2SkillStrc* pDeathMark = SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nSkill);
++            if (pDeathMark)
++                nChance += SKILLS_GetSkillLevel(pUnit, pDeathMark, 0);
++            break;
++        }
++    }
++    nChance += (100 - nHpPct) / (bUnique ? 20 : bChampion ? 10 : 5);
++    if (nChance <= 0)
++        return 1;
++    // a twelfth of the chance on each tick, as D2R's roll on every twelfth: nChance in 1200 (nChance percent / 12)
++    if ((int)ITEMS_RollLimitedRandomNumber(&pUnit->pSeed, 1200) >= nChance)
++        return 1;
++
++    SKILLS_ClearMonsterMinionOwnership(pTarget);
++    D2GAME_SetSummonPassiveStats(pGame, pUnit, pTarget, nSkillId, nSkillLevel, 0);
++    PLAYERPETS_AddSummonedPet(pGame, pUnit, pTarget, nPetType, SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwPetMax, nSkillId, nSkillLevel));
++    D2GAME_UpdateSummonAI(pGame, pTarget, 0, pUnit->dwNodeIndex);
++    PATH_RefreshCollisionPattern(pTarget);
++    UNITROOM_RefreshUnit(pTarget);
++    return 1;
++}
++
++static const int gbIblisSrvDo158 = (SKILLS_RegisterSrvDoFunction(158, &SKILLS_SrvDo158_BindDemon), 1);

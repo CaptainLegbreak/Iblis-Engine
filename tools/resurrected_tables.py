@@ -201,7 +201,19 @@ def main():
         def line(first, r, number=''):
             out = [first]
             for name, i in cols[1:]:
-                out.append(str(number) if i == -1 else '0' if i == -2 else fix(r[i]) if i < len(r) else '')
+                value = str(number) if i == -1 else '0' if i == -2 else fix(r[i]) if i < len(r) else ''
+                if table == 'skills' and name.lower().startswith('calc') and name[4:].isdigit() and int(name[4:]) >= 5:
+                    # 1.14d's clc reads calc1-calc4 only: a calc5-calc10 naming another of them gets that formula
+                    # written in (engine/patches/0047)
+                    def inline(m, depth=[0]):
+                        n = int(m.group(1))
+                        k = dlow.index('calc%d' % n) if 'calc%d' % n in dlow else -1
+                        if n < 4 or k < 0 or k >= len(r) or not r[k]:
+                            return m.group(0)
+                        return '(' + fix(r[k]) + ')'
+                    for _ in range(3):
+                        value = re.sub(r'(?<![\w.])clc(\d+)', inline, value)
+                out.append(value)
             return '\t'.join(out)
         if added:
             rows = []
@@ -250,6 +262,33 @@ def main():
             with open(os.path.join(a.out, 'patches', 'update', table + '.patch.txt'), 'w', encoding='latin-1', newline='') as f:
                 f.write('\t'.join(head) + '\r\n' + '\r\n'.join(rows) + '\r\n')
         report.append('%-13s %3d new rows, %2d renamed in place, %3d of D2R\'s %3d columns' % (table, len(added), len(inplace), len(cols), len(dh)))
+
+    # monpet.txt (a table D2R added): each monster Bind Demon can take and the life percent below which it can, the
+    # one number its bindchancecalc varies by, as the engine's monstats column bindhp (engine/patches/0049)
+    try:
+        mh, mrows = load(a.d2r, 'monpet')
+    except SystemExit:
+        mh, mrows = None, []
+    if mh and 'bindchancecalc' in mh:
+        bi = mh.index('bindchancecalc')
+        # by row number (*row): a few Ids are in monstats.txt twice; the first is the one D2R's monpet names
+        bh_m, brows_m = load(a.base, 'monstats')
+        row_of = {}
+        for i, r in enumerate(brows_m):
+            if r and r[0]:
+                row_of.setdefault(r[0].lower(), i + 1)
+        mplan = plans['monstats']
+        for i, r in enumerate(mplan[4]):
+            row_of.setdefault(r[mplan[3]].lower(), len(brows_m) + i + 1)
+        bind = []
+        for r in mrows:
+            m = re.search(r'hpct\s*<\s*(\d+)', r[bi]) if bi < len(r) else None
+            if r and r[0] and m and r[0].lower() in row_of:
+                bind.append('%d\t%s\t%s' % (row_of[r[0].lower()], r[0], m.group(1)))
+        if bind:
+            with open(os.path.join(a.out, 'patches', 'update', 'monstats.patch.txt'), 'w', encoding='latin-1', newline='') as f:
+                f.write('*row\tId\tbindhp\r\n' + '\r\n'.join(sorted(bind, key=lambda x: int(x.split('\t')[0]))) + '\r\n')
+            report.append('%-13s %3d monsters Bind Demon can take (bindhp)' % ('monpet', len(bind)))
 
     # Text. The new skills' names, from the tables themselves, so they read right without D2R's string files; then
     # D2R's own legacy strings (--strings), which sort after and so win, with the descriptions too.
