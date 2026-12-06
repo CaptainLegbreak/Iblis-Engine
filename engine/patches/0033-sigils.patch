@@ -1,0 +1,92 @@
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-06 03:13:54.374750271 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-06 03:08:00.477088379 -0800
+@@ -3117,3 +3117,39 @@
+ }
+ 
+ static const int gbIblisCltDo102 = (SKILLS_RegisterCltDoFunction(102, &SKILLS_CltDo102_Engorge), 1);
++
++// Iblis Engine: client do 101 (the Sigils; D2R 0x1402B6450, parked): the sigil the server sets, drawn: the skill's
++// cltmissilea, b or c by its prgcalc1, on an open spot at the cast's target point, as the server finds it.
++static int __fastcall SKILLS_CltDo101_Sigil(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pUnit || !pSkillsTxtRecord)
++        return 0;
++    pUnit->dwFlags |= 0x40;
++
++    const int nSize = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwPrgCalc[0], nSkillId, nSkillLevel);
++    const int nMissile = nSize >= 3 ? pSkillsTxtRecord->wCltMissileC : nSize == 2 ? pSkillsTxtRecord->wCltMissileB : pSkillsTxtRecord->wCltMissileA;
++    if (nMissile < 0 || nMissile >= sgptDataTables->nMissilesTxtRecordCount)
++        return 0;
++
++    D2CoordStrc tCoord = {};
++    if (!ITEM_GetTargetPosition(pUnit, &tCoord.nX, &tCoord.nY))
++        return 0;
++    D2ActiveRoomStrc* pRoom = COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom(pUnit), tCoord.nX, tCoord.nY);
++    if (!pRoom || !COLLISION_GetFreeCoordinates(pRoom, &tCoord, 2, 0x1000, 1))
++        return 0;
++
++    D2MissileStrc tParams;
++    memset(&tParams, 0, sizeof(tParams));
++    tParams.dwFlags = 0x2001;
++    tParams.pOwner = pUnit;
++    tParams.nSkill = nSkillId;
++    tParams.nSkillLevel = nSkillLevel;
++    tParams.nMissile = nMissile;
++    tParams.nX = tCoord.nX;
++    tParams.nY = tCoord.nY;
++    MISSILE_CreateClientMissile(&tParams);
++    return 1;
++}
++
++static const int gbIblisCltDo101 = (SKILLS_RegisterCltDoFunction(101, &SKILLS_CltDo101_Sigil), 1);
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 03:13:54.375610859 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 03:08:00.477088379 -0800
+@@ -3459,3 +3459,45 @@
+ }
+ 
+ static const int gbIblisSrvDo161 = (SKILLS_RegisterSrvDoFunction(161, &SKILLS_SrvDo161_Engorge), 1);
++
++// Iblis Engine: skill do function 157 (Sigil Lethargy, Sigil Rancor, Sigil Death). D2R's is in a slot D2RLoader
++// replaced, so this follows the tables: the Warlock sets a sigil on the ground where he aims (an open spot near it),
++// the skill's srvmissilea, b or c by its prgcalc1 (1 small, 2 medium, 3 large: levels 1, 10 and 20). The sigil
++// missile (missile server do 14, 1.14d's Grim Ward) runs its Param2 skill do every Param1 frames for its range of
++// frames: 30 (as the Necromancer's curses) or 61 (Rancor's, on allies), within the skill's aura range, with its
++// aura target state and stats. Sigil Death's events (D2R's event functions 33 and 34) are not ported yet, so its
++// mark does nothing more. docs/WARLOCK_PORT.md.
++int __fastcall SKILLS_SrvDo157_Sigil(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord || !pUnit)
++        return 0;
++
++    pUnit->dwFlags |= 0x40;
++
++    const int nSize = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwPrgCalc[0], nSkillId, nSkillLevel);
++    const int nMissile = nSize >= 3 ? pSkillsTxtRecord->wSrvMissileC : nSize == 2 ? pSkillsTxtRecord->wSrvMissileB : pSkillsTxtRecord->wSrvMissileA;
++    if (nMissile < 0 || nMissile >= sgptDataTables->nMissilesTxtRecordCount)
++        return 0;
++
++    D2CoordStrc tCoords = {};
++    if (!D2GAME_GetXAndYFromTargetUnit(pGame, pUnit, &tCoords.nX, &tCoords.nY))
++        return 0;
++    D2ActiveRoomStrc* pRoom = COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom(pUnit), tCoords.nX, tCoords.nY);
++    if (!pRoom || !COLLISION_GetFreeCoordinates(pRoom, &tCoords, 2, 0x1000, 1))
++        return 0;
++
++    D2MissileStrc missileParams;
++    memset(&missileParams, 0, sizeof(missileParams));
++    missileParams.dwFlags = 1;
++    missileParams.nMissile = nMissile;
++    missileParams.pOwner = pUnit;
++    missileParams.nSkill = nSkillId;
++    missileParams.nSkillLevel = nSkillLevel;
++    missileParams.nX = tCoords.nX;
++    missileParams.nY = tCoords.nY;
++    MISSILES_CreateMissileFromParams(pGame, &missileParams);
++    return 1;
++}
++
++static const int gbIblisSrvDo157 = (SKILLS_RegisterSrvDoFunction(157, &SKILLS_SrvDo157_Sigil), 1);

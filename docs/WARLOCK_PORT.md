@@ -196,6 +196,13 @@ auralencalc frames with its aura stats; the corpse is used up. Checked in game a
 for 800 frames, damage reduction up. The client's missiles (from the corpse to each demon, and one on the corpse)
 were not seen: the test rig casts on the server only.
 
+The Sigils (engine/patches/0033): D2R's server do 157 is in a slot D2RLoader replaced, so it follows the tables.
+The cast sets a sigil missile (srvmissilea/b/c by prgcalc1: small, medium, large at levels 1, 10, 20) on an open spot
+where the Warlock aims; the missile (missile server do 14, 1.14d's Grim Ward) runs skill do 30 (Lethargy, Death: as a
+curse on enemies) or 61 (Rancor: on allies) every 6 frames for 100+25 per level frames, with the skill's aura target
+state and stats. The client draws cltmissilea/b/c there. Checked in game: the sigils pulse and enemies in Lethargy's
+take its state. Sigil Death's damage-taken and death events (event functions 33 and 34) are not ported.
+
 ## Porting order
 
 Each Warlock skill with every new function it reaches: its own server and client functions and, through its
@@ -217,12 +224,12 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Blade Warp | waits on a function | server do 166 (parked); client do 104 (verified) |
 | Cleave | waits on a function | server start 68 (not started); server do 164 (parked); client do 103 (verified) |
 | Mirrored Blades | waits on a function | server start 68 (not started); server do 166 (parked); client do 104 (verified) |
-| Sigil Lethargy | waits on a function | server do 157 (loader); client do 101 (parked) |
+| Sigil Lethargy | **ported** (0033) | server do 157 (loader slot, written from the tables); client do 101 (parked) |
 | Miasma Bolt | waits on a function | miasmaboltcloudmaker: missile server do 37 (verified); miasmaboltcloud: missile server do 41 (parked) |
-| Sigil Rancor | waits on a function | server do 157 (loader); client do 101 (parked) |
+| Sigil Rancor | **ported** (0033) | server do 157 (loader slot, written from the tables); client do 101 (parked) |
 | Flame Wave | waits on a function | server do 156 (parked); client do 100 (parked); flamewaveunveiling: missile server do 42 (verified); flamewaveunveiling: missile client do 73 (verified); flamewave: missile server do 38 (verified); flamewave: missile client do 71 (parked) |
 | Miasma Chains | waits on a function | server do 167 (verified); miasmachainsmaker: missile server do 43 (parked); miasmachains: missile server do 45 (parked); miasmachains: missile client do 76 (parked); miasmachains: missile client hit 65 (verified); miasmachainscloudmaker: missile server do 43 (parked); miasmachainscloud: missile server do 41 (parked); miasmachainscloud: missile client do 74 (verified) |
-| Sigil Death | waits on a function | server do 157 (loader); client do 101 (parked) |
+| Sigil Death | partly ported (0033): the sigil and its mark; its events wait on event functions 33 and 34 | server do 157; client do 101 |
 | Abyss | waits on a function | abysscenter: missile server do 39 (parked); abyssexplode: missile server do 39 (parked) |
 | Summon Goatman | no new code | - |
 | Demonic Mastery | no new code | - |
