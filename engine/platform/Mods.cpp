@@ -2126,10 +2126,12 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
 {
     if (sTable == "missiles")
         return Lower(sColumn) == "radius";   // D2R's missiles.txt Radius, a formula (IBLIS_ModMissileRadius)
-    if (sTable == "monstats")
-        return Lower(sColumn) == "bindhp";
+    if (sTable == "monstats")   // D2R's monpet.txt bindhp (IBLIS_ModMonsterBindHp), the Terror Zone treasure (IBLIS_ModTerrorTreasure)
+        return Lower(sColumn) == "bindhp" || Lower(sColumn).compare(0, 23, "treasureclassdesecrated") == 0;
+    if (sTable == "superuniques")   // D2R's "TC Desecrated", "TC(N) Desecrated", "TC(H) Desecrated" (IBLIS_ModTerrorTreasure)
+        return Lower(sColumn).find("desecrated") != std::string::npos;
     if (sTable == "states")   // D2R's states.txt sunderfull and sunder-res-reduce (IBLIS_ModStateSunderFlags)
-        return Lower(sColumn) == "sunderfull" || Lower(sColumn) == "sunder-res-reduce";   // from D2R's monpet.txt: Bind Demon's life percent (IBLIS_ModMonsterBindHp)
+        return Lower(sColumn) == "sunderfull" || Lower(sColumn) == "sunder-res-reduce";
     if (sTable != "skills")
         return false;
     const std::string sName = Lower(sColumn);
@@ -2173,6 +2175,42 @@ extern "C" int IBLIS_ModMonsterBindHp(int nMonster)
     if (nMonster < 0 || static_cast<size_t>(nMonster) >= aBindHp.size())
         return -1;
     return aBindHp[static_cast<size_t>(nMonster)];
+}
+
+// The Terror Zone treasure classes by name (engine/patches/0056): monstats.txt's TreasureClassDesecrated,
+// ...Champ, ...Unique for each difficulty (index difficulty * 3 + kind: 0 normal, 1 champion, 2 unique) by monster
+// record, and superuniques.txt's "TC Desecrated" (index difficulty) by superunique record. Empty when no mod gives them.
+static std::vector<std::array<std::string, 9>>& MonsterTerrorTreasure()
+{
+    static std::vector<std::array<std::string, 9>> aTreasure;
+    return aTreasure;
+}
+
+static std::vector<std::array<std::string, 3>>& SuperUniqueTerrorTreasure()
+{
+    static std::vector<std::array<std::string, 3>> aTreasure;
+    return aTreasure;
+}
+
+// The treasure class a monster (bSuperUnique: a superunique record, nKind unused) drops in the terrorized zone, or null.
+extern "C" const char* IBLIS_ModTerrorTreasure(int bSuperUnique, int nRecord, int nDifficulty, int nKind)
+{
+    if (nRecord < 0 || nDifficulty < 0 || nDifficulty > 2 || nKind < 0 || nKind > 2)
+        return nullptr;
+    const std::string* pName = nullptr;
+    if (bSuperUnique)
+    {
+        const auto& a = SuperUniqueTerrorTreasure();
+        if ((size_t)nRecord < a.size())
+            pName = &a[(size_t)nRecord][(size_t)nDifficulty];
+    }
+    else
+    {
+        const auto& a = MonsterTerrorTreasure();
+        if ((size_t)nRecord < a.size())
+            pName = &a[(size_t)nRecord][(size_t)(nDifficulty * 3 + nKind)];
+    }
+    return pName && !pName->empty() ? pName->c_str() : nullptr;
 }
 
 // states.txt's sunderfull (1) and sunder-res-reduce (2) by state, from the merged table: how D2R's Sunder charms treat
@@ -3581,6 +3619,12 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
     NumberAddedRows(sTable, aHeader, aRows);
     if (sApplied.empty())
         return nullptr;
+    if (sTable == "treasureclassex")
+    {
+        // 1.14d's treasureclassex.txt ends with a row whose name is empty, and its loader stops at the first such row
+        // (DATATBLS_CompileTreasureClassExTxt), so rows a mod adds go before it (engine/patches/0056)
+        std::stable_partition(aRows.begin(), aRows.end(), [](const std::vector<std::string>& aRow) { return !aRow.empty() && !aRow[0].empty(); });
+    }
     {
         // The first row whose name the table didn't have: its record number, "Expansion" lines not counted.
         std::set<std::string> aBaseNames;
@@ -3607,6 +3651,44 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
     const size_t nTableColumns = SplitTabs(aLines[0]).size();
     if (aHeader.size() > nTableColumns)
     {
+        if (sTable == "monstats" || sTable == "superuniques")
+        {
+            // the Terror Zone treasure columns, by record ("Expansion" lines not counted)
+            const bool bSuper = sTable == "superuniques";
+            std::vector<size_t> aRecords;
+            for (size_t nRow = 0; nRow < aRows.size(); ++nRow)
+                if (aRows[nRow].empty() || aRows[nRow][0] != "Expansion")
+                    aRecords.push_back(nRow);
+            if (bSuper)
+                SuperUniqueTerrorTreasure().assign(aRecords.size(), std::array<std::string, 3>{});
+            else
+                MonsterTerrorTreasure().assign(aRecords.size(), std::array<std::string, 9>{});
+            for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
+            {
+                const std::string sName = Lower(aHeader[nColumn]);
+                int nSlot = -1;
+                const int nDifficulty = sName.find("(n)") != std::string::npos ? 1 : sName.find("(h)") != std::string::npos ? 2 : 0;
+                if (bSuper && sName.find("desecrated") != std::string::npos)
+                    nSlot = nDifficulty;
+                else if (!bSuper && sName.compare(0, 23, "treasureclassdesecrated") == 0)
+                    nSlot = nDifficulty * 3 + (sName.find("champ") != std::string::npos ? 1 : sName.find("unique") != std::string::npos ? 2 : 0);
+                if (nSlot < 0)
+                    continue;
+                for (size_t nRecord = 0; nRecord < aRecords.size(); ++nRecord)
+                {
+                    const auto& aRow = aRows[aRecords[nRecord]];
+                    if ((size_t)nColumn >= aRow.size() || aRow[nColumn].empty())
+                        continue;
+                    std::string sValue = aRow[nColumn];
+                    if (sValue.size() >= 2 && sValue.front() == '"' && sValue.back() == '"')
+                        sValue = sValue.substr(1, sValue.size() - 2);
+                    if (bSuper)
+                        SuperUniqueTerrorTreasure()[nRecord][(size_t)nSlot] = sValue;
+                    else
+                        MonsterTerrorTreasure()[nRecord][(size_t)nSlot] = sValue;
+                }
+            }
+        }
         if (sTable == "monstats")
         {
             auto& aBindHp = MonsterBindHp();

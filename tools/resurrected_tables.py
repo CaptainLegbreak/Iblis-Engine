@@ -340,6 +340,111 @@ def main():
                 f.write('*row\tstate\tsunderfull\tsunder-res-reduce\r\n' + '\r\n'.join(flags) + '\r\n')
             report.append('%-13s %3d states with a Sunder flag' % ('states', len(flags)))
 
+    # Terror Zone treasure (engine/patches/0056, with -terrorzones): D2R's monstats.txt TreasureClassDesecrated,
+    # ...Champ, ...Unique (and their (N), (H)) and superuniques.txt "TC Desecrated" (and (N), (H)) name the treasure
+    # classes a monster dropping in the terrorized zone uses instead of its own. They go to the engine's columns of the
+    # same names (update patches by row), and the treasure classes they reach that 1.14d lacks go to the base patch,
+    # each entry whose item 1.14d doesn't have (D2R's later materials ua1-ua5 and xa1-xa5) left out, a class left
+    # with nothing dropped too. D2R's ConditionCalc column isn't carried; the classes that use it only lead to those
+    # materials.
+    TC_MON = [f'TreasureClassDesecrated{k}{d}' for d in ('', '(N)', '(H)') for k in ('', 'Champ', 'Unique')]
+    TC_SU = ['TC Desecrated', 'TC(N) Desecrated', 'TC(H) Desecrated']
+    th_d, tr_d = load(a.d2r, 'treasureclassex')
+    th_b, tr_b = load(a.base, 'treasureclassex')
+    tcol_d = {c.lower(): i for i, c in enumerate(th_d)}
+    tcs_d = {r[0]: r for r in tr_d if r and r[0]}
+    tcs_b = {r[0].lower() for r in tr_b if r and r[0]}
+    mh_d, mr_d = load(a.d2r, 'monstats')
+    mh_b, mr_b = load(a.base, 'monstats')
+    sh_d, sr_d = load(a.d2r, 'superuniques')
+    sh_b, sr_b = load(a.base, 'superuniques')
+    known = set()
+    for t in ('armor', 'weapons', 'misc'):
+        h, rows = load(a.base, t)
+        known |= {r[h.index('code')] for r in rows if len(r) > h.index('code')}
+    for t, k in (('uniqueitems', 'index'), ('setitems', 'index')):
+        h, rows = load(a.base, t)
+        known |= {r[column(h, k)].lower() for r in rows if r}
+    known |= {r[0].lower() for r in plans['uniqueitems'][4]}
+    def item_slots(r):
+        return [(r[tcol_d['item%d' % n]], r[tcol_d['prob%d' % n]] if tcol_d['prob%d' % n] < len(r) else '')
+                for n in range(1, 11) if tcol_d['item%d' % n] < len(r) and r[tcol_d['item%d' % n]].strip()]
+    alive = {}
+    def live(name, depth=0):
+        base_name = name.split(',')[0].strip()
+        low = base_name.lower()
+        if low in tcs_b:
+            return True
+        if base_name in tcs_d:
+            if base_name in alive:
+                return alive[base_name]
+            alive[base_name] = False   # a loop is dead
+            alive[base_name] = any(live(i, depth + 1) for i, _ in item_slots(tcs_d[base_name]))
+            return alive[base_name]
+        if base_name in known or low in known or low == 'gld' or re.match(r'^(weap|armo|mele|bow|tsc|tsk)\d+$', low):
+            return True
+        return False
+    roots = set()
+    for c in TC_MON:
+        if c.lower() in [x.lower() for x in mh_d]:
+            i = [x.lower() for x in mh_d].index(c.lower())
+            roots |= {r[i] for r in mr_d if i < len(r) and r[i]}
+    for c in TC_SU:
+        if c.lower() in [x.lower() for x in sh_d]:
+            i = [x.lower() for x in sh_d].index(c.lower())
+            roots |= {r[i] for r in sr_d if i < len(r) and r[i]}
+    need, stack = set(), [r for r in roots if live(r)]
+    while stack:
+        n = stack.pop().split(',')[0].strip()
+        if n in need or n.lower() in tcs_b or n not in tcs_d:
+            continue
+        need.add(n)
+        stack += [i for i, _ in item_slots(tcs_d[n]) if live(i)]
+    if need:
+        bcols = [c for c in th_b if c and not c.startswith('*')]
+        out_rows, done = [], set()
+        for r in tr_d:   # D2R's order, a class after those it names (checked below)
+            if not r or r[0] not in need:
+                continue
+            slots = [(i, pr) for i, pr in item_slots(r) if live(i)]
+            for i, _ in slots:
+                n = i.split(',')[0].strip()
+                if n in need and n not in done:
+                    sys.exit('treasureclassex: %r names %r before it is defined' % (r[0], n))
+            vals = []
+            for c in bcols:
+                m = re.match(r'(?i)^(item|prob)(\d+)$', c)
+                if m:
+                    k = int(m.group(2)) - 1
+                    vals.append((slots[k][0] if m.group(1).lower() == 'item' else slots[k][1]) if k < len(slots) else '')
+                elif c.lower() in tcol_d and tcol_d[c.lower()] < len(r):
+                    vals.append(r[tcol_d[c.lower()]])
+                else:
+                    vals.append('')
+            out_rows.append('\t'.join(vals))
+            done.add(r[0])
+        with open(os.path.join(a.out, 'patches', 'base', 'treasureclassex.patch.txt'), 'w', encoding='latin-1', newline='') as f:
+            f.write('\t'.join(bcols) + '\r\n' + '\r\n'.join(out_rows) + '\r\n')
+        report.append('%-13s %3d Terror Zone treasure classes 1.14d lacks' % ('treasurecl.', len(out_rows)))
+    terror_monsters = {}   # monstats row number -> the nine TreasureClassDesecrated cells
+    mlow = [x.lower() for x in mh_d]
+    for r in mr_d:
+        cells = [r[mlow.index(c.lower())] if c.lower() in mlow and mlow.index(c.lower()) < len(r) else '' for c in TC_MON]
+        if r and r[0] and any(cells):
+            terror_monsters[r[0].lower()] = [c if not c or live(c) else '' for c in cells]
+    slow = [x.lower() for x in sh_d]
+    terror_su = []
+    su_row = {r[0].lower(): i + 1 for i, r in enumerate(sr_b) if r and r[0]}
+    for r in sr_d:
+        cells = [r[slow.index(c.lower())] if c.lower() in slow and slow.index(c.lower()) < len(r) else '' for c in TC_SU]
+        cells = [c if not c or live(c) else '' for c in cells]
+        if r and r[0].lower() in su_row and any(cells):
+            terror_su.append('%d\t%s\t%s' % (su_row[r[0].lower()], r[0], '\t'.join(cells)))
+    if terror_su:
+        with open(os.path.join(a.out, 'patches', 'update', 'superuniques.patch.txt'), 'w', encoding='latin-1', newline='') as f:
+            f.write('*row\tSuperunique\t' + '\t'.join(TC_SU) + '\r\n' + '\r\n'.join(terror_su) + '\r\n')
+        report.append('%-13s %3d superuniques with Terror Zone treasure' % ('superuniques', len(terror_su)))
+
     # monpet.txt (a table D2R added): each monster Bind Demon can take and the life percent below which it can, the
     # one number its bindchancecalc varies by, as the engine's monstats column bindhp (engine/patches/0049)
     try:
@@ -357,15 +462,23 @@ def main():
         mplan = plans['monstats']
         for i, r in enumerate(mplan[4]):
             row_of.setdefault(r[mplan[3]].lower(), len(brows_m) + i + 1)
-        bind = []
+        bindhp = {}
         for r in mrows:
             m = re.search(r'hpct\s*<\s*(\d+)', r[bi]) if bi < len(r) else None
             if r and r[0] and m and r[0].lower() in row_of:
-                bind.append('%d\t%s\t%s' % (row_of[r[0].lower()], r[0], m.group(1)))
-        if bind:
+                bindhp[r[0].lower()] = (r[0], m.group(1))
+        # one update patch for monstats: bindhp and the Terror Zone treasure columns (above), by row
+        lines = {}
+        for k, (name, hp) in bindhp.items():
+            lines[row_of[k]] = [name, hp] + [''] * len(TC_MON)
+        for k, cells in terror_monsters.items():
+            if k in row_of:
+                lines.setdefault(row_of[k], [k, ''] + [''] * len(TC_MON))[2:] = cells
+        if lines:
             with open(os.path.join(a.out, 'patches', 'update', 'monstats.patch.txt'), 'w', encoding='latin-1', newline='') as f:
-                f.write('*row\tId\tbindhp\r\n' + '\r\n'.join(sorted(bind, key=lambda x: int(x.split('\t')[0]))) + '\r\n')
-            report.append('%-13s %3d monsters Bind Demon can take (bindhp)' % ('monpet', len(bind)))
+                f.write('*row\tId\tbindhp\t' + '\t'.join(TC_MON) + '\r\n' + '\r\n'.join('%d\t%s' % (n, '\t'.join(v)) for n, v in sorted(lines.items())) + '\r\n')
+            report.append('%-13s %3d monsters Bind Demon can take (bindhp)' % ('monpet', len(bindhp)))
+            report.append('%-13s %3d monsters with Terror Zone treasure' % ('monstats', len([k for k in terror_monsters if k in row_of])))
 
     # Text. The new skills' names, from the tables themselves, so they read right without D2R's string files; then
     # D2R's own legacy strings (--strings), which sort after and so win, with the descriptions too.

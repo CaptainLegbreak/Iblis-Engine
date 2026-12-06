@@ -1,0 +1,72 @@
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-06 11:38:02.564949730 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-06 11:35:23.422702655 -0800
+@@ -1693,6 +1693,7 @@
+ 
+ // Iblis Engine: the numbers after a switch on the command line (-testcast 373,375), up to nMax; how many.
+ D2ActiveRoomStrc* __fastcall D2GAME_GetFreeSpaceEx(D2ActiveRoomStrc* pRoom, D2CoordStrc* pCoords, D2CoordStrc* pReturnCoords, int nUnitSize, unsigned char bAllowNeighborRooms); // 0x00555DA0
++void __stdcall MONSTERMODE_DropTreasure(D2GameStrc* pGame, D2UnitStrc* hUnit, int bIgnoreNoDrop, D2ModeChangeStrc* pModeChange); // 0x005A6600
+ static int IBLIS_TestSwitchList(const char* szSwitch, int* pValues, int nMax)
+ {
+     const char* p = IBLIS_CommandLine();
+@@ -1943,6 +1944,23 @@
+     {
+         STATES_ToggleState(pDummy, 21 /* stunned */, 1);
+ 
++        // -testdrop N: once, N rolls of the dummy's treasure (its own drop on death, MONSTERMODE_DropTreasure), with the
++        // player as the killer, for checking what a monster drops where it stands (as in a Terror Zone)
++        static int nDrops = -2;
++        static int gnDropsDone[8];
++        if (nDrops == -2)
++            nDrops = IBLIS_TestSwitch("-testdrop");
++        if (nDrops > 0 && !gnDropsDone[nSlot])
++        {
++            gnDropsDone[nSlot] = 1;
++            D2ModeChangeStrc tModeChange;
++            memset(&tModeChange, 0, sizeof(tModeChange));
++            tModeChange.pUnit = pDummy;
++            tModeChange.pTargetUnit = pPlayer;
++            for (int i = 0; i < nDrops; ++i)
++                MONSTERMODE_DropTreasure(pGame, pDummy, 1, &tModeChange);
++        }
++
+         // -testdummystat S,V,...: the dummy's base stat S set to V (as fire resistance 110: -testdummystat 39,110)
+         static int anDummyStats[16];
+         static int nDummyStats = -2;
+diff -ruN a/Source/D2Game/MONSTER/MonsterMode.cpp b/Source/D2Game/MONSTER/MonsterMode.cpp
+--- a/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-06 11:38:02.108648071 -0800
++++ b/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-06 11:35:23.424007654 -0800
+@@ -670,6 +670,9 @@
+     }
+ }
+ 
++extern "C" int IBLIS_TerrorZoneHasLevel(int nLevel);
++extern "C" const char* IBLIS_ModTerrorTreasure(int bSuperUnique, int nRecord, int nDifficulty, int nKind);
++
+ // 0x005A6600
+ void __stdcall MONSTERMODE_DropTreasure(D2GameStrc* pGame, D2UnitStrc* hUnit, int bIgnoreNoDrop, D2ModeChangeStrc* pModeChange)
+ {
+@@ -716,6 +719,23 @@
+         }
+     }
+ 
++    // Iblis Engine, -terrorzones (engine/patches/0056): in the terrorized zone, the monster's (or superunique's) Terror
++    // Zone treasure class, D2R's TreasureClassDesecrated columns, when a mod gives one
++    if (pGame->bExpansion && IBLIS_TerrorZoneHasLevel(nLevelId))
++    {
++        const int nKind = MONSTERUNIQUE_CheckMonTypeFlag(hUnit, 4) ? 1 : MONSTERUNIQUE_CheckMonTypeFlag(hUnit, 8) ? 2 : 0;
++        const char* szTerror = nSuperUniqueId != -1 ? IBLIS_ModTerrorTreasure(1, nSuperUniqueId, nDifficulty, 0)
++                                                    : IBLIS_ModTerrorTreasure(0, hUnit->dwClassId, nDifficulty, nKind);
++        if (szTerror)
++        {
++            const int nTerrorTC = FOG_GetLinkIndex(sgptDataTables->pTreasureClassExLinker, szTerror, 0);
++            if (nTerrorTC > 0)
++            {
++                nTCId = nTerrorTC;
++            }
++        }
++    }
++
+     if (pMonStatsTxtRecord->nTCQuestId > 0 && pMonStatsTxtRecord->wTreasureClass[nDifficulty][3] > 0 && pModeChange)
+     {
+         D2UnitStrc* pTarget = pModeChange->pTargetUnit;
