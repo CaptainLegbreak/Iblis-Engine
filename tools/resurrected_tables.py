@@ -162,6 +162,8 @@ def main():
         if value.lower() in renamed:
             return renamed[value.lower()]
         if "'" in value:   # a calc: skill('Blade Mastery'.blvl)
+            # D2R's sksrc (the skill of the missile's source) is 1.14d's skill for a missile its caster owns
+            value = re.sub(r"\bsksrc\(", "skill(", value)
             return re.sub(r"'([^']*)'", lambda m: "'%s'" % renamed.get(m.group(1).lower(), m.group(1)), value)
         return value
 
@@ -183,11 +185,14 @@ def main():
                 cols.append((c, -1))
             elif c.lower() == 'eol':
                 cols.append((c, -2))
-        # columns 1.14d's table lacks that the engine keeps beside it (engine/platform/Mods.cpp): skills' Param9-Param20
+        # columns 1.14d's table lacks that the engine keeps beside it (engine/platform/Mods.cpp): skills' Param9-Param20, missiles' Radius
         if table == 'skills':
             for n in range(9, 21):
                 if f'param{n}' in dlow:
                     cols.append((f'Param{n}', dlow.index(f'param{n}')))
+        # and missiles' Radius, a formula (engine/patches/0044)
+        if table == 'missiles' and 'radius' in dlow:
+            cols.append(('Radius', dlow.index('radius')))
         base_rows = len(load(a.base, table)[1])
         def line(first, r, number=''):
             out = [first]
