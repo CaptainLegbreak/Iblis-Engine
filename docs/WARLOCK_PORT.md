@@ -245,9 +245,12 @@ Two things the sources show that the port has to keep:
 - **Sounds**: `tools/resurrected_sounds.py --sounds D2R_SOUNDS_TXT --base TABLES_114D --mod Mods/iblis-warlock --sfx
   D2R/data/global/sfx --sfx D2R/data/hd/global/sfx` (after the table tool) adds the rows of the 62 sounds the mod's
   tables name, with the rest of their groups (194 rows), and converts their FLAC files to the WAV 1.14d plays (mono,
-  22,050 Hz) under the mod's `data\global\sfx`. Run with the player's D2R 3.4 files: 164 files converted; the 30
-  not found are D2R's HD versions of stock sounds (the Tainted's fire, Vengeance), which weren't extracted, so those
-  stay silent. In game (Wine, a null audio sink): casting plays his skills' WAVs from the mod. Before the client
+  22,050 Hz) under the mod's `data\global\sfx`. Rows whose file is D2R's HD take on a stock sound (the Tainted's
+  fire, Soaring Strike's impact: 30 files) play 1.14d's own sound for it, which every install has: the stock row whose
+  `Redirect` names that HD group (sorceress_fireball_impact_1, boom1.wav), its members in turn where D2R's HD group
+  is longer. Run with the player's D2R 3.4 files (`--sfx` global, hd\global and local\sfx): 249 files converted,
+  30 stock sounds in place of HD ones, and `none` (D2R's deliberate silence, one of his death cries) left silent.
+  In game (Wine, a null audio sink): casting plays his skills' WAVs from the mod. Before the client
   merged sounds.txt (engine/patches/0008-mod-sounds.patch), a cast crashed: the skill named a sound past the
   client's table. With `--voice warlock:necromancer` it also adds his voice and body sounds, each row
   the Necromancer has as necromancer_x that D2R has as warlock_x (86 names), from D2R's data/local/sfx; the table tool
