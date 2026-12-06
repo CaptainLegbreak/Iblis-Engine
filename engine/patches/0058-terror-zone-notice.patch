@@ -1,0 +1,43 @@
+diff -ruN a/Source/D2Client/UI/automap.cpp b/Source/D2Client/UI/automap.cpp
+--- a/Source/D2Client/UI/automap.cpp	2026-12-06 11:58:30.461243252 -0800
++++ b/Source/D2Client/UI/automap.cpp	2026-12-06 11:55:04.797305808 -0800
+@@ -3380,6 +3380,9 @@
+ }
+ 
+ // 0x0045A050
++extern "C" int IBLIS_TerrorZoneHasLevel(int nLevel);
++extern "C" int IBLIS_TerrorZoneFirstLevel();
++
+ void __cdecl AUTOMAP_DrawLevelName()
+ {
+     D2ActiveRoomStrc* room = CUNIT_GetPlayerRoom();
+@@ -3388,6 +3391,29 @@
+         const Unicode* text = UI_GetLevelName(DUNGEON_GetLevelIdFromRoom(room));
+         D2Win_10117_DrawText(text, gnAutomapWidth - D2Win_10121_GetTextWidth(text) - 16, gnAutomapTextY, 4, 0);
+         gnAutomapTextY += 16;
++
++        // Iblis Engine, -terrorzones (engine/patches/0058): "Terrorized" under the area's name in the terrorized zone,
++        // as D2R marks it, and the zone that is terrorized now (by its first area's name)
++        if (IBLIS_TerrorZoneFirstLevel() >= 0)
++        {
++            Unicode wszText[200];
++            if (IBLIS_TerrorZoneHasLevel(DUNGEON_GetLevelIdFromRoom(room)))
++            {
++                UNICODE_ToUnicode(wszText, "Terrorized", 200);
++                D2Win_10117_DrawText(wszText, gnAutomapWidth - D2Win_10121_GetTextWidth(wszText) - 16, gnAutomapTextY, 1, 0);
++                gnAutomapTextY += 16;
++            }
++            UNICODE_ToUnicode(wszText, "Terror Zone: ", 200);
++            const Unicode* pName = UI_GetLevelName(IBLIS_TerrorZoneFirstLevel());
++            int n = 0;
++            while (wszText[n].wChar)
++                ++n;
++            for (int i = 0; pName && pName[i].wChar && n < 199; ++i)
++                wszText[n++] = pName[i];
++            wszText[n].wChar = 0;
++            D2Win_10117_DrawText(wszText, gnAutomapWidth - D2Win_10121_GetTextWidth(wszText) - 16, gnAutomapTextY, 1, 0);
++            gnAutomapTextY += 16;
++        }
+     }
+ }
+ 

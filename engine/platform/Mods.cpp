@@ -2408,6 +2408,15 @@ extern "C" int IBLIS_TerrorExperiencePercent(int nLevel, int nDifficulty)
     return Terror().aDifficulty[nDifficulty].nExperience;
 }
 
+// The terrorized zone's first levels.txt row (its waypoint area in D2R's file), for its name on screen; -1 when none.
+extern "C" int IBLIS_TerrorZoneFirstLevel()
+{
+    const int nZone = TerrorZoneNow();
+    if (nZone < 0 || Terror().aZones[(size_t)nZone].empty())
+        return -1;
+    return Terror().aZones[(size_t)nZone][0];
+}
+
 // The terrorized zone's id ("Act1-BurialGrounds"), for the log and the screen; null when none.
 extern "C" const char* IBLIS_TerrorZoneName()
 {
