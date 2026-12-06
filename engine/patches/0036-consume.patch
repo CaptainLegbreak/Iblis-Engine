@@ -1,0 +1,134 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 04:09:58.655334107 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 04:09:57.857208374 -0800
+@@ -3631,3 +3631,111 @@
+ static const int gbIblisSrvDo153 = (SKILLS_RegisterSrvDoFunction(153, &SKILLS_SrvDo153_SigilDeathExplosion), 1);
+ static const int gbIblisEventFunc33 = (SKILLS_RegisterEventFunction(33, &SKILLS_EventFunc33_CastOnDeath), 1);
+ static const int gbIblisEventFunc34 = (SKILLS_RegisterEventFunction(34, &SKILLS_EventFunc34_SigilDeathMark), 1);
++
++// Iblis Engine: Consume (D2R build 93847: server start 69, 0x140524740, and server do 159, 0x140521970, from its parked
++// source). The Warlock consumes one of his demons: the start function wants a target that is his pet (of the skill's
++// pet type, when it has one). The do function gives him the skill's aura state for auralencalc frames with its aura
++// stats (more life, speed), remembers the demon's pet type in it (unsentparam1), and takes calc1 percent of the
++// demon's life (all of it: it dies). The skill is periodic: on its runs, once his demons of that type are back to
++// their full number, the state ends. D2R also adds the consumed demon's own bonuses from its monpet.txt row, which
++// 1.14d's tables lack; those are left out. docs/WARLOCK_PORT.md.
++static int SKILLS_IblisFindPetType(D2UnitStrc* pPlayer, int nUnitGUID, int nPetTypeWanted)
++{
++    D2PlayerDataStrc* pPlayerData = UNITS_GetPlayerData(pPlayer);
++    if (!pPlayerData || !pPlayerData->pPlayerPets)
++        return 0;
++    for (int nType = 1; nType < sgptDataTables->nPetTypeTxtRecordCount; ++nType)
++    {
++        if (nPetTypeWanted > 0 && nType != nPetTypeWanted)
++            continue;
++        for (D2PetDataStrc* pPetData = pPlayerData->pPlayerPets->pPetList[nType].pPetData; pPetData; pPetData = pPetData->pNext)
++            if (pPetData->nUnitGUID == nUnitGUID && !(pPetData->nFlags & 1))
++                return nType;
++    }
++    return 0;
++}
++
++int __fastcall SKILLS_SrvSt69_Consume(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
++    if (!pSkillsTxtRecord || !pTarget || !pUnit || pUnit->dwUnitType != UNIT_PLAYER)
++        return 0;
++    const int nPetType = pSkillsTxtRecord->nPetType > 0 && pSkillsTxtRecord->nPetType < sgptDataTables->nPetTypeTxtRecordCount ? pSkillsTxtRecord->nPetType : 0;
++    return SKILLS_IblisFindPetType(pUnit, pTarget->dwUnitId, nPetType) > 0;
++}
++
++int __fastcall SKILLS_SrvDo159_Consume(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord || !pUnit || pUnit->dwUnitType != UNIT_PLAYER)
++        return 0;
++    const int nState = pSkillsTxtRecord->nAuraState;
++    if (nState < 0 || nState >= sgptDataTables->nStatesTxtRecordCount)
++        return 0;
++
++    if (SKILLS_IsPeriodicSkillRun())
++    {
++        // the periodic run: the state ends once the demons of the consumed one's type are back to their full number
++        D2StatListStrc* pStatList = STATLIST_GetStatListFromUnitAndState(pUnit, nState);
++        D2PlayerDataStrc* pPlayerData = UNITS_GetPlayerData(pUnit);
++        if (!pStatList || !pPlayerData || !pPlayerData->pPlayerPets)
++            return 1;
++        const int nPetType = STATLIST_GetStatValue(pStatList, STAT_UNSENTPARAM1, 0);
++        if (nPetType <= 0 || nPetType >= sgptDataTables->nPetTypeTxtRecordCount)
++            return 1;
++        int nPets = 0;
++        for (D2PetDataStrc* pPetData = pPlayerData->pPlayerPets->pPetList[nPetType].pPetData; pPetData; pPetData = pPetData->pNext)
++            if (!(pPetData->nFlags & 1))
++                ++nPets;
++        if (nPets >= pPlayerData->pPlayerPets->pPetList[nPetType].nMax && pPlayerData->pPlayerPets->pPetList[nPetType].nMax > 0)
++        {
++            STATLIST_FreeStatList(pStatList);
++            STATES_ToggleState(pUnit, nState, 0);
++        }
++        return 1;
++    }
++
++    D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
++    if (!pTarget || pTarget->dwUnitType != UNIT_MONSTER || SUNIT_IsDead(pTarget))
++        return 0;
++    const int nPetType = SKILLS_IblisFindPetType(pUnit, pTarget->dwUnitId, 0);
++    if (nPetType <= 0)
++        return 0;
++
++    pUnit->dwFlags |= 0x40;
++    if (D2StatListStrc* pOld = STATLIST_GetStatListFromUnitAndState(pUnit, nState))
++        STATLIST_FreeStatList(pOld);
++
++    D2CurseStrc curse = {};
++    curse.pUnit = pUnit;
++    curse.pTarget = pUnit;
++    curse.nSkill = nSkillId;
++    curse.nSkillLevel = nSkillLevel;
++    curse.nDuration = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwAuraLenCalc, nSkillId, nSkillLevel);
++    curse.nStat = -1;
++    curse.nState = nState;
++    D2StatListStrc* pStatList = SKILLS_ApplyStateEffect(&curse);
++    if (!pStatList)
++        return 0;
++    SKILLS_ApplyAuraStatsToStatList(pUnit, pStatList, pSkillsTxtRecord, nSkillId, nSkillLevel);
++    STATLIST_SetStatIfListIsValid(pStatList, STAT_MODIFIERLIST_SKILL, nSkillId, 0);
++    STATLIST_SetStatIfListIsValid(pStatList, STAT_MODIFIERLIST_LEVEL, nSkillLevel, 0);
++    STATLIST_SetStatIfListIsValid(pStatList, STAT_UNSENTPARAM1, nPetType, 0);
++
++    const int nPercent = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
++    if (nPercent > 0)
++    {
++        D2DamageStrc tCost = {};
++        tCost.wResultFlags = 0x21;
++        tCost.dwHitFlags = 0x1000;
++        tCost.dwPhysDamage = DATATBLS_ApplyRatio(STATLIST_GetMaxLifeFromUnit(pTarget), nPercent, 100);
++        SUNITDMG_ExecuteEvents(pGame, pUnit, pTarget, 0, &tCost);
++        SUNITDMG_ExecuteMissileDamage(pGame, pUnit, pTarget, &tCost);
++    }
++    return 1;
++}
++
++void __fastcall SKILLS_RegisterSrvStartFunction(int nStartFunc, int (__fastcall* pfnStart)(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel));
++static const int gbIblisSrvSt69 = (SKILLS_RegisterSrvStartFunction(69, &SKILLS_SrvSt69_Consume), 1);
++static const int gbIblisSrvDo159 = (SKILLS_RegisterSrvDoFunction(159, &SKILLS_SrvDo159_Consume), 1);
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 04:09:58.635505213 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 04:09:57.858198777 -0800
+@@ -5071,6 +5071,15 @@
+ };
+ 
+ // Iblis Engine: a skill do function for a number past 1.14d's 152 (the ones D2R added, docs/WARLOCK_PORT.md).
++// Iblis Engine: a skill start function for a number 1.14d leaves empty (D2R's 66 to 70, docs/WARLOCK_PORT.md).
++void __fastcall SKILLS_RegisterSrvStartFunction(int nStartFunc, int (__fastcall* pfnStart)(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel))
++{
++    if (nStartFunc > 0 && nStartFunc < 91 && !gpfnSkillSrvStartFunctions[nStartFunc])
++    {
++        gpfnSkillSrvStartFunctions[nStartFunc] = (SkillStartFunc)pfnStart;
++    }
++}
++
+ void __fastcall SKILLS_RegisterSrvDoFunction(int nDoFunc, int (__fastcall* pfnDo)(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel))
+ {
+     if (nDoFunc > 152 && nDoFunc < 192)
