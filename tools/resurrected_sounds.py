@@ -16,10 +16,14 @@ soundPrefix makes the game play those in place of the base class's.
 Each row's file is looked for under the --sfx folders (D2R's data/global/sfx and data/hd/global/sfx, extracted from
 the player's install), converted with ffmpeg from FLAC to the WAV 1.14d plays (16-bit PCM, 22,050 Hz, mono) and
 written under the mod's data/global/sfx with the row's FileName, .flac changed to .wav. A row whose file isn't found
-keeps its name, so the game finds no file there and stays silent. Nothing it writes is committed: the rows and the
+is D2R's HD take on a stock sound (sorceress_fireball_impact_4_hd.flac, used by the Tainted's
+fire) plays 1.14d's own sound for it instead, which every install has: the stock row whose Redirect names an HD row
+with that file (sorceress_fireball_impact_1 -> boom1.wav), and where D2R's HD group is longer than the stock one,
+its members in turn (4 -> boom1). Any other missing file keeps its name, so the game finds no file there and stays
+silent. Nothing it writes is committed: the rows and the
 sounds are Blizzard's and stay on the player's disk.
 """
-import argparse, csv, os, subprocess, sys
+import argparse, csv, os, re, subprocess, sys
 
 SOUND_COLUMNS = ('stsound', 'dosound', 'dosound a', 'dosound b', 'tgtsound', 'prgsound', 'travelsound', 'hitsound', 'progsound',
                  'sound', 'onsound', 'offsound', 'deathsound', 'castsound')
@@ -99,7 +103,43 @@ def main():
         src = {'Volume': 'Volume Max'}.get(col, col)
         return r[dh.index(src)] if src in dh and dh.index(src) < len(r) else ''
 
-    out_rows, found, missing = [], 0, []
+    # D2R's HD files of stock sounds -> the stock row's own file. A stock row's Redirect names its HD row; the HD
+    # group's members take the stock group's in turn (D2R's HD groups are often longer).
+    fi, gi = dh.index('FileName'), dh.index('Group Size')
+    ri = dh.index('Redirect') if 'Redirect' in dh else None
+
+    def group(i):
+        size = drows[i][gi] if gi < len(drows[i]) else ''
+        return [drows[j][fi].replace('/', '\\') for j in range(i, min(len(drows), i + max(1, int(size or 0)))) if fi < len(drows[j])]
+
+    # an HD group several stock groups redirect to (fire impacts) takes the first's, so its members stay one set
+    legacy_of = {}
+    if ri is not None:
+        for i, r in enumerate(drows):
+            if ri < len(r) and r[ri] and r[ri].lower() in at:
+                legacy_of.setdefault(at[r[ri].lower()], group(i))
+    stock_of_hd = {}
+    # redirects to a group's first row before those into its middle (druid_meteor_explode_1 -> ..._hd6)
+    def heads_first(item):
+        size = drows[item[0]][gi] if gi < len(drows[item[0]]) else ''
+        return (0 if int(size or 0) > 0 else 1, item[0])
+    for h, legacy in sorted(legacy_of.items(), key=heads_first):
+        for k, f in enumerate(group(h)):
+            if f and f.lower() != 'none.flac' and legacy:
+                stock_of_hd.setdefault(f.lower(), legacy[k % len(legacy)])
+
+    def stock_file(rel):
+        rel = rel.lower()
+        if rel in stock_of_hd:
+            return stock_of_hd[rel]
+        m = re.match(r'^(.*?)(\d+)(_hd\.flac)$', rel)
+        if not m:
+            return None
+        members = sorted((int(k[len(m.group(1)):-len(m.group(3))]), v) for k, v in stock_of_hd.items()
+                         if k.startswith(m.group(1)) and k.endswith(m.group(3)) and k[len(m.group(1)):-len(m.group(3))].isdigit())
+        return members[(int(m.group(2)) - 1) % len(members)][1] if members else None
+
+    out_rows, found, stock, missing = [], 0, 0, []
     for n, j in enumerate(order):
         r = drows[j]
         row = []
@@ -126,6 +166,11 @@ def main():
                 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-ac', '1', '-ar', '22050', '-c:a', 'pcm_s16le', dst],
                                check=True)
                 found += 1
+            elif stock_file(rel):
+                # 1.14d's own file, in the player's MPQs: nothing to convert
+                legacy = stock_file(rel)
+                row[bh.index('FileName')] = legacy[:-5] + '.wav' if legacy.lower().endswith('.flac') else legacy
+                stock += 1
             else:
                 missing.append(rel)
         out_rows.append(row)
@@ -133,8 +178,8 @@ def main():
     with open(os.path.join(patches, 'sounds.patch.txt'), 'w', encoding='latin1', newline='') as f:
         for row in [bh] + out_rows:
             f.write('\t'.join(row) + '\r\n')
-    print('sounds        %d names the tables give, %d rows (with their groups), %d files converted, %d not found'
-          % (len(wanted), len(out_rows), found, len(missing)))
+    print('sounds        %d names the tables give, %d rows (with their groups), %d files converted, %d stock sounds in'
+          ' place of D2R\'s HD ones, %d not found' % (len(wanted), len(out_rows), found, stock, len(missing)))
     if unknown:
         print('not in D2R\'s sounds.txt: ' + ', '.join(unknown))
     if missing:
