@@ -249,7 +249,7 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Sigil Lethargy | **ported** (0033) | server do 157 (loader slot, written from the tables); client do 101 (parked) |
 | Miasma Bolt | waits on a function | miasmaboltcloudmaker: missile server do 37 (verified); miasmaboltcloud: missile server do 41 (parked) |
 | Sigil Rancor | **ported** (0033) | server do 157 (loader slot, written from the tables); client do 101 (parked) |
-| Flame Wave | waits on a function | server do 156 (parked); client do 100 (parked); flamewaveunveiling: missile server do 42 (verified); flamewaveunveiling: missile client do 73 (verified); flamewave: missile server do 38 (verified); flamewave: missile client do 71 (parked) |
+| Flame Wave | **ported** (0040) | server do 156 (parked, ported from its source); client do 100 (parked, ported from its source); flamewaveunveiling: missile server do 42 (verified); flamewaveunveiling: missile client do 73 (verified); flamewave: missile server do 38 (verified); flamewave: missile client do 71 (parked, ported from its source); the layouts they call (written from their disassembly) |
 | Miasma Chains | waits on a function | server do 167 (verified); miasmachainsmaker: missile server do 43 (parked); miasmachains: missile server do 45 (parked); miasmachains: missile client do 76 (parked); miasmachains: missile client hit 65 (verified); miasmachainscloudmaker: missile server do 43 (parked); miasmachainscloud: missile server do 41 (parked); miasmachainscloud: missile client do 74 (verified) |
 | Sigil Death | **ported** (0033, 0035) | server do 157; client do 101; events 33 and 34; Sigil Death Explosion's server do 153 (verified) |
 | Abyss | waits on a function | abysscenter: missile server do 39 (parked); abyssexplode: missile server do 39 (parked) |
@@ -371,6 +371,26 @@ Two things the sources show that the port has to keep:
   389,0,0,0,0,0`: hexed on each hit, exploding at 83% (level 10, with its Param10 synergy), a charge spent each time.
 - **Synergies** written with Param9 and above work (engine/patches/0022): Hex Bane's debuff lasts 150 frames plus 5
   per Eldritch Blast level.
+
+## Flame Wave (engine/patches/0040)
+
+D2R's Flame Wave is a line of fire waves that opens beside the Warlock and then rolls toward the target point.
+The cast (server do 156, client do 100) sends the skill's missile, `flamewaveunveiling`, toward the point; calc1 (6 at
+level 10) gives it its lanes a side (at most 15) and calc2 (17) a delay, with which the missile holds still
+(velocity 1). D2R packs those values into four bytes of the missile's data (its +0x3C); the engine keeps them in a
+field it adds, `D2MissileDataStrc::nIblisWave` (Include/IblisFlameWave.h has the layout).
+- **Unveiling** (missile server do 42, client do 73): every Param1 frames (1) it adds Param2 (2) lanes a side, first
+  the centre, each a `flamewave` from its spot beside the line toward the same offset from the point. Lanes stop at a
+  wall (collision mask 5, counted outward from the centre); the outermost lanes' fires last a frame less.
+- **A lane** (missile server do 38, client do 71): it waits its delay, then takes its row's speed (24) and, on every new
+  subtile, leaves `flamewavefire` with its range (7) and, where D2R's 9x9 table (0x142381DE0, row the step mod 9,
+  column the step plus the lane mod 9) says so, `flamewavelingerfire` for the fire's range plus Param2 (75 frames).
+- Left out, as 1.14d has no field for them: the frame stamp D2R gives each fire (0x1403BD8A0, 0x1403BD340) and the
+  light/animation value the client fire copies from its lane (0x140193A80).
+- **Checked** with `-profile wcast -testlevel 38 -testdummy 2 -testskills 10 -testcast 398,0,0,0` and a temporary
+  log: 13 lanes in three steps (5, 4, 4), each waiting 17 frames, then fires of range 7 (6 on the outer lanes) on each
+  subtile and lingering ones of 75 frames. The client side, cast from a temporary right-click hook (the test switches
+  do not run a client do): the wave of big fire rolls out and leaves small lingering fires, no faults.
 
 ## Skill descriptions (engine/patches/0020)
 
