@@ -201,7 +201,19 @@ def main():
         def line(first, r, number=''):
             out = [first]
             for name, i in cols[1:]:
-                out.append(str(number) if i == -1 else '0' if i == -2 else fix(r[i]) if i < len(r) else '')
+                value = str(number) if i == -1 else '0' if i == -2 else fix(r[i]) if i < len(r) else ''
+                if table == 'skills' and name.lower().startswith('calc') and name[4:].isdigit() and int(name[4:]) >= 5:
+                    # 1.14d's clc reads calc1-calc4 only: a calc5-calc10 naming another of them gets that formula
+                    # written in (engine/patches/0047)
+                    def inline(m, depth=[0]):
+                        n = int(m.group(1))
+                        k = dlow.index('calc%d' % n) if 'calc%d' % n in dlow else -1
+                        if n < 4 or k < 0 or k >= len(r) or not r[k]:
+                            return m.group(0)
+                        return '(' + fix(r[k]) + ')'
+                    for _ in range(3):
+                        value = re.sub(r'(?<![\w.])clc(\d+)', inline, value)
+                out.append(value)
             return '\t'.join(out)
         if added:
             rows = []
