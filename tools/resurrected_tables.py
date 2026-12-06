@@ -35,6 +35,11 @@ AI_STAND_INS = {'GenericPet': 'NecroPet', 'ColossalWhirlwind': 'Ancient', 'Colos
 
 STRING_FILES = ('skills.json', 'item-modifiers.json', 'item-names.json', 'item-nameaffixes.json', 'monsters.json')
 
+# D2R's description lines that fill their string's own %d/%s codes (136 is the engine's number for D2R's 36), and the
+# prefix of the copies of D2R's strings they name: 1.14d's text for a key it has takes other arguments.
+D2R_FILLED_LINES = {'74', '75', '76', '78', '79', '136'}
+PRIVATE_PREFIX = 'D2R.'
+
 # table -> its key column (the name other tables refer to its rows by)
 TABLES = {
     'playerclass': 'Player Class', 'plrtype': 'Name', 'charstats': 'class', 'events': 'event',
@@ -71,6 +76,7 @@ def main():
     ap.add_argument('--armor')
     a = ap.parse_args()
 
+    private_strings = set()   # D2R's string keys the new description lines name (D2R_FILLED_LINES)
     plans, renamed = {}, {}   # renamed: D2R's name (lower case) -> the 1.14d name, for rows renamed in place
     for table, key in TABLES.items():
         bh, br = load(a.base, table)
@@ -147,6 +153,27 @@ def main():
                     # empty slot of the AI table and the game crashes when it first thinks
                     r = list(r)
                     r[column(dh, 'AI')] = AI_STAND_INS[cell(r, column(dh, 'AI'))]
+                if table == 'skilldesc':
+                    # D2R's description line 36 (its value divided by calcb, into its string's own %d) is another line in
+                    # 1.14d; the engine has D2R's as 136 (engine/patches/0020). A 74 with a calcb divides too: 136 as well.
+                    r = list(r)
+                    for pre, count in (('desc', 6), ('dsc2', 5), ('dsc3', 7)):
+                        for i in range(1, count + 1):
+                            li = column(dh, f'{pre}line{i}')
+                            if li is None or li >= len(r):
+                                continue
+                            calcb = column(dh, f'{pre}calcb{i}')
+                            if r[li] == '36' or (r[li] == '74' and calcb is not None and calcb < len(r) and r[calcb].strip()):
+                                r[li] = '136'
+                            # A line D2R fills from its string's own codes needs D2R's wording, where 1.14d's (which
+                            # the game keeps for its own keys, engine/patches/0020) has no codes: the row names a copy
+                            # of D2R's string under a key of its own (written with the strings below).
+                            if r[li] in D2R_FILLED_LINES:
+                                for t in ('texta', 'textb'):
+                                    ti = column(dh, f'{pre}{t}{i}')
+                                    if ti < len(r) and r[ti].strip():
+                                        private_strings.add(r[ti].strip())
+                                        r[ti] = PRIVATE_PREFIX + r[ti].strip()
                 if table == 'armor' and cell(r, column(dh, 'component')) == '10':
                     # D2R gives the grimoires a component of their own; 1.14d draws an off-hand item as the shield
                     # component, which is also where the classic Warlock's art has them
@@ -176,11 +203,21 @@ def main():
         json.dump(names, f, indent=1)
     copied = 0
     if a.strings:
+        d2r_text = {}
         for name in sorted(os.listdir(a.strings)):
             if name.lower() in STRING_FILES:
                 with open(os.path.join(a.strings, name), 'rb') as src, open(os.path.join(a.out, 'strings', name.lower()), 'wb') as dst:
-                    dst.write(src.read())
+                    data = src.read()
+                    dst.write(data)
                 copied += 1
+                for e in json.loads(data.decode('utf-8-sig')):
+                    if isinstance(e, dict) and e.get('Key'):
+                        d2r_text[e['Key']] = e.get('enUS', '')
+        # the copies the new skills' description lines name (above), in D2R's wording
+        private = {PRIVATE_PREFIX + k: d2r_text[k] for k in sorted(private_strings) if k in d2r_text}
+        with open(os.path.join(a.out, 'strings', 'zz-d2r-lines.json'), 'w', encoding='utf-8') as f:
+            json.dump(private, f, indent=1, ensure_ascii=False)
+        report.append('strings       %d of D2R\'s strings copied for the new description lines' % len(private))
     report.append('strings       %d skill names from the tables, %d of D2R\'s string files' % (len(names), copied))
 
     manifest = {

@@ -291,6 +291,18 @@ items and monsters (the keys its table rows give) and replace a stock text that 
 game finds by number (most of the menus) is not replaced. Each mod string gets a number from 30000 up, past the
 tables' ranges, for the table fields that keep a string by number; 35,535 strings fit.
 
+A mod's text replaces a stock key only when it takes the same arguments as the game's, in order (a number for `%d`,
+`%+d`, `%i` or `%u`, a string for `%s`): the game's code fills it as it fills its own. Otherwise the game's text stays,
+so D2R's "Duration: %d seconds", written for D2R's code, doesn't replace 1.14d's "seconds", which 1.14d's code puts
+after a number. Wording changes come through: D2R's "%+d to Strength" for 1.14d's "+%d to Strength". The game's
+formatter also takes `%+d` (sign always shown) and `%i`, and writes any other code as it stands where 1.14d halted
+(engine/patches/0020).
+
+Skill descriptions: skilldesc lines 76 (a synergy: textA filled with the skill name textB and calcA), 78 (textA filled
+with the string textB) and 79 (as 76, calcA divided by calcB) are D2R's; 136 is D2R's 36 (calcA divided by calcB into
+textA, or into textB when that is given and the value isn't 1), since 1.14d's 36 is another line. 74 and 75 are the
+same in both.
+
 ## Animation data
 
 `AnimData.d2` gives each animation (a COF's name) its frames per direction, its speed and its per-frame events
