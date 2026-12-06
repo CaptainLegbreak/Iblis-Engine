@@ -141,7 +141,8 @@ most often collide. Mods change them with **patch tables** rather than whole cop
     `Param9`-`Param20` (D2R's), kept beside the table for D2R's skillcalc names (`par9`, `pa10`-`pa20`, and
     `ln91`/`dm91`, `ln21`/`dm21`, `ln43`-`ln92`, `dm43`-`dm92` over them) when a mod's skillcalc.txt adds those
     rows (engine/patches/0022).
-  - **A key the table lacks adds a row** at the end, its other fields blank. A `*remove` column set to `1` removes
+  - **A key the table lacks adds a row** at the end, its other fields blank (monstats.txt's `hcIdx` left blank is
+    numbered by the engine, one past the row before; levels.txt's `Id` and lvlprest.txt's `Def` likewise). A `*remove` column set to `1` removes
     the row. Rows the game refers to by number (items, monsters, levels, skills) shift when one before them is
     removed, so removing is for tables that refer to rows by name.
   ```

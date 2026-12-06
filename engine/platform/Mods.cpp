@@ -1767,10 +1767,29 @@ extern "C" int IBLIS_ModWayIn(int nLevelId, int nIndex)
 }
 
 // The tables a place needs numbers in: levels.txt rows a mod adds get their Id (their row's number, the
-// "Expansion" line not counted), lvlprest.txt rows their Def, and lvlprest.txt's LevelId may name a level.
+// "Expansion" line not counted), lvlprest.txt rows their Def, and lvlprest.txt's LevelId may name a level; and
+// monstats.txt rows a mod adds their hcIdx.
 static void NumberAddedRows(const std::string& sTable, const std::vector<std::string>& aHeader, std::vector<std::vector<std::string>>& aRows)
 {
     const bool bLevels = sTable == "levels", bPresets = sTable == "lvlprest";
+    if (sTable == "monstats")
+    {
+        // monstats.txt rows a mod adds with hcIdx blank get the number after the row before them
+        int nColumn = -1;
+        for (size_t i = 0; i < aHeader.size(); ++i)
+            if (Lower(aHeader[i]) == "hcidx")
+                nColumn = static_cast<int>(i);
+        int nLast = -1;
+        for (auto& aRow : aRows)
+        {
+            if (nColumn < 0 || static_cast<int>(aRow.size()) <= nColumn || aRow.empty() || Lower(aRow[0]) == "expansion")
+                continue;
+            if (aRow[nColumn].empty())
+                aRow[nColumn] = std::to_string(nLast + 1);
+            nLast = std::atoi(aRow[nColumn].c_str());
+        }
+        return;
+    }
     if (!bLevels && !bPresets)
         return;
     const auto Column = [&](const char* szName) {
