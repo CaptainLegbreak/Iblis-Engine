@@ -8,7 +8,7 @@ diff -ruN a/Source/D2Common/DATATBLS/MissileTbls.cpp b/Source/D2Common/DATATBLS/
 +// a plain number's Range by row (-1 for a formula or none): the txt parser gives the "Range" column to only one of
 +// its two fields, the later one (the formula's callback), and zeroes the numeric field, so the number is put back
 +// after the table is read; without it every missile of a merged missiles.txt (any mod profile) had no range and ended
-+// as it was made (engine/patches/0045)
++// as it was made (engine/patches/0046)
 +static int* gpIblisRangePlain;
  
  extern "C" int IBLIS_MissileRangeCalc(int nMissile)
@@ -65,7 +65,7 @@ diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
  }
  
 +// the caster pays nLife life for the skill (Diablo's Bone Spirit and Blood Star), never going below 1; nothing when
-+// it has no more than that (engine/patches/0045)
++// it has no more than that (engine/patches/0046)
 +extern "C" int IBLIS_SkillLifeCost(int nLife)
 +{
 +    if (!gpIblisSkillUnit || nLife <= 0)

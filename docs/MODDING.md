@@ -354,7 +354,7 @@ run for it again on that side. On the server's side (engine/patches/0039-missile
 behaviour can also use the `Skill` commands, acting for the missile's owner with the missile's skill and level (a hit,
 damage, a heal, a state, a draw from the owner's seed), and `SkillUnitLife` gives a unit's life and most life (from a
 `skill.cast` too), and `SkillLifeCost` has the caster (or the missile's owner) pay some life, never going below 1
-(engine/patches/0045-skill-life-cost.patch); on a client's side they do nothing and return 0. The Darkening's Charged Bolt, Lightning, runes and
+(engine/patches/0046-skill-life-cost.patch); on a client's side they do nothing and return 0. The Darkening's Charged Bolt, Lightning, runes and
 Bone Spirit are the examples.
 
 A place's `"populate": "<a level.populate behaviour>"` plans its monsters: once per game, level and difficulty, the
