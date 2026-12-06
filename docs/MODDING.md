@@ -457,6 +457,11 @@ For trying a mod's skills without playing to them; each is off unless given on t
   seconds, as a cast runs them on the server: the start function, the do function, then the periodic run if the skill
   has one; no animation, mana or client function. 0 (Attack) instead lands a plain hit on the dummy, firing the
   player's hit events (a real attack needs its animation to reach the hit frame).
+- `-testuse A,B,...` casts those skills for real, in turn, one every three seconds: each is given to the player at the
+  `-testskills` level (or 1), set as its right skill and cast at the dummy as a click on it does (the animation, the
+  client side and the mana, with mana raised to 1,000 first), whatever class the skill belongs to. `-modlog` gets a
+  line per cast (the request's result, the skill's use state and mode) and one per drop in the dummy's life, so each
+  skill's hits show; with it the switches run every frame.
 
 `GAME_ARGS="-w -profile wcast -testlevel 38 -testdummy 2 -testskills 5 -testcast 373,373,375"` puts a Warlock in
 Tristram with all his skills, something to cast them at, and has him summon two Goatmen and cast Death Mark.
