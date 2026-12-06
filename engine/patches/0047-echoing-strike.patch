@@ -1,0 +1,106 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 06:58:33.594088036 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-06 06:58:32.397070633 -0800
+@@ -6537,6 +6537,7 @@
+     gpfnMissileSrvDoFunctions[39] = &MISSMODE_SrvDo39_Abyss;
+     gpfnMissileSrvDoFunctions[43] = &MISSMODE_SrvDo43_MiasmaMaker;
+     gpfnMissileSrvDoFunctions[45] = &MISSMODE_SrvDo01_BasicMissile;
++    gpfnMissileSrvDoFunctions[44] = &MISSMODE_SrvDo01_BasicMissile;   // echoingstrike: D2R's return trip (0x140457A10) not ported
+     gpfnMissileSrvDoFunctions[37] = &MISSMODE_SrvDo37_MiasmaCloudMaker;
+     gpfnMissileSrvDoFunctions[41] = &MISSMODE_SrvDo41_MiasmaCloud;
+     gpfMissileSrvHitFn[41] = &MISSMODE_SrvHit41_MiasmaBolt;
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 06:58:33.598155468 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 06:58:32.377747702 -0800
+@@ -4090,3 +4090,91 @@
+ 
+ static const int gbIblisSrvSt68 = (SKILLS_RegisterSrvStartFunction(68, &SKILLS_SrvSt68_Cleave), 1);
+ static const int gbIblisSrvDo164 = (SKILLS_RegisterSrvDoFunction(164, &SKILLS_SrvDo164_Cleave), 1);
++
++// Iblis Engine: Echoing Strike, Blade Warp and Mirrored Blades, D2R's server do 166 (D2R build 93847 0x140522E70,
++// parked; with 0x140523370 and 0x1405230A0, parked, from their sources). docs/WARLOCK_PORT.md "Echoing Strike".
++// - calc5 attacks (none, no cast); calc6 the damage percent the others take (all but the first when Param11 is set).
++// - With a missile (srvmissilea): calc5 of it toward the target point, the first straight, the others stepped to
++//   either side of the line, 1, -1, 2, -2... (lobbed when the skill lobs). D2R scales a missile damage stat of its own
++//   by calc6; here calc6 - 100 goes to the missile's damagepercent, as 1.14d's SKILLS_AddDamagePercentBonus does.
++// - Without one (Mirrored Blades): calc5 melee hits on the target, as 1.14d's Whirlwind hits, all but the first
++//   with the skill's source damage scaled by calc6. D2R's ranged-weapon branch (0x1403B7490) is not ported.
++D2UnitStrc* __fastcall SKILLS_CreateMissileAtOffset(D2GameStrc* pGame, int nMissileId, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nX, int nY, int nTargetX, int nTargetY, int bCheckItemQuantity); // 0x0056ECB0
++D2UnitStrc* __fastcall SKILLS_CreateMissileFromOrigin(D2GameStrc* pGame, int nMissileId, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nX, int nY, int nTargetX, int nTargetY, int bSkipCheck); // 0x0056EE90
++extern "C" int IBLIS_SkillExtraParam(int nSkillId, int nParam);
++
++int __fastcall SKILLS_SrvDo166_EchoingStrike(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord)
++        return 0;
++    pUnit->dwFlags |= 0x40;
++    const int nCount = SKILLS_IblisExtraCalc(pUnit, nSkillId, nSkillLevel, 5);
++    if (nCount <= 0)
++        return 0;
++    const int nPercent = SKILLS_IblisExtraCalc(pUnit, nSkillId, nSkillLevel, 6);
++    const int bFirstFull = IBLIS_SkillExtraParam(nSkillId, 11) > 0;
++
++    const int nMissile = pSkillsTxtRecord->wSrvMissileA;
++    if (nMissile >= 0 && nMissile < sgptDataTables->nMissilesTxtRecordCount)
++    {
++        int nTargetX = 0;
++        int nTargetY = 0;
++        if (!D2GAME_GetXAndYFromTargetUnit(pGame, pUnit, &nTargetX, &nTargetY))
++            return 0;
++        int nStepX = nTargetY - CLIENTS_GetUnitY(pUnit);
++        int nStepY = -(nTargetX - CLIENTS_GetUnitX(pUnit));
++        while (nStepX * nStepX + nStepY * nStepY > 3)
++        {
++            nStepX /= 2;
++            nStepY /= 2;
++        }
++        int nSign = -1;
++        for (int i = 0; i < nCount; ++i)
++        {
++            int nOffsetX = 0;
++            int nOffsetY = 0;
++            if (i)
++            {
++                const int nScale = ((i + 1) / 2) * nSign;
++                nOffsetX = nScale * nStepX;
++                nOffsetY = nScale * nStepY;
++                nSign = -nSign;
++            }
++            D2UnitStrc* pMissile = (pSkillsTxtRecord->nFlags[0] & gdwBitMasks[1])   // lob
++                ? SKILLS_CreateMissileFromOrigin(pGame, nMissile, pUnit, nSkillId, nSkillLevel, nOffsetX, nOffsetY, nTargetX + nOffsetX, nTargetY + nOffsetY, 0)
++                : SKILLS_CreateMissileAtOffset(pGame, nMissile, pUnit, nSkillId, nSkillLevel, nOffsetX, nOffsetY, nTargetX + nOffsetX, nTargetY + nOffsetY, 0);
++            if (pMissile && nPercent > 0 && nPercent != 100 && (i || !bFirstFull))
++                STATLIST_SetUnitStat(pMissile, STAT_DAMAGEPERCENT, STATLIST_UnitGetStatValue(pMissile, STAT_DAMAGEPERCENT, 0) + nPercent - 100, 0);
++        }
++        return 1;
++    }
++
++    D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
++    if (!pTarget)
++        return 0;
++    const int nSrcDam = pSkillsTxtRecord->nSrcDam ? pSkillsTxtRecord->nSrcDam : 0x80;
++    int nScaled = nSrcDam * (nPercent > 0 ? nPercent : 100) / 100;
++    if (nScaled > 0xFF)
++        nScaled = 0xFF;
++    for (int i = 0; i < nCount; ++i)
++    {
++        D2DamageStrc damage;
++        memset(&damage, 0, sizeof(damage));
++        damage.wResultFlags = SUNITDMG_GetResultFlags(pGame, pUnit, pTarget, SKILLS_GetToHitFactor(pUnit, nSkillId, nSkillLevel), 0);
++        if (damage.wResultFlags & 1)
++        {
++            damage.wResultFlags |= pSkillsTxtRecord->wResultFlags;
++            damage.dwHitFlags |= pSkillsTxtRecord->dwHitFlags;
++            if (pSkillsTxtRecord->dwHitClass)
++                damage.dwHitClass = pSkillsTxtRecord->dwHitClass;
++            damage.dwEnDmgPct = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
++            D2GAME_RollElementalDamage(pUnit, &damage, nSkillId, nSkillLevel);
++        }
++        SUNITDMG_AllocCombat(pGame, pUnit, pTarget, &damage, (unsigned char)(i || !bFirstFull && nPercent > 0 ? nScaled : nSrcDam));
++    }
++    SUNITDMG_DrainItemDurability(pGame, pUnit, pTarget, 0);
++    return 1;
++}
++
++static const int gbIblisSrvDo166 = (SKILLS_RegisterSrvDoFunction(166, &SKILLS_SrvDo166_EchoingStrike), 1);
