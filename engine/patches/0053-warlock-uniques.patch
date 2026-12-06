@@ -1,0 +1,126 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-06 09:54:38.290170580 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-06 09:45:41.741431824 -0800
+@@ -1123,6 +1123,20 @@
+ 
+ int __stdcall ITEMS_GetClassOfClassSpecificItem(D2UnitStrc* pItem);
+ 
++// Iblis Engine: "(Amazon Only)" and the rest are 1.14d's strings 0x2AA5 + class, one for each of its seven classes; a
++// class past them (a mod's, as the Warlock) has its line in its charstats.txt row's StrClassOnly (engine/patches/0053).
++static int INV_GetClassOnlyStringIndex(int nClass)
++{
++    if (nClass >= 7 && nClass < sgptDataTables->nCharStatsTxtRecordCount)
++    {
++        return sgptDataTables->pCharStatsTxt[nClass].wStrClassOnly;
++    }
++
++    return nClass + 0x2AA5;
++}
++
++
++
+ const Unicode* __fastcall CMDTBL_GetKeyText(int nKey, int nArg2);                                     // 0x00469DE0
+ 
+ D2InventoryGridInfoStrc gtHirelingInvGrid; // 0x007BCBC0
+@@ -7501,7 +7515,7 @@
+     const int nClass = ITEMS_GetClassOfClassSpecificItem(gpHoverItem);
+     if (nClass != DATATBLS_GetPlayerClassCount())
+     {
+-        sub_00526700(wszClass, D2LANG_GetStringFromTblIndex(nClass + 0x2AA5));
++        sub_00526700(wszClass, D2LANG_GetStringFromTblIndex(INV_GetClassOnlyStringIndex(nClass)));
+         sub_00526700(wszClass, pNewline);
+         if (pPlayer && pPlayer->dwUnitType == UNIT_PLAYER && pPlayer->dwClassId != nClass)
+             bClassRed = 1;
+@@ -7913,7 +7927,7 @@
+             const int nClass = ITEMS_GetClassOfClassSpecificItem(gpHoverItem);
+             if (nClass != DATATBLS_GetPlayerClassCount())
+             {
+-                Unicode::strcat(wszClassReq, D2LANG_GetStringFromTblIndex(nClass + 0x2AA5));
++                Unicode::strcat(wszClassReq, D2LANG_GetStringFromTblIndex(INV_GetClassOnlyStringIndex(nClass)));
+                 Unicode::strcat(wszClassReq, pColorEnd);
+                 if ((!pPlayer ? -1 : pPlayer->dwClassId) != nClass)
+                 {
+diff -ruN a/Source/D2Common/ITEMS/ItemMods.cpp b/Source/D2Common/ITEMS/ItemMods.cpp
+--- a/Source/D2Common/ITEMS/ItemMods.cpp	2026-12-06 09:54:37.509026163 -0800
++++ b/Source/D2Common/ITEMS/ItemMods.cpp	2026-12-06 09:18:51.346917161 -0800
+@@ -1476,6 +1476,14 @@
+     case 180:
+         nClass = 6;
+         break;
++    default:
++        // Iblis Engine: a property row past 1.14d's (D2R's war, "+# to Warlock Skill Levels") names its class in its
++        // val1, as D2R's function 21 reads it (engine/patches/0053). 1.14d's own rows above keep their fixed classes.
++        if (const D2PropertiesTxt* pPropertiesTxtRecord = DATATBLS_GetPropertiesTxtRecord(nPropertyId))
++        {
++            nClass = pPropertiesTxtRecord->wVal[0];
++        }
++        break;
+     }
+ 
+     if (nApplyType)
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-06 09:54:39.792843254 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-06 09:51:57.907643262 -0800
+@@ -39,6 +39,7 @@
+ #include "D2InactiveUnits.h"
+ #include "D2GameRecords.h"
+ #include "D2ItemsWorld.h"
++#include "D2LevelTxt.h"
+ #include "D2QuestData.h"
+ #include "D2Packets.h"
+ #include "D2GameCallbackArgs.h"
+@@ -1691,6 +1692,7 @@
+ D2UnitStrc* __fastcall D2GAME_SpawnMonster(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nMonsterId, int nAnimMode, int nMaxSearchRings, short nFlags);
+ 
+ // Iblis Engine: the numbers after a switch on the command line (-testcast 373,375), up to nMax; how many.
++D2ActiveRoomStrc* __fastcall D2GAME_GetFreeSpaceEx(D2ActiveRoomStrc* pRoom, D2CoordStrc* pCoords, D2CoordStrc* pReturnCoords, int nUnitSize, unsigned char bAllowNeighborRooms); // 0x00555DA0
+ static int IBLIS_TestSwitchList(const char* szSwitch, int* pValues, int nMax)
+ {
+     const char* p = IBLIS_CommandLine();
+@@ -1805,6 +1807,46 @@
+         if (STATLIST_GetUnitBaseStat(pPlayer, anStats[i], 0) != anStats[i + 1])
+             STATLIST_SetUnitStat(pPlayer, anStats[i], anStats[i + 1], 0);
+ 
++    // -testunique U,...: once, a unique of uniqueitems.txt row U's base item (item level 99) at each player's feet; the
++    // game picks among that base item's uniques, so a base with one unique gives that one
++    static int anUniques[16];
++    static int nUniques = -2;
++    static int gnUniquesGiven[8];
++    if (nUniques == -2)
++        nUniques = IBLIS_TestSwitchList("-testunique", anUniques, 16);
++    if (nUniques > 0 && !gnUniquesGiven[nSlot] && pGame->dwGameFrame > 100)
++    {
++        gnUniquesGiven[nSlot] = 1;
++        for (int i = 0; i < nUniques; ++i)
++        {
++            if (anUniques[i] < 0 || anUniques[i] >= sgptDataTables->nUniqueItemsTxtRecordCount)
++                continue;
++            D2CoordStrc tCoords;
++            UNITS_GetCoords(pPlayer, &tCoords);
++            D2CoordStrc tFreeCoords;
++            D2ActiveRoomStrc* pRoom = D2GAME_GetFreeSpaceEx(UNITS_GetRoom(pPlayer), &tCoords, &tFreeCoords, 1, 1);
++            if (!pRoom)
++                continue;
++            D2ItemDropStrc tItemDrop;
++            memset(&tItemDrop, 0, sizeof(tItemDrop));
++            tItemDrop.wItemFormat = pGame->wItemFormat;
++            tItemDrop.nId = DATATBLS_GetItemIdFromItemCode(sgptDataTables->pUniqueItemsTxt[anUniques[i]].dwCode);
++            tItemDrop.pGame = pGame;
++            tItemDrop.nSpawnType = 3;
++            tItemDrop.nX = tFreeCoords.nX;
++            tItemDrop.nY = tFreeCoords.nY;
++            tItemDrop.pRoom = pRoom;
++            tItemDrop.wUnitInitFlags = 1;
++            tItemDrop.nQuality = 7;
++            tItemDrop.nItemLvl = 99;
++            if (D2UnitStrc* pItem = D2GAME_CreateItemEx(pGame, &tItemDrop, 0))
++            {
++                ITEMS_SetItemFlag(pItem, 0x10, 1);   // identified
++                UNITROOM_RefreshUnit(pItem);
++            }
++        }
++    }
++
+     if (pState->nLevel > 0 && !gnIblisTestWarped[nSlot])
+     {
+         gnIblisTestWarped[nSlot] = 1;
