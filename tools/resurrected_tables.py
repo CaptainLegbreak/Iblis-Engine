@@ -162,6 +162,8 @@ def main():
         if value.lower() in renamed:
             return renamed[value.lower()]
         if "'" in value:   # a calc: skill('Blade Mastery'.blvl)
+            # D2R's sksrc (the skill of the missile's source) is 1.14d's skill for a missile its caster owns
+            value = re.sub(r"\bsksrc\(", "skill(", value)
             return re.sub(r"'([^']*)'", lambda m: "'%s'" % renamed.get(m.group(1).lower(), m.group(1)), value)
         return value
 
