@@ -437,8 +437,8 @@ field it adds, `D2MissileDataStrc::nIblisWave` (Include/IblisFlameWave.h has the
   now writes it; the mod loader keeps it beside the table (engine/platform/Mods.cpp, `IBLIS_ModMissileRadius`), the
   table loader compiles it as a missile formula, and both create functions put its value in the missile's stream
   range, where D2R's missile functions read it (the Miasma clouds' pulse, 0042). Rows without it (every stock row)
-  are untouched. Formulas with a keyword 1.14d lacks come out short: `sksrc` (the source unit's skill) gives Abyss a
-  radius of 3 where D2R's is 9 at Enhanced Entropy 10.
+  are untouched. D2R's `sksrc` (the skill of the missile's source), which 1.14d's formulas lack, is written as `skill`
+  by `resurrected_tables.py`: the same for a missile its caster owns (Abyss: 9 at Enhanced Entropy 10).
 - **Abyss** (`abysscenter` and `abyssexplode`, server do 39, D2R `0x1404576B0`, parked; from the disassembly): every
   Param1 frames (12) the missile's damage, with its row's hit and result flags, to the units within its Radius (unit
   filter 0xA783 as D2R passes); result flag 0x40 only on the first pulse, as D2R clears it after. D2R's callback
