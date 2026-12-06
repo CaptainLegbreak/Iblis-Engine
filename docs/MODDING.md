@@ -335,7 +335,7 @@ own frames, the unit losing some life as the last ends (Diablo's Blood Boil). A 
 after 1.14d's 185 for such states. Damage reaches only units hostile to the caster. `tests/mods/test-native` runs every command
 from Teeth (`-profile nativetest -testuse 67`).
 
-A mod's missiles can move in its native code (engine/patches/0032-missile-move.patch; framework step D7). A
+A mod's missiles can move in its native code (engine/patches/0033-missile-move.patch; framework step D7). A
 `missile.move` behaviour registered under a missiles.txt row's name (case-blind) runs every frame of each missile of
 that row, after its own do function, on the server and on each client: Diablo II flies a missile separately on each
 side, so the behaviour must make the same choices on both. It is given an `IblisMissile`: the side, the frames flown
@@ -496,7 +496,7 @@ For trying a mod's skills without playing to them; each is off unless given on t
   client side and the mana, with mana raised to 1,000 first), whatever class the skill belongs to. `-modlog` gets a
   line per cast (the request's result, the skill's use state and mode) and one per drop in the dummy's life, so each
   skill's hits show; with it the switches run every frame. The cast is also sent to the player's own client (a click starts it there first, so the
-  server tells only the others), so the skill's client missiles fly too (engine/patches/0032).
+  server tells only the others), so the skill's client missiles fly too (engine/patches/0033).
 
 `GAME_ARGS="-w -profile wcast -testlevel 38 -testdummy 2 -testskills 5 -testcast 373,373,375"` puts a Warlock in
 Tristram with all his skills, something to cast them at, and has him summon two Goatmen and cast Death Mark.

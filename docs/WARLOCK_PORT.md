@@ -190,7 +190,7 @@ however many bursts reach a unit (D2R's next-hit delay). The client puts `bloodb
 Checked in game: the bursts at each goatman and the dummy's life dropping once per cast. The client's demons come
 from the party roster, which x64 never filled until Iblis-64's 0056 (the unit lists).
 
-Engorge (engine/patches/0032) follows D2R's server do 161 and its pet callback (parked; its source is clear): the
+Engorge (engine/patches/0033) follows D2R's server do 161 and its pet callback (parked; its source is clear): the
 Warlock feeds a corpse to his demons, each healing calc1 percent of its life and getting the skill's aura state for
 auralencalc frames with its aura stats; the corpse is used up. Checked in game at level 10: 39% healed, the state on
 for 800 frames, damage reduction up. The client's missiles (from the corpse to each demon, and one on the corpse)
