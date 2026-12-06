@@ -2100,6 +2100,8 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
 {
     if (sTable == "missiles")
         return Lower(sColumn) == "radius";   // D2R's missiles.txt Radius, a formula (IBLIS_ModMissileRadius)
+    if (sTable == "monstats")
+        return Lower(sColumn) == "bindhp";   // from D2R's monpet.txt: Bind Demon's life percent (IBLIS_ModMonsterBindHp)
     if (sTable != "skills")
         return false;
     const std::string sName = Lower(sColumn);
@@ -2126,6 +2128,23 @@ extern "C" const char* IBLIS_ModMissileRadius(int nRow)
     if (nRow < 0 || static_cast<size_t>(nRow) >= aRadius.size() || aRadius[static_cast<size_t>(nRow)].empty())
         return nullptr;
     return aRadius[static_cast<size_t>(nRow)].c_str();
+}
+
+// monstats.txt's bindhp by monster (record number, "Expansion" lines not counted), from the merged table: the life
+// percent below which Bind Demon can take the monster, from D2R's monpet.txt (tools/resurrected_tables.py); -1 for a
+// monster it can't (every one when no mod gives the column). engine/patches/0049.
+static std::vector<int>& MonsterBindHp()
+{
+    static std::vector<int> aBindHp;
+    return aBindHp;
+}
+
+extern "C" int IBLIS_ModMonsterBindHp(int nMonster)
+{
+    const auto& aBindHp = MonsterBindHp();
+    if (nMonster < 0 || static_cast<size_t>(nMonster) >= aBindHp.size())
+        return -1;
+    return aBindHp[static_cast<size_t>(nMonster)];
 }
 
 // skills.txt's calc5-calc10 by skill row, from the merged table: D2R's formulas, compiled as skill formulas by the
@@ -3301,6 +3320,20 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
     const size_t nTableColumns = SplitTabs(aLines[0]).size();
     if (aHeader.size() > nTableColumns)
     {
+        if (sTable == "monstats")
+        {
+            auto& aBindHp = MonsterBindHp();
+            aBindHp.clear();
+            for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
+                if (Lower(aHeader[nColumn]) == "bindhp")
+                    for (const auto& aRow : aRows)
+                    {
+                        if (!aRow.empty() && aRow[0] == "Expansion")
+                            continue;
+                        const bool bSet = nColumn < aRow.size() && !aRow[nColumn].empty();
+                        aBindHp.push_back(bSet ? std::atoi(aRow[nColumn].c_str()) : -1);
+                    }
+        }
         if (sTable == "missiles")
         {
             auto& aRadius = MissileRadius();

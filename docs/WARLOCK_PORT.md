@@ -241,7 +241,7 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Engorge | **ported** (0032) | server do 161 (verified); client do 102 (parked, ported from its source) |
 | Blood Boil | **ported** (0031) | server do 160 (verified); client do 105 (submitted) |
 | Consume | **ported** (0036) | server start 69 (verified); server do 159 (parked, ported from its source) |
-| Bind Demon | waits on a function | server do 158 (parked); client do 106 (parked); binddemonchannelmaker: missile server do 43 (parked); binddemonchannel: missile client do 74 (verified) |
+| Bind Demon | **ported, in part** (0049) | server do 158 (parked, ported from its source, with monpet.txt's bind chance); client do 106 (parked, not ported); binddemonchannelmaker: missile server do 43 (0043) |
 | Echoing Strike | **ported, in part** (0047) | server do 166 (parked, ported from its source); client do 104 (verified, not ported); echoingstrike: missile server do 44 (parked; moves as do 1, the return trip left out); missile damage 16 (loader, not ported) |
 | Blade Warp | **ported** (0047, 0048) | server do 166; bladewarp's server hit 42 (parked, ported from its source) |
 | Cleave | **ported** (0045) | server start 68 (written from its two calls); server do 164 (parked, ported from its source); client do 103 (verified, not ported: the client swings without it) |
@@ -489,6 +489,23 @@ missile hit, where the level allows teleporting (on a Teleport 2 level not onto 
 hit explodes as 1.14d's hit 44 (Exploding Javelin) does, over the hit's range or the skill's aura range (Param1,
 4). D2R skips the warp for a missile with a flag of its own (0x40000) that nothing here sets. Checked with
 `-testuse 390` in Tristram and the Blood Moor and a temporary log: the Warlock lands where the blade hit.
+
+## Bind Demon (engine/patches/0049, in part)
+
+D2R's server do 158 (`0x140520CF0`, parked; from its source) with D2R's monpet.txt (a table 1.14d lacks):
+- **Which monsters.** monpet.txt lists the monsters Bind Demon can take; their `bindchancecalc` varies only by the
+  life percent below which they can be taken. `resurrected_tables.py` writes that as the engine's monstats column
+  `bindhp` (patches/update/monstats.patch.txt, by `*row`: a few Ids are in monstats.txt twice), which the mod loader
+  keeps beside the table (`IBLIS_ModMonsterBindHp`); 148 of monpet's 171 monsters are in the 1.14d table.
+- **The roll** (monpet's calc1-calc4, as one formula): below bindhp percent of its life, a champion only from Bind
+  Demon level 10 and a unique or minion from 15, the chance is dm34 of Param3/Param4 (12 to 64) + Death Mark's level
+  + the missing life percent / 5 (/ 10 a champion, / 20 a unique or minion). D2R rolls on every twelfth tick of the
+  channel; this rolls on each with a twelfth of the chance.
+- **Taken**, the monster leaves its leader and becomes the caster's pet of the skill's pet type (`binddemon`, petmax
+  1), as Revive's pets are made (summon passive stats, the pet list, summon AI). Not ported: monpet's BoundStat
+  bonuses, D2R's removal of the monster from its spawn region, the client do 106 (the held cast animation).
+- **Checked** with `-testlevel 2 -testdummy 19 -testskills 15 -testuse 382` (a Fallen) and a temporary log, the
+  dummy's life lowered and the roll forced: bindhp 99, chance 82, bound, no faults.
 
 ## Skill descriptions (engine/patches/0020)
 
