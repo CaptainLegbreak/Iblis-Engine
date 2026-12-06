@@ -244,7 +244,7 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Bind Demon | waits on a function | server do 158 (parked); client do 106 (parked); binddemonchannelmaker: missile server do 43 (parked); binddemonchannel: missile client do 74 (verified) |
 | Echoing Strike | waits on a function | server do 166 (parked); client do 104 (verified); echoingstrike: missile server do 44 (parked); echoingstrike: missile damage 16 (loader); echoingstrike: missile client do 75 (verified) |
 | Blade Warp | waits on a function | server do 166 (parked); client do 104 (verified) |
-| Cleave | waits on a function | server start 68 (not started); server do 164 (parked); client do 103 (verified) |
+| Cleave | **ported** (0045) | server start 68 (written from its two calls); server do 164 (parked, ported from its source); client do 103 (verified, not ported: the client swings without it) |
 | Mirrored Blades | waits on a function | server start 68 (not started); server do 166 (parked); client do 104 (verified) |
 | Sigil Lethargy | **ported** (0033) | server do 157 (loader slot, written from the tables); client do 101 (parked) |
 | Miasma Bolt | **ported** (0042) | miasmaboltcloudmaker: missile server do 37 (verified); miasmaboltcloud: missile server do 41 (parked, ported from its source); miasmabolt: missile server hit 41 (written from what it creates) |
@@ -446,6 +446,25 @@ field it adds, `D2MissileDataStrc::nIblisWave` (Include/IblisFlameWave.h has the
   and do 28; `abysscenter`'s hit 11 is 1.14d's.
 - **Checked** with `-testuse 402,0,0,0,0,0,0` and a temporary log: `abysscenter` lasts 50 frames (Range `par2`) and
   pulses at frames 0, 12, 24, 36, 48 (the first with result flags 0x45, then 0x05), then `abyssexplode` once.
+
+## Cleave, D2R's sequences and skills' calc5-calc10 (engine/patches/0045)
+
+- **Sequences 24 to 26.** D2R's player sequence table has three more (Cleave's is 24), each a set of frames per
+  weapon class; 1.14d's table stopped at 23, so a skill with seqnum 24 read past it. The engine adds D2R's three,
+  read from its table (`0x142386650`), and a sequence past the table has none.
+- **calc5-calc10.** D2R's skills.txt has six more formulas (Cleave: calc5 the slices of the circle it strikes, calc6
+  the slices in the circle, calc7 a range bonus). `resurrected_tables.py` writes them; the mod loader keeps them
+  beside the table (`IBLIS_ModSkillExtraCalc`), the table loader compiles them with each row's calc1
+  (`IBLIS_SkillExtraCalc`). Rows without them (every stock row) are untouched.
+- **The start** (server start 68, D2R `0x140569B20`): calc3 as the swing's attack rate, through 1.14d's
+  `SKILLS_ApplyAttackRateModifier` (as Double Swing's start). D2R then refreshes the unit's events (`0x140490EF0`),
+  which 1.14d's starts don't.
+- **The swing** (server do 164, D2R `0x140521750`, parked): every unit the skill's aura filter allows within the
+  melee search range (melee range + 4, D2R's `0x1402153E0`) plus calc7, whose bearing lies within calc5/calc6 of the
+  circle around the bearing to the target, takes a melee hit as 1.14d's Whirlwind deals one (to-hit, calc1 percent
+  damage, calc4 elemental, source damage). The arc test is an angle compare, not D2R's slice table (`0x1403C4C50`).
+- **Checked** with `-testuse 391,391,391,0` and a temporary log: the sequence reaches its event, the do runs with an
+  arc of 20 of 30 slices and a range of 4, and the dummy beside the Warlock is struck each time (missed at level 1).
 
 ## Skill descriptions (engine/patches/0020)
 
