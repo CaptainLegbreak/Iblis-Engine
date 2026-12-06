@@ -1,0 +1,24 @@
+diff -ruN a/Source/D2Game/SKILLS/SkilPal.cpp b/Source/D2Game/SKILLS/SkilPal.cpp
+--- a/Source/D2Game/SKILLS/SkilPal.cpp	2026-12-06 14:11:40.776937986 -0800
++++ b/Source/D2Game/SKILLS/SkilPal.cpp	2026-12-06 14:11:35.006439608 -0800
+@@ -315,7 +315,19 @@
+ 
+         const int nBaseDamage = D2_MIN(STATLIST_UnitGetStatValue(pTarget, STAT_HITPOINTS, 0), pDamage->dwPhysDamage);
+ 
+-        const int nDamage = DATATBLS_ApplyRatio(nBaseDamage, SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[1], nSkillId, nSkillLevel), 100);
++        int nDamage = DATATBLS_ApplyRatio(nBaseDamage, SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[1], nSkillId, nSkillLevel), 100);
++        // Iblis Engine: D2R (0x1405645C0) caps the self-damage at the paladin's life less Param4 (D2R's skills.txt:
++        // "Self Damage Minimum Flat Value"), and never below 0. 1.14d's Param4 is empty, so only damage past the
++        // paladin's whole life is cut, which kills him either way.
++        const int nLifeLeft = STATLIST_UnitGetStatValue(pUnit, STAT_HITPOINTS, 0) - (pSkillsTxtRecord->dwParam[3] << 8);
++        if (nDamage > nLifeLeft)
++        {
++            nDamage = nLifeLeft;
++        }
++        if (nDamage < 0)
++        {
++            nDamage = 0;
++        }
+         damage.dwPhysDamage = nDamage;
+         damage.dwDmgTotal = nDamage;
+         SUNITDMG_ExecuteEvents(pGame, pUnit, pUnit, 0, &damage);
