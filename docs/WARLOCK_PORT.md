@@ -178,6 +178,11 @@ hit and cloud), so those slots now do nothing until a port fills them. Hotkeys c
 script (the d2s header's skill keys at 0x38 and right skill at 0x7C, then its checksum); selecting skills by
 scripted clicks on the skill menu was not reliable.
 
+Summoning his demons raised the monster one row before each (Summon Goatman a suicide minion, which ran off and
+died, leaving the pale bodies; Summon Tainted a goatman): 1.14d's monstats.txt names cr_lancer8 twice, so names
+past it reach the row before. Since engine/patches/0026 the rows a mod adds are reached at their own number, and
+the goatmen stand by him in D2R's demon red (monstats2's `Utrans` 5).
+
 ## Porting order
 
 Each Warlock skill with every new function it reaches: its own server and client functions and, through its

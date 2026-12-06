@@ -142,7 +142,10 @@ most often collide. Mods change them with **patch tables** rather than whole cop
     `ln91`/`dm91`, `ln21`/`dm21`, `ln43`-`ln92`, `dm43`-`dm92` over them) when a mod's skillcalc.txt adds those
     rows (engine/patches/0022).
   - **A key the table lacks adds a row** at the end, its other fields blank (monstats.txt's `hcIdx` left blank is
-    numbered by the engine, one past the row before; levels.txt's `Id` and lvlprest.txt's `Def` likewise). A `*remove` column set to `1` removes
+    numbered by the engine, one past the row before; levels.txt's `Id` and lvlprest.txt's `Def` likewise). Other
+    tables reach an added row by its name at its own row number: 1.14d's monstats.txt names cr_lancer8 twice, so
+    1.14d's names after it reach the row before (kept as stock), and without engine/patches/0026 so did every
+    monster a mod added (the Warlock's Summon Goatman raised a suicide minion). A `*remove` column set to `1` removes
     the row. Rows the game refers to by number (items, monsters, levels, skills) shift when one before them is
     removed, so removing is for tables that refer to rows by name.
   ```
