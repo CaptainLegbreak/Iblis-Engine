@@ -1,0 +1,96 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-05 20:39:46.616349048 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-05 20:49:55.186915958 -0800
+@@ -3063,6 +3063,9 @@
+ // skill and level recorded, replacing another hex of the same group. calc3, where it is above 0, goes in as the
+ // charges (Hex Purge's explosions, not ported yet). docs/WARLOCK_PORT.md.
+ int __fastcall SKILLS_RemoveStatesInGroup(D2UnitStrc* pUnit, int nStateId, int bIncludeState); // 0x0056C740
++int __fastcall SKILLS_AuraCallback_ApplyCopiedDamage(D2AuraCallbackStrc* pAuraCallback, D2UnitStrc* pUnit);
++D2UnitStrc* __fastcall SUNIT_GetOwner(D2GameStrc* pGame, D2UnitStrc* pUnit);
++int __stdcall FOG_GetLinkIndex(D2TxtLinkStrc* pLink, const char* szText, int bLogError); // 0x006BD3C0
+ void __fastcall SKILLS_ApplyDamageToTarget(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pUnit, D2DamageStrc* pDamage, int nUnused); // 0x0056B9C0
+ void __fastcall D2GAME_RollPhysicalDamage(D2UnitStrc* pUnit, D2DamageStrc* pDamage, int nSkillId, int nSkillLevel); // 0x0056E170
+ D2StatesTxt* __fastcall DATATBLS_GetStatesTxtRecord(int nStateId);
+@@ -3106,6 +3109,77 @@
+     if (nCharges > 0)
+         STATLIST_SetStatIfListIsValid(pStatList, STAT_UNSENTPARAM1, nCharges, 0);
+ 
++    // Hex Purge's debuff: the unit hexed explodes when it takes damage (event function Param1, 39), events that end
++    // with the state (group 1, keyed by it, as 1.14d's state removal unregisters). D2R also registers its
++    // hextrigger event, which 1.14d never fires.
++    static int nHexPurgeState = -2;
++    if (nHexPurgeState == -2)
++        nHexPurgeState = sgptDataTables->pStatesLinker ? FOG_GetLinkIndex(sgptDataTables->pStatesLinker, "hexpurgedebuff", 0) : -1;
++    if (nState == nHexPurgeState && pSkillsTxtRecord->dwParam[0] > 0)
++    {
++        SUNITEVENT_Unregister(pGame, pTarget, 1, nState);
++        SKILLS_RegisterUnitEvent(pGame, pTarget, 2, nSkillId, nSkillLevel, pSkillsTxtRecord->dwParam[0], 1, nState);   // damagedbymissile
++        SKILLS_RegisterUnitEvent(pGame, pTarget, 1, nSkillId, nSkillLevel, pSkillsTxtRecord->dwParam[0], 1, nState);   // damagedinmelee
++    }
++
++    return 1;
++}
++
++// Iblis Engine: D2R's event function 39 (Hex Purge's explosion; D2R build 93847 0x1405202B0, verified). When the unit
++// Hex Purge hexed takes damage, calc2 percent of the time it explodes: the skill's damage to every unit within the aura
++// range of it (the aura filter), the srvoverlay on it, and one of its charges (calc3) spent; the last ends the hex.
++static int __fastcall SKILLS_EventFunc39_HexPurge(D2GameStrc* pGame, int nEvent, D2UnitStrc* pTarget, D2UnitStrc* pSource, D2DamageStrc* pDamage, int nSkillId, int nSkillLevel)
++{
++    if (!pTarget || !pSource || SUNIT_IsDead(pTarget))
++        return 0;
++    if (pSource->dwUnitType != UNIT_PLAYER && pSource->dwUnitType != UNIT_MONSTER)
++    {
++        pSource = SUNIT_GetOwner(pGame, pSource);
++        if (!pSource || (pSource->dwUnitType != UNIT_PLAYER && pSource->dwUnitType != UNIT_MONSTER))
++            return 0;
++    }
++
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord)
++        return 0;
++
++    const int nChance = SKILLS_EvaluateSkillFormula(pSource, pSkillsTxtRecord->dwCalc[1], nSkillId, nSkillLevel);
++    if ((int)(SEED_RollRandomNumber_Inline(&pTarget->pSeed) % 100) > nChance)
++        return 0;
++
++    const int nX = CLIENTS_GetUnitX(pTarget);
++    const int nY = CLIENTS_GetUnitY(pTarget);
++    D2DamageStrc tDamage = {};
++    D2GAME_RollPhysicalDamage(pSource, &tDamage, nSkillId, nSkillLevel);
++    D2GAME_RollElementalDamage(pSource, &tDamage, nSkillId, nSkillLevel);
++    tDamage.wResultFlags |= pSkillsTxtRecord->wResultFlags | 1;
++    tDamage.dwHitFlags |= pSkillsTxtRecord->dwHitFlags | 1;
++
++    if (!DUNGEON_IsRoomInTown(UNITS_GetRoom(pTarget)))
++    {
++        const int nRange = SKILLS_EvaluateSkillFormula(pSource, pSkillsTxtRecord->dwAuraRangeCalc, nSkillId, nSkillLevel);
++        SKILLS_IterateAuraTargets(pGame, pSource, nX, nY, nRange, pSkillsTxtRecord->dwAuraFilter, SKILLS_AuraCallback_ApplyCopiedDamage, &tDamage, 0, __FILE__, __LINE__);
++        if (pSkillsTxtRecord->wSrvOverlay > 0 && pSkillsTxtRecord->wSrvOverlay < sgptDataTables->nOverlayTxtRecordCount)
++            UNITS_SetOverlay(pTarget, pSkillsTxtRecord->wSrvOverlay, 0);
++    }
++
++    if (SKILLS_EvaluateSkillFormula(pSource, pSkillsTxtRecord->dwCalc[2], nSkillId, nSkillLevel) > 0)
++    {
++        const int nState = pSkillsTxtRecord->wAuraTargetState;
++        if (D2StatListStrc* pStatList = STATLIST_GetStatListFromUnitAndState(pTarget, nState))
++        {
++            const int nCharges = STATLIST_GetStatValue(pStatList, STAT_UNSENTPARAM1, 0) - 1;
++            if (nCharges > 0)
++                STATLIST_SetStatIfListIsValid(pStatList, STAT_UNSENTPARAM1, nCharges, 0);
++            else
++            {
++                STATES_ToggleState(pTarget, nState, 0);
++                STATLIST_ExpireUnitStatList(pTarget, pStatList);
++                STATLIST_FreeStatList(pStatList);
++            }
++        }
++    }
++
+     return 1;
+ }
+ 
+@@ -3216,3 +3290,4 @@
+ void __fastcall SKILLS_RegisterEventFunction(int nEventFunc, D2UnitEventCallbackFunction pfnEvent);
+ static const int gbIblisSrvDo165 = (SKILLS_RegisterSrvDoFunction(165, &SKILLS_SrvDo165_EldritchBlast), 1);
+ static const int gbIblisEventFunc36 = (SKILLS_RegisterEventFunction(36, &SKILLS_EventFunc36_Hex), 1);
++static const int gbIblisEventFunc39 = (SKILLS_RegisterEventFunction(39, &SKILLS_EventFunc39_HexPurge), 1);

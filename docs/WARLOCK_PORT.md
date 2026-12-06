@@ -188,7 +188,7 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Skill | State | New functions it needs (their state in Iblis-Resurrected) |
 |---|---|---|
 | Death Mark | **ported** (0010) | server do 155 (verified) |
-| Eldritch Blast | **ported** (0018), server side | server do 165 (verified); client do 109 (verified, not ported: the nova) |
+| Eldritch Blast | **ported** (0018, 0023) | server do 165 (verified); client do 109 (verified) |
 | Ring of Fire | **ported** (0006) | server do 154 (verified); client do 99 (verified); ringoffire: missile damage 17 (verified) |
 | Blood Oath | waits on a function | server start 66 (not started) |
 | Engorge | waits on a function | server do 161 (verified); client do 102 (parked) |
@@ -214,7 +214,7 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Hex Bane | **ported** (0018) | event 36 (parked, ported from its source) |
 | Hex Siphon | **ported** (0018) | event 36 |
 | Psychic Ward | no new code | - |
-| Hex Purge | hex ported (0018); explosions not | event 36 |
+| Hex Purge | **ported** (0018, 0024) | events 36 and 39 |
 | Enhanced Entropy | no new code | - |
 | Apocalypse | no new code | - |
 
@@ -309,9 +309,18 @@ Two things the sources show that the port has to keep:
 - **Checked** with `-profile wcast -testlevel 2 -testdummy 2 -testskills 10 -testcast 385,0,384,0,0`: Hex Bane on the
   dummy for 150 frames on each hit, every periodic run hitting it (about 390 magic damage at level 10 with the Blade
   Warp and Hex Purge synergies) with the overlay, no faults.
-- **Not yet:** the client do 109 (D2R's nova, `eldritchblastnova`, drawn on the periodic run; 1.14d's client isn't told
-  of that run); Hex Purge's explosions (its event setup for `hexpurgedebuff`); and synergies written with Param9 and
-  above now work (engine/patches/0022): Hex Bane's debuff lasts 150 frames plus 5 per Eldritch Blast level.
+- **The nova** (engine/patches/0023): D2R's client runs a periodic skill's client do itself, every perdelay frames
+  while the unit has the skill's aura state; 1.14d's client has no such run. The engine adds it, for player units and
+  for client do functions D2R added only, and client do 109 does there what client do 25 does (1.14d's
+  `MISSILE_StartMissileEffect`, Nova's ring): `eldritchblastnova`, War Cry's shockwave art, so orange in 1.14d's art.
+- **Hex Purge's explosions** (engine/patches/0024): event 36 also gives a unit it puts `hexpurgedebuff` on Hex
+  Purge's Param1 (39) as the event function for its `damagedbymissile` and `damagedinmelee` events, ended with the
+  state (D2R also gives it `hextrigger`, which 1.14d never fires). Event 39 (D2R `0x1405202B0`, verified): calc2 percent
+  of the time the unit damaged explodes, the skill's damage to every unit within the aura range of it, the srvoverlay
+  (`hex_purge_explosion`) on it, and a charge (calc3) spent; the last ends the hex. Checked with `-testcast
+  389,0,0,0,0,0`: hexed on each hit, exploding at 83% (level 10, with its Param10 synergy), a charge spent each time.
+- **Synergies** written with Param9 and above work (engine/patches/0022): Hex Bane's debuff lasts 150 frames plus 5
+  per Eldritch Blast level.
 
 ## Skill descriptions (engine/patches/0020)
 

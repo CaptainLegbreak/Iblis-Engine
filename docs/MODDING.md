@@ -304,7 +304,7 @@ themselves are in the pillars.
 
 ### Monster AI and population
 
-A mod's monsters can think in its native code (engine/patches/0023-monster-ai.patch; framework step D7). A monai.txt
+A mod's monsters can think in its native code (engine/patches/0025-monster-ai.patch; framework step D7). A monai.txt
 row the mod adds (`patches/base/monai.patch.txt`, keyed by `AI`) names a `monster.ai` behaviour; monstats rows whose
 `AI` is that row call it, on the server, each time the monster is ready for its next action. It is given an
 `IblisMonster` (position, mode, life, its target in sight with the distance and whether it's in reach, whether it is
