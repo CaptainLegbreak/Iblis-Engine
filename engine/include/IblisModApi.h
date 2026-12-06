@@ -178,6 +178,14 @@ typedef struct IblisMissile
     int* pMemory;               /* eight ints kept with this missile on this side, 0 at its first frame */
     int bFirst;                 /* its first frame here */
 } IblisMissile;
+
+/* A unit a missile found (MissileFindUnits) */
+typedef struct IblisFoundUnit
+{
+    int nUnitType;              /* IBLIS_UNIT_PLAYER or IBLIS_UNIT_MONSTER */
+    unsigned int nUnitId;
+    int nX, nY;                 /* in sub-tiles */
+} IblisFoundUnit;
 typedef void (*IblisMissileMoveFn)(const IblisMissile* pMissile);
 
 typedef struct IblisEngine
@@ -236,6 +244,11 @@ typedef struct IblisEngine
      * behaviour on the server's side, where the Skill commands act for the missile's owner with the missile's skill
      * and level (on a client's side they do nothing and return 0) */
     int (*SkillUnitLife)(int nUnitType, unsigned int nUnitId, int* pnLife, int* pnMaxLife);
+
+    /* Up to nMax (at most 64) living players and monsters within nRadius sub-tiles of the missile on either axis, as
+     * its side knows them, nearest first: nMask 1 for players, 2 for monsters, 3 for both; bSkipOwner leaves its owner
+     * out. Returns how many it wrote to aUnits. */
+    int (*MissileFindUnits)(int nRadius, int nMask, int bSkipOwner, IblisFoundUnit* aUnits, int nMax);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);
