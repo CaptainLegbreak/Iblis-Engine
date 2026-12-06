@@ -108,6 +108,7 @@ struct ModPlace
     std::string sLevel;        // its levels.txt Name
     std::string sFrom;         // the levels.txt Name of the level its way in stands in
     bool bTown = false;        // "town": safe as a town is (no fighting), townsfolk
+    std::string sD1Map, sD1Floors, sD1Pillars;   // "d1": drawn by the Diablo I tile layer (docs/MODDING.md)
 };
 
 struct Mod
@@ -774,6 +775,17 @@ void ReadManifest(Mod& tMod)
             tPlace.sLevel = pLevel->sValue;
             tPlace.sFrom = pFrom ? pFrom->sValue : std::string();
             tPlace.bTown = pTown && pTown->bValue;
+            if (const Json* pD1 = tItem.Get("d1"))
+            {
+                const Json* pMap = pD1->eType == Json::Object ? pD1->Get("map") : nullptr;
+                const Json* pFloors = pD1->eType == Json::Object ? pD1->Get("floors") : nullptr;
+                const Json* pPillars = pD1->eType == Json::Object ? pD1->Get("pillars") : nullptr;
+                if (!pMap || pMap->eType != Json::String || !pFloors || pFloors->eType != Json::String || !pPillars || pPillars->eType != Json::String)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"d1\" that isn't { \"map\": its .d1lvl, \"floors\": ..., \"pillars\": ... }.");
+                tPlace.sD1Map = pMap->sValue;
+                tPlace.sD1Floors = pFloors->sValue;
+                tPlace.sD1Pillars = pPillars->sValue;
+            }
             tMod.aPlaces.push_back(tPlace);
         }
     }
@@ -2115,6 +2127,56 @@ extern "C" int IBLIS_ModTxtTables()
 
 // The table's text with every mod's patches applied, in a new buffer (free it with IBLIS_ModFree), or null when no
 // mod patches it (or there is no profile).
+// The Diablo I tile layer (framework step D4): a place's square grid, read from its .d1lvl once.
+struct IblisD1Level
+{
+    int nWidth, nHeight;            // squares (one square is 2 x 2 sub-tiles)
+    const unsigned short* pPillars; // per square, rows top first: the pillar (a frame of the cel files), 0xFFFF none
+    const unsigned char* pSol;      // per square: Diablo I's SOL bits (1 blocks walking, 2 sight, 4 missiles)
+    const char* szFloors;           // the floor pieces' cel file, without its extension
+    const char* szPillars;          // the pillars' upper parts
+};
+
+extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId)
+{
+    static std::mutex tLock;
+    static std::map<int, IblisD1Level*> aLevels;
+    if (nLevelId <= 136 || !State().bActive)
+        return nullptr;
+    std::lock_guard<std::mutex> tGuard(tLock);
+    const auto it = aLevels.find(nLevelId);
+    if (it != aLevels.end())
+        return it->second;
+    IblisD1Level* pLevel = nullptr;
+    for (const auto& pMod : State().aMods)
+    {
+        for (const ModPlace& tPlace : pMod->aPlaces)
+        {
+            if (tPlace.sD1Map.empty() || LevelIdByName(tPlace.sLevel) != nLevelId)
+                continue;
+            const std::string& sData = *new std::string(ReadModFile(*pMod, tPlace.sD1Map));   // kept for the game
+            unsigned int aHead[3] = {};
+            if (sData.size() >= 16)
+                std::memcpy(aHead, sData.data() + 4, 12);
+            const size_t nSquares = static_cast<size_t>(aHead[1]) * aHead[2];
+            if (sData.size() < 16 || sData.compare(0, 4, "D1LV") != 0 || aHead[0] != 1 || sData.size() < 16 + 3 * nSquares)
+                Fail("The mod \"" + pMod->sId + "\": " + tPlace.sD1Map + " is not a Diablo I level grid (D1LV, version 1).");
+            pLevel = new IblisD1Level;
+            pLevel->nWidth = static_cast<int>(aHead[1]);
+            pLevel->nHeight = static_cast<int>(aHead[2]);
+            pLevel->pPillars = reinterpret_cast<const unsigned short*>(sData.data() + 16);
+            pLevel->pSol = reinterpret_cast<const unsigned char*>(sData.data() + 16 + 2 * nSquares);
+            pLevel->szFloors = _strdup(tPlace.sD1Floors.c_str());
+            pLevel->szPillars = _strdup(tPlace.sD1Pillars.c_str());
+            break;
+        }
+        if (pLevel)
+            break;
+    }
+    aLevels[nLevelId] = pLevel;
+    return pLevel;
+}
+
 // A line for ModLog.txt (-modlog), from the game's side of a mod feature.
 extern "C" void IBLIS_ModLogLine(const char* szLine)
 {

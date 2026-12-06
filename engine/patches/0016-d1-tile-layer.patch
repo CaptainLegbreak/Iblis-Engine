@@ -1,0 +1,266 @@
+diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
+--- a/Source/D2Client/GAME/Wall2.cpp	2026-12-05 16:14:09.754467839 -0800
++++ b/Source/D2Client/GAME/Wall2.cpp	2026-12-05 15:58:28.461026970 -0800
+@@ -17,6 +17,15 @@
+ #include "D2CommonApi3.h"
+ #include "D2CommonApi2.h"
+ #include "D2GfxApi.h"
++#include "IblisD1Level.h"
++#include "D2CelContext.h"
++// Iblis Engine: the Diablo I tile layer's state (below WALL2_VisitRoom)
++extern int gnIblisPillarNodes;
++extern const IblisD1Level* gpIblisD1Level;
++struct D2ViewGridStrc;
++static void WALL2_SortD1Cells(D2ViewGridStrc* context);
++struct D2ViewNodeStrc;
++extern D2ViewNodeStrc gaIblisPillarNodes[16384];
+ 
+ void __stdcall DUNGEON_GetRoomClientRect(D2ActiveRoomStrc* pRoom, Rectangle* pRect); // 0x00619C40
+ 
+@@ -163,6 +172,8 @@
+     s_tWallRect = tArg.tRect;
+     pCtx->tGrid.nNodeCount = 0;
+     pCtx->tGrid.dwFlags = 0;
++    gnIblisPillarNodes = 0;
++    gpIblisD1Level = 0;
+     D2_ASSERT(pCtx->tGrid.pCells, 0x33C);
+     memset(pCtx->tGrid.pCells, 0, pCtx->tGrid.nCellCount * sizeof(D2ViewCellStrc));
+     D2WallPointStrc tOrigin;
+@@ -209,6 +220,49 @@
+         s_apIblisViewRooms[s_nIblisViewRooms++] = apRooms[i];
+         WALL2_VisitRoom(apRooms[i], &tArg);
+     }
++    if (gnIblisPillarNodes)
++        WALL2_SortD1Cells(&pCtx->tGrid);
++}
++
++// Iblis Engine: the Diablo I tile layer's drawing, for the view's draw pass (Unknown_004DF4B0.cpp): the floors of the
++// squares in view, then (called per node) a pillar's upper part, each lit as a unit standing on the square is.
++static D2CelFileStrc* WALL2_D1Cels(int bFloors)
++{
++    static const IblisD1Level* s_pLevel;
++    static D2CelFileStrc* s_apCels[2];
++    if (s_pLevel != gpIblisD1Level)
++    {
++        s_pLevel = gpIblisD1Level;
++        s_apCels[0] = ARCHIVE_LoadClientCellFile(s_pLevel->szPillars, 0);
++        s_apCels[1] = ARCHIVE_LoadClientCellFile(s_pLevel->szFloors, 0);
++    }
++    return s_apCels[bFloors ? 1 : 0];
++}
++
++void WALL2_DrawD1Node(D2ViewStrc* pView, D2ViewNodeStrc* pNode, int bFloor)
++{
++    if (!gpIblisD1Level || D2GFX_CheckPerspective())
++        return;
++    D2CelFileStrc* pCels = WALL2_D1Cels(bFloor);
++    if (!pCels)
++        return;
++    unsigned char nValue0, nValue1, nValue2, nValue3;
++    SCMD_ReadGridCell(pNode->nX, pNode->nY, &nValue0, &nValue1, &nValue2, &nValue3);
++    // the square's bottom corner: one sub-tile below its centre on both axes
++    const int nX = pNode->nX / 8 + 1, nY = pNode->nY / 8 + 1;
++    D2GfxDataStrc tContext;
++    memset(&tContext, 0, sizeof(tContext));
++    tContext.pCelFile = pCels;
++    tContext.nFrame = (int)(D2_UINTPTR)pNode->pObject;
++    tContext.nDirection = 0;
++    TEXTURE_CelDraw(&tContext, pView->tViewRect.left - pView->nPosX + 16 * (nX - nY), pView->tViewRect.top - pView->nPosY + 8 * (nX + nY),
++        (nValue3 << 24) | (nValue2 << 16) | (nValue1 << 8) | nValue0, 5, 0);
++}
++
++void WALL2_DrawD1Floors(D2ViewStrc* pView)
++{
++    for (int i = 0; i < gnIblisPillarNodes; ++i)
++        WALL2_DrawD1Node(pView, &gaIblisPillarNodes[i], 1);
+ }
+ 
+ // 0x004DCF10
+@@ -548,6 +602,82 @@
+ }
+ 
+ // 0x004DD7C0
++// Iblis Engine: the Diablo I tile layer (IblisD1Level.h). Each square of a Diablo I level in the view gets a node in
++// its cell's unit list (type 4, its pillar in pObject, its centre in eighths of a sub-tile as a unit's): the floor
++// pass draws the squares' floors first, then each cell draws its pillars in depth order with its units.
++D2ViewNodeStrc gaIblisPillarNodes[16384];
++int gnIblisPillarNodes;
++const IblisD1Level* gpIblisD1Level;
++int gnIblisD1OriginX, gnIblisD1OriginY;   // the level's corner, in sub-tiles
++
++static void WALL2_AddD1Squares(D2ActiveRoomStrc* room, D2WallRoomArgStrc* pArg, D2ViewGridStrc* context)
++{
++    const IblisD1Level* pD1 = IBLIS_ModD1Level(DUNGEON_GetLevelIdFromRoom(room));
++    if (!pD1 || !room->pDrlgRoom || !room->pDrlgRoom->ptDrlgLevel)
++        return;
++    gpIblisD1Level = pD1;
++    const int nOriginX = gnIblisD1OriginX = 5 * room->pDrlgRoom->ptDrlgLevel->nPosX;
++    const int nOriginY = gnIblisD1OriginY = 5 * room->pDrlgRoom->ptDrlgLevel->nPosY;
++    D2DrlgCoordsStrc tCoords;
++    DUNGEON_GetRoomCoordinates(room, &tCoords);
++    // the squares whose top sub-tile lies in the room
++    const int nX0 = (tCoords.nSubtileX - nOriginX + 1) >> 1, nX1 = (tCoords.nSubtileX + tCoords.nSubtileWidth - nOriginX + 1) >> 1;
++    const int nY0 = (tCoords.nSubtileY - nOriginY + 1) >> 1, nY1 = (tCoords.nSubtileY + tCoords.nSubtileHeight - nOriginY + 1) >> 1;
++    for (int nSquareY = nY0 > 0 ? nY0 : 0; nSquareY < nY1 && nSquareY < pD1->nHeight; ++nSquareY)
++    {
++        for (int nSquareX = nX0 > 0 ? nX0 : 0; nSquareX < nX1 && nSquareX < pD1->nWidth; ++nSquareX)
++        {
++            const unsigned short nPillar = pD1->pPillars[nSquareX + pD1->nWidth * nSquareY];
++            if (nPillar == 0xFFFF)
++                continue;
++            const int nCentreX = nOriginX + 2 * nSquareX + 1, nCentreY = nOriginY + 2 * nSquareY + 1;
++            const int nClientX = 16 * (nCentreX - nCentreY), nClientY = 8 * (nCentreX + nCentreY);
++            // a pillar reaches 64 pixels across and up to 256 above its square
++            if (nClientX - 32 > pArg->tRect.right || nClientX + 32 < pArg->tRect.left) continue;
++            if (nClientY - 16 > pArg->tRect.bottom || nClientY + 16 + 256 < pArg->tRect.top) continue;
++            int x, y;
++            DUNGEON_ClientTileDrawPositionToGameCoords(nClientX, nClientY, &x, &y);
++            if (!sub_004DCF70_Inside_inl(context, y, x)) continue;
++            if (gnIblisPillarNodes >= 16384) return;
++            D2ViewNodeStrc* node = &gaIblisPillarNodes[gnIblisPillarNodes++];
++            node->nType = 4;
++            node->pObject = (void*)(D2_UINTPTR)nPillar;
++            node->nX = 8 * nCentreX;
++            node->nY = 8 * nCentreY;
++            D2ViewCellStrc* cell = &context->pCells[(x - context->nOriginX) + context->nSize * (y - context->nOriginY)];
++            node->pNext = cell->pUnitList;
++            cell->pUnitList = node;
++        }
++    }
++}
++
++// Depth: a unit stands at its sub-tile; a pillar sorts one sub-tile nearer than its square's centre, after the units
++// behind its square and before the units on it.
++static __forceinline int WALL2_D1Depth(D2ViewNodeStrc* node)
++{
++    return node->nX + node->nY - (node->nType == 4 ? 8 : 0);
++}
++
++static void WALL2_SortD1Cells(D2ViewGridStrc* context)
++{
++    D2ViewCellStrc* cell = context->pCells;
++    for (int n = context->nSize * context->nSize; n--; ++cell)
++    {
++        D2ViewNodeStrc* sorted = 0;
++        for (D2ViewNodeStrc* node = cell->pUnitList; node;)
++        {
++            D2ViewNodeStrc* next = node->pNext;
++            D2ViewNodeStrc** pp = &sorted;
++            while (*pp && WALL2_D1Depth(*pp) <= WALL2_D1Depth(node))
++                pp = &(*pp)->pNext;
++            node->pNext = *pp;
++            *pp = node;
++            node = next;
++        }
++        cell->pUnitList = sorted;
++    }
++}
++
+ inline int __stdcall WALL2_VisitRoom(D2ActiveRoomStrc* room,D2WallRoomArgStrc* pArg)
+ {
+     D2ViewGridStrc* context=&pArg->pCtx->tGrid;
+@@ -608,6 +738,7 @@
+         WALL2_AddFloor(cell,room,context,tile);
+     }
+     if(pArg->nValue) return 1;
++    WALL2_AddD1Squares(room,pArg,context);
+     for(D2UnitStrc* unit=DUNGEON_GetFirstUnitInRoom(room);unit;unit=unit->ptRoomNext)
+     {
+         int x=UNITS_GetClientCoordX(unit);
+diff -ruN a/Source/D2Client/Unknown_004DF4B0.cpp b/Source/D2Client/Unknown_004DF4B0.cpp
+--- a/Source/D2Client/Unknown_004DF4B0.cpp	2026-12-05 16:14:09.617111256 -0800
++++ b/Source/D2Client/Unknown_004DF4B0.cpp	2026-12-05 15:57:41.907065410 -0800
+@@ -180,9 +180,12 @@
+ }
+ 
+ // 0x004DF1C0
++void WALL2_DrawD1Node(D2ViewStrc* pView, D2ViewNodeStrc* pNode, int bFloor);   // Iblis Engine (Wall2.cpp)
++void WALL2_DrawD1Floors(D2ViewStrc* pView);
+ void __fastcall WALL2_UpdateFadingTileLights(D2ViewStrc* pCtx)
+ {
+     int nCount = pCtx->tGrid.nSize * pCtx->tGrid.nSize;
++    WALL2_DrawD1Floors(pCtx);
+     D2ViewCellStrc* pEntry = pCtx->tGrid.pCells;
+     while (nCount--)
+     {
+@@ -280,6 +283,11 @@
+ 
+         for (D2ViewNodeStrc* pUnitNode = pEntry->pUnitList; pUnitNode; pUnitNode = pUnitNode->pNext)
+         {
++            if (pUnitNode->nType == 4)
++            {
++                WALL2_DrawD1Node(pCtx, pUnitNode, 0);
++                continue;
++            }
+             unsigned char nValue0;
+             unsigned char nValue1;
+             unsigned char nValue2;
+diff -ruN a/Source/D2Common/COLLISN/Collisn.cpp b/Source/D2Common/COLLISN/Collisn.cpp
+--- a/Source/D2Common/COLLISN/Collisn.cpp	2026-12-05 16:14:09.426135940 -0800
++++ b/Source/D2Common/COLLISN/Collisn.cpp	2026-12-05 16:14:09.351214074 -0800
+@@ -1,3 +1,4 @@
++#include "IblisD1Level.h"
+ #include "D2Common.h"
+ #include "D2CommonInternal.h"
+ #include "D2Structs.h"
+@@ -334,6 +335,34 @@
+ extern "C" unsigned __cdecl COLLISION_ReturnZero() { return 0; }
+ 
+ // 0x0064C900
++// Iblis Engine: a room of a Diablo I level takes its collision from its squares' SOL (IblisD1Level.h): walking, sight
++// and missiles, Diablo II's sub-tile bits 1, 2 and 4, in place of its plain floor tiles' own.
++static void COLLISION_ApplyD1Squares(D2ActiveRoomStrc* pRoom, D2RoomCollisionGridStrc* pCollisionGrid)
++{
++    const IblisD1Level* pD1 = IBLIS_ModD1Level(DUNGEON_GetLevelIdFromRoom(pRoom));
++    if (!pD1 || !pRoom->pDrlgRoom || !pRoom->pDrlgRoom->ptDrlgLevel)
++        return;
++    const int nOriginX = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosX;
++    const int nOriginY = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosY;
++    const D2DrlgCoordsStrc& tCoords = pCollisionGrid->pRoomCoords;
++    for (int y = 0; y < tCoords.nSubtileHeight; ++y)
++    {
++        const int nSquareY = (tCoords.nSubtileY + y - nOriginY) >> 1;
++        for (int x = 0; x < tCoords.nSubtileWidth; ++x)
++        {
++            const int nSquareX = (tCoords.nSubtileX + x - nOriginX) >> 1;
++            unsigned short nMask = 1;   // outside the grid: walls
++            if (nSquareX >= 0 && nSquareY >= 0 && nSquareX < pD1->nWidth && nSquareY < pD1->nHeight)
++            {
++                const int nSquare = nSquareX + pD1->nWidth * nSquareY;
++                const unsigned char nSol = pD1->pSol[nSquare];
++                nMask = pD1->pPillars[nSquare] == 0xFFFF ? 1 : (nSol & 7);
++            }
++            pCollisionGrid->pCollisionMask[x + tCoords.nSubtileWidth * y] = nMask;   // the plain floor under it has none
++        }
++    }
++}
++
+ void __fastcall COLLISION_AllocRoomCollisionGrid(D2PoolSystemStrc* pMemPool, D2ActiveRoomStrc* pRoom)
+ {
+     D2DrlgCoordsStrc pDrlgCoords;
+@@ -361,6 +390,7 @@
+         pTileData = DUNGEON_GetRoofTilesFromRoom(ppRoomList[i], &nTiles);
+         COLLISION_ApplyAdjacentRoomTileCollision(pCollisionGrid, pAdjacentCollisionGrid, pTileData, nTiles, 0);
+     }
++    COLLISION_ApplyD1Squares(pRoom, pCollisionGrid);
+ }
+ 
+ // 0x0064CA10
+diff -ruN a/Source/Include/IblisD1Level.h b/Source/Include/IblisD1Level.h
+--- a/Source/Include/IblisD1Level.h	1969-12-31 16:00:00.000000000 -0800
++++ b/Source/Include/IblisD1Level.h	2026-12-05 15:57:06.779880559 -0800
+@@ -0,0 +1,14 @@
++#pragma once
++// Iblis Engine: the Diablo I tile layer (Darkening framework D4, docs/MODDING.md "Diablo I tile layer"). A place a mod
++// adds can be a grid of Diablo I squares (one square is 2 x 2 sub-tiles from the level's corner): the engine sets each
++// sub-tile's collision from the square's SOL and draws the square's pillar, its floor under everything and the rest in
++// depth order with the units.
++struct IblisD1Level
++{
++    int nWidth, nHeight;            // squares
++    const unsigned short* pPillars; // per square, rows top first: the pillar (a frame of the cel files), 0xFFFF none
++    const unsigned char* pSol;      // per square: Diablo I's SOL bits (1 blocks walking, 2 sight, 4 missiles)
++    const char* szFloors;           // the floor pieces' cel file, without its extension
++    const char* szPillars;          // the pillars' upper parts
++};
++extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId);
