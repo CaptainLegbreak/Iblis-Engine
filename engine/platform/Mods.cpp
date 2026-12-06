@@ -2101,6 +2101,9 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
     if (sTable != "skills")
         return false;
     const std::string sName = Lower(sColumn);
+    for (int nCalc = 5; nCalc <= 10; ++nCalc)
+        if (sName == "calc" + std::to_string(nCalc))
+            return true;   // D2R's calc5-calc10, formulas (IBLIS_ModSkillExtraCalc)
     if (sName.size() < 6 || sName.compare(0, 5, "param") != 0)
         return false;
     const int nParam = std::atoi(sName.c_str() + 5);
@@ -2121,6 +2124,23 @@ extern "C" const char* IBLIS_ModMissileRadius(int nRow)
     if (nRow < 0 || static_cast<size_t>(nRow) >= aRadius.size() || aRadius[static_cast<size_t>(nRow)].empty())
         return nullptr;
     return aRadius[static_cast<size_t>(nRow)].c_str();
+}
+
+// skills.txt's calc5-calc10 by skill row, from the merged table: D2R's formulas, compiled as skill formulas by the
+// game's table loader (D2Common/DATATBLS/DataTbls.cpp, IBLIS_SkillExtraCalc; engine/patches/0045).
+static std::vector<std::array<std::string, 6>>& SkillExtraCalcs()
+{
+    static std::vector<std::array<std::string, 6>> aCalcs;
+    return aCalcs;
+}
+
+extern "C" const char* IBLIS_ModSkillExtraCalc(int nRow, int nCalc)
+{
+    const auto& aCalcs = SkillExtraCalcs();
+    if (nRow < 0 || static_cast<size_t>(nRow) >= aCalcs.size() || nCalc < 5 || nCalc > 10)
+        return nullptr;
+    const std::string& sCalc = aCalcs[static_cast<size_t>(nRow)][static_cast<size_t>(nCalc - 5)];
+    return sCalc.empty() ? nullptr : sCalc.c_str();
 }
 
 // skills.txt's Param9-Param20 by skill row, from the merged table (IBLIS_ModMergeTable).
@@ -3298,8 +3318,23 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
         {
             auto& aParams = SkillExtraParams();
             aParams.assign(aRows.size(), std::array<int, 12>{});
+            auto& aCalcs = SkillExtraCalcs();
+            aCalcs.assign(aRows.size(), std::array<std::string, 6>{});
             for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
             {
+                if (Lower(aHeader[nColumn]).compare(0, 4, "calc") == 0)
+                {
+                    const int nCalc = std::atoi(aHeader[nColumn].c_str() + 4);
+                    for (size_t nRow = 0; nRow < aRows.size(); ++nRow)
+                        if (nColumn < aRows[nRow].size() && nCalc >= 5 && nCalc <= 10)
+                        {
+                            std::string sValue = aRows[nRow][nColumn];
+                            if (sValue.size() >= 2 && sValue.front() == '"' && sValue.back() == '"')
+                                sValue = sValue.substr(1, sValue.size() - 2);
+                            aCalcs[nRow][static_cast<size_t>(nCalc - 5)] = sValue;
+                        }
+                    continue;
+                }
                 const int nParam = std::atoi(aHeader[nColumn].c_str() + 5);
                 for (size_t nRow = 0; nRow < aRows.size(); ++nRow)
                     if (nColumn < aRows[nRow].size())

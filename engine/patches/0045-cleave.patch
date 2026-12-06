@@ -1,0 +1,554 @@
+diff -ruN a/Source/D2Common/DATATBLS/DataTbls.cpp b/Source/D2Common/DATATBLS/DataTbls.cpp
+--- a/Source/D2Common/DATATBLS/DataTbls.cpp	2026-12-06 06:34:38.742278409 -0800
++++ b/Source/D2Common/DATATBLS/DataTbls.cpp	2026-12-06 06:21:38.957934887 -0800
+@@ -681,6 +681,50 @@
+     *(int*)((char*)pRecord + nOffset) = DATATBLS_AppendMemoryBuffer(&sgtDataTables.pSkillsCode, &sgtDataTables.nSkillsCodeSize, &sgtDataTables.nSkillsCodeSizeEx, pBuffer, nBufferSize);
+ }
+ 
++// Iblis Engine: D2R's skills.txt calc5-calc10 (Cleave's arc and range), formulas the mod loader keeps beside the
++// table (engine/platform/Mods.cpp, IBLIS_ModSkillExtraCalc), compiled with the row's calc1; -1 where a row has none
++// (every stock row). docs/WARLOCK_PORT.md, "Cleave".
++#include <stdlib.h>
++extern "C" const char* IBLIS_ModSkillExtraCalc(int nRow, int nCalc);
++static int* gpIblisSkillExtraCalc;
++static int gnIblisSkillExtraCalc;
++
++extern "C" int IBLIS_SkillExtraCalc(int nSkillId, int nCalc)
++{
++    if (nSkillId < 0 || nSkillId >= gnIblisSkillExtraCalc || nCalc < 5 || nCalc > 10)
++        return -1;
++    return gpIblisSkillExtraCalc[nSkillId * 6 + nCalc - 5];
++}
++
++static void __fastcall IBLIS_SkillExtraCalcLinker(char* pSrc, void* pRecord, int nOffset, int nPosition, int nTxtRow, int nTxtColumn)
++{
++    if (!pRecord || nTxtRow < 0 || nTxtRow >= 0x10000)
++        return;
++    if (nTxtRow >= gnIblisSkillExtraCalc)
++    {
++        const int nNew = nTxtRow + 256;
++        int* pNew = (int*)realloc(gpIblisSkillExtraCalc, nNew * 6 * sizeof(int));
++        if (!pNew)
++            return;
++        for (int i = gnIblisSkillExtraCalc * 6; i < nNew * 6; ++i)
++            pNew[i] = -1;
++        gpIblisSkillExtraCalc = pNew;
++        gnIblisSkillExtraCalc = nNew;
++    }
++    for (int nCalc = 5; nCalc <= 10; ++nCalc)
++    {
++        int& nSlot = gpIblisSkillExtraCalc[nTxtRow * 6 + nCalc - 5];
++        nSlot = -1;
++        const char* szCalc = IBLIS_ModSkillExtraCalc(nTxtRow, nCalc);
++        if (!szCalc)
++            continue;
++        char pBuffer[1024];
++        const int nBufferSize = DATATBLS_CompileExpression(szCalc, pBuffer, sizeof(pBuffer), DATATBLS_MapSkillsTxtKeywordToNumber, DATATBLS_GetSkillsCalcParamCount, DATATBLS_SkillsCalcParamCallback);
++        if (nBufferSize > 0)
++            nSlot = DATATBLS_AppendMemoryBuffer(&sgtDataTables.pSkillsCode, &sgtDataTables.nSkillsCodeSize, &sgtDataTables.nSkillsCodeSizeEx, pBuffer, nBufferSize);
++    }
++}
++
+ // 0x00611C70
+ void __fastcall DATATBLS_SkillDescCalcLinker(char* pSrc, void* pRecord, int nOffset, int nPosition, int nTxtRow, int nTxtColumn)
+ {
+@@ -1802,6 +1846,7 @@
+         { "Param7", 2, 0, 352, 0 },
+         { "Param8", 2, 0, 356, 0 },
+         { "calc1", 25, 0, 312, (void*)DATATBLS_SkillCalcLinker },
++        { "calc1", 25, 0, 312, (void*)IBLIS_SkillExtraCalcLinker },   // Iblis Engine: calc5-calc10 beside it
+         { "calc2", 25, 0, 316, (void*)DATATBLS_SkillCalcLinker },
+         { "calc3", 25, 0, 320, (void*)DATATBLS_SkillCalcLinker },
+         { "calc4", 25, 0, 324, (void*)DATATBLS_SkillCalcLinker },
+diff -ruN a/Source/D2Common/DATATBLS/Sequence.cpp b/Source/D2Common/DATATBLS/Sequence.cpp
+--- a/Source/D2Common/DATATBLS/Sequence.cpp	2026-12-04 22:30:55.143013530 -0800
++++ b/Source/D2Common/DATATBLS/Sequence.cpp	2026-12-06 06:20:16.984563103 -0800
+@@ -1062,13 +1062,349 @@
+     }
+ };
+ 
+-D2PlayerWeaponSequencesStrc* gPlayerWeaponsSequenceTable[24] = { // 0x007483B8
++// Iblis Engine: D2R's player sequences 24 to 26 (the Warlock's: Cleave is 24), read from D2R build 93847's table
++// (0x142386650 + 8 * n, its records 24 bytes apart: the frames, their count twice). docs/WARLOCK_PORT.md.
++D2AnimSeqTxt gaPlayerSequenceIblis24_0[19] = {
++    { 0, 10, 0, 0, 0 },
++    { 0, 10, 1, 0, 0 },
++    { 0, 10, 2, 0, 0 },
++    { 0, 10, 3, 0, 0 },
++    { 0, 10, 4, 0, 0 },
++    { 0, 10, 5, 0, 0 },
++    { 0, 10, 6, 0, 0 },
++    { 0, 10, 7, 0, 0 },
++    { 0, 10, 8, 0, 0 },
++    { 0, 10, 9, 0, 0 },
++    { 0, 10, 9, 0, 0 },
++    { 0, 10, 9, 0, 0 },
++    { 0, 10, 10, 0, 1 },
++    { 0, 10, 11, 0, 0 },
++    { 0, 10, 12, 0, 0 },
++    { 0, 10, 13, 0, 0 },
++    { 0, 10, 14, 0, 0 },
++    { 0, 10, 15, 0, 0 },
++    { 0, 10, 16, 0, 0 },
++};
++D2AnimSeqTxt gaPlayerSequenceIblis24_1[16] = {
++    { 0, 10, 0, 0, 0 },
++    { 0, 10, 1, 0, 0 },
++    { 0, 10, 2, 0, 0 },
++    { 0, 10, 3, 0, 0 },
++    { 0, 10, 4, 0, 0 },
++    { 0, 10, 5, 0, 0 },
++    { 0, 10, 6, 0, 0 },
++    { 0, 10, 7, 0, 0 },
++    { 0, 10, 8, 0, 0 },
++    { 0, 10, 9, 0, 1 },
++    { 0, 10, 10, 0, 0 },
++    { 0, 10, 11, 0, 0 },
++    { 0, 10, 12, 0, 0 },
++    { 0, 10, 13, 0, 0 },
++    { 0, 10, 14, 0, 0 },
++    { 0, 10, 15, 0, 0 },
++};
++D2AnimSeqTxt gaPlayerSequenceIblis24_2[20] = {
++    { 0, 10, 0, 0, 0 },
++    { 0, 10, 1, 0, 0 },
++    { 0, 10, 2, 0, 0 },
++    { 0, 10, 3, 0, 0 },
++    { 0, 10, 4, 0, 0 },
++    { 0, 10, 5, 0, 0 },
++    { 0, 10, 6, 0, 0 },
++    { 0, 10, 7, 0, 0 },
++    { 0, 10, 8, 0, 0 },
++    { 0, 10, 9, 0, 0 },
++    { 0, 10, 10, 0, 1 },
++    { 0, 10, 11, 0, 0 },
++    { 0, 10, 12, 0, 0 },
++    { 0, 10, 13, 0, 0 },
++    { 0, 10, 14, 0, 0 },
++    { 0, 10, 15, 0, 0 },
++    { 0, 10, 16, 0, 0 },
++    { 0, 10, 17, 0, 0 },
++    { 0, 10, 18, 0, 0 },
++    { 0, 10, 19, 0, 0 },
++};
++D2AnimSeqTxt gaPlayerSequenceIblis24_3[16] = {
++    { 0, 10, 0, 0, 0 },
++    { 0, 10, 1, 0, 0 },
++    { 0, 10, 2, 0, 0 },
++    { 0, 10, 3, 0, 0 },
++    { 0, 10, 4, 0, 0 },
++    { 0, 10, 5, 0, 0 },
++    { 0, 10, 6, 0, 0 },
++    { 0, 10, 7, 0, 0 },
++    { 0, 10, 8, 0, 0 },
++    { 0, 10, 9, 0, 1 },
++    { 0, 10, 10, 0, 0 },
++    { 0, 10, 11, 0, 0 },
++    { 0, 10, 12, 0, 0 },
++    { 0, 10, 13, 0, 0 },
++    { 0, 10, 14, 0, 0 },
++    { 0, 10, 15, 0, 0 },
++};
++D2AnimSeqTxt gaPlayerSequenceIblis24_4[18] = {
++    { 0, 10, 0, 0, 0 },
++    { 0, 10, 1, 0, 0 },
++    { 0, 10, 2, 0, 0 },
++    { 0, 10, 3, 0, 0 },
++    { 0, 10, 4, 0, 0 },
++    { 0, 10, 5, 0, 0 },
++    { 0, 10, 6, 0, 0 },
++    { 0, 10, 7, 0, 0 },
++    { 0, 10, 8, 0, 0 },
++    { 0, 10, 9, 0, 0 },
++    { 0, 10, 10, 0, 1 },
++    { 0, 10, 11, 0, 0 },
++    { 0, 10, 12, 0, 0 },
++    { 0, 10, 13, 0, 0 },
++    { 0, 10, 14, 0, 0 },
++    { 0, 10, 15, 0, 0 },
++    { 0, 10, 16, 0, 0 },
++    { 0, 10, 17, 0, 0 },
++};
++D2AnimSeqTxt gaPlayerSequenceIblis24_5[22] = {
++    { 0, 10, 0, 0, 0 },
++    { 0, 10, 1, 0, 0 },
++    { 0, 10, 2, 0, 0 },
++    { 0, 10, 3, 0, 0 },
++    { 0, 10, 4, 0, 0 },
++    { 0, 10, 5, 0, 0 },
++    { 0, 10, 6, 0, 0 },
++    { 0, 10, 7, 0, 0 },
++    { 0, 10, 8, 0, 0 },
++    { 0, 10, 9, 0, 0 },
++    { 0, 10, 10, 0, 1 },
++    { 0, 10, 11, 0, 0 },
++    { 0, 10, 12, 0, 0 },
++    { 0, 10, 13, 0, 0 },
++    { 0, 10, 14, 0, 0 },
++    { 0, 10, 15, 0, 0 },
++    { 0, 10, 16, 0, 0 },
++    { 0, 10, 17, 0, 0 },
++    { 0, 10, 18, 0, 0 },
++    { 0, 10, 19, 0, 0 },
++    { 0, 10, 20, 0, 0 },
++    { 0, 10, 21, 0, 0 },
++};
++D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceIblis24 = {
++    {
++        { gaPlayerSequenceIblis24_0, 19, 19 },
++        { gaPlayerSequenceIblis24_1, 16, 16 },
++        { gaPlayerSequenceIblis24_2, 20, 20 },
++        { gaPlayerSequenceIblis24_3, 16, 16 },
++        { gaPlayerSequenceIblis24_4, 18, 18 },
++        { gaPlayerSequenceIblis24_0, 19, 19 },
++        { gaPlayerSequenceIblis24_0, 19, 19 },
++        { gaPlayerSequenceIblis24_5, 22, 22 },
++        { gaPlayerSequenceIblis24_0, 19, 19 },
++        { gaPlayerSequenceIblis24_0, 19, 19 },
++        { gaPlayerSequenceIblis24_0, 19, 19 },
++        { gaPlayerSequenceIblis24_0, 19, 19 },
++        { gaPlayerSequenceIblis24_0, 19, 19 },
++        { gaPlayerSequenceIblis24_0, 19, 19 },
++    }
++};
++D2AnimSeqTxt gaPlayerSequenceIblis25_0[17] = {
++    { 0, 10, 0, 0, 0 },
++    { 0, 10, 1, 0, 0 },
++    { 0, 10, 2, 0, 0 },
++    { 0, 10, 3, 0, 0 },
++    { 0, 10, 4, 0, 0 },
++    { 0, 10, 5, 0, 0 },
++    { 0, 10, 6, 0, 0 },
++    { 0, 10, 7, 0, 0 },
++    { 0, 10, 8, 0, 0 },
++    { 0, 10, 9, 0, 0 },
++    { 0, 10, 9, 0, 0 },
++    { 0, 10, 9, 0, 0 },
++    { 0, 10, 10, 0, 1 },
++    { 0, 10, 11, 0, 0 },
++    { 0, 10, 12, 0, 0 },
++    { 0, 10, 13, 0, 0 },
++    { 0, 10, 14, 0, 0 },
++};
++D2AnimSeqTxt gaPlayerSequenceIblis25_1[16] = {
++    { 0, 10, 0, 0, 0 },
++    { 0, 10, 1, 0, 0 },
++    { 0, 10, 2, 0, 0 },
++    { 0, 10, 3, 0, 0 },
++    { 0, 10, 4, 0, 0 },
++    { 0, 10, 5, 0, 0 },
++    { 0, 10, 6, 0, 0 },
++    { 0, 10, 7, 0, 0 },
++    { 0, 10, 8, 0, 0 },
++    { 0, 10, 9, 0, 0 },
++    { 0, 10, 10, 0, 1 },
++    { 0, 10, 11, 0, 0 },
++    { 0, 10, 12, 0, 0 },
++    { 0, 10, 13, 0, 0 },
++    { 0, 10, 14, 0, 0 },
++    { 0, 10, 15, 0, 0 },
++};
++D2AnimSeqTxt gaPlayerSequenceIblis25_2[21] = {
++    { 0, 10, 0, 0, 0 },
++    { 0, 10, 1, 0, 0 },
++    { 0, 10, 2, 0, 0 },
++    { 0, 10, 3, 0, 0 },
++    { 0, 10, 4, 0, 0 },
++    { 0, 10, 5, 0, 0 },
++    { 0, 10, 6, 0, 0 },
++    { 0, 10, 7, 0, 0 },
++    { 0, 10, 8, 0, 0 },
++    { 0, 10, 9, 0, 0 },
++    { 0, 10, 10, 0, 0 },
++    { 0, 10, 11, 0, 1 },
++    { 0, 10, 12, 0, 0 },
++    { 0, 10, 13, 0, 0 },
++    { 0, 10, 14, 0, 0 },
++    { 0, 10, 15, 0, 0 },
++    { 0, 10, 16, 0, 0 },
++    { 0, 10, 17, 0, 0 },
++    { 0, 10, 18, 0, 0 },
++    { 0, 10, 19, 0, 0 },
++    { 0, 10, 20, 0, 0 },
++};
++D2AnimSeqTxt gaPlayerSequenceIblis25_3[16] = {
++    { 0, 10, 0, 0, 0 },
++    { 0, 10, 1, 0, 0 },
++    { 0, 10, 2, 0, 0 },
++    { 0, 10, 3, 0, 0 },
++    { 0, 10, 4, 0, 0 },
++    { 0, 10, 5, 0, 0 },
++    { 0, 10, 6, 0, 0 },
++    { 0, 10, 7, 0, 0 },
++    { 0, 10, 8, 0, 0 },
++    { 0, 10, 9, 0, 0 },
++    { 0, 10, 10, 0, 1 },
++    { 0, 10, 11, 0, 0 },
++    { 0, 10, 12, 0, 0 },
++    { 0, 10, 13, 0, 0 },
++    { 0, 10, 14, 0, 0 },
++    { 0, 10, 15, 0, 0 },
++};
++D2AnimSeqTxt gaPlayerSequenceIblis25_4[19] = {
++    { 0, 10, 0, 0, 0 },
++    { 0, 10, 1, 0, 0 },
++    { 0, 10, 2, 0, 0 },
++    { 0, 10, 3, 0, 0 },
++    { 0, 10, 4, 0, 0 },
++    { 0, 10, 5, 0, 0 },
++    { 0, 10, 6, 0, 0 },
++    { 0, 10, 7, 0, 0 },
++    { 0, 10, 8, 0, 0 },
++    { 0, 10, 9, 0, 0 },
++    { 0, 10, 10, 0, 0 },
++    { 0, 10, 11, 0, 0 },
++    { 0, 10, 12, 0, 1 },
++    { 0, 10, 13, 0, 0 },
++    { 0, 10, 14, 0, 0 },
++    { 0, 10, 15, 0, 0 },
++    { 0, 10, 16, 0, 0 },
++    { 0, 10, 17, 0, 0 },
++    { 0, 10, 18, 0, 0 },
++};
++D2AnimSeqTxt gaPlayerSequenceIblis25_5[18] = {
++    { 0, 10, 0, 0, 0 },
++    { 0, 10, 1, 0, 0 },
++    { 0, 10, 2, 0, 0 },
++    { 0, 10, 3, 0, 0 },
++    { 0, 10, 4, 0, 0 },
++    { 0, 10, 5, 0, 0 },
++    { 0, 10, 6, 0, 0 },
++    { 0, 10, 7, 0, 0 },
++    { 0, 10, 8, 0, 0 },
++    { 0, 10, 9, 0, 0 },
++    { 0, 10, 10, 0, 0 },
++    { 0, 10, 11, 0, 1 },
++    { 0, 10, 12, 0, 0 },
++    { 0, 10, 13, 0, 0 },
++    { 0, 10, 14, 0, 0 },
++    { 0, 10, 15, 0, 0 },
++    { 0, 10, 16, 0, 0 },
++    { 0, 10, 17, 0, 0 },
++};
++D2AnimSeqTxt gaPlayerSequenceIblis25_6[17] = {
++    { 0, 10, 0, 0, 0 },
++    { 0, 10, 1, 0, 0 },
++    { 0, 10, 2, 0, 0 },
++    { 0, 10, 3, 0, 0 },
++    { 0, 10, 4, 0, 0 },
++    { 0, 10, 5, 0, 0 },
++    { 0, 10, 6, 0, 0 },
++    { 0, 10, 7, 0, 0 },
++    { 0, 10, 8, 0, 1 },
++    { 0, 10, 9, 0, 0 },
++    { 0, 10, 10, 0, 0 },
++    { 0, 10, 11, 0, 0 },
++    { 0, 10, 12, 0, 0 },
++    { 0, 10, 13, 0, 0 },
++    { 0, 10, 14, 0, 0 },
++    { 0, 10, 15, 0, 0 },
++    { 0, 10, 16, 0, 0 },
++};
++D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceIblis25 = {
++    {
++        { gaPlayerSequenceIblis25_0, 17, 17 },
++        { gaPlayerSequenceIblis25_1, 16, 16 },
++        { gaPlayerSequenceIblis25_2, 21, 21 },
++        { gaPlayerSequenceIblis25_3, 16, 16 },
++        { gaPlayerSequenceIblis25_4, 19, 19 },
++        { gaPlayerSequenceIblis25_5, 18, 18 },
++        { gaPlayerSequenceIblis25_5, 18, 18 },
++        { gaPlayerSequenceIblis25_6, 17, 17 },
++        { gaPlayerSequenceIblis25_1, 16, 16 },
++        { gaPlayerSequenceIblis25_1, 16, 16 },
++        { gaPlayerSequenceIblis25_3, 16, 16 },
++        { gaPlayerSequenceIblis25_3, 16, 16 },
++        { gaPlayerSequenceIblis25_0, 17, 17 },
++        { gaPlayerSequenceIblis25_0, 17, 17 },
++    }
++};
++D2AnimSeqTxt gaPlayerSequenceIblis26_0[15] = {
++    { 0, 10, 0, 0, 0 },
++    { 0, 10, 1, 0, 0 },
++    { 0, 10, 2, 0, 0 },
++    { 0, 10, 3, 0, 0 },
++    { 0, 10, 4, 0, 0 },
++    { 0, 10, 5, 0, 0 },
++    { 0, 10, 6, 0, 0 },
++    { 0, 10, 7, 0, 0 },
++    { 0, 10, 8, 0, 0 },
++    { 0, 10, 9, 0, 0 },
++    { 0, 10, 9, 0, 1 },
++    { 0, 10, 10, 0, 0 },
++    { 0, 10, 11, 0, 0 },
++    { 0, 10, 12, 0, 0 },
++    { 0, 10, 13, 0, 0 },
++};
++D2PlayerWeaponSequencesStrc gtPlayerWeaponsSequenceIblis26 = {
++    {
++        { gaPlayerSequenceIblis26_0, 15, 15 },
++        { gaPlayerSequenceIblis26_0, 15, 15 },
++        { gaPlayerSequenceIblis26_0, 15, 15 },
++        { gaPlayerSequenceIblis26_0, 15, 15 },
++        { gaPlayerSequenceIblis26_0, 15, 15 },
++        { gaPlayerSequenceIblis26_0, 15, 15 },
++        { gaPlayerSequenceIblis26_0, 15, 15 },
++        { gaPlayerSequenceIblis26_0, 15, 15 },
++        { gaPlayerSequenceIblis26_0, 15, 15 },
++        { gaPlayerSequenceIblis26_0, 15, 15 },
++        { gaPlayerSequenceIblis26_0, 15, 15 },
++        { gaPlayerSequenceIblis26_0, 15, 15 },
++        { gaPlayerSequenceIblis26_0, 15, 15 },
++        { gaPlayerSequenceIblis26_0, 15, 15 },
++    }
++};
++
++D2PlayerWeaponSequencesStrc* gPlayerWeaponsSequenceTable[27] = { // 0x007483B8
+     0, &gtPlayerWeaponsSequenceJab, &gtPlayerWeaponsSequenceSacrifice, &gtPlayerWeaponsSequenceChastise,
+     &gtPlayerWeaponsSequenceCharge, &gtPlayerWeaponsSequenceDefiance, &gtPlayerWeaponsSequenceInferno, &gtPlayerWeaponsSequenceStrafe,
+     &gtPlayerWeaponsSequenceImpale, &gtPlayerWeaponsSequenceFend, &gtPlayerWeaponsSequenceWhirlwind, &gtPlayerWeaponsSequenceDoubleSwing,
+     &gtPlayerWeaponsSequenceLightning, &gtPlayerWeaponsSequenceLeap, &gtPlayerWeaponsSequenceLeapAttack, &gtPlayerWeaponsSequenceDoubleThrow,
+     &gtPlayerWeaponsSequenceDragonClaw, &gtPlayerWeaponsSequenceProjection, &gtPlayerWeaponsSequenceArcticBlast, &gtPlayerWeaponsSequenceDragonTalon,
+-    &gtPlayerWeaponsSequenceDragonBreath, &gtPlayerWeaponsSequenceDragonFlight, &gtPlayerWeaponsSequenceUnmorph, &gtPlayerWeaponsSequenceBladeFury
++    &gtPlayerWeaponsSequenceDragonBreath, &gtPlayerWeaponsSequenceDragonFlight, &gtPlayerWeaponsSequenceUnmorph, &gtPlayerWeaponsSequenceBladeFury,
++    &gtPlayerWeaponsSequenceIblis24, &gtPlayerWeaponsSequenceIblis25, &gtPlayerWeaponsSequenceIblis26   // Iblis Engine: D2R's
+ };
+ 
+ const int gWeaponIndexToClassMap[14][2] = { // 0x00748418
+@@ -1128,6 +1464,8 @@
+     D2AnimSeqRecordStrc* pSeqRecord = 0;
+     if (nUnitType == 0)
+     {
++        if (nSequenceNum >= (int)(sizeof(gPlayerWeaponsSequenceTable) / sizeof(gPlayerWeaponsSequenceTable[0])))
++            return 0;   // Iblis Engine: a sequence past the table's (a mod's) has none
+         D2PlayerWeaponSequencesStrc* pWeaponSequences = gPlayerWeaponsSequenceTable[nSequenceNum];
+         int nWClassIndex = DATATBLS_GetWeaponClassIndexFromUnit(pUnit);
+         SEQ_ASSERT(nWClassIndex != -1, 1331);
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 06:34:38.877096412 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 06:34:27.241995020 -0800
+@@ -3969,3 +3969,124 @@
+ }
+ 
+ static const int gbIblisSrvDo167 = (SKILLS_RegisterSrvDoFunction(167, &SKILLS_SrvDo167_MiasmaChains), 1);
++
++// Iblis Engine: Cleave (and the Goatmen's), docs/WARLOCK_PORT.md "Cleave".
++// - D2R's server start 68 (D2R build 93847 0x140569B20, not matched; it is two calls): calc3 as the swing's attack
++//   rate (1.14d's SKILLS_ApplyAttackRateModifier, as Double Swing's start does; D2R's keeps one list per skill), then
++//   a refresh of the unit's events (0x140490EF0) that 1.14d's start functions have no counterpart for.
++// - D2R's server do 164 (0x140521750, parked; written from its source): a melee hit on every unit the skill's aura
++//   filter allows within the unit's melee search range (its melee range plus 4, 1.14d's SKILLS_GetMeleeSearchRange) plus calc7 whose bearing lies in the arc of calc5 slices out of calc6
++//   around the bearing to the target, with the skill's damage (calc1 percent, calc4 percent elemental), to-hit and
++//   source damage, as 1.14d's Whirlwind hits. calc5-calc10 are D2R's columns (engine/patches/0045).
++#include <math.h>
++extern "C" int IBLIS_SkillExtraCalc(int nSkillId, int nCalc);
++void __fastcall SKILLS_ApplyAttackRateModifier(D2UnitStrc* pUnit, int nAttackRate); // 0x0056E520
++int __stdcall SKILLS_GetToHitFactor(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x006449F0
++int __stdcall UNITS_GetMeleeRange(D2UnitStrc* hUnit); // 0x00622870
++
++static int SKILLS_IblisExtraCalc(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nCalc)
++{
++    const int nOffset = IBLIS_SkillExtraCalc(nSkillId, nCalc);
++    return nOffset >= 0 ? SKILLS_EvaluateSkillFormula(pUnit, nOffset, nSkillId, nSkillLevel) : 0;
++}
++
++int __fastcall SKILLS_SrvSt68_Cleave(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord)
++        return 0;
++    SKILLS_ApplyAttackRateModifier(pUnit, SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[2], nSkillId, nSkillLevel));
++    return 1;
++}
++
++struct D2IblisCleaveArgs
++{
++    D2UnitStrc* pUnit;
++    D2SkillsTxt* pSkillsTxtRecord;
++    int nSkillId;
++    int nSkillLevel;
++    int nX;
++    int nY;
++    double fBearing;
++    double fHalfArc;
++};
++
++static int __fastcall SKILLS_AuraCallback_IblisCleave(D2AuraCallbackStrc* pAuraCallback, D2UnitStrc* pTarget)
++{
++    D2IblisCleaveArgs* pArgs = (D2IblisCleaveArgs*)pAuraCallback->pArgs;
++    D2GameStrc* pGame = pAuraCallback->pGame;
++    D2UnitStrc* pUnit = pArgs->pUnit;
++    if (!pTarget || pTarget == pUnit || SUNIT_IsDead(pTarget))
++        return 0;
++    const int nDX = CLIENTS_GetUnitX(pTarget) - pArgs->nX;
++    const int nDY = CLIENTS_GetUnitY(pTarget) - pArgs->nY;
++    if (nDX || nDY)
++    {
++        double fDiff = atan2((double)nDY, (double)nDX) - pArgs->fBearing;
++        while (fDiff > 3.14159265358979)
++            fDiff -= 2 * 3.14159265358979;
++        while (fDiff < -3.14159265358979)
++            fDiff += 2 * 3.14159265358979;
++        if (fabs(fDiff) > pArgs->fHalfArc)
++            return 0;
++    }
++    D2SkillsTxt* pSkillsTxtRecord = pArgs->pSkillsTxtRecord;
++    const int nSkillId = pArgs->nSkillId;
++    const int nSkillLevel = pArgs->nSkillLevel;
++    D2DamageStrc damage;
++    memset(&damage, 0, sizeof(damage));
++    damage.wResultFlags = SUNITDMG_GetResultFlags(pGame, pUnit, pTarget, SKILLS_GetToHitFactor(pUnit, nSkillId, nSkillLevel), 0);
++    if (damage.wResultFlags & 1)
++    {
++        damage.wResultFlags |= pSkillsTxtRecord->wResultFlags;
++        damage.dwHitFlags |= pSkillsTxtRecord->dwHitFlags;
++        if (pSkillsTxtRecord->dwHitClass)
++            damage.dwHitClass = pSkillsTxtRecord->dwHitClass;
++        damage.dwEnDmgPct = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
++        if (pSkillsTxtRecord->nEType > 0)
++        {
++            damage.dwConvPct = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[3], nSkillId, nSkillLevel);
++            if (damage.dwConvPct > 0)
++                damage.nConvType = pSkillsTxtRecord->nEType;
++        }
++        D2GAME_RollElementalDamage(pUnit, &damage, nSkillId, nSkillLevel);
++    }
++    SUNITDMG_AllocCombat(pGame, pUnit, pTarget, &damage, pSkillsTxtRecord->nSrcDam ? pSkillsTxtRecord->nSrcDam : 0x80);
++    SUNITDMG_DrainItemDurability(pGame, pUnit, pTarget, 0);
++    return 0;
++}
++
++int __fastcall SKILLS_SrvDo164_Cleave(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord)
++        return 0;
++    int nTargetX = 0;
++    int nTargetY = 0;
++    if (!D2GAME_GetXAndYFromTargetUnit(pGame, pUnit, &nTargetX, &nTargetY))
++        return 0;
++    pUnit->dwFlags |= 0x40;
++    D2IblisCleaveArgs args;
++    args.pUnit = pUnit;
++    args.pSkillsTxtRecord = pSkillsTxtRecord;
++    args.nSkillId = nSkillId;
++    args.nSkillLevel = nSkillLevel;
++    args.nX = CLIENTS_GetUnitX(pUnit);
++    args.nY = CLIENTS_GetUnitY(pUnit);
++    args.fBearing = atan2((double)(nTargetY - args.nY), (double)(nTargetX - args.nX));
++    int nSlices = SKILLS_IblisExtraCalc(pUnit, nSkillId, nSkillLevel, 5);
++    int nTotal = SKILLS_IblisExtraCalc(pUnit, nSkillId, nSkillLevel, 6);
++    if (nSlices < 0)
++        nSlices = 0;
++    if (nTotal <= 0 || nSlices <= 0)
++        return 1;
++    if (nSlices > nTotal)
++        nSlices = nTotal;
++    args.fHalfArc = 3.14159265358979 * nSlices / nTotal;
++    const int nRange = UNITS_GetMeleeRange(pUnit) + 4 + SKILLS_IblisExtraCalc(pUnit, nSkillId, nSkillLevel, 7);
++    SKILLS_IterateAuraTargets(pGame, pUnit, 0, 0, nRange, pSkillsTxtRecord->dwAuraFilter, SKILLS_AuraCallback_IblisCleave, &args, 0, __FILE__, __LINE__);
++    return 1;
++}
++
++static const int gbIblisSrvSt68 = (SKILLS_RegisterSrvStartFunction(68, &SKILLS_SrvSt68_Cleave), 1);
++static const int gbIblisSrvDo164 = (SKILLS_RegisterSrvDoFunction(164, &SKILLS_SrvDo164_Cleave), 1);
