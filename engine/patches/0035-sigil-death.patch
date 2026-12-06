@@ -1,0 +1,137 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 03:50:57.983918804 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-06 03:50:57.205241548 -0800
+@@ -3501,3 +3501,133 @@
+ }
+ 
+ static const int gbIblisSrvDo157 = (SKILLS_RegisterSrvDoFunction(157, &SKILLS_SrvDo157_Sigil), 1);
++
++// Iblis Engine: Sigil Death's mark (its aura target state's events) and its explosion.
++// - D2R's event function 34 (D2R build 93847 0x14051F7B0, verified), on the marked unit's install and each hit it
++//   takes: a monster (not a dying one) the hit leaves at or below calc1 percent of its life (calc2 for a boss) dies of
++//   it. D2R marks the hit with a result flag 1.14d has no use for; here the hit is made to kill.
++// - Event function 33 (D2R 0x14042F300, not matched yet; written from what it calls), when the marked unit is killed:
++//   the mark's caster casts the skill's sumskill1 (Sigil Death Explosion) at sumsk1calc's level on the body.
++// - D2R's skill do 153 (Sigil Death Explosion; 0x1405241E0, verified): the corpse explosion of 1.14d on the unit given,
++//   calc1 to calc2 percent of its life as damage, calc3 percent of it the skill's element, in the aura range.
++// docs/WARLOCK_PORT.md.
++static int SKILLS_IblisCorpseExplosionAt(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkills = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkills || !pTarget || pTarget->dwUnitType != UNIT_MONSTER)
++        return 0;
++    STATES_ToggleState(pTarget, 104, 1);
++    UNITROOM_RefreshUnit(pTarget);
++    D2MonStatsInitStrc monStats;
++    memset(&monStats, 0, sizeof(monStats));
++    const int nGameType = pGame->nGameType || pGame->dwGameType ? 1 : 0;
++    DATATBLS_CalculateMonsterStatsByLevel(pTarget->dwClassId, nGameType, pGame->nDifficulty, STATLIST_UnitGetStatValue(pTarget, STAT_LEVEL, 0), 1, &monStats);
++    const int nLife = (monStats.nMinHP + monStats.nMaxHP) << 7;
++    const int nX = CLIENTS_GetUnitX(pTarget);
++    const int nY = CLIENTS_GetUnitY(pTarget);
++    const int nRange = SKILLS_EvaluateSkillFormula(pUnit, pSkills->dwAuraRangeCalc, nSkillId, nSkillLevel);
++    const int nMinDamage = DATATBLS_ApplyRatio(SKILLS_EvaluateSkillFormula(pUnit, pSkills->dwCalc[0], nSkillId, nSkillLevel), nLife, 100);
++    const int nMaxDamage = DATATBLS_ApplyRatio(SKILLS_EvaluateSkillFormula(pUnit, pSkills->dwCalc[1], nSkillId, nSkillLevel), nLife, 100);
++    int nDamage = nMinDamage + ITEMS_RollLimitedRandomNumber(&pTarget->pSeed, nMaxDamage - nMinDamage);
++    D2DamageStrc damage;
++    memset(&damage, 0, sizeof(damage));
++    int nPct = SKILLS_EvaluateSkillFormula(pUnit, pSkills->dwCalc[2], nSkillId, nSkillLevel);
++    nPct = nPct < 0 ? 0 : nPct > 100 ? 100 : nPct;
++    if (nPct > 0 && pSkills->nEType)
++    {
++        SKILLS_AddElementalDamage(pUnit, &damage, pSkills->nEType, DATATBLS_ApplyRatio(nDamage, nPct, 100), SKILLS_GetElementalLength(pUnit, nSkillId, nSkillLevel, 1), 0, 0);
++        nDamage = DATATBLS_ApplyRatio(nDamage, 100 - nPct, 100);
++    }
++    damage.dwPhysDamage = nDamage;
++    damage.wResultFlags |= pSkills->wResultFlags;
++    D2UnkNecSkillStrc2 args;
++    args.pDamage = &damage;
++    args.nSquaredRange = (nRange / 2) * (nRange / 2);
++    args.nX = nX;
++    args.nY = nY;
++    SKILLS_IterateAuraTargets(pGame, pUnit, nX, nY, (nRange + 1) / 2, pSkills->dwAuraFilter, SKILLS_AuraCallback_ApplyCorpseExplosionDamage, &args, 0, __FILE__, __LINE__);
++    return 1;
++}
++
++int __fastcall SKILLS_SrvDo153_SigilDeathExplosion(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
++    return pTarget && pTarget->dwUnitType == UNIT_MONSTER ? SKILLS_IblisCorpseExplosionAt(pGame, pUnit, pTarget, nSkillId, nSkillLevel) : 0;
++}
++
++static int __fastcall SKILLS_EventFunc34_SigilDeathMark(D2GameStrc* pGame, int nEvent, D2UnitStrc* pTarget, D2UnitStrc* pSource, D2DamageStrc* pDamage, int nSkillId, int nSkillLevel)
++{
++    if (!pTarget || !pSource || pTarget->dwUnitType != UNIT_MONSTER || SUNIT_IsDead(pTarget))
++        return 0;
++    if (pSource->dwUnitType == UNIT_MISSILE)
++        pSource = SUNIT_GetOwner(pGame, pSource);
++    if (!pSource || (pSource->dwUnitType != UNIT_PLAYER && pSource->dwUnitType != UNIT_MONSTER))
++        return 0;
++    D2SkillsTxt* pSkill = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkill)
++        return 0;
++
++    D2MonStatsTxt* pMonStats = &sgptDataTables->pMonStatsTxt[pTarget->dwClassId];
++    const int nPercent = SKILLS_EvaluateSkillFormula(pSource, MONSTERS_IsBoss(pMonStats, pTarget) ? pSkill->dwCalc[1] : pSkill->dwCalc[0], nSkillId, nSkillLevel);
++    const int nMaxLife = STATLIST_GetMaxLifeFromUnit(pTarget) >> 8;
++    if (nPercent <= 0 || nMaxLife <= 0)
++        return 0;
++    const int nLeft = STATLIST_UnitGetStatValue(pTarget, STAT_HITPOINTS, 0) - (pDamage ? (int)pDamage->dwPhysDamage : 0);
++    const int nCurrent = (nLeft >= 256 ? nLeft : 0) >> 8;
++    if (nPercent * nMaxLife < nCurrent * 100)
++        return 1;
++
++    // it dies of this hit (the damage taken from its life, which the damaged events see before it is taken), or, on
++    // the mark's install, of a blow of its own
++    const int nLife = STATLIST_UnitGetStatValue(pTarget, STAT_HITPOINTS, 0);
++    if (pDamage)
++    {
++        if ((int)pDamage->dwDmgTotal < nLife)
++            pDamage->dwDmgTotal = nLife;
++        pDamage->dwPhysDamage = nLife;
++        return 1;
++    }
++    static int nIblisDepth;
++    if (nIblisDepth)
++        return 1;
++    ++nIblisDepth;
++    D2DamageStrc tDamage = {};
++    tDamage.wResultFlags = 1;
++    tDamage.dwPhysDamage = nLife;
++    tDamage.dwDmgTotal = nLife;
++    SUNITDMG_ExecuteEvents(pGame, pSource, pTarget, 0, &tDamage);
++    SUNITDMG_ExecuteMissileDamage(pGame, pSource, pTarget, &tDamage);
++    --nIblisDepth;
++    return 1;
++}
++
++static int __fastcall SKILLS_EventFunc33_CastOnDeath(D2GameStrc* pGame, int nEvent, D2UnitStrc* pTarget, D2UnitStrc* pSource, D2DamageStrc* pDamage, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkill = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pTarget || !pSkill || pTarget->dwUnitType != UNIT_MONSTER)
++        return 0;
++    const int nSumSkill = pSkill->wSumSkill[0];
++    if (nSumSkill <= 0 || nSumSkill >= sgptDataTables->nSkillsTxtRecordCount)
++        return 0;
++
++    // the mark's caster: its state's stat list owner (the sigil missile, whose owner is the Warlock)
++    D2UnitStrc* pCaster = 0;
++    if (pSkill->wAuraTargetState >= 0)
++    {
++        if (D2StatListStrc* pList = STATLIST_GetStatListFromUnitAndState(pTarget, pSkill->wAuraTargetState))
++            pCaster = SUNIT_GetServerUnit(pGame, pList->dwOwnerType, pList->dwOwnerId);
++    }
++    if (pCaster && pCaster->dwUnitType == UNIT_MISSILE)
++        pCaster = SUNIT_GetOwner(pGame, pCaster);
++    if (!pCaster)
++        pCaster = pSource && pSource->dwUnitType == UNIT_MISSILE ? SUNIT_GetOwner(pGame, pSource) : pSource;
++    if (!pCaster || (pCaster->dwUnitType != UNIT_PLAYER && pCaster->dwUnitType != UNIT_MONSTER))
++        return 0;
++
++    const int nLevel = SKILLS_EvaluateSkillFormula(pCaster, pSkill->dwSumSkCalc[0], nSkillId, nSkillLevel);
++    return SKILLS_IblisCorpseExplosionAt(pGame, pCaster, pTarget, nSumSkill, nLevel > 0 ? nLevel : 1);
++}
++
++static const int gbIblisSrvDo153 = (SKILLS_RegisterSrvDoFunction(153, &SKILLS_SrvDo153_SigilDeathExplosion), 1);
++static const int gbIblisEventFunc33 = (SKILLS_RegisterEventFunction(33, &SKILLS_EventFunc33_CastOnDeath), 1);
++static const int gbIblisEventFunc34 = (SKILLS_RegisterEventFunction(34, &SKILLS_EventFunc34_SigilDeathMark), 1);
