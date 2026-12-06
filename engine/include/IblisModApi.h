@@ -43,6 +43,36 @@ typedef struct IblisPlaceEvent
 } IblisPlaceEvent;
 typedef void (*IblisPlaceEnterFn)(const IblisPlaceEvent* pEvent);
 
+/* "level.generate": the layout of a Diablo I place (manifest "places", "d1": { "generate": the behaviour's name,
+ * "param": any text for it }), made when the place is first needed in a game, on the server and on each client
+ * alike, so it must depend only on what the request gives it. The engine fills the request's first part and the
+ * buffers; the behaviour writes the size, every square's pillar and SOL, and where the place's exits stand. 1 when it
+ * made the level; 0 stops the game naming the mod. */
+typedef struct IblisLevelExit
+{
+    int nExit;                  /* which of the place's "exits" (0 the first) */
+    int nX, nY;                 /* the square it stands on (from the level's top corner) */
+} IblisLevelExit;
+
+#define IBLIS_LEVEL_MAX 256     /* squares across and down */
+#define IBLIS_LEVEL_EXITS 16
+
+typedef struct IblisLevelRequest
+{
+    int nSize;                  /* sizeof(IblisLevelRequest) as the engine has it */
+    int nLevelId;
+    const char* szLevelName;
+    const char* szParam;        /* the place's "param", or "" */
+    unsigned int nGameSeed;     /* the game's seed: every level of a game is made from it */
+    /* written by the behaviour */
+    int nWidth, nHeight;        /* squares, at most IBLIS_LEVEL_MAX */
+    unsigned short* pPillars;   /* nWidth * nHeight, rows top first: the pillar (a frame of the place's cel files), 0xFFFF none */
+    unsigned char* pSol;        /* the same squares' SOL: 1 blocks walking, 2 sight, 4 missiles */
+    int nExits;                 /* at most IBLIS_LEVEL_EXITS */
+    IblisLevelExit aExits[IBLIS_LEVEL_EXITS];
+} IblisLevelRequest;
+typedef int (*IblisLevelGenerateFn)(IblisLevelRequest* pRequest);
+
 typedef struct IblisEngine
 {
     int nSize;                  /* sizeof(IblisEngine) as the engine has it */
@@ -57,6 +87,9 @@ typedef struct IblisEngine
     int (*Register)(const char* szKind, const char* szName, void* pfnBehaviour);
     /* A level's id by its levels.txt Name, or -1 (the tables load after the mods: call it from a behaviour). */
     int (*LevelIdByName)(const char* szName);
+    /* A file from the profile's mods (the last mod in the load order that has it wins), its size in *pnSize; null
+     * when no mod has it. The bytes stay while the game runs. */
+    const void* (*ReadFile)(const char* szPath, unsigned int* pnSize);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);

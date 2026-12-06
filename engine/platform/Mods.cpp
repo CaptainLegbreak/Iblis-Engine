@@ -112,6 +112,13 @@ struct ModPlace
     std::string sD1Palette;                      // its .d1pal: Diablo I's colours, and Diablo II's nearest
     std::vector<std::pair<int, int>> aD1Cycle;   // the palette ranges turned one step each Diablo I tick
     std::string sOnEnter;                        // "onEnter": the place.enter behaviour called when a player comes in
+    std::string sD1Generate, sD1Param;           // "d1" "generate": its level.generate behaviour, and "param" for it
+    struct Exit
+    {
+        std::string sTo;           // the place it leads to (a levels.txt Name)
+        int nX = -1, nY = -1;      // "at": its square, for a place drawn from a map (a generator places its own)
+    };
+    std::vector<Exit> aExits;                    // "exits": the ways to other places, each a linked pair
 };
 
 struct Mod
@@ -798,11 +805,20 @@ void ReadManifest(Mod& tMod)
             if (const Json* pD1 = tItem.Get("d1"))
             {
                 const Json* pMap = pD1->eType == Json::Object ? pD1->Get("map") : nullptr;
+                const Json* pGenerate = pD1->eType == Json::Object ? pD1->Get("generate") : nullptr;
+                const Json* pParam = pD1->eType == Json::Object ? pD1->Get("param") : nullptr;
                 const Json* pFloors = pD1->eType == Json::Object ? pD1->Get("floors") : nullptr;
                 const Json* pPillars = pD1->eType == Json::Object ? pD1->Get("pillars") : nullptr;
-                if (!pMap || pMap->eType != Json::String || !pFloors || pFloors->eType != Json::String || !pPillars || pPillars->eType != Json::String)
-                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"d1\" that isn't { \"map\": its .d1lvl, \"floors\": ..., \"pillars\": ... }.");
-                tPlace.sD1Map = pMap->sValue;
+                if (!pMap == !pGenerate || (pMap && pMap->eType != Json::String) || (pGenerate && (pGenerate->eType != Json::String || pGenerate->sValue.empty()))
+                    || (pParam && pParam->eType != Json::String) || !pFloors || pFloors->eType != Json::String || !pPillars || pPillars->eType != Json::String)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"d1\" that isn't { \"map\": its .d1lvl or \"generate\": a level.generate behaviour, \"floors\": ..., \"pillars\": ... }.");
+                if (pMap)
+                    tPlace.sD1Map = pMap->sValue;
+                else
+                {
+                    tPlace.sD1Generate = pGenerate->sValue;
+                    tPlace.sD1Param = pParam ? pParam->sValue : std::string();
+                }
                 tPlace.sD1Floors = pFloors->sValue;
                 tPlace.sD1Pillars = pPillars->sValue;
                 if (const Json* pPalette = pD1->Get("palette"))
@@ -825,6 +841,31 @@ void ReadManifest(Mod& tMod)
                             Bad();
                         tPlace.aD1Cycle.emplace_back(nFirst, nLast);
                     }
+                }
+            }
+            if (const Json* pExits = tItem.Get("exits"))
+            {
+                const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has \"exits\" that aren't a list of { \"to\": a place, \"at\": [x, y], its square (for a place drawn from a map) }, at most 16."); };
+                if (pExits->eType != Json::Array || pExits->aItems.size() > 16 || (tPlace.sD1Map.empty() && tPlace.sD1Generate.empty()))
+                    Bad();
+                for (const Json& tExitItem : pExits->aItems)
+                {
+                    const Json* pTo = tExitItem.eType == Json::Object ? tExitItem.Get("to") : nullptr;
+                    const Json* pAt = tExitItem.eType == Json::Object ? tExitItem.Get("at") : nullptr;
+                    if (!pTo || pTo->eType != Json::String || pTo->sValue.empty())
+                        Bad();
+                    ModPlace::Exit tExit;
+                    tExit.sTo = pTo->sValue;
+                    if (pAt)
+                    {
+                        if (pAt->eType != Json::Array || pAt->aItems.size() != 2 || pAt->aItems[0].eType != Json::Number || pAt->aItems[1].eType != Json::Number)
+                            Bad();
+                        tExit.nX = static_cast<int>(pAt->aItems[0].fValue);
+                        tExit.nY = static_cast<int>(pAt->aItems[1].fValue);
+                    }
+                    else if (!tPlace.sD1Map.empty())
+                        Bad();
+                    tPlace.aExits.push_back(tExit);
                 }
             }
             tMod.aPlaces.push_back(tPlace);
@@ -1195,7 +1236,7 @@ std::string& BehaviourReport()
     return s;
 }
 
-const char* const kBehaviourKinds[] = { "place.enter" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -1222,6 +1263,7 @@ int NativeRegister(const char* szKind, const char* szName, void* pfnBehaviour)
     return 1;
 }
 int NativeLevelIdByName(const char* szName);
+const void* NativeReadFile(const char* szPath, unsigned int* pnSize);
 
 void LoadNatives(ModState& tState)
 {
@@ -1266,6 +1308,7 @@ void LoadNatives(ModState& tState)
         tEngine.Log = &NativeLog;
         tEngine.Register = &NativeRegister;
         tEngine.LevelIdByName = &NativeLevelIdByName;
+        tEngine.ReadFile = &NativeReadFile;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -1278,12 +1321,16 @@ void LoadNatives(ModState& tState)
     {
         for (const ModPlace& tPlace : pMod->aPlaces)
         {
-            if (tPlace.sOnEnter.empty())
-                continue;
-            const auto it = Behaviours().find(tPlace.sOnEnter);
-            if (it == Behaviours().end() || it->second.sKind != "place.enter")
-                Fail("The mod \"" + pMod->sId + "\": the place \"" + tPlace.sLevel + "\" calls \"" + tPlace.sOnEnter
-                    + "\" when a player comes in, and no native library in the profile registers a place.enter behaviour of that name.");
+            const auto Need = [&](const std::string& sName, const char* szKind, const char* szWhat) {
+                const auto it = Behaviours().find(sName);
+                if (it == Behaviours().end() || it->second.sKind != szKind)
+                    Fail("The mod \"" + pMod->sId + "\": the place \"" + tPlace.sLevel + "\" calls \"" + sName + "\" " + szWhat
+                        + ", and no native library in the profile registers a " + szKind + " behaviour of that name.");
+            };
+            if (!tPlace.sOnEnter.empty())
+                Need(tPlace.sOnEnter, "place.enter", "when a player comes in");
+            if (!tPlace.sD1Generate.empty())
+                Need(tPlace.sD1Generate, "level.generate", "to make its level");
         }
     }
     if (HasFlag("modreport") && !Behaviours().empty())
@@ -2310,6 +2357,8 @@ struct IblisD1Level
     const unsigned char* pLight;
     int nCycles;
     int aCycle[4][2];
+    int nExits;
+    int aExits[16][3];
 };
 
 namespace
@@ -2353,41 +2402,112 @@ void MakeD1Light(const unsigned char* pRgb, const IblisD1Level& tLevel, unsigned
 }
 }
 
-extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId)
+extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGameSeed)
 {
     static std::mutex tLock;
-    static std::map<int, IblisD1Level*> aLevels;
+    static std::map<std::pair<int, unsigned int>, IblisD1Level*> aLevels;   // a map's under seed 0
     if (nLevelId <= 136 || !State().bActive)
         return nullptr;
     std::lock_guard<std::mutex> tGuard(tLock);
-    const auto it = aLevels.find(nLevelId);
+    auto it = aLevels.find(std::make_pair(nLevelId, 0u));
+    if (it == aLevels.end())
+        it = aLevels.find(std::make_pair(nLevelId, nGameSeed));
     if (it != aLevels.end())
         return it->second;
+    unsigned int nKeySeed = 0;
     IblisD1Level* pLevel = nullptr;
     for (const auto& pMod : State().aMods)
     {
         for (const ModPlace& tPlace : pMod->aPlaces)
         {
-            if (tPlace.sD1Map.empty() || LevelIdByName(tPlace.sLevel) != nLevelId)
+            if ((tPlace.sD1Map.empty() && tPlace.sD1Generate.empty()) || LevelIdByName(tPlace.sLevel) != nLevelId)
                 continue;
             const auto Keep = [&](const std::string& sFile) -> const std::string& {   // kept for the game
-                const std::string& sData = *new std::string(ReadModFile(*pMod, sFile));
+                // the place's own mod's file, else the profile's (the last mod that has it): a place may use another mod's art
+                std::string& sData = *new std::string(ReadModFile(*pMod, sFile));
+                for (auto itOther = State().aMods.rbegin(); sData.empty() && itOther != State().aMods.rend(); ++itOther)
+                    sData = ReadModFile(**itOther, sFile);
                 if (sData.empty())
-                    Fail("The mod \"" + pMod->sId + "\": the place \"" + tPlace.sLevel + "\" names " + sFile + ", which the mod doesn't have.");
+                    Fail("The mod \"" + pMod->sId + "\": the place \"" + tPlace.sLevel + "\" names " + sFile + ", which no mod in the profile has.");
                 return sData;
             };
-            const std::string& sData = Keep(tPlace.sD1Map);
-            unsigned int aHead[3] = {};
-            if (sData.size() >= 16)
-                std::memcpy(aHead, sData.data() + 4, 12);
-            const size_t nSquares = static_cast<size_t>(aHead[1]) * aHead[2];
-            if (sData.size() < 16 || sData.compare(0, 4, "D1LV") != 0 || aHead[0] != 1 || sData.size() < 16 + 3 * nSquares)
-                Fail("The mod \"" + pMod->sId + "\": " + tPlace.sD1Map + " is not a Diablo I level grid (D1LV, version 1).");
             pLevel = new IblisD1Level();
-            pLevel->nWidth = static_cast<int>(aHead[1]);
-            pLevel->nHeight = static_cast<int>(aHead[2]);
-            pLevel->pPillars = reinterpret_cast<const unsigned short*>(sData.data() + 16);
-            pLevel->pSol = reinterpret_cast<const unsigned char*>(sData.data() + 16 + 2 * nSquares);
+            if (!tPlace.sD1Map.empty())
+            {
+                const std::string& sData = Keep(tPlace.sD1Map);
+                unsigned int aHead[3] = {};
+                if (sData.size() >= 16)
+                    std::memcpy(aHead, sData.data() + 4, 12);
+                const size_t nSquares = static_cast<size_t>(aHead[1]) * aHead[2];
+                if (sData.size() < 16 || sData.compare(0, 4, "D1LV") != 0 || aHead[0] != 1 || sData.size() < 16 + 3 * nSquares)
+                    Fail("The mod \"" + pMod->sId + "\": " + tPlace.sD1Map + " is not a Diablo I level grid (D1LV, version 1).");
+                pLevel->nWidth = static_cast<int>(aHead[1]);
+                pLevel->nHeight = static_cast<int>(aHead[2]);
+                pLevel->pPillars = reinterpret_cast<const unsigned short*>(sData.data() + 16);
+                pLevel->pSol = reinterpret_cast<const unsigned char*>(sData.data() + 16 + 2 * nSquares);
+                for (size_t i = 0; i < tPlace.aExits.size(); ++i)
+                {
+                    pLevel->aExits[pLevel->nExits][0] = static_cast<int>(i);
+                    pLevel->aExits[pLevel->nExits][1] = tPlace.aExits[i].nX;
+                    pLevel->aExits[pLevel->nExits][2] = tPlace.aExits[i].nY;
+                    ++pLevel->nExits;
+                }
+            }
+            else
+            {
+                // made by the mod's level.generate behaviour (engine/include/IblisModApi.h), once per game seed
+                nKeySeed = nGameSeed;
+                const auto itGenerate = Behaviours().find(tPlace.sD1Generate);
+                unsigned short* pPillars = new unsigned short[IBLIS_LEVEL_MAX * IBLIS_LEVEL_MAX];
+                unsigned char* pSol = new unsigned char[IBLIS_LEVEL_MAX * IBLIS_LEVEL_MAX];
+                std::fill(pPillars, pPillars + IBLIS_LEVEL_MAX * IBLIS_LEVEL_MAX, static_cast<unsigned short>(0xFFFF));
+                std::fill(pSol, pSol + IBLIS_LEVEL_MAX * IBLIS_LEVEL_MAX, static_cast<unsigned char>(1));
+                IblisLevelRequest tRequest = {};
+                tRequest.nSize = sizeof(tRequest);
+                tRequest.nLevelId = nLevelId;
+                tRequest.szLevelName = tPlace.sLevel.c_str();
+                tRequest.szParam = tPlace.sD1Param.c_str();
+                tRequest.nGameSeed = nGameSeed;
+                tRequest.pPillars = pPillars;
+                tRequest.pSol = pSol;
+                const std::string sWho = "The mod \"" + pMod->sId + "\": the place \"" + tPlace.sLevel + "\"'s level.generate behaviour " + tPlace.sD1Generate;
+                const std::string sWas = Initialising();
+                Initialising() = itGenerate->second.sMod;
+                const int bMade = reinterpret_cast<IblisLevelGenerateFn>(itGenerate->second.pfn)(&tRequest);
+                Initialising() = sWas;
+                if (!bMade)
+                    Fail(sWho + " didn't make the level (seed " + std::to_string(nGameSeed) + ").");
+                if (tRequest.nWidth < 1 || tRequest.nHeight < 1 || tRequest.nWidth > IBLIS_LEVEL_MAX || tRequest.nHeight > IBLIS_LEVEL_MAX
+                    || tRequest.nExits < 0 || tRequest.nExits > IBLIS_LEVEL_EXITS || tRequest.pPillars != pPillars || tRequest.pSol != pSol)
+                    Fail(sWho + " made a level of " + std::to_string(tRequest.nWidth) + " x " + std::to_string(tRequest.nHeight) + " squares with "
+                        + std::to_string(tRequest.nExits) + " exits; at most " + std::to_string(IBLIS_LEVEL_MAX) + " x " + std::to_string(IBLIS_LEVEL_MAX)
+                        + " and " + std::to_string(IBLIS_LEVEL_EXITS) + ", written into the engine's buffers.");
+                pLevel->nWidth = tRequest.nWidth;
+                pLevel->nHeight = tRequest.nHeight;
+                pLevel->pPillars = pPillars;
+                pLevel->pSol = pSol;
+                unsigned int nHash = 2166136261u;   // FNV-1a over the grid, for the log: the same seed makes the same level
+                for (int i = 0; i < tRequest.nWidth * tRequest.nHeight; ++i)
+                    nHash = (nHash ^ pPillars[i] ^ (pSol[i] << 16)) * 16777619u;
+                for (int i = 0; i < tRequest.nExits; ++i)
+                {
+                    const IblisLevelExit& tExit = tRequest.aExits[i];
+                    if (tExit.nExit < 0 || tExit.nExit >= static_cast<int>(tPlace.aExits.size()) || tExit.nX < 0 || tExit.nY < 0 || tExit.nX >= tRequest.nWidth || tExit.nY >= tRequest.nHeight)
+                        Fail(sWho + " placed exit " + std::to_string(tExit.nExit) + " at " + std::to_string(tExit.nX) + "," + std::to_string(tExit.nY)
+                            + ": the place has " + std::to_string(tPlace.aExits.size()) + " exits, and the square must be in the level.");
+                    pLevel->aExits[i][0] = tExit.nExit;
+                    pLevel->aExits[i][1] = tExit.nX;
+                    pLevel->aExits[i][2] = tExit.nY;
+                }
+                pLevel->nExits = tRequest.nExits;
+                if (State().bLog)
+                {
+                    char szLine[200];
+                    std::snprintf(szLine, sizeof(szLine), "  level %d made by %s for seed %u: %d x %d squares, %d exits, grid hash %08X\r\n",
+                                  nLevelId, tPlace.sD1Generate.c_str(), nGameSeed, tRequest.nWidth, tRequest.nHeight, tRequest.nExits, nHash);
+                    AppendFile(State().sBase + "ModLog.txt", szLine);
+                }
+            }
             pLevel->szFloors = _strdup(tPlace.sD1Floors.c_str());
             pLevel->szPillars = _strdup(tPlace.sD1Pillars.c_str());
             pLevel->pFloorsDc6 = reinterpret_cast<const unsigned char*>(Keep(tPlace.sD1Floors + ".dc6").data());
@@ -2414,8 +2534,29 @@ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId)
         if (pLevel)
             break;
     }
-    aLevels[nLevelId] = pLevel;
+    aLevels[std::make_pair(nLevelId, nKeySeed)] = pLevel;
     return pLevel;
+}
+
+extern "C" int IBLIS_ModD1ExitTarget(int nLevelId, int nExit)
+{
+    if (nLevelId <= 136 || nExit < 0 || !State().bActive)
+        return 0;
+    for (const auto& pMod : State().aMods)
+    {
+        for (const ModPlace& tPlace : pMod->aPlaces)
+        {
+            if (LevelIdByName(tPlace.sLevel) != nLevelId)
+                continue;
+            if (nExit >= static_cast<int>(tPlace.aExits.size()))
+                return 0;
+            const int nTarget = LevelIdByName(tPlace.aExits[nExit].sTo);
+            if (nTarget <= 0)
+                Fail("The mod \"" + pMod->sId + "\": the place \"" + tPlace.sLevel + "\" has an exit to \"" + tPlace.aExits[nExit].sTo + "\", which is not a levels.txt Name.");
+            return nTarget;
+        }
+    }
+    return 0;
 }
 
 namespace
@@ -2428,6 +2569,36 @@ void NativeLog(const char* szLine)
 int NativeLevelIdByName(const char* szName)
 {
     return szName ? LevelIdByName(szName) : -1;
+}
+const void* NativeReadFile(const char* szPath, unsigned int* pnSize)
+{
+    static std::mutex tLock;
+    static std::map<std::string, const std::string*> aFiles;   // kept for the game
+    if (pnSize)
+        *pnSize = 0;
+    if (!szPath || !*szPath)
+        return nullptr;
+    std::string sKey = Lower(szPath);
+    std::replace(sKey.begin(), sKey.end(), '/', '\\');
+    std::lock_guard<std::mutex> tGuard(tLock);
+    auto it = aFiles.find(sKey);
+    if (it == aFiles.end())
+    {
+        const std::string* pData = nullptr;
+        const auto& aMods = State().aMods;
+        for (auto itMod = aMods.rbegin(); itMod != aMods.rend() && !pData; ++itMod)
+        {
+            std::string sData = ReadModFile(**itMod, sKey);
+            if (!sData.empty())
+                pData = new std::string(std::move(sData));
+        }
+        it = aFiles.emplace(sKey, pData).first;
+    }
+    if (!it->second)
+        return nullptr;
+    if (pnSize)
+        *pnSize = static_cast<unsigned int>(it->second->size());
+    return it->second->data();
 }
 }
 
