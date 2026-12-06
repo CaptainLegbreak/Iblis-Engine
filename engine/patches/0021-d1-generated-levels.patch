@@ -1,0 +1,179 @@
+diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
+--- a/Source/D2Client/GAME/Wall2.cpp	2026-12-05 18:46:10.229484938 -0800
++++ b/Source/D2Client/GAME/Wall2.cpp	2026-12-05 18:28:53.339915438 -0800
+@@ -629,7 +629,7 @@
+ 
+ static void WALL2_AddD1Squares(D2ActiveRoomStrc* room, D2WallRoomArgStrc* pArg, D2ViewGridStrc* context)
+ {
+-    const IblisD1Level* pD1 = IBLIS_ModD1Level(DUNGEON_GetLevelIdFromRoom(room));
++    const IblisD1Level* pD1 = IBLIS_ModD1Level(DUNGEON_GetLevelIdFromRoom(room), room->pDrlgRoom && room->pDrlgRoom->ptDrlgLevel && room->pDrlgRoom->ptDrlgLevel->pDrlg ? room->pDrlgRoom->ptDrlgLevel->pDrlg->dwGameLowSeed : 0);
+     if (!pD1 || !room->pDrlgRoom || !room->pDrlgRoom->ptDrlgLevel)
+         return;
+     gpIblisD1Level = pD1;
+diff -ruN a/Source/D2Common/COLLISN/Collisn.cpp b/Source/D2Common/COLLISN/Collisn.cpp
+--- a/Source/D2Common/COLLISN/Collisn.cpp	2026-12-05 18:46:10.227998715 -0800
++++ b/Source/D2Common/COLLISN/Collisn.cpp	2026-12-05 18:28:53.342238383 -0800
+@@ -339,7 +339,7 @@
+ // and missiles, Diablo II's sub-tile bits 1, 2 and 4, in place of its plain floor tiles' own.
+ static void COLLISION_ApplyD1Squares(D2ActiveRoomStrc* pRoom, D2RoomCollisionGridStrc* pCollisionGrid)
+ {
+-    const IblisD1Level* pD1 = IBLIS_ModD1Level(DUNGEON_GetLevelIdFromRoom(pRoom));
++    const IblisD1Level* pD1 = IBLIS_ModD1Level(DUNGEON_GetLevelIdFromRoom(pRoom), pRoom->pDrlgRoom && pRoom->pDrlgRoom->ptDrlgLevel && pRoom->pDrlgRoom->ptDrlgLevel->pDrlg ? pRoom->pDrlgRoom->ptDrlgLevel->pDrlg->dwGameLowSeed : 0);
+     if (!pD1 || !pRoom->pDrlgRoom || !pRoom->pDrlgRoom->ptDrlgLevel)
+         return;
+     const int nOriginX = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosX;
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-05 18:46:10.233389399 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-05 18:29:48.903730618 -0800
+@@ -888,6 +888,118 @@
+     }
+ }
+ 
++// Iblis Engine: the exits of a Diablo I place (manifest "exits", docs/MODDING.md "Exits"): each a linked pair of
++// permanent portals, one on the exit's square and its partner on the square of the target place's exit leading back,
++// opened when a player is in either place (looked for once a second); they stay for the game.
++#include "IblisD1Level.h"
++D2DrlgLevelStrc* __stdcall DRLG_GetLevel(D2DrlgStrc* pDrlg, int nLevelId); // 0x00642BB0
++void __stdcall DRLG_InitLevel(D2DrlgLevelStrc* pLevel); // 0x006424A0
++D2DrlgRoomStrc* __fastcall DRLG_GetRoomExFromLevelAndCoordinates(D2DrlgLevelStrc* pLevel, int nX, int nY); // 0x00642630
++D2ActiveRoomStrc* __fastcall DRLGACTIVATE_InitializeRoomEx(D2DrlgRoomStrc* pDrlgRoom); // 0x0061B730
++D2UnitStrc* __fastcall SUNIT_AllocUnitData(int, int, int, int, D2GameStrc*, D2ActiveRoomStrc*, char, int, unsigned int); // 0x00555230
++int __stdcall UNITS_ChangeAnimMode(D2UnitStrc* pUnit, int nMode); // 0x00624690
++void __fastcall SUNIT_LinkPortalCoordinates(D2UnitStrc* ptFirst, D2UnitStrc* ptSecond); // 0x00553590
++void __stdcall UNITS_StoreOwner(D2UnitStrc* pUnit, D2UnitStrc* pOwner); // 0x00621CE0
++unsigned char __stdcall UNITS_GetObjectPortalFlags(D2UnitStrc* pUnit); // 0x006222C0
++void __stdcall UNITS_SetObjectPortalFlags(D2UnitStrc* pUnit, unsigned char nPortalFlag); // 0x00622300
++void __stdcall DUNGEON_ToggleHasPortalFlag(D2ActiveRoomStrc* pRoom, int bSet); // 0x0061AED0
++void __fastcall GAME_ActivateRoom(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom); // 0x0052D0F0
++
++// The active room holding a square of a level's Diablo I grid, and the square's centre in sub-tiles.
++static D2ActiveRoomStrc* CLIENTS_D1SquareRoom(D2DrlgLevelStrc* pLevel, int nSquareX, int nSquareY, int* pX, int* pY)
++{
++    if (!pLevel->ptRoomFirst)
++        DRLG_InitLevel(pLevel);
++    *pX = 5 * pLevel->nPosX + 2 * nSquareX + 1;
++    *pY = 5 * pLevel->nPosY + 2 * nSquareY + 1;
++    D2DrlgRoomStrc* pDrlgRoom = DRLG_GetRoomExFromLevelAndCoordinates(pLevel, *pX / 5, *pY / 5);
++    return pDrlgRoom ? DRLGACTIVATE_InitializeRoomEx(pDrlgRoom) : 0;
++}
++
++static void CLIENTS_OpenModExits(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nLevelId)
++{
++    if (nLevelId <= 136 || !pRoom->pDrlgRoom || !pRoom->pDrlgRoom->ptDrlgLevel || !pRoom->pDrlgRoom->ptDrlgLevel->pDrlg)
++        return;
++    D2DrlgLevelStrc* pLevel = pRoom->pDrlgRoom->ptDrlgLevel;
++    D2DrlgStrc* pDrlg = pLevel->pDrlg;
++    const unsigned int nSeed = pDrlg->dwGameLowSeed;
++    const IblisD1Level* pD1 = IBLIS_ModD1Level(nLevelId, nSeed);
++    if (!pD1)
++        return;
++    // the pairs this process opened: per game, the level and exit, and the portal's id (0: none could open)
++    static struct { D2GameStrc* pGame; int nGameId, nLevelId, nExit, nPortalId; } aOpened[256];
++    static int nNextOpened;
++    for (int e = 0; e < pD1->nExits; ++e)
++    {
++        const int nExit = pD1->aExits[e][0];
++        int bOpen = 0;
++        for (int i = 0; i < 256 && !bOpen; ++i)
++        {
++            if (aOpened[i].pGame == pGame && aOpened[i].nGameId == pGame->nGameId && aOpened[i].nLevelId == nLevelId && aOpened[i].nExit == nExit)
++            {
++                D2UnitStrc* pObject = aOpened[i].nPortalId ? SUNIT_GetServerUnit(pGame, UNIT_OBJECT, aOpened[i].nPortalId) : 0;
++                bOpen = !aOpened[i].nPortalId || (pObject && pObject->dwClassId == 60);
++            }
++        }
++        if (bOpen)
++            continue;
++        const auto Remember = [&](int nOtherLevel, int nOtherExit, int nPortalId) {
++            aOpened[nNextOpened].pGame = pGame;
++            aOpened[nNextOpened].nGameId = pGame->nGameId;
++            aOpened[nNextOpened].nLevelId = nOtherLevel;
++            aOpened[nNextOpened].nExit = nOtherExit;
++            aOpened[nNextOpened].nPortalId = nPortalId;
++            nNextOpened = (nNextOpened + 1) % 256;
++        };
++        char szLine[200];
++        const int nTarget = IBLIS_ModD1ExitTarget(nLevelId, nExit);
++        const IblisD1Level* pTargetD1 = nTarget && DRLG_GetActNoFromLevelId(nTarget) == DRLG_GetActNoFromLevelId(nLevelId) ? IBLIS_ModD1Level(nTarget, nSeed) : 0;
++        int nBack = -1;
++        for (int b = 0; pTargetD1 && b < pTargetD1->nExits && nBack < 0; ++b)
++        {
++            if (IBLIS_ModD1ExitTarget(nTarget, pTargetD1->aExits[b][0]) == nLevelId)
++                nBack = b;
++        }
++        if (nBack < 0)
++        {
++            wsprintfA(szLine, "level %d exit %d: level %d is not a Diablo I place in the same act with an exit leading back, so it stays closed", nLevelId, nExit, nTarget);
++            IBLIS_ModLogLine(szLine);
++            Remember(nLevelId, nExit, 0);
++            continue;
++        }
++        D2DrlgLevelStrc* pTargetLevel = DRLG_GetLevel(pDrlg, nTarget);
++        int nX, nY, nTargetX, nTargetY;
++        D2ActiveRoomStrc* pHere = CLIENTS_D1SquareRoom(pLevel, pD1->aExits[e][1], pD1->aExits[e][2], &nX, &nY);
++        D2ActiveRoomStrc* pThere = pTargetLevel ? CLIENTS_D1SquareRoom(pTargetLevel, pTargetD1->aExits[nBack][1], pTargetD1->aExits[nBack][2], &nTargetX, &nTargetY) : 0;
++        D2UnitStrc* pPortal = pHere && pThere ? SUNIT_AllocUnitData(UNIT_OBJECT, 60, nX, nY, pGame, pHere, 1, 1, 0) : 0;
++        D2UnitStrc* pPartner = pPortal ? SUNIT_AllocUnitData(UNIT_OBJECT, 60, nTargetX, nTargetY, pGame, pThere, 1, 2, 0) : 0;
++        if (!pPartner)
++        {
++            wsprintfA(szLine, "level %d exit %d: the pair to level %d did not open", nLevelId, nExit, nTarget);
++            IBLIS_ModLogLine(szLine);
++            Remember(nLevelId, nExit, 0);
++            continue;
++        }
++        UNITS_ChangeAnimMode(pPortal, 1);
++        pPortal->pObjectData->InteractType = nTarget;
++        UNITS_SetObjectPortalFlags(pPortal, UNITS_GetObjectPortalFlags(pPortal) | 3);
++        pPartner->pObjectData->InteractType = nLevelId;
++        UNITS_SetObjectPortalFlags(pPartner, UNITS_GetObjectPortalFlags(pPartner) | 3);
++        UNITS_ChangeAnimMode(pPartner, 2);
++        SUNIT_LinkPortalCoordinates(pPortal, pPartner);
++        UNITS_StoreOwner(pPortal, pPartner);
++        UNITS_StoreOwner(pPartner, pPortal);
++        DUNGEON_ToggleHasPortalFlag(pHere, 0);
++        DUNGEON_ToggleHasPortalFlag(pThere, 0);
++        GAME_ActivateRoom(pGame, pThere);
++        Remember(nLevelId, nExit, pPortal->dwUnitId);
++        Remember(nTarget, pTargetD1->aExits[nBack][0], pPartner->dwUnitId);
++        wsprintfA(szLine, "level %d exit %d: opened at %d,%d, its partner in level %d (exit %d) at %d,%d", nLevelId, nExit, nX, nY, nTarget,
++                  pTargetD1->aExits[nBack][0], nTargetX, nTargetY);
++        IBLIS_ModLogLine(szLine);
++    }
++}
++
+ // 0x005380D0
+ void __fastcall CLIENTS_SynchronizePlayer(D2GameStrc* pGame, D2ClientStrc* pClient)
+ {
+@@ -904,7 +1016,10 @@
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pPlayer);
+     // before the rooms' new units go out to the client below
+     if (pRoom && pClient->dwClientState == 4 && pClient->nPlayerSyncCount % 25 == 1)   // in the game, once a second
++    {
+         CLIENTS_OpenModWaysIn(pGame, pPlayer, DUNGEON_GetLevelIdFromRoom(pRoom));
++        CLIENTS_OpenModExits(pGame, pRoom, DUNGEON_GetLevelIdFromRoom(pRoom));
++    }
+     LEVEL_RemoveUnitsExceptClientPlayer(pClientRoom, pClient);
+     LEVEL_UpdateUnitsInAdjacentRooms(pGame, pClientRoom, pClient);
+     STATLIST_ReportModifiedStats(pPlayer, pPlayer, D2GAME_UpdateAttribute);
+diff -ruN a/Source/Include/IblisD1Level.h b/Source/Include/IblisD1Level.h
+--- a/Source/Include/IblisD1Level.h	2026-12-05 18:46:10.229683742 -0800
++++ b/Source/Include/IblisD1Level.h	2026-12-05 18:28:36.577453164 -0800
+@@ -17,6 +17,8 @@
+     const unsigned char* pLight;    // 16 x 256: Diablo I's light, level 0 (full) to 15 (black)
+     int nCycles;
+     int aCycle[4][2];               // the colour ranges Diablo I turns one step each of its ticks (the Caves' lava)
++    int nExits;
++    int aExits[16][3];              // the place's ways to other places: which of its "exits", and the square (x, y)
+ };
+ // The palette layer (engine/platform/SdlVideo.cpp): with SDL presenting the frame, a Diablo I level's pillars keep
+ // Diablo I's colours. Each frame the layer keeps its own copy of the pillars it drew; a pixel still holding the pillar's
+@@ -24,4 +26,8 @@
+ extern "C" int IBLIS_D1PaletteActive();
+ extern "C" void IBLIS_D1Begin(int nWidth, int nHeight, const unsigned char* pRgb, const int (*pCycle)[2], int nCycles);
+ extern "C" void IBLIS_D1Blit(const unsigned char* pDc6, int nFrame, int nX, int nY, const unsigned char* pTable, int nLeft, int nTop, int nRight, int nBottom);
+-extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId);
++// The level's grid; a generated level's (manifest "d1" "generate") is made for the game's seed, the Drlg's
++// dwGameLowSeed, the same on the server and every client.
++extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGameSeed);
++// The level the place's exit leads to, or 0.
++extern "C" int IBLIS_ModD1ExitTarget(int nLevelId, int nExit);

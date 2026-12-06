@@ -278,6 +278,28 @@ framework step D4 in docs/DARKENING.md). Its `places` entry names three files:
 - **Not yet:** the walls going see-through in front of the player (Diablo I's transparency); the automap; a
   see-through effect (a portal's glow) over a pillar can show a few of its pixels in the level's colours.
 
+### Generated levels and exits
+
+A place's grid can be made by the mod's native code instead of read from a map (engine/patches/0021-d1-generated-levels.patch;
+framework step D6): `"d1": { "generate": "<a level.generate behaviour>", "param": "any text", "floors": ..., "pillars": ... }`.
+The behaviour (engine/include/IblisModApi.h, `IblisLevelRequest`) is given the level, the place's `param` and the game's
+seed, and writes the size (at most 256 x 256 squares), each square's pillar and SOL, and the squares its exits stand on.
+It runs when the place is first needed in a game, on the server and on each client, and must depend only on what the
+request gives it (the engine keeps one grid per level and seed). With `-modlog` each made level is logged with its seed
+and a hash of its grid. The place's levels.txt and lvlprest.txt rows still give it a preset map as large as its biggest
+grid (all plain floor; the squares give the collision). A behaviour reads the profile's files with `ReadFile`
+(the last mod that has a file wins), and a place may name another mod's art.
+
+`"exits": [ { "to": "<a place>" }, ... ]` are a place's ways to other Diablo I places in its act: Diablo I's stairs.
+A generated place's behaviour says where each stands; a place drawn from a map gives it, `{ "to": ..., "at": [x, y] }`
+in squares. Each is a linked pair of permanent portals, one on the exit's square and its partner on the square of the
+target's exit leading back, opened the first time a player is in either place and kept for the game. An exit to a
+place with no exit back stays closed (the log says so). For now the pair is drawn as red portals; Diablo I's stairs
+themselves are in the pillars.
+
+`tests/mods/test-generate` (it needs the Darkening's converted files) makes two places from the Anvil of Fury's grid,
+mirrored by the seed, linked by one exit each.
+
 ## Strings
 
 A mod adds or replaces the game's text with `strings/*.json`, read in file-name order, later mods last:
@@ -345,7 +367,9 @@ A mod brings compiled code by naming a 64-bit DLL inside it and the interface it
 
 The interface is `engine/include/IblisModApi.h`, plain C. After the profile's mods are read the engine loads each
 library in load order (from a folder mod, or unpacked from a `.zip` mod; not from an `.mpq`) and calls its one export,
-`int IblisModInit(const IblisEngine* pEngine)`. The mod registers its behaviours there by kind and name
+`int IblisModInit(const IblisEngine* pEngine)` (a mod built for a newer engine of the same interface checks
+`pEngine->nSize` before using a function added at the end: `ReadFile` came after the first). The mod registers its
+behaviours there by kind and name
 (`pEngine->Register("place.enter", "mymod.welcome", &Welcome)`) and returns the `IBLIS_MOD_INTERFACE` it was built
 with. The game stops with a message naming the mod when the manifest's `interface` or the library's answer isn't the
 engine's, the library isn't in the mod or doesn't load, it has no `IblisModInit`, or a manifest names a behaviour no
@@ -361,6 +385,7 @@ The kinds of behaviour so far:
 | Kind | Called | Gets |
 |---|---|---|
 | `place.enter` | On the server, when a player comes into a place whose `places` entry names it as `"onEnter"` | `IblisPlaceEvent`: the level, the level he came from (0 when he starts there), his unit id and name, the place's name |
+| `level.generate` | On the server and each client, when a Diablo I place whose `"d1"` names it as `"generate"` is first needed in a game | `IblisLevelRequest`: the level, the place's `param` and the game's seed; it writes the grid and the exits (see "Generated levels and exits") |
 
 `tests/mods/test-native` is the example: its library (the CMake target `test_native`) writes a line to ModLog.txt
 when a player comes into its test town. Libraries are build output, so they are never committed: a mod's repo keeps

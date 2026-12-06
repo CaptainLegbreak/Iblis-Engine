@@ -1,0 +1,3 @@
+Name	Animate	AutoMap	Def	Dt1Mask	Expansion	File1	File2	File3	File4	File5	File6	Files	FillBlanks	KillEdge	LevelId	Logicals	Outdoors	PopPad	Pops	Populate	Scan	SizeX	SizeY
+Iblis Generated A	0	0		63	0	Darkening\anvil.ds1	0	0	0	0	0	1	0	0	Iblis Generated A	0	1	0	0	0	0	0	0
+Iblis Generated B	0	0		63	0	Darkening\anvil.ds1	0	0	0	0	0	1	0	0	Iblis Generated B	0	1	0	0	0	0	0	0

@@ -1,0 +1,23 @@
+{
+  "id": "test-generate",
+  "name": "Test generated Diablo I levels",
+  "version": "0.1.0",
+  "requires": [ "iblis-darkening" ],
+  "native": { "library": "native\\test_generate.dll", "interface": 1 },
+  "places": [
+    {
+      "level": "Iblis Generated A", "from": "Act 1 - Town", "way": "portal",
+      "d1": { "generate": "test-generate.mirror", "param": "A",
+              "palette": "data\\global\\darkening\\levels\\anvil.d1pal", "cycle": [[1, 31]],
+              "floors": "data\\global\\darkening\\tiles\\l3_floor", "pillars": "data\\global\\darkening\\tiles\\l3_upper" },
+      "exits": [ { "to": "Iblis Generated B" } ]
+    },
+    {
+      "level": "Iblis Generated B",
+      "d1": { "generate": "test-generate.mirror", "param": "B",
+              "palette": "data\\global\\darkening\\levels\\anvil.d1pal", "cycle": [[1, 31]],
+              "floors": "data\\global\\darkening\\tiles\\l3_floor", "pillars": "data\\global\\darkening\\tiles\\l3_upper" },
+      "exits": [ { "to": "Iblis Generated A" } ]
+    }
+  ]
+}
