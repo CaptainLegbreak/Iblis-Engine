@@ -1,0 +1,138 @@
+diff -ruN a/Source/D2Client/UI/SkillDesc.cpp b/Source/D2Client/UI/SkillDesc.cpp
+--- a/Source/D2Client/UI/SkillDesc.cpp	2026-12-05 20:00:03.950082862 -0800
++++ b/Source/D2Client/UI/SkillDesc.cpp	2026-12-05 20:05:48.980248652 -0800
+@@ -1373,6 +1373,55 @@
+     return 1;
+ }
+ 
++// Iblis Engine: fills a D2R line's string with calcA / calcB (and, for synergies, a skill name first). A value that
++// isn't whole is written with one decimal, as D2R does ("+0.2 seconds per level"): its number code becomes a string.
++static void SKILLDESC_IblisFillDivided(Unicode* wszOut, const Unicode* wszFormat, const Unicode* wszName, int nA, int nB)
++{
++    if (!nB || !(nA % nB))
++    {
++        const int nValue = nB ? nA / nB : nA;
++        if (wszName)
++            UNICODE_Sprintf(0x64, wszOut, wszFormat, wszName, nValue);
++        else
++            UNICODE_Sprintf(0x64, wszOut, wszFormat, nValue);
++        return;
++    }
++
++    Unicode wszCopy[256];
++    int bSign = 0;
++    int nOut = 0;
++    int bDone = 0;
++    for (const Unicode* p = wszFormat; p->wChar && nOut < 250; ++p)
++    {
++        if (!bDone && p[0].wChar == '%' && (p[1].wChar == 'd' || p[1].wChar == 'i' || (p[1].wChar == '+' && (p[2].wChar == 'd' || p[2].wChar == 'i'))))
++        {
++            bSign = p[1].wChar == '+';
++            wszCopy[nOut++].wChar = '%';
++            wszCopy[nOut++].wChar = 's';
++            p += bSign ? 2 : 1;
++            bDone = 1;
++            continue;
++        }
++        if (!bDone && p[0].wChar == '%' && p[1].wChar)
++        {
++            wszCopy[nOut++] = *p++;   // an earlier code (the name's %s) as it stands
++        }
++        wszCopy[nOut++] = *p;
++    }
++    wszCopy[nOut].wChar = 0;
++
++    const int nTenths = nA * 10 / nB;
++    const int nAbs = nTenths < 0 ? -nTenths : nTenths;
++    char szNumber[32];
++    wsprintfA(szNumber, "%s%d.%d", nTenths < 0 ? "-" : (bSign ? "+" : ""), nAbs / 10, nAbs % 10);
++    Unicode wszNumber[32];
++    UNICODE_ToUnicode(wszNumber, szNumber, 32);
++    if (wszName)
++        UNICODE_Sprintf(0x64, wszOut, wszCopy, wszName, wszNumber);
++    else
++        UNICODE_Sprintf(0x64, wszOut, wszCopy, wszNumber);
++}
++
+ // 0x004E7430
+ static int __stdcall SKILLDESC_FormatSignedDecimal(Unicode* wszText, int bPrefixSign, int nValue, int nFraction)
+ {
+@@ -6217,9 +6266,9 @@
+         {
+             return 0;
+         }
+-        const int nValue = (pSkillDescTxt->nDescLine[nLine] == 79 && nCalcB) ? nCalcA / nCalcB : nCalcA;
+         sub_00403040_VectorConstructor(wszMessage, 2, 0x64, NPCMENU_ClearUnicode);
+-        UNICODE_Sprintf(0x64, wszMessage, D2LANG_GetStringFromTblIndex(nStringA), D2LANG_GetStringFromTblIndex(nStringB), nValue);
++        SKILLDESC_IblisFillDivided(wszMessage, D2LANG_GetStringFromTblIndex(nStringA), D2LANG_GetStringFromTblIndex(nStringB),
++            nCalcA, pSkillDescTxt->nDescLine[nLine] == 79 ? nCalcB : 0);
+         sub_00526700(wszText, wszMessage);
+         sub_00526700(wszText, D2LANG_GetStringFromTblIndex(0xF9E));
+         break;
+@@ -6242,10 +6291,10 @@
+         {
+             return 0;
+         }
+-        const int nValue = nCalcB ? nCalcA / nCalcB : nCalcA;
+-        const int nString = (nValue != 1 && (unsigned short)nStringB != 0x1506 && nStringB) ? nStringB : nStringA;
++        const int bOne = nCalcB ? nCalcA == nCalcB : nCalcA == 1;
++        const int nString = (!bOne && (unsigned short)nStringB != 0x1506 && nStringB) ? nStringB : nStringA;
+         sub_00403040_VectorConstructor(wszMessage, 2, 0x64, NPCMENU_ClearUnicode);
+-        UNICODE_Sprintf(0x64, wszMessage, D2LANG_GetStringFromTblIndex(nString), nValue);
++        SKILLDESC_IblisFillDivided(wszMessage, D2LANG_GetStringFromTblIndex(nString), 0, nCalcA, nCalcB);
+         sub_00526700(wszText, wszMessage);
+         sub_00526700(wszText, D2LANG_GetStringFromTblIndex(0xF9E));
+         break;
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-05 19:48:13.095215101 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-05 20:05:48.978779267 -0800
+@@ -2392,6 +2392,39 @@
+ }
+ 
+ // 0x00646460
++// Iblis Engine: D2R's skillcalc rows for skills.txt's Param9-Param20, which 1.14d's table lacks (a mod's
++// skills.txt patch keeps them, engine/platform/Mods.cpp): par9-pa12 (rows 80-83), ln91/dm91/ln21/dm21 (84-87),
++// pa13-pa20 (105-112), ln43/ln65/ln87/ln92 (113-116), dm43/dm65/dm87/dm92 (117-120). Others are 0.
++extern "C" int IBLIS_SkillExtraParam(int nSkillId, int nParam);
++static int SKILLS_IblisExtraParamValue(int nCalc, int nSkillId, int nSkillLevel)
++{
++    if (nCalc >= 80 && nCalc <= 83)
++        return IBLIS_SkillExtraParam(nSkillId, 9 + nCalc - 80);
++    if (nCalc >= 105 && nCalc <= 112)
++        return IBLIS_SkillExtraParam(nSkillId, 13 + nCalc - 105);
++
++    int nFirst;
++    int bDiminishing;
++    switch (nCalc)
++    {
++    case 84: nFirst = 9; bDiminishing = 0; break;    // ln91
++    case 85: nFirst = 9; bDiminishing = 1; break;    // dm91
++    case 86: nFirst = 11; bDiminishing = 0; break;   // ln21
++    case 87: nFirst = 11; bDiminishing = 1; break;   // dm21
++    default:
++        if (nCalc >= 113 && nCalc <= 120)
++        {
++            nFirst = 13 + 2 * ((nCalc - 113) & 3);
++            bDiminishing = nCalc >= 117;
++            break;
++        }
++        return 0;
++    }
++    const int nA = IBLIS_SkillExtraParam(nSkillId, nFirst);
++    const int nB = IBLIS_SkillExtraParam(nSkillId, nFirst + 1);
++    return bDiminishing ? SKILLS_CalcDiminishingValue(nSkillLevel, nA, nB) : nA + (nSkillLevel - 1) * nB;
++}
++
+ int __stdcall SKILLS_GetSpecialParamValue(D2UnitStrc* pUnit, int nParamId, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = DATATBLS_GetSkillsTxtRecordInl(nSkillId);
+@@ -2714,7 +2747,8 @@
+         nResult = SKILLS_EvaluateSkillFormulaInl(pUnit, pSkillsTxtRecord->dwSkPoints, nSkillId, nSkillLevel);
+         break;
+     default:
+-        nResult = 0;
++        // Iblis Engine: D2R's skillcalc rows past 1.14d's (a mod's skillcalc.txt adds them), for its Param9-Param20
++        nResult = SKILLS_IblisExtraParamValue(nParam, nSkillId, nSkillLevel);
+         break;
+     }
+ 
