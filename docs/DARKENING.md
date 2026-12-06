@@ -42,7 +42,7 @@ Each step is one PR with its check.
 | D9 | Diablo I's interface | Talk boxes with scrolling speech, the text-menu shops, Cain's identify, item boxes and ground labels in Diablo I's look; the classic inventory option (the Darkening repo's PIPELINE.md, decision 6) | Every Tristram townsperson talks and trades through Diablo I's screens; an item's box matches Diablo I's |
 | D10 | Content switches | A host setting that leaves out rows a mod marks (the `hellfire` mark): Hellfire's quests, townsfolk and places, with its progress kept, never cleared | A Hellfire-off game shows no Hive, Crypt or Hellfire townsfolk; the same character's Hellfire progress is back in a Hellfire-on game |
 
-Status: D1, D2, D3 and D5 are done (2026-12-05); D5's interface has the behaviours `place.enter` and `level.generate`, and D7 adds the kinds its Diablo I code needs. D6 is done (2026-12-05): Diablo I's 16 dungeon levels and Hellfire's 8, made for the game's seed by Devilution's own generators (the Darkening's native code, under the Sustainable Use License, the owner's choice), linked by their stairs from Old Tristram down; level 15's stairs to 16 wait on Lazarus (D8), as do the ways up to town, and the Hive and Crypt are entered by a way in from Old Tristram until the Darkening has Hellfire's Tristram (the Darkening's native/README.md). D4 is done: Old Tristram drawn, lit and walkable from Diablo I's pillars, in Diablo I's own colours with Diablo I's light, and the Caves' lava cycling (the palette layer, D4b, with SDL presenting; without SDL the pillars use their nearest Diablo II colours). Still to come on the layer: Diablo I's see-through walls and the automap. D2's whole-sprite monsters need only data on the same engine change (a one-layer COF and `.dc6` files); the Diablo I Zombie waits on the Darkening's monster rows (held until D7). Diablo I's 20 frames a second are written as Diablo II speed 205 (204.8 exactly; one frame in 1,280 early, and every animation restarts long before), so no fractional rate was needed. D7 so far (2026-12-05): the engine's `level.populate` and `monster.ai` kinds; Diablo I's monsters placed by Devilution's own `InitMonsters` for the game's seed, drawn from their own rows and sprites, and thinking with Diablo I's own AI routines (`MAI_*`) on their level rebuilt from the seed; ranged and casting monsters fire Diablo's missiles as missiles.txt rows on Diablo II's own missile functions (monstats MissA2/MissS1, the monster's damage for that mode as Diablo's element, Diablo's art read as `.dc6`, engine/patches/0026); the decision (2026-12-05): Diablo II's own functions wherever they match Diablo's behaviour, native code only where they don't. The players' spells whose Diablo II model is their behaviour (15: Firebolt, Fireball, Elemental, Immolation, Charged Bolt, Lightning, Chain Lightning, Fire Wall, Flame Wave, Lightning Wall, Ring of Fire, Inferno, Nova, Flash, Holy Bolt) cast and hit, checked with `-testuse` (engine/patches/0027). Skills run in a mod's native code (`skill.cast`, engine/patches/0029): the Darkening's Healing, Heal Other, Teleport and Phasing do. Still to come in D7: more native skills, and native missile behaviours, for the rest (the other spells and class skills, the Runes, Guardian, Apocalypse, Blood Star; lightning chains, acid puddles, Diablo's and Lazarus's spells), listed in the Darkening's deferred.txt.
+Status: D1, D2, D3 and D5 are done (2026-12-05); D5's interface has the behaviours `place.enter` and `level.generate`, and D7 adds the kinds its Diablo I code needs. D6 is done (2026-12-05): Diablo I's 16 dungeon levels and Hellfire's 8, made for the game's seed by Devilution's own generators (the Darkening's native code, under the Sustainable Use License, the owner's choice), linked by their stairs from Old Tristram down; level 15's stairs to 16 wait on Lazarus (D8), as do the ways up to town, and the Hive and Crypt are entered by a way in from Old Tristram until the Darkening has Hellfire's Tristram (the Darkening's native/README.md). D4 is done: Old Tristram drawn, lit and walkable from Diablo I's pillars, in Diablo I's own colours with Diablo I's light, and the Caves' lava cycling (the palette layer, D4b, with SDL presenting; without SDL the pillars use their nearest Diablo II colours). Still to come on the layer: Diablo I's see-through walls and the automap. D2's whole-sprite monsters need only data on the same engine change (a one-layer COF and `.dc6` files); the Diablo I Zombie waits on the Darkening's monster rows (held until D7). Diablo I's 20 frames a second are written as Diablo II speed 205 (204.8 exactly; one frame in 1,280 early, and every animation restarts long before), so no fractional rate was needed. D7 so far (2026-12-05): the engine's `level.populate` and `monster.ai` kinds; Diablo I's monsters placed by Devilution's own `InitMonsters` for the game's seed, drawn from their own rows and sprites, and thinking with Diablo I's own AI routines (`MAI_*`) on their level rebuilt from the seed; ranged and casting monsters fire Diablo's missiles as missiles.txt rows on Diablo II's own missile functions (monstats MissA2/MissS1, the monster's damage for that mode as Diablo's element, Diablo's art read as `.dc6`, engine/patches/0026); the decision (2026-12-05): Diablo II's own functions wherever they match Diablo's behaviour, native code only where they don't. The players' spells whose Diablo II model is their behaviour (15: Firebolt, Fireball, Elemental, Immolation, Charged Bolt, Lightning, Chain Lightning, Fire Wall, Flame Wave, Lightning Wall, Ring of Fire, Inferno, Nova, Flash, Holy Bolt) cast and hit, checked with `-testuse` (engine/patches/0027). Skills run in a mod's native code (`skill.cast`, engine/patches/0029): the Darkening's Healing, Heal Other, Teleport and Phasing do. Native missile behaviours (`missile.move`, engine/patches/0033, 0037, 0039, 0041, 0046) then gave the rest: the Charged Bolt's wander, Lightning's chain, the five Runes, Guardian, Apocalypse, Blood Star and Bone Spirit, with their life costs; every spell the Darkening ships casts and hits (the sweep below). Still to come in D7: the class skills that aren't spells, acid puddles, Diablo's and Lazarus's spells, and Sentinel and Mind Mace once the owner gives their numbers, listed in the Darkening's deferred.txt.
 
 After D10 the work is the mod's content on these pieces: every quest (cut ones included), the Uber bosses, the
 twenty drafted spells, balance.
@@ -52,6 +52,49 @@ twenty drafted spells, balance.
 - D2, D3, D4, D8 to D10 are engine features: `engine/patches/` for the game source, `engine/platform/` for new code,
   each listed in docs/DIFFERENCES.md.
 - D5 is the engine's native mod interface, general.
+
+D7's spell sweep (2026-12-06): every spell the Darkening ships (32; Sentinel and Mind Mace wait on the owner's numbers,
+Stone Skin on a model), each cast twice at a stunned skeleton with `-testuse` after two Healings (`-profile darkening
+-testlevel 38 -testdummy 2 -testskills 5`, spell level 5), from the life drops `-modlog` records and the native
+behaviours' own lines, screens checked by eye. Every damage spell hits; the rest do what they do. The sweep found two
+engine regressions from the Warlock port's table changes, both fixed: missiles.txt's plain Range (0042; every missile
+of a mod profile ended as it was made, #199) and skills' calc1 (0045; Charged Bolt and Inferno made nothing, #203).
+
+| Spell | Result |
+|---|---|
+| Rage | the caster's blood boils for 370 frames (+2, +1.5 and +2 strength, dexterity and vitality a level), then the fatigue |
+| Guardian | hits: 6 drops, 248 life in two casts |
+| Rune of Fire | hits: 1 drop, 37 life in two casts |
+| Lightning Wall | hits: 95 drops, 364 life in two casts |
+| Rune of Light | hits: 1 drop, 11 life in two casts |
+| Rune of Stone | laid at the dummy, goes off and stones it (stunned; SkillState returned 1) |
+| Ring of Fire | hits: 108 drops, 566 life in two casts |
+| Rune of Nova | hits: 2 drops, 73 life in two casts |
+| Rune of Immolation | hits: 2 drops, 889 life in two casts |
+| Mana Shield | casts (Diablo II's Energy Shield with Diablo's terms) |
+| Phasing | moves the caster 4 to 6 squares |
+| Teleport | moves the caster to the point |
+| Stone Curse | stones the dummy for 220 frames |
+| Elemental | hits: 2 drops, 73 life in two casts |
+| Healing | heals the caster (38 to 62 at level 5) |
+| Heal Other | casts; it heals only another player, and the test has one player, so its heal is not shown here |
+| Holy Bolt | hits: 2 drops, 85 life in two casts |
+| Flash | hits: 2 drops, 37 life in two casts |
+| Blood Boil | the same as Rage |
+| Charged Bolt | hits: 4 drops, 22 life in two casts |
+| Firebolt | hits: 2 drops, 23 life in two casts |
+| Fire Wall | hits: 105 drops, 399 life in two casts |
+| Inferno | hits: 18 drops, 42 life in two casts |
+| Lightning | hits: 2 drops, 117 life in two casts |
+| Bone Spirit | hits: 2 drops, 56759 life in two casts (a third of the dummy's life each) |
+| Chain Lightning | hits: 2 drops, 12 life in two casts |
+| Fireball | hits: 2 drops, 80 life in two casts |
+| Flame Wave | hits: 104 drops, 1795 life in two casts |
+| Blood Star | hits: 2 drops, 103 life in two casts |
+| Immolation | hits: 2 drops, 70 life in two casts |
+| Nova | hits: 2 drops, 76 life in two casts |
+| Apocalypse | hits: 1 drop, 200 life in two casts |
+
 - D6 and D7's Diablo I code (generators, AI, spells) is the Darkening's own native code, in its repository, built
   against D5's interface. Ported from Diablo I's behaviour as the Darkening repo records it; any code taken from
   DevilutionX only after checking its licence (docs/ARCHITECTURE.md §7).
