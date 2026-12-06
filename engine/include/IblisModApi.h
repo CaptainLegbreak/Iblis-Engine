@@ -228,6 +228,9 @@ typedef struct IblisEngine
     int (*MissileTurn)(int nX, int nY);                  /* head for that point, at its speed */
     int (*MissileEnd)(void);                             /* gone after this frame (as if it hit nothing) */
     int (*MissileSpawn)(const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);   /* another, on this side, its owner's, same skill and level */
+    /* the nearest living player or monster (its owner too) within nRadius sub-tiles of the missile on either axis, as
+     * this side knows them: 1 and its type (IBLIS_UNIT_*), id and position, or 0; any pointer may be null */
+    int (*MissileFindUnit)(int nRadius, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);
