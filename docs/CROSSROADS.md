@@ -103,8 +103,21 @@ released before it.
     it's listed, its lock's token and text out) lets the engine's client name the mods that differ before
     joining (C6).
   - Not yet: profiles (`SID_READUSERDATA` answers every key empty), ads, the news beyond the message of the day.
+- **C6, the realm list** (`engine/crossroads/Server.cpp`; `--realm NAME`, `--realm-port PORT`, the lobby's
+  port + 1 by default):
+  - `SID_QUERYREALMS2` lists the server's one realm; `SID_LOGONREALMEX` checks the client's proof (the hash of its
+    token, the server's and the hash of "password", which 1.14d's client always sends as the realm password) and
+    answers with a one-use cookie, the realm's address and its port in network order (the client turns it round
+    with `ntohs`, `BNSEND_SetRealmLogonReply`), and the unique name (the account's: 1.14d asks for the realm
+    before it enters chat).
+  - The realm's port speaks MCP (the protocol byte 1, a 3-byte header: a 16-bit length and the id).
+    `MCP_STARTUP` takes the cookie once (two minutes at most) and answers 0, or "no Battle.net connection"
+    (0x0C); `MCP_CHARLIST` and `MCP_CHARLIST2` answer with no characters (C7 keeps them); `MCP_MOTD` gives the
+    message of the day.
+  - **Checked in the game:** 1.14d's client, after logging on, lists the realm, logs on to it, connects to the
+    realm's port and reaches character select with "Current Realm: Crossroads" and an empty list.
 - **Check:** `python3 tests/crossroads/lobby_test.py PATH_TO_crossroads` runs two scripted clients that send
-  what 1.14d's client sends, with a broken SHA-1 written apart from the server's (43 checks: file transfers, accounts and their
+  what 1.14d's client sends, with a broken SHA-1 written apart from the server's (49 checks: the realm list and logon, MCP startup, file transfers, accounts and their
   rules, logons, channels, talk, whispers, emotes, friends, games by list and by name, a game's mod lock, a host leaving, accounts
   and friends kept across a restart). It passes with the Linux build and with the Windows build under Wine.
 

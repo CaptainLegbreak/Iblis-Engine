@@ -78,10 +78,18 @@ enum : std::uint8_t
     kChatEvent = 0x0F, kLeaveChat = 0x10, kLocaleInfo = 0x12, kCheckAd = 0x15, kStartAdvEx3 = 0x1C,
     kClientId2 = 0x1E, kLeaveGame = 0x1F, kDisplayAd = 0x21, kNotifyJoin = 0x22, kPing = 0x25,
     kReadUserData = 0x26, kWriteUserData = 0x27, kGetFileTime = 0x33, kLogonResponse2 = 0x3A,
-    kCreateAccount2 = 0x3D, kQueryRealms2 = 0x40, kNewsInfo = 0x46, kAuthInfo = 0x50, kAuthCheck = 0x51,
+    kCreateAccount2 = 0x3D, kLogonRealmEx = 0x3E, kQueryRealms2 = 0x40, kNewsInfo = 0x46, kAuthInfo = 0x50, kAuthCheck = 0x51,
     // Crossroads' own, which 1.14d's client never sends (docs/CROSSROADS.md, "The content lock"):
     kSetLock = 0xA0,    // the client's mod lock (E6): token, then the lock's text
     kGameLock = 0xA1,   // a listed game's lock, by name: name in; name, found, token and text out
+};
+
+// The realm's messages (MCP), by the public notes' names: a 3-byte header, a 16-bit length and the id.
+enum : std::uint8_t
+{
+    kMcpNull = 0x00, kMcpStartup = 0x01, kMcpCharCreate = 0x02, kMcpCreateGame = 0x03, kMcpJoinGame = 0x04,
+    kMcpGameList = 0x05, kMcpGameInfo = 0x06, kMcpCharLogon = 0x07, kMcpCharDelete = 0x0A, kMcpMotd = 0x12,
+    kMcpCharList = 0x17, kMcpCharUpgrade = 0x18, kMcpCharList2 = 0x19,
 };
 
 // Chat events (SID_CHATEVENT).
