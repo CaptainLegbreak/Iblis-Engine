@@ -1422,6 +1422,7 @@ const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
+void WriteLockReport(ModState& tState);   // E6, at the end of the file
 int NativeRegister(const char* szKind, const char* szName, void* pfnBehaviour)
 {
     if (!szKind || !szName || !*szName || !pfnBehaviour)
@@ -1640,7 +1641,10 @@ const ModState& State()
         ReadManifest(*pMod);
     SortMods(sState);
     if (HasFlag("modreport"))
+    {
         WriteReport(sState);
+        WriteLockReport(sState);
+    }
     sState.bActive = true;
     sState.bLog = HasFlag("modlog");
     if (sState.bLog)
@@ -4419,4 +4423,165 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
 extern "C" void IBLIS_ModFree(void* p)
 {
     std::free(p);
+}
+
+// The multiplayer content lock (E6, docs/MODDING.md "Multiplayer"). A game's players must have the same gameplay
+// mods: the same ids, versions and file contents, in the same load order. Visual mods may differ per player, and
+// server mods run only on the host, so neither is in the lock. The lock is a text, one line per gameplay mod
+// ("id version hash"), and a 32-bit token from its hash, which a client sends in the join packet (0x68) in the
+// constant 1.14d's server never reads (nKey2), and checks with CCMD_CanClientJoinGame (engine/patches/0094).
+// Without a profile nothing changes: the packet is 1.14d's and the host answers as 1.14d does.
+namespace
+{
+const unsigned int kStockJoinKey = 0x91A519B6;    // nKey2 as 1.14d's client sends it
+const unsigned int kNoLockToken = 0x1B115000;     // an engine client with a profile and no gameplay mods
+const int kStockVersion = 0xE;
+const int kLockedVersion = 0x4900000E;            // a client with gameplay mods: 1.14d's hosts refuse it (0x10)
+const unsigned int IBLIS_LOCK_ERROR = 0x30;       // the server error code for "different mods" (1.14d uses 1 to 26)
+
+std::uint64_t Fnv64(const void* pData, size_t nSize, std::uint64_t nHash)
+{
+    const unsigned char* p = static_cast<const unsigned char*>(pData);
+    for (size_t i = 0; i < nSize; ++i)
+    {
+        nHash ^= p[i];
+        nHash *= 0x100000001B3ull;
+    }
+    return nHash;
+}
+
+struct ContentLock
+{
+    bool bReady = false;
+    bool bEmpty = true;       // no gameplay mods: the join packet keeps 1.14d's version
+    std::string sText;        // the lock's lines
+    std::string sExempt;      // the visual and server mods, for the report
+    unsigned int nToken = 0;
+};
+
+std::string Hex(std::uint64_t n, int nDigits)
+{
+    static const char* kDigits = "0123456789abcdef";
+    std::string s(static_cast<size_t>(nDigits), '0');
+    for (int i = nDigits - 1; i >= 0; --i, n >>= 4)
+        s[static_cast<size_t>(i)] = kDigits[n & 15];
+    return s;
+}
+
+const ContentLock& Lock()
+{
+    static ContentLock sLock;
+    if (sLock.bReady)
+        return sLock;
+    sLock.bReady = true;
+    ModState& tState = const_cast<ModState&>(State());
+    std::uint64_t nAll = 0xCBF29CE484222325ull;
+    for (const auto& pMod : tState.aMods)
+    {
+        // A classic mod (no manifest) changes whatever its files change, so it is locked as gameplay.
+        const std::string sKind = pMod->bManifest ? pMod->sKind : std::string("gameplay");
+        const std::string sVersion = pMod->bManifest ? pMod->sVersion : std::string("-");
+        if (sKind != "gameplay")
+        {
+            sLock.sExempt += "  " + pMod->sId + " " + sVersion + ", " + sKind + "\r\n";
+            continue;
+        }
+        // The mod's files by name, each name and its bytes; manifest.json too (the rules and the version).
+        std::vector<std::string> aFiles = ModFiles(*pMod);
+        if (pMod->bManifest)
+            aFiles.push_back("manifest.json");
+        for (std::string& sFile : aFiles)
+            sFile = Lower(sFile);
+        std::sort(aFiles.begin(), aFiles.end());
+        aFiles.erase(std::unique(aFiles.begin(), aFiles.end()), aFiles.end());
+        std::uint64_t nHash = 0xCBF29CE484222325ull;
+        for (const std::string& sFile : aFiles)
+        {
+            const std::string sBytes = sFile == "manifest.json" ? ManifestText(*pMod) : ReadModFile(*pMod, sFile);
+            const std::uint64_t nSize = sBytes.size();
+            nHash = Fnv64(sFile.data(), sFile.size() + 1, nHash);
+            nHash = Fnv64(&nSize, sizeof(nSize), nHash);
+            nHash = Fnv64(sBytes.data(), sBytes.size(), nHash);
+        }
+        const std::string sLine = pMod->sId + " " + sVersion + " " + Hex(nHash, 16);
+        sLock.sText += sLine + "\r\n";
+        nAll = Fnv64(sLine.data(), sLine.size() + 1, nAll);
+        sLock.bEmpty = false;
+    }
+    if (sLock.bEmpty)
+        sLock.nToken = kNoLockToken;
+    else
+    {
+        sLock.nToken = static_cast<unsigned int>(nAll ^ (nAll >> 32));
+        if (sLock.nToken == kStockJoinKey || sLock.nToken == kNoLockToken)
+            sLock.nToken ^= 1;
+    }
+    return sLock;
+}
+
+std::string TokenText(unsigned int nToken)
+{
+    return Hex(nToken, 8);
+}
+}
+
+// The join packet's version (client, INV_SendGameLogon): 1.14d's 0xE, or kLockedVersion with gameplay mods.
+extern "C" int IBLIS_ModLockVersion(int nVersion)
+{
+    if (!State().bActive || Lock().bEmpty)
+        return nVersion;
+    return kLockedVersion;
+}
+
+// The join packet's nKey2 (client): 1.14d's constant without a profile, else the lock's token.
+extern "C" unsigned int IBLIS_ModLockKey(unsigned int nKey)
+{
+    if (!State().bActive)
+        return nKey;
+    return Lock().nToken;
+}
+
+// The host's answer to a join (CCMD_CanClientJoinGame, in place of 1.14d's version check): 0 to let it go on,
+// 0x10 (1.14d's "different version") for a client that isn't the engine, IBLIS_LOCK_ERROR for an engine client
+// whose gameplay mods differ.
+extern "C" unsigned int IBLIS_ModLockCheck(int nVersion, unsigned int nKey, const char* szClientName)
+{
+    const bool bEngineClient = nKey != kStockJoinKey;
+    const bool bHostEmpty = !State().bActive || Lock().bEmpty;
+    const unsigned int nWanted = bHostEmpty ? kNoLockToken : Lock().nToken;
+    unsigned int nResult = 0;
+    if (!bEngineClient)
+        nResult = (nVersion == kStockVersion && bHostEmpty) ? 0 : 0x10;
+    else if (nVersion != kStockVersion && nVersion != kLockedVersion)
+        nResult = 0x10;   // neither 1.14d's version nor a lock's: another program
+    else
+        nResult = nKey == nWanted ? 0 : IBLIS_LOCK_ERROR;
+    if (State().bActive && State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", std::string("Join from \"") + (szClientName ? szClientName : "") + "\": "
+            + (bEngineClient ? "lock " + TokenText(nKey) : std::string("1.14d's client")) + ", this game's lock " + TokenText(nWanted) + ": "
+            + (nResult == 0 ? "joined" : nResult == 0x10 ? "refused (different version)" : "refused (different mods)") + "\r\n");
+    return nResult;
+}
+
+// The text an engine client shows when the host refuses it for its mods (GAME_DrawLoadingText, engine/patches/0094).
+extern "C" const wchar_t* IBLIS_ModLockRefusedText()
+{
+    static std::wstring sText;
+    const std::string sMine = State().bActive && !Lock().bEmpty ? "lock " + TokenText(Lock().nToken) : std::string("no gameplay mods");
+    sText = Widen("This game's gameplay mods differ from yours (" + sMine + "). Every player needs the host's gameplay mods, at the same versions; see ModReport.txt.");
+    return sText.c_str();
+}
+
+namespace   // with the declaration near the top of the file
+{
+// For -modreport: the lock, as another player compares it.
+void WriteLockReport(ModState& tState)
+{
+    const ContentLock& tLock = Lock();
+    std::string sText = "\r\nMultiplayer lock (every player in a game needs the same): ";
+    sText += tLock.bEmpty ? std::string("no gameplay mods; 1.14d's players can join") : TokenText(tLock.nToken);
+    sText += "\r\n" + (tLock.bEmpty ? std::string() : tLock.sText);
+    sText += "Not in the lock (visual and server mods):\r\n" + (tLock.sExempt.empty() ? std::string("  none\r\n") : tLock.sExempt);
+    AppendFile(tState.sBase + "ModReport.txt", sText);
+}
 }
