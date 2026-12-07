@@ -249,6 +249,11 @@ typedef struct IblisMonsterDrop
     const char* szPrefix;       /* a magic item's prefix and suffix (null for none: one of them at least) */
     const char* szSuffix;
     const char* szUnique;       /* a unique item's uniqueitems.txt index */
+    /* a charged skill on the item, as a Diablo staff's spell (engine/patches/0090): a skills.txt name (null for none,
+     * as a mod built before these fields leaves it), its level and its charges */
+    const char* szChargedSkill;
+    int nChargedLevel;
+    int nCharges;
 } IblisMonsterDrop;
 typedef int (*IblisMonsterDropFn)(IblisMonsterDrop* pDrop);
 

@@ -4017,7 +4017,8 @@ extern "C" int IBLIS_ModMonsterDrop(int nLevelId, IblisMonsterDrop* pDrop)
                     + std::to_string(pDrop->nLevel) + ") dropped by " + tPlace.sDrop + ": " + std::to_string(pDrop->nGold) + " gold, "
                     + (pDrop->szItem ? pDrop->szItem : "no item") + " quality " + std::to_string(pDrop->nQuality)
                     + (pDrop->szPrefix ? std::string(" ") + pDrop->szPrefix : "") + (pDrop->szSuffix ? std::string(" ") + pDrop->szSuffix : "")
-                    + (pDrop->szUnique ? std::string(" ") + pDrop->szUnique : "") + "\r\n");
+                    + (pDrop->szUnique ? std::string(" ") + pDrop->szUnique : "")
+                    + (pDrop->szChargedSkill ? std::string(", ") + std::to_string(pDrop->nCharges) + " charges of level " + std::to_string(pDrop->nChargedLevel) + " " + pDrop->szChargedSkill : "") + "\r\n");
             return bTaken;
         }
     }
@@ -4038,7 +4039,7 @@ extern "C" int IBLIS_ModHasMonsterDrop(int nLevelId)
 // The same for D2Game, which doesn't see the mod header: the request's fields in, the result's out (0089).
 extern "C" int IBLIS_ModMonsterDropFlat(int nLevelId, const char* szMonster, int nLevel, int nBaseLevel, int nDifficulty, int bUnique,
     unsigned int nSeed, int* pnGold, const char** pszItem, int* pnItemLevel, int* pnQuality, const char** pszPrefix,
-    const char** pszSuffix, const char** pszUnique)
+    const char** pszSuffix, const char** pszUnique, const char** pszChargedSkill, int* pnChargedLevel, int* pnCharges)
 {
     IblisMonsterDrop tDrop = {};
     tDrop.nSize = sizeof(tDrop);
@@ -4058,6 +4059,9 @@ extern "C" int IBLIS_ModMonsterDropFlat(int nLevelId, const char* szMonster, int
     *pszPrefix = tDrop.szPrefix;
     *pszSuffix = tDrop.szSuffix;
     *pszUnique = tDrop.szUnique;
+    *pszChargedSkill = tDrop.szChargedSkill;
+    *pnChargedLevel = tDrop.nChargedLevel;
+    *pnCharges = tDrop.nCharges;
     return 1;
 }
 
