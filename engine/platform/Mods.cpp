@@ -3887,8 +3887,8 @@ struct IblisItemUseSide
     int (*pfnSkillLevel)(void* pUser, int nSkillId);
     int (*pfnSetSkill)(void* pGame, void* pUser, int nSkillId, int nLevel);
     int (*pfnBaseStat)(void* pUser, int nStatId);
-    int (*pfnLife)(void* pUser, int* pnLife, int* pnMaxLife, int* pnMana, int* pnMaxMana);   // 0094
-    int (*pfnHeal)(void* pUser, int nLife, int nMana);                                       // 0094
+    int (*pfnLife)(void* pUser, int* pnLife, int* pnMaxLife, int* pnMana, int* pnMaxMana);   // 0095
+    int (*pfnHeal)(void* pUser, int nLife, int nMana);                                       // 0095
 };
 struct IblisItemUseState
 {
@@ -3977,7 +3977,7 @@ extern "C" int IBLIS_ItemUserStat(int nStatId)
 }
 
 // The user's life and mana in whole points, and a heal of both up to the most (a Diablo potion), from an item.use
-// behaviour (D2Game/ITEMS/ItemMode.cpp, engine/patches/0094)
+// behaviour (D2Game/ITEMS/ItemMode.cpp, engine/patches/0095)
 extern "C" int IBLIS_ItemUserLife(int* pnLife, int* pnMaxLife, int* pnMana, int* pnMaxMana)
 {
     return gpItemUseSide && gpItemUseSide->pfnLife ? gpItemUseSide->pfnLife(gpItemUseSide->pUser, pnLife, pnMaxLife, pnMana, pnMaxMana) : 0;

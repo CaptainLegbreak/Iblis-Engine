@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
---- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-07 12:13:26.087982882 -0800
-+++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-07 12:02:51.621261673 -0800
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-07 12:14:13.127903125 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-07 12:14:12.309542173 -0800
 @@ -3034,6 +3034,42 @@
      return pUser && nStatId >= 0 ? STATLIST_GetUnitBaseStat((D2UnitStrc*)pUser, nStatId, 0) : 0;
  }
@@ -8,7 +8,7 @@ diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
 +int __stdcall STATLIST_GetMaxLifeFromUnit(D2UnitStrc* pUnit); // 0x00625D10
 +int __stdcall STATLIST_GetMaxManaFromUnit(D2UnitStrc* pUnit); // 0x00625D60
 +
-+// Iblis Engine: the user's life and mana, and a potion's heal, for an item.use behaviour (0094)
++// Iblis Engine: the user's life and mana, and a potion's heal, for an item.use behaviour (0095)
 +static int IBLIS_ItemLife(void* pUser, int* pnLife, int* pnMaxLife, int* pnMana, int* pnMaxMana)
 +{
 +    D2UnitStrc* pUnit = (D2UnitStrc*)pUser;
@@ -54,14 +54,14 @@ diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
      if (nResult == 1)
      {
 diff -ruN a/Source/Include/IblisModItem.h b/Source/Include/IblisModItem.h
---- a/Source/Include/IblisModItem.h	2026-12-07 12:13:25.987012053 -0800
-+++ b/Source/Include/IblisModItem.h	2026-12-07 12:02:51.620006965 -0800
+--- a/Source/Include/IblisModItem.h	2026-12-07 12:14:13.048266769 -0800
++++ b/Source/Include/IblisModItem.h	2026-12-07 12:14:12.307544742 -0800
 @@ -10,6 +10,8 @@
      int (*pfnSkillLevel)(void* pUser, int nSkillId);                           // its base level, 0 if it hasn't it
      int (*pfnSetSkill)(void* pGame, void* pUser, int nSkillId, int nLevel);    // learnt or raised to nLevel
      int (*pfnBaseStat)(void* pUser, int nStatId);                              // its base value (itemstatcost row)
-+    int (*pfnLife)(void* pUser, int* pnLife, int* pnMaxLife, int* pnMana, int* pnMaxMana);   // whole points (0094)
-+    int (*pfnHeal)(void* pUser, int nLife, int nMana);                         // added, up to the most (0094)
++    int (*pfnLife)(void* pUser, int* pnLife, int* pnMaxLife, int* pnMana, int* pnMaxMana);   // whole points (0095)
++    int (*pfnHeal)(void* pUser, int nLife, int nMana);                         // added, up to the most (0095)
  };
  
  struct IblisItemUseState
