@@ -322,6 +322,38 @@ def main():
         mcp_send(m, 0x19, struct.pack("<I", 8))
         mid, body = mcp_recv(m)
         check(mid == 0x19 and struct.unpack("<HIH", body[:8]) == (8, 0, 0), "MCP_CHARLIST2: no characters yet")
+        # C7: the realm's characters.
+        mcp_send(m, 0x02, struct.pack("<IH", 4, 0x20) + cstr("Realmbarb"))
+        check(mcp_recv(m) == (0x02, struct.pack("<I", 0)), "MCP_CHARCREATE makes a Barbarian")
+        mcp_send(m, 0x02, struct.pack("<IH", 1, 0x20) + cstr("realmBARB"))
+        check(mcp_recv(m)[1] == struct.pack("<I", 0x14), "the same name in another case is taken")
+        for bad in ("A", "Two--Marks", "-Lead", "Digits1"):
+            mcp_send(m, 0x02, struct.pack("<IH", 1, 0) + cstr(bad))
+            check(mcp_recv(m)[1] == struct.pack("<I", 0x15), "an invalid name is refused: %r" % bad)
+        mcp_send(m, 0x02, struct.pack("<IH", 1, 0x04) + cstr("Hard-core"))
+        check(mcp_recv(m)[1] == struct.pack("<I", 0), "a hardcore classic Sorceress with one hyphen")
+        mcp_send(m, 0x19, struct.pack("<I", 8))
+        mid, body = mcp_recv(m)
+        asked, total, given = struct.unpack("<HIH", body[:8])
+        entries, at = [], 8
+        for _ in range(given):
+            expire = struct.unpack("<I", body[at:at + 4])[0]
+            nm, rest = body[at + 4:].split(b"\0", 1)
+            stat = rest.split(b"\0", 1)[0]
+            entries.append((nm.decode(), stat))
+            at += 4 + len(nm) + 1 + len(stat) + 1
+        names = sorted(e[0] for e in entries)
+        check(total == 2 and given == 2 and names == ["Hard-core", "Realmbarb"], "MCP_CHARLIST2 lists both: %r" % names)
+        barb = dict(entries)["Realmbarb"]
+        check(barb[:2] == b"\x8e\x80" and barb[13] == 5 and barb[25] == 1 and (barb[26] & 0x7F) == 0x20, "the select record: version, class + 1, level 1, the expansion flag")
+        mcp_send(m, 0x18, cstr("Hard-core"))
+        check(mcp_recv(m)[1] == struct.pack("<I", 0), "MCP_CHARUPGRADE to the expansion")
+        mcp_send(m, 0x07, cstr("realmbarb"))
+        check(mcp_recv(m) == (0x07, struct.pack("<I", 0)), "MCP_CHARLOGON with the account's character")
+        mcp_send(m, 0x07, cstr("Nobody"))
+        check(mcp_recv(m)[1] == struct.pack("<I", 0x46), "MCP_CHARLOGON with no such character")
+        mcp_send(m, 0x0A, struct.pack("<H", 7) + cstr("Hard-core"))
+        check(mcp_recv(m) == (0x0A, struct.pack("<HI", 7, 0)), "MCP_CHARDELETE with its request id")
         m.close()
         m = mcp_connect()
         mcp_send(m, 0x01, logon[0:16] + chunk2 + cstr(name))
@@ -339,6 +371,8 @@ def main():
         c.say("/f list")
         c.wait_event(0x12, "Deckard")
         check(True, "and so is his friends list")
+        chars = open(os.path.join(data, "characters.txt")).read()
+        check("Realmbarb\tTyrael\t4\t32\t" in chars and "Hard-core" not in chars, "the realm's characters are kept, the deleted one gone")
         print("%d checks passed" % passed)
     finally:
         server.terminate()

@@ -55,6 +55,7 @@ struct Client
     bool bChecked = false;      // SID_AUTH_CHECK answered
     Account* pAccount = nullptr;
     std::string sAccount, sUser, sStat, sChannel, sGame, sLastWhisperFrom;
+    std::string sCharacter;             // the realm character it logged on with (MCP_CHARLOGON)
     std::uint32_t nLockToken = 0;   // its mod lock (E6), given with kSetLock; 0 before
     std::string sLock;
     bool bInChat = false;
@@ -120,6 +121,7 @@ private:
 
     Options m_tOptions;
     Accounts m_tAccounts;
+    Characters m_tCharacters;
     SocketHandle m_hListen = kNoSocket;
     SocketHandle m_hRealmListen = kNoSocket;
     std::vector<RealmTicket> m_aTickets;
