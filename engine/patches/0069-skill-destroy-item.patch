@@ -1,0 +1,42 @@
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-06 18:43:04.001373361 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-06 18:35:37.194281304 -0800
+@@ -2936,6 +2936,16 @@
+     D2GAME_RemoveItem(pGame, pUnit, pItem, 0);
+ }
+ 
++// Iblis Engine: an item in the player's inventory destroyed for a skill (engine/patches/0069), as the game removes a
++// used-up one; 0 for an item that isn't in his inventory
++extern "C" int IBLIS_ItemDestroyNotify(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem)
++{
++    if (!pGame || !pUnit || !pItem || !pUnit->pInventory || !INVENTORY_CompareWithItemsParentInventory(pUnit->pInventory, pItem))
++        return 0;
++    ITEMMODE_RemoveItemAndNotify(pGame, pUnit, pItem);
++    return 1;
++}
++
+ // 0x0055E050
+ static int ITEMMODE_GetBookOrScrollSkillId(D2UnitStrc* pItem)
+ {
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 18:43:04.006045121 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 18:35:37.193502315 -0800
+@@ -3160,6 +3160,18 @@
+     return 1;
+ }
+ 
++// Iblis Engine: the item a skill's cast was for, destroyed (Diablo's Repair at no durability left; engine/patches/0069)
++extern "C" int IBLIS_ItemDestroyNotify(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem);   // D2Game/ITEMS/ItemMode.cpp
++extern "C" int IBLIS_SkillDestroyItem()
++{
++    if (!gpIblisSkillItemTarget || !gpIblisSkillUnit || !gpIblisSkillGame)
++        return 0;
++    const int bDone = IBLIS_ItemDestroyNotify(gpIblisSkillGame, gpIblisSkillUnit, gpIblisSkillItemTarget);
++    if (bDone)
++        gpIblisSkillItemTarget = 0;
++    return bDone;
++}
++
+ extern "C" int IBLIS_ItemUseUpScroll(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId);   // D2Game/ITEMS/ItemMode.cpp
+ 
+ // 0x0056F7F0

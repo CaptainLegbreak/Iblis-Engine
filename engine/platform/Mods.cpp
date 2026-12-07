@@ -1319,6 +1319,7 @@ extern "C" int IBLIS_SkillObjectTrap(unsigned int nObjectId);
 extern "C" int IBLIS_SkillObjectSetTrap(unsigned int nObjectId, int nTrap);
 extern "C" int IBLIS_SkillAreaLevel();
 extern "C" int IBLIS_SkillStateLeft(int nUnitType, unsigned int nUnitId, const char* szState);
+extern "C" int IBLIS_SkillDestroyItem();
 extern "C" int IBLIS_ItemUserSkillLevel(int nSkillId);
 extern "C" int IBLIS_ItemUserSetSkill(int nSkillId, int nLevel);
 extern "C" int IBLIS_ItemUserStat(int nStatId);
@@ -1455,6 +1456,7 @@ void LoadNatives(ModState& tState)
         tEngine.SkillObjectSetTrap = &IBLIS_SkillObjectSetTrap;
         tEngine.SkillAreaLevel = &IBLIS_SkillAreaLevel;
         tEngine.SkillStateLeft = &IBLIS_SkillStateLeft;
+        tEngine.SkillDestroyItem = &IBLIS_SkillDestroyItem;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();

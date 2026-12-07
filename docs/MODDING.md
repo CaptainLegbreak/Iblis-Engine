@@ -393,7 +393,8 @@ targeting) is cast at the object clicked, so its behaviour gets `nTargetType` 2 
 0 none) and `SkillObjectSetTrap` sets it, 0 disarming it, and `SkillAreaLevel` gives the monster level of the caster's
 area for the game's difficulty. The Darkening's Trap Disarm is the example. `SkillStateLeft` gives the frames a unit's
 state has left, so a cast can add its time to a running one, as Hellfire's Search does
-(engine/patches/0065-skill-state-left.patch).
+(engine/patches/0065-skill-state-left.patch). `SkillDestroyItem` destroys the item a cast was for, as Diablo's Repair
+does when the item's most durability reaches 0 (engine/patches/0069-skill-destroy-item.patch).
 
 A mod's states.txt can flag a state `showitems` (the engine's own column, engine/patches/0060-automap-items.patch):
 while the player has such a state, the items lying on the ground in the rooms around him show on the automap as
