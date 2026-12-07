@@ -81,6 +81,24 @@ hosted by a player, like TCP/IP games, so the engine's own game code is the game
   rules, logons, channels, talk, whispers, emotes, friends, games by list and by name, a host leaving, accounts
   and friends kept across a restart). It passes with the Linux build and with the Windows build under Wine.
 
+- **C5, first step (the client)** (engine/platform/CrossroadsClient.cpp, engine/patches/0082-crossroads-client.patch):
+  - **The server list is the gateway list.** `BNGatewayAccess::Load` builds 1.14d's gateway list from
+    `Crossroads.txt` next to the exe (one server a line, `name<TAB>address`, `:port` when it isn't 6112, and
+    `current N`), never from Battle.net's registry list, so the main menu's gateway picker shows the player's
+    servers. It is written with one server, this computer (`localhost`), when it's missing. Each server's name
+    carries its status from the server's query line: " - 3 online, 45 ms" or " - no answer", all asked at once
+    (at most about 1.5 seconds). The pick is written back to `Crossroads.txt`. `-crossroads ADDRESS` adds a server
+    for one run and picks it.
+  - **The connection** uses the server's own port; no version archive is fetched and nothing from one is run
+    (`BNDOWNLOAD_RunCheckRevision` reports "Iblis Engine"); no CD key data is sent (the key slots are zero).
+  - **The rename:** every string the game looks up says Crossroads where it said Battle.net (any case form),
+    replaced once per string (`D2LANG_GetStringFromTblIndex`).
+  - **Check so far:** `tests/crossroads/client_test.sh` builds the client code for Windows and runs it under Wine
+    against a server: the list's format, three servers (live, dead, unresolved), the current pick read and
+    written back, ports, the rename (15 checks). In the game: waits on the build (C6 runs it).
+  - Not yet: Add, Edit and Delete in the game (until then the list is edited in `Crossroads.txt` or given with
+    `-crossroads`).
+
 ## What the server is not
 
 - Not Blizzard's: no CD key or product checks against Blizzard, no ladder or realm, no warden, no Blizzard
