@@ -1,0 +1,43 @@
+diff -ruN a/Source/D2Common/DATATBLS/DataTbls.cpp b/Source/D2Common/DATATBLS/DataTbls.cpp
+--- a/Source/D2Common/DATATBLS/DataTbls.cpp	2026-12-07 11:10:35.801129046 -0800
++++ b/Source/D2Common/DATATBLS/DataTbls.cpp	2026-12-07 11:04:34.002977004 -0800
+@@ -437,9 +437,14 @@
+     return sgtDataTables.pCompCodeTxt[nCompCode].dwCode;
+ }
+ 
++extern "C" int IBLIS_ModClassExperience(int nClass, const unsigned int** ppLevels);   // Iblis Engine: a mod class's own table (0092)
++
+ // 0x00611800
+ unsigned int __stdcall DATATBLS_GetLevelThreshold(int nClass, unsigned int dwLevel)
+ {
++    const unsigned int* pLevels;   // Iblis Engine: a mod class's own experience table (0092)
++    if (const int nLevels = IBLIS_ModClassExperience(nClass, &pLevels))
++        return pLevels[dwLevel < (unsigned int)nLevels ? dwLevel : nLevels - 1];
+     if (nClass < 0 || nClass >= 7)
+         nClass = 0;
+     return sgtDataTables.pExperienceTxt->aLevels[dwLevel].dwClass[nClass];
+@@ -448,6 +453,9 @@
+ // 0x00611830
+ int __stdcall DATATBLS_GetMaxLevel(int nClass)
+ {
++    const unsigned int* pLevels;   // Iblis Engine: a mod class's own experience table (0092)
++    if (const int nLevels = IBLIS_ModClassExperience(nClass, &pLevels))
++        return nLevels;
+     if (nClass < 0 || nClass >= 7)
+         nClass = 0;
+     return sgtDataTables.pExperienceTxt->tMax.dwClass[nClass];
+@@ -456,6 +464,14 @@
+ // 0x00611860
+ unsigned int __stdcall DATATBLS_GetCurrentLevelFromExp(int nClass, unsigned int dwExperience)
+ {
++    const unsigned int* pLevels;   // Iblis Engine: a mod class's own experience table (0092)
++    if (const int nLevels = IBLIS_ModClassExperience(nClass, &pLevels))
++    {
++        int nLevel = 0;
++        while (nLevel < nLevels && dwExperience >= pLevels[nLevel])
++            ++nLevel;
++        return nLevel;
++    }
+     if (nClass < 0 || nClass >= 7)
+     {
+         nClass = 0;

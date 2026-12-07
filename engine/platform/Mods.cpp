@@ -109,6 +109,7 @@ struct ModClass
     bool bNoSkillPoints = false;
     int nBelt = -1;                // "belt": the belts.txt row (0 to 6) used while no belt is worn, -1 Diablo II's (0082)
     int nManaAdd = 0;              // "manaAdd": mana a new character has on top of its Energy, in 256ths (0091)
+    std::vector<unsigned int> aExperience;   // "experience": the experience each level starts at, from level 1; its length the top level (0092)
     bool bDiabloSheet = false;     // "characterPanel": "diablo": Diablo's character sheet in place of the panel (0068)
     std::string sOwnSkill;         // "ownSkill": the skills.txt name of the class's own skill, first in its spellbook (0067)
     bool bSpellbook = false;       // "skillPanel": "spellbook": the skill panel shows the classless skills the player has   // "skillPoints": false: no skill points from levels or quests (skills learned another way)
@@ -1019,6 +1020,23 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"manaAdd\" that isn't a number from 0 to 1000.");
                 tClass.nManaAdd = (int)(pMana->fValue * 256 + 0.5);
             }
+            if (const Json* pExp = tItem.Get("experience"))
+            {
+                bool bGood = pExp->eType == Json::Array && pExp->aItems.size() >= 2 && pExp->aItems.size() <= 99;
+                double fLast = -1;
+                for (size_t i = 0; bGood && i < pExp->aItems.size(); ++i)
+                {
+                    const Json& tStep = pExp->aItems[i];
+                    bGood = tStep.eType == Json::Number && tStep.fValue == (double)(unsigned int)tStep.fValue &&
+                            tStep.fValue >= fLast && (i > 0 || tStep.fValue == 0);
+                    fLast = tStep.fValue;
+                    if (bGood)
+                        tClass.aExperience.push_back((unsigned int)tStep.fValue);
+                }
+                if (!bGood)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has an \"experience\" that isn't a list of 2 to 99 "
+                         "whole numbers, from 0 and never falling.");
+            }
             if (const Json* pPrefix = tItem.Get("soundPrefix"))
             {
                 if (pPrefix->eType != Json::String || pPrefix->sValue.empty())
@@ -1771,6 +1789,20 @@ extern "C" int IBLIS_ModClassManaAdd(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass ? pClass->nManaAdd : 0;
+}
+
+// A class's own experience table ("experience"): the experience each level starts at, level 1's (0) first, as a column
+// of experience.txt is, and its top level the list's length (Diablo's 50). 0 for every other class, which keeps
+// experience.txt's (a class past Diablo II's seven reads the Amazon's column, as 1.14d does).
+// D2Common/DATATBLS/DataTbls.cpp: DATATBLS_GetLevelThreshold, DATATBLS_GetMaxLevel, DATATBLS_GetCurrentLevelFromExp
+// (engine/patches/0092)
+extern "C" int IBLIS_ModClassExperience(int nClass, const unsigned int** ppLevels)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    if (!pClass || pClass->aExperience.empty())
+        return 0;
+    *ppLevels = pClass->aExperience.data();
+    return (int)pClass->aExperience.size();
 }
 
 // A class's own art, by what it is for (createScreen, skillIcons, skillTree), or "" when it uses its base's.
