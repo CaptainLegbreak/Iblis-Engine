@@ -468,7 +468,7 @@ void Server::HandleRealm(Client& tClient, std::uint8_t nMessage, const std::stri
         {
             const Character& t = *aMine[i];
             if (nMessage == kMcpCharList2)
-                w.U32(std::max(t.nPlayed, t.nCreated) + 90 * 24 * 3600);
+                w.U32((std::max)(t.nPlayed, t.nCreated) + 90 * 24 * 3600);
             w.Str(t.sName);
             w.Str(t.sPreview);
         }
