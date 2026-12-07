@@ -312,7 +312,9 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   by its name or `anything:name` (`darkening:warrior`). In the mod's Diablo places the player's inventory uses his
   class's row: its art in place of Diablo II's panel, no empty-slot pictures, and its grid and slots where the row
   puts them, placed where Diablo's screens stand. The grid's size and the slots are the same as Diablo II's, so only
-  where things are drawn and clicked changes.
+  where things are drawn and clicked changes. Diablo's panel has no close button (I, the INV button or Esc close it),
+  and the gold button and the gold carried sit on the stone under the panel's left column (its x 337, rows 191 to
+  209), with the gold button's label over it (engine/patches/0088-diablo-inventory-gold.patch).
 - 1.14d's levels are untouched: the act ranges, towns and portals of levels 0 to 136 work as before, and a profile
   without places has nothing more to do. With `-modlog`, ModLog.txt notes each way that opens.
 - Limits now: 255 levels in all (levels.txt's `Id` is a byte); a place's way in is a portal (doors and stairs are
