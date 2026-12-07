@@ -283,6 +283,12 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   place, and Diablo II's own elsewhere. So far there is one screen, the character sheet, with `"uiArt"`
   `{ "charSheet": ..., "charButtons": ... }` (the art and the sheet as `"characterPanel": "diablo"` above). A
   class's own `"characterPanel": "diablo"` still shows it everywhere.
+  `"controlPanel"` (Diablo's panel8.cel) and `"controlBulbs"` (p8bulbs.cel, the empty flasks) put Diablo's
+  control panel at the bottom of the screen, centred, in place of Diablo II's, with nothing of Diablo II's control
+  panel drawn (orbs, belt, skill buttons, mini panel, stat and skill buttons, help buttons). Its flasks fill with life
+  and mana as Diablo's do, and the world is drawn down to the screen's edge beside it
+  (engine/patches/0079-diablo-control-panel.patch). For now it is drawn only: its belt, buttons and spell button are
+  the next steps (docs/DARKENING.md).
 - 1.14d's levels are untouched: the act ranges, towns and portals of levels 0 to 136 work as before, and a profile
   without places has nothing more to do. With `-modlog`, ModLog.txt notes each way that opens.
 - Limits now: 255 levels in all (levels.txt's `Id` is a byte); a place's way in is a portal (doors and stairs are
