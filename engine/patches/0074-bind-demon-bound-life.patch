@@ -1,0 +1,45 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-07 00:27:52.275118920 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-07 00:27:51.388779304 -0800
+@@ -4190,9 +4190,32 @@
+ //   (/ 10 a champion, / 20 a unique or minion), as monpet.txt's bindchancecalc. D2R rolls on every 12th tick of the
+ //   channel (sctk); this rolls on each with a twelfth of the chance.
+ // - Taken, it leaves its leader and becomes the caster's pet of the skill's pet type (petmax), as Revive's are
+-//   (summon passive stats, pet list, summon AI). D2R's boundstat bonuses, its consume and its log are not ported.
++//   (summon passive stats, pet list, summon AI). Its boundstat life cap is engine/patches/0074 (IBLIS_ApplyBoundLifeCap); its consume and its log are not ported.
+ void __fastcall SKILLS_ClearMonsterMinionOwnership(D2UnitStrc* pUnit); // 0x0056E580
+ extern "C" int IBLIS_ModMonsterBindHp(int nMonster);
++// D2R's monpet.txt BoundStat1/BoundCalc1 (engine/patches/0074): a bound demon's life is capped, every monster's at
++// one of four values (12,000, 13,200, 13,600 or 20,000 life) plus a twentieth of it for each player past the first
++// (D2R's monster_playercount; here the game's player count): (pcl5 > cap) ? min(pcl5, cap + cap/20 * (players - 1))
++// : pcl5, pcl5 being its max life. The engine's monstats columns boundmaxhp and boundmaxhpplayer hold the two
++// numbers (tools/resurrected_tables.py); a monster without them keeps its life.
++extern "C" int IBLIS_ModMonsterBoundMaxHp(int nMonster, int* pPerPlayer);
++int __fastcall PLAYER_GetPlayerCount(D2GameStrc* pGame); // 0x00535790
++static void IBLIS_ApplyBoundLifeCap(D2GameStrc* pGame, D2UnitStrc* pTarget)
++{
++    int nPerPlayer = 0;
++    const int nCap = IBLIS_ModMonsterBoundMaxHp(pTarget->dwClassId, &nPerPlayer);
++    if (nCap <= 0)
++        return;
++    const int nPlayers = PLAYER_GetPlayerCount(pGame);
++    const long long nLimit = ((long long)nCap + (long long)nPerPlayer * (nPlayers > 1 ? nPlayers - 1 : 0)) << 8;
++    const int nMaxHp = STATLIST_UnitGetStatValue(pTarget, STAT_MAXHP, 0);
++    if (nMaxHp <= nLimit)
++        return;
++    STATLIST_SetUnitStat(pTarget, STAT_MAXHP, (int)nLimit, 0);
++    if (STATLIST_UnitGetStatValue(pTarget, STAT_HITPOINTS, 0) > nLimit)
++        STATLIST_SetUnitStat(pTarget, STAT_HITPOINTS, (int)nLimit, 0);
++}
++
+ int __fastcall SKILLS_SrvDo158_BindDemon(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+@@ -4245,6 +4268,7 @@
+ 
+     SKILLS_ClearMonsterMinionOwnership(pTarget);
+     D2GAME_SetSummonPassiveStats(pGame, pUnit, pTarget, nSkillId, nSkillLevel, 0);
++    IBLIS_ApplyBoundLifeCap(pGame, pTarget);
+     PLAYERPETS_AddSummonedPet(pGame, pUnit, pTarget, nPetType, SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwPetMax, nSkillId, nSkillLevel));
+     D2GAME_UpdateSummonAI(pGame, pTarget, 0, pUnit->dwNodeIndex);
+     PATH_RefreshCollisionPattern(pTarget);

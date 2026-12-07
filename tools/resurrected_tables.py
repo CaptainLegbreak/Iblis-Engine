@@ -463,21 +463,33 @@ def main():
         for i, r in enumerate(mplan[4]):
             row_of.setdefault(r[mplan[3]].lower(), len(brows_m) + i + 1)
         bindhp = {}
+        # BoundStat1 maxhp with BoundCalc1 "(pcl5>CAP)?(min(pcl5,CAP+(STEP*(stat('monster_playercount'.accr)-1)))):pcl5":
+        # the bound demon's life cap and what each player past the first adds (engine/patches/0074)
+        bs = mh.index('BoundStat1') if 'BoundStat1' in mh else -1
+        bc = mh.index('BoundCalc1') if 'BoundCalc1' in mh else -1
+        bound = {}
         for r in mrows:
             m = re.search(r'hpct\s*<\s*(\d+)', r[bi]) if bi < len(r) else None
             if r and r[0] and m and r[0].lower() in row_of:
                 bindhp[r[0].lower()] = (r[0], m.group(1))
+            if r and r[0] and 0 <= bs < len(r) and r[bs] == 'maxhp' and 0 <= bc < len(r):
+                mc = re.search(r'pcl5>(\d+)\).*\+\((\d+)\*\(stat\(\'monster_playercount', r[bc])
+                if mc and r[0].lower() in row_of:
+                    bound[r[0].lower()] = (mc.group(1), mc.group(2))
         # one update patch for monstats: bindhp and the Terror Zone treasure columns (above), by row
         lines = {}
         for k, (name, hp) in bindhp.items():
-            lines[row_of[k]] = [name, hp] + [''] * len(TC_MON)
+            lines[row_of[k]] = [name, hp, '', ''] + [''] * len(TC_MON)
+        for k, (cap, step) in bound.items():
+            lines.setdefault(row_of[k], [k, '', '', ''] + [''] * len(TC_MON))[2:4] = [cap, step]
         for k, cells in terror_monsters.items():
             if k in row_of:
-                lines.setdefault(row_of[k], [k, ''] + [''] * len(TC_MON))[2:] = cells
+                lines.setdefault(row_of[k], [k, '', '', ''] + [''] * len(TC_MON))[4:] = cells
         if lines:
             with open(os.path.join(a.out, 'patches', 'update', 'monstats.patch.txt'), 'w', encoding='latin-1', newline='') as f:
-                f.write('*row\tId\tbindhp\t' + '\t'.join(TC_MON) + '\r\n' + '\r\n'.join('%d\t%s' % (n, '\t'.join(v)) for n, v in sorted(lines.items())) + '\r\n')
+                f.write('*row\tId\tbindhp\tboundmaxhp\tboundmaxhpplayer\t' + '\t'.join(TC_MON) + '\r\n' + '\r\n'.join('%d\t%s' % (n, '\t'.join(v)) for n, v in sorted(lines.items())) + '\r\n')
             report.append('%-13s %3d monsters Bind Demon can take (bindhp)' % ('monpet', len(bindhp)))
+            report.append('%-13s %3d bound demons with a life cap (boundmaxhp)' % ('monpet', len(bound)))
             report.append('%-13s %3d monsters with Terror Zone treasure' % ('monstats', len([k for k in terror_monsters if k in row_of])))
 
     # Text. The new skills' names, from the tables themselves, so they read right without D2R's string files; then

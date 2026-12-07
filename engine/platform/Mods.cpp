@@ -2314,8 +2314,9 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
 {
     if (sTable == "missiles")
         return Lower(sColumn) == "radius";   // D2R's missiles.txt Radius, a formula (IBLIS_ModMissileRadius)
-    if (sTable == "monstats")   // D2R's monpet.txt bindhp (IBLIS_ModMonsterBindHp), the Terror Zone treasure (IBLIS_ModTerrorTreasure)
-        return Lower(sColumn) == "bindhp" || Lower(sColumn).compare(0, 23, "treasureclassdesecrated") == 0;
+    if (sTable == "monstats")   // D2R's monpet.txt bindhp (IBLIS_ModMonsterBindHp) and bound life cap (IBLIS_ModMonsterBoundMaxHp), the Terror Zone treasure (IBLIS_ModTerrorTreasure)
+        return Lower(sColumn) == "bindhp" || Lower(sColumn) == "boundmaxhp" || Lower(sColumn) == "boundmaxhpplayer"
+            || Lower(sColumn).compare(0, 23, "treasureclassdesecrated") == 0;
     if (sTable == "superuniques")   // D2R's "TC Desecrated", "TC(N) Desecrated", "TC(H) Desecrated" (IBLIS_ModTerrorTreasure)
         return Lower(sColumn).find("desecrated") != std::string::npos;
     if (sTable == "states")   // D2R's states.txt sunderfull and sunder-res-reduce (IBLIS_ModStateSunderFlags), the engine's showitems
@@ -2363,6 +2364,27 @@ extern "C" int IBLIS_ModMonsterBindHp(int nMonster)
     if (nMonster < 0 || static_cast<size_t>(nMonster) >= aBindHp.size())
         return -1;
     return aBindHp[static_cast<size_t>(nMonster)];
+}
+
+// monstats.txt's boundmaxhp and boundmaxhpplayer by monster (record number, "Expansion" lines not counted): the life a
+// demon Bind Demon takes is capped at, and what each player past the first adds, from D2R's monpet.txt BoundCalc1
+// (tools/resurrected_tables.py); 0 for no cap. engine/patches/0074.
+static std::vector<std::pair<int, int>>& MonsterBoundMaxHp()
+{
+    static std::vector<std::pair<int, int>> aBound;
+    return aBound;
+}
+
+extern "C" int IBLIS_ModMonsterBoundMaxHp(int nMonster, int* pPerPlayer)
+{
+    const auto& aBound = MonsterBoundMaxHp();
+    if (pPerPlayer)
+        *pPerPlayer = 0;
+    if (nMonster < 0 || static_cast<size_t>(nMonster) >= aBound.size())
+        return 0;
+    if (pPerPlayer)
+        *pPerPlayer = aBound[static_cast<size_t>(nMonster)].second;
+    return aBound[static_cast<size_t>(nMonster)].first;
 }
 
 // The Terror Zone treasure classes by name (engine/patches/0057): monstats.txt's TreasureClassDesecrated,
@@ -3924,6 +3946,26 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
         }
         if (sTable == "monstats")
         {
+            auto& aBound = MonsterBoundMaxHp();
+            aBound.clear();
+            for (const auto& aRow : aRows)
+                if (aRow.empty() || aRow[0] != "Expansion")
+                    aBound.push_back(std::make_pair(0, 0));
+            for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
+            {
+                const std::string sName = Lower(aHeader[nColumn]);
+                if (sName != "boundmaxhp" && sName != "boundmaxhpplayer")
+                    continue;
+                size_t nRecord = 0;
+                for (const auto& aRow : aRows)
+                {
+                    if (!aRow.empty() && aRow[0] == "Expansion")
+                        continue;
+                    if (nColumn < aRow.size() && !aRow[nColumn].empty())
+                        (sName == "boundmaxhp" ? aBound[nRecord].first : aBound[nRecord].second) = std::atoi(aRow[nColumn].c_str());
+                    ++nRecord;
+                }
+            }
             auto& aBindHp = MonsterBindHp();
             aBindHp.clear();
             for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
