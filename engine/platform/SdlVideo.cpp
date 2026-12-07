@@ -205,6 +205,7 @@ struct D1Layer
     unsigned char aRgb[768];
     int aCycle[4][2];
     int nCycles = 0;
+    const unsigned char* pToD2 = nullptr;   // each of the level's colours' nearest in Diablo II's palette (0098)
 };
 D1Layer gtD1;
 }
@@ -236,6 +237,35 @@ extern "C" void IBLIS_D1Begin(int nWidth, int nHeight, const unsigned char* pRgb
         gtD1.aCycle[i][1] = pCycle[i][1];
     }
     gtD1.bFrame = true;
+}
+
+extern "C" void IBLIS_D1ToD2(const unsigned char* pToD2)
+{
+    gtD1.pToD2 = pToD2;
+}
+
+// Before the game blends a see-through box (a ground label's dark box, a hover's) into the frame: the level's pixels
+// in it, which the frame holds in Diablo I's colour indexes, become their nearest Diablo II colour and leave the layer,
+// so the blend (Diablo II's tables, made for its own palette) darkens the right colour instead of a stranger's
+// (engine/patches/0098; D2Gdi's GDI_DrawBox)
+extern "C" void IBLIS_D1Flatten(unsigned char* pPixels, int nWidth, int nLeft, int nTop, int nRight, int nBottom)
+{
+    if (!gtD1.bFrame || !gtD1.pToD2 || !pPixels || nWidth != gtD1.nWidth)
+        return;
+    if (nLeft < 0) nLeft = 0;
+    if (nTop < 0) nTop = 0;
+    if (nRight > gtD1.nWidth) nRight = gtD1.nWidth;
+    if (nBottom > gtD1.nHeight) nBottom = gtD1.nHeight;
+    for (int y = nTop; y < nBottom; ++y)
+        for (int x = nLeft; x < nRight; ++x)
+        {
+            const size_t n = static_cast<size_t>(y) * gtD1.nWidth + x;
+            if (gtD1.aMask[n] && gtD1.aCopy[n] == pPixels[n])
+            {
+                pPixels[n] = gtD1.pToD2[pPixels[n]];
+                gtD1.aMask[n] = 0;
+            }
+        }
 }
 
 // One frame of a DC6 (pDc6: the file) drawn as the game draws it: its bottom row at nY + offset y, its left column at
