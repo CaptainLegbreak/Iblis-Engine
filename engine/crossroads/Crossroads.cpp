@@ -18,6 +18,7 @@
 #include <ctime>
 #include <fstream>
 #include <sstream>
+#include <vector>
 
 namespace crossroads
 {
@@ -247,6 +248,152 @@ void Accounts::Save() const
     }
     std::remove(m_sFile.c_str());
     std::rename(sTemp.c_str(), m_sFile.c_str());
+}
+
+// --- The realm's characters.
+static std::string HexBytes(const std::string& s)
+{
+    static const char* k = "0123456789abcdef";
+    std::string t;
+    for (unsigned char c : s)
+    {
+        t += k[c >> 4];
+        t += k[c & 15];
+    }
+    return t;
+}
+
+static std::string FromHexBytes(const std::string& s)
+{
+    std::string t;
+    for (size_t i = 0; i + 1 < s.size(); i += 2)
+    {
+        int n = 0;
+        for (int j = 0; j < 2; ++j)
+        {
+            const char c = s[i + j];
+            n = n * 16 + (c >= 'a' ? c - 'a' + 10 : c >= 'A' ? c - 'A' + 10 : c - '0');
+        }
+        t.push_back(static_cast<char>(n));
+    }
+    return t;
+}
+
+Characters::Characters(const std::string& sFile) : m_sFile(sFile)
+{
+    std::ifstream tIn(m_sFile);
+    std::string sLine;
+    while (std::getline(tIn, sLine))
+    {
+        if (!sLine.empty() && sLine.back() == '\r')
+            sLine.pop_back();
+        std::vector<std::string> a;
+        std::stringstream ss(sLine);
+        std::string sField;
+        while (std::getline(ss, sField, '\t'))
+            a.push_back(sField);
+        if (a.size() < 7)
+            continue;
+        Character t;
+        t.sName = a[0];
+        t.sAccount = a[1];
+        t.nClass = static_cast<std::uint32_t>(std::strtoul(a[2].c_str(), nullptr, 10));
+        t.nFlags = static_cast<std::uint16_t>(std::strtoul(a[3].c_str(), nullptr, 10));
+        t.sPreview = FromHexBytes(a[4]);
+        t.nCreated = static_cast<std::uint32_t>(std::strtoul(a[5].c_str(), nullptr, 10));
+        t.nPlayed = static_cast<std::uint32_t>(std::strtoul(a[6].c_str(), nullptr, 10));
+        m_aCharacters[Lower(t.sName)] = t;
+    }
+}
+
+Character* Characters::Find(const std::string& sName)
+{
+    const auto it = m_aCharacters.find(Lower(sName));
+    return it == m_aCharacters.end() ? nullptr : &it->second;
+}
+
+std::vector<Character*> Characters::OfAccount(const std::string& sAccount)
+{
+    std::vector<Character*> a;
+    for (auto& tEntry : m_aCharacters)
+        if (Lower(tEntry.second.sAccount) == Lower(sAccount))
+            a.push_back(&tEntry.second);
+    std::sort(a.begin(), a.end(), [](const Character* x, const Character* y) { return x->nPlayed > y->nPlayed || (x->nPlayed == y->nPlayed && x->nCreated > y->nCreated); });
+    return a;
+}
+
+bool Characters::Add(const Character& tCharacter)
+{
+    if (Find(tCharacter.sName))
+        return false;
+    m_aCharacters[Lower(tCharacter.sName)] = tCharacter;
+    Save();
+    return true;
+}
+
+bool Characters::Remove(const std::string& sName)
+{
+    if (!m_aCharacters.erase(Lower(sName)))
+        return false;
+    Save();
+    return true;
+}
+
+void Characters::Save() const
+{
+    if (m_sFile.empty())
+        return;
+    const std::string sTemp = m_sFile + ".new";
+    {
+        std::ofstream tOut(sTemp, std::ios::binary | std::ios::trunc);
+        for (const auto& tEntry : m_aCharacters)
+        {
+            const Character& t = tEntry.second;
+            tOut << t.sName << '\t' << t.sAccount << '\t' << t.nClass << '\t' << t.nFlags << '\t' << HexBytes(t.sPreview) << '\t'
+                 << t.nCreated << '\t' << t.nPlayed << "\n";
+        }
+    }
+    std::remove(m_sFile.c_str());
+    std::rename(sTemp.c_str(), m_sFile.c_str());
+}
+
+// Diablo II's character names: 2 to 15 letters, with at most one '-' or '_', and not first or last.
+std::uint32_t CheckCharacterName(const std::string& sName)
+{
+    const std::uint32_t kInvalid = 0x15;
+    if (sName.size() < 2 || sName.size() > 15)
+        return kInvalid;
+    int nMarks = 0;
+    for (size_t i = 0; i < sName.size(); ++i)
+    {
+        const char c = sName[i];
+        if (std::isalpha(static_cast<unsigned char>(c)))
+            continue;
+        if ((c == '-' || c == '_') && i != 0 && i + 1 != sName.size() && ++nMarks == 1)
+            continue;
+        return kInvalid;
+    }
+    return 0;
+}
+
+static void Encode14(std::string& s, std::uint16_t n)
+{
+    s.push_back(static_cast<char>((n & 0x7F) | 0x80));
+    s.push_back(static_cast<char>(((n >> 7) & 0x7F) | 0x80));
+}
+
+std::string NewCharacterPreview(std::uint32_t nClass, std::uint16_t nFlags)
+{
+    std::string s;
+    Encode14(s, 0x0E);                          // PREVIEW_VERSION
+    s.append(11, '\xFF');                       // the gear: none
+    s.push_back(static_cast<char>(nClass + 1));
+    s.append(11, '\xFF');                       // its colours: none
+    s.push_back(1);                             // level 1
+    Encode14(s, nFlags);
+    Encode14(s, 0);                             // the guild's flags
+    s.append(3, '\xFF');                        // no guild colours or emblem; the guild tag (0) ends the string
+    return s;
 }
 
 } // namespace crossroads

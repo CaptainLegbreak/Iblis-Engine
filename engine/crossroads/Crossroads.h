@@ -57,6 +57,39 @@ struct Account
     std::vector<std::string> aFriends;  // account names, in the order added
 };
 
+// A character kept on the realm (C7). Its game state is its .d2s, which the game server writes (C8); the realm
+// keeps what character select shows.
+struct Character
+{
+    std::string sName, sAccount;
+    std::uint32_t nClass = 0;           // 0 to 6, as the client sends it
+    std::uint16_t nFlags = 0;           // the save flags: 0x04 hardcore, 0x08 dead, 0x20 expansion, 0x40 ladder
+    std::string sPreview;               // the character select record (the game server's preview, C8 updates it)
+    std::uint32_t nCreated = 0, nPlayed = 0;
+};
+
+// The realm's characters: characters.txt, one a line, "name<TAB>account<TAB>class<TAB>flags<TAB>preview in
+// hex<TAB>created<TAB>last played". Names are the realm's: one character a name, whatever its case.
+class Characters
+{
+public:
+    explicit Characters(const std::string& sFile);   // "" keeps them in memory only
+    Character* Find(const std::string& sName);
+    std::vector<Character*> OfAccount(const std::string& sAccount);
+    bool Add(const Character& tCharacter);
+    bool Remove(const std::string& sName);
+    void Save() const;
+
+private:
+    std::string m_sFile;
+    std::map<std::string, Character> m_aCharacters;   // by lower-case name
+};
+
+std::uint32_t CheckCharacterName(const std::string& sName);   // 0, or MCP_CHARCREATE's "invalid name"
+// A new character's select record, laid out as the game server's (D2Game's CLIENTS_FillCharacterPreviewInfo):
+// its version, the gear (none), the class + 1, the colours (none), level 1, the save flags, no guild.
+std::string NewCharacterPreview(std::uint32_t nClass, std::uint16_t nFlags);
+
 class Accounts
 {
 public:
