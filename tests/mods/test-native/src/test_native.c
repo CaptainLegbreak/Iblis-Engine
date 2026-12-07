@@ -36,12 +36,43 @@ static int Teeth(const IblisSkillCast* pCast)
     return 1;
 }
 
+/* monster.drop: three drops in turn, to check each kind the engine makes (-testdummy with -testdrop 3 in a place whose
+ * "drop" names it): 50 gold; a magic Short Sword with the prefix Bronze and the suffix quality; the unique The
+ * Butcher's Cleaver on its base. Then nothing (1: the drop is nothing). Names are the Darkening's rows. */
+static int Drop(IblisMonsterDrop* pDrop)
+{
+    static int nDrops;
+    char szLine[256];
+    switch (nDrops++)
+    {
+    case 0:
+        pDrop->nGold = 50;
+        break;
+    case 1:
+        pDrop->szItem = "d01";
+        pDrop->nQuality = IBLIS_QUALITY_MAGIC;
+        pDrop->szPrefix = "Bronze";
+        pDrop->szSuffix = "quality";
+        break;
+    case 2:
+        pDrop->szItem = "d06";
+        pDrop->nQuality = IBLIS_QUALITY_UNIQUE;
+        pDrop->szUnique = "The Butcher's Cleaver";
+        break;
+    }
+    snprintf(szLine, sizeof(szLine), "monster.drop %s (level %d, base %d, difficulty %d, unique %d, level id %d, seed %u): drop %d",
+             pDrop->szMonster, pDrop->nLevel, pDrop->nBaseLevel, pDrop->nDifficulty, pDrop->bUnique, pDrop->nLevelId, pDrop->nSeed, nDrops);
+    gpEngine->Log(szLine);
+    return 1;
+}
+
 IBLIS_MOD_EXPORT int IblisModInit(const IblisEngine* pEngine)
 {
     gpEngine = pEngine;
     pEngine->Log("initialised");
     pEngine->Register("place.enter", "test-native.hello", (void*)&Hello);
     pEngine->Register("skill.cast", "teeth", (void*)&Teeth);
+    pEngine->Register("monster.drop", "test-native.drop", (void*)&Drop);
 #ifdef IBLIS_TEST_WRONG_INTERFACE
     return IBLIS_MOD_INTERFACE + 1;
 #else

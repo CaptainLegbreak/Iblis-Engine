@@ -75,10 +75,15 @@ hosted by a player, like TCP/IP games, so the engine's own game code is the game
     list when its creator stops it or goes.
   - **The status query** for C5's server list: a connection that sends `CROSSROADS?` and a newline gets one line,
     `CROSSROADS 1<TAB>name<TAB>users<TAB>games<TAB>message of the day`, and is closed.
+  - **The content lock (E6) in the game list,** with two messages of Crossroads' own that 1.14d's client never
+    sends: `0xA0` (client to server: the lock's token, then its text, one `id version hash` line per gameplay
+    mod) is kept with the player and given to the game he lists; `0xA1` (a game's name in; its name, whether
+    it's listed, its lock's token and text out) lets the engine's client name the mods that differ before
+    joining (C6).
   - Not yet: profiles (`SID_READUSERDATA` answers every key empty), ads, the news beyond the message of the day.
 - **Check:** `python3 tests/crossroads/lobby_test.py PATH_TO_crossroads` runs two scripted clients that send
-  what 1.14d's client sends, with a broken SHA-1 written apart from the server's (37 checks: accounts and their
-  rules, logons, channels, talk, whispers, emotes, friends, games by list and by name, a host leaving, accounts
+  what 1.14d's client sends, with a broken SHA-1 written apart from the server's (39 checks: accounts and their
+  rules, logons, channels, talk, whispers, emotes, friends, games by list and by name, a game's mod lock, a host leaving, accounts
   and friends kept across a restart). It passes with the Linux build and with the Windows build under Wine.
 
 - **C5, first step (the client)** (engine/platform/CrossroadsClient.cpp, engine/patches/0082-crossroads-client.patch):

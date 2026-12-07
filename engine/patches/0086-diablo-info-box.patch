@@ -1,0 +1,131 @@
+diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
+--- a/Source/D2Client/UI/panel.cpp	2026-12-07 06:13:56.560115354 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-07 06:08:11.152469000 -0800
+@@ -2279,6 +2279,100 @@
+     TEXTURE_CelDraw(&tCel, nLeft + 40, nTop - 16, -1, 5, 0);
+ }
+ 
++// Iblis Engine: Diablo's info box (engine/patches/0086; devilution control.cpp DrawInfoBox, PrintInfo, CPrintString):
++// the name of what the cursor is over, or of the item it holds, centred in the 288 columns from the panel's left + 177,
++// on Diablo's rows for one to five lines (lineOffsets, from the panel's top): white, magic items blue, uniques and
++// players gold (Diablo II's set and rare items green and yellow); a player's level under the name. Diablo II's own
++// labels over the world stay as they are.
++D2UnitStrc* __cdecl SELECT_GetSelectedUnit(); // 0x00467A10
++extern "C" __declspec(dllimport) int __cdecl wsprintfA(char* szOut, const char* szFormat, ...); // 0x006CC468
++const Unicode* __fastcall CUNIT_GetUnitName(D2UnitStrc* pUnit); // 0x00464A60
++char* __fastcall ROSTER_GetUnitName(D2UnitStrc* pUnit); // 0x0047A210
++extern "C" const Unicode* IBLIS_PortalDestination(D2UnitStrc* pUnit);   // UI/ui.cpp (0086)
++static const int kIblisInfoRows[5][5] = {
++    { 82 }, { 70, 94 }, { 64, 82, 100 }, { 60, 75, 89, 104 }, { 58, 70, 82, 94, 105 } };
++
++static void IBLIS_DiabloInfoBox(D2UnitStrc* pPlayer)
++{
++    Unicode awszLines[5][0x80];
++    int nLines = 0, nColor = 0;
++    D2UnitStrc* pUnit = INVENTORY_GetCursorItem(pPlayer->pInventory);
++    if (!pUnit)
++        pUnit = SELECT_GetSelectedUnit();
++    if (!pUnit)
++        return;
++    Unicode wszText[0x200];
++    wszText[0].wChar = 0;
++    switch (pUnit->dwUnitType)
++    {
++    case UNIT_ITEM:
++    {
++        INV_BuildItemName(pUnit, wszText, 0x200);
++        const int nQuality = ITEMS_GetItemQuality(pUnit);
++        nColor = nQuality == 4 ? 3 : nQuality == 7 ? 4 : nQuality == 5 ? 2 : nQuality == 6 || nQuality == 8 ? 9 : 0;
++        break;
++    }
++    case UNIT_PLAYER:
++    {
++        Unicode::win2Unicode(wszText, ROSTER_GetUnitName(pUnit), 0x7F);
++        nColor = 4;
++        char szLevel[32];
++        wsprintfA(szLevel, "\nLevel : %d", STATLIST_UnitGetStatValue(pUnit, 12, 0));
++        Unicode wszLevel[32];
++        Unicode::win2Unicode(wszLevel, szLevel, 31);
++        Unicode::strcat(wszText, wszLevel);
++        break;
++    }
++    case UNIT_MONSTER:
++    case UNIT_OBJECT:
++        if (const Unicode* pName = CUNIT_GetUnitName(pUnit))
++            Unicode::strncpy(wszText, pName, 0x1FF);
++        // a portal: where it goes under its name, as Diablo II's label says it
++        if (const Unicode* pWhere = pUnit->dwUnitType == UNIT_OBJECT ? IBLIS_PortalDestination(pUnit) : 0)
++        {
++            Unicode wszBreak[2];
++            wszBreak[0].wChar = '\n';
++            wszBreak[1].wChar = 0;
++            Unicode::strcat(wszText, wszBreak);
++            Unicode::strcat(wszText, pWhere);
++        }
++        break;
++    default:
++        return;
++    }
++    // Diablo II's names run over lines with '\n', the first line written last (at the bottom)
++    int nStart = 0;
++    for (int i = 0; ; ++i)
++    {
++        if (wszText[i].wChar == '\n' || !wszText[i].wChar)
++        {
++            if (i > nStart && nLines < 5)
++            {
++                int n = i - nStart < 0x7F ? i - nStart : 0x7F;
++                for (int k = 0; k < n; ++k)
++                    awszLines[nLines][k] = wszText[nStart + k];
++                awszLines[nLines][n].wChar = 0;
++                ++nLines;
++            }
++            if (!wszText[i].wChar)
++                break;
++            nStart = i + 1;
++        }
++    }
++    if (!nLines)
++        return;
++    const int nLeft = (gnScreenWidth - 640) / 2, nTop = gnScreenHeight - 128;
++    const int nOldFont = D2Win_10127_SetFont(6);
++    for (int i = 0; i < nLines; ++i)
++    {
++        Unicode* pLine = awszLines[pUnit->dwUnitType == UNIT_ITEM ? nLines - 1 - i : i];
++        const int nWidth = D2Win_10121_GetTextWidth(pLine);
++        D2Win_10117_DrawText(pLine, nLeft + 177 + (nWidth < 288 ? (288 - nWidth) / 2 : 0), nTop + kIblisInfoRows[nLines - 1][i],
++            pUnit->dwUnitType == UNIT_PLAYER && i ? 0 : nColor, 0);
++    }
++    D2Win_10127_SetFont(nOldFont);
++}
++
+ static void IBLIS_DiabloButtonDraw()
+ {
+     if (gnIblisButtonDown < 0)
+@@ -2347,6 +2441,7 @@
+         IBLIS_DiabloButtonDraw();   // a button held down (0083)
+         IBLIS_LevelUpDraw();   // "Level up" (0084)
+         IBLIS_DiabloSpellValidate(nLeft + 565 + 4, gnScreenHeight - 128 + 120 - 4);   // the spell button (0085)
++        IBLIS_DiabloInfoBox(pPlayer);   // its info box (0086)
+         gbUiRecordMode = 0;   // no pop-up belt over Diablo's panel
+         PANEL_DrawBelt();   // in Diablo's eight slots (0080)
+         PANEL_DrawBeltItemHoverText();
+diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
+--- a/Source/D2Client/UI/ui.cpp	2026-12-07 06:13:56.536363783 -0800
++++ b/Source/D2Client/UI/ui.cpp	2026-12-07 06:08:11.152936396 -0800
+@@ -1913,6 +1913,15 @@
+     UI_DrawHoverCenteredText(gwszHoverText, 6, nY, gnHoverTextState);
+ }
+ 
++// Iblis Engine: where a portal goes, as its label says (for Diablo's info box, UI/panel.cpp; engine/patches/0086), or 0
++// for any other object
++extern "C" const Unicode* IBLIS_PortalDestination(D2UnitStrc* pUnit)
++{
++    if (!pUnit || pUnit->dwUnitType != UNIT_OBJECT || !(DATATBLS_GetObjectsTxtRecord((unsigned short)pUnit->dwClassId)->nSubClass & 4))
++        return 0;
++    return UI_GetLevelName(pUnit->pObjectData->InteractType);
++}
++
+ // 0x00454F30
+ void __fastcall UI_DrawUnitHover(D2UnitStrc* pUnit)
+ {

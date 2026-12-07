@@ -1,0 +1,45 @@
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-07 09:42:50.714709060 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-07 09:39:37.365167758 -0800
+@@ -2649,7 +2649,8 @@
+ // (bForce, nItemIndex). 1 when the behaviour gave the drop.
+ extern "C" int IBLIS_ModMonsterDropFlat(int nLevelId, const char* szMonster, int nLevel, int nBaseLevel, int nDifficulty, int bUnique,
+     unsigned int nSeed, int* pnGold, const char** pszItem, int* pnItemLevel, int* pnQuality, const char** pszPrefix,
+-    const char** pszSuffix, const char** pszUnique);
++    const char** pszSuffix, const char** pszUnique, const char** pszChargedSkill, int* pnChargedLevel, int* pnCharges);
++extern "C" int IBLIS_SkillIdByName(const char* szSkill);   // Iblis Engine: Mods.cpp
+ const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback); // 0x006BD380
+ extern "C" int IBLIS_ModHasMonsterDrop(int nLevelId);
+ extern "C" int __cdecl _stricmp(const char* szA, const char* szB);
+@@ -2718,9 +2719,11 @@
+     const char* szPrefix = 0;
+     const char* szSuffix = 0;
+     const char* szUnique = 0;
++    const char* szChargedSkill = 0;
++    int nChargedLevel = 0, nCharges = 0;
+     if (!IBLIS_ModMonsterDropFlat(nLevelId, FOG_GetLinkNodeText(sgptDataTables->pMonStatsLinker, pMonster->dwClassId, 0),
+             STATLIST_UnitGetStatValue(pMonster, STAT_LEVEL, 0), nBaseLevel, pGame->nDifficulty, bUnique, nSeed, &nGold, &szItem,
+-            &nDropLevel, &nQuality, &szPrefix, &szSuffix, &szUnique))
++            &nDropLevel, &nQuality, &szPrefix, &szSuffix, &szUnique, &szChargedSkill, &nChargedLevel, &nCharges))
+         return 0;
+     if (nGold > 0)
+     {
+@@ -2741,8 +2744,17 @@
+                 if (D2UniqueItemsTxt* pUnique = ITEMS_GetUniqueItemsTxtRecord(i))
+                     if (!_stricmp(pUnique->szName, szUnique))
+                         nUnique = i;
+-        IBLIS_DropItemAt(pGame, pMonster, DATATBLS_GetItemIdFromItemCode(nCode), nDropLevel > 0 ? nDropLevel : nItemLevel,
++        D2UnitStrc* pItem = IBLIS_DropItemAt(pGame, pMonster, DATATBLS_GetItemIdFromItemCode(nCode), nDropLevel > 0 ? nDropLevel : nItemLevel,
+             nQuality ? nQuality : 2, IBLIS_AffixId(szPrefix, 1), IBLIS_AffixId(szSuffix, 0), nUnique);
++        // a charged skill, as a Diablo staff's spell (engine/patches/0090): stat 204 in layer skill << 6 | level, its
++        // value the charges and the most charges (<< 8), as Diablo II's own charged items hold them
++        const int nChargedSkill = pItem && szChargedSkill && *szChargedSkill ? IBLIS_SkillIdByName(szChargedSkill) : -1;
++        if (nChargedSkill >= 0 && nCharges > 0)
++        {
++            const int nLevel = D2_MIN(D2_MAX(nChargedLevel, 1), 63);
++            const int nCount = D2_MIN(nCharges, 255);
++            STATLIST_SetUnitStat(pItem, 204, nCount | (nCount << 8), (nChargedSkill << 6) | nLevel);
++        }
+     }
+     return 1;
+ }

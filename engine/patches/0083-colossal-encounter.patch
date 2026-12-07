@@ -1,0 +1,1021 @@
+diff -ruN a/Source/D2Game/Ai/AiThink.cpp b/Source/D2Game/Ai/AiThink.cpp
+--- a/Source/D2Game/Ai/AiThink.cpp	2026-12-07 04:57:30.962988686 -0800
++++ b/Source/D2Game/Ai/AiThink.cpp	2026-12-07 04:50:22.492533871 -0800
+@@ -626,8 +626,13 @@
+ // without the tick's target search, which idles a monster that has no target in sight
+ void __fastcall IBLIS_AiGenericPet(D2GameStrc* pGame, D2UnitStrc* pPet, D2AiTickParamStrc* pAiTickParam);
+ static D2AiTableStrc gtIblisGenericPet = { 0, 0, (AiFn)&IBLIS_AiGenericPet };
++// D2R's Colossal Ancients and their barbarians (Colossal*, ColBarb*: IBLIS_AiColossal in AiThink4.cpp) find their
++// targets on the whole level, as the Arreat Ancients do
++void __fastcall IBLIS_AiColossal(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam);
++static D2AiTableStrc gtIblisColossal = { 0, 0, (AiFn)&IBLIS_AiColossal };
+ const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback); // 0x006BD380
+ extern "C" int __cdecl _stricmp(const char* szLeft, const char* szRight);
++extern "C" int __cdecl _strnicmp(const char* szLeft, const char* szRight, size_t nCount);
+ 
+ static inline const D2AiTableStrc* GetByIndex(D2MonStatsTxt* pRecord)
+ {
+@@ -640,6 +645,9 @@
+         if (szAi && !_stricmp(szAi, "GenericPet")) {
+             return &gtIblisGenericPet;
+         }
++        if (szAi && (!_strnicmp(szAi, "Colossal", 8) || !_strnicmp(szAi, "ColBarb", 7))) {
++            return &gtIblisColossal;
++        }
+         return &gtIblisModAi;
+     }
+     return &gaAiTable[0];
+diff -ruN a/Source/D2Game/Ai/AiThink4.cpp b/Source/D2Game/Ai/AiThink4.cpp
+--- a/Source/D2Game/Ai/AiThink4.cpp	2026-12-07 04:57:30.963392278 -0800
++++ b/Source/D2Game/Ai/AiThink4.cpp	2026-12-07 04:57:30.135733698 -0800
+@@ -10593,3 +10593,835 @@
+         return;
+     AITACTICS_IdleInNeutralMode(pGame, pPet, 15);
+ }
++
++
++// ---------------------------------------------------------------------------------------------------------------
++// Iblis Engine: D2R's Colossal Ancients (D2Game\src\Ai\AiColossal.cpp, the objects' ObjMode.cpp parts), the fight of
++// the Colossal Summit: the altar (objects.txt OperateFn 74, D2R 0x140590B00) wakes the three statues (InitFn 80);
++// each turns into its Ancient when its awakening ends (D2R 0x140595000): Talic (745, monai ColossalWhirlwind),
++// Madawc (746, ColossalThrow), Korlic (747, ColossalLeap). They share the fight's state: who is alive, the summoned
++// barbarians (748-750) and the summons each has made. Their AIs (D2R 0x14059BA50, 0x14059B200, 0x14059AD00) are
++// the Arreat Summit Ancients' with the fight on top; their minions' (0x14059A7F0, 0x14059A610, 0x14059A340).
++// The monster's aip columns are read at Hell (the (H) column), as D2R reads its MonStats row's +0x94.. directly.
++// docs/WARLOCK_PORT.md "The Colossal Ancients".
++// ---------------------------------------------------------------------------------------------------------------
++void __fastcall SKILLS_ExecuteServerDoFunction(D2GameStrc* pGame, D2UnitStrc* pUnit, int nDoFunc, int nSkillId, int nSkillLevel);
++typedef int(__fastcall* IblisColStartFunc)(D2GameStrc*, D2UnitStrc*, int, int);
++extern IblisColStartFunc gpfnSkillSrvStartFunctions[];
++void __stdcall UNITS_SetTargetUnitForPlayerOrMonster(D2UnitStrc* ptUnit, D2UnitStrc* pTargetUnit);
++
++enum
++{
++    IBLISCOL_TALIC = 0,       // the kinds (IBLISCOL_Kind): the three Ancients, then their barbarians, in that order
++    IBLISCOL_MADAWC = 1,
++    IBLISCOL_KORLIC = 2,
++    IBLISCOL_STATUE1 = 584,   // objects.txt rows of colossal_statue_1..3; 583 is the altar
++    IBLISCOL_SUMMONS = 96,
++    IBLISCOL_STAT_ESCALATION = 210,   // ua_escalation, the Ancient's phase (0-2)
++    IBLISCOL_STAT_DEFEATED = 211,     // ua_defeated, how many of the three have fallen
++};
++
++struct IblisColossal
++{
++    D2GameStrc* pGame;
++    int anStatue[3];       // the statues' object ids, by statue (Talic's, Madawc's, Korlic's)
++    int anStatueDue[3];    // the frame the statue's awakening ends (0: none pending)
++    int anAncient[3];      // the Ancients' monster ids
++    int anLiving[3];       // the living Ancients' ids
++    int nLiving;
++    int nAltar;
++    int bLastAncient;      // the last survivor's summons are due
++    int anSummons[IBLISCOL_SUMMONS];   // ids of the barbarians the Ancients summoned
++    int nSummons;
++    int anUses[6];         // summons made, by class 745..750 (D2R's map at +0x1A678)
++    int anHealCount[3];    // UberAncientsHeal uses (D2R +0x19AA4 by class)
++};
++
++static IblisColossal gaIblisColossal[8];
++
++// the six monsters by their monstats.txt Id (D2R's rows 745-750, wherever a mod's table puts them)
++const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback); // 0x006BD380
++int __stdcall FOG_GetLinkIndex(D2TxtLinkStrc* pLink, const char* szText, int bLogError); // 0x006BD3C0
++static int IBLISCOL_Class(int nKind)
++{
++    static const char* const aszIds[6] = { "colossal1", "colossal2", "colossal3", "colbarbwhirl", "colbarbthrow", "colbarbfrenzy" };
++    static int anClass[6] = { -2, -2, -2, -2, -2, -2 };
++    if (nKind < 0 || nKind > 5)
++        return -1;
++    if (anClass[nKind] == -2)
++        anClass[nKind] = FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, aszIds[nKind], 0);
++    return anClass[nKind];
++}
++
++static int IBLISCOL_Kind(D2UnitStrc* pUnit)
++{
++    if (!pUnit || pUnit->dwUnitType != UNIT_MONSTER)
++        return -1;
++    for (int i = 0; i < 6; ++i)
++        if (IBLISCOL_Class(i) >= 0 && (int)pUnit->dwClassId == IBLISCOL_Class(i))
++            return i;
++    return -1;
++}
++
++static IblisColossal* IBLISCOL_Get(D2GameStrc* pGame)
++{
++    IblisColossal* pFree = 0;
++    for (IblisColossal& t : gaIblisColossal)
++    {
++        if (t.pGame == pGame)
++            return &t;
++        if (!t.pGame && !pFree)
++            pFree = &t;
++    }
++    if (!pFree)
++        pFree = &gaIblisColossal[0];
++    memset(pFree, 0, sizeof(*pFree));
++    pFree->pGame = pGame;
++    return pFree;
++}
++
++static int IBLISCOL_Aip(D2MonStatsTxt* pMonStatsTxt, int nOffset)
++{
++    // D2R's MonStats row +0x90 + 2n: aip1..aip8, three difficulties each, read at the given offset
++    const int n = (nOffset - 0x90) / 2;
++    return pMonStatsTxt->wAiParam[n / 3][n % 3];
++}
++
++static int IBLISCOL_Skill(D2MonStatsTxt* pMonStatsTxt, int nSlot)
++{
++    return pMonStatsTxt->nSkill[nSlot];
++}
++
++static int IBLISCOL_HasSkill(D2UnitStrc* pUnit, int nSkillId)
++{
++    return nSkillId > 0 && nSkillId < sgptDataTables->nSkillsTxtRecordCount && SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nSkillId) != 0;
++}
++
++static int IBLISCOL_Roll(D2UnitStrc* pUnit, int nRange)
++{
++    return nRange > 0 ? (int)SEED_RollLimitedRandomNumber(&pUnit->pSeed, nRange) : 0;
++}
++
++static int IBLISCOL_Uses(IblisColossal* pState, D2UnitStrc* pUnit)
++{
++    const int n = IBLISCOL_Kind(pUnit);
++    return n >= 0 ? pState->anUses[n] : 0;
++}
++
++static void IBLISCOL_AddUses(IblisColossal* pState, D2UnitStrc* pUnit, int nAmount)
++{
++    const int n = IBLISCOL_Kind(pUnit);
++    if (nAmount > 0 && n >= 0)
++        pState->anUses[n] += nAmount;
++}
++
++// summons nCount monsters of class nClass around the unit (D2R's Nest skill and 0x14056A950); they join the fight's
++// summon list, so the last death takes them with it
++static int IBLISCOL_Summon(D2GameStrc* pGame, IblisColossal* pState, D2UnitStrc* pUnit, int nClass, int nCount)
++{
++    int nMade = 0;
++    if (nClass < 0)
++        return 0;
++    const int nX = CLIENTS_GetUnitX(pUnit);
++    const int nY = CLIENTS_GetUnitY(pUnit);
++    static const int anOffsets[8][2] = { { 4, 0 }, { -4, 0 }, { 0, 4 }, { 0, -4 }, { 3, 3 }, { -3, -3 }, { 3, -3 }, { -3, 3 } };
++    for (int i = 0; i < nCount; ++i)
++    {
++        const int nAtX = nX + anOffsets[i % 8][0];
++        const int nAtY = nY + anOffsets[i % 8][1];
++        D2ActiveRoomStrc* pRoom = COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom(pUnit), nAtX, nAtY);
++        D2UnitStrc* pSummon = pRoom ? D2GAME_SpawnMonster(pGame, pRoom, nAtX, nAtY, nClass, 1, 4, 0) : 0;
++        if (!pSummon)
++            continue;
++        pSummon->dwFlags |= UNITFLAG_NOXP | UNITFLAG_NOTC;   // as Nest's summons (SKILLS_SrvDo091)
++        ++nMade;
++        if (pState->nSummons < IBLISCOL_SUMMONS)
++            pState->anSummons[pState->nSummons++] = pSummon->dwUnitId;
++    }
++    return nMade;
++}
++
++// casts a skill now, as an event does (D2R's 0x14056B020): its start and do functions at the target
++static void IBLISCOL_CastNow(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nLevel, D2UnitStrc* pTarget)
++{
++    if (nSkillId <= 0 || nSkillId >= sgptDataTables->nSkillsTxtRecordCount)
++        return;
++    D2SkillsTxt* pTxt = &sgptDataTables->pSkillsTxt[nSkillId];
++    if (!SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nSkillId))
++        SKILLS_AssignSkill(pUnit, nSkillId, nLevel > 0 ? nLevel : 1, 0, __FILE__, __LINE__);
++    UNITS_SetUsedSkill(pUnit, SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nSkillId));
++    if (pTarget)
++        UNITS_SetTargetUnitForPlayerOrMonster(pUnit, pTarget);
++    if (pTxt->wSrvStartFunc > 0 && pTxt->wSrvStartFunc < 92 && gpfnSkillSrvStartFunctions[pTxt->wSrvStartFunc])
++        gpfnSkillSrvStartFunctions[pTxt->wSrvStartFunc](pGame, pUnit, nSkillId, nLevel);
++    SKILLS_ExecuteServerDoFunction(pGame, pUnit, pTxt->wSrvDoFunc, nSkillId, nLevel);
++}
++
++// uses the skill of the row's slot as its Sk mode says (a sequence, or a mode), when the monster's art has that mode
++// (D2R's art has modes the 1.14d-style art a mod gives these monsters may lack: Talic and Korlic have no SC, the
++// spawner sequence plays S1); otherwise the skill is cast at once, without its animation
++#include <D2AnimData.h>
++D2MonStats2Txt* __fastcall UNITS_GetMonStats2TxtRecordFromMonsterId(int nMonsterId);
++static int IBLISCOL_HasMode(D2UnitStrc* pUnit, int nMode)
++{
++    D2MonStats2Txt* pTxt2 = UNITS_GetMonStats2TxtRecordFromMonsterId(pUnit->dwClassId);
++    return pTxt2 && nMode >= 0 && nMode < 32 && (pTxt2->nModeFlags[nMode >> 3] & (1 << (nMode & 7)));
++}
++
++static int IBLISCOL_SequenceUsable(D2UnitStrc* pUnit, int nSequence)
++{
++    if (nSequence < 0 || !IBLISCOL_HasMode(pUnit, MONMODE_SEQUENCE))
++        return 0;
++    int nFrames = 0;
++    for (int i = 0; i < sgptDataTables->nMonSeqTxtRecordCount; ++i)
++    {
++        const D2AnimSeqTxt& tFrame = sgptDataTables->pMonSeqTxt[i];
++        if (tFrame.wSequence != nSequence)
++            continue;
++        if (!IBLISCOL_HasMode(pUnit, tFrame.nMode))
++            return 0;
++        ++nFrames;
++    }
++    return nFrames > 0;
++}
++
++static int IBLISCOL_Use(D2GameStrc* pGame, D2UnitStrc* pUnit, D2MonStatsTxt* pMonStatsTxt, int nSlot, D2UnitStrc* pTarget)
++{
++    const int nSkillId = pMonStatsTxt->nSkill[nSlot];
++    if (!IBLISCOL_HasSkill(pUnit, nSkillId))
++        return 0;
++    const int nMode = pMonStatsTxt->nSkillMode[nSlot];
++    if (nMode == MONMODE_SEQUENCE ? IBLISCOL_SequenceUsable(pUnit, pMonStatsTxt->nSkillLevel[nSlot]) : IBLISCOL_HasMode(pUnit, nMode))
++    {
++        if (nMode == MONMODE_SEQUENCE)
++            return AITACTICS_UseSequenceSkill(pGame, pUnit, nSkillId, pTarget, 0, 0);
++        return AITACTICS_UseSkill(pGame, pUnit, (unsigned char)nMode, nSkillId, pTarget, 0, 0);
++    }
++    D2SkillStrc* pSkill = SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nSkillId);
++    IBLISCOL_CastNow(pGame, pUnit, nSkillId, pSkill ? SKILLS_GetSkillLevel(pUnit, pSkill, 1) : 1, pTarget ? pTarget : pUnit);
++    AITACTICS_Idle(pGame, pUnit, 15);
++    return 1;
++}
++
++// ---- the objects ----
++// InitFn 80, the statues: each registers itself with the fight by its row (Talic's, Madawc's, Korlic's)
++extern "C" void IBLIS_ColossalStatueInit(D2GameStrc* pGame, D2UnitStrc* pStatue)
++{
++    const int n = (int)pStatue->dwClassId - IBLISCOL_STATUE1;
++    if (n < 0 || n > 2)
++        return;
++    IblisColossal* pState = IBLISCOL_Get(pGame);
++    pState->anStatue[n] = pStatue->dwUnitId;
++    pState->anStatueDue[n] = 0;
++}
++
++// OperateFn 74, the altar (D2R 0x140590B00): wakes the three statues; each becomes its Ancient when its awakening
++// animation (mode 3) ends
++extern "C" int IBLIS_ColossalAltarOperate(D2GameStrc* pGame, D2UnitStrc* pAltar)
++{
++    IblisColossal* pState = IBLISCOL_Get(pGame);
++    if (pState->nLiving > 0 || pState->anStatueDue[0] || pState->anStatueDue[1] || pState->anStatueDue[2])
++        return 0;
++    pState->nAltar = pAltar->dwUnitId;
++    int nWoken = 0;
++    for (int i = 0; i < 3; ++i)
++    {
++        D2UnitStrc* pStatue = pState->anStatue[i] ? SUNIT_GetServerUnit(pGame, UNIT_OBJECT, pState->anStatue[i]) : 0;
++        if (!pStatue || pStatue->dwAnimMode != 0)
++            continue;
++        UNITS_ChangeAnimMode(pStatue, 3);
++        D2ObjectsTxt* pTxt = DATATBLS_GetObjectsTxtRecord(pStatue->dwClassId);
++        const int nFrames = pTxt ? (int)(pTxt->dwFrameCnt[3] >> 8) : 0;
++        pState->anStatueDue[i] = pGame->dwGameFrame + (nFrames > 0 ? nFrames : 25);
++        ++nWoken;
++    }
++    if (!nWoken)
++        return 0;
++    UNITS_ChangeAnimMode(pAltar, 1);
++    return 1;
++}
++
++// every frame: a statue whose awakening ended becomes its Ancient (D2R 0x140595000)
++extern "C" void IBLIS_ColossalUpdate(D2GameStrc* pGame)
++{
++    for (IblisColossal& t : gaIblisColossal)
++    {
++        if (t.pGame != pGame)
++            continue;
++        for (int i = 0; i < 3; ++i)
++        {
++            if (!t.anStatueDue[i] || (int)pGame->dwGameFrame < t.anStatueDue[i])
++                continue;
++            t.anStatueDue[i] = 0;
++            D2UnitStrc* pStatue = SUNIT_GetServerUnit(pGame, UNIT_OBJECT, t.anStatue[i]);
++            if (!pStatue)
++                continue;
++            const int nClass = IBLISCOL_Class(i);
++            if (nClass < 0 || nClass >= sgptDataTables->nMonStatsTxtRecordCount)
++                continue;
++            D2CoordStrc tAt = {};
++            UNITS_GetCoords(pStatue, &tAt);
++            D2UnitStrc* pAncient = D2GAME_SpawnMonster(pGame, UNITS_GetRoom(pStatue), tAt.nX, tAt.nY, nClass, 1, 8, 0);
++            if (!pAncient)
++            {
++                t.anStatueDue[i] = pGame->dwGameFrame + 10;   // D2R tries again after 10 frames
++                continue;
++            }
++            UNITS_ChangeAnimMode(pStatue, 4);
++            t.anAncient[i] = pAncient->dwUnitId;
++            if (t.nLiving < 3)
++                t.anLiving[t.nLiving++] = pAncient->dwUnitId;
++        }
++    }
++}
++
++// a player joins: the fight starts over (D2R 0x140599720 from Clients.cpp): its Ancients and summons removed, the
++// statues and the altar back to rest
++extern "C" void IBLIS_ColossalReset(D2GameStrc* pGame)
++{
++    IblisColossal* pState = 0;
++    for (IblisColossal& t : gaIblisColossal)
++        if (t.pGame == pGame)
++            pState = &t;
++    if (!pState)
++        return;
++    for (int i = 0; i < pState->nLiving; ++i)
++    {
++        D2UnitStrc* pAncient = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, pState->anLiving[i]);
++        if (pAncient && !SUNIT_IsDead(pAncient))
++            SUNIT_RemoveUnit(pGame, pAncient);
++    }
++    for (int i = 0; i < pState->nSummons; ++i)
++    {
++        D2UnitStrc* pSummon = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, pState->anSummons[i]);
++        if (pSummon && !SUNIT_IsDead(pSummon))
++            SUNIT_RemoveUnit(pGame, pSummon);
++    }
++    for (int i = 0; i < 3; ++i)
++    {
++        if (D2UnitStrc* pStatue = pState->anStatue[i] ? SUNIT_GetServerUnit(pGame, UNIT_OBJECT, pState->anStatue[i]) : 0)
++            UNITS_ChangeAnimMode(pStatue, 0);
++    }
++    if (D2UnitStrc* pAltar = pState->nAltar ? SUNIT_GetServerUnit(pGame, UNIT_OBJECT, pState->nAltar) : 0)
++        UNITS_ChangeAnimMode(pAltar, 0);
++    int anStatue[3] = { pState->anStatue[0], pState->anStatue[1], pState->anStatue[2] };
++    memset(pState, 0, sizeof(*pState));
++    pState->pGame = pGame;
++    memcpy(pState->anStatue, anStatue, sizeof(anStatue));
++}
++
++struct IblisColSummons
++{
++    int anIds[IBLISCOL_SUMMONS * 2];
++    int nCount;
++};
++
++typedef int(__fastcall* IblisColIterateFn)(D2GameStrc*, D2UnitStrc*, void*);
++D2UnitStrc* __fastcall SUNIT_IterateUnitsOfType(D2GameStrc* pGame, int nType, void* pArg, IblisColIterateFn pfIterate); // 0x005537D0
++
++static int __fastcall IBLISCOL_FindSummon(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pArg)
++{
++    IblisColSummons* pFound = (IblisColSummons*)pArg;
++    const int nKind = IBLISCOL_Kind(pUnit);
++    if (nKind >= 3 && pFound->nCount < IBLISCOL_SUMMONS * 2 && !SUNIT_IsDead(pUnit))
++        pFound->anIds[pFound->nCount++] = pUnit->dwUnitId;
++    return 0;
++}
++
++// an Ancient died (D2R 0x140599BD0): if it was the last of them, its brothers' summons die too; otherwise it summons
++// up to aip6(N) barbarians (to the aip6(H) cap). The last survivor then summons once more (0x14059C770); when none
++// is left the final skill (the row's Skill7) is cast.
++extern "C" void IBLIS_ColossalDeath(D2GameStrc* pGame, D2UnitStrc* pUnit)
++{
++    const int nKind = IBLISCOL_Kind(pUnit);
++    if (nKind < IBLISCOL_TALIC || nKind > IBLISCOL_KORLIC)
++        return;
++    IblisColossal* pState = IBLISCOL_Get(pGame);
++    D2MonStatsTxt* pMonStatsTxt = DATATBLS_GetMonStatsTxtRecord(pUnit->dwClassId);
++    if (!pMonStatsTxt)
++        return;
++    if (pState->nLiving == 1)
++    {
++        // the summons die with the last of them: those the AI made, and Nest's (the barbarians in the game)
++        IblisColSummons tFound = {};
++        SUNIT_IterateUnitsOfType(pGame, UNIT_MONSTER, &tFound, IBLISCOL_FindSummon);
++        for (int i = 0; i < pState->nSummons && tFound.nCount < IBLISCOL_SUMMONS * 2; ++i)
++            tFound.anIds[tFound.nCount++] = pState->anSummons[i];
++        for (int i = 0; i < tFound.nCount; ++i)
++        {
++            D2UnitStrc* pSummon = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, tFound.anIds[i]);
++            if (pSummon && !SUNIT_IsDead(pSummon))
++                SUNITDMG_KillMonster(pGame, pSummon, 0, 1);
++        }
++        pState->nSummons = 0;
++    }
++    else
++    {
++        int nCount = IBLISCOL_Aip(pMonStatsTxt, 0xB0);
++        const int nRoom = IBLISCOL_Aip(pMonStatsTxt, 0xB2) - IBLISCOL_Uses(pState, pUnit);
++        nCount = nRoom < nCount ? nRoom : nCount;
++        if (nCount > 0)
++            IBLISCOL_AddUses(pState, pUnit, IBLISCOL_Summon(pGame, pState, pUnit, IBLISCOL_Class(IBLISCOL_Kind(pUnit) + 3), nCount));
++    }
++    for (int i = 0; i < pState->nLiving; ++i)
++    {
++        if (pState->anLiving[i] == (int)pUnit->dwUnitId)
++        {
++            pState->anLiving[i] = pState->anLiving[--pState->nLiving];
++            break;
++        }
++    }
++    if (pState->nLiving == 1)
++        pState->bLastAncient = 1;
++    if (pState->nLiving == 0)
++    {
++        const int nFinal = IBLISCOL_Skill(pMonStatsTxt, 6);
++        D2SkillStrc* pFinal = nFinal > 0 ? SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nFinal) : 0;
++        if (pFinal)
++            IBLISCOL_CastNow(pGame, pUnit, nFinal, SKILLS_GetSkillLevel(pUnit, pFinal, 1), 0);
++    }
++}
++
++// ---- the Ancients' shared steps ----
++// the phase (D2R 0x14059CA10): stat 210 from the life against the row's two thresholds (aip7(H), aip7(N): 66 and 33
++// percent), raised to the number of fallen brothers and never lowered; stat 211 is the number fallen
++static void IBLISCOL_UpdatePhase(IblisColossal* pState, D2UnitStrc* pUnit, D2MonStatsTxt* pMonStatsTxt)
++{
++    const int nFallen = 3 - pState->nLiving;
++    const int nLife = AIUTIL_GetLifePercentage(pUnit);
++    int nPhase = 0;
++    if (nLife <= IBLISCOL_Aip(pMonStatsTxt, 0xB4))
++        nPhase = nLife <= IBLISCOL_Aip(pMonStatsTxt, 0xB6) ? 2 : 1;
++    if (nFallen > nPhase)
++        nPhase = nFallen;
++    const int nCurrent = STATLIST_UnitGetStatValue(pUnit, IBLISCOL_STAT_ESCALATION, 0);
++    STATLIST_SetUnitStat(pUnit, IBLISCOL_STAT_ESCALATION, nPhase > nCurrent ? nPhase : nCurrent, 0);
++    STATLIST_SetUnitStat(pUnit, IBLISCOL_STAT_DEFEATED, nFallen > 0 ? nFallen : 0, 0);
++}
++
++// the last survivor's summons (D2R 0x14059C770): aip6(N) barbarians, to the aip6(H) cap, once
++static int IBLISCOL_LastSurvivor(D2GameStrc* pGame, IblisColossal* pState, D2UnitStrc* pUnit, D2MonStatsTxt* pMonStatsTxt)
++{
++    if (!IBLISCOL_HasSkill(pUnit, IBLISCOL_Skill(pMonStatsTxt, 1)))
++        return 0;
++    int nCount = IBLISCOL_Aip(pMonStatsTxt, 0xB2) - IBLISCOL_Uses(pState, pUnit);
++    if (IBLISCOL_Aip(pMonStatsTxt, 0xB0) < nCount)
++        nCount = IBLISCOL_Aip(pMonStatsTxt, 0xB0);
++    pState->bLastAncient = 0;
++    if (nCount <= 0)
++    {
++        AITACTICS_IdleInNeutralMode(pGame, pUnit, 25);
++        return 1;
++    }
++    AITACTICS_IdleInNeutralMode(pGame, pUnit, 15);
++    IBLISCOL_AddUses(pState, pUnit, IBLISCOL_Summon(pGame, pState, pUnit, IBLISCOL_Class(IBLISCOL_Kind(pUnit) + 3), nCount));
++    return 1;
++}
++
++// the heal (D2R 0x14059C400): Skill5 (UberAncientsHeal) once when the first brother has fallen, once more after
++// the second
++static int IBLISCOL_Heal(D2GameStrc* pGame, IblisColossal* pState, D2UnitStrc* pUnit, D2MonStatsTxt* pMonStatsTxt)
++{
++    const int nSkillId = IBLISCOL_Skill(pMonStatsTxt, 4);
++    if (!IBLISCOL_HasSkill(pUnit, nSkillId))
++        return 0;
++    const int nFallen = 3 - pState->nLiving;
++    const int n = IBLISCOL_Kind(pUnit);
++    if (nFallen <= 0 || n < 0 || n > 2)
++        return 0;
++    int& nUses = pState->anHealCount[n];
++    if (nUses == 0 || (nFallen > 1 && nUses == 1))
++    {
++        if (!IBLISCOL_Use(pGame, pUnit, pMonStatsTxt, 4, 0))
++            return 0;
++        ++nUses;
++        return 1;
++    }
++    return 0;
++}
++
++// keeps the aura (Skill6) on (D2R 0x140599F60)
++static void IBLISCOL_KeepAura(D2UnitStrc* pUnit, D2MonStatsTxt* pMonStatsTxt)
++{
++    const int nSkillId = IBLISCOL_Skill(pMonStatsTxt, 5);
++    if (!IBLISCOL_HasSkill(pUnit, nSkillId))
++        return;
++    D2SkillsTxt* pTxt = &sgptDataTables->pSkillsTxt[nSkillId];
++    if (pTxt->nAuraState <= 0 || !STATES_CheckState(pUnit, pTxt->nAuraState))
++        D2GAME_AssignSkill(pUnit, 0, nSkillId, -1);
++}
++
++// a skill whose state is off (an enchant, a storm): cast it (D2R's self and phase skills)
++static int IBLISCOL_CastIfStateOff(D2GameStrc* pGame, D2UnitStrc* pUnit, D2MonStatsTxt* pMonStatsTxt, int nSlot, D2UnitStrc* pTarget)
++{
++    const int nSkillId = IBLISCOL_Skill(pMonStatsTxt, nSlot);
++    if (!IBLISCOL_HasSkill(pUnit, nSkillId))
++        return 0;
++    D2SkillsTxt* pTxt = &sgptDataTables->pSkillsTxt[nSkillId];
++    if (pTxt->nAuraState > 0 && STATES_CheckState(pUnit, pTxt->nAuraState))
++        return 0;
++    return IBLISCOL_Use(pGame, pUnit, pMonStatsTxt, nSlot, pTarget);
++}
++
++// the Nest tactic (D2R 0x140599940): with fewer summons than the aip6(H) cap, a random wait of aip7(H)..aip8(H)
++// frames (AI memory 0), then a barbarian of the Ancient's kind
++static int IBLISCOL_NestTactic(D2GameStrc* pGame, IblisColossal* pState, D2UnitStrc* pUnit, D2MonStatsTxt* pMonStatsTxt, D2AiControlStrc* pAiControl)
++{
++    if (!IBLISCOL_HasSkill(pUnit, IBLISCOL_Skill(pMonStatsTxt, 1)) || IBLISCOL_Uses(pState, pUnit) >= IBLISCOL_Aip(pMonStatsTxt, 0xB2))
++        return 0;
++    const int nFrame = pGame->dwGameFrame;
++    int& nTimer = pAiControl->dwAiParam[0];
++    if (!nTimer)
++    {
++        const int nMin = IBLISCOL_Aip(pMonStatsTxt, 0xB8);
++        const int nMax = IBLISCOL_Aip(pMonStatsTxt, 0xBE);
++        nTimer = nFrame + nMin + (nMax > nMin ? IBLISCOL_Roll(pUnit, nMax - nMin + 1) : 0);
++        return 0;
++    }
++    if (nTimer > nFrame)
++        return 0;
++    nTimer = 0;
++    if (!IBLISCOL_Use(pGame, pUnit, pMonStatsTxt, 1, 0))   // Nest summons the row's spawn monster itself
++        return 0;
++    IBLISCOL_AddUses(pState, pUnit, 1);
++    return 1;
++}
++
++// the escalation summon of an attack (phase >= 1): one barbarian of the Ancient's kind under the cap
++static void IBLISCOL_EscalationSummon(D2GameStrc* pGame, IblisColossal* pState, D2UnitStrc* pUnit, D2MonStatsTxt* pMonStatsTxt)
++{
++    if (STATLIST_UnitGetStatValue(pUnit, IBLISCOL_STAT_ESCALATION, 0) < 1 || !IBLISCOL_HasSkill(pUnit, IBLISCOL_Skill(pMonStatsTxt, 1))
++        || IBLISCOL_Uses(pState, pUnit) >= IBLISCOL_Aip(pMonStatsTxt, 0xB2))
++        return;
++    IBLISCOL_AddUses(pState, pUnit, IBLISCOL_Summon(pGame, pState, pUnit, IBLISCOL_Class(IBLISCOL_Kind(pUnit) + 3), 1));
++}
++
++static D2UnitStrc* IBLISCOL_Target(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam)
++{
++    D2UnitStrc* pTarget = pAiTickParam->pTarget;
++    if (!pTarget)
++    {
++        int nTemp1;
++        int nTemp2;
++        pTarget = AIBAAL_GetTarget(pGame, pUnit, &nTemp1, &nTemp2, 0, AITHINK_AreUnitsInSameLevel);
++    }
++    return pTarget;
++}
++
++// the move past the target (the Arreat Ancients' whirlwind, Korlic's leap): the skill's mode toward a point
++// nReach subtiles beyond the target
++static void IBLISCOL_ModePast(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, D2MonStatsTxt* pMonStatsTxt, int nSlot, int nReach)
++{
++    const int nSkillId = pMonStatsTxt->nSkill[nSlot];
++    const int nMode = pMonStatsTxt->nSkillMode[nSlot];
++    if (nMode == MONMODE_SEQUENCE ? !IBLISCOL_SequenceUsable(pUnit, pMonStatsTxt->nSkillLevel[nSlot]) : !IBLISCOL_HasMode(pUnit, nMode))
++    {
++        IBLISCOL_Use(pGame, pUnit, pMonStatsTxt, nSlot, pTarget);
++        return;
++    }
++    const int nTargetX = CLIENTS_GetUnitX(pTarget);
++    const int nTargetY = CLIENTS_GetUnitY(pTarget);
++    const int nDist = DRLG_GetDistanceToXY(pUnit, nTargetX, nTargetY);
++    const int nScale = nDist ? nDist : 1;
++    D2ModeChangeStrc modeChange;
++    MONSTERMODE_GetModeChangeInfo(pUnit, (char)nMode, &modeChange);
++    UNITS_SetUsedSkill(pUnit, SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nSkillId));
++    PATH_SetStepNum(pUnit->pDynamicPath, 1);
++    modeChange.nX = (nTargetX - CLIENTS_GetUnitX(pUnit)) * nReach / nScale + nTargetX;
++    modeChange.nY = (nTargetY - CLIENTS_GetUnitY(pUnit)) * nReach / nScale + nTargetY;
++    modeChange.nEventFlag = 100;
++    D2GAME_ModeChange(pGame, &modeChange, 0);
++}
++
++// the opening every Ancient shares; returns 1 when it acted, with the target in *ppTarget otherwise
++static int IBLISCOL_Prologue(D2GameStrc* pGame, IblisColossal* pState, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam, D2UnitStrc** ppTarget)
++{
++    D2MonStatsTxt* pMonStatsTxt = pAiTickParam->pMonstatsTxt;
++    IBLISCOL_UpdatePhase(pState, pUnit, pMonStatsTxt);
++    if (pState->bLastAncient && IBLISCOL_LastSurvivor(pGame, pState, pUnit, pMonStatsTxt))
++        return 1;
++    *ppTarget = IBLISCOL_Target(pGame, pUnit, pAiTickParam);
++    if (!*ppTarget)
++    {
++        AITACTICS_IdleInNeutralMode(pGame, pUnit, 25);
++        return 1;
++    }
++    return 0;
++}
++
++// Talic (D2R 0x14059BA50)
++static void IBLISCOL_Talic(D2GameStrc* pGame, IblisColossal* pState, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam)
++{
++    D2MonStatsTxt* pMonStatsTxt = pAiTickParam->pMonstatsTxt;
++    D2UnitStrc* pTarget = 0;
++    if (IBLISCOL_Prologue(pGame, pState, pUnit, pAiTickParam, &pTarget))
++        return;
++    if (IBLISCOL_Heal(pGame, pState, pUnit, pMonStatsTxt))
++        return;
++    const int bInMelee = UNITS_IsInMeleeRange(pUnit, pTarget, 0);
++    const int nDistance = DRLG_UnitEdgeDistance(pUnit, pTarget);
++    IBLISCOL_KeepAura(pUnit, pMonStatsTxt);
++    if (IBLISCOL_CastIfStateOff(pGame, pUnit, pMonStatsTxt, 3, pTarget))
++        return;
++    if (IBLISCOL_NestTactic(pGame, pState, pUnit, pMonStatsTxt, pAiTickParam->pAiControl))
++        return;
++    const int nWhirl = IBLISCOL_Skill(pMonStatsTxt, 0);
++    if (IBLISCOL_HasSkill(pUnit, nWhirl) && nDistance < IBLISCOL_Aip(pMonStatsTxt, 0x94) && IBLISCOL_Roll(pUnit, 100) < IBLISCOL_Aip(pMonStatsTxt, 0x9A))
++    {
++        if (STATLIST_UnitGetStatValue(pUnit, IBLISCOL_STAT_ESCALATION, 0) >= 1)
++        {
++            IBLISCOL_EscalationSummon(pGame, pState, pUnit, pMonStatsTxt);
++            // escalation 2: the whirlwind's calc5 chance of its calc7 skill at calc4's level ("Escalation 2 Skill")
++            D2SkillsTxt* pTxt = &sgptDataTables->pSkillsTxt[nWhirl];
++            D2SkillStrc* pWhirl = SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nWhirl);
++            const int nWhirlLevel = pWhirl ? SKILLS_GetSkillLevel(pUnit, pWhirl, 1) : 1;
++            const int nChance = SKILLS_EvaluateSkillFormula(pUnit, pTxt->dwCalc[4], nWhirl, nWhirlLevel);
++            if (IBLISCOL_Roll(pUnit, 100) < nChance)
++                IBLISCOL_CastNow(pGame, pUnit, SKILLS_EvaluateSkillFormula(pUnit, pTxt->dwCalc[6], nWhirl, nWhirlLevel),
++                                 SKILLS_EvaluateSkillFormula(pUnit, pTxt->dwCalc[3], nWhirl, nWhirlLevel), pTarget);
++        }
++        IBLISCOL_ModePast(pGame, pUnit, pTarget, pMonStatsTxt, 0, IBLISCOL_Aip(pMonStatsTxt, 0xA6));
++        return;
++    }
++    if (!bInMelee)
++    {
++        AITACTICS_WalkToTargetUnit(pGame, pUnit, pTarget);
++        AITACTICS_Idle(pGame, pUnit, 10);
++        return;
++    }
++    if (IBLISCOL_Roll(pUnit, 100) < IBLISCOL_Aip(pMonStatsTxt, 0xA0))
++    {
++        AITACTICS_ChangeModeAndTargetUnit(pGame, pUnit, IBLISCOL_Roll(pUnit, 2) ? MONMODE_ATTACK1 : MONMODE_ATTACK2, pTarget);
++        return;
++    }
++    AITACTICS_IdleInNeutralMode(pGame, pUnit, 25);
++}
++
++// Madawc (D2R 0x14059B200)
++static void IBLISCOL_Madawc(D2GameStrc* pGame, IblisColossal* pState, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam)
++{
++    D2MonStatsTxt* pMonStatsTxt = pAiTickParam->pMonstatsTxt;
++    D2UnitStrc* pTarget = 0;
++    if (IBLISCOL_Prologue(pGame, pState, pUnit, pAiTickParam, &pTarget))
++        return;
++    IBLISCOL_KeepAura(pUnit, pMonStatsTxt);
++    if (IBLISCOL_CastIfStateOff(pGame, pUnit, pMonStatsTxt, 2, pTarget))   // Lightning Enchant
++        return;
++    if (STATLIST_UnitGetStatValue(pUnit, IBLISCOL_STAT_ESCALATION, 0) >= 2 && IBLISCOL_CastIfStateOff(pGame, pUnit, pMonStatsTxt, 3, pTarget))   // the storm
++        return;
++    if (IBLISCOL_Heal(pGame, pState, pUnit, pMonStatsTxt))
++        return;
++    if (IBLISCOL_NestTactic(pGame, pState, pUnit, pMonStatsTxt, pAiTickParam->pAiControl))
++        return;
++    const int bInMelee = UNITS_IsInMeleeRange(pUnit, pTarget, 0);
++    const int nDistance = DRLG_UnitEdgeDistance(pUnit, pTarget);
++    if (bInMelee && IBLISCOL_Roll(pUnit, 100) < IBLISCOL_Aip(pMonStatsTxt, 0xA6)
++        && AITACTICS_WalkAwayFromTarget(pGame, pUnit, pTarget, (unsigned char)IBLISCOL_Aip(pMonStatsTxt, 0xAC), 1))
++    {
++        AITACTICS_Idle(pGame, pUnit, 25);
++        return;
++    }
++    // Shout, unless its states are on (him, his target)
++    const int nShout = IBLISCOL_Skill(pMonStatsTxt, 0);
++    if (nShout > 0 && nShout < sgptDataTables->nSkillsTxtRecordCount)
++    {
++        D2SkillsTxt* pTxt = &sgptDataTables->pSkillsTxt[nShout];
++        if ((pTxt->nAuraState <= 0 || !STATES_CheckState(pUnit, pTxt->nAuraState))
++            && (pTxt->wAuraTargetState <= 0 || !STATES_CheckState(pTarget, pTxt->wAuraTargetState))
++            && IBLISCOL_Roll(pUnit, 100) < IBLISCOL_Aip(pMonStatsTxt, 0xA0)
++            && IBLISCOL_Use(pGame, pUnit, pMonStatsTxt, 0, pTarget))
++            return;
++    }
++    // hit while close: away from the target
++    if (pAiTickParam->bCombat && AIUTIL_IsGettingHit(pUnit) && IBLISCOL_Roll(pUnit, 100) < IBLISCOL_Aip(pMonStatsTxt, 0x9A)
++        && AITACTICS_WalkAwayFromTarget(pGame, pUnit, pTarget, 3, 1))
++        return;
++    if (nDistance < IBLISCOL_Aip(pMonStatsTxt, 0x94) && IBLISCOL_Roll(pUnit, 100) < IBLISCOL_Aip(pMonStatsTxt, 0x9A))
++    {
++        IBLISCOL_EscalationSummon(pGame, pState, pUnit, pMonStatsTxt);
++        // the throw: attack 1 (MissA1) from the first phase on, attack 2 (MissA2) before
++        const int nMode = STATLIST_UnitGetStatValue(pUnit, IBLISCOL_STAT_ESCALATION, 0) >= 1 ? MONMODE_ATTACK1 : MONMODE_ATTACK2;
++        if (AITACTICS_ChangeModeAndTargetUnit(pGame, pUnit, nMode, pTarget))
++            return;
++    }
++    if (nDistance >= IBLISCOL_Aip(pMonStatsTxt, 0x94)
++        && AITACTICS_WalkToTargetUnitWithSteps(pGame, pUnit, pTarget, (unsigned char)(nDistance - IBLISCOL_Aip(pMonStatsTxt, 0x94))))
++        return;
++    AITACTICS_IdleInNeutralMode(pGame, pUnit, 10);
++}
++
++// Korlic (D2R 0x14059AD00)
++static void IBLISCOL_Korlic(D2GameStrc* pGame, IblisColossal* pState, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam)
++{
++    D2MonStatsTxt* pMonStatsTxt = pAiTickParam->pMonstatsTxt;
++    D2UnitStrc* pTarget = 0;
++    if (IBLISCOL_Prologue(pGame, pState, pUnit, pAiTickParam, &pTarget))
++        return;
++    IBLISCOL_KeepAura(pUnit, pMonStatsTxt);
++    if (IBLISCOL_CastIfStateOff(pGame, pUnit, pMonStatsTxt, 2, pTarget))   // Cold Enchant
++        return;
++    // the phase skill (Skill4, Blizzard) from the second phase on, on a random timer of aip4(H)..aip5(H) frames (AI memory 1)
++    const int nPhaseSkill = IBLISCOL_Skill(pMonStatsTxt, 3);
++    if (STATLIST_UnitGetStatValue(pUnit, IBLISCOL_STAT_ESCALATION, 0) >= 2 && IBLISCOL_HasSkill(pUnit, nPhaseSkill))
++    {
++        int& nTimer = pAiTickParam->pAiControl->dwAiParam[1];
++        if (!nTimer)
++        {
++            const int nMin = IBLISCOL_Aip(pMonStatsTxt, 0xA6);
++            const int nMax = IBLISCOL_Aip(pMonStatsTxt, 0xAC);
++            nTimer = pGame->dwGameFrame + nMin + (nMax > nMin ? IBLISCOL_Roll(pUnit, nMax - nMin + 1) : 0);
++        }
++        else if (nTimer <= (int)pGame->dwGameFrame)
++        {
++            nTimer = 0;
++            if (IBLISCOL_Use(pGame, pUnit, pMonStatsTxt, 3, pTarget))
++                return;
++        }
++    }
++    if (IBLISCOL_Heal(pGame, pState, pUnit, pMonStatsTxt))
++        return;
++    if (IBLISCOL_NestTactic(pGame, pState, pUnit, pMonStatsTxt, pAiTickParam->pAiControl))
++        return;
++    const int bInMelee = UNITS_IsInMeleeRange(pUnit, pTarget, 0);
++    const int nDistance = DRLG_UnitEdgeDistance(pUnit, pTarget);
++    const int nLeap = IBLISCOL_Skill(pMonStatsTxt, 0);
++    if (nLeap > 0 && nDistance < IBLISCOL_Aip(pMonStatsTxt, 0x94) && IBLISCOL_Roll(pUnit, 100) < IBLISCOL_Aip(pMonStatsTxt, 0x9A)
++        && IBLISCOL_HasSkill(pUnit, nLeap))
++    {
++        IBLISCOL_EscalationSummon(pGame, pState, pUnit, pMonStatsTxt);
++        IBLISCOL_Use(pGame, pUnit, pMonStatsTxt, 0, pTarget);
++        return;
++    }
++    // the melee skill (Skill8, Korlic's Bash) on its roll (aip2(N))
++    const int nMelee = IBLISCOL_Skill(pMonStatsTxt, 7);
++    if (nMelee > 0 && bInMelee && IBLISCOL_Roll(pUnit, 100) < IBLISCOL_Aip(pMonStatsTxt, 0x98) && IBLISCOL_HasSkill(pUnit, nMelee)
++        && IBLISCOL_Use(pGame, pUnit, pMonStatsTxt, 7, pTarget))
++        return;
++    if (!bInMelee)
++    {
++        AITACTICS_WalkToTargetUnit(pGame, pUnit, pTarget);
++        AITACTICS_Idle(pGame, pUnit, 10);
++        return;
++    }
++    if (IBLISCOL_Roll(pUnit, 100) < IBLISCOL_Aip(pMonStatsTxt, 0xA0))
++    {
++        AITACTICS_ChangeModeAndTargetUnit(pGame, pUnit, IBLISCOL_Roll(pUnit, 2) ? MONMODE_ATTACK1 : MONMODE_ATTACK2, pTarget);
++        return;
++    }
++    AITACTICS_IdleInNeutralMode(pGame, pUnit, 25);
++}
++
++// ---- the barbarians ----
++// ColBarbWhirl (D2R 0x14059A7F0): whirlwinds past its target (aip1(H) range, aip2(H) chance, aip4(H) reach),
++// else attacks in melee (aip3(H)) or walks to it
++static void IBLISCOL_BarbWhirl(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam)
++{
++    D2MonStatsTxt* pMonStatsTxt = pAiTickParam->pMonstatsTxt;
++    D2UnitStrc* pTarget = IBLISCOL_Target(pGame, pUnit, pAiTickParam);
++    if (!pTarget)
++    {
++        AITACTICS_Idle(pGame, pUnit, 25);
++        return;
++    }
++    const int bInMelee = UNITS_IsInMeleeRange(pUnit, pTarget, 0);
++    const int nDistance = DRLG_UnitEdgeDistance(pUnit, pTarget);
++    const int nSkill = IBLISCOL_Skill(pMonStatsTxt, 0);
++    if (IBLISCOL_HasSkill(pUnit, nSkill) && nDistance < IBLISCOL_Aip(pMonStatsTxt, 0x94) && IBLISCOL_Roll(pUnit, 100) < IBLISCOL_Aip(pMonStatsTxt, 0x9A))
++    {
++        IBLISCOL_ModePast(pGame, pUnit, pTarget, pMonStatsTxt, 0, IBLISCOL_Aip(pMonStatsTxt, 0xA6));
++        return;
++    }
++    if (bInMelee)
++    {
++        if (IBLISCOL_Roll(pUnit, 100) < IBLISCOL_Aip(pMonStatsTxt, 0xA0))
++            AITACTICS_ChangeModeAndTargetUnit(pGame, pUnit, IBLISCOL_Roll(pUnit, 2) ? MONMODE_ATTACK1 : MONMODE_ATTACK2, pTarget);
++        else
++            AITACTICS_Idle(pGame, pUnit, 25);
++        return;
++    }
++    AITACTICS_WalkToTargetUnit(pGame, pUnit, pTarget);
++    AITACTICS_Idle(pGame, pUnit, 10);
++}
++
++// ColBarbThrow (D2R 0x14059A610): steps away in melee (aip3(H) chance, aip4(H) distance), throws in range (aip1(H),
++// aip2(H) chance), else closes in
++static void IBLISCOL_BarbThrow(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam)
++{
++    D2MonStatsTxt* pMonStatsTxt = pAiTickParam->pMonstatsTxt;
++    D2UnitStrc* pTarget = IBLISCOL_Target(pGame, pUnit, pAiTickParam);
++    if (!pTarget)
++    {
++        AITACTICS_Idle(pGame, pUnit, 25);
++        return;
++    }
++    const int bInMelee = UNITS_IsInMeleeRange(pUnit, pTarget, 0);
++    const int nDistance = DRLG_UnitEdgeDistance(pUnit, pTarget);
++    if (bInMelee && IBLISCOL_Roll(pUnit, 100) < IBLISCOL_Aip(pMonStatsTxt, 0xA0)
++        && AITACTICS_WalkAwayFromTarget(pGame, pUnit, pTarget, (unsigned char)IBLISCOL_Aip(pMonStatsTxt, 0xA6), 1))
++    {
++        AITACTICS_Idle(pGame, pUnit, 25);
++        return;
++    }
++    const int nRange = IBLISCOL_Aip(pMonStatsTxt, 0x94);
++    if (nDistance < nRange && IBLISCOL_Roll(pUnit, 100) < IBLISCOL_Aip(pMonStatsTxt, 0x9A)
++        && AITACTICS_ChangeModeAndTargetUnit(pGame, pUnit, MONMODE_ATTACK1, pTarget))
++        return;
++    if (nDistance >= nRange && AITACTICS_WalkToTargetUnitWithSteps(pGame, pUnit, pTarget, (unsigned char)(nDistance - nRange)))
++        return;
++    AITACTICS_Idle(pGame, pUnit, 10);
++}
++
++// ColBarbFrenzy (D2R 0x14059A340): in melee its first skill on aip2(H)'s roll, its second on aip3(H)'s (D2R caps
++// those uses per AI), else attack 1 or 2 on aip4(H)'s; else walks to its target
++static void IBLISCOL_BarbFrenzy(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam)
++{
++    D2MonStatsTxt* pMonStatsTxt = pAiTickParam->pMonstatsTxt;
++    D2UnitStrc* pTarget = IBLISCOL_Target(pGame, pUnit, pAiTickParam);
++    if (!pTarget)
++    {
++        AITACTICS_Idle(pGame, pUnit, 25);
++        return;
++    }
++    if (!UNITS_IsInMeleeRange(pUnit, pTarget, 0))
++    {
++        AITACTICS_WalkToTargetUnit(pGame, pUnit, pTarget);
++        AITACTICS_Idle(pGame, pUnit, 10);
++        return;
++    }
++    const int nFirst = IBLISCOL_Skill(pMonStatsTxt, 0);
++    if (IBLISCOL_HasSkill(pUnit, nFirst) && IBLISCOL_Roll(pUnit, 100) < IBLISCOL_Aip(pMonStatsTxt, 0x9A)
++        && IBLISCOL_Use(pGame, pUnit, pMonStatsTxt, 0, pTarget))
++        return;
++    const int nSecond = IBLISCOL_Skill(pMonStatsTxt, 1);
++    if (IBLISCOL_HasSkill(pUnit, nSecond) && IBLISCOL_Roll(pUnit, 100) < IBLISCOL_Aip(pMonStatsTxt, 0xA0)
++        && IBLISCOL_Use(pGame, pUnit, pMonStatsTxt, 1, pTarget))
++        return;
++    if (IBLISCOL_Roll(pUnit, 100) < IBLISCOL_Aip(pMonStatsTxt, 0xA6))
++    {
++        AITACTICS_ChangeModeAndTargetUnit(pGame, pUnit, IBLISCOL_Roll(pUnit, 2) ? MONMODE_ATTACK1 : MONMODE_ATTACK2, pTarget);
++        return;
++    }
++    AITACTICS_Idle(pGame, pUnit, 25);
++}
++
++// the AI of a monai row named Colossal* / ColBarb* (AiThink.cpp GetByIndex)
++void __fastcall IBLIS_AiColossal(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam)
++{
++    D2GAME_EVENTS_Delete(pGame, pUnit, EVENTTYPE_AITHINK, 0);
++    if (!pAiTickParam->pMonstatsTxt || STATES_CheckState(pUnit, STATE_UNINTERRUPTABLE))
++    {
++        AITACTICS_IdleInNeutralMode(pGame, pUnit, 25);
++        return;
++    }
++    IblisColossal* pState = IBLISCOL_Get(pGame);
++    switch (IBLISCOL_Kind(pUnit))
++    {
++    case 0: IBLISCOL_Talic(pGame, pState, pUnit, pAiTickParam); return;
++    case 1: IBLISCOL_Madawc(pGame, pState, pUnit, pAiTickParam); return;
++    case 2: IBLISCOL_Korlic(pGame, pState, pUnit, pAiTickParam); return;
++    case 3: IBLISCOL_BarbWhirl(pGame, pUnit, pAiTickParam); return;
++    case 4: IBLISCOL_BarbThrow(pGame, pUnit, pAiTickParam); return;
++    case 5: IBLISCOL_BarbFrenzy(pGame, pUnit, pAiTickParam); return;
++    }
++    AITACTICS_IdleInNeutralMode(pGame, pUnit, 25);
++}
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-07 04:57:30.760838039 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-07 04:50:22.494461263 -0800
+@@ -2331,6 +2331,8 @@
+ 
+ 
+ // 0x00539760
++extern "C" void IBLIS_ColossalReset(D2GameStrc* pGame);   // Iblis Engine: AiThink4.cpp
++
+ int __fastcall ClientAddPlayerToGame(D2ClientStrc* ptClient, D2GameStrc* ptGame, int bLoadFromSave, D2ActiveRoomStrc* pRoom, int nX, int nY)
+ {
+     D2UnitStrc* pPlayer = 0;
+@@ -2412,6 +2414,7 @@
+     {
+         ACT5Q3_ApplyResistanceReward(ptGame, pPlayer);
+     }
++    IBLIS_ColossalReset(ptGame);   // Iblis Engine: a player joining restarts a mod's Colossal Ancients fight (D2R)
+     return 0;
+ }
+ 
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-07 04:57:30.985510387 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-07 04:50:22.494870407 -0800
+@@ -1803,6 +1803,9 @@
+ static int gnIblisTestCast[8];
+ static int gnIblisTestItem[8];
+ static int gnIblisTestObjects[8];
++static int gnIblisTestOperate[8];     // -testoperate: the object to operate, and when
++static int gnIblisTestOperateAt[8];
++int __fastcall OBJECTS_OperateHandler(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned short nObjectType, int nObjectGUID, int* pResult);
+ D2ActiveRoomStrc* __fastcall COLLISION_GetRoomBySubTileCoordinates(D2ActiveRoomStrc* pRoom, int nX, int nY); // 0x00463740
+ D2UnitStrc* __fastcall SUNIT_CreatePresetUnit(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nUnitType, int nClassId, int nX, int nY, int nMode, int nUnitFlags); // 0x005557D0
+ 
+@@ -1970,10 +1973,29 @@
+         {
+             const int nX = tAt.nX + 6 + 6 * i;
+             const int nY = tAt.nY - 6;
+-            if (D2ActiveRoomStrc* pAt = COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom(pPlayer), nX, nY))
+-                SUNIT_CreatePresetUnit(pGame, pAt, UNIT_OBJECT, anObjects[i], nX, nY, 0, 0);
++            D2ActiveRoomStrc* pAt = COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom(pPlayer), nX, nY);
++            D2UnitStrc* pObject = pAt ? SUNIT_CreatePresetUnit(pGame, pAt, UNIT_OBJECT, anObjects[i], nX, nY, 0, 0) : 0;
++            if (i == 0 && pObject)
++            {
++                gnIblisTestOperate[nSlot] = pObject->dwUnitId;
++                gnIblisTestOperateAt[nSlot] = 0;
++            }
+         }
+     }
++    // -testoperate S: once, S seconds later, the player operates the first of them, as a click on it does
++    static int nOperate = -2;
++    if (nOperate == -2)
++        nOperate = IBLIS_TestSwitch("-testoperate");
++    if (nOperate >= 0 && gnIblisTestOperate[nSlot] && !gnIblisTestOperateAt[nSlot])
++        gnIblisTestOperateAt[nSlot] = pGame->dwGameFrame + 25 * nOperate;
++    if (nOperate >= 0 && gnIblisTestOperate[nSlot] && (int)pGame->dwGameFrame >= gnIblisTestOperateAt[nSlot])
++    {
++        const int nOperateId = gnIblisTestOperate[nSlot];
++        gnIblisTestOperate[nSlot] = 0;
++        int nResult = 0;
++        if (SUNIT_GetServerUnit(pGame, UNIT_OBJECT, nOperateId))
++            OBJECTS_OperateHandler(pGame, pPlayer, UNIT_OBJECT, nOperateId, &nResult);
++    }
+ 
+     if (pState->nItems > 0 && !(pGame->dwGameFrame % 75) && gnIblisTestItem[nSlot] < pState->nItems
+         && (pState->nLevel <= 0 || DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer)) == pState->nLevel))
+@@ -2154,6 +2176,8 @@
+     return nUse > 0;
+ }
+ 
++extern "C" void IBLIS_ColossalUpdate(D2GameStrc* pGame);   // AiThink4.cpp
++
+ static void IBLIS_TestUpdate(D2GameStrc* pGame)
+ {
+     static int nLevel = -2;
+@@ -2190,6 +2214,7 @@
+         memset(gnIblisTestCast, 0, sizeof(gnIblisTestCast));
+         memset(gnIblisTestItem, 0, sizeof(gnIblisTestItem));
+         memset(gnIblisTestObjects, 0, sizeof(gnIblisTestObjects));
++        memset(gnIblisTestOperate, 0, sizeof(gnIblisTestOperate));
+     }
+ 
+     IblisTestState tState = { pGame, nLevel, nDummy, nSkillLevel, nCasts, anCasts, nUses, anUses, nItems, adwItems };
+@@ -2272,6 +2297,8 @@
+ 
+     GAME_DeleteInactiveItems(pGame);
+ 
++    IBLIS_ColossalUpdate(pGame);   // Iblis Engine: a mod's Colossal Ancients waking (AiThink4.cpp); nothing without one
++
+     // Iblis Engine: -testlevel / -testdummy, for checking skills (docs/MODDING.md, "Test switches"); off by default
+     if (!(pGame->dwGameFrame % 25) || IBLIS_TestEveryFrame())
+         IBLIS_TestUpdate(pGame);
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-07 04:57:30.884095767 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-07 04:50:22.495404796 -0800
+@@ -2340,6 +2340,8 @@
+ }
+ 
+ // 0x00584420
++extern "C" int IBLIS_ColossalAltarOperate(D2GameStrc* pGame, D2UnitStrc* pAltar);   // Iblis Engine: AiThink4.cpp
++
+ int __fastcall OBJECTS_OperateHandler(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned short nObjectType, int nObjectGUID, int* pResult)
+ {
+ 
+@@ -2364,6 +2366,12 @@
+         }
+     }
+ 
++    if (pObjectTxtRecord->nOperateFn == 74 && !gpfnObjOperateFunctions[74])
++    {
++        // Iblis Engine: D2R's OperateFn 74, the colossal altar (an empty slot in 1.14d): wakes the Colossal Ancients
++        return IBLIS_ColossalAltarOperate(pGame, pObject);
++    }
++
+     if (pObjectTxtRecord->nOperateFn < 101 && nClassId != OBJECT_JERHYN_PLACEHOLDER1 && nClassId != OBJECT_JERHYN_PLACEHOLDER2 && nClassId != OBJECT_STONETHETA
+         && gpfnObjOperateFunctions[pObjectTxtRecord->nOperateFn])
+     {
+diff -ruN a/Source/D2Game/OBJECTS/Objects.cpp b/Source/D2Game/OBJECTS/Objects.cpp
+--- a/Source/D2Game/OBJECTS/Objects.cpp	2026-12-07 04:57:30.986223864 -0800
++++ b/Source/D2Game/OBJECTS/Objects.cpp	2026-12-07 04:50:22.495828706 -0800
+@@ -2694,8 +2694,13 @@
+ 
+ // Iblis Engine: D2R's object init functions past 1.14d's 80 (objects.txt InitFn), for the object rows a mod adds;
+ // an unknown number does nothing, as 1.14d's empty slots
++extern "C" void IBLIS_ColossalStatueInit(D2GameStrc* pGame, D2UnitStrc* pStatue);   // AiThink4.cpp
+ void __fastcall IBLIS_ObjectInitFunction(int nInitFn, D2ObjInitFnStrc* pOp)
+ {
+-    (void)nInitFn;
+-    (void)pOp;
++    switch (nInitFn)
++    {
++    case 80:   // D2R's colossal statues: they register with the Colossal Ancients fight
++        IBLIS_ColossalStatueInit(pOp->pGame, pOp->pObject);
++        break;
++    }
+ }
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-07 04:57:30.866651025 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-07 04:50:22.496224618 -0800
+@@ -2167,6 +2167,8 @@
+ }
+ 
+ // 0x0057CCB0
++extern "C" void IBLIS_ColossalDeath(D2GameStrc* pGame, D2UnitStrc* pUnit);   // Iblis Engine: AiThink4.cpp
++
+ void __fastcall SUNITDMG_KillMonster(D2GameStrc* pGame, D2UnitStrc* pDefender, D2UnitStrc* pAttacker, int bPetKill)
+ {
+     unsigned int nUnitType = UNIT_INVALID;
+@@ -2241,6 +2243,7 @@
+         {
+             QUESTS_ParseKill(pGame, pDefender, pAttacker);
+         }
++        IBLIS_ColossalDeath(pGame, pDefender);   // Iblis Engine: a mod's Colossal Ancient falling (D2R); nothing for 1.14d's monsters
+ 
+         const int nClassId = pDefender->dwClassId;
+         if (MONSTERREGION_CheckMonStats2Flag(nClassId, MONSTATS2FLAGINDEX_OBJCOL))

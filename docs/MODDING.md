@@ -54,7 +54,17 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
 - **Classes, first step (a class a mod adds is playable):** as described under "Classes" below (engine/platform/Mods.cpp,
   engine/patches/0002 and 0003). `tests/mods/test-class/` is a mod with one empty class, used to check it.
 - **Strings:** as described under "Strings" below (engine/platform/Mods.cpp, engine/patches/0004).
-- Not yet: pins; deleting a character in the game leaves its `.mods` behind.
+- **E6, first step (the multiplayer lock):** with a profile, a client puts its lock in the join packet (0x68):
+  1.14d's version (0xE) when it has no gameplay mods, another version when it has, and a token from the lock in
+  `nKey2`, a constant 1.14d's server never reads. The host checks it where 1.14d checks the version
+  (`CCMD_CanClientJoinGame`): a client whose gameplay mods differ is refused with its own message ("This game's
+  gameplay mods differ from yours", with its lock), and 1.14d's clients get 1.14d's "different version" unless the
+  host has no gameplay mods (engine/platform/Mods.cpp, engine/patches/0094-mod-lock.patch). `-modreport` lists the
+  lock (each gameplay mod's id, version and content hash, and the token) and the mods exempt from it; `-modlog`
+  logs every join with both locks and the answer. Without a profile the packet and the answers are 1.14d's.
+  Checked in two games over TCP/IP: docs/DIFFERENCES.md, "Multiplayer lock".
+- Not yet: pins; deleting a character in the game leaves its `.mods` behind; naming each differing mod in the
+  refusal (it needs the host's list: Crossroads' game list carries it, M6).
 
 ## What other games taught
 
@@ -237,6 +247,23 @@ the create screen for at most eight.
   points from its levels or from the quests that give them (the Den of Evil, Radament's book, Izual), for a class that
   learns its skills another way, as the Darkening's Diablo classes learn spells from books. Without it, or with
   `true`, it gets Diablo II's.
+- **A belt without a belt** (`"belt": 1`, engine/patches/0082-diablo-belt-eight.patch): the belts.txt row (0 to 6)
+  the class's belt is while it wears none, in place of Diablo II's row 2 (four slots): its slots, where a potion goes
+  when it is picked up or shift-clicked, and what falls out when a belt comes off. Diablo has no belts, its eight
+  slots always there, so the Darkening's Diablo classes say 1 (the sash's eight). A belt worn still counts as in
+  Diablo II.
+- **Mana on top of Energy** (`"manaAdd": 35`, engine/patches/0091-class-mana-add.patch): mana a new character of the
+  class has on top of its Energy (halves allowed). Diablo II starts every class with mana equal to Energy, Diablo
+  some with more: its Sorcerer has twice his Magic, so the Darkening's says 35 on top of 35 Energy. Its gains per level
+  and per point stay charstats.txt's (ManaPerLevel, ManaPerMagic); life needs no key, charstats.txt's hpadd says it.
+- **Its own experience table** (`"experience": [0, 2000, 4620, ...]`, engine/patches/0092-class-experience.patch):
+  the experience each level starts at, level 1's 0 first, as a column of experience.txt is; the list's length is the
+  class's top level (2 to 99). Without it a class past Diablo II's seven reads the Amazon's column, as 1.14d does. The
+  Darkening's Diablo classes give Diablo's table, to level 50.
+- **Diablo's kill experience** (`"experienceRule": "diablo"`, engine/patches/0093-class-experience-rule.patch): a kill
+  gives a player of the class the monster's experience x (1 + (its level - the player's) / 10), none below 0, as
+  Diablo's does, in place of Diablo II's level-difference tables and experience.txt's ExpRatio. Items' extra experience
+  and Diablo II's parties still apply. Without it, or with `"diablo2"`, Diablo II's rule.
 - **Whole-sprite classes** (`"sprite": "whole"`, engine/patches/0014-whole-sprites.patch): the class is drawn as
   one figure per mode and direction, as Diablo I draws its heroes, instead of Diablo II's layers. Its COFs have one
   layer, the torso (`TR`), and that layer's files are named by the body armour's weight (`lit`, `med`, `hvy`, from
@@ -289,8 +316,27 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   and mana as Diablo's do, and the world is drawn down to the screen's edge beside it
   (engine/patches/0079-diablo-control-panel.patch). Its eight belt slots hold the belt's first two rows (slots 0 to
   7): a left click picks up or puts down an item, a right click uses it, and the mouse over a slot names its item;
-  clicks elsewhere on the panel do nothing (engine/patches/0080-diablo-belt.patch). Its buttons and spell button are
-  the next steps (docs/DARKENING.md).
+  clicks elsewhere on the panel do nothing, the inventory's own included (engine/patches/0080-diablo-belt.patch,
+  0082-diablo-belt-eight.patch). The keys 5 to 8 use slots 4 to 7 as Diablo's do, whatever Diablo II binds to them
+  there; 1 to 4 stay Diablo II's belt keys (0082). `"controlButtons"` (panel8bu.cel) gives its six buttons their
+  held-down frames: CHAR, QUESTS, MAP, MENU, INV and SPELLS, let go over themselves, do what the mini panel's
+  character, quest log, automap, game menu, inventory and skill buttons do; clicks on Diablo's panel reach it first,
+  whatever panels are open (engine/patches/0083-diablo-panel-buttons.patch). While the player has stat points to
+  spend and no panel is open on the left, "Level Up" stands above its left end with `"charButtons"`' plus button under
+  it, which opens the character sheet (engine/patches/0084-diablo-level-up.patch). Its spell button shows the right hand's
+  skill and opens or closes Diablo II's skill list for that hand, and the skills are checked as Diablo II's control
+  panel checks them (engine/patches/0085-diablo-spell-button.patch). Its text area names what the cursor is
+  over, or the item it holds (a portal with where it goes, a player with his level), centred on Diablo's rows, magic
+  items blue and uniques and players gold (engine/patches/0086-diablo-info-box.patch).
+- **Diablo's inventory** (`"uiArt"` `"inventoryTable"`, engine/patches/0087-diablo-inventory.patch): a tab-separated
+  table in the mod with inventory.txt's columns for a 640 x 480 screen (the panel at x 320 to 640, y 0 to 352) and a
+  `panel` column (the panel's art), one row per class: a stock class by its name (Amazon ... Assassin), a mod's class
+  by its name or `anything:name` (`darkening:warrior`). In the mod's Diablo places the player's inventory uses his
+  class's row: its art in place of Diablo II's panel, no empty-slot pictures, and its grid and slots where the row
+  puts them, placed where Diablo's screens stand. The grid's size and the slots are the same as Diablo II's, so only
+  where things are drawn and clicked changes. Diablo's panel has no close button (I, the INV button or Esc close it),
+  and the gold button and the gold carried sit on the stone under the panel's left column (its x 337, rows 191 to
+  209), with the gold button's label over it (engine/patches/0088-diablo-inventory-gold.patch).
 - 1.14d's levels are untouched: the act ranges, towns and portals of levels 0 to 136 work as before, and a profile
   without places has nothing more to do. With `-modlog`, ModLog.txt notes each way that opens.
 - Limits now: 255 levels in all (levels.txt's `Id` is a byte); a place's way in is a portal (doors and stairs are
@@ -440,6 +486,18 @@ behaviour lists monstats Ids and the squares they stand on (from the level's cor
 1,024. Each room of the place is filled with the planned monsters standing in it when Diablo II would populate it,
 in place of Diablo II's own choice; `-modlog` logs the plan and each room filled.
 
+A place's `"drop": "<a monster.drop behaviour>"` decides what its monsters drop (engine/patches/0089-monster-drop.patch):
+as a monster killed there dies, after its treasure class is chosen, the behaviour is given the monster (its monstats
+Id, level with the difficulty's, normal level, difficulty, whether it is unique) and a seed from the monster's own,
+and writes gold and at most one item by the tables' own names: a base code, an item level, a quality (normal, magic,
+unique) and a prefix and suffix by magicprefix/magicsuffix Name or a unique by uniqueitems index, and a charged
+skill on it (a skills.txt name, its level and charges, as a Diablo staff's spell: engine/patches/0090). Returning 1 makes
+that the drop (nothing included); 0 leaves the monster its treasure class. The engine makes the item as a treasure
+class's is made, the affixes and unique forced (a name a mod shares with Diablo II's means the mod's row, the last of
+that name; an affix that doesn't fit the item is rolled as any other); magic and unique items drop unidentified, and
+Diablo II's gold find applies to the gold. In every other level nothing is asked and nothing rolled, so the drops stay
+1.14d's. `-modlog` logs each drop.
+
 `tests/mods/test-generate` (it needs the Darkening's converted files) makes two places from the Anvil of Fury's grid,
 mirrored by the seed, linked by one exit each; the first has four of Diablo II's zombies planned by
 `test-generate.monsters`, given the native AI `IblisTestChase` by an update patch to monstats.
@@ -535,6 +593,7 @@ The kinds of behaviour so far:
 | `missile.move` | On the server and each client, every frame of each missile of the missiles.txt row of the same name, after its own do function | `IblisMissile`: the side, its age and range, where it is, started and was aimed, its target, owner, skill level, a seed both sides share, eight ints of memory; it acts through `IblisEngine`'s `Missile` functions (turn, end, spawn, find a unit near it) |
 | `item.use` | On the server, when a player uses an item whose code names it, before Diablo II's own use | `IblisItemUse`: the item's code, level, quality and its skill property, the user's class and id, the difficulty; it answers keep, used up or refused, and can change the user's skills through `IblisEngine`'s `ItemUser` functions |
 | `item.requirement` | On the client, when an item's tooltip is made; registered as `requirement:<item code>` (engine/patches/0066) | `IblisItemRequirement`: the item's code, quality, its skill property's id and name, the player's base level in that skill and his class; it fills a stat (itemstatcost.txt row), a value and a label and returns 1, and the tooltip shows "label: value", red when the player's base stat is below it. Refusing the item stays the mod's (its `item.use` or `skill.cast`) |
+| `monster.drop` | On the server, as a monster killed in a place whose `"drop"` names it dies (engine/patches/0089) | `IblisMonsterDrop`: the monster, its levels, the difficulty, whether it is unique, the level, a seed; it writes gold and at most one item (base code, item level, quality, prefix and suffix or unique, by name) and returns 1 when that is the drop, 0 for the treasure class |
 | `level.generate` | On the server and each client, when a Diablo I place whose `"d1"` names it as `"generate"` is first needed in a game | `IblisLevelRequest`: the level, the place's `param` and the game's seed; it writes the grid and the exits (see "Generated levels and exits") |
 
 `tests/mods/test-native` is the example: its library (the CMake target `test_native`) writes a line to ModLog.txt
@@ -543,10 +602,19 @@ the source and its release carries the DLL.
 
 ## Multiplayer (E6)
 
-A Crossroads game requires every player to match the host's `gameplay` and `server` content: the manifests, the
-hash of every file, and the hash of the merged tables. `visual` mods may differ per player. `server` mods run only
-on the server, and the lock tells clients which ones to expect. The table hash also goes into the desync check
-(docs/ARCHITECTURE.md F2), so a mismatch is found at the tick it matters.
+A Crossroads game requires every player to match the host's `gameplay` content: the manifests, the hash of every
+file, in the load order. `visual` mods may differ per player. `server` mods run only on the server, so clients
+don't need them; the host's game list (Crossroads) names them so a player knows what to expect.
+
+- **The lock** is one line per gameplay mod in load order, `id version hash`, where the hash covers every file's
+  name, size and bytes (manifest.json and a native library included). A classic mod (no manifest) is gameplay. Its
+  32-bit token goes in the join packet; the full text is in `-modreport`.
+- **No separate table hash.** The merged tables follow from the mods' files and the player's own 1.14d tables, so
+  equal locks give equal tables when the base game is 1.14d (checked on first run, docs/ARCHITECTURE.md F8). A
+  merged-table hash belongs in the desync check (F2) once it runs online, where a difference is found at the tick
+  it matters.
+- **1.14d's players** can join a host whose mods are all visual or server mods, and no other. A client with gameplay
+  mods sends a version 1.14d's hosts refuse ("different version").
 
 ## The milestones with these parts
 
@@ -601,6 +669,11 @@ For trying a mod's skills without playing to them; each is off unless given on t
 - `-testunique U,...` drops, once, a unique of uniqueitems.txt row U's base item at each player's feet, identified, at
   item level 99. The game picks among that base item's uniques, so a base with one unique gives that one: in the
   Resurrected mod `-testunique 408,409,410,411` gives the four Warlock grimoires.
+- `-testobject O,...` makes, once, an object of objects.txt row O for each, in a row east of each player, 6 subtiles
+  apart (in that level, with `-testlevel`): `-testobject 583,584,585,586` gives the Resurrected mod's Colossal altar and
+  statues (engine/patches/0094).
+- `-testoperate S` has each player operate the first of those objects, once, S seconds after it is made, as a click on
+  it does: `-testobject 583,584,585,586 -testoperate 4` wakes the Colossal Ancients (engine/patches/0083).
 
 `GAME_ARGS="-w -profile wcast -testlevel 38 -testdummy 2 -testskills 5 -testcast 373,373,375"` puts a Warlock in
 Tristram with all his skills, something to cast them at, and has him summon two Goatmen and cast Death Mark.

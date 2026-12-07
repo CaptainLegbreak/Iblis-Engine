@@ -223,6 +223,17 @@ def main():
         check(a.create_game("tristram RUN", "") == 1, "a game name in use is refused")
         games, _ = a.games()
         check(len(games) == 1 and games[0]["name"] == "Tristram run" and games[0]["port"] == 4000 and games[0]["addr"] == "127.0.0.1", "A lists it, with its host's address and port 4000: %r" % games)
+        lock = "iblis-unearthed 0.3.0 0123456789abcdef\r\n"
+        b.send(0xA0, struct.pack("<I", 0x2468ACE1) + cstr(lock))
+        b.say("/whoami")   # a round trip: the server has B's lock before A asks
+        b.wait_event(0x12, "You are")
+        a.send(0xA1, cstr("tristram run"))
+        body = a.recv(0xA1)
+        name, rest = body.split(b"\0", 1)
+        found, token = struct.unpack("<2I", rest[:8])
+        check(found == 1 and token == 0x2468ACE1 and rest[8:].split(b"\0")[0].decode() == lock, "a listed game's mod lock, asked by name (0xA1)")
+        a.send(0xA1, cstr("no such game"))
+        check(struct.unpack("<I", a.recv(0xA1).split(b"\0", 1)[1][:4])[0] == 0, "no lock for a game that isn't listed")
         check(b.create_game("Secret", "pw") == 0, "B renames it with a password")
         games, _ = a.games()
         check(games == [], "a game with a password isn't listed")
