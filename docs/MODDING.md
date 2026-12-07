@@ -464,6 +464,17 @@ behaviour lists monstats Ids and the squares they stand on (from the level's cor
 1,024. Each room of the place is filled with the planned monsters standing in it when Diablo II would populate it,
 in place of Diablo II's own choice; `-modlog` logs the plan and each room filled.
 
+A place's `"drop": "<a monster.drop behaviour>"` decides what its monsters drop (engine/patches/0089-monster-drop.patch):
+as a monster killed there dies, after its treasure class is chosen, the behaviour is given the monster (its monstats
+Id, level with the difficulty's, normal level, difficulty, whether it is unique) and a seed from the monster's own,
+and writes gold and at most one item by the tables' own names: a base code, an item level, a quality (normal, magic,
+unique) and a prefix and suffix by magicprefix/magicsuffix Name or a unique by uniqueitems index. Returning 1 makes
+that the drop (nothing included); 0 leaves the monster its treasure class. The engine makes the item as a treasure
+class's is made, the affixes and unique forced (a name a mod shares with Diablo II's means the mod's row, the last of
+that name; an affix that doesn't fit the item is rolled as any other); magic and unique items drop unidentified, and
+Diablo II's gold find applies to the gold. In every other level nothing is asked and nothing rolled, so the drops stay
+1.14d's. `-modlog` logs each drop.
+
 `tests/mods/test-generate` (it needs the Darkening's converted files) makes two places from the Anvil of Fury's grid,
 mirrored by the seed, linked by one exit each; the first has four of Diablo II's zombies planned by
 `test-generate.monsters`, given the native AI `IblisTestChase` by an update patch to monstats.
@@ -559,6 +570,7 @@ The kinds of behaviour so far:
 | `missile.move` | On the server and each client, every frame of each missile of the missiles.txt row of the same name, after its own do function | `IblisMissile`: the side, its age and range, where it is, started and was aimed, its target, owner, skill level, a seed both sides share, eight ints of memory; it acts through `IblisEngine`'s `Missile` functions (turn, end, spawn, find a unit near it) |
 | `item.use` | On the server, when a player uses an item whose code names it, before Diablo II's own use | `IblisItemUse`: the item's code, level, quality and its skill property, the user's class and id, the difficulty; it answers keep, used up or refused, and can change the user's skills through `IblisEngine`'s `ItemUser` functions |
 | `item.requirement` | On the client, when an item's tooltip is made; registered as `requirement:<item code>` (engine/patches/0066) | `IblisItemRequirement`: the item's code, quality, its skill property's id and name, the player's base level in that skill and his class; it fills a stat (itemstatcost.txt row), a value and a label and returns 1, and the tooltip shows "label: value", red when the player's base stat is below it. Refusing the item stays the mod's (its `item.use` or `skill.cast`) |
+| `monster.drop` | On the server, as a monster killed in a place whose `"drop"` names it dies (engine/patches/0089) | `IblisMonsterDrop`: the monster, its levels, the difficulty, whether it is unique, the level, a seed; it writes gold and at most one item (base code, item level, quality, prefix and suffix or unique, by name) and returns 1 when that is the drop, 0 for the treasure class |
 | `level.generate` | On the server and each client, when a Diablo I place whose `"d1"` names it as `"generate"` is first needed in a game | `IblisLevelRequest`: the level, the place's `param` and the game's seed; it writes the grid and the exits (see "Generated levels and exits") |
 
 `tests/mods/test-native` is the example: its library (the CMake target `test_native`) writes a line to ModLog.txt

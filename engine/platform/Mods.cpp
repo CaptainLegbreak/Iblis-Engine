@@ -132,6 +132,7 @@ struct ModPlace
     };
     std::vector<Exit> aExits;                    // "exits": the ways to other places, each a linked pair
     std::string sPopulate;                       // "populate": its level.populate behaviour
+    std::string sDrop;                           // "drop": the monster.drop behaviour its monsters drop by (0089)
     bool bDiabloUi = false;                      // "ui": "diablo": its mod's "uiArt" screens for every class (0075)
 };
 
@@ -901,6 +902,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"populate\" that isn't a behaviour's name.");
                 tPlace.sPopulate = pPopulate->sValue;
             }
+            if (const Json* pDrop = tItem.Get("drop"))
+            {
+                if (pDrop->eType != Json::String || pDrop->sValue.empty())
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"drop\" that isn't a behaviour's name.");
+                tPlace.sDrop = pDrop->sValue;
+            }
             if (const Json* pExits = tItem.Get("exits"))
             {
                 const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has \"exits\" that aren't a list of { \"to\": a place or null (closed), \"at\": [x, y], its square (for a place drawn from a map) }, at most 16."); };
@@ -1379,7 +1386,7 @@ std::string& BehaviourReport()
     return s;
 }
 
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move", "item.use", "item.requirement" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move", "item.use", "item.requirement", "monster.drop" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -1513,6 +1520,8 @@ void LoadNatives(ModState& tState)
                 Need(tPlace.sD1Generate, "level.generate", "to make its level");
             if (!tPlace.sPopulate.empty())
                 Need(tPlace.sPopulate, "level.populate", "to plan its monsters");
+            if (!tPlace.sDrop.empty())
+                Need(tPlace.sDrop, "monster.drop", "for its monsters' drops");
         }
     }
     if (HasFlag("modreport") && !Behaviours().empty())
@@ -3984,6 +3993,72 @@ extern "C" const IblisSpawnPlan* IBLIS_ModPopulate(int nLevelId, unsigned int nG
     }
     aPlans[tKey] = pPlan;
     return pPlan ? &pPlan->tPlan : nullptr;
+}
+
+// A monster killed in level nLevelId: the monster.drop behaviour its place names, if any (server side; 0089). 1 when
+// the behaviour gave the drop, written into *pDrop.
+extern "C" int IBLIS_ModMonsterDrop(int nLevelId, IblisMonsterDrop* pDrop)
+{
+    for (const auto& pMod : State().aMods)
+    {
+        for (const ModPlace& tPlace : pMod->aPlaces)
+        {
+            if (tPlace.sDrop.empty() || LevelIdByName(tPlace.sLevel) != nLevelId)
+                continue;
+            const auto itBehaviour = Behaviours().find(tPlace.sDrop);
+            if (itBehaviour == Behaviours().end())
+                return 0;
+            const std::string sWas = Initialising();
+            Initialising() = itBehaviour->second.sMod;
+            const int bTaken = reinterpret_cast<IblisMonsterDropFn>(itBehaviour->second.pfn)(pDrop);
+            Initialising() = sWas;
+            if (State().bLog && bTaken)
+                AppendFile(State().sBase + "ModLog.txt", "  " + std::string(pDrop->szMonster ? pDrop->szMonster : "?") + " (level "
+                    + std::to_string(pDrop->nLevel) + ") dropped by " + tPlace.sDrop + ": " + std::to_string(pDrop->nGold) + " gold, "
+                    + (pDrop->szItem ? pDrop->szItem : "no item") + " quality " + std::to_string(pDrop->nQuality)
+                    + (pDrop->szPrefix ? std::string(" ") + pDrop->szPrefix : "") + (pDrop->szSuffix ? std::string(" ") + pDrop->szSuffix : "")
+                    + (pDrop->szUnique ? std::string(" ") + pDrop->szUnique : "") + "\r\n");
+            return bTaken;
+        }
+    }
+    return 0;
+}
+
+// Whether level nLevelId's place names a monster.drop behaviour: asked before anything is rolled, so every other
+// level's drops stay 1.14d's to the seed (0089).
+extern "C" int IBLIS_ModHasMonsterDrop(int nLevelId)
+{
+    for (const auto& pMod : State().aMods)
+        for (const ModPlace& tPlace : pMod->aPlaces)
+            if (!tPlace.sDrop.empty() && LevelIdByName(tPlace.sLevel) == nLevelId)
+                return 1;
+    return 0;
+}
+
+// The same for D2Game, which doesn't see the mod header: the request's fields in, the result's out (0089).
+extern "C" int IBLIS_ModMonsterDropFlat(int nLevelId, const char* szMonster, int nLevel, int nBaseLevel, int nDifficulty, int bUnique,
+    unsigned int nSeed, int* pnGold, const char** pszItem, int* pnItemLevel, int* pnQuality, const char** pszPrefix,
+    const char** pszSuffix, const char** pszUnique)
+{
+    IblisMonsterDrop tDrop = {};
+    tDrop.nSize = sizeof(tDrop);
+    tDrop.szMonster = szMonster;
+    tDrop.nLevel = nLevel;
+    tDrop.nBaseLevel = nBaseLevel;
+    tDrop.nDifficulty = nDifficulty;
+    tDrop.bUnique = bUnique;
+    tDrop.nLevelId = nLevelId;
+    tDrop.nSeed = nSeed;
+    if (!IBLIS_ModMonsterDrop(nLevelId, &tDrop))
+        return 0;
+    *pnGold = tDrop.nGold;
+    *pszItem = tDrop.szItem;
+    *pnItemLevel = tDrop.nItemLevel;
+    *pnQuality = tDrop.nQuality;
+    *pszPrefix = tDrop.szPrefix;
+    *pszSuffix = tDrop.szSuffix;
+    *pszUnique = tDrop.szUnique;
+    return 1;
 }
 
 // A player has come into level nLevelId: the place.enter behaviour its place names, if any (server side).
