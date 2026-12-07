@@ -414,7 +414,7 @@ field it adds, `D2MissileDataStrc::nIblisWave` (Include/IblisFlameWave.h has the
   from its Range formula) and pulses at frames 0, 25, 50 and 75. Not checked: the cloud's art on screen (none showed
   in the shots).
 
-## Miasma Chains (engine/patches/0043, in part)
+## Miasma Chains (engine/patches/0043, 0078)
 
 - **The cast** (server do 167, D2R `0x140522CD0`, verified): `miasmachainsmaker` from the caster toward the target
   point.
@@ -426,12 +426,22 @@ field it adds, `D2MissileDataStrc::nIblisWave` (Include/IblisFlameWave.h has the
 - **The target** (engine/patches/0051): the cast passes its target unit to the maker, and the maker passes it on to
   the chain, so the chain's path carries the unit (1.14d's `PATH_SetPathTarget`) and aims at where it stands, as
   D2R's chains are bound to a unit rather than a point.
-- **The chains** (`miasmachains`): move as do 1 for now; D2R's do 45 (`0x140457B10`) and client do 76
-  (`0x1401B52A0`) are not read yet. On a hit, server hit 41 (0042) drops `miasmachainscloudmaker`, whose do 43 drops
-  `miasmachainscloud` on the spot; the cloud lasts its Range formula (100 frames with Enhanced Entropy 10) and
-  pulses with do 41 (0042) every 25 frames.
+- **The chains** (`miasmachains`, server do 45, D2R `0x140457B10` / `0x140466B40`, engine/patches/0078): bound to
+  their unit, they re-aim at it every frame (D2R's period is an unnamed missiles.txt byte; 1 here) and end on reaching
+  it (the maker's Param4). The chains maker's CltCalc1, "if greater than 0, missile limit" (min(5 + lvl/4, 10)), caps
+  how many chains its owner has in flight around him: past it the maker makes none. On a hit, server hit 41 (0042)
+  drops `miasmachainscloudmaker`, whose do 43 drops `miasmachainscloud` on the spot; the cloud lasts its Range formula
+  (100 frames with Enhanced Entropy 10) and pulses with do 41 every 25 frames.
+- **The link** (engine/patches/0078; D2R's pulse `0x140466530` through `0x140466310`, from their disassembly): the
+  cloud's row has Param1 ("if>0 damage is applied on the link"), so each pulse hits every unit the skill's aura filter
+  takes along the line from the cloud's owner (the anchor: the makers' Param1 0, "Source") to the cloud, within its
+  Radius: the miasma between the Warlock and what the chain hit, as D2R's description says. The link is cut (no
+  damage) while the owner is farther from the cloud than its length (the cloud maker's SrvCalc1, 40). Not ported:
+  the other anchor types (Param1 1-7; no row uses them), "cut link on death / on teleport" (Param3, Param5: 0 in D2R's
+  rows) and the chains' own link damage (their Param2: 0).
 - **Checked** with `-testuse 399,0,0,0,0,0,0` and a temporary log: the maker, the chains' hit, the cloud maker and
-  four cloud pulses, in order, no faults.
+  four cloud pulses, in order, no faults. Since 0078, with `-testuse 399` and a temporary log: 14 casts at level 10
+  (limit 7), each cloud's pulses hit the dummy along the line from the Warlock to it; all 14 replay cases identical.
 
 ## Abyss and missile Radius (engine/patches/0044)
 
