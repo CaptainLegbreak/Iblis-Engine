@@ -468,7 +468,9 @@ skills.txt name. It answers 0 to let Diablo II use the item as before, 1 when
 it used it up (the item is removed, as a used potion is), or 2 to refuse (the item stays and the user hears his
 "I can't" sound). While it runs, `ItemUserSkillLevel` gives the user's base level in a skill and `ItemUserSetSkill`
 sets it (0 takes it away; the user's client is told, engine/patches/0063), so a book can teach a spell, and `ItemUserStat` gives one of his base stats
-(itemstatcost.txt row: 1 is energy) for a requirement. The Darkening's spell books are the example: a magic book
+(itemstatcost.txt row: 1 is energy) for a requirement, `ItemUserLife` gives his life, most life, mana and most mana
+in whole points and `ItemUserHeal` adds life and mana up to the most (engine/patches/0094-item-user-heal.patch), so a
+potion can heal its own way. The Darkening's spell books are the example: a magic book
 "of Firebolt" raises the reader's Firebolt by one, and only the Diablo classes with Diablo's Magic for it can read it.
 
 A place's `"populate": "<a level.populate behaviour>"` plans its monsters: once per game, level and difficulty, the

@@ -363,6 +363,10 @@ typedef struct IblisEngine
      * player); StateWrite replaces the block (at most 65536 bytes) and returns 1 */
     int (*StateRead)(const char* szModId, unsigned int nPlayerId, int nDifficulty, void* pBuffer, int nMax);
     int (*StateWrite)(const char* szModId, unsigned int nPlayerId, int nDifficulty, const void* pData, int nSize);
+    /* From an item.use behaviour: the user's life, most life, mana and most mana in whole points (any pointer may be
+     * null), and a heal of life and mana added up to the most, as a Diablo potion heals (engine/patches/0094) */
+    int (*ItemUserLife)(int* pnLife, int* pnMaxLife, int* pnMana, int* pnMaxMana);
+    int (*ItemUserHeal)(int nLife, int nMana);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);
