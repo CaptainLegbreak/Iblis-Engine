@@ -1,0 +1,163 @@
+diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA9C0.cpp
+--- a/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-06 16:20:35.253993341 -0800
++++ b/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-06 16:15:06.581048567 -0800
+@@ -124,6 +124,135 @@
+     return nIndex >= 0 && nIndex < 128 ? gaIblisTreeSkills[nIndex] : -1;
+ }
+ 
++// Iblis Engine: Diablo's spellbook (engine/patches/0064). A spellbook class whose manifest names Diablo's book art
++// ("art": "spellBook", "spellBookTabs", "spellBookIcons", names under data\\global\\ui\\) sees it in place of the skill
++// tree: the 320 x 352 book centred in the panel, Diablo's four page tabs along its foot, and on the open page up to seven of
++// the skills listed above, each in its skilldesc row (page SkillPage, row SkillRow), with its small icon (frame
++// IconCel of spellBookIcons), its name, and "Level N" and "Mana: N", or "Skill" for one that costs no mana or that the
++// player has at base level 0 (the class's own skill, as Diablo's cost nothing). Clicking an icon makes it the right hand's skill; clicking a tab opens that page.
++// Layout as Diablo's (DevilutionX panels/spell_book.cpp): tabs 76 wide, one more for the third and fourth.
++extern "C" const char* IBLIS_ModClassArt(int nClass, const char* szWhat);
++static int IBLIS_TreeSkillCount(int nClass);
++static int IBLIS_TreeSkillId(int nClass, int nIndex);
++int __stdcall SKILLS_GetManaCosts(int nSkillId, int nSkillLevel); // 0x00644B10
++static void* gapIblisBookCels[3];
++static int gnIblisBookPage = 1;
++
++static int IBLIS_BookArt()
++{
++    if (!IBLIS_ModClassSpellbook(gnCharClass))
++        return 0;
++    static const char* const kArt[3] = { "spellBook", "spellBookTabs", "spellBookIcons" };
++    for (int i = 0; i < 3; ++i)
++    {
++        if (gapIblisBookCels[i])
++            continue;
++        const char* szFile = IBLIS_ModClassArt(gnCharClass, kArt[i]);
++        if (!szFile || !*szFile)
++            return 0;
++        gapIblisBookCels[i] = GAME_LoadUiCelFile(szFile);
++        if (!gapIblisBookCels[i])
++            return 0;
++    }
++    return 1;
++}
++
++static void IBLIS_BookCel(void* pCelFile, int nFrame, int nX, int nY)
++{
++    D2GfxDataStrc tContext;
++    memset(&tContext, 0, sizeof(tContext));
++    tContext.pCelFile = pCelFile;
++    tContext.nFrame = nFrame;
++    TEXTURE_CelDraw(&tContext, nX, nY, -1, 5, 0);
++}
++
++static int IBLIS_BookLeft() { return gnScreenWidth - gnPanelOffsetX - 320; }
++static int IBLIS_BookTop() { return gnScreenHeight + gnPanelOffsetY - 480 + 40; }
++
++// the skill on the open page's row (0 to 6), or -1
++static int IBLIS_BookSkillAt(int nRow)
++{
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    const int nCount = pPlayer ? IBLIS_TreeSkillCount(pPlayer->dwClassId) : 0;
++    for (int i = 0; i < nCount; ++i)
++    {
++        const int nSkillId = IBLIS_TreeSkillId(pPlayer->dwClassId, i);
++        D2SkillDescTxt* pDesc = SKILLTREE_GetSkillDescRec(nSkillId);
++        if (pDesc && pDesc->nSkillPage == gnIblisBookPage && pDesc->nSkillRow == nRow + 1)
++            return nSkillId;
++    }
++    return -1;
++}
++
++static int IBLIS_BookDraw()
++{
++    if (!IBLIS_BookArt())
++        return 0;
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    if (!pPlayer)
++        return 1;
++    const int nLeft = IBLIS_BookLeft(), nTop = IBLIS_BookTop();
++    IBLIS_BookCel(gapIblisBookCels[0], 0, nLeft, nTop + 352);
++    const int nTab = gnIblisBookPage - 1;
++    IBLIS_BookCel(gapIblisBookCels[1], nTab, nLeft + 7 + 76 * nTab + (nTab >= 2 ? 1 : 0), nTop + 348);
++    const int nOldFont = D2Win_10127_SetFont(6);
++    for (int nRow = 0; nRow < 7; ++nRow)
++    {
++        const int nSkillId = IBLIS_BookSkillAt(nRow);
++        D2SkillDescTxt* pDesc = nSkillId >= 0 ? SKILLTREE_GetSkillDescRec(nSkillId) : 0;
++        D2SkillStrc* pSkill = nSkillId >= 0 ? SKILLS_GetSkillById(pPlayer, nSkillId, -1) : 0;
++        if (!pDesc || !pSkill)
++            continue;
++        const int nRowTop = nTop + 12 + 43 * nRow;
++        IBLIS_BookCel(gapIblisBookCels[2], pDesc->nIconCel, nLeft + 11, nRowTop + 6 + 38);
++        const int nTextLeft = nLeft + 55, nTextRight = nLeft + 55 + 246;
++        D2Win_10117_DrawText(D2LANG_GetStringFromTblIndex(pDesc->wStrName), nTextLeft, nRowTop + 20, 0, 0);
++        const int nBase = SKILLS_GetSkillLevel(pPlayer, pSkill, 0);
++        const int nLevel = SKILLS_GetSkillLevel(pPlayer, pSkill, 1);
++        char szText[48];
++        Unicode wszText[48];
++        if (nBase <= 0 || SKILLS_GetManaCosts(nSkillId, nLevel > 0 ? nLevel : 1) <= 0)
++        {
++            UNICODE_ToUnicode(wszText, "Skill", 47);
++            D2Win_10117_DrawText(wszText, nTextLeft, nRowTop + 38, 0, 0);
++            continue;
++        }
++        wsprintfA(szText, "Level %d", nLevel);
++        UNICODE_ToUnicode(wszText, szText, 47);
++        D2Win_10117_DrawText(wszText, nTextRight - D2Win_10121_GetTextWidth(wszText), nRowTop + 20, 0, 0);
++        wsprintfA(szText, "Mana: %d", SKILLS_GetManaCosts(nSkillId, nLevel) >> 8);
++        UNICODE_ToUnicode(wszText, szText, 47);
++        D2Win_10117_DrawText(wszText, nTextLeft, nRowTop + 38, 0, 0);
++    }
++    D2Win_10127_SetFont(nOldFont);
++    return 1;
++}
++
++static int IBLIS_BookClick(int nMouseX, int nMouseY)
++{
++    if (!IBLIS_BookArt())
++        return 0;
++    const int nLeft = IBLIS_BookLeft(), nTop = IBLIS_BookTop();
++    if (nMouseX >= nLeft + 7 && nMouseX < nLeft + 7 + 305 && nMouseY >= nTop + 320 && nMouseY < nTop + 349)
++    {
++        int nColumn = nMouseX - nLeft - 7;
++        if (nColumn > 2 * 76)
++            nColumn -= 1;   // the gutter between the second and third tabs
++        const int nTab = nColumn / 76;
++        if (nTab >= 0 && nTab < 4)
++            gnIblisBookPage = nTab + 1;
++        return 1;
++    }
++    if (nMouseX >= nLeft + 11 && nMouseX < nLeft + 48 && nMouseY >= nTop + 18 && nMouseY < nTop + 18 + 7 * 43)
++    {
++        const int nSkillId = IBLIS_BookSkillAt((nMouseY - nTop - 18) / 43);
++        if (nSkillId >= 0)
++            MSG_SendTwoDwords(0x3C, (unsigned int)nSkillId, 0xFFFFFFFF);   // the right hand's skill
++        return 1;
++    }
++    return nMouseX >= nLeft && nMouseX < nLeft + 320 && nMouseY >= nTop && nMouseY < nTop + 352;
++}
++
+ // 0x004AA900
+ int __cdecl SKILLTREE_IsSkillPointsHighlighted()
+ {
+@@ -525,6 +654,14 @@
+         return;
+     }
+ 
++    if (IBLIS_BookClick(nMouseX, nMouseY))   // Iblis Engine: Diablo's spellbook (engine/patches/0064)
++    {
++        pMsg->bReturn = 1;
++        pMsg->lResult = 0;
++        SMsgBreakHandlerChain(pMsg);
++        return;
++    }
++
+     if (nMouseX > gnScreenWidth - gnPanelOffsetX - 0x140 && nMouseX < gnScreenWidth - gnPanelOffsetX - 0x58)
+     {
+         if (STATLIST_GetUnitBaseStat(pPlayer, STAT_SKILLPTS, 0) <= 0)
+@@ -1072,6 +1209,8 @@
+     D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
+     D2Win_10127_SetFont(1);
+     gbSkillPanelDrawn = 1;
++    if (IBLIS_BookDraw())   // Iblis Engine: Diablo's spellbook for a spellbook class (engine/patches/0064)
++        return;
+     SKILLTREE_DrawPagedPanel((*SKILLTREE_PanelSlot(gnCharClass)).pCelFile, gnSkillPage);
+     SKILLTREE_DrawTexts();
+     if (STATLIST_GetUnitBaseStat(pPlayer, STAT_SKILLPTS, 0) > 0)
