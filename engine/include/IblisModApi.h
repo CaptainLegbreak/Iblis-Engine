@@ -205,6 +205,25 @@ typedef struct IblisItemUse
 } IblisItemUse;
 typedef int (*IblisItemUseFn)(const IblisItemUse* pUse);
 
+/* An item.requirement behaviour, registered as "requirement:<item code>", runs on the client when an item of that code
+ * is shown (its tooltip): given the item and the player looking at it, it fills the stat a requirement is in
+ * (itemstatcost.txt row: 1 energy), the value and a label ("Required Magic") and returns 1; the engine shows
+ * "<label>: <value>", red when the player's base stat is below it. Refusing the item is the mod's own (its item.use
+ * or skill.cast) */
+typedef struct IblisItemRequirement
+{
+    int nSize;
+    const char* szCode;
+    int nQuality;
+    int nSkillId;               /* the skill its item_singleskill names, or -1 */
+    const char* szSkill;        /* that skill's skills.txt name, or "" */
+    int nSkillLevel;            /* the player's base level in it */
+    const char* szUserClass;    /* the player's playerclass.txt code */
+    int nStat, nValue;          /* filled by the behaviour */
+    char szLabel[48];
+} IblisItemRequirement;
+typedef int (*IblisItemRequirementFn)(IblisItemRequirement* pReq);
+
 typedef struct IblisEngine
 {
     int nSize;                  /* sizeof(IblisEngine) as the engine has it */

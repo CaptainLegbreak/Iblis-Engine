@@ -1333,7 +1333,7 @@ std::string& BehaviourReport()
     return s;
 }
 
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move", "item.use" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move", "item.use", "item.requirement" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -3466,6 +3466,29 @@ struct IblisItemUseState
 };
 namespace {
 thread_local const IblisItemUseSide* gpItemUseSide;
+}
+
+// An item's requirement from a mod (engine/patches/0066): the item.requirement behaviour registered as
+// "requirement:<code>", asked on the client when the item's tooltip is made; 1 with the stat, value and label filled
+extern "C" int IBLIS_ModItemRequirement(const char* szCode, IblisItemRequirement* pReq)
+{
+    if (!szCode || !pReq || !State().bActive)
+        return 0;
+    static std::map<std::string, void*> aFound;   // by code: the behaviour or null
+    const std::string sKey = Lower(szCode);
+    auto it = aFound.find(sKey);
+    if (it == aFound.end())
+    {
+        void* pfn = nullptr;
+        for (const auto& tBehaviour : Behaviours())
+            if (tBehaviour.second.sKind == "item.requirement" && _stricmp(tBehaviour.first.c_str(), ("requirement:" + sKey).c_str()) == 0)
+                pfn = tBehaviour.second.pfn;
+        it = aFound.emplace(sKey, pfn).first;
+    }
+    if (!it->second)
+        return 0;
+    pReq->nSize = sizeof(*pReq);
+    return reinterpret_cast<IblisItemRequirementFn>(it->second)(pReq) ? 1 : 0;
 }
 
 extern "C" void* IBLIS_ModItemBehaviour(const char* szCode)
