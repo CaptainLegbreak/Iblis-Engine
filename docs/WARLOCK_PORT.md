@@ -551,6 +551,36 @@ lives in the AI control's three parameters.
   three times and otherwise followed; no faults. The tick's own target search idles a monster with no target in
   sight, so the AI's table entry has none (it finds its own); all 14 replay cases identical.
 
+## The Colossal Ancients (engine/patches/0083)
+
+D2R's Colossal Summit fight (D2R's `Ai\AiColossal.cpp` and the altar and statues of its `ObjMode.cpp`), ported from the
+build 93847 image (the notes in iblis-resurrected's queue cover each function), in AiThink4.cpp:
+
+- **The objects.** The statues (objects.txt rows 584-586, InitFn 80) register with the fight; the altar (583,
+  OperateFn 74, D2R 0x140590B00) puts each into its awakening mode (3) and the altar into mode 1. When a statue's
+  awakening ends (its mode 3 frame count; D2R 0x140595000) its Ancient spawns there (Talic `colossal1`, Madawc
+  `colossal2`, Korlic `colossal3`, found by their monstats Id) and the statue goes to mode 4. The fight's state is
+  per game.
+- **The phase** (0x14059CA10): stat 210 (`ua_escalation`) rises to 1 at aip7(H) percent life (66) and 2 at aip7(N) (33),
+  never below the number of fallen brothers and never down; stat 211 (`ua_defeated`) counts the fallen.
+- **Each Ancient's AI** (Talic 0x14059BA50, Madawc 0x14059B200, Korlic 0x14059AD00): the Arreat Ancients' with the fight on
+  top: the aura kept on, the enchant cast when its state is off (Madawc's storm and Korlic's Blizzard from the second
+  phase), UberAncientsHeal once after the first brother falls and once after the second, Nest on a random wait of
+  aip7(H) to aip8(H) frames up to aip6(H) summons, and in the attacks an escalation summon from the first phase
+  (Talic's whirlwind also has its calc5 chance of its calc7 skill, Colossal Volcano, from the second). The
+  barbarians' (0x14059A7F0, 0x14059A610, 0x14059A340) whirl, throw and frenzy as their rows say.
+- **A death** (0x140599BD0): if others live it summons aip6(N) barbarians (to the cap) and the last survivor summons
+  once more (0x14059C770); the last death kills every summon and casts the row's Skill7.
+- **A player joining** (D2R's call from Clients.cpp) starts the fight over: Ancients and summons removed, statues and
+  altar back to rest.
+- The aip columns are read at Hell's column, as D2R reads its row's +0x94 on directly.
+- **Art.** A skill whose mode (or sequence's modes) the monster's monstats2 lacks is cast at once, without the
+  animation: the mod's art for Talic and Korlic has no SC, and D2R's spawner sequence plays S1. The skill functions
+  D2R added for the fight (server do 168-171, the Ancients' whirlwind, heal, leap and Charged Bolt Disk) are not
+  ported yet: those skills do nothing until they are.
+- `tools/resurrected_tables.py` now adds the six monai rows (`NATIVE_AIS`; no stand-in AIs are left) and carries the
+  whole monseq.txt with D2R's new sequences appended.
+
 ## Blade Warp's warp (engine/patches/0048)
 
 `bladewarp`'s server hit 42 (D2R `0x140460A40`, parked; from its source): its living owner teleports to where the
