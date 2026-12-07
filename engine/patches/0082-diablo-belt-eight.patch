@@ -1,0 +1,154 @@
+diff -ruN a/Source/D2Client/UI/CmdTbl.cpp b/Source/D2Client/UI/CmdTbl.cpp
+--- a/Source/D2Client/UI/CmdTbl.cpp	2026-12-07 04:22:34.865018841 -0800
++++ b/Source/D2Client/UI/CmdTbl.cpp	2026-12-07 04:22:34.741421428 -0800
+@@ -2303,6 +2303,8 @@
+     return CUNIT_GetHotkeyBinding(nA, nB) != 0xFFFF;
+ }
+ 
++extern "C" int IBLIS_DiabloBeltKey(int nKey);   // Iblis Engine: UI/panel.cpp (0082)
++
+ // 0x0046A840
+ void __stdcall SCMD_HandleHotkeyMessage(SMSGHANDLER_PARAMS* pMsg)
+ {
+@@ -2311,6 +2313,14 @@
+         return;
+     }
+ 
++    if (gnHotkeyMode != 2 && IBLIS_DiabloBeltKey((int)pMsg->wParam))   // Iblis Engine: Diablo's belt keys 5 to 8 (0082)
++    {
++        pMsg->bReturn = 1;
++        pMsg->lResult = 0;
++        SMsgBreakHandlerChain(pMsg);
++        return;
++    }
++
+     for (int i = 0; i < NUM_HOTKEYS; ++i)
+     {
+         if (gtHotkeys_007A6F90[i].nKey == pMsg->wParam && gtHotkeys_007A6F90[i].nCommand != 0xFFFF
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-07 04:22:35.605754633 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-07 04:22:34.762202606 -0800
+@@ -1913,8 +1913,12 @@
+ // The image has this test both as the function 0x00483AB0 (called by the six large callers, which rely on it leaving
+ // ecx and edx alone) and expanded in the small ones. /Ob2 gives both from one plain function; at /Ob1 the expanded
+ // sites need this inline copy.
++extern "C" int IBLIS_DiabloPanelShown();   // Iblis Engine: UI/panel.cpp (0079)
++
+ static inline int INV_IsInPlayerInvRectInline(int nX, int nY)
+ {
++    if (nY >= gnScreenHeight - 128 && IBLIS_DiabloPanelShown())
++        return 0;   // Iblis Engine: Diablo's control panel is below the inventory, not under it (0082)
+     if (nX >= gtPlayerInvRect.nLeft && nX < gtPlayerInvRect.nRight && nY >= gtPlayerInvRect.nTop && nY <= gtPlayerInvRect.nBottom)
+     {
+         return 1;
+@@ -9252,8 +9256,14 @@
+ }
+ 
+ // 0x004912A0
++extern "C" int IBLIS_OnDiabloPanel(int nX, int nY);   // Iblis Engine: UI/panel.cpp (0082)
++
+ void __stdcall INV_HandlePanelClick(SMSGHANDLER_PARAMS* pMsg)
+ {
++    if(IBLIS_OnDiabloPanel(pMsg->nXpos, pMsg->nYpos)) {   // Iblis Engine: Diablo's control panel's, not the inventory's (0082)
++        pMsg->bReturn=0;
++        return;
++    }
+     if(GAME_IsExitPending() || CUNIT_IsPlayerDeadOrMissing()) {
+         pMsg->bReturn=0;
+         return;
+diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
+--- a/Source/D2Client/UI/panel.cpp	2026-12-07 04:22:35.636323237 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-07 04:22:34.761562069 -0800
+@@ -74,6 +74,11 @@
+     const int nLeft = (gnScreenWidth - 640) / 2;
+     return nX >= nLeft && nX < nLeft + 640 && nY >= gnScreenHeight - 128 && nY <= gnScreenHeight;
+ }
++// For the panels' own handlers (UI/inv.cpp): whether a click is on Diablo's control panel, shown (0082)
++extern "C" int IBLIS_OnDiabloPanel(int nX, int nY)
++{
++    return IBLIS_DiabloPanelArt() && IBLIS_InDiabloPanel(nX, nY);
++}
+ 
+ struct D2ActiveRoomStrc;
+ 
+@@ -1782,6 +1787,20 @@
+     PANEL_UseBeltSlot(nSlot, pPlayer, pPlayer->pInventory, GetKeyState(0x10) & 0x8000);
+ }
+ 
++// Iblis Engine: Diablo's number keys 5 to 8 (engine/patches/0082). With Diablo's control panel (0079) its belt has
++// eight slots (0080); the keys 5 to 8 use the second four as Diablo's do, whatever Diablo II has bound to them there.
++// The keys 1 to 4 stay Diablo II's belt keys. Returns whether the key was taken.
++extern "C" int IBLIS_DiabloBeltKey(int nKey)
++{
++    if (nKey < '5' || nKey > '8' || !IBLIS_DiabloPanelArt())
++        return 0;
++    if (GAME_IsExitPending() || CUNIT_IsPlayerDeadOrMissing())
++        return 1;
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    PANEL_UseBeltSlot(nKey - '1', pPlayer, pPlayer->pInventory, GetKeyState(0x10) & 0x8000);
++    return 1;
++}
++
+ // 0x00498C50
+ void __cdecl PANEL_BeltHotkeyFirst()
+ {
+@@ -1904,6 +1923,8 @@
+     gabBeltColors[3] = PALETTE_FindPaletteIndex(0x80, 0x80, 0);
+ }
+ 
++extern "C" int IBLIS_ModClassBelt(int nClass);   // Iblis Engine: a class's belt while it wears none (0082)
++
+ // 0x00499040
+ void __cdecl PANEL_DrawBelt()
+ {
+@@ -1928,7 +1949,7 @@
+     }
+     else
+     {
+-        gnUiRecordIndex = 2;
++        gnUiRecordIndex = IBLIS_ModClassBelt(CUNIT_GetPlayerUnit()->dwClassId);   // Iblis Engine: 2 but for a mod's class (0082)
+     }
+ 
+     if (!GAME_GetUIVarState(0x1F) && !gnBeltRecordMode2)
+diff -ruN a/Source/D2Common/INVENTORY/Inventory.cpp b/Source/D2Common/INVENTORY/Inventory.cpp
+--- a/Source/D2Common/INVENTORY/Inventory.cpp	2026-12-07 04:22:35.285397476 -0800
++++ b/Source/D2Common/INVENTORY/Inventory.cpp	2026-12-07 04:22:34.758934006 -0800
+@@ -2241,6 +2241,8 @@
+     return FALSE;
+ }
+ 
++extern "C" int IBLIS_ModClassBelt(int nClass);   // Iblis Engine: a class's belt while it wears none (0082)
++
+ // 0x0063C600
+ BOOL __stdcall INVENTORY_GetFreeBeltSlot(D2InventoryStrc* pInventory, D2UnitStrc* pItem, int* pFreeSlotId)
+ {
+@@ -2275,6 +2277,8 @@
+ 
+     D2UnitStrc* pBelt = INVENTORY_GetItemFromBodyLoc(pInventory, BODYLOC_BELT);
+     int nBeltType = BELT_DEFAULT_TYPE;
++    if (pInventory->pOwner && pInventory->pOwner->dwUnitType == UNIT_PLAYER)
++        nBeltType = IBLIS_ModClassBelt(pInventory->pOwner->dwClassId);   // Iblis Engine: 2 but for a mod's class (0082)
+     if (pBelt)
+     {
+         nBeltType = UNITS_GetBeltType(pBelt);
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-07 04:22:35.601696827 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-07 04:22:34.759774455 -0800
+@@ -4653,6 +4653,8 @@
+     }
+ }
+ 
++extern "C" int IBLIS_ModClassBelt(int nClass);   // Iblis Engine: a class's belt while it wears none (0082)
++
+ // 0x005608C0
+ void __fastcall ITEMMODE_MoveExcessBeltItems(Game* game, Unit* player, Unit* belt)
+ {
+@@ -4660,7 +4662,7 @@
+     D2_ASSERT(hInventory, 0xC0C);
+     D2BeltsTxt record;
+     if (belt) DATATBLS_GetBeltsTxtRecord(UNITS_GetBeltType(belt), 0, &record);
+-    else DATATBLS_GetBeltsTxtRecord(2, 0, &record); // 0x00660CB0
++    else DATATBLS_GetBeltsTxtRecord(IBLIS_ModClassBelt(player->classId), 0, &record); // 0x00660CB0; Iblis Engine: 2 but for a mod's class (0082)
+     for (int index = 0; index < 16; ++index) {
+         Unit* hItem = INVENTORY_GetItemFromBeltSlot(hInventory, index);
+         if (index < record.nBoxes || !hItem) continue;
