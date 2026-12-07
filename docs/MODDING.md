@@ -222,6 +222,14 @@ the create screen for at most eight.
   right hand's, clicking a tab turns the page. `"ownSkill"` (a skills.txt name, engine/patches/0067-own-skill.patch)
   puts the class's own skill in the book's first square (page 1, row 1) whatever its skilldesc row, and nowhere else:
   a skill one class has as its own and other classes learn (Hellfire's Search) keeps its skilldesc square for them.
+- **Diablo's character sheet** (`"characterPanel": "diablo"`, with `"art"` `"charSheet"`, Diablo's 320 x 352 char.cel,
+  and `"charButtons"`, its charbut.cel: the level-up button, then each attribute's button up and down;
+  engine/patches/0068-diablo-sheet.patch): the character panel shows Diablo's sheet inside its frame, with Diablo II's
+  numbers in Diablo's boxes: name, class, level, experience, next level, gold; Defense as the armour class, the right
+  hand's chance to hit (against a monster of the player's level) and damage; magic, fire and lightning resistance
+  ("MAX" at the cap); Strength, Magic (Energy), Dexterity and Vitality, base and now; the stat points, whose buttons
+  cover the "now" column while there are points, as Diablo's do; Life and Mana, max and now. A button spends a point as
+  the panel's own does (with Shift, all). `"panel"`, or no key, keeps Diablo II's panel.
 - **No skill points** (`"skillPoints": false`, engine/patches/0056-class-skill-points.patch): the class gets no skill
   points from its levels or from the quests that give them (the Den of Evil, Radament's book, Izual), for a class that
   learns its skills another way, as the Darkening's Diablo classes learn spells from books. Without it, or with
