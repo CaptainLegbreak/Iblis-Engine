@@ -107,6 +107,7 @@ struct ModClass
     int nBase = 0;   // the stock class (0 to 6) whose art, sounds and UI layout it uses where it has none of its own
     bool bFigure = false;
     bool bNoSkillPoints = false;
+    std::string sOwnSkill;         // "ownSkill": the skills.txt name of the class's own skill, first in its spellbook (0067)
     bool bSpellbook = false;       // "skillPanel": "spellbook": the skill panel shows the classless skills the player has   // "skillPoints": false: no skill points from levels or quests (skills learned another way)
     bool bWholeSprite = false;   // "sprite": "whole": drawn from whole-body sprites (docs/MODDING.md, "Whole-sprite classes")   // "figure": stands on the create screen; without it the class is in its "Classes" list
 };
@@ -956,6 +957,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"skillPanel\" that isn't \"spellbook\" or \"tree\".");
                 tClass.bSpellbook = pPanel->sValue == "spellbook";
             }
+            if (const Json* pOwn = tItem.Get("ownSkill"))
+            {
+                if (pOwn->eType != Json::String || pOwn->sValue.empty())
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has an \"ownSkill\" that isn't a skill's name.");
+                tClass.sOwnSkill = pOwn->sValue;
+            }
             if (const Json* pPoints = tItem.Get("skillPoints"))
             {
                 if (pPoints->eType != Json::Bool)
@@ -1661,6 +1668,17 @@ extern "C" int IBLIS_ModClassSpellbook(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && pClass->bSpellbook;
+}
+
+// A spellbook class's own skill ("ownSkill": a skills.txt name), drawn in the book's first square whatever its skilldesc
+// row says, so a skill one class has as its own and others learn (Hellfire's Search) has a square of its own for them
+// (D2Client/Unknown_004AA9C0.cpp; engine/patches/0067); -1 without one
+extern "C" int IBLIS_ModClassOwnSkill(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    if (!pClass || pClass->sOwnSkill.empty())
+        return -1;
+    return IBLIS_SkillIdByName(pClass->sOwnSkill.c_str());
 }
 
 // How many skill points a class gets where Diablo II gives nPoints (a level, a quest): none for a class whose manifest

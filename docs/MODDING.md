@@ -219,7 +219,9 @@ the create screen for at most eight.
   `"spellBookTabs"`, its four tab images, and `"spellBookIcons"`, small icons numbered as the skills' `IconCel`), the
   panel is Diablo's spellbook instead: four pages of seven, each skill in its skilldesc page and row with its icon, name,
   "Level N" and "Mana: N" (or "Skill" for one that costs no mana or is at base level 0); clicking a skill makes it the
-  right hand's, clicking a tab turns the page.
+  right hand's, clicking a tab turns the page. `"ownSkill"` (a skills.txt name, engine/patches/0067-own-skill.patch)
+  puts the class's own skill in the book's first square (page 1, row 1) whatever its skilldesc row, and nowhere else:
+  a skill one class has as its own and other classes learn (Hellfire's Search) keeps its skilldesc square for them.
 - **No skill points** (`"skillPoints": false`, engine/patches/0056-class-skill-points.patch): the class gets no skill
   points from its levels or from the quests that give them (the Den of Evil, Radament's book, Izual), for a class that
   learns its skills another way, as the Darkening's Diablo classes learn spells from books. Without it, or with
