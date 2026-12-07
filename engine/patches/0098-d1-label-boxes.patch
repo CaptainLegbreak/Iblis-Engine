@@ -1,0 +1,46 @@
+diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
+--- a/Source/D2Client/GAME/Wall2.cpp	2026-12-07 13:45:17.474251994 -0800
++++ b/Source/D2Client/GAME/Wall2.cpp	2026-12-07 13:38:05.588490340 -0800
+@@ -277,7 +277,10 @@
+ void WALL2_DrawD1Floors(D2ViewStrc* pView)
+ {
+     if (gnIblisPillarNodes && gpIblisD1Level && gpIblisD1Level->pRgb && IBLIS_D1PaletteActive())
++    {
+         IBLIS_D1Begin(gnScreenWidth, gnScreenHeight, gpIblisD1Level->pRgb, gpIblisD1Level->aCycle, gpIblisD1Level->nCycles);
++        IBLIS_D1ToD2(gpIblisD1Level->pToD2);   // Iblis Engine: for a see-through box over the level (0098)
++    }
+     for (int i = 0; i < gnIblisPillarNodes; ++i)
+         WALL2_DrawD1Node(pView, &gaIblisPillarNodes[i], 1);
+ }
+diff -ruN a/Source/D2Gdi/Unknown_006C8A60.cpp b/Source/D2Gdi/Unknown_006C8A60.cpp
+--- a/Source/D2Gdi/Unknown_006C8A60.cpp	2026-12-07 13:45:17.380425361 -0800
++++ b/Source/D2Gdi/Unknown_006C8A60.cpp	2026-12-07 13:38:05.587944567 -0800
+@@ -24,6 +24,8 @@
+ }
+ 
+ // 0x006C8A60
++extern "C" void IBLIS_D1Flatten(unsigned char* pPixels, int nWidth, int nLeft, int nTop, int nRight, int nBottom);   // Iblis Engine (0098)
++
+ void __fastcall GDI_DrawBox(int nX1, int nY1, int nX2, int nY2, unsigned char nColor, int nLevel)
+ {
+     int nMode;
+@@ -43,6 +45,8 @@
+ 
+     unsigned char* pDst = gpBuffer_007C9154 + nY1 * gnRenderWidth + nX1;
+     int nRows = nY2 - nY1;
++    if (nMode == 1 || nMode == 2)   // Iblis Engine: a see-through box over a Diablo I level's pixels blends their Diablo II colour (0098)
++        IBLIS_D1Flatten(gpBuffer_007C9154, gnRenderWidth, nX1, nY1, nX2, nY2);
+     switch (nMode)
+     {
+     case 1:
+diff -ruN a/Source/Include/IblisD1Level.h b/Source/Include/IblisD1Level.h
+--- a/Source/Include/IblisD1Level.h	2026-12-07 13:45:17.475497549 -0800
++++ b/Source/Include/IblisD1Level.h	2026-12-07 13:38:05.588228395 -0800
+@@ -24,6 +24,7 @@
+ // Diablo I's colours. Each frame the layer keeps its own copy of the pillars it drew; a pixel still holding the pillar's
+ // colour index is shown in the level's palette, every other in the game's.
+ extern "C" int IBLIS_D1PaletteActive();
++extern "C" void IBLIS_D1ToD2(const unsigned char* pToD2);   // the level's colours' nearest in Diablo II's (0098)
+ extern "C" void IBLIS_D1Begin(int nWidth, int nHeight, const unsigned char* pRgb, const int (*pCycle)[2], int nCycles);
+ extern "C" void IBLIS_D1Blit(const unsigned char* pDc6, int nFrame, int nX, int nY, const unsigned char* pTable, int nLeft, int nTop, int nRight, int nBottom);
+ // The level's grid; a generated level's (manifest "d1" "generate") is made for the game's seed, the Drlg's
