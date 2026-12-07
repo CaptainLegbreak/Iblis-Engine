@@ -172,8 +172,8 @@ function there, so its behaviour has to come from D2R's own (3.4) code or be wri
 
 `-testlevel 38 -testdummy 2 -testskills 5` (docs/MODDING.md, "Test switches") puts the Warlock in Tristram with
 all his skills next to a stunned skeleton. Doing so found two crashes, both fixed: his demons' AI (`GenericPet`) is
-one D2R added, so `resurrected_tables.py` gives them the Necromancer's pets' (`NecroPet`; the Colossal Ancients' AIs
-get the Ancients'); and a missile whose function is one of D2R's not yet ported called an empty slot (Miasma Bolt's
+one D2R added, so `resurrected_tables.py` gave them the Necromancer's pets' (`NecroPet`) until it was ported (engine/patches/0076,
+"The demons' AI" below; the Colossal Ancients' AIs still get the Ancients'); and a missile whose function is one of D2R's not yet ported called an empty slot (Miasma Bolt's
 hit and cloud), so those slots now do nothing until a port fills them. Hotkeys can be set in the test save with a
 script (the d2s header's skill keys at 0x38 and right skill at 0x7C, then its checksum); selecting skills by
 scripted clicks on the skill menu was not reliable.
@@ -501,6 +501,45 @@ own file and not ported.
 - **Checked** with `-profile wcast -testlevel 38 -testdummy 2 -testskills 10 -teststat 19,5000 -testuse 388 -modlog`
   and a temporary log: 21 casts, 46 blades turned back, 30 came home; the dummy took 10 hits against 2 with the return
   switched off in the same run length; no faults.
+
+## The demons' AI (engine/patches/0076)
+
+D2R gives the Warlock's three demons (wargoatman, warbighead, warputriddefiler, and no other monster) one AI of its own,
+monai.txt's `GenericPet` (D2Game\src\Ai\AiPet.cpp; the think step `0x1405D2F70`). The engine runs it natively
+(`IBLIS_AiGenericPet`, appended to AiThink4.cpp) for any monai row of that name, which `resurrected_tables.py` now adds.
+It reads the monster's aip1 to aip7 as D2R's twenty pet parameters, three to a column (D2R's own monai.txt names them):
+leash / warp / close distance; ambient wander chance / swarm cutoff / flags; skill gather type / allow skill bonuses /
+skill choose type; the plain attack's mode / aitype / bonus; the melee sweet spot min / max / bonus; the ranged sweet
+spot min / max / bonus; a random and a progressive bonus. Each think:
+
+- **Follow** (`0x1405D3170`): an owner farther than the leash distance is followed first; past the warp distance the
+  pet warps to him, past 10 subtiles or in another level it follows his trail, by a moving owner it keeps up, within
+  2 subtiles it steps aside, else it idles near him. The moves themselves are 1.14d's pet moves (`0x5E3EA0`), which
+  D2R's `0x1405D6910` keeps case for case.
+- **Fight** outside town (`0x1405D3530`): the pet's monstats skills (and its plain attack when aip4(N) names an
+  aitype) become actions; units within 32 subtiles are sorted out as candidates (`0x1405D4960`, `0x1405D4F30`): the
+  nearest in sight for melee skills (aitype 4, 12), the nearest in the ranged band for aitype 5, the unit of the
+  nearest 8x8 cell for area skills (3, 11), the nearest enemy not yet in a link's target state for aitype 2 when the
+  flags have 2, and the counts near the pet and its owner. Each action is scored (`0x1405D5C00`): reqlevel / 4 +
+  aibonus + skill level, -5/-10/-20 for the target's 33/66/100 resistance to the skill's element (as much more when
+  it is negative), then by aitype: melee +10 inside half the melee sweet spot plus the melee bonus; ranged -10 there
+  and -5 with an enemy within 5 subtiles, plus the ranged bonus; a link or a buff whose target lacks its state runs at
+  once. One action is picked (`0x1405D3390`; a random pick weighted by score, or the best first when the skill choose
+  type is 0) and run (`0x1405D41B0`, `0x1405D3DA0`): a melee skill walks or runs to its target first, a ranged one
+  backs off inside the band's minimum or closes in from outside it. The same skill on the same target is used again
+  (scored at once) for up to 25 thinks in a row while the target is still a candidate, rechecked every sixth think.
+- **Auras** (aitype 6; the Tainted's Resist Fire) stay on: the pet's right skill is set to it.
+
+Not ported: the skill gather types 1 and 2 (the pet's whole skill list; the demons use 0, their monstats skills), the
+swarm cutoff's count of the other pets' targets (0 for all three), the progressive bonus (no progressive demon skill),
+D2R's check for a pet standing on an occupied spot (its collision mask has no sure 1.14d match), and the corpse and
+owner-protect target modes (aitype 7, 13), kept simple. The AI's memory (target, last skill, repeats, think counter)
+lives in the AI control's three parameters.
+- **Checked** with `-profile wcast -testlevel 38 -testdummy 2 -testskills 10 -teststat 19,5000 -testuse 373,376,377
+  -modlog` and a temporary log: in 60 seconds the goatman used Stun, Berserk, Frenzy, Cleave and its plain attack on
+  the dummy, each kept for a run of thinks; the Tainted cast Fire Ball from 3-4 subtiles; the Defiler cast Health Link
+  three times and otherwise followed; no faults. The tick's own target search idles a monster with no target in
+  sight, so the AI's table entry has none (it finds its own); all 14 replay cases identical.
 
 ## Blade Warp's warp (engine/patches/0048)
 
