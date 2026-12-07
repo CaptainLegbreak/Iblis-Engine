@@ -601,6 +601,9 @@ For trying a mod's skills without playing to them; each is off unless given on t
 - `-testunique U,...` drops, once, a unique of uniqueitems.txt row U's base item at each player's feet, identified, at
   item level 99. The game picks among that base item's uniques, so a base with one unique gives that one: in the
   Resurrected mod `-testunique 408,409,410,411` gives the four Warlock grimoires.
+- `-testobject O,...` makes, once, an object of objects.txt row O for each, in a row east of each player, 6 subtiles
+  apart (in that level, with `-testlevel`): `-testobject 583,584,585,586` gives the Resurrected mod's Colossal altar and
+  statues (engine/patches/0081).
 
 `GAME_ARGS="-w -profile wcast -testlevel 38 -testdummy 2 -testskills 5 -testcast 373,373,375"` puts a Warlock in
 Tristram with all his skills, something to cast them at, and has him summon two Goatmen and cast Death Mark.

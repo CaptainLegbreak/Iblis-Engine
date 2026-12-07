@@ -537,6 +537,49 @@ def main():
         report.append('strings       %d of D2R\'s strings copied for the new description lines' % len(private))
     report.append('strings       %d skill names from the tables, %d of D2R\'s string files' % (len(names), copied))
 
+    # objects.txt: D2R's rows past 1.14d's (the placeholder rows of the preset spawners, 573 to 582, then the
+    # Colossal Summit's altar and three statues), in 1.14d's columns, keyed by 1.14d's unread description column,
+    # which takes D2R's Class (1.14d's Name is the display string, which D2R's statues share with Arreat Summit's),
+    # and its *ID as the Id. The engine spawns rows past the spawners as objects and runs the new
+    # object functions (engine/patches/0081, 0082).
+    bh, br = load(a.base, 'objects')
+    dh, dr = load(a.d2r, 'objects')
+    dr = [r for r in dr if r and r[0].lower() != 'expansion']
+    br = [r for r in br if r and r[0].lower() != 'expansion']
+    dlow = [c.lower() for c in dh]
+    alias = {'description - not loaded': 'class', 'id': '*id'}
+    cols = [('description - not loaded', dlow.index('class'))]
+    for c in bh:
+        if c == 'description - not loaded':
+            continue
+        if not c or c.startswith('*'):
+            continue
+        src = alias.get(c.lower(), c.lower())
+        if src in dlow:
+            cols.append((c, dlow.index(src)))
+    new_objects = dr[len(br):]
+    if new_objects:
+        with open(os.path.join(a.out, 'patches', 'base', 'objects.patch.txt'), 'w', encoding='latin-1', newline='') as f:
+            f.write('\t'.join(c for c, _ in cols) + '\r\n')
+            for r in new_objects:
+                f.write('\t'.join(r[i] if i < len(r) else '' for _, i in cols) + '\r\n')
+        report.append('%-13s %3d new rows (%s)' % ('objects', len(new_objects), ', '.join(r[0] for r in new_objects[-4:])))
+
+    # objtype.txt gives each object row its art token, by row: D2R's rows past 1.14d's appended. Its keys repeat
+    # (dummy, statue), so the mod carries the whole table (data\\global\\excel\\objtype.txt replaces 1.14d's).
+    oh, orows = load(a.base, 'objtype')
+    _, odr = load(a.d2r, 'objtype')
+    if len(odr) > len(orows):
+        dst = os.path.join(a.out, 'data', 'global', 'excel')
+        os.makedirs(dst, exist_ok=True)
+        with open(os.path.join(dst, 'objtype.txt'), 'w', encoding='latin-1', newline='') as f:
+            f.write('\t'.join(oh) + '\r\n')
+            for r in orows:
+                f.write('\t'.join(r) + '\r\n')
+            for r in odr[len(orows):]:
+                f.write('\t'.join([r[0], r[1] if len(r) > 1 else ''] + ['0'] * (len(oh) - 2)) + '\r\n')
+        report.append('%-13s %3d new rows (whole table in data\\global\\excel)' % ('objtype', len(odr) - len(orows)))
+
     if a.desecrated:
         dst = os.path.join(a.out, 'data', 'hd', 'global', 'excel')
         os.makedirs(dst, exist_ok=True)
