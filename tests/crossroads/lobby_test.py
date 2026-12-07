@@ -176,6 +176,28 @@ def main():
             line = q.makefile().readline()
         check(line.startswith("CROSSROADS 1\tTest Server\t0\t0\tHello."), "the status query names the server: %r" % line.strip())
 
+        # BNFTP (protocol 2): the terms the client shows before making an account, a file from files/, no paths.
+        def bnftp(name):
+            body = struct.pack("<HIIIII8s", 0x100, 0x49583836, 0x44325850, 0, 0, 0, b"\0" * 8) + cstr(name)
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as f:
+                f.sendall(b"\x02" + struct.pack("<H", len(body) + 2) + body)
+                data = b""
+                while True:
+                    chunk = f.recv(4096)
+                    if not chunk:
+                        break
+                    data += chunk
+            hlen, _, size = struct.unpack("<HHI", data[:8])
+            return size, data[hlen:]
+        size, text = bnftp("termsofuse-enu.txt")
+        check(size == len(text) and b"Crossroads server run by a player" in text, "BNFTP: the server's own terms of use")
+        os.makedirs(os.path.join(data, "files"), exist_ok=True)
+        open(os.path.join(data, "files", "news.txt"), "wb").write(b"Patch notes.")
+        size, text = bnftp("tos-unicode_USA.txt")
+        check(text[:2] == b"\xff\xfe" and "run by a player" in text[2:].decode("utf-16-le"), "BNFTP: the UTF-16 terms 1.14d's client asks for")
+        check(bnftp("news.txt") == (12, b"Patch notes."), "BNFTP: a file from the data folder's files/")
+        check(bnftp("../accounts.txt")[0] == 0, "BNFTP: a path is never served")
+
         a, b = Client(port, "A"), Client(port, "B")
         a.connect(); b.connect()
         check(a.create("Tyrael", "Hope") == 0, "an account is created")

@@ -8,6 +8,7 @@
 #include <cstring>
 #include <ctime>
 #include <random>
+#include <fstream>
 #include <sstream>
 
 #ifdef _WIN32
@@ -211,16 +212,29 @@ void Server::Receive(Client& tClient)
             tClient.sIn.clear();
             return;
         }
-        // 1.14d's client opens with the protocol byte: 1 for the game protocol. File transfers (2) and the
-        // text chat (3) aren't offered.
-        if (tClient.sIn[0] != 1)
+        // 1.14d's client opens with the protocol byte: 1 for the game protocol, 2 for a file transfer (BNFTP).
+        // The text chat (3) isn't offered.
+        if (tClient.sIn[0] == 2)
+        {
+            tClient.sIn.erase(0, 1);
+            tClient.eMode = Client::Files;
+        }
+        else if (tClient.sIn[0] != 1)
         {
             tClient.bClosing = true;
             tClient.bDead = true;
             return;
         }
-        tClient.sIn.erase(0, 1);
-        tClient.eMode = Client::Game;
+        else
+        {
+            tClient.sIn.erase(0, 1);
+            tClient.eMode = Client::Game;
+        }
+    }
+    if (tClient.eMode == Client::Files)
+    {
+        FileRequest(tClient);
+        return;
     }
     while (tClient.sIn.size() >= 4)
     {
@@ -246,6 +260,88 @@ void Server::Receive(Client& tClient)
         if (tClient.bDead)
             return;
     }
+}
+
+// A BNFTP request, version 0x100 as 1.14d's client sends it (Source/D2BNClient, the file downloads): its length,
+// the version, platform, product, banner id and extension, the start position, the local file time and the name.
+// The answer is the header (its length, type 0, the file's size, the banner id and extension, the file time, the
+// name) and the file's bytes; the connection then closes. Files come from the data folder's files/; the terms the
+// client shows before an account is made are the server's own when there's no file for them.
+void Server::FileRequest(Client& tClient)
+{
+    if (tClient.sIn.size() < 2)
+        return;
+    const size_t nLength = static_cast<unsigned char>(tClient.sIn[0]) | (static_cast<unsigned char>(tClient.sIn[1]) << 8);
+    if (nLength < 32 || nLength > 1024)
+    {
+        tClient.bClosing = true;
+        tClient.bDead = true;
+        return;
+    }
+    if (tClient.sIn.size() < nLength)
+        return;
+    const std::string sRequest = tClient.sIn.substr(0, nLength);
+    tClient.sIn.clear();
+    Reader r(sRequest);
+    r.U16();                            // length
+    r.U16();                            // version
+    r.U32();                            // platform
+    r.U32();                            // product
+    const std::uint32_t nBanner = r.U32();
+    const std::uint32_t nExtension = r.U32();
+    const std::uint32_t nStart = r.U32();
+    r.U32(); r.U32();                   // the local file time
+    std::string sName = r.Str();
+    std::string sData;
+    // Only a plain name: no folders, so nothing outside files/ is ever served.
+    const bool bPlain = !sName.empty() && sName.find_first_of("/\\:") == std::string::npos && sName.find("..") == std::string::npos;
+    bool bFound = false;
+    if (bPlain && !m_tOptions.sData.empty())
+    {
+        std::ifstream tIn(m_tOptions.sData + "/files/" + sName, std::ios::binary);
+        if (tIn)
+        {
+            std::stringstream ss;
+            ss << tIn.rdbuf();
+            sData = ss.str();
+            bFound = true;
+        }
+    }
+    // The terms: "termsofuse-*.txt", or "tos-unicode_*.txt", which 1.14d's client asks for, in UTF-16 with its
+    // byte-order mark.
+    const std::string sLower = Lower(sName);
+    if (!bFound && (sLower.find("termsofuse") == 0 || sLower.find("tos") == 0))
+    {
+        const std::string sText = "Welcome to " + m_tOptions.sName + ", a Crossroads server run by a player, not by Blizzard Entertainment.\r\n"
+                                  "Be kind to the other players. The server's owner may remove an account at any time.\r\n";
+        if (sLower.find("unicode") != std::string::npos)
+        {
+            sData = "\xFF\xFE";
+            for (char c : sText)
+            {
+                sData.push_back(c);
+                sData.push_back('\0');
+            }
+        }
+        else
+            sData = sText;
+        bFound = true;
+    }
+    Log("file \"" + sName + "\"" + (bFound ? "" : " (none)"));
+    if (nStart < sData.size())
+        sData = sData.substr(nStart);
+    else
+        sData.clear();
+    Writer w;
+    w.U16(static_cast<std::uint16_t>(2 + 2 + 4 + 4 + 4 + 8 + sName.size() + 1));
+    w.U16(0);
+    w.U32(static_cast<std::uint32_t>(sData.size()));
+    w.U32(nBanner);
+    w.U32(nExtension);
+    w.U32(0); w.U32(0);                 // the file time
+    w.Str(sName);
+    tClient.sOut += w.s + sData;
+    tClient.bClosing = true;
 }
 
 std::string Server::StatusLine() const

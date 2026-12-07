@@ -38,7 +38,7 @@ struct Client
 {
     int nId = 0;
     SocketHandle hSocket = kNoSocket;
-    enum Mode { New, Game } eMode = New;
+    enum Mode { New, Game, Files } eMode = New;
     std::string sIn, sOut;
     bool bClosing = false;      // close once its output is sent
     bool bDead = false;         // close now
@@ -83,6 +83,7 @@ private:
     void Receive(Client& tClient);
     void Send(Client& tClient, std::uint8_t nId, const Writer& tBody);
     void Handle(Client& tClient, std::uint8_t nMessage, const std::string& sBody);
+    void FileRequest(Client& tClient);
     std::string UniqueName(const std::string& sAccount, int nId) const;
     std::vector<std::string> Channels() const;
     void Event(Client& tTo, std::uint32_t nEvent, std::uint32_t nFlags, int nPing, const std::string& sUser, const std::string& sText);
