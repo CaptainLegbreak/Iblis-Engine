@@ -1,0 +1,116 @@
+diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
+--- a/Source/D2Client/UI/panel.cpp	2026-12-07 05:18:43.756556543 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-07 05:12:31.105094272 -0800
+@@ -33,6 +33,8 @@
+ // showing the belt's first two rows (slots 0 to 7); the belt's later rows are not reached from it.
+ static int IBLIS_DiabloPanelArt();
+ static int gnIblisButtonDown = -1;   // Diablo's control panel's button held down, -1 none (0083)
++static int gbIblisLevelUpDown;       // its "Level up" button held down (0084)
++static int IBLIS_OnLevelUp(int nX, int nY);
+ static int IBLIS_DiabloButtonAt(int nX, int nY);
+ static int IBLIS_DiabloBeltRect(int nBox, D2InvRectStrc* pRect)
+ {
+@@ -79,7 +81,7 @@
+ // For the panels' own handlers (UI/inv.cpp): whether a click is on Diablo's control panel, shown (0082)
+ extern "C" int IBLIS_OnDiabloPanel(int nX, int nY)
+ {
+-    return IBLIS_DiabloPanelArt() && IBLIS_InDiabloPanel(nX, nY);
++    return IBLIS_DiabloPanelArt() && (IBLIS_InDiabloPanel(nX, nY) || IBLIS_OnLevelUp(nX, nY));
+ }
+ 
+ struct D2ActiveRoomStrc;
+@@ -920,6 +922,15 @@
+     int nX=pMsg->nXpos;
+     if (IBLIS_DiabloPanelArt())   // Iblis Engine: Diablo's control panel takes the clicks on it (0080)
+     {
++        if (IBLIS_OnLevelUp(nX, nY))   // its "Level up" button (0084)
++        {
++            gbControlPanelClicked=1;
++            gbIblisLevelUpDown=1;
++            pMsg->bReturn=1;
++            pMsg->lResult=0;
++            SMsgBreakHandlerChain(pMsg);
++            return;
++        }
+         if (!IBLIS_InDiabloPanel(nX, nY))
+         {
+             pMsg->bReturn=0;
+@@ -2181,6 +2192,58 @@
+ extern "C" int (__stdcall* gpfnIblisSMsgFirst)(void* pParams);
+ static const int gnIblisSMsgFirstSet = (gpfnIblisSMsgFirst = &IBLIS_DiabloPanelFirst, 0);
+ 
++// Iblis Engine: Diablo's "Level up" button (engine/patches/0084; devilution control.cpp DrawLevelUpIcon, CheckLvlBtn,
++// ReleaseLvlBtn): while the player has stat points to spend and no panel is open on the left, "Level Up" stands above the
++// panel's left end with the character sheet's button under it (the mod's "uiArt" "charButtons", charbut.cel's frame 2,
++// 3 held down; 41 x 22 at the panel's left + 40, its bottom 17 rows above the panel's top); let go over it, it opens
++// the character sheet.
++static int IBLIS_LevelUpShown()
++{
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    return pPlayer && STATLIST_UnitGetStatValue(pPlayer, 4, 0) > 0 && UI_GetPanelSlideMode() != 2 && UI_GetPanelSlideMode() != 3
++        && !GAME_GetUIVarState(2);
++}
++
++static int IBLIS_OnLevelUp(int nX, int nY)
++{
++    const int nLeft = (gnScreenWidth - 640) / 2, nTop = gnScreenHeight - 128;
++    return nX >= nLeft + 40 && nX <= nLeft + 81 && nY >= nTop - 39 && nY <= nTop - 17 && IBLIS_LevelUpShown();
++}
++
++static D2CelFileStrc* gpIblisLevelUpCel;
++static const char* gpIblisLevelUpFile;
++
++static void IBLIS_LevelUpDraw()
++{
++    if (!IBLIS_LevelUpShown())
++    {
++        gbIblisLevelUpDown = 0;
++        return;
++    }
++    const int nLeft = (gnScreenWidth - 640) / 2, nTop = gnScreenHeight - 128;
++    Unicode wszText[16];
++    Unicode::win2Unicode(wszText, "Level Up", 15);
++    D2Win_10127_SetFont(0);
++    D2Win_10117_DrawText(wszText, nLeft + (120 - D2Win_10121_GetTextWidth(wszText)) / 2, nTop - 49, 0, 0);
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pPlayer);
++    const char* szFile = IBLIS_ModPlaceUiArt(pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, "charButtons");
++    if (!*szFile)
++        return;
++    if (!gpIblisLevelUpCel || gpIblisLevelUpFile != szFile)
++    {
++        gpIblisLevelUpCel = GAME_LoadUiCelFile(szFile);
++        gpIblisLevelUpFile = szFile;
++        if (!gpIblisLevelUpCel)
++            return;
++    }
++    D2GfxDataStrc tCel;
++    memset(&tCel, 0, sizeof(tCel));
++    tCel.pCelFile = gpIblisLevelUpCel;
++    tCel.nFrame = gbIblisLevelUpDown ? 2 : 1;
++    TEXTURE_CelDraw(&tCel, nLeft + 40, nTop - 16, -1, 5, 0);
++}
++
+ static void IBLIS_DiabloButtonDraw()
+ {
+     if (gnIblisButtonDown < 0)
+@@ -2247,6 +2310,7 @@
+         IBLIS_DiabloFlask(0, nLeft + 96, PANEL_GetSmoothedOrbValue(6), STATLIST_GetMaxLifeFromUnit(pPlayer));
+         IBLIS_DiabloFlask(1, nLeft + 464, PANEL_GetSmoothedOrbValue(8), STATLIST_GetMaxManaFromUnit(pPlayer));
+         IBLIS_DiabloButtonDraw();   // a button held down (0083)
++        IBLIS_LevelUpDraw();   // "Level up" (0084)
+         gbUiRecordMode = 0;   // no pop-up belt over Diablo's panel
+         PANEL_DrawBelt();   // in Diablo's eight slots (0080)
+         PANEL_DrawBeltItemHoverText();
+@@ -2343,6 +2407,11 @@
+             CancelCursorMode();
+             PANEL_ClickBeltBox(pPlayer->pInventory,x,y);
+         }
++        if(gbIblisLevelUpDown) {   // "Level up" let go over itself opens the character sheet (0084)
++            gbIblisLevelUpDown=0;
++            if(IBLIS_OnLevelUp(x,y))
++                IBLIS_MiniPanelAction(0);
++        }
+         const int nIblisButton=gnIblisButtonDown;   // a button let go over itself opens its screen (0083)
+         gnIblisButtonDown=-1;
+         if(nIblisButton>=0 && IBLIS_DiabloButtonAt(x,y)==nIblisButton)

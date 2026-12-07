@@ -299,8 +299,10 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   there; 1 to 4 stay Diablo II's belt keys (0082). `"controlButtons"` (panel8bu.cel) gives its six buttons their
   held-down frames: CHAR, QUESTS, MAP, MENU, INV and SPELLS, let go over themselves, do what the mini panel's
   character, quest log, automap, game menu, inventory and skill buttons do; clicks on Diablo's panel reach it first,
-  whatever panels are open (engine/patches/0083-diablo-panel-buttons.patch). The level-up and spell buttons are the
-  next steps (docs/DARKENING.md).
+  whatever panels are open (engine/patches/0083-diablo-panel-buttons.patch). While the player has stat points to
+  spend and no panel is open on the left, "Level Up" stands above its left end with `"charButtons"`' plus button under
+  it, which opens the character sheet (engine/patches/0084-diablo-level-up.patch). The spell button is the next step
+  (docs/DARKENING.md).
 - 1.14d's levels are untouched: the act ranges, towns and portals of levels 0 to 136 work as before, and a profile
   without places has nothing more to do. With `-modlog`, ModLog.txt notes each way that opens.
 - Limits now: 255 levels in all (levels.txt's `Id` is a byte); a place's way in is a portal (doors and stairs are
