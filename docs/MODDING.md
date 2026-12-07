@@ -246,6 +246,10 @@ the create screen for at most eight.
   class has on top of its Energy (halves allowed). Diablo II starts every class with mana equal to Energy, Diablo
   some with more: its Sorcerer has twice his Magic, so the Darkening's says 35 on top of 35 Energy. Its gains per level
   and per point stay charstats.txt's (ManaPerLevel, ManaPerMagic); life needs no key, charstats.txt's hpadd says it.
+- **Its own experience table** (`"experience": [0, 2000, 4620, ...]`, engine/patches/0092-class-experience.patch):
+  the experience each level starts at, level 1's 0 first, as a column of experience.txt is; the list's length is the
+  class's top level (2 to 99). Without it a class past Diablo II's seven reads the Amazon's column, as 1.14d does. The
+  Darkening's Diablo classes give Diablo's table, to level 50.
 - **Whole-sprite classes** (`"sprite": "whole"`, engine/patches/0014-whole-sprites.patch): the class is drawn as
   one figure per mode and direction, as Diablo I draws its heroes, instead of Diablo II's layers. Its COFs have one
   layer, the torso (`TR`), and that layer's files are named by the body armour's weight (`lit`, `med`, `hvy`, from
