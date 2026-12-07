@@ -1,0 +1,26 @@
+diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA9C0.cpp
+--- a/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-06 17:51:03.099060353 -0800
++++ b/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-06 17:43:45.181085197 -0800
+@@ -169,14 +169,21 @@
+ static int IBLIS_BookLeft() { return gnScreenWidth - gnPanelOffsetX - 320; }
+ static int IBLIS_BookTop() { return gnScreenHeight + gnPanelOffsetY - 480 + 40; }
+ 
+-// the skill on the open page's row (0 to 6), or -1
++// the skill on the open page's row (0 to 6), or -1. A class's own skill (manifest "ownSkill", engine/patches/0067) is
++// in the first square, page 1 row 1, and nowhere else
++extern "C" int IBLIS_ModClassOwnSkill(int nClass);
+ static int IBLIS_BookSkillAt(int nRow)
+ {
+     D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    const int nOwn = pPlayer ? IBLIS_ModClassOwnSkill(pPlayer->dwClassId) : -1;
++    if (nOwn >= 0 && gnIblisBookPage == 1 && nRow == 0)
++        return SKILLS_GetSkillById(pPlayer, nOwn, -1) ? nOwn : -1;
+     const int nCount = pPlayer ? IBLIS_TreeSkillCount(pPlayer->dwClassId) : 0;
+     for (int i = 0; i < nCount; ++i)
+     {
+         const int nSkillId = IBLIS_TreeSkillId(pPlayer->dwClassId, i);
++        if (nSkillId == nOwn || (nOwn >= 0 && gnIblisBookPage == 1 && nRow == 0))
++            continue;
+         D2SkillDescTxt* pDesc = SKILLTREE_GetSkillDescRec(nSkillId);
+         if (pDesc && pDesc->nSkillPage == gnIblisBookPage && pDesc->nSkillRow == nRow + 1)
+             return nSkillId;
