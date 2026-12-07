@@ -1,0 +1,215 @@
+diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
+--- a/Source/D2Client/UI/panel.cpp	2026-12-07 03:09:22.578347763 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-07 02:56:11.723238599 -0800
+@@ -28,6 +28,53 @@
+ #include "D2CMPApi.h"     // Iblis Engine: CelGetWidth for the panel filler
+ #include "D2WinApi2.h"
+ 
++// Iblis Engine: Diablo's belt (engine/patches/0080). With Diablo's control panel (0079) the belt is its eight slots in
++// the panel's top row (devilution inv.cpp InvRect: x 205 + 29 x slot, 28 square, 5 rows below the panel's top),
++// showing the belt's first two rows (slots 0 to 7); the belt's later rows are not reached from it.
++static int IBLIS_DiabloPanelArt();
++static int IBLIS_DiabloBeltRect(int nBox, D2InvRectStrc* pRect)
++{
++    if (nBox < 0 || nBox >= 8)
++        return 0;
++    const int nLeft = (gnScreenWidth - 640) / 2 + 205 + 29 * nBox;
++    const int nTop = gnScreenHeight - 128 + 5;
++    pRect->nLeft = nLeft;
++    pRect->nRight = nLeft + 28;
++    pRect->nTop = nTop;
++    pRect->nBottom = nTop + 28;
++    return 1;
++}
++// A belt box's rectangle: Diablo's slot with Diablo's control panel, else Diablo II's (shifted for the layout)
++static void IBLIS_BeltRectAt(int nBox, D2InvRectStrc* pRect)
++{
++    if (IBLIS_DiabloPanelArt())
++    {
++        if (!IBLIS_DiabloBeltRect(nBox, pRect))
++            pRect->nLeft = pRect->nRight = pRect->nTop = pRect->nBottom = -1000;
++        return;
++    }
++    DATATBLS_GetInvRectFromBeltsTxt(gnUiRecordIndex, gnBeltUiRecordRow, pRect, nBox);
++    IBLIS_ShiftRect(pRect, IBLIS_ANCHOR_BOTTOM);
++}
++// The Diablo belt slot under (nX, nY), or -1
++static int IBLIS_DiabloBeltAt(int nX, int nY)
++{
++    for (int i = 0; i < 8; ++i)
++    {
++        D2InvRectStrc tRect;
++        IBLIS_DiabloBeltRect(i, &tRect);
++        if (nX >= tRect.nLeft && nX <= tRect.nRight && nY >= tRect.nTop && nY <= tRect.nBottom)
++            return i;
++    }
++    return -1;
++}
++// Whether (nX, nY) is on Diablo's control panel (its 640 x 128 body)
++static int IBLIS_InDiabloPanel(int nX, int nY)
++{
++    const int nLeft = (gnScreenWidth - 640) / 2;
++    return nX >= nLeft && nX < nLeft + 640 && nY >= gnScreenHeight - 128 && nY <= gnScreenHeight;
++}
++
+ struct D2ActiveRoomStrc;
+ 
+ #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
+@@ -864,6 +911,20 @@
+     }
+     int nY=pMsg->nYpos;
+     int nX=pMsg->nXpos;
++    if (IBLIS_DiabloPanelArt())   // Iblis Engine: Diablo's control panel takes the clicks on it (0080)
++    {
++        if (!IBLIS_InDiabloPanel(nX, nY))
++        {
++            pMsg->bReturn=0;
++            return;
++        }
++        gbControlPanelClicked=1;
++        gbControlPanelMouseDown=1;
++        pMsg->bReturn=1;
++        pMsg->lResult=0;
++        SMsgBreakHandlerChain(pMsg);
++        return;
++    }
+     if (AUTOMAP_IsCursorOverMiniPanelButton(pMsg))
+     {
+         gbControlPanelClicked=1;
+@@ -963,8 +1024,9 @@
+         return;
+ 
+     D2InvRectStrc tRect;
+-    DATATBLS_GetInvRectFromBeltsTxt(gnUiRecordIndex, gnBeltUiRecordRow, &tRect, nBox);
+-    IBLIS_ShiftRect(&tRect, IBLIS_ANCHOR_BOTTOM);   // Iblis Engine
++    IBLIS_BeltRectAt(nBox, &tRect);   // Iblis Engine: Diablo II's or Diablo's (0080)
++    if (IBLIS_DiabloPanelArt())
++        return;   // Diablo draws no coloured box behind a belt item
+     AUTOMAP_DrawFramedBox(tRect.nLeft, tRect.nTop, 0x1D, 0x1D, gabBeltColors[nColor], 0);
+ }
+ 
+@@ -1509,8 +1571,7 @@
+     for (int i = 0; i < tRecord.nBoxes; ++i)
+     {
+         D2InvRectStrc tRect;
+-        DATATBLS_GetInvRectFromBeltsTxt(gnUiRecordIndex, gnBeltUiRecordRow, &tRect, i);
+-        IBLIS_ShiftRect(&tRect, IBLIS_ANCHOR_BOTTOM);   // Iblis Engine
++        IBLIS_BeltRectAt(i, &tRect);   // Iblis Engine: Diablo II's or Diablo's (0080)
+         if (nX >= tRect.nLeft && nX <= tRect.nRight && nY >= tRect.nTop && nY <= tRect.nBottom)
+         {
+             nResult = i;
+@@ -1599,8 +1660,7 @@
+ 
+         D2InvRectStrc tRect;
+         const int nBoxId = CLIENTS_GetUnitX(pItem);
+-        DATATBLS_GetInvRectFromBeltsTxt(gnUiRecordIndex, gnBeltUiRecordRow, &tRect, nBoxId);
+-        IBLIS_ShiftRect(&tRect, IBLIS_ANCHOR_BOTTOM);   // Iblis Engine
++        IBLIS_BeltRectAt(nBoxId, &tRect);   // Iblis Engine: Diablo II's or Diablo's (0080)
+         gpBeltItemA = pItem;
+         gpBeltItemB_007BEFAC = pItem;
+         gnBeltRectX = tRect.nLeft + 0xE;
+@@ -1929,9 +1989,10 @@
+     D2BeltsTxt tRecord;
+     DATATBLS_GetBeltsTxtRecord(gnUiRecordIndex, gnBeltUiRecordRow, &tRecord);
+     IBLIS_ShiftBelt(&tRecord);   // Iblis Engine: the belt at the bottom centre
++    const int bIblisDiablo = IBLIS_DiabloPanelArt();   // Iblis Engine: Diablo's eight slots (0080)
+     for (int nSlot = 0; nSlot < tRecord.nBoxes; ++nSlot)
+     {
+-        if (nSlot > 3 && !gbBeltRowsShown)
++        if (bIblisDiablo ? nSlot >= 8 : nSlot > 3 && !gbBeltRowsShown)
+             break;
+ 
+         D2UnitStrc* pItem = INVENTORY_GetItemFromBeltSlot(pInventory, nSlot);
+@@ -1967,8 +2028,7 @@
+         }
+ 
+         D2InvRectStrc tRect;
+-        DATATBLS_GetInvRectFromBeltsTxt(gnUiRecordIndex, gnBeltUiRecordRow, &tRect, nBox);
+-        IBLIS_ShiftRect(&tRect, IBLIS_ANCHOR_BOTTOM);   // Iblis Engine
++        IBLIS_BeltRectAt(nBox, &tRect);   // Iblis Engine: Diablo II's or Diablo's (0080)
+         GFX_DrawItemCel(pItem, tRect.nLeft, tRect.nTop);
+         if (nSlot < sizeof(gaBeltKeys) / sizeof(gaBeltKeys[0]) && ITEMS_CheckIfUseable(pItem))
+         {
+@@ -2093,6 +2153,9 @@
+     {
+         IBLIS_DiabloFlask(0, nLeft + 96, PANEL_GetSmoothedOrbValue(6), STATLIST_GetMaxLifeFromUnit(pPlayer));
+         IBLIS_DiabloFlask(1, nLeft + 464, PANEL_GetSmoothedOrbValue(8), STATLIST_GetMaxManaFromUnit(pPlayer));
++        gbUiRecordMode = 0;   // no pop-up belt over Diablo's panel
++        PANEL_DrawBelt();   // in Diablo's eight slots (0080)
++        PANEL_DrawBeltItemHoverText();
+     }
+     return 1;
+ }
+@@ -2177,6 +2240,22 @@
+     const int y=pMsg->nYpos;
+     gbRightSkillButtonDown=0;
+     gbLeftSkillButtonDown=0;
++    if(IBLIS_DiabloPanelArt()) {   // Iblis Engine: Diablo's control panel (0080): its belt slots
++        if(!gbControlPanelClicked) {
++            pMsg->bReturn=0;
++            return;
++        }
++        if(IBLIS_DiabloBeltAt(x,y)>=0) {
++            CancelCursorMode();
++            PANEL_ClickBeltBox(pPlayer->pInventory,x,y);
++        }
++        gbControlPanelClicked=0;
++        gbControlPanelMouseDown=0;
++        pMsg->bReturn=1;
++        pMsg->lResult=0;
++        SMsgBreakHandlerChain(pMsg);
++        return;
++    }
+     if(gbControlPanelClicked) {
+         if(gbUiRecordMode) {
+             if(AUTOMAP_IsCursorOverMiniPanelButton(pMsg)) {
+@@ -2268,6 +2347,22 @@
+         return;
+     }
+ 
++    if (IBLIS_DiabloPanelArt())   // Iblis Engine: Diablo's belt slots (0080)
++    {
++        gbUiRecordMode = 0;
++        if (IBLIS_DiabloBeltAt(nX, nY) < 0 || UI_GetUIVarUnchecked(9))
++        {
++            gnBeltHover = 0;
++            pMsg->bReturn = IBLIS_InDiabloPanel(nX, nY);
++            pMsg->lResult = 0;
++            return;
++        }
++        PANEL_HoverBeltBox(nX, pPlayer->pInventory, nY);
++        pMsg->bReturn = 1;
++        pMsg->lResult = 0;
++        return;
++    }
++
+     if (gbUiRecordMode)
+     {
+         if (AUTOMAP_IsCursorOverMiniPanelButton(pMsg))
+@@ -2326,6 +2421,26 @@
+     const int nX = pMsg->nXpos;
+     const int nY = pMsg->nYpos;
+     D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    if (IBLIS_DiabloPanelArt())   // Iblis Engine: a right click on Diablo's belt uses the item (0080)
++    {
++        const int nBox = IBLIS_DiabloBeltAt(nX, nY);
++        if (nBox < 0)
++        {
++            pMsg->bReturn = IBLIS_InDiabloPanel(nX, nY);
++            pMsg->lResult = 0;
++            gnBeltHover = 0;
++            return;
++        }
++        if (CURSOR_GetCursorState() == 6)
++            UI_CancelCursorItemUse();
++        else if (CURSOR_GetCursorState() == 8)
++            MSG_SendDword(0x4C, -1);
++        PANEL_UseBeltSlot(nBox, pPlayer, pPlayer->pInventory, (pMsg->wParam >> 2) & 1);
++        pMsg->bReturn = 1;
++        pMsg->lResult = 0;
++        SMsgBreakHandlerChain(pMsg);
++        return;
++    }
+     if (AUTOMAP_IsCursorOverMiniPanelButton(pMsg))
+     {
+         pMsg->bReturn = 1;
