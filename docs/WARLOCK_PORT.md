@@ -588,8 +588,9 @@ build 93847 image (the notes in iblis-resurrected's queue cover each function), 
   The way in is D2R's cube recipe: the five statues (misc.txt `ua1`-`ua5`, Hell only) give `"Red Portal,lvl=137"`,
   which the engine now reads (`Red Portal` output type 4, `lvl=` an output's level): a red portal beside the player
   to that level, with its partner there, when he stands in its act (Act 5), as the Cow Portal's opens. D2R's
-  PreventTownPortal and its level group have no 1.14d column. The statues drop from Terrorized act bosses in D2R,
-  which needs the Terror Zones (not ported yet); `-testportal 137` opens the portal for testing.
+  PreventTownPortal and its level group have no 1.14d column. The statues drop from the Hell act bosses, more often
+  terrorized (`tools/resurrected_tables.py` carries D2R's treasure classes, docs/DIFFERENCES.md "D2R's treasure
+  classes"); `-testportal 137` opens the portal for testing.
 - - **The fight's skills** (engine/patches/0094, SkillBar.cpp and the client's Missile.cpp):
   - server do 168, Talic's Whirlwind (0x140567740): calc3's chance (100 from the first phase) of calc6's skill (Fire
     Twisters) at calc2's level, cast where he stands as an item proc is (D2R 0x14056B020, `IBLIS_CastSkillAtSelf`),
