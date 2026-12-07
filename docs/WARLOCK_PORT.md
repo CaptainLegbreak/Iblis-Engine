@@ -522,8 +522,14 @@ D2R's server do 158 (`0x140520CF0`, parked; from its source) with D2R's monpet.t
   + the missing life percent / 5 (/ 10 a champion, / 20 a unique or minion). D2R rolls on every twelfth tick of the
   channel; this rolls on each with a twelfth of the chance.
 - **Taken**, the monster leaves its leader and becomes the caster's pet of the skill's pet type (`binddemon`, petmax
-  1), as Revive's pets are made (summon passive stats, the pet list, summon AI). Not ported: monpet's BoundStat
-  bonuses, D2R's removal of the monster from its spawn region, the client do 106 (the held cast animation).
+  1), as Revive's pets are made (summon passive stats, the pet list, summon AI). Not ported: D2R's removal of the
+  monster from its spawn region, the client do 106 (the held cast animation).
+- **Its life** (engine/patches/0074): monpet's BoundStat1 caps a bound demon's max life, every monster's at one of
+  four values (12,000, 13,200, 13,600 or 20,000) plus a twentieth of it for each player past the first (D2R's
+  monster_playercount; here the game's player count). `resurrected_tables.py` writes the two numbers as the monstats
+  columns `boundmaxhp` and `boundmaxhpplayer` (148 monsters); the mod loader keeps them (`IBLIS_ModMonsterBoundMaxHp`).
+  Checked with `-testlevel 38 -testdummy 19 -testdummystat 6,3840000 -testskills 10 -testuse 382` and a temporary
+  log: the Fallen dummy (100,000 life) was bound and its max life became 12,000; no faults.
 - **Checked** with `-testlevel 2 -testdummy 19 -testskills 15 -testuse 382` (a Fallen) and a temporary log, the
   dummy's life lowered and the roll forced: bindhp 99, chance 82, bound, no faults.
 
