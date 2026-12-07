@@ -1,0 +1,128 @@
+diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
+--- a/Source/D2Client/UI/panel.cpp	2026-12-07 01:26:11.413213628 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-07 01:20:58.745718836 -0800
+@@ -2001,6 +2001,18 @@
+         PANEL_DrawCursorBeltBox(pInventory);
+ }
+ 
++// Iblis Engine: Diablo's screens are drawn without Diablo II's border frame beside them (engine/patches/0076)
++extern "C" int IBLIS_DiabloSheetShown();
++extern "C" int IBLIS_DiabloBookShown();
++static bool IBLIS_FrameLeft()
++{
++    return !(GAME_GetUIVarState(2) && IBLIS_DiabloSheetShown());
++}
++static bool IBLIS_FrameRight()
++{
++    return !(GAME_GetUIVarState(4) && IBLIS_DiabloBookShown());
++}
++
+ // 0x00499450
+ void __cdecl PANEL_DrawControlPanel()
+ {
+@@ -2011,11 +2023,11 @@
+     }
+     if (IBLIS_GetLayoutMode() == 2 && !IBLIS_IsHighResolution())   // Iblis Engine: no gap beside panels at the edges
+     {
+-        if (UI_GetPanelSlideMode() == 2 || UI_GetPanelSlideMode() == 3)
++        if ((UI_GetPanelSlideMode() == 2 || UI_GetPanelSlideMode() == 3) && IBLIS_FrameLeft())
+         {
+             PANEL_DrawBorderFrameLeft();
+         }
+-        if (UI_GetPanelSlideMode() == 1 || UI_GetPanelSlideMode() == 3)
++        if ((UI_GetPanelSlideMode() == 1 || UI_GetPanelSlideMode() == 3) && IBLIS_FrameRight())
+         {
+             PANEL_DrawBorderFrameRight();
+         }
+@@ -2025,12 +2037,12 @@
+         // Iblis Engine: -hud's framed panels. This runs inside the control panel's IblisHudScope, so each half is
+         // placed with its own draw shift: the left half at the screen's left, the right half at its right edge.
+         const int nHudShift = IblisHudScope::ActiveShift();
+-        if (UI_GetPanelSlideMode() == 2 || UI_GetPanelSlideMode() == 3)
++        if ((UI_GetPanelSlideMode() == 2 || UI_GetPanelSlideMode() == 3) && IBLIS_FrameLeft())
+         {
+             IBLIS_SetDrawShiftX(0);
+             PANEL_DrawBorderFrameLeft();
+         }
+-        if (UI_GetPanelSlideMode() == 1 || UI_GetPanelSlideMode() == 3)
++        if ((UI_GetPanelSlideMode() == 1 || UI_GetPanelSlideMode() == 3) && IBLIS_FrameRight())
+         {
+             IBLIS_SetDrawShiftX(IBLIS_RealScreenWidth() - 800);
+             PANEL_DrawBorderFrameRight();
+diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-07 01:26:11.738389641 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-07 01:20:58.745962411 -0800
+@@ -1854,9 +1854,9 @@
+     const int nLeft = IBLIS_SheetLeft(), nTop = IBLIS_SheetTop();
+     D2GfxDataStrc tCel;
+     memset(&tCel, 0, sizeof(tCel));
+-    // the panel's own boxes above and below the sheet (the panel is 432 high, the sheet 352) blanked
+-    D2GFX_DrawBox(nLeft, nTop - 40, nLeft + 320, nTop, 0, 5);
+-    D2GFX_DrawBox(nLeft, nTop + 352, nLeft + 320, nTop + 392, 0, 5);
++    // where Diablo II's border frame was (engine/patches/0076): plain black, the world not being drawn there
++    if (IBLIS_GetLayoutMode() == 2 && !IBLIS_IsHighResolution())
++        D2GFX_DrawBox(0, 0, nLeft + 320, gnScreenHeight - 47, 0, 5);
+     tCel.pCelFile = gapIblisSheetCels[0];
+     TEXTURE_CelDraw(&tCel, nLeft, nTop + 352, -1, 5, 0);
+     const int nOldFont = D2Win_10127_SetFont(6);
+@@ -1992,9 +1992,18 @@
+     return 1;
+ }
+ 
++// Iblis Engine: whether the character panel is Diablo's sheet now, drawn alone, with none of the panel's own art or
++// its border frame around it (engine/patches/0076; D2Client/UI/panel.cpp leaves the frame out)
++extern "C" int IBLIS_DiabloSheetShown()
++{
++    return IBLIS_SheetArt(CUNIT_GetPlayerUnit());
++}
++
+ void __cdecl TEXT_DrawCharStats()
+ {
+     D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    if (IBLIS_SheetDraw(pPlayer))   // Iblis Engine: Diablo's sheet alone, no panel art under it (0068, 0076)
++        return;
+     int nColor = 0;
+     int nWidth;
+     D2GfxDataStrc tCel;
+@@ -2010,14 +2019,6 @@
+     TEXTURE_CelDraw(&tCel, gnPanelOffsetX, gnScreenHeight + gnPanelOffsetY - 0x30, -1, 5, 0);
+     tCel.nFrame = 3;
+     TEXTURE_CelDraw(&tCel, gnPanelOffsetX + 0x100, gnScreenHeight + gnPanelOffsetY - 0x30, -1, 5, 0);
+-    if (IBLIS_SheetDraw(pPlayer))   // Iblis Engine: Diablo's character sheet for a class whose manifest asks (0068)
+-    {
+-        tCel.pCelFile = GAME_GetBuySellButtonCells();
+-        tCel.nFrame = (gbStatScreenButtonDown != 0) + 10;
+-        TEXTURE_CelDraw(&tCel, gnPanelOffsetX + 0x80, gnPanelOffsetY + gnScreenHeight - 0x3C, -1, 5, 0);
+-        return;
+-    }
+-
+     const int nMouseX = sub_00468730();
+     const int nMouseY = sub_00468740();
+     if (nMouseX >= gnPanelOffsetX + 0x80 && nMouseX <= gnPanelOffsetX + 0xA0
+diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA9C0.cpp
+--- a/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-07 01:26:11.711330001 -0800
++++ b/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-07 01:20:58.746180421 -0800
+@@ -157,6 +157,13 @@
+     return 1;
+ }
+ 
++// Iblis Engine: whether the skill panel is Diablo's spellbook now, drawn with no border frame beside it
++// (engine/patches/0076; D2Client/UI/panel.cpp leaves the frame out)
++extern "C" int IBLIS_DiabloBookShown()
++{
++    return IBLIS_BookArt();
++}
++
+ static void IBLIS_BookCel(void* pCelFile, int nFrame, int nX, int nY)
+ {
+     D2GfxDataStrc tContext;
+@@ -199,6 +206,9 @@
+     if (!pPlayer)
+         return 1;
+     const int nLeft = IBLIS_BookLeft(), nTop = IBLIS_BookTop();
++    // where Diablo II's border frame was (engine/patches/0076): plain black, the world not being drawn there
++    if (IBLIS_GetLayoutMode() == 2 && !IBLIS_IsHighResolution())
++        D2GFX_DrawBox(nLeft, 0, gnScreenWidth, gnScreenHeight - 47, 0, 5);
+     IBLIS_BookCel(gapIblisBookCels[0], 0, nLeft, nTop + 352);
+     const int nTab = gnIblisBookPage - 1;
+     IBLIS_BookCel(gapIblisBookCels[1], nTab, nLeft + 7 + 76 * nTab + (nTab >= 2 ? 1 : 0), nTop + 348);
