@@ -74,6 +74,35 @@ released before it.
 | C11 | Local characters on a realm | A server setting: the realm also (or only) takes characters kept on the player's machine, under his profile; the client sends the `.d2s` when it joins a game and gets it back on save and on leaving; the realm list says which kinds a realm takes | Under Wine: a local character plays on a realm and its save comes back to the player's folder |
 | C12 | Across systems | The server on Linux, players on Windows and Linux | Waits on M7's Linux build |
 
+## The game server (C8): its design
+
+1.14d's `Game.exe` still has the slot Battle.net's game server plugged into: its mode table
+(`gaModeTable`, Source/Main/Unknown_004059D0.cpp) has an empty entry for the "server" module, chosen with
+`-server` (`MAIN_SelectModule`), and in that mode `GameStart` opens no window and starts no sound. Blizzard's
+D2Server.dll filled it; Crossroads fills it with the engine's own module (engine/platform/GameServer.cpp), built
+from what Iblis Codex shows D2Game asks of it:
+
+- **Start:** the networking as the TCP/IP host starts it (`SERVER_Initialize` on the game port, 4000), the data
+  tables as the game loads them, `GAME_InitGameDataTable`, the callbacks (`GAME_SetServerCallbackFunctions`),
+  `GAME_Initialize`; then a loop of `GAME_ProcessNetworkMessages` and `GAME_UpdateGamesProgress`, and the link to
+  the realm.
+- **The link to the realm:** a TCP connection from the game server to the realm (`-crossroads-realm ADDRESS`).
+  The realm asks it to create a game (`SrvCreateNewEmptyGame`: name, password, description, difficulty and
+  expansion flags, level difference, players) and to expect a player (his character, account and a join token);
+  the game server tells the realm when a game closes, when a player leaves, and each character's new select
+  record.
+- **The callbacks** (`D2ServerCallbackFunctions`): `pfFindPlayerToken` checks a joining client's token against
+  what the realm sent; `pfGetDatabaseCharacter` reads the character's `.d2s` from the server's data folder and
+  hands it to `SrvRecvDatabaseCharacter` (or says it's new, for a first game); `pfSaveDatabaseCharacter` writes the
+  `.d2s` (to a new file, then renamed); `pfUnlockDatabaseCharacter`, `pfEnterGame`, `pfLeaveGame` and `pfCloseGame`
+  keep the realm's list right; `pfUpdate` carries the select record (`CLIENTS_FillCharacterPreviewInfo`).
+- **The client** joins as 1.14d's does on Battle.net: the realm's `MCP_JOINGAME` reply names the game server and
+  the token, and the client logs on to the game port with them (the join packet, 0x68, with its game id and
+  token).
+- **Mods:** the game server runs the realm's profile (`-profile`), so the realm's games are played with its mods;
+  E6's TCP/IP check isn't used on a realm (D2Game skips it when the callbacks are set), so C10 checks a player's
+  mods when he logs on to the realm.
+
 ## Built so far
 
 - **C2 to C4, the server** (`engine/crossroads/`, built as `crossroads` with the engine or alone:
