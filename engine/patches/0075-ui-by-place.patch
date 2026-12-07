@@ -1,0 +1,50 @@
+diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-07 01:03:03.353363681 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-07 01:03:00.921972687 -0800
+@@ -1788,12 +1788,18 @@
+ // the right hand's damage; magic, fire and lightning resistance (the difficulty's penalty in, "MAX" at the cap);
+ // Strength, Magic (Energy), Dexterity and Vitality, base and now; the stat points and their buttons; Life and Mana,
+ // max and now. A button spends a point as the panel's does (0x3A; with Shift, all of them).
++// Iblis Engine: the place decides too (engine/patches/0075): in a place whose manifest says "ui": "diablo", every
++// class sees the sheet, drawn from its mod's "uiArt"; elsewhere only a class whose own "characterPanel" is "diablo".
+ extern "C" int IBLIS_ModClassDiabloSheet(int nClass);
+ extern "C" const char* IBLIS_ModClassArt(int nClass, const char* szWhat);
++extern "C" const char* IBLIS_ModPlaceUiArt(int nLevelId, const char* szWhat);
++D2ActiveRoomStrc* __stdcall UNITS_GetRoom(D2UnitStrc* ptUnit);
++int __stdcall DUNGEON_GetLevelIdFromRoom(D2ActiveRoomStrc* pRoom);
+ extern "C" void IBLIS_SheetDamage(D2UnitStrc* pUnit, int nLeft, int nY, int nRight);
+ D2CelFileStrc* __fastcall GAME_LoadUiCelFile(const char* szFile);
+ void __stdcall D2GFX_DrawBox(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, int eDrawMode); // 0x004F6300
+ static D2CelFileStrc* gapIblisSheetCels[2];
++static const char* gapIblisSheetFiles[2];   // the name each was loaded from (the mod's own string, kept while the game runs)
+ static int gnIblisSheetButton = -1;
+ static const int kIblisSheetStats[4] = { 0, 1, 2, 3 };          // Strength, Energy (Diablo's Magic), Dexterity, Vitality
+ static const int kIblisSheetRows[4] = { 155, 183, 211, 239 };   // their lines
+@@ -1801,17 +1807,23 @@
+ 
+ static int IBLIS_SheetArt(D2UnitStrc* pPlayer)
+ {
+-    if (!pPlayer || !IBLIS_ModClassDiabloSheet(pPlayer->dwClassId))
++    if (!pPlayer)
++        return 0;
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pPlayer);
++    const int nLevelId = pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0;
++    const bool bPlace = *IBLIS_ModPlaceUiArt(nLevelId, "charSheet") != 0;
++    if (!bPlace && !IBLIS_ModClassDiabloSheet(pPlayer->dwClassId))
+         return 0;
+     static const char* const kArt[2] = { "charSheet", "charButtons" };
+     for (int i = 0; i < 2; ++i)
+     {
+-        if (gapIblisSheetCels[i])
+-            continue;
+-        const char* szFile = IBLIS_ModClassArt(pPlayer->dwClassId, kArt[i]);
++        const char* szFile = bPlace ? IBLIS_ModPlaceUiArt(nLevelId, kArt[i]) : IBLIS_ModClassArt(pPlayer->dwClassId, kArt[i]);
+         if (!szFile || !*szFile)
+             return 0;
++        if (gapIblisSheetCels[i] && gapIblisSheetFiles[i] == szFile)
++            continue;
+         gapIblisSheetCels[i] = GAME_LoadUiCelFile(szFile);
++        gapIblisSheetFiles[i] = szFile;
+         if (!gapIblisSheetCels[i])
+             return 0;
+     }

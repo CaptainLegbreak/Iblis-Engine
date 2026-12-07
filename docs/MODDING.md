@@ -230,6 +230,7 @@ the create screen for at most eight.
   ("MAX" at the cap); Strength, Magic (Energy), Dexterity and Vitality, base and now; the stat points, whose buttons
   cover the "now" column while there are points, as Diablo's do; Life and Mana, max and now. A button spends a point as
   the panel's own does (with Shift, all). `"panel"`, or no key, keeps Diablo II's panel.
+  A place can show the sheet to every class instead (below, "The interface by place").
 - **No skill points** (`"skillPoints": false`, engine/patches/0056-class-skill-points.patch): the class gets no skill
   points from its levels or from the quests that give them (the Den of Evil, Radament's book, Izual), for a class that
   learns its skills another way, as the Darkening's Diablo classes learn spells from books. Without it, or with
@@ -275,6 +276,11 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   `from` is the levels.txt `Name` of the level the way in stands in, in the same act. The first player there opens
   it: a red portal beside him, with its partner in the place leading back, which stays for the game. `town` makes
   the place a town: no fighting, as in the acts' towns.
+- **The interface by place** (engine/patches/0075-ui-by-place.patch): a place whose entry says `"ui": "diablo"` shows
+  every class, the stock ones too, the screens its mod's manifest names in `"uiArt"`, while the player is in that
+  place, and Diablo II's own elsewhere. So far there is one screen, the character sheet, with `"uiArt"`
+  `{ "charSheet": ..., "charButtons": ... }` (the art and the sheet as `"characterPanel": "diablo"` above). A
+  class's own `"characterPanel": "diablo"` still shows it everywhere.
 - 1.14d's levels are untouched: the act ranges, towns and portals of levels 0 to 136 work as before, and a profile
   without places has nothing more to do. With `-modlog`, ModLog.txt notes each way that opens.
 - Limits now: 255 levels in all (levels.txt's `Id` is a byte); a place's way in is a portal (doors and stairs are
