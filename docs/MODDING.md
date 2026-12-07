@@ -468,7 +468,8 @@ A place's `"drop": "<a monster.drop behaviour>"` decides what its monsters drop 
 as a monster killed there dies, after its treasure class is chosen, the behaviour is given the monster (its monstats
 Id, level with the difficulty's, normal level, difficulty, whether it is unique) and a seed from the monster's own,
 and writes gold and at most one item by the tables' own names: a base code, an item level, a quality (normal, magic,
-unique) and a prefix and suffix by magicprefix/magicsuffix Name or a unique by uniqueitems index. Returning 1 makes
+unique) and a prefix and suffix by magicprefix/magicsuffix Name or a unique by uniqueitems index, and a charged
+skill on it (a skills.txt name, its level and charges, as a Diablo staff's spell: engine/patches/0090). Returning 1 makes
 that the drop (nothing included); 0 leaves the monster its treasure class. The engine makes the item as a treasure
 class's is made, the affixes and unique forced (a name a mod shares with Diablo II's means the mod's row, the last of
 that name; an affix that doesn't fit the item is rolled as any other); magic and unique items drop unidentified, and
