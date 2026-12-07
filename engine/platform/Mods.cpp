@@ -1392,6 +1392,8 @@ extern "C" int IBLIS_StateWrite(const char* szModId, unsigned int nPlayerId, int
 extern "C" int IBLIS_ItemUserSkillLevel(int nSkillId);
 extern "C" int IBLIS_ItemUserSetSkill(int nSkillId, int nLevel);
 extern "C" int IBLIS_ItemUserStat(int nStatId);
+extern "C" int IBLIS_ItemUserLife(int* pnLife, int* pnMaxLife, int* pnMana, int* pnMaxMana);
+extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
     const char* szAfterState, int nAfterFrames, int nEndLifeCost);
 namespace
@@ -1529,6 +1531,8 @@ void LoadNatives(ModState& tState)
         tEngine.SkillDestroyItem = &IBLIS_SkillDestroyItem;
         tEngine.StateRead = &IBLIS_StateRead;
         tEngine.StateWrite = &IBLIS_StateWrite;
+        tEngine.ItemUserLife = &IBLIS_ItemUserLife;
+        tEngine.ItemUserHeal = &IBLIS_ItemUserHeal;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -3883,6 +3887,8 @@ struct IblisItemUseSide
     int (*pfnSkillLevel)(void* pUser, int nSkillId);
     int (*pfnSetSkill)(void* pGame, void* pUser, int nSkillId, int nLevel);
     int (*pfnBaseStat)(void* pUser, int nStatId);
+    int (*pfnLife)(void* pUser, int* pnLife, int* pnMaxLife, int* pnMana, int* pnMaxMana);   // 0094
+    int (*pfnHeal)(void* pUser, int nLife, int nMana);                                       // 0094
 };
 struct IblisItemUseState
 {
@@ -3968,6 +3974,18 @@ extern "C" int IBLIS_ItemUserSetSkill(int nSkillId, int nLevel)
 extern "C" int IBLIS_ItemUserStat(int nStatId)
 {
     return gpItemUseSide && gpItemUseSide->pfnBaseStat ? gpItemUseSide->pfnBaseStat(gpItemUseSide->pUser, nStatId) : 0;
+}
+
+// The user's life and mana in whole points, and a heal of both up to the most (a Diablo potion), from an item.use
+// behaviour (D2Game/ITEMS/ItemMode.cpp, engine/patches/0094)
+extern "C" int IBLIS_ItemUserLife(int* pnLife, int* pnMaxLife, int* pnMana, int* pnMaxMana)
+{
+    return gpItemUseSide && gpItemUseSide->pfnLife ? gpItemUseSide->pfnLife(gpItemUseSide->pUser, pnLife, pnMaxLife, pnMana, pnMaxMana) : 0;
+}
+
+extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana)
+{
+    return gpItemUseSide && gpItemUseSide->pfnHeal ? gpItemUseSide->pfnHeal(gpItemUseSide->pUser, nLife, nMana) : 0;
 }
 
 extern "C" void IBLIS_ModMonsterThink(void* pfnBehaviour, const IblisAiState* pState)
