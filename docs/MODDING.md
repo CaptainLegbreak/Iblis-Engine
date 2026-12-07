@@ -250,6 +250,10 @@ the create screen for at most eight.
   the experience each level starts at, level 1's 0 first, as a column of experience.txt is; the list's length is the
   class's top level (2 to 99). Without it a class past Diablo II's seven reads the Amazon's column, as 1.14d does. The
   Darkening's Diablo classes give Diablo's table, to level 50.
+- **Diablo's kill experience** (`"experienceRule": "diablo"`, engine/patches/0093-class-experience-rule.patch): a kill
+  gives a player of the class the monster's experience x (1 + (its level - the player's) / 10), none below 0, as
+  Diablo's does, in place of Diablo II's level-difference tables and experience.txt's ExpRatio. Items' extra experience
+  and Diablo II's parties still apply. Without it, or with `"diablo2"`, Diablo II's rule.
 - **Whole-sprite classes** (`"sprite": "whole"`, engine/patches/0014-whole-sprites.patch): the class is drawn as
   one figure per mode and direction, as Diablo I draws its heroes, instead of Diablo II's layers. Its COFs have one
   layer, the torso (`TR`), and that layer's files are named by the body armour's weight (`lit`, `med`, `hvy`, from

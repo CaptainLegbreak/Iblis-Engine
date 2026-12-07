@@ -1,0 +1,35 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-07 11:44:48.707249844 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-07 11:41:43.257034289 -0800
+@@ -3567,6 +3567,8 @@
+ }
+ 
+ // 0x0057E480
++extern "C" int IBLIS_ModClassDiabloExperience(int nClass);   // Iblis Engine: a mod class that takes Diablo's rule (0093)
++
+ static int __stdcall SUNITDMG_ComputeExperienceGain(D2GameStrc* pGame, D2UnitStrc* pAttacker, int nAttackerLevel, int nDefenderLevel, int nDefenderExperience)
+ {
+     if (nDefenderExperience > 0x7FFFFF)
+@@ -3585,8 +3587,20 @@
+         return 0;
+     }
+ 
+-    int nResult = SUNITDMG_ApplyLevelDifferenceFactor(nAttackerLevel, nDefenderExperience, nDefenderLevel);
+-    nResult = SUNITDMG_ApplyLevelExpRatio(nAttackerLevel, nResult);
++    int nResult;
++    if (pAttacker && pAttacker->dwUnitType == UNIT_PLAYER && IBLIS_ModClassDiabloExperience(nClassId))
++    {
++        // Iblis Engine: Diablo's rule (devilution player.cpp AddPlrExperience): exp x (1 + (its level - the player's) / 10),
++        // none below 0, in place of Diablo II's level-difference tables and ExpRatio (0093)
++        nResult = (int)(nDefenderExperience * (1 + (double)(nDefenderLevel - nAttackerLevel) / 10));
++        if (nResult < 0)
++            nResult = 0;
++    }
++    else
++    {
++        nResult = SUNITDMG_ApplyLevelDifferenceFactor(nAttackerLevel, nDefenderExperience, nDefenderLevel);
++        nResult = SUNITDMG_ApplyLevelExpRatio(nAttackerLevel, nResult);
++    }
+ 
+     const int nAddExpPct = STATLIST_UnitGetStatValue(pAttacker, STAT_ITEM_ADDEXPERIENCE, 0);
+     if (nAddExpPct)
