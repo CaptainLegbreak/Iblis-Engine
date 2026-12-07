@@ -25,13 +25,17 @@ int main(int argc, char** argv)
             tOptions.sName = argv[++i];
         else if (sArg == "--motd" && bValue)
             tOptions.sMotd = argv[++i];
+        else if (sArg == "--realm" && bValue)
+            tOptions.sRealm = argv[++i];
+        else if (sArg == "--realm-port" && bValue)
+            tOptions.nRealmPort = std::atoi(argv[++i]);
         else if (sArg == "--log")
             tOptions.bLog = true;
         else if (sArg == "--local")
             tOptions.bLocalOnly = true;
         else
         {
-            std::fprintf(stderr, "usage: crossroads [--port 6112] [--data FOLDER] [--name NAME] [--motd TEXT] [--log] [--local]\n");
+            std::fprintf(stderr, "usage: crossroads [--port 6112] [--realm-port PORT] [--realm NAME] [--data FOLDER] [--name NAME] [--motd TEXT] [--log] [--local]\n");
             return 2;
         }
     }

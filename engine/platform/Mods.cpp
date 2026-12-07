@@ -137,6 +137,7 @@ struct ModPlace
     std::string sPopulate;                       // "populate": its level.populate behaviour
     std::string sDrop;                           // "drop": the monster.drop behaviour its monsters drop by (0089)
     bool bDiabloUi = false;                      // "ui": "diablo": its mod's "uiArt" screens for every class (0075)
+    bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
 };
 
 struct Mod
@@ -905,6 +906,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"populate\" that isn't a behaviour's name.");
                 tPlace.sPopulate = pPopulate->sValue;
             }
+            if (const Json* pPenalty = tItem.Get("resistPenalty"))
+            {
+                if (pPenalty->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"resistPenalty\" that isn't true or false.");
+                tPlace.bNoResistPenalty = !pPenalty->bValue;
+            }
             if (const Json* pDrop = tItem.Get("drop"))
             {
                 if (pDrop->eType != Json::String || pDrop->sValue.empty())
@@ -1392,6 +1399,8 @@ extern "C" int IBLIS_StateWrite(const char* szModId, unsigned int nPlayerId, int
 extern "C" int IBLIS_ItemUserSkillLevel(int nSkillId);
 extern "C" int IBLIS_ItemUserSetSkill(int nSkillId, int nLevel);
 extern "C" int IBLIS_ItemUserStat(int nStatId);
+extern "C" int IBLIS_ItemUserLife(int* pnLife, int* pnMaxLife, int* pnMana, int* pnMaxMana);
+extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
     const char* szAfterState, int nAfterFrames, int nEndLifeCost);
 namespace
@@ -1529,6 +1538,8 @@ void LoadNatives(ModState& tState)
         tEngine.SkillDestroyItem = &IBLIS_SkillDestroyItem;
         tEngine.StateRead = &IBLIS_StateRead;
         tEngine.StateWrite = &IBLIS_StateWrite;
+        tEngine.ItemUserLife = &IBLIS_ItemUserLife;
+        tEngine.ItemUserHeal = &IBLIS_ItemUserHeal;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -2178,6 +2189,15 @@ extern "C" int IBLIS_ModClassicInventory(int nLevelId, int nClass, int* aValues,
         }
     }
     return 0;
+}
+
+// Whether Nightmare's and Hell's resistance penalty (difficultylevels.txt's ResistPenalty, -20 and -50 in classic)
+// counts in level nLevelId: 0 in a place that says "resistPenalty": false (Diablo's levels, where Diablo took nothing
+// off), 1 everywhere else. D2Game/UNIT/SUnitDmg.cpp and the client's resistance displays (engine/patches/0096)
+extern "C" int IBLIS_ModLevelResistPenalty(int nLevelId)
+{
+    const ModPlace* pPlace = PlaceOfLevel(nLevelId);
+    return pPlace && pPlace->bNoResistPenalty ? 0 : 1;
 }
 
 // Whether a level a mod adds is a town ("town": true): no fighting there, as in the acts' towns.
@@ -3883,6 +3903,8 @@ struct IblisItemUseSide
     int (*pfnSkillLevel)(void* pUser, int nSkillId);
     int (*pfnSetSkill)(void* pGame, void* pUser, int nSkillId, int nLevel);
     int (*pfnBaseStat)(void* pUser, int nStatId);
+    int (*pfnLife)(void* pUser, int* pnLife, int* pnMaxLife, int* pnMana, int* pnMaxMana);   // 0095
+    int (*pfnHeal)(void* pUser, int nLife, int nMana);                                       // 0095
 };
 struct IblisItemUseState
 {
@@ -3968,6 +3990,18 @@ extern "C" int IBLIS_ItemUserSetSkill(int nSkillId, int nLevel)
 extern "C" int IBLIS_ItemUserStat(int nStatId)
 {
     return gpItemUseSide && gpItemUseSide->pfnBaseStat ? gpItemUseSide->pfnBaseStat(gpItemUseSide->pUser, nStatId) : 0;
+}
+
+// The user's life and mana in whole points, and a heal of both up to the most (a Diablo potion), from an item.use
+// behaviour (D2Game/ITEMS/ItemMode.cpp, engine/patches/0095)
+extern "C" int IBLIS_ItemUserLife(int* pnLife, int* pnMaxLife, int* pnMana, int* pnMaxMana)
+{
+    return gpItemUseSide && gpItemUseSide->pfnLife ? gpItemUseSide->pfnLife(gpItemUseSide->pUser, pnLife, pnMaxLife, pnMana, pnMaxMana) : 0;
+}
+
+extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana)
+{
+    return gpItemUseSide && gpItemUseSide->pfnHeal ? gpItemUseSide->pfnHeal(gpItemUseSide->pUser, nLife, nMana) : 0;
 }
 
 extern "C" void IBLIS_ModMonsterThink(void* pfnBehaviour, const IblisAiState* pState)

@@ -1,0 +1,65 @@
+diff -ruN a/Source/D2Game/Unknown_0054DAC0.cpp b/Source/D2Game/Unknown_0054DAC0.cpp
+--- a/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-07 14:06:47.320229835 -0800
++++ b/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-07 14:00:22.735024215 -0800
+@@ -809,6 +809,20 @@
+ void __stdcall DUNGEON_GetRoomCoordinates(D2ActiveRoomStrc* pRoom, D2DrlgCoordsStrc* pCoords); // 0x00619730
+ D2UnitStrc* __fastcall D2GAME_SpawnMonster(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nMonsterId, int nAnimMode, int nMaxSearchRings, short nFlags); // 0x005B2F20
+ extern "C" __declspec(dllimport) int __cdecl wsprintfA(char*, const char*, ...);
++D2UnitStrc* __fastcall SUNIT_CreatePresetUnit(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nUnitType, int nClassId, int nX, int nY, int nMode, int nUnitFlags); // 0x005557D0
++D2ObjectsTxt* __stdcall DATATBLS_GetObjectsTxtRecord(int nObjectId); // 0x00640E90
++extern "C" int __stdcall IBLIS_GetObjectsTxtRecordCount();
++extern "C" int __cdecl _stricmp(const char*, const char*);
++
++// Iblis Engine: an objects.txt row by its Name (case-blind), the last of that name, so a mod's own rows, which come
++// after 1.14d's, win; -1 for none (0099)
++static int D2GAME_ObjectRowByName(const char* szName)
++{
++    for (int i = IBLIS_GetObjectsTxtRecordCount() - 1; i >= 0; --i)
++        if (!_stricmp((const char*)DATATBLS_GetObjectsTxtRecord(i), szName))   // the row starts with its Name
++            return i;
++    return -1;
++}
+ 
+ static int D2GAME_PopulateModRoom(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom)
+ {
+@@ -821,12 +835,25 @@
+         return 0;
+     D2DrlgCoordsStrc tCoords;
+     DUNGEON_GetRoomCoordinates(pRoom, &tCoords);
+-    int nPlaced = 0, nMissing = 0, nFailed = 0;
++    int nPlaced = 0, nMissing = 0, nFailed = 0, nObjects = 0, nObjectsMissing = 0;
+     for (int i = 0; i < pPlan->nSpawns; ++i)
+     {
+         const int nX = 5 * pLevel->nPosX + 2 * pPlan->aSquares[2 * i] + 1, nY = 5 * pLevel->nPosY + 2 * pPlan->aSquares[2 * i + 1] + 1;
+         if (nX < tCoords.nSubtileX || nY < tCoords.nSubtileY || nX >= tCoords.nSubtileX + tCoords.nSubtileWidth || nY >= tCoords.nSubtileY + tCoords.nSubtileHeight)
+             continue;
++        const char* szWhat = pPlan->aszMonster[i];
++        if (szWhat && szWhat[0] == 'o' && !strncmp(szWhat, "object:", 7))
++        {
++            // Iblis Engine: "object:<objects.txt Name>" is an object standing on the square (0099)
++            const int nObject = D2GAME_ObjectRowByName(szWhat + 7);
++            if (nObject < 0)
++                ++nObjectsMissing;
++            else if (SUNIT_CreatePresetUnit(pGame, pRoom, UNIT_OBJECT, nObject, nX, nY, 0, 0))
++                ++nObjects;
++            else
++                ++nFailed;
++            continue;
++        }
+         const int nMonsterId = FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, pPlan->aszMonster[i], 0);
+         if (nMonsterId < 0)
+             ++nMissing;
+@@ -835,9 +862,11 @@
+         else
+             ++nFailed;
+     }
+-    char szLine[160];
+-    wsprintfA(szLine, "level %d: a room at %d,%d filled with %d planned monsters (%d not in monstats, %d had no room)", nLevelId,
++    char szLine[200];
++    const int nLength = wsprintfA(szLine, "level %d: a room at %d,%d filled with %d planned monsters (%d not in monstats, %d had no room)", nLevelId,
+               tCoords.nSubtileX, tCoords.nSubtileY, nPlaced, nMissing, nFailed);
++    if (nObjects || nObjectsMissing)   // Iblis Engine (0099)
++        wsprintfA(szLine + nLength, " and %d planned objects (%d not in objects.txt)", nObjects, nObjectsMissing);
+     IBLIS_ModLogLine(szLine);
+     return 1;
+ }

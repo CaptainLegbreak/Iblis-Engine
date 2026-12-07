@@ -7,34 +7,51 @@ server, headless or from the game. The owner's decisions: OD-ENG-25 and Q-31 (IB
 Diablo II's own client side of the protocol; Iblis: Unearthed adds a Guild Hall button to the game browser later.
 Recorded 2026-12-07, before code.
 
-## The approach: 1.14d's open Battle.net client, and a server of our own
+## The approach: realms on the server (revised 2026-12-07)
 
-1.14d still has the whole client of open Battle.net, where characters are kept on the player's own machine, the
-game's creator hosts it, and the Battle.net server only runs the chat and the game list:
+The first plan reused 1.14d's open Battle.net client, with player-hosted games and characters kept on the
+player's machine. Running 1.14d's client against the C2 server showed that 1.14d has no open Battle.net any more:
+after a logon, character select asks for the realm list and, with none, shows "No Realms are available" and
+disconnects (`CHARSEL_InitCharSelectScreen`, Source/D2Launch/Src/CharSel_0042FFE0.cpp); and every Battle.net game
+is created and joined through the realm (`WINMAIN_SendMcpCreateGame`, `WINMAIN_SendMcpJoinGame`). The owner's
+decision (2026-12-07): **realms on the server**. A Crossroads server keeps its players' characters and runs their
+games, as Battle.net's closed realms did; TCP/IP games stay the way to play characters kept on the player's own
+machine.
 
-- the gateway list and the connection (D2BNClient, `BNetGW.cpp`), the login and account screens, SRP logins (SRP);
-- chat, channels, whispers, friends, the game list and game creation (D2Multi, `ChatDlg.cpp`, `ComCallback.cpp`);
-- open characters on the character screen, and joining a game by the host's address once the server names it.
+So a Crossroads server is three parts, all written from 1.14d's client side in Iblis Codex and none of
+Blizzard's code (the owner asked; the answer stands: no Blizzard server code, leaked or not):
 
-So the client is kept as 1.14d has it, renamed, and Crossroads is mostly a server: a lobby server that answers that
-client. It is written from the client's side of the protocol in Iblis Codex and the public protocol notes
-(BNETDocs). It contains no Blizzard code and never stands in for Blizzard's service: it answers to no Blizzard
-address, the renamed client never contacts one, and the server says it is Crossroads (OD-SEC-03). The legal review
-of a compatible server (the bnetd case, Davidson & Associates v. Jung) is Q-13's; nothing is released before it.
+- **The lobby** (built: C2 to C4): accounts, chat, friends, file transfers, and the realm list.
+  `SID_QUERYREALMS2` names the server's realm and `SID_LOGONREALMEX` hands the client to it.
+- **The realm** (MCP, the client's `D2MCPClient`): the account's characters (list, create, delete, upgrade to the
+  expansion), the game list, creating a game, joining one (the realm names the game server and a join token).
+- **The game server**: a headless build of the engine's own game code running the games. D2Game already has the
+  interface Battle.net's game servers drove (`D2ServerCallbackFunctions`, Source/Include/D2GameServer.h: load,
+  save and unlock a character, check a join token, enter, leave, close a game); the game server implements it,
+  with characters kept as `.d2s` files in the server's folder, one folder per account.
 
-Closed realms (server-side characters, the realm and the game servers) aren't part of it: Crossroads games are
-hosted by a player, like TCP/IP games, so the engine's own game code is the game server.
+Rules for the realm part, besides those below:
+
+- **The server's mods are the realm's.** A realm's games run the server's own profile (E6's lock); a player's
+  client needs the same gameplay mods, checked when he joins the realm, and the realm's characters are kept under
+  that profile.
+- **Characters stay the player's.** A server keeps the characters made on it; a tool exports a character to the
+  player as a `.d2s` file (and, later, imports one where the server's rules allow it).
+
+The legal review of a compatible server (the bnetd case, Davidson & Associates v. Jung) stays Q-13's; nothing is
+released before it.
 
 ## Rules every piece follows
 
 - **Off until it's used.** With every option at its default the game is 1.14d's (CLAUDE.md): the rename and the
   server list replace Battle.net's entry only in the engine's own builds, and TCP/IP games are unchanged. The
   replay cases stay identical after every step.
-- **The server is its own program.** `crossroads` builds on Windows and Linux with no game files, no SDL and none
-  of the game source; the game can also start it in-process ("Host a server"). It keeps its accounts and friends
-  in its own folder.
-- **The content lock (E6) applies.** A game's creator lists it with its lock; the game list shows each game's mods
-  and greys out the games a player can't join, naming the mods that differ: this is where E6 names them.
+- **The lobby and realm are their own program.** `crossroads` builds on Windows and Linux with no game files, no
+  SDL and none of the game source, and keeps its accounts, friends and characters in its own folder.
+- **The game server needs the game.** It is the engine's own game code, headless, and reads the server owner's own
+  1.14d MPQs as the game does; nothing of them is ever committed or sent to players.
+- **The content lock (E6) applies.** A realm runs one profile; a player's client is checked against it, and told
+  which mods differ.
 - **One PR per step,** each with "What was checked".
 
 ## The pieces, in build order
@@ -42,13 +59,14 @@ hosted by a player, like TCP/IP games, so the engine's own game code is the game
 | # | Piece | What it does | Check |
 |---|---|---|---|
 | C1 | The plan | This page | The owner's read |
-| C2 | The lobby server, protocol core | `engine/crossroads/`: a portable C++ server answering the client's connection (protocol byte, version and key checks answered as accepted, as an open server needs no CD key), accounts (create, log in with SRP as the client does, change password), channels and chat, whispers, emotes, the channel list | A scripted client (`tests/crossroads/`) makes an account, logs in, enters a channel and chats with a second; runs on Linux with no game files |
-| C3 | Games | Game creation (name, password, difficulty, the creator's address), the game list, joining (the server tells the joiner the host's address), a game leaving the list when it ends or fills | The scripted client lists, creates and joins; the list follows the games |
-| C4 | Friends and the rest of the lobby | The friends list and its status (in chat, in a game), the profile, the news screen and ad requests answered with the server's own text or none | The scripted client adds a friend and sees him move from chat to a game |
-| C5 | The client: Crossroads | Battle.net's buttons, titles and messages renamed Crossroads; the gateway list replaced by the player's server list (`Crossroads.txt` next to the exe: name and address), with Add, Edit and Delete, and each server's name, status, ping and player count from a small status query the server answers | In the game under Wine: a server added by address stays in the list with its status and ping, is edited and deleted; Battle.net's name appears nowhere |
-| C6 | Playing on a server | An open character joins a server: login or a new account, the lobby, chat with a second player, create a game, the second joins it and they play; the content lock in the game list (C2's games carry the lock; a game with other mods is greyed out with the mods named) | Two games under Wine (`tools/x64_pair.py`) and a server on Linux: both in one game in the Rogue Encampment, chat in the lobby before; a different mod set greyed out with its mods named; all 14 replay cases identical |
-| C7 | Hosting from the game | "Host a server" in the Crossroads menu starts the server in the game's process and adds it to the list as this machine | Under Wine: hosting, a second game joins that server and plays |
-| C8 | Across systems | The roadmap's check: a server on Linux, players on Windows and Linux, a scripted session with no desync | Waits on M7's Linux build of the game |
+| C2-C4 | The lobby (built) | Accounts, chat, friends, the game list, file transfers | `tests/crossroads/lobby_test.py` (43 checks) |
+| C5 | The client: Crossroads (in review, #251) | The server list in place of Battle.net's gateways, the rename, no version check or CD key sent | `tests/crossroads/client_test.sh`; in the game, the server's logon, terms and account screens (done) |
+| C6 | The realm list | `SID_QUERYREALMS2` names the realm, `SID_LOGONREALMEX` gives its address and the logon's cookie | In the game: past the logon to an empty character list |
+| C7 | The realm: characters | MCP startup, the character list, create, delete, expansion upgrade, logon; characters kept as `.d2s` per account | In the game: make a character on the server, see it listed again after a restart |
+| C8 | The game server | A headless engine program running the realm's games with the server callbacks: characters loaded from and saved to the realm's store, join tokens from the realm | Under Wine, a game created and a character saved |
+| C9 | Games through the realm | Create, list and join games; the realm sends the joiner to the game server with a token | Two clients under Wine in one game on a server, each party screen listing the other; both characters saved on the server |
+| C10 | Mods on a realm | The server's profile runs the games; a client whose gameplay mods differ is told which, before joining | Two clients, one with other mods: refused, the mods named |
+| C11 | Across systems | The server on Linux, players on Windows and Linux | Waits on M7's Linux build |
 
 ## Built so far
 
@@ -73,6 +91,10 @@ hosted by a player, like TCP/IP games, so the engine's own game code is the game
     or answers a request for one by name and password with its address (how 1.14d's client finds the host it
     joins), "no such game" or "wrong password"; `SID_NOTIFYJOIN` records who is in which game; a game leaves the
     list when its creator stops it or goes.
+  - **File transfers (BNFTP, protocol byte 2):** 1.14d's client fetches the terms of use before an account is
+    made (`tos-unicode_USA.txt`, UTF-16). The server serves files by plain name from `FOLDER/files/`, never a
+    path, and its own terms when there's no file ("a Crossroads server run by a player, not by Blizzard
+    Entertainment"), in UTF-16 when the name says unicode.
   - **The status query** for C5's server list: a connection that sends `CROSSROADS?` and a newline gets one line,
     `CROSSROADS 1<TAB>name<TAB>users<TAB>games<TAB>message of the day`, and is closed.
   - **The content lock (E6) in the game list,** with two messages of Crossroads' own that 1.14d's client never
@@ -81,8 +103,21 @@ hosted by a player, like TCP/IP games, so the engine's own game code is the game
     it's listed, its lock's token and text out) lets the engine's client name the mods that differ before
     joining (C6).
   - Not yet: profiles (`SID_READUSERDATA` answers every key empty), ads, the news beyond the message of the day.
+- **C6, the realm list** (`engine/crossroads/Server.cpp`; `--realm NAME`, `--realm-port PORT`, the lobby's
+  port + 1 by default):
+  - `SID_QUERYREALMS2` lists the server's one realm; `SID_LOGONREALMEX` checks the client's proof (the hash of its
+    token, the server's and the hash of "password", which 1.14d's client always sends as the realm password) and
+    answers with a one-use cookie, the realm's address and its port in network order (the client turns it round
+    with `ntohs`, `BNSEND_SetRealmLogonReply`), and the unique name (the account's: 1.14d asks for the realm
+    before it enters chat).
+  - The realm's port speaks MCP (the protocol byte 1, a 3-byte header: a 16-bit length and the id).
+    `MCP_STARTUP` takes the cookie once (two minutes at most) and answers 0, or "no Battle.net connection"
+    (0x0C); `MCP_CHARLIST` and `MCP_CHARLIST2` answer with no characters (C7 keeps them); `MCP_MOTD` gives the
+    message of the day.
+  - **Checked in the game:** 1.14d's client, after logging on, lists the realm, logs on to it, connects to the
+    realm's port and reaches character select with "Current Realm: Crossroads" and an empty list.
 - **Check:** `python3 tests/crossroads/lobby_test.py PATH_TO_crossroads` runs two scripted clients that send
-  what 1.14d's client sends, with a broken SHA-1 written apart from the server's (39 checks: accounts and their
+  what 1.14d's client sends, with a broken SHA-1 written apart from the server's (49 checks: the realm list and logon, MCP startup, file transfers, accounts and their
   rules, logons, channels, talk, whispers, emotes, friends, games by list and by name, a game's mod lock, a host leaving, accounts
   and friends kept across a restart). It passes with the Linux build and with the Windows build under Wine.
 
@@ -110,11 +145,11 @@ hosted by a player, like TCP/IP games, so the engine's own game code is the game
 
 - Not Blizzard's: no CD key or product checks against Blizzard, no ladder or realm, no warden, no Blizzard
   addresses. A player can't reach Blizzard's Battle.net from the engine (TCP/IP games still work as 1.14d).
-- Not a game server: it never runs the game. The game's creator hosts it, so a player hosting a game needs the
-  game's port (4000, 1.14d's) reachable by the others, as for TCP/IP. A server that relays games is a later
-  question, not part of M6.
 
 ## Open, for the owner
+
+- **Importing characters.** Whether a server may take a player's own `.d2s` (a TCP/IP or single-player
+  character) onto its realm, and under which rules.
 
 - **Accounts.** The plan keeps 1.14d's login screens: each server has its own accounts (a name and password, kept
   by the server, checked with SRP). The other choice is no accounts at all (a name per session), which would mean

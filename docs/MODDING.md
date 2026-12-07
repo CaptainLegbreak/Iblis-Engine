@@ -478,13 +478,23 @@ skills.txt name. It answers 0 to let Diablo II use the item as before, 1 when
 it used it up (the item is removed, as a used potion is), or 2 to refuse (the item stays and the user hears his
 "I can't" sound). While it runs, `ItemUserSkillLevel` gives the user's base level in a skill and `ItemUserSetSkill`
 sets it (0 takes it away; the user's client is told, engine/patches/0063), so a book can teach a spell, and `ItemUserStat` gives one of his base stats
-(itemstatcost.txt row: 1 is energy) for a requirement. The Darkening's spell books are the example: a magic book
+(itemstatcost.txt row: 1 is energy) for a requirement, `ItemUserLife` gives his life, most life, mana and most mana
+in whole points and `ItemUserHeal` adds life and mana up to the most (engine/patches/0095-item-user-heal.patch), so a
+potion can heal its own way. The Darkening's spell books are the example: a magic book
 "of Firebolt" raises the reader's Firebolt by one, and only the Diablo classes with Diablo's Magic for it can read it.
 
 A place's `"populate": "<a level.populate behaviour>"` plans its monsters: once per game, level and difficulty, the
 behaviour lists monstats Ids and the squares they stand on (from the level's corner, as a Diablo I grid's), up to
 1,024. Each room of the place is filled with the planned monsters standing in it when Diablo II would populate it,
-in place of Diablo II's own choice; `-modlog` logs the plan and each room filled.
+in place of Diablo II's own choice; `-modlog` logs the plan and each room filled. An entry named
+`"object:<objects.txt Name>"` is an object instead (engine/patches/0099-populate-objects.patch): it stands on its square
+as a preset object does (the last row of that Name, case-blind, so a mod's own rows win over Diablo II's); a Diablo I
+level's barrels, chests and shrines come this way.
+
+A place's `"resistPenalty": false` (engine/patches/0096-place-resist-penalty.patch) takes away Nightmare's and Hell's
+resistance penalty there (difficultylevels.txt's ResistPenalty, -40 and -100 in the expansion): a player's
+resistances count as they are against damage in that place, and the character sheet and the stat displays show them
+so. Diablo took nothing off on its harder difficulties, so the Darkening's Diablo levels say false.
 
 A place's `"drop": "<a monster.drop behaviour>"` decides what its monsters drop (engine/patches/0089-monster-drop.patch):
 as a monster killed there dies, after its treasure class is chosen, the behaviour is given the monster (its monstats
@@ -672,6 +682,9 @@ For trying a mod's skills without playing to them; each is off unless given on t
 - `-testobject O,...` makes, once, an object of objects.txt row O for each, in a row east of each player, 6 subtiles
   apart (in that level, with `-testlevel`): `-testobject 583,584,585,586` gives the Resurrected mod's Colossal altar and
   statues (engine/patches/0094).
+- `-testportal L` opens, once, the cube's red portal to level L beside each player when he is in L's act, as
+  cubemain's `Red Portal,lvl=L` output does: `-testlevel 109 -testportal 137` leads to the Resurrected mod's Colossal
+  Summit (engine/patches/0097).
 - `-testoperate S` has each player operate the first of those objects, once, S seconds after it is made, as a click on
   it does: `-testobject 583,584,585,586 -testoperate 4` wakes the Colossal Ancients (engine/patches/0083).
 

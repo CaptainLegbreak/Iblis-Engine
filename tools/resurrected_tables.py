@@ -46,8 +46,15 @@ TABLES = {
     'itemstatcost': 'Stat', 'states': 'state', 'skillcalc': 'code', 'misscalc': 'code', 'overlay': 'overlay',
     'missiles': 'Missile', 'monstats2': 'Id', 'monstats': 'Id', 'pettype': 'pet type', 'skilldesc': 'skilldesc',
     'skills': 'skill', 'itemtypes': 'Code', 'armor': 'code', 'properties': 'code', 'uniqueitems': 'index',
-    'monai': 'AI',
+    'monai': 'AI', 'levels': 'Name', 'lvlprest': 'Name', 'misc': 'code', 'cubemain': 'description',
 }
+
+# D2R's Colossal Summit (levels.txt 137): the Arreat Summit's map (D2R's own copy, Garden/ColossalSummit, is not a
+# 1.14d file; the engine puts the fight's objects in place of the Arreat Ancients', engine/patches/0095), its way in
+# the cube recipe of the five statues (misc.txt ua1-ua5) that opens a red portal to it.
+COLOSSAL_LEVEL = 'Act 5 - Colossal Summit'
+COLOSSAL_MAP = 'Expansion/mountaintop/MtnTop.ds1'
+COLOSSAL_STATUES = ('ua1', 'ua2', 'ua3', 'ua4', 'ua5')
 
 # The D2R AIs the engine runs natively (their monai.txt rows are added; the others stay stand-ins, AI_STAND_INS).
 NATIVE_AIS = ('GenericPet', 'ColossalWhirlwind', 'ColossalThrow', 'ColossalLeap', 'ColBarbWhirl', 'ColBarbThrow',
@@ -65,6 +72,10 @@ WARLOCK_UNIQUES = ("ars al'diablolos", "ars tor'baalos", "ars dul'mephistos", 'm
                    'unique warlock helm')
 NEW_ROWS = {
     'monai': lambda name, row: name in NATIVE_AIS,
+    'levels': lambda name, row: name == COLOSSAL_LEVEL,
+    'lvlprest': lambda name, row: name == COLOSSAL_LEVEL,
+    'misc': lambda name, row: name.lower() in COLOSSAL_STATUES,
+    'cubemain': lambda name, row: 'Colossal Summit' in name,
     'properties': lambda name, row: name.lower() in NEW_PROPERTIES,
     'uniqueitems': lambda name, row: name.lower() in WARLOCK_UNIQUES or (any(c.lower().startswith('pierce-immunity-') for c in row) and not name.lower().startswith(('precrafted', 'crafted'))),
 }
@@ -230,6 +241,8 @@ def main():
                 cols.append((c, -2))
             elif table == 'uniqueitems' and c.lower() == 'enabled':   # D2R's has a disabled column instead
                 cols.append((c, -3))
+            elif table == 'lvlprest' and c.lower() == 'expansion':   # D2R's has none: an expansion map, as the Arreat Summit's
+                cols.append((c, -3))
         # columns 1.14d's table lacks that the engine keeps beside it (engine/platform/Mods.cpp): skills' Param9-Param20 and calc5-calc10, missiles' Radius
         if table == 'skills':
             for n in range(9, 21):
@@ -314,6 +327,27 @@ def main():
                                     if ti < len(r) and r[ti].strip():
                                         private_strings.add(r[ti].strip())
                                         r[ti] = PRIVATE_PREFIX + r[ti].strip()
+                if table == 'levels':
+                    # numbered by the engine after 1.14d's 136 (docs/MODDING.md "Places outside the acts")
+                    r = list(r)
+                    r[column(dh, 'Id')] = ''
+                    if cell(r, column(dh, 'Name')) == COLOSSAL_LEVEL:
+                        # D2R's map has the tile its Position 1 enters by; the Arreat Summit's is entered as that level
+                        # is (Position 0: its first warp's room)
+                        r[column(dh, 'Position')] = '0'
+                if table == 'lvlprest':
+                    # the level by its Name, Def numbered by the engine, and the Arreat Summit's map
+                    r = list(r)
+                    r[column(dh, 'LevelId')] = COLOSSAL_LEVEL
+                    r[column(dh, 'Def')] = ''
+                    r[column(dh, 'File1')] = COLOSSAL_MAP
+                if table == 'cubemain':
+                    # the red portal's lvl= is the level's number in the mod: 137 while it is the only level added
+                    r = list(r)
+                    oi = column(dh, 'output')
+                    lh, ladded = plans['levels'][1], plans['levels'][4]
+                    level = 137 + [x[column(lh, 'Name')] for x in ladded].index(COLOSSAL_LEVEL)
+                    r[oi] = re.sub(r'lvl=\d+', 'lvl=%d' % level, r[oi])
                 if table == 'armor' and cell(r, column(dh, 'component')) == '10':
                     # D2R gives the grimoires a component of their own; 1.14d draws an off-hand item as the shield
                     # component, which is also where the classic Warlock's art has them

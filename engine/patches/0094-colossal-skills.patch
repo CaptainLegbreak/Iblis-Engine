@@ -1,0 +1,375 @@
+diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
+--- a/Source/D2Client/UNIT/Missile.cpp	2026-12-07 12:08:18.246037126 -0800
++++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-07 11:21:28.431199347 -0800
+@@ -5384,6 +5384,103 @@
+ void __fastcall SKILLS_RegisterCltDoFunction(int nDoFunc, int (__fastcall* pfnDo)(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel));
+ static const int gbIblisCltDo099 = (SKILLS_RegisterCltDoFunction(99, &MISSILE_CltDo099_MissileRing), 1);
+ 
++// Iblis Engine: D2R's client skill do function 97 (Colossal Volcano; D2R 0x1402B2120): its server do (123, Volcano)
++// makes the missiles; the client's side only checks the skill has a missile and a target point.
++int __fastcall MISSILE_CltDo097_TargetPointCheck(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    (void)nSkillLevel;
++    if (!SKILLS_GetSkillsTxtRecord(nSkillId))
++    {
++        return 0;
++    }
++
++    const int nMissile = SKILLDESC_GetCltMissileId(pUnit, nSkillId);
++    if (nMissile <= 0 || nMissile >= sgptDataTables->nMissilesTxtRecordCount)
++    {
++        return 0;
++    }
++
++    int nX = 0;
++    int nY = 0;
++    return ITEM_GetTargetPosition(pUnit, &nX, &nY) && nX && nY;
++}
++
++// Iblis Engine: D2R's client skill do function 108 (Charged Bolt Disk; D2R 0x1402B7420), the client's side of server
++// do 171: calc1 of the skill's missile around the caster in the classic missile pattern (D2Game's
++// SKILLS_CreateMissilePattern), each wandering as a charged bolt does.
++int __fastcall MISSILE_CltDo108_ChargedBoltDisk(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    static const int kSignX[4] = { -1, 1, 1, -1 };
++    static const int kSignY[4] = { -1, -1, 1, 1 };
++    static const int kOffsets1[7] = { 18, 20, 17, 20, 15, 19, 18 };
++    static const int kOffsets2[7] = { 8, 2, 11, 4, 13, 6, 9 };
++    static const int kX[7] = { 20, -20, 0, 0, 14, -14, -14 };
++    static const int kY[7] = { 0, 0, 20, -20, 14, 14, -14 };
++
++    if (pUnit)
++    {
++        pUnit->dwFlags |= 0x40;
++    }
++
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord)
++    {
++        return 0;
++    }
++
++    const int nMissile = SKILLDESC_GetCltMissileId(pUnit, nSkillId);
++    if (nMissile < 0 || nMissile >= sgptDataTables->nMissilesTxtRecordCount)
++    {
++        return 0;
++    }
++
++    int nCount = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
++    if (nCount < 1)
++    {
++        return 0;
++    }
++    if (nCount > 40)
++    {
++        nCount = 40;
++    }
++
++    D2MissileStrc tParams;
++    memset(&tParams, 0, sizeof(tParams));
++    tParams.dwFlags = 3;
++    tParams.pOwner = pUnit;
++    tParams.nMissile = nMissile;
++    tParams.nX = UNITS_GetUnitXPosition(pUnit);
++    tParams.nY = UNITS_GetUnitYPosition(pUnit);
++    tParams.nSkill = nSkillId;
++    tParams.nSkillLevel = nSkillLevel;
++    tParams.pInitFunc = SKILLDESC_InitCappedChargedPath;
++
++    tParams.nTargetX = 14;
++    tParams.nTargetY = -14;
++    MISSILE_CreateClientMissile(&tParams);
++    int nLeft = nCount - 1;
++    for (int j = 0; j < 7 && nLeft; ++j)
++    {
++        for (int i = 0; i < 4 && nLeft > 0; ++i)
++        {
++            tParams.nTargetX = kOffsets1[j] * kSignX[i];
++            tParams.nTargetY = kOffsets2[j] * kSignY[i];
++            MISSILE_CreateClientMissile(&tParams);
++            tParams.nTargetX = kOffsets2[j] * kSignX[i];
++            tParams.nTargetY = kOffsets1[j] * kSignY[i];
++            MISSILE_CreateClientMissile(&tParams);
++            nLeft -= 2;
++        }
++        tParams.nTargetX = kX[j];
++        tParams.nTargetY = kY[j];
++        MISSILE_CreateClientMissile(&tParams);
++        nLeft -= 1;
++    }
++    return 1;
++}
++
++static const int gbIblisCltDoColossal = (SKILLS_RegisterCltDoFunction(97, &MISSILE_CltDo097_TargetPointCheck), SKILLS_RegisterCltDoFunction(108, &MISSILE_CltDo108_ChargedBoltDisk), 1);
++
+ // 0x004D14A0
+ int __fastcall MISSILE_CltHitFollowUp(D2UnitStrc* pMissile, D2UnitStrc* pHitUnit)
+ {
+diff -ruN a/Source/D2Game/Ai/AiThink4.cpp b/Source/D2Game/Ai/AiThink4.cpp
+--- a/Source/D2Game/Ai/AiThink4.cpp	2026-12-07 12:08:18.414738080 -0800
++++ b/Source/D2Game/Ai/AiThink4.cpp	2026-12-07 12:04:41.048709443 -0800
+@@ -10757,6 +10757,10 @@
+     SKILLS_ExecuteServerDoFunction(pGame, pUnit, pTxt->wSrvDoFunc, nSkillId, nLevel);
+ }
+ 
++// casts a skill where the unit stands, as an item proc does (D2R 0x14056B020; SkillBar.cpp)
++extern "C" int IBLIS_CastSkillAtSelf(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel);
++extern "C" int IBLIS_EvaluateSkillCalc(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nCalc);   // calc1..calc10 as 0-9
++
+ // uses the skill of the row's slot as its Sk mode says (a sequence, or a mode), when the monster's art has that mode
+ // (D2R's art has modes the 1.14d-style art a mod gives these monsters may lack: Talic and Korlic have no SC, the
+ // spawner sequence plays S1); otherwise the skill is cast at once, without its animation
+@@ -10950,7 +10954,11 @@
+         for (int i = 0; i < tFound.nCount; ++i)
+         {
+             D2UnitStrc* pSummon = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, tFound.anIds[i]);
+-            if (pSummon && !SUNIT_IsDead(pSummon))
++            if (!pSummon || SUNIT_IsDead(pSummon))
++                continue;
++            if (STATES_CheckState(pSummon, STATE_UNINTERRUPTABLE))
++                STATES_ToggleState(pSummon, STATE_DEATH_DELAY, 1);   // dies when its sequence ends, as a lethal hit does then
++            else
+                 SUNITDMG_KillMonster(pGame, pSummon, 0, 1);
+         }
+         pState->nSummons = 0;
+@@ -10978,7 +10986,7 @@
+         const int nFinal = IBLISCOL_Skill(pMonStatsTxt, 6);
+         D2SkillStrc* pFinal = nFinal > 0 ? SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nFinal) : 0;
+         if (pFinal)
+-            IBLISCOL_CastNow(pGame, pUnit, nFinal, SKILLS_GetSkillLevel(pUnit, pFinal, 1), 0);
++            IBLIS_CastSkillAtSelf(pGame, pUnit, nFinal, SKILLS_GetSkillLevel(pUnit, pFinal, 1));
+     }
+ }
+ 
+@@ -11161,7 +11169,7 @@
+     const int bInMelee = UNITS_IsInMeleeRange(pUnit, pTarget, 0);
+     const int nDistance = DRLG_UnitEdgeDistance(pUnit, pTarget);
+     IBLISCOL_KeepAura(pUnit, pMonStatsTxt);
+-    if (IBLISCOL_CastIfStateOff(pGame, pUnit, pMonStatsTxt, 3, pTarget))
++    if (IBLISCOL_CastIfStateOff(pGame, pUnit, pMonStatsTxt, 3, 0))
+         return;
+     if (IBLISCOL_NestTactic(pGame, pState, pUnit, pMonStatsTxt, pAiTickParam->pAiControl))
+         return;
+@@ -11172,13 +11180,12 @@
+         {
+             IBLISCOL_EscalationSummon(pGame, pState, pUnit, pMonStatsTxt);
+             // escalation 2: the whirlwind's calc5 chance of its calc7 skill at calc4's level ("Escalation 2 Skill")
+-            D2SkillsTxt* pTxt = &sgptDataTables->pSkillsTxt[nWhirl];
+             D2SkillStrc* pWhirl = SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nWhirl);
+             const int nWhirlLevel = pWhirl ? SKILLS_GetSkillLevel(pUnit, pWhirl, 1) : 1;
+-            const int nChance = SKILLS_EvaluateSkillFormula(pUnit, pTxt->dwCalc[4], nWhirl, nWhirlLevel);
++            const int nChance = IBLIS_EvaluateSkillCalc(pUnit, nWhirl, nWhirlLevel, 4);
+             if (IBLISCOL_Roll(pUnit, 100) < nChance)
+-                IBLISCOL_CastNow(pGame, pUnit, SKILLS_EvaluateSkillFormula(pUnit, pTxt->dwCalc[6], nWhirl, nWhirlLevel),
+-                                 SKILLS_EvaluateSkillFormula(pUnit, pTxt->dwCalc[3], nWhirl, nWhirlLevel), pTarget);
++                IBLIS_CastSkillAtSelf(pGame, pUnit, IBLIS_EvaluateSkillCalc(pUnit, nWhirl, nWhirlLevel, 6),
++                                 IBLIS_EvaluateSkillCalc(pUnit, nWhirl, nWhirlLevel, 3));
+         }
+         IBLISCOL_ModePast(pGame, pUnit, pTarget, pMonStatsTxt, 0, IBLISCOL_Aip(pMonStatsTxt, 0xA6));
+         return;
+@@ -11205,9 +11212,9 @@
+     if (IBLISCOL_Prologue(pGame, pState, pUnit, pAiTickParam, &pTarget))
+         return;
+     IBLISCOL_KeepAura(pUnit, pMonStatsTxt);
+-    if (IBLISCOL_CastIfStateOff(pGame, pUnit, pMonStatsTxt, 2, pTarget))   // Lightning Enchant
++    if (IBLISCOL_CastIfStateOff(pGame, pUnit, pMonStatsTxt, 2, 0))   // Lightning Enchant
+         return;
+-    if (STATLIST_UnitGetStatValue(pUnit, IBLISCOL_STAT_ESCALATION, 0) >= 2 && IBLISCOL_CastIfStateOff(pGame, pUnit, pMonStatsTxt, 3, pTarget))   // the storm
++    if (STATLIST_UnitGetStatValue(pUnit, IBLISCOL_STAT_ESCALATION, 0) >= 2 && IBLISCOL_CastIfStateOff(pGame, pUnit, pMonStatsTxt, 3, 0))   // the storm
+         return;
+     if (IBLISCOL_Heal(pGame, pState, pUnit, pMonStatsTxt))
+         return;
+@@ -11258,7 +11265,7 @@
+     if (IBLISCOL_Prologue(pGame, pState, pUnit, pAiTickParam, &pTarget))
+         return;
+     IBLISCOL_KeepAura(pUnit, pMonStatsTxt);
+-    if (IBLISCOL_CastIfStateOff(pGame, pUnit, pMonStatsTxt, 2, pTarget))   // Cold Enchant
++    if (IBLISCOL_CastIfStateOff(pGame, pUnit, pMonStatsTxt, 2, 0))   // Cold Enchant
+         return;
+     // the phase skill (Skill4, Blizzard) from the second phase on, on a random timer of aip4(H)..aip5(H) frames (AI memory 1)
+     const int nPhaseSkill = IBLISCOL_Skill(pMonStatsTxt, 3);
+diff -ruN a/Source/D2Game/SKILLS/SkillBar.cpp b/Source/D2Game/SKILLS/SkillBar.cpp
+--- a/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-07 12:08:17.566732710 -0800
++++ b/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-07 12:04:48.202687863 -0800
+@@ -2175,3 +2175,181 @@
+     { 540373096, 540373101, 543979122 },
+     { 540373096, 540373101, 543979122 }
+ }; // 0x00741B58
++
++#include "D2StatIds.h"
++
++// ---------------------------------------------------------------------------------------------------------------
++// Iblis Engine: the skill do functions D2R added for the Colossal Ancients (docs/WARLOCK_PORT.md "The Colossal
++// Ancients"), server do 168 to 171.
++// ---------------------------------------------------------------------------------------------------------------
++
++// casts a skill where the unit stands, as an item's proc does (D2R 0x14056B020): the skill's start and do functions,
++// then the clients told (the Ancients' escalation skills)
++extern "C" int IBLIS_CastSkillAtSelf(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    if (!pGame || !pUnit || nSkillId <= 0 || nSkillId >= sgptDataTables->nSkillsTxtRecordCount)
++    {
++        return 0;
++    }
++
++    const int nX = CLIENTS_GetUnitX(pUnit);
++    const int nY = CLIENTS_GetUnitY(pUnit);
++    int nUnitType = 6;
++    int nUnitGUID = -1;
++    int nNewX = 0;
++    int nNewY = 0;
++    if (!SKILLITEM_HandleItemEffectSkill(pGame, pUnit, nSkillId, nSkillLevel, 0, nX, nY, &nUnitType, &nUnitGUID, &nNewX, &nNewY, 0))
++    {
++        return 0;
++    }
++
++    if (!nNewX)
++    {
++        nNewX = nX;
++        nNewY = nY;
++    }
++    SUNITMSG_QueueItemSkillOnPosition(pUnit, nSkillId, (unsigned char)nSkillLevel, (short)nNewX, (short)nNewY, 0);
++    return 1;
++}
++
++// a skill's calc1..calc10 (nCalc 0-9): calc5-calc10 are D2R's columns, kept beside the table (engine/patches/0045)
++extern "C" int IBLIS_SkillExtraCalc(int nSkillId, int nCalc);
++static int IBLIS_SkillCalc(D2UnitStrc* pUnit, D2SkillsTxt* pSkillsTxtRecord, int nCalc, int nSkillId, int nSkillLevel)
++{
++    if (nCalc < 4)
++    {
++        return SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[nCalc], nSkillId, nSkillLevel);
++    }
++
++    const int nOffset = IBLIS_SkillExtraCalc(nSkillId, nCalc + 1);
++    return nOffset >= 0 ? SKILLS_EvaluateSkillFormula(pUnit, nOffset, nSkillId, nSkillLevel) : 0;
++}
++
++extern "C" int IBLIS_EvaluateSkillCalc(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nCalc)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    return pSkillsTxtRecord ? IBLIS_SkillCalc(pUnit, pSkillsTxtRecord, nCalc, nSkillId, nSkillLevel) : 0;
++}
++
++// 168, Talic's Whirlwind (D2R 0x140567740): calc3's chance (from the first phase, 100) of calc6's skill (Fire
++// Twisters) at calc2's level, then the Whirlwind's own do function
++int __fastcall SKILLS_SrvDo168_ColossalWhirlwind(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (pSkillsTxtRecord && pUnit && SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nSkillId))
++    {
++        const int nChance = IBLIS_SkillCalc(pUnit, pSkillsTxtRecord, 2, nSkillId, nSkillLevel);
++        if ((int)(SEED_RollRandomNumber(&pUnit->pSeed) % 100) < nChance)
++        {
++            const int nCastId = IBLIS_SkillCalc(pUnit, pSkillsTxtRecord, 5, nSkillId, nSkillLevel);
++            const int nCastLevel = IBLIS_SkillCalc(pUnit, pSkillsTxtRecord, 1, nSkillId, nSkillLevel);
++            IBLIS_CastSkillAtSelf(pGame, pUnit, nCastId, nCastLevel);
++        }
++    }
++
++    return SKILLS_SrvDo076_Whirlwind(pGame, pUnit, nSkillId, nSkillLevel);
++}
++
++// 169, UberAncientsHeal (D2R 0x14057D030): life up to calc1 percent of the maximum (75 when one brother has fallen,
++// else 100), never lowered
++int __fastcall SKILLS_SrvDo169_UberAncientsHeal(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord || !pUnit)
++    {
++        return 0;
++    }
++
++    pUnit->dwFlags |= UNITFLAG_SKSRVDOFUNC;
++    if (!SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nSkillId))
++    {
++        return 0;
++    }
++
++    const int nPercent = IBLIS_SkillCalc(pUnit, pSkillsTxtRecord, 0, nSkillId, nSkillLevel);
++    const int nMaxLife = STATLIST_GetMaxLifeFromUnit(pUnit);
++    const int nLife = STATLIST_UnitGetStatValue(pUnit, STAT_HITPOINTS, 0);
++    int nHeal = DATATBLS_ApplyRatio(nMaxLife, nPercent, 100);
++    if (nHeal < 1)
++    {
++        nHeal = 1;
++    }
++    if (nHeal < nLife)
++    {
++        nHeal = nLife;
++    }
++    if (nHeal > nMaxLife)
++    {
++        nHeal = nMaxLife;
++    }
++    STATLIST_SetUnitStat(pUnit, STAT_HITPOINTS, nHeal, 0);
++    return 1;
++}
++
++// 170, Korlic's Leap Attack (D2R 0x140567650): the Leap Attack's do function, then calc5's skill (from the first
++// phase, Cold Fissure) at calc6's level where he lands
++int __fastcall SKILLS_SrvDo170_ColossalLeap(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    const int nResult = SKILLS_SrvDo078_LeapAttack(pGame, pUnit, nSkillId, nSkillLevel);
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (pSkillsTxtRecord && pUnit && SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nSkillId))
++    {
++        const int nCastId = IBLIS_SkillCalc(pUnit, pSkillsTxtRecord, 4, nSkillId, nSkillLevel);
++        const int nCastLevel = IBLIS_SkillCalc(pUnit, pSkillsTxtRecord, 5, nSkillId, nSkillLevel);
++        if (nCastId > 0 && nCastId < sgptDataTables->nSkillsTxtRecordCount)
++        {
++            IBLIS_CastSkillAtSelf(pGame, pUnit, nCastId, nCastLevel);
++        }
++    }
++    return nResult;
++}
++
++// 171, Charged Bolt Disk (D2R 0x140579280): calc1 of the skill's missile (32) around the caster in the classic missile
++// pattern, each wandering as a charged bolt does
++int __fastcall SKILLS_SrvDo171_ChargedBoltDisk(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    if (!pUnit)
++    {
++        return 0;
++    }
++
++    pUnit->dwFlags |= UNITFLAG_SKSRVDOFUNC;
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord)
++    {
++        return 0;
++    }
++
++    const int nMissileId = SKILLS_GetProgressiveSkillMissileId(pUnit, nSkillId);
++    if (nMissileId < 0 || nMissileId >= sgptDataTables->nMissilesTxtRecordCount)
++    {
++        return 0;
++    }
++
++    int nCount = IBLIS_SkillCalc(pUnit, pSkillsTxtRecord, 0, nSkillId, nSkillLevel);
++    if (nCount < 1)
++    {
++        return 0;
++    }
++    if (nCount > 40)
++    {
++        nCount = 40;   // the pattern's limit (D2R asserts it)
++    }
++
++    D2MissileStrc missileParams = {};
++    missileParams.dwFlags = 3;
++    missileParams.pOwner = pUnit;
++    missileParams.nMissile = nMissileId;
++    missileParams.nX = CLIENTS_GetUnitX(pUnit);
++    missileParams.nY = CLIENTS_GetUnitY(pUnit);
++    missileParams.nSkill = nSkillId;
++    missileParams.nSkillLevel = nSkillLevel;
++    missileParams.pInitFunc = SKILLS_MissileInit_ChargedBolt;
++    missileParams.nInitArg = 0;   // D2R's init 6: the charged bolt's path, seeded from its first point alone
++    SKILLS_CreateMissilePattern(pGame, nCount, &missileParams);
++    return 1;
++}
++
++void __fastcall SKILLS_RegisterSrvDoFunction(int nDoFunc, int (__fastcall* pfnDo)(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel));
++static const int gbIblisSrvDoColossal = (SKILLS_RegisterSrvDoFunction(168, &SKILLS_SrvDo168_ColossalWhirlwind), SKILLS_RegisterSrvDoFunction(169, &SKILLS_SrvDo169_UberAncientsHeal),
++                                        SKILLS_RegisterSrvDoFunction(170, &SKILLS_SrvDo170_ColossalLeap), SKILLS_RegisterSrvDoFunction(171, &SKILLS_SrvDo171_ChargedBoltDisk), 1);

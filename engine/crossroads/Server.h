@@ -32,13 +32,17 @@ struct Options
     std::string sMotd;
     bool bLog = false;
     bool bLocalOnly = false;    // listen on 127.0.0.1 only (tests)
+    std::string sRealm = "Crossroads";              // the realm's name, as the realm list shows it
+    std::string sRealmDescription = "Characters kept on this server";
+    int nRealmPort = 0;         // the realm's own port; 0 is the lobby's port + 1
 };
 
 struct Client
 {
     int nId = 0;
     SocketHandle hSocket = kNoSocket;
-    enum Mode { New, Game } eMode = New;
+    enum Mode { New, Game, Files, Realm } eMode = New;
+    bool bRealmSocket = false;          // accepted on the realm's port
     std::string sIn, sOut;
     bool bClosing = false;      // close once its output is sent
     bool bDead = false;         // close now
@@ -54,6 +58,15 @@ struct Client
     std::uint32_t nLockToken = 0;   // its mod lock (E6), given with kSetLock; 0 before
     std::string sLock;
     bool bInChat = false;
+    std::uint32_t nLocalAddress4 = 0;   // the server's own address on this connection, network order
+};
+
+// A realm logon handed out by the lobby (SID_LOGONREALMEX), taken up by MCP_STARTUP on the realm's port.
+struct RealmTicket
+{
+    std::uint32_t nCookie = 0;
+    std::string sAccount, sUnique;
+    std::uint32_t nIssued = 0;
 };
 
 struct Game
@@ -75,6 +88,7 @@ public:
     bool Listen();
     void Poll(int nTimeoutMs);
     int Port() const { return m_tOptions.nPort; }
+    int RealmPort() const { return m_tOptions.nRealmPort; }
     std::string StatusLine() const;
 
 private:
@@ -83,6 +97,10 @@ private:
     void Receive(Client& tClient);
     void Send(Client& tClient, std::uint8_t nId, const Writer& tBody);
     void Handle(Client& tClient, std::uint8_t nMessage, const std::string& sBody);
+    void FileRequest(Client& tClient);
+    void ReceiveRealm(Client& tClient);
+    void HandleRealm(Client& tClient, std::uint8_t nMessage, const std::string& sBody);
+    void SendRealm(Client& tClient, std::uint8_t nId, const Writer& tBody);
     std::string UniqueName(const std::string& sAccount, int nId) const;
     std::vector<std::string> Channels() const;
     void Event(Client& tTo, std::uint32_t nEvent, std::uint32_t nFlags, int nPing, const std::string& sUser, const std::string& sText);
@@ -103,6 +121,8 @@ private:
     Options m_tOptions;
     Accounts m_tAccounts;
     SocketHandle m_hListen = kNoSocket;
+    SocketHandle m_hRealmListen = kNoSocket;
+    std::vector<RealmTicket> m_aTickets;
     std::map<int, Client> m_aClients;
     std::vector<Game> m_aGames;
     int m_nNextId = 0;

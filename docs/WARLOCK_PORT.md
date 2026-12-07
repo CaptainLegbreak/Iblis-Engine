@@ -575,9 +575,36 @@ build 93847 image (the notes in iblis-resurrected's queue cover each function), 
   altar back to rest.
 - The aip columns are read at Hell's column, as D2R reads its row's +0x94 on directly.
 - **Art.** A skill whose mode (or sequence's modes) the monster's monstats2 lacks is cast at once, without the
-  animation: the mod's art for Talic and Korlic has no SC, and D2R's spawner sequence plays S1. The skill functions
-  D2R added for the fight (server do 168-171, the Ancients' whirlwind, heal, leap and Charged Bolt Disk) are not
-  ported yet: those skills do nothing until they are.
+  animation: the mod's art for Talic and Korlic has no SC, and D2R's spawner sequence plays S1. Self-buffs (the
+  enchants, Madawc's storm) are cast on the Ancient himself.
+- **The Colossal Summit** (engine/patches/0097; levels.txt 137, a copy of the Arreat Summit): the mod's level row
+  (numbered by the engine after 136) and its lvlprest row, which points at the Arreat Summit's own map
+  (`Expansion/mountaintop/MtnTop.ds1`; D2R's copy, `Garden/ColossalSummit`, is not a 1.14d file) and is entered as
+  that level is (Position 0; D2R's row says 1, for a tile its own map has). In a level whose LevelName is
+  `ColossalSummit`:
+  - the Arreat altar and statues (objects 546, 474-476) become the mod's rows of the same names past 582 (D2R's
+    ColossalAltar, colossal_statue_1 to 3), and the Worldstone Keep door (547) is left out;
+  - its warp tiles lead nowhere (the row has no warps): they are plain tiles, as 1.14d leaves Pandemonium Run 1's.
+  The way in is D2R's cube recipe: the five statues (misc.txt `ua1`-`ua5`, Hell only) give `"Red Portal,lvl=137"`,
+  which the engine now reads (`Red Portal` output type 4, `lvl=` an output's level): a red portal beside the player
+  to that level, with its partner there, when he stands in its act (Act 5), as the Cow Portal's opens. D2R's
+  PreventTownPortal and its level group have no 1.14d column. The statues drop from Terrorized act bosses in D2R,
+  which needs the Terror Zones (not ported yet); `-testportal 137` opens the portal for testing.
+- - **The fight's skills** (engine/patches/0094, SkillBar.cpp and the client's Missile.cpp):
+  - server do 168, Talic's Whirlwind (0x140567740): calc3's chance (100 from the first phase) of calc6's skill (Fire
+    Twisters) at calc2's level, cast where he stands as an item proc is (D2R 0x14056B020, `IBLIS_CastSkillAtSelf`),
+    then Whirlwind's do function (76);
+  - server do 169, UberAncientsHeal (0x14057D030): life up to calc1 percent of the maximum (75 after the first
+    brother falls, 100 after the second), never lowered;
+  - server do 170, Korlic's Leap Attack (0x140567650): Leap Attack's do function (78), then calc5's skill (Cold
+    Fissure from the first phase) at calc6's level where he lands;
+  - server do 171, Charged Bolt Disk (0x140579280): calc1 (32) of its missile around Madawc in the classic missile
+    pattern (`SKILLS_CreateMissilePattern`, the same offsets in D2R), each on a charged bolt's path (D2R's missile
+    init 6);
+  - client do 108 is 171's client side; client do 97 (Colossal Volcano, 0x1402B2120) only checks the skill has a
+    missile and a target point (D2R also tests the point's collision); the server's Volcano (123) makes the missiles.
+  - calc5-calc10 are read from the table the engine keeps beside skills.txt (engine/patches/0045), also in the AI's
+    escalation-2 cast (it read past calc4 before this).
 - `tools/resurrected_tables.py` now adds the six monai rows (`NATIVE_AIS`; no stand-in AIs are left) and carries the
   whole monseq.txt with D2R's new sequences appended.
 

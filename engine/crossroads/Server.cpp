@@ -8,6 +8,7 @@
 #include <cstring>
 #include <ctime>
 #include <random>
+#include <fstream>
 #include <sstream>
 
 #ifdef _WIN32
@@ -49,6 +50,8 @@ Server::~Server()
         CloseSocket(tEntry.second.hSocket);
     if (m_hListen != kNoSocket)
         CloseSocket(m_hListen);
+    if (m_hRealmListen != kNoSocket)
+        CloseSocket(m_hRealmListen);
 }
 
 void Server::Log(const std::string& sText)
@@ -57,35 +60,49 @@ void Server::Log(const std::string& sText)
         std::fprintf(stderr, "crossroads: %s\n", sText.c_str());
 }
 
+static SocketHandle ListenOn(int& nPort, bool bLocalOnly)
+{
+    SocketHandle h = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (h == kNoSocket)
+        return kNoSocket;
+    int nOn = 1;
+    setsockopt(h, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&nOn), sizeof(nOn));
+    sockaddr_in tAddress = {};
+    tAddress.sin_family = AF_INET;
+    tAddress.sin_port = htons(static_cast<unsigned short>(nPort));
+    tAddress.sin_addr.s_addr = bLocalOnly ? htonl(INADDR_LOOPBACK) : htonl(INADDR_ANY);
+    if (bind(h, reinterpret_cast<sockaddr*>(&tAddress), sizeof(tAddress)) != 0 || listen(h, 64) != 0)
+    {
+        CloseSocket(h);
+        return kNoSocket;
+    }
+    socklen_t nLength = sizeof(tAddress);
+    getsockname(h, reinterpret_cast<sockaddr*>(&tAddress), &nLength);
+    nPort = ntohs(tAddress.sin_port);
+    SetNonBlocking(h);
+    return h;
+}
+
 bool Server::Listen()
 {
 #ifdef _WIN32
     WSADATA tData;
     WSAStartup(MAKEWORD(2, 2), &tData);
 #endif
-    m_hListen = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    m_hListen = ListenOn(m_tOptions.nPort, m_tOptions.bLocalOnly);
     if (m_hListen == kNoSocket)
         return false;
-    int nOn = 1;
-    setsockopt(m_hListen, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&nOn), sizeof(nOn));
-    sockaddr_in tAddress = {};
-    tAddress.sin_family = AF_INET;
-    tAddress.sin_port = htons(static_cast<unsigned short>(m_tOptions.nPort));
-    tAddress.sin_addr.s_addr = m_tOptions.bLocalOnly ? htonl(INADDR_LOOPBACK) : htonl(INADDR_ANY);
-    if (bind(m_hListen, reinterpret_cast<sockaddr*>(&tAddress), sizeof(tAddress)) != 0 || listen(m_hListen, 64) != 0)
+    // The realm (MCP) listens on its own port, the lobby's + 1 unless set.
+    if (m_tOptions.nRealmPort == 0)
+        m_tOptions.nRealmPort = m_tOptions.nPort + 1;
+    m_hRealmListen = ListenOn(m_tOptions.nRealmPort, m_tOptions.bLocalOnly);
+    if (m_hRealmListen == kNoSocket)
     {
         CloseSocket(m_hListen);
         m_hListen = kNoSocket;
         return false;
     }
-    if (m_tOptions.nPort == 0)
-    {
-        socklen_t nLength = sizeof(tAddress);
-        getsockname(m_hListen, reinterpret_cast<sockaddr*>(&tAddress), &nLength);
-        m_tOptions.nPort = ntohs(tAddress.sin_port);
-    }
-    SetNonBlocking(m_hListen);
-    Log("listening on port " + std::to_string(m_tOptions.nPort));
+    Log("listening on port " + std::to_string(m_tOptions.nPort) + ", the realm on " + std::to_string(m_tOptions.nRealmPort));
     return true;
 }
 
@@ -95,8 +112,9 @@ void Server::Poll(int nTimeoutMs)
     fd_set tRead, tWrite;
     FD_ZERO(&tRead);
     FD_ZERO(&tWrite);
-    SocketHandle nMax = m_hListen;
+    SocketHandle nMax = m_hListen > m_hRealmListen ? m_hListen : m_hRealmListen;
     FD_SET(m_hListen, &tRead);
+    FD_SET(m_hRealmListen, &tRead);
     for (auto& tEntry : m_aClients)
     {
         FD_SET(tEntry.second.hSocket, &tRead);
@@ -111,13 +129,15 @@ void Server::Poll(int nTimeoutMs)
     if (select(static_cast<int>(nMax + 1), &tRead, &tWrite, nullptr, &tTimeout) <= 0)
         return;
 
-    if (FD_ISSET(m_hListen, &tRead))
+    for (const SocketHandle hListen : {m_hListen, m_hRealmListen})
     {
+        if (!FD_ISSET(hListen, &tRead))
+            continue;
         for (;;)
         {
             sockaddr_in tPeer = {};
             socklen_t nLength = sizeof(tPeer);
-            const SocketHandle h = accept(m_hListen, reinterpret_cast<sockaddr*>(&tPeer), &nLength);
+            const SocketHandle h = accept(hListen, reinterpret_cast<sockaddr*>(&tPeer), &nLength);
             if (h == kNoSocket)
                 break;
             SetNonBlocking(h);
@@ -128,6 +148,11 @@ void Server::Poll(int nTimeoutMs)
             tClient.hSocket = h;
             tClient.nAddress = tPeer.sin_addr.s_addr;   // network order, as SID_GETADVLISTEX gives it
             tClient.nServerToken = static_cast<std::uint32_t>(std::mt19937(m_nSeed + m_nNextId)());
+            tClient.bRealmSocket = hListen == m_hRealmListen;
+            sockaddr_in tLocal = {};
+            socklen_t nLocalLength = sizeof(tLocal);
+            getsockname(h, reinterpret_cast<sockaddr*>(&tLocal), &nLocalLength);
+            tClient.nLocalAddress4 = tLocal.sin_addr.s_addr;
             Log("connection " + std::to_string(tClient.nId));
         }
     }
@@ -195,6 +220,24 @@ void Server::Send(Client& tClient, std::uint8_t nId, const Writer& tBody)
 
 void Server::Receive(Client& tClient)
 {
+    if (tClient.eMode == Client::New && tClient.bRealmSocket)
+    {
+        if (tClient.sIn.empty())
+            return;
+        if (tClient.sIn[0] != 1)   // the realm's protocol byte is 1, as the lobby's
+        {
+            tClient.bClosing = true;
+            tClient.bDead = true;
+            return;
+        }
+        tClient.sIn.erase(0, 1);
+        tClient.eMode = Client::Realm;
+    }
+    if (tClient.eMode == Client::Realm)
+    {
+        ReceiveRealm(tClient);
+        return;
+    }
     if (tClient.eMode == Client::New)
     {
         if (tClient.sIn.empty())
@@ -211,16 +254,29 @@ void Server::Receive(Client& tClient)
             tClient.sIn.clear();
             return;
         }
-        // 1.14d's client opens with the protocol byte: 1 for the game protocol. File transfers (2) and the
-        // text chat (3) aren't offered.
-        if (tClient.sIn[0] != 1)
+        // 1.14d's client opens with the protocol byte: 1 for the game protocol, 2 for a file transfer (BNFTP).
+        // The text chat (3) isn't offered.
+        if (tClient.sIn[0] == 2)
+        {
+            tClient.sIn.erase(0, 1);
+            tClient.eMode = Client::Files;
+        }
+        else if (tClient.sIn[0] != 1)
         {
             tClient.bClosing = true;
             tClient.bDead = true;
             return;
         }
-        tClient.sIn.erase(0, 1);
-        tClient.eMode = Client::Game;
+        else
+        {
+            tClient.sIn.erase(0, 1);
+            tClient.eMode = Client::Game;
+        }
+    }
+    if (tClient.eMode == Client::Files)
+    {
+        FileRequest(tClient);
+        return;
     }
     while (tClient.sIn.size() >= 4)
     {
@@ -248,11 +304,183 @@ void Server::Receive(Client& tClient)
     }
 }
 
+// A BNFTP request, version 0x100 as 1.14d's client sends it (Source/D2BNClient, the file downloads): its length,
+// the version, platform, product, banner id and extension, the start position, the local file time and the name.
+// The answer is the header (its length, type 0, the file's size, the banner id and extension, the file time, the
+// name) and the file's bytes; the connection then closes. Files come from the data folder's files/; the terms the
+// client shows before an account is made are the server's own when there's no file for them.
+void Server::FileRequest(Client& tClient)
+{
+    if (tClient.sIn.size() < 2)
+        return;
+    const size_t nLength = static_cast<unsigned char>(tClient.sIn[0]) | (static_cast<unsigned char>(tClient.sIn[1]) << 8);
+    if (nLength < 32 || nLength > 1024)
+    {
+        tClient.bClosing = true;
+        tClient.bDead = true;
+        return;
+    }
+    if (tClient.sIn.size() < nLength)
+        return;
+    const std::string sRequest = tClient.sIn.substr(0, nLength);
+    tClient.sIn.clear();
+    Reader r(sRequest);
+    r.U16();                            // length
+    r.U16();                            // version
+    r.U32();                            // platform
+    r.U32();                            // product
+    const std::uint32_t nBanner = r.U32();
+    const std::uint32_t nExtension = r.U32();
+    const std::uint32_t nStart = r.U32();
+    r.U32(); r.U32();                   // the local file time
+    std::string sName = r.Str();
+    std::string sData;
+    // Only a plain name: no folders, so nothing outside files/ is ever served.
+    const bool bPlain = !sName.empty() && sName.find_first_of("/\\:") == std::string::npos && sName.find("..") == std::string::npos;
+    bool bFound = false;
+    if (bPlain && !m_tOptions.sData.empty())
+    {
+        std::ifstream tIn(m_tOptions.sData + "/files/" + sName, std::ios::binary);
+        if (tIn)
+        {
+            std::stringstream ss;
+            ss << tIn.rdbuf();
+            sData = ss.str();
+            bFound = true;
+        }
+    }
+    // The terms: "termsofuse-*.txt", or "tos-unicode_*.txt", which 1.14d's client asks for, in UTF-16 with its
+    // byte-order mark.
+    const std::string sLower = Lower(sName);
+    if (!bFound && (sLower.find("termsofuse") == 0 || sLower.find("tos") == 0))
+    {
+        const std::string sText = "Welcome to " + m_tOptions.sName + ", a Crossroads server run by a player, not by Blizzard Entertainment.\r\n"
+                                  "Be kind to the other players. The server's owner may remove an account at any time.\r\n";
+        if (sLower.find("unicode") != std::string::npos)
+        {
+            sData = "\xFF\xFE";
+            for (char c : sText)
+            {
+                sData.push_back(c);
+                sData.push_back('\0');
+            }
+        }
+        else
+            sData = sText;
+        bFound = true;
+    }
+    Log("file \"" + sName + "\"" + (bFound ? "" : " (none)"));
+    if (nStart < sData.size())
+        sData = sData.substr(nStart);
+    else
+        sData.clear();
+    Writer w;
+    w.U16(static_cast<std::uint16_t>(2 + 2 + 4 + 4 + 4 + 8 + sName.size() + 1));
+    w.U16(0);
+    w.U32(static_cast<std::uint32_t>(sData.size()));
+    w.U32(nBanner);
+    w.U32(nExtension);
+    w.U32(0); w.U32(0);                 // the file time
+    w.Str(sName);
+    tClient.sOut += w.s + sData;
+    tClient.bClosing = true;
+}
+
+// --- The realm (MCP): a 3-byte header, a 16-bit length that includes it, then the id.
+void Server::SendRealm(Client& tClient, std::uint8_t nId, const Writer& tBody)
+{
+    Writer w;
+    w.U16(static_cast<std::uint16_t>(tBody.s.size() + 3));
+    w.U8(nId);
+    tClient.sOut += w.s + tBody.s;
+}
+
+void Server::ReceiveRealm(Client& tClient)
+{
+    while (tClient.sIn.size() >= 3)
+    {
+        const size_t nLength = static_cast<unsigned char>(tClient.sIn[0]) | (static_cast<unsigned char>(tClient.sIn[1]) << 8);
+        if (nLength < 3)
+        {
+            tClient.bClosing = true;
+            tClient.bDead = true;
+            return;
+        }
+        if (tClient.sIn.size() < nLength)
+            return;
+        const std::uint8_t nMessage = static_cast<unsigned char>(tClient.sIn[2]);
+        const std::string sBody = tClient.sIn.substr(3, nLength - 3);
+        tClient.sIn.erase(0, nLength);
+        HandleRealm(tClient, nMessage, sBody);
+        if (tClient.bDead)
+            return;
+    }
+}
+
+void Server::HandleRealm(Client& tClient, std::uint8_t nMessage, const std::string& sBody)
+{
+    Reader r(sBody);
+    if (nMessage == kMcpNull)
+        return;
+    if (nMessage == kMcpStartup)
+    {
+        // The cookie the lobby gave (SID_LOGONREALMEX), then the words it gave back and the unique name.
+        const std::uint32_t nCookie = r.U32();
+        std::uint32_t nResult = 0x0C;   // "no Battle.net connection detected"
+        for (size_t i = 0; i < m_aTickets.size(); ++i)
+            if (m_aTickets[i].nCookie == nCookie && Now() - m_aTickets[i].nIssued < 120)
+            {
+                tClient.sAccount = m_aTickets[i].sAccount;
+                tClient.sUser = m_aTickets[i].sUnique;
+                tClient.pAccount = m_tAccounts.Find(tClient.sAccount);
+                m_aTickets.erase(m_aTickets.begin() + static_cast<long>(i));
+                nResult = tClient.pAccount ? 0 : 0x0C;
+                break;
+            }
+        Log("realm startup for \"" + tClient.sAccount + "\": " + std::to_string(nResult));
+        Writer w;
+        w.U32(nResult);
+        SendRealm(tClient, kMcpStartup, w);
+        if (nResult)
+            tClient.bClosing = true;
+        return;
+    }
+    if (!tClient.pAccount)
+        return;   // nothing before the startup
+    switch (nMessage)
+    {
+    case kMcpCharList:
+    case kMcpCharList2:
+    {
+        // The account's characters (C7). The request asks for up to so many; the answer gives how many were asked
+        // for, how many there are, how many follow, and each (CHARLIST2: its expiry, its name, its statstring).
+        const std::uint32_t nAsked = r.U32();
+        Writer w;
+        w.U16(static_cast<std::uint16_t>(nAsked));
+        w.U32(0);
+        w.U16(0);
+        SendRealm(tClient, nMessage, w);
+        return;
+    }
+    case kMcpMotd:
+    {
+        Writer w;
+        w.U8(0);
+        w.Str(m_tOptions.sMotd.empty() ? "Welcome to " + m_tOptions.sRealm + "." : m_tOptions.sMotd);
+        SendRealm(tClient, kMcpMotd, w);
+        return;
+    }
+    default:
+        Log("realm message 0x" + std::to_string(nMessage) + " from " + tClient.sAccount + " not answered yet");
+        return;
+    }
+}
+
 std::string Server::StatusLine() const
 {
     int nUsers = 0;
     for (const auto& tEntry : m_aClients)
-        nUsers += !tEntry.second.sUser.empty();
+        nUsers += !tEntry.second.sUser.empty() && tEntry.second.eMode == Client::Game;   // the realm's connections aren't more users
     return "CROSSROADS 1\t" + m_tOptions.sName + "\t" + std::to_string(nUsers) + "\t" + std::to_string(m_aGames.size()) + "\t" + m_tOptions.sMotd + "\n";
 }
 
@@ -361,9 +589,13 @@ void Server::Handle(Client& tClient, std::uint8_t nMessage, const std::string& s
     }
     case kQueryRealms2:
     {
-        Writer w;   // open characters only: no realms
+        // One realm: this server's (docs/CROSSROADS.md, C6). The client lists its name and description.
+        Writer w;
         w.U32(0);
-        w.U32(0);
+        w.U32(1);
+        w.U32(1);
+        w.Str(m_tOptions.sRealm);
+        w.Str(m_tOptions.sRealmDescription);
         Send(tClient, kQueryRealms2, w);
         return;
     }
@@ -443,6 +675,51 @@ void Server::Handle(Client& tClient, std::uint8_t nMessage, const std::string& s
     case kLeaveGame:
         tClient.sGame.clear();
         return;
+    case kLogonRealmEx:
+    {
+        // The client proves itself with the hash of its token, the server's and the hash of the realm's password,
+        // which 1.14d's client always gives as "password" (MAINMENUS, the realm logon).
+        const std::uint32_t nClientToken = r.U32();
+        Digest tProof;
+        r.Bytes(tProof.a, 20);
+        const std::string sRealm = r.Str();
+        const std::string sPassword = "password";
+        const Digest tExpected = LogonProof(nClientToken, tClient.nServerToken, BrokenSha1(sPassword.data(), sPassword.size()));
+        Writer w;
+        if (r.bad || Lower(sRealm) != Lower(m_tOptions.sRealm) || !(tExpected == tProof))
+        {
+            Log(tClient.sUser + " is refused the realm \"" + sRealm + "\"");
+            w.U32(0);
+            w.U32(0x80000002);   // realm logon failed
+            Send(tClient, kLogonRealmEx, w);
+            return;
+        }
+        RealmTicket tTicket;
+        tTicket.nCookie = static_cast<std::uint32_t>(std::mt19937(m_nSeed ^ (tClient.nServerToken + nClientToken))());
+        tTicket.sAccount = tClient.sAccount;
+        tTicket.sUnique = tClient.sUser.empty() ? tClient.sAccount : tClient.sUser;   // 1.14d asks before entering chat
+        tTicket.nIssued = Now();
+        m_aTickets.push_back(tTicket);
+        if (m_aTickets.size() > 256)
+            m_aTickets.erase(m_aTickets.begin());
+        Log(tTicket.sUnique + " goes to the realm \"" + m_tOptions.sRealm + "\"");
+        // The cookie, the status, two words the client sends back, the realm's address and port (both in network
+        // order: the client turns the port round with ntohs as it takes the reply, BNSEND_SetRealmLogonReply),
+        // twelve more words it sends back, and the unique name.
+        w.U32(tTicket.nCookie);
+        w.U32(0);
+        w.U32(0);
+        w.U32(0);
+        w.Bytes(&tClient.nLocalAddress4, 4);
+        w.U8(static_cast<std::uint8_t>(m_tOptions.nRealmPort >> 8));
+        w.U8(static_cast<std::uint8_t>(m_tOptions.nRealmPort & 0xFF));
+        w.U16(0);
+        for (int i = 0; i < 12; ++i)
+            w.U32(i == 0 ? tTicket.nCookie : 0);
+        w.Str(tTicket.sUnique);
+        Send(tClient, kLogonRealmEx, w);
+        return;
+    }
     case kSetLock:
     {
         const std::uint32_t nToken = r.U32();
