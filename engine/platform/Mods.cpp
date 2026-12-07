@@ -1320,6 +1320,8 @@ extern "C" int IBLIS_SkillObjectSetTrap(unsigned int nObjectId, int nTrap);
 extern "C" int IBLIS_SkillAreaLevel();
 extern "C" int IBLIS_SkillStateLeft(int nUnitType, unsigned int nUnitId, const char* szState);
 extern "C" int IBLIS_SkillDestroyItem();
+extern "C" int IBLIS_StateRead(const char* szModId, unsigned int nPlayerId, int nDifficulty, void* pBuffer, int nMax);
+extern "C" int IBLIS_StateWrite(const char* szModId, unsigned int nPlayerId, int nDifficulty, const void* pData, int nSize);
 extern "C" int IBLIS_ItemUserSkillLevel(int nSkillId);
 extern "C" int IBLIS_ItemUserSetSkill(int nSkillId, int nLevel);
 extern "C" int IBLIS_ItemUserStat(int nStatId);
@@ -1457,6 +1459,8 @@ void LoadNatives(ModState& tState)
         tEngine.SkillAreaLevel = &IBLIS_SkillAreaLevel;
         tEngine.SkillStateLeft = &IBLIS_SkillStateLeft;
         tEngine.SkillDestroyItem = &IBLIS_SkillDestroyItem;
+        tEngine.StateRead = &IBLIS_StateRead;
+        tEngine.StateWrite = &IBLIS_StateWrite;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -2060,6 +2064,105 @@ extern "C" void IBLIS_ModRecordCharacter(const char* szSavePath)
     DWORD nWritten = 0;
     WriteFile(hFile, sText.data(), static_cast<DWORD>(sText.size()), &nWritten, nullptr);
     CloseHandle(hFile);
+}
+
+// ---- A mod's state kept with a character (docs/QUESTS.md Q1; engine/patches/0072) ----
+//
+// Each mod may keep bytes with a character, one block per difficulty, in "<name>.<mod id>.state" beside the .d2s:
+// "IBST", version 1, then for each of the three difficulties a 32-bit size and that many bytes. They are held by the
+// player's unit id from when his save is read until it is written again.
+namespace
+{
+typedef std::map<std::string, std::array<std::string, 3>> CharacterStates;   // by mod id (lower case)
+std::map<unsigned int, CharacterStates>& PlayerStates()
+{
+    static std::map<unsigned int, CharacterStates> aStates;
+    return aStates;
+}
+
+std::string StateFileFor(const char* szSavePath, const std::string& sModId)
+{
+    std::string sPath(szSavePath ? szSavePath : "");
+    if (sPath.size() > 4 && _stricmp(sPath.c_str() + sPath.size() - 4, ".d2s") == 0)
+        sPath.resize(sPath.size() - 4);
+    return sPath + "." + sModId + ".state";
+}
+}
+
+// When a character's .d2s has been read and his unit made: his mods' state, from their files
+extern "C" void IBLIS_ModLoadCharacterState(const char* szSavePath, unsigned int nPlayerId)
+{
+    CharacterStates& tStates = PlayerStates()[nPlayerId];
+    tStates.clear();
+    if (!State().bActive)
+        return;
+    for (const auto& pMod : State().aMods)
+    {
+        const std::string sData = ReadDiskFile(StateFileFor(szSavePath, pMod->sId));
+        if (sData.size() < 8 || sData.compare(0, 4, "IBST") != 0)
+            continue;
+        std::array<std::string, 3>& aBlocks = tStates[Lower(pMod->sId)];
+        size_t nAt = 8;
+        for (int i = 0; i < 3 && nAt + 4 <= sData.size(); ++i)
+        {
+            unsigned int nSize = 0;
+            memcpy(&nSize, sData.data() + nAt, 4);
+            nAt += 4;
+            if (nSize > sData.size() - nAt)
+                break;
+            aBlocks[i] = sData.substr(nAt, nSize);
+            nAt += nSize;
+        }
+    }
+}
+
+// After a character's .d2s is written: his mods' state, to their files (a mod with none written has none)
+extern "C" void IBLIS_ModSaveCharacterState(const char* szSavePath, unsigned int nPlayerId)
+{
+    const auto it = PlayerStates().find(nPlayerId);
+    if (it == PlayerStates().end() || !State().bActive)
+        return;
+    for (const auto& tMod : it->second)
+    {
+        std::string sData = "IBST";
+        const unsigned int nVersion = 1;
+        sData.append(reinterpret_cast<const char*>(&nVersion), 4);
+        for (const std::string& sBlock : tMod.second)
+        {
+            const unsigned int nSize = static_cast<unsigned int>(sBlock.size());
+            sData.append(reinterpret_cast<const char*>(&nSize), 4);
+            sData += sBlock;
+        }
+        HANDLE hFile = CreateFileA(StateFileFor(szSavePath, tMod.first).c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, 0, nullptr);
+        if (hFile == INVALID_HANDLE_VALUE)
+            continue;
+        DWORD nWritten = 0;
+        WriteFile(hFile, sData.data(), static_cast<DWORD>(sData.size()), &nWritten, nullptr);
+        CloseHandle(hFile);
+    }
+}
+
+extern "C" int IBLIS_StateRead(const char* szModId, unsigned int nPlayerId, int nDifficulty, void* pBuffer, int nMax)
+{
+    const auto it = PlayerStates().find(nPlayerId);
+    if (!szModId || nDifficulty < 0 || nDifficulty > 2 || it == PlayerStates().end())
+        return -1;
+    const auto jt = it->second.find(Lower(szModId));
+    if (jt == it->second.end())
+        return 0;
+    const std::string& sBlock = jt->second[nDifficulty];
+    if (pBuffer && nMax > 0)
+        memcpy(pBuffer, sBlock.data(), sBlock.size() < static_cast<size_t>(nMax) ? sBlock.size() : static_cast<size_t>(nMax));
+    return static_cast<int>(sBlock.size());
+}
+
+extern "C" int IBLIS_StateWrite(const char* szModId, unsigned int nPlayerId, int nDifficulty, const void* pData, int nSize)
+{
+    const auto it = PlayerStates().find(nPlayerId);
+    if (!szModId || nDifficulty < 0 || nDifficulty > 2 || nSize < 0 || nSize > 65536 || (nSize && !pData) || it == PlayerStates().end())
+        return 0;
+    it->second[Lower(szModId)][nDifficulty].assign(static_cast<const char*>(pData), static_cast<size_t>(nSize));
+    return 1;
 }
 
 // Before a character's .d2s is read: 1 to go on, 0 when the player cancels after being told that the mods differ

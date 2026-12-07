@@ -1,0 +1,32 @@
+diff -ruN a/Source/D2Game/PLAYER/PlrSave.cpp b/Source/D2Game/PLAYER/PlrSave.cpp
+--- a/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-06 23:25:25.913315038 -0800
++++ b/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-06 23:18:54.733651741 -0800
+@@ -1357,6 +1357,9 @@
+     return 1;
+ }
+ 
++extern "C" void IBLIS_ModLoadCharacterState(const char* szSavePath, unsigned int nPlayerId);   // Iblis Engine: engine/platform/Mods.cpp
++extern "C" void IBLIS_ModSaveCharacterState(const char* szSavePath, unsigned int nPlayerId);
++
+ // 0x00532240
+ static void __stdcall PLRSAVE_SaveToLocalFile(int bInteractsWithPlayer, unsigned int dwArg, D2GameStrc* pGame, D2UnitStrc* pPlayer, const char* szName)
+ {
+@@ -1385,6 +1388,7 @@
+         fwrite(pData, nSize, 1, pFile);
+         fclose(pFile);
+         IBLIS_ModRecordCharacter(szFile);   // Iblis Engine: the mods it was saved with
++        IBLIS_ModSaveCharacterState(szFile, pPlayer ? pPlayer->dwUnitId : 0xFFFFFFFF);   // and their state (engine/patches/0072)
+     }
+     else
+     {
+@@ -2575,6 +2579,10 @@
+     {
+         nResult = SYSERROR_UNK_14;
+     }
++    else
++    {
++        IBLIS_ModLoadCharacterState(szFileName, pPlayer->dwUnitId);   // Iblis Engine: his mods' state (engine/patches/0072)
++    }
+ 
+     return nResult;
+ }

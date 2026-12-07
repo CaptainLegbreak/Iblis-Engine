@@ -43,6 +43,8 @@ Another mod can write its quests in its own native code the same way, or later a
 
 ### Q1: per-character mod state
 
+Built 2026-12-07 (engine/patches/0072-character-state.patch).
+
 - **The storage:** a mod keeps its own bytes per character and difficulty. It reads them when the character joins a
   game and writes them when Diablo II saves the character.
 - **Where:** beside the `.d2s`, as `<name>.mods` already is (E2): `<name>.<mod id>.state`. The `.d2s` stays byte for
