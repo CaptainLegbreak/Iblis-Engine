@@ -1,0 +1,140 @@
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-07 08:39:06.455175181 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-07 08:33:10.080945869 -0800
+@@ -2641,6 +2641,112 @@
+     }
+ }
+ 
++// Iblis Engine: a monster.drop behaviour's drop (engine/patches/0089; Mods.cpp IBLIS_ModMonsterDrop). The behaviour
++// names gold and at most one item by the tables' own names (an affix or unique name a mod shares with Diablo II's
++// means the mod's, the last of that name); the item is made as ITEMS_CreateDropAtUnit makes a treasure
++// class's, with its prefix and suffix forced (nPrefix[0], nSuffix[0]: the affix's place among the prefixes or the suffixes, from 1; the
++// roll takes it when it fits the item, as any affix must) or its unique
++// (bForce, nItemIndex). 1 when the behaviour gave the drop.
++extern "C" int IBLIS_ModMonsterDropFlat(int nLevelId, const char* szMonster, int nLevel, int nBaseLevel, int nDifficulty, int bUnique,
++    unsigned int nSeed, int* pnGold, const char** pszItem, int* pnItemLevel, int* pnQuality, const char** pszPrefix,
++    const char** pszSuffix, const char** pszUnique);
++const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback); // 0x006BD380
++extern "C" int IBLIS_ModHasMonsterDrop(int nLevelId);
++extern "C" int __cdecl _stricmp(const char* szA, const char* szB);
++
++static int IBLIS_AffixId(const char* szName, int bPrefix)
++{
++    D2MagicAffixDataTbl* pTables = DATATBLS_GetMagicAffixDataTables();
++    if (!szName || !*szName || !pTables || !pTables->pMagicAffixTxt)
++        return 0;
++    D2MagicAffixTxt* pFirst = bPrefix ? pTables->pMagicPrefix : pTables->pMagicSuffix;
++    D2MagicAffixTxt* pEnd = bPrefix ? (pTables->pAutoMagic ? pTables->pAutoMagic : pTables->pMagicAffixTxt + pTables->nMagicAffixTxtRecordCount)
++                                    : pTables->pMagicPrefix;
++    // the last of that name: a mod's rows come after Diablo II's, and a mod naming its own affix means its own
++    int nFound = 0;
++    for (D2MagicAffixTxt* p = pFirst; p && p < pEnd; ++p)
++        if (!_stricmp(p->szName, szName))
++            nFound = (int)(p - pFirst) + 1;   // counted within the prefixes or the suffixes, as the roll's preferred index is
++    return nFound;
++}
++
++static D2UnitStrc* IBLIS_DropItemAt(D2GameStrc* pGame, D2UnitStrc* pMonster, int nItemId, int nItemLevel, int nQuality, int nPrefix,
++    int nSuffix, int nUnique)
++{
++    D2CoordStrc tCoords;
++    UNITS_GetCoords(pMonster, &tCoords);
++    D2CoordStrc tItemCoords;
++    D2ActiveRoomStrc* pRoom = D2GAME_GetFreeSpaceEx(UNITS_GetRoom(pMonster), &tCoords, &tItemCoords, 1, 1);
++    if (!pRoom || nItemId < 0)
++        return 0;
++    D2ItemDropStrc tItemDrop;
++    memset(&tItemDrop, 0, sizeof(tItemDrop));
++    tItemDrop.pGame = pGame;
++    tItemDrop.wItemFormat = pGame->wItemFormat;
++    tItemDrop.nId = nItemId;
++    tItemDrop.pUnit = pMonster;
++    tItemDrop.nSpawnType = 3;
++    tItemDrop.nX = tItemCoords.nX;
++    tItemDrop.nY = tItemCoords.nY;
++    tItemDrop.pRoom = pRoom;
++    tItemDrop.wUnitInitFlags = 1;
++    tItemDrop.nQuality = nQuality;
++    tItemDrop.nItemLvl = D2_MAX(nItemLevel, 1);
++    if (nQuality == 4)
++    {
++        // a forced prefix, or none (-1) when the behaviour names only a suffix
++        tItemDrop.nPrefix[0] = nPrefix ? nPrefix : -1;
++        tItemDrop.nSuffix[0] = nSuffix ? nSuffix : -1;
++    }
++    if (nQuality == 7 && nUnique >= 0)
++    {
++        tItemDrop.bForce = 1;
++        tItemDrop.nItemIndex = nUnique;
++    }
++    return D2GAME_CreateItemEx(pGame, &tItemDrop, 0);
++}
++
++extern "C" int IBLIS_DropByBehaviour(D2GameStrc* pGame, D2UnitStrc* pMonster, D2UnitStrc* pPlayer, int nLevelId, int nItemLevel,
++    int nBaseLevel, int bUnique)
++{
++    if (!pGame || !pMonster || !IBLIS_ModHasMonsterDrop(nLevelId))   // nothing rolled where no behaviour drops
++        return 0;
++    unsigned int nSeed;
++    D2_SEED_ROLL(pMonster, nSeed);
++    int nGold = 0, nDropLevel = 0, nQuality = 0;
++    const char* szItem = 0;
++    const char* szPrefix = 0;
++    const char* szSuffix = 0;
++    const char* szUnique = 0;
++    if (!IBLIS_ModMonsterDropFlat(nLevelId, FOG_GetLinkNodeText(sgptDataTables->pMonStatsLinker, pMonster->dwClassId, 0),
++            STATLIST_UnitGetStatValue(pMonster, STAT_LEVEL, 0), nBaseLevel, pGame->nDifficulty, bUnique, nSeed, &nGold, &szItem,
++            &nDropLevel, &nQuality, &szPrefix, &szSuffix, &szUnique))
++        return 0;
++    if (nGold > 0)
++    {
++        if (D2UnitStrc* pGold = IBLIS_DropItemAt(pGame, pMonster, DATATBLS_GetItemIdFromItemCode(' dlg'), nItemLevel, 2, 0, 0, -1))
++        {
++            D2GAME_SetStatOrResetGold(pGold, 0xE, nGold);
++            ITEMS_ApplyGoldFind(pPlayer, pGold);
++        }
++    }
++    if (szItem && *szItem)
++    {
++        unsigned int nCode = 0x20202020;
++        for (int i = 0; i < 4 && szItem[i]; ++i)
++            nCode = (nCode & ~(0xFFu << (8 * i))) | ((unsigned int)(unsigned char)szItem[i] << (8 * i));
++        int nUnique = -1;
++        if (szUnique && *szUnique)
++            for (int i = 0; i < sgptDataTables->nUniqueItemsTxtRecordCount; ++i)
++                if (D2UniqueItemsTxt* pUnique = ITEMS_GetUniqueItemsTxtRecord(i))
++                    if (!_stricmp(pUnique->szName, szUnique))
++                        nUnique = i;
++        IBLIS_DropItemAt(pGame, pMonster, DATATBLS_GetItemIdFromItemCode(nCode), nDropLevel > 0 ? nDropLevel : nItemLevel,
++            nQuality ? nQuality : 2, IBLIS_AffixId(szPrefix, 1), IBLIS_AffixId(szSuffix, 0), nUnique);
++    }
++    return 1;
++}
++
+ // 0x00559130
+ D2UnitStrc* __fastcall ITEMS_DropRandomItemNearCoordinates(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, D2CoordStrc* pCoords, D2ItemDropStrc* pItemDropOut)
+ {
+diff -ruN a/Source/D2Game/MONSTER/MonsterMode.cpp b/Source/D2Game/MONSTER/MonsterMode.cpp
+--- a/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-07 08:39:06.466577606 -0800
++++ b/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-07 08:33:10.080510349 -0800
+@@ -674,6 +674,9 @@
+ extern "C" const char* IBLIS_ModTerrorTreasure(int bSuperUnique, int nRecord, int nDifficulty, int nKind);
+ 
+ // 0x005A6600
++extern "C" int IBLIS_DropByBehaviour(D2GameStrc* pGame, D2UnitStrc* pMonster, D2UnitStrc* pPlayer, int nLevelId, int nItemLevel,
++    int nBaseLevel, int bUnique);   // Iblis Engine: ITEMS/Items.cpp (0089)
++
+ void __stdcall MONSTERMODE_DropTreasure(D2GameStrc* pGame, D2UnitStrc* hUnit, int bIgnoreNoDrop, D2ModeChangeStrc* pModeChange)
+ {
+     D2_ASSERT(hUnit, 404);
+@@ -774,6 +777,10 @@
+         }
+     }
+ 
++    // Iblis Engine: a place whose mod names a monster.drop behaviour drops by it instead (engine/patches/0089)
++    if (IBLIS_DropByBehaviour(pGame, hUnit, pModeChange->pTargetUnit, nLevelId, nItemLevel, pMonStatsTxtRecord->nLevel[0],
++            nSuperUniqueId != -1 || MONSTERUNIQUE_CheckMonTypeFlag(hUnit, 8)))
++        return;
+     ITEMS_DropTreasureClassById(pGame, hUnit, pModeChange->pTargetUnit, nTCId, 0, nItemLevel, bIgnoreNoDrop, 0, 0, 0);
+ }
+ 

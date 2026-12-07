@@ -224,6 +224,34 @@ typedef struct IblisItemRequirement
 } IblisItemRequirement;
 typedef int (*IblisItemRequirementFn)(IblisItemRequirement* pReq);
 
+/* monster.drop: what a monster killed in a place drops, in place of its treasure class (engine/patches/0089; a
+ * place's "drop" names the behaviour). Called on the server as the monster dies. The behaviour writes gold and at most
+ * one item and returns 1 when that is the drop (nothing included); 0 leaves the monster to its treasure class. Names
+ * are the tables' own: a base's code ("dsw"), a magicprefix.txt or magicsuffix.txt Name, a uniqueitems.txt index. */
+#define IBLIS_QUALITY_NORMAL 2
+#define IBLIS_QUALITY_MAGIC 4
+#define IBLIS_QUALITY_UNIQUE 7
+typedef struct IblisMonsterDrop
+{
+    int nSize;
+    const char* szMonster;      /* its monstats Id */
+    int nLevel;                 /* its level, the difficulty's included */
+    int nBaseLevel;             /* its monstats Level (normal difficulty's) */
+    int nDifficulty;            /* 0 normal, 1 nightmare, 2 hell */
+    int bUnique;                /* a unique or superunique monster */
+    int nLevelId;
+    unsigned int nSeed;         /* from the monster's own seed: the same game drops the same */
+    /* written by the behaviour */
+    int nGold;                  /* gold to drop, 0 for none */
+    const char* szItem;         /* the item's base code, null for none; the text must outlive the call */
+    int nItemLevel;             /* 0: the monster's level */
+    int nQuality;               /* IBLIS_QUALITY_..., 0 for normal */
+    const char* szPrefix;       /* a magic item's prefix and suffix (null for none: one of them at least) */
+    const char* szSuffix;
+    const char* szUnique;       /* a unique item's uniqueitems.txt index */
+} IblisMonsterDrop;
+typedef int (*IblisMonsterDropFn)(IblisMonsterDrop* pDrop);
+
 typedef struct IblisEngine
 {
     int nSize;                  /* sizeof(IblisEngine) as the engine has it */
