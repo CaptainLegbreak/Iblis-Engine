@@ -1,0 +1,164 @@
+diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
+--- a/Source/D2Client/UI/panel.cpp	2026-12-07 04:57:55.864481067 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-07 04:51:34.703425823 -0800
+@@ -32,6 +32,8 @@
+ // the panel's top row (devilution inv.cpp InvRect: x 205 + 29 x slot, 28 square, 5 rows below the panel's top),
+ // showing the belt's first two rows (slots 0 to 7); the belt's later rows are not reached from it.
+ static int IBLIS_DiabloPanelArt();
++static int gnIblisButtonDown = -1;   // Diablo's control panel's button held down, -1 none (0083)
++static int IBLIS_DiabloButtonAt(int nX, int nY);
+ static int IBLIS_DiabloBeltRect(int nBox, D2InvRectStrc* pRect)
+ {
+     if (nBox < 0 || nBox >= 8)
+@@ -925,6 +927,7 @@
+         }
+         gbControlPanelClicked=1;
+         gbControlPanelMouseDown=1;
++        gnIblisButtonDown=IBLIS_DiabloButtonAt(nX, nY);   // one of its six buttons (0083)
+         pMsg->bReturn=1;
+         pMsg->lResult=0;
+         SMsgBreakHandlerChain(pMsg);
+@@ -2133,6 +2136,75 @@
+     return IBLIS_DiabloPanelArt();
+ }
+ 
++// Iblis Engine: Diablo's control panel's six buttons (engine/patches/0083). devilution control.cpp PanBtnPos: CHAR,
++// QUESTS, MAP, MENU on the left, INV and SPELLS on the right, 71 x 19 each, from the panel's top-left corner (its body's
++// top, 128 rows above the screen's bottom). Held down, a button shows its frame of the mod's "uiArt" "controlButtons"
++// (panel8bu.cel); let go over it, it opens what the mini panel's button does (UI/Unknown_0047CC90.cpp).
++extern "C" void IBLIS_MiniPanelAction(int nButton);
++static const int gaIblisButtonX[6] = { 9, 9, 9, 9, 560, 560 };
++static const int gaIblisButtonY[6] = { 9, 35, 75, 101, 9, 35 };
++static const int gaIblisButtonAction[6] = { 0, 6, 4, 7, 1, 2 };   // character, quest log, automap, menu, inventory, skills
++static D2CelFileStrc* gpIblisButtonCel;
++static const char* gpIblisButtonFile;
++
++static int IBLIS_DiabloButtonAt(int nX, int nY)
++{
++    const int nLeft = (gnScreenWidth - 640) / 2, nTop = gnScreenHeight - 128;
++    for (int i = 0; i < 6; ++i)
++        if (nX >= nLeft + gaIblisButtonX[i] && nX < nLeft + gaIblisButtonX[i] + 71
++            && nY >= nTop + gaIblisButtonY[i] && nY < nTop + gaIblisButtonY[i] + 19)
++            return i;
++    return -1;
++}
++
++// Clicks on Diablo's control panel go to it before any panel's handler (Storm's gpfnIblisSMsgFirst, 0083): Diablo II's
++// panels each take every click on their half of the screen, down to its bottom, where Diablo's panel is.
++void __stdcall PANEL_OnMouseClick(SMSGHANDLER_PARAMS* pMsg);
++void __stdcall PANEL_BeltMouseReleaseMsg(SMSGHANDLER_PARAMS* pMsg);
++void __stdcall PANEL_BeltClickMsg(SMSGHANDLER_PARAMS* pMsg);
++static int __stdcall IBLIS_DiabloPanelFirst(void* pParams)
++{
++    SMSGHANDLER_PARAMS* pMsg = (SMSGHANDLER_PARAMS*)pParams;
++    if (pMsg->uMessage != 0x201 && pMsg->uMessage != 0x202 && pMsg->uMessage != 0x204)
++        return 0;
++    const int nX = pMsg->nXpos, nY = pMsg->nYpos;
++    if (pMsg->uMessage == 0x202 ? !gbControlPanelClicked : !IBLIS_OnDiabloPanel(nX, nY))
++        return 0;
++    if (pMsg->uMessage == 0x201)
++        PANEL_OnMouseClick(pMsg);
++    else if (pMsg->uMessage == 0x202)
++        PANEL_BeltMouseReleaseMsg(pMsg);
++    else
++        PANEL_BeltClickMsg(pMsg);
++    return 1;
++}
++extern "C" int (__stdcall* gpfnIblisSMsgFirst)(void* pParams);
++static const int gnIblisSMsgFirstSet = (gpfnIblisSMsgFirst = &IBLIS_DiabloPanelFirst, 0);
++
++static void IBLIS_DiabloButtonDraw()
++{
++    if (gnIblisButtonDown < 0)
++        return;
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    D2ActiveRoomStrc* pRoom = pPlayer ? UNITS_GetRoom(pPlayer) : 0;
++    const char* szFile = IBLIS_ModPlaceUiArt(pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, "controlButtons");
++    if (!*szFile)
++        return;
++    if (!gpIblisButtonCel || gpIblisButtonFile != szFile)
++    {
++        gpIblisButtonCel = GAME_LoadUiCelFile(szFile);
++        gpIblisButtonFile = szFile;
++        if (!gpIblisButtonCel)
++            return;
++    }
++    D2GfxDataStrc tCel;
++    memset(&tCel, 0, sizeof(tCel));
++    tCel.pCelFile = gpIblisButtonCel;
++    tCel.nFrame = gnIblisButtonDown;
++    const int nLeft = (gnScreenWidth - 640) / 2, nTop = gnScreenHeight - 128;
++    TEXTURE_CelDraw(&tCel, nLeft + gaIblisButtonX[gnIblisButtonDown], nTop + gaIblisButtonY[gnIblisButtonDown] + 19, -1, 5, 0);
++}
++
+ static void IBLIS_DiabloFlask(int nFrame, int nX, int nValue, int nMax)
+ {
+     int nFilled = nMax > 0 ? 80 * (nValue > 0 ? nValue : 0) / nMax : 0;
+@@ -2174,6 +2246,7 @@
+     {
+         IBLIS_DiabloFlask(0, nLeft + 96, PANEL_GetSmoothedOrbValue(6), STATLIST_GetMaxLifeFromUnit(pPlayer));
+         IBLIS_DiabloFlask(1, nLeft + 464, PANEL_GetSmoothedOrbValue(8), STATLIST_GetMaxManaFromUnit(pPlayer));
++        IBLIS_DiabloButtonDraw();   // a button held down (0083)
+         gbUiRecordMode = 0;   // no pop-up belt over Diablo's panel
+         PANEL_DrawBelt();   // in Diablo's eight slots (0080)
+         PANEL_DrawBeltItemHoverText();
+@@ -2270,6 +2343,10 @@
+             CancelCursorMode();
+             PANEL_ClickBeltBox(pPlayer->pInventory,x,y);
+         }
++        const int nIblisButton=gnIblisButtonDown;   // a button let go over itself opens its screen (0083)
++        gnIblisButtonDown=-1;
++        if(nIblisButton>=0 && IBLIS_DiabloButtonAt(x,y)==nIblisButton)
++            IBLIS_MiniPanelAction(gaIblisButtonAction[nIblisButton]);
+         gbControlPanelClicked=0;
+         gbControlPanelMouseDown=0;
+         pMsg->bReturn=1;
+diff -ruN a/Source/D2Client/Unknown_0047CC90.cpp b/Source/D2Client/Unknown_0047CC90.cpp
+--- a/Source/D2Client/Unknown_0047CC90.cpp	2026-12-07 04:57:55.541691188 -0800
++++ b/Source/D2Client/Unknown_0047CC90.cpp	2026-12-07 04:51:34.701942740 -0800
+@@ -1778,6 +1778,15 @@
+     }
+ }
+ 
++// Iblis Engine: a mini panel button's action, for Diablo's control panel's buttons (UI/panel.cpp; engine/patches/0083):
++// 0 character, 1 inventory, 2 skills, 4 automap, 6 quest log, 7 game menu
++extern "C" void IBLIS_MiniPanelAction(int nButton)
++{
++    D2UnitStrc* pUnit = CUNIT_GetPlayerUnit();
++    if (nButton == 7 || (pUnit && !GAME_GetUnitTypeOrInvalid(pUnit) && sub_00451F70_GetUnitMode(pUnit) != 0x11))
++        MINIPANEL_DoSlotAction(nButton);
++}
++
+ // 0x0047ED90
+ void __stdcall MINIPANEL_SlotsClickMsg(SMSGHANDLER_PARAMS* pMsg)
+ {
+diff -ruN a/Source/Storm/SOURCE/SMSG.CPP b/Source/Storm/SOURCE/SMSG.CPP
+--- a/Source/Storm/SOURCE/SMSG.CPP	2026-12-07 04:57:55.402437713 -0800
++++ b/Source/Storm/SOURCE/SMSG.CPP	2026-12-07 04:51:34.703065761 -0800
+@@ -344,6 +344,11 @@
+     return 1;
+ }
+ 
++// Iblis Engine: a handler asked first for every message, before the registered ones (engine/patches/0083): D2Client
++// sets it so a click on Diablo's control panel goes to the panel whatever panels are open over the screen's halves.
++// Returns whether it took the message.
++extern "C" int (__stdcall* gpfnIblisSMsgFirst)(void* pParams) = 0;
++
+ // 0x00420B00
+ int __stdcall SMsgDispatchMessage(void* hWnd, unsigned int uMsg, D2_UINTPTR wParam, D2_INTPTR lParam, int* pbUseResult, D2_INTPTR* plResult)
+ {
+@@ -371,6 +376,14 @@
+     tParams.bReturn = 0;
+     tParams.lResult = 0;
+     void* hTarget = hWnd;
++    if (gpfnIblisSMsgFirst && gpfnIblisSMsgFirst(&tParams))   // Iblis Engine (0083)
++    {
++        if (pbUseResult)
++            *pbUseResult = tParams.bReturn;
++        if (plResult)
++            *plResult = tParams.lResult;
++        return 1;
++    }
+     for (;;)
+     {
+         SEvtDispatch(0x534D5347, (D2_UINTPTR)hTarget, uMsg, &tParams);

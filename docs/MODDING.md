@@ -296,7 +296,11 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   7): a left click picks up or puts down an item, a right click uses it, and the mouse over a slot names its item;
   clicks elsewhere on the panel do nothing, the inventory's own included (engine/patches/0080-diablo-belt.patch,
   0082-diablo-belt-eight.patch). The keys 5 to 8 use slots 4 to 7 as Diablo's do, whatever Diablo II binds to them
-  there; 1 to 4 stay Diablo II's belt keys (0082). Its buttons and spell button are the next steps (docs/DARKENING.md).
+  there; 1 to 4 stay Diablo II's belt keys (0082). `"controlButtons"` (panel8bu.cel) gives its six buttons their
+  held-down frames: CHAR, QUESTS, MAP, MENU, INV and SPELLS, let go over themselves, do what the mini panel's
+  character, quest log, automap, game menu, inventory and skill buttons do; clicks on Diablo's panel reach it first,
+  whatever panels are open (engine/patches/0083-diablo-panel-buttons.patch). The level-up and spell buttons are the
+  next steps (docs/DARKENING.md).
 - 1.14d's levels are untouched: the act ranges, towns and portals of levels 0 to 136 work as before, and a profile
   without places has nothing more to do. With `-modlog`, ModLog.txt notes each way that opens.
 - Limits now: 255 levels in all (levels.txt's `Id` is a byte); a place's way in is a portal (doors and stairs are
