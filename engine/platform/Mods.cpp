@@ -131,6 +131,7 @@ struct ModPlace
     };
     std::vector<Exit> aExits;                    // "exits": the ways to other places, each a linked pair
     std::string sPopulate;                       // "populate": its level.populate behaviour
+    bool bDiabloUi = false;                      // "ui": "diablo": its mod's "uiArt" screens for every class (0075)
 };
 
 struct Mod
@@ -151,6 +152,7 @@ struct Mod
     std::vector<ModPlace> aPlaces;
     std::string sNativeLibrary;   // "native": its library, inside the mod (docs/MODDING.md, "Native mods")
     int nNativeInterface = 0;
+    std::map<std::string, std::string> aUiArt;   // "uiArt": what -> file, the screens of its "ui": "diablo" places (0075)
 };
 
 struct ModState
@@ -809,6 +811,17 @@ void ReadManifest(Mod& tMod)
         tMod.sNativeLibrary = pLibrary->sValue;
         tMod.nNativeInterface = static_cast<int>(pInterface->fValue);
     }
+    if (const Json* pUiArt = tManifest.Get("uiArt"))
+    {
+        if (pUiArt->eType != Json::Object)
+            Fail("The mod \"" + tMod.sId + "\": \"uiArt\" in manifest.json is { \"what\": \"file\", ... }.");
+        for (const auto& tMember : pUiArt->aMembers)
+        {
+            if (tMember.second.eType != Json::String || tMember.second.sValue.empty() || (tMember.first != "charSheet" && tMember.first != "charButtons"))
+                Fail("The mod \"" + tMod.sId + "\": \"uiArt\" has \"" + tMember.first + "\"; its art is charSheet and charButtons (file names).");
+            tMod.aUiArt[tMember.first] = tMember.second.sValue;
+        }
+    }
     if (const Json* pPlaces = tManifest.Get("places"))
     {
         if (pPlaces->eType != Json::Array)
@@ -826,6 +839,12 @@ void ReadManifest(Mod& tMod)
             tPlace.sLevel = pLevel->sValue;
             tPlace.sFrom = pFrom ? pFrom->sValue : std::string();
             tPlace.bTown = pTown && pTown->bValue;
+            if (const Json* pUi = tItem.Get("ui"))
+            {
+                if (pUi->eType != Json::String || pUi->sValue != "diablo")
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"ui\" that isn't \"diablo\".");
+                tPlace.bDiabloUi = true;
+            }
             if (const Json* pEnter = tItem.Get("onEnter"))
             {
                 if (pEnter->eType != Json::String || pEnter->sValue.empty())
@@ -1909,6 +1928,25 @@ const ModPlace* PlaceOfLevel(int nLevelId)
                 return &tPlace;
     return nullptr;
 }
+}
+
+// The screen art a place shows every class (engine/patches/0075): its mod's "uiArt" szWhat when level nLevelId is a
+// place of that mod whose manifest entry says "ui": "diablo", else "". The text lasts while the game runs.
+extern "C" const char* IBLIS_ModPlaceUiArt(int nLevelId, const char* szWhat)
+{
+    if (nLevelId <= 0 || !szWhat)
+        return "";
+    for (const auto& pMod : State().aMods)
+    {
+        for (const ModPlace& tPlace : pMod->aPlaces)
+        {
+            if (!tPlace.bDiabloUi || LevelIdByName(tPlace.sLevel) != nLevelId)
+                continue;
+            const auto itArt = pMod->aUiArt.find(szWhat);
+            return itArt == pMod->aUiArt.end() ? "" : itArt->second.c_str();
+        }
+    }
+    return "";
 }
 
 // Whether a level a mod adds is a town ("town": true): no fighting there, as in the acts' towns.
