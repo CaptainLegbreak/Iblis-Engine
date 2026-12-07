@@ -59,9 +59,10 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
   `nKey2`, a constant 1.14d's server never reads. The host checks it where 1.14d checks the version
   (`CCMD_CanClientJoinGame`): a client whose gameplay mods differ is refused with its own message ("This game's
   gameplay mods differ from yours", with its lock), and 1.14d's clients get 1.14d's "different version" unless the
-  host has no gameplay mods (engine/platform/Mods.cpp, engine/patches/0081-mod-lock.patch). `-modreport` lists the
+  host has no gameplay mods (engine/platform/Mods.cpp, engine/patches/0094-mod-lock.patch). `-modreport` lists the
   lock (each gameplay mod's id, version and content hash, and the token) and the mods exempt from it; `-modlog`
   logs every join with both locks and the answer. Without a profile the packet and the answers are 1.14d's.
+  Checked in two games over TCP/IP: docs/DIFFERENCES.md, "Multiplayer lock".
 - Not yet: pins; deleting a character in the game leaves its `.mods` behind; naming each differing mod in the
   refusal (it needs the host's list: Crossroads' game list carries it, M6).
 
@@ -670,7 +671,7 @@ For trying a mod's skills without playing to them; each is off unless given on t
   Resurrected mod `-testunique 408,409,410,411` gives the four Warlock grimoires.
 - `-testobject O,...` makes, once, an object of objects.txt row O for each, in a row east of each player, 6 subtiles
   apart (in that level, with `-testlevel`): `-testobject 583,584,585,586` gives the Resurrected mod's Colossal altar and
-  statues (engine/patches/0081).
+  statues (engine/patches/0094).
 - `-testoperate S` has each player operate the first of those objects, once, S seconds after it is made, as a click on
   it does: `-testobject 583,584,585,586 -testoperate 4` wakes the Colossal Ancients (engine/patches/0083).
 

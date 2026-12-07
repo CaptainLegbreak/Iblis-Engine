@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
---- a/Source/D2Client/GAME/Game.cpp	2026-12-07 03:30:49.016789750 -0800
-+++ b/Source/D2Client/GAME/Game.cpp	2026-12-07 03:30:48.111814700 -0800
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-07 11:58:33.055338633 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-07 11:58:32.247655279 -0800
 @@ -2835,7 +2835,8 @@
      }
      D2GFX_ClearScreen(0);
@@ -21,8 +21,8 @@ diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
          gnLoadingIndex = 9;
      }
 diff -ruN a/Source/D2Client/GAME/SCmd.cpp b/Source/D2Client/GAME/SCmd.cpp
---- a/Source/D2Client/GAME/SCmd.cpp	2026-12-07 03:30:48.769897717 -0800
-+++ b/Source/D2Client/GAME/SCmd.cpp	2026-12-07 03:30:48.112676499 -0800
+--- a/Source/D2Client/GAME/SCmd.cpp	2026-12-07 11:58:32.794781700 -0800
++++ b/Source/D2Client/GAME/SCmd.cpp	2026-12-07 11:58:32.248816175 -0800
 @@ -893,6 +893,7 @@
      case 23: GAME_ShowLoadingMessage(0x19); return;
      case 26: GAME_ShowLoadingMessage(0x1C); return;
@@ -32,8 +32,8 @@ diff -ruN a/Source/D2Client/GAME/SCmd.cpp b/Source/D2Client/GAME/SCmd.cpp
      GAME_ShowLoadingMessage(9);
  }
 diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
---- a/Source/D2Client/UI/inv.cpp	2026-12-07 03:30:49.224579933 -0800
-+++ b/Source/D2Client/UI/inv.cpp	2026-12-07 03:30:48.113585073 -0800
+--- a/Source/D2Client/UI/inv.cpp	2026-12-07 11:58:33.386347393 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-07 11:58:32.250112074 -0800
 @@ -1685,6 +1685,7 @@
  }
  
@@ -56,8 +56,8 @@ diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
      tPacket.nClass = CHAT_HasClassOverride() ? sub_0047AA20_GetClassOverride() : gnCharClass;
      SStrCopy(tPacket.szName, gszClientCharName, 0x7FFFFFFF);
 diff -ruN a/Source/D2Game/GAME/CCmd.cpp b/Source/D2Game/GAME/CCmd.cpp
---- a/Source/D2Game/GAME/CCmd.cpp	2026-12-07 03:30:48.670389664 -0800
-+++ b/Source/D2Game/GAME/CCmd.cpp	2026-12-07 03:30:48.114763898 -0800
+--- a/Source/D2Game/GAME/CCmd.cpp	2026-12-07 11:58:32.694725763 -0800
++++ b/Source/D2Game/GAME/CCmd.cpp	2026-12-07 11:58:32.251509080 -0800
 @@ -22,6 +22,7 @@
  
  extern D2ServerCallbackFunctions* gpD2EventCallbackTable; // 0x00883D50
@@ -100,8 +100,8 @@ diff -ruN a/Source/D2Game/GAME/CCmd.cpp b/Source/D2Game/GAME/CCmd.cpp
              {
                  D2GAME_PACKETS_SendSystemError(nClientId, nErrorCode);
 diff -ruN a/Source/Include/IblisPlatform.h b/Source/Include/IblisPlatform.h
---- a/Source/Include/IblisPlatform.h	2026-12-07 03:30:48.976736904 -0800
-+++ b/Source/Include/IblisPlatform.h	2026-12-07 03:30:48.115113110 -0800
+--- a/Source/Include/IblisPlatform.h	2026-12-07 11:58:33.016760258 -0800
++++ b/Source/Include/IblisPlatform.h	2026-12-07 11:58:32.251830581 -0800
 @@ -20,7 +20,12 @@
  extern "C" const char* IBLIS_ModProfile();
  extern "C" int IBLIS_ModTxtTables();   // E3: load every table from its .txt (a profile's patch tables, or -txttables)
