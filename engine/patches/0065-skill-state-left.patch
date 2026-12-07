@@ -1,0 +1,24 @@
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 16:39:36.798297538 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-06 16:34:59.740085204 -0800
+@@ -2814,6 +2814,20 @@
+     return SKILLS_ApplyStateEffect(&tCurse) ? 1 : 0;
+ }
+ 
++// the frames a unit's state has left (0 without it, or for one that doesn't end), as Hellfire's Search adds a new
++// cast's time to it (engine/patches/0065)
++extern "C" int IBLIS_SkillStateLeft(int nUnitType, unsigned int nUnitId, const char* szState)
++{
++    D2UnitStrc* pTarget = IBLIS_SkillUnit(nUnitType, nUnitId);
++    const int nState = IBLIS_SkillLink(sgptDataTables->pStatesLinker, szState);
++    if (!pTarget || nState < 0 || !STATES_CheckState(pTarget, nState))
++        return 0;
++    D2StatListStrc* pList = STATLIST_GetStatListFromUnitAndState(pTarget, nState);
++    const int nExpire = pList ? STATLIST_GetExpireFrame(pList) : 0;
++    const int nLeft = nExpire - (int)gpIblisSkillGame->dwGameFrame;
++    return nExpire > 0 && nLeft > 0 ? nLeft : 0;
++}
++
+ // SkillStates: a state with several stats ("strength=30;dexterity=22"), and when it ends a second state with the same
+ // stats negated for its own frames, the unit then losing nEndLifeCost life (never below 1) as that one ends
+ struct IblisAfterState
