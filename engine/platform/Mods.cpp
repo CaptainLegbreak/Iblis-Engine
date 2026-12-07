@@ -107,6 +107,7 @@ struct ModClass
     int nBase = 0;   // the stock class (0 to 6) whose art, sounds and UI layout it uses where it has none of its own
     bool bFigure = false;
     bool bNoSkillPoints = false;
+    bool bDiabloSheet = false;     // "characterPanel": "diablo": Diablo's character sheet in place of the panel (0068)
     std::string sOwnSkill;         // "ownSkill": the skills.txt name of the class's own skill, first in its spellbook (0067)
     bool bSpellbook = false;       // "skillPanel": "spellbook": the skill panel shows the classless skills the player has   // "skillPoints": false: no skill points from levels or quests (skills learned another way)
     bool bWholeSprite = false;   // "sprite": "whole": drawn from whole-body sprites (docs/MODDING.md, "Whole-sprite classes")   // "figure": stands on the create screen; without it the class is in its "Classes" list
@@ -934,8 +935,9 @@ void ReadManifest(Mod& tMod)
                 for (const auto& tMember : pArt->aMembers)
                 {
                     if (tMember.second.eType != Json::String || (tMember.first != "createScreen" && tMember.first != "skillIcons" && tMember.first != "skillTree" && tMember.first != "token"
-                        && tMember.first != "spellBook" && tMember.first != "spellBookTabs" && tMember.first != "spellBookIcons"))
-                        Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has art \"" + tMember.first + "\"; art is createScreen, skillIcons, skillTree, spellBook, spellBookTabs, spellBookIcons (file names) or token (the two letters of its data\\global\\chars folder).");
+                        && tMember.first != "spellBook" && tMember.first != "spellBookTabs" && tMember.first != "spellBookIcons"
+                        && tMember.first != "charSheet" && tMember.first != "charButtons"))
+                        Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has art \"" + tMember.first + "\"; art is createScreen, skillIcons, skillTree, spellBook, spellBookTabs, spellBookIcons, charSheet, charButtons (file names) or token (the two letters of its data\\global\\chars folder).");
                     tClass.aArt[tMember.first] = tMember.second.sValue;
                 }
             }
@@ -956,6 +958,12 @@ void ReadManifest(Mod& tMod)
                 if (pPanel->eType != Json::String || (pPanel->sValue != "spellbook" && pPanel->sValue != "tree"))
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"skillPanel\" that isn't \"spellbook\" or \"tree\".");
                 tClass.bSpellbook = pPanel->sValue == "spellbook";
+            }
+            if (const Json* pSheet = tItem.Get("characterPanel"))
+            {
+                if (pSheet->eType != Json::String || (pSheet->sValue != "diablo" && pSheet->sValue != "panel"))
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"characterPanel\" that isn't \"diablo\" or \"panel\".");
+                tClass.bDiabloSheet = pSheet->sValue == "diablo";
             }
             if (const Json* pOwn = tItem.Get("ownSkill"))
             {
@@ -1668,6 +1676,14 @@ extern "C" int IBLIS_ModClassSpellbook(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && pClass->bSpellbook;
+}
+
+// Whether a class's character panel is Diablo's character sheet ("characterPanel": "diablo", with "art" "charSheet" and
+// "charButtons"; D2Client/Unknown_004A6460.cpp; engine/patches/0068)
+extern "C" int IBLIS_ModClassDiabloSheet(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && pClass->bDiabloSheet;
 }
 
 // A spellbook class's own skill ("ownSkill": a skills.txt name), drawn in the book's first square whatever its skilldesc

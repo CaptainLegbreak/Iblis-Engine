@@ -1,0 +1,281 @@
+diff -ruN a/Source/D2Client/UI/SkillDesc.cpp b/Source/D2Client/UI/SkillDesc.cpp
+--- a/Source/D2Client/UI/SkillDesc.cpp	2026-12-06 18:19:21.086936676 -0800
++++ b/Source/D2Client/UI/SkillDesc.cpp	2026-12-06 18:13:25.800371228 -0800
+@@ -6591,3 +6591,25 @@
+ extern int gnChargedBoltTurnEvery = 15; // 0x0072D98C
+ 
+ extern int gnChargedBoltTurnBase = 2; // 0x0072D990
++
++
++// Iblis Engine: the right hand's damage, drawn centred between nLeft and nRight on the line nY (panel coordinates, as
++// the character panel's attack lines), for Diablo's character sheet (D2Client/Unknown_004A6460.cpp; engine/patches/0068)
++extern "C" void IBLIS_SheetDamage(D2UnitStrc* pUnit, int nLeft, int nY, int nRight)
++{
++    D2SkillStrc* pSkill = pUnit ? UNITS_GetRightSkill(pUnit) : 0;
++    D2SkillsTxt* pSkillsTxt = SKILLS_GetSkillsTxtRecordFromSkill(pSkill);
++    if (!pSkillsTxt)
++        return;
++    const int nLevel = SKILLS_GetSkillLevel(pUnit, pSkill, 1);
++    const int nSkillId = SKILLS_GetSkillIdFromSkill(pSkill, gszSkillDescFile, 0x1588);
++    D2SkillDescTxt* pDesc = TEXT_GetSkillDescTxtRecord(nSkillId);
++    if (!pDesc || pDesc->wDescDam >= 144 || !gpfnSkillDamageFuncs[pDesc->wDescDam])
++        return;
++    switch (PLRSKILLS_GetSkillUseState(pUnit, pSkill))
++    {
++    case 0: case 1: case 6: case 8:
++        gpfnSkillDamageFuncs[pDesc->wDescDam](pUnit, pSkill, pSkillsTxt, nLevel, nLeft, nY, nRight);
++        break;
++    }
++}
+diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-06 18:19:20.935233220 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-06 18:13:25.804135989 -0800
+@@ -1492,6 +1492,9 @@
+     return 0;
+ }
+ 
++static int IBLIS_SheetClick(SMSGHANDLER_PARAMS* pMsg, int bDown);   // Iblis Engine: Diablo's character sheet (0068)
++extern "C" __declspec(dllimport) short __stdcall GetKeyState(int nVirtKey);
++
+ // 0x004A7720
+ void __stdcall TEXT_OnLButtonDown(SMSGHANDLER_PARAMS* pMsg)
+ {
+@@ -1506,6 +1509,8 @@
+         SMsgBreakHandlerChain(pMsg);
+         return;
+     }
++    if (IBLIS_SheetClick(pMsg, 1))   // Iblis Engine: Diablo's character sheet (0068)
++        return;
+     if (nX >= gnPanelOffsetX && nX <= IBLIS_LeftPanelEdge(gnScreenWidth) - 1 && nY >= gnPanelOffsetY && nY <= gnScreenHeight + gnPanelOffsetY - 0x31 && IBLIS_InPanelRows(nY, gnScreenHeight))
+     {
+         D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
+@@ -1549,6 +1554,8 @@
+         UI_SetUIVar(2, 1, 0);
+         return;
+     }
++    if (IBLIS_SheetClick(pMsg, 0))   // Iblis Engine: Diablo's character sheet (0068)
++        return;
+     if (nX >= gnPanelOffsetX && nX <= IBLIS_LeftPanelEdge(gnScreenWidth) - 1 && nY >= gnPanelOffsetY && nY <= gnScreenHeight + gnPanelOffsetY - 0x31 && IBLIS_InPanelRows(nY, gnScreenHeight))
+     {
+         D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
+@@ -1773,6 +1780,206 @@
+ 
+ 
+ // 0x004A7D00
++// Iblis Engine: Diablo's character sheet (engine/patches/0068). A class whose manifest says "characterPanel": "diablo"
++// and names "art" "charSheet" (Diablo's 320 x 352 char.cel) and "charButtons" (its charbut.cel: the level-up button,
++// then each attribute's button up and down) sees, inside the panel's frame, Diablo's sheet with Diablo II's numbers in
++// Diablo's boxes (devilution control.cpp DrawChr): name and class; level, experience, next level and gold; armour (the
++// Defense), to hit (the right hand's chance against a monster of the player's level, as the panel's hover shows),
++// the right hand's damage; magic, fire and lightning resistance (the difficulty's penalty in, "MAX" at the cap);
++// Strength, Magic (Energy), Dexterity and Vitality, base and now; the stat points and their buttons; Life and Mana,
++// max and now. A button spends a point as the panel's does (0x3A; with Shift, all of them).
++extern "C" int IBLIS_ModClassDiabloSheet(int nClass);
++extern "C" const char* IBLIS_ModClassArt(int nClass, const char* szWhat);
++extern "C" void IBLIS_SheetDamage(D2UnitStrc* pUnit, int nLeft, int nY, int nRight);
++D2CelFileStrc* __fastcall GAME_LoadUiCelFile(const char* szFile);
++void __stdcall D2GFX_DrawBox(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, int eDrawMode); // 0x004F6300
++static D2CelFileStrc* gapIblisSheetCels[2];
++static int gnIblisSheetButton = -1;
++static const int kIblisSheetStats[4] = { 0, 1, 2, 3 };          // Strength, Energy (Diablo's Magic), Dexterity, Vitality
++static const int kIblisSheetRows[4] = { 155, 183, 211, 239 };   // their lines
++static const int kIblisSheetButtonTop[4] = { 138, 166, 195, 223 };
++
++static int IBLIS_SheetArt(D2UnitStrc* pPlayer)
++{
++    if (!pPlayer || !IBLIS_ModClassDiabloSheet(pPlayer->dwClassId))
++        return 0;
++    static const char* const kArt[2] = { "charSheet", "charButtons" };
++    for (int i = 0; i < 2; ++i)
++    {
++        if (gapIblisSheetCels[i])
++            continue;
++        const char* szFile = IBLIS_ModClassArt(pPlayer->dwClassId, kArt[i]);
++        if (!szFile || !*szFile)
++            return 0;
++        gapIblisSheetCels[i] = GAME_LoadUiCelFile(szFile);
++        if (!gapIblisSheetCels[i])
++            return 0;
++    }
++    return 1;
++}
++
++static int IBLIS_SheetLeft() { return gnPanelOffsetX; }
++static int IBLIS_SheetTop() { return gnScreenHeight + gnPanelOffsetY - 480 + 40; }
++
++static void IBLIS_SheetText(int nX, int nY, int nX2, const char* szText, int nColor)
++{
++    Unicode wszText[64];
++    win2Unicode(wszText, szText, 63);
++    TEXT_DrawCenteredText(IBLIS_SheetLeft() + nX, IBLIS_SheetTop() + nY, IBLIS_SheetLeft() + nX2, wszText, nColor);
++}
++
++static void IBLIS_SheetNumber(int nX, int nY, int nX2, int nValue, int nColor)
++{
++    char szText[16];
++    wsprintfA(szText, "%d", nValue);
++    IBLIS_SheetText(nX, nY, nX2, szText, nColor);
++}
++
++static int IBLIS_SheetDraw(D2UnitStrc* pPlayer)
++{
++    if (!IBLIS_SheetArt(pPlayer))
++        return 0;
++    const int nLeft = IBLIS_SheetLeft(), nTop = IBLIS_SheetTop();
++    D2GfxDataStrc tCel;
++    memset(&tCel, 0, sizeof(tCel));
++    // the panel's own boxes above and below the sheet (the panel is 432 high, the sheet 352) blanked
++    D2GFX_DrawBox(nLeft, nTop - 40, nLeft + 320, nTop, 0, 5);
++    D2GFX_DrawBox(nLeft, nTop + 352, nLeft + 320, nTop + 392, 0, 5);
++    tCel.pCelFile = gapIblisSheetCels[0];
++    TEXTURE_CelDraw(&tCel, nLeft, nTop + 352, -1, 5, 0);
++    const int nOldFont = D2Win_10127_SetFont(6);
++    // name and class
++    IBLIS_SheetText(20, 32, 151, ROSTER_GetUnitName(pPlayer), 0);
++    D2CharStatsTxt* pCharStats = sub_CharStatsTxtRecord(pPlayer->dwClassId);
++    if (pCharStats)
++        TEXT_DrawCenteredText(nLeft + 168, nTop + 32, nLeft + 299, (const Unicode*)pCharStats->wszClassName, 0);
++    // level, experience, next level, gold
++    const int nLevel = STATLIST_GetUnitBaseStat(pPlayer, 12, 0);
++    IBLIS_SheetNumber(66, 69, 109, nLevel, 0);
++    char szText[32];
++    wsprintfA(szText, "%u", (unsigned int)STATLIST_UnitGetStatValue(pPlayer, 13, 0));
++    IBLIS_SheetText(216, 69, 300, szText, 0);
++    const int nClass = GAME_GetUnitClassId(pPlayer);
++    if (nLevel >= DATATBLS_GetMaxLevel(nClass))
++        IBLIS_SheetText(216, 97, 300, "None", 4);
++    else
++    {
++        wsprintfA(szText, "%u", (unsigned int)DATATBLS_GetLevelThreshold(nClass, nLevel));
++        IBLIS_SheetText(216, 97, 300, szText, 0);
++    }
++    IBLIS_SheetNumber(216, 146, 300, STATLIST_UnitGetStatValue(pPlayer, 14, 0), 0);
++    // armour, to hit, damage
++    IBLIS_SheetNumber(258, 183, 301, UNITS_GetDefense(pPlayer), 0);
++    wsprintfA(szText, "%d%%", TEXT_GetChanceToHit(SKILLDESC_CallSkillDescFunc(pPlayer, 0)));
++    IBLIS_SheetText(258, 211, 301, szText, 0);
++    IBLIS_SheetDamage(pPlayer, 254, 40 + 239, 305);
++    D2Win_10127_SetFont(6);
++    // resistances: magic, fire, lightning, with the difficulty's penalty, "MAX" at the cap
++    static const int kResists[3][2] = { { 37, 36 }, { 39, 40 }, { 41, 42 } };   // the resistance and its max stat
++    static const int kResistRows[3] = { 276, 304, 332 };
++    D2DifficultyLevelsTxt* pDifficulty = DATATBLS_GetDifficultyLevelsTxtRecord(GAME_GetDifficulty());
++    for (int i = 0; i < 3; ++i)
++    {
++        int nValue = STATLIST_UnitGetStatValue(pPlayer, kResists[i][0], 0);
++        if (GAME_IsExpansion() && pDifficulty)
++            nValue += pDifficulty->dwResistPenalty;
++        else if (GAME_GetDifficulty() == 1)
++            nValue -= 20;
++        else if (GAME_GetDifficulty() == 2)
++            nValue -= 50;
++        const int nMax = 75 + STATLIST_UnitGetStatValue(pPlayer, kResists[i][1], 0);
++        if (nValue >= nMax)
++            IBLIS_SheetText(257, kResistRows[i], 300, "MAX", 4);
++        else
++        {
++            wsprintfA(szText, "%d%%", nValue);
++            IBLIS_SheetText(257, kResistRows[i], 300, szText, nValue > 0 ? 3 : nValue < 0 ? 1 : 0);
++        }
++    }
++    // the attributes, base and now
++    const int nPoints = STATLIST_GetUnitBaseStat(pPlayer, STAT_STATPTS, 0);
++    for (int i = 0; i < 4; ++i)
++    {
++        const int nBase = STATLIST_GetUnitBaseStat(pPlayer, kIblisSheetStats[i], 0);
++        const int nNow = STATLIST_UnitGetStatValue(pPlayer, kIblisSheetStats[i], 0);
++        IBLIS_SheetNumber(95, kIblisSheetRows[i], 126, nBase, 0);
++        IBLIS_SheetNumber(143, kIblisSheetRows[i], 173, nNow, nNow > nBase ? 3 : nNow < nBase ? 1 : 0);
++        if (nPoints && gapIblisSheetCels[1])
++        {
++            tCel.pCelFile = gapIblisSheetCels[1];
++            tCel.nFrame = 1 + 2 * i + (gnIblisSheetButton == i ? 1 : 0);
++            TEXTURE_CelDraw(&tCel, nLeft + 137, nTop + kIblisSheetButtonTop[i] + 21, -1, 5, 0);
++        }
++    }
++    if (nPoints)
++        IBLIS_SheetNumber(95, 266, 126, nPoints, 1);
++    // life and mana: max, now
++    const int nMaxLife = STATLIST_UnitGetStatValue(pPlayer, 7, 0) >> 8, nLife = STATLIST_UnitGetStatValue(pPlayer, 6, 0) >> 8;
++    const int nMaxMana = STATLIST_UnitGetStatValue(pPlayer, 9, 0) >> 8, nMana = STATLIST_UnitGetStatValue(pPlayer, 8, 0) >> 8;
++    IBLIS_SheetNumber(95, 304, 126, nMaxLife, nMaxLife > (STATLIST_GetUnitBaseStat(pPlayer, 7, 0) >> 8) ? 3 : 0);
++    IBLIS_SheetNumber(143, 304, 174, nLife, nLife < nMaxLife ? 1 : 0);
++    IBLIS_SheetNumber(95, 332, 126, nMaxMana, nMaxMana > (STATLIST_GetUnitBaseStat(pPlayer, 9, 0) >> 8) ? 3 : 0);
++    IBLIS_SheetNumber(143, 332, 174, nMana, nMana < nMaxMana ? 1 : 0);
++    D2Win_10127_SetFont(nOldFont);
++    return 1;
++}
++
++// the attribute button under the mouse (0 to 3), or -1
++static int IBLIS_SheetButtonAt(int nX, int nY)
++{
++    const int nLeft = IBLIS_SheetLeft(), nTop = IBLIS_SheetTop();
++    for (int i = 0; i < 4; ++i)
++        if (nX >= nLeft + 137 && nX < nLeft + 137 + 41 && nY >= nTop + kIblisSheetButtonTop[i] && nY < nTop + kIblisSheetButtonTop[i] + 22)
++            return i;
++    return -1;
++}
++
++// a click on the sheet (bDown: pressed, else released): 1 when the sheet took it
++static int IBLIS_SheetClick(SMSGHANDLER_PARAMS* pMsg, int bDown)
++{
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    if (!IBLIS_SheetArt(pPlayer))
++        return 0;
++    const int nX = pMsg->nXpos, nY = pMsg->nYpos;
++    if (!(nX >= gnPanelOffsetX && nX <= IBLIS_LeftPanelEdge(gnScreenWidth) - 1 && nY >= gnPanelOffsetY && nY <= gnScreenHeight + gnPanelOffsetY - 0x31 && IBLIS_InPanelRows(nY, gnScreenHeight)))
++    {
++        if (!bDown)
++            gnIblisSheetButton = -1;
++        return 0;
++    }
++    const int nButton = STATLIST_GetUnitBaseStat(pPlayer, STAT_STATPTS, 0) ? IBLIS_SheetButtonAt(nX, nY) : -1;
++    if (bDown)
++    {
++        gnIblisSheetButton = nButton;
++        if (nButton >= 0)
++        {
++            CURSOR_HandleButtonDown(pMsg);
++            SOUNDINST_PlaySound(5, 0, 0, 0, 0);
++        }
++    }
++    else
++    {
++        if (nButton >= 0 && nButton == gnIblisSheetButton)
++        {
++            int nCount = STATLIST_UnitGetStatValue(pPlayer, STAT_STATPTS, 0);
++            if (GetKeyState(0x10) >= 0)
++                nCount = 1;
++            while (nCount > 0)
++            {
++                const int nStack = nCount < 0x20 ? nCount : 0x20;
++                nCount -= nStack;
++                MSG_SendWord(0x3A, ((unsigned char)(nStack - 1) << 8) | kIblisSheetStats[nButton]);
++            }
++        }
++        gnIblisSheetButton = -1;
++        GAME_ResetMouseButtons();
++    }
++    pMsg->bReturn = 1;
++    pMsg->lResult = 0;
++    SMsgBreakHandlerChain(pMsg);
++    return 1;
++}
++
+ void __cdecl TEXT_DrawCharStats()
+ {
+     D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
+@@ -1791,6 +1998,13 @@
+     TEXTURE_CelDraw(&tCel, gnPanelOffsetX, gnScreenHeight + gnPanelOffsetY - 0x30, -1, 5, 0);
+     tCel.nFrame = 3;
+     TEXTURE_CelDraw(&tCel, gnPanelOffsetX + 0x100, gnScreenHeight + gnPanelOffsetY - 0x30, -1, 5, 0);
++    if (IBLIS_SheetDraw(pPlayer))   // Iblis Engine: Diablo's character sheet for a class whose manifest asks (0068)
++    {
++        tCel.pCelFile = GAME_GetBuySellButtonCells();
++        tCel.nFrame = (gbStatScreenButtonDown != 0) + 10;
++        TEXTURE_CelDraw(&tCel, gnPanelOffsetX + 0x80, gnPanelOffsetY + gnScreenHeight - 0x3C, -1, 5, 0);
++        return;
++    }
+ 
+     const int nMouseX = sub_00468730();
+     const int nMouseY = sub_00468740();
