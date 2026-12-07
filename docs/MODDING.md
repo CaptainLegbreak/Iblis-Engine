@@ -296,7 +296,9 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   control panel at the bottom of the screen, centred, in place of Diablo II's, with nothing of Diablo II's control
   panel drawn (orbs, belt, skill buttons, mini panel, stat and skill buttons, help buttons). Its flasks fill with life
   and mana as Diablo's do, and the world is drawn down to the screen's edge beside it
-  (engine/patches/0079-diablo-control-panel.patch). For now it is drawn only: its belt, buttons and spell button are
+  (engine/patches/0079-diablo-control-panel.patch). Its eight belt slots hold the belt's first two rows (slots 0 to
+  7): a left click picks up or puts down an item, a right click uses it, and the mouse over a slot names its item;
+  clicks elsewhere on the panel do nothing (engine/patches/0080-diablo-belt.patch). Its buttons and spell button are
   the next steps (docs/DARKENING.md).
 - 1.14d's levels are untouched: the act ranges, towns and portals of levels 0 to 136 work as before, and a profile
   without places has nothing more to do. With `-modlog`, ModLog.txt notes each way that opens.
