@@ -384,7 +384,7 @@ def main():
     # ...Champ, ...Unique (and their (N), (H)) and superuniques.txt "TC Desecrated" (and (N), (H)) name the treasure
     # classes a monster dropping in the terrorized zone uses instead of its own. They go to the engine's columns of the
     # same names (update patches by row), and the treasure classes they reach that 1.14d lacks go to the base patch,
-    # each entry whose item 1.14d doesn't have (D2R's later materials ua1-ua5 and xa1-xa5) left out, a class left
+    # each entry whose item neither 1.14d nor the mod has (D2R's Worldstone shards xa1-xa5) left out, a class left
     # with nothing dropped too. D2R's ConditionCalc column isn't carried; the classes that use it only lead to those
     # materials.
     TC_MON = [f'TreasureClassDesecrated{k}{d}' for d in ('', '(N)', '(H)') for k in ('', 'Champ', 'Unique')]
@@ -406,12 +406,13 @@ def main():
         h, rows = load(a.base, t)
         known |= {r[column(h, k)].lower() for r in rows if r}
     known |= {r[0].lower() for r in plans['uniqueitems'][4]}
+    known |= {r[plans['misc'][3]] for r in plans['misc'][4]}   # the misc items the mod adds (the Colossal statues ua1-ua5)
     def item_slots(r):
         return [(r[tcol_d['item%d' % n]], r[tcol_d['prob%d' % n]] if tcol_d['prob%d' % n] < len(r) else '')
                 for n in range(1, 11) if tcol_d['item%d' % n] < len(r) and r[tcol_d['item%d' % n]].strip()]
     alive = {}
     def live(name, depth=0):
-        base_name = name.split(',')[0].strip()
+        base_name = name.strip().strip('"').split(',')[0].strip()   # "gld,mul=1280": quoted, as the table has it
         low = base_name.lower()
         if low in tcs_b:
             return True
@@ -466,6 +467,71 @@ def main():
         with open(os.path.join(a.out, 'patches', 'base', 'treasureclassex.patch.txt'), 'w', encoding='latin-1', newline='') as f:
             f.write('\t'.join(bcols) + '\r\n' + '\r\n'.join(out_rows) + '\r\n')
         report.append('%-13s %3d Terror Zone treasure classes 1.14d lacks' % ('treasurecl.', len(out_rows)))
+
+    # D2R's own changes to 1.14d's treasure classes (its rates, and the Hell act bosses' Colossal statues), by row. A
+    # class the mod adds comes after every 1.14d row, and a class may only name one before it, so an entry naming
+    # one of those (Ancient Statue 1-5: one pick of three statues) is written out in place: its items, each with the
+    # entry's chance times its own, and the row's other chances and NoDrop scaled to match, the same odds.
+    from math import gcd
+    bcols_u = [th_b[0]] + [c for c in th_b if re.match(r'(?i)^(group|level|picks|unique|set|rare|magic|nodrop|item\d+|prob\d+)$', c)]
+    bcol = {c.lower(): i for i, c in enumerate(th_b)}
+    upd, dropped = [], set()
+    for ri, rb in enumerate(tr_b):
+        if not rb or not rb[0] or rb[0] not in tcs_d:
+            continue
+        rd = tcs_d[rb[0]]
+        entries, scale, ok = [], 1, True
+        for it, pr in item_slots(rd):
+            n = it.strip().strip('"').split(',')[0].strip()
+            if not live(it):
+                continue
+            if n in tcs_d and n.lower() not in tcs_b:
+                sd = tcs_d[n]
+                sub = [(i2, p2) for i2, p2 in item_slots(sd) if live(i2)]
+                pk = sd[tcol_d['picks']] if tcol_d['picks'] < len(sd) else ''
+                nd = sd[tcol_d['nodrop']] if tcol_d['nodrop'] < len(sd) else ''
+                if not sub or (pk.strip() not in ('', '1')) or (nd.strip() not in ('', '0')) or any(
+                        x.split(',')[0].strip() in tcs_d and x.split(',')[0].strip().lower() not in tcs_b for x, _ in sub):
+                    # a chain of the mod's classes (D2R's Worldstone Shards, its terrorize-an-act materials, with
+                    # conditions): left out, as the entries for items the mod lacks
+                    dropped.add(n)
+                    continue
+                total = sum(int(p2 or 0) for _, p2 in sub)
+                entries.append((None, int(pr or 0), sub, total))
+                scale = scale * total // gcd(scale, total)
+            else:
+                entries.append((it, int(pr or 0), None, 1))
+        if not ok:
+            sys.exit('treasureclassex: %r names a class that cannot be written out in place' % rb[0])
+        slots = []
+        for it, pr, sub, total in entries:
+            if sub is None:
+                slots.append((it, str(pr * scale)))
+            else:
+                slots += [(i2, str(pr * int(p2 or 0) * scale // total)) for i2, p2 in sub]
+        if len(slots) > 10:
+            sys.exit('treasureclassex: %r would need %d entries' % (rb[0], len(slots)))
+        vals = []
+        for c in bcols_u:
+            m = re.match(r'(?i)^(item|prob)(\d+)$', c)
+            if m:
+                k = int(m.group(2)) - 1
+                vals.append((slots[k][0] if m.group(1).lower() == 'item' else slots[k][1]) if k < len(slots) else '')
+            elif c.lower() == 'nodrop':
+                v = rd[tcol_d['nodrop']] if tcol_d['nodrop'] < len(rd) else ''
+                vals.append(str(int(v) * scale) if v.strip() else '')
+            elif c.lower() in tcol_d and tcol_d[c.lower()] < len(rd):
+                vals.append(rd[tcol_d[c.lower()]])
+            else:
+                vals.append('')
+        norm = lambda v: v.strip().strip('"')
+        base_vals = [norm(rb[bcol[c.lower()]]) if bcol[c.lower()] < len(rb) else '' for c in bcols_u]
+        if [norm(v) for v in vals] != base_vals:
+            upd.append('%d\t%s' % (ri + 1, '\t'.join(vals)))
+    if upd:
+        with open(os.path.join(a.out, 'patches', 'update', 'treasureclassex.patch.txt'), 'w', encoding='latin-1', newline='') as f:
+            f.write('*row\t' + '\t'.join(bcols_u) + '\r\n' + '\r\n'.join(upd) + '\r\n')
+        report.append('%-13s %3d of 1.14d\'s treasure classes as D2R has them (without %d chains: %s)' % ('treasurecl.', len(upd), len(dropped), ', '.join(sorted(dropped)[:3]) + '...'))
     terror_monsters = {}   # monstats row number -> the nine TreasureClassDesecrated cells
     mlow = [x.lower() for x in mh_d]
     for r in mr_d:
@@ -542,6 +608,11 @@ def main():
     names = {name_key[d.lower()]: skill for skill, d in desc_of.items() if name_key.get(d.lower())}
     # the skill pages' names, for the skill tree's tabs (D2R's skills.json has the same keys)
     names.update({'SkillCategoryWa1': 'Demon', 'SkillCategoryWa2': 'Eldritch', 'SkillCategoryWa3': 'Chaos'})
+    # the Colossal Summit's level and statues (D2R's English names: the statues as the act bosses drop them)
+    names.update({'ColossalSummit': 'Colossal Summit', 'ToTheColossalSummit': 'To The Colossal Summit',
+                  'EnteringTheColossalSummit': 'Entering The Colossal Summit',
+                  'ua1': "Talic's Anguish", 'ua2': "Korlic's Pain", 'ua3': "Madawc's Ire",
+                  'ua4': "Bul-Kathos' Nightmare", 'ua5': "Worusk's End"})
     with open(os.path.join(a.out, 'strings', '00-names.json'), 'w', encoding='utf-8') as f:
         json.dump(names, f, indent=1)
     copied = 0
