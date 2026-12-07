@@ -486,7 +486,10 @@ potion can heal its own way. The Darkening's spell books are the example: a magi
 A place's `"populate": "<a level.populate behaviour>"` plans its monsters: once per game, level and difficulty, the
 behaviour lists monstats Ids and the squares they stand on (from the level's corner, as a Diablo I grid's), up to
 1,024. Each room of the place is filled with the planned monsters standing in it when Diablo II would populate it,
-in place of Diablo II's own choice; `-modlog` logs the plan and each room filled.
+in place of Diablo II's own choice; `-modlog` logs the plan and each room filled. An entry named
+`"object:<objects.txt Name>"` is an object instead (engine/patches/0099-populate-objects.patch): it stands on its square
+as a preset object does (the last row of that Name, case-blind, so a mod's own rows win over Diablo II's); a Diablo I
+level's barrels, chests and shrines come this way.
 
 A place's `"resistPenalty": false` (engine/patches/0096-place-resist-penalty.patch) takes away Nightmare's and Hell's
 resistance penalty there (difficultylevels.txt's ResistPenalty, -40 and -100 in the expansion): a player's
