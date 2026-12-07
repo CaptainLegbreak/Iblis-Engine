@@ -215,6 +215,11 @@ the create screen for at most eight.
   as Diablo's spellbook does, the skills the player has that belong to no class and that skilldesc.txt puts on a page,
   each at its page, row and column, in place of the class's own skills. For a class that learns its skills another way
   (the Darkening's Diablo classes learn spells from books). Without it, or with `"tree"`, the class's tree as before.
+  With Diablo's book art too (engine/patches/0064-diablo-spellbook.patch; `"art"` `"spellBook"`, the 320 x 352 book,
+  `"spellBookTabs"`, its four tab images, and `"spellBookIcons"`, small icons numbered as the skills' `IconCel`), the
+  panel is Diablo's spellbook instead: four pages of seven, each skill in its skilldesc page and row with its icon, name,
+  "Level N" and "Mana: N" (or "Skill" for one that costs no mana or is at base level 0); clicking a skill makes it the
+  right hand's, clicking a tab turns the page.
 - **No skill points** (`"skillPoints": false`, engine/patches/0056-class-skill-points.patch): the class gets no skill
   points from its levels or from the quests that give them (the Den of Evil, Radament's book, Izual), for a class that
   learns its skills another way, as the Darkening's Diablo classes learn spells from books. Without it, or with
