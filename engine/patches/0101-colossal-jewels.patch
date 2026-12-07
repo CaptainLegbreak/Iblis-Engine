@@ -1,0 +1,24 @@
+diff -ruN a/Source/D2Game/Ai/AiThink4.cpp b/Source/D2Game/Ai/AiThink4.cpp
+--- a/Source/D2Game/Ai/AiThink4.cpp	2026-12-07 15:26:28.215667461 -0800
++++ b/Source/D2Game/Ai/AiThink4.cpp	2026-12-07 15:26:27.267309245 -0800
+@@ -10872,6 +10872,7 @@
+                 continue;
+             }
+             UNITS_ChangeAnimMode(pStatue, 4);
++            pAncient->dwFlags |= UNITFLAG_NOTC;   // only the last of them drops (D2R 0x14059ABA0; IBLIS_ColossalDeath)
+             t.anAncient[i] = pAncient->dwUnitId;
+             if (t.nLiving < 3)
+                 t.anLiving[t.nLiving++] = pAncient->dwUnitId;
+@@ -10980,7 +10981,12 @@
+         }
+     }
+     if (pState->nLiving == 1)
++    {
++        // the last of them: its summons are due, and its treasure (its Colossal Jewels) drops (D2R 0x140599E62)
+         pState->bLastAncient = 1;
++        if (D2UnitStrc* pLast = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, pState->anLiving[0]))
++            pLast->dwFlags &= ~UNITFLAG_NOTC;
++    }
+     if (pState->nLiving == 0)
+     {
+         const int nFinal = IBLISCOL_Skill(pMonStatsTxt, 6);

@@ -591,6 +591,13 @@ build 93847 image (the notes in iblis-resurrected's queue cover each function), 
   PreventTownPortal and its level group have no 1.14d column. The statues drop from the Hell act bosses, more often
   terrorized (`tools/resurrected_tables.py` carries D2R's treasure classes, docs/DIFFERENCES.md "D2R's treasure
   classes"); `-testportal 137` opens the portal for testing.
+- - **The reward** (engine/patches/0101): each Ancient is spawned with no treasure (UNITFLAG_NOTC, as D2R's 0x14059ABA0
+  registers it), and the last one standing gets its treasure back (0x140599E62), so only the last kill drops: Uber
+  Talic, Uber Madawc or Uber Korlic, one of that Ancient's two Colossal Jewels (Talic: Defender's Bile, Defender's
+  Fire; Madawc: Guardian's Light, Guardian's Thunder; Korlic: Protector's Stone, Protector's Frost). The table tool
+  carries the jewel base (misc.txt `cjw`, its type `cjwl`), the six uniques, the three classes, and the monsters'
+  treasure columns, which D2R names by kind (TreasureClass, ...Champ, ...Unique, ...Quest for 1.14d's
+  TreasureClass1-4): the monsters the mod adds had none before.
 - - **The fight's skills** (engine/patches/0094, SkillBar.cpp and the client's Missile.cpp):
   - server do 168, Talic's Whirlwind (0x140567740): calc3's chance (100 from the first phase) of calc6's skill (Fire
     Twisters) at calc2's level, cast where he stands as an item proc is (D2R 0x14056B020, `IBLIS_CastSkillAtSelf`),
