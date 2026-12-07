@@ -107,6 +107,10 @@ struct ModClass
     int nBase = 0;   // the stock class (0 to 6) whose art, sounds and UI layout it uses where it has none of its own
     bool bFigure = false;
     bool bNoSkillPoints = false;
+    int nBelt = -1;                // "belt": the belts.txt row (0 to 6) used while no belt is worn, -1 Diablo II's (0082)
+    int nManaAdd = 0;              // "manaAdd": mana a new character has on top of its Energy, in 256ths (0091)
+    bool bDiabloExperience = false;          // "experienceRule": "diablo": a kill's experience by Diablo's rule (0093)
+    std::vector<unsigned int> aExperience;   // "experience": the experience each level starts at, from level 1; its length the top level (0092)
     bool bDiabloSheet = false;     // "characterPanel": "diablo": Diablo's character sheet in place of the panel (0068)
     std::string sOwnSkill;         // "ownSkill": the skills.txt name of the class's own skill, first in its spellbook (0067)
     bool bSpellbook = false;       // "skillPanel": "spellbook": the skill panel shows the classless skills the player has   // "skillPoints": false: no skill points from levels or quests (skills learned another way)
@@ -131,6 +135,7 @@ struct ModPlace
     };
     std::vector<Exit> aExits;                    // "exits": the ways to other places, each a linked pair
     std::string sPopulate;                       // "populate": its level.populate behaviour
+    std::string sDrop;                           // "drop": the monster.drop behaviour its monsters drop by (0089)
     bool bDiabloUi = false;                      // "ui": "diablo": its mod's "uiArt" screens for every class (0075)
 };
 
@@ -818,8 +823,9 @@ void ReadManifest(Mod& tMod)
         for (const auto& tMember : pUiArt->aMembers)
         {
             if (tMember.second.eType != Json::String || tMember.second.sValue.empty() || (tMember.first != "charSheet" && tMember.first != "charButtons"
-                && tMember.first != "controlPanel" && tMember.first != "controlBulbs"))
-                Fail("The mod \"" + tMod.sId + "\": \"uiArt\" has \"" + tMember.first + "\"; its art is charSheet, charButtons, controlPanel and controlBulbs (file names).");
+                && tMember.first != "controlPanel" && tMember.first != "controlBulbs" && tMember.first != "controlButtons"
+                && tMember.first != "inventoryTable"))
+                Fail("The mod \"" + tMod.sId + "\": \"uiArt\" has \"" + tMember.first + "\"; its art is charSheet, charButtons, controlPanel, controlBulbs and controlButtons (file names), and inventoryTable (a table in the mod).");
             tMod.aUiArt[tMember.first] = tMember.second.sValue;
         }
     }
@@ -898,6 +904,12 @@ void ReadManifest(Mod& tMod)
                 if (pPopulate->eType != Json::String || pPopulate->sValue.empty())
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"populate\" that isn't a behaviour's name.");
                 tPlace.sPopulate = pPopulate->sValue;
+            }
+            if (const Json* pDrop = tItem.Get("drop"))
+            {
+                if (pDrop->eType != Json::String || pDrop->sValue.empty())
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"drop\" that isn't a behaviour's name.");
+                tPlace.sDrop = pDrop->sValue;
             }
             if (const Json* pExits = tItem.Get("exits"))
             {
@@ -996,6 +1008,41 @@ void ReadManifest(Mod& tMod)
                 if (pPoints->eType != Json::Bool)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"skillPoints\" that isn't true or false.");
                 tClass.bNoSkillPoints = !pPoints->bValue;
+            }
+            if (const Json* pBelt = tItem.Get("belt"))
+            {
+                if (pBelt->eType != Json::Number || pBelt->fValue < 0 || pBelt->fValue > 6 || pBelt->fValue != (int)pBelt->fValue)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"belt\" that isn't a belts.txt row from 0 to 6.");
+                tClass.nBelt = (int)pBelt->fValue;
+            }
+            if (const Json* pMana = tItem.Get("manaAdd"))
+            {
+                if (pMana->eType != Json::Number || pMana->fValue < 0 || pMana->fValue > 1000)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"manaAdd\" that isn't a number from 0 to 1000.");
+                tClass.nManaAdd = (int)(pMana->fValue * 256 + 0.5);
+            }
+            if (const Json* pRule = tItem.Get("experienceRule"))
+            {
+                if (pRule->eType != Json::String || (pRule->sValue != "diablo" && pRule->sValue != "diablo2"))
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has an \"experienceRule\" that isn't \"diablo\" or \"diablo2\".");
+                tClass.bDiabloExperience = pRule->sValue == "diablo";
+            }
+            if (const Json* pExp = tItem.Get("experience"))
+            {
+                bool bGood = pExp->eType == Json::Array && pExp->aItems.size() >= 2 && pExp->aItems.size() <= 99;
+                double fLast = -1;
+                for (size_t i = 0; bGood && i < pExp->aItems.size(); ++i)
+                {
+                    const Json& tStep = pExp->aItems[i];
+                    bGood = tStep.eType == Json::Number && tStep.fValue == (double)(unsigned int)tStep.fValue &&
+                            tStep.fValue >= fLast && (i > 0 || tStep.fValue == 0);
+                    fLast = tStep.fValue;
+                    if (bGood)
+                        tClass.aExperience.push_back((unsigned int)tStep.fValue);
+                }
+                if (!bGood)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has an \"experience\" that isn't a list of 2 to 99 "
+                         "whole numbers, from 0 and never falling.");
             }
             if (const Json* pPrefix = tItem.Get("soundPrefix"))
             {
@@ -1371,7 +1418,7 @@ std::string& BehaviourReport()
     return s;
 }
 
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move", "item.use", "item.requirement" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move", "item.use", "item.requirement", "monster.drop" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -1506,6 +1553,8 @@ void LoadNatives(ModState& tState)
                 Need(tPlace.sD1Generate, "level.generate", "to make its level");
             if (!tPlace.sPopulate.empty())
                 Need(tPlace.sPopulate, "level.populate", "to plan its monsters");
+            if (!tPlace.sDrop.empty())
+                Need(tPlace.sDrop, "monster.drop", "for its monsters' drops");
         }
     }
     if (HasFlag("modreport") && !Behaviours().empty())
@@ -1735,6 +1784,48 @@ extern "C" int IBLIS_ModClassSkillPoints(int nClass, int nPoints)
     return pClass && pClass->bNoSkillPoints ? 0 : nPoints;
 }
 
+// The belts.txt row a class's belt is while it wears none ("belt", 0 to 6): Diablo has no belts, its eight slots always
+// there, so a Diablo class says 1 (the sash's eight). Diablo II's row 2 (four slots) for every other class.
+// D2Common/INVENTORY/Inventory.cpp, D2Game/ITEMS/ItemMode.cpp, D2Client/UI/panel.cpp (engine/patches/0082)
+extern "C" int IBLIS_ModClassBelt(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && pClass->nBelt >= 0 ? pClass->nBelt : 2;
+}
+
+// The mana a new character of a class has on top of its Energy ("manaAdd", in 256ths as the stat is): Diablo II starts
+// every class with mana equal to Energy, Diablo some classes with more (a Sorcerer twice his Magic). 0 for every other
+// class. D2Game/Unknown_00570420.cpp, PLAYERSTATS_SetStatsForStartingAct (engine/patches/0091)
+extern "C" int IBLIS_ModClassManaAdd(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass ? pClass->nManaAdd : 0;
+}
+
+// A class's own experience table ("experience"): the experience each level starts at, level 1's (0) first, as a column
+// of experience.txt is, and its top level the list's length (Diablo's 50). 0 for every other class, which keeps
+// experience.txt's (a class past Diablo II's seven reads the Amazon's column, as 1.14d does).
+// D2Common/DATATBLS/DataTbls.cpp: DATATBLS_GetLevelThreshold, DATATBLS_GetMaxLevel, DATATBLS_GetCurrentLevelFromExp
+// (engine/patches/0092)
+extern "C" int IBLIS_ModClassExperience(int nClass, const unsigned int** ppLevels)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    if (!pClass || pClass->aExperience.empty())
+        return 0;
+    *ppLevels = pClass->aExperience.data();
+    return (int)pClass->aExperience.size();
+}
+
+// Whether a class takes a kill's experience by Diablo's rule ("experienceRule": "diablo"): the monster's experience x
+// (1 + (its level - the player's) / 10), none below 0 (devilution player.cpp AddPlrExperience), in place of Diablo II's
+// level-difference tables and experience.txt's ExpRatio. 0 for every other class.
+// D2Game/UNIT/SUnitDmg.cpp, SUNITDMG_ComputeExperienceGain (engine/patches/0093)
+extern "C" int IBLIS_ModClassDiabloExperience(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && pClass->bDiabloExperience;
+}
+
 // A class's own art, by what it is for (createScreen, skillIcons, skillTree), or "" when it uses its base's.
 extern "C" const char* IBLIS_ModClassArt(int nClass, const char* szWhat)
 {
@@ -1952,6 +2043,141 @@ extern "C" const char* IBLIS_ModPlaceUiArt(int nLevelId, const char* szWhat)
         }
     }
     return "";
+}
+
+// Diablo's inventory in a Diablo place (engine/patches/0087): the mod's "uiArt" "inventoryTable", a tab-separated table in
+// the mod with inventory.txt's columns for a 640 x 480 screen (the panel at x 320 to 640, y 0 to 352) and a "panel"
+// column (the panel's art, a file name as GAME_LoadUiCelFile takes it), one row per class: a stock class by its name
+// (Amazon ... Assassin), a mod's class by its name or "anything:its name" (darkening:warrior). For the class nClass in
+// level nLevelId, fills aValues with the row's 72 numbers in inventory.txt's order (inv 4, grid 8, then left, right,
+// top, bottom, width, height of rArm, torso, lArm, head, neck, rHand, lHand, belt, feet, gloves) and *pszPanel with
+// its art; 0 where the place isn't Diablo's, the mod names no table, or the table has no row for the class.
+namespace
+{
+std::string ReadModFile(Mod& tMod, const std::string& sRelative);
+struct ClassicInvRow
+{
+    std::string sKey, sPanel;
+    int aValues[72];
+};
+std::map<std::string, std::vector<ClassicInvRow>>& ClassicInvTables()
+{
+    static std::map<std::string, std::vector<ClassicInvRow>> aTables;
+    return aTables;
+}
+const std::vector<ClassicInvRow>& ClassicInvTable(Mod& tMod, const std::string& sFile)
+{
+    auto& aTables = ClassicInvTables();
+    const std::string sKey = tMod.sId + "|" + sFile;
+    const auto itFound = aTables.find(sKey);
+    if (itFound != aTables.end())
+        return itFound->second;
+    std::vector<ClassicInvRow>& aRows = aTables[sKey];
+    const std::string sText = ReadModFile(tMod, sFile);
+    std::vector<std::vector<std::string>> aLines;
+    size_t nAt = 0;
+    while (nAt < sText.size())
+    {
+        size_t nEnd = sText.find('\n', nAt);
+        if (nEnd == std::string::npos)
+            nEnd = sText.size();
+        std::string sLine = sText.substr(nAt, nEnd - nAt);
+        if (!sLine.empty() && sLine.back() == '\r')
+            sLine.pop_back();
+        std::vector<std::string> aCells;
+        size_t nCell = 0;
+        for (;;)
+        {
+            const size_t nTab = sLine.find('\t', nCell);
+            aCells.push_back(sLine.substr(nCell, nTab == std::string::npos ? std::string::npos : nTab - nCell));
+            if (nTab == std::string::npos)
+                break;
+            nCell = nTab + 1;
+        }
+        aLines.push_back(aCells);
+        nAt = nEnd + 1;
+    }
+    if (aLines.empty())
+        return aRows;
+    static const char* const kParts[10] = { "rArm", "torso", "lArm", "head", "neck", "rHand", "lHand", "belt", "feet", "gloves" };
+    static const char* const kEdges[6] = { "Left", "Right", "Top", "Bottom", "Width", "Height" };
+    std::vector<std::string> aNames = { "invLeft", "invRight", "invTop", "invBottom", "gridX", "gridY", "gridLeft", "gridRight",
+        "gridTop", "gridBottom", "gridBoxWidth", "gridBoxHeight" };
+    for (const char* szPart : kParts)
+        for (const char* szEdge : kEdges)
+            aNames.push_back(std::string(szPart) + szEdge);
+    const std::vector<std::string>& aHeader = aLines[0];
+    int aColumn[72];
+    int nKey = -1, nPanel = -1;
+    for (size_t i = 0; i < aHeader.size(); ++i)
+    {
+        if (aHeader[i] == "class")
+            nKey = (int)i;
+        else if (aHeader[i] == "panel")
+            nPanel = (int)i;
+    }
+    for (int n = 0; n < 72; ++n)
+    {
+        aColumn[n] = -1;
+        for (size_t i = 0; i < aHeader.size(); ++i)
+            if (aHeader[i] == aNames[n])
+                aColumn[n] = (int)i;
+        if (aColumn[n] < 0)
+            Fail("The mod \"" + tMod.sId + "\": its inventory table " + sFile + " has no column " + aNames[n] + ".");
+    }
+    if (nKey < 0 || nPanel < 0)
+        Fail("The mod \"" + tMod.sId + "\": its inventory table " + sFile + " needs the columns class and panel.");
+    for (size_t nLine = 1; nLine < aLines.size(); ++nLine)
+    {
+        const std::vector<std::string>& aCells = aLines[nLine];
+        if (aCells.size() < aHeader.size() || aCells[nKey].empty())
+            continue;
+        ClassicInvRow tRow;
+        tRow.sKey = Lower(aCells[nKey]);
+        tRow.sPanel = aCells[nPanel];
+        for (int n = 0; n < 72; ++n)
+            tRow.aValues[n] = std::atoi(aCells[aColumn[n]].c_str());
+        aRows.push_back(tRow);
+    }
+    return aRows;
+}
+}
+
+extern "C" int IBLIS_ModClassicInventory(int nLevelId, int nClass, int* aValues, const char** pszPanel)
+{
+    if (nLevelId <= 0 || !aValues || !pszPanel)
+        return 0;
+    static const char* const kStock[7] = { "amazon", "sorceress", "necromancer", "paladin", "barbarian", "druid", "assassin" };
+    std::string sName;
+    if (nClass >= 0 && nClass < 7)
+        sName = kStock[nClass];
+    else if (const ModClass* pClass = ModClassAt(nClass))
+        sName = Lower(pClass->sName);
+    else
+        return 0;
+    for (const auto& pMod : State().aMods)
+    {
+        for (const ModPlace& tPlace : pMod->aPlaces)
+        {
+            if (!tPlace.bDiabloUi || LevelIdByName(tPlace.sLevel) != nLevelId)
+                continue;
+            const auto itTable = pMod->aUiArt.find("inventoryTable");
+            if (itTable == pMod->aUiArt.end())
+                return 0;
+            for (const ClassicInvRow& tRow : ClassicInvTable(*pMod, itTable->second))
+            {
+                const size_t nColon = tRow.sKey.find(':');
+                if (tRow.sKey != sName && (nColon == std::string::npos || tRow.sKey.substr(nColon + 1) != sName))
+                    continue;
+                for (int n = 0; n < 72; ++n)
+                    aValues[n] = tRow.aValues[n];
+                *pszPanel = tRow.sPanel.c_str();
+                return 1;
+            }
+            return 0;
+        }
+    }
+    return 0;
 }
 
 // Whether a level a mod adds is a town ("town": true): no fighting there, as in the acts' towns.
@@ -3836,6 +4062,76 @@ extern "C" const IblisSpawnPlan* IBLIS_ModPopulate(int nLevelId, unsigned int nG
     }
     aPlans[tKey] = pPlan;
     return pPlan ? &pPlan->tPlan : nullptr;
+}
+
+// A monster killed in level nLevelId: the monster.drop behaviour its place names, if any (server side; 0089). 1 when
+// the behaviour gave the drop, written into *pDrop.
+extern "C" int IBLIS_ModMonsterDrop(int nLevelId, IblisMonsterDrop* pDrop)
+{
+    for (const auto& pMod : State().aMods)
+    {
+        for (const ModPlace& tPlace : pMod->aPlaces)
+        {
+            if (tPlace.sDrop.empty() || LevelIdByName(tPlace.sLevel) != nLevelId)
+                continue;
+            const auto itBehaviour = Behaviours().find(tPlace.sDrop);
+            if (itBehaviour == Behaviours().end())
+                return 0;
+            const std::string sWas = Initialising();
+            Initialising() = itBehaviour->second.sMod;
+            const int bTaken = reinterpret_cast<IblisMonsterDropFn>(itBehaviour->second.pfn)(pDrop);
+            Initialising() = sWas;
+            if (State().bLog && bTaken)
+                AppendFile(State().sBase + "ModLog.txt", "  " + std::string(pDrop->szMonster ? pDrop->szMonster : "?") + " (level "
+                    + std::to_string(pDrop->nLevel) + ") dropped by " + tPlace.sDrop + ": " + std::to_string(pDrop->nGold) + " gold, "
+                    + (pDrop->szItem ? pDrop->szItem : "no item") + " quality " + std::to_string(pDrop->nQuality)
+                    + (pDrop->szPrefix ? std::string(" ") + pDrop->szPrefix : "") + (pDrop->szSuffix ? std::string(" ") + pDrop->szSuffix : "")
+                    + (pDrop->szUnique ? std::string(" ") + pDrop->szUnique : "")
+                    + (pDrop->szChargedSkill ? std::string(", ") + std::to_string(pDrop->nCharges) + " charges of level " + std::to_string(pDrop->nChargedLevel) + " " + pDrop->szChargedSkill : "") + "\r\n");
+            return bTaken;
+        }
+    }
+    return 0;
+}
+
+// Whether level nLevelId's place names a monster.drop behaviour: asked before anything is rolled, so every other
+// level's drops stay 1.14d's to the seed (0089).
+extern "C" int IBLIS_ModHasMonsterDrop(int nLevelId)
+{
+    for (const auto& pMod : State().aMods)
+        for (const ModPlace& tPlace : pMod->aPlaces)
+            if (!tPlace.sDrop.empty() && LevelIdByName(tPlace.sLevel) == nLevelId)
+                return 1;
+    return 0;
+}
+
+// The same for D2Game, which doesn't see the mod header: the request's fields in, the result's out (0089).
+extern "C" int IBLIS_ModMonsterDropFlat(int nLevelId, const char* szMonster, int nLevel, int nBaseLevel, int nDifficulty, int bUnique,
+    unsigned int nSeed, int* pnGold, const char** pszItem, int* pnItemLevel, int* pnQuality, const char** pszPrefix,
+    const char** pszSuffix, const char** pszUnique, const char** pszChargedSkill, int* pnChargedLevel, int* pnCharges)
+{
+    IblisMonsterDrop tDrop = {};
+    tDrop.nSize = sizeof(tDrop);
+    tDrop.szMonster = szMonster;
+    tDrop.nLevel = nLevel;
+    tDrop.nBaseLevel = nBaseLevel;
+    tDrop.nDifficulty = nDifficulty;
+    tDrop.bUnique = bUnique;
+    tDrop.nLevelId = nLevelId;
+    tDrop.nSeed = nSeed;
+    if (!IBLIS_ModMonsterDrop(nLevelId, &tDrop))
+        return 0;
+    *pnGold = tDrop.nGold;
+    *pszItem = tDrop.szItem;
+    *pnItemLevel = tDrop.nItemLevel;
+    *pnQuality = tDrop.nQuality;
+    *pszPrefix = tDrop.szPrefix;
+    *pszSuffix = tDrop.szSuffix;
+    *pszUnique = tDrop.szUnique;
+    *pszChargedSkill = tDrop.szChargedSkill;
+    *pnChargedLevel = tDrop.nChargedLevel;
+    *pnCharges = tDrop.nCharges;
+    return 1;
 }
 
 // A player has come into level nLevelId: the place.enter behaviour its place names, if any (server side).

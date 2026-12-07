@@ -51,6 +51,8 @@ struct Client
     bool bChecked = false;      // SID_AUTH_CHECK answered
     Account* pAccount = nullptr;
     std::string sAccount, sUser, sStat, sChannel, sGame, sLastWhisperFrom;
+    std::uint32_t nLockToken = 0;   // its mod lock (E6), given with kSetLock; 0 before
+    std::string sLock;
     bool bInChat = false;
 };
 
@@ -61,6 +63,8 @@ struct Game
     std::uint32_t nState = 0, nCreated = 0, nAddress = 0;
     int nPort = kGamePort;
     int nHost = 0;   // the creator's connection
+    std::uint32_t nLockToken = 0;   // the creator's mod lock when the game was listed
+    std::string sLock;
 };
 
 class Server

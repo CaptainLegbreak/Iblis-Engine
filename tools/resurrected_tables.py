@@ -28,11 +28,10 @@ own art is installed, then WK.
 """
 import argparse, json, os, re, sys
 
-# The AIs D2R added, and the 1.14d AI each monster using one gets until its code is ported: the Colossal Ancients get
-# the Ancients'. The Warlock's demons' GenericPet is ported (the engine's own, engine/patches/0076): its monai.txt row
-# is added (NATIVE_AIS) and the engine runs D2R's pet AI for it.
-AI_STAND_INS = {'ColossalWhirlwind': 'Ancient', 'ColossalThrow': 'Ancient',
-                'ColossalLeap': 'Ancient', 'ColBarbWhirl': 'Ancient', 'ColBarbThrow': 'Ancient', 'ColBarbFrenzy': 'Ancient'}
+# The AIs D2R added that the engine has no code for yet, and the 1.14d AI each monster using one gets until it is
+# ported (none now: the Warlock's demons' GenericPet, engine/patches/0076, and the Colossal Ancients' and their
+# barbarians', 0082, are ported; their monai.txt rows are added, NATIVE_AIS, and the engine runs D2R's AI for them).
+AI_STAND_INS = {}
 
 STRING_FILES = ('skills.json', 'item-modifiers.json', 'item-names.json', 'item-nameaffixes.json', 'monsters.json')
 
@@ -51,7 +50,8 @@ TABLES = {
 }
 
 # The D2R AIs the engine runs natively (their monai.txt rows are added; the others stay stand-ins, AI_STAND_INS).
-NATIVE_AIS = ('GenericPet',)
+NATIVE_AIS = ('GenericPet', 'ColossalWhirlwind', 'ColossalThrow', 'ColossalLeap', 'ColBarbWhirl', 'ColBarbThrow',
+              'ColBarbFrenzy')
 
 # Of these tables, only the new rows a rule takes: D2R's Sunder charms (patch 2.6), the six grand charms that break an
 # immunity, the Warlock's uniques, and the properties they name. The other new rows need code not ported yet
@@ -536,6 +536,64 @@ def main():
             json.dump(private, f, indent=1, ensure_ascii=False)
         report.append('strings       %d of D2R\'s strings copied for the new description lines' % len(private))
     report.append('strings       %d skill names from the tables, %d of D2R\'s string files' % (len(names), copied))
+
+    # objects.txt: D2R's rows past 1.14d's (the placeholder rows of the preset spawners, 573 to 582, then the
+    # Colossal Summit's altar and three statues), in 1.14d's columns, keyed by 1.14d's unread description column,
+    # which takes D2R's Class (1.14d's Name is the display string, which D2R's statues share with Arreat Summit's),
+    # and its *ID as the Id. The engine spawns rows past the spawners as objects and runs the new
+    # object functions (engine/patches/0081, 0082).
+    bh, br = load(a.base, 'objects')
+    dh, dr = load(a.d2r, 'objects')
+    dr = [r for r in dr if r and r[0].lower() != 'expansion']
+    br = [r for r in br if r and r[0].lower() != 'expansion']
+    dlow = [c.lower() for c in dh]
+    alias = {'description - not loaded': 'class', 'id': '*id'}
+    cols = [('description - not loaded', dlow.index('class'))]
+    for c in bh:
+        if c == 'description - not loaded':
+            continue
+        if not c or c.startswith('*'):
+            continue
+        src = alias.get(c.lower(), c.lower())
+        if src in dlow:
+            cols.append((c, dlow.index(src)))
+    new_objects = dr[len(br):]
+    if new_objects:
+        with open(os.path.join(a.out, 'patches', 'base', 'objects.patch.txt'), 'w', encoding='latin-1', newline='') as f:
+            f.write('\t'.join(c for c, _ in cols) + '\r\n')
+            for r in new_objects:
+                f.write('\t'.join(r[i] if i < len(r) else '' for _, i in cols) + '\r\n')
+        report.append('%-13s %3d new rows (%s)' % ('objects', len(new_objects), ', '.join(r[0] for r in new_objects[-4:])))
+
+    # objtype.txt gives each object row its art token, by row: D2R's rows past 1.14d's appended. Its keys repeat
+    # (dummy, statue), so the mod carries the whole table (data\\global\\excel\\objtype.txt replaces 1.14d's).
+    oh, orows = load(a.base, 'objtype')
+    _, odr = load(a.d2r, 'objtype')
+    if len(odr) > len(orows):
+        dst = os.path.join(a.out, 'data', 'global', 'excel')
+        os.makedirs(dst, exist_ok=True)
+        with open(os.path.join(dst, 'objtype.txt'), 'w', encoding='latin-1', newline='') as f:
+            f.write('\t'.join(oh) + '\r\n')
+            for r in orows:
+                f.write('\t'.join(r) + '\r\n')
+            for r in odr[len(orows):]:
+                f.write('\t'.join([r[0], r[1] if len(r) > 1 else ''] + ['0'] * (len(oh) - 2)) + '\r\n')
+        report.append('%-13s %3d new rows (whole table in data\\global\\excel)' % ('objtype', len(odr) - len(orows)))
+
+    # monseq.txt: D2R's new sequences (seq_genericspawner, the Colossal Ancients' summoning) appended to 1.14d's
+    # rows, whose order fixes the sequence numbers. Its key repeats (one row a frame), so the whole table, as objtype.
+    mh, mrows = load(a.base, 'monseq')
+    _, mdr = load(a.d2r, 'monseq')
+    known = {r[0] for r in mrows if r and r[0]}
+    new_frames = [r for r in mdr if r and r[0] and r[0] not in known]
+    if new_frames:
+        dst = os.path.join(a.out, 'data', 'global', 'excel')
+        os.makedirs(dst, exist_ok=True)
+        with open(os.path.join(dst, 'monseq.txt'), 'w', encoding='latin-1', newline='') as f:
+            f.write('\t'.join(mh) + '\r\n')
+            for r in mrows + new_frames:
+                f.write('\t'.join((list(r) + [''] * len(mh))[:len(mh)]) + '\r\n')
+        report.append('%-13s %3d new sequences (whole table in data\\global\\excel)' % ('monseq', len({r[0] for r in new_frames})))
 
     if a.desecrated:
         dst = os.path.join(a.out, 'data', 'hd', 'global', 'excel')
