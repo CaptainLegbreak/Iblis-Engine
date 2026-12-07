@@ -320,6 +320,9 @@ typedef struct IblisEngine
     /* From a skill.cast behaviour: the frames a unit's state has left (0 without it), so a cast can add its time to a
      * running one, as Hellfire's Search does */
     int (*SkillStateLeft)(int nUnitType, unsigned int nUnitId, const char* szState);
+    /* From a skill.cast behaviour run for an item the player chose (nTargetType 4): destroys that item, as Diablo's
+     * Repair does when the item's most durability reaches 0; 1 when it went (engine/patches/0069) */
+    int (*SkillDestroyItem)(void);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);
