@@ -164,9 +164,16 @@ def main():
     exe = sys.argv[1]
     launch = ["wine", exe] if exe.lower().endswith(".exe") and os.name != "nt" else [exe]   # the Windows build, under Wine
     data = tempfile.mkdtemp()
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
+    while True:   # a free port, and the next one free for the realm
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        try:
+            with socket.socket() as s2:
+                s2.bind(("127.0.0.1", port + 1))
+            break
+        except OSError:
+            continue
     server = subprocess.Popen(launch + ["--port", str(port), "--data", data, "--name", "Test Server", "--motd", "Hello.", "--local"], stdout=subprocess.PIPE)
     try:
         server.stdout.readline()
@@ -275,6 +282,51 @@ def main():
         a.say("/f list")
         a.wait_event(0x12, "Deckard, offline")
         check(True, "and the friend shows offline")
+
+        # C6: the realm list, the realm logon, and the realm's own port (MCP).
+        a.send(0x40)
+        realms = a.recv(0x40)
+        _, count, _ = struct.unpack("<3I", realms[:12])
+        check(count == 1 and realms[12:].split(b"\0")[0] == b"Crossroads", "SID_QUERYREALMS2 lists the server's realm")
+        token = 0x5151
+        bad = broken_sha1(struct.pack("<2I", token, a.token) + broken_sha1(b"wrong"))
+        a.send(0x3E, struct.pack("<I", token) + bad + cstr("Crossroads"))
+        check(struct.unpack("<2I", a.recv(0x3E)[:8])[1] == 0x80000002, "a wrong realm proof is refused")
+        proof = broken_sha1(struct.pack("<2I", token, a.token) + broken_sha1(b"password"))
+        a.send(0x3E, struct.pack("<I", token) + proof + cstr("Crossroads"))
+        logon = a.recv(0x3E)
+        words = struct.unpack("<4I", logon[:16])
+        ip = socket.inet_ntoa(logon[16:20])
+        mport = struct.unpack(">H", logon[20:22])[0]
+        chunk2 = logon[24:72]
+        name = logon[72:].split(b"\0")[0].decode()
+        check(words[1] == 0 and ip == "127.0.0.1" and mport == port + 1 and name == "Tyrael", "SID_LOGONREALMEX: the realm's address, its port in network order, the unique name")
+        def mcp_connect():
+            m = socket.create_connection(("127.0.0.1", mport), timeout=5)
+            m.sendall(b"\x01")
+            return m
+        def mcp_send(m, mid, body=b""):
+            m.sendall(struct.pack("<HB", len(body) + 3, mid) + body)
+        def mcp_recv(m):
+            hdr = b""
+            while len(hdr) < 3:
+                hdr += m.recv(3 - len(hdr))
+            n, mid = struct.unpack("<HB", hdr)
+            body = b""
+            while len(body) < n - 3:
+                body += m.recv(n - 3 - len(body))
+            return mid, body
+        m = mcp_connect()
+        mcp_send(m, 0x01, logon[0:16] + chunk2 + cstr(name))
+        check(mcp_recv(m) == (0x01, struct.pack("<I", 0)), "MCP_STARTUP with the lobby's cookie is accepted")
+        mcp_send(m, 0x19, struct.pack("<I", 8))
+        mid, body = mcp_recv(m)
+        check(mid == 0x19 and struct.unpack("<HIH", body[:8]) == (8, 0, 0), "MCP_CHARLIST2: no characters yet")
+        m.close()
+        m = mcp_connect()
+        mcp_send(m, 0x01, logon[0:16] + chunk2 + cstr(name))
+        check(mcp_recv(m)[1] == struct.pack("<I", 0x0C), "a cookie is good once")
+        m.close()
 
         server.terminate(); server.wait()
         server = subprocess.Popen(launch + ["--port", str(port), "--data", data, "--local"], stdout=subprocess.PIPE)
