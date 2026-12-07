@@ -679,6 +679,9 @@ For trying a mod's skills without playing to them; each is off unless given on t
 - `-testobject O,...` makes, once, an object of objects.txt row O for each, in a row east of each player, 6 subtiles
   apart (in that level, with `-testlevel`): `-testobject 583,584,585,586` gives the Resurrected mod's Colossal altar and
   statues (engine/patches/0094).
+- `-testportal L` opens, once, the cube's red portal to level L beside each player when he is in L's act, as
+  cubemain's `Red Portal,lvl=L` output does: `-testlevel 109 -testportal 137` leads to the Resurrected mod's Colossal
+  Summit (engine/patches/0097).
 - `-testoperate S` has each player operate the first of those objects, once, S seconds after it is made, as a click on
   it does: `-testobject 583,584,585,586 -testoperate 4` wakes the Colossal Ancients (engine/patches/0083).
 
