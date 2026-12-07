@@ -1,0 +1,150 @@
+diff -ruN a/Source/D2BNClient/BNetGW.cpp b/Source/D2BNClient/BNetGW.cpp
+--- a/Source/D2BNClient/BNetGW.cpp	2026-12-07 14:23:19.441183208 -0800
++++ b/Source/D2BNClient/BNetGW.cpp	2026-12-07 14:23:15.039428380 -0800
+@@ -5,6 +5,7 @@
+ #include "StormApi.h"
+ #include "StormApi2.h"
+ #include "D2BNClientDecls.h"
++#include "IblisPlatform.h"   // Iblis Engine: Crossroads (docs/CROSSROADS.md)
+ 
+ #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
+ 
+@@ -80,9 +81,8 @@
+         pCurGateway += SStrLen(pCurGateway) + 1;
+         pCurGateway[0] = m_nCurGateway / 10 + '0';
+         pCurGateway[1] = m_nCurGateway % 10 + '0';
+-        const char* szValueName = m_bOverride ? "Override Battle.net gateways" : "Diablo II Battle.net gateways";
+-        D2_ASSERT(!m_pGatewayList[m_nGatewayListSize - 1] && !m_pGatewayList[m_nGatewayListSize - 2], 0xB9);
+-        SRegSaveData("Configuration", szValueName, 0x82, m_pGatewayList, m_nGatewayListSize);
++        // Iblis Engine: the pick is kept in Crossroads.txt, not in Battle.net's registry list.
++        IBLIS_CrossroadsSetCurrent(m_nCurGateway);
+     }
+ 
+     if (m_pGatewayList)
+@@ -336,14 +336,15 @@
+     m_szEmpty[0] = 0;
+     GetBattlenetRealmsList();
+     m_bOverride = 0;
+-    GetGatewayList("Override Battle.net gateways");
+-    if (m_pGatewayList)
+-    {
+-        m_bOverride = 1;
+-    }
+-    else
+-    {
+-        GetGatewayList("Diablo II Battle.net gateways");
++    // Iblis Engine: the gateways are the player's Crossroads servers (Crossroads.txt), never Battle.net's.
++    const char* pCrossroads = 0;
++    int nCrossroads = 0;
++    if (IBLIS_CrossroadsGatewayList(&pCrossroads, &nCrossroads) && nCrossroads > 0)
++    {
++        m_nGatewayListSize = nCrossroads;
++        m_pGatewayList = (char*)SMemAlloc(nCrossroads, ".\\BNetGW.cpp", __LINE__, 0);
++        memcpy(m_pGatewayList, pCrossroads, nCrossroads);
++        m_nVersion = 1000;
+     }
+ 
+     if (m_pGatewayList && m_nVersion < 1000)
+diff -ruN a/Source/D2BNClient/BnDownload.cpp b/Source/D2BNClient/BnDownload.cpp
+--- a/Source/D2BNClient/BnDownload.cpp	2026-12-07 14:23:19.148853560 -0800
++++ b/Source/D2BNClient/BnDownload.cpp	2026-12-07 14:23:15.040496344 -0800
+@@ -836,6 +836,10 @@
+         *pChecksum = 0;
+     if (szExeInfo)
+         *szExeInfo = 0;
++    // Iblis Engine: a Crossroads server checks no version: no archive is fetched and nothing is run from one.
++    if (szExeInfo)
++        SStrCopy(szExeInfo, "Iblis Engine", 0x100);
++    return 1;
+ 
+     void* hArchive = 0;
+     char szDll[0x104] = { 0 };
+@@ -2238,8 +2242,9 @@
+     sub_0051A540_SetValue(nServerToken);
+     sub_0051A560_SetValue(nLogonType);
+     BNDOWNLOAD_SetCheckRevisionValue(szValue);
+-    BNDOWNLOAD_SetArchiveName("");
+-    BNDOWNLOAD_RequestDownload(0x80000001, 3, 0, 0, &tFileTime, szFileName, 0);
++    // Iblis Engine: no version archive is downloaded (Crossroads checks no version); its name alone lets the
++    // version step go on.
++    BNDOWNLOAD_SetArchiveName(*szFileName ? szFileName : "crossroads");
+     return 1;
+ }
+ 
+diff -ruN a/Source/D2BNClient/BnSend.cpp b/Source/D2BNClient/BnSend.cpp
+--- a/Source/D2BNClient/BnSend.cpp	2026-12-07 14:23:18.981302990 -0800
++++ b/Source/D2BNClient/BnSend.cpp	2026-12-07 14:23:15.041637735 -0800
+@@ -321,6 +321,7 @@
+ #include "D2Storm408Elem.h"
+ 
+ #include "D2StormArray408.h"
++#include "IblisPlatform.h"   // Iblis Engine: Crossroads (docs/CROSSROADS.md)
+ 
+ struct D2BnAdClickStrc
+ {
+@@ -1432,6 +1433,7 @@
+     SStrCopy(szText, gtBnGatewayAccess.DNS(gtBnGatewayAccess.m_nCurGateway), nSize);
+     if (SRegLoadString("Diablo II", "BNETIP", 0, szBuffer, 0x100))
+         SStrCopy(szText, szBuffer, nSize);
++    IBLIS_CrossroadsSplitAddress(szText, nSize);   // Iblis Engine: a Crossroads server's ":port"
+ }
+ 
+ // 0x0051C210
+@@ -1789,7 +1791,7 @@
+             {
+                 BNCLIENT_DebugLog("  Try to connect to %s", szToken);
+                 strcpy(pEntry->szAddress, szToken);
+-                pEntry->pSafeSock = FOG_SOCKET_ConnectEx(pEntry->szAddress, 6112, BNSEND_ReceiveThread, 0, "Client->BNet", 1);
++                pEntry->pSafeSock = FOG_SOCKET_ConnectEx(pEntry->szAddress, IBLIS_CrossroadsPort(), BNSEND_ReceiveThread, 0, "Client->BNet", 1);
+                 ++nServers;
+                 ++pEntry;
+                 szToken = strtok(0, " ,;");
+@@ -2316,7 +2318,11 @@
+ // 0x0051E340
+ int __fastcall BNSEND_BuildCDKeyInfoForSlot(D2CDKeyInfoStrc* pInfo, unsigned int dwClientToken, int nSlot)
+ {
+-    return BNSEND_BuildCDKeyInfo(pInfo, GRID_GetCDKey(nSlot), dwClientToken, BNCLIENT_GetServerToken());
++    // Iblis Engine: a Crossroads server is not Blizzard's: nothing of the player's CD key is sent to it.
++    (void)dwClientToken;
++    (void)nSlot;
++    memset(pInfo, 0, sizeof(*pInfo));
++    return 1;
+ }
+ 
+ // 0x005204D0
+diff -ruN a/Source/D2Lang/StrTable/strtable.cpp b/Source/D2Lang/StrTable/strtable.cpp
+--- a/Source/D2Lang/StrTable/strtable.cpp	2026-12-07 14:23:19.603951829 -0800
++++ b/Source/D2Lang/StrTable/strtable.cpp	2026-12-07 14:23:15.042532511 -0800
+@@ -243,8 +243,16 @@
+ extern "C" const wchar_t* IBLIS_ModStringByIndex(int nIndex);
+ extern "C" int IBLIS_StringArgumentsMatch(const wchar_t* pA, const wchar_t* pB);
+ 
++// Iblis Engine: every string the game shows says Crossroads where it said Battle.net (docs/CROSSROADS.md).
++static const Unicode* __fastcall IBLIS_GetStringFromTblIndex(unsigned short nIndex);
++extern "C" const wchar_t* IBLIS_CrossroadsRename(unsigned short nIndex, const wchar_t* pText);
+ const Unicode* __fastcall D2LANG_GetStringFromTblIndex(unsigned short nIndex)
+ {
++    return (const Unicode*)IBLIS_CrossroadsRename(nIndex, (const wchar_t*)IBLIS_GetStringFromTblIndex(nIndex));
++}
++
++static const Unicode* __fastcall IBLIS_GetStringFromTblIndex(unsigned short nIndex)
++{
+     if (const wchar_t* pModText = IBLIS_ModStringByIndex(nIndex))
+         return (const Unicode*)pModText;
+     if (nIndex >= 0x4E20)
+diff -ruN a/Source/Include/IblisPlatform.h b/Source/Include/IblisPlatform.h
+--- a/Source/Include/IblisPlatform.h	2026-12-07 14:23:20.018272723 -0800
++++ b/Source/Include/IblisPlatform.h	2026-12-07 14:23:15.043072548 -0800
+@@ -21,6 +21,12 @@
+ extern "C" int IBLIS_ModTxtTables();   // E3: load every table from its .txt (a profile's patch tables, or -txttables)
+ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int nBaseSize, int* pnSize);
+ extern "C" void IBLIS_ModFree(void* p);
++// Crossroads in the game (docs/CROSSROADS.md, C5): Battle.net's gateways are the player's servers (Crossroads.txt).
++extern "C" int IBLIS_CrossroadsGatewayList(const char** ppList, int* pnSize);   // BNGatewayAccess's format
++extern "C" void IBLIS_CrossroadsSetCurrent(int nGateway);
++extern "C" void IBLIS_CrossroadsSplitAddress(char* szAddress, int nSize);      // drops ":port", kept for the connection
++extern "C" int IBLIS_CrossroadsPort();
++extern "C" const wchar_t* IBLIS_CrossroadsRename(unsigned short nIndex, const wchar_t* pText);   // Battle.net -> Crossroads
+ // The multiplayer content lock (E6, docs/MODDING.md "Multiplayer"): without a profile each returns 1.14d's value.
+ extern "C" int IBLIS_ModLockVersion(int nVersion);                 // the join packet's version: 0xE, or the lock's
+ extern "C" unsigned int IBLIS_ModLockKey(unsigned int nKey);       // the join packet's nKey2: 1.14d's, or the lock's token
