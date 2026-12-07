@@ -1,0 +1,61 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-07 00:13:26.050045184 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-07 00:13:25.189291558 -0800
+@@ -6567,13 +6567,47 @@
+     return MISSMODE_SrvHit44_ExplodingJavelin(pGame, pMissile, pUnit);
+ }
+ 
++// - Server do 44 (D2R 0x140457A10, verified), Echoing Strike's echoingstrike: a missile whose missile data flag 4 is
++//   set re-aims at its owner (D2R every n-th frame by a missiles.txt byte at +0x15D, at least 1; that column has no
++//   name in D2R's file, so here every frame), then it moves as do 1. D2R sets the flag outside the image (the
++//   missile's damage function 16 is a D2RLoader slot); its skill text and D2R's play show the blade dealing damage
++//   both on the way out and on the way back, so the flag is set here when the outward flight would end: the blade
++//   turns back with its full range again, can hit what it already hit (NextHit, NextDelay 20), and ends at the caster.
++static int __fastcall MISSMODE_SrvDo44_EchoingStrike(D2GameStrc* pGame, D2UnitStrc* pMissile)
++{
++    D2MissileDataStrc* pData = pMissile ? pMissile->pMissileData : 0;
++    D2DynamicPathStrc* pPath = pMissile ? pMissile->pDynamicPath : 0;
++    D2UnitStrc* pOwner = pMissile ? SUNIT_GetOwner(pGame, pMissile) : 0;
++    if (pData && pPath && pOwner && !SUNIT_IsDead(pOwner))
++    {
++        if (!(pData->nIblisReturn & 4) && MISSILE_GetCurrentFrame(pMissile) <= 1)
++        {
++            pData->nIblisReturn |= 4;
++            MISSILE_SetCurrentFrame(pMissile, MISSILE_GetTotalFrames(pMissile) + 1);
++        }
++
++        if (pData->nIblisReturn & 4)
++        {
++            if (DRLG_UnitEdgeDistance(pMissile, pOwner) <= 1)
++            {
++                return MISSMODE_SrvDmgHitHandler(pGame, pMissile, 0, 1);
++            }
++
++            PATH_SetPathTarget(pPath, pOwner);
++            PATH_CalculatePath(pPath, pMissile, 0);
++        }
++    }
++
++    return MISSMODE_SrvDo01_BasicMissile(pGame, pMissile);
++}
++
+ static int MISSMODE_IblisRegisterMiasma()
+ {
+     gpfMissileSrvHitFn[42] = &MISSMODE_SrvHit42_BladeWarp;
+     gpfnMissileSrvDoFunctions[39] = &MISSMODE_SrvDo39_Abyss;
+     gpfnMissileSrvDoFunctions[43] = &MISSMODE_SrvDo43_MiasmaMaker;
+     gpfnMissileSrvDoFunctions[45] = &MISSMODE_SrvDo01_BasicMissile;
+-    gpfnMissileSrvDoFunctions[44] = &MISSMODE_SrvDo01_BasicMissile;   // echoingstrike: D2R's return trip (0x140457A10) not ported
++    gpfnMissileSrvDoFunctions[44] = &MISSMODE_SrvDo44_EchoingStrike;
+     gpfnMissileSrvDoFunctions[37] = &MISSMODE_SrvDo37_MiasmaCloudMaker;
+     gpfnMissileSrvDoFunctions[41] = &MISSMODE_SrvDo41_MiasmaCloud;
+     gpfMissileSrvHitFn[41] = &MISSMODE_SrvHit41_MiasmaBolt;
+diff -ruN a/Source/Include/D2MissileData.h b/Source/Include/D2MissileData.h
+--- a/Source/Include/D2MissileData.h	2026-12-07 00:13:26.051695570 -0800
++++ b/Source/Include/D2MissileData.h	2026-12-06 23:44:12.853006724 -0800
+@@ -25,4 +25,5 @@
+     void* pStream; // 0x30
+     unsigned int nIblisWave; // Iblis Engine: D2R's packed wave parameters (Include/IblisFlameWave.h)
+     int nIblisWallCount; // Iblis Engine: D2R's Fire Wall count-down to removal (missile data +0x30 in D2R; SkillSor.cpp)
++    unsigned int nIblisReturn; // Iblis Engine: D2R's flag 4 at missile data +0x30, set while a missile flies back to its owner (MissMode.cpp, server do 44)
+ };
