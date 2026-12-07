@@ -323,6 +323,13 @@ typedef struct IblisEngine
     /* From a skill.cast behaviour run for an item the player chose (nTargetType 4): destroys that item, as Diablo's
      * Repair does when the item's most durability reaches 0; 1 when it went (engine/patches/0069) */
     int (*SkillDestroyItem)(void);
+    /* A mod's own bytes kept with a character, one block per difficulty (0 normal, 1 nightmare, 2 hell), by the mod's id
+     * (szModId) and the player's unit id (engine/patches/0072, docs/QUESTS.md Q1). They are read from
+     * "<name>.<mod id>.state" beside the character's .d2s when he is loaded, and written there when Diablo II saves him;
+     * the .d2s stays 1.14d's. StateRead copies up to nMax bytes and returns the block's size (0: none yet, -1: no such
+     * player); StateWrite replaces the block (at most 65536 bytes) and returns 1 */
+    int (*StateRead)(const char* szModId, unsigned int nPlayerId, int nDifficulty, void* pBuffer, int nMax);
+    int (*StateWrite)(const char* szModId, unsigned int nPlayerId, int nDifficulty, const void* pData, int nSize);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);
