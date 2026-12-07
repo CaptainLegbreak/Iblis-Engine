@@ -1,0 +1,162 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-07 02:06:13.101160884 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-07 02:06:11.850782131 -0800
+@@ -6439,6 +6439,62 @@
+     return MISSMODE_SrvDo01_BasicMissile(pGame, pMissile);
+ }
+ 
++// D2R's link pulse (0x140466530 through 0x140466310, from their disassembly): a cloud whose row has Param1 set
++// ("damage is applied on the link": miasmachainscloud) hits every unit along the link from its owner (the anchor,
++// "Source") to itself, within its radius, while the owner is within the link's length (its maker's SrvCalc1).
++struct IblisLinkArgs
++{
++    D2DamageStrc* pDamage;
++    int nX1, nY1, nX2, nY2;
++    int nRadius;
++};
++
++int __fastcall SKILLS_AuraCallback_ApplyAreaDamage(D2AuraCallbackStrc* pAuraCallback, D2UnitStrc* pUnit); // 0x0056BA90
++
++static int __fastcall MISSMODE_IblisLinkCallback(D2AuraCallbackStrc* pAuraCallback, D2UnitStrc* pUnit)
++{
++    IblisLinkArgs* pArgs = (IblisLinkArgs*)pAuraCallback->pArgs;
++    const long long nDX = pArgs->nX2 - pArgs->nX1;
++    const long long nDY = pArgs->nY2 - pArgs->nY1;
++    const long long nPX = CLIENTS_GetUnitX(pUnit) - pArgs->nX1;
++    const long long nPY = CLIENTS_GetUnitY(pUnit) - pArgs->nY1;
++    const long long nLength = nDX * nDX + nDY * nDY;
++    long long nCX = nPX, nCY = nPY;
++    if (nLength > 0)
++    {
++        long long nDot = nPX * nDX + nPY * nDY;
++        nDot = nDot < 0 ? 0 : nDot > nLength ? nLength : nDot;
++        nCX = nPX - nDX * nDot / nLength;
++        nCY = nPY - nDY * nDot / nLength;
++    }
++    if (nCX * nCX + nCY * nCY > (long long)pArgs->nRadius * pArgs->nRadius)
++        return 0;
++    D2AuraCallbackStrc tCallback = *pAuraCallback;
++    tCallback.pArgs = pArgs->pDamage;
++    return SKILLS_AuraCallback_ApplyAreaDamage(&tCallback, pUnit);
++}
++
++static void MISSMODE_IblisLinkDamage(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pOwner, int nRadius, D2DamageStrc* pDamage, unsigned int nAuraFilter)
++{
++    IblisLinkArgs tArgs;
++    tArgs.pDamage = pDamage;
++    tArgs.nX1 = CLIENTS_GetUnitX(pOwner);
++    tArgs.nY1 = CLIENTS_GetUnitY(pOwner);
++    tArgs.nX2 = CLIENTS_GetUnitX(pMissile);
++    tArgs.nY2 = CLIENTS_GetUnitY(pMissile);
++    tArgs.nRadius = nRadius;
++    const int nDX = tArgs.nX2 - tArgs.nX1;
++    const int nDY = tArgs.nY2 - tArgs.nY1;
++    const int nLinkLength = pMissile->pMissileData && pMissile->pMissileData->nIblisLinkLength > 0 ? pMissile->pMissileData->nIblisLinkLength : 40;
++    if (nDX * nDX + nDY * nDY > nLinkLength * nLinkLength)
++        return;   // the link is cut while the owner is too far
++    int nHalf = 0;
++    while (nHalf * nHalf * 4 < nDX * nDX + nDY * nDY)
++        ++nHalf;
++    SKILLS_IterateAuraTargets(pGame, pMissile, (tArgs.nX1 + tArgs.nX2) / 2, (tArgs.nY1 + tArgs.nY2) / 2, nHalf + nRadius + 1,
++                              nAuraFilter ? nAuraFilter : 0x8583, MISSMODE_IblisLinkCallback, &tArgs, 0, ".\\MISSILES\\MissMode.cpp", __LINE__);
++}
++
+ static int __fastcall MISSMODE_SrvDo41_MiasmaCloud(D2GameStrc* pGame, D2UnitStrc* pMissile)
+ {
+     D2MissilesTxt* pTxt = SKILLS_GetMissilesTxtRecordFromUnit(pMissile);
+@@ -6454,7 +6510,10 @@
+         MISSMODE_FillDamageParams(pGame, pOwner, pMissile, 0, &damage);
+         damage.dwHitFlags |= pTxt->dwHitFlags;
+         damage.wResultFlags |= pTxt->wResultFlags;
+-        SKILLS_ApplyAreaDamage(pGame, pMissile, 0, 0, nRadius, &damage, pSkillsTxtRecord->dwAuraFilter);
++        if (pTxt->dwParam[0] > 0)
++            MISSMODE_IblisLinkDamage(pGame, pMissile, pOwner, nRadius, &damage, pSkillsTxtRecord->dwAuraFilter);
++        else
++            SKILLS_ApplyAreaDamage(pGame, pMissile, 0, 0, nRadius, &damage, pSkillsTxtRecord->dwAuraFilter);
+     }
+     return MISSMODE_SrvDo01_BasicMissile(pGame, pMissile);
+ }
+@@ -6476,9 +6535,30 @@
+ //   target unit, else its point), Param4 set making it end on reaching the point (1.14d's create flag 0x400), and
+ //   send it to every client, as D2R's own packet 0x73 batch does; then they end. D2R picks the target by Param1/2
+ //   (0x140466820, not read yet) and sends up to five a packet.
+-// - Server do 45 (D2R 0x140457B10, parked, not read yet), miasmachains: moves as do 1 here.
++// - Server do 45 (D2R 0x140457B10, parked; written from its disassembly): miasmachains stay bound to their unit.
+ extern "C" void IBLIS_MissileSendToClients(D2GameStrc* pGame, D2UnitStrc* pMissile);
+ 
++static int MISSMODE_IblisCountOwned(D2UnitStrc* pOwner, int nMissile)
++{
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pOwner);
++    if (!pRoom)
++        return 0;
++    D2ActiveRoomStrc** ppRooms = 0;
++    int nRooms = 0;
++    DUNGEON_GetAdjacentRoomsListFromRoom(pRoom, &ppRooms, &nRooms);
++    int nCount = 0;
++    for (int i = 0; i < nRooms; ++i)
++    {
++        for (D2UnitStrc* pUnit = ppRooms[i]->pUnitFirst; pUnit; pUnit = pUnit->ptRoomNext)
++        {
++            if (pUnit->dwUnitType == UNIT_MISSILE && pUnit->dwClassId == nMissile && pUnit->pMissileData
++                && pUnit->pMissileData->dwOwnerGUID == pOwner->dwUnitId && pUnit->pMissileData->nOwnerType == pOwner->dwUnitType)
++                ++nCount;
++        }
++    }
++    return nCount;
++}
++
+ static int __fastcall MISSMODE_SrvDo43_MiasmaMaker(D2GameStrc* pGame, D2UnitStrc* pMissile)
+ {
+     D2MissilesTxt* pTxt = SKILLS_GetMissilesTxtRecordFromUnit(pMissile);
+@@ -6510,10 +6590,32 @@
+         missileParams.dwFlags |= 0x20;
+     if (pTxt->dwParam[3] > 0)
+         missileParams.dwFlags |= 0x400;
+-    IBLIS_MissileSendToClients(pGame, MISSILES_CreateMissileFromParams(pGame, &missileParams));
++    // "if greater than 0, missile limit" (the maker's CltCalc1): no more of its sub-missile while its owner has that
++    // many in flight around him
++    const int nLimit = pTxt->dwCltCalc != (unsigned int)-1 ? MISSILE_EvaluateMissileFormula(pMissile, pOwner, pTxt->dwCltCalc, pMissile->dwClassId, MISSILE_GetLevel(pMissile)) : 0;
++    if (nLimit > 0 && MISSMODE_IblisCountOwned(pOwner, missileParams.nMissile) >= nLimit)
++        return 2;
++    D2UnitStrc* pCreated = MISSILES_CreateMissileFromParams(pGame, &missileParams);
++    if (pCreated && pCreated->pMissileData && pTxt->dwSrvCalc != (unsigned int)-1)
++        pCreated->pMissileData->nIblisLinkLength = MISSILE_EvaluateMissileFormula(pMissile, pOwner, pTxt->dwSrvCalc, pMissile->dwClassId, MISSILE_GetLevel(pMissile));
++    IBLIS_MissileSendToClients(pGame, pCreated);
+     return 2;
+ }
+ 
++// D2R 0x140457B10 / 0x140466B40 (from their disassembly), miasmachains: the chain stays bound to its unit, re-aiming
++// at it every frame (missiles.txt's re-aim period, a byte D2R's file doesn't name, is 1 here), then moves as do 1.
++static int __fastcall MISSMODE_SrvDo45_MiasmaChains(D2GameStrc* pGame, D2UnitStrc* pMissile)
++{
++    D2DynamicPathStrc* pPath = pMissile ? pMissile->pDynamicPath : 0;
++    D2UnitStrc* pTarget = pPath ? PATH_GetTargetUnit(pPath) : 0;
++    if (pTarget && !SUNIT_IsDead(pTarget) && DRLG_UnitEdgeDistance(pMissile, pTarget) > 0)
++    {
++        PATH_SetPathTarget(pPath, pTarget);
++        PATH_CalculatePath(pPath, pMissile, 0);
++    }
++    return MISSMODE_SrvDo01_BasicMissile(pGame, pMissile);
++}
++
+ // - Server do 39 (D2R 0x1404576B0, parked; written from its disassembly), Abyss's abysscenter and abyssexplode:
+ //   every Param1 frames (at least 1) the missile's damage, with its row's hit and result flags, to the units within
+ //   its Radius (D2R's formula column, engine/patches/0044; none, no pulse), units filter 0xA783 as D2R passes; result
+@@ -6606,7 +6708,7 @@
+     gpfMissileSrvHitFn[42] = &MISSMODE_SrvHit42_BladeWarp;
+     gpfnMissileSrvDoFunctions[39] = &MISSMODE_SrvDo39_Abyss;
+     gpfnMissileSrvDoFunctions[43] = &MISSMODE_SrvDo43_MiasmaMaker;
+-    gpfnMissileSrvDoFunctions[45] = &MISSMODE_SrvDo01_BasicMissile;
++    gpfnMissileSrvDoFunctions[45] = &MISSMODE_SrvDo45_MiasmaChains;
+     gpfnMissileSrvDoFunctions[44] = &MISSMODE_SrvDo44_EchoingStrike;
+     gpfnMissileSrvDoFunctions[37] = &MISSMODE_SrvDo37_MiasmaCloudMaker;
+     gpfnMissileSrvDoFunctions[41] = &MISSMODE_SrvDo41_MiasmaCloud;
+diff -ruN a/Source/Include/D2MissileData.h b/Source/Include/D2MissileData.h
+--- a/Source/Include/D2MissileData.h	2026-12-07 02:06:13.102072428 -0800
++++ b/Source/Include/D2MissileData.h	2026-12-07 01:53:04.967137816 -0800
+@@ -26,4 +26,5 @@
+     unsigned int nIblisWave; // Iblis Engine: D2R's packed wave parameters (Include/IblisFlameWave.h)
+     int nIblisWallCount; // Iblis Engine: D2R's Fire Wall count-down to removal (missile data +0x30 in D2R; SkillSor.cpp)
+     unsigned int nIblisReturn; // Iblis Engine: D2R's flag 4 at missile data +0x30, set while a missile flies back to its owner (MissMode.cpp, server do 44)
++    int nIblisLinkLength; // Iblis Engine: a Miasma Chains link's length in subtiles, from its maker's SrvCalc1 (MissMode.cpp, server do 43)
+ };
