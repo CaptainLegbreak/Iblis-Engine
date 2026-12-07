@@ -242,6 +242,10 @@ the create screen for at most eight.
   when it is picked up or shift-clicked, and what falls out when a belt comes off. Diablo has no belts, its eight
   slots always there, so the Darkening's Diablo classes say 1 (the sash's eight). A belt worn still counts as in
   Diablo II.
+- **Mana on top of Energy** (`"manaAdd": 35`, engine/patches/0091-class-mana-add.patch): mana a new character of the
+  class has on top of its Energy (halves allowed). Diablo II starts every class with mana equal to Energy, Diablo
+  some with more: its Sorcerer has twice his Magic, so the Darkening's says 35 on top of 35 Energy. Its gains per level
+  and per point stay charstats.txt's (ManaPerLevel, ManaPerMagic); life needs no key, charstats.txt's hpadd says it.
 - **Whole-sprite classes** (`"sprite": "whole"`, engine/patches/0014-whole-sprites.patch): the class is drawn as
   one figure per mode and direction, as Diablo I draws its heroes, instead of Diablo II's layers. Its COFs have one
   layer, the torso (`TR`), and that layer's files are named by the body armour's weight (`lit`, `med`, `hvy`, from

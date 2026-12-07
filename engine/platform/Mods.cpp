@@ -108,6 +108,7 @@ struct ModClass
     bool bFigure = false;
     bool bNoSkillPoints = false;
     int nBelt = -1;                // "belt": the belts.txt row (0 to 6) used while no belt is worn, -1 Diablo II's (0082)
+    int nManaAdd = 0;              // "manaAdd": mana a new character has on top of its Energy, in 256ths (0091)
     bool bDiabloSheet = false;     // "characterPanel": "diablo": Diablo's character sheet in place of the panel (0068)
     std::string sOwnSkill;         // "ownSkill": the skills.txt name of the class's own skill, first in its spellbook (0067)
     bool bSpellbook = false;       // "skillPanel": "spellbook": the skill panel shows the classless skills the player has   // "skillPoints": false: no skill points from levels or quests (skills learned another way)
@@ -1012,6 +1013,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"belt\" that isn't a belts.txt row from 0 to 6.");
                 tClass.nBelt = (int)pBelt->fValue;
             }
+            if (const Json* pMana = tItem.Get("manaAdd"))
+            {
+                if (pMana->eType != Json::Number || pMana->fValue < 0 || pMana->fValue > 1000)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"manaAdd\" that isn't a number from 0 to 1000.");
+                tClass.nManaAdd = (int)(pMana->fValue * 256 + 0.5);
+            }
             if (const Json* pPrefix = tItem.Get("soundPrefix"))
             {
                 if (pPrefix->eType != Json::String || pPrefix->sValue.empty())
@@ -1755,6 +1762,15 @@ extern "C" int IBLIS_ModClassBelt(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && pClass->nBelt >= 0 ? pClass->nBelt : 2;
+}
+
+// The mana a new character of a class has on top of its Energy ("manaAdd", in 256ths as the stat is): Diablo II starts
+// every class with mana equal to Energy, Diablo some classes with more (a Sorcerer twice his Magic). 0 for every other
+// class. D2Game/Unknown_00570420.cpp, PLAYERSTATS_SetStatsForStartingAct (engine/patches/0091)
+extern "C" int IBLIS_ModClassManaAdd(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass ? pClass->nManaAdd : 0;
 }
 
 // A class's own art, by what it is for (createScreen, skillIcons, skillTree), or "" when it uses its base's.

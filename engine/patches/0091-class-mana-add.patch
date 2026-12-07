@@ -1,0 +1,21 @@
+diff -ruN a/Source/D2Game/Unknown_00570420.cpp b/Source/D2Game/Unknown_00570420.cpp
+--- a/Source/D2Game/Unknown_00570420.cpp	2026-12-07 10:49:56.065061941 -0800
++++ b/Source/D2Game/Unknown_00570420.cpp	2026-12-07 10:36:32.873435654 -0800
+@@ -113,6 +113,8 @@
+     SUNITDMG_SetExperienceForTargetLevel(pGame, pUnit, gnStartingActTargetLevels[nAct]);
+ }
+ 
++extern "C" int IBLIS_ModClassManaAdd(int nClass);   // Iblis Engine: a mod class's mana on top of its Energy (0091)
++
+ // 0x005706D0
+ void __fastcall PLAYERSTATS_SetStatsForStartingAct(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned char nAct)
+ {
+@@ -141,7 +143,7 @@
+     const int nLife = (pCharStatsTxtRecord->nVit + pCharStatsTxtRecord->nLifeAdd) << 8;
+     STATLIST_SetUnitStat(pPlayer, STAT_HITPOINTS, nLife, 0);
+     STATLIST_SetUnitStat(pPlayer, STAT_MAXHP, nLife, 0);
+-    const int nMana = pCharStatsTxtRecord->nInt << 8;
++    const int nMana = (pCharStatsTxtRecord->nInt << 8) + IBLIS_ModClassManaAdd(pPlayer->dwClassId);   // Iblis Engine: 0 but for a mod's class (0091)
+     STATLIST_SetUnitStat(pPlayer, STAT_MANA, nMana, 0);
+     STATLIST_SetUnitStat(pPlayer, STAT_MAXMANA, nMana, 0);
+     const int nStamina = pCharStatsTxtRecord->nStamina << 8;
