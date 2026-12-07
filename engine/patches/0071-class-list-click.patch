@@ -1,0 +1,51 @@
+diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cpp
+--- a/Source/D2Launch/Src/MainMenus.cpp	2026-12-06 20:11:28.090967973 -0800
++++ b/Source/D2Launch/Src/MainMenus.cpp	2026-12-06 20:05:16.426722983 -0800
+@@ -4177,11 +4177,22 @@
+     return 1;
+ }
+ 
++// Iblis Engine: the list row under the mouse, or -1 (engine/patches/0071): the figure standing behind the open list
++// takes the click, so a click on it picks the row under the mouse instead
++static int gnClassListHoverRow = -1;
++
+ static int __stdcall MAINMENUS_OnHoverClassListRow(SMSGHANDLER_PARAMS* pMsg)
+ {
+     for (int nRow = 0; nRow < IBLIS_CLASS_LIST_ROWS; ++nRow)
+-        if ((void*)gapClassListRows[nRow] == (void*)pMsg->hWnd && gaClassListRowClass[nRow] >= 0)
+-            MAINMENUS_ShowModClassDescription(gbClassListOpen ? (unsigned int)pMsg->lParam : 0, gaClassListRowClass[nRow]);
++        if ((void*)gapClassListRows[nRow] == (void*)pMsg->hWnd)
++        {
++            if (pMsg->lParam)
++                gnClassListHoverRow = nRow;
++            else if (gnClassListHoverRow == nRow)
++                gnClassListHoverRow = -1;
++            if (gaClassListRowClass[nRow] >= 0)
++                MAINMENUS_ShowModClassDescription(gbClassListOpen ? (unsigned int)pMsg->lParam : 0, gaClassListRowClass[nRow]);
++        }
+     return 1;
+ }
+ 
+@@ -4201,6 +4212,7 @@
+     gnListedClasses = 0;
+     gnClassListPage = 0;
+     gbClassListOpen = 0;
++    gnClassListHoverRow = -1;
+     gpClassListButton = nullptr;
+     for (int nRow = 0; nRow < IBLIS_CLASS_LIST_ROWS; ++nRow)
+         gapClassListRows[nRow] = nullptr;
+@@ -4323,6 +4335,14 @@
+ // 0x00433BF0
+ int __stdcall MAINMENUS_SelectCharacterClass(D2MenuCallbackArgStrc* pArg)
+ {
++    if (gbClassListOpen && gnClassListHoverRow >= 0 && gapClassListRows[gnClassListHoverRow])
++    {
++        // Iblis Engine: the click is on the open "Classes" list in front of this figure (engine/patches/0071)
++        SMSGHANDLER_PARAMS tMsg = {};
++        tMsg.hWnd = (decltype(tMsg.hWnd))(void*)gapClassListRows[gnClassListHoverRow];
++        MAINMENUS_OnPickListedClass(&tMsg);
++        return 0;   // and the figure doesn't step forward, as for a click it refuses
++    }
+     int nImageState = IMAGE_GetAnimType(pArg->pControl);
+     if (FOG_IsExpansion())
+     {
