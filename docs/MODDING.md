@@ -383,7 +383,7 @@ Bone Spirit are the examples.
 A player's `skill.cast` behaviour can aim the skill at one of his items (engine/patches/0058-skill-item-target.patch),
 as Diablo's Repair and Recharge do: `SkillTargetItem(nCursor)` opens his inventory with an item cursor (frame
 `nCursor` of the shop cursors, 1 the repair hammer; the cursor state 1.14d kept for Transmogrify and never showed).
-When he clicks one of his items the behaviour runs again, with `nTargetType` 4 and the item's id, and reads and
+When he clicks one of his items, in his pack or worn (engine/patches/0070-item-target-worn.patch), the behaviour runs again, with `nTargetType` 4 and the item's id, and reads and
 changes the item's base stats with `SkillItemStat`, `SkillItemStats` (each of one stat's layers, such as a staff's
 charged skills, stat 204: layer skill << 6 | level, value charges | most charges << 8) and `SkillSetItemStat` (the
 owner's client is told). Clicking anything else cancels. `SkillIdByName` gives a skills.txt row's id by name. The
