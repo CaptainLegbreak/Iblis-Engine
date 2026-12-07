@@ -59,7 +59,7 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
   `nKey2`, a constant 1.14d's server never reads. The host checks it where 1.14d checks the version
   (`CCMD_CanClientJoinGame`): a client whose gameplay mods differ is refused with its own message ("This game's
   gameplay mods differ from yours", with its lock), and 1.14d's clients get 1.14d's "different version" unless the
-  host has no gameplay mods (engine/platform/Mods.cpp, engine/patches/0080-mod-lock.patch). `-modreport` lists the
+  host has no gameplay mods (engine/platform/Mods.cpp, engine/patches/0081-mod-lock.patch). `-modreport` lists the
   lock (each gameplay mod's id, version and content hash, and the token) and the mods exempt from it; `-modlog`
   logs every join with both locks and the answer. Without a profile the packet and the answers are 1.14d's.
 - Not yet: pins; deleting a character in the game leaves its `.mods` behind; naming each differing mod in the

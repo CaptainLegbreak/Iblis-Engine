@@ -4133,7 +4133,7 @@ extern "C" void IBLIS_ModFree(void* p)
 // mods: the same ids, versions and file contents, in the same load order. Visual mods may differ per player, and
 // server mods run only on the host, so neither is in the lock. The lock is a text, one line per gameplay mod
 // ("id version hash"), and a 32-bit token from its hash, which a client sends in the join packet (0x68) in the
-// constant 1.14d's server never reads (nKey2), and checks with CCMD_CanClientJoinGame (engine/patches/0080).
+// constant 1.14d's server never reads (nKey2), and checks with CCMD_CanClientJoinGame (engine/patches/0081).
 // Without a profile nothing changes: the packet is 1.14d's and the host answers as 1.14d does.
 namespace
 {
@@ -4267,7 +4267,7 @@ extern "C" unsigned int IBLIS_ModLockCheck(int nVersion, unsigned int nKey, cons
     return nResult;
 }
 
-// The text an engine client shows when the host refuses it for its mods (GAME_DrawLoadingText, engine/patches/0080).
+// The text an engine client shows when the host refuses it for its mods (GAME_DrawLoadingText, engine/patches/0081).
 extern "C" const wchar_t* IBLIS_ModLockRefusedText()
 {
     static std::wstring sText;
