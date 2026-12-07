@@ -443,6 +443,37 @@ void Server::Handle(Client& tClient, std::uint8_t nMessage, const std::string& s
     case kLeaveGame:
         tClient.sGame.clear();
         return;
+    case kSetLock:
+    {
+        const std::uint32_t nToken = r.U32();
+        const std::string sLock = r.Str();
+        if (r.bad || sLock.size() > 8192)
+            return;
+        tClient.nLockToken = nToken;
+        tClient.sLock = sLock;
+        for (auto& tGame : m_aGames)
+            if (tGame.nHost == tClient.nId)
+            {
+                tGame.nLockToken = nToken;
+                tGame.sLock = sLock;
+            }
+        return;
+    }
+    case kGameLock:
+    {
+        const std::string sName = r.Str();
+        const Game* pFound = nullptr;
+        for (const auto& tGame : m_aGames)
+            if (Lower(tGame.sName) == Lower(sName))
+                pFound = &tGame;
+        Writer w;
+        w.Str(sName);
+        w.U32(pFound ? 1 : 0);
+        w.U32(pFound ? pFound->nLockToken : 0);
+        w.Str(pFound ? pFound->sLock : std::string());
+        Send(tClient, kGameLock, w);
+        return;
+    }
     case kReadUserData:
     {
         const std::uint32_t nAccounts = r.U32();
@@ -769,6 +800,8 @@ void Server::StartGame(Client& tClient, Reader& r)
     pGame->sHost = tClient.sUser;
     pGame->nAddress = tClient.nAddress;
     pGame->nPort = kGamePort;
+    pGame->nLockToken = tClient.nLockToken;
+    pGame->sLock = tClient.sLock;
     w.U32(0);
     Send(tClient, kStartAdvEx3, w);
 }
