@@ -1,0 +1,209 @@
+diff -ruN a/Source/D2Common/DATATBLS/HoradricCube_00668510.cpp b/Source/D2Common/DATATBLS/HoradricCube_00668510.cpp
+--- a/Source/D2Common/DATATBLS/HoradricCube_00668510.cpp	2026-12-07 13:27:52.349641640 -0800
++++ b/Source/D2Common/DATATBLS/HoradricCube_00668510.cpp	2026-12-07 13:27:52.209717898 -0800
+@@ -235,6 +235,12 @@
+         pInput->nType = 3;
+         return 1;
+     }
++    if (!_stricmp(szText, "Red Portal"))
++    {
++        // Iblis Engine: D2R's red portal to the level its lvl= names (the Colossal Summit's recipe; PlrTrade.cpp)
++        pInput->nType = 4;
++        return 1;
++    }
+     if (!strcmp(szText, "usetype"))
+     {
+         pInput->nType = 0xFF;
+@@ -519,6 +525,11 @@
+             {
+                 pInput->nQuantity = DATATBLS_NextSetTokenInt(&szNext, gszComma);
+             }
++            else if (!strcmp(szToken, "lvl"))
++            {
++                // Iblis Engine: D2R's lvl= in an output (the Red Portal's level; an item's level as the lvl column)
++                pInput->nLvl = (unsigned char)DATATBLS_NextSetTokenInt(&szNext, gszComma);
++            }
+             else if (!strcmp(szToken, "pre"))
+             {
+                 *pPrefix = DATATBLS_NextSetTokenInt(&szNext, gszComma);
+diff -ruN a/Source/D2Common/DRLG/RoomTile.cpp b/Source/D2Common/DRLG/RoomTile.cpp
+--- a/Source/D2Common/DRLG/RoomTile.cpp	2026-12-07 13:27:52.475104046 -0800
++++ b/Source/D2Common/DRLG/RoomTile.cpp	2026-12-07 13:27:52.199690228 -0800
+@@ -633,6 +633,15 @@
+ }
+ 
+ // 0x0066E1C0
++// Iblis Engine: a level a mod adds (past 1.14d's 136) can be drawn from another level's map, as D2R's Colossal Summit is
++// from the Arreat Summit's: a warp tile whose warp the level's row doesn't have (Warp N of -1) is an ordinary tile
++// there, as 1.14d leaves Pandemonium Run 1's warp walls (below)
++int __fastcall DRLGWARP_GetWarpDestinationFromArray(D2DrlgLevelStrc* pLevel, unsigned char nWarpId);
++static int DRLGROOMTILE_IblisWarpLeadsNowhere(D2DrlgRoomStrc* pDrlgRoom, unsigned int nPackedTileInformation)
++{
++    return pDrlgRoom->ptDrlgLevel->eLevelId > 136 && DRLGWARP_GetWarpDestinationFromArray(pDrlgRoom->ptDrlgLevel, (nPackedTileInformation >> 20) & 0x3F) <= 0;
++}
++
+ static int __stdcall DRLGROOMTILE_AddWarp(int nX, int nTileType, D2DrlgRoomStrc* pDrlgRoom, unsigned int nPackedTileInformation, int nY)
+ {
+     int nPosX;
+@@ -859,7 +868,7 @@
+     {
+         DRLGROOMTILE_InitWallTileData(pDrlgRoom, &pTileLink->pMapTile, nX, nY, nPackedTileInformation, pTileCache, nTileType);
+         pTileData = pTileLink->pMapTile;
+-        if (nTileType == 11 || nTileType == 10)
++        if ((nTileType == 11 || nTileType == 10) && !DRLGROOMTILE_IblisWarpLeadsNowhere(pDrlgRoom, nPackedTileInformation))
+         {
+             DRLGROOMTILE_LoadWallWarpTiles(pTileData, nPackedTileInformation, nTileType, pDrlgRoom);
+         }
+@@ -994,7 +1003,7 @@
+         {
+         case 10:
+         case 11:
+-            if (nTileStyle < 8)
++            if (nTileStyle < 8 && !DRLGROOMTILE_IblisWarpLeadsNowhere(pDrlgRoom, nPackedTileInformation))
+             {
+                 DRLGROOMTILE_AddWarp(nX, nTileType, pDrlgRoom, nPackedTileInformation, nY);
+                 DRLGROOMTILE_LoadFloorWarpTiles(pDrlgRoom, nX, nY, nTileType, nPackedTileInformation);
+@@ -1073,7 +1082,7 @@
+     {
+         D2TileLibraryEntryStrc* pWallTileCache = DRLGROOMTILE_GetTileCache(pDrlgRoom, nTileType, nPackedTileInformation);
+         D2DrlgTileDataStrc* pWallTileData = DRLGROOMTILE_InitWallTileData(pDrlgRoom, 0, nX, nY, nPackedTileInformation, pWallTileCache, nTileType);
+-        if ((nTileType == 11 || nTileType == 10) && pDrlgRoom->ptDrlgLevel->eLevelId != LEVEL_PANDEMONIUMRUN1)
++        if ((nTileType == 11 || nTileType == 10) && pDrlgRoom->ptDrlgLevel->eLevelId != LEVEL_PANDEMONIUMRUN1 && !DRLGROOMTILE_IblisWarpLeadsNowhere(pDrlgRoom, nPackedTileInformation))
+         {
+             DRLGROOMTILE_LoadWallWarpTiles(pWallTileData, nPackedTileInformation, nTileType, pDrlgRoom);
+         }
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-07 13:27:53.239893071 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-07 13:27:52.227888496 -0800
+@@ -1803,6 +1803,7 @@
+ static int gnIblisTestCast[8];
+ static int gnIblisTestItem[8];
+ static int gnIblisTestObjects[8];
++int __fastcall PLRTRADE_IblisCreateRedPortal(D2GameStrc* pGame, D2UnitStrc* pUnit, int nLevelId);   // PlrTrade.cpp
+ static int gnIblisTestOperate[8];     // -testoperate: the object to operate, and when
+ static int gnIblisTestOperateAt[8];
+ int __fastcall OBJECTS_OperateHandler(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned short nObjectType, int nObjectGUID, int* pResult);
+@@ -1908,6 +1909,18 @@
+         if (STATLIST_GetUnitBaseStat(pPlayer, anStats[i], 0) != anStats[i + 1])
+             STATLIST_SetUnitStat(pPlayer, anStats[i], anStats[i + 1], 0);
+ 
++    // -testportal L: once, the cube's red portal to level L beside each player (as "Red Portal,lvl=L" opens it; the
++    // player is in L's act)
++    static int nPortalLevel = -2;
++    static int gnPortalOpened[8];
++    if (nPortalLevel == -2)
++        nPortalLevel = IBLIS_TestSwitch("-testportal");
++    if (nPortalLevel > 0 && !gnPortalOpened[nSlot] && pGame->dwGameFrame > 100
++        && DRLG_GetActNoFromLevelId(nPortalLevel) == DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer))))
++    {
++        gnPortalOpened[nSlot] = PLRTRADE_IblisCreateRedPortal(pGame, pPlayer, nPortalLevel) ? 1 : 0;
++    }
++
+     // -testunique U,...: once, a unique of uniqueitems.txt row U's base item (item level 99) at each player's feet; the
+     // game picks among that base item's uniques, so a base with one unique gives that one
+     static int anUniques[16];
+diff -ruN a/Source/D2Game/PLAYER/PlrTrade.cpp b/Source/D2Game/PLAYER/PlrTrade.cpp
+--- a/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-07 13:27:52.364602573 -0800
++++ b/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-07 13:27:52.219825459 -0800
+@@ -1063,6 +1063,39 @@
+ }
+ 
+ // 0x00565AA0
++// Iblis Engine: D2R's cube output "Red Portal,lvl=N" (cubemain.txt; the five Colossal statues to the Colossal Summit):
++// a red portal beside the player to level N, with its partner there leading back, when the player stands in that
++// level's act; it stays for the game. Otherwise the transmute fails with the player's "I can't" sound, as the Cow
++// Portal's does.
++int __fastcall PLRTRADE_IblisCreateRedPortal(D2GameStrc* pGame, D2UnitStrc* pUnit, int nLevelId)
++{
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
++    if (!pRoom || nLevelId <= 0 || nLevelId >= sgptDataTables->nLevelsTxtRecordCount
++        || DRLG_GetActNoFromLevelId(nLevelId) != DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(pRoom)))
++    {
++        SUNIT_AttachSound(pUnit, 20, pUnit);
++        return 0;
++    }
++
++    D2CoordStrc tCoord;
++    D2ActiveRoomStrc* pFreeRoom = 0;
++    UNITS_GetCoords(pUnit, &tCoord);
++    QUESTS_GetFreePosition(pRoom, &tCoord, 3, 0x400, &pFreeRoom, 4, 100);
++    D2UnitStrc* pPortal = 0;
++    if (!pFreeRoom || !D2GAME_CreatePortalObject(pGame, 0, pFreeRoom, tCoord.nX, tCoord.nY, nLevelId, &pPortal, 60, 0) || !pPortal)
++    {
++        SUNIT_AttachSound(pUnit, 20, pUnit);
++        return 0;
++    }
++
++    if (pPortal->pObjectData)
++    {
++        pPortal->pObjectData->InteractType = nLevelId;   // the permanent portal's own init points a town's at the cow level
++    }
++    // (no owner given above: a player's portal from a town may only lead to the cow level and Pandemonium's levels)
++    return 1;
++}
++
+ int __fastcall PLRTRADE_CreateUberFinalePortal(D2GameStrc* pGame, D2UnitStrc* pUnit)
+ {
+     return ACT1Q4_CreateUberFinalePortal(pGame, pUnit);
+@@ -1112,6 +1145,7 @@
+    CubeOutputFunc f=gpfnCubeOutputFunctions[out->nType];
+    if(f) bSuccess=f(game,player);
+   }
++  else if(out->nType==4) bSuccess=PLRTRADE_IblisCreateRedPortal(game,player,out->nLvl);   // Iblis Engine
+   if(out->wItemFlags&1) {
+    D2UnitStrc* original=inputs[index].pItem;
+    ITEMS_SetInvPage(original,255);UNITS_ChangeAnimMode(original,4);
+diff -ruN a/Source/D2Game/UNIT/SUnit.cpp b/Source/D2Game/UNIT/SUnit.cpp
+--- a/Source/D2Game/UNIT/SUnit.cpp	2026-12-07 13:27:53.227801931 -0800
++++ b/Source/D2Game/UNIT/SUnit.cpp	2026-12-07 13:27:52.235971882 -0800
+@@ -666,6 +666,38 @@
+ 
+ extern "C" int __stdcall IBLIS_GetObjectsTxtRecordCount(); // Iblis Engine (ObjectsTbls.cpp)
+ 
++#include "D2LevelTxt.h"
++#include <string.h>
++
++// Iblis Engine: D2R's Colossal Summit is the Arreat Summit's map with the Colossal fight's objects in place of the
++// Arreat Ancients' (D2R has its own copy of the map; a mod's level row points at MtnTop.ds1, as tools/
++// resurrected_tables.py writes it). In a mod's level whose LevelName is ColossalSummit, the Arreat altar (546) and its
++// statues (474 to 476) become the mod's rows of the same names past 582 (D2R's ColossalAltar and colossal_statue_1
++// to 3), and the Worldstone Keep door (547) is left out: the level leads nowhere.
++static int SUNIT_IblisColossalSummitObject(D2ActiveRoomStrc* pRoom, int nClassId)
++{
++    if (nClassId != 546 && nClassId != 547 && (nClassId < 474 || nClassId > 476))
++        return nClassId;
++    const int nLevelId = pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0;
++    if (nLevelId <= 136)
++        return nClassId;
++    D2LevelsTxt* pLevelsTxtRecord = DATATBLS_GetLevelsTxtRecord(nLevelId);
++    if (!pLevelsTxtRecord || _stricmp(pLevelsTxtRecord->szLevelName, "ColossalSummit"))
++        return nClassId;
++    if (nClassId == 547)
++        return -1;
++    // D2R's rows for them past the preset spawners keep the Arreat ones' names (ancientsaltar, Ancient Statue 1-3)
++    D2ObjectsTxt* pArreat = DATATBLS_GetObjectsTxtRecord(nClassId);
++    const int nCount = IBLIS_GetObjectsTxtRecordCount();
++    for (int i = 583; pArreat && i < nCount; ++i)
++    {
++        D2ObjectsTxt* pObjectsTxtRecord = DATATBLS_GetObjectsTxtRecord(i);
++        if (pObjectsTxtRecord && !_stricmp(pObjectsTxtRecord->szName, pArreat->szName))
++            return i;
++    }
++    return nClassId;
++}
++
+ // 0x005557D0
+ D2UnitStrc* __fastcall SUNIT_CreatePresetUnit(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nUnitType, int nClassId, int nX, int nY, int nMode, int nUnitFlags)
+ {
+@@ -674,6 +706,11 @@
+     switch (nUnitType)
+     {
+     case 2:
++        nClassId = SUNIT_IblisColossalSummitObject(pRoom, nClassId);
++        if (nClassId < 0)
++        {
++            return 0;
++        }
+         // Iblis Engine: 574 to 582 are the preset spawners (shrines, chests, the arcane symbol); a row past them is an
+         // object a mod adds (D2R's Colossal Summit altar and statues are 583 to 586), spawned as any other object
+         if (nClassId > 573 && (nClassId < 583 || nClassId >= IBLIS_GetObjectsTxtRecordCount()))
