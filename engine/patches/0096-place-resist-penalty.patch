@@ -1,0 +1,97 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-07 12:47:38.988141221 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-07 12:34:31.485848822 -0800
+@@ -1777,6 +1777,13 @@
+ static D2CelFileStrc* gpIblisClassicCel;
+ static const char* gpIblisClassicCelFile;
+ 
++extern "C" int IBLIS_ModLevelResistPenalty(int nLevelId);   // Iblis Engine: 0 in a place without the difficulty's penalty (0096)
++static int IBLIS_ResistPenaltyFor(D2UnitStrc* pUnit)
++{
++    D2ActiveRoomStrc* pRoom = pUnit ? UNITS_GetRoom(pUnit) : 0;
++    return IBLIS_ModLevelResistPenalty(pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0);
++}
++
+ static int IBLIS_ClassicInventory()
+ {
+     D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
+@@ -6477,7 +6484,11 @@
+                 break;
+             }
+ 
+-            if (GAME_IsExpansion())
++            if (!IBLIS_ResistPenaltyFor(pUnit))
++            {
++                // Iblis Engine: a place without the difficulty's penalty (0096)
++            }
++            else if (GAME_IsExpansion())
+             {
+                 nValue += pDifficulty->dwResistPenalty;
+             }
+diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-07 12:47:38.924811475 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-07 12:34:31.484758664 -0800
+@@ -1795,6 +1795,13 @@
+ extern "C" const char* IBLIS_ModPlaceUiArt(int nLevelId, const char* szWhat);
+ D2ActiveRoomStrc* __stdcall UNITS_GetRoom(D2UnitStrc* ptUnit);
+ int __stdcall DUNGEON_GetLevelIdFromRoom(D2ActiveRoomStrc* pRoom);
++extern "C" int IBLIS_ModLevelResistPenalty(int nLevelId);   // Iblis Engine: 0 in a place without the difficulty's penalty (0096)
++static int IBLIS_ResistPenaltyFor(D2UnitStrc* pUnit)
++{
++    D2ActiveRoomStrc* pRoom = pUnit ? UNITS_GetRoom(pUnit) : 0;
++    return IBLIS_ModLevelResistPenalty(pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0);
++}
++
+ extern "C" void IBLIS_SheetDamage(D2UnitStrc* pUnit, int nLeft, int nY, int nRight);
+ D2CelFileStrc* __fastcall GAME_LoadUiCelFile(const char* szFile);
+ void __stdcall D2GFX_DrawBox(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, int eDrawMode); // 0x004F6300
+@@ -1893,7 +1900,9 @@
+     for (int i = 0; i < 3; ++i)
+     {
+         int nValue = STATLIST_UnitGetStatValue(pPlayer, kResists[i][0], 0);
+-        if (GAME_IsExpansion() && pDifficulty)
++        if (!IBLIS_ResistPenaltyFor(pPlayer))
++            ;   // Iblis Engine: a place without the difficulty's penalty (0096)
++        else if (GAME_IsExpansion() && pDifficulty)
+             nValue += pDifficulty->dwResistPenalty;
+         else if (GAME_GetDifficulty() == 1)
+             nValue -= 20;
+@@ -2286,7 +2295,11 @@
+                 break;
+             }
+ 
+-            if (GAME_IsExpansion())
++            if (!IBLIS_ResistPenaltyFor(pPlayer))
++            {
++                // Iblis Engine: a place without the difficulty's penalty (0096)
++            }
++            else if (GAME_IsExpansion())
+             {
+                 nValue += pDifficultyLevelsTxtRecord->dwResistPenalty;
+             }
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-07 12:47:38.980072570 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-07 12:34:31.484374875 -0800
+@@ -1372,6 +1372,13 @@
+     return nResistance - nPierce + nWeakened;
+ }
+ 
++extern "C" int IBLIS_ModLevelResistPenalty(int nLevelId);   // Iblis Engine: 0 in a place without the difficulty's penalty (0096)
++static int IBLIS_ResistPenaltyFor(D2UnitStrc* pUnit)
++{
++    D2ActiveRoomStrc* pRoom = pUnit ? UNITS_GetRoom(pUnit) : 0;
++    return IBLIS_ModLevelResistPenalty(pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0);
++}
++
+ // 0x0057BE00
+ static int __cdecl SUNITDMG_GetEffectiveResistance(Context* c,Record* r)
+ {
+@@ -1380,7 +1387,7 @@
+         resistance=STATLIST_UnitGetStatValue(c->defender,r->resistanceStat,0);
+     resistance=SUNITDMG_ApplySunder(c,r,resistance);   // D2R's Sunder charms, before pierce as in D2R
+     resistance=SUNITDMG_ApplyPierce(c,r,resistance);
+-    if(!c->defenderFlag && r->resistanceStat!=36 && r->resistanceStat!=37)
++    if(!c->defenderFlag && r->resistanceStat!=36 && r->resistanceStat!=37 && IBLIS_ResistPenaltyFor(c->defender))   // Iblis Engine: a place may have none (0096)
+     {
+         if(c->game->bExpansion) resistance+=c->difficulty->dwResistPenalty;
+         else

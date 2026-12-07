@@ -137,6 +137,7 @@ struct ModPlace
     std::string sPopulate;                       // "populate": its level.populate behaviour
     std::string sDrop;                           // "drop": the monster.drop behaviour its monsters drop by (0089)
     bool bDiabloUi = false;                      // "ui": "diablo": its mod's "uiArt" screens for every class (0075)
+    bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
 };
 
 struct Mod
@@ -904,6 +905,12 @@ void ReadManifest(Mod& tMod)
                 if (pPopulate->eType != Json::String || pPopulate->sValue.empty())
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"populate\" that isn't a behaviour's name.");
                 tPlace.sPopulate = pPopulate->sValue;
+            }
+            if (const Json* pPenalty = tItem.Get("resistPenalty"))
+            {
+                if (pPenalty->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"resistPenalty\" that isn't true or false.");
+                tPlace.bNoResistPenalty = !pPenalty->bValue;
             }
             if (const Json* pDrop = tItem.Get("drop"))
             {
@@ -2182,6 +2189,15 @@ extern "C" int IBLIS_ModClassicInventory(int nLevelId, int nClass, int* aValues,
         }
     }
     return 0;
+}
+
+// Whether Nightmare's and Hell's resistance penalty (difficultylevels.txt's ResistPenalty, -20 and -50 in classic)
+// counts in level nLevelId: 0 in a place that says "resistPenalty": false (Diablo's levels, where Diablo took nothing
+// off), 1 everywhere else. D2Game/UNIT/SUnitDmg.cpp and the client's resistance displays (engine/patches/0096)
+extern "C" int IBLIS_ModLevelResistPenalty(int nLevelId)
+{
+    const ModPlace* pPlace = PlaceOfLevel(nLevelId);
+    return pPlace && pPlace->bNoResistPenalty ? 0 : 1;
 }
 
 // Whether a level a mod adds is a town ("town": true): no fighting there, as in the acts' towns.
