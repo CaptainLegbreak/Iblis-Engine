@@ -51,7 +51,8 @@ one fits (their spellbook and spell list stay Diablo's). The engine side is a pl
 (the control panel, the inventory, the spell list, item boxes and labels, the quest log, the automap, the game menu).
 Diablo's control panel goes in steps: (1) drawn, with its flasks, in place of Diablo II's (0079); (2) the belt's first
 two rows in its eight slots, drawn and clicked (0080), with the keys 5 to 8 and a Diablo class's eight slots without a belt (0082); (3) its six buttons (CHAR, QUESTS, MAP, MENU, INV, SPELLS; 0083) and the
-level-up button (0084); (4) the spell button (the right hand's spell; 0085) and the text area (0086). Diablo II's keys
+level-up button (0084); (4) the spell button (the right hand's spell; 0085) and the text area (0086). Diablo's inventory follows (0087: the class's
+classic panel and layout from the mod's `"inventoryTable"`). Diablo II's keys
 work as before (C, I, T, Q, Tab, the belt's 1 to 4). The world around Diablo's screens is drawn as at every other
 size in the default fullscreen (SDL) layout; 1.14d's own 800 x 600 renderers (`-nosdl`) leave it out beside an open
 panel, as stock does.

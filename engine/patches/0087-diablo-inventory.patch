@@ -1,0 +1,136 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-07 06:37:56.509183847 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-07 06:29:08.227022856 -0800
+@@ -1764,8 +1764,69 @@
+ }
+ 
+ // 0x004835B0
++// Iblis Engine: Diablo's inventory in a Diablo place (engine/patches/0087): the mod's classic layout for the player's
++// class (IBLIS_ModClassicInventory, a 640 x 480 layout with the panel at x 320 to 640) placed where Diablo's screens
++// stand (the character sheet's top, engine/patches/0068; the right edge where Diablo II's inventory ends), drawn with
++// its own panel art in place of Diablo II's, without Diablo II's empty-slot pictures.
++extern "C" int IBLIS_ModClassicInventory(int nLevelId, int nClass, int* aValues, const char** pszPanel);
++static int gaIblisClassicInv[72];
++static const char* gpIblisClassicPanel;
++static const char* gpIblisClassicLoaded;   // the panel the records were loaded for, 0 for Diablo II's
++static D2CelFileStrc* gpIblisClassicCel;
++static const char* gpIblisClassicCelFile;
++
++static int IBLIS_ClassicInventory()
++{
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    D2ActiveRoomStrc* pRoom = pPlayer ? UNITS_GetRoom(pPlayer) : 0;
++    if (!pRoom || !IBLIS_ModClassicInventory(DUNGEON_GetLevelIdFromRoom(pRoom), pPlayer->dwClassId, gaIblisClassicInv, &gpIblisClassicPanel))
++        gpIblisClassicPanel = 0;
++    return gpIblisClassicPanel != 0;
++}
++
++static int IBLIS_ClassicLeft() { return gnScreenWidth - gnPanelOffsetX - 640; }
++static int IBLIS_ClassicTop() { return gnScreenHeight + gnPanelOffsetY - 480 + 40; }
++
++static void IBLIS_ClassicRect(D2InvRectStrc* pRect, const int* a)
++{
++    pRect->nLeft = IBLIS_ClassicLeft() + a[0];
++    pRect->nRight = IBLIS_ClassicLeft() + a[1];
++    pRect->nTop = IBLIS_ClassicTop() + a[2];
++    pRect->nBottom = IBLIS_ClassicTop() + a[3];
++}
++
++static void IBLIS_ClassicRecords()
++{
++    const int* a = gaIblisClassicInv;
++    IBLIS_ClassicRect(&gtPlayerInvRect, a);
++    gtPlayerInvGrid.nGridX = (unsigned char)a[4];
++    gtPlayerInvGrid.nGridY = (unsigned char)a[5];
++    gtPlayerInvGrid.nGridLeft = IBLIS_ClassicLeft() + a[6];
++    gtPlayerInvGrid.nGridRight = IBLIS_ClassicLeft() + a[7];
++    gtPlayerInvGrid.nGridTop = IBLIS_ClassicTop() + a[8];
++    gtPlayerInvGrid.nGridBottom = IBLIS_ClassicTop() + a[9];
++    gtPlayerInvGrid.nGridBoxWidth = (unsigned char)a[10];
++    gtPlayerInvGrid.nGridBoxHeight = (unsigned char)a[11];
++    // inventory.txt's parts (rArm, torso, lArm, head, neck, rHand, lHand, belt, feet, gloves) and their body locations
++    static const int kBodyLoc[10] = { 4, 3, 5, 1, 2, 6, 7, 8, 9, 10 };
++    for (int i = 0; i < 10; ++i)
++    {
++        const int* p = a + 12 + 6 * i;
++        D2InvCompGridStrc* pGrid = &gaCompGrids[kBodyLoc[i]];
++        IBLIS_ClassicRect(&pGrid->rect, p);
++        pGrid->nWidth = (unsigned char)p[4];
++        pGrid->nHeight = (unsigned char)p[5];
++    }
++}
++
+ void __cdecl INV_LoadUiRecords()
+ {
++    IBLIS_ClassicInventory();   // Iblis Engine: Diablo's or Diablo II's records (0087)
++    if (gpIblisClassicPanel != gpIblisClassicLoaded)
++    {
++        gpIblisClassicLoaded = gpIblisClassicPanel;
++        gbUiRecordsLoaded = 0;
++    }
+     if (gnBeltUiRecordRow != gnLoadedUiRecordRow)
+     {
+         gnLoadedUiRecordRow = gnBeltUiRecordRow;
+@@ -1838,6 +1899,8 @@
+         IBLIS_ShiftGrid(&gtGuildVaultGrid, IBLIS_ANCHOR_LEFT);
+         IBLIS_ShiftRect(&gtTrophyCaseRect, IBLIS_ANCHOR_LEFT);
+         IBLIS_ShiftGrid(&gtTrophyCaseGrid, IBLIS_ANCHOR_LEFT);
++        if (gpIblisClassicLoaded)
++            IBLIS_ClassicRecords();   // Iblis Engine: the player's own from Diablo's layout (0087)
+         gbUiRecordsLoaded = 1;
+     }
+ 
+@@ -8405,6 +8468,26 @@
+     }
+     }
+ 
++    INV_LoadUiRecords();
++    const int bIblisClassic = gpIblisClassicLoaded != 0;   // Iblis Engine: Diablo's panel (0087)
++    if (bIblisClassic)
++    {
++        if (!gpIblisClassicCel || gpIblisClassicCelFile != gpIblisClassicLoaded)
++        {
++            gpIblisClassicCel = GAME_LoadUiCelFile(gpIblisClassicLoaded);
++            gpIblisClassicCelFile = gpIblisClassicLoaded;
++        }
++        if (gpIblisClassicCel)
++        {
++            if (IBLIS_GetLayoutMode() == 2 && !IBLIS_IsHighResolution())
++                D2GFX_DrawBox(IBLIS_ClassicLeft() + 320, 0, gnScreenWidth, gnScreenHeight - 47, 0, 5);
++            tContext.pCelFile = gpIblisClassicCel;
++            tContext.nFrame = 0;
++            TEXTURE_CelDraw(&tContext, IBLIS_ClassicLeft() + 320, IBLIS_ClassicTop() + 352, -1, 5, 0);
++        }
++    }
++    else
++    {
+     tContext.pCelFile = gpInvCharCel;
+     tContext.nFrame = 4;
+     TEXTURE_CelDraw(&tContext, gnScreenWidth - gnPanelOffsetX - 0x140, gnScreenHeight + gnPanelOffsetY - 0xE0, -1, 5, 0);
+@@ -8414,8 +8497,7 @@
+     TEXTURE_CelDraw(&tContext, gnScreenWidth - gnPanelOffsetX - 0x140, gnScreenHeight + gnPanelOffsetY - 0x30, -1, 5, 0);
+     tContext.nFrame = 7;
+     TEXTURE_CelDraw(&tContext, gnScreenWidth - gnPanelOffsetX - 0x40, gnScreenHeight + gnPanelOffsetY - 0x30, -1, 5, 0);
+-
+-    INV_LoadUiRecords();
++    }
+ 
+     if (gbWeaponSwitch && FOG_IsExpansion() && GAME_IsExpansion())
+     {
+@@ -8430,6 +8512,8 @@
+     D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
+     D2InventoryStrc* pInventory = pPlayer->pInventory;
+ 
++    if (!bIblisClassic)   // Iblis Engine: Diablo's panel has no empty-slot pictures (0087)
++    {
+     if (!INVENTORY_GetItemFromBodyLoc(pInventory, 3))
+     {
+         tContext.pCelFile = gpCelInvArmor;
+@@ -8553,6 +8637,7 @@
+             TEXTURE_CelDraw(&tContext, gaCompGrids[4].rect.nLeft + gtOffsetRArm.nX, gaCompGrids[4].rect.nBottom + gtOffsetRArm.nY, -1, 5, 0);
+         }
+     }
++    }
+ 
+     if (gnInvPanelMode == 11 && gpTradePanelCel)
+     {

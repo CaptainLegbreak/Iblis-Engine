@@ -819,8 +819,9 @@ void ReadManifest(Mod& tMod)
         for (const auto& tMember : pUiArt->aMembers)
         {
             if (tMember.second.eType != Json::String || tMember.second.sValue.empty() || (tMember.first != "charSheet" && tMember.first != "charButtons"
-                && tMember.first != "controlPanel" && tMember.first != "controlBulbs" && tMember.first != "controlButtons"))
-                Fail("The mod \"" + tMod.sId + "\": \"uiArt\" has \"" + tMember.first + "\"; its art is charSheet, charButtons, controlPanel, controlBulbs and controlButtons (file names).");
+                && tMember.first != "controlPanel" && tMember.first != "controlBulbs" && tMember.first != "controlButtons"
+                && tMember.first != "inventoryTable"))
+                Fail("The mod \"" + tMod.sId + "\": \"uiArt\" has \"" + tMember.first + "\"; its art is charSheet, charButtons, controlPanel, controlBulbs and controlButtons (file names), and inventoryTable (a table in the mod).");
             tMod.aUiArt[tMember.first] = tMember.second.sValue;
         }
     }
@@ -1964,6 +1965,141 @@ extern "C" const char* IBLIS_ModPlaceUiArt(int nLevelId, const char* szWhat)
         }
     }
     return "";
+}
+
+// Diablo's inventory in a Diablo place (engine/patches/0087): the mod's "uiArt" "inventoryTable", a tab-separated table in
+// the mod with inventory.txt's columns for a 640 x 480 screen (the panel at x 320 to 640, y 0 to 352) and a "panel"
+// column (the panel's art, a file name as GAME_LoadUiCelFile takes it), one row per class: a stock class by its name
+// (Amazon ... Assassin), a mod's class by its name or "anything:its name" (darkening:warrior). For the class nClass in
+// level nLevelId, fills aValues with the row's 72 numbers in inventory.txt's order (inv 4, grid 8, then left, right,
+// top, bottom, width, height of rArm, torso, lArm, head, neck, rHand, lHand, belt, feet, gloves) and *pszPanel with
+// its art; 0 where the place isn't Diablo's, the mod names no table, or the table has no row for the class.
+namespace
+{
+std::string ReadModFile(Mod& tMod, const std::string& sRelative);
+struct ClassicInvRow
+{
+    std::string sKey, sPanel;
+    int aValues[72];
+};
+std::map<std::string, std::vector<ClassicInvRow>>& ClassicInvTables()
+{
+    static std::map<std::string, std::vector<ClassicInvRow>> aTables;
+    return aTables;
+}
+const std::vector<ClassicInvRow>& ClassicInvTable(Mod& tMod, const std::string& sFile)
+{
+    auto& aTables = ClassicInvTables();
+    const std::string sKey = tMod.sId + "|" + sFile;
+    const auto itFound = aTables.find(sKey);
+    if (itFound != aTables.end())
+        return itFound->second;
+    std::vector<ClassicInvRow>& aRows = aTables[sKey];
+    const std::string sText = ReadModFile(tMod, sFile);
+    std::vector<std::vector<std::string>> aLines;
+    size_t nAt = 0;
+    while (nAt < sText.size())
+    {
+        size_t nEnd = sText.find('\n', nAt);
+        if (nEnd == std::string::npos)
+            nEnd = sText.size();
+        std::string sLine = sText.substr(nAt, nEnd - nAt);
+        if (!sLine.empty() && sLine.back() == '\r')
+            sLine.pop_back();
+        std::vector<std::string> aCells;
+        size_t nCell = 0;
+        for (;;)
+        {
+            const size_t nTab = sLine.find('\t', nCell);
+            aCells.push_back(sLine.substr(nCell, nTab == std::string::npos ? std::string::npos : nTab - nCell));
+            if (nTab == std::string::npos)
+                break;
+            nCell = nTab + 1;
+        }
+        aLines.push_back(aCells);
+        nAt = nEnd + 1;
+    }
+    if (aLines.empty())
+        return aRows;
+    static const char* const kParts[10] = { "rArm", "torso", "lArm", "head", "neck", "rHand", "lHand", "belt", "feet", "gloves" };
+    static const char* const kEdges[6] = { "Left", "Right", "Top", "Bottom", "Width", "Height" };
+    std::vector<std::string> aNames = { "invLeft", "invRight", "invTop", "invBottom", "gridX", "gridY", "gridLeft", "gridRight",
+        "gridTop", "gridBottom", "gridBoxWidth", "gridBoxHeight" };
+    for (const char* szPart : kParts)
+        for (const char* szEdge : kEdges)
+            aNames.push_back(std::string(szPart) + szEdge);
+    const std::vector<std::string>& aHeader = aLines[0];
+    int aColumn[72];
+    int nKey = -1, nPanel = -1;
+    for (size_t i = 0; i < aHeader.size(); ++i)
+    {
+        if (aHeader[i] == "class")
+            nKey = (int)i;
+        else if (aHeader[i] == "panel")
+            nPanel = (int)i;
+    }
+    for (int n = 0; n < 72; ++n)
+    {
+        aColumn[n] = -1;
+        for (size_t i = 0; i < aHeader.size(); ++i)
+            if (aHeader[i] == aNames[n])
+                aColumn[n] = (int)i;
+        if (aColumn[n] < 0)
+            Fail("The mod \"" + tMod.sId + "\": its inventory table " + sFile + " has no column " + aNames[n] + ".");
+    }
+    if (nKey < 0 || nPanel < 0)
+        Fail("The mod \"" + tMod.sId + "\": its inventory table " + sFile + " needs the columns class and panel.");
+    for (size_t nLine = 1; nLine < aLines.size(); ++nLine)
+    {
+        const std::vector<std::string>& aCells = aLines[nLine];
+        if (aCells.size() < aHeader.size() || aCells[nKey].empty())
+            continue;
+        ClassicInvRow tRow;
+        tRow.sKey = Lower(aCells[nKey]);
+        tRow.sPanel = aCells[nPanel];
+        for (int n = 0; n < 72; ++n)
+            tRow.aValues[n] = std::atoi(aCells[aColumn[n]].c_str());
+        aRows.push_back(tRow);
+    }
+    return aRows;
+}
+}
+
+extern "C" int IBLIS_ModClassicInventory(int nLevelId, int nClass, int* aValues, const char** pszPanel)
+{
+    if (nLevelId <= 0 || !aValues || !pszPanel)
+        return 0;
+    static const char* const kStock[7] = { "amazon", "sorceress", "necromancer", "paladin", "barbarian", "druid", "assassin" };
+    std::string sName;
+    if (nClass >= 0 && nClass < 7)
+        sName = kStock[nClass];
+    else if (const ModClass* pClass = ModClassAt(nClass))
+        sName = Lower(pClass->sName);
+    else
+        return 0;
+    for (const auto& pMod : State().aMods)
+    {
+        for (const ModPlace& tPlace : pMod->aPlaces)
+        {
+            if (!tPlace.bDiabloUi || LevelIdByName(tPlace.sLevel) != nLevelId)
+                continue;
+            const auto itTable = pMod->aUiArt.find("inventoryTable");
+            if (itTable == pMod->aUiArt.end())
+                return 0;
+            for (const ClassicInvRow& tRow : ClassicInvTable(*pMod, itTable->second))
+            {
+                const size_t nColon = tRow.sKey.find(':');
+                if (tRow.sKey != sName && (nColon == std::string::npos || tRow.sKey.substr(nColon + 1) != sName))
+                    continue;
+                for (int n = 0; n < 72; ++n)
+                    aValues[n] = tRow.aValues[n];
+                *pszPanel = tRow.sPanel.c_str();
+                return 1;
+            }
+            return 0;
+        }
+    }
+    return 0;
 }
 
 // Whether a level a mod adds is a town ("town": true): no fighting there, as in the acts' towns.
