@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2BNClient/BNetGW.cpp b/Source/D2BNClient/BNetGW.cpp
---- a/Source/D2BNClient/BNetGW.cpp	2026-12-07 03:28:50.090275378 -0800
-+++ b/Source/D2BNClient/BNetGW.cpp	2026-12-07 03:28:49.393935906 -0800
+--- a/Source/D2BNClient/BNetGW.cpp	2026-12-07 12:10:57.694478719 -0800
++++ b/Source/D2BNClient/BNetGW.cpp	2026-12-07 12:10:52.403363920 -0800
 @@ -5,6 +5,7 @@
  #include "StormApi.h"
  #include "StormApi2.h"
@@ -46,8 +46,8 @@ diff -ruN a/Source/D2BNClient/BNetGW.cpp b/Source/D2BNClient/BNetGW.cpp
  
      if (m_pGatewayList && m_nVersion < 1000)
 diff -ruN a/Source/D2BNClient/BnDownload.cpp b/Source/D2BNClient/BnDownload.cpp
---- a/Source/D2BNClient/BnDownload.cpp	2026-12-07 03:28:49.848718934 -0800
-+++ b/Source/D2BNClient/BnDownload.cpp	2026-12-07 03:28:49.394785644 -0800
+--- a/Source/D2BNClient/BnDownload.cpp	2026-12-07 12:10:57.326528149 -0800
++++ b/Source/D2BNClient/BnDownload.cpp	2026-12-07 12:10:52.408691168 -0800
 @@ -836,6 +836,10 @@
          *pChecksum = 0;
      if (szExeInfo)
@@ -72,8 +72,8 @@ diff -ruN a/Source/D2BNClient/BnDownload.cpp b/Source/D2BNClient/BnDownload.cpp
  }
  
 diff -ruN a/Source/D2BNClient/BnSend.cpp b/Source/D2BNClient/BnSend.cpp
---- a/Source/D2BNClient/BnSend.cpp	2026-12-07 03:28:49.726906315 -0800
-+++ b/Source/D2BNClient/BnSend.cpp	2026-12-07 03:28:49.396884613 -0800
+--- a/Source/D2BNClient/BnSend.cpp	2026-12-07 12:10:57.180117476 -0800
++++ b/Source/D2BNClient/BnSend.cpp	2026-12-07 12:10:52.413400815 -0800
 @@ -321,6 +321,7 @@
  #include "D2Storm408Elem.h"
  
@@ -113,8 +113,8 @@ diff -ruN a/Source/D2BNClient/BnSend.cpp b/Source/D2BNClient/BnSend.cpp
  
  // 0x005204D0
 diff -ruN a/Source/D2Lang/StrTable/strtable.cpp b/Source/D2Lang/StrTable/strtable.cpp
---- a/Source/D2Lang/StrTable/strtable.cpp	2026-12-07 03:28:50.245827509 -0800
-+++ b/Source/D2Lang/StrTable/strtable.cpp	2026-12-07 03:28:49.397602544 -0800
+--- a/Source/D2Lang/StrTable/strtable.cpp	2026-12-07 12:10:57.855596263 -0800
++++ b/Source/D2Lang/StrTable/strtable.cpp	2026-12-07 12:10:52.416366566 -0800
 @@ -243,8 +243,16 @@
  extern "C" const wchar_t* IBLIS_ModStringByIndex(int nIndex);
  extern "C" int IBLIS_StringArgumentsMatch(const wchar_t* pA, const wchar_t* pB);
@@ -133,18 +133,18 @@ diff -ruN a/Source/D2Lang/StrTable/strtable.cpp b/Source/D2Lang/StrTable/strtabl
          return (const Unicode*)pModText;
      if (nIndex >= 0x4E20)
 diff -ruN a/Source/Include/IblisPlatform.h b/Source/Include/IblisPlatform.h
---- a/Source/Include/IblisPlatform.h	2026-12-07 03:28:50.214341900 -0800
-+++ b/Source/Include/IblisPlatform.h	2026-12-07 03:28:49.410749724 -0800
+--- a/Source/Include/IblisPlatform.h	2026-12-07 12:10:58.254403685 -0800
++++ b/Source/Include/IblisPlatform.h	2026-12-07 12:10:56.930706380 -0800
 @@ -21,6 +21,12 @@
  extern "C" int IBLIS_ModTxtTables();   // E3: load every table from its .txt (a profile's patch tables, or -txttables)
  extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int nBaseSize, int* pnSize);
- extern "C" void IBLIS_ModFree(void* p);                                          // -profile's name, or ""
+ extern "C" void IBLIS_ModFree(void* p);
 +// Crossroads in the game (docs/CROSSROADS.md, C5): Battle.net's gateways are the player's servers (Crossroads.txt).
 +extern "C" int IBLIS_CrossroadsGatewayList(const char** ppList, int* pnSize);   // BNGatewayAccess's format
 +extern "C" void IBLIS_CrossroadsSetCurrent(int nGateway);
 +extern "C" void IBLIS_CrossroadsSplitAddress(char* szAddress, int nSize);      // drops ":port", kept for the connection
 +extern "C" int IBLIS_CrossroadsPort();
 +extern "C" const wchar_t* IBLIS_CrossroadsRename(unsigned short nIndex, const wchar_t* pText);   // Battle.net -> Crossroads
- // Player classes (docs/MODDING.md, "Classes"): 1.14d's seven, then each mod's manifest "classes" in load order.
- extern "C" int IBLIS_ModClassCount();
- extern "C" int IBLIS_ModClassBase(int nClass);                  // the stock class it uses where a list has seven entries; a stock class is its own
+ // The multiplayer content lock (E6, docs/MODDING.md "Multiplayer"): without a profile each returns 1.14d's value.
+ extern "C" int IBLIS_ModLockVersion(int nVersion);                 // the join packet's version: 0xE, or the lock's
+ extern "C" unsigned int IBLIS_ModLockKey(unsigned int nKey);       // the join packet's nKey2: 1.14d's, or the lock's token

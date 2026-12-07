@@ -36,8 +36,8 @@ int main()
     Check(a.size() == 3 + 3 * 3, "three servers from Crossroads.txt");
     Check(a[1] == "02", "the current server from the file (current 2)");
     Check(a[2] == "127.0.0.1:" PORT && a[3] == "0", "the first server's address and time zone");
-    Check(a[4].find("Test Server") == 0 && a[4].find(" - 0 online, ") != std::string::npos, "a live server's name carries its users and ping");
-    Check(a[5] == "127.0.0.1:1" && a[7].find(" - no answer") != std::string::npos, "a dead server says no answer");
+    Check(a[4].find("Test Server") == 0 && a[4].find(" (0 on, ") != std::string::npos, "a live server's name carries its users and ping");
+    Check(a[5] == "127.0.0.1:1" && a[7].find(" (offline)") != std::string::npos, "a dead server says offline");
     Check(a[10].find("Third") == 0, "the third server");
 
     char sz[256] = "127.0.0.1:" PORT;
@@ -60,6 +60,7 @@ int main()
     Check(IBLIS_CrossroadsRename(5, s1) == r1, "the copy is kept for the string");
     const wchar_t* s2 = L"BATTLE.NET and battle.net";
     Check(!std::wcscmp(IBLIS_CrossroadsRename(6, s2), L"CROSSROADS and crossroads"), "each case form");
+    Check(!std::wcscmp(IBLIS_CrossroadsRename(8, L"Gateway: USEast"), L"Server: USEast"), "a gateway is a server");
     const wchar_t* s3 = L"Single Player";
     Check(IBLIS_CrossroadsRename(7, s3) == s3, "a string without it is the game's own");
     std::printf("%d passed, %d failed\n", gnPassed, gnFailed);

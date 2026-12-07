@@ -24,7 +24,7 @@ namespace
 struct CrossroadsServer
 {
     std::string sName, sAddress;
-    std::string sStatus;   // " - 3 online, 45 ms", " - no answer", or "" before the query
+    std::string sStatus;   // " (3 on, 45ms)", " (offline)", or "" before the query: short, to fit the menu's button
 };
 
 struct CrossroadsState
@@ -165,7 +165,7 @@ std::string QueryStatus(const std::string& sAddress)
                         break;
                     a = b + 1;
                 }
-                sLine = aFields.size() >= 4 ? " - " + aFields[2] + " online, " + std::to_string(nPing) + " ms" : std::string();
+                sLine = aFields.size() >= 4 ? " (" + aFields[2] + " on, " + std::to_string(nPing) + "ms)" : std::string();
             }
             else
                 sLine.clear();
@@ -236,7 +236,7 @@ void ReadList(CrossroadsState& t)
     for (auto& tServer : t.aServers)
         aThreads.emplace_back([&tServer] {
             const std::string s = QueryStatus(tServer.sAddress);
-            tServer.sStatus = s.empty() ? " - no answer" : s;
+            tServer.sStatus = s.empty() ? " (offline)" : s;
         });
     for (auto& tThread : aThreads)
         tThread.join();
@@ -318,14 +318,16 @@ extern "C" const wchar_t* IBLIS_CrossroadsRename(unsigned short nIndex, const wc
         return pText;
     if (aSeen[nIndex] == pText)
         return aCopies[nIndex] ? aCopies[nIndex]->c_str() : pText;
-    static const wchar_t* const kFrom[] = {L"Battle.net", L"BATTLE.NET", L"battle.net", L"Battle.Net", L"BattleNet", L"Battlenet"};
-    static const wchar_t* const kTo[] = {L"Crossroads", L"CROSSROADS", L"crossroads", L"Crossroads", L"Crossroads", L"Crossroads"};
+    // A gateway is a Crossroads server.
+    static const wchar_t* const kFrom[] = {L"Battle.net", L"BATTLE.NET", L"battle.net", L"Battle.Net", L"BattleNet", L"Battlenet", L"Gateway", L"GATEWAY", L"gateway"};
+    static const wchar_t* const kTo[] = {L"Crossroads", L"CROSSROADS", L"crossroads", L"Crossroads", L"Crossroads", L"Crossroads", L"Server", L"SERVER", L"server"};
     std::wstring s = pText;
     bool bChanged = false;
     for (size_t i = 0; i < sizeof(kFrom) / sizeof(kFrom[0]); ++i)
     {
         const size_t nFrom = std::wcslen(kFrom[i]);
-        for (size_t n = s.find(kFrom[i]); n != std::wstring::npos; n = s.find(kFrom[i], n + 10))
+        const size_t nTo = std::wcslen(kTo[i]);
+        for (size_t n = s.find(kFrom[i]); n != std::wstring::npos; n = s.find(kFrom[i], n + nTo))
         {
             s.replace(n, nFrom, kTo[i]);
             bChanged = true;
