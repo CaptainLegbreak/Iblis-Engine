@@ -1,0 +1,91 @@
+diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
+--- a/Source/D2Client/UI/panel.cpp	2026-12-07 05:45:26.305360810 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-07 05:37:20.872813566 -0800
+@@ -34,6 +34,7 @@
+ static int IBLIS_DiabloPanelArt();
+ static int gnIblisButtonDown = -1;   // Diablo's control panel's button held down, -1 none (0083)
+ static int gbIblisLevelUpDown;       // its "Level up" button held down (0084)
++static int gbIblisSpellDown;         // its spell button held down (0085)
+ static int IBLIS_OnLevelUp(int nX, int nY);
+ static int IBLIS_DiabloButtonAt(int nX, int nY);
+ static int IBLIS_DiabloBeltRect(int nBox, D2InvRectStrc* pRect)
+@@ -413,6 +414,30 @@
+     return nValue < 0 ? -nValue : nValue;
+ }
+ 
++// Iblis Engine: with Diablo's control panel (engine/patches/0085) the skills are checked as below, and only the right
++// hand's is drawn, as Diablo's spell button (devilution control.cpp DrawSpell: 56 x 56 at the panel's left + 565, its
++// bottom row 119 rows below the panel's top), Diablo II's 48 x 48 icon centred in it
++static void IBLIS_DiabloSpellValidate(int nX, int nBottom)
++{
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    if (!pPlayer)
++        return;
++    D2SkillStrc* pSkill = UNITS_GetLeftSkill(pPlayer);
++    if (pSkill && SKILLS_GetSkillLevel(pPlayer, pSkill, 1) <= 0)
++    {
++        SKILLS_RemoveSkill(pPlayer, SKILLS_GetSkillIdFromSkill(pSkill, ".\\UI\\panel.cpp", 0x289), ".\\UI\\panel.cpp", 0x289);
++        SKILLS_SetLeftActiveSkill(pPlayer, SKILL_ATTACK, -1);
++    }
++    pSkill = UNITS_GetRightSkill(pPlayer);
++    if (pSkill && SKILLS_GetSkillLevel(pPlayer, pSkill, 1) <= 0)
++    {
++        SKILLS_RemoveSkill(pPlayer, SKILLS_GetSkillIdFromSkill(pSkill, ".\\UI\\panel.cpp", 0x294), ".\\UI\\panel.cpp", 0x294);
++        SKILLS_SetRightActiveSkill(pPlayer, SKILL_ATTACK, -1);
++        pSkill = UNITS_GetRightSkill(pPlayer);
++    }
++    WARDENCLIENT_DrawSkillInfo(pPlayer, pSkill, nX, nBottom, 0);
++}
++
+ // 0x00496CF0
+ void __cdecl PANEL_ValidateActiveSkills()
+ {
+@@ -939,6 +964,10 @@
+         gbControlPanelClicked=1;
+         gbControlPanelMouseDown=1;
+         gnIblisButtonDown=IBLIS_DiabloButtonAt(nX, nY);   // one of its six buttons (0083)
++        {   // its spell button (0085)
++            const int nIblisLeft=(gnScreenWidth-640)/2, nIblisTop=gnScreenHeight-128;
++            gbIblisSpellDown=nX>=nIblisLeft+565 && nX<nIblisLeft+621 && nY>=nIblisTop+64 && nY<nIblisTop+120;
++        }
+         pMsg->bReturn=1;
+         pMsg->lResult=0;
+         SMsgBreakHandlerChain(pMsg);
+@@ -2178,6 +2207,12 @@
+     SMSGHANDLER_PARAMS* pMsg = (SMSGHANDLER_PARAMS*)pParams;
+     if (pMsg->uMessage != 0x201 && pMsg->uMessage != 0x202 && pMsg->uMessage != 0x204)
+         return 0;
++    if (GAME_GetUIVarState(3) && pMsg->uMessage != 0x202)   // the skill list open: its icons may lie over the panel,
++    {                                                          // all but the spell button's clicks are its (0085)
++        const int nIblisLeft = (gnScreenWidth - 640) / 2, nIblisTop = gnScreenHeight - 128;
++        if (!(pMsg->nXpos >= nIblisLeft + 565 && pMsg->nXpos < nIblisLeft + 621 && pMsg->nYpos >= nIblisTop + 64 && pMsg->nYpos < nIblisTop + 120))
++            return 0;
++    }
+     const int nX = pMsg->nXpos, nY = pMsg->nYpos;
+     if (pMsg->uMessage == 0x202 ? !gbControlPanelClicked : !IBLIS_OnDiabloPanel(nX, nY))
+         return 0;
+@@ -2311,6 +2346,7 @@
+         IBLIS_DiabloFlask(1, nLeft + 464, PANEL_GetSmoothedOrbValue(8), STATLIST_GetMaxManaFromUnit(pPlayer));
+         IBLIS_DiabloButtonDraw();   // a button held down (0083)
+         IBLIS_LevelUpDraw();   // "Level up" (0084)
++        IBLIS_DiabloSpellValidate(nLeft + 565 + 4, gnScreenHeight - 128 + 120 - 4);   // the spell button (0085)
+         gbUiRecordMode = 0;   // no pop-up belt over Diablo's panel
+         PANEL_DrawBelt();   // in Diablo's eight slots (0080)
+         PANEL_DrawBeltItemHoverText();
+@@ -2412,6 +2448,16 @@
+             if(IBLIS_OnLevelUp(x,y))
+                 IBLIS_MiniPanelAction(0);
+         }
++        if(gbIblisSpellDown) {   // the spell button opens or closes the right hand's skill list, as Diablo II's (0085)
++            gbIblisSpellDown=0;
++            const int nIblisLeft=(gnScreenWidth-640)/2, nIblisTop=gnScreenHeight-128;
++            if(x>=nIblisLeft+565 && x<nIblisLeft+621 && y>=nIblisTop+64 && y<nIblisTop+120) {
++                CancelCursorMode();
++                if(GAME_GetUIVarState(3)) UI_SetUIVar(3,1,0);
++                else UI_SetUIVar(3,0,0);
++                SPELLSEL_SetSkillSelectRight(0);
++            }
++        }
+         const int nIblisButton=gnIblisButtonDown;   // a button let go over itself opens its screen (0083)
+         gnIblisButtonDown=-1;
+         if(nIblisButton>=0 && IBLIS_DiabloButtonAt(x,y)==nIblisButton)
