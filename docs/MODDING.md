@@ -232,7 +232,7 @@ the create screen for at most eight.
   the panel's own does (with Shift, all). `"panel"`, or no key, keeps Diablo II's panel.
   A place can show the sheet to every class instead (below, "The interface by place").
   Diablo's screens (this sheet and the spellbook above) are drawn alone, with none of Diablo II's panel art or
-  border frame around them (engine/patches/0076-diablo-screens-unframed.patch).
+  border frame around them (engine/patches/0077-diablo-screens-unframed.patch).
 - **No skill points** (`"skillPoints": false`, engine/patches/0056-class-skill-points.patch): the class gets no skill
   points from its levels or from the quests that give them (the Den of Evil, Radament's book, Izual), for a class that
   learns its skills another way, as the Darkening's Diablo classes learn spells from books. Without it, or with

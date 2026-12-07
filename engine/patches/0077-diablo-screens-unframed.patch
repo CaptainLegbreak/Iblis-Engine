@@ -5,7 +5,7 @@ diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
          PANEL_DrawCursorBeltBox(pInventory);
  }
  
-+// Iblis Engine: Diablo's screens are drawn without Diablo II's border frame beside them (engine/patches/0076)
++// Iblis Engine: Diablo's screens are drawn without Diablo II's border frame beside them (engine/patches/0077)
 +extern "C" int IBLIS_DiabloSheetShown();
 +extern "C" int IBLIS_DiabloBookShown();
 +static bool IBLIS_FrameLeft()
@@ -59,7 +59,7 @@ diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6
 -    // the panel's own boxes above and below the sheet (the panel is 432 high, the sheet 352) blanked
 -    D2GFX_DrawBox(nLeft, nTop - 40, nLeft + 320, nTop, 0, 5);
 -    D2GFX_DrawBox(nLeft, nTop + 352, nLeft + 320, nTop + 392, 0, 5);
-+    // where Diablo II's border frame was (engine/patches/0076): plain black, the world not being drawn there
++    // where Diablo II's border frame was (engine/patches/0077): plain black, the world not being drawn there
 +    if (IBLIS_GetLayoutMode() == 2 && !IBLIS_IsHighResolution())
 +        D2GFX_DrawBox(0, 0, nLeft + 320, gnScreenHeight - 47, 0, 5);
      tCel.pCelFile = gapIblisSheetCels[0];
@@ -70,7 +70,7 @@ diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6
  }
  
 +// Iblis Engine: whether the character panel is Diablo's sheet now, drawn alone, with none of the panel's own art or
-+// its border frame around it (engine/patches/0076; D2Client/UI/panel.cpp leaves the frame out)
++// its border frame around it (engine/patches/0077; D2Client/UI/panel.cpp leaves the frame out)
 +extern "C" int IBLIS_DiabloSheetShown()
 +{
 +    return IBLIS_SheetArt(CUNIT_GetPlayerUnit());
@@ -79,7 +79,7 @@ diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6
  void __cdecl TEXT_DrawCharStats()
  {
      D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
-+    if (IBLIS_SheetDraw(pPlayer))   // Iblis Engine: Diablo's sheet alone, no panel art under it (0068, 0076)
++    if (IBLIS_SheetDraw(pPlayer))   // Iblis Engine: Diablo's sheet alone, no panel art under it (0068, 0077)
 +        return;
      int nColor = 0;
      int nWidth;
@@ -107,7 +107,7 @@ diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA
  }
  
 +// Iblis Engine: whether the skill panel is Diablo's spellbook now, drawn with no border frame beside it
-+// (engine/patches/0076; D2Client/UI/panel.cpp leaves the frame out)
++// (engine/patches/0077; D2Client/UI/panel.cpp leaves the frame out)
 +extern "C" int IBLIS_DiabloBookShown()
 +{
 +    return IBLIS_BookArt();
@@ -120,7 +120,7 @@ diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA
      if (!pPlayer)
          return 1;
      const int nLeft = IBLIS_BookLeft(), nTop = IBLIS_BookTop();
-+    // where Diablo II's border frame was (engine/patches/0076): plain black, the world not being drawn there
++    // where Diablo II's border frame was (engine/patches/0077): plain black, the world not being drawn there
 +    if (IBLIS_GetLayoutMode() == 2 && !IBLIS_IsHighResolution())
 +        D2GFX_DrawBox(nLeft, 0, gnScreenWidth, gnScreenHeight - 47, 0, 5);
      IBLIS_BookCel(gapIblisBookCels[0], 0, nLeft, nTop + 352);
