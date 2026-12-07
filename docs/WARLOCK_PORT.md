@@ -575,9 +575,23 @@ build 93847 image (the notes in iblis-resurrected's queue cover each function), 
   altar back to rest.
 - The aip columns are read at Hell's column, as D2R reads its row's +0x94 on directly.
 - **Art.** A skill whose mode (or sequence's modes) the monster's monstats2 lacks is cast at once, without the
-  animation: the mod's art for Talic and Korlic has no SC, and D2R's spawner sequence plays S1. The skill functions
-  D2R added for the fight (server do 168-171, the Ancients' whirlwind, heal, leap and Charged Bolt Disk) are not
-  ported yet: those skills do nothing until they are.
+  animation: the mod's art for Talic and Korlic has no SC, and D2R's spawner sequence plays S1. Self-buffs (the
+  enchants, Madawc's storm) are cast on the Ancient himself.
+- **The fight's skills** (engine/patches/0094, SkillBar.cpp and the client's Missile.cpp):
+  - server do 168, Talic's Whirlwind (0x140567740): calc3's chance (100 from the first phase) of calc6's skill (Fire
+    Twisters) at calc2's level, cast where he stands as an item proc is (D2R 0x14056B020, `IBLIS_CastSkillAtSelf`),
+    then Whirlwind's do function (76);
+  - server do 169, UberAncientsHeal (0x14057D030): life up to calc1 percent of the maximum (75 after the first
+    brother falls, 100 after the second), never lowered;
+  - server do 170, Korlic's Leap Attack (0x140567650): Leap Attack's do function (78), then calc5's skill (Cold
+    Fissure from the first phase) at calc6's level where he lands;
+  - server do 171, Charged Bolt Disk (0x140579280): calc1 (32) of its missile around Madawc in the classic missile
+    pattern (`SKILLS_CreateMissilePattern`, the same offsets in D2R), each on a charged bolt's path (D2R's missile
+    init 6);
+  - client do 108 is 171's client side; client do 97 (Colossal Volcano, 0x1402B2120) only checks the skill has a
+    missile and a target point (D2R also tests the point's collision); the server's Volcano (123) makes the missiles.
+  - calc5-calc10 are read from the table the engine keeps beside skills.txt (engine/patches/0045), also in the AI's
+    escalation-2 cast (it read past calc4 before this).
 - `tools/resurrected_tables.py` now adds the six monai rows (`NATIVE_AIS`; no stand-in AIs are left) and carries the
   whole monseq.txt with D2R's new sequences appended.
 
