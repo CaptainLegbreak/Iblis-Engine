@@ -303,8 +303,9 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   spend and no panel is open on the left, "Level Up" stands above its left end with `"charButtons"`' plus button under
   it, which opens the character sheet (engine/patches/0084-diablo-level-up.patch). Its spell button shows the right hand's
   skill and opens or closes Diablo II's skill list for that hand, and the skills are checked as Diablo II's control
-  panel checks them (engine/patches/0085-diablo-spell-button.patch). Its text area is the next step
-  (docs/DARKENING.md).
+  panel checks them (engine/patches/0085-diablo-spell-button.patch). Its text area names what the cursor is
+  over, or the item it holds (a portal with where it goes, a player with his level), centred on Diablo's rows, magic
+  items blue and uniques and players gold (engine/patches/0086-diablo-info-box.patch).
 - 1.14d's levels are untouched: the act ranges, towns and portals of levels 0 to 136 work as before, and a profile
   without places has nothing more to do. With `-modlog`, ModLog.txt notes each way that opens.
 - Limits now: 255 levels in all (levels.txt's `Id` is a byte); a place's way in is a portal (doors and stairs are
