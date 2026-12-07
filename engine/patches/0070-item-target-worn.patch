@@ -1,0 +1,21 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-06 19:29:34.711532394 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-06 19:18:44.071232188 -0800
+@@ -9512,7 +9512,16 @@
+     }
+     else if (CURSOR_GetCursorState() == 8)
+     {
+-        MSG_SendDword(0x4C, -1);
++        // Iblis Engine: a mod skill's item cursor takes a worn item too (engine/patches/0070); 1.14d sends -1 (no item)
++        if (gbHoverInBodyLoc && gpHoverItem && !ITEM_IsItemActionBlocked(gpHoverItem))
++        {
++            MSG_SendDword(0x4C, gpHoverItem->dwUnitId);
++            ITEM_SetUninterruptableState(gpHoverItem);
++        }
++        else
++        {
++            MSG_SendDword(0x4C, -1);
++        }
+     }
+     else if (!INVENTORY_GetCursorItem(pPlayer->pInventory))
+     {
