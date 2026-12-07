@@ -1,0 +1,125 @@
+# Plan: quests by name (framework step D8, docs/DARKENING.md)
+
+Written 2026-12-07, before any code. Owner rulings this follows:
+- **D8 itself:** "it can have its own quest trackers and menu and such. maybe a separate quest tab for darkening quests"
+  (2026-12-05).
+- **Faithful to Diablo:** the Darkening's quests are 1:1 with Diablo I: every trigger, step and reward, and its quest
+  log (2026-12-01).
+- **No random leaving-out:** every quest is in every game (2026-12-02).
+- **Kept per character:** quest progress stays with the character, and bosses come back each game (2026-12-02).
+- **Hellfire switch:** Hellfire quest progress is kept even in a game with Hellfire off (2026-12-03).
+
+## Where things stand
+
+As of 2026-12-07, the Darkening has these pieces, but nothing connects them:
+- **What a quest is:** its table, its speech, and its steps written down from Devilution
+  (the Darkening's `rules/quests.json`).
+- **Quest pieces in the levels:** placed by Devilution's own generators.
+- **Quest monsters:** placed by Devilution's own `InitMonsters`.
+
+What's missing because no quest state exists (Iblis-The-Darkening `docs/PLAYTHROUGH.md`):
+- **Hell 3 to Hell 4:** level 15 has no stairs down to 16. In Diablo they open once Lazarus is dead.
+- **Stairs to town:** the stairs up to town on levels 5, 9 and 13 stay closed. These aren't quests. Diablo always has
+  them; taking them sets a per-character flag (`pTownWarps`) that opens the matching entrance in town. Hellfire also
+  opens it at character level 10, 15 or 20 (devilution `town.cpp`, `trigs.cpp`, `player.cpp` WM_DIABTWARPUP).
+- **Old Tristram's ways in:** the Hive and the Crypt open on arrival with no condition. Hellfire opens them with quest
+  progress:
+  - the Hive with the Farmer's rune bomb (Farmer's Orchard) or the Jersey quest;
+  - the Crypt with the Cathedral map (Grave Matters), or once Crypt 1 has been visited.
+- **Set levels:** Leoric's tomb, the Chamber of Bone, the Poisoned Water's cave and Lazarus's lair aren't places yet.
+
+## The approach
+
+The same split as the levels and the monsters (D6, D7):
+- **The engine** gives the general pieces any mod can use: per-character state, events, actions and a log page.
+- **The Darkening** runs Devilution's own quest code in its native code (`quests.cpp`: InitQuests, CheckQuests,
+  CheckQuestKill, the talk and object handlers), with Diablo's ids and state (`_qactive`, `_qlog`, `_qvar1`,
+  `_qvar2`, `_qmsg`). Writing each quest again as data would drift from Diablo. Running Devilution's code keeps every
+  trigger as Diablo's, and it can be checked against devilution line for line.
+
+Another mod can write its quests in its own native code the same way, or later as data on the same engine pieces.
+
+## The engine pieces, in build order (one pull request each)
+
+### Q1: per-character mod state
+
+- **The storage:** a mod keeps its own bytes per character and difficulty. It reads them when the character joins a
+  game and writes them when Diablo II saves the character.
+- **Where:** beside the `.d2s`, as `<name>.mods` already is (E2): `<name>.<mod id>.state`. The `.d2s` stays byte for
+  byte 1.14d's.
+- **API:** `IblisEngine` gains `StateRead(nDifficulty, pBuffer, nMax)` and `StateWrite(nDifficulty, pData, nSize)`,
+  for the player whose event is running.
+- **Check:** a test mod writes a counter. It survives save, quit and load. A vanilla character's `.d2s` is unchanged.
+
+### Q2: events
+
+A new behaviour kind, `quest.event`, runs on the server with the player, the level, and one of these:
+- he enters a level, or takes an exit (which one, and from where);
+- a monster dies (its monstats row, and whether it was unique, by name);
+- he picks up an item, or drops or uses one at a square (Diablo's quest items are used by dropping them on a spot in
+  town: the rune bomb, the Cathedral map);
+- he uses an object (a book, a lever, a sarcophagus);
+- he talks to a townsperson (Q6).
+
+The behaviour reads and changes its state (Q1) and asks for actions (Q3).
+
+**Check:** a test mod logs each kind once.
+
+### Q3: actions
+
+From a `quest.event` behaviour, or when a level is made:
+- **An exit:** open or close it. A level's exit that "stays closed" today, such as level 15's way down or the stairs
+  to town, asks the mod first.
+- **A way in:** open or close it. A place's `"from"` way in can name a condition the mod answers, instead of opening
+  on arrival.
+- **Things:** drop an item at a square, spawn a monster, play a sound or speech.
+- **The log:** set a quest's log line.
+
+**Check:** with a test condition, Old Tristram's Crypt way in stays shut until the test mod opens it.
+
+### Q4: the quest log page
+
+- **For Diablo's classes:** Diablo's quest log (quest.cel, "Quest Log", the spinning pentagram, a chosen quest replays
+  its message), in the style of the character sheet (0068), as a class option, `"questLog": "diablo"`.
+- **For Diablo II's classes:** a page of their own quest log, so their Darkening quests show "beside Acts I to V"
+  (docs/DARKENING.md D8).
+- **Check:** a quest set to "in the log" by the test mod shows on both, and a vanilla character's log is unchanged.
+
+### Q5: set levels as places
+
+The four set levels become places:
+- made from Devilution's own `LoadSetMap` for their DUN files;
+- entered as Diablo enters them: Leoric's tomb and the Poisoned Water by stairs on levels 3 and 2, the Chamber of Bone
+  by stairs on level 6 after its book is read, Lazarus's lair by the red portal on level 15;
+- each opened by the quest (Q3).
+
+### Q6: talk (with D9)
+
+- **Townsfolk:** they talk through Diablo's text box with its voice, and their quest lines come from the Darkening's
+  `quest_talk.txt`.
+- **Monsters that talk:** Gharbad, Zhar, Lachdanan, Lazarus and the others use the same box from `M_DoTalk`.
+- **Shops:** they belong to D9 and come after.
+
+## What the Darkening does on them, in order
+
+1. **The town stairs:** levels 5, 9 and 13's stairs up go to Old Tristram, always. The town's entrances open per
+   character, as `pTownWarps`, or at character level 10, 15 or 20 with Hellfire on. This needs Q1 and Q3.
+2. **The Butcher:** D8's own check (docs/DARKENING.md):
+   - The quest starts at the wounded townsman or in his room on level 2.
+   - It is done when he is killed, and his Cleaver drops.
+   - Kept, saved and loaded.
+   - It shows in the log.
+   This needs Q1 to Q4 and Q6's talk.
+3. **Level 15's stairs to 16** open once Lazarus is dead, with Lazarus's lair (Q5) and his talk.
+4. **The Hive's and the Crypt's ways in:**
+   - the Hive with the rune bomb dropped at its entrance, or the Jersey quest;
+   - the Crypt with the Cathedral map dropped at its entrance, or once Crypt 1 is visited.
+5. **The rest:** the remaining quests, one or a few per pull request, each checked against devilution and listed in
+   `docs/PLAYTHROUGH.md`.
+
+## Decided by best judgement, unless the owner says otherwise
+
+- **Running Devilution's quest code natively**, rather than a quest data language. It's the surest way to be 1:1, and
+  it's how the levels and monsters are done.
+- **State per difficulty**, as Diablo keeps a game per difficulty. A character's Hellfire quests stay in their state
+  when he plays with Hellfire off (the 2026-12-03 ruling).
