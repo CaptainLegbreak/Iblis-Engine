@@ -297,6 +297,10 @@ typedef struct IblisEngine
     int (*SkillObjectTrap)(unsigned int nObjectId);
     int (*SkillObjectSetTrap)(unsigned int nObjectId, int nTrap);
     int (*SkillAreaLevel)(void);
+
+    /* From a skill.cast behaviour: the frames a unit's state has left (0 without it), so a cast can add its time to a
+     * running one, as Hellfire's Search does */
+    int (*SkillStateLeft)(int nUnitType, unsigned int nUnitId, const char* szState);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);

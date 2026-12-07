@@ -381,7 +381,9 @@ Darkening's Item Repair and Staff Recharge are the examples. A skill whose row h
 targeting) is cast at the object clicked, so its behaviour gets `nTargetType` 2 and the object's id; there
 (engine/patches/0059-skill-objects.patch) `SkillObjectTrap` gives the object's trap (Diablo II's chest and door traps,
 0 none) and `SkillObjectSetTrap` sets it, 0 disarming it, and `SkillAreaLevel` gives the monster level of the caster's
-area for the game's difficulty. The Darkening's Trap Disarm is the example.
+area for the game's difficulty. The Darkening's Trap Disarm is the example. `SkillStateLeft` gives the frames a unit's
+state has left, so a cast can add its time to a running one, as Hellfire's Search does
+(engine/patches/0065-skill-state-left.patch).
 
 A mod's states.txt can flag a state `showitems` (the engine's own column, engine/patches/0060-automap-items.patch):
 while the player has such a state, the items lying on the ground in the rooms around him show on the automap as
