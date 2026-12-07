@@ -237,6 +237,11 @@ the create screen for at most eight.
   points from its levels or from the quests that give them (the Den of Evil, Radament's book, Izual), for a class that
   learns its skills another way, as the Darkening's Diablo classes learn spells from books. Without it, or with
   `true`, it gets Diablo II's.
+- **A belt without a belt** (`"belt": 1`, engine/patches/0082-diablo-belt-eight.patch): the belts.txt row (0 to 6)
+  the class's belt is while it wears none, in place of Diablo II's row 2 (four slots): its slots, where a potion goes
+  when it is picked up or shift-clicked, and what falls out when a belt comes off. Diablo has no belts, its eight
+  slots always there, so the Darkening's Diablo classes say 1 (the sash's eight). A belt worn still counts as in
+  Diablo II.
 - **Whole-sprite classes** (`"sprite": "whole"`, engine/patches/0014-whole-sprites.patch): the class is drawn as
   one figure per mode and direction, as Diablo I draws its heroes, instead of Diablo II's layers. Its COFs have one
   layer, the torso (`TR`), and that layer's files are named by the body armour's weight (`lit`, `med`, `hvy`, from
@@ -289,8 +294,9 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   and mana as Diablo's do, and the world is drawn down to the screen's edge beside it
   (engine/patches/0079-diablo-control-panel.patch). Its eight belt slots hold the belt's first two rows (slots 0 to
   7): a left click picks up or puts down an item, a right click uses it, and the mouse over a slot names its item;
-  clicks elsewhere on the panel do nothing (engine/patches/0080-diablo-belt.patch). Its buttons and spell button are
-  the next steps (docs/DARKENING.md).
+  clicks elsewhere on the panel do nothing, the inventory's own included (engine/patches/0080-diablo-belt.patch,
+  0082-diablo-belt-eight.patch). The keys 5 to 8 use slots 4 to 7 as Diablo's do, whatever Diablo II binds to them
+  there; 1 to 4 stay Diablo II's belt keys (0082). Its buttons and spell button are the next steps (docs/DARKENING.md).
 - 1.14d's levels are untouched: the act ranges, towns and portals of levels 0 to 136 work as before, and a profile
   without places has nothing more to do. With `-modlog`, ModLog.txt notes each way that opens.
 - Limits now: 255 levels in all (levels.txt's `Id` is a byte); a place's way in is a portal (doors and stairs are

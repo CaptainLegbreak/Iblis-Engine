@@ -107,6 +107,7 @@ struct ModClass
     int nBase = 0;   // the stock class (0 to 6) whose art, sounds and UI layout it uses where it has none of its own
     bool bFigure = false;
     bool bNoSkillPoints = false;
+    int nBelt = -1;                // "belt": the belts.txt row (0 to 6) used while no belt is worn, -1 Diablo II's (0082)
     bool bDiabloSheet = false;     // "characterPanel": "diablo": Diablo's character sheet in place of the panel (0068)
     std::string sOwnSkill;         // "ownSkill": the skills.txt name of the class's own skill, first in its spellbook (0067)
     bool bSpellbook = false;       // "skillPanel": "spellbook": the skill panel shows the classless skills the player has   // "skillPoints": false: no skill points from levels or quests (skills learned another way)
@@ -997,6 +998,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"skillPoints\" that isn't true or false.");
                 tClass.bNoSkillPoints = !pPoints->bValue;
             }
+            if (const Json* pBelt = tItem.Get("belt"))
+            {
+                if (pBelt->eType != Json::Number || pBelt->fValue < 0 || pBelt->fValue > 6 || pBelt->fValue != (int)pBelt->fValue)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"belt\" that isn't a belts.txt row from 0 to 6.");
+                tClass.nBelt = (int)pBelt->fValue;
+            }
             if (const Json* pPrefix = tItem.Get("soundPrefix"))
             {
                 if (pPrefix->eType != Json::String || pPrefix->sValue.empty())
@@ -1729,6 +1736,15 @@ extern "C" int IBLIS_ModClassSkillPoints(int nClass, int nPoints)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && pClass->bNoSkillPoints ? 0 : nPoints;
+}
+
+// The belts.txt row a class's belt is while it wears none ("belt", 0 to 6): Diablo has no belts, its eight slots always
+// there, so a Diablo class says 1 (the sash's eight). Diablo II's row 2 (four slots) for every other class.
+// D2Common/INVENTORY/Inventory.cpp, D2Game/ITEMS/ItemMode.cpp, D2Client/UI/panel.cpp (engine/patches/0082)
+extern "C" int IBLIS_ModClassBelt(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && pClass->nBelt >= 0 ? pClass->nBelt : 2;
 }
 
 // A class's own art, by what it is for (createScreen, skillIcons, skillTree), or "" when it uses its base's.
