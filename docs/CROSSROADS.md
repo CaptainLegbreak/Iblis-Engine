@@ -32,6 +32,11 @@ Blizzard's code (the owner asked; the answer stands: no Blizzard server code, le
 
 Rules for the realm part, besides those below:
 
+- **Local characters too** (the owner, 2026-12-07). A server chooses whether its realm keeps characters, takes
+  characters the player keeps on his own machine, or both (C11). A local character's `.d2s` is the player's file,
+  so a realm that takes them trusts what the player sends; the realm list says which kind a realm is, so players
+  know which realms keep characters out of anyone's reach.
+
 - **The server's mods are the realm's.** A realm's games run the server's own profile (E6's lock); a player's
   client needs the same gameplay mods, checked when he joins the realm, and the realm's characters are kept under
   that profile.
@@ -62,11 +67,12 @@ released before it.
 | C2-C4 | The lobby (built) | Accounts, chat, friends, the game list, file transfers | `tests/crossroads/lobby_test.py` (43 checks) |
 | C5 | The client: Crossroads (in review, #251) | The server list in place of Battle.net's gateways, the rename, no version check or CD key sent | `tests/crossroads/client_test.sh`; in the game, the server's logon, terms and account screens (done) |
 | C6 | The realm list | `SID_QUERYREALMS2` names the realm, `SID_LOGONREALMEX` gives its address and the logon's cookie | In the game: past the logon to an empty character list |
-| C7 | The realm: characters | MCP startup, the character list, create, delete, expansion upgrade, logon; characters kept as `.d2s` per account | In the game: make a character on the server, see it listed again after a restart |
+| C7 | The realm: characters (built) | MCP startup, the character list, create, delete, expansion upgrade, logon; the realm keeps each character's select record | In the game: make a character on the server, see it listed again after a restart (done) |
 | C8 | The game server | A headless engine program running the realm's games with the server callbacks: characters loaded from and saved to the realm's store, join tokens from the realm | Under Wine, a game created and a character saved |
 | C9 | Games through the realm | Create, list and join games; the realm sends the joiner to the game server with a token | Two clients under Wine in one game on a server, each party screen listing the other; both characters saved on the server |
 | C10 | Mods on a realm | The server's profile runs the games; a client whose gameplay mods differ is told which, before joining | Two clients, one with other mods: refused, the mods named |
-| C11 | Across systems | The server on Linux, players on Windows and Linux | Waits on M7's Linux build |
+| C11 | Local characters on a realm | A server setting: the realm also (or only) takes characters kept on the player's machine, under his profile; the client sends the `.d2s` when it joins a game and gets it back on save and on leaving; the realm list says which kinds a realm takes | Under Wine: a local character plays on a realm and its save comes back to the player's folder |
+| C12 | Across systems | The server on Linux, players on Windows and Linux | Waits on M7's Linux build |
 
 ## Built so far
 
@@ -116,8 +122,20 @@ released before it.
     message of the day.
   - **Checked in the game:** 1.14d's client, after logging on, lists the realm, logs on to it, connects to the
     realm's port and reaches character select with "Current Realm: Crossroads" and an empty list.
+- **C7, the realm's characters** (`characters.txt` in the data folder, one a line: name, account, class, flags,
+  the select record in hex, made, last played):
+  - `MCP_CHARCREATE` (class, the save flags it asks for: hardcore, expansion, ladder; the name): Diablo II's name
+    rules (2 to 15 letters, one `-` or `_` not first or last; 0x15), names unique on the realm whatever their case
+    (0x14), 18 characters an account. A new character's select record is laid out as the game server's own
+    (`CLIENTS_FillCharacterPreviewInfo`): its version, no gear, the class + 1, level 1, the save flags, no guild.
+  - `MCP_CHARLIST`, `MCP_CHARLIST2` (the account's characters, last played first, each with its expiry, 90 days
+    after it was last played: Crossroads deletes none), `MCP_CHARLOGON` (0x46 for a character not the account's),
+    `MCP_CHARDELETE` (with its request id; 0x49), `MCP_CHARUPGRADE` (to the expansion).
+  - **Checked in the game:** a Barbarian made on the realm; the client logs on with it and opens the Crossroads
+    lobby (the news, the message of the day, "realmbarb, Level 1 Barbarian", Create, Join, Channel, Ladder); after
+    the server and the game restart, character select lists it again with its expansion flag.
 - **Check:** `python3 tests/crossroads/lobby_test.py PATH_TO_crossroads` runs two scripted clients that send
-  what 1.14d's client sends, with a broken SHA-1 written apart from the server's (49 checks: the realm list and logon, MCP startup, file transfers, accounts and their
+  what 1.14d's client sends, with a broken SHA-1 written apart from the server's (63 checks: the realm's characters, the realm list and logon, MCP startup, file transfers, accounts and their
   rules, logons, channels, talk, whispers, emotes, friends, games by list and by name, a game's mod lock, a host leaving, accounts
   and friends kept across a restart). It passes with the Linux build and with the Windows build under Wine.
 

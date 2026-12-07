@@ -38,7 +38,8 @@ namespace crossroads
 static std::uint32_t Now() { return static_cast<std::uint32_t>(std::time(nullptr)); }
 
 Server::Server(const Options& tOptions)
-    : m_tOptions(tOptions), m_tAccounts(tOptions.sData.empty() ? std::string() : tOptions.sData + "/accounts.txt")
+    : m_tOptions(tOptions), m_tAccounts(tOptions.sData.empty() ? std::string() : tOptions.sData + "/accounts.txt"),
+      m_tCharacters(tOptions.sData.empty() ? std::string() : tOptions.sData + "/characters.txt")
 {
     std::random_device tRandom;
     m_nSeed = tRandom();
@@ -452,14 +453,111 @@ void Server::HandleRealm(Client& tClient, std::uint8_t nMessage, const std::stri
     case kMcpCharList:
     case kMcpCharList2:
     {
-        // The account's characters (C7). The request asks for up to so many; the answer gives how many were asked
-        // for, how many there are, how many follow, and each (CHARLIST2: its expiry, its name, its statstring).
+        // The account's characters. The request asks for up to so many; the answer gives how many were asked
+        // for, how many there are, how many follow, and each: CHARLIST2 its expiry (90 days after it was last
+        // played or made, as Battle.net kept them; Crossroads deletes none), then both its name and its select
+        // record (the client reads these, CHARSEL_HandleCharList).
         const std::uint32_t nAsked = r.U32();
+        const std::vector<Character*> aMine = m_tCharacters.OfAccount(tClient.sAccount);
+        const size_t nGiven = std::min<size_t>(aMine.size(), std::min<std::uint32_t>(nAsked, 0xFF));
         Writer w;
         w.U16(static_cast<std::uint16_t>(nAsked));
-        w.U32(0);
-        w.U16(0);
+        w.U32(static_cast<std::uint32_t>(aMine.size()));
+        w.U16(static_cast<std::uint16_t>(nGiven));
+        for (size_t i = 0; i < nGiven; ++i)
+        {
+            const Character& t = *aMine[i];
+            if (nMessage == kMcpCharList2)
+                w.U32(std::max(t.nPlayed, t.nCreated) + 90 * 24 * 3600);
+            w.Str(t.sName);
+            w.Str(t.sPreview);
+        }
         SendRealm(tClient, nMessage, w);
+        return;
+    }
+    case kMcpCharCreate:
+    {
+        // The class (0 to 6), the save flags it asks for, the name. 0, 0x14 (the name is taken), 0x15 (not a name
+        // the game allows; also when the account has its 18).
+        const std::uint32_t nClass = r.U32();
+        const std::uint16_t nFlags = static_cast<std::uint16_t>(r.U16() & (0x04 | 0x20 | 0x40));
+        const std::string sName = r.Str();
+        std::uint32_t nResult = r.bad || nClass > 6 ? 0x15 : CheckCharacterName(sName);
+        if (!nResult && m_tCharacters.OfAccount(tClient.sAccount).size() >= 18)
+            nResult = 0x15;
+        if (!nResult)
+        {
+            Character t;
+            t.sName = sName;
+            t.sAccount = tClient.sAccount;
+            t.nClass = nClass;
+            t.nFlags = nFlags;
+            t.sPreview = NewCharacterPreview(nClass, nFlags);
+            t.nCreated = Now();
+            if (!m_tCharacters.Add(t))
+                nResult = 0x14;
+        }
+        Log(tClient.sAccount + " makes the character \"" + sName + "\" (class " + std::to_string(nClass) + ", flags " + std::to_string(nFlags) + "): " + std::to_string(nResult));
+        Writer w;
+        w.U32(nResult);
+        SendRealm(tClient, kMcpCharCreate, w);
+        return;
+    }
+    case kMcpCharLogon:
+    {
+        // A character of this account: 0; else 0x46 (not found).
+        const std::string sName = r.Str();
+        const Character* p = m_tCharacters.Find(sName);
+        const std::uint32_t nResult = p && Lower(p->sAccount) == Lower(tClient.sAccount) ? 0 : 0x46;
+        if (!nResult)
+            tClient.sCharacter = p->sName;
+        Log(tClient.sAccount + " logs on as \"" + sName + "\": " + std::to_string(nResult));
+        Writer w;
+        w.U32(nResult);
+        SendRealm(tClient, kMcpCharLogon, w);
+        return;
+    }
+    case kMcpCharDelete:
+    {
+        // The request id, then the name: the id and 0, or 0x49 (no such character of this account).
+        const std::uint16_t nRequest = r.U16();
+        const std::string sName = r.Str();
+        const Character* p = m_tCharacters.Find(sName);
+        std::uint32_t nResult = 0x49;
+        if (p && Lower(p->sAccount) == Lower(tClient.sAccount))
+        {
+            m_tCharacters.Remove(sName);
+            if (!m_tOptions.sData.empty())
+                std::remove((m_tOptions.sData + "/characters/" + Lower(sName) + ".d2s").c_str());
+            nResult = 0;
+        }
+        Log(tClient.sAccount + " deletes \"" + sName + "\": " + std::to_string(nResult));
+        Writer w;
+        w.U16(nRequest);
+        w.U32(nResult);
+        SendRealm(tClient, kMcpCharDelete, w);
+        return;
+    }
+    case kMcpCharUpgrade:
+    {
+        // To the expansion: 0, or 0x46 (no such character of this account).
+        const std::string sName = r.Str();
+        Character* p = m_tCharacters.Find(sName);
+        std::uint32_t nResult = 0x46;
+        if (p && Lower(p->sAccount) == Lower(tClient.sAccount))
+        {
+            p->nFlags |= 0x20;
+            if (p->sPreview.size() >= 28)   // the flags in the select record (after 2 + 11 + 1 + 11 + 1 bytes)
+            {
+                p->sPreview[26] = static_cast<char>((p->nFlags & 0x7F) | 0x80);
+                p->sPreview[27] = static_cast<char>(((p->nFlags >> 7) & 0x7F) | 0x80);
+            }
+            m_tCharacters.Save();
+            nResult = 0;
+        }
+        Writer w;
+        w.U32(nResult);
+        SendRealm(tClient, kMcpCharUpgrade, w);
         return;
     }
     case kMcpMotd:
