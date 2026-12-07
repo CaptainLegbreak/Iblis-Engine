@@ -28,9 +28,10 @@ own art is installed, then WK.
 """
 import argparse, json, os, re, sys
 
-# The AIs D2R added, and the 1.14d AI each monster using one gets until its code is ported: the Warlock's demons get
-# the Necromancer's pets' (follow the owner, attack what is near), the Colossal Ancients the Ancients'.
-AI_STAND_INS = {'GenericPet': 'NecroPet', 'ColossalWhirlwind': 'Ancient', 'ColossalThrow': 'Ancient',
+# The AIs D2R added, and the 1.14d AI each monster using one gets until its code is ported: the Colossal Ancients get
+# the Ancients'. The Warlock's demons' GenericPet is ported (the engine's own, engine/patches/0076): its monai.txt row
+# is added (NATIVE_AIS) and the engine runs D2R's pet AI for it.
+AI_STAND_INS = {'ColossalWhirlwind': 'Ancient', 'ColossalThrow': 'Ancient',
                 'ColossalLeap': 'Ancient', 'ColBarbWhirl': 'Ancient', 'ColBarbThrow': 'Ancient', 'ColBarbFrenzy': 'Ancient'}
 
 STRING_FILES = ('skills.json', 'item-modifiers.json', 'item-names.json', 'item-nameaffixes.json', 'monsters.json')
@@ -46,7 +47,11 @@ TABLES = {
     'itemstatcost': 'Stat', 'states': 'state', 'skillcalc': 'code', 'misscalc': 'code', 'overlay': 'overlay',
     'missiles': 'Missile', 'monstats2': 'Id', 'monstats': 'Id', 'pettype': 'pet type', 'skilldesc': 'skilldesc',
     'skills': 'skill', 'itemtypes': 'Code', 'armor': 'code', 'properties': 'code', 'uniqueitems': 'index',
+    'monai': 'AI',
 }
+
+# The D2R AIs the engine runs natively (their monai.txt rows are added; the others stay stand-ins, AI_STAND_INS).
+NATIVE_AIS = ('GenericPet',)
 
 # Of these tables, only the new rows a rule takes: D2R's Sunder charms (patch 2.6), the six grand charms that break an
 # immunity, the Warlock's uniques, and the properties they name. The other new rows need code not ported yet
@@ -59,6 +64,7 @@ WARLOCK_UNIQUES = ("ars al'diablolos", "ars tor'baalos", "ars dul'mephistos", 'm
                    'wraithstep', 'bloodpact shard', 'sling', 'opalvein', 'entropy locket', "gheed's wager",
                    'unique warlock helm')
 NEW_ROWS = {
+    'monai': lambda name, row: name in NATIVE_AIS,
     'properties': lambda name, row: name.lower() in NEW_PROPERTIES,
     'uniqueitems': lambda name, row: name.lower() in WARLOCK_UNIQUES or (any(c.lower().startswith('pierce-immunity-') for c in row) and not name.lower().startswith(('precrafted', 'crafted'))),
 }
