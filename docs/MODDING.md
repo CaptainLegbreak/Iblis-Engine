@@ -306,6 +306,13 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   panel checks them (engine/patches/0085-diablo-spell-button.patch). Its text area names what the cursor is
   over, or the item it holds (a portal with where it goes, a player with his level), centred on Diablo's rows, magic
   items blue and uniques and players gold (engine/patches/0086-diablo-info-box.patch).
+- **Diablo's inventory** (`"uiArt"` `"inventoryTable"`, engine/patches/0087-diablo-inventory.patch): a tab-separated
+  table in the mod with inventory.txt's columns for a 640 x 480 screen (the panel at x 320 to 640, y 0 to 352) and a
+  `panel` column (the panel's art), one row per class: a stock class by its name (Amazon ... Assassin), a mod's class
+  by its name or `anything:name` (`darkening:warrior`). In the mod's Diablo places the player's inventory uses his
+  class's row: its art in place of Diablo II's panel, no empty-slot pictures, and its grid and slots where the row
+  puts them, placed where Diablo's screens stand. The grid's size and the slots are the same as Diablo II's, so only
+  where things are drawn and clicked changes.
 - 1.14d's levels are untouched: the act ranges, towns and portals of levels 0 to 136 work as before, and a profile
   without places has nothing more to do. With `-modlog`, ModLog.txt notes each way that opens.
 - Limits now: 255 levels in all (levels.txt's `Id` is a byte); a place's way in is a portal (doors and stairs are
