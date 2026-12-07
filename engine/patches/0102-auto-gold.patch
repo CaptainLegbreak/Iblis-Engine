@@ -1,0 +1,166 @@
+diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-07 15:47:51.589287610 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-07 15:34:05.440820518 -0800
+@@ -1552,6 +1552,7 @@
+ void __cdecl RECORD_ReplayRecords(); // 0x004519C0
+ void __cdecl PLAYER_ClearCommandPending(); // 0x00462920
+ void __cdecl SELECT_UpdateHoverUnit(); // 0x00467AC0
++void __cdecl UNITMODE_IblisAutoGoldUpdate();   // Iblis Engine: -autogold
+ int __cdecl CHAT_HandleBnetChatMessage(); // 0x0047BDF0
+ void __fastcall WARDENCLIENT_TickModule(int nDelta); // 0x00480320
+ void __fastcall UNITMODE_RunPendingAction(D2UnitStrc* pPlayer); // 0x00481600
+@@ -4872,6 +4873,7 @@
+     {
+         PLAYER_ClearCommandPending();
+         SELECT_UpdateHoverUnit();
++        UNITMODE_IblisAutoGoldUpdate();   // Iblis Engine: -autogold (UNIT/UnitMode.cpp)
+         if (D2SOUND_IsStreamChannelPlaying())
+         {
+             D2SOUNDSMP_FadeOutMasterVolume(0xB4);
+diff -ruN a/Source/D2Client/UNIT/UnitMode.cpp b/Source/D2Client/UNIT/UnitMode.cpp
+--- a/Source/D2Client/UNIT/UnitMode.cpp	2026-12-07 15:47:50.971966159 -0800
++++ b/Source/D2Client/UNIT/UnitMode.cpp	2026-12-07 15:34:48.649672682 -0800
+@@ -17,6 +17,9 @@
+ #include "FogApi.h"
+ #include "D2CommonApi.h"
+ #include "D2CommonApi2.h"
++#include "D2ItemTypes.h"   // Iblis Engine: auto gold
++#include "D2ItemModes.h"
++#include "D2Drlg.h"
+ 
+ struct D2UnitStrc;
+ 
+@@ -1206,4 +1209,133 @@
+ }
+ 
+ 
++// Iblis Engine: auto gold pickup, D2R's option (D2Client\src\Game\AutoGoldManager.cpp), off unless -autogold is given.
++// Gold on the ground within the server's pick-up reach (4, no collision, so the server picks it up where the
++// player stands instead of walking him to it) is tracked from the moment it comes in reach; after 1000 ms if it was
++// still falling then, 120 ms otherwise, the client sends 1.14d's pick-up packet (0x16) for it, one per frame, while
++// the player is alive, holds nothing on the cursor and carries less gold than he can.
++extern "C" const char* IBLIS_CommandLine();
++
++struct IblisAutoGoldEntry
++{
++    int nUnitId;
++    unsigned int nTick;
++    int bJustDropped;
++    int bSeen;
++};
++
++static IblisAutoGoldEntry gaIblisAutoGold[64];
++static int gnIblisAutoGold;
++static int gnIblisAutoGoldOption = -1;
++
++static int UNITMODE_IblisAutoGoldEnabled()
++{
++    if (gnIblisAutoGoldOption < 0)
++    {
++        gnIblisAutoGoldOption = 0;
++        for (const char* p = IBLIS_CommandLine(); p && *p; ++p)
++        {
++            if ((p[0] == '-' || p[0] == '/') && (p == IBLIS_CommandLine() || p[-1] == ' ' || p[-1] == '\t')
++                && !_strnicmp(p + 1, "autogold", 8) && (!p[9] || p[9] == ' ' || p[9] == '\t' || p[9] == '\r' || p[9] == '\n'))
++            {
++                gnIblisAutoGoldOption = 1;
++                break;
++            }
++        }
++    }
++
++    return gnIblisAutoGoldOption;
++}
++
++void __cdecl UNITMODE_IblisAutoGoldUpdate()
++{
++    if (!UNITMODE_IblisAutoGoldEnabled())
++    {
++        return;
++    }
++
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    D2ActiveRoomStrc* pRoom = pPlayer ? UNITS_GetRoom(pPlayer) : nullptr;
++    if (!pRoom)
++    {
++        gnIblisAutoGold = 0;
++        return;
++    }
++
++    const unsigned int nNow = GetTickCount();
++    for (int i = 0; i < gnIblisAutoGold; ++i)
++    {
++        gaIblisAutoGold[i].bSeen = 0;
++    }
++
++    D2ActiveRoomStrc** ppRooms = nullptr;
++    int nRooms = 0;
++    DUNGEON_GetAdjacentRoomsListFromRoom(pRoom, &ppRooms, &nRooms);
++    for (int r = 0; r < nRooms; ++r)
++    {
++        for (D2UnitStrc* pItem = ppRooms[r]->pUnitFirst; pItem; pItem = pItem->ptRoomNext)
++        {
++            if (pItem->dwUnitType != UNIT_ITEM || (pItem->dwAnimMode != IMODE_ONGROUND && pItem->dwAnimMode != IMODE_DROPPING)
++                || ITEMS_GetItemType(pItem) != ITEMTYPE_GOLD)
++            {
++                continue;
++            }
++
++            if (UNITS_GetDistanceToOtherUnit(pPlayer, pItem) > 4 || UNITS_TestCollisionBetweenInteractingUnits(pPlayer, pItem, 0x804))
++            {
++                continue;
++            }
++
++            int i = 0;
++            while (i < gnIblisAutoGold && gaIblisAutoGold[i].nUnitId != (int)pItem->dwUnitId)
++            {
++                ++i;
++            }
++
++            if (i == gnIblisAutoGold)
++            {
++                if (gnIblisAutoGold == 64)
++                {
++                    continue;
++                }
++
++                gaIblisAutoGold[i].nUnitId = pItem->dwUnitId;
++                gaIblisAutoGold[i].nTick = nNow;
++                gaIblisAutoGold[i].bJustDropped = pItem->dwAnimMode == IMODE_DROPPING;
++                ++gnIblisAutoGold;
++            }
++
++            gaIblisAutoGold[i].bSeen = pItem->dwAnimMode == IMODE_ONGROUND ? 1 : 2;
++        }
++    }
++
++    for (int i = 0; i < gnIblisAutoGold; )
++    {
++        if (!gaIblisAutoGold[i].bSeen)
++        {
++            gaIblisAutoGold[i] = gaIblisAutoGold[--gnIblisAutoGold];
++        }
++        else
++        {
++            ++i;
++        }
++    }
++
++    if (CUNIT_IsDeadOrDying(pPlayer) || !pPlayer->pInventory || INVENTORY_GetCursorItem(pPlayer->pInventory)
++        || STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0) >= UNITS_GetInventoryGoldLimit(pPlayer))
++    {
++        return;
++    }
++
++    for (int i = 0; i < gnIblisAutoGold; ++i)
++    {
++        if (gaIblisAutoGold[i].bSeen == 1 && nNow - gaIblisAutoGold[i].nTick > (gaIblisAutoGold[i].bJustDropped ? 1000u : 120u))
++        {
++            MSG_SendDwords3(0x16, 4, gaIblisAutoGold[i].nUnitId, 0);
++            gaIblisAutoGold[i] = gaIblisAutoGold[--gnIblisAutoGold];
++            return;
++        }
++    }
++}
++
+ extern "C" const char gszUnitModeFile[20] = ".\\UNIT\\UnitMode.cpp"; // 0x006D8E84
