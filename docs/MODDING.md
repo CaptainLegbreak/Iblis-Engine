@@ -488,6 +488,11 @@ behaviour lists monstats Ids and the squares they stand on (from the level's cor
 1,024. Each room of the place is filled with the planned monsters standing in it when Diablo II would populate it,
 in place of Diablo II's own choice; `-modlog` logs the plan and each room filled.
 
+A place's `"resistPenalty": false` (engine/patches/0096-place-resist-penalty.patch) takes away Nightmare's and Hell's
+resistance penalty there (difficultylevels.txt's ResistPenalty, -40 and -100 in the expansion): a player's
+resistances count as they are against damage in that place, and the character sheet and the stat displays show them
+so. Diablo took nothing off on its harder difficulties, so the Darkening's Diablo levels say false.
+
 A place's `"drop": "<a monster.drop behaviour>"` decides what its monsters drop (engine/patches/0089-monster-drop.patch):
 as a monster killed there dies, after its treasure class is chosen, the behaviour is given the monster (its monstats
 Id, level with the difficulty's, normal level, difficulty, whether it is unique) and a seed from the monster's own,
