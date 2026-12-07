@@ -1,0 +1,86 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-07 06:59:07.572436012 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-07 06:52:38.923622993 -0800
+@@ -1795,6 +1795,11 @@
+     pRect->nBottom = IBLIS_ClassicTop() + a[3];
+ }
+ 
++// Diablo's panel has no close button (I, the INV button or Esc close it) and no room under it: the gold button and the
++// gold carried sit on the stone under the left column's lower slot (the panel's x 337, rows 191 to 209), engine/patches/0088
++static int IBLIS_ClassicGoldX() { return IBLIS_ClassicLeft() + 337; }
++static int IBLIS_ClassicGoldBottom() { return IBLIS_ClassicTop() + 209; }
++
+ static void IBLIS_ClassicRecords()
+ {
+     const int* a = gaIblisClassicInv;
+@@ -3791,6 +3796,8 @@
+     {
+         return 0;
+     }
++    if (gpIblisClassicLoaded)   // Iblis Engine: on Diablo's panel (0088)
++        return nY >= IBLIS_ClassicGoldBottom() - 0x12 && nY <= IBLIS_ClassicGoldBottom() && nX >= IBLIS_ClassicGoldX() && nX <= IBLIS_ClassicGoldX() + 0x14;
+     if (nY >= gnScreenHeight + gnPanelOffsetY - 0x57 && nY <= gnScreenHeight + gnPanelOffsetY - 0x45
+         && nX >= gnScreenWidth - gnPanelOffsetX - 0xED && nX <= gnScreenWidth - gnPanelOffsetX - 0xD9)
+     {
+@@ -3807,6 +3814,8 @@
+ 
+ static inline int INV_IsInNpcPanelRectInline(int nX, int nY)
+ {
++    if (gpIblisClassicLoaded)   // Iblis Engine: Diablo's panel has no close button (0088)
++        return 0;
+     if (nX < gnScreenWidth - gnPanelOffsetX - 0x12E || nX > gnScreenWidth - gnPanelOffsetX - 0x10E)
+     {
+         return 0;
+@@ -4695,6 +4704,13 @@
+         nTextY = gnScreenHeight + gnPanelOffsetY - 0x48;
+         nIconY = gnScreenHeight + gnPanelOffsetY - 0x45;
+         nIconX = gnScreenWidth - gnPanelOffsetX - 0xED;
++        if (gpIblisClassicLoaded)   // Iblis Engine: on Diablo's panel (0088)
++        {
++            nIconX = IBLIS_ClassicGoldX();
++            nIconY = IBLIS_ClassicGoldBottom();
++            nTextX = nIconX + 0x19;
++            nTextY = nIconY - 3;
++        }
+         nFrame = gbInvGoldButtonDown != 0;
+         break;
+ 
+@@ -7916,12 +7932,13 @@
+ 
+         if (GAME_GetUIVarState(1) || GAME_GetUIVarState(0x17) || GAME_GetUIVarState(0x19) || GAME_GetUIVarState(0xC) || GAME_GetUIVarState(0xE) || GAME_GetUIVarState(0x1A))
+         {
+-            if (INV_IsMouseInBox(gnScreenWidth - gnPanelOffsetX - 0x12E, gnScreenHeight + gnPanelOffsetY - 0x40, 0x20, 0x20))
++            if (!gpIblisClassicLoaded && INV_IsMouseInBox(gnScreenWidth - gnPanelOffsetX - 0x12E, gnScreenHeight + gnPanelOffsetY - 0x40, 0x20, 0x20))   // Iblis Engine (0088)
+             {
+                 D2Win_10129_DrawFramedText(D2LANG_GetStringFromTblIndex(0x1030), gnScreenWidth - gnPanelOffsetX - 0x11F, gnScreenHeight + (gnPanelOffsetY - 0x63), 0, 1);
+             }
+ 
+-            if (INV_IsMouseInBox(gnScreenWidth - gnPanelOffsetX - 0xED, gnPanelOffsetY + gnScreenHeight - 0x45, 0x14, 0x12) && !NPCMENU_IsAnyDialogOpen())
++            if ((gpIblisClassicLoaded ? INV_IsMouseInBox(IBLIS_ClassicGoldX(), IBLIS_ClassicGoldBottom(), 0x14, 0x12)   // Iblis Engine (0088)
++                    : INV_IsMouseInBox(gnScreenWidth - gnPanelOffsetX - 0xED, gnPanelOffsetY + gnScreenHeight - 0x45, 0x14, 0x12)) && !NPCMENU_IsAnyDialogOpen())
+             {
+                 int nStr = 0x101D;
+                 switch (gnInvPanelMode)
+@@ -7938,6 +7955,9 @@
+                     nStr = 0x1021;
+                     break;
+                 }
++                if (gpIblisClassicLoaded)   // Iblis Engine: over the coin on Diablo's panel (0088)
++                    D2Win_10129_DrawFramedText(D2LANG_GetStringFromTblIndex(nStr), IBLIS_ClassicGoldX() + 0xF, IBLIS_ClassicGoldBottom() - 0x14, 0, 1);
++                else
+                 D2Win_10129_DrawFramedText(D2LANG_GetStringFromTblIndex(nStr), gnScreenWidth - gnPanelOffsetX - 0xDE, gnScreenHeight + (gnPanelOffsetY - 0x59), 0, 1);
+             }
+ 
+@@ -8753,9 +8773,12 @@
+     }
+     INV_DrawGold(1);
+ 
++    if (!gpIblisClassicLoaded)   // Iblis Engine: Diablo's panel has no close button (0088)
++    {
+     tContext.pCelFile = GAME_GetBuySellButtonCells();
+     tContext.nFrame = (gbPanelButtonDown != 0) + 10;
+     TEXTURE_CelDraw(&tContext, gnScreenWidth - gnPanelOffsetX - 0x12E, gnScreenHeight + gnPanelOffsetY - 0x40, -1, 5, 0);
++    }
+ 
+     D2UnitStrc* pPanelUnit = CUNIT_GetPlayerUnit();
+     int bOther = 0;
