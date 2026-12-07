@@ -121,7 +121,7 @@ released before it.
   rules, logons, channels, talk, whispers, emotes, friends, games by list and by name, a game's mod lock, a host leaving, accounts
   and friends kept across a restart). It passes with the Linux build and with the Windows build under Wine.
 
-- **C5, first step (the client)** (engine/platform/CrossroadsClient.cpp, engine/patches/0095-crossroads-client.patch):
+- **C5, first step (the client)** (engine/platform/CrossroadsClient.cpp, engine/patches/0100-crossroads-client.patch):
   - **The server list is the gateway list.** `BNGatewayAccess::Load` builds 1.14d's gateway list from
     `Crossroads.txt` next to the exe (one server a line, `name<TAB>address`, `:port` when it isn't 6112, and
     `current N`), never from Battle.net's registry list, so the main menu's gateway picker shows the player's

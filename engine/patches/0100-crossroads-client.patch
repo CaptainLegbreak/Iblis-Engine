@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2BNClient/BNetGW.cpp b/Source/D2BNClient/BNetGW.cpp
---- a/Source/D2BNClient/BNetGW.cpp	2026-12-07 12:10:57.694478719 -0800
-+++ b/Source/D2BNClient/BNetGW.cpp	2026-12-07 12:10:52.403363920 -0800
+--- a/Source/D2BNClient/BNetGW.cpp	2026-12-07 14:23:19.441183208 -0800
++++ b/Source/D2BNClient/BNetGW.cpp	2026-12-07 14:23:15.039428380 -0800
 @@ -5,6 +5,7 @@
  #include "StormApi.h"
  #include "StormApi2.h"
@@ -46,8 +46,8 @@ diff -ruN a/Source/D2BNClient/BNetGW.cpp b/Source/D2BNClient/BNetGW.cpp
  
      if (m_pGatewayList && m_nVersion < 1000)
 diff -ruN a/Source/D2BNClient/BnDownload.cpp b/Source/D2BNClient/BnDownload.cpp
---- a/Source/D2BNClient/BnDownload.cpp	2026-12-07 12:10:57.326528149 -0800
-+++ b/Source/D2BNClient/BnDownload.cpp	2026-12-07 12:10:52.408691168 -0800
+--- a/Source/D2BNClient/BnDownload.cpp	2026-12-07 14:23:19.148853560 -0800
++++ b/Source/D2BNClient/BnDownload.cpp	2026-12-07 14:23:15.040496344 -0800
 @@ -836,6 +836,10 @@
          *pChecksum = 0;
      if (szExeInfo)
@@ -72,8 +72,8 @@ diff -ruN a/Source/D2BNClient/BnDownload.cpp b/Source/D2BNClient/BnDownload.cpp
  }
  
 diff -ruN a/Source/D2BNClient/BnSend.cpp b/Source/D2BNClient/BnSend.cpp
---- a/Source/D2BNClient/BnSend.cpp	2026-12-07 12:10:57.180117476 -0800
-+++ b/Source/D2BNClient/BnSend.cpp	2026-12-07 12:10:52.413400815 -0800
+--- a/Source/D2BNClient/BnSend.cpp	2026-12-07 14:23:18.981302990 -0800
++++ b/Source/D2BNClient/BnSend.cpp	2026-12-07 14:23:15.041637735 -0800
 @@ -321,6 +321,7 @@
  #include "D2Storm408Elem.h"
  
@@ -113,8 +113,8 @@ diff -ruN a/Source/D2BNClient/BnSend.cpp b/Source/D2BNClient/BnSend.cpp
  
  // 0x005204D0
 diff -ruN a/Source/D2Lang/StrTable/strtable.cpp b/Source/D2Lang/StrTable/strtable.cpp
---- a/Source/D2Lang/StrTable/strtable.cpp	2026-12-07 12:10:57.855596263 -0800
-+++ b/Source/D2Lang/StrTable/strtable.cpp	2026-12-07 12:10:52.416366566 -0800
+--- a/Source/D2Lang/StrTable/strtable.cpp	2026-12-07 14:23:19.603951829 -0800
++++ b/Source/D2Lang/StrTable/strtable.cpp	2026-12-07 14:23:15.042532511 -0800
 @@ -243,8 +243,16 @@
  extern "C" const wchar_t* IBLIS_ModStringByIndex(int nIndex);
  extern "C" int IBLIS_StringArgumentsMatch(const wchar_t* pA, const wchar_t* pB);
@@ -133,8 +133,8 @@ diff -ruN a/Source/D2Lang/StrTable/strtable.cpp b/Source/D2Lang/StrTable/strtabl
          return (const Unicode*)pModText;
      if (nIndex >= 0x4E20)
 diff -ruN a/Source/Include/IblisPlatform.h b/Source/Include/IblisPlatform.h
---- a/Source/Include/IblisPlatform.h	2026-12-07 12:10:58.254403685 -0800
-+++ b/Source/Include/IblisPlatform.h	2026-12-07 12:10:56.930706380 -0800
+--- a/Source/Include/IblisPlatform.h	2026-12-07 14:23:20.018272723 -0800
++++ b/Source/Include/IblisPlatform.h	2026-12-07 14:23:15.043072548 -0800
 @@ -21,6 +21,12 @@
  extern "C" int IBLIS_ModTxtTables();   // E3: load every table from its .txt (a profile's patch tables, or -txttables)
  extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int nBaseSize, int* pnSize);
