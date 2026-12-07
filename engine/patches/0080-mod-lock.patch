@@ -1,0 +1,118 @@
+diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-07 03:08:37.051709973 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-07 03:08:36.280550878 -0800
+@@ -2835,7 +2835,8 @@
+     }
+     D2GFX_ClearScreen(0);
+     D2Win_10127_SetFont(3);
+-    const Unicode* pText = D2LANG_GetStringFromTblIndex(gawLoadingStrings[gnLoadingIndex]);
++    // Iblis Engine: 29 is the multiplayer lock's refusal (E6), past 1.14d's 29 loading strings.
++    const Unicode* pText = gnLoadingIndex == 29 ? (const Unicode*)IBLIS_ModLockRefusedText() : D2LANG_GetStringFromTblIndex(gawLoadingStrings[gnLoadingIndex]);
+     if (gpClientConfig->aFlags1EF[0] & 0x20)
+     {
+         if (gnLoadingIndex == 0x14)
+@@ -4079,7 +4080,7 @@
+     }
+ 
+     gnLoadingIndex = nIndex;
+-    if (nIndex >= 29)
++    if (nIndex > 29)   // Iblis Engine: 29 is the multiplayer lock's message (E6); 1.14d has 0 to 28
+     {
+         gnLoadingIndex = 9;
+     }
+diff -ruN a/Source/D2Client/GAME/SCmd.cpp b/Source/D2Client/GAME/SCmd.cpp
+--- a/Source/D2Client/GAME/SCmd.cpp	2026-12-07 03:08:36.845511667 -0800
++++ b/Source/D2Client/GAME/SCmd.cpp	2026-12-07 03:08:30.044536850 -0800
+@@ -893,6 +893,7 @@
+     case 23: GAME_ShowLoadingMessage(0x19); return;
+     case 26: GAME_ShowLoadingMessage(0x1C); return;
+     case 25: GAME_ShowLoadingMessage(0x1B); return;
++    case 0x30: GAME_ShowLoadingMessage(29); return;   // Iblis Engine: the host's gameplay mods differ (E6)
+     }
+     GAME_ShowLoadingMessage(9);
+ }
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-07 03:08:37.245159686 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-07 03:08:30.041354096 -0800
+@@ -1685,6 +1685,7 @@
+ }
+ 
+ #include "D2ComInterface.h"
++#include "IblisPlatform.h"   // Iblis Engine: the multiplayer lock (E6)
+ 
+ // 0x00477F70
+ void __fastcall INV_SendGameLogon(unsigned short wJoinId, int nServerHash)
+@@ -1693,9 +1694,10 @@
+     tPacket.nHeader = 0x68;
+     *(int*)tPacket.nServerHash = nServerHash;
+     *(unsigned short*)tPacket.nServerToken = wJoinId;
+-    *(int*)tPacket.nVersion = GAME_GetComInterface()->pfnGetVersion();
++    // Iblis Engine: with a profile, the multiplayer lock (E6) in the version and the constant the server never reads.
++    *(int*)tPacket.nVersion = IBLIS_ModLockVersion(GAME_GetComInterface()->pfnGetVersion());
+     *(unsigned int*)tPacket.nKey1 = FOG_IsExpansion() ? 0xED5DCC50 : 0x2185EDD6;
+-    *(unsigned int*)tPacket.nKey2 = 0x91A519B6;
++    *(unsigned int*)tPacket.nKey2 = IBLIS_ModLockKey(0x91A519B6);
+     tPacket.nLanguage = STRTABLE_GetLanguage();
+     tPacket.nClass = CHAT_HasClassOverride() ? sub_0047AA20_GetClassOverride() : gnCharClass;
+     SStrCopy(tPacket.szName, gszClientCharName, 0x7FFFFFFF);
+diff -ruN a/Source/D2Game/GAME/CCmd.cpp b/Source/D2Game/GAME/CCmd.cpp
+--- a/Source/D2Game/GAME/CCmd.cpp	2026-12-07 03:08:36.751050640 -0800
++++ b/Source/D2Game/GAME/CCmd.cpp	2026-12-07 03:08:30.043925347 -0800
+@@ -22,6 +22,7 @@
+ 
+ extern D2ServerCallbackFunctions* gpD2EventCallbackTable; // 0x00883D50
+ #include "D2GameFuncs.h"
++#include "IblisPlatform.h"   // Iblis Engine: the multiplayer lock (E6)
+ int __fastcall SrvVerifyCreateNewGame(int nClientId, D2GSPacketClt66* pPacket); // 0x0052C330
+ void __fastcall sSrvSendGameInit(int nClientId, char* szGameName, unsigned char nGameType, unsigned char nCharTemplate, const char* szClientName, int nArena, unsigned int nFlags, int nArenaTemplate, int nUnused1, int nUnused2, unsigned char nDifficulty, unsigned char nLocale, int nUnused3, int nUnused4); // 0x00530BF0
+ int __stdcall SERVER_HackListClient(int nClientId, const char* szFile, int nLine); // 0x0052B4F0
+@@ -48,7 +49,8 @@
+ }
+ 
+ // 0x0053EFF0
+-static unsigned int __stdcall CCMD_CanClientJoinGame(int nGameId, int nVersion, const char* szClientName)
++// Iblis Engine: nKey is the join packet's nKey2, for the multiplayer lock (E6).
++static unsigned int __stdcall CCMD_CanClientJoinGame(int nGameId, int nVersion, const char* szClientName, unsigned int nKey)
+ {
+     unsigned int nResult = 0;
+     if (nGameId != 1)
+@@ -65,9 +67,11 @@
+     {
+         return 6;
+     }
+-    if (nVersion != 0xE)
++    // Iblis Engine: 1.14d's version check, and the multiplayer lock (E6): 0x10 as 1.14d for its clients, 0x30
++    // for an engine client whose gameplay mods differ from this game's.
++    if (const unsigned int nLock = IBLIS_ModLockCheck(nVersion, nKey, szClientName))
+     {
+-        nResult = 0x10;
++        nResult = nLock;
+     }
+     else if (pGame->nClients >= 8)
+     {
+@@ -123,7 +127,7 @@
+         GAME_LogMessage(6, "[JOIN 1] %d clientid - Begin", nClientId);
+         if (!gpD2EventCallbackTable)
+         {
+-            const unsigned int nErrorCode = CCMD_CanClientJoinGame(p67->nGameId, p67->dwVersion, p67->szClientName);
++            const unsigned int nErrorCode = CCMD_CanClientJoinGame(p67->nGameId, p67->dwVersion, p67->szClientName, p67->dwJoinConstant);
+             if (nErrorCode)
+             {
+                 D2GAME_PACKETS_SendSystemError(nClientId, nErrorCode);
+diff -ruN a/Source/Include/IblisPlatform.h b/Source/Include/IblisPlatform.h
+--- a/Source/Include/IblisPlatform.h	2026-12-07 03:08:37.021378383 -0800
++++ b/Source/Include/IblisPlatform.h	2026-12-07 03:08:30.037336981 -0800
+@@ -20,7 +20,12 @@
+ extern "C" const char* IBLIS_ModProfile();
+ extern "C" int IBLIS_ModTxtTables();   // E3: load every table from its .txt (a profile's patch tables, or -txttables)
+ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int nBaseSize, int* pnSize);
+-extern "C" void IBLIS_ModFree(void* p);                                          // -profile's name, or ""
++extern "C" void IBLIS_ModFree(void* p);
++// The multiplayer content lock (E6, docs/MODDING.md "Multiplayer"): without a profile each returns 1.14d's value.
++extern "C" int IBLIS_ModLockVersion(int nVersion);                 // the join packet's version: 0xE, or the lock's
++extern "C" unsigned int IBLIS_ModLockKey(unsigned int nKey);       // the join packet's nKey2: 1.14d's, or the lock's token
++extern "C" unsigned int IBLIS_ModLockCheck(int nVersion, unsigned int nKey, const char* szClientName);   // the host's answer: 0, 0x10 or 0x30
++extern "C" const wchar_t* IBLIS_ModLockRefusedText();              // what a client refused for its mods shows                                          // -profile's name, or ""
+ // Player classes (docs/MODDING.md, "Classes"): 1.14d's seven, then each mod's manifest "classes" in load order.
+ extern "C" int IBLIS_ModClassCount();
+ extern "C" int IBLIS_ModClassBase(int nClass);                  // the stock class it uses where a list has seven entries; a stock class is its own

@@ -54,7 +54,16 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
 - **Classes, first step (a class a mod adds is playable):** as described under "Classes" below (engine/platform/Mods.cpp,
   engine/patches/0002 and 0003). `tests/mods/test-class/` is a mod with one empty class, used to check it.
 - **Strings:** as described under "Strings" below (engine/platform/Mods.cpp, engine/patches/0004).
-- Not yet: pins; deleting a character in the game leaves its `.mods` behind.
+- **E6, first step (the multiplayer lock):** with a profile, a client puts its lock in the join packet (0x68):
+  1.14d's version (0xE) when it has no gameplay mods, another version when it has, and a token from the lock in
+  `nKey2`, a constant 1.14d's server never reads. The host checks it where 1.14d checks the version
+  (`CCMD_CanClientJoinGame`): a client whose gameplay mods differ is refused with its own message ("This game's
+  gameplay mods differ from yours", with its lock), and 1.14d's clients get 1.14d's "different version" unless the
+  host has no gameplay mods (engine/platform/Mods.cpp, engine/patches/0080-mod-lock.patch). `-modreport` lists the
+  lock (each gameplay mod's id, version and content hash, and the token) and the mods exempt from it; `-modlog`
+  logs every join with both locks and the answer. Without a profile the packet and the answers are 1.14d's.
+- Not yet: pins; deleting a character in the game leaves its `.mods` behind; naming each differing mod in the
+  refusal (it needs the host's list: Crossroads' game list carries it, M6).
 
 ## What other games taught
 
@@ -541,10 +550,19 @@ the source and its release carries the DLL.
 
 ## Multiplayer (E6)
 
-A Crossroads game requires every player to match the host's `gameplay` and `server` content: the manifests, the
-hash of every file, and the hash of the merged tables. `visual` mods may differ per player. `server` mods run only
-on the server, and the lock tells clients which ones to expect. The table hash also goes into the desync check
-(docs/ARCHITECTURE.md F2), so a mismatch is found at the tick it matters.
+A Crossroads game requires every player to match the host's `gameplay` content: the manifests, the hash of every
+file, in the load order. `visual` mods may differ per player. `server` mods run only on the server, so clients
+don't need them; the host's game list (Crossroads) names them so a player knows what to expect.
+
+- **The lock** is one line per gameplay mod in load order, `id version hash`, where the hash covers every file's
+  name, size and bytes (manifest.json and a native library included). A classic mod (no manifest) is gameplay. Its
+  32-bit token goes in the join packet; the full text is in `-modreport`.
+- **No separate table hash.** The merged tables follow from the mods' files and the player's own 1.14d tables, so
+  equal locks give equal tables when the base game is 1.14d (checked on first run, docs/ARCHITECTURE.md F8). A
+  merged-table hash belongs in the desync check (F2) once it runs online, where a difference is found at the tick
+  it matters.
+- **1.14d's players** can join a host whose mods are all visual or server mods, and no other. A client with gameplay
+  mods sends a version 1.14d's hosts refuse ("different version").
 
 ## The milestones with these parts
 
