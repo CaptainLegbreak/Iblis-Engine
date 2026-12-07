@@ -614,6 +614,8 @@ For trying a mod's skills without playing to them; each is off unless given on t
 - `-testobject O,...` makes, once, an object of objects.txt row O for each, in a row east of each player, 6 subtiles
   apart (in that level, with `-testlevel`): `-testobject 583,584,585,586` gives the Resurrected mod's Colossal altar and
   statues (engine/patches/0081).
+- `-testoperate S` has each player operate the first of those objects, once, S seconds after it is made, as a click on
+  it does: `-testobject 583,584,585,586 -testoperate 4` wakes the Colossal Ancients (engine/patches/0083).
 
 `GAME_ARGS="-w -profile wcast -testlevel 38 -testdummy 2 -testskills 5 -testcast 373,373,375"` puts a Warlock in
 Tristram with all his skills, something to cast them at, and has him summon two Goatmen and cast Death Mark.
