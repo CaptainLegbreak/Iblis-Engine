@@ -817,8 +817,9 @@ void ReadManifest(Mod& tMod)
             Fail("The mod \"" + tMod.sId + "\": \"uiArt\" in manifest.json is { \"what\": \"file\", ... }.");
         for (const auto& tMember : pUiArt->aMembers)
         {
-            if (tMember.second.eType != Json::String || tMember.second.sValue.empty() || (tMember.first != "charSheet" && tMember.first != "charButtons"))
-                Fail("The mod \"" + tMod.sId + "\": \"uiArt\" has \"" + tMember.first + "\"; its art is charSheet and charButtons (file names).");
+            if (tMember.second.eType != Json::String || tMember.second.sValue.empty() || (tMember.first != "charSheet" && tMember.first != "charButtons"
+                && tMember.first != "controlPanel" && tMember.first != "controlBulbs"))
+                Fail("The mod \"" + tMod.sId + "\": \"uiArt\" has \"" + tMember.first + "\"; its art is charSheet, charButtons, controlPanel and controlBulbs (file names).");
             tMod.aUiArt[tMember.first] = tMember.second.sValue;
         }
     }

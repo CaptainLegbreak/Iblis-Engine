@@ -1,0 +1,198 @@
+diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
+--- a/Source/D2Client/UI/panel.cpp	2026-12-07 02:34:49.818319987 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-07 02:34:49.096819448 -0800
+@@ -2013,9 +2013,95 @@
+     return !(GAME_GetUIVarState(4) && IBLIS_DiabloBookShown());
+ }
+ 
++// Iblis Engine: Diablo's control panel (engine/patches/0079). In a place whose manifest says "ui": "diablo" and whose
++// mod names "uiArt" "controlPanel" (Diablo's panel8.cel, 640 x 144: the panel with its full flasks, and above it the
++// flasks' domes) and "controlBulbs" (p8bulbs.cel: the empty life and mana flasks, 88 x 88), the bottom of the screen is
++// Diablo's panel, centred, in place of Diablo II's, and nothing of Diablo II's control panel is drawn. Each flask is
++// the panel's full one with the empty bulb over its top part, down to 85 - 80 x life / max life rows (devilution
++// control.cpp DrawLifeFlask, UpdateLifeFlask: the bulb's row r lies 16 - r rows above the panel's top).
++extern "C" const char* IBLIS_ModPlaceUiArt(int nLevelId, const char* szWhat);
++D2ActiveRoomStrc* __stdcall UNITS_GetRoom(D2UnitStrc* ptUnit);
++int __stdcall DUNGEON_GetLevelIdFromRoom(D2ActiveRoomStrc* pRoom);
++D2CelFileStrc* __fastcall GAME_LoadUiCelFile(const char* szFile);
++static D2CelFileStrc* gapIblisPanelCels[2];
++static const char* gapIblisPanelFiles[2];
++
++static int IBLIS_DiabloPanelArt()
++{
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    D2ActiveRoomStrc* pRoom = pPlayer ? UNITS_GetRoom(pPlayer) : 0;
++    const int nLevelId = pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0;
++    static const char* const kArt[2] = { "controlPanel", "controlBulbs" };
++    for (int i = 0; i < 2; ++i)
++    {
++        const char* szFile = IBLIS_ModPlaceUiArt(nLevelId, kArt[i]);
++        if (!*szFile)
++            return 0;
++        if (gapIblisPanelCels[i] && gapIblisPanelFiles[i] == szFile)
++            continue;
++        gapIblisPanelCels[i] = GAME_LoadUiCelFile(szFile);
++        gapIblisPanelFiles[i] = szFile;
++        if (!gapIblisPanelCels[i])
++            return 0;
++    }
++    return 1;
++}
++
++extern "C" int IBLIS_DiabloPanelShown()
++{
++    return IBLIS_DiabloPanelArt();
++}
++
++static void IBLIS_DiabloFlask(int nFrame, int nX, int nValue, int nMax)
++{
++    int nFilled = nMax > 0 ? 80 * (nValue > 0 ? nValue : 0) / nMax : 0;
++    if (nFilled > 80)
++        nFilled = 80;
++    // the bulb's rows from its top that show empty: 85 - filled, less the 3 blank rows its file is cut without
++    const int nEmpty = 85 - nFilled - 3;
++    if (nEmpty <= 0)
++        return;
++    D2GfxDataStrc tCel;
++    memset(&tCel, 0, sizeof(tCel));
++    tCel.pCelFile = gapIblisPanelCels[1];
++    tCel.nFrame = nFrame;
++    TEXTURE_CelDrawEx(&tCel, nX, gnScreenHeight - 128 - 16 + 88, 85 - nEmpty, nEmpty, 5);
++}
++
++void __stdcall IBLIS_SetDrawBounds(int nWidth, int nHeight);
++static int IBLIS_DiabloPanelDraw()
++{
++    const int bPanel = IBLIS_DiabloPanelArt();
++    if (IBLIS_WorldToBottomFlag() != bPanel)   // the world to the bottom edge beside Diablo's panel, or not
++    {
++        IBLIS_WorldToBottomFlag() = bPanel;
++        IBLIS_SetDrawBounds(gnScreenWidth, gnScreenHeight);
++        PLAYER_SetPanelSlide(UI_GetPanelSlideMode());
++    }
++    if (!bPanel)
++        return 0;
++    const int nLeft = (gnScreenWidth - 640) / 2;
++    D2GfxDataStrc tCel;
++    memset(&tCel, 0, sizeof(tCel));
++    // the panel's text box and other holes are black in Diablo (its buffer under the panel starts black)
++    D2GFX_DrawBox(nLeft, gnScreenHeight - 128, nLeft + 640, gnScreenHeight, 0, 5);
++    tCel.pCelFile = gapIblisPanelCels[0];
++    tCel.nFrame = 0;
++    TEXTURE_CelDraw(&tCel, nLeft, gnScreenHeight, -1, 5, 0);
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    if (pPlayer)
++    {
++        IBLIS_DiabloFlask(0, nLeft + 96, PANEL_GetSmoothedOrbValue(6), STATLIST_GetMaxLifeFromUnit(pPlayer));
++        IBLIS_DiabloFlask(1, nLeft + 464, PANEL_GetSmoothedOrbValue(8), STATLIST_GetMaxManaFromUnit(pPlayer));
++    }
++    return 1;
++}
++
+ // 0x00499450
+ void __cdecl PANEL_DrawControlPanel()
+ {
++    if (IBLIS_DiabloPanelDraw())   // Iblis Engine: Diablo's control panel in its places, nothing of Diablo II's (0079)
++        return;
+     int nOffset = 0;
+     if (D2GFX_GetDisplayType() == 3)
+     {
+diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
+--- a/Source/D2Client/UI/ui.cpp	2026-12-07 02:34:49.545209604 -0800
++++ b/Source/D2Client/UI/ui.cpp	2026-12-07 02:34:49.081226392 -0800
+@@ -805,6 +805,8 @@
+     return 1;
+ }
+ 
++extern "C" int IBLIS_DiabloPanelShown();   // Iblis Engine: D2Client/UI/panel.cpp (0079)
++
+ // 0x00452D20
+ void __cdecl UI_DrawPetHover()
+ {
+@@ -3009,13 +3011,18 @@
+     {
+     IblisHudScope tHud(IBLIS_CursorXPtr());   // Iblis Engine: -hud draws 1.14d's control panel, centred
+     PANEL_DrawControlPanel();
++    // Iblis Engine: with Diablo's control panel (engine/patches/0079) none of Diablo II's control-panel pieces is drawn
++    // over it: the stat and skill buttons, the quest button, the life and mana text, the mini panel, the help buttons
++    const bool bIblisDiabloPanel = IBLIS_DiabloPanelShown() != 0;
+     if (gaUIVarStates[3])
+         SPELLSEL_ResetSkillIcons();
+     if (gaUIVarStates[31])
+         PANEL_SetBeltExpandedMode();
+     TEXT_UpdateLevelUpButtons();
+-    if (gaUIVarStates[34])
++    if (gaUIVarStates[34] && !bIblisDiabloPanel)
+         VIEW_DrawHelpButtons();
++    if (!bIblisDiabloPanel)
++    {
+     if (gaUIVarStates[6])
+         TEXT_DrawStatButton();
+     else
+@@ -3030,6 +3037,7 @@
+     if (gaUIVarStates[21])
+         MINIPANEL_UpdateSlotBar();
+     }
++    }
+     if (gaUIVarStates[5])
+         CHAT_DrawChatPanel();
+     if (gaUIVarStates[33])
+diff -ruN a/Source/D2Client/Unknown_0045AE90.cpp b/Source/D2Client/Unknown_0045AE90.cpp
+--- a/Source/D2Client/Unknown_0045AE90.cpp	2026-12-07 02:34:49.546168515 -0800
++++ b/Source/D2Client/Unknown_0045AE90.cpp	2026-12-07 02:34:49.096341437 -0800
+@@ -173,19 +173,21 @@
+     D2GFX_SetViewMatrixAdjust(gnPanelSlideOffsetX);
+     const int nWidth = gnAutomapWidth;
+     const int nQuarter = IBLIS_SlideFor(nWidth);   // Iblis Engine: the panel slide
++    // Iblis Engine: beside Diablo's control panel the view reaches the screen's bottom edge (engine/patches/0079)
++    const int nHeight = IBLIS_WorldToBottomFlag() ? gnScreenHeight : gnAutomapHeight;
+     switch (nMode)
+     {
+     case 0:
+-        VIEW_SetViewRects(gpClientView, 0, 0, nWidth, gnAutomapHeight);
++        VIEW_SetViewRects(gpClientView, 0, 0, nWidth, nHeight);
+         break;
+     case 1:
+-        VIEW_SetViewRects(gpClientView, -nQuarter, 0, nWidth - nQuarter, gnAutomapHeight);
++        VIEW_SetViewRects(gpClientView, -nQuarter, 0, nWidth - nQuarter, nHeight);
+         break;
+     case 2:
+-        VIEW_SetViewRects(gpClientView, nQuarter, 0, nWidth + nQuarter, gnAutomapHeight);
++        VIEW_SetViewRects(gpClientView, nQuarter, 0, nWidth + nQuarter, nHeight);
+         break;
+     case 3:
+-        VIEW_SetViewRects(gpClientView, 0, 0, nWidth, gnAutomapHeight);
++        VIEW_SetViewRects(gpClientView, 0, 0, nWidth, nHeight);
+         GAME_ResetMouseButtons();
+         break;
+     }
+diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
+--- a/Source/D2Gfx/SRC/Window.cpp	2026-12-07 02:34:49.549785278 -0800
++++ b/Source/D2Gfx/SRC/Window.cpp	2026-12-07 02:34:49.095741463 -0800
+@@ -2410,7 +2410,7 @@
+ {
+     int nLeft = 0;
+     int nRight = nWidth;
+-    const int nBottom = IBLIS_HudCentered() ? nHeight : nHeight - 0x2F;   // Iblis Engine: -hud: the world beside the centred panel
++    const int nBottom = IBLIS_HudCentered() || IBLIS_WorldToBottomFlag() ? nHeight : nHeight - 0x2F;   // Iblis Engine (0079): beside Diablo's panel too   // Iblis Engine: -hud: the world beside the centred panel
+     if (gnViewMatrixAdjust == 1)
+     {
+         nRight -= IBLIS_WorldCoverFor(nWidth);
+diff -ruN a/Source/Include/IblisResolution.h b/Source/Include/IblisResolution.h
+--- a/Source/Include/IblisResolution.h	2026-12-07 02:34:49.552968775 -0800
++++ b/Source/Include/IblisResolution.h	2026-12-07 02:34:49.094905210 -0800
+@@ -287,6 +287,14 @@
+     return IBLIS_IsHighResolution() ? 0 : nWidth / 4;
+ }
+ 
++// Iblis Engine: the world drawn down to the screen's bottom edge (engine/patches/0079): on while Diablo's control
++// panel, 640 wide, stands in for Diablo II's, so the world shows beside it as well as above it.
++inline int& IBLIS_WorldToBottomFlag()
++{
++    static int nFlag;
++    return nFlag;
++}
++
+ // How much of a screen nWidth wide one open side panel covers, for culling: half in 1.14d (a 640-wide panel layout
+ // across 640 or 800), a panel's 320 at a high resolution.
+ inline int IBLIS_PanelCoverFor(int nWidth)
