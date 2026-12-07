@@ -109,6 +109,7 @@ struct ModClass
     bool bNoSkillPoints = false;
     int nBelt = -1;                // "belt": the belts.txt row (0 to 6) used while no belt is worn, -1 Diablo II's (0082)
     int nManaAdd = 0;              // "manaAdd": mana a new character has on top of its Energy, in 256ths (0091)
+    bool bDiabloExperience = false;          // "experienceRule": "diablo": a kill's experience by Diablo's rule (0093)
     std::vector<unsigned int> aExperience;   // "experience": the experience each level starts at, from level 1; its length the top level (0092)
     bool bDiabloSheet = false;     // "characterPanel": "diablo": Diablo's character sheet in place of the panel (0068)
     std::string sOwnSkill;         // "ownSkill": the skills.txt name of the class's own skill, first in its spellbook (0067)
@@ -1020,6 +1021,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"manaAdd\" that isn't a number from 0 to 1000.");
                 tClass.nManaAdd = (int)(pMana->fValue * 256 + 0.5);
             }
+            if (const Json* pRule = tItem.Get("experienceRule"))
+            {
+                if (pRule->eType != Json::String || (pRule->sValue != "diablo" && pRule->sValue != "diablo2"))
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has an \"experienceRule\" that isn't \"diablo\" or \"diablo2\".");
+                tClass.bDiabloExperience = pRule->sValue == "diablo";
+            }
             if (const Json* pExp = tItem.Get("experience"))
             {
                 bool bGood = pExp->eType == Json::Array && pExp->aItems.size() >= 2 && pExp->aItems.size() <= 99;
@@ -1803,6 +1810,16 @@ extern "C" int IBLIS_ModClassExperience(int nClass, const unsigned int** ppLevel
         return 0;
     *ppLevels = pClass->aExperience.data();
     return (int)pClass->aExperience.size();
+}
+
+// Whether a class takes a kill's experience by Diablo's rule ("experienceRule": "diablo"): the monster's experience x
+// (1 + (its level - the player's) / 10), none below 0 (devilution player.cpp AddPlrExperience), in place of Diablo II's
+// level-difference tables and experience.txt's ExpRatio. 0 for every other class.
+// D2Game/UNIT/SUnitDmg.cpp, SUNITDMG_ComputeExperienceGain (engine/patches/0093)
+extern "C" int IBLIS_ModClassDiabloExperience(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && pClass->bDiabloExperience;
 }
 
 // A class's own art, by what it is for (createScreen, skillIcons, skillTree), or "" when it uses its base's.
