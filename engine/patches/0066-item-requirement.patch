@@ -1,0 +1,101 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-06 17:10:27.374352747 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-06 17:07:55.504416438 -0800
+@@ -2707,6 +2707,63 @@
+     sub_00526700(pText, pColorEnd);
+ }
+ 
++// Iblis Engine: a mod's requirement for an item (an item.requirement behaviour, engine/patches/0066), as a line like
++// the Strength requirement's, red when the player's base stat is below it; nothing without one
++struct IblisItemRequirementState;
++extern "C" int IBLIS_ModItemRequirement(const char* szCode, struct IblisItemRequirement* pReq);
++#include "../../../../engine/include/IblisModApi.h"
++const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback);
++static void IBLIS_AppendModRequirement(D2UnitStrc* pItem, D2UnitStrc* pPlayer, Unicode* pText, int* pbRed)
++{
++    pText->wChar = 0;
++    *pbRed = 0;
++    D2ItemsTxt* pItemsTxt = DATATBLS_GetItemsTxtRecord(pItem ? (int)pItem->dwClassId : -1);
++    if (!pItemsTxt || !pPlayer)
++        return;
++    char szCode[5] = {};
++    for (int i = 0; i < 4; ++i)
++        szCode[i] = (char)((pItemsTxt->dwCode >> (8 * i)) & 0xFF);
++    for (int i = 3; i >= 0 && (szCode[i] == ' ' || !szCode[i]); --i)
++        szCode[i] = 0;
++    IblisItemRequirement tReq = {};
++    tReq.szCode = szCode;
++    tReq.nQuality = ITEMS_GetItemQuality(pItem);
++    tReq.nSkillId = -1;
++    tReq.szSkill = "";
++    D2StatStrc aStats[4];
++    if (STATLIST_CopyStats(pItem, STAT_ITEM_SINGLESKILL, aStats, 4) > 0)
++        tReq.nSkillId = aStats[0].nLayer;
++    if (tReq.nSkillId >= 0 && tReq.nSkillId < sgptDataTables->nSkillsTxtRecordCount)
++    {
++        const char* szSkill = FOG_GetLinkNodeText(sgptDataTables->pSkillsLinker, tReq.nSkillId, 0);
++        tReq.szSkill = szSkill ? szSkill : "";
++        void* pSkill = SKILLS_GetSkillById(pPlayer, tReq.nSkillId, -1);
++        tReq.nSkillLevel = pSkill ? SKILLS_GetSkillLevel(pPlayer, pSkill, 0) : 0;
++    }
++    static char aszClasses[64][5];
++    tReq.szUserClass = "";
++    if (sgptDataTables->pPlayerClassTxt && pPlayer->dwClassId < 64)
++    {
++        char* sz = aszClasses[pPlayer->dwClassId];
++        for (int i = 0; i < 4; ++i)
++            sz[i] = ((const char*)sgptDataTables->pPlayerClassTxt)[4 * pPlayer->dwClassId + i];
++        sz[4] = 0;
++        for (int i = 3; i >= 0 && (sz[i] == ' ' || !sz[i]); --i)
++            sz[i] = 0;
++        tReq.szUserClass = sz;
++    }
++    if (!IBLIS_ModItemRequirement(szCode, &tReq) || tReq.nValue <= 0)
++        return;
++    char szLine[96];
++    wsprintfA(szLine, "%s: %d", tReq.szLabel, tReq.nValue);
++    int n = 0;
++    for (; szLine[n] && n < 0x7F; ++n)
++        pText[n].wChar = (unsigned char)szLine[n];
++    pText[n].wChar = 0;
++    sub_00526700(pText, D2LANG_GetStringFromTblIndex(0xF9E));   // the line's end, as the Strength requirement's
++    *pbRed = STATLIST_GetUnitBaseStat(pPlayer, tReq.nStat, 0) < tReq.nValue;
++}
++
+ // 0x00485170
+ static void __stdcall INV_AppendReqDex(D2ItemsTxt* pItemsTxt, int nBonus, Unicode* pText)
+ {
+@@ -7087,6 +7144,15 @@
+                         sub_005267E0(pOut, D2LANG_GetStringFromTblIndex(nString));
+                     }
+                         break;
++                    default:
++                    {
++                        // Iblis Engine (engine/patches/0066): a mod's scroll or book of another books.txt row (a
++                        // Darkening rune) is named by its own name; 1.14d's only have rows 0 and 1
++                        Unicode aName[0x200];
++                        sub_005267E0(WSZ(aName), D2LANG_GetStringFromTblIndex(pItemsTxt->wNameStr));
++                        sub_005267E0(pOut, INV_SkipBracketTag(WSZ(aName)));
++                    }
++                        break;
+                     }
+                 }
+                 break;
+@@ -8084,6 +8150,9 @@
+                 Unicode::strcat(wszUnidentified, pColorEnd);
+             }
+             INV_AppendItemFormulaText(gpHoverItem, pItemsTxt, wszFormula);
++            int bRedModReq = 0;
++            Unicode wszModReq[0x80];
++            IBLIS_AppendModRequirement(gpHoverItem, pPlayer, wszModReq, &bRedModReq);   // Iblis Engine (engine/patches/0066)
+             INV_BuildItemName(gpHoverItem, wszName, 0x100);
+             sub_005267E0(wszText, INV_PrefixColorCode(wszEthSock, 3));
+ 
+@@ -8101,6 +8170,7 @@
+             Unicode::strcat(wszText, INV_PrefixColorCode(wszAttackSpeed, 0));
+             Unicode::strcat(wszText, INV_PrefixColorCode(wszLevelReq, bRedLevel));
+             Unicode::strcat(wszText, INV_PrefixColorCode(wszReqStr, bRedStr));
++            Unicode::strcat(wszText, INV_PrefixColorCode(wszModReq, bRedModReq));
+             Unicode::strcat(wszText, INV_PrefixColorCode(wszReqDex, bRedDex));
+             Unicode::strcat(wszText, INV_PrefixColorCode(wszClassReq, bRedClass));
+             Unicode::strcat(wszText, INV_PrefixColorCode(wszDurability, 0));
