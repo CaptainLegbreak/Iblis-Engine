@@ -1,0 +1,72 @@
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-06 17:12:01.234476240 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-06 17:12:00.476371859 -0800
+@@ -1745,6 +1745,26 @@
+     return -1;
+ }
+ 
++// Iblis Engine: -d2rbalance, D2R's balance changes where they differ from 1.14d's (off by default: 1.14d's rules).
++extern "C" int IBLIS_D2RBalance()
++{
++    static int nState = -1;
++    if (nState < 0)
++    {
++        nState = 0;
++        const char* p = IBLIS_CommandLine();
++        for (; p && *p; ++p)
++        {
++            if (*p == '-' && !_strnicmp(p, "-d2rbalance", 11) && (p[11] == ' ' || p[11] == 0))
++            {
++                nState = 1;
++                break;
++            }
++        }
++    }
++    return nState;
++}
++
+ struct IblisTestState
+ {
+     D2GameStrc* pGame;
+diff -ruN a/Source/D2Game/SKILLS/SkillDruid.cpp b/Source/D2Game/SKILLS/SkillDruid.cpp
+--- a/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-06 17:12:00.709591497 -0800
++++ b/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-06 17:12:00.462330588 -0800
+@@ -1113,8 +1113,12 @@
+ }
+ 
+ // 0x005C7C20
++extern "C" int IBLIS_D2RBalance(); // Iblis Engine: -d2rbalance (GAME/Game.cpp)
++int __fastcall SKILLS_ApplyTargetAuraAndMissile(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nTimeout, int nSkillId, int nSkillLevel);
++
+ static void __stdcall SKILLS_ApplyRabiesDamage(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, D2SkillsTxt* pSkillsTxtRecord, int nSkillId, int nLength, int nSkillLevel)
+ {
++    const int nInfectLength = nLength;
+     if (nLength < 10)
+     {
+         nLength = 10;
+@@ -1124,6 +1128,13 @@
+     SKILLS_SetDamageResultFlagsFromSkill(pGame, pUnit, pTarget, pSkillsTxtRecord, nSkillId, nSkillLevel, &damage, 0);
+     if (damage.wResultFlags & 1)
+     {
++        // Iblis Engine: with -d2rbalance the bite infects only when it hits, as in D2R (0x140576BB0 rolls the hit
++        // first and applies the contagion inside it); 1.14d infects before the roll (SKILLS_SrvDo121_Rabies).
++        if (IBLIS_D2RBalance())
++        {
++            SKILLS_ApplyTargetAuraAndMissile(pGame, pUnit, pTarget, nInfectLength, nSkillId, nSkillLevel);
++        }
++
+         damage.dwHitFlags |= pSkillsTxtRecord->dwHitFlags;
+         if (pSkillsTxtRecord->dwHitClass)
+         {
+@@ -1219,7 +1230,10 @@
+     SUNITDMG_DrainItemDurability(pGame, pUnit, pTarget, 0);
+ 
+     const int nLength = SKILLS_GetElementalLength(pUnit, nSkillId, nSkillLevel, 1);
+-    SKILLS_ApplyTargetAuraAndMissile(pGame, pUnit, pTarget, nLength, nSkillId, nSkillLevel);
++    if (!IBLIS_D2RBalance())
++    {
++        SKILLS_ApplyTargetAuraAndMissile(pGame, pUnit, pTarget, nLength, nSkillId, nSkillLevel);
++    }
+     SKILLS_ApplyRabiesDamage(pGame, pUnit, pTarget, pSkillsTxtRecord, nSkillId, nLength, nSkillLevel);
+     return 1;
+ }
