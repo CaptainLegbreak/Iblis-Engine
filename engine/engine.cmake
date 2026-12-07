@@ -19,3 +19,6 @@ target_compile_definitions(test_native_wrong PRIVATE IBLIS_TEST_WRONG_INTERFACE)
 # The generated-level test mod's library (tests/mods/test-generate; it needs the Darkening's converted files).
 add_library(test_generate SHARED ${CMAKE_SOURCE_DIR}/tests/mods/test-generate/src/test_generate.c)
 target_include_directories(test_generate PRIVATE ${CMAKE_SOURCE_DIR}/engine/include)
+
+# Crossroads, the lobby server (docs/CROSSROADS.md): its own program, crossroads.exe, beside the game.
+add_subdirectory(${CMAKE_SOURCE_DIR}/engine/crossroads ${CMAKE_BINARY_DIR}/crossroads)

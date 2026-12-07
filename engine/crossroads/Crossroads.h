@@ -1,0 +1,92 @@
+// Crossroads, the lobby server (docs/CROSSROADS.md): the pieces the server and its tests share.
+#pragma once
+
+#include <algorithm>
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace crossroads
+{
+
+struct Digest
+{
+    unsigned char a[20] = {};
+    bool operator==(const Digest& o) const { return std::equal(a, a + 20, o.a); }
+};
+
+// Battle.net's broken SHA-1, as the client hashes passwords and logon proofs.
+Digest BrokenSha1(const void* pData, size_t nSize);
+// SID_LOGONRESPONSE2's proof: the hash of the client token, the server token and the password's hash.
+Digest LogonProof(std::uint32_t nClientToken, std::uint32_t nServerToken, const Digest& tPasswordHash);
+std::string Hex(const Digest& t);
+bool FromHex(const std::string& s, Digest& t);
+
+struct Writer
+{
+    std::string s;
+    void U8(std::uint8_t n);
+    void U16(std::uint16_t n);
+    void U32(std::uint32_t n);
+    void Str(const std::string& t);
+    void Bytes(const void* p, size_t n);
+};
+std::string Packet(std::uint8_t nId, const Writer& tBody);
+
+struct Reader
+{
+    const std::string& s;
+    size_t n = 0;
+    bool bad = false;
+    explicit Reader(const std::string& t) : s(t) {}
+    std::uint8_t U8();
+    std::uint16_t U16();
+    std::uint32_t U32();
+    std::string Str();
+    bool Bytes(void* p, size_t nSize);
+};
+
+std::string Lower(std::string s);
+std::uint32_t CheckAccountName(const std::string& sName);
+
+struct Account
+{
+    std::string sName;
+    Digest tHash;                       // the broken SHA-1 of the lower-case password, as the client sends it
+    std::vector<std::string> aFriends;  // account names, in the order added
+};
+
+class Accounts
+{
+public:
+    explicit Accounts(const std::string& sFile);   // "" keeps them in memory only
+    Account* Find(const std::string& sName);
+    bool Create(const std::string& sName, const Digest& tHash);
+    void Save() const;
+
+private:
+    std::string m_sFile;
+    std::map<std::string, Account> m_aAccounts;   // by lower-case name
+};
+
+// The Battle.net message ids the server answers (SID_*), by the names the public notes give them.
+enum : std::uint8_t
+{
+    kNull = 0x00, kStopAdv = 0x02, kClientId = 0x05, kStartVersioning = 0x06, kReportVersion = 0x07,
+    kGetAdvListEx = 0x09, kEnterChat = 0x0A, kGetChannelList = 0x0B, kJoinChannel = 0x0C, kChatCommand = 0x0E,
+    kChatEvent = 0x0F, kLeaveChat = 0x10, kLocaleInfo = 0x12, kCheckAd = 0x15, kStartAdvEx3 = 0x1C,
+    kClientId2 = 0x1E, kLeaveGame = 0x1F, kDisplayAd = 0x21, kNotifyJoin = 0x22, kPing = 0x25,
+    kReadUserData = 0x26, kWriteUserData = 0x27, kGetFileTime = 0x33, kLogonResponse2 = 0x3A,
+    kCreateAccount2 = 0x3D, kQueryRealms2 = 0x40, kNewsInfo = 0x46, kAuthInfo = 0x50, kAuthCheck = 0x51,
+};
+
+// Chat events (SID_CHATEVENT).
+enum : std::uint32_t
+{
+    kEvShowUser = 0x01, kEvJoin = 0x02, kEvLeave = 0x03, kEvWhisper = 0x04, kEvTalk = 0x05, kEvBroadcast = 0x06,
+    kEvChannel = 0x07, kEvUserFlags = 0x09, kEvWhisperSent = 0x0A, kEvChannelFull = 0x0D,
+    kEvChannelMissing = 0x0E, kEvInfo = 0x12, kEvError = 0x13, kEvEmote = 0x17,
+};
+
+} // namespace crossroads

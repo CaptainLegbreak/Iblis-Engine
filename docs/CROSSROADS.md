@@ -50,6 +50,37 @@ hosted by a player, like TCP/IP games, so the engine's own game code is the game
 | C7 | Hosting from the game | "Host a server" in the Crossroads menu starts the server in the game's process and adds it to the list as this machine | Under Wine: hosting, a second game joins that server and plays |
 | C8 | Across systems | The roadmap's check: a server on Linux, players on Windows and Linux, a scripted session with no desync | Waits on M7's Linux build of the game |
 
+## Built so far
+
+- **C2 to C4, the server** (`engine/crossroads/`, built as `crossroads` with the engine or alone:
+  `cmake -S engine/crossroads -B build-crossroads && cmake --build build-crossroads`):
+
+      crossroads [--port 6112] [--data FOLDER] [--name "Server name"] [--motd "text"] [--log] [--local]
+
+  - **The connection,** as 1.14d's client makes it (Source/D2BNClient/BnSend.cpp, `BattleConnectFastest`): the
+    protocol byte 1, `SID_AUTH_INFO` answered with a ping and logon type 0 (the client's older logons, which it
+    still sends), `SID_AUTH_CHECK` accepted with no CD key or version check.
+  - **Accounts:** `SID_CREATEACCOUNT2` with Battle.net's name rules (2 to 15 characters, its punctuation, no two
+    marks together), `SID_LOGONRESPONSE2` checked against the stored hash with the client's proof. The hash is
+    Battle.net's broken SHA-1, checked against the client's own function compiled from Source/
+    (`tests/crossroads/hash_check.sh`: 600 inputs, all equal). Accounts and friends are kept in
+    `FOLDER/accounts.txt`.
+  - **The lobby:** `SID_ENTERCHAT`, the channel list, channels (the first join lands in "Crossroads"), talk,
+    whispers (`/w`, `/m`, `/msg`, `/r`), emotes (`/me`), `/join`, `/who`, `/whoami`, `/whois`, `/where`,
+    `/users`, `/time`, `/help`, and friends (`/f add`, `remove`, `list` with where each is, `msg`).
+  - **Games:** `SID_STARTADVEX3` lists a game under its creator with his address and 1.14d's port 4000 (a name
+    in use by another is refused; one game per player); `SID_GETADVLISTEX` lists the games without a password,
+    or answers a request for one by name and password with its address (how 1.14d's client finds the host it
+    joins), "no such game" or "wrong password"; `SID_NOTIFYJOIN` records who is in which game; a game leaves the
+    list when its creator stops it or goes.
+  - **The status query** for C5's server list: a connection that sends `CROSSROADS?` and a newline gets one line,
+    `CROSSROADS 1<TAB>name<TAB>users<TAB>games<TAB>message of the day`, and is closed.
+  - Not yet: profiles (`SID_READUSERDATA` answers every key empty), ads, the news beyond the message of the day.
+- **Check:** `python3 tests/crossroads/lobby_test.py PATH_TO_crossroads` runs two scripted clients that send
+  what 1.14d's client sends, with a broken SHA-1 written apart from the server's (37 checks: accounts and their
+  rules, logons, channels, talk, whispers, emotes, friends, games by list and by name, a host leaving, accounts
+  and friends kept across a restart). It passes with the Linux build and with the Windows build under Wine.
+
 ## What the server is not
 
 - Not Blizzard's: no CD key or product checks against Blizzard, no ladder or realm, no warden, no Blizzard
