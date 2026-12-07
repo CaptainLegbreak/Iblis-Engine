@@ -242,7 +242,7 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Blood Boil | **ported** (0031) | server do 160 (verified); client do 105 (submitted) |
 | Consume | **ported** (0036) | server start 69 (verified); server do 159 (parked, ported from its source) |
 | Bind Demon | **ported, in part** (0049) | server do 158 (parked, ported from its source, with monpet.txt's bind chance); client do 106 (parked, not ported); binddemonchannelmaker: missile server do 43 (0043) |
-| Echoing Strike | **ported, in part** (0047) | server do 166 (parked, ported from its source); client do 104 (verified, not needed: the server's missiles reach the clients and are drawn); echoingstrike: missile server do 44 (parked; moves as do 1, the return trip left out); missile damage 16 (loader, not ported) |
+| Echoing Strike | **ported, in part** (0047) | server do 166 (parked, ported from its source); client do 104 (verified, not needed: the server's missiles reach the clients and are drawn); echoingstrike: missile server do 44 (verified; the return trip, 0073); missile damage 16 (loader, not ported) |
 | Blade Warp | **ported** (0047, 0048) | server do 166; bladewarp's server hit 42 (parked, ported from its source) |
 | Cleave | **ported** (0045) | server start 68 (written from its two calls); server do 164 (parked, ported from its source); client do 103 (verified, not ported: the client swings without it) |
 | Mirrored Blades | **ported** (0047) | server start 68 (0045); server do 166; sequence 25 (0045); client do 104 (not ported) |
@@ -481,13 +481,26 @@ D2R's server do 166 (`0x140522E70`, parked, with `0x140523370` and `0x1405230A0`
   with that formula in its place (Echoing Strike's calc6, `(100/clc5)/2`, 16 at level 10).
 - **Echoing Strike, Blade Warp** (a missile): calc5 of it toward the target point, the first on the line, the others
   stepped to either side (1, -1, 2, -2...), lobbed when the skill lobs; calc6 - 100 to their damagepercent (D2R
-  scales a missile damage stat of its own). `echoingstrike`'s do 44 moves as do 1: its return trip to the caster
-  (`0x140457A10`, which reads a field D2R sets elsewhere) and its damage function 16 (a loader slot) are not ported;
-  `bladewarp`'s hit 42 is engine/patches/0048 (below).
+  scales a missile damage stat of its own). `echoingstrike`'s return trip is engine/patches/0073 (below); its damage
+  function 16 (a loader slot) is not ported; `bladewarp`'s hit 42 is engine/patches/0048 (below).
 - **Mirrored Blades** (no missile): calc5 melee hits on the target, as 1.14d's Whirlwind hits, all but the first with
   the skill's source damage scaled by calc6. D2R's ranged-weapon branch is not ported.
 - **Checked** with `-testuse 388`, `392,392` and `390` and a temporary log: Echoing Strike sends 3 missiles at 16%
   for the echoes, Mirrored Blades strikes 4 times at 97%, Blade Warp sends its one missile; no faults.
+
+## Echoing Strike's return trip (engine/patches/0073)
+
+D2R's missile server do 44 (`0x140457A10`, verified): while the missile's flag 4 (missile data +0x30 in D2R; the
+engine's `nIblisReturn`) is set, it re-aims at its owner every n-th frame (a missiles.txt byte at +0x15D that D2R's
+file doesn't name, so every frame here), then moves as do 1. D2R sets the flag outside the image (the missile's
+damage function 16 is a D2RLoader slot); the skill hits on the way out and on the way back in D2R, so the engine sets
+it when the outward flight would end: the blade turns back with its full range again, can hit what it hit on the way
+out (NextHit, NextDelay 20), and ends at the caster (as its range ending would: AlwaysExplode, so the hit handler).
+Damage function 16's other part, D2R's "chance of pulling targets on the return trip" (DmgCalc1), is empty in D2R's
+own file and not ported.
+- **Checked** with `-profile wcast -testlevel 38 -testdummy 2 -testskills 10 -teststat 19,5000 -testuse 388 -modlog`
+  and a temporary log: 21 casts, 46 blades turned back, 30 came home; the dummy took 10 hits against 2 with the return
+  switched off in the same run length; no faults.
 
 ## Blade Warp's warp (engine/patches/0048)
 
