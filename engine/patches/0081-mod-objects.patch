@@ -1,0 +1,204 @@
+diff -ruN a/Source/D2Client/UNIT/UnitSnd.cpp b/Source/D2Client/UNIT/UnitSnd.cpp
+--- a/Source/D2Client/UNIT/UnitSnd.cpp	2026-12-07 03:31:04.561410983 -0800
++++ b/Source/D2Client/UNIT/UnitSnd.cpp	2026-12-07 03:18:50.135494194 -0800
+@@ -1167,6 +1167,8 @@
+ static int __stdcall UNITSND_GetObjectStopSound(D2UnitStrc* pUnit, int nMode, int nOldMode)
+ {
+     const unsigned int nClass = UNITSND_GetUnitSndClassId(pUnit);
++    if (nClass >= 0x23D)
++        return 0;   // Iblis Engine: an object row a mod adds has no sound record
+     if (nClass < 0x23D && nMode < 8)
+     {
+         D2UnitSndObjectStrc* pRecord = gapUnitSndObjects[nClass];
+@@ -1183,6 +1185,8 @@
+ static int UNITSND_GetObjectModeSound(D2UnitStrc* pUnit, int nMode)
+ {
+     const unsigned int nClass = UNITSND_GetUnitSndClassId(pUnit);
++    if (nClass >= 0x23D)
++        return 0;   // Iblis Engine: an object row a mod adds has no sound record
+     if (nClass < 0x23D && nMode < 8)
+     {
+         D2UnitSndObjectStrc* pRecord = gapUnitSndObjects[nClass];
+@@ -1704,8 +1708,7 @@
+     else if (nType == 2)
+     {
+         const unsigned int nClass = UNITSND_GetUnitSndClassId(pUnit);
+-        D2_ASSERT(nClass < 0x23D, 0x1213);
+-        D2UnitSndObjectStrc* pRecord = gapUnitSndObjects[nClass];
++        D2UnitSndObjectStrc* pRecord = nClass < 0x23D ? gapUnitSndObjects[nClass] : 0;   // Iblis Engine: a mod's object rows have no sound record
+         if (pRecord)
+         {
+             for (int i = 0; i < 8; ++i)
+diff -ruN a/Source/D2Common/DATATBLS/ObjectsTbls.cpp b/Source/D2Common/DATATBLS/ObjectsTbls.cpp
+--- a/Source/D2Common/DATATBLS/ObjectsTbls.cpp	2026-12-07 03:31:04.167290455 -0800
++++ b/Source/D2Common/DATATBLS/ObjectsTbls.cpp	2026-12-07 03:19:03.483908730 -0800
+@@ -200,6 +200,12 @@
+     }
+ }
+ 
++// Iblis Engine: objects.txt's row count, for the rows a mod adds past 1.14d's
++extern "C" int __stdcall IBLIS_GetObjectsTxtRecordCount()
++{
++    return gnObjectsTxtRecordCount;
++}
++
+ // 0x00640E90
+ D2ObjectsTxt* __stdcall DATATBLS_GetObjectsTxtRecord(int nObjectId)
+ {
+diff -ruN a/Source/D2Common/DRLG/Preset.cpp b/Source/D2Common/DRLG/Preset.cpp
+--- a/Source/D2Common/DRLG/Preset.cpp	2026-12-07 03:31:04.252280530 -0800
++++ b/Source/D2Common/DRLG/Preset.cpp	2026-12-07 03:19:03.483662987 -0800
+@@ -50,6 +50,7 @@
+ 
+ int __fastcall DRLGPRESET_MapTileType(int nId);                                                             // 0x0066D7F0
+ 
++extern "C" int __stdcall IBLIS_GetObjectsTxtRecordCount(); // Iblis Engine: objects.txt's row count (ObjectsTbls.cpp)
+ extern D2DataTablesStrc* sgptDataTables;                                                                    // 0x00744304
+ 
+ extern const char* gpszPresetItemCodes[];                                                          // 0x00748AD4
+@@ -1815,7 +1816,7 @@
+     {
+         for (D2PresetUnitStrc* pPresetUnit = pFile->pPresetUnit; pPresetUnit; pPresetUnit = pPresetUnit->pNext)
+         {
+-            if (pPresetUnit->nUnitType == 2 && pPresetUnit->nIndex < 0x23D && DATATBLS_GetObjectsTxtRecord(pPresetUnit->nIndex)->nSubClass & 0x40)
++            if (pPresetUnit->nUnitType == 2 && (pPresetUnit->nIndex < 0x23D || (pPresetUnit->nIndex >= 583 && pPresetUnit->nIndex < IBLIS_GetObjectsTxtRecordCount())) && DATATBLS_GetObjectsTxtRecord(pPresetUnit->nIndex)->nSubClass & 0x40)
+             {
+                 int nGridX;
+                 int nGridY;
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-07 03:31:04.717720712 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-07 03:24:18.602848885 -0800
+@@ -1802,6 +1802,9 @@
+ static int gnIblisTestSkills[8];
+ static int gnIblisTestCast[8];
+ static int gnIblisTestItem[8];
++static int gnIblisTestObjects[8];
++D2ActiveRoomStrc* __fastcall COLLISION_GetRoomBySubTileCoordinates(D2ActiveRoomStrc* pRoom, int nX, int nY); // 0x00463740
++D2UnitStrc* __fastcall SUNIT_CreatePresetUnit(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nUnitType, int nClassId, int nX, int nY, int nMode, int nUnitFlags); // 0x005557D0
+ 
+ // -testitem A,B,...: items.txt codes; every three seconds each player is given the next as a magic item of level 30
+ // and uses it (a right click in the inventory); one line each: the item, the skill it names, what the use did
+@@ -1952,6 +1955,26 @@
+         }
+     }
+ 
++    // -testobject O,...: objects.txt rows O, once, in a row east of the player, 6 subtiles apart (engine/patches/0081)
++    static int anObjects[8];
++    static int nObjects = -2;
++    if (nObjects == -2)
++        nObjects = IBLIS_TestSwitchList("-testobject", anObjects, 8);
++    if (nObjects > 0 && !gnIblisTestObjects[nSlot]
++        && (pState->nLevel <= 0 || DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer)) == pState->nLevel))
++    {
++        gnIblisTestObjects[nSlot] = 1;
++        D2CoordStrc tAt = {};
++        UNITS_GetCoords(pPlayer, &tAt);
++        for (int i = 0; i < nObjects; ++i)
++        {
++            const int nX = tAt.nX + 6 + 6 * i;
++            const int nY = tAt.nY - 6;
++            if (D2ActiveRoomStrc* pAt = COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom(pPlayer), nX, nY))
++                SUNIT_CreatePresetUnit(pGame, pAt, UNIT_OBJECT, anObjects[i], nX, nY, 0, 0);
++        }
++    }
++
+     if (pState->nItems > 0 && !(pGame->dwGameFrame % 75) && gnIblisTestItem[nSlot] < pState->nItems
+         && (pState->nLevel <= 0 || DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer)) == pState->nLevel))
+         IBLIS_TestItem(pGame, pPlayer, pState->pItems[gnIblisTestItem[nSlot]++]);
+@@ -2151,7 +2174,11 @@
+         nUses = IBLIS_TestSwitchList("-testuse", anUses, 32);
+         nItems = IBLIS_TestItemCodes(adwItems, 32);
+     }
+-    if (nLevel <= 0 && nDummy < 0 && nSkillLevel <= 0 && nCasts <= 0 && nUses <= 0 && nItems <= 0)
++    int anObjectsAny[1];
++    static int nObjectsAny = -2;
++    if (nObjectsAny == -2)
++        nObjectsAny = IBLIS_TestSwitchList("-testobject", anObjectsAny, 1);
++    if (nLevel <= 0 && nDummy < 0 && nSkillLevel <= 0 && nCasts <= 0 && nUses <= 0 && nItems <= 0 && nObjectsAny <= 0)
+         return;
+ 
+     if (gpIblisTestGame != pGame)
+@@ -2162,6 +2189,7 @@
+         memset(gnIblisTestSkills, 0, sizeof(gnIblisTestSkills));
+         memset(gnIblisTestCast, 0, sizeof(gnIblisTestCast));
+         memset(gnIblisTestItem, 0, sizeof(gnIblisTestItem));
++        memset(gnIblisTestObjects, 0, sizeof(gnIblisTestObjects));
+     }
+ 
+     IblisTestState tState = { pGame, nLevel, nDummy, nSkillLevel, nCasts, anCasts, nUses, anUses, nItems, adwItems };
+diff -ruN a/Source/D2Game/OBJECTS/Objects.cpp b/Source/D2Game/OBJECTS/Objects.cpp
+--- a/Source/D2Game/OBJECTS/Objects.cpp	2026-12-07 03:31:04.573572455 -0800
++++ b/Source/D2Game/OBJECTS/Objects.cpp	2026-12-07 03:19:10.409867502 -0800
+@@ -418,6 +418,9 @@
+     return nSeed;
+ }
+ 
++extern "C" int __stdcall IBLIS_GetObjectsTxtRecordCount(); // Iblis Engine (ObjectsTbls.cpp)
++void __fastcall IBLIS_ObjectInitFunction(int nInitFn, D2ObjInitFnStrc* pOp);   // Iblis Engine: D2R's object init functions past 1.14d's
++
+ // 0x0054F490
+ D2UnitStrc* __fastcall OBJECTS_SpawnPresetObject(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nClassId, int nX, int nY, int nMode)
+ {
+@@ -597,12 +600,24 @@
+ 
+     const int wClass = pUnit->dwClassId;
+     D2GAME_DeleteTimersOnUnit(pGame, pUnit);
+-    D2_ASSERT((unsigned short)wClass < 0x23D, 0x260);
+-    D2_ASSERT(pObjectsTxtRecord->nInitFn < 80, 0x262);
++    D2_ASSERT((unsigned short)wClass < 0x23D || (int)wClass < IBLIS_GetObjectsTxtRecordCount(), 0x260);   // Iblis Engine: rows a mod adds
+ 
+     D2ObjectControlStrc* pObjectControl = OBJRGN_GetObjectControlFromGame(pGame, pRoom);
+ 
+-    if (pObjectsTxtRecord->nInitFn < 80 && sgInitTable[pObjectsTxtRecord->nInitFn])
++    if (pObjectsTxtRecord->nInitFn >= 80)
++    {
++        // Iblis Engine: an init function past 1.14d's 80, one of D2R's the engine has (IBLIS_ObjectInitFunction)
++        D2ObjInitFnStrc pOp;
++        pOp.pGame = pGame;
++        pOp.pObject = pUnit;
++        pOp.pRoom = pRoom;
++        pOp.pObjectregion = pObjectControl;
++        pOp.pObjectTxt = pObjectsTxtRecord;
++        pOp.nX = nX;
++        pOp.nY = nY;
++        IBLIS_ObjectInitFunction(pObjectsTxtRecord->nInitFn, &pOp);
++    }
++    else if (sgInitTable[pObjectsTxtRecord->nInitFn])
+     {
+         D2_ASSERT(!IsBadCodePtr((D2FarProcFn)sgInitTable[pObjectsTxtRecord->nInitFn]), 0x26A);
+ 
+@@ -2676,3 +2691,11 @@
+     { (D2CoordStrc*)&gData_00731DFC, gnSource_00731E24 },
+     { (D2CoordStrc*)&gData_00731E28, gnSource_00731E60 },
+ };
++
++// Iblis Engine: D2R's object init functions past 1.14d's 80 (objects.txt InitFn), for the object rows a mod adds;
++// an unknown number does nothing, as 1.14d's empty slots
++void __fastcall IBLIS_ObjectInitFunction(int nInitFn, D2ObjInitFnStrc* pOp)
++{
++    (void)nInitFn;
++    (void)pOp;
++}
+diff -ruN a/Source/D2Game/UNIT/SUnit.cpp b/Source/D2Game/UNIT/SUnit.cpp
+--- a/Source/D2Game/UNIT/SUnit.cpp	2026-12-07 03:31:04.538279858 -0800
++++ b/Source/D2Game/UNIT/SUnit.cpp	2026-12-07 03:19:03.484842751 -0800
+@@ -664,6 +664,8 @@
+     return pGame->dwUniqueFlags[nUniqueItemId >> 5] & gdwBitMasks[nUniqueItemId & 0x1F];
+ }
+ 
++extern "C" int __stdcall IBLIS_GetObjectsTxtRecordCount(); // Iblis Engine (ObjectsTbls.cpp)
++
+ // 0x005557D0
+ D2UnitStrc* __fastcall SUNIT_CreatePresetUnit(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nUnitType, int nClassId, int nX, int nY, int nMode, int nUnitFlags)
+ {
+@@ -672,7 +674,9 @@
+     switch (nUnitType)
+     {
+     case 2:
+-        if (nClassId > 573)
++        // Iblis Engine: 574 to 582 are the preset spawners (shrines, chests, the arcane symbol); a row past them is an
++        // object a mod adds (D2R's Colossal Summit altar and statues are 583 to 586), spawned as any other object
++        if (nClassId > 573 && (nClassId < 583 || nClassId >= IBLIS_GetObjectsTxtRecordCount()))
+         {
+             pUnit = OBJECTS_SpawnPresetObject(pGame, pRoom, nClassId, nX, nY, nMode);
+             break;
