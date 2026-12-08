@@ -1,0 +1,468 @@
+diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-08 11:14:34.076703415 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-08 10:34:04.833156893 -0800
+@@ -1567,6 +1567,7 @@
+ void __cdecl PLAYER_ClearCommandPending(); // 0x00462920
+ void __cdecl SELECT_UpdateHoverUnit(); // 0x00467AC0
+ void __cdecl UNITMODE_IblisAutoGoldUpdate();   // Iblis Engine: -autogold
++void __cdecl PLAYER_IblisControllerUpdate();   // Iblis Engine: -controller
+ int __cdecl CHAT_HandleBnetChatMessage(); // 0x0047BDF0
+ void __fastcall WARDENCLIENT_TickModule(int nDelta); // 0x00480320
+ void __fastcall UNITMODE_RunPendingAction(D2UnitStrc* pPlayer); // 0x00481600
+@@ -4889,6 +4890,7 @@
+         PLAYER_ClearCommandPending();
+         SELECT_UpdateHoverUnit();
+         UNITMODE_IblisAutoGoldUpdate();   // Iblis Engine: -autogold (UNIT/UnitMode.cpp)
++        PLAYER_IblisControllerUpdate();   // Iblis Engine: -controller (UNIT/Player.cpp)
+         if (D2SOUND_IsStreamChannelPlaying())
+         {
+             D2SOUNDSMP_FadeOutMasterVolume(0xB4);
+diff -ruN a/Source/D2Client/UNIT/Player.cpp b/Source/D2Client/UNIT/Player.cpp
+--- a/Source/D2Client/UNIT/Player.cpp	2026-12-08 11:14:33.248715131 -0800
++++ b/Source/D2Client/UNIT/Player.cpp	2026-12-08 11:12:22.239893760 -0800
+@@ -2609,3 +2609,445 @@
+     { 2, 1, 3 },
+     { 1, 3, 1 }
+ }; // 0x00711E00
++
++// ---------------------------------------------------------------------------------------------------------------------
++// Iblis Engine: controller play, after D2R's (D2Client\src\Game\ControllerManager.cpp and TargetingController.cpp;
++// docs/CONTROLLER.md), off unless -controller is given. engine/platform/Gamepad.cpp reads the gamepad; this runs once a
++// frame, after the hover unit is updated (GAME/Game.cpp), and plays through the same commands the mouse gives
++// (PLAYER_PlayerCommand), so every rule of 1.14d's own clicks still applies.
++//
++// - Left stick: walks the player toward the stick's direction, running past 0.8 of its travel (D2R's
++//   stickRunToggleThreshold).
++// - The target: each frame the best unit in a cone around the stick's direction (or where the player last moved) is
++//   chosen and highlighted, by D2R's targeting rules (ControllerPrimaryTargetingData): monsters within 22 in a 180°
++//   cone, weighted 0.35 toward the angle; items within 4, objects within 5.2 and townsfolk within 4, all around.
++// - A: the left skill at the target (attack, pick up, open, talk: D2R's allowInteractOnDefaultAttack); held, it keeps
++//   going, as the mouse button does. B: the right skill. X, Y, LB, RB: hotkeys F1 to F4 cast at the target (F5 to F8
++//   with RT held), and the button's skill comes back after, as D2R's skill slots do.
++// - D-pad: belt columns 1 to 4. Start: the game menu. Back: the inventory. LT held: item names (as Alt).
++// - With a panel open (or an item on the cursor, or RS clicked), the left stick moves the cursor, A and X are the
++//   left and right mouse buttons and B closes the panels.
++struct IblisPad
++{
++    int bConnected;
++    float fLeftX, fLeftY, fRightX, fRightY;
++    float fLeftTrigger, fRightTrigger;
++    unsigned int nButtons, nPressed, nReleased;
++};
++
++enum
++{
++    IBLIS_PAD_A = 1 << 0, IBLIS_PAD_B = 1 << 1, IBLIS_PAD_X = 1 << 2, IBLIS_PAD_Y = 1 << 3,
++    IBLIS_PAD_LB = 1 << 4, IBLIS_PAD_RB = 1 << 5, IBLIS_PAD_BACK = 1 << 6, IBLIS_PAD_START = 1 << 7,
++    IBLIS_PAD_LSTICK = 1 << 8, IBLIS_PAD_RSTICK = 1 << 9, IBLIS_PAD_UP = 1 << 10, IBLIS_PAD_DOWN = 1 << 11,
++    IBLIS_PAD_LEFT = 1 << 12, IBLIS_PAD_RIGHT = 1 << 13, IBLIS_PAD_LT = 1 << 14, IBLIS_PAD_RT = 1 << 15,
++};
++
++extern "C" int IBLIS_PadEnabled();
++extern "C" int IBLIS_PadPoll(IblisPad* pPad);
++extern "C" void IBLIS_PadRumble(float fLow, float fHigh, int nMs);
++extern "C" void IBLIS_PadMoveCursor(int nDeltaX, int nDeltaY);
++extern "C" void IBLIS_PadMouseButton(int bRight, int bDown);
++extern "C" void IBLIS_PadKey(int nVirtualKey, int bDown);
++void __cdecl SELECT_UnlockHover(); // 0x00466FF0
++int __fastcall CUNIT_IsUnitSelectable(D2UnitStrc* pUnit, int nArg2, int nArg3, int nArg4); // 0x00466870
++int __fastcall GAME_GetUIVarState(unsigned int nUIVar); // 0x004538D0
++void __cdecl PANEL_BeltHotkeyFirst(); // 0x00498C50
++void __cdecl PANEL_BeltHotkeySecond();
++void __cdecl PANEL_BeltHotkeyThird();
++void __cdecl PANEL_BeltHotkeyFourth();
++void __fastcall SPELLSEL_SelectHotkey(int nSlot); // 0x004AA030
++void __fastcall MSG_SendTwoDwords(unsigned char nHeader, unsigned int d1, unsigned int d5); // 0x004786A0
++unsigned short __cdecl GAME_GetClickFlags(); // 0x0044BEC0
++int __stdcall ITEMS_GetItemType(D2UnitStrc* pItem); // 0x0062B400
++extern int gaHotkeySkills[16]; // 0x007C06C8
++extern int gaHotkeyOwners[16]; // 0x007C0768
++extern int gaHotkeyLeft[16]; // 0x007C07B8
++int __stdcall UNITS_GetClientCoordX(D2UnitStrc* ptUnit); // 0x00620650
++int __stdcall UNITS_GetClientCoordY(D2UnitStrc* ptUnit);
++extern "C" double __cdecl sqrt(double x); // 0x006879C0
++extern "C" double __cdecl acos(double x);
++enum { IBLIS_PAD_ITEM_ONGROUND = 3 };   // IMODE_ONGROUND
++
++struct IblisPadTarget
++{
++    D2UnitStrc* pUnit;
++    float fScore;
++};
++
++static int gbIblisPadWalking;        // the left stick is walking the player
++static int gnIblisPadHeld = -1;      // the mouse button a held face button stands for: 0 left, 1 right
++static unsigned int gnIblisPadHeldBit;
++static int gbIblisPadCursor;         // RS clicked: the cursor mode outside the panels
++static int gbIblisPadCursorButtons[2];
++static float gfIblisPadFaceX = 1.0f, gfIblisPadFaceY = 0.0f;   // the screen direction the player last moved in
++static int gbIblisPadAltHeld;
++
++// The unit's place on the screen (the frame's pixels), as the hover code puts it.
++static void PLAYER_IblisPadScreenPos(D2UnitStrc* pUnit, int* pnX, int* pnY)
++{
++    *pnX = UNITS_GetClientCoordX(pUnit) - PLAYER_GetScreenOffsetX();
++    *pnY = UNITS_GetClientCoordY(pUnit) - PLAYER_GetScreenOffsetY();
++}
++
++// Whether a panel the cursor works in is open: the inventory, character, skills, NPC menus and shops, the game menu,
++// quests, waypoints, party, trade, messages, stash, cube, help and the hireling; or an item is on the cursor.
++static int PLAYER_IblisPadPanelOpen(D2UnitStrc* pPlayer)
++{
++    static const unsigned char kPanels[] = { 1, 2, 3, 4, 5, 8, 9, 0x0B, 0x0C, 0x0E, 0x0F, 0x11, 0x14, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1F, 0x21 };
++    for (int i = 0; i < (int)(sizeof(kPanels) / sizeof(kPanels[0])); ++i)
++    {
++        if (GAME_GetUIVarState(kPanels[i]))
++            return 1;
++    }
++    return pPlayer->pInventory && INVENTORY_GetCursorItem(pPlayer->pInventory);
++}
++
++// D2R's target acquisition (TargetingController.cpp; its ControllerTargetAcquisitionData): a unit is a candidate within
++// its kind's distance and half its kind's cone of the direction, and the best has the lowest score, the distance and
++// the angle each as a share of their limit, weighted by the kind's weight scale toward the distance.
++static void PLAYER_IblisPadConsider(IblisPadTarget* pBest, D2UnitStrc* pUnit, float fDistance, float fDirX, float fDirY, float fDX, float fDY,
++                                    float fMaxDistance, float fConeDegrees, float fWeight)
++{
++    if (fDistance > fMaxDistance)
++        return;
++    float fAngle = 0.0f;
++    if (fDistance > 0.01f)
++    {
++        float fCos = (fDX * fDirX + fDY * fDirY) / fDistance;
++        fCos = fCos > 1.0f ? 1.0f : fCos < -1.0f ? -1.0f : fCos;
++        fAngle = (float)acos(fCos) * 57.29578f;
++    }
++    if (fConeDegrees < 360.0f && fAngle > fConeDegrees / 2)
++        return;
++    const float fScore = fWeight * (fDistance / fMaxDistance) + (1.0f - fWeight) * (fAngle / (fConeDegrees / 2));
++    if (!pBest->pUnit || fScore < pBest->fScore)
++    {
++        pBest->pUnit = pUnit;
++        pBest->fScore = fScore;
++    }
++}
++
++// The best target around the player toward the screen direction (fDirX, fDirY): bInteract takes items, objects and
++// townsfolk as well as enemies (the left skill's button), otherwise only enemies.
++static D2UnitStrc* PLAYER_IblisPadFindTarget(D2UnitStrc* pPlayer, float fDirX, float fDirY, int bInteract)
++{
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pPlayer);
++    if (!pRoom)
++        return 0;
++    // the stick's screen direction in game coordinates (an isometric screen: x = gx - gy, y = (gx + gy) / 2)
++    float fWorldX = fDirX / 2 + fDirY;
++    float fWorldY = fDirY - fDirX / 2;
++    const float fLength = (float)sqrt(fWorldX * fWorldX + fWorldY * fWorldY);
++    if (fLength < 0.001f)
++        return 0;
++    fWorldX /= fLength;
++    fWorldY /= fLength;
++    const int nPlayerX = CLIENTS_GetUnitX(pPlayer);
++    const int nPlayerY = CLIENTS_GetUnitY(pPlayer);
++    const int bTown = DUNGEON_IsRoomInTown(pRoom);
++
++    IblisPadTarget tBest = { 0, 0.0f };
++    D2ActiveRoomStrc** ppRooms = 0;
++    int nRooms = 0;
++    DUNGEON_GetAdjacentRoomsListFromRoom(pRoom, &ppRooms, &nRooms);
++    for (int r = 0; r < nRooms; ++r)
++    {
++        int nCount = 0;
++        for (D2UnitStrc* pUnit = ppRooms[r]->pUnitFirst; pUnit && nCount < 4000; pUnit = pUnit->ptRoomNext, ++nCount)
++        {
++            if (pUnit == pPlayer || !CUNIT_IsUnitSelectable(pUnit, 0, 0, 0))
++                continue;
++            const float fDX = (float)(CLIENTS_GetUnitX(pUnit) - nPlayerX);
++            const float fDY = (float)(CLIENTS_GetUnitY(pUnit) - nPlayerY);
++            const float fDistance = (float)sqrt(fDX * fDX + fDY * fDY);
++            switch (pUnit->dwUnitType)
++            {
++            case UNIT_MONSTER:
++            {
++                if (CUNIT_IsDeadOrDying(pUnit))
++                    break;
++                if (CUNIT_IsHostileTo(pPlayer, pUnit))
++                {
++                    // Primary_TargetingData_MonsterMiddleGround_BaseSettings: 180°, 22, weight 0.35
++                    PLAYER_IblisPadConsider(&tBest, pUnit, fDistance, fWorldX, fWorldY, fDX, fDY, 22.0f, 180.0f, 0.35f);
++                    break;
++                }
++                D2MonStatsTxt* pMonStatsTxt = DATATBLS_GetMonStatsTxtRecord(pUnit->dwClassId);
++                if (bInteract && pMonStatsTxt && (pMonStatsTxt->nMonStatsFlags[1] & gdwBitMasks[1]))
++                    PLAYER_IblisPadConsider(&tBest, pUnit, fDistance, fWorldX, fWorldY, fDX, fDY, 4.0f, 180.0f, 1.0f);   // NPC
++                break;
++            }
++            case UNIT_PLAYER:
++                if (!bTown && !CUNIT_IsDeadOrDying(pUnit) && CUNIT_IsHostileTo(pPlayer, pUnit))
++                    PLAYER_IblisPadConsider(&tBest, pUnit, fDistance, fWorldX, fWorldY, fDX, fDY, 35.0f, 180.0f, 0.5f);   // Player
++                break;
++            case UNIT_OBJECT:
++                if (bInteract)
++                    PLAYER_IblisPadConsider(&tBest, pUnit, fDistance, fWorldX, fWorldY, fDX, fDY, 5.2f, 360.0f, 0.949f);   // Object
++                break;
++            case UNIT_ITEM:
++                if (bInteract && pUnit->dwAnimMode == IBLIS_PAD_ITEM_ONGROUND)
++                    PLAYER_IblisPadConsider(&tBest, pUnit, fDistance, fWorldX, fWorldY, fDX, fDY, 4.0f, 360.0f, 1.0f);   // Item
++                break;
++            }
++        }
++    }
++    return tBest.pUnit;
++}
++
++// A press of the mouse button nButton (0 left, 1 right) at the target, or, without one, at a point ahead of the player.
++static void PLAYER_IblisPadPress(D2UnitStrc* pPlayer, D2UnitStrc* pTarget, int nButton, int nCommand)
++{
++    int nX = 0;
++    int nY = 0;
++    if (pTarget)
++    {
++        PLAYER_IblisPadScreenPos(pTarget, &nX, &nY);
++        SELECT_RefreshHoverUnit(pTarget);
++    }
++    else
++    {
++        PLAYER_IblisPadScreenPos(pPlayer, &nX, &nY);
++        nX += (int)(gfIblisPadFaceX * 60);
++        nY += (int)(gfIblisPadFaceY * 30);
++        SELECT_RefreshHoverUnit(0);
++    }
++    PLAYER_PlayerCommand(nButton ? 3 + nCommand : nCommand, nX, nY, GAME_GetClickFlags());
++}
++
++// A hotkey's skill cast at once at the target, then the skill its mouse button had is selected again (the skill
++// slots of D2R's controller). A passive skill or an aura is only selected, as the hotkey does.
++static void PLAYER_IblisPadHotkey(D2UnitStrc* pPlayer, D2UnitStrc* pTarget, int nSlot)
++{
++    if (nSlot < 0 || nSlot >= 16 || gaHotkeySkills[nSlot] < 0)
++        return;
++    const int bLeft = gaHotkeyLeft[nSlot] == 1;
++    D2SkillStrc* pOld = bLeft ? UNITS_GetLeftSkill(pPlayer) : UNITS_GetRightSkill(pPlayer);
++    const int nOldSkill = pOld ? SKILLS_GetSkillIdFromSkill(pOld, __FILE__, __LINE__) : -1;
++    const int nOldOwner = pOld ? SKILLS_GetOwnerGUIDFromSkill(pOld) : -1;
++    SPELLSEL_SelectHotkey(nSlot);
++    D2SkillStrc* pNew = bLeft ? UNITS_GetLeftSkill(pPlayer) : UNITS_GetRightSkill(pPlayer);
++    const D2SkillsTxt* pSkillsTxt = pNew ? SKILLS_GetSkillsTxtRecordFromSkill(pNew) : 0;
++    // a passive skill (flag 4) or an aura (flag 5) is only selected
++    if (!pSkillsTxt || (pSkillsTxt->nFlags[0] & gdwBitMasks[4]) || (pSkillsTxt->nFlags[0] & gdwBitMasks[5]) || nOldSkill < 0
++        || (nOldSkill == gaHotkeySkills[nSlot] && nOldOwner == gaHotkeyOwners[nSlot]))
++        return;
++    PLAYER_ClearCommandPending();
++    PLAYER_IblisPadPress(pPlayer, pTarget, bLeft ? 0 : 1, 0);
++    PLAYER_ClearCommandPending();
++    PLAYER_IblisPadPress(pPlayer, pTarget, bLeft ? 0 : 1, 2);
++    MSG_SendTwoDwords(0x3C, (bLeft ? 0x80000000 : 0) + nOldSkill, nOldOwner);
++    if (bLeft)
++        SKILLS_SetLeftActiveSkill(pPlayer, nOldSkill, nOldOwner);
++    else
++        SKILLS_SetRightActiveSkill(pPlayer, nOldSkill, nOldOwner);
++}
++
++// A button's release, at the player's own place, as the mouse's is at the cursor: a walk still going ends there.
++static void PLAYER_IblisPadRelease(int nButton)
++{
++    int nX = 0;
++    int nY = 0;
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    if (pPlayer)
++        PLAYER_IblisPadScreenPos(pPlayer, &nX, &nY);
++    PLAYER_ClearCommandPending();
++    PLAYER_PlayerCommand(nButton ? 5 : 2, nX, nY, GAME_GetClickFlags());
++}
++
++static void PLAYER_IblisPadReleaseHeld(D2UnitStrc* pPlayer)
++{
++    if (gnIblisPadHeld < 0)
++        return;
++    PLAYER_IblisPadRelease(gnIblisPadHeld);
++    gnIblisPadHeld = -1;
++    gnIblisPadHeldBit = 0;
++}
++
++static void PLAYER_IblisPadStopWalking()
++{
++    if (!gbIblisPadWalking)
++        return;
++    gbIblisPadWalking = 0;
++    PLAYER_IblisPadRelease(0);
++    SELECT_UnlockHover();
++}
++
++// The cursor mode: the left stick moves the cursor (faster the further it is pushed), A and X are the mouse buttons.
++static void PLAYER_IblisPadCursor(const IblisPad& tPad)
++{
++    const float fSpeed = 14.0f;
++    const float fX = tPad.fLeftX + tPad.fRightX, fY = tPad.fLeftY + tPad.fRightY;
++    if (fX || fY)
++        IBLIS_PadMoveCursor((int)(fX * (fX < 0 ? -fX : fX) * fSpeed), (int)(fY * (fY < 0 ? -fY : fY) * fSpeed));
++    static const unsigned int kButtons[2] = { IBLIS_PAD_A, IBLIS_PAD_X };
++    for (int i = 0; i < 2; ++i)
++    {
++        if (tPad.nPressed & kButtons[i])
++        {
++            IBLIS_PadMouseButton(i, 1);
++            gbIblisPadCursorButtons[i] = 1;
++        }
++        if ((tPad.nReleased & kButtons[i]) && gbIblisPadCursorButtons[i])
++        {
++            IBLIS_PadMouseButton(i, 0);
++            gbIblisPadCursorButtons[i] = 0;
++        }
++    }
++}
++
++extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount();
++void __cdecl PLAYER_IblisControllerUpdate()
++{
++    if (!IBLIS_PadEnabled())
++        return;
++    // the hook runs on every turn of the game's loop; the pad is read and acted on at most every 40 ms (25 a second,
++    // the game's frame rate)
++    static unsigned int s_nIblisPadLast;
++    const unsigned int nIblisPadNow = GetTickCount();
++    if (nIblisPadNow - s_nIblisPadLast < 40)
++        return;
++    s_nIblisPadLast = nIblisPadNow;
++    IblisPad tPad;
++    if (!IBLIS_PadPoll(&tPad))
++        return;
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    if (!pPlayer || !UNITS_GetRoom(pPlayer))
++        return;
++
++    // LT: item names, as Alt held
++    if ((tPad.nButtons & IBLIS_PAD_LT) != (unsigned int)(gbIblisPadAltHeld ? IBLIS_PAD_LT : 0))
++    {
++        gbIblisPadAltHeld = !gbIblisPadAltHeld;
++        IBLIS_PadKey(0x12, gbIblisPadAltHeld);   // VK_MENU
++    }
++    if (tPad.nPressed & IBLIS_PAD_START)
++        UI_SetUIVar(9, 2, 0);   // the game menu
++    if (tPad.nPressed & IBLIS_PAD_RSTICK)
++        gbIblisPadCursor = !gbIblisPadCursor;
++
++    const int bPanel = PLAYER_IblisPadPanelOpen(pPlayer);
++    if (bPanel || gbIblisPadCursor)
++    {
++        PLAYER_IblisPadStopWalking();
++        PLAYER_IblisPadReleaseHeld(pPlayer);
++        if (tPad.nPressed & IBLIS_PAD_BACK)
++            UI_SetUIVar(1, 2, 0);   // the inventory
++        if ((tPad.nPressed & IBLIS_PAD_B) && bPanel)
++            UI_CloseUIVars(0, 0);
++        PLAYER_IblisPadCursor(tPad);
++        return;
++    }
++    for (int i = 0; i < 2; ++i)
++    {
++        if (gbIblisPadCursorButtons[i])
++        {
++            IBLIS_PadMouseButton(i, 0);
++            gbIblisPadCursorButtons[i] = 0;
++        }
++    }
++
++    if (tPad.nPressed & IBLIS_PAD_BACK)
++        UI_SetUIVar(1, 2, 0);   // the inventory
++    if (tPad.nPressed & IBLIS_PAD_UP)
++        PANEL_BeltHotkeyFirst();
++    if (tPad.nPressed & IBLIS_PAD_RIGHT)
++        PANEL_BeltHotkeySecond();
++    if (tPad.nPressed & IBLIS_PAD_DOWN)
++        PANEL_BeltHotkeyThird();
++    if (tPad.nPressed & IBLIS_PAD_LEFT)
++        PANEL_BeltHotkeyFourth();
++
++    const float fStick = (float)sqrt(tPad.fLeftX * tPad.fLeftX + tPad.fLeftY * tPad.fLeftY);
++    if (fStick > 0.0f)
++    {
++        gfIblisPadFaceX = tPad.fLeftX / fStick;
++        gfIblisPadFaceY = tPad.fLeftY / fStick;
++    }
++
++    // the target, highlighted as the hover unit is
++    const int bInteract = !(tPad.nButtons & (IBLIS_PAD_B | IBLIS_PAD_X | IBLIS_PAD_Y | IBLIS_PAD_LB | IBLIS_PAD_RB));
++    D2UnitStrc* pTarget = PLAYER_IblisPadFindTarget(pPlayer, gfIblisPadFaceX, gfIblisPadFaceY, bInteract);
++    // only while the pad is in use (input in the last 3 seconds), so the mouse keeps its own hover otherwise
++    static unsigned int s_nIblisPadUsed;
++    static int s_bIblisPadHover;
++    if (tPad.nButtons || fStick > 0.0f)
++        s_nIblisPadUsed = nIblisPadNow;
++    if (nIblisPadNow - s_nIblisPadUsed < 3000)
++    {
++        if (pTarget && !gbIblisPadWalking)
++        {
++            SELECT_RefreshHoverUnit(pTarget);
++            s_bIblisPadHover = 1;
++        }
++        else if (!gbIblisPadWalking && gnIblisPadHeld < 0 && s_bIblisPadHover)
++        {
++            SELECT_UnlockHover();
++            s_bIblisPadHover = 0;
++        }
++    }
++    else if (s_bIblisPadHover)
++    {
++        SELECT_UnlockHover();
++        s_bIblisPadHover = 0;
++    }
++
++    // the skill slots: X, Y, LB, RB are F1 to F4, with RT F5 to F8
++    static const unsigned int kSlots[4] = { IBLIS_PAD_X, IBLIS_PAD_Y, IBLIS_PAD_LB, IBLIS_PAD_RB };
++    for (int i = 0; i < 4; ++i)
++    {
++        if (tPad.nPressed & kSlots[i])
++        {
++            PLAYER_IblisPadStopWalking();
++            PLAYER_IblisPadReleaseHeld(pPlayer);
++            PLAYER_IblisPadHotkey(pPlayer, PLAYER_IblisPadFindTarget(pPlayer, gfIblisPadFaceX, gfIblisPadFaceY, 0), i + ((tPad.nButtons & IBLIS_PAD_RT) ? 4 : 0));
++            IBLIS_PadRumble(0.25f, 0.2f, 100);   // D2R's DefaultSkillUseRumble
++            return;
++        }
++    }
++
++    // A and B: the left and right skills, held as the mouse buttons are
++    if (gnIblisPadHeld >= 0 && (tPad.nReleased & gnIblisPadHeldBit))
++        PLAYER_IblisPadReleaseHeld(pPlayer);
++    static const unsigned int kButtons[2] = { IBLIS_PAD_A, IBLIS_PAD_B };
++    for (int i = 0; i < 2; ++i)
++    {
++        if (tPad.nPressed & kButtons[i])
++        {
++            PLAYER_IblisPadStopWalking();
++            PLAYER_IblisPadReleaseHeld(pPlayer);
++            PLAYER_IblisPadPress(pPlayer, i ? PLAYER_IblisPadFindTarget(pPlayer, gfIblisPadFaceX, gfIblisPadFaceY, 0) : pTarget, i, 0);
++            gnIblisPadHeld = i;
++            gnIblisPadHeldBit = kButtons[i];
++            return;
++        }
++    }
++    if (gnIblisPadHeld >= 0)
++    {
++        // held: the button's move command, at the target or ahead, as the mouse sends while its button is down
++        PLAYER_IblisPadPress(pPlayer, gnIblisPadHeld ? PLAYER_IblisPadFindTarget(pPlayer, gfIblisPadFaceX, gfIblisPadFaceY, 0) : pTarget, gnIblisPadHeld, 1);
++        return;
++    }
++
++    // the left stick walks: a left press on the ground ahead, then the held command each frame, as the mouse does
++    if (fStick > 0.0f)
++    {
++        int nX = 0;
++        int nY = 0;
++        PLAYER_IblisPadScreenPos(pPlayer, &nX, &nY);
++        nX += (int)(gfIblisPadFaceX * 120);
++        nY += (int)(gfIblisPadFaceY * 60);
++        int nFlags = GAME_GetClickFlags() & ~4;   // never shift: that stands in place
++        // past 0.8 of the stick: run (the run key's flag); below it: walk
++        if (fStick >= 0.8f)
++            nFlags |= 8;
++        else
++            nFlags &= ~8;
++        SELECT_RefreshHoverUnit(0);
++        PLAYER_PlayerCommand(gbIblisPadWalking ? 1 : 0, nX, nY, nFlags);
++        gbIblisPadWalking = 1;
++        return;
++    }
++    PLAYER_IblisPadStopWalking();
++}

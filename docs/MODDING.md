@@ -823,6 +823,8 @@ For trying a mod's skills without playing to them; each is off unless given on t
   Summit (engine/patches/0097).
 - `-testoperate S` has each player operate the first of those objects, once, S seconds after it is made, as a click on
   it does: `-testobject 583,584,585,586 -testoperate 4` wakes the Colossal Ancients (engine/patches/0083).
+- `-testpad FILE` (with `-controller`) plays a gamepad script instead of reading a pad: lines of `frames buttons lx ly
+  [rx ry]` (docs/CONTROLLER.md, "Testing without a pad"; engine/patches/0125).
 
 `GAME_ARGS="-w -profile wcast -testlevel 38 -testdummy 2 -testskills 5 -testcast 373,373,375"` puts a Warlock in
 Tristram with all his skills, something to cast them at, and has him summon two Goatmen and cast Death Mark.
