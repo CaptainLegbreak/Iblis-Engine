@@ -225,7 +225,7 @@ typedef struct IblisItemRequirement
 typedef int (*IblisItemRequirementFn)(IblisItemRequirement* pReq);
 
 /* An object.operate behaviour, registered under an objects.txt row's Name (case-blind), runs on the server when a player
- * operates an object of that row (a click on it), before the row's OperateFn (engine/patches/0102). It answers 0 to
+ * operates an object of that row (a click on it), before the row's OperateFn (engine/patches/0103). It answers 0 to
  * let the row's OperateFn run as before, 1 when it handled the use. While it runs, IblisEngine's Object commands act on
  * the object: its mode, items and gold dropped at it, a monster made beside it. */
 typedef struct IblisObjectOperate
@@ -387,7 +387,7 @@ typedef struct IblisEngine
      * null), and a heal of life and mana added up to the most, as a Diablo potion heals (engine/patches/0095) */
     int (*ItemUserLife)(int* pnLife, int* pnMaxLife, int* pnMana, int* pnMaxMana);
     int (*ItemUserHeal)(int nLife, int nMana);
-    /* From an object.operate behaviour (engine/patches/0102): the object's mode (0 neutral, 1 operating: its OP frames
+    /* From an object.operate behaviour (engine/patches/0103): the object's mode (0 neutral, 1 operating: its OP frames
      * play, then the game goes on as for its own barrels; 2 opened), and whether it can be clicked again; an item or
      * gold dropped beside it, as a monster.drop's IblisMonsterDrop describes one (nGold, szItem, nItemLevel, nQuality,
      * the affixes or unique, a charged skill); a monstats Id made beside it (Diablo's sarcophagus skeleton). Each

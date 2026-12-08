@@ -4010,7 +4010,7 @@ extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana)
     return gpItemUseSide && gpItemUseSide->pfnHeal ? gpItemUseSide->pfnHeal(gpItemUseSide->pUser, nLife, nMana) : 0;
 }
 
-// ---- Objects in native code (the tree's Source/Include/IblisModItem.h; engine/patches/0102) ----
+// ---- Objects in native code (the tree's Source/Include/IblisModItem.h; engine/patches/0103) ----
 struct IblisObjectSide
 {
     void* pGame;
