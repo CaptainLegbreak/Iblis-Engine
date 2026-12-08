@@ -1408,6 +1408,8 @@ extern "C" int IBLIS_ItemUserLife(int* pnLife, int* pnMaxLife, int* pnMana, int*
 extern "C" int IBLIS_ObjectSetMode(int nMode, int bSelectable);
 extern "C" int IBLIS_ObjectDrop(const IblisMonsterDrop* pDrop);
 extern "C" int IBLIS_ObjectSpawnMonster(const char* szMonster);
+extern "C" int IBLIS_ObjectSetSquare(int nSquareX, int nSquareY, int nPillar, int nSol);
+extern "C" int IBLIS_ObjectSquareTaken(int nSquareX, int nSquareY);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
     const char* szAfterState, int nAfterFrames, int nEndLifeCost);
@@ -1551,6 +1553,8 @@ void LoadNatives(ModState& tState)
         tEngine.ObjectSetMode = &IBLIS_ObjectSetMode;
         tEngine.ObjectDrop = &IBLIS_ObjectDrop;
         tEngine.ObjectSpawnMonster = &IBLIS_ObjectSpawnMonster;
+        tEngine.ObjectSetSquare = &IBLIS_ObjectSetSquare;
+        tEngine.ObjectSquareTaken = &IBLIS_ObjectSquareTaken;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -2737,7 +2741,7 @@ extern "C" const char* IBLIS_ModTerrorTreasure(int bSuperUnique, int nRecord, in
 }
 
 // D2R's diablocloneweight by row of uniqueitems.txt, weapons.txt, armor.txt and misc.txt, from the merged tables: how
-// much selling such an item to a vendor brings Diablo's clone (D2Game/UNIT/SUNITNPC.CPP; engine/patches/0105). D2R's
+// much selling such an item to a vendor brings Diablo's clone (D2Game/UNIT/SUNITNPC.CPP; engine/patches/0106). D2R's
 // tables give it to The Stone of Jordan alone; 0 for every row when no mod gives the column.
 static std::map<std::string, std::vector<int>>& CloneWeights()
 {
@@ -4080,6 +4084,8 @@ struct IblisObjectSide
                    const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill,
                    int nChargedLevel, int nCharges);
     int (*pfnSpawn)(void* pGame, void* pObject, const char* szMonster);
+    int (*pfnSetSquare)(void* pGame, void* pObject, int nSquareX, int nSquareY, int nPillar, int nSol);   // 0106
+    int (*pfnSquareTaken)(void* pGame, void* pObject, int nSquareX, int nSquareY);
 };
 struct IblisObjectOperateState
 {
@@ -4150,6 +4156,16 @@ extern "C" int IBLIS_ObjectDrop(const IblisMonsterDrop* pDrop)
                                  pDrop->nSize >= (int)sizeof(IblisMonsterDrop) ? pDrop->szChargedSkill : nullptr,
                                  pDrop->nSize >= (int)sizeof(IblisMonsterDrop) ? pDrop->nChargedLevel : 0,
                                  pDrop->nSize >= (int)sizeof(IblisMonsterDrop) ? pDrop->nCharges : 0);
+}
+
+extern "C" int IBLIS_ObjectSetSquare(int nSquareX, int nSquareY, int nPillar, int nSol)
+{
+    return gpObjectSide && gpObjectSide->pfnSetSquare ? gpObjectSide->pfnSetSquare(gpObjectSide->pGame, gpObjectSide->pObject, nSquareX, nSquareY, nPillar, nSol) : 0;
+}
+
+extern "C" int IBLIS_ObjectSquareTaken(int nSquareX, int nSquareY)
+{
+    return gpObjectSide && gpObjectSide->pfnSquareTaken ? gpObjectSide->pfnSquareTaken(gpObjectSide->pGame, gpObjectSide->pObject, nSquareX, nSquareY) : 0;
 }
 
 extern "C" int IBLIS_ObjectSpawnMonster(const char* szMonster)
