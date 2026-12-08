@@ -1,28 +1,28 @@
 diff -ruN a/Source/D2Client/UNIT/Object.cpp b/Source/D2Client/UNIT/Object.cpp
---- a/Source/D2Client/UNIT/Object.cpp	2026-12-08 15:40:58.255720950 -0800
-+++ b/Source/D2Client/UNIT/Object.cpp	2026-12-08 15:40:57.593469137 -0800
+--- a/Source/D2Client/UNIT/Object.cpp	2026-12-08 15:49:02.881891512 -0800
++++ b/Source/D2Client/UNIT/Object.cpp	2026-12-08 15:49:02.321285090 -0800
 @@ -212,8 +212,13 @@
  
  
  // 0x004BC580
-+extern "C" int IBLIS_D1StairsAt(D2ActiveRoomStrc* pRoom, int nX, int nY);   // Iblis Engine: D2Common (0133)
++extern "C" int IBLIS_D1StairsAt(D2ActiveRoomStrc* pRoom, int nX, int nY);   // Iblis Engine: D2Common (0134)
 +int __fastcall CLIENTS_GetUnitX(D2UnitStrc* pUnit); // 0x0045ADF0
 +int __fastcall CLIENTS_GetUnitY(D2UnitStrc* pUnit); // 0x0045AE20
  static void __stdcall OBJECT_UpdateObjectLight(D2UnitStrc* pUnit, unsigned short nDiameter, int nRed, int nGreen, int nBlue)
  {
 +    if (pUnit->dwClassId == 60 && IBLIS_D1StairsAt(UNITS_GetRoom(pUnit), CLIENTS_GetUnitX(pUnit), CLIENTS_GetUnitY(pUnit)))
-+        nDiameter = 0;   // Iblis Engine: an exit that is Diablo I's stairs gives no light (0133)
++        nDiameter = 0;   // Iblis Engine: an exit that is Diablo I's stairs gives no light (0134)
      D2R01LightStrc* pLight = pUnit->pLight;
      if (!nDiameter)
      {
 diff -ruN a/Source/D2Client/Unknown_004DC7B0.cpp b/Source/D2Client/Unknown_004DC7B0.cpp
 --- a/Source/D2Client/Unknown_004DC7B0.cpp	2026-12-07 21:51:46.807276356 -0800
-+++ b/Source/D2Client/Unknown_004DC7B0.cpp	2026-12-08 15:40:57.593171111 -0800
++++ b/Source/D2Client/Unknown_004DC7B0.cpp	2026-12-08 15:49:02.320958899 -0800
 @@ -57,6 +57,9 @@
  }
  
  // 0x004DC7B0
-+extern "C" int IBLIS_D1StairsAt(D2ActiveRoomStrc* pRoom, int nX, int nY);   // Iblis Engine: D2Common (0133)
++extern "C" int IBLIS_D1StairsAt(D2ActiveRoomStrc* pRoom, int nX, int nY);   // Iblis Engine: D2Common (0134)
 +int __fastcall CLIENTS_GetUnitX(D2UnitStrc* pUnit); // 0x0045ADF0
 +int __fastcall CLIENTS_GetUnitY(D2UnitStrc* pUnit); // 0x0045AE20
  void __fastcall sub_004DC7B0_DrawUnitByType(D2UnitStrc* pUnit, int nColor, int bForce)
@@ -37,20 +37,20 @@ diff -ruN a/Source/D2Client/Unknown_004DC7B0.cpp b/Source/D2Client/Unknown_004DC
 +    {
 +        if (pUnit->pLight)   // nor its light, which it may have been given before its room was known
 +            CUNIT_FreeLight(pUnit);
-+        return;   // Iblis Engine: an exit that is Diablo I's stairs: the pillars draw it (0133)
++        return;   // Iblis Engine: an exit that is Diablo I's stairs: the pillars draw it (0134)
 +    }
      if (pUnit && pUnit->dwUnitType == UNIT_PLAYER && pUnit->dwAnimMode == 0x11 && !STATES_CheckState(pUnit, STATE_PLAYERBODY))
          return;
      if (!bForce && pUnit && pUnit->dwUnitType > 0 && pUnit->dwUnitType <= 2)
 diff -ruN a/Source/D2Common/COLLISN/Collisn.cpp b/Source/D2Common/COLLISN/Collisn.cpp
---- a/Source/D2Common/COLLISN/Collisn.cpp	2026-12-08 15:40:58.444941634 -0800
-+++ b/Source/D2Common/COLLISN/Collisn.cpp	2026-12-08 15:40:57.591938114 -0800
+--- a/Source/D2Common/COLLISN/Collisn.cpp	2026-12-08 15:49:03.113553444 -0800
++++ b/Source/D2Common/COLLISN/Collisn.cpp	2026-12-08 15:49:02.319851742 -0800
 @@ -334,6 +334,28 @@
  // 0x0064C8F0
  extern "C" unsigned __cdecl COLLISION_ReturnZero() { return 0; }
  
 +// Iblis Engine: whether sub-tile nX, nY of pRoom's level lies on one of its Diablo I exits' squares, in a place whose
-+// manifest entry says "exitsAs": "stairs" (engine/patches/0133): there the exit's portal is neither drawn nor lit, and
++// manifest entry says "exitsAs": "stairs" (engine/patches/0134): there the exit's portal is neither drawn nor lit, and
 +// a player takes it by walking onto the square, as Diablo I's stairs. Server and client both ask.
 +extern "C" int IBLIS_ModPlaceExitsAsStairs(int nLevelId);
 +extern "C" int IBLIS_D1StairsAt(D2ActiveRoomStrc* pRoom, int nX, int nY)
@@ -75,30 +75,30 @@ diff -ruN a/Source/D2Common/COLLISN/Collisn.cpp b/Source/D2Common/COLLISN/Collis
  // Iblis Engine: a room of a Diablo I level takes its collision from its squares' SOL (IblisD1Level.h): walking, sight
  // and missiles, Diablo II's sub-tile bits 1, 2 and 4, in place of its plain floor tiles' own.
 diff -ruN a/Source/D2Common/UNITS/Units.cpp b/Source/D2Common/UNITS/Units.cpp
---- a/Source/D2Common/UNITS/Units.cpp	2026-12-08 15:40:58.374992375 -0800
-+++ b/Source/D2Common/UNITS/Units.cpp	2026-12-08 15:40:57.593939204 -0800
+--- a/Source/D2Common/UNITS/Units.cpp	2026-12-08 15:49:03.039542569 -0800
++++ b/Source/D2Common/UNITS/Units.cpp	2026-12-08 15:49:02.321669087 -0800
 @@ -967,9 +967,13 @@
  }
  
  // 0x00620A70
-+extern "C" int IBLIS_D1StairsAt(D2ActiveRoomStrc* pRoom, int nX, int nY);   // Iblis Engine: COLLISN/Collisn.cpp (0133)
++extern "C" int IBLIS_D1StairsAt(D2ActiveRoomStrc* pRoom, int nX, int nY);   // Iblis Engine: COLLISN/Collisn.cpp (0134)
  void __stdcall UNITS_BlockCollisionPath(D2UnitStrc* hUnit, D2ActiveRoomStrc* pRoom, int nX, int nY)
  {
      D2_ASSERT(hUnit, 2129);
-+    // Iblis Engine: an exit that is Diablo I's stairs blocks nothing: the player walks onto its square (0133)
++    // Iblis Engine: an exit that is Diablo I's stairs blocks nothing: the player walks onto its square (0134)
 +    if (hUnit->dwUnitType == UNIT_OBJECT && hUnit->dwClassId == 60 && IBLIS_D1StairsAt(pRoom, nX, nY))
 +        return;
      const int nSizeX = UNITS_GetUnitSizeX(hUnit);
      const int nSizeY = UNITS_GetUnitSizeY(hUnit);
      if (nSizeX && nSizeY)
 diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
---- a/Source/D2Game/GAME/Clients.cpp	2026-12-08 15:40:58.920135048 -0800
-+++ b/Source/D2Game/GAME/Clients.cpp	2026-12-08 15:40:57.592556372 -0800
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-08 15:49:03.531353617 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-08 15:49:02.320433760 -0800
 @@ -1132,6 +1132,50 @@
      }
  }
  
-+// Iblis Engine: Diablo I's stairs (engine/patches/0133). In a place whose exits are stairs ("exitsAs": "stairs"), a
++// Iblis Engine: Diablo I's stairs (engine/patches/0134). In a place whose exits are stairs ("exitsAs": "stairs"), a
 +// player standing on an exit's square, or one sub-tile from it, goes through its portal, as when he operates it (OBJECTS_OperateFunction15_Portal),
 +// unless he has just come through one (state 102, the portal's own 3 seconds) or is busy. The portal sends him two
 +// sub-tiles off the partner's square, so he is not taken back.
@@ -150,7 +150,7 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
          CLIENTS_OpenModExits(pGame, pRoom, DUNGEON_GetLevelIdFromRoom(pRoom));
      }
 +    if (pRoom && pClient->dwClientState == 4)
-+        CLIENTS_TakeModStairs(pGame, pPlayer);   // Iblis Engine: Diablo I's stairs (0133)
++        CLIENTS_TakeModStairs(pGame, pPlayer);   // Iblis Engine: Diablo I's stairs (0134)
 +    pRoom = UNITS_GetRoom(pPlayer);
      LEVEL_RemoveUnitsExceptClientPlayer(pClientRoom, pClient);
      LEVEL_UpdateUnitsInAdjacentRooms(pGame, pClientRoom, pClient);

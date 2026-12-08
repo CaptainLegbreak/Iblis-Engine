@@ -140,7 +140,7 @@ struct ModPlace
     std::string sPopulate;                       // "populate": its level.populate behaviour
     std::string sDrop;                           // "drop": the monster.drop behaviour its monsters drop by (0089)
     bool bDiabloUi = false;                      // "ui": "diablo": its mod's "uiArt" screens for every class (0075)
-    bool bExitsAsStairs = false;                 // "exitsAs": "stairs": its Diablo I exits are walked onto, not drawn (0133)
+    bool bExitsAsStairs = false;                 // "exitsAs": "stairs": its Diablo I exits are walked onto, not drawn (0134)
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
 };
 
@@ -2158,7 +2158,7 @@ const ModPlace* PlaceOfLevel(int nLevelId)
 }
 }
 
-// Whether level nLevelId is a place whose manifest entry says "exitsAs": "stairs" (engine/patches/0133): its Diablo I
+// Whether level nLevelId is a place whose manifest entry says "exitsAs": "stairs" (engine/patches/0134): its Diablo I
 // exits' portals are not drawn nor lit, and a player takes one by walking onto its square, as Diablo I's stairs.
 extern "C" int IBLIS_ModPlaceExitsAsStairs(int nLevelId)
 {
