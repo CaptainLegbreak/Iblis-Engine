@@ -155,6 +155,7 @@ struct Mod
     // manifest.json (E2); a mod without one is a classic mod: no rules, and its files replace the game's whole.
     bool bManifest = false;
     std::string sName, sVersion, sKind;
+    std::string sAuthor, sDescription, sIcon;   // "author", "description", "icon": for the Mods screen (0120)
     std::vector<Requirement> aRequires;
     std::vector<std::string> aOptional, aLoadAfter, aLoadBefore, aIncompatible;
     std::vector<ModClass> aClasses;
@@ -172,6 +173,7 @@ struct ModState
     std::string sProfile;
     std::string sBase;   // the exe's folder, with a trailing backslash
     std::vector<std::unique_ptr<Mod>> aMods;   // in load order
+    std::vector<std::string> aListed;          // the profile's ids as its file listed them at start (the Mods screen's Apply)
     bool bLog = false;   // -modlog
 };
 
@@ -247,8 +249,23 @@ std::string ProfileArgument()
     return std::string();
 }
 
+// The Mods screen (engine/patches/0120-mod-menu.patch) reads every mod's manifest and checks a profile's load order
+// with the same code as loading does; while it does, a problem is thrown to it instead of stopping the game.
+struct ModProblem
+{
+    std::string sMessage;
+};
+
+bool& MenuChecking()
+{
+    static bool bChecking = false;
+    return bChecking;
+}
+
 [[noreturn]] void Fail(const std::string& sMessage)
 {
+    if (MenuChecking())
+        throw ModProblem{sMessage};
     MessageBoxA(nullptr, sMessage.c_str(), "Iblis Engine: mods", MB_OK | MB_ICONERROR);
     ExitProcess(1);
 }
@@ -785,6 +802,16 @@ void ReadManifest(Mod& tMod)
         tMod.sKind = "gameplay";
     if (tMod.sKind != "gameplay" && tMod.sKind != "visual" && tMod.sKind != "server")
         Fail("The mod \"" + tMod.sId + "\": \"kind\" is \"gameplay\", \"visual\" or \"server\", not \"" + tMod.sKind + "\".");
+    tMod.sAuthor = String("author", false);
+    tMod.sDescription = String("description", false);
+    tMod.sIcon = String("icon", false);
+    if (!tMod.sIcon.empty())
+    {
+        const std::string sIcon = Lower(tMod.sIcon);
+        if (sIcon.size() < 5 || (sIcon.compare(sIcon.size() - 4, 4, ".png") != 0 && sIcon.compare(sIcon.size() - 4, 4, ".dc6") != 0)
+            || sIcon.find("..") != std::string::npos || sIcon[0] == '\\' || sIcon.find(':') != std::string::npos)
+            Fail("The mod \"" + tMod.sId + "\": \"icon\" is a .png or .dc6 file inside the mod (\"icon.png\"), not \"" + tMod.sIcon + "\".");
+    }
     if (const Json* pRequires = tManifest.Get("requires"))
     {
         if (pRequires->eType != Json::Array)
@@ -1696,6 +1723,7 @@ const ModState& State()
             pMod->sPath = sMods + sLine + ".zip";
             ReadZip(*pMod);
         }
+        sState.aListed.push_back(sLine);
         sState.aMods.push_back(std::move(pMod));
     }
     sState.sProfile = sProfile;
@@ -5251,4 +5279,1123 @@ void WriteLockReport(ModState& tState)
     sText += "Not in the lock (visual and server mods):\r\n" + (tLock.sExempt.empty() ? std::string("  none\r\n") : tLock.sExempt);
     AppendFile(tState.sBase + "ModReport.txt", sText);
 }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The Mods screen (engine/patches/0120-mod-menu.patch, docs/MODDING.md, "The Mods screen"): every mod in Mods\, the
+// profiles in Profiles\, a profile's mods turned on and off and put in order, each mod's details and icon, and Apply,
+// which saves the profile, makes it IblisEngine.ini's, and starts the game again with it. The screen's own state lives
+// here; the patch only draws it. Nothing here runs unless the player opens the screen.
+
+int __stdcall SFileCloseArchive(void* hArchive);
+
+namespace
+{
+const char kMenuNoMods[] = "No mods";   // profile 0: vanilla, no -profile
+const int kIconMax = 96;                // an icon is shown at most this wide and tall (a larger PNG is scaled down)
+
+struct MenuMod
+{
+    std::unique_ptr<Mod> pMod;
+    std::string sProblem;    // its manifest's problem, or that it isn't in Mods\ ("" when it reads cleanly)
+    bool bMissing = false;   // named by a profile, not in Mods\ (kept so the player can turn it off)
+    bool bIconRead = false;
+    std::string sIcon;       // its icon as a DC6 file, for the palette it was made for
+    std::string sIconProblem;
+};
+
+struct MenuProfile
+{
+    std::string sName;
+    std::vector<std::string> aMods;   // ids, in the profile's order
+    std::vector<std::string> aSaved;  // as on disk (empty for a new one)
+    bool bNew = false;
+};
+
+struct MenuState
+{
+    std::string sBase;
+    std::vector<MenuMod> aMods;            // by id, alphabetical
+    std::vector<MenuProfile> aProfiles;    // [0] is "No mods"
+    int nProfile = 0;
+    std::vector<int> aRows;                // aMods indices, as the list shows them: the profile's mods in order, then the rest
+    std::string sText;                     // the last string handed out
+    std::string sIconPalette;              // the palette the icons were made for
+};
+
+MenuState& Menu()
+{
+    static MenuState sMenu;
+    return sMenu;
+}
+
+std::vector<std::string> ProfileIds(const std::string& sText)
+{
+    std::vector<std::string> aIds;
+    size_t nStart = 0;
+    while (nStart < sText.size())
+    {
+        size_t nEnd = sText.find('\n', nStart);
+        if (nEnd == std::string::npos)
+            nEnd = sText.size();
+        std::string sLine = sText.substr(nStart, nEnd - nStart);
+        nStart = nEnd + 1;
+        const size_t nHash = sLine.find('#');
+        if (nHash != std::string::npos)
+            sLine.resize(nHash);
+        const size_t nFirst = sLine.find_first_not_of(" \t\r");
+        if (nFirst == std::string::npos)
+            continue;
+        sLine = sLine.substr(nFirst, sLine.find_last_not_of(" \t\r") - nFirst + 1);
+        bool bTwice = false;
+        for (const std::string& sId : aIds)
+            bTwice = bTwice || _stricmp(sId.c_str(), sLine.c_str()) == 0;
+        if (ValidName(sLine) && !bTwice)
+            aIds.push_back(sLine);
+    }
+    return aIds;
+}
+
+int MenuFind(const std::string& sId)
+{
+    MenuState& tMenu = Menu();
+    for (size_t i = 0; i < tMenu.aMods.size(); ++i)
+    {
+        if (_stricmp(tMenu.aMods[i].pMod->sId.c_str(), sId.c_str()) == 0)
+            return static_cast<int>(i);
+    }
+    return -1;
+}
+
+void MenuAddMod(const std::string& sId, Mod::Kind eKind, const std::string& sPath)
+{
+    MenuMod tEntry;
+    tEntry.pMod = std::make_unique<Mod>();
+    tEntry.pMod->sId = sId;
+    tEntry.pMod->eKind = eKind;
+    tEntry.pMod->sPath = sPath;
+    MenuChecking() = true;
+    try
+    {
+        if (eKind == Mod::Zip)
+            ReadZip(*tEntry.pMod);
+        ReadManifest(*tEntry.pMod);
+    }
+    catch (const ModProblem& tProblem)
+    {
+        tEntry.sProblem = tProblem.sMessage;
+    }
+    MenuChecking() = false;
+    // An .mpq mod's archive was opened to read its manifest; a mod that isn't loaded mustn't stay in Storm's search.
+    if (tEntry.pMod->hArchive)
+    {
+        SFileCloseArchive(tEntry.pMod->hArchive);
+        tEntry.pMod->hArchive = nullptr;
+        tEntry.pMod->bOpened = false;
+    }
+    Menu().aMods.push_back(std::move(tEntry));
+}
+
+void MenuScanMods()
+{
+    MenuState& tMenu = Menu();
+    tMenu.aMods.clear();
+    const std::string sMods = tMenu.sBase + "Mods\\";
+    WIN32_FIND_DATAA tData;
+    HANDLE hFind = FindFirstFileA((sMods + "*").c_str(), &tData);
+    std::map<std::string, std::pair<Mod::Kind, std::string>> aFound;   // lower-case id -> how and where
+    std::set<std::string> aTwice;
+    if (hFind != INVALID_HANDLE_VALUE)
+    {
+        do
+        {
+            std::string sName = tData.cFileName;
+            if (sName == "." || sName == "..")
+                continue;
+            Mod::Kind eKind = Mod::Folder;
+            std::string sPath = sMods + sName;
+            if (tData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+                sPath += "\\";
+            else
+            {
+                const std::string sLower = Lower(sName);
+                if (sLower.size() > 4 && sLower.compare(sLower.size() - 4, 4, ".mpq") == 0)
+                    eKind = Mod::Mpq;
+                else if (sLower.size() > 4 && sLower.compare(sLower.size() - 4, 4, ".zip") == 0)
+                    eKind = Mod::Zip;
+                else
+                    continue;
+                sName.resize(sName.size() - 4);
+            }
+            if (!ValidName(sName))
+                continue;
+            const std::string sKey = Lower(sName);
+            if (aFound.count(sKey))
+                aTwice.insert(sKey);
+            aFound[sKey] = std::make_pair(eKind, sPath);
+            if (aFound.size() > 1000)
+                break;
+        } while (FindNextFileA(hFind, &tData));
+        FindClose(hFind);
+    }
+    for (const auto& t : aFound)
+    {
+        // the folder's or file's own name is the id
+        std::string sId = t.second.second.substr(sMods.size());
+        if (t.second.first == Mod::Folder)
+            sId.resize(sId.size() - 1);
+        else
+            sId.resize(sId.size() - 4);
+        MenuAddMod(sId, t.second.first, t.second.second);
+        if (aTwice.count(t.first))
+            tMenu.aMods.back().sProblem = "This mod is in Mods\\ more than once (as a folder, an .mpq or a .zip): keep one.";
+    }
+    std::sort(tMenu.aMods.begin(), tMenu.aMods.end(), [](const MenuMod& a, const MenuMod& b) { return _stricmp(a.pMod->sId.c_str(), b.pMod->sId.c_str()) < 0; });
+}
+
+void MenuScanProfiles()
+{
+    MenuState& tMenu = Menu();
+    tMenu.aProfiles.clear();
+    MenuProfile tNone;
+    tNone.sName = kMenuNoMods;
+    tMenu.aProfiles.push_back(tNone);
+    WIN32_FIND_DATAA tData;
+    HANDLE hFind = FindFirstFileA((tMenu.sBase + "Profiles\\*.txt").c_str(), &tData);
+    if (hFind != INVALID_HANDLE_VALUE)
+    {
+        do
+        {
+            if (tData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+                continue;
+            std::string sName = tData.cFileName;
+            sName.resize(sName.size() - 4);
+            if (!ValidName(sName))
+                continue;
+            MenuProfile tProfile;
+            tProfile.sName = sName;
+            tProfile.aMods = ProfileIds(ReadDiskFile(tMenu.sBase + "Profiles\\" + sName + ".txt"));
+            tProfile.aSaved = tProfile.aMods;
+            tMenu.aProfiles.push_back(tProfile);
+        } while (FindNextFileA(hFind, &tData) && tMenu.aProfiles.size() < 200);
+        FindClose(hFind);
+    }
+    std::sort(tMenu.aProfiles.begin() + 1, tMenu.aProfiles.end(), [](const MenuProfile& a, const MenuProfile& b) { return _stricmp(a.sName.c_str(), b.sName.c_str()) < 0; });
+    // A mod a profile names that isn't in Mods\ gets a row of its own, so it can be turned off.
+    for (const MenuProfile& tProfile : tMenu.aProfiles)
+    {
+        for (const std::string& sId : tProfile.aMods)
+        {
+            if (MenuFind(sId) >= 0)
+                continue;
+            MenuMod tEntry;
+            tEntry.pMod = std::make_unique<Mod>();
+            tEntry.pMod->sId = sId;
+            tEntry.bMissing = true;
+            tEntry.sProblem = "Not in Mods\\: a profile names this mod, but there is no folder, .mpq or .zip for it.";
+            tMenu.aMods.push_back(std::move(tEntry));
+        }
+    }
+}
+
+MenuProfile& MenuCurrent()
+{
+    MenuState& tMenu = Menu();
+    return tMenu.aProfiles[static_cast<size_t>(tMenu.nProfile)];
+}
+
+bool MenuEnabled(const std::string& sId)
+{
+    for (const std::string& s : MenuCurrent().aMods)
+    {
+        if (_stricmp(s.c_str(), sId.c_str()) == 0)
+            return true;
+    }
+    return false;
+}
+
+void MenuLayRows()
+{
+    MenuState& tMenu = Menu();
+    tMenu.aRows.clear();
+    for (const std::string& sId : MenuCurrent().aMods)
+    {
+        const int n = MenuFind(sId);
+        if (n >= 0)
+            tMenu.aRows.push_back(n);
+    }
+    std::vector<int> aRest;
+    for (size_t i = 0; i < tMenu.aMods.size(); ++i)
+    {
+        if (!MenuEnabled(tMenu.aMods[i].pMod->sId) && !tMenu.aMods[i].bMissing)
+            aRest.push_back(static_cast<int>(i));
+    }
+    std::sort(aRest.begin(), aRest.end(), [&](int a, int b) {
+        const Mod& ta = *tMenu.aMods[a].pMod;
+        const Mod& tb = *tMenu.aMods[b].pMod;
+        return _stricmp((ta.sName.empty() ? ta.sId : ta.sName).c_str(), (tb.sName.empty() ? tb.sId : tb.sName).c_str()) < 0;
+    });
+    tMenu.aRows.insert(tMenu.aRows.end(), aRest.begin(), aRest.end());
+}
+
+const MenuMod* MenuRow(int nRow)
+{
+    MenuState& tMenu = Menu();
+    if (nRow < 0 || nRow >= static_cast<int>(tMenu.aRows.size()))
+        return nullptr;
+    return &tMenu.aMods[static_cast<size_t>(tMenu.aRows[static_cast<size_t>(nRow)])];
+}
+
+int MenuRowOf(const std::string& sId)
+{
+    MenuState& tMenu = Menu();
+    for (size_t i = 0; i < tMenu.aRows.size(); ++i)
+    {
+        if (_stricmp(tMenu.aMods[static_cast<size_t>(tMenu.aRows[i])].pMod->sId.c_str(), sId.c_str()) == 0)
+            return static_cast<int>(i);
+    }
+    return -1;
+}
+
+// The current profile's load order checked as loading checks it: "" when it loads.
+std::string MenuCheck()
+{
+    MenuState& tMenu = Menu();
+    const MenuProfile& tProfile = MenuCurrent();
+    if (tMenu.nProfile == 0)
+        return std::string();
+    ModState tState;
+    tState.sProfile = tProfile.sName;
+    for (const std::string& sId : tProfile.aMods)
+    {
+        const int n = MenuFind(sId);
+        if (n < 0)
+            return "The mod \"" + sId + "\" isn't in Mods\\.";
+        const MenuMod& tEntry = tMenu.aMods[static_cast<size_t>(n)];
+        if (!tEntry.sProblem.empty())
+            return tEntry.sProblem;
+        auto pCopy = std::make_unique<Mod>(*tEntry.pMod);
+        pCopy->hArchive = nullptr;
+        pCopy->bOpened = false;
+        tState.aMods.push_back(std::move(pCopy));
+    }
+    std::string sProblem;
+    MenuChecking() = true;
+    try
+    {
+        SortMods(tState);
+    }
+    catch (const ModProblem& tProblem)
+    {
+        sProblem = tProblem.sMessage;
+    }
+    MenuChecking() = false;
+    // Loading's advice is about the profile's file; on the screen the profile is the one shown.
+    const std::string sFileAdvice = " Add it to Profiles\\" + tProfile.sName + ".txt.";
+    if (sProblem.size() > sFileAdvice.size() && sProblem.compare(sProblem.size() - sFileAdvice.size(), sFileAdvice.size(), sFileAdvice) == 0)
+        sProblem.replace(sProblem.size() - sFileAdvice.size(), sFileAdvice.size(), " Add it to this profile.");
+    return sProblem;
+}
+
+// A file inside a mod, whole, or "" when it hasn't one.
+std::string MenuModFile(Mod& tMod, const std::string& sName)
+{
+    const std::string sKey = Lower(sName);
+    if (tMod.eKind == Mod::Folder)
+        return ReadDiskFile(tMod.sPath + sKey);
+    if (tMod.eKind == Mod::Mpq)
+    {
+        if (!SFileOpenArchive(tMod.sPath.c_str(), 1, 0, &tMod.hArchive))
+            return std::string();
+        tMod.bOpened = true;
+        std::string sData = ReadMpqFile(tMod, sKey.c_str());
+        SFileCloseArchive(tMod.hArchive);
+        tMod.hArchive = nullptr;
+        tMod.bOpened = false;
+        return sData;
+    }
+    const auto it = tMod.aZip.find(sKey);
+    if (it == tMod.aZip.end())
+        return std::string();
+    const std::string sPath = Unpack(tMod, sKey, it->second);
+    return sPath.empty() ? std::string() : ReadDiskFile(sPath);
+}
+
+std::uint32_t BigEndian32(const unsigned char* p)
+{
+    return (static_cast<std::uint32_t>(p[0]) << 24) | (static_cast<std::uint32_t>(p[1]) << 16) | (static_cast<std::uint32_t>(p[2]) << 8) | p[3];
+}
+
+// A PNG file as 8-bit RGBA rows, top row first. Every colour type and bit depth the format has, not interlaced.
+bool DecodePng(const std::string& sFile, int& nWidth, int& nHeight, std::vector<unsigned char>& aRgba, std::string& sError)
+{
+    const unsigned char* p = reinterpret_cast<const unsigned char*>(sFile.data());
+    const size_t nSize = sFile.size();
+    static const unsigned char kSignature[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+    if (nSize < 8 || std::memcmp(p, kSignature, 8) != 0)
+    {
+        sError = "isn't a PNG file";
+        return false;
+    }
+    int nDepth = 0, nType = -1, nInterlace = 0;
+    std::vector<unsigned char> aData, aPalette, aTrans;
+    nWidth = nHeight = 0;
+    size_t nAt = 8;
+    bool bEnd = false;
+    while (nAt + 12 <= nSize && !bEnd)
+    {
+        const std::uint32_t nLength = BigEndian32(p + nAt);
+        if (nLength > nSize - nAt - 12)
+            break;
+        const unsigned char* pType = p + nAt + 4;
+        const unsigned char* pData = p + nAt + 8;
+        if (std::memcmp(pType, "IHDR", 4) == 0 && nLength >= 13)
+        {
+            nWidth = static_cast<int>(BigEndian32(pData));
+            nHeight = static_cast<int>(BigEndian32(pData + 4));
+            nDepth = pData[8];
+            nType = pData[9];
+            nInterlace = pData[12];
+        }
+        else if (std::memcmp(pType, "PLTE", 4) == 0)
+            aPalette.assign(pData, pData + nLength);
+        else if (std::memcmp(pType, "tRNS", 4) == 0)
+            aTrans.assign(pData, pData + nLength);
+        else if (std::memcmp(pType, "IDAT", 4) == 0)
+            aData.insert(aData.end(), pData, pData + nLength);
+        else if (std::memcmp(pType, "IEND", 4) == 0)
+            bEnd = true;
+        nAt += 12 + nLength;
+    }
+    if (nWidth <= 0 || nHeight <= 0 || nWidth > 1024 || nHeight > 1024)
+    {
+        sError = "is larger than 1024x1024, or has no size";
+        return false;
+    }
+    if (nInterlace)
+    {
+        sError = "is interlaced (save it without interlacing)";
+        return false;
+    }
+    int nChannels = 0;
+    switch (nType)
+    {
+    case 0: nChannels = 1; break;
+    case 2: nChannels = 3; break;
+    case 3: nChannels = 1; break;
+    case 4: nChannels = 2; break;
+    case 6: nChannels = 4; break;
+    default: break;
+    }
+    const bool bDepthOk = nType == 3 ? (nDepth == 1 || nDepth == 2 || nDepth == 4 || nDepth == 8)
+                        : nType == 0 ? (nDepth == 1 || nDepth == 2 || nDepth == 4 || nDepth == 8 || nDepth == 16)
+                                     : (nDepth == 8 || nDepth == 16);
+    if (!nChannels || !bDepthOk || (nType == 3 && aPalette.size() < 3))
+    {
+        sError = "has a colour type or bit depth that isn't valid PNG";
+        return false;
+    }
+    const size_t nStride = (static_cast<size_t>(nWidth) * nChannels * nDepth + 7) / 8;
+    const size_t nBpp = std::max<size_t>(1, static_cast<size_t>(nChannels) * nDepth / 8);
+    std::vector<unsigned char> aRaw((nStride + 1) * static_cast<size_t>(nHeight));
+    stormzlib::z_stream tStream = {};
+    tStream.next_in = aData.data();
+    tStream.avail_in = static_cast<unsigned int>(aData.size());
+    tStream.next_out = aRaw.data();
+    tStream.avail_out = static_cast<unsigned int>(aRaw.size());
+    tStream.zalloc = ZAlloc;
+    tStream.zfree = ZFree;
+    if (aData.empty() || inflateInit2_(&tStream, 15, "1.2.8", static_cast<int>(sizeof(tStream))) != 0)
+    {
+        sError = "has no image data";
+        return false;
+    }
+    const int nResult = inflate(&tStream, 4);   // Z_FINISH
+    inflateEnd(&tStream);
+    if ((nResult != 1 && nResult != 0) || tStream.total_out != aRaw.size())   // Z_STREAM_END, or Z_OK with the image whole
+    {
+        sError = "has damaged image data";
+        return false;
+    }
+    // Undo each row's filter, in place.
+    std::vector<unsigned char> aPrior(nStride, 0);
+    for (int y = 0; y < nHeight; ++y)
+    {
+        unsigned char* pRow = &aRaw[static_cast<size_t>(y) * (nStride + 1)];
+        const int nFilter = pRow[0];
+        unsigned char* pLine = pRow + 1;
+        for (size_t x = 0; x < nStride; ++x)
+        {
+            const int a = x >= nBpp ? pLine[x - nBpp] : 0;
+            const int b = aPrior[x];
+            const int c = x >= nBpp ? aPrior[x - nBpp] : 0;
+            int nAdd = 0;
+            switch (nFilter)
+            {
+            case 0: break;
+            case 1: nAdd = a; break;
+            case 2: nAdd = b; break;
+            case 3: nAdd = (a + b) / 2; break;
+            case 4:
+            {
+                const int pa = std::abs(b - c), pb = std::abs(a - c), pc = std::abs(a + b - 2 * c);
+                nAdd = (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c);
+                break;
+            }
+            default:
+                sError = "has damaged image data";
+                return false;
+            }
+            pLine[x] = static_cast<unsigned char>(pLine[x] + nAdd);
+        }
+        std::memcpy(aPrior.data(), pLine, nStride);
+    }
+    // To RGBA.
+    aRgba.assign(static_cast<size_t>(nWidth) * nHeight * 4, 0);
+    auto Sample = [&](const unsigned char* pLine, int nIndex) -> int {   // sample nIndex of a row, scaled to 0..255 (palette: the index)
+        if (nDepth == 8)
+            return pLine[nIndex];
+        if (nDepth == 16)
+            return pLine[nIndex * 2];
+        const int nPerByte = 8 / nDepth;
+        const int nShift = 8 - nDepth * (1 + nIndex % nPerByte);
+        const int nValue = (pLine[nIndex / nPerByte] >> nShift) & ((1 << nDepth) - 1);
+        return nType == 3 ? nValue : nValue * 255 / ((1 << nDepth) - 1);
+    };
+    const int nGreyKey = (nType == 0 && aTrans.size() >= 2) ? ((aTrans[0] << 8) | aTrans[1]) : -1;
+    for (int y = 0; y < nHeight; ++y)
+    {
+        const unsigned char* pLine = &aRaw[static_cast<size_t>(y) * (nStride + 1) + 1];
+        for (int x = 0; x < nWidth; ++x)
+        {
+            unsigned char* pOut = &aRgba[(static_cast<size_t>(y) * nWidth + x) * 4];
+            switch (nType)
+            {
+            case 0:
+            {
+                const int v = Sample(pLine, x);
+                pOut[0] = pOut[1] = pOut[2] = static_cast<unsigned char>(v);
+                int nRaw = nDepth == 16 ? ((pLine[x * 2] << 8) | pLine[x * 2 + 1]) : (nDepth == 8 ? v : v * ((1 << nDepth) - 1) / 255);
+                pOut[3] = nRaw == nGreyKey ? 0 : 255;
+                break;
+            }
+            case 2:
+                pOut[0] = static_cast<unsigned char>(Sample(pLine, x * 3));
+                pOut[1] = static_cast<unsigned char>(Sample(pLine, x * 3 + 1));
+                pOut[2] = static_cast<unsigned char>(Sample(pLine, x * 3 + 2));
+                pOut[3] = 255;
+                if (aTrans.size() >= 6 && nDepth == 8 && pOut[0] == aTrans[1] && pOut[1] == aTrans[3] && pOut[2] == aTrans[5])
+                    pOut[3] = 0;
+                break;
+            case 3:
+            {
+                const int i = Sample(pLine, x);
+                if (static_cast<size_t>(i) * 3 + 2 < aPalette.size())
+                {
+                    pOut[0] = aPalette[i * 3];
+                    pOut[1] = aPalette[i * 3 + 1];
+                    pOut[2] = aPalette[i * 3 + 2];
+                }
+                pOut[3] = static_cast<size_t>(i) < aTrans.size() ? aTrans[i] : 255;
+                break;
+            }
+            case 4:
+                pOut[0] = pOut[1] = pOut[2] = static_cast<unsigned char>(Sample(pLine, x * 2));
+                pOut[3] = static_cast<unsigned char>(Sample(pLine, x * 2 + 1));
+                break;
+            default:
+                for (int c = 0; c < 4; ++c)
+                    pOut[c] = static_cast<unsigned char>(Sample(pLine, x * 4 + c));
+                break;
+            }
+        }
+    }
+    return true;
+}
+
+// RGBA scaled down to fit nMax x nMax, each pixel the average of the pixels it covers (by their alpha).
+void FitRgba(int& nWidth, int& nHeight, std::vector<unsigned char>& aRgba, int nMax)
+{
+    if (nWidth <= nMax && nHeight <= nMax)
+        return;
+    const double fScale = static_cast<double>(std::max(nWidth, nHeight)) / nMax;
+    const int nNewWidth = std::max(1, static_cast<int>(nWidth / fScale + 0.5));
+    const int nNewHeight = std::max(1, static_cast<int>(nHeight / fScale + 0.5));
+    std::vector<unsigned char> aOut(static_cast<size_t>(nNewWidth) * nNewHeight * 4, 0);
+    for (int y = 0; y < nNewHeight; ++y)
+    {
+        const int y0 = y * nHeight / nNewHeight, y1 = std::max(y0 + 1, (y + 1) * nHeight / nNewHeight);
+        for (int x = 0; x < nNewWidth; ++x)
+        {
+            const int x0 = x * nWidth / nNewWidth, x1 = std::max(x0 + 1, (x + 1) * nWidth / nNewWidth);
+            double r = 0, g = 0, b = 0, a = 0;
+            int nCount = 0;
+            for (int sy = y0; sy < y1; ++sy)
+            {
+                for (int sx = x0; sx < x1; ++sx)
+                {
+                    const unsigned char* p = &aRgba[(static_cast<size_t>(sy) * nWidth + sx) * 4];
+                    r += p[0] * p[3];
+                    g += p[1] * p[3];
+                    b += p[2] * p[3];
+                    a += p[3];
+                    ++nCount;
+                }
+            }
+            unsigned char* pOut = &aOut[(static_cast<size_t>(y) * nNewWidth + x) * 4];
+            if (a > 0)
+            {
+                pOut[0] = static_cast<unsigned char>(r / a + 0.5);
+                pOut[1] = static_cast<unsigned char>(g / a + 0.5);
+                pOut[2] = static_cast<unsigned char>(b / a + 0.5);
+            }
+            pOut[3] = static_cast<unsigned char>(a / nCount + 0.5);
+        }
+    }
+    nWidth = nNewWidth;
+    nHeight = nNewHeight;
+    aRgba.swap(aOut);
+}
+
+void PutLe32(std::string& s, std::uint32_t n)
+{
+    for (int i = 0; i < 4; ++i)
+        s += static_cast<char>((n >> (8 * i)) & 0xFF);
+}
+
+// RGBA as a one-frame DC6 file in the given palette (256 entries of red, green, blue). A pixel
+// less than half opaque is see-through; the rest take the nearest colour, leaving out index 0 (see-through in DC6).
+std::string RgbaToDc6(int nWidth, int nHeight, const std::vector<unsigned char>& aRgba, const unsigned char* pPalette)
+{
+    std::map<std::uint32_t, unsigned char> aNearest;
+    auto Nearest = [&](int r, int g, int b) -> unsigned char {
+        const std::uint32_t nKey = (static_cast<std::uint32_t>(r) << 16) | (g << 8) | b;
+        const auto it = aNearest.find(nKey);
+        if (it != aNearest.end())
+            return it->second;
+        int nBest = 1;
+        long nBestDistance = 0x7FFFFFFF;
+        for (int i = 1; i < 256; ++i)
+        {
+            const int dr = pPalette[i * 3] - r, dg = pPalette[i * 3 + 1] - g, db = pPalette[i * 3 + 2] - b;
+            // weighted for how the eye sees red, green and blue
+            const long nDistance = 2L * dr * dr + 4L * dg * dg + 3L * db * db;
+            if (nDistance < nBestDistance)
+            {
+                nBestDistance = nDistance;
+                nBest = i;
+            }
+        }
+        aNearest[nKey] = static_cast<unsigned char>(nBest);
+        return static_cast<unsigned char>(nBest);
+    };
+    std::string sData;
+    for (int y = nHeight - 1; y >= 0; --y)   // DC6 rows run bottom to top
+    {
+        int x = 0;
+        while (x < nWidth)
+        {
+            int nRun = 0;
+            while (x + nRun < nWidth && nRun < 127 && aRgba[(static_cast<size_t>(y) * nWidth + x + nRun) * 4 + 3] < 128)
+                ++nRun;
+            if (nRun)
+            {
+                if (x + nRun >= nWidth)
+                {
+                    x += nRun;
+                    break;   // the end of the row is see-through: the end-of-row byte covers it
+                }
+                sData += static_cast<char>(0x80 | nRun);
+                x += nRun;
+                continue;
+            }
+            while (x + nRun < nWidth && nRun < 127 && aRgba[(static_cast<size_t>(y) * nWidth + x + nRun) * 4 + 3] >= 128)
+                ++nRun;
+            sData += static_cast<char>(nRun);
+            for (int i = 0; i < nRun; ++i)
+            {
+                const unsigned char* p = &aRgba[(static_cast<size_t>(y) * nWidth + x + i) * 4];
+                sData += static_cast<char>(Nearest(p[0], p[1], p[2]));
+            }
+            x += nRun;
+        }
+        sData += static_cast<char>(0x80);
+    }
+    std::string sFile;
+    PutLe32(sFile, 6);            // version
+    PutLe32(sFile, 1);            // flags
+    PutLe32(sFile, 0);            // encoding
+    PutLe32(sFile, 0xEEEEEEEE);   // termination
+    PutLe32(sFile, 1);            // directions
+    PutLe32(sFile, 1);            // frames per direction
+    PutLe32(sFile, 28);           // the frame's offset
+    PutLe32(sFile, 0);            // flip: rows bottom to top
+    PutLe32(sFile, static_cast<std::uint32_t>(nWidth));
+    PutLe32(sFile, static_cast<std::uint32_t>(nHeight));
+    PutLe32(sFile, 0);            // offset x
+    PutLe32(sFile, 0);            // offset y
+    PutLe32(sFile, 0);            // unknown
+    PutLe32(sFile, 0);            // next block
+    PutLe32(sFile, static_cast<std::uint32_t>(sData.size()));
+    sFile += sData;
+    sFile += "\xEE\xEE\xEE";
+    return sFile;
+}
+
+void MenuReadIcon(MenuMod& tEntry, const unsigned char* pPalette)
+{
+    tEntry.bIconRead = true;
+    tEntry.sIcon.clear();
+    tEntry.sIconProblem.clear();
+    Mod& tMod = *tEntry.pMod;
+    if (tEntry.bMissing || tMod.sIcon.empty())
+        return;
+    const std::string sFile = MenuModFile(tMod, tMod.sIcon);
+    if (sFile.empty())
+    {
+        tEntry.sIconProblem = "Its icon, " + tMod.sIcon + ", isn't in the mod.";
+        return;
+    }
+    const std::string sLower = Lower(tMod.sIcon);
+    if (sLower.compare(sLower.size() - 4, 4, ".dc6") == 0)
+    {
+        const unsigned char* p = reinterpret_cast<const unsigned char*>(sFile.data());
+        if (sFile.size() < 60 || U32(p) != 6 || U32(p + 16) != 1 || U32(p + 20) != 1 || U32(p + 24) != 28)
+        {
+            tEntry.sIconProblem = "Its icon, " + tMod.sIcon + ", isn't a DC6 file of one frame.";
+            return;
+        }
+        const std::uint32_t nWidth = U32(p + 32), nHeight = U32(p + 36), nLength = U32(p + 56);
+        if (!nWidth || !nHeight || nWidth > static_cast<std::uint32_t>(kIconMax) || nHeight > static_cast<std::uint32_t>(kIconMax) || nLength > sFile.size() - 60)
+        {
+            tEntry.sIconProblem = "Its icon, " + tMod.sIcon + ", is larger than " + std::to_string(kIconMax) + "x" + std::to_string(kIconMax) + " (a PNG is scaled down; a DC6 isn't).";
+            return;
+        }
+        tEntry.sIcon = sFile;
+        return;
+    }
+    int nWidth = 0, nHeight = 0;
+    std::vector<unsigned char> aRgba;
+    std::string sError;
+    if (!DecodePng(sFile, nWidth, nHeight, aRgba, sError))
+    {
+        tEntry.sIconProblem = "Its icon, " + tMod.sIcon + ", " + sError + ".";
+        return;
+    }
+    FitRgba(nWidth, nHeight, aRgba, kIconMax);
+    tEntry.sIcon = RgbaToDc6(nWidth, nHeight, aRgba, pPalette);
+}
+
+std::string IniPath()
+{
+    return Menu().sBase + "IblisEngine.ini";
+}
+
+// Every -profile NAME taken out of a line of flags.
+std::string WithoutProfile(const std::string& sFlags)
+{
+    std::string sOut;
+    size_t i = 0;
+    while (i < sFlags.size())
+    {
+        const size_t nStart = sFlags.find_first_not_of(" \t", i);
+        if (nStart == std::string::npos)
+        {
+            sOut += sFlags.substr(i);
+            break;
+        }
+        sOut += sFlags.substr(i, nStart - i);
+        size_t nEnd = nStart;
+        if (sFlags[nStart] == '"')
+        {
+            nEnd = sFlags.find('"', nStart + 1);
+            nEnd = nEnd == std::string::npos ? sFlags.size() : nEnd + 1;
+        }
+        else
+            nEnd = sFlags.find_first_of(" \t", nStart);
+        if (nEnd == std::string::npos)
+            nEnd = sFlags.size();
+        const std::string sToken = sFlags.substr(nStart, nEnd - nStart);
+        if ((sToken[0] == '-' || sToken[0] == '/') && _stricmp(sToken.c_str() + 1, "profile") == 0)
+        {
+            // drop it and the name after it
+            const size_t nName = sFlags.find_first_not_of(" \t", nEnd);
+            if (nName == std::string::npos)
+                i = sFlags.size();
+            else
+            {
+                const size_t nNameEnd = sFlags.find_first_of(" \t", nName);
+                i = nNameEnd == std::string::npos ? sFlags.size() : nNameEnd;
+            }
+            continue;
+        }
+        sOut += sToken;
+        i = nEnd;
+    }
+    return sOut;
+}
+
+bool WriteDiskFile(const std::string& sPath, const std::string& sText)
+{
+    const std::string sTemp = sPath + ".part";
+    HANDLE hOut = CreateFileA(sTemp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (hOut == INVALID_HANDLE_VALUE)
+        return false;
+    DWORD nWritten = 0;
+    const bool bWritten = sText.empty() || (WriteFile(hOut, sText.data(), static_cast<DWORD>(sText.size()), &nWritten, nullptr) && nWritten == sText.size());
+    CloseHandle(hOut);
+    if (!bWritten || !MoveFileExA(sTemp.c_str(), sPath.c_str(), MOVEFILE_REPLACE_EXISTING))
+    {
+        DeleteFileA(sTemp.c_str());
+        return false;
+    }
+    return true;
+}
+
+// IblisEngine.ini with its -profile set to sProfile (taken out for "No mods"); its other lines and comments kept.
+bool WriteIniProfile(const std::string& sProfile)
+{
+    const std::string sOld = ReadDiskFile(IniPath());
+    std::string sNew;
+    size_t nStart = 0;
+    while (nStart < sOld.size())
+    {
+        size_t nEnd = sOld.find('\n', nStart);
+        nEnd = nEnd == std::string::npos ? sOld.size() : nEnd + 1;
+        std::string sLine = sOld.substr(nStart, nEnd - nStart);
+        nStart = nEnd;
+        const size_t nHash = sLine.find('#');
+        const std::string sFlags = sLine.substr(0, nHash);
+        const std::string sKept = WithoutProfile(sFlags);
+        if (sKept != sFlags)
+        {
+            const bool bOnlyProfile = sKept.find_first_not_of(" \t\r\n") == std::string::npos;
+            if (bOnlyProfile && nHash == std::string::npos)
+                continue;   // the line held only the -profile
+            if (bOnlyProfile && sLine.compare(nHash, 9, "# the mod") == 0)
+                continue;   // the line this screen wrote
+            sLine = sKept + (nHash == std::string::npos ? std::string() : sLine.substr(nHash));
+        }
+        sNew += sLine;
+    }
+    if (!sProfile.empty())
+    {
+        if (!sNew.empty() && sNew.back() != '\n')
+            sNew += "\r\n";
+        sNew += "-profile " + sProfile + "   # the mods to play with (set by the Mods screen)\r\n";
+    }
+    if (sNew == sOld)
+        return true;
+    return WriteDiskFile(IniPath(), sNew);
+}
+}   // namespace
+
+// Whether the main menu has a Mods button: with a Mods folder next to the exe, or a profile, and no -nomodmenu.
+extern "C" int IBLIS_ModMenuAvailable()
+{
+    if (HasFlag("nomodmenu"))
+        return 0;
+    return IsFolder(ExeFolder() + "Mods") || !ProfileArgument().empty();
+}
+
+// Reads Mods\ and Profiles\ for the screen. The profile shown first is the one the game is running with.
+extern "C" int IBLIS_ModMenuOpen()
+{
+    MenuState& tMenu = Menu();
+    tMenu.sBase = ExeFolder();
+    MenuScanMods();
+    MenuScanProfiles();
+    tMenu.nProfile = 0;
+    const std::string sRunning = ProfileArgument();
+    for (size_t i = 1; i < tMenu.aProfiles.size(); ++i)
+    {
+        if (_stricmp(tMenu.aProfiles[i].sName.c_str(), sRunning.c_str()) == 0)
+            tMenu.nProfile = static_cast<int>(i);
+    }
+    MenuLayRows();
+    return static_cast<int>(tMenu.aRows.size());
+}
+
+extern "C" void IBLIS_ModMenuClose()
+{
+    MenuState& tMenu = Menu();
+    tMenu.aMods.clear();
+    tMenu.aProfiles.clear();
+    tMenu.aRows.clear();
+}
+
+extern "C" int IBLIS_ModMenuProfileCount()
+{
+    return static_cast<int>(Menu().aProfiles.size());
+}
+
+extern "C" int IBLIS_ModMenuProfile()
+{
+    return Menu().nProfile;
+}
+
+// The profile's name for the screen (UTF-8): "No mods" for profile 0.
+extern "C" const char* IBLIS_ModMenuProfileName(int nProfile)
+{
+    MenuState& tMenu = Menu();
+    if (nProfile < 0 || nProfile >= static_cast<int>(tMenu.aProfiles.size()))
+        return "";
+    return tMenu.aProfiles[static_cast<size_t>(nProfile)].sName.c_str();
+}
+
+extern "C" void IBLIS_ModMenuSetProfile(int nProfile)
+{
+    MenuState& tMenu = Menu();
+    if (tMenu.aProfiles.empty())
+        return;
+    const int nCount = static_cast<int>(tMenu.aProfiles.size());
+    tMenu.nProfile = ((nProfile % nCount) + nCount) % nCount;
+    MenuLayRows();
+}
+
+// A new, empty profile ("Profile1", "Profile2", ...), made the current one. Written to Profiles\ by Apply.
+extern "C" int IBLIS_ModMenuNewProfile()
+{
+    MenuState& tMenu = Menu();
+    for (int n = 1; n < 1000; ++n)
+    {
+        const std::string sName = "Profile" + std::to_string(n);
+        bool bTaken = IsFile(tMenu.sBase + "Profiles\\" + sName + ".txt");
+        for (const MenuProfile& tProfile : tMenu.aProfiles)
+            bTaken = bTaken || _stricmp(tProfile.sName.c_str(), sName.c_str()) == 0;
+        if (bTaken)
+            continue;
+        MenuProfile tProfile;
+        tProfile.sName = sName;
+        tProfile.bNew = true;
+        tMenu.aProfiles.push_back(tProfile);
+        tMenu.nProfile = static_cast<int>(tMenu.aProfiles.size()) - 1;
+        MenuLayRows();
+        return tMenu.nProfile;
+    }
+    return tMenu.nProfile;
+}
+
+extern "C" int IBLIS_ModMenuRowCount()
+{
+    return static_cast<int>(Menu().aRows.size());
+}
+
+// Bit 1: the current profile loads the mod. Bit 2: the mod has a problem (its manifest, or it's missing).
+extern "C" int IBLIS_ModMenuRowState(int nRow)
+{
+    const MenuMod* pEntry = MenuRow(nRow);
+    if (!pEntry)
+        return 0;
+    return (MenuEnabled(pEntry->pMod->sId) ? 1 : 0) | (pEntry->sProblem.empty() ? 0 : 2);
+}
+
+// Turns a row's mod on (last in the load order) or off. On "No mods", turning a mod on makes a new profile for it.
+// Returns the mod's row afterwards.
+extern "C" int IBLIS_ModMenuToggle(int nRow)
+{
+    MenuState& tMenu = Menu();
+    const MenuMod* pEntry = MenuRow(nRow);
+    if (!pEntry)
+        return nRow;
+    const std::string sId = pEntry->pMod->sId;
+    if (tMenu.nProfile == 0)
+        IBLIS_ModMenuNewProfile();
+    std::vector<std::string>& aMods = MenuCurrent().aMods;
+    bool bRemoved = false;
+    for (size_t i = 0; i < aMods.size(); ++i)
+    {
+        if (_stricmp(aMods[i].c_str(), sId.c_str()) == 0)
+        {
+            aMods.erase(aMods.begin() + static_cast<std::ptrdiff_t>(i));
+            bRemoved = true;
+            break;
+        }
+    }
+    if (!bRemoved)
+        aMods.push_back(sId);
+    MenuLayRows();
+    const int nNew = MenuRowOf(sId);
+    return nNew >= 0 ? nNew : std::min(nRow, static_cast<int>(tMenu.aRows.size()) - 1);
+}
+
+// Moves a loaded mod one place earlier (-1) or later (+1) in the load order. Returns its row afterwards.
+extern "C" int IBLIS_ModMenuMove(int nRow, int nDelta)
+{
+    const MenuMod* pEntry = MenuRow(nRow);
+    if (!pEntry || Menu().nProfile == 0)
+        return nRow;
+    const std::string sId = pEntry->pMod->sId;
+    std::vector<std::string>& aMods = MenuCurrent().aMods;
+    for (size_t i = 0; i < aMods.size(); ++i)
+    {
+        if (_stricmp(aMods[i].c_str(), sId.c_str()) != 0)
+            continue;
+        const long nTo = static_cast<long>(i) + nDelta;
+        if (nTo >= 0 && nTo < static_cast<long>(aMods.size()))
+            std::swap(aMods[i], aMods[static_cast<size_t>(nTo)]);
+        break;
+    }
+    MenuLayRows();
+    return MenuRowOf(sId);
+}
+
+// A row's text for the screen (UTF-8, "" when there is none): "name" (its name, or its id), "version", "author",
+// "description", "requires", "kind", "order" (its place in the load order), "problem".
+extern "C" const char* IBLIS_ModMenuText(int nRow, const char* szWhat)
+{
+    MenuState& tMenu = Menu();
+    std::string& sText = tMenu.sText;
+    sText.clear();
+    const MenuMod* pEntry = MenuRow(nRow);
+    if (!pEntry || !szWhat)
+        return sText.c_str();
+    const Mod& tMod = *pEntry->pMod;
+    const std::string sWhat = szWhat;
+    if (sWhat == "name")
+        sText = tMod.sName.empty() ? tMod.sId : tMod.sName;
+    else if (sWhat == "id")
+        sText = tMod.sId;
+    else if (sWhat == "version")
+        sText = pEntry->bMissing || (!tMod.bManifest && !pEntry->sProblem.empty()) ? std::string() : tMod.bManifest ? "Version " + tMod.sVersion : std::string("Classic mod (no manifest.json)");
+    else if (sWhat == "author")
+        sText = tMod.sAuthor.empty() ? std::string() : "By " + tMod.sAuthor;
+    else if (sWhat == "description")
+        sText = tMod.sDescription;
+    else if (sWhat == "kind")
+        sText = !tMod.bManifest ? std::string() : tMod.sKind == "visual" ? "Visual: art, sound and interface only" : tMod.sKind == "server" ? "Server: runs on the host only" : "Gameplay";
+    else if (sWhat == "requires")
+    {
+        for (const Requirement& tRequirement : tMod.aRequires)
+            sText += (sText.empty() ? "Requires " : ", ") + tRequirement.sId + (tRequirement.sRange.empty() ? std::string() : " " + tRequirement.sRange);
+        for (const std::string& sOther : tMod.aIncompatible)
+            sText += (sText.empty() ? std::string() : ". ") + "Can't load with " + sOther;
+    }
+    else if (sWhat == "order")
+    {
+        const std::vector<std::string>& aMods = MenuCurrent().aMods;
+        for (size_t i = 0; i < aMods.size(); ++i)
+        {
+            if (_stricmp(aMods[i].c_str(), tMod.sId.c_str()) == 0)
+                sText = "Load order: " + std::to_string(i + 1) + " of " + std::to_string(aMods.size());
+        }
+        if (sText.empty())
+            sText = "Not in this profile";
+    }
+    else if (sWhat == "problem")
+        sText = !pEntry->sProblem.empty() ? pEntry->sProblem : pEntry->bIconRead ? pEntry->sIconProblem : std::string();
+    return sText.c_str();
+}
+
+// The current profile checked as loading would check it: "" when it would load, else what stops it (UTF-8).
+extern "C" const char* IBLIS_ModMenuStatus()
+{
+    std::string& sText = Menu().sText;
+    sText = MenuCheck();
+    return sText.c_str();
+}
+
+// A row's icon as a one-frame DC6 file in pPalette (the screen's palette: 256 entries of red, green, blue), or null when it has none: the
+// mod's manifest "icon", a PNG (scaled down to fit 96x96) or a DC6 (at most 96x96). Made once per palette.
+extern "C" const void* IBLIS_ModMenuIcon(int nRow, const unsigned char* pPalette, int* pnSize)
+{
+    MenuState& tMenu = Menu();
+    MenuMod* pEntry = const_cast<MenuMod*>(MenuRow(nRow));
+    if (pnSize)
+        *pnSize = 0;
+    if (!pEntry || !pPalette)
+        return nullptr;
+    const std::string sPalette(reinterpret_cast<const char*>(pPalette), 768);
+    if (sPalette != tMenu.sIconPalette)
+    {
+        tMenu.sIconPalette = sPalette;
+        for (MenuMod& tEntry : tMenu.aMods)
+            tEntry.bIconRead = false;
+    }
+    if (!pEntry->bIconRead)
+        MenuReadIcon(*pEntry, pPalette);
+    if (pEntry->sIcon.empty())
+        return nullptr;
+    if (pnSize)
+        *pnSize = static_cast<int>(pEntry->sIcon.size());
+    return pEntry->sIcon.data();
+}
+
+// Saves the current profile (Profiles\NAME.txt) and makes it IblisEngine.ini's. When it isn't what the game is running
+// with, starts the game again with it and ends this process (it doesn't return). 0: saved, nothing to restart.
+// -1: not done; *pszProblem says why.
+extern "C" int IBLIS_ModMenuApply(const char** pszProblem)
+{
+    MenuState& tMenu = Menu();
+    static std::string sProblem;
+    sProblem.clear();
+    if (pszProblem)
+        *pszProblem = sProblem.c_str();
+    if (tMenu.aProfiles.empty())
+        return 0;
+    sProblem = MenuCheck();
+    if (!sProblem.empty())
+    {
+        if (pszProblem)
+            *pszProblem = sProblem.c_str();
+        return -1;
+    }
+    MenuProfile& tProfile = MenuCurrent();
+    const std::string sName = tMenu.nProfile == 0 ? std::string() : tProfile.sName;
+    if (!sName.empty() && (tProfile.bNew || tProfile.aMods != tProfile.aSaved))
+    {
+        std::string sText = "# Iblis Engine profile " + sName + ": the mods to load, one id per line, in load order.\r\n"
+                            "# Written by the Mods screen; the ids are the names of the mods' folders, .mpq or .zip files in Mods\\.\r\n";
+        for (const std::string& sId : tProfile.aMods)
+            sText += sId + "\r\n";
+        if (!MakeFolders(tMenu.sBase + "Profiles\\" + sName + ".txt") || !WriteDiskFile(tMenu.sBase + "Profiles\\" + sName + ".txt", sText))
+        {
+            sProblem = "Can't write Profiles\\" + sName + ".txt.";
+            if (pszProblem)
+                *pszProblem = sProblem.c_str();
+            return -1;
+        }
+        tProfile.aSaved = tProfile.aMods;
+        tProfile.bNew = false;
+    }
+    if (!WriteIniProfile(sName))
+    {
+        sProblem = "Can't write IblisEngine.ini.";
+        if (pszProblem)
+            *pszProblem = sProblem.c_str();
+        return -1;
+    }
+    // The game reads its mods once, at start: the same profile listing the same mods in the same order needs no restart.
+    bool bSame = _stricmp(ProfileArgument().c_str(), sName.c_str()) == 0;
+    if (bSame && !sName.empty())
+    {
+        const std::vector<std::string>& aStarted = State().aListed;
+        bSame = aStarted.size() == tProfile.aMods.size();
+        for (size_t i = 0; bSame && i < aStarted.size(); ++i)
+            bSame = _stricmp(aStarted[i].c_str(), tProfile.aMods[i].c_str()) == 0;
+    }
+    if (bSame)
+        return 0;
+    // Start again: this process's command line without its -profile, and the chosen one after it.
+    std::string sLine = WithoutProfile(GetCommandLineA());
+    if (!sName.empty())
+        sLine += " -profile " + sName;
+    STARTUPINFOA tStartup = {};
+    tStartup.cb = sizeof(tStartup);
+    PROCESS_INFORMATION tProcess = {};
+    std::vector<char> aLine(sLine.begin(), sLine.end());
+    aLine.push_back(0);
+    if (!CreateProcessA(nullptr, aLine.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &tStartup, &tProcess))
+    {
+        sProblem = "Saved. Start the game again to play with it (it couldn't restart itself).";
+        if (pszProblem)
+            *pszProblem = sProblem.c_str();
+        return -1;
+    }
+    CloseHandle(tProcess.hThread);
+    CloseHandle(tProcess.hProcess);
+    // The new game refuses to start while a window of the game's class exists ("Only one copy of Diablo II may run at a
+    // time"): this process's windows go first, then the process, before the new one is far enough to look.
+    EnumThreadWindows(GetCurrentThreadId(), [](HWND hWnd, LPARAM) -> BOOL { DestroyWindow(hWnd); return TRUE; }, 0);
+    ExitProcess(0);
 }
