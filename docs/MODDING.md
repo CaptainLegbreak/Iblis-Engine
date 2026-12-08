@@ -140,11 +140,15 @@ mod can bring, shown next to its details.
   (cycles through `Profiles\*.txt`, then "No mods") and **New profile** (an empty `Profile1`, `Profile2`, ...).
   Under them, every mod in `Mods\`: the profile's mods first, numbered in its order (white), then the others by
   name (grey). A mod with a problem is red: its manifest doesn't read, it's in `Mods\` twice, or the profile names
-  it and it isn't there. **Add** / **Remove** puts the chosen mod at the end of the profile or takes it out (double
-  click does the same); **Up** and **Down** move it in the order. Adding a mod while "No mods" is shown makes a new
-  profile for it.
+  it and it isn't there. A mod that requires one that isn't installed, doesn't read, or is at a version its range
+  doesn't take is orange, with "(needs a mod)" after its name. **Add** / **Remove** puts the chosen mod at the end of
+  the profile or takes it out (double click does the same); **Up** and **Down** move it in the order. Add also puts
+  the mod's installed requirements that fit, and theirs, into the profile before it, and says which it added. Adding a
+  mod while "No mods" is shown makes a new profile for it.
 - **Right:** the chosen mod's icon (its manifest's `icon`), name, version, author, kind and place in the load order;
-  then its problem in red, its requirements, its `description` (scrolling) and its folder. At the bottom, whether
+  then its problem in red; each requirement on its own line with its state: in this profile (green), installed but not
+  in this profile (gold), or not installed, at a version that doesn't fit, or broken (red, naming the installed
+  version); the mods it can't load with; its `description` (scrolling) and its folder. At the bottom, whether
   the profile loads: the screen checks the order as loading does (requirements and their versions, incompatible
   mods, cycles), and says what stops it.
 - **Apply** (Enter) refuses a profile that wouldn't load, naming why. Otherwise it writes `Profiles\<name>.txt`

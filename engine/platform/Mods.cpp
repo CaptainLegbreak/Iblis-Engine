@@ -6090,6 +6090,73 @@ bool WriteIniProfile(const std::string& sProfile)
 }
 }   // namespace
 
+namespace
+{
+// A requirement of a mod, as the Mods screen shows it.
+enum RequirementState
+{
+    kRequirementOk,           // installed, the version fits, in the profile
+    kRequirementNotInProfile, // installed and the version fits, but the profile doesn't load it
+    kRequirementMissing,      // not in Mods\ (or only named by a profile)
+    kRequirementVersion,      // installed at a version the range doesn't take, or with no manifest to give one
+    kRequirementBroken,       // installed, but its manifest doesn't read
+};
+
+RequirementState MenuRequirementState(const Requirement& tRequirement, std::string* psVersion)
+{
+    const int n = MenuFind(tRequirement.sId);
+    if (n < 0 || Menu().aMods[static_cast<size_t>(n)].bMissing)
+        return kRequirementMissing;
+    const MenuMod& tOther = Menu().aMods[static_cast<size_t>(n)];
+    if (psVersion)
+        *psVersion = tOther.pMod->bManifest ? tOther.pMod->sVersion : std::string();
+    if (!tOther.sProblem.empty())
+        return kRequirementBroken;
+    if (!tRequirement.sRange.empty())
+    {
+        bool bBad = false;
+        if (!tOther.pMod->bManifest || !VersionInRange(tOther.pMod->sVersion, tRequirement.sRange, &bBad) || bBad)
+            return kRequirementVersion;
+    }
+    return MenuEnabled(tRequirement.sId) ? kRequirementOk : kRequirementNotInProfile;
+}
+
+// Whether a mod needs a mod adding it can't bring: one missing, broken or at a version that doesn't fit.
+bool MenuLacksRequirement(const Mod& tMod)
+{
+    for (const Requirement& tRequirement : tMod.aRequires)
+    {
+        const RequirementState eState = MenuRequirementState(tRequirement, nullptr);
+        if (eState != kRequirementOk && eState != kRequirementNotInProfile)
+            return true;
+    }
+    return false;
+}
+
+// Puts a mod's installed requirements that fit (and theirs) into the profile before it, each once.
+void MenuAddRequirements(const Mod& tMod, std::vector<std::string>& aMods, std::set<std::string>& aSeen, std::string& sAdded)
+{
+    for (const Requirement& tRequirement : tMod.aRequires)
+    {
+        if (!aSeen.insert(Lower(tRequirement.sId)).second || MenuRequirementState(tRequirement, nullptr) != kRequirementNotInProfile)
+            continue;
+        const MenuMod& tOther = Menu().aMods[static_cast<size_t>(MenuFind(tRequirement.sId))];
+        MenuAddRequirements(*tOther.pMod, aMods, aSeen, sAdded);
+        if (!MenuEnabled(tOther.pMod->sId))
+        {
+            aMods.push_back(tOther.pMod->sId);
+            sAdded += (sAdded.empty() ? std::string() : ", ") + (tOther.pMod->sName.empty() ? tOther.pMod->sId : tOther.pMod->sName);
+        }
+    }
+}
+
+std::string& MenuNote()   // what the last action did besides what was asked (the requirements Add brought in)
+{
+    static std::string sNote;
+    return sNote;
+}
+}   // namespace
+
 // Whether the main menu has a Mods button: with a Mods folder next to the exe, or a profile, and no -nomodmenu.
 extern "C" int IBLIS_ModMenuAvailable()
 {
@@ -6101,6 +6168,7 @@ extern "C" int IBLIS_ModMenuAvailable()
 // Reads Mods\ and Profiles\ for the screen. The profile shown first is the one the game is running with.
 extern "C" int IBLIS_ModMenuOpen()
 {
+    MenuNote().clear();
     MenuState& tMenu = Menu();
     tMenu.sBase = ExeFolder();
     MenuScanMods();
@@ -6145,6 +6213,7 @@ extern "C" const char* IBLIS_ModMenuProfileName(int nProfile)
 
 extern "C" void IBLIS_ModMenuSetProfile(int nProfile)
 {
+    MenuNote().clear();
     MenuState& tMenu = Menu();
     if (tMenu.aProfiles.empty())
         return;
@@ -6156,6 +6225,7 @@ extern "C" void IBLIS_ModMenuSetProfile(int nProfile)
 // A new, empty profile ("Profile1", "Profile2", ...), made the current one. Written to Profiles\ by Apply.
 extern "C" int IBLIS_ModMenuNewProfile()
 {
+    MenuNote().clear();
     MenuState& tMenu = Menu();
     for (int n = 1; n < 1000; ++n)
     {
@@ -6181,17 +6251,61 @@ extern "C" int IBLIS_ModMenuRowCount()
     return static_cast<int>(Menu().aRows.size());
 }
 
-// Bit 1: the current profile loads the mod. Bit 2: the mod has a problem (its manifest, or it's missing).
+// Bit 1: the current profile loads the mod. Bit 2: the mod has a problem (its manifest, or it's missing). Bit 4: it
+// requires a mod that isn't installed, doesn't read, or is at a version that doesn't fit.
 extern "C" int IBLIS_ModMenuRowState(int nRow)
 {
     const MenuMod* pEntry = MenuRow(nRow);
     if (!pEntry)
         return 0;
-    return (MenuEnabled(pEntry->pMod->sId) ? 1 : 0) | (pEntry->sProblem.empty() ? 0 : 2);
+    return (MenuEnabled(pEntry->pMod->sId) ? 1 : 0) | (pEntry->sProblem.empty() ? 0 : 2) | (MenuLacksRequirement(*pEntry->pMod) ? 4 : 0);
 }
 
-// Turns a row's mod on (last in the load order) or off. On "No mods", turning a mod on makes a new profile for it.
-// Returns the mod's row afterwards.
+extern "C" int IBLIS_ModMenuRequirementCount(int nRow)
+{
+    const MenuMod* pEntry = MenuRow(nRow);
+    return pEntry ? static_cast<int>(pEntry->pMod->aRequires.size()) : 0;
+}
+
+// A row's requirement nIndex as a line for the screen (UTF-8), and its colour in *pnColor: 2 green (in the profile),
+// 4 gold (installed, not in the profile), 1 red (missing, broken or the wrong version).
+extern "C" const char* IBLIS_ModMenuRequirement(int nRow, int nIndex, int* pnColor)
+{
+    std::string& sText = Menu().sText;
+    sText.clear();
+    const MenuMod* pEntry = MenuRow(nRow);
+    if (!pEntry || nIndex < 0 || nIndex >= static_cast<int>(pEntry->pMod->aRequires.size()))
+        return sText.c_str();
+    const Requirement& tRequirement = pEntry->pMod->aRequires[static_cast<size_t>(nIndex)];
+    std::string sVersion;
+    const RequirementState eState = MenuRequirementState(tRequirement, &sVersion);
+    const int n = MenuFind(tRequirement.sId);
+    std::string sName = tRequirement.sId;
+    if (n >= 0 && !Menu().aMods[static_cast<size_t>(n)].pMod->sName.empty())
+        sName = Menu().aMods[static_cast<size_t>(n)].pMod->sName;
+    sText = "Requires " + sName + (tRequirement.sRange.empty() ? std::string() : " " + tRequirement.sRange) + ": ";
+    int nColor = 1;
+    switch (eState)
+    {
+    case kRequirementOk: sText += "in this profile"; nColor = 2; break;
+    case kRequirementNotInProfile: sText += "installed, not in this profile"; nColor = 4; break;
+    case kRequirementMissing: sText += "not installed (Mods\\" + tRequirement.sId + ")"; break;
+    case kRequirementVersion: sText += sVersion.empty() ? std::string("installed with no version (no manifest.json)") : "version " + sVersion + " is installed"; break;
+    case kRequirementBroken: sText += "installed, but its manifest doesn't read"; break;
+    }
+    if (pnColor)
+        *pnColor = nColor;
+    return sText.c_str();
+}
+
+// What the last Add brought in besides the mod ("" when nothing), for the screen's status (UTF-8).
+extern "C" const char* IBLIS_ModMenuNote()
+{
+    return MenuNote().c_str();
+}
+
+// Turns a row's mod on (last in the load order, after the installed mods it requires, which come in with it) or off.
+// On "No mods", turning a mod on makes a new profile for it. Returns the mod's row afterwards.
 extern "C" int IBLIS_ModMenuToggle(int nRow)
 {
     MenuState& tMenu = Menu();
@@ -6212,8 +6326,18 @@ extern "C" int IBLIS_ModMenuToggle(int nRow)
             break;
         }
     }
+    MenuNote().clear();
     if (!bRemoved)
+    {
+        // its installed requirements first, so the profile loads as it stands
+        std::set<std::string> aSeen;
+        aSeen.insert(Lower(sId));
+        std::string sAdded;
+        MenuAddRequirements(*pEntry->pMod, aMods, aSeen, sAdded);
         aMods.push_back(sId);
+        if (!sAdded.empty())
+            MenuNote() = "Also added what it requires: " + sAdded + ".";
+    }
     MenuLayRows();
     const int nNew = MenuRowOf(sId);
     return nNew >= 0 ? nNew : std::min(nRow, static_cast<int>(tMenu.aRows.size()) - 1);
@@ -6222,6 +6346,7 @@ extern "C" int IBLIS_ModMenuToggle(int nRow)
 // Moves a loaded mod one place earlier (-1) or later (+1) in the load order. Returns its row afterwards.
 extern "C" int IBLIS_ModMenuMove(int nRow, int nDelta)
 {
+    MenuNote().clear();
     const MenuMod* pEntry = MenuRow(nRow);
     if (!pEntry || Menu().nProfile == 0)
         return nRow;
@@ -6264,12 +6389,10 @@ extern "C" const char* IBLIS_ModMenuText(int nRow, const char* szWhat)
         sText = tMod.sDescription;
     else if (sWhat == "kind")
         sText = !tMod.bManifest ? std::string() : tMod.sKind == "visual" ? "Visual: art, sound and interface only" : tMod.sKind == "server" ? "Server: runs on the host only" : "Gameplay";
-    else if (sWhat == "requires")
+    else if (sWhat == "incompatible")
     {
-        for (const Requirement& tRequirement : tMod.aRequires)
-            sText += (sText.empty() ? "Requires " : ", ") + tRequirement.sId + (tRequirement.sRange.empty() ? std::string() : " " + tRequirement.sRange);
         for (const std::string& sOther : tMod.aIncompatible)
-            sText += (sText.empty() ? std::string() : ". ") + "Can't load with " + sOther;
+            sText += (sText.empty() ? std::string("Can't load with ") : ", ") + sOther;
     }
     else if (sWhat == "order")
     {

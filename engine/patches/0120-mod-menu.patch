@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cpp
---- a/Source/D2Launch/Src/MainMenus.cpp	2026-12-08 08:47:38.430645003 -0800
-+++ b/Source/D2Launch/Src/MainMenus.cpp	2026-12-08 08:39:49.394395650 -0800
+--- a/Source/D2Launch/Src/MainMenus.cpp	2026-12-08 09:48:45.411279657 -0800
++++ b/Source/D2Launch/Src/MainMenus.cpp	2026-12-08 09:48:44.708322229 -0800
 @@ -3925,6 +3925,9 @@
      MAINMENUS_CreateVideoScreen();
  }
@@ -19,7 +19,7 @@ diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cp
      D2WinControlStrc* pText = MAINMENUS_CreateControl(0x115);
      const int nLen = SStrPrintf(szVersion, 0x40, "v %d.%d%c", 1, 0x0E, 0x64);
      if (gpLaunchRecord->bFlag223)
-@@ -7126,3 +7130,449 @@
+@@ -7126,3 +7130,466 @@
  }; // 0x00708D00
  
  extern "C" const unsigned char gabDefault[20] = { 1, 1, 1, 1, 1, 0, 0, 0, 1, 1 }; // 0x006D4D88
@@ -48,6 +48,9 @@ diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cp
 +extern "C" const char* IBLIS_ModMenuStatus();
 +extern "C" const void* IBLIS_ModMenuIcon(int nRow, const unsigned char* pPalette, int* pnSize);
 +extern "C" int IBLIS_ModMenuApply(const char** pszProblem);
++extern "C" int IBLIS_ModMenuRequirementCount(int nRow);
++extern "C" const char* IBLIS_ModMenuRequirement(int nRow, int nIndex, int* pnColor);
++extern "C" const char* IBLIS_ModMenuNote();
 +
 +int __fastcall TEXTBOX_ClearLines(D2WinTextBoxStrc* ptTextData); // 0x004FB6A0
 +int __fastcall TEXTBOX_SetLineColor(D2WinTextBoxStrc* pTextBox, int nLineNum, int nColor); // 0x004FBDE0
@@ -60,6 +63,7 @@ diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cp
 +enum
 +{
 +    MODMENU_COLOR_WHITE = 0, MODMENU_COLOR_RED = 1, MODMENU_COLOR_GREEN = 2, MODMENU_COLOR_GOLD = 4, MODMENU_COLOR_GREY = 5,
++    MODMENU_COLOR_ORANGE = 8,
 +    MODMENU_ICON_X = 388, MODMENU_ICON_TOP = 196,
 +};
 +
@@ -265,9 +269,17 @@ diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cp
 +    const char* szProblem = IBLIS_ModMenuText(nRow, "problem");
 +    if (szProblem[0])
 +        MODMENU_AddParagraphs(gpModMenuDescription, szProblem, MODMENU_COLOR_RED);
-+    const char* szRequires = IBLIS_ModMenuText(nRow, "requires");
-+    if (szRequires[0])
-+        MODMENU_AddParagraphs(gpModMenuDescription, szRequires, MODMENU_COLOR_GREY);
++    // each requirement with its state: in the profile (green), installed (gold), missing or the wrong version (red)
++    const int nRequirements = IBLIS_ModMenuRequirementCount(nRow);
++    for (int i = 0; i < nRequirements; ++i)
++    {
++        int nColor = MODMENU_COLOR_RED;
++        const char* szRequirement = IBLIS_ModMenuRequirement(nRow, i, &nColor);
++        MODMENU_AddParagraphs(gpModMenuDescription, szRequirement, nColor);
++    }
++    const char* szIncompatible = IBLIS_ModMenuText(nRow, "incompatible");
++    if (szIncompatible[0])
++        MODMENU_AddParagraphs(gpModMenuDescription, szIncompatible, MODMENU_COLOR_GREY);
 +    const char* szDescription = IBLIS_ModMenuText(nRow, "description");
 +    if (szDescription[0])
 +        MODMENU_AddParagraphs(gpModMenuDescription, szDescription, MODMENU_COLOR_WHITE);
@@ -281,6 +293,9 @@ diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cp
 +static void MODMENU_ShowStatus()
 +{
 +    TEXTBOX_ClearLines(static_cast<D2WinTextBoxStrc*>(gpModMenuStatus));
++    const char* szNote = IBLIS_ModMenuNote();
++    if (szNote[0])
++        MODMENU_AddParagraphs(gpModMenuStatus, szNote, MODMENU_COLOR_GOLD);
 +    const char* szProblem = IBLIS_ModMenuStatus();
 +    if (szProblem[0])
 +        MODMENU_AddParagraphs(gpModMenuStatus, szProblem, MODMENU_COLOR_RED);
@@ -313,11 +328,13 @@ diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cp
 +    {
 +        const int nState = IBLIS_ModMenuRowState(i);
 +        char szText[256];
++        // a mod that requires one that isn't installed (or is the wrong version) says so, in orange
++        const char* szNeeds = (nState & 6) == 4 ? " (needs a mod)" : "";
 +        if (nState & 1)
-+            wsprintfA(szText, "%d. %.200s", ++nOrder, IBLIS_ModMenuText(i, "name"));
++            wsprintfA(szText, "%d. %.200s%s", ++nOrder, IBLIS_ModMenuText(i, "name"), szNeeds);
 +        else
-+            wsprintfA(szText, "%.200s", IBLIS_ModMenuText(i, "name"));
-+        MODMENU_AddLine(gpModMenuList, szText, (nState & 2) ? MODMENU_COLOR_RED : (nState & 1) ? MODMENU_COLOR_WHITE : MODMENU_COLOR_GREY, 0);
++            wsprintfA(szText, "%.200s%s", IBLIS_ModMenuText(i, "name"), szNeeds);
++        MODMENU_AddLine(gpModMenuList, szText, (nState & 2) ? MODMENU_COLOR_RED : (nState & 4) ? MODMENU_COLOR_ORANGE : (nState & 1) ? MODMENU_COLOR_WHITE : MODMENU_COLOR_GREY, 0);
 +    }
 +    if (nRow >= nRows)
 +        nRow = nRows - 1;
