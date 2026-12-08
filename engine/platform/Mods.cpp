@@ -1453,7 +1453,7 @@ std::string& BehaviourReport()
     return s;
 }
 
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -4481,6 +4481,67 @@ extern "C" void IBLIS_ModPlaceEnter(int nLevelId, int nPreviousLevelId, unsigned
             return;
         }
     }
+}
+
+// Whether any mod registered a quest.event behaviour: the game asks before it gathers an event, so a game without one
+// does nothing more than 1.14d (docs/QUESTS.md Q2; engine/patches/0117).
+extern "C" int IBLIS_ModHasQuestEvents()
+{
+    static int nHas = -1;   // the natives register at start-up, before any game
+    if (nHas < 0)
+    {
+        if (!State().bActive)
+            return 0;
+        nHas = 0;
+        for (const auto& tEntry : Behaviours())
+            nHas |= tEntry.second.sKind == "quest.event";
+    }
+    return nHas;
+}
+
+// An event for the quest.event behaviours, from D2Game, which doesn't see the mod header: its fields, flat (0117). Each
+// behaviour runs in its mod's load order.
+extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, const char* szPlayerName, int nDifficulty, int nLevelId,
+    int nPreviousLevelId, int nExit, const char* szMonster, int bUnique, int nSuperUnique, unsigned int nUnitId, const char* szItem,
+    const char* szObject, int nX, int nY, int nOriginX, int nOriginY)
+{
+    if (!IBLIS_ModHasQuestEvents())
+        return;
+    IblisQuestEvent tEvent = {};
+    tEvent.nSize = sizeof(tEvent);
+    tEvent.nEvent = nEvent;
+    tEvent.nPlayerId = nPlayerId;
+    tEvent.szPlayerName = szPlayerName ? szPlayerName : "";
+    tEvent.nDifficulty = nDifficulty;
+    tEvent.nLevelId = nLevelId;
+    tEvent.nPreviousLevelId = nPreviousLevelId;
+    tEvent.nExit = nExit;
+    tEvent.szMonster = szMonster ? szMonster : "";
+    tEvent.bUnique = bUnique;
+    tEvent.nSuperUnique = nSuperUnique;
+    tEvent.nUnitId = nUnitId;
+    tEvent.szItem = szItem ? szItem : "";
+    tEvent.szObject = szObject ? szObject : "";
+    tEvent.nX = nX;
+    tEvent.nY = nY;
+    tEvent.nOriginX = nOriginX;
+    tEvent.nOriginY = nOriginY;
+    static const char* const aszNames[] = { "?", "enter", "kill", "pickup", "drop", "use", "object" };
+    const std::string sWas = Initialising();
+    for (const auto& pMod : State().aMods)   // load order
+    {
+        for (const auto& tEntry : Behaviours())
+        {
+            if (tEntry.second.sKind != "quest.event" || tEntry.second.sMod != pMod->sId)
+                continue;
+            if (State().bLog)
+                AppendFile(State().sBase + "ModLog.txt", "  quest.event " + std::string(aszNames[nEvent >= 1 && nEvent <= 6 ? nEvent : 0])
+                    + " -> " + tEntry.first + "\r\n");
+            Initialising() = tEntry.second.sMod;
+            reinterpret_cast<IblisQuestEventFn>(tEntry.second.pfn)(&tEvent);
+        }
+    }
+    Initialising() = sWas;
 }
 
 // A line for ModLog.txt (-modlog), from the game's side of a mod feature.

@@ -1,0 +1,183 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-07 23:07:46.846339387 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-07 22:30:16.167550499 -0800
+@@ -842,6 +842,30 @@
+ extern "C" void IBLIS_ModLogLine(const char* szLine);
+ // a native mod's place.enter behaviour for the place (engine/platform/Mods.cpp; docs/MODDING.md, "Native mods")
+ extern "C" void IBLIS_ModPlaceEnter(int nLevelId, int nPreviousLevelId, unsigned int nPlayerId, const char* szPlayerName);
++// Iblis Engine: the quest.event behaviours (docs/QUESTS.md Q2; engine/patches/0117, engine/platform/Mods.cpp)
++extern "C" int IBLIS_ModHasQuestEvents();
++extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, const char* szPlayerName, int nDifficulty, int nLevelId,
++    int nPreviousLevelId, int nExit, const char* szMonster, int bUnique, int nSuperUnique, unsigned int nUnitId, const char* szItem,
++    const char* szObject, int nX, int nY, int nOriginX, int nOriginY);
++// An event for them: pPlayer the player it is for (null for none), pAt the unit whose level and sub-tile it happened at.
++// Callers ask IBLIS_ModHasQuestEvents() first, so a game without such a mod gathers nothing.
++extern "C" void IBLIS_GameQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pAt, int nEvent, int nPreviousLevelId, int nExit,
++    const char* szMonster, int bUnique, int nSuperUnique, unsigned int nUnitId, const char* szItem, const char* szObject)
++{
++    if (!pGame || !pAt)
++        return;
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pAt);
++    int nOriginX = 0, nOriginY = 0;
++    if (pRoom && pRoom->pDrlgRoom && pRoom->pDrlgRoom->ptDrlgLevel)
++    {
++        nOriginX = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosX;
++        nOriginY = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosY;
++    }
++    const int bPlayer = pPlayer && pPlayer->dwUnitType == UNIT_PLAYER;
++    IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
++        pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
++        nUnitId, szItem, szObject, CLIENTS_GetUnitX(pAt), CLIENTS_GetUnitY(pAt), nOriginX, nOriginY);
++}
+ extern "C" __declspec(dllimport) int __cdecl wsprintfA(char*, const char*, ...);
+ static void CLIENTS_OpenModWaysIn(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nLevelId)
+ {
+@@ -1000,6 +1024,18 @@
+     }
+ }
+ 
++// Iblis Engine: which exit of a Diablo I place a player took to reach nTo (docs/QUESTS.md Q2), or -1 (0117)
++static int CLIENTS_ModExitTaken(D2ActiveRoomStrc* pFromRoom, int nFrom, int nTo)
++{
++    if (nFrom <= 136 || !pFromRoom || !pFromRoom->pDrlgRoom || !pFromRoom->pDrlgRoom->ptDrlgLevel || !pFromRoom->pDrlgRoom->ptDrlgLevel->pDrlg)
++        return -1;
++    const IblisD1Level* pD1 = IBLIS_ModD1Level(nFrom, pFromRoom->pDrlgRoom->ptDrlgLevel->pDrlg->dwGameLowSeed);
++    for (int e = 0; pD1 && e < pD1->nExits; ++e)
++        if (IBLIS_ModD1ExitTarget(nFrom, pD1->aExits[e][0]) == nTo)
++            return pD1->aExits[e][0];
++    return -1;
++}
++
+ // 0x005380D0
+ void __fastcall CLIENTS_SynchronizePlayer(D2GameStrc* pGame, D2ClientStrc* pClient)
+ {
+@@ -1038,6 +1074,9 @@
+             QUESTS_ChangeLevel(pGame, nSourceLevelId, nDestinationLevelId, pPlayer);
+             SUNITPROXY_UpdateNpcsOnActChange(pGame, pPlayer, nSourceLevelId, nDestinationLevelId);
+             IBLIS_ModPlaceEnter(nDestinationLevelId, nSourceLevelId, pPlayer->dwUnitId, pClient->szName);
++            if (IBLIS_ModHasQuestEvents())
++                IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, 1, nSourceLevelId, CLIENTS_ModExitTaken(pClientRoom, nSourceLevelId, nDestinationLevelId),
++                                     0, 0, -1, 0, 0, 0);
+         }
+         CLIENTS_ChangeRoom(pRoom, pClient);
+     }
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-07 23:07:46.827866467 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-07 22:30:16.174620367 -0800
+@@ -1867,6 +1867,7 @@
+ }
+ 
+ // 0x0055CF50
++extern "C" void IBLIS_ItemQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pItem, D2UnitStrc* pAt, int nEvent);   // Iblis Engine (0117)
+ void __fastcall D2GAME_PickupItemEx(D2GameStrc* ptGame, D2UnitStrc* hUnit, int nItemGUID, int* pItemStatus)
+ {
+     D2_ASSERT(ptGame, 1368);
+@@ -1921,6 +1922,7 @@
+         pItem->dwFlags &= ~UNITFLAG_ISRESURRECT;
+         INVENTORY_AddItemToTradeInventory(hInventory, pItem);
+         QUESTS_ItemPickedUp(ptGame, hUnit, pItem);
++        IBLIS_ItemQuestEvent(ptGame, hUnit, pItem, hUnit, 3);   // Iblis Engine: the quest.event behaviours (0117)
+     }
+ 
+     SUNIT_AttachSound(hUnit, 1, hUnit);
+@@ -3145,6 +3147,23 @@
+     return 0;
+ }
+ 
++// Iblis Engine: the quest.event behaviours (docs/QUESTS.md Q2; engine/patches/0117): an item event for the player
++extern "C" int IBLIS_ModHasQuestEvents();
++extern "C" void IBLIS_GameQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pAt, int nEvent, int nPreviousLevelId, int nExit,
++    const char* szMonster, int bUnique, int nSuperUnique, unsigned int nUnitId, const char* szItem, const char* szObject);
++extern "C" void IBLIS_ItemQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pItem, D2UnitStrc* pAt, int nEvent)
++{
++    if (!pItem || !pPlayer || pPlayer->dwUnitType != UNIT_PLAYER || !IBLIS_ModHasQuestEvents())
++        return;
++    D2ItemsTxt* pRecord = DATATBLS_GetItemsTxtRecord(pItem->dwClassId);
++    char szCode[5] = {};
++    for (int i = 0; pRecord && i < 4; ++i)
++        szCode[i] = (char)((pRecord->dwCode >> (8 * i)) & 0xFF);
++    for (int i = 3; i >= 0 && (szCode[i] == ' ' || !szCode[i]); --i)
++        szCode[i] = 0;
++    IBLIS_GameQuestEvent(pGame, pPlayer, pAt, nEvent, 0, -1, 0, 0, -1, pItem->dwUnitId, szCode, 0);
++}
++
+ // 0x0055E170
+ int __fastcall ITEMMODE_UseStoredItemAtCoordinates(D2GameStrc* ptGame, D2UnitStrc* hUnit, int itemId, int x, int y, int* status)
+ {
+@@ -3156,6 +3175,7 @@
+     if (!item) { *status = 1; return 0; }
+     if (item->dwUnitType != UNIT_ITEM || INVENTORY_GetCursorItem(UNITS_GetInventory(hUnit))) return 0;
+     if (item->dwAnimMode || !ITEMS_CheckIfUseable(item)) { *status = 1; return 0; }
++    IBLIS_ItemQuestEvent(ptGame, hUnit, item, hUnit, 5);   // Iblis Engine: the quest.event behaviours (0117)
+     if (IBLIS_ItemUseNative(ptGame, hUnit, item))   // Iblis Engine: a mod's item.use behaviour
+         return 1;
+     if (ITEMS_GetItemType(item) == ITEMTYPE_BOOK && STATLIST_UnitGetStatValue(item, STAT_QUANTITY, 0) <= 0) return 0;
+@@ -4101,6 +4121,7 @@
+     if (!room) return;
+     D2GAME_DropItem(ptGame, hUnit, item, room, dropPosition.x, dropPosition.y);
+     INVENTORY_SetCursorItem(hUnit->inventory, 0);
++    IBLIS_ItemQuestEvent((D2GameStrc*)ptGame, (D2UnitStrc*)hUnit, (D2UnitStrc*)item, (D2UnitStrc*)item, 4);   // Iblis Engine: the quest.event behaviours (0117)
+     if (D2GAME_CheckHasFilledSockets((D2UnitStrc*)item, ".\\ITEMS\\ItemMode.cpp", 0x85B)) ITEMS_SetItemFlag(item, 1, 1);
+     if (ITEMS_CheckItemFlag(item, 0x4000, 0x85E, ".\\ITEMS\\ItemMode.cpp")) ITEMS_SetItemFlag(item, 0x4000, 0);
+     ITEMMODE_MoveCubeContentsToInventory(ptGame, item, hUnit);
+@@ -4531,6 +4552,7 @@
+                 if (ITEMMODE_EquipItemAtResolvedBodyLocation(ptGame, pUnit, pItem, 0))
+                 {
+                     QUESTS_ItemPickedUp(ptGame, pUnit, pItem);
++                    IBLIS_ItemQuestEvent(ptGame, pUnit, pItem, pUnit, 3);   // Iblis Engine: the quest.event behaviours (0117)
+                     return 1;
+                 }
+             }
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-07 23:07:46.851360262 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-07 22:30:16.174017697 -0800
+@@ -2545,6 +2545,10 @@
+     return nHandled;
+ }
+ 
++// Iblis Engine: the quest.event behaviours (docs/QUESTS.md Q2; engine/patches/0117)
++extern "C" int IBLIS_ModHasQuestEvents();
++extern "C" void IBLIS_GameQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pAt, int nEvent, int nPreviousLevelId, int nExit,
++    const char* szMonster, int bUnique, int nSuperUnique, unsigned int nUnitId, const char* szItem, const char* szObject);
+ int __fastcall OBJECTS_OperateHandler(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned short nObjectType, int nObjectGUID, int* pResult)
+ {
+ 
+@@ -2569,6 +2573,8 @@
+         }
+     }
+ 
++    if (pObject && pObjectTxtRecord && pPlayer && pPlayer->dwUnitType == UNIT_PLAYER && IBLIS_ModHasQuestEvents())   // Iblis Engine (0117)
++        IBLIS_GameQuestEvent(pGame, pPlayer, pObject, 6, 0, -1, 0, 0, -1, pObject->dwUnitId, 0, (const char*)pObjectTxtRecord);
+     if (IBLIS_ObjectOperateNative(pGame, pPlayer, pObject, pObjectTxtRecord))
+     {
+         return 0;   // Iblis Engine: the row's object.operate behaviour handled it (0103)
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-07 23:07:46.754008148 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-07 22:30:16.168904441 -0800
+@@ -2176,6 +2176,11 @@
+ // 0x0057CCB0
+ extern "C" void IBLIS_ColossalDeath(D2GameStrc* pGame, D2UnitStrc* pUnit);   // Iblis Engine: AiThink4.cpp
+ 
++extern "C" int IBLIS_ModHasQuestEvents();
++extern "C" void IBLIS_GameQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pAt, int nEvent, int nPreviousLevelId, int nExit,
++    const char* szMonster, int bUnique, int nSuperUnique, unsigned int nUnitId, const char* szItem, const char* szObject);
++int __fastcall MONSTERUNIQUE_GetSuperUniqueBossHcIdx(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x005A03A0
++const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback);
+ void __fastcall SUNITDMG_KillMonster(D2GameStrc* pGame, D2UnitStrc* pDefender, D2UnitStrc* pAttacker, int bPetKill)
+ {
+     unsigned int nUnitType = UNIT_INVALID;
+@@ -2251,6 +2256,14 @@
+             QUESTS_ParseKill(pGame, pDefender, pAttacker);
+         }
+         IBLIS_ColossalDeath(pGame, pDefender);   // Iblis Engine: a mod's Colossal Ancient falling (D2R); nothing for 1.14d's monsters
++        if (IBLIS_ModHasQuestEvents())   // Iblis Engine: the quest.event behaviours (0117)
++        {
++            D2UnitStrc* pKiller = pAttacker && pAttacker->dwUnitType == UNIT_MONSTER ? AIGENERAL_GetMinionOwner(pAttacker) : pAttacker;
++            const int nSuperUnique = MONSTERUNIQUE_GetSuperUniqueBossHcIdx(pGame, pDefender);
++            IBLIS_GameQuestEvent(pGame, pKiller && pKiller->dwUnitType == UNIT_PLAYER ? pKiller : 0, pDefender, 2, 0, -1,
++                                 FOG_GetLinkNodeText(sgptDataTables->pMonStatsLinker, pDefender->dwClassId, 0),
++                                 nSuperUnique != -1 || MONSTERUNIQUE_CheckMonTypeFlag(pDefender, 8), nSuperUnique, pDefender->dwUnitId, 0, 0);
++        }
+ 
+         const int nClassId = pDefender->dwClassId;
+         if (MONSTERREGION_CheckMonStats2Flag(nClassId, MONSTATS2FLAGINDEX_OBJCOL))

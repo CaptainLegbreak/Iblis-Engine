@@ -55,6 +55,19 @@ Built 2026-12-07 (engine/patches/0072-character-state.patch).
 
 ### Q2: events
 
+Built 2026-12-07 (engine/patches/0117-quest-events.patch; docs/MODDING.md, the native behaviours' table). As built:
+- **One event per kind:** `IBLIS_QUEST_ENTER`, `KILL`, `PICKUP`, `DROP`, `USE`, `OBJECT` in `IblisQuestEvent`
+  (engine/include/IblisModApi.h). An exit taken is part of the enter event: the exit of the Diablo I place he left
+  (its `"exits"` number), or -1.
+- **Every quest.event behaviour hears every event,** in load order, whatever the place. The mod decides what an
+  event means for its quests, so the engine needs no list of quest places.
+- **Not sent:** an enter for the level a game starts him in; a use from the belt (Diablo's quest items are used from
+  the inventory or by dropping them); talk, which comes with Q6.
+- **Checked** with the test mod `test-native.quest` (docs/DIFFERENCES.md, "Quest events for a mod"). A pick-up from
+  the ground was not checked in game: its hooks sit beside 1.14d's own `QUESTS_ItemPickedUp` calls.
+
+The plan, as written before the code:
+
 A new behaviour kind, `quest.event`, runs on the server with the player, the level, and one of these:
 - he enters a level, or takes an exit (which one, and from where);
 - a monster dies (its monstats row, and whether it was unique, by name);

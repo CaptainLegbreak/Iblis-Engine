@@ -1,6 +1,6 @@
 /* The native test mod (docs/MODDING.md, "Native mods"): registers one behaviour, test-native.hello, which the place
  * it adds calls when a player comes in, and writes what it was told to ModLog.txt (-modlog). Built by the engine's
- * CMake as test_native.dll; built with IBLIS_TEST_WRONG_INTERFACE as test_native_wrong.dll, which answers interface 2,
+ * CMake as test_native.dll; test-native.quest logs every quest.event (docs/QUESTS.md Q2); built with IBLIS_TEST_WRONG_INTERFACE as test_native_wrong.dll, which answers interface 2,
  * to check the engine refuses it. */
 #include "IblisModApi.h"
 #include <stdio.h>
@@ -66,6 +66,20 @@ static int Drop(IblisMonsterDrop* pDrop)
     return 1;
 }
 
+/* quest.event: logs every event it is given, one line each (docs/QUESTS.md Q2: the check logs each kind once) */
+static void Quest(const IblisQuestEvent* pEvent)
+{
+    static const char* const aszKinds[] = { "?", "enter", "kill", "pickup", "drop", "use", "object" };
+    char szLine[320];
+    snprintf(szLine, sizeof(szLine), "quest.event %s: player %u (%s), difficulty %d, level %d at %d,%d (square %d,%d); from level %d by exit %d; "
+             "monster %s unique %d superunique %d; unit %u; item %s; object %s",
+             aszKinds[pEvent->nEvent >= 1 && pEvent->nEvent <= 6 ? pEvent->nEvent : 0], pEvent->nPlayerId, pEvent->szPlayerName,
+             pEvent->nDifficulty, pEvent->nLevelId, pEvent->nX, pEvent->nY, (pEvent->nX - pEvent->nOriginX) / 2,
+             (pEvent->nY - pEvent->nOriginY) / 2, pEvent->nPreviousLevelId, pEvent->nExit, pEvent->szMonster, pEvent->bUnique,
+             pEvent->nSuperUnique, pEvent->nUnitId, pEvent->szItem, pEvent->szObject);
+    gpEngine->Log(szLine);
+}
+
 IBLIS_MOD_EXPORT int IblisModInit(const IblisEngine* pEngine)
 {
     gpEngine = pEngine;
@@ -73,6 +87,7 @@ IBLIS_MOD_EXPORT int IblisModInit(const IblisEngine* pEngine)
     pEngine->Register("place.enter", "test-native.hello", (void*)&Hello);
     pEngine->Register("skill.cast", "teeth", (void*)&Teeth);
     pEngine->Register("monster.drop", "test-native.drop", (void*)&Drop);
+    pEngine->Register("quest.event", "test-native.quest", (void*)&Quest);
 #ifdef IBLIS_TEST_WRONG_INTERFACE
     return IBLIS_MOD_INTERFACE + 1;
 #else

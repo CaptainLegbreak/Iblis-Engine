@@ -43,7 +43,8 @@ typedef struct IblisPlaceEvent
 } IblisPlaceEvent;
 typedef void (*IblisPlaceEnterFn)(const IblisPlaceEvent* pEvent);
 
-/* The kinds: "place.enter", "level.generate", "level.populate", "monster.ai". */
+/* The kinds: "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move", "item.use",
+ * "item.requirement", "monster.drop", "object.operate", "quest.event". */
 
 /* "level.generate": the layout of a Diablo I place (manifest "places", "d1": { "generate": the behaviour's name,
  * "param": any text for it }), made when the place is first needed in a game, on the server and on each client
@@ -288,6 +289,40 @@ typedef struct IblisMonsterDrop
     int nCharges;
 } IblisMonsterDrop;
 typedef int (*IblisMonsterDropFn)(IblisMonsterDrop* pDrop);
+
+/* "quest.event": something a quest may care about happened in a game (docs/QUESTS.md Q2; engine/patches/0117). Called
+ * on the server for every quest.event behaviour the mods register, in load order, whatever the place: a mod's quest
+ * code keeps its own state (StateRead, StateWrite) and decides what each event means. nEvent says which: */
+#define IBLIS_QUEST_ENTER 1     /* the player came into nLevelId from nPreviousLevelId (not sent for the level a game starts
+                                   him in); nExit is the exit of a Diablo I place ("exits", its "exit" number) he took out
+                                   of nPreviousLevelId, or -1 (a waypoint, a portal, a way in, Diablo II's own exits) */
+#define IBLIS_QUEST_KILL 2      /* a monster died at nX, nY: szMonster, bUnique, nSuperUnique; nPlayerId is the player who
+                                   killed it (or whose minion did), 0 when no player did */
+#define IBLIS_QUEST_PICKUP 3    /* the player picked up an item from the ground (szItem, nUnitId) */
+#define IBLIS_QUEST_DROP 4      /* the player dropped an item from his cursor; it lies at nX, nY */
+#define IBLIS_QUEST_USE 5       /* the player uses an item (a right click in his inventory), before anything else
+                                   handles it, and whether or not the use then does anything */
+#define IBLIS_QUEST_OBJECT 6    /* the player operates an object (szObject, nUnitId) at nX, nY, before its own code runs */
+typedef struct IblisQuestEvent
+{
+    int nSize;
+    int nEvent;                 /* IBLIS_QUEST_... */
+    unsigned int nPlayerId;     /* the player's unit id (StateRead, StateWrite), 0 for a kill by no player */
+    const char* szPlayerName;   /* "" when nPlayerId is 0 */
+    int nDifficulty;            /* 0 normal, 1 nightmare, 2 hell */
+    int nLevelId;               /* where it happened */
+    int nPreviousLevelId;       /* ENTER */
+    int nExit;                  /* ENTER, else -1 */
+    const char* szMonster;      /* KILL: its monstats Id; "" otherwise */
+    int bUnique;                /* KILL: a unique or superunique monster */
+    int nSuperUnique;           /* KILL: its superuniques.txt row, -1 for none */
+    unsigned int nUnitId;       /* KILL the monster, PICKUP DROP USE the item, OBJECT the object; 0 otherwise */
+    const char* szItem;         /* PICKUP DROP USE: the item's base code ("bkd2"); "" otherwise */
+    const char* szObject;       /* OBJECT: its objects.txt Name; "" otherwise */
+    int nX, nY;                 /* the sub-tile it happened at (the unit's, or the player's) */
+    int nOriginX, nOriginY;     /* the level's top corner in sub-tiles: a Diablo I square is ((nX - nOriginX) / 2, ...) */
+} IblisQuestEvent;
+typedef void (*IblisQuestEventFn)(const IblisQuestEvent* pEvent);
 
 typedef struct IblisEngine
 {
