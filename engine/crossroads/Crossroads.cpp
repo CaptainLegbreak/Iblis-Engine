@@ -396,4 +396,64 @@ std::string NewCharacterPreview(std::uint32_t nClass, std::uint16_t nFlags)
     return s;
 }
 
+std::uint32_t SaveChecksum(const std::string& sSave)
+{
+    std::uint32_t n = 0;
+    for (size_t i = 0; i < sSave.size(); ++i)
+    {
+        const std::uint32_t nByte = i >= 12 && i < 16 ? 0 : static_cast<unsigned char>(sSave[i]);
+        n = (n << 1) + nByte + (n >> 31);
+    }
+    return n;
+}
+
+static void PutU32(std::string& s, size_t nAt, std::uint32_t n)
+{
+    for (int i = 0; i < 4; ++i)
+        s[nAt + i] = static_cast<char>((n >> (8 * i)) & 0xFF);
+}
+
+static std::uint32_t GetU32(const std::string& s, size_t nAt)
+{
+    std::uint32_t n = 0;
+    for (int i = 3; i >= 0; --i)
+        n = (n << 8) | static_cast<unsigned char>(s[nAt + i]);
+    return n;
+}
+
+std::string NewbieSave(const std::string& sName, std::uint32_t nClass, std::uint16_t nFlags)
+{
+    std::string s(0x14F, '\0');                 // D2SaveHeaderStrc
+    PutU32(s, 0x00, 0xAA55AA55);
+    PutU32(s, 0x04, 96);
+    PutU32(s, 0x08, 0x14F);
+    s.replace(0x14, std::min<size_t>(sName.size(), 15), sName.substr(0, 15));
+    PutU32(s, 0x24, 0x01 | (nFlags & (0x04 | 0x20 | 0x40)));
+    s[0x28] = static_cast<char>(nClass);
+    s[0x2B] = 1;
+    PutU32(s, 0x0C, SaveChecksum(s));
+    return s;
+}
+
+bool ReadSaveHeader(const std::string& sSave, std::uint16_t& nFlags, unsigned& nLevel, std::string& sName)
+{
+    if (sSave.size() < 0x14F || GetU32(sSave, 0) != 0xAA55AA55)
+        return false;
+    nFlags = static_cast<std::uint16_t>(GetU32(sSave, 0x24) & 0xFFFF);
+    nLevel = static_cast<unsigned char>(sSave[0x2B]);
+    sName = sSave.substr(0x14, 16);
+    sName = sName.substr(0, sName.find('\0'));
+    return true;
+}
+
+bool CheckGameName(const std::string& sName)
+{
+    if (sName.empty() || sName.size() > 15 || sName[0] == ' ')
+        return false;
+    for (unsigned char c : sName)
+        if (c < 0x20 || c >= 0x7F || c == '\t')
+            return false;
+    return true;
+}
+
 } // namespace crossroads

@@ -29,13 +29,17 @@ int main(int argc, char** argv)
             tOptions.sRealm = argv[++i];
         else if (sArg == "--realm-port" && bValue)
             tOptions.nRealmPort = std::atoi(argv[++i]);
+        else if (sArg == "--link-port" && bValue)
+            tOptions.nLinkPort = std::atoi(argv[++i]);
+        else if (sArg == "--link-key" && bValue)
+            tOptions.sLinkKey = argv[++i];
         else if (sArg == "--log")
             tOptions.bLog = true;
         else if (sArg == "--local")
             tOptions.bLocalOnly = true;
         else
         {
-            std::fprintf(stderr, "usage: crossroads [--port 6112] [--realm-port PORT] [--realm NAME] [--data FOLDER] [--name NAME] [--motd TEXT] [--log] [--local]\n");
+            std::fprintf(stderr, "usage: crossroads [--port 6112] [--realm-port PORT] [--realm NAME] [--link-port PORT] [--link-key KEY] [--data FOLDER] [--name NAME] [--motd TEXT] [--log] [--local]\n");
             return 2;
         }
     }
