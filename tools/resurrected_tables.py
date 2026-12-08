@@ -109,6 +109,9 @@ RENAME_IN_PLACE = {'itemstatcost'}
 # item type or a set the game lacks is left out whole (an item without its point is worse than none), and listed.
 # The skills a new item may name: 1.14d's and the Warlock's (ported); D2R's other new skills (Mark of the Bear, of the
 # Wolf: Metamorphosis) are rows without code yet.
+# D2R's other new skills that work in the engine: the Marks (Metamorphosis) are 1.14d's defensive buff (server do
+# function 18) with D2R's states, kept to their form by ItemUseRestrict (engine/patches/0133)
+WORKING_SKILLS = {'mark of the bear', 'mark of the wolf'}
 DUPLICATE_NAMES = {'magicprefix', 'magicsuffix', 'automagic'}   # D2R names an affix's levels alike (Virulent x5)
 CUBE_WORDS = {'any', 'usetype', 'useitem', 'cow portal', 'pandemonium portal', 'pandemonium finale portal', 'red portal'}
 
@@ -143,6 +146,7 @@ def item_known(a, plans):
     sh = plans['skills'][1] if 'skills' in plans else []
     cls = [c.lower() for c in sh].index('charclass') if 'charclass' in [c.lower() for c in sh] else -1
     k['skills'] |= {key('skills', r) for r in added('skills') if 0 <= cls < len(r) and r[cls] == 'war'}
+    k['skills'] |= {s for s in WORKING_SKILLS if s in {key('skills', r) for r in added('skills')}}
     k['types'] |= {key('itemtypes', r) for r in added('itemtypes')}
     k['items'] |= {key(t, r) for t in ('armor', 'misc') for r in added(t)}
     k['sets'] |= {key('sets', r) for r in added('sets')}
@@ -546,6 +550,9 @@ def main():
             for n in range(9, 21):
                 if f'param{n}' in dlow:
                     cols.append((f'Param{n}', dlow.index(f'param{n}')))
+        # and skills' ItemUseRestrict: an item's cast keeps the skill's shape restriction (engine/patches/0133)
+        if table == 'skills' and 'itemuserestrict' in dlow:
+            cols.append(('ItemUseRestrict', dlow.index('itemuserestrict')))
         # and missiles' Radius, a formula (engine/patches/0044)
         if table == 'skills':
             for n in range(5, 11):

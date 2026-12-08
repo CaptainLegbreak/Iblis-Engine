@@ -2789,6 +2789,8 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
     if (sTable != "skills")
         return false;
     const std::string sName = Lower(sColumn);
+    if (sName == "itemuserestrict")
+        return true;   // D2R's ItemUseRestrict: an item's cast of the skill keeps its shape restriction (IBLIS_SkillItemUseRestrict)
     for (int nCalc = 5; nCalc <= 10; ++nCalc)
         if (sName == "calc" + std::to_string(nCalc))
             return true;   // D2R's calc5-calc10, formulas (IBLIS_ModSkillExtraCalc)
@@ -3229,6 +3231,20 @@ static std::vector<std::array<int, 12>>& SkillExtraParams()
 {
     static std::vector<std::array<int, 12>> aParams;
     return aParams;
+}
+
+// skills.txt's ItemUseRestrict by skill row (D2R's column): 1 where an item's cast of the skill (a skill on hit, on
+// being struck) keeps the skill's restrict / State1-3 (Mark of the Bear only in Werebear form; engine/patches/0133)
+static std::vector<unsigned char>& SkillItemUseRestrict()
+{
+    static std::vector<unsigned char> aFlags;
+    return aFlags;
+}
+
+extern "C" int IBLIS_SkillItemUseRestrict(int nSkillId)
+{
+    const auto& aFlags = SkillItemUseRestrict();
+    return nSkillId >= 0 && static_cast<size_t>(nSkillId) < aFlags.size() ? aFlags[static_cast<size_t>(nSkillId)] : 0;
 }
 
 extern "C" int IBLIS_SkillExtraParam(int nSkillId, int nParam)
@@ -5096,8 +5112,17 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
             aParams.assign(aRows.size(), std::array<int, 12>{});
             auto& aCalcs = SkillExtraCalcs();
             aCalcs.assign(aRows.size(), std::array<std::string, 6>{});
+            auto& aRestrict = SkillItemUseRestrict();
+            aRestrict.assign(aRows.size(), 0);
             for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
             {
+                if (Lower(aHeader[nColumn]) == "itemuserestrict")
+                {
+                    for (size_t nRow = 0; nRow < aRows.size(); ++nRow)
+                        if (nColumn < aRows[nRow].size())
+                            aRestrict[nRow] = std::atoi(aRows[nRow][nColumn].c_str()) != 0;
+                    continue;
+                }
                 if (Lower(aHeader[nColumn]).compare(0, 4, "calc") == 0)
                 {
                     const int nCalc = std::atoi(aHeader[nColumn].c_str() + 4);

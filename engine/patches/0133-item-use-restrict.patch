@@ -1,0 +1,44 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillItem_005FD850.cpp b/Source/D2Game/SKILLS/SkillItem_005FD850.cpp
+--- a/Source/D2Game/SKILLS/SkillItem_005FD850.cpp	2026-12-07 22:38:21.909890668 -0800
++++ b/Source/D2Game/SKILLS/SkillItem_005FD850.cpp	2026-12-08 15:23:52.085831825 -0800
+@@ -268,12 +268,40 @@
+ 
+ int __fastcall SKILLITEM_FindTargetPosition(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005FD850
+ 
++// Iblis Engine: D2R's skills.txt ItemUseRestrict (kept beside the table by the mod loader): an item's cast of such a skill
++// keeps the skill's shape restriction, as a cast from the skill bar does (D2Common's check, restrict 0, 1 or 2 with
++// State1-State3): Metamorphosis's Mark of the Bear only in Werebear form, Mark of the Wolf only in Werewolf form
++// (engine/patches/0133-item-use-restrict.patch). 1.14d's tables have no such column: nothing changes.
++extern "C" int IBLIS_SkillItemUseRestrict(int nSkillId);
++int __fastcall STATES_CheckStateMaskRestrictOnUnit(D2UnitStrc* pUnit); // 0x0063A510
++
++static int SKILLITEM_IblisRestrictionHolds(D2UnitStrc* pUnit, D2SkillsTxt* pSkillsTxtRecord)
++{
++    switch (pSkillsTxtRecord->nRestrict)
++    {
++    case 0:
++        return !STATES_CheckStateMaskRestrictOnUnit(pUnit);
++    case 2:
++        if (!STATES_CheckStateMaskRestrictOnUnit(pUnit))
++            return 0;
++        for (int i = 0; i < 3 && pSkillsTxtRecord->nState[i] >= 0; ++i)
++        {
++            if (STATES_CheckState(pUnit, pSkillsTxtRecord->nState[i]))
++                return 1;
++        }
++        return 0;
++    default:
++        return 1;
++    }
++}
++
+ // 0x005FDA80
+ int __fastcall SKILLITEM_HandleItemEffectSkill(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, D2UnitStrc* pTargetUnit, int nX, int nY, int* pUnitType, int* pUnitGUID, int* pX, int* pY, int nItemEffectParam)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = DATATBLS_GetSkillsTxtRecord(nSkillId);
+     if (!nSkillId) return 0;
+     if (!pSkillsTxtRecord->wItemEffect) return 0;
++    if (IBLIS_SkillItemUseRestrict(nSkillId) && !SKILLITEM_IblisRestrictionHolds(pUnit, pSkillsTxtRecord)) return 0;
+     D2UnitStrc* pOldTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+     int nOldX = D2COMMON_10175_PathGetFirstPointX(pUnit->pDynamicPath);
+     int nOldY = D2COMMON_10176_PathGetFirstPointY(pUnit->pDynamicPath);
