@@ -296,6 +296,21 @@ extern "C" void IBLIS_PadMoveCursor(int nDeltaX, int nDeltaY)
 }
 
 // bRight: the right button; bDown: press (1) or release (0).
+// The OS cursor put on a point of the game's screen (nX, nY of nWidth x nHeight), wherever and however large the
+// window shows it: the d-pad's steps between cells (0127-controller-cells.patch).
+extern "C" void IBLIS_PadCursorTo(int nX, int nY, int nWidth, int nHeight)
+{
+    HWND hWindow = GetActiveWindow();
+    RECT tClient;
+    if (!hWindow || nWidth <= 0 || nHeight <= 0 || !GetClientRect(hWindow, &tClient))
+        return;
+    POINT tPoint;
+    tPoint.x = static_cast<LONG>(static_cast<long long>(nX) * (tClient.right - tClient.left) / nWidth);
+    tPoint.y = static_cast<LONG>(static_cast<long long>(nY) * (tClient.bottom - tClient.top) / nHeight);
+    ClientToScreen(hWindow, &tPoint);
+    SetCursorPos(tPoint.x, tPoint.y);
+}
+
 extern "C" void IBLIS_PadMouseButton(int bRight, int bDown)
 {
     INPUT tInput = {};

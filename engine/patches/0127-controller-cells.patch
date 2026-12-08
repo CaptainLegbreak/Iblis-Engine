@@ -1,0 +1,130 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-08 12:29:24.218303148 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-08 12:29:01.040404137 -0800
+@@ -11039,3 +11039,53 @@
+     (const void*)"Unknown",
+     (const void*)"14"
+ }; // 0x00721DF8
++
++// Iblis Engine: the cells a pad's d-pad steps between while the panels are open (docs/CONTROLLER.md, "Cells";
++// engine/patches/0127-controller-cells.patch): every cell of each open grid (the inventory, the stash, the cube, a
++// shop, a trade's two pages) and, with the inventory, each equipment slot. Rectangles in the game's coordinates, as
++// the grids themselves are, at most nMax of them; returns how many.
++extern "C" int __cdecl INV_IblisPadCells(D2InvRectStrc* pCells, int nMax)
++{
++    if (!gbUiRecordsLoaded)
++        return 0;
++    int nCount = 0;
++    D2InventoryGridInfoStrc* apGrids[4];
++    int nGrids = 0;
++    if (GAME_GetUIVarState(0x01))
++        apGrids[nGrids++] = &gtPlayerInvGrid;
++    if (GAME_GetUIVarState(0x19))
++        apGrids[nGrids++] = GAME_IsExpansion() ? &gtBigBankGrid : &gtBankGrid;
++    else if (GAME_GetUIVarState(0x1A))
++        apGrids[nGrids++] = &gtCubeGrid;
++    else if (GAME_GetUIVarState(0x0C) && gbNpcUiRecordsLoaded)
++        apGrids[nGrids++] = &gtNpcInvGrid;
++    else if (GAME_GetUIVarState(0x17))
++    {
++        apGrids[nGrids++] = &gtTradePage1Grid;
++        apGrids[nGrids++] = &gtTradePage2Grid;
++    }
++    for (int g = 0; g < nGrids; ++g)
++    {
++        const D2InventoryGridInfoStrc* pGrid = apGrids[g];
++        for (int y = 0; y < pGrid->nGridY; ++y)
++        {
++            for (int x = 0; x < pGrid->nGridX && nCount < nMax; ++x)
++            {
++                D2InvRectStrc* pCell = &pCells[nCount++];
++                pCell->nLeft = pGrid->nGridLeft + x * pGrid->nGridBoxWidth;
++                pCell->nTop = pGrid->nGridTop + y * pGrid->nGridBoxHeight;
++                pCell->nRight = pCell->nLeft + pGrid->nGridBoxWidth;
++                pCell->nBottom = pCell->nTop + pGrid->nGridBoxHeight;
++            }
++        }
++    }
++    if (GAME_GetUIVarState(0x01))
++    {
++        for (int i = 1; i <= 10 && nCount < nMax; ++i)
++        {
++            if (gaCompGrids[i].rect.nRight > gaCompGrids[i].rect.nLeft)
++                pCells[nCount++] = gaCompGrids[i].rect;
++        }
++    }
++    return nCount;
++}
+diff -ruN a/Source/D2Client/UNIT/Player.cpp b/Source/D2Client/UNIT/Player.cpp
+--- a/Source/D2Client/UNIT/Player.cpp	2026-12-08 12:29:24.252977413 -0800
++++ b/Source/D2Client/UNIT/Player.cpp	2026-12-08 12:29:18.423868637 -0800
+@@ -2959,6 +2959,54 @@
+     }
+ }
+ 
++// The cells of the open panels (INV_IblisPadCells, engine/patches/0127): the d-pad steps the cursor to the next cell
++// that way, as D2R's controller moves between inventory cells; a cell is the nearest whose centre lies that way within
++// a 45° cone, the distance across the way counted three times. Off every cell, a press goes to the nearest cell.
++extern "C" int __cdecl INV_IblisPadCells(D2InvRectStrc* pCells, int nMax);
++extern "C" void IBLIS_PadCursorTo(int nX, int nY, int nWidth, int nHeight);
++
++static void PLAYER_IblisPadCellStep(int nDirX, int nDirY)
++{
++    static D2InvRectStrc s_aCells[400];
++    const int nCells = INV_IblisPadCells(s_aCells, 400);
++    if (nCells <= 0)
++        return;
++    const int nMouseX = sub_00468730_GetMouseX();
++    const int nMouseY = sub_00468740_GetMouseY();
++    int bInside = 0;
++    for (int i = 0; i < nCells && !bInside; ++i)
++        bInside = nMouseX >= s_aCells[i].nLeft && nMouseX < s_aCells[i].nRight && nMouseY >= s_aCells[i].nTop && nMouseY < s_aCells[i].nBottom;
++    int nBest = -1;
++    int nBestScore = 0;
++    for (int i = 0; i < nCells; ++i)
++    {
++        const int nCenterX = (s_aCells[i].nLeft + s_aCells[i].nRight) / 2;
++        const int nCenterY = (s_aCells[i].nTop + s_aCells[i].nBottom) / 2;
++        const int nDX = nCenterX - nMouseX;
++        const int nDY = nCenterY - nMouseY;
++        int nScore;
++        if (bInside)
++        {
++            const int nAlong = nDX * nDirX + nDY * nDirY;   // the way pressed
++            const int nAcross = nDirX ? (nDY < 0 ? -nDY : nDY) : (nDX < 0 ? -nDX : nDX);
++            const int nHalf = (nDirX ? s_aCells[i].nRight - s_aCells[i].nLeft : s_aCells[i].nBottom - s_aCells[i].nTop) / 2;
++            if (nAlong < nHalf || nAcross > nAlong)
++                continue;
++            nScore = nAlong + 3 * nAcross;
++        }
++        else
++            nScore = nDX * nDX + nDY * nDY;
++        if (nBest < 0 || nScore < nBestScore)
++        {
++            nBest = i;
++            nBestScore = nScore;
++        }
++    }
++    if (nBest >= 0)
++        IBLIS_PadCursorTo((s_aCells[nBest].nLeft + s_aCells[nBest].nRight) / 2, (s_aCells[nBest].nTop + s_aCells[nBest].nBottom) / 2,
++                          gnScreenWidth, gnScreenHeight);
++}
++
+ extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount();
+ void __cdecl PLAYER_IblisControllerUpdate()
+ {
+@@ -2998,6 +3046,14 @@
+             UI_SetUIVar(1, 2, 0);   // the inventory
+         if ((tPad.nPressed & IBLIS_PAD_B) && bPanel)
+             UI_CloseUIVars(0, 0);
++        if (tPad.nPressed & IBLIS_PAD_UP)
++            PLAYER_IblisPadCellStep(0, -1);
++        if (tPad.nPressed & IBLIS_PAD_DOWN)
++            PLAYER_IblisPadCellStep(0, 1);
++        if (tPad.nPressed & IBLIS_PAD_LEFT)
++            PLAYER_IblisPadCellStep(-1, 0);
++        if (tPad.nPressed & IBLIS_PAD_RIGHT)
++            PLAYER_IblisPadCellStep(1, 0);
+         PLAYER_IblisPadCursor(tPad);
+         return;
+     }

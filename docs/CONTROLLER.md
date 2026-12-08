@@ -17,7 +17,7 @@ DualShock/DualSense, Switch Pro, Steam Input). The game side is engine/patches/0
 | B | The right skill at the target, held the same way | Closes the panels |
 | X | Skill hotkey F1 cast at the target; with RT held, F5 | Right mouse button |
 | Y, LB, RB | Skill hotkeys F2-F4 cast at the target; with RT held, F6-F8 | - |
-| D-pad up, right, down, left | Belt columns 1, 2, 3, 4 | - |
+| D-pad up, right, down, left | Belt columns 1, 2, 3, 4 | The next inventory cell or equipment slot that way |
 | Back | Inventory | Inventory |
 | Start | Game menu | Game menu |
 | LT | Item names on the ground (held Alt) | Item names |
@@ -52,7 +52,10 @@ skill the button already has casts it too. Each cast rumbles the pad lightly (D2
 0.2 high, 100 ms).
 
 Inventory, stash, shops and the other panels are worked with the cursor: the stick moves it and A and X are the left and right
-mouse buttons (D2R snaps a cursor to the grid cells; that is a later step). Cursor mode (right stick click) does the same
+mouse buttons. The d-pad steps it from cell to cell, as D2R's controller moves between inventory cells
+(engine/patches/0127-controller-cells.patch): each press puts the cursor on the centre of the next cell that way,
+across every open grid (the inventory, the stash, the cube, a shop, both pages of a trade) and the equipment slots;
+off every cell, a press goes to the nearest one. Cursor mode (right stick click) does the same
 outside the panels, for the automap, the skill tree and anything else that wants a mouse.
 
 ## The menus
@@ -85,8 +88,8 @@ Read from D2R's own data (`data/global/excel/controllersettings.json`, `controll
   (attack, self-cast, interact, consume) and a target group (enemies, corpses, allies, own summons, loot, ...), so a
   corpse skill aims at corpses. Here the slots are the eight skill hotkeys the game already has, and the groups come
   from skills.txt's target columns (above) rather than a table of D2R's skills.
-- Rumble on being hit, docking the target, predictive targeting, a free-target reticle, focus-based menu navigation
-  and the on-screen keyboard are D2R features left for later steps.
+- Docking the target, predictive targeting, a free-target reticle, focus-based menu navigation, the on-screen
+  keyboard and rumble beyond the skill-use one are D2R features not done here.
 
 ## Testing without a pad
 
