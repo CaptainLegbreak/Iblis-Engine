@@ -678,6 +678,9 @@ def main():
     names['DiabloCloneItemSold'] = 'An item has been sacrificed to the Lord of Terror.'
     # the stash's Personal and Shared tabs and its shared pages (D2R's ui.json, engine/patches/0113)
     names.update({'personal': 'Personal', 'shared': 'Shared', 'SharedStashPage': 'Page %u / %u'})
+    names.update({'SharedStashCantInsertItem': 'This item cannot be placed in the shared stash.',
+                  'SharedStashCantUseItem': 'This item cannot be used in the shared stash.',
+                  'SharedStashCantSocketItem': 'This item cannot be socketed in the shared stash.'})
     with open(os.path.join(a.out, 'strings', '00-names.json'), 'w', encoding='utf-8') as f:
         json.dump(names, f, indent=1)
     copied = 0

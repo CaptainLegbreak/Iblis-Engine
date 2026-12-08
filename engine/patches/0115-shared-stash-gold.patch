@@ -1,0 +1,415 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-07 21:29:06.277117473 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-07 21:09:07.667161582 -0800
+@@ -4697,6 +4697,12 @@
+ extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
+ static int gnIblisStashTab;           // 0 personal, 1.. the shared page shown
+ static int gnIblisSharedPage = 1;     // the shared page the Shared tab opens
++static unsigned int gnIblisSharedGold;   // the shared stash's gold, as the server tells it (UI/text.cpp, 0115)
++
++extern "C" void IBLIS_InvSetSharedGold(unsigned int nGold)
++{
++    gnIblisSharedGold = nGold;
++}
+ static D2CelFileStrc* gpIblisStashTabsCel;
+ static D2CelFileStrc* gpIblisSharedStashCel;
+ static D2CelFileStrc* gpIblisStashNavCel;
+@@ -4709,6 +4715,22 @@
+     return nPages > 16 ? 16 : nPages;
+ }
+ 
++// The stash gold shown and withdrawn from: the shared stash's on a shared page (0115), else STAT_GOLDBANK.
++extern "C" int IBLIS_InvStashGold()
++{
++    if (gnIblisStashTab)
++        return (int)gnIblisSharedGold;
++    return STATLIST_UnitGetStatValue(CUNIT_GetPlayerUnit(), STAT_GOLDBANK, 0);
++}
++
++// D2R's shared gold limit, 2,500,000 a page (D2Common 0x14034B2F0), on a shared page.
++static int INV_IblisStashGoldLimit()
++{
++    if (gnIblisStashTab)
++        return INV_IblisSharedPages() * 2500000;
++    return UNITS_GetStashGoldLimit(CUNIT_GetPlayerUnit());
++}
++
+ static void INV_IblisSelectStashTab(int nTab)
+ {
+     gnIblisStashTab = nTab;
+@@ -4873,7 +4895,7 @@
+     switch (nType)
+     {
+     case 0:
+-        nGold = STATLIST_UnitGetStatValue(CUNIT_GetPlayerUnit(), STAT_GOLDBANK, 0);
++        nGold = IBLIS_InvStashGold();   // Iblis Engine: the shared stash's on a shared page (0115)
+         nTextX = gnPanelOffsetX + 0xA5;
+         if (GAME_IsExpansion())
+         {
+@@ -5720,8 +5742,6 @@
+ // 0x00489920
+ static int INV_IsOverCloseButton(int nX, int nY)
+ {
+-    if (gnIblisStashTab)
+-        return 0;   // Iblis Engine: no gold on a shared page yet (0113)
+     if (INV_IblisBigStash())   // Iblis Engine: D2R's stash (INV_DrawGold)
+     {
+         const int nBottom = INV_IblisStashTop() + 357 + 18;
+@@ -8688,14 +8708,10 @@
+             INV_IblisDrawStashTabs(&tContext);   // Iblis Engine: D2R's Personal and Shared tabs (0113)
+         }
+ 
+-        const int nGoldLimit = UNITS_GetStashGoldLimit(CUNIT_GetPlayerUnit());
++        const int nGoldLimit = INV_IblisStashGoldLimit();   // Iblis Engine: the shared stash's on a shared page (0115)
+         Unicode wszGold[100];
+         UNICODE_Sprintf(100, wszGold, D2LANG_GetStringFromTblIndex(0xFD3), nGoldLimit);
+-        if (gnIblisStashTab)
+-        {
+-            // Iblis Engine: a shared page has no gold yet (0113)
+-        }
+-        else if (INV_IblisBigStash())   // Iblis Engine: D2R's stash (INV_DrawGold)
++        if (INV_IblisBigStash())   // Iblis Engine: D2R's stash (INV_DrawGold)
+         {
+             D2Win_10117_DrawText(wszGold, gnPanelOffsetX + 78, INV_IblisStashTop() + 35 + 16, 0, 0);
+         }
+@@ -8717,8 +8733,7 @@
+         tContext.nFrame = gbStashButtonDown + 10;
+         TEXTURE_CelDraw(&tContext, INV_GetPanelX(), INV_GetPanelY(), -1, 5, 0);
+ 
+-        if (!gnIblisStashTab)   // Iblis Engine: a shared page has no gold yet (0113)
+-            INV_DrawGold(0);
++        INV_DrawGold(0);
+         const int nCursorX = sub_00468730();
+         const int nCursorY = sub_00468740();
+         if (nCursorX >= INV_GetPanelX() && nCursorX <= INV_GetPanelX() + 0x28
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-07 21:29:06.257295056 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-07 21:09:07.670207320 -0800
+@@ -2228,6 +2228,7 @@
+ // IBLIS_SendTerrorActs: event type 96, which 1.14d's server never sends), for the automap (UI/automap.cpp).
+ int gnIblisTerrorActs;
+ extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
++extern "C" void IBLIS_InvSetSharedGold(unsigned int nGold);   // Iblis Engine: UI/inv.cpp (0115)
+ 
+ void __fastcall TEXT_HandleEventMessage(D2GSPacketSrv5A* pPacket)
+ {
+@@ -2241,6 +2242,28 @@
+         gnIblisTerrorActs = (int)pPacket->dwParam;
+         return;
+     }
++    if (pPacket->nType == 98)
++    {
++        IBLIS_InvSetSharedGold(pPacket->dwParam);   // Iblis Engine: the shared stash's gold (UI/inv.cpp, 0115)
++        return;
++    }
++    if (pPacket->nType == 97)
++    {
++        // Iblis Engine: what a shared stash page refused (D2Game PLAYER/PlrSave.cpp, 0115), in D2R's words
++        static const char* const aKeys[3] = { "SharedStashCantInsertItem", "SharedStashCantUseItem", "SharedStashCantSocketItem" };
++        static const wchar_t* const aText[3] = { L"This item cannot be placed in the shared stash.",
++            L"This item cannot be used in the shared stash.", L"This item cannot be socketed in the shared stash." };
++        const int nWhat = pPacket->dwParam < 3 ? (int)pPacket->dwParam : 0;
++        const wchar_t* pText = 0;
++        if (!IBLIS_ModStringByKey(aKeys[nWhat], &pText) || !pText)
++            pText = aText[nWhat];
++        int n = 0;
++        for (; pText[n] && n < 0x131; ++n)
++            wszBuffer[n].wChar = pText[n];
++        wszBuffer[n].wChar = 0;
++        TEXT_PrintChatLine(wszBuffer, 0);
++        return;
++    }
+     switch (pPacket->nType)
+     {
+     case 10:
+diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
+--- a/Source/D2Client/UI/ui.cpp	2026-12-07 21:29:06.160172390 -0800
++++ b/Source/D2Client/UI/ui.cpp	2026-12-07 21:29:04.846274678 -0800
+@@ -539,7 +539,9 @@
+ 
+ int __cdecl UI_GoldSpinnerDefaultCallback();                                                                                 // 0x00453FD0
+ 
+-int __cdecl UI_GoldSpinnerChanged();                                                                                 // 0x00453FE0
++int __cdecl UI_GoldSpinnerChanged();                                                                                 extern "C" int IBLIS_InvStashGold();   // Iblis Engine: UI/inv.cpp (0115)
++
++// 0x00453FE0
+ 
+ int __cdecl UI_ConfirmGoldDialog();                                                                                 // 0x00454080
+ 
+@@ -1457,7 +1459,7 @@
+     unsigned int nMax;
+     if (gnGoldPanelMode == 4)
+     {
+-        nMax = STATLIST_UnitGetStatValue(CUNIT_GetPlayerUnit(), STAT_GOLDBANK, 0);
++        nMax = IBLIS_InvStashGold();   // Iblis Engine: the shared stash's on a shared page (UI/inv.cpp, 0115)
+     }
+     else
+     {
+@@ -1591,7 +1593,7 @@
+     case 4:
+         nStringId = 0xFD2;
+         CUNIT_DisableGoldButton(4);
+-        nGold = STATLIST_UnitGetStatValue(CUNIT_GetPlayerUnit(), STAT_GOLDBANK, 0);
++        nGold = IBLIS_InvStashGold();   // Iblis Engine: the shared stash's on a shared page (UI/inv.cpp, 0115)
+         break;
+     default:
+         UI_CloseGoldDialog();
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-07 21:29:06.248345312 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-07 21:09:07.666009886 -0800
+@@ -2351,6 +2351,20 @@
+     }
+ }
+ 
++// Iblis Engine: the shared stash's news for its player (PLAYER/PlrSave.cpp, engine/patches/0115): event type 97, a
++// refusal (dwParam: 0 placed, 1 used, 2 socketed), and 98, the shared gold (dwParam); 1.14d's server never sends them.
++extern "C" void IBLIS_SendStashEvent(D2UnitStrc* pPlayer, int nType, unsigned int nParam)
++{
++    D2ClientStrc* pClient = pPlayer ? UnitGetClient(pPlayer, ".\\GAME\\Clients.cpp", 0) : 0;
++    if (!pClient)
++        return;
++    D2GSPacketSrv5A tPacket = {};
++    tPacket.nHeader = 0x5A;
++    tPacket.nType = (unsigned char)nType;
++    tPacket.dwParam = nParam;
++    D2GAME_PACKETS_SendPacket0x5A(pClient, &tPacket);
++}
++
+ int __fastcall ClientAddPlayerToGame(D2ClientStrc* ptClient, D2GameStrc* ptGame, int bLoadFromSave, D2ActiveRoomStrc* pRoom, int nX, int nY)
+ {
+     D2UnitStrc* pPlayer = 0;
+diff -ruN a/Source/D2Game/PLAYER/PlrMsg.cpp b/Source/D2Game/PLAYER/PlrMsg.cpp
+--- a/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-07 21:29:05.584480324 -0800
++++ b/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-07 21:09:07.660836059 -0800
+@@ -2193,6 +2193,9 @@
+ }
+ 
+ // 0x0054A1A0
++extern "C" int IBLIS_StashRefuses(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pItem, int nWhat);   // Iblis Engine: PLAYER/PlrSave.cpp (0115)
++unsigned char __stdcall ITEMS_GetInvPage(D2UnitStrc* pItem); // 0x00628250
++
+ int __fastcall D2GAME_PACKETCALLBACK_Rcv0x10_RightSkillOnUnitHold(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pPacket, int nSize)
+ {
+     int nUnitType;
+@@ -2647,6 +2650,10 @@
+     }
+ 
+     D2UnitStrc* pItem = SUNIT_GetServerUnit(pGame, UNIT_ITEM, nItemGUID);
++    if (pItem && nInvPage == 4 && IBLIS_StashRefuses(pGame, pUnit, pItem, 0))
++    {
++        return 0;   // Iblis Engine: a quest item stays off a shared stash page (0115)
++    }
+     if (pItem)
+     {
+         ITEMS_SetInvPage(pItem, nInvPage);
+@@ -2958,6 +2965,11 @@
+         return 3;
+     }
+ 
++    if (ITEMS_GetInvPage(pInventoryItem) == 4 && IBLIS_StashRefuses(pGame, pUnit, SUNIT_GetServerUnit(pGame, 4, nCursorItemGUID), 0))
++    {
++        return 0;   // Iblis Engine: a quest item stays off a shared stash page (0115)
++    }
++
+     int bPlaced;
+     if (PLAYER_CanModifyInventory(pGame, pUnit, pInventoryItem) && !ITEMMODE_SwapCursorAndStoredItem(pGame, pUnit, nCursorItemGUID, nInventoryItemGUID, nX, nY, &bPlaced) && bPlaced)
+     {
+@@ -2998,6 +3010,11 @@
+         return nResult;
+     }
+ 
++    if (IBLIS_StashRefuses(pGame, pUnit, SUNIT_GetServerUnit(pGame, UNIT_ITEM, nItemGUID), 1))
++    {
++        return 0;   // Iblis Engine: an item on a shared stash page isn't used (0115)
++    }
++
+     int nStatus = 0;
+     if (ITEMMODE_UseStoredItemAtCoordinates(pGame, pUnit, nItemGUID, nX, nY, &nStatus) || !nStatus)
+     {
+@@ -3070,6 +3087,11 @@
+         return 3;
+     }
+ 
++    if (IBLIS_StashRefuses(pGame, pUnit, SUNIT_GetServerUnit(pGame, UNIT_ITEM, nItemGUID2), 1))
++    {
++        return 0;   // Iblis Engine: nothing stacks onto an item on a shared stash page (0115)
++    }
++
+     int nItemStatus;
+     if (ITEMMODE_MergeItemStacks(pGame, pUnit, nItemGUID1, nItemGUID2, &nItemStatus) || !nItemStatus)
+     {
+@@ -3265,6 +3287,11 @@
+         }
+     }
+ 
++    if (IBLIS_StashRefuses(pGame, pUnit, SUNIT_GetServerUnit(pGame, UNIT_ITEM, nSocketableItemGUID), 2))
++    {
++        return 0;   // Iblis Engine: an item on a shared stash page isn't socketed (0115)
++    }
++
+     int bPlaced = 0;
+     if (D2GAME_ITEMSOCKET_PlaceItem(pGame, pUnit, nCursorItemGUID, nSocketableItemGUID, &bPlaced, 1, 1, 1, 1) || !bPlaced)
+     {
+@@ -3297,6 +3324,11 @@
+         return nResult;
+     }
+ 
++    if (IBLIS_StashRefuses(pGame, pUnit, SUNIT_GetServerUnit(pGame, UNIT_ITEM, nBookGUID), 1))
++    {
++        return 0;   // Iblis Engine: a book on a shared stash page isn't filled (0115)
++    }
++
+     int nItemStatus = 0;
+     if (ITEMMODE_AddScrollToBook(pGame, pUnit, nScrollGUID, nBookGUID, &nItemStatus) || !nItemStatus)
+     {
+diff -ruN a/Source/D2Game/PLAYER/PlrSave.cpp b/Source/D2Game/PLAYER/PlrSave.cpp
+--- a/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-07 21:29:06.279348782 -0800
++++ b/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-07 21:09:07.662565396 -0800
+@@ -467,6 +467,7 @@
+ }
+ 
+ // Iblis Engine: D2R's shared stash (end of this file, engine/patches/0113)
++extern "C" void IBLIS_SendStashEvent(D2UnitStrc* pPlayer, int nType, unsigned int nParam);   // GAME/Clients.cpp (0115)
+ static int IBLIS_StashSkipItem(D2UnitStrc* pUnit, D2InventoryStrc* pInventory, D2UnitStrc* pItem);
+ static int IBLIS_StashSavedCount(D2UnitStrc* pUnit, D2InventoryStrc* pInventory, int nCount);
+ static int IBLIS_StashAppendPersonal(D2UnitStrc* pUnit, D2InventoryStrc* pInventory, unsigned char* pData, int nRoom);
+@@ -3340,8 +3341,17 @@
+         IBLIS_StashFillGrid(pGame, pPlayer, pShared->aPage[nTab - 1], pShared->aSize[nTab - 1]);
+     else
+         IBLIS_StashFillGrid(pGame, pPlayer, pEntry->aPersonal, pEntry->nPersonalSize);
++    if (nTab)
++        IBLIS_SendStashEvent(pPlayer, 98, pShared->aGold[0]);   // the shared gold (0115)
+     if (nOldTab)
++    {
++        // A shared page left: its file and the character are saved together (0115), so an item moved between the
++        // shared and the personal stash is never in both files nor in neither.
+         IBLIS_StashWriteShared(pEntry->bHardcore);
++        D2ClientStrc* pClient = UnitGetClient(pPlayer, ".\\PLAYER\\PlrSave.cpp", 0);
++        if (pClient && !nTab)
++            D2GAME_SAVE_WriteFile(pGame, pPlayer, CLIENTS_GetName(pClient), 0);
++    }
+     return 1;
+ }
+ 
+@@ -3404,3 +3414,61 @@
+     memcpy(pData, pEntry->aPersonal + 4, nSize);
+     return nSize;
+ }
++
++// Iblis Engine: the shared stash's gold and what it refuses (engine/patches/0115). D2R's shared stash keeps one gold
++// pool, up to 2,500,000 a page (D2Common 0x14034B2F0: the shared-stash tab count times 0x2625A0); this file keeps it
++// in the first page's header. On a shared page the stash's gold buttons move gold between it and the player (the
++// personal stash's gold, STAT_GOLDBANK, stays as it is). As D2R does, quest items can't go on a shared page, and an
++// item there can't be used, stacked onto or socketed. The client is told the pool and the refusals with event 0x5A,
++// types 97 and 98, which 1.14d's server never sends (GAME/Clients.cpp, D2Client UI/text.cpp).
++extern "C" void IBLIS_SendStashEvent(D2UnitStrc* pPlayer, int nType, unsigned int nParam);   // GAME/Clients.cpp
++int __stdcall ITEMS_IsQuestItem(D2UnitStrc* hItem); // 0x00628CD0
++void __fastcall SUNIT_AttachSound(D2UnitStrc* pUnit, int nUpdateType, D2UnitStrc* pUpdateUnit); // 0x00553380
++
++#define IBLIS_STASH_GOLD_PER_PAGE 2500000
++
++// The player's shared page shown, 0 on the personal one or without a shared stash.
++extern "C" int IBLIS_StashSharedTab(D2GameStrc* pGame, D2UnitStrc* pPlayer)
++{
++    IblisStashPlayer* pEntry = IBLIS_StashPages(pGame) ? IBLIS_StashFind(pGame, pPlayer, 0) : 0;
++    return pEntry ? pEntry->nTab : 0;
++}
++
++// The shared gold pool and its limit for a player on a shared page; 0 elsewhere.
++extern "C" int IBLIS_StashSharedGold(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned int** ppPool, unsigned int* pLimit)
++{
++    IblisStashPlayer* pEntry = IBLIS_StashPages(pGame) ? IBLIS_StashFind(pGame, pPlayer, 0) : 0;
++    if (!pEntry || !pEntry->nTab)
++        return 0;
++    IblisSharedStash* pShared = IBLIS_StashShared(pEntry->bHardcore, IBLIS_StashPages(pGame));
++    *ppPool = &pShared->aGold[0];
++    *pLimit = (unsigned int)pShared->nPages * IBLIS_STASH_GOLD_PER_PAGE;
++    return 1;
++}
++
++// After the pool changed: the client is told, and the shared file and the character are saved together, so neither
++// can be kept without the other.
++extern "C" void IBLIS_StashSharedGoldChanged(D2GameStrc* pGame, D2UnitStrc* pPlayer)
++{
++    unsigned int* pPool;
++    unsigned int nLimit;
++    if (!IBLIS_StashSharedGold(pGame, pPlayer, &pPool, &nLimit))
++        return;
++    IBLIS_SendStashEvent(pPlayer, 98, *pPool);
++    D2ClientStrc* pClient = UnitGetClient(pPlayer, ".\\PLAYER\\PlrSave.cpp", 0);
++    if (pClient)
++        D2GAME_SAVE_WriteFile(pGame, pPlayer, CLIENTS_GetName(pClient), 0);
++}
++
++// What a shared page refuses (PLAYER/PlrMsg.cpp): nWhat 0 an item put on it (a quest item), 1 an item on it used or
++// stacked onto, 2 an item on it socketed. 1 when refused: the player hears "I can't" and reads D2R's line.
++extern "C" int IBLIS_StashRefuses(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pItem, int nWhat)
++{
++    if (!pItem || !IBLIS_StashSharedTab(pGame, pPlayer))
++        return 0;
++    if (nWhat == 0 ? !ITEMS_IsQuestItem(pItem) : ITEMS_GetInvPage(pItem) != INVPAGE_STASH)
++        return 0;
++    IBLIS_SendStashEvent(pPlayer, 97, nWhat);
++    SUNIT_AttachSound(pPlayer, 0x13, pPlayer);
++    return 1;
++}
+diff -ruN a/Source/D2Game/PLAYER/PlrTrade.cpp b/Source/D2Game/PLAYER/PlrTrade.cpp
+--- a/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-07 21:29:06.280015826 -0800
++++ b/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-07 21:09:07.664755394 -0800
+@@ -310,6 +310,8 @@
+ // 0x00564D50
+ #define IBLIS_STASH_TAB_BUTTON 0x60   // Iblis Engine: the stash's tab, nGold the tab (D2Client UI/inv.cpp, 0113)
+ extern "C" int IBLIS_StashSelectTab(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nTab);   // PLAYER/PlrSave.cpp
++extern "C" int IBLIS_StashSharedGold(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned int** ppPool, unsigned int* pLimit);   // (0115)
++extern "C" void IBLIS_StashSharedGoldChanged(D2GameStrc* pGame, D2UnitStrc* pPlayer);
+ 
+ static void __stdcall PLRTRADE_HandleStashButton(D2GameStrc* pGame, unsigned short nButton, D2UnitStrc* pPlayer, int nUnitGUID, int nGold)
+ {
+@@ -350,6 +352,26 @@
+     }
+     case 0x13:
+     {
++        unsigned int* pPool;
++        unsigned int nLimit;
++        if (IBLIS_StashSharedGold(pGame, pPlayer, &pPool, &nLimit))
++        {
++            // Iblis Engine: a withdrawal from the shared stash's gold (0115)
++            if (nGold > 0 && (unsigned int)nGold <= *pPool)
++            {
++                if (STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0) + nGold <= UNITS_GetInventoryGoldLimit(pPlayer))
++                {
++                    *pPool -= nGold;
++                    ITEMS_HandleGoldTransaction(pGame, pPlayer, nGold);
++                    IBLIS_StashSharedGoldChanged(pGame, pPlayer);
++                }
++                else
++                {
++                    SUNIT_AttachSound(pPlayer, 0x13, pPlayer);
++                }
++            }
++            break;
++        }
+         if (nGold > 0 && nGold <= STATLIST_UnitGetStatValue(pPlayer, STAT_GOLDBANK, 0))
+         {
+             if (STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0) + nGold <= UNITS_GetInventoryGoldLimit(pPlayer))
+@@ -366,6 +388,20 @@
+     }
+     case 0x14:
+     {
++        unsigned int* pPool;
++        unsigned int nLimit;
++        if (IBLIS_StashSharedGold(pGame, pPlayer, &pPool, &nLimit))
++        {
++            // Iblis Engine: a deposit into the shared stash's gold, up to its limit (0115)
++            if (nGold > 0 && nGold <= STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0) && *pPool < nLimit)
++            {
++                const unsigned int nDeposit = (unsigned int)nGold < nLimit - *pPool ? (unsigned int)nGold : nLimit - *pPool;
++                PLRTRADE_AddGold(pPlayer, 0xE, -(int)nDeposit);
++                *pPool += nDeposit;
++                IBLIS_StashSharedGoldChanged(pGame, pPlayer);
++            }
++            break;
++        }
+         if (nGold > 0 && nGold <= STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0))
+         {
+             const unsigned int nStashGoldLimit = UNITS_GetStashGoldLimit(pPlayer);

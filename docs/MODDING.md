@@ -624,12 +624,20 @@ the Resurrected mod asks for 5.
   1.14d's client never sends.
 - The stash opens on the Personal tab and goes back to it when closed. The `.d2s` always holds the personal page: a
   save made while a shared page is shown writes the personal items kept aside in place of the grid's, and writes the
-  shared file too. The shared file is also written whenever a shared page is left.
+  shared file too.
 - The file has D2R's `.d2i` layout (a 64-byte header per page: 0xAA55AA55, hardcore, version, gold, the page's
   length; then the page's item list, "JM", a count and the items), but its items are 1.14d's (version 0x60), so it
   is not D2R's file and D2R's isn't ours.
-- A shared page shows no gold for now, and its withdraw button does nothing: D2R's shared gold comes next. A page is
-  shown to one player at a time.
+- Gold (engine/patches/0115-shared-stash-gold.patch): the shared tab has one gold pool for all its pages, up to
+  2,500,000 a page as D2R's has (D2Common 0x14034B2F0), kept in the file's first page header. On a shared page the
+  stash's deposit and withdraw buttons move gold between the player and the pool; the personal stash's gold stays
+  as it is. The server tells the client the pool with event 0x5A type 98.
+- What a shared page refuses, as D2R's does: a quest item (misc.txt's `quest`, so the Horadric Cube and the quest
+  items) can't be put on it, and an item on it can't be used, stacked onto, filled with scrolls or socketed. The
+  player hears "I can't" and reads D2R's line (event 0x5A type 97; the mod's strings `SharedStashCantInsertItem`,
+  `SharedStashCantUseItem`, `SharedStashCantSocketItem`, else D2R's English).
+- Leaving a shared page, and any change to the pool, saves the shared file and the character together, so an item or
+  gold moved between them is never in both files nor in neither. A page is shown to one player at a time.
 - The art is the mod's: `ui\panel\StashTabs` (D2R's legacy buyselltabs), `SharedStash` (additionalstash) and
   `StashNav` (buysellbtn); the tab and page names are the mod's strings `personal`, `shared` and `SharedStashPage`,
   else D2R's English. The Resurrected tool's `--legacy-ui` copies them.
