@@ -13,6 +13,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include "WideText.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -3350,13 +3351,13 @@ const int kModStringBase = 30000;
 struct ModStrings
 {
     std::map<std::string, int> aByKey;
-    std::vector<std::wstring> aText;
+    std::vector<IblisWideString> aText;
 };
 
-std::wstring Widen(const std::string& sUtf8)
+IblisWideString Widen(const std::string& sUtf8)
 {
     const int nChars = MultiByteToWideChar(CP_UTF8, 0, sUtf8.c_str(), (int)sUtf8.size(), nullptr, 0);
-    std::wstring sWide(nChars, L'\0');
+    IblisWideString sWide(nChars, 0);
     if (nChars)
         MultiByteToWideChar(CP_UTF8, 0, sUtf8.c_str(), (int)sUtf8.size(), &sWide[0], nChars);
     return sWide;
@@ -3428,7 +3429,7 @@ extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText)
     const auto itKey = tStrings.aByKey.find(szKey);
     if (itKey == tStrings.aByKey.end())
         return 0;
-    *ppText = tStrings.aText[itKey->second].c_str();
+    *ppText = IblisWidePtr(tStrings.aText[itKey->second]);
     return kModStringBase + itKey->second;
 }
 
@@ -3474,7 +3475,7 @@ extern "C" const wchar_t* IBLIS_ModStringByIndex(int nIndex)
     if (nIndex < kModStringBase || State().aMods.empty())
         return nullptr;
     const ModStrings& tStrings = Strings();
-    return nIndex - kModStringBase < (int)tStrings.aText.size() ? tStrings.aText[nIndex - kModStringBase].c_str() : nullptr;
+    return nIndex - kModStringBase < (int)tStrings.aText.size() ? IblisWidePtr(tStrings.aText[nIndex - kModStringBase]) : nullptr;
 }
 
 // 1 when the tables are to be loaded from their .txt: some mod in the profile has a patch table, or -txttables is
@@ -4935,10 +4936,10 @@ extern "C" unsigned int IBLIS_ModLockCheck(int nVersion, unsigned int nKey, cons
 // The text an engine client shows when the host refuses it for its mods (GAME_DrawLoadingText, engine/patches/0094).
 extern "C" const wchar_t* IBLIS_ModLockRefusedText()
 {
-    static std::wstring sText;
+    static IblisWideString sText;
     const std::string sMine = State().bActive && !Lock().bEmpty ? "lock " + TokenText(Lock().nToken) : std::string("no gameplay mods");
     sText = Widen("This game's gameplay mods differ from yours (" + sMine + "). Every player needs the host's gameplay mods, at the same versions; see ModReport.txt.");
-    return sText.c_str();
+    return IblisWidePtr(sText);
 }
 
 // Crossroads' realms (C10, docs/CROSSROADS.md): the lock as the realm compares it. A client sends it with its realm
@@ -5058,9 +5059,9 @@ extern "C" const wchar_t* IBLIS_CrossroadsLockRefusedText()
     for (const auto& t : aMine)
         if (!aRealm.count(t.first))
             sDiff += " Not on the realm: " + t.first + " " + Version(t.second) + ".";
-    static std::wstring sWide;
+    static IblisWideString sWide;
     sWide = Widen(sText + (sDiff.empty() ? std::string(" See ModReport.txt.") : sDiff));
-    return sWide.c_str();
+    return IblisWidePtr(sWide);
 }
 
 namespace   // with the declaration near the top of the file

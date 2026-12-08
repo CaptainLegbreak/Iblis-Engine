@@ -143,7 +143,7 @@ struct State
     std::map<std::string, Loading> aLoading;   // by lower-case name
     bool bOpen = false;                        // an open realm (C11): the players' saves come from their clients
     std::vector<std::pair<int, D2FileTimeStrc>> aReady;   // joining clients to let go on, next pass (open realms)
-    FILE* pLog = nullptr;
+    HANDLE hLog = INVALID_HANDLE_VALUE;
 };
 
 State& Server()
@@ -171,16 +171,18 @@ std::string ExeDir()
 
 void Log(const std::string& sText)
 {
+    // Through the Win32 file calls, which take the game's Windows paths on Linux too (docs/LINUX.md)
     State& t = Server();
-    if (!t.pLog)
-        t.pLog = std::fopen((ExeDir() + "CrossroadsGameServer.txt").c_str(), "a");
-    if (!t.pLog)
+    if (t.hLog == INVALID_HANDLE_VALUE)
+        t.hLog = CreateFileA((ExeDir() + "CrossroadsGameServer.txt").c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, 0, nullptr);
+    if (t.hLog == INVALID_HANDLE_VALUE)
         return;
     char szTime[32];
     const std::time_t n = std::time(nullptr);
     std::strftime(szTime, sizeof(szTime), "%Y-%m-%d %H:%M:%S", std::localtime(&n));
-    std::fprintf(t.pLog, "%s %s\n", szTime, sText.c_str());
-    std::fflush(t.pLog);
+    const std::string sLine = std::string(szTime) + " " + sText + "\r\n";
+    DWORD nWritten = 0;
+    WriteFile(t.hLog, sLine.data(), static_cast<DWORD>(sLine.size()), &nWritten, nullptr);
 }
 
 // The value after a -name on the command line ("" when it isn't there).
