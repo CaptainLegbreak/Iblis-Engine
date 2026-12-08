@@ -246,6 +246,16 @@ def realm_games(m, mcp_send, mcp_recv, link_port, data):
     mcp_send(m, 0x19, struct.pack("<I", 8))
     mid, body = mcp_recv(m)
     check(preview in body, "the character's select record is the game server's (level 5)")
+    # A character just made is the one played: the client sends no MCP_CHARLOGON after MCP_CHARCREATE.
+    mcp_send(m, 0x02, struct.pack("<IH", 1, 0x20) + cstr("Freshsorc"))
+    check(mcp_recv(m)[1] == struct.pack("<I", 0), "a new Sorceress")
+    create(11, "Fresh")
+    line = g.recv()
+    check(line[0] == "CREATE" and line[3] == "Fresh", "her game is asked for at once, as her (no logon after the create)")
+    g.send("CREATED", line[1], 0)
+    check(mcp_recv(m)[1][-4:] == struct.pack("<I", 0x20), "a game server that can't make it: servers down")
+    mcp_send(m, 0x07, cstr("realmbarb"))
+    mcp_recv(m)
     g.s.close()
 
 
