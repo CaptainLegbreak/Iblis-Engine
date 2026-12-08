@@ -562,6 +562,9 @@ Also (engine/patches/0114-object-user2.patch): `UserIdentifyItem` identifies one
 `UserTeleport` moves him to a square of his Diablo I level (the nearest free place); `UserCastSkill` casts a skill from
 him as an item's effect does (no cost, no need to know it); `UserGold` adds gold up to what he can carry. `UserItems`
 also gives each item's inventory width and height.
+`ObjectReset(x, y)` (engine/patches/0116-object-reset.patch) puts the object standing on a square of a Diablo I level
+(its room filled) back to neutral and usable, with its row's collision for that mode: a Diablo shrine refilling the
+level's chests.
 
 `tests/mods/test-generate` (it needs the Darkening's converted files) makes two places from the Anvil of Fury's grid,
 mirrored by the seed, linked by one exit each; the first has four of Diablo II's zombies planned by

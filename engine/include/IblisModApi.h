@@ -431,6 +431,10 @@ typedef struct IblisEngine
     int (*UserTeleport)(int nSquareX, int nSquareY);
     int (*UserCastSkill)(int nSkillId, int nSkillLevel);
     int (*UserGold)(int nGold);
+    /* From an object.operate behaviour on a Diablo I level (engine/patches/0116): the object standing on a square, its
+     * room filled, back to neutral and usable (its collision as its row has it), as a Diablo shrine refills the level's
+     * chests; 1 when one was there */
+    int (*ObjectReset)(int nSquareX, int nSquareY);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);
