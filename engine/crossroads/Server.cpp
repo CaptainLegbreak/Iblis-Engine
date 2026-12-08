@@ -8,6 +8,7 @@
 #include <cstring>
 #include <ctime>
 #include <random>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 
@@ -53,6 +54,8 @@ Server::~Server()
         CloseSocket(m_hListen);
     if (m_hRealmListen != kNoSocket)
         CloseSocket(m_hRealmListen);
+    if (m_hLinkListen != kNoSocket)
+        CloseSocket(m_hLinkListen);
 }
 
 void Server::Log(const std::string& sText)
@@ -103,7 +106,19 @@ bool Server::Listen()
         m_hListen = kNoSocket;
         return false;
     }
-    Log("listening on port " + std::to_string(m_tOptions.nPort) + ", the realm on " + std::to_string(m_tOptions.nRealmPort));
+    // The game servers (C8) connect on the realm's port + 1 unless set; without a link key, from this computer only.
+    if (m_tOptions.nLinkPort == 0)
+        m_tOptions.nLinkPort = m_tOptions.nRealmPort + 1;
+    m_hLinkListen = ListenOn(m_tOptions.nLinkPort, m_tOptions.bLocalOnly || m_tOptions.sLinkKey.empty());
+    if (m_hLinkListen == kNoSocket)
+    {
+        CloseSocket(m_hListen);
+        CloseSocket(m_hRealmListen);
+        m_hListen = m_hRealmListen = kNoSocket;
+        return false;
+    }
+    Log("listening on port " + std::to_string(m_tOptions.nPort) + ", the realm on " + std::to_string(m_tOptions.nRealmPort) +
+        ", game servers on " + std::to_string(m_tOptions.nLinkPort));
     return true;
 }
 
@@ -113,9 +128,10 @@ void Server::Poll(int nTimeoutMs)
     fd_set tRead, tWrite;
     FD_ZERO(&tRead);
     FD_ZERO(&tWrite);
-    SocketHandle nMax = m_hListen > m_hRealmListen ? m_hListen : m_hRealmListen;
+    SocketHandle nMax = std::max(m_hListen, std::max(m_hRealmListen, m_hLinkListen));
     FD_SET(m_hListen, &tRead);
     FD_SET(m_hRealmListen, &tRead);
+    FD_SET(m_hLinkListen, &tRead);
     for (auto& tEntry : m_aClients)
     {
         FD_SET(tEntry.second.hSocket, &tRead);
@@ -130,7 +146,7 @@ void Server::Poll(int nTimeoutMs)
     if (select(static_cast<int>(nMax + 1), &tRead, &tWrite, nullptr, &tTimeout) <= 0)
         return;
 
-    for (const SocketHandle hListen : {m_hListen, m_hRealmListen})
+    for (const SocketHandle hListen : {m_hListen, m_hRealmListen, m_hLinkListen})
     {
         if (!FD_ISSET(hListen, &tRead))
             continue;
@@ -150,6 +166,9 @@ void Server::Poll(int nTimeoutMs)
             tClient.nAddress = tPeer.sin_addr.s_addr;   // network order, as SID_GETADVLISTEX gives it
             tClient.nServerToken = static_cast<std::uint32_t>(std::mt19937(m_nSeed + m_nNextId)());
             tClient.bRealmSocket = hListen == m_hRealmListen;
+            tClient.bLinkSocket = hListen == m_hLinkListen;
+            if (tClient.bLinkSocket)
+                tClient.eMode = Client::Link;
             sockaddr_in tLocal = {};
             socklen_t nLocalLength = sizeof(tLocal);
             getsockname(h, reinterpret_cast<sockaddr*>(&tLocal), &nLocalLength);
@@ -209,6 +228,30 @@ void Server::Drop(int nId)
     Client& tClient = it->second;
     LeaveChannel(tClient);
     RemoveGamesOf(tClient);
+    // A game server gone: its games are gone too.
+    if (tClient.eMode == Client::Link)
+    {
+        for (size_t i = m_aRealmGames.size(); i-- > 0;)
+            if (m_aRealmGames[i].nLink == nId)
+            {
+                Log("realm game \"" + m_aRealmGames[i].sName + "\" gone with its game server");
+                m_aRealmGames.erase(m_aRealmGames.begin() + static_cast<long>(i));
+            }
+        for (size_t i = m_aCreates.size(); i-- > 0;)
+            if (m_aCreates[i].tGame.nLink == nId)
+            {
+                auto it = m_aClients.find(m_aCreates[i].nClient);
+                if (it != m_aClients.end())
+                {
+                    Writer w;
+                    w.U16(m_aCreates[i].nMcpRequest);
+                    w.U32(0);
+                    w.U32(kGameServersDown);
+                    SendRealm(it->second, kMcpCreateGame, w);
+                }
+                m_aCreates.erase(m_aCreates.begin() + static_cast<long>(i));
+            }
+    }
     Log("closed " + std::to_string(nId) + (tClient.sUser.empty() ? "" : " (" + tClient.sUser + ")"));
     CloseSocket(tClient.hSocket);
     m_aClients.erase(it);
@@ -221,6 +264,11 @@ void Server::Send(Client& tClient, std::uint8_t nId, const Writer& tBody)
 
 void Server::Receive(Client& tClient)
 {
+    if (tClient.eMode == Client::Link)
+    {
+        ReceiveLink(tClient);
+        return;
+    }
     if (tClient.eMode == Client::New && tClient.bRealmSocket)
     {
         if (tClient.sIn.empty())
@@ -496,6 +544,8 @@ void Server::HandleRealm(Client& tClient, std::uint8_t nMessage, const std::stri
             t.nCreated = Now();
             if (!m_tCharacters.Add(t))
                 nResult = 0x14;
+            else
+                tClient.sCharacter = t.sName;   // a character made is the one played (the client sends no logon after it)
         }
         Log(tClient.sAccount + " makes the character \"" + sName + "\" (class " + std::to_string(nClass) + ", flags " + std::to_string(nFlags) + "): " + std::to_string(nResult));
         Writer w;
@@ -529,6 +579,7 @@ void Server::HandleRealm(Client& tClient, std::uint8_t nMessage, const std::stri
             m_tCharacters.Remove(sName);
             if (!m_tOptions.sData.empty())
                 std::remove((m_tOptions.sData + "/characters/" + Lower(sName) + ".d2s").c_str());
+            m_aMemorySaves.erase(Lower(sName));
             nResult = 0;
         }
         Log(tClient.sAccount + " deletes \"" + sName + "\": " + std::to_string(nResult));
@@ -560,6 +611,18 @@ void Server::HandleRealm(Client& tClient, std::uint8_t nMessage, const std::stri
         SendRealm(tClient, kMcpCharUpgrade, w);
         return;
     }
+    case kMcpCreateGame:
+        McpCreateGame(tClient, r);
+        return;
+    case kMcpJoinGame:
+        McpJoinGame(tClient, r);
+        return;
+    case kMcpGameList:
+        McpGameList(tClient, r);
+        return;
+    case kMcpGameInfo:
+        McpGameInfo(tClient, r);
+        return;
     case kMcpMotd:
     {
         Writer w;
@@ -1254,6 +1317,513 @@ void Server::GameList(Client& tClient, Reader& r)
 std::uint64_t Server::Clock()
 {
     return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
+
+// --- The realm's games (docs/CROSSROADS.md, C8). The game servers connect on the link port and speak lines of
+// tab-separated fields (engine/platform/GameServer.cpp has the list); the realm keeps the games, the saves and who
+// may join.
+
+static std::vector<std::string> SplitTabs(const std::string& sLine)
+{
+    std::vector<std::string> a;
+    size_t nStart = 0;
+    for (;;)
+    {
+        const size_t n = sLine.find('\t', nStart);
+        a.push_back(sLine.substr(nStart, n == std::string::npos ? std::string::npos : n - nStart));
+        if (n == std::string::npos)
+            return a;
+        nStart = n + 1;
+    }
+}
+
+static std::string LinkHex(const std::string& s)
+{
+    static const char* k = "0123456789ABCDEF";
+    std::string t;
+    t.reserve(s.size() * 2);
+    for (unsigned char c : s)
+    {
+        t += k[c >> 4];
+        t += k[c & 15];
+    }
+    return t;
+}
+
+static bool LinkUnhex(const std::string& s, std::string& t)
+{
+    t.clear();
+    if (s.size() % 2)
+        return false;
+    for (size_t i = 0; i < s.size(); i += 2)
+    {
+        int n = 0;
+        for (int j = 0; j < 2; ++j)
+        {
+            const char c = s[i + j];
+            const int d = c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+            if (d < 0)
+                return false;
+            n = n * 16 + d;
+        }
+        t.push_back(static_cast<char>(n));
+    }
+    return true;
+}
+
+static std::string Field(std::string s)
+{
+    for (char& c : s)
+        if (c == '\t' || c == '\r' || c == '\n')
+            c = ' ';
+    return s;
+}
+
+void Server::SendLink(Client& tLink, const std::vector<std::string>& a)
+{
+    std::string sLine;
+    for (size_t i = 0; i < a.size(); ++i)
+        sLine += (i ? "\t" : "") + a[i];
+    tLink.sOut += sLine + "\n";
+}
+
+void Server::ReceiveLink(Client& tClient)
+{
+    for (;;)
+    {
+        const size_t nEnd = tClient.sIn.find('\n');
+        if (nEnd == std::string::npos)
+        {
+            if (tClient.sIn.size() > (1u << 20))   // no line is that long
+            {
+                tClient.bClosing = true;
+                tClient.bDead = true;
+            }
+            return;
+        }
+        std::string sLine = tClient.sIn.substr(0, nEnd);
+        tClient.sIn.erase(0, nEnd + 1);
+        if (!sLine.empty() && sLine.back() == '\r')
+            sLine.pop_back();
+        HandleLink(tClient, SplitTabs(sLine));
+        if (tClient.bDead)
+            return;
+    }
+}
+
+RealmGame* Server::FindRealmGame(const std::string& sName)
+{
+    for (RealmGame& t : m_aRealmGames)
+        if (Lower(t.sName) == Lower(sName))
+            return &t;
+    return nullptr;
+}
+
+// A character's games: its difficulty comes with the request; hardcore, expansion and ladder are the character's.
+std::uint32_t Server::GameFlagsFor(const Character& t) const
+{
+    return (t.nFlags & 0x04 ? 0x800u : 0) | (t.nFlags & 0x20 ? 0x100000u : 0) | (t.nFlags & 0x40 ? 0x200000u : 0);
+}
+
+// The character's save: characters/NAME.d2s in the data folder (or kept in memory without one); a character that
+// was never played gets a new one (NewbieSave).
+std::string Server::LoadSave(const Character& t) const
+{
+    std::string sSave;
+    if (m_tOptions.sData.empty())
+    {
+        const auto it = m_aMemorySaves.find(Lower(t.sName));
+        if (it != m_aMemorySaves.end())
+            sSave = it->second;
+    }
+    else
+    {
+        std::ifstream tIn(m_tOptions.sData + "/characters/" + Lower(t.sName) + ".d2s", std::ios::binary);
+        sSave.assign(std::istreambuf_iterator<char>(tIn), std::istreambuf_iterator<char>());
+    }
+    return sSave.empty() ? NewbieSave(t.sName, t.nClass, t.nFlags) : sSave;
+}
+
+void Server::StoreSave(const Character& t, const std::string& sSave)
+{
+    if (m_tOptions.sData.empty())
+    {
+        m_aMemorySaves[Lower(t.sName)] = sSave;
+        return;
+    }
+    std::error_code tError;
+    std::filesystem::create_directories(m_tOptions.sData + "/characters", tError);
+    const std::string sFile = m_tOptions.sData + "/characters/" + Lower(t.sName) + ".d2s";
+    const std::string sTemp = sFile + ".new";
+    {
+        std::ofstream tOut(sTemp, std::ios::binary | std::ios::trunc);
+        tOut.write(sSave.data(), static_cast<std::streamsize>(sSave.size()));
+        if (!tOut)
+        {
+            Log("can't write " + sTemp);
+            return;
+        }
+    }
+    std::filesystem::rename(sTemp, sFile, tError);
+    if (tError)
+        Log("can't replace " + sFile);
+}
+
+void Server::HandleLink(Client& tLink, const std::vector<std::string>& a)
+{
+    if (a.empty())
+        return;
+    if (!tLink.bLinked)
+    {
+        // HELLO key address version: the key when the realm has one, the address players reach it at ("" for the
+        // address they reach the realm at).
+        if (a[0] != "HELLO" || a.size() < 3 || (!m_tOptions.sLinkKey.empty() && a[1] != m_tOptions.sLinkKey))
+        {
+            Log("game server " + std::to_string(tLink.nId) + " refused");
+            tLink.bClosing = true;
+            tLink.bDead = true;
+            return;
+        }
+        if (!a[2].empty())
+        {
+            in_addr tAddress = {};
+            if (inet_pton(AF_INET, a[2].c_str(), &tAddress) == 1)
+                tLink.nGameAddress = tAddress.s_addr;
+            else
+                Log("game server " + std::to_string(tLink.nId) + ": \"" + a[2] + "\" isn't an IPv4 address");
+        }
+        tLink.bLinked = true;
+        SendLink(tLink, {"WELCOME"});
+        Log("game server " + std::to_string(tLink.nId) + " linked");
+        return;
+    }
+    const std::string& sWhat = a[0];
+    if (sWhat == "CREATED" && a.size() >= 3)
+    {
+        const std::uint32_t nRequest = static_cast<std::uint32_t>(std::strtoul(a[1].c_str(), nullptr, 10));
+        const int nGameId = std::atoi(a[2].c_str());
+        for (size_t i = 0; i < m_aCreates.size(); ++i)
+        {
+            if (m_aCreates[i].nRequest != nRequest || m_aCreates[i].tGame.nLink != tLink.nId)
+                continue;
+            PendingCreate tCreate = m_aCreates[i];
+            m_aCreates.erase(m_aCreates.begin() + static_cast<long>(i));
+            std::uint32_t nResult = kGameServersDown;
+            if (nGameId > 0 && nGameId < 0x10000)
+            {
+                tCreate.tGame.nGameId = nGameId;
+                tCreate.tGame.nCreated = Now();
+                if (FindRealmGame(tCreate.tGame.sName))
+                    nResult = kGameExists;   // made twice at once: the first one stays
+                else
+                {
+                    m_aRealmGames.push_back(tCreate.tGame);
+                    nResult = kGameOk;
+                }
+            }
+            Log("realm game \"" + tCreate.tGame.sName + "\": " + std::to_string(nResult) + " (id " + a[2] + ")");
+            auto it = m_aClients.find(tCreate.nClient);
+            if (it != m_aClients.end())
+            {
+                Writer w;
+                w.U16(tCreate.nMcpRequest);
+                w.U16(static_cast<std::uint16_t>(nResult ? 0 : nGameId));
+                w.U16(0);
+                w.U32(nResult);
+                SendRealm(it->second, kMcpCreateGame, w);
+            }
+            return;
+        }
+        return;
+    }
+    if (sWhat == "LOAD" && a.size() >= 4)
+    {
+        // The character joining a game: its save, if it is that account's and was given that game.
+        const Character* p = m_tCharacters.Find(a[2]);
+        if (!p || Lower(p->sAccount) != Lower(a[3]))
+        {
+            Log("game server asks for \"" + a[2] + "\" of " + a[3] + ": not that account's");
+            SendLink(tLink, {"DATA", Field(a[2]), "1", ""});
+            return;
+        }
+        const std::string sSave = LoadSave(*p);
+        Log("\"" + p->sName + "\" loads (" + std::to_string(sSave.size()) + " bytes)");
+        SendLink(tLink, {"DATA", Field(p->sName), "0", LinkHex(sSave)});
+        return;
+    }
+    if (sWhat == "SAVE" && a.size() >= 4)
+    {
+        Character* p = m_tCharacters.Find(a[1]);
+        std::string sSave;
+        std::uint16_t nFlags = 0;
+        unsigned nLevel = 0;
+        std::string sName;
+        if (!p || Lower(p->sAccount) != Lower(a[2]) || !LinkUnhex(a[3], sSave) || !ReadSaveHeader(sSave, nFlags, nLevel, sName) ||
+            Lower(sName) != Lower(p->sName))
+        {
+            Log("a save for \"" + a[1] + "\" of " + a[2] + " refused");
+            return;
+        }
+        StoreSave(*p, sSave);
+        p->nFlags = static_cast<std::uint16_t>(nFlags & ~0x01);
+        p->nPlayed = Now();
+        m_tCharacters.Save();
+        Log("\"" + p->sName + "\" saved (" + std::to_string(sSave.size()) + " bytes, level " + std::to_string(nLevel) + ")");
+        return;
+    }
+    if (sWhat == "ENTER" && a.size() >= 5)
+    {
+        const int nGameId = std::atoi(a[1].c_str());
+        for (RealmGame& t : m_aRealmGames)
+            if (t.nLink == tLink.nId && t.nGameId == nGameId)
+            {
+                RealmPlayer tPlayer;
+                tPlayer.sName = a[2];
+                tPlayer.nClass = static_cast<unsigned>(std::atoi(a[3].c_str()));
+                tPlayer.nLevel = static_cast<unsigned>(std::atoi(a[4].c_str()));
+                t.aPlayers.push_back(tPlayer);
+                for (size_t i = t.aJoining.size(); i-- > 0;)
+                    if (Lower(t.aJoining[i]) == Lower(a[2]))
+                        t.aJoining.erase(t.aJoining.begin() + static_cast<long>(i));
+                Log("\"" + a[2] + "\" enters \"" + t.sName + "\"");
+            }
+        return;
+    }
+    if (sWhat == "LEAVE" && a.size() >= 7)
+    {
+        const int nGameId = std::atoi(a[1].c_str());
+        for (RealmGame& t : m_aRealmGames)
+            if (t.nLink == tLink.nId && t.nGameId == nGameId)
+                for (size_t i = t.aPlayers.size(); i-- > 0;)
+                    if (Lower(t.aPlayers[i].sName) == Lower(a[2]))
+                        t.aPlayers.erase(t.aPlayers.begin() + static_cast<long>(i));
+        // The character select record the game server made for it (its gear, level and flags).
+        Character* p = m_tCharacters.Find(a[2]);
+        std::string sPreview;
+        if (p && Lower(p->sAccount) == Lower(a[3]) && LinkUnhex(a[6], sPreview) && sPreview.size() >= 28)
+        {
+            p->sPreview = sPreview;
+            p->nPlayed = Now();
+            m_tCharacters.Save();
+        }
+        Log("\"" + a[2] + "\" leaves game " + a[1]);
+        return;
+    }
+    if (sWhat == "CLOSE" && a.size() >= 2)
+    {
+        const int nGameId = std::atoi(a[1].c_str());
+        for (size_t i = m_aRealmGames.size(); i-- > 0;)
+            if (m_aRealmGames[i].nLink == tLink.nId && m_aRealmGames[i].nGameId == nGameId)
+            {
+                Log("realm game \"" + m_aRealmGames[i].sName + "\" closed");
+                m_aRealmGames.erase(m_aRealmGames.begin() + static_cast<long>(i));
+            }
+        return;
+    }
+    if (sWhat == "UNLOCK")
+        return;
+}
+
+// MCP_CREATEGAME: the request id, the difficulty (0x1000 nightmare, 0x2000 hell), a byte, the level difference
+// (0xFF: any), the most players, then the name, password and description. Answered once the game server made it.
+void Server::McpCreateGame(Client& tClient, Reader& r)
+{
+    const std::uint16_t nRequest = r.U16();
+    const std::uint32_t nDifficulty = (r.U32() >> 12) & 3;
+    r.U8();
+    const unsigned nDifference = r.U8();
+    const unsigned nMaxPlayers = r.U8();
+    RealmGame tGame;
+    tGame.sName = r.Str();
+    tGame.sPassword = r.Str();
+    tGame.sDescription = r.Str();
+    const Character* pCharacter = m_tCharacters.Find(tClient.sCharacter);
+    auto Answer = [&](std::uint32_t nResult) {
+        Writer w;
+        w.U16(nRequest);
+        w.U32(0);
+        w.U32(nResult);
+        SendRealm(tClient, kMcpCreateGame, w);
+        Log(tClient.sAccount + " makes the game \"" + tGame.sName + "\": " + std::to_string(nResult));
+    };
+    if (r.bad || !pCharacter || !CheckGameName(tGame.sName) || nDifficulty > 2)
+        return Answer(kGameBadName);
+    if ((pCharacter->nFlags & 0x0C) == 0x0C)
+        return Answer(kGameDeadHardcore);
+    if (FindRealmGame(tGame.sName))
+        return Answer(kGameExists);
+    for (const PendingCreate& t : m_aCreates)
+        if (Lower(t.tGame.sName) == Lower(tGame.sName))
+            return Answer(kGameExists);
+    // The game server with the fewest games.
+    Client* pLink = nullptr;
+    size_t nFewest = 0;
+    for (auto& tEntry : m_aClients)
+    {
+        Client& t = tEntry.second;
+        if (t.eMode != Client::Link || !t.bLinked || t.bClosing)
+            continue;
+        const size_t nGames = static_cast<size_t>(std::count_if(m_aRealmGames.begin(), m_aRealmGames.end(), [&](const RealmGame& g) { return g.nLink == t.nId; }));
+        if (!pLink || nGames < nFewest)
+        {
+            pLink = &t;
+            nFewest = nGames;
+        }
+    }
+    if (!pLink)
+        return Answer(kGameServersDown);
+    tGame.nLink = pLink->nId;
+    tGame.nFlags = (nDifficulty << 12) | GameFlagsFor(*pCharacter);
+    tGame.nMaxPlayers = nMaxPlayers >= 1 && nMaxPlayers <= 8 ? nMaxPlayers : 8;
+    tGame.nDifference = nDifference;
+    PendingCreate tCreate;
+    tCreate.nRequest = ++m_nNextRequest;
+    tCreate.nClient = tClient.nId;
+    tCreate.nMcpRequest = nRequest;
+    tCreate.tGame = tGame;
+    m_aCreates.push_back(tCreate);
+    SendLink(*pLink, {"CREATE", std::to_string(tCreate.nRequest), std::to_string(tGame.nFlags), Field(tGame.sName),
+                      Field(tGame.sPassword), Field(tGame.sDescription), std::to_string(tGame.nMaxPlayers),
+                      std::to_string(tGame.nDifference)});
+}
+
+// MCP_JOINGAME: the request id, the name and password. The answer: the request id, the game's token (the game
+// server's id for it), 0, the game server's address, the join's hash (the client sends it back with its 0x68, the
+// game server checks it against the realm's EXPECT) and the result.
+void Server::McpJoinGame(Client& tClient, Reader& r)
+{
+    const std::uint16_t nRequest = r.U16();
+    const std::string sName = r.Str();
+    const std::string sPassword = r.Str();
+    const Character* pCharacter = m_tCharacters.Find(tClient.sCharacter);
+    RealmGame* pGame = FindRealmGame(sName);
+    std::uint32_t nResult = kGameOk;
+    if (!pGame || !pCharacter)
+        nResult = kGameMissing;
+    else if (pGame->sPassword != sPassword)
+        nResult = kGameBadPassword;
+    else if (pGame->aPlayers.size() + pGame->aJoining.size() >= pGame->nMaxPlayers)
+        nResult = kGameFull;
+    else if ((pCharacter->nFlags & 0x0C) == 0x0C)
+        nResult = kGameDeadHardcore;
+    else if (((pGame->nFlags & 0x800) != 0) != ((pCharacter->nFlags & 0x04) != 0))
+        nResult = kGameHardcore;
+    else if ((pGame->nFlags & 0x100000) && !(pCharacter->nFlags & 0x20))
+        nResult = kGameExpansion;
+    else if (!(pGame->nFlags & 0x100000) && (pCharacter->nFlags & 0x20))
+        nResult = kGameClassic;
+    else if (((pGame->nFlags & 0x200000) != 0) != ((pCharacter->nFlags & 0x40) != 0))
+        nResult = kGameLadder;
+    Client* pLink = nullptr;
+    if (!nResult)
+    {
+        auto it = m_aClients.find(pGame->nLink);
+        if (it == m_aClients.end() || !it->second.bLinked)
+            nResult = kGameMissing;
+        else
+            pLink = &it->second;
+    }
+    Writer w;
+    w.U16(nRequest);
+    if (nResult)
+    {
+        w.U16(0);
+        w.U16(0);
+        w.U32(0);
+        w.U32(0);
+        w.U32(nResult);
+        SendRealm(tClient, kMcpJoinGame, w);
+        Log(tClient.sAccount + " joins \"" + sName + "\": " + std::to_string(nResult));
+        return;
+    }
+    std::mt19937 tRandom(m_nSeed ^ static_cast<unsigned>(Clock()) ^ static_cast<unsigned>(tClient.nId * 2654435761u));
+    std::uint32_t nHash = tRandom();
+    if (!nHash)
+        nHash = 1;
+    const std::uint32_t nToken = tRandom() & 0x7FFFFFFF;
+    // A game server on this computer is reached at the address the player reached the realm at.
+    std::uint32_t nAddress = pLink->nGameAddress;
+    if (!nAddress)
+        nAddress = (ntohl(pLink->nAddress) >> 24) == 127 ? tClient.nLocalAddress4 : pLink->nAddress;
+    SendLink(*pLink, {"EXPECT", std::to_string(pGame->nGameId), Field(pCharacter->sName), Field(tClient.sAccount),
+                      std::to_string(nHash), std::to_string(nToken), pCharacter->nFlags & 0x40 ? "1" : "0"});
+    pGame->aJoining.push_back(pCharacter->sName);
+    w.U16(static_cast<std::uint16_t>(pGame->nGameId));
+    w.U16(0);
+    w.Bytes(&nAddress, 4);   // network order, as the client's inet_ntoa reads it
+    w.U32(nHash);
+    w.U32(0);
+    SendRealm(tClient, kMcpJoinGame, w);
+    Log(tClient.sAccount + " joins \"" + pGame->sName + "\" as \"" + pCharacter->sName + "\"");
+}
+
+// MCP_GAMELIST: the request id, a flags word, a search text. One answer a game the character may join (its
+// hardcore, expansion and ladder), each with the same request id: the game's index, players, status, name and
+// description. The list ends with the status -2 (the client then shows it, D2MCPClient's WINMAIN_HandleMcpGameList).
+void Server::McpGameList(Client& tClient, Reader& r)
+{
+    const std::uint16_t nRequest = r.U16();
+    r.U32();
+    const std::string sSearch = Lower(r.Str());
+    const Character* pCharacter = m_tCharacters.Find(tClient.sCharacter);
+    std::uint32_t nIndex = 0;
+    if (pCharacter)
+        for (const RealmGame& t : m_aRealmGames)
+        {
+            if ((t.nFlags & (0x800 | 0x100000 | 0x200000)) != GameFlagsFor(*pCharacter))
+                continue;
+            if (!sSearch.empty() && Lower(t.sName).find(sSearch) == std::string::npos)
+                continue;
+            if (t.aPlayers.size() >= t.nMaxPlayers)
+                continue;
+            Writer w;
+            w.U16(nRequest);
+            w.U32(++nIndex);
+            w.U8(static_cast<std::uint8_t>(t.aPlayers.size()));
+            w.U32(t.sPassword.empty() ? 0x00300004 : 0x00300005);
+            w.Str(t.sName);
+            w.Str(t.sDescription);
+            SendRealm(tClient, kMcpGameList, w);
+        }
+    Writer w;
+    w.U16(nRequest);
+    w.U32(0);
+    w.U8(0);
+    w.U32(0xFFFFFFFE);
+    SendRealm(tClient, kMcpGameList, w);
+    Log(tClient.sAccount + " lists the realm's games as \"" + tClient.sCharacter + "\": " + std::to_string(nIndex) + " of " +
+        std::to_string(m_aRealmGames.size()));
+}
+
+// MCP_GAMEINFO: the request id and a game's name. The answer: the request id, its status, its time up in seconds,
+// a word, the most players, the players, their classes and levels (16 each), a string (empty) and their names.
+void Server::McpGameInfo(Client& tClient, Reader& r)
+{
+    const std::uint16_t nRequest = r.U16();
+    const RealmGame* p = FindRealmGame(r.Str());
+    Writer w;
+    w.U16(nRequest);
+    if (!p)
+    {
+        w.U32(0xFFFFFFFF);
+        SendRealm(tClient, kMcpGameInfo, w);
+        return;
+    }
+    w.U32(0x00300004);
+    w.U32(Now() - p->nCreated);
+    w.U16(0);
+    w.U8(static_cast<std::uint8_t>(p->nMaxPlayers));
+    const size_t nPlayers = std::min<size_t>(p->aPlayers.size(), 16);
+    w.U8(static_cast<std::uint8_t>(nPlayers));
+    for (size_t i = 0; i < 16; ++i)
+        w.U8(static_cast<std::uint8_t>(i < nPlayers ? p->aPlayers[i].nClass : 0));
+    for (size_t i = 0; i < 16; ++i)
+        w.U8(static_cast<std::uint8_t>(i < nPlayers ? p->aPlayers[i].nLevel : 0));
+    w.Str("");
+    for (size_t i = 0; i < nPlayers; ++i)
+        w.Str(p->aPlayers[i].sName);
+    SendRealm(tClient, kMcpGameInfo, w);
 }
 
 } // namespace crossroads

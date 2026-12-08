@@ -152,6 +152,113 @@ class Client:
 passed = 0
 
 
+def save_checksum(data):
+    n = 0
+    for i, b in enumerate(data):
+        n = ((n << 1) + (0 if 12 <= i < 16 else b) + (n >> 31)) & 0xFFFFFFFF
+    return n
+
+
+class Link:
+    """A game server's side of the realm's link (C8, engine/platform/GameServer.cpp): lines of tab-separated fields."""
+    def __init__(self, port):
+        self.s = socket.create_connection(("127.0.0.1", port), timeout=5)
+        self.buf = b""
+
+    def send(self, *fields):
+        self.s.sendall(("\t".join(str(f) for f in fields) + "\n").encode())
+
+    def recv(self):
+        while b"\n" not in self.buf:
+            chunk = self.s.recv(65536)
+            if not chunk:
+                return None
+            self.buf += chunk
+        line, self.buf = self.buf.split(b"\n", 1)
+        return line.decode().split("\t")
+
+
+def realm_games(m, mcp_send, mcp_recv, link_port, data):
+    """C8: games on the realm, with a scripted game server on the link; the MCP client is logged on as Realmbarb."""
+    def create(req, name, password="", desc="", diff=0):
+        mcp_send(m, 0x03, struct.pack("<HIBBB", req, diff, 1, 0xFF, 4) + cstr(name) + cstr(password) + cstr(desc))
+    create(1, "Cow Run")
+    check(mcp_recv(m) == (0x03, struct.pack("<HII", 1, 0, 0x20)), "MCP_CREATEGAME with no game server: servers down")
+    g = Link(link_port)
+    g.send("HELLO", "", "", "1")
+    check(g.recv() == ["WELCOME"], "a game server on this computer is taken")
+    create(2, "Cow Run", "", "moo", 0x1000)
+    want = 0x1000 | 0x100000   # nightmare, and Realmbarb is an expansion character
+    line = g.recv()
+    check(line[0] == "CREATE" and line[2:] == [str(want), "Cow Run", "", "moo", "4", "255"], "the realm asks the game server for it: %r" % line)
+    g.send("CREATED", line[1], 7)
+    check(mcp_recv(m) == (0x03, struct.pack("<HHHI", 2, 7, 0, 0)), "MCP_CREATEGAME gives the game server's id")
+    create(3, "cow run")
+    check(mcp_recv(m)[1][-4:] == struct.pack("<I", 0x1F), "a game's name is taken, whatever its case")
+    create(4, "\tbad")
+    check(mcp_recv(m)[1][-4:] == struct.pack("<I", 0x1E), "a game name with a tab is refused")
+    mcp_send(m, 0x05, struct.pack("<HI", 5, 0) + cstr(""))
+    mid, body = mcp_recv(m)
+    req, index, players, status = struct.unpack("<HIBI", body[:11])
+    check(mid == 0x05 and req == 5 and players == 0 and body[11:] == b"Cow Run\0moo\0", "MCP_GAMELIST lists it")
+    mid, body = mcp_recv(m)
+    check(struct.unpack("<HIBI", body[:11]) == (5, 0, 0, 0xFFFFFFFE), "and ends the list")
+    mcp_send(m, 0x04, struct.pack("<H", 6) + cstr("Cow Run") + cstr("wrong"))
+    check(mcp_recv(m)[1][-4:] == struct.pack("<I", 0x29), "MCP_JOINGAME with a wrong password")
+    mcp_send(m, 0x04, struct.pack("<H", 7) + cstr("Nowhere") + cstr(""))
+    check(mcp_recv(m)[1][-4:] == struct.pack("<I", 0x2A), "MCP_JOINGAME to no such game")
+    mcp_send(m, 0x04, struct.pack("<H", 8) + cstr("COW RUN") + cstr(""))
+    mid, body = mcp_recv(m)
+    req, token, _, ip, hsh, result = struct.unpack("<HHH4sII", body)
+    expect = g.recv()
+    check(result == 0 and token == 7 and socket.inet_ntoa(ip) == "127.0.0.1", "MCP_JOINGAME: the game's token and the game server's address")
+    check(expect[:4] == ["EXPECT", "7", "Realmbarb", "Tyrael"] and int(expect[4]) == hsh and expect[6] == "0", "the game server is told who comes, with the join's hash: %r" % expect)
+    g.send("LOAD", 7, "Realmbarb", "Someone")
+    check(g.recv()[:3] == ["DATA", "Realmbarb", "1"], "another account's character isn't loaded")
+    g.send("LOAD", 7, "Realmbarb", "Tyrael")
+    line = g.recv()
+    save = bytes.fromhex(line[3])
+    check(line[:3] == ["DATA", "Realmbarb", "0"] and len(save) == 0x14F and struct.unpack("<IIII", save[:16])[:3] == (0xAA55AA55, 96, 0x14F)
+          and save[0x14:0x1E] == b"Realmbarb\0" and struct.unpack("<I", save[0x24:0x28])[0] == 0x21 and save[0x28] == 4
+          and struct.unpack("<I", save[12:16])[0] == save_checksum(save), "a new character's save: the header, version 96, new (0x01), its class, checksummed")
+    g.send("ENTER", 7, "Realmbarb", 4, 1)
+    time.sleep(0.3)   # the link and the realm are two connections
+    mcp_send(m, 0x06, struct.pack("<H", 9) + cstr("Cow Run"))
+    mid, body = mcp_recv(m)
+    check(mid == 0x06 and struct.unpack("<HI", body[:6]) == (9, 0x00300004) and body[12] == 4 and body[13] == 1 and body[14] == 4
+          and body[30] == 1 and body[46:] == b"\0Realmbarb\0", "MCP_GAMEINFO: the player, his class and level")
+    played = bytearray(save)
+    played[0x24:0x28] = struct.pack("<I", 0x20)
+    played[0x2B] = 5
+    played += b"Woo!" + bytes(294)
+    played[8:12] = struct.pack("<I", len(played))
+    played[12:16] = struct.pack("<I", save_checksum(bytes(played)))
+    g.send("SAVE", "Realmbarb", "Tyrael", bytes(played).hex().upper())
+    g.send("LOAD", 7, "Realmbarb", "Tyrael")
+    check(bytes.fromhex(g.recv()[3]) == bytes(played), "the game server's save is the one loaded next")
+    # A select record as the game server makes one: version, no gear, class + 1, no colours, level 5, the flags.
+    preview = b"\x8e\x80" + b"\xff" * 11 + b"\x05" + b"\xff" * 11 + b"\x05" + b"\xa0\x80" + b"\x80\x80" + b"\xff\xff\xff"
+    g.send("LEAVE", 7, "Realmbarb", "Tyrael", 5, 0x20, preview.hex())
+    g.send("CLOSE", 7)
+    time.sleep(0.3)
+    mcp_send(m, 0x05, struct.pack("<HI", 10, 0) + cstr(""))
+    check(struct.unpack("<HIBI", mcp_recv(m)[1][:11]) == (10, 0, 0, 0xFFFFFFFE), "the closed game is off the list")
+    mcp_send(m, 0x19, struct.pack("<I", 8))
+    mid, body = mcp_recv(m)
+    check(preview in body, "the character's select record is the game server's (level 5)")
+    # A character just made is the one played: the client sends no MCP_CHARLOGON after MCP_CHARCREATE.
+    mcp_send(m, 0x02, struct.pack("<IH", 1, 0x20) + cstr("Freshsorc"))
+    check(mcp_recv(m)[1] == struct.pack("<I", 0), "a new Sorceress")
+    create(11, "Fresh")
+    line = g.recv()
+    check(line[0] == "CREATE" and line[3] == "Fresh", "her game is asked for at once, as her (no logon after the create)")
+    g.send("CREATED", line[1], 0)
+    check(mcp_recv(m)[1][-4:] == struct.pack("<I", 0x20), "a game server that can't make it: servers down")
+    mcp_send(m, 0x07, cstr("realmbarb"))
+    mcp_recv(m)
+    g.s.close()
+
+
 def check(ok, what):
     global passed
     if not ok:
@@ -164,13 +271,14 @@ def main():
     exe = sys.argv[1]
     launch = ["wine", exe] if exe.lower().endswith(".exe") and os.name != "nt" else [exe]   # the Windows build, under Wine
     data = tempfile.mkdtemp()
-    while True:   # a free port, and the next one free for the realm
+    while True:   # a free port, and the next two free for the realm and its game servers
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         try:
-            with socket.socket() as s2:
+            with socket.socket() as s2, socket.socket() as s3:
                 s2.bind(("127.0.0.1", port + 1))
+                s3.bind(("127.0.0.1", port + 2))
             break
         except OSError:
             continue
@@ -352,6 +460,7 @@ def main():
         check(mcp_recv(m) == (0x07, struct.pack("<I", 0)), "MCP_CHARLOGON with the account's character")
         mcp_send(m, 0x07, cstr("Nobody"))
         check(mcp_recv(m)[1] == struct.pack("<I", 0x46), "MCP_CHARLOGON with no such character")
+        realm_games(m, mcp_send, mcp_recv, port + 2, data)
         mcp_send(m, 0x0A, struct.pack("<H", 7) + cstr("Hard-core"))
         check(mcp_recv(m) == (0x0A, struct.pack("<HI", 7, 0)), "MCP_CHARDELETE with its request id")
         m.close()
@@ -373,6 +482,7 @@ def main():
         check(True, "and so is his friends list")
         chars = open(os.path.join(data, "characters.txt")).read()
         check("Realmbarb\tTyrael\t4\t32\t" in chars and "Hard-core" not in chars, "the realm's characters are kept, the deleted one gone")
+        check(open(os.path.join(data, "characters", "realmbarb.d2s"), "rb").read()[0x2B] == 5, "and the game server's save of Realmbarb")
         print("%d checks passed" % passed)
     finally:
         server.terminate()

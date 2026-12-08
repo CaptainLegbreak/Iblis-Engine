@@ -1,0 +1,20 @@
+diff -ruN a/Source/Main/Unknown_004059D0.cpp b/Source/Main/Unknown_004059D0.cpp
+--- a/Source/Main/Unknown_004059D0.cpp	2026-12-07 02:57:20.185029105 -0800
++++ b/Source/Main/Unknown_004059D0.cpp	2026-12-07 14:52:22.763625218 -0800
+@@ -134,10 +134,15 @@
+ void __cdecl sub_0043CBF0_Nop(void); // 0x0043CBF0
+ void __cdecl WINMAIN_ShutdownInterface(void); // 0x0044B420
+ 
++// Iblis Engine: the server module (-server), which 1.14d left empty for Blizzard's D2Server.dll: Crossroads' game
++// server (engine/platform/GameServer.cpp, docs/CROSSROADS.md, C8).
++extern "C" D2ModeIfaceStrc* __fastcall IBLIS_ServerModeCreate(void* pContext);
++extern "C" void __cdecl IBLIS_ServerModeRelease();
++
+ extern D2ModeEntryStrc gaModeTable[6] = {
+     { 0 },
+     { (D2ModeIfaceStrc *(__fastcall *)(void*))&WINMAIN_InitInterface, (void (__cdecl *)())&WINMAIN_ShutdownInterface },
+-    { 0 },
++    { &IBLIS_ServerModeCreate, &IBLIS_ServerModeRelease },
+     { (D2ModeIfaceStrc *(__fastcall *)(void*))&CHATDLG_GetModuleInterface, (void (__cdecl *)())&sub_0043CBF0_Nop },
+     { (D2ModeIfaceStrc *(__fastcall *)(void*))&sub_0042E590_SetOwner, (void (__cdecl *)())&sub_0042E5A0_Nop },
+     { (D2ModeIfaceStrc *(__fastcall *)(void*))&WINMAIN_InitInterface, (void (__cdecl *)())&WINMAIN_ShutdownInterface }

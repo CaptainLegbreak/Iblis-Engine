@@ -89,6 +89,16 @@ std::uint32_t CheckCharacterName(const std::string& sName);   // 0, or MCP_CHARC
 // A new character's select record, laid out as the game server's (D2Game's CLIENTS_FillCharacterPreviewInfo):
 // its version, the gear (none), the class + 1, the colours (none), level 1, the save flags, no guild.
 std::string NewCharacterPreview(std::uint32_t nClass, std::uint16_t nFlags);
+// A new character's save as the realm hands it to the game server (C8): only the save's header, version 96, with
+// the save flag 0x01 (D2Game's PLRSAVE2_ReadSaveHeader then makes a new player, PLRSAVE2_CreateNewbiePlayer: the
+// class's starting items and stats, as 1.14d's realms started characters).
+std::string NewbieSave(const std::string& sName, std::uint32_t nClass, std::uint16_t nFlags);
+// The save checksum (Fog's FOG_ComputeChecksum), over the bytes with the checksum field zero.
+std::uint32_t SaveChecksum(const std::string& sSave);
+// What the realm reads back from a save: its save flags and level ("" or not a save: false).
+bool ReadSaveHeader(const std::string& sSave, std::uint16_t& nFlags, unsigned& nLevel, std::string& sName);
+// Diablo II's game names on a realm: 1 to 15 characters the client allows in its game-name box.
+bool CheckGameName(const std::string& sName);
 
 class Accounts
 {
@@ -123,6 +133,14 @@ enum : std::uint8_t
     kMcpNull = 0x00, kMcpStartup = 0x01, kMcpCharCreate = 0x02, kMcpCreateGame = 0x03, kMcpJoinGame = 0x04,
     kMcpGameList = 0x05, kMcpGameInfo = 0x06, kMcpCharLogon = 0x07, kMcpCharDelete = 0x0A, kMcpMotd = 0x12,
     kMcpCharList = 0x17, kMcpCharUpgrade = 0x18, kMcpCharList2 = 0x19,
+};
+
+// MCP_CREATEGAME's and MCP_JOINGAME's results, by what the client shows for them (D2Multi's ChatDlg.cpp).
+enum : std::uint32_t
+{
+    kGameOk = 0, kGameBadName = 0x1E, kGameExists = 0x1F, kGameServersDown = 0x20, kGameBadPassword = 0x29,
+    kGameMissing = 0x2A, kGameFull = 0x2B, kGameLevel = 0x2C, kGameDeadHardcore = 0x6E, kGameHardcore = 0x71,
+    kGameNightmare = 0x73, kGameHell = 0x74, kGameExpansion = 0x78, kGameClassic = 0x79, kGameLadder = 0x7D,
 };
 
 // Chat events (SID_CHATEVENT).
