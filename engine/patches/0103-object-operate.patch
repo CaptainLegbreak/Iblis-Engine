@@ -1,0 +1,190 @@
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-07 15:57:43.767366316 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-07 15:54:51.969635869 -0800
+@@ -2707,6 +2707,11 @@
+     return D2GAME_CreateItemEx(pGame, &tItemDrop, 0);
+ }
+ 
++// Iblis Engine: a behaviour's gold and item made beside pSource (a monster dying, an object operated, 0103)
++extern "C" int IBLIS_DropFlatAt(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nItemLevel, int nGold,
++    const char* szItem, int nDropLevel, int nQuality, const char* szPrefix, const char* szSuffix, const char* szUnique,
++    const char* szChargedSkill, int nChargedLevel, int nCharges);
++
+ extern "C" int IBLIS_DropByBehaviour(D2GameStrc* pGame, D2UnitStrc* pMonster, D2UnitStrc* pPlayer, int nLevelId, int nItemLevel,
+     int nBaseLevel, int bUnique)
+ {
+@@ -2725,6 +2730,16 @@
+             STATLIST_UnitGetStatValue(pMonster, STAT_LEVEL, 0), nBaseLevel, pGame->nDifficulty, bUnique, nSeed, &nGold, &szItem,
+             &nDropLevel, &nQuality, &szPrefix, &szSuffix, &szUnique, &szChargedSkill, &nChargedLevel, &nCharges))
+         return 0;
++    return IBLIS_DropFlatAt(pGame, pMonster, pPlayer, nItemLevel, nGold, szItem, nDropLevel, nQuality, szPrefix, szSuffix,
++                            szUnique, szChargedSkill, nChargedLevel, nCharges);
++}
++
++extern "C" int IBLIS_DropFlatAt(D2GameStrc* pGame, D2UnitStrc* pMonster, D2UnitStrc* pPlayer, int nItemLevel, int nGold,
++    const char* szItem, int nDropLevel, int nQuality, const char* szPrefix, const char* szSuffix, const char* szUnique,
++    const char* szChargedSkill, int nChargedLevel, int nCharges)
++{
++    if (!pGame || !pMonster)
++        return 0;
+     if (nGold > 0)
+     {
+         if (D2UnitStrc* pGold = IBLIS_DropItemAt(pGame, pMonster, DATATBLS_GetItemIdFromItemCode(' dlg'), nItemLevel, 2, 0, 0, -1))
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-07 15:57:43.749411782 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-07 15:54:51.992057204 -0800
+@@ -2342,6 +2342,105 @@
+ // 0x00584420
+ extern "C" int IBLIS_ColossalAltarOperate(D2GameStrc* pGame, D2UnitStrc* pAltar);   // Iblis Engine: AiThink4.cpp
+ 
++#include "IblisModItem.h"
++extern "C" int IBLIS_DropFlatAt(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nItemLevel, int nGold,
++    const char* szItem, int nDropLevel, int nQuality, const char* szPrefix, const char* szSuffix, const char* szUnique,
++    const char* szChargedSkill, int nChargedLevel, int nCharges);   // Iblis Engine: ITEMS/Items.cpp (0103)
++D2UnitStrc* __fastcall D2GAME_SpawnMonster(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nMonsterId, int nAnimMode, int nMaxSearchRings, short nFlags); // 0x005B2F20
++int __stdcall FOG_GetLinkIndex(D2TxtLinkStrc* pLink, const char* szText, int bLogError); // 0x006BD3C0
++
++// Iblis Engine: an object.operate behaviour's commands on its object (engine/patches/0103)
++static int IBLIS_ObjectSetModeSide(void* pG, void* pO, int nMode, int bSelectable)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    D2UnitStrc* pObject = (D2UnitStrc*)pO;
++    if (!pGame || !pObject)
++        return 0;
++    UNITS_ChangeAnimMode(pObject, nMode == 1 ? OBJMODE_OPERATING : nMode == 2 ? OBJMODE_OPENED : OBJMODE_NEUTRAL);
++    if (!bSelectable)
++        UNIT_ClearFlag(pObject, UNITFLAG_TARGETABLE);
++    if (nMode == 1)
++    {
++        // as Diablo II's barrel: its operating frames play, then the end of the animation is the game's
++        D2ObjectsTxt* pRecord = DATATBLS_GetObjectsTxtRecord(pObject->dwClassId);
++        EVENT_SetEvent(pGame, pObject, EVENTTYPE_ENDANIM, (pRecord->dwFrameCnt[1] >> 8) + pGame->dwGameFrame + 1, 0, 0);
++    }
++    return 1;
++}
++
++static int IBLIS_ObjectDropSide(void* pG, void* pO, void* pP, int nGold, const char* szItem, int nItemLevel, int nQuality,
++    const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges)
++{
++    return IBLIS_DropFlatAt((D2GameStrc*)pG, (D2UnitStrc*)pO, (D2UnitStrc*)pP, nItemLevel, nGold, szItem, nItemLevel, nQuality,
++                            szPrefix, szSuffix, szUnique, szChargedSkill, nChargedLevel, nCharges);
++}
++
++static int IBLIS_ObjectSpawnSide(void* pG, void* pO, const char* szMonster)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    D2UnitStrc* pObject = (D2UnitStrc*)pO;
++    const int nMonsterId = pGame && pObject ? FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, szMonster, 0) : -1;
++    if (nMonsterId < 0)
++        return 0;
++    D2CoordStrc tAt = {};
++    UNITS_GetCoords(pObject, &tAt);
++    return D2GAME_SpawnMonster(pGame, UNITS_GetRoom(pObject), tAt.nX, tAt.nY, nMonsterId, 1, 4, 0) ? 1 : 0;
++}
++
++// the behaviour registered under the object row's Name, looked up once per objects.txt row (none without a mod)
++static int IBLIS_ObjectOperateNative(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pObject, D2ObjectsTxt* pRecord)
++{
++    static void* apBehaviours[2048];
++    static void* const pNone = (void*)&apBehaviours;
++    const int nRow = pObject ? (int)pObject->dwClassId : -1;
++    if (!pRecord || !pPlayer || pPlayer->dwUnitType != UNIT_PLAYER || nRow < 0 || nRow >= 2048)
++        return 0;
++    if (!apBehaviours[nRow])
++    {
++        void* pfn = IBLIS_ModObjectBehaviour((const char*)pRecord);   // the row starts with its Name
++        apBehaviours[nRow] = pfn ? pfn : pNone;
++    }
++    if (apBehaviours[nRow] == pNone)
++        return 0;
++    D2CoordStrc tAt = {};
++    UNITS_GetCoords(pObject, &tAt);
++    IblisObjectOperateState tState = {};
++    tState.szObject = (const char*)pRecord;
++    tState.nObjectId = pObject->dwUnitId;
++    tState.nX = tAt.nX;
++    tState.nY = tAt.nY;
++    tState.nLevelId = DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pObject));
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pObject);
++    if (pRoom && pRoom->pDrlgRoom && pRoom->pDrlgRoom->ptDrlgLevel)
++    {
++        D2DrlgLevelStrc* pLevel = pRoom->pDrlgRoom->ptDrlgLevel;
++        tState.nOriginX = 5 * pLevel->nPosX;
++        tState.nOriginY = 5 * pLevel->nPosY;
++        if (pLevel->pDrlg)
++            tState.nGameSeed = pLevel->pDrlg->dwGameLowSeed;
++    }
++    tState.nDifficulty = pGame->nDifficulty;
++    const int nAnimMode = UNIT_GetAnimMode(pObject);
++    tState.nMode = nAnimMode == OBJMODE_OPERATING ? 1 : nAnimMode == OBJMODE_OPENED ? 2 : 0;
++    static char aszClasses[64][5];   // playerclass.txt codes, kept as 4 characters a row
++    tState.szUserClass = "";
++    if (sgptDataTables->pPlayerClassTxt && pPlayer->dwClassId < 64)
++    {
++        char* sz = aszClasses[pPlayer->dwClassId];
++        for (int i = 0; i < 4; ++i)
++            sz[i] = ((const char*)sgptDataTables->pPlayerClassTxt)[4 * pPlayer->dwClassId + i];
++        sz[4] = 0;
++        for (int i = 3; i >= 0 && (sz[i] == ' ' || !sz[i]); --i)
++            sz[i] = 0;
++        tState.szUserClass = sz;
++    }
++    tState.nUserId = pPlayer->dwUnitId;
++    if (D2ObjectControlStrc* pControl = OBJRGN_GetObjectControlFromGame(pGame, UNITS_GetRoom(pObject)))
++        tState.nSeed = (unsigned int)SEED_RollRandomNumber(&pControl->pSeed);
++    IblisObjectSide tSide = { pGame, pObject, pPlayer, &IBLIS_ObjectSetModeSide, &IBLIS_ObjectDropSide, &IBLIS_ObjectSpawnSide };
++    return IBLIS_ModObjectOperate(apBehaviours[nRow], &tState, &tSide);
++}
++
+ int __fastcall OBJECTS_OperateHandler(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned short nObjectType, int nObjectGUID, int* pResult)
+ {
+ 
+@@ -2366,6 +2465,11 @@
+         }
+     }
+ 
++    if (IBLIS_ObjectOperateNative(pGame, pPlayer, pObject, pObjectTxtRecord))
++    {
++        return 0;   // Iblis Engine: the row's object.operate behaviour handled it (0103)
++    }
++
+     if (pObjectTxtRecord->nOperateFn == 74 && !gpfnObjOperateFunctions[74])
+     {
+         // Iblis Engine: D2R's OperateFn 74, the colossal altar (an empty slot in 1.14d): wakes the Colossal Ancients
+diff -ruN a/Source/Include/IblisModItem.h b/Source/Include/IblisModItem.h
+--- a/Source/Include/IblisModItem.h	2026-12-07 15:57:43.782573604 -0800
++++ b/Source/Include/IblisModItem.h	2026-12-07 15:54:51.991409194 -0800
+@@ -28,3 +28,33 @@
+ extern "C" void* IBLIS_ModItemBehaviour(const char* szCode);
+ // runs the behaviour: 0 not handled (the game's own use follows), 1 used up, 2 not used (the item stays)
+ extern "C" int IBLIS_ModItemUse(void* pfnBehaviour, const IblisItemUseState* pState, const IblisItemUseSide* pSide);
++
++// Iblis Engine: objects in native code (engine/patches/0103). An object.operate behaviour registered under an
++// objects.txt row's Name runs when a player operates an object of that row, on the server, before its OperateFn.
++struct IblisObjectSide
++{
++    void* pGame;
++    void* pObject;
++    void* pPlayer;
++    int (*pfnSetMode)(void* pGame, void* pObject, int nMode, int bSelectable);
++    int (*pfnDrop)(void* pGame, void* pObject, void* pPlayer, int nGold, const char* szItem, int nItemLevel, int nQuality,
++                   const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill,
++                   int nChargedLevel, int nCharges);
++    int (*pfnSpawn)(void* pGame, void* pObject, const char* szMonster);
++};
++
++struct IblisObjectOperateState
++{
++    const char* szObject;       // its objects.txt Name
++    unsigned int nObjectId;
++    int nX, nY, nLevelId, nDifficulty, nMode;
++    const char* szUserClass;
++    unsigned int nUserId;
++    unsigned int nSeed;
++    int nOriginX, nOriginY;     // the level's top corner in sub-tiles
++    unsigned int nGameSeed;
++};
++
++extern "C" void* IBLIS_ModObjectBehaviour(const char* szObject);
++// runs the behaviour: 0 not handled (the row's OperateFn follows), 1 handled
++extern "C" int IBLIS_ModObjectOperate(void* pfnBehaviour, const IblisObjectOperateState* pState, const IblisObjectSide* pSide);

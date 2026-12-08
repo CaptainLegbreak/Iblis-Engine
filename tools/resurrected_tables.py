@@ -55,6 +55,9 @@ TABLES = {
 COLOSSAL_LEVEL = 'Act 5 - Colossal Summit'
 COLOSSAL_MAP = 'Expansion/mountaintop/MtnTop.ds1'
 COLOSSAL_STATUES = ('ua1', 'ua2', 'ua3', 'ua4', 'ua5')
+# the fight's reward: the last Ancient standing drops one of its two Colossal Jewels (misc.txt cjw, uniqueitems.txt)
+COLOSSAL_JEWELS = ("defender's bile", "defender's fire", "guardian's thunder", "guardian's light", "protector's frost",
+                   "protector's stone")
 
 # The D2R AIs the engine runs natively (their monai.txt rows are added; the others stay stand-ins, AI_STAND_INS).
 NATIVE_AIS = ('GenericPet', 'ColossalWhirlwind', 'ColossalThrow', 'ColossalLeap', 'ColBarbWhirl', 'ColBarbThrow',
@@ -74,10 +77,10 @@ NEW_ROWS = {
     'monai': lambda name, row: name in NATIVE_AIS,
     'levels': lambda name, row: name == COLOSSAL_LEVEL,
     'lvlprest': lambda name, row: name == COLOSSAL_LEVEL,
-    'misc': lambda name, row: name.lower() in COLOSSAL_STATUES,
+    'misc': lambda name, row: name.lower() in COLOSSAL_STATUES + ('cjw',),
     'cubemain': lambda name, row: 'Colossal Summit' in name,
     'properties': lambda name, row: name.lower() in NEW_PROPERTIES,
-    'uniqueitems': lambda name, row: name.lower() in WARLOCK_UNIQUES or (any(c.lower().startswith('pierce-immunity-') for c in row) and not name.lower().startswith(('precrafted', 'crafted'))),
+    'uniqueitems': lambda name, row: name.lower() in WARLOCK_UNIQUES or name.lower() in COLOSSAL_JEWELS or (any(c.lower().startswith('pierce-immunity-') for c in row) and not name.lower().startswith(('precrafted', 'crafted'))),
 }
 RENAME_IN_PLACE = {'itemstatcost'}
 
@@ -241,6 +244,12 @@ def main():
                 cols.append((c, -2))
             elif table == 'uniqueitems' and c.lower() == 'enabled':   # D2R's has a disabled column instead
                 cols.append((c, -3))
+            elif table == 'monstats' and re.match(r'(?i)^treasureclass[1-4](\(n\)|\(h\))?$', c):
+                # D2R names 1.14d's TreasureClass1-4 by kind: TreasureClass, ...Champ, ...Unique, ...Quest
+                m = re.match(r'(?i)^treasureclass([1-4])(.*)$', c)
+                d2r = 'treasureclass' + ('', 'champ', 'unique', 'quest')[int(m.group(1)) - 1] + m.group(2).lower()
+                if d2r in dlow:
+                    cols.append((c, dlow.index(d2r)))
             elif table == 'lvlprest' and c.lower() == 'expansion':   # D2R's has none: an expansion map, as the Arreat Summit's
                 cols.append((c, -3))
         # columns 1.14d's table lacks that the engine keeps beside it (engine/platform/Mods.cpp): skills' Param9-Param20 and calc5-calc10, missiles' Radius
@@ -434,6 +443,12 @@ def main():
         if c.lower() in [x.lower() for x in sh_d]:
             i = [x.lower() for x in sh_d].index(c.lower())
             roots |= {r[i] for r in sr_d if i < len(r) and r[i]}
+    # and the treasure classes of the monsters the mod adds (the Colossal Ancients' Uber Talic, Uber Madawc, Uber Korlic)
+    mhd_low = [x.lower() for x in plans['monstats'][1]]
+    for r in plans['monstats'][4]:
+        for i, c in enumerate(mhd_low):
+            if c.startswith('treasureclass') and 'desecrated' not in c and 'herald' not in c and i < len(r) and r[i]:
+                roots.add(r[i])
     need, stack = set(), [r for r in roots if live(r)]
     while stack:
         n = stack.pop().split(',')[0].strip()

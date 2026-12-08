@@ -224,6 +224,26 @@ typedef struct IblisItemRequirement
 } IblisItemRequirement;
 typedef int (*IblisItemRequirementFn)(IblisItemRequirement* pReq);
 
+/* An object.operate behaviour, registered under an objects.txt row's Name (case-blind), runs on the server when a player
+ * operates an object of that row (a click on it), before the row's OperateFn (engine/patches/0103). It answers 0 to
+ * let the row's OperateFn run as before, 1 when it handled the use. While it runs, IblisEngine's Object commands act on
+ * the object: its mode, items and gold dropped at it, a monster made beside it. */
+typedef struct IblisObjectOperate
+{
+    int nSize;
+    const char* szObject;       /* its objects.txt Name */
+    unsigned int nObjectId;
+    int nX, nY;                 /* its subtile */
+    int nLevelId, nDifficulty;
+    int nMode;                  /* 0 neutral, 1 operating, 2 opened (objects' modes NU, OP, ON) */
+    const char* szUserClass;    /* the player's playerclass.txt code */
+    unsigned int nUserId;
+    unsigned int nSeed;         /* a draw from the object's region seed, for the behaviour's own rolls */
+    int nOriginX, nOriginY;     /* the level's top corner in sub-tiles, as IblisMonster's */
+    unsigned int nGameSeed;     /* the game's seed, as the level's generator and populate behaviours got it */
+} IblisObjectOperate;
+typedef int (*IblisObjectOperateFn)(const IblisObjectOperate* pOperate);
+
 /* monster.drop: what a monster killed in a place drops, in place of its treasure class (engine/patches/0089; a
  * place's "drop" names the behaviour). Called on the server as the monster dies. The behaviour writes gold and at most
  * one item and returns 1 when that is the drop (nothing included); 0 leaves the monster to its treasure class. Names
@@ -367,6 +387,14 @@ typedef struct IblisEngine
      * null), and a heal of life and mana added up to the most, as a Diablo potion heals (engine/patches/0095) */
     int (*ItemUserLife)(int* pnLife, int* pnMaxLife, int* pnMana, int* pnMaxMana);
     int (*ItemUserHeal)(int nLife, int nMana);
+    /* From an object.operate behaviour (engine/patches/0103): the object's mode (0 neutral, 1 operating: its OP frames
+     * play, then the game goes on as for its own barrels; 2 opened), and whether it can be clicked again; an item or
+     * gold dropped beside it, as a monster.drop's IblisMonsterDrop describes one (nGold, szItem, nItemLevel, nQuality,
+     * the affixes or unique, a charged skill); a monstats Id made beside it (Diablo's sarcophagus skeleton). Each
+     * returns 1 when done. */
+    int (*ObjectSetMode)(int nMode, int bSelectable);
+    int (*ObjectDrop)(const IblisMonsterDrop* pDrop);
+    int (*ObjectSpawnMonster)(const char* szMonster);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);

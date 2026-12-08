@@ -1,0 +1,104 @@
+diff -ruN a/Source/D2Client/UI/spellsel.cpp b/Source/D2Client/UI/spellsel.cpp
+--- a/Source/D2Client/UI/spellsel.cpp	2026-12-07 16:38:38.210920029 -0800
++++ b/Source/D2Client/UI/spellsel.cpp	2026-12-07 16:38:37.506880056 -0800
+@@ -449,11 +449,12 @@
+ // 0x004A9E60
+ void __fastcall SPELLSEL_AssignHotkey(int nHotkey)
+ {
++    IblisHudScope tHud;   // Iblis Engine: the slots are in -hud's centred 800-column strip, the cursor in the screen's
+     for (int i = 0; i < 60; ++i)
+     {
+         const int nY = gtHotkeySlots.nY[i];
+         const int nX = gtHotkeySlots.nX[i];
+-        const int nMouseX = sub_00468730();
++        const int nMouseX = sub_00468730() - IblisHudScope::ActiveShift();
+         const int nMouseY = sub_00468740();
+         if (nMouseX >= nX && nMouseX <= nX + 48 && nMouseY >= nY - 48 && nMouseY <= nY)
+         {
+@@ -513,6 +514,67 @@
+     return 1;
+ }
+ 
++// Iblis Engine: Quick Cast, D2R's option, off unless -quickcast is given. A skill hotkey casts its skill at once at
++// the cursor, as a click of the mouse button the hotkey is bound to, and that button gets back the skill it had: the
++// skill is selected (1.14d's 0x3C, as the hotkey always did), cast with the button's press and release commands, then
++// the old skill is selected again. A passive skill, an aura, or the skill the button already has is only selected,
++// as in 1.14d, since an aura works only while it stays selected.
++extern "C" const char* IBLIS_CommandLine();
++int __fastcall PLAYER_PlayerCommand(int nCommand, int nX, int nY, int nKeyFlags); // 0x00462D00
++void __cdecl PLAYER_ClearCommandPending(); // 0x00462920
++
++static int gnIblisQuickCastOption = -1;
++
++static int SPELLSEL_IblisQuickCastEnabled()
++{
++    if (gnIblisQuickCastOption < 0)
++    {
++        gnIblisQuickCastOption = 0;
++        const char* pLine = IBLIS_CommandLine();
++        for (const char* p = pLine; p && *p; ++p)
++        {
++            if ((p[0] == '-' || p[0] == '/') && (p == pLine || p[-1] == ' ' || p[-1] == '\t')
++                && !_strnicmp(p + 1, "quickcast", 9) && (!p[10] || p[10] == ' ' || p[10] == '\t' || p[10] == '\r' || p[10] == '\n'))
++            {
++                gnIblisQuickCastOption = 1;
++                break;
++            }
++        }
++    }
++
++    return gnIblisQuickCastOption;
++}
++
++static void SPELLSEL_IblisSelectSkill(D2UnitStrc* pPlayer, int bLeft, int nSkillId, int nOwner)
++{
++    MSG_SendTwoDwords(0x3C, (bLeft ? 0x80000000 : 0) + nSkillId, nOwner);
++    if (bLeft)
++        SKILLS_SetLeftActiveSkill(pPlayer, nSkillId, nOwner);
++    else
++        SKILLS_SetRightActiveSkill(pPlayer, nSkillId, nOwner);
++}
++
++static void SPELLSEL_IblisQuickCast(D2UnitStrc* pPlayer, int nSlot, int nOldSkill, int nOldOwner)
++{
++    const int bLeft = gaHotkeyLeft[nSlot];
++    if (nOldSkill < 0 || (nOldSkill == gaHotkeySkills[nSlot] && nOldOwner == gaHotkeyOwners[nSlot]))
++        return;
++
++    const D2SkillsTxt* pSkillsTxt = CLIENT_GetSkillsTxtRecord(gaHotkeySkills[nSlot]);
++    if (!pSkillsTxt || BITARRAY_CHECK(pSkillsTxt->nFlags, 4) || BITARRAY_CHECK(pSkillsTxt->nFlags, 5))
++        return;
++
++    // the selection the hotkey just made is in place; the button's press and release at the cursor cast it
++    const int nX = sub_00468730();
++    const int nY = sub_00468740();
++    const int nFlags = GAME_GetClickFlags();
++    PLAYER_ClearCommandPending();
++    PLAYER_PlayerCommand(bLeft ? 0 : 3, nX, nY, nFlags);
++    PLAYER_ClearCommandPending();
++    PLAYER_PlayerCommand(bLeft ? 2 : 5, nX, nY, nFlags);
++    SPELLSEL_IblisSelectSkill(pPlayer, bLeft, nOldSkill, nOldOwner);
++}
++
+ // 0x004AA030
+ void __fastcall SPELLSEL_SelectHotkey(int nSlot)
+ {
+@@ -521,12 +583,18 @@
+     if (!SPELLSEL_IsHotkeyUsable(nSlot))
+         return;
+     D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    // Iblis Engine: -quickcast gives the button back the skill it has now
++    D2SkillStrc* pIblisOld = gaHotkeyLeft[nSlot] ? UNITS_GetLeftSkill(pPlayer) : UNITS_GetRightSkill(pPlayer);
++    const int nIblisOldSkill = pIblisOld ? SKILLS_GetSkillIdFromSkill(pIblisOld, ".\\UI\\spellsel.cpp", 0) : -1;
++    const int nIblisOldOwner = pIblisOld ? SKILLS_GetOwnerGUIDFromSkill(pIblisOld) : -1;
+     gnSelectedHotkey = nSlot;
+     MSG_SendTwoDwords(0x3C, (gaHotkeyLeft[nSlot] ? 0x80000000 : 0) + gaHotkeySkills[nSlot], gaHotkeyOwners[nSlot]);
+     if (gaHotkeyLeft[nSlot])
+         SKILLS_SetLeftActiveSkill(pPlayer, gaHotkeySkills[nSlot], gaHotkeyOwners[nSlot]);
+     else
+         SKILLS_SetRightActiveSkill(pPlayer, gaHotkeySkills[nSlot], gaHotkeyOwners[nSlot]);
++    if (SPELLSEL_IblisQuickCastEnabled())   // Iblis Engine: -quickcast
++        SPELLSEL_IblisQuickCast(pPlayer, nSlot, nIblisOldSkill, nIblisOldOwner);
+ }
+ 
+ // 0x004AA0C0
