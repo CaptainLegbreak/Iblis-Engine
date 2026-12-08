@@ -128,7 +128,7 @@ void Server::Poll(int nTimeoutMs)
     fd_set tRead, tWrite;
     FD_ZERO(&tRead);
     FD_ZERO(&tWrite);
-    SocketHandle nMax = std::max(m_hListen, std::max(m_hRealmListen, m_hLinkListen));
+    SocketHandle nMax = (std::max)(m_hListen, (std::max)(m_hRealmListen, m_hLinkListen));
     FD_SET(m_hListen, &tRead);
     FD_SET(m_hRealmListen, &tRead);
     FD_SET(m_hLinkListen, &tRead);
