@@ -330,8 +330,217 @@ extern "C" void IBLIS_PadKey(int nVirtualKey, int bDown)
     SendInput(1, &tInput, sizeof(tInput));
 }
 
+// The on-screen keyboard (0128-controller-keyboard.patch), as D2R's for a controller: while a front-end edit box has the
+// focus (a new character's name, an address), Y opens it, and it opens by itself when the box takes the focus while
+// the pad is in use. The d-pad or the left stick moves over the keys, A types the key, X erases, Y is Shift, B closes
+// it, Start closes it and presses Enter. D2Win draws it (D2WIN_IblisPadKeyboardDraw) from what this file says.
+static const char* const kKeyboardRows[4] = { "1234567890", "qwertyuiop", "asdfghjkl-", "zxcvbnm_.:" };
+enum { KEYBOARD_ROWS = 5, KEYBOARD_COLUMNS = 10 };
+// the last row: Shift, Space, erase and Done, each over a few columns
+static const struct { int nFirst, nSpan; const char* szLabel; } kKeyboardSpecial[4] = {
+    { 0, 3, "Shift" }, { 3, 3, "Space" }, { 6, 2, "Erase" }, { 8, 2, "Done" },
+};
+
+struct PadKeyboard
+{
+    int bOpen = 0;
+    int nRow = 1;
+    int nColumn = 0;
+    int bShift = 0;
+    int bEditFocus = 0;
+    unsigned int nLastInput = 0;   // the pad's last input (SDL ticks), for opening by itself
+    unsigned int nNextRepeat = 0;  // a held direction moves again then
+    int nHeldX = 0;
+    int nHeldY = 0;
+};
+
+static PadKeyboard& Keyboard()
+{
+    static PadKeyboard tKeyboard;
+    return tKeyboard;
+}
+
+static int KeyboardSpecial(int nColumn)
+{
+    for (int i = 0; i < 4; ++i)
+    {
+        if (nColumn >= kKeyboardSpecial[i].nFirst && nColumn < kKeyboardSpecial[i].nFirst + kKeyboardSpecial[i].nSpan)
+            return i;
+    }
+    return 0;
+}
+
+// What D2Win draws: whether it is open, and each key: its label (UTF-16, at most 7 characters), how many columns it
+// spans (0 where the key before covers it) and whether it is the selected one.
+extern "C" int IBLIS_PadKeyboardOpen()
+{
+    return Keyboard().bOpen;
+}
+
+extern "C" int IBLIS_PadKeyboardKey(int nRow, int nColumn, unsigned short* pLabel, int* pSelected)
+{
+    const PadKeyboard& t = Keyboard();
+    pLabel[0] = 0;
+    *pSelected = 0;
+    if (nRow < 0 || nRow >= KEYBOARD_ROWS || nColumn < 0 || nColumn >= KEYBOARD_COLUMNS)
+        return 0;
+    if (nRow < 4)
+    {
+        char c = kKeyboardRows[nRow][nColumn];
+        if (t.bShift && c >= 'a' && c <= 'z')
+            c = static_cast<char>(c - 'a' + 'A');
+        pLabel[0] = static_cast<unsigned char>(c);
+        pLabel[1] = 0;
+        *pSelected = t.nRow == nRow && t.nColumn == nColumn;
+        return 1;
+    }
+    const int nKey = KeyboardSpecial(nColumn);
+    if (kKeyboardSpecial[nKey].nFirst != nColumn)
+        return 0;
+    const char* szLabel = kKeyboardSpecial[nKey].szLabel;
+    int i = 0;
+    for (; szLabel[i] && i < 7; ++i)
+        pLabel[i] = static_cast<unsigned char>(szLabel[i]);
+    pLabel[i] = 0;
+    *pSelected = t.nRow == 4 && KeyboardSpecial(t.nColumn) == nKey;
+    if (nKey == 0 && t.bShift)
+        *pSelected |= 2;   // Shift on: drawn lit
+    return kKeyboardSpecial[nKey].nSpan;
+}
+
+static void KeyboardType(wchar_t wChar)
+{
+    INPUT aInputs[2] = {};
+    for (int i = 0; i < 2; ++i)
+    {
+        aInputs[i].type = INPUT_KEYBOARD;
+        aInputs[i].ki.wScan = static_cast<WORD>(wChar);
+        aInputs[i].ki.dwFlags = KEYEVENTF_UNICODE | (i ? KEYEVENTF_KEYUP : 0);
+    }
+    SendInput(2, aInputs, sizeof(INPUT));
+}
+
+static void KeyboardTap(int nVirtualKey)
+{
+    IBLIS_PadKey(nVirtualKey, 1);
+    IBLIS_PadKey(nVirtualKey, 0);
+}
+
+static void KeyboardMove(PadKeyboard& t, int nX, int nY)
+{
+    if (nY)
+    {
+        // into or out of the last row, keep near the same column: a special key's first column
+        t.nRow = (t.nRow + nY + KEYBOARD_ROWS) % KEYBOARD_ROWS;
+        if (t.nRow == 4)
+            t.nColumn = kKeyboardSpecial[KeyboardSpecial(t.nColumn)].nFirst;
+    }
+    if (nX)
+    {
+        if (t.nRow == 4)
+        {
+            const int nKey = (KeyboardSpecial(t.nColumn) + nX + 4) % 4;
+            t.nColumn = kKeyboardSpecial[nKey].nFirst;
+        }
+        else
+            t.nColumn = (t.nColumn + nX + KEYBOARD_COLUMNS) % KEYBOARD_COLUMNS;
+    }
+}
+
+static void KeyboardPress(PadKeyboard& t)
+{
+    if (t.nRow < 4)
+    {
+        char c = kKeyboardRows[t.nRow][t.nColumn];
+        if (t.bShift && c >= 'a' && c <= 'z')
+            c = static_cast<char>(c - 'a' + 'A');
+        KeyboardType(static_cast<wchar_t>(c));
+        return;
+    }
+    switch (KeyboardSpecial(t.nColumn))
+    {
+    case 0: t.bShift = !t.bShift; break;
+    case 1: KeyboardType(L' '); break;
+    case 2: KeyboardTap(VK_BACK); break;
+    case 3: t.bOpen = 0; break;
+    }
+}
+
+// The keyboard's turn of the menus' pad: returns 1 when it took the input (it is open).
+static int KeyboardUpdate(const IblisPad& tPad, int bEditFocus)
+{
+    PadKeyboard& t = Keyboard();
+    const unsigned int nNow = static_cast<unsigned int>(SDL_GetTicks());
+    const int bUsed = tPad.nButtons || tPad.fLeftX != 0.0f || tPad.fLeftY != 0.0f || tPad.fRightX != 0.0f || tPad.fRightY != 0.0f;
+    const int bFocusTaken = bEditFocus && !t.bEditFocus;
+    t.bEditFocus = bEditFocus;
+    if (!bEditFocus)
+    {
+        t.bOpen = 0;
+        if (bUsed)
+            t.nLastInput = nNow;
+        return 0;
+    }
+    if (!t.bOpen)
+    {
+        if ((bFocusTaken && t.nLastInput && nNow - t.nLastInput < 10000) || (tPad.nPressed & IBLIS_PAD_Y))
+        {
+            t.bOpen = 1;
+            t.nHeldX = t.nHeldY = 0;
+            t.nNextRepeat = nNow + 1000000;
+            if (bUsed)
+                t.nLastInput = nNow;
+            return 1;
+        }
+        if (bUsed)
+            t.nLastInput = nNow;
+        return 0;
+    }
+    if (bUsed)
+        t.nLastInput = nNow;
+
+    // a direction: the d-pad, or the left stick past half way; moves at once, then again every 120 ms after 300 ms
+    int nX = (tPad.nButtons & IBLIS_PAD_RIGHT) ? 1 : (tPad.nButtons & IBLIS_PAD_LEFT) ? -1 : 0;
+    int nY = (tPad.nButtons & IBLIS_PAD_DOWN) ? 1 : (tPad.nButtons & IBLIS_PAD_UP) ? -1 : 0;
+    if (!nX && !nY)
+    {
+        if (std::fabs(tPad.fLeftX) >= std::fabs(tPad.fLeftY))
+            nX = tPad.fLeftX > 0.5f ? 1 : tPad.fLeftX < -0.5f ? -1 : 0;
+        else
+            nY = tPad.fLeftY > 0.5f ? 1 : tPad.fLeftY < -0.5f ? -1 : 0;
+    }
+    if (nX != t.nHeldX || nY != t.nHeldY)
+    {
+        t.nHeldX = nX;
+        t.nHeldY = nY;
+        t.nNextRepeat = nNow + 300;
+        if (nX || nY)
+            KeyboardMove(t, nX, nY);
+    }
+    else if ((nX || nY) && nNow >= t.nNextRepeat)
+    {
+        t.nNextRepeat = nNow + 120;
+        KeyboardMove(t, nX, nY);
+    }
+
+    if (tPad.nPressed & IBLIS_PAD_A)
+        KeyboardPress(t);
+    if (tPad.nPressed & IBLIS_PAD_X)
+        KeyboardTap(VK_BACK);
+    if (tPad.nPressed & IBLIS_PAD_Y)
+        t.bShift = !t.bShift;
+    if (tPad.nPressed & IBLIS_PAD_B)
+        t.bOpen = 0;
+    if (tPad.nPressed & IBLIS_PAD_START)
+    {
+        t.bOpen = 0;
+        KeyboardTap(VK_RETURN);
+    }
+    return 1;
+}
+
 // The front end's menus by pad (engine/patches/0126-controller-menus.patch calls this from D2Win's message loop, every
-// 40 ms): the sticks move the cursor and A clicks, as the panels in the game do; the d-pad sends the arrow keys and
+// 40 ms, with whether an edit box has the focus: 0128): the sticks move the cursor and A clicks, as the panels in the game do; the d-pad sends the arrow keys and
 // Start Enter, which the lists and dialogs take; B sends Escape, the screen's back button, except where Escape would
 // leave the game (the main menu's is Exit Diablo II), which the menus say through IBLIS_PadSetMenuEscape.
 static int gbPadMenuEscape = 1;
@@ -341,10 +550,12 @@ extern "C" void IBLIS_PadSetMenuEscape(int bAllowed)
     gbPadMenuEscape = bAllowed;
 }
 
-extern "C" void IBLIS_PadMenuUpdate()
+extern "C" void IBLIS_PadMenuUpdate(int bEditFocus)
 {
     IblisPad tPad;
     if (!IBLIS_PadEnabled() || !IBLIS_PadPoll(&tPad))
+        return;
+    if (KeyboardUpdate(tPad, bEditFocus))
         return;
     const float fSpeed = 14.0f;   // as the panels' cursor (PLAYER_IblisPadCursor)
     const float fX = tPad.fLeftX + tPad.fRightX;
