@@ -39,7 +39,7 @@ the mod points at code that isn't there.
 |---|---|---|
 | R0 | The Warlock and the systems Reign of the Warlock brought: the class, his skills and demons, his items, the Colossal Ancients, Terror Zones, Sunder charms, Worldstone Shards, the shared and 10x10 stash, offline Diablo Clone and Pandemonium | done in large part (docs/WARLOCK_PORT.md, engine/patches 0018-0115) |
 | R1 | D2R's changes to 1.14d's item rows: runewords, uniques, sets, set items, base items, affixes, gems, item types | done: below |
-| R2 | D2R's new item content: the runewords of patches 2.4 and 2.6 past 1.14d's rows, the set upgrade and other cube recipes, the new magic affixes and automods | next |
+| R2 | D2R's new item content: the runewords of patches 2.4 and 2.6 past 1.14d's rows, the set upgrade and other cube recipes, the new magic affixes and automods | first part done (the rows that need no new code): below; next, the code behind the rest |
 | R3 | D2R's skill changes on the seven classes (patch 2.4 and 2.5's skill rework: skills.txt's mechanics and numbers, skilldesc) | needs each changed function checked against 1.14d's code |
 | R4 | Mercenaries and monsters: D2R's hireling rework (2.4), monster changes, its new AI and monster columns | |
 | R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; the shared stash and auto gold are done |
@@ -68,3 +68,30 @@ completed in 1.14d's empty rows: Authority, Flickering Flame, Mist, Obsession, P
 Wisdom), 29 uniques (patch 2.4's buffs: Griswold's Edge, Executioner's Justice, the Atlantian, ...), 7 set items and 15
 sets (2.4's set bonuses), 36 weapons (throwing weapons' stacks, vendor lists, sockets), 54 armours (shield and boot
 damage), 9 misc items and 6 item types (D2R's sword, knife, spear and polearm groups).
+
+## R2: D2R's new item rows
+
+`resurrected_tables.py` adds D2R's rows that 1.14d's runes, sets, setitems, magicprefix, magicsuffix, automagic and
+cubemain lack, each checked against what the game will have (1.14d's rows and the mod's own): a row naming a
+property, a skill or state, a rune, an item, an item type or a set the game lacks is left out whole and listed, as are
+the rows D2R itself switched off (disabled recipes, unspawnable affixes, an incomplete runeword). The skills a new row
+may name are 1.14d's and the Warlock's, whose code is ported; D2R's other new skills (Mark of the Bear, of the Wolf)
+are rows without code yet.
+
+- **Keys:** D2R names an affix's levels alike (Chaotic for a charm and for a weapon), and a patch adds rows by key, so
+  the second and later get a key of their own (`Chaotic#2`) with a string naming it as D2R does. cubemain's new rows
+  are D2R's rows after 1.14d's 151 (D2R keeps 1.14d's first, reworded, so they are matched by place, not description).
+- **Names:** sets', set items' and affixes' keys are their English names and the runewords' are `Runeword171` and
+  on, so the mod's strings name them (`strings/00-names.json`); D2R's own string files (`--strings`) win where given.
+
+What it adds with D2R 3.4's tables:
+- 10 runewords: Hustle (armour and weapon), Ground, Temper, Hearth, Cure, Bulwark, Coven, Vigilance, Ritual.
+- 3 sets and their 13 items: Warlord's Glory, Bane's Garments, Horazon's Splendor.
+- 16 prefixes, 8 suffixes and 8 automods: the Warlock's skill-tab and class affixes (Chaotic, Sullied, Fiendish,
+  Devil's, of Miasma Bolt, of Lethargy, ...) and D2R's magic and fire automods (of Shadows to of Nightmares, of Ember
+  to of Inferno).
+- 4 cube recipes: set items upgraded from normal to exceptional and from exceptional to elite.
+
+Left out until their code is ported: Mosaic (`charge-noconsume`), Metamorphosis (Mark of the Bear and of the Wolf),
+the six crafted Sunder charm recipes (their precrafted charms), and the pierce affixes' groups
+(`virulent-affix1` and the like).
