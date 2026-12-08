@@ -9,7 +9,7 @@
 //
 // The realm decides; this server keeps nothing of its own. The link is text, one message a line, fields split by
 // tabs, bytes in hex:
-//   to the realm:   HELLO key address version / CREATED request gameid / LOAD gameid name account /
+//   to the realm:   HELLO key address version lock-token lock-lines / CREATED request gameid / LOAD gameid name account /
 //                   SAVE name account bytes / ENTER gameid name class level / LEAVE gameid name account level flags
 //                   preview / CLOSE gameid / UNLOCK name account
 //   from the realm: WELCOME / CREATE request flags name password description players difference /
@@ -65,6 +65,9 @@ int __stdcall SrvRecvDatabaseCharacter(int nClientId, const unsigned char* pSave
                                        D2FileTimeStrc* pSaveCreationTimestamp, int nCharSaveTransactionToken);
 extern D2GameDataTableStrc gtGameDataTable;
 extern char gtGameList[4];
+// The engine's multiplayer lock (engine/platform/Mods.cpp): its token and lines, given to the realm (C10).
+extern "C" unsigned int IBLIS_ModLockToken();
+extern "C" const char* IBLIS_ModLockLines();
 
 // The game's module slot (Source/Include/D2FogTypes.h's D2ModeIfaceStrc): one function, run with the config.
 struct IblisModeIface
@@ -281,7 +284,8 @@ void Connect()
         t.bWelcomed = false;
         t.sIn.clear();
         t.sOut.clear();
-        Send({"HELLO", t.sKey, t.sAddress, "1"});
+        const std::string sLines = IBLIS_ModLockLines();
+        Send({"HELLO", t.sKey, t.sAddress, "1", std::to_string(IBLIS_ModLockToken()), Hex(sLines.data(), sLines.size())});
         Log("connected to the realm at " + t.sRealm);
     }
     else if (h != INVALID_SOCKET)

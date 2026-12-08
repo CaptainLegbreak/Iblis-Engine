@@ -61,8 +61,8 @@ struct Client
     Account* pAccount = nullptr;
     std::string sAccount, sUser, sStat, sChannel, sGame, sLastWhisperFrom;
     std::string sCharacter;             // the realm character it logged on with (MCP_CHARLOGON)
-    std::uint32_t nLockToken = 0;   // its mod lock (E6), given with kSetLock; 0 before
-    std::string sLock;
+    std::uint32_t nLockToken = 0;   // its mod lock (E6), given with kSetLock or (the realm) MCP_STARTUP; 0 before
+    std::string sLock;              // the lock's lines; a game server's comes with its HELLO
     bool bInChat = false;
     std::uint32_t nLocalAddress4 = 0;   // the server's own address on this connection, network order
 };
@@ -128,6 +128,7 @@ public:
     std::string StatusLine() const;
 
 private:
+    const Client* RealmLock() const;   // the game server whose lock the realm's games run (C10), or null
     void Log(const std::string& sText);
     void Drop(int nId);
     void Receive(Client& tClient);

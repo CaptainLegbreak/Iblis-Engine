@@ -473,7 +473,8 @@ void Server::HandleRealm(Client& tClient, std::uint8_t nMessage, const std::stri
         return;
     if (nMessage == kMcpStartup)
     {
-        // The cookie the lobby gave (SID_LOGONREALMEX), then the words it gave back and the unique name.
+        // The cookie the lobby gave (SID_LOGONREALMEX), then the words it gave back and the unique name; the
+        // engine's client then adds its multiplayer lock (C10): its token and lines.
         const std::uint32_t nCookie = r.U32();
         std::uint32_t nResult = 0x0C;   // "no Battle.net connection detected"
         for (size_t i = 0; i < m_aTickets.size(); ++i)
@@ -486,9 +487,19 @@ void Server::HandleRealm(Client& tClient, std::uint8_t nMessage, const std::stri
                 nResult = tClient.pAccount ? 0 : 0x0C;
                 break;
             }
+        Reader tRest(sBody);
+        tRest.n = 4 * 16;   // the cookie and the 15 words after it
+        tRest.Str();         // the unique name
+        const std::uint32_t nLockToken = tRest.U32();
+        const std::string sLockLines = tRest.Str();
+        tClient.nLockToken = tRest.bad ? 0 : nLockToken;
+        tClient.sLock = tRest.bad ? std::string() : sLockLines.substr(0, 8192);
         Log("realm startup for \"" + tClient.sAccount + "\": " + std::to_string(nResult));
         Writer w;
         w.U32(nResult);
+        // The realm's games' lock, for the engine's client to name the mods that differ (1.14d reads the result only).
+        if (const Client* pLock = RealmLock())
+            w.Str(pLock->sLock);
         SendRealm(tClient, kMcpStartup, w);
         if (nResult)
             tClient.bClosing = true;
@@ -1412,6 +1423,14 @@ void Server::ReceiveLink(Client& tClient)
     }
 }
 
+const Client* Server::RealmLock() const
+{
+    for (const auto& tEntry : m_aClients)
+        if (tEntry.second.eMode == Client::Link && tEntry.second.bLinked && !tEntry.second.bClosing)
+            return &tEntry.second;
+    return nullptr;
+}
+
 RealmGame* Server::FindRealmGame(const std::string& sName)
 {
     for (RealmGame& t : m_aRealmGames)
@@ -1493,6 +1512,18 @@ void Server::HandleLink(Client& tLink, const std::vector<std::string>& a)
             else
                 Log("game server " + std::to_string(tLink.nId) + ": \"" + a[2] + "\" isn't an IPv4 address");
         }
+        // Its multiplayer lock (C10): every game server of a realm runs the same gameplay mods.
+        std::string sLines;
+        tLink.nLockToken = a.size() >= 6 ? static_cast<std::uint32_t>(std::strtoul(a[4].c_str(), nullptr, 10)) : 0;
+        tLink.sLock = a.size() >= 6 && LinkUnhex(a[5], sLines) ? sLines : std::string();
+        if (const Client* pLock = RealmLock())
+            if (!LocksMatch(pLock->nLockToken, tLink.nLockToken))
+            {
+                Log("game server " + std::to_string(tLink.nId) + " refused: other gameplay mods than the realm's game servers");
+                tLink.bClosing = true;
+                tLink.bDead = true;
+                return;
+            }
         tLink.bLinked = true;
         SendLink(tLink, {"WELCOME"});
         Log("game server " + std::to_string(tLink.nId) + " linked");
@@ -1651,6 +1682,9 @@ void Server::McpCreateGame(Client& tClient, Reader& r)
         return Answer(kGameBadName);
     if ((pCharacter->nFlags & 0x0C) == 0x0C)
         return Answer(kGameDeadHardcore);
+    if (const Client* pLock = RealmLock())
+        if (!LocksMatch(pLock->nLockToken, tClient.nLockToken))
+            return Answer(kGameOtherMods);
     if (FindRealmGame(tGame.sName))
         return Answer(kGameExists);
     for (const PendingCreate& t : m_aCreates)
@@ -1716,6 +1750,12 @@ void Server::McpJoinGame(Client& tClient, Reader& r)
     else if (((pGame->nFlags & 0x200000) != 0) != ((pCharacter->nFlags & 0x40) != 0))
         nResult = kGameLadder;
     Client* pLink = nullptr;
+    if (!nResult)
+    {
+        auto it = m_aClients.find(pGame->nLink);
+        if (it != m_aClients.end() && !LocksMatch(it->second.nLockToken, tClient.nLockToken))
+            nResult = kGameOtherMods;
+    }
     if (!nResult)
     {
         auto it = m_aClients.find(pGame->nLink);

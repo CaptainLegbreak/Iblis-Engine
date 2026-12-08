@@ -1,0 +1,102 @@
+diff -ruN a/Source/D2Game/GAME/CCmd.cpp b/Source/D2Game/GAME/CCmd.cpp
+--- a/Source/D2Game/GAME/CCmd.cpp	2026-12-07 17:17:34.502044076 -0800
++++ b/Source/D2Game/GAME/CCmd.cpp	2026-12-07 17:17:21.202086194 -0800
+@@ -134,6 +134,14 @@
+                 SERVER_HackListClient(nClientId, ".\\GAME\\CCmd.cpp", 0x14B);
+             }
+         }
++        // Iblis Engine: on a Crossroads realm (C10), the multiplayer lock still: the game server's gameplay mods
++        // against the joining client's (the realm checked them at its logon; this is the game server's own check).
++        else if (const unsigned int nLock = IBLIS_ModLockCheck(p67->dwVersion, p67->dwJoinConstant, p67->szClientName))
++        {
++            D2GAME_PACKETS_SendSystemError(nClientId, nLock);
++            SERVER_HackListClient(nClientId, ".\\GAME\\CCmd.cpp", 0x14B);
++            break;
++        }
+         char szAccountName[0x34];
+         int n48;
+         int n4C;
+diff -ruN a/Source/D2MCPClient/Unknown_0044A170.cpp b/Source/D2MCPClient/Unknown_0044A170.cpp
+--- a/Source/D2MCPClient/Unknown_0044A170.cpp	2026-12-07 17:17:34.108152096 -0800
++++ b/Source/D2MCPClient/Unknown_0044A170.cpp	2026-12-07 17:16:59.854847466 -0800
+@@ -59,6 +59,7 @@
+ #include "D2MCPClientApi.h"
+ #include "D2MCPClientApi2.h"
+ #include "D2LangDecls.h"
++#include "IblisPlatform.h"   // Iblis Engine: the multiplayer lock on Crossroads' realms (C10)
+ 
+ 
+ extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(); // 0x006CC260
+@@ -312,6 +313,8 @@
+ // 0x0044AB80
+ int __fastcall WINMAIN_HandleMcpConnectResult(D2McpPacketValueStrc* pPacket, int nSize)
+ {
++    // Iblis Engine: a Crossroads realm puts its games' multiplayer lock after the result (C10).
++    IBLIS_CrossroadsSetRealmLock(nSize > 5 ? (const char*)pPacket + 5 : 0, nSize - 5);
+     CHATDLG_SetMcpResult(pPacket->nValue);
+     SetEvent(ghConnectEvent);
+     return 1;
+@@ -592,7 +595,15 @@
+     tPacket.nValue35 = pRecord->nData[15];
+     tPacket.nValue39 = pRecord->nData[16];
+     tPacket.nValue3D = pRecord->nData[17];
+-    WINMAIN_AppendPacketString(tPacket.szText, (const char*)&pRecord->nData[0x12], sizeof(tPacket.szText), &nSize);
++    char* pEnd = WINMAIN_AppendPacketString(tPacket.szText, (const char*)&pRecord->nData[0x12], sizeof(tPacket.szText), &nSize);
++    // Iblis Engine: after the unique name, the client's multiplayer lock, its token and lines (Crossroads' realm, C10;
++    // only Crossroads servers are reached, which read it).
++    const unsigned int nToken = IBLIS_ModLockToken();
++    memcpy(pEnd, &nToken, 4);
++    nSize += 4;
++    const char* szLines = IBLIS_ModLockLines();
++    if (strlen(szLines) + 1 < sizeof(tPacket.szText) - nSize)
++        WINMAIN_AppendPacketString(pEnd + 4, szLines, sizeof(tPacket.szText), &nSize);
+     const unsigned int nTotal = nSize + 0x41;
+     D2_ASSERT(nTotal < 0xFFFF, 0x5C);
+     return D2QSSOCKET_SendPacket(gpMcpConnection, &tPacket.nPacketId, nTotal);
+diff -ruN a/Source/D2Multi/Src/ChatDlg.cpp b/Source/D2Multi/Src/ChatDlg.cpp
+--- a/Source/D2Multi/Src/ChatDlg.cpp	2026-12-07 17:17:34.154456590 -0800
++++ b/Source/D2Multi/Src/ChatDlg.cpp	2026-12-07 17:17:33.616363234 -0800
+@@ -5,6 +5,7 @@
+ #define D2_UINTPTR unsigned int
+ #endif
+ #include "D2Multi.h"
++extern "C" const wchar_t* IBLIS_CrossroadsLockRefusedText();   // Iblis Engine: Crossroads' realm lock (C10, engine/platform/Mods.cpp)
+ 
+ #include "D2LaunchRequest.h"
+ 
+@@ -3779,6 +3780,10 @@
+                         D2Win_StopMessageLoop();
+                         return 1;
+                     }
++                    case 0x30:   // Iblis Engine: the realm's games run other gameplay mods (Crossroads, C10)
++                        gnChatLaunchMode = 0;
++                        CHATDLG_ShowWait((const Unicode*)IBLIS_CrossroadsLockRefusedText(), sub_0043DAF0_OnConnect);
++                        break;
+                     case 42:
+                         gnChatLaunchMode = 0;
+                         CHATDLG_ShowWait(D2LANG_GetStringFromTblIndex(0x1427), sub_0043DAF0_OnConnect);
+@@ -3854,6 +3859,10 @@
+                         gwSavedRequestId = gwRequestId;
+                         gpLaunchFuncs->pfnRefreshGame(gpCharInfo->szGameName, gpCharInfo->szText0x245, &gszEmptyAssertText, 0);
+                         break;
++                    case 0x30:   // Iblis Engine: the realm's games run other gameplay mods (Crossroads, C10)
++                        gnChatLaunchMode = 0;
++                        CHATDLG_ShowWait((const Unicode*)IBLIS_CrossroadsLockRefusedText(), sub_0043DAF0_OnConnect);
++                        break;
+                     case 30:
+                         gnChatLaunchMode = 0;
+                         CHATDLG_ShowWait(D2LANG_GetStringFromTblIndex(0x1411), sub_0043DAF0_OnConnect);
+diff -ruN a/Source/Include/IblisPlatform.h b/Source/Include/IblisPlatform.h
+--- a/Source/Include/IblisPlatform.h	2026-12-07 17:17:34.519165036 -0800
++++ b/Source/Include/IblisPlatform.h	2026-12-07 17:16:59.852918793 -0800
+@@ -31,6 +31,10 @@
+ extern "C" int IBLIS_ModLockVersion(int nVersion);                 // the join packet's version: 0xE, or the lock's
+ extern "C" unsigned int IBLIS_ModLockKey(unsigned int nKey);       // the join packet's nKey2: 1.14d's, or the lock's token
+ extern "C" unsigned int IBLIS_ModLockCheck(int nVersion, unsigned int nKey, const char* szClientName);   // the host's answer: 0, 0x10 or 0x30
++extern "C" unsigned int IBLIS_ModLockToken();                      // the lock's token, as the join packet carries it (C10)
++extern "C" const char* IBLIS_ModLockLines();                       // its lines, "" with no gameplay mods
++extern "C" void IBLIS_CrossroadsSetRealmLock(const char* pText, int nSize);   // the realm's lock, from its MCP_STARTUP answer
++extern "C" const wchar_t* IBLIS_CrossroadsLockRefusedText();       // what a realm game refusing a client's mods shows (0x30)
+ extern "C" const wchar_t* IBLIS_ModLockRefusedText();              // what a client refused for its mods shows                                          // -profile's name, or ""
+ // Player classes (docs/MODDING.md, "Classes"): 1.14d's seven, then each mod's manifest "classes" in load order.
+ extern "C" int IBLIS_ModClassCount();
