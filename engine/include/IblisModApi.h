@@ -500,6 +500,11 @@ typedef struct IblisEngine
      * is its scroll rate (Diablo II's own talk strings start so), 60 otherwise. Each returns 1 when done. */
     int (*QuestTalkTaken)(void);
     int (*QuestText)(const char* szStringKey, const char* szSound);
+    /* engine/patches/0131: QuestText as Diablo shows it in a place with Diablo's quest box (manifest "uiArt"
+     * "questTextBox", "questTextFont", "questTextFontTable"): Diablo's parchment box, its font, scrolling at nSpeed
+     * (Diablo's text table's txtspd, 1 to 9; 0 for 5), closed by a click or Esc as Diablo's is. Elsewhere it is
+     * QuestText. Returns 1 when sent. */
+    int (*QuestScroll)(const char* szStringKey, const char* szSound, int nSpeed);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);

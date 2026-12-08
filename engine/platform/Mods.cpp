@@ -867,8 +867,9 @@ void ReadManifest(Mod& tMod)
         {
             if (tMember.second.eType != Json::String || tMember.second.sValue.empty() || (tMember.first != "charSheet" && tMember.first != "charButtons"
                 && tMember.first != "controlPanel" && tMember.first != "controlBulbs" && tMember.first != "controlButtons"
-                && tMember.first != "inventoryTable"))
-                Fail("The mod \"" + tMod.sId + "\": \"uiArt\" has \"" + tMember.first + "\"; its art is charSheet, charButtons, controlPanel, controlBulbs and controlButtons (file names), and inventoryTable (a table in the mod).");
+                && tMember.first != "inventoryTable" && tMember.first != "questTextBox" && tMember.first != "questTextFont"
+                && tMember.first != "questTextFontTable"))
+                Fail("The mod \"" + tMod.sId + "\": \"uiArt\" has \"" + tMember.first + "\"; its art is charSheet, charButtons, controlPanel, controlBulbs, controlButtons, questTextBox and questTextFont (file names), and inventoryTable and questTextFontTable (tables in the mod).");
             tMod.aUiArt[tMember.first] = tMember.second.sValue;
         }
     }
@@ -1467,6 +1468,7 @@ static int QuestSpawnMonster(const char* szMonster, int nSquareX, int nSquareY);
 static int QuestSound(const char* szSound);
 static int QuestTalkTaken();   // 0130
 static int QuestText(const char* szStringKey, const char* szSound);
+static int QuestScroll(const char* szStringKey, const char* szSound, int nSpeed);   // 0131
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
@@ -1628,6 +1630,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestSound = &QuestSound;
         tEngine.QuestTalkTaken = &QuestTalkTaken;
         tEngine.QuestText = &QuestText;
+        tEngine.QuestScroll = &QuestScroll;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -2165,6 +2168,64 @@ extern "C" const char* IBLIS_ModPlaceUiArt(int nLevelId, const char* szWhat)
         }
     }
     return "";
+}
+
+// Diablo's quest box in a Diablo place (engine/patches/0131): the mod's "uiArt" "questTextFontTable", a tab-separated
+// table in the mod with a header line and the columns code (a character, 0 to 255, as the text has it), frame (its
+// glyph in "questTextFont", counted from 1 as Diablo counts a CEL's frames; 0 for none) and advance (how far the next
+// character starts, in pixels). For level nLevelId fills aFrame and aAdvance (256 each; a code not in the table gets
+// frame -1: the character is left out, as Diablo's font table leaves out a character it maps to 0) and returns 1;
+// 0 where the place isn't Diablo's or the mod names no such table.
+namespace
+{
+std::string ReadModFile(Mod& tMod, const std::string& sRelative);
+}
+extern "C" int IBLIS_ModQuestFont(int nLevelId, int* aFrame, int* aAdvance)
+{
+    if (nLevelId <= 0 || !aFrame || !aAdvance)
+        return 0;
+    for (const auto& pMod : State().aMods)
+    {
+        for (const ModPlace& tPlace : pMod->aPlaces)
+        {
+            if (!tPlace.bDiabloUi || LevelIdByName(tPlace.sLevel) != nLevelId)
+                continue;
+            const auto itTable = pMod->aUiArt.find("questTextFontTable");
+            if (itTable == pMod->aUiArt.end())
+                return 0;
+            static std::mutex tLock;
+            static std::map<std::string, std::vector<int>> aRead;   // the mod and file -> 256 frames, then 256 advances
+            std::lock_guard<std::mutex> tGuard(tLock);
+            std::vector<int>& aFont = aRead[pMod->sId + "|" + itTable->second];
+            if (aFont.empty())
+            {
+                aFont.assign(512, -1);
+                for (int i = 256; i < 512; ++i)
+                    aFont[i] = 0;
+                const std::string sText = ReadModFile(*pMod, itTable->second);
+                size_t nAt = sText.find('\n');   // the header line
+                while (nAt != std::string::npos && nAt + 1 < sText.size())
+                {
+                    const size_t nStart = nAt + 1;
+                    nAt = sText.find('\n', nStart);
+                    const std::string sLine = sText.substr(nStart, nAt == std::string::npos ? std::string::npos : nAt - nStart);
+                    int nCode = -1, nFrame = 0, nAdvance = 0;
+                    if (sscanf(sLine.c_str(), "%d\t%d\t%d", &nCode, &nFrame, &nAdvance) == 3 && nCode >= 0 && nCode < 256)
+                    {
+                        aFont[nCode] = nFrame;
+                        aFont[256 + nCode] = nAdvance;
+                    }
+                }
+            }
+            for (int i = 0; i < 256; ++i)
+            {
+                aFrame[i] = aFont[i];
+                aAdvance[i] = aFont[256 + i];
+            }
+            return 1;
+        }
+    }
+    return 0;
 }
 
 // Diablo's inventory in a Diablo place (engine/patches/0087): the mod's "uiArt" "inventoryTable", a tab-separated table in
@@ -3844,7 +3905,7 @@ struct IblisQuestSide
     // since 0130
     const char* szPlayerClass;
     int nPlayerLevel;
-    int (*pfnText)(void* pGame, void* pPlayer, int nString, int nSound);
+    int (*pfnText)(void* pGame, void* pPlayer, int nString, int nSound, int nSpeed);   // nSpeed since 0131
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -3886,6 +3947,13 @@ extern "C" int IBLIS_ModQuestTalkTaken()
 extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
 static int QuestText(const char* szStringKey, const char* szSound)
 {
+    return QuestScroll(szStringKey, szSound, 0);
+}
+// Diablo's scrolling quest text (0131): where the player stands in a place with Diablo's quest box ("uiArt"
+// "questTextBox", "questTextFont", "questTextFontTable"), the text scrolls there at Diablo's speed nSpeed (its text
+// table's txtspd, 1 to 9; 0 for 5); elsewhere it is QuestText's talk box. The client decides, by where the player is.
+static int QuestScroll(const char* szStringKey, const char* szSound, int nSpeed)
+{
     if (!gpQuestSide || !gpQuestSide->pPlayer || !gpQuestSide->pfnText || !szStringKey)
         return 0;
     const wchar_t* pText = nullptr;
@@ -3898,7 +3966,7 @@ static int QuestText(const char* szStringKey, const char* szSound)
         const auto it = gaSoundByName.find(Lower(szSound));
         nSound = it != gaSoundByName.end() && it->second > 0 && it->second <= 0xFFFF ? it->second : 0;
     }
-    return gpQuestSide->pfnText(gpQuestSide->pGame, gpQuestSide->pPlayer, nString, nSound);
+    return gpQuestSide->pfnText(gpQuestSide->pGame, gpQuestSide->pPlayer, nString, nSound, nSpeed >= 1 && nSpeed <= 9 ? nSpeed : 0);
 }
 static int QuestSound(const char* szSound)
 {
