@@ -1,0 +1,29 @@
+diff -ruN a/Source/D2Game/UNIT/SUNITNPC.CPP b/Source/D2Game/UNIT/SUNITNPC.CPP
+--- a/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-08 10:14:38.254637926 -0800
++++ b/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-08 10:14:37.295034958 -0800
+@@ -1467,6 +1467,9 @@
+     return 0;
+ }
+ 
++extern "C" int IBLIS_SecurityFixes(int bLocal);   // Iblis Engine: docs/SECURITY.md
++int __fastcall NET_IsLocalConnection();
++
+ // 0x00577F30
+ int __fastcall D2GAME_NPC_BuyItemHandler(D2GameStrc* ptGame, D2UnitStrc* pPlayer, int nNpcUnitId, int nItemId, int nItemMode, int nTransactionType, int nCost, int bMultibuy)
+ {
+@@ -1474,6 +1477,15 @@
+ 
+     D2UnitStrc* pInteractUnit = SUNIT_GetInteractUnit(ptGame, pPlayer);
+     D2UnitStrc* pNpc = SUNIT_GetServerUnit(ptGame, UNIT_MONSTER, nNpcUnitId);
++
++    // Iblis Engine: S4 (docs/SECURITY.md). 1.14d sells from any NPC the player is talking to, and looks for the item in
++    // the NPC's inventory; an NPC who sells nothing (Kashya, for one) has none, which halts the server
++    // (ITEMS_IsInPlayersInventory asserts it). Clients only buy from a vendor; with the security fixes on, a buy from an
++    // NPC without an inventory fails as a buy from the wrong NPC does.
++    if (pNpc && !pNpc->pInventory && IBLIS_SecurityFixes(NET_IsLocalConnection()))
++    {
++        pNpc = nullptr;
++    }
+     if (pNpc && pInteractUnit == pNpc)
+     {
+         return SUNITNPC_BuyItem(ptGame, pPlayer, pNpc, nItemId, nItemMode, nTransactionType, nCost, bMultibuy);

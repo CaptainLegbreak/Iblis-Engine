@@ -1,0 +1,28 @@
+diff -ruN a/Source/D2Game/PLAYER/PlrMsg.cpp b/Source/D2Game/PLAYER/PlrMsg.cpp
+--- a/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-08 09:21:08.629701430 -0800
++++ b/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-08 09:21:07.682007198 -0800
+@@ -1901,6 +1901,9 @@
+     return 0;
+ }
+ 
++extern "C" int IBLIS_SecurityFixes(int bLocal);   // Iblis Engine: docs/SECURITY.md
++int __fastcall NET_IsLocalConnection();
++
+ // 0x00549BA0
+ static int __stdcall PLRMSG_UseSkillOnUnit(D2GameStrc* pGame, D2UnitStrc* pUnit, D2SkillStrc* pSkill, int nUnitType, int nUnitGUID, int bCheckRange)
+ {
+@@ -1950,6 +1953,14 @@
+         }
+     }
+ 
++    // Iblis Engine: S3 (docs/SECURITY.md). 1.14d takes a missile as a skill's target (unit type 3), and a melee skill
++    // asks whether it is moving, which halts the server (D2Common's UNITS_IsInMovingMode asserts it is no missile).
++    // No client aims at a missile; with the security fixes on, the skill is refused.
++    if (pOtherUnit && pOtherUnit->dwUnitType == UNIT_MISSILE && IBLIS_SecurityFixes(NET_IsLocalConnection()))
++    {
++        return 2;
++    }
++
+     if (bCheckRange && pOtherUnit)
+     {
+         switch (SKILLS_GetSkillRange(pUnit, pSkill))

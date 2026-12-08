@@ -1,0 +1,32 @@
+# S3: a skill (0x10, right skill on a unit, held) aimed at a missile (type 3, GUID 1), after packets that made one
+# (fuzz seed 204 with --stock --skip 0x5D,0x5E,0x6C,0x59,0x32, cut down to the packets the halt needs)
+world class 5 outside seed 315
+client 2 0C 41 15 7A 16
+client 2 61 0A 00
+client 2 3F 47 72
+client 2 23 03 00 00 00 C9 FD DB 3E refused
+client 2 02 01 00 00 00 17 00 00 00 refused
+client 1 27 66 15 00 00 00 00 00 80 refused
+client 2 29 81 16 00 00 13 00 00 00 refused
+client 1 60
+client 1 31 6B 16 00 00 1D 00 00 00
+client 2 51 04 00 00 00 BB 61 8E 2C refused
+client 2 27 11 00 00 00 00 10 EE 5C refused
+client 1 38 4F 15 77 16 36 01 00 00 63 15 00 00 refused
+client 1 26 65 15 70 16 FF FF 00 00 60 15 64 16 refused
+client 2 30 BF 00 00 00 41 18 18 35 refused
+client 1 2D refused
+client 1 12
+client 1 41
+client 1 10 4F 15 80 16 03 00 00 00 refused
+client 1 06 03 00 00 00 13 00 00 00 refused
+client 1 4D 00 02
+client 2 45 4A 15 63 16 80 00 00 00 refused
+client 1 0F 00 00 00 80 refused
+client 1 2E 00 04
+client 2 50 5A 15 7B 16 66 15 00 00 refused
+client 2 1C 00 02 refused
+client 2 0D 91 76 E5 02 03 42 15 03 refused
+client 2 62 41 AE DE 04
+client 1 47 02 00 00 00 60 15 00 00 65 16 00 00
+client 1 10 03 00 00 00 01 00 00 00

@@ -1,0 +1,105 @@
+# S4: 0x32 (buy) from Kashya (an NPC who sells nothing, GUID 6) while talking to her (0x13); the packets before it
+# walk the player to her (fuzz seed 91, cut down to the packets the halt needs)
+world class 3 town seed 702
+client 1 5F EC 10 55 16
+client 1 0F E0 10 69 16
+client 2 0B
+client 1 54
+client 1 2D refused
+client 1 38 08 00 00 00 F2 10 47 16 72 01 00 00 refused
+client 1 24 EC 10 5D 16 refused
+client 1 0C 1D 83 6F 56 refused
+client 1 70
+client 1 43
+client 1 2A 00 00 00 00 02 00 00 00 refused
+client 2 48 refused
+client 1 41
+client 1 3C 01 00 00 00 05 00 00 00 refused
+client 2 16 00 00 00 80 00 00 00 00 80 00 00 00 refused
+client 2 40
+client 1 1E 20 7F D1 25 0C 00 00 00 refused
+client 1 34 89 01 00 00
+client 2 63 00 00 00 00 refused
+client 2 22 B1 00 00 00 refused
+client 1 15 00 01 31 47 4F 5B 53 7C 4F 2B 37 64 53 3A 59 62 70 30 25 59 00 63 70 60 73 6B 6E 60 68 50 52 4C 00 00
+client 2 06 00 00 00 00 02 00 00 00
+client 1 4F 64 16 00 00 03 00
+client 1 3B 00 03 refused
+client 1 34 0A 00 FF FF
+client 1 47 03 00 00 00 7B 01 00 00 08 00 00 00 refused
+client 1 36 01 00 00 00 03 00 00 00
+client 1 22 DF 10 40 16 refused
+client 1 42
+client 1 2A 0F 00 00 00 02 00 00 00 refused
+client 1 63 0D 00 00 00 refused
+client 1 26 8C 01 00 00 FF FF FF FF 0E 00 00 00 refused
+client 1 03 56 16 00 00 refused
+client 2 35 4D 00 00 00 05 00 00 00 31 01 00 00 2E 30 8C 40
+client 1 52 E6 10 00 00 refused
+client 1 1B C6 00 00 00 D8 10 02 00 refused
+client 1 35 ED 10 00 00 00 11 60 16 B9 7B C1 29 ED 10 46 16
+client 1 37 0D 00 00 00 refused
+client 1 08 4D 16 00 00 refused
+client 2 3A 02 00 refused
+client 1 32 01 00 00 00 FF 00 00 00 81 50 35 19 7E 01 00 00 refused
+client 1 01 ED 10 4C 16
+client 1 09 05 00 00 00 0C 00 00 00 refused
+client 1 26 92 00 00 00 AF A4 A0 10 DE 10 00 00 refused
+client 1 27 02 00 00 00 09 00 00 00 refused
+client 2 20 00 DC 75 23 1A BC 3E 07 33 F5 0D 52 refused
+client 1 0C 0F 00 00 00 refused
+client 1 11 47 16 00 00 00 00 00 00 refused
+client 1 2E 1C D0
+client 1 22 D9 10 52 16 refused
+client 2 11 10 00 08 00 00 00 D9 07 refused
+client 1 3B 33 01 refused
+client 1 3E FA 10 51 16 refused
+client 1 58 03 00
+client 1 21 A8 36 98 6F 40 16 00 00 refused
+client 2 20 EB 10 00 00 0B 00 00 00 00 00 01 00 refused
+client 1 32 01 00 00 00 C2 00 00 00 FF FF FF 7F 01 00 00 00 refused
+client 1 31 31 77 DF 29 DD 10 5C 16
+client 1 1A 04 00 00 00 0E 00 00 00 refused
+client 2 1C F4 10 refused
+client 1 36 00 00 00 00 01 00 00 00
+client 1 1D 00 00 00 00 02 00 00 00 refused
+client 1 32 08 00 00 00 5C 01 00 00 43 16 00 00 03 00 10 00 refused
+client 1 61 55 0E
+client 1 14 01 02 6A 39 4E 38 3E 4D 5C 40 24 4D 71 34 7E 75 00 49 65 51 C0 3B 76 59 AD F2 48 51 4E 68 72 A9 54 66 63 56 40 41 45 40 53 2E 93 79 55 5B 51 5D 41 66 57 34 42 7B 72 54 6E 75 6E 22 F1 3D 50 4F 61 31 00 00
+client 1 52 F6 03 00 4D refused
+client 1 1A 0D 00 00 00 ED 10 00 00 refused
+client 1 12
+client 1 53
+client 1 31 08 00 00 00 E8 00 00 00
+client 2 0B
+client 2 1E 03 00 00 00 F6 10 55 16 refused
+client 1 1B 13 00 00 00 0C 00 00 00 refused
+client 1 19 F5 10 4D 16 refused
+client 1 1A 03 00 00 00 7D 0B 2D 4D refused
+client 2 14 02 01 3E 00 26 3F 77 42 66 34 35 69 48 58 47 60 32 63 6A 47 31 3B 23 56 5F 77 2E 6E 74 51 44 35 38 62 22 BA 51 22 BD E7 6F 45 69 43 66 79 FE 8E 56 D9 3C 44 5C BB 5E 63 42 54 D5 5D 3F 43 33 4B 98 55 70 34 30 67 6E 29 24 2C 6C 4C 29 6A 46 31 CD 70 41 42 61 47 63 7C 4A 7D 72 EA 4B 58 3F 28 46 2B 3D 33 43 7B 22 21 6A 4F 3E 2D 23 2F 5B 7D 26 6E 6E 6C 7E AD 24 4A 79 26 4F 4A 3A 7A 42 7B 6C 7E 66 22 74 23 5F 40 77 8F 5E 46 C2 35 2D 79 46 26 A5 69 44 28 7D 38 55 F6 6C 57 64 4A 2E 7B 6A FF 5F 74 73 7D 3B 80 FB 2E 43 8D 2D 22 3B 7D 5A 7C 3E 67 23 44 46 3A 2F 2F 74 3E 4E 49 56 31 28 30 29 3C FB 2E 26 41 30 4C 47 41 BB 52 77 6E 5B 38 95 39 FF 6B 70 7C 7E 00 00
+client 1 48 refused
+client 1 4D 06 DD refused
+client 1 35 DA 06 00 00 00 00 00 00 00 BC 24 27 0D 31 40 09
+client 1 3D F5 10 64 16 refused
+client 1 34 F6 10 41 16
+client 1 2A 02 00 00 00 10 00 00 00 refused
+client 1 5E 02 00 00 00 E0
+client 1 3D 10 00 00 00 refused
+client 1 15 01 02 59 4A 62 7D 28 2C 4A 49 71 79 5F 57 4D 7A 3F 20 52 5C 57 00 66 23 54 54 7C 4B 58 7C 27 34 27 A7 65 43 4D 49 71 54 35 2D 66 37 8B 4E 48 28 73 5D 7D ED 27 78 5A 39 3C 38 2A 38 BB 37 51 56 44 CC 54 5A 34 7A 38 2C 73 2E 3B CB 53 4A 2A 57 74 75 6B 50 55 33 78 66 7C B4 55 65 43 3B 77 34 55 4C A8 5E 7D 63 6A 56 5C 61 60 26 2B 6E F9 48 39 21 00 00
+client 1 29 41 16 00 00 F7 10 3E 16 refused
+client 1 2E 44 16
+client 1 03 13 00 00 00 refused
+client 1 2E 3D 16
+client 1 0A EC 10 44 16 66 00 00 00 refused
+client 1 38 00 00 00 00 01 00 00 00 D9 10 00 00 refused
+client 1 32 FF FF FF 7F FF 00 00 00 F3 10 00 00 13 C5 1E 42 refused
+client 1 34 3D B6 B9 43
+client 1 47 04 00 00 00 0D 00 00 00 F2 10 00 00 refused
+client 1 29 00 00 00 00 0E 00 08 00 refused
+client 1 52 EB 10 4C 16 refused
+client 1 3B 92 FF refused
+client 2 2A 00 11 00 00 02 9A 00 FF refused
+client 1 3E F2 10 52 16 refused
+client 1 34 DC 10 4E 16
+client 1 13 01 00 00 00 06 00 00 00
+client 1 32 06 00 00 00 05 00 00 00 00 00 00 00 01 11 45 16
