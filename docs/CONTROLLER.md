@@ -65,8 +65,12 @@ D2Win's message loop): the sticks move the cursor and A clicks; the d-pad sends 
 the lists and dialogs take (Start on the character screen plays the selected character); B sends Escape, each
 screen's back or cancel button. On the main menu B does nothing, since its Escape is Exit Diablo II.
 
-Typing (a new character's name, an address) still wants a keyboard, or the system's on-screen keyboard (Steam
-Deck, Windows' touch keyboard). D2R draws its own on-screen keyboard; that is a later step.
+Typing (a new character's name, an address) has an on-screen keyboard, as D2R's controller mode does
+(engine/patches/0128-controller-keyboard.patch): while an edit box has the focus, Y opens it over the top of the
+screen, and it opens by itself when a box takes the focus while the pad is in use (an input in the last ten
+seconds). The d-pad or the left stick moves over the keys (held, it repeats), A types the key, X erases, Y is Shift,
+B closes it, and Start closes it and presses Enter. Its last row has Shift, Space, Erase and Done. The edit box
+itself still decides which characters it takes (a character's name: letters and one `-` or `_`).
 
 ## How D2R does it (what this follows)
 
@@ -88,8 +92,7 @@ Read from D2R's own data (`data/global/excel/controllersettings.json`, `controll
   (attack, self-cast, interact, consume) and a target group (enemies, corpses, allies, own summons, loot, ...), so a
   corpse skill aims at corpses. Here the slots are the eight skill hotkeys the game already has, and the groups come
   from skills.txt's target columns (above) rather than a table of D2R's skills.
-- Docking the target, predictive targeting, a free-target reticle, focus-based menu navigation, the on-screen
-  keyboard and rumble beyond the skill-use one are D2R features not done here.
+- Docking the target, predictive targeting, a free-target reticle, focus-based menu navigation and rumble beyond the skill-use one are D2R features not done here.
 
 ## Testing without a pad
 

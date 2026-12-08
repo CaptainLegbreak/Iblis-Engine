@@ -1,0 +1,81 @@
+diff -ruN a/Source/D2Win/Src/D2WinMain.cpp b/Source/D2Win/Src/D2WinMain.cpp
+--- a/Source/D2Win/Src/D2WinMain.cpp	2026-12-08 12:40:20.881629718 -0800
++++ b/Source/D2Win/Src/D2WinMain.cpp	2026-12-08 12:40:15.289928376 -0800
+@@ -974,6 +974,51 @@
+     }
+ }
+ 
++// Iblis Engine: the pad's on-screen keyboard (docs/CONTROLLER.md; engine/patches/0128-controller-keyboard.patch), drawn
++// over the screen's top while it is open: ten keys a row, five rows, the selected one gold and framed.
++extern "C" int IBLIS_PadKeyboardOpen();
++extern "C" int IBLIS_PadKeyboardKey(int nRow, int nColumn, unsigned short* pLabel, int* pSelected);
++int __fastcall D2Win_10127_SetFont(int nFontSize); // 0x00502EF0
++void __fastcall D2Win_10117_DrawText(const Unicode* wszText, int nX, int nY, int nColor, int bCentered); // 0x00502320
++
++static void D2WIN_IblisPadKeyboardDraw(int nScreenWidth)
++{
++    if (!IBLIS_PadKeyboardOpen())
++        return;
++    const int nKeyWidth = 44;
++    const int nKeyHeight = 30;
++    const int nLeft = (nScreenWidth - 10 * nKeyWidth) / 2;
++    const int nTop = 40;
++    D2GFX_DrawBoxAlpha(nLeft - 10, nTop - 10, nLeft + 10 * nKeyWidth + 10, nTop + 5 * nKeyHeight + 10, 0, 200);
++    const int nOldFont = D2Win_10127_SetFont(1);   // Font16
++    for (int nRow = 0; nRow < 5; ++nRow)
++    {
++        for (int nColumn = 0; nColumn < 10; ++nColumn)
++        {
++            unsigned short awLabel[8];
++            int nSelected = 0;
++            const int nSpan = IBLIS_PadKeyboardKey(nRow, nColumn, awLabel, &nSelected);
++            if (!nSpan)
++                continue;
++            const int nX0 = nLeft + nColumn * nKeyWidth + 2;
++            const int nY0 = nTop + nRow * nKeyHeight + 2;
++            const int nX1 = nX0 + nSpan * nKeyWidth - 4;
++            const int nY1 = nY0 + nKeyHeight - 4;
++            if (nSelected & 1)
++            {
++                D2GFX_DrawLine(nX0, nY0, nX1, nY0, 0xFF, 0xFF);
++                D2GFX_DrawLine(nX0, nY1, nX1, nY1, 0xFF, 0xFF);
++                D2GFX_DrawLine(nX0, nY0, nX0, nY1, 0xFF, 0xFF);
++                D2GFX_DrawLine(nX1, nY0, nX1, nY1, 0xFF, 0xFF);
++            }
++            // gold for the selected key, green for Shift while on, white for the others
++            const int nColor = (nSelected & 1) ? 4 : (nSelected & 2) ? 2 : 0;
++            D2Win_10117_DrawText((const Unicode*)awLabel, (nX0 + nX1) / 2, nY1 - 5, nColor, 1);
++        }
++    }
++    D2Win_10127_SetFont(nOldFont);
++}
++
+ // 0x004F98E0
+ void __stdcall D2Win_UpdateAndDraw()
+ {
+@@ -1050,6 +1095,7 @@
+             }
+         }
+ 
++        D2WIN_IblisPadKeyboardDraw(nScreenWidth);
+         CURSOR_Draw();
+         D2GFX_EndScene();
+     }
+@@ -1674,7 +1720,7 @@
+ }
+ 
+ // Iblis Engine: the front end's menus by pad, with -controller (docs/CONTROLLER.md; engine/platform/Gamepad.cpp)
+-extern "C" void IBLIS_PadMenuUpdate();
++extern "C" void IBLIS_PadMenuUpdate(int bEditFocus);
+ 
+ // 0x004FA590
+ int __stdcall D2Win_RunMessageLoop(int (__stdcall* pCallback)(int))
+@@ -1721,7 +1767,7 @@
+                     dwCounter += 1;
+                 }
+ 
+-                IBLIS_PadMenuUpdate();
++                IBLIS_PadMenuUpdate(gpFocusedEditBox != 0);
+                 D2Win_UpdateAndDraw();
+             }
+ 
