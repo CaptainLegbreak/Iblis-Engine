@@ -1,0 +1,712 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-07 20:50:38.958159715 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-07 20:45:57.517524857 -0800
+@@ -4676,6 +4676,177 @@
+     return gnScreenHeight + gnPanelOffsetY - 0x1E0;
+ }
+ 
++// Iblis Engine: D2R's Personal and Shared tabs (engine/patches/0113). With a mod's "sharedStashPages" in a
++// single-player game the stash has D2R's legacy tab bar (bankexpansionlayout.json: BankTabs, PANEL\buyselltabs, tabs
++// 79x24 one pixel apart at the panel's top, active frames 0 and 1, inactive 4 and 5, @personal and @shared) and on the
++// shared tab D2R's additionalstash panel with its page arrows (StashNavigation at 15,385: buysellbtn 12/13 at 0,0 and
++// 14/15 at 153,0, "Page %u / %u" in 42,5 105x23). The mod brings the art as ui\panel\StashTabs, SharedStash and
++// StashNav. The server keeps the pages (D2Game PLAYER/PlrSave.cpp, IBLIS_StashSelectTab) and swaps the grid's items.
++extern "C" int IBLIS_ModSharedStashPages();   // engine/platform/Mods.cpp
++extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
++static int gnIblisStashTab;           // 0 personal, 1.. the shared page shown
++static int gnIblisSharedPage = 1;     // the shared page the Shared tab opens
++static D2CelFileStrc* gpIblisStashTabsCel;
++static D2CelFileStrc* gpIblisSharedStashCel;
++static D2CelFileStrc* gpIblisStashNavCel;
++
++static int INV_IblisSharedPages()
++{
++    if (!GAME_IsExpansion() || (GAME_GetConnectionType() != 0 && GAME_GetConnectionType() != 1))
++        return 0;
++    const int nPages = IBLIS_ModSharedStashPages();
++    return nPages > 16 ? 16 : nPages;
++}
++
++static void INV_IblisSelectStashTab(int nTab)
++{
++    gnIblisStashTab = nTab;
++    if (nTab)
++        gnIblisSharedPage = nTab;
++    MSG_SendShorts(0x4F, 0x60, 0, (short)nTab);   // D2Game PLAYER/PlrTrade.cpp: IBLIS_STASH_TAB_BUTTON
++}
++
++static void INV_IblisLoadStashCels()
++{
++    char szPath[0x104];
++    if (!gpIblisStashTabsCel)
++    {
++        SStrPrintf(szPath, sizeof(szPath), "%s\\ui\\panel\\StashTabs", gszDataGlobal);
++        gpIblisStashTabsCel = ARCHIVE_LoadClientCellFile(szPath, 0);
++        SStrPrintf(szPath, sizeof(szPath), "%s\\ui\\panel\\SharedStash", gszDataGlobal);
++        gpIblisSharedStashCel = ARCHIVE_LoadClientCellFile(szPath, 0);
++        SStrPrintf(szPath, sizeof(szPath), "%s\\ui\\panel\\StashNav", gszDataGlobal);
++        gpIblisStashNavCel = ARCHIVE_LoadClientCellFile(szPath, 0);
++    }
++}
++
++static void INV_IblisFreeStashCels()
++{
++    D2CelFileStrc** aCels[] = { &gpIblisStashTabsCel, &gpIblisSharedStashCel, &gpIblisStashNavCel };
++    for (D2CelFileStrc** ppCel : aCels)
++    {
++        if (*ppCel)
++            ARCHIVE_FreeClientCellFile(*ppCel);
++        *ppCel = 0;
++    }
++}
++
++// A mod's string, else the English one D2R has.
++static void INV_IblisString(const char* szKey, const wchar_t* wszDefault, Unicode* wszOut, int nSize)
++{
++    const wchar_t* wszText = 0;
++    if (!IBLIS_ModStringByKey(szKey, &wszText) || !wszText)
++        wszText = wszDefault;
++    int n = 0;
++    for (; wszText[n] && n < nSize - 1; ++n)
++        wszOut[n].wChar = wszText[n];
++    wszOut[n].wChar = 0;
++}
++
++static int INV_IblisOverStashTab(int nX, int nY)
++{
++    if (!INV_IblisSharedPages() || !gpIblisStashTabsCel)
++        return -1;
++    const int nTop = INV_IblisStashTop();
++    for (int i = 0; i < 2; ++i)
++        if (nX >= gnPanelOffsetX + i * 80 && nX < gnPanelOffsetX + i * 80 + 79 && nY >= nTop && nY < nTop + 24)
++            return i;
++    return -1;
++}
++
++// -1 over the left arrow, 1 over the right one, 0 elsewhere
++static int INV_IblisOverStashArrow(int nX, int nY)
++{
++    if (!gnIblisStashTab || !gpIblisStashNavCel)
++        return 0;
++    const int nTop = INV_IblisStashTop() + 385;
++    if (nY < nTop || nY >= nTop + 32)
++        return 0;
++    if (nX >= gnPanelOffsetX + 15 && nX < gnPanelOffsetX + 15 + 32)
++        return -1;
++    if (nX >= gnPanelOffsetX + 15 + 153 && nX < gnPanelOffsetX + 15 + 153 + 32)
++        return 1;
++    return 0;
++}
++
++// The stash's tab bar and its arrows on a button down: 1 if it was over a tab or an arrow.
++static int INV_IblisStashTabClick(int nX, int nY)
++{
++    const int nPages = INV_IblisSharedPages();
++    if (!nPages)
++        return 0;
++    const int nTab = INV_IblisOverStashTab(nX, nY);
++    if (nTab >= 0)
++    {
++        if ((nTab != 0) != (gnIblisStashTab != 0))
++            INV_IblisSelectStashTab(nTab ? (gnIblisSharedPage <= nPages ? gnIblisSharedPage : 1) : 0);
++        return 1;
++    }
++    const int nArrow = INV_IblisOverStashArrow(nX, nY);
++    if (nArrow)
++    {
++        const int nPage = gnIblisStashTab + nArrow;
++        if (nPage >= 1 && nPage <= nPages)
++            INV_IblisSelectStashTab(nPage);
++        return 1;
++    }
++    return 0;
++}
++
++static void INV_IblisDrawStashTabs(D2GfxDataStrc* pContext)
++{
++    const int nPages = INV_IblisSharedPages();
++    if (!nPages || !gpIblisStashTabsCel)
++        return;
++    const int nTop = INV_IblisStashTop();
++    const int nOldFont = D2Win_10127_SetFont(0);
++    for (int i = 0; i < 2; ++i)
++    {
++        const int bActive = (i != 0) == (gnIblisStashTab != 0);
++        pContext->pCelFile = gpIblisStashTabsCel;
++        pContext->nFrame = bActive ? i : 4 + i;
++        TEXTURE_CelDraw(pContext, gnPanelOffsetX + i * 80, nTop + 31, -1, 5, 0);
++        Unicode wszTab[32];
++        INV_IblisString(i ? "shared" : "personal", i ? L"Shared" : L"Personal", wszTab, 32);
++        const int nWidth = D2Win_10121_GetTextWidth(wszTab);
++        D2Win_10117_DrawText(wszTab, gnPanelOffsetX + i * 80 + (79 - nWidth) / 2, nTop + 19, bActive ? 0 : 5, 0);
++    }
++    if (gnIblisStashTab && gpIblisStashNavCel)
++    {
++        const int nNavY = nTop + 385;
++        pContext->pCelFile = gpIblisStashNavCel;
++        pContext->nFrame = 12;
++        TEXTURE_CelDraw(pContext, gnPanelOffsetX + 15, nNavY + 32, -1, 5, 0);
++        pContext->nFrame = 14;
++        TEXTURE_CelDraw(pContext, gnPanelOffsetX + 15 + 153, nNavY + 32, -1, 5, 0);
++        Unicode wszFormat[64];
++        INV_IblisString("SharedStashPage", L"Page %u / %u", wszFormat, 64);
++        Unicode wszPage[64];
++        int n = 0;
++        const int aValues[2] = { gnIblisStashTab, nPages };
++        int nValue = 0;
++        for (int i = 0; wszFormat[i].wChar && n < 60; ++i)
++        {
++            if (wszFormat[i].wChar == L'%' && (wszFormat[i + 1].wChar == L'u' || wszFormat[i + 1].wChar == L'd') && nValue < 2)
++            {
++                char szNumber[16];
++                int nDigits = 0;
++                for (int nRest = aValues[nValue++]; nDigits == 0 || nRest; nRest /= 10)
++                    szNumber[nDigits++] = (char)('0' + nRest % 10);
++                while (nDigits && n < 60)
++                    wszPage[n++].wChar = szNumber[--nDigits];
++                ++i;
++                continue;
++            }
++            wszPage[n++].wChar = wszFormat[i].wChar;
++        }
++        wszPage[n].wChar = 0;
++        const int nWidth = D2Win_10121_GetTextWidth(wszPage);
++        D2Win_10117_DrawText(wszPage, gnPanelOffsetX + 15 + 42 + (105 - nWidth) / 2, nNavY + 5 + 19, 0, 0);
++    }
++    D2Win_10127_SetFont(nOldFont);
++}
++
+ void __fastcall INV_DrawGold(int nType)
+ {
+     int nOldFont = D2Win_10127_SetFont(1);
+@@ -5538,6 +5709,8 @@
+ // 0x00489920
+ static int INV_IsOverCloseButton(int nX, int nY)
+ {
++    if (gnIblisStashTab)
++        return 0;   // Iblis Engine: no gold on a shared page yet (0113)
+     if (INV_IblisBigStash())   // Iblis Engine: D2R's stash (INV_DrawGold)
+     {
+         const int nBottom = INV_IblisStashTop() + 357 + 18;
+@@ -5758,6 +5931,8 @@
+         gSelectionState = 0;
+         CUNIT_ForEachObject(INV_RecordStashUnitId);
+         gnInvPanelMode = 12;
++        if (INV_IblisSharedPages())
++            INV_IblisSelectStashTab(0);   // Iblis Engine: the stash opens on its personal page (0113)
+         GAME_ResetMouseState();
+         gButtonA = 0;
+         gButtonB = 0;
+@@ -5780,6 +5955,8 @@
+             SStrPrintf(szPath, sizeof(szPath), "%s\\ui\\panel\\TradeStash", gszDataGlobal);
+             gArchiveB = ARCHIVE_LoadClientCellFile(szPath, 0);
+         }
++        if (INV_IblisSharedPages())
++            INV_IblisLoadStashCels();   // Iblis Engine: D2R's tabs (0113)
+     }
+ }
+ 
+@@ -5802,6 +5979,8 @@
+         ARCHIVE_FreeClientCellFile(gArchiveB);
+         gArchiveB = 0;
+     }
++    INV_IblisFreeStashCels();   // Iblis Engine (0113)
++    gnIblisStashTab = 0;
+ }
+ 
+ // 0x00489F50
+@@ -8481,7 +8660,7 @@
+         {
+             if (GAME_IsExpansion())
+             {
+-                tContext.pCelFile = gArchiveB;
++                tContext.pCelFile = gnIblisStashTab && gpIblisSharedStashCel ? gpIblisSharedStashCel : gArchiveB;   // Iblis Engine (0113)
+             }
+             else
+             {
+@@ -8495,12 +8674,17 @@
+             TEXTURE_CelDraw(&tContext, gnPanelOffsetX, gnScreenHeight + gnPanelOffsetY - 0x30, -1, 5, 0);
+             tContext.nFrame = 3;
+             TEXTURE_CelDraw(&tContext, gnPanelOffsetX + 0x100, gnScreenHeight + gnPanelOffsetY - 0x30, -1, 5, 0);
++            INV_IblisDrawStashTabs(&tContext);   // Iblis Engine: D2R's Personal and Shared tabs (0113)
+         }
+ 
+         const int nGoldLimit = UNITS_GetStashGoldLimit(CUNIT_GetPlayerUnit());
+         Unicode wszGold[100];
+         UNICODE_Sprintf(100, wszGold, D2LANG_GetStringFromTblIndex(0xFD3), nGoldLimit);
+-        if (INV_IblisBigStash())   // Iblis Engine: D2R's stash (INV_DrawGold)
++        if (gnIblisStashTab)
++        {
++            // Iblis Engine: a shared page has no gold yet (0113)
++        }
++        else if (INV_IblisBigStash())   // Iblis Engine: D2R's stash (INV_DrawGold)
+         {
+             D2Win_10117_DrawText(wszGold, gnPanelOffsetX + 78, INV_IblisStashTop() + 35 + 16, 0, 0);
+         }
+@@ -8522,7 +8706,8 @@
+         tContext.nFrame = gbStashButtonDown + 10;
+         TEXTURE_CelDraw(&tContext, INV_GetPanelX(), INV_GetPanelY(), -1, 5, 0);
+ 
+-        INV_DrawGold(0);
++        if (!gnIblisStashTab)   // Iblis Engine: a shared page has no gold yet (0113)
++            INV_DrawGold(0);
+         const int nCursorX = sub_00468730();
+         const int nCursorY = sub_00468740();
+         if (nCursorX >= INV_GetPanelX() && nCursorX <= INV_GetPanelX() + 0x28
+@@ -9998,6 +10183,14 @@
+     }
+     const int nY = pMsg->nYpos;
+     const int nX = pMsg->nXpos;
++    if (INV_IblisStashTabClick(nX, nY))   // Iblis Engine: D2R's Personal and Shared tabs and page arrows (0113)
++    {
++        pMsg->bReturn = 1;
++        pMsg->lResult = 0;
++        SOUNDINST_PlaySound(4, 0, 0, 0, 0);
++        SMsgBreakHandlerChain(pMsg);
++        return;
++    }
+     gnInvMouseX = nX;
+     gnInvMouseY = nY;
+     if ((!HIREABLES_AreBeltRowsShown() || !AUTOMAP_IsCursorOverMiniPanelButton(pMsg)) && INV_IsInNpcPanelRectInline(nX, nY))
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-07 20:50:38.949824721 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-07 20:45:57.515033279 -0800
+@@ -147,6 +147,7 @@
+ #include "FogApi2.h"
+ #include "D2ClientApi.h"
+ 
++extern "C" void IBLIS_StashResetGame(D2GameStrc* pGame);   // Iblis Engine: PLAYER/PlrSave.cpp (0113)
+ extern "C" const char gszEmptyAssertText; // 0x006CC837
+ 
+ 
+@@ -4051,6 +4052,7 @@
+     pGame->nUberFields[7] = 0;
+     memset(pGame->unused0x1DCC, 0, sizeof(pGame->unused0x1DCC));   // Iblis Engine: Diablo's clone (UNIT/SUNITNPC.CPP)
+     pGame->pad0x6F = 0;   // Iblis Engine: the acts Worldstone Shards terrorized (SKILLS/SkillItem.cpp)
++    IBLIS_StashResetGame(pGame);   // Iblis Engine: D2R's shared stash (PLAYER/PlrSave.cpp, 0113)
+ 
+     pGame->nDifficulty = (nFlags >> 12) & 7;
+ 
+diff -ruN a/Source/D2Game/PLAYER/PlrSave.cpp b/Source/D2Game/PLAYER/PlrSave.cpp
+--- a/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-07 20:50:38.821781617 -0800
++++ b/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-07 20:45:57.513671895 -0800
+@@ -466,6 +466,13 @@
+     return 0;
+ }
+ 
++// Iblis Engine: D2R's shared stash (end of this file, engine/patches/0113)
++static int IBLIS_StashSkipItem(D2UnitStrc* pUnit, D2InventoryStrc* pInventory, D2UnitStrc* pItem);
++static int IBLIS_StashSavedCount(D2UnitStrc* pUnit, D2InventoryStrc* pInventory, int nCount);
++static int IBLIS_StashAppendPersonal(D2UnitStrc* pUnit, D2InventoryStrc* pInventory, unsigned char* pData, int nRoom);
++static void IBLIS_StashBeginSave(D2GameStrc* pGame, D2UnitStrc* pPlayer);
++static D2UnitStrc* gpIblisStashSaving;
++
+ #define WRITE_ITEM(pItem) { const int nSize = D2GAME_SAVE_SerializeItem(pGame, pUnit, pItem, pData, nBufferSize - (pData - pBuffer), bUseTradeInventory, nUnused, bSizing); if (nSize < 0) return -1; pData += nSize; if (!nSize && nItems > 0) --nItems; }
+ 
+ #define PREPARE_ITEM(pItem) (ITEMS_SerializeItemToBitstream(pItem, tempBuffer, sizeof(tempBuffer), 1, 1, 0))
+@@ -1030,7 +1037,7 @@
+     if (nBufferSize < 2) return 0;
+     *(unsigned short*)pData = 0x4D4A;
+     pData += 2;
+-    unsigned short nItems = PLRSAVE_CountInventoryItems(pInventory);
++    unsigned short nItems = (unsigned short)IBLIS_StashSavedCount(pUnit, pInventory, PLRSAVE_CountInventoryItems(pInventory));   // Iblis Engine (0113)
+     if (nBufferSize < pData - pBuffer + 2) return pData - pBuffer;
+     unsigned short* pItemCount = (unsigned short*)pData;
+     *pItemCount = nItems;
+@@ -1065,12 +1072,18 @@
+         {
+             D2UnitStrc* pItem = INVENTORY_UnitIsItem(pListItem);
+             unsigned char nBodyLoc = ITEMS_GetBodyLocation(pItem);
+-            if (INVENTORY_GetItemNodePage(pListItem) != 3 || (nBodyLoc != 4 && nBodyLoc != 5))
++            if ((INVENTORY_GetItemNodePage(pListItem) != 3 || (nBodyLoc != 4 && nBodyLoc != 5)) && !IBLIS_StashSkipItem(pUnit, pInventory, pItem))
+             {
+                 WRITE_ITEM(pItem);
+             }
+             pListItem = INVENTORY_GetNextItem(pListItem);
+         }
++        {
++            // Iblis Engine: a save on a shared stash page keeps the personal page's items (0113)
++            const int nPersonal = IBLIS_StashAppendPersonal(pUnit, pInventory, pData, nBufferSize - (int)(pData - pBuffer));
++            if (nPersonal < 0) return -1;
++            pData += nPersonal;
++        }
+         if (pLeft)
+         {
+             if (pRight == pLeft)
+@@ -1425,6 +1438,7 @@
+     }
+ 
+     pPlayer->dwFlagEx &= ~2;
++    IBLIS_StashBeginSave(pGame, pPlayer);   // Iblis Engine: D2R's shared stash (0113)
+ 
+     int bInteractsWithPlayer = 0;
+     int nUnitType = 6;
+@@ -1456,6 +1470,7 @@
+         PLRSAVE_SaveToLocalFile(bInteractsWithPlayer, (dwArg), pGame, pPlayer, szName);
+     }
+ 
++    gpIblisStashSaving = 0;
+     return nResult;
+ }
+ 
+@@ -3067,3 +3082,325 @@
+ extern int gbWriteSaveFile = 1; // 0x007310CC
+ 
+ extern "C" const char gszSaveOpenError[36] = "Unable to open player save file %s"; // 0x006E09C4
++
++// Iblis Engine: D2R's shared stash (engine/patches/0113, docs/MODDING.md, "Shared stash"). With a mod's
++// "sharedStashPages" in a single-player game, the stash has D2R's two tabs, Personal and Shared, and the shared tab
++// has that many pages, kept for every character of the profile in SharedStashSoftCoreV2.d2i or
++// SharedStashHardCoreV2.d2i beside the saves. The stash's grid holds the page shown (as PlugY does): switching takes
++// the grid's items out into the page left and puts the new page's items in. The character's own file always keeps
++// the personal page: a save made on a shared page writes the personal items kept aside instead of the grid's.
++unsigned char __stdcall ITEMS_GetInvPage(D2UnitStrc* pItem); // 0x00628250
++extern "C" int IBLIS_ModSharedStashPages();   // engine/platform/Mods.cpp
++
++#ifndef INVPAGE_STASH
++#define INVPAGE_STASH 4
++#endif
++#define IBLIS_STASH_PAGE_SIZE 0x4000
++#define IBLIS_STASH_MAX_PAGES 16
++#define IBLIS_STASH_MAX_PLAYERS 8
++
++struct IblisStashPlayer
++{
++    D2GameStrc* pGame;
++    unsigned int nPlayerId;
++    int nTab;                 // 0 personal, 1.. a shared page
++    int bHardcore;
++    int nPersonalSize;        // the personal page while a shared one is shown ("JM", count, items)
++    unsigned char aPersonal[IBLIS_STASH_PAGE_SIZE];
++};
++
++struct IblisSharedStash
++{
++    int bLoaded;
++    int nPages;
++    int aSize[IBLIS_STASH_MAX_PAGES];
++    unsigned int aGold[IBLIS_STASH_MAX_PAGES];
++    unsigned char aPage[IBLIS_STASH_MAX_PAGES][IBLIS_STASH_PAGE_SIZE];
++};
++
++static IblisStashPlayer gaIblisStashPlayers[IBLIS_STASH_MAX_PLAYERS];
++static IblisSharedStash gaIblisSharedStash[2];   // softcore, hardcore
++// gpIblisStashSaving: the player being saved (PLRSAVE_WriteItems), declared above
++
++static int IBLIS_StashPages(D2GameStrc* pGame)
++{
++    if (!pGame || pGame->nGameType == 1 || pGame->nGameType == 2 || gpD2EventCallbackTable || !pGame->bExpansion)
++        return 0;   // D2R's offline shared stash: a game saved to local files, not an open or TCP/IP one (D2GAME_SAVE_WriteFile)
++    int nPages = IBLIS_ModSharedStashPages();
++    return nPages > IBLIS_STASH_MAX_PAGES ? IBLIS_STASH_MAX_PAGES : nPages;
++}
++
++static IblisStashPlayer* IBLIS_StashFind(D2GameStrc* pGame, D2UnitStrc* pPlayer, int bCreate)
++{
++    if (!pPlayer || pPlayer->dwUnitType != UNIT_PLAYER)
++        return 0;
++    IblisStashPlayer* pFree = 0;
++    for (int i = 0; i < IBLIS_STASH_MAX_PLAYERS; ++i)
++    {
++        IblisStashPlayer* pEntry = &gaIblisStashPlayers[i];
++        if (pEntry->pGame == pGame && pEntry->nPlayerId == pPlayer->dwUnitId)
++            return pEntry;
++        if (!pEntry->pGame && !pFree)
++            pFree = pEntry;
++    }
++    if (bCreate && pFree)
++    {
++        pFree->pGame = pGame;
++        pFree->nPlayerId = pPlayer->dwUnitId;
++        pFree->nTab = 0;
++        pFree->bHardcore = (ARENA_GetFlags(pGame) & 0x800) != 0;
++        pFree->nPersonalSize = 0;
++        return pFree;
++    }
++    return 0;
++}
++
++// A new game forgets the last one's players (their stash is in their saves).
++extern "C" void IBLIS_StashResetGame(D2GameStrc* pGame)
++{
++    for (int i = 0; i < IBLIS_STASH_MAX_PLAYERS; ++i)
++        if (gaIblisStashPlayers[i].pGame == pGame)
++            gaIblisStashPlayers[i].pGame = 0;
++}
++
++static void IBLIS_StashFileName(char* szFile, int nSize, int bHardcore)
++{
++    char szPath[0x400];
++    FOG_GetSavePath(szPath, sizeof(szPath));
++    int nLength = 0;
++    while (szPath[nLength])
++        ++nLength;
++    if (nLength + 32 > nSize)
++        szPath[0] = 0;
++    sprintf(szFile, "%sSharedStash%sV2.d2i", szPath, bHardcore ? "HardCore" : "SoftCore");
++}
++
++// The file is D2R's .d2i layout: per page a 64-byte header (0xAA55AA55, hardcore, version, gold, the page's length)
++// and the page's item list ("JM", count, items) in 1.14d's item format (version 0x60).
++static IblisSharedStash* IBLIS_StashShared(int bHardcore, int nPages)
++{
++    IblisSharedStash* pStash = &gaIblisSharedStash[bHardcore ? 1 : 0];
++    if (pStash->bLoaded)
++        return pStash;
++    pStash->bLoaded = 1;
++    pStash->nPages = nPages;
++    for (int i = 0; i < IBLIS_STASH_MAX_PAGES; ++i)
++    {
++        pStash->aPage[i][0] = 'J';
++        pStash->aPage[i][1] = 'M';
++        pStash->aPage[i][2] = 0;
++        pStash->aPage[i][3] = 0;
++        pStash->aSize[i] = 4;
++        pStash->aGold[i] = 0;
++    }
++    char szFile[0x440];
++    IBLIS_StashFileName(szFile, sizeof(szFile), bHardcore);
++    _iobuf* pFile = fopen(szFile, "rb");
++    if (!pFile)
++        return pStash;
++    for (int i = 0; i < IBLIS_STASH_MAX_PAGES; ++i)
++    {
++        unsigned int aHeader[16];
++        if (fread(aHeader, sizeof(aHeader), 1, pFile) != 1 || aHeader[0] != 0xAA55AA55)
++            break;
++        const unsigned int nItems = aHeader[4] - sizeof(aHeader);
++        if (aHeader[4] < sizeof(aHeader) + 4 || nItems > IBLIS_STASH_PAGE_SIZE || fread(pStash->aPage[i], nItems, 1, pFile) != 1)
++            break;
++        pStash->aSize[i] = nItems;
++        pStash->aGold[i] = aHeader[3];
++        if (i >= pStash->nPages)
++            pStash->nPages = i + 1;   // a page a mod no longer has stays in the file
++    }
++    fclose(pFile);
++    return pStash;
++}
++
++static void IBLIS_StashWriteShared(int bHardcore)
++{
++    IblisSharedStash* pStash = &gaIblisSharedStash[bHardcore ? 1 : 0];
++    if (!pStash->bLoaded || !gbWriteSaveFile)
++        return;
++    char szFile[0x440];
++    IBLIS_StashFileName(szFile, sizeof(szFile), bHardcore);
++    _iobuf* pFile = fopen(szFile, "wb");
++    if (!pFile)
++    {
++        LOGMANAGER_WriteLogLine(gszSaveOpenError, szFile);
++        return;
++    }
++    for (int i = 0; i < pStash->nPages; ++i)
++    {
++        unsigned int aHeader[16] = {};
++        aHeader[0] = 0xAA55AA55;
++        aHeader[1] = bHardcore ? 1 : 0;
++        aHeader[2] = 0x60;
++        aHeader[3] = pStash->aGold[i];
++        aHeader[4] = sizeof(aHeader) + pStash->aSize[i];
++        fwrite(aHeader, sizeof(aHeader), 1, pFile);
++        fwrite(pStash->aPage[i], pStash->aSize[i], 1, pFile);
++    }
++    fclose(pFile);
++}
++
++// The stash grid's items as a page ("JM", count, each item with what is socketed in it); -1 if it doesn't fit.
++static int IBLIS_StashWriteGrid(D2UnitStrc* pPlayer, unsigned char* pOut, int nMax)
++{
++    unsigned char* pData = pOut + 4;
++    int nItems = 0;
++    for (D2UnitStrc* pNode = INVENTORY_GetFirstItem(pPlayer->pInventory); pNode; pNode = INVENTORY_GetNextItem(pNode))
++    {
++        D2UnitStrc* pItem = INVENTORY_UnitIsItem(pNode);
++        if (!pItem || ITEMS_GetInvPage(pItem) != INVPAGE_STASH)
++            continue;
++        const int nSize = ITEMS_SerializeItemToBitstream(pItem, pData, nMax - (int)(pData - pOut), 1, 1, 0);
++        if (nSize <= 0)
++            return -1;
++        pData += nSize;
++        ++nItems;
++    }
++    pOut[0] = 'J';
++    pOut[1] = 'M';
++    *(unsigned short*)(pOut + 2) = (unsigned short)nItems;
++    return (int)(pData - pOut);
++}
++
++// Takes the stash grid's items away (and off the player's screen).
++static void IBLIS_StashClearGrid(D2GameStrc* pGame, D2UnitStrc* pPlayer)
++{
++    D2ClientStrc* pClient = UnitGetClient(pPlayer, ".\\PLAYER\\PlrSave.cpp", 0);
++    D2UnitStrc* aItems[256];
++    int nItems = 0;
++    for (D2UnitStrc* pNode = INVENTORY_GetFirstItem(pPlayer->pInventory); pNode && nItems < 256; pNode = INVENTORY_GetNextItem(pNode))
++    {
++        D2UnitStrc* pItem = INVENTORY_UnitIsItem(pNode);
++        if (pItem && ITEMS_GetInvPage(pItem) == INVPAGE_STASH)
++            aItems[nItems++] = pItem;
++    }
++    for (int i = 0; i < nItems; ++i)
++    {
++        int nFlags = 0;
++        ITEMS_SetOrRemoveFlag(&nFlags, 0x20, 1);
++        ITEMS_SetItemCell(aItems[i], INVPAGE_STASH);
++        if (pClient)
++            D2GAME_UpdateClientItem(pClient, pPlayer, aItems[i], nFlags);
++        D2GAME_RemoveItem(pGame, pPlayer, aItems[i], 0);   // and frees it (ITEMS_RemoveFromAllPlayers)
++    }
++}
++
++// Puts a page's items in the stash grid, keeping what the player holds on the cursor.
++static void IBLIS_StashFillGrid(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned char* pPage, int nSize)
++{
++    D2UnitStrc* pCursor = INVENTORY_GetCursorItem(pPlayer->pInventory);
++    int nRead = 0;
++    PLRSAVE_ReadItems(pGame, pPlayer, pPage, 0x60, nSize, 0, &nRead);
++    INVENTORY_SetCursorItem(pPlayer->pInventory, pCursor);
++}
++
++static int IBLIS_StashPageInUse(IblisStashPlayer* pSelf, int nTab)
++{
++    for (int i = 0; i < IBLIS_STASH_MAX_PLAYERS; ++i)
++    {
++        IblisStashPlayer* pEntry = &gaIblisStashPlayers[i];
++        if (pEntry != pSelf && pEntry->pGame && pEntry->bHardcore == pSelf->bHardcore && pEntry->nTab == nTab)
++            return 1;
++    }
++    return 0;
++}
++
++// The stash's tab button (the client's 0x4F with button IBLIS_STASH_TAB_BUTTON, PLRTRADE_HandleStashButton): show
++// tab nTab, 0 the personal page, 1.. a shared page. 0 when the player isn't in a stash or the page can't be shown.
++extern "C" int IBLIS_StashSelectTab(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nTab)
++{
++    const int nPages = IBLIS_StashPages(pGame);
++    if (!nPages || !pPlayer || !pPlayer->pInventory || nTab < 0 || nTab > nPages)
++        return 0;
++    IblisStashPlayer* pEntry = IBLIS_StashFind(pGame, pPlayer, nTab != 0);
++    if (!pEntry || pEntry->nTab == nTab)
++        return 1;
++    if (nTab && IBLIS_StashPageInUse(pEntry, nTab))
++        return 0;
++    IblisSharedStash* pShared = IBLIS_StashShared(pEntry->bHardcore, nPages);
++
++    // The grid's items go back to the page they came from.
++    unsigned char* pOut = pEntry->nTab ? pShared->aPage[pEntry->nTab - 1] : pEntry->aPersonal;
++    static unsigned char aGrid[IBLIS_STASH_PAGE_SIZE];
++    const int nGrid = IBLIS_StashWriteGrid(pPlayer, aGrid, sizeof(aGrid));
++    if (nGrid < 0)
++        return 0;
++    memcpy(pOut, aGrid, nGrid);
++    if (pEntry->nTab)
++        pShared->aSize[pEntry->nTab - 1] = nGrid;
++    else
++        pEntry->nPersonalSize = nGrid;
++    IBLIS_StashClearGrid(pGame, pPlayer);
++
++    const int nOldTab = pEntry->nTab;
++    pEntry->nTab = nTab;
++    if (nTab)
++        IBLIS_StashFillGrid(pGame, pPlayer, pShared->aPage[nTab - 1], pShared->aSize[nTab - 1]);
++    else
++        IBLIS_StashFillGrid(pGame, pPlayer, pEntry->aPersonal, pEntry->nPersonalSize);
++    if (nOldTab)
++        IBLIS_StashWriteShared(pEntry->bHardcore);
++    return 1;
++}
++
++// A save of a player on a shared page (D2GAME_SAVE_WriteFile): the shared page shown is written to its file, and
++// PLRSAVE_WriteItems writes the personal page kept aside in place of the grid's items.
++static IblisStashPlayer* IBLIS_StashSaving(D2UnitStrc* pUnit, D2InventoryStrc* pInventory)
++{
++    if (!gpIblisStashSaving || pUnit != gpIblisStashSaving || !pInventory || pInventory != pUnit->pInventory)
++        return 0;
++    for (int i = 0; i < IBLIS_STASH_MAX_PLAYERS; ++i)
++    {
++        IblisStashPlayer* pEntry = &gaIblisStashPlayers[i];
++        if (pEntry->pGame && pEntry->nPlayerId == pUnit->dwUnitId && pEntry->nTab)
++            return pEntry;
++    }
++    return 0;
++}
++
++static void IBLIS_StashBeginSave(D2GameStrc* pGame, D2UnitStrc* pPlayer)
++{
++    gpIblisStashSaving = pPlayer;
++    IblisStashPlayer* pEntry = IBLIS_StashFind(pGame, pPlayer, 0);
++    if (!pEntry || !pEntry->nTab)
++        return;
++    IblisSharedStash* pShared = IBLIS_StashShared(pEntry->bHardcore, IBLIS_StashPages(pGame));
++    static unsigned char aGrid[IBLIS_STASH_PAGE_SIZE];
++    const int nGrid = IBLIS_StashWriteGrid(pPlayer, aGrid, sizeof(aGrid));
++    if (nGrid > 0)
++    {
++        memcpy(pShared->aPage[pEntry->nTab - 1], aGrid, nGrid);
++        pShared->aSize[pEntry->nTab - 1] = nGrid;
++        IBLIS_StashWriteShared(pEntry->bHardcore);
++    }
++}
++
++static int IBLIS_StashSkipItem(D2UnitStrc* pUnit, D2InventoryStrc* pInventory, D2UnitStrc* pItem)
++{
++    return pItem && ITEMS_GetInvPage(pItem) == INVPAGE_STASH && IBLIS_StashSaving(pUnit, pInventory) != 0;
++}
++
++static int IBLIS_StashSavedCount(D2UnitStrc* pUnit, D2InventoryStrc* pInventory, int nCount)
++{
++    IblisStashPlayer* pEntry = IBLIS_StashSaving(pUnit, pInventory);
++    if (!pEntry)
++        return nCount;
++    for (D2UnitStrc* pNode = INVENTORY_GetFirstItem(pInventory); pNode; pNode = INVENTORY_GetNextItem(pNode))
++        if (IBLIS_StashSkipItem(pUnit, pInventory, INVENTORY_UnitIsItem(pNode)))
++            --nCount;
++    return nCount + (pEntry->nPersonalSize >= 4 ? *(unsigned short*)(pEntry->aPersonal + 2) : 0);
++}
++
++static int IBLIS_StashAppendPersonal(D2UnitStrc* pUnit, D2InventoryStrc* pInventory, unsigned char* pData, int nRoom)
++{
++    IblisStashPlayer* pEntry = IBLIS_StashSaving(pUnit, pInventory);
++    if (!pEntry || pEntry->nPersonalSize <= 4)
++        return 0;
++    const int nSize = pEntry->nPersonalSize - 4;
++    if (nSize > nRoom)
++        return -1;
++    memcpy(pData, pEntry->aPersonal + 4, nSize);
++    return nSize;
++}
+diff -ruN a/Source/D2Game/PLAYER/PlrTrade.cpp b/Source/D2Game/PLAYER/PlrTrade.cpp
+--- a/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-07 20:50:38.914822202 -0800
++++ b/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-07 20:45:57.514322898 -0800
+@@ -308,6 +308,9 @@
+ }
+ 
+ // 0x00564D50
++#define IBLIS_STASH_TAB_BUTTON 0x60   // Iblis Engine: the stash's tab, nGold the tab (D2Client UI/inv.cpp, 0113)
++extern "C" int IBLIS_StashSelectTab(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nTab);   // PLAYER/PlrSave.cpp
++
+ static void __stdcall PLRTRADE_HandleStashButton(D2GameStrc* pGame, unsigned short nButton, D2UnitStrc* pPlayer, int nUnitGUID, int nGold)
+ {
+     int nUnitType;
+@@ -332,8 +335,12 @@
+ 
+     switch (nButton)
+     {
++    case IBLIS_STASH_TAB_BUTTON:
++        IBLIS_StashSelectTab(pGame, pPlayer, nGold);   // Iblis Engine: D2R's Personal and Shared tabs (0113)
++        break;
+     case 0x12:
+     {
++        IBLIS_StashSelectTab(pGame, pPlayer, 0);   // Iblis Engine: a closed stash is back on its personal page (0113)
+         if (SUNIT_GetInteractInfo(pPlayer, &nUnitType, &nGUID) && nUnitType == 2)
+         {
+             SUNIT_ResetInteractInfo(pPlayer);
+@@ -2289,7 +2296,7 @@
+     int nUnitGUID;
+     if (SUNIT_GetInteractInfo(pPlayer, &nUnitType, &nUnitGUID))
+     {
+-        if (nButton >= 0x12 && nButton <= 0x14)
++        if ((nButton >= 0x12 && nButton <= 0x14) || nButton == IBLIS_STASH_TAB_BUTTON)   // Iblis Engine: the stash's tabs (0113)
+         {
+             if (nUnitType != 2)
+             {

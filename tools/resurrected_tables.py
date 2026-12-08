@@ -25,12 +25,18 @@ the tables.
 
 --legacy-ui is D2R's data/global/ui folder (its legacy-mode art): its 10x10 stash panel (panel/expandedstash.dc6) is
 copied into the mod as the stash's art (TradeStash.dc6), with inventory.txt's Big Bank grid at 10x10 where D2R's
-legacy layout puts it (engine/patches/0110). Without it the stash stays 1.14d's 6x8.
+legacy layout puts it (engine/patches/0110), and its Personal and Shared tabs with the shared pages' panel and arrows
+(buyselltabs, additionalstash, buysellbtn as StashTabs, SharedStash, StashNav; the manifest's "sharedStashPages",
+engine/patches/0113). Without it the stash stays 1.14d's 6x8, with no shared stash.
 
 --token is the animation token the class's plrtype row gets: the base class's (NE, the default) until the Warlock's
 own art is installed, then WK.
 """
 import argparse, json, os, re, sys
+
+# D2R's shared stash pages offline: 3, and 2 more for a Reign of the Warlock character (D2Common's shared-stash tab
+# count, 0x140388C70: 3, plus 2 when the character's expansion byte is 3, plus purchased tabs online)
+SHARED_STASH_PAGES = 5
 
 # The AIs D2R added that the engine has no code for yet, and the 1.14d AI each monster using one gets until it is
 # ported (none now: the Warlock's demons' GenericPet, engine/patches/0076, and the Colossal Ancients' and their
@@ -670,6 +676,8 @@ def main():
     names.update({'UseTerrorTokenAct%d' % n: 'Right Click to terrorize Act %d' % n for n in range(1, 6)})
     # what D2R's offline game says when Diablo's clone item is sold (its ui.json, which the mod doesn't take whole)
     names['DiabloCloneItemSold'] = 'An item has been sacrificed to the Lord of Terror.'
+    # the stash's Personal and Shared tabs and its shared pages (D2R's ui.json, engine/patches/0113)
+    names.update({'personal': 'Personal', 'shared': 'Shared', 'SharedStashPage': 'Page %u / %u'})
     with open(os.path.join(a.out, 'strings', '00-names.json'), 'w', encoding='utf-8') as f:
         json.dump(names, f, indent=1)
     copied = 0
@@ -759,6 +767,7 @@ def main():
 
     # D2R's 10x10 stash (its legacy layout, bankexpansionlayout.json: the grid at 15,63, 29-pixel cells; the 800x600
     # rows 80 right and 60 down, as 1.14d's), with D2R's legacy panel art for it (engine/patches/0110)
+    shared_stash = False
     if a.legacy_ui:
         art = os.path.join(a.legacy_ui, 'panel', 'expandedstash.dc6')
         if os.path.isfile(art):
@@ -770,6 +779,16 @@ def main():
                 f.write('class\tgridX\tgridY\tgridLeft\tgridRight\tgridTop\tgridBottom\r\n'
                         'Big Bank Page 1\t10\t10\t15\t305\t63\t353\r\nBig Bank Page2\t10\t10\t95\t385\t123\t413\r\n')
             report.append('stash         D2R\'s 10x10 stash (its legacy art, --legacy-ui)')
+        # D2R's Personal and Shared tabs, the shared page's panel and its page arrows (engine/patches/0113)
+        shared_art = {'buyselltabs.dc6': 'StashTabs.dc6', 'additionalstash.dc6': 'SharedStash.dc6', 'buysellbtn.dc6': 'StashNav.dc6'}
+        if all(os.path.isfile(os.path.join(a.legacy_ui, 'panel', n)) for n in shared_art):
+            dst = os.path.join(a.out, 'data', 'global', 'ui', 'panel')
+            os.makedirs(dst, exist_ok=True)
+            for n, m in shared_art.items():
+                with open(os.path.join(a.legacy_ui, 'panel', n), 'rb') as src, open(os.path.join(dst, m), 'wb') as out:
+                    out.write(src.read())
+            shared_stash = True
+            report.append('stash         D2R\'s shared stash: %d pages (its legacy tabs and art, --legacy-ui)' % SHARED_STASH_PAGES)
 
     if a.desecrated:
         dst = os.path.join(a.out, 'data', 'hd', 'global', 'excel')
@@ -788,6 +807,8 @@ def main():
                                      'skillTree': 'Spells\\skltree_w_back', 'token': 'WK'}} if a.token.upper() == 'WK' else {}))],
     }
     manifest['events'] = ['pandemonium']   # D2R's offline Pandemonium portals (engine/patches/0105)
+    if shared_stash:
+        manifest['sharedStashPages'] = SHARED_STASH_PAGES   # D2R's shared stash (engine/patches/0113)
     close = skill_tree_close(os.path.join(a.out, 'data', 'global', 'ui', 'spells', 'skltree_w_back.dc6'))
     if close and a.token.upper() == 'WK':
         manifest['classes'][0]['skillTreeClose'] = close
