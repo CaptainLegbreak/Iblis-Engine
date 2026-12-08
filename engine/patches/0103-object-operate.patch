@@ -5,7 +5,7 @@ diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
      return D2GAME_CreateItemEx(pGame, &tItemDrop, 0);
  }
  
-+// Iblis Engine: a behaviour's gold and item made beside pSource (a monster dying, an object operated, 0102)
++// Iblis Engine: a behaviour's gold and item made beside pSource (a monster dying, an object operated, 0103)
 +extern "C" int IBLIS_DropFlatAt(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nItemLevel, int nGold,
 +    const char* szItem, int nDropLevel, int nQuality, const char* szPrefix, const char* szSuffix, const char* szUnique,
 +    const char* szChargedSkill, int nChargedLevel, int nCharges);
@@ -40,11 +40,11 @@ diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cp
 +#include "IblisModItem.h"
 +extern "C" int IBLIS_DropFlatAt(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nItemLevel, int nGold,
 +    const char* szItem, int nDropLevel, int nQuality, const char* szPrefix, const char* szSuffix, const char* szUnique,
-+    const char* szChargedSkill, int nChargedLevel, int nCharges);   // Iblis Engine: ITEMS/Items.cpp (0102)
++    const char* szChargedSkill, int nChargedLevel, int nCharges);   // Iblis Engine: ITEMS/Items.cpp (0103)
 +D2UnitStrc* __fastcall D2GAME_SpawnMonster(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nMonsterId, int nAnimMode, int nMaxSearchRings, short nFlags); // 0x005B2F20
 +int __stdcall FOG_GetLinkIndex(D2TxtLinkStrc* pLink, const char* szText, int bLogError); // 0x006BD3C0
 +
-+// Iblis Engine: an object.operate behaviour's commands on its object (engine/patches/0102)
++// Iblis Engine: an object.operate behaviour's commands on its object (engine/patches/0103)
 +static int IBLIS_ObjectSetModeSide(void* pG, void* pO, int nMode, int bSelectable)
 +{
 +    D2GameStrc* pGame = (D2GameStrc*)pG;
@@ -145,7 +145,7 @@ diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cp
  
 +    if (IBLIS_ObjectOperateNative(pGame, pPlayer, pObject, pObjectTxtRecord))
 +    {
-+        return 0;   // Iblis Engine: the row's object.operate behaviour handled it (0102)
++        return 0;   // Iblis Engine: the row's object.operate behaviour handled it (0103)
 +    }
 +
      if (pObjectTxtRecord->nOperateFn == 74 && !gpfnObjOperateFunctions[74])
@@ -159,7 +159,7 @@ diff -ruN a/Source/Include/IblisModItem.h b/Source/Include/IblisModItem.h
  // runs the behaviour: 0 not handled (the game's own use follows), 1 used up, 2 not used (the item stays)
  extern "C" int IBLIS_ModItemUse(void* pfnBehaviour, const IblisItemUseState* pState, const IblisItemUseSide* pSide);
 +
-+// Iblis Engine: objects in native code (engine/patches/0102). An object.operate behaviour registered under an
++// Iblis Engine: objects in native code (engine/patches/0103). An object.operate behaviour registered under an
 +// objects.txt row's Name runs when a player operates an object of that row, on the server, before its OperateFn.
 +struct IblisObjectSide
 +{
