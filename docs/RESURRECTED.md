@@ -1,0 +1,70 @@
+# Iblis: Resurrected
+
+Iblis: Resurrected is D2R and Reign of the Warlock carried back to 1.14d: the first mod in the release order and the
+base the other Iblis mods stack on (Iblis Engine, then Resurrected, then Equilibrium). This page is its plan: what the
+mod is, how it is built, and its steps. The Warlock's own port has its page, docs/WARLOCK_PORT.md.
+
+## What it is (the owner's rulings)
+
+- **Baseline:** D2R 3.3's code (build 93847) with every table at 3.4 (2026-12-03). Where the tables and the patch
+  notes disagree, the tables win.
+- **Game rules:** Warlock-mode tables only. Terror Zones work offline. Diablo's clone stays the classic event.
+  Ladder-only runewords are available everywhere, except on a realm server, where ladder exclusivity is a toggle
+  (default season 0). The Chronicle is saved per profile.
+- **Bugs:** a bug that is a tradition stays (the ethereal socket bug, the strength trick, slowing Baal, teleporting
+  behind walls, the Andariel and Duriel quest bugs); a bug that hurts the player goes; a bug that helps becomes real
+  code; an exploit is patched. The Gloam bug is fixed (Equilibrium keeps Gloams dangerous).
+- **Conveniences:** auto gold, a gem/rune/material tab, an advanced stats screen, item level and socket display, a
+  ground-label toggle, controller support, stash tabs and a loot filter.
+- **Balance:** D2R's numbers come with its tables. Equilibrium, the next mod in the stack, is where the project's own
+  balance goes.
+
+## How it is built
+
+The mod holds Blizzard's tables and art, so it is never committed: `tools/resurrected_tables.py` builds it on the
+player's machine from the player's own D2R and 1.14d files (`--d2r` D2R's `data/global/excel` as text, `--base`
+1.14d's tables: `-modlog` writes each table a profile's mods patch to `ModMerged\`, so a mod with a
+patch of just `*row` / `1` for every table, and a game started, gives them all), and
+`tools/resurrected_art.py` and `tools/resurrected_sounds.py` add its art and sounds (docs/WARLOCK_PORT.md has their
+command lines). Every table goes in as patch tables (docs/MODDING.md "Tables"): D2R's new rows as base patches, its
+changes to 1.14d's rows as update patches by row, so Equilibrium and other mods can patch over them field by field.
+
+What can be carried depends on the engine: a row that names a function, a property, a skill or a column 1.14d's code
+lacks needs that code first. The tool leaves such a field as 1.14d has it and lists it in its report, so nothing in
+the mod points at code that isn't there.
+
+## Steps
+
+| Step | What | State |
+|---|---|---|
+| R0 | The Warlock and the systems Reign of the Warlock brought: the class, his skills and demons, his items, the Colossal Ancients, Terror Zones, Sunder charms, Worldstone Shards, the shared and 10x10 stash, offline Diablo Clone and Pandemonium | done in large part (docs/WARLOCK_PORT.md, engine/patches 0018-0115) |
+| R1 | D2R's changes to 1.14d's item rows: runewords, uniques, sets, set items, base items, affixes, gems, item types | done: below |
+| R2 | D2R's new item content: the runewords of patches 2.4 and 2.6 past 1.14d's rows, the set upgrade and other cube recipes, the new magic affixes and automods | next |
+| R3 | D2R's skill changes on the seven classes (patch 2.4 and 2.5's skill rework: skills.txt's mechanics and numbers, skilldesc) | needs each changed function checked against 1.14d's code |
+| R4 | Mercenaries and monsters: D2R's hireling rework (2.4), monster changes, its new AI and monster columns | |
+| R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; the shared stash and auto gold are done |
+| R6 | Strings and art for all of the above (D2R's legacy-mode item art and its text) | partly: the Warlock's |
+
+## R1: D2R's changes to 1.14d's item rows
+
+`resurrected_tables.py` compares each 1.14d row of runes, uniqueitems, setitems, sets, gems, magicprefix,
+magicsuffix, automagic, weapons, armor, misc, itemtypes and cubemain with D2R's row of the same key (by key and its
+occurrence: magicprefix names "Sturdy" three times), and writes every field that differs as an update patch by row
+(`*row`), merged with the tool's other update patches of that table.
+
+- **Property slots** (a code with its parameter, minimum and maximum: uniques' prop1-12, runewords' T1Code1-7, sets'
+  PCode and FCode, set items' prop and aprop, gems' mods, affixes' mod1-3) go whole: a slot whose new code is no
+  property of the game (1.14d's or one the mod adds) or whose parameter names no skill keeps 1.14d's slot. Two do:
+  Eternity's `eternity-update` and Piercerib's `roguesbow-affix1`, D2R properties with no 1.14d code.
+- **Item types and items** a field names must be in the game; a field naming one that isn't keeps 1.14d's value.
+- **Left as 1.14d has them**, until the code behind D2R's meaning is ported: `pSpell` (D2R numbers its item spells its
+  own way: its 10 is a herb, 1.14d's a fireball), `quest` (the Soulstone's quest number), `special`; and presentation,
+  which R6 takes: art (invfile, flippyfile, transforms), sounds, text keys and the item-spell descriptions; and
+  `version`, which would make a classic item expansion-only.
+
+What it carries with D2R's 3.4 tables: 21 runewords (new bases: Insight and Eternity on bows, Obedience, Infinity and Pride on spears; Eternity's
+new numbers; the runewords D2R
+completed in 1.14d's empty rows: Authority, Flickering Flame, Mist, Obsession, Pattern, Plague, Unbending Will, Void,
+Wisdom), 29 uniques (patch 2.4's buffs: Griswold's Edge, Executioner's Justice, the Atlantian, ...), 7 set items and 15
+sets (2.4's set bonuses), 36 weapons (throwing weapons' stacks, vendor lists, sockets), 54 armours (shield and boot
+damage), 9 misc items and 6 item types (D2R's sword, knife, spear and polearm groups).

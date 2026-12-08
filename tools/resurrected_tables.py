@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-r"""Builds the Warlock's tables as an Iblis Engine mod from the player's own files (docs/WARLOCK_PORT.md).
+r"""Builds Iblis: Resurrected's tables as an Iblis Engine mod from the player's own files (docs/RESURRECTED.md,
+docs/WARLOCK_PORT.md).
 
     python3 tools/resurrected_tables.py --d2r D2R_EXCEL --base TABLES_114D --out MODS/iblis-warlock [--token NE] [--strings DIR] [--armor FILE]
 
 D2R_EXCEL is a folder with D2R's excel tables (data/global/excel of the player's D2R, as text), TABLES_114D a folder
-with the player's 1.14d tables as text (`-profile` with any patch table and `-modlog` writes them to ModMerged\).
+with the player's 1.14d tables as text (`-modlog` writes each table a profile's mods patch to ModMerged\: a mod
+with a patch `*row` / `1` for every table, and a game started, gives them all).
 Nothing from either is committed: the mod it writes holds Blizzard's rows and stays on the player's disk.
 
-It writes a mod with a manifest (the class), and for each table below a patch table (docs/MODDING.md) with the rows
+It writes a mod with a manifest (the class); D2R's changes to 1.14d's item rows (R1, `item_changes`); and for each
+table below a patch table (docs/MODDING.md) with the rows
 D2R has and 1.14d lacks, in D2R's order, so the rows the game numbers (skills, states, missiles, monsters) get D2R's
 numbers. Only columns the 1.14d table has are written, with the ids the
 game reads and D2R keeps as comment columns (skills' Id, monstats' hcIdx). A row D2R renamed in place (Sword Mastery to Blade Mastery)
@@ -160,6 +163,166 @@ def skill_tree_close(path):
                 best = (top, name)
         out.append(best[1])
     return out
+
+
+
+# D2R's changes to 1.14d's own item rows (docs/RESURRECTED.md, R1): table -> key column; rows matched by key and occurrence (magicprefix names "Sturdy" three times)
+ITEM_TABLES = {
+    'runes': 'Name', 'uniqueitems': 'index', 'setitems': 'index', 'sets': 'index', 'gems': 'name',
+    'magicprefix': 'Name', 'magicsuffix': 'Name', 'automagic': 'Name', 'weapons': 'code', 'armor': 'code',
+    'misc': 'code', 'itemtypes': 'Code', 'cubemain': 'description',
+}
+# presentation: art, sounds, text keys and colours; and version, which would make a classic item expansion-only
+SKIP = {'chrtransform', 'invtransform', 'flippyfile', 'invfile', 'uniqueinvfile', 'setinvfile', 'dropsound',
+        'dropsfxframe', 'usesound', 'transform', 'transformcolor', 'alternategfx', 'namestr', 'rune name', 'version',
+        'name', 'spelldescstr', 'spelldesccolor', 'szflavortext', 'invgfx1', 'invgfx2', 'invgfx3', 'invgfx4',
+        'invgfx5', 'invgfx6', 'varinvgfx', 'openbetagfx', 'normcode', 'ubercode', 'ultracode', 'letter', 'invtrans',
+        'spellicon', 'spelldesc', 'spelldesccalc',
+        # numbers the game's code gives a meaning: D2R numbers its item spells (pSpell) and quests its own way (1.14d's
+        # pSpell 10 is a fireball, D2R's a herb), so these keep 1.14d's until the code behind D2R's is ported
+        'pspell', 'quest', 'special'}
+# D2R's names for 1.14d's vendor columns (Hralti, Drehya)
+COLUMN_ALIASES = (('hralti', 'hratli'), ('drehya', 'anya'))
+
+
+def slots(header):
+    """The property slots of a table: (code, param, min, max) column indexes."""
+    low = [c.lower() for c in header]
+    out = []
+    for i, c in enumerate(low):
+        for pat, rep in ((r'^prop(\d+)$', ('par{}', 'min{}', 'max{}')), (r'^t1code(\d+)$', ('t1param{}', 't1min{}', 't1max{}')),
+                         (r'^aprop(\d+[ab])$', ('apar{}', 'amin{}', 'amax{}')), (r'^pcode(\d+[ab])$', ('pparam{}', 'pmin{}', 'pmax{}')),
+                         (r'^fcode(\d+)$', ('fparam{}', 'fmin{}', 'fmax{}')), (r'^mod(\d+)code$', ('mod{}param', 'mod{}min', 'mod{}max')),
+                         (r'^(weapon|helm|shield)mod(\d+)code$', None), (r'^(b )?mod (\d+)$', None)):
+            m = re.match(pat, c)
+            if not m:
+                continue
+            if pat.startswith('^(weapon'):
+                names = ['%smod%sparam' % m.groups(), '%smod%smin' % m.groups(), '%smod%smax' % m.groups()]
+            elif pat.startswith('^(b )'):
+                p = (m.group(1) or '') + 'mod ' + m.group(2)
+                names = [p + ' param', p + ' min', p + ' max']
+            else:
+                names = [r.format(m.group(1)) for r in rep]
+            if all(n in low for n in names):
+                out.append((i,) + tuple(low.index(n) for n in names))
+    return out
+
+
+def merge_update(out, table, head, rows):
+    """Adds rows (row number -> {column: value}) to the mod's update patch of table, keyed by *row, merged with what
+    is there: one patch file a table and stage, its columns the union, each row's cells from both."""
+    import os
+    path = os.path.join(out, 'patches', 'update', table + '.patch.txt')
+    cols, data = ['*row', head], {}
+    if os.path.isfile(path):
+        with open(path, encoding='latin-1', newline='') as f:
+            lines = [l.rstrip('\r\n').split('\t') for l in f if l.strip('\r\n')]
+        if lines[0][0] != '*row':
+            raise SystemExit('%s: an update patch not keyed by *row' % path)
+        cols = lines[0]
+        for l in lines[1:]:
+            data[int(l[0])] = {cols[i]: (l[i] if i < len(l) else '') for i in range(1, len(cols))}
+    for n, cells in rows.items():
+        row = data.setdefault(n, {})
+        for c, v in cells.items():
+            if c not in cols:
+                cols.append(c)
+            row[c] = v
+    with open(path, 'w', encoding='latin-1', newline='') as f:
+        f.write('\t'.join(cols) + '\r\n')
+        for n in sorted(data):
+            f.write('\t'.join([str(n)] + [data[n].get(c, '') for c in cols[1:]]) + '\r\n')
+
+
+def item_changes(load, column, a, plans, fix, new_properties):
+    """D2R's changes to the rows 1.14d's item tables have: each changed field that 1.14d's code reads, as an update
+    patch by row. A property slot naming what the game lacks (a property code, a skill) keeps 1.14d's slot whole; a
+    field naming an item type or item the game lacks keeps 1.14d's value. Returns (written, kept): the counts by table
+    and what was kept as 1.14d has it, for the report."""
+    cell = lambda r, i: r[i] if 0 <= i < len(r) else ''
+    norm = lambda v: v.strip().strip('"').strip()
+    same = lambda x, y: norm(x).lower() == norm(y).lower() or {norm(x), norm(y)} <= {'', '0'}
+    # what the game will have: 1.14d's rows and the mod's new ones
+    known_props = {r[0].lower() for r in load(a.base, 'properties')[1] if r} | {p.lower() for p in new_properties}
+    sh, sr = load(a.base, 'skills')
+    known_skills = {cell(r, column(sh, 'skill')).lower() for r in sr}
+    known_skills |= {cell(r, plans['skills'][3]).lower() for r in plans['skills'][4]}
+    th, tr = load(a.base, 'itemtypes')
+    known_types = {cell(r, column(th, 'Code')).lower() for r in tr} | {cell(r, plans['itemtypes'][3]).lower() for r in plans['itemtypes'][4]}
+    known_items = set()
+    for t in ('weapons', 'armor', 'misc'):
+        h, rows = load(a.base, t)
+        known_items |= {cell(r, column(h, 'code')).lower() for r in rows}
+    for t in ('armor', 'misc'):
+        known_items |= {cell(r, plans[t][3]).lower() for r in plans[t][4]}
+    type_cols = re.compile(r'^(itype\d|etype\d|equiv\d|type2?|code|item)$')
+    written, kept = {}, []
+    for table, key in ITEM_TABLES.items():
+        bh, br = load(a.base, table)
+        dh, dr = load(a.d2r, table)
+        bk, dk = column(bh, key), column(dh, key)
+        dlow = [c.lower() for c in dh]
+        # D2R's row for each 1.14d row: the same key, the same occurrence of it
+        seen, by_key = {}, {}
+        for r in dr:
+            k = norm(cell(r, dk)).lower()
+            by_key.setdefault(k, []).append(r)
+        bslots = slots(bh)
+        in_slot = {i for s in bslots for i in s}
+        changes = {}
+        for n, rb in enumerate(br):
+            k = norm(cell(rb, bk)).lower()
+            if not k or k == 'expansion':
+                continue
+            occ = seen.get(k, 0)
+            seen[k] = occ + 1
+            if occ >= len(by_key.get(k, [])):
+                continue
+            rd = by_key[k][occ]
+            def d(i):
+                name = bh[i].lower()
+                for was, now in COLUMN_ALIASES:
+                    if name not in dlow and name.startswith(was):
+                        name = now + name[len(was):]
+                return cell(rd, dlow.index(name)) if name in dlow else None
+            cells = {}
+            for s in bslots:
+                new = [d(i) for i in s]
+                old = [cell(rb, i) for i in s]
+                if norm(old[0]).startswith('*') and not norm(new[0] or ''):
+                    continue   # a slot 1.14d's table has commented out (*mana): already empty in the game
+                if any(v is None for v in new) or all(same(x, y) for x, y in zip(old, new)):
+                    continue
+                code, par = norm(new[0]).lower(), norm(new[1])
+                if code and code not in known_props:
+                    kept.append('%s %s: %s (property %s)' % (table, cell(rb, bk), bh[s[0]], new[0]))
+                    continue
+                if par and not re.match(r'^-?\d+$', par) and par.lower() not in known_skills and not par.lower().startswith(('"', 'stat(')):
+                    kept.append('%s %s: %s (parameter %s)' % (table, cell(rb, bk), bh[s[0]], par))
+                    continue
+                for i, v in zip(s, new):
+                    if not same(cell(rb, i), v) or norm(cell(rb, i)) != norm(v):
+                        cells[bh[i]] = fix(v) if v else '*clear' if cell(rb, i).strip() else ''
+            for i, c in enumerate(bh):
+                cl = c.lower()
+                if i == bk or i in in_slot or not c or c.startswith('*') or cl in SKIP:
+                    continue
+                v = d(i)
+                if v is None or same(cell(rb, i), v):
+                    continue
+                if type_cols.match(cl) and norm(v) and norm(v).lower() not in known_types | known_items:
+                    kept.append('%s %s: %s (%s)' % (table, cell(rb, bk), c, v))
+                    continue
+                cells[c] = fix(v) if norm(v) else '*clear'
+            # a slot whose cells are all left alone is dropped; '' means leave alone
+            cells = {c: v for c, v in cells.items() if v != ''}
+            if cells:
+                changes[n + 1] = cells
+        if changes:
+            merge_update(a.out, table, bh[bk], {n: dict({bh[bk]: cell(br[n - 1], bk)}, **c) for n, c in changes.items()})
+            written[table] = len(changes)
+    return written, kept
 
 
 def main():
@@ -800,8 +963,16 @@ def main():
             out.write(src.read())
         report.append('terror zones  D2R\'s desecratedzones.json copied (-terrorzones)')
 
+    # D2R's changes to 1.14d's item rows (docs/RESURRECTED.md, R1)
+    written, kept = item_changes(load, column, a, plans, fix, NEW_PROPERTIES)
+    for table, n in written.items():
+        report.append('%-13s %3d of 1.14d\'s rows changed as D2R has them' % (table, n))
+    if kept:
+        report.append('items         %d fields kept as 1.14d has them (what they name is not in the game):' % len(kept))
+        report += ['  ' + k for k in kept]
+
     manifest = {
-        'id': os.path.basename(os.path.normpath(a.out)), 'name': 'Iblis: Resurrected, the Warlock (tables)', 'version': '0.1.0',
+        'id': os.path.basename(os.path.normpath(a.out)), 'name': 'Iblis: Resurrected (tables)', 'version': '0.2.0',
         'classes': [dict({'name': 'Warlock', 'base': 'necromancer',
                           'description': 'A wielder of forbidden magic who binds demons to his will.',
                           'skillTabs': ['SkillCategoryWa1', 'SkillCategoryWa2', 'SkillCategoryWa3'],
