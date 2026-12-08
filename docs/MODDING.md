@@ -125,8 +125,8 @@ D2R's offline games have two events that 1.14d's own game left to Battle.net's s
 tables and a manifest entry do; without such a mod they stay as 1.14d has them (engine/patches/0105-uber-events.patch).
 
 - **Diablo's clone**, by the `diablocloneweight` column (D2R's tables give The Stone of Jordan 1). Selling a vendor
-  an item whose base item or unique has a weight above 0 tells everyone in the game ("%d Stones of Jordan Sold to
-  Merchants", counting this game's sales), and in a Hell game whose clone hasn't come yet, "Diablo Walks the Earth":
+  an item whose base item or unique has a weight above 0 tells everyone in the game (D2R's "An item has been sacrificed
+  to the Lord of Terror.", the string `DiabloCloneItemSold`), and in a Hell game whose clone hasn't come yet, "Diablo Walks the Earth":
   the next superunique that spawns, anywhere, is Diablo's clone in its place (monstats.txt's diabloclone, whose
   treasure class drops Annihilus). One clone a game, as D2R's offline games have it.
 - **Pandemonium** (`"events": ["pandemonium"]`): the cube's Pandemonium Portal recipe (the three keys) opens a red

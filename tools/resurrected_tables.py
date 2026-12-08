@@ -660,10 +660,11 @@ def main():
                   'ua1': "Talic's Anguish", 'ua2': "Korlic's Pain", 'ua3': "Madawc's Ire",
                   'ua4': "Bul-Kathos' Nightmare", 'ua5': "Worusk's End"})
     # the Worldstone Shards (misc.txt's names) and their use, for want of D2R's own string files (its keys)
-    acts = ('I', 'II', 'III', 'IV', 'V')
     names.update({'xa1': 'Western Worldstone Shard', 'xa2': 'Eastern Worldstone Shard', 'xa3': 'Southern Worldstone Shard',
                   'xa4': 'Deep Worldstone Shard', 'xa5': 'Northern Worldstone Shard'})
-    names.update({'UseTerrorTokenAct%d' % (n + 1): 'Right-click to terrorize Act %s for this game' % act for n, act in enumerate(acts)})
+    names.update({'UseTerrorTokenAct%d' % n: 'Right Click to terrorize Act %d' % n for n in range(1, 6)})
+    # what D2R's offline game says when Diablo's clone item is sold (its ui.json, which the mod doesn't take whole)
+    names['DiabloCloneItemSold'] = 'An item has been sacrificed to the Lord of Terror.'
     with open(os.path.join(a.out, 'strings', '00-names.json'), 'w', encoding='utf-8') as f:
         json.dump(names, f, indent=1)
     copied = 0
