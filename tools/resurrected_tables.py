@@ -23,6 +23,10 @@ item-nameaffixes.json and monsters.json are copied into the mod, for the real na
 (ui.json and the rest) are left out so the stock menus keep 1.14d's wording. Without it the new skills are named from
 the tables.
 
+--legacy-ui is D2R's data/global/ui folder (its legacy-mode art): its 10x10 stash panel (panel/expandedstash.dc6) is
+copied into the mod as the stash's art (TradeStash.dc6), with inventory.txt's Big Bank grid at 10x10 where D2R's
+legacy layout puts it (engine/patches/0110). Without it the stash stays 1.14d's 6x8.
+
 --token is the animation token the class's plrtype row gets: the base class's (NE, the default) until the Warlock's
 own art is installed, then WK.
 """
@@ -160,6 +164,7 @@ def main():
     ap.add_argument('--token', default='NE')
     ap.add_argument('--strings')
     ap.add_argument('--armor')
+    ap.add_argument('--legacy-ui', help="D2R's data/global/ui folder: the 10x10 stash's art and grid")
     ap.add_argument('--desecrated', help="D2R's data/hd/global/excel/desecratedzones.json, copied into the mod at that path "
                     "for the engine's -terrorzones (engine/patches/0054)")
     a = ap.parse_args()
@@ -751,6 +756,20 @@ def main():
             for r in mrows + new_frames:
                 f.write('\t'.join((list(r) + [''] * len(mh))[:len(mh)]) + '\r\n')
         report.append('%-13s %3d new sequences (whole table in data\\global\\excel)' % ('monseq', len({r[0] for r in new_frames})))
+
+    # D2R's 10x10 stash (its legacy layout, bankexpansionlayout.json: the grid at 15,63, 29-pixel cells; the 800x600
+    # rows 80 right and 60 down, as 1.14d's), with D2R's legacy panel art for it (engine/patches/0110)
+    if a.legacy_ui:
+        art = os.path.join(a.legacy_ui, 'panel', 'expandedstash.dc6')
+        if os.path.isfile(art):
+            dst = os.path.join(a.out, 'data', 'global', 'ui', 'panel')
+            os.makedirs(dst, exist_ok=True)
+            with open(art, 'rb') as src, open(os.path.join(dst, 'TradeStash.dc6'), 'wb') as out:
+                out.write(src.read())
+            with open(os.path.join(a.out, 'patches', 'update', 'inventory.patch.txt'), 'w', encoding='latin-1', newline='') as f:
+                f.write('class\tgridX\tgridY\tgridLeft\tgridRight\tgridTop\tgridBottom\r\n'
+                        'Big Bank Page 1\t10\t10\t15\t305\t63\t353\r\nBig Bank Page2\t10\t10\t95\t385\t123\t413\r\n')
+            report.append('stash         D2R\'s 10x10 stash (its legacy art, --legacy-ui)')
 
     if a.desecrated:
         dst = os.path.join(a.out, 'data', 'hd', 'global', 'excel')

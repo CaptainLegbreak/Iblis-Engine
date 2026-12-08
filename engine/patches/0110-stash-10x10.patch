@@ -1,0 +1,69 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-07 19:56:09.135916009 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-07 19:46:17.743650887 -0800
+@@ -4662,6 +4662,20 @@
+ }
+ 
+ // 0x00488100
++// Iblis Engine: D2R's stash (engine/patches/0110). With a mod's 10x10 stash (inventory.txt's Big Bank Page 1 grid, as
++// D2R's table has it) and its panel art (D2R's legacy expandedstash, as TradeStash), the gold limit, the stash's gold
++// and its withdraw button are where D2R's legacy layout puts them (bankexpansionlayout.json: gold_max 78,35,
++// gold_amount 40,358, gold_withdraw 15,357; 1.14d draws D2R's coordinates 16 rows lower, at the text's foot).
++static int INV_IblisBigStash()
++{
++    return GAME_IsExpansion() && gtBigBankGrid.nGridX >= 10 && gtBigBankGrid.nGridY >= 10;
++}
++
++static int INV_IblisStashTop()
++{
++    return gnScreenHeight + gnPanelOffsetY - 0x1E0;
++}
++
+ void __fastcall INV_DrawGold(int nType)
+ {
+     int nOldFont = D2Win_10127_SetFont(1);
+@@ -4691,7 +4705,18 @@
+         }
+         nIconX = gnPanelOffsetX + 0x49;
+         nFrame = gbStashGoldButtonDown != 0;
+-        if (GAME_IsExpansion())
++        if (INV_IblisBigStash())
++        {
++            nTextX = gnPanelOffsetX + 40;
++            nTextY = INV_IblisStashTop() + 358 + 16;
++            nIconX = gnPanelOffsetX + 13;
++            nIconY = INV_IblisStashTop() + 357 + 18;
++            if (INV_IsMouseInBox(nIconX, nIconY, 0x14, 0x12))
++            {
++                D2Win_10129_DrawFramedText(D2LANG_GetStringFromTblIndex(0x101C), nIconX - 0x14, nIconY - 0x14, 0, 0);
++            }
++        }
++        else if (GAME_IsExpansion())
+         {
+             if (INV_IsMouseInBox(gnPanelOffsetX + 0x49, gnScreenHeight + gnPanelOffsetY - 0x1B6, 0x14, 0x12))
+             {
+@@ -5513,6 +5538,11 @@
+ // 0x00489920
+ static int INV_IsOverCloseButton(int nX, int nY)
+ {
++    if (INV_IblisBigStash())   // Iblis Engine: D2R's stash (INV_DrawGold)
++    {
++        const int nBottom = INV_IblisStashTop() + 357 + 18;
++        return nY >= nBottom - 0x11 && nY <= nBottom && nX >= gnPanelOffsetX + 13 && nX <= gnPanelOffsetX + 13 + 0x4D;
++    }
+     if (GAME_IsExpansion())
+     {
+         if (nY >= gnScreenHeight + gnPanelOffsetY - 0x1C7 && nY <= gnScreenHeight + gnPanelOffsetY - 0x1B6
+@@ -8470,7 +8500,11 @@
+         const int nGoldLimit = UNITS_GetStashGoldLimit(CUNIT_GetPlayerUnit());
+         Unicode wszGold[100];
+         UNICODE_Sprintf(100, wszGold, D2LANG_GetStringFromTblIndex(0xFD3), nGoldLimit);
+-        if (GAME_IsExpansion())
++        if (INV_IblisBigStash())   // Iblis Engine: D2R's stash (INV_DrawGold)
++        {
++            D2Win_10117_DrawText(wszGold, gnPanelOffsetX + 78, INV_IblisStashTop() + 35 + 16, 0, 0);
++        }
++        else if (GAME_IsExpansion())
+         {
+             D2Win_10117_DrawText(wszGold, gnPanelOffsetX + 0x4E, gnScreenHeight + gnPanelOffsetY - 0x19F, 0, 0);
+         }
