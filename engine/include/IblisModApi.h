@@ -303,6 +303,8 @@ typedef int (*IblisMonsterDropFn)(IblisMonsterDrop* pDrop);
 #define IBLIS_QUEST_USE 5       /* the player uses an item (a right click in his inventory), before anything else
                                    handles it, and whether or not the use then does anything */
 #define IBLIS_QUEST_OBJECT 6    /* the player operates an object (szObject, nUnitId) at nX, nY, before its own code runs */
+#define IBLIS_QUEST_TALK 7      /* the player talks to a monster that can be talked to (szMonster, nUnitId: a town's
+                                   people), before Diablo II's own talk; QuestTalkTaken keeps that from starting */
 typedef struct IblisQuestEvent
 {
     int nSize;
@@ -321,6 +323,9 @@ typedef struct IblisQuestEvent
     const char* szObject;       /* OBJECT: its objects.txt Name; "" otherwise */
     int nX, nY;                 /* the sub-tile it happened at (the unit's, or the player's) */
     int nOriginX, nOriginY;     /* the level's top corner in sub-tiles: a Diablo I square is ((nX - nOriginX) / 2, ...) */
+    /* since engine/patches/0130 (nSize tells): the player's class (its playerclass.txt Code, "" for none) and level */
+    const char* szPlayerClass;
+    int nPlayerLevel;
 } IblisQuestEvent;
 typedef void (*IblisQuestEventFn)(const IblisQuestEvent* pEvent);
 
@@ -488,6 +493,13 @@ typedef struct IblisEngine
     int (*QuestDrop)(const IblisMonsterDrop* pDrop, int nSquareX, int nSquareY);
     int (*QuestSpawnMonster)(const char* szMonster, int nSquareX, int nSquareY);
     int (*QuestSound)(const char* szSound);
+    /* From a quest.event behaviour (engine/patches/0130; docs/QUESTS.md Q6): QuestTalkTaken, during a talk event, keeps
+     * Diablo II's own talk with that monster from starting (the mod answers instead); QuestText shows a string (its key,
+     * from the mods' strings) to the event's player in the game's scrolling talk box, with a sounds.txt row as its
+     * speech (null for none), as Diablo's quest texts are shown. The text is wrapped to the box; a first line of digits
+     * is its scroll rate (Diablo II's own talk strings start so), 60 otherwise. Each returns 1 when done. */
+    int (*QuestTalkTaken)(void);
+    int (*QuestText)(const char* szStringKey, const char* szSound);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);

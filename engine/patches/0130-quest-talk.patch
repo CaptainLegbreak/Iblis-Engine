@@ -1,0 +1,247 @@
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-08 13:18:29.633501140 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-08 13:13:41.364180058 -0800
+@@ -2234,6 +2234,7 @@
+ extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
+ extern "C" void IBLIS_InvSetSharedGold(unsigned int nGold);   // Iblis Engine: UI/inv.cpp (0115)
+ 
++void __fastcall IBLIS_TextShowQuestText(int nString, int nSound);   // Iblis Engine: UI/text_004A10E0.cpp (0130)
+ void __fastcall TEXT_HandleEventMessage(D2GSPacketSrv5A* pPacket)
+ {
+     Unicode wszBuffer[0x132];
+@@ -2246,6 +2247,12 @@
+         gnIblisTerrorActs = (int)pPacket->dwParam;
+         return;
+     }
++    if (pPacket->nType == 100)
++    {
++        // Iblis Engine: a quest's text with its speech (D2Game/GAME/Clients.cpp, 0130)
++        IBLIS_TextShowQuestText((int)(pPacket->dwParam & 0xFFFF), (int)(pPacket->dwParam >> 16));
++        return;
++    }
+     if (pPacket->nType == 99)
+     {
+         SOUNDINST_PlaySound((int)pPacket->dwParam, 0, 0, 0, 0);   // Iblis Engine: a quest's sound (D2Game/GAME/Clients.cpp, 0121)
+diff -ruN a/Source/D2Client/UI/text_004A10E0.cpp b/Source/D2Client/UI/text_004A10E0.cpp
+--- a/Source/D2Client/UI/text_004A10E0.cpp	2026-12-08 13:18:29.077595722 -0800
++++ b/Source/D2Client/UI/text_004A10E0.cpp	2026-12-08 13:13:41.364487439 -0800
+@@ -147,3 +147,122 @@
+         }
+     }
+ }
++
++// Iblis Engine: a mod's quest text (a string by index) in the talk box, with no unit talking, and a sounds.txt row as
++// its speech (D2Game's QuestText, event type 100; engine/patches/0130). Diablo II's own talk strings come laid out
++// for the box: the scroll rate on the first line, then lines that fit it. A mod's text need not be: a first line of
++// digits is taken as the rate (Diablo II's form), otherwise the rate is 60, near the middle of Diablo II's own; the
++// rest is wrapped at spaces to the box's width (lines of 0x134 pixels and under 100 characters, as
++// TEXT_BuildTextLines reads them), and the box is made from that instead of from the string as it stands.
++int __fastcall D2Win_10121_GetTextWidth(const Unicode* wszText); // 0x00501820
++static void IBLIS_QuestTextLayout(const unsigned short* pText, unsigned short* pOut, int nOut)
++{
++    int nLen = 0;
++    auto put = [&](unsigned short c) { if (nLen < nOut - 1) pOut[nLen++] = c; };
++    const unsigned short* p = pText;
++    while (*p >= '0' && *p <= '9')
++        ++p;
++    if (p != pText && *p == '\n')
++    {
++        for (const unsigned short* q = pText; q <= p; ++q)
++            put(*q);
++        pText = p + 1;
++    }
++    else
++    {
++        put('6'); put('0'); put('\n');
++    }
++    unsigned short aLine[100];
++    int nLine = 0;
++    const int nOldFont = D2Win_10127_SetFont(8);
++    auto flush = [&]() {
++        for (int i = 0; i < nLine; ++i)
++            put(aLine[i]);
++        put('\n');
++        nLine = 0;
++    };
++    for (p = pText; *p; )
++    {
++        if (*p == '\n')
++        {
++            flush();
++            ++p;
++            continue;
++        }
++        if (*p == ' ')
++        {
++            ++p;
++            continue;
++        }
++        const unsigned short* pWord = p;
++        while (*p && *p != ' ' && *p != '\n')
++            ++p;
++        const int nWord = (int)(p - pWord);
++        for (int nPass = 0; nPass < 2; ++nPass)
++        {
++            const int nAt = nLine ? nLine + 1 : 0;
++            int bFits = nAt + nWord < 99;
++            if (bFits)
++            {
++                unsigned short aTry[100];
++                for (int i = 0; i < nLine; ++i)
++                    aTry[i] = aLine[i];
++                if (nLine)
++                    aTry[nLine] = ' ';
++                for (int i = 0; i < nWord; ++i)
++                    aTry[nAt + i] = pWord[i];
++                aTry[nAt + nWord] = 0;
++                bFits = D2Win_10121_GetTextWidth((const Unicode*)aTry) < 0x134;
++            }
++            if (bFits || (!nLine && nPass))
++            {
++                if (nLine)
++                    aLine[nLine++] = ' ';
++                for (int i = 0; i < nWord && nLine < 99; ++i)
++                    aLine[nLine++] = pWord[i];
++                break;
++            }
++            flush();   // the word starts the next line; a word too long for a line of its own is cut at 99
++        }
++    }
++    if (nLine)
++        flush();
++    D2Win_10127_SetFont(nOldFont);
++    pOut[nLen] = 0;
++}
++
++void __fastcall IBLIS_TextShowQuestText(int nString, int nSound)
++{
++    if (gpTextBox)
++    {
++        TEXT_FreeTextBox(gpTextBox);
++        gpTextBox = 0;
++    }
++    const unsigned short* pText = (const unsigned short*)D2LANG_GetStringFromTblIndex((unsigned short)nString);
++    if (!pText)
++        return;
++    static unsigned short aText[4096];
++    IBLIS_QuestTextLayout(pText, aText, 4096);
++    gpTextBox = TEXT_CreateTextBox((const Unicode*)aText, 2);
++    if (!gpTextBox)
++        return;
++    TEXT_ShowNpcMessage(0, (unsigned short)nString, 0);   // the box is there, so this only sets the talk going
++    // what TEXT_ShowNpcMessage does with a box it made itself
++    gbTextBoxDone = 0;
++    SOUNDINST_LockSpeechSounds();
++    gtTextState.hHintSound = 0;
++    gpTextBox->nState = 0;
++    gnTextActive = 1;
++    if (!gnHandlersSet_007BF27C)
++    {
++        gnHandlersSet_007BF27C = 1;
++        gtTextState.nStartTick = GetTickCount();
++        SCMD_RegisterMsgHandlers(WINDOW_GetWindow(), gaTextMsgHandlers, 7);
++    }
++    // shown whatever the NPC speech option says, as Diablo shows its quest text, and as Warden's message is
++    gtTextState.bTextPanelOpen = 1;
++    // the speech plays with the text, which scrolls from the start: the box waits for a hint sound only while it
++    // is a speech stream (SOUNDINST_IsHintPlaying), which a mod's sounds.txt row need not be, and would then never move
++    if (nSound > 0 && SOUNDINST_PlaySound(nSound, CUNIT_GetPlayerUnit(), 5, 0, 0))
++        gnHintId = nSound;   // so the next message stops it, as it does an NPC's
++}
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-08 13:18:29.634441001 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-08 13:13:41.361845243 -0800
+@@ -852,6 +852,21 @@
+ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, const char* szPlayerName, int nDifficulty, int nLevelId,
+     int nPreviousLevelId, int nExit, const char* szMonster, int bUnique, int nSuperUnique, unsigned int nUnitId, const char* szItem,
+     const char* szObject, int nX, int nY, int nOriginX, int nOriginY);
++// Iblis Engine: a player talking to a monster (PLAYER/PlrMsg.cpp, before Diablo II's own talk): the quest.event
++// behaviours' talk event; 1 when one of them took the talk (QuestTalkTaken), so Diablo II's doesn't start (0130)
++extern "C" int IBLIS_ModQuestTalkTaken();
++const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback);
++extern "C" void IBLIS_GameQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pAt, int nEvent, int nPreviousLevelId, int nExit,
++    const char* szMonster, int bUnique, int nSuperUnique, unsigned int nUnitId, const char* szItem, const char* szObject);
++extern "C" int IBLIS_GameQuestTalk(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pMonster)
++{
++    if (!pGame || !pPlayer || !pMonster || !IBLIS_ModHasQuestEvents())
++        return 0;
++    IBLIS_GameQuestEvent(pGame, pPlayer, pMonster, 7, 0, -1, FOG_GetLinkNodeText(sgptDataTables->pMonStatsLinker, pMonster->dwClassId, 0),
++                         0, -1, pMonster->dwUnitId, 0, 0);
++    return IBLIS_ModQuestTalkTaken();
++}
++
+ // Iblis Engine: a quest.event behaviour's things, for its game (QuestDrop, QuestSpawnMonster, QuestSound; 0121), as
+ // engine/platform/Mods.cpp has the struct.
+ struct IblisQuestSide
+@@ -864,6 +879,10 @@
+                    const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges);
+     int (*pfnSpawn)(void* pGame, void* pAt, int nX, int nY, const char* szMonster);
+     int (*pfnSound)(void* pGame, void* pPlayer, int nSound);
++    // since 0130
++    const char* szPlayerClass;
++    int nPlayerLevel;
++    int (*pfnText)(void* pGame, void* pPlayer, int nString, int nSound);
+ };
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+ extern "C" int IBLIS_DropFlatAtXY(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nX, int nY, int nItemLevel, int nGold,
+@@ -896,6 +915,30 @@
+     return 1;
+ }
+ 
++// a string shown in the player's talk box with its speech: event type 100, which 1.14d's server never sends
++// (D2Client/UI/text.cpp; 0130): the string's index in the low 16 bits, the sounds.txt row in the high
++static int IBLIS_QuestTextSide(void* pG, void* pP, int nString, int nSound)
++{
++    if (!pG || !pP || nString <= 0)
++        return 0;
++    IBLIS_SendStashEvent((D2UnitStrc*)pP, 100, (unsigned int)(nString & 0xFFFF) | ((unsigned int)(nSound & 0xFFFF) << 16));
++    return 1;
++}
++// the player's playerclass.txt code (4 characters, the spaces cut)
++static const char* IBLIS_QuestPlayerClass(D2UnitStrc* pPlayer)
++{
++    static char aszClasses[64][5];
++    if (!pPlayer || pPlayer->dwUnitType != UNIT_PLAYER || !sgptDataTables->pPlayerClassTxt || pPlayer->dwClassId >= 64)
++        return "";
++    char* sz = aszClasses[pPlayer->dwClassId];
++    for (int i = 0; i < 4; ++i)
++        sz[i] = ((const char*)sgptDataTables->pPlayerClassTxt)[4 * pPlayer->dwClassId + i];
++    sz[4] = 0;
++    for (int i = 3; i >= 0 && (sz[i] == ' ' || !sz[i]); --i)
++        sz[i] = 0;
++    return sz;
++}
++
+ // An event for them: pPlayer the player it is for (null for none), pAt the unit whose level and sub-tile it happened at.
+ // Callers ask IBLIS_ModHasQuestEvents() first, so a game without such a mod gathers nothing.
+ extern "C" void IBLIS_GameQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pAt, int nEvent, int nPreviousLevelId, int nExit,
+@@ -913,7 +956,8 @@
+     const int bPlayer = pPlayer && pPlayer->dwUnitType == UNIT_PLAYER;
+     IBLIS_ModQuestSetGame(pGame, pGame->nGameId);   // the game ExitSet and WayInSet act on (0118)
+     IblisQuestSide tSide = { pGame, pAt, bPlayer ? pPlayer : 0, nOriginX, nOriginY, &IBLIS_QuestDropSide, &IBLIS_QuestSpawnSide,
+-                             &IBLIS_QuestSoundSide };
++                             &IBLIS_QuestSoundSide, bPlayer ? IBLIS_QuestPlayerClass(pPlayer) : "",
++                             bPlayer ? STATLIST_UnitGetStatValue(pPlayer, STAT_LEVEL, 0) : 0, &IBLIS_QuestTextSide };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
+diff -ruN a/Source/D2Game/PLAYER/PlrMsg.cpp b/Source/D2Game/PLAYER/PlrMsg.cpp
+--- a/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-08 13:18:29.658980661 -0800
++++ b/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-08 13:13:41.363278127 -0800
+@@ -332,6 +332,7 @@
+ #define UNITFLAG_TARGETABLE 2
+ 
+ #define MONSTATSFLAGINDEX_NPC 8
++extern "C" int IBLIS_GameQuestTalk(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pMonster);   // Iblis Engine: GAME/Clients.cpp (0130)
+ 
+ #define MONSTATSFLAGINDEX_INTERACT 9
+ 
+@@ -1174,6 +1175,8 @@
+         else if (!PLAYER_IsBusy(pPlayer))
+         {
+             PATH_ClearPathingFlagAndPoints(pPlayer->pDynamicPath);
++            if (IBLIS_GameQuestTalk(pGame, pPlayer, pUnit))   // Iblis Engine: a mod's quest took the talk (0130)
++                return 0;
+             MONSTERAI_StartNpcInteraction(pGame, pPlayer, pUnit, MONSTER_GetMonInteract(pUnit), 0);
+         }
+ 
