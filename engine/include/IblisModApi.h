@@ -244,6 +244,17 @@ typedef struct IblisObjectOperate
 } IblisObjectOperate;
 typedef int (*IblisObjectOperateFn)(const IblisObjectOperate* pOperate);
 
+/* One of the operating player's items, for an object behaviour (engine/patches/0112) */
+typedef struct IblisUserItem
+{
+    unsigned int nItemId;
+    int nPlace;           /* 0 worn, 1 inventory, 2 belt, 3 elsewhere (cube, stash) */
+    int nBodyLocation;    /* bodylocs.txt row when worn */
+    char szCode[5];       /* its base code, trailing spaces taken off */
+    int nQuality;
+    int bIdentified;
+} IblisUserItem;
+
 /* monster.drop: what a monster killed in a place drops, in place of its treasure class (engine/patches/0089; a
  * place's "drop" names the behaviour). Called on the server as the monster dies. The behaviour writes gold and at most
  * one item and returns 1 when that is the drop (nothing included); 0 leaves the monster to its treasure class. Names
@@ -403,6 +414,14 @@ typedef struct IblisEngine
      * stands on the square. */
     int (*ObjectSetSquare)(int nSquareX, int nSquareY, int nPillar, int nSol);
     int (*ObjectSquareTaken)(int nSquareX, int nSquareY);
+    /* From an object.operate behaviour, the player who operated it (engine/patches/0112): the ItemUser commands act on
+     * him as for an item's use; UserItems lists his items (up to nMax; the count of all); UserTargetItem makes one the
+     * item the Skill item commands read and change (SkillItemStat, SkillItemStats, SkillSetItemStat, SkillDestroyItem:
+     * durability, defense, damage, a charged skill's charges); UserAddStat adds to one of his base stats (an
+     * itemstatcost.txt id, whole points), as a Diablo shrine changes them. */
+    int (*UserItems)(IblisUserItem* aItems, int nMax);
+    int (*UserTargetItem)(unsigned int nItemId);
+    int (*UserAddStat)(int nStatId, int nDelta);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);

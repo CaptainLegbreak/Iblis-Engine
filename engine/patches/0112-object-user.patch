@@ -1,0 +1,173 @@
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-07 20:30:28.293246711 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-07 20:27:42.306318513 -0800
+@@ -3050,6 +3050,14 @@
+     return 1;
+ }
+ 
++static int IBLIS_ItemHeal(void* pUser, int nLife, int nMana);
++
++// Iblis Engine: the player's side of an item.use, for any player (an object behaviour's too, 0112)
++extern "C" void IBLIS_ItemUserSide(void* pGame, void* pUser, IblisItemUseSide* pSide)
++{
++    *pSide = { pGame, pUser, &IBLIS_ItemSkillLevel, &IBLIS_ItemSetSkill, &IBLIS_ItemBaseStat, &IBLIS_ItemLife, &IBLIS_ItemHeal };
++}
++
+ static int IBLIS_ItemHeal(void* pUser, int nLife, int nMana)
+ {
+     D2UnitStrc* pUnit = (D2UnitStrc*)pUser;
+@@ -3120,7 +3128,8 @@
+     }
+     tState.nUserId = pUser->dwUnitId;
+     tState.nDifficulty = pGame->nDifficulty;
+-    IblisItemUseSide tSide = { pGame, pUser, &IBLIS_ItemSkillLevel, &IBLIS_ItemSetSkill, &IBLIS_ItemBaseStat, &IBLIS_ItemLife, &IBLIS_ItemHeal };
++    IblisItemUseSide tSide;
++    IBLIS_ItemUserSide(pGame, pUser, &tSide);
+     const int nResult = IBLIS_ModItemUse(apBehaviours[nRecord], &tState, &tSide);
+     if (nResult == 1)
+     {
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-07 20:30:28.337281587 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-07 20:27:42.307963894 -0800
+@@ -2501,9 +2501,15 @@
+     tState.nUserId = pPlayer->dwUnitId;
+     if (D2ObjectControlStrc* pControl = OBJRGN_GetObjectControlFromGame(pGame, UNITS_GetRoom(pObject)))
+         tState.nSeed = (unsigned int)SEED_RollRandomNumber(&pControl->pSeed);
++    IblisItemUseSide tUserSide;
++    IBLIS_ItemUserSide(pGame, pPlayer, &tUserSide);
+     IblisObjectSide tSide = { pGame, pObject, pPlayer, &IBLIS_ObjectSetModeSide, &IBLIS_ObjectDropSide, &IBLIS_ObjectSpawnSide,
+-                              &IBLIS_ObjectSetSquareSide, &IBLIS_ObjectSquareTakenSide };
+-    return IBLIS_ModObjectOperate(apBehaviours[nRow], &tState, &tSide);
++                              &IBLIS_ObjectSetSquareSide, &IBLIS_ObjectSquareTakenSide, &tUserSide };
++    void* apSaved[3];
++    IBLIS_SkillUserBegin(pGame, pPlayer, apSaved);   // the Skill item and User commands act for the player (0112)
++    const int nHandled = IBLIS_ModObjectOperate(apBehaviours[nRow], &tState, &tSide);
++    IBLIS_SkillUserEnd(apSaved);
++    return nHandled;
+ }
+ 
+ int __fastcall OBJECTS_OperateHandler(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned short nObjectType, int nObjectGUID, int* pResult)
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-07 20:30:28.215685235 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-07 20:27:42.307287648 -0800
+@@ -3149,6 +3149,83 @@
+     return szSkill ? IBLIS_SkillLink(sgptDataTables->pSkillsLinker, szSkill) : -1;
+ }
+ 
++// Iblis Engine: an object behaviour's player (0112). While it runs, the Skill item commands and the User commands act
++// for the player who operated the object; the cast's own are kept and put back after.
++extern "C" void IBLIS_SkillUserBegin(void* pGame, void* pUnit, void** apSaved)
++{
++    apSaved[0] = gpIblisSkillGame;
++    apSaved[1] = gpIblisSkillUnit;
++    apSaved[2] = gpIblisSkillItemTarget;
++    gpIblisSkillGame = (D2GameStrc*)pGame;
++    gpIblisSkillUnit = (D2UnitStrc*)pUnit;
++    gpIblisSkillItemTarget = 0;
++}
++
++extern "C" void IBLIS_SkillUserEnd(void** apSaved)
++{
++    gpIblisSkillGame = (D2GameStrc*)apSaved[0];
++    gpIblisSkillUnit = (D2UnitStrc*)apSaved[1];
++    gpIblisSkillItemTarget = (D2UnitStrc*)apSaved[2];
++}
++
++unsigned char __stdcall ITEMS_GetBodyLocation(D2UnitStrc* pItem); // 0x00627D40
++unsigned char __stdcall ITEMS_GetInvPage(D2UnitStrc* pItem); // 0x00628250
++int __stdcall ITEMS_CheckItemFlag(D2UnitStrc* pItem, unsigned int dwFlag, int nLine, const char* szFile); // 0x006280A0
++
++// the player's items, worn, in the inventory, in the belt or elsewhere (cube, stash), up to nMax; the count of all
++extern "C" int IBLIS_UserItems(IblisUserItem* aItems, int nMax)
++{
++    if (!gpIblisSkillUnit || !gpIblisSkillUnit->pInventory)
++        return 0;
++    int nCount = 0;
++    for (D2UnitStrc* pItem = INVENTORY_GetFirstItem(gpIblisSkillUnit->pInventory); pItem; pItem = INVENTORY_GetNextItem(pItem))
++    {
++        if (pItem->dwUnitType != UNIT_ITEM)
++            continue;
++        if (aItems && nCount < nMax)
++        {
++            IblisUserItem& t = aItems[nCount];
++            memset(&t, 0, sizeof(t));
++            t.nItemId = pItem->dwUnitId;
++            t.nBodyLocation = ITEMS_GetBodyLocation(pItem);
++            const unsigned char nPage = ITEMS_GetInvPage(pItem);
++            t.nPlace = t.nBodyLocation ? 0 : nPage == 0 ? 1 : nPage == 0xFF ? 2 : 3;
++            if (D2ItemsTxt* pRecord = DATATBLS_GetItemsTxtRecord(pItem->dwClassId))
++                for (int i = 0; i < 4; ++i)
++                    t.szCode[i] = (char)((pRecord->dwCode >> (8 * i)) & 0xFF);
++            for (int i = 3; i >= 0 && (t.szCode[i] == ' ' || !t.szCode[i]); --i)
++                t.szCode[i] = 0;
++            t.nQuality = ITEMS_GetItemQuality(pItem);
++            t.bIdentified = ITEMS_CheckItemFlag(pItem, 0x10, __LINE__, __FILE__) ? 1 : 0;
++        }
++        ++nCount;
++    }
++    return nCount;
++}
++
++// one of the player's items becomes the item the Skill item commands read and change
++extern "C" int IBLIS_UserTargetItem(unsigned int nItemId)
++{
++    if (!gpIblisSkillUnit || !gpIblisSkillUnit->pInventory)
++        return 0;
++    for (D2UnitStrc* pItem = INVENTORY_GetFirstItem(gpIblisSkillUnit->pInventory); pItem; pItem = INVENTORY_GetNextItem(pItem))
++        if (pItem->dwUnitType == UNIT_ITEM && pItem->dwUnitId == nItemId)
++        {
++            gpIblisSkillItemTarget = pItem;
++            return 1;
++        }
++    return 0;
++}
++
++// adds to the player's base stat (itemstatcost.txt id), in whole points (life, mana and stamina as the game keeps them)
++extern "C" int IBLIS_UserAddStat(int nStatId, int nDelta)
++{
++    if (!gpIblisSkillUnit || nStatId < 0 || nStatId >= sgptDataTables->nItemStatCostTxtRecordCount)
++        return 0;
++    STATLIST_AddUnitStat(gpIblisSkillUnit, nStatId, nStatId >= 6 && nStatId <= 11 ? nDelta << 8 : nDelta, 0);
++    return 1;
++}
++
+ // sets the chosen item's base stat and tells its owner's client
+ extern "C" int IBLIS_SkillSetItemStat(int nStatId, int nLayer, int nValue)
+ {
+diff -ruN a/Source/Include/IblisModItem.h b/Source/Include/IblisModItem.h
+--- a/Source/Include/IblisModItem.h	2026-12-07 20:30:28.338015218 -0800
++++ b/Source/Include/IblisModItem.h	2026-12-07 20:27:42.305142174 -0800
+@@ -44,8 +44,15 @@
+     // a Diablo I level's square (from its corner): its pillar and SOL, the collision under it with them (0107)
+     int (*pfnSetSquare)(void* pGame, void* pObject, int nSquareX, int nSquareY, int nPillar, int nSol);
+     int (*pfnSquareTaken)(void* pGame, void* pObject, int nSquareX, int nSquareY);
++    const IblisItemUseSide* pUserSide;   // the operating player, for the ItemUser and User commands (0112)
+ };
+ 
++// Iblis Engine: the player's side of an item.use, for any player (D2Game/ITEMS/ItemMode.cpp; 0112)
++extern "C" void IBLIS_ItemUserSide(void* pGame, void* pUser, IblisItemUseSide* pSide);
++// the Skill item commands and the User commands act for this player while an object behaviour runs (SKILLS/Skills.cpp)
++extern "C" void IBLIS_SkillUserBegin(void* pGame, void* pUnit, void** apSaved);
++extern "C" void IBLIS_SkillUserEnd(void** apSaved);
++
+ struct IblisObjectOperateState
+ {
+     const char* szObject;       // its objects.txt Name
+diff -ruN a/Source/Include/IblisModSkill.h b/Source/Include/IblisModSkill.h
+--- a/Source/Include/IblisModSkill.h	2026-12-07 20:30:28.087078154 -0800
++++ b/Source/Include/IblisModSkill.h	2026-12-07 20:27:42.294323912 -0800
+@@ -32,3 +32,14 @@
+ extern "C" int IBLIS_SkillRandom(int nRange);
+ extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
+     const char* szAfterState, int nAfterFrames, int nEndLifeCost);
++
++// Iblis Engine: one of a player's items, for an object behaviour's User commands (engine/patches/0112; IblisModApi.h)
++struct IblisUserItem
++{
++    unsigned int nItemId;
++    int nPlace;           // 0 worn, 1 inventory, 2 belt, 3 elsewhere (cube, stash)
++    int nBodyLocation;    // bodylocs.txt row when worn
++    char szCode[5];       // its base code, trailing spaces taken off
++    int nQuality;
++    int bIdentified;
++};
