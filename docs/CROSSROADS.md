@@ -267,7 +267,7 @@ from what Iblis Codex shows D2Game asks of it:
       shows "This realm's games run other gameplay mods than yours. Missing: lock-test 0.1.0."
     - A client with the same profile creates its game and plays in it; the game server's own check lets it in.
 
-- **C11, open realms: the players' own characters** (engine/patches/0109-open-realm.patch;
+- **C11, open realms: the players' own characters** (engine/patches/0111-open-realm.patch;
   engine/platform/Mods.cpp, GameServer.cpp; the realm):
 
       crossroads ... [--characters realm|open] [--realm-description TEXT]

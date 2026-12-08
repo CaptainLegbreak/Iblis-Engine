@@ -4969,7 +4969,7 @@ extern "C" void IBLIS_CrossroadsSendOwnCharacters(int(__cdecl* pfnSend)(const un
 }
 
 // C11: an open realm (the player's own characters, kept here): in its games the client sends its save to the game
-// server when it joins, as in a TCP/IP game (GAME_InitGameState, engine/patches/0109-open-realm.patch).
+// server when it joins, as in a TCP/IP game (GAME_InitGameState, engine/patches/0111-open-realm.patch).
 extern "C" int IBLIS_CrossroadsRealmOpen()
 {
     return gbRealmTakesOwn ? 1 : 0;
