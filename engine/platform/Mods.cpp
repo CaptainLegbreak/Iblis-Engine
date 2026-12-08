@@ -1425,6 +1425,7 @@ extern "C" int IBLIS_UserIdentifyItem(unsigned int nItemId);   // D2Game/SKILLS/
 extern "C" int IBLIS_UserTeleport(int nSquareX, int nSquareY);
 extern "C" int IBLIS_UserCastSkill(int nSkillId, int nSkillLevel);
 extern "C" int IBLIS_UserGold(int nGold);
+extern "C" int IBLIS_ObjectReset(int nSquareX, int nSquareY);   // 0116
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
     const char* szAfterState, int nAfterFrames, int nEndLifeCost);
@@ -1577,6 +1578,7 @@ void LoadNatives(ModState& tState)
         tEngine.UserTeleport = &IBLIS_UserTeleport;
         tEngine.UserCastSkill = &IBLIS_UserCastSkill;
         tEngine.UserGold = &IBLIS_UserGold;
+        tEngine.ObjectReset = &IBLIS_ObjectReset;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -4191,6 +4193,7 @@ struct IblisObjectSide
     int (*pfnSetSquare)(void* pGame, void* pObject, int nSquareX, int nSquareY, int nPillar, int nSol);   // 0107
     int (*pfnSquareTaken)(void* pGame, void* pObject, int nSquareX, int nSquareY);
     const IblisItemUseSide* pUserSide;   // 0112
+    int (*pfnReset)(void* pGame, void* pObject, int nSquareX, int nSquareY);   // 0116
 };
 struct IblisObjectOperateState
 {
@@ -4275,6 +4278,11 @@ extern "C" int IBLIS_ObjectSetSquare(int nSquareX, int nSquareY, int nPillar, in
 extern "C" int IBLIS_ObjectSquareTaken(int nSquareX, int nSquareY)
 {
     return gpObjectSide && gpObjectSide->pfnSquareTaken ? gpObjectSide->pfnSquareTaken(gpObjectSide->pGame, gpObjectSide->pObject, nSquareX, nSquareY) : 0;
+}
+
+extern "C" int IBLIS_ObjectReset(int nSquareX, int nSquareY)
+{
+    return gpObjectSide && gpObjectSide->pfnReset ? gpObjectSide->pfnReset(gpObjectSide->pGame, gpObjectSide->pObject, nSquareX, nSquareY) : 0;
 }
 
 extern "C" int IBLIS_ObjectSpawnMonster(const char* szMonster)
