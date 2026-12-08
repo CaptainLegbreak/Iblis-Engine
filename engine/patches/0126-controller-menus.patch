@@ -1,0 +1,47 @@
+diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cpp
+--- a/Source/D2Launch/Src/MainMenus.cpp	2026-12-08 11:46:40.456502755 -0800
++++ b/Source/D2Launch/Src/MainMenus.cpp	2026-12-08 11:46:31.666930129 -0800
+@@ -1572,9 +1572,14 @@
+     return pControl;
+ }
+ 
++// Iblis Engine: whether the pad's B may send Escape (engine/platform/Gamepad.cpp): each screen allows it, the main
++// menu, whose Escape is Exit Diablo II, does not
++extern "C" void IBLIS_PadSetMenuEscape(int bAllowed);
++
+ // 0x0042F480
+ void __cdecl MAINMENUS_Reset()
+ {
++    IBLIS_PadSetMenuEscape(1);
+     for (int i = 0; i < gnControlCountB; ++i)
+         CONTROL_Destroy(&gapControlsB[i]);
+     gnValue_0077994C = 0;
+@@ -3970,6 +3975,7 @@
+     TEXTBOX_AddUtf8TextColored(pText, szVersion, 0);
+     if (D2SOUND_GetOptionsMusicOption())
+         D2SOUND_SetStreamChannelValue(1);
++    IBLIS_PadSetMenuEscape(0);   // Iblis Engine: the pad's B is not Exit Diablo II
+ }
+ 
+ // 0x00433810
+diff -ruN a/Source/D2Win/Src/D2WinMain.cpp b/Source/D2Win/Src/D2WinMain.cpp
+--- a/Source/D2Win/Src/D2WinMain.cpp	2026-12-08 11:46:39.981328506 -0800
++++ b/Source/D2Win/Src/D2WinMain.cpp	2026-12-08 11:42:33.528109173 -0800
+@@ -1673,6 +1673,9 @@
+     return 1;
+ }
+ 
++// Iblis Engine: the front end's menus by pad, with -controller (docs/CONTROLLER.md; engine/platform/Gamepad.cpp)
++extern "C" void IBLIS_PadMenuUpdate();
++
+ // 0x004FA590
+ int __stdcall D2Win_RunMessageLoop(int (__stdcall* pCallback)(int))
+ {
+@@ -1718,6 +1721,7 @@
+                     dwCounter += 1;
+                 }
+ 
++                IBLIS_PadMenuUpdate();
+                 D2Win_UpdateAndDraw();
+             }
+ 
