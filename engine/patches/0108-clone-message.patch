@@ -1,0 +1,57 @@
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-07 19:29:05.139001631 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-07 19:22:49.946828398 -0800
+@@ -2227,6 +2227,7 @@
+ // Iblis Engine: the acts the game's Worldstone Shards terrorized, as the server tells them (D2Game/GAME/Clients.cpp,
+ // IBLIS_SendTerrorActs: event type 96, which 1.14d's server never sends), for the automap (UI/automap.cpp).
+ int gnIblisTerrorActs;
++extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
+ 
+ void __fastcall TEXT_HandleEventMessage(D2GSPacketSrv5A* pPacket)
+ {
+@@ -2399,8 +2400,20 @@
+         UNICODE_Sprintf(0x132, wszBuffer, D2LANG_GetStringFromTblIndex(0xE43), pPacket->dwParam);
+         break;
+     case 17:
+-        UNICODE_Sprintf(0x132, wszBuffer, D2LANG_GetStringFromTblIndex(0x2AFC), pPacket->dwParam);
++    {
++        // Iblis Engine: with no count (D2R's offline game; engine/patches/0105), D2R's line when a mod has it
++        const wchar_t* pSacrificed = 0;
++        if (!pPacket->dwParam && IBLIS_ModStringByKey("DiabloCloneItemSold", &pSacrificed) && pSacrificed)
++        {
++            int n = 0;
++            for (; pSacrificed[n] && n < 0x131; ++n)
++                wszBuffer[n].wChar = pSacrificed[n];
++            wszBuffer[n].wChar = 0;
++            break;
++        }
++        UNICODE_Sprintf(0x132, wszBuffer, D2LANG_GetStringFromTblIndex(0x2AFC), pPacket->dwParam ? pPacket->dwParam : 1);
+         break;
++    }
+     case 18:
+         UNICODE_Sprintf(0x132, wszBuffer, D2LANG_GetStringFromTblIndex(0x2AFD));
+         if (gpAct)
+diff -ruN a/Source/D2Game/UNIT/SUNITNPC.CPP b/Source/D2Game/UNIT/SUNITNPC.CPP
+--- a/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-07 19:29:05.136038135 -0800
++++ b/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-07 19:29:00.353561162 -0800
+@@ -173,8 +173,8 @@
+ 
+ // Iblis Engine: Diablo's clone, as D2R's offline games bring him (D2R 0x14053F1A0's sale, its broadcast thread's
+ // 0x140405B30 and the superunique spawn 0x140499BA0). Selling a vendor an item a mod's diablocloneweight column weighs
+-// (D2R's: The Stone of Jordan) tells every player in the game (0x5A type 17, "%d Stones of Jordan Sold to Merchants",
+-// with the count this game has sold where D2R's own string has no number), and in a Hell game whose clone hasn't come
++// (D2R's: The Stone of Jordan) tells every player in the game (0x5A type 17 with no count, as D2R's offline game sends
++// it: "An item has been sacrificed to the Lord of Terror."), and in a Hell game whose clone hasn't come
+ // yet it says Diablo walks the earth (type 18): the next superunique that spawns is Diablo's clone in its place
+ // (D2GAME_SpawnSuperUnique, MONSTER/MonsterUnique.cpp). The game keeps the state in unused0x1DCC: 0 none, 1 coming, 2 come,
+ // then the count sold. Without the column nothing weighs anything and a sale is 1.14d's.
+@@ -203,7 +203,8 @@
+ {
+ 
+     int* pnState = (int*)pGame->unused0x1DCC;
+-    SUNITNPC_IblisSendEvent(pGame, 17, ++pnState[1]);
++    ++pnState[1];
++    SUNITNPC_IblisSendEvent(pGame, 17, 0);   // D2R's offline game sends no count (the client's text: UI/text.cpp)
+     if (pnState[0] == 0 && pGame->nDifficulty > 1 && pGame->nClients > 0)
+     {
+         pnState[0] = 1;
