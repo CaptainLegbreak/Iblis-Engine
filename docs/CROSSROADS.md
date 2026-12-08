@@ -308,6 +308,9 @@ from what Iblis Codex shows D2Game asks of it:
     Wine). One client created a game on the realm, and the other joined it from the game list. Each saw the other
     in the Rogue Encampment; both saved and left, the server sent both saves to the realm, and the game closed. The
     14 replay cases stay identical against stock 1.14d, natively on Linux and on Windows.
+  - **With the Linux client** (docs/LINUX.md, L6): the engine's own client, native on Linux under X11, logged on
+    to the realm as realmbarb and created a game on the Linux game server. A Windows client (Wine) joined it as
+    realmsorc. Each saw the other walk in the Rogue Encampment, both saved and left, and the game closed.
 
 ## What the server is not
 
