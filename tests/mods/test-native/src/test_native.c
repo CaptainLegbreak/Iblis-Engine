@@ -4,6 +4,7 @@
  * to check the engine refuses it. */
 #include "IblisModApi.h"
 #include <stdio.h>
+#include <stddef.h>
 
 static const IblisEngine* gpEngine;
 
@@ -78,6 +79,9 @@ static void Quest(const IblisQuestEvent* pEvent)
              (pEvent->nY - pEvent->nOriginY) / 2, pEvent->nPreviousLevelId, pEvent->nExit, pEvent->szMonster, pEvent->bUnique,
              pEvent->nSuperUnique, pEvent->nUnitId, pEvent->szItem, pEvent->szObject);
     gpEngine->Log(szLine);
+    /* Q3's check: the town's way in ("fromOpen": false) opens with the first object a player operates */
+    if (pEvent->nEvent == IBLIS_QUEST_OBJECT && gpEngine->nSize >= (int)(offsetof(IblisEngine, WayInSet) + sizeof(gpEngine->WayInSet)))
+        gpEngine->WayInSet(gpEngine->LevelIdByName("Iblis Native Town"), 1);
 }
 
 IBLIS_MOD_EXPORT int IblisModInit(const IblisEngine* pEngine)

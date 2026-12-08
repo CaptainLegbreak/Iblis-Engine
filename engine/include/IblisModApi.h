@@ -470,6 +470,15 @@ typedef struct IblisEngine
      * room filled, back to neutral and usable (its collision as its row has it), as a Diablo shrine refills the level's
      * chests; 1 when one was there */
     int (*ObjectReset)(int nSquareX, int nSquareY);
+    /* From a quest.event or place.enter behaviour, for the game it was called in (engine/patches/0118; docs/QUESTS.md
+     * Q3). ExitSet: a Diablo I place's exit (its "exits" number) leads to nTargetLevelId from now on (it must have an
+     * exit leading back), or is closed (0), or is as the manifest says again (-1); it opens within a second, or at once
+     * if a player is in either place. Closing applies to an exit not yet opened in the game: an open pair stays.
+     * WayInSet: a place's way in ("from") opens (1), stays shut (0), or is as the manifest says ("fromOpen", -1); it
+     * opens beside the next player who is in its level. Each returns 1 when done, 0 when called outside such a
+     * behaviour or for a level that isn't such a place. */
+    int (*ExitSet)(int nLevelId, int nExit, int nTargetLevelId);
+    int (*WayInSet)(int nPlaceLevelId, int nOpen);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);

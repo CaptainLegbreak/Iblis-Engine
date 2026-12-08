@@ -82,6 +82,20 @@ The behaviour reads and changes its state (Q1) and asks for actions (Q3).
 
 ### Q3: actions
 
+Exits and ways in built 2026-12-08 (engine/patches/0118-quest-exits.patch):
+- **`ExitSet(level, exit, target)`:** a Diablo I place's exit leads to a level (which needs an exit leading back), is
+  closed (0), or is as the manifest says (-1).
+  - Closing only works before the exit opens in the game: an open pair stays.
+  - An exit found closed is looked at again after any change.
+- **`WayInSet(place, open)`,** with a place's `"fromOpen": false` in the manifest, keeps a way in shut until a quest
+  opens it.
+- **Scope:** both act on the game the behaviour was called for (`quest.event` or `place.enter`), and the changes go
+  when the game ends. The mod keeps per-character facts (Diablo's `pTownWarps`) in its own state and sets them again
+  on each enter.
+- **Not built yet:** things (an item dropped at a square, a monster, a sound) and the log line.
+
+The plan, as written before the code:
+
 From a `quest.event` behaviour, or when a level is made:
 - **An exit:** open or close it. A level's exit that "stays closed" today, such as level 15's way down or the stairs
   to town, asks the mod first.
