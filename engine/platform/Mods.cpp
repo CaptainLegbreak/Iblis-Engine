@@ -4155,7 +4155,7 @@ struct IblisObjectSide
                    const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill,
                    int nChargedLevel, int nCharges);
     int (*pfnSpawn)(void* pGame, void* pObject, const char* szMonster);
-    int (*pfnSetSquare)(void* pGame, void* pObject, int nSquareX, int nSquareY, int nPillar, int nSol);   // 0106
+    int (*pfnSetSquare)(void* pGame, void* pObject, int nSquareX, int nSquareY, int nPillar, int nSol);   // 0107
     int (*pfnSquareTaken)(void* pGame, void* pObject, int nSquareX, int nSquareY);
 };
 struct IblisObjectOperateState
