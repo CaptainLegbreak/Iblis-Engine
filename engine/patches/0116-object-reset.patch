@@ -1,0 +1,64 @@
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-07 21:39:41.718536528 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-07 21:36:56.864920603 -0800
+@@ -2437,6 +2437,39 @@
+     return 1;
+ }
+ 
++D2ActiveRoomStrc* __fastcall COLLISION_GetRoomBySubTileCoordinates(D2ActiveRoomStrc* pRoom, int nX, int nY);
++
++// Iblis Engine (0116): the object standing on a square of the level (its room filled),
++// back to neutral and usable, its collision as its row has it for that mode; 1 when found
++static int IBLIS_ObjectResetSide(void* pG, void* pO, int nSquareX, int nSquareY)
++{
++    D2UnitStrc* pObject = (D2UnitStrc*)pO;
++    int nOriginX = 0, nOriginY = 0;
++    if (!pG || !IBLIS_ObjectD1Level(pObject, &nOriginX, &nOriginY))
++        return 0;
++    const int nX = nOriginX + 2 * nSquareX + 1, nY = nOriginY + 2 * nSquareY + 1;
++    D2ActiveRoomStrc* pRoom = COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom(pObject), nX, nY);
++    if (!pRoom)
++        return 0;
++    for (D2UnitStrc* pUnit = pRoom->pUnitFirst; pUnit; pUnit = pUnit->ptRoomNext)
++    {
++        if (pUnit->dwUnitType != UNIT_OBJECT || pUnit == pObject)
++            continue;
++        D2CoordStrc tAt = {};
++        UNITS_GetCoords(pUnit, &tAt);
++        if (tAt.nX != nX || tAt.nY != nY)
++            continue;
++        UNITS_ChangeAnimMode(pUnit, OBJMODE_NEUTRAL);
++        UNITS_FreeCollisionPath(pUnit);
++        D2ObjectsTxt* pRecord = DATATBLS_GetObjectsTxtRecord(pUnit->dwClassId);
++        if (pRecord && pRecord->nHasCollision[OBJMODE_NEUTRAL])
++            UNITS_BlockCollisionPath(pUnit, pRoom, tAt.nX, tAt.nY);
++        pUnit->dwFlags |= UNITFLAG_TARGETABLE;
++        return 1;
++    }
++    return 0;
++}
++
+ // a player, monster or corpse on the square's sub-tiles (Diablo keeps a door open on them)
+ static int IBLIS_ObjectSquareTakenSide(void* pG, void* pO, int nSquareX, int nSquareY)
+ {
+@@ -2504,7 +2537,7 @@
+     IblisItemUseSide tUserSide;
+     IBLIS_ItemUserSide(pGame, pPlayer, &tUserSide);
+     IblisObjectSide tSide = { pGame, pObject, pPlayer, &IBLIS_ObjectSetModeSide, &IBLIS_ObjectDropSide, &IBLIS_ObjectSpawnSide,
+-                              &IBLIS_ObjectSetSquareSide, &IBLIS_ObjectSquareTakenSide, &tUserSide };
++                              &IBLIS_ObjectSetSquareSide, &IBLIS_ObjectSquareTakenSide, &tUserSide, &IBLIS_ObjectResetSide };
+     void* apSaved[3];
+     IBLIS_SkillUserBegin(pGame, pPlayer, apSaved);   // the Skill item and User commands act for the player (0112)
+     const int nHandled = IBLIS_ModObjectOperate(apBehaviours[nRow], &tState, &tSide);
+diff -ruN a/Source/Include/IblisModItem.h b/Source/Include/IblisModItem.h
+--- a/Source/Include/IblisModItem.h	2026-12-07 21:39:41.719993432 -0800
++++ b/Source/Include/IblisModItem.h	2026-12-07 21:36:56.864194097 -0800
+@@ -45,6 +45,8 @@
+     int (*pfnSetSquare)(void* pGame, void* pObject, int nSquareX, int nSquareY, int nPillar, int nSol);
+     int (*pfnSquareTaken)(void* pGame, void* pObject, int nSquareX, int nSquareY);
+     const IblisItemUseSide* pUserSide;   // the operating player, for the ItemUser and User commands (0112)
++    // the object on a square of the level back to closed and usable (a Diablo shrine refilling chests; 0116)
++    int (*pfnReset)(void* pGame, void* pObject, int nSquareX, int nSquareY);
+ };
+ 
+ // Iblis Engine: the player's side of an item.use, for any player (D2Game/ITEMS/ItemMode.cpp; 0112)
