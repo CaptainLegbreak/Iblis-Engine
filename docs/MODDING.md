@@ -508,6 +508,17 @@ that name; an affix that doesn't fit the item is rolled as any other); magic and
 Diablo II's gold find applies to the gold. In every other level nothing is asked and nothing rolled, so the drops stay
 1.14d's. `-modlog` logs each drop.
 
+A mod's objects can be used in its native code (engine/patches/0102-object-operate.patch). An `object.operate`
+behaviour registered under an objects.txt row's Name (case-blind) runs on the server when a player operates an object of
+that row (a click on it), before the row's OperateFn. It is given `IblisObjectOperate`: the row's Name, the object's id
+and sub-tile, its level, the level's top corner in sub-tiles (as `IblisMonster`'s) and the game's seed, the difficulty,
+the object's mode (neutral, operating, opened), the player's class code and id, and a draw from the object's region
+seed. Returning 1 means it handled the use (the OperateFn doesn't run); 0 leaves it to the OperateFn as before. While it
+runs, `IblisEngine`'s `ObjectSetMode` sets the object's mode (operating plays its OP frames and the game ends them as
+for its own barrels) and whether it can be clicked again, `ObjectDrop` drops gold or an item beside it as a
+`monster.drop` describes one, and `ObjectSpawnMonster` makes a monstats Id beside it. Rows with no behaviour, and every
+object when no mod registers one, operate as in 1.14d.
+
 `tests/mods/test-generate` (it needs the Darkening's converted files) makes two places from the Anvil of Fury's grid,
 mirrored by the seed, linked by one exit each; the first has four of Diablo II's zombies planned by
 `test-generate.monsters`, given the native AI `IblisTestChase` by an update patch to monstats.
@@ -603,6 +614,7 @@ The kinds of behaviour so far:
 | `missile.move` | On the server and each client, every frame of each missile of the missiles.txt row of the same name, after its own do function | `IblisMissile`: the side, its age and range, where it is, started and was aimed, its target, owner, skill level, a seed both sides share, eight ints of memory; it acts through `IblisEngine`'s `Missile` functions (turn, end, spawn, find a unit near it) |
 | `item.use` | On the server, when a player uses an item whose code names it, before Diablo II's own use | `IblisItemUse`: the item's code, level, quality and its skill property, the user's class and id, the difficulty; it answers keep, used up or refused, and can change the user's skills through `IblisEngine`'s `ItemUser` functions |
 | `item.requirement` | On the client, when an item's tooltip is made; registered as `requirement:<item code>` (engine/patches/0066) | `IblisItemRequirement`: the item's code, quality, its skill property's id and name, the player's base level in that skill and his class; it fills a stat (itemstatcost.txt row), a value and a label and returns 1, and the tooltip shows "label: value", red when the player's base stat is below it. Refusing the item stays the mod's (its `item.use` or `skill.cast`) |
+| `object.operate` | On the server, when a player operates an object of the objects.txt row it is registered under, before the row's OperateFn (engine/patches/0102) | `IblisObjectOperate`: the row, the object's id, sub-tile and mode, the level, its corner and the game's seed, the difficulty, the player's class and id, a seed draw; it answers 1 (handled) or 0 (the OperateFn runs), and acts through `IblisEngine`'s `Object` functions |
 | `monster.drop` | On the server, as a monster killed in a place whose `"drop"` names it dies (engine/patches/0089) | `IblisMonsterDrop`: the monster, its levels, the difficulty, whether it is unique, the level, a seed; it writes gold and at most one item (base code, item level, quality, prefix and suffix or unique, by name) and returns 1 when that is the drop, 0 for the treasure class |
 | `level.generate` | On the server and each client, when a Diablo I place whose `"d1"` names it as `"generate"` is first needed in a game | `IblisLevelRequest`: the level, the place's `param` and the game's seed; it writes the grid and the exits (see "Generated levels and exits") |
 
