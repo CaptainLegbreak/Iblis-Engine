@@ -1400,6 +1400,9 @@ extern "C" int IBLIS_ItemUserSkillLevel(int nSkillId);
 extern "C" int IBLIS_ItemUserSetSkill(int nSkillId, int nLevel);
 extern "C" int IBLIS_ItemUserStat(int nStatId);
 extern "C" int IBLIS_ItemUserLife(int* pnLife, int* pnMaxLife, int* pnMana, int* pnMaxMana);
+extern "C" int IBLIS_ObjectSetMode(int nMode, int bSelectable);
+extern "C" int IBLIS_ObjectDrop(const IblisMonsterDrop* pDrop);
+extern "C" int IBLIS_ObjectSpawnMonster(const char* szMonster);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
     const char* szAfterState, int nAfterFrames, int nEndLifeCost);
@@ -1427,7 +1430,7 @@ std::string& BehaviourReport()
     return s;
 }
 
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move", "item.use", "item.requirement", "monster.drop" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -1540,6 +1543,9 @@ void LoadNatives(ModState& tState)
         tEngine.StateWrite = &IBLIS_StateWrite;
         tEngine.ItemUserLife = &IBLIS_ItemUserLife;
         tEngine.ItemUserHeal = &IBLIS_ItemUserHeal;
+        tEngine.ObjectSetMode = &IBLIS_ObjectSetMode;
+        tEngine.ObjectDrop = &IBLIS_ObjectDrop;
+        tEngine.ObjectSpawnMonster = &IBLIS_ObjectSpawnMonster;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -4002,6 +4008,94 @@ extern "C" int IBLIS_ItemUserLife(int* pnLife, int* pnMaxLife, int* pnMana, int*
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana)
 {
     return gpItemUseSide && gpItemUseSide->pfnHeal ? gpItemUseSide->pfnHeal(gpItemUseSide->pUser, nLife, nMana) : 0;
+}
+
+// ---- Objects in native code (the tree's Source/Include/IblisModItem.h; engine/patches/0102) ----
+struct IblisObjectSide
+{
+    void* pGame;
+    void* pObject;
+    void* pPlayer;
+    int (*pfnSetMode)(void* pGame, void* pObject, int nMode, int bSelectable);
+    int (*pfnDrop)(void* pGame, void* pObject, void* pPlayer, int nGold, const char* szItem, int nItemLevel, int nQuality,
+                   const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill,
+                   int nChargedLevel, int nCharges);
+    int (*pfnSpawn)(void* pGame, void* pObject, const char* szMonster);
+};
+struct IblisObjectOperateState
+{
+    const char* szObject;
+    unsigned int nObjectId;
+    int nX, nY, nLevelId, nDifficulty, nMode;
+    const char* szUserClass;
+    unsigned int nUserId;
+    unsigned int nSeed;
+    int nOriginX, nOriginY;
+    unsigned int nGameSeed;
+};
+namespace {
+thread_local const IblisObjectSide* gpObjectSide;
+}
+
+// the object.operate behaviour registered under an objects.txt row's Name, or null
+extern "C" void* IBLIS_ModObjectBehaviour(const char* szObject)
+{
+    if (!szObject || !State().bActive)
+        return nullptr;
+    void* pfn = nullptr;
+    for (const auto& tBehaviour : Behaviours())
+        if (tBehaviour.second.sKind == "object.operate" && _stricmp(tBehaviour.first.c_str(), szObject) == 0)
+            pfn = tBehaviour.second.pfn;
+    if (pfn && State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  object \"" + std::string(szObject) + "\" runs its object.operate behaviour\r\n");
+    return pfn;
+}
+
+extern "C" int IBLIS_ModObjectOperate(void* pfnBehaviour, const IblisObjectOperateState* pState, const IblisObjectSide* pSide)
+{
+    if (!pfnBehaviour || !pState || !pSide)
+        return 0;
+    IblisObjectOperate tOperate = {};
+    tOperate.nSize = sizeof(tOperate);
+    tOperate.szObject = pState->szObject ? pState->szObject : "";
+    tOperate.nObjectId = pState->nObjectId;
+    tOperate.nX = pState->nX;
+    tOperate.nY = pState->nY;
+    tOperate.nLevelId = pState->nLevelId;
+    tOperate.nDifficulty = pState->nDifficulty;
+    tOperate.nMode = pState->nMode;
+    tOperate.szUserClass = pState->szUserClass ? pState->szUserClass : "";
+    tOperate.nUserId = pState->nUserId;
+    tOperate.nSeed = pState->nSeed;
+    tOperate.nOriginX = pState->nOriginX;
+    tOperate.nOriginY = pState->nOriginY;
+    tOperate.nGameSeed = pState->nGameSeed;
+    const IblisObjectSide* pOuter = gpObjectSide;
+    gpObjectSide = pSide;
+    const int nResult = reinterpret_cast<IblisObjectOperateFn>(pfnBehaviour)(&tOperate);
+    gpObjectSide = pOuter;
+    return nResult ? 1 : 0;
+}
+
+extern "C" int IBLIS_ObjectSetMode(int nMode, int bSelectable)
+{
+    return gpObjectSide && nMode >= 0 && nMode <= 2 ? gpObjectSide->pfnSetMode(gpObjectSide->pGame, gpObjectSide->pObject, nMode, bSelectable) : 0;
+}
+
+extern "C" int IBLIS_ObjectDrop(const IblisMonsterDrop* pDrop)
+{
+    if (!gpObjectSide || !pDrop)
+        return 0;
+    return gpObjectSide->pfnDrop(gpObjectSide->pGame, gpObjectSide->pObject, gpObjectSide->pPlayer, pDrop->nGold, pDrop->szItem,
+                                 pDrop->nItemLevel, pDrop->nQuality, pDrop->szPrefix, pDrop->szSuffix, pDrop->szUnique,
+                                 pDrop->nSize >= (int)sizeof(IblisMonsterDrop) ? pDrop->szChargedSkill : nullptr,
+                                 pDrop->nSize >= (int)sizeof(IblisMonsterDrop) ? pDrop->nChargedLevel : 0,
+                                 pDrop->nSize >= (int)sizeof(IblisMonsterDrop) ? pDrop->nCharges : 0);
+}
+
+extern "C" int IBLIS_ObjectSpawnMonster(const char* szMonster)
+{
+    return gpObjectSide && szMonster && *szMonster ? gpObjectSide->pfnSpawn(gpObjectSide->pGame, gpObjectSide->pObject, szMonster) : 0;
 }
 
 extern "C" void IBLIS_ModMonsterThink(void* pfnBehaviour, const IblisAiState* pState)
