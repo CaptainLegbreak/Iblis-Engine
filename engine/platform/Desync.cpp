@@ -2,7 +2,7 @@
 // checkpoint every few seconds, hashes of what the client mirrors exactly (its player's stats and the place of every
 // item it owns), and the client compares them with its own on arrival. A difference is written to IblisDesync.txt on
 // both sides: the client its own values, the server the values it hashed. The game code that hashes, sends and
-// compares is engine/patches/0128-desync-check.patch; this file keeps the setting, which clients can take
+// compares is engine/patches/0129-desync-check.patch; this file keeps the setting, which clients can take
 // checkpoints, the last checkpoint of each, and the log.
 //   (default)       on where the server takes packets from the network (a TCP/IP game's host, a Crossroads game
 //                   server); off in single player
