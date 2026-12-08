@@ -1,0 +1,89 @@
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-07 21:06:33.483590676 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-07 21:03:45.799027561 -0800
+@@ -3197,6 +3197,11 @@
+                 t.szCode[i] = 0;
+             t.nQuality = ITEMS_GetItemQuality(pItem);
+             t.bIdentified = ITEMS_CheckItemFlag(pItem, 0x10, __LINE__, __FILE__) ? 1 : 0;
++            if (D2ItemsTxt* pSize = DATATBLS_GetItemsTxtRecord(pItem->dwClassId))
++            {
++                t.nWidth = pSize->nInvWidth;
++                t.nHeight = pSize->nInvHeight;
++            }
+         }
+         ++nCount;
+     }
+@@ -3217,6 +3222,64 @@
+     return 0;
+ }
+ 
++void __fastcall D2GAME_ITEMS_Identify(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pItem); // 0x00562590
++int __fastcall SUNIT_TeleportUnit(D2GameStrc* pGame, D2UnitStrc* pUnit, D2ActiveRoomStrc* pRoom, int nX, int nY, int bSkipCollisionSearch, int bSyncOtherPlayersOnly); // 0x00554EA0
++int __stdcall UNITS_GetInventoryGoldLimit(D2UnitStrc* pUnit); // 0x00622E70
++
++// Iblis Engine (0114): one of the player's items identified, as a scroll identifies it (its client told)
++extern "C" int IBLIS_UserIdentifyItem(unsigned int nItemId)
++{
++    if (!gpIblisSkillUnit || !gpIblisSkillGame || !gpIblisSkillUnit->pInventory)
++        return 0;
++    for (D2UnitStrc* pItem = INVENTORY_GetFirstItem(gpIblisSkillUnit->pInventory); pItem; pItem = INVENTORY_GetNextItem(pItem))
++        if (pItem->dwUnitType == UNIT_ITEM && pItem->dwUnitId == nItemId)
++        {
++            if (!ITEMS_CheckItemFlag(pItem, 0x10, __LINE__, __FILE__))
++                D2GAME_ITEMS_Identify(gpIblisSkillGame, gpIblisSkillUnit, pItem);
++            return 1;
++        }
++    return 0;
++}
++
++// the player moved to a square of his Diablo I level (2 x 2 sub-tiles from its corner), the nearest free place to it
++extern "C" int IBLIS_UserTeleport(int nSquareX, int nSquareY)
++{
++    D2ActiveRoomStrc* pRoom = gpIblisSkillUnit ? UNITS_GetRoom(gpIblisSkillUnit) : 0;
++    if (!pRoom || !pRoom->pDrlgRoom || !pRoom->pDrlgRoom->ptDrlgLevel || !gpIblisSkillGame)
++        return 0;
++    D2DrlgLevelStrc* pLevel = pRoom->pDrlgRoom->ptDrlgLevel;
++    return SUNIT_TeleportUnit(gpIblisSkillGame, gpIblisSkillUnit, pRoom, 5 * pLevel->nPosX + 2 * nSquareX + 1,
++                              5 * pLevel->nPosY + 2 * nSquareY + 1, 0, 0) ? 1 : 0;
++}
++
++// a skill cast by the player as an item's effect is (no cost, no need to know it): a shrine's Mana Shield or Nova
++extern "C" int IBLIS_UserCastSkill(int nSkillId, int nSkillLevel)
++{
++    if (!gpIblisSkillUnit || !gpIblisSkillGame || nSkillId < 0 || nSkillId >= sgptDataTables->nSkillsTxtRecordCount || nSkillLevel < 1)
++        return 0;
++    D2GameStrc* pGame = gpIblisSkillGame;
++    D2UnitStrc* pUnit = gpIblisSkillUnit;
++    void* apSaved[3] = { gpIblisSkillGame, gpIblisSkillUnit, gpIblisSkillItemTarget };
++    SKILLS_ExecuteSkill(pGame, pUnit, nSkillId, nSkillLevel, 0, 1, 1);   // a spell's do function often returns 0 when its work is its missile (a Nova)
++    gpIblisSkillGame = (D2GameStrc*)apSaved[0];   // a skill.cast behaviour run by the cast sets its own
++    gpIblisSkillUnit = (D2UnitStrc*)apSaved[1];
++    gpIblisSkillItemTarget = (D2UnitStrc*)apSaved[2];
++    return 1;
++}
++
++// gold added to the player's, up to what he can carry; the gold added
++extern "C" int IBLIS_UserGold(int nGold)
++{
++    if (!gpIblisSkillUnit || nGold <= 0)
++        return 0;
++    const int nHas = STATLIST_UnitGetStatValue(gpIblisSkillUnit, STAT_GOLD, 0);
++    const int nRoom = UNITS_GetInventoryGoldLimit(gpIblisSkillUnit) - nHas;
++    const int nAdd = nGold < nRoom ? nGold : (nRoom > 0 ? nRoom : 0);
++    if (nAdd > 0)
++        STATLIST_SetUnitStat(gpIblisSkillUnit, STAT_GOLD, nHas + nAdd, 0);
++    return nAdd;
++}
++
+ // adds to the player's base stat (itemstatcost.txt id), in whole points (life, mana and stamina as the game keeps them)
+ extern "C" int IBLIS_UserAddStat(int nStatId, int nDelta)
+ {
+diff -ruN a/Source/Include/IblisModSkill.h b/Source/Include/IblisModSkill.h
+--- a/Source/Include/IblisModSkill.h	2026-12-07 21:06:33.484654395 -0800
++++ b/Source/Include/IblisModSkill.h	2026-12-07 21:03:45.798119339 -0800
+@@ -42,4 +42,5 @@
+     char szCode[5];       // its base code, trailing spaces taken off
+     int nQuality;
+     int bIdentified;
++    int nWidth, nHeight;  // its inventory cells (0114)
+ };

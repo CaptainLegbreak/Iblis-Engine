@@ -1421,6 +1421,10 @@ extern "C" int IBLIS_ObjectSquareTaken(int nSquareX, int nSquareY);
 extern "C" int IBLIS_UserItems(IblisUserItem* aItems, int nMax);   // D2Game/SKILLS/Skills.cpp (0112)
 extern "C" int IBLIS_UserTargetItem(unsigned int nItemId);
 extern "C" int IBLIS_UserAddStat(int nStatId, int nDelta);
+extern "C" int IBLIS_UserIdentifyItem(unsigned int nItemId);   // D2Game/SKILLS/Skills.cpp (0114)
+extern "C" int IBLIS_UserTeleport(int nSquareX, int nSquareY);
+extern "C" int IBLIS_UserCastSkill(int nSkillId, int nSkillLevel);
+extern "C" int IBLIS_UserGold(int nGold);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
     const char* szAfterState, int nAfterFrames, int nEndLifeCost);
@@ -1569,6 +1573,10 @@ void LoadNatives(ModState& tState)
         tEngine.UserItems = &IBLIS_UserItems;
         tEngine.UserTargetItem = &IBLIS_UserTargetItem;
         tEngine.UserAddStat = &IBLIS_UserAddStat;
+        tEngine.UserIdentifyItem = &IBLIS_UserIdentifyItem;
+        tEngine.UserTeleport = &IBLIS_UserTeleport;
+        tEngine.UserCastSkill = &IBLIS_UserCastSkill;
+        tEngine.UserGold = &IBLIS_UserGold;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
