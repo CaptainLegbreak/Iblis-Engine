@@ -62,7 +62,7 @@ Built 2026-12-07 (engine/patches/0117-quest-events.patch; docs/MODDING.md, the n
 - **Every quest.event behaviour hears every event,** in load order, whatever the place. The mod decides what an
   event means for its quests, so the engine needs no list of quest places.
 - **Not sent:** an enter for the level a game starts him in; a use from the belt (Diablo's quest items are used from
-  the inventory or by dropping them); talk, which comes with Q6.
+  the inventory or by dropping them). Talk came with Q6.
 - **Checked** with the test mod `test-native.quest` (docs/DIFFERENCES.md, "Quest events for a mod"). A pick-up from
   the ground was not checked in game: its hooks sit beside 1.14d's own `QUESTS_ItemPickedUp` calls.
 
@@ -130,6 +130,20 @@ The four set levels become places:
 - each opened by the quest (Q3).
 
 ### Q6: talk (with D9)
+
+Talk built 2026-12-08 (engine/patches/0130-quest-talk.patch):
+- **`IBLIS_QUEST_TALK`:** a player clicked a monster that can be talked to (monstats `interact`), before Diablo II's
+  own talk. Every event now also carries the player's class (its playerclass.txt Code) and level, for Diablo's
+  per-class lines.
+- **`QuestTalkTaken()`,** during that event, keeps Diablo II's talk (and its NPC menu) from starting.
+- **`QuestText(key, sound)`** shows one of the mods' strings to the event's player in the scrolling talk box, with a
+  sounds.txt row as its speech (event message type 100). The engine wraps the text to the box; a first line of
+  digits is its scroll rate, as in Diablo II's own talk strings, and 60 otherwise. It shows whatever the NPC speech
+  option says, and scrolls from the start without waiting for the speech, which a mod's row need not stream.
+- **Not yet:** Diablo's own text box (the parchment panel of `minitext.cpp`, its speed per text); this is Diablo II's
+  box. The townsfolk's menus come with D9.
+
+The plan, as written before the code:
 
 - **Townsfolk:** they talk through Diablo's text box with its voice, and their quest lines come from the Darkening's
   `quest_talk.txt`.

@@ -1465,6 +1465,8 @@ static int QuestExitSet(int nLevelId, int nExit, int nTargetLevelId);   // 0118
 static int QuestDrop(const IblisMonsterDrop* pDrop, int nSquareX, int nSquareY);   // 0121
 static int QuestSpawnMonster(const char* szMonster, int nSquareX, int nSquareY);
 static int QuestSound(const char* szSound);
+static int QuestTalkTaken();   // 0130
+static int QuestText(const char* szStringKey, const char* szSound);
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
@@ -1624,6 +1626,8 @@ void LoadNatives(ModState& tState)
         tEngine.QuestDrop = &QuestDrop;
         tEngine.QuestSpawnMonster = &QuestSpawnMonster;
         tEngine.QuestSound = &QuestSound;
+        tEngine.QuestTalkTaken = &QuestTalkTaken;
+        tEngine.QuestText = &QuestText;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -3837,8 +3841,13 @@ struct IblisQuestSide
                    const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges);
     int (*pfnSpawn)(void* pGame, void* pAt, int nX, int nY, const char* szMonster);
     int (*pfnSound)(void* pGame, void* pPlayer, int nSound);
+    // since 0130
+    const char* szPlayerClass;
+    int nPlayerLevel;
+    int (*pfnText)(void* pGame, void* pPlayer, int nString, int nSound);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
+static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
 extern "C" void IBLIS_ModQuestSetSide(const void* pSide)
 {
     gpQuestSide = static_cast<const IblisQuestSide*>(pSide);
@@ -3859,6 +3868,37 @@ static int QuestSpawnMonster(const char* szMonster, int nSquareX, int nSquareY)
         return 0;
     return gpQuestSide->pfnSpawn(gpQuestSide->pGame, gpQuestSide->pAt, gpQuestSide->nOriginX + 2 * nSquareX + 1,
                                  gpQuestSide->nOriginY + 2 * nSquareY + 1, szMonster);
+}
+static int QuestTalkTaken()
+{
+    if (!gpQuestSide)
+        return 0;
+    gbQuestTalkTaken = 1;
+    return 1;
+}
+// For the game side, after a talk event: whether a behaviour took it.
+extern "C" int IBLIS_ModQuestTalkTaken()
+{
+    const int bTaken = gbQuestTalkTaken;
+    gbQuestTalkTaken = 0;
+    return bTaken;
+}
+extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
+static int QuestText(const char* szStringKey, const char* szSound)
+{
+    if (!gpQuestSide || !gpQuestSide->pPlayer || !gpQuestSide->pfnText || !szStringKey)
+        return 0;
+    const wchar_t* pText = nullptr;
+    const int nString = IBLIS_ModStringByKey(szStringKey, &pText);
+    if (nString <= 0 || nString > 0xFFFF)
+        return 0;
+    int nSound = 0;
+    if (szSound && *szSound)
+    {
+        const auto it = gaSoundByName.find(Lower(szSound));
+        nSound = it != gaSoundByName.end() && it->second > 0 && it->second <= 0xFFFF ? it->second : 0;
+    }
+    return gpQuestSide->pfnText(gpQuestSide->pGame, gpQuestSide->pPlayer, nString, nSound);
 }
 static int QuestSound(const char* szSound)
 {
@@ -4719,7 +4759,10 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
     tEvent.nY = nY;
     tEvent.nOriginX = nOriginX;
     tEvent.nOriginY = nOriginY;
-    static const char* const aszNames[] = { "?", "enter", "kill", "pickup", "drop", "use", "object" };
+    tEvent.szPlayerClass = gpQuestSide && gpQuestSide->szPlayerClass ? gpQuestSide->szPlayerClass : "";
+    tEvent.nPlayerLevel = gpQuestSide ? gpQuestSide->nPlayerLevel : 0;
+    gbQuestTalkTaken = 0;
+    static const char* const aszNames[] = { "?", "enter", "kill", "pickup", "drop", "use", "object", "talk" };
     const std::string sWas = Initialising();
     for (const auto& pMod : State().aMods)   // load order
     {
@@ -4728,7 +4771,7 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
             if (tEntry.second.sKind != "quest.event" || tEntry.second.sMod != pMod->sId)
                 continue;
             if (State().bLog)
-                AppendFile(State().sBase + "ModLog.txt", "  quest.event " + std::string(aszNames[nEvent >= 1 && nEvent <= 6 ? nEvent : 0])
+                AppendFile(State().sBase + "ModLog.txt", "  quest.event " + std::string(aszNames[nEvent >= 1 && nEvent <= 7 ? nEvent : 0])
                     + " -> " + tEntry.first + "\r\n");
             Initialising() = tEntry.second.sMod;
             reinterpret_cast<IblisQuestEventFn>(tEntry.second.pfn)(&tEvent);
