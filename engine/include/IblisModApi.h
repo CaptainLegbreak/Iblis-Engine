@@ -395,6 +395,14 @@ typedef struct IblisEngine
     int (*ObjectSetMode)(int nMode, int bSelectable);
     int (*ObjectDrop)(const IblisMonsterDrop* pDrop);
     int (*ObjectSpawnMonster)(const char* szMonster);
+    /* From an object.operate behaviour on a Diablo I level (engine/patches/0107): a square's pillar (a frame of the
+     * level's pillars, 0xFFFF none) and its SOL bits (1 walking, 2 sight, 4 missiles), as Diablo's ObjSetMicro
+     * changes a piece (a door opened or closed); the collision of its four sub-tiles follows, and every player of the
+     * game sees it drawn (they share the engine's copy of the level). Squares count from the level's corner, as
+     * IblisObjectOperate's nOriginX/Y and a populate's. ObjectSquareTaken: 1 when a player, a monster or a corpse
+     * stands on the square. */
+    int (*ObjectSetSquare)(int nSquareX, int nSquareY, int nPillar, int nSol);
+    int (*ObjectSquareTaken)(int nSquareX, int nSquareY);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);

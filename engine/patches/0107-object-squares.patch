@@ -1,0 +1,162 @@
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-07 19:23:37.937803822 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-07 19:20:48.006458706 -0800
+@@ -1805,6 +1805,8 @@
+ static int gnIblisTestObjects[8];
+ int __fastcall PLRTRADE_IblisCreateRedPortal(D2GameStrc* pGame, D2UnitStrc* pUnit, int nLevelId);   // PlrTrade.cpp
+ static int gnIblisTestOperate[8];     // -testoperate: the object to operate, and when
++static int gnIblisTestSquare[8];      // -testsquare: done (0107)
++int __fastcall SUNIT_TeleportUnit(D2GameStrc* pGame, D2UnitStrc* pUnit, D2ActiveRoomStrc* pRoom, int nX, int nY, int bSkipCollisionSearch, int bSyncOtherPlayersOnly); // 0x00554EA0
+ static int gnIblisTestOperateAt[8];
+ int __fastcall OBJECTS_OperateHandler(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned short nObjectType, int nObjectGUID, int* pResult);
+ D2ActiveRoomStrc* __fastcall COLLISION_GetRoomBySubTileCoordinates(D2ActiveRoomStrc* pRoom, int nX, int nY); // 0x00463740
+@@ -1971,6 +1973,24 @@
+         }
+     }
+ 
++    // -testsquare X,Y: once, the player moves to square X,Y of a Diablo I level (2 x 2 sub-tiles from its corner, as a
++    // populate plan counts them), the nearest free place to it, for checking what stands there (engine/patches/0107)
++    static int anSquare[2];
++    static int nSquare = -2;
++    if (nSquare == -2)
++        nSquare = IBLIS_TestSwitchList("-testsquare", anSquare, 2);
++    if (nSquare == 2 && !gnIblisTestSquare[nSlot] && (pState->nLevel <= 0 || DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer)) == pState->nLevel))
++    {
++        gnIblisTestSquare[nSlot] = 1;
++        D2ActiveRoomStrc* pAt = UNITS_GetRoom(pPlayer);
++        if (pAt && pAt->pDrlgRoom && pAt->pDrlgRoom->ptDrlgLevel)
++        {
++            D2DrlgLevelStrc* pLevel = pAt->pDrlgRoom->ptDrlgLevel;
++            SUNIT_TeleportUnit(pGame, pPlayer, pAt, 5 * pLevel->nPosX + 2 * anSquare[0] + 1, 5 * pLevel->nPosY + 2 * anSquare[1] + 1, 0, 0);
++            return;
++        }
++    }
++
+     // -testobject O,...: objects.txt rows O, once, in a row east of the player, 6 subtiles apart (engine/patches/0081)
+     static int anObjects[8];
+     static int nObjects = -2;
+@@ -2215,7 +2235,11 @@
+     static int nObjectsAny = -2;
+     if (nObjectsAny == -2)
+         nObjectsAny = IBLIS_TestSwitchList("-testobject", anObjectsAny, 1);
+-    if (nLevel <= 0 && nDummy < 0 && nSkillLevel <= 0 && nCasts <= 0 && nUses <= 0 && nItems <= 0 && nObjectsAny <= 0)
++    int anSquareAny[2];
++    static int nSquareAny = -2;
++    if (nSquareAny == -2)
++        nSquareAny = IBLIS_TestSwitchList("-testsquare", anSquareAny, 2);
++    if (nLevel <= 0 && nDummy < 0 && nSkillLevel <= 0 && nCasts <= 0 && nUses <= 0 && nItems <= 0 && nObjectsAny <= 0 && nSquareAny <= 0)
+         return;
+ 
+     if (gpIblisTestGame != pGame)
+@@ -2228,6 +2252,7 @@
+         memset(gnIblisTestItem, 0, sizeof(gnIblisTestItem));
+         memset(gnIblisTestObjects, 0, sizeof(gnIblisTestObjects));
+         memset(gnIblisTestOperate, 0, sizeof(gnIblisTestOperate));
++        memset(gnIblisTestSquare, 0, sizeof(gnIblisTestSquare));
+     }
+ 
+     IblisTestState tState = { pGame, nLevel, nDummy, nSkillLevel, nCasts, anCasts, nUses, anUses, nItems, adwItems };
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-07 19:23:37.925872923 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-07 19:20:42.461062701 -0800
+@@ -2357,6 +2357,15 @@
+     if (!pGame || !pObject)
+         return 0;
+     UNITS_ChangeAnimMode(pObject, nMode == 1 ? OBJMODE_OPERATING : nMode == 2 ? OBJMODE_OPENED : OBJMODE_NEUTRAL);
++    // its collision as its row has it for the new mode (a door: closed blocks, opened doesn't) (0107)
++    D2ObjectsTxt* pModeRecord = DATATBLS_GetObjectsTxtRecord(pObject->dwClassId);
++    UNITS_FreeCollisionPath(pObject);
++    if (pModeRecord && pModeRecord->nHasCollision[pObject->dwAnimMode])
++    {
++        D2CoordStrc tAt = {};
++        UNITS_GetCoords(pObject, &tAt);
++        UNITS_BlockCollisionPath(pObject, UNITS_GetRoom(pObject), tAt.nX, tAt.nY);
++    }
+     if (!bSelectable)
+         UNIT_ClearFlag(pObject, UNITFLAG_TARGETABLE);
+     if (nMode == 1)
+@@ -2387,6 +2396,61 @@
+     return D2GAME_SpawnMonster(pGame, UNITS_GetRoom(pObject), tAt.nX, tAt.nY, nMonsterId, 1, 4, 0) ? 1 : 0;
+ }
+ 
++#include "IblisD1Level.h"
++void __stdcall COLLISION_SetMaskWithSize(D2ActiveRoomStrc* pRoom, int nX, int nY, int nUnitSize, unsigned short nMask);
++void __stdcall COLLISION_ResetMaskWithSize(D2ActiveRoomStrc* pRoom, int nX, int nY, int nUnitSize, unsigned short nMask);
++unsigned short __stdcall COLLISION_CheckMaskWithSize(D2ActiveRoomStrc* pRoom, int nX, int nY, int nUnitSize, unsigned short nMask);
++
++// Iblis Engine: the object's Diablo I level, its corner in sub-tiles (0107)
++static IblisD1Level* IBLIS_ObjectD1Level(D2UnitStrc* pObject, int* pnOriginX, int* pnOriginY)
++{
++    D2ActiveRoomStrc* pRoom = pObject ? UNITS_GetRoom(pObject) : 0;
++    if (!pRoom || !pRoom->pDrlgRoom || !pRoom->pDrlgRoom->ptDrlgLevel)
++        return 0;
++    D2DrlgLevelStrc* pLevel = pRoom->pDrlgRoom->ptDrlgLevel;
++    *pnOriginX = 5 * pLevel->nPosX;
++    *pnOriginY = 5 * pLevel->nPosY;
++    // the engine's own copy of the level (engine/platform/Mods.cpp), which drawing and collision read
++    return const_cast<IblisD1Level*>(IBLIS_ModD1Level(DUNGEON_GetLevelIdFromRoom(pRoom), pLevel->pDrlg ? pLevel->pDrlg->dwGameLowSeed : 0));
++}
++
++// a square's pillar and SOL (as Diablo's ObjSetMicro changes a piece: a door opened), and the walking, sight and
++// missile bits of its four sub-tiles with them; units standing there keep their own bits
++static int IBLIS_ObjectSetSquareSide(void* pG, void* pO, int nSquareX, int nSquareY, int nPillar, int nSol)
++{
++    D2UnitStrc* pObject = (D2UnitStrc*)pO;
++    int nOriginX = 0, nOriginY = 0;
++    IblisD1Level* pD1 = IBLIS_ObjectD1Level(pObject, &nOriginX, &nOriginY);
++    if (!pG || !pD1 || nSquareX < 0 || nSquareY < 0 || nSquareX >= pD1->nWidth || nSquareY >= pD1->nHeight)
++        return 0;
++    const int nSquare = nSquareX + pD1->nWidth * nSquareY;
++    const_cast<unsigned short*>(pD1->pPillars)[nSquare] = (unsigned short)nPillar;
++    const_cast<unsigned char*>(pD1->pSol)[nSquare] = (unsigned char)nSol;
++    const unsigned short nMask = nPillar == 0xFFFF ? 1 : (unsigned short)(nSol & 7);
++    for (int i = 0; i < 4; ++i)
++    {
++        const int nX = nOriginX + 2 * nSquareX + (i & 1), nY = nOriginY + 2 * nSquareY + (i >> 1);
++        COLLISION_ResetMaskWithSize(UNITS_GetRoom(pObject), nX, nY, 1, 7);
++        if (nMask)
++            COLLISION_SetMaskWithSize(UNITS_GetRoom(pObject), nX, nY, 1, nMask);
++    }
++    return 1;
++}
++
++// a player, monster or corpse on the square's sub-tiles (Diablo keeps a door open on them)
++static int IBLIS_ObjectSquareTakenSide(void* pG, void* pO, int nSquareX, int nSquareY)
++{
++    D2UnitStrc* pObject = (D2UnitStrc*)pO;
++    int nOriginX = 0, nOriginY = 0;
++    if (!pG || !IBLIS_ObjectD1Level(pObject, &nOriginX, &nOriginY))
++        return 0;
++    for (int i = 0; i < 4; ++i)
++        if (COLLISION_CheckMaskWithSize(UNITS_GetRoom(pObject), nOriginX + 2 * nSquareX + (i & 1), nOriginY + 2 * nSquareY + (i >> 1), 1,
++                                        0x8180))   // players, monsters, corpses
++            return 1;
++    return 0;
++}
++
+ // the behaviour registered under the object row's Name, looked up once per objects.txt row (none without a mod)
+ static int IBLIS_ObjectOperateNative(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pObject, D2ObjectsTxt* pRecord)
+ {
+@@ -2437,7 +2501,8 @@
+     tState.nUserId = pPlayer->dwUnitId;
+     if (D2ObjectControlStrc* pControl = OBJRGN_GetObjectControlFromGame(pGame, UNITS_GetRoom(pObject)))
+         tState.nSeed = (unsigned int)SEED_RollRandomNumber(&pControl->pSeed);
+-    IblisObjectSide tSide = { pGame, pObject, pPlayer, &IBLIS_ObjectSetModeSide, &IBLIS_ObjectDropSide, &IBLIS_ObjectSpawnSide };
++    IblisObjectSide tSide = { pGame, pObject, pPlayer, &IBLIS_ObjectSetModeSide, &IBLIS_ObjectDropSide, &IBLIS_ObjectSpawnSide,
++                              &IBLIS_ObjectSetSquareSide, &IBLIS_ObjectSquareTakenSide };
+     return IBLIS_ModObjectOperate(apBehaviours[nRow], &tState, &tSide);
+ }
+ 
+diff -ruN a/Source/Include/IblisModItem.h b/Source/Include/IblisModItem.h
+--- a/Source/Include/IblisModItem.h	2026-12-07 19:23:37.926570551 -0800
++++ b/Source/Include/IblisModItem.h	2026-12-07 19:20:42.461862786 -0800
+@@ -41,6 +41,9 @@
+                    const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill,
+                    int nChargedLevel, int nCharges);
+     int (*pfnSpawn)(void* pGame, void* pObject, const char* szMonster);
++    // a Diablo I level's square (from its corner): its pillar and SOL, the collision under it with them (0107)
++    int (*pfnSetSquare)(void* pGame, void* pObject, int nSquareX, int nSquareY, int nPillar, int nSol);
++    int (*pfnSquareTaken)(void* pGame, void* pObject, int nSquareX, int nSquareY);
+ };
+ 
+ struct IblisObjectOperateState
