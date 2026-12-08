@@ -558,6 +558,10 @@ commands act on him as for an item's use; `UserItems` lists his items (worn, inv
 codes, qualities and whether they are identified; `UserTargetItem` makes one of them the item the `SkillItemStat`,
 `SkillItemStats`, `SkillSetItemStat` and `SkillDestroyItem` commands read and change (durability, defense, damage, a
 charged skill's charges); `UserAddStat` adds to one of his base stats. For Diablo's shrines.
+Also (engine/patches/0114-object-user2.patch): `UserIdentifyItem` identifies one of his items as a scroll does;
+`UserTeleport` moves him to a square of his Diablo I level (the nearest free place); `UserCastSkill` casts a skill from
+him as an item's effect does (no cost, no need to know it); `UserGold` adds gold up to what he can carry. `UserItems`
+also gives each item's inventory width and height.
 
 `tests/mods/test-generate` (it needs the Darkening's converted files) makes two places from the Anvil of Fury's grid,
 mirrored by the seed, linked by one exit each; the first has four of Diablo II's zombies planned by

@@ -253,6 +253,7 @@ typedef struct IblisUserItem
     char szCode[5];       /* its base code, trailing spaces taken off */
     int nQuality;
     int bIdentified;
+    int nWidth, nHeight;  /* its inventory cells (engine/patches/0114) */
 } IblisUserItem;
 
 /* monster.drop: what a monster killed in a place drops, in place of its treasure class (engine/patches/0089; a
@@ -422,6 +423,14 @@ typedef struct IblisEngine
     int (*UserItems)(IblisUserItem* aItems, int nMax);
     int (*UserTargetItem)(unsigned int nItemId);
     int (*UserAddStat)(int nStatId, int nDelta);
+    /* From an object.operate behaviour, more for the operating player (engine/patches/0114): one of his items
+     * identified, as a scroll does; him moved to a square of his Diablo I level (the nearest free place to it); a skill
+     * cast by him as an item's effect (no cost, no need to know it: a Diablo shrine's Mana Shield or Nova); gold added
+     * up to what he can carry (returns the gold added). */
+    int (*UserIdentifyItem)(unsigned int nItemId);
+    int (*UserTeleport)(int nSquareX, int nSquareY);
+    int (*UserCastSkill)(int nSkillId, int nSkillLevel);
+    int (*UserGold)(int nGold);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);
