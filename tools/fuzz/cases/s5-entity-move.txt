@@ -1,0 +1,11 @@
+# S5: 0x59 (make an NPC move) on an object (type 2, GUID 2): monster AI parameters written over a well's data,
+# which divides by zero when it regenerates (fuzz seed 93 with --stock and the known bugs skipped, cut down)
+world class 1 outside seed 919
+client 1 6B
+client 1 21 04 00 00 00 04 00 00 00 refused
+client 2 1E 08 17 14 00 0C 00 00 00 refused
+client 1 5F 7D 14 03 17
+client 1 59 02 00 00 00 02 00 00 00 6B 14 00 00 02 17 00 00
+client 1 21 6B 14 00 00 10 17 00 00 refused
+client 1 3B 08 01 refused
+client 1 3C 03 00 00 00 07 00 00 00 refused

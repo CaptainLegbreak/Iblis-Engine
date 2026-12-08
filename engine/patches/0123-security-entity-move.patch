@@ -1,0 +1,20 @@
+diff -ruN a/Source/D2Game/PLAYER/PlrMsg.cpp b/Source/D2Game/PLAYER/PlrMsg.cpp
+--- a/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-08 09:53:54.729177778 -0800
++++ b/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-08 09:53:51.414434501 -0800
+@@ -4340,6 +4340,16 @@
+     }
+ 
+     D2UnitStrc* pNpc = SUNIT_GetServerUnit(pGame, nUnitType, nUnitGUID);
++
++    // Iblis Engine: S5 (docs/SECURITY.md). 1.14d takes any unit type here and reads monstats.txt with its class id, so
++    // an object whose class id is an NPC's row gets a monster's AI events and parameters written over its own data;
++    // a well then divides by zero and the server stops. Clients only send this for an NPC (a monster); with the
++    // security fixes on, any other unit is refused.
++    if (pNpc && pNpc->dwUnitType != UNIT_MONSTER && IBLIS_SecurityFixes(NET_IsLocalConnection()))
++    {
++        return 2;
++    }
++
+     if (pNpc && UNITS_GetDistanceToOtherUnit(pUnit, pNpc) <= 50)
+     {
+         D2MonStatsTxt* pMonStatsTxtRecord = DATATBLS_GetMonStatsTxtRecord(pNpc->dwClassId);
