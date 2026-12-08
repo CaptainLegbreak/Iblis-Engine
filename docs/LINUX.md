@@ -23,8 +23,8 @@ replay cases against stock 1.14d stay the judge, and saves and packets keep thei
 |---|---|---|
 | L1 | `long` widths (0060) and the compile check (`tools/linux_compile.sh`) | The Windows builds unchanged (all replay cases identical); on Linux the size checks of saves, packets and Win32 records hold |
 | L2 | Every module compiles for Linux | `tools/linux_compile.sh` with no errors |
-| L3 | The Win32 library for Linux; the program links | A Linux `Game` links with no unresolved symbol |
-| L4 | The replay cases run natively on Linux | All replay cases identical against stock 1.14d's outputs |
+| L3 | The Win32 library for Linux; the program links (`tools/linux_build.sh`) | A Linux `Game` links with no unresolved symbol |
+| L4 | The replay cases run natively on Linux (`tools/linux_replay.sh`) | All replay cases identical against stock 1.14d's outputs |
 | L5 | The game server headless on Linux (`-server`, no video or sound) | Iblis Engine's realm games hosted on Linux, Windows clients playing |
 | L6 | The client on Linux (SDL video, audio, input) | A Linux client plays with Windows clients, TCP/IP and on a realm; saves identical across platforms |
 
@@ -61,6 +61,90 @@ compile the same code.
   32-bit `LONG_MAX`/`ULONG_MAX`. The UCRT's legacy printf options (2005's rounding, three-digit exponents) have no
   glibc equivalent: whether any replay case prints a float the Linux build formats differently is L4's question.
 
-For L3, beyond linking: the C library functions the game calls with `long` (32-bit) arguments (`fseek`, ...) and
-every wide-string function (Windows' `wchar_t` is 2 bytes, as `-fshort-wchar` makes the game's; glibc's are 4)
-need the Win32 library's versions, renamed as Winsock's are.
+L3 (`tools/linux_build.sh`, `tools/linux_link.py`, `engine/platform/linux/win32/`): **the Linux program links**
+(`build-linux/Game`) and starts: under a desktop-less session it gets as far as D2Hell's fault dialog (its
+window can't open until L6). Building takes about a minute on two cores.
+
+- **The link lists** (`tools/linux_link.py`): the Windows link's lists (x64/link: comdat_any.txt, link_aliases.cpp,
+  link_retarget.txt, link_layout.txt's per-file statics, and the game source's own `/alternatename` pragmas, which
+  Clang ignores on Linux) carried over to the ELF objects. A Microsoft name finds its Itanium name by the demangled
+  forms, normalised (calling conventions, `struct`/`class`, `__ptr64` and spaces dropped; integers by width, so
+  MSVC's `long` matches Linux's `int`; a variable by its name). Then, as `llvm-objcopy` commands and linker
+  arguments: identical copies made weak (select-any), a piece's copy dropped (weak), made local or exported
+  (renamed from its internal `_ZL` name and made global), and aliases bound (`--defsym`; a jump in `thunks.s`
+  where the target is the C library's, as Microsoft's runtime names for `exit` or `memset` are). Without the lists:
+  290 names defined twice, 1,444 unresolved. With them: none.
+- **What the Windows link never met:**
+  - A function `static` in its definition but not in its first declaration: Clang keeps the first's (external)
+    linkage, MSVC the definition's. Such a copy is made local (`linux_link.py`).
+  - Copies Microsoft's names tell apart by return type, which Itanium names leave out: all but the first made
+    weak (`--fold`).
+  - An `inline` function defined in one file and called from another: MSVC emits it where it is defined, Clang
+    only where it is used. `msvc_compat.h` makes every `inline` function `used`.
+  - The statics another piece refers to by name (comdat_any.txt's export lines): Clang drops a static it sees no
+    use of, so 0061 marks the 51 of them `used`.
+  - Names Microsoft's compiler and runtime give the Windows link (type_info's vtable, the vector constructor
+    iterator, Unicode's default constructor closure, `_strnicmp`): `win32/helpers.cpp`.
+  - In-class definitions the game declares out of line elsewhere (`CCritSect`, the game-node view's destructor,
+    D2CMP's list views' `UnlinkAll`, two names of D2Win functions): `engine/platform/linux/link_shims.cpp`,
+    compiled as a game file.
+  - Left over, bound to `iblis_unreachable_linux` (stops the game with a message) and listed in
+    `lists/report.txt`: eight names of the crash report's text formatting (`crashy::Report`'s destructor, seven
+    format strings Fog's stack-frame printers name), whose references are in code the Linux build only emits.
+- **The Win32 library** (`engine/platform/linux/win32/`): every Windows function the game imports, with Windows'
+  contract as far as the game relies on it, at Windows x64's record layouts (`include/windows.h`).
+  - `kernel32.cpp`: handles; files with Windows paths (`Z:\` is the Linux root, as Wine shows it; lookups ignore
+    case where the exact name isn't there); finding files; file mappings; time (a 10 MHz performance counter);
+    critical sections (a recursive mutex in Windows x64's 40 bytes), interlocked operations, events, threads
+    (suspended starts); memory; modules (none load); system and locale queries (Windows 10, US English, code
+    page 1252); code page 1252 and UTF-8 conversions; INI files.
+  - `winsock.cpp`: the `IblisWin_*` sockets, with Windows' fd_set, timeval, hostent, option levels and names, and
+    error codes.
+  - `crt.cpp`: Microsoft's runtime names (`_snprintf`, `_stricmp`, `_itoa`, `strncpy_s`, `_beginthreadex`,
+    `_localtime64_s` ...) and the C library functions the game uses with Microsoft's meanings, renamed in
+    `msvc_compat.h`: printf and scanf formats (`l` 32 bits, `I64`, 2-byte `%S`, three-digit exponents), `fopen`
+    with Windows paths, Microsoft's `rand` (one seed per thread), `fseek` and `ldiv` with 32-bit longs,
+    `wcsrchr` on 2-byte characters.
+  - `user32.cpp`: the program's `main` (Windows' command line from the arguments, then `WinMain`); windows,
+    drawing, input, DirectDraw, DirectSound, Bink, Smacker, the IME and the engine's SDL presentation answer as a
+    machine without them would (L6); the registry is empty; the shell's folders are the user's home and XDG data
+    folder.
+
+L4 (`tools/linux_build.sh`'s `replay_engine`, `tools/linux_replay.sh`): **every replay case is identical
+against stock 1.14d, natively on Linux.**
+
+| Case | Lines | Result |
+|---|---|---|
+| `rng` | 2,169 | identical |
+| `bitbuf` | 1,993 | identical |
+| `startup` | 4,163 | identical |
+| `sfile` | 938 | identical |
+| `tables` | 1,094 | identical |
+| `drlg` | 174,393 | identical |
+| `sysinfo` | 2 | identical |
+| `drops` | 11,578 | identical |
+| `save` | 1,416 | identical |
+| `movement` | 3,332 | identical |
+| `combat` | 6,082 | identical |
+| `skills` | 5,434 | identical |
+| `roundtrip` | 465 | identical |
+| `video` | 66 | identical |
+
+The stock outputs are the 32-bit oracle's (tools/x64_replay.sh under Wine: it runs the player's own Game.exe). What
+the cases found:
+
+- **1.14d's data order.** Some of 1.14d's code reads a table past its start into the global before it
+  (`DRLGOUTDOORS_GetBorderLevelPrestId` reads `gaBorderIndices[-3]`). The Windows link lays the globals out in 1.14d's
+  order (link_layout.txt); so now does the Linux one (`linux_link.py`'s layout step: each global, compiled into its
+  own section with `-fdata-sections`, renamed after its 1.14d address, and `layout.ld` places them in address order:
+  4,494 globals). The program is linked at a fixed address (`-fno-pic`, `-no-pie`).
+- **Array alignment.** Clang aligns every global array of 16 bytes or more to 16 (on Windows too); MSVC only as its
+  elements need. The padding moved `gaBorderIndices` 8 bytes from its neighbour, and map generation diverged in the
+  Blood Moor. Each game file now goes through its IR (`tools/linux_align.py`): the front end's module, every array
+  global given its element's alignment (and the module's references to it that said 16), then the optimiser. The
+  generated code uses unaligned SSE moves on them, as it must.
+- **The install path.** With the registry empty, the game finds `d2exp.mpq` beside the program or in its current
+  folder (FOG_IsExpansion); the runner starts in the game's folder.
+
+Not yet compared, as no case reaches them: the C library's `qsort` (it orders equal elements its own way), the math
+functions (`sin`, `cos`, `pow`, `log`, `sqrt` can differ in the last bit), printf's rounding of halfway cases.
