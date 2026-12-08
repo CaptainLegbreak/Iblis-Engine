@@ -613,6 +613,27 @@ def main():
             report.append('%-13s %3d bound demons with a life cap (boundmaxhp)' % ('monpet', len(bound)))
             report.append('%-13s %3d monsters with Terror Zone treasure' % ('monstats', len([k for k in terror_monsters if k in row_of])))
 
+    # D2R's diablocloneweight (uniqueitems, weapons, armor, misc): what selling such an item to a vendor brings Diablo's
+    # clone (D2R's tables: The Stone of Jordan, 1), as the engine's column of the same name, by row (engine/patches/0105)
+    clone_rows = 0
+    for table, key in (('uniqueitems', 'index'), ('weapons', 'code'), ('armor', 'code'), ('misc', 'code')):
+        dh_c, dr_c = load(a.d2r, table)
+        bh_c, br_c = load(a.base, table)
+        if 'diablocloneweight' not in [c.lower() for c in dh_c]:
+            continue
+        wi, dki, bki = column(dh_c, 'diablocloneweight'), column(dh_c, key), column(bh_c, key)
+        row_of = {}
+        for i, r in enumerate(br_c):
+            if r and bki < len(r) and r[bki]:
+                row_of.setdefault(r[bki].lower(), i + 1)
+        lines = ['%d\t%s\t%s' % (row_of[r[dki].lower()], r[dki], r[wi]) for r in dr_c
+                 if r and dki < len(r) and wi < len(r) and r[wi] not in ('', '0') and r[dki].lower() in row_of]
+        if lines:
+            with open(os.path.join(a.out, 'patches', 'update', table + '.patch.txt'), 'w', encoding='latin-1', newline='') as f:
+                f.write('*row\t%s\tdiablocloneweight\r\n' % key + '\r\n'.join(lines) + '\r\n')
+            clone_rows += len(lines)
+    report.append('%-13s %3d items that bring Diablo\'s clone (diablocloneweight)' % ('uniqueitems', clone_rows))
+
     # Text. The new skills' names, from the tables themselves, so they read right without D2R's string files; then
     # D2R's own legacy strings (--strings), which sort after and so win, with the descriptions too.
     os.makedirs(os.path.join(a.out, 'strings'), exist_ok=True)
@@ -731,6 +752,7 @@ def main():
                          **({'art': {'createScreen': 'data\\global\\ui\\FrontEnd\\warlock\\wk', 'skillIcons': 'Spells\\WaSkillicon',
                                      'skillTree': 'Spells\\skltree_w_back', 'token': 'WK'}} if a.token.upper() == 'WK' else {}))],
     }
+    manifest['events'] = ['pandemonium']   # D2R's offline Pandemonium portals (engine/patches/0105)
     close = skill_tree_close(os.path.join(a.out, 'data', 'global', 'ui', 'spells', 'skltree_w_back.dc6'))
     if close and a.token.upper() == 'WK':
         manifest['classes'][0]['skillTreeClose'] = close

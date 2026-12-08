@@ -117,6 +117,23 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
 - A mod with no `manifest.json` is a classic mod: no rules, and nothing can require a version of it.
 - `kind` is `gameplay` (the default), `visual` (art, sound, UI only: no effect on the simulation) or `server`
   (server-side only). It decides what the multiplayer lock checks (below).
+- `events` lists the D2R events the mod turns on (see "Events" below): so far `"pandemonium"`.
+
+### Events
+
+D2R's offline games have two events that 1.14d's own game left to Battle.net's servers. A mod turns them on, as D2R's
+tables and a manifest entry do; without such a mod they stay as 1.14d has them (engine/patches/0105-uber-events.patch).
+
+- **Diablo's clone**, by the `diablocloneweight` column (D2R's tables give The Stone of Jordan 1). Selling a vendor
+  an item whose base item or unique has a weight above 0 tells everyone in the game ("%d Stones of Jordan Sold to
+  Merchants", counting this game's sales), and in a Hell game whose clone hasn't come yet, "Diablo Walks the Earth":
+  the next superunique that spawns, anywhere, is Diablo's clone in its place (monstats.txt's diabloclone, whose
+  treasure class drops Annihilus). One clone a game, as D2R's offline games have it.
+- **Pandemonium** (`"events": ["pandemonium"]`): the cube's Pandemonium Portal recipe (the three keys) opens a red
+  portal in Harrogath in Hell to one of the three Pandemonium levels the game hasn't opened yet, picked by a roll as
+  D2R picks it; the Pandemonium Finale Portal recipe (the three organs) opens the one to Uber Tristram, once a game.
+  Elsewhere, in another difficulty, or once all are open, the transmute fails as 1.14d's does. The keys' and organs'
+  drops, the uber bosses and Uber Tristram's torch were 1.14d's already.
 
 ## Load order: worked out, then pinned
 
@@ -150,7 +167,8 @@ most often collide. Mods change them with **patch tables** rather than whole cop
   - **Columns 1.14d's table lacks** stop the load with a message, except the engine's own: skills.txt's
     `Param9`-`Param20` (D2R's), kept beside the table for D2R's skillcalc names (`par9`, `pa10`-`pa20`, and
     `ln91`/`dm91`, `ln21`/`dm21`, `ln43`-`ln92`, `dm43`-`dm92` over them) when a mod's skillcalc.txt adds those
-    rows (engine/patches/0022).
+    rows (engine/patches/0022); and D2R's `diablocloneweight` in uniqueitems.txt, weapons.txt, armor.txt and misc.txt,
+    what selling such an item to a vendor brings Diablo's clone (see "Events" below; engine/patches/0105).
   - **A key the table lacks adds a row** at the end, its other fields blank (monstats.txt's `hcIdx` left blank is
     numbered by the engine, one past the row before; levels.txt's `Id` and lvlprest.txt's `Def` likewise). Other
     tables reach an added row by its name at its own row number: 1.14d's monstats.txt names cr_lancer8 twice, so
