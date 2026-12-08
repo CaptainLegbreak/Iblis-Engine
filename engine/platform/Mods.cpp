@@ -2634,6 +2634,8 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
             || Lower(sColumn).compare(0, 23, "treasureclassdesecrated") == 0;
     if (sTable == "superuniques")   // D2R's "TC Desecrated", "TC(N) Desecrated", "TC(H) Desecrated" (IBLIS_ModTerrorTreasure)
         return Lower(sColumn).find("desecrated") != std::string::npos;
+    if (sTable == "treasureclassex")   // D2R's ConditionCalc, a formula (IBLIS_ModTcCondition)
+        return Lower(sColumn) == "conditioncalc";
     if (sTable == "uniqueitems" || sTable == "weapons" || sTable == "armor" || sTable == "misc")   // D2R's diablocloneweight (IBLIS_ModCloneWeight)
         return Lower(sColumn) == "diablocloneweight";
     if (sTable == "states")   // D2R's states.txt sunderfull and sunder-res-reduce (IBLIS_ModStateSunderFlags), the engine's showitems
@@ -2740,6 +2742,22 @@ extern "C" const char* IBLIS_ModTerrorTreasure(int bSuperUnique, int nRecord, in
     return pName && !pName->empty() ? pName->c_str() : nullptr;
 }
 
+// treasureclassex.txt's ConditionCalc by row, from the merged table: D2R's condition on a treasure class, which the
+// game evaluates when the class is reached (D2Game/ITEMS/Items.cpp, ITEMS_IblisTcConditionHolds; engine/patches/0106).
+static std::vector<std::string>& TcConditions()
+{
+    static std::vector<std::string> aConditions;
+    return aConditions;
+}
+
+extern "C" const char* IBLIS_ModTcCondition(int nRow)
+{
+    const auto& aConditions = TcConditions();
+    if (nRow < 0 || static_cast<size_t>(nRow) >= aConditions.size() || aConditions[static_cast<size_t>(nRow)].empty())
+        return nullptr;
+    return aConditions[static_cast<size_t>(nRow)].c_str();
+}
+
 // D2R's diablocloneweight by row of uniqueitems.txt, weapons.txt, armor.txt and misc.txt, from the merged tables: how
 // much selling such an item to a vendor brings Diablo's clone (D2Game/UNIT/SUNITNPC.CPP; engine/patches/0107). D2R's
 // tables give it to The Stone of Jordan alone; 0 for every row when no mod gives the column.
@@ -2828,6 +2846,7 @@ struct TerrorZones
     bool bLoaded = false;
     std::vector<std::vector<int>> aZones;   // levels.txt rows, by zone
     std::vector<std::string> aNames;
+    std::vector<int> aManual[6];            // manual_zones by group_id (the act): what a Worldstone Shard terrorizes
     TerrorDifficulty aDifficulty[3];
     unsigned long long nSeed = 0;
     long long nStart = 0;                   // start_time_utc, seconds since 1970
@@ -2907,6 +2926,18 @@ static const TerrorZones& Terror()
             const Json* pId = tZone.Get("id");
             tZones.aNames.push_back(pId ? pId->sValue : std::string());
         }
+    if (const Json* pGroups = tConfig.Get("manual_zones"))
+        for (const Json& tGroup : pGroups->aItems)
+        {
+            const int nAct = (int)Number(tGroup.Get("group_id"), 0);
+            if (nAct < 1 || nAct > 5)
+                continue;
+            if (const Json* pZones = tGroup.Get("zones"))
+                for (const Json& tZone : pZones->aItems)
+                    if (const Json* pLevels = tZone.Get("levels"))
+                        for (const Json& tLevel : pLevels->aItems)
+                            tZones.aManual[nAct].push_back((int)Number(tLevel.Get("level_id"), -1));
+        }
     return tZones;
 }
 
@@ -2947,12 +2978,41 @@ extern "C" int IBLIS_TerrorZoneHasLevel(int nLevel)
     return 0;
 }
 
+// Whether the Terror Zones are on (the option, and a mod with D2R's file): D2R's cond('IsDesecratedZonesEnabled'),
+// which a Worldstone Shard's use needs.
+extern "C" int IBLIS_TerrorZonesEnabled()
+{
+    return TerrorZoneNow() >= 0;
+}
+
+// Whether act nAct (1-5) has a manual zone a Worldstone Shard can terrorize (D2R's manual_zones, group_id the act).
+extern "C" int IBLIS_TerrorActHasZone(int nAct)
+{
+    return nAct >= 1 && nAct <= 5 && IBLIS_TerrorZonesEnabled() && !Terror().aManual[nAct].empty();
+}
+
+// 1 when levels.txt row nLevel is terrorized for a game: in the rotation's zone, or in the manual zone of an act the
+// game's Worldstone Shards terrorized (nActMask bit N for act N, D2Game's per-game record).
+extern "C" int IBLIS_TerrorLevelForGame(int nLevel, int nActMask)
+{
+    if (IBLIS_TerrorZoneHasLevel(nLevel))
+        return 1;
+    if (!nActMask || !IBLIS_TerrorZonesEnabled())
+        return 0;
+    for (int nAct = 1; nAct <= 5; ++nAct)
+        if (nActMask & (1 << nAct))
+            for (const int n : Terror().aManual[nAct])
+                if (n == nLevel)
+                    return 1;
+    return 0;
+}
+
 // The monster level for levels.txt row nLevel, D2R's 0x14035B340 with the zone's numbers (0x140508F80): the base level,
 // raised to bound_incl_min, and to the character level plus boost_level, that no higher than bound_incl_max; the base
 // level as it is outside the terrorized zone. nCharacterLevel is the first player's, -1 for none (D2R's game +0x102).
-extern "C" int IBLIS_TerrorMonsterLevel(int nLevel, int nDifficulty, int nCharacterLevel, int nBaseLevel)
+extern "C" int IBLIS_TerrorMonsterLevelForGame(int nLevel, int nDifficulty, int nCharacterLevel, int nBaseLevel, int nActMask)
 {
-    if (nDifficulty < 0 || nDifficulty > 2 || !IBLIS_TerrorZoneHasLevel(nLevel))
+    if (nDifficulty < 0 || nDifficulty > 2 || !IBLIS_TerrorLevelForGame(nLevel, nActMask))
         return nBaseLevel;
     const TerrorDifficulty& t = Terror().aDifficulty[nDifficulty];
     int nResult = nBaseLevel > t.nMin ? nBaseLevel : t.nMin;
@@ -2967,11 +3027,22 @@ extern "C" int IBLIS_TerrorMonsterLevel(int nLevel, int nDifficulty, int nCharac
 }
 
 // boost_experience_percent for a monster of levels.txt row nLevel (0 outside the terrorized zone).
-extern "C" int IBLIS_TerrorExperiencePercent(int nLevel, int nDifficulty)
+extern "C" int IBLIS_TerrorExperiencePercentForGame(int nLevel, int nDifficulty, int nActMask)
 {
-    if (nDifficulty < 0 || nDifficulty > 2 || !IBLIS_TerrorZoneHasLevel(nLevel))
+    if (nDifficulty < 0 || nDifficulty > 2 || !IBLIS_TerrorLevelForGame(nLevel, nActMask))
         return 0;
     return Terror().aDifficulty[nDifficulty].nExperience;
+}
+
+// The same, outside any game's Worldstone Shards (the rotation's zone alone).
+extern "C" int IBLIS_TerrorMonsterLevel(int nLevel, int nDifficulty, int nCharacterLevel, int nBaseLevel)
+{
+    return IBLIS_TerrorMonsterLevelForGame(nLevel, nDifficulty, nCharacterLevel, nBaseLevel, 0);
+}
+
+extern "C" int IBLIS_TerrorExperiencePercent(int nLevel, int nDifficulty)
+{
+    return IBLIS_TerrorExperiencePercentForGame(nLevel, nDifficulty, 0);
 }
 
 // The terrorized zone's first levels.txt row (its waypoint area in D2R's file), for its name on screen; -1 when none.
@@ -4519,6 +4590,33 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
                         const bool bSet = nColumn < aRow.size() && !aRow[nColumn].empty();
                         aBindHp.push_back(bSet ? std::atoi(aRow[nColumn].c_str()) : -1);
                     }
+        }
+        if (sTable == "treasureclassex")
+        {
+            auto& aConditions = TcConditions();
+            aConditions.clear();
+            for (const auto& aRow : aRows)
+                if (aRow.empty() || aRow[0] != "Expansion")
+                    aConditions.push_back(std::string());
+            for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
+            {
+                if (Lower(aHeader[nColumn]) != "conditioncalc")
+                    continue;
+                size_t nRecord = 0;
+                for (const auto& aRow : aRows)
+                {
+                    if (!aRow.empty() && aRow[0] == "Expansion")
+                        continue;
+                    if (nColumn < aRow.size())
+                    {
+                        std::string sValue = aRow[nColumn];
+                        if (sValue.size() >= 2 && sValue.front() == '"' && sValue.back() == '"')
+                            sValue = sValue.substr(1, sValue.size() - 2);
+                        aConditions[nRecord] = sValue;
+                    }
+                    ++nRecord;
+                }
+            }
         }
         if (sTable == "uniqueitems" || sTable == "weapons" || sTable == "armor" || sTable == "misc")
         {
