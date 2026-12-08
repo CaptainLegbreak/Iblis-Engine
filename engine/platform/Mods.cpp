@@ -124,6 +124,7 @@ struct ModPlace
 {
     std::string sLevel;        // its levels.txt Name
     std::string sFrom;         // the levels.txt Name of the level its way in stands in
+    bool bFromShut = false;    // "fromOpen": false: the way in stays shut until a quest opens it (WayInSet; 0118)
     bool bTown = false;        // "town": safe as a town is (no fighting), townsfolk
     std::string sD1Map, sD1Floors, sD1Pillars;   // "d1": drawn by the Diablo I tile layer (docs/MODDING.md)
     std::string sD1Palette;                      // its .d1pal: Diablo I's colours, and Diablo II's nearest
@@ -861,6 +862,12 @@ void ReadManifest(Mod& tMod)
             tPlace.sLevel = pLevel->sValue;
             tPlace.sFrom = pFrom ? pFrom->sValue : std::string();
             tPlace.bTown = pTown && pTown->bValue;
+            if (const Json* pFromOpen = tItem.Get("fromOpen"))
+            {
+                if (pFromOpen->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"fromOpen\" that isn't true or false.");
+                tPlace.bFromShut = !pFromOpen->bValue;
+            }
             if (const Json* pUi = tItem.Get("ui"))
             {
                 if (pUi->eType != Json::String || pUi->sValue != "diablo")
@@ -1427,6 +1434,8 @@ extern "C" int IBLIS_UserTeleport(int nSquareX, int nSquareY);
 extern "C" int IBLIS_UserCastSkill(int nSkillId, int nSkillLevel);
 extern "C" int IBLIS_UserGold(int nGold);
 extern "C" int IBLIS_ObjectReset(int nSquareX, int nSquareY);   // 0116
+static int QuestExitSet(int nLevelId, int nExit, int nTargetLevelId);   // 0118
+static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
     const char* szAfterState, int nAfterFrames, int nEndLifeCost);
@@ -1580,6 +1589,8 @@ void LoadNatives(ModState& tState)
         tEngine.UserCastSkill = &IBLIS_UserCastSkill;
         tEngine.UserGold = &IBLIS_UserGold;
         tEngine.ObjectReset = &IBLIS_ObjectReset;
+        tEngine.ExitSet = &QuestExitSet;
+        tEngine.WayInSet = &QuestWayInSet;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -3715,6 +3726,109 @@ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGame
     }
     aLevels[std::make_pair(nLevelId, nKeySeed)] = pLevel;
     return pLevel;
+}
+
+// A game's quest changes to its places' exits and ways in (ExitSet, WayInSet; docs/QUESTS.md Q3, engine/patches/0118),
+// keyed by the game's address and id. The game side reads them through IBLIS_ModD1ExitTargetIn and IBLIS_ModWayInOpenIn.
+struct QuestGame
+{
+    std::map<std::pair<int, int>, int> aExits;   // (level, exit) -> target level, 0 closed
+    std::map<int, int> aWaysIn;                  // place's level -> 1 open, 0 shut
+    int nGeneration = 0;                         // counts the changes: an exit the game found closed is looked at again
+};
+static std::mutex& QuestLock()   // a server's games run in their own threads
+{
+    static std::mutex tLock;
+    return tLock;
+}
+static std::map<std::pair<const void*, int>, QuestGame>& QuestGames()
+{
+    static std::map<std::pair<const void*, int>, QuestGame> aGames;
+    return aGames;
+}
+static std::pair<const void*, int>& QuestCurrentGame()   // the game the quest behaviours are being called for
+{
+    static thread_local std::pair<const void*, int> tGame(nullptr, 0);
+    return tGame;
+}
+// The game side names the game a quest.event or place.enter behaviour is about to run for (null after).
+extern "C" void IBLIS_ModQuestSetGame(const void* pGame, int nGameId)
+{
+    QuestCurrentGame() = std::make_pair(pGame, nGameId);
+}
+static int QuestExitSet(int nLevelId, int nExit, int nTargetLevelId)
+{
+    std::lock_guard<std::mutex> tGuard(QuestLock());
+    const ModPlace* pPlace = PlaceOfLevel(nLevelId);
+    if (!QuestCurrentGame().first || !pPlace || nExit < 0 || nTargetLevelId < -1)
+        return 0;
+    QuestGame& tGame = QuestGames()[QuestCurrentGame()];
+    if (nTargetLevelId < 0)
+        tGame.aExits.erase(std::make_pair(nLevelId, nExit));
+    else
+        tGame.aExits[std::make_pair(nLevelId, nExit)] = nTargetLevelId;
+    ++tGame.nGeneration;
+    if (State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  quest: level " + std::to_string(nLevelId) + " exit " + std::to_string(nExit)
+            + (nTargetLevelId < 0 ? " as the manifest says" : nTargetLevelId ? " leads to level " + std::to_string(nTargetLevelId) : " closed") + "\r\n");
+    return 1;
+}
+static int QuestWayInSet(int nPlaceLevelId, int nOpen)
+{
+    std::lock_guard<std::mutex> tGuard(QuestLock());
+    const ModPlace* pPlace = PlaceOfLevel(nPlaceLevelId);
+    if (!QuestCurrentGame().first || !pPlace || pPlace->sFrom.empty())
+        return 0;
+    QuestGame& tGame = QuestGames()[QuestCurrentGame()];
+    if (nOpen < 0)
+        tGame.aWaysIn.erase(nPlaceLevelId);
+    else
+        tGame.aWaysIn[nPlaceLevelId] = nOpen ? 1 : 0;
+    ++tGame.nGeneration;
+    if (State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  quest: place " + std::to_string(nPlaceLevelId) + "'s way in "
+            + (nOpen < 0 ? "as the manifest says" : nOpen ? "open" : "shut") + "\r\n");
+    return 1;
+}
+// For the game side: an exit's target in a game (its quest changes first, then the manifest), whether a place's way in
+// is open in a game, and the count of a game's changes.
+extern "C" int IBLIS_ModD1ExitTarget(int nLevelId, int nExit);
+extern "C" int IBLIS_ModD1ExitTargetIn(const void* pGame, int nGameId, int nLevelId, int nExit)
+{
+    std::lock_guard<std::mutex> tGuard(QuestLock());
+    auto itGame = QuestGames().find(std::make_pair(pGame, nGameId));
+    if (itGame != QuestGames().end())
+    {
+        auto itExit = itGame->second.aExits.find(std::make_pair(nLevelId, nExit));
+        if (itExit != itGame->second.aExits.end())
+            return itExit->second;
+    }
+    return IBLIS_ModD1ExitTarget(nLevelId, nExit);
+}
+extern "C" int IBLIS_ModWayInOpenIn(const void* pGame, int nGameId, int nPlaceLevelId)
+{
+    std::lock_guard<std::mutex> tGuard(QuestLock());
+    auto itGame = QuestGames().find(std::make_pair(pGame, nGameId));
+    if (itGame != QuestGames().end())
+    {
+        auto itWay = itGame->second.aWaysIn.find(nPlaceLevelId);
+        if (itWay != itGame->second.aWaysIn.end())
+            return itWay->second;
+    }
+    const ModPlace* pPlace = PlaceOfLevel(nPlaceLevelId);
+    return pPlace && !pPlace->bFromShut;
+}
+extern "C" int IBLIS_ModQuestGeneration(const void* pGame, int nGameId)
+{
+    std::lock_guard<std::mutex> tGuard(QuestLock());
+    auto itGame = QuestGames().find(std::make_pair(pGame, nGameId));
+    return itGame == QuestGames().end() ? 0 : itGame->second.nGeneration;
+}
+// A game ended: its quest changes go (D2Game/GAME/Game.cpp; 0118).
+extern "C" void IBLIS_ModQuestGameEnded(const void* pGame, int nGameId)
+{
+    std::lock_guard<std::mutex> tGuard(QuestLock());
+    QuestGames().erase(std::make_pair(pGame, nGameId));
 }
 
 extern "C" int IBLIS_ModD1ExitTarget(int nLevelId, int nExit)

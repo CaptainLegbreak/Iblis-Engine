@@ -1,0 +1,132 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-08 08:51:14.140652726 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-08 08:51:12.836926201 -0800
+@@ -844,6 +844,11 @@
+ extern "C" void IBLIS_ModPlaceEnter(int nLevelId, int nPreviousLevelId, unsigned int nPlayerId, const char* szPlayerName);
+ // Iblis Engine: the quest.event behaviours (docs/QUESTS.md Q2; engine/patches/0117, engine/platform/Mods.cpp)
+ extern "C" int IBLIS_ModHasQuestEvents();
++// Iblis Engine: a game's quest changes to the exits and ways in (docs/QUESTS.md Q3; engine/patches/0118)
++extern "C" void IBLIS_ModQuestSetGame(const void* pGame, int nGameId);
++extern "C" int IBLIS_ModD1ExitTargetIn(const void* pGame, int nGameId, int nLevelId, int nExit);
++extern "C" int IBLIS_ModWayInOpenIn(const void* pGame, int nGameId, int nPlaceLevelId);
++extern "C" int IBLIS_ModQuestGeneration(const void* pGame, int nGameId);
+ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, const char* szPlayerName, int nDifficulty, int nLevelId,
+     int nPreviousLevelId, int nExit, const char* szMonster, int bUnique, int nSuperUnique, unsigned int nUnitId, const char* szItem,
+     const char* szObject, int nX, int nY, int nOriginX, int nOriginY);
+@@ -862,9 +867,11 @@
+         nOriginY = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosY;
+     }
+     const int bPlayer = pPlayer && pPlayer->dwUnitType == UNIT_PLAYER;
++    IBLIS_ModQuestSetGame(pGame, pGame->nGameId);   // the game ExitSet and WayInSet act on (0118)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
+         nUnitId, szItem, szObject, CLIENTS_GetUnitX(pAt), CLIENTS_GetUnitY(pAt), nOriginX, nOriginY);
++    IBLIS_ModQuestSetGame(0, 0);
+ }
+ extern "C" __declspec(dllimport) int __cdecl wsprintfA(char*, const char*, ...);
+ static void CLIENTS_OpenModWaysIn(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nLevelId)
+@@ -876,6 +883,8 @@
+         const int nPlace = IBLIS_ModWayIn(nLevelId, nIndex);
+         if (nPlace <= 0)
+             return;
++        if (!IBLIS_ModWayInOpenIn(pGame, pGame->nGameId, nPlace))   // shut until a quest opens it (0118)
++            continue;
+         // the ways this process opened: per game (its address and id), level and place, the portal's id
+         static struct { D2GameStrc* pGame; int nGameId, nLevelId, nPlace, nPortalId; } aOpened[64];
+         static int nNextOpened;
+@@ -951,8 +960,9 @@
+     if (!pD1)
+         return;
+     // the pairs this process opened: per game, the level and exit, and the portal's id (0: none could open)
+-    static struct { D2GameStrc* pGame; int nGameId, nLevelId, nExit, nPortalId; } aOpened[256];
++    static struct { D2GameStrc* pGame; int nGameId, nLevelId, nExit, nPortalId, nGeneration; } aOpened[256];
+     static int nNextOpened;
++    const int nGeneration = IBLIS_ModQuestGeneration(pGame, pGame->nGameId);   // the game's quest changes so far (0118)
+     for (int e = 0; e < pD1->nExits; ++e)
+     {
+         const int nExit = pD1->aExits[e][0];
+@@ -962,7 +972,7 @@
+             if (aOpened[i].pGame == pGame && aOpened[i].nGameId == pGame->nGameId && aOpened[i].nLevelId == nLevelId && aOpened[i].nExit == nExit)
+             {
+                 D2UnitStrc* pObject = aOpened[i].nPortalId ? SUNIT_GetServerUnit(pGame, UNIT_OBJECT, aOpened[i].nPortalId) : 0;
+-                bOpen = !aOpened[i].nPortalId || (pObject && pObject->dwClassId == 60);
++                bOpen = aOpened[i].nPortalId ? pObject && pObject->dwClassId == 60 : aOpened[i].nGeneration == nGeneration;
+             }
+         }
+         if (bOpen)
+@@ -973,20 +983,24 @@
+             aOpened[nNextOpened].nLevelId = nOtherLevel;
+             aOpened[nNextOpened].nExit = nOtherExit;
+             aOpened[nNextOpened].nPortalId = nPortalId;
++            aOpened[nNextOpened].nGeneration = nGeneration;
+             nNextOpened = (nNextOpened + 1) % 256;
+         };
+         char szLine[200];
+-        const int nTarget = IBLIS_ModD1ExitTarget(nLevelId, nExit);
++        const int nTarget = IBLIS_ModD1ExitTargetIn(pGame, pGame->nGameId, nLevelId, nExit);
+         const IblisD1Level* pTargetD1 = nTarget && DRLG_GetActNoFromLevelId(nTarget) == DRLG_GetActNoFromLevelId(nLevelId) ? IBLIS_ModD1Level(nTarget, nSeed) : 0;
+         int nBack = -1;
+         for (int b = 0; pTargetD1 && b < pTargetD1->nExits && nBack < 0; ++b)
+         {
+-            if (IBLIS_ModD1ExitTarget(nTarget, pTargetD1->aExits[b][0]) == nLevelId)
++            if (IBLIS_ModD1ExitTargetIn(pGame, pGame->nGameId, nTarget, pTargetD1->aExits[b][0]) == nLevelId)
+                 nBack = b;
+         }
+         if (nBack < 0)
+         {
+-            wsprintfA(szLine, "level %d exit %d: level %d is not a Diablo I place in the same act with an exit leading back, so it stays closed", nLevelId, nExit, nTarget);
++            if (!nTarget)   // closed: by the manifest or by a quest (0118)
++                wsprintfA(szLine, "level %d exit %d: closed", nLevelId, nExit);
++            else
++                wsprintfA(szLine, "level %d exit %d: level %d is not a Diablo I place in the same act with an exit leading back, so it stays closed", nLevelId, nExit, nTarget);
+             IBLIS_ModLogLine(szLine);
+             Remember(nLevelId, nExit, 0);
+             continue;
+@@ -1025,13 +1039,13 @@
+ }
+ 
+ // Iblis Engine: which exit of a Diablo I place a player took to reach nTo (docs/QUESTS.md Q2), or -1 (0117)
+-static int CLIENTS_ModExitTaken(D2ActiveRoomStrc* pFromRoom, int nFrom, int nTo)
++static int CLIENTS_ModExitTaken(D2GameStrc* pGame, D2ActiveRoomStrc* pFromRoom, int nFrom, int nTo)
+ {
+     if (nFrom <= 136 || !pFromRoom || !pFromRoom->pDrlgRoom || !pFromRoom->pDrlgRoom->ptDrlgLevel || !pFromRoom->pDrlgRoom->ptDrlgLevel->pDrlg)
+         return -1;
+     const IblisD1Level* pD1 = IBLIS_ModD1Level(nFrom, pFromRoom->pDrlgRoom->ptDrlgLevel->pDrlg->dwGameLowSeed);
+     for (int e = 0; pD1 && e < pD1->nExits; ++e)
+-        if (IBLIS_ModD1ExitTarget(nFrom, pD1->aExits[e][0]) == nTo)
++        if (IBLIS_ModD1ExitTargetIn(pGame, pGame->nGameId, nFrom, pD1->aExits[e][0]) == nTo)
+             return pD1->aExits[e][0];
+     return -1;
+ }
+@@ -1073,9 +1087,11 @@
+         {
+             QUESTS_ChangeLevel(pGame, nSourceLevelId, nDestinationLevelId, pPlayer);
+             SUNITPROXY_UpdateNpcsOnActChange(pGame, pPlayer, nSourceLevelId, nDestinationLevelId);
++            IBLIS_ModQuestSetGame(pGame, pGame->nGameId);   // place.enter may use ExitSet and WayInSet (0118)
+             IBLIS_ModPlaceEnter(nDestinationLevelId, nSourceLevelId, pPlayer->dwUnitId, pClient->szName);
++            IBLIS_ModQuestSetGame(0, 0);
+             if (IBLIS_ModHasQuestEvents())
+-                IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, 1, nSourceLevelId, CLIENTS_ModExitTaken(pClientRoom, nSourceLevelId, nDestinationLevelId),
++                IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, 1, nSourceLevelId, CLIENTS_ModExitTaken(pGame, pClientRoom, nSourceLevelId, nDestinationLevelId),
+                                      0, 0, -1, 0, 0, 0);
+         }
+         CLIENTS_ChangeRoom(pRoom, pClient);
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-08 08:51:14.124652725 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-08 08:51:12.836635272 -0800
+@@ -3652,6 +3652,7 @@
+ }
+ 
+ // 0x0052E770
++extern "C" void IBLIS_ModQuestGameEnded(const void* pGame, int nGameId);   // Iblis Engine (0118)
+ void __fastcall GAME_CloseGame(int nGameGUID)
+ {
+     if (gpGameDataTbl)
+@@ -3669,6 +3670,7 @@
+             D2_ASSERT(pGame->lpCriticalSection, 0x108D);
+             EnterCriticalSection(pGame->lpCriticalSection);
+ 
++            IBLIS_ModQuestGameEnded(pGame, pGame->nGameId);   // Iblis Engine: its quest changes go (0118)
+             SrvFreeGame(nGameGUID, pGame);
+ 
+             gpGameDataTbl->DeleteUnlock(pGame, hLock);
