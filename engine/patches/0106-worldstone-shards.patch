@@ -1,0 +1,571 @@
+diff -ruN a/Source/D2Client/UI/automap.cpp b/Source/D2Client/UI/automap.cpp
+--- a/Source/D2Client/UI/automap.cpp	2026-12-07 19:01:59.353579884 -0800
++++ b/Source/D2Client/UI/automap.cpp	2026-12-07 19:01:53.185609685 -0800
+@@ -3380,8 +3380,9 @@
+ }
+ 
+ // 0x0045A050
+-extern "C" int IBLIS_TerrorZoneHasLevel(int nLevel);
++extern "C" int IBLIS_TerrorLevelForGame(int nLevel, int nActMask);
+ extern "C" int IBLIS_TerrorZoneFirstLevel();
++extern int gnIblisTerrorActs;   // Iblis Engine: the acts the game's Worldstone Shards terrorized (UI/text.cpp)
+ 
+ void __cdecl AUTOMAP_DrawLevelName()
+ {
+@@ -3397,7 +3398,7 @@
+         if (IBLIS_TerrorZoneFirstLevel() >= 0)
+         {
+             Unicode wszText[200];
+-            if (IBLIS_TerrorZoneHasLevel(DUNGEON_GetLevelIdFromRoom(room)))
++            if (IBLIS_TerrorLevelForGame(DUNGEON_GetLevelIdFromRoom(room), gnIblisTerrorActs))
+             {
+                 UNICODE_ToUnicode(wszText, "Terrorized", 200);
+                 D2Win_10117_DrawText(wszText, gnAutomapWidth - D2Win_10121_GetTextWidth(wszText) - 16, gnAutomapTextY, 1, 0);
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-07 19:01:59.166546844 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-07 19:01:53.186419198 -0800
+@@ -2224,6 +2224,10 @@
+ }
+ 
+ // 0x0049EB10
++// Iblis Engine: the acts the game's Worldstone Shards terrorized, as the server tells them (D2Game/GAME/Clients.cpp,
++// IBLIS_SendTerrorActs: event type 96, which 1.14d's server never sends), for the automap (UI/automap.cpp).
++int gnIblisTerrorActs;
++
+ void __fastcall TEXT_HandleEventMessage(D2GSPacketSrv5A* pPacket)
+ {
+     Unicode wszBuffer[0x132];
+@@ -2231,6 +2235,11 @@
+     Unicode wszName2[16];
+     if (strlen(pPacket->szText) >= 15)
+         pPacket->szText[15] = 0;
++    if (pPacket->nType == 96)
++    {
++        gnIblisTerrorActs = (int)pPacket->dwParam;
++        return;
++    }
+     switch (pPacket->nType)
+     {
+     case 10:
+diff -ruN a/Source/D2Common/DATATBLS/MonsterTbls.cpp b/Source/D2Common/DATATBLS/MonsterTbls.cpp
+--- a/Source/D2Common/DATATBLS/MonsterTbls.cpp	2026-12-07 19:01:58.776533058 -0800
++++ b/Source/D2Common/DATATBLS/MonsterTbls.cpp	2026-12-07 19:01:53.187404063 -0800
+@@ -1428,6 +1428,38 @@
+     return &gwszDataTablesDefault;
+ }
+ 
++// Iblis Engine: D2R's treasureclassex.txt ConditionCalc by class record (engine/platform/Mods.cpp keeps the text by
++// row; engine/patches/0106). The game evaluates it when it reaches the class (D2Game/ITEMS/Items.cpp).
++#include <stdlib.h>
++extern "C" const char* IBLIS_ModTcCondition(int nRow);
++static const char** gpIblisTcConditions;
++static int gnIblisTcConditions;
++
++static void IBLIS_SetTcCondition(int nRecord, const char* szCondition)
++{
++    if (nRecord < 0)
++        return;
++    if (nRecord >= gnIblisTcConditions)
++    {
++        if (!szCondition)
++            return;
++        const int nNew = nRecord + 256;
++        const char** pNew = (const char**)realloc((void*)gpIblisTcConditions, nNew * sizeof(const char*));
++        if (!pNew)
++            return;
++        for (int i = gnIblisTcConditions; i < nNew; ++i)
++            pNew[i] = nullptr;
++        gpIblisTcConditions = pNew;
++        gnIblisTcConditions = nNew;
++    }
++    gpIblisTcConditions[nRecord] = szCondition;
++}
++
++extern "C" const char* IBLIS_TcCondition(int nRecord)
++{
++    return nRecord >= 0 && nRecord < gnIblisTcConditions ? gpIblisTcConditions[nRecord] : nullptr;
++}
++
+ // 0x00653F90
+ D2TCExShortStrc* __fastcall DATATBLS_NewTreasureClassEx(const char* szTreasureClass)
+ {
+@@ -1800,14 +1832,21 @@
+     int nRecordCount;
+     D2TreasureClassExTxt* pTreasureClassExTxt = (D2TreasureClassExTxt*)DATATBLS_CompileTxt(hArchive, "treasureclassex", pTbl, &nRecordCount, sizeof(D2TreasureClassExTxt));
+ 
+-    for (int i = 0; i < nRecordCount; ++i)
++    // Iblis Engine: every class is made before any class's items are read, so a class may name one after it (a mod's
++    // classes come after 1.14d's, and D2R's rows name them: the Worldstone Shards'); 1.14d's table names none after
++    // it, so for it nothing changes. Each record also gets its row's ConditionCalc (IBLIS_TcCondition).
++    const int nFirstRecord = sgtDataTables.nTreasureClassEx;
++    int nRows = 0;
++    while (nRows < nRecordCount && pTreasureClassExTxt[nRows].szTreasureClass[0])
+     {
+-        if (!pTreasureClassExTxt[i].szTreasureClass[0])
+-        {
+-            break;
+-        }
++        DATATBLS_NewTreasureClassEx(pTreasureClassExTxt[nRows].szTreasureClass);
++        IBLIS_SetTcCondition(nFirstRecord + nRows, IBLIS_ModTcCondition(nRows));
++        ++nRows;
++    }
+ 
+-        D2TCExShortStrc* pTCExTxtRecord = DATATBLS_NewTreasureClassEx(pTreasureClassExTxt[i].szTreasureClass);
++    for (int i = 0; i < nRows; ++i)
++    {
++        D2TCExShortStrc* pTCExTxtRecord = &sgtDataTables.pTreasureClassEx[nFirstRecord + i];
+         if (pTCExTxtRecord)
+         {
+             if (pTreasureClassExTxt[i].nGroup)
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-07 19:01:59.438734560 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-07 19:01:53.188385967 -0800
+@@ -2333,6 +2333,24 @@
+ // 0x00539760
+ extern "C" void IBLIS_ColossalReset(D2GameStrc* pGame);   // Iblis Engine: AiThink4.cpp
+ 
++// Iblis Engine: the acts a game's Worldstone Shards terrorized (pad0x6F, SKILLS/SkillItem.cpp's item spell 15), told to
++// a client in 1.14d's event message (0x5A) with a type 1.14d's client passes over (96), so the automap can show the
++// act's areas terrorized (D2Client/UI/text.cpp). Sent to a joining client too, only with the Terror Zones on.
++extern "C" int IBLIS_TerrorZonesEnabled();
++void __fastcall D2GAME_PACKETS_SendPacket0x5A(D2ClientStrc* pClient, D2GSPacketSrv5A* pPacket); // 0x0053C850
++
++void __fastcall IBLIS_SendTerrorActs(D2GameStrc* pGame, D2ClientStrc* pOnly)
++{
++    for (D2ClientStrc* pClient = pOnly ? pOnly : pGame->pClientList; pClient; pClient = pOnly ? nullptr : pClient->pNext)
++    {
++        D2GSPacketSrv5A tPacket = {};
++        tPacket.nHeader = 0x5A;
++        tPacket.nType = 96;
++        tPacket.dwParam = pGame->pad0x6F;
++        D2GAME_PACKETS_SendPacket0x5A(pClient, &tPacket);
++    }
++}
++
+ int __fastcall ClientAddPlayerToGame(D2ClientStrc* ptClient, D2GameStrc* ptGame, int bLoadFromSave, D2ActiveRoomStrc* pRoom, int nX, int nY)
+ {
+     D2UnitStrc* pPlayer = 0;
+@@ -2415,6 +2433,8 @@
+         ACT5Q3_ApplyResistanceReward(ptGame, pPlayer);
+     }
+     IBLIS_ColossalReset(ptGame);   // Iblis Engine: a player joining restarts a mod's Colossal Ancients fight (D2R)
++    if (IBLIS_TerrorZonesEnabled())
++        IBLIS_SendTerrorActs(ptGame, ptClient);   // Iblis Engine: the acts its Worldstone Shards terrorized
+     return 0;
+ }
+ 
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-07 19:01:59.530728308 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-07 19:01:53.189214902 -0800
+@@ -1881,6 +1881,7 @@
+     IBLIS_ModLogLine(szLine);
+ }
+ 
++
+ static void __fastcall IBLIS_TestClient(D2ClientStrc* pClient, void* pContext)
+ {
+     IblisTestState* pState = (IblisTestState*)pContext;
+@@ -2251,7 +2252,7 @@
+     return nLevel;
+ }
+ 
+-extern "C" int IBLIS_TerrorMonsterLevel(int nLevel, int nDifficulty, int nCharacterLevel, int nBaseLevel);
++extern "C" int IBLIS_TerrorMonsterLevelForGame(int nLevel, int nDifficulty, int nCharacterLevel, int nBaseLevel, int nActMask);
+ 
+ // The monster level of an area with the terrorized zone's raise, as D2R's 0x140508F80 stands in for 1.14d's
+ // DATATBLS_GetMonsterLevelInArea in D2Game (item levels, chests, ...). 1.14d's level when the option is off.
+@@ -2260,7 +2261,7 @@
+     const int nLevel = DATATBLS_GetMonsterLevelInArea(nLevelId, pGame->nDifficulty, pGame->bExpansion);
+     if (!pGame->bExpansion)
+         return nLevel;
+-    return IBLIS_TerrorMonsterLevel(nLevelId, pGame->nDifficulty, IBLIS_TerrorCharacterLevel(pGame), nLevel);
++    return IBLIS_TerrorMonsterLevelForGame(nLevelId, pGame->nDifficulty, IBLIS_TerrorCharacterLevel(pGame), nLevel, pGame->pad0x6F);
+ }
+ 
+ void __fastcall GAME_UpdateProgress(D2GameStrc* pGame)
+@@ -4024,6 +4025,7 @@
+     pGame->nUberFields[6] = 0;
+     pGame->nUberFields[7] = 0;
+     memset(pGame->unused0x1DCC, 0, sizeof(pGame->unused0x1DCC));   // Iblis Engine: Diablo's clone (UNIT/SUNITNPC.CPP)
++    pGame->pad0x6F = 0;   // Iblis Engine: the acts Worldstone Shards terrorized (SKILLS/SkillItem.cpp)
+ 
+     pGame->nDifficulty = (nFlags >> 12) & 7;
+ 
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-07 19:01:59.518173520 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-07 19:01:53.190221493 -0800
+@@ -2304,6 +2304,240 @@
+     }
+ }
+ 
++// Iblis Engine: D2R's treasure class conditions (treasureclassex.txt's ConditionCalc, engine/patches/0106; D2R
++// 0x1404404F0 and 0x140444920). A class with a condition is left out of the class that names it, with its chance,
++// whenever the condition is 0 there, and a class reached first with one false drops nothing, as D2R builds the
++// classes it rolls. The conditions D2R's tables use: cond('Difficulty', normal|nightmare|hell), cond('Desecrated') (the
++// dropper's area terrorized for the game), cond('IsDesecratedZonesEnabled'), cond('MonsterTestElite', herald) and
++// stat('heraldtier'.accr) (0: the Heralds aren't ported); with numbers, ( ), * / + -, comparisons, ! and ?:.
++extern "C" const char* IBLIS_TcCondition(int nRecord);
++extern "C" int IBLIS_TerrorLevelForGame(int nLevel, int nActMask);
++extern "C" int IBLIS_TerrorZonesEnabled();
++extern "C" int __cdecl _stricmp(const char* szA, const char* szB);
++
++struct IblisTcCondition
++{
++    const char* p;
++    D2GameStrc* pGame;
++    D2UnitStrc* pMonster;
++};
++
++static void ITEMS_IblisSkipSpaces(IblisTcCondition& t)
++{
++    while (*t.p == ' ' || *t.p == '\t' || *t.p == '"')
++        ++t.p;
++}
++
++static int ITEMS_IblisWord(IblisTcCondition& t, char* szOut, int nMax)
++{
++    ITEMS_IblisSkipSpaces(t);
++    const char cQuote = *t.p == '\'' ? '\'' : 0;
++    if (cQuote)
++        ++t.p;
++    int n = 0;
++    while (*t.p && (cQuote ? *t.p != cQuote : ((*t.p >= 'a' && *t.p <= 'z') || (*t.p >= 'A' && *t.p <= 'Z') || (*t.p >= '0' && *t.p <= '9') || *t.p == '_')))
++    {
++        if (n < nMax - 1)
++            szOut[n++] = *t.p;
++        ++t.p;
++    }
++    if (cQuote && *t.p == cQuote)
++        ++t.p;
++    szOut[n] = 0;
++    return n;
++}
++
++static int ITEMS_IblisTcExpression(IblisTcCondition& t);
++
++static int ITEMS_IblisTcPrimary(IblisTcCondition& t)
++{
++    ITEMS_IblisSkipSpaces(t);
++    if (*t.p == '(')
++    {
++        ++t.p;
++        const int n = ITEMS_IblisTcExpression(t);
++        ITEMS_IblisSkipSpaces(t);
++        if (*t.p == ')')
++            ++t.p;
++        return n;
++    }
++    if (*t.p == '-')
++    {
++        ++t.p;
++        return -ITEMS_IblisTcPrimary(t);
++    }
++    if (*t.p == '!')
++    {
++        ++t.p;
++        return !ITEMS_IblisTcPrimary(t);
++    }
++    if (*t.p >= '0' && *t.p <= '9')
++    {
++        int n = 0;
++        while (*t.p >= '0' && *t.p <= '9')
++            n = n * 10 + (*t.p++ - '0');
++        return n;
++    }
++
++    char szFunction[32];
++    ITEMS_IblisWord(t, szFunction, sizeof(szFunction));
++    ITEMS_IblisSkipSpaces(t);
++    if (*t.p != '(')
++        return 0;
++    ++t.p;
++    char szName[64];
++    char szArg[64];
++    szArg[0] = 0;
++    ITEMS_IblisWord(t, szName, sizeof(szName));
++    ITEMS_IblisSkipSpaces(t);
++    if (*t.p == '.')   // stat('name'.accr)
++    {
++        ++t.p;
++        ITEMS_IblisWord(t, szArg, sizeof(szArg));
++        ITEMS_IblisSkipSpaces(t);
++    }
++    if (*t.p == ',')
++    {
++        ++t.p;
++        ITEMS_IblisWord(t, szArg, sizeof(szArg));
++        ITEMS_IblisSkipSpaces(t);
++    }
++    while (*t.p && *t.p != ')')
++        ++t.p;
++    if (*t.p == ')')
++        ++t.p;
++
++    if (!_stricmp(szFunction, "cond"))
++    {
++        if (!_stricmp(szName, "Difficulty"))
++        {
++            const int nDifficulty = !_stricmp(szArg, "normal") ? 0 : !_stricmp(szArg, "nightmare") ? 1 : !_stricmp(szArg, "hell") ? 2 : -1;
++            return t.pGame && t.pGame->nDifficulty == nDifficulty;
++        }
++        if (!_stricmp(szName, "Desecrated"))
++        {
++            D2ActiveRoomStrc* pRoom = t.pMonster ? UNITS_GetRoom(t.pMonster) : nullptr;
++            return pRoom && t.pGame && IBLIS_TerrorLevelForGame(DUNGEON_GetLevelIdFromRoom(pRoom), t.pGame->pad0x6F);
++        }
++        if (!_stricmp(szName, "IsDesecratedZonesEnabled"))
++            return IBLIS_TerrorZonesEnabled();
++        return 0;   // MonsterTestElite herald: no Heralds
++    }
++    return 0;   // stat('heraldtier'.accr): no Heralds
++}
++
++static int ITEMS_IblisTcProduct(IblisTcCondition& t)
++{
++    int n = ITEMS_IblisTcPrimary(t);
++    for (;;)
++    {
++        ITEMS_IblisSkipSpaces(t);
++        if (*t.p == '*')
++        {
++            ++t.p;
++            n *= ITEMS_IblisTcPrimary(t);
++        }
++        else if (*t.p == '/')
++        {
++            ++t.p;
++            const int d = ITEMS_IblisTcPrimary(t);
++            n = d ? n / d : 0;
++        }
++        else
++            return n;
++    }
++}
++
++static int ITEMS_IblisTcSum(IblisTcCondition& t)
++{
++    int n = ITEMS_IblisTcProduct(t);
++    for (;;)
++    {
++        ITEMS_IblisSkipSpaces(t);
++        if (*t.p == '+')
++        {
++            ++t.p;
++            n += ITEMS_IblisTcProduct(t);
++        }
++        else if (*t.p == '-')
++        {
++            ++t.p;
++            n -= ITEMS_IblisTcProduct(t);
++        }
++        else
++            return n;
++    }
++}
++
++static int ITEMS_IblisTcComparison(IblisTcCondition& t)
++{
++    int n = ITEMS_IblisTcSum(t);
++    for (;;)
++    {
++        ITEMS_IblisSkipSpaces(t);
++        const char a = t.p[0];
++        const char b = a ? t.p[1] : 0;
++        if (a == '=' && b == '=') { t.p += 2; n = n == ITEMS_IblisTcSum(t); }
++        else if (a == '!' && b == '=') { t.p += 2; n = n != ITEMS_IblisTcSum(t); }
++        else if (a == '<' && b == '=') { t.p += 2; n = n <= ITEMS_IblisTcSum(t); }
++        else if (a == '>' && b == '=') { t.p += 2; n = n >= ITEMS_IblisTcSum(t); }
++        else if (a == '<') { t.p += 1; n = n < ITEMS_IblisTcSum(t); }
++        else if (a == '>') { t.p += 1; n = n > ITEMS_IblisTcSum(t); }
++        else return n;
++    }
++}
++
++static int ITEMS_IblisTcExpression(IblisTcCondition& t)
++{
++    const int n = ITEMS_IblisTcComparison(t);
++    ITEMS_IblisSkipSpaces(t);
++    if (*t.p != '?')
++        return n;
++    ++t.p;
++    const int a = ITEMS_IblisTcExpression(t);
++    ITEMS_IblisSkipSpaces(t);
++    if (*t.p == ':')
++        ++t.p;
++    const int b = ITEMS_IblisTcExpression(t);
++    return n ? a : b;
++}
++
++// Whether treasure class record nRecord's condition holds for a drop by pMonster (no condition: it holds).
++static int ITEMS_IblisTcConditionHolds(D2GameStrc* pGame, D2UnitStrc* pMonster, int nRecord)
++{
++    const char* szCondition = IBLIS_TcCondition(nRecord);
++    if (!szCondition)
++        return 1;
++    IblisTcCondition t = { szCondition, pGame, pMonster };
++    return ITEMS_IblisTcExpression(t) != 0;
++}
++
++// A class's entry i weight in an expansion game (its chance, from the running sums the table keeps).
++static int ITEMS_IblisTcWeight(D2TCExShortStrc* pTC, int i)
++{
++    return (i + 1 < pTC->nTypes ? pTC->pInfo[i + 1].nProb : pTC->nProb) - pTC->pInfo[i].nProb;
++}
++
++// Whether entry i is left out (a class whose condition is false).
++static int ITEMS_IblisTcEntryOut(D2GameStrc* pGame, D2UnitStrc* pMonster, D2TCExShortStrc* pTC, int i)
++{
++    return (pTC->pInfo[i].nFlags & 4) && !ITEMS_IblisTcConditionHolds(pGame, pMonster, pTC->pInfo[i].nItemId);
++}
++
++// The chance of pTC with its entries left out that are (the whole chance when none is).
++static int ITEMS_IblisTcChance(D2GameStrc* pGame, D2UnitStrc* pMonster, D2TCExShortStrc* pTC, int* pbFiltered)
++{
++    *pbFiltered = 0;
++    int nChance = pTC->nProb;
++    for (int i = 0; i < pTC->nTypes; ++i)
++        if (ITEMS_IblisTcEntryOut(pGame, pMonster, pTC, i))
++        {
++            *pbFiltered = 1;
++            nChance -= ITEMS_IblisTcWeight(pTC, i);
++        }
++    return nChance;
++}
++
+ // 0x0055A6D0
+ void __fastcall ITEMS_DropTreasureClass(D2GameStrc* pGame, D2UnitStrc* pMonster, D2UnitStrc* pPlayer, D2TCExShortStrc* pTCTxtRecord, int nQuality, int nLvl, int bIgnoreNoDrop, D2UnitStrc** ppItems, int* pnItemsDropped, int nMaxItems)
+ {
+@@ -2331,6 +2565,11 @@
+         D2_ASSERT(nMaxItems, 0xF44);
+     }
+ 
++    if (bExpansion && !ITEMS_IblisTcConditionHolds(pGame, pMonster, (int)(pTCTxtRecord - sgptDataTables->pTreasureClassEx)))
++    {
++        return;   // Iblis Engine: a class with a false condition drops nothing (D2R)
++    }
++
+     D2TCArrayStrc tcArray[64];
+     tcArray[0].pTC = pTCTxtRecord;
+     tcArray[0].nPicks = D2_ABS(pTCTxtRecord->nPicks);
+@@ -2355,8 +2594,9 @@
+         while (tcArray[nCounter].nPicks)
+         {
+             D2TCExShortStrc* pTC = tcArray[nCounter].pTC;
+-            const int nChance = bExpansion ? pTC->nProb : pTC->nClassic;
+-            if (!nChance)
++            int bIblisFiltered = 0;   // Iblis Engine: entries left out by their class's condition (D2R)
++            const int nChance = bExpansion ? ITEMS_IblisTcChance(pGame, pMonster, pTC, &bIblisFiltered) : pTC->nClassic;
++            if (nChance <= 0)
+             {
+                 break;
+             }
+@@ -2458,7 +2698,20 @@
+             --tcArray[nCounter].nPicks;
+ 
+             int nIndex;
+-            if (bExpansion)
++            if (bIblisFiltered)
++            {
++                // Iblis Engine: the roll over the entries left in, in their order
++                int nSum = 0;
++                for (nIndex = 0; nIndex < pTC->nTypes; ++nIndex)
++                {
++                    if (ITEMS_IblisTcEntryOut(pGame, pMonster, pTC, nIndex))
++                        continue;
++                    nSum += ITEMS_IblisTcWeight(pTC, nIndex);
++                    if (nRand < nSum)
++                        break;
++                }
++            }
++            else if (bExpansion)
+             {
+                 int nLowerBound = 0;
+                 int nUpperBound = pTC->nTypes;
+diff -ruN a/Source/D2Game/MONSTER/Monster.cpp b/Source/D2Game/MONSTER/Monster.cpp
+--- a/Source/D2Game/MONSTER/Monster.cpp	2026-12-07 19:01:59.324945580 -0800
++++ b/Source/D2Game/MONSTER/Monster.cpp	2026-12-07 19:01:53.191035610 -0800
+@@ -621,8 +621,8 @@
+     return nSeed;
+ }
+ 
+-extern "C" int IBLIS_TerrorMonsterLevel(int nLevel, int nDifficulty, int nCharacterLevel, int nBaseLevel);
+-extern "C" int IBLIS_TerrorExperiencePercent(int nLevel, int nDifficulty);
++extern "C" int IBLIS_TerrorMonsterLevelForGame(int nLevel, int nDifficulty, int nCharacterLevel, int nBaseLevel, int nActMask);
++extern "C" int IBLIS_TerrorExperiencePercentForGame(int nLevel, int nDifficulty, int nActMask);
+ int IBLIS_TerrorCharacterLevel(D2GameStrc* pGame);
+ 
+ // 0x00573CB0
+@@ -700,8 +700,8 @@
+     if (pGame->bExpansion && !MONSTERS_GetHirelingTypeId(pMonster))
+     {
+         const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+-        nLevel = IBLIS_TerrorMonsterLevel(nLevelId, nDifficulty, IBLIS_TerrorCharacterLevel(pGame), nLevel);
+-        nTerrorExperience = IBLIS_TerrorExperiencePercent(nLevelId, nDifficulty);
++        nLevel = IBLIS_TerrorMonsterLevelForGame(nLevelId, nDifficulty, IBLIS_TerrorCharacterLevel(pGame), nLevel, pGame->pad0x6F);
++        nTerrorExperience = IBLIS_TerrorExperiencePercentForGame(nLevelId, nDifficulty, pGame->pad0x6F);
+     }
+ 
+     STATLIST_AllocStatListEx(pMonster, 0, D2GAME_ITEMMODE_ServerStatlistCallback, pGame);
+diff -ruN a/Source/D2Game/MONSTER/MonsterMode.cpp b/Source/D2Game/MONSTER/MonsterMode.cpp
+--- a/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-07 19:01:59.461881030 -0800
++++ b/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-07 19:01:53.191504273 -0800
+@@ -670,7 +670,7 @@
+     }
+ }
+ 
+-extern "C" int IBLIS_TerrorZoneHasLevel(int nLevel);
++extern "C" int IBLIS_TerrorLevelForGame(int nLevel, int nActMask);
+ extern "C" const char* IBLIS_ModTerrorTreasure(int bSuperUnique, int nRecord, int nDifficulty, int nKind);
+ 
+ // 0x005A6600
+@@ -724,7 +724,7 @@
+ 
+     // Iblis Engine, -terrorzones (engine/patches/0057): in the terrorized zone, the monster's (or superunique's) Terror
+     // Zone treasure class, D2R's TreasureClassDesecrated columns, when a mod gives one
+-    if (pGame->bExpansion && IBLIS_TerrorZoneHasLevel(nLevelId))
++    if (pGame->bExpansion && IBLIS_TerrorLevelForGame(nLevelId, pGame->pad0x6F))
+     {
+         const int nKind = MONSTERUNIQUE_CheckMonTypeFlag(hUnit, 4) ? 1 : MONSTERUNIQUE_CheckMonTypeFlag(hUnit, 8) ? 2 : 0;
+         const char* szTerror = nSuperUniqueId != -1 ? IBLIS_ModTerrorTreasure(1, nSuperUniqueId, nDifficulty, 0)
+diff -ruN a/Source/D2Game/SKILLS/SkillItem.cpp b/Source/D2Game/SKILLS/SkillItem.cpp
+--- a/Source/D2Game/SKILLS/SkillItem.cpp	2026-12-04 22:30:55.161033398 -0800
++++ b/Source/D2Game/SKILLS/SkillItem.cpp	2026-12-07 19:01:53.192075974 -0800
+@@ -2289,6 +2289,29 @@
+ int __fastcall SKILLITEM_pSpell04_ApplyPotionStats(D2GameStrc* game,D2UnitStrc* unit,D2UnitStrc* item,D2UnitStrc* target,int x,int y,int skillId); // 0x005BE7B0
+ int __fastcall SKILLITEM_pSpell05_RejuvPotion(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem, D2UnitStrc* pTarget, int nX, int nY, int nSkillId); // 0x005BEAC0
+ 
++// Iblis Engine: D2R's item spell 15 (0x140580320), a Worldstone Shard's: the act its calc1 names (1-5) is terrorized
++// for the rest of the game, the manual zone D2R's desecratedzones.json gives that act, when the Terror Zones are on and
++// the game is in Hell (its misc.txt UsageConditionCalc) and the act isn't terrorized already; otherwise the shard
++// stays. The game keeps the acts in pad0x6F (bit N for act N), and every player is told (IBLIS_SendTerrorActs).
++extern "C" int IBLIS_TerrorZonesEnabled();
++extern "C" int IBLIS_TerrorActHasZone(int nAct);
++void __fastcall IBLIS_SendTerrorActs(D2GameStrc* pGame, D2ClientStrc* pOnly);
++
++int __fastcall SKILLITEM_pSpell15_IblisTerrorizeAct(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem, D2UnitStrc* pTarget, int nX, int nY, int nSkillId)
++{
++    D2ItemsTxt* pItemsTxtRecord = DATATBLS_GetItemsTxtRecord(!pItem ? -1 : pItem->dwClassId);
++    if (!pItemsTxtRecord || !IBLIS_TerrorZonesEnabled() || pGame->nDifficulty != 2)
++        return 0;
++
++    const int nAct = ITEMMODS_EvaluateItemFormula(pUnit, pItem, pItemsTxtRecord->dwCalc[0]);
++    if (nAct < 1 || nAct > 5 || (pGame->pad0x6F & (1 << nAct)) || !IBLIS_TerrorActHasZone(nAct))
++        return 0;
++
++    pGame->pad0x6F |= 1 << nAct;
++    IBLIS_SendTerrorActs(pGame, nullptr);
++    return 1;
++}
++
+ extern int gnPSpellTableCount = 31; // 0x0074178C
+ 
+ extern D2pSpellTblStrc gaPSpellTable[31] = {
+@@ -2303,5 +2326,7 @@
+     { 0, (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, D2UnitStrc *, int, int, int))&SKILLITEM_pSpell08_ExperienceElixir },
+     { 0, (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, D2UnitStrc *, int, int, int))&SKILLITEM_pSpell09_StaminaPotion },
+     { 0, (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, D2UnitStrc *, int, int, int))&SKILLITEM_pSpell10_CastFireBallOnTarget },
+-    { 0, (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, D2UnitStrc *, int, int, int))&SKILLITEM_pSpell11_CastFireBallToCoordinates }
++    { 0, (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2UnitStrc *, D2UnitStrc *, int, int, int))&SKILLITEM_pSpell11_CastFireBallToCoordinates },
++    { 0 }, { 0 }, { 0 },
++    { 0, &SKILLITEM_pSpell15_IblisTerrorizeAct }   // Iblis Engine: D2R's Worldstone Shard
+ }; // 0x00741790
