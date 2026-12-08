@@ -1411,6 +1411,9 @@ extern "C" int IBLIS_ObjectDrop(const IblisMonsterDrop* pDrop);
 extern "C" int IBLIS_ObjectSpawnMonster(const char* szMonster);
 extern "C" int IBLIS_ObjectSetSquare(int nSquareX, int nSquareY, int nPillar, int nSol);
 extern "C" int IBLIS_ObjectSquareTaken(int nSquareX, int nSquareY);
+extern "C" int IBLIS_UserItems(IblisUserItem* aItems, int nMax);   // D2Game/SKILLS/Skills.cpp (0112)
+extern "C" int IBLIS_UserTargetItem(unsigned int nItemId);
+extern "C" int IBLIS_UserAddStat(int nStatId, int nDelta);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
     const char* szAfterState, int nAfterFrames, int nEndLifeCost);
@@ -1556,6 +1559,9 @@ void LoadNatives(ModState& tState)
         tEngine.ObjectSpawnMonster = &IBLIS_ObjectSpawnMonster;
         tEngine.ObjectSetSquare = &IBLIS_ObjectSetSquare;
         tEngine.ObjectSquareTaken = &IBLIS_ObjectSquareTaken;
+        tEngine.UserItems = &IBLIS_UserItems;
+        tEngine.UserTargetItem = &IBLIS_UserTargetItem;
+        tEngine.UserAddStat = &IBLIS_UserAddStat;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -4158,6 +4164,7 @@ struct IblisObjectSide
     int (*pfnSpawn)(void* pGame, void* pObject, const char* szMonster);
     int (*pfnSetSquare)(void* pGame, void* pObject, int nSquareX, int nSquareY, int nPillar, int nSol);   // 0107
     int (*pfnSquareTaken)(void* pGame, void* pObject, int nSquareX, int nSquareY);
+    const IblisItemUseSide* pUserSide;   // 0112
 };
 struct IblisObjectOperateState
 {
@@ -4208,9 +4215,13 @@ extern "C" int IBLIS_ModObjectOperate(void* pfnBehaviour, const IblisObjectOpera
     tOperate.nOriginY = pState->nOriginY;
     tOperate.nGameSeed = pState->nGameSeed;
     const IblisObjectSide* pOuter = gpObjectSide;
+    const IblisItemUseSide* pOuterUser = gpItemUseSide;
     gpObjectSide = pSide;
+    if (pSide->pUserSide)
+        gpItemUseSide = pSide->pUserSide;   // the ItemUser commands act on the operating player (0112)
     const int nResult = reinterpret_cast<IblisObjectOperateFn>(pfnBehaviour)(&tOperate);
     gpObjectSide = pOuter;
+    gpItemUseSide = pOuterUser;
     return nResult ? 1 : 0;
 }
 

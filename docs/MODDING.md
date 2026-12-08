@@ -551,6 +551,11 @@ which both drawing and collision read, and the collision of its four sub-tiles f
 an object's collision now follows its mode as `ObjectSetMode` sets it (the row's `HasCollision` for that mode), so a
 door row that blocks while closed stops blocking once opened. The test switch `-testsquare X,Y` moves the player, once,
 to square X,Y of the `-testlevel`'s Diablo I level.
+The player who operated the object is open to its behaviour too (engine/patches/0112-object-user.patch): the `ItemUser`
+commands act on him as for an item's use; `UserItems` lists his items (worn, inventory, belt, elsewhere) with their
+codes, qualities and whether they are identified; `UserTargetItem` makes one of them the item the `SkillItemStat`,
+`SkillItemStats`, `SkillSetItemStat` and `SkillDestroyItem` commands read and change (durability, defense, damage, a
+charged skill's charges); `UserAddStat` adds to one of his base stats. For Diablo's shrines.
 
 `tests/mods/test-generate` (it needs the Darkening's converted files) makes two places from the Anvil of Fury's grid,
 mirrored by the seed, linked by one exit each; the first has four of Diablo II's zombies planned by
