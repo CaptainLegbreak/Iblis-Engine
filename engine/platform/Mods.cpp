@@ -140,6 +140,7 @@ struct ModPlace
     std::string sPopulate;                       // "populate": its level.populate behaviour
     std::string sDrop;                           // "drop": the monster.drop behaviour its monsters drop by (0089)
     bool bDiabloUi = false;                      // "ui": "diablo": its mod's "uiArt" screens for every class (0075)
+    bool bExitsAsStairs = false;                 // "exitsAs": "stairs": its Diablo I exits are walked onto, not drawn (0133)
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
 };
 
@@ -901,6 +902,12 @@ void ReadManifest(Mod& tMod)
                 if (pUi->eType != Json::String || pUi->sValue != "diablo")
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"ui\" that isn't \"diablo\".");
                 tPlace.bDiabloUi = true;
+            }
+            if (const Json* pExitsAs = tItem.Get("exitsAs"))
+            {
+                if (pExitsAs->eType != Json::String || (pExitsAs->sValue != "stairs" && pExitsAs->sValue != "portals"))
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has an \"exitsAs\" that isn't \"stairs\" or \"portals\".");
+                tPlace.bExitsAsStairs = pExitsAs->sValue == "stairs";
             }
             if (const Json* pEnter = tItem.Get("onEnter"))
             {
@@ -2149,6 +2156,19 @@ const ModPlace* PlaceOfLevel(int nLevelId)
                 return &tPlace;
     return nullptr;
 }
+}
+
+// Whether level nLevelId is a place whose manifest entry says "exitsAs": "stairs" (engine/patches/0133): its Diablo I
+// exits' portals are not drawn nor lit, and a player takes one by walking onto its square, as Diablo I's stairs.
+extern "C" int IBLIS_ModPlaceExitsAsStairs(int nLevelId)
+{
+    if (nLevelId <= 136)
+        return 0;
+    for (const auto& pMod : State().aMods)
+        for (const ModPlace& tPlace : pMod->aPlaces)
+            if (tPlace.bExitsAsStairs && LevelIdByName(tPlace.sLevel) == nLevelId)
+                return 1;
+    return 0;
 }
 
 // The screen art a place shows every class (engine/patches/0075): its mod's "uiArt" szWhat when level nLevelId is a
