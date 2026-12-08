@@ -70,7 +70,7 @@ released before it.
 | C7 | The realm: characters (built) | MCP startup, the character list, create, delete, expansion upgrade, logon; the realm keeps each character's select record | In the game: make a character on the server, see it listed again after a restart (done) |
 | C8 | The game server (built) | A headless engine program running the realm's games with the server callbacks: characters loaded from and saved to the realm's store, join tokens from the realm | Under Wine, a game created and a character saved (done) |
 | C9 | Games through the realm (built) | Create, list and join games; the realm sends the joiner to the game server with a token | Two clients under Wine in one game on a server, each party screen listing the other; both characters saved on the server (done) |
-| C10 | Mods on a realm | The server's profile runs the games; a client whose gameplay mods differ is told which, before joining | Two clients, one with other mods: refused, the mods named |
+| C10 | Mods on a realm (built) | The server's profile runs the games; a client whose gameplay mods differ is told which, before joining | Two clients, one with other mods: refused, the mods named (done) |
 | C11 | Local characters on a realm | A server setting: the realm also (or only) takes characters kept on the player's machine, under his profile; the client sends the `.d2s` when it joins a game and gets it back on save and on leaving; the realm list says which kinds a realm takes | Under Wine: a local character plays on a realm and its save comes back to the player's folder |
 | C12 | Across systems | The server on Linux, players on Windows and Linux | Waits on M7's Linux build |
 
@@ -239,6 +239,32 @@ from what Iblis Codex shows D2Game asks of it:
     a new character's save and its checksum, another account's character refused, a save stored and loaded back,
     the select record from `LEAVE`, a closed game off the list, the new character played without a logon, and the
     save kept across a restart.
+
+- **C10, mods on a realm** (engine/patches/0105-realm-mod-lock.patch; engine/platform/Mods.cpp; the realm and
+  the game server):
+  - **The game server's lock:** the game server runs under its own `-profile`, and its `HELLO` carries its
+    multiplayer lock (E6): the token and one `id version hash` line per gameplay mod. Every game server of a realm
+    runs the same gameplay mods; one with other mods is refused.
+  - **The client's lock:** the engine's client adds its lock to `MCP_STARTUP`, after the unique name: the token,
+    then the lines. Only Crossroads servers are reached, and they read it. The realm answers with its game
+    servers' lines after the result (1.14d reads the result only), and the client keeps them.
+  - **Refused before joining:** a client whose lock differs gets 0x30, Crossroads' own code, from
+    `MCP_CREATEGAME` and `MCP_JOINGAME`. The engine's client shows it with the mods named. For each mod, it says
+    "Missing: id version", "id: the realm's is X, yours Y" ("(other files)" when only the files differ), or "Not
+    on the realm: id version". The game list still shows the realm's games.
+  - **The game server checks too:** on a realm, D2Game's join (0x68) still runs the lock check
+    (`IBLIS_ModLockCheck`), which E6's TCP/IP check skipped on a realm. A client that got past the realm is told
+    "the gameplay mods differ" in the game's own loading screen.
+  - 1.14d's rule holds: 1.14d's join constant (no profile) and the engine's "no gameplay mods" token are the same
+    lock.
+  - **Check:** `tests/crossroads/lobby_test.py`, 7 more checks (92 in all):
+    - a game server with mods taken, and a second with other mods refused;
+    - a client without the realm's mods refused (0x30) at create and at join;
+    - a client with them gets the realm's lines back after the startup result, and makes his game.
+  - **In the game under Wine:** the game server runs under `-profile lock`, with one gameplay mod (`lock-test`).
+    - A client without the mod is refused at Create, and at Join of a game listed on the realm. Both times it
+      shows "This realm's games run other gameplay mods than yours. Missing: lock-test 0.1.0."
+    - A client with the same profile creates its game and plays in it; the game server's own check lets it in.
 
 ## What the server is not
 

@@ -446,6 +446,13 @@ bool ReadSaveHeader(const std::string& sSave, std::uint16_t& nFlags, unsigned& n
     return true;
 }
 
+bool LocksMatch(std::uint32_t nA, std::uint32_t nB)
+{
+    const std::uint32_t kStockJoinKey = 0x91A519B6, kNoLockToken = 0x1B115000;
+    auto Norm = [&](std::uint32_t n) { return n == kStockJoinKey || n == 0 ? kNoLockToken : n; };
+    return Norm(nA) == Norm(nB);
+}
+
 bool CheckGameName(const std::string& sName)
 {
     if (sName.empty() || sName.size() > 15 || sName[0] == ' ')

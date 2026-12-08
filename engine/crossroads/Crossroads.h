@@ -85,7 +85,10 @@ private:
     std::map<std::string, Character> m_aCharacters;   // by lower-case name
 };
 
-std::uint32_t CheckCharacterName(const std::string& sName);   // 0, or MCP_CHARCREATE's "invalid name"
+std::uint32_t CheckCharacterName(const std::string& sName);
+// The multiplayer lock (E6, C10): two tokens that let their players play together. 1.14d's join constant (a client
+// with no profile) and the engine's "no gameplay mods" token are the same lock.
+bool LocksMatch(std::uint32_t nA, std::uint32_t nB);   // 0, or MCP_CHARCREATE's "invalid name"
 // A new character's select record, laid out as the game server's (D2Game's CLIENTS_FillCharacterPreviewInfo):
 // its version, the gear (none), the class + 1, the colours (none), level 1, the save flags, no guild.
 std::string NewCharacterPreview(std::uint32_t nClass, std::uint16_t nFlags);
@@ -141,6 +144,7 @@ enum : std::uint32_t
     kGameOk = 0, kGameBadName = 0x1E, kGameExists = 0x1F, kGameServersDown = 0x20, kGameBadPassword = 0x29,
     kGameMissing = 0x2A, kGameFull = 0x2B, kGameLevel = 0x2C, kGameDeadHardcore = 0x6E, kGameHardcore = 0x71,
     kGameNightmare = 0x73, kGameHell = 0x74, kGameExpansion = 0x78, kGameClassic = 0x79, kGameLadder = 0x7D,
+    kGameOtherMods = 0x30,   // Crossroads' own (C10): the realm's games run other gameplay mods; the engine's client names them
 };
 
 // Chat events (SID_CHATEVENT).

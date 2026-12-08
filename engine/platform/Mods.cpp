@@ -4700,6 +4700,82 @@ extern "C" const wchar_t* IBLIS_ModLockRefusedText()
     return sText.c_str();
 }
 
+// Crossroads' realms (C10, docs/CROSSROADS.md): the lock as the realm compares it. A client sends it with its realm
+// logon (MCP_STARTUP, engine/patches/0105-realm-mod-lock.patch), a game server with its link; the realm answers the
+// logon with its game servers' lock, kept here, so a client it refuses can name the mods that differ.
+namespace
+{
+std::string& RealmLock()
+{
+    static std::string s;
+    return s;
+}
+}
+
+// The lock's token as the join packet carries it (IBLIS_ModLockKey of 1.14d's constant) and its lines, "" with no
+// gameplay mods.
+extern "C" unsigned int IBLIS_ModLockToken()
+{
+    return IBLIS_ModLockKey(kStockJoinKey);
+}
+
+extern "C" const char* IBLIS_ModLockLines()
+{
+    return State().bActive && !Lock().bEmpty ? Lock().sText.c_str() : "";
+}
+
+// What the realm said its games run (its MCP_STARTUP answer, after the result): "" when it said nothing.
+extern "C" void IBLIS_CrossroadsSetRealmLock(const char* pText, int nSize)
+{
+    RealmLock().assign(pText ? pText : "", pText && nSize > 0 ? static_cast<size_t>(nSize) : 0);
+    const size_t nEnd = RealmLock().find('\0');
+    if (nEnd != std::string::npos)
+        RealmLock().resize(nEnd);
+}
+
+// The refusal a realm game gives a client whose gameplay mods differ (its MCP code 0x30): each mod that differs,
+// from the realm's lines and this client's.
+extern "C" const wchar_t* IBLIS_CrossroadsLockRefusedText()
+{
+    auto Parse = [](const std::string& sText) {
+        std::map<std::string, std::string> a;   // id -> "version hash"
+        size_t nStart = 0;
+        while (nStart < sText.size())
+        {
+            size_t nEnd = sText.find('\n', nStart);
+            if (nEnd == std::string::npos)
+                nEnd = sText.size();
+            std::string sLine = sText.substr(nStart, nEnd - nStart);
+            if (!sLine.empty() && sLine.back() == '\r')
+                sLine.pop_back();
+            const size_t nSpace = sLine.find(' ');
+            if (nSpace != std::string::npos)
+                a[sLine.substr(0, nSpace)] = sLine.substr(nSpace + 1);
+            nStart = nEnd + 1;
+        }
+        return a;
+    };
+    auto Version = [](const std::string& s) { return s.substr(0, s.find(' ')); };
+    const std::map<std::string, std::string> aRealm = Parse(RealmLock());
+    const std::map<std::string, std::string> aMine = Parse(IBLIS_ModLockLines());
+    std::string sText = "This realm's games run other gameplay mods than yours.";
+    std::string sDiff;
+    for (const auto& t : aRealm)
+    {
+        const auto it = aMine.find(t.first);
+        if (it == aMine.end())
+            sDiff += " Missing: " + t.first + " " + Version(t.second) + ".";
+        else if (it->second != t.second)
+            sDiff += " " + t.first + ": the realm's is " + Version(t.second) + (Version(t.second) == Version(it->second) ? " (other files)" : ", yours " + Version(it->second)) + ".";
+    }
+    for (const auto& t : aMine)
+        if (!aRealm.count(t.first))
+            sDiff += " Not on the realm: " + t.first + " " + Version(t.second) + ".";
+    static std::wstring sWide;
+    sWide = Widen(sText + (sDiff.empty() ? std::string(" See ModReport.txt.") : sDiff));
+    return sWide.c_str();
+}
+
 namespace   // with the declaration near the top of the file
 {
 // For -modreport: the lock, as another player compares it.

@@ -257,6 +257,18 @@ def realm_games(m, mcp_send, mcp_recv, link_port, data):
     mcp_send(m, 0x07, cstr("realmbarb"))
     mcp_recv(m)
     g.s.close()
+    # C10: the realm's games run its game servers' gameplay mods. This MCP client logged on with no lock (1.14d's
+    # startup, as a client without a profile sends it).
+    time.sleep(0.3)
+    g2 = Link(link_port)
+    g2.send("HELLO", "", "", "1", 0x12345678, b"lock-test 0.1.0 00000000000000ab\r\n".hex())
+    check(g2.recv() == ["WELCOME"], "a game server with gameplay mods is taken")
+    g3 = Link(link_port)
+    g3.send("HELLO", "", "", "1", 0x1B115000, "")
+    check(g3.recv() is None, "a second game server with other mods is refused")
+    create(12, "Modded")
+    check(mcp_recv(m)[1][-4:] == struct.pack("<I", 0x30), "a client without the realm's mods can't make a game: 0x30")
+    return g2
 
 
 def check(ok, what):
@@ -460,7 +472,26 @@ def main():
         check(mcp_recv(m) == (0x07, struct.pack("<I", 0)), "MCP_CHARLOGON with the account's character")
         mcp_send(m, 0x07, cstr("Nobody"))
         check(mcp_recv(m)[1] == struct.pack("<I", 0x46), "MCP_CHARLOGON with no such character")
-        realm_games(m, mcp_send, mcp_recv, port + 2, data)
+        g2 = realm_games(m, mcp_send, mcp_recv, port + 2, data)
+        # C10: a client with the realm's lock logs on (its token and lines after the unique name) and is told the
+        # realm's lock back, after the result.
+        a.send(0x3E, struct.pack("<I", token) + proof + cstr("Crossroads"))
+        logon2 = a.recv(0x3E)
+        m2 = mcp_connect()
+        mcp_send(m2, 0x01, logon2[0:16] + logon2[24:72] + cstr(name) + struct.pack("<I", 0x12345678) + cstr("lock-test 0.1.0 00000000000000ab\r\n"))
+        mid, body = mcp_recv(m2)
+        check(mid == 0x01 and body[:4] == struct.pack("<I", 0) and body[4:] == b"lock-test 0.1.0 00000000000000ab\r\n\0", "MCP_STARTUP with a lock: accepted, the realm's lock after the result")
+        mcp_send(m2, 0x07, cstr("realmbarb"))
+        mcp_recv(m2)
+        mcp_send(m2, 0x03, struct.pack("<HIBBB", 13, 0, 1, 0xFF, 4) + cstr("Modded") + cstr("") + cstr(""))
+        line = g2.recv()
+        check(line[0] == "CREATE" and line[3] == "Modded", "with the realm's mods his game is asked for")
+        g2.send("CREATED", line[1], 9)
+        check(mcp_recv(m2)[1] == struct.pack("<HHHI", 13, 9, 0, 0), "and made")
+        mcp_send(m, 0x04, struct.pack("<H", 14) + cstr("Modded") + cstr(""))
+        check(mcp_recv(m)[1][-4:] == struct.pack("<I", 0x30), "the client without them can't join it: 0x30")
+        m2.close()
+        g2.s.close()
         mcp_send(m, 0x0A, struct.pack("<H", 7) + cstr("Hard-core"))
         check(mcp_recv(m) == (0x0A, struct.pack("<HI", 7, 0)), "MCP_CHARDELETE with its request id")
         m.close()
