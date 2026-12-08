@@ -28,7 +28,7 @@ diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
  #include "IblisPlatform.h"   // Iblis Engine: -sdl
 +
 +extern "C" int IBLIS_ModClassCount(); // Iblis Engine: 7 plus the classes the profile's mods add
- typedef unsigned long (__stdcall* D2ThreadProc)(void*);
+ typedef D2_ULONG (__stdcall* D2ThreadProc)(void*);
  extern "C" __declspec(dllimport) int __stdcall GetVersionExA(D2OsVersionInfoStrc*); // 0x006CC1F8
  
 @@ -3300,6 +3302,10 @@
