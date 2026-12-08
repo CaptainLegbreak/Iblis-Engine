@@ -1,0 +1,36 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillAss.cpp b/Source/D2Game/SKILLS/SkillAss.cpp
+--- a/Source/D2Game/SKILLS/SkillAss.cpp	2026-12-08 14:37:25.800554651 -0800
++++ b/Source/D2Game/SKILLS/SkillAss.cpp	2026-12-08 14:37:25.524534147 -0800
+@@ -2155,6 +2155,11 @@
+         return;
+     if (pUnit)
+         pUnit->dwFlags |= 0x40;
++    // Iblis Engine: D2R's item_charge_noconsume (stat 200, unused in 1.14d; Mosaic's "chance for finishing moves to not
++    // consume charges"): one roll a release, on the unit's seed, as D2R 0x14056C3E0 makes it; a unit without the stat
++    // rolls nothing, so 1.14d's play is unchanged (engine/patches/0132-charge-noconsume.patch)
++    const int nNoConsume = STATLIST_UnitGetStatValue(pUnit, 200, 0);
++    const int bNoConsume = nNoConsume > 0 && (int)(SEED_RollRandomNumber(&pUnit->pSeed) % 100) < nNoConsume;
+     for (int i = 0; i < sgptDataTables->nProgressiveStates; ++i)
+     {
+         if (!STATES_CheckState(pUnit, sgptDataTables->pProgressiveStates[i]))
+@@ -2202,6 +2207,20 @@
+                 SUNITMSG_QueueSkillEvent(pUnit, pTarget, (short)nSkill, (short)nLevel, nSeed, 0, (unsigned char)(nCharges + 1));
+             }
+         }
++        if (bNoConsume)
++        {
++            // Iblis Engine: the charges stay, as many as before the release, and last their skill's length again from
++            // now, as D2R's keeps them (0x14056BFE0: the list's expire frame and the remove-state event)
++            const int nChargeSkill = STATLIST_GetStatValue(pStatList, STAT_MODIFIERLIST_SKILL, 0);
++            D2SkillsTxt* pChargeSkills = SCMD_GetSkillsTxtRecord(nChargeSkill);
++            if (pChargeSkills)
++            {
++                const int nExpireFrame = pGame->dwGameFrame + SKILLS_EvaluateSkillFormula(pUnit, pChargeSkills->dwAuraLenCalc, nChargeSkill, STATLIST_GetStatValue(pStatList, STAT_MODIFIERLIST_LEVEL, 0));
++                STATLIST_SetListExpireFrame(pStatList, nExpireFrame);
++                EVENT_SetEvent(pGame, pUnit, 12, nExpireFrame, 0, 0);
++            }
++            continue;
++        }
+         STATLIST_ExpireUnitStatList(pUnit, pStatList);
+         STATLIST_FreeStatList(pStatList);
+     }

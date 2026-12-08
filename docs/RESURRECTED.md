@@ -85,13 +85,14 @@ are rows without code yet.
   on, so the mod's strings name them (`strings/00-names.json`); D2R's own string files (`--strings`) win where given.
 
 What it adds with D2R 3.4's tables:
-- 10 runewords: Hustle (armour and weapon), Ground, Temper, Hearth, Cure, Bulwark, Coven, Vigilance, Ritual.
+- 11 runewords: Hustle (armour and weapon), Mosaic, Ground, Temper, Hearth, Cure, Bulwark, Coven, Vigilance, Ritual.
 - 3 sets and their 13 items: Warlord's Glory, Bane's Garments, Horazon's Splendor.
 - 16 prefixes, 8 suffixes and 8 automods: the Warlock's skill-tab and class affixes (Chaotic, Sullied, Fiendish,
   Devil's, of Miasma Bolt, of Lethargy, ...) and D2R's magic and fire automods (of Shadows to of Nightmares, of Ember
   to of Inferno).
 - 4 cube recipes: set items upgraded from normal to exceptional and from exceptional to elite.
 
-Left out until their code is ported: Mosaic (`charge-noconsume`), Metamorphosis (Mark of the Bear and of the Wolf),
+Mosaic came in with its code (engine/patches/0132: D2R's item_charge_noconsume, finishing moves that may keep their
+charges). Left out until their code is ported: Metamorphosis (Mark of the Bear and of the Wolf),
 the six crafted Sunder charm recipes (their precrafted charms), and the pierce affixes' groups
 (`virulent-affix1` and the like).
