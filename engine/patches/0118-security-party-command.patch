@@ -1,0 +1,25 @@
+diff -ruN a/Source/D2Game/PLAYER/PartyScreen.cpp b/Source/D2Game/PLAYER/PartyScreen.cpp
+--- a/Source/D2Game/PLAYER/PartyScreen.cpp	2026-12-08 08:27:35.907876187 -0800
++++ b/Source/D2Game/PLAYER/PartyScreen.cpp	2026-12-08 08:27:35.729525960 -0800
+@@ -402,9 +402,21 @@
+ 
+ extern "C" __declspec(dllimport) int __stdcall IsBadCodePtr(FARPROC lpfn); // 0x006CC34C
+ 
++extern "C" int IBLIS_SecurityFixes(int bLocal);   // Iblis Engine: docs/SECURITY.md
++int __fastcall NET_IsLocalConnection();
++
+ // 0x005A6000
+ int __fastcall PARTYSCREEN_CommandHandler(D2GameStrc* pGame, D2UnitStrc* pUnit, int nCallbackId, int nOtherPlayerGUID, int nParam)
+ {
++    // Iblis Engine: S1 (docs/SECURITY.md). The party packets (0x5D, 0x5E) let a command through up to 10, one past the
++    // table's last: 1.14d calls whatever pointer follows the table, with the sender and the other player. A client
++    // could crash the server that way. With the security fixes on, the command is refused (0x5D drops the client, as
++    // it does for a command above 10).
++    if ((nCallbackId < 0 || nCallbackId >= 10) && IBLIS_SecurityFixes(NET_IsLocalConnection()))
++    {
++        return 3;
++    }
++
+     int bFailure = 0;
+     D2UnitStrc* pOtherPlayer = SUNIT_GetServerUnit(pGame, UNIT_PLAYER, nOtherPlayerGUID);
+     if (!pOtherPlayer)

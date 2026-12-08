@@ -1,0 +1,2 @@
+# S2: a save file part saying the file is 8 KB (0x2000)
+client 1 6C 04 00 20 00 00 01 02 03 04 00

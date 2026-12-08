@@ -1,0 +1,63 @@
+diff -ruN a/Source/D2Game/GAME/CCmd.cpp b/Source/D2Game/GAME/CCmd.cpp
+--- a/Source/D2Game/GAME/CCmd.cpp	2026-12-08 08:35:39.941651532 -0800
++++ b/Source/D2Game/GAME/CCmd.cpp	2026-12-08 08:35:38.661317235 -0800
+@@ -97,6 +97,9 @@
+     return nResult;
+ }
+ 
++extern "C" int IBLIS_SecurityFixes(int bLocal);   // Iblis Engine: docs/SECURITY.md
++int __fastcall NET_IsLocalConnection();
++
+ // 0x0053F100
+ void __fastcall CCMD_ProcessClientSystemMessage(void* pData, int nSize)
+ {
+@@ -174,6 +177,12 @@
+     case 0x6C:
+     {
+         D2GSPacketClt6B* p6B = (D2GSPacketClt6B*)pData;
++        // Iblis Engine: S2 (docs/SECURITY.md). A save file's part says how big the whole file is, and 1.14d halts the
++        // server on a size of 8 KB or more. With the security fixes on, the part is ignored.
++        if (p6B->dwTotalSize >= 0x2000 && IBLIS_SecurityFixes(NET_IsLocalConnection()))
++        {
++            break;
++        }
+         D2_ASSERT(p6B->dwTotalSize < 0x2000, 0x1A8);
+         if (GAME_VerifyReceiveSaveFilePart(nClientId))
+         {
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-08 08:35:40.046828077 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-08 08:35:38.666285411 -0800
+@@ -1653,6 +1653,9 @@
+ 
+ #define CLIENTFLAGEX_HAS_SAVE_CHECKSUM 0x08
+ 
++extern "C" int IBLIS_SecurityFixes(int bLocal);   // Iblis Engine: docs/SECURITY.md
++int __fastcall NET_IsLocalConnection();
++
+ // 0x00538CE0
+ int __fastcall CLIENTS_AttachSaveFile(int nClientId, const void* pSaveData, int nSize, int nTotalSize, int bUnlockCharacter, int nUnused1, int nUnused2)
+ {
+@@ -1676,12 +1679,22 @@
+         ptClient = ptClient->pServerNext;
+     }
+ 
++    // Iblis Engine: S2 (docs/SECURITY.md). Each part of a save file says the whole file's size, but the buffer is the
++    // first part's: a later part saying a bigger size wrote past it, and one past its own size halted the server.
++    // With the security fixes on, the buffer holds the largest file a part may announce (8 KB) and a part that goes
++    // past its file's size is refused.
++    const int bFixes = IBLIS_SecurityFixes(NET_IsLocalConnection());
++    if (ptClient && bFixes && (nSize < 0 || nTotalSize > 0x2000 || ptClient->nSaveHeaderSize + nSize > nTotalSize))
++    {
++        ptClient = 0;
++    }
++
+     if (ptClient)
+     {
+         void* pDestination = 0;
+         if (!ptClient->nSaveHeaderSize)
+         {
+-            ptClient->pSaveHeader = (D2SaveHeaderStrc*)FOG_AllocPool(ptClient->pGame->pMemoryPool, nTotalSize, ".\\GAME\\Clients.cpp", 2858, 0);
++            ptClient->pSaveHeader = (D2SaveHeaderStrc*)FOG_AllocPool(ptClient->pGame->pMemoryPool, bFixes ? 0x2000 : nTotalSize, ".\\GAME\\Clients.cpp", 2858, 0);
+             pDestination = ptClient->pSaveHeader;
+         }
+         else
