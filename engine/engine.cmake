@@ -5,7 +5,7 @@
 target_sources(IblisPlatform PRIVATE ${CMAKE_SOURCE_DIR}/engine/platform/Mods.cpp)
 # Crossroads in the game (docs/CROSSROADS.md, C5): the server list, the status queries, the rename.
 target_sources(IblisPlatform PRIVATE ${CMAKE_SOURCE_DIR}/engine/platform/CrossroadsClient.cpp)
-# Crossroads' game server (C8): the game's -server module (engine/patches/0101-game-server.patch).
+# Crossroads' game server (C8): the game's -server module (engine/patches/0104-game-server.patch).
 target_sources(IblisPlatform PRIVATE ${CMAKE_SOURCE_DIR}/engine/platform/GameServer.cpp)
 target_link_libraries(IblisPlatform PRIVATE ws2_32)
 # The engine's own crash log (docs/ENGINE_CRASHLOG.md): a static object that installs itself, so it goes into the exe

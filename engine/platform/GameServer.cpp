@@ -1,5 +1,5 @@
 // Crossroads' game server (docs/CROSSROADS.md, C8): the game's own -server mode, which 1.14d left empty (its
-// gaModeTable[2], filled by Blizzard's D2Server.dll on their realms). engine/patches/0101-game-server.patch puts this
+// gaModeTable[2], filled by Blizzard's D2Server.dll on their realms). engine/patches/0104-game-server.patch puts this
 // file's module in that slot.
 //
 // Run as "Game64.exe -server -crossroads-realm ADDRESS[:PORT]" beside the game's archives: it loads the archives and
@@ -602,7 +602,7 @@ int __fastcall Run(D2ConfigStrc* pCfg)
 IblisModeIface gtMode = {Run};
 } // namespace
 
-// The module slot's two functions (gaModeTable[2], engine/patches/0101-game-server.patch).
+// The module slot's two functions (gaModeTable[2], engine/patches/0104-game-server.patch).
 extern "C" IblisModeIface* __fastcall IBLIS_ServerModeCreate(void*)
 {
     return &gtMode;

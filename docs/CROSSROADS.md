@@ -68,8 +68,8 @@ released before it.
 | C5 | The client: Crossroads (in review, #251) | The server list in place of Battle.net's gateways, the rename, no version check or CD key sent | `tests/crossroads/client_test.sh`; in the game, the server's logon, terms and account screens (done) |
 | C6 | The realm list | `SID_QUERYREALMS2` names the realm, `SID_LOGONREALMEX` gives its address and the logon's cookie | In the game: past the logon to an empty character list |
 | C7 | The realm: characters (built) | MCP startup, the character list, create, delete, expansion upgrade, logon; the realm keeps each character's select record | In the game: make a character on the server, see it listed again after a restart (done) |
-| C8 | The game server | A headless engine program running the realm's games with the server callbacks: characters loaded from and saved to the realm's store, join tokens from the realm | Under Wine, a game created and a character saved |
-| C9 | Games through the realm | Create, list and join games; the realm sends the joiner to the game server with a token | Two clients under Wine in one game on a server, each party screen listing the other; both characters saved on the server |
+| C8 | The game server (built) | A headless engine program running the realm's games with the server callbacks: characters loaded from and saved to the realm's store, join tokens from the realm | Under Wine, a game created and a character saved (done) |
+| C9 | Games through the realm (built) | Create, list and join games; the realm sends the joiner to the game server with a token | Two clients under Wine in one game on a server, each party screen listing the other; both characters saved on the server (done) |
 | C10 | Mods on a realm | The server's profile runs the games; a client whose gameplay mods differ is told which, before joining | Two clients, one with other mods: refused, the mods named |
 | C11 | Local characters on a realm | A server setting: the realm also (or only) takes characters kept on the player's machine, under his profile; the client sends the `.d2s` when it joins a game and gets it back on save and on leaving; the realm list says which kinds a realm takes | Under Wine: a local character plays on a realm and its save comes back to the player's folder |
 | C12 | Across systems | The server on Linux, players on Windows and Linux | Waits on M7's Linux build |
@@ -92,10 +92,11 @@ from what Iblis Codex shows D2Game asks of it:
   the game server tells the realm when a game closes, when a player leaves, and each character's new select
   record.
 - **The callbacks** (`D2ServerCallbackFunctions`): `pfFindPlayerToken` checks a joining client's token against
-  what the realm sent; `pfGetDatabaseCharacter` reads the character's `.d2s` from the server's data folder and
-  hands it to `SrvRecvDatabaseCharacter` (or says it's new, for a first game); `pfSaveDatabaseCharacter` writes the
-  `.d2s` (to a new file, then renamed); `pfUnlockDatabaseCharacter`, `pfEnterGame`, `pfLeaveGame` and `pfCloseGame`
-  keep the realm's list right; `pfUpdate` carries the select record (`CLIENTS_FillCharacterPreviewInfo`).
+  what the realm sent; `pfGetDatabaseCharacter` asks the realm for the character's `.d2s` and hands it to
+  `SrvRecvDatabaseCharacter`; `pfSaveDatabaseCharacter` sends the realm the new `.d2s`, which the realm writes (to
+  a new file, then renamed); `pfEnterGame`, `pfLeaveGame` (with the select record,
+  `CLIENTS_FillCharacterPreviewInfo`) and `pfCloseGame` keep the realm's list right. As built, the game server
+  keeps nothing: the realm holds every save.
 - **The client** joins as 1.14d's does on Battle.net: the realm's `MCP_JOINGAME` reply names the game server and
   the token, and the client logs on to the game port with them (the join packet, 0x68, with its game id and
   token).
@@ -187,6 +188,57 @@ from what Iblis Codex shows D2Game asks of it:
     written back, ports, the rename (16 checks). In the game: waits on the build (C6 runs it).
   - Not yet: Add, Edit and Delete in the game (until then the list is edited in `Crossroads.txt` or given with
     `-crossroads`).
+
+- **C8 and C9, the game server and the realm's games** (engine/platform/GameServer.cpp,
+  engine/patches/0104-game-server.patch; the realm's side in engine/crossroads/Server.cpp):
+
+      crossroads ... [--link-port PORT] [--link-key KEY]
+      Game64.exe -server -crossroads-realm ADDRESS[:PORT] [-crossroads-key KEY] [-crossroads-address ADDRESS]
+
+  - **The game server** is the game's own `-server` module: the patch puts it in `gaModeTable[2]`. It loads the
+    archives, strings and tables as the client does, starts the TCP/IP host's server on port 4000 with the
+    realm's callbacks, and runs the host's loop (`GAME_RunQServerThread`) with the link between passes. Every game
+    it makes gets the "update clients" arena flag (0x04), which the client's own create packet always sets
+    (`GAME_UpdateAllClients` asserts it).
+  - **The link:** the game server connects to the realm's link port (the realm's port + 1, 6114 by default), from
+    this computer only unless the realm has a `--link-key`. The protocol is text: one message a line, fields split
+    by tabs, bytes in hex (`HELLO`, `CREATE`/`CREATED`, `EXPECT`, `LOAD`/`DATA`, `SAVE`, `ENTER`, `LEAVE`,
+    `CLOSE`). A game server on the realm's computer is given to players at the address they reached the realm
+    at; `-crossroads-address` names another.
+  - **Saves:** the realm keeps `characters/NAME.d2s` in its data folder. A character never played gets a save
+    that is only the header, version 96, with the save flag 0x01 (its class, hardcore, expansion and ladder
+    flags). D2Game then makes a new player with the class's starting items, as 1.14d's realms did
+    (`PLRSAVE2_CreateNewbiePlayer`). The game's save comes with its size in front (`D2GAME_SAVE_WriteFileOnRealm`);
+    the realm keeps the `.d2s` itself and checks its header, name and account. An unchanged save isn't sent
+    (`pfUpdate`), as on 1.14d's realms. A ladder character's creation time is given as still ahead, so ladder
+    games take it.
+  - **MCP:**
+    - `MCP_CREATEGAME`: the difficulty from the request; hardcore, expansion and ladder from the character. It is
+      answered once the game server has made the game, with the game server's id as the game's token. 0x1E for a
+      bad name, 0x1F if the name is taken, 0x20 with no game server, 0x6E for a dead hardcore character.
+    - `MCP_JOINGAME`: the token, the game server's address and a hash for the join. The realm sends the game
+      server the hash and the character's save token (`EXPECT`); the client sends the hash back in its join
+      packet (0x68) and `pfFindPlayerToken` checks it. Refused: 0x29 wrong password, 0x2A no such game, 0x2B
+      full, 0x6E dead hardcore, 0x71 hardcore mismatch, 0x78/0x79 expansion or classic, 0x7D ladder.
+    - `MCP_GAMELIST`: one answer a game the character may join, ended by status -2 (the client then shows the
+      list).
+    - `MCP_GAMEINFO`: uptime, most players, each player's name, class and level.
+    - A character just made is the one played; the client sends no `MCP_CHARLOGON` after `MCP_CHARCREATE`.
+  - **Checked in the game under Wine:**
+    - A realm character creates a game on the realm. The game server makes it and loads his new save, and he
+      starts in the Rogue Encampment with his class's kit.
+    - Save & Exit stores his save on the realm (980 bytes) with his select record, and his next game loads it.
+    - A second client lists the game with its player count and opens its game info (the player in it, his level
+      and class). It joins, and each party screen lists the other. On leaving, both characters' saves are on the
+      realm.
+    - This needed four x64 fixes in the port (Iblis-64 #65, merged here in #286), all in code only Battle.net's
+      screens and joins reach: the chat screens' button callbacks, their control index, the MCP reply record,
+      the message queue's header size and the ignore list's link offsets.
+  - **Check:** `tests/crossroads/lobby_test.py` also runs a scripted game server on the link (85 checks in all):
+    create with and without a game server, names taken, the list, joins refused and given, the `EXPECT` sent,
+    a new character's save and its checksum, another account's character refused, a save stored and loaded back,
+    the select record from `LEAVE`, a closed game off the list, the new character played without a logon, and the
+    save kept across a restart.
 
 ## What the server is not
 
