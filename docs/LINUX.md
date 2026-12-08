@@ -26,7 +26,7 @@ replay cases against stock 1.14d stay the judge, and saves and packets keep thei
 | L3 | The Win32 library for Linux; the program links (`tools/linux_build.sh`) | A Linux `Game` links with no unresolved symbol |
 | L4 | The replay cases run natively on Linux (`tools/linux_replay.sh`) | All replay cases identical against stock 1.14d's outputs |
 | L5 | The game server headless on Linux (`-server`, no video or sound) | Iblis Engine's realm games hosted on Linux, Windows clients playing |
-| L6 | The client on Linux (SDL video, audio, input) | A Linux client plays with Windows clients, TCP/IP and on a realm; saves identical across platforms |
+| L6 | The client on Linux (SDL video, audio, input) | A Linux client plays with Windows clients, TCP/IP and on a realm; saves identical across platforms (done: see L6 below) |
 
 ## State
 
@@ -213,3 +213,42 @@ Rogue Encampment, the inventory, the Escape menu, and Save and Exit, which write
   there.
 - `tools/linux_build.sh` keeps the game's objects in `OUT/game`; `REUSE=1` takes them from there, for work on the
   Linux build's own files.
+
+L6, second step (sound): **the game plays its sound on Linux**: DirectSound over SDL 3's audio (`win32/dsound.cpp`),
+for D2Sound's samples and streams and Storm's stream player.
+
+- `DirectSoundCreate` opens SDL's default output (stereo floats at 44.1 kHz). Each secondary buffer holds the game's
+  PCM (8 or 16 bits, mono or stereo, at its own rate). It is written through `Lock`/`Unlock` and played from its
+  play cursor, once or looping. The write cursor runs 15 ms ahead, as a sound card's does.
+- SDL's audio thread mixes the playing buffers, each at its frequency, with its volume and pan (DirectSound's
+  hundredths of a decibel). `DuplicateSoundBuffer` shares the sound's data.
+- The interfaces are the game's own (D2DirectSound.h): COM's virtual function tables, in their order, which a
+  class with only virtual functions has on Linux as on Windows.
+- No 3D buffers or EAX: `QueryInterface` refuses them, as on a card without them.
+- Without an audio device, `DirectSoundCreate` fails and the game runs silent, as 1.14d does then.
+- Checked with SDL's disk output (`SDL_AUDIO_DRIVER=disk`): the main menu's music is written out at the levels
+  a mix of the game's 22 kHz stereo music gives (tonal: zero crossings 3% of samples, neighbour correlation 0.99),
+  and in a game the town's sounds follow. Cinematics are still skipped (the Bink library is Windows'), as 1.14d
+  does with `-w`.
+
+L6, last step (playing with Windows): **a Linux client plays with Windows clients, over TCP/IP and on a realm,
+and their saves go both ways.**
+
+- **This computer's address.** `gethostbyname` of the computer's own name answers its network addresses
+  (`getifaddrs`, loopback left out), as Windows does. Linux resolves the name to a loopback address, which 1.14d's
+  TCP/IP screen takes for none ("Cannot detect a valid TCP/IP address").
+- **TCP/IP, checked:**
+  - a native Linux client (Xvfb) hosted a game;
+  - a Windows client (the x64 build under Wine) joined it at the address the Linux screen showed;
+  - each saw the other's character in the Rogue Encampment, and both saved and left.
+- **A realm** (Iblis Engine's Crossroads): a Linux client and a Windows client in one game on a Linux game server
+  (Iblis Engine's docs/CROSSROADS.md).
+- **Saves both ways.** The Windows client's character loaded and played on Linux, and the Linux client's on
+  Windows, each straight after the other saved it. Saved again unchanged, each file matched the other platform's
+  copy except for:
+  - the checksum and the last-played time (bytes 12–15 and 48);
+  - for a character with a corpse, the corpse record's first four bytes. 1.14d never sets them
+    (`PLRSAVE2_WriteCorpsesSection` copies an uninitialised stack field), so they differ between any two saves.
+
+Not on Linux yet: cinematics (1.14d's Bink library is Windows'; they are skipped, as 1.14d does with `-w`), 3D
+sound and EAX, and the clipboard and IME.
