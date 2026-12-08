@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
---- a/Source/D2Client/GAME/Game.cpp	2026-12-08 11:14:34.076703415 -0800
-+++ b/Source/D2Client/GAME/Game.cpp	2026-12-08 10:34:04.833156893 -0800
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-08 12:10:13.393925186 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-08 12:10:12.413569378 -0800
 @@ -1567,6 +1567,7 @@
  void __cdecl PLAYER_ClearCommandPending(); // 0x00462920
  void __cdecl SELECT_UpdateHoverUnit(); // 0x00467AC0
@@ -18,9 +18,9 @@ diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
          {
              D2SOUNDSMP_FadeOutMasterVolume(0xB4);
 diff -ruN a/Source/D2Client/UNIT/Player.cpp b/Source/D2Client/UNIT/Player.cpp
---- a/Source/D2Client/UNIT/Player.cpp	2026-12-08 11:14:33.248715131 -0800
-+++ b/Source/D2Client/UNIT/Player.cpp	2026-12-08 11:12:22.239893760 -0800
-@@ -2609,3 +2609,445 @@
+--- a/Source/D2Client/UNIT/Player.cpp	2026-12-08 12:10:12.862762593 -0800
++++ b/Source/D2Client/UNIT/Player.cpp	2026-12-08 12:10:12.424740594 -0800
+@@ -2609,3 +2609,513 @@
      { 2, 1, 3 },
      { 1, 3, 1 }
  }; // 0x00711E00
@@ -143,10 +143,52 @@ diff -ruN a/Source/D2Client/UNIT/Player.cpp b/Source/D2Client/UNIT/Player.cpp
 +    }
 +}
 +
-+// The best target around the player toward the screen direction (fDirX, fDirY): bInteract takes items, objects and
-+// townsfolk as well as enemies (the left skill's button), otherwise only enemies.
-+static D2UnitStrc* PLAYER_IblisPadFindTarget(D2UnitStrc* pPlayer, float fDirX, float fDirY, int bInteract)
++// What a skill aims at, as D2R's controllerskillsettings.json targetGroup does per skill, read here from the skill's
++// own skills.txt columns: TargetCorpse (corpses), TargetItem (items on the ground), TargetPet (the player's own
++// summons), TargetAlly (allies, and enemies too: Holy Bolt); a skill of range "none" aims at nothing (it is cast where
++// the player stands: D2R's self-cast usage); any other skill at enemies.
++enum
 +{
++    IBLIS_PAD_AIM_ENEMY = 1,       // hostile monsters and players
++    IBLIS_PAD_AIM_INTERACT = 2,    // townsfolk, objects and items on the ground (the left button's interaction)
++    IBLIS_PAD_AIM_CORPSE = 4,
++    IBLIS_PAD_AIM_PET = 8,
++    IBLIS_PAD_AIM_ALLY = 16,
++    IBLIS_PAD_AIM_ITEM = 32,
++};
++
++static int PLAYER_IblisPadSkillFlag(const D2SkillsTxt* pSkillsTxt, int nFlag)
++{
++    return (pSkillsTxt->nFlags[nFlag >> 3] & gdwBitMasks[nFlag & 7]) != 0;
++}
++
++static unsigned int PLAYER_IblisPadSkillAim(D2SkillStrc* pSkill)
++{
++    const D2SkillsTxt* pSkillsTxt = pSkill ? SKILLS_GetSkillsTxtRecordFromSkill(pSkill) : 0;
++    if (!pSkillsTxt)
++        return IBLIS_PAD_AIM_ENEMY;
++    if (PLAYER_IblisPadSkillFlag(pSkillsTxt, 24))   // TargetCorpse
++        return IBLIS_PAD_AIM_CORPSE;
++    if (PLAYER_IblisPadSkillFlag(pSkillsTxt, 27))   // TargetItem
++        return IBLIS_PAD_AIM_ITEM;
++    unsigned int nAim = 0;
++    if (PLAYER_IblisPadSkillFlag(pSkillsTxt, 25))   // TargetPet
++        nAim |= IBLIS_PAD_AIM_PET;
++    if (PLAYER_IblisPadSkillFlag(pSkillsTxt, 26))   // TargetAlly
++        nAim |= IBLIS_PAD_AIM_ALLY | IBLIS_PAD_AIM_ENEMY;
++    // the range column (0x14, named nAuraTargetState in D2Txt.h): 0 is "none"
++    if (!nAim && pSkillsTxt->nAuraTargetState != 0)
++        nAim = IBLIS_PAD_AIM_ENEMY;
++    return nAim;
++}
++
++// The best target around the player toward the screen direction (fDirX, fDirY), of the kinds nAim names. Whether a
++// unit can be a target at all is the game's own test (CUNIT_IsUnitSelectable), which follows the selected skills: a
++// corpse or an ally is selectable only while a skill that takes one is selected, as with the mouse.
++static D2UnitStrc* PLAYER_IblisPadFindTarget(D2UnitStrc* pPlayer, float fDirX, float fDirY, unsigned int nAim)
++{
++    if (!nAim)
++        return 0;
 +    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pPlayer);
 +    if (!pRoom)
 +        return 0;
@@ -181,28 +223,43 @@ diff -ruN a/Source/D2Client/UNIT/Player.cpp b/Source/D2Client/UNIT/Player.cpp
 +            case UNIT_MONSTER:
 +            {
 +                if (CUNIT_IsDeadOrDying(pUnit))
++                {
++                    // a corpse, with the monsters' numbers
++                    if (nAim & IBLIS_PAD_AIM_CORPSE)
++                        PLAYER_IblisPadConsider(&tBest, pUnit, fDistance, fWorldX, fWorldY, fDX, fDY, 22.0f, 180.0f, 0.35f);
 +                    break;
++                }
 +                if (CUNIT_IsHostileTo(pPlayer, pUnit))
 +                {
 +                    // Primary_TargetingData_MonsterMiddleGround_BaseSettings: 180°, 22, weight 0.35
-+                    PLAYER_IblisPadConsider(&tBest, pUnit, fDistance, fWorldX, fWorldY, fDX, fDY, 22.0f, 180.0f, 0.35f);
++                    if (nAim & IBLIS_PAD_AIM_ENEMY)
++                        PLAYER_IblisPadConsider(&tBest, pUnit, fDistance, fWorldX, fWorldY, fDX, fDY, 22.0f, 180.0f, 0.35f);
 +                    break;
 +                }
 +                D2MonStatsTxt* pMonStatsTxt = DATATBLS_GetMonStatsTxtRecord(pUnit->dwClassId);
-+                if (bInteract && pMonStatsTxt && (pMonStatsTxt->nMonStatsFlags[1] & gdwBitMasks[1]))
-+                    PLAYER_IblisPadConsider(&tBest, pUnit, fDistance, fWorldX, fWorldY, fDX, fDY, 4.0f, 180.0f, 1.0f);   // NPC
++                if (pMonStatsTxt && (pMonStatsTxt->nMonStatsFlags[1] & gdwBitMasks[1]))
++                {
++                    if (nAim & IBLIS_PAD_AIM_INTERACT)
++                        PLAYER_IblisPadConsider(&tBest, pUnit, fDistance, fWorldX, fWorldY, fDX, fDY, 4.0f, 180.0f, 1.0f);   // NPC
++                    break;
++                }
++                // a summon, the player's own or an ally's: Pet_TargetingData / Ally_TargetingData, 180°, 35, weight 0.5
++                if (nAim & (IBLIS_PAD_AIM_PET | IBLIS_PAD_AIM_ALLY))
++                    PLAYER_IblisPadConsider(&tBest, pUnit, fDistance, fWorldX, fWorldY, fDX, fDY, 35.0f, 180.0f, 0.5f);
 +                break;
 +            }
 +            case UNIT_PLAYER:
-+                if (!bTown && !CUNIT_IsDeadOrDying(pUnit) && CUNIT_IsHostileTo(pPlayer, pUnit))
++                if (CUNIT_IsDeadOrDying(pUnit))
++                    break;
++                if (CUNIT_IsHostileTo(pPlayer, pUnit) ? (!bTown && (nAim & IBLIS_PAD_AIM_ENEMY)) : (nAim & IBLIS_PAD_AIM_ALLY) != 0)
 +                    PLAYER_IblisPadConsider(&tBest, pUnit, fDistance, fWorldX, fWorldY, fDX, fDY, 35.0f, 180.0f, 0.5f);   // Player
 +                break;
 +            case UNIT_OBJECT:
-+                if (bInteract)
++                if (nAim & IBLIS_PAD_AIM_INTERACT)
 +                    PLAYER_IblisPadConsider(&tBest, pUnit, fDistance, fWorldX, fWorldY, fDX, fDY, 5.2f, 360.0f, 0.949f);   // Object
 +                break;
 +            case UNIT_ITEM:
-+                if (bInteract && pUnit->dwAnimMode == IBLIS_PAD_ITEM_ONGROUND)
++                if ((nAim & (IBLIS_PAD_AIM_INTERACT | IBLIS_PAD_AIM_ITEM)) && pUnit->dwAnimMode == IBLIS_PAD_ITEM_ONGROUND)
 +                    PLAYER_IblisPadConsider(&tBest, pUnit, fDistance, fWorldX, fWorldY, fDX, fDY, 4.0f, 360.0f, 1.0f);   // Item
 +                break;
 +            }
@@ -231,9 +288,11 @@ diff -ruN a/Source/D2Client/UNIT/Player.cpp b/Source/D2Client/UNIT/Player.cpp
 +    PLAYER_PlayerCommand(nButton ? 3 + nCommand : nCommand, nX, nY, GAME_GetClickFlags());
 +}
 +
-+// A hotkey's skill cast at once at the target, then the skill its mouse button had is selected again (the skill
-+// slots of D2R's controller). A passive skill or an aura is only selected, as the hotkey does.
-+static void PLAYER_IblisPadHotkey(D2UnitStrc* pPlayer, D2UnitStrc* pTarget, int nSlot)
++// A hotkey's skill cast at once at what it aims at (PLAYER_IblisPadSkillAim) toward the stick, then the skill its mouse
++// button had is selected again (the skill slots of D2R's controller). A passive skill or an aura is only selected, as
++// the hotkey does. The skill is selected before the target is looked for, so the game's test of what can be selected
++// follows it (a corpse for Raise Skeleton).
++static void PLAYER_IblisPadHotkey(D2UnitStrc* pPlayer, int nSlot)
 +{
 +    if (nSlot < 0 || nSlot >= 16 || gaHotkeySkills[nSlot] < 0)
 +        return;
@@ -245,13 +304,16 @@ diff -ruN a/Source/D2Client/UNIT/Player.cpp b/Source/D2Client/UNIT/Player.cpp
 +    D2SkillStrc* pNew = bLeft ? UNITS_GetLeftSkill(pPlayer) : UNITS_GetRightSkill(pPlayer);
 +    const D2SkillsTxt* pSkillsTxt = pNew ? SKILLS_GetSkillsTxtRecordFromSkill(pNew) : 0;
 +    // a passive skill (flag 4) or an aura (flag 5) is only selected
-+    if (!pSkillsTxt || (pSkillsTxt->nFlags[0] & gdwBitMasks[4]) || (pSkillsTxt->nFlags[0] & gdwBitMasks[5]) || nOldSkill < 0
-+        || (nOldSkill == gaHotkeySkills[nSlot] && nOldOwner == gaHotkeyOwners[nSlot]))
++    if (!pSkillsTxt || (pSkillsTxt->nFlags[0] & gdwBitMasks[4]) || (pSkillsTxt->nFlags[0] & gdwBitMasks[5]) || nOldSkill < 0)
 +        return;
++    D2UnitStrc* pTarget = PLAYER_IblisPadFindTarget(pPlayer, gfIblisPadFaceX, gfIblisPadFaceY, PLAYER_IblisPadSkillAim(pNew));
 +    PLAYER_ClearCommandPending();
 +    PLAYER_IblisPadPress(pPlayer, pTarget, bLeft ? 0 : 1, 0);
 +    PLAYER_ClearCommandPending();
 +    PLAYER_IblisPadPress(pPlayer, pTarget, bLeft ? 0 : 1, 2);
++    // the button had this skill already: it keeps it
++    if (nOldSkill == gaHotkeySkills[nSlot] && nOldOwner == gaHotkeyOwners[nSlot])
++        return;
 +    MSG_SendTwoDwords(0x3C, (bLeft ? 0x80000000 : 0) + nOldSkill, nOldOwner);
 +    if (bLeft)
 +        SKILLS_SetLeftActiveSkill(pPlayer, nOldSkill, nOldOwner);
@@ -382,8 +444,14 @@ diff -ruN a/Source/D2Client/UNIT/Player.cpp b/Source/D2Client/UNIT/Player.cpp
 +    }
 +
 +    // the target, highlighted as the hover unit is
-+    const int bInteract = !(tPad.nButtons & (IBLIS_PAD_B | IBLIS_PAD_X | IBLIS_PAD_Y | IBLIS_PAD_LB | IBLIS_PAD_RB));
-+    D2UnitStrc* pTarget = PLAYER_IblisPadFindTarget(pPlayer, gfIblisPadFaceX, gfIblisPadFaceY, bInteract);
++    // A's: what the left skill aims at, and townsfolk, objects and items when that is enemies (D2R's
++    // allowInteractOnDefaultAttack); B's: what the right skill aims at
++    unsigned int nLeftAim = PLAYER_IblisPadSkillAim(UNITS_GetLeftSkill(pPlayer));
++    if (nLeftAim == IBLIS_PAD_AIM_ENEMY)
++        nLeftAim |= IBLIS_PAD_AIM_INTERACT;
++    const unsigned int nRightAim = PLAYER_IblisPadSkillAim(UNITS_GetRightSkill(pPlayer));
++    const int bRightShown = (tPad.nButtons & IBLIS_PAD_B) != 0;
++    D2UnitStrc* pTarget = PLAYER_IblisPadFindTarget(pPlayer, gfIblisPadFaceX, gfIblisPadFaceY, bRightShown ? nRightAim : nLeftAim);
 +    // only while the pad is in use (input in the last 3 seconds), so the mouse keeps its own hover otherwise
 +    static unsigned int s_nIblisPadUsed;
 +    static int s_bIblisPadHover;
@@ -416,7 +484,7 @@ diff -ruN a/Source/D2Client/UNIT/Player.cpp b/Source/D2Client/UNIT/Player.cpp
 +        {
 +            PLAYER_IblisPadStopWalking();
 +            PLAYER_IblisPadReleaseHeld(pPlayer);
-+            PLAYER_IblisPadHotkey(pPlayer, PLAYER_IblisPadFindTarget(pPlayer, gfIblisPadFaceX, gfIblisPadFaceY, 0), i + ((tPad.nButtons & IBLIS_PAD_RT) ? 4 : 0));
++            PLAYER_IblisPadHotkey(pPlayer, i + ((tPad.nButtons & IBLIS_PAD_RT) ? 4 : 0));
 +            IBLIS_PadRumble(0.25f, 0.2f, 100);   // D2R's DefaultSkillUseRumble
 +            return;
 +        }
@@ -432,7 +500,7 @@ diff -ruN a/Source/D2Client/UNIT/Player.cpp b/Source/D2Client/UNIT/Player.cpp
 +        {
 +            PLAYER_IblisPadStopWalking();
 +            PLAYER_IblisPadReleaseHeld(pPlayer);
-+            PLAYER_IblisPadPress(pPlayer, i ? PLAYER_IblisPadFindTarget(pPlayer, gfIblisPadFaceX, gfIblisPadFaceY, 0) : pTarget, i, 0);
++            PLAYER_IblisPadPress(pPlayer, PLAYER_IblisPadFindTarget(pPlayer, gfIblisPadFaceX, gfIblisPadFaceY, i ? nRightAim : nLeftAim), i, 0);
 +            gnIblisPadHeld = i;
 +            gnIblisPadHeldBit = kButtons[i];
 +            return;
@@ -441,7 +509,7 @@ diff -ruN a/Source/D2Client/UNIT/Player.cpp b/Source/D2Client/UNIT/Player.cpp
 +    if (gnIblisPadHeld >= 0)
 +    {
 +        // held: the button's move command, at the target or ahead, as the mouse sends while its button is down
-+        PLAYER_IblisPadPress(pPlayer, gnIblisPadHeld ? PLAYER_IblisPadFindTarget(pPlayer, gfIblisPadFaceX, gfIblisPadFaceY, 0) : pTarget, gnIblisPadHeld, 1);
++        PLAYER_IblisPadPress(pPlayer, PLAYER_IblisPadFindTarget(pPlayer, gfIblisPadFaceX, gfIblisPadFaceY, gnIblisPadHeld ? nRightAim : nLeftAim), gnIblisPadHeld, 1);
 +        return;
 +    }
 +

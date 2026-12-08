@@ -28,9 +28,28 @@ player sees what A will hit before pressing it. With the stick at rest it keeps 
 only the pad's while the pad is in use: three seconds after the last input the mouse gets its hover back, so the
 mouse and keyboard still work beside the pad.
 
-A hotkey cast works as Quick Cast does (engine/patches/0103): the hotkey's skill is selected, cast at the target, and
-the button's old skill selected again, except for a passive skill or an aura, which is only selected. Each cast
-rumbles the pad lightly (D2R's DefaultSkillUseRumble: 0.25 low, 0.2 high, 100 ms).
+What a button aims at depends on its skill, as D2R's per-skill target groups do, read here from the skill's own
+skills.txt columns (so a mod's skills get it too):
+
+| Skill | Aims at |
+| --- | --- |
+| `TargetCorpse` (Raise Skeleton, Corpse Explosion, Find Item, ...) | Corpses |
+| `TargetItem` (Telekinesis, Iron Golem) | Items on the ground |
+| `TargetPet` | The player's own summons |
+| `TargetAlly` (Holy Bolt, ...) | Allies (players and their summons) and enemies |
+| range `none` (Battle Orders, Frozen Armor, ...) | Nothing: cast where the player stands |
+| Any other | Enemies |
+
+A's left skill, when it aims at enemies, also takes townsfolk, objects and items on the ground (D2R's
+`allowInteractOnDefaultAttack`), so A attacks, talks, opens and picks up. While B is held the highlight shows B's
+target. Whether a corpse or an ally can be a target at all is the game's own test (`CUNIT_IsUnitSelectable`), which
+follows the selected skills as it does for the mouse; for that a hotkey's skill is selected before its target is
+looked for.
+
+A hotkey cast works as Quick Cast does (engine/patches/0103): the hotkey's skill is selected, cast at its target, and
+the button's old skill selected again, except for a passive skill or an aura, which is only selected. A hotkey whose
+skill the button already has casts it too. Each cast rumbles the pad lightly (D2R's DefaultSkillUseRumble: 0.25 low,
+0.2 high, 100 ms).
 
 Inventory, stash, shops and the other panels are worked with the cursor: the stick moves it and A and X are the left and right
 mouse buttons (D2R snaps a cursor to the grid cells; that is a later step). Cursor mode (right stick click) does the same
@@ -64,8 +83,8 @@ Read from D2R's own data (`data/global/excel/controllersettings.json`, `controll
 - Six buttons hold six skill slots, twelve with the right trigger held; Attack is on A by default and the class's
   first skill on B. D2R also has pseudo-skills (Interaction 357, Loot 358, Cube Loot 370) and, per skill, a usage type
   (attack, self-cast, interact, consume) and a target group (enemies, corpses, allies, own summons, loot, ...), so a
-  corpse skill aims at corpses. Here the slots are the eight skill hotkeys the game already has, and every skill
-  aims at the monster target; the per-skill groups are a later step.
+  corpse skill aims at corpses. Here the slots are the eight skill hotkeys the game already has, and the groups come
+  from skills.txt's target columns (above) rather than a table of D2R's skills.
 - Rumble on being hit, docking the target, predictive targeting, a free-target reticle, focus-based menu navigation
   and the on-screen keyboard are D2R features left for later steps.
 
