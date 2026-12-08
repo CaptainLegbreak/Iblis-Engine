@@ -1,0 +1,2 @@
+# S1: a party command one past the table (0x5E, invite), aimed at the player (GUID 1)
+client 1 5E 0A 01 00 00 00

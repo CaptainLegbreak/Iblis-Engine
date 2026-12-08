@@ -1,0 +1,2 @@
+# S1: the same through 0x5D (squelch, hostile)
+client 1 5D 0A 00 01 00 00 00
