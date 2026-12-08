@@ -60,6 +60,9 @@ TABLES = {
     'missiles': 'Missile', 'monstats2': 'Id', 'monstats': 'Id', 'pettype': 'pet type', 'skilldesc': 'skilldesc',
     'skills': 'skill', 'itemtypes': 'Code', 'armor': 'code', 'properties': 'code', 'uniqueitems': 'index',
     'monai': 'AI', 'levels': 'Name', 'lvlprest': 'Name', 'misc': 'code', 'cubemain': 'description',
+    # D2R's new item content (docs/RESURRECTED.md, R2): its rows checked by NEW_ITEM_ROWS
+    'runes': 'Name', 'sets': 'index', 'setitems': 'index', 'magicprefix': 'Name', 'magicsuffix': 'Name',
+    'automagic': 'Name',
 }
 
 # D2R's Colossal Summit (levels.txt 137): the Arreat Summit's map (D2R's own copy, Garden/ColossalSummit, is not a
@@ -94,11 +97,96 @@ NEW_ROWS = {
     'levels': lambda name, row: name == COLOSSAL_LEVEL,
     'lvlprest': lambda name, row: name == COLOSSAL_LEVEL,
     'misc': lambda name, row: name.lower() in COLOSSAL_STATUES + ('cjw',) + WORLDSTONE_SHARDS,
-    'cubemain': lambda name, row: 'Colossal Summit' in name,
+    'cubemain': lambda name, row: True,   # the Colossal Summit's portal, and the recipes NEW_ITEM_ROWS lets in
     'properties': lambda name, row: name.lower() in NEW_PROPERTIES,
     'uniqueitems': lambda name, row: name.lower() in WARLOCK_UNIQUES or name.lower() in COLOSSAL_JEWELS or (any(c.lower().startswith('pierce-immunity-') for c in row) and not name.lower().startswith(('precrafted', 'crafted'))),
 }
 RENAME_IN_PLACE = {'itemstatcost'}
+
+# R2: D2R's new item rows, each checked against what the game will have: a row naming a property, a skill, an item, an
+# item type or a set the game lacks is left out whole (an item without its point is worse than none), and listed.
+# The skills a new item may name: 1.14d's and the Warlock's (ported); D2R's other new skills (Mark of the Bear, of the
+# Wolf: Metamorphosis) are rows without code yet.
+DUPLICATE_NAMES = {'magicprefix', 'magicsuffix', 'automagic'}   # D2R names an affix's levels alike (Virulent x5)
+CUBE_WORDS = {'any', 'usetype', 'useitem', 'cow portal', 'pandemonium portal', 'pandemonium finale portal', 'red portal'}
+
+
+NEW_ITEM_TABLES = {'runes', 'sets', 'setitems', 'magicprefix', 'magicsuffix', 'automagic'}
+_BASE_KNOWN = {}
+
+
+def item_known(a, plans):
+    """What the game will have that a new item row may name: 1.14d's rows and the ones the mod adds."""
+    if not _BASE_KNOWN:
+        col = lambda h, name: [c.lower() for c in h].index(name)
+        b = _BASE_KNOWN
+        b['props'] = {r[0].lower() for r in load(a.base, 'properties')[1] if r} | {p.lower() for p in NEW_PROPERTIES}
+        h, rows = load(a.base, 'skills')
+        b['skills'] = {r[col(h, 'skill')].lower() for r in rows if len(r) > col(h, 'skill')}
+        h, rows = load(a.base, 'itemtypes')
+        b['types'] = {r[col(h, 'code')].lower() for r in rows if len(r) > col(h, 'code')}
+        b['items'] = set()
+        for t in ('weapons', 'armor', 'misc'):
+            h, rows = load(a.base, t)
+            b['items'] |= {r[col(h, 'code')].lower() for r in rows if len(r) > col(h, 'code')}
+        h, rows = load(a.base, 'states')
+        b['states'] = {r[col(h, 'state')].lower() for r in rows if r}
+        h, rows = load(a.base, 'sets')
+        b['sets'] = {r[col(h, 'index')].lower() for r in rows if r}
+        h, rows = load(a.base, 'uniqueitems')
+        b['uniques'] = {r[col(h, 'index')].lower() for r in rows if r}
+    added = lambda t: plans[t][4] if t in plans else []
+    key = lambda t, r: r[plans[t][3]].lower() if plans[t][3] < len(r) else ''
+    k = {n: set(v) for n, v in _BASE_KNOWN.items()}
+    sh = plans['skills'][1] if 'skills' in plans else []
+    cls = [c.lower() for c in sh].index('charclass') if 'charclass' in [c.lower() for c in sh] else -1
+    k['skills'] |= {key('skills', r) for r in added('skills') if 0 <= cls < len(r) and r[cls] == 'war'}
+    k['types'] |= {key('itemtypes', r) for r in added('itemtypes')}
+    k['items'] |= {key(t, r) for t in ('armor', 'misc') for r in added(t)}
+    k['sets'] |= {key('sets', r) for r in added('sets')}
+    k['states'] |= {key('states', r) for r in added('states')}
+    k['uniques'] |= {key('uniqueitems', r) for r in added('uniqueitems')}
+    return k
+
+
+def item_row_problem(table, dh, r, known):
+    """Why D2R's new row r of an item table can't go into the game as it is, or None."""
+    low = [c.lower() for c in dh]
+    cell = lambda name: r[low.index(name)].strip().strip('"') if name in low and low.index(name) < len(r) else ''
+    for s in slots(dh):
+        code = r[s[0]].strip().lower() if s[0] < len(r) else ''
+        par = r[s[1]].strip() if s[1] < len(r) else ''
+        if code and code not in known['props']:
+            return 'property ' + code
+        if code and par and not re.match(r'^-?\d+$', par) and par.lower() not in known['skills'] | known['states']:
+            return 'skill or state ' + par
+    if table == 'runes':
+        if cell('complete') != '1':
+            return 'not complete'
+        for c in low:
+            if re.match(r'^rune\d$', c) and cell(c) and cell(c).lower() not in known['items']:
+                return 'rune ' + cell(c)
+    if table in ('magicprefix', 'magicsuffix') and cell('spawnable') != '1':
+        return 'not spawnable'   # D2R's pierce affixes, which only its disabled Worldstone Shard recipes give
+    if table in ('runes', 'magicprefix', 'magicsuffix', 'automagic'):
+        for c in low:
+            if re.match(r'^[ie]type\d$', c) and cell(c) and cell(c).lower() not in known['types']:
+                return 'item type ' + cell(c)
+    if table == 'setitems':
+        if cell('item').lower() not in known['items']:
+            return 'item ' + cell('item')
+        if cell('set').lower() not in known['sets']:
+            return 'set ' + cell('set')
+    if table == 'cubemain':
+        if cell('enabled') != '1':
+            return 'not enabled'
+        for c in low:
+            if re.match(r'^(input \d|output( b)?)$', c) and cell(c):
+                first = cell(c).split(',')[0].strip().lower()
+                if first not in known['items'] | known['types'] | CUBE_WORDS and not first.startswith('red portal') \
+                        and first not in known['uniques']:
+                    return '%s %s' % (c, cell(c))
+    return None
 
 
 def load(folder, table):
@@ -339,6 +427,7 @@ def main():
     a = ap.parse_args()
 
     private_strings = set()   # D2R's string keys the new description lines name (D2R_FILLED_LINES)
+    left_out, affix_names = [], {}   # R2: new item rows left out (why), and the affixes' keys of their own -> the name
     plans, renamed = {}, {}   # renamed: D2R's name (lower case) -> the 1.14d name, for rows renamed in place
     for table, key in TABLES.items():
         bh, br = load(a.base, table)
@@ -380,14 +469,30 @@ def main():
                 inplace[i] = row
         skip = {cell(r, dk).lower() for r in inplace.values()}
         added, seen = [], set()
-        for r in dr:
+        for n_row, r in enumerate(dr):
             k = cell(r, dk)
             if not k or k.lower() == 'expansion' or k.lower() in bset or k.lower() in skip:
                 continue
-            if k.lower() in seen:
-                sys.exit('%s: D2R has two new rows named %r' % (table, k))
+            if table == 'cubemain' and n_row < len(br):
+                continue   # D2R keeps 1.14d's recipes first, reworded: its new ones are the rows after them
             if table in NEW_ROWS and not NEW_ROWS[table](k, r):
                 continue
+            if table in NEW_ITEM_TABLES or (table == 'cubemain' and 'Colossal Summit' not in k):
+                why = item_row_problem(table, dh, r, item_known(a, plans))
+                if why:
+                    left_out.append('%s %s: %s' % (table, k, why))
+                    continue
+            if k.lower() in seen and table in DUPLICATE_NAMES:
+                # the affix's next level: a key of its own (the patch adds a row by key), named as D2R names it
+                n = 2
+                while ('%s#%d' % (k, n)).lower() in seen | bset:
+                    n += 1
+                affix_names['%s#%d' % (k, n)] = k
+                k = '%s#%d' % (k, n)
+                r = list(r)
+                r[dk] = k
+            if k.lower() in seen:
+                sys.exit('%s: D2R has two new rows named %r' % (table, k))
             seen.add(k.lower())
             added.append(r)
         plans[table] = (bh, dh, bk, dk, added, inplace if table in RENAME_IN_PLACE else {})
@@ -404,6 +509,11 @@ def main():
     os.makedirs(os.path.join(a.out, 'patches', 'base'), exist_ok=True)
     os.makedirs(os.path.join(a.out, 'patches', 'update'), exist_ok=True)
     report = []
+    # the new item rows left out: one line each where something is missing; D2R's own switched-off rows counted
+    off = [l for l in left_out if l.endswith(('not enabled', 'not spawnable', 'not complete'))]
+    report += ['left out      ' + line for line in left_out if line not in off]
+    if off:
+        report.append('left out      %d rows D2R itself has switched off (disabled recipes, unspawnable affixes, an incomplete runeword)' % len(off))
     for table, (bh, dh, bk, dk, added, inplace) in plans.items():
         dlow = [c.lower() for c in dh]
         # the columns both tables have, key first, spelled as 1.14d spells them; comment columns (*name) left out
@@ -844,6 +954,21 @@ def main():
     names.update({'SharedStashCantInsertItem': 'This item cannot be placed in the shared stash.',
                   'SharedStashCantUseItem': 'This item cannot be used in the shared stash.',
                   'SharedStashCantSocketItem': 'This item cannot be socketed in the shared stash.'})
+    # R2's new items' names, for want of D2R's string files (whose keys they are; --strings copies them, and they win):
+    # set and set item names (their keys are their English names), the affixes' (Virulent#2, the level's key of its
+    # own, is "Virulent") and the runewords' (runes.txt names them Runeword171; its Rune Name is the English)
+    for t in ('sets', 'setitems'):
+        for r in plans[t][4]:
+            names.setdefault(r[plans[t][3]], r[plans[t][3]])
+    # (an affix's key is its English name, or with "Affix" after it where it would clash: TaintedAffix)
+    for t in ('magicprefix', 'magicsuffix', 'automagic'):
+        for r in plans[t][4]:
+            k = r[plans[t][3]]
+            names.setdefault(k, re.sub(r'Affix$', '', affix_names.get(k, k)))
+    for t, col in (('runes', '*Rune Name'),):
+        h, rows = plans[t][1], plans[t][4]
+        for r in rows:
+            names.setdefault(r[plans[t][3]], re.sub(r'\s*\((armor|weapon)\)$', '', r[column(h, col)]))
     with open(os.path.join(a.out, 'strings', '00-names.json'), 'w', encoding='utf-8') as f:
         json.dump(names, f, indent=1)
     copied = 0
