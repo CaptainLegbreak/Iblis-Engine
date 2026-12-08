@@ -1,0 +1,79 @@
+diff -ruN a/Source/D2Game/Unknown_0054DAC0.cpp b/Source/D2Game/Unknown_0054DAC0.cpp
+--- a/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-07 19:53:07.491442042 -0800
++++ b/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-07 19:43:16.465271679 -0800
+@@ -12,6 +12,9 @@
+ #include "D2Win32Types.h"
+ 
+ #include "D2GameStrc.h"
++void __stdcall UNITROOM_RefreshUnit(D2UnitStrc* pUnit); // 0x0064C040
++#include <cstdlib>
++#include <cstring>
+ #include "D2Drlg.h"
+ #include "D2DrlgMaps.h"
+ #include "D2LanguageNames.h"
+@@ -835,7 +838,7 @@
+         return 0;
+     D2DrlgCoordsStrc tCoords;
+     DUNGEON_GetRoomCoordinates(pRoom, &tCoords);
+-    int nPlaced = 0, nMissing = 0, nFailed = 0, nObjects = 0, nObjectsMissing = 0;
++    int nPlaced = 0, nMissing = 0, nFailed = 0, nObjects = 0, nObjectsMissing = 0, nItems = 0, nItemsMissing = 0;
+     for (int i = 0; i < pPlan->nSpawns; ++i)
+     {
+         const int nX = 5 * pLevel->nPosX + 2 * pPlan->aSquares[2 * i] + 1, nY = 5 * pLevel->nPosY + 2 * pPlan->aSquares[2 * i + 1] + 1;
+@@ -854,6 +857,43 @@
+                 ++nFailed;
+             continue;
+         }
++        if (szWhat && szWhat[0] == 'i' && !strncmp(szWhat, "item:", 5))
++        {
++            // Iblis Engine: "item:<code>[:<level>]" is an item lying on the square, normal quality, as Diablo leaves
++            // potions on a level's floor (0109); the level is its item level (1 when none)
++            unsigned int dwCode = 0x20202020;
++            int nChar = 0;
++            const char* sz = szWhat + 5;
++            for (; *sz && *sz != ':' && nChar < 4; ++sz, ++nChar)
++                dwCode = (dwCode & ~(0xFFu << (8 * nChar))) | ((unsigned int)(unsigned char)*sz << (8 * nChar));
++            const int nItemLevel = *sz == ':' ? atoi(sz + 1) : 1;
++            const int nItemId = DATATBLS_GetItemIdFromItemCode(dwCode);
++            if (nItemId < 0)
++            {
++                ++nItemsMissing;
++                continue;
++            }
++            D2ItemDropStrc tItemDrop;
++            memset(&tItemDrop, 0, sizeof(tItemDrop));
++            tItemDrop.wItemFormat = pGame->wItemFormat;
++            tItemDrop.nId = nItemId;
++            tItemDrop.pGame = pGame;
++            tItemDrop.nSpawnType = 3;
++            tItemDrop.nX = nX;
++            tItemDrop.nY = nY;
++            tItemDrop.pRoom = pRoom;
++            tItemDrop.wUnitInitFlags = 1;
++            tItemDrop.nQuality = 2;   // normal
++            tItemDrop.nItemLvl = nItemLevel > 0 ? nItemLevel : 1;
++            if (D2UnitStrc* pItem = D2GAME_CreateItemEx(pGame, &tItemDrop, 0))
++            {
++                UNITROOM_RefreshUnit(pItem);
++                ++nItems;
++            }
++            else
++                ++nFailed;
++            continue;
++        }
+         const int nMonsterId = FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, pPlan->aszMonster[i], 0);
+         if (nMonsterId < 0)
+             ++nMissing;
+@@ -865,8 +905,11 @@
+     char szLine[200];
+     const int nLength = wsprintfA(szLine, "level %d: a room at %d,%d filled with %d planned monsters (%d not in monstats, %d had no room)", nLevelId,
+               tCoords.nSubtileX, tCoords.nSubtileY, nPlaced, nMissing, nFailed);
++    int nMore = 0;
+     if (nObjects || nObjectsMissing)   // Iblis Engine (0099)
+-        wsprintfA(szLine + nLength, " and %d planned objects (%d not in objects.txt)", nObjects, nObjectsMissing);
++        nMore = wsprintfA(szLine + nLength, " and %d planned objects (%d not in objects.txt)", nObjects, nObjectsMissing);
++    if (nItems || nItemsMissing)   // Iblis Engine (0109)
++        wsprintfA(szLine + nLength + nMore, ", %d planned items (%d not in the item tables)", nItems, nItemsMissing);
+     IBLIS_ModLogLine(szLine);
+     return 1;
+ }

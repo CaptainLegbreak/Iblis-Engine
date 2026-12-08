@@ -513,7 +513,9 @@ behaviour lists monstats Ids and the squares they stand on (from the level's cor
 in place of Diablo II's own choice; `-modlog` logs the plan and each room filled. An entry named
 `"object:<objects.txt Name>"` is an object instead (engine/patches/0099-populate-objects.patch): it stands on its square
 as a preset object does (the last row of that Name, case-blind, so a mod's own rows win over Diablo II's); a Diablo I
-level's barrels, chests and shrines come this way.
+level's barrels, chests and shrines come this way. An entry `"item:<code>"` or `"item:<code>:<level>"`
+(engine/patches/0109-populate-items.patch) is an item lying on its square, normal quality, at that item level (1 when
+none): a Diablo I level's floor potions come this way.
 
 A place's `"resistPenalty": false` (engine/patches/0096-place-resist-penalty.patch) takes away Nightmare's and Hell's
 resistance penalty there (difficultylevels.txt's ResistPenalty, -40 and -100 in the expansion): a player's
