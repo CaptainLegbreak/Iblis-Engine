@@ -1,6 +1,6 @@
 // Iblis Engine: the gamepad (docs/CONTROLLER.md). -controller reads the first gamepad SDL 3 finds, each frame, for
-// the client's controller code (engine/patches/0125-controller.patch). Without -controller nothing here runs and SDL's
-// gamepad subsystem is never started.
+// the client's controller code (engine/patches/0125-controller.patch) and the front end's menus
+// (0126-controller-menus.patch). Without -controller nothing here runs and SDL's gamepad subsystem is never started.
 //
 // Modern code with its own compiler options; the game's 2005 options and the link lists don't apply to it.
 
@@ -313,4 +313,44 @@ extern "C" void IBLIS_PadKey(int nVirtualKey, int bDown)
     tInput.ki.wScan = static_cast<WORD>(MapVirtualKeyA(static_cast<UINT>(nVirtualKey), MAPVK_VK_TO_VSC));
     tInput.ki.dwFlags = bDown ? 0 : KEYEVENTF_KEYUP;
     SendInput(1, &tInput, sizeof(tInput));
+}
+
+// The front end's menus by pad (engine/patches/0126-controller-menus.patch calls this from D2Win's message loop, every
+// 40 ms): the sticks move the cursor and A clicks, as the panels in the game do; the d-pad sends the arrow keys and
+// Start Enter, which the lists and dialogs take; B sends Escape, the screen's back button, except where Escape would
+// leave the game (the main menu's is Exit Diablo II), which the menus say through IBLIS_PadSetMenuEscape.
+static int gbPadMenuEscape = 1;
+
+extern "C" void IBLIS_PadSetMenuEscape(int bAllowed)
+{
+    gbPadMenuEscape = bAllowed;
+}
+
+extern "C" void IBLIS_PadMenuUpdate()
+{
+    IblisPad tPad;
+    if (!IBLIS_PadEnabled() || !IBLIS_PadPoll(&tPad))
+        return;
+    const float fSpeed = 14.0f;   // as the panels' cursor (PLAYER_IblisPadCursor)
+    const float fX = tPad.fLeftX + tPad.fRightX;
+    const float fY = tPad.fLeftY + tPad.fRightY;
+    if (fX != 0.0f || fY != 0.0f)
+        IBLIS_PadMoveCursor(static_cast<int>(fX * std::fabs(fX) * fSpeed), static_cast<int>(fY * std::fabs(fY) * fSpeed));
+    if (tPad.nPressed & IBLIS_PAD_A)
+        IBLIS_PadMouseButton(0, 1);
+    if (tPad.nReleased & IBLIS_PAD_A)
+        IBLIS_PadMouseButton(0, 0);
+    static const struct { unsigned int nBit; int nKey; } kKeys[] = {
+        { IBLIS_PAD_UP, VK_UP }, { IBLIS_PAD_DOWN, VK_DOWN }, { IBLIS_PAD_LEFT, VK_LEFT }, { IBLIS_PAD_RIGHT, VK_RIGHT },
+        { IBLIS_PAD_START, VK_RETURN }, { IBLIS_PAD_B, VK_ESCAPE },
+    };
+    for (const auto& t : kKeys)
+    {
+        if (t.nKey == VK_ESCAPE && !gbPadMenuEscape && !(tPad.nReleased & t.nBit))
+            continue;
+        if (tPad.nPressed & t.nBit)
+            IBLIS_PadKey(t.nKey, 1);
+        if (tPad.nReleased & t.nBit)
+            IBLIS_PadKey(t.nKey, 0);
+    }
 }

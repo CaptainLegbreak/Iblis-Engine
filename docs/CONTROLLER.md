@@ -36,6 +36,16 @@ Inventory, stash, shops and the other panels are worked with the cursor: the sti
 mouse buttons (D2R snaps a cursor to the grid cells; that is a later step). Cursor mode (right stick click) does the same
 outside the panels, for the automap, the skill tree and anything else that wants a mouse.
 
+## The menus
+
+Before the game, the front end's screens are worked the same way (engine/patches/0126-controller-menus.patch, from
+D2Win's message loop): the sticks move the cursor and A clicks; the d-pad sends the arrow keys and Start Enter, which
+the lists and dialogs take (Start on the character screen plays the selected character); B sends Escape, each
+screen's back or cancel button. On the main menu B does nothing, since its Escape is Exit Diablo II.
+
+Typing (a new character's name, an address) still wants a keyboard, or the system's on-screen keyboard (Steam
+Deck, Windows' touch keyboard). D2R draws its own on-screen keyboard; that is a later step.
+
 ## How D2R does it (what this follows)
 
 Read from D2R's own data (`data/global/excel/controllersettings.json`, `controllerskillsettings.json`) and its code
@@ -56,12 +66,13 @@ Read from D2R's own data (`data/global/excel/controllersettings.json`, `controll
   (attack, self-cast, interact, consume) and a target group (enemies, corpses, allies, own summons, loot, ...), so a
   corpse skill aims at corpses. Here the slots are the eight skill hotkeys the game already has, and every skill
   aims at the monster target; the per-skill groups are a later step.
-- Rumble on skill use and on being hit, docking the target, predictive targeting, a free-target reticle, and the
-  front-end menus by pad are D2R features this first step leaves out.
+- Rumble on being hit, docking the target, predictive targeting, a free-target reticle, focus-based menu navigation
+  and the on-screen keyboard are D2R features left for later steps.
 
 ## Testing without a pad
 
-`-testpad FILE` (with `-controller`) plays a script instead of reading a pad, from the first frame of a game. Each
+`-testpad FILE` (with `-controller`) plays a script instead of reading a pad, from the first frame the pad is read (the
+main menu, after the intro). Each
 line is `frames buttons lx ly [rx ry]`: hold those buttons (`A+RT`, `-` for none; names A B X Y LB RB BACK START LS RS
 UP DOWN LEFT RIGHT LT RT) and stick values for that many pad frames (40 ms each), then the next line. After the last
 line the pad is let go.
@@ -75,5 +86,7 @@ line the pad is let go.
 3 B 0 0
 ```
 
-With `-testlevel 2 -testdummy 2` that waits, attacks the skeleton the stick last pointed at for 40 frames, then opens
-the inventory and closes it with B.
+In a game (the menus read the script too, so start it with enough idle frames to get there), with `-testlevel 2
+-testdummy 2`, that attacks the skeleton the stick last pointed at for 40 frames, then opens the inventory and closes
+it with B. From the main menu, with the cursor on its middle, `33 - 0 0.5` then `5 A 0 0` clicks Single Player and
+`3 START 0 0` a little later plays the selected character.
