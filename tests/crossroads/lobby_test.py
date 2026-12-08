@@ -271,6 +271,126 @@ def realm_games(m, mcp_send, mcp_recv, link_port, data):
     return g2
 
 
+def realm_session(port, account, password, create=False):
+    """A client logged on to the lobby and the realm (MCP): the lobby client, the MCP socket and helpers."""
+    c = Client(port, account)
+    c.connect()
+    if create:
+        c.create(account, password)
+    c.logon(account, password)
+    c.send(0x40)
+    c.recv(0x40)
+    token = 0x5151
+    proof = broken_sha1(struct.pack("<2I", token, c.token) + broken_sha1(b"password"))
+    c.send(0x3E, struct.pack("<I", token) + proof + cstr("Crossroads"))
+    logon = c.recv(0x3E)
+    mport = struct.unpack(">H", logon[20:22])[0]
+    m = socket.create_connection(("127.0.0.1", mport), timeout=5)
+    m.sendall(b"\x01")
+    return c, m, logon
+
+
+def mcp_send(m, mid, body=b""):
+    m.sendall(struct.pack("<HB", len(body) + 3, mid) + body)
+
+
+def mcp_recv(m):
+    hdr = b""
+    while len(hdr) < 3:
+        hdr += m.recv(3 - len(hdr))
+    n, mid = struct.unpack("<HB", hdr)
+    body = b""
+    while len(body) < n - 3:
+        body += m.recv(n - 3 - len(body))
+    return mid, body
+
+
+def played_save(name, cls, flags, level, extra=b""):
+    """A character's .d2s as the game writes one (its header, then whatever follows), checksummed."""
+    d = bytearray(0x14F)
+    struct.pack_into("<III", d, 0, 0xAA55AA55, 96, 0)
+    d[0x14:0x14 + len(name)] = name.encode()
+    struct.pack_into("<I", d, 0x24, flags)
+    d[0x28] = cls
+    d[0x2B] = level
+    d += extra
+    struct.pack_into("<I", d, 8, len(d))
+    struct.pack_into("<I", d, 12, save_checksum(bytes(d)))
+    return bytes(d)
+
+
+def local_characters(launch):
+    """C11: an open realm (--characters open): the players' own characters, kept on their computers."""
+    data = tempfile.mkdtemp()
+    while True:
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        try:
+            with socket.socket() as s2, socket.socket() as s3:
+                s2.bind(("127.0.0.1", port + 1))
+                s3.bind(("127.0.0.1", port + 2))
+            break
+        except OSError:
+            continue
+    server = subprocess.Popen(launch + ["--port", str(port), "--data", data, "--local", "--characters", "open"], stdout=subprocess.PIPE)
+    try:
+        server.stdout.readline()
+        c, m, logon = realm_session(port, "Cain", "stay", create=True)
+        c.send(0x40)
+        realms = c.recv(0x40)
+        check(b"Open: your own characters" in realms, "the realm list says the realm is open")
+        mcp_send(m, 0x01, logon[0:16] + logon[24:72] + cstr("Cain") + struct.pack("<I", 0x91A519B6) + cstr(""))
+        check(mcp_recv(m) == (0x01, struct.pack("<I", 0) + b"\0\x01"), "MCP_STARTUP: accepted, no lock, open (1)")
+        mcp_send(m, 0x02, struct.pack("<IH", 3, 0x20) + cstr("Kept"))
+        check(mcp_recv(m)[1] == struct.pack("<I", 0x15), "an open realm makes no characters")
+        own = played_save("Mine", 2, 0x20, 7)
+        mcp_send(m, 0x50, cstr("Mine") + struct.pack("<I", len(own)) + own)
+        mcp_send(m, 0x50, cstr("Other") + struct.pack("<I", 4) + b"junk")
+        mcp_send(m, 0x19, struct.pack("<I", 8))
+        mid, body = mcp_recv(m)
+        names = []
+        at = 8
+        for _ in range(struct.unpack("<HIH", body[:8])[2]):
+            nm, rest = body[at + 4:].split(b"\0", 1)
+            stat = rest.split(b"\0", 1)[0]
+            names.append((nm.decode(), stat))
+            at += 4 + len(nm) + 1 + len(stat) + 1
+        listed = dict(names)
+        check(sorted(listed) == ["Mine"], "character select lists his own character (not junk): %r" % sorted(listed))
+        check(listed["Mine"][13] == 3 and listed["Mine"][25] == 7, "its record: its class + 1 and level, from its header")
+        c2, m2, logon2 = realm_session(port, "Akara", "rogue", create=True)
+        mcp_send(m2, 0x01, logon2[0:16] + logon2[24:72] + cstr("Akara") + struct.pack("<I", 0x91A519B6) + cstr(""))
+        mcp_recv(m2)
+        mcp_send(m2, 0x50, cstr("Mine") + struct.pack("<I", len(own)) + own)
+        mcp_send(m2, 0x07, cstr("Mine"))
+        check(mcp_recv(m2)[1] == struct.pack("<I", 0x46), "another player's character of that name is refused")
+        mcp_send(m, 0x07, cstr("Mine"))
+        check(mcp_recv(m)[1] == struct.pack("<I", 0), "he logs on with his own character")
+        g = Link(port + 2)
+        g.send("HELLO", "", "", "1")
+        check(g.recv() == ["WELCOME", "open"], "the game server is told the realm is open")
+        mcp_send(m, 0x03, struct.pack("<HIBBB", 1, 0, 1, 0xFF, 4) + cstr("Own") + cstr("") + cstr(""))
+        line = g.recv()
+        check(line[0] == "CREATE" and line[2] == str(0x100000), "his game: expansion, from his save's flags")
+        g.send("CREATED", line[1], 3)
+        mcp_recv(m)
+        mcp_send(m, 0x04, struct.pack("<H", 2) + cstr("Own") + cstr(""))
+        mcp_recv(m)
+        check(g.recv()[:3] == ["EXPECT", "3", "Mine"], "he joins it")
+        g.send("LOAD", 3, "Mine", "Cain")
+        check(g.recv()[:3] == ["DATA", "Mine", "1"], "the realm has no save to give (his client sends it to the game)")
+        g.send("SAVE", "Mine", "Cain", played_save("Mine", 2, 0x20, 8).hex())
+        time.sleep(0.3)
+        check(not os.path.exists(os.path.join(data, "characters")), "and keeps none")
+        m.close()
+        m2.close()
+        g.s.close()
+    finally:
+        server.terminate()
+        server.wait()
+
+
 def check(ok, what):
     global passed
     if not ok:
@@ -438,7 +558,7 @@ def main():
             return mid, body
         m = mcp_connect()
         mcp_send(m, 0x01, logon[0:16] + chunk2 + cstr(name))
-        check(mcp_recv(m) == (0x01, struct.pack("<I", 0)), "MCP_STARTUP with the lobby's cookie is accepted")
+        check(mcp_recv(m) == (0x01, struct.pack("<I", 0) + b"\0\0"), "MCP_STARTUP with the lobby's cookie is accepted (then no lock, and no players' own characters)")
         mcp_send(m, 0x19, struct.pack("<I", 8))
         mid, body = mcp_recv(m)
         check(mid == 0x19 and struct.unpack("<HIH", body[:8]) == (8, 0, 0), "MCP_CHARLIST2: no characters yet")
@@ -480,7 +600,7 @@ def main():
         m2 = mcp_connect()
         mcp_send(m2, 0x01, logon2[0:16] + logon2[24:72] + cstr(name) + struct.pack("<I", 0x12345678) + cstr("lock-test 0.1.0 00000000000000ab\r\n"))
         mid, body = mcp_recv(m2)
-        check(mid == 0x01 and body[:4] == struct.pack("<I", 0) and body[4:] == b"lock-test 0.1.0 00000000000000ab\r\n\0", "MCP_STARTUP with a lock: accepted, the realm's lock after the result")
+        check(mid == 0x01 and body[:4] == struct.pack("<I", 0) and body[4:] == b"lock-test 0.1.0 00000000000000ab\r\n\0\0", "MCP_STARTUP with a lock: accepted, the realm's lock after the result")
         mcp_send(m2, 0x07, cstr("realmbarb"))
         mcp_recv(m2)
         mcp_send(m2, 0x03, struct.pack("<HIBBB", 13, 0, 1, 0xFF, 4) + cstr("Modded") + cstr("") + cstr(""))
@@ -497,7 +617,7 @@ def main():
         m.close()
         m = mcp_connect()
         mcp_send(m, 0x01, logon[0:16] + chunk2 + cstr(name))
-        check(mcp_recv(m)[1] == struct.pack("<I", 0x0C), "a cookie is good once")
+        check(mcp_recv(m)[1][:4] == struct.pack("<I", 0x0C), "a cookie is good once")
         m.close()
 
         server.terminate(); server.wait()
@@ -514,6 +634,7 @@ def main():
         chars = open(os.path.join(data, "characters.txt")).read()
         check("Realmbarb\tTyrael\t4\t32\t" in chars and "Hard-core" not in chars, "the realm's characters are kept, the deleted one gone")
         check(open(os.path.join(data, "characters", "realmbarb.d2s"), "rb").read()[0x2B] == 5, "and the game server's save of Realmbarb")
+        local_characters(launch)
         print("%d checks passed" % passed)
     finally:
         server.terminate()

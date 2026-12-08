@@ -13,6 +13,7 @@ static void OnSignal(int) { gbStop = 1; }
 int main(int argc, char** argv)
 {
     crossroads::Options tOptions;
+    bool bKindsGiven = false, bDescriptionGiven = false;
     for (int i = 1; i < argc; ++i)
     {
         const std::string sArg = argv[i];
@@ -33,16 +34,31 @@ int main(int argc, char** argv)
             tOptions.nLinkPort = std::atoi(argv[++i]);
         else if (sArg == "--link-key" && bValue)
             tOptions.sLinkKey = argv[++i];
+        else if (sArg == "--characters" && bValue)
+        {
+            const std::string sKinds = argv[++i];
+            tOptions.eCharacters = sKinds == "open" ? crossroads::Options::OpenCharacters : crossroads::Options::RealmCharacters;
+            bKindsGiven = true;
+        }
+        else if (sArg == "--realm-description" && bValue)
+        {
+            tOptions.sRealmDescription = argv[++i];
+            bDescriptionGiven = true;
+        }
         else if (sArg == "--log")
             tOptions.bLog = true;
         else if (sArg == "--local")
             tOptions.bLocalOnly = true;
         else
         {
-            std::fprintf(stderr, "usage: crossroads [--port 6112] [--realm-port PORT] [--realm NAME] [--link-port PORT] [--link-key KEY] [--data FOLDER] [--name NAME] [--motd TEXT] [--log] [--local]\n");
+            std::fprintf(stderr, "usage: crossroads [--port 6112] [--realm-port PORT] [--realm NAME] [--link-port PORT] [--link-key KEY] [--characters realm|open] [--realm-description TEXT] [--data FOLDER] [--name NAME] [--motd TEXT] [--log] [--local]\n");
             return 2;
         }
     }
+    // The realm list says which characters a realm plays (C11).
+    if (bKindsGiven && !bDescriptionGiven)
+        tOptions.sRealmDescription = tOptions.eCharacters == crossroads::Options::OpenCharacters ? "Open: your own characters, kept on your computer"
+            : "Characters kept on this server";
     crossroads::Server tServer(tOptions);
     if (!tServer.Listen())
     {

@@ -12,7 +12,7 @@
 //   to the realm:   HELLO key address version lock-token lock-lines / CREATED request gameid / LOAD gameid name account /
 //                   SAVE name account bytes / ENTER gameid name class level / LEAVE gameid name account level flags
 //                   preview / CLOSE gameid / UNLOCK name account
-//   from the realm: WELCOME / CREATE request flags name password description players difference /
+//   from the realm: WELCOME [open] / CREATE request flags name password description players difference /
 //                   EXPECT gameid name account hash token ladder / DATA name result bytes / QUIT
 // -crossroads-key KEY is the realm's link key, when its link isn't on this computer only; -crossroads-address
 // ADDRESS is the address players reach this server at, when it isn't the one they reach the realm at.
@@ -63,6 +63,10 @@ int __stdcall SrvCreateNewEmptyGame(char* szGameName, const char* szPassword, co
 int __stdcall SrvRecvDatabaseCharacter(int nClientId, const unsigned char* pSaveData, unsigned short nSaveSize,
                                        unsigned short nTotalSize, int nResult, int nUnused,
                                        D2FileTimeStrc* pSaveCreationTimestamp, int nCharSaveTransactionToken);
+// Crossroads' open realms (C11, engine/patches/0109-open-realm.patch): a game's type (1, a TCP/IP game's: the
+// players' saves come from and go to their clients) and a joining client's go-ahead (the game's packet 2).
+extern "C" void IBLIS_ServerSetGameType(int nGameId, int nGameType);
+extern "C" int IBLIS_ServerClientReady(int nClientId, D2FileTimeStrc* pTime);
 extern D2GameDataTableStrc gtGameDataTable;
 extern char gtGameList[4];
 // The engine's multiplayer lock (engine/platform/Mods.cpp): its token and lines, given to the realm (C10).
@@ -137,6 +141,8 @@ struct State
     DWORD nLastTry = 0;
     std::vector<Expected> aExpected;
     std::map<std::string, Loading> aLoading;   // by lower-case name
+    bool bOpen = false;                        // an open realm (C11): the players' saves come from their clients
+    std::vector<std::pair<int, D2FileTimeStrc>> aReady;   // joining clients to let go on, next pass (open realms)
     FILE* pLog = nullptr;
 };
 
@@ -312,6 +318,7 @@ void Handle(const std::vector<std::string>& a)
     if (a[0] == "WELCOME")
     {
         t.bWelcomed = true;
+        t.bOpen = a.size() >= 2 && a[1] == "open";
         Log("the realm took this server");
         return;
     }
@@ -337,7 +344,10 @@ void Handle(const std::vector<std::string>& a)
         const int bOk = SrvCreateNewEmptyGame(szName, a[4].c_str(), a[5].c_str(), nFlags, 0,
                                               static_cast<unsigned char>(nDifference > 0 && nDifference < 100 ? nDifference : 0xFF),
                                               static_cast<unsigned char>(nPlayers), &nGameId);
-        Log("game \"" + a[3] + "\" (flags " + a[2] + "): " + (bOk ? "id " + std::to_string(nGameId) : std::string("not made")));
+        // An open realm's game is a TCP/IP game's kind: the saves come from the players' clients and go back to them.
+        if (bOk && t.bOpen)
+            IBLIS_ServerSetGameType(nGameId, 1);
+        Log("game \"" + a[3] + "\" (flags " + a[2] + "): " + (bOk ? "id " + std::to_string(nGameId) : std::string("not made")) + (t.bOpen ? ", open" : ""));
         Send({"CREATED", a[1], std::to_string(bOk ? nGameId : 0)});
         return;
     }
@@ -451,6 +461,16 @@ void __fastcall OnLeaveGame(D2ClientInfoStrc**, int nGameId, int, int nLevel, __
 void __fastcall OnGetDatabaseCharacter(D2ClientInfoStrc**, const char* szCharName, int nClientId, const char* szAccountName)
 {
     State& t = Server();
+    if (t.bOpen)
+    {
+        // An open realm: the client sends its save itself (as to a TCP/IP host); let it go on, next pass.
+        D2FileTimeStrc tCreated = {};
+        for (const Expected& e : t.aExpected)
+            if (Lower(e.sName) == Lower(szCharName ? szCharName : "") && e.bLadder)
+                tCreated = {0xFFFFFFFFu, 0x7FFFFFFFu};
+        t.aReady.push_back({nClientId, tCreated});
+        return;
+    }
     Loading l;
     l.nClientId = nClientId;
     for (const Expected& e : t.aExpected)
@@ -474,6 +494,7 @@ void __fastcall OnSaveDatabaseCharacter(unsigned int*, const char* szName, char*
     const unsigned char* p = static_cast<const unsigned char*>(pData);
     if (!p || nSize <= 2 || (p[0] | (p[1] << 8)) != nSize)
         return;
+    Log(std::string("\"") + (szName ? szName : "") + "\" saved, " + std::to_string(nSize - 2) + " bytes, to the realm");
     Send({"SAVE", Clean(szName), Clean(szAccountName), Hex(p + 2, static_cast<size_t>(nSize - 2))});
 }
 
@@ -510,8 +531,9 @@ void __fastcall OnUnlockDatabaseCharacter(D2ClientInfoStrc**, const char* szChar
     Send({"UNLOCK", Clean(szCharName), Clean(szAccountName)});
 }
 
-void __fastcall OnUpdate(unsigned int*, const char*, char*)
+void __fastcall OnUpdate(unsigned int*, const char* szName, char*)
 {
+    Log(std::string("\"") + (szName ? szName : "") + "\" saved unchanged");
 }
 
 const char* __stdcall OnLoadComplete()
@@ -589,6 +611,9 @@ int __fastcall Run(D2ConfigStrc* pCfg)
     while (!t.bQuit)
     {
         GAME_ProcessNetworkMessages();
+        for (auto& tReady : t.aReady)
+            IBLIS_ServerClientReady(tReady.first, &tReady.second);
+        t.aReady.clear();
         if (GAME_UpdateGamesProgress(1))
             GAME_UpdateClients(0, 0);
         PumpLink();

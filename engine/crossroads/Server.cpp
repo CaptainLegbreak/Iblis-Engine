@@ -497,9 +497,11 @@ void Server::HandleRealm(Client& tClient, std::uint8_t nMessage, const std::stri
         Log("realm startup for \"" + tClient.sAccount + "\": " + std::to_string(nResult));
         Writer w;
         w.U32(nResult);
-        // The realm's games' lock, for the engine's client to name the mods that differ (1.14d reads the result only).
-        if (const Client* pLock = RealmLock())
-            w.Str(pLock->sLock);
+        // For the engine's client (1.14d reads the result only): the realm's games' lock, to name the mods that differ
+        // (C10), and whether the realm is open (C11; 1: the player's own characters, kept on his computer).
+        const Client* pLock = RealmLock();
+        w.Str(pLock ? pLock->sLock : std::string());
+        w.U8(m_tOptions.eCharacters == Options::OpenCharacters ? 1 : 0);
         SendRealm(tClient, kMcpStartup, w);
         if (nResult)
             tClient.bClosing = true;
@@ -517,7 +519,14 @@ void Server::HandleRealm(Client& tClient, std::uint8_t nMessage, const std::stri
         // played or made, as Battle.net kept them; Crossroads deletes none), then both its name and its select
         // record (the client reads these, CHARSEL_HandleCharList).
         const std::uint32_t nAsked = r.U32();
-        const std::vector<Character*> aMine = m_tCharacters.OfAccount(tClient.sAccount);
+        std::vector<Character*> aMine;
+        if (m_tOptions.eCharacters == Options::RealmCharacters)
+            aMine = m_tCharacters.OfAccount(tClient.sAccount);
+        // An open realm (C11): the player's own characters, as his client listed them at this logon.
+        else
+            for (auto& tEntry : m_aLocal)
+            if (Lower(tEntry.second.tCharacter.sAccount) == Lower(tClient.sAccount))
+                aMine.push_back(&tEntry.second.tCharacter);
         const size_t nGiven = std::min<size_t>(aMine.size(), std::min<std::uint32_t>(nAsked, 0xFF));
         Writer w;
         w.U16(static_cast<std::uint16_t>(nAsked));
@@ -541,7 +550,10 @@ void Server::HandleRealm(Client& tClient, std::uint8_t nMessage, const std::stri
         const std::uint32_t nClass = r.U32();
         const std::uint16_t nFlags = static_cast<std::uint16_t>(r.U16() & (0x04 | 0x20 | 0x40));
         const std::string sName = r.Str();
-        std::uint32_t nResult = r.bad || nClass > 6 ? 0x15 : CheckCharacterName(sName);
+        // An open realm keeps no characters: they're made in single player or a TCP/IP game (C11).
+        std::uint32_t nResult = r.bad || nClass > 6 || m_tOptions.eCharacters == Options::OpenCharacters ? 0x15 : CheckCharacterName(sName);
+        if (!nResult && FindLocal(sName))
+            nResult = 0x14;
         if (!nResult && m_tCharacters.OfAccount(tClient.sAccount).size() >= 18)
             nResult = 0x15;
         if (!nResult)
@@ -568,8 +580,8 @@ void Server::HandleRealm(Client& tClient, std::uint8_t nMessage, const std::stri
     {
         // A character of this account: 0; else 0x46 (not found).
         const std::string sName = r.Str();
-        const Character* p = m_tCharacters.Find(sName);
-        const std::uint32_t nResult = p && Lower(p->sAccount) == Lower(tClient.sAccount) ? 0 : 0x46;
+        const Character* p = Playable(tClient.sAccount, sName);
+        const std::uint32_t nResult = p ? 0 : 0x46;
         if (!nResult)
             tClient.sCharacter = p->sName;
         Log(tClient.sAccount + " logs on as \"" + sName + "\": " + std::to_string(nResult));
@@ -622,6 +634,9 @@ void Server::HandleRealm(Client& tClient, std::uint8_t nMessage, const std::stri
         SendRealm(tClient, kMcpCharUpgrade, w);
         return;
     }
+    case kMcpLocalCharacter:
+        TakeLocal(tClient, r);
+        return;
     case kMcpCreateGame:
         McpCreateGame(tClient, r);
         return;
@@ -1525,7 +1540,8 @@ void Server::HandleLink(Client& tLink, const std::vector<std::string>& a)
                 return;
             }
         tLink.bLinked = true;
-        SendLink(tLink, {"WELCOME"});
+        // An open realm's games take and give saves as TCP/IP games do (C11).
+        SendLink(tLink, m_tOptions.eCharacters == Options::OpenCharacters ? std::vector<std::string>{"WELCOME", "open"} : std::vector<std::string>{"WELCOME"});
         Log("game server " + std::to_string(tLink.nId) + " linked");
         return;
     }
@@ -1571,11 +1587,18 @@ void Server::HandleLink(Client& tLink, const std::vector<std::string>& a)
     if (sWhat == "LOAD" && a.size() >= 4)
     {
         // The character joining a game: its save, if it is that account's and was given that game.
-        const Character* p = m_tCharacters.Find(a[2]);
-        if (!p || Lower(p->sAccount) != Lower(a[3]))
+        bool bLocal = false;
+        const Character* p = Playable(a[3], a[2], &bLocal);
+        if (!p)
         {
             Log("game server asks for \"" + a[2] + "\" of " + a[3] + ": not that account's");
             SendLink(tLink, {"DATA", Field(a[2]), "1", ""});
+            return;
+        }
+        if (bLocal)
+        {
+            // An open realm's game takes the save from the player's client (C11), not from the realm.
+            SendLink(tLink, {"DATA", Field(p->sName), "1", ""});
             return;
         }
         const std::string sSave = LoadSave(*p);
@@ -1585,20 +1608,25 @@ void Server::HandleLink(Client& tLink, const std::vector<std::string>& a)
     }
     if (sWhat == "SAVE" && a.size() >= 4)
     {
-        Character* p = m_tCharacters.Find(a[1]);
+        bool bLocal = false;
+        Character* p = Playable(a[2], a[1], &bLocal);
         std::string sSave;
         std::uint16_t nFlags = 0;
         unsigned nLevel = 0;
         std::string sName;
-        if (!p || Lower(p->sAccount) != Lower(a[2]) || !LinkUnhex(a[3], sSave) || !ReadSaveHeader(sSave, nFlags, nLevel, sName) ||
-            Lower(sName) != Lower(p->sName))
+        if (!p || !LinkUnhex(a[3], sSave) || !ReadSaveHeader(sSave, nFlags, nLevel, sName) || Lower(sName) != Lower(p->sName))
         {
             Log("a save for \"" + a[1] + "\" of " + a[2] + " refused");
             return;
         }
-        StoreSave(*p, sSave);
+        if (bLocal)
+        {
+            Log("a save for \"" + a[1] + "\": an open realm's character, kept by its player");   // the game sends it to him (C11)
+            return;
+        }
         p->nFlags = static_cast<std::uint16_t>(nFlags & ~0x01);
         p->nPlayed = Now();
+        StoreSave(*p, sSave);
         m_tCharacters.Save();
         Log("\"" + p->sName + "\" saved (" + std::to_string(sSave.size()) + " bytes, level " + std::to_string(nLevel) + ")");
         return;
@@ -1630,9 +1658,9 @@ void Server::HandleLink(Client& tLink, const std::vector<std::string>& a)
                     if (Lower(t.aPlayers[i].sName) == Lower(a[2]))
                         t.aPlayers.erase(t.aPlayers.begin() + static_cast<long>(i));
         // The character select record the game server made for it (its gear, level and flags).
-        Character* p = m_tCharacters.Find(a[2]);
+        Character* p = Playable(a[3], a[2]);
         std::string sPreview;
-        if (p && Lower(p->sAccount) == Lower(a[3]) && LinkUnhex(a[6], sPreview) && sPreview.size() >= 28)
+        if (p && LinkUnhex(a[6], sPreview) && sPreview.size() >= 28)
         {
             p->sPreview = sPreview;
             p->nPlayed = Now();
@@ -1669,7 +1697,7 @@ void Server::McpCreateGame(Client& tClient, Reader& r)
     tGame.sName = r.Str();
     tGame.sPassword = r.Str();
     tGame.sDescription = r.Str();
-    const Character* pCharacter = m_tCharacters.Find(tClient.sCharacter);
+    const Character* pCharacter = Playable(tClient.sAccount, tClient.sCharacter);
     auto Answer = [&](std::uint32_t nResult) {
         Writer w;
         w.U16(nRequest);
@@ -1730,7 +1758,7 @@ void Server::McpJoinGame(Client& tClient, Reader& r)
     const std::uint16_t nRequest = r.U16();
     const std::string sName = r.Str();
     const std::string sPassword = r.Str();
-    const Character* pCharacter = m_tCharacters.Find(tClient.sCharacter);
+    const Character* pCharacter = Playable(tClient.sAccount, tClient.sCharacter);
     RealmGame* pGame = FindRealmGame(sName);
     std::uint32_t nResult = kGameOk;
     if (!pGame || !pCharacter)
@@ -1806,7 +1834,7 @@ void Server::McpGameList(Client& tClient, Reader& r)
     const std::uint16_t nRequest = r.U16();
     r.U32();
     const std::string sSearch = Lower(r.Str());
-    const Character* pCharacter = m_tCharacters.Find(tClient.sCharacter);
+    const Character* pCharacter = Playable(tClient.sAccount, tClient.sCharacter);
     std::uint32_t nIndex = 0;
     if (pCharacter)
         for (const RealmGame& t : m_aRealmGames)
@@ -1864,6 +1892,83 @@ void Server::McpGameInfo(Client& tClient, Reader& r)
     for (size_t i = 0; i < nPlayers; ++i)
         w.Str(p->aPlayers[i].sName);
     SendRealm(tClient, kMcpGameInfo, w);
+}
+
+
+// --- Open realms (docs/CROSSROADS.md, C11). With --characters open, the realm keeps no character: the engine's
+// client lists each of the player's own characters after its realm logon (kMcpLocalCharacter: the name, the size,
+// the save's header), the realm lists them back in character select and lets him play them; in the game his client
+// sends the save to the game server and the game sends each save back to him, as in a TCP/IP game.
+
+Character* Server::Playable(const std::string& sAccount, const std::string& sName, bool* pbLocal)
+{
+    if (pbLocal)
+        *pbLocal = false;
+    if (m_tOptions.eCharacters == Options::RealmCharacters)
+    {
+        Character* p = m_tCharacters.Find(sName);
+        return p && Lower(p->sAccount) == Lower(sAccount) ? p : nullptr;
+    }
+    LocalCharacter* p = FindLocal(sName);
+    if (!p || Lower(p->tCharacter.sAccount) != Lower(sAccount))
+        return nullptr;
+    if (pbLocal)
+        *pbLocal = true;
+    return &p->tCharacter;
+}
+
+LocalCharacter* Server::FindLocal(const std::string& sName)
+{
+    const auto it = m_aLocal.find(Lower(sName));
+    return it == m_aLocal.end() ? nullptr : &it->second;
+}
+
+// kMcpLocalCharacter: the name, the size, the save's header (at least D2SaveHeaderStrc's 0x14F bytes). A name
+// another player's listed character has is refused (one character a name on the realm, as on any).
+void Server::TakeLocal(Client& tClient, Reader& r)
+{
+    const std::string sName = r.Str();
+    const std::uint32_t nSize = r.U32();
+    std::string sSave;
+    if (!r.bad && nSize <= 0x4000)
+    {
+        sSave.resize(nSize);
+        if (!r.Bytes(&sSave[0], nSize))
+            sSave.clear();
+    }
+    if (m_tOptions.eCharacters != Options::OpenCharacters)
+        return;
+    std::uint16_t nFlags = 0;
+    unsigned nLevel = 0;
+    std::string sHeaderName;
+    if (sSave.empty() || !ReadSaveHeader(sSave, nFlags, nLevel, sHeaderName) || Lower(sHeaderName) != Lower(sName) ||
+        CheckCharacterName(sName) || static_cast<unsigned char>(sSave[0x28]) > 6)
+    {
+        Log(tClient.sAccount + " lists \"" + sName + "\": not a character's save");
+        return;
+    }
+    LocalCharacter* p = FindLocal(sName);
+    if (p && Lower(p->tCharacter.sAccount) != Lower(tClient.sAccount))
+    {
+        Log(tClient.sAccount + " lists \"" + sName + "\": another player's character has the name");
+        return;
+    }
+    size_t nMine = 0;
+    for (const auto& tEntry : m_aLocal)
+        nMine += Lower(tEntry.second.tCharacter.sAccount) == Lower(tClient.sAccount) ? 1 : 0;
+    if (!p && nMine >= 18)
+        return;
+    LocalCharacter t;
+    t.tCharacter.sName = sHeaderName;
+    t.tCharacter.sAccount = tClient.sAccount;
+    t.tCharacter.nClass = static_cast<unsigned char>(sSave[0x28]);
+    t.tCharacter.nFlags = static_cast<std::uint16_t>(nFlags & ~0x01);
+    t.tCharacter.sPreview = NewCharacterPreview(t.tCharacter.nClass, t.tCharacter.nFlags);
+    if (t.tCharacter.sPreview.size() > 25)
+        t.tCharacter.sPreview[25] = static_cast<char>(nLevel ? nLevel : 1);
+    t.tCharacter.nCreated = t.tCharacter.nPlayed = Now();
+    m_aLocal[Lower(sName)] = t;
+    Log(tClient.sAccount + " lists his own \"" + sHeaderName + "\" (level " + std::to_string(nLevel) + ")");
 }
 
 } // namespace crossroads
