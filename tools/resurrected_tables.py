@@ -88,7 +88,9 @@ NATIVE_AIS = ('GenericPet', 'ColossalWhirlwind', 'ColossalThrow', 'ColossalLeap'
 # placeholders (Warlock Class Pack, no item).
 NEW_PROPERTIES = ('pierce-immunity-cold', 'pierce-immunity-fire', 'pierce-immunity-light', 'pierce-immunity-poison',
                   'pierce-immunity-damage', 'pierce-immunity-magic', 'war', 'pierce-mag', 'pierce-dmg', 'extra-mag',
-                  'dmg-mag/lvl')
+                  'dmg-mag/lvl',
+                  # Mosaic's: finishing moves may keep their charges (item_charge_noconsume, engine/patches/0132)
+                  'charge-noconsume')
 WARLOCK_UNIQUES = ("ars al'diablolos", "ars tor'baalos", "ars dul'mephistos", 'measured wrath', 'dreadfang',
                    'wraithstep', 'bloodpact shard', 'sling', 'opalvein', 'entropy locket', "gheed's wager",
                    'unique warlock helm')
