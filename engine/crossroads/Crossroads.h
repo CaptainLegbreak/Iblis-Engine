@@ -136,6 +136,8 @@ enum : std::uint8_t
     kMcpNull = 0x00, kMcpStartup = 0x01, kMcpCharCreate = 0x02, kMcpCreateGame = 0x03, kMcpJoinGame = 0x04,
     kMcpGameList = 0x05, kMcpGameInfo = 0x06, kMcpCharLogon = 0x07, kMcpCharDelete = 0x0A, kMcpMotd = 0x12,
     kMcpCharList = 0x17, kMcpCharUpgrade = 0x18, kMcpCharList2 = 0x19,
+    // Crossroads' own (C11), which only the engine's client sends:
+    kMcpLocalCharacter = 0x50,  // client to an open realm: one of his own characters (name, size, its save's header)
 };
 
 // MCP_CREATEGAME's and MCP_JOINGAME's results, by what the client shows for them (D2Multi's ChatDlg.cpp).

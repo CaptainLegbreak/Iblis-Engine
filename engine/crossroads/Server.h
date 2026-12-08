@@ -37,6 +37,16 @@ struct Options
     int nRealmPort = 0;         // the realm's own port; 0 is the lobby's port + 1
     int nLinkPort = 0;          // where the realm's game servers connect (C8); 0 is the realm's port + 1
     std::string sLinkKey;       // the key a game server gives; without one, game servers on this computer only
+    // The characters the realm plays (C11): its own, kept on the server ("realm"), or the players' own, kept on
+    // their computers as in a TCP/IP game ("open": the realm keeps no character, only lists the player's).
+    enum CharacterKinds { RealmCharacters, OpenCharacters } eCharacters = RealmCharacters;
+};
+
+// A player's own character on an open realm (C11), as his client lists it at its realm logon (the save's header).
+// The save itself goes from his client to the game server when he joins, and back when the game saves.
+struct LocalCharacter
+{
+    Character tCharacter;
 };
 
 struct Client
@@ -165,6 +175,11 @@ private:
     std::uint32_t GameFlagsFor(const Character& t) const;
     std::string LoadSave(const Character& t) const;
     void StoreSave(const Character& t, const std::string& sSave);
+    // The character an account plays by this name: the realm's, or on an open realm the one its client listed;
+    // bLocal says which (C11).
+    Character* Playable(const std::string& sAccount, const std::string& sName, bool* pbLocal = nullptr);
+    LocalCharacter* FindLocal(const std::string& sName);
+    void TakeLocal(Client& tClient, Reader& r);
     static std::uint64_t Clock();
 
     Options m_tOptions;
@@ -177,6 +192,7 @@ private:
     std::vector<PendingCreate> m_aCreates;
     std::uint32_t m_nNextRequest = 0;
     std::map<std::string, std::string> m_aMemorySaves;   // the saves, by lower-case name, without a data folder
+    std::map<std::string, LocalCharacter> m_aLocal;     // the players' own characters (C11), by lower-case name
     std::vector<RealmTicket> m_aTickets;
     std::map<int, Client> m_aClients;
     std::vector<Game> m_aGames;

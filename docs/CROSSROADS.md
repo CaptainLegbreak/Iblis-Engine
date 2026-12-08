@@ -32,10 +32,11 @@ Blizzard's code (the owner asked; the answer stands: no Blizzard server code, le
 
 Rules for the realm part, besides those below:
 
-- **Local characters too** (the owner, 2026-12-07). A server chooses whether its realm keeps characters, takes
-  characters the player keeps on his own machine, or both (C11). A local character's `.d2s` is the player's file,
-  so a realm that takes them trusts what the player sends; the realm list says which kind a realm is, so players
-  know which realms keep characters out of anyone's reach.
+- **Local characters too** (the owner, 2026-12-07; made an "open" setting the same day). A server chooses whether
+  its realm keeps characters or is open: its games play the characters the players keep on their own machines, as
+  TCP/IP games do (C11). A local character's `.d2s` is the player's file, so an open realm trusts what the player
+  sends; the realm list says which kind a realm is, so players know which realms keep characters out of anyone's
+  reach.
 
 - **The server's mods are the realm's.** A realm's games run the server's own profile (E6's lock); a player's
   client needs the same gameplay mods, checked when he joins the realm, and the realm's characters are kept under
@@ -71,7 +72,7 @@ released before it.
 | C8 | The game server (built) | A headless engine program running the realm's games with the server callbacks: characters loaded from and saved to the realm's store, join tokens from the realm | Under Wine, a game created and a character saved (done) |
 | C9 | Games through the realm (built) | Create, list and join games; the realm sends the joiner to the game server with a token | Two clients under Wine in one game on a server, each party screen listing the other; both characters saved on the server (done) |
 | C10 | Mods on a realm (built) | The server's profile runs the games; a client whose gameplay mods differ is told which, before joining | Two clients, one with other mods: refused, the mods named (done) |
-| C11 | Local characters on a realm | A server setting: the realm also (or only) takes characters kept on the player's machine, under his profile; the client sends the `.d2s` when it joins a game and gets it back on save and on leaving; the realm list says which kinds a realm takes | Under Wine: a local character plays on a realm and its save comes back to the player's folder |
+| C11 | Local characters on a realm: open realms (built) | A server setting: an open realm keeps no characters; the players' own (kept on their machines, under their profiles) are listed in character select, and its games take and give saves as TCP/IP games do; the realm list says which kind a realm is | Under Wine: a local character plays on a realm and its save comes back to the player's folder (done) |
 | C12 | Across systems | The server on Linux, players on Windows and Linux | Waits on M7's Linux build |
 
 ## The game server (C8): its design
@@ -266,6 +267,37 @@ from what Iblis Codex shows D2Game asks of it:
       shows "This realm's games run other gameplay mods than yours. Missing: lock-test 0.1.0."
     - A client with the same profile creates its game and plays in it; the game server's own check lets it in.
 
+- **C11, open realms: the players' own characters** (engine/patches/0109-open-realm.patch;
+  engine/platform/Mods.cpp, GameServer.cpp; the realm):
+
+      crossroads ... [--characters realm|open] [--realm-description TEXT]
+
+  - **The setting:** `realm` (the default) keeps characters on the server, as C7 to C9 do. `open` keeps none: the
+    players play their own characters, kept on their computers, like Battle.net's old open games. The realm list's
+    description says which ("Open: your own characters, kept on your computer"), unless `--realm-description`
+    names its own.
+  - **Character select:** the realm's `MCP_STARTUP` answer says, after the lock, whether it is open (a byte, 1).
+    On an open realm the engine's client lists the characters of its save folder (the profile's under
+    `-profile`), each in a Crossroads message of its own (0x50: the name, the size, its save's 0x14F-byte header),
+    at most 18, before the character list is asked for. The realm lists them back with their class, level and
+    flags, and lets the player log on, create and join with them. A name another player listed is refused, and an
+    open realm makes no characters (they're made in single player or a TCP/IP game).
+  - **In the game:** the game server is told the realm is open (`WELCOME open`) and makes its games as a TCP/IP
+    game's kind (`nGameType` 1). The joining client sends its `.d2s` to the game server as to a TCP/IP host
+    (`MSG_UploadSaveFile`, now also for an open realm's games), the game server lets it go on without asking the
+    realm, and the game sends every save back to the client, which writes it to the save folder (1.14d's own
+    TCP/IP path: `PLRSAVE_SaveToClient`, `GAME_SaveCharFile`). The realm never holds a save. Leaving the game, the
+    client waits for its save as a TCP/IP joiner does (`INV_SendLeaveGame`): 1.14d's Battle.net client stops
+    listening as it sends its leave, which would drop all but the first part of the save.
+  - **Trust:** a player's own `.d2s` can be edited on his machine, as in any TCP/IP game; an open realm trusts its
+    players (that is its host's choice).
+  - **Check:** `tests/crossroads/lobby_test.py` runs a second server, open (16 checks, 108 in all): the realm list
+    and the startup answer say so, no character is made, his own character is listed with its header's class and
+    level, junk and another player's same name are refused, the game server is told the realm is open, the game is
+    made with the save's flags, the realm gives no save and keeps none. Under Wine, in a game: a local level 1
+    character (a 335-byte save) is listed, joins an open realm's game and spawns; after Save & Exit its save
+    comes back in four parts and is written to its folder (980 bytes), and the client is back in the lobby.
+
 ## What the server is not
 
 - Not Blizzard's: no CD key or product checks against Blizzard, no ladder or realm, no warden, no Blizzard
@@ -273,8 +305,9 @@ from what Iblis Codex shows D2Game asks of it:
 
 ## Open, for the owner
 
-- **Importing characters.** Whether a server may take a player's own `.d2s` (a TCP/IP or single-player
-  character) onto its realm, and under which rules.
+- **Importing characters.** The owner asked for local characters on a realm (2026-12-07): C11's open realms
+  play them, kept on the players' computers. Still open: whether a player's own character may become a realm character for
+  good (an import), and under which rules.
 
 - **Accounts.** The plan keeps 1.14d's login screens: each server has its own accounts (a name and password, kept
   by the server, checked with SRP). The other choice is no accounts at all (a name per session), which would mean

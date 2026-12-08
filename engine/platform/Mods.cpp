@@ -16,6 +16,7 @@
 
 #include <cstdint>
 #include <cstdlib>
+#include <cctype>
 #include <cstring>
 #include <ctime>
 #include <cstdio>
@@ -4905,7 +4906,11 @@ std::string& RealmLock()
     static std::string s;
     return s;
 }
+
+bool gbRealmTakesOwn = false;   // an open realm: the player's own characters, kept on his computer (C11)
 }
+
+int __fastcall FOG_GetSavePath(char* szPath, int nSize);   // the profile's save folder (engine/patches/0001-mod-hooks.patch)
 
 // The lock's token as the join packet carries it (IBLIS_ModLockKey of 1.14d's constant) and its lines, "" with no
 // gameplay mods.
@@ -4924,8 +4929,50 @@ extern "C" void IBLIS_CrossroadsSetRealmLock(const char* pText, int nSize)
 {
     RealmLock().assign(pText ? pText : "", pText && nSize > 0 ? static_cast<size_t>(nSize) : 0);
     const size_t nEnd = RealmLock().find('\0');
+    // After the lock's text, whether the realm is open (C11).
+    gbRealmTakesOwn = nEnd != std::string::npos && nEnd + 1 < RealmLock().size() && RealmLock()[nEnd + 1] == 1;
     if (nEnd != std::string::npos)
         RealmLock().resize(nEnd);
+}
+
+// C11: the player's own characters on an open realm. After the realm logon each character of his save folder (his
+// profile's) is listed to the realm (Crossroads' kMcpLocalCharacter, 0x50: the name, the size, its save's header,
+// which says its class, level and flags), at most 18; pfnSend sends one MCP message (its id first). The save itself
+// stays here until a game asks for it.
+extern "C" void IBLIS_CrossroadsSendOwnCharacters(int(__cdecl* pfnSend)(const unsigned char* pData, int nSize))
+{
+    if (!gbRealmTakesOwn || !pfnSend)
+        return;
+    char szFolder[MAX_PATH] = {};
+    FOG_GetSavePath(szFolder, sizeof(szFolder));
+    WIN32_FIND_DATAA tFind;
+    HANDLE hFind = FindFirstFileA((std::string(szFolder) + "*.d2s").c_str(), &tFind);
+    if (hFind == INVALID_HANDLE_VALUE)
+        return;
+    int nSent = 0;
+    do
+    {
+        std::string sName = tFind.cFileName;
+        sName.resize(sName.size() - 4);
+        const std::string sSave = ReadDiskFile(std::string(szFolder) + tFind.cFileName);
+        if (sName.empty() || sName.size() > 15 || sSave.size() < 0x14F || sSave.size() > 0x3F00)
+            continue;
+        std::string sPacket(1, '\x50');
+        sPacket += sName;
+        sPacket += '\0';
+        const unsigned int nSize = 0x14F;   // D2SaveHeaderStrc
+        sPacket.append(reinterpret_cast<const char*>(&nSize), 4);
+        sPacket += sSave.substr(0, nSize);
+        pfnSend(reinterpret_cast<const unsigned char*>(sPacket.data()), static_cast<int>(sPacket.size()));
+    } while (++nSent < 18 && FindNextFileA(hFind, &tFind));
+    FindClose(hFind);
+}
+
+// C11: an open realm (the player's own characters, kept here): in its games the client sends its save to the game
+// server when it joins, as in a TCP/IP game (GAME_InitGameState, engine/patches/0109-open-realm.patch).
+extern "C" int IBLIS_CrossroadsRealmOpen()
+{
+    return gbRealmTakesOwn ? 1 : 0;
 }
 
 // The refusal a realm game gives a client whose gameplay mods differ (its MCP code 0x30): each mod that differs,
