@@ -161,6 +161,7 @@ struct Mod
     int nNativeInterface = 0;
     std::map<std::string, std::string> aUiArt;   // "uiArt": what -> file, the screens of its "ui": "diablo" places (0075)
     std::vector<std::string> aEvents;   // "events": the D2R events it turns on, as "pandemonium" (IBLIS_ModEvent)
+    int nSharedStashPages = 0;          // "sharedStashPages": D2R's shared stash and its page count (IBLIS_ModSharedStashPages)
 };
 
 struct ModState
@@ -814,6 +815,12 @@ void ReadManifest(Mod& tMod)
     for (const std::string& sEvent : tMod.aEvents)
         if (sEvent != "pandemonium")
             Fail("The mod \"" + tMod.sId + "\": \"events\" lists \"" + sEvent + "\"; the events a mod can turn on are: pandemonium.");
+    if (const Json* pPages = tManifest.Get("sharedStashPages"))
+    {
+        if (pPages->eType != Json::Number || pPages->fValue < 0 || pPages->fValue > 16 || pPages->fValue != (int)pPages->fValue)
+            Fail("The mod \"" + tMod.sId + "\": \"sharedStashPages\" in manifest.json is the number of shared stash pages, 0 to 16.");
+        tMod.nSharedStashPages = (int)pPages->fValue;
+    }
     if (const Json* pNative = tManifest.Get("native"))
     {
         const Json* pLibrary = pNative->eType == Json::Object ? pNative->Get("library") : nullptr;
@@ -1743,6 +1750,17 @@ extern "C" int IBLIS_ModEvent(const char* szEvent)
             if (sEvent == szEvent)
                 return 1;
     return 0;
+}
+
+// The shared stash's page count a mod in the profile asks for with its manifest's "sharedStashPages" (the most any
+// asks for), 0 without one: D2R's Personal and Shared stash tabs (D2Game PLAYER/PlrSave.cpp, D2Client UI/inv.cpp).
+extern "C" int IBLIS_ModSharedStashPages()
+{
+    int nPages = 0;
+    for (const auto& pMod : State().aMods)
+        if (pMod->nSharedStashPages > nPages)
+            nPages = pMod->nSharedStashPages;
+    return nPages;
 }
 
 extern "C" int IBLIS_ModClassCount()

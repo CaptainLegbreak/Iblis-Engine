@@ -118,6 +118,8 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
 - `kind` is `gameplay` (the default), `visual` (art, sound, UI only: no effect on the simulation) or `server`
   (server-side only). It decides what the multiplayer lock checks (below).
 - `events` lists the D2R events the mod turns on (see "Events" below): so far `"pandemonium"`.
+- `sharedStashPages` (0 to 16) gives the stash D2R's Personal and Shared tabs, with that many shared pages (see
+  "Shared stash" under "Saves per profile"). The most any mod in the profile asks for wins.
 
 ### Events
 
@@ -602,6 +604,31 @@ them to the game's file when it loads; without them a new character folder's ani
   1.14d's format. Loading it with a different set (vanilla included) warns, naming what was added, removed or
   changed: OK plays it, Cancel goes back without loading it. Since profiles save apart, this only happens when a
   profile's mods change or a character is moved by hand.
+
+### Shared stash
+
+With a mod's `sharedStashPages` in a game saved to local files (single player; not an open or TCP/IP game), the
+stash has D2R's two tabs (engine/patches/0113-shared-stash.patch). Personal is the character's own stash. Shared has
+the given number of pages, turned with the arrows under the grid ("Page 1 / 5"), and every character of the profile
+sees the same ones: softcore characters in `SharedStashSoftCoreV2.d2i`, hardcore ones in `SharedStashHardCoreV2.d2i`,
+beside the profile's saves. D2R gives offline characters 3 shared pages and Reign of the Warlock characters 2 more, so
+the Resurrected mod asks for 5.
+
+- The stash's grid holds the page shown, as PlugY does: a switch takes the grid's items out into the page left and
+  puts the new page's items in (D2Game PLAYER/PlrSave.cpp, `IBLIS_StashSelectTab`). An item on the cursor stays there,
+  so it can be carried from one page to another. The client asks for a page with button 0x60 of message 0x4F, which
+  1.14d's client never sends.
+- The stash opens on the Personal tab and goes back to it when closed. The `.d2s` always holds the personal page: a
+  save made while a shared page is shown writes the personal items kept aside in place of the grid's, and writes the
+  shared file too. The shared file is also written whenever a shared page is left.
+- The file has D2R's `.d2i` layout (a 64-byte header per page: 0xAA55AA55, hardcore, version, gold, the page's
+  length; then the page's item list, "JM", a count and the items), but its items are 1.14d's (version 0x60), so it
+  is not D2R's file and D2R's isn't ours.
+- A shared page shows no gold for now, and its withdraw button does nothing: D2R's shared gold comes next. A page is
+  shown to one player at a time.
+- The art is the mod's: `ui\panel\StashTabs` (D2R's legacy buyselltabs), `SharedStash` (additionalstash) and
+  `StashNav` (buysellbtn); the tab and page names are the mod's strings `personal`, `shared` and `SharedStashPage`,
+  else D2R's English. The Resurrected tool's `--legacy-ui` copies them.
 
 ## The conflict report (E2)
 
