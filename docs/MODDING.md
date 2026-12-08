@@ -168,7 +168,13 @@ most often collide. Mods change them with **patch tables** rather than whole cop
     `Param9`-`Param20` (D2R's), kept beside the table for D2R's skillcalc names (`par9`, `pa10`-`pa20`, and
     `ln91`/`dm91`, `ln21`/`dm21`, `ln43`-`ln92`, `dm43`-`dm92` over them) when a mod's skillcalc.txt adds those
     rows (engine/patches/0022); and D2R's `diablocloneweight` in uniqueitems.txt, weapons.txt, armor.txt and misc.txt,
-    what selling such an item to a vendor brings Diablo's clone (see "Events" below; engine/patches/0105).
+    what selling such an item to a vendor brings Diablo's clone (see "Events" below; engine/patches/0105); and D2R's
+    treasureclassex.txt `ConditionCalc`, a condition on a class (engine/patches/0106): a class whose condition is 0
+    for a drop is left out of the class naming it, with its chance, and drops nothing when reached first. The
+    conditions read are `cond('Difficulty', normal|nightmare|hell)`, `cond('Desecrated')` (the dropper's area
+    terrorized), `cond('IsDesecratedZonesEnabled')`, and D2R's Herald tests (0: no Heralds), with numbers, `( )`,
+    `* / + -`, comparisons, `!` and `?:`. A class may name one defined after it, as D2R's tables do (1.14d's names
+    none after it).
   - **A key the table lacks adds a row** at the end, its other fields blank (monstats.txt's `hcIdx` left blank is
     numbered by the engine, one past the row before; levels.txt's `Id` and lvlprest.txt's `Def` likewise). Other
     tables reach an added row by its name at its own row number: 1.14d's monstats.txt names cr_lancer8 twice, so

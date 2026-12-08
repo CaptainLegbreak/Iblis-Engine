@@ -59,6 +59,9 @@ COLOSSAL_STATUES = ('ua1', 'ua2', 'ua3', 'ua4', 'ua5')
 COLOSSAL_JEWELS = ("defender's bile", "defender's fire", "guardian's thunder", "guardian's light", "protector's frost",
                    "protector's stone")
 
+# D2R's Worldstone Shards (misc.txt xa1-xa5, item spell 15): using one terrorizes its act for the game (engine/patches/0106)
+WORLDSTONE_SHARDS = ('xa1', 'xa2', 'xa3', 'xa4', 'xa5')
+
 # The D2R AIs the engine runs natively (their monai.txt rows are added; the others stay stand-ins, AI_STAND_INS).
 NATIVE_AIS = ('GenericPet', 'ColossalWhirlwind', 'ColossalThrow', 'ColossalLeap', 'ColBarbWhirl', 'ColBarbThrow',
               'ColBarbFrenzy')
@@ -77,7 +80,7 @@ NEW_ROWS = {
     'monai': lambda name, row: name in NATIVE_AIS,
     'levels': lambda name, row: name == COLOSSAL_LEVEL,
     'lvlprest': lambda name, row: name == COLOSSAL_LEVEL,
-    'misc': lambda name, row: name.lower() in COLOSSAL_STATUES + ('cjw',),
+    'misc': lambda name, row: name.lower() in COLOSSAL_STATUES + ('cjw',) + WORLDSTONE_SHARDS,
     'cubemain': lambda name, row: 'Colossal Summit' in name,
     'properties': lambda name, row: name.lower() in NEW_PROPERTIES,
     'uniqueitems': lambda name, row: name.lower() in WARLOCK_UNIQUES or name.lower() in COLOSSAL_JEWELS or (any(c.lower().startswith('pierce-immunity-') for c in row) and not name.lower().startswith(('precrafted', 'crafted'))),
@@ -456,32 +459,6 @@ def main():
             continue
         need.add(n)
         stack += [i for i, _ in item_slots(tcs_d[n]) if live(i)]
-    if need:
-        bcols = [c for c in th_b if c and not c.startswith('*')]
-        out_rows, done = [], set()
-        for r in tr_d:   # D2R's order, a class after those it names (checked below)
-            if not r or r[0] not in need:
-                continue
-            slots = [(i, pr) for i, pr in item_slots(r) if live(i)]
-            for i, _ in slots:
-                n = i.split(',')[0].strip()
-                if n in need and n not in done:
-                    sys.exit('treasureclassex: %r names %r before it is defined' % (r[0], n))
-            vals = []
-            for c in bcols:
-                m = re.match(r'(?i)^(item|prob)(\d+)$', c)
-                if m:
-                    k = int(m.group(2)) - 1
-                    vals.append((slots[k][0] if m.group(1).lower() == 'item' else slots[k][1]) if k < len(slots) else '')
-                elif c.lower() in tcol_d and tcol_d[c.lower()] < len(r):
-                    vals.append(r[tcol_d[c.lower()]])
-                else:
-                    vals.append('')
-            out_rows.append('\t'.join(vals))
-            done.add(r[0])
-        with open(os.path.join(a.out, 'patches', 'base', 'treasureclassex.patch.txt'), 'w', encoding='latin-1', newline='') as f:
-            f.write('\t'.join(bcols) + '\r\n' + '\r\n'.join(out_rows) + '\r\n')
-        report.append('%-13s %3d Terror Zone treasure classes 1.14d lacks' % ('treasurecl.', len(out_rows)))
 
     # D2R's own changes to 1.14d's treasure classes (its rates, and the Hell act bosses' Colossal statues), by row. A
     # class the mod adds comes after every 1.14d row, and a class may only name one before it, so an entry naming
@@ -490,7 +467,7 @@ def main():
     from math import gcd
     bcols_u = [th_b[0]] + [c for c in th_b if re.match(r'(?i)^(group|level|picks|unique|set|rare|magic|nodrop|item\d+|prob\d+)$', c)]
     bcol = {c.lower(): i for i, c in enumerate(th_b)}
-    upd, dropped = [], set()
+    upd, dropped, extra_need = [], set(), set()
     for ri, rb in enumerate(tr_b):
         if not rb or not rb[0] or rb[0] not in tcs_d:
             continue
@@ -505,11 +482,14 @@ def main():
                 sub = [(i2, p2) for i2, p2 in item_slots(sd) if live(i2)]
                 pk = sd[tcol_d['picks']] if tcol_d['picks'] < len(sd) else ''
                 nd = sd[tcol_d['nodrop']] if tcol_d['nodrop'] < len(sd) else ''
-                if not sub or (pk.strip() not in ('', '1')) or (nd.strip() not in ('', '0')) or any(
+                cond = sd[tcol_d['conditioncalc']] if 'conditioncalc' in tcol_d and tcol_d['conditioncalc'] < len(sd) else ''
+                if not sub or cond.strip() or (pk.strip() not in ('', '1')) or (nd.strip() not in ('', '0')) or any(
                         x.split(',')[0].strip() in tcs_d and x.split(',')[0].strip().lower() not in tcs_b for x, _ in sub):
-                    # a chain of the mod's classes (D2R's Worldstone Shards, its terrorize-an-act materials, with
-                    # conditions): left out, as the entries for items the mod lacks
-                    dropped.add(n)
+                    # a class that can't be written out in place (D2R's Worldstone Shard classes: picks -2, classes
+                    # of their own, conditions): named as D2R names it, and added after 1.14d's rows (the engine reads
+                    # a class named before it is defined, engine/patches/0106)
+                    extra_need.add(n)
+                    entries.append((it, int(pr or 0), None, 1))
                     continue
                 total = sum(int(p2 or 0) for _, p2 in sub)
                 entries.append((None, int(pr or 0), sub, total))
@@ -546,7 +526,37 @@ def main():
     if upd:
         with open(os.path.join(a.out, 'patches', 'update', 'treasureclassex.patch.txt'), 'w', encoding='latin-1', newline='') as f:
             f.write('*row\t' + '\t'.join(bcols_u) + '\r\n' + '\r\n'.join(upd) + '\r\n')
-        report.append('%-13s %3d of 1.14d\'s treasure classes as D2R has them (without %d chains: %s)' % ('treasurecl.', len(upd), len(dropped), ', '.join(sorted(dropped)[:3]) + '...'))
+        report.append('%-13s %3d of 1.14d\'s treasure classes as D2R has them (without %d chains: %s)' % ('treasurecl.', len(upd), len(dropped), ', '.join(sorted(dropped)[:3]) + '...' if dropped else 'none'))
+    # the classes the update rows name that 1.14d lacks (the Worldstone Shards'), with the classes they name
+    stack = list(extra_need)
+    while stack:
+        n = stack.pop().split(',')[0].strip()
+        if n in need or n.lower() in tcs_b or n not in tcs_d:
+            continue
+        need.add(n)
+        stack += [i for i, _ in item_slots(tcs_d[n]) if live(i)]
+    if need:
+        bcols = [c for c in th_b if c and not c.startswith('*')] + (['ConditionCalc'] if 'conditioncalc' in tcol_d else [])
+        out_rows, done = [], set()
+        for r in tr_d:   # D2R's order, a class after those it names (checked below)
+            if not r or r[0] not in need:
+                continue
+            slots = [(i, pr) for i, pr in item_slots(r) if live(i)]
+            vals = []
+            for c in bcols:
+                m = re.match(r'(?i)^(item|prob)(\d+)$', c)
+                if m:
+                    k = int(m.group(2)) - 1
+                    vals.append((slots[k][0] if m.group(1).lower() == 'item' else slots[k][1]) if k < len(slots) else '')
+                elif c.lower() in tcol_d and tcol_d[c.lower()] < len(r):
+                    vals.append(r[tcol_d[c.lower()]])
+                else:
+                    vals.append('')
+            out_rows.append('\t'.join(vals))
+            done.add(r[0])
+        with open(os.path.join(a.out, 'patches', 'base', 'treasureclassex.patch.txt'), 'w', encoding='latin-1', newline='') as f:
+            f.write('\t'.join(bcols) + '\r\n' + '\r\n'.join(out_rows) + '\r\n')
+        report.append('%-13s %3d Terror Zone treasure classes 1.14d lacks' % ('treasurecl.', len(out_rows)))
     terror_monsters = {}   # monstats row number -> the nine TreasureClassDesecrated cells
     mlow = [x.lower() for x in mh_d]
     for r in mr_d:
@@ -649,6 +659,11 @@ def main():
                   'EnteringTheColossalSummit': 'Entering The Colossal Summit',
                   'ua1': "Talic's Anguish", 'ua2': "Korlic's Pain", 'ua3': "Madawc's Ire",
                   'ua4': "Bul-Kathos' Nightmare", 'ua5': "Worusk's End"})
+    # the Worldstone Shards (misc.txt's names) and their use, for want of D2R's own string files (its keys)
+    acts = ('I', 'II', 'III', 'IV', 'V')
+    names.update({'xa1': 'Western Worldstone Shard', 'xa2': 'Eastern Worldstone Shard', 'xa3': 'Southern Worldstone Shard',
+                  'xa4': 'Deep Worldstone Shard', 'xa5': 'Northern Worldstone Shard'})
+    names.update({'UseTerrorTokenAct%d' % (n + 1): 'Right-click to terrorize Act %s for this game' % act for n, act in enumerate(acts)})
     with open(os.path.join(a.out, 'strings', '00-names.json'), 'w', encoding='utf-8') as f:
         json.dump(names, f, indent=1)
     copied = 0
