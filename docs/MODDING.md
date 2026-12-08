@@ -536,7 +536,7 @@ runs, `IblisEngine`'s `ObjectSetMode` sets the object's mode (operating plays it
 for its own barrels) and whether it can be clicked again, `ObjectDrop` drops gold or an item beside it as a
 `monster.drop` describes one, and `ObjectSpawnMonster` makes a monstats Id beside it. Rows with no behaviour, and every
 object when no mod registers one, operate as in 1.14d.
-On a Diablo I level (engine/patches/0106-object-squares.patch) the behaviour can also change a square, as Diablo's
+On a Diablo I level (engine/patches/0107-object-squares.patch) the behaviour can also change a square, as Diablo's
 `ObjSetMicro` does when a door opens: `ObjectSetSquare` sets its pillar and SOL bits in the engine's copy of the level,
 which both drawing and collision read, and the collision of its four sub-tiles follows (a unit's own bits stay);
 `ObjectSquareTaken` says whether a player, a monster or a corpse stands on a square (a door doesn't close on them). And

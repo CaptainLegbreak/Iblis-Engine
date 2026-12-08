@@ -2741,7 +2741,7 @@ extern "C" const char* IBLIS_ModTerrorTreasure(int bSuperUnique, int nRecord, in
 }
 
 // D2R's diablocloneweight by row of uniqueitems.txt, weapons.txt, armor.txt and misc.txt, from the merged tables: how
-// much selling such an item to a vendor brings Diablo's clone (D2Game/UNIT/SUNITNPC.CPP; engine/patches/0106). D2R's
+// much selling such an item to a vendor brings Diablo's clone (D2Game/UNIT/SUNITNPC.CPP; engine/patches/0107). D2R's
 // tables give it to The Stone of Jordan alone; 0 for every row when no mod gives the column.
 static std::map<std::string, std::vector<int>>& CloneWeights()
 {
