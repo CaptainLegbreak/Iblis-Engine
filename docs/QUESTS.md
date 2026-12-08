@@ -92,7 +92,14 @@ Exits and ways in built 2026-12-08 (engine/patches/0118-quest-exits.patch):
 - **Scope:** both act on the game the behaviour was called for (`quest.event` or `place.enter`), and the changes go
   when the game ends. The mod keeps per-character facts (Diablo's `pTownWarps`) in its own state and sets them again
   on each enter.
-- **Not built yet:** things (an item dropped at a square, a monster, a sound) and the log line.
+- **Things,** built 2026-12-08 (engine/patches/0121-quest-things.patch), from a `quest.event` behaviour:
+  - `QuestDrop(drop, x, y)`: gold and an item, as a `monster.drop` answers, on the free place nearest a square;
+  - `QuestSpawnMonster(monster, x, y)`: a monstats Id there;
+  - `QuestSound(name)`: a sounds.txt row played to the event's player, sent to his client as event type 99.
+
+  Squares count from the corner of the event's level and must be near where it happened (its room or one beside it).
+  Diablo's quest drops fall where a monster died or where a player stands.
+- **The log line moves to Q4,** with the page that shows it: what a page reads decides how a line is kept.
 
 The plan, as written before the code:
 

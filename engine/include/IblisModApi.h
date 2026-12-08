@@ -479,6 +479,15 @@ typedef struct IblisEngine
      * behaviour or for a level that isn't such a place. */
     int (*ExitSet)(int nLevelId, int nExit, int nTargetLevelId);
     int (*WayInSet)(int nPlaceLevelId, int nOpen);
+    /* From a quest.event behaviour, for its game (engine/patches/0121; docs/QUESTS.md Q3). Squares count from the corner
+     * of the level the event happened in, as IblisQuestEvent's nOriginX/Y, and must be near where it happened (in its
+     * room or one beside it). QuestDrop: gold and an item, as a monster.drop answers, made on the free place nearest the
+     * square (Diablo's quest items where a monster fell: the Butcher's cleaver). QuestSpawnMonster: a monstats Id made
+     * there. QuestSound: a sounds.txt row (its Sound name) played to the event's player, as Diablo's quest speech and
+     * sounds; 0 when the game has no client with the sounds loaded (a game server). Each returns 1 when done. */
+    int (*QuestDrop)(const IblisMonsterDrop* pDrop, int nSquareX, int nSquareY);
+    int (*QuestSpawnMonster)(const char* szMonster, int nSquareX, int nSquareY);
+    int (*QuestSound)(const char* szSound);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);

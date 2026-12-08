@@ -1,0 +1,133 @@
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-08 09:58:50.979499520 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-08 09:58:49.745142058 -0800
+@@ -2246,6 +2246,11 @@
+         gnIblisTerrorActs = (int)pPacket->dwParam;
+         return;
+     }
++    if (pPacket->nType == 99)
++    {
++        SOUNDINST_PlaySound((int)pPacket->dwParam, 0, 0, 0, 0);   // Iblis Engine: a quest's sound (D2Game/GAME/Clients.cpp, 0121)
++        return;
++    }
+     if (pPacket->nType == 98)
+     {
+         IBLIS_InvSetSharedGold(pPacket->dwParam);   // Iblis Engine: the shared stash's gold (UI/inv.cpp, 0115)
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-08 09:58:51.000471888 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-08 09:58:49.744581934 -0800
+@@ -852,6 +852,50 @@
+ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, const char* szPlayerName, int nDifficulty, int nLevelId,
+     int nPreviousLevelId, int nExit, const char* szMonster, int bUnique, int nSuperUnique, unsigned int nUnitId, const char* szItem,
+     const char* szObject, int nX, int nY, int nOriginX, int nOriginY);
++// Iblis Engine: a quest.event behaviour's things, for its game (QuestDrop, QuestSpawnMonster, QuestSound; 0121), as
++// engine/platform/Mods.cpp has the struct.
++struct IblisQuestSide
++{
++    void* pGame;
++    void* pAt;
++    void* pPlayer;
++    int nOriginX, nOriginY;
++    int (*pfnDrop)(void* pGame, void* pAt, void* pPlayer, int nX, int nY, int nGold, const char* szItem, int nItemLevel, int nQuality,
++                   const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges);
++    int (*pfnSpawn)(void* pGame, void* pAt, int nX, int nY, const char* szMonster);
++    int (*pfnSound)(void* pGame, void* pPlayer, int nSound);
++};
++extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
++extern "C" int IBLIS_DropFlatAtXY(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nX, int nY, int nItemLevel, int nGold,
++    const char* szItem, int nQuality, const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill,
++    int nChargedLevel, int nCharges);   // ITEMS/Items.cpp
++extern "C" void IBLIS_SendStashEvent(D2UnitStrc* pPlayer, int nType, unsigned int nParam);
++D2UnitStrc* __fastcall D2GAME_SpawnMonster(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nMonsterId, int nAnimMode, int nMaxSearchRings, short nFlags); // 0x005B2F20
++D2ActiveRoomStrc* __stdcall COLLISION_GetRoomBySubTileCoordinates(D2ActiveRoomStrc* pRoom, int nX, int nY);
++int __stdcall FOG_GetLinkIndex(D2TxtLinkStrc* pLink, const char* szText, int bLogError); // 0x006BD3C0
++static int IBLIS_QuestDropSide(void* pG, void* pAt, void* pP, int nX, int nY, int nGold, const char* szItem, int nItemLevel, int nQuality,
++    const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges)
++{
++    return IBLIS_DropFlatAtXY((D2GameStrc*)pG, (D2UnitStrc*)pAt, (D2UnitStrc*)pP, nX, nY, nItemLevel, nGold, szItem, nQuality, szPrefix,
++                              szSuffix, szUnique, szChargedSkill, nChargedLevel, nCharges);
++}
++static int IBLIS_QuestSpawnSide(void* pG, void* pA, int nX, int nY, const char* szMonster)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    D2UnitStrc* pAt = (D2UnitStrc*)pA;
++    const int nMonsterId = pGame && pAt ? FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, szMonster, 0) : -1;
++    D2ActiveRoomStrc* pRoom = nMonsterId >= 0 && UNITS_GetRoom(pAt) ? COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom(pAt), nX, nY) : 0;
++    return pRoom && D2GAME_SpawnMonster(pGame, pRoom, nX, nY, nMonsterId, 1, 4, 0) ? 1 : 0;
++}
++// a sounds.txt row played by the player's client: event type 99, which 1.14d's server never sends (D2Client/UI/text.cpp)
++static int IBLIS_QuestSoundSide(void* pG, void* pP, int nSound)
++{
++    if (!pG || !pP || nSound <= 0)
++        return 0;
++    IBLIS_SendStashEvent((D2UnitStrc*)pP, 99, (unsigned int)nSound);
++    return 1;
++}
++
+ // An event for them: pPlayer the player it is for (null for none), pAt the unit whose level and sub-tile it happened at.
+ // Callers ask IBLIS_ModHasQuestEvents() first, so a game without such a mod gathers nothing.
+ extern "C" void IBLIS_GameQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pAt, int nEvent, int nPreviousLevelId, int nExit,
+@@ -868,9 +912,13 @@
+     }
+     const int bPlayer = pPlayer && pPlayer->dwUnitType == UNIT_PLAYER;
+     IBLIS_ModQuestSetGame(pGame, pGame->nGameId);   // the game ExitSet and WayInSet act on (0118)
++    IblisQuestSide tSide = { pGame, pAt, bPlayer ? pPlayer : 0, nOriginX, nOriginY, &IBLIS_QuestDropSide, &IBLIS_QuestSpawnSide,
++                             &IBLIS_QuestSoundSide };
++    IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
+         nUnitId, szItem, szObject, CLIENTS_GetUnitX(pAt), CLIENTS_GetUnitY(pAt), nOriginX, nOriginY);
++    IBLIS_ModQuestSetSide(0);
+     IBLIS_ModQuestSetGame(0, 0);
+ }
+ extern "C" __declspec(dllimport) int __cdecl wsprintfA(char*, const char*, ...);
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-08 09:58:50.934079798 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-08 09:58:49.743042300 -0800
+@@ -2924,13 +2924,21 @@
+     return nFound;
+ }
+ 
++static const D2CoordStrc* gpIblisDropXY;   // Iblis Engine: a quest's drop at a sub-tile (IBLIS_DropFlatAtXY, 0121)
++D2ActiveRoomStrc* __stdcall COLLISION_GetRoomBySubTileCoordinates(D2ActiveRoomStrc* pRoom, int nX, int nY);
+ static D2UnitStrc* IBLIS_DropItemAt(D2GameStrc* pGame, D2UnitStrc* pMonster, int nItemId, int nItemLevel, int nQuality, int nPrefix,
+     int nSuffix, int nUnique)
+ {
+     D2CoordStrc tCoords;
+     UNITS_GetCoords(pMonster, &tCoords);
++    D2ActiveRoomStrc* pNear = UNITS_GetRoom(pMonster);
++    if (gpIblisDropXY)
++    {
++        tCoords = *gpIblisDropXY;
++        pNear = pNear ? COLLISION_GetRoomBySubTileCoordinates(pNear, tCoords.nX, tCoords.nY) : 0;
++    }
+     D2CoordStrc tItemCoords;
+-    D2ActiveRoomStrc* pRoom = D2GAME_GetFreeSpaceEx(UNITS_GetRoom(pMonster), &tCoords, &tItemCoords, 1, 1);
++    D2ActiveRoomStrc* pRoom = pNear ? D2GAME_GetFreeSpaceEx(pNear, &tCoords, &tItemCoords, 1, 1) : 0;
+     if (!pRoom || nItemId < 0)
+         return 0;
+     D2ItemDropStrc tItemDrop;
+@@ -3027,6 +3035,23 @@
+     return 1;
+ }
+ 
++// Iblis Engine: the same, made at the free place nearest a sub-tile near pSource (a quest's QuestDrop, 0121)
++extern "C" int IBLIS_DropFlatAtXY(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nX, int nY, int nItemLevel, int nGold,
++    const char* szItem, int nQuality, const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill,
++    int nChargedLevel, int nCharges)
++{
++    D2CoordStrc tAt;
++    tAt.nX = nX;
++    tAt.nY = nY;
++    if (!pGame || !pSource || !UNITS_GetRoom(pSource) || !COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom(pSource), nX, nY))
++        return 0;
++    gpIblisDropXY = &tAt;
++    const int nDone = IBLIS_DropFlatAt(pGame, pSource, pPlayer, nItemLevel, nGold, szItem, nItemLevel, nQuality, szPrefix, szSuffix,
++                                       szUnique, szChargedSkill, nChargedLevel, nCharges);
++    gpIblisDropXY = 0;
++    return nDone;
++}
++
+ // 0x00559130
+ D2UnitStrc* __fastcall ITEMS_DropRandomItemNearCoordinates(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, D2CoordStrc* pCoords, D2ItemDropStrc* pItemDropOut)
+ {

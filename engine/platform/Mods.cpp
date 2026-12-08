@@ -1462,6 +1462,9 @@ extern "C" int IBLIS_UserCastSkill(int nSkillId, int nSkillLevel);
 extern "C" int IBLIS_UserGold(int nGold);
 extern "C" int IBLIS_ObjectReset(int nSquareX, int nSquareY);   // 0116
 static int QuestExitSet(int nLevelId, int nExit, int nTargetLevelId);   // 0118
+static int QuestDrop(const IblisMonsterDrop* pDrop, int nSquareX, int nSquareY);   // 0121
+static int QuestSpawnMonster(const char* szMonster, int nSquareX, int nSquareY);
+static int QuestSound(const char* szSound);
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
@@ -1618,6 +1621,9 @@ void LoadNatives(ModState& tState)
         tEngine.ObjectReset = &IBLIS_ObjectReset;
         tEngine.ExitSet = &QuestExitSet;
         tEngine.WayInSet = &QuestWayInSet;
+        tEngine.QuestDrop = &QuestDrop;
+        tEngine.QuestSpawnMonster = &QuestSpawnMonster;
+        tEngine.QuestSound = &QuestSound;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -3818,6 +3824,50 @@ static int QuestWayInSet(int nPlaceLevelId, int nOpen)
             + (nOpen < 0 ? "as the manifest says" : nOpen ? "open" : "shut") + "\r\n");
     return 1;
 }
+// The game side of a quest.event behaviour's things (QuestDrop, QuestSpawnMonster, QuestSound; engine/patches/0121),
+// set by D2Game/GAME/Clients.cpp around each event: the game, the unit the event happened at, its player, the level's
+// corner, and the game's functions. The same as the struct there.
+struct IblisQuestSide
+{
+    void* pGame;
+    void* pAt;
+    void* pPlayer;
+    int nOriginX, nOriginY;
+    int (*pfnDrop)(void* pGame, void* pAt, void* pPlayer, int nX, int nY, int nGold, const char* szItem, int nItemLevel, int nQuality,
+                   const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges);
+    int (*pfnSpawn)(void* pGame, void* pAt, int nX, int nY, const char* szMonster);
+    int (*pfnSound)(void* pGame, void* pPlayer, int nSound);
+};
+static thread_local const IblisQuestSide* gpQuestSide = nullptr;
+extern "C" void IBLIS_ModQuestSetSide(const void* pSide)
+{
+    gpQuestSide = static_cast<const IblisQuestSide*>(pSide);
+}
+static int QuestDrop(const IblisMonsterDrop* pDrop, int nSquareX, int nSquareY)
+{
+    if (!gpQuestSide || !pDrop || !gpQuestSide->pfnDrop)
+        return 0;
+    const bool bFull = pDrop->nSize >= (int)sizeof(IblisMonsterDrop);
+    return gpQuestSide->pfnDrop(gpQuestSide->pGame, gpQuestSide->pAt, gpQuestSide->pPlayer, gpQuestSide->nOriginX + 2 * nSquareX + 1,
+                                gpQuestSide->nOriginY + 2 * nSquareY + 1, pDrop->nGold, pDrop->szItem, pDrop->nItemLevel, pDrop->nQuality,
+                                pDrop->szPrefix, pDrop->szSuffix, pDrop->szUnique, bFull ? pDrop->szChargedSkill : nullptr,
+                                bFull ? pDrop->nChargedLevel : 0, bFull ? pDrop->nCharges : 0);
+}
+static int QuestSpawnMonster(const char* szMonster, int nSquareX, int nSquareY)
+{
+    if (!gpQuestSide || !szMonster || !*szMonster || !gpQuestSide->pfnSpawn)
+        return 0;
+    return gpQuestSide->pfnSpawn(gpQuestSide->pGame, gpQuestSide->pAt, gpQuestSide->nOriginX + 2 * nSquareX + 1,
+                                 gpQuestSide->nOriginY + 2 * nSquareY + 1, szMonster);
+}
+static int QuestSound(const char* szSound)
+{
+    if (!gpQuestSide || !szSound || !gpQuestSide->pPlayer || !gpQuestSide->pfnSound)
+        return 0;
+    const auto it = gaSoundByName.find(Lower(szSound));   // sounds.txt as the client loaded it
+    return it != gaSoundByName.end() && it->second > 0 ? gpQuestSide->pfnSound(gpQuestSide->pGame, gpQuestSide->pPlayer, it->second) : 0;
+}
+
 // For the game side: an exit's target in a game (its quest changes first, then the manifest), whether a place's way in
 // is open in a game, and the count of a game's changes.
 extern "C" int IBLIS_ModD1ExitTarget(int nLevelId, int nExit);
