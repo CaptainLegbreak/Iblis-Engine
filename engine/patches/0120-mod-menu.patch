@@ -1,0 +1,471 @@
+diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cpp
+--- a/Source/D2Launch/Src/MainMenus.cpp	2026-12-08 08:47:38.430645003 -0800
++++ b/Source/D2Launch/Src/MainMenus.cpp	2026-12-08 08:39:49.394395650 -0800
+@@ -3925,6 +3925,9 @@
+     MAINMENUS_CreateVideoScreen();
+ }
+ 
++// Iblis Engine: the Mods screen (engine/patches/0120-mod-menu.patch), at the end of this file.
++void MODMENU_AddMainMenuButton();
++
+ // 0x004336C0
+ void __cdecl MAINMENUS_ShowMainMenu()
+ {
+@@ -3959,6 +3962,7 @@
+     MAINMENUS_CreateControl(0x0D);
+     MAINMENUS_CreateControl(0x0E);
+     MAINMENUS_CreateControl(0x0F);
++    MODMENU_AddMainMenuButton();   // Iblis Engine: the Mods button, under Other Multiplayer (0120)
+     D2WinControlStrc* pText = MAINMENUS_CreateControl(0x115);
+     const int nLen = SStrPrintf(szVersion, 0x40, "v %d.%d%c", 1, 0x0E, 0x64);
+     if (gpLaunchRecord->bFlag223)
+@@ -7126,3 +7130,449 @@
+ }; // 0x00708D00
+ 
+ extern "C" const unsigned char gabDefault[20] = { 1, 1, 1, 1, 1, 0, 0, 0, 1, 1 }; // 0x006D4D88
++
++
++// ---------------------------------------------------------------------------------------------------------------------
++// Iblis Engine: the Mods screen (engine/patches/0120-mod-menu.patch; docs/MODDING.md, "The Mods screen"). The main
++// menu's Mods button opens it when a Mods folder sits next to the exe (or a profile is in use). Left: the profile and
++// every mod in Mods\, the profile's mods first in load order; right: the chosen mod's icon and details, and whether the
++// profile would load. Apply saves the profile, makes it IblisEngine.ini's and starts the game again with it. The state
++// and the checks are engine/platform/Mods.cpp's (IBLIS_ModMenu*); this draws them with the front end's own controls.
++
++extern "C" int IBLIS_ModMenuAvailable();
++extern "C" int IBLIS_ModMenuOpen();
++extern "C" void IBLIS_ModMenuClose();
++extern "C" int IBLIS_ModMenuProfileCount();
++extern "C" int IBLIS_ModMenuProfile();
++extern "C" const char* IBLIS_ModMenuProfileName(int nProfile);
++extern "C" void IBLIS_ModMenuSetProfile(int nProfile);
++extern "C" int IBLIS_ModMenuNewProfile();
++extern "C" int IBLIS_ModMenuRowCount();
++extern "C" int IBLIS_ModMenuRowState(int nRow);
++extern "C" int IBLIS_ModMenuToggle(int nRow);
++extern "C" int IBLIS_ModMenuMove(int nRow, int nDelta);
++extern "C" const char* IBLIS_ModMenuText(int nRow, const char* szWhat);
++extern "C" const char* IBLIS_ModMenuStatus();
++extern "C" const void* IBLIS_ModMenuIcon(int nRow, const unsigned char* pPalette, int* pnSize);
++extern "C" int IBLIS_ModMenuApply(const char** pszProblem);
++
++int __fastcall TEXTBOX_ClearLines(D2WinTextBoxStrc* ptTextData); // 0x004FB6A0
++int __fastcall TEXTBOX_SetLineColor(D2WinTextBoxStrc* pTextBox, int nLineNum, int nColor); // 0x004FBDE0
++int __fastcall TEXTBOX_GetSelection(D2WinTextBoxStrc* ptTextData); // 0x004FB990
++void __fastcall D2Win_10050_TEXTBOX_SetLine(D2WinTextBoxStrc* ptTextData, int nLine); // 0x004FB9D0
++Unicode* __fastcall UNICODE_Utf8ToUnicode(Unicode* pDst, const char* szSrc, int nMaxLength); // 0x00526E40
++void __stdcall CelFileNormalize(D2CelFileStrc* pFile, D2CelFileStrc** ppOutFile, const char* szFile, int nLine, int nSpecVersion, const char* szPath); // 0x00601340
++void* __fastcall ARCHIVE_AllocateBufferAndReadFile(void* hArchive, const char* szFilePath, unsigned int* pdwBytesWritten, const char* szSrcPath, int nLine); // 0x00517079
++
++enum
++{
++    MODMENU_COLOR_WHITE = 0, MODMENU_COLOR_RED = 1, MODMENU_COLOR_GREEN = 2, MODMENU_COLOR_GOLD = 4, MODMENU_COLOR_GREY = 5,
++    MODMENU_ICON_X = 388, MODMENU_ICON_TOP = 196,
++};
++
++static D2WinControlStrc* gpModMenuList;          // the mods
++static D2WinControlStrc* gpModMenuProfileText;   // "Profile: ..."
++static D2WinControlStrc* gpModMenuName;          // the chosen mod's name
++static D2WinControlStrc* gpModMenuInfo;          // its version, author, kind, place in the load order
++static D2WinControlStrc* gpModMenuDescription;   // its description and requirements
++static D2WinControlStrc* gpModMenuStatus;        // whether the profile loads, or what stops it
++static D2WinControlStrc* gpModMenuToggle;        // "Add" / "Remove": the chosen mod into or out of the profile
++static D2WinControlStrc* gpModMenuIcon;          // the chosen mod's icon (kept out of gapControlsB: replaced as the choice changes)
++static D2CelFileStrc* gpModMenuIconCel;
++static int gnModMenuRow = -1;                    // the row the details show
++static unsigned char gabModMenuPalette[768];     // the front end's palette (red, green, blue), for the icons
++static int gbModMenuPalette;
++
++// The scroll bars' places (x, bottom, height), as the 1.14d templates give theirs.
++static int ganModMenuListScroll[3] = { 342, 456, 154 };
++static int ganModMenuTextScroll[3] = { 746, 454, 136 };
++
++static int __stdcall MODMENU_OnOpen(SMSGHANDLER_PARAMS* pMsg);
++static int __stdcall MODMENU_OnListClick(SMSGHANDLER_PARAMS* pMsg);
++static int __stdcall MODMENU_OnPoll(SMSGHANDLER_PARAMS* pMsg);
++static int __stdcall MODMENU_OnToggle(SMSGHANDLER_PARAMS* pMsg);
++static int __stdcall MODMENU_OnUp(SMSGHANDLER_PARAMS* pMsg);
++static int __stdcall MODMENU_OnDown(SMSGHANDLER_PARAMS* pMsg);
++static int __stdcall MODMENU_OnNextProfile(SMSGHANDLER_PARAMS* pMsg);
++static int __stdcall MODMENU_OnNewProfile(SMSGHANDLER_PARAMS* pMsg);
++static int __stdcall MODMENU_OnCancel(SMSGHANDLER_PARAMS* pMsg);
++static int __stdcall MODMENU_OnApply(SMSGHANDLER_PARAMS* pMsg);
++
++#define MODMENU_CB(fn) reinterpret_cast<D2LaunchCallback>(&fn)
++
++// The main menu's Mods button: a wide button under Other Multiplayer, where 1.14d has none.
++static D2LaunchControlTemplateStrc gatModMenuButtons[2] = {
++    { 6, 264, 475, 272, 35, 0, 0, (void*)&gpWideButtonBlankCelFile, MODMENU_CB(MODMENU_OnOpen) },   // expansion: under 0x13 (y 433)
++    { 6, 264, 375, 272, 35, 0, 0, (void*)&gpWideButtonBlankCelFile, MODMENU_CB(MODMENU_OnOpen) },   // classic: under 0x0C (y 333)
++};
++
++// The screen. A control's y is its bottom edge. Left, 1.14d's realm list box (340 x 340) at (30, 520); right, against
++// it (so nothing of the title screen shows between them), a tileable dialog of the same height; Cancel and Apply under.
++static D2LaunchControlTemplateStrc gatModMenuTemplates[] = {
++    { 2, 30, 520, 340, 340, 0, 0, (void*)&gpGWListBoxCelFile },                                                                  // 0 the list's box
++    { 4, 30, 235, 340, 35, 0, 0, 0, 0, 0, (void*)&gData_007089BC, 2 },                                                           // 1 "Mods"
++    { 4, 50, 266, 300, 26, 0, 0, 0, 0, 0, (void*)&gData_007089C4, 2 },                                                           // 2 the profile
++    { 6, 50, 300, 135, 25, 0, 0, (void*)&gpShortButtonBlankCelFile, MODMENU_CB(MODMENU_OnNextProfile) },                        // 3 Next profile
++    { 6, 215, 300, 135, 25, 0, 0, (void*)&gpShortButtonBlankCelFile, MODMENU_CB(MODMENU_OnNewProfile) },                        // 4 New profile
++    { 4, 50, 465, 292, 160, 0, 0, (void*)&gpJoinGameScrollBarsCelFile, MODMENU_CB(MODMENU_OnListClick),
++      (void*)ganModMenuListScroll, (void*)&gData_007089DC, 13 },                                                                 // 5 the mods
++    { 6, 44, 503, 96, 32, 0, 0, (void*)&gpCancelButtonBlankCelFile, MODMENU_CB(MODMENU_OnToggle) },                             // 6 Turn on / off
++    { 6, 152, 503, 96, 32, 0, 0, (void*)&gpCancelButtonBlankCelFile, MODMENU_CB(MODMENU_OnUp) },                                 // 7 Up
++    { 6, 260, 503, 96, 32, 0, 0, (void*)&gpCancelButtonBlankCelFile, MODMENU_CB(MODMENU_OnDown) },                               // 8 Down
++    { 13, 372, 520, 398, 340, 4, 4, (void*)&gpTileableDialogCelFile },                                                           // 9 the details' panel
++    { 4, 494, 226, 266, 28, 0, 0, 0, 0, 0, (void*)&gData_007089C4 },                                                             // 10 the name
++    { 4, 494, 308, 266, 80, 0, 0, 0, 0, 0, (void*)&gData_007089E4 },                                                             // 11 version, author, kind, order
++    { 4, 388, 458, 356, 142, 0, 0, (void*)&gpJoinGameScrollBarsCelFile, 0, (void*)ganModMenuTextScroll, (void*)&gData_007089E4, 4 },   // 12 the description
++    { 4, 388, 514, 372, 54, 0, 0, 0, 0, 0, (void*)&gData_007089E4 },                                                             // 13 the status
++    { 6, 33, 580, 128, 35, 27, 0, (void*)&gpMediumButtonBlankCelFile, MODMENU_CB(MODMENU_OnCancel) },                          // 14 Cancel (Esc)
++    { 6, 639, 580, 128, 35, 13, 0, (void*)&gpMediumButtonBlankCelFile, MODMENU_CB(MODMENU_OnApply) },                          // 15 Apply (Enter)
++    { 8, 0, 0, 0, 0, 0, 0, 0, MODMENU_CB(MODMENU_OnPoll) },                                                                       // 16 follows the list's choice (keys)
++};
++
++static D2LaunchControlTemplateStrc gtModMenuIconTemplate = { 2, MODMENU_ICON_X, MODMENU_ICON_TOP + 96, 96, 96, 0, 0, (void*)&gpModMenuIconCel };
++
++static D2WinControlStrc* MODMENU_Create(int nIndex)
++{
++    D2_ASSERT(gnControlCountB < 0x40, 0x627);
++    D2WinControlStrc* pControl = CONTROL_Create(&gatModMenuTemplates[nIndex]);
++    gapControlsB[gnControlCountB++] = pControl;
++    return pControl;
++}
++
++static void MODMENU_SetLabel(D2WinControlStrc* pButton, const char* szText)
++{
++    Unicode wszText[64];
++    for (int i = 0; i < 64; ++i)
++        wszText[i].wChar = 0;
++    UNICODE_Utf8ToUnicode(wszText, szText, 63);
++    BUTTON_SetText(static_cast<D2WinButtonStrc*>(pButton), 0, wszText, 0);
++}
++
++static void MODMENU_AddLine(D2WinControlStrc* pTextBox, const char* szText, int nColor, int bWrapped)
++{
++    Unicode wszText[1024];
++    for (int i = 0; i < 1024; ++i)
++        wszText[i].wChar = 0;
++    UNICODE_Utf8ToUnicode(wszText, szText, 1023);
++    TEXTBOX_AddLine(static_cast<D2WinTextBoxStrc*>(pTextBox), wszText, nColor, (char)bWrapped, 0);
++}
++
++// Text with line breaks ('\n') as wrapped lines.
++static void MODMENU_AddParagraphs(D2WinControlStrc* pTextBox, const char* szText, int nColor)
++{
++    char szLine[1024];
++    while (*szText)
++    {
++        int n = 0;
++        while (szText[n] && szText[n] != '\n' && n < 1023)
++        {
++            szLine[n] = szText[n];
++            ++n;
++        }
++        szLine[n] = 0;
++        if (n && szLine[n - 1] == '\r')
++            szLine[n - 1] = 0;
++        MODMENU_AddLine(pTextBox, szLine[0] ? szLine : " ", nColor, 1);
++        szText += n;
++        if (*szText == '\n')
++            ++szText;
++    }
++}
++
++// The palette the front end draws with (the sky palette's .pl2, whose first 256 entries are red, green, blue, flags).
++static void MODMENU_ReadPalette()
++{
++    if (gbModMenuPalette)
++        return;
++    char szPath[0x104];
++    wsprintfA(szPath, "%s\\palette\\sky\\pal.pl2", gszDataGlobal);
++    unsigned int nSize = 0;
++    unsigned char* pTables = (unsigned char*)ARCHIVE_AllocateBufferAndReadFile(0, szPath, &nSize, ".\\Src\\MainMenus.cpp", __LINE__);
++    if (!pTables)
++        return;
++    if (nSize >= 0x400)
++    {
++        for (int i = 0; i < 256; ++i)
++        {
++            gabModMenuPalette[i * 3] = pTables[i * 4];
++            gabModMenuPalette[i * 3 + 1] = pTables[i * 4 + 1];
++            gabModMenuPalette[i * 3 + 2] = pTables[i * 4 + 2];
++        }
++        gbModMenuPalette = 1;
++    }
++    FOG_Free(pTables, ".\\Src\\MainMenus.cpp", __LINE__, 0);
++}
++
++static void MODMENU_FreeIcon()
++{
++    if (gpModMenuIcon)
++        CONTROL_Destroy(&gpModMenuIcon);
++    gpModMenuIcon = 0;
++    if (gpModMenuIconCel)
++        ARCHIVE_FreeCellFile(gpModMenuIconCel);
++    gpModMenuIconCel = 0;
++}
++
++static unsigned int MODMENU_Le32(const unsigned char* p)
++{
++    return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned int)p[3] << 24);
++}
++
++static void MODMENU_ShowIcon(int nRow)
++{
++    MODMENU_FreeIcon();
++    MODMENU_ReadPalette();
++    if (!gbModMenuPalette)
++        return;
++    int nSize = 0;
++    const unsigned char* pIcon = (const unsigned char*)IBLIS_ModMenuIcon(nRow, gabModMenuPalette, &nSize);
++    if (!pIcon || nSize < 60)
++        return;
++    void* pFile = FOG_Alloc(nSize, ".\\Src\\MainMenus.cpp", __LINE__, 0);
++    memcpy(pFile, pIcon, nSize);
++    CelFileNormalize((D2CelFileStrc*)pFile, &gpModMenuIconCel, ".\\Src\\MainMenus.cpp", __LINE__, -1, 0);
++    if (!gpModMenuIconCel)
++        return;
++    // centred in the 96 x 96 square at the panel's top left
++    const int nWidth = (int)MODMENU_Le32(pIcon + 32), nHeight = (int)MODMENU_Le32(pIcon + 36);
++    gtModMenuIconTemplate.nX = MODMENU_ICON_X + (96 - nWidth) / 2;
++    gtModMenuIconTemplate.nY = MODMENU_ICON_TOP + (96 - nHeight) / 2 + nHeight - 1;
++    gtModMenuIconTemplate.nWidth = nWidth;
++    gtModMenuIconTemplate.nHeight = nHeight;
++    gpModMenuIcon = CONTROL_Create(&gtModMenuIconTemplate);
++}
++
++static void MODMENU_ShowDetails(int nRow)
++{
++    gnModMenuRow = nRow;
++    TEXTBOX_ClearLines(static_cast<D2WinTextBoxStrc*>(gpModMenuName));
++    TEXTBOX_ClearLines(static_cast<D2WinTextBoxStrc*>(gpModMenuInfo));
++    TEXTBOX_ClearLines(static_cast<D2WinTextBoxStrc*>(gpModMenuDescription));
++    MODMENU_FreeIcon();
++    const int nRows = IBLIS_ModMenuRowCount();
++    if (nRow < 0 || nRow >= nRows)
++    {
++        MODMENU_AddLine(gpModMenuName, nRows ? "Choose a mod" : "No mods yet", MODMENU_COLOR_GOLD, 0);
++        MODMENU_AddParagraphs(gpModMenuDescription, nRows ? "Its details show here." : "Put mods in the Mods folder next to the game: a folder, .mpq or .zip for each.", MODMENU_COLOR_WHITE);
++        CONTROL_SetEnabled(gpModMenuToggle, 0);
++        return;
++    }
++    CONTROL_SetEnabled(gpModMenuToggle, 1);
++    const int nState = IBLIS_ModMenuRowState(nRow);
++    MODMENU_SetLabel(gpModMenuToggle, (nState & 1) ? "Remove" : "Add");
++    MODMENU_AddLine(gpModMenuName, IBLIS_ModMenuText(nRow, "name"), MODMENU_COLOR_GOLD, 0);
++    static const char* const kInfo[] = { "version", "author", "kind", "order" };
++    for (int i = 0; i < 4; ++i)
++    {
++        const char* szText = IBLIS_ModMenuText(nRow, kInfo[i]);
++        if (szText[0])
++            MODMENU_AddLine(gpModMenuInfo, szText, i == 3 && (nState & 1) ? MODMENU_COLOR_GREEN : MODMENU_COLOR_WHITE, 0);
++    }
++    MODMENU_ShowIcon(nRow);   // before the problem: a bad icon is one
++    const char* szProblem = IBLIS_ModMenuText(nRow, "problem");
++    if (szProblem[0])
++        MODMENU_AddParagraphs(gpModMenuDescription, szProblem, MODMENU_COLOR_RED);
++    const char* szRequires = IBLIS_ModMenuText(nRow, "requires");
++    if (szRequires[0])
++        MODMENU_AddParagraphs(gpModMenuDescription, szRequires, MODMENU_COLOR_GREY);
++    const char* szDescription = IBLIS_ModMenuText(nRow, "description");
++    if (szDescription[0])
++        MODMENU_AddParagraphs(gpModMenuDescription, szDescription, MODMENU_COLOR_WHITE);
++    const char* szId = IBLIS_ModMenuText(nRow, "id");
++    char szFolder[128];
++    wsprintfA(szFolder, "Mods\\%s", szId);
++    MODMENU_AddLine(gpModMenuDescription, szFolder, MODMENU_COLOR_GREY, 0);
++    TEXTBOX_SetCurrentLine(static_cast<D2WinTextBoxStrc*>(gpModMenuDescription), 0);   // from its first line
++}
++
++static void MODMENU_ShowStatus()
++{
++    TEXTBOX_ClearLines(static_cast<D2WinTextBoxStrc*>(gpModMenuStatus));
++    const char* szProblem = IBLIS_ModMenuStatus();
++    if (szProblem[0])
++        MODMENU_AddParagraphs(gpModMenuStatus, szProblem, MODMENU_COLOR_RED);
++    else if (IBLIS_ModMenuProfile() == 0)
++        MODMENU_AddLine(gpModMenuStatus, "Diablo II with no mods.", MODMENU_COLOR_WHITE, 0);
++    else
++        MODMENU_AddLine(gpModMenuStatus, "This profile loads.", MODMENU_COLOR_GREEN, 0);
++}
++
++static void MODMENU_ShowProfile()
++{
++    TEXTBOX_ClearLines(static_cast<D2WinTextBoxStrc*>(gpModMenuProfileText));
++    char szText[128];
++    const int nProfile = IBLIS_ModMenuProfile();
++    if (nProfile == 0)
++        wsprintfA(szText, "%s", IBLIS_ModMenuProfileName(0));
++    else
++        wsprintfA(szText, "Profile: %.80s", IBLIS_ModMenuProfileName(nProfile));
++    MODMENU_AddLine(gpModMenuProfileText, szText, MODMENU_COLOR_GOLD, 0);
++}
++
++// Fills the list and chooses nRow (scrolled into view).
++static void MODMENU_FillList(int nRow)
++{
++    D2WinTextBoxStrc* pList = static_cast<D2WinTextBoxStrc*>(gpModMenuList);
++    TEXTBOX_ClearLines(pList);
++    const int nRows = IBLIS_ModMenuRowCount();
++    int nOrder = 0;
++    for (int i = 0; i < nRows; ++i)
++    {
++        const int nState = IBLIS_ModMenuRowState(i);
++        char szText[256];
++        if (nState & 1)
++            wsprintfA(szText, "%d. %.200s", ++nOrder, IBLIS_ModMenuText(i, "name"));
++        else
++            wsprintfA(szText, "%.200s", IBLIS_ModMenuText(i, "name"));
++        MODMENU_AddLine(gpModMenuList, szText, (nState & 2) ? MODMENU_COLOR_RED : (nState & 1) ? MODMENU_COLOR_WHITE : MODMENU_COLOR_GREY, 0);
++    }
++    if (nRow >= nRows)
++        nRow = nRows - 1;
++    if (nRow >= 0)
++    {
++        const int nFirst = sub_004FB950_GetFirstVisible(gpModMenuList);
++        const int nVisible = TEXTBOX_GetVisibleLineCount(pList);
++        if (nRow < nFirst || nRow >= nFirst + nVisible)
++            TEXTBOX_SetCurrentLine(pList, nRow < nVisible ? 0 : nRow - nVisible + 1);
++        D2Win_10050_TEXTBOX_SetLine(pList, nRow);
++    }
++    MODMENU_ShowDetails(nRow);
++    MODMENU_ShowProfile();
++    MODMENU_ShowStatus();
++}
++
++static int MODMENU_Selected()
++{
++    return TEXTBOX_GetSelection(static_cast<D2WinTextBoxStrc*>(gpModMenuList));
++}
++
++static void MODMENU_Leave()
++{
++    MODMENU_FreeIcon();
++    IBLIS_ModMenuClose();
++    gpModMenuList = gpModMenuProfileText = gpModMenuName = gpModMenuInfo = gpModMenuDescription = gpModMenuStatus = gpModMenuToggle = 0;
++    gnModMenuRow = -1;
++}
++
++static int __stdcall MODMENU_OnOpen(SMSGHANDLER_PARAMS* pMsg)
++{
++    IBLIS_ModMenuOpen();
++    CHARSEL_CreateBaseScreen();
++    for (int i = 0; i < (int)(sizeof(gatModMenuTemplates) / sizeof(gatModMenuTemplates[0])); ++i)
++    {
++        D2WinControlStrc* pControl = MODMENU_Create(i);
++        switch (i)
++        {
++        case 1: MODMENU_AddLine(pControl, "Mods", MODMENU_COLOR_GOLD, 0); break;
++        case 2: gpModMenuProfileText = pControl; break;
++        case 3: MODMENU_SetLabel(pControl, "Next profile"); break;
++        case 4: MODMENU_SetLabel(pControl, "New profile"); break;
++        case 5: gpModMenuList = pControl; break;
++        case 6: gpModMenuToggle = pControl; MODMENU_SetLabel(pControl, "Add"); break;
++        case 7: MODMENU_SetLabel(pControl, "Up"); break;
++        case 8: MODMENU_SetLabel(pControl, "Down"); break;
++        case 10: gpModMenuName = pControl; break;
++        case 11: gpModMenuInfo = pControl; break;
++        case 12: gpModMenuDescription = pControl; break;
++        case 13: gpModMenuStatus = pControl; break;
++        case 14: MODMENU_SetLabel(pControl, "Cancel"); break;
++        case 15: MODMENU_SetLabel(pControl, "Apply"); break;
++        default: break;
++        }
++    }
++    MODMENU_FillList(IBLIS_ModMenuRowCount() ? 0 : -1);
++    return 1;
++}
++
++static int __stdcall MODMENU_OnListClick(SMSGHANDLER_PARAMS* pMsg)
++{
++    const int nRow = MODMENU_Selected();
++    if (nRow >= 0 && nRow == gnModMenuRow && MAINMENUS_IsDoubleClick(pMsg))
++    {
++        MODMENU_FillList(IBLIS_ModMenuToggle(nRow));
++        return 1;
++    }
++    if (nRow != gnModMenuRow)
++        MODMENU_ShowDetails(nRow);
++    return 1;
++}
++
++static int __stdcall MODMENU_OnPoll(SMSGHANDLER_PARAMS* pMsg)
++{
++    if (gpModMenuList)
++    {
++        const int nRow = MODMENU_Selected();
++        if (nRow != gnModMenuRow)
++            MODMENU_ShowDetails(nRow);
++    }
++    return 1;
++}
++
++static int __stdcall MODMENU_OnToggle(SMSGHANDLER_PARAMS* pMsg)
++{
++    const int nRow = MODMENU_Selected();
++    if (nRow >= 0)
++        MODMENU_FillList(IBLIS_ModMenuToggle(nRow));
++    return 1;
++}
++
++static int __stdcall MODMENU_OnUp(SMSGHANDLER_PARAMS* pMsg)
++{
++    const int nRow = MODMENU_Selected();
++    if (nRow >= 0)
++        MODMENU_FillList(IBLIS_ModMenuMove(nRow, -1));
++    return 1;
++}
++
++static int __stdcall MODMENU_OnDown(SMSGHANDLER_PARAMS* pMsg)
++{
++    const int nRow = MODMENU_Selected();
++    if (nRow >= 0)
++        MODMENU_FillList(IBLIS_ModMenuMove(nRow, 1));
++    return 1;
++}
++
++static int __stdcall MODMENU_OnNextProfile(SMSGHANDLER_PARAMS* pMsg)
++{
++    IBLIS_ModMenuSetProfile(IBLIS_ModMenuProfile() + 1);
++    MODMENU_FillList(IBLIS_ModMenuRowCount() ? 0 : -1);
++    return 1;
++}
++
++static int __stdcall MODMENU_OnNewProfile(SMSGHANDLER_PARAMS* pMsg)
++{
++    IBLIS_ModMenuNewProfile();
++    MODMENU_FillList(MODMENU_Selected());
++    return 1;
++}
++
++static int __stdcall MODMENU_OnCancel(SMSGHANDLER_PARAMS* pMsg)
++{
++    MODMENU_Leave();
++    MAINMENUS_ShowMainMenu();
++    return 1;
++}
++
++static int __stdcall MODMENU_OnApply(SMSGHANDLER_PARAMS* pMsg)
++{
++    const char* szProblem = 0;
++    const int nResult = IBLIS_ModMenuApply(&szProblem);   // on a restart it doesn't return
++    if (nResult < 0)
++    {
++        TEXTBOX_ClearLines(static_cast<D2WinTextBoxStrc*>(gpModMenuStatus));
++        MODMENU_AddParagraphs(gpModMenuStatus, szProblem && szProblem[0] ? szProblem : "Can't apply this profile.", MODMENU_COLOR_RED);
++        return 1;
++    }
++    MODMENU_Leave();
++    MAINMENUS_ShowMainMenu();
++    return 1;
++}
++
++void MODMENU_AddMainMenuButton()
++{
++    if (!IBLIS_ModMenuAvailable())
++        return;
++    D2WinControlStrc* pButton = CONTROL_Create(&gatModMenuButtons[FOG_IsExpansion() ? 0 : 1]);
++    gapControlsB[gnControlCountB++] = pButton;
++    MODMENU_SetLabel(pButton, "Mods");
++}

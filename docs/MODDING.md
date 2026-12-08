@@ -63,6 +63,9 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
   lock (each gameplay mod's id, version and content hash, and the token) and the mods exempt from it; `-modlog`
   logs every join with both locks and the answer. Without a profile the packet and the answers are 1.14d's.
   Checked in two games over TCP/IP: docs/DIFFERENCES.md, "Multiplayer lock".
+- **The Mods screen** (2026-12-08): a Mods button on the main menu opens a screen to pick a profile, add mods to it,
+  remove them and put them in order, with each mod's icon and details; Apply saves the profile and restarts the
+  game with it. See "The Mods screen" below (engine/platform/Mods.cpp, engine/patches/0120-mod-menu.patch).
 - Not yet: pins; deleting a character in the game leaves its `.mods` behind; naming each differing mod in the
   refusal (it needs the host's list: Crossroads' game list carries it, M6).
 
@@ -120,6 +123,41 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
 - `events` lists the D2R events the mod turns on (see "Events" below): so far `"pandemonium"`.
 - `sharedStashPages` (0 to 16) gives the stash D2R's Personal and Shared tabs, with that many shared pages (see
   "Shared stash" under "Saves per profile"). The most any mod in the profile asks for wins.
+- `author`, `description` and `icon` are for the Mods screen (below). `description` is plain text; `\n` starts a new
+  paragraph. `icon` is a file inside the mod: a `.png` (any colour type, not interlaced, at most 1024x1024; scaled
+  down to fit 96x96) or a one-frame `.dc6` (at most 96x96, drawn as it is). Make it square, 96x96 or 64x64, on a
+  see-through background. A PNG's colours are matched to the front end's palette, so keep it to strong, simple
+  shapes; a pixel less than half opaque is see-through. An `icon` that isn't a `.png` or `.dc6` inside the mod
+  stops loading like any manifest mistake; one that can't be read is named on the Mods screen, and the mod loads.
+
+### The Mods screen
+
+The main menu has a **Mods** button under Other Multiplayer when a `Mods` folder sits next to the exe (or the game
+runs with a profile); `-nomodmenu` hides it. Decided 2026-12-08 (the owner): a mod loader screen, with an icon each
+mod can bring, shown next to its details.
+
+- **Left:** the profile shown (it starts on the one the game runs with; "No mods" is vanilla), **Next profile**
+  (cycles through `Profiles\*.txt`, then "No mods") and **New profile** (an empty `Profile1`, `Profile2`, ...).
+  Under them, every mod in `Mods\`: the profile's mods first, numbered in its order (white), then the others by
+  name (grey). A mod with a problem is red: its manifest doesn't read, it's in `Mods\` twice, or the profile names
+  it and it isn't there. **Add** / **Remove** puts the chosen mod at the end of the profile or takes it out (double
+  click does the same); **Up** and **Down** move it in the order. Adding a mod while "No mods" is shown makes a new
+  profile for it.
+- **Right:** the chosen mod's icon (its manifest's `icon`), name, version, author, kind and place in the load order;
+  then its problem in red, its requirements, its `description` (scrolling) and its folder. At the bottom, whether
+  the profile loads: the screen checks the order as loading does (requirements and their versions, incompatible
+  mods, cycles), and says what stops it.
+- **Apply** (Enter) refuses a profile that wouldn't load, naming why. Otherwise it writes `Profiles\<name>.txt`
+  (one id a line, with two comment lines at the top; a hand-written profile's comments aren't kept), sets
+  `-profile <name>` in IblisEngine.ini (taking out any other `-profile`, keeping every other flag and comment; for
+  "No mods" the `-profile` is only taken out) and, when that isn't what the game started with, starts the game again
+  with the same command line and the new `-profile`, and closes this one. **Cancel** (Esc) changes nothing.
+- The screen reads manifests with the loader's own code, so it agrees with what loading would say. An `.mpq` mod's
+  archive is opened only to read its manifest and icon, then closed; a `.zip` mod's manifest and icon are unpacked
+  into its cache folder as when it loads.
+- Checked: tests/mods/test-menu (a 128x128 RGBA PNG icon) and, beside it in a test game folder, a classic mod, a
+  mod whose manifest isn't valid JSON, a mod with a DC6 icon, a `.zip` mod with a palette PNG icon and a missing requirement, and a profile
+  naming a mod that isn't installed (docs/DIFFERENCES.md, "Mods screen").
 
 ### Events
 

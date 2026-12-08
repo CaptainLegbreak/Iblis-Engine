@@ -1,0 +1,9 @@
+{
+  "id": "test-menu",
+  "name": "Test: Mods screen",
+  "version": "1.2.0",
+  "author": "Iblis Engine",
+  "description": "A mod with nothing in it but this manifest and an icon, to check the Mods screen: its name, version, author and description, and its icon (a 128x128 PNG with see-through corners, shown scaled to 96x96).\nThis second paragraph checks line breaks and wrapping in the description box, which scrolls when the text is longer than the box.",
+  "icon": "icon.png",
+  "kind": "visual"
+}
