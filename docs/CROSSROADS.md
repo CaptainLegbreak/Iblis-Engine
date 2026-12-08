@@ -298,6 +298,17 @@ from what Iblis Codex shows D2Game asks of it:
     character (a 335-byte save) is listed, joins an open realm's game and spawns; after Save & Exit its save
     comes back in four parts and is written to its folder (980 bytes), and the client is back in the lobby.
 
+- **The game server on Linux** (docs/LINUX.md, L5; `engine/linux.sh`): `tools/linux_build.sh` builds the engine's
+  game with its mods, Crossroads client and game server code. Its `Game -server -crossroads-realm ADDRESS` runs
+  headless and natively on Linux.
+  - The engine's own code builds for both: on Linux, the game's wide text is held in `char16_t` strings
+    (engine/platform/WideText.h), as the C++ library's `std::wstring` is 4-byte there. The game server's log goes
+    through the Win32 file calls, which take its Windows path on Linux too.
+  - **Checked:** a realm (`crossroads`) and the Linux game server, with two Windows clients (the x64 build under
+    Wine). One client created a game on the realm, and the other joined it from the game list. Each saw the other
+    in the Rogue Encampment; both saved and left, the server sent both saves to the realm, and the game closed. The
+    14 replay cases stay identical against stock 1.14d, natively on Linux and on Windows.
+
 ## What the server is not
 
 - Not Blizzard's: no CD key or product checks against Blizzard, no ladder or realm, no warden, no Blizzard

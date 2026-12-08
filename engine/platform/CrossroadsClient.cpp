@@ -10,6 +10,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
+#include "WideText.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -313,29 +314,29 @@ extern "C" int IBLIS_CrossroadsPort()
 extern "C" const wchar_t* IBLIS_CrossroadsRename(unsigned short nIndex, const wchar_t* pText)
 {
     static const wchar_t* aSeen[0x10000];       // the text the copy was made from
-    static std::wstring* aCopies[0x10000];
+    static IblisWideString* aCopies[0x10000];
     if (!pText)
         return pText;
     if (aSeen[nIndex] == pText)
-        return aCopies[nIndex] ? aCopies[nIndex]->c_str() : pText;
+        return aCopies[nIndex] ? IblisWidePtr(*aCopies[nIndex]) : pText;
     // A gateway is a Crossroads server.
     static const wchar_t* const kFrom[] = {L"Battle.net", L"BATTLE.NET", L"battle.net", L"Battle.Net", L"BattleNet", L"Battlenet", L"Gateway", L"GATEWAY", L"gateway"};
     static const wchar_t* const kTo[] = {L"Crossroads", L"CROSSROADS", L"crossroads", L"Crossroads", L"Crossroads", L"Crossroads", L"Server", L"SERVER", L"server"};
-    std::wstring s = pText;
+    IblisWideString s = IblisWide(pText);
     bool bChanged = false;
     for (size_t i = 0; i < sizeof(kFrom) / sizeof(kFrom[0]); ++i)
     {
-        const size_t nFrom = std::wcslen(kFrom[i]);
-        const size_t nTo = std::wcslen(kTo[i]);
-        for (size_t n = s.find(kFrom[i]); n != std::wstring::npos; n = s.find(kFrom[i], n + nTo))
+        const IblisWideString sFrom = IblisWide(kFrom[i]);
+        const IblisWideString sTo = IblisWide(kTo[i]);
+        for (size_t n = s.find(sFrom); n != IblisWideString::npos; n = s.find(sFrom, n + sTo.size()))
         {
-            s.replace(n, nFrom, kTo[i]);
+            s.replace(n, sFrom.size(), sTo);
             bChanged = true;
         }
     }
     std::lock_guard<std::mutex> tGuard(Lock());
     delete aCopies[nIndex];
-    aCopies[nIndex] = bChanged ? new std::wstring(s) : nullptr;
+    aCopies[nIndex] = bChanged ? new IblisWideString(s) : nullptr;
     aSeen[nIndex] = pText;
-    return bChanged ? aCopies[nIndex]->c_str() : pText;
+    return bChanged ? IblisWidePtr(*aCopies[nIndex]) : pText;
 }
