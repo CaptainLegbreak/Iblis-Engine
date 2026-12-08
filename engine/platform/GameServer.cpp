@@ -63,7 +63,7 @@ int __stdcall SrvCreateNewEmptyGame(char* szGameName, const char* szPassword, co
 int __stdcall SrvRecvDatabaseCharacter(int nClientId, const unsigned char* pSaveData, unsigned short nSaveSize,
                                        unsigned short nTotalSize, int nResult, int nUnused,
                                        D2FileTimeStrc* pSaveCreationTimestamp, int nCharSaveTransactionToken);
-// Crossroads' open realms (C11, engine/patches/0109-open-realm.patch): a game's type (1, a TCP/IP game's: the
+// Crossroads' open realms (C11, engine/patches/0111-open-realm.patch): a game's type (1, a TCP/IP game's: the
 // players' saves come from and go to their clients) and a joining client's go-ahead (the game's packet 2).
 extern "C" void IBLIS_ServerSetGameType(int nGameId, int nGameType);
 extern "C" int IBLIS_ServerClientReady(int nClientId, D2FileTimeStrc* pTime);
