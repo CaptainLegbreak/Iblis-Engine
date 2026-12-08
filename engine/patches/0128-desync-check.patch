@@ -1,0 +1,375 @@
+diff -ruN a/Source/D2Client/GAME/SCmd.cpp b/Source/D2Client/GAME/SCmd.cpp
+--- a/Source/D2Client/GAME/SCmd.cpp	2026-12-08 12:37:16.430360292 -0800
++++ b/Source/D2Client/GAME/SCmd.cpp	2026-12-08 12:37:07.649361815 -0800
+@@ -3032,6 +3032,45 @@
+     ++pBuffer->nCount;
+ }
+ 
++#include "IblisPlatform.h"   // Iblis Engine: the online desync check (F2)
++#include "IblisDesync.h"
++int __stdcall CLIENT_Send(int nSize, int nFlags, void* pData);
++
++// Iblis Engine: the server's checkpoint (F2, docs/DESYNC.md): what this client should hold of its player, compared
++// on arrival, when every packet the server sent before it has been applied. A difference is logged and reported.
++static void SCMD_IblisDesyncCheckpoint(const unsigned char* pPacket)
++{
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    if (!pPlayer)
++    {
++        return;
++    }
++
++    int nFrame;
++    unsigned int nStats, nItems;
++    unsigned short nCount;
++    memcpy(&nFrame, pPacket + 1, 4);
++    memcpy(&nStats, pPacket + 5, 4);
++    memcpy(&nItems, pPacket + 9, 4);
++    memcpy(&nCount, pPacket + 13, 2);
++    char szDetail[4096];
++    const IblisDesyncState t = IblisDesyncOf(pPlayer, szDetail, sizeof(szDetail));
++    if (t.nStats == nStats && t.nItems == nItems && t.nCount == nCount)
++    {
++        return;
++    }
++
++    IBLIS_DesyncDiffered(nFrame, nStats, nItems, nCount, t.nStats, t.nItems, t.nCount, szDetail);
++    const unsigned short nOwnCount = (unsigned short)t.nCount;
++    unsigned char aReport[IBLIS_DESYNC_PACKET_SIZE];
++    aReport[0] = IBLIS_DESYNC_REPORT;
++    memcpy(aReport + 1, &nFrame, 4);
++    memcpy(aReport + 5, &t.nStats, 4);
++    memcpy(aReport + 9, &t.nItems, 4);
++    memcpy(aReport + 13, &nOwnCount, 2);
++    CLIENT_Send(sizeof(aReport), 0, aReport);
++}
++
+ // 0x0045F7B0
+ void __fastcall SCMD_ProcessPackets(unsigned char* pData, int nSize)
+ {
+@@ -3060,6 +3099,16 @@
+         }
+ 
+         unsigned short nLength = (unsigned short)nPacketSize;
++        if (nId == IBLIS_DESYNC_CHECKPOINT && nLength == IBLIS_DESYNC_PACKET_SIZE)   // Iblis Engine: F2
++        {
++            SCMD_IblisDesyncCheckpoint(pPacket);
++            gnPacketBytes += nLength;
++            nRemaining -= nLength;
++            pPacket += nLength;
++            gnLastPacketId = nId;
++            continue;
++        }
++
+         D2_ASSERT(nId < 0xAF, 0x1449);
+         D2PacketTableEntryStrc* pEntry = &gaPacketTable[nId];
+         if (pEntry->nSize != -1)
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-08 12:37:16.571173124 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-08 12:37:07.650549546 -0800
+@@ -1755,7 +1755,9 @@
+     *(unsigned short*)tPacket.nServerToken = wJoinId;
+     // Iblis Engine: with a profile, the multiplayer lock (E6) in the version and the constant the server never reads.
+     *(int*)tPacket.nVersion = IBLIS_ModLockVersion(GAME_GetComInterface()->pfnGetVersion());
+-    *(unsigned int*)tPacket.nKey1 = FOG_IsExpansion() ? 0xED5DCC50 : 0x2185EDD6;
++    // Iblis Engine: an engine client marks itself in the product constant, which 1.14d's server never reads, to
++    // take the desync check's checkpoints (F2, docs/DESYNC.md); -nodesynccheck sends 1.14d's.
++    *(unsigned int*)tPacket.nKey1 = IBLIS_DesyncJoinKey(FOG_IsExpansion() ? 0xED5DCC50 : 0x2185EDD6);
+     *(unsigned int*)tPacket.nKey2 = IBLIS_ModLockKey(0x91A519B6);
+     tPacket.nLanguage = STRTABLE_GetLanguage();
+     tPacket.nClass = CHAT_HasClassOverride() ? sub_0047AA20_GetClassOverride() : gnCharClass;
+diff -ruN a/Source/D2Game/GAME/CCmd.cpp b/Source/D2Game/GAME/CCmd.cpp
+--- a/Source/D2Game/GAME/CCmd.cpp	2026-12-08 12:37:16.541115065 -0800
++++ b/Source/D2Game/GAME/CCmd.cpp	2026-12-08 12:37:07.652048946 -0800
+@@ -128,6 +128,7 @@
+         int n3C = 0;
+         int n40 = 0;
+         GAME_LogMessage(6, "[JOIN 1] %d clientid - Begin", nClientId);
++        IBLIS_DesyncJoin(nClientId, p67->dwProductConstant);   // Iblis Engine: whether it takes checkpoints (F2)
+         if (!gpD2EventCallbackTable)
+         {
+             const unsigned int nErrorCode = CCMD_CanClientJoinGame(p67->nGameId, p67->dwVersion, p67->szClientName, p67->dwJoinConstant);
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-08 12:37:16.532690159 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-08 12:37:07.652554563 -0800
+@@ -2290,6 +2290,49 @@
+     return IBLIS_TerrorMonsterLevelForGame(nLevelId, pGame->nDifficulty, IBLIS_TerrorCharacterLevel(pGame), nLevel, pGame->pad0x6F);
+ }
+ 
++#include "IblisPlatform.h"   // Iblis Engine: the online desync check (F2)
++#include "IblisDesync.h"
++int __fastcall NET_IsLocalConnection();
++
++// Iblis Engine: the online desync check (F2, docs/DESYNC.md). Every 5 seconds, after the frame's updates have gone
++// to the clients, each engine client gets a checkpoint: what it should hold of its player (Include/IblisDesync.h).
++static void GAME_IblisDesyncCheckpoints(D2GameStrc* pGame)
++{
++    const int bLocal = NET_IsLocalConnection();
++    if (pGame->dwGameFrame % IBLIS_DESYNC_INTERVAL || !IBLIS_DesyncCheck(bLocal))
++    {
++        return;
++    }
++
++    for (D2ClientStrc* pClient = pGame->pClientList; pClient; pClient = pClient->pNext)
++    {
++        // single player's client is this program (it sends no join packet to mark itself)
++        if (pClient->dwClientState != CLIENTSTATE_INGAME || !(bLocal || IBLIS_DesyncEngineClient(pClient->dwClientId)))
++        {
++            continue;
++        }
++
++        D2UnitStrc* pPlayer = CLIENTS_GetPlayerFromClient(pClient, 0);
++        if (!pPlayer || pPlayer->dwUnitType != UNIT_PLAYER)
++        {
++            continue;
++        }
++
++        char szDetail[4096];
++        const IblisDesyncState t = IblisDesyncOf(pPlayer, szDetail, sizeof(szDetail));
++        const int nFrame = pGame->dwGameFrame;
++        const unsigned short nCount = (unsigned short)t.nCount;
++        unsigned char aPacket[IBLIS_DESYNC_PACKET_SIZE];
++        aPacket[0] = IBLIS_DESYNC_CHECKPOINT;
++        memcpy(aPacket + 1, &nFrame, 4);
++        memcpy(aPacket + 5, &t.nStats, 4);
++        memcpy(aPacket + 9, &t.nItems, 4);
++        memcpy(aPacket + 13, &nCount, 2);
++        SERVER_SendPacketToClient(0, pClient->dwClientId, aPacket, sizeof(aPacket));
++        IBLIS_DesyncSent(pClient->dwClientId, nFrame, t.nStats, t.nItems, t.nCount, szDetail);
++    }
++}
++
+ void __fastcall GAME_UpdateProgress(D2GameStrc* pGame)
+ {
+     const int nDebugBreakTrigger = pGame->nDebugBreakTrigger;
+@@ -2317,6 +2360,7 @@
+     GAME_UpdatePendingRooms(pGame);
+     EVENT_IterateEvents(pGame);
+     GAME_UpdateAllClients(pGame);
++    GAME_IblisDesyncCheckpoints(pGame);   // Iblis Engine: F2
+     LEVEL_UpdateQueuedUnitsInAllActs(pGame);
+     LEVEL_FreeDrlgDeletes(pGame);
+ 
+diff -ruN a/Source/D2Game/PLAYER/PlrMsg.cpp b/Source/D2Game/PLAYER/PlrMsg.cpp
+--- a/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-08 12:37:16.557818514 -0800
++++ b/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-08 12:37:07.653108341 -0800
+@@ -4963,6 +4963,7 @@
+     switch (nHeader)
+     {
+     case 20: case 21: case 60: case 67: case 102:
++    case 0x64:   // Iblis Engine: the desync check's report (IBLIS_DESYNC_REPORT), whatever the player is doing (F2)
+         bIgnore = 0;
+         break;
+     case 32: case 38:
+@@ -5131,6 +5132,35 @@
+ int __fastcall D2GAME_PACKETCALLBACK_Rcv0x60_SwapWeapons(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pPacket, int nSize); // 0x0054CE70
+ int __fastcall D2GAME_PACKETCALLBACK_Rcv0x63_ShiftLeftClickItemToBelt(D2GameStrc* ptGame, D2UnitStrc* pUnit, void* pPacket, int nSize); // 0x0054D520
+ 
++#include "IblisPlatform.h"   // Iblis Engine: the online desync check (F2)
++#include "IblisDesync.h"
++#include "D2GameClient.h"
++
++// Iblis Engine: an engine client's report that its player differed from a checkpoint (F2, docs/DESYNC.md): logged
++// with what the server sent. Only an engine client sends it, and only after an engine server's checkpoint.
++static int __fastcall D2GAME_PACKETCALLBACK_Rcv0x64_IblisDesyncReport(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pPacket, int nSize)
++{
++    if (nSize != IBLIS_DESYNC_PACKET_SIZE || !pUnit || pUnit->dwUnitType != UNIT_PLAYER)
++    {
++        return 3;
++    }
++
++    const unsigned char* p = (const unsigned char*)pPacket;
++    int nFrame;
++    unsigned int nStats, nItems;
++    unsigned short nCount;
++    memcpy(&nFrame, p + 1, 4);
++    memcpy(&nStats, p + 5, 4);
++    memcpy(&nItems, p + 9, 4);
++    memcpy(&nCount, p + 13, 2);
++    D2ClientStrc* pClient = UnitGetClient(pUnit, __FILE__, __LINE__);
++    if (pClient)
++    {
++        IBLIS_DesyncReported(pClient->dwClientId, pClient->szName, nFrame, nStats, nItems, nCount);
++    }
++    return 0;
++}
++
+ extern D2UnkPlrMsgStrc gaUnitModeMessages[20] = {
+     { (void (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2ClientStrc *, int))&PLRMSG_SendDeathMode, 8, 8 },
+     { (void (__fastcall *)(D2GameStrc *, D2UnitStrc *, D2ClientStrc *, int))&PLRMSG_SendNeutralMode, 7, 7 },
+@@ -5263,7 +5293,7 @@
+     { (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, unsigned char*, int))&D2GAME_PACKETCALLBACK_Rcv0x61_DropPickupMercItem, 1 },
+     { (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, unsigned char*, int))&D2GAME_PACKETCALLBACK_Rcv0x62_ResurrectMerc, 1 },
+     { (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, unsigned char*, int))&D2GAME_PACKETCALLBACK_Rcv0x63_ShiftLeftClickItemToBelt, 1 },
+-    { 0 },
++    { (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, unsigned char*, int))&D2GAME_PACKETCALLBACK_Rcv0x64_IblisDesyncReport, 1 },
+     { 0 },
+     { (int (__fastcall *)(D2GameStrc *, D2UnitStrc *, unsigned char*, int))&D2GAME_PACKETCALLBACK_Rcv0x66_Ignored }
+ }; // 0x006E0D18
+diff -ruN a/Source/D2Net/Unknown_0052B920.cpp b/Source/D2Net/Unknown_0052B920.cpp
+--- a/Source/D2Net/Unknown_0052B920.cpp	2026-12-07 02:57:20.167165637 -0800
++++ b/Source/D2Net/Unknown_0052B920.cpp	2026-12-08 12:37:07.653671058 -0800
+@@ -21,6 +21,10 @@
+     }
+ 
+     *pSize = ganServerPacketSizeTable[nHeader];
++    if (nHeader == 0x2D)
++    {
++        *pSize = 15;   // Iblis Engine: the desync check's checkpoint (F2, Include/IblisDesync.h), unused in 1.14d
++    }
+     if (*pSize == 0)
+     {
+         return 0;
+@@ -254,6 +258,10 @@
+     }
+ 
+     *pSize = ganClientPacketSizes[nHeader];
++    if (nHeader == 0x64)
++    {
++        *pSize = 15;   // Iblis Engine: the desync check's report (F2, Include/IblisDesync.h), unused in 1.14d
++    }
+     if (!*pSize)
+     {
+         return 0;
+diff -ruN a/Source/Include/IblisDesync.h b/Source/Include/IblisDesync.h
+--- a/Source/Include/IblisDesync.h	1969-12-31 16:00:00.000000000 -0800
++++ b/Source/Include/IblisDesync.h	2026-12-08 12:37:07.653764484 -0800
+@@ -0,0 +1,120 @@
++#pragma once
++// Iblis Engine: the online desync check (docs/DESYNC.md, ARCHITECTURE.md F2). What a client mirrors of its own
++// player exactly, hashed the same way on the server (D2Game's checkpoint) and the client (D2Client's answer), from
++// the same D2Common calls: the player's base stats that the server sends it, and the place of every item it owns
++// (the inventory, its equipment, belt, stash and cube, and the cursor). Life, mana and stamina are left out: the
++// client regenerates them itself between the server's updates.
++
++#include "D2Structs.h"
++#include "D2ItemsWorld.h"
++#include "D2Path.h"
++
++
++int __stdcall STATLIST_GetUnitBaseStat(D2UnitStrc* pUnit, int nStatId, int nLayer);
++D2UnitStrc* __stdcall INVENTORY_GetFirstItem(D2InventoryStrc* pInventory);
++D2UnitStrc* __stdcall INVENTORY_GetNextItem(D2UnitStrc* pItem);
++D2UnitStrc* __stdcall INVENTORY_UnitIsItem(D2UnitStrc* pItem);
++D2UnitStrc* __stdcall INVENTORY_GetCursorItem(D2InventoryStrc* pInventory);
++
++// The packets: the server's checkpoint (0x2D, unused in 1.14d) and the client's report (0x64, unused in 1.14d),
++// both: header, the server's game frame, the stats hash, the items hash, the item count.
++#define IBLIS_DESYNC_CHECKPOINT 0x2D
++#define IBLIS_DESYNC_REPORT 0x64
++#define IBLIS_DESYNC_PACKET_SIZE 15
++#define IBLIS_DESYNC_INTERVAL 125   // frames: every 5 seconds
++
++struct IblisDesyncState
++{
++    unsigned int nStats;
++    unsigned int nItems;
++    unsigned int nCount;
++};
++
++static inline unsigned int IblisDesyncHash(unsigned int h, unsigned int v)
++{
++    for (int i = 0; i < 4; ++i)
++        h = (h ^ ((v >> (8 * i)) & 0xFF)) * 16777619u;   // FNV-1a
++    return h;
++}
++
++// The log's text, written here: the header includes no C library (the Linux build renames the game's).
++static inline void IblisDesyncText(char* szDetail, int nSize, const char* szText)
++{
++    if (!szDetail || nSize <= 0)
++        return;
++    int n = 0;
++    while (n < nSize - 1 && szDetail[n])
++        ++n;
++    while (n < nSize - 1 && *szText)
++        szDetail[n++] = *szText++;
++    szDetail[n] = 0;
++}
++
++static inline void IblisDesyncNumber(char* szDetail, int nSize, const char* szBefore, int nValue)
++{
++    char a[16];
++    int i = 15;
++    a[i] = 0;
++    unsigned int u = nValue < 0 ? 0u - (unsigned int)nValue : (unsigned int)nValue;
++    do
++    {
++        a[--i] = (char)('0' + u % 10);
++        u /= 10;
++    } while (u);
++    if (nValue < 0)
++        a[--i] = '-';
++    IblisDesyncText(szDetail, nSize, szBefore);
++    IblisDesyncText(szDetail, nSize, a + i);
++}
++
++// The player's stats and items, hashed; szDetail (nSize bytes, may be null) gets the values, for the log.
++static inline IblisDesyncState IblisDesyncOf(D2UnitStrc* pPlayer, char* szDetail, int nSize)
++{
++    // strength, energy, dexterity, vitality, stat points, skill points, level, experience, gold, stashed gold
++    static const int kStats[] = {0, 1, 2, 3, 4, 5, 12, 13, 14, 15};
++    IblisDesyncState t = {2166136261u, 2166136261u, 0};
++    if (szDetail && nSize > 0)
++        szDetail[0] = 0;
++    IblisDesyncText(szDetail, nSize, "stats");
++    for (unsigned int i = 0; i < sizeof(kStats) / sizeof(kStats[0]); ++i)
++    {
++        const int nValue = STATLIST_GetUnitBaseStat(pPlayer, kStats[i], 0);
++        t.nStats = IblisDesyncHash(IblisDesyncHash(t.nStats, kStats[i]), (unsigned int)nValue);
++        IblisDesyncNumber(szDetail, nSize, " ", kStats[i]);
++        IblisDesyncNumber(szDetail, nSize, "=", nValue);
++    }
++    IblisDesyncText(szDetail, nSize, "; items");
++    if (!pPlayer->pInventory)
++        return t;
++    // The items in the inventory's own order, which the server and the client keep alike; then the cursor's.
++    D2UnitStrc* pCursor = INVENTORY_GetCursorItem(pPlayer->pInventory);
++    bool bCursorListed = false;
++    for (D2UnitStrc* pNode = INVENTORY_GetFirstItem(pPlayer->pInventory);; pNode = INVENTORY_GetNextItem(pNode))
++    {
++        D2UnitStrc* pItem = pNode ? INVENTORY_UnitIsItem(pNode) : (bCursorListed ? 0 : pCursor);
++        if (pItem == pCursor)
++            bCursorListed = true;
++        if (pItem)
++        {
++            const unsigned int nPage = pItem->pItemData ? (unsigned int)(unsigned char)pItem->pItemData->nInvPage : 0xFF;
++            const unsigned int nBody = pItem->pItemData ? pItem->pItemData->nBodyLoc : 0xFF;
++            const unsigned int aFields[] = {pItem->dwUnitId, (unsigned int)pItem->dwClassId,
++                                            (unsigned int)pItem->dwItemMode, nPage, nBody,
++                                            pItem->pStaticPath ? (unsigned int)pItem->pStaticPath->nXPos : 0,
++                                            pItem->pStaticPath ? (unsigned int)pItem->pStaticPath->nYPos : 0};
++            for (unsigned int i = 0; i < sizeof(aFields) / sizeof(aFields[0]); ++i)
++                t.nItems = IblisDesyncHash(t.nItems, aFields[i]);
++            ++t.nCount;
++            IblisDesyncNumber(szDetail, nSize, " ", (int)aFields[0]);
++            IblisDesyncNumber(szDetail, nSize, ":", (int)aFields[1]);
++            IblisDesyncNumber(szDetail, nSize, " mode ", (int)aFields[2]);
++            IblisDesyncNumber(szDetail, nSize, " page ", (int)(signed char)aFields[3]);
++            IblisDesyncNumber(szDetail, nSize, " body ", (int)aFields[4]);
++            IblisDesyncNumber(szDetail, nSize, " at ", (int)aFields[5]);
++            IblisDesyncNumber(szDetail, nSize, ",", (int)aFields[6]);
++        }
++        if (!pNode)
++            break;
++    }
++    return t;
++}
+diff -ruN a/Source/Include/IblisPlatform.h b/Source/Include/IblisPlatform.h
+--- a/Source/Include/IblisPlatform.h	2026-12-08 12:37:16.496998242 -0800
++++ b/Source/Include/IblisPlatform.h	2026-12-08 12:37:07.653832981 -0800
+@@ -28,6 +28,14 @@
+ extern "C" int IBLIS_CrossroadsPort();
+ extern "C" const wchar_t* IBLIS_CrossroadsRename(unsigned short nIndex, const wchar_t* pText);   // Battle.net -> Crossroads
+ // The multiplayer content lock (E6, docs/MODDING.md "Multiplayer"): without a profile each returns 1.14d's value.
++// The online desync check (F2, docs/DESYNC.md, engine/platform/Desync.cpp): Include/IblisDesync.h hashes.
++extern "C" int IBLIS_DesyncCheck(int bLocal);                        // the server: send checkpoints in this game
++extern "C" unsigned int IBLIS_DesyncJoinKey(unsigned int nKey);      // the client: the join packet's nKey1
++extern "C" void IBLIS_DesyncJoin(int nClientId, unsigned int nKey);  // the server: a client joining with that key
++extern "C" int IBLIS_DesyncEngineClient(int nClientId);              // the server: whether it takes checkpoints
++extern "C" void IBLIS_DesyncSent(int nClientId, int nFrame, unsigned int nStats, unsigned int nItems, unsigned int nCount, const char* szDetail);
++extern "C" void IBLIS_DesyncReported(int nClientId, const char* szName, int nFrame, unsigned int nStats, unsigned int nItems, unsigned int nCount);
++extern "C" void IBLIS_DesyncDiffered(int nFrame, unsigned int nServerStats, unsigned int nServerItems, unsigned int nServerCount, unsigned int nStats, unsigned int nItems, unsigned int nCount, const char* szDetail);
+ extern "C" int IBLIS_ModLockVersion(int nVersion);                 // the join packet's version: 0xE, or the lock's
+ extern "C" unsigned int IBLIS_ModLockKey(unsigned int nKey);       // the join packet's nKey2: 1.14d's, or the lock's token
+ extern "C" unsigned int IBLIS_ModLockCheck(int nVersion, unsigned int nKey, const char* szClientName);   // the host's answer: 0, 0x10 or 0x30
