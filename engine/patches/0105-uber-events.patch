@@ -1,0 +1,179 @@
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-07 17:31:46.967822529 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-07 17:31:38.919438053 -0800
+@@ -4023,6 +4023,7 @@
+     pGame->nUberFields[5] = 0;
+     pGame->nUberFields[6] = 0;
+     pGame->nUberFields[7] = 0;
++    memset(pGame->unused0x1DCC, 0, sizeof(pGame->unused0x1DCC));   // Iblis Engine: Diablo's clone (UNIT/SUNITNPC.CPP)
+ 
+     pGame->nDifficulty = (nFlags >> 12) & 7;
+ 
+diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-07 17:31:46.305194975 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-07 17:31:38.921285112 -0800
+@@ -3607,6 +3607,18 @@
+         return 0;
+     }
+ 
++    // Iblis Engine: Diablo's clone comes in the superunique's place, at the spot it was given, once he walks the earth
++    // in this game (UNIT/SUNITNPC.CPP), as D2R's spawn does (0x140499BA0); the superunique may still come later
++    int* pnIblisClone = (int*)pGame->unused0x1DCC;
++    if (pnIblisClone[0] == 1)
++    {
++        if (D2UnitStrc* pClone = D2GAME_SpawnMonster(pGame, pRoom, nX, nY, MONSTER_DIABLOCLONE, 1, 10, 0))
++        {
++            pnIblisClone[0] = 2;
++            return pClone;
++        }
++    }
++
+     int nSpawnY;
+     int nSpawnX;
+     if (pSuperUniquesTxtRecord->nAutopos)
+diff -ruN a/Source/D2Game/Quests/a1q4.cpp b/Source/D2Game/Quests/a1q4.cpp
+--- a/Source/D2Game/Quests/a1q4.cpp	2026-12-07 17:31:46.108619693 -0800
++++ b/Source/D2Game/Quests/a1q4.cpp	2026-12-07 17:31:38.922106186 -0800
+@@ -1919,16 +1919,73 @@
+     return 0;
+ }
+ 
++// Iblis Engine: the Pandemonium portals, which 1.14d's own game left to Battle.net's servers and D2R's offline games
++// open (D2R 0x1405DA590 and 0x1405DA430), for a profile whose mod turns the event on (manifest "events":
++// ["pandemonium"]); without one they fail as 1.14d's do. In Harrogath in Hell, the keys open a red portal to one of
++// the three Pandemonium levels the game hasn't opened yet, picked by a roll on the player's seed as D2R picks it, and
++// the organs open the one to Uber Tristram once a game. The game keeps which it has opened in nUberFields[0-3].
++extern "C" int IBLIS_ModEvent(const char* szEvent);
++
++static int ACT1Q4_IblisOpenUberPortal(D2GameStrc* pGame, D2UnitStrc* pUnit, D2ActiveRoomStrc* pRoom, int nLevelId)
++{
++    D2CoordStrc tCoord;
++    D2ActiveRoomStrc* pFreeRoom = 0;
++    UNITS_GetCoords(pUnit, &tCoord);
++    QUESTS_GetFreePosition(pRoom, &tCoord, 3, 0x400, &pFreeRoom, 4, 100);
++    D2UnitStrc* pPortal = 0;
++    if (!pFreeRoom || !D2GAME_CreatePortalObject(pGame, pUnit, pFreeRoom, tCoord.nX, tCoord.nY, nLevelId, &pPortal, OBJECT_PERMANENT_TOWN_PORTAL, 0))
++        return 0;
++    if (pPortal && pPortal->pObjectData)
++        pPortal->pObjectData->InteractType = nLevelId;
++    return 1;
++}
++
+ // 0x00594270
+ int __fastcall ACT1Q4_CreateUberRunPortal(D2GameStrc* pGame, D2UnitStrc* pUnit)
+ {
+-    return 0;
++    if (!IBLIS_ModEvent("pandemonium"))
++        return 0;
++
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
++    int* pnOpened = &pGame->nUberFields[0];   // Pandemonium Run 1-3 (levels 133-135)
++    if (pnOpened[0] && pnOpened[1] && pnOpened[2])
++        return 0;
++
++    int nLevelId;
++    switch (ITEMS_RollLimitedRandomNumber(&pUnit->pSeed, 3))
++    {
++    case 0:
++        nLevelId = !pnOpened[0] ? LEVEL_PANDEMONIUMRUN1 : (pnOpened[1] ? LEVEL_PANDEMONIUMRUN3 : LEVEL_PANDEMONIUMRUN2);
++        break;
++    case 1:
++        nLevelId = !pnOpened[1] ? LEVEL_PANDEMONIUMRUN2 : (!pnOpened[2] ? LEVEL_PANDEMONIUMRUN3 : LEVEL_PANDEMONIUMRUN1);
++        break;
++    default:
++        nLevelId = !pnOpened[2] ? LEVEL_PANDEMONIUMRUN3 : (pnOpened[0] ? LEVEL_PANDEMONIUMRUN2 : LEVEL_PANDEMONIUMRUN1);
++        break;
++    }
++
++    if (!pRoom || DUNGEON_GetLevelIdFromRoom(pRoom) != LEVEL_HARROGATH || pGame->nDifficulty != 2
++        || !ACT1Q4_IblisOpenUberPortal(pGame, pUnit, pRoom, nLevelId))
++        return 0;
++
++    pnOpened[nLevelId - LEVEL_PANDEMONIUMRUN1] = 1;
++    return 1;
+ }
+ 
+ // 0x00594280
+ int __fastcall ACT1Q4_CreateUberFinalePortal(D2GameStrc* pGame, D2UnitStrc* pUnit)
+ {
+-    return 0;
++    if (!IBLIS_ModEvent("pandemonium"))
++        return 0;
++
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
++    if (!pRoom || DUNGEON_GetLevelIdFromRoom(pRoom) != LEVEL_HARROGATH || pGame->nDifficulty != 2 || pGame->nUberFields[3]
++        || !ACT1Q4_IblisOpenUberPortal(pGame, pUnit, pRoom, LEVEL_PANDEMONIUMFINALE))
++        return 0;
++
++    pGame->nUberFields[3] = 1;
++    return 1;
+ }
+ 
+ 
+diff -ruN a/Source/D2Game/UNIT/SUNITNPC.CPP b/Source/D2Game/UNIT/SUNITNPC.CPP
+--- a/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-07 17:31:46.425620293 -0800
++++ b/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-07 17:31:45.919676092 -0800
+@@ -169,6 +169,47 @@
+ extern "C" int __cdecl _stricmp(const char*, const char*); // 0x006841E9
+ 
+ #include "D2LowQualityItemDataTbl.h"
++#include "D2GameClient.h"   // Iblis Engine: Diablo's clone
++
++// Iblis Engine: Diablo's clone, as D2R's offline games bring him (D2R 0x14053F1A0's sale, its broadcast thread's
++// 0x140405B30 and the superunique spawn 0x140499BA0). Selling a vendor an item a mod's diablocloneweight column weighs
++// (D2R's: The Stone of Jordan) tells every player in the game (0x5A type 17, "%d Stones of Jordan Sold to Merchants",
++// with the count this game has sold where D2R's own string has no number), and in a Hell game whose clone hasn't come
++// yet it says Diablo walks the earth (type 18): the next superunique that spawns is Diablo's clone in its place
++// (D2GAME_SpawnSuperUnique, MONSTER/MonsterUnique.cpp). The game keeps the state in unused0x1DCC: 0 none, 1 coming, 2 come,
++// then the count sold. Without the column nothing weighs anything and a sale is 1.14d's.
++extern "C" int IBLIS_ModCloneWeight(int nItemClass, int nUnique);
++
++static void SUNITNPC_IblisSendEvent(D2GameStrc* pGame, unsigned char nType, unsigned int dwParam)
++{
++    for (D2ClientStrc* pClient = pGame->pClientList; pClient; pClient = pClient->pNext)
++    {
++        D2GSPacketSrv5A tPacket = {};
++        tPacket.nHeader = 0x5A;
++        tPacket.nType = nType;
++        tPacket.nColor = 4;
++        tPacket.dwParam = dwParam;
++        D2GAME_PACKETS_SendPacket0x5A(pClient, &tPacket);
++    }
++}
++
++static int SUNITNPC_IblisCloneWeight(D2UnitStrc* pItem)
++{
++    const int nUnique = ITEMS_GetItemQuality(pItem) == ITEMQUAL_UNIQUE ? ITEMS_GetFileIndex(pItem) : -1;
++    return IBLIS_ModCloneWeight(pItem->dwClassId, nUnique);
++}
++
++static void SUNITNPC_IblisCloneSale(D2GameStrc* pGame)
++{
++
++    int* pnState = (int*)pGame->unused0x1DCC;
++    SUNITNPC_IblisSendEvent(pGame, 17, ++pnState[1]);
++    if (pnState[0] == 0 && pGame->nDifficulty > 1 && pGame->nClients > 0)
++    {
++        pnState[0] = 1;
++        SUNITNPC_IblisSendEvent(pGame, 18, 5);
++    }
++}
+ 
+ 
+ void __fastcall SUNITNPC_SetItemTradeFlags(D2UnitStrc*, D2UnitStrc*, D2GameStrc*, int, int); // 0x005762C0
+@@ -2521,6 +2562,7 @@
+     if (!ITEMS_IsInPlayersInventory(player,item,0)) { SEND_ERROR(11,0x4C2); return 3; }
+     if (GetMode(item)==itemMode) {
+     if (!ITEMS_IsNotQuestItem(item)) { SEND_ERROR(9,0x4DE); return 3; }
++    const int bIblisClone=SUNITNPC_IblisCloneWeight(item)>0;   // Iblis Engine: weighed before the item goes
+     const int vendorId=npc->dwClassId;
+     int price=ITEMS_GetTransactionCost(player,item,ptGame->nDifficulty,QUESTS_GetPlayerQuestRecord(ptGame,player),vendorId,1);
+     int keep=1;
+@@ -2597,6 +2639,7 @@
+             return 1;
+         }
+     }
++    if (bIblisClone) SUNITNPC_IblisCloneSale(ptGame);   // Iblis Engine: Diablo's clone
+     ITEMS_HandleGoldTransaction(ptGame,player,price);
+     D2GAME_SendPacket0x2A(UnitGetClient(player,".\\UNIT\\SUNITNPC.CPP",0x5BD),0x2A,1,STATLIST_UnitGetStatValue(player,STAT_GOLD,0),itemId,3);
+     return 0;

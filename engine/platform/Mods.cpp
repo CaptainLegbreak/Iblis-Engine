@@ -159,6 +159,7 @@ struct Mod
     std::string sNativeLibrary;   // "native": its library, inside the mod (docs/MODDING.md, "Native mods")
     int nNativeInterface = 0;
     std::map<std::string, std::string> aUiArt;   // "uiArt": what -> file, the screens of its "ui": "diablo" places (0075)
+    std::vector<std::string> aEvents;   // "events": the D2R events it turns on, as "pandemonium" (IBLIS_ModEvent)
 };
 
 struct ModState
@@ -808,6 +809,10 @@ void ReadManifest(Mod& tMod)
     tMod.aLoadAfter = IdList(tMod, tManifest, "loadAfter");
     tMod.aLoadBefore = IdList(tMod, tManifest, "loadBefore");
     tMod.aIncompatible = IdList(tMod, tManifest, "incompatible");
+    tMod.aEvents = IdList(tMod, tManifest, "events");
+    for (const std::string& sEvent : tMod.aEvents)
+        if (sEvent != "pandemonium")
+            Fail("The mod \"" + tMod.sId + "\": \"events\" lists \"" + sEvent + "\"; the events a mod can turn on are: pandemonium.");
     if (const Json* pNative = tManifest.Get("native"))
     {
         const Json* pLibrary = pNative->eType == Json::Object ? pNative->Get("library") : nullptr;
@@ -1718,6 +1723,17 @@ static const ModClass* ModClassAt(int nClass)
     return nullptr;
 }
 
+// Whether a mod in the profile turns on one of D2R's events with its manifest's "events" (docs/MODDING.md, "Events"):
+// "pandemonium", the Pandemonium keys' and organs' cube portals in Harrogath (D2Game/Quests/a1q4.cpp).
+extern "C" int IBLIS_ModEvent(const char* szEvent)
+{
+    for (const auto& pMod : State().aMods)
+        for (const std::string& sEvent : pMod->aEvents)
+            if (sEvent == szEvent)
+                return 1;
+    return 0;
+}
+
 extern "C" int IBLIS_ModClassCount()
 {
     int n = 7;
@@ -2614,6 +2630,8 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
             || Lower(sColumn).compare(0, 23, "treasureclassdesecrated") == 0;
     if (sTable == "superuniques")   // D2R's "TC Desecrated", "TC(N) Desecrated", "TC(H) Desecrated" (IBLIS_ModTerrorTreasure)
         return Lower(sColumn).find("desecrated") != std::string::npos;
+    if (sTable == "uniqueitems" || sTable == "weapons" || sTable == "armor" || sTable == "misc")   // D2R's diablocloneweight (IBLIS_ModCloneWeight)
+        return Lower(sColumn) == "diablocloneweight";
     if (sTable == "states")   // D2R's states.txt sunderfull and sunder-res-reduce (IBLIS_ModStateSunderFlags), the engine's showitems
         return Lower(sColumn) == "sunderfull" || Lower(sColumn) == "sunder-res-reduce" || Lower(sColumn) == "showitems";
     if (sTable != "skills")
@@ -2716,6 +2734,47 @@ extern "C" const char* IBLIS_ModTerrorTreasure(int bSuperUnique, int nRecord, in
             pName = &a[(size_t)nRecord][(size_t)(nDifficulty * 3 + nKind)];
     }
     return pName && !pName->empty() ? pName->c_str() : nullptr;
+}
+
+// D2R's diablocloneweight by row of uniqueitems.txt, weapons.txt, armor.txt and misc.txt, from the merged tables: how
+// much selling such an item to a vendor brings Diablo's clone (D2Game/UNIT/SUNITNPC.CPP; engine/patches/0105). D2R's
+// tables give it to The Stone of Jordan alone; 0 for every row when no mod gives the column.
+static std::map<std::string, std::vector<int>>& CloneWeights()
+{
+    static std::map<std::string, std::vector<int>> aWeights;
+    return aWeights;
+}
+
+static int CloneWeightAt(const char* szTable, int nRow)
+{
+    const auto& aWeights = CloneWeights();
+    const auto it = aWeights.find(szTable);
+    if (it == aWeights.end() || nRow < 0 || static_cast<size_t>(nRow) >= it->second.size())
+        return 0;
+    return it->second[static_cast<size_t>(nRow)];
+}
+
+// An item's weight: its base item's (items.txt is weapons.txt, armor.txt and misc.txt one after another, by the
+// rows each has), else its unique's (uniqueitems.txt's row, -1 for none).
+extern "C" int IBLIS_ModCloneWeight(int nItemClass, int nUnique)
+{
+    const auto& aWeights = CloneWeights();
+    int nRow = nItemClass;
+    for (const char* szTable : { "weapons", "armor", "misc" })
+    {
+        const auto it = aWeights.find(szTable);
+        const int nRows = it == aWeights.end() ? -1 : static_cast<int>(it->second.size());
+        if (nRows < 0)
+            break;   // without the column in all three the classes can't be told apart
+        if (nRow < nRows)
+        {
+            if (const int nWeight = CloneWeightAt(szTable, nRow))
+                return nWeight;
+            break;
+        }
+        nRow -= nRows;
+    }
+    return CloneWeightAt("uniqueitems", nUnique);
 }
 
 // states.txt's sunderfull (1) and sunder-res-reduce (2) by state, from the merged table: how D2R's Sunder charms treat
@@ -4444,6 +4503,28 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
                         const bool bSet = nColumn < aRow.size() && !aRow[nColumn].empty();
                         aBindHp.push_back(bSet ? std::atoi(aRow[nColumn].c_str()) : -1);
                     }
+        }
+        if (sTable == "uniqueitems" || sTable == "weapons" || sTable == "armor" || sTable == "misc")
+        {
+            auto& aWeights = CloneWeights()[sTable];
+            aWeights.clear();
+            for (const auto& aRow : aRows)
+                if (aRow.empty() || aRow[0] != "Expansion")
+                    aWeights.push_back(0);
+            for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
+            {
+                if (Lower(aHeader[nColumn]) != "diablocloneweight")
+                    continue;
+                size_t nRecord = 0;
+                for (const auto& aRow : aRows)
+                {
+                    if (!aRow.empty() && aRow[0] == "Expansion")
+                        continue;
+                    if (nColumn < aRow.size())
+                        aWeights[nRecord] = std::atoi(aRow[nColumn].c_str());
+                    ++nRecord;
+                }
+            }
         }
         if (sTable == "states")
         {
