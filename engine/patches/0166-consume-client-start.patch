@@ -1,0 +1,38 @@
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-09 03:51:45.291856459 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-09 03:51:44.199905537 -0800
+@@ -2956,6 +2956,34 @@
+ 
+ static const int gbIblisCltDo109 = (SKILLS_RegisterCltDoFunction(109, &SKILLS_CltDo109_EldritchBlast), 1);
+ 
++// Iblis Engine (engine/patches/0166): D2R's client start 56 (Consume; D2R 0x1402B67E0, with its pet test 0x14013AC90).
++// The cast needs a skill target. When the skill has a pet type, the target must be a pet of the caster's of that pet
++// type, or of a pet type with the same nonzero group. Without one, the target must be anyone's pet. Otherwise the
++// client doesn't start the cast. 1.14d's client has no start 56, so the cast started on any target.
++static int __fastcall SKILLS_CltSt56_Consume(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    D2UnitStrc* pTarget = pUnit ? CUNIT_GetPathTargetUnit(pUnit) : 0;
++    if (!pSkillsTxtRecord || !pTarget)
++        return 0;
++    const int nPetType = pSkillsTxtRecord->nPetType;
++    if (nPetType > 0 && nPetType < sgptDataTables->nPetTypeTxtRecordCount)
++    {
++        if (ROSTERPETS_FindRosterIndex(pTarget->dwUnitId) != (int)pUnit->dwUnitId)
++            return 0;
++        const int nTargetType = ROSTER_GetPetType(pTarget->dwUnitId);
++        if (nTargetType == nPetType)
++            return 1;
++        D2PetTypeTxt* pWanted = DATATBLS_GetPetTypeTxtRecord(nPetType);
++        D2PetTypeTxt* pHas = DATATBLS_GetPetTypeTxtRecord(nTargetType);
++        return pWanted && pHas && pWanted->wGroup && pWanted->wGroup == pHas->wGroup;
++    }
++    const int nTargetType = ROSTER_GetPetType(pTarget->dwUnitId);
++    return nTargetType > 0 && nTargetType < sgptDataTables->nPetTypeTxtRecordCount;
++}
++
++static const int gbIblisCltSt56 = (gpfnClientSkillStartFuncs[56] ? 0 : (gpfnClientSkillStartFuncs[56] = (CLIENTSKILLSTARTFN)&SKILLS_CltSt56_Consume, 1));
++
+ // Iblis Engine: D2R's client runs a periodic skill's client do on its own, every perdelay frames while the unit has
+ // the skill's aura state, as the server runs its server do (1.14d's client has no such run). Done here for the
+ // player units the client knows, and only for client do functions D2R added (past 1.14d's 96), so no 1.14d skill
