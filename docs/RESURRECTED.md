@@ -100,7 +100,22 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
 
    The summons' new pierce bonuses (Valkyrie, Clay Golem, Revive, the shadows, Death Sentry) come with them.
 2. **The rows whose params or calcs changed** (109 player skills): a param or calc means what the skill's own
-   functions make of it, so each waits for its functions to be checked against 1.14d's, class by class.
+   functions make of it, so each waits for its functions to be checked against 1.14d's, class by class. A checked
+   row is listed in the tool's `SKILL_CHECKED` with the reason, and every change of it is taken, with D2R's
+   Param9-Param20 and calc5-calc10 as engine columns. The client's functions (`cltstfunc`, `cltdofunc`) stay
+   1.14d's: the client steps take them with their code.
+   - **Amazon (2026-12-09): 11 of 15 taken.**
+     - Inner Sight: param5 is the aura's range.
+     - Power Strike, Charged Strike, Lightning Strike, Exploding Arrow and Plague Javelin: param8 is the synergy,
+       and Lightning Fury leaves the lightning synergies.
+     - Guided Arrow and Strafe: calc1 and calc2 are each skill's damage bonus in both games, with the new synergies
+       added.
+     - Dodge, Avoid and Fend: their changed params are read by no formula or function, so they do nothing, as in
+       D2R's tables.
+   - **Amazon held (3), for code:**
+     - Multiple Shot: D2R's server do 8 (`0x140557840`) puts calc5, Guided Arrow's synergy, into the arrows it makes.
+     - Slow Missiles: its new aura stat `skill_missile_damage_scale` has no engine code.
+     - Impale: a new aura state with slows, and client start 55.
 3. **New function numbers on 1.14d skills**, each ported with its code:
    - Frenzy's server start 67 and D2R's server do 9;
    - Impale's client start 55 and its aura state;

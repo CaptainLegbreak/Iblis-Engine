@@ -456,7 +456,28 @@ SKILL_GENERIC = re.compile(r'^(mana|minmana|manashift|lvlmana|tohit|levtohit|src
 SKILL_SKIP = {'leftskill', 'cltcalc1', 'cltcalc2', 'cltcalc3', 'cltmissile', 'cltmissilea', 'cltmissileb', 'cltmissilec',
               'cltmissiled', 'cltoverlaya', 'cltoverlayb', 'stsound', 'stsoundclass', 'dosound', 'dosound a', 'dosound b',
               'weaponsnd', 'castoverlay', 'tgtoverlay', 'tgtsound', 'prgoverlay', 'prgsound', 'cltprgoverlay',
-              'cltprgsound', 'itemcltcheckstart', 'itemcastsound', 'itemcastoverlay', 'sumoverlay', 'skilldesc', 'iconcel'}
+              'cltprgsound', 'itemcltcheckstart', 'itemcastsound', 'itemcastoverlay', 'sumoverlay', 'skilldesc', 'iconcel',
+              # the client's functions: the client steps take them with their code
+              'cltstfunc', 'cltdofunc'}
+
+
+# R3's checked rows: skills whose other changes (params, calcs) were checked against the functions that read them,
+# 1.14d's and D2R's; every change of theirs is taken, D2R's Param9-Param20 and calc5-calc10 with them (engine columns,
+# engine/platform/Mods.cpp). The reason for each, from the check (docs/RESURRECTED.md, R3).
+SKILL_CHECKED = {
+    # Amazon (2026-12-09)
+    'Inner Sight': 'param5 is the aura range (aurarangecalc ln56); server do 6 reads only the formulas',
+    'Dodge': 'param8 is read by no formula or function: inert, as in D2R\'s tables',
+    'Avoid': 'param8 is read by no formula or function: inert, as in D2R\'s tables',
+    'Power Strike': 'param8 is the synergy (edmgsympercalc); Lightning Fury leaves the synergy',
+    'Charged Strike': 'param8 is the synergy (edmgsympercalc); Lightning Fury leaves the synergy',
+    'Lightning Strike': 'param8 is the synergy (edmgsympercalc); Lightning Fury leaves the synergy (cltdofunc stays 1.14d\'s)',
+    'Exploding Arrow': 'param8 is the synergy (edmgsympercalc); mana and damage',
+    'Plague Javelin': 'param8 is the synergy (edmgsympercalc); damage and length',
+    'Guided Arrow': 'calc1 is the damage bonus in both (server do 10), with Multiple Shot\'s synergy (par8) added; param4 is ln34\'s',
+    'Strafe': 'calc2 is the damage bonus in both (server do 12), with Guided Arrow\'s and Multiple Shot\'s synergies (par8, par9) added',
+    'Fend': 'param2 is read by no formula or function (start 9 and do 13 read calc1, calc2, calc4): inert',
+}
 
 
 def skill_changes(load, column, a, plans, fix, report):
@@ -494,7 +515,7 @@ def skill_changes(load, column, a, plans, fix, report):
             v = cell(rd, dlow.index(cl))
             if same(cell(rb, i), v):
                 continue
-            if not SKILL_GENERIC.match(cl):
+            if not SKILL_GENERIC.match(cl) and name not in SKILL_CHECKED:
                 other.append(cl)
                 continue
             v = fix(norm(v))
@@ -506,6 +527,12 @@ def skill_changes(load, column, a, plans, fix, report):
                 other.append('%s (%s)' % (cl, ', '.join(missing)))
                 continue
             cells[c] = v if v else '*clear'
+        if name in SKILL_CHECKED and not other:
+            # D2R's Param9-Param20 and calc5-calc10, which 1.14d's table lacks: the engine keeps them beside it
+            for c in dh:
+                cl = c.lower()
+                if re.match(r'^(param(9|1\d|20)|calc(5|6|7|8|9|10))$', cl) and norm(cell(rd, dlow.index(cl))):
+                    cells[c] = fix(norm(cell(rd, dlow.index(cl))))
         if other:
             held[name] = other
         elif cells:
