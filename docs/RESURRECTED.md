@@ -116,6 +116,13 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - Multiple Shot: D2R's server do 8 (`0x140557840`) puts calc5, Guided Arrow's synergy, into the arrows it makes.
      - Slow Missiles: its new aura stat `skill_missile_damage_scale` has no engine code.
      - Impale: a new aura state with slows, and client start 55.
+   - **Sorceress (2026-12-09): all 13 taken.**
+     - In 10 of them every change is a number the existing code reads the same way: durations, ranges, synergies,
+       the hydra limit, and params no formula or function reads.
+     - Three carry values only D2R's code reads, so they do nothing in the engine until that code is ported:
+       - Fire Ball's and Hydra's new calc1;
+       - Blaze's movement speed (a passive stat, without the passive state the engine needs to apply it);
+       - Energy Shield's petmax and itemeffect.
 3. **New function numbers on 1.14d skills**, each ported with its code:
    - Frenzy's server start 67 and D2R's server do 9;
    - Impale's client start 55 and its aura state;
