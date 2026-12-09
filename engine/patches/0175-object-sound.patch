@@ -1,0 +1,69 @@
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-09 13:32:07.158440862 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-09 13:32:06.092922552 -0800
+@@ -2305,6 +2305,14 @@
+         IBLIS_TextShowQuestText((int)(pPacket->dwParam & 0xFFFF), (int)(pPacket->dwParam >> 16), pPacket->nParam);
+         return;
+     }
++    if (pPacket->nType == 109)
++    {
++        // Iblis Engine: an object's sound where it stands (D2Game/OBJECTS/ObjMode.cpp, 0175)
++        const unsigned char* pBytes = (const unsigned char*)pPacket->szText;
++        if (D2UnitStrc* pObject = CUNIT_FindClientUnit(pPacket->dwParam, 2))
++            SOUNDINST_PlaySound(pBytes[0] | (pBytes[1] << 8), pObject, 0, 0, 0);
++        return;
++    }
+     if (pPacket->nType == 99)
+     {
+         SOUNDINST_PlaySound((int)pPacket->dwParam, 0, 0, 0, 0);   // Iblis Engine: a quest's sound (D2Game/GAME/Clients.cpp, 0121)
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-09 13:32:07.062786752 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-09 13:32:06.092506530 -0800
+@@ -2470,6 +2470,25 @@
+     return 0;
+ }
+ 
++// Iblis Engine (0175): a sounds.txt row played at the object for every player of the game in its level, as Diablo's
++// PlaySfxLoc plays an object's sound where it stands (event message 109, D2Client/UI/text.cpp: dwParam the object, its
++// two text bytes the sound); 1 when sent
++extern "C" void IBLIS_SendEventWithText(D2UnitStrc* pPlayer, int nType, unsigned int nParam, const unsigned char* pBytes, int nBytes);
++static int IBLIS_ObjectSoundSide(void* pG, void* pO, int nSound)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    D2UnitStrc* pObject = (D2UnitStrc*)pO;
++    if (!pGame || !pObject || !UNITS_GetRoom(pObject) || nSound <= 0 || nSound > 0xFFFF)
++        return 0;
++    const int nLevelId = DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pObject));
++    const unsigned char aSound[2] = { (unsigned char)nSound, (unsigned char)(nSound >> 8) };
++    for (int i = 0; i < 128; ++i)
++        for (D2UnitStrc* pUnit = pGame->pUnitList[0][i]; pUnit; pUnit = SUNIT_GetNextUnitFromList(pUnit))
++            if (UNITS_GetRoom(pUnit) && DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit)) == nLevelId)
++                IBLIS_SendEventWithText(pUnit, 109, pObject->dwUnitId, aSound, 2);
++    return 1;
++}
++
+ // a player, monster or corpse on the square's sub-tiles (Diablo keeps a door open on them)
+ static int IBLIS_ObjectSquareTakenSide(void* pG, void* pO, int nSquareX, int nSquareY)
+ {
+@@ -2537,7 +2556,8 @@
+     IblisItemUseSide tUserSide;
+     IBLIS_ItemUserSide(pGame, pPlayer, &tUserSide);
+     IblisObjectSide tSide = { pGame, pObject, pPlayer, &IBLIS_ObjectSetModeSide, &IBLIS_ObjectDropSide, &IBLIS_ObjectSpawnSide,
+-                              &IBLIS_ObjectSetSquareSide, &IBLIS_ObjectSquareTakenSide, &tUserSide, &IBLIS_ObjectResetSide };
++                              &IBLIS_ObjectSetSquareSide, &IBLIS_ObjectSquareTakenSide, &tUserSide, &IBLIS_ObjectResetSide,
++                              &IBLIS_ObjectSoundSide };
+     void* apSaved[3];
+     IBLIS_SkillUserBegin(pGame, pPlayer, apSaved);   // the Skill item and User commands act for the player (0112)
+     const int nHandled = IBLIS_ModObjectOperate(apBehaviours[nRow], &tState, &tSide);
+diff -ruN a/Source/Include/IblisModItem.h b/Source/Include/IblisModItem.h
+--- a/Source/Include/IblisModItem.h	2026-12-09 13:32:07.007475408 -0800
++++ b/Source/Include/IblisModItem.h	2026-12-09 13:32:06.093070911 -0800
+@@ -47,6 +47,8 @@
+     const IblisItemUseSide* pUserSide;   // the operating player, for the ItemUser and User commands (0112)
+     // the object on a square of the level back to closed and usable (a Diablo shrine refilling chests; 0116)
+     int (*pfnReset)(void* pGame, void* pObject, int nSquareX, int nSquareY);
++    // a sounds.txt row played at the object for the players in its level (0175)
++    int (*pfnSound)(void* pGame, void* pObject, int nSound);
+ };
+ 
+ // Iblis Engine: the player's side of an item.use, for any player (D2Game/ITEMS/ItemMode.cpp; 0112)
