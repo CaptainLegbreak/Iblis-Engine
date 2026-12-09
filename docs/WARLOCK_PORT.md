@@ -149,6 +149,7 @@ function there, so its behaviour has to come from D2R's own (3.4) code or be wri
 | client do 106 | Bind Demon | `0x1402131c0` | parked |
 | client do 108 | Charged Bolt Disk | `0x1402b7420` | not started |
 | client do 109 | Eldritch Blast | `0x1402b5a30` | verified |
+| missile server do 4 | binddemonchannel | `0x140455750` | not ported (the channel flies plain; docs/D2R_AUDIT.md) |
 | missile server do 37 | miasmaboltcloudmaker | `0x140454d30` | verified |
 | missile server do 38 | flamewave | `0x140455290` | verified |
 | missile server do 39 | abysscenter, abyssexplode | `0x1404576b0` | parked |
@@ -157,7 +158,8 @@ function there, so its behaviour has to come from D2R's own (3.4) code or be wri
 | missile server do 43 | miasmachainsmaker, miasmachainscloudmaker, binddemonchannelmaker | `0x140455880` | parked |
 | missile server do 44 | echoingstrike | `0x140457a10` | parked |
 | missile server do 45 | miasmachains | `0x140457b10` | parked |
-| missile server hit 60 | colossal throwing axe | `0x1404607f0` | verified |
+| missile server hit 34 | echoingstrike | `0x140460180` | not ported (the missile hits plain; docs/D2R_AUDIT.md) |
+| missile server hit 60 | colossal throwing axe | `0x1404607f0` | verified, not in the engine's table yet (docs/D2R_AUDIT.md) |
 | missile server damage 16 | echoingstrike | D2RLoader slot | not in the image |
 | missile server damage 17 | ringoffire | `0x1404549f0` | verified |
 | missile client do 71 | flamewave | `0x1401b4c70` | parked |

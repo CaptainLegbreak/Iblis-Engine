@@ -1,0 +1,145 @@
+# D2R accuracy audit (2026-12-08)
+
+Checked: every feature the engine and the Iblis: Resurrected mod say they take from D2R (docs/DIFFERENCES.md, docs/WARLOCK_PORT.md,
+docs/RESURRECTED.md). Each feature was compared with D2R build 93847's code (the D2RLoader image, disassembled) and D2R 3.4's tables
+(the baseline the owner set in docs/RESURRECTED.md).
+
+The audit was asked for by the owner. Claude made it.
+
+## How it was checked
+
+- **Function coverage.** Every function number in D2R's skills.txt and missiles.txt (server and client start, do, hit and damage) was
+  checked against the engine. A number counts as covered when the engine's tables have it, from 1.14d or from a port.
+  The numbers no table has are listed under "Differs" and "Not ported". D2R's tables in its image were found by matching
+  entries with known functions:
+  - skill server start at `0x14238E710`;
+  - skill server do at `0x14238EA00`;
+  - missile server do at `0x142390E80`;
+  - missile server hit at `0x142391030`.
+- **Columns.** Every D2R-only column of the tables the mod writes was listed, along with the rows that use it.
+- **Rows.** Every 1.14d row was compared field by field with D2R's row of the same key. Changes the mod doesn't carry are
+  listed under "Planned".
+- **Code.** Where a doc row said something was not traced, or the port was the newest, D2R's function was read and compared
+  with the engine's code.
+
+Not checked: features were not re-run in game for this audit, apart from the property groups (PR #338). D2R's
+`desecratedzones.json` was not on the machines this audit could reach.
+
+## Confirmed against D2R's code in this audit
+
+| Feature | D2R | Result |
+|---|---|---|
+| Item casts keeping a skill's form (`ItemUseRestrict`) | The loader field list gives bit 33 of the flags at +0x24. The item-effect caster `0x140589930` tests byte +0x28 & 2 right after the ItemEffect check and calls `0x14033F6A0`. | Same place and same test as the engine. The restrict modes also match: 0 means not in a restricting state; 1 always passes; 2 means a restricting state plus one of State1-3. The doc row said "not traced"; it is now corrected. |
+| Property groups | Expansion `0x1403D4DB0`, list builder `0x1403D2FD0`, modes `0x1403D1630` and `0x1403D18F0`. | Same rules as the engine: weights are at least 1; entries with no property are skipped; mode 0 gives every entry; modes 1 and 2 pick by cumulative weight, and mode 1 removes each pick. The parameter is rolled only when ParMin ≠ ParMax. One edge differs: D2R takes at least one pick when the slot's min equals its max, while the engine would give none for min = max = 0. No D2R row has a min and max of 0 on a group slot; the affixes use 0-1 and everything else 1-1. |
+| Goatman Frenzy's server start 67 | `0x140569C30`: zeroes the used skill's +0x24 and returns 1. | The engine has no function 67. A missing start returns 1 there, so the skill is cast, but the counter isn't zeroed (see "Differs"). |
+| Blood Oath's server start 66 | `0x14042FA90`: registers the skill's aura events. | The engine calls event 35 straight from the damage code instead. That is the same effect by another route; it has not been checked in a game. |
+
+## Differs from D2R: features marked ported that lack part of D2R's code or data
+
+Severity: **gameplay** changes what happens; **visual** changes only what is drawn.
+
+1. **The Warlock's demons lack most of their passive bonuses (gameplay).** D2R's skills.txt gives the summons stats in
+   `passivestat6`-`passivestat12`:
+   - Summon Goatman: pierce damage immunity, damage resist, normal damage, crushing blow.
+   - Summon Tainted and Summon Defiler: damage resist from Blood Oath, pierce fire or damage immunity.
+   - Bind Demon: summon resist, pierce damage immunity, damage resist, normal damage.
+
+   1.14d reads five passive stats, so the mod drops these columns, and the demons are weaker than D2R's. Several 1.14d
+   skills gained bonuses in the same columns too, such as Valkyrie, Iron Golem, Revive and Shadow Warrior (R3).
+2. **Warlock skills can be cast without what D2R requires (gameplay).**
+   - `requiresweapon` is dropped: Hex Bane, Siphon and Purge, Echoing Strike, Blade Warp, Cleave and Mirrored Blades.
+   - `requirespettype` is dropped: Death Mark, Engorge, Blood Boil and Consume, which need a demon.
+   - `passivereqweaponcount` is dropped: Levitate and the Hexes.
+   - `periodicClearAura` is dropped: Consume.
+3. **Sigil Death misses its fourth aura event (gameplay).** D2R gives it `auraevent4` = install with function 34, and
+   1.14d has three aura event slots. The other three events (damaged in melee, damaged by missile, killed) are carried.
+4. **Echoing Strike's hit is plain (gameplay).** Its missile's server hit 34 (`0x140460180`) has no engine function.
+   D2R's hit does its own damage roll, a hireling stat, an event, and a per-game "hit already" record that lasts the
+   missile's remaining frames. Its damage function 16 is a D2RLoader slot that is not in the image. The engine flies it
+   as a plain missile with 1.14d's NextHit and NextDelay. The port doc's function table did not list hit 34.
+5. **The Colossal Ancients' throwing axe doesn't burst (gameplay).** Its server hit 60 (`0x1404607F0`) calls D2R's
+   sub-missile helper `0x140463540` with 6 and sets result bit 2. The row's `HitSubMissile1` is `chargedbolt` with
+   sHitPar1 5. The engine has no hit 60, so the axe hits without the bolts. The port doc lists this function as verified
+   in the decompilation, but it was never put in the engine's table.
+6. **Bind Demon's channel doesn't follow its target (gameplay, small).** Its missile's server do 4 (`0x140455750`) is
+   empty in 1.14d and not ported. In D2R the missile tracks the bound unit: it ends when the unit dies or is in town,
+   links like Miasma Chains (`0x140466A40`, `0x140466B40`), and is stopped with `PATH_SetVelocity`. The engine flies it
+   plain.
+7. **Goatman Frenzy's start 67 is missing (gameplay, small).** See above.
+8. **The demon summons use 1.14d's Golem do 56 (gameplay, unmeasured).** D2R's do 56 (`0x14055C080`) is much larger.
+   It checks a skills.txt field at +0x110, has a corpse path, summons through a parameter block (`0x1404350E0`) and
+   unlinks a unit. docs/WARLOCK_PORT.md counts these three summons as "no new code", but a skill can keep its function
+   number while D2R changed the function behind it. This audit did not trace what that changes for the demons.
+9. **Sunder charms don't come from where D2R 3.4 drops them (gameplay).** The mod gives the six `cm3` uniques (Cold
+   Rupture … Black Cleft) as charms that drop like any unique. In D2R 3.4's tables those rows are
+   `firstLadderSeason`/`lastLadderSeason` 2, so outside that season they don't drop. 3.4's Sunder charms drop as
+   "PreCrafted" charms from the Herald treasure class "Sunder Charms". They are then crafted in the cube into the
+   "Crafted" charms, whose affixes are property groups (`Gelid-Affix1` …). The two doc rows also disagreed:
+   - "Terror Zone treasure" said the charms drop only from Heralds;
+   - "Sunder charms" said they drop like any other unique.
+
+   Both rows now say what the mod does.
+10. **Terror Zones read the "expansion" block, not "rotw" (to settle).** The engine reads `desecratedzones.json`'s
+    `expansion` block and ignores `rotw`. Its note calls `rotw` "for its new campaign", and it says Heralds are only
+    there. The owner's ruling is "Warlock-mode tables only" (docs/RESURRECTED.md). If `rotw` is Warlock mode, the
+    engine should take that block's bounds and boosts, and its Herald tiers would bring Heralds (and with them the
+    Sunder charms' drop) into scope. The file wasn't reachable for this audit, so this needs the owner's D2R file to
+    settle.
+11. **Client-side functions not ported (visual).** These are missing:
+    - client start 54-61 (Consume 56, Mirrored Blades 57, Cleave and Goatman Cleave 59, Eldritch Blast 60, Bind Demon 61);
+    - client do 98 (Sigil Death Explosion), 103 (Cleave), 104 (Echoing Strike, Blade Warp, Mirrored Blades) and 106 (Bind Demon);
+    - missile client do 74-77 and client hit 5 and 65.
+
+    The doc marks several of these "verified" or "not needed". They change animation and drawing, not results.
+
+## Known and documented differences (unchanged)
+
+- Terror Zones: the engine picks the zone order, not D2R's online sequence. ConditionCalc isn't carried.
+- Auto gold: reach is the server's pick-up reach, not D2R's range table.
+- Bind Demon: D2R rolls every twelfth channel tick; the engine rolls every tick at a twelfth of the chance. monpet.txt's
+  demon scaling isn't carried.
+- Stop functions aren't carried. D2R adds `srvstopfunc` and `cltstopfunc` 1 to Whirlwind and Talic's Whirlwind;
+  1.14d has neither column. This audit didn't trace what they do.
+
+## Planned, not claimed: D2R's changes the mod doesn't carry yet
+
+These belong to steps the plan hasn't reached (docs/RESURRECTED.md R3, R4, R6). They are listed so their size is known.
+
+- **R3, skills:**
+  - skills.txt: 341 of 357 of 1.14d's rows differ. 274 of these differ in `leftskill`; about 65 differ in Param/calc
+    values.
+  - New D2R function numbers on 1.14d skills: Frenzy and MonFrenzy start 67; Impale client start 55; Inferno-type
+    client start 54; Holy Bolt's and Fist of the Heavens' damage 15; Corpse Explosion and the vine death client do.
+  - `localdelay` on 27 skills and `globaldelay` on the two shape-shifts.
+  - missiles.txt: 114 rows differ.
+- **R4, mercenaries and monsters:**
+  - hireling.txt: every one of 120 rows differs.
+  - monstats.txt: 57 rows differ (life and names).
+  - levels.txt: 19 rows differ (Hell unique counts, monster density).
+  - npc.txt: 6 rows; superuniques: 2 classes; monumod: 3.
+  - D2R-only monster and level columns.
+- **R6, text and display:** skilldesc (219 rows), itemstatcost's descriptions (214), overlay, sounds.
+- **Items:** D2R-only item columns such as `DropConditionCalc`, `UsageConditionCalc`, the Hratli and Anya vendor
+  columns, `Transmogrify`, `spawnable` and `disabled`. The mod carries `diablocloneweight` through its own column.
+
+## Doc corrections made with this audit
+
+- docs/DIFFERENCES.md:
+  - "Item casts keeping a skill's form": the check is now traced.
+  - "D2R's item changes", "D2R's new items" and "Class items past 1.14d's seven": these still listed Eternity,
+    Piercerib, Mosaic, Metamorphosis, Wraithstep and Opalvein as left out. Patches 0132, 0133 and 0135 carry them now.
+  - "Terror Zone treasure" and "Sunder charms": now agree on where the charms drop.
+- docs/WARLOCK_PORT.md: the D2R function table now lists missile server do 4 (binddemonchannel) and server hit 34
+  (echoingstrike), and says that hit 60 isn't in the engine.
+
+## Suggested next steps (one PR each)
+
+1. Fill missile server hit 60 (the axe's bolts). It is a small port.
+2. Carry the dropped skill columns that change play, as engine columns beside skills.txt the way `ItemUseRestrict` is:
+   - `requiresweapon`, `requirespettype` and `passivereqweaponcount`, each with D2R's check traced first;
+   - passive stats 6-14;
+   - a fourth aura event.
+3. Port Echoing Strike's hit 34, Bind Demon's channel do 4 and server start 67.
+4. Trace D2R's do 56 for the demons.
+5. Owner's call: which `desecratedzones.json` block the mod follows (finding 10), and whether Sunder charms should
+   follow 3.4 (Heralds and the cube) or keep dropping anywhere.
