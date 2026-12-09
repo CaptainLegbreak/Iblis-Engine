@@ -223,11 +223,15 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - VineCycler: D2R moves its mana from calc1, which 1.14d's hit 33 reads, to calc2. Taking it would leave
        Solar Creeper restoring no mana.
      - Barbs Aura: held with Spirit of Barbs.
+   - **D2R's start 67 and do 9 (2026-12-09, engine/patches/0177):** taken for Frenzy, MonFrenzy and BloodLordFrenzy.
+     - In D2R's mode, each event frame of the swing is a hit, and a hit adds its Frenzy charge at once.
+     - D2R's target filter (0x100003) isn't taken; 1.14d's 0x20003 is kept.
+     - Not checked in play.
    - **R3 so far:**
      - 120 player and 24 monster rows taken.
      - 16 held for code: Multiple Shot, Slow Missiles, Impale, Blood Golem, Fire Golem, Sanctuary, Double Swing, Frenzy,
        Leap Attack, Grim Ward, Throwing Mastery, Spirit of Barbs, MonFrenzy, BloodLordFrenzy, VineCycler and Barbs
-       Aura.
+       Aura. (Frenzy and the two monster Frenzies were taken with 0177: 13 remain.)
 3. **New function numbers on 1.14d skills**, each ported with its code:
    - Frenzy's server start 67 and D2R's server do 9;
    - Impale's client start 55 and its aura state;

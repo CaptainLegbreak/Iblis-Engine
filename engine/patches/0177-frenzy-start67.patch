@@ -1,0 +1,219 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillBar.cpp b/Source/D2Game/SKILLS/SkillBar.cpp
+--- a/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-09 14:30:46.568988906 -0800
++++ b/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-09 14:30:44.845476305 -0800
+@@ -182,6 +182,7 @@
+ 
+ #include "D2Constants.h"
+ #include "D2CommonApi.h"
++#include "D2AnimData.h"   // Iblis Engine (engine/patches/0177): SKILLS_IblisNextEventFrame
+ 
+ enum D2C_U04BashConstants
+ {
+@@ -798,8 +799,9 @@
+     return 1;
+ }
+ 
+-// 0x005D8B10
+-int __fastcall SKILLS_RollFrenzyDamage(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nSkillId, int nSkillLevel)
++// Iblis Engine (engine/patches/0177): the strike of SKILLS_RollFrenzyDamage, with whether it hit in *pHit. 1.14d keeps that
++// in the skill's param1 for the next swing; D2R's Frenzy (0x140568010) returns it, because its param1 tracks the frames.
++static int SKILLS_IblisFrenzyStrike(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nSkillId, int nSkillLevel, int* pHit)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+     if (!pSkillsTxtRecord)
+@@ -848,10 +850,23 @@
+     SUNITDMG_AllocCombat(pGame, pUnit, pTarget, &damage, nSrcDam);
+     SUNITDMG_DrainItemDurability(pGame, pUnit, pTarget, 0);
+ 
++    *pHit = (damage.wResultFlags & 1) != 0;
++    return 1;
++}
++
++// 0x005D8B10
++int __fastcall SKILLS_RollFrenzyDamage(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nSkillId, int nSkillLevel)
++{
++    int bHit = 0;
++    if (!SKILLS_IblisFrenzyStrike(pGame, pUnit, pTarget, nSkillId, nSkillLevel, &bHit))
++    {
++        return 0;
++    }
++
+     D2SkillStrc* pSkill = UNITS_GetUsedSkill(pUnit);
+     if (pSkill)
+     {
+-        if (damage.wResultFlags & 1)
++        if (bHit)
+         {
+             SKILLS_SetParam1(pSkill, 1);
+         }
+@@ -864,6 +879,8 @@
+ }
+ 
+ 
++static int SKILLS_IblisAddFrenzyCharge(D2GameStrc* pGame, D2UnitStrc* pUnit, D2SkillsTxt* pSkillsTxtRecord, int nSkillId, int nSkillLevel);
++
+ // 0x005D8C70
+ int __fastcall SKILLS_ApplyFrenzyStats(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+@@ -884,6 +901,13 @@
+         return 0;
+     }
+ 
++    return SKILLS_IblisAddFrenzyCharge(pGame, pUnit, pSkillsTxtRecord, nSkillId, nSkillLevel);
++}
++
++// Iblis Engine (engine/patches/0177): the charge SKILLS_ApplyFrenzyStats adds, after its checks: D2R's Frenzy
++// (0x140566D60) adds it when the swing hits.
++static int SKILLS_IblisAddFrenzyCharge(D2GameStrc* pGame, D2UnitStrc* pUnit, D2SkillsTxt* pSkillsTxtRecord, int nSkillId, int nSkillLevel)
++{
+     if (pSkillsTxtRecord->nAuraState >= 0 && pSkillsTxtRecord->nAuraState < sgptDataTables->nStatesTxtRecordCount)
+     {
+         const int nExpireFrame = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwAuraLenCalc, nSkillId, nSkillLevel) + pGame->dwGameFrame;
+@@ -920,9 +944,125 @@
+ }
+ 
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
++// Iblis Engine (engine/patches/0177): D2R's 0x14033AD00, the first frame after nFrame of the unit's animation or
++// sequence that has an event, or nFrame when none is left.
++static int SKILLS_IblisNextEventFrame(D2UnitStrc* pUnit, int nFrame)
++{
++    if (pUnit->pAnimSeq)
++    {
++        const int nCount = (int)(pUnit->dwSeqFrameCount >> 8);
++        for (int i = nFrame + 1; i < nCount; ++i)
++        {
++            if (pUnit->pAnimSeq[i].nEvent)
++            {
++                return i;
++            }
++        }
++        return nFrame;
++    }
++
++    D2AnimDataRecordStrc* pAnimData = pUnit->pAnimData;
++    if (!pAnimData)
++    {
++        return nFrame;
++    }
++
++    const int nCount = (int)pAnimData->dwFrames < 144 ? (int)pAnimData->dwFrames : 144;
++    for (int i = nFrame + 1; i < nCount; ++i)
++    {
++        if (pAnimData->pFrameFlags[i])
++        {
++            return i;
++        }
++    }
++    return nFrame;
++}
++
++// Iblis Engine (engine/patches/0177): start 67, D2R's 0x140569C30 (Frenzy, MonFrenzy and BloodLordFrenzy in D2R's
++// skills.txt): clears the used skill's param1 (the frame do 9 has reached) and param2 (its hits).
++int __fastcall SKILLS_IblisSrvSt67_Frenzy(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillStrc* pSkill = UNITS_GetUsedSkill(pUnit);
++    if (!pSkill)
++    {
++        return 0;
++    }
++
++    SKILLS_SetParam1(pSkill, 0);
++    SKILLS_SetParam2(pSkill, 0);
++    return 1;
++}
++
++// Iblis Engine (engine/patches/0177): do 9 in D2R's mode, D2R's 0x140567E80. Each event frame of the swing is one hit:
++// param2 counts them and param1 follows the frames (at the unit's speed) to the next event. The first hit strikes the
++// target; the others the next one in melee range. The swing's last event sets SKILL_FLAG. A hit adds a charge
++// at once, where 1.14d's adds it on the next swing after a hit. D2R's target filter is 0x100003; 1.14d's 0x20003
++// (TARGET_FILTER) is kept, and D2R's hit block (0x14044B2B0) is 1.14d's durability drain and combat list.
++static int SKILLS_IblisSrvDo09_Frenzy(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillStrc* pSkill = UNITS_GetUsedSkill(pUnit);
++    if (!pSkill)
++    {
++        return 0;
++    }
++
++    SKILLS_SetParam2(pSkill, SKILLS_GetParam2(pSkill) + 1);
++    const int nFrame = SKILLS_IblisNextEventFrame(pUnit, SKILLS_GetParam1(pSkill) >> 8);
++    const int nStep = pUnit->pAnimSeq ? (int)pUnit->dwSeqSpeed : (int)pUnit->wAnimSpeed;
++    int nPosition = SKILLS_GetParam1(pSkill);
++    if (nStep <= 0)
++    {
++        nPosition = nFrame << 8;
++    }
++    while (nPosition < (nFrame << 8))
++    {
++        nPosition += nStep;
++    }
++    SKILLS_SetParam1(pSkill, nPosition);
++
++    if (SKILLS_IblisNextEventFrame(pUnit, nFrame) <= nFrame)
++    {
++        pUnit->dwFlags |= SKILL_FLAG;
++    }
++
++    D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
++    if (SKILLS_GetParam2(pSkill) != 1 || !pTarget)
++    {
++        const int nRange = SKILLS_GetMeleeSearchRange(pUnit);
++        pTarget = SKILLS_FindNextAuraTarget(pGame, pUnit, 0, 0, nRange, TARGET_FILTER, pTarget ? pTarget->dwUnitId : -1, 0);
++        if (!pTarget)
++        {
++            return 0;
++        }
++    }
++
++    SUNITDMG_DrainItemDurability(pGame, pUnit, pTarget, 0);
++    SUNITDMG_FreeAttackerDefenderCombatList(pGame, pUnit, pTarget);
++    PLRMODE_HandleDepletedWeapons(pGame, pUnit);
++    PLRMODE_BreakDepletedWeapons(pGame, pUnit);
++
++    int bHit = 0;
++    if (SKILLS_IblisFrenzyStrike(pGame, pUnit, pTarget, nSkillId, nSkillLevel, &bHit) && bHit)
++    {
++        D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++        if (pSkillsTxtRecord)
++        {
++            SKILLS_IblisAddFrenzyCharge(pGame, pUnit, pSkillsTxtRecord, nSkillId, nSkillLevel);
++        }
++    }
++    return 1;
++}
++
+ // 0x005D8E00
+ int __fastcall SKILLS_SrvDo009_Frenzy(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
++    if (IBLIS_ModRotw())
++    {
++        return SKILLS_IblisSrvDo09_Frenzy(pGame, pUnit, nSkillId, nSkillLevel);
++    }
++
+     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+     if (!pTarget) return 0;
+     if (((pUnit->dwSeqFrame >> 8) % 2) == 0)
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-09 14:30:46.588807404 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-09 13:24:51.770551728 -0800
+@@ -5072,6 +5072,7 @@
+ int __fastcall SKILLS_SrvSt38_Whirlwind(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D8F50
+ int __fastcall SKILLS_SrvSt39_Berserk(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D97F0
+ int __fastcall SKILLS_SrvSt40_Leap(D2GameStrc*, D2UnitStrc*, int, int); // 0x005D9D50
++int __fastcall SKILLS_IblisSrvSt67_Frenzy(D2GameStrc*, D2UnitStrc*, int, int); // Iblis Engine (0177): SkillBar.cpp
+ int __fastcall SKILLS_SrvSt41_LeapAttack(D2GameStrc*, D2UnitStrc*, int, int); // 0x005DA540
+ int __fastcall SKILLS_SrvSt42_FireHit(D2GameStrc*, D2UnitStrc*, int, int); // 0x005CAE40
+ int __fastcall SKILLS_SrvSt43_MaggotEgg(D2GameStrc*, D2UnitStrc*, int, int); // 0x005CAF80
+@@ -5490,7 +5491,9 @@
+     (SkillStartFunc)&SKILLS_SrvSt16_PoisonDagger, (SkillStartFunc)&SKILLS_SrvSt17_Poison_CorpseExplosion, (SkillStartFunc)&SKILLS_SrvSt18_Attract, (SkillStartFunc)&SKILLS_SrvSt19_BonePrison, (SkillStartFunc)&SKILLS_SrvSt20_IronGolem, (SkillStartFunc)&SKILLS_SrvSt21_Revive, (SkillStartFunc)&SKILLS_SrvSt22_PsychicHammer, (SkillStartFunc)&SKILLS_SrvSt23_AssasinChargeStrikes, (SkillStartFunc)&SKILLS_SrvSt24_DragonTalon, (SkillStartFunc)&SKILLS_SrvSt25_64_DragonClaw_MonFrenzy, (SkillStartFunc)&SKILLS_SrvSt26_BladeFury, (SkillStartFunc)&SKILLS_SrvSt27_DragonTail, (SkillStartFunc)&SKILLS_SrvSt28_BladeShield, (SkillStartFunc)&SKILLS_SrvSt29_Sacrifice, 0, (SkillStartFunc)&SKILLS_SrvSt31_Charge,
+     (SkillStartFunc)&SKILLS_SrvSt32_Conversion_Bash_Stun_Concentrate_BearSmite, (SkillStartFunc)&SKILLS_SrvSt33_FindPotion_GrimWard, (SkillStartFunc)&SKILLS_SrvSt34_FindItem, (SkillStartFunc)&SKILLS_SrvSt35_Vengeance, (SkillStartFunc)&SKILLS_SrvSt36_HolyShield, (SkillStartFunc)&SKILLS_SrvSt37_Zeal_Fury_BloodLordFrenzy, (SkillStartFunc)&SKILLS_SrvSt38_Whirlwind, (SkillStartFunc)&SKILLS_SrvSt39_Berserk, (SkillStartFunc)&SKILLS_SrvSt40_Leap, (SkillStartFunc)&SKILLS_SrvSt41_LeapAttack, (SkillStartFunc)&SKILLS_SrvSt42_FireHit, (SkillStartFunc)&SKILLS_SrvSt43_MaggotEgg, (SkillStartFunc)&SKILLS_SrvSt44_MaggotUp, (SkillStartFunc)&SKILLS_SrvSt45_MaggotDown, (SkillStartFunc)&SKILLS_SrvSt46_AndrialSpray, (SkillStartFunc)&SKILLS_SrvSt47_Jump,
+     (SkillStartFunc)&SKILLS_SrvSt48_SwarmMove, (SkillStartFunc)&SKILLS_SrvSt49_Nest_EvilHutSpawner, (SkillStartFunc)&SKILLS_SrvSt50_QuickStrike, (SkillStartFunc)&SKILLS_SrvSt51_Submerge, (SkillStartFunc)&SKILLS_SrvSt52_Emerge, (SkillStartFunc)&SKILLS_SrvSt53_MonInferno, (SkillStartFunc)&SKILLS_SrvSt54_DiabRun, (SkillStartFunc)&SKILLS_SrvSt55_Mosquito, (SkillStartFunc)&SKILLS_SrvSt56_FeralRage_Maul, (SkillStartFunc)&SKILLS_SrvSt57_Rabies, (SkillStartFunc)&SKILLS_SrvSt58_FireClaws, (SkillStartFunc)&SKILLS_SrvSt59_ImpInferno, (SkillStartFunc)&SKILLS_SrvSt60_SuckBlood, (SkillStartFunc)&SKILLS_SrvSt61_SelfResurrect, (SkillStartFunc)&SKILLS_SrvSt62_MinionSpawner, (SkillStartFunc)&SKILLS_SrvSt63_Corpse_VineCycler,
+-    (SkillStartFunc)&SKILLS_IblisSrvSt64, (SkillStartFunc)&SKILLS_SrvSt65_Throw_LeftHandThrow
++    (SkillStartFunc)&SKILLS_IblisSrvSt64, (SkillStartFunc)&SKILLS_SrvSt65_Throw_LeftHandThrow,
++    // Iblis Engine (engine/patches/0177): D2R's start 67 (66 stays empty)
++    0, (SkillStartFunc)&SKILLS_IblisSrvSt67_Frenzy
+ }; // 0x00732140
+ 
+ extern SkillDoFunc gpfnSkillSrvDoFunctions[192] = {
