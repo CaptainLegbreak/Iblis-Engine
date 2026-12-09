@@ -876,8 +876,10 @@ void ReadManifest(Mod& tMod)
             if (tMember.second.eType != Json::String || tMember.second.sValue.empty() || (tMember.first != "charSheet" && tMember.first != "charButtons"
                 && tMember.first != "controlPanel" && tMember.first != "controlBulbs" && tMember.first != "controlButtons"
                 && tMember.first != "inventoryTable" && tMember.first != "questTextBox" && tMember.first != "questTextFont"
-                && tMember.first != "questTextFontTable"))
-                Fail("The mod \"" + tMod.sId + "\": \"uiArt\" has \"" + tMember.first + "\"; its art is charSheet, charButtons, controlPanel, controlBulbs, controlButtons, questTextBox and questTextFont (file names), and inventoryTable and questTextFontTable (tables in the mod).");
+                && tMember.first != "questTextFontTable" && tMember.first != "questLog" && tMember.first != "questLogPent"
+                && tMember.first != "questLogFont" && tMember.first != "questLogFontGold" && tMember.first != "questLogFontTable"
+                && tMember.first != "questLogTitle" && tMember.first != "questLogClose"))
+                Fail("The mod \"" + tMod.sId + "\": \"uiArt\" has \"" + tMember.first + "\"; its art is charSheet, charButtons, controlPanel, controlBulbs, controlButtons, questTextBox, questTextFont, questLog, questLogPent, questLogFont and questLogFontGold (file names), inventoryTable, questTextFontTable and questLogFontTable (tables in the mod), and questLogTitle and questLogClose (string keys).");
             tMod.aUiArt[tMember.first] = tMember.second.sValue;
         }
     }
@@ -1483,6 +1485,7 @@ static int QuestSound(const char* szSound);
 static int QuestTalkTaken();   // 0130
 static int QuestText(const char* szStringKey, const char* szSound);
 static int QuestScroll(const char* szStringKey, const char* szSound, int nSpeed);   // 0131
+static int QuestLogSet(const char* szQuestKey, int nOrder, int bShown, const char* szTextKey, const char* szSound, int nSpeed);   // 0139
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
@@ -1645,6 +1648,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestTalkTaken = &QuestTalkTaken;
         tEngine.QuestText = &QuestText;
         tEngine.QuestScroll = &QuestScroll;
+        tEngine.QuestLogSet = &QuestLogSet;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -2218,9 +2222,15 @@ namespace
 {
 std::string ReadModFile(Mod& tMod, const std::string& sRelative);
 }
+extern "C" int IBLIS_ModUiFontTable(int nLevelId, const char* szWhat, int* aFrame, int* aAdvance);
 extern "C" int IBLIS_ModQuestFont(int nLevelId, int* aFrame, int* aAdvance)
 {
-    if (nLevelId <= 0 || !aFrame || !aAdvance)
+    return IBLIS_ModUiFontTable(nLevelId, "questTextFontTable", aFrame, aAdvance);
+}
+// Any such font table a Diablo place's mod names in "uiArt" szWhat (0131's quest box, 0139's quest log)
+extern "C" int IBLIS_ModUiFontTable(int nLevelId, const char* szWhat, int* aFrame, int* aAdvance)
+{
+    if (nLevelId <= 0 || !aFrame || !aAdvance || !szWhat)
         return 0;
     for (const auto& pMod : State().aMods)
     {
@@ -2228,7 +2238,7 @@ extern "C" int IBLIS_ModQuestFont(int nLevelId, int* aFrame, int* aAdvance)
         {
             if (!tPlace.bDiabloUi || LevelIdByName(tPlace.sLevel) != nLevelId)
                 continue;
-            const auto itTable = pMod->aUiArt.find("questTextFontTable");
+            const auto itTable = pMod->aUiArt.find(szWhat);
             if (itTable == pMod->aUiArt.end())
                 return 0;
             static std::mutex tLock;
@@ -4085,6 +4095,8 @@ struct IblisQuestSide
     const char* szPlayerClass;
     int nPlayerLevel;
     int (*pfnText)(void* pGame, void* pPlayer, int nString, int nSound, int nSpeed);   // nSpeed since 0131
+    // since 0139: a quest log line for the event's player
+    int (*pfnLog)(void* pGame, void* pPlayer, int nQuest, int nOrder, int bShown, int nText, int nSound, int nSpeed);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -4146,6 +4158,28 @@ static int QuestScroll(const char* szStringKey, const char* szSound, int nSpeed)
         nSound = it != gaSoundByName.end() && it->second > 0 && it->second <= 0xFFFF ? it->second : 0;
     }
     return gpQuestSide->pfnText(gpQuestSide->pGame, gpQuestSide->pPlayer, nString, nSound, nSpeed >= 1 && nSpeed <= 9 ? nSpeed : 0);
+}
+// Diablo's quest log (0139): one quest's line in the event's player's log, sent to his client (event type 101): its
+// name (a string key), its place among the lines (nOrder, Diablo's quest number), whether it shows (Diablo's
+// QUEST_ACTIVE with _qlog), and the text a click on it replays (_qmsg: a string key, its speech, its scroll speed).
+// A line is known by its name; sending it again changes it.
+static int QuestLogSet(const char* szQuestKey, int nOrder, int bShown, const char* szTextKey, const char* szSound, int nSpeed)
+{
+    if (!gpQuestSide || !gpQuestSide->pPlayer || !gpQuestSide->pfnLog || !szQuestKey)
+        return 0;
+    const wchar_t* pText = nullptr;
+    const int nQuest = IBLIS_ModStringByKey(szQuestKey, &pText);
+    if (nQuest <= 0 || nQuest > 0xFFFF)
+        return 0;
+    const int nText = szTextKey && *szTextKey ? IBLIS_ModStringByKey(szTextKey, &pText) : 0;
+    int nSound = 0;
+    if (szSound && *szSound)
+    {
+        const auto it = gaSoundByName.find(Lower(szSound));
+        nSound = it != gaSoundByName.end() && it->second > 0 && it->second <= 0xFFFF ? it->second : 0;
+    }
+    return gpQuestSide->pfnLog(gpQuestSide->pGame, gpQuestSide->pPlayer, nQuest, nOrder & 0xFF, bShown ? 1 : 0,
+                               nText > 0 && nText <= 0xFFFF ? nText : 0, nSound, nSpeed >= 1 && nSpeed <= 9 ? nSpeed : 0);
 }
 static int QuestSound(const char* szSound)
 {
@@ -5009,7 +5043,7 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
     tEvent.szPlayerClass = gpQuestSide && gpQuestSide->szPlayerClass ? gpQuestSide->szPlayerClass : "";
     tEvent.nPlayerLevel = gpQuestSide ? gpQuestSide->nPlayerLevel : 0;
     gbQuestTalkTaken = 0;
-    static const char* const aszNames[] = { "?", "enter", "kill", "pickup", "drop", "use", "object", "talk" };
+    static const char* const aszNames[] = { "?", "enter", "kill", "pickup", "drop", "use", "object", "talk", "join" };
     const std::string sWas = Initialising();
     for (const auto& pMod : State().aMods)   // load order
     {
@@ -5018,7 +5052,7 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
             if (tEntry.second.sKind != "quest.event" || tEntry.second.sMod != pMod->sId)
                 continue;
             if (State().bLog)
-                AppendFile(State().sBase + "ModLog.txt", "  quest.event " + std::string(aszNames[nEvent >= 1 && nEvent <= 7 ? nEvent : 0])
+                AppendFile(State().sBase + "ModLog.txt", "  quest.event " + std::string(aszNames[nEvent >= 1 && nEvent <= 8 ? nEvent : 0])
                     + " -> " + tEntry.first + "\r\n");
             Initialising() = tEntry.second.sMod;
             reinterpret_cast<IblisQuestEventFn>(tEntry.second.pfn)(&tEvent);

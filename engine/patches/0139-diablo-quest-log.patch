@@ -1,0 +1,407 @@
+diff -ruN a/Source/D2Client/UI/QuestLog.cpp b/Source/D2Client/UI/QuestLog.cpp
+--- a/Source/D2Client/UI/QuestLog.cpp	2026-12-08 18:01:41.751101523 -0800
++++ b/Source/D2Client/UI/QuestLog.cpp	2026-12-08 18:01:41.234802899 -0800
+@@ -1839,8 +1839,11 @@
+ 
+ 
+ // 0x004A3FE0
++extern "C" int IBLIS_DiabloQuestLogToggle();   // Iblis Engine: UI/panel.cpp (0139)
+ void __fastcall QUESTLOG_ToggleQuestLog(int nMode)
+ {
++    if (IBLIS_DiabloQuestLogToggle())   // Iblis Engine: in a place with Diablo's quest log, Diablo's (0139)
++        return;
+     if (gtQuestLog.nState == 0)
+     {
+         if (GetTickCount() - gtQuestLog.dwToggleTick < 250)
+diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
+--- a/Source/D2Client/UI/panel.cpp	2026-12-08 18:01:42.176709682 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-08 18:01:41.235314582 -0800
+@@ -2383,6 +2383,252 @@
+     }
+ }
+ 
++
++// Iblis Engine: Diablo's quest log (engine/patches/0139; devilution quests.cpp StartQuestlog, DrawQuestLog,
++// PrintQLString, QuestlogUp, QuestlogDown, QuestlogEnter, QuestlogESC). In a place whose mod names "uiArt" "questLog"
++// (Diablo's Quest.CEL), "questLogPent" (PentSpn2.CEL), "questLogFont" and "questLogFontGold" (SmalText.CEL, white and
++// gold) and "questLogFontTable" (its characters' frames and advances), the quest log button and key open Diablo's log
++// on the left, as Diablo's stands on its 640 x 480 screen above the control panel: "Quest Log" in gold on line 2, the
++// shown lines from line 8 (or 5 - half their count) two lines apart, "Close Quest Log" on line 22 (lines 12 pixels
++// apart, from 44), each centred in 257 pixels from x 32, the chosen one between two spinning pentagrams. Up and Down
++// choose, Return or a click on a line replays its quest's text in Diablo's quest box (or closes, on the last line),
++// and Esc closes; a click on the log takes the click. The lines come from the mods (QuestLogSet, event type 101),
++// kept in the order they give; opening the log closes the character sheet, which closes it in turn.
++extern "C" int IBLIS_ModUiFontTable(int nLevelId, const char* szWhat, int* aFrame, int* aAdvance);
++extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
++struct IblisQLogLine
++{
++    int nQuest, nText, nSound, nOrder, bShown, nSpeed;
++};
++static IblisQLogLine gaIblisQLog[64];
++static int gnIblisQLog;
++static struct IblisQLogStrc
++{
++    int bOpen, nLine, nTop, nList, nLevelId;
++    int aList[64];
++    int aFrame[256], aAdvance[256];
++    D2CelFileStrc* apCel[4];   // the log, the pentagrams, the white font, the gold one
++    const char* aszCel[4];
++} gtIblisQLog;
++
++extern "C" void IBLIS_DiabloQuestLogLine(int nQuest, int nText, int nSound, int nOrder, int bShown, int nSpeed)
++{
++    int i = 0;
++    while (i < gnIblisQLog && gaIblisQLog[i].nQuest != nQuest)
++        ++i;
++    if (i == gnIblisQLog)
++    {
++        if (gnIblisQLog >= 64)
++            return;
++        ++gnIblisQLog;
++    }
++    gaIblisQLog[i].nQuest = nQuest;
++    gaIblisQLog[i].nText = nText;
++    gaIblisQLog[i].nSound = nSound;
++    gaIblisQLog[i].nOrder = nOrder;
++    gaIblisQLog[i].bShown = bShown;
++    gaIblisQLog[i].nSpeed = nSpeed;
++}
++
++static int IBLIS_QLogArt(int nLevelId)
++{
++    static const char* const kArt[4] = { "questLog", "questLogPent", "questLogFont", "questLogFontGold" };
++    for (int i = 0; i < 4; ++i)
++    {
++        const char* szFile = IBLIS_ModPlaceUiArt(nLevelId, kArt[i]);
++        if (!*szFile)
++            return 0;
++        if (!gtIblisQLog.apCel[i] || gtIblisQLog.aszCel[i] != szFile)
++        {
++            gtIblisQLog.apCel[i] = GAME_LoadUiCelFile(szFile);
++            gtIblisQLog.aszCel[i] = szFile;
++            if (!gtIblisQLog.apCel[i])
++                return 0;
++        }
++    }
++    return IBLIS_ModUiFontTable(nLevelId, "questLogFontTable", gtIblisQLog.aFrame, gtIblisQLog.aAdvance);
++}
++
++static void IBLIS_QLogClose()
++{
++    gtIblisQLog.bOpen = 0;
++}
++
++static void IBLIS_QLogStart(int nLevelId)
++{
++    gtIblisQLog.nList = 0;
++    for (int i = 0; i < gnIblisQLog; ++i)
++    {
++        if (!gaIblisQLog[i].bShown)
++            continue;
++        int k = gtIblisQLog.nList++;
++        while (k > 0 && gaIblisQLog[gtIblisQLog.aList[k - 1]].nOrder > gaIblisQLog[i].nOrder)
++        {
++            gtIblisQLog.aList[k] = gtIblisQLog.aList[k - 1];
++            --k;
++        }
++        gtIblisQLog.aList[k] = i;
++    }
++    gtIblisQLog.nTop = gtIblisQLog.nList > 5 ? 5 - (gtIblisQLog.nList >> 1) : 8;
++    gtIblisQLog.nLine = gtIblisQLog.nList ? gtIblisQLog.nTop : 22;
++    gtIblisQLog.nLevelId = nLevelId;
++    gtIblisQLog.bOpen = 1;
++    if (GAME_GetUIVarState(2))   // the character sheet shares the left of the screen
++        UI_SetUIVar(2, 1, 0);
++}
++
++extern "C" int IBLIS_DiabloQuestLogToggle()
++{
++    const int nLevelId = IBLIS_QTextLevel();
++    if (!IBLIS_QLogArt(nLevelId))
++        return 0;
++    if (gtIblisQLog.bOpen)
++        IBLIS_QLogClose();
++    else
++        IBLIS_QLogStart(nLevelId);
++    return 1;
++}
++
++static void IBLIS_QLogEnter()
++{
++    if (gtIblisQLog.nList && gtIblisQLog.nLine != 22)
++    {
++        const IblisQLogLine& tLine = gaIblisQLog[gtIblisQLog.aList[(gtIblisQLog.nLine - gtIblisQLog.nTop) >> 1]];
++        if (tLine.nText > 0)
++            IBLIS_DiabloQuestTextStart(tLine.nText, tLine.nSound, tLine.nSpeed);
++    }
++    IBLIS_QLogClose();
++}
++
++// a line of the log (PrintQLString): its text centred in 257 pixels from x 32, its bottom row at 12 x line + 44
++static void IBLIS_QLogPrint(int nLeft, int nTop, int nLine, const Unicode* pText, int bGold)
++{
++    unsigned char aText[128];
++    int nLength = 0;
++    for (; pText && pText[nLength].wChar && nLength < 127; ++nLength)
++        aText[nLength] = pText[nLength].wChar < 0x100 ? (unsigned char)pText[nLength].wChar : '?';
++    int nWidth = 0;
++    for (int i = 0; i < nLength; ++i)
++        if (gtIblisQLog.aFrame[aText[i]] >= 0)
++            nWidth += gtIblisQLog.aAdvance[aText[i]];
++    int k = nWidth < 257 ? (257 - nWidth) >> 1 : 0;
++    const int nY = nTop + 12 * nLine + 44;
++    D2GfxDataStrc tCel;
++    memset(&tCel, 0, sizeof(tCel));
++    tCel.pCelFile = gtIblisQLog.apCel[1];
++    tCel.nFrame = (GetTickCount() / 50) % 8;   // qspin, one frame a tick
++    if (gtIblisQLog.nLine == nLine)
++        TEXTURE_CelDraw(&tCel, nLeft + k + 12, nY + 1, -1, 5, 0);
++    tCel.pCelFile = gtIblisQLog.apCel[bGold ? 3 : 2];
++    int nX = nLeft + 32 + k;
++    for (int i = 0; i < nLength; ++i)
++    {
++        const int nFrame = gtIblisQLog.aFrame[aText[i]];
++        if (nFrame < 0)
++            continue;
++        k += gtIblisQLog.aAdvance[aText[i]];
++        if (nFrame > 0 && k <= 257)
++        {
++            tCel.nFrame = nFrame - 1;
++            TEXTURE_CelDraw(&tCel, nX, nY, -1, 5, 0);
++        }
++        nX += gtIblisQLog.aAdvance[aText[i]];
++    }
++    tCel.pCelFile = gtIblisQLog.apCel[1];
++    tCel.nFrame = (GetTickCount() / 50) % 8;
++    if (gtIblisQLog.nLine == nLine)
++        TEXTURE_CelDraw(&tCel, nLeft + k + 36, nY + 1, -1, 5, 0);
++}
++
++static const Unicode* IBLIS_QLogString(const char* szWhat, const char* szDefault, Unicode* pBuffer, int nSize)
++{
++    const char* szKey = IBLIS_ModPlaceUiArt(gtIblisQLog.nLevelId, szWhat);
++    const wchar_t* pText = 0;
++    const int nString = *szKey ? IBLIS_ModStringByKey(szKey, &pText) : 0;
++    if (nString > 0)
++        return D2LANG_GetStringFromTblIndex((unsigned short)nString);
++    int i = 0;
++    for (; szDefault[i] && i < nSize - 1; ++i)
++        pBuffer[i].wChar = (unsigned char)szDefault[i];
++    pBuffer[i].wChar = 0;
++    return pBuffer;
++}
++
++extern "C" void IBLIS_DiabloQuestLogDraw()
++{
++    if (!gtIblisQLog.bOpen)
++        return;
++    if (IBLIS_QTextLevel() != gtIblisQLog.nLevelId || !IBLIS_QLogArt(gtIblisQLog.nLevelId) || GAME_GetUIVarState(2))
++    {
++        IBLIS_QLogClose();
++        return;
++    }
++    const int nLeft = (gnScreenWidth - 640) / 2, nTop = gnScreenHeight - 480;
++    D2GfxDataStrc tCel;
++    memset(&tCel, 0, sizeof(tCel));
++    tCel.pCelFile = gtIblisQLog.apCel[0];
++    TEXTURE_CelDraw(&tCel, nLeft, nTop + 351, -1, 5, 0);
++    Unicode aBuffer[64];
++    IBLIS_QLogPrint(nLeft, nTop, 2, IBLIS_QLogString("questLogTitle", "Quest Log", aBuffer, 64), 1);
++    for (int i = 0; i < gtIblisQLog.nList; ++i)
++        IBLIS_QLogPrint(nLeft, nTop, gtIblisQLog.nTop + 2 * i, D2LANG_GetStringFromTblIndex((unsigned short)gaIblisQLog[gtIblisQLog.aList[i]].nQuest), 0);
++    IBLIS_QLogPrint(nLeft, nTop, 22, IBLIS_QLogString("questLogClose", "Close Quest Log", aBuffer, 64), 0);
++}
++
++// the log's keys and clicks (devilution diablo.cpp PressKey, PressEscKey, LeftMouseDown's QuestlogESC)
++static int IBLIS_DiabloQuestLogTakes(SMSGHANDLER_PARAMS* pMsg)
++{
++    if (!gtIblisQLog.bOpen)
++        return 0;
++    const int nLeft = (gnScreenWidth - 640) / 2, nTop = gnScreenHeight - 480;
++    if (pMsg->uMessage == 0x100)
++    {
++        const int nLast = gtIblisQLog.nTop + 2 * gtIblisQLog.nList - 2;
++        switch (pMsg->wParam)
++        {
++        case 0x26:   // up
++            if (gtIblisQLog.nList)
++                gtIblisQLog.nLine = gtIblisQLog.nLine == gtIblisQLog.nTop ? 22 : (gtIblisQLog.nLine == 22 ? nLast : gtIblisQLog.nLine - 2);
++            return 1;
++        case 0x28:   // down
++            if (gtIblisQLog.nList)
++                gtIblisQLog.nLine = gtIblisQLog.nLine == 22 ? gtIblisQLog.nTop : (gtIblisQLog.nLine == nLast ? 22 : gtIblisQLog.nLine + 2);
++            return 1;
++        case 0x0D:   // return
++            IBLIS_QLogEnter();
++            return 1;
++        case 0x1B:   // esc
++            IBLIS_QLogClose();
++            return 1;
++        }
++        return 0;
++    }
++    if (pMsg->uMessage != 0x201)
++        return 0;
++    const int nX = pMsg->nXpos - nLeft, nY = pMsg->nYpos - nTop;
++    if (nX < 0 || nX >= 320 || nY < 0 || nY >= 352)
++        return 0;
++    if (nX > 32 && nX < 288 && nY > 32 && nY < 308)
++    {
++        const int nLine = (nY - 32) / 12;
++        for (int i = 0; i < gtIblisQLog.nList; ++i)
++        {
++            if (nLine == gtIblisQLog.nTop + 2 * i)
++            {
++                gtIblisQLog.nLine = nLine;
++                IBLIS_QLogEnter();
++                return 1;
++            }
++        }
++        if (nLine == 22)
++        {
++            gtIblisQLog.nLine = 22;
++            IBLIS_QLogEnter();
++        }
++    }
++    return 1;
++}
++
+ // a left click above the control panel or Esc closes the box and is taken (devilution diablo.cpp LeftMouseDown,
+ // PressEscKey)
+ static int IBLIS_DiabloQuestTextTakes(SMSGHANDLER_PARAMS* pMsg)
+@@ -2407,6 +2653,8 @@
+     SMSGHANDLER_PARAMS* pMsg = (SMSGHANDLER_PARAMS*)pParams;
+     if (IBLIS_DiabloQuestTextTakes(pMsg))   // Diablo's quest box closed (0131)
+         return 1;
++    if (IBLIS_DiabloQuestLogTakes(pMsg))    // Diablo's quest log (0139)
++        return 1;
+     if (pMsg->uMessage != 0x201 && pMsg->uMessage != 0x202 && pMsg->uMessage != 0x204)
+         return 0;
+     if (GAME_GetUIVarState(3) && pMsg->uMessage != 0x202)   // the skill list open: its icons may lie over the panel,
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-08 18:01:42.177188103 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-08 18:01:41.233845599 -0800
+@@ -1,3 +1,4 @@
++extern "C" void IBLIS_DiabloQuestLogLine(int nQuest, int nText, int nSound, int nOrder, int bShown, int nSpeed);   // Iblis Engine: UI/panel.cpp (0139)
+ #ifndef D2_MEM_LAYOUT_CHECK_FAIL
+ #define D2_MEM_LAYOUT_CHECK_FAIL -1
+ #endif
+@@ -2247,6 +2248,14 @@
+         gnIblisTerrorActs = (int)pPacket->dwParam;
+         return;
+     }
++    if (pPacket->nType == 101)
++    {
++        // Iblis Engine: a line of Diablo's quest log (D2Game/GAME/Clients.cpp; UI/panel.cpp, 0139)
++        const unsigned char* pBytes = (const unsigned char*)pPacket->szText;
++        IBLIS_DiabloQuestLogLine((int)(pPacket->dwParam & 0xFFFF), (int)(pPacket->dwParam >> 16), pBytes[0] | (pBytes[1] << 8), pBytes[2],
++                                 pBytes[3], pBytes[4]);
++        return;
++    }
+     if (pPacket->nType == 100)
+     {
+         // Iblis Engine: a quest's text with its speech (D2Game/GAME/Clients.cpp, 0130)
+diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
+--- a/Source/D2Client/UI/ui.cpp	2026-12-08 18:01:42.177834544 -0800
++++ b/Source/D2Client/UI/ui.cpp	2026-12-08 18:01:41.234438763 -0800
+@@ -1,3 +1,4 @@
++extern "C" void IBLIS_DiabloQuestLogDraw();   // Iblis Engine: UI/panel.cpp (0139)
+ extern "C" void IBLIS_DiabloQuestTextDraw();   // Iblis Engine: UI/panel.cpp (0131)
+ #ifndef D2_UINTPTR
+ #define D2_UINTPTR unsigned int
+@@ -3134,6 +3135,7 @@
+         USEITEM_DrawPanelUnit();
+     WARDENCLIENT_DrawHostileIcon();
+     TEXT_UpdateTexts(pView);
++    IBLIS_DiabloQuestLogDraw();    // Iblis Engine: Diablo's quest log (UI/panel.cpp, 0139)
+     IBLIS_DiabloQuestTextDraw();   // Iblis Engine: Diablo's quest box (UI/panel.cpp, 0131)
+     FONT_DrawQueuedFramedText();
+     UI_DrawHoverText();
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-08 18:01:42.184531408 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-08 18:01:41.233185926 -0800
+@@ -883,6 +883,8 @@
+     const char* szPlayerClass;
+     int nPlayerLevel;
+     int (*pfnText)(void* pGame, void* pPlayer, int nString, int nSound, int nSpeed);   // nSpeed since 0131
++    // since 0139: a quest log line for the event's player
++    int (*pfnLog)(void* pGame, void* pPlayer, int nQuest, int nOrder, int bShown, int nText, int nSound, int nSpeed);
+ };
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+ extern "C" int IBLIS_DropFlatAtXY(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nX, int nY, int nItemLevel, int nGold,
+@@ -926,6 +928,19 @@
+     IBLIS_SendEventWithByte((D2UnitStrc*)pP, 100, (unsigned int)(nString & 0xFFFF) | ((unsigned int)(nSound & 0xFFFF) << 16), nSpeed);
+     return 1;
+ }
++// Iblis Engine: a line of Diablo's quest log, to the player's client (event type 101, which 1.14d's server never sends;
++// D2Client/UI/panel.cpp, 0139): the quest's name and its text (string indexes) in the event's number, its speech, place
++// among the lines, whether it shows and scroll speed in its text bytes
++extern "C" void IBLIS_SendEventWithText(D2UnitStrc* pPlayer, int nType, unsigned int nParam, const unsigned char* pBytes, int nBytes);
++static int IBLIS_QuestLogSide(void* pG, void* pP, int nQuest, int nOrder, int bShown, int nText, int nSound, int nSpeed)
++{
++    if (!pG || !pP || nQuest <= 0)
++        return 0;
++    const unsigned char aBytes[5] = { (unsigned char)(nSound & 0xFF), (unsigned char)((nSound >> 8) & 0xFF), (unsigned char)nOrder,
++                                       (unsigned char)(bShown ? 1 : 0), (unsigned char)nSpeed };
++    IBLIS_SendEventWithText((D2UnitStrc*)pP, 101, (unsigned int)(nQuest & 0xFFFF) | ((unsigned int)(nText & 0xFFFF) << 16), aBytes, 5);
++    return 1;
++}
+ // the player's playerclass.txt code (4 characters, the spaces cut)
+ static const char* IBLIS_QuestPlayerClass(D2UnitStrc* pPlayer)
+ {
+@@ -959,7 +974,7 @@
+     IBLIS_ModQuestSetGame(pGame, pGame->nGameId);   // the game ExitSet and WayInSet act on (0118)
+     IblisQuestSide tSide = { pGame, pAt, bPlayer ? pPlayer : 0, nOriginX, nOriginY, &IBLIS_QuestDropSide, &IBLIS_QuestSpawnSide,
+                              &IBLIS_QuestSoundSide, bPlayer ? IBLIS_QuestPlayerClass(pPlayer) : "",
+-                             bPlayer ? STATLIST_UnitGetStatValue(pPlayer, STAT_LEVEL, 0) : 0, &IBLIS_QuestTextSide };
++                             bPlayer ? STATLIST_UnitGetStatValue(pPlayer, STAT_LEVEL, 0) : 0, &IBLIS_QuestTextSide, &IBLIS_QuestLogSide };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
+@@ -1210,6 +1225,24 @@
+     }
+     if (pRoom && pClient->dwClientState == 4)
+         CLIENTS_TakeModStairs(pGame, pPlayer);   // Iblis Engine: Diablo I's stairs (0134)
++    if (pRoom && pClient->dwClientState == 4 && IBLIS_ModHasQuestEvents())
++    {
++        // Iblis Engine: once a game, the player is in it with his character loaded: the join event, for his quest
++        // log (0139)
++        static struct { D2GameStrc* pGame; int nGameId; unsigned int nUnitId; } aJoined[256];
++        static int nNextJoined;
++        int bJoined = 0;
++        for (int i = 0; i < 256 && !bJoined; ++i)
++            bJoined = aJoined[i].pGame == pGame && aJoined[i].nGameId == pGame->nGameId && aJoined[i].nUnitId == pPlayer->dwUnitId;
++        if (!bJoined)
++        {
++            aJoined[nNextJoined].pGame = pGame;
++            aJoined[nNextJoined].nGameId = pGame->nGameId;
++            aJoined[nNextJoined].nUnitId = pPlayer->dwUnitId;
++            nNextJoined = (nNextJoined + 1) % 256;
++            IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, 8, -1, -1, 0, 0, -1, 0, 0, 0);
++        }
++    }
+     pRoom = UNITS_GetRoom(pPlayer);
+     LEVEL_RemoveUnitsExceptClientPlayer(pClientRoom, pClient);
+     LEVEL_UpdateUnitsInAdjacentRooms(pGame, pClientRoom, pClient);
+@@ -2562,6 +2595,21 @@
+ 
+ // Iblis Engine: the shared stash's news for its player (PLAYER/PlrSave.cpp, engine/patches/0115): event type 97, a
+ // refusal (dwParam: 0 placed, 1 used, 2 socketed), and 98, the shared gold (dwParam); 1.14d's server never sends them.
++// Iblis Engine: an event message with its text bytes set (0139: a quest log line)
++extern "C" void IBLIS_SendEventWithText(D2UnitStrc* pPlayer, int nType, unsigned int nParam, const unsigned char* pBytes, int nBytes)
++{
++    D2ClientStrc* pClient = pPlayer ? UnitGetClient(pPlayer, ".\\GAME\\Clients.cpp", 0) : 0;
++    if (!pClient)
++        return;
++    D2GSPacketSrv5A tPacket = {};
++    tPacket.nHeader = 0x5A;
++    tPacket.nType = (unsigned char)nType;
++    tPacket.dwParam = nParam;
++    for (int i = 0; i < nBytes && i < (int)sizeof(tPacket.szText); ++i)
++        tPacket.szText[i] = (char)pBytes[i];
++    D2GAME_PACKETS_SendPacket0x5A(pClient, &tPacket);
++}
++
+ // Iblis Engine: an event message with its byte set too (0131: a quest text's scroll speed)
+ extern "C" void IBLIS_SendEventWithByte(D2UnitStrc* pPlayer, int nType, unsigned int nParam, int nByte)
+ {

@@ -305,6 +305,8 @@ typedef int (*IblisMonsterDropFn)(IblisMonsterDrop* pDrop);
 #define IBLIS_QUEST_OBJECT 6    /* the player operates an object (szObject, nUnitId) at nX, nY, before its own code runs */
 #define IBLIS_QUEST_TALK 7      /* the player talks to a monster that can be talked to (szMonster, nUnitId: a town's
                                    people), before Diablo II's own talk; QuestTalkTaken keeps that from starting */
+#define IBLIS_QUEST_JOIN 8      /* the player is in the game, his character and its state loaded (once a game, 0139):
+                                   the time to send him his quest log (QuestLogSet) */
 typedef struct IblisQuestEvent
 {
     int nSize;
@@ -505,6 +507,12 @@ typedef struct IblisEngine
      * (Diablo's text table's txtspd, 1 to 9; 0 for 5), closed by a click or Esc as Diablo's is. Elsewhere it is
      * QuestText. Returns 1 when sent. */
     int (*QuestScroll)(const char* szStringKey, const char* szSound, int nSpeed);
+    /* engine/patches/0139, from a quest.event behaviour: a line of the event's player's quest log, Diablo's (manifest
+     * "uiArt" "questLog" ...) in a place that has it: the quest's name (a string key), its place among the lines
+     * (Diablo's quest number), whether it shows (Diablo's active quests in the log), and the text a click on it
+     * replays in Diablo's quest box (a string key, its speech, its scroll speed as QuestScroll's; null for none). A
+     * line is known by its name; sending it again changes it. Returns 1 when sent. */
+    int (*QuestLogSet)(const char* szQuestKey, int nOrder, int bShown, const char* szTextKey, const char* szSound, int nSpeed);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);
