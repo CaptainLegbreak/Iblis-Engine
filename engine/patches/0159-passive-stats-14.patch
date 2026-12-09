@@ -1,0 +1,346 @@
+diff -ruN a/Source/D2Client/UI/SkillDesc.cpp b/Source/D2Client/UI/SkillDesc.cpp
+--- a/Source/D2Client/UI/SkillDesc.cpp	2026-12-09 01:02:19.936096056 -0800
++++ b/Source/D2Client/UI/SkillDesc.cpp	2026-12-09 01:02:19.119796517 -0800
+@@ -3697,6 +3697,9 @@
+     return nPercent * nValue / 100;
+ }
+ 
++extern "C" int IBLIS_SkillPassiveStat(const D2SkillsTxt* pRecord, int nIndex);   // Iblis Engine: D2Common/DATATBLS/DataTbls.cpp (0159)
++extern "C" int IBLIS_SkillPassiveCalc(const D2SkillsTxt* pRecord, int nIndex);
++
+ // 0x004ECCF0
+ static int __stdcall SKILLDESC_AddSummonDamage(D2UnitStrc* pUnit, Unicode* wszText, int nSkillId, int nSkillLevel, D2SkillsTxt* pSkillsTxt)
+ {
+@@ -3720,11 +3723,12 @@
+         }
+     }
+ 
+-    for (int i = 0; i < 5; ++i)
++    // Iblis Engine (engine/patches/0159): D2R's 14 passive stats, 6-14 from a mod's columns
++    for (int i = 0; i < 14; ++i)
+     {
+-        if (pSkillsTxt->nPassiveStat[i] == 0x19)
++        if (IBLIS_SkillPassiveStat(pSkillsTxt, i) == 0x19)
+         {
+-            nPercent += SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxt->dwPassiveCalc[i], nSkillId, nSkillLevel);
++            nPercent += SKILLS_EvaluateSkillFormula(pUnit, IBLIS_SkillPassiveCalc(pSkillsTxt, i), nSkillId, nSkillLevel);
+         }
+     }
+ 
+diff -ruN a/Source/D2Common/DATATBLS/DataTbls.cpp b/Source/D2Common/DATATBLS/DataTbls.cpp
+--- a/Source/D2Common/DATATBLS/DataTbls.cpp	2026-12-09 01:02:19.995211987 -0800
++++ b/Source/D2Common/DATATBLS/DataTbls.cpp	2026-12-09 01:02:19.113918948 -0800
+@@ -705,6 +705,67 @@
+ static int* gpIblisSkillExtraCalc;
+ static int gnIblisSkillExtraCalc;
+ 
++// Iblis Engine: D2R's skills.txt passivestat6-14 and passivecalc6-14 (engine/patches/0159), kept by the mod loader
++// (IBLIS_ModSkillExtraPassive), the stat resolved through itemstatcost.txt and the formula compiled with the row's
++// calc1 as calc5-calc10 are; -1 where a row has none (every stock row). D2R's skills record holds 14 passive stats.
++extern "C" const char* IBLIS_ModSkillExtraPassive(int nRow, int nPassive, int bCalc);
++static int* gpIblisSkillPassive;   // by row, 9 stats then 9 formulas
++static int gnIblisSkillPassive;
++
++// The skill's passive stat nIndex (0-13): 0-4 its record's, 5-13 D2R's columns; -1 for none
++extern "C" int IBLIS_SkillPassiveStat(const D2SkillsTxt* pRecord, int nIndex)
++{
++    if (!pRecord || nIndex < 0 || nIndex >= 14)
++        return -1;
++    if (nIndex < 5)
++        return pRecord->nPassiveStat[nIndex];
++    const int nRow = pRecord->nSkillId;
++    return nRow >= 0 && nRow < gnIblisSkillPassive ? gpIblisSkillPassive[nRow * 18 + nIndex - 5] : -1;
++}
++
++// The skill's passive formula nIndex (0-13), as IBLIS_SkillPassiveStat
++extern "C" int IBLIS_SkillPassiveCalc(const D2SkillsTxt* pRecord, int nIndex)
++{
++    if (!pRecord || nIndex < 0 || nIndex >= 14)
++        return -1;
++    if (nIndex < 5)
++        return pRecord->dwPassiveCalc[nIndex];
++    const int nRow = pRecord->nSkillId;
++    return nRow >= 0 && nRow < gnIblisSkillPassive ? gpIblisSkillPassive[nRow * 18 + 9 + nIndex - 5] : -1;
++}
++
++static void IBLIS_SkillPassiveLink(int nTxtRow)
++{
++    if (nTxtRow >= gnIblisSkillPassive)
++    {
++        const int nNew = nTxtRow + 256;
++        int* pNew = (int*)realloc(gpIblisSkillPassive, nNew * 18 * sizeof(int));
++        if (!pNew)
++            return;
++        for (int i = gnIblisSkillPassive * 18; i < nNew * 18; ++i)
++            pNew[i] = -1;
++        gpIblisSkillPassive = pNew;
++        gnIblisSkillPassive = nNew;
++    }
++    for (int nPassive = 6; nPassive <= 14; ++nPassive)
++    {
++        int& nStat = gpIblisSkillPassive[nTxtRow * 18 + nPassive - 6];
++        int& nCalc = gpIblisSkillPassive[nTxtRow * 18 + 9 + nPassive - 6];
++        nStat = -1;
++        nCalc = -1;
++        const char* szStat = IBLIS_ModSkillExtraPassive(nTxtRow, nPassive, 0);
++        if (szStat && sgtDataTables.pItemStatCostLinker)
++            nStat = FOG_GetLinkIndex(sgtDataTables.pItemStatCostLinker, szStat, 0);
++        const char* szCalc = IBLIS_ModSkillExtraPassive(nTxtRow, nPassive, 1);
++        if (!szCalc)
++            continue;
++        char pBuffer[1024];
++        const int nBufferSize = DATATBLS_CompileExpression(szCalc, pBuffer, sizeof(pBuffer), DATATBLS_MapSkillsTxtKeywordToNumber, DATATBLS_GetSkillsCalcParamCount, DATATBLS_SkillsCalcParamCallback);
++        if (nBufferSize > 0)
++            nCalc = DATATBLS_AppendMemoryBuffer(&sgtDataTables.pSkillsCode, &sgtDataTables.nSkillsCodeSize, &sgtDataTables.nSkillsCodeSizeEx, pBuffer, nBufferSize);
++    }
++}
++
+ extern "C" int IBLIS_SkillExtraCalc(int nSkillId, int nCalc)
+ {
+     if (nSkillId < 0 || nSkillId >= gnIblisSkillExtraCalc || nCalc < 5 || nCalc > 10)
+@@ -716,6 +777,7 @@
+ {
+     if (!pRecord || nTxtRow < 0 || nTxtRow >= 0x10000)
+         return;
++    IBLIS_SkillPassiveLink(nTxtRow);
+     if (nTxtRow >= gnIblisSkillExtraCalc)
+     {
+         const int nNew = nTxtRow + 256;
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-09 01:02:20.188253206 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-09 01:02:19.115689564 -0800
+@@ -1119,6 +1119,8 @@
+ }
+ 
+ extern "C" int IBLIS_SkillRequiresWeapon(int nSkillId);   // Iblis Engine: engine/platform/Mods.cpp (0153)
++extern "C" int IBLIS_SkillPassiveStat(const D2SkillsTxt* pRecord, int nIndex);   // Iblis Engine: D2Common/DATATBLS/DataTbls.cpp (0159)
++extern "C" int IBLIS_SkillPassiveCalc(const D2SkillsTxt* pRecord, int nIndex);
+ extern "C" int IBLIS_SkillPassiveReqWeaponCount(int nSkillId);   // Iblis Engine: engine/platform/Mods.cpp (0157)
+ 
+ // 0x00643F80
+@@ -2758,8 +2760,12 @@
+         nResult = SKILLS_EvaluateSkillFormulaInl(pUnit, pSkillsTxtRecord->dwSkPoints, nSkillId, nSkillLevel);
+         break;
+     default:
+-        // Iblis Engine: D2R's skillcalc rows past 1.14d's (a mod's skillcalc.txt adds them), for its Param9-Param20
+-        nResult = SKILLS_IblisExtraParamValue(nParam, nSkillId, nSkillLevel);
++        // Iblis Engine: D2R's skillcalc rows past 1.14d's (a mod's skillcalc.txt adds them), for its Param9-Param20,
++        // and pst6-ps14 (rows 90-98), its passivecalc6-14 (engine/patches/0159)
++        if (nParam >= 90 && nParam <= 98)
++            nResult = SKILLS_EvaluateSkillFormulaInl(pUnit, IBLIS_SkillPassiveCalc(pSkillsTxtRecord, nParam - 90 + 5), nSkillId, nSkillLevel);
++        else
++            nResult = SKILLS_IblisExtraParamValue(nParam, nSkillId, nSkillLevel);
+         break;
+     }
+ 
+@@ -2882,25 +2888,27 @@
+         return;
+     }
+ 
+-    for (int i = 0; i < 5; ++i)
++    // Iblis Engine (engine/patches/0159): D2R's 14 passive stats (D2R 0x140337890), 6-14 from a mod's columns
++    for (int i = 0; i < 14; ++i)
+     {
+-        if (pSkillsTxtRecord->nPassiveStat[i] < 0 || pSkillsTxtRecord->nPassiveStat[i] >= sgptDataTables->nItemStatCostTxtRecordCount)
++        const int nPassiveStat = IBLIS_SkillPassiveStat(pSkillsTxtRecord, i);
++        if (nPassiveStat < 0 || nPassiveStat >= sgptDataTables->nItemStatCostTxtRecordCount)
+         {
+             break;
+         }
+ 
+-        int nValue = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwPassiveCalc[i], nSkillId, nSkillLevel);
++        int nValue = SKILLS_EvaluateSkillFormula(pUnit, IBLIS_SkillPassiveCalc(pSkillsTxtRecord, i), nSkillId, nSkillLevel);
+         // Iblis Engine (engine/patches/0157): D2R's passivereqweaponcount in the layer's bits 14-15 over the item type
+         // (D2R 0x140337BE4), read back by SKILLS_GetWeaponMasteryBonus; 0 without the column, as 1.14d's layer
+         const int nCount = IBLIS_SkillPassiveReqWeaponCount(nSkillId);
+         if (pSkillsTxtRecord->nPassiveIType <= 0 && !nCount)
+         {
+-            STATLIST_SetStat(pStatList, pSkillsTxtRecord->nPassiveStat[i], nValue, 0);
++            STATLIST_SetStat(pStatList, nPassiveStat, nValue, 0);
+         }
+         else
+         {
+             const int nIType = pSkillsTxtRecord->nPassiveIType > 0 ? (pSkillsTxtRecord->nPassiveIType & 0x3FFF) : 0;
+-            STATLIST_SetStat(pStatList, pSkillsTxtRecord->nPassiveStat[i], nValue, nIType | (nCount << 14));
++            STATLIST_SetStat(pStatList, nPassiveStat, nValue, nIType | (nCount << 14));
+         }
+     }
+ 
+@@ -3985,21 +3993,22 @@
+             return 0;
+         }
+ 
++        // Iblis Engine (engine/patches/0159): D2R's 14 passive stats (D2R 0x14033D7C0)
+         int i = 0;
+-        for (i = 0; i < 5; ++i)
++        for (i = 0; i < 14; ++i)
+         {
+-            if (pSkillsTxtRecord->nPassiveStat[i] == nMeleeStatId || pSkillsTxtRecord->nPassiveStat[i] == nThrowStatId)
++            if (IBLIS_SkillPassiveStat(pSkillsTxtRecord, i) == nMeleeStatId || IBLIS_SkillPassiveStat(pSkillsTxtRecord, i) == nThrowStatId)
+             {
+                 break;
+             }
+         }
+ 
+-        if (i >= 5)
++        if (i >= 14)
+         {
+             return 0;
+         }
+ 
+-        return SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwPassiveCalc[i], nSkillId, nSkillLevel);
++        return SKILLS_EvaluateSkillFormula(pUnit, IBLIS_SkillPassiveCalc(pSkillsTxtRecord, i), nSkillId, nSkillLevel);
+     }
+ }
+ 
+diff -ruN a/Source/D2Game/SKILLS/SkillAss.cpp b/Source/D2Game/SKILLS/SkillAss.cpp
+--- a/Source/D2Game/SKILLS/SkillAss.cpp	2026-12-09 01:02:20.125638952 -0800
++++ b/Source/D2Game/SKILLS/SkillAss.cpp	2026-12-09 01:02:19.117194804 -0800
+@@ -2888,6 +2888,9 @@
+     }
+ }
+ 
++extern "C" int IBLIS_SkillPassiveStat(const D2SkillsTxt* pRecord, int nIndex);   // Iblis Engine: D2Common/DATATBLS/DataTbls.cpp (0159)
++extern "C" int IBLIS_SkillPassiveCalc(const D2SkillsTxt* pRecord, int nIndex);
++
+ // 0x005D6630
+ int __fastcall SKILLS_SrvDo047_CloakOfShadows(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+@@ -2914,14 +2917,15 @@
+         return 0;
+     }
+ 
+-    for (int i = 1; i < 5; ++i)
++    // Iblis Engine (engine/patches/0159): D2R's 14 passive stats, 6-14 from a mod's columns
++    for (int i = 1; i < 14; ++i)
+     {
+-        if (pSkillsTxtRecord->nPassiveStat[i] >= 0)
++        if (IBLIS_SkillPassiveStat(pSkillsTxtRecord, i) >= 0)
+         {
+-            const int nValue = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwPassiveCalc[i], nSkillId, nSkillLevel);
++            const int nValue = SKILLS_EvaluateSkillFormula(pUnit, IBLIS_SkillPassiveCalc(pSkillsTxtRecord, i), nSkillId, nSkillLevel);
+             if (nValue)
+             {
+-                STATLIST_SetStatIfListIsValid(pStatList, pSkillsTxtRecord->nPassiveStat[i], nValue, 0);
++                STATLIST_SetStatIfListIsValid(pStatList, IBLIS_SkillPassiveStat(pSkillsTxtRecord, i), nValue, 0);
+             }
+         }
+     }
+@@ -3238,10 +3242,18 @@
+     }
+ }
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
+ // 0x005D6CF0
+-static void __stdcall SKILLS_ScaleSummonedPetStats(D2GameStrc* pGame, D2SkillsTxt* pSkillsTxtRecord, int nSkillId, int nSkillLevel, D2UnitStrc* pPet)
++// Iblis Engine (engine/patches/0159): pOwner added. In D2R's mode (IBLIS_ModRotw) the shadow's aura and passive stats
++// are D2R's (0x14056D770): each stat its own formula, evaluated for the owner (1.14d gives every stat the second
++// formula, evaluated for the shadow), set from skill level 1 (1.14d's from 2), and 14 passive stats, 6-14 from a mod's
++// columns.
++static void __stdcall SKILLS_ScaleSummonedPetStats(D2GameStrc* pGame, D2SkillsTxt* pSkillsTxtRecord, int nSkillId, int nSkillLevel, D2UnitStrc* pPet, D2UnitStrc* pOwner)
+ {
+-    if (nSkillLevel <= 1)
++    const int bRotw = IBLIS_ModRotw();
++    // (D2R's leaves out only a level below 1: at level 1 the life is unscaled and the stats are set)
++    if (bRotw ? nSkillLevel < 1 : nSkillLevel <= 1)
+     {
+         return;
+     }
+@@ -3265,17 +3277,20 @@
+     {
+         if (pSkillsTxtRecord->wAuraStat[i] >= 0 && pSkillsTxtRecord->wAuraStat[i] < sgptDataTables->nItemStatCostTxtRecordCount)
+         {
+-            const int nValue = SKILLS_EvaluateSkillFormula(pPet, pSkillsTxtRecord->dwAuraStatCalc[1], nSkillId, nSkillLevel);
++            const int nValue = bRotw ? SKILLS_EvaluateSkillFormula(pOwner, pSkillsTxtRecord->dwAuraStatCalc[i], nSkillId, nSkillLevel)
++                : SKILLS_EvaluateSkillFormula(pPet, pSkillsTxtRecord->dwAuraStatCalc[1], nSkillId, nSkillLevel);
+             STATLIST_SetStatIfListIsValid(pStatList, pSkillsTxtRecord->wAuraStat[i], nValue, 0);
+         }
+     }
+ 
+-    for (int i = 0; i < 5; ++i)
++    for (int i = 0; i < 14; ++i)
+     {
+-        if (pSkillsTxtRecord->nPassiveStat[i] >= 0 && pSkillsTxtRecord->nPassiveStat[i] < sgptDataTables->nItemStatCostTxtRecordCount)
++        const int nPassiveStat = IBLIS_SkillPassiveStat(pSkillsTxtRecord, i);
++        if (nPassiveStat >= 0 && nPassiveStat < sgptDataTables->nItemStatCostTxtRecordCount)
+         {
+-            const int nValue = SKILLS_EvaluateSkillFormula(pPet, pSkillsTxtRecord->dwPassiveCalc[1], nSkillId, nSkillLevel);
+-            STATLIST_SetStatIfListIsValid(pStatList, pSkillsTxtRecord->nPassiveStat[i], nValue, 0);
++            const int nValue = bRotw ? SKILLS_EvaluateSkillFormula(pOwner, IBLIS_SkillPassiveCalc(pSkillsTxtRecord, i), nSkillId, nSkillLevel)
++                : SKILLS_EvaluateSkillFormula(pPet, IBLIS_SkillPassiveCalc(pSkillsTxtRecord, i < 5 ? 1 : i), nSkillId, nSkillLevel);
++            STATLIST_SetStatIfListIsValid(pStatList, nPassiveStat, nValue, 0);
+         }
+     }
+ 
+@@ -3327,7 +3342,7 @@
+     }
+ 
+     STATLIST_SetUnitStat(pPet, 12, STATLIST_UnitGetStatValue(pUnit, 12, 0), 0);
+-    SKILLS_ScaleSummonedPetStats(pGame, pSkillsTxtRecord, nSkillId, nSkillLevel, pPet);
++    SKILLS_ScaleSummonedPetStats(pGame, pSkillsTxtRecord, nSkillId, nSkillLevel, pPet, pUnit);
+ 
+     int nLevel = SKILLDESC_GetSummonLevel(nSkillId, nSkillLevel);
+     nLevel = D2_MAX(nLevel, 1) < DATATBLS_GetMaxLevel(0) ? D2_MAX(nLevel, 1) : DATATBLS_GetMaxLevel(0);
+diff -ruN a/Source/D2Game/SKILLS/SkillDruid.cpp b/Source/D2Game/SKILLS/SkillDruid.cpp
+--- a/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-09 01:02:19.930322608 -0800
++++ b/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-09 01:02:19.116739764 -0800
+@@ -271,6 +271,8 @@
+ }
+ 
+ void __stdcall D2COMMON_11013_ConvertMode(D2UnitStrc* pUnit, int* pType, int* pClass, int* pMode, const char* szFile, int nLine); // 0x00645270
++extern "C" int IBLIS_SkillPassiveStat(const D2SkillsTxt* pRecord, int nIndex);   // Iblis Engine: D2Common/DATATBLS/DataTbls.cpp (0159)
++extern "C" int IBLIS_SkillPassiveCalc(const D2SkillsTxt* pRecord, int nIndex);
+ 
+ // 0x005C6910
+ int __fastcall SKILLS_SrvDo114_Raven(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+@@ -528,9 +530,10 @@
+         return;
+     }
+ 
+-    for (int i = 0; i < 5; ++i)
++    // Iblis Engine (engine/patches/0159): D2R's 14 passive stats, 6-14 from a mod's columns
++    for (int i = 0; i < 14; ++i)
+     {
+-        const int nStatId = pSkillsTxtRecord->nPassiveStat[i];
++        const int nStatId = IBLIS_SkillPassiveStat(pSkillsTxtRecord, i);
+         D2ItemStatCostTxt* pItemStatCostTxtRecord = 0;
+         if (nStatId >= 0 && nStatId < sgptDataTables->nItemStatCostTxtRecordCount)
+         {
+@@ -539,7 +542,7 @@
+ 
+         if (pItemStatCostTxtRecord)
+         {
+-            const int nValue = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwPassiveCalc[i], nSkillId, nSkillLevel);
++            const int nValue = SKILLS_EvaluateSkillFormula(pUnit, IBLIS_SkillPassiveCalc(pSkillsTxtRecord, i), nSkillId, nSkillLevel);
+             if (nValue)
+             {
+                 STATLIST_SetStatValue(pStatList, nStatId, nValue, 0);
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-09 01:02:19.947998212 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-09 01:02:19.117960479 -0800
+@@ -1527,17 +1527,20 @@
+     return nValue * nMultiplier / nDivisor;
+ }
+ 
++extern "C" int IBLIS_SkillPassiveStat(const D2SkillsTxt* pRecord, int nIndex);   // Iblis Engine: D2Common/DATATBLS/DataTbls.cpp (0159)
++extern "C" int IBLIS_SkillPassiveCalc(const D2SkillsTxt* pRecord, int nIndex);
+ // 0x005C4470
+ int __fastcall D2GAME_SetSummonPassiveStats(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pPet, int nSkillId, int nSkillLevel, int nItemLevel)
+ {
+     D2SkillsTxt* pSkill = SKILLS_GetSkillsTxtRecord(nSkillId);
+     if (!nSkillId) return 0;
+-    for (int i = 0; i < 5; ++i) {
+-        if (pSkill->nPassiveStat[i] >= 0 && pSkill->nPassiveStat[i] < sgptDataTables->nItemStatCostTxtRecordCount) {
+-            int nStat = pSkill->nPassiveStat[i];
++    // Iblis Engine (engine/patches/0159): D2R's 14 passive stats for the pet (D2R 0x14055EF80), 6-14 from a mod's columns
++    for (int i = 0; i < 14; ++i) {
++        if (IBLIS_SkillPassiveStat(pSkill, i) >= 0 && IBLIS_SkillPassiveStat(pSkill, i) < sgptDataTables->nItemStatCostTxtRecordCount) {
++            int nStat = IBLIS_SkillPassiveStat(pSkill, i);
+             D2ItemStatCostTxt* pCost = GetItemStatCost(nStat);
+             if (pCost) {
+-                int nValue = SKILLS_EvaluateSkillFormula(pUnit, pSkill->dwPassiveCalc[i], nSkillId, nSkillLevel);
++                int nValue = SKILLS_EvaluateSkillFormula(pUnit, IBLIS_SkillPassiveCalc(pSkill, i), nSkillId, nSkillLevel);
+                 STATLIST_AddUnitStat(pPet, nStat, nValue, 0);
+                 if (pCost->wItemEvent[0] > 0 && !SUNITEVENT_GetEvent(pGame, pPet, 2, GAME_GetUnitGUID(pPet), nStat)) {
+                     SKILLS_RegisterUnitEvent(pGame, pPet, pCost->wItemEvent[0], nStat << 16, 0, pCost->wItemEventFunc[0], 2, GAME_GetUnitGUID(pPet));

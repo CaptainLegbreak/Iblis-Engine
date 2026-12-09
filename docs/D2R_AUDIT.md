@@ -46,6 +46,13 @@ Severity: **gameplay** changes what happens; **visual** changes only what is dra
 
    1.14d reads five passive stats, so the mod drops these columns, and the demons are weaker than D2R's. Several 1.14d
    skills gained bonuses in the same columns too, such as Valkyrie, Iron Golem, Revive and Shadow Warrior (R3).
+   **Carried (engine/patches/0159, 2026-12-09).** The mod keeps passivestat6-14 and passivecalc6-14 as engine columns,
+   and every engine reader of the passive stats reads 14, as D2R's do: the player's passive setup (`0x140337890`),
+   the pet setter (`0x14055EF80`), the mastery lookup (`0x14033D7C0`), the druid's and Cloak of Shadows' lists, the
+   client's description, and skillcalc's pst6-ps14. The 1.14d skills' new values still wait for R3, as their rows are
+   1.14d's. D2R also changed the shadows' stats (`0x14056D770`, called with the owner): each aura and passive stat
+   takes its own formula, evaluated for the owner, from skill level 1, where 1.14d gives every stat the second formula,
+   evaluated for the shadow, from level 2. The engine does this in D2R's mode (`IBLIS_ModRotw`) only.
 2. **Warlock skills can be cast without what D2R requires (gameplay).**
    - `requiresweapon` is dropped: Hex Bane, Siphon and Purge, Echoing Strike, Blade Warp, Cleave and Mirrored Blades.
      **Carried (engine/patches/0153, 2026-12-08).** It is bit 45 of D2R's skill flags. D2Common's weapon-type check
@@ -182,7 +189,7 @@ These belong to steps the plan hasn't reached (docs/RESURRECTED.md R3, R4, R6). 
 2. Carry the dropped skill columns that change play, as engine columns beside skills.txt the way `ItemUseRestrict` is:
    - `requiresweapon`, `requirespettype` and `passivereqweaponcount`, each with D2R's check traced first (done,
      engine/patches/0153 and 0157);
-   - passive stats 6-14;
+   - passive stats 6-14 (done, engine/patches/0159);
    - a fourth aura event.
 3. Port Echoing Strike's hit 34, Bind Demon's channel do 4 and server start 67.
 4. Trace D2R's do 56 for the demons.
