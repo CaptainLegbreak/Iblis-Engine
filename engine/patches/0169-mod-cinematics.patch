@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
---- a/Source/D2Client/UI/text.cpp	2026-12-09 04:23:09.841539349 -0800
-+++ b/Source/D2Client/UI/text.cpp	2026-12-09 04:23:08.725379016 -0800
+--- a/Source/D2Client/UI/text.cpp	2026-12-09 04:32:04.669079658 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-09 04:31:59.545598016 -0800
 @@ -2240,6 +2240,7 @@
  extern "C" void IBLIS_DiabloStoreLine(int nRow, int nString, int nX, int nFlags, int nValue);   // Iblis Engine: UI/panel.cpp (0154)
  extern "C" void IBLIS_DiabloStoreShow(int nMenu, int bBig, int nSelected);
@@ -23,8 +23,8 @@ diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
      {
          // Iblis Engine: Diablo's store box (D2Game/GAME/Clients.cpp; UI/panel.cpp, 0154)
 diff -ruN a/Source/D2Client/Unknown_00482C70.cpp b/Source/D2Client/Unknown_00482C70.cpp
---- a/Source/D2Client/Unknown_00482C70.cpp	2026-12-09 04:23:09.217667522 -0800
-+++ b/Source/D2Client/Unknown_00482C70.cpp	2026-12-09 04:23:08.726222806 -0800
+--- a/Source/D2Client/Unknown_00482C70.cpp	2026-12-09 04:32:03.966550182 -0800
++++ b/Source/D2Client/Unknown_00482C70.cpp	2026-12-09 04:31:59.546288216 -0800
 @@ -1180,6 +1180,48 @@
      gbCinematicBusy = 0;
  }
@@ -75,8 +75,8 @@ diff -ruN a/Source/D2Client/Unknown_00482C70.cpp b/Source/D2Client/Unknown_00482
  extern "C" void __cdecl INV_StopCinematic()
  {
 diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
---- a/Source/D2Game/GAME/Clients.cpp	2026-12-09 04:23:09.867938293 -0800
-+++ b/Source/D2Game/GAME/Clients.cpp	2026-12-09 04:23:08.724565964 -0800
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-09 04:32:04.699833881 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-09 04:31:59.546857530 -0800
 @@ -896,6 +896,8 @@
      // since 0161: a square of a Diablo I level of the game takes a pillar and SOL
      int (*pfnLevelSquare)(void* pGame, void* pAt, int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol);
