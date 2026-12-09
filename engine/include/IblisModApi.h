@@ -330,7 +330,7 @@ typedef struct IblisQuestEvent
     /* since engine/patches/0130 (nSize tells): the player's class (its playerclass.txt Code, "" for none) and level */
     const char* szPlayerClass;
     int nPlayerLevel;
-    /* since engine/patches/0160: the game's seed, from which its levels are made (a level.generate's nGameSeed) */
+    /* since engine/patches/0161: the game's seed, from which its levels are made (a level.generate's nGameSeed) */
     unsigned int nGameSeed;
 } IblisQuestEvent;
 typedef void (*IblisQuestEventFn)(const IblisQuestEvent* pEvent);
@@ -542,7 +542,7 @@ typedef struct IblisEngine
      * (worn, carried, in the belt or elsewhere), as Diablo's PlrHasItem; with bTake one of them is taken away, as
      * RemoveInvItem (Cain taking the Staff of Lazarus). */
     int (*QuestPlayerItem)(const char* szCode, int bTake);
-    /* engine/patches/0160, from a quest.event behaviour: square (nSquareX, nSquareY) of Diablo I level nLevelId (a
+    /* engine/patches/0161, from a quest.event behaviour: square (nSquareX, nSquareY) of Diablo I level nLevelId (a
      * generated place, or one drawn from a map) in the event's game takes a pillar (0xFFFF none) and SOL bits, as
      * Diablo's quest code changes a level's pieces when a way opens (Lazarus's death opening the pentagram on level 15).
      * Squares count from that level's corner. The change goes into the engine's copy of the level for the game's seed,

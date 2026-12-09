@@ -1602,7 +1602,7 @@ static int QuestScroll(const char* szStringKey, const char* szSound, int nSpeed)
 static int QuestLogSet(const char* szQuestKey, int nOrder, int bShown, const char* szTextKey, const char* szSound, int nSpeed);   // 0139
 static int QuestMonsterSwap(int nLevelId, const char* szFrom, const char* szTo);   // 0140
 static int QuestSquares(int nLevelId, const char* szSet, int bIn);   // 0148
-static int QuestLevelSquare(int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol);   // 0160
+static int QuestLevelSquare(int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol);   // 0161
 static int QuestMenuLine(int nRow, const char* szKey, int nX, int nFlags, int nValue);   // 0154
 static int QuestMenuShow(int nMenu, int bBig, int nSelected);
 static int QuestMenuClose();
@@ -4650,7 +4650,7 @@ struct IblisQuestSide
     int (*pfnMenu)(void* pGame, void* pPlayer, int nOp, int a, int b, int c, int d);
     // since 0156: how many items of a base code the event's player has, one taken away when asked
     int (*pfnItem)(void* pGame, void* pPlayer, const char* szCode, int bTake);
-    // since 0160: a square of a Diablo I level of the game takes a pillar and SOL
+    // since 0161: a square of a Diablo I level of the game takes a pillar and SOL
     int (*pfnLevelSquare)(void* pGame, void* pAt, int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol);
     unsigned int nGameSeed;   // the game's seed, as its levels are made from it
 };
@@ -5685,7 +5685,7 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
     tEvent.nOriginY = nOriginY;
     tEvent.szPlayerClass = gpQuestSide && gpQuestSide->szPlayerClass ? gpQuestSide->szPlayerClass : "";
     tEvent.nPlayerLevel = gpQuestSide ? gpQuestSide->nPlayerLevel : 0;
-    tEvent.nGameSeed = gpQuestSide ? gpQuestSide->nGameSeed : 0;   // 0160
+    tEvent.nGameSeed = gpQuestSide ? gpQuestSide->nGameSeed : 0;   // 0161
     gbQuestTalkTaken = 0;
     static const char* const aszNames[] = { "?", "enter", "kill", "pickup", "drop", "use", "object", "talk", "join", "menu" };
     const std::string sWas = Initialising();

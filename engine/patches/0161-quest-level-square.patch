@@ -1,11 +1,11 @@
 diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
---- a/Source/D2Game/GAME/Clients.cpp	2026-12-09 01:52:17.768074262 -0800
-+++ b/Source/D2Game/GAME/Clients.cpp	2026-12-09 01:52:12.307634388 -0800
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-09 02:02:03.465997572 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-09 02:02:02.116473278 -0800
 @@ -893,6 +893,9 @@
      int (*pfnMenu)(void* pGame, void* pPlayer, int nOp, int a, int b, int c, int d);
      // since 0156: how many items of a base code the event's player has, one taken away when asked
      int (*pfnItem)(void* pGame, void* pPlayer, const char* szCode, int bTake);
-+    // since 0160: a square of a Diablo I level of the game takes a pillar and SOL
++    // since 0161: a square of a Diablo I level of the game takes a pillar and SOL
 +    int (*pfnLevelSquare)(void* pGame, void* pAt, int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol);
 +    unsigned int nGameSeed;   // the game's seed, as its levels are made from it
  };
@@ -15,7 +15,7 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
      }
      return 1;
  }
-+// Iblis Engine: a square of a Diablo I level of the game (0160), as Diablo's quest code changes a level's pieces when a
++// Iblis Engine: a square of a Diablo I level of the game (0161), as Diablo's quest code changes a level's pieces when a
 +// way opens (Lazarus's death opening the pentagram on level 15): the engine's copy of the level for the game's seed,
 +// which drawing and collision read, takes the pillar and SOL, and the collision of that level's rooms in play is redone
 +#include "IblisD1Level.h"
