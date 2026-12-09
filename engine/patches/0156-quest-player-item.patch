@@ -5,7 +5,7 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
      int (*pfnSquares)(void* pGame, int nLevelId, int nSet, int bIn);
      // since 0154: Diablo's store box for the event's player: a line (0), shown (1), closed (2)
      int (*pfnMenu)(void* pGame, void* pPlayer, int nOp, int a, int b, int c, int d);
-+    // since 0155: how many items of a base code the event's player has, one taken away when asked
++    // since 0156: how many items of a base code the event's player has, one taken away when asked
 +    int (*pfnItem)(void* pGame, void* pPlayer, const char* szCode, int bTake);
  };
  extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
@@ -14,7 +14,7 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
          IBLIS_SendEventWithText((D2UnitStrc*)pP, 106, 0, 0, 0);
      return 1;
  }
-+// Iblis Engine: a quest's item check (0155), as Diablo's PlrHasItem and RemoveInvItem: the player's items of base code
++// Iblis Engine: a quest's item check (0156), as Diablo's PlrHasItem and RemoveInvItem: the player's items of base code
 +// szCode, worn, carried, in the belt or elsewhere, counted; with bTake the first one found destroyed (his client told)
 +D2UnitStrc* __stdcall INVENTORY_GetFirstItem(D2InventoryStrc* pInventory);
 +D2UnitStrc* __stdcall INVENTORY_GetNextItem(D2UnitStrc* pItem);
