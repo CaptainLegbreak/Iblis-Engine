@@ -1,0 +1,378 @@
+diff -ruN a/Source/D2Client/GAME/Select.cpp b/Source/D2Client/GAME/Select.cpp
+--- a/Source/D2Client/GAME/Select.cpp	2026-12-09 15:46:10.652622869 -0800
++++ b/Source/D2Client/GAME/Select.cpp	2026-12-09 15:46:09.601057216 -0800
+@@ -798,12 +798,18 @@
+ }
+ 
+ // 0x00467AC0
++extern "C" int IBLIS_DiabloStoreOpen();   // Iblis Engine: UI/panel.cpp (0180)
+ void __cdecl SELECT_UpdateHoverUnit()
+ {
+     if (gbHoverLocked)
+     {
+         return;
+     }
++    if (IBLIS_DiabloStoreOpen())   // Iblis Engine: under Diablo's store box nothing is hovered, its name not shown (0180)
++    {
++        SELECT_ClearSelection();
++        return;
++    }
+ 
+     int nX = 0;
+     int nY = 0;
+diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
+--- a/Source/D2Client/UI/panel.cpp	2026-12-09 15:46:10.683935195 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-09 15:46:09.600191869 -0800
+@@ -2645,14 +2645,20 @@
+ extern "C" __declspec(dllimport) int __cdecl wsprintfA(char* szOut, const char* szFormat, ...); // 0x006CC468
+ static struct IblisStoreRow
+ {
+-    int nString, nX, nFlags, nValue;   // nFlags: 1 centred, 2 chosen, 4 a line; colour (bits 4-5): white, blue, red, gold
++    int nString, nX, nFlags, nValue;   // nFlags: 1 centred, 2 chosen, 4 a line, 8 six pixels lower (OffsetSTextY, 0180);
++                                       // colour (bits 4-5): white, blue, red, gold
++    char szText[96];                   // the row's own text when it has no string (0180: an item's name, its price line)
+ } gaIblisStore[24], gaIblisStoreNext[24];
+ static struct IblisStoreStrc
+ {
+     int bOpen, nMenu, bBig, nSelected, nLevelId, bWaiting;
+     int aFrame[256], aAdvance[256];
+-    D2CelFileStrc* apCel[8];   // small box, big box, pentagrams, white, gold, blue, red
++    D2CelFileStrc* apCel[8];   // small box, big box, pentagrams, white, gold, blue, red, the slider (0180)
+     const char* aszCel[8];
++    // a list that scrolls (0180; stores.cpp stextscrl): its first and last items' rows (stextup, stextdown), the first
++    // item shown (stextsval) and how many there are (storenumh); the next menu's, then the shown one's
++    int bScroll, nUp, nDown, nPos, nCount;
++    int bNextScroll, nNextUp, nNextDown, nNextPos, nNextCount;
+ } gtIblisStore;
+ 
+ extern "C" void IBLIS_DiabloStoreLine(int nRow, int nString, int nX, int nFlags, int nValue)
+@@ -2688,10 +2694,41 @@
+ {
+     gtIblisStore.bOpen = 0;
+     gtIblisStore.bWaiting = 0;
++    gtIblisStore.bNextScroll = 0;
+     memset(gaIblisStoreNext, 0, sizeof(gaIblisStoreNext));
+ }
+ 
+-// StartStore: the rows set since the last show, the given one chosen or the first that can be (-1: none)
++// Iblis Engine (0180): a part of a row's own text (event message 110), at its offset; and the next menu's list that
++// scrolls (event message 111)
++extern "C" int IBLIS_DiabloStoreOpen()   // 0180: the box covers the names a hover shows (UI/ui.cpp)
++{
++    return gtIblisStore.bOpen;
++}
++extern "C" void IBLIS_DiabloStoreText(int nRow, int nOffset, const unsigned char* pBytes, int nBytes)
++{
++    if (nRow < 0 || nRow >= 24 || nOffset < 0)
++        return;
++    char* sz = gaIblisStoreNext[nRow].szText;
++    for (int i = 0; i < nBytes && nOffset + i < (int)sizeof(gaIblisStoreNext[nRow].szText) - 1; ++i)
++    {
++        sz[nOffset + i] = (char)pBytes[i];
++        if (!pBytes[i])
++            return;
++    }
++    const int nEnd = nOffset + nBytes, nLast = (int)sizeof(gaIblisStoreNext[nRow].szText) - 1;
++    sz[nEnd < nLast ? nEnd : nLast] = 0;
++}
++extern "C" void IBLIS_DiabloStoreScroll(int nUp, int nDown, int nPos, int nCount)
++{
++    gtIblisStore.bNextScroll = 1;
++    gtIblisStore.nNextUp = nUp;
++    gtIblisStore.nNextDown = nDown;
++    gtIblisStore.nNextPos = nPos;
++    gtIblisStore.nNextCount = nCount;
++}
++
++// StartStore: the rows set since the last show, the given one chosen or the first that can be (-1: none; -2, 0180: the
++// one chosen before, as a list that scrolls keeps it)
+ extern "C" void IBLIS_DiabloStoreShow(int nMenu, int bBig, int nSelected)
+ {
+     const int nLevelId = IBLIS_QTextLevel();
+@@ -2699,11 +2736,31 @@
+         gaIblisStore[i] = gaIblisStoreNext[i];
+     memset(gaIblisStoreNext, 0, sizeof(gaIblisStoreNext));
+     gtIblisStore.bWaiting = 0;
++    gtIblisStore.bScroll = gtIblisStore.bNextScroll;
++    gtIblisStore.nUp = gtIblisStore.nNextUp;
++    gtIblisStore.nDown = gtIblisStore.nNextDown;
++    gtIblisStore.nPos = gtIblisStore.nNextPos;
++    gtIblisStore.nCount = gtIblisStore.nNextCount;
++    gtIblisStore.bNextScroll = 0;
++    if (nSelected == -2)
++        nSelected = gtIblisStore.bOpen ? gtIblisStore.nSelected : -1;
+     if (!IBLIS_StoreArt(nLevelId))
+     {
+         gtIblisStore.bOpen = 0;
+         return;
+     }
++    if (gtIblisStore.bScroll)
++    {
++        // DrawSSlider's art: TextSlid.CEL (the arrows, the track, the thumb)
++        const char* szFile = IBLIS_ModPlaceUiArt(nLevelId, "storeSlider");
++        if (*szFile && (!gtIblisStore.apCel[7] || gtIblisStore.aszCel[7] != szFile))
++        {
++            gtIblisStore.apCel[7] = GAME_LoadUiCelFile(szFile);
++            gtIblisStore.aszCel[7] = szFile;
++        }
++        if (!*szFile)
++            gtIblisStore.apCel[7] = 0;
++    }
+     if (nSelected < 0 || nSelected >= 24 || !(gaIblisStore[nSelected].nFlags & 2))
+     {
+         nSelected = 0;
+@@ -2739,8 +2796,11 @@
+     int nLength = 0;
+     for (; pText && pText[nLength].wChar && nLength < 127; ++nLength)
+         aText[nLength] = pText[nLength].wChar < 0x100 ? (unsigned char)pText[nLength].wChar : '?';
++    if (!pText)   // the row's own text (0180)
++        for (; tRow.szText[nLength] && nLength < 95; ++nLength)
++            aText[nLength] = (unsigned char)tRow.szText[nLength];
+     const int xx = gtIblisStore.bBig ? 32 : 352, yy = gtIblisStore.bBig ? 577 : 257;
+-    const int nY = nTop + 12 * nRow + 44;
++    const int nY = nTop + 12 * nRow + 44 + ((tRow.nFlags & 8) ? 6 : 0);   // + _syoff (0180)
+     const int bCentred = tRow.nFlags & 1;
+     int k = 0;
+     if (bCentred)
+@@ -2832,9 +2892,83 @@
+             D2BoundsStrc tClip = { nLeft + (gtIblisStore.bBig ? 26 : 346), nLeft + (gtIblisStore.bBig ? 26 + 586 : 346 + 266), nTo, nTo + 3 };
+             TEXTURE_CelDrawClipped(&tCel, nBoxX, nTop + 327 + (12 * i + 38 - 25), &tClip, 5);
+         }
+-        if (gaIblisStore[i].nString > 0)
++        if (gaIblisStore[i].nString > 0 || gaIblisStore[i].szText[0])
+             IBLIS_StorePrint(nLeft, nTop, i);
+     }
++    if (gtIblisStore.bScroll && gtIblisStore.apCel[7])
++    {
++        // DrawSSlider(4, 20): the arrows at rows 4 and 20 (frames 10 and 9), the track between (14), the thumb (13) at
++        // the chosen item's place among them all
++        tCel.pCelFile = gtIblisStore.apCel[7];
++        const int nUpY = nTop + 12 * 4 + 44, nDownY = nTop + 12 * 20 + 44;
++        tCel.nFrame = 9;
++        TEXTURE_CelDraw(&tCel, nLeft + 601, nUpY, -1, 5, 0);
++        tCel.nFrame = 8;
++        TEXTURE_CelDraw(&tCel, nLeft + 601, nDownY, -1, 5, 0);
++        tCel.nFrame = 13;
++        for (int y = nUpY + 12; y < nDownY; y += 12)
++            TEXTURE_CelDraw(&tCel, nLeft + 601, y, -1, 5, 0);
++        const int nSel = gtIblisStore.nSelected >= gtIblisStore.nUp && gtIblisStore.nSelected <= gtIblisStore.nDown ? gtIblisStore.nSelected : gtIblisStore.nUp;
++        const int nThumb = gtIblisStore.nCount > 1
++            ? 1000 * (gtIblisStore.nPos + ((nSel - gtIblisStore.nUp) >> 2)) / (gtIblisStore.nCount - 1) * (12 * 20 - 12 * 4 - 24) / 1000 : 0;
++        tCel.nFrame = 12;
++        TEXTURE_CelDraw(&tCel, nLeft + 601, nTop + 12 * 5 + 44 + nThumb, -1, 5, 0);
++    }
++}
++
++// a list that scrolls (0180; stores.cpp STextUp, STextDown, STextPrior, STextNext): at its first item's row Up asks the
++// mod for the items before (row -2), at its last Down for those after (-3), Page Up and Page Down for four (-4, -5); the
++// mod shows them, the chosen row kept (QuestMenuShow's -2)
++static int IBLIS_StoreScrollKey(int nKey);
++// STextUp, STextDown: the list's edge scrolls it, else the next row that can be chosen (round the end)
++static void IBLIS_StoreUpDown(int bUp)
++{
++    if (gtIblisStore.nSelected < 0)
++        return;
++    if (gtIblisStore.bScroll && IBLIS_StoreScrollKey(bUp ? 0x26 : 0x28))
++        return;
++    for (int n = 0, i = gtIblisStore.nSelected; n < 24; ++n)
++    {
++        i = bUp ? (i ? i - 1 : 23) : (i == 23 ? 0 : i + 1);
++        if (gaIblisStore[i].nFlags & 2)
++        {
++            gtIblisStore.nSelected = i;
++            return;
++        }
++    }
++}
++static int IBLIS_StoreScrollKey(int nKey)
++{
++    const int nSel = gtIblisStore.nSelected;
++    const int nMax = gtIblisStore.nCount - 4 > 0 ? gtIblisStore.nCount - 4 : 0;   // stextsmax
++    switch (nKey)
++    {
++    case 0x26:
++        if (nSel != gtIblisStore.nUp)
++            return 0;
++        if (gtIblisStore.nPos > 0)
++            IBLIS_StoreSend(-2);
++        return 1;
++    case 0x28:
++        if (nSel != gtIblisStore.nDown)
++            return 0;
++        if (gtIblisStore.nPos < nMax)
++            IBLIS_StoreSend(-3);
++        return 1;
++    case 0x21:
++        if (nSel != gtIblisStore.nUp)
++            gtIblisStore.nSelected = gtIblisStore.nUp;
++        else if (gtIblisStore.nPos > 0)
++            IBLIS_StoreSend(-4);
++        return 1;
++    case 0x22:
++        if (nSel != gtIblisStore.nDown)
++            gtIblisStore.nSelected = gtIblisStore.nDown;
++        else if (gtIblisStore.nPos < nMax)
++            IBLIS_StoreSend(-5);
++        return 1;
++    }
++    return 0;
+ }
+ 
+ // the box's keys and clicks (devilution diablo.cpp PressKey's STextUp, STextDown, STextEnter, PressEscKey's
+@@ -2846,8 +2980,13 @@
+     if (pMsg->uMessage == 0x100)
+     {
+         const int nWas = gtIblisStore.nSelected;
++        if (gtIblisStore.bScroll && nWas >= 0 && IBLIS_StoreScrollKey((int)pMsg->wParam))   // 0180
++            return 1;
+         switch (pMsg->wParam)
+         {
++        case 0x21:   // page up and down: only a list that scrolls has them
++        case 0x22:
++            return 1;
+         case 0x26:   // up
+         case 0x28:   // down
+             if (nWas < 0)
+@@ -2883,11 +3022,25 @@
+     if (gtIblisStore.nSelected < 0 || nY < 32 || nY > 320 || nX < (gtIblisStore.bBig ? 24 : 344) || nX > 616)
+         return 1;
+     int nRow = (nY - 32) / 12;
++    if (gtIblisStore.bScroll && nX > 600)   // the slider's arrows, as Up and Down (0180)
++    {
++        if (nRow == 4 || nRow == 20)
++            IBLIS_StoreUpDown(nRow == 4);
++        return 1;
++    }
+     if (nRow >= 5)
+     {
+         if (nRow >= 23)
+             nRow = 22;
+-        if (gaIblisStore[nRow].nFlags & 2)
++        // an item's other rows choose it (0180)
++        if (gtIblisStore.bScroll && nRow < 21 && !(gaIblisStore[nRow].nFlags & 2))
++        {
++            if (gaIblisStore[nRow - 2].nFlags & 2)
++                nRow -= 2;
++            else if (gaIblisStore[nRow - 1].nFlags & 2)
++                nRow -= 1;
++        }
++        if ((gaIblisStore[nRow].nFlags & 2) || (gtIblisStore.bScroll && nRow == 22))
+         {
+             gtIblisStore.nSelected = nRow;
+             IBLIS_StoreSend(nRow);
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-09 15:46:10.751307530 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-09 15:46:09.599317579 -0800
+@@ -2240,6 +2240,8 @@
+ extern "C" void IBLIS_DiabloStoreLine(int nRow, int nString, int nX, int nFlags, int nValue);   // Iblis Engine: UI/panel.cpp (0154)
+ extern "C" void IBLIS_DiabloStoreShow(int nMenu, int bBig, int nSelected);
+ extern "C" void IBLIS_DiabloStoreClose();
++extern "C" void IBLIS_DiabloStoreText(int nRow, int nOffset, const unsigned char* pBytes, int nBytes);   // 0180
++extern "C" void IBLIS_DiabloStoreScroll(int nUp, int nDown, int nPos, int nCount);
+ extern "C" void IBLIS_PlayModCinematic(int nCinematic, int bLeave);   // Iblis Engine: Unknown_00482C70.cpp (0169)
+ extern "C" void IBLIS_StartEnding(int nCinematic, int nTicks, int nX, int nY);   // Iblis Engine: GAME/Game.cpp (0174)
+ extern "C" void IBLIS_D1RefreshCollisionAt(D2ActiveRoomStrc* pRoom, int nLevelId);   // D2Common (0148)
+@@ -2268,6 +2270,19 @@
+         IBLIS_PlayModCinematic((int)pPacket->dwParam, pPacket->nParam);
+         return;
+     }
++    if (pPacket->nType == 110 || pPacket->nType == 111)
++    {
++        // Iblis Engine: Diablo's store box, a row's own text (110: dwParam the row and its offset, 15 bytes of it) and a
++        // list that scrolls (111: dwParam its first and last item rows, the bytes the first item shown and the count;
++        // D2Game/GAME/Clients.cpp; UI/panel.cpp, 0180)
++        const unsigned char* pBytes = (const unsigned char*)pPacket->szText;
++        if (pPacket->nType == 110)
++            IBLIS_DiabloStoreText((int)(pPacket->dwParam & 0xFF), (int)((pPacket->dwParam >> 8) & 0xFFFF), pBytes, 16);
++        else
++            IBLIS_DiabloStoreScroll((int)(pPacket->dwParam & 0xFF), (int)((pPacket->dwParam >> 8) & 0xFF),
++                                    pBytes[0] | (pBytes[1] << 8), pBytes[2] | (pBytes[3] << 8));
++        return;
++    }
+     if (pPacket->nType >= 104 && pPacket->nType <= 106)
+     {
+         // Iblis Engine: Diablo's store box (D2Game/GAME/Clients.cpp; UI/panel.cpp, 0154)
+diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
+--- a/Source/D2Client/UI/ui.cpp	2026-12-09 15:46:10.685169534 -0800
++++ b/Source/D2Client/UI/ui.cpp	2026-12-09 15:46:09.600767406 -0800
+@@ -1,5 +1,6 @@
+ extern "C" void IBLIS_DiabloQuestLogDraw();   // Iblis Engine: UI/panel.cpp (0139)
+ extern "C" void IBLIS_DiabloStoreDraw();      // Iblis Engine: UI/panel.cpp (0154)
++extern "C" int IBLIS_DiabloStoreOpen();       // Iblis Engine: UI/panel.cpp (0180)
+ extern "C" void IBLIS_DiabloQuestTextDraw();   // Iblis Engine: UI/panel.cpp (0131)
+ #ifndef D2_UINTPTR
+ #define D2_UINTPTR unsigned int
+@@ -3192,9 +3193,12 @@
+     IBLIS_DiabloStoreDraw();       // Iblis Engine: Diablo's store box (UI/panel.cpp, 0154)
+     IBLIS_DiabloQuestTextDraw();   // Iblis Engine: Diablo's quest box (UI/panel.cpp, 0131)
+     FONT_DrawQueuedFramedText();
+-    UI_DrawHoverText();
++    // Iblis Engine: Diablo's store box hides what a hover names (a townsperson, a portal), as Diablo's store does (0180)
++    if (!IBLIS_DiabloStoreOpen())
++        UI_DrawHoverText();
+     GAME_DrawPopUpText();
+-    UI_DrawHoverName();
++    if (!IBLIS_DiabloStoreOpen())
++        UI_DrawHoverName();
+     UI_DrawStoredUnitNumber();
+     UI_DrawDeathScreen();
+     VIEW_DrawCountdown();
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-09 15:46:10.755033935 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-09 15:46:09.599844761 -0800
+@@ -902,6 +902,8 @@
+     int (*pfnEnding)(void* pGame, void* pAt, int nX, int nY, int nTicks, int nCinematic);
+     // since 0176: the event's player, for the ItemUser and User commands (as an item's use or an object's has him)
+     const void* pUserSide;
++    // since 0180: a row of Diablo's store box with its own text
++    int (*pfnMenuText)(void* pGame, void* pPlayer, int nRow, const char* szText);
+ };
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+ #include "IblisModItem.h"   // Iblis Engine: IBLIS_ItemUserSide, IBLIS_SkillUserBegin and End (0176)
+@@ -1101,6 +1103,12 @@
+                                           (unsigned char)((d >> 16) & 0xFF), (unsigned char)((d >> 24) & 0xFF) };
+         IBLIS_SendEventWithText((D2UnitStrc*)pP, 104, (unsigned int)(b & 0xFFFF) | ((unsigned int)(a & 0xFF) << 16) | ((unsigned int)(c & 0xFF) << 24), aBytes, 5);
+     }
++    else if (nOp == 3)   // a list that scrolls (0180): a = its first item's row, b = its last, c = the first shown, d = count
++    {
++        const unsigned char aBytes[4] = { (unsigned char)(c & 0xFF), (unsigned char)((c >> 8) & 0xFF), (unsigned char)(d & 0xFF),
++                                          (unsigned char)((d >> 8) & 0xFF) };
++        IBLIS_SendEventWithText((D2UnitStrc*)pP, 111, (unsigned int)(a & 0xFF) | ((unsigned int)(b & 0xFF) << 8), aBytes, 4);
++    }
+     else if (nOp == 1)   // a = menu, b = big, c = row chosen first
+     {
+         const unsigned char nRow = (unsigned char)(c & 0xFF);
+@@ -1110,6 +1118,24 @@
+         IBLIS_SendEventWithText((D2UnitStrc*)pP, 106, 0, 0, 0);
+     return 1;
+ }
++// Iblis Engine: a store box row's own text (0180), event message 110 in parts of 15 bytes (the message's text must hold
++// fewer than 16: SendPacket0x5A's check), the last ending it
++static int IBLIS_QuestMenuTextSide(void* pG, void* pP, int nRow, const char* szText)
++{
++    if (!pG || !pP || nRow < 0 || nRow > 23 || !szText)
++        return 0;
++    int nLength = 0;
++    while (szText[nLength] && nLength < 95)
++        ++nLength;
++    for (int nOffset = 0; nOffset <= nLength; nOffset += 15)
++    {
++        unsigned char aBytes[16] = {};
++        for (int i = 0; i < 15 && nOffset + i < nLength; ++i)
++            aBytes[i] = (unsigned char)szText[nOffset + i];
++        IBLIS_SendEventWithText((D2UnitStrc*)pP, 110, (unsigned int)(nRow & 0xFF) | ((unsigned int)nOffset << 8), aBytes, 16);
++    }
++    return 1;
++}
+ // Iblis Engine: a quest's item check (0156), as Diablo's PlrHasItem and RemoveInvItem: the player's items of base code
+ // szCode, worn, carried, in the belt or elsewhere, counted; with bTake the first one found destroyed (his client told)
+ D2UnitStrc* __stdcall INVENTORY_GetFirstItem(D2InventoryStrc* pInventory);
+@@ -1185,7 +1211,7 @@
+                              bPlayer ? STATLIST_UnitGetStatValue(pPlayer, STAT_LEVEL, 0) : 0, &IBLIS_QuestTextSide, &IBLIS_QuestLogSide, &IBLIS_QuestSwapSide,
+                              &IBLIS_QuestSquaresSide, &IBLIS_QuestMenuSide, &IBLIS_QuestItemSide,
+                              &IBLIS_QuestLevelSquareSide, nGameSeed, &IBLIS_QuestCinematicSide, &IBLIS_QuestEndingSide,
+-                             bPlayer ? (const void*)&tUserSide : 0 };
++                             bPlayer ? (const void*)&tUserSide : 0, &IBLIS_QuestMenuTextSide };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
