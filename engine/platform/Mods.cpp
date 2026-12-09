@@ -157,6 +157,7 @@ struct ModPlace
         int nLabelValue = 0;
         std::vector<int> aPieces;
         int nReach = 0, nNear = 0;
+        bool bPortal = false;      // "as": "portal": a red portal even in a place whose exits are stairs (0157)
     };
     std::vector<Exit> aExits;                    // "exits": the ways to other places, each a linked pair
     // "squareSets": named sets of squares a quest swaps in for the game (0148), as Diablo's TownOpenHive puts other
@@ -1028,10 +1029,14 @@ void ReadManifest(Mod& tMod)
                     const Json* pPieces = tExitItem.eType == Json::Object ? tExitItem.Get("pieces") : nullptr;
                     const Json* pReach = tExitItem.eType == Json::Object ? tExitItem.Get("reach") : nullptr;
                     const Json* pNear = tExitItem.eType == Json::Object ? tExitItem.Get("near") : nullptr;
+                    const Json* pAs = tExitItem.eType == Json::Object ? tExitItem.Get("as") : nullptr;
+                    if (pAs && (pAs->eType != Json::String || (pAs->sValue != "portal" && pAs->sValue != "stairs")))
+                        Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has an exit whose \"as\" isn't \"portal\" or \"stairs\".");
                     const auto BadLabel = [&]() { Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has an exit whose \"label\" isn't a string-table key, \"labelValue\" a number, \"pieces\" a list of pillar numbers, \"reach\" a number from 0 to 4 or \"near\" a number from 0 to 16."); };
                     if (!pTo || (pTo->eType != Json::Null && (pTo->eType != Json::String || pTo->sValue.empty())))
                         Bad();
                     ModPlace::Exit tExit;
+                    tExit.bPortal = pAs && pAs->sValue == "portal";
                     tExit.sTo = pTo->eType == Json::String ? pTo->sValue : std::string();   // null: a closed exit
                     if (pAt)
                     {
@@ -2312,6 +2317,13 @@ extern "C" int IBLIS_ModPlaceExitsAsStairs(int nLevelId)
             if (tPlace.bExitsAsStairs && LevelIdByName(tPlace.sLevel) == nLevelId)
                 return 1;
     return 0;
+}
+
+// Whether exit nExit of level nLevelId's place is a red portal though the place's exits are stairs (0157)
+extern "C" int IBLIS_ModD1ExitAsPortal(int nLevelId, int nExit)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    return pPlace && nExit >= 0 && nExit < static_cast<int>(pPlace->aExits.size()) && pPlace->aExits[nExit].bPortal;
 }
 
 // The screen art a place shows every class (engine/patches/0075): its mod's "uiArt" szWhat when level nLevelId is a
