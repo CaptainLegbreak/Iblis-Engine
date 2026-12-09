@@ -496,7 +496,9 @@ themselves are in the pillars. A place's `"exitsAs": "stairs"` (engine/patches/0
 exits Diablo I's stairs: their portals are neither drawn nor lit and block nothing, and a player takes one by walking
 onto its square or to one sub-tile from it (a player is two sub-tiles wide, and Diablo I's doorways one square), as
 he would by operating the portal; he comes out beside the partner, and can't be taken back for the portal's own 3
-seconds. `"exitsAs": "portals"` is the default.
+seconds. `"exitsAs": "portals"` is the default. In such a place one exit can still be a red portal: its `"as": "portal"` (engine/patches/0158-d1-exit-as-portal.patch)
+leaves it drawn, lit and taken by a click as any portal (`"as": "stairs"`, the place's default, changes nothing). For
+Diablo's red portal on level 15 to Lazarus's lair.
 
 In such a place an exit can be named as Diablo's trigs.cpp names its stairs (engine/patches/0144-d1-stairs-hover.patch):
 `"label"`, a string-table key, with `"labelValue"` for its `%i`; `"pieces"`, the pillar numbers (Diablo's dPiece

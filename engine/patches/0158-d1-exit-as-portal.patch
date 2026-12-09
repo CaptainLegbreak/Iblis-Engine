@@ -1,0 +1,22 @@
+diff -ruN a/Source/D2Common/COLLISN/Collisn.cpp b/Source/D2Common/COLLISN/Collisn.cpp
+--- a/Source/D2Common/COLLISN/Collisn.cpp	2026-12-09 00:52:46.970444604 -0800
++++ b/Source/D2Common/COLLISN/Collisn.cpp	2026-12-09 00:52:36.576513487 -0800
+@@ -338,6 +338,7 @@
+ // manifest entry says "exitsAs": "stairs" (engine/patches/0134): there the exit's portal is neither drawn nor lit, and
+ // a player takes it by walking onto the square, as Diablo I's stairs. Server and client both ask.
+ extern "C" int IBLIS_ModPlaceExitsAsStairs(int nLevelId);
++extern "C" int IBLIS_ModD1ExitAsPortal(int nLevelId, int nExit);   // Iblis Engine: engine/platform/Mods.cpp (0158)
+ extern "C" int IBLIS_D1StairsAt(D2ActiveRoomStrc* pRoom, int nX, int nY)
+ {
+     if (!pRoom || !pRoom->pDrlgRoom || !pRoom->pDrlgRoom->ptDrlgLevel || !pRoom->pDrlgRoom->ptDrlgLevel->pDrlg)
+@@ -350,8 +351,8 @@
+     const int nRelX = nX - 5 * pLevel->nPosX, nRelY = nY - 5 * pLevel->nPosY;
+     if (!pD1 || nRelX < 0 || nRelY < 0)
+         return 0;
+-    for (int e = 0; e < pD1->nExits; ++e)
+-        if (pD1->aExits[e][1] == nRelX / 2 && pD1->aExits[e][2] == nRelY / 2)
++    for (int e = 0; e < pD1->nExits; ++e)   // an exit the manifest says is a portal stays one ("as": "portal", 0158)
++        if (pD1->aExits[e][1] == nRelX / 2 && pD1->aExits[e][2] == nRelY / 2 && !IBLIS_ModD1ExitAsPortal(nLevelId, pD1->aExits[e][0]))
+             return 1;
+     return 0;
+ }
