@@ -1,0 +1,413 @@
+diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
+--- a/Source/D2Client/UI/panel.cpp	2026-12-08 23:06:22.745309253 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-08 23:06:21.665793292 -0800
+@@ -2629,6 +2629,273 @@
+     return 1;
+ }
+ 
++// Iblis Engine: Diablo's store box (engine/patches/0154; devilution stores.cpp StartStore, DrawSText, DrawSTextBack,
++// PrintSString, DrawSLine, STextUp, STextDown, STextEnter, STextESC, CheckStoreBtn). In a place whose mod names "uiArt"
++// "storeBox" (TextBox2.CEL), "storeFontBlue" and "storeFontRed" (SmalText.CEL in Diablo's blue and red) besides the
++// quest box's "questTextBox" (TextBox.CEL, the big box) and the quest log's pentagrams, fonts and font table, a mod
++// shows a menu of up to 24 rows (QuestMenuLine, QuestMenuShow; event messages 104 and 105): on the right half of
++// Diablo's 640 x 480 screen over a darkened panel (or across it, big), each row 12 pixels below the one before from
++// 44, centred in 257 (577) pixels or at its x from 352 (32), in white, blue, red or gold, a value right-aligned at 592,
++// a row with a line drawn as Diablo copies the box's top edge, the chosen row between two spinning pentagrams. Up and
++// Down choose among the rows that can be chosen (round the end), Return or a click on one sends it to the server
++// (IBLIS_QUEST_MENU), Esc sends -1; the mod shows the next menu or closes it (event message 106). While it is open
++// every left click is the box's, as Diablo's store takes them; leaving the level closes it. The quest box draws over
++// it and takes the clicks first, as Diablo's qtextflag does.
++void __fastcall MSG_SendShorts(char nHeader, short nArg1, short nArg2, short nArg3); // 0x00478600
++extern "C" __declspec(dllimport) int __cdecl wsprintfA(char* szOut, const char* szFormat, ...); // 0x006CC468
++static struct IblisStoreRow
++{
++    int nString, nX, nFlags, nValue;   // nFlags: 1 centred, 2 chosen, 4 a line; colour (bits 4-5): white, blue, red, gold
++} gaIblisStore[24], gaIblisStoreNext[24];
++static struct IblisStoreStrc
++{
++    int bOpen, nMenu, bBig, nSelected, nLevelId, bWaiting;
++    int aFrame[256], aAdvance[256];
++    D2CelFileStrc* apCel[8];   // small box, big box, pentagrams, white, gold, blue, red
++    const char* aszCel[8];
++} gtIblisStore;
++
++extern "C" void IBLIS_DiabloStoreLine(int nRow, int nString, int nX, int nFlags, int nValue)
++{
++    if (nRow < 0 || nRow >= 24)
++        return;
++    gaIblisStoreNext[nRow].nString = nString;
++    gaIblisStoreNext[nRow].nX = nX;
++    gaIblisStoreNext[nRow].nFlags = nFlags;
++    gaIblisStoreNext[nRow].nValue = nValue;
++}
++
++static int IBLIS_StoreArt(int nLevelId)
++{
++    static const char* const kArt[7] = { "storeBox", "questTextBox", "questLogPent", "questLogFont", "questLogFontGold", "storeFontBlue", "storeFontRed" };
++    for (int i = 0; i < 7; ++i)
++    {
++        const char* szFile = IBLIS_ModPlaceUiArt(nLevelId, kArt[i]);
++        if (!*szFile)
++            return 0;
++        if (!gtIblisStore.apCel[i] || gtIblisStore.aszCel[i] != szFile)
++        {
++            gtIblisStore.apCel[i] = GAME_LoadUiCelFile(szFile);
++            gtIblisStore.aszCel[i] = szFile;
++            if (!gtIblisStore.apCel[i])
++                return 0;
++        }
++    }
++    return IBLIS_ModUiFontTable(nLevelId, "questLogFontTable", gtIblisStore.aFrame, gtIblisStore.aAdvance);
++}
++
++extern "C" void IBLIS_DiabloStoreClose()
++{
++    gtIblisStore.bOpen = 0;
++    gtIblisStore.bWaiting = 0;
++    memset(gaIblisStoreNext, 0, sizeof(gaIblisStoreNext));
++}
++
++// StartStore: the rows set since the last show, the given one chosen or the first that can be (-1: none)
++extern "C" void IBLIS_DiabloStoreShow(int nMenu, int bBig, int nSelected)
++{
++    const int nLevelId = IBLIS_QTextLevel();
++    for (int i = 0; i < 24; ++i)
++        gaIblisStore[i] = gaIblisStoreNext[i];
++    memset(gaIblisStoreNext, 0, sizeof(gaIblisStoreNext));
++    gtIblisStore.bWaiting = 0;
++    if (!IBLIS_StoreArt(nLevelId))
++    {
++        gtIblisStore.bOpen = 0;
++        return;
++    }
++    if (nSelected < 0 || nSelected >= 24 || !(gaIblisStore[nSelected].nFlags & 2))
++    {
++        nSelected = 0;
++        while (nSelected < 24 && !(gaIblisStore[nSelected].nFlags & 2))
++            ++nSelected;
++        if (nSelected == 24)
++            nSelected = -1;
++    }
++    gtIblisStore.nSelected = nSelected;
++    gtIblisStore.nMenu = nMenu;
++    gtIblisStore.bBig = bBig;
++    gtIblisStore.nLevelId = nLevelId;
++    gtIblisStore.bOpen = 1;
++    if (GAME_GetUIVarState(2))   // Diablo's StartStore closes the character sheet, the inventory and the rest
++        UI_SetUIVar(2, 1, 0);
++    IBLIS_QLogClose();
++}
++
++static void IBLIS_StoreSend(int nRow)
++{
++    if (gtIblisStore.bWaiting)
++        return;
++    gtIblisStore.bWaiting = 1;   // until the mod's next menu or its close
++    MSG_SendShorts(0x4F, 0x61, (short)gtIblisStore.nMenu, (short)nRow);
++}
++
++// PrintSString: a row's text, its value and the pentagrams round the chosen one
++static void IBLIS_StorePrint(int nLeft, int nTop, int nRow)
++{
++    const IblisStoreRow& tRow = gaIblisStore[nRow];
++    const Unicode* pText = tRow.nString > 0 ? D2LANG_GetStringFromTblIndex((unsigned short)tRow.nString) : 0;
++    unsigned char aText[128];
++    int nLength = 0;
++    for (; pText && pText[nLength].wChar && nLength < 127; ++nLength)
++        aText[nLength] = pText[nLength].wChar < 0x100 ? (unsigned char)pText[nLength].wChar : '?';
++    const int xx = gtIblisStore.bBig ? 32 : 352, yy = gtIblisStore.bBig ? 577 : 257;
++    const int nY = nTop + 12 * nRow + 44;
++    const int bCentred = tRow.nFlags & 1;
++    int k = 0;
++    if (bCentred)
++    {
++        int nWidth = 0;
++        for (int i = 0; i < nLength; ++i)
++            if (gtIblisStore.aFrame[aText[i]] >= 0)
++                nWidth += gtIblisStore.aAdvance[aText[i]];
++        if (nWidth < yy)
++            k = (yy - nWidth) >> 1;
++    }
++    D2GfxDataStrc tCel;
++    memset(&tCel, 0, sizeof(tCel));
++    const int nSpin = (GetTickCount() / 50) % 8;   // InStoreFlag, a frame a tick
++    if (gtIblisStore.nSelected == nRow)
++    {
++        tCel.pCelFile = gtIblisStore.apCel[2];
++        tCel.nFrame = nSpin;
++        TEXTURE_CelDraw(&tCel, nLeft + (bCentred ? xx + tRow.nX + k - 20 : xx + tRow.nX - 20), nY + 1, -1, 5, 0);
++    }
++    static const int kFont[4] = { 3, 5, 6, 4 };   // white, blue, red, gold
++    tCel.pCelFile = gtIblisStore.apCel[kFont[(tRow.nFlags >> 4) & 3]];
++    int nX = nLeft + xx + tRow.nX + k;
++    for (int i = 0; i < nLength; ++i)
++    {
++        const int nFrame = gtIblisStore.aFrame[aText[i]];
++        if (nFrame < 0)
++            continue;
++        k += gtIblisStore.aAdvance[aText[i]];
++        if (nFrame > 0 && k <= yy)
++        {
++            tCel.nFrame = nFrame - 1;
++            TEXTURE_CelDraw(&tCel, nX, nY, -1, 5, 0);
++        }
++        nX += gtIblisStore.aAdvance[aText[i]];
++    }
++    if (!bCentred && tRow.nValue >= 0)
++    {
++        char szValue[16];
++        const int nDigits = wsprintfA(szValue, "%i", tRow.nValue);
++        int nRight = nLeft + 592 - tRow.nX;
++        for (int i = nDigits - 1; i >= 0; --i)
++        {
++            const int nFrame = gtIblisStore.aFrame[(unsigned char)szValue[i]];
++            if (nFrame < 0)
++                continue;
++            nRight -= gtIblisStore.aAdvance[(unsigned char)szValue[i]];
++            if (nFrame > 0)
++            {
++                tCel.nFrame = nFrame - 1;
++                TEXTURE_CelDraw(&tCel, nRight, nY, -1, 5, 0);
++            }
++        }
++    }
++    if (gtIblisStore.nSelected == nRow)
++    {
++        tCel.pCelFile = gtIblisStore.apCel[2];
++        tCel.nFrame = nSpin;
++        TEXTURE_CelDraw(&tCel, nLeft + (bCentred ? xx + tRow.nX + k + 4 : 596 - tRow.nX), nY + 1, -1, 5, 0);
++    }
++}
++
++extern "C" void IBLIS_DiabloStoreDraw()
++{
++    if (!gtIblisStore.bOpen || gtIblisQText.bOn)
++        return;
++    if (IBLIS_QTextLevel() != gtIblisStore.nLevelId || !IBLIS_StoreArt(gtIblisStore.nLevelId))
++    {
++        IBLIS_DiabloStoreClose();
++        return;
++    }
++    const int nLeft = (gnScreenWidth - 640) / 2, nTop = gnScreenHeight - 480;
++    D2GfxDataStrc tCel;
++    memset(&tCel, 0, sizeof(tCel));
++    // DrawSTextBack (or DrawQTextBack, big): the box, its inside darkened
++    tCel.pCelFile = gtIblisStore.apCel[gtIblisStore.bBig ? 1 : 0];
++    const int nBoxX = nLeft + (gtIblisStore.bBig ? 24 : 344);
++    TEXTURE_CelDraw(&tCel, nBoxX, nTop + 327, -1, 5, 0);
++    if (gtIblisStore.bBig)
++        D2GFX_DrawBox(nLeft + 27, nTop + 28, nLeft + 27 + 585, nTop + 28 + 297, 0, 1);
++    else
++        D2GFX_DrawBox(nLeft + 347, nTop + 28, nLeft + 347 + 265, nTop + 28 + 297, 0, 1);
++    for (int i = 0; i < 24; ++i)
++    {
++        if (gaIblisStore[i].nFlags & 4)
++        {
++            // DrawSLine: the box's own top edge (screen rows 25 to 27) copied to rows 12 x row + 38 to + 40
++            const int nTo = nTop + 12 * i + 38;
++            D2BoundsStrc tClip = { nLeft + (gtIblisStore.bBig ? 26 : 346), nLeft + (gtIblisStore.bBig ? 26 + 586 : 346 + 266), nTo, nTo + 3 };
++            TEXTURE_CelDrawClipped(&tCel, nBoxX, nTop + 327 + (12 * i + 38 - 25), &tClip, 5);
++        }
++        if (gaIblisStore[i].nString > 0)
++            IBLIS_StorePrint(nLeft, nTop, i);
++    }
++}
++
++// the box's keys and clicks (devilution diablo.cpp PressKey's STextUp, STextDown, STextEnter, PressEscKey's
++// STextESC, LeftMouseDown's CheckStoreBtn)
++static int IBLIS_DiabloStoreTakes(SMSGHANDLER_PARAMS* pMsg)
++{
++    if (!gtIblisStore.bOpen || gtIblisQText.bOn)
++        return 0;
++    if (pMsg->uMessage == 0x100)
++    {
++        const int nWas = gtIblisStore.nSelected;
++        switch (pMsg->wParam)
++        {
++        case 0x26:   // up
++        case 0x28:   // down
++            if (nWas < 0)
++                return 1;
++            for (int n = 0, i = nWas; n < 24; ++n)
++            {
++                i = pMsg->wParam == 0x26 ? (i ? i - 1 : 23) : (i == 23 ? 0 : i + 1);
++                if (gaIblisStore[i].nFlags & 2)
++                {
++                    gtIblisStore.nSelected = i;
++                    break;
++                }
++            }
++            return 1;
++        case 0x0D:   // return
++            if (nWas >= 0)
++                IBLIS_StoreSend(nWas);
++            return 1;
++        case 0x1B:   // esc
++            IBLIS_StoreSend(-1);
++            return 1;
++        }
++        return 0;
++    }
++    if (pMsg->uMessage == 0x204)
++        return 1;
++    if (pMsg->uMessage != 0x201)
++        return 0;
++    const int nLeft = (gnScreenWidth - 640) / 2, nTop = gnScreenHeight - 480;
++    const int nX = pMsg->nXpos - nLeft, nY = pMsg->nYpos - nTop;
++    if (pMsg->nYpos >= gnScreenHeight - 128 && IBLIS_OnDiabloPanel(pMsg->nXpos, pMsg->nYpos))
++        return 0;   // the control panel stays the player's
++    if (gtIblisStore.nSelected < 0 || nY < 32 || nY > 320 || nX < (gtIblisStore.bBig ? 24 : 344) || nX > 616)
++        return 1;
++    int nRow = (nY - 32) / 12;
++    if (nRow >= 5)
++    {
++        if (nRow >= 23)
++            nRow = 22;
++        if (gaIblisStore[nRow].nFlags & 2)
++        {
++            gtIblisStore.nSelected = nRow;
++            IBLIS_StoreSend(nRow);
++        }
++    }
++    return 1;
++}
++
+ // a left click above the control panel or Esc closes the box and is taken (devilution diablo.cpp LeftMouseDown,
+ // PressEscKey)
+ static int IBLIS_DiabloQuestTextTakes(SMSGHANDLER_PARAMS* pMsg)
+@@ -2655,6 +2922,8 @@
+         return 1;
+     if (IBLIS_DiabloQuestLogTakes(pMsg))    // Diablo's quest log (0139)
+         return 1;
++    if (IBLIS_DiabloStoreTakes(pMsg))       // Diablo's store box (0154)
++        return 1;
+     if (pMsg->uMessage != 0x201 && pMsg->uMessage != 0x202 && pMsg->uMessage != 0x204)
+         return 0;
+     if (GAME_GetUIVarState(3) && pMsg->uMessage != 0x202)   // the skill list open: its icons may lie over the panel,
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-08 23:06:22.759231872 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-08 23:06:21.664757096 -0800
+@@ -2237,6 +2237,9 @@
+ 
+ void __fastcall IBLIS_TextShowQuestText(int nString, int nSound, int nSpeed);   // Iblis Engine: UI/text_004A10E0.cpp (0130, 0131)
+ extern "C" int IBLIS_ModD1SquareSet(int nLevelId, int nSet, int bOn);   // Iblis Engine (0148)
++extern "C" void IBLIS_DiabloStoreLine(int nRow, int nString, int nX, int nFlags, int nValue);   // Iblis Engine: UI/panel.cpp (0154)
++extern "C" void IBLIS_DiabloStoreShow(int nMenu, int bBig, int nSelected);
++extern "C" void IBLIS_DiabloStoreClose();
+ extern "C" void IBLIS_D1RefreshCollisionAt(D2ActiveRoomStrc* pRoom, int nLevelId);   // D2Common (0148)
+ void __fastcall TEXT_HandleEventMessage(D2GSPacketSrv5A* pPacket)
+ {
+@@ -2250,6 +2253,19 @@
+         gnIblisTerrorActs = (int)pPacket->dwParam;
+         return;
+     }
++    if (pPacket->nType >= 104 && pPacket->nType <= 106)
++    {
++        // Iblis Engine: Diablo's store box (D2Game/GAME/Clients.cpp; UI/panel.cpp, 0154)
++        const unsigned char* pBytes = (const unsigned char*)pPacket->szText;
++        if (pPacket->nType == 104)
++            IBLIS_DiabloStoreLine((int)((pPacket->dwParam >> 16) & 0xFF), (int)(pPacket->dwParam & 0xFFFF), pBytes[0],
++                                  (int)((pPacket->dwParam >> 24) & 0xFF), (int)(pBytes[1] | (pBytes[2] << 8) | (pBytes[3] << 16) | ((unsigned int)pBytes[4] << 24)));
++        else if (pPacket->nType == 105)
++            IBLIS_DiabloStoreShow((int)(pPacket->dwParam & 0xFFFF), (int)((pPacket->dwParam >> 16) & 1), (signed char)pBytes[0]);
++        else
++            IBLIS_DiabloStoreClose();
++        return;
++    }
+     if (pPacket->nType == 102)
+     {
+         // Iblis Engine: a map place's square set in or out (D2Game/GAME/Clients.cpp, 0148): its squares as the server
+diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
+--- a/Source/D2Client/UI/ui.cpp	2026-12-08 23:06:22.745990548 -0800
++++ b/Source/D2Client/UI/ui.cpp	2026-12-08 23:06:21.665342270 -0800
+@@ -1,4 +1,5 @@
+ extern "C" void IBLIS_DiabloQuestLogDraw();   // Iblis Engine: UI/panel.cpp (0139)
++extern "C" void IBLIS_DiabloStoreDraw();      // Iblis Engine: UI/panel.cpp (0154)
+ extern "C" void IBLIS_DiabloQuestTextDraw();   // Iblis Engine: UI/panel.cpp (0131)
+ #ifndef D2_UINTPTR
+ #define D2_UINTPTR unsigned int
+@@ -3188,6 +3189,7 @@
+     WARDENCLIENT_DrawHostileIcon();
+     TEXT_UpdateTexts(pView);
+     IBLIS_DiabloQuestLogDraw();    // Iblis Engine: Diablo's quest log (UI/panel.cpp, 0139)
++    IBLIS_DiabloStoreDraw();       // Iblis Engine: Diablo's store box (UI/panel.cpp, 0154)
+     IBLIS_DiabloQuestTextDraw();   // Iblis Engine: Diablo's quest box (UI/panel.cpp, 0131)
+     FONT_DrawQueuedFramedText();
+     UI_DrawHoverText();
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-08 23:06:22.760145712 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-08 23:06:21.663545780 -0800
+@@ -889,6 +889,8 @@
+     int (*pfnSwap)(void* pGame, int nLevelId, const char* szFrom, const char* szTo);
+     // since 0148: a map place's square set in or out, for the game
+     int (*pfnSquares)(void* pGame, int nLevelId, int nSet, int bIn);
++    // since 0154: Diablo's store box for the event's player: a line (0), shown (1), closed (2)
++    int (*pfnMenu)(void* pGame, void* pPlayer, int nOp, int a, int b, int c, int d);
+ };
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+ extern "C" int IBLIS_DropFlatAtXY(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nX, int nY, int nItemLevel, int nGold,
+@@ -1005,6 +1007,27 @@
+     }
+     return 1;
+ }
++// Iblis Engine: Diablo's store box (0154), event messages 104 (a line: dwParam the string, its row and flags; the bytes
++// its x and value), 105 (shown: dwParam the menu and whether big; the byte the row chosen first) and 106 (closed)
++static int IBLIS_QuestMenuSide(void* pG, void* pP, int nOp, int a, int b, int c, int d)
++{
++    if (!pG || !pP)
++        return 0;
++    if (nOp == 0)   // a = row, b = string, c = flags | x << 8, d = value
++    {
++        const unsigned char aBytes[5] = { (unsigned char)((c >> 8) & 0xFF), (unsigned char)(d & 0xFF), (unsigned char)((d >> 8) & 0xFF),
++                                          (unsigned char)((d >> 16) & 0xFF), (unsigned char)((d >> 24) & 0xFF) };
++        IBLIS_SendEventWithText((D2UnitStrc*)pP, 104, (unsigned int)(b & 0xFFFF) | ((unsigned int)(a & 0xFF) << 16) | ((unsigned int)(c & 0xFF) << 24), aBytes, 5);
++    }
++    else if (nOp == 1)   // a = menu, b = big, c = row chosen first
++    {
++        const unsigned char nRow = (unsigned char)(c & 0xFF);
++        IBLIS_SendEventWithText((D2UnitStrc*)pP, 105, (unsigned int)(a & 0xFFFF) | ((unsigned int)(b ? 1 : 0) << 16), &nRow, 1);
++    }
++    else
++        IBLIS_SendEventWithText((D2UnitStrc*)pP, 106, 0, 0, 0);
++    return 1;
++}
+ // the player's playerclass.txt code (4 characters, the spaces cut)
+ static const char* IBLIS_QuestPlayerClass(D2UnitStrc* pPlayer)
+ {
+@@ -1039,7 +1062,7 @@
+     IblisQuestSide tSide = { pGame, pAt, bPlayer ? pPlayer : 0, nOriginX, nOriginY, &IBLIS_QuestDropSide, &IBLIS_QuestSpawnSide,
+                              &IBLIS_QuestSoundSide, bPlayer ? IBLIS_QuestPlayerClass(pPlayer) : "",
+                              bPlayer ? STATLIST_UnitGetStatValue(pPlayer, STAT_LEVEL, 0) : 0, &IBLIS_QuestTextSide, &IBLIS_QuestLogSide, &IBLIS_QuestSwapSide,
+-                             &IBLIS_QuestSquaresSide };
++                             &IBLIS_QuestSquaresSide, &IBLIS_QuestMenuSide };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
+diff -ruN a/Source/D2Game/PLAYER/PlrTrade.cpp b/Source/D2Game/PLAYER/PlrTrade.cpp
+--- a/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-08 23:06:22.653043005 -0800
++++ b/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-08 23:06:21.664075127 -0800
+@@ -2320,6 +2320,12 @@
+     }
+ }
+ 
++// Iblis Engine: a line chosen in Diablo's store box (0154; D2Client UI/panel.cpp), nGold the menu's id in its high
++// half and the row in its low (-1 for Esc): the mods' quest event IBLIS_QUEST_MENU (9), nUnitId the menu, nExit the row
++#define IBLIS_MENU_BUTTON 0x61
++extern "C" void IBLIS_GameQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pAt, int nEvent, int nPreviousLevelId, int nExit,
++    const char* szMonster, int bUnique, int nSuperUnique, unsigned int nUnitId, const char* szItem, const char* szObject);
++
+ // 0x00568060
+ int __fastcall PLRTRADE_HandleTradeButton(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned short nButton, unsigned int nGold)
+ {
+@@ -2327,6 +2333,11 @@
+     {
+         return 1;
+     }
++    if (nButton == IBLIS_MENU_BUTTON)
++    {
++        IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, 9, -1, (short)(nGold & 0xFFFF), "", 0, -1, nGold >> 16, "", "");
++        return 0;
++    }
+ 
+     int nUnitType;
+     int nUnitGUID;

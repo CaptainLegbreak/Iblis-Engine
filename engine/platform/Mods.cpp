@@ -908,8 +908,9 @@ void ReadManifest(Mod& tMod)
                 && tMember.first != "inventoryTable" && tMember.first != "questTextBox" && tMember.first != "questTextFont"
                 && tMember.first != "questTextFontTable" && tMember.first != "questLog" && tMember.first != "questLogPent"
                 && tMember.first != "questLogFont" && tMember.first != "questLogFontGold" && tMember.first != "questLogFontTable"
+                && tMember.first != "storeBox" && tMember.first != "storeFontBlue" && tMember.first != "storeFontRed"
                 && tMember.first != "questLogTitle" && tMember.first != "questLogClose"))
-                Fail("The mod \"" + tMod.sId + "\": \"uiArt\" has \"" + tMember.first + "\"; its art is charSheet, charButtons, controlPanel, controlBulbs, controlButtons, questTextBox, questTextFont, questLog, questLogPent, questLogFont and questLogFontGold (file names), inventoryTable, questTextFontTable and questLogFontTable (tables in the mod), and questLogTitle and questLogClose (string keys).");
+                Fail("The mod \"" + tMod.sId + "\": \"uiArt\" has \"" + tMember.first + "\"; its art is charSheet, charButtons, controlPanel, controlBulbs, controlButtons, questTextBox, questTextFont, questLog, questLogPent, questLogFont, questLogFontGold, storeBox, storeFontBlue and storeFontRed (file names), inventoryTable, questTextFontTable and questLogFontTable (tables in the mod), and questLogTitle and questLogClose (string keys).");
             tMod.aUiArt[tMember.first] = tMember.second.sValue;
         }
     }
@@ -1596,6 +1597,9 @@ static int QuestScroll(const char* szStringKey, const char* szSound, int nSpeed)
 static int QuestLogSet(const char* szQuestKey, int nOrder, int bShown, const char* szTextKey, const char* szSound, int nSpeed);   // 0139
 static int QuestMonsterSwap(int nLevelId, const char* szFrom, const char* szTo);   // 0140
 static int QuestSquares(int nLevelId, const char* szSet, int bIn);   // 0148
+static int QuestMenuLine(int nRow, const char* szKey, int nX, int nFlags, int nValue);   // 0154
+static int QuestMenuShow(int nMenu, int bBig, int nSelected);
+static int QuestMenuClose();
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
@@ -1761,6 +1765,9 @@ void LoadNatives(ModState& tState)
         tEngine.QuestLogSet = &QuestLogSet;
         tEngine.QuestMonsterSwap = &QuestMonsterSwap;
         tEngine.QuestSquares = &QuestSquares;
+        tEngine.QuestMenuLine = &QuestMenuLine;
+        tEngine.QuestMenuShow = &QuestMenuShow;
+        tEngine.QuestMenuClose = &QuestMenuClose;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -4569,6 +4576,8 @@ struct IblisQuestSide
     int (*pfnSwap)(void* pGame, int nLevelId, const char* szFrom, const char* szTo);
     // since 0148: a map place's square set in or out, told to the game's players and its collision redone
     int (*pfnSquares)(void* pGame, int nLevelId, int nSet, int bIn);
+    // since 0154: Diablo's store box for the event's player: a line (0), shown (1), closed (2)
+    int (*pfnMenu)(void* pGame, void* pPlayer, int nOp, int a, int b, int c, int d);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -4693,6 +4702,28 @@ static int QuestSquares(int nLevelId, const char* szSet, int bIn)
     if (!gpQuestSide || !gpQuestSide->pfnSquares || nSet < 0)
         return 0;
     return gpQuestSide->pfnSquares(gpQuestSide->pGame, nLevelId, nSet, bIn ? 1 : 0) ? 1 : 0;
+}
+// Diablo's store box for the event's player (0154): the lines go one message each, then the show
+static int QuestMenuLine(int nRow, const char* szKey, int nX, int nFlags, int nValue)
+{
+    if (!gpQuestSide || !gpQuestSide->pPlayer || !gpQuestSide->pfnMenu || nRow < 0 || nRow > 23)
+        return 0;
+    const wchar_t* pText = nullptr;
+    const int nString = szKey && *szKey ? IBLIS_ModStringByKey(szKey, &pText) : 0;
+    return gpQuestSide->pfnMenu(gpQuestSide->pGame, gpQuestSide->pPlayer, 0, nRow, nString > 0 && nString <= 0xFFFF ? nString : 0,
+                                (nFlags & 0xFF) | ((nX & 0xFF) << 8), nValue);
+}
+static int QuestMenuShow(int nMenu, int bBig, int nSelected)
+{
+    if (!gpQuestSide || !gpQuestSide->pPlayer || !gpQuestSide->pfnMenu)
+        return 0;
+    return gpQuestSide->pfnMenu(gpQuestSide->pGame, gpQuestSide->pPlayer, 1, nMenu & 0xFFFF, bBig ? 1 : 0, nSelected, 0);
+}
+static int QuestMenuClose()
+{
+    if (!gpQuestSide || !gpQuestSide->pPlayer || !gpQuestSide->pfnMenu)
+        return 0;
+    return gpQuestSide->pfnMenu(gpQuestSide->pGame, gpQuestSide->pPlayer, 2, 0, 0, 0, 0);
 }
 // The game side: the monstats Id a monster of szMonster planned for level nLevelId stands as in a game (itself if none)
 extern "C" const char* IBLIS_ModMonsterSwapIn(const void* pGame, int nGameId, int nLevelId, const char* szMonster)
@@ -5561,7 +5592,7 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
     tEvent.szPlayerClass = gpQuestSide && gpQuestSide->szPlayerClass ? gpQuestSide->szPlayerClass : "";
     tEvent.nPlayerLevel = gpQuestSide ? gpQuestSide->nPlayerLevel : 0;
     gbQuestTalkTaken = 0;
-    static const char* const aszNames[] = { "?", "enter", "kill", "pickup", "drop", "use", "object", "talk", "join" };
+    static const char* const aszNames[] = { "?", "enter", "kill", "pickup", "drop", "use", "object", "talk", "join", "menu" };
     const std::string sWas = Initialising();
     for (const auto& pMod : State().aMods)   // load order
     {
@@ -5570,7 +5601,7 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
             if (tEntry.second.sKind != "quest.event" || tEntry.second.sMod != pMod->sId)
                 continue;
             if (State().bLog)
-                AppendFile(State().sBase + "ModLog.txt", "  quest.event " + std::string(aszNames[nEvent >= 1 && nEvent <= 8 ? nEvent : 0])
+                AppendFile(State().sBase + "ModLog.txt", "  quest.event " + std::string(aszNames[nEvent >= 1 && nEvent <= 9 ? nEvent : 0])
                     + " -> " + tEntry.first + "\r\n");
             Initialising() = tEntry.second.sMod;
             reinterpret_cast<IblisQuestEventFn>(tEntry.second.pfn)(&tEvent);

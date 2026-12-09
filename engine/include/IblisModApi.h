@@ -307,6 +307,8 @@ typedef int (*IblisMonsterDropFn)(IblisMonsterDrop* pDrop);
                                    people), before Diablo II's own talk; QuestTalkTaken keeps that from starting */
 #define IBLIS_QUEST_JOIN 8      /* the player is in the game, his character and its state loaded (once a game, 0139):
                                    the time to send him his quest log (QuestLogSet) */
+#define IBLIS_QUEST_MENU 9      /* the player chose in Diablo's store box (QuestMenuShow, 0154): nUnitId the menu's id,
+                                   nExit the row chosen, -1 for Esc */
 typedef struct IblisQuestEvent
 {
     int nSize;
@@ -524,7 +526,23 @@ typedef struct IblisEngine
      * the game's players are told. A map place is one in the whole process, so the last word holds for every game in
      * it: a mod sets each set it uses when a player joins. Returns 1 when sent, 0 for no such place or set. */
     int (*QuestSquares)(int nLevelId, const char* szSet, int bIn);
+    /* engine/patches/0154, from a quest.event behaviour: Diablo's store box (stores.cpp) for the event's player, in a
+     * place whose mod names its art ("uiArt" "storeBox" and the rest, docs/MODDING.md). QuestMenuLine sets row nRow
+     * (0 to 23) of the next menu, as AddSText and AddSLine: a string key (null for none), its x, flags
+     * (IBLIS_MENU_...) and a value shown right-aligned (-1 for none; a row not centred). QuestMenuShow shows the rows
+     * set since the last show as menu nMenu (its id comes back with the choice), big (DrawQTextBack's box) or small, with
+     * row nSelected chosen (-1: the first that can be). QuestMenuClose closes it. The player's choice comes back as an
+     * IBLIS_QUEST_MENU event. Each returns 1 when sent. */
+    int (*QuestMenuLine)(int nRow, const char* szKey, int nX, int nFlags, int nValue);
+    int (*QuestMenuShow)(int nMenu, int bBig, int nSelected);
+    int (*QuestMenuClose)(void);
 } IblisEngine;
+#define IBLIS_MENU_CENTRED 1
+#define IBLIS_MENU_CHOOSABLE 2
+#define IBLIS_MENU_LINE 4      /* a line drawn across the box at the row (AddSLine) */
+#define IBLIS_MENU_BLUE 0x10   /* the colour (white when none of these) */
+#define IBLIS_MENU_RED 0x20
+#define IBLIS_MENU_GOLD 0x30
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);
 
