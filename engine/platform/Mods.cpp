@@ -123,7 +123,7 @@ struct ModClass
     {
         std::string sMode;                   // "mode" rows: another mode whose art and timing this one uses
         signed char aRole[16];               // per component: -1 not listed, else a ComponentRole
-        std::string aLooks[16][3];           // body: its tokens for light, medium and heavy armour
+        std::string aLooks[16][6];           // body: its tokens for light, medium and heavy armour, then with a helmet (0151)
     };
     mutable std::map<std::string, Anim> aAnims;   // mode + weapon class, upper case ("A11HS")
     mutable bool bArtLoaded = false;
@@ -7522,21 +7522,29 @@ const ModClass* ClassWithArt(int nClass)
                         itAnim->second.aRole[nComponent] = (signed char)nRole;
                         if (nRole == 1)
                         {
-                            std::vector<std::string> aLooks;
-                            std::string sLooks = aCells.size() > 4 ? aCells[4] : std::string(), sLook;
+                            // "LIT,MED,HVY": by the armour's weight; "...;LIH,MEH": those with a helmet worn (0151)
+                            std::vector<std::string> aSets[2];
+                            const std::string sLooks = aCells.size() > 4 ? aCells[4] : std::string();
+                            std::string sLook;
+                            int nSet = 0;
                             for (char c : sLooks + ",")
-                                if (c == ',')
+                                if (c == ',' || c == ';')
                                 {
-                                    if (!sLook.empty())
-                                        aLooks.push_back(sLook);
+                                    if (!sLook.empty() && nSet < 2)
+                                        aSets[nSet].push_back(sLook);
                                     sLook.clear();
+                                    if (c == ';')
+                                        ++nSet;
                                 }
                                 else if (c != ' ')
                                     sLook += c;
-                            if (aLooks.empty() || aLooks.size() > 3)
-                                Fail("The mod \"" + pMod->sId + "\": " + sWhere + ": a body row lists one to three tokens, for light, medium and heavy armour.");
-                            for (int i = 0; i < 3; ++i)
-                                itAnim->second.aLooks[nComponent][i] = Lower(aLooks[std::min<size_t>(i, aLooks.size() - 1)]);
+                            if (nSet > 1 || aSets[0].empty() || aSets[0].size() > 3 || aSets[1].size() > 3 || (nSet == 1 && aSets[1].empty()))
+                                Fail("The mod \"" + pMod->sId + "\": " + sWhere + ": a body row lists one to three tokens, for light, medium and heavy armour, and may add \";\" and the same with a helmet worn.");
+                            if (aSets[1].empty())
+                                aSets[1] = aSets[0];
+                            for (int k = 0; k < 2; ++k)
+                                for (int i = 0; i < 3; ++i)
+                                    itAnim->second.aLooks[nComponent][3 * k + i] = Lower(aSets[k][std::min<size_t>(i, aSets[k].size() - 1)]);
                         }
                     }
                     tClass.bArtLoaded = true;
@@ -7573,7 +7581,8 @@ extern "C" unsigned int IBLIS_ModClassModeArt(int nClass, unsigned int dwMode, u
 }
 
 // A component's role in a class's animation (after its mode row): -1 when the class has no table (1.14d's tokens),
-// else 0 none, 1 body (pdwLooks: its light, medium and heavy tokens, padded as dwPadding), 2 weapon, 3 right,
+// else 0 none, 1 body (pdwLooks, six: its light, medium and heavy tokens, then those with a helmet, padded as
+// dwPadding), 2 weapon, 3 right,
 // 4 left, 5 shield; a component the animation doesn't list is none.
 extern "C" int IBLIS_ModClassComponentRole(int nClass, unsigned int dwMode, unsigned int dwWClass, int nComponent,
                                            unsigned int* pdwLooks, unsigned int dwPadding)
@@ -7585,7 +7594,7 @@ extern "C" int IBLIS_ModClassComponentRole(int nClass, unsigned int dwMode, unsi
     if (!pAnim || nComponent < 0 || nComponent >= 16 || pAnim->aRole[nComponent] < 0)
         return 0;
     if (pAnim->aRole[nComponent] == 1)
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < 6; ++i)
             pdwLooks[i] = AsToken(pAnim->aLooks[nComponent][i], dwPadding);
     return pAnim->aRole[nComponent];
 }

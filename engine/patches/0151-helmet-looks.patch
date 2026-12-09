@@ -1,0 +1,25 @@
+diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.cpp
+--- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-08 21:43:50.917289080 -0800
++++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-08 21:43:49.368791133 -0800
+@@ -1981,7 +1981,7 @@
+     const unsigned int dwWClass = pToken->dwWClassToken;
+     if (const unsigned int dwArt = IBLIS_ModClassModeArt(pToken->nUnitIndex, pToken->dwModeToken, dwWClass))
+         pToken->dwModeToken = dwArt;
+-    unsigned int aLooks[3] = {0, 0, 0};
++    unsigned int aLooks[6] = {0, 0, 0, 0, 0, 0};   // light, medium, heavy; then the same with a helmet worn (0151)
+     const int nRole = IBLIS_ModClassComponentRole(pToken->nUnitIndex, pToken->dwModeToken, dwWClass, pToken->nComponent,
+                                                   aLooks, 0x2074696C & 0xFF000000);
+     if (nRole < 0)
+@@ -1993,7 +1993,11 @@
+     {
+         // the body armour's weight as 1.14d gives the torso's: 0 light, 1 medium, 2 heavy (armtype.txt's order)
+         const unsigned int nWeight = COMPOSIT_GetArmorTypeFromComponent(1, &pComps->n0);
+-        const int nLook = nWeight < 3 ? (int)nWeight : 0;
++        int nLook = nWeight < 3 ? (int)nWeight : 0;
++        // Iblis Engine: a helmet worn (head) picks the body's helmet looks ("LIT,MED;LIH,MEH", 0151)
++        D2UnitStrc* pHelm = pInventory ? INVENTORY_GetItemFromBodyLoc(pInventory, 1) : 0;
++        if (pHelm && ITEMS_CanBeEquipped(pHelm))
++            nLook += 3;
+         pToken->dwArmorType = aLooks[nLook];
+         return aLooks[nLook] != 0;
+     }
