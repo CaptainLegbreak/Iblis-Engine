@@ -115,6 +115,7 @@ The list below came from three searches of the server code:
 | Damage (`0x14044DF10`, two calls) | The physical and magic damage entries get pierce stats 366 and 358. | Done (engine/patches/0136). |
 | Bookshelves (operate function 26, `0x14058FF50`) | In Nightmare and Hell, a 1 in 10 roll (`0x140153B00`, 10) drops a Warlock book base in place of the tome or scroll: in Nightmare one of the ten normal and exceptional books (`wa1`-`waa`, Old Book to Possessed Grimoire), in Hell one of the five elite ones (`wab`-`waf`, Forgotten Volume to Blasphemous Grimoire). | Done (engine/patches/0138). |
 | Staff mods (`0x14058AF50`, ItemsMagic.cpp, two calls; the audit first took it for the affix roll) | The class's skills are grouped by reqlevel and each staff-mod skill is drawn from the rolled tier's group, not by skill number. | Done (engine/patches/0141). |
+| Heralds (`0x1404986C0`, `0x140498CE0`, `0x140498810`; the game's tokens and tier at +0x1a5c0 and +0x1a5c4) | Only the `rotw` block has Herald tiers. | Traced, with a plan: docs/HERALDS.md. |
 | Saves and joining (`0x140421D20`, `0x14052F090`, `0x140484550`) | The item save's version handling, the corpse save, and the join answer. | Not gameplay: the engine keeps 1.14d's save and protocol. |
 
 Not searched yet:
