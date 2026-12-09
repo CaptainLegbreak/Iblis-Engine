@@ -42,7 +42,7 @@ the mod points at code that isn't there.
 | R0 | The Warlock and the systems Reign of the Warlock brought: the class, his skills and demons, his items, the Colossal Ancients, Terror Zones, Sunder charms, Worldstone Shards, the shared and 10x10 stash, offline Diablo Clone and Pandemonium | done in large part (docs/WARLOCK_PORT.md, engine/patches 0018-0115) |
 | R1 | D2R's changes to 1.14d's item rows: runewords, uniques, sets, set items, base items, affixes, gems, item types | done: below |
 | R2 | D2R's new item content: the runewords of patches 2.4 and 2.6 past 1.14d's rows, the set upgrade and other cube recipes, the new magic affixes and automods | first part done (the rows that need no new code): below; next, the code behind the rest |
-| R3 | D2R's skill changes on the seven classes (patch 2.4 and 2.5's skill rework: skills.txt's mechanics and numbers, skilldesc) | needs each changed function checked against 1.14d's code |
+| R3 | D2R's skill changes on the seven classes (patch 2.4 and 2.5's skill rework: skills.txt's mechanics and numbers, skilldesc) | started: the numbers-only rows (below); next, the rows whose functions need checking |
 | R4 | Mercenaries and monsters: D2R's hireling rework (2.4), monster changes, its new AI and monster columns | |
 | R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; the shared stash and auto gold are done |
 | R6 | Strings and art for all of the above (D2R's legacy-mode item art and its text) | partly: the Warlock's |
@@ -70,6 +70,44 @@ completed in 1.14d's empty rows: Authority, Flickering Flame, Mist, Obsession, P
 Wisdom), 30 uniques (patch 2.4's buffs: Griswold's Edge, Executioner's Justice, the Atlantian, ..., and Piercerib's bow skills), 7 set items and 15
 sets (2.4's set bonuses), 36 weapons (throwing weapons' stacks, vendor lists, sockets), 54 armours (shield and boot
 damage), 9 misc items and 6 item types (D2R's sword, knife, spear and polearm groups).
+
+## R3: D2R's changes to 1.14d's skill rows (started 2026-12-09)
+
+The owner's aim (2026-12-09): the mod carries D2R's balance changes up to 3.4, the skills' among them. 1.14d's player
+skill rows differ from D2R 3.4's in 154 rows once blank-against-0, spacing and the client-only columns are set aside
+(126 of the seven classes' skills, 28 monster and other rows; 274 rows differ in `leftskill`, 260 of them blank
+against 0, which means the same). `resurrected_tables.py` takes them in steps:
+
+1. **Numbers only** (`skill_changes`). A player skill row whose changes are all in columns the engine reads the same
+   way for every skill is written as D2R has it, as an update patch by row:
+   - mana;
+   - damage, elemental damage and their synergies;
+   - to-hit;
+   - the passive and aura stats with their formulas;
+   - the aura's length and range;
+   - the AI's use;
+   - the delay.
+
+   A formula or stat naming what the game lacks keeps the row as 1.14d has it. With D2R's 3.4 tables this takes 23
+   rows:
+   - Amazon: Fire Arrow, Poison Javelin, Immolation Arrow, Freezing Arrow, Valkyrie;
+   - Sorceress: Fire Bolt, Enchant, Meteor;
+   - Necromancer: Clay Golem, Revive;
+   - Paladin: Resist Fire, Thorns;
+   - Barbarian: Bash, Taunt, Stun;
+   - Druid: Arctic Blast, Fire Claws;
+   - Assassin: Tiger Strike, Shadow Warrior, Blades of Ice, Death Sentry, Shadow Master, Royal Strike.
+
+   The summons' new pierce bonuses (Valkyrie, Clay Golem, Revive, the shadows, Death Sentry) come with them.
+2. **The rows whose params or calcs changed** (109 player skills): a param or calc means what the skill's own
+   functions make of it, so each waits for its functions to be checked against 1.14d's, class by class.
+3. **New function numbers on 1.14d skills**, each ported with its code:
+   - Frenzy's server start 67 and D2R's server do 9;
+   - Impale's client start 55 and its aura state;
+   - the Inferno types' client start 54;
+   - Holy Bolt's and Fist of the Heavens' damage 15;
+   - Whirlwind's stop functions.
+4. missiles.txt's 114 changed rows, the monster skills, and the descriptions (skilldesc, R6).
 
 ## R2: D2R's new item rows
 
