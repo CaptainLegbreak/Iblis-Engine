@@ -594,6 +594,10 @@ SKILL_CHECKED = {
     'MephFrostNova': 'params 1 and 2 are read by no formula or function (do 22 reads calc1): cleared',
     'SerpentCharge': "calc1 is Charge's damage (start 31, do 67), ln34",
     'Trap Nova': 'params 1 and 2 are read by no formula or function (do 22 reads calc1): cleared',
+    # D2R's start 67 and do 9 (engine/patches/0177, 2026-12-09)
+    'Frenzy': "start 67 and D2R's do 9 (0177); auralencalc's synergy and its AI use",
+    'MonFrenzy': "start 67 and do 9 in place of 1.14d's 64 and 109, as D2R has them (0177)",
+    'BloodLordFrenzy': "start 67 and do 9 in place of 1.14d's 37 and 109, as D2R has them (0177)",
 }
 
 
