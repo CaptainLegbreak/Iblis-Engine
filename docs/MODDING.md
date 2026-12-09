@@ -179,6 +179,34 @@ tables and a manifest entry do; without such a mod they stay as 1.14d has them (
   Elsewhere, in another difficulty, or once all are open, the transmute fails as 1.14d's does. The keys' and organs'
   drops, the uber bosses and Uber Tristram's torch were 1.14d's already.
 
+### Forms
+
+1.14d's shape-shift skills (skills.txt `srvdofunc` 116, the Druid's Werewolf and Werebear) take any class into the
+form their `aurastate` names: the state (`transform` 1, `restrict` 1, `gfxtype` 1) draws the player as the monster
+`gfxclass` names, with 1.14d's stand-ins for the modes that monster lacks (run as walk, cast and a second attack as
+the first, block as get-hit), and the skills.txt `restrict` and `state` columns say which skills work in it. A mod
+can let the weapons in hand pick the form instead (`"forms"` in the manifest; engine/patches/0162-weapon-forms.patch):
+
+```json
+"forms": [ { "skill": "Ancestral Form", "states": [
+    { "state": "madawc", "itemTypes": ["thro", "tpot"] },
+    { "state": "korlic", "twoHanded": true },
+    { "state": "talic" } ] } ]
+```
+
+- **`skill`** is a skills.txt name (1.14d's own are spelt `Wearwolf` and `Wearbear`) whose `srvdofunc` is 116.
+- **`states`** are up to 8 rules, in order: the first the hands match is the form. `state` is a states.txt name;
+  `itemTypes` (up to 8 itemtypes.txt codes, a type under one matching too) matches an item of one in either hand;
+  `twoHanded` matches a two-handed weapon in either hand (weapons.txt `2handed`, so a Barbarian's swords count); a
+  rule with neither always matches. With no rule matching, the skill's own `aurastate` is the form.
+- **The cast** puts on the picked state, with the skill's bonuses and length as 1.14d's do; casting again while in it
+  ends it, as 1.14d's does for every state in that state's `group`, so give the form's states one group.
+- **Changing weapons in form** (equipping, taking off, swapping weapon sets) changes the form at once to the one the
+  hands now pick, keeping its stat list: the bonuses and the time left stay, and the new state goes on before the old
+  comes off, so the player is never out of shape between them (`IBLIS_FormsUpdatePlayer`, each game frame).
+- **A name the tables lack** leaves out that form, rule or item type; `-modlog` says which.
+- Without a mod's `"forms"` nothing is checked and the skills play as 1.14d's.
+
 ## Load order: worked out, then pinned
 
 1. `requires` and `incompatible` are checked first: a missing or wrong-version dependency, or two incompatible mods
