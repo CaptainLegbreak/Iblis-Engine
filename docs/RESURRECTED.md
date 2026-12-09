@@ -168,6 +168,25 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - Grim Ward: D2R's slowing and damage-resist aura stats need code, because 1.14d's terror curse (Ai/AiUtil.cpp)
        applies no stats.
      - Throwing Mastery: passive_mastery_noconsume needs D2R's code.
+   - **Druid (2026-12-09): 19 of 20 taken.**
+     - The summons:
+       - Raven, Plague Poppy, Spirit Wolf, Fenris and Grizzly: their new damage, synergies and pierce passives.
+         The engine's D2GAME_SetSummonPassiveStats gives the passives to the pets, and its Sunder code reads them.
+       - Spirit Wolf now deals cold damage through its passive stats.
+       - Oak Sage: calc1 gives the same values from par3 as 1.14d's did from par1.
+     - Maul, Fury, Rabies, Molten Boulder, Volcano, Twister, Shock Wave and Armageddon: numbers and synergies.
+       - Fury rewinds to frame 70 (do 13 reads param2).
+       - Armageddon drops a meteor every 6 frames (do 124 reads param4).
+     - Cyclone Armor and Hurricane: restrict, a generic column.
+     - Werebear: its numbers.
+     - Inert in the engine:
+       - Raven's calc3, Twister's calc2 and Shock Wave's calc4.
+       - The creepers' changed params.
+       - Werebear's skill_concentration and param12. 1.14d reads that stat only from Concentration's state
+         (PLAYER/PlrModes.cpp), so Werebear isn't yet uninterruptible.
+   - **Druid held (1), for code:**
+     - Spirit of Barbs: D2R gives it flat damage and evaluates Barbs Aura's item_attackertakesdamage as edmn, which
+       needs D2R's code. Until then, 1.14d's Barbs Aura keeps its own thorns.
 3. **New function numbers on 1.14d skills**, each ported with its code:
    - Frenzy's server start 67 and D2R's server do 9;
    - Impale's client start 55 and its aura state;
