@@ -97,6 +97,10 @@ Exits and ways in built 2026-12-08 (engine/patches/0118-quest-exits.patch):
   - `QuestSpawnMonster(monster, x, y)`: a monstats Id there;
   - `QuestSound(name)`: a sounds.txt row played to the event's player, sent to his client as event type 99.
 
+  - `QuestMonsterSwap(level, from, to)` (engine/patches/0140-quest-monster-swap.patch): every monster of one monstats
+    Id in a level of the event's game becomes another where it stands, now and when rooms fill later (Diablo's
+    towners change so).
+
   Squares count from the corner of the event's level and must be near where it happened (its room or one beside it).
   Diablo's quest drops fall where a monster died or where a player stands.
 - **The log line moves to Q4,** with the page that shows it: what a page reads decides how a line is kept.
