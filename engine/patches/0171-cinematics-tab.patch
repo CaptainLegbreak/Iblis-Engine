@@ -1,0 +1,116 @@
+diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cpp
+--- a/Source/D2Launch/Src/MainMenus.cpp	2026-12-09 05:35:39.851468883 -0800
++++ b/Source/D2Launch/Src/MainMenus.cpp	2026-12-09 05:35:38.790038752 -0800
+@@ -2774,6 +2774,63 @@
+     return 1;
+ }
+ 
++// Iblis Engine (0171): the cinematics screen's second tab, a mod's own movies (manifest "cinematicsTab" and the
++// "title" of each of its "cinematics", engine/platform/Mods.cpp). With such a mod, two tabs stand where the title
++// was: Diablo II's movies, as 1.14d lists them, and the mod's, each played as the menu plays Diablo II's (a key or
++// a click skips a movie), then back to the same tab. The mod's are all there from the start.
++extern "C" int IBLIS_ModCinematicsTab(const wchar_t** ppLabel);
++extern "C" int IBLIS_ModMenuCinematic(int nSlot, const wchar_t** ppTitle);
++extern "C" const char* IBLIS_ModCinematicMovie(int nCinematic, int nMovie);
++static int gnIblisCinematicsTab; // 0: Diablo II's movies, 1: the mod's
++static D2WinControlStrc* IBLIS_MenuControl(D2LaunchControlTemplateStrc* pTemplate)
++{
++    D2_ASSERT(gnControlCountB < 0x40, 0x627);
++    D2WinControlStrc* pControl = CONTROL_Create(pTemplate);
++    gapControlsB[gnControlCountB++] = pControl;
++    return pControl;
++}
++static int __stdcall IBLIS_CinematicsTabGame(int nArg)
++{
++    gnIblisCinematicsTab = 0;
++    MAINMENUS_ShowLevelScreen(nArg);
++    return 1;
++}
++static int __stdcall IBLIS_CinematicsTabMod(int nArg)
++{
++    gnIblisCinematicsTab = 1;
++    MAINMENUS_ShowLevelScreen(nArg);
++    return 1;
++}
++static void IBLIS_PlayMenuCinematic(int nSlot, int nArg)
++{
++    const wchar_t* wszTitle = 0;
++    const int nCinematic = IBLIS_ModMenuCinematic(nSlot, &wszTitle);
++    MAINMENUS_Reset();
++    MAINMENUS_DestroyControls();
++    MAINMENUS_FlushInput();
++    if (nCinematic && D2WIN_PlayCutscene())
++    {
++        for (int nMovie = 0; const char* szMovie = IBLIS_ModCinematicMovie(nCinematic, nMovie); ++nMovie)
++        {
++            WINDOW_OpenSmackCutscene(szMovie, 0, 0);
++            MAINMENUS_FlushInput();
++        }
++        D2WIN_EndCutscene(1);
++    }
++    MAINMENUS_FlushInput();
++    MAINMENUS_ShowLevelScreen(nArg);
++}
++template <int N> static int __stdcall IBLIS_PlayMenuCinematicN(int nArg)
++{
++    IBLIS_PlayMenuCinematic(N, nArg);
++    return 1;
++}
++static D2LaunchCallback const gapfnIblisMenuCinematic[7] = {
++    (D2LaunchCallback)(D2_UINTPTR)&IBLIS_PlayMenuCinematicN<0>, (D2LaunchCallback)(D2_UINTPTR)&IBLIS_PlayMenuCinematicN<1>,
++    (D2LaunchCallback)(D2_UINTPTR)&IBLIS_PlayMenuCinematicN<2>, (D2LaunchCallback)(D2_UINTPTR)&IBLIS_PlayMenuCinematicN<3>,
++    (D2LaunchCallback)(D2_UINTPTR)&IBLIS_PlayMenuCinematicN<4>, (D2LaunchCallback)(D2_UINTPTR)&IBLIS_PlayMenuCinematicN<5>,
++    (D2LaunchCallback)(D2_UINTPTR)&IBLIS_PlayMenuCinematicN<6>};
++
+ // 0x004313D0
+ void __stdcall MAINMENUS_CreateLevelScreen(int nLevel)
+ {
+@@ -2782,8 +2839,46 @@
+     MAINMENUS_ReadPaletteFiles("palette\\sky\\pal.dat", "palette\\sky\\pal.pl2");
+     MAINMENUS_CreateControl(8);
+     MAINMENUS_CreateControl(0x3D);
+-    D2WinControlStrc* pTitle = MAINMENUS_CreateControl(0x3E);
+-    TEXTBOX_AddText(pTitle, D2LANG_GetStringFromTblIndex(0x13FA));
++    const wchar_t* wszTab = 0;
++    if (IBLIS_ModCinematicsTab(&wszTab))   // Iblis Engine (0171): the two tabs in the title's place
++    {
++        static D2LaunchControlTemplateStrc atTabs[2] = {
++            { 6, 262, 141, 128, 35, 0, 0, (void*)&gpMediumButtonBlankCelFile, (D2LaunchCallback)(D2_UINTPTR)&IBLIS_CinematicsTabGame },
++            { 6, 406, 141, 128, 35, 0, 0, (void*)&gpMediumButtonBlankCelFile, (D2LaunchCallback)(D2_UINTPTR)&IBLIS_CinematicsTabMod } };
++        static const Unicode wszGame[] = { 'D', 'i', 'a', 'b', 'l', 'o', ' ', 'I', 'I', 0 };
++        D2WinControlStrc* pGame = IBLIS_MenuControl(&atTabs[0]);
++        D2WinControlStrc* pMod = IBLIS_MenuControl(&atTabs[1]);
++        BUTTON_SetText(static_cast<D2WinButtonStrc*>(pGame), 0, wszGame, 0);
++        BUTTON_SetText(static_cast<D2WinButtonStrc*>(pMod), 0, (const Unicode*)wszTab, 0);
++        CONTROL_SetEnabled(gnIblisCinematicsTab ? pMod : pGame, 0);   // the tab shown can't be pressed
++        if (gnIblisCinematicsTab)
++        {
++            static D2LaunchControlTemplateStrc atList[7];
++            static const int anY[7] = { 181, 224, 268, 310, 353, 396, 439 };   // Diablo II's own buttons' places
++            Unicode wszEmpty[1] = { 0 };
++            for (int i = 0; i < 7; ++i)
++            {
++                const D2LaunchControlTemplateStrc tButton = { 6, 262, anY[i], 272, 35, 0, 0, (void*)&gpWideButtonBlankCelFile, gapfnIblisMenuCinematic[i] };
++                atList[i] = tButton;
++                D2WinControlStrc* pButton = IBLIS_MenuControl(&atList[i]);
++                const wchar_t* wszTitle = 0;
++                if (IBLIS_ModMenuCinematic(i, &wszTitle))
++                    BUTTON_SetText(static_cast<D2WinButtonStrc*>(pButton), 0, (const Unicode*)wszTitle, 0);
++                else
++                {
++                    CONTROL_SetEnabled(pButton, 0);
++                    BUTTON_SetText(static_cast<D2WinButtonStrc*>(pButton), 10, wszEmpty, 0);
++                }
++            }
++            MAINMENUS_CreateControl(0x46);
++            return;
++        }
++    }
++    else
++    {
++        D2WinControlStrc* pTitle = MAINMENUS_CreateControl(0x3E);
++        TEXTBOX_AddText(pTitle, D2LANG_GetStringFromTblIndex(0x13FA));
++    }
+     MAINMENUS_CreateControl(0x3F);
+     D2WinControlStrc* pField1 = MAINMENUS_CreateControl(0x40);
+     D2WinControlStrc* pField2 = MAINMENUS_CreateControl(0x41);
