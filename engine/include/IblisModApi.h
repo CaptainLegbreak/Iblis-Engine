@@ -551,6 +551,11 @@ typedef struct IblisEngine
      * play. A level not made yet in the process is made first. A mod puts the squares in again when a player enters
      * (a game made later starts from the level as generated). Returns 1 when done. */
     int (*QuestLevelSquare)(int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol);
+    /* engine/patches/0168, from a quest.event behaviour: the mods' cinematic szName ("cinematics" in a manifest: its
+     * movies, played in turn) for the event's player, and with bLeave the game then left, as Save and Exit leaves it
+     * (Diablo's ending after Diablo's death: DoEnding's movies, then the menu). A movie that can't be read is
+     * skipped. Returns 1 when sent. */
+    int (*QuestCinematic)(const char* szName, int bLeave);
 } IblisEngine;
 #define IBLIS_MENU_CENTRED 1
 #define IBLIS_MENU_CHOOSABLE 2

@@ -214,6 +214,7 @@ struct Mod
     int nSharedStashPages = 0;          // "sharedStashPages": D2R's shared stash and its page count (IBLIS_ModSharedStashPages)
     bool bRotw = false;                 // "d2rMode": "rotw": the game plays as D2R's Reign of the Warlock mode (IBLIS_ModRotw)
     std::vector<ModForm> aForms;        // "forms": weapon-picked shape-shift forms (IBLIS_ModForm...)
+    std::vector<std::pair<std::string, std::vector<std::string>>> aCinematics;   // "cinematics": name -> movies (0168)
 };
 
 struct ModState
@@ -980,6 +981,25 @@ void ReadManifest(Mod& tMod)
             tMod.aUiArt[tMember.first] = tMember.second.sValue;
         }
     }
+    if (const Json* pCinematics = tManifest.Get("cinematics"))   // 0168
+    {
+        const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": \"cinematics\" in manifest.json is { \"name\": [ \"the movie's file\", ... ], ... }."); };
+        if (pCinematics->eType != Json::Object)
+            Bad();
+        for (const auto& tMember : pCinematics->aMembers)
+        {
+            if (tMember.first.empty() || tMember.second.eType != Json::Array || tMember.second.aItems.empty())
+                Bad();
+            std::vector<std::string> aMovies;
+            for (const Json& tMovie : tMember.second.aItems)
+            {
+                if (tMovie.eType != Json::String || tMovie.sValue.empty() || tMovie.sValue.size() >= 0x100)
+                    Bad();
+                aMovies.push_back(tMovie.sValue);
+            }
+            tMod.aCinematics.emplace_back(tMember.first, aMovies);
+        }
+    }
     if (const Json* pPlaces = tManifest.Get("places"))
     {
         if (pPlaces->eType != Json::Array)
@@ -1668,6 +1688,7 @@ static int QuestLogSet(const char* szQuestKey, int nOrder, int bShown, const cha
 static int QuestMonsterSwap(int nLevelId, const char* szFrom, const char* szTo);   // 0140
 static int QuestSquares(int nLevelId, const char* szSet, int bIn);   // 0148
 static int QuestLevelSquare(int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol);   // 0161
+static int QuestCinematic(const char* szName, int bLeave);   // 0168
 static int QuestMenuLine(int nRow, const char* szKey, int nX, int nFlags, int nValue);   // 0154
 static int QuestMenuShow(int nMenu, int bBig, int nSelected);
 static int QuestMenuClose();
@@ -1842,6 +1863,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestMenuClose = &QuestMenuClose;
         tEngine.QuestPlayerItem = &QuestPlayerItem;
         tEngine.QuestLevelSquare = &QuestLevelSquare;
+        tEngine.QuestCinematic = &QuestCinematic;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -4788,6 +4810,8 @@ struct IblisQuestSide
     // since 0161: a square of a Diablo I level of the game takes a pillar and SOL
     int (*pfnLevelSquare)(void* pGame, void* pAt, int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol);
     unsigned int nGameSeed;   // the game's seed, as its levels are made from it
+    // since 0168: a mod's cinematic for the event's player, then the game left if asked
+    int (*pfnCinematic)(void* pGame, void* pPlayer, int nCinematic, int bLeave);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -4943,6 +4967,37 @@ static int QuestPlayerItem(const char* szCode, int bTake)
     if (bTake && nCount && State().bLog)
         AppendFile(State().sBase + "ModLog.txt", std::string("  quest: an item ") + szCode + " taken from the player\r\n");
     return nCount;
+}
+// The mods' cinematics (0168), numbered from 1 in load order, then in each manifest's order
+static int ModCinematicIndex(const char* szName)
+{
+    int nIndex = 0;
+    for (const auto& pMod : State().aMods)
+        for (const auto& tCinematic : pMod->aCinematics)
+        {
+            ++nIndex;
+            if (szName && tCinematic.first == szName)
+                return nIndex;
+        }
+    return 0;
+}
+extern "C" const char* IBLIS_ModCinematicMovie(int nCinematic, int nMovie)
+{
+    int nIndex = 0;
+    for (const auto& pMod : State().aMods)
+        for (const auto& tCinematic : pMod->aCinematics)
+            if (++nIndex == nCinematic)
+                return nMovie >= 0 && nMovie < static_cast<int>(tCinematic.second.size()) ? tCinematic.second[nMovie].c_str() : nullptr;
+    return nullptr;
+}
+static int QuestCinematic(const char* szName, int bLeave)
+{
+    const int nCinematic = ModCinematicIndex(szName);
+    if (!gpQuestSide || !gpQuestSide->pPlayer || !gpQuestSide->pfnCinematic || !nCinematic)
+        return 0;
+    if (State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", std::string("  quest: cinematic ") + szName + (bLeave ? ", then the game left" : "") + "\r\n");
+    return gpQuestSide->pfnCinematic(gpQuestSide->pGame, gpQuestSide->pPlayer, nCinematic, bLeave ? 1 : 0);
 }
 static int QuestLevelSquare(int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol)
 {

@@ -1,0 +1,114 @@
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-09 04:23:09.841539349 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-09 04:23:08.725379016 -0800
+@@ -2240,6 +2240,7 @@
+ extern "C" void IBLIS_DiabloStoreLine(int nRow, int nString, int nX, int nFlags, int nValue);   // Iblis Engine: UI/panel.cpp (0154)
+ extern "C" void IBLIS_DiabloStoreShow(int nMenu, int bBig, int nSelected);
+ extern "C" void IBLIS_DiabloStoreClose();
++extern "C" void IBLIS_PlayModCinematic(int nCinematic, int bLeave);   // Iblis Engine: Unknown_00482C70.cpp (0168)
+ extern "C" void IBLIS_D1RefreshCollisionAt(D2ActiveRoomStrc* pRoom, int nLevelId);   // D2Common (0148)
+ void __fastcall TEXT_HandleEventMessage(D2GSPacketSrv5A* pPacket)
+ {
+@@ -2253,6 +2254,12 @@
+         gnIblisTerrorActs = (int)pPacket->dwParam;
+         return;
+     }
++    if (pPacket->nType == 107)
++    {
++        // Iblis Engine: a mod's cinematic (D2Game/GAME/Clients.cpp; Unknown_00482C70.cpp, 0168)
++        IBLIS_PlayModCinematic((int)pPacket->dwParam, pPacket->nParam);
++        return;
++    }
+     if (pPacket->nType >= 104 && pPacket->nType <= 106)
+     {
+         // Iblis Engine: Diablo's store box (D2Game/GAME/Clients.cpp; UI/panel.cpp, 0154)
+diff -ruN a/Source/D2Client/Unknown_00482C70.cpp b/Source/D2Client/Unknown_00482C70.cpp
+--- a/Source/D2Client/Unknown_00482C70.cpp	2026-12-09 04:23:09.217667522 -0800
++++ b/Source/D2Client/Unknown_00482C70.cpp	2026-12-09 04:23:08.726222806 -0800
+@@ -1180,6 +1180,48 @@
+     gbCinematicBusy = 0;
+ }
+ 
++// Iblis Engine (0168): a mod's cinematic (its manifest's "cinematics", engine/platform/Mods.cpp), as the server
++// asks (event 107): its movies in turn, each as INV_PlayCinematic plays one (a key or a click skips it; one that
++// can't be read is skipped, as a missing one), then, if asked, the game left as Save and Exit leaves it
++extern "C" const char* IBLIS_ModCinematicMovie(int nCinematic, int nMovie);
++extern "C" __declspec(dllimport) int __stdcall PeekMessageA(tagMSG* pMsg, void* hWnd, unsigned int nMin, unsigned int nMax, unsigned int nRemove);
++extern "C" void IBLIS_PlayModCinematic(int nCinematic, int bLeave)
++{
++    if (gbCinematicPlaying || !IBLIS_ModCinematicMovie(nCinematic, 0))
++        return;
++    gbCinematicBusy = 1;
++    UNITMODE_StopAllSounds();
++    sub_004DCA30();
++    for (int nMovie = 0; const char* szMovie = IBLIS_ModCinematicMovie(nCinematic, nMovie); ++nMovie)
++    {
++        char szFile[0x104];
++        int n = 0;
++        for (; n < (int)sizeof(szFile) - 1 && szMovie[n]; ++n)
++            szFile[n] = szMovie[n];
++        szFile[n] = 0;
++        // the keys and clicks of the game before the movie, still queued, would skip it at its first frame: they
++        // were meant for the game
++        tagMSG tMsg;
++        while (PeekMessageA(&tMsg, 0, 0x100, 0x109, 1) || PeekMessageA(&tMsg, 0, 0x201, 0x209, 1))
++            ;
++        gbCinematicPlaying = 1;
++        GFXUTIL_ClearFadeTimer();
++        UI_SetUIVar(0x12, 0, 0);
++        if (D2WIN_PlayCutscene())
++            WINDOW_OpenSmackCutscene(szFile, 0, (void*)sub_00477DD0);
++        D2WIN_EndCutscene(D2GFX_GetResolutionMode());
++        UI_SetUIVar(0x12, 1, 0);
++        gbCinematicPlaying = 0;
++    }
++    gbCinematicBusy = 0;
++    if (bLeave)
++    {
++        INV_SendLeaveGame();
++        WINMAIN_SetExitApplication(0);
++        GAME_RequestExit();
++    }
++}
++
+ // 0x00483300
+ extern "C" void __cdecl INV_StopCinematic()
+ {
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-09 04:23:09.867938293 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-09 04:23:08.724565964 -0800
+@@ -896,6 +896,8 @@
+     // since 0161: a square of a Diablo I level of the game takes a pillar and SOL
+     int (*pfnLevelSquare)(void* pGame, void* pAt, int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol);
+     unsigned int nGameSeed;   // the game's seed, as its levels are made from it
++    // since 0168: a mod's cinematic for the event's player, then the game left if asked
++    int (*pfnCinematic)(void* pGame, void* pPlayer, int nCinematic, int bLeave);
+ };
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+ extern "C" int IBLIS_DropFlatAtXY(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nX, int nY, int nItemLevel, int nGold,
+@@ -1033,6 +1035,16 @@
+             IBLIS_D1RefreshCollision(pLevel);   // the rooms in play; the others take the squares when they are
+     return 1;
+ }
++// Iblis Engine: a mod's cinematic (0168): event message 107, which 1.14d's server never sends (D2Client/UI/text.cpp):
++// the cinematic's number (the mods' "cinematics", from 1) and in its byte whether the player then leaves the game
++extern "C" void IBLIS_SendEventWithByte(D2UnitStrc* pPlayer, int nType, unsigned int nParam, int nByte);
++static int IBLIS_QuestCinematicSide(void* pG, void* pP, int nCinematic, int bLeave)
++{
++    if (!pG || !pP || nCinematic <= 0)
++        return 0;
++    IBLIS_SendEventWithByte((D2UnitStrc*)pP, 107, (unsigned int)nCinematic, bLeave ? 1 : 0);
++    return 1;
++}
+ // Iblis Engine: Diablo's store box (0154), event messages 104 (a line: dwParam the string, its row and flags; the bytes
+ // its x and value), 105 (shown: dwParam the menu and whether big; the byte the row chosen first) and 106 (closed)
+ static int IBLIS_QuestMenuSide(void* pG, void* pP, int nOp, int a, int b, int c, int d)
+@@ -1120,7 +1132,7 @@
+                              &IBLIS_QuestSoundSide, bPlayer ? IBLIS_QuestPlayerClass(pPlayer) : "",
+                              bPlayer ? STATLIST_UnitGetStatValue(pPlayer, STAT_LEVEL, 0) : 0, &IBLIS_QuestTextSide, &IBLIS_QuestLogSide, &IBLIS_QuestSwapSide,
+                              &IBLIS_QuestSquaresSide, &IBLIS_QuestMenuSide, &IBLIS_QuestItemSide,
+-                             &IBLIS_QuestLevelSquareSide, nGameSeed };
++                             &IBLIS_QuestLevelSquareSide, nGameSeed, &IBLIS_QuestCinematicSide };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
