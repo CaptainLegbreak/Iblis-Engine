@@ -762,6 +762,10 @@ commands act on him as for an item's use; `UserItems` lists his items (worn, inv
 codes, qualities and whether they are identified; `UserTargetItem` makes one of them the item the `SkillItemStat`,
 `SkillItemStats`, `SkillSetItemStat` and `SkillDestroyItem` commands read and change (durability, defense, damage, a
 charged skill's charges); `UserAddStat` adds to one of his base stats. For Diablo's shrines.
+The event's player of a `quest.event` (a talk, a menu choice, a pick-up ...) is open to it the same way
+(engine/patches/0176-quest-user.patch): the `ItemUser` and `User` commands act on him, as for an object he operates
+(Diablo's healer healing him, a store taking his gold). An event with no player (a kill by a monster) has none, and the
+commands answer 0, as before 0176.
 Also (engine/patches/0114-object-user2.patch): `UserIdentifyItem` identifies one of his items as a scroll does;
 `UserTeleport` moves him to a square of his Diablo I level (the nearest free place); `UserCastSkill` casts a skill from
 him as an item's effect does (no cost, no need to know it); `UserGold` adds gold up to what he can carry. `UserItems`
@@ -769,6 +773,10 @@ also gives each item's inventory width and height.
 `ObjectReset(x, y)` (engine/patches/0116-object-reset.patch) puts the object standing on a square of a Diablo I level
 (its room filled) back to neutral and usable, with its row's collision for that mode: a Diablo shrine refilling the
 level's chests.
+`ObjectSound(name)` (engine/patches/0175-object-sound.patch) plays a sounds.txt row (its Sound name) at the object for
+every player of the game in its level, placed where the object stands, as Diablo's `PlaySfxLoc` plays a lever's,
+door's or chest's sound (event message 109). The name is looked up in the sound table the game's client loaded, as
+`QuestSound`'s is: with no sound device the table isn't loaded, and nothing plays. With `-modlog` each one is logged.
 
 `tests/mods/test-generate` (it needs the Darkening's converted files) makes two places from the Anvil of Fury's grid,
 mirrored by the seed, linked by one exit each; the first has four of Diablo II's zombies planned by

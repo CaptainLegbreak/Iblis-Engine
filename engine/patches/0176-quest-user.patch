@@ -1,0 +1,46 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-09 13:51:48.507517562 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-09 13:51:47.435174639 -0800
+@@ -900,8 +900,11 @@
+     int (*pfnCinematic)(void* pGame, void* pPlayer, int nCinematic, int bLeave);
+     // since 0174: Diablo's ending: the level's other monsters die, and each player's view goes to a place, then the cinematic
+     int (*pfnEnding)(void* pGame, void* pAt, int nX, int nY, int nTicks, int nCinematic);
++    // since 0176: the event's player, for the ItemUser and User commands (as an item's use or an object's has him)
++    const void* pUserSide;
+ };
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
++#include "IblisModItem.h"   // Iblis Engine: IBLIS_ItemUserSide, IBLIS_SkillUserBegin and End (0176)
+ extern "C" int IBLIS_DropFlatAtXY(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nX, int nY, int nItemLevel, int nGold,
+     const char* szItem, int nQuality, const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill,
+     int nChargedLevel, int nCharges);   // ITEMS/Items.cpp
+@@ -1168,18 +1171,29 @@
+             nGameSeed = pRoom->pDrlgRoom->ptDrlgLevel->pDrlg->dwGameLowSeed;
+     }
+     const int bPlayer = pPlayer && pPlayer->dwUnitType == UNIT_PLAYER;
++    // Iblis Engine (0176): the ItemUser and User commands act on the event's player, as for an object he operates
++    IblisItemUseSide tUserSide = {};
++    void* apSaved[3];
++    if (bPlayer)
++    {
++        IBLIS_ItemUserSide(pGame, pPlayer, &tUserSide);
++        IBLIS_SkillUserBegin(pGame, pPlayer, apSaved);
++    }
+     IBLIS_ModQuestSetGame(pGame, pGame->nGameId);   // the game ExitSet and WayInSet act on (0118)
+     IblisQuestSide tSide = { pGame, pAt, bPlayer ? pPlayer : 0, nOriginX, nOriginY, &IBLIS_QuestDropSide, &IBLIS_QuestSpawnSide,
+                              &IBLIS_QuestSoundSide, bPlayer ? IBLIS_QuestPlayerClass(pPlayer) : "",
+                              bPlayer ? STATLIST_UnitGetStatValue(pPlayer, STAT_LEVEL, 0) : 0, &IBLIS_QuestTextSide, &IBLIS_QuestLogSide, &IBLIS_QuestSwapSide,
+                              &IBLIS_QuestSquaresSide, &IBLIS_QuestMenuSide, &IBLIS_QuestItemSide,
+-                             &IBLIS_QuestLevelSquareSide, nGameSeed, &IBLIS_QuestCinematicSide, &IBLIS_QuestEndingSide };
++                             &IBLIS_QuestLevelSquareSide, nGameSeed, &IBLIS_QuestCinematicSide, &IBLIS_QuestEndingSide,
++                             bPlayer ? (const void*)&tUserSide : 0 };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
+         nUnitId, szItem, szObject, CLIENTS_GetUnitX(pAt), CLIENTS_GetUnitY(pAt), nOriginX, nOriginY);
+     IBLIS_ModQuestSetSide(0);
+     IBLIS_ModQuestSetGame(0, 0);
++    if (bPlayer)
++        IBLIS_SkillUserEnd(apSaved);
+ }
+ extern "C" __declspec(dllimport) int __cdecl wsprintfA(char*, const char*, ...);
+ static void CLIENTS_OpenModWaysIn(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nLevelId)

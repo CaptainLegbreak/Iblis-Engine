@@ -565,6 +565,10 @@ typedef struct IblisEngine
      * ticks (Diablo: 140) the mods' cinematic szName plays and he leaves the game, as QuestCinematic with bLeave.
      * Returns 1 plus the monsters that died, 0 when not done (no such cinematic, or the event has no unit). */
     int (*QuestEnding)(int nSquareX, int nSquareY, int nTicks, const char* szCinematic);
+    /* engine/patches/0175, from an object.operate behaviour: a sounds.txt row (its Sound name) played at the object for
+     * every player of the game in its level, positioned where the object stands, as Diablo's PlaySfxLoc plays an
+     * object's sound (a lever, a door, a chest). Returns 1 when sent, 0 for no such sound. */
+    int (*ObjectSound)(const char* szSound);
 } IblisEngine;
 #define IBLIS_MENU_CENTRED 1
 #define IBLIS_MENU_CHOOSABLE 2
