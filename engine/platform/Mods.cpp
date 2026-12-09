@@ -3786,7 +3786,7 @@ static std::vector<unsigned char>& SkillRequirements()
     return aFlags;
 }
 
-// and periodicClearAura (bit 4, engine/patches/0162): a periodic skill whose runs stop takes its aura state off
+// and periodicClearAura (bit 4, engine/patches/0163): a periodic skill whose runs stop takes its aura state off
 extern "C" int IBLIS_SkillPeriodicClearAura(int nSkillId)
 {
     const auto& aFlags = SkillRequirements();

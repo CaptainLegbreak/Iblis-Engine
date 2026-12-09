@@ -5,7 +5,7 @@ diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
      return nResult;
  }
  
-+// Iblis Engine (engine/patches/0162): as D2R's 0x140432450, before a periodic skill's runs are stopped, a skill with
++// Iblis Engine (engine/patches/0163): as D2R's 0x140432450, before a periodic skill's runs are stopped, a skill with
 +// D2R's periodicClearAura (a mod's skills.txt column, IBLIS_SkillPeriodicClearAura) has its aura state taken off the
 +// unit with the state's stats. 1.14d leaves the state to run out.
 +extern "C" int IBLIS_SkillPeriodicClearAura(int nSkillId);
