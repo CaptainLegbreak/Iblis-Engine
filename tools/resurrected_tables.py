@@ -515,6 +515,20 @@ SKILL_CHECKED = {
     'Conversion': 'param4 is calc1\'s chance (dm34)',
     'Fist of the Heavens': 'its aura filter, targetableonly and attacknomana: generic columns',
     'Conviction': 'itypea1 cleared (no melee weapon needed) and its AI use: generic columns',
+    # Barbarian (2026-12-09)
+    'Axe Mastery': "param1 is passivecalc1's base",
+    'Mace Mastery': "param1 is passivecalc1's base",
+    'Pole Arm Mastery': "param1 is passivecalc1's base",
+    'Spear Mastery': "param1 is passivecalc1's base",
+    'Howl': 'calc1 (do 22) gives the same values written as ln12-par1; calc2 and calc3 are read by no 1.14d function: inert',
+    'Leap': 'param1 is aurarangecalc (dm12); calc2 and param5 are read by none of start 40 and do 77 (calc1): inert; lineofsight generic',
+    'Shout': "param3 is auralencalc's base",
+    'Double Throw': "param1 and param2 are calc1's new base (do 74 reads calc1)",
+    'Find Item': "param8 is calc1's synergy (do 72 reads calc1)",
+    'Whirlwind': "params 1 and 2 are calc1's damage (do 76); param3 is read by no formula (do 76 uses the skill's runtime params): inert",
+    'Berserk': "calc1's synergy and its AI use: generic columns",
+    'War Cry': 'mana and damage; calc4 is read by no 1.14d function (do 68): inert',
+    'Battle Command': "param1 is auralencalc's base, param3 aurastatcalc1",
 }
 
 
