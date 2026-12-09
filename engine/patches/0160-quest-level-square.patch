@@ -1,0 +1,64 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-09 01:52:17.768074262 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-09 01:52:12.307634388 -0800
+@@ -893,6 +893,9 @@
+     int (*pfnMenu)(void* pGame, void* pPlayer, int nOp, int a, int b, int c, int d);
+     // since 0156: how many items of a base code the event's player has, one taken away when asked
+     int (*pfnItem)(void* pGame, void* pPlayer, const char* szCode, int bTake);
++    // since 0160: a square of a Diablo I level of the game takes a pillar and SOL
++    int (*pfnLevelSquare)(void* pGame, void* pAt, int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol);
++    unsigned int nGameSeed;   // the game's seed, as its levels are made from it
+ };
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+ extern "C" int IBLIS_DropFlatAtXY(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nX, int nY, int nItemLevel, int nGold,
+@@ -1009,6 +1012,27 @@
+     }
+     return 1;
+ }
++// Iblis Engine: a square of a Diablo I level of the game (0160), as Diablo's quest code changes a level's pieces when a
++// way opens (Lazarus's death opening the pentagram on level 15): the engine's copy of the level for the game's seed,
++// which drawing and collision read, takes the pillar and SOL, and the collision of that level's rooms in play is redone
++#include "IblisD1Level.h"
++extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGameSeed);
++static int IBLIS_QuestLevelSquareSide(void* pG, void* pA, int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol)
++{
++    D2UnitStrc* pAt = (D2UnitStrc*)pA;
++    D2ActiveRoomStrc* pRoom = pG && pAt ? UNITS_GetRoom(pAt) : 0;
++    D2DrlgStrc* pDrlg = pRoom && pRoom->pDrlgRoom && pRoom->pDrlgRoom->ptDrlgLevel ? pRoom->pDrlgRoom->ptDrlgLevel->pDrlg : 0;
++    IblisD1Level* pD1 = pDrlg ? const_cast<IblisD1Level*>(IBLIS_ModD1Level(nLevelId, pDrlg->dwGameLowSeed)) : 0;
++    if (!pD1 || nSquareX < 0 || nSquareY < 0 || nSquareX >= pD1->nWidth || nSquareY >= pD1->nHeight)
++        return 0;
++    const int nSquare = nSquareX + pD1->nWidth * nSquareY;
++    const_cast<unsigned short*>(pD1->pPillars)[nSquare] = (unsigned short)nPillar;
++    const_cast<unsigned char*>(pD1->pSol)[nSquare] = (unsigned char)nSol;
++    for (D2DrlgLevelStrc* pLevel = pDrlg->pLevel; pLevel; pLevel = pLevel->pNextLevel)
++        if (pLevel->eLevelId == nLevelId)
++            IBLIS_D1RefreshCollision(pLevel);   // the rooms in play; the others take the squares when they are
++    return 1;
++}
+ // Iblis Engine: Diablo's store box (0154), event messages 104 (a line: dwParam the string, its row and flags; the bytes
+ // its x and value), 105 (shown: dwParam the menu and whether big; the byte the row chosen first) and 106 (closed)
+ static int IBLIS_QuestMenuSide(void* pG, void* pP, int nOp, int a, int b, int c, int d)
+@@ -1082,17 +1106,21 @@
+         return;
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pAt);
+     int nOriginX = 0, nOriginY = 0;
++    unsigned int nGameSeed = 0;
+     if (pRoom && pRoom->pDrlgRoom && pRoom->pDrlgRoom->ptDrlgLevel)
+     {
+         nOriginX = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosX;
+         nOriginY = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosY;
++        if (pRoom->pDrlgRoom->ptDrlgLevel->pDrlg)
++            nGameSeed = pRoom->pDrlgRoom->ptDrlgLevel->pDrlg->dwGameLowSeed;
+     }
+     const int bPlayer = pPlayer && pPlayer->dwUnitType == UNIT_PLAYER;
+     IBLIS_ModQuestSetGame(pGame, pGame->nGameId);   // the game ExitSet and WayInSet act on (0118)
+     IblisQuestSide tSide = { pGame, pAt, bPlayer ? pPlayer : 0, nOriginX, nOriginY, &IBLIS_QuestDropSide, &IBLIS_QuestSpawnSide,
+                              &IBLIS_QuestSoundSide, bPlayer ? IBLIS_QuestPlayerClass(pPlayer) : "",
+                              bPlayer ? STATLIST_UnitGetStatValue(pPlayer, STAT_LEVEL, 0) : 0, &IBLIS_QuestTextSide, &IBLIS_QuestLogSide, &IBLIS_QuestSwapSide,
+-                             &IBLIS_QuestSquaresSide, &IBLIS_QuestMenuSide, &IBLIS_QuestItemSide };
++                             &IBLIS_QuestSquaresSide, &IBLIS_QuestMenuSide, &IBLIS_QuestItemSide,
++                             &IBLIS_QuestLevelSquareSide, nGameSeed };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
