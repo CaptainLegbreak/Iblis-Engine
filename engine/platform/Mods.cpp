@@ -175,6 +175,20 @@ struct ModPlace
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
 };
 
+// "forms": a shape-shift skill whose form follows the weapons in hand (D2Game SKILLS/SkillDruid.cpp, engine/patches/0160)
+struct ModFormRule
+{
+    std::string sState;                 // states.txt name
+    std::vector<std::string> aItemTypes;   // itemtypes.txt codes, any in either hand
+    bool bTwoHanded = false;            // a two-handed weapon in either hand
+};
+
+struct ModForm
+{
+    std::string sSkill;                 // skills.txt name
+    std::vector<ModFormRule> aRules;    // in order; the first the hands match is the form
+};
+
 struct Mod
 {
     enum Kind { Folder, Mpq, Zip } eKind = Folder;
@@ -198,6 +212,7 @@ struct Mod
     std::vector<std::string> aEvents;   // "events": the D2R events it turns on, as "pandemonium" (IBLIS_ModEvent)
     int nSharedStashPages = 0;          // "sharedStashPages": D2R's shared stash and its page count (IBLIS_ModSharedStashPages)
     bool bRotw = false;                 // "d2rMode": "rotw": the game plays as D2R's Reign of the Warlock mode (IBLIS_ModRotw)
+    std::vector<ModForm> aForms;        // "forms": weapon-picked shape-shift forms (IBLIS_ModForm...)
 };
 
 struct ModState
@@ -877,6 +892,49 @@ void ReadManifest(Mod& tMod)
     for (const std::string& sEvent : tMod.aEvents)
         if (sEvent != "pandemonium")
             Fail("The mod \"" + tMod.sId + "\": \"events\" lists \"" + sEvent + "\"; the events a mod can turn on are: pandemonium.");
+    if (const Json* pForms = tManifest.Get("forms"))
+    {
+        const std::string sWhat = "The mod \"" + tMod.sId + "\": \"forms\" in manifest.json ";
+        if (pForms->eType != Json::Array)
+            Fail(sWhat + "is a list of { \"skill\": ..., \"states\": [ ... ] }.");
+        for (const Json& tItem : pForms->aItems)
+        {
+            ModForm tForm;
+            const Json* pSkill = tItem.Get("skill");
+            const Json* pStates = tItem.Get("states");
+            if (tItem.eType != Json::Object || !pSkill || pSkill->eType != Json::String || pSkill->sValue.empty()
+                || !pStates || pStates->eType != Json::Array || pStates->aItems.empty() || pStates->aItems.size() > 8)
+                Fail(sWhat + "has an entry that isn't { \"skill\": a skills.txt name, \"states\": 1 to 8 rules }.");
+            tForm.sSkill = pSkill->sValue;
+            for (const Json& tRuleItem : pStates->aItems)
+            {
+                ModFormRule tRule;
+                const Json* pState = tRuleItem.Get("state");
+                if (tRuleItem.eType != Json::Object || !pState || pState->eType != Json::String || pState->sValue.empty())
+                    Fail(sWhat + "gives \"" + tForm.sSkill + "\" a rule without a \"state\" (a states.txt name).");
+                tRule.sState = pState->sValue;
+                if (const Json* pTypes = tRuleItem.Get("itemTypes"))
+                {
+                    if (pTypes->eType != Json::Array || pTypes->aItems.size() > 8)
+                        Fail(sWhat + "gives \"" + tForm.sSkill + "\" an \"itemTypes\" that isn't a list of up to 8 itemtypes.txt codes.");
+                    for (const Json& tType : pTypes->aItems)
+                    {
+                        if (tType.eType != Json::String || tType.sValue.empty() || tType.sValue.size() > 4)
+                            Fail(sWhat + "gives \"" + tForm.sSkill + "\" an \"itemTypes\" entry that isn't an itemtypes.txt code.");
+                        tRule.aItemTypes.push_back(tType.sValue);
+                    }
+                }
+                if (const Json* pTwo = tRuleItem.Get("twoHanded"))
+                {
+                    if (pTwo->eType != Json::Bool)
+                        Fail(sWhat + "gives \"" + tForm.sSkill + "\" a \"twoHanded\" that isn't true or false.");
+                    tRule.bTwoHanded = pTwo->bValue;
+                }
+                tForm.aRules.push_back(tRule);
+            }
+            tMod.aForms.push_back(tForm);
+        }
+    }
     if (const Json* pPages = tManifest.Get("sharedStashPages"))
     {
         if (pPages->eType != Json::Number || pPages->fValue < 0 || pPages->fValue > 16 || pPages->fValue != (int)pPages->fValue)
@@ -1946,6 +2004,63 @@ static const ModClass* ModClassAt(int nClass)
             if (n++ == nClass)
                 return &tClass;
     return nullptr;
+}
+
+// The weapon-picked forms the profile's mods give with their manifests' "forms" (docs/MODDING.md, "Forms"), for D2Game
+// SKILLS/SkillDruid.cpp (engine/patches/0160). A later mod's form for a skill comes first, so it wins.
+static std::vector<const ModForm*> ModForms()
+{
+    std::vector<const ModForm*> aForms;
+    const auto& aMods = State().aMods;
+    for (auto it = aMods.rbegin(); it != aMods.rend(); ++it)
+        for (const ModForm& tForm : (*it)->aForms)
+            aForms.push_back(&tForm);
+    return aForms;
+}
+
+static const ModFormRule* ModFormRuleAt(int nForm, int nRule)
+{
+    const std::vector<const ModForm*> aForms = ModForms();
+    if (nForm < 0 || nForm >= (int)aForms.size() || nRule < 0 || nRule >= (int)aForms[nForm]->aRules.size())
+        return nullptr;
+    return &aForms[nForm]->aRules[nRule];
+}
+
+extern "C" int IBLIS_ModFormCount()
+{
+    return (int)ModForms().size();
+}
+
+extern "C" const char* IBLIS_ModFormSkill(int nForm)
+{
+    const std::vector<const ModForm*> aForms = ModForms();
+    return nForm >= 0 && nForm < (int)aForms.size() ? aForms[nForm]->sSkill.c_str() : "";
+}
+
+extern "C" int IBLIS_ModFormRuleCount(int nForm)
+{
+    const std::vector<const ModForm*> aForms = ModForms();
+    return nForm >= 0 && nForm < (int)aForms.size() ? (int)aForms[nForm]->aRules.size() : 0;
+}
+
+extern "C" const char* IBLIS_ModFormRule(int nForm, int nRule, int* pbTwoHanded)
+{
+    const ModFormRule* pRule = ModFormRuleAt(nForm, nRule);
+    if (pbTwoHanded)
+        *pbTwoHanded = pRule && pRule->bTwoHanded;
+    return pRule ? pRule->sState.c_str() : "";
+}
+
+extern "C" int IBLIS_ModFormRuleTypeCount(int nForm, int nRule)
+{
+    const ModFormRule* pRule = ModFormRuleAt(nForm, nRule);
+    return pRule ? (int)pRule->aItemTypes.size() : 0;
+}
+
+extern "C" const char* IBLIS_ModFormRuleType(int nForm, int nRule, int nType)
+{
+    const ModFormRule* pRule = ModFormRuleAt(nForm, nRule);
+    return pRule && nType >= 0 && nType < (int)pRule->aItemTypes.size() ? pRule->aItemTypes[nType].c_str() : "";
 }
 
 // Whether a mod in the profile turns on one of D2R's events with its manifest's "events" (docs/MODDING.md, "Events"):
