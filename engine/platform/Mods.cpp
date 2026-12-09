@@ -157,7 +157,7 @@ struct ModPlace
         int nLabelValue = 0;
         std::vector<int> aPieces;
         int nReach = 0, nNear = 0;
-        bool bPortal = false;      // "as": "portal": a red portal even in a place whose exits are stairs (0157)
+        bool bPortal = false;      // "as": "portal": a red portal even in a place whose exits are stairs (0158)
     };
     std::vector<Exit> aExits;                    // "exits": the ways to other places, each a linked pair
     // "squareSets": named sets of squares a quest swaps in for the game (0148), as Diablo's TownOpenHive puts other
@@ -2319,7 +2319,7 @@ extern "C" int IBLIS_ModPlaceExitsAsStairs(int nLevelId)
     return 0;
 }
 
-// Whether exit nExit of level nLevelId's place is a red portal though the place's exits are stairs (0157)
+// Whether exit nExit of level nLevelId's place is a red portal though the place's exits are stairs (0158)
 extern "C" int IBLIS_ModD1ExitAsPortal(int nLevelId, int nExit)
 {
     const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
