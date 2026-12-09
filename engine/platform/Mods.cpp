@@ -20,6 +20,7 @@
 #include <cctype>
 #include <cstring>
 #include <ctime>
+#include <cmath>
 #include <cstdio>
 #include <algorithm>
 #include <map>
@@ -3073,9 +3074,21 @@ extern "C" int IBLIS_ModStatesShowingItems(int* anStates, int nMax)
 // every zone_duration_minutes. D2R picks it online from its seed; the engine counts the windows since
 // start_time_utc and steps through the zones in a fixed shuffle of that seed, so it is not D2R's sequence.
 // -terrorzone N terrorizes zone N (0 is the file's first) for good. engine/patches/0054.
+// One of D2R's Herald tiers (desecratedzones.json herald_tiers, its DesecratedHeraldTier): the values
+// IBLIS_TerrorHeraldTier gives, in this order.
+enum
+{
+    IBLIS_HERALD_HEALTH, IBLIS_HERALD_DAMAGE, IBLIS_HERALD_TREASURE, IBLIS_HERALD_MIN_MINIONS, IBLIS_HERALD_MAX_MINIONS,
+    IBLIS_HERALD_MINION_HEALTH, IBLIS_HERALD_MINION_DAMAGE, IBLIS_HERALD_MINION_BEHAVIOR, IBLIS_HERALD_MIN_UMODS,
+    IBLIS_HERALD_MAX_UMODS, IBLIS_HERALD_VALUES
+};
+
 struct TerrorDifficulty
 {
     int nMin = 0, nMax = 0, nBoost = 0, nScale = 0, nExperience = 0;
+    int nMaxHeraldTiers = 0;                                    // max_herald_tiers (Heralds only in rotw Hell in 3.4)
+    std::vector<std::array<int, IBLIS_HERALD_VALUES>> aHeraldTiers;   // defaults.herald_tiers
+    std::vector<std::array<double, 4>> aHeraldChance;           // zone_chance_slope, midpoint, asymptote, vertical_shift
 };
 
 struct TerrorZones
@@ -3153,6 +3166,26 @@ static const TerrorZones& Terror()
         tDifficulty.nBoost = (int)Number(pDefaults->Get("boost_level"), 0);
         tDifficulty.nScale = (int)Number(pDefaults->Get("difficulty_scale"), 0);
         tDifficulty.nExperience = (int)Number(pDefaults->Get("boost_experience_percent"), 0);
+        tDifficulty.nMaxHeraldTiers = (int)Number(pDifficulty->Get("max_herald_tiers"), 0);
+        if (const Json* pTiers = pDefaults->Get("herald_tiers"))
+            for (const Json& tTier : pTiers->aItems)
+            {
+                std::array<int, IBLIS_HERALD_VALUES> anTier = {};
+                anTier[IBLIS_HERALD_HEALTH] = (int)Number(tTier.Get("herald_health_boost_percent"), 0);
+                anTier[IBLIS_HERALD_DAMAGE] = (int)Number(tTier.Get("herald_damage_boost_percent"), 0);
+                anTier[IBLIS_HERALD_TREASURE] = (int)Number(tTier.Get("herald_treasure_class_level_boost"), 0);
+                anTier[IBLIS_HERALD_MIN_MINIONS] = (int)Number(tTier.Get("min_minions"), 0);
+                anTier[IBLIS_HERALD_MAX_MINIONS] = (int)Number(tTier.Get("max_minions"), 0);
+                anTier[IBLIS_HERALD_MINION_HEALTH] = (int)Number(tTier.Get("minion_health_boost_percent"), 0);
+                anTier[IBLIS_HERALD_MINION_DAMAGE] = (int)Number(tTier.Get("minion_damage_boost_percent"), 0);
+                anTier[IBLIS_HERALD_MINION_BEHAVIOR] = (int)Number(tTier.Get("minion_behavior"), 0);
+                anTier[IBLIS_HERALD_MIN_UMODS] = (int)Number(tTier.Get("min_unique_mods"), 0);
+                anTier[IBLIS_HERALD_MAX_UMODS] = (int)Number(tTier.Get("max_unique_mods"), 0);
+                tDifficulty.aHeraldTiers.push_back(anTier);
+                tDifficulty.aHeraldChance.push_back({ Number(tTier.Get("zone_chance_slope"), 0),
+                    Number(tTier.Get("zone_chance_midpoint"), 0), Number(tTier.Get("zone_chance_asymptote"), 0),
+                    Number(tTier.Get("zone_chance_vertical_shift"), 0) });
+            }
     }
     if (const Json* pZones = tConfig.Get("zones"))
         for (const Json& tZone : pZones->aItems)
@@ -3217,6 +3250,44 @@ extern "C" int IBLIS_TerrorZoneHasLevel(int nLevel)
     return 0;
 }
 
+extern "C" int IBLIS_TerrorZonesEnabled();
+
+// D2R's max_herald_tiers for difficulty nDifficulty (0-2) of the block the game plays (0x14035BCE0): 0 where the
+// file gives no Heralds, as everywhere but Reign of the Warlock Hell in 3.4 (docs/HERALDS.md).
+extern "C" int IBLIS_TerrorHeraldTiers(int nDifficulty)
+{
+    if (nDifficulty < 0 || nDifficulty > 2 || !IBLIS_TerrorZonesEnabled())
+        return 0;
+    const TerrorDifficulty& tDifficulty = Terror().aDifficulty[nDifficulty];
+    return tDifficulty.aHeraldTiers.empty() ? 0 : tDifficulty.nMaxHeraldTiers;
+}
+
+// Herald tier nTier (from 1) of difficulty nDifficulty: its values (IBLIS_HERALD_*) into pnValues, the last tier for a
+// tier past them, as D2R's 0x140498810 takes min(tier, count) - 1. 0 without Herald tiers.
+extern "C" int IBLIS_TerrorHeraldTier(int nDifficulty, int nTier, int* pnValues, int nValues)
+{
+    if (!IBLIS_TerrorHeraldTiers(nDifficulty) || nTier < 1 || !pnValues)
+        return 0;
+    const auto& aTiers = Terror().aDifficulty[nDifficulty].aHeraldTiers;
+    const auto& anTier = aTiers[std::min<size_t>(aTiers.size(), (size_t)nTier) - 1];
+    for (int i = 0; i < nValues && i < IBLIS_HERALD_VALUES; ++i)
+        pnValues[i] = anTier[i];
+    return 1;
+}
+
+// Iblis Engine's reconstruction of D2R's Herald chance (docs/HERALDS.md; D2R's code for it is not in the image): tier
+// nTier's zone_chance curve at nKills monsters killed in the zone, asymptote / (1 + e^(-slope * (kills - midpoint)))
+// + vertical_shift percent, at least 0, in hundredths of a percent. 0 without Herald tiers.
+extern "C" int IBLIS_TerrorHeraldChance(int nDifficulty, int nTier, int nKills)
+{
+    if (!IBLIS_TerrorHeraldTiers(nDifficulty) || nTier < 1)
+        return 0;
+    const auto& aChance = Terror().aDifficulty[nDifficulty].aHeraldChance;
+    const auto& afCurve = aChance[std::min<size_t>(aChance.size(), (size_t)nTier) - 1];
+    const double fChance = afCurve[2] / (1.0 + std::exp(-afCurve[0] * (nKills - afCurve[1]))) + afCurve[3];
+    return fChance > 0 ? (int)(fChance * 100.0) : 0;
+}
+
 // Whether the Terror Zones are on (the option, and a mod with D2R's file): D2R's cond('IsDesecratedZonesEnabled'),
 // which a Worldstone Shard's use needs.
 extern "C" int IBLIS_TerrorZonesEnabled()
@@ -3228,6 +3299,20 @@ extern "C" int IBLIS_TerrorZonesEnabled()
 extern "C" int IBLIS_TerrorActHasZone(int nAct)
 {
     return nAct >= 1 && nAct <= 5 && IBLIS_TerrorZonesEnabled() && !Terror().aManual[nAct].empty();
+}
+
+// Which terrorized zone levels.txt row nLevel belongs to for a game: the rotation's zone index, 1000 + the act for an
+// act a Worldstone Shard terrorized (nActMask), -1 when it is not terrorized. The Herald trigger counts kills by it.
+extern "C" int IBLIS_TerrorZoneKey(int nLevel, int nActMask)
+{
+    if (IBLIS_TerrorZoneHasLevel(nLevel))
+        return TerrorZoneNow();
+    for (int nAct = 1; nAct <= 5; ++nAct)
+        if ((nActMask >> nAct) & 1)
+            for (int nManual : Terror().aManual[nAct])
+                if (nManual == nLevel)
+                    return 1000 + nAct;
+    return -1;
 }
 
 // 1 when levels.txt row nLevel is terrorized for a game: in the rotation's zone, or in the manual zone of an act the

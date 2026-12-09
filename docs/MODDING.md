@@ -851,6 +851,9 @@ For trying a mod's skills without playing to them; each is off unless given on t
 - `-teststat S,V,...` sets each player's base stat S to V (itemstatcost.txt row numbers), for trying an item's stat
   without the item: `-teststat 189,300` is a Flame Rift's Sunder value.
 - `-testdummystat S,V,...` sets the dummy's base stat S to V: `-testdummystat 39,110` makes it immune to fire.
+- `-testherald T,M[,D]` (with `-terrorzones`) makes, once a game, beside each player (in `-testlevel`'s level if given), a
+  Herald of monstats row M at tier T, with difficulty D's Herald tiers (the game's own if D is not given); `-modlog` gets
+  its class, tier, life, unique mods, damage boost and state (docs/HERALDS.md, engine/patches/0142).
 - `-terrorzone N` (with `-terrorzones`) keeps terror zone N of the mod's desecratedzones.json terrorized, for
   trying a zone without waiting for it (docs/DIFFERENCES.md, "Terror Zones").
 - `-testdrop N` rolls the dummy's treasure N times, once, as its death would with the player as the killer (for checking

@@ -1,0 +1,177 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-08 19:46:19.171490034 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-08 19:32:13.523397206 -0800
+@@ -6244,6 +6244,18 @@
+ 
+ extern int gnMissileSrvHitFnCount = 71; // 0x0073C83C
+ 
++// Iblis Engine: D2R's server hit 49, the heraldspawner's (missiles.txt 737; docs/HERALDS.md, engine/patches/0143). D2R's
++// own is a D2RLoader slot; as D2RLoader's HitSpawnHerald does, it brings a Herald where the missile ends, here one of
++// the level's monsters at the game's Herald tier (MonsterUnique.cpp). No 1.14d missile names hit 49.
++extern "C" D2UnitStrc* MONSTERUNIQUE_IblisHeraldFromSpawner(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, D2SeedStrc* pSeed);
++static int __fastcall MISSMODE_IblisSrvHit49_HeraldSpawner(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit)
++{
++    if (!pMissile || !UNITS_GetRoom(pMissile))
++        return 1;
++    MONSTERUNIQUE_IblisHeraldFromSpawner(pGame, UNITS_GetRoom(pMissile), CLIENTS_GetUnitX(pMissile), CLIENTS_GetUnitY(pMissile), &pMissile->pSeed);
++    return 1;
++}
++
+ extern MISSILESRVHITFN gpfMissileSrvHitFn[71] = {
+     0, (MISSILESRVHITFN)&MISSMODE_SrvHit01_Fireball_ExplodingArrow_FreezingArrowExplosion, (MISSILESRVHITFN)&MISSMODE_SrvHit02_PlagueJavelin_PoisonPotion, (MISSILESRVHITFN)&MISSMODE_SrvHit03_ExplosivePotion_BombOnGround, (MISSILESRVHITFN)&MISSMODE_SrvHit04_ExplodingArrow_FreezingArrow_RoyalStrikeMeteorCenter, (MISSILESRVHITFN)&MISSMODE_SrvHit05_Unused, (MISSILESRVHITFN)&MISSMODE_SrvHit06_Unused, (MISSILESRVHITFN)&MISSMODE_SrvHit07_HolyBolt_FistOfTheHeavenBolt, (MISSILESRVHITFN)&MISSMODE_SrvHit08_Blaze, (MISSILESRVHITFN)&MISSMODE_SrvHit09_ImmolationArrow, (MISSILESRVHITFN)&sub_005AA650, (MISSILESRVHITFN)&MISSMODE_SrvHit11_Unused, (MISSILESRVHITFN)&MISSMODE_SrvHit12_ChainLightning_LightningStrike, (MISSILESRVHITFN)&MISSMODE_SrvHit13_GlacialSpike_HellMeteorDown, (MISSILESRVHITFN)&MISSMODE_SrvHit14_MeteorCenter_CatapultMeteor_RoyalStrikeMeteor, (MISSILESRVHITFN)&MISSMODE_SrvHit15_SpiderGooLay,
+     (MISSILESRVHITFN)&MISSMODE_SrvHit16_SpiderGoo_VinesTrail_VinesWither, (MISSILESRVHITFN)&sub_005AAFB0, (MISSILESRVHITFN)&MISSMODE_SrvHit18_Shout_BattleCommand_BattleOrders, (MISSILESRVHITFN)&MISSMODE_SrvHit19_FingerMageSpider, (MISSILESRVHITFN)&MISSMODE_SrvHit20_LightningFury, (MISSILESRVHITFN)&MISSMODE_SrvHit21_BattleCry, (MISSILESRVHITFN)&MISSMODE_SrvHit22_FistOfTheHeavensDelay, (MISSILESRVHITFN)&MISSMODE_SrvHit23_Unused, (MISSILESRVHITFN)&MISSMODE_SrvHit24_PantherPotOrange, (MISSILESRVHITFN)&MISSMODE_SrvHit25_PantherPotGreen, (MISSILESRVHITFN)&MISSMODE_SrvHit26_GrimWardStart, (MISSILESRVHITFN)&MISSMODE_SrvHit27_GrimWard, (MISSILESRVHITFN)&MISSMODE_SrvHit28_GrimWardScare, (MISSILESRVHITFN)&MISSMODE_SrvHit29_FrozenOrb, 0, (MISSILESRVHITFN)&MISSMODE_SrvHit31_FireHead,
+@@ -6251,6 +6263,8 @@
+     (MISSILESRVHITFN)&MISSMODE_SrvHit48_MoltenBoulderEmerge, 0, (MISSILESRVHITFN)&MISSMODE_SrvHit50_PlagueVinesTrail, (MISSILESRVHITFN)&MISSMODE_SrvHit51_VolcanoDebris, (MISSILESRVHITFN)&MISSMODE_SrvHit52_BladeFury, (MISSILESRVHITFN)&MISSMODE_SrvHit53_RabiesContagion, (MISSILESRVHITFN)&MISSMODE_SrvHit54_BaalSpawnMonsters, (MISSILESRVHITFN)&MISSMODE_SrvHit55_Baalnferno, (MISSILESRVHITFN)&MISSMODE_SrvHit56_ArmageddonControl, (MISSILESRVHITFN)&MISSMODE_SrvHit57_BaalFxControl, (MISSILESRVHITFN)&MISSMODE_SrvHit58_BaalTauntLightningControl, (MISSILESRVHITFN)&MISSMODE_SrvHit59_BaalTauntPoisonControl
+ }; // 0x0073C840
+ 
++static const int gbIblisSrvHit49 = ((gpfMissileSrvHitFn[49] = &MISSMODE_IblisSrvHit49_HeraldSpawner), 1);
++
+ extern int gnMissileSrvDmgFnCount = 31; // 0x0073C95C
+ 
+ extern MISSILESRVDMGFN gpfnMissileSrvDmgFunctions[31] = { 0, (MISSILESRVDMGFN)&MISSMODE_SrvDmg01_FireArrow_MagicArrow_ColdArrow, (MISSILESRVDMGFN)&MISSMODE_SrvDmg02_IceArrow_RoyalStrikeChaos, (MISSILESRVDMGFN)&MISSMODE_SrvDmg03_Blaze_FireWall_ImmolationFire_MeteorFire, (MISSILESRVDMGFN)&MISSMODE_SrvDmg04_IceBlast, (MISSILESRVDMGFN)&MISSMODE_SrvDmg05_BlessedHammer, (MISSILESRVDMGFN)&MISSMODE_SrvDmg06_MarkTargetNoTreasureClass, (MISSILESRVDMGFN)&MISSMODE_SrvDmg07_Warcry_ShockWave, (MISSILESRVDMGFN)&MISSMODE_SrvDmg08_EruptionCrack, (MISSILESRVDMGFN)&MISSMODE_SrvDmg09_Twister, (MISSILESRVDMGFN)&MISSMODE_SrvDmg10_BladesOfIceCubes, (MISSILESRVDMGFN)&MISSMODE_SrvDmg11_RabiesContagion, (MISSILESRVDMGFN)&sub_005AD0F0, (MISSILESRVDMGFN)&MISSMODE_SrvDmg13_BlessedHammerEx, (MISSILESRVDMGFN)&MISSMODE_SrvDmg14_MoltenBoulder };
+diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-08 19:46:19.525173327 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-08 19:46:09.910110669 -0800
+@@ -4023,3 +4023,123 @@
+         STATES_ToggleState(pHerald, IBLIS_STATE_HERALD, 1);
+     return pHerald;
+ }
++
++// Iblis Engine: the Herald trigger (docs/HERALDS.md, engine/patches/0143). D2R's code for it is not in the image, so
++// this is a reconstruction from its data and Blizzard's 3.2 notes: each monster a player (or his minion) kills in a
++// terrorized zone of a difficulty with Herald tiers counts towards that zone; the game's Herald tier's zone_chance curve
++// at that count (IBLIS_TerrorHeraldChance) is the chance that a heraldspawner (missiles.txt 737) appears on the player,
++// whose hit (MissMode.cpp, server hit 49) brings the Herald. Killing a Herald raises the game's tier by one, to the
++// difficulty's max_herald_tiers. Without Herald tiers nothing happens.
++extern "C" int IBLIS_TerrorZoneKey(int nLevel, int nActMask);
++D2UnitStrc* __fastcall D2GAME_CreateMissile(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nMissileId, int nX, int nY); // 0x0056EDE0
++int __fastcall CLIENTS_GetUnitY(D2UnitStrc* pUnit); // 0x0045AE20
++extern "C" int IBLIS_TerrorHeraldChance(int nDifficulty, int nTier, int nKills);
++static const int IBLIS_MISSILE_HERALDSPAWNER = 737;
++
++struct IblisHeraldGame
++{
++    D2GameStrc* pGame;
++    unsigned int nFrame;   // the game frame last seen: a lower one is a new game at the same address
++    int nTier;             // D2R's game +0x1a5c4, from 1
++    int nZone;             // IBLIS_TerrorZoneKey of the zone the kills count for
++    int nKills;
++};
++static IblisHeraldGame gaIblisHeraldGames[32];
++
++static IblisHeraldGame* MONSTERUNIQUE_IblisHeraldGame(D2GameStrc* pGame)
++{
++    IblisHeraldGame* pFree = &gaIblisHeraldGames[0];
++    for (IblisHeraldGame& tGame : gaIblisHeraldGames)
++    {
++        if (tGame.pGame == pGame)
++        {
++            if (tGame.nFrame > pGame->dwGameFrame)
++                break;
++            tGame.nFrame = pGame->dwGameFrame;
++            return &tGame;
++        }
++        if (!tGame.pGame || tGame.nFrame < pFree->nFrame)
++            pFree = &tGame;
++    }
++    for (IblisHeraldGame& tGame : gaIblisHeraldGames)
++        if (tGame.pGame == pGame)
++            pFree = &tGame;
++    pFree->pGame = pGame;
++    pFree->nFrame = pGame->dwGameFrame;
++    pFree->nTier = 1;
++    pFree->nZone = -1;
++    pFree->nKills = 0;
++    return pFree;
++}
++
++extern "C" int MONSTERUNIQUE_IblisHeraldTier(D2GameStrc* pGame)
++{
++    return pGame ? MONSTERUNIQUE_IblisHeraldGame(pGame)->nTier : 1;
++}
++
++extern "C" void MONSTERUNIQUE_IblisHeraldKill(D2GameStrc* pGame, D2UnitStrc* pDefender, D2UnitStrc* pAttacker)
++{
++    if (!pGame || !pDefender || pDefender->dwUnitType != UNIT_MONSTER || pGame->nDifficulty >= 3)
++        return;
++    const int nTiers = IBLIS_TerrorHeraldTiers(pGame->nDifficulty);
++    if (nTiers <= 0 || !UNITS_GetRoom(pDefender))
++        return;
++    const int nZone = IBLIS_TerrorZoneKey(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pDefender)), pGame->pad0x6F);
++    if (nZone < 0)
++        return;
++    IblisHeraldGame* pState = MONSTERUNIQUE_IblisHeraldGame(pGame);
++    if (IBLIS_STATE_HERALD < sgptDataTables->nStatesTxtRecordCount && STATES_CheckState(pDefender, IBLIS_STATE_HERALD))
++    {
++        if (pState->nTier < nTiers)
++            ++pState->nTier;
++        return;
++    }
++
++    D2UnitStrc* pPlayer = pAttacker && pAttacker->dwUnitType == UNIT_MONSTER ? AIGENERAL_GetMinionOwner(pAttacker) : pAttacker;
++    if (!pPlayer || pPlayer->dwUnitType != UNIT_PLAYER || !UNITS_GetRoom(pPlayer))
++        return;
++    if (pState->nZone != nZone)
++    {
++        pState->nZone = nZone;
++        pState->nKills = 0;
++    }
++    ++pState->nKills;
++
++    // the roll D2R's Herald checks make (0x1404986C0): a draw in [0, 100) under the chance
++    const int nChance = IBLIS_TerrorHeraldChance(pGame->nDifficulty, pState->nTier, pState->nKills);
++    const unsigned int nRoll = (unsigned int)SEED_RollRandomNumber(&pDefender->pSeed);
++    if (nChance <= 0 || (unsigned __int64)nRoll * 10000 >> 32 >= (unsigned __int64)nChance)
++        return;
++
++    if (IBLIS_MISSILE_HERALDSPAWNER < sgptDataTables->nMissilesTxtRecordCount)
++        D2GAME_CreateMissile(pGame, pPlayer, 0, 1, IBLIS_MISSILE_HERALDSPAWNER, CLIENTS_GetUnitX(pPlayer), CLIENTS_GetUnitY(pPlayer));
++}
++
++// The Herald a heraldspawner brings at nX, nY: a monster of the level's monster region, picked by its rarity as the
++// region populates (1.14d's monregion data), at the game's tier.
++extern "C" D2UnitStrc* MONSTERUNIQUE_IblisHeraldFromSpawner(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, D2SeedStrc* pSeed)
++{
++    if (!pGame || !pRoom)
++        return 0;
++    const int nLevel = DUNGEON_GetLevelIdFromRoom(pRoom);
++    D2MonsterRegionStrc* pRegion = nLevel > 0 && nLevel < 1024 ? pGame->pMonReg[nLevel] : 0;
++    if (!pRegion || !pRegion->nMonCount)
++        return 0;
++    int nTotal = 0;
++    for (int i = 0; i < pRegion->nMonCount && i < 13; ++i)
++        nTotal += pRegion->pMonData[i].nRarity;
++    if (nTotal <= 0)
++        return 0;
++    int nPick = (int)(SEED_RollRandomNumber(pSeed) % (unsigned int)nTotal);
++    int nClassId = pRegion->pMonData[0].nMonHcIdx;
++    for (int i = 0; i < pRegion->nMonCount && i < 13; ++i)
++    {
++        if (nPick < pRegion->pMonData[i].nRarity)
++        {
++            nClassId = pRegion->pMonData[i].nMonHcIdx;
++            break;
++        }
++        nPick -= pRegion->pMonData[i].nRarity;
++    }
++    return MONSTERUNIQUE_IblisSpawnHerald(pGame, pRoom, nX, nY, nClassId, MONSTERUNIQUE_IblisHeraldTier(pGame));
++}
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-08 19:46:19.460984941 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-08 19:32:13.524216282 -0800
+@@ -2197,6 +2197,7 @@
+     const char* szMonster, int bUnique, int nSuperUnique, unsigned int nUnitId, const char* szItem, const char* szObject);
+ int __fastcall MONSTERUNIQUE_GetSuperUniqueBossHcIdx(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x005A03A0
+ const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback);
++extern "C" void MONSTERUNIQUE_IblisHeraldKill(D2GameStrc* pGame, D2UnitStrc* pDefender, D2UnitStrc* pAttacker);   // MonsterUnique.cpp (0143)
+ void __fastcall SUNITDMG_KillMonster(D2GameStrc* pGame, D2UnitStrc* pDefender, D2UnitStrc* pAttacker, int bPetKill)
+ {
+     unsigned int nUnitType = UNIT_INVALID;
+@@ -2272,6 +2273,7 @@
+             QUESTS_ParseKill(pGame, pDefender, pAttacker);
+         }
+         IBLIS_ColossalDeath(pGame, pDefender);   // Iblis Engine: a mod's Colossal Ancient falling (D2R); nothing for 1.14d's monsters
++        MONSTERUNIQUE_IblisHeraldKill(pGame, pDefender, pAttacker);   // Iblis Engine: the Herald trigger (0143); nothing without Herald tiers
+         if (IBLIS_ModHasQuestEvents())   // Iblis Engine: the quest.event behaviours (0117)
+         {
+             D2UnitStrc* pKiller = pAttacker && pAttacker->dwUnitType == UNIT_MONSTER ? AIGENERAL_GetMinionOwner(pAttacker) : pAttacker;

@@ -1,0 +1,196 @@
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-08 19:20:43.381024718 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-08 19:15:32.735670329 -0800
+@@ -2213,8 +2213,73 @@
+ 
+ extern "C" void IBLIS_ColossalUpdate(D2GameStrc* pGame);   // AiThink4.cpp
+ 
++// -testherald T,M[,D]: once a game, beside each player (in -testlevel's level if given), a Herald of monstats row M at
++// tier T, with difficulty D's Herald tiers (the game's own if not given; the difficulty is the game's again after),
++// with -terrorzones and a mod with D2R's desecratedzones.json (docs/HERALDS.md, engine/patches/0142). -modlog gets a
++// line per Herald: its class, tier, life, unique mods and minions.
++extern "C" D2UnitStrc* MONSTERUNIQUE_IblisSpawnHerald(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nClassId, int nTier);
++static D2GameStrc* gpIblisTestHeraldGame;
++static int gnIblisTestHerald[8];
++struct IblisTestHerald { D2GameStrc* pGame; int nLevel; int* pnArgs; int nArgs; };
++
++static void __fastcall IBLIS_TestHeraldClient(D2ClientStrc* pClient, void* pContext)
++{
++    IblisTestHerald* pTest = (IblisTestHerald*)pContext;
++    D2UnitStrc* pPlayer = CLIENTS_GetPlayerFromClient(pClient, 0);
++    const int nSlot = pPlayer ? pPlayer->dwUnitId % 8 : 0;
++    if (!pPlayer || gnIblisTestHerald[nSlot] || !UNITS_GetRoom(pPlayer)
++        || (pTest->nLevel > 0 && DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer)) != pTest->nLevel))
++        return;
++    gnIblisTestHerald[nSlot] = 1;
++    D2CoordStrc tCoords = {};
++    UNITS_GetCoords(pPlayer, &tCoords);
++    D2GameStrc* pGame = pTest->pGame;
++    const unsigned char nDifficulty = pGame->nDifficulty;
++    if (pTest->nArgs > 2 && pTest->pnArgs[2] >= 0 && pTest->pnArgs[2] <= 2)
++        pGame->nDifficulty = (unsigned char)pTest->pnArgs[2];
++    D2UnitStrc* pHerald = MONSTERUNIQUE_IblisSpawnHerald(pGame, UNITS_GetRoom(pPlayer), tCoords.nX + 6, tCoords.nY, pTest->pnArgs[1], pTest->pnArgs[0]);
++    pGame->nDifficulty = nDifficulty;
++    char szLine[256];
++    if (!pHerald)
++        sprintf(szLine, "  -testherald: tier %d, class %d: no Herald (no Herald tiers for the difficulty, or no room)", pTest->pnArgs[0], pTest->pnArgs[1]);
++    else
++    {
++        const unsigned char* pUMods = pHerald->pMonsterData ? pHerald->pMonsterData->nMonUmod : 0;
++        int n = sprintf(szLine, "  -testherald: class %d, tier %d, life %d of %d, umods", pHerald->dwClassId,
++            STATLIST_UnitGetStatValue(pHerald, 367, 0), STATLIST_UnitGetStatValue(pHerald, STAT_HITPOINTS, 0) >> 8,
++            STATLIST_GetMaxLifeFromUnit(pHerald) >> 8);
++        for (int i = 0; pUMods && i < 9 && pUMods[i]; ++i)
++            n += sprintf(szLine + n, " %d", pUMods[i]);
++        sprintf(szLine + n, ", damage %%%d, regen %d, state herald %d", STATLIST_UnitGetStatValue(pHerald, STAT_DAMAGEPERCENT, 0),
++            STATLIST_UnitGetStatValue(pHerald, STAT_HPREGEN, 0), STATES_CheckState(pHerald, 228));
++    }
++    IBLIS_ModLogLine(szLine);
++}
++
++static void IBLIS_TestHeraldUpdate(D2GameStrc* pGame)
++{
++    static int anArgs[3];
++    static int nArgs = -2;
++    static int nLevel = 0;
++    if (nArgs == -2)
++    {
++        nArgs = IBLIS_TestSwitchList("-testherald", anArgs, 3);
++        nLevel = IBLIS_TestSwitch("-testlevel");
++    }
++    if (nArgs < 2)
++        return;
++    if (gpIblisTestHeraldGame != pGame)
++    {
++        gpIblisTestHeraldGame = pGame;
++        memset(gnIblisTestHerald, 0, sizeof(gnIblisTestHerald));
++    }
++    IblisTestHerald tTest = { pGame, nLevel, anArgs, nArgs };
++    GAME_ForEachIngameClient(pGame, IBLIS_TestHeraldClient, &tTest);
++}
++
+ static void IBLIS_TestUpdate(D2GameStrc* pGame)
+ {
++    IBLIS_TestHeraldUpdate(pGame);
+     static int nLevel = -2;
+     static int nDummy = -2;
+     static int nSkillLevel = -2;
+diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-08 19:20:43.302429905 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-08 19:16:39.701102336 -0800
+@@ -3911,3 +3911,115 @@
+     { 0, 0, (MONUMODFUNC)&MONSTERUNIQUE_UpdateAiAndScheduleUModEvent },
+     { 0, (MONUMODFUNC)&MONSTERUNIQUE_ColdEnchantedModeChange, (MONUMODFUNC)&MONSTERUNIQUE_CastNova }
+ }; // 0x0073C0B8
++
++// Iblis Engine: D2R's Herald (Reign of the Warlock's Terror Zone boss; docs/HERALDS.md, engine/patches/0142), from its
++// spawn 0x140498810 and the tier code it reaches, 0x14049C420. With a mod's desecratedzones.json and tier nTier (from 1)
++// of the difficulty's herald_tiers (IBLIS_TerrorHeraldTier; the last tier past them), a unique monster of nClassId at
++// nX, nY with the tier's unique mod count (monumod.txt picks, as 1.14d's), its minions (the class's minion, as 1.14d's
++// unique groups), the tier's life and damage boosts on the Herald and the minions' boosts on them, no life regen, the
++// tier in stat heraldtier (in a list of state desecrated) and the state herald. 0 without Herald tiers.
++extern "C" int IBLIS_TerrorHeraldTiers(int nDifficulty);
++extern "C" int IBLIS_TerrorHeraldTier(int nDifficulty, int nTier, int* pnValues, int nValues);
++
++enum
++{
++    IBLIS_HERALD_HEALTH, IBLIS_HERALD_DAMAGE, IBLIS_HERALD_TREASURE, IBLIS_HERALD_MIN_MINIONS, IBLIS_HERALD_MAX_MINIONS,
++    IBLIS_HERALD_MINION_HEALTH, IBLIS_HERALD_MINION_DAMAGE, IBLIS_HERALD_MINION_BEHAVIOR, IBLIS_HERALD_MIN_UMODS,
++    IBLIS_HERALD_MAX_UMODS, IBLIS_HERALD_VALUES
++};
++
++static const int IBLIS_STATE_DESECRATED = 189;   // D2R's states.txt rows, which the Resurrected mod adds
++static const int IBLIS_STATE_HERALD = 228;
++static const int IBLIS_STAT_HERALDTIER = 367;    // D2R's itemstatcost.txt heraldtier
++
++// D2R 0x14049BE60: a damage boost on physical damage and every element's mastery
++static void MONSTERUNIQUE_IblisAddDamagePercent(D2UnitStrc* pUnit, int nPercent)
++{
++    static const int anStats[6] = { STAT_DAMAGEPERCENT, STAT_PASSIVE_MAG_MASTERY, STAT_PASSIVE_FIRE_MASTERY, STAT_PASSIVE_FIRE_MASTERY + 1,
++                                    STAT_PASSIVE_FIRE_MASTERY + 2, STAT_PASSIVE_POIS_MASTERY };
++    for (int i = 0; i < 6; ++i)
++        STATLIST_AddUnitStat(pUnit, anStats[i], nPercent, 0);
++}
++
++// D2R 0x14049C420 for one unit: life boost, no life regen, damage boost, and the tier in stat heraldtier
++static void MONSTERUNIQUE_IblisApplyHeraldTier(D2UnitStrc* pUnit, int nTier, int nHealthPercent, int nDamagePercent)
++{
++    if (nHealthPercent > 0)
++        MONSTERUNIQUE_AddLifePercent(pUnit, nHealthPercent);
++    STATLIST_SetUnitStat(pUnit, STAT_HPREGEN, 0, 0);
++    MONSTERUNIQUE_IblisAddDamagePercent(pUnit, nDamagePercent);
++    if (IBLIS_STAT_HERALDTIER < sgptDataTables->nItemStatCostTxtRecordCount && IBLIS_STATE_DESECRATED < sgptDataTables->nStatesTxtRecordCount)
++    {
++        D2StatListStrc* pList = STATLIST_GetStatListFromUnitAndState(pUnit, IBLIS_STATE_DESECRATED);
++        if (!pList)
++        {
++            pList = STATLIST_AllocStatList(pUnit->pMemoryPool, 0, 0, pUnit->dwUnitType, pUnit->dwUnitId);
++            if (pList)
++            {
++                STATLIST_SetState(pList, IBLIS_STATE_DESECRATED);
++                D2COMMON_10475_PostStatToStatList(pUnit, pList, 1);
++            }
++        }
++        if (pList)
++            STATLIST_SetStatIfListIsValid(pList, IBLIS_STAT_HERALDTIER, nTier, 0);
++    }
++}
++
++static void __fastcall MONSTERUNIQUE_IblisHeraldMinion(D2UnitStrc* pMinion, void* pTier, void* pValues)
++{
++    const int* pnValues = (const int*)pValues;
++    MONSTERUNIQUE_IblisApplyHeraldTier(pMinion, (int)(D2_INTPTR)pTier, pnValues[IBLIS_HERALD_MINION_HEALTH], pnValues[IBLIS_HERALD_MINION_DAMAGE]);
++}
++
++extern "C" D2UnitStrc* MONSTERUNIQUE_IblisSpawnHerald(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nClassId, int nTier)
++{
++    if (!pGame || !pRoom || pGame->nDifficulty >= 3)
++        return 0;
++    const int nTiers = IBLIS_TerrorHeraldTiers(pGame->nDifficulty);
++    if (nTiers <= 0)
++        return 0;
++    if (nTier > nTiers)
++        nTier = nTiers;
++    if (nTier < 1)
++        nTier = 1;
++    int anValues[IBLIS_HERALD_VALUES] = {};
++    if (!IBLIS_TerrorHeraldTier(pGame->nDifficulty, nTier, anValues, IBLIS_HERALD_VALUES))
++        return 0;
++
++    D2UnitStrc* pHerald = MONSTERUNIQUE_SpawnUniqueMonster(pGame, pRoom, 0, nX, nY, -1, nClassId, 0);
++    if (!pHerald)
++        return 0;
++
++    // its unique mods: a count between the tier's min and max (D2RCore's roll on the unit's seed), each a monumod.txt
++    // pick as 1.14d's AssignRandomUMods makes them
++    unsigned char* pUMods = MONSTERUNIQUE_GetUMods(pHerald);
++    if (pUMods)
++    {
++        const int nUsed = MONSTERUNIQUE_GetUModCount(pUMods);
++        const int nRange = anValues[IBLIS_HERALD_MAX_UMODS] - anValues[IBLIS_HERALD_MIN_UMODS] + 1;
++        int nCount = (nRange > 0 ? (int)(SEED_RollRandomNumber(&pHerald->pSeed) % (unsigned int)nRange) : 0) + anValues[IBLIS_HERALD_MIN_UMODS];
++        if (nCount > 9 - nUsed)
++            nCount = 9 - nUsed;
++        unsigned char abUsed[256] = {};
++        for (int i = 0; i < nUsed; ++i)
++            abUsed[pUMods[i]] = 1;
++        for (int i = 0; i < nCount; ++i)
++        {
++            const int nUMod = MONSTERUNIQUE_RollNonChampionUMod(pGame, pHerald, abUsed);
++            if (!nUMod)
++                break;
++            pUMods[nUsed + i] = (unsigned char)nUMod;
++            abUsed[nUMod] = 1;
++        }
++    }
++
++    if (anValues[IBLIS_HERALD_MAX_MINIONS] > 0)
++        MONSTERUNIQUE_SpawnMinionGroup(pGame, 0, pHerald, anValues[IBLIS_HERALD_MIN_MINIONS], anValues[IBLIS_HERALD_MAX_MINIONS]);
++    MONSTERUNIQUE_SpawnMinions(pGame, pRoom, 0, pHerald, 0, 0, 0);   // the base and rolled unique mods' start
++
++    MONSTERUNIQUE_IblisApplyHeraldTier(pHerald, nTier, anValues[IBLIS_HERALD_HEALTH], anValues[IBLIS_HERALD_DAMAGE]);
++    AIGENERAL_ExecuteCallbackOnMinions(pHerald, (void*)(D2_INTPTR)nTier, anValues, MONSTERUNIQUE_IblisHeraldMinion);
++    if (IBLIS_STATE_HERALD < sgptDataTables->nStatesTxtRecordCount)
++        STATES_ToggleState(pHerald, IBLIS_STATE_HERALD, 1);
++    return pHerald;
++}
