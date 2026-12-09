@@ -5,7 +5,7 @@ diff -ruN a/Source/D2Common/INVENTORY/Inventory.cpp b/Source/D2Common/INVENTORY/
      return pEquipped ? 3 : 0;
  }
  
-+extern "C" int IBLIS_ModClassDualWield(int nClass);   // Iblis Engine (0143)
++extern "C" int IBLIS_ModClassDualWield(int nClass);   // Iblis Engine (0145)
 +
  // 0x0063DBC0
  static int INVENTORY_CanItemsBeWieldedTogether(D2UnitStrc* pUnit, D2UnitStrc* pItem1, D2UnitStrc* pItem2)
@@ -15,7 +15,7 @@ diff -ruN a/Source/D2Common/INVENTORY/Inventory.cpp b/Source/D2Common/INVENTORY/
          }
  
 -        if (pUnit->dwClassId == 4)
-+        if (pUnit->dwClassId == 4 || IBLIS_ModClassDualWield(pUnit->dwClassId))   // Iblis Engine: "dualWield" (0143)
++        if (pUnit->dwClassId == 4 || IBLIS_ModClassDualWield(pUnit->dwClassId))   // Iblis Engine: "dualWield" (0145)
          {
              return 1;
          }
@@ -26,7 +26,7 @@ diff -ruN a/Source/D2Common/ITEMS/Items.cpp b/Source/D2Common/ITEMS/Items.cpp
      return pItemsTxtRecord->nHitClass;
  }
  
-+extern "C" int IBLIS_ModClassEquipAllowed(int nClass, unsigned int dwLook, unsigned int dwWClass, int bShield);   // Iblis Engine (0143)
++extern "C" int IBLIS_ModClassEquipAllowed(int nClass, unsigned int dwLook, unsigned int dwWClass, int bShield);   // Iblis Engine (0145)
 +
  // 0x0062A1E0
  int __stdcall ITEMS_Is1Or2Handed(D2UnitStrc* hPlayer, D2UnitStrc* hItem)
@@ -61,7 +61,7 @@ diff -ruN a/Source/D2Common/UNITS/Units.cpp b/Source/D2Common/UNITS/Units.cpp
      }
  }
  
-+extern "C" int IBLIS_ModClassDualWield(int nClass);   // Iblis Engine (0143)
++extern "C" int IBLIS_ModClassDualWield(int nClass);   // Iblis Engine (0145)
 +
  // 0x006235A0
  int __stdcall UNITS_CanDualWield(D2UnitStrc* pUnit)
@@ -82,7 +82,7 @@ diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
      return 1;
  }
  
-+extern "C" int IBLIS_ModClassDualWield(int nClass);   // Iblis Engine (0143)
++extern "C" int IBLIS_ModClassDualWield(int nClass);   // Iblis Engine (0145)
 +
  // 0x0055D560
  static void ITEMMODE_BuildEquipmentTraits(D2UnitStrc* pUnit, D2UnitStrc* hItem, D2ItemModeArgStrc* pItemModeArg)
@@ -92,7 +92,7 @@ diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
      memset(pItemModeArg, 0, sizeof(D2ItemModeArgStrc));
      const int nUnitType = pUnit ? pUnit->dwUnitType : UNIT_INVALID;
 -    if (nUnitType == 0 && pUnit->dwClassId == 4)
-+    if (nUnitType == 0 && (pUnit->dwClassId == 4 || IBLIS_ModClassDualWield(pUnit->dwClassId)))   // Iblis Engine: "dualWield" (0143)
++    if (nUnitType == 0 && (pUnit->dwClassId == 4 || IBLIS_ModClassDualWield(pUnit->dwClassId)))   // Iblis Engine: "dualWield" (0145)
      {
          pItemModeArg->bCanUse2Weapons = 1;
      }

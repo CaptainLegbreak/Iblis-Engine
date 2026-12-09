@@ -341,7 +341,7 @@ the create screen for at most eight.
 - **DC6 files for units**: a player, monster, object or missile sprite that a mod brings as a `.dc6` and that no mod
   brings as a `.dcc` is read as the `.dc6` (Diablo II itself reads `.dcc` for nearly every unit). That is how whole-body
   sprites, which are already cut frame by frame, come in.
-- **Component roles** (`"art"` `"components"`, engine/patches/0142-component-roles.patch): for a class drawn from
+- **Component roles** (`"art"` `"components"`, engine/patches/0144-component-roles.patch): for a class drawn from
   art made for another body, as the Scions' sprites are mercenary art whose weapon and shield pieces sit on spare
   component slots, a tab-separated table (`Mode`, `WClass`, `Component`, `Role`, `Tokens`) says per animation and
   component where its token comes from: `body` (the body armour's weight: `Tokens` lists the light, medium and heavy
@@ -352,7 +352,7 @@ the create screen for at most eight.
   with another (`KK 1HS * mode A1`: the kick with the attack); the COF and its animdata record are both looked up under
   that mode. A component the table doesn't list for an animation isn't drawn; a class without the table is drawn as
   before. The character list's preview has no items, so it shows the body only.
-- **Equip lock** (`"equip"`, engine/patches/0143-equip-lock.patch): `{"1hs": ["axe", "ssd", ...], "1ht": [...], ...,
+- **Equip lock** (`"equip"`, engine/patches/0145-equip-lock.patch): `{"1hs": ["axe", "ssd", ...], "1ht": [...], ...,
   "shields": ["buc", ...]}`, the looks (gfx codes) the class may wield in each weapon class (a two-handed weapon by its
   two-handed class, others by their one-handed one) and the shields it may wear. Any other weapon or shield is shown in
   red and can't be equipped, as an item the player lacks the strength for (the item's text doesn't say why). Without

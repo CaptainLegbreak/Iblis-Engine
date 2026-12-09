@@ -127,10 +127,10 @@ struct ModClass
     };
     mutable std::map<std::string, Anim> aAnims;   // mode + weapon class, upper case ("A11HS")
     mutable bool bArtLoaded = false;
-    // "equip": the weapon looks (item gfx codes) it may wield in each weapon class, and its shield looks (0143)
+    // "equip": the weapon looks (item gfx codes) it may wield in each weapon class, and its shield looks (0145)
     bool bEquipLock = false;
     std::map<std::string, std::set<std::string>> aEquip;   // weapon class ("1hs") -> looks; "shield" -> shield looks
-    bool bDualWield = false;     // "dualWield": true: a weapon in each hand, as the Barbarian (0143)
+    bool bDualWield = false;     // "dualWield": true: a weapon in each hand, as the Barbarian (0145)
 };
 
 // A level a mod adds outside the act chains (manifest.json "places"): docs/MODDING.md, "Places".
