@@ -115,6 +115,15 @@ From a `quest.event` behaviour, or when a level is made:
 
 ### Q4: the quest log page
 
+Diablo's log built 2026-12-08 (engine/patches/0139-diablo-quest-log.patch): in a place with its art (manifest
+`"uiArt"` `"questLog"`, `"questLogPent"`, `"questLogFont"`, `"questLogFontGold"`, `"questLogFontTable"`,
+`"questLogTitle"`, `"questLogClose"`), the quest log button and key open Diablo's log, as devilution's quests.cpp
+draws and drives it. Its lines come from the mods: `QuestLogSet(name, order, shown, text, sound, speed)` from a
+`quest.event` behaviour, and a new event, `IBLIS_QUEST_JOIN`, once a game when the player is in it, to send them all.
+Not yet: Diablo II classes' own page of the Darkening's quests outside its places; Diablo's menu sounds.
+
+The plan, as written before the code:
+
 - **For Diablo's classes:** Diablo's quest log (quest.cel, "Quest Log", the spinning pentagram, a chosen quest replays
   its message), in the style of the character sheet (0068), as a class option, `"questLog": "diablo"`.
 - **For Diablo II's classes:** a page of their own quest log, so their Darkening quests show "beside Acts I to V"
