@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
---- a/Source/D2Game/GAME/Game.cpp	2026-12-08 21:48:15.407783209 -0800
-+++ b/Source/D2Game/GAME/Game.cpp	2026-12-08 21:48:14.423752806 -0800
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-08 21:56:50.711885165 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-08 21:48:20.669601023 -0800
 @@ -1746,6 +1746,12 @@
      return -1;
  }
@@ -15,8 +15,8 @@ diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
  extern "C" int IBLIS_D2RBalance()
  {
 diff -ruN a/Source/D2Game/MONSTER/Monster.cpp b/Source/D2Game/MONSTER/Monster.cpp
---- a/Source/D2Game/MONSTER/Monster.cpp	2026-12-08 21:48:15.282901184 -0800
-+++ b/Source/D2Game/MONSTER/Monster.cpp	2026-12-08 21:48:14.421983886 -0800
+--- a/Source/D2Game/MONSTER/Monster.cpp	2026-12-08 21:56:50.616517945 -0800
++++ b/Source/D2Game/MONSTER/Monster.cpp	2026-12-08 21:48:20.670062683 -0800
 @@ -827,6 +827,8 @@
      return 0;
  }
@@ -36,8 +36,8 @@ diff -ruN a/Source/D2Game/MONSTER/Monster.cpp b/Source/D2Game/MONSTER/Monster.cp
  
      const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
 diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
---- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-08 21:48:15.395602838 -0800
-+++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-08 21:48:14.417101345 -0800
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-08 21:56:50.699598780 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-08 21:56:49.895269046 -0800
 @@ -444,8 +444,21 @@
      return pMonsterData->nMonUmod;
  }
@@ -200,7 +200,7 @@ diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/Mons
  };
  static IblisHeraldGame gaIblisHeraldGames[32];
  
-@@ -4069,9 +4156,55 @@
+@@ -4069,9 +4156,57 @@
      pFree->nTier = 1;
      pFree->nZone = -1;
      pFree->nKills = 0;
@@ -234,7 +234,9 @@ diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/Mons
 +        static int nForced = -2;
 +        if (nForced == -2)
 +            nForced = IBLIS_TestSwitchValue("-terrorumod");
-+        pTerror->nPoolUMod = nForced > 0 ? nForced : IBLIS_TerrorUModPoolPick(pGame->nDifficulty, SEED_RollRandomNumber(&pGame->pGameSeed));
++        // the game's seed only with a pool (IBLIS_TerrorUModPoolPick is 0 for an empty one)
++        pTerror->nPoolUMod = nForced > 0 ? nForced : IBLIS_TerrorUModPoolPick(pGame->nDifficulty, 0)
++            ? IBLIS_TerrorUModPoolPick(pGame->nDifficulty, SEED_RollRandomNumber(&pGame->pGameSeed)) : 0;
 +        if (!pTerror->nPoolUMod)
 +            pTerror->nPoolUMod = -1;
 +    }

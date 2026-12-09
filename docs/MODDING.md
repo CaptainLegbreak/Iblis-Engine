@@ -876,6 +876,8 @@ For trying a mod's skills without playing to them; each is off unless given on t
   it also rolls the Herald's treasure N times (difficulty D's), as its death in a terrorized zone would, takes the
   items off the ground again and logs the class it dropped by and a tally of the uniques and base items
   (engine/patches/0147).
+- `-terrorumod N` (with `-terrorzones`) makes unique mod N the game's Terror Zone affix, in any difficulty, for
+  trying one: `-terrorumod 6` makes the terrorized zone's monsters Extra Fast (engine/patches/0150).
 - `-terrorzone N` (with `-terrorzones`) keeps terror zone N of the mod's desecratedzones.json terrorized, for
   trying a zone without waiting for it (docs/DIFFERENCES.md, "Terror Zones").
 - `-testdrop N` rolls the dummy's treasure N times, once, as its death would with the player as the killer (for checking
