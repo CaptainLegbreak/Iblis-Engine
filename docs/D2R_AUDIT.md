@@ -150,7 +150,7 @@ Severity: **gameplay** changes what happens; **visual** changes only what is dra
     - missile client do 74-77 and client hit 5 and 65.
 
     The doc marks several of these "verified" or "not needed". They change animation and drawing, not results.
-    **Client start 56 (Consume) carried (engine/patches/0166, 2026-12-09).** D2R's `0x1402B67E0` with its pet test
+    **Client start 56 (Consume) carried (engine/patches/0167, 2026-12-09).** D2R's `0x1402B67E0` with its pet test
     `0x14013AC90`: the client starts the cast only when the target is one of the caster's pets of the skill's pet
     type, or of a pet type in the same nonzero group. With no pet type, any roster pet will do. Otherwise the cast
     doesn't start, as the server's start 69 would refuse it anyway.

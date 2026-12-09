@@ -5,7 +5,7 @@ diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cp
  
  static const int gbIblisCltDo109 = (SKILLS_RegisterCltDoFunction(109, &SKILLS_CltDo109_EldritchBlast), 1);
  
-+// Iblis Engine (engine/patches/0166): D2R's client start 56 (Consume; D2R 0x1402B67E0, with its pet test 0x14013AC90).
++// Iblis Engine (engine/patches/0167): D2R's client start 56 (Consume; D2R 0x1402B67E0, with its pet test 0x14013AC90).
 +// The cast needs a skill target. When the skill has a pet type, the target must be a pet of the caster's of that pet
 +// type, or of a pet type with the same nonzero group. Without one, the target must be anyone's pet. Otherwise the
 +// client doesn't start the cast. 1.14d's client has no start 56, so the cast started on any target.
