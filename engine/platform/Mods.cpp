@@ -2974,7 +2974,7 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
     const std::string sName = Lower(sColumn);
     if (sName == "itemuserestrict")
         return true;
-    if (sName == "requiresweapon" || sName == "requirespettype" || sName == "passivereqweaponcount")
+    if (sName == "requiresweapon" || sName == "requirespettype" || sName == "passivereqweaponcount" || sName == "periodicclearaura")
         return true;   // D2R's skill requirements (IBLIS_SkillRequiresWeapon, IBLIS_SkillRequiresPetType)   // D2R's ItemUseRestrict: an item's cast of the skill keeps its shape restriction (IBLIS_SkillItemUseRestrict)
     for (int nCalc = 5; nCalc <= 10; ++nCalc)
         if (sName == "calc" + std::to_string(nCalc))
@@ -3782,6 +3782,13 @@ static std::vector<unsigned char>& SkillRequirements()
 {
     static std::vector<unsigned char> aFlags;
     return aFlags;
+}
+
+// and periodicClearAura (bit 4, engine/patches/0161): a periodic skill whose runs stop takes its aura state off
+extern "C" int IBLIS_SkillPeriodicClearAura(int nSkillId)
+{
+    const auto& aFlags = SkillRequirements();
+    return nSkillId >= 0 && static_cast<size_t>(nSkillId) < aFlags.size() && (aFlags[static_cast<size_t>(nSkillId)] & 4);
 }
 
 extern "C" int IBLIS_SkillRequiresWeapon(int nSkillId)
@@ -6010,7 +6017,8 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
                             aCounts[nRow] = (unsigned char)(std::atoi(aRows[nRow][nColumn].c_str()) & 3);
                     continue;
                 }
-                const int nRequirement = Lower(aHeader[nColumn]) == "requiresweapon" ? 1 : Lower(aHeader[nColumn]) == "requirespettype" ? 2 : 0;
+                const int nRequirement = Lower(aHeader[nColumn]) == "requiresweapon" ? 1 : Lower(aHeader[nColumn]) == "requirespettype" ? 2
+                    : Lower(aHeader[nColumn]) == "periodicclearaura" ? 4 : 0;
                 if (nRequirement)
                 {
                     for (size_t nRow = 0; nRow < aRows.size(); ++nRow)

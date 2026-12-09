@@ -1,0 +1,68 @@
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-09 02:11:18.804899966 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-09 01:57:48.294331930 -0800
+@@ -3469,6 +3469,25 @@
+     return nResult;
+ }
+ 
++// Iblis Engine (engine/patches/0161): as D2R's 0x140432450, before a periodic skill's runs are stopped, a skill with
++// D2R's periodicClearAura (a mod's skills.txt column, IBLIS_SkillPeriodicClearAura) has its aura state taken off the
++// unit with the state's stats. 1.14d leaves the state to run out.
++extern "C" int IBLIS_SkillPeriodicClearAura(int nSkillId);
++static void SKILLS_IblisPeriodicClearAura(D2UnitStrc* pUnit, D2SkillsTxt* pSkillsTxtRecord)
++{
++    if (!pSkillsTxtRecord || !IBLIS_SkillPeriodicClearAura(pSkillsTxtRecord->nSkillId))
++        return;
++    const int nState = pSkillsTxtRecord->nAuraState;
++    if (nState < 0 || nState >= sgptDataTables->nStatesTxtRecordCount)
++        return;
++    STATES_ToggleState(pUnit, nState, 0);
++    if (D2StatListStrc* pStatList = STATLIST_GetStatListFromUnitAndState(pUnit, nState))
++    {
++        STATLIST_ExpireUnitStatList(pUnit, pStatList);
++        STATLIST_FreeStatList(pStatList);
++    }
++}
++
+ // 0x0056FCB0
+ void __fastcall SKILLS_EventCallback_PeriodicSkillAura(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillIdArg, int nUnused)
+ {
+@@ -3486,6 +3505,7 @@
+                 SKILLS_SchedulePeriodicSkill(pGame, pUnit, nSkillId, nSkillLevel, 1);
+                 return;
+             }
++            SKILLS_IblisPeriodicClearAura(pUnit, pSkillsTxtRecord);
+         }
+ 
+         D2GAME_EVENTS_Delete(pGame, pUnit, 8, -1);
+@@ -3495,12 +3515,14 @@
+         D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillIdArg);
+         if (!pSkillsTxtRecord || pSkillsTxtRecord->nAuraState < 0 || pSkillsTxtRecord->nAuraState >= sgptDataTables->nStatesTxtRecordCount)
+         {
++            SKILLS_IblisPeriodicClearAura(pUnit, pSkillsTxtRecord);
+             D2GAME_EVENTS_Delete(pGame, pUnit, 8, nSkillIdArg);
+             return;
+         }
+ 
+         if (!STATES_CheckState(pUnit, pSkillsTxtRecord->nAuraState))
+         {
++            SKILLS_IblisPeriodicClearAura(pUnit, pSkillsTxtRecord);
+             D2GAME_EVENTS_Delete(pGame, pUnit, 8, nSkillIdArg);
+             return;
+         }
+@@ -3508,6 +3530,7 @@
+         D2StatListStrc* pStatList = STATLIST_GetStatListFromUnitAndState(pUnit, pSkillsTxtRecord->nAuraState);
+         if (!pStatList)
+         {
++            SKILLS_IblisPeriodicClearAura(pUnit, pSkillsTxtRecord);
+             D2GAME_EVENTS_Delete(pGame, pUnit, 8, nSkillIdArg);
+             return;
+         }
+@@ -3522,6 +3545,7 @@
+         }
+         else
+         {
++            SKILLS_IblisPeriodicClearAura(pUnit, pSkillsTxtRecord);
+             D2GAME_EVENTS_Delete(pGame, pUnit, 8, nSkillIdArg);
+         }
+     }
