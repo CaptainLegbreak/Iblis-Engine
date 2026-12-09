@@ -1600,6 +1600,7 @@ static int QuestSquares(int nLevelId, const char* szSet, int bIn);   // 0148
 static int QuestMenuLine(int nRow, const char* szKey, int nX, int nFlags, int nValue);   // 0154
 static int QuestMenuShow(int nMenu, int bBig, int nSelected);
 static int QuestMenuClose();
+static int QuestPlayerItem(const char* szCode, int bTake);   // 0155
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
@@ -1768,6 +1769,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestMenuLine = &QuestMenuLine;
         tEngine.QuestMenuShow = &QuestMenuShow;
         tEngine.QuestMenuClose = &QuestMenuClose;
+        tEngine.QuestPlayerItem = &QuestPlayerItem;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -4578,6 +4580,8 @@ struct IblisQuestSide
     int (*pfnSquares)(void* pGame, int nLevelId, int nSet, int bIn);
     // since 0154: Diablo's store box for the event's player: a line (0), shown (1), closed (2)
     int (*pfnMenu)(void* pGame, void* pPlayer, int nOp, int a, int b, int c, int d);
+    // since 0155: how many items of a base code the event's player has, one taken away when asked
+    int (*pfnItem)(void* pGame, void* pPlayer, const char* szCode, int bTake);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -4724,6 +4728,15 @@ static int QuestMenuClose()
     if (!gpQuestSide || !gpQuestSide->pPlayer || !gpQuestSide->pfnMenu)
         return 0;
     return gpQuestSide->pfnMenu(gpQuestSide->pGame, gpQuestSide->pPlayer, 2, 0, 0, 0, 0);
+}
+static int QuestPlayerItem(const char* szCode, int bTake)
+{
+    if (!gpQuestSide || !gpQuestSide->pPlayer || !gpQuestSide->pfnItem || !szCode || !*szCode)
+        return 0;
+    const int nCount = gpQuestSide->pfnItem(gpQuestSide->pGame, gpQuestSide->pPlayer, szCode, bTake ? 1 : 0);
+    if (bTake && nCount && State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", std::string("  quest: an item ") + szCode + " taken from the player\r\n");
+    return nCount;
 }
 // The game side: the monstats Id a monster of szMonster planned for level nLevelId stands as in a game (itself if none)
 extern "C" const char* IBLIS_ModMonsterSwapIn(const void* pGame, int nGameId, int nLevelId, const char* szMonster)
