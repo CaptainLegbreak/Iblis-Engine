@@ -115,6 +115,15 @@ Severity: **gameplay** changes what happens; **visual** changes only what is dra
    It checks a skills.txt field at +0x110, has a corpse path, summons through a parameter block (`0x1404350E0`) and
    unlinks a unit. docs/WARLOCK_PORT.md counts these three summons as "no new code", but a skill can keep its function
    number while D2R changed the function behind it. This audit did not trace what that changes for the demons.
+   **Traced (2026-12-09, Claude): nothing to port for the demons.** D2R's do 56 does what 1.14d's does: the summon
+   from skills.txt `summon` (+0x110), `pettype` (+0x112, 0 when out of range), `summode` (+0x113, 1 from 16), and
+   `petmax` (+0x114) through the summon block (`0x1404350E0`). The stats are set by `0x14055B040`, which is 1.14d's
+   `SKILLS_SetGolemStats`: base stats (`0x14055FB50`), the passive stats (`0x14055EF80`, 14 since engine/patches/0159)
+   and the summon resistance (`0x14055EC60`, the same four resist stats from `passive_summon_resist`). The pet is then
+   sent to the client and given the summon AI. The added part is a corpse path, for a skill with both TargetableOnly
+   (bit 20) and TargetCorpse (bit 24): the target must be a usable monster corpse, the pet is placed on it, and the
+   corpse is removed. No D2R row with do 56 has either flag (Clay, Blood and Fire Golem, and the three demons), so the
+   path never runs.
 9. **Sunder charms don't come from where D2R 3.4 drops them (gameplay).** The mod gives the six `cm3` uniques (Cold
    Rupture … Black Cleft) as charms that drop like any unique. In D2R 3.4's tables those rows are
    `firstLadderSeason`/`lastLadderSeason` 2, so outside that season they don't drop. 3.4's Sunder charms drop as
