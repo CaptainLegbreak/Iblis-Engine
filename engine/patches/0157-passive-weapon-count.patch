@@ -1,0 +1,128 @@
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-09 00:15:19.777338218 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-09 00:10:33.345061744 -0800
+@@ -1119,6 +1119,7 @@
+ }
+ 
+ extern "C" int IBLIS_SkillRequiresWeapon(int nSkillId);   // Iblis Engine: engine/platform/Mods.cpp (0153)
++extern "C" int IBLIS_SkillPassiveReqWeaponCount(int nSkillId);   // Iblis Engine: engine/platform/Mods.cpp (0157)
+ 
+ // 0x00643F80
+ static BOOL __stdcall SKILLS_CheckWeaponTypes(D2UnitStrc* pUnit, D2SkillStrc* pSkill)
+@@ -2889,13 +2890,17 @@
+         }
+ 
+         int nValue = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwPassiveCalc[i], nSkillId, nSkillLevel);
+-        if (pSkillsTxtRecord->nPassiveIType <= 0)
++        // Iblis Engine (engine/patches/0157): D2R's passivereqweaponcount in the layer's bits 14-15 over the item type
++        // (D2R 0x140337BE4), read back by SKILLS_GetWeaponMasteryBonus; 0 without the column, as 1.14d's layer
++        const int nCount = IBLIS_SkillPassiveReqWeaponCount(nSkillId);
++        if (pSkillsTxtRecord->nPassiveIType <= 0 && !nCount)
+         {
+             STATLIST_SetStat(pStatList, pSkillsTxtRecord->nPassiveStat[i], nValue, 0);
+         }
+         else
+         {
+-            STATLIST_SetStat(pStatList, pSkillsTxtRecord->nPassiveStat[i], nValue, pSkillsTxtRecord->nPassiveIType);
++            const int nIType = pSkillsTxtRecord->nPassiveIType > 0 ? (pSkillsTxtRecord->nPassiveIType & 0x3FFF) : 0;
++            STATLIST_SetStat(pStatList, pSkillsTxtRecord->nPassiveStat[i], nValue, nIType | (nCount << 14));
+         }
+     }
+ 
+@@ -3998,6 +4003,17 @@
+     }
+ }
+ 
++// Iblis Engine (engine/patches/0157): D2R 0x1403487C0, two equippable melee weapons (item type 46) in the hands.
++static int SKILLS_IblisDualWielding(D2UnitStrc* pUnit)
++{
++    D2InventoryStrc* pInventory = pUnit ? pUnit->pInventory : 0;
++    if (!pInventory)
++        return 0;
++    D2UnitStrc* pRight = INVENTORY_GetItemFromBodyLoc(pInventory, 4);
++    D2UnitStrc* pLeft = INVENTORY_GetItemFromBodyLoc(pInventory, 5);
++    return pRight && pLeft && ITEMSIsA(pRight, 0x2E) && ITEMS_CanBeEquipped(pRight) && ITEMSIsA(pLeft, 0x2E) && ITEMS_CanBeEquipped(pLeft);
++}
++
+ // 0x00645830
+ int __stdcall SKILLS_GetWeaponMasteryBonus(D2UnitStrc* pUnit, D2UnitStrc* pItem, D2SkillStrc* pSkill, int nType)
+ {
+@@ -4037,6 +4053,22 @@
+         int nValue = 0;
+         for (int i = 0; i < nCount; ++i)
+         {
++            // Iblis Engine (engine/patches/0157): a layer with D2R's weapon count (bits 14-15) is read as D2R's mastery
++            // reader 0x14033D4F0 reads it: count 1 only when not dual wielding, count 2 only when dual wielding (two
++            // equippable melee weapons in hand, D2R 0x1403487C0), item type 0 any weapon. 1.14d's layers have no count.
++            const int nLayerCount = (pStat[i].nLayer >> 14) & 3;
++            if (nLayerCount)
++            {
++                const int bDual = SKILLS_IblisDualWielding(pUnit);
++                const int nIType = pStat[i].nLayer & 0x3FFF;
++                if ((nLayerCount == 2 && !bDual) || (nLayerCount == 1 && bDual) || nLayerCount == 3)
++                    continue;
++                if (nIType && !ITEMSIsA(pItem, nIType))
++                    continue;
++                if (pStat[i].nValue > nValue)
++                    nValue = pStat[i].nValue;
++                continue;
++            }
+             if (ITEMSIsA(pItem, pStat[i].nLayer) && pStat[i].nValue > nValue)
+             {
+                 nValue = pStat[i].nValue;
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-09 00:15:19.782787850 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-08 23:21:23.842727912 -0800
+@@ -891,8 +891,6 @@
+     int (*pfnSquares)(void* pGame, int nLevelId, int nSet, int bIn);
+     // since 0154: Diablo's store box for the event's player: a line (0), shown (1), closed (2)
+     int (*pfnMenu)(void* pGame, void* pPlayer, int nOp, int a, int b, int c, int d);
+-    // since 0155: how many items of a base code the event's player has, one taken away when asked
+-    int (*pfnItem)(void* pGame, void* pPlayer, const char* szCode, int bTake);
+ };
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+ extern "C" int IBLIS_DropFlatAtXY(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nX, int nY, int nItemLevel, int nGold,
+@@ -1030,34 +1028,6 @@
+         IBLIS_SendEventWithText((D2UnitStrc*)pP, 106, 0, 0, 0);
+     return 1;
+ }
+-// Iblis Engine: a quest's item check (0155), as Diablo's PlrHasItem and RemoveInvItem: the player's items of base code
+-// szCode, worn, carried, in the belt or elsewhere, counted; with bTake the first one found destroyed (his client told)
+-D2UnitStrc* __stdcall INVENTORY_GetFirstItem(D2InventoryStrc* pInventory);
+-D2UnitStrc* __stdcall INVENTORY_GetNextItem(D2UnitStrc* pItem);
+-extern "C" int IBLIS_ItemDestroyNotify(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem);   // ITEMS/ItemMode.cpp
+-static int IBLIS_QuestItemSide(void* pG, void* pP, const char* szCode, int bTake)
+-{
+-    D2UnitStrc* pPlayer = (D2UnitStrc*)pP;
+-    if (!pG || !pPlayer || !pPlayer->pInventory || !szCode)
+-        return 0;
+-    unsigned int dwCode = 0x20202020;
+-    for (int i = 0; i < 4 && szCode[i]; ++i)
+-        dwCode = (dwCode & ~(0xFFu << (8 * i))) | ((unsigned int)(unsigned char)szCode[i] << (8 * i));
+-    int nCount = 0;
+-    D2UnitStrc* pFirst = 0;
+-    for (D2UnitStrc* pItem = INVENTORY_GetFirstItem(pPlayer->pInventory); pItem; pItem = INVENTORY_GetNextItem(pItem))
+-    {
+-        D2ItemsTxt* pRecord = pItem->dwUnitType == UNIT_ITEM ? DATATBLS_GetItemsTxtRecord(pItem->dwClassId) : 0;
+-        if (!pRecord || pRecord->dwCode != dwCode)
+-            continue;
+-        if (!pFirst)
+-            pFirst = pItem;
+-        ++nCount;
+-    }
+-    if (bTake && pFirst)
+-        IBLIS_ItemDestroyNotify((D2GameStrc*)pG, pPlayer, pFirst);
+-    return nCount;
+-}
+ // the player's playerclass.txt code (4 characters, the spaces cut)
+ static const char* IBLIS_QuestPlayerClass(D2UnitStrc* pPlayer)
+ {
+@@ -1092,7 +1062,7 @@
+     IblisQuestSide tSide = { pGame, pAt, bPlayer ? pPlayer : 0, nOriginX, nOriginY, &IBLIS_QuestDropSide, &IBLIS_QuestSpawnSide,
+                              &IBLIS_QuestSoundSide, bPlayer ? IBLIS_QuestPlayerClass(pPlayer) : "",
+                              bPlayer ? STATLIST_UnitGetStatValue(pPlayer, STAT_LEVEL, 0) : 0, &IBLIS_QuestTextSide, &IBLIS_QuestLogSide, &IBLIS_QuestSwapSide,
+-                             &IBLIS_QuestSquaresSide, &IBLIS_QuestMenuSide, &IBLIS_QuestItemSide };
++                             &IBLIS_QuestSquaresSide, &IBLIS_QuestMenuSide };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,

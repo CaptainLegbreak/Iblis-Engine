@@ -2962,7 +2962,7 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
     const std::string sName = Lower(sColumn);
     if (sName == "itemuserestrict")
         return true;
-    if (sName == "requiresweapon" || sName == "requirespettype")
+    if (sName == "requiresweapon" || sName == "requirespettype" || sName == "passivereqweaponcount")
         return true;   // D2R's skill requirements (IBLIS_SkillRequiresWeapon, IBLIS_SkillRequiresPetType)   // D2R's ItemUseRestrict: an item's cast of the skill keeps its shape restriction (IBLIS_SkillItemUseRestrict)
     for (int nCalc = 5; nCalc <= 10; ++nCalc)
         if (sName == "calc" + std::to_string(nCalc))
@@ -3736,6 +3736,20 @@ extern "C" int IBLIS_SkillRequiresWeapon(int nSkillId)
 {
     const auto& aFlags = SkillRequirements();
     return nSkillId >= 0 && static_cast<size_t>(nSkillId) < aFlags.size() && (aFlags[static_cast<size_t>(nSkillId)] & 1);
+}
+
+// skills.txt's passivereqweaponcount by skill row (D2R's column, engine/patches/0157): how many weapons of the skill's
+// passiveitype its passive stats want, 1 (one, not dual wielding) or 2 (dual wielding); 0 for any.
+static std::vector<unsigned char>& SkillPassiveReqWeaponCount()
+{
+    static std::vector<unsigned char> aCounts;
+    return aCounts;
+}
+
+extern "C" int IBLIS_SkillPassiveReqWeaponCount(int nSkillId)
+{
+    const auto& a = SkillPassiveReqWeaponCount();
+    return nSkillId >= 0 && static_cast<size_t>(nSkillId) < a.size() ? a[static_cast<size_t>(nSkillId)] : 0;
 }
 
 extern "C" int IBLIS_SkillRequiresPetType(int nSkillId)
@@ -5907,8 +5921,17 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
             aRestrict.assign(aRows.size(), 0);
             auto& aRequirements = SkillRequirements();
             aRequirements.assign(aRows.size(), 0);
+            auto& aCounts = SkillPassiveReqWeaponCount();
+            aCounts.assign(aRows.size(), 0);
             for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
             {
+                if (Lower(aHeader[nColumn]) == "passivereqweaponcount")
+                {
+                    for (size_t nRow = 0; nRow < aRows.size(); ++nRow)
+                        if (nColumn < aRows[nRow].size())
+                            aCounts[nRow] = (unsigned char)(std::atoi(aRows[nRow][nColumn].c_str()) & 3);
+                    continue;
+                }
                 const int nRequirement = Lower(aHeader[nColumn]) == "requiresweapon" ? 1 : Lower(aHeader[nColumn]) == "requirespettype" ? 2 : 0;
                 if (nRequirement)
                 {
