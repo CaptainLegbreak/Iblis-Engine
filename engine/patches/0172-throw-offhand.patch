@@ -1,0 +1,105 @@
+diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.cpp
+--- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-09 12:38:52.144578458 -0800
++++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-09 12:14:25.478139404 -0800
+@@ -1966,6 +1966,7 @@
+ extern "C" unsigned int IBLIS_ModClassModeArt(int nClass, unsigned int dwMode, unsigned int dwWClass);
+ extern "C" int IBLIS_ModClassComponentRole(int nClass, unsigned int dwMode, unsigned int dwWClass, int nComponent,
+                                            unsigned int* pdwLooks, unsigned int dwPadding);
++extern "C" const char* IBLIS_ModClassThrowOffhand(int nClass);   // Iblis Engine (0172)
+ static D2UnitStrc* GFXUTIL_ModHandItem(D2InventoryStrc* pInventory, int nBodyLoc, int bShield)
+ {
+     D2UnitStrc* pItem = INVENTORY_GetItemFromBodyLoc(pInventory, nBodyLoc);
+@@ -2007,11 +2008,20 @@
+             pItem = GFXUTIL_ModHandItem(pInventory, 5, 0);
+         break;
+     case 3:
+-        pItem = GFXUTIL_ModHandItem(pInventory, 4, 0);
+-        break;
+     case 4:
+-        pItem = GFXUTIL_ModHandItem(pInventory, 5, 0);
++    {
++        const int nHand = nRole == 3 ? 4 : 5;
++        pItem = GFXUTIL_ModHandItem(pInventory, nHand, 0);
++        // Iblis Engine: a class whose off hand holds its own item type beside a throwing weapon ("throwOffhand",
++        // 0172) draws the throwing weapon in both hands, as the stack fills them both
++        if (!pItem && IBLIS_ModClassThrowOffhand(pToken->nUnitIndex))
++        {
++            pItem = GFXUTIL_ModHandItem(pInventory, 9 - nHand, 0);
++            if (pItem && !ITEMS_CheckIfThrowable(pItem))
++                pItem = 0;
++        }
+         break;
++    }
+     case 5:
+         pItem = GFXUTIL_ModHandItem(pInventory, 4, 1);
+         if (!pItem)
+diff -ruN a/Source/D2Common/INVENTORY/Inventory.cpp b/Source/D2Common/INVENTORY/Inventory.cpp
+--- a/Source/D2Common/INVENTORY/Inventory.cpp	2026-12-09 12:38:52.086787718 -0800
++++ b/Source/D2Common/INVENTORY/Inventory.cpp	2026-12-09 12:38:50.132436554 -0800
+@@ -3551,10 +3551,42 @@
+ }
+ 
+ extern "C" int IBLIS_ModClassDualWield(int nClass);   // Iblis Engine (0146)
++extern "C" const char* IBLIS_ModClassThrowOffhand(int nClass);   // Iblis Engine (0172)
++extern "C" int __stdcall FOG_GetLinkIndexByCode(D2TxtLinkStrc* pLink, unsigned int nCode, int bLogError);
++
++// Iblis Engine: a mod class whose off hand takes only its own item type beside a throwing item ("throwOffhand",
++// docs/MODDING.md), as a bow takes only a quiver: a throwing weapon or potion goes beside that type or nothing, and
++// that type beside a throwing item or nothing. -1 when the rule doesn't apply (no such class, a type the tables lack, or
++// neither item a throwing item or of that type); else whether the two may be held together.
++extern "C" int IBLIS_ThrowOffhandPair(D2UnitStrc* pUnit, D2UnitStrc* pItem1, D2UnitStrc* pItem2)
++{
++    if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER || pUnit->dwClassId < 7 || !pItem1 || !pItem2)
++        return -1;
++    const char* szType = IBLIS_ModClassThrowOffhand(pUnit->dwClassId);
++    if (!szType)
++        return -1;
++    unsigned int nCode = 0x20202020;
++    for (int i = 0; i < 4 && szType[i]; ++i)
++        nCode = (nCode & ~(0xFFu << (8 * i))) | ((unsigned int)(unsigned char)szType[i] << (8 * i));
++    const int nType = FOG_GetLinkIndexByCode(sgptDataTables->pItemTypesLinker, nCode, 0);
++    if (nType < 0)
++        return -1;
++    const int bThrow1 = ITEMS_CheckIfThrowable(pItem1), bThrow2 = ITEMS_CheckIfThrowable(pItem2);
++    const int bOff1 = ITEMSIsA(pItem1, nType), bOff2 = ITEMSIsA(pItem2, nType);
++    if (bOff1 || bOff2)
++        return (bOff1 && bThrow2 && !bOff2) || (bOff2 && bThrow1 && !bOff1);
++    return bThrow1 || bThrow2 ? 0 : -1;
++}
+ 
+ // 0x0063DBC0
+ static int INVENTORY_CanItemsBeWieldedTogether(D2UnitStrc* pUnit, D2UnitStrc* pItem1, D2UnitStrc* pItem2)
+ {
++    const int nThrowPair = IBLIS_ThrowOffhandPair(pUnit, pItem1, pItem2);   // Iblis Engine: "throwOffhand" (0172)
++    if (nThrowPair >= 0)
++    {
++        return nThrowPair;
++    }
++
+     if (!pItem1 || !pItem2
+         || ITEMS_GetAmmoType(pItem1) && ITEMSIsA(pItem2, ITEMS_GetAmmoType(pItem1))
+         || ITEMS_GetAmmoType(pItem2) && ITEMSIsA(pItem1, ITEMS_GetAmmoType(pItem2)))
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-09 12:38:52.094706055 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-09 12:14:17.146231384 -0800
+@@ -3939,6 +3939,8 @@
+     return 1;
+ }
+ 
++extern "C" int IBLIS_ThrowOffhandPair(D2UnitStrc* pUnit, D2UnitStrc* pItem1, D2UnitStrc* pItem2);   // Iblis Engine (0172)
++
+ // 0x0055F2D0
+ int __fastcall ITEMMODE_ResolveBodySlotPair(D2UnitStrc* pUnit, D2UnitStrc* pItem, D2UnitStrc** ppPrimary, D2UnitStrc** ppOther, int* pBodyLoc)
+ {
+@@ -3959,6 +3961,11 @@
+     switch (*pBodyLoc)
+     {
+     case 4: case 5: case 11: case 12:
++        if (*ppOther)   // Iblis Engine: "throwOffhand" (0172)
++        {
++            const int nThrowPair = IBLIS_ThrowOffhandPair(pUnit, pItem, *ppOther);
++            if (nThrowPair >= 0) return nThrowPair;
++        }
+         if (ITEMS_GetAmmoType(pItem) > 0)
+         {
+             if (!*ppOther) return 1;
