@@ -1,0 +1,217 @@
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-08 20:49:02.059183734 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-08 20:49:01.128891120 -0800
+@@ -2216,12 +2216,81 @@
+ // -testherald T,M[,D]: once a game, beside each player (in -testlevel's level if given), a Herald of monstats row M at
+ // tier T, with difficulty D's Herald tiers (the game's own if not given; the difficulty is the game's again after),
+ // with -terrorzones and a mod with D2R's desecratedzones.json (docs/HERALDS.md, engine/patches/0142). -modlog gets a
+-// line per Herald: its class, tier, life, unique mods and minions.
++// line per Herald: its class, tier, life, unique mods and minions; with -testdrop N, a tally of N rolls of its treasure
++// (difficulty D's too).
+ extern "C" D2UnitStrc* MONSTERUNIQUE_IblisSpawnHerald(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nClassId, int nTier);
+ static D2GameStrc* gpIblisTestHeraldGame;
+ static int gnIblisTestHerald[8];
+ struct IblisTestHerald { D2GameStrc* pGame; int nLevel; int* pnArgs; int nArgs; };
+ 
++// With -testdrop N, N rolls of the Herald's treasure (engine/patches/0147): the class it drops by, as
++// MONSTERMODE_DropTreasure picks it in the terrorized zone (TreasureClassHerald, the tier's level boost, its
++// conditions), each roll's items taken off the ground again; -modlog gets the class and a line per unique item and
++// per base item code with how many of each came.
++extern "C" const char* IBLIS_ModTerrorTreasure(int bSuperUnique, int nRecord, int nDifficulty, int nKind);
++extern "C" int IBLIS_TerrorLevelForGame(int nLevel, int nActMask);
++void __fastcall ITEMS_DropTreasureClassById(D2GameStrc* pGame, D2UnitStrc* pMonster, D2UnitStrc* pPlayer, int nTCId, int nQuality, int nItemLevel, int bIgnoreNoDrop, D2UnitStrc** ppItems, int* pnItemsDropped, int nMaxItems);
++int __stdcall ITEMS_GetItemQuality(D2UnitStrc* pItem);
++int __stdcall ITEMS_GetFileIndex(D2UnitStrc* pItem);
++
++static void IBLIS_TestHeraldDrops(D2GameStrc* pGame, D2UnitStrc* pHerald, D2UnitStrc* pPlayer)
++{
++    const int nDrops = IBLIS_TestSwitch("-testdrop");
++    if (nDrops <= 0)
++        return;
++    const int nLevelId = DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pHerald));
++    const char* szTC = IBLIS_TerrorLevelForGame(nLevelId, pGame->pad0x6F) ? IBLIS_ModTerrorTreasure(0, pHerald->dwClassId, pGame->nDifficulty, 3) : nullptr;
++    const int nTC = szTC ? FOG_GetLinkIndex(sgptDataTables->pTreasureClassExLinker, szTC, 0) : -1;
++    char szLine[256];
++    sprintf(szLine, "  -testdrop on the Herald: class %s (%d), %d rolls, item level %d", szTC ? szTC : "(none: not terrorized, or none for the class)",
++        nTC, nDrops, ITEMS_GetItemLevelForNewItem(pHerald, nLevelId));
++    IBLIS_ModLogLine(szLine);
++    if (nTC <= 0)
++        return;
++    struct Tally { int nKey; int nCount; };
++    static Tally atUniques[64], atCodes[256];
++    int nUniques = 0, nCodes = 0, nItems = 0;
++    for (int i = 0; i < nDrops; ++i)
++    {
++        D2UnitStrc* apItems[64];
++        int nDropped = 0;
++        ITEMS_DropTreasureClassById(pGame, pHerald, pPlayer, nTC, 0, ITEMS_GetItemLevelForNewItem(pHerald, nLevelId), 1, apItems, &nDropped, 64);
++        for (int k = 0; k < nDropped; ++k)
++        {
++            D2UnitStrc* pItem = apItems[k];
++            const int bUnique = ITEMS_GetItemQuality(pItem) == 7;
++            Tally* aTally = bUnique ? atUniques : atCodes;
++            int& nCount = bUnique ? nUniques : nCodes;
++            const int nKey = bUnique ? ITEMS_GetFileIndex(pItem) : (int)pItem->dwClassId;
++            int t = 0;
++            while (t < nCount && aTally[t].nKey != nKey)
++                ++t;
++            if (t == nCount && nCount < (bUnique ? 64 : 256))
++                aTally[nCount++] = { nKey, 0 };
++            if (t < nCount)
++                ++aTally[t].nCount;
++            ++nItems;
++            SUNIT_RemoveUnit(pGame, pItem);
++        }
++    }
++    sprintf(szLine, "  -testdrop on the Herald: %d items", nItems);
++    IBLIS_ModLogLine(szLine);
++    for (int t = 0; t < nUniques; ++t)
++    {
++        const int nIndex = atUniques[t].nKey;
++        const char* szName = nIndex >= 0 && nIndex < sgptDataTables->nUniqueItemsTxtRecordCount ? sgptDataTables->pUniqueItemsTxt[nIndex].szName : "?";
++        sprintf(szLine, "    unique %s: %d", szName, atUniques[t].nCount);
++        IBLIS_ModLogLine(szLine);
++    }
++    for (int t = 0; t < nCodes; ++t)
++    {
++        D2ItemsTxt* pRecord = DATATBLS_GetItemsTxtRecord(atCodes[t].nKey);
++        const unsigned int dwCode = pRecord ? pRecord->dwCode : 0;
++        sprintf(szLine, "    item %c%c%c%c: %d", dwCode & 0xFF, (dwCode >> 8) & 0xFF, (dwCode >> 16) & 0xFF, (dwCode >> 24) & 0xFF, atCodes[t].nCount);
++        IBLIS_ModLogLine(szLine);
++    }
++}
++
+ static void __fastcall IBLIS_TestHeraldClient(D2ClientStrc* pClient, void* pContext)
+ {
+     IblisTestHerald* pTest = (IblisTestHerald*)pContext;
+@@ -2254,6 +2323,13 @@
+             STATLIST_UnitGetStatValue(pHerald, STAT_HPREGEN, 0), STATES_CheckState(pHerald, 228));
+     }
+     IBLIS_ModLogLine(szLine);
++    if (pHerald)
++    {
++        if (pTest->nArgs > 2 && pTest->pnArgs[2] >= 0 && pTest->pnArgs[2] <= 2)
++            pGame->nDifficulty = (unsigned char)pTest->pnArgs[2];
++        IBLIS_TestHeraldDrops(pGame, pHerald, pPlayer);
++        pGame->nDifficulty = nDifficulty;
++    }
+ }
+ 
+ static void IBLIS_TestHeraldUpdate(D2GameStrc* pGame)
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-08 20:49:01.998466064 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-08 20:49:01.127009736 -0800
+@@ -2255,11 +2255,35 @@
+     }
+ }
+ 
++// Iblis Engine (engine/patches/0147): D2R's treasure class level for a drop, from its 0x140441300. A monster in the
++// terrorized zone (-terrorzones) upgrades its class by its level in any difficulty, a boss and a NoRatio monster
++// too, and a Herald adds its tier's herald_treasure_class_level_boost (desecratedzones.json) to that level.
++extern "C" int IBLIS_TerrorLevelForGame(int nLevel, int nActMask);
++extern "C" int IBLIS_TerrorHeraldTier(int nDifficulty, int nTier, int* pnValues, int nValues);
++
++static int ITEMS_IblisTerrorTreasureLevel(D2GameStrc* pGame, D2UnitStrc* pMonster, int* pnLevel)
++{
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pMonster);
++    if (!pRoom || !IBLIS_TerrorLevelForGame(DUNGEON_GetLevelIdFromRoom(pRoom), pGame->pad0x6F))
++        return 0;
++    *pnLevel = STATLIST_UnitGetStatValue(pMonster, STAT_LEVEL, 0);
++    const int nStateHerald = 228, nStatHeraldTier = 367;   // D2R's states.txt herald, itemstatcost.txt heraldtier
++    if (nStateHerald < sgptDataTables->nStatesTxtRecordCount && nStatHeraldTier < sgptDataTables->nItemStatCostTxtRecordCount
++        && STATES_CheckState(pMonster, nStateHerald))
++    {
++        int anTier[3] = {};   // health, damage, treasure (IBLIS_TerrorHeraldTier's order)
++        if (IBLIS_TerrorHeraldTier(pGame->nDifficulty, STATLIST_UnitGetStatValue(pMonster, nStatHeraldTier, 0), anTier, 3))
++            *pnLevel += anTier[2];
++    }
++    return 1;
++}
++
+ // 0x0055AFA0
+ void __fastcall ITEMS_DropTreasureClassById(D2GameStrc* pGame, D2UnitStrc* pMonster, D2UnitStrc* pPlayer, int nTCId, int nQuality, int nItemLevel, int bIgnoreNoDrop, D2UnitStrc** ppItems, int* pnItemsDropped, int nMaxItems)
+ {
+     int nLevel = 0;
+-    if (pGame->bExpansion && pGame->nDifficulty > 0 && pMonster && pMonster->dwUnitType == UNIT_MONSTER)
++    if (!(pGame->bExpansion && pMonster && pMonster->dwUnitType == UNIT_MONSTER && ITEMS_IblisTerrorTreasureLevel(pGame, pMonster, &nLevel))
++        && pGame->bExpansion && pGame->nDifficulty > 0 && pMonster && pMonster->dwUnitType == UNIT_MONSTER)
+     {
+         D2MonStatsTxt* pMonStatsTxtRecord = DATATBLS_GetMonStatsTxtRecord(pMonster->dwClassId);
+         if (pMonStatsTxtRecord && !(pMonStatsTxtRecord->nMonStatsFlags[MONSTATSFLAGINDEX_NORATIO >> 3] & gdwBitMasks[MONSTATSFLAGINDEX_NORATIO & 7]) && !(pMonStatsTxtRecord->nMonStatsFlags[MONSTATSFLAGINDEX_BOSS >> 3] & gdwBitMasks[MONSTATSFLAGINDEX_BOSS & 7]))
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-08 20:49:02.011367966 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-08 20:49:01.130779096 -0800
+@@ -687,6 +687,8 @@
+     return 0;
+ }
+ 
++extern "C" int IBLIS_ModUniqueSpawnable(int nUnique);   // Iblis Engine: engine/platform/Mods.cpp (0147)
++
+ // 0x00556530
+ static int __stdcall ITEMS_CanUniqueItemBeDropped(D2GameStrc* pGame, D2UnitStrc* pItem)
+ {
+@@ -827,6 +829,7 @@
+   if(!*pnGameType && !pGame->dwGameType && (pUnique->nUniqueItemFlags[0]&gdwBitMasks[3])) continue;
+   if(pUnique->nLevel>ITEMS_GetItemLevel(pItem)) continue;
+   if((unsigned int)pItemDrop->nItemIndex>0 && pItemDrop->nItemIndex-1==i) nSelected=i;
++  else if(!IBLIS_ModUniqueSpawnable(i)) continue;   // Iblis Engine (0147): D2R's spawnable, a unique only a class or recipe names
+   gUniqueSelections[nCount].nIndex=i;
+   gUniqueSelections[nCount].nRarity=nTotalRarity;
+   ++nCount;
+@@ -2308,8 +2311,9 @@
+ // 0x1404404F0 and 0x140444920). A class with a condition is left out of the class that names it, with its chance,
+ // whenever the condition is 0 there, and a class reached first with one false drops nothing, as D2R builds the
+ // classes it rolls. The conditions D2R's tables use: cond('Difficulty', normal|nightmare|hell), cond('Desecrated') (the
+-// dropper's area terrorized for the game), cond('IsDesecratedZonesEnabled'), cond('MonsterTestElite', herald) and
+-// stat('heraldtier'.accr) (0: the Heralds aren't ported); with numbers, ( ), * / + -, comparisons, ! and ?:.
++// dropper's area terrorized for the game), cond('IsDesecratedZonesEnabled'), cond('MonsterTestElite', herald) (the
++// dropper is a Herald: state herald, engine/patches/0147) and stat('heraldtier'.accr) (the dropper's stat, a Herald's
++// tier from 1); with numbers, ( ), * / + -, comparisons, ! and ?:.
+ extern "C" const char* IBLIS_TcCondition(int nRecord);
+ extern "C" int IBLIS_TerrorLevelForGame(int nLevel, int nActMask);
+ extern "C" int IBLIS_TerrorZonesEnabled();
+@@ -2421,9 +2425,21 @@
+         }
+         if (!_stricmp(szName, "IsDesecratedZonesEnabled"))
+             return IBLIS_TerrorZonesEnabled();
+-        return 0;   // MonsterTestElite herald: no Heralds
++        if (!_stricmp(szName, "MonsterTestElite") && !_stricmp(szArg, "herald"))
++        {
++            const int nStateHerald = 228;   // D2R's states.txt herald
++            return t.pMonster && t.pMonster->dwUnitType == UNIT_MONSTER && nStateHerald < sgptDataTables->nStatesTxtRecordCount
++                && STATES_CheckState(t.pMonster, nStateHerald);
++        }
++        return 0;
+     }
+-    return 0;   // stat('heraldtier'.accr): no Heralds
++    if (!_stricmp(szFunction, "stat") && !_stricmp(szName, "heraldtier"))
++    {
++        const int nStatHeraldTier = 367;   // D2R's itemstatcost.txt heraldtier
++        return t.pMonster && nStatHeraldTier < sgptDataTables->nItemStatCostTxtRecordCount
++            ? STATLIST_UnitGetStatValue(t.pMonster, nStatHeraldTier, 0) : 0;
++    }
++    return 0;
+ }
+ 
+ static int ITEMS_IblisTcProduct(IblisTcCondition& t)
+@@ -4254,3 +4270,4 @@
+ extern int gdwDropManaPotionCodes[4] = { 540110957, 540176493, 540242029, 540307565 }; // 0x00731F60
+ 
+ extern unsigned int gnDropManaPotionCodeCount = 4; // 0x00731F70
++
+diff -ruN a/Source/D2Game/MONSTER/MonsterMode.cpp b/Source/D2Game/MONSTER/MonsterMode.cpp
+--- a/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-08 20:49:01.957483707 -0800
++++ b/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-08 20:49:01.131891000 -0800
+@@ -726,7 +726,11 @@
+     // Zone treasure class, D2R's TreasureClassDesecrated columns, when a mod gives one
+     if (pGame->bExpansion && IBLIS_TerrorLevelForGame(nLevelId, pGame->pad0x6F))
+     {
+-        const int nKind = MONSTERUNIQUE_CheckMonTypeFlag(hUnit, 4) ? 1 : MONSTERUNIQUE_CheckMonTypeFlag(hUnit, 8) ? 2 : 0;
++        // and a Herald (state herald, D2R's 228) its class's TreasureClassHerald (engine/patches/0147), when it has one
++        const int nStateHerald = 228;
++        const int bHerald = nSuperUniqueId == -1 && nStateHerald < sgptDataTables->nStatesTxtRecordCount && STATES_CheckState(hUnit, nStateHerald)
++            && IBLIS_ModTerrorTreasure(0, hUnit->dwClassId, nDifficulty, 3);
++        const int nKind = bHerald ? 3 : MONSTERUNIQUE_CheckMonTypeFlag(hUnit, 4) ? 1 : MONSTERUNIQUE_CheckMonTypeFlag(hUnit, 8) ? 2 : 0;
+         const char* szTerror = nSuperUniqueId != -1 ? IBLIS_ModTerrorTreasure(1, nSuperUniqueId, nDifficulty, 0)
+                                                     : IBLIS_ModTerrorTreasure(0, hUnit->dwClassId, nDifficulty, nKind);
+         if (szTerror)
