@@ -48,7 +48,11 @@ Severity: **gameplay** changes what happens; **visual** changes only what is dra
    skills gained bonuses in the same columns too, such as Valkyrie, Iron Golem, Revive and Shadow Warrior (R3).
 2. **Warlock skills can be cast without what D2R requires (gameplay).**
    - `requiresweapon` is dropped: Hex Bane, Siphon and Purge, Echoing Strike, Blade Warp, Cleave and Mirrored Blades.
-   - `requirespettype` is dropped: Death Mark, Engorge, Blood Boil and Consume, which need a demon.
+     **Carried (engine/patches/0153, 2026-12-08).** It is bit 45 of D2R's skill flags. D2Common's weapon-type check
+     (`0x14033F2C6`) wants an item of type 45 (weapon) in one hand.
+   - `requirespettype` is dropped: Death Mark, Engorge, Blood Boil and Consume, which need a demon. **Carried
+     (engine/patches/0153).** It is bit 44. Only D2R's client tests it (`0x14021B170`, after the use state): a player
+     with no pet of the skill's pettype gets use state 9.
    - `passivereqweaponcount` is dropped: Levitate and the Hexes.
    - `periodicClearAura` is dropped: Consume.
 3. **Sigil Death misses its fourth aura event (gameplay).** D2R gives it `auraevent4` = install with function 34, and
@@ -168,7 +172,8 @@ These belong to steps the plan hasn't reached (docs/RESURRECTED.md R3, R4, R6). 
 
 1. Fill missile server hit 60 (the axe's bolts). It is a small port. Done (engine/patches/0152).
 2. Carry the dropped skill columns that change play, as engine columns beside skills.txt the way `ItemUseRestrict` is:
-   - `requiresweapon`, `requirespettype` and `passivereqweaponcount`, each with D2R's check traced first;
+   - `requiresweapon`, `requirespettype` and `passivereqweaponcount`, each with D2R's check traced first (the first
+     two done, engine/patches/0153);
    - passive stats 6-14;
    - a fourth aura event.
 3. Port Echoing Strike's hit 34, Bind Demon's channel do 4 and server start 67.

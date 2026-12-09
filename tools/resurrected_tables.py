@@ -584,6 +584,10 @@ def main():
         # and skills' ItemUseRestrict: an item's cast keeps the skill's shape restriction (engine/patches/0133)
         if table == 'skills' and 'itemuserestrict' in dlow:
             cols.append(('ItemUseRestrict', dlow.index('itemuserestrict')))
+        # and requiresweapon and requirespettype: a weapon in hand, a pet of the skill's pettype (engine/patches/0153)
+        for c in ('requiresweapon', 'requirespettype'):
+            if table == 'skills' and c in dlow:
+                cols.append((c, dlow.index(c)))
         # and missiles' Radius, a formula (engine/patches/0044)
         if table == 'skills':
             for n in range(5, 11):

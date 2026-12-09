@@ -2952,7 +2952,9 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
         return false;
     const std::string sName = Lower(sColumn);
     if (sName == "itemuserestrict")
-        return true;   // D2R's ItemUseRestrict: an item's cast of the skill keeps its shape restriction (IBLIS_SkillItemUseRestrict)
+        return true;
+    if (sName == "requiresweapon" || sName == "requirespettype")
+        return true;   // D2R's skill requirements (IBLIS_SkillRequiresWeapon, IBLIS_SkillRequiresPetType)   // D2R's ItemUseRestrict: an item's cast of the skill keeps its shape restriction (IBLIS_SkillItemUseRestrict)
     for (int nCalc = 5; nCalc <= 10; ++nCalc)
         if (sName == "calc" + std::to_string(nCalc))
             return true;   // D2R's calc5-calc10, formulas (IBLIS_ModSkillExtraCalc)
@@ -3711,6 +3713,26 @@ extern "C" int IBLIS_SkillItemUseRestrict(int nSkillId)
 {
     const auto& aFlags = SkillItemUseRestrict();
     return nSkillId >= 0 && static_cast<size_t>(nSkillId) < aFlags.size() ? aFlags[static_cast<size_t>(nSkillId)] : 0;
+}
+
+// skills.txt's requiresweapon (bit 1) and requirespettype (bit 2) by skill row (D2R's columns, engine/patches/0153): the
+// skill wants a weapon (item type 45) in a hand, or a pet of its pettype.
+static std::vector<unsigned char>& SkillRequirements()
+{
+    static std::vector<unsigned char> aFlags;
+    return aFlags;
+}
+
+extern "C" int IBLIS_SkillRequiresWeapon(int nSkillId)
+{
+    const auto& aFlags = SkillRequirements();
+    return nSkillId >= 0 && static_cast<size_t>(nSkillId) < aFlags.size() && (aFlags[static_cast<size_t>(nSkillId)] & 1);
+}
+
+extern "C" int IBLIS_SkillRequiresPetType(int nSkillId)
+{
+    const auto& aFlags = SkillRequirements();
+    return nSkillId >= 0 && static_cast<size_t>(nSkillId) < aFlags.size() && (aFlags[static_cast<size_t>(nSkillId)] & 2);
 }
 
 extern "C" int IBLIS_SkillExtraParam(int nSkillId, int nParam)
@@ -5839,8 +5861,18 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
             aCalcs.assign(aRows.size(), std::array<std::string, 6>{});
             auto& aRestrict = SkillItemUseRestrict();
             aRestrict.assign(aRows.size(), 0);
+            auto& aRequirements = SkillRequirements();
+            aRequirements.assign(aRows.size(), 0);
             for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
             {
+                const int nRequirement = Lower(aHeader[nColumn]) == "requiresweapon" ? 1 : Lower(aHeader[nColumn]) == "requirespettype" ? 2 : 0;
+                if (nRequirement)
+                {
+                    for (size_t nRow = 0; nRow < aRows.size(); ++nRow)
+                        if (nColumn < aRows[nRow].size() && std::atoi(aRows[nRow][nColumn].c_str()) != 0)
+                            aRequirements[nRow] |= (unsigned char)nRequirement;
+                    continue;
+                }
                 if (Lower(aHeader[nColumn]) == "itemuserestrict")
                 {
                     for (size_t nRow = 0; nRow < aRows.size(); ++nRow)

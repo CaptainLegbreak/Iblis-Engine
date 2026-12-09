@@ -1,0 +1,62 @@
+diff -ruN a/Source/D2Client/Unknown_004D9FC0.cpp b/Source/D2Client/Unknown_004D9FC0.cpp
+--- a/Source/D2Client/Unknown_004D9FC0.cpp	2026-12-08 22:58:31.908596329 -0800
++++ b/Source/D2Client/Unknown_004D9FC0.cpp	2026-12-08 22:56:39.557980314 -0800
+@@ -10,6 +10,8 @@
+ #include "D2ClientFuncs.h"
+ 
+ #include "D2Structs.h"
++#include "D2Skills.h"
++#include "D2Txt.h"
+ 
+ #include "D2LevelTxt.h"
+ 
+@@ -37,6 +39,8 @@
+ typedef char check_scalar_width[sizeof(unsigned int)==4? 1 : D2_LAYOUT_CHECK_FAIL];
+ 
+ 
++extern "C" int IBLIS_SkillRequiresPetType(int nSkillId);   // Iblis Engine: engine/platform/Mods.cpp (0153)
++
+ // 0x004D9FC0
+ extern "C" int __fastcall PLRSKILLS_GetSkillUseState(D2UnitStrc* unit,D2SkillStrc* skill)
+ {
+@@ -50,5 +54,13 @@
+         if (first < second)
+             return 8;
+     }
++    // Iblis Engine (engine/patches/0153): D2R's requirespettype (its client check 0x14021B170): a player's skill that
++    // needs a pet of its pettype (the Warlock's Death Mark, Engorge, Blood Boil, Consume need a demon) can't be used
++    // without one. D2R answers 9, a state 1.14d's client has no speech for, so the engine answers 2 (as a skill
++    // the weapon doesn't allow), which keeps it from being cast the same way.
++    D2SkillsTxt* pSkillsTxt = skill ? skill->pSkillsTxt : 0;
++    if (pSkillsTxt && unit && unit->dwUnitType == UNIT_PLAYER && pSkillsTxt->nPetType > 0
++        && IBLIS_SkillRequiresPetType(pSkillsTxt->nSkillId) && ROSTERPETS_CountPets(unit, pSkillsTxt->nPetType) <= 0)
++        return 2;
+     return 0;
+ }
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-08 22:58:32.222098467 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-08 22:32:18.144767594 -0800
+@@ -1118,6 +1118,8 @@
+     return FALSE;
+ }
+ 
++extern "C" int IBLIS_SkillRequiresWeapon(int nSkillId);   // Iblis Engine: engine/platform/Mods.cpp (0153)
++
+ // 0x00643F80
+ static BOOL __stdcall SKILLS_CheckWeaponTypes(D2UnitStrc* pUnit, D2SkillStrc* pSkill)
+ {
+@@ -1158,6 +1160,14 @@
+         }
+     }
+ 
++    // Iblis Engine (engine/patches/0153): D2R's requiresweapon (0x14033F2C6): a weapon (item type 45) in one hand
++    if (IBLIS_SkillRequiresWeapon(pSkillsTxtRecord->nSkillId)
++        && !(pRightHandItem && ITEMS_CheckItemTypeIdByItemId(pRightHandItem->dwClassId, 45))
++        && !(pLeftHandItem && ITEMS_CheckItemTypeIdByItemId(pLeftHandItem->dwClassId, 45)))
++    {
++        return FALSE;
++    }
++
+     if (SKILLS_IsItemAllowedForSkill(pRightHandItem, pLeftHandItem, pSkillsTxtRecord, 0))
+     {
+         return SKILLS_IsItemAllowedForSkill(pLeftHandItem, pRightHandItem, pSkillsTxtRecord, 1);
