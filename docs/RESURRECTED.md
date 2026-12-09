@@ -136,6 +136,18 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - Blood Golem: new calc1-3 and param7, whose 1.14d readers weren't found;
      - Fire Golem: a corpse-explosion missile and calc2-4;
    Checked rows now also carry D2R's passive stats 6-14 as engine columns.
+   - **Paladin (2026-12-09): 11 of 12 taken.**
+     - Sacrifice: the life it costs now falls from 8% to 1% with the level.
+     - Holy Bolt, Holy Fire and the other auras: synergies and damage.
+     - Conversion: its chance.
+     - Smite: calc2 is only reordered.
+     - Fist of the Heavens and Conviction: generic columns. Conviction no longer needs a melee weapon.
+     - Inert in the engine:
+       - Charge's, Blessed Hammer's and the elemental auras' new params and calcs, read by none of their 1.14d
+         functions.
+   - **Paladin held (1), for code:**
+     - Sanctuary: D2R moves its undead bonuses from aura stats to passive stats. The engine applies passive stats
+       only with a passive state, which Sanctuary has none of, so taking it would drop the bonuses.
 3. **New function numbers on 1.14d skills**, each ported with its code:
    - Frenzy's server start 67 and D2R's server do 9;
    - Impale's client start 55 and its aura state;
