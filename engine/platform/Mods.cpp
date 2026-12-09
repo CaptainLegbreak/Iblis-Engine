@@ -175,7 +175,7 @@ struct ModPlace
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
 };
 
-// "forms": a shape-shift skill whose form follows the weapons in hand (D2Game SKILLS/SkillDruid.cpp, engine/patches/0160)
+// "forms": a shape-shift skill whose form follows the weapons in hand (D2Game SKILLS/SkillDruid.cpp, engine/patches/0162)
 struct ModFormRule
 {
     std::string sState;                 // states.txt name
@@ -2009,7 +2009,7 @@ static const ModClass* ModClassAt(int nClass)
 }
 
 // The weapon-picked forms the profile's mods give with their manifests' "forms" (docs/MODDING.md, "Forms"), for D2Game
-// SKILLS/SkillDruid.cpp (engine/patches/0160). A later mod's form for a skill comes first, so it wins.
+// SKILLS/SkillDruid.cpp (engine/patches/0162). A later mod's form for a skill comes first, so it wins.
 static std::vector<const ModForm*> ModForms()
 {
     std::vector<const ModForm*> aForms;

@@ -185,7 +185,7 @@ tables and a manifest entry do; without such a mod they stay as 1.14d has them (
 form their `aurastate` names: the state (`transform` 1, `restrict` 1, `gfxtype` 1) draws the player as the monster
 `gfxclass` names, with 1.14d's stand-ins for the modes that monster lacks (run as walk, cast and a second attack as
 the first, block as get-hit), and the skills.txt `restrict` and `state` columns say which skills work in it. A mod
-can let the weapons in hand pick the form instead (`"forms"` in the manifest; engine/patches/0160-weapon-forms.patch):
+can let the weapons in hand pick the form instead (`"forms"` in the manifest; engine/patches/0162-weapon-forms.patch):
 
 ```json
 "forms": [ { "skill": "Ancestral Form", "states": [

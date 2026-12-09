@@ -1,11 +1,11 @@
 diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
---- a/Source/D2Game/GAME/Game.cpp	2026-12-09 02:23:14.304810566 -0800
-+++ b/Source/D2Game/GAME/Game.cpp	2026-12-09 02:17:29.968401608 -0800
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-09 02:26:56.401701166 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-09 02:26:49.225450010 -0800
 @@ -2480,6 +2480,14 @@
      }
  }
  
-+// Iblis Engine: weapon-picked forms (D2Game SKILLS/SkillDruid.cpp; engine/patches/0160)
++// Iblis Engine: weapon-picked forms (D2Game SKILLS/SkillDruid.cpp; engine/patches/0162)
 +extern "C" int IBLIS_FormsActive();
 +extern "C" void IBLIS_FormsUpdatePlayer(D2UnitStrc* pUnit);
 +static void __fastcall IBLIS_FormsClient(D2ClientStrc* pClient, void* pContext)
@@ -21,7 +21,7 @@ diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
      if (!(pGame->dwGameFrame % 25) || IBLIS_TestEveryFrame())
          IBLIS_TestUpdate(pGame);
 +
-+    // Iblis Engine: a player in a mod's weapon-picked form takes the form his hands now pick (engine/patches/0160);
++    // Iblis Engine: a player in a mod's weapon-picked form takes the form his hands now pick (engine/patches/0162);
 +    // without a mod's "forms" nothing is checked
 +    if (IBLIS_FormsActive())
 +        GAME_ForEachIngameClient(pGame, IBLIS_FormsClient, 0);
@@ -29,14 +29,14 @@ diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
  
  // 0x0052D240
 diff -ruN a/Source/D2Game/SKILLS/SkillDruid.cpp b/Source/D2Game/SKILLS/SkillDruid.cpp
---- a/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-09 02:23:14.334161336 -0800
-+++ b/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-09 02:23:13.093071518 -0800
+--- a/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-09 02:26:56.431931111 -0800
++++ b/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-09 02:26:49.226234611 -0800
 @@ -557,11 +557,204 @@
      UnitUpdateAnimRateAndVel(pUnit, ".\\SKILLS\\SkillDruid.cpp", 300);
  }
  
 +// Iblis Engine: weapon-picked forms (a mod manifest's "forms", engine/platform/Mods.cpp; docs/MODDING.md, "Forms";
-+// engine/patches/0160): a shape-shift skill whose form follows the weapons in the player's hands. Its rules, in
++// engine/patches/0162): a shape-shift skill whose form follows the weapons in the player's hands. Its rules, in
 +// order, name a state and what the hands must hold for it (an item type, a two-handed weapon, or nothing); the first
 +// that matches is the form, cast and while it lasts. With no mod form, nothing here changes the game.
 +extern "C" int IBLIS_ModFormCount();
@@ -225,7 +225,7 @@ diff -ruN a/Source/D2Game/SKILLS/SkillDruid.cpp b/Source/D2Game/SKILLS/SkillDrui
  {
      D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
 -    if (!pSkillsTxtRecord || pSkillsTxtRecord->nAuraState < 0 || pSkillsTxtRecord->nAuraState >= sgptDataTables->nStatesTxtRecordCount)
-+    // Iblis Engine: a mod's weapon-picked form takes the state its rules give for the weapons in hand (0160)
++    // Iblis Engine: a mod's weapon-picked form takes the state its rules give for the weapons in hand (0162)
 +    int nState = pSkillsTxtRecord ? pSkillsTxtRecord->nAuraState : -1;
 +    if (const IblisForm* pForm = IBLIS_FormForSkill(nSkillId))
 +    {
