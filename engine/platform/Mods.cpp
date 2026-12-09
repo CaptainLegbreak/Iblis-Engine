@@ -4921,6 +4921,8 @@ struct IblisQuestSide
     int (*pfnCinematic)(void* pGame, void* pPlayer, int nCinematic, int bLeave);
     // since 0174: Diablo's ending: the level's other monsters die, each player's view goes to a place, then the cinematic
     int (*pfnEnding)(void* pGame, void* pAt, int nX, int nY, int nTicks, int nCinematic);
+    // since 0176: the event's player as the ItemUser and User commands' user (an IblisItemUseSide), or null
+    const void* pUserSide;
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -6052,6 +6054,10 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
     tEvent.nPlayerLevel = gpQuestSide ? gpQuestSide->nPlayerLevel : 0;
     tEvent.nGameSeed = gpQuestSide ? gpQuestSide->nGameSeed : 0;   // 0161
     gbQuestTalkTaken = 0;
+    // the ItemUser and User commands act on the event's player (0176), as for an item he uses or an object he operates
+    const IblisItemUseSide* pOuterUser = gpItemUseSide;
+    if (gpQuestSide && gpQuestSide->pUserSide)
+        gpItemUseSide = static_cast<const IblisItemUseSide*>(gpQuestSide->pUserSide);
     static const char* const aszNames[] = { "?", "enter", "kill", "pickup", "drop", "use", "object", "talk", "join", "menu" };
     const std::string sWas = Initialising();
     for (const auto& pMod : State().aMods)   // load order
@@ -6068,6 +6074,7 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
         }
     }
     Initialising() = sWas;
+    gpItemUseSide = pOuterUser;
 }
 
 // A line for ModLog.txt (-modlog), from the game's side of a mod feature.
