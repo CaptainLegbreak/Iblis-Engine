@@ -97,7 +97,9 @@ code turns up, for instance in the retail executable, the curve and the trigger 
 
 1. The spawn (`0x140498810`), reachable with a test switch: done (engine/patches/0142). The eligibility test,
    conversion check and token cap move to step 2, with the trigger that uses them.
-2. The kill trigger, the zone kill count and the curve, the `heraldspawner` missile and its hit, and the tier rising.
+2. The kill trigger, the zone kill count and the curve, the `heraldspawner` missile and its hit, and the tier rising:
+   done (engine/patches/0143). D2R's Herald tokens are left out: nothing in the image gains one, so its conversion of
+   new monsters never happens in the code there is.
 3. The Herald treasure classes and the 3.4 Sunder charms. This needs the PreCrafted charms, the six cube recipes and
    the Crafted charms' property groups, and drops the season-2 charms that now drop anywhere.
 4. The unique-mod pool and the unique mod 30 boost in Hell Terror Zones.
