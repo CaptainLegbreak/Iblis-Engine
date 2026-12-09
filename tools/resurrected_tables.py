@@ -594,6 +594,12 @@ def main():
             for n in range(5, 11):
                 if f'calc{n}' in dlow:
                     cols.append((f'calc{n}', dlow.index(f'calc{n}')))
+        # and passivestat6-passivestat14 with their passivecalcs: D2R's nine more passive stats (engine/patches/0159)
+        if table == 'skills':
+            for n in range(6, 15):
+                for c in ('passivestat%d' % n, 'passivecalc%d' % n):
+                    if c in dlow:
+                        cols.append((c, dlow.index(c)))
         if table == 'missiles' and 'radius' in dlow:
             cols.append(('Radius', dlow.index('radius')))
         # and uniqueitems' spawnable, 0 written out: a unique only a treasure class or a recipe names (engine/patches/0147)

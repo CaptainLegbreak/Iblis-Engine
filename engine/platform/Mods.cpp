@@ -2979,6 +2979,9 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
     for (int nCalc = 5; nCalc <= 10; ++nCalc)
         if (sName == "calc" + std::to_string(nCalc))
             return true;   // D2R's calc5-calc10, formulas (IBLIS_ModSkillExtraCalc)
+    for (int nPassive = 6; nPassive <= 14; ++nPassive)
+        if (sName == "passivestat" + std::to_string(nPassive) || sName == "passivecalc" + std::to_string(nPassive))
+            return true;   // D2R's passivestat6-14 and passivecalc6-14 (IBLIS_ModSkillExtraPassive, engine/patches/0159)
     if (sName.size() < 6 || sName.compare(0, 5, "param") != 0)
         return false;
     const int nParam = std::atoi(sName.c_str() + 5);
@@ -3582,6 +3585,24 @@ static std::vector<std::array<std::string, 6>>& SkillExtraCalcs()
 {
     static std::vector<std::array<std::string, 6>> aCalcs;
     return aCalcs;
+}
+
+// skills.txt's passivestat6-passivestat14 and passivecalc6-passivecalc14 by skill row, from the merged table: D2R's
+// nine more passive stats (stat names and formulas), resolved and compiled by the game's table loader
+// (D2Common/DATATBLS/DataTbls.cpp, IBLIS_SkillPassiveStat; engine/patches/0159).
+static std::vector<std::array<std::string, 18>>& SkillExtraPassives()
+{
+    static std::vector<std::array<std::string, 18>> aPassives;
+    return aPassives;
+}
+
+extern "C" const char* IBLIS_ModSkillExtraPassive(int nRow, int nPassive, int bCalc)
+{
+    const auto& a = SkillExtraPassives();
+    if (nRow < 0 || static_cast<size_t>(nRow) >= a.size() || nPassive < 6 || nPassive > 14)
+        return nullptr;
+    const std::string& sValue = a[static_cast<size_t>(nRow)][static_cast<size_t>((nPassive - 6) * 2 + (bCalc ? 1 : 0))];
+    return sValue.empty() ? nullptr : sValue.c_str();
 }
 
 extern "C" const char* IBLIS_ModSkillExtraCalc(int nRow, int nCalc)
@@ -5935,8 +5956,25 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
             aRequirements.assign(aRows.size(), 0);
             auto& aCounts = SkillPassiveReqWeaponCount();
             aCounts.assign(aRows.size(), 0);
+            auto& aPassives = SkillExtraPassives();
+            aPassives.assign(aRows.size(), std::array<std::string, 18>{});
             for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
             {
+                const std::string sLower = Lower(aHeader[nColumn]);
+                if (sLower.compare(0, 11, "passivestat") == 0 || sLower.compare(0, 11, "passivecalc") == 0)
+                {
+                    const int nPassive = std::atoi(sLower.c_str() + 11);
+                    const int bCalc = sLower[7] == 'c';
+                    for (size_t nRow = 0; nRow < aRows.size(); ++nRow)
+                        if (nColumn < aRows[nRow].size() && nPassive >= 6 && nPassive <= 14)
+                        {
+                            std::string sValue = aRows[nRow][nColumn];
+                            if (sValue.size() >= 2 && sValue.front() == '"' && sValue.back() == '"')
+                                sValue = sValue.substr(1, sValue.size() - 2);
+                            aPassives[nRow][static_cast<size_t>((nPassive - 6) * 2 + bCalc)] = sValue;
+                        }
+                    continue;
+                }
                 if (Lower(aHeader[nColumn]) == "passivereqweaponcount")
                 {
                     for (size_t nRow = 0; nRow < aRows.size(); ++nRow)
