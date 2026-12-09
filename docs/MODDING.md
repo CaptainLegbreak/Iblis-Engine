@@ -580,6 +580,12 @@ each movie a file the game reads (in the mod, as `data\\global\\...`). A `quest.
 and Exit does: Diablo's ending after Diablo's death. Keys and clicks still queued for the game before a movie don't
 skip it. The movies play where 1.14d plays its own (`-sdl`, the default, or the DirectDraw and Direct3D renderers);
 the x64 build reads Bink (`.bik`) and Smacker (`.smk`, Iblis-64 #81).
+A cinematic can also be `{ "title": "a string key", "movies": [ ... ] }`, and a manifest's `"cinematicsTab"` (a string
+key, the tab's name) gives the main menu's Cinematics screen a second tab (engine/patches/0171-cinematics-tab.patch):
+the two tabs, Diablo II and the mod's, stand where the screen's title was, and the mod's lists its cinematics that
+have a title, in the manifest's order (seven at most), each played as the menu plays Diablo II's (a key or a click
+skips a movie), then back to the tab. They are all there from the start (Diablo II's open as its acts are done). The
+first mod in load order with a `"cinematicsTab"` has the tab. Only the expansion's screen has it.
 
 In a Diablo I place a unit two sub-tiles across meets the squares' own bits at its sub-tile only
 (engine/patches/0149-d1-narrow-ways.patch), so it walks Diablo's ways one square wide.

@@ -223,6 +223,8 @@ struct Mod
     std::vector<ModForm> aForms;        // "forms": weapon-picked shape-shift forms (IBLIS_ModForm...)
     std::vector<ModPull> aPulls;        // "pulls": skills whose missiles pull (IBLIS_ModPull...)
     std::vector<std::pair<std::string, std::vector<std::string>>> aCinematics;   // "cinematics": name -> movies (0169)
+    std::vector<std::string> aCinematicTitles;   // each cinematic's "title" (a string key), "" for none: on the menu's tab (0171)
+    std::string sCinematicsTab;                  // "cinematicsTab": the main menu's cinematics tab of its own, a string key (0171)
 };
 
 struct ModState
@@ -1017,17 +1019,35 @@ void ReadManifest(Mod& tMod)
             Bad();
         for (const auto& tMember : pCinematics->aMembers)
         {
-            if (tMember.first.empty() || tMember.second.eType != Json::Array || tMember.second.aItems.empty())
+            // [ movies ], or (0171) { "title": a string key, the menu's name for it, "movies": [ movies ] }
+            const Json* pMovies = &tMember.second;
+            std::string sTitle;
+            if (tMember.second.eType == Json::Object)
+            {
+                const Json* pTitle = tMember.second.Get("title");
+                pMovies = tMember.second.Get("movies");
+                if (pTitle && (pTitle->eType != Json::String || pTitle->sValue.empty()))
+                    Bad();
+                sTitle = pTitle ? pTitle->sValue : std::string();
+            }
+            if (tMember.first.empty() || !pMovies || pMovies->eType != Json::Array || pMovies->aItems.empty())
                 Bad();
             std::vector<std::string> aMovies;
-            for (const Json& tMovie : tMember.second.aItems)
+            for (const Json& tMovie : pMovies->aItems)
             {
                 if (tMovie.eType != Json::String || tMovie.sValue.empty() || tMovie.sValue.size() >= 0x100)
                     Bad();
                 aMovies.push_back(tMovie.sValue);
             }
             tMod.aCinematics.emplace_back(tMember.first, aMovies);
+            tMod.aCinematicTitles.push_back(sTitle);
         }
+    }
+    if (const Json* pTab = tManifest.Get("cinematicsTab"))   // 0171
+    {
+        if (pTab->eType != Json::String || pTab->sValue.empty())
+            Fail("The mod \"" + tMod.sId + "\": \"cinematicsTab\" in manifest.json is a string key, the tab's name.");
+        tMod.sCinematicsTab = pTab->sValue;
     }
     if (const Json* pPlaces = tManifest.Get("places"))
     {
@@ -5046,6 +5066,47 @@ extern "C" const char* IBLIS_ModCinematicMovie(int nCinematic, int nMovie)
             if (++nIndex == nCinematic)
                 return nMovie >= 0 && nMovie < static_cast<int>(tCinematic.second.size()) ? tCinematic.second[nMovie].c_str() : nullptr;
     return nullptr;
+}
+// The main menu's cinematics tab of a mod's own (0171): the first mod in load order with "cinematicsTab"; its label,
+// and the cinematics with a "title" on it, in its manifest's order (nSlot from 0): the cinematic's number (as
+// IBLIS_ModCinematicMovie takes it) and its title, or 0 past the last.
+static const Mod* CinematicsTabMod()
+{
+    for (const auto& pMod : State().aMods)
+        if (!pMod->sCinematicsTab.empty())
+            return pMod.get();
+    return nullptr;
+}
+extern "C" int IBLIS_ModCinematicsTab(const wchar_t** ppLabel)
+{
+    const Mod* pTab = CinematicsTabMod();
+    if (!pTab)
+        return 0;
+    static const wchar_t wszNone[] = { 0 };
+    if (!IBLIS_ModStringByKey(pTab->sCinematicsTab.c_str(), ppLabel))
+        *ppLabel = wszNone;
+    return 1;
+}
+extern "C" int IBLIS_ModMenuCinematic(int nSlot, const wchar_t** ppTitle)
+{
+    const Mod* pTab = CinematicsTabMod();
+    if (!pTab || nSlot < 0)
+        return 0;
+    int nIndex = 0;
+    for (const auto& pMod : State().aMods)
+    {
+        for (size_t i = 0; i < pMod->aCinematics.size(); ++i)
+        {
+            ++nIndex;
+            if (pMod.get() != pTab || pMod->aCinematicTitles[i].empty() || nSlot--)
+                continue;
+            static const wchar_t wszNone[] = { 0 };
+            if (!IBLIS_ModStringByKey(pMod->aCinematicTitles[i].c_str(), ppTitle))
+                *ppTitle = wszNone;
+            return nIndex;
+        }
+    }
+    return 0;
 }
 static int QuestCinematic(const char* szName, int bLeave)
 {
