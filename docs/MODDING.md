@@ -345,7 +345,8 @@ the create screen for at most eight.
   art made for another body, as the Scions' sprites are mercenary art whose weapon and shield pieces sit on spare
   component slots, a tab-separated table (`Mode`, `WClass`, `Component`, `Role`, `Tokens`) says per animation and
   component where its token comes from: `body` (the body armour's weight: `Tokens` lists the light, medium and heavy
-  tokens, `LIT,MED,HVY`, a missing heavier one taking the one before; a helm slot can list `FHM,GHM`), `weapon` (the
+  tokens, `LIT,MED,HVY`, a missing heavier one taking the one before; a helm slot can list `FHM,GHM`; after a `;`, the
+  same with a helmet worn, `LIT,MED;LIH,MEH`, engine/patches/0151-helmet-looks.patch), `weapon` (the
   weapon held), `right` and `left` (the weapon in that hand, for a class that holds two), `shield`, or `none` (not
   drawn); the token of a weapon or shield role is the item's look (items' gfx code, `ssd`, `buc`), and a component with
   nothing in its hand is not drawn. A row with Component `*` and Role `mode` draws and times an animation the art lacks
