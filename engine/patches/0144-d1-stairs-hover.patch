@@ -1,0 +1,213 @@
+diff -ruN a/Source/D2Client/GAME/Select.cpp b/Source/D2Client/GAME/Select.cpp
+--- a/Source/D2Client/GAME/Select.cpp	2026-12-08 19:56:05.523181576 -0800
++++ b/Source/D2Client/GAME/Select.cpp	2026-12-08 19:56:02.384106882 -0800
+@@ -20,6 +20,7 @@
+ #include "D2LanguageNames.h"
+ #include "D2ClientApi.h"
+ #include "D2ClientDecls.h"
++#include "IblisD1Level.h"   // Iblis Engine (0144)
+ struct D2PoolSystemStrc;
+ struct D2ActiveRoomStrc;
+ struct D2SkillStrc;
+@@ -754,6 +755,48 @@
+ void __stdcall DUNGEON_GetAdjacentRoomsListFromRoom(D2ActiveRoomStrc* pRoom, D2ActiveRoomStrc*** pppRoomList, int* pnNumRooms); // 0x00619790
+ 
+ 
++// Iblis Engine: Diablo's stairs under the cursor (engine/patches/0144; devilution trigs.cpp CheckTrigForce, ForceL1Trig
++// and the rest): in a place whose exits are Diablo's stairs (0134), when the square under the cursor (client point nX,
++// nY) shows one of an exit's "pieces", that exit's hidden portal, which a click then takes as Diablo walks to the
++// stair's trigger square; else 0. An exit not open has no portal, so it has no name either, as Diablo's town warps.
++extern "C" int IBLIS_ModPlaceExitsAsStairs(int nLevelId);
++extern D2UnitStrc* gapClientUnitTable[6 * 0x80];   // UNIT/CUnit.cpp
++static D2UnitStrc* SELECT_D1StairsUnderCursor(D2ActiveRoomStrc* pRoom, int nX, int nY)
++{
++    if (!pRoom || !pRoom->pDrlgRoom || !pRoom->pDrlgRoom->ptDrlgLevel || !pRoom->pDrlgRoom->ptDrlgLevel->pDrlg)
++        return 0;
++    const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
++    if (nLevelId <= 136 || !IBLIS_ModPlaceExitsAsStairs(nLevelId))
++        return 0;
++    D2DrlgLevelStrc* pLevel = pRoom->pDrlgRoom->ptDrlgLevel;
++    const unsigned int nSeed = pLevel->pDrlg->dwGameLowSeed;
++    const IblisD1Level* pD1 = IBLIS_ModD1Level(nLevelId, nSeed);
++    int nSubX = nX, nSubY = nY;
++    DUNGEON_ClientToGameSubtileCoords(&nSubX, &nSubY);
++    const int nRelX = nSubX - 5 * pLevel->nPosX, nRelY = nSubY - 5 * pLevel->nPosY;
++    if (!pD1 || nRelX < 0 || nRelY < 0)
++        return 0;
++    const int nExit = IBLIS_ModD1ExitAtSquare(nLevelId, nSeed, nRelX / 2, nRelY / 2);
++    for (int e = 0; nExit >= 0 && e < pD1->nExits; ++e)
++    {
++        if (pD1->aExits[e][0] != nExit)
++            continue;
++        const int nPortalX = 5 * pLevel->nPosX + 2 * pD1->aExits[e][1] + 1, nPortalY = 5 * pLevel->nPosY + 2 * pD1->aExits[e][2] + 1;
++        for (int i = 0; i < 0x80; ++i)   // the client's objects (UNIT/CUnit.cpp)
++        {
++            for (D2UnitStrc* pUnit = gapClientUnitTable[UNIT_OBJECT * 0x80 + i]; pUnit; pUnit = pUnit->pListNext)
++            {
++                if (pUnit->dwClassId != 60)
++                    continue;
++                const int dx = CLIENTS_GetUnitX(pUnit) - nPortalX, dy = CLIENTS_GetUnitY(pUnit) - nPortalY;
++                if (dx >= -1 && dx <= 1 && dy >= -1 && dy <= 1 && CUNIT_IsUnitSelectable(pUnit, 0, 0, 0))
++                    return pUnit;
++            }
++        }
++    }
++    return 0;
++}
++
+ // 0x00467AC0
+ void __cdecl SELECT_UpdateHoverUnit()
+ {
+@@ -936,6 +979,10 @@
+         }
+     }
+ 
++    if (!pBest)
++    {
++        pBest = SELECT_D1StairsUnderCursor(pRoom, nX, nY);   // Iblis Engine: Diablo's stairs, when nothing else is (0144)
++    }
+     SELECT_SetHoverUnit(pBest);
+ }
+ 
+diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
+--- a/Source/D2Client/UI/panel.cpp	2026-12-08 19:56:06.030150003 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-08 19:56:02.383213901 -0800
+@@ -2739,6 +2739,7 @@
+ const Unicode* __fastcall CUNIT_GetUnitName(D2UnitStrc* pUnit); // 0x00464A60
+ char* __fastcall ROSTER_GetUnitName(D2UnitStrc* pUnit); // 0x0047A210
+ extern "C" const Unicode* IBLIS_PortalDestination(D2UnitStrc* pUnit);   // UI/ui.cpp (0086)
++extern "C" int IBLIS_D1StairsLabel(D2UnitStrc* pUnit, Unicode* wszOut, int nMax);   // UI/ui.cpp (0144)
+ static const int kIblisInfoRows[5][5] = {
+     { 82 }, { 70, 94 }, { 64, 82, 100 }, { 60, 75, 89, 104 }, { 58, 70, 82, 94, 105 } };
+ 
+@@ -2775,6 +2776,12 @@
+     }
+     case UNIT_MONSTER:
+     case UNIT_OBJECT:
++        if (const int nStairs = IBLIS_D1StairsLabel(pUnit, wszText, 0x200))
++        {
++            if (nStairs < 0)
++                return;
++            break;   // Diablo's stairs: their name alone, in white (0144)
++        }
+         if (const Unicode* pName = CUNIT_GetUnitName(pUnit))
+             Unicode::strncpy(wszText, pName, 0x1FF);
+         // a portal: where it goes under its name, as Diablo II's label says it
+diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
+--- a/Source/D2Client/UI/ui.cpp	2026-12-08 19:56:06.031673369 -0800
++++ b/Source/D2Client/UI/ui.cpp	2026-12-08 19:56:02.382715259 -0800
+@@ -8,6 +8,7 @@
+ #endif
+ #include "IblisResolution.h"
+ #include "IblisPlatform.h"
++#include "IblisD1Level.h"   // Iblis Engine (0144)
+ #include "D2Client.h"
+ #include "D2ClientFuncs.h"
+ #include "D2ClientGame.h"
+@@ -1927,6 +1928,52 @@
+     return UI_GetLevelName(pUnit->pObjectData->InteractType);
+ }
+ 
++// Iblis Engine: the name of a Diablo I stair under the cursor (engine/patches/0144; devilution trigs.cpp: "Down to
++// dungeon", "Up to level %i"): when pUnit is the hidden portal of an exit taken as Diablo's stairs (0134), the exit's
++// "label" with its "labelValue" for %i, into wszOut, and 1; 0 for any other unit, or an exit with no label (-1 for a
++// stairs portal with none). Its own square tells which exit it is.
++extern "C" int IBLIS_D1StairsAt(D2ActiveRoomStrc* pRoom, int nX, int nY);   // D2Common (0134)
++extern "C" int IBLIS_D1StairsLabel(D2UnitStrc* pUnit, Unicode* wszOut, int nMax)
++{
++    if (!pUnit || pUnit->dwUnitType != UNIT_OBJECT || pUnit->dwClassId != 60)
++        return 0;
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
++    const int nX = CLIENTS_GetUnitX(pUnit), nY = CLIENTS_GetUnitY(pUnit);
++    if (!IBLIS_D1StairsAt(pRoom, nX, nY))
++        return 0;
++    D2DrlgLevelStrc* pLevel = pRoom->pDrlgRoom->ptDrlgLevel;
++    const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
++    const IblisD1Level* pD1 = IBLIS_ModD1Level(nLevelId, pLevel->pDrlg->dwGameLowSeed);
++    const int nSquareX = (nX - 5 * pLevel->nPosX) / 2, nSquareY = (nY - 5 * pLevel->nPosY) / 2;
++    for (int e = 0; pD1 && e < pD1->nExits; ++e)
++    {
++        if (pD1->aExits[e][1] != nSquareX || pD1->aExits[e][2] != nSquareY)
++            continue;
++        int nValue = 0;
++        const char* szKey = IBLIS_ModD1ExitLabel(nLevelId, pD1->aExits[e][0], &nValue);
++        if (!szKey || !*szKey)
++            return -1;
++        const Unicode* pText = D2LANG_GetStringByReferenceString(szKey);
++        int n = 0;
++        for (int i = 0; pText && pText[i].wChar && n < nMax - 12; ++i)
++        {
++            if (pText[i].wChar == '%' && (pText[i + 1].wChar == 'i' || pText[i + 1].wChar == 'd'))
++            {
++                char szValue[12];
++                wsprintfA(szValue, "%d", nValue);
++                for (int k = 0; szValue[k]; ++k)
++                    wszOut[n++].wChar = (unsigned short)szValue[k];
++                ++i;
++                continue;
++            }
++            wszOut[n++] = pText[i];
++        }
++        wszOut[n].wChar = 0;
++        return 1;
++    }
++    return -1;
++}
++
+ // 0x00454F30
+ void __fastcall UI_DrawUnitHover(D2UnitStrc* pUnit)
+ {
+@@ -1943,6 +1990,11 @@
+     {
+         return;
+     }
++    Unicode wszStairs[0x80];
++    if (IBLIS_D1StairsLabel(pUnit, wszStairs, 0x80))
++    {
++        return;   // Iblis Engine: Diablo's stairs are named in its info box only (0144)
++    }
+     if (!SetHoverPositionFromUnit(pUnit))
+     {
+         return;
+diff -ruN a/Source/D2Client/UNIT/CUnit.cpp b/Source/D2Client/UNIT/CUnit.cpp
+--- a/Source/D2Client/UNIT/CUnit.cpp	2026-12-08 19:56:05.499850062 -0800
++++ b/Source/D2Client/UNIT/CUnit.cpp	2026-12-08 19:56:02.383812935 -0800
+@@ -3077,6 +3077,7 @@
+ }
+ 
+ // 0x00466870
++extern "C" int IBLIS_D1StairsAt(D2ActiveRoomStrc* pRoom, int nX, int nY);   // Iblis Engine: D2Common (0134)
+ int __fastcall CUNIT_IsUnitSelectable(D2UnitStrc* pUnit, int nX, int nY, int bHitTest)
+ {
+     const int nMouseX=sub_00468730();
+@@ -3106,6 +3107,8 @@
+     }
+     if(!UNIT_HasFlagEx(pUnit,0x80) || !bSelectable) return 0;
+     if(!bHitTest) return 1;
++    // Iblis Engine: Diablo's stairs (0134) are picked by the pieces under the cursor, not by the hidden portal (0144)
++    if(pUnit->dwUnitType==UNIT_OBJECT && pUnit->dwClassId==60 && IBLIS_D1StairsAt(UNITS_GetRoom(pUnit),CLIENTS_GetUnitX(pUnit),CLIENTS_GetUnitY(pUnit))) return 0;
+     int nMode=UNITS_GetAnimOrSeqMode(pUnit);
+     int nClassId=pUnit->dwClassId;
+     int nType=pUnit->dwUnitType;
+diff -ruN a/Source/D2Client/Unknown_004DC7B0.cpp b/Source/D2Client/Unknown_004DC7B0.cpp
+--- a/Source/D2Client/Unknown_004DC7B0.cpp	2026-12-08 19:56:06.018504073 -0800
++++ b/Source/D2Client/Unknown_004DC7B0.cpp	2026-12-08 19:56:02.384268293 -0800
+@@ -73,6 +73,7 @@
+     {
+         if (pUnit->pLight)   // nor its light, which it may have been given before its room was known
+             CUNIT_FreeLight(pUnit);
++        pUnit->dwFlagEx |= 0x80;   // seen: its name shows when the cursor is on the stair (0144)
+         return;   // Iblis Engine: an exit that is Diablo I's stairs: the pillars draw it (0134)
+     }
+     if (pUnit && pUnit->dwUnitType == UNIT_PLAYER && pUnit->dwAnimMode == 0x11 && !STATES_CheckState(pUnit, STATE_PLAYERBODY))
+diff -ruN a/Source/Include/IblisD1Level.h b/Source/Include/IblisD1Level.h
+--- a/Source/Include/IblisD1Level.h	2026-12-08 19:56:06.025952912 -0800
++++ b/Source/Include/IblisD1Level.h	2026-12-08 19:56:02.381896127 -0800
+@@ -36,3 +36,7 @@
+ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGameSeed);
+ // The level the place's exit leads to, or 0.
+ extern "C" int IBLIS_ModD1ExitTarget(int nLevelId, int nExit);
++// Diablo's stairs under the cursor (engine/patches/0144): the exit of a stairs place whose "pieces" the square shows,
++// or -1; and an exit's "label" (a string-table key, "" for none) with its "labelValue" for the key's %i
++extern "C" int IBLIS_ModD1ExitAtSquare(int nLevelId, unsigned int nGameSeed, int nSquareX, int nSquareY);
++extern "C" const char* IBLIS_ModD1ExitLabel(int nLevelId, int nExit, int* pnValue);
