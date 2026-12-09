@@ -1600,7 +1600,7 @@ static int QuestSquares(int nLevelId, const char* szSet, int bIn);   // 0148
 static int QuestMenuLine(int nRow, const char* szKey, int nX, int nFlags, int nValue);   // 0154
 static int QuestMenuShow(int nMenu, int bBig, int nSelected);
 static int QuestMenuClose();
-static int QuestPlayerItem(const char* szCode, int bTake);   // 0155
+static int QuestPlayerItem(const char* szCode, int bTake);   // 0156
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
@@ -4594,7 +4594,7 @@ struct IblisQuestSide
     int (*pfnSquares)(void* pGame, int nLevelId, int nSet, int bIn);
     // since 0154: Diablo's store box for the event's player: a line (0), shown (1), closed (2)
     int (*pfnMenu)(void* pGame, void* pPlayer, int nOp, int a, int b, int c, int d);
-    // since 0155: how many items of a base code the event's player has, one taken away when asked
+    // since 0156: how many items of a base code the event's player has, one taken away when asked
     int (*pfnItem)(void* pGame, void* pPlayer, const char* szCode, int bTake);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;

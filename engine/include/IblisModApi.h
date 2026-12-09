@@ -536,7 +536,7 @@ typedef struct IblisEngine
     int (*QuestMenuLine)(int nRow, const char* szKey, int nX, int nFlags, int nValue);
     int (*QuestMenuShow)(int nMenu, int bBig, int nSelected);
     int (*QuestMenuClose)(void);
-    /* engine/patches/0155, from a quest.event behaviour: how many items of base code szCode the event's player has
+    /* engine/patches/0156, from a quest.event behaviour: how many items of base code szCode the event's player has
      * (worn, carried, in the belt or elsewhere), as Diablo's PlrHasItem; with bTake one of them is taken away, as
      * RemoveInvItem (Cain taking the Staff of Lazarus). */
     int (*QuestPlayerItem)(const char* szCode, int bTake);
