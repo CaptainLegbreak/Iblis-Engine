@@ -515,6 +515,16 @@ own file and not ported.
   and a temporary log: 21 casts, 46 blades turned back, 30 came home; the dummy took 10 hits against 2 with the return
   switched off in the same run length; no faults.
 
+## Echoing Strike's hit (engine/patches/0165)
+
+D2R's missile server hit 34 (`0x140460180`), echoingstrike's: after the damage, which takes the row's HitFlags (0x80)
+and ResultFlags, the first hit of each missile that lands raises event 15 ("hextrigger") on the owner with the unit
+hit, so the Warlock's Hexes (auraevent3) hex it. Hit flag 0x80 keeps 1.14d's domissiledamage event (the Hexes'
+auraevent2) from firing, as in D2R. The damage itself stays the generic missile hit's.
+- **Checked** with `-profile res -testlevel 2 -testdummy 2 -testskills 10 -testcast 385,388,388,388` and a temporary
+  log: one hextrigger per blade that hit, Hex Bane's state on the dummy each time, the dummy's life falling, hit flags
+  0xA0, and no domissiledamage event (8 of them before the row's flags were added).
+
 ## The demons' AI (engine/patches/0076)
 
 D2R gives the Warlock's three demons (wargoatman, warbighead, warputriddefiler, and no other monster) one AI of its own,
