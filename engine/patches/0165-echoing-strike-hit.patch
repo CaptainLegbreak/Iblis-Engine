@@ -1,0 +1,56 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-09 03:06:20.372247224 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-09 03:06:18.860764074 -0800
+@@ -220,6 +220,22 @@
+ int __fastcall MISSMODE_FistOfTheHeavensDelay_AuraCallback(D2AuraCallbackStrc* pAuraCallback, D2UnitStrc* pTarget); // 0x005AB630
+ 
+ static void __fastcall MISSMODE_ApplyDamageFlagsAndTargetAc(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit, D2DamageStrc* pDamage); // 0x005ADCD0
++// Iblis Engine (engine/patches/0165): D2R's missile server hit 34 (0x140460180, Echoing Strike's echoingstrike), after
++// its damage: the first hit of the missile that lands (result flag 1) raises event 15, D2R's "hextrigger", on the
++// missile's owner, with the unit hit and the damage, once per missile (D2R's missile data flag 4 at +0x1C; here bit 8
++// of nIblisReturn). The Warlock's Hexes register that event (their auraevent3), so the hit hexes the unit: the
++// missile's hit flags (0x80) keep 1.14d's domissiledamage event from firing. Hit 34's damage and NextHit are the
++// generic ones (the missile's own hit function returns 2), with the row's HitFlags and ResultFlags added to the
++// damage as D2R's hit does.
++static void MISSMODE_IblisAfterHitDamage(D2GameStrc* pGame, D2MissilesTxt* pTxt, D2UnitStrc* pMissile, D2UnitStrc* pOwner, D2UnitStrc* pUnit, D2DamageStrc* pDamage)
++{
++    if (!pTxt || pTxt->wSrvHitFunc != 34 || !pMissile || !pMissile->pMissileData || !pOwner || !pUnit)
++        return;
++    if ((pMissile->pMissileData->nIblisReturn & 8) || !(pDamage->wResultFlags & 1))
++        return;
++    SUNITEVENT_Trigger(pGame, 15, pOwner, pUnit, pDamage);
++    pMissile->pMissileData->nIblisReturn |= 8;
++}
+ 
+ static int MISSMODE_IsUnitTypeValidForMissileMode(int nMissileMode, D2UnitStrc* pUnit); // 0x005ADA40
+ 
+@@ -4364,7 +4380,14 @@
+         {
+             gpfnMissileSrvDmgFunctions[nDmgFunc](pGame, pMissile, pUnit, &tDamage);
+         }
++        if (pTxt && pTxt->wSrvHitFunc == 34)
++        {
++            // Iblis Engine (engine/patches/0165): D2R's hit 34 adds the row's HitFlags and ResultFlags to its damage
++            tDamage.dwHitFlags |= pTxt->dwHitFlags;
++            tDamage.wResultFlags |= pTxt->wResultFlags;
++        }
+         MISSMODE_ApplyDamageFlagsAndTargetAc(pGame, pMissile, pUnit, &tDamage);
++        MISSMODE_IblisAfterHitDamage(pGame, pTxt, pMissile, pOwner, pUnit, &tDamage);
+     }
+ 
+ finish_collision:
+@@ -4484,7 +4507,14 @@
+         {
+             gpfnMissileSrvDmgFunctions[nDmgFunc](pGame, pMissile, pUnit, &tDamage);
+         }
++        if (pTxt && pTxt->wSrvHitFunc == 34)
++        {
++            // Iblis Engine (engine/patches/0165): D2R's hit 34 adds the row's HitFlags and ResultFlags to its damage
++            tDamage.dwHitFlags |= pTxt->dwHitFlags;
++            tDamage.wResultFlags |= pTxt->wResultFlags;
++        }
+         MISSMODE_ApplyDamageFlagsAndTargetAc(pGame, pMissile, pUnit, &tDamage);
++        MISSMODE_IblisAfterHitDamage(pGame, pTxt, pMissile, pOwner, pUnit, &tDamage);
+     }
+ 
+ CollisionCleanup:
