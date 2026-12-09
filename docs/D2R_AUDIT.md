@@ -99,7 +99,18 @@ Severity: **gameplay** changes what happens; **visual** changes only what is dra
    empty in 1.14d and not ported. In D2R the missile tracks the bound unit: it ends when the unit dies or is in town,
    links like Miasma Chains (`0x140466A40`, `0x140466B40`), and is stopped with `PATH_SetVelocity`. The engine flies it
    plain.
-7. **Goatman Frenzy's start 67 is missing (gameplay, small).** See above.
+   **Looked into (2026-12-09).** The engine never creates the channel at all, so it doesn't fly plain either. In D2R
+   the caster's server start 64 makes it, and that slot (`0x14238E910`) is one D2RLoader replaced with its own code
+   (`ServerSkillStartBindDemon`). D2R's start is not in the image, and server do 158 makes no missile. A port of do 4
+   alone would never run. It was written and checked with `-testuse 382` on a Fallen: no channel appeared, so it was
+   set aside. The D2RLoader rebuild's decompilation of D2RCore has that start: a channel state on the caster (stats
+   350, 363, 84, 353 and 354), the channel missile, and its renewal each cast. Whether to port from that third-party
+   source is the owner's call.
+7. **Goatman Frenzy's start 67 is missing (gameplay, small).** See above. **Nothing to port (2026-12-09, Claude).**
+   Start 67 zeroes the used skill's +0x24 and +0x28 (one 8-byte store). Only D2R's own server do 9 (`0x140567E80`)
+   reads them: it counts Frenzy's hits in +0x28 and keeps a target at +0x24. The engine runs 1.14d's do 9, which
+   counts by the sequence frame and never reads those fields, so a start 67 would change nothing. If D2R's do 9 is
+   ported, start 67 goes with it.
 8. **The demon summons use 1.14d's Golem do 56 (gameplay, unmeasured).** D2R's do 56 (`0x14055C080`) is much larger.
    It checks a skills.txt field at +0x110, has a corpse path, summons through a parameter block (`0x1404350E0`) and
    unlinks a unit. docs/WARLOCK_PORT.md counts these three summons as "no new code", but a skill can keep its function
