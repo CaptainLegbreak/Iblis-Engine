@@ -82,9 +82,8 @@ WORLDSTONE_SHARDS = ('xa1', 'xa2', 'xa3', 'xa4', 'xa5')
 NATIVE_AIS = ('GenericPet', 'ColossalWhirlwind', 'ColossalThrow', 'ColossalLeap', 'ColBarbWhirl', 'ColBarbThrow',
               'ColBarbFrenzy')
 
-# Of these tables, only the new rows a rule takes: D2R's Sunder charms (patch 2.6), the six grand charms that break an
-# immunity, the Warlock's uniques, and the properties they name. The other new rows need code not ported yet
-# (properties' function 25), items the mod doesn't have (the crafted charms' cs2, the cjw charms) or are D2R's
+# Of these tables, only the new rows a rule takes: D2R's Sunder charms (2.6's, and 3.4's PreCrafted and Crafted ones
+# with their Grand Charm cs2), the Warlock's uniques, and the properties they name. The other new rows are D2R's
 # placeholders (Warlock Class Pack, no item).
 NEW_PROPERTIES = ('pierce-immunity-cold', 'pierce-immunity-fire', 'pierce-immunity-light', 'pierce-immunity-poison',
                   'pierce-immunity-damage', 'pierce-immunity-magic', 'war', 'pierce-mag', 'pierce-dmg', 'extra-mag',
@@ -98,10 +97,13 @@ NEW_ROWS = {
     'monai': lambda name, row: name in NATIVE_AIS,
     'levels': lambda name, row: name == COLOSSAL_LEVEL,
     'lvlprest': lambda name, row: name == COLOSSAL_LEVEL,
-    'misc': lambda name, row: name.lower() in COLOSSAL_STATUES + ('cjw',) + WORLDSTONE_SHARDS,
+    # and cs2, the crafted Sunder charms' Grand Charm (D2R 3.4, docs/HERALDS.md)
+    'misc': lambda name, row: name.lower() in COLOSSAL_STATUES + ('cjw', 'cs2') + WORLDSTONE_SHARDS,
     'cubemain': lambda name, row: True,   # the Colossal Summit's portal, and the recipes NEW_ITEM_ROWS lets in
     'properties': lambda name, row: name.lower() in NEW_PROPERTIES,
-    'uniqueitems': lambda name, row: name.lower() in WARLOCK_UNIQUES or name.lower() in COLOSSAL_JEWELS or (any(c.lower().startswith('pierce-immunity-') for c in row) and not name.lower().startswith(('precrafted', 'crafted'))),
+    # D2R 3.4's Sunder charms: the PreCrafted ones Heralds drop, the Crafted ones the cube makes of them, and ladder
+    # season 2's, which D2R keeps but no longer rolls (spawnable blank)
+    'uniqueitems': lambda name, row: name.lower() in WARLOCK_UNIQUES or name.lower() in COLOSSAL_JEWELS or any(c.lower().startswith('pierce-immunity-') for c in row),
 }
 RENAME_IN_PLACE = {'itemstatcost'}
 
@@ -427,6 +429,10 @@ def item_changes(load, column, a, plans, fix, new_properties):
                     kept.append('%s %s: %s (%s)' % (table, cell(rb, bk), c, v))
                     continue
                 cells[c] = fix(v) if norm(v) else '*clear'
+            # D2R's spawnable (engine/patches/0147): a 1.14d unique D2R no longer rolls at random (Azurewrath)
+            if table == 'uniqueitems' and 'spawnable' in dlow and norm(cell(rb, column(bh, 'enabled'))) == '1' \
+                    and norm(cell(rd, dlow.index('spawnable'))) != '1':
+                cells['spawnable'] = '0'
             # a slot whose cells are all left alone is dropped; '' means leave alone
             cells = {c: v for c, v in cells.items() if v != ''}
             if cells:
@@ -561,7 +567,7 @@ def main():
             elif c.lower() == 'eol':
                 cols.append((c, -2))
             elif table == 'uniqueitems' and c.lower() == 'enabled':   # D2R's has a disabled column instead
-                cols.append((c, -3))
+                cols.append((c, -4))
             elif table == 'monstats' and re.match(r'(?i)^treasureclass[1-4](\(n\)|\(h\))?$', c):
                 # D2R names 1.14d's TreasureClass1-4 by kind: TreasureClass, ...Champ, ...Unique, ...Quest
                 m = re.match(r'(?i)^treasureclass([1-4])(.*)$', c)
@@ -585,6 +591,9 @@ def main():
                     cols.append((f'calc{n}', dlow.index(f'calc{n}')))
         if table == 'missiles' and 'radius' in dlow:
             cols.append(('Radius', dlow.index('radius')))
+        # and uniqueitems' spawnable, 0 written out: a unique only a treasure class or a recipe names (engine/patches/0147)
+        if table == 'uniqueitems' and 'spawnable' in dlow:
+            cols.append(('spawnable', -5))
         # and states' sunderfull and sunder-res-reduce, the Sunder charms' flags (engine/patches/0052)
         if table == 'states':
             for c in ('sunderfull', 'sunder-res-reduce'):
@@ -595,6 +604,10 @@ def main():
             out = [first]
             for name, i in cols[1:]:
                 value = str(number) if i == -1 else '0' if i == -2 else '1' if i == -3 else fix(r[i]) if i < len(r) else ''
+                if i == -4:   # enabled: D2R's disabled
+                    value = '0' if 'disabled' in dlow and dlow.index('disabled') < len(r) and r[dlow.index('disabled')].strip() == '1' else '1'
+                elif i == -5:
+                    value = '1' if dlow.index('spawnable') < len(r) and r[dlow.index('spawnable')].strip() == '1' else '0'
                 if table == 'skills' and name.lower().startswith('calc') and name[4:].isdigit() and int(name[4:]) >= 5:
                     # 1.14d's clc reads calc1-calc4 only: a calc5-calc10 naming another of them gets that formula
                     # written in (engine/patches/0047)
@@ -717,7 +730,10 @@ def main():
     # each entry whose item neither 1.14d nor the mod has (D2R's Worldstone shards xa1-xa5) left out, a class left
     # with nothing dropped too. D2R's ConditionCalc column isn't carried; the classes that use it only lead to those
     # materials.
-    TC_MON = [f'TreasureClassDesecrated{k}{d}' for d in ('', '(N)', '(H)') for k in ('', 'Champ', 'Unique')]
+    # A Herald (engine/patches/0147) drops by TreasureClassHerald (and (N), (H); D2R's tables fill only (H)), which
+    # reach D2R 3.4's Sunder charms.
+    TC_MON = [f'TreasureClassDesecrated{k}{d}' for d in ('', '(N)', '(H)') for k in ('', 'Champ', 'Unique')] + \
+             [f'TreasureClassHerald{d}' for d in ('', '(N)', '(H)')]
     TC_SU = ['TC Desecrated', 'TC(N) Desecrated', 'TC(H) Desecrated']
     th_d, tr_d = load(a.d2r, 'treasureclassex')
     th_b, tr_b = load(a.base, 'treasureclassex')
@@ -875,7 +891,7 @@ def main():
         with open(os.path.join(a.out, 'patches', 'base', 'treasureclassex.patch.txt'), 'w', encoding='latin-1', newline='') as f:
             f.write('\t'.join(bcols) + '\r\n' + '\r\n'.join(out_rows) + '\r\n')
         report.append('%-13s %3d Terror Zone treasure classes 1.14d lacks' % ('treasurecl.', len(out_rows)))
-    terror_monsters = {}   # monstats row number -> the nine TreasureClassDesecrated cells
+    terror_monsters = {}   # monstats row number -> the TreasureClassDesecrated and TreasureClassHerald cells
     mlow = [x.lower() for x in mh_d]
     for r in mr_d:
         cells = [r[mlow.index(c.lower())] if c.lower() in mlow and mlow.index(c.lower()) < len(r) else '' for c in TC_MON]

@@ -2828,11 +2828,13 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
         return Lower(sColumn) == "radius";   // D2R's missiles.txt Radius, a formula (IBLIS_ModMissileRadius)
     if (sTable == "monstats")   // D2R's monpet.txt bindhp (IBLIS_ModMonsterBindHp) and bound life cap (IBLIS_ModMonsterBoundMaxHp), the Terror Zone treasure (IBLIS_ModTerrorTreasure)
         return Lower(sColumn) == "bindhp" || Lower(sColumn) == "boundmaxhp" || Lower(sColumn) == "boundmaxhpplayer"
-            || Lower(sColumn).compare(0, 23, "treasureclassdesecrated") == 0;
+            || Lower(sColumn).compare(0, 23, "treasureclassdesecrated") == 0 || Lower(sColumn).compare(0, 19, "treasureclassherald") == 0;
     if (sTable == "superuniques")   // D2R's "TC Desecrated", "TC(N) Desecrated", "TC(H) Desecrated" (IBLIS_ModTerrorTreasure)
         return Lower(sColumn).find("desecrated") != std::string::npos;
     if (sTable == "treasureclassex")   // D2R's ConditionCalc, a formula (IBLIS_ModTcCondition)
         return Lower(sColumn) == "conditioncalc";
+    if (sTable == "uniqueitems" && Lower(sColumn) == "spawnable")   // D2R's spawnable (IBLIS_ModUniqueSpawnable)
+        return true;
     if (sTable == "uniqueitems" || sTable == "weapons" || sTable == "armor" || sTable == "misc")   // D2R's diablocloneweight (IBLIS_ModCloneWeight)
         return Lower(sColumn) == "diablocloneweight";
     if (sTable == "states")   // D2R's states.txt sunderfull and sunder-res-reduce (IBLIS_ModStateSunderFlags), the engine's showitems
@@ -2906,11 +2908,12 @@ extern "C" int IBLIS_ModMonsterBoundMaxHp(int nMonster, int* pPerPlayer)
 }
 
 // The Terror Zone treasure classes by name (engine/patches/0057): monstats.txt's TreasureClassDesecrated,
-// ...Champ, ...Unique for each difficulty (index difficulty * 3 + kind: 0 normal, 1 champion, 2 unique) by monster
-// record, and superuniques.txt's "TC Desecrated" (index difficulty) by superunique record. Empty when no mod gives them.
-static std::vector<std::array<std::string, 9>>& MonsterTerrorTreasure()
+// ...Champ, ...Unique and TreasureClassHerald for each difficulty (index difficulty * 4 + kind: 0 normal, 1 champion,
+// 2 unique, 3 a Herald, engine/patches/0147) by monster record, and superuniques.txt's "TC Desecrated" (index
+// difficulty) by superunique record. Empty when no mod gives them.
+static std::vector<std::array<std::string, 12>>& MonsterTerrorTreasure()
 {
-    static std::vector<std::array<std::string, 9>> aTreasure;
+    static std::vector<std::array<std::string, 12>> aTreasure;
     return aTreasure;
 }
 
@@ -2923,7 +2926,7 @@ static std::vector<std::array<std::string, 3>>& SuperUniqueTerrorTreasure()
 // The treasure class a monster (bSuperUnique: a superunique record, nKind unused) drops in the terrorized zone, or null.
 extern "C" const char* IBLIS_ModTerrorTreasure(int bSuperUnique, int nRecord, int nDifficulty, int nKind)
 {
-    if (nRecord < 0 || nDifficulty < 0 || nDifficulty > 2 || nKind < 0 || nKind > 2)
+    if (nRecord < 0 || nDifficulty < 0 || nDifficulty > 2 || nKind < 0 || nKind > 3 || (bSuperUnique && nKind == 3))
         return nullptr;
     const std::string* pName = nullptr;
     if (bSuperUnique)
@@ -2936,7 +2939,7 @@ extern "C" const char* IBLIS_ModTerrorTreasure(int bSuperUnique, int nRecord, in
     {
         const auto& a = MonsterTerrorTreasure();
         if ((size_t)nRecord < a.size())
-            pName = &a[(size_t)nRecord][(size_t)(nDifficulty * 3 + nKind)];
+            pName = &a[(size_t)nRecord][(size_t)(nDifficulty * 4 + nKind)];
     }
     return pName && !pName->empty() ? pName->c_str() : nullptr;
 }
@@ -2996,6 +2999,23 @@ extern "C" int IBLIS_ModCloneWeight(int nItemClass, int nUnique)
         nRow -= nRows;
     }
     return CloneWeightAt("uniqueitems", nUnique);
+}
+
+// uniqueitems.txt's spawnable by record, from the merged table (engine/patches/0147): D2R's column, whether a unique
+// can be rolled at random. A unique without it (D2R's Sunder charms of ladder season 2, the Colossal Jewels, the
+// crafted Sunder charms) still comes from a treasure class or a cube recipe that names it, as in D2R. A blank cell
+// (1.14d's rows) is spawnable, and every unique is when no mod gives the column (1.14d's enabled governs both); the
+// mod writes D2R's blank as 0 (tools/resurrected_tables.py).
+static std::vector<unsigned char>& UniqueSpawnable()
+{
+    static std::vector<unsigned char> aSpawnable;
+    return aSpawnable;
+}
+
+extern "C" int IBLIS_ModUniqueSpawnable(int nUnique)
+{
+    const auto& a = UniqueSpawnable();
+    return nUnique < 0 || static_cast<size_t>(nUnique) >= a.size() || a[static_cast<size_t>(nUnique)];
 }
 
 // states.txt's sunderfull (1) and sunder-res-reduce (2) by state, from the merged table: how D2R's Sunder charms treat
@@ -5300,7 +5320,7 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
             if (bSuper)
                 SuperUniqueTerrorTreasure().assign(aRecords.size(), std::array<std::string, 3>{});
             else
-                MonsterTerrorTreasure().assign(aRecords.size(), std::array<std::string, 9>{});
+                MonsterTerrorTreasure().assign(aRecords.size(), std::array<std::string, 12>{});
             for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
             {
                 const std::string sName = Lower(aHeader[nColumn]);
@@ -5309,7 +5329,9 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
                 if (bSuper && sName.find("desecrated") != std::string::npos)
                     nSlot = nDifficulty;
                 else if (!bSuper && sName.compare(0, 23, "treasureclassdesecrated") == 0)
-                    nSlot = nDifficulty * 3 + (sName.find("champ") != std::string::npos ? 1 : sName.find("unique") != std::string::npos ? 2 : 0);
+                    nSlot = nDifficulty * 4 + (sName.find("champ") != std::string::npos ? 1 : sName.find("unique") != std::string::npos ? 2 : 0);
+                else if (!bSuper && sName.compare(0, 19, "treasureclassherald") == 0)
+                    nSlot = nDifficulty * 4 + 3;
                 if (nSlot < 0)
                     continue;
                 for (size_t nRecord = 0; nRecord < aRecords.size(); ++nRecord)
@@ -5386,6 +5408,19 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
                     }
                     ++nRecord;
                 }
+            }
+        }
+        if (sTable == "uniqueitems")
+        {
+            auto& aSpawnable = UniqueSpawnable();
+            aSpawnable.clear();
+            for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
+            {
+                if (Lower(aHeader[nColumn]) != "spawnable")
+                    continue;
+                for (const auto& aRow : aRows)
+                    if (aRow.empty() || aRow[0] != "Expansion")
+                        aSpawnable.push_back(nColumn >= aRow.size() || aRow[nColumn].empty() || std::atoi(aRow[nColumn].c_str()) != 0);
             }
         }
         if (sTable == "uniqueitems" || sTable == "weapons" || sTable == "armor" || sTable == "misc")
