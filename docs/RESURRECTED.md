@@ -231,7 +231,7 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - Start 68 is the start D2R also gives the Warlock's Cleave, already in the engine (0045). It applies calc3's attack
        rate to the swing.
      - 1.14d's client already sped Double Swing up through client start 27 and cltcalc1, but its server didn't.
-     - 0178 adds D2R's step after the attack rate: the swing's events are timed again from frame 0
+     - 0179 adds D2R's step after the attack rate: the swing's events are timed again from frame 0
        (1.14d's D2GAME_SKILLS_RewindSkillEx), so the server's hits keep pace with the faster animation. This applies to
        Cleave too.
      - Not checked in play.
