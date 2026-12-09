@@ -569,10 +569,48 @@ typedef struct IblisEngine
      * every player of the game in its level, positioned where the object stands, as Diablo's PlaySfxLoc plays an
      * object's sound (a lever, a door, a chest). Returns 1 when sent, 0 for no such sound. */
     int (*ObjectSound)(const char* szSound);
+    /* engine/patches/0178, from a quest.event behaviour, for Diablo's store box: QuestMenuText sets a row as
+     * QuestMenuLine does but with its own text (up to 95 characters, the box's font: an item's name, its price line).
+     * QuestMenuScroll makes the next menu a list that scrolls, as stores.cpp's stextscrl: its first item's row (stextup)
+     * and its last's (stextdown), the first item shown (stextsval) and how many there are (storenumh), with Diablo's
+     * slider ("uiArt" "storeSlider", TextSlid.CEL). At the first item's row Up asks for the items before
+     * (IBLIS_MENU_SCROLL_UP comes back as the row), at the last Down for those after, Page Up and Page Down for four; the
+     * behaviour shows the list from its new first item with QuestMenuShow's row -2, which keeps the chosen row. A click on
+     * an item's other rows chooses it, and in such a list the row 22 ("Back") is chosen by a click though not choosable. */
+    int (*QuestMenuText)(int nRow, const char* szText, int nX, int nFlags, int nValue);
+    int (*QuestMenuScroll)(int nUpRow, int nDownRow, int nFirst, int nCount);
+    /* engine/patches/0179, from a quest.event behaviour: an item put in the event's player's inventory, as Diablo's
+     * stores sell one (StoreAutoPlace): where it fits, or nothing made and 0 when it doesn't (Diablo's "no room"). */
+    int (*QuestGiveItem)(const struct IblisGiveItem* pItem);
 } IblisEngine;
+/* QuestGiveItem's item (0179): a base by code, its level and quality (IBLIS_QUALITY_NORMAL or _MAGIC), and for a magic
+ * one its prefix and suffix by name (as IblisMonsterDrop's), each with the value Diablo rolled and the range it rolled
+ * in (aPrefixRoll: value, min, max): each of the affix's properties takes its own range's value at that place (the
+ * value at min gives the property's min, at max its max), so an affix whose properties are Diablo's numbers gets
+ * Diablo's value. A roll whose min and max are both 0 leaves the game's own roll. A charged skill (a Diablo staff's
+ * spell) with its charges and most charges; identified or not. */
+typedef struct IblisGiveItem
+{
+    int nSize;                  /* sizeof(IblisGiveItem) as the mod has it */
+    const char* szItem;
+    int nItemLevel;
+    int nQuality;
+    const char* szPrefix;       /* or null */
+    int aPrefixRoll[3];
+    const char* szSuffix;
+    int aSuffixRoll[3];
+    int bIdentified;
+    const char* szChargedSkill; /* or null */
+    int nChargedLevel, nCharges, nMaxCharges;
+} IblisGiveItem;
 #define IBLIS_MENU_CENTRED 1
 #define IBLIS_MENU_CHOOSABLE 2
 #define IBLIS_MENU_LINE 4      /* a line drawn across the box at the row (AddSLine) */
+#define IBLIS_MENU_LOWER 8     /* the row 6 pixels lower (OffsetSTextY(row, 6): a list's "Back"; engine/patches/0178) */
+#define IBLIS_MENU_SCROLL_UP -2        /* an IBLIS_QUEST_MENU row: a list that scrolls asks for its item before (0178) */
+#define IBLIS_MENU_SCROLL_DOWN -3      /* ... the item after */
+#define IBLIS_MENU_SCROLL_PAGE_UP -4   /* ... four before */
+#define IBLIS_MENU_SCROLL_PAGE_DOWN -5 /* ... four after */
 #define IBLIS_MENU_BLUE 0x10   /* the colour (white when none of these) */
 #define IBLIS_MENU_RED 0x20
 #define IBLIS_MENU_GOLD 0x30

@@ -623,6 +623,21 @@ quest log's art, a `quest.event` behaviour's `QuestMenuLine(row, key, x, flags, 
 (`IBLIS_MENU_CENTRED`, `IBLIS_MENU_CHOOSABLE`, `IBLIS_MENU_LINE`, a colour `IBLIS_MENU_BLUE`, `_RED` or `_GOLD`; a
 value right-aligned when not centred), `QuestMenuShow(menu, big, row)` shows them, and `QuestMenuClose()` closes the
 box. The player's choice comes back as an `IBLIS_QUEST_MENU` event: `nUnitId` the menu, `nExit` the row (-1 for Esc).
+For Diablo's store lists (engine/patches/0178-store-lists.patch): `QuestMenuText(row, text, x, flags, value)` sets a row
+with its own text (up to 95 characters: an item's name, its powers, its damage and requirements), `IBLIS_MENU_LOWER`
+puts a row 6 pixels lower (a list's "Back", OffsetSTextY), and `QuestMenuScroll(upRow, downRow, first, count)` makes the
+next menu a list that scrolls, as stores.cpp's: its first and last items' rows, the first item shown and how many there
+are, with Diablo's slider at the right (`"uiArt"` `"storeSlider"`, TextSlid.CEL). At the first item's row Up comes back
+as the row `IBLIS_MENU_SCROLL_UP`, at the last Down as `IBLIS_MENU_SCROLL_DOWN`, Page Up and Page Down as `_PAGE_UP` and
+`_PAGE_DOWN` (Page Up elsewhere moves to the first item's row, as STextPrior); the slider's arrows are Up and Down; a
+click on an item's other rows chooses its first, and the row 22 is chosen by a click though not choosable. The mod
+shows the list again from its new first item with `QuestMenuShow(menu, big, -2)`, which keeps the chosen row. While the
+box is open nothing is hovered under it and no unit's name shows, as under Diablo's store.
+`QuestGiveItem(&item)` (engine/patches/0179-quest-give-item.patch) puts an item in the event's player's inventory, as a
+store sells one: an `IblisGiveItem` names the base by code, its level and quality, a magic one's prefix and suffix by
+name, each with the value Diablo rolled and the range it rolled in (each of the affix's properties takes its own range's
+value at that place; a range of 0 to 0 leaves the game's roll), a charged skill and whether it is identified. It goes
+where Diablo II places a bought item; when it doesn't fit nothing is made and the call answers 0.
 
 ### Monster AI and population
 

@@ -1,0 +1,132 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-09 15:28:35.076902881 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-09 15:28:33.806463767 -0800
+@@ -904,6 +904,10 @@
+     const void* pUserSide;
+     // since 0178: a row of Diablo's store box with its own text
+     int (*pfnMenuText)(void* pGame, void* pPlayer, int nRow, const char* szText);
++    // since 0179: an item put in the event's player's inventory (aRolls: the prefix's and the suffix's value, min, max)
++    int (*pfnGiveItem)(void* pGame, void* pPlayer, const char* szItem, int nItemLevel, int nQuality, const char* szPrefix,
++                       const char* szSuffix, const int* aRolls, int bIdentified, const char* szChargedSkill, int nChargedLevel,
++                       int nCharges, int nMaxCharges);
+ };
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+ #include "IblisModItem.h"   // Iblis Engine: IBLIS_ItemUserSide, IBLIS_SkillUserBegin and End (0176)
+@@ -920,6 +924,15 @@
+     return IBLIS_DropFlatAtXY((D2GameStrc*)pG, (D2UnitStrc*)pAt, (D2UnitStrc*)pP, nX, nY, nItemLevel, nGold, szItem, nQuality, szPrefix,
+                               szSuffix, szUnique, szChargedSkill, nChargedLevel, nCharges);
+ }
++extern "C" int IBLIS_GiveItemFlat(D2GameStrc* pGame, D2UnitStrc* pPlayer, const char* szItem, int nItemLevel, int nQuality,
++    const char* szPrefix, const int* aPrefixRoll, const char* szSuffix, const int* aSuffixRoll, int bIdentified,
++    const char* szChargedSkill, int nChargedLevel, int nCharges, int nMaxCharges);   // ITEMS/Items.cpp (0179)
++static int IBLIS_QuestGiveItemSide(void* pG, void* pP, const char* szItem, int nItemLevel, int nQuality, const char* szPrefix,
++    const char* szSuffix, const int* aRolls, int bIdentified, const char* szChargedSkill, int nChargedLevel, int nCharges, int nMaxCharges)
++{
++    return IBLIS_GiveItemFlat((D2GameStrc*)pG, (D2UnitStrc*)pP, szItem, nItemLevel, nQuality, szPrefix, aRolls, szSuffix, aRolls + 3,
++                              bIdentified, szChargedSkill, nChargedLevel, nCharges, nMaxCharges);
++}
+ static int IBLIS_QuestSpawnSide(void* pG, void* pA, int nX, int nY, const char* szMonster)
+ {
+     D2GameStrc* pGame = (D2GameStrc*)pG;
+@@ -1211,7 +1224,8 @@
+                              bPlayer ? STATLIST_UnitGetStatValue(pPlayer, STAT_LEVEL, 0) : 0, &IBLIS_QuestTextSide, &IBLIS_QuestLogSide, &IBLIS_QuestSwapSide,
+                              &IBLIS_QuestSquaresSide, &IBLIS_QuestMenuSide, &IBLIS_QuestItemSide,
+                              &IBLIS_QuestLevelSquareSide, nGameSeed, &IBLIS_QuestCinematicSide, &IBLIS_QuestEndingSide,
+-                             bPlayer ? (const void*)&tUserSide : 0, &IBLIS_QuestMenuTextSide };
++                             bPlayer ? (const void*)&tUserSide : 0, &IBLIS_QuestMenuTextSide,
++                             &IBLIS_QuestGiveItemSide };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-09 15:28:34.978269751 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-09 15:28:33.805958605 -0800
+@@ -3051,6 +3051,88 @@
+     return 1;
+ }
+ 
++// Iblis Engine: an item bought from Diablo's store (a quest's QuestGiveItem, 0179), put in the player's inventory as
++// the cube puts its output (D2GAME_PlaceItem, placed where it fits), or nothing made when it doesn't fit (0). Its forced
++// affixes' properties take the values Diablo rolled: each property's own range scaled from Diablo's [nMin, nMax] to it
++// (nValue of nMin gives the property's min, of nMax its max), by setting the affix row's range to that one value for the
++// making (the game's own code applies them), then back. A charged skill as a drop's (0090); identified or not.
++void __stdcall ITEMS_SetInvPage(D2UnitStrc* pItem, unsigned char nPage); // 0x00628280
++static int IBLIS_ScaleRoll(int nValue, int nMin, int nMax, int nTo0, int nTo1)
++{
++    if (nMax == nMin)
++        return nTo1;
++    return nTo0 + (int)((long long)(nTo1 - nTo0) * (nValue - nMin) / (nMax - nMin));
++}
++extern "C" int IBLIS_GiveItemFlat(D2GameStrc* pGame, D2UnitStrc* pPlayer, const char* szItem, int nItemLevel, int nQuality,
++    const char* szPrefix, const int* aPrefixRoll, const char* szSuffix, const int* aSuffixRoll, int bIdentified,
++    const char* szChargedSkill, int nChargedLevel, int nCharges, int nMaxCharges)
++{
++    if (!pGame || !pPlayer || pPlayer->dwUnitType != UNIT_PLAYER || !szItem || !*szItem)
++        return 0;
++    unsigned int nCode = 0x20202020;
++    for (int i = 0; i < 4 && szItem[i]; ++i)
++        nCode = (nCode & ~(0xFFu << (8 * i))) | ((unsigned int)(unsigned char)szItem[i] << (8 * i));
++    const int nItemId = DATATBLS_GetItemIdFromItemCode(nCode);
++    if (nItemId < 0)
++        return 0;
++    if (nQuality != 4)
++        nQuality = 2;
++    const int nPrefix = nQuality == 4 ? IBLIS_AffixId(szPrefix, 1) : 0, nSuffix = nQuality == 4 ? IBLIS_AffixId(szSuffix, 0) : 0;
++    D2MagicAffixDataTbl* pTables = DATATBLS_GetMagicAffixDataTables();
++    D2MagicAffixTxt* apAffix[2] = { nPrefix && pTables ? pTables->pMagicPrefix + nPrefix - 1 : 0, nSuffix && pTables ? pTables->pMagicSuffix + nSuffix - 1 : 0 };
++    const int* apRoll[2] = { aPrefixRoll, aSuffixRoll };
++    D2PropertyStrc aSaved[2][3];
++    for (int a = 0; a < 2; ++a)
++        if (apAffix[a])
++            for (int m = 0; m < 3; ++m)
++            {
++                aSaved[a][m] = apAffix[a]->pProperties[m];
++                if (apRoll[a] && (apRoll[a][1] || apRoll[a][2]) && apAffix[a]->pProperties[m].nProperty >= 0)
++                {
++                    const int v = IBLIS_ScaleRoll(apRoll[a][0], apRoll[a][1], apRoll[a][2], aSaved[a][m].nMin, aSaved[a][m].nMax);
++                    apAffix[a]->pProperties[m].nMin = v;
++                    apAffix[a]->pProperties[m].nMax = v;
++                }
++            }
++    D2ItemDropStrc tItemDrop;
++    memset(&tItemDrop, 0, sizeof(tItemDrop));
++    tItemDrop.pGame = pGame;
++    tItemDrop.wItemFormat = pGame->wItemFormat;
++    tItemDrop.nId = nItemId;
++    tItemDrop.pUnit = pPlayer;
++    tItemDrop.nSpawnType = 4;
++    tItemDrop.wUnitInitFlags = 1;
++    tItemDrop.nQuality = nQuality;
++    tItemDrop.nItemLvl = D2_MAX(nItemLevel, 1);
++    if (nQuality == 4)
++    {
++        tItemDrop.nPrefix[0] = nPrefix ? nPrefix : -1;
++        tItemDrop.nSuffix[0] = nSuffix ? nSuffix : -1;
++    }
++    D2UnitStrc* pItem = D2GAME_CreateItemEx(pGame, &tItemDrop, 0);
++    for (int a = 0; a < 2; ++a)
++        if (apAffix[a])
++            for (int m = 0; m < 3; ++m)
++                apAffix[a]->pProperties[m] = aSaved[a][m];
++    if (!pItem)
++        return 0;
++    const int nChargedSkill = szChargedSkill && *szChargedSkill ? IBLIS_SkillIdByName(szChargedSkill) : -1;
++    if (nChargedSkill >= 0 && nMaxCharges > 0)
++    {
++        const int nLevel = D2_MIN(D2_MAX(nChargedLevel, 1), 63);
++        const int nMost = D2_MIN(nMaxCharges, 255), nNow = D2_MIN(D2_MAX(nCharges, 0), nMost);
++        STATLIST_SetUnitStat(pItem, 204, nNow | (nMost << 8), (nChargedSkill << 6) | nLevel);
++    }
++    ITEMS_SetItemFlag(pItem, 0x10, bIdentified ? 1 : 0);
++    ITEMS_SetInvPage(pItem, 0);
++    if (!D2GAME_PlaceItem(".\\ITEMS\\Items.cpp", 0, pGame, pPlayer, pItem->dwUnitId, 0, 0, 1, 1, 0))
++    {
++        SUNIT_RemoveUnit(pGame, pItem);
++        return 0;
++    }
++    return 1;
++}
++
+ // Iblis Engine: the same, made at the free place nearest a sub-tile near pSource (a quest's QuestDrop, 0121)
+ extern "C" int IBLIS_DropFlatAtXY(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nX, int nY, int nItemLevel, int nGold,
+     const char* szItem, int nQuality, const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill,
