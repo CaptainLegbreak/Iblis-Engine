@@ -72,6 +72,10 @@ Severity: **gameplay** changes what happens; **visual** changes only what is dra
    - `periodicClearAura` is dropped: Consume.
 3. **Sigil Death misses its fourth aura event (gameplay).** D2R gives it `auraevent4` = install with function 34, and
    1.14d has three aura event slots. The other three events (damaged in melee, damaged by missile, killed) are carried.
+   **Carried (engine/patches/0160, 2026-12-09).** The mod keeps `auraevent4` and `auraeventfunc4` as engine columns.
+   D2R's event registration (`0x140438230`) doesn't keep an install (event 14, a row D2R added to events.txt): it runs
+   the function at once, with no damage and the caster as the source. The engine does the same when a curse is put on
+   a unit, so Sigil Death's mark kills a monster already at or below its threshold as the mark lands.
 4. **Echoing Strike's hit is plain (gameplay).** Its missile's server hit 34 (`0x140460180`) has no engine function.
    D2R's hit does its own damage roll, a hireling stat, an event, and a per-game "hit already" record that lasts the
    missile's remaining frames. Its damage function 16 is a D2RLoader slot that is not in the image. The engine flies it
@@ -190,7 +194,7 @@ These belong to steps the plan hasn't reached (docs/RESURRECTED.md R3, R4, R6). 
    - `requiresweapon`, `requirespettype` and `passivereqweaponcount`, each with D2R's check traced first (done,
      engine/patches/0153 and 0157);
    - passive stats 6-14 (done, engine/patches/0159);
-   - a fourth aura event.
+   - a fourth aura event (done, engine/patches/0160).
 3. Port Echoing Strike's hit 34, Bind Demon's channel do 4 and server start 67.
 4. Trace D2R's do 56 for the demons.
 5. Owner's call: which `desecratedzones.json` block the mod follows (finding 10), and whether Sunder charms should

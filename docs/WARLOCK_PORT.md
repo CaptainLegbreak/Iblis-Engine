@@ -211,7 +211,8 @@ boss); event 33 (not matched; written from what it calls) casts the skill's sums
 sumsk1calc's level on the body when it dies, with the mark's caster (the Warlock, through the sigil missile); and
 server do 153 (verified) is the corpse explosion of 1.14d on that body. D2R marks the killing hit with a result
 flag 1.14d doesn't have; here the hit's total damage is raised to the monster's life, which the damaged events see
-before it is taken. Checked in game: the marked dummy brought to 10% died of the next hit and the explosion followed.
+before it is taken. Checked in game: the marked dummy brought to 10% died of the next hit and the explosion followed. The mark's install, D2R's fourth aura event, came with engine/patches/0160: a monster already at or below the
+threshold dies as the mark lands.
 
 Consume (engine/patches/0036; 1.14d's start-function list gets D2R's numbers 66 to 70 through
 `SKILLS_RegisterSrvStartFunction`): the start function wants one of the Warlock's own demons as the target; the do
