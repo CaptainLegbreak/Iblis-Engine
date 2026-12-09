@@ -663,6 +663,15 @@ them to the game's file when it loads; without them a new character folder's ani
   changed: OK plays it, Cancel goes back without loading it. Since profiles save apart, this only happens when a
   profile's mods change or a character is moved by hand.
 
+### D2R's game mode
+
+D2R 3.x plays a game as one of three versions: the base game, Lord of Destruction ("expansion" in its data) and Reign
+of the Warlock ("rotw"), the one its newest characters play. Its tables are shared, but some of its data and code have
+a Reign of the Warlock version: `desecratedzones.json` gives each a block of Terror Zone settings, and only the
+`rotw` block's Hell has Heralds. A mod's manifest `"d2rMode": "rotw"` makes the game play as Reign of the Warlock
+wherever the engine has both (`IBLIS_ModRotw`); `"expansion"`, or no key, keeps the expansion's. So far the engine
+reads the Terror Zones' settings from the `rotw` block (the `expansion` block where the file has no `rotw`).
+
 ### Shared stash
 
 With a mod's `sharedStashPages` in a game saved to local files (single player; not an open or TCP/IP game), the

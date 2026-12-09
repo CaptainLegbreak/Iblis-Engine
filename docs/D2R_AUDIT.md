@@ -85,6 +85,11 @@ Severity: **gameplay** changes what happens; **visual** changes only what is dra
     engine should take that block's bounds and boosts, and its Herald tiers would bring Heralds (and with them the
     Sunder charms' drop) into scope. The file wasn't reachable for this audit, so this needs the owner's D2R file to
     settle.
+    **Settled (owner, 2026-12-08): with the mod on, everything is Reign of the Warlock.** The file (from the owner's
+    D2R) has both blocks. Their level bounds and boosts are the same, but only `rotw` Hell has Herald tiers (5, with
+    their health, damage, minions and unique-mod counts), an always-unique-mod pool (unique mods 5, 6, 7, 9, 17, 18,
+    25, 27, 28) and a chance boost for unique mod 30. The engine now reads `rotw` when the mod's manifest says
+    `"d2rMode": "rotw"`. The Heralds, the unique-mod pool and the boosts are new systems, still to port.
 11. **Client-side functions not ported (visual).** These are missing:
     - client start 54-61 (Consume 56, Mirrored Blades 57, Cleave and Goatman Cleave 59, Eldritch Blast 60, Bind Demon 61);
     - client do 98 (Sigil Death Explosion), 103 (Cleave), 104 (Echoing Strike, Blade Warp, Mirrored Blades) and 106 (Bind Demon);
