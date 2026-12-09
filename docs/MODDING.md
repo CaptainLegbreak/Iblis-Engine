@@ -497,6 +497,14 @@ onto its square or to one sub-tile from it (a player is two sub-tiles wide, and 
 he would by operating the portal; he comes out beside the partner, and can't be taken back for the portal's own 3
 seconds. `"exitsAs": "portals"` is the default.
 
+In such a place an exit can be named as Diablo's trigs.cpp names its stairs (engine/patches/0144-d1-stairs-hover.patch):
+`"label"`, a string-table key, with `"labelValue"` for its `%i`; `"pieces"`, the pillar numbers (Diablo's dPiece
+less one) that show it; `"reach"`, 0 to 4 more squares east of the cursor's that are looked at too (Diablo's caves
+stairs down: 2); and `"near"`, 0 to 16: when set, only squares fewer than that from the exit's own, across and down
+(Diablo's `dx < 4 && dy < 4`). When nothing else is under the cursor and its square (or one `reach` east of it) shows
+one of an open exit's pieces, Diablo's info box shows the label and a left click walks the player onto the exit, as
+Diablo's click on a stair does. An exit with a label and no pieces is named on its own square only.
+
 ### Monster AI and population
 
 A mod's monsters can think in its native code (engine/patches/0025-monster-ai.patch; framework step D7). A monai.txt
