@@ -84,6 +84,12 @@ Severity: **gameplay** changes what happens; **visual** changes only what is dra
    D2R's hit does its own damage roll, a hireling stat, an event, and a per-game "hit already" record that lasts the
    missile's remaining frames. Its damage function 16 is a D2RLoader slot that is not in the image. The engine flies it
    as a plain missile with 1.14d's NextHit and NextDelay. The port doc's function table did not list hit 34.
+   **Carried in part (engine/patches/0165, 2026-12-09).** What hit 34 adds that changes play is its event: after the
+   damage, the first hit of each missile that lands raises event 15, "hextrigger", on the owner, with the unit hit.
+   The Hexes register that event, so Echoing Strike hexes what it hits. The row's HitFlags (0x80) and ResultFlags go
+   into the damage as D2R's hit adds them, so 1.14d's domissiledamage event no longer fires for it. The damage roll,
+   the damagetargetac stat and the hit record stay the engine's generic ones, which do the same; damage function 16
+   is still not in the image.
 5. **The Colossal Ancients' throwing axe doesn't burst (gameplay).** Its server hit 60 (`0x1404607F0`) calls D2R's
    sub-missile helper `0x140463540` with 6 and sets result bit 2. The row's `HitSubMissile1` is `chargedbolt` with
    sHitPar1 5. The engine has no hit 60, so the axe hits without the bolts. **Fixed (engine/patches/0152, 2026-12-08).**
