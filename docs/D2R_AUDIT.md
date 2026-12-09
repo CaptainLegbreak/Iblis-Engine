@@ -97,6 +97,31 @@ Severity: **gameplay** changes what happens; **visual** changes only what is dra
 
     The doc marks several of these "verified" or "not needed". They change animation and drawing, not results.
 
+## Reign of the Warlock mode in D2R's code (2026-12-08)
+
+The owner's ruling is that, with the Resurrected mod on, everything plays as Reign of the Warlock. So this section lists
+every place D2R treats a Reign of the Warlock game differently. D2R keeps the game's version in byte +0x106 of its game:
+1 is the base game, 2 is Lord of Destruction, 3 is Reign of the Warlock. `0x1404040B0` tests for 3.
+
+The list below came from three searches of the server code:
+- the version byte compared with a constant (7 sites with 3, 1 with 2, 107 with 1);
+- the version loaded into a register and compared;
+- every caller of `0x1404040B0`.
+
+| Where | What Reign of the Warlock changes | State |
+|---|---|---|
+| Tables (`0x140300A90`, the folder list beside `data\global\excel`) | Versions 1 and 2 load their tables from `data\global\excel\base\`, version 3 from `data\global\excel\`. | The mod's tables are the `excel` folder's, the one with the Warlock's rows. |
+| Terror Zones (`0x14035E370`) | Version 2 reads `desecratedzones.json`'s `expansion` block, version 3 its `rotw` block. | Done (PR #340). Heralds, the unique-mod pool and boosts are still to port. |
+| Damage (`0x14044DF10`, two calls) | The physical and magic damage entries get pierce stats 366 and 358. | Done (engine/patches/0136). |
+| Bookshelves (operate function 26, `0x14058FF50`) | In Nightmare and Hell, a 1 in 10 roll (`0x140153B00`, 10) drops a Warlock book base in place of the tome or scroll: in Nightmare one of the ten normal and exceptional books (`wa1`-`waa`, Old Book to Possessed Grimoire), in Hell one of the five elite ones (`wab`-`waf`, Forgotten Volume to Blasphemous Grimoire). | To port. |
+| Magic and rare items (`0x14058AF50`, ItemsMagic.cpp, two calls) | A Reign of the Warlock branch in the affix roll: it builds a list of the item's affix choices and calls `0x140589FE0` and `0x14058A010` on it. | To trace. |
+| Saves and joining (`0x140421D20`, `0x14052F090`, `0x140484550`) | The item save's version handling, the corpse save, and the join answer. | Not gameplay: the engine keeps 1.14d's save and protocol. |
+
+Not searched yet:
+- D2Client's own checks;
+- checks made through the character instead of the game (D2R gives Reign of the Warlock characters two more shared
+  stash pages, which the mod already asks for).
+
 ## Known and documented differences (unchanged)
 
 - Terror Zones: the engine picks the zone order, not D2R's online sequence. ConditionCalc isn't carried.

@@ -1,0 +1,31 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-08 17:20:19.736303534 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-08 17:20:18.728095570 -0800
+@@ -1329,10 +1329,26 @@
+     return nSundered - (nSundered < 100 ? 5 : 1) * nFullReductions - nOtherReductions;
+ }
+ 
++// Iblis Engine: D2R's CalculateTotalDamage (0x14044DF10) builds its damage table with a pierce stat for physical
++// damage (passive_dmg_pierce, 366) and magic damage (passive_mag_pierce, 358) in a Reign of the Warlock game only
++// (0x1404040B0: game version 3); 1.14d's and D2R's expansion table have none. With a mod's "d2rMode": "rotw"
++// (IBLIS_ModRotw) and a stats table that has the stat, the engine reads it as D2R's does. engine/patches/0136.
++extern "C" int IBLIS_ModRotw();
++static int SUNITDMG_IblisRotwPierceStat(Record* r)
++{
++    static int s_nRotw = -1;
++    if (s_nRotw < 0)
++        s_nRotw = IBLIS_ModRotw();
++    if (!s_nRotw)
++        return -1;
++    const int nStat = r->resistanceStat == STAT_DAMAGERESIST ? 366 : r->resistanceStat == STAT_MAGICRESIST ? 358 : -1;
++    return nStat >= 0 && nStat < sgptDataTables->nItemStatCostTxtRecordCount ? nStat : -1;
++}
++
+ // 0x0057BDD0
+ static inline int SUNITDMG_ApplyPierce(Context* c, Record* r, int nResistance)
+ {
+-    const int nPierceStat = r->pierceStat;
++    const int nPierceStat = r->pierceStat != -1 ? r->pierceStat : SUNITDMG_IblisRotwPierceStat(r);
+     if (nPierceStat == -1)
+     {
+         return nResistance;
