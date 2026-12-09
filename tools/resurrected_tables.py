@@ -529,6 +529,26 @@ SKILL_CHECKED = {
     'Berserk': "calc1's synergy and its AI use: generic columns",
     'War Cry': 'mana and damage; calc4 is read by no 1.14d function (do 68): inert',
     'Battle Command': "param1 is auralencalc's base, param3 aurastatcalc1",
+    # Druid (2026-12-09)
+    'Raven': 'its pierce passive goes to the ravens (D2GAME_SetSummonPassiveStats, the Sunder code); calc3 is read by no 1.14d function (do 114 reads calc2): inert; damage',
+    'Plague Poppy': 'params 1 and 2 are read by no formula or function (do 115 reads calc2): cleared; pierce passive and poison damage',
+    'Oak Sage': "calc1 gives the same values from par3 (30) as 1.14d's from par1 (30)",
+    'Summon Spirit Wolf': "cold damage as passive stats (edmn, edmx, edln) and calc1's synergy; the skill('x'.par2) form is the parser's",
+    'Wearbear': "numbers; aurastat4 skill_concentration is read by 1.14d only from Concentration's state (PlrModes.cpp), and param12 by no function: inert",
+    'Molten Boulder': "param7 is dmgsympercalc's",
+    'Cycle of Life': 'params 1, 5 and 6 are read by no formula or function (do 115 reads calc2): inert',
+    'Maul': "aurastat3's attack rate and its numbers",
+    'Cyclone Armor': 'restrict: a generic column',
+    'Summon Fenris': "synergies from Spirit Wolf's params; params 4 and 5 are read by no formula or function: cleared",
+    'Rabies': "param8 is edmgsympercalc's",
+    'Twister': "calc2 is read by no 1.14d function (do 118 reads calc1): inert; damage",
+    'Vines': 'params 1, 2, 5 and 6 are read by no formula or function (do 115 reads calc2): inert',
+    'Shock Wave': "calc4 is read by no 1.14d function (do 8 reads calc1 to calc3): inert; param8 is dmgsympercalc's",
+    'Volcano': "param7 is dmgsympercalc's",
+    'Summon Grizzly': "passive stats reordered, synergies from Spirit Wolf's params, pierce passive",
+    'Fury': 'param2 is the frame do 13 rewinds the attack to (SKILLDESC_GetSkillParamTwo), 100 to 70',
+    'Armageddon': 'param4 is the frames between its meteors (do 124), 8 to 6; damage and synergies; reqskill2 a generic column',
+    'Hurricane': 'restrict: a generic column',
 }
 
 
