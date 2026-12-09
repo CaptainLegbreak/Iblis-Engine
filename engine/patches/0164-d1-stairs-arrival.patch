@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
---- a/Source/D2Game/GAME/Clients.cpp	2026-12-09 02:37:00.975035844 -0800
-+++ b/Source/D2Game/GAME/Clients.cpp	2026-12-09 02:36:59.720339314 -0800
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-09 02:45:24.739876551 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-09 02:45:23.391257833 -0800
 @@ -1295,14 +1295,34 @@
  
  // Iblis Engine: Diablo I's stairs (engine/patches/0134). In a place whose exits are stairs ("exitsAs": "stairs"), a
@@ -8,14 +8,14 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
 -// unless he has just come through one (state 102, the portal's own 3 seconds) or is busy. The portal sends him two
 -// sub-tiles off the partner's square, so he is not taken back.
 +// unless he has just come through one (state 102, the portal's own 3 seconds) or is busy. The portal sets him down on
-+// the partner's own sub-tile when nothing blocks it, and he is not taken back until he has walked off them (0163).
++// the partner's own sub-tile when nothing blocks it, and he is not taken back until he has walked off them (0164).
  extern "C" int IBLIS_D1StairsAt(D2ActiveRoomStrc* pRoom, int nX, int nY);
  int __fastcall OBJECTS_OperateFunction15_Portal(D2ObjOperateFnStrc* pOp);
  static void CLIENTS_TakeModStairs(D2GameStrc* pGame, D2UnitStrc* pPlayer)
  {
      D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pPlayer);
      const int nX = CLIENTS_GetUnitX(pPlayer), nY = CLIENTS_GetUnitY(pPlayer);
-+    // Iblis Engine (0163): where a player came out of a way, by game and unit. The way sets him down on the partner's
++    // Iblis Engine (0164): where a player came out of a way, by game and unit. The way sets him down on the partner's
 +    // own sub-tile when nothing blocks it (a stairs portal blocks nothing), so he is not taken back until he has
 +    // walked off them: Diablo sets the player down off the stairs and takes him only when he walks onto them.
 +    static struct { D2GameStrc* pGame; int nGameId; unsigned int dwUnitId; int nX, nY; } aCameOut[64];
@@ -42,7 +42,7 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
      for (int dy = -1; dy <= 1 && !bAt; ++dy)
          for (int dx = -1; dx <= 1 && !bAt; ++dx)
              bAt = IBLIS_D1StairsAt(pRoom, nX + dx, nY + dy);
-+    if (nSlot >= 0)   // came out on stairs: taken again only once he has left them (0163)
++    if (nSlot >= 0)   // came out on stairs: taken again only once he has left them (0164)
 +    {
 +        if (!bAt)
 +            aCameOut[nSlot].pGame = 0;

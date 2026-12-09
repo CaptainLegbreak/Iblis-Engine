@@ -524,7 +524,7 @@ themselves are in the pillars. A place's `"exitsAs": "stairs"` (engine/patches/0
 exits Diablo I's stairs: their portals are neither drawn nor lit and block nothing, and a player takes one by walking
 onto its square or to one sub-tile from it (a player is two sub-tiles wide, and Diablo I's doorways one square), as
 he would by operating the portal; he comes out on the partner's square, and isn't taken back until he has walked
-off those stairs (engine/patches/0163-d1-stairs-arrival.patch; before it, standing still there 3 seconds, the portal's
+off those stairs (engine/patches/0164-d1-stairs-arrival.patch; before it, standing still there 3 seconds, the portal's
 own time, took him back). `"exitsAs": "portals"` is the default. In such a place one exit can still be a red portal: its `"as": "portal"` (engine/patches/0158-d1-exit-as-portal.patch)
 leaves it drawn, lit and taken by a click as any portal (`"as": "stairs"`, the place's default, changes nothing). For
 Diablo's red portal on level 15 to Lazarus's lair.
