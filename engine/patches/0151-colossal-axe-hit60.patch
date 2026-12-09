@@ -1,0 +1,19 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-08 22:18:49.641918151 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-08 22:17:04.073014584 -0800
+@@ -6265,6 +6265,15 @@
+ 
+ static const int gbIblisSrvHit49 = ((gpfMissileSrvHitFn[49] = &MISSMODE_IblisSrvHit49_HeraldSpawner), 1);
+ 
++// Iblis Engine: D2R's missile server hit 60 (0x1404607F0; the Colossal Ancients' throwing axe, engine/patches/0151):
++// hit 38's burst of HitSubMissile1 (charged bolts in D2R's row; D2R's 38 and 60 both call its helper 0x140463540 with
++// the charged-bolt path), with result bit 2 added.
++static int __fastcall MISSMODE_IblisSrvHit60_SubMissileBurst(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit)
++{
++    return MISSMODE_SrvHit38_CatapultChargedBall(pGame, pMissile, pUnit) | 2;
++}
++static const int gbIblisSrvHit60 = ((gpfMissileSrvHitFn[60] = &MISSMODE_IblisSrvHit60_SubMissileBurst), 1);
++
+ extern int gnMissileSrvDmgFnCount = 31; // 0x0073C95C
+ 
+ extern MISSILESRVDMGFN gpfnMissileSrvDmgFunctions[31] = { 0, (MISSILESRVDMGFN)&MISSMODE_SrvDmg01_FireArrow_MagicArrow_ColdArrow, (MISSILESRVDMGFN)&MISSMODE_SrvDmg02_IceArrow_RoyalStrikeChaos, (MISSILESRVDMGFN)&MISSMODE_SrvDmg03_Blaze_FireWall_ImmolationFire_MeteorFire, (MISSILESRVDMGFN)&MISSMODE_SrvDmg04_IceBlast, (MISSILESRVDMGFN)&MISSMODE_SrvDmg05_BlessedHammer, (MISSILESRVDMGFN)&MISSMODE_SrvDmg06_MarkTargetNoTreasureClass, (MISSILESRVDMGFN)&MISSMODE_SrvDmg07_Warcry_ShockWave, (MISSILESRVDMGFN)&MISSMODE_SrvDmg08_EruptionCrack, (MISSILESRVDMGFN)&MISSMODE_SrvDmg09_Twister, (MISSILESRVDMGFN)&MISSMODE_SrvDmg10_BladesOfIceCubes, (MISSILESRVDMGFN)&MISSMODE_SrvDmg11_RabiesContagion, (MISSILESRVDMGFN)&sub_005AD0F0, (MISSILESRVDMGFN)&MISSMODE_SrvDmg13_BlessedHammerEx, (MISSILESRVDMGFN)&MISSMODE_SrvDmg14_MoltenBoulder };
