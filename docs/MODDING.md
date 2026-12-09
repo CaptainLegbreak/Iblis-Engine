@@ -517,6 +517,13 @@ a mod sets each set it uses when a player joins or comes into the place.
 In a Diablo I place a unit two sub-tiles across meets the squares' own bits at its sub-tile only
 (engine/patches/0149-d1-narrow-ways.patch), so it walks Diablo's ways one square wide.
 
+Diablo's store box (engine/patches/0154-diablo-store-box.patch): with `"uiArt"` `"storeBox"` (TextBox2.CEL),
+`"storeFontBlue"` and `"storeFontRed"` (SmalText.CEL in PrintChar's blue and red) besides the quest box's and the
+quest log's art, a `quest.event` behaviour's `QuestMenuLine(row, key, x, flags, value)` sets a row of the next menu
+(`IBLIS_MENU_CENTRED`, `IBLIS_MENU_CHOOSABLE`, `IBLIS_MENU_LINE`, a colour `IBLIS_MENU_BLUE`, `_RED` or `_GOLD`; a
+value right-aligned when not centred), `QuestMenuShow(menu, big, row)` shows them, and `QuestMenuClose()` closes the
+box. The player's choice comes back as an `IBLIS_QUEST_MENU` event: `nUnitId` the menu, `nExit` the row (-1 for Esc).
+
 ### Monster AI and population
 
 A mod's monsters can think in its native code (engine/patches/0025-monster-ai.patch; framework step D7). A monai.txt
