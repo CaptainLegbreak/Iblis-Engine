@@ -159,7 +159,7 @@ function there, so its behaviour has to come from D2R's own (3.4) code or be wri
 | missile server do 44 | echoingstrike | `0x140457a10` | parked |
 | missile server do 45 | miasmachains | `0x140457b10` | parked |
 | missile server hit 34 | echoingstrike | `0x140460180` | not ported (the missile hits plain; docs/D2R_AUDIT.md) |
-| missile server hit 60 | colossal throwing axe | `0x1404607f0` | verified, not in the engine's table yet (docs/D2R_AUDIT.md) |
+| missile server hit 60 | colossal throwing axe | `0x1404607f0` | ported (engine/patches/0152): hit 38's burst with result bit 2 |
 | missile server damage 16 | echoingstrike | D2RLoader slot | not in the image |
 | missile server damage 17 | ringoffire | `0x1404549f0` | verified |
 | missile client do 71 | flamewave | `0x1401b4c70` | parked |
