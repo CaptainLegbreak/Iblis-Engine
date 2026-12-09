@@ -153,11 +153,13 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - Shout and Battle Command: their durations; Battle Command's bonus becomes par3.
      - War Cry: its mana and damage.
      - Double Throw, Find Item and Berserk: new bases and synergies.
-     - Howl: calc1 is written as ln12-par1 and gives the same values.
+     - Howl: calc1 is written as ln12-par1 and gives the same values. Its calc2 and calc3 are ln34 and ln56. 1.14d's
+       hit 17 reads those directly; D2R's (0x14045E810) reads them as calcs. Both read param2 as the level margin, so
+       Howl now affects monsters up to 2 levels above the caster plus the skill level, instead of 1 (2026-12-09, a
+       correction to the Barbarian entry).
      - Leap: its knockback radius; lineofsight is a generic column.
      - Whirlwind: its damage, 30% plus 5 a level.
      - Inert in the engine:
-       - Howl's calc2 and calc3.
        - Leap's calc2 and param5.
        - War Cry's calc4.
        - Whirlwind's param3.
@@ -187,6 +189,22 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
    - **Druid held (1), for code:**
      - Spirit of Barbs: D2R gives it flat damage and evaluates Barbs Aura's item_attackertakesdamage as edmn, which
        needs D2R's code. Until then, 1.14d's Barbs Aura keeps its own thorns.
+   - **Assassin (2026-12-09): all 19 taken.**
+     - The traps and Blade Sentinel get their pierce and mastery passives. SKILLS_SummonSkillMonster gives these to the
+       summoned trap.
+       - D2R's Blade Sentinel row has `stat('item_pierce_cold_immunity'.accr` without its closing bracket. It's carried
+         as D2R ships it.
+     - Synergies lose Death Sentry.
+     - Numbers: Dragon Claw, Dragon Tail, Dragon Flight, Blade Shield, Venom and the charge-ups' to-hit.
+     - Written as calcs, same values:
+       - Cobra Strike's calc1 and Dragon Flight's calc1 are the ln12 that 1.14d reads directly.
+     - Inert in the engine:
+       - Fists of Fire's and Claws of Thunder's param5: the freeze divisor, read only for cold.
+       - Dragon Talon's and Dragon Tail's param8.
+       - Inferno Sentry's param3.
+       - Quickness's itemeffect.
+       - Mind Blast's calc1 and calc2. Do 51 reads params 3 and 4 directly, so Psychic Hammer's synergy to its
+         conversion waits for code.
 3. **New function numbers on 1.14d skills**, each ported with its code:
    - Frenzy's server start 67 and D2R's server do 9;
    - Impale's client start 55 and its aura state;
