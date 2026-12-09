@@ -516,6 +516,15 @@ no later set that is in names them), drawn and walked so at once, and the game's
 is told how every set stands. A map place is one for the whole process, so the last word holds for every game in it:
 a mod sets each set it uses when a player joins or comes into the place.
 
+A generated place's squares change one at a time (engine/patches/0161-quest-level-square.patch): a `quest.event`
+behaviour's `QuestLevelSquare(level, x, y, pillar, SOL)` gives a square of a Diablo I level in the event's game other
+pieces, as Diablo's quest code does when a way opens (Lazarus's death opening the pentagram on level 15). The level is
+the engine's copy for the game's seed (made first if it isn't yet), which drawing and collision read: every game of the
+process with that seed has the change, as a door opened by `ObjectSetSquare`, and a game made later starts from the
+level as generated, so a mod puts the squares in again when a player comes in. The collision of the level's rooms in
+play follows at once. The event's `nGameSeed` (since 0161) is the game's seed, as a `level.generate` has it, for a
+mod that makes the level again to know which squares change.
+
 In a Diablo I place a unit two sub-tiles across meets the squares' own bits at its sub-tile only
 (engine/patches/0149-d1-narrow-ways.patch), so it walks Diablo's ways one square wide.
 
