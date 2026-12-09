@@ -69,7 +69,7 @@ Severity: **gameplay** changes what happens; **visual** changes only what is dra
      others) aren't read by layer anywhere in D2R, so their bonuses do nothing there; they stay inert here too
      (decided 2026-12-09, Claude, the owner agreeing). Not ported: Sigil Death's killed event, which also checks the
      count (`0x14034C5E0`), and the velocity reader, as no RotW skill gives a velocity passive.
-   - `periodicClearAura` is dropped: Consume. **Carried (engine/patches/0161, 2026-12-09).** It is bit 46 of D2R's skill flags (its
+   - `periodicClearAura` is dropped: Consume. **Carried (engine/patches/0162, 2026-12-09).** It is bit 46 of D2R's skill flags (its
      table loader's field list; byte 0x29 & 0x40). The earlier note that named `0x140583C44` read bit 29, ItemTgtDo.
      Its only reader is D2R's periodic skill callback (`0x140437460`, through `0x140432450`): where a periodic skill's
      runs stop, a skill with the flag also has its aura state and the state's stats taken off. The engine does the same,
