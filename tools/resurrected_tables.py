@@ -598,6 +598,7 @@ SKILL_CHECKED = {
     'Frenzy': "start 67 and D2R's do 9 (0177); auralencalc's synergy and its AI use",
     'MonFrenzy': "start 67 and do 9 in place of 1.14d's 64 and 109, as D2R has them (0177)",
     'BloodLordFrenzy': "start 67 and do 9 in place of 1.14d's 37 and 109, as D2R has them (0177)",
+    'Double Swing': "start 68, Cleave's (0045, timed again in 0179): the server takes calc3's attack rate, as client start 27 already gave the client",
 }
 
 
