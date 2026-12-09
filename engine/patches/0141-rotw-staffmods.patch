@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Game/ITEMS/ItemsMagic.cpp b/Source/D2Game/ITEMS/ItemsMagic.cpp
 --- a/Source/D2Game/ITEMS/ItemsMagic.cpp	2026-12-07 22:38:21.903679344 -0800
-+++ b/Source/D2Game/ITEMS/ItemsMagic.cpp	2026-12-08 18:22:48.023327770 -0800
++++ b/Source/D2Game/ITEMS/ItemsMagic.cpp	2026-12-08 18:30:43.297072709 -0800
 @@ -485,6 +485,103 @@
      }
  }
@@ -8,7 +8,7 @@ diff -ruN a/Source/D2Game/ITEMS/ItemsMagic.cpp b/Source/D2Game/ITEMS/ItemsMagic.
 +// Iblis Engine: D2R's staff mods in a Reign of the Warlock game (0x14058AF50, its branch on 0x1404040B0): as
 +// ITEMS_AssignModernStaffMods, but each skill comes from the class's skills whose reqlevel is the rolled tier's
 +// (1, 6, 12, 18, 24 or 30), not from the class's first skill + 5 per tier, which the Warlock's skill order breaks; a
-+// tier with no skill, or six failed tries, gives no skill. A mod's "d2rMode": "rotw" turns it on. engine/patches/0140.
++// tier with no skill, or six failed tries, gives no skill. A mod's "d2rMode": "rotw" turns it on. engine/patches/0141.
 +extern "C" int IBLIS_ModRotw();
 +static void ITEMS_IblisAssignRotwStaffMods(D2UnitStrc* pUnit, int nItemLvl, int nClassFirstSkillId, int nClassSkillCount, int nItemDropLvl)
 +{
