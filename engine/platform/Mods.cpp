@@ -4463,6 +4463,7 @@ struct IblisD1Level
     int aCycle[4][2];
     int nExits;
     int aExits[16][3];
+    const unsigned char* pTrans;   // see-through regions, or null (0172)
 };
 
 namespace
@@ -4598,6 +4599,7 @@ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGame
                 unsigned char* pSol = new unsigned char[IBLIS_LEVEL_MAX * IBLIS_LEVEL_MAX];
                 std::fill(pPillars, pPillars + IBLIS_LEVEL_MAX * IBLIS_LEVEL_MAX, static_cast<unsigned short>(0xFFFF));
                 std::fill(pSol, pSol + IBLIS_LEVEL_MAX * IBLIS_LEVEL_MAX, static_cast<unsigned char>(1));
+                unsigned char* pTrans = new unsigned char[IBLIS_LEVEL_MAX * IBLIS_LEVEL_MAX]();   // see-through regions (0172)
                 IblisLevelRequest tRequest = {};
                 tRequest.nSize = sizeof(tRequest);
                 tRequest.nLevelId = nLevelId;
@@ -4606,6 +4608,7 @@ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGame
                 tRequest.nGameSeed = nGameSeed;
                 tRequest.pPillars = pPillars;
                 tRequest.pSol = pSol;
+                tRequest.pTrans = pTrans;
                 const std::string sWho = "The mod \"" + pMod->sId + "\": the place \"" + tPlace.sLevel + "\"'s level.generate behaviour " + tPlace.sD1Generate;
                 const std::string sWas = Initialising();
                 Initialising() = itGenerate->second.sMod;
@@ -4614,7 +4617,8 @@ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGame
                 if (!bMade)
                     Fail(sWho + " didn't make the level (seed " + std::to_string(nGameSeed) + ").");
                 if (tRequest.nWidth < 1 || tRequest.nHeight < 1 || tRequest.nWidth > IBLIS_LEVEL_MAX || tRequest.nHeight > IBLIS_LEVEL_MAX
-                    || tRequest.nExits < 0 || tRequest.nExits > IBLIS_LEVEL_EXITS || tRequest.pPillars != pPillars || tRequest.pSol != pSol)
+                    || tRequest.nExits < 0 || tRequest.nExits > IBLIS_LEVEL_EXITS || tRequest.pPillars != pPillars || tRequest.pSol != pSol
+                    || tRequest.pTrans != pTrans)
                     Fail(sWho + " made a level of " + std::to_string(tRequest.nWidth) + " x " + std::to_string(tRequest.nHeight) + " squares with "
                         + std::to_string(tRequest.nExits) + " exits; at most " + std::to_string(IBLIS_LEVEL_MAX) + " x " + std::to_string(IBLIS_LEVEL_MAX)
                         + " and " + std::to_string(IBLIS_LEVEL_EXITS) + ", written into the engine's buffers.");
@@ -4622,6 +4626,14 @@ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGame
                 pLevel->nHeight = tRequest.nHeight;
                 pLevel->pPillars = pPillars;
                 pLevel->pSol = pSol;
+                // kept only when the level has any region
+                bool bTrans = false;
+                for (int i = 0; i < tRequest.nWidth * tRequest.nHeight && !bTrans; ++i)
+                    bTrans = pTrans[i] != 0;
+                if (bTrans)
+                    pLevel->pTrans = pTrans;
+                else
+                    delete[] pTrans;
                 unsigned int nHash = 2166136261u;   // FNV-1a over the grid, for the log: the same seed makes the same level
                 for (int i = 0; i < tRequest.nWidth * tRequest.nHeight; ++i)
                     nHash = (nHash ^ pPillars[i] ^ (pSol[i] << 16)) * 16777619u;

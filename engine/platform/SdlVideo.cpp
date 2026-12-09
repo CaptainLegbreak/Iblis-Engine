@@ -345,8 +345,32 @@ extern "C" void IBLIS_D1Blit(const unsigned char* pDc6, int nFrame, int nX, int 
 // pixels above it take its far edge's), and made Diablo I's 16 levels. So the light changes across a square, as Diablo
 // II's own floors are lit, instead of in steps at the squares' edges. The frame holds the unlit index; presenting, a
 // pixel that still holds it is shown through its light in the level's palette.
-extern "C" void IBLIS_D1BlitLit(const unsigned char* pDc6, int nFrame, int nX, int nY, int nTopX, int nTopY, const int* aIntensity,
-                                int nLeft, int nTop, int nRight, int nBottom)
+// Diablo I's masks for a see-through wall (render.cpp): each 32 x 32 block's rows top first, a row's leftmost pixel its
+// top bit, 1 drawn. A wall's blocks above the floor take WallMask, a checkerboard; the bottom block's halves, where the
+// wall stands on the floor, LeftMask and RightMask when the piece's SOL says it is an arch's (its bits 0x70 1 or 3 the
+// left, 2 or 3 the right): solid below the floor diamond's edge, checkered above it.
+static const std::uint32_t kD1WallMask[32] = {
+    0xAAAAAAAA, 0x55555555, 0xAAAAAAAA, 0x55555555, 0xAAAAAAAA, 0x55555555, 0xAAAAAAAA, 0x55555555,
+    0xAAAAAAAA, 0x55555555, 0xAAAAAAAA, 0x55555555, 0xAAAAAAAA, 0x55555555, 0xAAAAAAAA, 0x55555555,
+    0xAAAAAAAA, 0x55555555, 0xAAAAAAAA, 0x55555555, 0xAAAAAAAA, 0x55555555, 0xAAAAAAAA, 0x55555555,
+    0xAAAAAAAA, 0x55555555, 0xAAAAAAAA, 0x55555555, 0xAAAAAAAA, 0x55555555, 0xAAAAAAAA, 0x55555555 };
+static const std::uint32_t kD1LeftMask[32] = {
+    0xAAAAAAAB, 0x5555555F, 0xAAAAAABF, 0x555555FF, 0xAAAAABFF, 0x55555FFF, 0xAAAABFFF, 0x5555FFFF,
+    0xAAABFFFF, 0x555FFFFF, 0xAABFFFFF, 0x55FFFFFF, 0xABFFFFFF, 0x5FFFFFFF, 0xBFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF };
+static const std::uint32_t kD1RightMask[32] = {
+    0xEAAAAAAA, 0xF5555555, 0xFEAAAAAA, 0xFF555555, 0xFFEAAAAA, 0xFFF55555, 0xFFFEAAAA, 0xFFFF5555,
+    0xFFFFEAAA, 0xFFFFF555, 0xFFFFFEAA, 0xFFFFFF55, 0xFFFFFFEA, 0xFFFFFFF5, 0xFFFFFFFE, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+    0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF };
+
+// pFrame: for a see-through piece (engine/patches/0172), the game's frame (rows gtD1.nWidth apart) to write its pixels
+// into, through pMaskLeft and pMaskRight (the square's left and right halves' masks, aligned to its blocks, null drawn
+// whole); null to draw them all (the caller drew it into the frame).
+static void D1BlitLit(const unsigned char* pDc6, int nFrame, int nX, int nY, int nTopX, int nTopY, const int* aIntensity,
+                      int nLeft, int nTop, int nRight, int nBottom, unsigned char* pFrame = nullptr,
+                      const std::uint32_t* pMaskLeft = nullptr, const std::uint32_t* pMaskRight = nullptr)
 {
     if (!gtD1.bFrame || !pDc6 || !aIntensity)
         return;
@@ -383,7 +407,9 @@ extern "C" void IBLIS_D1BlitLit(const unsigned char* pDc6, int nFrame, int nX, i
             for (int i = 0; i < b && p < pEnd; ++i, ++x)
             {
                 const unsigned char c = *p++;
-                if (x >= nLeft && x < nRight && y >= nTop && y < nBottom)
+                const std::uint32_t* pMask = x < nTopX ? pMaskLeft : pMaskRight;
+                if (x >= nLeft && x < nRight && y >= nTop && y < nBottom
+                    && (!pMask || ((pMask[(y - nTopY) & 31] >> (31 - ((x - nTopX) & 31))) & 1)))
                 {
                     // the pixel over the square: u along its top-right edge, v along its top-left, each 0 to 1
                     const int dx = x - nTopX, dy = y - nTopY;
@@ -398,10 +424,37 @@ extern "C" void IBLIS_D1BlitLit(const unsigned char* pDc6, int nFrame, int nX, i
                     gtD1.aCopy[n] = c;
                     gtD1.aLevel[n] = static_cast<unsigned char>(nLevel);
                     gtD1.aMask[n] = 2;
+                    if (pFrame)
+                        pFrame[n] = c;
                 }
             }
         }
     }
+}
+
+extern "C" void IBLIS_D1BlitLit(const unsigned char* pDc6, int nFrame, int nX, int nY, int nTopX, int nTopY, const int* aIntensity,
+                                int nLeft, int nTop, int nRight, int nBottom)
+{
+    D1BlitLit(pDc6, nFrame, nX, nY, nTopX, nTopY, aIntensity, nLeft, nTop, nRight, nBottom);
+}
+
+// A see-through piece (engine/patches/0172): as IBLIS_D1BlitLit, but through Diablo I's masks, written straight into the
+// game's frame too; the pixels a mask leaves out keep what was drawn there before. nArches 0: a pillar above the floor,
+// WallMask; else a floor piece, its left half through LeftMask if nArches has 1, its right through RightMask if it has 2.
+// 0 when the frame isn't the one the layer covers.
+extern unsigned char* gpSurfaceBits;
+extern int gnRenderWidth, gnRenderHeight;
+extern "C" int IBLIS_D1BlitLitSeeThrough(const unsigned char* pDc6, int nFrame, int nX, int nY, int nTopX, int nTopY, const int* aIntensity,
+                                         int nLeft, int nTop, int nRight, int nBottom, int nArches)
+{
+    if (!gtD1.bFrame || !gpSurfaceBits || gnRenderWidth != gtD1.nWidth || gnRenderHeight != gtD1.nHeight)
+        return 0;
+    if (!nArches)
+        D1BlitLit(pDc6, nFrame, nX, nY, nTopX, nTopY, aIntensity, nLeft, nTop, nRight, nBottom, gpSurfaceBits, kD1WallMask, kD1WallMask);
+    else
+        D1BlitLit(pDc6, nFrame, nX, nY, nTopX, nTopY, aIntensity, nLeft, nTop, nRight, nBottom, gpSurfaceBits,
+                  (nArches & 1) ? kD1LeftMask : nullptr, (nArches & 2) ? kD1RightMask : nullptr);
+    return 1;
 }
 
 // The game's colours, and the level's for the pixels its pillars still hold.

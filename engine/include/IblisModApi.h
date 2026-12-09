@@ -73,6 +73,8 @@ typedef struct IblisLevelRequest
     unsigned char* pSol;        /* the same squares' SOL: 1 blocks walking, 2 sight, 4 missiles */
     int nExits;                 /* at most IBLIS_LEVEL_EXITS */
     IblisLevelExit aExits[IBLIS_LEVEL_EXITS];
+    unsigned char* pTrans;      /* the same squares' see-through region (Diablo I's dTransVal), 0 none, zeroed: walls with
+                                   SOL 8 in a region the player sees into are drawn see-through (engine/patches/0172) */
 } IblisLevelRequest;
 typedef int (*IblisLevelGenerateFn)(IblisLevelRequest* pRequest);
 

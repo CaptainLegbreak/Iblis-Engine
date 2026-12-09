@@ -518,15 +518,26 @@ framework step D4 in docs/DARKENING.md). Its `places` entry names three files:
   picture: the palette layer keeps its own copy of the pillars it drew, and a pixel shows in the level's colours
   while it still holds its pillar's index. Without SDL (`-nosdl`, `-3dfx` ...) or with `-hudlayer` the pillars are
   drawn in their nearest Diablo II colours and lit as Diablo II lights a unit.
-- **Not yet:** the walls going see-through in front of the player (Diablo I's transparency); the automap; a
-  see-through effect (a portal's glow) over a pillar can show a few of its pixels in the level's colours.
+- **See-through walls** (engine/patches/0172-d1-see-through.patch): a generated level's squares can carry Diablo I's
+  transparency regions (`IblisLevelRequest.pTrans`, Diablo I's `dTransVal`; 0 none). Each frame the engine marks the
+  regions the local player sees, as Diablo I's `DoVision` marks `TransList`: every square within 10 of his own (his
+  light radius), along a straight line from him that ends at the first square blocking sight (SOL 2), and that doesn't
+  block sight itself, gives its region; region 0 never. A pillar whose SOL has the see-through bit (8) on a square of
+  a marked region is drawn through Diablo I's `WallMask` (a checkerboard), and its floor piece's halves through
+  `LeftMask` and `RightMask` where the SOL's bits 0x70 make it an arch's foot (1 or 3 the left, 2 or 3 the right), as
+  Diablo I's render.cpp draws them; what was drawn there before shows through. The lines of sight are the engine's own
+  (a straight line to each square of the circle), not Diablo I's crawl table, so a square at the edge of what he sees
+  can differ. Only with the palette layer; without it (`-nosdl`, `-hudlayer` ...) the walls are drawn whole.
+- **Not yet:** the automap; a see-through effect (a portal's glow) over a pillar can show a few of its pixels in the
+  level's colours.
 
 ### Generated levels and exits
 
 A place's grid can be made by the mod's native code instead of read from a map (engine/patches/0021-d1-generated-levels.patch;
 framework step D6): `"d1": { "generate": "<a level.generate behaviour>", "param": "any text", "floors": ..., "pillars": ... }`.
 The behaviour (engine/include/IblisModApi.h, `IblisLevelRequest`) is given the level, the place's `param` and the game's
-seed, and writes the size (at most 256 x 256 squares), each square's pillar and SOL, and the squares its exits stand on.
+seed, and writes the size (at most 256 x 256 squares), each square's pillar and SOL, and the squares its exits stand on;
+since 0172 also each square's see-through region (`pTrans`, zeroed; check `nSize` covers it: an older engine has none).
 It runs when the place is first needed in a game, on the server and on each client, and must depend only on what the
 request gives it (the engine keeps one grid per level and seed). With `-modlog` each made level is logged with its seed
 and a hash of its grid. The place's levels.txt and lvlprest.txt rows still give it a preset map as large as its biggest
