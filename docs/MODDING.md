@@ -579,7 +579,7 @@ each movie a file the game reads (in the mod, as `data\\global\\...`). A `quest.
 (a key or a click skips a movie; one that can't be read is skipped), and with `leave` he then leaves the game, as Save
 and Exit does: Diablo's ending after Diablo's death. Keys and clicks still queued for the game before a movie don't
 skip it. The movies play where 1.14d plays its own (`-sdl`, the default, or the DirectDraw and Direct3D renderers);
-the x64 build reads Bink (`.bik`) only so far.
+the x64 build reads Bink (`.bik`) and Smacker (`.smk`, Iblis-64 #81).
 
 In a Diablo I place a unit two sub-tiles across meets the squares' own bits at its sub-tile only
 (engine/patches/0149-d1-narrow-ways.patch), so it walks Diablo's ways one square wide.
