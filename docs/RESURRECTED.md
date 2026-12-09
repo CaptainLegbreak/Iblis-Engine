@@ -8,7 +8,9 @@ mod is, how it is built, and its steps. The Warlock's own port has its page, doc
 
 - **Baseline:** D2R 3.3's code (build 93847) with every table at 3.4 (2026-12-03). Where the tables and the patch
   notes disagree, the tables win.
-- **Game rules:** Warlock-mode tables only. Terror Zones work offline. Diablo's clone stays the classic event.
+- **Game rules:** Warlock-mode tables only: with the mod on, everything plays as D2R 3.4's Reign of the Warlock mode
+  ("rotw everything", owner, 2026-12-08), through its manifest's `"d2rMode": "rotw"` (docs/MODDING.md, "D2R's game
+  mode"); wherever D2R's data or code has a Reign of the Warlock version and an expansion one, the mod takes the first. Terror Zones work offline. Diablo's clone stays the classic event.
   Ladder-only runewords are available everywhere, except on a realm server, where ladder exclusivity is a toggle
   (default season 0). The Chronicle is saved per profile.
 - **Bugs:** a bug that is a tradition stays (the ethereal socket bug, the strength trick, slowing Baal, teleporting

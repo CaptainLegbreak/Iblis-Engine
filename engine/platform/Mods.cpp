@@ -166,6 +166,7 @@ struct Mod
     std::map<std::string, std::string> aUiArt;   // "uiArt": what -> file, the screens of its "ui": "diablo" places (0075)
     std::vector<std::string> aEvents;   // "events": the D2R events it turns on, as "pandemonium" (IBLIS_ModEvent)
     int nSharedStashPages = 0;          // "sharedStashPages": D2R's shared stash and its page count (IBLIS_ModSharedStashPages)
+    bool bRotw = false;                 // "d2rMode": "rotw": the game plays as D2R's Reign of the Warlock mode (IBLIS_ModRotw)
 };
 
 struct ModState
@@ -850,6 +851,12 @@ void ReadManifest(Mod& tMod)
         if (pPages->eType != Json::Number || pPages->fValue < 0 || pPages->fValue > 16 || pPages->fValue != (int)pPages->fValue)
             Fail("The mod \"" + tMod.sId + "\": \"sharedStashPages\" in manifest.json is the number of shared stash pages, 0 to 16.");
         tMod.nSharedStashPages = (int)pPages->fValue;
+    }
+    if (const Json* pMode = tManifest.Get("d2rMode"))
+    {
+        if (pMode->eType != Json::String || (pMode->sValue != "rotw" && pMode->sValue != "expansion"))
+            Fail("The mod \"" + tMod.sId + "\": \"d2rMode\" in manifest.json is \"rotw\" (D2R's Reign of the Warlock mode) or \"expansion\".");
+        tMod.bRotw = pMode->sValue == "rotw";
     }
     if (const Json* pNative = tManifest.Get("native"))
     {
@@ -1831,6 +1838,17 @@ extern "C" int IBLIS_ModSharedStashPages()
         if (pMod->nSharedStashPages > nPages)
             nPages = pMod->nSharedStashPages;
     return nPages;
+}
+
+// Whether a mod in the profile asks, with its manifest's "d2rMode": "rotw", for the game to play as D2R's Reign of the
+// Warlock mode: where D2R's data or code has a Reign of the Warlock version and an expansion one, the engine takes the
+// Reign of the Warlock one (docs/MODDING.md, "D2R's game mode"). Without such a mod, the expansion's.
+extern "C" int IBLIS_ModRotw()
+{
+    for (const auto& pMod : State().aMods)
+        if (pMod->bRotw)
+            return 1;
+    return 0;
 }
 
 extern "C" int IBLIS_ModClassCount()
@@ -3000,7 +3018,8 @@ extern "C" int IBLIS_ModStatesShowingItems(int* anStates, int nMax)
 // Terror Zones (D2R's "desecrated zones"), with -terrorzones: D2R's own data, data\hd\global\excel\desecratedzones.json
 // at its D2R path in a mod (the last mod in load order that has it), read the way D2R's loader 0x140356F30 reads it:
 // the zones (each a list of levels.txt rows) and, per difficulty, bound_incl_min, bound_incl_max, boost_level and
-// boost_experience_percent (the expansion's; D2R's "rotw" block is for its new campaign). The terrorized zone changes
+// boost_experience_percent (the game version's: "rotw", D2R's Reign of the Warlock mode, when a mod's "d2rMode" asks for
+// it and the file has it, else "expansion"). The terrorized zone changes
 // every zone_duration_minutes. D2R picks it online from its seed; the engine counts the windows since
 // start_time_utc and steps through the zones in a fixed shuffle of that seed, so it is not D2R's sequence.
 // -terrorzone N terrorizes zone N (0 is the file's first) for good. engine/patches/0054.
@@ -3069,7 +3088,9 @@ static const TerrorZones& Terror()
         tZones.nStart = ParseUtc(pStart->sValue);
     const char* aszDifficulty[3] = { "normal", "nightmare", "hell" };
     const Json* pDifficulties = tConfig.Get("game_difficulties");
-    const Json* pExpansion = pDifficulties ? pDifficulties->Get("expansion") : nullptr;
+    const Json* pExpansion = pDifficulties && IBLIS_ModRotw() ? pDifficulties->Get("rotw") : nullptr;
+    if (!pExpansion && pDifficulties)
+        pExpansion = pDifficulties->Get("expansion");
     for (int i = 0; i < 3; ++i)
     {
         const Json* pDifficulty = pExpansion ? pExpansion->Get(aszDifficulty[i]) : nullptr;
