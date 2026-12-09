@@ -20,6 +20,7 @@
 #include <cctype>
 #include <cstring>
 #include <ctime>
+#include <cmath>
 #include <cstdio>
 #include <algorithm>
 #include <map>
@@ -3236,6 +3237,19 @@ extern "C" int IBLIS_TerrorHeraldTier(int nDifficulty, int nTier, int* pnValues,
     return 1;
 }
 
+// Iblis Engine's reconstruction of D2R's Herald chance (docs/HERALDS.md; D2R's code for it is not in the image): tier
+// nTier's zone_chance curve at nKills monsters killed in the zone, asymptote / (1 + e^(-slope * (kills - midpoint)))
+// + vertical_shift percent, at least 0, in hundredths of a percent. 0 without Herald tiers.
+extern "C" int IBLIS_TerrorHeraldChance(int nDifficulty, int nTier, int nKills)
+{
+    if (!IBLIS_TerrorHeraldTiers(nDifficulty) || nTier < 1)
+        return 0;
+    const auto& aChance = Terror().aDifficulty[nDifficulty].aHeraldChance;
+    const auto& afCurve = aChance[std::min<size_t>(aChance.size(), (size_t)nTier) - 1];
+    const double fChance = afCurve[2] / (1.0 + std::exp(-afCurve[0] * (nKills - afCurve[1]))) + afCurve[3];
+    return fChance > 0 ? (int)(fChance * 100.0) : 0;
+}
+
 // Whether the Terror Zones are on (the option, and a mod with D2R's file): D2R's cond('IsDesecratedZonesEnabled'),
 // which a Worldstone Shard's use needs.
 extern "C" int IBLIS_TerrorZonesEnabled()
@@ -3247,6 +3261,20 @@ extern "C" int IBLIS_TerrorZonesEnabled()
 extern "C" int IBLIS_TerrorActHasZone(int nAct)
 {
     return nAct >= 1 && nAct <= 5 && IBLIS_TerrorZonesEnabled() && !Terror().aManual[nAct].empty();
+}
+
+// Which terrorized zone levels.txt row nLevel belongs to for a game: the rotation's zone index, 1000 + the act for an
+// act a Worldstone Shard terrorized (nActMask), -1 when it is not terrorized. The Herald trigger counts kills by it.
+extern "C" int IBLIS_TerrorZoneKey(int nLevel, int nActMask)
+{
+    if (IBLIS_TerrorZoneHasLevel(nLevel))
+        return TerrorZoneNow();
+    for (int nAct = 1; nAct <= 5; ++nAct)
+        if ((nActMask >> nAct) & 1)
+            for (int nManual : Terror().aManual[nAct])
+                if (nManual == nLevel)
+                    return 1000 + nAct;
+    return -1;
 }
 
 // 1 when levels.txt row nLevel is terrorized for a game: in the rotation's zone, or in the manual zone of an act the
