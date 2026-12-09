@@ -252,7 +252,8 @@ most often collide. Mods change them with **patch tables** rather than whole cop
   - **Its first header cell names the key column** that picks rows: `code` for the item tables, `skill` for
     skills.txt, `Id` for monstats.txt, `Treasure Class` for treasureclassex.txt. The engine checks the key: when two
     rows share the value a patch names (magicprefix has three "Sturdy"), it stops and says so. `*row` instead keys
-    rows by their number in the table (1 is the first row after the header), as it stands when the patch applies.
+    rows by their number in the table (1 is the first row after the header), as it stands when the patch applies. A
+    `*row` key of `+` adds a row at the end, for a table whose names repeat (engine/patches/0172).
   - **Then only the columns it changes**, by their names in the table. A blank cell leaves that field alone.
     `*clear` empties it.
   - **Columns 1.14d's table lacks** stop the load with a message, except the engine's own: skills.txt's
@@ -410,6 +411,12 @@ the create screen for at most eight.
   Barbarian does (1.14d's three checks: `UNITS_CanDualWield`, `INVENTORY_CanItemsBeWieldedTogether` and the item
   mode's two-weapon flag). Its weapon class still comes from the right hand's weapon, so its art draws the left one with
   a `left` role.
+- **An off hand for its throws** (`"throwOffhand": "cata"`, an itemtypes.txt code; engine/patches/0172-throw-offhand.patch):
+  the class holds a throwing weapon or potion as a bow is held with its quiver. Beside a throwing item the other hand
+  takes nothing or an item of that type, and that type goes beside nothing or a throwing item; a second weapon, a
+  second throwing item or a shield is refused, and placing one swaps the other hand's item to the cursor as the game
+  does for a bow. The class's art draws the throwing weapon in both hands (its `right` and `left` roles) while the
+  other hand holds no weapon. The Scions' Berserker holds his catalysts so.
 - **Its voice and body sounds**: `"soundPrefix": "warlock"` plays, in place of each base-class sound named
   `<base>_x` (necromancer_hit_1, necromancer_cantcarry_1, necromancer_act1_complete_andariel), the row named
   `warlock_x` when the sound table has one (the mod adds those rows in `sounds.txt`); the rest stay the base's

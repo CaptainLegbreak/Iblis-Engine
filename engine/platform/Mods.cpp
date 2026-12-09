@@ -131,6 +131,7 @@ struct ModClass
     bool bEquipLock = false;
     std::map<std::string, std::set<std::string>> aEquip;   // weapon class ("1hs") -> looks; "shield" -> shield looks
     bool bDualWield = false;     // "dualWield": true: a weapon in each hand, as the Barbarian (0146)
+    std::string sThrowOffhand;   // "throwOffhand": the item type the off hand takes beside a throwing item (0172)
 };
 
 // A level a mod adds outside the act chains (manifest.json "places"): docs/MODDING.md, "Places".
@@ -1304,6 +1305,12 @@ void ReadManifest(Mod& tMod)
                 if (pDual->eType != Json::Bool)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"dualWield\" that isn't true or false.");
                 tClass.bDualWield = pDual->bValue;
+            }
+            if (const Json* pThrow = tItem.Get("throwOffhand"))
+            {
+                if (pThrow->eType != Json::String || pThrow->sValue.empty() || pThrow->sValue.size() > 4)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"throwOffhand\" that isn't an item type's code (itemtypes.txt, as \"bowq\").");
+                tClass.sThrowOffhand = pThrow->sValue;
             }
             if (const Json* pPanel = tItem.Get("skillPanel"))
             {
@@ -4101,12 +4108,16 @@ void ApplyPatch(const Mod& tMod, const char* szStage, const std::string& sTable,
         if (sKey.empty())
             continue;
         long nRow = -1;
-        if (bByRow)
+        if (bByRow && sKey == "+")
+        {
+            // a new row at the end (0172): for a table whose names repeat (magicprefix.txt), patched by *row
+        }
+        else if (bByRow)
         {
             char* szEnd = nullptr;
             const long nNumber = std::strtol(sKey.c_str(), &szEnd, 10);
             if (!szEnd || *szEnd || nNumber < 1 || nNumber > static_cast<long>(aRows.size()))
-                Fail(sWhere + ", line " + std::to_string(nLine + 1) + ": \"" + sKey + "\" isn't a row number of " + sTable + ".txt (1 to " + std::to_string(aRows.size()) + ").");
+                Fail(sWhere + ", line " + std::to_string(nLine + 1) + ": \"" + sKey + "\" isn't a row number of " + sTable + ".txt (1 to " + std::to_string(aRows.size()) + "), or + for a new row.");
             nRow = nNumber - 1;
         }
         else
@@ -4136,10 +4147,13 @@ void ApplyPatch(const Mod& tMod, const char* szStage, const std::string& sTable,
         {
             // A new row: the key and the patch's cells, every other field blank.
             aRows.emplace_back(aHeader.size());
-            aRows.back()[static_cast<size_t>(nKey)] = sKey;
             aRemove.push_back(false);
             nRow = static_cast<long>(aRows.size()) - 1;
-            aByKey[Lower(sKey)].push_back(static_cast<size_t>(nRow));
+            if (!bByRow)
+            {
+                aRows.back()[static_cast<size_t>(nKey)] = sKey;
+                aByKey[Lower(sKey)].push_back(static_cast<size_t>(nRow));
+            }
         }
         std::vector<std::string>& aRow = aRows[static_cast<size_t>(nRow)];
         if (aRow.size() < aHeader.size())
@@ -4149,7 +4163,7 @@ void ApplyPatch(const Mod& tMod, const char* szStage, const std::string& sTable,
             if (aColumns[i] < 0 || i + 1 >= aCells.size() || aCells[i + 1].empty())
                 continue;
             const std::string sValue = aCells[i + 1] == "*clear" ? std::string() : aCells[i + 1];
-            const std::string sField = (bByRow ? "row " + sKey : sKey) + " | " + aHeader[static_cast<size_t>(aColumns[i])];
+            const std::string sField = (bByRow ? "row " + std::to_string(nRow + 1) : sKey) + " | " + aHeader[static_cast<size_t>(aColumns[i])];
             const auto itSet = aSet.find(Lower(sField));
             if (itSet != aSet.end() && _stricmp(itSet->second.sMod.c_str(), tMod.sId.c_str()) != 0 && itSet->second.sValue != sValue)
                 sConflicts += "  " + sTable + ": " + sField + "\r\n      " + itSet->second.sMod + " \"" + itSet->second.sValue + "\", then " + tMod.sId + " \"" + sValue + "\"  ->  " + tMod.sId + " wins\r\n";
@@ -8110,6 +8124,14 @@ extern "C" int IBLIS_ModClassEquipAllowed(int nClass, unsigned int dwLook, unsig
         return -1;
     const auto it = pClass->aEquip.find(bShield ? std::string("shield") : Lower(ArtToken(dwWClass)));
     return it != pClass->aEquip.end() && it->second.count(Lower(ArtToken(dwLook))) ? 1 : 0;
+}
+
+// The item type a class's off hand takes beside a throwing item ("throwOffhand"), as itemtypes.txt's code; nullptr when
+// it has none (0172).
+extern "C" const char* IBLIS_ModClassThrowOffhand(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && !pClass->sThrowOffhand.empty() ? pClass->sThrowOffhand.c_str() : nullptr;
 }
 
 // Whether a class holds a weapon in each hand as the Barbarian does ("dualWield": true).
