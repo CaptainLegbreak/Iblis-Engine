@@ -1733,6 +1733,7 @@ extern "C" int IBLIS_UserTeleport(int nSquareX, int nSquareY);
 extern "C" int IBLIS_UserCastSkill(int nSkillId, int nSkillLevel);
 extern "C" int IBLIS_UserGold(int nGold);
 extern "C" int IBLIS_ObjectReset(int nSquareX, int nSquareY);   // 0116
+extern "C" int IBLIS_ObjectSound(const char* szSound);   // 0175
 static int QuestExitSet(int nLevelId, int nExit, int nTargetLevelId);   // 0118
 static int QuestDrop(const IblisMonsterDrop* pDrop, int nSquareX, int nSquareY);   // 0121
 static int QuestSpawnMonster(const char* szMonster, int nSquareX, int nSquareY);
@@ -1904,6 +1905,7 @@ void LoadNatives(ModState& tState)
         tEngine.UserCastSkill = &IBLIS_UserCastSkill;
         tEngine.UserGold = &IBLIS_UserGold;
         tEngine.ObjectReset = &IBLIS_ObjectReset;
+        tEngine.ObjectSound = &IBLIS_ObjectSound;   // 0175
         tEngine.ExitSet = &QuestExitSet;
         tEngine.WayInSet = &QuestWayInSet;
         tEngine.QuestDrop = &QuestDrop;
@@ -5701,6 +5703,7 @@ struct IblisObjectSide
     int (*pfnSquareTaken)(void* pGame, void* pObject, int nSquareX, int nSquareY);
     const IblisItemUseSide* pUserSide;   // 0112
     int (*pfnReset)(void* pGame, void* pObject, int nSquareX, int nSquareY);   // 0116
+    int (*pfnSound)(void* pGame, void* pObject, int nSound);   // 0175
 };
 struct IblisObjectOperateState
 {
@@ -5790,6 +5793,18 @@ extern "C" int IBLIS_ObjectSquareTaken(int nSquareX, int nSquareY)
 extern "C" int IBLIS_ObjectReset(int nSquareX, int nSquareY)
 {
     return gpObjectSide && gpObjectSide->pfnReset ? gpObjectSide->pfnReset(gpObjectSide->pGame, gpObjectSide->pObject, nSquareX, nSquareY) : 0;
+}
+
+// a sounds.txt row played at the object for the players in its level (0175)
+extern "C" int IBLIS_ObjectSound(const char* szSound)
+{
+    if (!gpObjectSide || !gpObjectSide->pfnSound || !szSound)
+        return 0;
+    const auto it = gaSoundByName.find(Lower(szSound));   // sounds.txt as the client loaded it
+    const int bSent = it != gaSoundByName.end() && it->second > 0 ? gpObjectSide->pfnSound(gpObjectSide->pGame, gpObjectSide->pObject, it->second) : 0;
+    if (State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  object sound " + std::string(szSound) + (bSent ? "" : ": no such sound") + "\r\n");
+    return bSent;
 }
 
 extern "C" int IBLIS_ObjectSpawnMonster(const char* szMonster)

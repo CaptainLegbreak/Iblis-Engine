@@ -769,6 +769,10 @@ also gives each item's inventory width and height.
 `ObjectReset(x, y)` (engine/patches/0116-object-reset.patch) puts the object standing on a square of a Diablo I level
 (its room filled) back to neutral and usable, with its row's collision for that mode: a Diablo shrine refilling the
 level's chests.
+`ObjectSound(name)` (engine/patches/0175-object-sound.patch) plays a sounds.txt row (its Sound name) at the object for
+every player of the game in its level, placed where the object stands, as Diablo's `PlaySfxLoc` plays a lever's,
+door's or chest's sound (event message 109). The name is looked up in the sound table the game's client loaded, as
+`QuestSound`'s is: with no sound device the table isn't loaded, and nothing plays. With `-modlog` each one is logged.
 
 `tests/mods/test-generate` (it needs the Darkening's converted files) makes two places from the Anvil of Fury's grid,
 mirrored by the seed, linked by one exit each; the first has four of Diablo II's zombies planned by
