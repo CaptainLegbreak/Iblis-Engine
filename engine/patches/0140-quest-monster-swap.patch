@@ -1,0 +1,77 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-08 18:24:30.082941169 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-08 18:24:29.116716324 -0800
+@@ -885,6 +885,8 @@
+     int (*pfnText)(void* pGame, void* pPlayer, int nString, int nSound, int nSpeed);   // nSpeed since 0131
+     // since 0139: a quest log line for the event's player
+     int (*pfnLog)(void* pGame, void* pPlayer, int nQuest, int nOrder, int bShown, int nText, int nSound, int nSpeed);
++    // since 0140: every monster of one monstats Id in a level of the game becomes another, where it stands
++    int (*pfnSwap)(void* pGame, int nLevelId, const char* szFrom, const char* szTo);
+ };
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+ extern "C" int IBLIS_DropFlatAtXY(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nX, int nY, int nItemLevel, int nGold,
+@@ -941,6 +943,33 @@
+     IBLIS_SendEventWithText((D2UnitStrc*)pP, 101, (unsigned int)(nQuest & 0xFFFF) | ((unsigned int)(nText & 0xFFFF) << 16), aBytes, 5);
+     return 1;
+ }
++// Iblis Engine: a quest's monster stand-in, now (0140): each monster of szFrom in level nLevelId is taken away (its
++// clients told) and one of szTo put where it stood
++static int IBLIS_QuestSwapSide(void* pG, int nLevelId, const char* szFrom, const char* szTo)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    const int nFrom = pGame ? FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, szFrom, 0) : -1;
++    const int nTo = pGame ? FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, szTo, 0) : -1;
++    if (nFrom < 0 || nTo < 0)
++        return 0;
++    D2UnitStrc* apFound[64];
++    int nFound = 0;
++    for (int i = 0; i < 128 && nFound < 64; ++i)
++        for (D2UnitStrc* pUnit = pGame->pUnitList[1][i]; pUnit && nFound < 64; pUnit = SUNIT_GetNextUnitFromList(pUnit))
++            if ((int)pUnit->dwClassId == nFrom && UNITS_GetRoom(pUnit) && DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit)) == nLevelId)
++                apFound[nFound++] = pUnit;
++    int nSwapped = 0;
++    for (int i = 0; i < nFound; ++i)
++    {
++        D2ActiveRoomStrc* pRoom = UNITS_GetRoom(apFound[i]);
++        const int nX = CLIENTS_GetUnitX(apFound[i]), nY = CLIENTS_GetUnitY(apFound[i]);
++        DUNGEON_AllocDrlgDelete(pRoom, apFound[i]->dwUnitType, apFound[i]->dwUnitId);
++        SUNIT_RemoveUnit(pGame, apFound[i]);
++        if (D2GAME_SpawnMonster(pGame, pRoom, nX, nY, nTo, 1, 4, 0))
++            ++nSwapped;
++    }
++    return nSwapped;
++}
+ // the player's playerclass.txt code (4 characters, the spaces cut)
+ static const char* IBLIS_QuestPlayerClass(D2UnitStrc* pPlayer)
+ {
+@@ -974,7 +1003,7 @@
+     IBLIS_ModQuestSetGame(pGame, pGame->nGameId);   // the game ExitSet and WayInSet act on (0118)
+     IblisQuestSide tSide = { pGame, pAt, bPlayer ? pPlayer : 0, nOriginX, nOriginY, &IBLIS_QuestDropSide, &IBLIS_QuestSpawnSide,
+                              &IBLIS_QuestSoundSide, bPlayer ? IBLIS_QuestPlayerClass(pPlayer) : "",
+-                             bPlayer ? STATLIST_UnitGetStatValue(pPlayer, STAT_LEVEL, 0) : 0, &IBLIS_QuestTextSide, &IBLIS_QuestLogSide };
++                             bPlayer ? STATLIST_UnitGetStatValue(pPlayer, STAT_LEVEL, 0) : 0, &IBLIS_QuestTextSide, &IBLIS_QuestLogSide, &IBLIS_QuestSwapSide };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
+diff -ruN a/Source/D2Game/Unknown_0054DAC0.cpp b/Source/D2Game/Unknown_0054DAC0.cpp
+--- a/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-08 18:24:30.001829970 -0800
++++ b/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-08 18:24:29.116990573 -0800
+@@ -827,6 +827,7 @@
+     return -1;
+ }
+ 
++extern "C" const char* IBLIS_ModMonsterSwapIn(const void* pGame, int nGameId, int nLevelId, const char* szMonster);   // 0140
+ static int D2GAME_PopulateModRoom(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom)
+ {
+     const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+@@ -894,7 +895,9 @@
+                 ++nFailed;
+             continue;
+         }
+-        const int nMonsterId = FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, pPlan->aszMonster[i], 0);
++        // Iblis Engine: a quest's stand-in for this monster in this game (0140)
++        const int nMonsterId = FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker,
++            IBLIS_ModMonsterSwapIn(pGame, pGame->nGameId, nLevelId, pPlan->aszMonster[i]), 0);
+         if (nMonsterId < 0)
+             ++nMissing;
+         else if (D2GAME_SpawnMonster(pGame, pRoom, nX, nY, nMonsterId, 1, 4, 0))
