@@ -477,6 +477,22 @@ SKILL_CHECKED = {
     'Guided Arrow': 'calc1 is the damage bonus in both (server do 10), with Multiple Shot\'s synergy (par8) added; param4 is ln34\'s',
     'Strafe': 'calc2 is the damage bonus in both (server do 12), with Guided Arrow\'s and Multiple Shot\'s synergies (par8, par9) added',
     'Fend': 'param2 is read by no formula or function (start 9 and do 13 read calc1, calc2, calc4): inert',
+    # Sorceress (2026-12-09)
+    'Frozen Armor': 'param3 is the duration (auralencalc ln34)',
+    'Shiver Armor': 'param3 is the duration (auralencalc ln34); damage',
+    'Chilling Armor': 'params 1 and 2 are the defense (aurastatcalc1 ln12), param4 the duration (ln34), param8 the synergy; damage',
+    'Inferno': 'param1 is calc1\'s and the range\'s (ln12); param3 is read by no formula or function (start 11 and do 19 read calc1 and calc2); damage',
+    'Telekinesis': 'calc1 (par2) is the knockback chance: 1.14d\'s do 21 reads param2 itself, D2R\'s calc1, the same number',
+    'Frost Nova': 'params 1 and 2 are read by no formula or function (do 22 reads calc1, 0 in both); damage',
+    'Nova': 'params 1 and 2 are read by no formula or function (do 22 reads calc1); param8 the new synergy',
+    'Lightning': 'params 1-3 are read by no formula or function',
+    'Blaze': 'param8 the synergy (Fire Wall\'s, param7, leaves it); its new speed (passivestat1) needs D2R\'s code: without a passive state the engine applies no passive stats, so it is inert',
+    'Fire Ball': 'calc1 (par1) is read by no 1.14d function: inert until D2R\'s code that reads it is ported',
+    'Fire Wall': 'calc1 is the wall limit (do 24, 0 for no limit as before: param1 stays 0)',
+    'Chain Lightning': 'calc1 ln34/par5 with param5 5 is 1.14d\'s ln34 / 5',
+    'Thunder Storm': 'params 1 and 2 are the duration (auralencalc ln12), param8 the new synergy',
+    'Energy Shield': 'param2 is the duration (auralencalc ln12); petmax and itemeffect 1 are read by none of its functions (an item effect counts from 2): inert',
+    'Hydra': 'petmax (par3) is the hydra limit do 144 reads; calc1 is read by no 1.14d function: inert',
 }
 
 
