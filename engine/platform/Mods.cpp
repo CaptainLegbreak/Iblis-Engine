@@ -181,6 +181,7 @@ struct ModFormRule
     std::string sState;                 // states.txt name
     std::vector<std::string> aItemTypes;   // itemtypes.txt codes, any in either hand
     bool bTwoHanded = false;            // a two-handed weapon in either hand
+    std::string sMissile;               // missiles.txt name thrown in this state in place of the weapon's (0166)
 };
 
 struct ModForm
@@ -929,6 +930,12 @@ void ReadManifest(Mod& tMod)
                     if (pTwo->eType != Json::Bool)
                         Fail(sWhat + "gives \"" + tForm.sSkill + "\" a \"twoHanded\" that isn't true or false.");
                     tRule.bTwoHanded = pTwo->bValue;
+                }
+                if (const Json* pMissile = tRuleItem.Get("missile"))
+                {
+                    if (pMissile->eType != Json::String || pMissile->sValue.empty())
+                        Fail(sWhat + "gives \"" + tForm.sSkill + "\" a \"missile\" that isn't a missiles.txt name.");
+                    tRule.sMissile = pMissile->sValue;
                 }
                 tForm.aRules.push_back(tRule);
             }
@@ -2063,6 +2070,12 @@ extern "C" const char* IBLIS_ModFormRuleType(int nForm, int nRule, int nType)
 {
     const ModFormRule* pRule = ModFormRuleAt(nForm, nRule);
     return pRule && nType >= 0 && nType < (int)pRule->aItemTypes.size() ? pRule->aItemTypes[nType].c_str() : "";
+}
+
+extern "C" const char* IBLIS_ModFormRuleMissile(int nForm, int nRule)
+{
+    const ModFormRule* pRule = ModFormRuleAt(nForm, nRule);
+    return pRule ? pRule->sMissile.c_str() : "";
 }
 
 // Whether a mod in the profile turns on one of D2R's events with its manifest's "events" (docs/MODDING.md, "Events"):

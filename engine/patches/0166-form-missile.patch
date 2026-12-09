@@ -1,0 +1,130 @@
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-09 03:35:24.714207506 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-09 03:35:23.862380168 -0800
+@@ -1154,6 +1154,8 @@
+ }
+ 
+ // 0x004C60A0
++extern "C" int IBLIS_FormMissile(D2UnitStrc* pUnit, int nMissile);   // Iblis Engine (D2Game SKILLS/SkillDruid.cpp, 0166)
++
+ int __fastcall SKILLS_ThrowWeapon(D2UnitStrc* pUnit, int nSkillId, int nArg)
+ {
+     int nX;
+@@ -1172,7 +1174,7 @@
+         return 0;
+     }
+ 
+-    nMissile = ITEMS_GetMissileType(pItem);
++    nMissile = IBLIS_FormMissile(pUnit, ITEMS_GetMissileType(pItem));   // Iblis Engine: a form's own missile (0166)
+     if (ITEMS_GetItemType(pItem) == ITEMTYPE_MISSILE_POTION)
+     {
+         ITEM_GetTargetPosition(pUnit, &nX, &nY);
+@@ -2511,7 +2513,7 @@
+         return 0;
+     }
+ 
+-    const int nMissile = ITEMS_GetMissileType(pItem);
++    const int nMissile = IBLIS_FormMissile(pUnit, ITEMS_GetMissileType(pItem));   // Iblis Engine: a form's own missile (0166)
+     if (nMissile <= 0)
+     {
+         return 0;
+diff -ruN a/Source/D2Game/SKILLS/SkillBar.cpp b/Source/D2Game/SKILLS/SkillBar.cpp
+--- a/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-09 03:35:24.967163322 -0800
++++ b/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-09 03:35:23.860239789 -0800
+@@ -670,6 +670,7 @@
+ 
+ 
+ // 0x005D88B0
++extern "C" int IBLIS_FormMissile(D2UnitStrc* pUnit, int nMissile);   // Iblis Engine (SkillDruid.cpp, 0166)
+ int __fastcall SKILLS_SrvDo074_DoubleThrow(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+@@ -684,7 +685,8 @@
+         return 0;
+     }
+ 
+-    const int nMissileId = ITEMS_GetMissileType(pItem);
++    // Iblis Engine: a weapon-picked form may throw its own missile whatever is thrown (engine/patches/0166)
++    const int nMissileId = IBLIS_FormMissile(pUnit, ITEMS_GetMissileType(pItem));
+     if (nMissileId <= 0 || nMissileId >= sgptDataTables->nMissilesTxtRecordCount)
+     {
+         return 0;
+diff -ruN a/Source/D2Game/SKILLS/SkillDruid.cpp b/Source/D2Game/SKILLS/SkillDruid.cpp
+--- a/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-09 03:35:25.265547783 -0800
++++ b/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-09 03:35:23.863662662 -0800
+@@ -567,6 +567,7 @@
+ extern "C" const char* IBLIS_ModFormRule(int nForm, int nRule, int* pbTwoHanded);
+ extern "C" int IBLIS_ModFormRuleTypeCount(int nForm, int nRule);
+ extern "C" const char* IBLIS_ModFormRuleType(int nForm, int nRule, int nType);
++extern "C" const char* IBLIS_ModFormRuleMissile(int nForm, int nRule);
+ extern "C" void IBLIS_ModLogLine(const char* szLine);
+ extern "C" int __cdecl wsprintfA(char* szOut, const char* szFormat, ...);
+ int __stdcall ITEMS_CheckItemTypeIdByItemId(int nItemId, int nItemType); // 0x00629A90
+@@ -578,6 +579,7 @@
+     int bTwoHanded;    // matches a two-handed weapon in either hand
+     int nTypes;
+     int aTypes[8];     // itemtypes.txt rows: matches an item of one (or of a type under it) in either hand
++    int nMissile;      // missiles.txt row thrown in this state in place of the weapon's, -1 for the weapon's (0166)
+ };
+ 
+ struct IblisForm
+@@ -661,6 +663,14 @@
+                 else
+                     IBLIS_FormMissing("itemtypes.txt", IBLIS_ModFormRuleType(f, r, k));
+             }
++            tRule.nMissile = -1;
++            const char* szMissile = IBLIS_ModFormRuleMissile(f, r);
++            if (szMissile && *szMissile)
++            {
++                tRule.nMissile = IBLIS_FormLink(sgptDataTables->pMissilesLinker, szMissile);
++                if (tRule.nMissile < 0)
++                    IBLIS_FormMissing("missiles.txt", szMissile);
++            }
+             ++tForm.nRules;
+         }
+         if (tForm.nRules)
+@@ -713,6 +723,22 @@
+     return gnIblisForms > 0;
+ }
+ 
++// The missile a throw makes: the weapon's, unless the thrower is in a weapon-picked form's state whose rule names its
++// own (engine/patches/0166), on the server and on each client, which both know the unit's states.
++extern "C" int IBLIS_FormMissile(D2UnitStrc* pUnit, int nMissile)
++{
++    if (!pUnit || !IBLIS_FormsActive())
++        return nMissile;
++    for (int f = 0; f < gnIblisForms; ++f)
++        for (int r = 0; r < gaIblisForms[f].nRules; ++r)
++        {
++            const IblisFormRule& tRule = gaIblisForms[f].aRules[r];
++            if (tRule.nMissile >= 0 && STATES_CheckState(pUnit, tRule.nState))
++                return tRule.nMissile;
++        }
++    return nMissile;
++}
++
+ // A player in a weapon-picked form whose hands now pick another of its states changes to it, keeping the form's
+ // stat list (its bonuses and the time it has left): the new state goes on before the old comes off, so he is never
+ // out of shape between them.
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-09 03:35:25.267349095 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-09 03:35:23.859624626 -0800
+@@ -2040,6 +2040,8 @@
+     return gpfnSkillSrvDoFunctions[nIndex];
+ }
+ 
++extern "C" int IBLIS_FormMissile(D2UnitStrc* pUnit, int nMissile);   // Iblis Engine (SkillDruid.cpp, 0166)
++
+ // 0x0056CC20
+ int __fastcall SKILLS_SrvDo004_Unsummon(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+@@ -2475,7 +2477,8 @@
+     }
+ 
+     pUnit->dwFlags |= 0x40;
+-    const int nMissileType = ITEMS_GetMissileType(pWeapon);
++    // Iblis Engine: a weapon-picked form may throw its own missile whatever is thrown (engine/patches/0166)
++    const int nMissileType = IBLIS_FormMissile(pUnit, ITEMS_GetMissileType(pWeapon));
+ 
+     D2UnitStrc* pMissile;
+     if (ITEMSIsA(pWeapon, 38))

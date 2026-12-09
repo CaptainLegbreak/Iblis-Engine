@@ -204,7 +204,11 @@ can let the weapons in hand pick the form instead (`"forms"` in the manifest; en
 - **Changing weapons in form** (equipping, taking off, swapping weapon sets) changes the form at once to the one the
   hands now pick, keeping its stat list: the bonuses and the time left stay, and the new state goes on before the old
   comes off, so the player is never out of shape between them (`IBLIS_FormsUpdatePlayer`, each game frame).
-- **A name the tables lack** leaves out that form, rule or item type; `-modlog` says which.
+- **A form's own missile** (`"missile"` in a rule, a missiles.txt name; engine/patches/0166-form-missile.patch): while
+  its state is on, a throw (Throw's and Double Throw's do functions, 3 and 74, on the server; ThrowWeapon and
+  FireWeaponMissile, client do functions 2 and 42) makes that missile in place of the thrown weapon's, the weapon still
+  giving the damage. Iblis: Scions' Madawc throws `ancient throwing axe`, his own, whatever the Berserker holds.
+- **A name the tables lack** leaves out that form, rule, item type or missile; `-modlog` says which.
 - Without a mod's `"forms"` nothing is checked and the skills play as 1.14d's.
 
 ## Load order: worked out, then pinned
