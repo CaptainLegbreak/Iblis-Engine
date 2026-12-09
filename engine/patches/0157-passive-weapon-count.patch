@@ -1,0 +1,72 @@
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-09 00:15:19.777338218 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-09 00:10:33.345061744 -0800
+@@ -1119,6 +1119,7 @@
+ }
+ 
+ extern "C" int IBLIS_SkillRequiresWeapon(int nSkillId);   // Iblis Engine: engine/platform/Mods.cpp (0153)
++extern "C" int IBLIS_SkillPassiveReqWeaponCount(int nSkillId);   // Iblis Engine: engine/platform/Mods.cpp (0157)
+ 
+ // 0x00643F80
+ static BOOL __stdcall SKILLS_CheckWeaponTypes(D2UnitStrc* pUnit, D2SkillStrc* pSkill)
+@@ -2889,13 +2890,17 @@
+         }
+ 
+         int nValue = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwPassiveCalc[i], nSkillId, nSkillLevel);
+-        if (pSkillsTxtRecord->nPassiveIType <= 0)
++        // Iblis Engine (engine/patches/0157): D2R's passivereqweaponcount in the layer's bits 14-15 over the item type
++        // (D2R 0x140337BE4), read back by SKILLS_GetWeaponMasteryBonus; 0 without the column, as 1.14d's layer
++        const int nCount = IBLIS_SkillPassiveReqWeaponCount(nSkillId);
++        if (pSkillsTxtRecord->nPassiveIType <= 0 && !nCount)
+         {
+             STATLIST_SetStat(pStatList, pSkillsTxtRecord->nPassiveStat[i], nValue, 0);
+         }
+         else
+         {
+-            STATLIST_SetStat(pStatList, pSkillsTxtRecord->nPassiveStat[i], nValue, pSkillsTxtRecord->nPassiveIType);
++            const int nIType = pSkillsTxtRecord->nPassiveIType > 0 ? (pSkillsTxtRecord->nPassiveIType & 0x3FFF) : 0;
++            STATLIST_SetStat(pStatList, pSkillsTxtRecord->nPassiveStat[i], nValue, nIType | (nCount << 14));
+         }
+     }
+ 
+@@ -3998,6 +4003,17 @@
+     }
+ }
+ 
++// Iblis Engine (engine/patches/0157): D2R 0x1403487C0, two equippable melee weapons (item type 46) in the hands.
++static int SKILLS_IblisDualWielding(D2UnitStrc* pUnit)
++{
++    D2InventoryStrc* pInventory = pUnit ? pUnit->pInventory : 0;
++    if (!pInventory)
++        return 0;
++    D2UnitStrc* pRight = INVENTORY_GetItemFromBodyLoc(pInventory, 4);
++    D2UnitStrc* pLeft = INVENTORY_GetItemFromBodyLoc(pInventory, 5);
++    return pRight && pLeft && ITEMSIsA(pRight, 0x2E) && ITEMS_CanBeEquipped(pRight) && ITEMSIsA(pLeft, 0x2E) && ITEMS_CanBeEquipped(pLeft);
++}
++
+ // 0x00645830
+ int __stdcall SKILLS_GetWeaponMasteryBonus(D2UnitStrc* pUnit, D2UnitStrc* pItem, D2SkillStrc* pSkill, int nType)
+ {
+@@ -4037,6 +4053,22 @@
+         int nValue = 0;
+         for (int i = 0; i < nCount; ++i)
+         {
++            // Iblis Engine (engine/patches/0157): a layer with D2R's weapon count (bits 14-15) is read as D2R's mastery
++            // reader 0x14033D4F0 reads it: count 1 only when not dual wielding, count 2 only when dual wielding (two
++            // equippable melee weapons in hand, D2R 0x1403487C0), item type 0 any weapon. 1.14d's layers have no count.
++            const int nLayerCount = (pStat[i].nLayer >> 14) & 3;
++            if (nLayerCount)
++            {
++                const int bDual = SKILLS_IblisDualWielding(pUnit);
++                const int nIType = pStat[i].nLayer & 0x3FFF;
++                if ((nLayerCount == 2 && !bDual) || (nLayerCount == 1 && bDual) || nLayerCount == 3)
++                    continue;
++                if (nIType && !ITEMSIsA(pItem, nIType))
++                    continue;
++                if (pStat[i].nValue > nValue)
++                    nValue = pStat[i].nValue;
++                continue;
++            }
+             if (ITEMSIsA(pItem, pStat[i].nLayer) && pStat[i].nValue > nValue)
+             {
+                 nValue = pStat[i].nValue;

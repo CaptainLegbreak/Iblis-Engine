@@ -53,7 +53,15 @@ Severity: **gameplay** changes what happens; **visual** changes only what is dra
    - `requirespettype` is dropped: Death Mark, Engorge, Blood Boil and Consume, which need a demon. **Carried
      (engine/patches/0153).** It is bit 44. Only D2R's client tests it (`0x14021B170`, after the use state): a player
      with no pet of the skill's pettype gets use state 9, voiced with the class's "can't use this yet" (engine/patches/0155).
-   - `passivereqweaponcount` is dropped: Levitate and the Hexes.
+   - `passivereqweaponcount` is dropped: Levitate and the Hexes. **Carried (engine/patches/0157, 2026-12-09).** D2R
+     packs the count beside passiveitype into each passive stat's layer, `(count << 14) | itype` (`0x140337BE4`). Only
+     two readers unpack it: the melee mastery reader (`0x14033D4F0`) and the path-velocity reader (`0x140347FE0`).
+     Count 1 means one weapon (not dual wielding), and count 2 means two equippable melee weapons in hand
+     (`0x1403487C0`). The engine packs the layer the same way, and its mastery reader unpacks it, so Levitate's
+     mastery bonuses stop when two weapons are in hand. The Hexes' passive stats (magicmindam, item_tohit_percent and
+     others) aren't read by layer anywhere in D2R, so their bonuses do nothing there; they stay inert here too
+     (decided 2026-12-09, Claude, the owner agreeing). Not ported: Sigil Death's killed event, which also checks the
+     count (`0x14034C5E0`), and the velocity reader, as no RotW skill gives a velocity passive.
    - `periodicClearAura` is dropped: Consume.
 3. **Sigil Death misses its fourth aura event (gameplay).** D2R gives it `auraevent4` = install with function 34, and
    1.14d has three aura event slots. The other three events (damaged in melee, damaged by missile, killed) are carried.
@@ -172,8 +180,8 @@ These belong to steps the plan hasn't reached (docs/RESURRECTED.md R3, R4, R6). 
 
 1. Fill missile server hit 60 (the axe's bolts). It is a small port. Done (engine/patches/0152).
 2. Carry the dropped skill columns that change play, as engine columns beside skills.txt the way `ItemUseRestrict` is:
-   - `requiresweapon`, `requirespettype` and `passivereqweaponcount`, each with D2R's check traced first (the first
-     two done, engine/patches/0153);
+   - `requiresweapon`, `requirespettype` and `passivereqweaponcount`, each with D2R's check traced first (done,
+     engine/patches/0153 and 0157);
    - passive stats 6-14;
    - a fourth aura event.
 3. Port Echoing Strike's hit 34, Bind Demon's channel do 4 and server start 67.
