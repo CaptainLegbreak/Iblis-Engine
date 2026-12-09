@@ -1,0 +1,98 @@
+diff -ruN a/Source/D2Common/INVENTORY/Inventory.cpp b/Source/D2Common/INVENTORY/Inventory.cpp
+--- a/Source/D2Common/INVENTORY/Inventory.cpp	2026-12-08 18:38:44.275921024 -0800
++++ b/Source/D2Common/INVENTORY/Inventory.cpp	2026-12-08 18:38:43.410128991 -0800
+@@ -3550,6 +3550,8 @@
+     return pEquipped ? 3 : 0;
+ }
+ 
++extern "C" int IBLIS_ModClassDualWield(int nClass);   // Iblis Engine (0146)
++
+ // 0x0063DBC0
+ static int INVENTORY_CanItemsBeWieldedTogether(D2UnitStrc* pUnit, D2UnitStrc* pItem1, D2UnitStrc* pItem2)
+ {
+@@ -3605,7 +3607,7 @@
+             return 0;
+         }
+ 
+-        if (pUnit->dwClassId == 4)
++        if (pUnit->dwClassId == 4 || IBLIS_ModClassDualWield(pUnit->dwClassId))   // Iblis Engine: "dualWield" (0146)
+         {
+             return 1;
+         }
+diff -ruN a/Source/D2Common/ITEMS/Items.cpp b/Source/D2Common/ITEMS/Items.cpp
+--- a/Source/D2Common/ITEMS/Items.cpp	2026-12-08 18:38:44.045957207 -0800
++++ b/Source/D2Common/ITEMS/Items.cpp	2026-12-08 18:38:43.393226580 -0800
+@@ -2600,6 +2600,8 @@
+     return pItemsTxtRecord->nHitClass;
+ }
+ 
++extern "C" int IBLIS_ModClassEquipAllowed(int nClass, unsigned int dwLook, unsigned int dwWClass, int bShield);   // Iblis Engine (0146)
++
+ // 0x0062A1E0
+ int __stdcall ITEMS_Is1Or2Handed(D2UnitStrc* hPlayer, D2UnitStrc* hItem)
+ {
+@@ -6327,6 +6329,22 @@
+             return 0;
+         }
+ 
++        // Iblis Engine: a mod class with an equip lock ("equip", docs/MODDING.md) uses only the weapons and shields
++        // it has art for: the item's look in the weapon class it would be wielded as (two-handed or not)
++        if (pUnit && pUnit->dwUnitType == UNIT_PLAYER && pUnit->dwClassId >= 7)
++        {
++            const int bShield = ITEMSIsA(pItem, ITEMTYPE_ANY_SHIELD);
++            if (bShield || ITEMSIsA(pItem, ITEMTYPE_WEAPON))
++            {
++                const unsigned int dwWClass = bShield ? 0 : (ITEMS_CheckWeaponIfTwoHanded(pItem) && !ITEMS_Is1Or2Handed(pUnit, pItem))
++                                                                ? ITEMS_Get2HandWeaponClassCode(pItem) : ITEMS_GetWeaponClassCode(pItem);
++                if (!IBLIS_ModClassEquipAllowed(pUnit->dwClassId, ITEMS_GetAltGfx(pItem), dwWClass, bShield))
++                {
++                    return 0;
++                }
++            }
++        }
++
+         const int nClass = ITEMS_GetClassOfClassSpecificItem(pItem);
+         if (nClass == PCLASS_INVALID)
+         {
+diff -ruN a/Source/D2Common/UNITS/Units.cpp b/Source/D2Common/UNITS/Units.cpp
+--- a/Source/D2Common/UNITS/Units.cpp	2026-12-08 18:38:44.434706828 -0800
++++ b/Source/D2Common/UNITS/Units.cpp	2026-12-08 18:38:43.409454331 -0800
+@@ -3519,6 +3519,8 @@
+     }
+ }
+ 
++extern "C" int IBLIS_ModClassDualWield(int nClass);   // Iblis Engine (0146)
++
+ // 0x006235A0
+ int __stdcall UNITS_CanDualWield(D2UnitStrc* pUnit)
+ {
+@@ -3534,7 +3536,7 @@
+         case PCLASS_ASSASSIN:
+             return TRUE;
+         }
+-        return FALSE;
++        return IBLIS_ModClassDualWield(nClassId);   // Iblis Engine: a mod class with "dualWield": true (docs/MODDING.md)
+ 
+     case UNIT_MONSTER:
+         if (nClassId >= 0 && nClassId < sgptDataTables->nMonStatsTxtRecordCount)
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-08 18:38:44.391086236 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-08 18:38:43.410981518 -0800
+@@ -1539,6 +1539,8 @@
+     return 1;
+ }
+ 
++extern "C" int IBLIS_ModClassDualWield(int nClass);   // Iblis Engine (0146)
++
+ // 0x0055D560
+ static void ITEMMODE_BuildEquipmentTraits(D2UnitStrc* pUnit, D2UnitStrc* hItem, D2ItemModeArgStrc* pItemModeArg)
+ {
+@@ -1546,7 +1548,7 @@
+     D2_ASSERT(pUnit, 0x676);
+     memset(pItemModeArg, 0, sizeof(D2ItemModeArgStrc));
+     const int nUnitType = pUnit ? pUnit->dwUnitType : UNIT_INVALID;
+-    if (nUnitType == 0 && pUnit->dwClassId == 4)
++    if (nUnitType == 0 && (pUnit->dwClassId == 4 || IBLIS_ModClassDualWield(pUnit->dwClassId)))   // Iblis Engine: "dualWield" (0146)
+     {
+         pItemModeArg->bCanUse2Weapons = 1;
+     }
