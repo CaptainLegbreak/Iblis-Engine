@@ -1008,8 +1008,8 @@ void ReadManifest(Mod& tMod)
                 && tMember.first != "questTextFontTable" && tMember.first != "questLog" && tMember.first != "questLogPent"
                 && tMember.first != "questLogFont" && tMember.first != "questLogFontGold" && tMember.first != "questLogFontTable"
                 && tMember.first != "storeBox" && tMember.first != "storeFontBlue" && tMember.first != "storeFontRed"
-                && tMember.first != "questLogTitle" && tMember.first != "questLogClose"))
-                Fail("The mod \"" + tMod.sId + "\": \"uiArt\" has \"" + tMember.first + "\"; its art is charSheet, charButtons, controlPanel, controlBulbs, controlButtons, questTextBox, questTextFont, questLog, questLogPent, questLogFont, questLogFontGold, storeBox, storeFontBlue and storeFontRed (file names), inventoryTable, questTextFontTable and questLogFontTable (tables in the mod), and questLogTitle and questLogClose (string keys).");
+                && tMember.first != "storeSlider" && tMember.first != "questLogTitle" && tMember.first != "questLogClose"))
+                Fail("The mod \"" + tMod.sId + "\": \"uiArt\" has \"" + tMember.first + "\"; its art is charSheet, charButtons, controlPanel, controlBulbs, controlButtons, questTextBox, questTextFont, questLog, questLogPent, questLogFont, questLogFontGold, storeBox, storeFontBlue, storeFontRed and storeSlider (file names), inventoryTable, questTextFontTable and questLogFontTable (tables in the mod), and questLogTitle and questLogClose (string keys).");
             tMod.aUiArt[tMember.first] = tMember.second.sValue;
         }
     }
@@ -1750,6 +1750,9 @@ static int QuestEnding(int nSquareX, int nSquareY, int nTicks, const char* szCin
 static int QuestMenuLine(int nRow, const char* szKey, int nX, int nFlags, int nValue);   // 0154
 static int QuestMenuShow(int nMenu, int bBig, int nSelected);
 static int QuestMenuClose();
+static int QuestMenuText(int nRow, const char* szText, int nX, int nFlags, int nValue);   // 0177
+static int QuestMenuScroll(int nUpRow, int nDownRow, int nFirst, int nCount);
+static int QuestGiveItem(const IblisGiveItem* pItem);   // 0178
 static int QuestPlayerItem(const char* szCode, int bTake);   // 0156
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
@@ -1920,6 +1923,9 @@ void LoadNatives(ModState& tState)
         tEngine.QuestMenuLine = &QuestMenuLine;
         tEngine.QuestMenuShow = &QuestMenuShow;
         tEngine.QuestMenuClose = &QuestMenuClose;
+        tEngine.QuestMenuText = &QuestMenuText;   // 0177
+        tEngine.QuestMenuScroll = &QuestMenuScroll;
+        tEngine.QuestGiveItem = &QuestGiveItem;   // 0178
         tEngine.QuestPlayerItem = &QuestPlayerItem;
         tEngine.QuestLevelSquare = &QuestLevelSquare;
         tEngine.QuestCinematic = &QuestCinematic;
@@ -4923,6 +4929,12 @@ struct IblisQuestSide
     int (*pfnEnding)(void* pGame, void* pAt, int nX, int nY, int nTicks, int nCinematic);
     // since 0176: the event's player as the ItemUser and User commands' user (an IblisItemUseSide), or null
     const void* pUserSide;
+    // since 0177: a row of Diablo's store box with its own text
+    int (*pfnMenuText)(void* pGame, void* pPlayer, int nRow, const char* szText);
+    // since 0178: an item put in the event's player's inventory (aRolls: the prefix's and the suffix's value, min, max)
+    int (*pfnGiveItem)(void* pGame, void* pPlayer, const char* szItem, int nItemLevel, int nQuality, const char* szPrefix,
+                       const char* szSuffix, const int* aRolls, int bIdentified, const char* szChargedSkill, int nChargedLevel,
+                       int nCharges, int nMaxCharges);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -5063,6 +5075,40 @@ static int QuestMenuShow(int nMenu, int bBig, int nSelected)
     if (!gpQuestSide || !gpQuestSide->pPlayer || !gpQuestSide->pfnMenu)
         return 0;
     return gpQuestSide->pfnMenu(gpQuestSide->pGame, gpQuestSide->pPlayer, 1, nMenu & 0xFFFF, bBig ? 1 : 0, nSelected, 0);
+}
+// a row with its own text (0177): the row as QuestMenuLine sends it with no string, then its text
+static int QuestMenuText(int nRow, const char* szText, int nX, int nFlags, int nValue)
+{
+    if (!gpQuestSide || !gpQuestSide->pPlayer || !gpQuestSide->pfnMenu || !gpQuestSide->pfnMenuText || nRow < 0 || nRow > 23)
+        return 0;
+    gpQuestSide->pfnMenu(gpQuestSide->pGame, gpQuestSide->pPlayer, 0, nRow, 0, (nFlags & 0xFF) | ((nX & 0xFF) << 8), nValue);
+    return gpQuestSide->pfnMenuText(gpQuestSide->pGame, gpQuestSide->pPlayer, nRow, szText ? szText : "");
+}
+static int QuestMenuScroll(int nUpRow, int nDownRow, int nFirst, int nCount)
+{
+    if (!gpQuestSide || !gpQuestSide->pPlayer || !gpQuestSide->pfnMenu || nUpRow < 0 || nDownRow > 23 || nFirst < 0 || nCount < 0)
+        return 0;
+    return gpQuestSide->pfnMenu(gpQuestSide->pGame, gpQuestSide->pPlayer, 3, nUpRow, nDownRow, nFirst & 0xFFFF, nCount & 0xFFFF);
+}
+// an item put in the event's player's inventory (0178)
+static int QuestGiveItem(const IblisGiveItem* pItem)
+{
+    if (!gpQuestSide || !gpQuestSide->pPlayer || !gpQuestSide->pfnGiveItem || !pItem || pItem->nSize < (int)sizeof(IblisGiveItem)
+        || !pItem->szItem)
+        return 0;
+    int aRolls[6];
+    for (int i = 0; i < 3; ++i)
+    {
+        aRolls[i] = pItem->aPrefixRoll[i];
+        aRolls[3 + i] = pItem->aSuffixRoll[i];
+    }
+    const int* pRolls = aRolls;   // a roll of min 0 and max 0 keeps the game's own (Items.cpp)
+    const int bDone = gpQuestSide->pfnGiveItem(gpQuestSide->pGame, gpQuestSide->pPlayer, pItem->szItem, pItem->nItemLevel, pItem->nQuality,
+                                               pItem->szPrefix, pItem->szSuffix, pRolls, pItem->bIdentified ? 1 : 0, pItem->szChargedSkill,
+                                               pItem->nChargedLevel, pItem->nCharges, pItem->nMaxCharges);
+    if (State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", std::string("  quest: item ") + pItem->szItem + " given" + (bDone ? "" : ": no room") + "\r\n");
+    return bDone;
 }
 static int QuestMenuClose()
 {
