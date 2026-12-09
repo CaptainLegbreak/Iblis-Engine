@@ -1,0 +1,47 @@
+diff -ruN a/Source/D2Client/UNIT/Player.cpp b/Source/D2Client/UNIT/Player.cpp
+--- a/Source/D2Client/UNIT/Player.cpp	2026-12-08 23:39:58.285276764 -0800
++++ b/Source/D2Client/UNIT/Player.cpp	2026-12-08 23:38:10.572624423 -0800
+@@ -2577,15 +2577,22 @@
+     PLAYER_PlaceOnFreeCoords(pUnit);
+ }
+ 
+-extern D2StringRefStrc gaStringRefs[9] = {
++// Iblis Engine (engine/patches/0155): a tenth entry, D2R's use state 9 (a skill that needs a pet of its pettype, with
++// none): "can't use this yet", speech 0x14, as D2R's table at 0x1422A1F98 gives (its speech 21, the same class sound).
++extern D2StringRefStrc gaStringRefs[10] = {
+     { 0 },
+     { 0x15 },
+     { 0x13 },
+     { 0x13 },
+-    { 0x13 }
++    { 0x13 },
++    { 0 },
++    { 0 },
++    { 0 },
++    { 0 },
++    { 0x14 }
+ }; // 0x00711DDC
+ 
+-extern int gnStringCount = 9; // 0x00711EF0
++extern int gnStringCount = 10; // 0x00711EF0
+ 
+ extern D2PlayerModeInfoStrc gaPlayerModeInfo[20] = {
+     { 0, 2 },
+diff -ruN a/Source/D2Client/Unknown_004D9FC0.cpp b/Source/D2Client/Unknown_004D9FC0.cpp
+--- a/Source/D2Client/Unknown_004D9FC0.cpp	2026-12-08 23:39:58.350860045 -0800
++++ b/Source/D2Client/Unknown_004D9FC0.cpp	2026-12-08 23:38:10.573477274 -0800
+@@ -56,11 +56,11 @@
+     }
+     // Iblis Engine (engine/patches/0153): D2R's requirespettype (its client check 0x14021B170): a player's skill that
+     // needs a pet of its pettype (the Warlock's Death Mark, Engorge, Blood Boil, Consume need a demon) can't be used
+-    // without one. D2R answers 9, a state 1.14d's client has no speech for, so the engine answers 2 (as a skill
+-    // the weapon doesn't allow), which keeps it from being cast the same way.
++    // without one: use state 9, which D2R's client voices with the class's "can't use this yet" (its speech 21, the
++    // class sound slot 1.14d's speech 0x14 plays; engine/patches/0155, UNIT/Player.cpp's gaStringRefs).
+     D2SkillsTxt* pSkillsTxt = skill ? skill->pSkillsTxt : 0;
+     if (pSkillsTxt && unit && unit->dwUnitType == UNIT_PLAYER && pSkillsTxt->nPetType > 0
+         && IBLIS_SkillRequiresPetType(pSkillsTxt->nSkillId) && ROSTERPETS_CountPets(unit, pSkillsTxt->nPetType) <= 0)
+-        return 2;
++        return 9;
+     return 0;
+ }
