@@ -600,6 +600,11 @@ def main():
                 for c in ('passivestat%d' % n, 'passivecalc%d' % n):
                     if c in dlow:
                         cols.append((c, dlow.index(c)))
+        # and auraevent4 with its function: D2R's fourth aura event, Sigil Death's install (engine/patches/0160)
+        if table == 'skills':
+            for c in ('auraevent4', 'auraeventfunc4'):
+                if c in dlow:
+                    cols.append((c, dlow.index(c)))
         if table == 'missiles' and 'radius' in dlow:
             cols.append(('Radius', dlow.index('radius')))
         # and uniqueitems' spawnable, 0 written out: a unique only a treasure class or a recipe names (engine/patches/0147)

@@ -2979,6 +2979,8 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
     for (int nCalc = 5; nCalc <= 10; ++nCalc)
         if (sName == "calc" + std::to_string(nCalc))
             return true;   // D2R's calc5-calc10, formulas (IBLIS_ModSkillExtraCalc)
+    if (sName == "auraevent4" || sName == "auraeventfunc4")
+        return true;   // D2R's fourth aura event (IBLIS_ModSkillAuraEvent4, engine/patches/0160)
     for (int nPassive = 6; nPassive <= 14; ++nPassive)
         if (sName == "passivestat" + std::to_string(nPassive) || sName == "passivecalc" + std::to_string(nPassive))
             return true;   // D2R's passivestat6-14 and passivecalc6-14 (IBLIS_ModSkillExtraPassive, engine/patches/0159)
@@ -3594,6 +3596,23 @@ static std::vector<std::array<std::string, 18>>& SkillExtraPassives()
 {
     static std::vector<std::array<std::string, 18>> aPassives;
     return aPassives;
+}
+
+// skills.txt's auraevent4 and auraeventfunc4 by skill row: D2R's fourth aura event (an events.txt name) and its event
+// function, resolved by the game's table loader (D2Common/DATATBLS/DataTbls.cpp, IBLIS_SkillAuraEvent4; 0160)
+static std::vector<std::array<std::string, 2>>& SkillAuraEvent4()
+{
+    static std::vector<std::array<std::string, 2>> aEvents;
+    return aEvents;
+}
+
+extern "C" const char* IBLIS_ModSkillAuraEvent4(int nRow, int bFunc)
+{
+    const auto& a = SkillAuraEvent4();
+    if (nRow < 0 || static_cast<size_t>(nRow) >= a.size())
+        return nullptr;
+    const std::string& sValue = a[static_cast<size_t>(nRow)][bFunc ? 1 : 0];
+    return sValue.empty() ? nullptr : sValue.c_str();
 }
 
 extern "C" const char* IBLIS_ModSkillExtraPassive(int nRow, int nPassive, int bCalc)
@@ -5958,9 +5977,18 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
             aCounts.assign(aRows.size(), 0);
             auto& aPassives = SkillExtraPassives();
             aPassives.assign(aRows.size(), std::array<std::string, 18>{});
+            auto& aEvents4 = SkillAuraEvent4();
+            aEvents4.assign(aRows.size(), std::array<std::string, 2>{});
             for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
             {
                 const std::string sLower = Lower(aHeader[nColumn]);
+                if (sLower == "auraevent4" || sLower == "auraeventfunc4")
+                {
+                    for (size_t nRow = 0; nRow < aRows.size(); ++nRow)
+                        if (nColumn < aRows[nRow].size())
+                            aEvents4[nRow][sLower == "auraeventfunc4" ? 1 : 0] = aRows[nRow][nColumn];
+                    continue;
+                }
                 if (sLower.compare(0, 11, "passivestat") == 0 || sLower.compare(0, 11, "passivecalc") == 0)
                 {
                     const int nPassive = std::atoi(sLower.c_str() + 11);
