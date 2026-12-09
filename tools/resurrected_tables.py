@@ -493,6 +493,16 @@ SKILL_CHECKED = {
     'Thunder Storm': 'params 1 and 2 are the duration (auralencalc ln12), param8 the new synergy',
     'Energy Shield': 'param2 is the duration (auralencalc ln12); petmax and itemeffect 1 are read by none of its functions (an item effect counts from 2): inert',
     'Hydra': 'petmax (par3) is the hydra limit do 144 reads; calc1 is read by no 1.14d function: inert',
+    # Necromancer (2026-12-09)
+    'Bone Armor': 'param2 is the absorption (aurastatcalc ln12), with the new synergies',
+    'Raise Skeleton': 'calc2 (par1) is read by no 1.14d function (do 31 reads petmax): inert; the pet\'s pierce',
+    'Raise Skeletal Mage': 'param2 is calc1\'s; sumsk1calc keeps its value at least 1; the pet\'s pierce',
+    'Weaken': 'aurastatcalc1 ln56 with params 5 and 6 (-33, -1) is the same damage cut growing with the level',
+    'Bone Wall': 'calc2 is read by do 60; 1.14d\'s "par34" names no param (0), D2R\'s ln34 is params 3 and 4',
+    'Confuse': 'aurafilter is the generic aura target filter; calc1 is read by no 1.14d function (do 61 reads the length and range): inert',
+    'Bone Spear': 'param8 is the synergy',
+    'Bone Spirit': 'param8 is the synergy',
+    'IronGolem': 'its aura stat is item_attackertakesdamage with elemental damage (generic stats); params 1 and 2 were the old ln12; the pet\'s pierce, passive stats 5-10',
 }
 
 
@@ -547,7 +557,7 @@ def skill_changes(load, column, a, plans, fix, report):
             # D2R's Param9-Param20 and calc5-calc10, which 1.14d's table lacks: the engine keeps them beside it
             for c in dh:
                 cl = c.lower()
-                if re.match(r'^(param(9|1\d|20)|calc(5|6|7|8|9|10))$', cl) and norm(cell(rd, dlow.index(cl))):
+                if re.match(r'^(param(9|1\d|20)|calc(5|6|7|8|9|10)|passive(stat|calc)([6-9]|1[0-4]))$', cl) and norm(cell(rd, dlow.index(cl))):
                     cells[c] = fix(norm(cell(rd, dlow.index(cl))))
         if other:
             held[name] = other
