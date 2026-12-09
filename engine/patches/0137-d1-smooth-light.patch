@@ -1,0 +1,54 @@
+diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
+--- a/Source/D2Client/GAME/Wall2.cpp	2026-12-08 17:36:52.555932432 -0800
++++ b/Source/D2Client/GAME/Wall2.cpp	2026-12-08 17:36:51.624510194 -0800
+@@ -261,11 +261,23 @@
+     const IblisD1Level* pD1 = gpIblisD1Level;
+     if (pD1->pRgb && IBLIS_D1PaletteActive())
+     {
+-        // Diablo I's colours and light (the palette layer shows these pixels in the level's palette)
+-        const int nLevel = (255 - nValue0) * 15 / 255;
+-        const unsigned char* pTable = pD1->pLight + 256 * nLevel;
+-        TEXTURE_CelDraw(&tContext, nScreenX, nScreenY, (unsigned int)-1, 5, (unsigned char*)pTable);
+-        IBLIS_D1Blit(bFloor ? pD1->pFloorsDc6 : pD1->pPillarsDc6, nFrame, nScreenX, nScreenY, pTable,
++        // Diablo I's colours and light (the palette layer shows these pixels in the level's palette). The light is the
++        // square's four corners', blended across it per pixel as the layer presents it (0137): drawn here unlit.
++        int aIntensity[4];
++        static const int kCorner[4][2] = { { -8, -8 }, { 8, -8 }, { 8, 8 }, { -8, 8 } };   // top, right, bottom, left
++        for (int i = 0; i < 4; ++i)
++        {
++            unsigned char nI, nR, nG, nB;
++            SCMD_ReadGridCell(pNode->nX + kCorner[i][0], pNode->nY + kCorner[i][1], &nI, &nR, &nG, &nB);
++            aIntensity[i] = nI;
++        }
++        (void)nValue0;
++        static unsigned char saIdentity[256];
++        if (!saIdentity[255])
++            for (int i = 0; i < 256; ++i)
++                saIdentity[i] = (unsigned char)i;
++        TEXTURE_CelDraw(&tContext, nScreenX, nScreenY, (unsigned int)-1, 5, saIdentity);
++        IBLIS_D1BlitLit(bFloor ? pD1->pFloorsDc6 : pD1->pPillarsDc6, nFrame, nScreenX, nScreenY, nScreenX, nScreenY - 32, aIntensity,
+             pView->tViewRect.left, pView->tViewRect.top, pView->tViewRect.right, pView->tViewRect.bottom);
+         return;
+     }
+@@ -280,6 +292,7 @@
+     {
+         IBLIS_D1Begin(gnScreenWidth, gnScreenHeight, gpIblisD1Level->pRgb, gpIblisD1Level->aCycle, gpIblisD1Level->nCycles);
+         IBLIS_D1ToD2(gpIblisD1Level->pToD2);   // Iblis Engine: for a see-through box over the level (0098)
++        IBLIS_D1Light(gpIblisD1Level->pLight);  // Iblis Engine: its light, applied per pixel (0137)
+     }
+     for (int i = 0; i < gnIblisPillarNodes; ++i)
+         WALL2_DrawD1Node(pView, &gaIblisPillarNodes[i], 1);
+diff -ruN a/Source/Include/IblisD1Level.h b/Source/Include/IblisD1Level.h
+--- a/Source/Include/IblisD1Level.h	2026-12-08 17:36:52.556599321 -0800
++++ b/Source/Include/IblisD1Level.h	2026-12-08 17:36:51.624183132 -0800
+@@ -27,6 +27,10 @@
+ extern "C" void IBLIS_D1ToD2(const unsigned char* pToD2);   // the level's colours' nearest in Diablo II's (0098)
+ extern "C" void IBLIS_D1Begin(int nWidth, int nHeight, const unsigned char* pRgb, const int (*pCycle)[2], int nCycles);
+ extern "C" void IBLIS_D1Blit(const unsigned char* pDc6, int nFrame, int nX, int nY, const unsigned char* pTable, int nLeft, int nTop, int nRight, int nBottom);
++// engine/patches/0137: a square's piece lit per pixel from its four corners' light (top, right, bottom, left; Diablo
++// II's light grid, 255 full), its diamond's top corner at nTopX, nTopY; and the level's light tables for it
++extern "C" void IBLIS_D1BlitLit(const unsigned char* pDc6, int nFrame, int nX, int nY, int nTopX, int nTopY, const int* aIntensity, int nLeft, int nTop, int nRight, int nBottom);
++extern "C" void IBLIS_D1Light(const unsigned char* pLight);
+ // The level's grid; a generated level's (manifest "d1" "generate") is made for the game's seed, the Drlg's
+ // dwGameLowSeed, the same on the server and every client.
+ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGameSeed);

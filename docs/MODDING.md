@@ -439,7 +439,8 @@ framework step D4 in docs/DARKENING.md). Its `places` entry names three files:
   nearest in Diablo II's Act I palette) and **colour cycling** (`"cycle": [[1, 31]]`, up to four ranges each turned
   one step per 50 ms, Diablo I's tick: the Caves' lava). With SDL presenting the frame (the default), the pillars are
   drawn in the level's own indices, lit by Diablo I's light (16 levels, each colour's nearest at that brightness,
-  computed from the palette), and shown in the level's colours; everything else (units, missiles, the HUD) in the
+  computed from the palette; each pixel's level blended from its square's four corners' light, so the light changes across
+  a square instead of in steps at its edges: engine/patches/0137-d1-smooth-light.patch), and shown in the level's colours; everything else (units, missiles, the HUD) in the
   game's (engine/patches/0017-d1-palettes.patch, engine/platform/SdlVideo.cpp). The frame is still one 8-bit
   picture: the palette layer keeps its own copy of the pillars it drew, and a pixel shows in the level's colours
   while it still holds its pillar's index. Without SDL (`-nosdl`, `-3dfx` ...) or with `-hudlayer` the pillars are
