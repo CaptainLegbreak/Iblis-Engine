@@ -211,6 +211,22 @@ can let the weapons in hand pick the form instead (`"forms"` in the manifest; en
 - **A name the tables lack** leaves out that form, rule, item type or missile; `-modlog` says which.
 - Without a mod's `"forms"` nothing is checked and the skills play as 1.14d's.
 
+### Throwing again the last throw
+
+A skills.txt row with server do function 172 (engine/patches/0178-full-load.patch; Iblis: Scions' Full Load) throws
+calc1 (3 when it is not above 0) of what the player last threw, in a spread around its target, as Echoing Strike's
+missiles are spread (do 166). His last throw is the last skill he cast himself (not an item's) whose `anim` is the
+throw mode (TH), other than a do-172 skill, kept for each player for the game:
+
+- **A skill with a `srvmissile`** (a potion, a ball): that missile, at the level he threw it at, credited to that skill,
+  so its own damage, synergies and hit functions apply.
+- **A weapon throw** (no `srvmissile`: Throw, Double Throw): the throwing weapon in his hands makes its missile (or his
+  form's own, above), credited to the skill he threw it with, with the weapon's bonuses; no quantity is used.
+- **Nothing thrown yet**: the throwing weapon, credited to the do-172 skill itself.
+
+Each missile gets calc2 more damage percent and is sent to every client, so the skill needs no client missile; give
+it the throw `anim`. Without a row naming do function 172 nothing is kept or thrown.
+
 ### Pulls
 
 A mod can make a skill's missiles drag what they hit to the thrower (`"pulls"` in the manifest;
