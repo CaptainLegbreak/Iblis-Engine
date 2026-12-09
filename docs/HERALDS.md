@@ -100,6 +100,13 @@ code turns up, for instance in the retail executable, the curve and the trigger 
 2. The kill trigger, the zone kill count and the curve, the `heraldspawner` missile and its hit, and the tier rising:
    done (engine/patches/0143). D2R's Herald tokens are left out: nothing in the image gains one, so its conversion of
    new monsters never happens in the code there is.
-3. The Herald treasure classes and the 3.4 Sunder charms. This needs the PreCrafted charms, the six cube recipes and
-   the Crafted charms' property groups, and drops the season-2 charms that now drop anywhere.
+3. The Herald treasure classes and the 3.4 Sunder charms: done (engine/patches/0147). A Herald drops by its class's
+   `TreasureClassHerald` in the terrorized zone, upgraded by its level plus the tier's
+   `herald_treasure_class_level_boost` (D2R's `0x140441300`, which adds the value the tier code stored in the monster
+   data at +0x98 for a monster with flag 0x200 or 0x400; the port reads it from the tier, for the state herald). The
+   conditions `cond('MonsterTestElite', herald)` and `stat('heraldtier'.accr)` work, so "Sunder Charms" (the six
+   PreCrafted charms) and the tier's extra items come from Heralds only. D2R's `spawnable` is carried: the season-2
+   charms, the Colossal Jewels and the Crafted charms come only from what names them, and the six recipes make the
+   Crafted charms (cs2) from the PreCrafted ones. The PreCrafted charms are `spawnable` in D2R's table, so a unique
+   Grand Charm rolled at item level 75 or more can also be one, as in D2R.
 4. The unique-mod pool and the unique mod 30 boost in Hell Terror Zones.

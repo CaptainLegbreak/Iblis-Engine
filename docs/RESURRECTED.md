@@ -96,8 +96,11 @@ What it adds with D2R 3.4's tables:
 
 Mosaic came in with its code (engine/patches/0132: D2R's item_charge_noconsume, finishing moves that may keep their
 charges), and Metamorphosis with engine/patches/0133 (D2R's ItemUseRestrict: its Marks land only in their own form).
-Left out until their code is ported:
-the six crafted Sunder charm recipes (their precrafted charms, whose affixes are groups such as `virulent-affix1`).
+The six crafted Sunder charm recipes, their PreCrafted and Crafted charms and the Crafted charms' Grand Charm (cs2)
+came in with the Herald treasure (engine/patches/0147, docs/HERALDS.md): the PreCrafted charms drop from Heralds, and
+the cube finishes them. uniqueitems' `enabled` now follows D2R's `disabled`, and D2R's `spawnable` is the engine's
+column of that name: a unique it leaves blank (the season-2 Sunder charms, the Colossal Jewels, the Crafted charms)
+comes only from a treasure class or a recipe that names it.
 
 ## Property groups (2026-12-08)
 

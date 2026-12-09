@@ -861,7 +861,10 @@ For trying a mod's skills without playing to them; each is off unless given on t
 - `-testdummystat S,V,...` sets the dummy's base stat S to V: `-testdummystat 39,110` makes it immune to fire.
 - `-testherald T,M[,D]` (with `-terrorzones`) makes, once a game, beside each player (in `-testlevel`'s level if given), a
   Herald of monstats row M at tier T, with difficulty D's Herald tiers (the game's own if D is not given); `-modlog` gets
-  its class, tier, life, unique mods, damage boost and state (docs/HERALDS.md, engine/patches/0142).
+  its class, tier, life, unique mods, damage boost and state (docs/HERALDS.md, engine/patches/0142). With `-testdrop N`
+  it also rolls the Herald's treasure N times (difficulty D's), as its death in a terrorized zone would, takes the
+  items off the ground again and logs the class it dropped by and a tally of the uniques and base items
+  (engine/patches/0147).
 - `-terrorzone N` (with `-terrorzones`) keeps terror zone N of the mod's desecratedzones.json terrorized, for
   trying a zone without waiting for it (docs/DIFFERENCES.md, "Terror Zones").
 - `-testdrop N` rolls the dummy's treasure N times, once, as its death would with the player as the killer (for checking
