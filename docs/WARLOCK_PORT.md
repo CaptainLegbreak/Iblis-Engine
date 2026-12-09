@@ -637,6 +637,36 @@ hit explodes as 1.14d's hit 44 (Exploding Javelin) does, over the hit's range or
 4). D2R skips the warp for a missile with a flag of its own (0x40000) that nothing here sets. Checked with
 `-testuse 390` in Tristram and the Blood Moor and a temporary log: the Warlock lands where the blade hit.
 
+## Bind Demon's channel (engine/patches/0170)
+
+D2R's server start 64 for Bind Demon is a slot D2RLoader replaced (`ServerSkillStartBindDemon`); matched from its
+D2RCore decompilation with the image functions it calls (the owner's matching, 2026-12-09):
+- **The target test**, in D2R's order:
+  1. the skill's aura state in range;
+  2. a monster;
+  3. of alignment 0;
+  4. not a Herald or a Herald's minion (D2R's type flags 0x200 and 0x400; here the heraldtier stat);
+  5. with a monpet.txt bind chance (the engine's bindhp column);
+  6. not a hireling;
+  7. targetable as `0x14034C730` with its first check: not attached (143) or uninterruptable (54), with monstats and
+     monstats2 rows, a walk mode (monstats2 mode flags WL), and attackable or dead;
+  8. monpet's calc2 gate: Bind Demon level 15 for a unique or minion and 10 for a champion. The 22 rows that ask for
+     20 are not carried.
+- **The channel.** The caster gets state 216 (`skill_channeling`) for 20 frames, with stats 350 (the skill), 363 (the
+  tick count, from 1) and 84 (the target's GUID). The skill's `srvmissilea`, `binddemonchannelmaker`, is made from
+  the caster toward the target, and its do 43 makes `binddemonchannel`. A start on the same target renews the state
+  for 7 frames and counts a tick; on another target the state ends and the start fails.
+- **Missile server do 4** (`0x140455750`): the channel is stepped onto its bound unit each frame (`D2Common_10230`),
+  with no velocity. In town it does nothing more. It lasts while its owner has state 216 and ends when the state
+  does; D2R instead lengthens the maker on each renewal and cuts it short when the state goes.
+- **Not ported:**
+  - the caster's sequence rewind to frame 8 on each renewal (`UNITS_SetCurrentSequenceFrame`, `0x140490EF0`);
+  - the client start 61 (the target test, then client start 58's overlay, sound and client state, and the
+    "can't use this yet" line on a refusal).
+- **Checked** with `-profile res -testlevel 2 -testdummy 19 -testskills 10 -testuse 382` and temporary logs: the
+  start took the Fallen dummy, the maker (723) made the channel (724) aimed at it, and the channel stood on the
+  dummy's spot until the state ended 20 frames later. Some runs never started the cast (see the PR).
+
 ## Bind Demon (engine/patches/0049, in part)
 
 D2R's server do 158 (`0x140520CF0`, parked; from its source) with D2R's monpet.txt (a table 1.14d lacks):

@@ -106,6 +106,13 @@ Severity: **gameplay** changes what happens; **visual** changes only what is dra
    set aside. The D2RLoader rebuild's decompilation of D2RCore has that start: a channel state on the caster (stats
    350, 363, 84, 353 and 354), the channel missile, and its renewal each cast. Whether to port from that third-party
    source is the owner's call.
+   **Carried (engine/patches/0170, 2026-12-09).** The owner matched the start's pieces against the image (Herald mask
+   0x600, `0x14034C730`, D2RCore's MonPet helpers, the client voice line). The engine's start 64 (1.14d's
+   `SKILLS_HasTarget`, MonFrenzy's) now takes a Bind Demon start for a skill with server do 158: D2R's target test,
+   then the channel state 216 with its skill, tick count and target, renewed for 7 frames on the same target, and the
+   skill's srvmissilea (the channel maker) toward the target. Missile server do 4 keeps the channel on the bound
+   unit. Left out: the caster's sequence rewind to frame 8 on each renewal, the maker's longer life (the channel
+   follows the state instead), monpet calc2's level-20 rows, and the client start 61.
 7. **Goatman Frenzy's start 67 is missing (gameplay, small).** See above. **Nothing to port (2026-12-09, Claude).**
    Start 67 zeroes the used skill's +0x24 and +0x28 (one 8-byte store). Only D2R's own server do 9 (`0x140567E80`)
    reads them: it counts Frenzy's hits in +0x28 and keeps a target at +0x24. The engine runs 1.14d's do 9, which
