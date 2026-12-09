@@ -3143,7 +3143,23 @@ struct TerrorDifficulty
     int nMaxHeraldTiers = 0;                                    // max_herald_tiers (Heralds only in rotw Hell in 3.4)
     std::vector<std::array<int, IBLIS_HERALD_VALUES>> aHeraldTiers;   // defaults.herald_tiers
     std::vector<std::array<double, 4>> aHeraldChance;           // zone_chance_slope, midpoint, asymptote, vertical_shift
+    std::vector<std::array<int, 2>> aUModPool;                  // always_unique_mod_pool: unique_mod, chance
+    std::vector<std::array<int, 3>> aUModBoosts;                // defaults.unique_mod_chance_boosts: unique_mod, boost, behavior
+    std::vector<std::vector<std::array<int, 3>>> aHeraldUModBoosts;   // each Herald tier's unique_mod_chance_boosts
 };
+
+// A list of D2R's UniqueModChanceBoost entries (unique_mod, boost, behavior).
+static std::vector<std::array<int, 3>> TerrorUModBoosts(const Json* pList)
+{
+    std::vector<std::array<int, 3>> a;
+    if (pList)
+        for (const Json& t : pList->aItems)
+        {
+            auto Number = [](const Json* pValue, double fDefault) { return pValue && pValue->eType == Json::Number ? pValue->fValue : fDefault; };
+            a.push_back({ (int)Number(t.Get("unique_mod"), -1), (int)Number(t.Get("boost"), 0), (int)Number(t.Get("behavior"), 0) });
+        }
+    return a;
+}
 
 struct TerrorZones
 {
@@ -3221,6 +3237,15 @@ static const TerrorZones& Terror()
         tDifficulty.nScale = (int)Number(pDefaults->Get("difficulty_scale"), 0);
         tDifficulty.nExperience = (int)Number(pDefaults->Get("boost_experience_percent"), 0);
         tDifficulty.nMaxHeraldTiers = (int)Number(pDifficulty->Get("max_herald_tiers"), 0);
+        // D2R 0x14035BFF0 reads the pool: entries of unique_mod 0-44 with a chance above 0
+        if (const Json* pPool = pDifficulty->Get("always_unique_mod_pool"))
+            for (const Json& t : pPool->aItems)
+            {
+                const int nUMod = (int)Number(t.Get("unique_mod"), -1), nChance = (int)Number(t.Get("chance"), 0);
+                if (nUMod >= 0 && nUMod <= 44 && nChance > 0)
+                    tDifficulty.aUModPool.push_back({ nUMod, nChance });
+            }
+        tDifficulty.aUModBoosts = TerrorUModBoosts(pDefaults->Get("unique_mod_chance_boosts"));
         if (const Json* pTiers = pDefaults->Get("herald_tiers"))
             for (const Json& tTier : pTiers->aItems)
             {
@@ -3236,6 +3261,7 @@ static const TerrorZones& Terror()
                 anTier[IBLIS_HERALD_MIN_UMODS] = (int)Number(tTier.Get("min_unique_mods"), 0);
                 anTier[IBLIS_HERALD_MAX_UMODS] = (int)Number(tTier.Get("max_unique_mods"), 0);
                 tDifficulty.aHeraldTiers.push_back(anTier);
+                tDifficulty.aHeraldUModBoosts.push_back(TerrorUModBoosts(tTier.Get("unique_mod_chance_boosts")));
                 tDifficulty.aHeraldChance.push_back({ Number(tTier.Get("zone_chance_slope"), 0),
                     Number(tTier.Get("zone_chance_midpoint"), 0), Number(tTier.Get("zone_chance_asymptote"), 0),
                     Number(tTier.Get("zone_chance_vertical_shift"), 0) });
@@ -3327,6 +3353,57 @@ extern "C" int IBLIS_TerrorHeraldTier(int nDifficulty, int nTier, int* pnValues,
     for (int i = 0; i < nValues && i < IBLIS_HERALD_VALUES; ++i)
         pnValues[i] = anTier[i];
     return 1;
+}
+
+// The Terror Zone unique mod a game's terrorized monsters get (engine/patches/0150), D2R 0x14035BFF0: the difficulty's
+// always_unique_mod_pool weighted by chance, nRandom taken modulo their sum; 0 for an empty pool (Hell in rotw only in
+// 3.4).
+extern "C" int IBLIS_TerrorUModPoolPick(int nDifficulty, unsigned int nRandom)
+{
+    if (nDifficulty < 0 || nDifficulty > 2)
+        return 0;
+    const auto& aPool = Terror().aDifficulty[nDifficulty].aUModPool;
+    unsigned int nTotal = 0;
+    for (const auto& a : aPool)
+        nTotal += (unsigned int)a[1];
+    if (!nTotal)
+        return 0;
+    unsigned int nRoll = nRandom % nTotal;
+    for (const auto& a : aPool)
+    {
+        if (nRoll < (unsigned int)a[1])
+            return a[0];
+        nRoll -= (unsigned int)a[1];
+    }
+    return 0;
+}
+
+// The unique mod chance boosts (engine/patches/0150): the difficulty's defaults (nTier 0; D2R gives them to unique
+// packs and superuniques in the terrorized zone) or Herald tier nTier's (the last tier past them), as unique_mod,
+// boost, behavior triples in pnTriples (at most nMax). Returns how many.
+extern "C" int IBLIS_TerrorUModBoosts(int nDifficulty, int nTier, int* pnTriples, int nMax)
+{
+    if (nDifficulty < 0 || nDifficulty > 2 || !pnTriples || nTier < 0)
+        return 0;
+    const TerrorDifficulty& t = Terror().aDifficulty[nDifficulty];
+    const std::vector<std::array<int, 3>>* pList = &t.aUModBoosts;
+    if (nTier > 0)
+    {
+        if (t.aHeraldUModBoosts.empty())
+            return 0;
+        pList = &t.aHeraldUModBoosts[std::min<size_t>(t.aHeraldUModBoosts.size(), (size_t)nTier) - 1];
+    }
+    int n = 0;
+    for (const auto& a : *pList)
+    {
+        if (n >= nMax)
+            break;
+        pnTriples[3 * n] = a[0];
+        pnTriples[3 * n + 1] = a[1];
+        pnTriples[3 * n + 2] = a[2];
+        ++n;
+    }
+    return n;
 }
 
 // Iblis Engine's reconstruction of D2R's Herald chance (docs/HERALDS.md; D2R's code for it is not in the image): tier
