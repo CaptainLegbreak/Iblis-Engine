@@ -159,6 +159,14 @@ struct ModPlace
         int nReach = 0, nNear = 0;
     };
     std::vector<Exit> aExits;                    // "exits": the ways to other places, each a linked pair
+    // "squareSets": named sets of squares a quest swaps in for the game (0148), as Diablo's TownOpenHive puts other
+    // pieces on the town's squares: each square's x, y, pillar (-1 none) and SOL; later sets win where they meet
+    struct SquareSet
+    {
+        std::string sName;
+        std::vector<std::array<int, 4>> aSquares;
+    };
+    std::vector<SquareSet> aSquareSets;
     std::string sPopulate;                       // "populate": its level.populate behaviour
     std::string sDrop;                           // "drop": the monster.drop behaviour its monsters drop by (0089)
     bool bDiabloUi = false;                      // "ui": "diablo": its mod's "uiArt" screens for every class (0075)
@@ -1056,6 +1064,33 @@ void ReadManifest(Mod& tMod)
                     tPlace.aExits.push_back(tExit);
                 }
             }
+            if (const Json* pSets = tItem.Get("squareSets"))
+            {
+                const auto BadSets = [&]() { Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has \"squareSets\" that aren't { a name: a list of [x, y, pillar or -1, SOL] } for a place drawn from a map, at most 32 sets."); };
+                if (pSets->eType != Json::Object || tPlace.sD1Map.empty() || pSets->aMembers.size() > 32)
+                    BadSets();
+                for (const auto& tMember : pSets->aMembers)
+                {
+                    ModPlace::SquareSet tSet;
+                    tSet.sName = tMember.first;
+                    if (tMember.second.eType != Json::Array)
+                        BadSets();
+                    for (const Json& tSquare : tMember.second.aItems)
+                    {
+                        if (tSquare.eType != Json::Array || tSquare.aItems.size() != 4)
+                            BadSets();
+                        std::array<int, 4> a = {};
+                        for (int i = 0; i < 4; ++i)
+                        {
+                            if (tSquare.aItems[i].eType != Json::Number)
+                                BadSets();
+                            a[i] = static_cast<int>(tSquare.aItems[i].fValue);
+                        }
+                        tSet.aSquares.push_back(a);
+                    }
+                    tPlace.aSquareSets.push_back(tSet);
+                }
+            }
             tMod.aPlaces.push_back(tPlace);
         }
     }
@@ -1560,6 +1595,7 @@ static int QuestText(const char* szStringKey, const char* szSound);
 static int QuestScroll(const char* szStringKey, const char* szSound, int nSpeed);   // 0131
 static int QuestLogSet(const char* szQuestKey, int nOrder, int bShown, const char* szTextKey, const char* szSound, int nSpeed);   // 0139
 static int QuestMonsterSwap(int nLevelId, const char* szFrom, const char* szTo);   // 0140
+static int QuestSquares(int nLevelId, const char* szSet, int bIn);   // 0148
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
@@ -1724,6 +1760,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestScroll = &QuestScroll;
         tEngine.QuestLogSet = &QuestLogSet;
         tEngine.QuestMonsterSwap = &QuestMonsterSwap;
+        tEngine.QuestSquares = &QuestSquares;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -4136,6 +4173,27 @@ void MakeD1Light(const unsigned char* pRgb, const IblisD1Level& tLevel, unsigned
 }
 }
 
+// A map place's squares as its quests have swapped them (0148): the map's own, its copy the drawing and collision
+// read, and which of its "squareSets" are in. The place is the same in every game of the process (a map is made once).
+struct D1SquareSets
+{
+    const unsigned short* pBasePillars = nullptr;
+    const unsigned char* pBaseSol = nullptr;
+    std::vector<unsigned short> aPillars;
+    std::vector<unsigned char> aSol;
+    std::vector<char> abOn;
+};
+static std::map<int, D1SquareSets>& D1SquareSetsOf()
+{
+    static std::map<int, D1SquareSets> aSets;
+    return aSets;
+}
+static std::mutex& D1SquareSetsLock()
+{
+    static std::mutex tLock;
+    return tLock;
+}
+
 extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGameSeed)
 {
     static std::mutex tLock;
@@ -4179,6 +4237,17 @@ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGame
                 pLevel->nHeight = static_cast<int>(aHead[2]);
                 pLevel->pPillars = reinterpret_cast<const unsigned short*>(sData.data() + 16);
                 pLevel->pSol = reinterpret_cast<const unsigned char*>(sData.data() + 16 + 2 * nSquares);
+                if (!tPlace.aSquareSets.empty())   // squares a quest may swap (0148): the level's own copy to change
+                {
+                    D1SquareSets& tSets = D1SquareSetsOf()[nLevelId];
+                    tSets.pBasePillars = pLevel->pPillars;
+                    tSets.pBaseSol = pLevel->pSol;
+                    tSets.aPillars.assign(pLevel->pPillars, pLevel->pPillars + nSquares);
+                    tSets.aSol.assign(pLevel->pSol, pLevel->pSol + nSquares);
+                    tSets.abOn.assign(tPlace.aSquareSets.size(), 0);
+                    pLevel->pPillars = tSets.aPillars.data();
+                    pLevel->pSol = tSets.aSol.data();
+                }
                 for (size_t i = 0; i < tPlace.aExits.size(); ++i)
                 {
                     pLevel->aExits[pLevel->nExits][0] = static_cast<int>(i);
@@ -4270,6 +4339,67 @@ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGame
     }
     aLevels[std::make_pair(nLevelId, nKeySeed)] = pLevel;
     return pLevel;
+}
+
+// A map place's square sets (0148; manifest "squareSets"): how many level nLevelId's place has, the index of one by its
+// name (-1 for none), and whether one is in. IBLIS_ModD1SquareSet puts set nSet in (1) or takes it out (0): the
+// squares it names take its pillars and SOL, or their map's again (where no later set that is in names them); it
+// returns 1 when that changed the set. Server and client both call it, a client from the server's word.
+extern "C" int IBLIS_ModD1SquareSetCount(int nLevelId)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    return pPlace ? static_cast<int>(pPlace->aSquareSets.size()) : 0;
+}
+extern "C" int IBLIS_ModD1SquareSetIndex(int nLevelId, const char* szName)
+{
+    const ModPlace* pPlace = nLevelId > 136 && szName ? PlaceOfLevel(nLevelId) : nullptr;
+    for (size_t i = 0; pPlace && i < pPlace->aSquareSets.size(); ++i)
+        if (pPlace->aSquareSets[i].sName == szName)
+            return static_cast<int>(i);
+    return -1;
+}
+extern "C" int IBLIS_ModD1SquareSetOn(int nLevelId, int nSet)
+{
+    std::lock_guard<std::mutex> tGuard(D1SquareSetsLock());
+    const auto it = D1SquareSetsOf().find(nLevelId);
+    return it != D1SquareSetsOf().end() && nSet >= 0 && nSet < static_cast<int>(it->second.abOn.size()) && it->second.abOn[nSet];
+}
+extern "C" int IBLIS_ModD1SquareSet(int nLevelId, int nSet, int bOn)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    if (!pPlace || nSet < 0 || nSet >= static_cast<int>(pPlace->aSquareSets.size()))
+        return 0;
+    const IblisD1Level* pD1 = IBLIS_ModD1Level(nLevelId, 0);   // a map's is made under seed 0
+    std::lock_guard<std::mutex> tGuard(D1SquareSetsLock());
+    const auto it = D1SquareSetsOf().find(nLevelId);
+    if (!pD1 || it == D1SquareSetsOf().end())
+        return 0;
+    D1SquareSets& tSets = it->second;
+    if (!tSets.abOn[nSet] == !bOn)
+        return 0;
+    tSets.abOn[nSet] = bOn ? 1 : 0;
+    const auto Inside = [&](const std::array<int, 4>& a) { return a[0] >= 0 && a[1] >= 0 && a[0] < pD1->nWidth && a[1] < pD1->nHeight; };
+    for (const ModPlace::SquareSet& tSet : pPlace->aSquareSets)   // the map's own where any set names a square
+        for (const auto& a : tSet.aSquares)
+            if (Inside(a))
+            {
+                const int n = a[0] + pD1->nWidth * a[1];
+                tSets.aPillars[n] = tSets.pBasePillars[n];
+                tSets.aSol[n] = tSets.pBaseSol[n];
+            }
+    for (size_t i = 0; i < pPlace->aSquareSets.size(); ++i)   // then each set that is in, in the manifest's order
+        if (tSets.abOn[i])
+            for (const auto& a : pPlace->aSquareSets[i].aSquares)
+                if (Inside(a))
+                {
+                    const int n = a[0] + pD1->nWidth * a[1];
+                    tSets.aPillars[n] = a[2] < 0 ? 0xFFFF : static_cast<unsigned short>(a[2]);
+                    tSets.aSol[n] = static_cast<unsigned char>(a[3]);
+                }
+    if (State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  level " + std::to_string(nLevelId) + " squares \"" + pPlace->aSquareSets[nSet].sName
+            + (bOn ? "\" in" : "\" out") + "\r\n");
+    return 1;
 }
 
 // Diablo's stairs under the cursor (engine/patches/0144; devilution trigs.cpp CheckTrigForce): in level nLevelId of a
@@ -4415,6 +4545,8 @@ struct IblisQuestSide
     int (*pfnLog)(void* pGame, void* pPlayer, int nQuest, int nOrder, int bShown, int nText, int nSound, int nSpeed);
     // since 0140: every monster of one monstats Id in a level of the game becomes another, where it stands
     int (*pfnSwap)(void* pGame, int nLevelId, const char* szFrom, const char* szTo);
+    // since 0148: a map place's square set in or out, told to the game's players and its collision redone
+    int (*pfnSquares)(void* pGame, int nLevelId, int nSet, int bIn);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -4532,6 +4664,13 @@ static int QuestMonsterSwap(int nLevelId, const char* szFrom, const char* szTo)
     if (szTo && *szTo && gpQuestSide && gpQuestSide->pfnSwap)
         gpQuestSide->pfnSwap(gpQuestSide->pGame, nLevelId, szFrom, szTo);
     return 1;
+}
+static int QuestSquares(int nLevelId, const char* szSet, int bIn)
+{
+    const int nSet = IBLIS_ModD1SquareSetIndex(nLevelId, szSet);
+    if (!gpQuestSide || !gpQuestSide->pfnSquares || nSet < 0)
+        return 0;
+    return gpQuestSide->pfnSquares(gpQuestSide->pGame, nLevelId, nSet, bIn ? 1 : 0) ? 1 : 0;
 }
 // The game side: the monstats Id a monster of szMonster planned for level nLevelId stands as in a game (itself if none)
 extern "C" const char* IBLIS_ModMonsterSwapIn(const void* pGame, int nGameId, int nLevelId, const char* szMonster)

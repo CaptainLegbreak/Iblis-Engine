@@ -1,0 +1,156 @@
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-08 21:22:20.899631831 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-08 21:22:19.557866940 -0800
+@@ -2236,6 +2236,8 @@
+ extern "C" void IBLIS_InvSetSharedGold(unsigned int nGold);   // Iblis Engine: UI/inv.cpp (0115)
+ 
+ void __fastcall IBLIS_TextShowQuestText(int nString, int nSound, int nSpeed);   // Iblis Engine: UI/text_004A10E0.cpp (0130, 0131)
++extern "C" int IBLIS_ModD1SquareSet(int nLevelId, int nSet, int bOn);   // Iblis Engine (0148)
++extern "C" void IBLIS_D1RefreshCollisionAt(D2ActiveRoomStrc* pRoom, int nLevelId);   // D2Common (0148)
+ void __fastcall TEXT_HandleEventMessage(D2GSPacketSrv5A* pPacket)
+ {
+     Unicode wszBuffer[0x132];
+@@ -2248,6 +2250,16 @@
+         gnIblisTerrorActs = (int)pPacket->dwParam;
+         return;
+     }
++    if (pPacket->nType == 102)
++    {
++        // Iblis Engine: a map place's square set in or out (D2Game/GAME/Clients.cpp, 0148): its squares as the server
++        // has them, and the collision of the level the player is in redone if it is that one
++        const int nLevelId = (int)(pPacket->dwParam & 0xFFFF);
++        IBLIS_ModD1SquareSet(nLevelId, (int)(pPacket->dwParam >> 16), ((const unsigned char*)pPacket->szText)[0]);
++        D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++        IBLIS_D1RefreshCollisionAt(pPlayer ? UNITS_GetRoom(pPlayer) : 0, nLevelId);
++        return;
++    }
+     if (pPacket->nType == 101)
+     {
+         // Iblis Engine: a line of Diablo's quest log (D2Game/GAME/Clients.cpp; UI/panel.cpp, 0139)
+diff -ruN a/Source/D2Common/COLLISN/Collisn.cpp b/Source/D2Common/COLLISN/Collisn.cpp
+--- a/Source/D2Common/COLLISN/Collisn.cpp	2026-12-08 21:22:20.887010562 -0800
++++ b/Source/D2Common/COLLISN/Collisn.cpp	2026-12-08 21:22:19.556157488 -0800
+@@ -385,6 +385,34 @@
+     }
+ }
+ 
++// Iblis Engine: a level's rooms that are in play take their squares' walking, sight and missile bits again, as a
++// quest's square set changed them (engine/patches/0148); what units add to the grid is kept.
++extern "C" void IBLIS_D1RefreshCollision(D2DrlgLevelStrc* pLevel)
++{
++    for (D2DrlgRoomStrc* pDrlgRoom = pLevel ? pLevel->ptRoomFirst : 0; pDrlgRoom; pDrlgRoom = pDrlgRoom->pDrlgRoomNext)
++    {
++        D2ActiveRoomStrc* pRoom = pDrlgRoom->pRoom;
++        D2RoomCollisionGridStrc* pGrid = pRoom ? pRoom->pCollisionGrid : 0;
++        if (!pGrid)
++            continue;
++        const D2DrlgCoordsStrc& tCoords = pGrid->pRoomCoords;
++        const int nCells = tCoords.nSubtileWidth * tCoords.nSubtileHeight;
++        unsigned short aOld[64 * 64];
++        if (nCells > 64 * 64)
++            continue;
++        for (int i = 0; i < nCells; ++i)
++            aOld[i] = pGrid->pCollisionMask[i];
++        COLLISION_ApplyD1Squares(pRoom, pGrid);
++        for (int i = 0; i < nCells; ++i)
++            pGrid->pCollisionMask[i] = (unsigned short)((aOld[i] & ~7) | (pGrid->pCollisionMask[i] & 7));
++    }
++}
++extern "C" void IBLIS_D1RefreshCollisionAt(D2ActiveRoomStrc* pRoom, int nLevelId)
++{
++    if (pRoom && pRoom->pDrlgRoom && pRoom->pDrlgRoom->ptDrlgLevel && DUNGEON_GetLevelIdFromRoom(pRoom) == nLevelId)
++        IBLIS_D1RefreshCollision(pRoom->pDrlgRoom->ptDrlgLevel);
++}
++
+ void __fastcall COLLISION_AllocRoomCollisionGrid(D2PoolSystemStrc* pMemPool, D2ActiveRoomStrc* pRoom)
+ {
+     D2DrlgCoordsStrc pDrlgCoords;
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-08 21:22:20.903141784 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-08 21:22:19.557003866 -0800
+@@ -887,6 +887,8 @@
+     int (*pfnLog)(void* pGame, void* pPlayer, int nQuest, int nOrder, int bShown, int nText, int nSound, int nSpeed);
+     // since 0140: every monster of one monstats Id in a level of the game becomes another, where it stands
+     int (*pfnSwap)(void* pGame, int nLevelId, const char* szFrom, const char* szTo);
++    // since 0148: a map place's square set in or out, for the game
++    int (*pfnSquares)(void* pGame, int nLevelId, int nSet, int bIn);
+ };
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+ extern "C" int IBLIS_DropFlatAtXY(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nX, int nY, int nItemLevel, int nGold,
+@@ -970,6 +972,39 @@
+     }
+     return nSwapped;
+ }
++// Iblis Engine: a map place's square set in or out for the game (0148): the squares changed, the level's collision
++// redone where a player of the game has its rooms in play, and every player of the game told
++extern "C" int IBLIS_ModD1SquareSet(int nLevelId, int nSet, int bOn);
++extern "C" void IBLIS_D1RefreshCollision(D2DrlgLevelStrc* pLevel);
++extern "C" void IBLIS_SendEventWithText(D2UnitStrc* pPlayer, int nType, unsigned int nParam, const unsigned char* pBytes, int nBytes);
++static void IBLIS_SendSquareSet(D2UnitStrc* pPlayer, int nLevelId, int nSet, int bIn)
++{
++    const unsigned char nIn = bIn ? 1 : 0;
++    IBLIS_SendEventWithText(pPlayer, 102, (unsigned int)(nLevelId & 0xFFFF) | ((unsigned int)(nSet & 0xFFFF) << 16), &nIn, 1);
++}
++static int IBLIS_QuestSquaresSide(void* pG, int nLevelId, int nSet, int bIn)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    if (!pGame)
++        return 0;
++    IBLIS_ModD1SquareSet(nLevelId, nSet, bIn);
++    D2DrlgLevelStrc* pDone = 0;
++    for (int i = 0; i < 128; ++i)
++    {
++        for (D2UnitStrc* pPlayer = pGame->pUnitList[0][i]; pPlayer; pPlayer = SUNIT_GetNextUnitFromList(pPlayer))
++        {
++            D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pPlayer);
++            D2DrlgLevelStrc* pLevel = pRoom && pRoom->pDrlgRoom ? pRoom->pDrlgRoom->ptDrlgLevel : 0;
++            if (pLevel && pLevel != pDone && DUNGEON_GetLevelIdFromRoom(pRoom) == nLevelId)
++            {
++                IBLIS_D1RefreshCollision(pLevel);
++                pDone = pLevel;
++            }
++            IBLIS_SendSquareSet(pPlayer, nLevelId, nSet, bIn);
++        }
++    }
++    return 1;
++}
+ // the player's playerclass.txt code (4 characters, the spaces cut)
+ static const char* IBLIS_QuestPlayerClass(D2UnitStrc* pPlayer)
+ {
+@@ -1003,7 +1038,8 @@
+     IBLIS_ModQuestSetGame(pGame, pGame->nGameId);   // the game ExitSet and WayInSet act on (0118)
+     IblisQuestSide tSide = { pGame, pAt, bPlayer ? pPlayer : 0, nOriginX, nOriginY, &IBLIS_QuestDropSide, &IBLIS_QuestSpawnSide,
+                              &IBLIS_QuestSoundSide, bPlayer ? IBLIS_QuestPlayerClass(pPlayer) : "",
+-                             bPlayer ? STATLIST_UnitGetStatValue(pPlayer, STAT_LEVEL, 0) : 0, &IBLIS_QuestTextSide, &IBLIS_QuestLogSide, &IBLIS_QuestSwapSide };
++                             bPlayer ? STATLIST_UnitGetStatValue(pPlayer, STAT_LEVEL, 0) : 0, &IBLIS_QuestTextSide, &IBLIS_QuestLogSide, &IBLIS_QuestSwapSide,
++                             &IBLIS_QuestSquaresSide };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
+@@ -1269,6 +1305,10 @@
+             aJoined[nNextJoined].nGameId = pGame->nGameId;
+             aJoined[nNextJoined].nUnitId = pPlayer->dwUnitId;
+             nNextJoined = (nNextJoined + 1) % 256;
++            // the map places' square sets as they stand, before the join event sets them again (0148)
++            for (int nLevelId = 137; nLevelId < sgptDataTables->nLevelsTxtRecordCount; ++nLevelId)
++                for (int nSet = 0, nSets = IBLIS_ModD1SquareSetCount(nLevelId); nSet < nSets; ++nSet)
++                    IBLIS_SendSquareSet(pPlayer, nLevelId, nSet, IBLIS_ModD1SquareSetOn(nLevelId, nSet));
+             IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, 8, -1, -1, 0, 0, -1, 0, 0, 0);
+         }
+     }
+diff -ruN a/Source/Include/IblisD1Level.h b/Source/Include/IblisD1Level.h
+--- a/Source/Include/IblisD1Level.h	2026-12-08 21:22:20.921600393 -0800
++++ b/Source/Include/IblisD1Level.h	2026-12-08 21:22:19.555475091 -0800
+@@ -40,3 +40,12 @@
+ // or -1; and an exit's "label" (a string-table key, "" for none) with its "labelValue" for the key's %i
+ extern "C" int IBLIS_ModD1ExitAtSquare(int nLevelId, unsigned int nGameSeed, int nSquareX, int nSquareY);
+ extern "C" const char* IBLIS_ModD1ExitLabel(int nLevelId, int nExit, int* pnValue);
++// A map place's square sets (engine/patches/0148): how many, whether one is in, and putting one in or out (1 when that
++// changed it); and the collision of a level's rooms redone from its squares (D2Common), after a set changed
++extern "C" int IBLIS_ModD1SquareSetCount(int nLevelId);
++extern "C" int IBLIS_ModD1SquareSetOn(int nLevelId, int nSet);
++extern "C" int IBLIS_ModD1SquareSet(int nLevelId, int nSet, int bOn);
++struct D2DrlgLevelStrc;
++struct D2ActiveRoomStrc;
++extern "C" void IBLIS_D1RefreshCollision(D2DrlgLevelStrc* pLevel);
++extern "C" void IBLIS_D1RefreshCollisionAt(D2ActiveRoomStrc* pRoom, int nLevelId);   // when pRoom is in level nLevelId

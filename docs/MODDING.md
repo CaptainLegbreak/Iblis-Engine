@@ -505,6 +505,17 @@ stairs down: 2); and `"near"`, 0 to 16: when set, only squares fewer than that f
 one of an open exit's pieces, Diablo's info box shows the label and a left click walks the player onto the exit, as
 Diablo's click on a stair does. An exit with a label and no pieces is named on its own square only.
 
+A place drawn from a map can name `"squareSets"` (engine/patches/0148-d1-square-sets.patch): `{ "name": [[x, y,
+pillar, SOL], ...] }`, at most 32, a pillar of -1 for none. A `quest.event` behaviour's `QuestSquares(level, name, in)`
+puts a set in or takes it out, as Diablo's TownOpenHive and TownOpenGrave put other pieces on Tristram's squares and
+T_Pass3 leaves a town warp's closed tile out: its squares take its pillars and SOL (the map's own again when out, where
+no later set that is in names them), drawn and walked so at once, and the game's players are told; a player joining
+is told how every set stands. A map place is one for the whole process, so the last word holds for every game in it:
+a mod sets each set it uses when a player joins or comes into the place.
+
+In a Diablo I place a unit two sub-tiles across meets the squares' own bits at its sub-tile only
+(engine/patches/0149-d1-narrow-ways.patch), so it walks Diablo's ways one square wide.
+
 ### Monster AI and population
 
 A mod's monsters can think in its native code (engine/patches/0025-monster-ai.patch; framework step D7). A monai.txt

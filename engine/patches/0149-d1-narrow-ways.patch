@@ -1,0 +1,69 @@
+diff -ruN a/Source/D2Common/COLLISN/Collisn.cpp b/Source/D2Common/COLLISN/Collisn.cpp
+--- a/Source/D2Common/COLLISN/Collisn.cpp	2026-12-08 21:38:07.264624315 -0800
++++ b/Source/D2Common/COLLISN/Collisn.cpp	2026-12-08 21:29:10.636521197 -0800
+@@ -356,6 +356,9 @@
+     return 0;
+ }
+ 
++// Iblis Engine: a room of a Diablo I level is marked in its unused word (0149), for the narrow ways below
++#define IBLIS_D1_ROOM 0x564C3144   // "D1LV"
++
+ // 0x0064C900
+ // Iblis Engine: a room of a Diablo I level takes its collision from its squares' SOL (IblisD1Level.h): walking, sight
+ // and missiles, Diablo II's sub-tile bits 1, 2 and 4, in place of its plain floor tiles' own.
+@@ -366,6 +369,7 @@
+         return;
+     const int nOriginX = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosX;
+     const int nOriginY = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosY;
++    pRoom->unused0x30 = IBLIS_D1_ROOM;   // its squares' bits are walked as Diablo's (0149)
+     const D2DrlgCoordsStrc& tCoords = pCollisionGrid->pRoomCoords;
+     for (int y = 0; y < tCoords.nSubtileHeight; ++y)
+     {
+@@ -425,6 +429,7 @@
+     DUNGEON_GetRoomCoordinates(pRoom, &pDrlgCoords);
+     const int nCells = pDrlgCoords.nSubtileWidth * pDrlgCoords.nSubtileHeight;
+     D2RoomCollisionGridStrc* pCollisionGrid = (D2RoomCollisionGridStrc*)FOG_AllocPool(pMemPool, sizeof(D2RoomCollisionGridStrc) + sizeof(unsigned short) * (nCells + 2 * pDrlgCoords.nSubtileHeight), ".\\COLLISN\\Collisn.cpp", 389, 0);
++    pRoom->unused0x30 = 0;   // Iblis Engine: not a Diablo I room until its squares say so (0149)
+     pCollisionGrid->pRoomCoords = pDrlgCoords;
+     DUNGEON_SetCollisionGridInRoom(pRoom, pCollisionGrid);
+     pCollisionGrid->pCollisionMask = (unsigned short*)&pCollisionGrid[1];
+@@ -790,8 +795,21 @@
+ }
+ 
+ // 0x0064D100
++// Iblis Engine: in a Diablo I room a unit two sub-tiles across meets the squares' walking, sight and missile bits
++// (SOL; 1, 2 and 4) at its own sub-tile only, and everything else (other units) over its cross as before: Diablo's
++// player and monsters walk ways one square (two sub-tiles) wide, between gravestones and over the Hive's bridge,
++// which the cross of three would never fit (0149).
++static unsigned short __stdcall COLLISION_CheckCollisionMaskWithAdjacentCellsD2(D2ActiveRoomStrc* pRoom, int nX, int nY, unsigned short nMask);
+ static unsigned short __stdcall COLLISION_CheckCollisionMaskWithAdjacentCells(D2ActiveRoomStrc* pRoom, int nX, int nY, unsigned short nMask)
+ {
++    D2ActiveRoomStrc* pAt = COLLISION_GetRoomBySubTileCoordinates(pRoom, nX, nY);
++    if (pAt && pAt->unused0x30 == IBLIS_D1_ROOM && (nMask & 7))
++        return (unsigned short)(COLLISION_CheckCollisionMaskAtCell(pAt, nX, nY, nMask & 7)
++            | ((nMask & ~7) ? COLLISION_CheckCollisionMaskWithAdjacentCellsD2(pAt, nX, nY, nMask & ~7) : 0));
++    return COLLISION_CheckCollisionMaskWithAdjacentCellsD2(pRoom, nX, nY, nMask);
++}
++static unsigned short __stdcall COLLISION_CheckCollisionMaskWithAdjacentCellsD2(D2ActiveRoomStrc* pRoom, int nX, int nY, unsigned short nMask)
++{
+     pRoom = COLLISION_GetRoomBySubTileCoordinates(pRoom, nX, nY);
+     if (pRoom)
+     {
+@@ -901,8 +919,17 @@
+ }
+ 
+ // 0x0064D4E0
++static int __stdcall COLLISION_CheckAnyCollisionWithAdjacentCellsD2(D2ActiveRoomStrc* pRoom, int nX, int nY, unsigned short nMask);
+ static int __stdcall COLLISION_CheckAnyCollisionWithAdjacentCells(D2ActiveRoomStrc* pRoom, int nX, int nY, unsigned short nMask)
+ {
++    D2ActiveRoomStrc* pAt = COLLISION_GetRoomBySubTileCoordinates(pRoom, nX, nY);
++    if (pAt && pAt->unused0x30 == IBLIS_D1_ROOM && (nMask & 7))   // Iblis Engine: as above (0149)
++        return COLLISION_CheckCollisionMaskAtCell(pAt, nX, nY, nMask & 7) != 0
++            || ((nMask & ~7) && COLLISION_CheckAnyCollisionWithAdjacentCellsD2(pAt, nX, nY, nMask & ~7));
++    return COLLISION_CheckAnyCollisionWithAdjacentCellsD2(pRoom, nX, nY, nMask);
++}
++static int __stdcall COLLISION_CheckAnyCollisionWithAdjacentCellsD2(D2ActiveRoomStrc* pRoom, int nX, int nY, unsigned short nMask)
++{
+     pRoom = COLLISION_GetRoomBySubTileCoordinates(pRoom, nX, nY);
+     if (!pRoom)
+     {
