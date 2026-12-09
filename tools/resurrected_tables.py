@@ -443,6 +443,80 @@ def item_changes(load, column, a, plans, fix, new_properties):
     return written, kept
 
 
+# D2R's changes to 1.14d's skill rows (docs/RESURRECTED.md, R3). The columns whose meaning is the same for every
+# skill, read by the engine's generic code: mana, damage and elemental damage with their synergies, to-hit, the
+# passive and aura stats with their formulas, the aura's length and range, the AI's use, and the delays. A param or
+# calc means what the skill's own functions make of it, so a row is taken only when all of its changes are in these
+# columns; the rest wait for their functions to be checked (R3's next steps).
+SKILL_GENERIC = re.compile(r'^(mana|minmana|manashift|lvlmana|tohit|levtohit|srcdam|hitshift|mindam|maxdam|minlevdam\d|'
+                           r'maxlevdam\d|dmgsympercalc|etype|emin|emax|eminlev\d|emaxlev\d|edmgsympercalc|elen|elevlen\d|'
+                           r'elensympercalc|passivestat\d|passivecalc\d|aurastat\d|aurastatcalc\d|auralencalc|aurarangecalc|'
+                           r'aitype|aibonus|delay|localdelay|globaldelay)$')
+# presentation and client-only columns: left as 1.14d has them (R6 and the client steps take them)
+SKILL_SKIP = {'leftskill', 'cltcalc1', 'cltcalc2', 'cltcalc3', 'cltmissile', 'cltmissilea', 'cltmissileb', 'cltmissilec',
+              'cltmissiled', 'cltoverlaya', 'cltoverlayb', 'stsound', 'stsoundclass', 'dosound', 'dosound a', 'dosound b',
+              'weaponsnd', 'castoverlay', 'tgtoverlay', 'tgtsound', 'prgoverlay', 'prgsound', 'cltprgoverlay',
+              'cltprgsound', 'itemcltcheckstart', 'itemcastsound', 'itemcastoverlay', 'sumoverlay', 'skilldesc', 'iconcel'}
+
+
+def skill_changes(load, column, a, plans, fix, report):
+    """D2R's changes to the seven classes' 1.14d skill rows whose every change is in SKILL_GENERIC, as an update
+    patch by row. A formula or stat naming what the game lacks keeps the row as 1.14d has it. Returns the rows
+    written and the changed rows held back (name: the columns that need their functions checked)."""
+    cell = lambda r, i: r[i] if 0 <= i < len(r) else ''
+    norm = lambda v: v.strip().strip('"').strip()
+    same = lambda x, y: norm(x).replace(' ', '').lower() == norm(y).replace(' ', '').lower() or {norm(x), norm(y)} <= {'', '0'}
+    bh, br = load(a.base, 'skills')
+    dh, dr = load(a.d2r, 'skills')
+    bk, dk = column(bh, 'skill'), column(dh, 'skill')
+    dlow = [c.lower() for c in dh]
+    known_skills = {cell(r, bk).lower() for r in br} | {cell(r, plans['skills'][3]).lower() for r in plans['skills'][4]}
+    sh, sr = load(a.base, 'itemstatcost')
+    known_stats = {cell(r, column(sh, 'Stat')).lower() for r in sr} | {cell(r, plans['itemstatcost'][3]).lower() for r in plans['itemstatcost'][4]}
+    # and the stats D2R renamed in place (item_pierce_fire_immunity and the rest), which the mod applies
+    known_stats |= {cell(r, plans['itemstatcost'][3]).lower() for r in plans['itemstatcost'][5].values()}
+    by_name = {cell(r, dk).lower(): r for r in dr}
+    by_name.update({cell(r, dk).lower(): r for r in plans['skills'][5].values()})
+    cls = column(bh, 'charclass')
+    changes, held = {}, {}
+    for n, rb in enumerate(br):
+        name = cell(rb, bk)
+        if not name or not cell(rb, cls).strip():
+            continue
+        rd = by_name.get(name.lower())
+        if rd is None:
+            continue
+        cells, other = {}, []
+        for i, c in enumerate(bh):
+            cl = c.lower()
+            if i == bk or not c or c.startswith('*') or cl in SKILL_SKIP or cl not in dlow:
+                continue
+            v = cell(rd, dlow.index(cl))
+            if same(cell(rb, i), v):
+                continue
+            if not SKILL_GENERIC.match(cl):
+                other.append(cl)
+                continue
+            v = fix(norm(v))
+            refs = re.findall(r"'([^'.]*)(?:\.[a-z0-9]+)?'", v)
+            if cl.startswith(('passivestat', 'aurastat')) and not cl.endswith(('calc',)) and 'calc' not in cl:
+                refs.append(v)
+            missing = [x for x in refs if x and x.lower() not in known_skills | known_stats]
+            if missing:
+                other.append('%s (%s)' % (cl, ', '.join(missing)))
+                continue
+            cells[c] = v if v else '*clear'
+        if other:
+            held[name] = other
+        elif cells:
+            changes[n + 1] = dict({bh[bk]: name}, **cells)
+    if changes:
+        merge_update(a.out, 'skills', bh[bk], changes)
+    report.append('%-13s %3d of 1.14d\'s player skills changed as D2R has them (R3: numbers only)' % ('skills', len(changes)))
+    report.append('skills        %d changed player skills held for R3\'s function checks' % len(held))
+    return changes, held
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--d2r', required=True)
@@ -1177,6 +1251,9 @@ def main():
         with open(path, 'w', encoding='latin-1', newline='') as f:
             f.write('\r\n'.join(lines) + '\r\n')
         report.append('%-13s %3d of D2R\'s property groups, as properties (function 25)' % ('properties', len(groups)))
+
+    # D2R's changes to 1.14d's skill rows (docs/RESURRECTED.md, R3): the rows whose changes are all numbers
+    skill_changes(load, column, a, plans, fix, report)
 
     # D2R's changes to 1.14d's item rows (docs/RESURRECTED.md, R1)
     written, kept = item_changes(load, column, a, plans, fix, NEW_PROPERTIES)
