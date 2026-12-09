@@ -569,6 +569,31 @@ SKILL_CHECKED = {
     'Dragon Flight': "param2 is do 52's damage (ln12, which D2R writes as calc1); param7 its range",
     'Blade Shield': 'its duration (auralencalc ln12), srcdam and synergy',
     'Venom': "param2 is auralencalc's",
+    # Monster skills (2026-12-09)
+    'Kick': 'restrict: a generic column',
+    'Unsummon': 'stsuccessonly: a generic column',
+    'Left Hand Swing': 'finishing: a generic column',
+    'Fire Hit': 'params 1 to 4 are read by none of start 42 and do 83: cleared',
+    'VampireFirewall': "calc1 is do 24's wall limit, par1 (0): no limit, as before",
+    'PrimeFirewall': "calc1 is do 24's wall limit, par1 (0): no limit, as before",
+    'CountessFirewall': "calc1 is do 24's wall limit, par1 (0): no limit, as before",
+    'SpiderLay': "srvmissilea is read by no 1.14d function (do 23 reads auralencalc; hit 16 calc4): inert",
+    'ZakarumHeal': 'params 1 to 3 are read by no formula or function (do 96 reads calc1 and calc2): cleared',
+    'Bestow': 'calc1 and calc2 are do 96\'s heal, as ZakarumHeal has them',
+    'PrimePoisonball': 'calc1 and calc2 give the same values from params 1 and 3',
+    'Wake Of Destruction Sentry': 'params 1, 2 and 4 are read by no formula or function (do 125): cleared',
+    'Imp Inferno': 'param2 is read by no formula or function (start 59 calc1, do 126 calc2): cleared',
+    'Baal Corpse Explode': 'params 1 and 2 are read by no formula or function (do 141 reads params 5 and 6): cleared',
+    'Catapult Charged Ball': "calc4 is hit 38's count, which 1.14d raises from 0 to 1: the same; param1 is read by no function",
+    'Vine Attack': 'calc1 written the other way round',
+    'Imp Fire Missile': 'calc1 is read by no 1.14d function (do 132): cleared',
+    'BoltSentry': "synergy divisors from Charged Bolt Sentry's params 6 and 7 (3 and 4, as before)",
+    'CorpseCycler': "calc1 is do 29's life percent, now ln12; calc2 is read by no 1.14d function: inert",
+    'mon death sentry': 'calc3 from param5, the same 50',
+    'sentry lightning': 'params 1 to 3 are read by no formula or function: cleared',
+    'MephFrostNova': 'params 1 and 2 are read by no formula or function (do 22 reads calc1): cleared',
+    'SerpentCharge': "calc1 is Charge's damage (start 31, do 67), ln34",
+    'Trap Nova': 'params 1 and 2 are read by no formula or function (do 22 reads calc1): cleared',
 }
 
 
@@ -591,10 +616,11 @@ def skill_changes(load, column, a, plans, fix, report):
     by_name = {cell(r, dk).lower(): r for r in dr}
     by_name.update({cell(r, dk).lower(): r for r in plans['skills'][5].values()})
     cls = column(bh, 'charclass')
-    changes, held = {}, {}
+    changes, held, monster_rows = {}, {}, set()
     for n, rb in enumerate(br):
         name = cell(rb, bk)
-        if not name or not cell(rb, cls).strip():
+        # monster rows (no charclass) too, by the same rule (2026-12-09)
+        if not name:
             continue
         rd = by_name.get(name.lower())
         if rd is None:
@@ -629,10 +655,13 @@ def skill_changes(load, column, a, plans, fix, report):
             held[name] = other
         elif cells:
             changes[n + 1] = dict({bh[bk]: name}, **cells)
+            if not cell(rb, cls).strip():
+                monster_rows.add(n + 1)
     if changes:
         merge_update(a.out, 'skills', bh[bk], changes)
-    report.append('%-13s %3d of 1.14d\'s player skills changed as D2R has them (R3: numbers only)' % ('skills', len(changes)))
-    report.append('skills        %d changed player skills held for R3\'s function checks' % len(held))
+    report.append('%-13s %3d of 1.14d\'s player skills and %d monster skills changed as D2R has them (R3: numbers only)'
+                  % ('skills', len(changes) - len(monster_rows), len(monster_rows)))
+    report.append('skills        %d changed skills held for R3\'s function checks: %s' % (len(held), ', '.join(sorted(held))))
     return changes, held
 
 

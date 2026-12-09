@@ -205,6 +205,29 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
        - Quickness's itemeffect.
        - Mind Blast's calc1 and calc2. Do 51 reads params 3 and 4 directly, so Psychic Hammer's synergy to its
          conversion waits for code.
+   - **Monster skills (2026-12-09): 24 of 28 taken.** The tool now writes monster rows (no charclass) by the same rule.
+     - Generic columns: Kick's restrict, Unsummon's stsuccessonly and Left Hand Swing's finishing.
+     - Behaviour as D2R:
+       - Bestow gets ZakarumHeal's heal: calc1 and calc2, which do 96 reads.
+       - SerpentCharge gets calc1 (ln34), Charge's damage.
+       - CorpseCycler heals ln12 percent: hit 29 reads calc1.
+     - Same values written differently:
+       - the monster fire walls' calc1 (do 24's wall limit, 0);
+       - PrimePoisonball's, Vine Attack's, BoltSentry's and mon death sentry's calcs;
+       - Catapult Charged Ball's calc4: hit 38 already treated 0 as 1.
+     - Cleared params that no formula or 1.14d function reads: Fire Hit, ZakarumHeal, Wake Of Destruction Sentry,
+       Imp Inferno, Baal Corpse Explode, Imp Fire Missile, sentry lightning, MephFrostNova and Trap Nova.
+     - Inert: SpiderLay's srvmissilea and CorpseCycler's calc2.
+   - **Monster skills held (4), for code:**
+     - MonFrenzy and BloodLordFrenzy: start 67 and do 9.
+     - VineCycler: D2R moves its mana from calc1, which 1.14d's hit 33 reads, to calc2. Taking it would leave
+       Solar Creeper restoring no mana.
+     - Barbs Aura: held with Spirit of Barbs.
+   - **R3 so far:**
+     - 120 player and 24 monster rows taken.
+     - 16 held for code: Multiple Shot, Slow Missiles, Impale, Blood Golem, Fire Golem, Sanctuary, Double Swing, Frenzy,
+       Leap Attack, Grim Ward, Throwing Mastery, Spirit of Barbs, MonFrenzy, BloodLordFrenzy, VineCycler and Barbs
+       Aura.
 3. **New function numbers on 1.14d skills**, each ported with its code:
    - Frenzy's server start 67 and D2R's server do 9;
    - Impale's client start 55 and its aura state;
