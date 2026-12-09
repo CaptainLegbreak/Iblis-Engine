@@ -136,6 +136,14 @@ struct ModPlace
     {
         std::string sTo;           // the place it leads to (a levels.txt Name)
         int nX = -1, nY = -1;      // "at": its square, for a place drawn from a map (a generator places its own)
+        // its name under the cursor, as Diablo's trigs.cpp gives a stair's (0144): "label", a string-table key whose
+        // %i is "labelValue"; "pieces", the pillars that show it (none: its own square), the square under the cursor
+        // or up to "reach" squares east of it (Diablo's caves and nest stairs down look two further), and only "near"
+        // it when that is set: fewer squares from the exit's than that, across and down (Diablo's dx < 4 && dy < 4)
+        std::string sLabel;
+        int nLabelValue = 0;
+        std::vector<int> aPieces;
+        int nReach = 0, nNear = 0;
     };
     std::vector<Exit> aExits;                    // "exits": the ways to other places, each a linked pair
     std::string sPopulate;                       // "populate": its level.populate behaviour
@@ -993,6 +1001,12 @@ void ReadManifest(Mod& tMod)
                 {
                     const Json* pTo = tExitItem.eType == Json::Object ? tExitItem.Get("to") : nullptr;
                     const Json* pAt = tExitItem.eType == Json::Object ? tExitItem.Get("at") : nullptr;
+                    const Json* pLabel = tExitItem.eType == Json::Object ? tExitItem.Get("label") : nullptr;
+                    const Json* pLabelValue = tExitItem.eType == Json::Object ? tExitItem.Get("labelValue") : nullptr;
+                    const Json* pPieces = tExitItem.eType == Json::Object ? tExitItem.Get("pieces") : nullptr;
+                    const Json* pReach = tExitItem.eType == Json::Object ? tExitItem.Get("reach") : nullptr;
+                    const Json* pNear = tExitItem.eType == Json::Object ? tExitItem.Get("near") : nullptr;
+                    const auto BadLabel = [&]() { Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has an exit whose \"label\" isn't a string-table key, \"labelValue\" a number, \"pieces\" a list of pillar numbers, \"reach\" a number from 0 to 4 or \"near\" a number from 0 to 16."); };
                     if (!pTo || (pTo->eType != Json::Null && (pTo->eType != Json::String || pTo->sValue.empty())))
                         Bad();
                     ModPlace::Exit tExit;
@@ -1006,6 +1020,26 @@ void ReadManifest(Mod& tMod)
                     }
                     else if (!tPlace.sD1Map.empty())
                         Bad();
+                    if (pLabel && (pLabel->eType != Json::String || pLabel->sValue.empty()))
+                        BadLabel();
+                    if (pLabelValue && pLabelValue->eType != Json::Number)
+                        BadLabel();
+                    if (pReach && (pReach->eType != Json::Number || pReach->fValue < 0 || pReach->fValue > 4))
+                        BadLabel();
+                    if (pPieces && pPieces->eType != Json::Array)
+                        BadLabel();
+                    if (pNear && (pNear->eType != Json::Number || pNear->fValue < 0 || pNear->fValue > 16))
+                        BadLabel();
+                    tExit.nNear = pNear ? static_cast<int>(pNear->fValue) : 0;
+                    tExit.sLabel = pLabel ? pLabel->sValue : std::string();
+                    tExit.nLabelValue = pLabelValue ? static_cast<int>(pLabelValue->fValue) : 0;
+                    tExit.nReach = pReach ? static_cast<int>(pReach->fValue) : 0;
+                    for (size_t i = 0; pPieces && i < pPieces->aItems.size(); ++i)
+                    {
+                        if (pPieces->aItems[i].eType != Json::Number)
+                            BadLabel();
+                        tExit.aPieces.push_back(static_cast<int>(pPieces->aItems[i].fValue));
+                    }
                     tPlace.aExits.push_back(tExit);
                 }
             }
@@ -4102,6 +4136,65 @@ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGame
     aLevels[std::make_pair(nLevelId, nKeySeed)] = pLevel;
     return pLevel;
 }
+
+// Diablo's stairs under the cursor (engine/patches/0144; devilution trigs.cpp CheckTrigForce): in level nLevelId of a
+// place that says "exitsAs": "stairs", the exit (its index in the place's "exits") whose "pieces" has the pillar of
+// square nSquareX, nSquareY or of one up to its "reach" squares east (within its "near" squares of it, when set), or
+// whose own square it is when it names no pieces; -1 for none. Only an exit with a "label" counts.
+extern "C" int IBLIS_ModD1ExitAtSquare(int nLevelId, unsigned int nGameSeed, int nSquareX, int nSquareY)
+{
+    if (!IBLIS_ModPlaceExitsAsStairs(nLevelId))
+        return -1;
+    const ModPlace* pPlace = PlaceOfLevel(nLevelId);
+    const IblisD1Level* pD1 = IBLIS_ModD1Level(nLevelId, nGameSeed);
+    if (!pPlace || !pD1)
+        return -1;
+    for (const ModPlace::Exit& tExit : pPlace->aExits)
+    {
+        const int nExit = static_cast<int>(&tExit - &pPlace->aExits[0]);
+        if (tExit.sLabel.empty())
+            continue;
+        if (tExit.aPieces.empty())
+        {
+            for (int e = 0; e < pD1->nExits; ++e)
+                if (pD1->aExits[e][0] == nExit && pD1->aExits[e][1] == nSquareX && pD1->aExits[e][2] == nSquareY)
+                    return nExit;
+            continue;
+        }
+        if (tExit.nNear > 0)
+        {
+            bool bNear = false;
+            for (int e = 0; e < pD1->nExits && !bNear; ++e)
+                bNear = pD1->aExits[e][0] == nExit && std::abs(pD1->aExits[e][1] - nSquareX) < tExit.nNear && std::abs(pD1->aExits[e][2] - nSquareY) < tExit.nNear;
+            if (!bNear)
+                continue;
+        }
+        for (int d = 0; d <= tExit.nReach; ++d)
+        {
+            const int x = nSquareX + d;
+            if (x < 0 || nSquareY < 0 || x >= pD1->nWidth || nSquareY >= pD1->nHeight)
+                continue;
+            const int nPillar = pD1->pPillars[x + pD1->nWidth * nSquareY];
+            for (int nPiece : tExit.aPieces)
+                if (nPiece == nPillar)
+                    return nExit;
+        }
+    }
+    return -1;
+}
+
+// The label of exit nExit of level nLevelId's place (0144): its string-table key, and in *pnValue its "labelValue";
+// "" for none.
+extern "C" const char* IBLIS_ModD1ExitLabel(int nLevelId, int nExit, int* pnValue)
+{
+    const ModPlace* pPlace = PlaceOfLevel(nLevelId);
+    if (!pPlace || nExit < 0 || nExit >= static_cast<int>(pPlace->aExits.size()))
+        return "";
+    if (pnValue)
+        *pnValue = pPlace->aExits[nExit].nLabelValue;
+    return pPlace->aExits[nExit].sLabel.c_str();
+}
+
 
 // A game's quest changes to its places' exits and ways in (ExitSet, WayInSet; docs/QUESTS.md Q3, engine/patches/0118),
 // keyed by the game's address and id. The game side reads them through IBLIS_ModD1ExitTargetIn and IBLIS_ModWayInOpenIn.
