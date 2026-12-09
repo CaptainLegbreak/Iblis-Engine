@@ -478,7 +478,7 @@ field it adds, `D2MissileDataStrc::nIblisWave` (Include/IblisFlameWave.h has the
   (`IBLIS_SkillExtraCalc`). Rows without them (every stock row) are untouched.
 - **The start** (server start 68, D2R `0x140569B20`): calc3 as the swing's attack rate, through 1.14d's
   `SKILLS_ApplyAttackRateModifier` (as Dragon Tail's start). D2R then times the swing's events again from frame 0
-  (`0x140490EF0`). Since engine/patches/0178 (2026-12-09) the engine does that through 1.14d's
+  (`0x140490EF0`). Since engine/patches/0179 (2026-12-09) the engine does that through 1.14d's
   `D2GAME_SKILLS_RewindSkillEx(pGame, pUnit, 0)`. D2R's Double Swing uses this start too.
 - **The swing** (server do 164, D2R `0x140521750`, parked): every unit the skill's aura filter allows within the
   melee search range (melee range + 4, D2R's `0x1402153E0`) plus calc7, whose bearing lies within calc5/calc6 of the

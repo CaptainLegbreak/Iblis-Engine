@@ -9,7 +9,7 @@ diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cp
 -//   a refresh of the unit's events (0x140490EF0) that 1.14d's start functions have no counterpart for.
 +//   rate (1.14d's SKILLS_ApplyAttackRateModifier, as Dragon Tail's start does; D2R's keeps one list per skill), then
 +//   the swing's events timed again from frame 0 at that rate (0x140490EF0, 1.14d's D2GAME_SKILLS_RewindSkillEx with
-+//   0: engine/patches/0178). D2R's skills.txt gives it to Double Swing too, whose client start (27) already gave the
++//   0: engine/patches/0179). D2R's skills.txt gives it to Double Swing too, whose client start (27) already gave the
 +//   client cltcalc1's rate.
  // - D2R's server do 164 (0x140521750, parked; written from its source): a melee hit on every unit the skill's aura
  //   filter allows within the unit's melee search range (its melee range plus 4, 1.14d's SKILLS_GetMeleeSearchRange) plus calc7 whose bearing lies in the arc of calc5 slices out of calc6
@@ -26,7 +26,7 @@ diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cp
      if (!pSkillsTxtRecord)
          return 0;
      SKILLS_ApplyAttackRateModifier(pUnit, SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[2], nSkillId, nSkillLevel));
-+    D2GAME_SKILLS_RewindSkillEx(pGame, pUnit, 0);   // Iblis Engine (engine/patches/0178): Cleave and Double Swing
++    D2GAME_SKILLS_RewindSkillEx(pGame, pUnit, 0);   // Iblis Engine (engine/patches/0179): Cleave and Double Swing
      return 1;
  }
  

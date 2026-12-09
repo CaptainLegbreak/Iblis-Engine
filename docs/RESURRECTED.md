@@ -227,7 +227,7 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - In D2R's mode, each event frame of the swing is a hit, and a hit adds its Frenzy charge at once.
      - D2R's target filter (0x100003) isn't taken; 1.14d's 0x20003 is kept.
      - Not checked in play.
-   - **Double Swing takes start 68 (2026-12-09, engine/patches/0178).**
+   - **Double Swing takes start 68 (2026-12-09, engine/patches/0179).**
      - Start 68 is the start D2R also gives the Warlock's Cleave, already in the engine (0045). It applies calc3's attack
        rate to the swing.
      - 1.14d's client already sped Double Swing up through client start 27 and cltcalc1, but its server didn't.
