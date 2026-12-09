@@ -54,8 +54,8 @@ occurrence: magicprefix names "Sturdy" three times), and writes every field that
 
 - **Property slots** (a code with its parameter, minimum and maximum: uniques' prop1-12, runewords' T1Code1-7, sets'
   PCode and FCode, set items' prop and aprop, gems' mods, affixes' mod1-3) go whole: a slot whose new code is no
-  property of the game (1.14d's or one the mod adds) or whose parameter names no skill keeps 1.14d's slot. Two do:
-  Eternity's `eternity-update` and Piercerib's `roguesbow-affix1`, D2R properties with no 1.14d code.
+  property of the game (1.14d's or one the mod adds) or whose parameter names no skill keeps 1.14d's slot. D2R's
+  property groups (`eternity-update`, Piercerib's `roguesbow-affix1`) are properties of the mod: see "Property groups".
 - **Item types and items** a field names must be in the game; a field naming one that isn't keeps 1.14d's value.
 - **Left as 1.14d has them**, until the code behind D2R's meaning is ported: `pSpell` (D2R numbers its item spells its
   own way: its 10 is a herb, 1.14d's a fireball), `quest` (the Soulstone's quest number), `special`; and presentation,
@@ -65,7 +65,7 @@ occurrence: magicprefix names "Sturdy" three times), and writes every field that
 What it carries with D2R's 3.4 tables: 21 runewords (new bases: Insight and Eternity on bows, Obedience, Infinity and Pride on spears; Eternity's
 new numbers; the runewords D2R
 completed in 1.14d's empty rows: Authority, Flickering Flame, Mist, Obsession, Pattern, Plague, Unbending Will, Void,
-Wisdom), 29 uniques (patch 2.4's buffs: Griswold's Edge, Executioner's Justice, the Atlantian, ...), 7 set items and 15
+Wisdom), 30 uniques (patch 2.4's buffs: Griswold's Edge, Executioner's Justice, the Atlantian, ..., and Piercerib's bow skills), 7 set items and 15
 sets (2.4's set bonuses), 36 weapons (throwing weapons' stacks, vendor lists, sockets), 54 armours (shield and boot
 damage), 9 misc items and 6 item types (D2R's sword, knife, spear and polearm groups).
 
@@ -95,5 +95,18 @@ What it adds with D2R 3.4's tables:
 Mosaic came in with its code (engine/patches/0132: D2R's item_charge_noconsume, finishing moves that may keep their
 charges), and Metamorphosis with engine/patches/0133 (D2R's ItemUseRestrict: its Marks land only in their own form).
 Left out until their code is ported:
-the six crafted Sunder charm recipes (their precrafted charms), and the pierce affixes' groups
-(`virulent-affix1` and the like).
+the six crafted Sunder charm recipes (their precrafted charms, whose affixes are groups such as `virulent-affix1`).
+
+## Property groups (2026-12-08)
+
+D2R names a group of properties by one code (its propertygroups.txt: up to eight entries, each a property with a
+parameter range, a value range and a weight, and a pick mode: 0 every entry, 1 N entries without repeats, 2 N entries
+with repeats, N rolled from the slot's min and max). `resurrected_tables.py` copies the table into the mod and makes
+each group whose entries name properties the game has a properties.txt row of its own (function 25, the group's row
+as val1): 34 of D2R's groups. The engine's property function 25 (engine/patches/0135-property-groups.patch, read
+from the mod's propertygroups.txt by `engine/platform/Mods.cpp`) expands the group on the item when it is made,
+rolling each entry's parameter and value, modelled on D2R's own expansion (0x1403D4DB0 and the mode functions it calls); a skill name
+as parameter is resolved to the skill. Decided by Claude (2026-12-08): the groups stay one code in the tables, as D2R
+has them, rather than being written out into their entries, so a group that rolls (Piercerib's Fire or Cold Arrow)
+keeps rolling. This carries Eternity's D2R numbers (`eternity-update`), Piercerib's bow skills, Wraithstep's Warlock
+skill tab and Opalvein's random magic damage.

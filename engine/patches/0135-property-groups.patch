@@ -1,0 +1,80 @@
+diff -ruN a/Source/D2Common/ITEMS/ItemMods.cpp b/Source/D2Common/ITEMS/ItemMods.cpp
+--- a/Source/D2Common/ITEMS/ItemMods.cpp	2026-12-08 15:53:33.001857264 -0800
++++ b/Source/D2Common/ITEMS/ItemMods.cpp	2026-12-08 15:53:26.694970800 -0800
+@@ -2865,11 +2865,75 @@
+     2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6
+ }; // 0x006EDA40
+ 
++// Iblis Engine: D2R's property groups (its propertygroups.txt, loaded by the mod loader; D2R 0x1403D4DB0 and its pick
++// modes 0x1403D2FD0, 0x1403D1630, 0x1403D18F0). Property function 25, D2R's number: val1 names the group; its entries
++// are applied as properties of their own, each parameter rolled between ParMin and ParMax and each value between ModMin
++// and ModMax by the item's seed. PickMode 0 applies every entry; 1 and 2 pick as many as the slot's min to max rolls,
++// weighted by Chance, 1 without repeats and 2 with them. 1.14d's properties.txt has no function 25: nothing changes
++// without a mod (engine/patches/0135-property-groups.patch).
++extern "C" int IBLIS_PropertyGroup(int nGroup, int* pnPickMode);
++extern "C" int IBLIS_PropertyGroupEntry(int nGroup, int i, int* pnProperty, int* pnParMin, int* pnParMax, int* pnModMin, int* pnModMax, int* pnChance);
++
++static void ITEMMODS_IblisApplyGroupEntry(int nType, D2UnitStrc* pUnit, D2UnitStrc* pItem, int nGroup, int nEntry, int nState, int fStatList, D2UnitStrc* pTargetUnit)
++{
++    D2PropertyStrc tProperty = {};
++    int nParMin, nParMax, nModMin, nModMax, nChance;
++    if (!IBLIS_PropertyGroupEntry(nGroup, nEntry, &tProperty.nProperty, &nParMin, &nParMax, &nModMin, &nModMax, &nChance))
++        return;
++    tProperty.nLayer = ITEMMODS_RollRandomValueInRange(pItem, nParMin, nParMax);
++    tProperty.nMin = nModMin;
++    tProperty.nMax = nModMax;
++    D2COMMON_11292_ItemAssignProperty(nType, pUnit, pItem, 0, 0, 0, &tProperty, nState, fStatList, pTargetUnit);
++}
++
++int __fastcall ITEMMODS_IblisPropertyFunc25_Group(int nType, D2UnitStrc* pUnit, D2UnitStrc* pItem, const D2PropertyStrc* pProperty, int nSet, short nStatId, int nLayer, int nValue, int nState, int fStatList, D2UnitStrc* pTargetUnit)
++{
++    static int s_nDepth;
++    int nPickMode = 0;
++    if (!pProperty || s_nDepth > 4 || !IBLIS_PropertyGroup(nLayer, &nPickMode))
++        return 0;
++    ++s_nDepth;
++    if (nPickMode == 0)
++    {
++        for (int i = 0; i < 8; ++i)
++            ITEMMODS_IblisApplyGroupEntry(nType, pUnit, pItem, nLayer, i, nState, fStatList, pTargetUnit);
++    }
++    else
++    {
++        int anWeight[8] = {};
++        int nTotal = 0;
++        for (int i = 0; i < 8; ++i)
++        {
++            int nProperty, a, b, c, d;
++            if (IBLIS_PropertyGroupEntry(nLayer, i, &nProperty, &a, &b, &c, &d, &anWeight[i]))
++                nTotal += anWeight[i];
++            else
++                anWeight[i] = 0;
++        }
++        const int nPicks = ITEMMODS_RollRandomValueInRange(pItem, pProperty->nMin, pProperty->nMax);
++        for (int nPick = 0; nPick < nPicks && nTotal > 0; ++nPick)
++        {
++            int nRoll = ITEMMODS_RollRandomValueInRange(pItem, 0, nTotal - 1);
++            int i = 0;
++            while (i < 7 && nRoll >= anWeight[i])
++                nRoll -= anWeight[i++];
++            ITEMMODS_IblisApplyGroupEntry(nType, pUnit, pItem, nLayer, i, nState, fStatList, pTargetUnit);
++            if (nPickMode == 1)
++            {
++                nTotal -= anWeight[i];
++                anWeight[i] = 0;
++            }
++        }
++    }
++    --s_nDepth;
++    return 1;
++}
++
+ extern int gnPropertyFunctionCount = 37; // 0x00745B54
+ 
+ extern PROPERTYASSIGNFN gpfPropertyFunctions[37] = {
+     0, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc01, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc02, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc03, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc04, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc05, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc06, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc07, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc08, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc09, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc10, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc11, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc12, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc13, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc14, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc15,
+-    (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc16, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc17, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc18, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc19, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc20, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc21, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc22, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc23, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc24, 0, 0, 0, 0, 0, 0, 0,
++    (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc16, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc17, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc18, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc19, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc20, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc21, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc22, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc23, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc24, (PROPERTYASSIGNFN)&ITEMMODS_IblisPropertyFunc25_Group, 0, 0, 0, 0, 0, 0,
+     0, 0, 0, 0, (PROPERTYASSIGNFN)&ITEMMODS_PropertyFunc36
+ }; // 0x007462F8
+ 

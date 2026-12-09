@@ -195,6 +195,24 @@ def item_row_problem(table, dh, r, known):
     return None
 
 
+def property_groups(a):
+    """D2R's property groups the game can expand: code (lower case) -> its row in propertygroups.txt (from 0)."""
+    try:
+        h, rows = load(a.d2r, 'propertygroups')
+    except SystemExit:
+        return {}
+    low = [c.lower() for c in h]
+    known = {r[0].lower() for r in load(a.base, 'properties')[1] if r} | {p.lower() for p in NEW_PROPERTIES}
+    known |= {r[0].lower() for r in rows if r}   # a group may name another
+    out = {}
+    for i, r in enumerate(rows):
+        props = [r[low.index('prop%d' % n)].strip().lower() for n in range(1, 9)
+                 if 'prop%d' % n in low and low.index('prop%d' % n) < len(r) and r[low.index('prop%d' % n)].strip()]
+        if r and r[0] and props and all(p in known for p in props):
+            out[r[0].lower()] = i
+    return out
+
+
 def load(folder, table):
     for name in os.listdir(folder):
         if name.lower() == table + '.txt':
@@ -431,6 +449,13 @@ def main():
     ap.add_argument('--desecrated', help="D2R's data/hd/global/excel/desecratedzones.json, copied into the mod at that path "
                     "for the engine's -terrorzones (engine/patches/0054)")
     a = ap.parse_args()
+
+    # D2R's property groups (propertygroups.txt; engine/patches/0135): each group whose entries name properties the
+    # game will have becomes a property of its own (a properties.txt row with function 25, the group's row as val1),
+    # so the items naming one (Eternity's eternity-update, Piercerib's, the crafted affixes) can carry it
+    global NEW_PROPERTIES
+    groups = property_groups(a)
+    NEW_PROPERTIES = tuple(NEW_PROPERTIES) + tuple(groups)
 
     private_strings = set()   # D2R's string keys the new description lines name (D2R_FILLED_LINES)
     left_out, affix_names = [], {}   # R2: new item rows left out (why), and the affixes' keys of their own -> the name
@@ -1096,6 +1121,29 @@ def main():
         with open(a.desecrated, 'rb') as src, open(os.path.join(dst, 'desecratedzones.json'), 'wb') as out:
             out.write(src.read())
         report.append('terror zones  D2R\'s desecratedzones.json copied (-terrorzones)')
+
+    # the property groups: D2R's file copied into the mod for the engine, and a properties.txt row each
+    groups = property_groups(a)
+    if groups:
+        src = [n for n in os.listdir(a.d2r) if n.lower() == 'propertygroups.txt'][0]
+        dst = os.path.join(a.out, 'data', 'global', 'excel')
+        os.makedirs(dst, exist_ok=True)
+        with open(os.path.join(a.d2r, src), 'rb') as f, open(os.path.join(dst, 'propertygroups.txt'), 'wb') as o:
+            o.write(f.read())
+        path = os.path.join(a.out, 'patches', 'base', 'properties.patch.txt')
+        with open(path, encoding='latin-1', newline='') as f:
+            lines = [l.rstrip('\r\n') for l in f if l.strip('\r\n')]
+        head = lines[0].split('\t')
+        hl = [c.lower() for c in head]
+        for code, i in sorted(groups.items(), key=lambda kv: kv[1]):
+            row = [''] * len(head)
+            row[0] = code
+            row[hl.index('func1')] = '25'
+            row[hl.index('val1')] = str(i)
+            lines.append('\t'.join(row))
+        with open(path, 'w', encoding='latin-1', newline='') as f:
+            f.write('\r\n'.join(lines) + '\r\n')
+        report.append('%-13s %3d of D2R\'s property groups, as properties (function 25)' % ('properties', len(groups)))
 
     # D2R's changes to 1.14d's item rows (docs/RESURRECTED.md, R1)
     written, kept = item_changes(load, column, a, plans, fix, NEW_PROPERTIES)

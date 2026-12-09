@@ -3253,6 +3253,128 @@ static std::vector<std::array<int, 12>>& SkillExtraParams()
     return aParams;
 }
 
+// D2R's property groups (its propertygroups.txt, a table 1.14d lacks: data\global\excel\propertygroups.txt in a mod).
+// A group is several properties under one code; properties.txt gives each group used a row with function 25 and the
+// group's row number as val1, and the engine's property function 25 expands it (engine/patches/0135, D2R
+// 0x1403D4DB0): PickMode 0 every entry; 1 a number of picks without repeats; 2 with repeats, each weighted by its
+// Chance (at least 1).
+static std::vector<std::string>& PropertyCodes()
+{
+    static std::vector<std::string> aCodes;
+    return aCodes;
+}
+
+static std::vector<std::string>& SkillNames()
+{
+    static std::vector<std::string> aNames;
+    return aNames;
+}
+
+// A group's parameter: a number, or a skill by its name as D2R's file gives it (roguesbow-affix1's Fire Arrow)
+static int GroupParameter(const std::string& sValue)
+{
+    if (sValue.empty() || std::isdigit(static_cast<unsigned char>(sValue[0])) || sValue[0] == '-')
+        return std::atoi(sValue.c_str());
+    const auto& aNames = SkillNames();
+    const std::string sName = Lower(sValue);
+    for (size_t k = 0; k < aNames.size(); ++k)
+        if (aNames[k] == sName)
+            return static_cast<int>(k);
+    return 0;
+}
+
+struct IblisPropertyGroupEntry
+{
+    int nProperty;   // properties.txt record, or -1
+    int nParMin, nParMax, nModMin, nModMax, nChance;
+};
+
+struct IblisPropertyGroup
+{
+    int nPickMode;
+    IblisPropertyGroupEntry aEntries[8];
+};
+
+static const std::vector<IblisPropertyGroup>& PropertyGroups()
+{
+    static std::vector<IblisPropertyGroup> aGroups;
+    static bool bLoaded;
+    if (bLoaded)
+        return aGroups;
+    bLoaded = true;
+    ModState& tState = const_cast<ModState&>(State());
+    std::string sText;
+    for (const auto& pMod : tState.aMods)
+        for (const std::string& sFile : ModFiles(*pMod))
+            if (_stricmp(sFile.c_str(), "data\\global\\excel\\propertygroups.txt") == 0)
+                sText = ReadModFile(*pMod, sFile);
+    const std::vector<std::string> aLines = SplitLines(sText);
+    if (aLines.empty())
+        return aGroups;
+    const std::vector<std::string> aHeader = SplitTabs(aLines[0]);
+    auto Column = [&](const std::string& sName) {
+        for (size_t i = 0; i < aHeader.size(); ++i)
+            if (_stricmp(aHeader[i].c_str(), sName.c_str()) == 0)
+                return static_cast<int>(i);
+        return -1;
+    };
+    const auto& aCodes = PropertyCodes();
+    for (size_t nLine = 1; nLine < aLines.size(); ++nLine)
+    {
+        const std::vector<std::string> aCells = SplitTabs(aLines[nLine]);
+        auto Cell = [&](int nColumn) { return nColumn >= 0 && static_cast<size_t>(nColumn) < aCells.size() ? aCells[static_cast<size_t>(nColumn)] : std::string(); };
+        IblisPropertyGroup tGroup = {};
+        tGroup.nPickMode = std::atoi(Cell(Column("PickMode")).c_str());
+        for (int i = 0; i < 8; ++i)
+        {
+            const std::string n = std::to_string(i + 1);
+            IblisPropertyGroupEntry& tEntry = tGroup.aEntries[i];
+            tEntry.nProperty = -1;
+            const std::string sCode = Lower(Cell(Column("Prop" + n)));
+            for (size_t k = 0; !sCode.empty() && k < aCodes.size(); ++k)
+                if (aCodes[k] == sCode)
+                {
+                    tEntry.nProperty = static_cast<int>(k);
+                    break;
+                }
+            tEntry.nParMin = GroupParameter(Cell(Column("ParMin" + n)));
+            tEntry.nParMax = GroupParameter(Cell(Column("ParMax" + n)));
+            tEntry.nModMin = std::atoi(Cell(Column("ModMin" + n)).c_str());
+            tEntry.nModMax = std::atoi(Cell(Column("ModMax" + n)).c_str());
+            tEntry.nChance = std::atoi(Cell(Column("Chance" + n)).c_str());
+        }
+        aGroups.push_back(tGroup);
+    }
+    return aGroups;
+}
+
+// Group nGroup's pick mode and entry i (0-7): its property record (-1 when none), parameter and value ranges, weight.
+// 0 when there is no such group.
+extern "C" int IBLIS_PropertyGroup(int nGroup, int* pnPickMode)
+{
+    const auto& aGroups = PropertyGroups();
+    if (nGroup < 0 || static_cast<size_t>(nGroup) >= aGroups.size())
+        return 0;
+    *pnPickMode = aGroups[static_cast<size_t>(nGroup)].nPickMode;
+    return 1;
+}
+
+extern "C" int IBLIS_PropertyGroupEntry(int nGroup, int i, int* pnProperty, int* pnParMin, int* pnParMax, int* pnModMin,
+                                        int* pnModMax, int* pnChance)
+{
+    const auto& aGroups = PropertyGroups();
+    if (nGroup < 0 || static_cast<size_t>(nGroup) >= aGroups.size() || i < 0 || i >= 8)
+        return 0;
+    const IblisPropertyGroupEntry& t = aGroups[static_cast<size_t>(nGroup)].aEntries[i];
+    *pnProperty = t.nProperty;
+    *pnParMin = t.nParMin;
+    *pnParMax = t.nParMax;
+    *pnModMin = t.nModMin;
+    *pnModMax = t.nModMax;
+    *pnChance = t.nChance < 1 ? 1 : t.nChance;
+    return t.nProperty >= 0;
+}
+
 // skills.txt's ItemUseRestrict by skill row (D2R's column): 1 where an item's cast of the skill (a skill on hit, on
 // being struck) keeps the skill's restrict / State1-3 (Mark of the Bear only in Werebear form; engine/patches/0133)
 static std::vector<unsigned char>& SkillItemUseRestrict()
@@ -4961,6 +5083,23 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
             }
             ++nRecord;
         }
+    }
+    // properties.txt's codes and skills.txt's names by record, for D2R's property groups (PropertyGroups below)
+    if (sTable == "skills")
+    {
+        auto& aNames = SkillNames();
+        aNames.clear();
+        for (const auto& aRow : aRows)
+            if (!aRow.empty() && aRow[0] != "Expansion")
+                aNames.push_back(Lower(aRow[0]));
+    }
+    if (sTable == "properties")
+    {
+        auto& aCodes = PropertyCodes();
+        aCodes.clear();
+        for (const auto& aRow : aRows)
+            if (!aRow.empty() && aRow[0] != "Expansion")
+                aCodes.push_back(Lower(aRow[0]));
     }
     // The engine's own columns (IsEngineColumn): kept by row, then left out of what the game parses.
     const size_t nTableColumns = SplitTabs(aLines[0]).size();
