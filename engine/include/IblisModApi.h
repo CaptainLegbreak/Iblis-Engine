@@ -518,6 +518,12 @@ typedef struct IblisEngine
      * game (szTo null: as before), as Diablo's Wounded Townsman becomes the Slain Townsman. For the game, not a player.
      * Returns 1 when kept. */
     int (*QuestMonsterSwap)(int nLevelId, const char* szFrom, const char* szTo);
+    /* engine/patches/0148, from a quest.event behaviour: one of the "squareSets" of the place drawn from a map at
+     * nLevelId goes in (1) or out (0), as Diablo's TownOpenHive and TownOpenGrave put other pieces on Tristram's
+     * squares: its squares take the set's pillars and SOL (the map's again when out), drawn and walked so at once, and
+     * the game's players are told. A map place is one in the whole process, so the last word holds for every game in
+     * it: a mod sets each set it uses when a player joins. Returns 1 when sent, 0 for no such place or set. */
+    int (*QuestSquares)(int nLevelId, const char* szSet, int bIn);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);
