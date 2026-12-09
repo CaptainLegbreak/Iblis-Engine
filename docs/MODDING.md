@@ -573,6 +573,14 @@ level as generated, so a mod puts the squares in again when a player comes in. T
 play follows at once. The event's `nGameSeed` (since 0161) is the game's seed, as a `level.generate` has it, for a
 mod that makes the level again to know which squares change.
 
+A mod's manifest can name `"cinematics"` (engine/patches/0169-mod-cinematics.patch): `{ "name": [ "movie", ... ] }`,
+each movie a file the game reads (in the mod, as `data\\global\\...`). A `quest.event` behaviour's
+`QuestCinematic(name, leave)` plays one to the event's player, its movies in turn as Diablo II plays its own in a game
+(a key or a click skips a movie; one that can't be read is skipped), and with `leave` he then leaves the game, as Save
+and Exit does: Diablo's ending after Diablo's death. Keys and clicks still queued for the game before a movie don't
+skip it. The movies play where 1.14d plays its own (`-sdl`, the default, or the DirectDraw and Direct3D renderers);
+the x64 build reads Bink (`.bik`) only so far.
+
 In a Diablo I place a unit two sub-tiles across meets the squares' own bits at its sub-tile only
 (engine/patches/0149-d1-narrow-ways.patch), so it walks Diablo's ways one square wide.
 
