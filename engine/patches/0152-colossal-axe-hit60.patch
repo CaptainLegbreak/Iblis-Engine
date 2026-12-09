@@ -5,7 +5,7 @@ diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMod
  
  static const int gbIblisSrvHit49 = ((gpfMissileSrvHitFn[49] = &MISSMODE_IblisSrvHit49_HeraldSpawner), 1);
  
-+// Iblis Engine: D2R's missile server hit 60 (0x1404607F0; the Colossal Ancients' throwing axe, engine/patches/0151):
++// Iblis Engine: D2R's missile server hit 60 (0x1404607F0; the Colossal Ancients' throwing axe, engine/patches/0152):
 +// hit 38's burst of HitSubMissile1 (charged bolts in D2R's row; D2R's 38 and 60 both call its helper 0x140463540 with
 +// the charged-bolt path), with result bit 2 added.
 +static int __fastcall MISSMODE_IblisSrvHit60_SubMissileBurst(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit)

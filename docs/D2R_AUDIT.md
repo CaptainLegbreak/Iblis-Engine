@@ -59,7 +59,7 @@ Severity: **gameplay** changes what happens; **visual** changes only what is dra
    as a plain missile with 1.14d's NextHit and NextDelay. The port doc's function table did not list hit 34.
 5. **The Colossal Ancients' throwing axe doesn't burst (gameplay).** Its server hit 60 (`0x1404607F0`) calls D2R's
    sub-missile helper `0x140463540` with 6 and sets result bit 2. The row's `HitSubMissile1` is `chargedbolt` with
-   sHitPar1 5. The engine has no hit 60, so the axe hits without the bolts. **Fixed (engine/patches/0151, 2026-12-08).**
+   sHitPar1 5. The engine has no hit 60, so the axe hits without the bolts. **Fixed (engine/patches/0152, 2026-12-08).**
    The port doc lists this function as verified
    in the decompilation, but it was never put in the engine's table.
 6. **Bind Demon's channel doesn't follow its target (gameplay, small).** Its missile's server do 4 (`0x140455750`) is
@@ -166,7 +166,7 @@ These belong to steps the plan hasn't reached (docs/RESURRECTED.md R3, R4, R6). 
 
 ## Suggested next steps (one PR each)
 
-1. Fill missile server hit 60 (the axe's bolts). It is a small port. Done (engine/patches/0151).
+1. Fill missile server hit 60 (the axe's bolts). It is a small port. Done (engine/patches/0152).
 2. Carry the dropped skill columns that change play, as engine columns beside skills.txt the way `ItemUseRestrict` is:
    - `requiresweapon`, `requirespettype` and `passivereqweaponcount`, each with D2R's check traced first;
    - passive stats 6-14;
