@@ -1,0 +1,48 @@
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-08 17:51:34.500573760 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-08 17:51:33.637233053 -0800
+@@ -3300,6 +3300,26 @@
+     return 0;
+ }
+ 
++extern "C" int IBLIS_ModRotw();
++// Iblis Engine: D2R's Reign of the Warlock bookshelf roll (0x14058FF50): 1 in 10 in Nightmare and Hell, the Warlock's
++// books by difficulty (its code tables 0x141D3F438 and 0x141D3F460). Sets the drop code and returns 1 on a book.
++static int OBJECTS_IblisRotwBookShelfItem(D2ObjOperateFnStrc* pOp)
++{
++    static const unsigned int adwNightmare[10] = { ' 1aw', ' 2aw', ' 3aw', ' 4aw', ' 5aw', ' 6aw', ' 7aw', ' 8aw', ' 9aw', ' aaw' };
++    static const unsigned int adwHell[5] = { ' baw', ' caw', ' daw', ' eaw', ' faw' };
++    if (!IBLIS_ModRotw() || !pOp->pGame || pOp->pGame->nDifficulty == 0 || DATATBLS_GetItemIdFromItemCode(' 1aw') < 0)
++        return 0;
++    if ((unsigned int)SEED_RollRandomNumber(&pOp->pObjectregion->pSeed) % 10)
++        return 0;
++    if (pOp->pGame->nDifficulty == 1)
++        pOp->hObject->dwDropItemCode = adwNightmare[(unsigned int)SEED_RollRandomNumber(&pOp->pObjectregion->pSeed) % 10];
++    else if (pOp->pGame->nDifficulty == 2)
++        pOp->hObject->dwDropItemCode = adwHell[(unsigned int)SEED_RollRandomNumber(&pOp->pObjectregion->pSeed) % 5];
++    else
++        return 0;
++    return 1;
++}
++
+ // 0x00584060
+ int __fastcall OBJECTS_OperateFunction26_BookShelf(D2ObjOperateFnStrc* pOp, int nOperate)
+ {
+@@ -3316,6 +3336,17 @@
+         D2CoordStrc pCoord;
+         UNITS_GetCoords(pOp->hObject, &pCoord);
+ 
++        // Iblis Engine: D2R 0x14058FF50, in a Reign of the Warlock game (a mod's "d2rMode": "rotw") in Nightmare or
++        // Hell: one bookshelf in ten drops one of the Warlock's books, in Nightmare one of the ten normal and
++        // exceptional ones (wa1-waa), in Hell one of the five elite ones (wab-waf); the others go on as before.
++        // engine/patches/0137.
++        if (OBJECTS_IblisRotwBookShelfItem(pOp))
++        {
++            int nItemLevel;
++            D2GAME_DropItemAtUnit(pOp->pGame, pOp->hObject, ITEMQUAL_NORMAL, &nItemLevel, 0, -1, 0);
++            return 1;
++        }
++
+         int nRand = (unsigned int)SEED_RollRandomNumber(&pOp->pObjectregion->pSeed) % 20;
+         if (nRand > 12)
+         {
