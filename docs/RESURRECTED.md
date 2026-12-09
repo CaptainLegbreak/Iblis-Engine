@@ -123,6 +123,19 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
        - Fire Ball's and Hydra's new calc1;
        - Blaze's movement speed (a passive stat, without the passive state the engine needs to apply it);
        - Energy Shield's petmax and itemeffect.
+   - **Necromancer (2026-12-09): 9 of 11 taken.**
+     - Bone Armor: absorption, with the new synergies.
+     - Weaken: the same damage cut, now growing with the level.
+     - Bone Wall: calc2 now names params 3 and 4; 1.14d's `par34` names none, so it was 0.
+     - Bone Spear and Bone Spirit: synergies.
+     - Raise Skeleton and Raise Skeletal Mage: the pets' pierce, and the mages' minimum.
+     - Confuse: its aura filter.
+     - Iron Golem: its aura is now `item_attackertakesdamage` with elemental damage, plus pierce in passive stats 5-10.
+     - Raise Skeleton's and Confuse's new calcs are read by no 1.14d function, so they do nothing in the engine.
+   - **Necromancer held (2), for code:**
+     - Blood Golem: new calc1-3 and param7, whose 1.14d readers weren't found;
+     - Fire Golem: a corpse-explosion missile and calc2-4;
+   Checked rows now also carry D2R's passive stats 6-14 as engine columns.
 3. **New function numbers on 1.14d skills**, each ported with its code:
    - Frenzy's server start 67 and D2R's server do 9;
    - Impale's client start 55 and its aura state;
