@@ -513,6 +513,11 @@ typedef struct IblisEngine
      * replays in Diablo's quest box (a string key, its speech, its scroll speed as QuestScroll's; null for none). A
      * line is known by its name; sending it again changes it. Returns 1 when sent. */
     int (*QuestLogSet)(const char* szQuestKey, int nOrder, int bShown, const char* szTextKey, const char* szSound, int nSpeed);
+    /* engine/patches/0140, from a quest.event behaviour: in level nLevelId of the event's game, every monster of
+     * monstats Id szFrom becomes szTo where it stands, now and whenever that level's rooms are filled later in the
+     * game (szTo null: as before), as Diablo's Wounded Townsman becomes the Slain Townsman. For the game, not a player.
+     * Returns 1 when kept. */
+    int (*QuestMonsterSwap)(int nLevelId, const char* szFrom, const char* szTo);
 } IblisEngine;
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);

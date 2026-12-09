@@ -1486,6 +1486,7 @@ static int QuestTalkTaken();   // 0130
 static int QuestText(const char* szStringKey, const char* szSound);
 static int QuestScroll(const char* szStringKey, const char* szSound, int nSpeed);   // 0131
 static int QuestLogSet(const char* szQuestKey, int nOrder, int bShown, const char* szTextKey, const char* szSound, int nSpeed);   // 0139
+static int QuestMonsterSwap(int nLevelId, const char* szFrom, const char* szTo);   // 0140
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
 extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,
@@ -1649,6 +1650,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestText = &QuestText;
         tEngine.QuestScroll = &QuestScroll;
         tEngine.QuestLogSet = &QuestLogSet;
+        tEngine.QuestMonsterSwap = &QuestMonsterSwap;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -4022,6 +4024,7 @@ struct QuestGame
 {
     std::map<std::pair<int, int>, int> aExits;   // (level, exit) -> target level, 0 closed
     std::map<int, int> aWaysIn;                  // place's level -> 1 open, 0 shut
+    std::map<std::pair<int, std::string>, std::string> aSwaps;   // (level, monstats Id lower case) -> its stand-in (0140)
     int nGeneration = 0;                         // counts the changes: an exit the game found closed is looked at again
 };
 static std::mutex& QuestLock()   // a server's games run in their own threads
@@ -4097,6 +4100,8 @@ struct IblisQuestSide
     int (*pfnText)(void* pGame, void* pPlayer, int nString, int nSound, int nSpeed);   // nSpeed since 0131
     // since 0139: a quest log line for the event's player
     int (*pfnLog)(void* pGame, void* pPlayer, int nQuest, int nOrder, int bShown, int nText, int nSound, int nSpeed);
+    // since 0140: every monster of one monstats Id in a level of the game becomes another, where it stands
+    int (*pfnSwap)(void* pGame, int nLevelId, const char* szFrom, const char* szTo);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -4187,6 +4192,45 @@ static int QuestSound(const char* szSound)
         return 0;
     const auto it = gaSoundByName.find(Lower(szSound));   // sounds.txt as the client loaded it
     return it != gaSoundByName.end() && it->second > 0 ? gpQuestSide->pfnSound(gpQuestSide->pGame, gpQuestSide->pPlayer, it->second) : 0;
+}
+
+// A monster's stand-in in a game (engine/patches/0140): from a quest.event behaviour, every monster of monstats Id szFrom
+// in level nLevelId of the event's game becomes szTo where it stands, now and whenever that level's rooms are filled
+// later in the game (szTo null or "": as before). Diablo's towners change so (the Wounded Townsman becomes the Slain
+// Townsman). For the game, not a player: in a game with several players it is the first one's doing.
+static int QuestMonsterSwap(int nLevelId, const char* szFrom, const char* szTo)
+{
+    if (!szFrom || !*szFrom || nLevelId <= 0)
+        return 0;
+    {
+        std::lock_guard<std::mutex> tGuard(QuestLock());
+        if (!QuestCurrentGame().first)
+            return 0;
+        QuestGame& tGame = QuestGames()[QuestCurrentGame()];
+        const auto tKey = std::make_pair(nLevelId, Lower(szFrom));
+        if (szTo && *szTo)
+            tGame.aSwaps[tKey] = szTo;
+        else
+            tGame.aSwaps.erase(tKey);
+    }
+    if (State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  quest: level " + std::to_string(nLevelId) + "'s " + szFrom + " becomes "
+            + (szTo && *szTo ? szTo : "itself again") + "\r\n");
+    if (szTo && *szTo && gpQuestSide && gpQuestSide->pfnSwap)
+        gpQuestSide->pfnSwap(gpQuestSide->pGame, nLevelId, szFrom, szTo);
+    return 1;
+}
+// The game side: the monstats Id a monster of szMonster planned for level nLevelId stands as in a game (itself if none)
+extern "C" const char* IBLIS_ModMonsterSwapIn(const void* pGame, int nGameId, int nLevelId, const char* szMonster)
+{
+    if (!szMonster)
+        return szMonster;
+    std::lock_guard<std::mutex> tGuard(QuestLock());
+    auto itGame = QuestGames().find(std::make_pair(pGame, nGameId));
+    if (itGame == QuestGames().end() || itGame->second.aSwaps.empty())
+        return szMonster;
+    auto itSwap = itGame->second.aSwaps.find(std::make_pair(nLevelId, Lower(szMonster)));
+    return itSwap == itGame->second.aSwaps.end() ? szMonster : itSwap->second.c_str();
 }
 
 // For the game side: an exit's target in a game (its quest changes first, then the manifest), whether a place's way in
