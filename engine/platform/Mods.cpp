@@ -1602,6 +1602,7 @@ static int QuestScroll(const char* szStringKey, const char* szSound, int nSpeed)
 static int QuestLogSet(const char* szQuestKey, int nOrder, int bShown, const char* szTextKey, const char* szSound, int nSpeed);   // 0139
 static int QuestMonsterSwap(int nLevelId, const char* szFrom, const char* szTo);   // 0140
 static int QuestSquares(int nLevelId, const char* szSet, int bIn);   // 0148
+static int QuestLevelSquare(int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol);   // 0161
 static int QuestMenuLine(int nRow, const char* szKey, int nX, int nFlags, int nValue);   // 0154
 static int QuestMenuShow(int nMenu, int bBig, int nSelected);
 static int QuestMenuClose();
@@ -1775,6 +1776,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestMenuShow = &QuestMenuShow;
         tEngine.QuestMenuClose = &QuestMenuClose;
         tEngine.QuestPlayerItem = &QuestPlayerItem;
+        tEngine.QuestLevelSquare = &QuestLevelSquare;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -4655,6 +4657,9 @@ struct IblisQuestSide
     int (*pfnMenu)(void* pGame, void* pPlayer, int nOp, int a, int b, int c, int d);
     // since 0156: how many items of a base code the event's player has, one taken away when asked
     int (*pfnItem)(void* pGame, void* pPlayer, const char* szCode, int bTake);
+    // since 0161: a square of a Diablo I level of the game takes a pillar and SOL
+    int (*pfnLevelSquare)(void* pGame, void* pAt, int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol);
+    unsigned int nGameSeed;   // the game's seed, as its levels are made from it
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -4810,6 +4815,16 @@ static int QuestPlayerItem(const char* szCode, int bTake)
     if (bTake && nCount && State().bLog)
         AppendFile(State().sBase + "ModLog.txt", std::string("  quest: an item ") + szCode + " taken from the player\r\n");
     return nCount;
+}
+static int QuestLevelSquare(int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol)
+{
+    if (!gpQuestSide || !gpQuestSide->pfnLevelSquare || nLevelId <= 136)
+        return 0;
+    const int bDone = gpQuestSide->pfnLevelSquare(gpQuestSide->pGame, gpQuestSide->pAt, nLevelId, nSquareX, nSquareY, nPillar & 0xFFFF, nSol & 0xFF) ? 1 : 0;
+    if (State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  quest: level " + std::to_string(nLevelId) + " square " + std::to_string(nSquareX) + ","
+            + std::to_string(nSquareY) + (bDone ? " takes pillar " + std::to_string(nPillar & 0xFFFF) + ", SOL " + std::to_string(nSol & 0xFF) : std::string(": no such square")) + "\r\n");
+    return bDone;
 }
 // The game side: the monstats Id a monster of szMonster planned for level nLevelId stands as in a game (itself if none)
 extern "C" const char* IBLIS_ModMonsterSwapIn(const void* pGame, int nGameId, int nLevelId, const char* szMonster)
@@ -5677,6 +5692,7 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
     tEvent.nOriginY = nOriginY;
     tEvent.szPlayerClass = gpQuestSide && gpQuestSide->szPlayerClass ? gpQuestSide->szPlayerClass : "";
     tEvent.nPlayerLevel = gpQuestSide ? gpQuestSide->nPlayerLevel : 0;
+    tEvent.nGameSeed = gpQuestSide ? gpQuestSide->nGameSeed : 0;   // 0161
     gbQuestTalkTaken = 0;
     static const char* const aszNames[] = { "?", "enter", "kill", "pickup", "drop", "use", "object", "talk", "join", "menu" };
     const std::string sWas = Initialising();
