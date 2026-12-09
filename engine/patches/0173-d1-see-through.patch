@@ -1,0 +1,104 @@
+diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
+--- a/Source/D2Client/GAME/Wall2.cpp	2026-12-09 12:44:31.625209641 -0800
++++ b/Source/D2Client/GAME/Wall2.cpp	2026-12-09 12:44:30.780238345 -0800
+@@ -239,6 +239,45 @@
+     return s_apCels[bFloors ? 1 : 0];
+ }
+ 
++// Iblis Engine (0173): Diablo I's see-through walls. A pillar whose SOL has the see-through bit (8) is drawn in a
++// checkerboard when its square's region (dTransVal) is one the player sees: as Diablo's DoVision marks TransList, the
++// region of each square in his sight (within his light radius, 10 squares, along straight lines that end at the first
++// square blocking sight, SOL 2) that doesn't block sight itself; region 0 never. Worked out once a frame.
++static unsigned char gabIblisSeeThrough[256];
++extern int gnIblisD1OriginX, gnIblisD1OriginY;
++static void WALL2_D1SeeThrough()
++{
++    memset(gabIblisSeeThrough, 0, sizeof(gabIblisSeeThrough));
++    const IblisD1Level* pD1 = gpIblisD1Level;
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    if (!pD1 || !pD1->pTrans || !pPlayer)
++        return;
++    const int nPX = (CLIENTS_GetUnitX(pPlayer) - gnIblisD1OriginX) >> 1, nPY = (CLIENTS_GetUnitY(pPlayer) - gnIblisD1OriginY) >> 1;
++    if (nPX < 0 || nPY < 0 || nPX >= pD1->nWidth || nPY >= pD1->nHeight)
++        return;
++    const int kRadius = 10;
++    gabIblisSeeThrough[pD1->pTrans[nPX + pD1->nWidth * nPY]] = 1;
++    for (int dy = -kRadius; dy <= kRadius; ++dy)
++        for (int dx = -kRadius; dx <= kRadius; ++dx)
++        {
++            if (dx * dx + dy * dy > kRadius * kRadius || (!dx && !dy))
++                continue;
++            const int nSteps = (dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy) ? (dx < 0 ? -dx : dx) : (dy < 0 ? -dy : dy);
++            for (int k = 1; k <= nSteps; ++k)   // the line from the player's square to this one, square by square
++            {
++                const int x = nPX + (dx * k * 2 + (dx < 0 ? -nSteps : nSteps)) / (2 * nSteps);
++                const int y = nPY + (dy * k * 2 + (dy < 0 ? -nSteps : nSteps)) / (2 * nSteps);
++                if (x < 0 || y < 0 || x >= pD1->nWidth || y >= pD1->nHeight)
++                    break;
++                const int n = x + pD1->nWidth * y;
++                if (pD1->pSol[n] & 2)
++                    break;   // blocks sight: seen, but its region isn't marked
++                gabIblisSeeThrough[pD1->pTrans[n]] = 1;
++            }
++        }
++    gabIblisSeeThrough[0] = 0;
++}
++
+ void WALL2_DrawD1Node(D2ViewStrc* pView, D2ViewNodeStrc* pNode, int bFloor)
+ {
+     if (!gpIblisD1Level || D2GFX_CheckPerspective())
+@@ -276,6 +315,21 @@
+         if (!saIdentity[255])
+             for (int i = 0; i < 256; ++i)
+                 saIdentity[i] = (unsigned char)i;
++        if (pD1->pTrans)   // Iblis Engine (0173): a see-through wall in a region the player sees into
++        {
++            const int nSquareX = ((pNode->nX >> 3) - gnIblisD1OriginX) >> 1, nSquareY = ((pNode->nY >> 3) - gnIblisD1OriginY) >> 1;
++            if (nSquareX >= 0 && nSquareY >= 0 && nSquareX < pD1->nWidth && nSquareY < pD1->nHeight)
++            {
++                const int nSquare = nSquareX + pD1->nWidth * nSquareY;
++                const int nSol = pD1->pSol[nSquare], nArch = (nSol & 0x70) >> 4;   // Diablo I's block_lvid
++                const int nArches = bFloor ? (nArch == 1 ? 1 : nArch == 2 ? 2 : nArch == 3 ? 3 : 0) : 0;
++                if ((nSol & 8) && gabIblisSeeThrough[pD1->pTrans[nSquare]] && (!bFloor || nArches)
++                    && IBLIS_D1BlitLitSeeThrough(bFloor ? pD1->pFloorsDc6 : pD1->pPillarsDc6, nFrame, nScreenX, nScreenY, nScreenX,
++                           nScreenY - 32, aIntensity, pView->tViewRect.left, pView->tViewRect.top, pView->tViewRect.right,
++                           pView->tViewRect.bottom, nArches))
++                    return;
++            }
++        }
+         TEXTURE_CelDraw(&tContext, nScreenX, nScreenY, (unsigned int)-1, 5, saIdentity);
+         IBLIS_D1BlitLit(bFloor ? pD1->pFloorsDc6 : pD1->pPillarsDc6, nFrame, nScreenX, nScreenY, nScreenX, nScreenY - 32, aIntensity,
+             pView->tViewRect.left, pView->tViewRect.top, pView->tViewRect.right, pView->tViewRect.bottom);
+@@ -293,6 +347,7 @@
+         IBLIS_D1Begin(gnScreenWidth, gnScreenHeight, gpIblisD1Level->pRgb, gpIblisD1Level->aCycle, gpIblisD1Level->nCycles);
+         IBLIS_D1ToD2(gpIblisD1Level->pToD2);   // Iblis Engine: for a see-through box over the level (0098)
+         IBLIS_D1Light(gpIblisD1Level->pLight);  // Iblis Engine: its light, applied per pixel (0137)
++        WALL2_D1SeeThrough();                   // Iblis Engine: the regions whose walls the player sees through (0173)
+     }
+     for (int i = 0; i < gnIblisPillarNodes; ++i)
+         WALL2_DrawD1Node(pView, &gaIblisPillarNodes[i], 1);
+diff -ruN a/Source/Include/IblisD1Level.h b/Source/Include/IblisD1Level.h
+--- a/Source/Include/IblisD1Level.h	2026-12-09 12:44:31.654143315 -0800
++++ b/Source/Include/IblisD1Level.h	2026-12-09 12:44:30.779917376 -0800
+@@ -19,6 +19,8 @@
+     int aCycle[4][2];               // the colour ranges Diablo I turns one step each of its ticks (the Caves' lava)
+     int nExits;
+     int aExits[16][3];              // the place's ways to other places: which of its "exits", and the square (x, y)
++    const unsigned char* pTrans;    // per square: its see-through region (Diablo I's dTransVal), 0 none; null for a
++                                    // place drawn from a map (engine/patches/0173)
+ };
+ // The palette layer (engine/platform/SdlVideo.cpp): with SDL presenting the frame, a Diablo I level's pillars keep
+ // Diablo I's colours. Each frame the layer keeps its own copy of the pillars it drew; a pixel still holding the pillar's
+@@ -31,6 +33,12 @@
+ // II's light grid, 255 full), its diamond's top corner at nTopX, nTopY; and the level's light tables for it
+ extern "C" void IBLIS_D1BlitLit(const unsigned char* pDc6, int nFrame, int nX, int nY, int nTopX, int nTopY, const int* aIntensity, int nLeft, int nTop, int nRight, int nBottom);
+ extern "C" void IBLIS_D1Light(const unsigned char* pLight);
++// engine/patches/0173: a see-through piece, drawn as IBLIS_D1BlitLit draws one but through Diablo I's masks
++// (render.cpp), straight into the game's frame and the layer: the pixels a mask leaves out show what was drawn there
++// before. nArches 0: a pillar, WallMask (a checkerboard); else a floor piece whose left (1) and right (2) halves are an
++// arch's foot, LeftMask and RightMask. 0 when it can't (the frame isn't the one the layer covers): draw it whole.
++extern "C" int IBLIS_D1BlitLitSeeThrough(const unsigned char* pDc6, int nFrame, int nX, int nY, int nTopX, int nTopY, const int* aIntensity,
++                                         int nLeft, int nTop, int nRight, int nBottom, int nArches);
+ // The level's grid; a generated level's (manifest "d1" "generate") is made for the game's seed, the Drlg's
+ // dwGameLowSeed, the same on the server and every client.
+ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGameSeed);
