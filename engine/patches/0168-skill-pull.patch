@@ -1,0 +1,108 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-09 04:12:32.297476856 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-09 04:12:17.846557389 -0800
+@@ -3889,6 +3889,8 @@
+     pDamage->dwPiercePct = STATLIST_UnitGetStatValue(pUnit, 0x147, 0);
+ }
+ 
++extern "C" void IBLIS_PullOnHit(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pOwner, D2UnitStrc* pDefender);   // Iblis Engine (SkillDruid.cpp, 0168)
++
+ // 0x005AD730
+ void __fastcall MISSMODE_SetDamageFlags(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pDefender, D2DamageStrc* pDamage)
+ {
+@@ -3973,6 +3975,11 @@
+     }
+ 
+     SUNITDMG_ExecuteMissileDamage(pGame, pOwner, pDefender, pDamage);
++
++    // Iblis Engine: a mod's pull skill drags the monster its missile hit to the thrower (engine/patches/0168); nothing
++    // without a mod's "pulls"
++    if (pDamage->wResultFlags & 1)
++        IBLIS_PullOnHit(pGame, pMissile, pOwner, pDefender);
+ }
+ 
+ inline D2MissilesTxt* DATATBLS_GetMissilesTxtRecord(int nMissileId)
+diff -ruN a/Source/D2Game/SKILLS/SkillDruid.cpp b/Source/D2Game/SKILLS/SkillDruid.cpp
+--- a/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-09 04:12:32.302422581 -0800
++++ b/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-09 04:12:17.847157111 -0800
+@@ -739,6 +739,80 @@
+     return nMissile;
+ }
+ 
++// Iblis Engine: pull skills (a mod manifest's "pulls", engine/platform/Mods.cpp; docs/MODDING.md, "Pulls";
++// engine/patches/0168): a missile of the skill that hits a monster drags it to the nearest free spot two sub-tiles
++// from its owner, on his side; a boss (monstats boss) is stunned instead, for the entry's frames.
++extern "C" int IBLIS_ModPullCount();
++extern "C" const char* IBLIS_ModPullSkill(int nPull);
++extern "C" int IBLIS_ModPullBossStun(int nPull);
++int __fastcall SUNIT_TeleportUnit(D2GameStrc* pGame, D2UnitStrc* hUnit, D2ActiveRoomStrc* pInputRoom, int nX, int nY, int bSkipCollisionSearch, int bSyncOtherPlayersOnly); // 0x00554EA0
++int __stdcall MONSTERS_IsBoss(D2MonStatsTxt* pMonStatsTxtRecord, D2UnitStrc* pMonster); // 0x0063E9F0
++
++static int gnIblisPulls = -1;
++static int gaIblisPullSkill[16];
++static int gaIblisPullStun[16];
++
++static void IBLIS_PullsLoad()
++{
++    if (gnIblisPulls >= 0)
++        return;
++    gnIblisPulls = 0;
++    const int nPulls = IBLIS_ModPullCount();
++    for (int i = 0; i < nPulls && gnIblisPulls < 16; ++i)
++    {
++        const int nSkill = IBLIS_FormLink(sgptDataTables->pSkillsLinker, IBLIS_ModPullSkill(i));
++        if (nSkill < 0)
++        {
++            IBLIS_FormMissing("skills.txt", IBLIS_ModPullSkill(i));
++            continue;
++        }
++        gaIblisPullSkill[gnIblisPulls] = nSkill;
++        gaIblisPullStun[gnIblisPulls] = IBLIS_ModPullBossStun(i);
++        ++gnIblisPulls;
++    }
++}
++
++extern "C" void IBLIS_PullOnHit(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pOwner, D2UnitStrc* pDefender)
++{
++    IBLIS_PullsLoad();
++    if (!gnIblisPulls || !pMissile || !pOwner || !pDefender || pDefender->dwUnitType != UNIT_MONSTER || SUNIT_IsDead(pDefender))
++        return;
++    const int nSkill = MISSILE_GetSkill(pMissile);
++    int nPull = -1;
++    for (int i = 0; i < gnIblisPulls; ++i)
++        if (gaIblisPullSkill[i] == nSkill)
++            nPull = i;
++    if (nPull < 0)
++        return;
++
++    D2MonStatsTxt* pMonStats = pDefender->dwClassId < (unsigned int)sgptDataTables->nMonStatsTxtRecordCount
++        ? &sgptDataTables->pMonStatsTxt[pDefender->dwClassId] : 0;
++    if (pMonStats && MONSTERS_IsBoss(pMonStats, pDefender))
++    {
++        if (gaIblisPullStun[nPull] > 0)
++        {
++            D2CurseStrc curse;
++            memset(&curse, 0, sizeof(curse));
++            curse.pUnit = pOwner;
++            curse.pTarget = pDefender;
++            curse.nSkill = nSkill;
++            curse.nSkillLevel = 1;
++            curse.nDuration = gaIblisPullStun[nPull];
++            curse.nStat = -1;
++            curse.nState = STATE_STUNNED;
++            SKILLS_ApplyStateEffect(&curse);
++        }
++        return;
++    }
++
++    const int nOwnerX = CLIENTS_GetUnitX(pOwner), nOwnerY = CLIENTS_GetUnitY(pOwner);
++    const int nDx = CLIENTS_GetUnitX(pDefender) - nOwnerX, nDy = CLIENTS_GetUnitY(pDefender) - nOwnerY;
++    const int nDistance = (nDx < 0 ? -nDx : nDx) > (nDy < 0 ? -nDy : nDy) ? (nDx < 0 ? -nDx : nDx) : (nDy < 0 ? -nDy : nDy);
++    if (nDistance <= 2)
++        return;
++    SUNIT_TeleportUnit(pGame, pDefender, 0, nOwnerX + nDx * 2 / nDistance, nOwnerY + nDy * 2 / nDistance, 0, 0);
++}
++
+ // A player in a weapon-picked form whose hands now pick another of its states changes to it, keeping the form's
+ // stat list (its bonuses and the time it has left): the new state goes on before the old comes off, so he is never
+ // out of shape between them.

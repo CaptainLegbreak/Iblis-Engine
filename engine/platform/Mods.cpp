@@ -190,6 +190,13 @@ struct ModForm
     std::vector<ModFormRule> aRules;    // in order; the first the hands match is the form
 };
 
+// "pulls": a skill whose missiles drag the monster they hit to the thrower (D2Game SKILLS/SkillDruid.cpp, 0168)
+struct ModPull
+{
+    std::string sSkill;                 // skills.txt name
+    int nBossStun = 0;                  // frames a boss is stunned instead of pulled
+};
+
 struct Mod
 {
     enum Kind { Folder, Mpq, Zip } eKind = Folder;
@@ -214,6 +221,7 @@ struct Mod
     int nSharedStashPages = 0;          // "sharedStashPages": D2R's shared stash and its page count (IBLIS_ModSharedStashPages)
     bool bRotw = false;                 // "d2rMode": "rotw": the game plays as D2R's Reign of the Warlock mode (IBLIS_ModRotw)
     std::vector<ModForm> aForms;        // "forms": weapon-picked shape-shift forms (IBLIS_ModForm...)
+    std::vector<ModPull> aPulls;        // "pulls": skills whose missiles pull (IBLIS_ModPull...)
 };
 
 struct ModState
@@ -940,6 +948,27 @@ void ReadManifest(Mod& tMod)
                 tForm.aRules.push_back(tRule);
             }
             tMod.aForms.push_back(tForm);
+        }
+    }
+    if (const Json* pPulls = tManifest.Get("pulls"))
+    {
+        const std::string sWhat = "The mod \"" + tMod.sId + "\": \"pulls\" in manifest.json ";
+        if (pPulls->eType != Json::Array)
+            Fail(sWhat + "is a list of { \"skill\": ..., \"bossStun\": frames }.");
+        for (const Json& tItem : pPulls->aItems)
+        {
+            ModPull tPull;
+            const Json* pSkill = tItem.Get("skill");
+            if (tItem.eType != Json::Object || !pSkill || pSkill->eType != Json::String || pSkill->sValue.empty())
+                Fail(sWhat + "has an entry without a \"skill\" (a skills.txt name).");
+            tPull.sSkill = pSkill->sValue;
+            if (const Json* pStun = tItem.Get("bossStun"))
+            {
+                if (pStun->eType != Json::Number || pStun->fValue < 0 || pStun->fValue > 250 || pStun->fValue != (int)pStun->fValue)
+                    Fail(sWhat + "gives \"" + tPull.sSkill + "\" a \"bossStun\" that isn't 0 to 250 frames.");
+                tPull.nBossStun = (int)pStun->fValue;
+            }
+            tMod.aPulls.push_back(tPull);
         }
     }
     if (const Json* pPages = tManifest.Get("sharedStashPages"))
@@ -2076,6 +2105,34 @@ extern "C" const char* IBLIS_ModFormRuleMissile(int nForm, int nRule)
 {
     const ModFormRule* pRule = ModFormRuleAt(nForm, nRule);
     return pRule ? pRule->sMissile.c_str() : "";
+}
+
+// The pull skills the profile's mods give with their manifests' "pulls" (docs/MODDING.md, "Pulls"), for D2Game
+// SKILLS/SkillDruid.cpp (engine/patches/0168).
+static std::vector<const ModPull*> ModPulls()
+{
+    std::vector<const ModPull*> aPulls;
+    for (const auto& pMod : State().aMods)
+        for (const ModPull& tPull : pMod->aPulls)
+            aPulls.push_back(&tPull);
+    return aPulls;
+}
+
+extern "C" int IBLIS_ModPullCount()
+{
+    return (int)ModPulls().size();
+}
+
+extern "C" const char* IBLIS_ModPullSkill(int nPull)
+{
+    const std::vector<const ModPull*> aPulls = ModPulls();
+    return nPull >= 0 && nPull < (int)aPulls.size() ? aPulls[nPull]->sSkill.c_str() : "";
+}
+
+extern "C" int IBLIS_ModPullBossStun(int nPull)
+{
+    const std::vector<const ModPull*> aPulls = ModPulls();
+    return nPull >= 0 && nPull < (int)aPulls.size() ? aPulls[nPull]->nBossStun : 0;
 }
 
 // Whether a mod in the profile turns on one of D2R's events with its manifest's "events" (docs/MODDING.md, "Events"):

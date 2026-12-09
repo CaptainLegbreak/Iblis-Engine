@@ -211,6 +211,21 @@ can let the weapons in hand pick the form instead (`"forms"` in the manifest; en
 - **A name the tables lack** leaves out that form, rule, item type or missile; `-modlog` says which.
 - Without a mod's `"forms"` nothing is checked and the skills play as 1.14d's.
 
+### Pulls
+
+A mod can make a skill's missiles drag what they hit to the thrower (`"pulls"` in the manifest;
+engine/patches/0168-skill-pull.patch), as Diablo III's Ancient Spear does:
+
+```json
+"pulls": [ { "skill": "Haul", "bossStun": 25 } ]
+```
+
+- **`skill`** is a skills.txt name. When a missile of that skill hits a monster (the hit lands, after its damage), the
+  monster is moved to the nearest free spot two sub-tiles from the missile's owner, on the owner's side; one already
+  that close stays where it is. Players are never pulled.
+- **`bossStun`**, 0 to 250 frames: a boss (monstats `boss`) is stunned that long instead of pulled; 0 leaves it be.
+- A skill name the tables lack is left out; `-modlog` says which. Without a mod's `"pulls"` nothing is checked.
+
 ## Load order: worked out, then pinned
 
 1. `requires` and `incompatible` are checked first: a missing or wrong-version dependency, or two incompatible mods
