@@ -52,7 +52,7 @@ Severity: **gameplay** changes what happens; **visual** changes only what is dra
      (`0x14033F2C6`) wants an item of type 45 (weapon) in one hand.
    - `requirespettype` is dropped: Death Mark, Engorge, Blood Boil and Consume, which need a demon. **Carried
      (engine/patches/0153).** It is bit 44. Only D2R's client tests it (`0x14021B170`, after the use state): a player
-     with no pet of the skill's pettype gets use state 9.
+     with no pet of the skill's pettype gets use state 9, voiced with the class's "can't use this yet" (engine/patches/0155).
    - `passivereqweaponcount` is dropped: Levitate and the Hexes.
    - `periodicClearAura` is dropped: Consume.
 3. **Sigil Death misses its fourth aura event (gameplay).** D2R gives it `auraevent4` = install with function 34, and
