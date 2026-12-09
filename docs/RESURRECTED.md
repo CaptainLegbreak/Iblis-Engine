@@ -148,6 +148,26 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
    - **Paladin held (1), for code:**
      - Sanctuary: D2R moves its undead bonuses from aura stats to passive stats. The engine applies passive stats
        only with a passive state, which Sanctuary has none of, so taking it would drop the bonuses.
+   - **Barbarian (2026-12-09): 13 of 18 taken.**
+     - The four weapon masteries: their new bases.
+     - Shout and Battle Command: their durations; Battle Command's bonus becomes par3.
+     - War Cry: its mana and damage.
+     - Double Throw, Find Item and Berserk: new bases and synergies.
+     - Howl: calc1 is written as ln12-par1 and gives the same values.
+     - Leap: its knockback radius; lineofsight is a generic column.
+     - Whirlwind: its damage, 30% plus 5 a level.
+     - Inert in the engine:
+       - Howl's calc2 and calc3.
+       - Leap's calc2 and param5.
+       - War Cry's calc4.
+       - Whirlwind's param3.
+       - None of their 1.14d functions reads these.
+   - **Barbarian held (5), for code:**
+     - Double Swing and Frenzy: D2R gives them start functions 68 and 67.
+     - Leap Attack: its new missile leapattack comes with missiles.txt.
+     - Grim Ward: D2R's slowing and damage-resist aura stats need code, because 1.14d's terror curse (Ai/AiUtil.cpp)
+       applies no stats.
+     - Throwing Mastery: passive_mastery_noconsume needs D2R's code.
 3. **New function numbers on 1.14d skills**, each ported with its code:
    - Frenzy's server start 67 and D2R's server do 9;
    - Impale's client start 55 and its aura state;
