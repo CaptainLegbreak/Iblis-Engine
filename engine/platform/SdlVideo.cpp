@@ -206,6 +206,8 @@ struct D1Layer
     bool bFrame = false;
     int nWidth = 0, nHeight = 0;
     std::vector<unsigned char> aCopy, aMask;
+    std::vector<unsigned char> aLevel;           // a pixel's light, 0 (full) to 15, when drawn by IBLIS_D1BlitLit (0137)
+    const unsigned char* pLight = nullptr;       // the level's 16 x 256 light tables, for those pixels
     unsigned char aRgb[768];
     int aCycle[4][2];
     int nCycles = 0;
@@ -228,6 +230,7 @@ extern "C" void IBLIS_D1Begin(int nWidth, int nHeight, const unsigned char* pRgb
     {
         gtD1.aMask.assign(nSize, 0);
         gtD1.aCopy.assign(nSize, 0);
+        gtD1.aLevel.assign(nSize, 0);
     }
     else
         std::memset(gtD1.aMask.data(), 0, nSize);
@@ -248,6 +251,18 @@ extern "C" void IBLIS_D1ToD2(const unsigned char* pToD2)
     gtD1.pToD2 = pToD2;
 }
 
+// The level's light tables (16 x 256, Diablo I's light 0 full to 15 black), for IBLIS_D1BlitLit's pixels (0137)
+extern "C" void IBLIS_D1Light(const unsigned char* pLight)
+{
+    gtD1.pLight = pLight;
+}
+
+// A pixel's colour index as it shows: through its light where IBLIS_D1BlitLit drew it unlit (mask 2), else as kept
+static inline unsigned char D1Lit(size_t n)
+{
+    return gtD1.aMask[n] == 2 && gtD1.pLight ? gtD1.pLight[256 * gtD1.aLevel[n] + gtD1.aCopy[n]] : gtD1.aCopy[n];
+}
+
 // Before the game blends a see-through box (a ground label's dark box, a hover's) into the frame: the level's pixels
 // in it, which the frame holds in Diablo I's colour indexes, become their nearest Diablo II colour and leave the layer,
 // so the blend (Diablo II's tables, made for its own palette) darkens the right colour instead of a stranger's
@@ -266,7 +281,7 @@ extern "C" void IBLIS_D1Flatten(unsigned char* pPixels, int nWidth, int nLeft, i
             const size_t n = static_cast<size_t>(y) * gtD1.nWidth + x;
             if (gtD1.aMask[n] && gtD1.aCopy[n] == pPixels[n])
             {
-                pPixels[n] = gtD1.pToD2[pPixels[n]];
+                pPixels[n] = gtD1.pToD2[D1Lit(n)];
                 gtD1.aMask[n] = 0;
             }
         }
@@ -324,6 +339,71 @@ extern "C" void IBLIS_D1Blit(const unsigned char* pDc6, int nFrame, int nX, int 
     }
 }
 
+// A square's piece drawn as IBLIS_D1Blit draws one, but kept unlit, each pixel with its own light (engine/patches/0137):
+// the light of the square's four corners (aIntensity: Diablo II's light grid there, 255 full, top, right, bottom and left
+// corner), blended by where the pixel lies over the square's diamond (whose top corner is at nTopX, nTopY; a pillar's
+// pixels above it take its far edge's), and made Diablo I's 16 levels. So the light changes across a square, as Diablo
+// II's own floors are lit, instead of in steps at the squares' edges. The frame holds the unlit index; presenting, a
+// pixel that still holds it is shown through its light in the level's palette.
+extern "C" void IBLIS_D1BlitLit(const unsigned char* pDc6, int nFrame, int nX, int nY, int nTopX, int nTopY, const int* aIntensity,
+                                int nLeft, int nTop, int nRight, int nBottom)
+{
+    if (!gtD1.bFrame || !pDc6 || !aIntensity)
+        return;
+    int aHead[6];
+    std::memcpy(aHead, pDc6, sizeof(aHead));
+    if (nFrame < 0 || nFrame >= aHead[4] * aHead[5])
+        return;
+    unsigned int nOffset;
+    std::memcpy(&nOffset, pDc6 + 24 + 4 * nFrame, 4);
+    int aFrame[8];
+    std::memcpy(aFrame, pDc6 + nOffset, sizeof(aFrame));
+    const int nLength = aFrame[7];
+    const unsigned char* p = pDc6 + nOffset + 32;
+    const unsigned char* pEnd = p + nLength;
+    if (nLeft < 0) nLeft = 0;
+    if (nTop < 0) nTop = 0;
+    if (nRight > gtD1.nWidth) nRight = gtD1.nWidth;
+    if (nBottom > gtD1.nHeight) nBottom = gtD1.nHeight;
+    const int x0 = nX + aFrame[3];
+    int y = nY + aFrame[4];
+    int x = x0;
+    while (p < pEnd)
+    {
+        const unsigned char b = *p++;
+        if (b == 0x80)
+        {
+            --y;
+            x = x0;
+        }
+        else if (b & 0x80)
+            x += b & 0x7F;
+        else
+        {
+            for (int i = 0; i < b && p < pEnd; ++i, ++x)
+            {
+                const unsigned char c = *p++;
+                if (x >= nLeft && x < nRight && y >= nTop && y < nBottom)
+                {
+                    // the pixel over the square: u along its top-right edge, v along its top-left, each 0 to 1
+                    const int dx = x - nTopX, dy = y - nTopY;
+                    float u = (dx + 2.0f * dy) / 64.0f, v = (2.0f * dy - dx) / 64.0f;
+                    u = u < 0 ? 0 : (u > 1 ? 1 : u);
+                    v = v < 0 ? 0 : (v > 1 ? 1 : v);
+                    const float fLight = (1 - u) * (1 - v) * aIntensity[0] + u * (1 - v) * aIntensity[1] + u * v * aIntensity[2]
+                        + (1 - u) * v * aIntensity[3];
+                    int nLevel = static_cast<int>((255.0f - fLight) * 15.0f / 255.0f + 0.5f);
+                    nLevel = nLevel < 0 ? 0 : (nLevel > 15 ? 15 : nLevel);
+                    const size_t n = static_cast<size_t>(y) * gtD1.nWidth + x;
+                    gtD1.aCopy[n] = c;
+                    gtD1.aLevel[n] = static_cast<unsigned char>(nLevel);
+                    gtD1.aMask[n] = 2;
+                }
+            }
+        }
+    }
+}
+
 // The game's colours, and the level's for the pixels its pillars still hold.
 static void D1Colours(std::uint32_t* pD1)
 {
@@ -368,8 +448,9 @@ extern "C" void IBLIS_SDL_Present(const unsigned char* pPixels, int nWidth, int 
         {
             const unsigned char* pMask = gtD1.aMask.data() + static_cast<size_t>(y) * nWidth;
             const unsigned char* pCopy = gtD1.aCopy.data() + static_cast<size_t>(y) * nWidth;
+            const size_t nRow = static_cast<size_t>(y) * nWidth;
             for (int x = 0; x < nWidth; ++x)
-                pDst[x] = pMask[x] && pCopy[x] == pSrc[x] ? aD1[pSrc[x]] : aColors[pSrc[x]];
+                pDst[x] = pMask[x] && pCopy[x] == pSrc[x] ? aD1[D1Lit(nRow + x)] : aColors[pSrc[x]];
             continue;
         }
         for (int x = 0; x < nWidth; ++x)
