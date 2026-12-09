@@ -503,6 +503,18 @@ SKILL_CHECKED = {
     'Bone Spear': 'param8 is the synergy',
     'Bone Spirit': 'param8 is the synergy',
     'IronGolem': 'its aura stat is item_attackertakesdamage with elemental damage (generic stats); params 1 and 2 were the old ln12; the pet\'s pierce, passive stats 5-10',
+    # Paladin (2026-12-09)
+    'Sacrifice': 'calc2 is the life it costs (do 64 reads calc2 and param4): max(par6, par5-lvl/par3), from 8 falling to 1',
+    'Smite': 'calc2 written the other way round',
+    'Holy Bolt': 'param7 is Prayer\'s synergy in calc1 and calc2; Blessed Hammer leaves the damage synergy',
+    'Holy Fire': 'params 7 and 8 the synergies; param6 is read by no formula or function (do 66 reads the range): inert; damage',
+    'Holy Freeze': 'param6 is read by no formula or function: inert',
+    'Holy Shock': 'param6 is read by no formula or function: inert',
+    'Charge': 'calc2 (par1) and param5 are read by none of its functions (start 31, do 67: calc1, calc4): inert',
+    'Blessed Hammer': 'calc1 (par1) is read by no 1.14d function (do 73): inert',
+    'Conversion': 'param4 is calc1\'s chance (dm34)',
+    'Fist of the Heavens': 'its aura filter, targetableonly and attacknomana: generic columns',
+    'Conviction': 'itypea1 cleared (no melee weapon needed) and its AI use: generic columns',
 }
 
 
