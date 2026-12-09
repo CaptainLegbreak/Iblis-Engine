@@ -109,4 +109,12 @@ code turns up, for instance in the retail executable, the curve and the trigger 
    charms, the Colossal Jewels and the Crafted charms come only from what names them, and the six recipes make the
    Crafted charms (cs2) from the PreCrafted ones. The PreCrafted charms are `spawnable` in D2R's table, so a unique
    Grand Charm rolled at item level 75 or more can also be one, as in D2R.
-4. The unique-mod pool and the unique mod 30 boost in Hell Terror Zones.
+4. The unique-mod pool and the unique mod 30 boost in Hell Terror Zones: done (engine/patches/0150).
+   - `always_unique_mod_pool`: D2R picks one mod from it once a game (`0x1404885F0` through `0x14035BFF0`, game
+     +0x1a5c8). Each new monster of a terrorized level that is not a boss, a summon or already special gets it
+     (`0x14049A7E0`, from the monster level set-up `0x140543120`). This is 3.4's Terror Zone affix.
+   - `unique_mod_chance_boosts`: D2R keeps a map from unique mod to boost (`0x14049BB30`). Behavior 0 adds the boost
+     to the mod's weight, 1 makes it always picked, 2 never. Its pick (`0x14049E470`) uses the map.
+     - The defaults' boosts (mod 30 +6) apply to unique packs (`0x140499880`) and superuniques (`0x140499BA0`) in the
+       terrorized zone.
+     - A Herald gets those and then its tier's (mod 30 always, `0x140498810`).
