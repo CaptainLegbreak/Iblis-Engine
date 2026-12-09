@@ -1745,6 +1745,7 @@ static int QuestMonsterSwap(int nLevelId, const char* szFrom, const char* szTo);
 static int QuestSquares(int nLevelId, const char* szSet, int bIn);   // 0148
 static int QuestLevelSquare(int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol);   // 0161
 static int QuestCinematic(const char* szName, int bLeave);   // 0169
+static int QuestEnding(int nSquareX, int nSquareY, int nTicks, const char* szCinematic);   // 0174
 static int QuestMenuLine(int nRow, const char* szKey, int nX, int nFlags, int nValue);   // 0154
 static int QuestMenuShow(int nMenu, int bBig, int nSelected);
 static int QuestMenuClose();
@@ -1920,6 +1921,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestPlayerItem = &QuestPlayerItem;
         tEngine.QuestLevelSquare = &QuestLevelSquare;
         tEngine.QuestCinematic = &QuestCinematic;
+        tEngine.QuestEnding = &QuestEnding;
         Initialising() = pMod->sId;
         const int nBuilt = pfnInit(&tEngine);
         Initialising().clear();
@@ -4915,6 +4917,8 @@ struct IblisQuestSide
     unsigned int nGameSeed;   // the game's seed, as its levels are made from it
     // since 0169: a mod's cinematic for the event's player, then the game left if asked
     int (*pfnCinematic)(void* pGame, void* pPlayer, int nCinematic, int bLeave);
+    // since 0174: Diablo's ending: the level's other monsters die, each player's view goes to a place, then the cinematic
+    int (*pfnEnding)(void* pGame, void* pAt, int nX, int nY, int nTicks, int nCinematic);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -5142,6 +5146,18 @@ static int QuestCinematic(const char* szName, int bLeave)
     if (State().bLog)
         AppendFile(State().sBase + "ModLog.txt", std::string("  quest: cinematic ") + szName + (bLeave ? ", then the game left" : "") + "\r\n");
     return gpQuestSide->pfnCinematic(gpQuestSide->pGame, gpQuestSide->pPlayer, nCinematic, bLeave ? 1 : 0);
+}
+static int QuestEnding(int nSquareX, int nSquareY, int nTicks, const char* szCinematic)
+{
+    const int nCinematic = szCinematic ? ModCinematicIndex(szCinematic) : 0;
+    if (!gpQuestSide || !gpQuestSide->pAt || !gpQuestSide->pfnEnding || !nCinematic || nTicks < 0)
+        return 0;
+    const int nDone = gpQuestSide->pfnEnding(gpQuestSide->pGame, gpQuestSide->pAt, gpQuestSide->nOriginX + 2 * nSquareX + 1,
+                                             gpQuestSide->nOriginY + 2 * nSquareY + 1, nTicks, nCinematic);
+    if (State().bLog && nDone)
+        AppendFile(State().sBase + "ModLog.txt", "  quest: the ending, " + std::to_string(nDone - 1) + " other monsters died; after "
+            + std::to_string(nTicks) + " ticks the cinematic " + szCinematic + "\r\n");
+    return nDone;
 }
 static int QuestLevelSquare(int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol)
 {

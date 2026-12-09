@@ -1,0 +1,189 @@
+diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-09 13:07:20.542636350 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-09 13:07:19.589045482 -0800
+@@ -2746,11 +2746,58 @@
+ extern "C" void IBLIS_GDI_BeginWorld(int nWidth, int nHeight);
+ extern "C" void IBLIS_GDI_EndWorld();
+ 
++// Iblis Engine (0174): Diablo's ending, as the server asks (event 108, UI/text.cpp). As Diablo's M_DoDeath moves ViewX
++// and ViewY one square a tick (50 ms) toward Diablo on each axis, the view moves from the player toward the place, two
++// sub-tiles a tick on each axis, while the player's input is taken by no one (SCMD_WindowProc); after nTicks ticks (Diablo:
++// 140, PrepDoEnding) the cinematic plays and the game is left (Unknown_00482C70.cpp).
++static int gbIblisEnding, gnIblisEndingCinematic, gnIblisEndingTicks, gnIblisEndingX, gnIblisEndingY;
++static unsigned int gdwIblisEndingStart;
++extern "C" void IBLIS_StartEnding(int nCinematic, int nTicks, int nX, int nY)
++{
++    if (gbIblisEnding)
++        return;
++    gbIblisEnding = 1;
++    gnIblisEndingCinematic = nCinematic;
++    gnIblisEndingTicks = nTicks;
++    gnIblisEndingX = nX;
++    gnIblisEndingY = nY;
++    gdwIblisEndingStart = GetTickCount();
++}
++extern "C" int IBLIS_EndingActive()
++{
++    return gbIblisEnding;
++}
++static void GAME_IblisEndingShift(D2UnitStrc* pPlayer, int* pX, int* pY)
++{
++    if (!gbIblisEnding || !pPlayer)
++        return;
++    const int nSteps = (int)((GetTickCount() - gdwIblisEndingStart) * 2 / 50);   // sub-tiles moved on each axis
++    int nDX = gnIblisEndingX - CLIENTS_GetUnitX(pPlayer), nDY = gnIblisEndingY - CLIENTS_GetUnitY(pPlayer);
++    nDX = nDX < 0 ? (nDX < -nSteps ? -nSteps : nDX) : (nDX > nSteps ? nSteps : nDX);
++    nDY = nDY < 0 ? (nDY < -nSteps ? -nSteps : nDY) : (nDY > nSteps ? nSteps : nDY);
++    *pX += 16 * (nDX - nDY);
++    *pY += 8 * (nDX + nDY);
++}
++extern "C" void IBLIS_PlayModCinematic(int nCinematic, int bLeave);
++static int GAME_IblisEndingTick()
++{
++    if (!gbIblisEnding)
++        return 0;
++    gbLeftButtonDown = 0;
++    gbRightButtonDown = 0;
++    if (GetTickCount() - gdwIblisEndingStart < (unsigned int)gnIblisEndingTicks * 50)
++        return 0;
++    gbIblisEnding = 0;
++    IBLIS_PlayModCinematic(gnIblisEndingCinematic, 1);
++    return 1;
++}
++
+ static void GAME_PlaceView(D2UnitStrc* pPlayer, int nLeft, int nTop, int nRight, int nBottom)
+ {
+     VIEW_SetViewRects(gpClientView, nLeft, nTop, nRight, nBottom);
+     int nX = UNITS_GetClientCoordX(pPlayer) - (nRight - nLeft) / 2;
+     int nY = UNITS_GetClientCoordY(pPlayer) - (nBottom - nTop) / 2;
++    GAME_IblisEndingShift(pPlayer, &nX, &nY);   // Iblis Engine: Diablo's ending (0174)
+     VIEW_AdjustViewPos(&nX, &nY);
+     VIEW_SetViewPos(gpClientView, nX, nY);
+     VIEW_PrepareView(gpClientView, 0);
+@@ -2794,6 +2841,7 @@
+     int nX;
+     nX = UNITS_GetClientCoordX(pPlayer) - (tRect.nRight - tRect.nLeft) / 2;
+     nY = UNITS_GetClientCoordY(pPlayer) - (tRect.nBottom - tRect.nTop) / 2;
++    GAME_IblisEndingShift(pPlayer, &nX, &nY);   // Iblis Engine: Diablo's ending (0174)
+     VIEW_AdjustViewPos(&nX, &nY);
+     if (gnLastViewX != -1 || gnLastViewY != -1)
+     {
+@@ -4746,6 +4794,8 @@
+     }
+ 
+     RECORD_ReplayRecords();
++    if (GAME_IblisEndingTick())   // Iblis Engine: Diablo's ending over: its cinematic played, the game left (0174)
++        return 0;
+     if (gbLeftButtonDown)
+     {
+         GAME_StartClick();
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-09 13:07:20.651074440 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-09 13:07:19.588545591 -0800
+@@ -2241,6 +2241,7 @@
+ extern "C" void IBLIS_DiabloStoreShow(int nMenu, int bBig, int nSelected);
+ extern "C" void IBLIS_DiabloStoreClose();
+ extern "C" void IBLIS_PlayModCinematic(int nCinematic, int bLeave);   // Iblis Engine: Unknown_00482C70.cpp (0169)
++extern "C" void IBLIS_StartEnding(int nCinematic, int nTicks, int nX, int nY);   // Iblis Engine: GAME/Game.cpp (0174)
+ extern "C" void IBLIS_D1RefreshCollisionAt(D2ActiveRoomStrc* pRoom, int nLevelId);   // D2Common (0148)
+ void __fastcall TEXT_HandleEventMessage(D2GSPacketSrv5A* pPacket)
+ {
+@@ -2254,6 +2255,13 @@
+         gnIblisTerrorActs = (int)pPacket->dwParam;
+         return;
+     }
++    if (pPacket->nType == 108)
++    {
++        // Iblis Engine: Diablo's ending (D2Game/GAME/Clients.cpp; GAME/Game.cpp, 0174)
++        const unsigned char* pBytes = (const unsigned char*)pPacket->szText;
++        IBLIS_StartEnding((int)(pPacket->dwParam & 0xFFFF), (int)(pPacket->dwParam >> 16), pBytes[0] | (pBytes[1] << 8), pBytes[2] | (pBytes[3] << 8));
++        return;
++    }
+     if (pPacket->nType == 107)
+     {
+         // Iblis Engine: a mod's cinematic (D2Game/GAME/Clients.cpp; Unknown_00482C70.cpp, 0169)
+diff -ruN a/Source/D2Client/Unknown_00451E70.cpp b/Source/D2Client/Unknown_00451E70.cpp
+--- a/Source/D2Client/Unknown_00451E70.cpp	2026-12-09 13:07:19.939652881 -0800
++++ b/Source/D2Client/Unknown_00451E70.cpp	2026-12-09 13:07:19.589252681 -0800
+@@ -149,10 +149,14 @@
+ }
+ 
+ // 0x00451B30
++extern "C" int IBLIS_EndingActive();   // Iblis Engine: GAME/Game.cpp (0174)
+ D2_INTPTR __stdcall SCMD_WindowProc(void* hWnd, unsigned int uMessage, D2_UINTPTR wParam, D2_INTPTR lParam)
+ {
+     int bUseResult = 0;
+     D2_INTPTR lResult = 0;
++    // Iblis Engine: during Diablo's ending the player's keys and clicks go to no one, as Diablo stops its players (0174)
++    if (IBLIS_EndingActive() && ((uMessage >= 0x100 && uMessage <= 0x109) || (uMessage >= 0x201 && uMessage <= 0x20E)))
++        return DefWindowProcA(hWnd, uMessage, wParam, lParam);
+     RECORD_RecordInputMessage(uMessage, wParam, lParam);
+     if (!RECORD_IsReplayActive() || uMessage == 0x10)
+     {
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-09 13:07:20.651875846 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-09 13:07:19.588074275 -0800
+@@ -898,6 +898,8 @@
+     unsigned int nGameSeed;   // the game's seed, as its levels are made from it
+     // since 0169: a mod's cinematic for the event's player, then the game left if asked
+     int (*pfnCinematic)(void* pGame, void* pPlayer, int nCinematic, int bLeave);
++    // since 0174: Diablo's ending: the level's other monsters die, and each player's view goes to a place, then the cinematic
++    int (*pfnEnding)(void* pGame, void* pAt, int nX, int nY, int nTicks, int nCinematic);
+ };
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+ extern "C" int IBLIS_DropFlatAtXY(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nX, int nY, int nItemLevel, int nGold,
+@@ -1038,6 +1040,45 @@
+ // Iblis Engine: a mod's cinematic (0169): event message 107, which 1.14d's server never sends (D2Client/UI/text.cpp):
+ // the cinematic's number (the mods' "cinematics", from 1) and in its byte whether the player then leaves the game
+ extern "C" void IBLIS_SendEventWithByte(D2UnitStrc* pPlayer, int nType, unsigned int nParam, int nByte);
++// Iblis Engine: Diablo's ending (0174; monster.cpp M_DiabloDeath, M_DoDeath, PrepDoEnding). Every other monster of the
++// level where it happened dies where it stands, with no item and no experience (a player's own summons are kept), and
++// every player of the game is sent event message 108 (D2Client/UI/text.cpp): dwParam the cinematic and the ticks, the
++// text the place (x and y, two bytes each): his input stops, his view goes there, then the cinematic and the menu
++D2UnitStrc* __fastcall AIGENERAL_GetMinionOwner(D2UnitStrc* pUnit);
++void __fastcall SUNITDMG_KillMonster(D2GameStrc* pGame, D2UnitStrc* pDefender, D2UnitStrc* pAttacker, int bPetKill);
++extern "C" void IBLIS_SendEventWithText(D2UnitStrc* pPlayer, int nType, unsigned int nParam, const unsigned char* pBytes, int nBytes);
++static int IBLIS_QuestEndingSide(void* pG, void* pA, int nX, int nY, int nTicks, int nCinematic)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    D2UnitStrc* pAt = (D2UnitStrc*)pA;
++    if (!pGame || !pAt || !UNITS_GetRoom(pAt) || nCinematic <= 0 || nTicks < 0 || nX < 0 || nY < 0 || nX > 0xFFFF || nY > 0xFFFF)
++        return 0;
++    const int nLevelId = DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pAt));
++    D2UnitStrc* apDying[512];
++    int nDying = 0;
++    for (int i = 0; i < 128 && nDying < 512; ++i)
++        for (D2UnitStrc* pUnit = pGame->pUnitList[1][i]; pUnit && nDying < 512; pUnit = SUNIT_GetNextUnitFromList(pUnit))
++        {
++            if (pUnit == pAt || !UNITS_GetRoom(pUnit) || DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit)) != nLevelId
++                || pUnit->dwAnimMode == 0 || pUnit->dwAnimMode == 12)   // MONMODE_DEATH, MONMODE_DEAD
++                continue;
++            D2UnitStrc* pOwner = AIGENERAL_GetMinionOwner(pUnit);
++            if (pOwner && pOwner->dwUnitType == UNIT_PLAYER)
++                continue;
++            apDying[nDying++] = pUnit;
++        }
++    for (int i = 0; i < nDying; ++i)
++    {
++        apDying[i]->dwFlags |= 0x00020000;   // UNITFLAG_NOTC: nothing dropped (MONSTERMODE_TryDropTreasure)
++        SUNITDMG_KillMonster(pGame, apDying[i], 0, 0);   // no killer: no experience
++    }
++    const unsigned char aPlace[4] = { (unsigned char)nX, (unsigned char)(nX >> 8), (unsigned char)nY, (unsigned char)(nY >> 8) };
++    const int nSendTicks = nTicks > 0xFFFF ? 0xFFFF : nTicks;
++    for (int i = 0; i < 128; ++i)
++        for (D2UnitStrc* pUnit = pGame->pUnitList[0][i]; pUnit; pUnit = SUNIT_GetNextUnitFromList(pUnit))
++            IBLIS_SendEventWithText(pUnit, 108, (unsigned int)(nCinematic & 0xFFFF) | ((unsigned int)nSendTicks << 16), aPlace, 4);
++    return 1 + nDying;
++}
+ static int IBLIS_QuestCinematicSide(void* pG, void* pP, int nCinematic, int bLeave)
+ {
+     if (!pG || !pP || nCinematic <= 0)
+@@ -1132,7 +1173,7 @@
+                              &IBLIS_QuestSoundSide, bPlayer ? IBLIS_QuestPlayerClass(pPlayer) : "",
+                              bPlayer ? STATLIST_UnitGetStatValue(pPlayer, STAT_LEVEL, 0) : 0, &IBLIS_QuestTextSide, &IBLIS_QuestLogSide, &IBLIS_QuestSwapSide,
+                              &IBLIS_QuestSquaresSide, &IBLIS_QuestMenuSide, &IBLIS_QuestItemSide,
+-                             &IBLIS_QuestLevelSquareSide, nGameSeed, &IBLIS_QuestCinematicSide };
++                             &IBLIS_QuestLevelSquareSide, nGameSeed, &IBLIS_QuestCinematicSide, &IBLIS_QuestEndingSide };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
