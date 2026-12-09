@@ -1,0 +1,105 @@
+diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.cpp
+--- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-08 18:38:18.007897133 -0800
++++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-08 18:38:17.410208662 -0800
+@@ -1958,6 +1958,70 @@
+     return dwToken;
+ }
+ 
++// Iblis Engine: a mod class drawn from art made for another body (docs/MODDING.md, "Component roles"): its components
++// table names, per animation and component, where the token comes from: the body armour's look (light, medium or
++// heavy, from the tokens the table lists for that slot), the weapon held, the right or left hand's weapon, or the
++// shield, each item by its gfx code; a slot with no role, or whose item isn't held, isn't drawn. A mode with no art of
++// its own is drawn with its "mode" row's. Returns 0 when the component isn't drawn.
++extern "C" unsigned int IBLIS_ModClassModeArt(int nClass, unsigned int dwMode, unsigned int dwWClass);
++extern "C" int IBLIS_ModClassComponentRole(int nClass, unsigned int dwMode, unsigned int dwWClass, int nComponent,
++                                           unsigned int* pdwLooks, unsigned int dwPadding);
++static D2UnitStrc* GFXUTIL_ModHandItem(D2InventoryStrc* pInventory, int nBodyLoc, int bShield)
++{
++    D2UnitStrc* pItem = INVENTORY_GetItemFromBodyLoc(pInventory, nBodyLoc);
++    if (!pItem || !ITEMS_CanBeEquipped(pItem))
++        return 0;
++    if (bShield)
++        return ITEMS_CheckItemTypeIdByItemId(pItem->dwClassId, 51) ? pItem : 0;
++    return ITEMS_CheckItemTypeIdByItemId(pItem->dwClassId, 45) ? pItem : 0;   // a weapon (not a quiver)
++}
++
++static int GFXUTIL_ModComponentRole(D2UnitStrc* pUnit, D2InventoryStrc* pInventory, D2GfxDataStrc* pToken, D2ArmorCompsStrc* pComps)
++{
++    const unsigned int dwWClass = pToken->dwWClassToken;
++    if (const unsigned int dwArt = IBLIS_ModClassModeArt(pToken->nUnitIndex, pToken->dwModeToken, dwWClass))
++        pToken->dwModeToken = dwArt;
++    unsigned int aLooks[3] = {0, 0, 0};
++    const int nRole = IBLIS_ModClassComponentRole(pToken->nUnitIndex, pToken->dwModeToken, dwWClass, pToken->nComponent,
++                                                  aLooks, 0x2074696C & 0xFF000000);
++    if (nRole < 0)
++        return 1;   // no table: 1.14d's tokens
++    D2UnitStrc* pItem = 0;
++    switch (nRole)
++    {
++    case 1:
++    {
++        // the body armour's weight as 1.14d gives the torso's: 0 light, 1 medium, 2 heavy (armtype.txt's order)
++        const unsigned int nWeight = COMPOSIT_GetArmorTypeFromComponent(1, &pComps->n0);
++        const int nLook = nWeight < 3 ? (int)nWeight : 0;
++        pToken->dwArmorType = aLooks[nLook];
++        return aLooks[nLook] != 0;
++    }
++    case 2:
++        pItem = GFXUTIL_ModHandItem(pInventory, 4, 0);
++        if (!pItem)
++            pItem = GFXUTIL_ModHandItem(pInventory, 5, 0);
++        break;
++    case 3:
++        pItem = GFXUTIL_ModHandItem(pInventory, 4, 0);
++        break;
++    case 4:
++        pItem = GFXUTIL_ModHandItem(pInventory, 5, 0);
++        break;
++    case 5:
++        pItem = GFXUTIL_ModHandItem(pInventory, 4, 1);
++        if (!pItem)
++            pItem = GFXUTIL_ModHandItem(pInventory, 5, 1);
++        break;
++    default:
++        return 0;
++    }
++    if (!pItem)
++        return 0;
++    pToken->dwArmorType = ITEMS_GetAltGfx(pItem);
++    return pToken->dwArmorType != 0;
++}
++
+ // 0x004DB7B0
+ static int __stdcall GFXUTIL_ResolveUnitCelContext(D2UnitStrc* pUnit, D2GfxDataStrc* pToken, int nMode, int* pItemId)
+ {
+@@ -2052,6 +2116,8 @@
+ 
+             if (!pToken->dwArmorType)
+                 return 0;
++            if (pToken->nUnitIndex >= 7 && !GFXUTIL_ModComponentRole(pUnit, pInventory, pToken, &tComps))
++                return 0;
+             break;
+         }
+         case 1:
+diff -ruN a/Source/D2Common/COMPOSIT/Composit.cpp b/Source/D2Common/COMPOSIT/Composit.cpp
+--- a/Source/D2Common/COMPOSIT/Composit.cpp	2026-12-07 02:57:20.138032615 -0800
++++ b/Source/D2Common/COMPOSIT/Composit.cpp	2026-12-08 18:38:17.411488600 -0800
+@@ -371,6 +371,8 @@
+  if(full)wsprintfA(path,"%s\\%s\\COF\\%s%s%s.COF",prefix,c,c,m,w);else wsprintfA(path,"%s%s%s",c,m,w);
+ }
+ 
++extern "C" unsigned int IBLIS_ModClassModeArt(int nClass, unsigned int dwMode, unsigned int dwWClass);   // Iblis Engine
++
+ // 0x0064F5B0
+ void __stdcall D2Common_10884_COMPOSIT_unk(D2UnitStrc* unit,int cls,int mode,int type,D2InventoryStrc* inv,char* path,int* weapon,int full,int determine) {
+  unsigned int clsCode;
+@@ -384,6 +386,9 @@
+   if(determine){if(mode && mode!=17){int weaponId;*weapon=COMPOSIT_GetWeaponClassCode(unit,0,cls,mode,inv,&weaponId);}else *weapon=0x20687468;}
+   for(unsigned int i=0;i<gnCompositPlayerModeCount;++i)if(mode==gaCompositPlayerModes[i].nWeaponClassId)modeCode=gaCompositPlayerModes[i].code;
+   if(mode==11 && *weapon!=0x20736831 && *weapon!=0x20746831 && *weapon!=0x20736A31 && *weapon!=0x20746A31 && *weapon!=0x20737331 && *weapon!=0x20747331)*weapon=0x20687468;
++  // Iblis Engine: a mod class's mode with no art of its own uses another mode's COF and AnimData record (its
++  // components table's "mode" rows, docs/MODDING.md "Component roles"): a mercenary-drawn class kicks with its attack.
++  if(cls>=7){const unsigned int dwArt=IBLIS_ModClassModeArt(cls,modeCode,(unsigned int)*weapon);if(dwArt)modeCode=dwArt;}
+   COMPOSIT_FormatPathInto(path,clsCode,modeCode,weapon,"DATA\\GLOBAL\\CHARS",full,w,c,m);return;
+  }
+  case 1:{

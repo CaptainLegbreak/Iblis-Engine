@@ -118,6 +118,19 @@ struct ModClass
     std::string sOwnSkill;         // "ownSkill": the skills.txt name of the class's own skill, first in its spellbook (0067)
     bool bSpellbook = false;       // "skillPanel": "spellbook": the skill panel shows the classless skills the player has   // "skillPoints": false: no skill points from levels or quests (skills learned another way)
     bool bWholeSprite = false;   // "sprite": "whole": drawn from whole-body sprites (docs/MODDING.md, "Whole-sprite classes")   // "figure": stands on the create screen; without it the class is in its "Classes" list
+    // "art" "components": its component roles (docs/MODDING.md, "Component roles"), read on first use (ClassArt)
+    struct Anim
+    {
+        std::string sMode;                   // "mode" rows: another mode whose art and timing this one uses
+        signed char aRole[16];               // per component: -1 not listed, else a ComponentRole
+        std::string aLooks[16][3];           // body: its tokens for light, medium and heavy armour
+    };
+    mutable std::map<std::string, Anim> aAnims;   // mode + weapon class, upper case ("A11HS")
+    mutable bool bArtLoaded = false;
+    // "equip": the weapon looks (item gfx codes) it may wield in each weapon class, and its shield looks (0146)
+    bool bEquipLock = false;
+    std::map<std::string, std::set<std::string>> aEquip;   // weapon class ("1hs") -> looks; "shield" -> shield looks
+    bool bDualWield = false;     // "dualWield": true: a weapon in each hand, as the Barbarian (0146)
 };
 
 // A level a mod adds outside the act chains (manifest.json "places"): docs/MODDING.md, "Places".
@@ -1075,8 +1088,8 @@ void ReadManifest(Mod& tMod)
                 {
                     if (tMember.second.eType != Json::String || (tMember.first != "createScreen" && tMember.first != "skillIcons" && tMember.first != "skillTree" && tMember.first != "token"
                         && tMember.first != "spellBook" && tMember.first != "spellBookTabs" && tMember.first != "spellBookIcons"
-                        && tMember.first != "charSheet" && tMember.first != "charButtons"))
-                        Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has art \"" + tMember.first + "\"; art is createScreen, skillIcons, skillTree, spellBook, spellBookTabs, spellBookIcons, charSheet, charButtons (file names) or token (the two letters of its data\\global\\chars folder).");
+                        && tMember.first != "charSheet" && tMember.first != "charButtons" && tMember.first != "components"))
+                        Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has art \"" + tMember.first + "\"; art is createScreen, skillIcons, skillTree, spellBook, spellBookTabs, spellBookIcons, charSheet, charButtons, components (file names) or token (the two letters of its data\\global\\chars folder).");
                     tClass.aArt[tMember.first] = tMember.second.sValue;
                 }
             }
@@ -1091,6 +1104,31 @@ void ReadManifest(Mod& tMod)
                 if (pSprite->eType != Json::String || (pSprite->sValue != "whole" && pSprite->sValue != "layers"))
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"sprite\" that isn't \"whole\" or \"layers\".");
                 tClass.bWholeSprite = pSprite->sValue == "whole";
+            }
+            if (const Json* pEquip = tItem.Get("equip"))
+            {
+                if (pEquip->eType != Json::Object)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has an \"equip\" that isn't { \"1hs\": [\"axe\", ...], ..., \"shields\": [...] }.");
+                tClass.bEquipLock = true;
+                for (const auto& tMember : pEquip->aMembers)
+                {
+                    if (tMember.second.eType != Json::Array)
+                        Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has an \"equip\" \"" + tMember.first + "\" that isn't a list of item looks.");
+                    const std::string sKey = tMember.first == "shields" ? std::string("shield") : Lower(tMember.first);
+                    std::set<std::string>& aLooks = tClass.aEquip[sKey];
+                    for (const Json& tLook : tMember.second.aItems)
+                    {
+                        if (tLook.eType != Json::String || tLook.sValue.empty() || tLook.sValue.size() > 4)
+                            Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has an \"equip\" entry that isn't an item look (an items' gfx code, as \"axe\").");
+                        aLooks.insert(Lower(tLook.sValue));
+                    }
+                }
+            }
+            if (const Json* pDual = tItem.Get("dualWield"))
+            {
+                if (pDual->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"dualWield\" that isn't true or false.");
+                tClass.bDualWield = pDual->bValue;
             }
             if (const Json* pPanel = tItem.Get("skillPanel"))
             {
@@ -7143,4 +7181,178 @@ extern "C" int IBLIS_ModMenuApply(const char** pszProblem)
     // time"): this process's windows go first, then the process, before the new one is far enough to look.
     EnumThreadWindows(GetCurrentThreadId(), [](HWND hWnd, LPARAM) -> BOOL { DestroyWindow(hWnd); return TRUE; }, 0);
     ExitProcess(0);
+}
+
+// ---- Component roles, the equip lock and dual wielding (docs/MODDING.md, "Component roles", "Equip lock") ----
+//
+// A class drawn from art made for another body (the Scions' mercenary sprites) lists, per animation (mode and weapon
+// class) and component, where the component's token comes from: "art" "components" names a tab-separated table,
+// Mode, WClass, Component, Role, Tokens. Roles: body (the body armour's look: Tokens lists its light, medium and heavy
+// tokens, a missing heavier one taking the one before), weapon (the weapon held, either hand), right and left (the
+// weapon in that hand), shield, none (not drawn); and, with Component "*", mode: the animation is drawn and timed with
+// the mode in Tokens (a kick with the attack). Read once, at first use, under a lock: the server's thread asks too.
+namespace
+{
+std::mutex gArtLock;
+
+std::string ArtToken(unsigned int dwToken)   // a game token (four bytes, padded with spaces or zeros) in upper case
+{
+    std::string s;
+    for (int i = 0; i < 4; ++i)
+    {
+        const char c = (char)((dwToken >> (8 * i)) & 0xFF);
+        if (!c || c == ' ')
+            break;
+        s += (char)toupper((unsigned char)c);
+    }
+    return s;
+}
+
+const ModClass* ClassWithArt(int nClass)
+{
+    if (nClass < 7)
+        return nullptr;
+    int n = 7;
+    for (const auto& pMod : State().aMods)
+        for (const ModClass& tClass : pMod->aClasses)
+            if (n++ == nClass)
+            {
+                const auto itFile = tClass.aArt.find("components");
+                if (itFile == tClass.aArt.end())
+                    return nullptr;
+                std::lock_guard<std::mutex> tGuard(gArtLock);
+                if (!tClass.bArtLoaded)
+                {
+                    static const char* const kComponents[16] = {"HD", "TR", "LG", "RA", "LA", "RH", "LH", "SH",
+                                                                 "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"};
+                    static const char* const kRoles[] = {"none", "body", "weapon", "right", "left", "shield"};
+                    std::string sFile = itFile->second;
+                    std::replace(sFile.begin(), sFile.end(), '/', '\\');
+                    const std::string sText = ReadModFile(*pMod, Lower(sFile));
+                    if (sText.empty())
+                        Fail("The mod \"" + pMod->sId + "\": the class \"" + tClass.sName + "\"'s components table " + itFile->second + " isn't in the mod.");
+                    const std::vector<std::string> aLines = SplitLines(sText);
+                    for (size_t nLine = 1; nLine < aLines.size(); ++nLine)
+                    {
+                        const std::vector<std::string> aCells = SplitTabs(aLines[nLine]);
+                        if (aCells.size() < 4 || aCells[0].empty())
+                            continue;
+                        const std::string sWhere = itFile->second + " line " + std::to_string(nLine + 1);
+                        std::string sKey = aCells[0] + aCells[1];
+                        for (char& c : sKey)
+                            c = (char)toupper((unsigned char)c);
+                        auto itAnim = tClass.aAnims.find(sKey);
+                        if (itAnim == tClass.aAnims.end())
+                        {
+                            ModClass::Anim tNew;
+                            memset(tNew.aRole, -1, sizeof(tNew.aRole));
+                            itAnim = tClass.aAnims.emplace(sKey, tNew).first;
+                        }
+                        const std::string sRole = Lower(aCells[3]);
+                        if (aCells[2] == "*")
+                        {
+                            if (sRole != "mode" || aCells.size() < 5 || aCells[4].size() != 2)
+                                Fail("The mod \"" + pMod->sId + "\": " + sWhere + ": a \"*\" row is Mode, WClass, *, mode, and the mode to use.");
+                            std::string sMode = aCells[4];
+                            for (char& c : sMode)
+                                c = (char)toupper((unsigned char)c);
+                            itAnim->second.sMode = sMode;
+                            continue;
+                        }
+                        int nComponent = -1, nRole = -1;
+                        for (int i = 0; i < 16; ++i)
+                            if (Lower(aCells[2]) == Lower(kComponents[i]))
+                                nComponent = i;
+                        for (int i = 0; i < 6; ++i)
+                            if (sRole == kRoles[i])
+                                nRole = i;
+                        if (nComponent < 0 || nRole < 0)
+                            Fail("The mod \"" + pMod->sId + "\": " + sWhere + ": the component is HD, TR, LG, RA, LA, RH, LH, SH or S1 to S8, and the role body, weapon, right, left, shield or none.");
+                        itAnim->second.aRole[nComponent] = (signed char)nRole;
+                        if (nRole == 1)
+                        {
+                            std::vector<std::string> aLooks;
+                            std::string sLooks = aCells.size() > 4 ? aCells[4] : std::string(), sLook;
+                            for (char c : sLooks + ",")
+                                if (c == ',')
+                                {
+                                    if (!sLook.empty())
+                                        aLooks.push_back(sLook);
+                                    sLook.clear();
+                                }
+                                else if (c != ' ')
+                                    sLook += c;
+                            if (aLooks.empty() || aLooks.size() > 3)
+                                Fail("The mod \"" + pMod->sId + "\": " + sWhere + ": a body row lists one to three tokens, for light, medium and heavy armour.");
+                            for (int i = 0; i < 3; ++i)
+                                itAnim->second.aLooks[nComponent][i] = Lower(aLooks[std::min<size_t>(i, aLooks.size() - 1)]);
+                        }
+                    }
+                    tClass.bArtLoaded = true;
+                }
+                return &tClass;
+            }
+    return nullptr;
+}
+
+const ModClass::Anim* AnimOf(const ModClass* pClass, unsigned int dwMode, unsigned int dwWClass)
+{
+    const auto it = pClass->aAnims.find(ArtToken(dwMode) + ArtToken(dwWClass));
+    return it == pClass->aAnims.end() ? nullptr : &it->second;
+}
+
+unsigned int AsToken(const std::string& s, unsigned int dwPadding)   // s as a game token, padded as the token it replaces
+{
+    unsigned int dw = dwPadding;
+    for (size_t i = 0; i < s.size() && i < 4; ++i)
+        dw = (dw & ~(0xFFu << (8 * i))) | ((unsigned int)(unsigned char)s[i] << (8 * i));
+    return dw;
+}
+}
+
+// The mode a class's animation is drawn and timed with: dwMode itself, or its "mode" row's (D2Common's
+// D2Common_10884, which names both the COF and the AnimData record). 0 when it has none.
+extern "C" unsigned int IBLIS_ModClassModeArt(int nClass, unsigned int dwMode, unsigned int dwWClass)
+{
+    const ModClass* pClass = ClassWithArt(nClass);
+    const ModClass::Anim* pAnim = pClass ? AnimOf(pClass, dwMode, dwWClass) : nullptr;
+    if (!pAnim || pAnim->sMode.empty())
+        return 0;
+    return AsToken(pAnim->sMode, dwMode & 0xFFFF0000u);
+}
+
+// A component's role in a class's animation (after its mode row): -1 when the class has no table (1.14d's tokens),
+// else 0 none, 1 body (pdwLooks: its light, medium and heavy tokens, padded as dwPadding), 2 weapon, 3 right,
+// 4 left, 5 shield; a component the animation doesn't list is none.
+extern "C" int IBLIS_ModClassComponentRole(int nClass, unsigned int dwMode, unsigned int dwWClass, int nComponent,
+                                           unsigned int* pdwLooks, unsigned int dwPadding)
+{
+    const ModClass* pClass = ClassWithArt(nClass);
+    if (!pClass)
+        return -1;
+    const ModClass::Anim* pAnim = AnimOf(pClass, dwMode, dwWClass);
+    if (!pAnim || nComponent < 0 || nComponent >= 16 || pAnim->aRole[nComponent] < 0)
+        return 0;
+    if (pAnim->aRole[nComponent] == 1)
+        for (int i = 0; i < 3; ++i)
+            pdwLooks[i] = AsToken(pAnim->aLooks[nComponent][i], dwPadding);
+    return pAnim->aRole[nComponent];
+}
+
+// Whether a class may equip an item ("equip"): 1 yes, 0 no, -1 the class has no lock. dwLook is the item's gfx code;
+// dwWClass the weapon class it is wielded as (two-handed or not), 0 for a shield.
+extern "C" int IBLIS_ModClassEquipAllowed(int nClass, unsigned int dwLook, unsigned int dwWClass, int bShield)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    if (!pClass || !pClass->bEquipLock)
+        return -1;
+    const auto it = pClass->aEquip.find(bShield ? std::string("shield") : Lower(ArtToken(dwWClass)));
+    return it != pClass->aEquip.end() && it->second.count(Lower(ArtToken(dwLook))) ? 1 : 0;
+}
+
+// Whether a class holds a weapon in each hand as the Barbarian does ("dualWield": true).
+extern "C" int IBLIS_ModClassDualWield(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && pClass->bDualWield;
 }

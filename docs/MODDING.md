@@ -341,6 +341,27 @@ the create screen for at most eight.
 - **DC6 files for units**: a player, monster, object or missile sprite that a mod brings as a `.dc6` and that no mod
   brings as a `.dcc` is read as the `.dc6` (Diablo II itself reads `.dcc` for nearly every unit). That is how whole-body
   sprites, which are already cut frame by frame, come in.
+- **Component roles** (`"art"` `"components"`, engine/patches/0145-component-roles.patch): for a class drawn from
+  art made for another body, as the Scions' sprites are mercenary art whose weapon and shield pieces sit on spare
+  component slots, a tab-separated table (`Mode`, `WClass`, `Component`, `Role`, `Tokens`) says per animation and
+  component where its token comes from: `body` (the body armour's weight: `Tokens` lists the light, medium and heavy
+  tokens, `LIT,MED,HVY`, a missing heavier one taking the one before; a helm slot can list `FHM,GHM`), `weapon` (the
+  weapon held), `right` and `left` (the weapon in that hand, for a class that holds two), `shield`, or `none` (not
+  drawn); the token of a weapon or shield role is the item's look (items' gfx code, `ssd`, `buc`), and a component with
+  nothing in its hand is not drawn. A row with Component `*` and Role `mode` draws and times an animation the art lacks
+  with another (`KK 1HS * mode A1`: the kick with the attack); the COF and its animdata record are both looked up under
+  that mode. A component the table doesn't list for an animation isn't drawn; a class without the table is drawn as
+  before. The character list's preview has no items, so it shows the body only.
+- **Equip lock** (`"equip"`, engine/patches/0146-equip-lock.patch): `{"1hs": ["axe", "ssd", ...], "1ht": [...], ...,
+  "shields": ["buc", ...]}`, the looks (gfx codes) the class may wield in each weapon class (a two-handed weapon by its
+  two-handed class, others by their one-handed one) and the shields it may wear. Any other weapon or shield is shown in
+  red and can't be equipped, as an item the player lacks the strength for (the item's text doesn't say why). Without
+  `"equip"` the class may use whatever its stats allow. The Scions' packer writes each class's lists from the looks
+  its art has.
+- **Two weapons** (`"dualWield": true`, the same patch): the class may hold a one-handed weapon in each hand, as the
+  Barbarian does (1.14d's three checks: `UNITS_CanDualWield`, `INVENTORY_CanItemsBeWieldedTogether` and the item
+  mode's two-weapon flag). Its weapon class still comes from the right hand's weapon, so its art draws the left one with
+  a `left` role.
 - **Its voice and body sounds**: `"soundPrefix": "warlock"` plays, in place of each base-class sound named
   `<base>_x` (necromancer_hit_1, necromancer_cantcarry_1, necromancer_act1_complete_andariel), the row named
   `warlock_x` when the sound table has one (the mod adds those rows in `sounds.txt`); the rest stay the base's
@@ -355,7 +376,7 @@ the create screen for at most eight.
   1.14d does for a class id outside the seven. 1.14d's columns are all the same.
 - **Not yet:** the Battle.net and TCP/IP screens (their class lists and ladder buttons have seven entries), the
   class's own inventory layout, and class-only checks written against a stock
-  class id (an Assassin's claws, a Barbarian's two-handed swords), which a new class doesn't get from its base.
+  class id (an Assassin's claws, a Barbarian's two-handed swords; his two weapons a class gets with `"dualWield"`), which a new class doesn't get from its base.
 
 ## Places outside the acts
 
