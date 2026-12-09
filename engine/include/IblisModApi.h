@@ -558,6 +558,13 @@ typedef struct IblisEngine
      * (Diablo's ending after Diablo's death: DoEnding's movies, then the menu). A movie that can't be read is
      * skipped. Returns 1 when sent. */
     int (*QuestCinematic)(const char* szName, int bLeave);
+    /* engine/patches/0174, from a quest.event behaviour: Diablo's ending after Diablo's death (monster.cpp M_DiabloDeath,
+     * M_DoDeath, PrepDoEnding). Every other monster of the level where the event happened dies where it stands, with no
+     * item and no experience (a player's own summons are kept); then each player of the game stops taking input, his
+     * view moves toward square (nSquareX, nSquareY) one square a tick (50 ms, Diablo's) on each axis, and after nTicks
+     * ticks (Diablo: 140) the mods' cinematic szName plays and he leaves the game, as QuestCinematic with bLeave.
+     * Returns 1 plus the monsters that died, 0 when not done (no such cinematic, or the event has no unit). */
+    int (*QuestEnding)(int nSquareX, int nSquareY, int nTicks, const char* szCinematic);
 } IblisEngine;
 #define IBLIS_MENU_CENTRED 1
 #define IBLIS_MENU_CHOOSABLE 2

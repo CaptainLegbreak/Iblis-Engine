@@ -598,6 +598,15 @@ each movie a file the game reads (in the mod, as `data\\global\\...`). A `quest.
 and Exit does: Diablo's ending after Diablo's death. Keys and clicks still queued for the game before a movie don't
 skip it. The movies play where 1.14d plays its own (`-sdl`, the default, or the DirectDraw and Direct3D renderers);
 the x64 build reads Bink (`.bik`) and Smacker (`.smk`, Iblis-64 #81).
+`QuestEnding(x, y, ticks, name)` (engine/patches/0174-quest-ending.patch) is Diablo's death as Diablo plays it
+(monster.cpp `M_DiabloDeath`, `M_DoDeath`, `PrepDoEnding`). Every other monster of the level where the event happened
+dies where it stands, with no item and no experience. Only monsters in rooms in play exist to die; a player's own
+summons are kept. Then each player of the game stops taking keys and clicks (moving the mouse still shows the
+cursor). His view moves from him toward square (x, y), two sub-tiles (one Diablo square) every 50 ms on each axis, as
+Diablo moves its view one square a tick. After `ticks` ticks of 50 ms (Diablo: 140, seven seconds), the cinematic plays
+and he leaves the game, as `QuestCinematic(name, 1)`. A call while an ending is already under way is ignored on the
+client. The player is not made invulnerable meanwhile: Diablo stops its players instead, which only matters for a
+missile already in flight.
 A cinematic can also be `{ "title": "a string key", "movies": [ ... ] }`, and a manifest's `"cinematicsTab"` (a string
 key, the tab's name) gives the main menu's Cinematics screen a second tab (engine/patches/0171-cinematics-tab.patch):
 the two tabs, Diablo II and the mod's, stand where the screen's title was, and the mod's lists its cinematics that
