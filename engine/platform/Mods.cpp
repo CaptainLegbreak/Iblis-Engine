@@ -3563,6 +3563,11 @@ static const char* const kIntColumns[][2] = {
     { "charstats", "healthpotionpercent" },   // 0223: the percent of a healing potion the class gets
     { "charstats", "manapotionpercent" },     // 0223: the percent of a mana potion the class gets
     { "levels", "preventtownportal" },        // 0224: no Town Portal from the level
+    { "monstats", "bindminlevel" },           // 0226: Bind Demon's least base level for the monster, any quality
+    { "superuniques", "bindhp" },             // 0226: a superunique's own monpet.txt row: its bind life percent,
+    { "superuniques", "boundmaxhp" },         // its bound life cap,
+    { "superuniques", "boundmaxhpplayer" },   // what each player past the first adds to it,
+    { "superuniques", "bindminlevel" },       // and Bind Demon's least base level for it
     { "skills", "manawhole" },               // 0312: 1: the row's cost at a level in whole points, the fraction dropped (Diablo's Fire Bolt)
     { "skills", "manacharlevel" },           // 0312: whole points of mana each character level adds (Diablo's Healing: 2)
     { "monstats", "hitmaxlifedrain" },        // 0311: whole points of maximum life a landed melee hit takes for good (Diablo's Black Death)
@@ -3627,6 +3632,11 @@ static const char* const kStrColumns[][2] = {
     { "monstats", "consumestat3" }, { "monstats", "consumepar3" }, { "monstats", "consumecalc3" },
     { "monstats", "consumestat4" }, { "monstats", "consumepar4" }, { "monstats", "consumecalc4" },
     { "monstats", "consumestat5" }, { "monstats", "consumepar5" }, { "monstats", "consumecalc5" },
+    { "superuniques", "consumestat1" }, { "superuniques", "consumepar1" }, { "superuniques", "consumecalc1" },   // 0226
+    { "superuniques", "consumestat2" }, { "superuniques", "consumepar2" }, { "superuniques", "consumecalc2" },
+    { "superuniques", "consumestat3" }, { "superuniques", "consumepar3" }, { "superuniques", "consumecalc3" },
+    { "superuniques", "consumestat4" }, { "superuniques", "consumepar4" }, { "superuniques", "consumecalc4" },
+    { "superuniques", "consumestat5" }, { "superuniques", "consumepar5" }, { "superuniques", "consumecalc5" },
 };
 static const int knStrColumns = (int)(sizeof(kStrColumns) / sizeof(kStrColumns[0]));
 
@@ -3788,13 +3798,22 @@ struct ConsumeCalc
 };
 
 // Consume bonus nIndex (0-4) of monstats record nMonster (monpet.txt's consumestat, consumepar, consumecalc, D2R's
-// 0x140521970): 1 and the stat, its layer and value, or 0 where the row has none or names what the game lacks.
-extern "C" int IBLIS_ModConsumeBonus(int nMonster, int nIndex, int nDiff, int (*pfnSkill)(void* pCtx, int nSkill, int bBase),
-    void* pCtx, int* pnStat, int* pnLayer, int* pnValue)
+// 0x140521970), or of superunique nSuperUnique's own row when it has bonuses (0226; -1 for none): 1 and the stat, its
+// layer and value, or 0 where the row has none or names what the game lacks.
+extern "C" int IBLIS_ModConsumeBonus(int nMonster, int nSuperUnique, int nIndex, int nDiff,
+    int (*pfnSkill)(void* pCtx, int nSkill, int bBase), void* pCtx, int* pnStat, int* pnLayer, int* pnValue)
 {
     if (nIndex < 0 || nIndex > 4)
         return 0;
-    const std::string sStat = Lower(StrColumn(nIndex * 3, nMonster));
+    int nBase = 0;
+    if (nSuperUnique >= 0)
+        for (int i = 0; i < 15; i += 3)
+            if (!StrColumn(15 + i, nSuperUnique).empty())
+            {
+                nBase = 15;
+                nMonster = nSuperUnique;
+            }
+    const std::string sStat = Lower(StrColumn(nBase + nIndex * 3, nMonster));
     if (sStat.empty())
         return 0;
     int nStat = -1;
@@ -3805,7 +3824,7 @@ extern "C" int IBLIS_ModConsumeBonus(int nMonster, int nIndex, int nDiff, int (*
     if (nStat < 0)
         return 0;
     int nLayer = 0;
-    const std::string sPar = Lower(StrColumn(nIndex * 3 + 1, nMonster));
+    const std::string sPar = Lower(StrColumn(nBase + nIndex * 3 + 1, nMonster));
     if (!sPar.empty())
     {
         nLayer = -1;
@@ -3816,7 +3835,7 @@ extern "C" int IBLIS_ModConsumeBonus(int nMonster, int nIndex, int nDiff, int (*
         if (nLayer < 0)
             nLayer = std::atoi(sPar.c_str());
     }
-    ConsumeCalc tCalc = { StrColumn(nIndex * 3 + 2, nMonster).c_str(), nDiff, pfnSkill, pCtx };
+    ConsumeCalc tCalc = { StrColumn(nBase + nIndex * 3 + 2, nMonster).c_str(), nDiff, pfnSkill, pCtx };
     const int nValue = tCalc.Ternary();
     if (tCalc.bBad)
         return 0;
