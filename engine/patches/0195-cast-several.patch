@@ -1,0 +1,35 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillAma.cpp b/Source/D2Game/SKILLS/SkillAma.cpp
+--- a/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 18:19:49.571443642 -0800
++++ b/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 18:19:48.541372562 -0800
+@@ -1288,3 +1288,31 @@
+             SUNITDMG_KillMonster(pGame, pPet, pPet, 1);
+     }
+ }
++
++// Iblis Engine (engine/patches/0195): server do 174, a skill that casts others. Each skill its `sumskill1`-`sumskill5`
++// names runs its own server do function for the caster, at the level its `sumsk1calc`-`sumsk5calc` gives (this skill's
++// level where a calc gives none above 0). For Iblis: Scions' Call the Ancients, which calls the three echoes at once.
++// Nothing else names do 174.
++typedef int (__fastcall* IblisSkillDoFunc)(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel);
++extern IblisSkillDoFunc gpfnSkillSrvDoFunctions[];
++int __fastcall SKILLS_IblisSrvDo174_CastSeveral(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pGame || !pUnit || !pSkillsTxtRecord)
++        return 0;
++    int nDone = 0;
++    for (int i = 0; i < 5; ++i)
++    {
++        const int nOther = pSkillsTxtRecord->wSumSkill[i];
++        D2SkillsTxt* pOther = nOther >= 0 ? SKILLS_GetSkillsTxtRecord(nOther) : 0;
++        if (!pOther || nOther == nSkillId || pOther->wSrvDoFunc <= 0 || pOther->wSrvDoFunc == 174 || pOther->wSrvDoFunc >= 192
++            || !gpfnSkillSrvDoFunctions[pOther->wSrvDoFunc])
++            continue;
++        int nLevel = (int)pSkillsTxtRecord->dwSumSkCalc[i] >= 0 ? SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwSumSkCalc[i], nSkillId, nSkillLevel) : 0;
++        if (nLevel <= 0)
++            nLevel = nSkillLevel;
++        nDone |= gpfnSkillSrvDoFunctions[pOther->wSrvDoFunc](pGame, pUnit, nOther, nLevel) ? 1 : 0;
++    }
++    return nDone;
++}
++static const int gbIblisSrvDo174 = (SKILLS_RegisterSrvDoFunction(174, &SKILLS_IblisSrvDo174_CastSeveral), 1);

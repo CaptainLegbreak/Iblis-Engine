@@ -226,6 +226,13 @@ changes.
   in an attack or skill mode. Iblis: Scions' Madawc throws when he throws, Talic sweeps when he swings, Korlic leaps
   when he leaps.
 
+### A skill that casts others
+
+A skills.txt row with server do function 174 (engine/patches/0195-cast-several.patch; Iblis: Scions' Call the
+Ancients) runs, for the caster, the server do function of each skill its `sumskill1`-`sumskill5` name, at the level
+its `sumsk1calc`-`sumsk5calc` gives, or its own level where a calc gives none above 0. Without a row naming do 174
+nothing changes.
+
 ### Thrown potion stats
 
 A mod's itemstatcost.txt can name four stats the engine reads for thrown items (engine/patches/0186-potion-stats.patch;
