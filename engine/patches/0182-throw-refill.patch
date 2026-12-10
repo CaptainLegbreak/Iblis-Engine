@@ -1,0 +1,78 @@
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-09 15:58:37.619381637 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-09 15:58:36.104893663 -0800
+@@ -2488,6 +2488,14 @@
+     IBLIS_FormsUpdatePlayer(CLIENTS_GetPlayerFromClient(pClient, 0));
+ }
+ 
++// Iblis Engine: a mod class's thrown weapons refilled from his other replenishing quantity (D2Game ITEMS/ItemMode.cpp;
++// engine/patches/0182)
++extern "C" void IBLIS_ThrowRefillPlayer(D2GameStrc* pGame, D2UnitStrc* pUnit);
++static void __fastcall IBLIS_ThrowRefillClient(D2ClientStrc* pClient, void* pContext)
++{
++    IBLIS_ThrowRefillPlayer((D2GameStrc*)pContext, CLIENTS_GetPlayerFromClient(pClient, 0));
++}
++
+ void __fastcall GAME_UpdateProgress(D2GameStrc* pGame)
+ {
+     const int nDebugBreakTrigger = pGame->nDebugBreakTrigger;
+@@ -2546,6 +2554,7 @@
+     // without a mod's "forms" nothing is checked
+     if (IBLIS_FormsActive())
+         GAME_ForEachIngameClient(pGame, IBLIS_FormsClient, 0);
++    GAME_ForEachIngameClient(pGame, IBLIS_ThrowRefillClient, pGame);   // Iblis Engine (0182)
+ }
+ 
+ // 0x0052D240
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-09 15:58:37.663640958 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-09 15:58:36.105920173 -0800
+@@ -3832,6 +3832,48 @@
+     }
+ }
+ 
++// Iblis Engine: a mod class's thrown weapons refill from his other replenishing quantity (engine/patches/0182).
++// For a player whose class has a manifest `throwOffhand` (engine/patches/0172), the item_replenish_quantity he has
++// beyond his equipped throwing weapons' own (a passive skill's, unlayered or in the thrown weapons' layer, as Iblis:
++// Scions' War Machine's with passiveitype `thro`, or an off-hand item's)
++// adds one to the quantity of each stackable throwing weapon in his hands, every 2500 / that value frames (at least
++// 25), as the weapons' own stat refills them. Any other player, and every player without such a class, is untouched.
++extern "C" const char* IBLIS_ModClassThrowOffhand(int nClass);   // engine/platform/Mods.cpp (0172)
++extern "C" void IBLIS_ThrowRefillPlayer(D2GameStrc* pGame, D2UnitStrc* pUnit)
++{
++    if (!pGame || !pUnit || pUnit->dwUnitType != UNIT_PLAYER || !IBLIS_ModClassThrowOffhand(pUnit->dwClassId) || !pUnit->pInventory)
++        return;
++    D2UnitStrc* apItems[2] = { INVENTORY_GetItemFromBodyLoc(pUnit->pInventory, 4), INVENTORY_GetItemFromBodyLoc(pUnit->pInventory, 5) };
++    // a passive with passiveitype keeps its stats in that item type's layer (as the masteries): a thrown weapon's
++    // (`thro`) is counted with the unlayered value
++    int nValue = STATLIST_UnitGetStatValue(pUnit, STAT_ITEM_REPLENISH_QUANTITY, 0)
++        + STATLIST_UnitGetStatValue(pUnit, STAT_ITEM_REPLENISH_QUANTITY, ITEMTYPE_THROWN_WEAPON);
++    for (int i = 0; i < 2; ++i)
++        if (apItems[i])
++            nValue -= STATLIST_UnitGetStatValue(apItems[i], STAT_ITEM_REPLENISH_QUANTITY, 0);
++    if (nValue <= 0)
++        return;
++    int nInterval = 2500 / nValue;
++    if (nInterval < 25)
++        nInterval = 25;
++    if (pGame->dwGameFrame % nInterval)
++        return;
++    D2ClientStrc* pClient = UnitGetClient(pUnit, ".\\ITEMS\\ItemMode.cpp", __LINE__);
++    for (int i = 0; i < 2; ++i)
++    {
++        D2UnitStrc* pItem = apItems[i];
++        if (!pItem || !ITEMS_CheckIfStackable(pItem)
++            || !(ITEMS_CheckIfThrowable(pItem) || STATLIST_UnitGetItemStatOrSkillStatValue(pItem, STAT_ITEM_THROWABLE, 0)))
++            continue;
++        const int nQuantity = STATLIST_UnitGetStatValue(pItem, STAT_QUANTITY, 0) + 1;
++        if (nQuantity > ITEMS_GetTotalMaxStack(pItem))
++            continue;
++        STATLIST_SetUnitStat(pItem, STAT_QUANTITY, nQuantity, 0);
++        if (pClient)
++            D2GAME_PACKETS_SendPacket0x3E(pClient, pItem, 1, STAT_QUANTITY, nQuantity, 0);
++    }
++}
++
+ typedef int (__stdcall* FARPROC)();
+ 
+ typedef void (__fastcall* EventCallbackFunction)(D2GameStrc* pGame, D2UnitStrc* pUnit);
