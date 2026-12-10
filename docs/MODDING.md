@@ -712,6 +712,13 @@ vendor's: its durability at its maximum, never ethereal and without sockets (eng
 Name a prefix by its row's key (a mod's prefix whose name Diablo II uses has its own key, as the Darkening's
 "darkening:Garnet"): the name alone finds Diablo II's row of that name.
 
+`UserItemInfo(id, &info)` (engine/patches/0198-user-item-info.patch), for the player a quest event or an object's
+operation acts for (as `UserItems`), tells of one of his items what a store needs to price it as Diablo does: its level;
+a magic item's prefix and suffix (each its row's key, and for each of the row's mods the value the item has of the mod's
+stat, with the row's range, so a mod can work back to the number Diablo drew); a unique's uniqueitems.txt index; its
+durability, defense, quantity and first charged skill. `UserGoldRoom()` is the gold he has room for (Diablo II's limit
+for his level, less what he carries), as Diablo's `StoreGoldFit` asks before a sale.
+
 ### Monster AI and population
 
 A mod's monsters can think in its native code (engine/patches/0025-monster-ai.patch; framework step D7). A monai.txt
