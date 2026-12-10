@@ -1,0 +1,72 @@
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-10 11:47:52.233060074 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-10 11:47:30.853027543 -0800
+@@ -1919,6 +1919,40 @@
+     return 0;
+ }
+ 
++const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback);   // Fog/Src/Excel/Excel.cpp
++extern "C" void* IBLIS_ModSkillDamageBehaviour(const char* szSkill);   // Iblis Engine: engine/platform/Mods.cpp (0313)
++extern "C" int IBLIS_ModSkillDamage(void* pfnBehaviour, const char* szSkill, int nSkillId, int nSkillLevel, int nCasterType,
++    int nCharLevel, int nStrength, int nDexterity, int nEnergy, int nVitality, int* pnMin, int* pnMax);
++
++// Iblis Engine (0313): a mod's skill.damage behaviour for a skill ("damage:<skill>"), looked up once per skill; the range
++// it gives (256ths) in place of the row's EMin/EMax, its levels and EDmgSymPerCalc: Diablo's spells grow with the
++// character's level and Magic. 0, and the row's own, without one.
++static int IBLIS_SkillDamageRange(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int* pnMin, int* pnMax)
++{
++    static void* apBehaviours[4096];   // by skill id: unknown, none (pNone) or the behaviour
++    static void* const pNone = (void*)&apBehaviours;
++    if (nSkillId < 0 || nSkillId >= sgptDataTables->nSkillsTxtRecordCount || nSkillId >= 4096)
++    {
++        return 0;
++    }
++
++    const char* szName = FOG_GetLinkNodeText(sgptDataTables->pSkillsLinker, nSkillId, 0);
++    if (!apBehaviours[nSkillId])
++    {
++        void* pfn = szName ? IBLIS_ModSkillDamageBehaviour(szName) : 0;
++        apBehaviours[nSkillId] = pfn ? pfn : pNone;
++    }
++    if (apBehaviours[nSkillId] == pNone)
++    {
++        return 0;
++    }
++
++    return IBLIS_ModSkillDamage(apBehaviours[nSkillId], szName, nSkillId, nSkillLevel, pUnit ? (int)pUnit->dwUnitType : -1,
++        pUnit ? STATLIST_UnitGetStatValue(pUnit, STAT_LEVEL, 0) : 0, pUnit ? STATLIST_UnitGetStatValue(pUnit, STAT_STRENGTH, 0) : 0,
++        pUnit ? STATLIST_UnitGetStatValue(pUnit, STAT_DEXTERITY, 0) : 0, pUnit ? STATLIST_UnitGetStatValue(pUnit, STAT_ENERGY, 0) : 0,
++        pUnit ? STATLIST_UnitGetStatValue(pUnit, STAT_VITALITY, 0) : 0, pnMin, pnMax);
++}
++
+ // 0x00644D50
+ int __stdcall SKILLS_GetMinElemDamage(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int bApplyMastery)
+ {
+@@ -1937,7 +1971,12 @@
+     {
+         int nDamage = (pSkillsTxtRecord->dwEMin + SKILLS_CalculateDamageBonusByLevel(nSkillLevel, pSkillsTxtRecord->dwEMinLev)) << pSkillsTxtRecord->nToHitShift;
+ 
+-        if (pSkillsTxtRecord->dwEDmgSymPerCalc != -1 && (nDamage > 256 || pSkillsTxtRecord->dwEMinLev[0]))
++        int nModMin, nModMax;   // Iblis Engine (0313): a mod's skill.damage behaviour
++        if (IBLIS_SkillDamageRange(pUnit, nSkillId, nSkillLevel, &nModMin, &nModMax))
++        {
++            nDamage = nModMin;
++        }
++        else if (pSkillsTxtRecord->dwEDmgSymPerCalc != -1 && (nDamage > 256 || pSkillsTxtRecord->dwEMinLev[0]))
+         {
+             int nBonus = SKILLS_EvaluateSkillFormulaInl(pUnit, pSkillsTxtRecord->dwEDmgSymPerCalc, nSkillId, nSkillLevel);
+ 
+@@ -1974,7 +2013,12 @@
+     {
+         int nDamage = (pSkillsTxtRecord->dwEMax + SKILLS_CalculateDamageBonusByLevel(nSkillLevel, pSkillsTxtRecord->dwEMaxLev)) << pSkillsTxtRecord->nToHitShift;
+ 
+-        if (pSkillsTxtRecord->dwEDmgSymPerCalc != -1)
++        int nModMin, nModMax;   // Iblis Engine (0313): a mod's skill.damage behaviour
++        if (IBLIS_SkillDamageRange(pUnit, nSkillId, nSkillLevel, &nModMin, &nModMax))
++        {
++            nDamage = nModMax;
++        }
++        else if (pSkillsTxtRecord->dwEDmgSymPerCalc != -1)
+         {
+             int nBonus = SKILLS_EvaluateSkillFormulaInl(pUnit, pSkillsTxtRecord->dwEDmgSymPerCalc, nSkillId, nSkillLevel);
+ 
