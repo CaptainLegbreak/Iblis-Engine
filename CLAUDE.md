@@ -16,3 +16,7 @@
   output.
 - One PR per step, each with a "What was checked" section. Sessions may merge their own PRs once the checks pass
   (the owner's permission, Dec 1 2026).
+- No C++ standard library in the game sources (x64/tree/Source, so every patch): no `<vector>`, `<unordered_map>`,
+  `<string>` or the like. The Linux build compiles them in MSVC-compatible mode, where those headers fail (clang:
+  `char16_t` undeclared). Use fixed arrays or the game's own allocators, and build for Linux before opening a PR
+  (`bash tools/linux_build.sh`). The owner's ruling, Dec 9 2026, after 0178 and 0190 broke the Linux build.
