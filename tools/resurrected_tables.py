@@ -606,6 +606,76 @@ SKILL_CHECKED = {
 }
 
 
+# R5 (2026-12-09): missiles.txt's changed 1.14d rows. Columns any missile's code reads the same way (its range, speed,
+# damage and the like) go as D2R has them; a row whose server function columns or params change is held until its
+# functions are checked (MISSILE_CHECKED). Range may be a formula: the engine compiles a Range that isn't a plain
+# number (D2Common/DATATBLS/MissileTbls.cpp) in place of Range + LevRange times the level, which D2R's "N + (lvl * M)"
+# rows equal.
+MISSILE_GENERIC = re.compile(r'^(range|vel|maxvel|accel|velev|levrange|etype|emin|emax|minelev\d|maxelev\d|edmgsympercalc|'
+                             r'elen|elevlen\d|mindamage|maxdamage|minlevdam\d|maxlevdam\d|dmgsympercalc|srcdamage|'
+                             r'srcmissdmg|applymastery|hitshift|explosionmissile|subloop|substart|substop|lastcollide|'
+                             r'collidetype|collidekill|collidefriend|collision|pierce|canslow|tohit|skill)$')
+# the client's columns (its functions, params and sounds) wait for the client steps, as skills' do
+MISSILE_SKIP = re.compile(r'^(pcltdofunc|pclthitfunc|cltparam\d|chitpar\d|cltcalc\d|chitcalc\d|clthitsubmissile\d|'
+                          r'cltsubmissile\d|clientcol|clientsend|travelsound|hitsound|progsound|progoverlay|explosion|'
+                          r'collidesound|holdanim|light|flicker|red|green|blue|initsteps|activate|loopanim|celfile|'
+                          r'animrate|animlen|animspeed|randstart|subloopsound|trans|qualified|nouniqmod|nomultishot)$')
+MISSILE_CHECKED = {}
+
+
+def missile_changes(load, column, a, plans, fix, report):
+    """D2R's changes to 1.14d's missiles.txt rows, as an update patch by row (R5): the rows whose every changed
+    server-side column is in MISSILE_GENERIC, or that MISSILE_CHECKED names. Returns the rows written and the rows
+    held (name: their other columns)."""
+    cell = lambda r, i: r[i] if 0 <= i < len(r) else ''
+    norm = lambda v: v.strip().strip('"').strip()
+    same = lambda x, y: norm(x).replace(' ', '').lower() == norm(y).replace(' ', '').lower() or {norm(x), norm(y)} <= {'', '0'}
+    bh, br = load(a.base, 'missiles')
+    dh, dr = load(a.d2r, 'missiles')
+    bk, dk = column(bh, 'missile'), column(dh, 'missile')
+    dlow = [c.lower() for c in dh]
+    known = {cell(r, bk).lower() for r in br} | {cell(r, plans['missiles'][3]).lower() for r in plans['missiles'][4]}
+    by_name = {cell(r, dk).lower(): r for r in dr}
+    changes, held = {}, {}
+    for n, rb in enumerate(br):
+        name = cell(rb, bk)
+        if not name:
+            continue
+        rd = by_name.get(name.lower())
+        if rd is None:
+            continue
+        cells, other = {}, []
+        for i, c in enumerate(bh):
+            cl = c.lower()
+            if i == bk or not c or c.startswith('*') or MISSILE_SKIP.match(cl) or cl not in dlow:
+                continue
+            v = cell(rd, dlow.index(cl))
+            if same(cell(rb, i), v):
+                continue
+            if not MISSILE_GENERIC.match(cl) and name not in MISSILE_CHECKED:
+                other.append(cl)
+                continue
+            v = fix(norm(v))
+            if cl == 'explosionmissile' and v and v.lower() not in known:
+                other.append('%s (%s)' % (cl, v))
+                continue
+            cells[c] = v if v else '*clear'
+        # D2R folded LevRange into a Range formula: clear LevRange where the row's Range became one
+        if 'range' in [k.lower() for k in cells] and not re.fullmatch(r'-?\d+', cells.get(bh[column(bh, 'range')], '0')):
+            lr = column(bh, 'levrange')
+            if lr >= 0 and norm(cell(rb, lr)) not in ('', '0'):
+                cells[bh[lr]] = '*clear'
+        if other:
+            held[name] = other
+        elif cells:
+            changes[n + 1] = dict({bh[bk]: name}, **cells)
+    if changes:
+        merge_update(a.out, 'missiles', bh[bk], changes)
+    report.append('%-13s %3d of 1.14d\'s rows changed as D2R has them (R5: generic columns)' % ('missiles', len(changes)))
+    report.append('missiles      %d changed rows held for R5\'s function checks' % len(held))
+    return changes, held
+
+
 def skill_changes(load, column, a, plans, fix, report):
     """D2R's changes to the seven classes' 1.14d skill rows whose every change is in SKILL_GENERIC, as an update
     patch by row. A formula or stat naming what the game lacks keeps the row as 1.14d has it. Returns the rows
@@ -1411,6 +1481,7 @@ def main():
 
     # D2R's changes to 1.14d's skill rows (docs/RESURRECTED.md, R3): the rows whose changes are all numbers
     skill_changes(load, column, a, plans, fix, report)
+    missile_changes(load, column, a, plans, fix, report)
 
     # D2R's changes to 1.14d's item rows (docs/RESURRECTED.md, R1)
     written, kept = item_changes(load, column, a, plans, fix, NEW_PROPERTIES)

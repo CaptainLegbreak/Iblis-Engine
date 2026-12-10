@@ -262,6 +262,17 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
    - Holy Bolt's and Fist of the Heavens' damage 15;
    - Whirlwind's stop functions.
 4. missiles.txt's 114 changed rows, the monster skills, and the descriptions (skilldesc, R6).
+   - **R5, missiles.txt (2026-12-09):** 103 of 1.14d's rows differ in D2R. The tool now writes a changed row when every
+     server-side column it changes is one any missile's code reads the same way (MISSILE_GENERIC: range, speed,
+     damage, mastery and the like). 45 rows are written.
+     - Ranges: D2R folds LevRange into a Range formula (`N + (lvl * M)`, equal to 1.14d's Range + LevRange times the
+       level). The engine already compiles a Range formula (D2Common/DATATBLS/MissileTbls.cpp), and LevRange is cleared
+       on those rows.
+     - Client columns (the client functions and params, sounds, light) are left as 1.14d has them, as R3 does for
+       skills. The client steps take them.
+     - 44 rows are held for function checks. Their params, hit params or server functions change (param1 32 times,
+       param2 7, shitpar1/2 9, a damage function 2, a hit function 1, dparam 2). Each needs its 1.14d and D2R
+       functions compared, as R3 did for skills.
 
 ## R2: D2R's new item rows
 
