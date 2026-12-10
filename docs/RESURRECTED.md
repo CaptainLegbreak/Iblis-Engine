@@ -345,10 +345,11 @@ that names something the game lacks keeps 1.14d's value, and the tool lists it.
     its hireling code, so they wait.
 - **The client columns** of the skill and missile rows the server passes took: 29 skill rows and 22 missile rows.
   These are client functions, missiles, sounds, overlays, `leftskill` and the client calcs and params.
-  - Held, waiting for their client functions:
-    - client start 55 (Impale);
-    - client start 54 (FetishInferno, Baal Inferno, MegademonInferno, Horror Arctic Blast);
-    - missile client do 69 and 70 (corpseexplosion, vine beast death).
+  - Client starts 55 (Impale: its Param9 as the client's attack rate, matching the server's start 7) and 54 (the
+    monster infernos) come with engine/patches/0204 (2026-12-09).
+  - Held: missile client do 69 and 70 (corpseexplosion, vine beast death). These are D2R's timed versions of client do
+    11, drawn on its own float clock (D2R 0x1401B69E0, 0x1401B6AD0), so 1.14d's do 11 stays until the client's visuals
+    are ported.
 - **Skill descriptions** (skilldesc, R6): written only with D2R's string files (`--strings`), since D2R's rows name
   its string keys. Without them, 1.14d's descriptions stay.
 - **Left for later:**

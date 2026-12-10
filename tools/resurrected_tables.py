@@ -945,7 +945,7 @@ def world_changes(load, column, a, plans, fix, report, d2r_text):
 
 # The client's numbers for skill and missile functions the engine has: 1.14d's, and D2R's past them that a port filled
 # (D2Client SKILLS_RegisterCltDoFunction, gpfnClientSkillStartFuncs, gpfnCltDoFuncs)
-CLIENT_SKILL_STARTS = set(range(0, 54)) | {56}
+CLIENT_SKILL_STARTS = set(range(0, 54)) | {54, 55, 56}
 CLIENT_SKILL_DOS = set(range(0, 97)) | {97, 99, 100, 101, 102, 105, 108, 109}
 CLIENT_MISSILE_DOS = set(range(0, 69)) | {71, 73}
 
