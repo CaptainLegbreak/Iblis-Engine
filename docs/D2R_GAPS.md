@@ -118,3 +118,10 @@ the Terror Zones on.
 Rebuilt again at #485 (R8): the tables report differs from R7's only in the monpet superunique rows, the Consume
 bonuses and `DropConditionCalc`; R7's mod and exe are in `D:\Diablo II\_old` (`iblis-resurrected-r7`,
 `IblisEngine64-resurrected-r7.exe`).
+
+Rebuilt again at #489 (R9): the tables tool from main (0229's shard conditions, 0230's `SpawnUniqueState` and the
+`hidedead` state's `hide`), the art and sound tools as R8's. The tables report differs from R8's only in the new
+`SpawnUniqueState` line; the art and sound reports are R8's. Every file was checked by MD5 against the build, except
+four case-only duplicates of the advanced stash art (`AdvStashGems.dc6` and `advstashgems.dc6`, the same bytes),
+which Windows keeps once, as in R8. The exe is main at #489. R8's mod and exe are in `D:\Diablo II\_old`
+(`iblis-resurrected-r8`, `IblisEngine64-resurrected-r8.exe`).
