@@ -1,0 +1,43 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillBar.cpp b/Source/D2Game/SKILLS/SkillBar.cpp
+--- a/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-09 22:36:49.124690821 -0800
++++ b/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-09 22:36:41.992392594 -0800
+@@ -2168,7 +2168,20 @@
+         SKILLS_SetParam3(pSkill, 6);
+     }
+ 
+-    SKILLS_SetFlags(pSkill, 0x1080);
++    // Iblis Engine (engine/patches/0203): in D2R's mode, start 41 follows D2R's 0x14056A150: a monster's path is
++    // pointed at the landing spot, and a player's leap gets its velocity here rather than at the first do 78
++    if (IBLIS_ModRotw() && pUnit->dwUnitType != UNIT_MONSTER)
++    {
++        SKILLS_SetVelocityForLeap(pGame, pUnit, pSkill);
++    }
++    else
++    {
++        SKILLS_SetFlags(pSkill, 0x1080);
++        if (IBLIS_ModRotw() && pUnit->pDynamicPath)
++        {
++            PATH_SetTargetPos(pUnit->pDynamicPath, nX, nY);
++        }
++    }
+     STATES_ToggleState(pUnit, 0x12, 1);
+ 
+     if (pTarget && STATES_CheckState(pTarget, STATE_UNINTERRUPTABLE))
+@@ -2260,6 +2273,17 @@
+     {
+         if (SKILLS_Leap(pGame, pSkill, pUnit))
+         {
++            // Iblis Engine (engine/patches/0203): in D2R's mode, a player's landing sends the skill's missile out in a
++            // ring, as D2R's do 78 (0x140568910) does (Leap Attack's shock wave, leapattack)
++            if (IBLIS_ModRotw() && pUnit->dwUnitType == UNIT_PLAYER)
++            {
++                const int nMissileId = SKILLS_GetProgressiveSkillMissileId(pUnit, nSkillId);
++                if (nMissileId >= 0 && nMissileId < sgptDataTables->nMissilesTxtRecordCount)
++                {
++                    SKILLS_CreateMissileRing(pGame, pUnit, pUnit, nMissileId, nSkillId, nSkillLevel, 0);
++                }
++            }
++
+             if (!SKILLS_FindLeapAttackTarget(pGame, pUnit, pSkill))
+             {
+                 D2GAME_EVENTS_Delete(pGame, pUnit, 1, 0);
