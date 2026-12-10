@@ -1,0 +1,64 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-10 01:19:41.181130691 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-10 01:19:39.897765053 -0800
+@@ -2906,6 +2906,43 @@
+     *pbRed = STATLIST_GetUnitBaseStat(pPlayer, tReq.nStat, 0) < tReq.nValue;
+ }
+ 
++// Iblis Engine (engine/patches/0209): the Resurrected mod's item level and most-sockets lines, each on when a mod's
++// manifest asks ("showItemLevel", "showMaxSockets"): "Item Level: N" for every item, and "Max Sockets: N" for an item
++// with no sockets yet whose type and level allow some (ITEMS_GetMaxSockets: the most the cube or Larzuk can give it)
++extern "C" int IBLIS_ModShowItemInfo(int nWhich);   // engine/platform/Mods.cpp
++unsigned char __stdcall ITEMS_GetMaxSockets(D2UnitStrc* pItem);
++static void IBLIS_AppendItemInfo(D2UnitStrc* pItem, Unicode* pText)
++{
++    pText->wChar = 0;
++    if (!pItem)
++        return;
++    char szLines[96];
++    szLines[0] = 0;
++    if (IBLIS_ModShowItemInfo(1) && ITEMS_CheckIfSocketable(pItem) && !ITEMS_CheckItemFlag(pItem, 0x800, __LINE__, __FILE__))
++    {
++        const int nMax = ITEMS_GetMaxSockets(pItem);
++        if (nMax > 0)
++            wsprintfA(szLines + strlen(szLines), "Max Sockets: %d\n", nMax);
++    }
++    if (IBLIS_ModShowItemInfo(0))
++        wsprintfA(szLines + strlen(szLines), "Item Level: %d\n", ITEMS_GetItemLevel(pItem));
++    // each line ends as the Strength requirement's does
++    int n = 0;
++    for (const char* p = szLines; *p && n < 0x7C; ++p)
++    {
++        if (*p == '\n')
++        {
++            pText[n].wChar = 0;
++            sub_00526700(pText, D2LANG_GetStringFromTblIndex(0xF9E));
++            while (pText[n].wChar)
++                ++n;
++            continue;
++        }
++        pText[n++].wChar = (unsigned char)*p;
++        pText[n].wChar = 0;
++    }
++}
++
+ // 0x00485170
+ static void __stdcall INV_AppendReqDex(D2ItemsTxt* pItemsTxt, int nBonus, Unicode* pText)
+ {
+@@ -8546,6 +8583,8 @@
+             int bRedModReq = 0;
+             Unicode wszModReq[0x80];
+             IBLIS_AppendModRequirement(gpHoverItem, pPlayer, wszModReq, &bRedModReq);   // Iblis Engine (engine/patches/0066)
++            Unicode wszItemInfo[0x80];
++            IBLIS_AppendItemInfo(gpHoverItem, wszItemInfo);   // Iblis Engine (engine/patches/0209)
+             INV_BuildItemName(gpHoverItem, wszName, 0x100);
+             sub_005267E0(wszText, INV_PrefixColorCode(wszEthSock, 3));
+ 
+@@ -8562,6 +8601,7 @@
+             Unicode::strcat(wszText, INV_PrefixColorCode(wszUnidentified, 1));
+             Unicode::strcat(wszText, INV_PrefixColorCode(wszAttackSpeed, 0));
+             Unicode::strcat(wszText, INV_PrefixColorCode(wszLevelReq, bRedLevel));
++            Unicode::strcat(wszText, INV_PrefixColorCode(wszItemInfo, 0));
+             Unicode::strcat(wszText, INV_PrefixColorCode(wszReqStr, bRedStr));
+             Unicode::strcat(wszText, INV_PrefixColorCode(wszModReq, bRedModReq));
+             Unicode::strcat(wszText, INV_PrefixColorCode(wszReqDex, bRedDex));

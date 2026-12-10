@@ -1900,6 +1900,9 @@ def main():
     }
     manifest['events'] = ['pandemonium']   # D2R's offline Pandemonium portals (engine/patches/0105)
     manifest['d2rMode'] = 'rotw'   # the owner's ruling (2026-12-08): the mod plays as D2R's Reign of the Warlock mode
+    # the conveniences' item level and socket display (docs/RESURRECTED.md, R5; engine/patches/0209)
+    manifest['showItemLevel'] = True
+    manifest['showMaxSockets'] = True
     if shared_stash:
         manifest['sharedStashPages'] = SHARED_STASH_PAGES   # D2R's shared stash (engine/patches/0113)
     close = skill_tree_close(os.path.join(a.out, 'data', 'global', 'ui', 'spells', 'skltree_w_back.dc6'))

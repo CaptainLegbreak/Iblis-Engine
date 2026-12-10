@@ -221,6 +221,8 @@ struct Mod
     std::map<std::string, std::string> aUiArt;   // "uiArt": what -> file, the screens of its "ui": "diablo" places (0075)
     std::vector<std::string> aEvents;   // "events": the D2R events it turns on, as "pandemonium" (IBLIS_ModEvent)
     int nSharedStashPages = 0;          // "sharedStashPages": D2R's shared stash and its page count (IBLIS_ModSharedStashPages)
+    bool bShowItemLevel = false;        // "showItemLevel": an item's level in its tooltip (IBLIS_ModShowItemLevel)
+    bool bShowMaxSockets = false;       // "showMaxSockets": an unsocketed item's most sockets in its tooltip
     bool bRotw = false;                 // "d2rMode": "rotw": the game plays as D2R's Reign of the Warlock mode (IBLIS_ModRotw)
     std::vector<ModForm> aForms;        // "forms": weapon-picked shape-shift forms (IBLIS_ModForm...)
     std::vector<ModPull> aPulls;        // "pulls": skills whose missiles pull (IBLIS_ModPull...)
@@ -981,6 +983,15 @@ void ReadManifest(Mod& tMod)
         if (pPages->eType != Json::Number || pPages->fValue < 0 || pPages->fValue > 16 || pPages->fValue != (int)pPages->fValue)
             Fail("The mod \"" + tMod.sId + "\": \"sharedStashPages\" in manifest.json is the number of shared stash pages, 0 to 16.");
         tMod.nSharedStashPages = (int)pPages->fValue;
+    }
+    for (const char* szKey : {"showItemLevel", "showMaxSockets"})
+    {
+        if (const Json* pShow = tManifest.Get(szKey))
+        {
+            if (pShow->eType != Json::Bool)
+                Fail("The mod \"" + tMod.sId + "\": \"" + szKey + "\" in manifest.json is true or false.");
+            (std::string(szKey) == "showItemLevel" ? tMod.bShowItemLevel : tMod.bShowMaxSockets) = pShow->bValue;
+        }
     }
     if (const Json* pMode = tManifest.Get("d2rMode"))
     {
@@ -2227,6 +2238,16 @@ extern "C" int IBLIS_ModSharedStashPages()
         if (pMod->nSharedStashPages > nPages)
             nPages = pMod->nSharedStashPages;
     return nPages;
+}
+
+// Whether a mod in the profile asks, with its manifest's "showItemLevel" (nWhich 0) or "showMaxSockets" (1), for the
+// item tooltip's item level or most sockets line (D2Client UI/inv.cpp, engine/patches/0209)
+extern "C" int IBLIS_ModShowItemInfo(int nWhich)
+{
+    for (const auto& pMod : State().aMods)
+        if (nWhich == 0 ? pMod->bShowItemLevel : pMod->bShowMaxSockets)
+            return 1;
+    return 0;
 }
 
 // Whether a mod in the profile asks, with its manifest's "d2rMode": "rotw", for the game to play as D2R's Reign of the
