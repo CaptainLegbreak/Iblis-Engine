@@ -112,6 +112,7 @@ struct ModClass
     bool bNoSkillPoints = false;
     int nBelt = -1;                // "belt": the belts.txt row (0 to 6) used while no belt is worn, -1 Diablo II's (0082)
     bool bTownWalk = false;        // "townWalk": true: in a town it walks, never runs (Diablo has no run) (0308)
+    int nSpellManaPercent = 100;   // "spellManaPercent": the part of a skill's mana cost it pays, before the row's minmana (0312)
     int nManaAdd = 0;              // "manaAdd": mana a new character has on top of its Energy, in 256ths (0091)
     bool bDiabloExperience = false;          // "experienceRule": "diablo": a kill's experience by Diablo's rule (0093)
     std::vector<unsigned int> aExperience;   // "experience": the experience each level starts at, from level 1; its length the top level (0092)
@@ -1539,6 +1540,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"townWalk\" that isn't true or false.");
                 tClass.bTownWalk = pTownWalk->bValue;
             }
+            if (const Json* pSpellMana = tItem.Get("spellManaPercent"))
+            {
+                if (pSpellMana->eType != Json::Number || pSpellMana->fValue < 1 || pSpellMana->fValue > 1000 || pSpellMana->fValue != (int)pSpellMana->fValue)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"spellManaPercent\" that isn't a whole number from 1 to 1000.");
+                tClass.nSpellManaPercent = (int)pSpellMana->fValue;
+            }
             if (const Json* pMana = tItem.Get("manaAdd"))
             {
                 if (pMana->eType != Json::Number || pMana->fValue < 0 || pMana->fValue > 1000)
@@ -2594,6 +2601,36 @@ extern "C" int IBLIS_ModClassTownWalk(int nClass)
     return pClass && pClass->bTownWalk ? 1 : 0;
 }
 
+// A skill's mana cost under a mod's rule (engine/patches/0312, D2Common/SKILLS/Skills.cpp IBLIS_SkillManaCost), in
+// 256ths, or -1 where none applies (1.14d's cost stands): the row's cost at the level (nRowCost), in whole points when
+// its ManaWhole says so, plus its ManaCharLevel a character level, then the part the caster's class pays
+// ("spellManaPercent"), and at least the row's minmana, as Diablo's GetManaAmount (devilution spells.cpp: the cost less
+// sManaAdj a spell level, Fire Bolt's fall halved, Healing's 2 a character level, the Sorcerer's half and the Rogue's
+// and Monk's three quarters, then sMinMana).
+extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);
+extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
+extern "C" int IBLIS_ModSkillManaRule(int nClass, int nSkillId, int nCharLevel, int nRowCost, int nMinMana)
+{
+    static const int nWholeColumn = IBLIS_ModColumnId("skills", "manawhole");
+    static const int nCharLevelColumn = IBLIS_ModColumnId("skills", "manacharlevel");
+    const ModClass* pClass = nClass >= 0 ? ModClassAt(nClass) : nullptr;
+    const int nPercent = pClass ? pClass->nSpellManaPercent : 100;
+    const int bWhole = IBLIS_ModColumnInt(nWholeColumn, nSkillId, 0);
+    const int nPerCharLevel = IBLIS_ModColumnInt(nCharLevelColumn, nSkillId, 0);
+    if (nPercent == 100 && !bWhole && !nPerCharLevel)
+        return -1;
+    long long nCost = nRowCost;
+    if (bWhole)
+        nCost = (nCost >> 8) << 8;
+    nCost += (long long)nPerCharLevel * nCharLevel * 256;
+    nCost = nCost * nPercent / 100;
+    if (nCost < (long long)nMinMana * 256)
+        nCost = (long long)nMinMana * 256;
+    if (nCost < 0)
+        nCost = 0;
+    return nCost > 0x7FFFFFFF ? 0x7FFFFFFF : (int)nCost;
+}
+
 // The mana a new character of a class has on top of its Energy ("manaAdd", in 256ths as the stat is): Diablo II starts
 // every class with mana equal to Energy, Diablo some classes with more (a Sorcerer twice his Magic). 0 for every other
 // class. D2Game/Unknown_00570420.cpp, PLAYERSTATS_SetStatsForStartingAct (engine/patches/0091)
@@ -3517,6 +3554,8 @@ static const char* const kIntColumns[][2] = {
     { "monstats", "cannotdesecrate" },        // 0218: keeps its level in a terrorized zone
     { "monstats", "shieldblockoverride" },    // 0218: 1 blocks without a shield, 2 never blocks
     { "difficultylevels", "monsterfireenchantexplosiondamagepercent" },   // 0219: the part of a Fire Enchanted explosion
+    { "skills", "manawhole" },               // 0312: 1: the row's cost at a level in whole points, the fraction dropped (Diablo's Fire Bolt)
+    { "skills", "manacharlevel" },           // 0312: whole points of mana each character level adds (Diablo's Healing: 2)
     { "monstats", "hitmaxlifedrain" },        // 0311: whole points of maximum life a landed melee hit takes for good (Diablo's Black Death)
 };
 static const int knIntColumns = (int)(sizeof(kIntColumns) / sizeof(kIntColumns[0]));

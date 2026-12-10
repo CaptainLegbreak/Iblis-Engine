@@ -476,6 +476,12 @@ the create screen for at most eight.
   points from its levels or from the quests that give them (the Den of Evil, Radament's book, Izual), for a class that
   learns its skills another way, as the Darkening's Diablo classes learn spells from books. Without it, or with
   `true`, it gets Diablo II's.
+- **Diablo's spell mana** (`"spellManaPercent": 50`, engine/patches/0312-diablo-spell-mana.patch): the share of a
+  skill's mana cost the class pays, after the row's cost and before its `minmana`, as Diablo's Sorcerer pays half and
+  its Rogue and Monk three quarters. With it, and for skills.txt rows that give the engine's `ManaWhole` (1: the
+  row's cost at a level in whole points, the fraction dropped, for a fall of half a point a level) or
+  `ManaCharLevel` (points of mana a character level adds, as Diablo's Healing's 2), every cost the game works out
+  (the check before a cast, what it takes, the description, Diablo's spellbook) is the same, `minmana` included.
 - **Walking in towns** (`"townWalk": true`, engine/patches/0308-town-walk.patch): the class walks in a town when told
   to run, with its town walk; outside towns it runs as any class. Diablo has no run, and its players walk through
   Tristram with their town walk, so the Darkening's Diablo classes say it.
