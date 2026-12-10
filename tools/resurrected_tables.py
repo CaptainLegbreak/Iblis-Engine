@@ -223,11 +223,23 @@ def property_groups(a):
     return out
 
 
+# Columns D2R renamed, by D2R's name: read under 1.14d's (a 1.14d table never has D2R's names). levels: D2R calls the
+# monster level columns MonLvl, MonLvl(N), MonLvl(H) and MonLvlEx..., where 1.14d has MonLvl1-3 and MonLvl1Ex-3Ex; without
+# this the 16 Hell areas D2R raised to 85 kept 1.14d's levels (docs/D2R_GAPS.md, 2026-12-10)
+D2R_RENAMED_COLUMNS = {
+    'levels': {'MonLvl': 'MonLvl1', 'MonLvl(N)': 'MonLvl2', 'MonLvl(H)': 'MonLvl3',
+               'MonLvlEx': 'MonLvl1Ex', 'MonLvlEx(N)': 'MonLvl2Ex', 'MonLvlEx(H)': 'MonLvl3Ex'},
+}
+
+
 def load(folder, table):
     for name in os.listdir(folder):
         if name.lower() == table + '.txt':
             with open(os.path.join(folder, name), encoding='latin-1', newline='') as f:
                 rows = [line.rstrip('\r\n').split('\t') for line in f if line.strip('\r\n')]
+            if table in D2R_RENAMED_COLUMNS:
+                names = D2R_RENAMED_COLUMNS[table]
+                rows[0] = [names.get(c, c) for c in rows[0]]
             return rows[0], rows[1:]
     sys.exit('%s has no %s.txt' % (folder, table))
 

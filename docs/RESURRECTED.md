@@ -47,6 +47,15 @@ the mod points at code that isn't there.
 | R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; done: the shared stash, auto gold, item level and socket display (0209), the gem, material and rune tabs (0210, 0211), the Advanced Stats page (0212, 0213), the loot filter and its screen (0214, 0217), the Chronicle's record and screen (0215, 0216) |
 | R6 | Strings and art for all of the above (D2R's legacy-mode item art and its text) | built on the owner's PC (below): every item, missile and overlay picture the tables name, the sounds (the Worldstone Shard's extracted), the strings (2026-12-10) |
 
+## D2R's gaps (docs/D2R_GAPS.md, 2026-12-10)
+
+The owner asked for everything in docs/D2R_GAPS.md to be ported, in its order (2026-12-10). Each step's state is kept
+there.
+
+- **Hell area levels:** D2R renamed levels.txt's monster level columns (`MonLvl`, `MonLvl(N)`, `MonLvl(H)`, `MonLvlEx`,
+  `MonLvlEx(N)`, `MonLvlEx(H)`). `resurrected_tables.py` reads them under 1.14d's names (`D2R_RENAMED_COLUMNS`), so the
+  16 Hell areas D2R raised to 85 have it, and the Colossal Summit has D2R's levels.
+
 ## R6: the whole mod, built on the owner's PC (2026-12-10)
 
 The mod was built on the owner's PC from his own files, in his build folder (`Diablo Mod\iblis-resurrected-build`).
@@ -574,7 +583,7 @@ What it adds with D2R 3.4's tables:
   to of Inferno).
 - 4 cube recipes: set items upgraded from normal to exceptional and from exceptional to elite.
 
-Mosaic came in with its code (engine/patches/0132: D2R's item_charge_noconsume, finishing moves that may keep their
+Mosaic stays in the mod, though D2R retired it from ladder (the owner, 2026-12-10). Mosaic came in with its code (engine/patches/0132: D2R's item_charge_noconsume, finishing moves that may keep their
 charges), and Metamorphosis with engine/patches/0133 (D2R's ItemUseRestrict: its Marks land only in their own form).
 The six crafted Sunder charm recipes, their PreCrafted and Crafted charms and the Crafted charms' Grand Charm (cs2)
 came in with the Herald treasure (engine/patches/0147, docs/HERALDS.md): the PreCrafted charms drop from Heralds, and
