@@ -4216,6 +4216,7 @@ struct TerrorZones
     unsigned long long nSeed = 0;
     long long nStart = 0;                   // start_time_utc, seconds since 1970
     int nMinutes = 30;
+    int nBreakMinutes = 0;                  // break_duration_minutes: no zone after each zone's time, for this long
 };
 
 static long long ParseUtc(const std::string& sTime)
@@ -4264,6 +4265,24 @@ static const TerrorZones& Terror()
     const Json& tConfig = pList->aItems[0];
     auto Number = [](const Json* pValue, double fDefault) { return pValue && pValue->eType == Json::Number ? pValue->fValue : fDefault; };
     tZones.nSeed = (unsigned long long)Number(tConfig.Get("seed"), 0);
+    // the seed is a 64-bit number a double can't hold: read it from the text (D2R's 0x14035A43C keeps all of it)
+    {
+        const size_t nKey = sText.find("\"seed\"");
+        if (nKey != std::string::npos)
+        {
+            size_t i = sText.find(':', nKey);
+            if (i != std::string::npos)
+            {
+                ++i;
+                while (i < sText.size() && (sText[i] == ' ' || sText[i] == '\t' || sText[i] == '"'))
+                    ++i;
+                tZones.nSeed = std::strtoull(sText.c_str() + i, nullptr, 10);
+            }
+        }
+    }
+    tZones.nBreakMinutes = (int)Number(tConfig.Get("break_duration_minutes"), 0);
+    if (tZones.nBreakMinutes < 0)
+        tZones.nBreakMinutes = 0;
     tZones.nMinutes = (int)Number(tConfig.Get("zone_duration_minutes"), 30);
     if (tZones.nMinutes <= 0)
         tZones.nMinutes = 30;
@@ -4343,7 +4362,91 @@ static const TerrorZones& Terror()
     return tZones;
 }
 
-// The terrorized zone now, or -1 (the option off, or no mod has D2R's file).
+// SHA-1 of an 8-byte number (its bytes low first), the first four bytes of the digest as a little-endian number:
+// D2R's 0x14035E2D0, which draws the Terror Zone schedule (SHA-1 at 0x141233520/0x141233370/0x141233440).
+static unsigned int TerrorHash(unsigned long long nValue)
+{
+    unsigned int h[5] = { 0x67452301u, 0xEFCDAB89u, 0x98BADCFEu, 0x10325476u, 0xC3D2E1F0u };
+    unsigned char aBlock[64] = {};
+    for (int i = 0; i < 8; ++i)
+        aBlock[i] = (unsigned char)(nValue >> (8 * i));
+    aBlock[8] = 0x80;
+    aBlock[63] = 64;   // the length in bits, big-endian
+    unsigned int w[80];
+    for (int i = 0; i < 16; ++i)
+        w[i] = (unsigned int)aBlock[4 * i] << 24 | (unsigned int)aBlock[4 * i + 1] << 16 | (unsigned int)aBlock[4 * i + 2] << 8 | aBlock[4 * i + 3];
+    for (int i = 16; i < 80; ++i)
+    {
+        const unsigned int x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16];
+        w[i] = x << 1 | x >> 31;
+    }
+    unsigned int a = h[0], b = h[1], c = h[2], d = h[3], e = h[4];
+    for (int i = 0; i < 80; ++i)
+    {
+        unsigned int f, k;
+        if (i < 20) { f = (b & c) | (~b & d); k = 0x5A827999u; }
+        else if (i < 40) { f = b ^ c ^ d; k = 0x6ED9EBA1u; }
+        else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDCu; }
+        else { f = b ^ c ^ d; k = 0xCA62C1D6u; }
+        const unsigned int t = (a << 5 | a >> 27) + f + e + k + w[i];
+        e = d; d = c; c = b << 30 | b >> 2; b = a; a = t;
+    }
+    h[0] += a;
+    // the digest's first four bytes are h0's, big-endian; read as a little-endian number
+    return (h[0] >> 24) | (h[0] >> 8 & 0xFF00u) | (h[0] << 8 & 0xFF0000u) | (h[0] << 24);
+}
+
+// The zone of schedule window nWindow, as D2R's 0x14035C6B0 picks it (state reset by 0x14035CAE0): the zones start
+// with equal weights, but for one drawn from the window before the first; each window draws a number in [0, 1) from
+// SHA-1 of (start + window x period) XOR seed and takes the first zone whose running weight passes it; that zone's
+// weight is shared out among all and it drops to 0, so a zone never comes twice running. Kept from call to call.
+static int TerrorZoneOfWindow(const TerrorZones& tZones, long long nWindow, long long nPeriod)
+{
+    static std::vector<double> aWeights;
+    static long long nLast = -1;
+    static int nZone = 0;
+    static const TerrorZones* pFor = nullptr;
+    const int nCount = (int)tZones.aZones.size();
+    if (nCount < 2)
+        return 0;
+    if (pFor != &tZones || nWindow < nLast)
+        nLast = -1;
+    pFor = &tZones;
+    const double fUnit = 1.0 / 4294967296.0;
+    if (nLast < 0)
+    {
+        const unsigned int nFirst = TerrorHash((unsigned long long)(tZones.nStart - nPeriod) ^ tZones.nSeed);
+        const int nSkip = (int)(nFirst * fUnit * nCount);
+        aWeights.assign((size_t)nCount, 1.0 / (nCount - 1));
+        if (nSkip >= 0 && nSkip < nCount)
+            aWeights[(size_t)nSkip] = 0.0;
+    }
+    for (long long i = nLast + 1; i <= nWindow; ++i)
+    {
+        const double fDraw = TerrorHash((unsigned long long)(nPeriod * i + tZones.nStart) ^ tZones.nSeed) * fUnit;
+        int nPick = nCount - 1;
+        double fShare = 0.0, fSum = 0.0;
+        for (int j = 0; j < nCount; ++j)
+        {
+            fSum += aWeights[(size_t)j];
+            if (fSum > fDraw)
+            {
+                nPick = j;
+                fShare = aWeights[(size_t)j] / (nCount - 1);
+                break;
+            }
+        }
+        for (double& f : aWeights)
+            f += fShare;
+        aWeights[(size_t)nPick] = 0.0;
+        nZone = nPick;
+        nLast = i;
+    }
+    return nZone;
+}
+
+// The terrorized zone now, or -1 (the option off, no mod has D2R's file, or a break between zones). D2R's schedule
+// (0x14035B380, from the file's start time, zone and break minutes and seed; 2026-12-10).
 static int TerrorZoneNow()
 {
     const TerrorZones& tZones = Terror();
@@ -4353,19 +4456,14 @@ static int TerrorZoneNow()
     if (nForced >= 0)
         return nForced < (int)tZones.aZones.size() ? nForced : -1;
     const long long nNow = (long long)std::time(nullptr);
-    const long long nWindow = nNow > tZones.nStart ? (nNow - tZones.nStart) / (60LL * tZones.nMinutes) : 0;
-    // a fixed shuffle of the zones from the seed (xorshift64), then one zone per window in that order
-    const size_t nCount = tZones.aZones.size();
-    std::vector<int> aOrder(nCount);
-    for (size_t i = 0; i < nCount; ++i)
-        aOrder[i] = (int)i;
-    unsigned long long x = tZones.nSeed ? tZones.nSeed : 0x9E3779B97F4A7C15ULL;
-    for (size_t i = nCount - 1; i > 0; --i)
-    {
-        x ^= x << 13; x ^= x >> 7; x ^= x << 17;
-        std::swap(aOrder[i], aOrder[(size_t)(x % (i + 1))]);
-    }
-    return aOrder[(size_t)(nWindow % (long long)nCount)];
+    const long long nPeriod = 60LL * (tZones.nMinutes + tZones.nBreakMinutes);
+    const long long nSince = nNow - tZones.nStart;
+    const long long nWindow = nSince >= 0 ? nSince / nPeriod : (nSince - nPeriod + 1) / nPeriod;
+    if (nWindow < 0)
+        return -1;
+    if (tZones.nBreakMinutes > 0 && nNow >= tZones.nStart + nWindow * nPeriod + 60LL * tZones.nMinutes)
+        return -1;
+    return TerrorZoneOfWindow(tZones, nWindow, nPeriod);
 }
 
 // 1 when levels.txt row nLevel is in the terrorized zone.
