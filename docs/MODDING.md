@@ -376,7 +376,10 @@ most often collide. Mods change them with **patch tables** rather than whole cop
     bosses), `CannotHerald` (1: never a Herald), `CannotDesecrate` (1: keeps its level in a terrorized zone) and
     `ShieldBlockOverride` (1: blocks without a shield, as `NoShldBlock`; 2: never blocks). D2R's difficultylevels.txt
     `MonsterFireEnchantExplosionDamagePercent` (engine/patches/0219): the percent of `MonsterCEDamagePercent`'s damage a
-    Fire Enchanted monster's death explosion deals (without it, 1.14d's 75, 67 and 12.5).
+    Fire Enchanted monster's death explosion deals (without it, 1.14d's 75, 67 and 12.5). And monstats.txt's
+    `HitMaxLifeDrain` (engine/patches/0311): the whole points of a player's maximum life the monster's melee hit takes
+    for good when it lands (not when blocked, dodged or missed), as Diablo's Black Death takes one; never while the
+    player's maximum or its base would fall to it or below. Blank or 0: none.
   - **A key the table lacks adds a row** at the end, its other fields blank (monstats.txt's `hcIdx` left blank is
     numbered by the engine, one past the row before; levels.txt's `Id` and lvlprest.txt's `Def` likewise). Other
     tables reach an added row by its name at its own row number: 1.14d's monstats.txt names cr_lancer8 twice, so
