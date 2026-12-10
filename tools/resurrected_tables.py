@@ -47,6 +47,9 @@ SHARED_STASH_PAGES = 5
 AI_STAND_INS = {}
 
 STRING_FILES = ('skills.json', 'item-modifiers.json', 'item-names.json', 'item-nameaffixes.json', 'monsters.json')
+# D2R's other string files: not copied whole, only searched for the keys a written cell names (the mercenaries'
+# names, the scroll lines), which then go into zz-d2r-lines.json with the description lines (2026-12-10, Claude)
+LOOKUP_STRING_FILES = ('ui.json', 'mercenaries.json', 'levels.json', 'npcs.json', 'objects.json')
 
 # D2R's description lines that fill their string's own %d/%s codes (136 is the engine's number for D2R's 36), and the
 # prefix of the copies of D2R's strings they name: 1.14d's text for a key it has takes other arguments.
@@ -818,6 +821,22 @@ WORLD_TABLES = {
 WORLD_STRINGS = {'namestr', 'descstr', 'str name', 'str short', 'str long', 'str alt'}
 
 
+class LookupText(dict):
+    """D2R's copied strings, which also answers for a key of its other string files and records it as used."""
+    def __init__(self, text, lookup):
+        dict.__init__(self, text)
+        self.lookup = lookup
+        self.used = set()
+
+    def __contains__(self, k):
+        if dict.__contains__(self, k):
+            return True
+        if k in self.lookup:
+            self.used.add(k)
+            return True
+        return False
+
+
 def world_changes(load, column, a, plans, fix, report, d2r_text):
     """D2R's changes to 1.14d's rows of WORLD_TABLES, the mercenaries (hireling.txt, whole) and, with D2R's string
     files, skilldesc. A cell naming a skill, monster, state or sound the game lacks keeps 1.14d's value."""
@@ -880,7 +899,10 @@ def world_changes(load, column, a, plans, fix, report, d2r_text):
                     kept.append('%s %s %s: %s' % (table, k, c, v))
                     continue
                 if v and (cl in WORLD_STRINGS or cl in extra_strings or re.match(r'^(desctext|dsc2text|dsc3text)', cl)) \
-                        and not re.fullmatch(r'-?\d+', v) and v not in d2r_text:
+                        and not re.fullmatch(r'-?\d+', v) \
+                        and not (v in d2r_text if cl in WORLD_STRINGS or cl in extra_strings else dict.__contains__(d2r_text, v)):
+                    # a description line's key must be one of the copied files' (D2R's scroll lines name ui.json's
+                    # scrollbooktext, a string where 1.14d's description function 56 reads an item code)
                     kept.append('%s %s %s: %s (no string)' % (table, k, c, v))
                     continue
                 cells[c] = fix(v) if v else '*clear'
@@ -1046,6 +1068,57 @@ def client_changes(load, column, a, plans, report):
         report.append('%-13s %3d of 1.14d\'s rows with D2R\'s client columns' % (table, len(changes)))
     if kept:
         report.append('client        %d cells kept as 1.14d has them (no such client function, missile, sound or overlay):' % len(kept))
+        report += ['  ' + k for k in kept]
+
+
+def stat_changes(load, column, a, report):
+    """D2R's changes to 1.14d's itemstatcost rows (2026-12-10, Claude). Taken: the description order (descpriority),
+    the item events (item_attackertakesdamage answers being attacked in melee, not damaged) and the wider send
+    params (16 bits: skill ids past 255). Kept as 1.14d has them:
+    - descfunc and descval: D2R writes nearly every line as function 19, its own string printed with the value, and
+      moves the number into the string ("%+d to Strength"). The engine keeps 1.14d's text for a stock key whose
+      arguments differ (engine/patches/0020), so function 19 on a stock key would print the text without its number.
+      1.14d's function and value give the same line.
+    - damageresist's function 29 and percent strings: 1.14d has no function 29, and the line would vanish.
+    - damagepercent's new description: 1.14d shows enhanced damage from the item's own min and max percent, and a
+      second line would show it twice.
+    - Save Bits and Save Add of the five resistances (9 and 200 in D2R, 8 and 50 in 1.14d): characters and items
+      saved before would load with the wrong values."""
+    cell = lambda r, i: r[i] if 0 <= i < len(r) else ''
+    norm = lambda v: v.strip().strip('"').strip()
+    taken = ('descpriority', 'itemevent1', 'itemeventfunc1', 'itemevent2', 'itemeventfunc2', 'send param bits')
+    bh, br = load(a.base, 'itemstatcost')
+    dh, dr = load(a.d2r, 'itemstatcost')
+    bk, dk = column(bh, 'Stat'), column(dh, 'Stat')
+    dlow = [c.lower() for c in dh]
+    by_name = {norm(cell(r, dk)).lower(): r for r in dr}
+    _, er = load(a.base, 'events')
+    events = {norm(cell(r, 0)).lower() for r in er} - {''}
+    changes, kept = {}, []
+    for n, rb in enumerate(br):
+        name = norm(cell(rb, bk))
+        rd = by_name.get(name.lower())
+        if not name or rd is None:
+            continue
+        cells = {}
+        for i, c in enumerate(bh):
+            cl = c.lower()
+            if cl not in taken or cl not in dlow:
+                continue
+            old, v = norm(cell(rb, i)), norm(cell(rd, dlow.index(cl)))
+            if old == v:
+                continue
+            if v and cl in ('itemevent1', 'itemevent2') and v.lower() not in events:
+                kept.append('itemstatcost %s %s: %s' % (name, c, v))
+                continue
+            cells[c] = v if v else '*clear'
+        if cells:
+            changes[n + 1] = dict({bh[bk]: name}, **cells)
+    if changes:
+        merge_update(a.out, 'itemstatcost', bh[bk], changes)
+    report.append('itemstatcost %3d of 1.14d\'s rows changed as D2R has them (order, events, send bits)' % len(changes))
+    if kept:
+        report.append('itemstatcost  %d cells kept as 1.14d has them (no such event):' % len(kept))
         report += ['  ' + k for k in kept]
 
 
@@ -1656,6 +1729,13 @@ def main():
                 for e in json.loads(data.decode('utf-8-sig')):
                     if isinstance(e, dict) and e.get('Key'):
                         d2r_text[e['Key']] = e.get('enUS', '')
+        d2r_lookup = {}
+        for name in sorted(os.listdir(a.strings)):
+            if name.lower() in LOOKUP_STRING_FILES:
+                with open(os.path.join(a.strings, name), 'rb') as src:
+                    for e in json.loads(src.read().decode('utf-8-sig')):
+                        if isinstance(e, dict) and e.get('Key') and e['Key'] not in d2r_text:
+                            d2r_lookup[e['Key']] = e.get('enUS', '')
         # the copies the new skills' description lines name (above), in D2R's wording
         private = {PRIVATE_PREFIX + k: d2r_text[k] for k in sorted(private_strings) if k in d2r_text}
         # a new class's "+# to [Class] Skills" (charstats StrAllSkills): 1.14d writes the number itself and wants the
@@ -1666,8 +1746,7 @@ def main():
             k = r[ci] if ci < len(r) else ''
             if k in d2r_text:
                 private[k] = re.sub(r'^\s*%\+?d\s*|^\s*\+%d\s*', '', d2r_text[k])
-        with open(os.path.join(a.out, 'strings', 'zz-d2r-lines.json'), 'w', encoding='utf-8') as f:
-            json.dump(private, f, indent=1, ensure_ascii=False)
+        d2r_lines = private
         report.append('strings       %d of D2R\'s strings copied for the new description lines' % len(private))
     report.append('strings       %d skill names from the tables, %d of D2R\'s string files' % (len(names), copied))
 
@@ -1787,8 +1866,20 @@ def main():
     # D2R's changes to 1.14d's skill rows (docs/RESURRECTED.md, R3): the rows whose changes are all numbers
     skill_changes(load, column, a, plans, fix, report)
     missile_changes(load, column, a, plans, fix, report)
-    world_changes(load, column, a, plans, fix, report, d2r_text)
+    if a.strings:
+        # a cell may name a key from D2R's other string files: take those keys, and write them with the lines above
+        looked_up = LookupText(d2r_text, d2r_lookup)
+        world_changes(load, column, a, plans, fix, report, looked_up)
+        for k in sorted(looked_up.used):
+            d2r_lines.setdefault(k, d2r_lookup[k])
+        with open(os.path.join(a.out, 'strings', 'zz-d2r-lines.json'), 'w', encoding='utf-8') as f:
+            json.dump(d2r_lines, f, indent=1, ensure_ascii=False)
+        if looked_up.used:
+            report.append('strings       %d keys from D2R\'s other string files (%s)' % (len(looked_up.used), ', '.join(sorted(looked_up.used))))
+    else:
+        world_changes(load, column, a, plans, fix, report, d2r_text)
     client_changes(load, column, a, plans, report)
+    stat_changes(load, column, a, report)
 
     # D2R's changes to 1.14d's item rows (docs/RESURRECTED.md, R1)
     written, kept = item_changes(load, column, a, plans, fix, NEW_PROPERTIES)
