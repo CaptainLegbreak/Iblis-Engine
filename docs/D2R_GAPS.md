@@ -130,3 +130,8 @@ which Windows keeps once, as in R8. The exe is main at #489. R8's mod and exe ar
 The engine on the PC was replaced again at #494 (0231-0234: the Chronicle's search box and pictures, the loot filter's
 item search, the screens blocking the world's hover); the mod's files are R9's, unchanged. The exe at #489 is
 `D:\Diablo II\_old\IblisEngine64-resurrected-r9.exe`.
+
+Rebuilt again at #497 (R10): the tables tool from main (0236's `KeepCursorStateOnKill` on 124 skill rows); the art and
+sound reports are R9's, and the mod differs from R9's only in `patches/update/skills.patch.txt`. Checked by MD5 as
+before. The exe is main at #497 (0235's party Chronicle, 0236). R9's mod is `D:\Diablo II\_old\iblis-resurrected-r9`,
+the exe at #494 `IblisEngine64-resurrected-r9b.exe`.
