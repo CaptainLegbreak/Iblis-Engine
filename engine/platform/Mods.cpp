@@ -3559,6 +3559,7 @@ static const char* const kIntColumns[][2] = {
     { "charstats", "minimumcastingdelay" },   // 0220: the least a class's delay or cooldown lasts, in frames
     { "skills", "alwayshit" },                // 0220: no to-hit roll, block or dodge
     { "skills", "prgchargesconsumed" },       // 0220: the charges a finishing skill takes
+    { "skills", "srvstopfunc" },              // 0222: what stops the skill when it goes mid-use (1: the Whirlwind end)
     { "skills", "manawhole" },               // 0312: 1: the row's cost at a level in whole points, the fraction dropped (Diablo's Fire Bolt)
     { "skills", "manacharlevel" },           // 0312: whole points of mana each character level adds (Diablo's Healing: 2)
     { "monstats", "hitmaxlifedrain" },        // 0311: whole points of maximum life a landed melee hit takes for good (Diablo's Black Death)

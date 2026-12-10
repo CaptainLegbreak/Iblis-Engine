@@ -66,6 +66,7 @@ there.
   on their own instead of sharing one delay, as in D2R since 2.4.
 - **Always-hit and charges:** skills.txt `alwayshit` (Impale) and `prgchargesconsumed` (finishers take one charge) as
   engine columns (engine/patches/0220).
+- **Stop functions:** skills.txt `srvstopfunc` (Whirlwind) as an engine column (engine/patches/0222).
 - **Show Items toggle:** `-showitemstoggle` (engine/patches/0221), D2R's "Item Name Display: Toggle"; hold is the
   default, as in D2R.
 
