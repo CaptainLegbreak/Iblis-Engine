@@ -241,7 +241,7 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      arrow's damage percent. Checked in play: Guided Arrow at level 10 gives +120%.
    - **Solar Creeper's mana (2026-12-09, engine/patches/0193):** in D2R's mode the vine recycler reads calc2, as D2R's
      does. VineCycler is taken. CorpseCycler's calc2 is now its mana, which is 0 in D2R's table.
-   - **Slow Missiles (2026-12-09, engine/patches/0195):** its new curse stat, skill_missile_damage_scale, now cuts the
+   - **Slow Missiles (2026-12-09, engine/patches/0196):** its new curse stat, skill_missile_damage_scale, now cuts the
      damage of the cursed unit's missiles, as in D2R.
    - **Still held for code (9):** Impale, Blood Golem, Fire Golem, Sanctuary, Grim Ward, Throwing Mastery, Spirit of
      Barbs, Barbs Aura, and Leap Attack (which waits for missiles.txt).

@@ -6,7 +6,7 @@ diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMod
          pDamage->dwHitFlags |= DAMAGEHITFLAG_BYPASSBEASTS;
      }
 +
-+    // Iblis Engine (engine/patches/0195): the missile's skill_missile_damage_scale (stat 360, given it from its owner
++    // Iblis Engine (engine/patches/0196): the missile's skill_missile_damage_scale (stat 360, given it from its owner
 +    // when it was made): its physical and elemental damage times stat/100, as D2R's 0x140465420 does (0x140449E50)
 +    if (360 < sgptDataTables->nItemStatCostTxtRecordCount)
 +    {
@@ -33,7 +33,7 @@ diff -ruN a/Source/D2Game/MISSILES/Missiles.cpp b/Source/D2Game/MISSILES/Missile
  
      STATLIST_AllocStatListEx(pMissile, 0, 0, 0);
  
-+    // Iblis Engine (engine/patches/0195): the owner's skill_missile_damage_scale (stat 360, D2R's, from a mod's
++    // Iblis Engine (engine/patches/0196): the owner's skill_missile_damage_scale (stat 360, D2R's, from a mod's
 +    // itemstatcost.txt) goes onto the missile, as D2R's 0x1405371A0 does; MISSMODE_FillDamageParams scales by it.
 +    // 1.14d has no stat 360, so nothing changes without such a mod.
 +    if (pMissileParams->pOwner && 360 < sgptDataTables->nItemStatCostTxtRecordCount)
