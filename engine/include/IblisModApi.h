@@ -44,7 +44,7 @@ typedef struct IblisPlaceEvent
 typedef void (*IblisPlaceEnterFn)(const IblisPlaceEvent* pEvent);
 
 /* The kinds: "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move",
- * "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw". */
+ * "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit". */
 
 /* "level.generate": the layout of a Diablo I place (manifest "places", "d1": { "generate": the behaviour's name,
  * "param": any text for it }), made when the place is first needed in a game, on the server and on each client
@@ -187,6 +187,30 @@ typedef struct IblisSkillDamage
     unsigned int nCastSeed;
 } IblisSkillDamage;
 typedef int (*IblisSkillDamageFn)(IblisSkillDamage* pDamage);
+
+/* A combat.hit behaviour, named by a place's "hitRule" (engine/patches/0316), gives the chance (0 to 100) that an
+ * attack on the server in that place lands, in place of Diablo II's attack rating against defense: a player's or a
+ * monster's melee or missile attack on a player or a monster (the to-hit roll before block and dodge). It gets both
+ * units' numbers and Diablo II's own chance, sets nChance and returns 1, or returns 0 to leave Diablo II's. */
+typedef struct IblisHitChance
+{
+    int nSize;                  /* sizeof(IblisHitChance) as the engine fills it */
+    int nLevelId;               /* the attacker's level */
+    int bMissile;               /* a missile's hit (an arrow, a bolt) rather than a melee blow */
+    int nAttackerType;          /* IBLIS_UNIT_PLAYER or IBLIS_UNIT_MONSTER */
+    const char* szAttackerClass;    /* a player's playerclass.txt name (a mod's class's own), a monster's monstats Id */
+    int nAttackerLevel, nAttackerDexterity, nAttackerStrength, nAttackerEnergy;
+    int nAttackerAttackRating;  /* its tohit stat (a player's items and skills; a monster's monstats A1TH) */
+    int nAttackerToHitPercent;  /* item_tohit_percent and the skill's own bonus */
+    int nDefenderType;
+    const char* szDefenderClass;
+    int nDefenderLevel, nDefenderDexterity;
+    int nDefenderArmorClass;    /* its armorclass stat (items' and monsters' defense, without Dexterity's part) */
+    int nDefenderDefense;       /* Diablo II's whole defense against this attack */
+    int nDistance;              /* between them, in Diablo I squares (two sub-tiles), the larger of across and down */
+    int nChance;                /* in: Diablo II's chance; out: the mod's */
+} IblisHitChance;
+typedef int (*IblisHitChanceFn)(IblisHitChance* pHit);
 
 /* A missile.move behaviour, registered under a missiles.txt row's name (case-blind), runs every frame of each such
  * missile after the row's own do function, on the server and on each client: each side flies its own copy of a cast's

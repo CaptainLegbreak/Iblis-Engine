@@ -179,6 +179,7 @@ struct ModPlace
     bool bExitsAsStairs = false;                 // "exitsAs": "stairs": its Diablo I exits are walked onto, not drawn (0134)
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
     bool bWalkOnly = false;                      // "walkOnly": true: every player walks there, never runs (0315)
+    std::string sHitRule;                        // "hitRule": its combat.hit behaviour, the chance an attack lands there (0316)
     std::string sSoundEnviron;                   // "soundEnviron": its soundenviron.txt row by Handle (0310): music, ambience
 };
 
@@ -1332,6 +1333,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"resistPenalty\" that isn't true or false.");
                 tPlace.bNoResistPenalty = !pPenalty->bValue;
             }
+            if (const Json* pHitRule = tItem.Get("hitRule"))
+            {
+                if (pHitRule->eType != Json::String || pHitRule->sValue.empty())
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"hitRule\" that isn't a behaviour's name.");
+                tPlace.sHitRule = pHitRule->sValue;
+            }
             if (const Json* pWalk = tItem.Get("walkOnly"))
             {
                 if (pWalk->eType != Json::Bool)
@@ -1997,7 +2004,7 @@ std::string& BehaviourReport()
     return s;
 }
 
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -2174,6 +2181,8 @@ void LoadNatives(ModState& tState)
                 Need(tPlace.sD1Automap, "automap.draw", "for its map");
             if (!tPlace.sPopulate.empty())
                 Need(tPlace.sPopulate, "level.populate", "to plan its monsters");
+            if (!tPlace.sHitRule.empty())
+                Need(tPlace.sHitRule, "combat.hit", "for its attacks' chance to land");
             if (!tPlace.sDrop.empty())
                 Need(tPlace.sDrop, "monster.drop", "for its monsters' drops");
         }
@@ -3117,6 +3126,80 @@ extern "C" int IBLIS_ModClassicInventory(int nLevelId, int nClass, int* aValues,
         }
     }
     return 0;
+}
+
+// monstats.txt's Id by record ("Expansion" lines not counted), as merged (0316)
+static std::vector<std::string>& MonsterIds()
+{
+    static std::vector<std::string> aIds;
+    return aIds;
+}
+
+// a unit's class as a combat.hit behaviour gets it: a player's playerclass.txt name (a mod class's own; 1.14d's seven by
+// theirs), a monster's monstats Id
+static const char* HitClassName(int nType, int nClass)
+{
+    static const char* const kStock[] = { "Amazon", "Sorceress", "Necromancer", "Paladin", "Barbarian", "Druid", "Assassin" };
+    if (nType == 0)
+    {
+        if (const ModClass* pClass = ModClassAt(nClass))
+            return pClass->sName.c_str();
+        return nClass >= 0 && nClass < 7 ? kStock[nClass] : "";
+    }
+    const auto& aIds = MonsterIds();
+    return nClass >= 0 && static_cast<size_t>(nClass) < aIds.size() ? aIds[static_cast<size_t>(nClass)].c_str() : "";
+}
+
+// The chance (0 to 100) an attack in level nLevelId lands, from the place's "hitRule" combat.hit behaviour
+// (D2Game/UNIT/SUnitDmg.cpp SUNITDMG_IsHitSuccessful, engine/patches/0316); -1 where none decides (Diablo II's stands).
+// A player's class is named by its playerclass.txt name (a mod class's own), a monster by its monstats Id.
+extern "C" int IBLIS_ModHitChanceFlat(int nLevelId, int bMissile, int nAttackerType, int nAttackerClass, int nAttackerLevel,
+    int nAttackerDexterity, int nAttackerStrength, int nAttackerEnergy, int nAttackerAttackRating, int nAttackerToHitPercent,
+    int nDefenderType, int nDefenderClass, int nDefenderLevel, int nDefenderDexterity, int nDefenderArmorClass,
+    int nDefenderDefense, int nDistance, int nChance);
+extern "C" int IBLIS_ModHitChance(IblisHitChance* pHit)
+{
+    const ModPlace* pPlace = pHit && pHit->nLevelId > 136 ? PlaceOfLevel(pHit->nLevelId) : nullptr;
+    if (!pPlace || pPlace->sHitRule.empty())
+        return -1;
+    const auto it = Behaviours().find(pPlace->sHitRule);
+    if (it == Behaviours().end() || it->second.sKind != "combat.hit")
+        return -1;
+    pHit->nSize = sizeof(IblisHitChance);
+    if (!reinterpret_cast<IblisHitChanceFn>(it->second.pfn)(pHit))
+        return -1;
+    return pHit->nChance < 0 ? 0 : pHit->nChance > 100 ? 100 : pHit->nChance;
+}
+
+// the game's side of it, in plain numbers (D2Game/UNIT/SUnitDmg.cpp)
+extern "C" int IBLIS_ModHitChanceFlat(int nLevelId, int bMissile, int nAttackerType, int nAttackerClass, int nAttackerLevel,
+    int nAttackerDexterity, int nAttackerStrength, int nAttackerEnergy, int nAttackerAttackRating, int nAttackerToHitPercent,
+    int nDefenderType, int nDefenderClass, int nDefenderLevel, int nDefenderDexterity, int nDefenderArmorClass,
+    int nDefenderDefense, int nDistance, int nChance)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    if (!pPlace || pPlace->sHitRule.empty())
+        return -1;
+    IblisHitChance tHit = {};
+    tHit.nLevelId = nLevelId;
+    tHit.bMissile = bMissile;
+    tHit.nAttackerType = nAttackerType;
+    tHit.szAttackerClass = HitClassName(nAttackerType, nAttackerClass);
+    tHit.nAttackerLevel = nAttackerLevel;
+    tHit.nAttackerDexterity = nAttackerDexterity;
+    tHit.nAttackerStrength = nAttackerStrength;
+    tHit.nAttackerEnergy = nAttackerEnergy;
+    tHit.nAttackerAttackRating = nAttackerAttackRating;
+    tHit.nAttackerToHitPercent = nAttackerToHitPercent;
+    tHit.nDefenderType = nDefenderType;
+    tHit.szDefenderClass = HitClassName(nDefenderType, nDefenderClass);
+    tHit.nDefenderLevel = nDefenderLevel;
+    tHit.nDefenderDexterity = nDefenderDexterity;
+    tHit.nDefenderArmorClass = nDefenderArmorClass;
+    tHit.nDefenderDefense = nDefenderDefense;
+    tHit.nDistance = nDistance;
+    tHit.nChance = nChance;
+    return IBLIS_ModHitChance(&tHit);
 }
 
 // Whether players only walk in level nLevelId ("walkOnly": true, Diablo's dungeons, where nobody runs): told to run,
@@ -7246,6 +7329,14 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
         for (const auto& aRow : aRows)
             if (!aRow.empty() && aRow[0] != "Expansion")
                 aCodes.push_back(Lower(aRow[0]));
+    }
+    if (sTable == "monstats")   // each record's Id, for a combat.hit behaviour (0316)
+    {
+        auto& aIds = MonsterIds();
+        aIds.clear();
+        for (const auto& aRow : aRows)
+            if (!aRow.empty() && aRow[0] != "Expansion")
+                aIds.push_back(aRow[0]);
     }
     // The engine's own columns (IsEngineColumn): kept by row, then left out of what the game parses.
     const size_t nTableColumns = SplitTabs(aLines[0]).size();

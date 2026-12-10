@@ -1,0 +1,41 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 15:25:48.936495209 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 15:25:47.392564025 -0800
+@@ -2925,6 +2925,11 @@
+ }
+ 
+ // 0x0057D9B0
++extern "C" int IBLIS_ModHitChanceFlat(int nLevelId, int bMissile, int nAttackerType, int nAttackerClass, int nAttackerLevel,
++    int nAttackerDexterity, int nAttackerStrength, int nAttackerEnergy, int nAttackerAttackRating, int nAttackerToHitPercent,
++    int nDefenderType, int nDefenderClass, int nDefenderLevel, int nDefenderDexterity, int nDefenderArmorClass,
++    int nDefenderDefense, int nDistance, int nChance);   // Iblis Engine: engine/platform/Mods.cpp (0316)
++
+ int __fastcall SUNITDMG_IsHitSuccessful(D2UnitStrc* pAttacker, D2UnitStrc* pDefender, int nStatValue, int bMissile)
+ {
+     if (!pDefender || !pAttacker)
+@@ -3016,6 +3021,25 @@
+     int nChanceToHit = 2 * nAttackerLevel * nToHitFactor / (nDefenderLevel + nAttackerLevel);
+     nChanceToHit = D2MIN(D2MAX(nChanceToHit, 5), 95);
+ 
++    // Iblis Engine (0316): a place's "hitRule" (a mod's combat.hit behaviour) may give the chance instead, from both
++    // units' numbers (Diablo's to-hit in Diablo's places); the roll below is the same draw either way
++    if (UNITS_GetRoom(pAttacker) && (nAttackerType == UNIT_PLAYER || nAttackerType == UNIT_MONSTER)
++        && (pDefender->dwUnitType == UNIT_PLAYER || pDefender->dwUnitType == UNIT_MONSTER))
++    {
++        const int nDx = CLIENTS_GetUnitX(pAttacker) - CLIENTS_GetUnitX(pDefender), nDy = CLIENTS_GetUnitY(pAttacker) - CLIENTS_GetUnitY(pDefender);
++        const int nAx = nDx < 0 ? -nDx : nDx, nAy = nDy < 0 ? -nDy : nDy;
++        const int nRule = IBLIS_ModHitChanceFlat(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pAttacker)), bMissile, nAttackerType,
++            (int)pAttacker->dwClassId, nAttackerLevel, STATLIST_UnitGetStatValue(pAttacker, STAT_DEXTERITY, 0),
++            STATLIST_UnitGetStatValue(pAttacker, STAT_STRENGTH, 0), STATLIST_UnitGetStatValue(pAttacker, STAT_ENERGY, 0),
++            STATLIST_UnitGetStatValue(pAttacker, STAT_TOHIT, 0), nToHitPercent, (int)pDefender->dwUnitType, (int)pDefender->dwClassId,
++            nDefenderLevel, STATLIST_UnitGetStatValue(pDefender, STAT_DEXTERITY, 0), STATLIST_UnitGetStatValue(pDefender, STAT_ARMORCLASS, 0),
++            nTotalDefense, (nAx > nAy ? nAx : nAy) / 2, nChanceToHit);
++        if (nRule >= 0)
++        {
++            nChanceToHit = nRule;
++        }
++    }
++
+     D2SeedStrc* pSeed = &pAttacker->pSeed;
+     const unsigned __int64 lSeed = (unsigned __int64)pSeed->nHighSeed + (unsigned __int64)pSeed->nLowSeed * 0x6AC690C5;
+     pSeed->nHighSeed = (unsigned int)(lSeed >> 32);
