@@ -45,7 +45,7 @@ the mod points at code that isn't there.
 | R3 | D2R's skill changes on the seven classes (patch 2.4 and 2.5's skill rework: skills.txt's mechanics and numbers, skilldesc) | done (below): 132 player skills and 28 monster skills as D2R has them, none held, with the code 0177-0208 brought; skilldesc waits for D2R's strings (R6) (2026-12-10) |
 | R4 | Mercenaries and monsters: D2R's hireling rework (2.4), monster changes, its new AI and monster columns | done (below): the tables, the hireling columns (0205) and AI params (0206); `aip4` inert |
 | R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; done: the shared stash, auto gold, item level and socket display (0209), the gem, material and rune tabs (0210, 0211), the Advanced Stats page (0212, 0213), the loot filter and its screen (0214, 0217), the Chronicle's record and screen (0215, 0216) |
-| R6 | Strings and art for all of the above (D2R's legacy-mode item art and its text) | built on the owner's PC (below): every item, missile and overlay picture the tables name, the sounds, the strings; one sound left silent (2026-12-10) |
+| R6 | Strings and art for all of the above (D2R's legacy-mode item art and its text) | built on the owner's PC (below): every item, missile and overlay picture the tables name, the sounds (the Worldstone Shard's extracted), the strings (2026-12-10) |
 
 ## R6: the whole mod, built on the owner's PC (2026-12-10)
 
@@ -79,8 +79,15 @@ engine of main at #463 as `IblisEngine64-resurrected.exe` (nothing of his replac
   - 49 item files and the Warlock's 4135 character files and 31 UI files;
   - 281 sound rows with 249 files converted, and 30 HD-only ones playing 1.14d's own;
   - 4597 files, 155 MB.
-- **Not found:** the Worldstone Shard's drop sound (`item_worldstone_shard_hd.flac` is in no extracted folder), so it
-  is silent; and D2R's deliberate `none`.
+- **The Worldstone Shard's drop sound** (`item_worldstone_shard_hd`): its file is its own, shared with no other item's
+  drop sound in D2R's sounds.txt, and the first extract hadn't taken it.
+  - The owner's ruling (2026-12-10): "just extract and apply it".
+  - It was extracted from his D2R 3.4.95032 with his `d2r_extract.py` (prefix
+    `data/hd/global/sfx/item/item_worldstone_shard_hd.flac`) and converted as the sounds tool converts (16-bit,
+    22,050 Hz, mono) to the mod's `data\global\sfx\item\item_worldstone_shard_hd.wav`, which its row names.
+  - A later build takes it by extracting `data/hd/global/sfx/item/` and passing that extract's `data/hd/global/sfx`
+    as another `--sfx`.
+  - D2R's deliberate `none` stays silent.
 - **Checked:** its tables, strings and UI art, brought to the test rig, load and play (Druida in town, the Chronicle
   and loot filter screens open).
   - Without the UI art, entering the game crashed drawing a skill icon. Druida's buttons hold Warlock skills, and the
