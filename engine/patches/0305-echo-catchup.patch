@@ -1,0 +1,51 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillAma.cpp b/Source/D2Game/SKILLS/SkillAma.cpp
+--- a/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 22:33:30.833899670 -0800
++++ b/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 22:33:29.850277388 -0800
+@@ -1387,6 +1387,39 @@
+ }
+ static const int gbIblisEventFunc49 = (SKILLS_RegisterEventFunction(49, &SKILLS_IblisEventFunc49_ShareWithPets), 1);
+ 
++// Iblis Engine (engine/patches/0305): a timed pet catches up. Every 8 frames, a living do-173 pet farther from its owner
++// than the summoning skill's `Param7` (sub-tiles; 0: never), and not attacking, uses its monstats `Skill2` (in `Sk2mode`)
++// at the owner's spot. For Iblis: Scions' echoes, whose Skill2 is the Barbarian's Leap: they leap after him when he
++// outruns them.
++static void IBLIS_TimedPetsCatchUp(D2GameStrc* pGame)
++{
++    if (pGame->dwGameFrame % 8)
++        return;
++    for (int i = 0; i < gnIblisTimedPets; ++i)
++    {
++        const IblisTimedPet& t = gIblisTimedPets[i];
++        if (t.pGame != pGame)
++            continue;
++        D2SkillsTxt* pCall = SKILLS_GetSkillsTxtRecord(t.nSkill);
++        const int nFar = pCall ? (int)pCall->dwParam[6] : 0;
++        if (nFar <= 0)
++            continue;
++        D2UnitStrc* pPet = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, t.nPetGUID);
++        D2UnitStrc* pOwner = SUNIT_GetServerUnit(pGame, UNIT_PLAYER, t.nOwnerGUID);
++        if (!pPet || !pOwner || SUNIT_IsDead(pPet)
++            || (pPet->dwAnimMode >= MONMODE_ATTACK1 && pPet->dwAnimMode <= MONMODE_SKILL4) || pPet->dwAnimMode == MONMODE_SEQUENCE)
++            continue;
++        D2MonStatsTxt* pMonStats = pPet->dwClassId >= 0 && pPet->dwClassId < sgptDataTables->nMonStatsTxtRecordCount ? &sgptDataTables->pMonStatsTxt[pPet->dwClassId] : 0;
++        if (!pMonStats || pMonStats->nSkill[1] < 0)
++            continue;
++        const int nX = CLIENTS_GetUnitX(pOwner), nY = CLIENTS_GetUnitY(pOwner);
++        const int nDX = CLIENTS_GetUnitX(pPet) - nX, nDY = CLIENTS_GetUnitY(pPet) - nY;
++        if (nDX * nDX + nDY * nDY <= nFar * nFar)
++            continue;
++        AITACTICS_UseSkill(pGame, pPet, pMonStats->nSkillMode[1], pMonStats->nSkill[1], 0, nX, nY);
++    }
++}
++
+ // Each game frame (GAME_UpdateProgress): a timed pet whose time is up is removed and killed by its owner's pet list,
+ // or killed if its owner is gone.
+ extern "C" void IBLIS_TimedPetsUpdate(D2GameStrc* pGame)
+@@ -1394,6 +1427,7 @@
+     if (!gnIblisTimedPets || !pGame)
+         return;
+     IBLIS_EchoBonuses(pGame);
++    IBLIS_TimedPetsCatchUp(pGame);
+     for (int i = 0; i < gnIblisTimedPets;)
+     {
+         IblisTimedPet& t = gIblisTimedPets[i];
