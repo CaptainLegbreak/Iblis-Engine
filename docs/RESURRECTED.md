@@ -262,7 +262,11 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
    - **Blood Golem (2026-12-09, engine/patches/0201): taken.** calc1 is do 56's life percent, so D2R's per-level life is
      data. calc2 and calc3 are the drain's percent and the owner's share, which D2R's event 23 evaluates; 0201 ports it,
      with its hostility test and LifeStealDivisor.
-   - **Still held for code (3):** Fire Golem, Throwing Mastery and Leap Attack. Leap Attack's missile now comes with R5, but D2R rewrote its start 41 and do 78.
+   - **Fire Golem (2026-12-09): taken.** Its mana, param5 and passive stat 4 are numbers 1.14d already reads. D2R adds
+     calc2-4 and srvmissilea (monstercorpseexplode). No 1.14d function reads them for do 56. No D2R server reader was found
+     either: not do 56 (0x14055C080), its pet setters (0x14055B040, 0x14055EF80, 0x14055FB50, 0x14055EC60), nor the event
+     table. So they do nothing here; if a reader turns up later, it gets its own step.
+   - **Still held for code (2):** Throwing Mastery and Leap Attack. Leap Attack's missile now comes with R5, but D2R rewrote its start 41 and do 78.
      - 12 rows remain held.
    - **R3 so far:**
      - 120 player and 24 monster rows taken.
