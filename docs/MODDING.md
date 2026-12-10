@@ -380,7 +380,9 @@ most often collide. Mods change them with **patch tables** rather than whole cop
     (engine/patches/0220): the skill's own cooldown in frames, beside the shared `delay`; charstats.txt
     `MinimumCastingDelay`: the least a player's delay or cooldown lasts. D2R's skills.txt `alwayshit` (no to-hit roll,
     block or dodge for the skill's melee hits) and `prgchargesconsumed` (the charges a finishing skill takes; the rest
-    stay). And monstats.txt's
+    stay). monstats2.txt's `SpawnUniqueState` (engine/patches/0230): a state, by its row, every monster of the class
+    gets when it spawns, for D2R's `SpawnUniqueMod` (its `hidedead` unique mod turns on the `hidedead` state; with
+    `hide` set on the state, the summon's dead body isn't drawn, selected or targeted). And monstats.txt's
     `HitMaxLifeDrain` (engine/patches/0311): the whole points of a player's maximum life the monster's melee hit takes
     for good when it lands (not when blocked, dodged or missed), as Diablo's Black Death takes one; never while the
     player's maximum or its base would fall to it or below. Blank or 0: none.

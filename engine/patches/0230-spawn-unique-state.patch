@@ -1,0 +1,19 @@
+diff -ruN a/Source/D2Game/MONSTER/Monster.cpp b/Source/D2Game/MONSTER/Monster.cpp
+--- a/Source/D2Game/MONSTER/Monster.cpp	2026-12-10 13:48:51.914155209 -0800
++++ b/Source/D2Game/MONSTER/Monster.cpp	2026-12-10 13:48:50.778077305 -0800
+@@ -854,6 +854,15 @@
+     MONSTER_InitializeStats(pGame, pRoom, MONSTERREGION_GetMonsterComponentData(pGame->pMonReg, pRoom, pMonster), pMonster);
+     if (!MONSTERS_GetHirelingTypeId(pMonster))
+         MONSTERUNIQUE_IblisTerrorUMod(pGame, pRoom, pMonster);   // Iblis Engine: the Terror Zone's unique mod (engine/patches/0150)
++    // Iblis Engine: D2R's monstats2 SpawnUniqueMod, as the state its unique mod turns on (monstats2 SpawnUniqueState: the
++    // hidedead state on the summons whose dead aren't drawn or targeted; engine/patches/0230)
++    if (pMonster && pMonster->dwClassId >= 0 && pMonster->dwClassId < sgptDataTables->nMonStatsTxtRecordCount)
++    {
++        static const int nSpawnUniqueState = IBLIS_ModColumnId("monstats2", "spawnuniquestate");
++        const int nState = IBLIS_ModColumnInt(nSpawnUniqueState, sgptDataTables->pMonStatsTxt[pMonster->dwClassId].wMonStatsEx, 0);
++        if (nState > 0 && nState < sgptDataTables->nStatesTxtRecordCount)
++            STATES_ToggleState(pMonster, nState, 1);
++    }
+     AITHINK_ExecuteAiFn(pGame, pMonster, MONSTER_GetAiControl(pMonster), 0);
+ 
+     const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);

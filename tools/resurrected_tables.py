@@ -389,6 +389,45 @@ def engine_int_columns(a, plans, renamed, report):
         report.append('%-13s %3d rows with the engine\'s columns %s' % (table, len(rows), ', '.join(n for n, _ in cols)))
 
 
+# D2R's monstats2 SpawnUniqueMod: a unique mod every monster of the class gets when it spawns. D2R's only one is
+# hidedead (Bone Wall, the Hydras, the Valkyrie, the Shadows, the Druid's summons...), whose handler (umod 44) does
+# nothing but turn on the hidedead state, so the dead summon isn't drawn or targeted. 1.14d's unique mod handlers stop
+# at 43: the engine's monstats2 column SpawnUniqueState names the state instead, by its row (engine/patches/0230)
+SPAWN_UNIQUE_MOD_STATES = {'hidedead': 'hidedead'}
+
+
+def spawn_unique_states(a, plans, report):
+    sh, sr = load(a.base, 'states')
+    sk = column(sh, 'state')
+    state_row = {}
+    for i, r in enumerate(sr):
+        if r and r[sk]:
+            state_row.setdefault(r[sk].lower(), i)
+    if 'states' in plans:
+        plan = plans['states']
+        for i, r in enumerate(plan[4]):
+            state_row.setdefault(r[plan[3]].lower(), len(sr) + i)
+    bh, br = load(a.base, 'monstats2')
+    dh, dr = load(a.d2r, 'monstats2')
+    if 'spawnuniquemod' not in [c.lower() for c in dh]:
+        return
+    bk, dk, uc = column(bh, 'Id'), column(dh, 'Id'), column(dh, 'SpawnUniqueMod')
+    row_of = {}
+    for i, r in enumerate(br):
+        if r and bk < len(r) and r[bk]:
+            row_of.setdefault(r[bk].lower(), i + 1)
+    rows = {}
+    for r in dr:
+        mod = r[uc].strip().lower() if uc < len(r) else ''
+        k = r[dk].strip().lower() if dk < len(r) else ''
+        state = SPAWN_UNIQUE_MOD_STATES.get(mod)
+        if mod and state in state_row and k in row_of:
+            rows[row_of[k]] = {bh[bk]: br[row_of[k] - 1][bk], 'SpawnUniqueState': str(state_row[state])}
+    if rows:
+        merge_update(a.out, 'monstats2', bh[bk], rows)
+    report.append('%-13s %3d rows with the engine\'s column SpawnUniqueState (D2R\'s SpawnUniqueMod)' % ('monstats2', len(rows)))
+
+
 def consume_bonuses(a, plans, report):
     """D2R's monpet.txt consumestat1-5, consumepar1-5 and consumecalc1-5 (what consuming a bound demon gives the
     Warlock), written as the engine's monstats.txt columns of the same names, by the row of the monster monpet names
@@ -1575,7 +1614,12 @@ def main():
         for i, c in enumerate(bh):
             if i == bk or not c or c.startswith('*'):
                 continue
-            if c.lower() in dlow:
+            if table == 'states' and c.lower() == 'hide' and 'hidedead' in dlow:
+                # D2R's new hidedead flag (its hidedead state, the summons' corpses) goes to 1.14d's hide, which does the
+                # same when the unit dies: it isn't drawn, selected or targeted (STATEMASK_HIDE, MonsterMode.cpp and the
+                # client's Monster.cpp); a row takes 1 when either is set
+                cols.append((c, -6))
+            elif c.lower() in dlow:
                 cols.append((c, dlow.index(c.lower())))
             elif '*' + c.lower() in dlow:   # a column the game reads that D2R keeps as a comment: Id, hcIdx, eol
                 cols.append((c, dlow.index('*' + c.lower())))
@@ -1645,6 +1689,8 @@ def main():
                     value = '0' if 'disabled' in dlow and dlow.index('disabled') < len(r) and r[dlow.index('disabled')].strip() == '1' else '1'
                 elif i == -5:
                     value = '1' if dlow.index('spawnable') < len(r) and r[dlow.index('spawnable')].strip() == '1' else '0'
+                elif i == -6:
+                    value = '1' if any(dlow.index(c) < len(r) and r[dlow.index(c)].strip() == '1' for c in ('hide', 'hidedead')) else ''
                 if table == 'skills' and name.lower().startswith('calc') and name[4:].isdigit() and int(name[4:]) >= 5:
                     # 1.14d's clc reads calc1-calc4 only: a calc5-calc10 naming another of them gets that formula
                     # written in (engine/patches/0047)
@@ -2261,6 +2307,7 @@ def main():
     manifest['showItemLevel'] = True
     manifest['showMaxSockets'] = True
     engine_int_columns(a, plans, renamed, report)   # D2R's number columns the engine keeps (engine/patches/0218)
+    spawn_unique_states(a, plans, report)   # D2R's SpawnUniqueMod as the state it turns on (engine/patches/0230)
     consume_bonuses(a, plans, report)   # monpet.txt's Consume bonuses as monstats.txt columns (engine/patches/0225)
     manifest['lootFilter'] = loot_filter(load, column, a, report)   # D2R's loot filter (engine/patches/0214)
     manifest['chronicle'] = chronicle(load, column, a, report)   # D2R's Chronicle (engine/patches/0215)

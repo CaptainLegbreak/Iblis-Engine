@@ -75,8 +75,9 @@ The owner asked for all of it (2026-12-10). State on 2026-12-10:
    explosion differed from 1.14d's code.
 5. `localdelay`/`globaldelay`, then `alwayshit` and `prgchargesconsumed`. **Done** (0220, #473), with
    `MinimumCastingDelay`.
-6. monstats2 `limitCorpses`/`hidedead`. **Open:** what they do on screen is data (monumod `hidedead`, the state);
-   where D2R reads `limitCorpses` was not found.
+6. monstats2 `limitCorpses`/`hidedead`. **`hidedead` done** (0230): `SpawnUniqueMod hidedead` turns on the
+   `hidedead` state at spawn (umod 44 only toggles state 187); the state's new D2R flag is written as 1.14d's `hide`.
+   **Open:** where D2R reads `limitCorpses` (flags bit 21) was not found.
 7. The Show Items toggle. **Done** (0221, #474).
 8. Whirlwind's stop functions. **Done** (0222, #475).
 9. monpet; then levelgroups/actinfo with D2R's zone order. **Consume bonuses done** (0225); **the level-20 rows** (22 superuniques'
@@ -92,7 +93,12 @@ pictures, preset loot filter profiles.
 
 ## Still open (2026-12-10, after #485)
 
-- monstats2 `limitCorpses` and the `hidedead` unique mod (summons' corpses): where D2R reads `limitCorpses` wasn't found.
+- monstats2 `limitCorpses`: where D2R reads it (monstats2 flags bit 21) wasn't found. The `hidedead` unique mod is
+  **done** (0230): Bone Wall, the Hydras, the Valkyrie, the Shadows and the Druid's summons leave no body.
+- The casting-feel columns, traced (2026-12-10): D2R reads them in its client's skill-press code (Player.cpp
+  0x1401013B0, 0x140101FA0: `ClearSelectedOnHold` clears a per-local-player hold slot; 0x1400FF010:
+  `KeepCursorStateOnKill`), which works on D2R's own input layer (eight local players' slots, the controller's
+  targeting), not 1.14d's. Not ported yet; `ContinueCastUnselected`'s reader wasn't found.
 - treasureclassex `noAlwaysSpawn` and `QuestFlagEx`: **done** (0229): the Worldstone Shards need Baal's quest done in
   the game, and a forced drop still rolls their NoDrop.
 - "Finishing moves always hit with charges": D2R's melee callers pass only `alwayshit`; the rule wasn't found in its
