@@ -7,7 +7,7 @@ diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMod
  // 0x005AFD70
 +extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
 +
-+// Iblis Engine (engine/patches/0190): the mana a recycler gives its owner, nCalc percent of the maximum, as do 33's
++// Iblis Engine (engine/patches/0191): the mana a recycler gives its owner, nCalc percent of the maximum, as do 33's
 +static void MISSMODE_IblisRecyclerMana(D2UnitStrc* pOwner, D2MissilesTxt* pMissilesTxtRecord, int nCalc, int nSkillId, int nLevel)
 +{
 +    int nMana = STATLIST_UnitGetStatValue(pOwner, STAT_MANA, 0) >> 8;
@@ -37,7 +37,7 @@ diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMod
                  }
              }
 +
-+            // Iblis Engine (engine/patches/0190): in D2R's mode, also calc2 percent of the maximum mana, as D2R's
++            // Iblis Engine (engine/patches/0191): in D2R's mode, also calc2 percent of the maximum mana, as D2R's
 +            // do 29 (0x14045A990) does after the life
 +            if (IBLIS_ModRotw())
 +            {
@@ -51,7 +51,7 @@ diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMod
          if (nMana < nMaxMana)
          {
 -            nMana += DATATBLS_ApplyRatio(nMaxMana, SKILLS_EvaluateSkillFormula(pOwner, pSkillsTxtRecord->dwCalc[0], nSkillId, nLevel), 100);
-+            // Iblis Engine (engine/patches/0190): calc2 in D2R's mode, as D2R's do 33 (0x14045AD70) reads it
++            // Iblis Engine (engine/patches/0191): calc2 in D2R's mode, as D2R's do 33 (0x14045AD70) reads it
 +            nMana += DATATBLS_ApplyRatio(nMaxMana, SKILLS_EvaluateSkillFormula(pOwner, pSkillsTxtRecord->dwCalc[IBLIS_ModRotw() ? 1 : 0], nSkillId, nLevel), 100);
              if (nMana >= nMaxMana)
              {
