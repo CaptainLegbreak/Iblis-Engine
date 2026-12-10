@@ -658,7 +658,10 @@ box is open nothing is hovered under it and no unit's name shows, as under Diabl
 store sells one: an `IblisGiveItem` names the base by code, its level and quality, a magic one's prefix and suffix by
 name, each with the value Diablo rolled and the range it rolled in (each of the affix's properties takes its own range's
 value at that place; a range of 0 to 0 leaves the game's roll), a charged skill and whether it is identified. It goes
-where Diablo II places a bought item; when it doesn't fit nothing is made and the call answers 0.
+where Diablo II places a bought item; when it doesn't fit nothing is made and the call answers 0. The item is whole, as a
+vendor's: its durability at its maximum, never ethereal and without sockets (engine/patches/0184-quest-give-whole.patch).
+Name a prefix by its row's key (a mod's prefix whose name Diablo II uses has its own key, as the Darkening's
+"darkening:Garnet"): the name alone finds Diablo II's row of that name.
 
 ### Monster AI and population
 

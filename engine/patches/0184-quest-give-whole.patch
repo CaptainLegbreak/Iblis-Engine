@@ -1,0 +1,25 @@
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-09 16:35:06.519512456 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-09 16:35:05.214773649 -0800
+@@ -3102,6 +3102,7 @@
+     tItemDrop.pUnit = pPlayer;
+     tItemDrop.nSpawnType = 4;
+     tItemDrop.wUnitInitFlags = 1;
++    tItemDrop.dwFlags2 |= 2 | 8;   // Iblis Engine 0184: a bought item is never made ethereal or socketed (ITEMS_MakeEthereal, the sockets' roll)
+     tItemDrop.nQuality = nQuality;
+     tItemDrop.nItemLvl = D2_MAX(nItemLevel, 1);
+     if (nQuality == 4)
+@@ -3124,6 +3125,13 @@
+         STATLIST_SetUnitStat(pItem, 204, nNow | (nMost << 8), (nChargedSkill << 6) | nLevel);
+     }
+     ITEMS_SetItemFlag(pItem, 0x10, bIdentified ? 1 : 0);
++    {
++        // Iblis Engine 0184: a bought item is whole, as a vendor's (made items get a random durability; the cube's
++        // repair, PlrTrade.cpp, sets it to its maximum the same way)
++        const int nMaxDurability = STATLIST_UnitGetStatValue(pItem, STAT_MAXDURABILITY, 0);
++        if (nMaxDurability > 0 && STATLIST_GetUnitBaseStat(pItem, STAT_DURABILITY, 0) < nMaxDurability)
++            STATLIST_SetUnitStat(pItem, STAT_DURABILITY, nMaxDurability, 0);
++    }
+     ITEMS_SetInvPage(pItem, 0);
+     if (!D2GAME_PlaceItem(".\\ITEMS\\Items.cpp", 0, pGame, pPlayer, pItem->dwUnitId, 0, 0, 1, 1, 0))
+     {
