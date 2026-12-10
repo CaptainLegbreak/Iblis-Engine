@@ -259,7 +259,10 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - Its slow on the target is the row's auratargetstate. 1.14d's do 2 already applies that, and D2R's do 2 does
        the same.
      - What needed code was the attack rate D2R's start 7 gives the thrust (Param9, 30).
-   - **Still held for code (4):** Blood Golem, Fire Golem, Throwing Mastery and Leap Attack. Leap Attack's missile now comes with R5, but D2R rewrote its start 41 and do 78.
+   - **Blood Golem (2026-12-09, engine/patches/0201): taken.** calc1 is do 56's life percent, so D2R's per-level life is
+     data. calc2 and calc3 are the drain's percent and the owner's share, which D2R's event 23 evaluates; 0201 ports it,
+     with its hostility test and LifeStealDivisor.
+   - **Still held for code (3):** Fire Golem, Throwing Mastery and Leap Attack. Leap Attack's missile now comes with R5, but D2R rewrote its start 41 and do 78.
      - 12 rows remain held.
    - **R3 so far:**
      - 120 player and 24 monster rows taken.

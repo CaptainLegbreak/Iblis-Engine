@@ -606,6 +606,7 @@ SKILL_CHECKED = {
     'Sanctuary': "D2R moves its undead bonuses from aura stats to passive stats 1-3, which 1.14d's do 66 already gives the caster's aura state (SKILLS_ApplyAuraToSelf with the first five passive stats); param7 is read by no 1.14d function (D2R's proximity damage): inert",
     'Barbs Aura': "D2R swaps thorns_percent (ln34) for item_attackertakesdamage evaluated as edmn, as it does for Thorns, which is taken: 1.14d's edmn (skillcalc 17) is EMin plus the level steps shifted by HitShift 8 and back, so it is flat; params 3-4 were ln34's and are read by nothing else",
     'Spirit of Barbs': "do 119 reads PetMax and calc2 only; params 3, 4 and 7 were Barbs Aura's percent for the description, and mindam's columns are read by no 1.14d function for a summon (the damage now comes from Barbs Aura's edmn): description only (R6)",
+    'BloodGolem': "calc1 is do 56's life percent (SetSummonPassiveStats), so D2R's per-level life is data; calc2 and calc3 are the drain's percent and the owner's share, which D2R's event 23 evaluates (engine/patches/0201); param4 and param7 are read by its formulas",
     'Double Swing': "start 68, Cleave's (0045, timed again in 0179): the server takes calc3's attack rate, as client start 27 already gave the client",
 }
 
