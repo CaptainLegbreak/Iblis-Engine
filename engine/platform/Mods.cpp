@@ -1734,6 +1734,7 @@ extern "C" int IBLIS_UserCastSkill(int nSkillId, int nSkillLevel);
 extern "C" int IBLIS_UserGold(int nGold);
 extern "C" int IBLIS_UserItemInfo(unsigned int nItemId, IblisUserItemInfo* pInfo);   // D2Game/SKILLS/Skills.cpp (0198)
 extern "C" int IBLIS_UserGoldRoom();
+extern "C" int IBLIS_UserRechargeItem(unsigned int nItemId);   // D2Game/SKILLS/Skills.cpp (0301)
 extern "C" int IBLIS_ObjectReset(int nSquareX, int nSquareY);   // 0116
 extern "C" int IBLIS_ObjectSound(const char* szSound);   // 0175
 static int QuestExitSet(int nLevelId, int nExit, int nTargetLevelId);   // 0118
@@ -1930,6 +1931,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestGiveItem = &QuestGiveItem;   // 0181
         tEngine.UserItemInfo = &IBLIS_UserItemInfo;   // 0198
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
+        tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
         tEngine.QuestPlayerItem = &QuestPlayerItem;
         tEngine.QuestLevelSquare = &QuestLevelSquare;
         tEngine.QuestCinematic = &QuestCinematic;

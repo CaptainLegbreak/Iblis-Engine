@@ -590,6 +590,9 @@ typedef struct IblisEngine
      * a sale. */
     int (*UserItemInfo)(unsigned int nItemId, struct IblisUserItemInfo* pInfo);
     int (*UserGoldRoom)(void);
+    /* engine/patches/0301, for the same player: one of his items recharged, its charged skills full, as Diablo II's own
+     * recharge does (its client told); 1 when a charge was added. Diablo's Adria recharging a staff. */
+    int (*UserRechargeItem)(unsigned int nItemId);
 } IblisEngine;
 /* UserItemInfo's item (0198) */
 typedef struct IblisItemAffix
