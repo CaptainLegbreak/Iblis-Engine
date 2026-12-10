@@ -10456,6 +10456,35 @@ extern "C" void IBLIS_LootEdRuleSet(int nProfile, int nRule, const IblisLootRule
     LootEdSave(nProfile);
 }
 
+// Whether the rule names the item by its code: D2R's equipmentItemCode for an item of an equipment category, its
+// itemCode for another; with bToggle, the code is added or taken away first and the profile saved (engine/patches/0233).
+extern "C" int IBLIS_LootEdRuleCode(int nProfile, int nRule, unsigned int dwCode, unsigned int dwTypeCode, int bToggle)
+{
+    LootRule* pRule = LootEdRule(nProfile, nRule);
+    const LootData* pData = LootFilterData();
+    if (!pRule || !pData)
+        return 0;
+    int nCategory = 0;
+    const auto itItem = pData->aItems.find(LootCode(dwCode));
+    const auto itType = pData->aTypes.find(LootCode(dwTypeCode));
+    if (itItem != pData->aItems.end())
+        nCategory = itItem->second;
+    else if (itType != pData->aTypes.end())
+        nCategory = itType->second;
+    const bool bEquipment = nCategory > 0 && nCategory < (int)pData->aCategories.size() && pData->aCategories[nCategory].bEquipment;
+    std::set<std::string>& aCodes = bEquipment ? pRule->aCodes : pRule->aMiscCodes;
+    const std::string sCode = LootCode(dwCode);
+    if (bToggle && !sCode.empty())
+    {
+        if (aCodes.count(sCode))
+            aCodes.erase(sCode);
+        else
+            aCodes.insert(sCode);
+        LootEdSave(nProfile);
+    }
+    return aCodes.count(sCode) ? 1 : 0;
+}
+
 // A new rule at the end, "Rule N": shown, enabled, testing nothing yet; its index.
 extern "C" int IBLIS_LootEdNewRule(int nProfile)
 {

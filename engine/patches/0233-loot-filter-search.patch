@@ -1,0 +1,254 @@
+diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-10 14:43:40.854500149 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-10 14:43:35.536477444 -0800
+@@ -35,6 +35,7 @@
+ #include "FogApi.h"
+ #include "StormApi.h"
+ #include "D2CommonApi2.h"
++#include "D2ItemDataTbl.h"   // Iblis Engine: the loot filter screen's item search (0233)
+ #include "D2GfxApi.h"
+ #include "D2SoundApi.h"
+ #include "StormApi2.h"
+@@ -3575,6 +3576,7 @@
+ extern "C" int IBLIS_LootEdMoveRule(int nProfile, int nRule, int nBy);
+ extern "C" int IBLIS_LootEdCategoryCount();
+ extern "C" int IBLIS_LootEdCategory(int nCategory, char* szOut, int nOut, int* pEquipment, int* pParent);
++extern "C" int IBLIS_LootEdRuleCode(int nProfile, int nRule, unsigned int dwCode, unsigned int dwTypeCode, int bToggle);   // 0233
+ 
+ #define IBLIS_LF_W 700
+ #define IBLIS_LF_H 420
+@@ -3587,6 +3589,7 @@
+     IBLIS_LF_RULE, IBLIS_LF_RULE_ENABLED, IBLIS_LF_RULE_TYPE, IBLIS_LF_NEW_RULE, IBLIS_LF_DELETE_RULE, IBLIS_LF_RULE_UP,
+     IBLIS_LF_RULE_DOWN, IBLIS_LF_RARITY, IBLIS_LF_ETHSOCK, IBLIS_LF_TIER, IBLIS_LF_CATEGORY, IBLIS_LF_MISC_CATEGORY,
+     IBLIS_LF_GOLD, IBLIS_LF_GOLD_BY, IBLIS_LF_PROFILES_PAGE, IBLIS_LF_RULES_PAGE,
++    IBLIS_LF_SEARCH, IBLIS_LF_ITEM_CODE, IBLIS_LF_NOTHING,   // 0233: the item search box, a found item, the list's ground
+ };
+ 
+ struct IblisLfHit
+@@ -3601,6 +3604,9 @@
+ static IblisLfHit gaIblisLfHits[IBLIS_LF_MAX_HITS];
+ static int gnIblisLfHits;
+ static int gnIblisLfMouseX, gnIblisLfMouseY;
++static char gszIblisLfSearch[32];   // the item search box's text, lower case (0233)
++static int gbIblisLfSearchFocus;
++#define IBLIS_LF_SEARCH_ROWS 14
+ 
+ static void IBLIS_LfBox(int* pLeft, int* pTop)
+ {
+@@ -3660,6 +3666,39 @@
+     D2Win_10117_DrawText(wszText, nX, nY, 7, 0);
+ }
+ 
++// Iblis Engine: whether an item's name holds the search box's text, case ignored (0233).
++static int IBLIS_LfMatches(const Unicode* wszName)
++{
++    if (!wszName)
++        return 0;
++    for (int i = 0; wszName[i].wChar; ++i)
++    {
++        int j = 0;
++        for (; gszIblisLfSearch[j]; ++j)
++        {
++            unsigned int c = wszName[i + j].wChar;
++            if (!c)
++                return 0;
++            if (c >= 'A' && c <= 'Z')
++                c += 'a' - 'A';
++            if (c != (unsigned char)gszIblisLfSearch[j])
++                break;
++        }
++        if (!gszIblisLfSearch[j])
++            return 1;
++    }
++    return 0;
++}
++
++// An item's first item type's code, as the loot filter's categories read it.
++static unsigned int IBLIS_LfTypeCode(const D2ItemsTxt& tItem)
++{
++    if (tItem.wType[0] < 0 || tItem.wType[0] >= sgptDataTables->nItemTypesTxtRecordCount)
++        return 0;
++    const char* pCode = sgptDataTables->pItemTypesTxt[tItem.wType[0]].szCode;
++    return (unsigned char)pCode[0] | (unsigned char)pCode[1] << 8 | (unsigned char)pCode[2] << 16 | (unsigned int)(unsigned char)pCode[3] << 24;
++}
++
+ extern "C" void IBLIS_LootScreenDraw()
+ {
+     gnIblisLfHits = 0;
+@@ -3801,11 +3840,79 @@
+         static const char* const aszSteps[4] = { "-1000", "-100", "+100", "+1000" };
+         for (int i = 0; i < 4; ++i)
+             nX += IBLIS_LfButtonA(aszSteps[i], nX, nY, IBLIS_LF_GOLD_BY, aSteps[i], 0, !tView.bGold) + 8;
+-        if (tView.nCodes || tView.nMiscCodes)
++        // the items the rule names by code (D2R's item search, 0233): the box, the count, and while it holds text the
++        // base items whose name holds it, in a list drawn over the categories, each a check box
++        nY += 16;
++        IBLIS_ChrText("LootFilterItems", L"Items", wszText, 64);
++        D2Win_10117_DrawText(wszText, nDetailX, nY, 7, 0);
++        const int nBoxX = nDetailX + 50;
++        const int bHover = gnIblisLfMouseX >= nBoxX && gnIblisLfMouseX < nBoxX + 150 && gnIblisLfMouseY >= nY - 12 && gnIblisLfMouseY < nY + 3;
++        D2GFX_DrawBox(nBoxX, nY - 12, nBoxX + 150, nY + 3, gbIblisLfSearchFocus ? 0x1F : bHover ? 0x0F : 0x07, 5);
++        D2GFX_DrawBox(nBoxX + 1, nY - 11, nBoxX + 149, nY + 2, 0, 4);
++        if (gszIblisLfSearch[0] || gbIblisLfSearchFocus)
++        {
++            char szLine[40];
++            int n = 0;
++            for (; gszIblisLfSearch[n] && n < 32; ++n)
++                szLine[n] = gszIblisLfSearch[n];
++            if (gbIblisLfSearchFocus && (GetTickCount() / 500) & 1)
++                szLine[n++] = '_';
++            szLine[n] = 0;
++            IBLIS_ChrDrawA(szLine, nBoxX + 4, nY, 0);
++        }
++        else
+         {
+-            char szCodes[96];
+-            wsprintfA(szCodes, "Item codes: %d equipment, %d other (kept)", tView.nCodes, tView.nMiscCodes);
+-            IBLIS_ChrDrawA(szCodes, nDetailX, nY + 14, 5);
++            IBLIS_ChrText("LootFilterSearch", L"Search", wszText, 64);
++            D2Win_10117_DrawText(wszText, nBoxX + 4, nY, 5, 0);
++        }
++        if (gnIblisLfHits < IBLIS_LF_MAX_HITS)
++            gaIblisLfHits[gnIblisLfHits++] = { nBoxX, nY - 12, nBoxX + 150, nY + 3, IBLIS_LF_SEARCH, 0 };
++        char szCodes[64];
++        wsprintfA(szCodes, "%d named", tView.nCodes + tView.nMiscCodes);
++        IBLIS_ChrDrawA(szCodes, nBoxX + 158, nY, 5);
++        D2ItemDataTbl* pItems = DATATBLS_GetItemDataTables();
++        if (gszIblisLfSearch[0] && pItems)
++        {
++            int anFound[IBLIS_LF_SEARCH_ROWS];
++            int nFound = 0, nMore = 0;
++            for (int i = 0; i < pItems->nItemsTxtRecordCount; ++i)
++            {
++                const D2ItemsTxt& tItem = pItems->pItemsTxt[i];
++                if (!tItem.nSpawnable && !tItem.nQuest)
++                    continue;
++                if (!IBLIS_LfMatches(D2LANG_GetStringFromTblIndex(tItem.wNameStr)))
++                    continue;
++                if (nFound < IBLIS_LF_SEARCH_ROWS)
++                    anFound[nFound++] = i;
++                else
++                    ++nMore;
++            }
++            const int nListBottom = nY - 16;
++            const int nListTop = nListBottom - IBLIS_LF_SEARCH_ROWS * 12 - 8;
++            D2GFX_DrawBox(nDetailX - 2, nListTop - 1, nLeft + IBLIS_LF_W - 6, nListBottom + 1, 0x1F, 5);
++            D2GFX_DrawBox(nDetailX - 1, nListTop, nLeft + IBLIS_LF_W - 7, nListBottom, 0, 4);
++            if (gnIblisLfHits < IBLIS_LF_MAX_HITS)
++                gaIblisLfHits[gnIblisLfHits++] = { nDetailX - 2, nListTop - 1, nLeft + IBLIS_LF_W - 6, nListBottom + 1, IBLIS_LF_NOTHING, 0 };
++            for (int r = 0; r < nFound; ++r)
++            {
++                const D2ItemsTxt& tItem = pItems->pItemsTxt[anFound[r]];
++                const int bNamed = IBLIS_LootEdRuleCode(nSelected, gnIblisLfRule, tItem.dwCode, IBLIS_LfTypeCode(tItem), 0);
++                Unicode wszName[96];
++                wszName[0].wChar = '[';
++                wszName[1].wChar = bNamed ? 'x' : ' ';
++                wszName[2].wChar = ']';
++                wszName[3].wChar = ' ';
++                IBLIS_ChrCopy(D2LANG_GetStringFromTblIndex(tItem.wNameStr), wszName + 4, 92);
++                IBLIS_LfButton(wszName, nDetailX + 4, nListTop + 16 + r * 12, IBLIS_LF_ITEM_CODE, anFound[r], bNamed, 0);
++            }
++            if (!nFound)
++                IBLIS_ChrDrawA("-", nDetailX + 4, nListTop + 16, 5);
++            if (nMore)
++            {
++                char szMore[32];
++                wsprintfA(szMore, "+%d more", nMore);
++                IBLIS_ChrDrawA(szMore, nLeft + IBLIS_LF_W - 70, nListTop + 16, 5);
++            }
+         }
+     }
+     else if (nSelected >= 0)
+@@ -3820,8 +3927,18 @@
+     const int bRule = nSelected >= 0 && IBLIS_LootEdRuleGet(nSelected, gnIblisLfRule, &tView);
+     const int nConfirm = gnIblisLfConfirm;
+     gnIblisLfConfirm = -1;
++    gbIblisLfSearchFocus = nAction == IBLIS_LF_SEARCH || (gbIblisLfSearchFocus && (nAction == IBLIS_LF_ITEM_CODE || nAction == IBLIS_LF_NOTHING));   // 0233
+     switch (nAction)
+     {
++    case IBLIS_LF_SEARCH:
++    case IBLIS_LF_NOTHING:
++        break;
++    case IBLIS_LF_ITEM_CODE:
++        if (bRule)
++            if (D2ItemDataTbl* pItems = DATATBLS_GetItemDataTables())
++                if (nArg >= 0 && nArg < pItems->nItemsTxtRecordCount)
++                    IBLIS_LootEdRuleCode(nSelected, gnIblisLfRule, pItems->pItemsTxt[nArg].dwCode, IBLIS_LfTypeCode(pItems->pItemsTxt[nArg]), 1);
++        break;
+     case IBLIS_LF_CLOSE: gbIblisLf = 0; break;
+     case IBLIS_LF_PROFILE: IBLIS_LootEdSelect(nArg); gnIblisLfRule = gnIblisLfRuleTop = 0; break;
+     case IBLIS_LF_NEW_PROFILE: IBLIS_LootEdNewProfile(); gnIblisLfRule = gnIblisLfRuleTop = 0; break;
+@@ -3893,6 +4010,7 @@
+     IBLIS_LfBox(&nLeft, &nTop);
+     if (nX < nLeft || nX >= nLeft + IBLIS_LF_W || nY < nTop || nY >= nTop + IBLIS_LF_H)
+         return 0;
++    int bHit = 0;
+     for (int i = gnIblisLfHits - 1; i >= 0; --i)
+     {
+         const IblisLfHit& tHit = gaIblisLfHits[i];
+@@ -3900,9 +4018,12 @@
+         {
+             IBLIS_LfEdit(tHit.nAction, tHit.nArg);
+             SOUNDINST_PlaySound(4, 0, 0, 0, 0);
++            bHit = 1;
+             break;
+         }
+     }
++    if (!bHit)
++        gbIblisLfSearchFocus = 0;   // a click elsewhere lets the search box's keys go (0233)
+     return 1;
+ }
+ 
+@@ -3926,12 +4047,25 @@
+ // Iblis Engine: a key while the Chronicle's search box has the keys (UI/CmdTbl.cpp, before every other key; 0231):
+ // letters, digits, space, the apostrophe and the hyphen type, Backspace deletes, Enter or Escape lets the keys go. 1 when
+ // it took the key.
++static int IBLIS_SearchType(char* szSearch, int nSize, int* pFocus, int nKey);
++
+ extern "C" int IBLIS_ChronicleSearchKey(int nKey)
+ {
++    if (gbIblisLf && gbIblisLfSearchFocus)   // the loot filter screen's item search box (0233)
++        return IBLIS_SearchType(gszIblisLfSearch, sizeof(gszIblisLfSearch), &gbIblisLfSearchFocus, nKey);
+     if (!gbIblisChr || !gbIblisChrSearchFocus)
+         return 0;
++    const int bTaken = IBLIS_SearchType(gszIblisChrSearch, sizeof(gszIblisChrSearch), &gbIblisChrSearchFocus, nKey);
++    gnIblisChrTop = 0;
++    return bTaken;
++}
++
++// A key typed into a search box: letters, digits, space, the apostrophe and the hyphen type, Backspace deletes, Enter or
++// Escape lets the keys go (*pFocus 0). Always 1: the box takes every key while it has them.
++static int IBLIS_SearchType(char* szSearch, int nSize, int* pFocus, int nKey)
++{
+     int n = 0;
+-    while (gszIblisChrSearch[n])
++    while (szSearch[n])
+         ++n;
+     char c = 0;
+     if (nKey >= 'A' && nKey <= 'Z')
+@@ -3948,20 +4082,18 @@
+         c = '-';
+     if (c)
+     {
+-        if (n < (int)sizeof(gszIblisChrSearch) - 1)
++        if (n < nSize - 1)
+         {
+-            gszIblisChrSearch[n] = c;
+-            gszIblisChrSearch[n + 1] = 0;
++            szSearch[n] = c;
++            szSearch[n + 1] = 0;
+         }
+-        gnIblisChrTop = 0;
+     }
+     else if (nKey == 0x08)
+     {
+         if (n)
+-            gszIblisChrSearch[n - 1] = 0;
+-        gnIblisChrTop = 0;
++            szSearch[n - 1] = 0;
+     }
+     else if (nKey == 0x0D || nKey == 0x1B)
+-        gbIblisChrSearchFocus = 0;
++        *pFocus = 0;
+     return 1;
+ }
