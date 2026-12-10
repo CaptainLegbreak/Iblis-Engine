@@ -1,0 +1,40 @@
+diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
+--- a/Source/D2Gfx/SRC/Window.cpp	2026-12-09 20:30:42.010873801 -0800
++++ b/Source/D2Gfx/SRC/Window.cpp	2026-12-09 20:30:34.075163166 -0800
+@@ -2558,6 +2558,18 @@
+ }
+ 
+ // 0x004F8120
++// Iblis Engine 0302: the light blended across every lit block (engine/platform/SdlVideo.cpp: with SDL presenting,
++// unless -steplight). 1.14d's software renderer blends a block only when its corners differ by 10 or more and gives the
++// rest one level, so the light steps at the blocks' edges, a grid on the floor; Glide and Direct3D always blend.
++extern "C" int IBLIS_SmoothLight();
++static int IBLIS_SmoothLightCached()
++{
++    static int s_nSmooth = -1;
++    if (s_nSmooth < 0)
++        s_nSmooth = IBLIS_SmoothLight() ? 1 : 0;
++    return s_nSmooth;
++}
++
+ void __fastcall CMNSUBTILE_DrawLitVisTile(unsigned char* pSrc, int nX, int nY, int* pLight)
+ {
+     if (gnLightingOff)
+@@ -2581,7 +2593,7 @@
+     const int nDiff1 = D2_ABS(nLightDelta);
+     const int nDiff2 = D2_ABS(nLightXStep);
+     const int nDiff3 = D2_ABS(nLightYStep);
+-    if (!gGfxSettings.bLowQuality && nDiff3 + nDiff2 + nDiff1 >= 10)
++    if (!gGfxSettings.bLowQuality && (nDiff3 + nDiff2 + nDiff1 >= 10 || (nDiff3 + nDiff2 + nDiff1 > 0 && IBLIS_SmoothLightCached())))
+     {
+         if (nY < gnClipTop || nY >= gnClipBottom || nX < gnClipLeft || nX >= gnClipRight)
+         {
+@@ -3009,7 +3021,7 @@
+             const int nDiff2 = D2_ABS(nDelta);
+             nDelta = nL22 - nL21;
+             const int nDiff3 = D2_ABS(nDelta);
+-            if (!gGfxSettings.bLowQuality && nDiff3 + nDiff2 + nDiff1 >= 10)
++            if (!gGfxSettings.bLowQuality && (nDiff3 + nDiff2 + nDiff1 >= 10 || IBLIS_SmoothLightCached()))
+             {
+                 aLight[0] = (nL12 + nL02 + nL11 + nL01) >> 2;
+                 aLight[1] = (pCell[1].nIntensity + pCell[2].nIntensity + nL21 + nL11) >> 2;
