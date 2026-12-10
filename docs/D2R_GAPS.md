@@ -79,8 +79,8 @@ The owner asked for all of it (2026-12-10). State on 2026-12-10:
    where D2R reads `limitCorpses` was not found.
 7. The Show Items toggle. **Done** (0221, #474).
 8. Whirlwind's stop functions. **Done** (0222, #475).
-9. monpet; then levelgroups/actinfo with D2R's zone order. **Open:** monpet's Consume bonuses (consumestat/calc, whose
-   formulas use D2R's `sksrc` and `diff`), its level-20 bind rows; D2R's Terror Zone schedule.
+9. monpet; then levelgroups/actinfo with D2R's zone order. **Consume bonuses done** (0225). **Open:** monpet's
+   level-20 bind rows; D2R's Terror Zone schedule.
 10. The vendor columns, charstats, and the Chronicle's rewards and party case. **Vendors** were already carried;
     **charstats' potion percents done** (0223, #477); **PreventTownPortal done** (0224, #478). **Open:** the
     Chronicle's rewards and party case.

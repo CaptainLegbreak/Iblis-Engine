@@ -3619,6 +3619,213 @@ extern "C" int IBLIS_ShowItemsToggle()
     return bToggle;
 }
 
+// D2R's text columns the engine keeps beside a table, by record, as kIntColumns (engine/patches/0225): monpet.txt's
+// Consume bonuses, which resurrected_tables.py writes as monstats.txt columns by the monster they belong to.
+static const char* const kStrColumns[][2] = {
+    { "monstats", "consumestat1" }, { "monstats", "consumepar1" }, { "monstats", "consumecalc1" },
+    { "monstats", "consumestat2" }, { "monstats", "consumepar2" }, { "monstats", "consumecalc2" },
+    { "monstats", "consumestat3" }, { "monstats", "consumepar3" }, { "monstats", "consumecalc3" },
+    { "monstats", "consumestat4" }, { "monstats", "consumepar4" }, { "monstats", "consumecalc4" },
+    { "monstats", "consumestat5" }, { "monstats", "consumepar5" }, { "monstats", "consumecalc5" },
+};
+static const int knStrColumns = (int)(sizeof(kStrColumns) / sizeof(kStrColumns[0]));
+
+static std::vector<std::string>* StrColumnValues()
+{
+    static std::vector<std::string> aValues[sizeof(kStrColumns) / sizeof(kStrColumns[0])];
+    return aValues;
+}
+
+static bool IsStrColumn(const std::string& sTable, const std::string& sColumn)
+{
+    const std::string sName = Lower(sColumn);
+    for (int i = 0; i < knStrColumns; ++i)
+        if (sTable == kStrColumns[i][0] && sName == kStrColumns[i][1])
+            return true;
+    return false;
+}
+
+static const std::string& StrColumn(int nId, int nRecord)
+{
+    static const std::string sEmpty;
+    if (nId < 0 || nId >= knStrColumns || nRecord < 0 || (size_t)nRecord >= StrColumnValues()[nId].size())
+        return sEmpty;
+    return StrColumnValues()[nId][(size_t)nRecord];
+}
+
+// itemstatcost.txt's names by record (the merged table), for a column that names a stat
+static std::vector<std::string>& StatNames()
+{
+    static std::vector<std::string> aNames;
+    return aNames;
+}
+
+static std::vector<std::string>& SkillNames();
+
+// D2R's skill calc as monpet.txt's Consume bonuses write it: numbers, + - * /, comparisons, && ||, !, ?:, ( ),
+// min(a,b), max(a,b), diff (the game's difficulty, 1 Normal to 3 Hell) and sksrc('Skill'.lvl) or .blvl (the
+// caster's level in that skill, with or without its bonuses), as D2R's calc functions read them.
+struct ConsumeCalc
+{
+    const char* p;
+    int nDiff;
+    int (*pfnSkill)(void* pCtx, int nSkill, int bBase);
+    void* pCtx;
+    bool bBad = false;
+
+    void Space() { while (*p == ' ' || *p == '\t' || *p == '"') ++p; }
+    bool Eat(const char* sz)
+    {
+        Space();
+        const size_t n = std::strlen(sz);
+        if (std::strncmp(p, sz, n) != 0)
+            return false;
+        p += n;
+        return true;
+    }
+    int Primary()
+    {
+        Space();
+        if (Eat("("))
+        {
+            const int n = Ternary();
+            if (!Eat(")")) bBad = true;
+            return n;
+        }
+        if (Eat("-")) return -Primary();
+        if (Eat("!")) return !Primary();
+        if (*p >= '0' && *p <= '9')
+        {
+            int n = 0;
+            while (*p >= '0' && *p <= '9') n = n * 10 + (*p++ - '0');
+            return n;
+        }
+        if (Eat("min(") || Eat("max("))
+        {
+            const bool bMin = p[-4] == 'm' && p[-3] == 'i';
+            const int a = Ternary();
+            if (!Eat(",")) bBad = true;
+            const int b = Ternary();
+            if (!Eat(")")) bBad = true;
+            return bMin ? (a < b ? a : b) : (a > b ? a : b);
+        }
+        if (Eat("diff")) return nDiff;
+        if (Eat("sksrc"))
+        {
+            if (!Eat("(") || !Eat("'")) { bBad = true; return 0; }
+            const char* pName = p;
+            while (*p && *p != '\'') ++p;
+            const std::string sName = Lower(std::string(pName, (size_t)(p - pName)));
+            if (*p) ++p;
+            if (!Eat(".")) { bBad = true; return 0; }
+            const bool bBase = Eat("blvl");
+            if (!bBase && !Eat("lvl")) { bBad = true; return 0; }
+            if (!Eat(")")) bBad = true;
+            const auto& aNames = SkillNames();
+            for (size_t i = 0; i < aNames.size(); ++i)
+                if (aNames[i] == sName)
+                    return pfnSkill ? pfnSkill(pCtx, (int)i, bBase ? 1 : 0) : 0;
+            return 0;
+        }
+        bBad = true;
+        return 0;
+    }
+    int Product()
+    {
+        int n = Primary();
+        for (;;)
+        {
+            if (Eat("*")) n *= Primary();
+            else if (Eat("/")) { const int d = Primary(); n = d ? n / d : 0; }
+            else return n;
+        }
+    }
+    int Sum()
+    {
+        int n = Product();
+        for (;;)
+        {
+            Space();
+            if (*p == '+') { ++p; n += Product(); }
+            else if (*p == '-') { ++p; n -= Product(); }
+            else return n;
+        }
+    }
+    int Compare()
+    {
+        int n = Sum();
+        for (;;)
+        {
+            if (Eat("==")) n = n == Sum();
+            else if (Eat("!=")) n = n != Sum();
+            else if (Eat("<=")) n = n <= Sum();
+            else if (Eat(">=")) n = n >= Sum();
+            else if (Eat("<")) n = n < Sum();
+            else if (Eat(">")) n = n > Sum();
+            else return n;
+        }
+    }
+    int Logic()
+    {
+        int n = Compare();
+        for (;;)
+        {
+            if (Eat("&&")) { const int b = Compare(); n = n && b; }
+            else if (Eat("||")) { const int b = Compare(); n = n || b; }
+            else return n;
+        }
+    }
+    int Ternary()
+    {
+        const int n = Logic();
+        if (!Eat("?"))
+            return n;
+        const int a = Ternary();
+        if (!Eat(":")) bBad = true;
+        const int b = Ternary();
+        return n ? a : b;
+    }
+};
+
+// Consume bonus nIndex (0-4) of monstats record nMonster (monpet.txt's consumestat, consumepar, consumecalc, D2R's
+// 0x140521970): 1 and the stat, its layer and value, or 0 where the row has none or names what the game lacks.
+extern "C" int IBLIS_ModConsumeBonus(int nMonster, int nIndex, int nDiff, int (*pfnSkill)(void* pCtx, int nSkill, int bBase),
+    void* pCtx, int* pnStat, int* pnLayer, int* pnValue)
+{
+    if (nIndex < 0 || nIndex > 4)
+        return 0;
+    const std::string sStat = Lower(StrColumn(nIndex * 3, nMonster));
+    if (sStat.empty())
+        return 0;
+    int nStat = -1;
+    const auto& aStats = StatNames();
+    for (size_t i = 0; i < aStats.size(); ++i)
+        if (aStats[i] == sStat)
+            nStat = (int)i;
+    if (nStat < 0)
+        return 0;
+    int nLayer = 0;
+    const std::string sPar = Lower(StrColumn(nIndex * 3 + 1, nMonster));
+    if (!sPar.empty())
+    {
+        nLayer = -1;
+        const auto& aSkills = SkillNames();
+        for (size_t i = 0; i < aSkills.size() && nLayer < 0; ++i)
+            if (aSkills[i] == sPar)
+                nLayer = (int)i;
+        if (nLayer < 0)
+            nLayer = std::atoi(sPar.c_str());
+    }
+    ConsumeCalc tCalc = { StrColumn(nIndex * 3 + 2, nMonster).c_str(), nDiff, pfnSkill, pCtx };
+    const int nValue = tCalc.Ternary();
+    if (tCalc.bBad)
+        return 0;
+    *pnStat = nStat;
+    *pnLayer = nLayer;
+    *pnValue = nValue;
+    return 1;
+}
+
 // D2R's per-skill cooldowns (skills.txt localdelay, engine/patches/0220): when each unit's skill is usable again, by
 // unit type and id, on a steady clock, so the game's server and the client of the same process see the same entry
 // (D2R keeps it as stat skill_cooldown on state cooldown, which its client learns some other way). A frame is 40 ms.
@@ -3667,7 +3874,7 @@ extern "C" int IBLIS_SkillCooldownLeft(int nUnitType, int nUnitId, int nSkill)
 // passed to the game's parser.
 static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn)
 {
-    if (IsIntColumn(sTable, sColumn))
+    if (IsIntColumn(sTable, sColumn) || IsStrColumn(sTable, sColumn))
         return true;
     if (sTable == "missiles")
         return Lower(sColumn) == "radius";   // D2R's missiles.txt Radius, a formula (IBLIS_ModMissileRadius)
@@ -6818,6 +7025,14 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
         }
     }
     // properties.txt's codes and skills.txt's names by record, for D2R's property groups (PropertyGroups below)
+    if (sTable == "itemstatcost")   // (0225) the stats by name, for kStrColumns that name one
+    {
+        auto& aNames = StatNames();
+        aNames.clear();
+        for (const auto& aRow : aRows)
+            if (!aRow.empty() && aRow[0] != "Expansion")
+                aNames.push_back(Lower(aRow[0]));
+    }
     if (sTable == "skills")
     {
         auto& aNames = SkillNames();
@@ -6836,6 +7051,28 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
     }
     // The engine's own columns (IsEngineColumn): kept by row, then left out of what the game parses.
     const size_t nTableColumns = SplitTabs(aLines[0]).size();
+    // kStrColumns: likewise, as text (0225)
+    for (int nId = 0; nId < knStrColumns; ++nId)
+    {
+        if (sTable != kStrColumns[nId][0])
+            continue;
+        std::vector<std::string>& aValues = StrColumnValues()[nId];
+        aValues.clear();
+        for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
+        {
+            if (Lower(aHeader[nColumn]) != kStrColumns[nId][1])
+                continue;
+            for (const auto& aRow : aRows)
+            {
+                if (!aRow.empty() && aRow[0] == "Expansion")
+                    continue;
+                std::string sValue = nColumn < aRow.size() ? aRow[nColumn] : std::string();
+                if (sValue.size() >= 2 && sValue.front() == '"' && sValue.back() == '"')
+                    sValue = sValue.substr(1, sValue.size() - 2);
+                aValues.push_back(sValue);
+            }
+        }
+    }
     // kIntColumns: by record ("Expansion" lines not counted), cleared for a table loaded without them
     for (int nId = 0; nId < knIntColumns; ++nId)
     {

@@ -218,7 +218,8 @@ Consume (engine/patches/0036; 1.14d's start-function list gets D2R's numbers 66 
 `SKILLS_RegisterSrvStartFunction`): the start function wants one of the Warlock's own demons as the target; the do
 function gives him the skill's aura state for auralencalc frames with its aura stats, keeps the demon's pet type in
 it, and takes calc1 (100) percent of the demon's life. On the skill's periodic runs the state ends once that pet type
-is back to its full number. D2R's monpet.txt bonuses from the consumed demon are left out (1.14d has no such table).
+is back to its full number. D2R's monpet.txt bonuses from the consumed demon come with engine/patches/0225 (2026-12-10): the stats each bound
+demon's row gives, added to the state's list.
 Checked in game at level 5: the state for 3000 frames, +9% life, faster movement, and its end when a new goatman came.
 
 Health Link, the Defiler's skill (engine/patches/0038): server start 70, server do 162 and event function 38 (all
