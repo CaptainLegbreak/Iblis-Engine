@@ -1,0 +1,14 @@
+diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
+--- a/Source/D2Client/UI/panel.cpp	2026-12-09 23:23:13.750532914 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-09 23:23:12.152960241 -0800
+@@ -3299,7 +3299,9 @@
+     if (IBLIS_WorldToBottomFlag() != bPanel)   // the world to the bottom edge beside Diablo's panel, or not
+     {
+         IBLIS_WorldToBottomFlag() = bPanel;
+-        IBLIS_SetDrawBounds(gnScreenWidth, gnScreenHeight);
++        // Iblis Engine: the screen's own width: inside -hud's 800-wide scope gnScreenWidth reads 800, and the world's
++        // floors and walls were left clipped there after leaving a Diablo I place (engine/patches/0306)
++        IBLIS_SetDrawBounds(IBLIS_HudSavedWidth() ? IBLIS_HudSavedWidth() : gnScreenWidth, gnScreenHeight);
+         PLAYER_SetPanelSlide(UI_GetPanelSlideMode());
+     }
+     if (!bPanel)
