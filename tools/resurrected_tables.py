@@ -229,6 +229,9 @@ def property_groups(a):
 D2R_RENAMED_COLUMNS = {
     'levels': {'MonLvl': 'MonLvl1', 'MonLvl(N)': 'MonLvl2', 'MonLvl(H)': 'MonLvl3',
                'MonLvlEx': 'MonLvl1Ex', 'MonLvlEx(N)': 'MonLvl2Ex', 'MonLvlEx(H)': 'MonLvl3Ex'},
+    # skills: D2R's globaldelay is 1.14d's delay, the delay every skill with a delay shares; its localdelay, the skill's
+    # own cooldown, is the engine's column (engine/patches/0220)
+    'skills': {'globaldelay': 'delay'},
 }
 
 
@@ -348,6 +351,8 @@ def slots(header):
 ENGINE_INT_COLUMNS = {
     'monstats': ('Id', ['nopreventmonsterheal', 'CannotHerald', 'CannotDesecrate', 'ShieldBlockOverride']),   # 0218
     'difficultylevels': ('Name', ['MonsterFireEnchantExplosionDamagePercent']),   # 0219
+    'skills': ('skill', ['localdelay', 'alwayshit', 'prgchargesconsumed']),   # 0220
+    'charstats': ('class', ['MinimumCastingDelay']),   # 0220
 }
 
 

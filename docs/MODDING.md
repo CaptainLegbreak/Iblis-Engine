@@ -376,7 +376,11 @@ most often collide. Mods change them with **patch tables** rather than whole cop
     bosses), `CannotHerald` (1: never a Herald), `CannotDesecrate` (1: keeps its level in a terrorized zone) and
     `ShieldBlockOverride` (1: blocks without a shield, as `NoShldBlock`; 2: never blocks). D2R's difficultylevels.txt
     `MonsterFireEnchantExplosionDamagePercent` (engine/patches/0219): the percent of `MonsterCEDamagePercent`'s damage a
-    Fire Enchanted monster's death explosion deals (without it, 1.14d's 75, 67 and 12.5).
+    Fire Enchanted monster's death explosion deals (without it, 1.14d's 75, 67 and 12.5). D2R's skills.txt `localdelay`
+    (engine/patches/0220): the skill's own cooldown in frames, beside the shared `delay`; charstats.txt
+    `MinimumCastingDelay`: the least a player's delay or cooldown lasts. D2R's skills.txt `alwayshit` (no to-hit roll,
+    block or dodge for the skill's melee hits) and `prgchargesconsumed` (the charges a finishing skill takes; the rest
+    stay).
   - **A key the table lacks adds a row** at the end, its other fields blank (monstats.txt's `hcIdx` left blank is
     numbered by the engine, one past the row before; levels.txt's `Id` and lvlprest.txt's `Def` likewise). Other
     tables reach an added row by its name at its own row number: 1.14d's monstats.txt names cr_lancer8 twice, so
