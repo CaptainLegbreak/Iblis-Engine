@@ -1,0 +1,37 @@
+diff -ruN a/Source/D2Client/UI/Hireables.cpp b/Source/D2Client/UI/Hireables.cpp
+--- a/Source/D2Client/UI/Hireables.cpp	2026-12-10 13:05:23.076271653 -0800
++++ b/Source/D2Client/UI/Hireables.cpp	2026-12-10 13:05:22.527810730 -0800
+@@ -1469,6 +1469,8 @@
+     sub_004F6480(&tContext, gnScreenWidth - 0x3A, nYOffset + 0x2D, -1, 1, 0);
+ }
+ 
++extern "C" int IBLIS_SkillCooldownLeft(int nUnitType, int nUnitId, int nSkill);   // engine/platform/Mods.cpp (0220)
++
+ // 0x00496BE0
+ void __fastcall WARDENCLIENT_DrawSkillInfo(D2UnitStrc* pUnit, D2SkillStrc* pSkill, int nX, int nY, int nArg)
+ {
+@@ -1510,6 +1512,24 @@
+     }
+ 
+     SPELLSEL_DrawSkillInfoBase(pCellFile, pSkillsTxt, nOwnerGUID, nCharges, nState, nX, nY, nArg);
++    // Iblis Engine: the seconds left of the skill's own cooldown (a mod's localdelay, engine/patches/0220) over its icon,
++    // as D2R's skill buttons count a cooldown down (engine/patches/0228)
++    const int nCooldown = IBLIS_SkillCooldownLeft(pUnit->dwUnitType, pUnit->dwUnitId, pSkillsTxt->nSkillId);
++    if (nCooldown > 0)
++    {
++        Unicode wszSeconds[8];
++        char szSeconds[8];
++        int nSeconds = (nCooldown + 24) / 25, nDigits = 0;
++        char szReverse[8];
++        do { szReverse[nDigits++] = (char)('0' + nSeconds % 10); nSeconds /= 10; } while (nSeconds && nDigits < 6);
++        for (int i = 0; i < nDigits; ++i)
++            szSeconds[i] = szReverse[nDigits - 1 - i];
++        szSeconds[nDigits] = 0;
++        UNICODE_ToUnicode(wszSeconds, szSeconds, 7);
++        const int nOldFont = D2Win_10127_SetFont(3);
++        D2Win_10117_DrawText(wszSeconds, nX + 24 - D2Win_10121_GetTextWidth(wszSeconds) / 2, nY - 12, 0, 0);
++        D2Win_10127_SetFont(nOldFont);
++    }
+     if (nQuantity)
+     {
+         SPELLSEL_DrawSkillQuantity(&pSkillsTxt->nSkillId, nState, nQuantity, nX, nY);
