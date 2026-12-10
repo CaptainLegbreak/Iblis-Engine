@@ -1,0 +1,17 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillAss.cpp b/Source/D2Game/SKILLS/SkillAss.cpp
+--- a/Source/D2Game/SKILLS/SkillAss.cpp	2026-12-10 00:31:47.370538612 -0800
++++ b/Source/D2Game/SKILLS/SkillAss.cpp	2026-12-10 00:31:46.101748653 -0800
+@@ -3643,6 +3643,13 @@
+     args.nMonCurseResSubstraction = D2COMMON_11036_GetMonCurseResistanceSubtraction(nSkillLevel, nSkillId);
+     args.nParam1 = SKILLS_GetParam3FromSkillId(nSkillId);
+     args.nParam2 = SKILLS_GetParam4FromSkillId(nSkillId);
++    // Iblis Engine (engine/patches/0208): D2R's do 51 (0x140570780) takes the conversion chance from calc1 (D2R 3.4:
++    // dm56 plus Psychic Hammer's synergy, par8) and the base duration from calc2 (par3), not from params 5-6 and 3.
++    if (IBLIS_ModRotw())
++    {
++        args.nMonCurseResSubstraction = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
++        args.nParam1 = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[1], nSkillId, nSkillLevel);
++    }
+ 
+     SKILLS_IterateAuraTargets(pGame, pUnit, nX, nY, nRange, pSkillsTxtRecord->dwAuraFilter, SKILLS_AuraCallback_MindBlast, &args, 0, ".\\SKILLS\\SkillAss.cpp", 2883);
+     return 1;
