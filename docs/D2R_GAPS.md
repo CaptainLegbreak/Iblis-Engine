@@ -125,3 +125,7 @@ Rebuilt again at #489 (R9): the tables tool from main (0229's shard conditions, 
 four case-only duplicates of the advanced stash art (`AdvStashGems.dc6` and `advstashgems.dc6`, the same bytes),
 which Windows keeps once, as in R8. The exe is main at #489. R8's mod and exe are in `D:\Diablo II\_old`
 (`iblis-resurrected-r8`, `IblisEngine64-resurrected-r8.exe`).
+
+The engine on the PC was replaced again at #494 (0231-0234: the Chronicle's search box and pictures, the loot filter's
+item search, the screens blocking the world's hover); the mod's files are R9's, unchanged. The exe at #489 is
+`D:\Diablo II\_old\IblisEngine64-resurrected-r9.exe`.
