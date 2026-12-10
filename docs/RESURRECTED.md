@@ -148,6 +148,10 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
    - **Paladin held (1), for code:**
      - Sanctuary: D2R moves its undead bonuses from aura stats to passive stats. The engine applies passive stats
        only with a passive state, which Sanctuary has none of, so taking it would drop the bonuses.
+     - Corrected 2026-12-09: 1.14d's do 66 (Holy Fire, Holy Shock, Sanctuary, Conviction) already gives the caster's
+       aura state the row's first five passive stats (SKILLS_ApplyAuraToSelf), as D2R's do 66 gives all fourteen. So
+       Sanctuary's bonuses are data, and it is taken. Its param7 (D2R's proximity damage, as for the other damage
+       auras' param6) is read by no 1.14d function.
    - **Barbarian (2026-12-09): 13 of 18 taken.**
      - The four weapon masteries: their new bases.
      - Shout and Battle Command: their durations; Battle Command's bonus becomes par3.
@@ -249,8 +253,8 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - Its slow on the target is the row's auratargetstate. 1.14d's do 2 already applies that, and D2R's do 2 does
        the same.
      - What needed code was the attack rate D2R's start 7 gives the thrust (Param9, 30).
-   - **Still held for code (7):** Blood Golem, Fire Golem, Sanctuary, Throwing Mastery, Spirit of Barbs, Barbs Aura,
-     and Leap Attack. Leap Attack's missile now comes with R5, but D2R rewrote its start 41 and do 78.
+   - **Still held for code (6):** Blood Golem, Fire Golem, Throwing Mastery, Spirit of Barbs, Barbs Aura, and Leap
+     Attack. Leap Attack's missile now comes with R5, but D2R rewrote its start 41 and do 78.
      - 12 rows remain held.
    - **R3 so far:**
      - 120 player and 24 monster rows taken.
