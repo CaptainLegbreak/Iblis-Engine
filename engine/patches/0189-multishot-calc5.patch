@@ -15,7 +15,7 @@ diff -ruN a/Source/D2Game/SKILLS/SkillAma.cpp b/Source/D2Game/SKILLS/SkillAma.cp
          missile.nSkillLevel = nSkillLevel;
          missile.nMissile = nMissile;
          missile.nActivateFrame = SKILLS_EvaluateSkillFormula(missile.pOwner, pSkillsTxtRecord->dwCalc[1], missile.nSkill, missile.nSkillLevel);
-+        // Iblis Engine (engine/patches/0184): D2R's do 8 (0x140557840) gives every missile calc5 more damage percent
++        // Iblis Engine (engine/patches/0189): D2R's do 8 (0x140557840) gives every missile calc5 more damage percent
 +        // (its init function 4, 1.14d's SKILLS_AddDamagePercentBonus), as Multiple Shot's synergy from Guided Arrow.
 +        // calc5 is D2R's column (engine/patches/0045): a row without it gives 0 and nothing changes.
 +        missile.nInitArg = IBLIS_EvaluateSkillCalc(pUnit, nSkillId, nSkillLevel, 4);

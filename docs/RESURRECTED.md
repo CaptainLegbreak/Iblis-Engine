@@ -238,7 +238,7 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
        (1.14d's D2GAME_SKILLS_RewindSkillEx), so the server's hits keep pace with the faster animation. This applies to
        Cleave too.
      - Checked in play (2026-12-09): attack rate 150 on each Double Swing.
-   - **Multiple Shot (2026-12-09, engine/patches/0184):** do 8 now reads calc5, D2R's Guided Arrow synergy, as each
+   - **Multiple Shot (2026-12-09, engine/patches/0189):** do 8 now reads calc5, D2R's Guided Arrow synergy, as each
      arrow's damage percent. Checked in play: Guided Arrow at level 10 gives +120%.
    - **Still held for code (11):** Slow Missiles, Impale, Blood Golem, Fire Golem, Sanctuary, Grim Ward, Throwing Mastery,
      Spirit of Barbs, Barbs Aura, VineCycler and Leap Attack (which waits for missiles.txt).
