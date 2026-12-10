@@ -1084,6 +1084,16 @@ In chat:
 
 The Linux build has no clipboard: there, the code goes into `LootFilter.json` by hand.
 
+The loot filter screen (engine/patches/0217): L opens it, when the player has bound nothing to L. Escape, L or its
+X closes it.
+- **Profiles:** New, Delete (twice) and Off. A click selects a profile, and the profile in use is the one edited.
+  A new profile is "Profile N"; `/lootfilter rename <name>` renames the selected one.
+- **Rules:** enabled or not, Show or Hide, in order (New, Delete, Up, Down). A new rule is "Rule N".
+- **The chosen rule's tests:** rarity with ethereal/socketed, quality, the equipment and the other items'
+  categories, and gold piles (-1000 to +1000 steps).
+- **Saving:** each edit saves at once, in D2R's profile code. A rule's single item codes, which the screen has no
+  text box for, are kept and counted.
+
 ### Chronicle
 
 D2R's Chronicle (engine/patches/0215) needs a mod's `chronicle`: `{"exclude": {"sets": [set item, ...], "uniques":

@@ -9170,6 +9170,9 @@ bool LootClipboardSet(const std::string& sText)
 //   /lootfilter import        add the profile code on the clipboard (D2R's export) and select it
 //   /lootfilter export        put the selected profile's code on the clipboard (for D2R's import)
 //   /lootfilter reload        read LootFilter.json again
+//   /lootfilter rename <name> rename the selected profile (0217)
+extern "C" int IBLIS_LootEdSelected();
+extern "C" int IBLIS_LootEdRenameSelected(const char* szName);
 extern "C" void IBLIS_LootFilterCommand(const char* szArgs, char* szOut, int nOut)
 {
     std::string sArgs(szArgs ? szArgs : "");
@@ -9221,6 +9224,18 @@ extern "C" void IBLIS_LootFilterCommand(const char* szArgs, char* szOut, int nOu
                         + std::to_string(tProfile.aRules.size()) + " rules).";
                 }
             }
+        }
+        else if (sLower.compare(0, 7, "rename ") == 0)
+        {
+            // the loot filter screen names a new profile "Profile N"; this renames the selected one (0217)
+            const int nProfile = IBLIS_LootEdSelected();
+            const std::string sName = sArgs.substr(7);
+            if (nProfile < 0)
+                sAnswer = "No loot filter is selected.";
+            else if (!IBLIS_LootEdRenameSelected(sName.c_str()))
+                sAnswer = "\"" + sName + "\" is empty or taken.";
+            else
+                sAnswer = "Loot filter renamed \"" + tState.sSelected + "\".";
         }
         else if (sLower == "export")
         {
@@ -9569,4 +9584,322 @@ extern "C" int IBLIS_ChronicleEntry(int nType, const char* szKey, long long* pTi
         return 1;
     }
     return 0;
+}
+
+// ---- D2R's loot filter screen's edits (engine/patches/0217) ----
+// The screen (D2Client Unknown_004A6460.cpp) edits the profiles of LootFilter.json (0214): each edit rebuilds the
+// profile's code from its rules, in D2R's names, and saves the file. A rule as the screen sees it:
+struct IblisLootRuleView
+{
+    int bEnabled, bHide, bEthSock, bGold, nGold;
+    unsigned int nRarity;                 // bit q: quality q (1 low ... 7 unique)
+    unsigned int nTiers;                  // bit t: 0 normal, 1 exceptional, 2 elite
+    unsigned long long nCategories;       // bit c: equipmentCategory has category c
+    unsigned long long nMiscCategories;   // bit c: itemCategory has category c
+    int nCodes, nMiscCodes;               // equipmentItemCode's and itemCode's counts (kept, not edited here)
+};
+
+namespace
+{
+const char* const gaszLootRarity[] = { "lowQuality", "normal", "hiQuality", "magic", "set", "rare", "unique" };
+const char* const gaszLootTier[] = { "normal", "exceptional", "elite" };
+
+Json LootJsonString(const std::string& s)
+{
+    Json t;
+    t.eType = Json::String;
+    t.sValue = s;
+    return t;
+}
+
+// The profile's code from its rules, in D2R's names (LootFilterParser.cpp's keys).
+void LootProfileRewrite(LootProfile& tProfile, const LootData& tData)
+{
+    Json tCode;
+    tCode.eType = Json::Object;
+    tCode.aMembers.emplace_back("name", LootJsonString(tProfile.sName));
+    Json tRules;
+    tRules.eType = Json::Array;
+    for (const LootRule& tRule : tProfile.aRules)
+    {
+        Json tR;
+        tR.eType = Json::Object;
+        Json t;
+        tR.aMembers.emplace_back("name", LootJsonString(tRule.sName));
+        t.eType = Json::Bool; t.bValue = tRule.bEnabled; tR.aMembers.emplace_back("enabled", t);
+        tR.aMembers.emplace_back("ruleType", LootJsonString(tRule.bHide ? "hide" : "show"));
+        t.bValue = tRule.bEthSock; tR.aMembers.emplace_back("filterEtherealSocketed", t);
+        auto List = [&](const char* szKey, const std::vector<std::string>& aValues)
+        {
+            if (aValues.empty())
+                return;
+            Json tList;
+            tList.eType = Json::Array;
+            for (const std::string& s : aValues)
+                tList.aItems.push_back(LootJsonString(s));
+            tR.aMembers.emplace_back(szKey, tList);
+        };
+        std::vector<std::string> aValues;
+        for (int q : tRule.aRarity) aValues.push_back(gaszLootRarity[q - 1]);
+        List("equipmentRarity", aValues);
+        aValues.clear();
+        for (int q : tRule.aTiers) aValues.push_back(gaszLootTier[q]);
+        List("equipmentQuality", aValues);
+        aValues.clear();
+        for (int c : tRule.aCategories) aValues.push_back(tData.aCategories[c].sName);
+        List("equipmentCategory", aValues);
+        List("equipmentItemCode", std::vector<std::string>(tRule.aCodes.begin(), tRule.aCodes.end()));
+        aValues.clear();
+        for (int c : tRule.aMiscCategories) aValues.push_back(tData.aCategories[c].sName);
+        List("itemCategory", aValues);
+        List("itemCode", std::vector<std::string>(tRule.aMiscCodes.begin(), tRule.aMiscCodes.end()));
+        if (tRule.bGold)
+        {
+            Json tGold;
+            tGold.eType = Json::Number;
+            tGold.fValue = tRule.nGold;
+            tR.aMembers.emplace_back("goldFilterValue", tGold);
+        }
+        tRules.aItems.push_back(tR);
+    }
+    tCode.aMembers.emplace_back("rules", tRules);
+    tProfile.tCode = tCode;
+}
+
+LootProfile* LootEdProfile(int nProfile)
+{
+    LootFilterState& tState = LootFilter();
+    if (!tState.bLoaded)
+        LootFilterLoad();
+    return nProfile >= 0 && nProfile < (int)tState.aProfiles.size() ? &tState.aProfiles[nProfile] : nullptr;
+}
+
+LootRule* LootEdRule(int nProfile, int nRule)
+{
+    LootProfile* pProfile = LootEdProfile(nProfile);
+    return pProfile && nRule >= 0 && nRule < (int)pProfile->aRules.size() ? &pProfile->aRules[nRule] : nullptr;
+}
+
+void LootEdSave(int nProfile)
+{
+    const LootData* pData = LootFilterData();
+    if (LootProfile* pProfile = LootEdProfile(nProfile))
+        if (pData)
+            LootProfileRewrite(*pProfile, *pData);
+    LootFilterSave();
+}
+
+std::string LootEdFreeName(const char* szStem, const std::vector<std::string>& aTaken)
+{
+    for (int n = 1;; ++n)
+    {
+        const std::string sName = std::string(szStem) + " " + std::to_string(n);
+        if (std::find(aTaken.begin(), aTaken.end(), sName) == aTaken.end())
+            return sName;
+    }
+}
+}   // namespace
+
+// Whether the screen can be used: a mod of the game has the loot filter.
+extern "C" int IBLIS_LootEdOn()
+{
+    return LootFilterData() != nullptr;
+}
+
+extern "C" int IBLIS_LootEdProfileCount()
+{
+    LootEdProfile(0);
+    return (int)LootFilter().aProfiles.size();
+}
+
+extern "C" int IBLIS_LootEdProfileName(int nProfile, char* szOut, int nOut)
+{
+    const LootProfile* pProfile = LootEdProfile(nProfile);
+    if (!pProfile)
+        return 0;
+    ChronicleCopy(pProfile->sName, szOut, nOut);
+    return 1;
+}
+
+// The selected profile's index, -1 for none; selecting -1 turns the filter off.
+extern "C" int IBLIS_LootEdSelected()
+{
+    LootEdProfile(0);
+    const LootFilterState& tState = LootFilter();
+    for (size_t i = 0; i < tState.aProfiles.size(); ++i)
+        if (tState.aProfiles[i].sName == tState.sSelected)
+            return (int)i;
+    return -1;
+}
+
+extern "C" void IBLIS_LootEdSelect(int nProfile)
+{
+    const LootProfile* pProfile = LootEdProfile(nProfile);
+    LootFilter().sSelected = pProfile ? pProfile->sName : std::string();
+    LootFilterSave();
+}
+
+// A new empty profile, "Profile N", selected; its index.
+extern "C" int IBLIS_LootEdNewProfile()
+{
+    LootFilterState& tState = LootFilter();
+    if (!tState.bLoaded)
+        LootFilterLoad();
+    std::vector<std::string> aTaken;
+    for (const LootProfile& t : tState.aProfiles)
+        aTaken.push_back(t.sName);
+    LootProfile tProfile;
+    tProfile.sName = LootEdFreeName("Profile", aTaken);
+    tState.aProfiles.push_back(tProfile);
+    tState.sSelected = tProfile.sName;
+    LootEdSave((int)tState.aProfiles.size() - 1);
+    return (int)tState.aProfiles.size() - 1;
+}
+
+extern "C" void IBLIS_LootEdDeleteProfile(int nProfile)
+{
+    LootFilterState& tState = LootFilter();
+    if (!LootEdProfile(nProfile))
+        return;
+    if (tState.aProfiles[nProfile].sName == tState.sSelected)
+        tState.sSelected.clear();
+    tState.aProfiles.erase(tState.aProfiles.begin() + nProfile);
+    LootFilterSave();
+}
+
+// Renames the selected profile (/lootfilter rename); 0 when the name is empty or taken.
+extern "C" int IBLIS_LootEdRenameSelected(const char* szName)
+{
+    LootFilterState& tState = LootFilter();
+    const int nProfile = IBLIS_LootEdSelected();
+    std::string sName(szName ? szName : "");
+    while (!sName.empty() && sName.front() == ' ') sName.erase(0, 1);
+    while (!sName.empty() && sName.back() == ' ') sName.pop_back();
+    if (nProfile < 0 || sName.empty())
+        return 0;
+    for (const LootProfile& t : tState.aProfiles)
+        if (t.sName == sName)
+            return 0;
+    tState.aProfiles[nProfile].sName = sName;
+    tState.sSelected = sName;
+    LootEdSave(nProfile);
+    return 1;
+}
+
+extern "C" int IBLIS_LootEdRuleCount(int nProfile)
+{
+    const LootProfile* pProfile = LootEdProfile(nProfile);
+    return pProfile ? (int)pProfile->aRules.size() : 0;
+}
+
+extern "C" int IBLIS_LootEdRuleName(int nProfile, int nRule, char* szOut, int nOut)
+{
+    const LootRule* pRule = LootEdRule(nProfile, nRule);
+    if (!pRule)
+        return 0;
+    ChronicleCopy(pRule->sName, szOut, nOut);
+    return 1;
+}
+
+extern "C" int IBLIS_LootEdRuleGet(int nProfile, int nRule, IblisLootRuleView* pView)
+{
+    const LootRule* pRule = LootEdRule(nProfile, nRule);
+    if (!pRule || !pView)
+        return 0;
+    *pView = IblisLootRuleView();
+    pView->bEnabled = pRule->bEnabled;
+    pView->bHide = pRule->bHide;
+    pView->bEthSock = pRule->bEthSock;
+    pView->bGold = pRule->bGold;
+    pView->nGold = pRule->nGold;
+    for (int q : pRule->aRarity) pView->nRarity |= 1u << q;
+    for (int t : pRule->aTiers) pView->nTiers |= 1u << t;
+    for (int c : pRule->aCategories) if (c < 64) pView->nCategories |= 1ull << c;
+    for (int c : pRule->aMiscCategories) if (c < 64) pView->nMiscCategories |= 1ull << c;
+    pView->nCodes = (int)pRule->aCodes.size();
+    pView->nMiscCodes = (int)pRule->aMiscCodes.size();
+    return 1;
+}
+
+extern "C" void IBLIS_LootEdRuleSet(int nProfile, int nRule, const IblisLootRuleView* pView)
+{
+    LootRule* pRule = LootEdRule(nProfile, nRule);
+    const LootData* pData = LootFilterData();
+    if (!pRule || !pView || !pData)
+        return;
+    pRule->bEnabled = pView->bEnabled != 0;
+    pRule->bHide = pView->bHide != 0;
+    pRule->bEthSock = pView->bEthSock != 0;
+    pRule->bGold = pView->bGold != 0;
+    pRule->nGold = pView->nGold;
+    pRule->aRarity.clear();
+    for (int q = 1; q <= 7; ++q) if (pView->nRarity & (1u << q)) pRule->aRarity.insert(q);
+    pRule->aTiers.clear();
+    for (int t = 0; t < 3; ++t) if (pView->nTiers & (1u << t)) pRule->aTiers.insert(t);
+    pRule->aCategories.clear();
+    pRule->aMiscCategories.clear();
+    for (int c = 0; c < (int)pData->aCategories.size() && c < 64; ++c)
+    {
+        if (pView->nCategories & (1ull << c)) pRule->aCategories.insert(c);
+        if (pView->nMiscCategories & (1ull << c)) pRule->aMiscCategories.insert(c);
+    }
+    LootEdSave(nProfile);
+}
+
+// A new rule at the end, "Rule N": shown, enabled, testing nothing yet; its index.
+extern "C" int IBLIS_LootEdNewRule(int nProfile)
+{
+    LootProfile* pProfile = LootEdProfile(nProfile);
+    if (!pProfile)
+        return -1;
+    std::vector<std::string> aTaken;
+    for (const LootRule& t : pProfile->aRules)
+        aTaken.push_back(t.sName);
+    LootRule tRule;
+    tRule.sName = LootEdFreeName("Rule", aTaken);
+    pProfile->aRules.push_back(tRule);
+    LootEdSave(nProfile);
+    return (int)pProfile->aRules.size() - 1;
+}
+
+extern "C" void IBLIS_LootEdDeleteRule(int nProfile, int nRule)
+{
+    LootProfile* pProfile = LootEdProfile(nProfile);
+    if (!LootEdRule(nProfile, nRule))
+        return;
+    pProfile->aRules.erase(pProfile->aRules.begin() + nRule);
+    LootEdSave(nProfile);
+}
+
+// Moves a rule up (-1) or down (1); its new index.
+extern "C" int IBLIS_LootEdMoveRule(int nProfile, int nRule, int nBy)
+{
+    LootProfile* pProfile = LootEdProfile(nProfile);
+    if (!LootEdRule(nProfile, nRule) || !LootEdRule(nProfile, nRule + nBy))
+        return nRule;
+    std::swap(pProfile->aRules[nRule], pProfile->aRules[nRule + nBy]);
+    LootEdSave(nProfile);
+    return nRule + nBy;
+}
+
+// The loot filter's categories: how many, and each one's name (UTF-8, the Chronicle's names), whether it is equipment,
+// and its parent.
+extern "C" int IBLIS_LootEdCategoryCount()
+{
+    const LootData* pData = LootFilterData();
+    return pData ? (int)std::min<size_t>(pData->aCategories.size(), 64) : 0;
+}
+
+extern "C" int IBLIS_LootEdCategory(int nCategory, char* szOut, int nOut, int* pEquipment, int* pParent)
+{
+    const LootData* pData = LootFilterData();
+    if (!pData || nCategory < 0 || nCategory >= (int)pData->aCategories.size())
+        return 0;
+    if (!IBLIS_ChronicleCategoryName(nCategory, szOut, nOut))
+        ChronicleCopy(pData->aCategories[nCategory].sName, szOut, nOut);
+    if (pEquipment)
+        *pEquipment = pData->aCategories[nCategory].bEquipment;
+    if (pParent)
+        *pParent = pData->aCategories[nCategory].nParent;
+    return 1;
 }

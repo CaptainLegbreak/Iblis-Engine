@@ -44,7 +44,7 @@ the mod points at code that isn't there.
 | R2 | D2R's new item content: the runewords of patches 2.4 and 2.6 past 1.14d's rows, the set upgrade and other cube recipes, the new magic affixes and automods | done (below): every new row the game can carry, with the code they needed (0132, 0133, 0135, 0147); D2R's own switched-off rows stay out (2026-12-10) |
 | R3 | D2R's skill changes on the seven classes (patch 2.4 and 2.5's skill rework: skills.txt's mechanics and numbers, skilldesc) | done (below): 132 player skills and 28 monster skills as D2R has them, none held, with the code 0177-0208 brought; skilldesc waits for D2R's strings (R6) (2026-12-10) |
 | R4 | Mercenaries and monsters: D2R's hireling rework (2.4), monster changes, its new AI and monster columns | done (below): the tables, the hireling columns (0205) and AI params (0206); `aip4` inert |
-| R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; done: the shared stash, auto gold, item level and socket display (0209), the gem, material and rune tabs (0210, 0211), the Advanced Stats page (0212, 0213), the loot filter (0214; its screen is still to do), the Chronicle's record and screen (0215, 0216) |
+| R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; done: the shared stash, auto gold, item level and socket display (0209), the gem, material and rune tabs (0210, 0211), the Advanced Stats page (0212, 0213), the loot filter and its screen (0214, 0217), the Chronicle's record and screen (0215, 0216) |
 | R6 | Strings and art for all of the above (D2R's legacy-mode item art and its text) | partly: the Warlock's; the skill descriptions and names from D2R's string files (2026-12-10) |
 
 ## R1: D2R's changes to 1.14d's item rows
@@ -444,8 +444,19 @@ Items key labels (`LootFilter.cpp`, 0x1401C1120 and 0x1401BFE30; `LootFilterPars
   itemtypes.txt's UICategory and the items' UICatOverride (47 categories, 67 types, 33 items).
 - **Profiles:** D2R's own profile codes, so a code exported from D2R, or from a filter builder for D2R, works
   unchanged. They are kept in `LootFilter.json` beside the saves and chosen in chat (`/lootfilter`, docs/MODDING.md).
-- **Still to do:** D2R's loot filter screen, the editor (Claude, 2026-12-10). D2R has it in HD only, as with the
-  Advanced Stats page, so a classic screen is its own step. Until then, profiles come from D2R or a filter builder.
+- **The screen (0217; Claude, 2026-12-10):** D2R's editor (lootfilterprofilepanelhd, its rule details and item
+  panel), in the classic look as the Chronicle screen.
+  - **Opening it:** the L key, when the player has bound nothing to L (free in 1.14d's default keys).
+  - **Profiles:** listed, with New, Delete (asked twice, for D2R's delete prompt) and Off. The profile in use is the
+    one edited.
+  - **Rules:** each enabled or not, Show or Hide, in order, with New, Delete, Up and Down.
+  - **The chosen rule's tests:** D2R's rarity boxes (with ethereal/socketed), quality boxes, the equipment
+    categories by parent, the other items' categories (not D2R's "dns"), and gold piles with steps of 100 and 1000.
+  - **Saving:** each edit rewrites the profile's code in D2R's names and saves LootFilter.json.
+  - **Left out, as the classic screen has no text box:**
+    - Names: a new profile is "Profile N", renamed with `/lootfilter rename`; a rule is "Rule N".
+    - D2R's item list for single item codes: a rule's codes are kept and counted, and come with an imported profile.
+    - D2R's copy-rule button and the item pictures.
 - **Unclear in D2R:** the items whose type has no UICategory (elixirs, ears, herbs, body parts, the torch) are left
   in no category, so only quest and gold rules reach them and they are always labelled. D2R's category for an empty
   cell is not shown by the code read.
