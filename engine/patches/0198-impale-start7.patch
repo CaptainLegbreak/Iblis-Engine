@@ -16,7 +16,7 @@ diff -ruN a/Source/D2Game/SKILLS/SkillAma.cpp b/Source/D2Game/SKILLS/SkillAma.cp
      D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
      if (pSkillsTxtRecord)
      {
-+        // Iblis Engine (engine/patches/0197): in D2R's mode, Param9 as the thrust's attack rate, then its events timed
++        // Iblis Engine (engine/patches/0198): in D2R's mode, Param9 as the thrust's attack rate, then its events timed
 +        // again from frame 0, as D2R's start 7 (0x140558590) does before the hit (0x140434290, 0x140490EF0: 1.14d's
 +        // SKILLS_ApplyAttackRateModifier and D2GAME_SKILLS_RewindSkillEx, as start 68 has them)
 +        if (IBLIS_ModRotw())
