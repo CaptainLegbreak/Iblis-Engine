@@ -3607,6 +3607,14 @@ extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault)
     return aValues[(size_t)nRecord];
 }
 
+// -showitemstoggle: D2R's "Item Name Display: Toggle", the Show Items key turning the ground labels on and off
+// (D2Client CMDTBL_HotkeyUiVarOff, engine/patches/0221). Read once.
+extern "C" int IBLIS_ShowItemsToggle()
+{
+    static const int bToggle = HasFlag("showitemstoggle") ? 1 : 0;
+    return bToggle;
+}
+
 // D2R's per-skill cooldowns (skills.txt localdelay, engine/patches/0220): when each unit's skill is usable again, by
 // unit type and id, on a steady clock, so the game's server and the client of the same process see the same entry
 // (D2R keeps it as stat skill_cooldown on state cooldown, which its client learns some other way). A frame is 40 ms.
