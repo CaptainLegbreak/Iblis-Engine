@@ -1,0 +1,118 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-09 21:14:37.028824136 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-09 21:14:30.658628083 -0800
+@@ -2640,8 +2640,114 @@
+ }
+ 
+ // 0x005C6530
++// Iblis Engine (engine/patches/0201): D2R's Blood Golem drain (D2R's event 23, 0x14055B2D0, and the drain it calls,
++// 0x140559EE0). Its percent and the owner's share are the skill's calc2 and calc3, evaluated on the owner (1.14d reads
++// dm12 and param3 directly); the target must be hostile to the golem, not just evil; and the drained life is divided by
++// the difficulty's LifeStealDivisor, as a leech is.
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
++static int SKILLS_IblisBloodGolemDrain(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pUnit, int nDamage, int nPercent, int nShare, int nLife)
++{
++    if (!pAttacker || !pUnit || nPercent <= 0)
++    {
++        return 0;
++    }
++
++    if (pUnit->dwUnitType != UNIT_PLAYER && pUnit->dwUnitType != UNIT_MONSTER)
++    {
++        return 0;
++    }
++
++    if (!SUNIT_AreUnitsHostile(pGame, pAttacker, pUnit) || SUNIT_IsDead(pAttacker))
++    {
++        return 0;
++    }
++
++    D2UnitStrc* pOwner = AIGENERAL_GetMinionOwner(pAttacker);
++    if (pOwner && SUNIT_IsDead(pOwner))
++    {
++        return 0;
++    }
++
++    if (pUnit->dwUnitType == UNIT_MONSTER)
++    {
++        D2MonStatsTxt* pMonStatsTxtRecord = MONSTER_GetMonStatsTxtFromUnit(pUnit);
++        if (!pMonStatsTxtRecord)
++        {
++            return 0;
++        }
++
++        const int nDrain = pMonStatsTxtRecord->nDrain[pGame->nDifficulty];
++        if (!nDrain)
++        {
++            return 0;
++        }
++
++        if (nDrain != 100)
++        {
++            nDamage = DATATBLS_ApplyRatio(nDamage, nDrain, 100);
++        }
++    }
++
++    if (nDamage > nLife)
++    {
++        nDamage = nLife;
++    }
++
++    D2DifficultyLevelsTxt* pDifficultyLevelsTxtRecord = DATATBLS_GetDifficultyLevelsTxtRecord(pGame->nDifficulty);
++    if (pDifficultyLevelsTxtRecord && pDifficultyLevelsTxtRecord->dwLifeStealDiv)
++    {
++        nDamage /= pDifficultyLevelsTxtRecord->dwLifeStealDiv;
++    }
++
++    int nGain = DATATBLS_ApplyRatio(nDamage, nPercent, 100);
++    if (nGain <= 0)
++    {
++        return 0;
++    }
++
++    if (pOwner && nShare > 0)
++    {
++        nGain -= SKILLS_AddLifeAndGetGain(pOwner, DATATBLS_ApplyRatio(nGain, nShare, 100));
++    }
++
++    nGain -= SKILLS_AddLifeAndGetGain(pAttacker, nGain);
++    if (pOwner && nGain > 0)
++    {
++        SKILLS_AddLifeAndGetGain(pOwner, nGain);
++    }
++
++    UNITS_SetOverlay(pAttacker, 0x97, 0);
++    if (nShare > 0 && pOwner)
++    {
++        UNITS_SetOverlay(pOwner, 0x97, 0);
++    }
++
++    return 1;
++}
++
+ int __fastcall D2GAME_EventFunc23(D2GameStrc* pGame, int nEvent, D2UnitStrc* pAttacker, D2UnitStrc* pUnit, D2DamageStrc* pDamage, int nSkillId, int nSkillLevel)
+ {
++    if (IBLIS_ModRotw())
++    {
++        if (!pAttacker || !pUnit || !pDamage)
++        {
++            return 0;
++        }
++
++        D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++        if (!pSkillsTxtRecord)
++        {
++            return 0;
++        }
++
++        D2UnitStrc* pOwner = AIGENERAL_GetMinionOwner(pAttacker);
++        D2UnitStrc* pCaster = pOwner ? pOwner : pAttacker;
++        const int nPercent = SKILLS_EvaluateSkillFormula(pCaster, pSkillsTxtRecord->dwCalc[1], nSkillId, nSkillLevel);
++        const int nShare = SKILLS_EvaluateSkillFormula(pCaster, pSkillsTxtRecord->dwCalc[2], nSkillId, nSkillLevel);
++        return SKILLS_IblisBloodGolemDrain(pGame, pAttacker, pUnit, pDamage->dwPhysDamage, nPercent, nShare, STATLIST_UnitGetStatValue(pUnit, STAT_HITPOINTS, 0));
++    }
++
+     if (!pAttacker || !pUnit || !pDamage)
+     {
+         return 0;
