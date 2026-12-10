@@ -1,0 +1,103 @@
+diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
+--- a/Source/D2Client/UNIT/Missile.cpp	2026-12-09 16:16:32.314448994 -0800
++++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-09 16:07:55.027431452 -0800
+@@ -29,6 +29,7 @@
+ #include "D2CommonApi2.h"
+ #include "D2CommonApi3.h"
+ #include "D2ClientApi.h"
++extern "C" int IBLIS_SkillPierceValue(D2UnitStrc* pUnit);   // Iblis Engine: with a passive's thrown-weapon layer (engine/patches/0183)
+ 
+ #define D2_ASSERT(expr, line) if (!(expr)) { FOG_DisplayHalt("", FOG_GetReturnAddress(), line); exit(-1); }
+ 
+@@ -6457,7 +6458,7 @@
+         return;
+     }
+ 
+-    int nChance = STATLIST_UnitGetStatValue(pOwner, STAT_SKILL_PIERCE, 0) + STATLIST_UnitGetItemStatOrSkillStatValue(pOwner, STAT_ITEM_PIERCE, 0);
++    int nChance = IBLIS_SkillPierceValue(pOwner) + STATLIST_UnitGetItemStatOrSkillStatValue(pOwner, STAT_ITEM_PIERCE, 0);
+     if (!nChance)
+     {
+         return;
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-09 16:16:32.624412096 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-09 16:07:49.574307587 -0800
+@@ -4747,3 +4747,30 @@
+ extern void* gpSkillsCalcFunctions[14] = { (void*)(D2_UINTPTR)&SKILLS_GetMinimum, (void*)0x2, (void*)(D2_UINTPTR)&SKILLS_GetMaximum, (void*)0x2, (void*)(D2_UINTPTR)&DUNGEON_SkillCalcGetRandomNumberInRange, (void*)0x2, (void*)(D2_UINTPTR)&SKILLS_CalcOtherSkillParamCallback, (void*)0x2, (void*)(D2_UINTPTR)&SKILLS_CalcMissileParamCallback, (void*)0x2, (void*)(D2_UINTPTR)&SKILLS_ItemCalcStatParamCallback, (void*)0x2, (void*)(D2_UINTPTR)&SKILLS_CalcNestedParamCallback, (void*)0x3 }; // 0x00745774
+ 
+ extern int gnSkillsCalcFunctions = 7; // 0x007457AC
++
++// Iblis Engine (engine/patches/0183): a unit's skill_pierce, with what a passive skill whose passiveitype is the thrown
++// weapons (`thro`, as Iblis: Scions' War Machine) keeps in that item type's layer while he holds a thrown weapon. 1.14d
++// reads only the unlayered value, so such a passive's pierce did nothing; with no stat in that layer it is 1.14d's.
++extern "C" int IBLIS_SkillPierceValue(D2UnitStrc* pUnit)
++{
++    if (!pUnit)
++        return 0;
++    int nValue = STATLIST_UnitGetStatValue(pUnit, STAT_SKILL_PIERCE, 0);
++    if (pUnit->dwUnitType == UNIT_PLAYER && pUnit->pInventory)
++    {
++        const int nLayered = STATLIST_UnitGetStatValue(pUnit, STAT_SKILL_PIERCE, ITEMTYPE_THROWN_WEAPON);
++        if (nLayered)
++        {
++            for (int nLoc = 4; nLoc <= 5; ++nLoc)
++            {
++                D2UnitStrc* pItem = INVENTORY_GetItemFromBodyLoc(pUnit->pInventory, nLoc);
++                if (pItem && ITEMSIsA(pItem, ITEMTYPE_THROWN_WEAPON))
++                {
++                    nValue += nLayered;
++                    break;
++                }
++            }
++        }
++    }
++    return nValue;
++}
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-09 16:16:32.658531047 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-09 16:07:55.023672084 -0800
+@@ -107,6 +107,7 @@
+ #include "D2ClientApi.h"
+ #include "D2GameDecls.h"
+ #include "D2GameApi.h"
++extern "C" int IBLIS_SkillPierceValue(D2UnitStrc* pUnit);   // Iblis Engine: with a passive's thrown-weapon layer (engine/patches/0183)
+ 
+ 
+ int __fastcall CLIENTS_GetUnitY(D2UnitStrc* pUnit); // 0x0045AE20
+@@ -4319,7 +4320,7 @@
+     }
+ 
+     if (pOwner && pUnit && (pTxt->nMissileFlags[0] & gdwBitMasks[2])
+-        && (STATLIST_UnitGetStatValue(pOwner, STAT_SKILL_PIERCE, 0) || STATLIST_UnitGetItemStatOrSkillStatValue(pOwner, STAT_ITEM_PIERCE, 0)))
++        && (IBLIS_SkillPierceValue(pOwner) || STATLIST_UnitGetItemStatOrSkillStatValue(pOwner, STAT_ITEM_PIERCE, 0)))
+     {
+         nPierceFlags = MISSMODE_GetPierceFlags(pMissile);
+     }
+@@ -4446,7 +4447,7 @@
+     }
+ 
+     if (pOwner && pUnit && (pTxt->nMissileFlags[0] & gdwBitMasks[2])
+-        && (STATLIST_UnitGetStatValue(pOwner, STAT_SKILL_PIERCE, 0) || STATLIST_UnitGetItemStatOrSkillStatValue(pOwner, STAT_ITEM_PIERCE, 0)))
++        && (IBLIS_SkillPierceValue(pOwner) || STATLIST_UnitGetItemStatOrSkillStatValue(pOwner, STAT_ITEM_PIERCE, 0)))
+     {
+         nPierceFlags = MISSMODE_GetPierceFlags(pMissile);
+     }
+diff -ruN a/Source/D2Game/MISSILES/Missiles.cpp b/Source/D2Game/MISSILES/Missiles.cpp
+--- a/Source/D2Game/MISSILES/Missiles.cpp	2026-12-09 16:16:32.124041795 -0800
++++ b/Source/D2Game/MISSILES/Missiles.cpp	2026-12-09 16:16:26.805522793 -0800
+@@ -22,6 +22,7 @@
+ #include "D2GameFuncs.h"
+ #include "D2CommonApi2.h"
+ #include "D2GameDecls.h"
++extern "C" int IBLIS_SkillPierceValue(D2UnitStrc* pUnit);   // Iblis Engine: with a passive's thrown-weapon layer (engine/patches/0183)
+ 
+ 
+ void __stdcall PATH_SetVelocity(D2DynamicPathStrc* pDynamicPath, int nVelocity, const char* szFile, int nLine); // 0x00648690
+@@ -153,7 +154,7 @@
+         return;
+     }
+ 
+-    const int nPierceValue = STATLIST_UnitGetStatValue(pOwner, STAT_SKILL_PIERCE, 0) + STATLIST_UnitGetItemStatOrSkillStatValue(pOwner, STAT_ITEM_PIERCE, 0);
++    const int nPierceValue = IBLIS_SkillPierceValue(pOwner) + STATLIST_UnitGetItemStatOrSkillStatValue(pOwner, STAT_ITEM_PIERCE, 0);
+     if (!nPierceValue)
+     {
+         return;
