@@ -1,0 +1,1251 @@
+diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-10 02:02:00.178850310 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-10 01:55:24.537795052 -0800
+@@ -2792,6 +2792,8 @@
+     return 1;
+ }
+ 
++extern "C" void IBLIS_D1MapLook();   // Iblis Engine: D2Client/Unknown_0045AE90.cpp (0309)
++
+ static void GAME_PlaceView(D2UnitStrc* pPlayer, int nLeft, int nTop, int nRight, int nBottom)
+ {
+     VIEW_SetViewRects(gpClientView, nLeft, nTop, nRight, nBottom);
+@@ -2863,6 +2865,7 @@
+ 
+     D2Win_10179_UpdatePaletteFlash();
+     AUTOMAP_UpdateAutomapOrigin();
++    IBLIS_D1MapLook();   // Iblis Engine (0309): a Diablo I place's map learns what the player sees
+     if (UI_GetPanelSlideMode() != 3 || IBLIS_IsHighResolution())   // Iblis Engine: the world shows between two panels
+     {
+         D2_LONG nWorldWidth, nWorldHeight;
+diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
+--- a/Source/D2Client/GAME/Wall2.cpp	2026-12-10 02:02:00.177108025 -0800
++++ b/Source/D2Client/GAME/Wall2.cpp	2026-12-10 01:55:24.534309602 -0800
+@@ -330,6 +330,10 @@
+                     return;
+             }
+         }
++        // Iblis Engine (0307): the frame gets each pixel's lit colour's nearest Diablo II colour, not Diablo I's index
++        if (IBLIS_D1BlitLitFrame(bFloor ? pD1->pFloorsDc6 : pD1->pPillarsDc6, nFrame, nScreenX, nScreenY, nScreenX, nScreenY - 32,
++                aIntensity, pView->tViewRect.left, pView->tViewRect.top, pView->tViewRect.right, pView->tViewRect.bottom))
++            return;
+         TEXTURE_CelDraw(&tContext, nScreenX, nScreenY, (unsigned int)-1, 5, saIdentity);
+         IBLIS_D1BlitLit(bFloor ? pD1->pFloorsDc6 : pD1->pPillarsDc6, nFrame, nScreenX, nScreenY, nScreenX, nScreenY - 32, aIntensity,
+             pView->tViewRect.left, pView->tViewRect.top, pView->tViewRect.right, pView->tViewRect.bottom);
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-10 02:02:00.264139440 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-10 02:01:53.239556737 -0800
+@@ -4805,10 +4805,59 @@
+     return nPages > 16 ? 16 : nPages;
+ }
+ 
++// Iblis Engine: D2R's gem, material and rune tabs (engine/patches/0210). With a mod's manifest "advancedStash" beside
++// its "sharedStashPages", the tab bar is D2R's five (bankexpansionlayout.json: BankTabs, PANEL\advstashtabs, tabs
++// 63x31 one pixel apart, active frames 0-4, inactive 5-9, @personal @shared @gems @materials @runes). A gem, material
++// or rune tab is the server's tab after the shared pages; its panel (advstashgems, advstashmats, advstashrunes) has the
++// manifest's slots, each one item kind drawn with its count (faded at none), and the cube cover (advstashcubecover).
++// Dropping the cursor's item on the panel puts it in its slot (button 0x62); clicking a slot takes one out into the
++// inventory (button 0x63). The counts come from the server (event 0x5A type 112, UI/text.cpp). The mod brings the art
++// as ui\panel\AdvStashTabs, AdvStashGems, AdvStashMats, AdvStashRunes and AdvStashCube.
++extern "C" int IBLIS_ModAdvStashSlotCount();   // engine/platform/Mods.cpp
++extern "C" int IBLIS_ModAdvStashSlot(int nSlot, char* szCode, int* pTab, int* aRect);
++extern "C" int IBLIS_ModAdvStashCube(int* pX, int* pY);
++#define IBLIS_ADV_MAX_SLOTS 256
++static D2CelFileStrc* gpIblisAdvTabsCel;
++static D2CelFileStrc* gapIblisAdvPageCel[3];
++static D2CelFileStrc* gpIblisAdvCubeCel;
++static D2CelFileStrc* gapIblisAdvItemCel[IBLIS_ADV_MAX_SLOTS];
++static unsigned short gaIblisAdvCount[IBLIS_ADV_MAX_SLOTS];
++
++static int INV_IblisAdvTabs()
++{
++    return INV_IblisSharedPages() && IBLIS_ModAdvStashSlotCount() > 0 ? 3 : 0;
++}
++
++// The shared page shown, 0 on another tab.
++static int INV_IblisSharedTab()
++{
++    return gnIblisStashTab >= 1 && gnIblisStashTab <= INV_IblisSharedPages() ? gnIblisStashTab : 0;
++}
++
++// The gem (0), material (1) or rune (2) tab shown, -1 on another.
++static int INV_IblisAdvTab()
++{
++    const int nPages = INV_IblisSharedPages();
++    return INV_IblisAdvTabs() && gnIblisStashTab > nPages ? gnIblisStashTab - nPages - 1 : -1;
++}
++
++// The server's count for a slot (event 0x5A type 112: the slot << 16 | the count; 0xFFFFFFFF clears them all).
++extern "C" void IBLIS_InvSetAdvStashCount(unsigned int nParam)
++{
++    if (nParam == 0xFFFFFFFF)
++    {
++        memset(gaIblisAdvCount, 0, sizeof(gaIblisAdvCount));
++        return;
++    }
++    const unsigned int nSlot = nParam >> 16;
++    if (nSlot < IBLIS_ADV_MAX_SLOTS)
++        gaIblisAdvCount[nSlot] = (unsigned short)(nParam & 0xFFFF);
++}
++
+ // The stash gold shown and withdrawn from: the shared stash's on a shared page (0115), else STAT_GOLDBANK.
+ extern "C" int IBLIS_InvStashGold()
+ {
+-    if (gnIblisStashTab)
++    if (INV_IblisSharedTab())
+         return (int)gnIblisSharedGold;
+     return STATLIST_UnitGetStatValue(CUNIT_GetPlayerUnit(), STAT_GOLDBANK, 0);
+ }
+@@ -4816,7 +4865,7 @@
+ // D2R's shared gold limit, 2,500,000 a page (D2Common 0x14034B2F0), on a shared page.
+ static int INV_IblisStashGoldLimit()
+ {
+-    if (gnIblisStashTab)
++    if (INV_IblisSharedTab())
+         return INV_IblisSharedPages() * 2500000;
+     return UNITS_GetStashGoldLimit(CUNIT_GetPlayerUnit());
+ }
+@@ -4824,7 +4873,7 @@
+ static void INV_IblisSelectStashTab(int nTab)
+ {
+     gnIblisStashTab = nTab;
+-    if (nTab)
++    if (INV_IblisSharedTab())
+         gnIblisSharedPage = nTab;
+     MSG_SendShorts(0x4F, 0x60, 0, (short)nTab);   // D2Game PLAYER/PlrTrade.cpp: IBLIS_STASH_TAB_BUTTON
+ }
+@@ -4841,17 +4890,56 @@
+         SStrPrintf(szPath, sizeof(szPath), "%s\\ui\\panel\\StashNav", gszDataGlobal);
+         gpIblisStashNavCel = ARCHIVE_LoadClientCellFile(szPath, 0);
+     }
++    if (INV_IblisAdvTabs() && !gpIblisAdvTabsCel)
++    {
++        // 0210: D2R's gem, material and rune tabs, and each slot's item picture
++        static const char* const aPages[3] = { "AdvStashGems", "AdvStashMats", "AdvStashRunes" };
++        SStrPrintf(szPath, sizeof(szPath), "%s\\ui\\panel\\AdvStashTabs", gszDataGlobal);
++        gpIblisAdvTabsCel = ARCHIVE_LoadClientCellFile(szPath, 0);
++        for (int i = 0; i < 3; ++i)
++        {
++            SStrPrintf(szPath, sizeof(szPath), "%s\\ui\\panel\\%s", gszDataGlobal, aPages[i]);
++            gapIblisAdvPageCel[i] = ARCHIVE_LoadClientCellFile(szPath, 0);
++        }
++        SStrPrintf(szPath, sizeof(szPath), "%s\\ui\\panel\\AdvStashCube", gszDataGlobal);
++        gpIblisAdvCubeCel = ARCHIVE_LoadClientCellFile(szPath, 0);
++        const int nSlots = IBLIS_ModAdvStashSlotCount();
++        for (int nSlot = 0; nSlot < nSlots && nSlot < IBLIS_ADV_MAX_SLOTS; ++nSlot)
++        {
++            char szCode[5] = {};
++            int nTab;
++            int aRect[4];
++            if (!IBLIS_ModAdvStashSlot(nSlot, szCode, &nTab, aRect))
++                continue;
++            unsigned int nCode = 0x20202020;
++            for (int i = 0; i < 4 && szCode[i]; ++i)
++                nCode = (nCode & ~(0xFFu << (8 * i))) | ((unsigned int)(unsigned char)szCode[i] << (8 * i));
++            int nItemId;
++            D2ItemsTxt* pItemsTxt = DATATBLS_GetItemRecordFromItemCode(nCode, &nItemId);
++            if (!pItemsTxt || !pItemsTxt->szInvFile[0])
++                continue;
++            SStrPrintf(szPath, sizeof(szPath), "%s\\items\\%s", gszDataGlobal, pItemsTxt->szInvFile);
++            gapIblisAdvItemCel[nSlot] = ARCHIVE_LoadClientCellFile(szPath, 0);
++        }
++    }
+ }
+ 
+ static void INV_IblisFreeStashCels()
+ {
+-    D2CelFileStrc** aCels[] = { &gpIblisStashTabsCel, &gpIblisSharedStashCel, &gpIblisStashNavCel };
++    D2CelFileStrc** aCels[] = { &gpIblisStashTabsCel, &gpIblisSharedStashCel, &gpIblisStashNavCel, &gpIblisAdvTabsCel,
++        &gapIblisAdvPageCel[0], &gapIblisAdvPageCel[1], &gapIblisAdvPageCel[2], &gpIblisAdvCubeCel };
+     for (D2CelFileStrc** ppCel : aCels)
+     {
+         if (*ppCel)
+             ARCHIVE_FreeClientCellFile(*ppCel);
+         *ppCel = 0;
+     }
++    for (int nSlot = 0; nSlot < IBLIS_ADV_MAX_SLOTS; ++nSlot)
++    {
++        if (gapIblisAdvItemCel[nSlot])
++            ARCHIVE_FreeClientCellFile(gapIblisAdvItemCel[nSlot]);
++        gapIblisAdvItemCel[nSlot] = 0;
++    }
+ }
+ 
+ // A mod's string, else the English one D2R has.
+@@ -4866,21 +4954,35 @@
+     wszOut[n].wChar = 0;
+ }
+ 
++// The tab bar: Personal and Shared, 79x24 each 80 apart; with the advanced stash (0210) D2R's five, 63x31 each 64 apart.
++static int INV_IblisStashTabCount()
++{
++    return INV_IblisAdvTabs() && gpIblisAdvTabsCel ? 5 : 2;
++}
++
+ static int INV_IblisOverStashTab(int nX, int nY)
+ {
+     if (!INV_IblisSharedPages() || !gpIblisStashTabsCel)
+         return -1;
+     const int nTop = INV_IblisStashTop();
+-    for (int i = 0; i < 2; ++i)
+-        if (nX >= gnPanelOffsetX + i * 80 && nX < gnPanelOffsetX + i * 80 + 79 && nY >= nTop && nY < nTop + 24)
++    const int nTabs = INV_IblisStashTabCount(), nStep = nTabs == 5 ? 64 : 80, nHeight = nTabs == 5 ? 31 : 24;
++    for (int i = 0; i < nTabs; ++i)
++        if (nX >= gnPanelOffsetX + i * nStep && nX < gnPanelOffsetX + i * nStep + nStep - 1 && nY >= nTop && nY < nTop + nHeight)
+             return i;
+     return -1;
+ }
+ 
++// The tab bar's tab shown: 0 personal, 1 shared, 2-4 gems, materials, runes.
++static int INV_IblisShownStashTab()
++{
++    const int nAdv = INV_IblisAdvTab();
++    return nAdv >= 0 ? 2 + nAdv : INV_IblisSharedTab() ? 1 : 0;
++}
++
+ // -1 over the left arrow, 1 over the right one, 0 elsewhere
+ static int INV_IblisOverStashArrow(int nX, int nY)
+ {
+-    if (!gnIblisStashTab || !gpIblisStashNavCel)
++    if (!INV_IblisSharedTab() || !gpIblisStashNavCel)
+         return 0;
+     const int nTop = INV_IblisStashTop() + 385;
+     if (nY < nTop || nY >= nTop + 32)
+@@ -4901,8 +5003,8 @@
+     const int nTab = INV_IblisOverStashTab(nX, nY);
+     if (nTab >= 0)
+     {
+-        if ((nTab != 0) != (gnIblisStashTab != 0))
+-            INV_IblisSelectStashTab(nTab ? (gnIblisSharedPage <= nPages ? gnIblisSharedPage : 1) : 0);
++        if (nTab != INV_IblisShownStashTab())
++            INV_IblisSelectStashTab(nTab >= 2 ? nPages + nTab - 1 : nTab ? (gnIblisSharedPage <= nPages ? gnIblisSharedPage : 1) : 0);
+         return 1;
+     }
+     const int nArrow = INV_IblisOverStashArrow(nX, nY);
+@@ -4916,6 +5018,128 @@
+     return 0;
+ }
+ 
++// 0210: the slot under the point on the advanced tab shown, else -1.
++static int INV_IblisOverAdvSlot(int nX, int nY)
++{
++    const int nAdv = INV_IblisAdvTab();
++    if (nAdv < 0)
++        return -1;
++    const int nTop = INV_IblisStashTop();
++    const int nSlots = IBLIS_ModAdvStashSlotCount();
++    for (int nSlot = 0; nSlot < nSlots && nSlot < IBLIS_ADV_MAX_SLOTS; ++nSlot)
++    {
++        char szCode[5];
++        int nTab;
++        int aRect[4];
++        if (!IBLIS_ModAdvStashSlot(nSlot, szCode, &nTab, aRect) || nTab != nAdv)
++            continue;
++        const int nLeft = gnPanelOffsetX + aRect[0], nUp = nTop + aRect[1];
++        if (nX >= nLeft && nX < nLeft + aRect[2] && nY >= nUp && nY < nUp + aRect[3])
++            return nSlot;
++    }
++    return -1;
++}
++
++// 0210: the advanced tab's slots: each item's picture centred in its slot, faded at none, with its count, and the
++// name and count of the slot under the mouse.
++static void INV_IblisDrawAdvStash(D2GfxDataStrc* pContext)
++{
++    const int nAdv = INV_IblisAdvTab();
++    if (nAdv < 0)
++        return;
++    const int nTop = INV_IblisStashTop();
++    int nCubeX, nCubeY;
++    if (gpIblisAdvCubeCel && IBLIS_ModAdvStashCube(&nCubeX, &nCubeY))
++    {
++        pContext->pCelFile = gpIblisAdvCubeCel;
++        pContext->nFrame = 0;
++        TEXTURE_CelDraw(pContext, gnPanelOffsetX + nCubeX, nTop + nCubeY + 116, -1, 5, 0);
++    }
++    const int nOldFont = D2Win_10127_SetFont(6);
++    const int nSlots = IBLIS_ModAdvStashSlotCount();
++    for (int nSlot = 0; nSlot < nSlots && nSlot < IBLIS_ADV_MAX_SLOTS; ++nSlot)
++    {
++        char szCode[5] = {};
++        int nTab;
++        int aRect[4];
++        if (!IBLIS_ModAdvStashSlot(nSlot, szCode, &nTab, aRect) || nTab != nAdv || !gapIblisAdvItemCel[nSlot])
++            continue;
++        unsigned int nCode = 0x20202020;
++        for (int i = 0; i < 4 && szCode[i]; ++i)
++            nCode = (nCode & ~(0xFFu << (8 * i))) | ((unsigned int)(unsigned char)szCode[i] << (8 * i));
++        int nItemId;
++        D2ItemsTxt* pItemsTxt = DATATBLS_GetItemRecordFromItemCode(nCode, &nItemId);
++        const int nWidth = pItemsTxt ? pItemsTxt->nInvWidth * 29 : 29, nHeight = pItemsTxt ? pItemsTxt->nInvHeight * 29 : 29;
++        pContext->pCelFile = gapIblisAdvItemCel[nSlot];
++        pContext->nFrame = 0;
++        TEXTURE_CelDraw(pContext, gnPanelOffsetX + aRect[0] + (aRect[2] - nWidth) / 2 + 1,
++            nTop + aRect[1] + (aRect[3] + nHeight) / 2 - 1, -1, gaIblisAdvCount[nSlot] ? 5 : 1, 0);
++        if (gaIblisAdvCount[nSlot])
++        {
++            char szNumber[8];
++            SStrPrintf(szNumber, sizeof(szNumber), "%u", (unsigned int)gaIblisAdvCount[nSlot]);
++            Unicode wszNumber[8];
++            int n = 0;
++            for (; szNumber[n]; ++n)
++                wszNumber[n].wChar = szNumber[n];
++            wszNumber[n].wChar = 0;
++            D2Win_10117_DrawText(wszNumber, gnPanelOffsetX + aRect[0] + aRect[2] - D2Win_10121_GetTextWidth(wszNumber) - 1,
++                nTop + aRect[1] + aRect[3] - 1, 0, 0);
++        }
++    }
++    D2Win_10127_SetFont(nOldFont);
++    const int nOver = INV_IblisOverAdvSlot(sub_00468730(), sub_00468740());
++    if (nOver >= 0)
++    {
++        char szCode[5] = {};
++        int nTab;
++        int aRect[4];
++        IBLIS_ModAdvStashSlot(nOver, szCode, &nTab, aRect);
++        unsigned int nCode = 0x20202020;
++        for (int i = 0; i < 4 && szCode[i]; ++i)
++            nCode = (nCode & ~(0xFFu << (8 * i))) | ((unsigned int)(unsigned char)szCode[i] << (8 * i));
++        int nItemId;
++        D2ItemsTxt* pItemsTxt = DATATBLS_GetItemRecordFromItemCode(nCode, &nItemId);
++        if (pItemsTxt)
++        {
++            Unicode wszText[128];
++            const Unicode* wszName = D2LANG_GetStringFromTblIndex(pItemsTxt->wNameStr);
++            int n = 0;
++            for (; wszName && wszName[n].wChar && n < 100; ++n)
++                wszText[n] = wszName[n];
++            char szCount[16];
++            SStrPrintf(szCount, sizeof(szCount), ": %u", (unsigned int)gaIblisAdvCount[nOver]);
++            for (int i = 0; szCount[i] && n < 126; ++i)
++                wszText[n++].wChar = szCount[i];
++            wszText[n].wChar = 0;
++            D2Win_10129_DrawFramedText(wszText, gnPanelOffsetX + aRect[0], nTop + aRect[1] - 4, 0, 0);
++        }
++    }
++}
++
++// 0210: a button down on an advanced tab's panel: the cursor's item into its slot, else one of the slot's items out.
++// 1 when the point was on the panel (below the tab bar, clear of the close button), so the stash's grid takes nothing.
++static int INV_IblisAdvStashClick(int nX, int nY)
++{
++    if (INV_IblisAdvTab() < 0)
++        return 0;
++    const int nTop = INV_IblisStashTop();
++    if (nX < gnPanelOffsetX || nX >= gnPanelOffsetX + 320 || nY < nTop + 31 || nY >= nTop + 432)
++        return 0;
++    if (nX >= gnPanelOffsetX + 272 && nY >= nTop + 384)
++        return 0;   // the close button
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    if (pPlayer && pPlayer->pInventory && INVENTORY_GetCursorItem(pPlayer->pInventory))
++    {
++        MSG_SendShorts(0x4F, 0x62, 0, 0);   // D2Game PLAYER/PlrTrade.cpp: IBLIS_STASH_ADV_DEPOSIT
++        return 1;
++    }
++    const int nSlot = INV_IblisOverAdvSlot(nX, nY);
++    if (nSlot >= 0 && gaIblisAdvCount[nSlot])
++        MSG_SendShorts(0x4F, 0x63, 0, (short)nSlot);   // IBLIS_STASH_ADV_WITHDRAW
++    return 1;
++}
++
+ static void INV_IblisDrawStashTabs(D2GfxDataStrc* pContext)
+ {
+     const int nPages = INV_IblisSharedPages();
+@@ -4923,18 +5147,30 @@
+         return;
+     const int nTop = INV_IblisStashTop();
+     const int nOldFont = D2Win_10127_SetFont(0);
+-    for (int i = 0; i < 2; ++i)
++    const int nTabs = INV_IblisStashTabCount(), nShown = INV_IblisShownStashTab();
++    static const char* const aKeys[5] = { "personal", "shared", "gems", "materials", "runes" };
++    static const wchar_t* const aNames[5] = { L"Personal", L"Shared", L"Gems", L"Materials", L"Runes" };
++    for (int i = 0; i < nTabs; ++i)
+     {
+-        const int bActive = (i != 0) == (gnIblisStashTab != 0);
++        const int bActive = i == nShown;
++        Unicode wszTab[32];
++        INV_IblisString(aKeys[i], aNames[i], wszTab, 32);
++        const int nWidth = D2Win_10121_GetTextWidth(wszTab);
++        if (nTabs == 5)
++        {
++            // 0210: D2R's five tabs, 63x31
++            pContext->pCelFile = gpIblisAdvTabsCel;
++            pContext->nFrame = bActive ? i : 5 + i;
++            TEXTURE_CelDraw(pContext, gnPanelOffsetX + i * 64, nTop + 31, -1, 5, 0);
++            D2Win_10117_DrawText(wszTab, gnPanelOffsetX + i * 64 + (63 - nWidth) / 2, nTop + 22, bActive ? 0 : 5, 0);
++            continue;
++        }
+         pContext->pCelFile = gpIblisStashTabsCel;
+         pContext->nFrame = bActive ? i : 4 + i;
+         TEXTURE_CelDraw(pContext, gnPanelOffsetX + i * 80, nTop + 31, -1, 5, 0);
+-        Unicode wszTab[32];
+-        INV_IblisString(i ? "shared" : "personal", i ? L"Shared" : L"Personal", wszTab, 32);
+-        const int nWidth = D2Win_10121_GetTextWidth(wszTab);
+         D2Win_10117_DrawText(wszTab, gnPanelOffsetX + i * 80 + (79 - nWidth) / 2, nTop + 19, bActive ? 0 : 5, 0);
+     }
+-    if (gnIblisStashTab && gpIblisStashNavCel)
++    if (INV_IblisSharedTab() && gpIblisStashNavCel)
+     {
+         const int nNavY = nTop + 385;
+         pContext->pCelFile = gpIblisStashNavCel;
+@@ -4946,7 +5182,7 @@
+         INV_IblisString("SharedStashPage", L"Page %u / %u", wszFormat, 64);
+         Unicode wszPage[64];
+         int n = 0;
+-        const int aValues[2] = { gnIblisStashTab, nPages };
++        const int aValues[2] = { INV_IblisSharedTab(), nPages };
+         int nValue = 0;
+         for (int i = 0; wszFormat[i].wChar && n < 60; ++i)
+         {
+@@ -8784,7 +9020,8 @@
+         {
+             if (GAME_IsExpansion())
+             {
+-                tContext.pCelFile = gnIblisStashTab && gpIblisSharedStashCel ? gpIblisSharedStashCel : gArchiveB;   // Iblis Engine (0113)
++                tContext.pCelFile = INV_IblisAdvTab() >= 0 && gapIblisAdvPageCel[INV_IblisAdvTab()] ? gapIblisAdvPageCel[INV_IblisAdvTab()]   // 0210
++                    : INV_IblisSharedTab() && gpIblisSharedStashCel ? gpIblisSharedStashCel : gArchiveB;   // Iblis Engine (0113)
+             }
+             else
+             {
+@@ -8799,12 +9036,17 @@
+             tContext.nFrame = 3;
+             TEXTURE_CelDraw(&tContext, gnPanelOffsetX + 0x100, gnScreenHeight + gnPanelOffsetY - 0x30, -1, 5, 0);
+             INV_IblisDrawStashTabs(&tContext);   // Iblis Engine: D2R's Personal and Shared tabs (0113)
++            INV_IblisDrawAdvStash(&tContext);    // Iblis Engine: D2R's gem, material and rune tabs (0210)
+         }
+ 
+         const int nGoldLimit = INV_IblisStashGoldLimit();   // Iblis Engine: the shared stash's on a shared page (0115)
+         Unicode wszGold[100];
+         UNICODE_Sprintf(100, wszGold, D2LANG_GetStringFromTblIndex(0xFD3), nGoldLimit);
+-        if (INV_IblisBigStash())   // Iblis Engine: D2R's stash (INV_DrawGold)
++        if (INV_IblisAdvTab() >= 0)
++        {
++            // Iblis Engine: a gem, material or rune tab has no gold (0210)
++        }
++        else if (INV_IblisBigStash())   // Iblis Engine: D2R's stash (INV_DrawGold)
+         {
+             D2Win_10117_DrawText(wszGold, gnPanelOffsetX + 78, INV_IblisStashTop() + 35 + 16, 0, 0);
+         }
+@@ -8826,7 +9068,8 @@
+         tContext.nFrame = gbStashButtonDown + 10;
+         TEXTURE_CelDraw(&tContext, INV_GetPanelX(), INV_GetPanelY(), -1, 5, 0);
+ 
+-        INV_DrawGold(0);
++        if (INV_IblisAdvTab() < 0)   // Iblis Engine: a gem, material or rune tab has no gold (0210)
++            INV_DrawGold(0);
+         const int nCursorX = sub_00468730();
+         const int nCursorY = sub_00468740();
+         if (nCursorX >= INV_GetPanelX() && nCursorX <= INV_GetPanelX() + 0x28
+@@ -10302,7 +10545,7 @@
+     }
+     const int nY = pMsg->nYpos;
+     const int nX = pMsg->nXpos;
+-    if (INV_IblisStashTabClick(nX, nY))   // Iblis Engine: D2R's Personal and Shared tabs and page arrows (0113)
++    if (INV_IblisStashTabClick(nX, nY) || INV_IblisAdvStashClick(nX, nY))   // Iblis Engine: D2R's tabs and page arrows (0113), its gem, material and rune slots (0210)
+     {
+         pMsg->bReturn = 1;
+         pMsg->lResult = 0;
+diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
+--- a/Source/D2Client/UI/panel.cpp	2026-12-10 02:02:00.192266849 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-10 01:55:24.531586826 -0800
+@@ -3299,7 +3299,9 @@
+     if (IBLIS_WorldToBottomFlag() != bPanel)   // the world to the bottom edge beside Diablo's panel, or not
+     {
+         IBLIS_WorldToBottomFlag() = bPanel;
+-        IBLIS_SetDrawBounds(gnScreenWidth, gnScreenHeight);
++        // Iblis Engine: the screen's own width: inside -hud's 800-wide scope gnScreenWidth reads 800, and the world's
++        // floors and walls were left clipped there after leaving a Diablo I place (engine/patches/0306)
++        IBLIS_SetDrawBounds(IBLIS_HudSavedWidth() ? IBLIS_HudSavedWidth() : gnScreenWidth, gnScreenHeight);
+         PLAYER_SetPanelSlide(UI_GetPanelSlideMode());
+     }
+     if (!bPanel)
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-10 02:02:00.192944615 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-10 02:01:53.236303123 -0800
+@@ -2233,7 +2233,8 @@
+ // IBLIS_SendTerrorActs: event type 96, which 1.14d's server never sends), for the automap (UI/automap.cpp).
+ int gnIblisTerrorActs;
+ extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
+-extern "C" void IBLIS_InvSetSharedGold(unsigned int nGold);   // Iblis Engine: UI/inv.cpp (0115)
++extern "C" void IBLIS_InvSetSharedGold(unsigned int nGold);
++extern "C" void IBLIS_InvSetAdvStashCount(unsigned int nParam);   // Iblis Engine: UI/inv.cpp (0210)   // Iblis Engine: UI/inv.cpp (0115)
+ 
+ void __fastcall IBLIS_TextShowQuestText(int nString, int nSound, int nSpeed);   // Iblis Engine: UI/text_004A10E0.cpp (0130, 0131)
+ extern "C" int IBLIS_ModD1SquareSet(int nLevelId, int nSet, int bOn);   // Iblis Engine (0148)
+@@ -2333,6 +2334,11 @@
+         SOUNDINST_PlaySound((int)pPacket->dwParam, 0, 0, 0, 0);   // Iblis Engine: a quest's sound (D2Game/GAME/Clients.cpp, 0121)
+         return;
+     }
++    if (pPacket->nType == 112)
++    {
++        IBLIS_InvSetAdvStashCount(pPacket->dwParam);   // Iblis Engine: an advanced stash slot's count (UI/inv.cpp, 0210)
++        return;
++    }
+     if (pPacket->nType == 98)
+     {
+         IBLIS_InvSetSharedGold(pPacket->dwParam);   // Iblis Engine: the shared stash's gold (UI/inv.cpp, 0115)
+diff -ruN a/Source/D2Client/Unknown_0045AE90.cpp b/Source/D2Client/Unknown_0045AE90.cpp
+--- a/Source/D2Client/Unknown_0045AE90.cpp	2026-12-10 02:01:59.899860030 -0800
++++ b/Source/D2Client/Unknown_0045AE90.cpp	2026-12-10 01:55:24.538458050 -0800
+@@ -18,6 +18,55 @@
+ 
+ int gnPanelSlideMode; // 0x007A5210
+ 
++// Iblis Engine (0309): a Diablo I place's own map, drawn by its "d1" "automap" behaviour (engine/platform/Mods.cpp)
++#include "IblisD1Level.h"
++extern "C" int IBLIS_ModD1Automap(int nLevelId, unsigned int nGameSeed, int bDraw, int nX256, int nY256, int nDir, int nLeft, int nTop,
++                                  int nRight, int nBottom, void (*pfnLine)(int, int, int, int, int), void (*pfnPixel)(int, int, int));
++extern const IblisD1Level* gpIblisD1Level;
++static void IBLIS_D1MapLine(int nX1, int nY1, int nX2, int nY2, int nColor)
++{
++    // the place's colour's nearest Diablo II colour
++    const unsigned char* pToD2 = gpIblisD1Level ? gpIblisD1Level->pToD2 : 0;
++    D2GFX_DrawLine(nX1, nY1, nX2, nY2, pToD2 ? pToD2[nColor & 0xFF] : (unsigned char)nColor, 0xFF);
++}
++static void IBLIS_D1MapPixel(int nX, int nY, int nColor)
++{
++    IBLIS_D1MapLine(nX, nY, nX, nY, nColor);
++}
++// The local player's level and place in it for the behaviour: his square in 256ths from the level's corner (client
++// coordinates are 16 (x - y), 8 (x + y) in sub-tiles; a square is 2 x 2) and his facing, Diablo I's, from his last move.
++static int IBLIS_D1Map(int bDraw)
++{
++    static int snLastX = 0x7FFFFFFF, snLastY, snDir = 0;
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    D2ActiveRoomStrc* pRoom = pPlayer ? UNITS_GetRoom(pPlayer) : 0;
++    if (!pRoom || !pRoom->pDrlgRoom || !pRoom->pDrlgRoom->ptDrlgLevel || !pRoom->pDrlgRoom->ptDrlgLevel->pDrlg)
++        return 0;
++    const int nCX = UNITS_GetClientCoordX(pPlayer), nCY = UNITS_GetClientCoordY(pPlayer);
++    const int nSubX256 = 8 * nCX + 16 * nCY, nSubY256 = 16 * nCY - 8 * nCX;
++    const int nX256 = (nSubX256 - 256 * 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosX) / 2;
++    const int nY256 = (nSubY256 - 256 * 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosY) / 2;
++    if (snLastX != 0x7FFFFFFF && (nX256 != snLastX || nY256 != snLastY))
++    {
++        // Diablo I's directions by the move's signs: S (+,+), SW (0,+), W (-,+), NW (-,0), N (-,-), NE (0,-), E (+,-), SE (+,0)
++        const int dx = nX256 - snLastX, dy = nY256 - snLastY;
++        const int sx = 2 * dx > (dy < 0 ? -dy : dy) ? 1 : (-2 * dx > (dy < 0 ? -dy : dy) ? -1 : 0);
++        const int sy = 2 * dy > (dx < 0 ? -dx : dx) ? 1 : (-2 * dy > (dx < 0 ? -dx : dx) ? -1 : 0);
++        static const int kDir[3][3] = { { 4, 3, 2 }, { 5, -1, 1 }, { 6, 7, 0 } };   // [sx + 1][sy + 1]
++        if (kDir[sx + 1][sy + 1] >= 0)
++            snDir = kDir[sx + 1][sy + 1];
++    }
++    snLastX = nX256;
++    snLastY = nY256;
++    return IBLIS_ModD1Automap(DUNGEON_GetLevelIdFromRoom(pRoom), pRoom->pDrlgRoom->ptDrlgLevel->pDrlg->dwGameLowSeed, bDraw, nX256, nY256,
++        snDir, 0, 0, gnScreenWidth, gnScreenHeight, IBLIS_D1MapLine, IBLIS_D1MapPixel);
++}
++// Each frame: what the player sees joins the place's map (0309)
++extern "C" void IBLIS_D1MapLook()
++{
++    IBLIS_D1Map(0);
++}
++
+ struct D2UnitStrc;
+ 
+ 
+@@ -52,8 +101,11 @@
+         return;
+     }
+     AUTOMAP_UpdateAutomapLayout();
+-    AUTOMAP_PaintAutomap();
+-    AUTOMAP_DrawAutomapUnits();
++    if (!IBLIS_D1Map(1))   // Iblis Engine (0309): a Diablo I place draws its own map
++    {
++        AUTOMAP_PaintAutomap();
++        AUTOMAP_DrawAutomapUnits();
++    }
+     gnAutomapTextY = 0x18;
+     const int nAct = GAME_GetConnectionType();
+     const int nPrevious = D2Win_10127_SetFont(1);
+diff -ruN a/Source/D2Game/PLAYER/PlrModes.cpp b/Source/D2Game/PLAYER/PlrModes.cpp
+--- a/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-10 02:01:59.619535025 -0800
++++ b/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-10 01:55:24.536019309 -0800
+@@ -593,6 +593,8 @@
+     return 0;
+ }
+ 
++extern "C" int IBLIS_ModClassTownWalk(int nClass);   // Iblis Engine: engine/platform/Mods.cpp (0308)
++
+ // 0x0057F090
+ static void __stdcall PLRMODE_StartMovement(D2GameStrc* ptGame, D2UnitStrc* pPlayer, int nMode)
+ {
+@@ -604,7 +606,9 @@
+     switch (nMode)
+     {
+     case 3:
+-        if (STATLIST_UnitGetStatValue(pPlayer, STAT_STAMINA, 0))
++        // Iblis Engine (0308): a class that says "townWalk" walks in a town, with its town walk, when told to run
++        if (STATLIST_UnitGetStatValue(pPlayer, STAT_STAMINA, 0)
++            && !(IBLIS_ModClassTownWalk(pPlayer->dwClassId) && DUNGEON_IsRoomInTown(UNITS_GetRoom(pPlayer))))
+         {
+             break;
+         }
+diff -ruN a/Source/D2Game/PLAYER/PlrSave.cpp b/Source/D2Game/PLAYER/PlrSave.cpp
+--- a/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-10 02:02:00.006204836 -0800
++++ b/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-10 02:01:53.211600726 -0800
+@@ -3310,10 +3310,14 @@
+ 
+ // The stash's tab button (the client's 0x4F with button IBLIS_STASH_TAB_BUTTON, PLRTRADE_HandleStashButton): show
+ // tab nTab, 0 the personal page, 1.. a shared page. 0 when the player isn't in a stash or the page can't be shown.
++static int IBLIS_AdvTabs(D2GameStrc* pGame);   // engine/patches/0210, below
++static void IBLIS_AdvSendCounts(D2UnitStrc* pPlayer, int bHardcore);
++
+ extern "C" int IBLIS_StashSelectTab(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nTab)
+ {
+     const int nPages = IBLIS_StashPages(pGame);
+-    if (!nPages || !pPlayer || !pPlayer->pInventory || nTab < 0 || nTab > nPages)
++    // 0210: after the shared pages come D2R's gem, material and rune tabs, whose items aren't in the grid
++    if (!nPages || !pPlayer || !pPlayer->pInventory || nTab < 0 || nTab > nPages + IBLIS_AdvTabs(pGame))
+         return 0;
+     IblisStashPlayer* pEntry = IBLIS_StashFind(pGame, pPlayer, nTab != 0);
+     if (!pEntry || pEntry->nTab == nTab)
+@@ -3322,28 +3326,33 @@
+         return 0;
+     IblisSharedStash* pShared = IBLIS_StashShared(pEntry->bHardcore, nPages);
+ 
+-    // The grid's items go back to the page they came from.
+-    unsigned char* pOut = pEntry->nTab ? pShared->aPage[pEntry->nTab - 1] : pEntry->aPersonal;
+-    static unsigned char aGrid[IBLIS_STASH_PAGE_SIZE];
+-    const int nGrid = IBLIS_StashWriteGrid(pPlayer, aGrid, sizeof(aGrid));
+-    if (nGrid < 0)
+-        return 0;
+-    memcpy(pOut, aGrid, nGrid);
+-    if (pEntry->nTab)
+-        pShared->aSize[pEntry->nTab - 1] = nGrid;
+-    else
+-        pEntry->nPersonalSize = nGrid;
++    // The grid's items go back to the page they came from (an advanced tab's grid is empty, 0210).
++    if (pEntry->nTab <= nPages)
++    {
++        unsigned char* pOut = pEntry->nTab ? pShared->aPage[pEntry->nTab - 1] : pEntry->aPersonal;
++        static unsigned char aGrid[IBLIS_STASH_PAGE_SIZE];
++        const int nGrid = IBLIS_StashWriteGrid(pPlayer, aGrid, sizeof(aGrid));
++        if (nGrid < 0)
++            return 0;
++        memcpy(pOut, aGrid, nGrid);
++        if (pEntry->nTab)
++            pShared->aSize[pEntry->nTab - 1] = nGrid;
++        else
++            pEntry->nPersonalSize = nGrid;
++    }
+     IBLIS_StashClearGrid(pGame, pPlayer);
+ 
+     const int nOldTab = pEntry->nTab;
+     pEntry->nTab = nTab;
+-    if (nTab)
++    if (nTab > nPages)
++        IBLIS_AdvSendCounts(pPlayer, pEntry->bHardcore);   // 0210: the tab's counts, the grid left empty
++    else if (nTab)
+         IBLIS_StashFillGrid(pGame, pPlayer, pShared->aPage[nTab - 1], pShared->aSize[nTab - 1]);
+     else
+         IBLIS_StashFillGrid(pGame, pPlayer, pEntry->aPersonal, pEntry->nPersonalSize);
+-    if (nTab)
++    if (nTab && nTab <= nPages)
+         IBLIS_SendStashEvent(pPlayer, 98, pShared->aGold[0]);   // the shared gold (0115)
+-    if (nOldTab)
++    if (nOldTab && nOldTab <= nPages)
+     {
+         // A shared page left: its file and the character are saved together (0115), so an item moved between the
+         // shared and the personal stash is never in both files nor in neither.
+@@ -3374,8 +3383,8 @@
+ {
+     gpIblisStashSaving = pPlayer;
+     IblisStashPlayer* pEntry = IBLIS_StashFind(pGame, pPlayer, 0);
+-    if (!pEntry || !pEntry->nTab)
+-        return;
++    if (!pEntry || !pEntry->nTab || pEntry->nTab > IBLIS_StashPages(pGame))
++        return;   // an advanced tab (0210) has no grid to keep: its counts are in their own file
+     IblisSharedStash* pShared = IBLIS_StashShared(pEntry->bHardcore, IBLIS_StashPages(pGame));
+     static unsigned char aGrid[IBLIS_STASH_PAGE_SIZE];
+     const int nGrid = IBLIS_StashWriteGrid(pPlayer, aGrid, sizeof(aGrid));
+@@ -3466,9 +3475,214 @@
+ {
+     if (!pItem || !IBLIS_StashSharedTab(pGame, pPlayer))
+         return 0;
+-    if (nWhat == 0 ? !ITEMS_IsQuestItem(pItem) : ITEMS_GetInvPage(pItem) != INVPAGE_STASH)
++    // 0210: an advanced tab's grid takes nothing (its items go in its slots)
++    const int bAdvanced = IBLIS_StashSharedTab(pGame, pPlayer) > IBLIS_StashPages(pGame);
++    if (!(bAdvanced && nWhat == 0) && (nWhat == 0 ? !ITEMS_IsQuestItem(pItem) : ITEMS_GetInvPage(pItem) != INVPAGE_STASH))
+         return 0;
+     IBLIS_SendStashEvent(pPlayer, 97, nWhat);
+     SUNIT_AttachSound(pPlayer, 0x13, pPlayer);
+     return 1;
+ }
++
++// Iblis Engine: D2R's gem, material and rune stash tabs (engine/patches/0210, docs/MODDING.md "Advanced stash"). With
++// a mod's manifest "advancedStash" beside its "sharedStashPages", the stash has three more tabs after the shared one,
++// each a panel of slots that keep one item kind and a count, up to the manifest's "limit" (D2R's materials limit, 99).
++// As D2R's, they are shared by every character of the profile: the counts are kept in AdvancedStashSoftCoreV2.d2i or
++// AdvancedStashHardCoreV2.d2i beside the saves ("IBAS", a count of entries, then per entry the item code and its
++// count). The client drops the item on its cursor on a tab to put it in (button 0x62), and clicks a slot to take one
++// out into the inventory where it fits (button 0x63, the slot): an item made anew from its code, as D2R's withdraw
++// makes it. The counts reach the client with event 0x5A type 112 (dwParam: the slot << 16 | the count; 0xFFFFFFFF
++// first, to clear them).
++extern "C" int IBLIS_ModAdvStashSlotCount();   // engine/platform/Mods.cpp
++extern "C" int IBLIS_ModAdvStashSlot(int nSlot, char* szCode, int* pTab, int* aRect);
++extern "C" int IBLIS_ModAdvStashLimit();
++extern "C" int IBLIS_GiveItemFlat(D2GameStrc* pGame, D2UnitStrc* pPlayer, const char* szItem, int nItemLevel, int nQuality,
++    const char* szPrefix, const int* aPrefixRoll, const char* szSuffix, const int* aSuffixRoll, int bIdentified,
++    const char* szChargedSkill, int nChargedLevel, int nCharges, int nMaxCharges);   // ITEMS/Items.cpp (0181)
++int __fastcall D2GAME_RemoveItemIfOnCursor(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pItem); // 0x0055EEA0
++int __stdcall ITEMS_CheckItemFlag(D2UnitStrc* pItem, unsigned int dwFlag, int nLine, const char* szFile); // 0x006280A0
++
++#define IBLIS_ADV_MAX_SLOTS 256
++
++struct IblisAdvStash
++{
++    int bLoaded;
++    unsigned short aCount[IBLIS_ADV_MAX_SLOTS];
++};
++static IblisAdvStash gaIblisAdvStash[2];   // softcore, hardcore
++
++static int IBLIS_AdvTabs(D2GameStrc* pGame)
++{
++    return IBLIS_StashPages(pGame) && IBLIS_ModAdvStashSlotCount() > 0 ? 3 : 0;
++}
++
++static int IBLIS_AdvSlots()
++{
++    const int nSlots = IBLIS_ModAdvStashSlotCount();
++    return nSlots > IBLIS_ADV_MAX_SLOTS ? IBLIS_ADV_MAX_SLOTS : nSlots;
++}
++
++// The slot's item code as items.txt keeps it (four bytes, padded with spaces).
++static unsigned int IBLIS_AdvSlotCode(int nSlot)
++{
++    char szCode[5] = {};
++    int nTab;
++    int aRect[4];
++    if (!IBLIS_ModAdvStashSlot(nSlot, szCode, &nTab, aRect))
++        return 0;
++    unsigned int nCode = 0x20202020;
++    for (int i = 0; i < 4 && szCode[i]; ++i)
++        nCode = (nCode & ~(0xFFu << (8 * i))) | ((unsigned int)(unsigned char)szCode[i] << (8 * i));
++    return nCode;
++}
++
++static void IBLIS_AdvFileName(char* szFile, int bHardcore)
++{
++    char szPath[0x400];
++    FOG_GetSavePath(szPath, sizeof(szPath));
++    int nLength = 0;
++    while (szPath[nLength])
++        ++nLength;
++    if (nLength + 32 > 0x400)
++        szPath[0] = 0;
++    sprintf(szFile, "%sAdvancedStash%sV2.d2i", szPath, bHardcore ? "HardCore" : "SoftCore");
++}
++
++static IblisAdvStash* IBLIS_AdvStash(int bHardcore)
++{
++    IblisAdvStash* pStash = &gaIblisAdvStash[bHardcore ? 1 : 0];
++    if (pStash->bLoaded)
++        return pStash;
++    pStash->bLoaded = 1;
++    memset(pStash->aCount, 0, sizeof(pStash->aCount));
++    char szFile[0x440];
++    IBLIS_AdvFileName(szFile, bHardcore);
++    _iobuf* pFile = fopen(szFile, "rb");
++    if (!pFile)
++        return pStash;
++    unsigned int aHeader[2];
++    if (fread(aHeader, sizeof(aHeader), 1, pFile) == 1 && aHeader[0] == 0x53414249 && aHeader[1] <= 4096)
++    {
++        const int nSlots = IBLIS_AdvSlots(), nLimit = IBLIS_ModAdvStashLimit();
++        for (unsigned int i = 0; i < aHeader[1]; ++i)
++        {
++            unsigned int aEntry[2];   // the code, the count
++            if (fread(aEntry, sizeof(aEntry), 1, pFile) != 1)
++                break;
++            for (int nSlot = 0; nSlot < nSlots; ++nSlot)
++            {
++                if (IBLIS_AdvSlotCode(nSlot) == aEntry[0])
++                {
++                    pStash->aCount[nSlot] = (unsigned short)(aEntry[1] > (unsigned int)nLimit ? nLimit : aEntry[1]);
++                    break;
++                }
++            }
++        }
++    }
++    fclose(pFile);
++    return pStash;
++}
++
++static void IBLIS_AdvWrite(int bHardcore)
++{
++    IblisAdvStash* pStash = &gaIblisAdvStash[bHardcore ? 1 : 0];
++    if (!pStash->bLoaded || !gbWriteSaveFile)
++        return;
++    char szFile[0x440];
++    IBLIS_AdvFileName(szFile, bHardcore);
++    _iobuf* pFile = fopen(szFile, "wb");
++    if (!pFile)
++    {
++        LOGMANAGER_WriteLogLine(gszSaveOpenError, szFile);
++        return;
++    }
++    const int nSlots = IBLIS_AdvSlots();
++    unsigned int aHeader[2] = { 0x53414249, 0 };   // "IBAS"
++    for (int nSlot = 0; nSlot < nSlots; ++nSlot)
++        if (pStash->aCount[nSlot])
++            ++aHeader[1];
++    fwrite(aHeader, sizeof(aHeader), 1, pFile);
++    for (int nSlot = 0; nSlot < nSlots; ++nSlot)
++    {
++        if (!pStash->aCount[nSlot])
++            continue;
++        unsigned int aEntry[2] = { IBLIS_AdvSlotCode(nSlot), pStash->aCount[nSlot] };
++        fwrite(aEntry, sizeof(aEntry), 1, pFile);
++    }
++    fclose(pFile);
++}
++
++static void IBLIS_AdvSendCounts(D2UnitStrc* pPlayer, int bHardcore)
++{
++    IblisAdvStash* pStash = IBLIS_AdvStash(bHardcore);
++    IBLIS_SendStashEvent(pPlayer, 112, 0xFFFFFFFF);
++    const int nSlots = IBLIS_AdvSlots();
++    for (int nSlot = 0; nSlot < nSlots; ++nSlot)
++        if (pStash->aCount[nSlot])
++            IBLIS_SendStashEvent(pPlayer, 112, ((unsigned int)nSlot << 16) | pStash->aCount[nSlot]);
++}
++
++// The player on an advanced tab, else 0.
++static IblisStashPlayer* IBLIS_AdvPlayer(D2GameStrc* pGame, D2UnitStrc* pPlayer)
++{
++    const int nPages = IBLIS_StashPages(pGame);
++    IblisStashPlayer* pEntry = nPages && IBLIS_AdvTabs(pGame) ? IBLIS_StashFind(pGame, pPlayer, 0) : 0;
++    return pEntry && pEntry->nTab > nPages ? pEntry : 0;
++}
++
++// After a count changed: the client is told, and the counts and the character are saved together.
++static void IBLIS_AdvChanged(D2GameStrc* pGame, D2UnitStrc* pPlayer, IblisStashPlayer* pEntry, int nSlot)
++{
++    IBLIS_AdvWrite(pEntry->bHardcore);
++    IBLIS_SendStashEvent(pPlayer, 112, ((unsigned int)nSlot << 16) | IBLIS_AdvStash(pEntry->bHardcore)->aCount[nSlot]);
++    D2ClientStrc* pClient = UnitGetClient(pPlayer, ".\\PLAYER\\PlrSave.cpp", 0);
++    if (pClient)
++        D2GAME_SAVE_WriteFile(pGame, pPlayer, CLIENTS_GetName(pClient), 0);
++}
++
++// The item on the player's cursor into its slot (button 0x62): an item a slot keeps, not ethereal or personalized,
++// while its slot has room. 1 when it went in; else the player hears "I can't".
++extern "C" int IBLIS_StashAdvDeposit(D2GameStrc* pGame, D2UnitStrc* pPlayer)
++{
++    IblisStashPlayer* pEntry = IBLIS_AdvPlayer(pGame, pPlayer);
++    D2UnitStrc* pItem = pEntry && pPlayer->pInventory ? INVENTORY_GetCursorItem(pPlayer->pInventory) : 0;
++    if (!pItem)
++        return 0;
++    D2ItemsTxt* pItemsTxt = DATATBLS_GetItemsTxtRecord(pItem->dwClassId);
++    IblisAdvStash* pStash = IBLIS_AdvStash(pEntry->bHardcore);
++    const int nSlots = IBLIS_AdvSlots();
++    int nSlot = -1;
++    for (int i = 0; pItemsTxt && i < nSlots && nSlot < 0; ++i)
++        if (IBLIS_AdvSlotCode(i) == pItemsTxt->dwCode)
++            nSlot = i;
++    if (nSlot < 0 || pStash->aCount[nSlot] >= IBLIS_ModAdvStashLimit() || ITEMS_CheckItemFlag(pItem, 0x400000, __LINE__, __FILE__)
++        || ITEMS_CheckItemFlag(pItem, 0x1000000, __LINE__, __FILE__) || !D2GAME_RemoveItemIfOnCursor(pGame, pPlayer, pItem))
++    {
++        SUNIT_AttachSound(pPlayer, 0x13, pPlayer);
++        return 0;
++    }
++    ++pStash->aCount[nSlot];
++    IBLIS_AdvChanged(pGame, pPlayer, pEntry, nSlot);
++    return 1;
++}
++
++// One of a slot's items out into the player's inventory, where it fits (button 0x63).
++extern "C" int IBLIS_StashAdvWithdraw(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nSlot)
++{
++    IblisStashPlayer* pEntry = IBLIS_AdvPlayer(pGame, pPlayer);
++    if (!pEntry || nSlot < 0 || nSlot >= IBLIS_AdvSlots())
++        return 0;
++    IblisAdvStash* pStash = IBLIS_AdvStash(pEntry->bHardcore);
++    char szCode[5] = {};
++    int nTab;
++    int aRect[4];
++    if (!pStash->aCount[nSlot] || !IBLIS_ModAdvStashSlot(nSlot, szCode, &nTab, aRect)
++        || !IBLIS_GiveItemFlat(pGame, pPlayer, szCode, 1, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0))
++    {
++        SUNIT_AttachSound(pPlayer, 0x13, pPlayer);
++        return 0;
++    }
++    --pStash->aCount[nSlot];
++    IBLIS_AdvChanged(pGame, pPlayer, pEntry, nSlot);
++    return 1;
++}
+diff -ruN a/Source/D2Game/PLAYER/PlrTrade.cpp b/Source/D2Game/PLAYER/PlrTrade.cpp
+--- a/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-10 02:02:00.131081491 -0800
++++ b/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-10 01:55:24.549408914 -0800
+@@ -309,7 +309,11 @@
+ 
+ // 0x00564D50
+ #define IBLIS_STASH_TAB_BUTTON 0x60   // Iblis Engine: the stash's tab, nGold the tab (D2Client UI/inv.cpp, 0113)
++#define IBLIS_STASH_ADV_DEPOSIT 0x62    // Iblis Engine: the cursor's item into an advanced stash slot (0210)
++#define IBLIS_STASH_ADV_WITHDRAW 0x63   // Iblis Engine: one of a slot's items out, nGold the slot (0210)
+ extern "C" int IBLIS_StashSelectTab(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nTab);   // PLAYER/PlrSave.cpp
++extern "C" int IBLIS_StashAdvDeposit(D2GameStrc* pGame, D2UnitStrc* pPlayer);   // PLAYER/PlrSave.cpp (0210)
++extern "C" int IBLIS_StashAdvWithdraw(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nSlot);
+ extern "C" int IBLIS_StashSharedGold(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned int** ppPool, unsigned int* pLimit);   // (0115)
+ extern "C" void IBLIS_StashSharedGoldChanged(D2GameStrc* pGame, D2UnitStrc* pPlayer);
+ 
+@@ -340,6 +344,12 @@
+     case IBLIS_STASH_TAB_BUTTON:
+         IBLIS_StashSelectTab(pGame, pPlayer, nGold);   // Iblis Engine: D2R's Personal and Shared tabs (0113)
+         break;
++    case IBLIS_STASH_ADV_DEPOSIT:
++        IBLIS_StashAdvDeposit(pGame, pPlayer);   // Iblis Engine: D2R's gem, material and rune tabs (0210)
++        break;
++    case IBLIS_STASH_ADV_WITHDRAW:
++        IBLIS_StashAdvWithdraw(pGame, pPlayer, nGold);   // Iblis Engine: nGold the slot (0210)
++        break;
+     case 0x12:
+     {
+         IBLIS_StashSelectTab(pGame, pPlayer, 0);   // Iblis Engine: a closed stash is back on its personal page (0113)
+@@ -2343,7 +2353,7 @@
+     int nUnitGUID;
+     if (SUNIT_GetInteractInfo(pPlayer, &nUnitType, &nUnitGUID))
+     {
+-        if ((nButton >= 0x12 && nButton <= 0x14) || nButton == IBLIS_STASH_TAB_BUTTON)   // Iblis Engine: the stash's tabs (0113)
++        if ((nButton >= 0x12 && nButton <= 0x14) || nButton == IBLIS_STASH_TAB_BUTTON || nButton == IBLIS_STASH_ADV_DEPOSIT || nButton == IBLIS_STASH_ADV_WITHDRAW)   // Iblis Engine: the stash's tabs (0113) and slots (0210)
+         {
+             if (nUnitType != 2)
+             {
+diff -ruN a/Source/D2Game/SKILLS/SkillAma.cpp b/Source/D2Game/SKILLS/SkillAma.cpp
+--- a/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-10 02:02:00.240147340 -0800
++++ b/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-10 01:55:24.530912191 -0800
+@@ -1188,7 +1188,7 @@
+ void __fastcall PLAYERPETS_RemovePet(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nPetGUID, int bKillPet); // 0x005750E0
+ void __fastcall SKILLS_RegisterSrvDoFunction(int nDoFunc, int (__fastcall* pfnDo)(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel));
+ namespace {
+-struct IblisTimedPet { D2GameStrc* pGame; int nOwnerGUID; int nPetGUID; unsigned int nEndFrame; int nSkill; };   // nSkill: the calling skill (0194)
++struct IblisTimedPet { D2GameStrc* pGame; int nOwnerGUID; int nPetGUID; unsigned int nEndFrame; int nSkill; int nBonus; };   // nSkill: the calling skill (0194); nBonus: the damage percent 0300 gave it
+ // Iblis Engine (engine/patches/0192): a fixed table in place of 0190's std::vector, which the Linux build's
+ // MSVC-compatible mode cannot compile: 1024 timed pets at once; past that a pet is not timed.
+ IblisTimedPet gIblisTimedPets[1024];
+@@ -1227,7 +1227,7 @@
+     const int nFrames = (int)pSkillsTxtRecord->dwAuraLenCalc >= 0 ? SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwAuraLenCalc, nSkillId, nSkillLevel) : 0;
+     if (nFrames > 0)
+     {
+-        IblisTimedPet tPet = { pGame, (int)pUnit->dwUnitId, (int)pPet->dwUnitId, pGame->dwGameFrame + nFrames, nSkillId };
++        IblisTimedPet tPet = { pGame, (int)pUnit->dwUnitId, (int)pPet->dwUnitId, pGame->dwGameFrame + nFrames, nSkillId, 0 };
+         if (gnIblisTimedPets < 1024)
+             gIblisTimedPets[gnIblisTimedPets++] = tPet;
+     }
+@@ -1273,12 +1273,161 @@
+     }
+ }
+ 
++// Iblis Engine (engine/patches/0300): the owner's echo stats, when a mod's itemstatcost.txt names them. Every 5 frames
++// each living do-173 pet's damage percent is set to his item_echo_damage, plus his item_echo_lowlife times the part of
++// his life he is missing (the full value at none left), plus his item_echo_kinship while he has the state the calling
++// skill's `auratargetstate` names (not its aurastate, which 1.14d puts on the pet itself; for Iblis: Scions' Kinship, the
++// Ancient's own Ancestral Form). Only what this adds is changed, so the pet's
++// other damage percent stays. Without the rows nothing changes.
++extern "C" int IBLIS_StatIdByName(const char* szStat);   // D2Common DATATBLS/DataTbls.cpp
++static int IBLIS_EchoStat(const char* szStat, int* pCache)
++{
++    if (*pCache == -2)
++        *pCache = IBLIS_StatIdByName(szStat);
++    return *pCache;
++}
++static void IBLIS_EchoBonuses(D2GameStrc* pGame)
++{
++    static int nDamageStat = -2, nLowLifeStat = -2, nKinshipStat = -2;
++    const int nDamage = IBLIS_EchoStat("item_echo_damage", &nDamageStat);
++    const int nLowLife = IBLIS_EchoStat("item_echo_lowlife", &nLowLifeStat);
++    const int nKinship = IBLIS_EchoStat("item_echo_kinship", &nKinshipStat);
++    if ((nDamage < 0 && nLowLife < 0 && nKinship < 0) || pGame->dwGameFrame % 5)
++        return;
++    for (int i = 0; i < gnIblisTimedPets; ++i)
++    {
++        IblisTimedPet& t = gIblisTimedPets[i];
++        if (t.pGame != pGame)
++            continue;
++        D2UnitStrc* pPet = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, t.nPetGUID);
++        D2UnitStrc* pOwner = SUNIT_GetServerUnit(pGame, UNIT_PLAYER, t.nOwnerGUID);
++        if (!pPet || !pOwner || SUNIT_IsDead(pPet))
++            continue;
++        int nBonus = nDamage >= 0 ? STATLIST_UnitGetStatValue(pOwner, nDamage, 0) : 0;
++        if (nLowLife >= 0)
++        {
++            const int nMax = STATLIST_UnitGetStatValue(pOwner, STAT_MAXHP, 0);
++            const int nLife = STATLIST_UnitGetStatValue(pOwner, STAT_HITPOINTS, 0);
++            if (nMax > 0 && nLife < nMax)
++                nBonus += DATATBLS_ApplyRatio(STATLIST_UnitGetStatValue(pOwner, nLowLife, 0), nMax - (nLife > 0 ? nLife : 0), nMax);
++        }
++        D2SkillsTxt* pCall = SKILLS_GetSkillsTxtRecord(t.nSkill);
++        if (nKinship >= 0 && pCall && pCall->wAuraTargetState >= 0 && pCall->wAuraTargetState < sgptDataTables->nStatesTxtRecordCount
++            && STATES_CheckState(pOwner, pCall->wAuraTargetState))
++            nBonus += STATLIST_UnitGetStatValue(pOwner, nKinship, 0);
++        if (nBonus != t.nBonus)
++        {
++            STATLIST_SetUnitStat(pPet, STAT_DAMAGEPERCENT, STATLIST_UnitGetStatValue(pPet, STAT_DAMAGEPERCENT, 0) - t.nBonus + nBonus, 0);
++            t.nBonus = nBonus;
++        }
++    }
++}
++
++// Iblis Engine (engine/patches/0300): event function 49 (D2R's list ends at 39), a skill whose aurastate is on its
++// owner moves the skill's calc1 percent of each damage he takes (after his resistances) to his living do-173 pets,
++// split evenly, taken from their life; a pet brought to none dies as its time running out would kill it. For Iblis:
++// Scions' Ancestral Ward (auraevent1 `absorbdamage`, auraeventfunc1 49). Nothing else names 49.
++void __fastcall SKILLS_RegisterEventFunction(int nEventFunc, D2UnitEventCallbackFunction pfnEvent);
++static int __fastcall SKILLS_IblisEventFunc49_ShareWithPets(D2GameStrc* pGame, int nEvent, D2UnitStrc* pUnit, D2UnitStrc* pAttacker, D2DamageStrc* pDamage, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkill = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pGame || !pUnit || !pDamage || !pSkill || pUnit->dwUnitType != UNIT_PLAYER || !gnIblisTimedPets)
++        return 0;
++    if (pSkill->nAuraState < 0 || pSkill->nAuraState >= sgptDataTables->nStatesTxtRecordCount || !STATES_CheckState(pUnit, pSkill->nAuraState))
++        return 0;
++    const int nPercent = SKILLS_EvaluateSkillFormula(pUnit, pSkill->dwCalc[0], nSkillId, nSkillLevel);
++    if (nPercent <= 0)
++        return 0;
++    int nPets = 0;
++    for (int i = 0; i < gnIblisTimedPets; ++i)
++    {
++        const IblisTimedPet& t = gIblisTimedPets[i];
++        D2UnitStrc* pPet = t.pGame == pGame && t.nOwnerGUID == (int)pUnit->dwUnitId ? SUNIT_GetServerUnit(pGame, UNIT_MONSTER, t.nPetGUID) : 0;
++        if (pPet && !SUNIT_IsDead(pPet))
++            ++nPets;
++    }
++    if (!nPets)
++        return 0;
++    const int nPct = nPercent > 100 ? 100 : nPercent;
++    int nMoved = 0;
++    int* apDamage[6] = { &pDamage->dwPhysDamage, &pDamage->dwFireDamage, &pDamage->dwLtngDamage, &pDamage->dwMagDamage, &pDamage->dwColdDamage, &pDamage->dwPoisDamage };
++    for (int k = 0; k < 6; ++k)
++    {
++        if (*apDamage[k] <= 0)
++            continue;
++        const int nTake = DATATBLS_ApplyRatio(*apDamage[k], nPct, 100);
++        *apDamage[k] -= nTake;
++        nMoved += nTake;
++    }
++    if (nMoved <= 0)
++        return 0;
++    const int nEach = nMoved / nPets > 0 ? nMoved / nPets : 1;
++    for (int i = 0; i < gnIblisTimedPets;)
++    {
++        const IblisTimedPet t = gIblisTimedPets[i];
++        D2UnitStrc* pPet = t.pGame == pGame && t.nOwnerGUID == (int)pUnit->dwUnitId ? SUNIT_GetServerUnit(pGame, UNIT_MONSTER, t.nPetGUID) : 0;
++        if (!pPet || SUNIT_IsDead(pPet))
++        {
++            ++i;
++            continue;
++        }
++        const int nLife = STATLIST_UnitGetStatValue(pPet, STAT_HITPOINTS, 0) - nEach;
++        if (nLife > 0)
++        {
++            STATLIST_SetUnitStat(pPet, STAT_HITPOINTS, nLife, 0);
++            ++i;
++            continue;
++        }
++        for (int j = i + 1; j < gnIblisTimedPets; ++j)
++            gIblisTimedPets[j - 1] = gIblisTimedPets[j];
++        --gnIblisTimedPets;
++        PLAYERPETS_RemovePet(pGame, pUnit, t.nPetGUID, 1);
++    }
++    return 1;
++}
++static const int gbIblisEventFunc49 = (SKILLS_RegisterEventFunction(49, &SKILLS_IblisEventFunc49_ShareWithPets), 1);
++
++// Iblis Engine (engine/patches/0305): a timed pet catches up. Every 8 frames, a living do-173 pet farther from its owner
++// than the summoning skill's `Param7` (sub-tiles; 0: never), and not attacking, uses its monstats `Skill2` (in `Sk2mode`)
++// at the owner's spot. For Iblis: Scions' echoes, whose Skill2 is the Barbarian's Leap: they leap after him when he
++// outruns them.
++static void IBLIS_TimedPetsCatchUp(D2GameStrc* pGame)
++{
++    if (pGame->dwGameFrame % 8)
++        return;
++    for (int i = 0; i < gnIblisTimedPets; ++i)
++    {
++        const IblisTimedPet& t = gIblisTimedPets[i];
++        if (t.pGame != pGame)
++            continue;
++        D2SkillsTxt* pCall = SKILLS_GetSkillsTxtRecord(t.nSkill);
++        const int nFar = pCall ? (int)pCall->dwParam[6] : 0;
++        if (nFar <= 0)
++            continue;
++        D2UnitStrc* pPet = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, t.nPetGUID);
++        D2UnitStrc* pOwner = SUNIT_GetServerUnit(pGame, UNIT_PLAYER, t.nOwnerGUID);
++        if (!pPet || !pOwner || SUNIT_IsDead(pPet)
++            || (pPet->dwAnimMode >= MONMODE_ATTACK1 && pPet->dwAnimMode <= MONMODE_SKILL4) || pPet->dwAnimMode == MONMODE_SEQUENCE)
++            continue;
++        D2MonStatsTxt* pMonStats = pPet->dwClassId >= 0 && pPet->dwClassId < sgptDataTables->nMonStatsTxtRecordCount ? &sgptDataTables->pMonStatsTxt[pPet->dwClassId] : 0;
++        if (!pMonStats || pMonStats->nSkill[1] < 0)
++            continue;
++        const int nX = CLIENTS_GetUnitX(pOwner), nY = CLIENTS_GetUnitY(pOwner);
++        const int nDX = CLIENTS_GetUnitX(pPet) - nX, nDY = CLIENTS_GetUnitY(pPet) - nY;
++        if (nDX * nDX + nDY * nDY <= nFar * nFar)
++            continue;
++        AITACTICS_UseSkill(pGame, pPet, pMonStats->nSkillMode[1], pMonStats->nSkill[1], 0, nX, nY);
++    }
++}
++
+ // Each game frame (GAME_UpdateProgress): a timed pet whose time is up is removed and killed by its owner's pet list,
+ // or killed if its owner is gone.
+ extern "C" void IBLIS_TimedPetsUpdate(D2GameStrc* pGame)
+ {
+     if (!gnIblisTimedPets || !pGame)
+         return;
++    IBLIS_EchoBonuses(pGame);
++    IBLIS_TimedPetsCatchUp(pGame);
+     for (int i = 0; i < gnIblisTimedPets;)
+     {
+         IblisTimedPet& t = gIblisTimedPets[i];
+@@ -1330,6 +1479,54 @@
+ }
+ static const int gbIblisSrvDo174 = (SKILLS_RegisterSrvDoFunction(174, &SKILLS_IblisSrvDo174_CastSeveral), 1);
+ 
++// Iblis Engine (engine/patches/0302): server do 175, a blow that rallies his pets. Each of the caster's pets (his
++// mercenary, summons, timed pets) within the skill's `aurarangecalc` (sub-tiles; 0 or none for any distance) gets the
++// `aurastate` and `aurastat1`-`aurastat6` of the skill its `sumskill1` names, for that skill's `auralencalc` frames, as
++// its warcry (do 68) would give them, at the level `sumsk1calc` gives (this skill's where it gives none above 0); the
++// caster himself gets nothing. First it lands the blow as Bash's do 2 does (the hit its `srvstfunc` 32 rolled). Not
++// this skill's own aurastate: srvstfunc 32 puts that on the caster for the attack. For Iblis: Scions' Taskmaster's
++// Blow. Nothing else names do 175.
++int __fastcall SKILLS_ApplyWarcryStats(D2GameStrc* pGame, D2UnitStrc* pTarget, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005D8290
++typedef void(__fastcall* IblisPetCallback)(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pPet, void* pArg);
++void __fastcall PLAYERPETS_IteratePets(D2GameStrc* pGame, D2UnitStrc* pPlayer, IblisPetCallback pCallback, void* pArg); // 0x00574DE0
++namespace {
++struct IblisRallyArgs { int nSkillId; int nSkillLevel; int nRangeSq; };   // nSkillId: the warcry given (sumskill1)
++}
++static void __fastcall IBLIS_RallyPet(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pPet, void* pArg)
++{
++    const IblisRallyArgs* pArgs = (const IblisRallyArgs*)pArg;
++    if (!pPet || pPet == pPlayer || SUNIT_IsDead(pPet))
++        return;
++    if (pArgs->nRangeSq > 0)
++    {
++        const int nDX = CLIENTS_GetUnitX(pPet) - CLIENTS_GetUnitX(pPlayer);
++        const int nDY = CLIENTS_GetUnitY(pPet) - CLIENTS_GetUnitY(pPlayer);
++        if (nDX * nDX + nDY * nDY > pArgs->nRangeSq)
++            return;
++    }
++    SKILLS_ApplyWarcryStats(pGame, pPet, pPlayer, pArgs->nSkillId, pArgs->nSkillLevel);
++}
++int __fastcall SKILLS_IblisSrvDo175_RallyPets(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pGame || !pUnit || !pSkillsTxtRecord || pUnit->dwUnitType != UNIT_PLAYER)
++        return 0;
++    const int nHit = gpfnSkillSrvDoFunctions[2] ? gpfnSkillSrvDoFunctions[2](pGame, pUnit, nSkillId, nSkillLevel) : 0;
++    const int nWarcry = pSkillsTxtRecord->wSumSkill[0];
++    D2SkillsTxt* pWarcry = nWarcry >= 0 && nWarcry != nSkillId ? SKILLS_GetSkillsTxtRecord(nWarcry) : 0;
++    if (!pWarcry || pWarcry->nAuraState < 0 || pWarcry->nAuraState >= sgptDataTables->nStatesTxtRecordCount)
++        return nHit;
++    int nLevel = (int)pSkillsTxtRecord->dwSumSkCalc[0] >= 0 ? SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwSumSkCalc[0], nSkillId, nSkillLevel) : 0;
++    if (nLevel <= 0)
++        nLevel = nSkillLevel;
++    IblisRallyArgs tArgs = { nWarcry, nLevel, 0 };
++    const int nRange = (int)pSkillsTxtRecord->dwAuraRangeCalc >= 0 ? SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwAuraRangeCalc, nSkillId, nSkillLevel) : 0;
++    tArgs.nRangeSq = nRange > 0 ? nRange * nRange : 0;
++    PLAYERPETS_IteratePets(pGame, pUnit, IBLIS_RallyPet, &tArgs);
++    return 1;
++}
++static const int gbIblisSrvDo175 = (SKILLS_RegisterSrvDoFunction(175, &SKILLS_IblisSrvDo175_RallyPets), 1);
++
+ // Iblis Engine (engine/patches/0197): a passive at low life. A passive skill whose `aurastate` names a state and whose
+ // `auralencalc` gives a life percent keeps that state on its owner while his life is above the percent, and off at or
+ // below it; 1.14d's passive refresh (D2Common SKILLS_RefreshSkill) already drops a passive's stats while its aurastate
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-10 02:02:00.260261599 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-10 01:55:24.524406572 -0800
+@@ -3383,6 +3383,19 @@
+     return 0;
+ }
+ 
++// Iblis Engine 0301: one of the player's items recharged, its charged skills full, as Diablo II's own recharge
++// (D2GAME_RechargeItem: the cube's recipe, a vendor's) does, its client told; 1 when a charge was added
++int __fastcall D2GAME_RechargeItem(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem); // D2Game/ITEMS/ItemMode.cpp
++extern "C" int IBLIS_UserRechargeItem(unsigned int nItemId)
++{
++    if (!gpIblisSkillUnit || !gpIblisSkillGame || !gpIblisSkillUnit->pInventory)
++        return 0;
++    for (D2UnitStrc* pItem = INVENTORY_GetFirstItem(gpIblisSkillUnit->pInventory); pItem; pItem = INVENTORY_GetNextItem(pItem))
++        if (pItem->dwUnitType == UNIT_ITEM && pItem->dwUnitId == nItemId)
++            return D2GAME_RechargeItem(gpIblisSkillGame, gpIblisSkillUnit, pItem);
++    return 0;
++}
++
+ // the player moved to a square of his Diablo I level (2 x 2 sub-tiles from its corner), the nearest free place to it
+ extern "C" int IBLIS_UserTeleport(int nSquareX, int nSquareY)
+ {
+diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
+--- a/Source/D2Gfx/SRC/Window.cpp	2026-12-10 02:01:59.900116000 -0800
++++ b/Source/D2Gfx/SRC/Window.cpp	2026-12-10 01:55:24.527903677 -0800
+@@ -2558,6 +2558,18 @@
+ }
+ 
+ // 0x004F8120
++// Iblis Engine 0303: the light blended across every lit block (engine/platform/SdlVideo.cpp: with SDL presenting,
++// unless -steplight). 1.14d's software renderer blends a block only when its corners differ by 10 or more and gives the
++// rest one level, so the light steps at the blocks' edges, a grid on the floor; Glide and Direct3D always blend.
++extern "C" int IBLIS_SmoothLight();
++static int IBLIS_SmoothLightCached()
++{
++    static int s_nSmooth = -1;
++    if (s_nSmooth < 0)
++        s_nSmooth = IBLIS_SmoothLight() ? 1 : 0;
++    return s_nSmooth;
++}
++
+ void __fastcall CMNSUBTILE_DrawLitVisTile(unsigned char* pSrc, int nX, int nY, int* pLight)
+ {
+     if (gnLightingOff)
+@@ -2581,7 +2593,7 @@
+     const int nDiff1 = D2_ABS(nLightDelta);
+     const int nDiff2 = D2_ABS(nLightXStep);
+     const int nDiff3 = D2_ABS(nLightYStep);
+-    if (!gGfxSettings.bLowQuality && nDiff3 + nDiff2 + nDiff1 >= 10)
++    if (!gGfxSettings.bLowQuality && (nDiff3 + nDiff2 + nDiff1 >= 10 || (nDiff3 + nDiff2 + nDiff1 > 0 && IBLIS_SmoothLightCached())))
+     {
+         if (nY < gnClipTop || nY >= gnClipBottom || nX < gnClipLeft || nX >= gnClipRight)
+         {
+@@ -3009,7 +3021,7 @@
+             const int nDiff2 = D2_ABS(nDelta);
+             nDelta = nL22 - nL21;
+             const int nDiff3 = D2_ABS(nDelta);
+-            if (!gGfxSettings.bLowQuality && nDiff3 + nDiff2 + nDiff1 >= 10)
++            if (!gGfxSettings.bLowQuality && (nDiff3 + nDiff2 + nDiff1 >= 10 || IBLIS_SmoothLightCached()))
+             {
+                 aLight[0] = (nL12 + nL02 + nL11 + nL01) >> 2;
+                 aLight[1] = (pCell[1].nIntensity + pCell[2].nIntensity + nL21 + nL11) >> 2;
+diff -ruN a/Source/D2Sound/Src/D2SoundSmp.cpp b/Source/D2Sound/Src/D2SoundSmp.cpp
+--- a/Source/D2Sound/Src/D2SoundSmp.cpp	2026-12-10 02:01:59.631107378 -0800
++++ b/Source/D2Sound/Src/D2SoundSmp.cpp	2026-12-10 01:55:24.529466107 -0800
+@@ -415,6 +415,11 @@
+     unsigned int nDataSize = nSize;
+     D2WaveFormatStrc tFormat;
+     void* pData = D2SOUNDSMP_ReadWaveHeader(pFile, &nDataSize, &tFormat);
++    // Iblis Engine (engine/patches/0304): a sounds.txt row whose `Block 1` loop start lies at or past the end of its
++    // sound halted the game here (1.14d: "Unrecoverable internal error", line 607). Such a sound now loops from its start
++    // instead. Every stock sound's loop start lies inside it, so nothing stock changes.
++    if (pSound->nMinDataSize >= nDataSize)
++        pSound->nMinDataSize = 0;
+     D2_ASSERT(pSound->nMinDataSize < nDataSize, 0x25F);
+     pSound->nDataSize = nDataSize;
+     pSound->pData = pData;
+diff -ruN a/Source/Include/IblisD1Level.h b/Source/Include/IblisD1Level.h
+--- a/Source/Include/IblisD1Level.h	2026-12-10 02:02:00.177366083 -0800
++++ b/Source/Include/IblisD1Level.h	2026-12-10 01:55:24.538629039 -0800
+@@ -21,6 +21,8 @@
+     int aExits[16][3];              // the place's ways to other places: which of its "exits", and the square (x, y)
+     const unsigned char* pTrans;    // per square: its see-through region (Diablo I's dTransVal), 0 none; null for a
+                                     // place drawn from a map (engine/patches/0173)
++    const unsigned char* pMegatiles;  // its megatiles (Diablo I's dungeon[][]), [x * nMegaHeight + y], for its automap;
++    int nMegaWidth, nMegaHeight;      // null and 0 when the level.generate gave none (engine/patches/0309)
+ };
+ // The palette layer (engine/platform/SdlVideo.cpp): with SDL presenting the frame, a Diablo I level's pillars keep
+ // Diablo I's colours. Each frame the layer keeps its own copy of the pillars it drew; a pixel still holding the pillar's
+@@ -32,6 +34,9 @@
+ // engine/patches/0137: a square's piece lit per pixel from its four corners' light (top, right, bottom, left; Diablo
+ // II's light grid, 255 full), its diamond's top corner at nTopX, nTopY; and the level's light tables for it
+ extern "C" void IBLIS_D1BlitLit(const unsigned char* pDc6, int nFrame, int nX, int nY, int nTopX, int nTopY, const int* aIntensity, int nLeft, int nTop, int nRight, int nBottom);
++// engine/patches/0307: as IBLIS_D1BlitLit, and written into the game's frame as each lit colour's nearest Diablo II
++// colour, so what is drawn over or blended into it later works on Diablo II's colours; 0 when it can't (draw it then)
++extern "C" int IBLIS_D1BlitLitFrame(const unsigned char* pDc6, int nFrame, int nX, int nY, int nTopX, int nTopY, const int* aIntensity, int nLeft, int nTop, int nRight, int nBottom);
+ extern "C" void IBLIS_D1Light(const unsigned char* pLight);
+ // engine/patches/0173: a see-through piece, drawn as IBLIS_D1BlitLit draws one but through Diablo I's masks
+ // (render.cpp), straight into the game's frame and the layer: the pixels a mask leaves out show what was drawn there

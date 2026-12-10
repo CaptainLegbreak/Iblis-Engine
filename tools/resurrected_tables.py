@@ -32,6 +32,11 @@ legacy layout puts it (engine/patches/0110), and its Personal and Shared tabs wi
 (buyselltabs, additionalstash, buysellbtn as StashTabs, SharedStash, StashNav; the manifest's "sharedStashPages",
 engine/patches/0113). Without it the stash stays 1.14d's 6x8, with no shared stash.
 
+--row-ui is the IblisRoW mod's data/global/ui folder: D2R's gem, material and rune stash tabs in classic art
+(panel/advstash*.dc6, copied as AdvStashTabs, AdvStashGems, AdvStashMats, AdvStashRunes and AdvStashCube), with
+their slots from its layouts/bankexpansionlayout.json written as the manifest's "advancedStash" (engine/patches/0210).
+It needs --legacy-ui's shared stash.
+
 --token is the animation token the class's plrtype row gets: the base class's (NE, the default) until the Warlock's
 own art is installed, then WK.
 """
@@ -1122,6 +1127,56 @@ def stat_changes(load, column, a, report):
         report += ['  ' + k for k in kept]
 
 
+def advanced_stash_art(a, plans, report):
+    """D2R's gem, material and rune stash tabs from the IblisRoW mod's ui folder (--row-ui): its art copied into the mod
+    (advstashtabs, advstashgems, advstashmats, advstashrunes and advstashcubecover as AdvStashTabs, AdvStashGems,
+    AdvStashMats, AdvStashRunes and AdvStashCube) and its layout's slots as the manifest's "advancedStash": each slot's
+    item code, tab (0 gems, 1 materials, 2 runes) and square on the panel; the cube cover's place; D2R's limit, 99
+    (d2rloader's set_materials_limit). A slot naming an item the game lacks is left out. None without the art."""
+    import os
+    art = {'advstashtabs.dc6': 'AdvStashTabs.dc6', 'advstashgems.dc6': 'AdvStashGems.dc6', 'advstashmats.dc6': 'AdvStashMats.dc6',
+           'advstashrunes.dc6': 'AdvStashRunes.dc6', 'advstashcubecover.dc6': 'AdvStashCube.dc6'}
+    layout = os.path.join(a.row_ui, 'layouts', 'bankexpansionlayout.json')
+    if not os.path.isfile(layout) or not all(os.path.isfile(os.path.join(a.row_ui, 'panel', n)) for n in art):
+        report.append('stash         no gem, material or rune tabs: --row-ui lacks their art or layout')
+        return None
+    with open(layout, encoding='utf-8-sig') as f:
+        text = f.read()
+    text = re.sub(r'//[^\n]*', '', text)
+    text = re.sub(r',(\s*[}\]])', r'\1', text)
+    root = json.loads(text)
+    known = item_known(a, plans)['items']
+    slots, cube, missing = [], None, []
+    for tab, name in enumerate(('advancedstash_gems', 'advancedstash_materials', 'advancedstash_runes')):
+        widget = next((w for w in root.get('children', []) if w.get('name') == name), None)
+        for w in (widget or {}).get('children', []):
+            if w.get('type') != 'AdvancedStashSlotWidget':
+                continue
+            f = w.get('fields', {})
+            code, r = f.get('itemCode', w.get('name', '')), f.get('rect', {})
+            if code.lower() not in known:
+                missing.append(code)
+                continue
+            slots.append([code, tab, r.get('x', 0), r.get('y', 0), r.get('width', 29), r.get('height', 29)])
+    for w in root.get('children', []):
+        for c in w.get('children', []):
+            if c.get('name') == 'horadriccube_cover':
+                r = c.get('fields', {}).get('rect', {})
+                cube = [r.get('x', 0), r.get('y', 0)]
+    dst = os.path.join(a.out, 'data', 'global', 'ui', 'panel')
+    os.makedirs(dst, exist_ok=True)
+    for n, m in art.items():
+        with open(os.path.join(a.row_ui, 'panel', n), 'rb') as src, open(os.path.join(dst, m), 'wb') as out:
+            out.write(src.read())
+    report.append('stash         D2R\'s gem, material and rune tabs: %d slots (IblisRoW\'s art and layout, --row-ui)' % len(slots))
+    if missing:
+        report.append('stash         %d slots left out (no such item in the game): %s' % (len(missing), ', '.join(missing)))
+    out = {'limit': 99, 'slots': slots}
+    if cube:
+        out['cube'] = cube
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--d2r', required=True)
@@ -1131,6 +1186,8 @@ def main():
     ap.add_argument('--strings')
     ap.add_argument('--armor')
     ap.add_argument('--legacy-ui', help="D2R's data/global/ui folder: the 10x10 stash's art and grid")
+    ap.add_argument('--row-ui', help="the IblisRoW mod's data/global/ui folder: D2R's gem, material and rune stash tabs "
+                    "in classic art, with their slots from its bankexpansionlayout.json (engine/patches/0210)")
     ap.add_argument('--desecrated', help="D2R's data/hd/global/excel/desecratedzones.json, copied into the mod at that path "
                     "for the engine's -terrorzones (engine/patches/0054)")
     a = ap.parse_args()
@@ -1833,6 +1890,12 @@ def main():
             shared_stash = True
             report.append('stash         D2R\'s shared stash: %d pages (its legacy tabs and art, --legacy-ui)' % SHARED_STASH_PAGES)
 
+    # D2R's gem, material and rune tabs (engine/patches/0210): the owner's IblisRoW mod has them in classic art, with
+    # D2R's legacy layout for them (bankexpansionlayout.json: the tabs, each tab's slots, the cube cover)
+    advanced_stash = None
+    if a.row_ui and shared_stash:
+        advanced_stash = advanced_stash_art(a, plans, report)
+
     if a.desecrated:
         dst = os.path.join(a.out, 'data', 'hd', 'global', 'excel')
         os.makedirs(dst, exist_ok=True)
@@ -1905,6 +1968,8 @@ def main():
     manifest['showMaxSockets'] = True
     if shared_stash:
         manifest['sharedStashPages'] = SHARED_STASH_PAGES   # D2R's shared stash (engine/patches/0113)
+    if advanced_stash:
+        manifest['advancedStash'] = advanced_stash   # D2R's gem, material and rune tabs (engine/patches/0210)
     close = skill_tree_close(os.path.join(a.out, 'data', 'global', 'ui', 'spells', 'skltree_w_back.dc6'))
     if close and a.token.upper() == 'WK':
         manifest['classes'][0]['skillTreeClose'] = close
