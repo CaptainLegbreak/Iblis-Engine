@@ -103,8 +103,10 @@ pictures, preset loot filter profiles.
   the game, and a forced drop still rolls their NoDrop.
 - "Finishing moves always hit with charges": D2R's melee callers pass only `alwayshit`; the rule wasn't found in its
   code (it may sit in D2RLoader's code or in the data).
-- The casting-feel skill columns: `KeepCursorStateOnKill` **done** (0236); `ContinueCastUnselected` and
-  `ClearSelectedOnHold` (Inferno, Arctic Blast, Blade Fury) still open.
+- The casting-feel skill columns: **done**, `KeepCursorStateOnKill` (0236), `ContinueCastUnselected` and
+  `ClearSelectedOnHold` (0238).
+- monstats2 `limitCorpses`: a search of the image for its bit (flags +4, bit 21: `test`, `bt`, the bit-mask table's
+  entry for it, a byte load of +6 with mask 0x20) found no reader; it may be unused in D2R's code.
 - The Chronicle and loot filter screens' search box and item pictures; the Chronicle's party pickup case. Its rewards
   are cosmetic (HD), out of scope.
 
