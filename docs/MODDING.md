@@ -1156,6 +1156,8 @@ writes them).
   `-` type, Backspace deletes, Enter or Escape lets the keys go (none reach the bound keys meanwhile). The list shows the
   entries whose name holds the text, case ignored. The box's placeholder is the mod's string `ChronicleSearch`, else
   "Search".
+- **Pictures** (engine/patches/0232): the mouse over a found unique or set item shows its inventory picture at the
+  list's right (its own `invfile`, else its base item's unique or plain one); runewords have none.
 
 ## The conflict report (E2)
 
