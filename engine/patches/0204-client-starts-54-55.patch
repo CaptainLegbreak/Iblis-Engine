@@ -1,0 +1,36 @@
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-09 22:59:44.649278547 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-09 22:59:36.181044009 -0800
+@@ -2986,6 +2986,32 @@
+ 
+ static const int gbIblisCltSt56 = (gpfnClientSkillStartFuncs[56] ? 0 : (gpfnClientSkillStartFuncs[56] = (CLIENTSKILLSTARTFN)&SKILLS_CltSt56_Consume, 1));
+ 
++// Iblis Engine (engine/patches/0204): D2R's client start 54 (D2R 0x140224B70; the monster infernos): it resets the used
++// skill's missile counter that D2R's rewritten client do 54 counts with. 1.14d's client do 54 counts nothing, so this
++// keeps only the start's checks: the skill's row and a used skill.
++static int __fastcall SKILLS_CltSt54_InfernoStart(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    return DATATBLS_GetSkillsTxtRecord(nSkillId) && UNITS_GetUsedSkill(pUnit) ? 1 : 0;
++}
++
++// Iblis Engine (engine/patches/0204): D2R's client start 55 (D2R 0x1402AFA90; Impale): the skill's Param9 as the
++// client's attack rate for the swing (D2R 0x140214E30, as 1.14d's SKILLS_ApplyClientSkillCalc), matching the server's
++// start 7 in D2R's mode (engine/patches/0199)
++extern "C" int IBLIS_SkillExtraParam(int nSkillId, int nParam);   // engine/platform/Mods.cpp: D2R's Param9-Param20
++static int __fastcall SKILLS_CltSt55_ParamAttackRate(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    if (!DATATBLS_GetSkillsTxtRecord(nSkillId))
++    {
++        return 0;
++    }
++
++    SKILLS_ApplyClientSkillCalc(pUnit, IBLIS_SkillExtraParam(nSkillId, 9));
++    return 1;
++}
++
++static const int gbIblisCltSt5455 = ((gpfnClientSkillStartFuncs[54] ? 0 : (gpfnClientSkillStartFuncs[54] = (CLIENTSKILLSTARTFN)&SKILLS_CltSt54_InfernoStart, 1)),
++    (gpfnClientSkillStartFuncs[55] ? 0 : (gpfnClientSkillStartFuncs[55] = (CLIENTSKILLSTARTFN)&SKILLS_CltSt55_ParamAttackRate, 1)), 1);
++
+ // Iblis Engine: D2R's client runs a periodic skill's client do on its own, every perdelay frames while the unit has
+ // the skill's aura state, as the server runs its server do (1.14d's client has no such run). Done here for the
+ // player units the client knows, and only for client do functions D2R added (past 1.14d's 96), so no 1.14d skill
