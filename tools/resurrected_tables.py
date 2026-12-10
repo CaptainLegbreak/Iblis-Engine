@@ -1076,6 +1076,41 @@ def client_changes(load, column, a, plans, report):
         report += ['  ' + k for k in kept]
 
 
+def loot_filter(load, column, a, report):
+    """D2R's loot filter categories for the manifest's "lootFilter" (docs/RESURRECTED.md, R5; engine/patches/0214;
+    2026-12-10, Claude). D2R's itemuicategories.txt names the categories its loot filter rules choose from (each with
+    its parent, whether it is equipment and whether rules may test its items' quality), itemtypes.txt's UICategory
+    places an item type in one, and an item's UICatOverride (armor, weapons, misc) places that item elsewhere. An
+    override of dns, D2R's row 46, counts as none, as D2R's lookup has it (0x140372D70)."""
+    norm = lambda v: v.strip().strip('"').strip()
+    cell = lambda r, i: r[i] if 0 <= i < len(r) else ''
+    ch, cr = load(a.d2r, 'itemuicategories')
+    k = {c.lower(): i for i, c in enumerate(ch)}
+    names = [norm(cell(r, k['name'])) for r in cr]
+    categories = []
+    for r, name in zip(cr, names):
+        parent = norm(cell(r, k['parentcategory']))
+        categories.append([name, int(norm(cell(r, k['isequipment'])) or 0), names.index(parent) if parent in names else 0,
+                           int(norm(cell(r, k['qualityfilter'])) or 0)])
+    th, tr = load(a.d2r, 'itemtypes')
+    tc, tu = column(th, 'Code'), column(th, 'UICategory')
+    types = {}
+    for r in tr:
+        code, cat = norm(cell(r, tc)), norm(cell(r, tu))
+        if code and cat in names:
+            types[code] = cat
+    items = {}
+    for table in ('weapons', 'armor', 'misc'):
+        h, rows = load(a.d2r, table)
+        ic, io = column(h, 'code'), column(h, 'UICatOverride')
+        for r in rows:
+            code, cat = norm(cell(r, ic)), norm(cell(r, io))
+            if code and cat in names and names.index(cat) != 46:
+                items[code] = cat
+    report.append('loot filter   %d categories, %d item types and %d items placed' % (len(categories), len(types), len(items)))
+    return {'categories': categories, 'types': types, 'items': items}
+
+
 def stat_changes(load, column, a, report):
     """D2R's changes to 1.14d's itemstatcost rows (2026-12-10, Claude). Taken: the description order (descpriority),
     the item events (item_attackertakesdamage answers being attacked in melee, not damaged) and the wider send
@@ -1977,6 +2012,7 @@ def main():
     # the conveniences' item level and socket display (docs/RESURRECTED.md, R5; engine/patches/0209)
     manifest['showItemLevel'] = True
     manifest['showMaxSockets'] = True
+    manifest['lootFilter'] = loot_filter(load, column, a, report)   # D2R's loot filter (engine/patches/0214)
     if shared_stash:
         manifest['sharedStashPages'] = SHARED_STASH_PAGES   # D2R's shared stash (engine/patches/0113)
     if advanced_stash:

@@ -44,7 +44,7 @@ the mod points at code that isn't there.
 | R2 | D2R's new item content: the runewords of patches 2.4 and 2.6 past 1.14d's rows, the set upgrade and other cube recipes, the new magic affixes and automods | done (below): every new row the game can carry, with the code they needed (0132, 0133, 0135, 0147); D2R's own switched-off rows stay out (2026-12-10) |
 | R3 | D2R's skill changes on the seven classes (patch 2.4 and 2.5's skill rework: skills.txt's mechanics and numbers, skilldesc) | done (below): 132 player skills and 28 monster skills as D2R has them, none held, with the code 0177-0208 brought; skilldesc waits for D2R's strings (R6) (2026-12-10) |
 | R4 | Mercenaries and monsters: D2R's hireling rework (2.4), monster changes, its new AI and monster columns | done (below): the tables, the hireling columns (0205) and AI params (0206); `aip4` inert |
-| R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; done: the shared stash, auto gold, item level and socket display (0209), the gem, material and rune tabs (0210, 0211), the Advanced Stats page (0212, 0213) |
+| R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; done: the shared stash, auto gold, item level and socket display (0209), the gem, material and rune tabs (0210, 0211), the Advanced Stats page (0212, 0213), the loot filter (0214; its screen is still to do) |
 | R6 | Strings and art for all of the above (D2R's legacy-mode item art and its text) | partly: the Warlock's; the skill descriptions and names from D2R's string files (2026-12-10) |
 
 ## R1: D2R's changes to 1.14d's item rows
@@ -429,6 +429,26 @@ engine column, and engine/patches/0212 adds the page.
   - Lines come under **headings**: Speed, Offense, Defense, Recovery, Find and Other, by stat (strings
     `IblisAdvStatsSpeed` and the like, else English).
   - With the **mercenary's inventory** open, the key shows the mercenary's stats.
+
+## R5: the loot filter (2026-12-10)
+
+D2R's loot filter is ported from its client: profiles of show and hide rules that decide which items the Show
+Items key labels (`LootFilter.cpp`, 0x1401C1120 and 0x1401BFE30; `LootFilterParser.cpp` for the profile code).
+- **The rules:**
+  - A quest item is always labelled.
+  - An item an enabled show rule matches is labelled; otherwise one a hide rule matches is not; otherwise it is.
+  - A rule tests rarity (with the ethereal/socketed box for low, normal and superior items) and quality (only in
+    the categories whose QualityFilter is set). It matches the item's category or that category's parent, or its
+    item code. A rule for gold piles shows those above its value, or hides those below it.
+- **The data:** `tools/resurrected_tables.py` writes the manifest's `lootFilter` from D2R's itemuicategories.txt,
+  itemtypes.txt's UICategory and the items' UICatOverride (47 categories, 67 types, 33 items).
+- **Profiles:** D2R's own profile codes, so a code exported from D2R, or from a filter builder for D2R, works
+  unchanged. They are kept in `LootFilter.json` beside the saves and chosen in chat (`/lootfilter`, docs/MODDING.md).
+- **Still to do:** D2R's loot filter screen, the editor (Claude, 2026-12-10). D2R has it in HD only, as with the
+  Advanced Stats page, so a classic screen is its own step. Until then, profiles come from D2R or a filter builder.
+- **Unclear in D2R:** the items whose type has no UICategory (elixirs, ears, herbs, body parts, the torch) are left
+  in no category, so only quest and gold rules reach them and they are always labelled. D2R's category for an empty
+  cell is not shown by the code read.
 
 ## R2: D2R's new item rows
 
