@@ -3523,6 +3523,8 @@ static const char* const kIntColumns[][2] = {
     { "skills", "alwayshit" },                // 0220: no to-hit roll, block or dodge
     { "skills", "prgchargesconsumed" },       // 0220: the charges a finishing skill takes
     { "skills", "srvstopfunc" },              // 0222: what stops the skill when it goes mid-use (1: the Whirlwind end)
+    { "charstats", "healthpotionpercent" },   // 0223: the percent of a healing potion the class gets
+    { "charstats", "manapotionpercent" },     // 0223: the percent of a mana potion the class gets
     { "monstats", "hitmaxlifedrain" },        // 0311: whole points of maximum life a landed melee hit takes for good (Diablo's Black Death)
 };
 static const int knIntColumns = (int)(sizeof(kIntColumns) / sizeof(kIntColumns[0]));
