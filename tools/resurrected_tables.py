@@ -1168,6 +1168,11 @@ def advanced_stash_art(a, plans, report):
     for n, m in art.items():
         with open(os.path.join(a.row_ui, 'panel', n), 'rb') as src, open(os.path.join(dst, m), 'wb') as out:
             out.write(src.read())
+    # the cube's Transmute button on these tabs (engine/patches/0211): D2R's legacy miniconvert, from --legacy-ui
+    convert = os.path.join(a.legacy_ui or '', 'panel', 'miniconvert.dc6')
+    if a.legacy_ui and os.path.isfile(convert):
+        with open(convert, 'rb') as src, open(os.path.join(dst, 'MiniConvert.dc6'), 'wb') as out:
+            out.write(src.read())
     report.append('stash         D2R\'s gem, material and rune tabs: %d slots (IblisRoW\'s art and layout, --row-ui)' % len(slots))
     if missing:
         report.append('stash         %d slots left out (no such item in the game): %s' % (len(missing), ', '.join(missing)))

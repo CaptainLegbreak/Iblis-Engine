@@ -406,7 +406,10 @@ The art is the owner's: the classic stash tabs made for his IblisRoW mod (D2R's
 `mods\IblisRoW\IblisRoW.mpq\data\global\ui`), whose layout (`layouts\bankexpansionlayout.json`) gives D2R's 91
 slots (35 gems, 23 materials, 33 runes) and the cube cover. `resurrected_tables.py --row-ui` copies the art into the
 mod and writes the slots as the manifest's `advancedStash` (engine/patches/0210, docs/MODDING.md "Advanced stash").
-The limit is 99, D2RLoader's `set_materials_limit`. D2R's mini cube on these pages is a cover only for now.
+The limit is 99, D2RLoader's `set_materials_limit`.
+- **The Horadric Cube on these pages** (engine/patches/0211, 2026-12-10): it works as in D2R's Reign of the Warlock.
+  The tool copies D2R's legacy `miniconvert` (from `--legacy-ui`) for its Transmute button.
+- **The Withdraw button:** D2R's takes items from the previous season's stash, so it is left out.
 
 ## R2: D2R's new item rows
 
