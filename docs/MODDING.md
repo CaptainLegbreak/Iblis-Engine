@@ -219,6 +219,13 @@ stats. When its `auralencalc` gives a number of frames, the pet is killed that m
 its owner's pet list as an unsummon would (or simply killed if he has left). Without a row naming do 173 nothing
 changes.
 
+- **Repeating its owner** (engine/patches/0194-echo-repeat.patch): when the owner casts a skill himself (not an
+  item's) whose `anim` is the player mode in the summoning skill's `Param5` or `Param6` (0 for none: 7 A1, 8 A2,
+  11 TH, 13 S1, 18 SQ…), each of his do-173 pets called by that skill uses its monstats `Skill1` in `Sk1mode`, or with
+  no Skill1 its first attack (A1, a missile if `MissA1` names one), at his target, unit or point, unless it is already
+  in an attack or skill mode. Iblis: Scions' Madawc throws when he throws, Talic sweeps when he swings, Korlic leaps
+  when he leaps.
+
 ### Thrown potion stats
 
 A mod's itemstatcost.txt can name four stats the engine reads for thrown items (engine/patches/0186-potion-stats.patch;
