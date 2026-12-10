@@ -1,0 +1,103 @@
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-09 17:25:49.569734596 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-09 17:25:48.610988765 -0800
+@@ -2491,6 +2491,7 @@
+ // Iblis Engine: a mod class's thrown weapons refilled from his other replenishing quantity (D2Game ITEMS/ItemMode.cpp;
+ // engine/patches/0182)
+ extern "C" void IBLIS_ThrowRefillPlayer(D2GameStrc* pGame, D2UnitStrc* pUnit);
++extern "C" void IBLIS_TimedPetsUpdate(D2GameStrc* pGame);   // Iblis Engine (0190)
+ static void __fastcall IBLIS_ThrowRefillClient(D2ClientStrc* pClient, void* pContext)
+ {
+     IBLIS_ThrowRefillPlayer((D2GameStrc*)pContext, CLIENTS_GetPlayerFromClient(pClient, 0));
+@@ -2555,6 +2556,7 @@
+     if (IBLIS_FormsActive())
+         GAME_ForEachIngameClient(pGame, IBLIS_FormsClient, 0);
+     GAME_ForEachIngameClient(pGame, IBLIS_ThrowRefillClient, pGame);   // Iblis Engine (0182)
++    IBLIS_TimedPetsUpdate(pGame);   // Iblis Engine (0190): timed pets, D2Game SKILLS/SkillAma.cpp
+ }
+ 
+ // 0x0052D240
+diff -ruN a/Source/D2Game/SKILLS/SkillAma.cpp b/Source/D2Game/SKILLS/SkillAma.cpp
+--- a/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 17:25:49.584232291 -0800
++++ b/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 17:25:48.611715358 -0800
+@@ -1167,3 +1167,80 @@
+     return 1;
+ }
+ 
++// Iblis Engine (engine/patches/0190): server do 173, a pet for a while. As Valkyrie's (do 16): the skill's summon, pet
++// type and petmax, its base and passive stats (calc2 as Valkyrie's); and when its auralencalc gives frames, the pet is
++// killed that many frames after it was called, as its owner's unsummon would. For Iblis: Scions' echoes of the
++// Ancients. Nothing else names do 173, so nothing else changes.
++#include <vector>
++void __fastcall PLAYERPETS_RemovePet(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nPetGUID, int bKillPet); // 0x005750E0
++void __fastcall SKILLS_RegisterSrvDoFunction(int nDoFunc, int (__fastcall* pfnDo)(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel));
++namespace {
++struct IblisTimedPet { D2GameStrc* pGame; int nOwnerGUID; int nPetGUID; unsigned int nEndFrame; };
++std::vector<IblisTimedPet> gIblisTimedPets;
++}
++
++int __fastcall SKILLS_IblisSrvDo173_TimedPet(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkillsTxtRecord || !pUnit || pUnit->dwUnitType != UNIT_PLAYER)
++        return 0;
++    int nSpawnMode;
++    const int nSummonId = D2GAME_GetSummonIdFromSkill(pUnit, 0, nSkillId, nSkillLevel, &nSpawnMode, 0, 0);
++    if (nSummonId < 0)
++        return 0;
++    unsigned char nPetType = pSkillsTxtRecord->nPetType;
++    if (nPetType >= sgptDataTables->nPetTypeTxtRecordCount)
++        nPetType = 0;
++    pUnit->dwFlags |= UNITFLAG_SKSRVDOFUNC;
++    D2SummonArgStrc summonArg = {};
++    summonArg.nHcIdx = nSummonId;
++    summonArg.nAiSpecialState = AISPECIALSTATE_NONE;
++    summonArg.pOwner = pUnit;
++    summonArg.nMonMode = nSpawnMode;
++    summonArg.nPetType = nPetType;
++    summonArg.nPetMax = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwPetMax, nSkillId, nSkillLevel);
++    D2UnitStrc* pPet = D2GAME_SummonPet(pGame, &summonArg);
++    if (!pPet)
++        return 0;
++    D2GAME_SKILLS_SetSummonBaseStats(pGame, pUnit, pPet, 0, nSkillLevel);
++    D2GAME_SetSummonPassiveStats(pGame, pUnit, pPet, nSkillId, nSkillLevel, SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[1], nSkillId, nSkillLevel));
++    D2GAME_EVENTS_Delete(pGame, pPet, EVENTTYPE_AITHINK, 0);
++    EVENT_SetEvent(pGame, pPet, EVENTTYPE_AITHINK, pGame->dwGameFrame + 20, 0, 0);
++    UNITS_StoreOwner(pPet, pUnit);
++    D2GAME_UpdateSummonAI(pGame, pPet, 0, pUnit->dwNodeIndex);
++    const int nFrames = (int)pSkillsTxtRecord->dwAuraLenCalc >= 0 ? SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwAuraLenCalc, nSkillId, nSkillLevel) : 0;
++    if (nFrames > 0)
++    {
++        IblisTimedPet tPet = { pGame, (int)pUnit->dwUnitId, (int)pPet->dwUnitId, pGame->dwGameFrame + nFrames };
++        gIblisTimedPets.push_back(tPet);
++    }
++    return 1;
++}
++static const int gbIblisSrvDo173 = (SKILLS_RegisterSrvDoFunction(173, &SKILLS_IblisSrvDo173_TimedPet), 1);
++
++// Each game frame (GAME_UpdateProgress): a timed pet whose time is up is removed and killed by its owner's pet list,
++// or killed if its owner is gone.
++extern "C" void IBLIS_TimedPetsUpdate(D2GameStrc* pGame)
++{
++    if (gIblisTimedPets.empty() || !pGame)
++        return;
++    for (size_t i = 0; i < gIblisTimedPets.size();)
++    {
++        IblisTimedPet& t = gIblisTimedPets[i];
++        if (t.pGame != pGame || t.nEndFrame > pGame->dwGameFrame)
++        {
++            ++i;
++            continue;
++        }
++        const IblisTimedPet tDone = t;
++        gIblisTimedPets.erase(gIblisTimedPets.begin() + i);
++        D2UnitStrc* pPet = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, tDone.nPetGUID);
++        if (!pPet)
++            continue;
++        D2UnitStrc* pOwner = SUNIT_GetServerUnit(pGame, UNIT_PLAYER, tDone.nOwnerGUID);
++        if (pOwner)
++            PLAYERPETS_RemovePet(pGame, pOwner, tDone.nPetGUID, 1);
++        else
++            SUNITDMG_KillMonster(pGame, pPet, pPet, 1);
++    }
++}

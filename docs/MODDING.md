@@ -211,6 +211,14 @@ can let the weapons in hand pick the form instead (`"forms"` in the manifest; en
 - **A name the tables lack** leaves out that form, rule, item type or missile; `-modlog` says which.
 - Without a mod's `"forms"` nothing is checked and the skills play as 1.14d's.
 
+### A pet for a while
+
+A skills.txt row with server do function 173 (engine/patches/0190-timed-pets.patch; Iblis: Scions' echoes of the
+Ancients) calls a pet as Valkyrie's (do 16) does: the row's `summon`, `pettype` and `petmax`, its base and passive
+stats. When its `auralencalc` gives a number of frames, the pet is killed that many frames after it was called, by
+its owner's pet list as an unsummon would (or simply killed if he has left). Without a row naming do 173 nothing
+changes.
+
 ### Thrown potion stats
 
 A mod's itemstatcost.txt can name four stats the engine reads for thrown items (engine/patches/0186-potion-stats.patch;
