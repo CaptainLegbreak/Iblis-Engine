@@ -1,0 +1,125 @@
+diff -ruN a/Source/D2Common/DATATBLS/MonsterTbls.cpp b/Source/D2Common/DATATBLS/MonsterTbls.cpp
+--- a/Source/D2Common/DATATBLS/MonsterTbls.cpp	2026-12-09 23:55:05.722538238 -0800
++++ b/Source/D2Common/DATATBLS/MonsterTbls.cpp	2026-12-09 23:54:56.880255797 -0800
+@@ -2359,6 +2359,29 @@
+     return pHirelingTxtRecord;
+ }
+ 
++// Iblis Engine (engine/patches/0205): D2R's equivalentcharclass (D2R 0x1403473D0): the player class a hireling monster
++// counts as for class items and class skill bonuses, from the first hireling.txt row of its class (the expansion's,
++// then the classic's); -1 for a unit that is no hireling or whose row names none (1.14d's tables have no column).
++extern "C" int IBLIS_ModHirelingEquivalentClass(int nRecord);   // engine/platform/Mods.cpp
++extern "C" int IBLIS_HirelingEquivalentClass(D2UnitStrc* pUnit)
++{
++    if (!pUnit || pUnit->dwUnitType != UNIT_MONSTER)
++    {
++        return -1;
++    }
++
++    for (int bExpansion = 1; bExpansion >= 0; --bExpansion)
++    {
++        D2HirelingTxt* pRecord = DATATBLS_GetNextHirelingTxtRecordFromClassId(bExpansion, pUnit->dwClassId, 0);
++        if (pRecord)
++        {
++            return IBLIS_ModHirelingEquivalentClass(static_cast<int>(pRecord - sgtDataTables.pHirelingTxt));
++        }
++    }
++
++    return -1;
++}
++
+ // 0x006564D0
+ D2HirelingTxt* __stdcall DATATBLS_GetNextHirelingTxtRecordFromVendorIdAndDifficulty(int bExpansion, int nVendorId, int nDifficulty, D2HirelingTxt* pOldRecord)
+ {
+diff -ruN a/Source/D2Common/ITEMS/Items.cpp b/Source/D2Common/ITEMS/Items.cpp
+--- a/Source/D2Common/ITEMS/Items.cpp	2026-12-09 23:55:05.937372241 -0800
++++ b/Source/D2Common/ITEMS/Items.cpp	2026-12-09 23:54:56.881881005 -0800
+@@ -6206,6 +6206,7 @@
+ }
+ 
+ // 0x0062EAF0
++extern "C" int IBLIS_HirelingEquivalentClass(D2UnitStrc* pUnit);   // D2Common/DATATBLS/MonsterTbls.cpp (engine/patches/0205)
+ int __stdcall ITEMS_CheckRequirements(D2UnitStrc* pItem, D2UnitStrc* pUnit, int bEquipping, int* pStrength, int* pDexterity, int* pLevel)
+ {
+     int nStrSocketBonus;
+@@ -6378,6 +6379,14 @@
+         }
+ 
+         const int nUnitType = pUnit->dwUnitType;
++        // Iblis Engine (engine/patches/0205): D2R's equivalentcharclass (D2R ITEMS_CheckRequirements 0x14036C247): a
++        // hireling uses the class items of the class its hireling.txt row names (the Rogues the Amazon's, the
++        // Barbarians the Barbarian's); 1.14d's tables name none, and its Act 5 Barbarians keep their own test below
++        if (nUnitType == UNIT_MONSTER && IBLIS_HirelingEquivalentClass(pUnit) == nClass)
++        {
++            return 1;
++        }
++
+         if (pUnit->dwUnitType == UNIT_MONSTER && nClass == PCLASS_BARBARIAN)
+         {
+             const int nMonsterId = CUNIT_ValidateMonsterId(pUnit->dwClassId);
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-09 23:55:05.985753276 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-09 23:54:56.882682192 -0800
+@@ -1270,6 +1270,7 @@
+     return nBonus;
+ }
+ 
++extern "C" int IBLIS_HirelingEquivalentClass(D2UnitStrc* pUnit);   // D2Common/DATATBLS/MonsterTbls.cpp (engine/patches/0205)
+ // 0x00644180
+ static int __stdcall SKILLS_GetBonusSkillLevel(D2UnitStrc* pUnit, D2SkillStrc* pSkill)
+ {
+@@ -1290,9 +1291,12 @@
+     nSkillLevel += SKILLS_GetShrineSkillLevelBonus(pUnit);
+     nSkillLevel += STATLIST_UnitGetStatValue(pUnit, STAT_ITEM_ALLSKILLS, (unsigned short)0);
+ 
+-    if (pUnit && pUnit->dwUnitType == UNIT_PLAYER)
++    // Iblis Engine (engine/patches/0205): D2R's equivalentcharclass (D2R 0x1403400A0): a hireling whose hireling.txt row
++    // names a class takes that class's skill bonuses (+class skills, +skill tab, the class-only cap) as a player of it
++    const int nEquivalentClass = pUnit && pUnit->dwUnitType == UNIT_MONSTER ? IBLIS_HirelingEquivalentClass(pUnit) : -1;
++    if (pUnit && (pUnit->dwUnitType == UNIT_PLAYER || nEquivalentClass >= 0))
+     {
+-        const int nClassId = pUnit->dwClassId;
++        const int nClassId = pUnit->dwUnitType == UNIT_PLAYER ? pUnit->dwClassId : nEquivalentClass;
+         if (pSkillsTxtRecord->nCharClass == nClassId)
+         {
+             nSkillLevel += STATLIST_UnitGetStatValue(pUnit, STAT_ITEM_ADDCLASSSKILLS, (unsigned short)nClassId);
+@@ -1300,7 +1304,7 @@
+             D2SkillDescTxt* pSkillDescTxtRecord = TEXT_GetSkillDescTxtRecord(nSkillId);
+             if (pSkillDescTxtRecord->nSkillPage)
+             {
+-                const int nTab = (!pUnit ? -1 : pUnit->dwClassId) * 8 + pSkillDescTxtRecord->nSkillPage - 1;
++                const int nTab = nClassId * 8 + pSkillDescTxtRecord->nSkillPage - 1;
+                 nSkillLevel += STATLIST_UnitGetStatValue(pUnit, STAT_ITEM_ADDSKILL_TAB, (unsigned short)nTab);
+             }
+ 
+diff -ruN a/Source/D2Common/Unknown_006634F0.cpp b/Source/D2Common/Unknown_006634F0.cpp
+--- a/Source/D2Common/Unknown_006634F0.cpp	2026-12-07 22:38:21.899511923 -0800
++++ b/Source/D2Common/Unknown_006634F0.cpp	2026-12-09 23:54:56.880838208 -0800
+@@ -359,6 +359,7 @@
+ }
+ 
+ // 0x006637F0
++extern "C" int IBLIS_ModHirelingMaxLevelDifference(int nRecord);   // engine/platform/Mods.cpp
+ int __fastcall MONSTERS_HirelingInit(int bExpansion, D2UnitStrc* pMonster, int nLowSeed, int nAct, int nDifficulty, D2HirelingInitStrc* pHirelingInit)
+ {
+     D2HirelingTxt* pRecords[16];
+@@ -389,8 +390,17 @@
+     D2HirelingTxt* pHirelingTxtRecord = pRecords[ITEMS_RollLimitedRandomNumber(&tSeed, nEntries)];
+     pHirelingInit->nId = pHirelingTxtRecord->nId;
+ 
+-    const int nBaseLevel = STATLIST_UnitGetStatValue(pMonster, STAT_LEVEL, 0) - 5;
+-    int nLevel = nBaseLevel + (unsigned int)SEED_RollRandomNumber(&tSeed) % 5;
++    // Iblis Engine (engine/patches/0205): D2R's HiringMaxLevelDifference (D2R 0x1403C17B0): a hireling on offer is up to
++    // that many levels under the player (1.14d's 5 where the column gives none), and with 0 the player's own level,
++    // without a roll
++    int nDifference = IBLIS_ModHirelingMaxLevelDifference(static_cast<int>(pHirelingTxtRecord - sgptDataTables->pHirelingTxt));
++    if (nDifference < 0)
++    {
++        nDifference = 5;
++    }
++
++    const int nBaseLevel = STATLIST_UnitGetStatValue(pMonster, STAT_LEVEL, 0) - nDifference;
++    int nLevel = nBaseLevel + (nDifference > 0 ? (int)((unsigned int)SEED_RollRandomNumber(&tSeed) % (unsigned int)nDifference) : 0);
+     if (nLevel < 2)
+     {
+         nLevel = 2;
