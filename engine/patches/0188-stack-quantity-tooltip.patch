@@ -1,0 +1,21 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-09 16:58:51.614968459 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-09 16:58:50.685904995 -0800
+@@ -3332,13 +3332,16 @@
+ }
+ 
+ // 0x00486100
++unsigned int __stdcall ITEMS_CheckIfStackable(D2UnitStrc* pItem);   // D2Common (0x006289F0); Iblis Engine (0188)
+ static void __stdcall INV_AppendStackQuantity(D2UnitStrc* pItem, Unicode* pText)
+ {
+     Unicode wszNumber[10];
+     char szNumber[10];
+     const Unicode* pColorStart = D2LANG_GetStringFromTblIndex(0xF9B);
+     const Unicode* pColorEnd = D2LANG_GetStringFromTblIndex(0xF9E);
+-    if (STATLIST_UnitGetStatValue(pItem, STAT_QUANTITY, 0) > 0 || ITEMS_GetTotalMaxStack(pItem) > 0)
++    // Iblis Engine (engine/patches/0188): a stack size only on a stackable item, so an off-hand item giving its
++    // item_extra_stack to the throws beside it (engine/patches/0186) shows no "Quantity: 0"
++    if (STATLIST_UnitGetStatValue(pItem, STAT_QUANTITY, 0) > 0 || (ITEMS_GetTotalMaxStack(pItem) > 0 && ITEMS_CheckIfStackable(pItem)))
+     {
+         sub_005267E0(pText, D2LANG_GetStringFromTblIndex(0xD86));
+         SStrPrintf(szNumber, 10, "%ld", STATLIST_UnitGetStatValue(pItem, STAT_QUANTITY, 0));

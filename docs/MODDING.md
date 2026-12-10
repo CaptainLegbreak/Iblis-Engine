@@ -211,6 +211,25 @@ can let the weapons in hand pick the form instead (`"forms"` in the manifest; en
 - **A name the tables lack** leaves out that form, rule, item type or missile; `-modlog` says which.
 - Without a mod's `"forms"` nothing is checked and the skills play as 1.14d's.
 
+### Thrown potion stats
+
+A mod's itemstatcost.txt can name four stats the engine reads for thrown items (engine/patches/0186-potion-stats.patch;
+1.14d's tables have none, so nothing changes without them; Iblis: Scions renames unused rows 209-212 to them). Each is
+read as the thrower's unlayered value plus what a passive with passiveitype `thro` keeps in that layer:
+
+- **`item_potion_damage`**: more elemental damage percent for a thrown potion's missile (added to its fire, cold,
+  lightning and poison masteries, which its damage rolls read); half of it as damage percent for another thrown
+  weapon's missile.
+- **`item_potion_strength`**: that percent of his Strength plus his level added to the above for a thrown potion, so
+  a potion scales as a weapon does (100: one percent a point).
+- **`item_potion_radius`**: sub-tiles added to an exploding potion's radius (server hit 44's area).
+- **`item_potion_cloud`**: loops added to a gas potion's cloud (server hit 2), each lasting the cloud missile's
+  SubStop - SubStart frames more.
+
+They are applied when a throw (Throw, Left Hand Throw, Double Throw, Full Load) makes the missile. And with a class's
+`throwOffhand` (above), a throwing item in his hand stacks the off-hand item's item_extra_stack (`stack`) too: all of
+it for a thrown potion, half for another throwing item.
+
 ### Throwing again the last throw
 
 A skills.txt row with server do function 172 (engine/patches/0178-full-load.patch; Iblis: Scions' Full Load) throws
@@ -658,7 +677,10 @@ box is open nothing is hovered under it and no unit's name shows, as under Diabl
 store sells one: an `IblisGiveItem` names the base by code, its level and quality, a magic one's prefix and suffix by
 name, each with the value Diablo rolled and the range it rolled in (each of the affix's properties takes its own range's
 value at that place; a range of 0 to 0 leaves the game's roll), a charged skill and whether it is identified. It goes
-where Diablo II places a bought item; when it doesn't fit nothing is made and the call answers 0.
+where Diablo II places a bought item; when it doesn't fit nothing is made and the call answers 0. The item is whole, as a
+vendor's: its durability at its maximum, never ethereal and without sockets (engine/patches/0187-quest-give-whole.patch).
+Name a prefix by its row's key (a mod's prefix whose name Diablo II uses has its own key, as the Darkening's
+"darkening:Garnet"): the name alone finds Diablo II's row of that name.
 
 ### Monster AI and population
 
