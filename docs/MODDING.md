@@ -123,6 +123,11 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
 - `events` lists the D2R events the mod turns on (see "Events" below): so far `"pandemonium"`.
 - `sharedStashPages` (0 to 16) gives the stash D2R's Personal and Shared tabs, with that many shared pages (see
   "Shared stash" under "Saves per profile"). The most any mod in the profile asks for wins.
+- `showItemLevel` and `showMaxSockets` (true or false) add lines to item tooltips (engine/patches/0209):
+  - `showItemLevel`: "Item Level: N" on every item;
+  - `showMaxSockets`: "Max Sockets: N" on an item with no sockets yet whose type and level allow some.
+
+  Either is on when any mod in the profile turns it on.
 - `author`, `description` and `icon` are for the Mods screen (below). `description` is plain text; `\n` starts a new
   paragraph. `icon` is a file inside the mod: a `.png` (any colour type, not interlaced, at most 1024x1024; scaled
   down to fit 96x96) or a one-frame `.dc6` (at most 96x96, drawn as it is). Make it square, 96x96 or 64x64, on a

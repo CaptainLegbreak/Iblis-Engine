@@ -44,7 +44,7 @@ the mod points at code that isn't there.
 | R2 | D2R's new item content: the runewords of patches 2.4 and 2.6 past 1.14d's rows, the set upgrade and other cube recipes, the new magic affixes and automods | done (below): every new row the game can carry, with the code they needed (0132, 0133, 0135, 0147); D2R's own switched-off rows stay out (2026-12-10) |
 | R3 | D2R's skill changes on the seven classes (patch 2.4 and 2.5's skill rework: skills.txt's mechanics and numbers, skilldesc) | done (below): 132 player skills and 28 monster skills as D2R has them, none held, with the code 0177-0208 brought; skilldesc waits for D2R's strings (R6) (2026-12-10) |
 | R4 | Mercenaries and monsters: D2R's hireling rework (2.4), monster changes, its new AI and monster columns | done (below): the tables, the hireling columns (0205) and AI params (0206); `aip4` inert |
-| R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; the shared stash and auto gold are done |
+| R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; the shared stash, auto gold, and item level and socket display (0209) are done |
 | R6 | Strings and art for all of the above (D2R's legacy-mode item art and its text) | partly: the Warlock's; the skill descriptions and names from D2R's string files (2026-12-10) |
 
 ## R1: D2R's changes to 1.14d's item rows
@@ -389,6 +389,16 @@ that names something the game lacks keeps 1.14d's value, and the tool lists it.
   - gems' letters, overlays' art paths, sounds' files and objects' art (R6);
   - misc's `pSpell`, which keeps 1.14d's numbering;
   - the shrine with no name, and inventory's Big Bank, which `--legacy-ui` already sets.
+
+## R5: item level and socket display (2026-12-10, Claude)
+
+The tool's manifest sets `showItemLevel` and `showMaxSockets` (engine/patches/0209, docs/MODDING.md).
+- **Item level:** every item's tooltip shows "Item Level: N" above the Strength requirement.
+- **Sockets:** an item with no sockets yet shows "Max Sockets: N", the most its type and level allow. This is what the
+  cube's socket recipes and Larzuk can give it.
+- **Decided by Claude:** 1.14d already shows "Socketed (N)" on a socketed item, so "socket display" was read as this
+  most-sockets line. The owner may want another reading.
+- **Wording:** both lines are English text written by the engine, with no string key, until R6 gives them keys.
 
 ## R2: D2R's new item rows
 
