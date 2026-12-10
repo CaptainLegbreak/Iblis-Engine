@@ -370,8 +370,22 @@ that names something the game lacks keeps 1.14d's value, and the tool lists it.
     Desert Mercenary's and the Barbarians' D2R names (2026-12-10).
   - A description line's key must come from the copied files. The scrolls' and tomes' D2R line (`scrollbooktext`,
     "Quantity: %d of 20") stays out: 1.14d's line function 56 reads an item code there, so their 1.14d lines stay.
+- **itemstatcost** (2026-12-10, Claude; `stat_changes`): 21 of 1.14d's rows.
+  - Taken:
+    - the description order (`descpriority`: the skill and aura lines move up two, the Sunder lines sit at 159);
+    - `item_attackertakesdamage`'s event: being attacked in melee, not damaged, so thorns answer a blocked or missed
+      swing too;
+    - 16 send-param bits for skill_pierce and the masteries.
+  - Kept as 1.14d has them, decided by Claude:
+    - `descfunc` and `descval`. D2R writes nearly every line as function 19, its own string printed with the value,
+      with the number inside the string ("%+d to Strength"). The engine keeps 1.14d's text for a stock key whose
+      arguments differ (engine/patches/0020), so function 19 would print such a line without its number. 1.14d's
+      function gives the same line.
+    - damageresist's function 29 and percent strings: 1.14d has no function 29, so the line would vanish.
+    - damagepercent's new line: 1.14d already shows enhanced damage from the item's min and max percent.
+    - the resistances' `Save Bits` and `Save Add` (9 and 200 in D2R, 8 and 50 in 1.14d): saves made before would
+      load with the wrong values.
 - **Left for later:**
-  - itemstatcost's description columns (`descfunc`, `descval`): D2R's description functions;
   - gems' letters, overlays' art paths, sounds' files and objects' art (R6);
   - misc's `pSpell`, which keeps 1.14d's numbering;
   - the shrine with no name, and inventory's Big Bank, which `--legacy-ui` already sets.

@@ -1071,6 +1071,57 @@ def client_changes(load, column, a, plans, report):
         report += ['  ' + k for k in kept]
 
 
+def stat_changes(load, column, a, report):
+    """D2R's changes to 1.14d's itemstatcost rows (2026-12-10, Claude). Taken: the description order (descpriority),
+    the item events (item_attackertakesdamage answers being attacked in melee, not damaged) and the wider send
+    params (16 bits: skill ids past 255). Kept as 1.14d has them:
+    - descfunc and descval: D2R writes nearly every line as function 19, its own string printed with the value, and
+      moves the number into the string ("%+d to Strength"). The engine keeps 1.14d's text for a stock key whose
+      arguments differ (engine/patches/0020), so function 19 on a stock key would print the text without its number.
+      1.14d's function and value give the same line.
+    - damageresist's function 29 and percent strings: 1.14d has no function 29, and the line would vanish.
+    - damagepercent's new description: 1.14d shows enhanced damage from the item's own min and max percent, and a
+      second line would show it twice.
+    - Save Bits and Save Add of the five resistances (9 and 200 in D2R, 8 and 50 in 1.14d): characters and items
+      saved before would load with the wrong values."""
+    cell = lambda r, i: r[i] if 0 <= i < len(r) else ''
+    norm = lambda v: v.strip().strip('"').strip()
+    taken = ('descpriority', 'itemevent1', 'itemeventfunc1', 'itemevent2', 'itemeventfunc2', 'send param bits')
+    bh, br = load(a.base, 'itemstatcost')
+    dh, dr = load(a.d2r, 'itemstatcost')
+    bk, dk = column(bh, 'Stat'), column(dh, 'Stat')
+    dlow = [c.lower() for c in dh]
+    by_name = {norm(cell(r, dk)).lower(): r for r in dr}
+    _, er = load(a.base, 'events')
+    events = {norm(cell(r, 0)).lower() for r in er} - {''}
+    changes, kept = {}, []
+    for n, rb in enumerate(br):
+        name = norm(cell(rb, bk))
+        rd = by_name.get(name.lower())
+        if not name or rd is None:
+            continue
+        cells = {}
+        for i, c in enumerate(bh):
+            cl = c.lower()
+            if cl not in taken or cl not in dlow:
+                continue
+            old, v = norm(cell(rb, i)), norm(cell(rd, dlow.index(cl)))
+            if old == v:
+                continue
+            if v and cl in ('itemevent1', 'itemevent2') and v.lower() not in events:
+                kept.append('itemstatcost %s %s: %s' % (name, c, v))
+                continue
+            cells[c] = v if v else '*clear'
+        if cells:
+            changes[n + 1] = dict({bh[bk]: name}, **cells)
+    if changes:
+        merge_update(a.out, 'itemstatcost', bh[bk], changes)
+    report.append('itemstatcost %3d of 1.14d\'s rows changed as D2R has them (order, events, send bits)' % len(changes))
+    if kept:
+        report.append('itemstatcost  %d cells kept as 1.14d has them (no such event):' % len(kept))
+        report += ['  ' + k for k in kept]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--d2r', required=True)
@@ -1828,6 +1879,7 @@ def main():
     else:
         world_changes(load, column, a, plans, fix, report, d2r_text)
     client_changes(load, column, a, plans, report)
+    stat_changes(load, column, a, report)
 
     # D2R's changes to 1.14d's item rows (docs/RESURRECTED.md, R1)
     written, kept = item_changes(load, column, a, plans, fix, NEW_PROPERTIES)
