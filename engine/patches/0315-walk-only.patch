@@ -1,0 +1,24 @@
+diff -ruN a/Source/D2Game/PLAYER/PlrModes.cpp b/Source/D2Game/PLAYER/PlrModes.cpp
+--- a/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-10 14:49:00.870470537 -0800
++++ b/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-10 14:48:59.363132545 -0800
+@@ -596,6 +596,8 @@
+ extern "C" int IBLIS_ModClassTownWalk(int nClass);   // Iblis Engine: engine/platform/Mods.cpp (0308)
+ 
+ // 0x0057F090
++extern "C" int IBLIS_ModLevelWalkOnly(int nLevelId);   // Iblis Engine: engine/platform/Mods.cpp (0315)
++
+ static void __stdcall PLRMODE_StartMovement(D2GameStrc* ptGame, D2UnitStrc* pPlayer, int nMode)
+ {
+     D2_ASSERT(ptGame, 0x138);
+@@ -607,8 +609,10 @@
+     {
+     case 3:
+         // Iblis Engine (0308): a class that says "townWalk" walks in a town, with its town walk, when told to run
++        // Iblis Engine (0315): and every player walks in a place that says "walkOnly" (Diablo's dungeons)
+         if (STATLIST_UnitGetStatValue(pPlayer, STAT_STAMINA, 0)
+-            && !(IBLIS_ModClassTownWalk(pPlayer->dwClassId) && DUNGEON_IsRoomInTown(UNITS_GetRoom(pPlayer))))
++            && !(IBLIS_ModClassTownWalk(pPlayer->dwClassId) && DUNGEON_IsRoomInTown(UNITS_GetRoom(pPlayer)))
++            && !(UNITS_GetRoom(pPlayer) && IBLIS_ModLevelWalkOnly(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer)))))
+         {
+             break;
+         }
