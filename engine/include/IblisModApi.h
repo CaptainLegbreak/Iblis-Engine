@@ -178,6 +178,13 @@ typedef struct IblisSkillDamage
     int nCasterType;            /* IBLIS_UNIT_..., -1 without a caster (a description with no unit) */
     int nCharLevel, nStrength, nDexterity, nEnergy, nVitality;   /* the caster's, items and states included */
     int nMin, nMax;             /* out, in 256ths */
+    /* engine/patches/0314: bRoll 1 when the server makes one missile of the skill or rolls one hit of it: the behaviour
+     * may roll that damage itself, as nMin = nMax, from nRollSeed (its own number for each missile or hit) or nCastSeed
+     * (the same for every missile one cast makes at once, for a spell that rolls once a cast, as Diablo's Nova); bRoll 0
+     * for the range. Rolling changes no other draw of the game's. Check nSize before reading them. */
+    int bRoll;
+    unsigned int nRollSeed;
+    unsigned int nCastSeed;
 } IblisSkillDamage;
 typedef int (*IblisSkillDamageFn)(IblisSkillDamage* pDamage);
 
