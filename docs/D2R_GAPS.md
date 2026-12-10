@@ -93,7 +93,8 @@ pictures, preset loot filter profiles.
 ## Still open (2026-12-10, after #485)
 
 - monstats2 `limitCorpses` and the `hidedead` unique mod (summons' corpses): where D2R reads `limitCorpses` wasn't found.
-- treasureclassex `noAlwaysSpawn` and `QuestFlagEx` (the Terror consumables and Sunder classes): not traced.
+- treasureclassex `noAlwaysSpawn` and `QuestFlagEx`: **done** (0229): the Worldstone Shards need Baal's quest done in
+  the game, and a forced drop still rolls their NoDrop.
 - "Finishing moves always hit with charges": D2R's melee callers pass only `alwayshit`; the rule wasn't found in its
   code (it may sit in D2RLoader's code or in the data).
 - The casting-feel skill columns (`KeepCursorStateOnKill`, `ContinueCastUnselected`, `ClearSelectedOnHold`).
