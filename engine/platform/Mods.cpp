@@ -1990,7 +1990,7 @@ std::string& BehaviourReport()
     return s;
 }
 
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -6187,6 +6187,48 @@ extern "C" void* IBLIS_ModSkillBehaviour(const char* szSkill)
     if (pfn && State().bLog)
         AppendFile(State().sBase + "ModLog.txt", "  skill \"" + std::string(szSkill) + "\" runs its skill.cast behaviour\r\n");
     return pfn;
+}
+
+// a skill.damage behaviour registered as "damage:<skill>" (case-blind), or null; D2Common asks once per skill (0313)
+extern "C" void* IBLIS_ModSkillDamageBehaviour(const char* szSkill)
+{
+    if (!szSkill || !State().bActive)
+        return nullptr;
+    const std::string sName = "damage:" + std::string(szSkill);
+    void* pfn = nullptr;
+    for (const auto& tBehaviour : Behaviours())
+    {
+        if (tBehaviour.second.sKind == "skill.damage" && _stricmp(tBehaviour.first.c_str(), sName.c_str()) == 0)
+            pfn = tBehaviour.second.pfn;
+    }
+    if (pfn && State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  skill \"" + std::string(szSkill) + "\" takes its damage from its skill.damage behaviour\r\n");
+    return pfn;
+}
+
+// A skill.damage behaviour's range for one caster (D2Common SKILLS_GetMinElemDamage, SKILLS_GetMaxElemDamage): 1 with
+// *pnMin and *pnMax in 256ths (never below 0, the maximum never below the minimum), 0 when it leaves the row's own.
+extern "C" int IBLIS_ModSkillDamage(void* pfnBehaviour, const char* szSkill, int nSkillId, int nSkillLevel, int nCasterType,
+    int nCharLevel, int nStrength, int nDexterity, int nEnergy, int nVitality, int* pnMin, int* pnMax)
+{
+    if (!pfnBehaviour || !pnMin || !pnMax)
+        return 0;
+    IblisSkillDamage tDamage = {};
+    tDamage.nSize = sizeof(tDamage);
+    tDamage.szSkill = szSkill ? szSkill : "";
+    tDamage.nSkillId = nSkillId;
+    tDamage.nSkillLevel = nSkillLevel;
+    tDamage.nCasterType = nCasterType;
+    tDamage.nCharLevel = nCharLevel;
+    tDamage.nStrength = nStrength;
+    tDamage.nDexterity = nDexterity;
+    tDamage.nEnergy = nEnergy;
+    tDamage.nVitality = nVitality;
+    if (!reinterpret_cast<IblisSkillDamageFn>(pfnBehaviour)(&tDamage))
+        return 0;
+    *pnMin = tDamage.nMin > 0 ? tDamage.nMin : 0;
+    *pnMax = tDamage.nMax > *pnMin ? tDamage.nMax : *pnMin;
+    return 1;
 }
 
 extern "C" int IBLIS_ModSkillCast(void* pfnBehaviour, const IblisSkillCastState* pState)
