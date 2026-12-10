@@ -1,0 +1,68 @@
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-09 18:35:44.585863893 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-09 18:31:59.317754030 -0800
+@@ -4774,3 +4774,7 @@
+     }
+     return nValue;
+ }
++
++// Iblis Engine (engine/patches/0196): the passive skills' list, for the server's low-life passives
++extern "C" int IBLIS_PassiveSkillCount() { return sgptDataTables->nPassiveSkills; }
++extern "C" int IBLIS_PassiveSkillAt(int nIndex) { return DATATBLS_GetPassiveSkillId(nIndex); }
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-09 18:35:44.600882123 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-09 18:31:59.320800995 -0800
+@@ -2491,10 +2491,12 @@
+ // Iblis Engine: a mod class's thrown weapons refilled from his other replenishing quantity (D2Game ITEMS/ItemMode.cpp;
+ // engine/patches/0182)
+ extern "C" void IBLIS_ThrowRefillPlayer(D2GameStrc* pGame, D2UnitStrc* pUnit);
++extern "C" void IBLIS_LowLifePassives(D2GameStrc* pGame, D2UnitStrc* pUnit);   // Iblis Engine (0196)
+ extern "C" void IBLIS_TimedPetsUpdate(D2GameStrc* pGame);   // Iblis Engine (0190)
+ static void __fastcall IBLIS_ThrowRefillClient(D2ClientStrc* pClient, void* pContext)
+ {
+     IBLIS_ThrowRefillPlayer((D2GameStrc*)pContext, CLIENTS_GetPlayerFromClient(pClient, 0));
++    IBLIS_LowLifePassives((D2GameStrc*)pContext, CLIENTS_GetPlayerFromClient(pClient, 0));   // Iblis Engine (0196), SkillAma.cpp
+ }
+ 
+ void __fastcall GAME_UpdateProgress(D2GameStrc* pGame)
+diff -ruN a/Source/D2Game/SKILLS/SkillAma.cpp b/Source/D2Game/SKILLS/SkillAma.cpp
+--- a/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 18:35:44.610526192 -0800
++++ b/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 18:31:59.318044354 -0800
+@@ -1316,3 +1316,37 @@
+     return nDone;
+ }
+ static const int gbIblisSrvDo174 = (SKILLS_RegisterSrvDoFunction(174, &SKILLS_IblisSrvDo174_CastSeveral), 1);
++
++// Iblis Engine (engine/patches/0196): a passive at low life. A passive skill whose `aurastate` names a state and whose
++// `auralencalc` gives a life percent keeps that state on its owner while his life is above the percent, and off at or
++// below it; 1.14d's passive refresh (D2Common SKILLS_RefreshSkill) already drops a passive's stats while its aurastate
++// is on, so its passive stats count only at low life. Checked for each player each game frame; the skill is refreshed
++// when the state changes. For Iblis: Scions' Blood of the Mountain and Grave Oath. No 1.14d passive has an aurastate.
++extern "C" int IBLIS_PassiveSkillCount();   // D2Common SKILLS/Skills.cpp
++extern "C" int IBLIS_PassiveSkillAt(int nIndex);
++void __stdcall SKILLS_RefreshSkill(D2UnitStrc* pUnit, int nSkillId); // 0x00646D60
++extern "C" void IBLIS_LowLifePassives(D2GameStrc* pGame, D2UnitStrc* pUnit)
++{
++    if (!pGame || !pUnit || pUnit->dwUnitType != UNIT_PLAYER)
++        return;
++    const int nCount = IBLIS_PassiveSkillCount();
++    for (int i = 0; i < nCount; ++i)
++    {
++        const int nSkillId = IBLIS_PassiveSkillAt(i);
++        D2SkillsTxt* pTxt = SKILLS_GetSkillsTxtRecord(nSkillId);
++        if (!pTxt || pTxt->nAuraState <= 0 || (int)pTxt->dwAuraLenCalc < 0)
++            continue;
++        D2SkillStrc* pSkill = SKILLS_GetSkillById(pUnit, nSkillId, -1);
++        if (!pSkill)
++            continue;
++        const int nLevel = SKILLS_GetSkillLevel(pUnit, pSkill, 1);
++        const int nPercent = SKILLS_EvaluateSkillFormula(pUnit, pTxt->dwAuraLenCalc, nSkillId, nLevel);
++        const long long nLife = STATLIST_UnitGetStatValue(pUnit, STAT_HITPOINTS, 0);
++        const long long nMax = STATLIST_UnitGetStatValue(pUnit, STAT_MAXHP, 0);
++        const int bHigh = nLife * 100 > nMax * nPercent ? 1 : 0;
++        if (bHigh == (STATES_CheckState(pUnit, pTxt->nAuraState) ? 1 : 0))
++            continue;
++        STATES_ToggleState(pUnit, pTxt->nAuraState, bHigh);
++        SKILLS_RefreshSkill(pUnit, nSkillId);
++    }
++}
