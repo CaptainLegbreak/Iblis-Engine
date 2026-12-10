@@ -1,0 +1,23 @@
+diff -ruN a/Source/D2Game/PLAYER/PlrModes.cpp b/Source/D2Game/PLAYER/PlrModes.cpp
+--- a/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-10 00:04:56.706010626 -0800
++++ b/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-10 00:04:55.971628825 -0800
+@@ -593,6 +593,8 @@
+     return 0;
+ }
+ 
++extern "C" int IBLIS_ModClassTownWalk(int nClass);   // Iblis Engine: engine/platform/Mods.cpp (0308)
++
+ // 0x0057F090
+ static void __stdcall PLRMODE_StartMovement(D2GameStrc* ptGame, D2UnitStrc* pPlayer, int nMode)
+ {
+@@ -604,7 +606,9 @@
+     switch (nMode)
+     {
+     case 3:
+-        if (STATLIST_UnitGetStatValue(pPlayer, STAT_STAMINA, 0))
++        // Iblis Engine (0308): a class that says "townWalk" walks in a town, with its town walk, when told to run
++        if (STATLIST_UnitGetStatValue(pPlayer, STAT_STAMINA, 0)
++            && !(IBLIS_ModClassTownWalk(pPlayer->dwClassId) && DUNGEON_IsRoomInTown(UNITS_GetRoom(pPlayer))))
+         {
+             break;
+         }
