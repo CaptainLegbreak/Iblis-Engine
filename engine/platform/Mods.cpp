@@ -111,6 +111,7 @@ struct ModClass
     bool bFigure = false;
     bool bNoSkillPoints = false;
     int nBelt = -1;                // "belt": the belts.txt row (0 to 6) used while no belt is worn, -1 Diablo II's (0082)
+    bool bTownWalk = false;        // "townWalk": true: in a town it walks, never runs (Diablo has no run) (0308)
     int nManaAdd = 0;              // "manaAdd": mana a new character has on top of its Energy, in 256ths (0091)
     bool bDiabloExperience = false;          // "experienceRule": "diablo": a kill's experience by Diablo's rule (0093)
     std::vector<unsigned int> aExperience;   // "experience": the experience each level starts at, from level 1; its length the top level (0092)
@@ -1342,6 +1343,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"belt\" that isn't a belts.txt row from 0 to 6.");
                 tClass.nBelt = (int)pBelt->fValue;
             }
+            if (const Json* pTownWalk = tItem.Get("townWalk"))
+            {
+                if (pTownWalk->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"townWalk\" that isn't true or false.");
+                tClass.bTownWalk = pTownWalk->bValue;
+            }
             if (const Json* pMana = tItem.Get("manaAdd"))
             {
                 if (pMana->eType != Json::Number || pMana->fValue < 0 || pMana->fValue > 1000)
@@ -2323,6 +2330,15 @@ extern "C" int IBLIS_ModClassBelt(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && pClass->nBelt >= 0 ? pClass->nBelt : 2;
+}
+
+// Whether a class walks in a town when told to run ("townWalk": true): Diablo has no run, and in its town its players
+// walk with their town walk. 0 for every other class, which runs there as in 1.14d. D2Game/PLAYER/PlrModes.cpp
+// (engine/patches/0308)
+extern "C" int IBLIS_ModClassTownWalk(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && pClass->bTownWalk ? 1 : 0;
 }
 
 // The mana a new character of a class has on top of its Energy ("manaAdd", in 256ths as the stat is): Diablo II starts

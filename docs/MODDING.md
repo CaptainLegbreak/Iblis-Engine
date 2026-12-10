@@ -454,6 +454,9 @@ the create screen for at most eight.
   points from its levels or from the quests that give them (the Den of Evil, Radament's book, Izual), for a class that
   learns its skills another way, as the Darkening's Diablo classes learn spells from books. Without it, or with
   `true`, it gets Diablo II's.
+- **Walking in towns** (`"townWalk": true`, engine/patches/0308-town-walk.patch): the class walks in a town when told
+  to run, with its town walk; outside towns it runs as any class. Diablo has no run, and its players walk through
+  Tristram with their town walk, so the Darkening's Diablo classes say it.
 - **A belt without a belt** (`"belt": 1`, engine/patches/0082-diablo-belt-eight.patch): the belts.txt row (0 to 6)
   the class's belt is while it wears none, in place of Diablo II's row 2 (four slots): its slots, where a potion goes
   when it is picked up or shift-clicked, and what falls out when a belt comes off. Diablo has no belts, its eight
