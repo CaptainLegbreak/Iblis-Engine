@@ -1,0 +1,170 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-09 19:42:45.131089068 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-09 19:39:55.921108836 -0800
+@@ -1340,6 +1340,43 @@
+ }
+ 
+ // 0x005A9FB0
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
++// Iblis Engine (engine/patches/0200): whether the unit is the kind of target a hit param 2 names, as D2R's hit 7
++// (0x14045CB80) and damage 15 (0x1404544C0) read it: 0 any monster or player; for monsters 1 undead, 2 demon, 3
++// either (1.14d's hit 7 knows 0, 2 and anything else as undead).
++static int MISSMODE_IblisHolyTarget(D2UnitStrc* pUnit, int nKind)
++{
++    if (!pUnit)
++    {
++        return 0;
++    }
++
++    if (pUnit->dwUnitType == UNIT_PLAYER)
++    {
++        return nKind == 0;
++    }
++
++    if (pUnit->dwUnitType != UNIT_MONSTER)
++    {
++        return 0;
++    }
++
++    switch (nKind)
++    {
++    case 0:
++        return 1;
++    case 1:
++        return MONSTERS_IsUndead(pUnit) != 0;
++    case 2:
++        return MONSTERS_IsDemon(pUnit) != 0;
++    case 3:
++        return MONSTERS_IsDemon(pUnit) || MONSTERS_IsUndead(pUnit);
++    default:
++        return 0;
++    }
++}
++
+ int __fastcall MISSMODE_SrvHit07_HolyBolt_FistOfTheHeavenBolt(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit)
+ {
+     D2MissilesTxt* pMissilesTxtRecord = GetMissilesTxtRecordFromUnit(pMissile);
+@@ -1348,6 +1385,63 @@
+         return 1;
+     }
+ 
++    // Iblis Engine (engine/patches/0200): in D2R's mode, D2R's hit 7 (0x14045CB80). The ally heal is 1.14d's, after
++    // which the bolt goes on unless hit param 3 is 1 or 3. A target of hit param 2's kind is hit and, unless hit param
++    // 3 is 2 or 3, the bolt goes on through it (D2R's pierce). Another monster is hit only when the row's DmgParam1
++    // is above 0 (damage 15 then gives it that percent), else passed.
++    if (IBLIS_ModRotw())
++    {
++        if (!pUnit)
++        {
++            return 1;
++        }
++
++        const int nSkillId = MISSILE_GetSkill(pMissile);
++        const int nLevel = MISSILE_GetLevel(pMissile);
++        D2UnitStrc* pOwner = SUNIT_GetOwner(pGame, pMissile);
++        if (pMissilesTxtRecord->dwHitPar[0] && pOwner
++            && (SUNIT_CanPetBeTargetedBySkill(pGame, pOwner, pUnit, nSkillId) || SUNIT_CanAllyBeTargetedBySkill(pGame, pOwner, pUnit, nSkillId)))
++        {
++            D2SkillsTxt* pSkillsTxtRecord = SCMD_GetSkillsTxtRecord(nSkillId);
++            if (pSkillsTxtRecord)
++            {
++                const int nMin = SKILLS_EvaluateSkillFormula(pOwner, pSkillsTxtRecord->dwCalc[0], nSkillId, nLevel) << 8;
++                const int nMax = SKILLS_EvaluateSkillFormula(pOwner, pSkillsTxtRecord->dwCalc[1], nSkillId, nLevel) << 8;
++                int nRand = ITEMS_RollLimitedRandomNumber(&pMissile->pSeed, nMax - nMin) + nMin;
++                if (nRand <= 0)
++                {
++                    nRand = MISSMODE_RollDamageValue(pMissile, STAT_MINDAMAGE, -1, STAT_MAXDAMAGE);
++                }
++
++                int nNewHp = nRand + STATLIST_UnitGetStatValue(pUnit, STAT_HITPOINTS, 0);
++                const int nMaxHp = STATLIST_GetMaxLifeFromUnit(pUnit);
++                if (nNewHp >= nMaxHp)
++                {
++                    nNewHp = nMaxHp;
++                }
++                STATLIST_SetUnitStat(pUnit, STAT_HITPOINTS, nNewHp, 0);
++
++                if (pMissilesTxtRecord->wProgOverlay > 0)
++                {
++                    UNITS_SetOverlay(pUnit, pMissilesTxtRecord->wProgOverlay, 0);
++                }
++            }
++            return ((pMissilesTxtRecord->dwHitPar[2] - 1) & ~2) == 0 ? 1 : 0;
++        }
++
++        if (pUnit->dwUnitType != UNIT_PLAYER && pUnit->dwUnitType != UNIT_MONSTER)
++        {
++            return 4;
++        }
++
++        if (MISSMODE_IblisHolyTarget(pUnit, pMissilesTxtRecord->dwHitPar[1]))
++        {
++            return (pMissilesTxtRecord->dwHitPar[2] == 2 || pMissilesTxtRecord->dwHitPar[2] == 3) ? 3 : 2;
++        }
++
++        return pMissilesTxtRecord->dwDmgParam[0] > 0 ? 2 : 4;
++    }
++
+     if (!pUnit)
+     {
+         return 1;
+@@ -6399,6 +6493,58 @@
+ }
+ 
+ static const int gbIblisSrvDmg17 = ((gpfnMissileSrvDmgFunctions[17] = &MISSMODE_SrvDmg17_DamagePercent), 1);
++
++// Iblis Engine (engine/patches/0200): D2R's missile damage function 15 (holybolt and fistoftheheavensbolt; D2R
++// 0x1404544C0). A target that is not of hit param 2's kind (MISSMODE_IblisHolyTarget) takes DmgParam1 percent of the
++// damage of the row's element; DmgParam1 below 0 leaves it whole. D2R puts the percent of a fresh roll of that
++// element (0x140465D60) into the damage; this scales the element the roll already gave (MISSMODE_FillDamageParams).
++// Hit 7 passes those targets by when DmgParam1 is not above 0, so D2R's rows (DmgParam1 0) change nothing here.
++static void __fastcall MISSMODE_IblisSrvDmg15_HolyPercent(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit, D2DamageStrc* pDamage)
++{
++    D2MissilesTxt* pMissilesTxtRecord = SKILLS_GetMissilesTxtRecordFromUnit(pMissile);
++    if (!pMissilesTxtRecord || !pUnit || !pDamage)
++    {
++        return;
++    }
++
++    const int nPercent = pMissilesTxtRecord->dwDmgParam[0];
++    if (nPercent < 0 || MISSMODE_IblisHolyTarget(pUnit, pMissilesTxtRecord->dwHitPar[1]))
++    {
++        return;
++    }
++
++    switch (pMissilesTxtRecord->nElemType)
++    {
++    case 0: pDamage->dwPhysDamage = DATATBLS_ApplyRatio(pDamage->dwPhysDamage, nPercent, 100); break;
++    case 1: pDamage->dwFireDamage = DATATBLS_ApplyRatio(pDamage->dwFireDamage, nPercent, 100); break;
++    case 2: pDamage->dwLtngDamage = DATATBLS_ApplyRatio(pDamage->dwLtngDamage, nPercent, 100); break;
++    case 3: pDamage->dwMagDamage = DATATBLS_ApplyRatio(pDamage->dwMagDamage, nPercent, 100); break;
++    case 4:
++        pDamage->dwColdDamage = DATATBLS_ApplyRatio(pDamage->dwColdDamage, nPercent, 100);
++        if (pDamage->dwColdDamage <= 0) pDamage->dwColdLen = 0;
++        break;
++    case 5:
++        pDamage->dwPoisDamage = DATATBLS_ApplyRatio(pDamage->dwPoisDamage, nPercent, 100);
++        if (pDamage->dwPoisDamage <= 0) pDamage->dwPoisLen = 0;
++        break;
++    case 6: pDamage->dwLifeLeech = DATATBLS_ApplyRatio(pDamage->dwLifeLeech, nPercent, 100); break;
++    case 7: pDamage->dwManaLeech = DATATBLS_ApplyRatio(pDamage->dwManaLeech, nPercent, 100); break;
++    case 8: pDamage->dwStamLeech = DATATBLS_ApplyRatio(pDamage->dwStamLeech, nPercent, 100); break;
++    case 9: pDamage->dwStunLen = DATATBLS_ApplyRatio(pDamage->dwStunLen, nPercent, 100); break;
++    case 11:
++        pDamage->dwBurnDamage = DATATBLS_ApplyRatio(pDamage->dwBurnDamage, nPercent, 100);
++        if (pDamage->dwBurnDamage <= 0) pDamage->dwBurnLen = 0;
++        break;
++    case 12:
++        pDamage->dwColdDamage = DATATBLS_ApplyRatio(pDamage->dwColdDamage, nPercent, 100);
++        if (pDamage->dwColdDamage <= 0) pDamage->dwFrzLen = 0;
++        break;
++    default:
++        break;
++    }
++}
++
++static const int gbIblisSrvDmg15 = ((gpfnMissileSrvDmgFunctions[15] = &MISSMODE_IblisSrvDmg15_HolyPercent), 1);
+  // 0x0073C960
+ 
+ extern D2MissileUnitFindTableStrc gtMissileCollisionModes[9] = {
