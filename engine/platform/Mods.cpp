@@ -200,6 +200,17 @@ struct ModPull
     int nBossStun = 0;                  // frames a boss is stunned instead of pulled
 };
 
+// D2R's loot filter categories, a manifest's "lootFilter" (engine/patches/0214): each category's name, whether it is
+// equipment, its parent's row and whether its items' quality may be tested; an item type's code or an item's code ->
+// its category's row.
+struct LootCategory { std::string sName; bool bEquipment; int nParent; bool bQualityFilter; };
+
+struct LootData
+{
+    std::vector<LootCategory> aCategories;
+    std::map<std::string, int> aTypes, aItems;
+};
+
 struct Mod
 {
     enum Kind { Folder, Mpq, Zip } eKind = Folder;
@@ -227,6 +238,7 @@ struct Mod
     int nAdvStashLimit = 99, nAdvCubeX = -1, nAdvCubeY = -1;
     bool bShowItemLevel = false;        // "showItemLevel": an item's level in its tooltip (IBLIS_ModShowItemLevel)
     bool bShowMaxSockets = false;       // "showMaxSockets": an unsocketed item's most sockets in its tooltip
+    std::shared_ptr<LootData> pLootFilter;   // "lootFilter": D2R's loot filter categories (IBLIS_LootFilterShows)
     bool bRotw = false;                 // "d2rMode": "rotw": the game plays as D2R's Reign of the Warlock mode (IBLIS_ModRotw)
     std::vector<ModForm> aForms;        // "forms": weapon-picked shape-shift forms (IBLIS_ModForm...)
     std::vector<ModPull> aPulls;        // "pulls": skills whose missiles pull (IBLIS_ModPull...)
@@ -1037,6 +1049,45 @@ void ReadManifest(Mod& tMod)
                 Fail("The mod \"" + tMod.sId + "\": \"" + szKey + "\" in manifest.json is true or false.");
             (std::string(szKey) == "showItemLevel" ? tMod.bShowItemLevel : tMod.bShowMaxSockets) = pShow->bValue;
         }
+    }
+    if (const Json* pLoot = tManifest.Get("lootFilter"))
+    {
+        const std::string sBad = "The mod \"" + tMod.sId + "\": \"lootFilter\" in manifest.json is {\"categories\": [[name, "
+            "is equipment, parent row, quality filter], ...], \"types\": {type code: category}, \"items\": {item code: category}}.";
+        const Json* pCategories = pLoot->eType == Json::Object ? pLoot->Get("categories") : nullptr;
+        if (!pCategories || pCategories->eType != Json::Array || pCategories->aItems.empty() || pCategories->aItems.size() > 255)
+            Fail(sBad);
+        auto pData = std::make_shared<LootData>();
+        for (const Json& tCategory : pCategories->aItems)
+        {
+            if (tCategory.eType != Json::Array || tCategory.aItems.size() != 4 || tCategory.aItems[0].eType != Json::String)
+                Fail(sBad);
+            for (int i = 1; i < 4; ++i)
+                if (tCategory.aItems[i].eType != Json::Number)
+                    Fail(sBad);
+            pData->aCategories.push_back({tCategory.aItems[0].sValue, tCategory.aItems[1].fValue != 0,
+                (int)tCategory.aItems[2].fValue, tCategory.aItems[3].fValue != 0});
+        }
+        for (const char* szKey : {"types", "items"})
+        {
+            const Json* pMap = pLoot->Get(szKey);
+            if (!pMap)
+                continue;
+            if (pMap->eType != Json::Object)
+                Fail(sBad);
+            for (const auto& tMember : pMap->aMembers)
+            {
+                int nRow = -1;
+                for (size_t i = 0; i < pData->aCategories.size(); ++i)
+                    if (pData->aCategories[i].sName == tMember.second.sValue)
+                        nRow = (int)i;
+                if (nRow < 0)
+                    Fail("The mod \"" + tMod.sId + "\": \"lootFilter\" places " + tMember.first + " in \"" + tMember.second.sValue
+                        + "\", not one of its categories.");
+                (std::string(szKey) == "types" ? pData->aTypes : pData->aItems)[tMember.first] = nRow;
+            }
+        }
+        tMod.pLootFilter = pData;
     }
     if (const Json* pMode = tManifest.Get("d2rMode"))
     {
@@ -8521,4 +8572,548 @@ extern "C" int IBLIS_ModClassDualWield(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && pClass->bDualWield;
+}
+
+// ---- D2R's loot filter (engine/patches/0214) ----
+// A mod's manifest "lootFilter" gives D2R's item categories (itemuicategories.txt: each [name, is equipment, parent
+// row, its items' quality may be tested]) and where items go: "types", an item type's code -> its category
+// (itemtypes.txt's UICategory), "items", an item's code -> its own (UICatOverride). The player's profiles, D2R's own
+// "profile code" (its export, JSON: a name and its rules), are kept for every character of the profile in
+// LootFilter.json beside the saves: {"selected": name, "profiles": [code, ...]}. The selected profile decides which
+// items the Show Items key labels, as D2R's 0x1401C1120 and 0x1401BFE30 decide it:
+// - a quest item is always labelled;
+// - an item an enabled show rule matches is labelled; else one an enabled hide rule matches is not; else it is.
+// The chat command /lootfilter lists, selects, imports and exports profiles (IBLIS_LootFilterCommand).
+namespace
+{
+const LootData* LootFilterData()
+{
+    for (const auto& pMod : State().aMods)
+        if (pMod->pLootFilter)
+            return pMod->pLootFilter.get();
+    return nullptr;
+}
+
+struct LootRule
+{
+    std::string sName;
+    bool bEnabled = true, bHide = false, bEthSock = false, bGold = false;
+    int nGold = 0;
+    std::set<int> aRarity, aTiers, aCategories, aMiscCategories;
+    std::set<std::string> aCodes, aMiscCodes;
+};
+
+struct LootProfile
+{
+    std::string sName;
+    Json tCode;   // as imported, written back to the file and exported unchanged
+    std::vector<LootRule> aRules;
+};
+
+struct LootFilterState
+{
+    bool bLoaded = false;
+    std::string sSelected;
+    std::vector<LootProfile> aProfiles;
+    std::string sError;   // why the file or a profile was not read
+};
+
+LootFilterState& LootFilter()
+{
+    static LootFilterState tState;
+    return tState;
+}
+
+std::string LootFilterFile()
+{
+    char szFolder[MAX_PATH] = {};
+    FOG_GetSavePath(szFolder, sizeof(szFolder));
+    return std::string(szFolder) + "LootFilter.json";
+}
+
+void JsonWrite(const Json& t, std::string& sOut)
+{
+    switch (t.eType)
+    {
+    case Json::Null: sOut += "null"; break;
+    case Json::Bool: sOut += t.bValue ? "true" : "false"; break;
+    case Json::Number:
+    {
+        char szNumber[64];
+        if (t.fValue == (double)(long long)t.fValue)
+            sprintf(szNumber, "%lld", (long long)t.fValue);
+        else
+            sprintf(szNumber, "%.17g", t.fValue);
+        sOut += szNumber;
+        break;
+    }
+    case Json::String:
+        sOut += '"';
+        for (const char c : t.sValue)
+        {
+            if (c == '"' || c == '\\') { sOut += '\\'; sOut += c; }
+            else if (c == '\n') sOut += "\\n";
+            else if (c == '\r') sOut += "\\r";
+            else if (c == '\t') sOut += "\\t";
+            else if ((unsigned char)c < 0x20) { char szCode[8]; sprintf(szCode, "\\u%04x", (unsigned char)c); sOut += szCode; }
+            else sOut += c;
+        }
+        sOut += '"';
+        break;
+    case Json::Array:
+        sOut += '[';
+        for (size_t i = 0; i < t.aItems.size(); ++i)
+        {
+            if (i) sOut += ',';
+            JsonWrite(t.aItems[i], sOut);
+        }
+        sOut += ']';
+        break;
+    case Json::Object:
+        sOut += '{';
+        for (size_t i = 0; i < t.aMembers.size(); ++i)
+        {
+            if (i) sOut += ',';
+            Json tKey;
+            tKey.eType = Json::String;
+            tKey.sValue = t.aMembers[i].first;
+            JsonWrite(tKey, sOut);
+            sOut += ':';
+            JsonWrite(t.aMembers[i].second, sOut);
+        }
+        sOut += '}';
+        break;
+    }
+}
+
+int LootCategoryIndex(const LootData& tData, const std::string& sName)
+{
+    for (size_t i = 0; i < tData.aCategories.size(); ++i)
+        if (tData.aCategories[i].sName == sName)
+            return (int)i;
+    return -1;
+}
+
+// A profile from D2R's code (LootFilterParser.cpp): its rules' enum sets by D2R's names, its categories by the mod's.
+bool LootProfileFrom(const Json& tCode, const LootData& tData, LootProfile& tOut, std::string& sError)
+{
+    const Json* pName = tCode.eType == Json::Object ? tCode.Get("name") : nullptr;
+    if (!pName || pName->eType != Json::String || pName->sValue.empty())
+        return sError = "a profile without a name", false;
+    const Json* pRules = tCode.Get("rules");
+    if (!pRules || pRules->eType != Json::Array)
+        return sError = "the profile \"" + pName->sValue + "\" has no rules array", false;
+    tOut.sName = pName->sValue;
+    tOut.tCode = tCode;
+    static const char* const aszRarity[] = { "lowQuality", "normal", "hiQuality", "magic", "set", "rare", "unique" };
+    static const char* const aszTier[] = { "normal", "exceptional", "elite" };
+    for (const Json& tRule : pRules->aItems)
+    {
+        if (tRule.eType != Json::Object)
+            return sError = "a rule of \"" + tOut.sName + "\" is not an object", false;
+        LootRule tR;
+        if (const Json* p = tRule.Get("name"))
+            tR.sName = p->sValue;
+        if (const Json* p = tRule.Get("enabled"))
+            tR.bEnabled = p->eType != Json::Bool || p->bValue;
+        if (const Json* p = tRule.Get("ruleType"))
+            tR.bHide = p->sValue == "hide";
+        if (const Json* p = tRule.Get("filterEtherealSocketed"))
+            tR.bEthSock = p->eType == Json::Bool && p->bValue;
+        if (const Json* p = tRule.Get("goldFilterValue"))
+        {
+            if (p->eType == Json::Number)
+            {
+                tR.bGold = true;
+                tR.nGold = (int)p->fValue;
+            }
+        }
+        auto Names = [&](const char* szKey, const char* const* aszNames, int nNames, int nFirst, std::set<int>& aOut) -> bool
+        {
+            const Json* p = tRule.Get(szKey);
+            if (!p)
+                return true;
+            if (p->eType != Json::Array)
+                return sError = std::string(szKey) + " of \"" + tR.sName + "\" is not an array", false;
+            for (const Json& tItem : p->aItems)
+            {
+                int nFound = -1;
+                for (int i = 0; i < nNames; ++i)
+                    if (tItem.sValue == aszNames[i])
+                        nFound = nFirst + i;
+                if (nFound < 0)
+                    return sError = "\"" + tItem.sValue + "\" in " + szKey + " of \"" + tR.sName + "\"", false;
+                aOut.insert(nFound);
+            }
+            return true;
+        };
+        auto Categories = [&](const char* szKey, std::set<int>& aOut) -> bool
+        {
+            const Json* p = tRule.Get(szKey);
+            if (!p)
+                return true;
+            if (p->eType != Json::Array)
+                return sError = std::string(szKey) + " of \"" + tR.sName + "\" is not an array", false;
+            for (const Json& tItem : p->aItems)
+            {
+                const int nCategory = LootCategoryIndex(tData, tItem.sValue);
+                if (nCategory < 0)
+                    return sError = "the category \"" + tItem.sValue + "\" in \"" + tR.sName + "\"", false;
+                aOut.insert(nCategory);
+            }
+            return true;
+        };
+        auto Codes = [&](const char* szKey, std::set<std::string>& aOut) -> bool
+        {
+            const Json* p = tRule.Get(szKey);
+            if (!p)
+                return true;
+            if (p->eType != Json::Array)
+                return sError = std::string(szKey) + " of \"" + tR.sName + "\" is not an array", false;
+            for (const Json& tItem : p->aItems)
+                aOut.insert(tItem.sValue);
+            return true;
+        };
+        if (!Names("equipmentRarity", aszRarity, 7, 1, tR.aRarity) || !Names("equipmentQuality", aszTier, 3, 0, tR.aTiers)
+            || !Categories("equipmentCategory", tR.aCategories) || !Categories("itemCategory", tR.aMiscCategories)
+            || !Codes("equipmentItemCode", tR.aCodes) || !Codes("itemCode", tR.aMiscCodes))
+            return false;
+        tOut.aRules.push_back(tR);
+    }
+    return true;
+}
+
+void LootFilterLoad()
+{
+    LootFilterState& tState = LootFilter();
+    tState = LootFilterState();
+    tState.bLoaded = true;
+    const LootData* pData = LootFilterData();
+    if (!pData)
+        return;
+    const std::string sText = ReadDiskFile(LootFilterFile());
+    if (sText.empty())
+        return;
+    Json tFile;
+    JsonReader tReader(sText);
+    if (!tReader.Read(tFile) || tFile.eType != Json::Object)
+    {
+        tState.sError = "LootFilter.json: " + (tReader.sError.empty() ? std::string("not an object") : tReader.sError);
+        return;
+    }
+    if (const Json* p = tFile.Get("selected"))
+        tState.sSelected = p->sValue;
+    if (const Json* pProfiles = tFile.Get("profiles"))
+    {
+        for (const Json& tCode : pProfiles->aItems)
+        {
+            LootProfile tProfile;
+            std::string sError;
+            if (LootProfileFrom(tCode, *pData, tProfile, sError))
+                tState.aProfiles.push_back(tProfile);
+            else if (tState.sError.empty())
+                tState.sError = "LootFilter.json: " + sError;
+        }
+    }
+}
+
+bool LootFilterSave()
+{
+    const LootFilterState& tState = LootFilter();
+    std::string sOut = "{\"selected\":";
+    Json tSelected;
+    tSelected.eType = Json::String;
+    tSelected.sValue = tState.sSelected;
+    JsonWrite(tSelected, sOut);
+    sOut += ",\n\"profiles\":[";
+    for (size_t i = 0; i < tState.aProfiles.size(); ++i)
+    {
+        sOut += i ? ",\n" : "\n";
+        JsonWrite(tState.aProfiles[i].tCode, sOut);
+    }
+    sOut += "\n]}\n";
+    return WriteDiskFile(LootFilterFile(), sOut);
+}
+
+const LootProfile* LootFilterSelected()
+{
+    LootFilterState& tState = LootFilter();
+    if (!tState.bLoaded)
+        LootFilterLoad();
+    for (const LootProfile& tProfile : tState.aProfiles)
+        if (tProfile.sName == tState.sSelected)
+            return &tProfile;
+    return nullptr;
+}
+
+std::string LootCode(unsigned int dwCode)
+{
+    std::string s;
+    for (int i = 0; i < 4; ++i)
+    {
+        const char c = (char)(dwCode >> (8 * i));
+        if (!c || c == ' ')
+            break;
+        s += c;
+    }
+    return s;
+}
+}   // namespace
+
+// What the game tells of an item on the ground (UI/showitems.cpp).
+struct IblisLootItem
+{
+    unsigned int dwCode;       // items.txt's code
+    unsigned int dwTypeCode;   // its first item type's code
+    int nQuality;              // 1 low quality ... 7 unique, 8 crafted
+    int bEthSock;              // ethereal, or socketed with sockets
+    int nTier;                 // 0 normal, 1 exceptional, 2 elite (D2R's 0x140371D80: its code is the uber code, else the ultra code)
+    int bGold;                 // a gold pile, of nGold
+    int nGold;
+    int bQuest;                // a quest item
+};
+
+namespace
+{
+// D2R's 0x1401BFE30: whether a rule matches the item.
+bool LootRuleMatches(const LootRule& tRule, const LootData& tData, const IblisLootItem& tItem, int nCategory, int nParent)
+{
+    const bool bRarity = !tRule.aRarity.empty() || tRule.bEthSock;
+    if (!bRarity && tRule.aCategories.empty() && tRule.aCodes.empty() && tRule.aTiers.empty() && tRule.aMiscCategories.empty()
+        && tRule.aMiscCodes.empty() && !tRule.bGold)
+        return false;
+    if (nCategory == 0)
+    {
+        // gold piles: a show rule's above its value, a hide rule's below it
+        if (!tRule.bGold || !tItem.bGold)
+            return false;
+        return tRule.bHide ? tItem.nGold < tRule.nGold : tItem.nGold > tRule.nGold;
+    }
+    const std::string sCode = LootCode(tItem.dwCode);
+    const LootCategory& tCategory = tData.aCategories[nCategory];
+    if (!tCategory.bEquipment)
+    {
+        if (!tRule.aMiscCategories.empty() && (tRule.aMiscCategories.count(nCategory) || tRule.aMiscCategories.count(nParent)))
+            return true;
+        return !tRule.aMiscCodes.empty() && tRule.aMiscCodes.count(sCode);
+    }
+    if (bRarity)
+    {
+        const bool bEthSock = tRule.bEthSock && tItem.nQuality >= 1 && tItem.nQuality <= 3 && tItem.bEthSock;
+        if (!bEthSock && !tRule.aRarity.count(tItem.nQuality))
+            return false;
+    }
+    if (tCategory.bQualityFilter && !tRule.aTiers.empty() && !tRule.aTiers.count(tItem.nTier))
+        return false;
+    if (!tRule.aCategories.empty() && (tRule.aCategories.count(nCategory) || tRule.aCategories.count(nParent)))
+        return true;
+    if (!tRule.aCodes.empty())
+        return tRule.aCodes.count(sCode) != 0;
+    if (!tRule.aCategories.empty())
+        return false;
+    return bRarity || (tCategory.bQualityFilter && !tRule.aTiers.empty());
+}
+}   // namespace
+
+// Whether the Show Items key labels the item: 1 with no loot filter.
+extern "C" int IBLIS_LootFilterShows(const IblisLootItem* pItem)
+{
+    const LootData* pData = LootFilterData();
+    const LootProfile* pProfile = pData && pItem ? LootFilterSelected() : nullptr;
+    if (!pProfile || pProfile->aRules.empty() || pItem->bQuest)
+        return 1;
+    // the item's category (D2R's 0x140372D70): its own, else its type's, else none (0); and that one's parent
+    int nCategory = 0;
+    const auto itItem = pData->aItems.find(LootCode(pItem->dwCode));
+    const auto itType = pData->aTypes.find(LootCode(pItem->dwTypeCode));
+    if (itItem != pData->aItems.end())
+        nCategory = itItem->second;
+    else if (itType != pData->aTypes.end())
+        nCategory = itType->second;
+    if (nCategory < 0 || nCategory >= (int)pData->aCategories.size())
+        nCategory = 0;
+    int nParent = pData->aCategories[nCategory].nParent;
+    if (nParent < 0 || nParent >= (int)pData->aCategories.size())
+        nParent = 0;
+    bool bHidden = false;
+    for (const LootRule& tRule : pProfile->aRules)
+    {
+        if (!tRule.bEnabled || (bHidden && tRule.bHide))
+            continue;
+        if (LootRuleMatches(tRule, *pData, *pItem, nCategory, nParent))
+        {
+            if (!tRule.bHide)
+                return 1;
+            bHidden = true;
+        }
+    }
+    return !bHidden;
+}
+
+namespace
+{
+// The clipboard: Windows only (the Linux build's user32 has none).
+bool LootClipboardText(std::string& sOut)
+{
+#ifdef __linux__
+    (void)sOut;
+    return false;
+#else
+    if (!OpenClipboard(nullptr))
+        return false;
+    bool bRead = false;
+    if (HANDLE hData = GetClipboardData(CF_UNICODETEXT))
+    {
+        if (const wchar_t* wszText = (const wchar_t*)GlobalLock(hData))
+        {
+            const int nSize = WideCharToMultiByte(CP_UTF8, 0, wszText, -1, nullptr, 0, nullptr, nullptr);
+            if (nSize > 1)
+            {
+                sOut.assign((size_t)nSize - 1, '\0');
+                WideCharToMultiByte(CP_UTF8, 0, wszText, -1, &sOut[0], nSize, nullptr, nullptr);
+                bRead = true;
+            }
+            GlobalUnlock(hData);
+        }
+    }
+    CloseClipboard();
+    return bRead;
+#endif
+}
+
+bool LootClipboardSet(const std::string& sText)
+{
+#ifdef __linux__
+    (void)sText;
+    return false;
+#else
+    const int nSize = MultiByteToWideChar(CP_UTF8, 0, sText.c_str(), -1, nullptr, 0);
+    if (nSize <= 0 || !OpenClipboard(nullptr))
+        return false;
+    EmptyClipboard();
+    bool bSet = false;
+    if (HGLOBAL hData = GlobalAlloc(GMEM_MOVEABLE, (size_t)nSize * sizeof(wchar_t)))
+    {
+        if (wchar_t* wszText = (wchar_t*)GlobalLock(hData))
+        {
+            MultiByteToWideChar(CP_UTF8, 0, sText.c_str(), -1, wszText, nSize);
+            GlobalUnlock(hData);
+            bSet = SetClipboardData(CF_UNICODETEXT, hData) != nullptr;
+        }
+        if (!bSet)
+            GlobalFree(hData);
+    }
+    CloseClipboard();
+    return bSet;
+#endif
+}
+}   // namespace
+
+// The chat command /lootfilter (UI/chat.cpp), szArgs what follows it. Its answer, lines in UTF-8 separated by '\n', goes
+// into szOut (nOut bytes):
+//   /lootfilter               the profiles, and which is selected
+//   /lootfilter <name or n>   select a profile;  /lootfilter off   none
+//   /lootfilter import        add the profile code on the clipboard (D2R's export) and select it
+//   /lootfilter export        put the selected profile's code on the clipboard (for D2R's import)
+//   /lootfilter reload        read LootFilter.json again
+extern "C" void IBLIS_LootFilterCommand(const char* szArgs, char* szOut, int nOut)
+{
+    std::string sArgs(szArgs ? szArgs : "");
+    while (!sArgs.empty() && sArgs.front() == ' ')
+        sArgs.erase(0, 1);
+    while (!sArgs.empty() && sArgs.back() == ' ')
+        sArgs.pop_back();
+    std::string sAnswer;
+    LootFilterState& tState = LootFilter();
+    const LootData* pData = LootFilterData();
+    if (!pData)
+        sAnswer = "No mod of this game has a loot filter.";
+    else
+    {
+        if (!tState.bLoaded || Lower(sArgs) == "reload")
+            LootFilterLoad();
+        const std::string sLower = Lower(sArgs);
+        if (sLower == "off")
+        {
+            tState.sSelected.clear();
+            LootFilterSave();
+            sAnswer = "Loot filter off: every item is labelled.";
+        }
+        else if (sLower == "import")
+        {
+            std::string sText, sError;
+            Json tCode;
+            LootProfile tProfile;
+            if (!LootClipboardText(sText))
+                sAnswer = "The clipboard has no text: copy a profile code (D2R's loot filter export) first.";
+            else
+            {
+                JsonReader tReader(sText);
+                if (!tReader.Read(tCode))
+                    sAnswer = "The clipboard is not a profile code: " + tReader.sError + ".";
+                else if (!LootProfileFrom(tCode, *pData, tProfile, sError))
+                    sAnswer = "The profile code was not taken: " + sError + ".";
+                else
+                {
+                    bool bReplaced = false;
+                    for (LootProfile& tOld : tState.aProfiles)
+                        if (tOld.sName == tProfile.sName)
+                            tOld = tProfile, bReplaced = true;
+                    if (!bReplaced)
+                        tState.aProfiles.push_back(tProfile);
+                    tState.sSelected = tProfile.sName;
+                    LootFilterSave();
+                    sAnswer = "Loot filter \"" + tProfile.sName + "\" " + (bReplaced ? "replaced" : "imported") + " and selected ("
+                        + std::to_string(tProfile.aRules.size()) + " rules).";
+                }
+            }
+        }
+        else if (sLower == "export")
+        {
+            const LootProfile* pProfile = LootFilterSelected();
+            std::string sText;
+            if (pProfile)
+                JsonWrite(pProfile->tCode, sText);
+            if (!pProfile)
+                sAnswer = "No loot filter is selected.";
+            else if (!LootClipboardSet(sText))
+                sAnswer = "The clipboard could not be written.";
+            else
+                sAnswer = "Loot filter \"" + pProfile->sName + "\" copied to the clipboard.";
+        }
+        else if (!sArgs.empty() && sLower != "reload")
+        {
+            const LootProfile* pFound = nullptr;
+            const int nNumber = std::atoi(sArgs.c_str());
+            for (size_t i = 0; i < tState.aProfiles.size(); ++i)
+                if (Lower(tState.aProfiles[i].sName) == sLower || (nNumber > 0 && std::to_string(nNumber) == sArgs && (int)i + 1 == nNumber))
+                    pFound = &tState.aProfiles[i];
+            if (!pFound)
+                sAnswer = "No loot filter \"" + sArgs + "\": /lootfilter lists them.";
+            else
+            {
+                tState.sSelected = pFound->sName;
+                LootFilterSave();
+                sAnswer = "Loot filter \"" + pFound->sName + "\" selected.";
+            }
+        }
+        else
+        {
+            sAnswer = tState.aProfiles.empty() ? "No loot filters: copy a profile code and type /lootfilter import."
+                                               : "Loot filters (/lootfilter <number>, off, import, export):";
+            for (size_t i = 0; i < tState.aProfiles.size(); ++i)
+                sAnswer += "\n" + std::to_string(i + 1) + ". " + tState.aProfiles[i].sName
+                    + (tState.aProfiles[i].sName == tState.sSelected ? "  (selected)" : "");
+            if (!tState.aProfiles.empty() && !LootFilterSelected())
+                sAnswer += "\nNone selected: every item is labelled.";
+        }
+        if (!tState.sError.empty())
+            sAnswer += "\n" + tState.sError;
+    }
+    if (szOut && nOut > 0)
+    {
+        const size_t nCopy = std::min(sAnswer.size(), (size_t)nOut - 1);
+        memcpy(szOut, sAnswer.data(), nCopy);
+        szOut[nCopy] = 0;
+    }
 }

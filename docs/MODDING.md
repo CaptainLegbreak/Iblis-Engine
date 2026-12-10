@@ -1042,6 +1042,35 @@ five tabs: Personal, Shared, Gems, Materials and Runes (engine/patches/0210-adva
 - **Left out:** D2R's Withdraw button on these pages takes items out of the previous season's stash (D2R's
   `AdvancedStashWithdrawTooltip`), which has no offline meaning, so it is not ported (Claude, 2026-12-10).
 
+### Loot filter
+
+D2R's loot filter (engine/patches/0214) needs a mod's `lootFilter`, which says what D2R's own tables say:
+`{"categories": [[name, is equipment 0/1, parent row, quality filter 0/1], ...], "types": {item type code: category},
+"items": {item code: category}}`.
+- **Categories:** the rows of D2R's itemuicategories.txt, in order.
+- **types:** itemtypes.txt's UICategory.
+- **items:** an item's own UICatOverride, which wins over its type's.
+- `tools/resurrected_tables.py` writes all three from D2R's tables.
+
+The player's profiles are D2R's "profile code", the JSON D2R's loot filter screen exports and imports. They are
+kept for every character of the save folder in `LootFilter.json`: `{"selected": name, "profiles": [code, ...]}`.
+The selected profile decides which items the Show Items key (Alt) labels:
+- an item a show rule matches is labelled;
+- otherwise, one a hide rule matches is not;
+- every other item is, and so is every quest item.
+
+Matching follows D2R's rules, each with its rarities, qualities, categories (a category matches its children's
+items), item codes and gold threshold. The item on the ground is unchanged, and pointing at it still names it.
+
+In chat:
+- `/lootfilter` lists the profiles.
+- `/lootfilter <number or name>` selects one; `/lootfilter off` selects none.
+- `/lootfilter import` adds the profile code on the clipboard and selects it.
+- `/lootfilter export` puts the selected profile's code on the clipboard, for D2R or a filter builder.
+- `/lootfilter reload` reads the file again.
+
+The Linux build has no clipboard: there, the code goes into `LootFilter.json` by hand.
+
 ## The conflict report (E2)
 
 `-modreport` writes `ModReport.txt`, and later the mod manager shows the same:

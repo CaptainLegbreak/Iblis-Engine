@@ -1,0 +1,113 @@
+diff -ruN a/Source/D2Client/UI/chat.cpp b/Source/D2Client/UI/chat.cpp
+--- a/Source/D2Client/UI/chat.cpp	2026-12-10 03:28:01.598469478 -0800
++++ b/Source/D2Client/UI/chat.cpp	2026-12-10 03:27:53.857007504 -0800
+@@ -1563,6 +1563,30 @@
+     return 0;
+ }
+ 
++// Iblis Engine: D2R's loot filter's profiles, chosen in chat (engine/patches/0214): /lootfilter lists, selects, imports
++// and exports them (engine/platform/Mods.cpp); its answer is printed here, a line at a time.
++extern "C" void IBLIS_LootFilterCommand(const char* szArgs, char* szOut, int nOut);   // engine/platform/Mods.cpp
++static void IBLIS_LootFilterChat(const char* szArgs)
++{
++    static char szAnswer[4096];
++    IBLIS_LootFilterCommand(szArgs, szAnswer, sizeof(szAnswer));
++    for (char* pLine = szAnswer; *pLine;)
++    {
++        char* pEnd = pLine;
++        while (*pEnd && *pEnd != '\n')
++            ++pEnd;
++        const char cEnd = *pEnd;
++        *pEnd = 0;
++        Unicode wszLine[0x101];
++        const int nChars = MultiByteToWideChar(65001, 0, pLine, -1, (wchar_t*)wszLine, 0x100);
++        wszLine[nChars > 0 ? nChars - 1 : 0].wChar = 0;
++        TEXT_PrintChatLine(wszLine, 4);
++        if (!cEnd)
++            break;
++        pLine = pEnd + 1;
++    }
++}
++
+ // 0x0047C420
+ static void __stdcall CHAT_HandleChatCommand(const Unicode* pLine, char* szText, int nSkip)
+ {
+@@ -1571,6 +1595,13 @@
+     tSend.nLang = gnLanguageId;
+     char* pText = nSkip + szText;
+     char* pCommand = pText;
++    if (!_strnicmp(pText, "/lootfilter", 11) && (!pText[11] || pText[11] == ' '))
++    {
++        // Iblis Engine: the loot filter's profiles (0214)
++        IBLIS_LootFilterChat(pText + 11);
++        UI_SetUIVar(5, 1, 0);
++        return;
++    }
+     if (!_stricmp(pText, "/fps"))
+     {
+         INV_CheckCacheStats();
+diff -ruN a/Source/D2Client/UI/showitems.cpp b/Source/D2Client/UI/showitems.cpp
+--- a/Source/D2Client/UI/showitems.cpp	2026-12-10 03:28:01.573192841 -0800
++++ b/Source/D2Client/UI/showitems.cpp	2026-12-10 03:28:01.123649277 -0800
+@@ -13,6 +13,8 @@
+ #include "D2WinApi2.h"
+ #include "D2LanguageNames.h"
+ #include "D2ClientDecls.h"
++#include "D2DataTbls.h"
++#include "D2TxtTables.h"
+ 
+ extern "C" const char gszEmptyAssertText;                                                                   // 0x006CC837
+ 
+@@ -129,6 +131,44 @@
+     return (pUnit->dwFlagEx>>7)&1;
+ }
+ 
++// Iblis Engine: D2R's loot filter (engine/patches/0214). The Show Items key labels only the items the selected loot filter
++// profile shows (engine/platform/Mods.cpp, IBLIS_LootFilterShows); every item without a mod that has one.
++struct IblisLootItem
++{
++    unsigned int dwCode;
++    unsigned int dwTypeCode;
++    int nQuality;
++    int bEthSock;
++    int nTier;
++    int bGold;
++    int nGold;
++    int bQuest;
++};
++extern "C" int IBLIS_LootFilterShows(const IblisLootItem* pItem);   // engine/platform/Mods.cpp
++
++static int IBLIS_LootFilterLabels(D2UnitStrc* pItem)
++{
++    D2ItemsTxt* pRecord = DATATBLS_GetItemsTxtRecord(pItem->dwClassId);
++    if (!pRecord)
++        return 1;
++    IblisLootItem tItem = {};
++    tItem.dwCode = pRecord->dwCode;
++    const int nType = pRecord->wType[0];
++    if (nType >= 0 && nType < sgptDataTables->nItemTypesTxtRecordCount)
++    {
++        const char* pCode = sgptDataTables->pItemTypesTxt[nType].szCode;
++        tItem.dwTypeCode = (unsigned char)pCode[0] | (unsigned char)pCode[1] << 8 | (unsigned char)pCode[2] << 16 | (unsigned int)(unsigned char)pCode[3] << 24;
++    }
++    tItem.nQuality = ITEMS_GetItemQuality(pItem);
++    // socketed or ethereal, as D2R tests the item's flags (0x800 | 0x400000)
++    tItem.bEthSock = ITEMS_CheckItemFlag(pItem, 0x800, 0x106, gszShowItems) || ITEMS_CheckItemFlag(pItem, 0x400000, 0x10C, gszShowItems);
++    tItem.nTier = pRecord->dwCode == pRecord->dwUberCode ? 1 : pRecord->dwCode == pRecord->dwUltraCode ? 2 : 0;
++    tItem.bGold = nType == 4;
++    tItem.nGold = tItem.bGold ? STATLIST_UnitGetStatValue(pItem, 14, 0) : 0;
++    tItem.bQuest = pRecord->nQuest != 0;
++    return IBLIS_LootFilterShows(&tItem);
++}
++
+ // 0x004C0810
+ void __cdecl SHOWITEMS_DrawUnitNames()
+ {
+@@ -151,6 +191,7 @@
+         for(D2UnitStrc* pItem=ppRooms[nRoom]->pUnitFirst;pItem;pItem=pItem->ptRoomNext)
+         {
+             if(!UnitIsSelectable(pItem) || GetUnitType(pItem)!=4 || gnItemLabelCount>=32)continue;
++            if(!IBLIS_LootFilterLabels(pItem))continue;   // Iblis Engine: the loot filter (0214)
+             D2ItemLabelStrc* pLabel=&gaItemLabels[gnItemLabelCount];
+             pLabel->pItem=pItem;
+             int nX,nY,nBottom;
