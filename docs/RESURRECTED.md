@@ -345,6 +345,11 @@ that names something the game lacks keeps 1.14d's value, and the tool lists it.
     - its per-element resistances are all alike, and they become 1.14d's single `Resist` and `Resist/Lvl`;
     - the resurrect price columns equal 1.14d's fixed formula (15, 2, 50000), so they need nothing;
     - `HiringMaxLevelDifference` and `equivalentcharclass` are engine columns, which 0205 reads.
+  - Their AI params (2026-12-10, engine/patches/0206): D2R's Hireable AI reads monstats `aip1` as the range type (1
+    ranged, 2 melee, 3 hybrid), `aip2` as the monstats skill slot of the basic attack and `aip3` as the mode of the
+    basic attack without a skill (D2R 0x1405BEAC0, 0x1405BF6E0, 0x1405BF070), where 1.14d tests the class and only
+    tells `aip1` 0 from not 0. Without 0206, D2R's tables would have sent the Rogue (`aip1` 1) into melee.
+    `aip4` (whether the hireling's bonus damage applies to missiles) has no reader found yet, so it is inert.
   - The first version of this writer (#439) left 1.14d's SubType, Share, Resist, Resist/Lvl, weapon types and art
     columns empty. They now come from D2R's renamed columns or from 1.14d's row for that mercenary (fixed 2026-12-09).
 - **The client columns** of the skill and missile rows the server passes took: 29 skill rows and 22 missile rows.
