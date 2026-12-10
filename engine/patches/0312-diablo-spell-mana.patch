@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Client/UI/SkillDesc.cpp b/Source/D2Client/UI/SkillDesc.cpp
---- a/Source/D2Client/UI/SkillDesc.cpp	2026-12-10 10:52:15.483361201 -0800
-+++ b/Source/D2Client/UI/SkillDesc.cpp	2026-12-10 10:51:55.186905333 -0800
+--- a/Source/D2Client/UI/SkillDesc.cpp	2026-12-10 11:16:07.033936793 -0800
++++ b/Source/D2Client/UI/SkillDesc.cpp	2026-12-10 11:16:01.396041666 -0800
 @@ -1912,6 +1912,8 @@
      return 1;
  }
@@ -27,8 +27,8 @@ diff -ruN a/Source/D2Client/UI/SkillDesc.cpp b/Source/D2Client/UI/SkillDesc.cpp
      if (pSkillsTxt->nManaShift == 8 || nLevelCost > 0x100 || nCost > 0x1900)
          return SKILLDESC_AppendLabelValue(wszOut, (unsigned short)nSkillId, nCost >> 8, 0);
 diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA9C0.cpp
---- a/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-10 10:52:15.163294361 -0800
-+++ b/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-10 10:51:55.187922731 -0800
+--- a/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-10 11:16:06.619742926 -0800
++++ b/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-10 11:16:01.397144055 -0800
 @@ -96,6 +96,7 @@
  // class and that skilldesc.txt puts on a page, each at its page, row and column, instead of its class's own list; every
  // other class's panel lists its class's skills as before.
@@ -48,8 +48,8 @@ diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA
          D2Win_10117_DrawText(wszText, nTextLeft, nRowTop + 38, 0, 0);
      }
 diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
---- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-10 10:52:15.630969984 -0800
-+++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-10 10:51:55.180709676 -0800
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-10 11:16:07.340836767 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-10 11:16:01.397718279 -0800
 @@ -1785,6 +1785,26 @@
      return (pSkillsTxtRecord->wMana + (nSkillLevel - 1) * pSkillsTxtRecord->wLevelMana) << pSkillsTxtRecord->nManaShift;
  }
@@ -89,8 +89,8 @@ diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cp
      {
          return STATLIST_UnitGetStatValue(pUnit, STAT_HITPOINTS, 0) >= nRequiredMana;
 diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
---- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-10 10:52:15.697847658 -0800
-+++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-10 10:51:55.184215115 -0800
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-10 11:16:07.351619487 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-10 11:16:01.398807228 -0800
 @@ -1124,6 +1124,8 @@
      return pUnit && pUnit->dwUnitType == UNIT_PLAYER;
  }
