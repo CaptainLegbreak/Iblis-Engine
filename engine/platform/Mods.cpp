@@ -178,6 +178,7 @@ struct ModPlace
     bool bDiabloUi = false;                      // "ui": "diablo": its mod's "uiArt" screens for every class (0075)
     bool bExitsAsStairs = false;                 // "exitsAs": "stairs": its Diablo I exits are walked onto, not drawn (0134)
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
+    bool bWalkOnly = false;                      // "walkOnly": true: every player walks there, never runs (0315)
     std::string sSoundEnviron;                   // "soundEnviron": its soundenviron.txt row by Handle (0310): music, ambience
 };
 
@@ -1330,6 +1331,12 @@ void ReadManifest(Mod& tMod)
                 if (pPenalty->eType != Json::Bool)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"resistPenalty\" that isn't true or false.");
                 tPlace.bNoResistPenalty = !pPenalty->bValue;
+            }
+            if (const Json* pWalk = tItem.Get("walkOnly"))
+            {
+                if (pWalk->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"walkOnly\" that isn't true or false.");
+                tPlace.bWalkOnly = pWalk->bValue;
             }
             if (const Json* pEnviron = tItem.Get("soundEnviron"))
             {
@@ -3110,6 +3117,14 @@ extern "C" int IBLIS_ModClassicInventory(int nLevelId, int nClass, int* aValues,
         }
     }
     return 0;
+}
+
+// Whether players only walk in level nLevelId ("walkOnly": true, Diablo's dungeons, where nobody runs): told to run,
+// they walk. 0 everywhere else. D2Game/PLAYER/PlrModes.cpp PLRMODE_StartMovement (engine/patches/0315)
+extern "C" int IBLIS_ModLevelWalkOnly(int nLevelId)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    return pPlace && pPlace->bWalkOnly ? 1 : 0;
 }
 
 // Whether Nightmare's and Hell's resistance penalty (difficultylevels.txt's ResistPenalty, -20 and -50 in classic)

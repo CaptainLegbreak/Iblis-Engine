@@ -908,6 +908,9 @@ resistance penalty there (difficultylevels.txt's ResistPenalty, -40 and -100 in 
 resistances count as they are against damage in that place, and the character sheet and the stat displays show them
 so. Diablo took nothing off on its harder difficulties, so the Darkening's Diablo levels say false.
 
+A place's `"walkOnly": true` (engine/patches/0315-walk-only.patch) has every player walk there when told to run,
+as nobody runs in Diablo's dungeons.
+
 A place's `"soundEnviron": "<a soundenviron.txt Handle>"` (engine/patches/0310-mod-sound-environs.patch) is its sound
 environment in place of its levels.txt row's `SoundEnv`: its music (`Song`), ambience, events and footstep material.
 A mod adds rows to soundenviron.txt with a patch, as to any table (`patches/<stage>/soundenviron.patch.txt`, keyed by
