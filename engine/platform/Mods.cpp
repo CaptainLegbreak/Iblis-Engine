@@ -3352,6 +3352,8 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
     if (sTable == "monstats")   // D2R's monpet.txt bindhp (IBLIS_ModMonsterBindHp) and bound life cap (IBLIS_ModMonsterBoundMaxHp), the Terror Zone treasure (IBLIS_ModTerrorTreasure)
         return Lower(sColumn) == "bindhp" || Lower(sColumn) == "boundmaxhp" || Lower(sColumn) == "boundmaxhpplayer"
             || Lower(sColumn).compare(0, 23, "treasureclassdesecrated") == 0 || Lower(sColumn).compare(0, 19, "treasureclassherald") == 0;
+    if (sTable == "itemstatcost")   // D2R's advdisplay: the stats its Advanced Stats page lists (IBLIS_ModStatAdvDisplay, engine/patches/0212)
+        return Lower(sColumn) == "advdisplay";
     if (sTable == "hireling")   // D2R's hireling.txt HiringMaxLevelDifference and equivalentcharclass (IBLIS_ModHireling*, engine/patches/0205)
         return Lower(sColumn) == "hiringmaxleveldifference" || Lower(sColumn) == "equivalentcharclass";
     if (sTable == "superuniques")   // D2R's "TC Desecrated", "TC(N) Desecrated", "TC(H) Desecrated" (IBLIS_ModTerrorTreasure)
@@ -3425,6 +3427,20 @@ static std::vector<std::pair<int, int>>& HirelingExtra()
 {
     static std::vector<std::pair<int, int>> aExtra;
     return aExtra;
+}
+
+// itemstatcost.txt's advdisplay by stat (row), from D2R's column (engine/patches/0212): 2 for a stat D2R's Advanced
+// Stats page lists, else 0.
+static std::vector<int>& StatAdvDisplay()
+{
+    static std::vector<int> aDisplay;
+    return aDisplay;
+}
+
+extern "C" int IBLIS_ModStatAdvDisplay(int nStat)
+{
+    const auto& a = StatAdvDisplay();
+    return nStat >= 0 && static_cast<size_t>(nStat) < a.size() ? a[static_cast<size_t>(nStat)] : 0;
 }
 
 extern "C" int IBLIS_ModHirelingMaxLevelDifference(int nRecord)
@@ -6546,6 +6562,20 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
                     }
                     ++nRecord;
                 }
+            }
+        }
+        if (sTable == "itemstatcost")
+        {
+            auto& aDisplay = StatAdvDisplay();
+            aDisplay.clear();
+            for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
+            {
+                if (Lower(aHeader[nColumn]) != "advdisplay")
+                    continue;
+                aDisplay.assign(aRows.size(), 0);
+                for (size_t nRow = 0; nRow < aRows.size(); ++nRow)
+                    if (nColumn < aRows[nRow].size() && !aRows[nRow][nColumn].empty())
+                        aDisplay[nRow] = std::atoi(aRows[nRow][nColumn].c_str());
             }
         }
         if (sTable == "hireling")
