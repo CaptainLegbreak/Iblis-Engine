@@ -192,9 +192,15 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
        - The creepers' changed params.
        - Werebear's skill_concentration and param12. 1.14d reads that stat only from Concentration's state
          (PLAYER/PlrModes.cpp), so Werebear isn't yet uninterruptible.
-   - **Druid held (1), for code:**
-     - Spirit of Barbs: D2R gives it flat damage and evaluates Barbs Aura's item_attackertakesdamage as edmn, which
-       needs D2R's code. Until then, 1.14d's Barbs Aura keeps its own thorns.
+   - **Druid: Spirit of Barbs, held for code until 2026-12-09, corrected (Claude).** It needs no code.
+     - D2R's Barbs Aura swaps thorns_percent for item_attackertakesdamage evaluated as edmn, the same change it makes to
+       Thorns, which was already taken. 1.14d's edmn (skillcalc 17) is EMin plus the level steps, shifted up by
+       HitShift 8 and back down, so the aura gives a flat amount.
+     - Spirit of Barbs' cleared params 3, 4 and 7 were Barbs Aura's percent for the description. Its new mindam columns
+       are read by no 1.14d function for a summon. Do 119 reads PetMax and calc2 only.
+     - Checked in play (2026-12-09) with a level 10 Spirit of Barbs (skill 246) and a TEST ONLY build, now removed:
+       the spirit came with Barbs Aura at level 10 and its barbscontrol state, and the Druid's
+       item_attackertakesdamage was 131. That is 32 + 7 × 9 + 2 × 18, D2R's number.
    - **Assassin (2026-12-09): all 19 taken.**
      - The traps and Blade Sentinel get their pierce and mastery passives. SKILLS_SummonSkillMonster gives these to the
        summoned trap.
@@ -227,7 +233,7 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
    - **Monster skills held (4), for code:**
      - MonFrenzy and BloodLordFrenzy: start 67 and do 9.
      - VineCycler: D2R moves its mana from calc1, which 1.14d's do 33 reads, to calc2. (Taken with 0193.)
-     - Barbs Aura: held with Spirit of Barbs.
+     - Barbs Aura: taken with Spirit of Barbs (above).
    - **D2R's start 67 and do 9 (2026-12-09, engine/patches/0177):** taken for Frenzy, MonFrenzy and BloodLordFrenzy.
      - In D2R's mode, each event frame of the swing is a hit, and a hit adds its Frenzy charge at once.
      - D2R's target filter (0x100003) isn't taken; 1.14d's 0x20003 is kept.
@@ -253,8 +259,7 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - Its slow on the target is the row's auratargetstate. 1.14d's do 2 already applies that, and D2R's do 2 does
        the same.
      - What needed code was the attack rate D2R's start 7 gives the thrust (Param9, 30).
-   - **Still held for code (6):** Blood Golem, Fire Golem, Throwing Mastery, Spirit of Barbs, Barbs Aura, and Leap
-     Attack. Leap Attack's missile now comes with R5, but D2R rewrote its start 41 and do 78.
+   - **Still held for code (4):** Blood Golem, Fire Golem, Throwing Mastery and Leap Attack. Leap Attack's missile now comes with R5, but D2R rewrote its start 41 and do 78.
      - 12 rows remain held.
    - **R3 so far:**
      - 120 player and 24 monster rows taken.
