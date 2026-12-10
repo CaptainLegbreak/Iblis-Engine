@@ -1,0 +1,50 @@
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-09 21:41:30.078232215 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-09 21:41:18.933450560 -0800
+@@ -3318,6 +3318,15 @@
+     case 2:
+         nStatId = 347;
+         break;
++    // Iblis Engine (engine/patches/0202): D2R's throwing mastery's no-consume chance and replenish on crit (D2R
++    // 0x14033D4F0, types 4 and 5: passive_mastery_noconsume 206, passive_mastery_replenish_oncrit 207, both unused in
++    // 1.14d, so 1.14d's play is unchanged)
++    case 4:
++        nStatId = 206;
++        break;
++    case 5:
++        nStatId = 207;
++        break;
+     default:
+         return 0;
+     }
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-09 21:41:30.091826574 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-09 21:41:18.934218860 -0800
+@@ -1307,9 +1307,27 @@
+     return 1;
+ }
+ 
++// Iblis Engine (engine/patches/0202): in D2R's mode, a throw may not use its item, as D2R's quantity use does (D2R
++// 0x140439130): the chance is the item's item_noconsume (stat 205) plus the throwing mastery's passive_mastery_noconsume
++// (mastery type 4), rolled on the thrower's seed. D2R also refills the stack when a launch-time crit meets
++// passive_mastery_replenish_oncrit (type 5); 1.14d rolls crits when a missile hits, so that part waits for D2R's
++// launch crits.
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
+ // 0x0056C310
+ int __fastcall SKILLS_ConsumeItemQuantity(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem)
+ {
++    if (pItem && pUnit && IBLIS_ModRotw())
++    {
++        const int nNoConsume = STATLIST_UnitGetStatValue(pItem, 205, 0) + SKILLS_GetWeaponMasteryBonus(pUnit, pItem, 0, 4);
++        if (nNoConsume && (int)((unsigned int)SEED_RollRandomNumber(&pUnit->pSeed) % 100) < nNoConsume)
++        {
++            const int nQuantity = STATLIST_UnitGetStatValue(pItem, STAT_QUANTITY, 0);
++            ITEMS_ScheduleQuantityReplenishment(pGame, pItem);
++            return nQuantity + 1;
++        }
++    }
++
+     if (pItem)
+     {
+         int bNoQuantity = 0;
