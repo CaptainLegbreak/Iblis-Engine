@@ -1,0 +1,395 @@
+diff -ruN a/Source/D2Client/UI/CmdTbl.cpp b/Source/D2Client/UI/CmdTbl.cpp
+--- a/Source/D2Client/UI/CmdTbl.cpp	2026-12-10 03:06:20.242733244 -0800
++++ b/Source/D2Client/UI/CmdTbl.cpp	2026-12-10 03:06:14.381884521 -0800
+@@ -2304,6 +2304,7 @@
+ }
+ 
+ extern "C" int IBLIS_DiabloBeltKey(int nKey);   // Iblis Engine: UI/panel.cpp (0082)
++extern "C" int IBLIS_AdvStatsKey(int nKey);     // Iblis Engine: Unknown_004A6460.cpp (0213)
+ 
+ // 0x0046A840
+ void __stdcall SCMD_HandleHotkeyMessage(SMSGHANDLER_PARAMS* pMsg)
+@@ -2321,6 +2322,22 @@
+         return;
+     }
+ 
++    // Iblis Engine: the Advanced Stats page's 8 key, when the player has bound nothing to 8 (0213)
++    if (gnHotkeyMode != 2 && pMsg->wParam == '8')
++    {
++        int bBound = 0;
++        for (int i = 0; i < NUM_HOTKEYS; ++i)
++            if (gtHotkeys_007A6F90[i].nKey == '8' && gtHotkeys_007A6F90[i].nCommand != 0xFFFF)
++                bBound = 1;
++        if (!bBound && IBLIS_AdvStatsKey('8'))
++        {
++            pMsg->bReturn = 1;
++            pMsg->lResult = 0;
++            SMsgBreakHandlerChain(pMsg);
++            return;
++        }
++    }
++
+     for (int i = 0; i < NUM_HOTKEYS; ++i)
+     {
+         if (gtHotkeys_007A6F90[i].nKey == pMsg->wParam && gtHotkeys_007A6F90[i].nCommand != 0xFFFF
+diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
+--- a/Source/D2Client/UI/ui.cpp	2026-12-10 03:06:20.528640380 -0800
++++ b/Source/D2Client/UI/ui.cpp	2026-12-10 03:06:14.381535589 -0800
+@@ -389,6 +389,7 @@
+ void __cdecl UI_DrawStoredUnitNumber(); // 0x00453B30
+ 
+ void __cdecl UI_DrawDeathScreen(); // 0x00453100
++extern "C" void IBLIS_DrawAdvStatsPage();   // Iblis Engine: Unknown_004A6460.cpp (0213)
+ 
+ D2CelFileStrc* gpLoadingScreen; // 0x007A2888
+ 
+@@ -3063,6 +3064,7 @@
+         SKILLTREE_DrawPanel();
+     if (gaUIVarStates[2])
+         TEXT_DrawCharStats();
++    IBLIS_DrawAdvStatsPage();   // Iblis Engine: D2R's Advanced Stats page, beside the sheet or the mercenary's inventory (0213)
+     if (gaUIVarStates[22])
+         PANEL_DrawPartyPanel();
+     if (gpGoldPanel)
+diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-10 03:06:20.612730551 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-10 03:06:19.380728077 -0800
+@@ -1494,17 +1494,23 @@
+ 
+ static int IBLIS_SheetClick(SMSGHANDLER_PARAMS* pMsg, int bDown);   // Iblis Engine: Diablo's character sheet (0068)
+ 
+-// Iblis Engine: D2R's Advanced Stats page (engine/patches/0212). With a mod whose itemstatcost.txt has D2R's advdisplay
+-// column, the classic character sheet has an "Advanced Stats" button at its foot (left of the close button, clear of
+-// the stat points box); it turns the sheet's middle into the page: the stats D2R lists, as item lines, in a framed
+-// box. D2R has the page in HD only, with art the classic look lacks, so the button and box are the game's framed text
+-// (the owner's choice, 2026-12-10). A click on the page turns it when its lines don't all fit.
++// Iblis Engine: D2R's Advanced Stats page (engine/patches/0212; 0213: the hotkey, beside the sheet, headings, the
++// mercenary's). With a mod whose itemstatcost.txt has D2R's advdisplay column, the classic character sheet has an
++// "Advanced Stats" button at its foot (left of the close button, clear of the stat points box), and the 8 key (Project
++// Diablo 2's and BH's key, when the player has bound nothing to it) opens the page, turns it, and after its last page
++// closes it; with the mercenary's inventory open it shows his. The page lists the stats D2R lists, as item lines,
++// under headings, on a dark box: beside the sheet when the right half of the screen is free (as D2R's and Diablo III's
++// open beside theirs), else over the sheet's middle. D2R has the page in HD only, with art the classic look lacks, so
++// the button and page are the classic font (the owner's choices, 2026-12-10).
+ extern "C" int IBLIS_ModStatAdvDisplay(int nStat);   // engine/platform/Mods.cpp
+ extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
+-extern "C" int IBLIS_AdvancedStatLines(D2UnitStrc* pPlayer, Unicode* pOut, int nWidth, int nMax);   // Unknown_004E4670.cpp
++extern "C" int IBLIS_AdvancedStatLines(D2UnitStrc* pUnit, Unicode* pOut, int* pGroup, int nWidth, int nMax);   // Unknown_004E4670.cpp
++void __stdcall D2GFX_DrawBox(int nXStart, int nYStart, int nXEnd, int nYEnd, unsigned int dwColor, int eDrawMode); // 0x004F6300
++D2UnitStrc* __cdecl INV_GetMercUnit();   // UI/inv.cpp
+ static int gbIblisAdvStats;     // the page is shown
+ static int gnIblisAdvStatsPage;
+-#define IBLIS_ADVSTATS_LINES 25
++static int gnIblisAdvStatsPages = 1;
++#define IBLIS_ADVSTATS_ROWS 30
+ #define IBLIS_ADVSTATS_WIDTH 96
+ 
+ static int IBLIS_AdvStatsOn()
+@@ -1530,20 +1536,57 @@
+     wszOut[n].wChar = 0;
+ }
+ 
++// The unit the page is for: the mercenary while his inventory is open, else the player while his sheet is; 0 when
++// neither panel is open.
++static D2UnitStrc* IBLIS_AdvStatsUnit()
++{
++    if (gaUIVarStates[36])
++        return INV_GetMercUnit();
++    return gaUIVarStates[2] ? CUNIT_GetPlayerUnit() : 0;
++}
++
++// The right half is free: no inventory, trade, store, cube or skill tree panel open.
++static int IBLIS_AdvStatsRightFree()
++{
++    return !gaUIVarStates[1] && !gaUIVarStates[4] && !gaUIVarStates[12] && !gaUIVarStates[14] && !gaUIVarStates[23]
++        && !gaUIVarStates[25] && !gaUIVarStates[26] && !gaUIVarStates[28] && !gaUIVarStates[29];
++}
++
++// The page's box: beside the sheet (the right panel's place, 320x432 mirrored), else the sheet's middle.
++static void IBLIS_AdvStatsBox(int* pLeft, int* pTop, int* pRight, int* pBottom)
++{
++    const int nTop = gnScreenHeight + gnPanelOffsetY - 0x1E0;
++    if (IBLIS_AdvStatsRightFree())
++    {
++        *pLeft = gnScreenWidth - gnPanelOffsetX - 320 + 8;
++        *pTop = nTop + 8;
++        *pBottom = nTop + 424;
++    }
++    else
++    {
++        *pLeft = gnPanelOffsetX + 8;
++        *pTop = nTop + 36;
++        *pBottom = nTop + 384;
++    }
++    *pRight = *pLeft + 304;
++}
++
+ // The button: panel 12..122 wide, 392..416 down (the close button is at 128..160, 388..420).
+ static int IBLIS_OverAdvStatsButton(int nX, int nY)
+ {
+     const int nTop = gnScreenHeight + gnPanelOffsetY - 0x1E0;
+-    return IBLIS_AdvStatsOn() && nX >= gnPanelOffsetX + 12 && nX < gnPanelOffsetX + 122 && nY >= nTop + 392 && nY < nTop + 416;
++    return IBLIS_AdvStatsOn() && gaUIVarStates[2] && nX >= gnPanelOffsetX + 12 && nX < gnPanelOffsetX + 122
++        && nY >= nTop + 392 && nY < nTop + 416;
+ }
+ 
+-// The page's box: the sheet's middle, panel 8..312 wide, 36..384 down.
+ static int IBLIS_OverAdvStatsPage(int nX, int nY)
+ {
+-    const int nTop = gnScreenHeight + gnPanelOffsetY - 0x1E0;
+-    return gbIblisAdvStats && nX >= gnPanelOffsetX + 8 && nX < gnPanelOffsetX + 312 && nY >= nTop + 36 && nY < nTop + 384;
++    int nLeft, nTop, nRight, nBottom;
++    IBLIS_AdvStatsBox(&nLeft, &nTop, &nRight, &nBottom);
++    return gbIblisAdvStats && nX >= nLeft && nX < nRight && nY >= nTop && nY < nBottom;
+ }
+ 
++// The button, on the sheet (TEXT_DrawCharStats).
+ static void IBLIS_DrawAdvStats(D2UnitStrc* pPlayer)
+ {
+     if (!IBLIS_AdvStatsOn())
+@@ -1552,46 +1595,98 @@
+     const int nOldFont = D2Win_10127_SetFont(6);
+     Unicode wszTitle[32];
+     IBLIS_AdvStatsString("AdvancedStats", L"Advanced Stats", wszTitle, 32);
+-    // the button: its words in the sheet's small font, gold while the page is shown or the mouse is on them
+     D2Win_10117_DrawText(wszTitle, gnPanelOffsetX + 67 - D2Win_10121_GetTextWidth(wszTitle) / 2, nTop + 410,
+         gbIblisAdvStats || IBLIS_OverAdvStatsButton(sub_00468730(), sub_00468740()) ? 4 : 0, 0);
+-    if (!gbIblisAdvStats)
++    D2Win_10127_SetFont(nOldFont);
++}
++
++// The page (UI/ui.cpp, after the panels): its unit's lines under their headings, a page at a time.
++extern "C" void IBLIS_DrawAdvStatsPage()
++{
++    D2UnitStrc* pUnit = gbIblisAdvStats && IBLIS_AdvStatsOn() ? IBLIS_AdvStatsUnit() : 0;
++    if (!pUnit)
+     {
+-        D2Win_10127_SetFont(nOldFont);
++        gbIblisAdvStats = 0;
+         return;
+     }
+-    static Unicode aLines[64 * IBLIS_ADVSTATS_WIDTH];
+-    const int nLines = IBLIS_AdvancedStatLines(pPlayer, aLines, IBLIS_ADVSTATS_WIDTH, 64);
+-    const int nPages = nLines ? (nLines + IBLIS_ADVSTATS_LINES - 1) / IBLIS_ADVSTATS_LINES : 1;
+-    if (gnIblisAdvStatsPage >= nPages)
++    static Unicode aLines[96 * IBLIS_ADVSTATS_WIDTH];
++    static int aGroups[96];
++    const int nLines = IBLIS_AdvancedStatLines(pUnit, aLines, aGroups, IBLIS_ADVSTATS_WIDTH, 96);
++    // the rows: a heading before each group's first line, then its lines; pages of IBLIS_ADVSTATS_ROWS rows
++    static const char* const aKeys[6] = { "IblisAdvStatsSpeed", "IblisAdvStatsOffense", "IblisAdvStatsDefense",
++        "IblisAdvStatsRecovery", "IblisAdvStatsFind", "IblisAdvStatsOther" };
++    static const wchar_t* const aNames[6] = { L"Speed", L"Offense", L"Defense", L"Recovery", L"Find", L"Other" };
++    static int aRowLine[192];   // the line a row shows, or -1 - the group for a heading
++    int nRows = 0;
++    for (int i = 0; i < nLines && nRows < 190; ++i)
++    {
++        if (!i || aGroups[i] != aGroups[i - 1])
++            aRowLine[nRows++] = -1 - aGroups[i];
++        aRowLine[nRows++] = i;
++    }
++    gnIblisAdvStatsPages = nRows ? (nRows + IBLIS_ADVSTATS_ROWS - 1) / IBLIS_ADVSTATS_ROWS : 1;
++    if (gnIblisAdvStatsPage >= gnIblisAdvStatsPages)
+         gnIblisAdvStatsPage = 0;
+-    // the page: a dark box over the sheet's middle, the title in gold, the lines under it
+-    const int nLeft = gnPanelOffsetX + 8, nRight = gnPanelOffsetX + 312, nUp = nTop + 36, nDown = nTop + 384;
+-    D2GFX_DrawBox(nLeft, nUp, nRight, nDown, 0, 5);
+-    D2Win_10117_DrawText(wszTitle, (nLeft + nRight) / 2 - D2Win_10121_GetTextWidth(wszTitle) / 2, nUp + 18, 4, 0);
+-    int nY = nUp + 36;
++    int nLeft, nTop, nRight, nBottom;
++    IBLIS_AdvStatsBox(&nLeft, &nTop, &nRight, &nBottom);
++    D2GFX_DrawBox(nLeft, nTop, nRight, nBottom, 0, 5);
++    const int nOldFont = D2Win_10127_SetFont(6);
++    Unicode wszTitle[32];
++    IBLIS_AdvStatsString("AdvancedStats", L"Advanced Stats", wszTitle, 32);
++    D2Win_10117_DrawText(wszTitle, (nLeft + nRight) / 2 - D2Win_10121_GetTextWidth(wszTitle) / 2, nTop + 18, 4, 0);
++    int nY = nTop + 36;
+     if (!nLines)
+     {
+         Unicode wszNone[64];
+         IBLIS_AdvStatsString("IblisAdvancedStatsNone", L"No bonuses", wszNone, 64);
+         D2Win_10117_DrawText(wszNone, (nLeft + nRight) / 2 - D2Win_10121_GetTextWidth(wszNone) / 2, nY, 0, 0);
+     }
+-    const int nFirst = gnIblisAdvStatsPage * IBLIS_ADVSTATS_LINES;
+-    for (int i = nFirst; i < nLines && i < nFirst + IBLIS_ADVSTATS_LINES; ++i, nY += 12)
+-        D2Win_10117_DrawText(aLines + i * IBLIS_ADVSTATS_WIDTH, nLeft + 10, nY, 3, 0);
+-    if (nPages > 1)
++    const int nFirst = gnIblisAdvStatsPage * IBLIS_ADVSTATS_ROWS;
++    for (int r = nFirst; r < nRows && r < nFirst + IBLIS_ADVSTATS_ROWS && nY < nBottom - 16; ++r, nY += 12)
++    {
++        if (aRowLine[r] < 0)
++        {
++            Unicode wszHeading[32];
++            const int nGroup = -1 - aRowLine[r];
++            IBLIS_AdvStatsString(aKeys[nGroup], aNames[nGroup], wszHeading, 32);
++            D2Win_10117_DrawText(wszHeading, nLeft + 8, nY, 4, 0);   // gold, as the title
++            continue;
++        }
++        D2Win_10117_DrawText(aLines + aRowLine[r] * IBLIS_ADVSTATS_WIDTH, nLeft + 18, nY, 3, 0);
++    }
++    if (gnIblisAdvStatsPages > 1)
+     {
+         char szPage[32];
+-        wsprintfA(szPage, "%d / %d", gnIblisAdvStatsPage + 1, nPages);
++        wsprintfA(szPage, "%d / %d", gnIblisAdvStatsPage + 1, gnIblisAdvStatsPages);
+         Unicode wszPage[32];
+         int i = 0;
+         for (; szPage[i]; ++i)
+             wszPage[i].wChar = szPage[i];
+         wszPage[i].wChar = 0;
+-        D2Win_10117_DrawText(wszPage, (nLeft + nRight) / 2 - D2Win_10121_GetTextWidth(wszPage) / 2, nDown - 6, 0, 0);
++        D2Win_10117_DrawText(wszPage, (nLeft + nRight) / 2 - D2Win_10121_GetTextWidth(wszPage) / 2, nBottom - 6, 0, 0);
+     }
+     D2Win_10127_SetFont(nOldFont);
+ }
++
++// The 8 key (UI/CmdTbl.cpp, before the bound keys): opens the page (and the sheet, unless the mercenary's inventory is
++// open), turns it, and closes it after its last page. 1 when it took the key.
++extern "C" int IBLIS_AdvStatsKey(int nKey)
++{
++    if (nKey != '8' || !IBLIS_AdvStatsOn())
++        return 0;
++    if (!gbIblisAdvStats)
++    {
++        if (!gaUIVarStates[36] && !gaUIVarStates[2])
++            UI_SetUIVar(2, 0, 0);   // the character sheet
++        gbIblisAdvStats = 1;
++        gnIblisAdvStatsPage = 0;
++    }
++    else if (gnIblisAdvStatsPage + 1 < gnIblisAdvStatsPages)
++        ++gnIblisAdvStatsPage;
++    else
++        gbIblisAdvStats = 0;
++    return 1;
++}
+ extern "C" __declspec(dllimport) short __stdcall GetKeyState(int nVirtKey);
+ 
+ // 0x004A7720
+@@ -1603,7 +1698,10 @@
+     {
+         // Iblis Engine: the Advanced Stats button, or a click turning its page (0212)
+         if (IBLIS_OverAdvStatsButton(nX, nY))
++        {
+             gbIblisAdvStats = !gbIblisAdvStats;
++            gnIblisAdvStatsPage = 0;
++        }
+         else
+             ++gnIblisAdvStatsPage;
+         pMsg->bReturn = 1;
+@@ -2538,7 +2636,7 @@
+             D2Win_10127_SetFont(nFont);
+         }
+     }
+-    IBLIS_DrawAdvStats(pPlayer);   // Iblis Engine: D2R's Advanced Stats button and page (0212)
++    IBLIS_DrawAdvStats(pPlayer);   // Iblis Engine: D2R's Advanced Stats button (0212; the page is drawn from UI/ui.cpp since 0213)
+ }
+ 
+ // 0x004A89D0
+diff -ruN a/Source/D2Client/Unknown_004E4670.cpp b/Source/D2Client/Unknown_004E4670.cpp
+--- a/Source/D2Client/Unknown_004E4670.cpp	2026-12-10 03:06:20.613115675 -0800
++++ b/Source/D2Client/Unknown_004E4670.cpp	2026-12-10 03:06:14.380087232 -0800
+@@ -1687,44 +1687,76 @@
+     { 7, 1, 0xDAF, 0xDAF, 2 }
+ }; // 0x0072D6C0
+ 
+-// Iblis Engine: D2R's Advanced Stats page (engine/patches/0212). The player's lines for the stats a mod's
+-// itemstatcost.txt marks with D2R's advdisplay (2), in the order item lines take (descpriority), each written by the
+-// game's own stat line (SKILLDESC_BuildStatText, the item's description functions) from the player's whole value
+-// (base, items, skills); a stat at 0 has no line. Stats kept per layer (chance to cast a skill, an aura, reanimate)
+-// are left out: the page lists one value per stat. pOut gets up to nMax lines, each nWidth Unicode characters
+-// including its 0; returns how many.
++// Iblis Engine: D2R's Advanced Stats page (engine/patches/0212, grouped since 0213). The lines of a unit (the player or
++// his mercenary) for the stats a mod's itemstatcost.txt marks with D2R's advdisplay (2): each written by the game's own
++// stat line (SKILLDESC_BuildStatText, the item's description functions) from the unit's whole value (base, items,
++// skills), a stat at 0 without a line. They come under headings, as Diablo III's details list (offense, defense, ...):
++// 0 speed, 1 offense, 2 defense, 3 recovery, 4 find, 5 the rest; in item-line order (descpriority) within each.
++// Stats kept per layer (chance to cast a skill, an aura, reanimate) are left out: the page lists one value per stat.
++// pOut gets up to nMax lines, each nWidth Unicode characters including its 0, and pGroup each line's heading; returns
++// how many.
+ extern "C" int IBLIS_ModStatAdvDisplay(int nStat);   // engine/platform/Mods.cpp
+-extern "C" int IBLIS_AdvancedStatLines(D2UnitStrc* pPlayer, Unicode* pOut, int nWidth, int nMax)
++static int IBLIS_AdvStatGroup(int nStatId)
+ {
+-    if (!pPlayer || !sgptDataTables->pStatsWithDescFunc)
++    switch (nStatId)
++    {
++    case 93: case 96: case 99: case 102: case 105:   // faster attack, run/walk, hit recovery, block, cast
++        return 0;
++    case 34: case 35: case 36: case 37: case 38:     // damage reduced, magic damage reduced, damage resist, magic resist
++    case 78: case 110: case 114: case 118: case 128: case 153:
++    case 142: case 143: case 144: case 145: case 146: case 147: case 148: case 149:   // absorbs
++    case 234: case 235: case 236: case 288: case 289: case 290:
++        return 2;
++    case 27: case 28: case 74: case 86: case 138: case 139: case 154: case 241:   // regeneration, on kill
++        return 3;
++    case 79: case 80: case 85: case 87: case 89: case 239: case 240:   // gold, magic find, experience, prices, light
++        return 4;
++    case 60: case 62: case 81: case 108: case 112: case 113: case 115: case 116: case 117: case 120: case 121:
++    case 122: case 134: case 135: case 136: case 141: case 150: case 156: case 243: case 244: case 247: case 248: case 250:
++    case 187: case 189: case 190: case 191: case 192: case 193: case 200: case 205:   // the Sunder charms, no-consume
++    case 329: case 330: case 331: case 332: case 333: case 334: case 335: case 336: case 357: case 358: case 366:
++        return 1;
++    default:
++        return 5;
++    }
++}
++
++extern "C" int IBLIS_AdvancedStatLines(D2UnitStrc* pUnit, Unicode* pOut, int* pGroup, int nWidth, int nMax)
++{
++    if (!pUnit || !sgptDataTables->pStatsWithDescFunc)
+         return 0;
+-    D2StatListStrc* pList = STATLIST_AllocStatList(pPlayer->pMemoryPool, 0, 0, pPlayer->dwUnitType, pPlayer->dwUnitId);
++    D2StatListStrc* pList = STATLIST_AllocStatList(pUnit->pMemoryPool, 0, 0, pUnit->dwUnitType, pUnit->dwUnitId);
+     if (!pList)
+         return 0;
+     for (int i = 0; i < sgptDataTables->nItemStatCostTxtRecordCount; ++i)
+         if (IBLIS_ModStatAdvDisplay(i) == 2)
+-            STATLIST_SetStatIfListIsValid(pList, i, STATLIST_UnitGetStatValue(pPlayer, i, 0), 0);
++            STATLIST_SetStatIfListIsValid(pList, i, STATLIST_UnitGetStatValue(pUnit, i, 0), 0);
+     int nLines = 0;
+-    for (int i = 0; i < sgptDataTables->nStatsWithDescFunc && nLines < nMax; ++i)
++    for (int nWanted = 0; nWanted <= 5; ++nWanted)
+     {
+-        const int nStatId = sgptDataTables->pStatsWithDescFunc[i];
+-        if (nStatId < 0 || nStatId >= sgptDataTables->nItemStatCostTxtRecordCount || IBLIS_ModStatAdvDisplay(nStatId) != 2)
+-            continue;
+-        const int nFunc = sgptDataTables->pItemStatCostTxt[nStatId].nDescFunc;
+-        if (nFunc == 15 || nFunc == 16 || nFunc == 23 || nFunc == 24)
+-            continue;   // per layer
+-        const int nValue = STATLIST_UnitGetStatValue(pPlayer, nStatId, 0);
+-        if (!nValue)
+-            continue;
+-        Unicode wszLine[256];
+-        if (!SKILLDESC_BuildStatText(pPlayer, pList, nStatId, 0, nValue, wszLine) || !wszLine[0].wChar)
+-            continue;
+-        Unicode* pLine = pOut + nLines * nWidth;
+-        int n = 0;
+-        for (; wszLine[n].wChar && n < nWidth - 1; ++n)
+-            pLine[n] = wszLine[n];
+-        pLine[n].wChar = 0;
+-        ++nLines;
++        for (int i = 0; i < sgptDataTables->nStatsWithDescFunc && nLines < nMax; ++i)
++        {
++            const int nStatId = sgptDataTables->pStatsWithDescFunc[i];
++            if (nStatId < 0 || nStatId >= sgptDataTables->nItemStatCostTxtRecordCount || IBLIS_ModStatAdvDisplay(nStatId) != 2
++                || IBLIS_AdvStatGroup(nStatId) != nWanted)
++                continue;
++            const int nFunc = sgptDataTables->pItemStatCostTxt[nStatId].nDescFunc;
++            if (nFunc == 15 || nFunc == 16 || nFunc == 23 || nFunc == 24)
++                continue;   // per layer
++            const int nValue = STATLIST_UnitGetStatValue(pUnit, nStatId, 0);
++            if (!nValue)
++                continue;
++            Unicode wszLine[256];
++            if (!SKILLDESC_BuildStatText(pUnit, pList, nStatId, 0, nValue, wszLine) || !wszLine[0].wChar)
++                continue;
++            Unicode* pLine = pOut + nLines * nWidth;
++            int n = 0;
++            for (; wszLine[n].wChar && n < nWidth - 1; ++n)
++                pLine[n] = wszLine[n];
++            pLine[n].wChar = 0;
++            pGroup[nLines] = nWanted;
++            ++nLines;
++        }
+     }
+     STATLIST_FreeStatList(pList);
+     return nLines;
