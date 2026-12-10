@@ -601,6 +601,7 @@ SKILL_CHECKED = {
     'Multiple Shot': "calc5, Guided Arrow's synergy, is every arrow's damage percent in do 8 (0189); param4 its base; calc1 written the other way round; its AI use",
     'VineCycler': "calc2, which D2R's do 33 reads (0193); calc1 cleared; calc4 read by no function: inert",
     'Slow Missiles': "aurastat2 skill_missile_damage_scale (stat 360): the cursed unit's missiles get it and their damage is scaled by it (0196); numbers",
+    'Impale': "its slow on the target is do 2's auratargetstate, as in 1.14d; param9 the attack rate start 7 gives in D2R's mode (0197); tohit and interrupt generic",
     'Double Swing': "start 68, Cleave's (0045, timed again in 0179): the server takes calc3's attack rate, as client start 27 already gave the client",
 }
 
