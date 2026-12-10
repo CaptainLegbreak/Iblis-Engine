@@ -602,6 +602,7 @@ SKILL_CHECKED = {
     'VineCycler': "calc2, which D2R's do 33 reads (0193); calc1 cleared; calc4 read by no function: inert",
     'Slow Missiles': "aurastat2 skill_missile_damage_scale (stat 360): the cursed unit's missiles get it and their damage is scaled by it (0196); numbers",
     'Impale': "its slow on the target is do 2's auratargetstate, as in 1.14d; param9 the attack rate start 7 gives in D2R's mode (0199); tohit and interrupt generic",
+    'Grim Ward': "its ward (missile do 14) runs the skill's do 30 every param1 frames: 1.14d's curse, which applies the row's aura stats with auratargetstate (terror) to the monsters in aurarangecalc, so D2R's slow and damage resist are data; calc1 1000 equals 1.14d's ln34 (1000 + 0); calc2 ln12 is the scare's distance, which 1.14d's hit 28 reads as ln12 directly and D2R's (0x14045F920) as calc2",
     'Double Swing': "start 68, Cleave's (0045, timed again in 0179): the server takes calc3's attack rate, as client start 27 already gave the client",
 }
 
