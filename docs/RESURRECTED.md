@@ -57,6 +57,8 @@ there.
   16 Hell areas D2R raised to 85 have it, and the Colossal Summit has D2R's levels.
 - **Terror Zones on:** the mod's manifest says `"terrorZones": true` (written with `--desecrated`), so Terror Zones,
   Heralds and the Shards' drops need no `-terrorzones`; `-noterrorzones` turns them off.
+- **Monster columns:** `nopreventmonsterheal`, `CannotHerald`, `CannotDesecrate` and `ShieldBlockOverride`, as engine
+  columns the tool writes (`ENGINE_INT_COLUMNS`, engine/patches/0218).
 
 ## R6: the whole mod, built on the owner's PC (2026-12-10)
 

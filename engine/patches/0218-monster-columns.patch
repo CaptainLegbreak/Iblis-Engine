@@ -1,0 +1,118 @@
+diff -ruN a/Source/D2Common/UNITS/Units.cpp b/Source/D2Common/UNITS/Units.cpp
+--- a/Source/D2Common/UNITS/Units.cpp	2026-12-10 09:51:56.620221837 -0800
++++ b/Source/D2Common/UNITS/Units.cpp	2026-12-10 09:51:55.756469267 -0800
+@@ -2576,6 +2576,9 @@
+     return 0;
+ }
+ 
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++
+ // 0x00622720
+ int __stdcall UNITS_GetBlockRate(D2UnitStrc* pUnit, int bExpansion)
+ {
+@@ -2602,12 +2605,21 @@
+         break;
+ 
+     case UNIT_MONSTER:
+-        if (MONSTERS_HasNoShieldBlockFlagInline(UNITS_GetClassIdInline(pUnit)) || UNITS_CanMonsterBlock(pUnit))
++    {
++        // Iblis Engine: a mod's monstats.txt ShieldBlockOverride, as D2R's block rate reads it (0x140347DA0, monstats
++        // +0x84): 1 blocks without a shield (1.14d's NoShldBlock), 2 never blocks (D2R 3.4: the Act 3 hirelings),
++        // 0 or no column 1.14d's rule (engine/patches/0218)
++        static const int nShieldBlockOverride = IBLIS_ModColumnId("monstats", "shieldblockoverride");
++        const int nOverride = IBLIS_ModColumnInt(nShieldBlockOverride, UNITS_GetClassIdInline(pUnit), 0);
++        if (nOverride == 2)
++            break;
++        if (nOverride == 1 || MONSTERS_HasNoShieldBlockFlagInline(UNITS_GetClassIdInline(pUnit)) || UNITS_CanMonsterBlock(pUnit))
+         {
+             nBlockChance = STATLIST_UnitGetStatValue(pUnit, STAT_TOBLOCK, 0);
+         }
+         break;
+     }
++    }
+ 
+     if (nBlockChance < 75)
+     {
+diff -ruN a/Source/D2Game/MONSTER/Monster.cpp b/Source/D2Game/MONSTER/Monster.cpp
+--- a/Source/D2Game/MONSTER/Monster.cpp	2026-12-10 09:51:56.631752814 -0800
++++ b/Source/D2Game/MONSTER/Monster.cpp	2026-12-10 09:51:44.669150476 -0800
+@@ -624,6 +624,8 @@
+ extern "C" int IBLIS_TerrorMonsterLevelForGame(int nLevel, int nDifficulty, int nCharacterLevel, int nBaseLevel, int nActMask);
+ extern "C" int IBLIS_TerrorExperiencePercentForGame(int nLevel, int nDifficulty, int nActMask);
+ int IBLIS_TerrorCharacterLevel(D2GameStrc* pGame);
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
+ 
+ // 0x00573CB0
+ static void __stdcall MONSTER_InitializeStats(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, D2MonRegDataStrc* pMonRegData, D2UnitStrc* pMonster)
+@@ -697,7 +699,10 @@
+     // Iblis Engine, -terrorzones: in the terrorized zone, D2R's level (0x140543C1C through 0x140508DA0/0x140508F80;
+     // engine/patches/0054) over the level 1.14d gives, and D2R's experience bonus below. Not for hirelings.
+     int nTerrorExperience = 0;
+-    if (pGame->bExpansion && !MONSTERS_GetHirelingTypeId(pMonster))
++    // A monster a mod's monstats.txt marks CannotDesecrate (D2R's column: the Compelling Orb, the doors and walls Baal's
++    // siege breaks, the Worldstone's effect) keeps 1.14d's level (engine/patches/0218).
++    static const int nCannotDesecrate = IBLIS_ModColumnId("monstats", "cannotdesecrate");
++    if (pGame->bExpansion && !MONSTERS_GetHirelingTypeId(pMonster) && !IBLIS_ModColumnInt(nCannotDesecrate, pMonster->dwClassId, 0))
+     {
+         const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+         nLevel = IBLIS_TerrorMonsterLevelForGame(nLevelId, nDifficulty, IBLIS_TerrorCharacterLevel(pGame), nLevel, pGame->pad0x6F);
+diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-10 09:51:56.632063284 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-10 09:51:44.670152936 -0800
+@@ -4252,6 +4252,9 @@
+ 
+ // The Herald a heraldspawner brings at nX, nY: a monster of the level's monster region, picked by its rarity as the
+ // region populates (1.14d's monregion data), at the game's tier.
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++
+ extern "C" D2UnitStrc* MONSTERUNIQUE_IblisHeraldFromSpawner(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, D2SeedStrc* pSeed)
+ {
+     if (!pGame || !pRoom)
+@@ -4260,15 +4263,20 @@
+     D2MonsterRegionStrc* pRegion = nLevel > 0 && nLevel < 1024 ? pGame->pMonReg[nLevel] : 0;
+     if (!pRegion || !pRegion->nMonCount)
+         return 0;
++    // a monster a mod's monstats.txt marks CannotHerald (D2R's column) is never picked (engine/patches/0218)
++    static const int nCannotHerald = IBLIS_ModColumnId("monstats", "cannotherald");
+     int nTotal = 0;
+     for (int i = 0; i < pRegion->nMonCount && i < 13; ++i)
+-        nTotal += pRegion->pMonData[i].nRarity;
++        if (!IBLIS_ModColumnInt(nCannotHerald, pRegion->pMonData[i].nMonHcIdx, 0))
++            nTotal += pRegion->pMonData[i].nRarity;
+     if (nTotal <= 0)
+         return 0;
+     int nPick = (int)(SEED_RollRandomNumber(pSeed) % (unsigned int)nTotal);
+     int nClassId = pRegion->pMonData[0].nMonHcIdx;
+     for (int i = 0; i < pRegion->nMonCount && i < 13; ++i)
+     {
++        if (IBLIS_ModColumnInt(nCannotHerald, pRegion->pMonData[i].nMonHcIdx, 0))
++            continue;
+         if (nPick < pRegion->pMonData[i].nRarity)
+         {
+             nClassId = pRegion->pMonData[i].nMonHcIdx;
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 09:51:56.611741768 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 09:51:44.670884741 -0800
+@@ -2815,12 +2815,18 @@
+     return *pFirstValue >= *pSecondValue;
+ }
+ 
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++
+ // 0x0057D810
+ static void SUNITDMG_PreventMonsterHeal(D2UnitStrc* pAttacker, D2UnitStrc* pDefender)
+ {
+     if (pAttacker && pAttacker->dwUnitType == UNIT_PLAYER && (pDefender ? pDefender->dwUnitType : UNIT_INVALID) == 1 && STATLIST_UnitGetItemStatOrSkillStatValue(pAttacker, STAT_ITEM_PREVENTHEAL, 0))
+     {
+-        if (pDefender->dwClassId >= 704 && pDefender->dwClassId <= 709)
++        // Iblis Engine: a mod's monstats.txt nopreventmonsterheal (D2R's column: the Uber bosses and the Colossal
++        // Ancients) decides; without the column, 1.14d's Uber bosses, classes 704-709 (engine/patches/0218)
++        static const int nNoPreventHeal = IBLIS_ModColumnId("monstats", "nopreventmonsterheal");
++        if (IBLIS_ModColumnInt(nNoPreventHeal, pDefender->dwClassId, pDefender->dwClassId >= 704 && pDefender->dwClassId <= 709))
+         {
+             return;
+         }

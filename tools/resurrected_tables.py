@@ -343,6 +343,44 @@ def slots(header):
     return out
 
 
+# D2R's number columns 1.14d's tables lack, which the engine keeps beside them (engine/platform/Mods.cpp kIntColumns),
+# by table: (key column, [D2R's column names]) (docs/D2R_GAPS.md, 2026-12-10)
+ENGINE_INT_COLUMNS = {
+    'monstats': ('Id', ['nopreventmonsterheal', 'CannotHerald', 'CannotDesecrate', 'ShieldBlockOverride']),   # 0218
+}
+
+
+def engine_int_columns(a, plans, renamed, report):
+    """The cells of ENGINE_INT_COLUMNS D2R fills, by the row the mod's table has (1.14d's, then the rows it adds), in the
+    table's update patch. A row D2R renamed in place is found by its 1.14d name."""
+    for table, (key, names) in ENGINE_INT_COLUMNS.items():
+        bh, br = load(a.base, table)
+        dh, dr = load(a.d2r, table)
+        bk, dk = column(bh, key), column(dh, key)
+        row_of = {}
+        for i, r in enumerate(br):
+            if r and bk < len(r) and r[bk]:
+                row_of.setdefault(r[bk].lower(), i + 1)
+        if table in plans:
+            plan = plans[table]
+            for i, r in enumerate(plan[4]):
+                row_of.setdefault(r[plan[3]].lower(), len(br) + i + 1)
+        cols = [(n, column(dh, n)) for n in names if n.lower() in [c.lower() for c in dh]]
+        rows, seen = {}, set()
+        for r in dr:
+            k = r[dk].strip() if dk < len(r) else ''
+            kl = renamed.get(k.lower(), k).lower()
+            if not k or kl in seen or kl not in row_of:
+                continue
+            seen.add(kl)
+            cells = {n: r[i].strip() for n, i in cols if i < len(r) and r[i].strip() not in ('', '0')}
+            if cells:
+                rows[row_of[kl]] = dict({bh[bk]: br[row_of[kl] - 1][bk] if row_of[kl] <= len(br) else k}, **cells)
+        if rows:
+            merge_update(a.out, table, bh[bk], rows)
+        report.append('%-13s %3d rows with the engine\'s columns %s' % (table, len(rows), ', '.join(n for n, _ in cols)))
+
+
 def merge_update(out, table, head, rows):
     """Adds rows (row number -> {column: value}) to the mod's update patch of table, keyed by *row, merged with what
     is there: one patch file a table and stage, its columns the union, each row's cells from both."""
@@ -2124,6 +2162,7 @@ def main():
     # the conveniences' item level and socket display (docs/RESURRECTED.md, R5; engine/patches/0209)
     manifest['showItemLevel'] = True
     manifest['showMaxSockets'] = True
+    engine_int_columns(a, plans, renamed, report)   # D2R's number columns the engine keeps (engine/patches/0218)
     manifest['lootFilter'] = loot_filter(load, column, a, report)   # D2R's loot filter (engine/patches/0214)
     manifest['chronicle'] = chronicle(load, column, a, report)   # D2R's Chronicle (engine/patches/0215)
     if a.desecrated:
