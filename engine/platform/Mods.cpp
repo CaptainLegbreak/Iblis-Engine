@@ -2661,7 +2661,10 @@ extern "C" void IBLIS_ModSoundNames(const char* pText, int nSize)
 }
 
 // The sound a class plays in place of its base's sound nSound: for a mod's class with a soundPrefix, the row named
-// as the base's with the class's prefix (warlock_hit_1 for necromancer_hit_1) when there is one, else nSound.
+// as the base's with the class's prefix (warlock_hit_1 for necromancer_hit_1) when there is one, else nSound. A sound
+// not named for the base (its footsteps, heavy_walk_dirt_1) is the row named with the prefix before the whole name
+// (warlock_heavy_walk_dirt_1) when there is one (its footsteps by floor and walk or run are the
+// rows after it, in 1.14d's order, so a class giving its own gives the whole block).
 extern "C" int IBLIS_ModClassSound(int nClass, int nSound)
 {
     const ModClass* pClass = nClass >= 7 ? ModClassAt(nClass) : nullptr;
@@ -2677,6 +2680,12 @@ extern "C" int IBLIS_ModClassSound(int nClass, int nSound)
     if (sName.compare(0, sBase.size(), sBase) == 0)
     {
         const auto itOwn = gaSoundByName.find(pClass->sSoundPrefix + "_" + sName.substr(sBase.size()));
+        if (itOwn != gaSoundByName.end())
+            nOut = itOwn->second;
+    }
+    else
+    {
+        const auto itOwn = gaSoundByName.find(pClass->sSoundPrefix + "_" + sName);
         if (itOwn != gaSoundByName.end())
             nOut = itOwn->second;
     }
