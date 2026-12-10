@@ -90,6 +90,16 @@ Also open from the tables above: `DropConditionCalc` (6 uniques; **done**, 0227)
 finishers' always-hit rule, the casting-feel skill columns, the skill icon's cooldown (**done**, 0228), the screens' search and item
 pictures, preset loot filter profiles.
 
+## Still open (2026-12-10, after #485)
+
+- monstats2 `limitCorpses` and the `hidedead` unique mod (summons' corpses): where D2R reads `limitCorpses` wasn't found.
+- treasureclassex `noAlwaysSpawn` and `QuestFlagEx` (the Terror consumables and Sunder classes): not traced.
+- "Finishing moves always hit with charges": D2R's melee callers pass only `alwayshit`; the rule wasn't found in its
+  code (it may sit in D2RLoader's code or in the data).
+- The casting-feel skill columns (`KeepCursorStateOnKill`, `ContinueCastUnselected`, `ClearSelectedOnHold`).
+- The Chronicle and loot filter screens' search box and item pictures; the Chronicle's party pickup case. Its rewards
+  are cosmetic (HD), out of scope.
+
 ## On the owner's PC (2026-12-10)
 
 The mod was rebuilt with the tools at #478 (R6's command lines, docs/RESURRECTED.md) and put in
@@ -97,3 +107,7 @@ The mod was rebuilt with the tools at #478 (R6's command lines, docs/RESURRECTED
 `D:\Diablo II\_old\iblis-resurrected-r6`. The engine at #478 is `IblisEngine64-resurrected.exe` (R6's in `_old`).
 The reports differ from R6's only where these steps changed the tables. The profile is unchanged: the manifest turns
 the Terror Zones on.
+
+Rebuilt again at #485 (R8): the tables report differs from R7's only in the monpet superunique rows, the Consume
+bonuses and `DropConditionCalc`; R7's mod and exe are in `D:\Diablo II\_old` (`iblis-resurrected-r7`,
+`IblisEngine64-resurrected-r7.exe`).
