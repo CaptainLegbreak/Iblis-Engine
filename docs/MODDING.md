@@ -123,6 +123,11 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
 - `events` lists the D2R events the mod turns on (see "Events" below): so far `"pandemonium"`.
 - `sharedStashPages` (0 to 16) gives the stash D2R's Personal and Shared tabs, with that many shared pages (see
   "Shared stash" under "Saves per profile"). The most any mod in the profile asks for wins.
+- `advancedStash` gives the stash D2R's Gems, Materials and Runes tabs after its Shared one (see "Advanced stash"
+  under "Saves per profile"; it needs `sharedStashPages`). It holds `slots`: per slot `[code, tab, x, y, width,
+  height]`, where tab 0 is gems, 1 materials and 2 runes, and the square is on the stash panel. It also holds `limit`
+  (the most a slot keeps, 99 if not given) and `cube` (`[x, y]`, where the cube cover goes). The first mod in the
+  profile that has it wins.
 - `showItemLevel` and `showMaxSockets` (true or false) add lines to item tooltips (engine/patches/0209):
   - `showItemLevel`: "Item Level: N" on every item;
   - `showMaxSockets`: "Max Sockets: N" on an item with no sockets yet whose type and level allow some.
@@ -1001,6 +1006,33 @@ the Resurrected mod asks for 5.
 - The art is the mod's: `ui\panel\StashTabs` (D2R's legacy buyselltabs), `SharedStash` (additionalstash) and
   `StashNav` (buysellbtn); the tab and page names are the mod's strings `personal`, `shared` and `SharedStashPage`,
   else D2R's English. The Resurrected tool's `--legacy-ui` copies them.
+
+### Advanced stash
+
+With a mod's `advancedStash` beside `sharedStashPages`, in the same games as the shared stash, the tab bar has D2R's
+five tabs: Personal, Shared, Gems, Materials and Runes (engine/patches/0210-advanced-stash.patch).
+- **The pages:** each of the last three is a panel of slots, and each slot keeps one item kind (by its code) and a
+  count, up to the manifest's `limit`. Its item is drawn in it, faded when there are none, with the count in its
+  corner. The slot under the mouse shows the item's name and count.
+- **Shared, as D2R's:** every character of the profile sees the same counts. Softcore characters' are in
+  `AdvancedStashSoftCoreV2.d2i` and hardcore ones' in `AdvancedStashHardCoreV2.d2i`, beside the saves. The file is
+  "IBAS", the number of entries, then each entry's item code and count, four bytes each.
+- **Putting in:** holding an item and clicking the panel puts it in its slot. An item no slot keeps, an ethereal or
+  personalized one, or one whose slot is full is refused: the player hears "I can't". These pages' grids take
+  nothing.
+- **Taking out:** clicking a slot takes one item out into the inventory, where it fits. As D2R's withdraw does, the
+  item is made anew from its code.
+- **Saving:** every change saves the counts and the character together.
+- **Messages:** the client sends button 0x62 (put in) and 0x63 (take out, with the slot) of message 0x4F, and the
+  server sends the counts with event 0x5A type 112 (the slot << 16 | the count; 0xFFFFFFFF first, to clear them).
+  1.14d uses none of these.
+- **Gold:** these tabs have no gold.
+- **Art:** the mod's `ui\panel\AdvStashTabs` (five tabs, 63x31: active frames 0-4, inactive 5-9),
+  `AdvStashGems`, `AdvStashMats` and `AdvStashRunes` (the pages, in the stash panel's four pieces) and `AdvStashCube`
+  (the cube cover).
+- **Names:** the tab names are the mod's strings `gems`, `materials` and `runes`, else English.
+- **Not yet:** the Horadric Cube on these pages is a cover only. D2R's mini cube (its 3x4 grid and convert button) and
+  its Withdraw button are not ported.
 
 ## The conflict report (E2)
 

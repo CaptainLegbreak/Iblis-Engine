@@ -222,6 +222,9 @@ struct Mod
     std::map<std::string, std::string> aUiArt;   // "uiArt": what -> file, the screens of its "ui": "diablo" places (0075)
     std::vector<std::string> aEvents;   // "events": the D2R events it turns on, as "pandemonium" (IBLIS_ModEvent)
     int nSharedStashPages = 0;          // "sharedStashPages": D2R's shared stash and its page count (IBLIS_ModSharedStashPages)
+    struct AdvStashSlot { char szCode[5]; int nTab, nX, nY, nWidth, nHeight; };
+    std::vector<AdvStashSlot> aAdvStash;   // "advancedStash": D2R's gem, material and rune tabs (IBLIS_ModAdvStash...)
+    int nAdvStashLimit = 99, nAdvCubeX = -1, nAdvCubeY = -1;
     bool bShowItemLevel = false;        // "showItemLevel": an item's level in its tooltip (IBLIS_ModShowItemLevel)
     bool bShowMaxSockets = false;       // "showMaxSockets": an unsocketed item's most sockets in its tooltip
     bool bRotw = false;                 // "d2rMode": "rotw": the game plays as D2R's Reign of the Warlock mode (IBLIS_ModRotw)
@@ -984,6 +987,47 @@ void ReadManifest(Mod& tMod)
         if (pPages->eType != Json::Number || pPages->fValue < 0 || pPages->fValue > 16 || pPages->fValue != (int)pPages->fValue)
             Fail("The mod \"" + tMod.sId + "\": \"sharedStashPages\" in manifest.json is the number of shared stash pages, 0 to 16.");
         tMod.nSharedStashPages = (int)pPages->fValue;
+    }
+    if (const Json* pAdv = tManifest.Get("advancedStash"))
+    {
+        const std::string sBad = "The mod \"" + tMod.sId + "\": \"advancedStash\" in manifest.json is {\"limit\": N, "
+            "\"slots\": [[code, tab 0-2, x, y, width, height], ...], \"cube\": [x, y]}.";
+        const Json* pSlots = pAdv->eType == Json::Object ? pAdv->Get("slots") : 0;
+        if (!pSlots || pSlots->eType != Json::Array || pSlots->aItems.size() > 256)
+            Fail(sBad);
+        for (const Json& tSlot : pSlots->aItems)
+        {
+            if (tSlot.eType != Json::Array || tSlot.aItems.size() != 6 || tSlot.aItems[0].eType != Json::String
+                || tSlot.aItems[0].sValue.empty() || tSlot.aItems[0].sValue.size() > 4)
+                Fail(sBad);
+            Mod::AdvStashSlot tOut = {};
+            for (size_t i = 0; i < tSlot.aItems[0].sValue.size(); ++i)
+                tOut.szCode[i] = tSlot.aItems[0].sValue[i];
+            int* aOut[5] = { &tOut.nTab, &tOut.nX, &tOut.nY, &tOut.nWidth, &tOut.nHeight };
+            for (int i = 0; i < 5; ++i)
+            {
+                if (tSlot.aItems[i + 1].eType != Json::Number)
+                    Fail(sBad);
+                *aOut[i] = (int)tSlot.aItems[i + 1].fValue;
+            }
+            if (tOut.nTab < 0 || tOut.nTab > 2)
+                Fail(sBad);
+            tMod.aAdvStash.push_back(tOut);
+        }
+        if (const Json* pLimit = pAdv->Get("limit"))
+        {
+            if (pLimit->eType != Json::Number || pLimit->fValue < 1 || pLimit->fValue > 9999)
+                Fail(sBad);
+            tMod.nAdvStashLimit = (int)pLimit->fValue;
+        }
+        if (const Json* pCube = pAdv->Get("cube"))
+        {
+            if (pCube->eType != Json::Array || pCube->aItems.size() != 2 || pCube->aItems[0].eType != Json::Number
+                || pCube->aItems[1].eType != Json::Number)
+                Fail(sBad);
+            tMod.nAdvCubeX = (int)pCube->aItems[0].fValue;
+            tMod.nAdvCubeY = (int)pCube->aItems[1].fValue;
+        }
     }
     for (const char* szKey : {"showItemLevel", "showMaxSockets"})
     {
@@ -2247,6 +2291,57 @@ extern "C" int IBLIS_ModSharedStashPages()
         if (pMod->nSharedStashPages > nPages)
             nPages = pMod->nSharedStashPages;
     return nPages;
+}
+
+// D2R's gem, material and rune stash tabs (engine/patches/0210): the first mod in the profile with a manifest
+// "advancedStash" gives its slots (each an item code, its tab 0 gems, 1 materials, 2 runes, and its square on the
+// stash panel), the most of an item a slot keeps, and where the panel's cube cover goes. None without such a mod.
+static const Mod* AdvStashMod()
+{
+    for (const auto& pMod : State().aMods)
+        if (!pMod->aAdvStash.empty())
+            return pMod.get();
+    return 0;
+}
+
+extern "C" int IBLIS_ModAdvStashSlotCount()
+{
+    const Mod* pMod = AdvStashMod();
+    return pMod ? (int)pMod->aAdvStash.size() : 0;
+}
+
+// The slot's item code (5 bytes with its 0), tab and square (x, y, width, height); 0 past the last.
+extern "C" int IBLIS_ModAdvStashSlot(int nSlot, char* szCode, int* pTab, int* aRect)
+{
+    const Mod* pMod = AdvStashMod();
+    if (!pMod || nSlot < 0 || nSlot >= (int)pMod->aAdvStash.size())
+        return 0;
+    const Mod::AdvStashSlot& tSlot = pMod->aAdvStash[nSlot];
+    for (int i = 0; i < 5; ++i)
+        szCode[i] = tSlot.szCode[i];
+    *pTab = tSlot.nTab;
+    aRect[0] = tSlot.nX;
+    aRect[1] = tSlot.nY;
+    aRect[2] = tSlot.nWidth;
+    aRect[3] = tSlot.nHeight;
+    return 1;
+}
+
+extern "C" int IBLIS_ModAdvStashLimit()
+{
+    const Mod* pMod = AdvStashMod();
+    return pMod ? pMod->nAdvStashLimit : 0;
+}
+
+// Where the cube cover goes on the panel; 0 without one.
+extern "C" int IBLIS_ModAdvStashCube(int* pX, int* pY)
+{
+    const Mod* pMod = AdvStashMod();
+    if (!pMod || pMod->nAdvCubeX < 0)
+        return 0;
+    *pX = pMod->nAdvCubeX;
+    *pY = pMod->nAdvCubeY;
+    return 1;
 }
 
 // Whether a mod in the profile asks, with its manifest's "showItemLevel" (nWhich 0) or "showMaxSockets" (1), for the
