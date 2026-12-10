@@ -588,7 +588,7 @@ SKILL_CHECKED = {
     'Vine Attack': 'calc1 written the other way round',
     'Imp Fire Missile': 'calc1 is read by no 1.14d function (do 132): cleared',
     'BoltSentry': "synergy divisors from Charged Bolt Sentry's params 6 and 7 (3 and 4, as before)",
-    'CorpseCycler': "calc1 is do 29's life percent, now ln12; calc2 is read by no 1.14d function: inert",
+    'CorpseCycler': "calc1 is do 29's life percent, now ln12; calc2 its mana percent in D2R's mode (0193), dm34 of empty params: 0",
     'mon death sentry': 'calc3 from param5, the same 50',
     'sentry lightning': 'params 1 to 3 are read by no formula or function: cleared',
     'MephFrostNova': 'params 1 and 2 are read by no formula or function (do 22 reads calc1): cleared',
@@ -599,6 +599,7 @@ SKILL_CHECKED = {
     'MonFrenzy': "start 67 and do 9 in place of 1.14d's 64 and 109, as D2R has them (0177)",
     'BloodLordFrenzy': "start 67 and do 9 in place of 1.14d's 37 and 109, as D2R has them (0177)",
     'Multiple Shot': "calc5, Guided Arrow's synergy, is every arrow's damage percent in do 8 (0189); param4 its base; calc1 written the other way round; its AI use",
+    'VineCycler': "calc2, which D2R's do 33 reads (0193); calc1 cleared; calc4 read by no function: inert",
     'Double Swing': "start 68, Cleave's (0045, timed again in 0179): the server takes calc3's attack rate, as client start 27 already gave the client",
 }
 
