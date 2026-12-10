@@ -1,0 +1,122 @@
+diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-10 14:32:42.946994376 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-10 14:32:38.426190654 -0800
+@@ -680,9 +680,12 @@
+     gpLevelSocketCel = GAME_LoadUiCelFile("Panel\\Levelsocket");
+ }
+ 
++static void IBLIS_ChrFreePicture();   // Iblis Engine: the Chronicle screen's picture, further down (0232)
++
+ // 0x004A6480
+ void __cdecl TEXT_FreeLevelCels()
+ {
++    IBLIS_ChrFreePicture();   // Iblis Engine: with the game's other cels (0232)
+     if (gpLevelCel)
+     {
+         ARCHIVE_FreeClientCellFile(gpLevelCel);
+@@ -3110,6 +3113,77 @@
+     return nX >= nLeft + 8 && nX < nLeft + 186 && nY >= nTop + 54 && nY < nTop + 70;
+ }
+ 
++// Iblis Engine: the picture of the entry under the mouse (0232), as D2R's Chronicle shows each item: the unique's or set
++// item's own inventory art, else its base item's. One picture is loaded at a time.
++D2CelFileStrc* __fastcall ARCHIVE_LoadClientCellFile(const char* szFile, int nType);   // 0x004788B0
++static D2CelFileStrc* gpIblisChrPictureCel;
++static char gszIblisChrPicture[64];
++
++static void IBLIS_ChrFreePicture()
++{
++    if (gpIblisChrPictureCel)
++        ARCHIVE_FreeClientCellFile(gpIblisChrPictureCel);
++    gpIblisChrPictureCel = 0;
++    gszIblisChrPicture[0] = 0;
++}
++
++static void IBLIS_ChrDrawPicture(const IblisChrEntry& tEntry, int nRight, int nY)
++{
++    unsigned int dwCode = 0;
++    const char* szInvFile = 0;
++    if (gnIblisChrTab == 0)
++    {
++        const D2UniqueItemsTxt& tUnique = sgptDataTables->pUniqueItemsTxt[tEntry.nRow];
++        dwCode = tUnique.dwCode;
++        szInvFile = tUnique.szInvFile;
++    }
++    else if (gnIblisChrTab == 1)
++    {
++        const D2SetItemsTxt& tItem = sgptDataTables->pSetItemsTxt[tEntry.nRow];
++        dwCode = tItem.dwItemCode;
++        szInvFile = tItem.szInvFile;
++    }
++    else
++        return;   // a runeword's base item is the player's choice
++    int nItemId = -1;
++    D2ItemsTxt* pItem = DATATBLS_GetItemRecordFromItemCode(dwCode, &nItemId);
++    if (!pItem)
++        return;
++    if (!szInvFile || !szInvFile[0])
++        szInvFile = pItem->szUniqueInvFile[0] && gnIblisChrTab == 0 ? pItem->szUniqueInvFile : pItem->szInvFile;
++    if (!szInvFile[0])
++        return;
++    int bSame = 1;
++    for (int i = 0; bSame && (szInvFile[i] || gszIblisChrPicture[i]); ++i)
++        bSame = i < (int)sizeof(gszIblisChrPicture) - 1 && szInvFile[i] == gszIblisChrPicture[i];
++    if (!bSame)
++    {
++        if (gpIblisChrPictureCel)
++            ARCHIVE_FreeClientCellFile(gpIblisChrPictureCel);
++        char szPath[128];
++        wsprintfA(szPath, "%s\\items\\%s", gszDataGlobal, szInvFile);
++        gpIblisChrPictureCel = ARCHIVE_LoadClientCellFile(szPath, 0);
++        int n = 0;
++        for (; szInvFile[n] && n < (int)sizeof(gszIblisChrPicture) - 1; ++n)
++            gszIblisChrPicture[n] = szInvFile[n];
++        gszIblisChrPicture[n] = 0;
++    }
++    if (!gpIblisChrPictureCel)
++        return;
++    const int nWidth = pItem->nInvWidth * 29, nHeight = pItem->nInvHeight * 29;
++    const int nLeft = nRight - nWidth - 8;
++    int nTop = nY - 14;
++    if (nTop + nHeight + 8 > gnScreenHeight - 47)
++        nTop = gnScreenHeight - 47 - nHeight - 8;
++    D2GFX_DrawBox(nLeft - 1, nTop - 1, nRight + 1, nTop + nHeight + 9, 0x1F, 5);
++    D2GFX_DrawBox(nLeft, nTop, nRight, nTop + nHeight + 8, 0, 4);
++    D2GfxDataStrc tContext;
++    memset(&tContext, 0, sizeof(tContext));
++    tContext.pCelFile = gpIblisChrPictureCel;
++    tContext.nFrame = 0;
++    TEXTURE_CelDraw(&tContext, nLeft + 4, nTop + 4 + nHeight, -1, 5, 0);
++}
++
+ // The entries the category, the filter and the quality boxes show.
+ static void IBLIS_ChrFilter()
+ {
+@@ -3311,6 +3385,7 @@
+     Unicode wszHidden[16];
+     IBLIS_ChrText("HiddenChronicleEntry", L"???", wszHidden, 16);
+     const int nColor = gnIblisChrTab == 1 ? 2 : 4;   // set items green, uniques and runewords gold, as their names are
++    int nPictureRow = -1;   // the found entry under the mouse, whose picture is drawn over the list (0232)
+     for (int r = 0; r < IBLIS_CHR_ENTRY_ROWS && gnIblisChrTop + r < gnIblisChrShown; ++r)
+     {
+         const IblisChrEntry& tEntry = gaIblisChrEntries[gaIblisChrShown[gnIblisChrTop + r]];
+@@ -3320,6 +3395,8 @@
+             IBLIS_ChrDraw(wszHidden, nLeft + 206, nY, 5);
+             continue;
+         }
++        if (IBLIS_ChrOver(nMouseX, nMouseY, nLeft + 200, nY - 12, nLeft + IBLIS_CHR_W - 8, nY + 12))
++            nPictureRow = r;
+         IBLIS_ChrDraw(IBLIS_ChrName(tEntry.nRow), nLeft + 206, nY, nColor);
+         char szLine[256];
+         if (IBLIS_ChronicleEntry(gaIblisChrType[gnIblisChrTab], IBLIS_ChrKey(tEntry.nRow), 0, szLine, sizeof(szLine)))
+@@ -3330,6 +3407,10 @@
+     }
+     if (!gnIblisChrShown)
+         IBLIS_ChrDrawA("-", nLeft + 206, nListTop, 5);
++    if (nPictureRow >= 0)
++        IBLIS_ChrDrawPicture(gaIblisChrEntries[gaIblisChrShown[gnIblisChrTop + nPictureRow]], nLeft + IBLIS_CHR_W - 10, nListTop + nPictureRow * 24);
++    else
++        IBLIS_ChrFreePicture();
+ 
+     // the category's completion and the pages
+     if (gnIblisChrCategory < gnIblisChrCategories)
