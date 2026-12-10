@@ -1,0 +1,58 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillAma.cpp b/Source/D2Game/SKILLS/SkillAma.cpp
+--- a/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 20:29:03.255806650 -0800
++++ b/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 20:29:02.068291527 -0800
+@@ -1445,6 +1445,54 @@
+ }
+ static const int gbIblisSrvDo174 = (SKILLS_RegisterSrvDoFunction(174, &SKILLS_IblisSrvDo174_CastSeveral), 1);
+ 
++// Iblis Engine (engine/patches/0302): server do 175, a blow that rallies his pets. Each of the caster's pets (his
++// mercenary, summons, timed pets) within the skill's `aurarangecalc` (sub-tiles; 0 or none for any distance) gets the
++// `aurastate` and `aurastat1`-`aurastat6` of the skill its `sumskill1` names, for that skill's `auralencalc` frames, as
++// its warcry (do 68) would give them, at the level `sumsk1calc` gives (this skill's where it gives none above 0); the
++// caster himself gets nothing. First it lands the blow as Bash's do 2 does (the hit its `srvstfunc` 32 rolled). Not
++// this skill's own aurastate: srvstfunc 32 puts that on the caster for the attack. For Iblis: Scions' Taskmaster's
++// Blow. Nothing else names do 175.
++int __fastcall SKILLS_ApplyWarcryStats(D2GameStrc* pGame, D2UnitStrc* pTarget, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel); // 0x005D8290
++typedef void(__fastcall* IblisPetCallback)(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pPet, void* pArg);
++void __fastcall PLAYERPETS_IteratePets(D2GameStrc* pGame, D2UnitStrc* pPlayer, IblisPetCallback pCallback, void* pArg); // 0x00574DE0
++namespace {
++struct IblisRallyArgs { int nSkillId; int nSkillLevel; int nRangeSq; };   // nSkillId: the warcry given (sumskill1)
++}
++static void __fastcall IBLIS_RallyPet(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pPet, void* pArg)
++{
++    const IblisRallyArgs* pArgs = (const IblisRallyArgs*)pArg;
++    if (!pPet || pPet == pPlayer || SUNIT_IsDead(pPet))
++        return;
++    if (pArgs->nRangeSq > 0)
++    {
++        const int nDX = CLIENTS_GetUnitX(pPet) - CLIENTS_GetUnitX(pPlayer);
++        const int nDY = CLIENTS_GetUnitY(pPet) - CLIENTS_GetUnitY(pPlayer);
++        if (nDX * nDX + nDY * nDY > pArgs->nRangeSq)
++            return;
++    }
++    SKILLS_ApplyWarcryStats(pGame, pPet, pPlayer, pArgs->nSkillId, pArgs->nSkillLevel);
++}
++int __fastcall SKILLS_IblisSrvDo175_RallyPets(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pGame || !pUnit || !pSkillsTxtRecord || pUnit->dwUnitType != UNIT_PLAYER)
++        return 0;
++    const int nHit = gpfnSkillSrvDoFunctions[2] ? gpfnSkillSrvDoFunctions[2](pGame, pUnit, nSkillId, nSkillLevel) : 0;
++    const int nWarcry = pSkillsTxtRecord->wSumSkill[0];
++    D2SkillsTxt* pWarcry = nWarcry >= 0 && nWarcry != nSkillId ? SKILLS_GetSkillsTxtRecord(nWarcry) : 0;
++    if (!pWarcry || pWarcry->nAuraState < 0 || pWarcry->nAuraState >= sgptDataTables->nStatesTxtRecordCount)
++        return nHit;
++    int nLevel = (int)pSkillsTxtRecord->dwSumSkCalc[0] >= 0 ? SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwSumSkCalc[0], nSkillId, nSkillLevel) : 0;
++    if (nLevel <= 0)
++        nLevel = nSkillLevel;
++    IblisRallyArgs tArgs = { nWarcry, nLevel, 0 };
++    const int nRange = (int)pSkillsTxtRecord->dwAuraRangeCalc >= 0 ? SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwAuraRangeCalc, nSkillId, nSkillLevel) : 0;
++    tArgs.nRangeSq = nRange > 0 ? nRange * nRange : 0;
++    PLAYERPETS_IteratePets(pGame, pUnit, IBLIS_RallyPet, &tArgs);
++    return 1;
++}
++static const int gbIblisSrvDo175 = (SKILLS_RegisterSrvDoFunction(175, &SKILLS_IblisSrvDo175_RallyPets), 1);
++
+ // Iblis Engine (engine/patches/0197): a passive at low life. A passive skill whose `aurastate` names a state and whose
+ // `auralencalc` gives a life percent keeps that state on its owner while his life is above the percent, and off at or
+ // below it; 1.14d's passive refresh (D2Common SKILLS_RefreshSkill) already drops a passive's stats while its aurastate
