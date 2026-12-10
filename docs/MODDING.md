@@ -530,6 +530,9 @@ the create screen for at most eight.
   `<base>_x` (necromancer_hit_1, necromancer_cantcarry_1, necromancer_act1_complete_andariel), the row named
   `warlock_x` when the sound table has one (the mod adds those rows in `sounds.txt`); the rest stay the base's
   (engine/patches/0009-mod-class-voice.patch). It covers the get-hit, death and event sounds and the spoken lines.
+  A sound not named for the base, its footsteps (heavy_walk_dirt_1 and the rows after it, by floor, walk and run), is
+  the row named with the prefix before the whole name (warlock_heavy_walk_dirt_1) when there is one; give the whole
+  block in 1.14d's order, as a footstep's floor is a row after it. A row of `Volume` 0 silences a sound.
 - **Its skill tab names**: `"skillTabs": ["KEY1", "KEY2", "KEY3"]`, the string keys naming skill pages 1 to 3 (from
   any string table or a mod's `strings/*.json`). The skill tree draws each over the word "Skills", page 3 on top as
   the stock classes have it (engine/patches/0007-class-skill-tabs.patch). Without it the tabs are blank.
