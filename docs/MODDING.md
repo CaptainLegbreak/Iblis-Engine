@@ -433,6 +433,11 @@ the create screen for at most eight.
   second throwing item or a shield is refused, and placing one swaps the other hand's item to the cursor as the game
   does for a bow. The class's art draws the throwing weapon in both hands (its `right` and `left` roles) while the
   other hand holds no weapon. The Scions' Berserker holds his catalysts so.
+- **Its thrown weapons refilled** (with `throwOffhand`; engine/patches/0182-throw-refill.patch): the
+  item_replenish_quantity such a player has beyond his equipped throwing weapons' own (from a passive skill, unlayered
+  or, with passiveitype, in the thrown weapons' layer as the masteries keep theirs; or from the off-hand item) adds one
+  to each stackable throwing weapon in his hands every 2500 / that value frames (at least 25), as the weapon's own
+  stat refills it. Iblis: Scions' War Machine refills this way.
 - **Its voice and body sounds**: `"soundPrefix": "warlock"` plays, in place of each base-class sound named
   `<base>_x` (necromancer_hit_1, necromancer_cantcarry_1, necromancer_act1_complete_andariel), the row named
   `warlock_x` when the sound table has one (the mod adds those rows in `sounds.txt`); the rest stay the base's
