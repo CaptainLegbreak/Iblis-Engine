@@ -245,6 +245,16 @@ Ancients) runs, for the caster, the server do function of each skill its `sumski
 its `sumsk1calc`-`sumsk5calc` gives, or its own level where a calc gives none above 0. Without a row naming do 174
 nothing changes.
 
+### A blow that rallies his pets
+
+A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
+Blow) lands its blow as Bash's do 2 does (give it `srvstfunc` 32 and Bash's melee columns), then gives each of the
+caster's pets (mercenary, summons, timed pets) within its `aurarangecalc` (sub-tiles; 0 for any distance) the
+`aurastate` and `aurastat1`-`aurastat6` of the skill its `sumskill1` names, for that skill's `auralencalc` frames, as
+that skill's warcry would, at the level `sumsk1calc` gives (the blow's own where it gives none above 0). The caster gets
+nothing. The warcry is a row of its own because srvstfunc 32 puts the blow's own `aurastate` on the caster for the
+attack. Without a row naming do 175 nothing changes.
+
 ### A passive at low life
 
 A passive skill whose `aurastate` names a state and whose `auralencalc` gives a life percent
