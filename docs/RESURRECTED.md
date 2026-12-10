@@ -175,7 +175,7 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
        applies no stats. (Corrected 2026-12-09: the ward missile's do 14 runs the skill's do 30, 1.14d's curse,
        which applies the row's aura stats to the monsters around it. So D2R's stats are data, and Grim Ward is
        taken.)
-     - Throwing Mastery: passive_mastery_noconsume needs D2R's code.
+     - Throwing Mastery: passive_mastery_noconsume needed D2R's code (taken with 0202, below).
    - **Druid (2026-12-09): 19 of 20 taken.**
      - The summons:
        - Raven, Plague Poppy, Spirit Wolf, Fenris and Grizzly: their new damage, synergies and pierce passives.
@@ -266,7 +266,10 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      calc2-4 and srvmissilea (monstercorpseexplode). No 1.14d function reads them for do 56. No D2R server reader was found
      either: not do 56 (0x14055C080), its pet setters (0x14055B040, 0x14055EF80, 0x14055FB50, 0x14055EC60), nor the event
      table. So they do nothing here; if a reader turns up later, it gets its own step.
-   - **Still held for code (2):** Throwing Mastery and Leap Attack. Leap Attack's missile now comes with R5, but D2R rewrote its start 41 and do 78.
+   - **Throwing Mastery (2026-12-09, engine/patches/0202): taken.** Its masteries and pierce were already read on the
+     thrown-weapon layer (0183). 0202 reads D2R's no-consume chance. Its replenish-on-crit (passivestat6) waits for D2R's
+     launch-time crits, so it does nothing yet.
+   - **Still held for code (1):** Leap Attack. Leap Attack's missile now comes with R5, but D2R rewrote its start 41 and do 78.
      - 12 rows remain held.
    - **R3 so far:**
      - 120 player and 24 monster rows taken.
