@@ -906,14 +906,32 @@ def world_changes(load, column, a, plans, fix, report, d2r_text):
     for r in br:
         for c in ('skill2', 'skill1'):
             desc_of_skill.setdefault((norm(cell(r, bi['hireling'])), norm(cell(r, bi[c]))), norm(cell(r, bi['hiredesc'])))
-    out_rows, bad = [], []
+    # 1.14d's columns D2R renamed or dropped: SubType (D2R's *SubType comment), Resist and Resist/Lvl (D2R gives each
+    # element its own, all four alike: ResistFire), and the art and sharing columns (Share, WType1-2, Head, Torso,
+    # Weapon, Shield), which D2R keeps elsewhere: 1.14d's, from the same row or that mercenary type's
+    renamed = {'subtype': '*subtype', 'resist': 'resistfire', 'resist/lvl': 'resistfire/lvl'}
+    kept_cols = ('share', 'wtype1', 'wtype2', 'head', 'torso', 'weapon', 'shield')
+    row_of = {hkey(r, bi): r for r in br}
+    type_row = {}
+    for r in br:
+        type_row.setdefault((norm(cell(r, bi['hireling'])), norm(cell(r, bi['version']))), r)
+        type_row.setdefault((norm(cell(r, bi['hireling'])), None), r)
+    out_rows, bad, extra = [], [], []
     for r in dr:
         if not norm(cell(r, di['hireling'])):
             continue
+        old_row = row_of.get(hkey(r, di)) or type_row.get((norm(cell(r, di['hireling'])), norm(cell(r, di['version'])))) \
+            or type_row.get((norm(cell(r, di['hireling'])), None))
+        extra.append({'HiringMaxLevelDifference': norm(cell(r, di.get('hiringmaxleveldifference', -1))),
+                      'equivalentcharclass': norm(cell(r, di.get('equivalentcharclass', -1)))})
         row = []
         for c in bh:
             cl = c.lower()
             v = norm(cell(r, di[cl])) if cl in di else ''
+            if cl in renamed and cl not in di:
+                v = norm(cell(r, di.get(renamed[cl], -1)))
+            if cl in kept_cols and cl not in di:
+                v = norm(cell(old_row, bi[cl])) if old_row else ''
             if cl == 'hiredesc':
                 v = desc_of_row.get(hkey(r, di)) or desc_of_skill.get((norm(cell(r, di['hireling'])), norm(cell(r, di['skill2'])))) \
                     or desc_of_skill.get((norm(cell(r, di['hireling'])), norm(cell(r, di['skill1'])))) or ''
@@ -932,6 +950,11 @@ def world_changes(load, column, a, plans, fix, report, d2r_text):
             for row in out_rows:
                 f.write('\t'.join(row) + '\r\n')
         report.append('hireling      %d rows, D2R\'s whole table (whole table in data\\global\\excel)' % len(out_rows))
+        # D2R's level window and equivalent class, as the engine's columns (engine/patches/0205)
+        cols = {n + 1: dict({bh[0]: row[0]}, **{k: v for k, v in e.items() if v}) for n, (row, e) in enumerate(zip(out_rows, extra))
+                if any(e.values())}
+        if cols:
+            merge_update(a.out, 'hireling', bh[0], cols)
 
     # Skill descriptions (R6): only with D2R's string files, whose keys D2R's rows name
     if d2r_text:
