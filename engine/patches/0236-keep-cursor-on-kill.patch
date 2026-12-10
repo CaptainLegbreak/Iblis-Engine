@@ -1,0 +1,67 @@
+diff -ruN a/Source/D2Client/UNIT/Monster.cpp b/Source/D2Client/UNIT/Monster.cpp
+--- a/Source/D2Client/UNIT/Monster.cpp	2026-12-10 15:08:36.447461932 -0800
++++ b/Source/D2Client/UNIT/Monster.cpp	2026-12-10 15:08:27.498923776 -0800
+@@ -386,6 +386,8 @@
+     return 0;
+ }
+ 
++extern "C" int IBLIS_KeepCursorOnKill();   // Iblis Engine: UNIT/Player.cpp (0236)
++
+ // 0x004AE080
+ extern "C" int __fastcall NPCMENU_GetMonsterTypeFlags(D2UnitStrc* pUnit, unsigned short nMask)
+ {
+@@ -2103,7 +2105,7 @@
+         pUnit->dwLastHitClass = pCommand->nParam18;
+         if (SELECT_GetSelectedUnit() == pUnit)
+         {
+-            if (!(GAME_GetLeftClickState() & 8) && !(GAME_GetRightClickState() & 8))
++            if ((!(GAME_GetLeftClickState() & 8) && !(GAME_GetRightClickState() & 8)) || IBLIS_KeepCursorOnKill())   // Iblis Engine (0236)
+             {
+                 SELECT_ClearSelection();
+             }
+diff -ruN a/Source/D2Client/UNIT/Player.cpp b/Source/D2Client/UNIT/Player.cpp
+--- a/Source/D2Client/UNIT/Player.cpp	2026-12-10 15:08:37.053418758 -0800
++++ b/Source/D2Client/UNIT/Player.cpp	2026-12-10 15:08:27.498419984 -0800
+@@ -363,6 +363,24 @@
+ 
+ int gbPlayerCommandPending;                                                                                     // 0x007A5264
+ 
++
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++
++// Iblis Engine: D2R's skills.txt KeepCursorStateOnKill (engine/patches/0236). When the selected unit dies while a mouse
++// button is held, 1.14d resets the mouse state, so the player must press again; D2R, when the skill the player is using
++// has the column (0x1401A4931, 0x1400FF60D), only drops the selection and keeps the button's state, so the held attack
++// or spell goes on at what is under the cursor.
++extern "C" int IBLIS_KeepCursorOnKill()
++{
++    static const int nColumn = IBLIS_ModColumnId("skills", "keepcursorstateonkill");
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    D2SkillStrc* pSkill = pPlayer ? UNITS_GetUsedSkill(pPlayer) : 0;
++    if (!pSkill)
++        return 0;
++    return IBLIS_ModColumnInt(nColumn, SKILLS_GetSkillIdFromSkill(pSkill, __FILE__, __LINE__), 0) > 0;
++}
++
+ // 0x0045C460
+ int __fastcall DATATBLS_GetMonStatsTxtRecordCount()
+ {
+@@ -923,7 +941,7 @@
+         pUnit->dwLastHitClass = pTarget->nParam3;
+         if (SELECT_GetSelectedUnit() == pUnit)
+         {
+-            if (!(GAME_GetLeftClickState() & 8) && !(GAME_GetRightClickState() & 8)) SELECT_ClearSelection();
++            if ((!(GAME_GetLeftClickState() & 8) && !(GAME_GetRightClickState() & 8)) || IBLIS_KeepCursorOnKill()) SELECT_ClearSelection();   // Iblis Engine: KeepCursorStateOnKill (0236)
+             else
+             {
+                 GAME_ResetMouseState();
+@@ -2419,7 +2437,7 @@
+         pUnit->dwLastHitClass = pTarget->nParam3;
+         if (SELECT_GetSelectedUnit() == pUnit)
+         {
+-            if (!(GAME_GetLeftClickState() & 8) && !(GAME_GetRightClickState() & 8)) SELECT_ClearSelection();
++            if ((!(GAME_GetLeftClickState() & 8) && !(GAME_GetRightClickState() & 8)) || IBLIS_KeepCursorOnKill()) SELECT_ClearSelection();   // Iblis Engine: KeepCursorStateOnKill (0236)
+             else
+             {
+                 GAME_ResetMouseState();
