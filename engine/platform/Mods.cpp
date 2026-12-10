@@ -3661,6 +3661,8 @@ static const char* const kIntColumns[][2] = {
     { "charstats", "healthpotionpercent" },   // 0223: the percent of a healing potion the class gets
     { "charstats", "manapotionpercent" },     // 0223: the percent of a mana potion the class gets
     { "levels", "preventtownportal" },        // 0224: no Town Portal from the level
+    { "skills", "continuecastunselected" },   // 0238: with no target, the skill in use goes on at the cursor
+    { "skills", "clearselectedonhold" },      // 0238: a press lets the hover go while the skill is in use
     { "skills", "keepcursorstateonkill" },    // 0236: a kill while the button is held keeps the button's state
     { "monstats2", "spawnuniquestate" },      // 0230: a state every monster of the class gets when it spawns (D2R's SpawnUniqueMod hidedead)
     { "monstats", "bindminlevel" },           // 0226: Bind Demon's least base level for the monster, any quality

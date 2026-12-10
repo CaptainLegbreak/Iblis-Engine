@@ -351,7 +351,8 @@ def slots(header):
 ENGINE_INT_COLUMNS = {
     'monstats': ('Id', ['nopreventmonsterheal', 'CannotHerald', 'CannotDesecrate', 'ShieldBlockOverride']),   # 0218
     'difficultylevels': ('Name', ['MonsterFireEnchantExplosionDamagePercent']),   # 0219
-    'skills': ('skill', ['localdelay', 'alwayshit', 'prgchargesconsumed', 'srvstopfunc', 'KeepCursorStateOnKill']),   # 0220, 0222, 0236
+    'skills': ('skill', ['localdelay', 'alwayshit', 'prgchargesconsumed', 'srvstopfunc', 'KeepCursorStateOnKill',
+                         'ContinueCastUnselected', 'ClearSelectedOnHold']),   # 0220, 0222, 0236, 0238
     'charstats': ('class', ['MinimumCastingDelay', 'HealthPotionPercent', 'ManaPotionPercent']),   # 0220, 0223
     'levels': ('Name', ['PreventTownPortal']),   # 0224
     'uniqueitems': ('index', ['DropConditionCalc']),   # 0227 (a condition, kept as text)

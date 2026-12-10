@@ -1,0 +1,86 @@
+diff -ruN a/Source/D2Client/UNIT/Player.cpp b/Source/D2Client/UNIT/Player.cpp
+--- a/Source/D2Client/UNIT/Player.cpp	2026-12-10 15:42:25.151310789 -0800
++++ b/Source/D2Client/UNIT/Player.cpp	2026-12-10 15:42:18.442631125 -0800
+@@ -381,6 +381,28 @@
+     return IBLIS_ModColumnInt(nColumn, SKILLS_GetSkillIdFromSkill(pSkill, __FILE__, __LINE__), 0) > 0;
+ }
+ 
++void __cdecl SELECT_UnlockHover(); // 0x00466FF0
++
++// Iblis Engine: the skill the player is using, when its skills.txt has the engine's column (0238); else 0.
++static D2SkillStrc* PLAYER_IblisUsedSkillWith(D2UnitStrc* pPlayer, int nColumn)
++{
++    D2SkillStrc* pSkill = pPlayer ? UNITS_GetUsedSkill(pPlayer) : 0;
++    if (!pSkill || IBLIS_ModColumnInt(nColumn, SKILLS_GetSkillIdFromSkill(pSkill, __FILE__, __LINE__), 0) <= 0)
++        return 0;
++    return pSkill;
++}
++
++// Iblis Engine: D2R's skills.txt ClearSelectedOnHold (Inferno, Arctic Blast; 0238). A press of a skill button with a
++// target while the skill the player is using has it lets the hover go, as D2R's left and right skill presses do
++// (0x1401013D3, 0x140101FC9: they unlock the hover before the command), so the held stream follows the cursor instead
++// of staying on the unit first pressed on.
++static void PLAYER_IblisClearSelectedOnHold(D2PlayerCmdStrc* pCmd)
++{
++    static const int nColumn = IBLIS_ModColumnId("skills", "clearselectedonhold");
++    if (pCmd->pTarget && PLAYER_IblisUsedSkillWith(pCmd->pPlayer, nColumn))
++        SELECT_UnlockHover();
++}
++
+ // 0x0045C460
+ int __fastcall DATATBLS_GetMonStatsTxtRecordCount()
+ {
+@@ -1765,6 +1787,21 @@
+             return;
+         }
+ 
++        // Iblis Engine: D2R's skills.txt ContinueCastUnselected (Inferno, Arctic Blast, Blade Fury; 0238). With no
++        // target where 1.14d walks to the cursor, the skill the player is using goes on at the cursor when it has the
++        // column and the button's skill is that skill, as D2R's 0x140102667 does
++        {
++            static const int nContinue = IBLIS_ModColumnId("skills", "continuecastunselected");
++            D2SkillStrc* pUsed = PLAYER_IblisUsedSkillWith(pCmd->pPlayer, nContinue);
++            int nUseState = 0;
++            if (pUsed && *ppSkill && SKILLS_GetSkillIdFromSkill(pUsed, __FILE__, __LINE__) == SKILLS_GetSkillIdFromSkill(*ppSkill, __FILE__, __LINE__)
++                && PLAYER_CheckSkillUse(ppSkill, &nUseState, pCmd->pPlayer))
++            {
++                PLAYER_SendCommand(0, pCmd);
++                SELECT_RefreshHoverUnit(0);
++                return;
++            }
++        }
+         if (!PLAYER_ClampTarget(pCmd->pPlayer, pCmd))
+             return;
+         PLAYER_WalkTo(pCmd->nArg, pPlayer, pCmd->nX, pCmd->nY);
+@@ -1926,6 +1963,7 @@
+ // 0x004629A0
+ static int PLAYER_CmdLeftSkill(D2PlayerCmdStrc* pCmd)
+ {
++    PLAYER_IblisClearSelectedOnHold(pCmd);   // Iblis Engine (0238)
+     if (!PLAYER_FilterCommandMessage(pCmd))
+         return 1;
+ 
+@@ -1953,6 +1991,7 @@
+ // 0x00462A20
+ static int PLAYER_CmdLeftSkillMove(D2PlayerCmdStrc* pCmd)
+ {
++    PLAYER_IblisClearSelectedOnHold(pCmd);   // Iblis Engine (0238)
+     int bChanged = 0;
+     if (!PLAYER_FilterCommandMessage(pCmd))
+         return 1;
+@@ -2019,6 +2058,7 @@
+ // 0x00462BA0
+ static int PLAYER_CmdRightSkill(D2PlayerCmdStrc* pCmd)
+ {
++    PLAYER_IblisClearSelectedOnHold(pCmd);   // Iblis Engine (0238)
+     if (!PLAYER_FilterCommandMessage(pCmd))
+         return 1;
+ 
+@@ -2042,6 +2082,7 @@
+ // 0x00462C20
+ static int PLAYER_CmdRightSkillMove(D2PlayerCmdStrc* pCmd)
+ {
++    PLAYER_IblisClearSelectedOnHold(pCmd);   // Iblis Engine (0238)
+     if (!PLAYER_FilterCommandMessage(pCmd))
+         return 1;
+ 
