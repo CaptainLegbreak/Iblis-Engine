@@ -3563,6 +3563,11 @@ static const char* const kIntColumns[][2] = {
     { "charstats", "healthpotionpercent" },   // 0223: the percent of a healing potion the class gets
     { "charstats", "manapotionpercent" },     // 0223: the percent of a mana potion the class gets
     { "levels", "preventtownportal" },        // 0224: no Town Portal from the level
+    { "monstats", "bindminlevel" },           // 0226: Bind Demon's least base level for the monster, any quality
+    { "superuniques", "bindhp" },             // 0226: a superunique's own monpet.txt row: its bind life percent,
+    { "superuniques", "boundmaxhp" },         // its bound life cap,
+    { "superuniques", "boundmaxhpplayer" },   // what each player past the first adds to it,
+    { "superuniques", "bindminlevel" },       // and Bind Demon's least base level for it
     { "skills", "manawhole" },               // 0312: 1: the row's cost at a level in whole points, the fraction dropped (Diablo's Fire Bolt)
     { "skills", "manacharlevel" },           // 0312: whole points of mana each character level adds (Diablo's Healing: 2)
     { "monstats", "hitmaxlifedrain" },        // 0311: whole points of maximum life a landed melee hit takes for good (Diablo's Black Death)
@@ -3619,6 +3624,243 @@ extern "C" int IBLIS_ShowItemsToggle()
     return bToggle;
 }
 
+// D2R's text columns the engine keeps beside a table, by record, as kIntColumns (engine/patches/0225): monpet.txt's
+// Consume bonuses, which resurrected_tables.py writes as monstats.txt columns by the monster they belong to.
+static const char* const kStrColumns[][2] = {
+    { "monstats", "consumestat1" }, { "monstats", "consumepar1" }, { "monstats", "consumecalc1" },
+    { "monstats", "consumestat2" }, { "monstats", "consumepar2" }, { "monstats", "consumecalc2" },
+    { "monstats", "consumestat3" }, { "monstats", "consumepar3" }, { "monstats", "consumecalc3" },
+    { "monstats", "consumestat4" }, { "monstats", "consumepar4" }, { "monstats", "consumecalc4" },
+    { "monstats", "consumestat5" }, { "monstats", "consumepar5" }, { "monstats", "consumecalc5" },
+    { "superuniques", "consumestat1" }, { "superuniques", "consumepar1" }, { "superuniques", "consumecalc1" },   // 0226
+    { "superuniques", "consumestat2" }, { "superuniques", "consumepar2" }, { "superuniques", "consumecalc2" },
+    { "superuniques", "consumestat3" }, { "superuniques", "consumepar3" }, { "superuniques", "consumecalc3" },
+    { "superuniques", "consumestat4" }, { "superuniques", "consumepar4" }, { "superuniques", "consumecalc4" },
+    { "superuniques", "consumestat5" }, { "superuniques", "consumepar5" }, { "superuniques", "consumecalc5" },
+    { "uniqueitems", "dropconditioncalc" },   // 0227: D2R's condition on a unique's random roll (the Sunder charms: Hell)
+};
+static const int knStrColumns = (int)(sizeof(kStrColumns) / sizeof(kStrColumns[0]));
+
+static std::vector<std::string>* StrColumnValues()
+{
+    static std::vector<std::string> aValues[sizeof(kStrColumns) / sizeof(kStrColumns[0])];
+    return aValues;
+}
+
+static bool IsStrColumn(const std::string& sTable, const std::string& sColumn)
+{
+    const std::string sName = Lower(sColumn);
+    for (int i = 0; i < knStrColumns; ++i)
+        if (sTable == kStrColumns[i][0] && sName == kStrColumns[i][1])
+            return true;
+    return false;
+}
+
+static const std::string& StrColumn(int nId, int nRecord)
+{
+    static const std::string sEmpty;
+    if (nId < 0 || nId >= knStrColumns || nRecord < 0 || (size_t)nRecord >= StrColumnValues()[nId].size())
+        return sEmpty;
+    return StrColumnValues()[nId][(size_t)nRecord];
+}
+
+// The id of table szTable's text column szColumn (kStrColumns), -1 for one the engine doesn't keep, and record nRecord's
+// text in it ("" when blank or absent) (0227).
+extern "C" int IBLIS_ModTextColumnId(const char* szTable, const char* szColumn)
+{
+    for (int i = 0; i < knStrColumns; ++i)
+        if (_stricmp(szTable, kStrColumns[i][0]) == 0 && _stricmp(szColumn, kStrColumns[i][1]) == 0)
+            return i;
+    return -1;
+}
+
+extern "C" const char* IBLIS_ModColumnText(int nId, int nRecord)
+{
+    return StrColumn(nId, nRecord).c_str();
+}
+
+// itemstatcost.txt's names by record (the merged table), for a column that names a stat
+static std::vector<std::string>& StatNames()
+{
+    static std::vector<std::string> aNames;
+    return aNames;
+}
+
+static std::vector<std::string>& SkillNames();
+
+// D2R's skill calc as monpet.txt's Consume bonuses write it: numbers, + - * /, comparisons, && ||, !, ?:, ( ),
+// min(a,b), max(a,b), diff (the game's difficulty, 1 Normal to 3 Hell) and sksrc('Skill'.lvl) or .blvl (the
+// caster's level in that skill, with or without its bonuses), as D2R's calc functions read them.
+struct ConsumeCalc
+{
+    const char* p;
+    int nDiff;
+    int (*pfnSkill)(void* pCtx, int nSkill, int bBase);
+    void* pCtx;
+    bool bBad = false;
+
+    void Space() { while (*p == ' ' || *p == '\t' || *p == '"') ++p; }
+    bool Eat(const char* sz)
+    {
+        Space();
+        const size_t n = std::strlen(sz);
+        if (std::strncmp(p, sz, n) != 0)
+            return false;
+        p += n;
+        return true;
+    }
+    int Primary()
+    {
+        Space();
+        if (Eat("("))
+        {
+            const int n = Ternary();
+            if (!Eat(")")) bBad = true;
+            return n;
+        }
+        if (Eat("-")) return -Primary();
+        if (Eat("!")) return !Primary();
+        if (*p >= '0' && *p <= '9')
+        {
+            int n = 0;
+            while (*p >= '0' && *p <= '9') n = n * 10 + (*p++ - '0');
+            return n;
+        }
+        if (Eat("min(") || Eat("max("))
+        {
+            const bool bMin = p[-4] == 'm' && p[-3] == 'i';
+            const int a = Ternary();
+            if (!Eat(",")) bBad = true;
+            const int b = Ternary();
+            if (!Eat(")")) bBad = true;
+            return bMin ? (a < b ? a : b) : (a > b ? a : b);
+        }
+        if (Eat("diff")) return nDiff;
+        if (Eat("sksrc"))
+        {
+            if (!Eat("(") || !Eat("'")) { bBad = true; return 0; }
+            const char* pName = p;
+            while (*p && *p != '\'') ++p;
+            const std::string sName = Lower(std::string(pName, (size_t)(p - pName)));
+            if (*p) ++p;
+            if (!Eat(".")) { bBad = true; return 0; }
+            const bool bBase = Eat("blvl");
+            if (!bBase && !Eat("lvl")) { bBad = true; return 0; }
+            if (!Eat(")")) bBad = true;
+            const auto& aNames = SkillNames();
+            for (size_t i = 0; i < aNames.size(); ++i)
+                if (aNames[i] == sName)
+                    return pfnSkill ? pfnSkill(pCtx, (int)i, bBase ? 1 : 0) : 0;
+            return 0;
+        }
+        bBad = true;
+        return 0;
+    }
+    int Product()
+    {
+        int n = Primary();
+        for (;;)
+        {
+            if (Eat("*")) n *= Primary();
+            else if (Eat("/")) { const int d = Primary(); n = d ? n / d : 0; }
+            else return n;
+        }
+    }
+    int Sum()
+    {
+        int n = Product();
+        for (;;)
+        {
+            Space();
+            if (*p == '+') { ++p; n += Product(); }
+            else if (*p == '-') { ++p; n -= Product(); }
+            else return n;
+        }
+    }
+    int Compare()
+    {
+        int n = Sum();
+        for (;;)
+        {
+            if (Eat("==")) n = n == Sum();
+            else if (Eat("!=")) n = n != Sum();
+            else if (Eat("<=")) n = n <= Sum();
+            else if (Eat(">=")) n = n >= Sum();
+            else if (Eat("<")) n = n < Sum();
+            else if (Eat(">")) n = n > Sum();
+            else return n;
+        }
+    }
+    int Logic()
+    {
+        int n = Compare();
+        for (;;)
+        {
+            if (Eat("&&")) { const int b = Compare(); n = n && b; }
+            else if (Eat("||")) { const int b = Compare(); n = n || b; }
+            else return n;
+        }
+    }
+    int Ternary()
+    {
+        const int n = Logic();
+        if (!Eat("?"))
+            return n;
+        const int a = Ternary();
+        if (!Eat(":")) bBad = true;
+        const int b = Ternary();
+        return n ? a : b;
+    }
+};
+
+// Consume bonus nIndex (0-4) of monstats record nMonster (monpet.txt's consumestat, consumepar, consumecalc, D2R's
+// 0x140521970), or of superunique nSuperUnique's own row when it has bonuses (0226; -1 for none): 1 and the stat, its
+// layer and value, or 0 where the row has none or names what the game lacks.
+extern "C" int IBLIS_ModConsumeBonus(int nMonster, int nSuperUnique, int nIndex, int nDiff,
+    int (*pfnSkill)(void* pCtx, int nSkill, int bBase), void* pCtx, int* pnStat, int* pnLayer, int* pnValue)
+{
+    if (nIndex < 0 || nIndex > 4)
+        return 0;
+    int nBase = 0;
+    if (nSuperUnique >= 0)
+        for (int i = 0; i < 15; i += 3)
+            if (!StrColumn(15 + i, nSuperUnique).empty())
+            {
+                nBase = 15;
+                nMonster = nSuperUnique;
+            }
+    const std::string sStat = Lower(StrColumn(nBase + nIndex * 3, nMonster));
+    if (sStat.empty())
+        return 0;
+    int nStat = -1;
+    const auto& aStats = StatNames();
+    for (size_t i = 0; i < aStats.size(); ++i)
+        if (aStats[i] == sStat)
+            nStat = (int)i;
+    if (nStat < 0)
+        return 0;
+    int nLayer = 0;
+    const std::string sPar = Lower(StrColumn(nBase + nIndex * 3 + 1, nMonster));
+    if (!sPar.empty())
+    {
+        nLayer = -1;
+        const auto& aSkills = SkillNames();
+        for (size_t i = 0; i < aSkills.size() && nLayer < 0; ++i)
+            if (aSkills[i] == sPar)
+                nLayer = (int)i;
+        if (nLayer < 0)
+            nLayer = std::atoi(sPar.c_str());
+    }
+    ConsumeCalc tCalc = { StrColumn(nBase + nIndex * 3 + 2, nMonster).c_str(), nDiff, pfnSkill, pCtx };
+    const int nValue = tCalc.Ternary();
+    if (tCalc.bBad)
+        return 0;
+    *pnStat = nStat;
+    *pnLayer = nLayer;
+    *pnValue = nValue;
+    return 1;
+}
+
 // D2R's per-skill cooldowns (skills.txt localdelay, engine/patches/0220): when each unit's skill is usable again, by
 // unit type and id, on a steady clock, so the game's server and the client of the same process see the same entry
 // (D2R keeps it as stat skill_cooldown on state cooldown, which its client learns some other way). A frame is 40 ms.
@@ -3667,7 +3909,7 @@ extern "C" int IBLIS_SkillCooldownLeft(int nUnitType, int nUnitId, int nSkill)
 // passed to the game's parser.
 static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn)
 {
-    if (IsIntColumn(sTable, sColumn))
+    if (IsIntColumn(sTable, sColumn) || IsStrColumn(sTable, sColumn))
         return true;
     if (sTable == "missiles")
         return Lower(sColumn) == "radius";   // D2R's missiles.txt Radius, a formula (IBLIS_ModMissileRadius)
@@ -3990,6 +4232,7 @@ struct TerrorZones
     unsigned long long nSeed = 0;
     long long nStart = 0;                   // start_time_utc, seconds since 1970
     int nMinutes = 30;
+    int nBreakMinutes = 0;                  // break_duration_minutes: no zone after each zone's time, for this long
 };
 
 static long long ParseUtc(const std::string& sTime)
@@ -4038,6 +4281,24 @@ static const TerrorZones& Terror()
     const Json& tConfig = pList->aItems[0];
     auto Number = [](const Json* pValue, double fDefault) { return pValue && pValue->eType == Json::Number ? pValue->fValue : fDefault; };
     tZones.nSeed = (unsigned long long)Number(tConfig.Get("seed"), 0);
+    // the seed is a 64-bit number a double can't hold: read it from the text (D2R's 0x14035A43C keeps all of it)
+    {
+        const size_t nKey = sText.find("\"seed\"");
+        if (nKey != std::string::npos)
+        {
+            size_t i = sText.find(':', nKey);
+            if (i != std::string::npos)
+            {
+                ++i;
+                while (i < sText.size() && (sText[i] == ' ' || sText[i] == '\t' || sText[i] == '"'))
+                    ++i;
+                tZones.nSeed = std::strtoull(sText.c_str() + i, nullptr, 10);
+            }
+        }
+    }
+    tZones.nBreakMinutes = (int)Number(tConfig.Get("break_duration_minutes"), 0);
+    if (tZones.nBreakMinutes < 0)
+        tZones.nBreakMinutes = 0;
     tZones.nMinutes = (int)Number(tConfig.Get("zone_duration_minutes"), 30);
     if (tZones.nMinutes <= 0)
         tZones.nMinutes = 30;
@@ -4117,7 +4378,91 @@ static const TerrorZones& Terror()
     return tZones;
 }
 
-// The terrorized zone now, or -1 (the option off, or no mod has D2R's file).
+// SHA-1 of an 8-byte number (its bytes low first), the first four bytes of the digest as a little-endian number:
+// D2R's 0x14035E2D0, which draws the Terror Zone schedule (SHA-1 at 0x141233520/0x141233370/0x141233440).
+static unsigned int TerrorHash(unsigned long long nValue)
+{
+    unsigned int h[5] = { 0x67452301u, 0xEFCDAB89u, 0x98BADCFEu, 0x10325476u, 0xC3D2E1F0u };
+    unsigned char aBlock[64] = {};
+    for (int i = 0; i < 8; ++i)
+        aBlock[i] = (unsigned char)(nValue >> (8 * i));
+    aBlock[8] = 0x80;
+    aBlock[63] = 64;   // the length in bits, big-endian
+    unsigned int w[80];
+    for (int i = 0; i < 16; ++i)
+        w[i] = (unsigned int)aBlock[4 * i] << 24 | (unsigned int)aBlock[4 * i + 1] << 16 | (unsigned int)aBlock[4 * i + 2] << 8 | aBlock[4 * i + 3];
+    for (int i = 16; i < 80; ++i)
+    {
+        const unsigned int x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16];
+        w[i] = x << 1 | x >> 31;
+    }
+    unsigned int a = h[0], b = h[1], c = h[2], d = h[3], e = h[4];
+    for (int i = 0; i < 80; ++i)
+    {
+        unsigned int f, k;
+        if (i < 20) { f = (b & c) | (~b & d); k = 0x5A827999u; }
+        else if (i < 40) { f = b ^ c ^ d; k = 0x6ED9EBA1u; }
+        else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDCu; }
+        else { f = b ^ c ^ d; k = 0xCA62C1D6u; }
+        const unsigned int t = (a << 5 | a >> 27) + f + e + k + w[i];
+        e = d; d = c; c = b << 30 | b >> 2; b = a; a = t;
+    }
+    h[0] += a;
+    // the digest's first four bytes are h0's, big-endian; read as a little-endian number
+    return (h[0] >> 24) | (h[0] >> 8 & 0xFF00u) | (h[0] << 8 & 0xFF0000u) | (h[0] << 24);
+}
+
+// The zone of schedule window nWindow, as D2R's 0x14035C6B0 picks it (state reset by 0x14035CAE0): the zones start
+// with equal weights, but for one drawn from the window before the first; each window draws a number in [0, 1) from
+// SHA-1 of (start + window x period) XOR seed and takes the first zone whose running weight passes it; that zone's
+// weight is shared out among all and it drops to 0, so a zone never comes twice running. Kept from call to call.
+static int TerrorZoneOfWindow(const TerrorZones& tZones, long long nWindow, long long nPeriod)
+{
+    static std::vector<double> aWeights;
+    static long long nLast = -1;
+    static int nZone = 0;
+    static const TerrorZones* pFor = nullptr;
+    const int nCount = (int)tZones.aZones.size();
+    if (nCount < 2)
+        return 0;
+    if (pFor != &tZones || nWindow < nLast)
+        nLast = -1;
+    pFor = &tZones;
+    const double fUnit = 1.0 / 4294967296.0;
+    if (nLast < 0)
+    {
+        const unsigned int nFirst = TerrorHash((unsigned long long)(tZones.nStart - nPeriod) ^ tZones.nSeed);
+        const int nSkip = (int)(nFirst * fUnit * nCount);
+        aWeights.assign((size_t)nCount, 1.0 / (nCount - 1));
+        if (nSkip >= 0 && nSkip < nCount)
+            aWeights[(size_t)nSkip] = 0.0;
+    }
+    for (long long i = nLast + 1; i <= nWindow; ++i)
+    {
+        const double fDraw = TerrorHash((unsigned long long)(nPeriod * i + tZones.nStart) ^ tZones.nSeed) * fUnit;
+        int nPick = nCount - 1;
+        double fShare = 0.0, fSum = 0.0;
+        for (int j = 0; j < nCount; ++j)
+        {
+            fSum += aWeights[(size_t)j];
+            if (fSum > fDraw)
+            {
+                nPick = j;
+                fShare = aWeights[(size_t)j] / (nCount - 1);
+                break;
+            }
+        }
+        for (double& f : aWeights)
+            f += fShare;
+        aWeights[(size_t)nPick] = 0.0;
+        nZone = nPick;
+        nLast = i;
+    }
+    return nZone;
+}
+
+// The terrorized zone now, or -1 (the option off, no mod has D2R's file, or a break between zones). D2R's schedule
+// (0x14035B380, from the file's start time, zone and break minutes and seed; 2026-12-10).
 static int TerrorZoneNow()
 {
     const TerrorZones& tZones = Terror();
@@ -4127,19 +4472,14 @@ static int TerrorZoneNow()
     if (nForced >= 0)
         return nForced < (int)tZones.aZones.size() ? nForced : -1;
     const long long nNow = (long long)std::time(nullptr);
-    const long long nWindow = nNow > tZones.nStart ? (nNow - tZones.nStart) / (60LL * tZones.nMinutes) : 0;
-    // a fixed shuffle of the zones from the seed (xorshift64), then one zone per window in that order
-    const size_t nCount = tZones.aZones.size();
-    std::vector<int> aOrder(nCount);
-    for (size_t i = 0; i < nCount; ++i)
-        aOrder[i] = (int)i;
-    unsigned long long x = tZones.nSeed ? tZones.nSeed : 0x9E3779B97F4A7C15ULL;
-    for (size_t i = nCount - 1; i > 0; --i)
-    {
-        x ^= x << 13; x ^= x >> 7; x ^= x << 17;
-        std::swap(aOrder[i], aOrder[(size_t)(x % (i + 1))]);
-    }
-    return aOrder[(size_t)(nWindow % (long long)nCount)];
+    const long long nPeriod = 60LL * (tZones.nMinutes + tZones.nBreakMinutes);
+    const long long nSince = nNow - tZones.nStart;
+    const long long nWindow = nSince >= 0 ? nSince / nPeriod : (nSince - nPeriod + 1) / nPeriod;
+    if (nWindow < 0)
+        return -1;
+    if (tZones.nBreakMinutes > 0 && nNow >= tZones.nStart + nWindow * nPeriod + 60LL * tZones.nMinutes)
+        return -1;
+    return TerrorZoneOfWindow(tZones, nWindow, nPeriod);
 }
 
 // 1 when levels.txt row nLevel is in the terrorized zone.
@@ -6865,6 +7205,14 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
         }
     }
     // properties.txt's codes and skills.txt's names by record, for D2R's property groups (PropertyGroups below)
+    if (sTable == "itemstatcost")   // (0225) the stats by name, for kStrColumns that name one
+    {
+        auto& aNames = StatNames();
+        aNames.clear();
+        for (const auto& aRow : aRows)
+            if (!aRow.empty() && aRow[0] != "Expansion")
+                aNames.push_back(Lower(aRow[0]));
+    }
     if (sTable == "skills")
     {
         auto& aNames = SkillNames();
@@ -6883,6 +7231,28 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
     }
     // The engine's own columns (IsEngineColumn): kept by row, then left out of what the game parses.
     const size_t nTableColumns = SplitTabs(aLines[0]).size();
+    // kStrColumns: likewise, as text (0225)
+    for (int nId = 0; nId < knStrColumns; ++nId)
+    {
+        if (sTable != kStrColumns[nId][0])
+            continue;
+        std::vector<std::string>& aValues = StrColumnValues()[nId];
+        aValues.clear();
+        for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
+        {
+            if (Lower(aHeader[nColumn]) != kStrColumns[nId][1])
+                continue;
+            for (const auto& aRow : aRows)
+            {
+                if (!aRow.empty() && aRow[0] == "Expansion")
+                    continue;
+                std::string sValue = nColumn < aRow.size() ? aRow[nColumn] : std::string();
+                if (sValue.size() >= 2 && sValue.front() == '"' && sValue.back() == '"')
+                    sValue = sValue.substr(1, sValue.size() - 2);
+                aValues.push_back(sValue);
+            }
+        }
+    }
     // kIntColumns: by record ("Expansion" lines not counted), cleared for a table loaded without them
     for (int nId = 0; nId < knIntColumns; ++nId)
     {

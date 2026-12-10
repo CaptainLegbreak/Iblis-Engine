@@ -1,0 +1,119 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-10 12:33:35.969279703 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-10 12:32:53.009029963 -0800
+@@ -3785,7 +3785,8 @@
+     return SKILLS_IblisFindPetType(pUnit, pTarget->dwUnitId, nPetType) > 0;
+ }
+ 
+-extern "C" int IBLIS_ModConsumeBonus(int nMonster, int nIndex, int nDiff, int (*pfnSkill)(void* pCtx, int nSkill, int bBase),
++int __fastcall MONSTERUNIQUE_GetSuperUniqueBossHcIdx(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x005A03A0
++extern "C" int IBLIS_ModConsumeBonus(int nMonster, int nSuperUnique, int nIndex, int nDiff, int (*pfnSkill)(void* pCtx, int nSkill, int bBase),
+     void* pCtx, int* pnStat, int* pnLayer, int* pnValue);   // engine/platform/Mods.cpp (0225)
+ 
+ // sksrc('Skill'.lvl) and .blvl for a Consume bonus: the caster's level in the skill, with its bonuses or without
+@@ -3860,7 +3861,7 @@
+     for (int nBonus = 0; nBonus < 5; ++nBonus)
+     {
+         int nStat = 0, nLayer = 0, nValue = 0;
+-        if (IBLIS_ModConsumeBonus(pTarget->dwClassId, nBonus, pGame->nDifficulty + 1, &SKILLS_IblisConsumeSkillLevel, pUnit,
++        if (IBLIS_ModConsumeBonus(pTarget->dwClassId, MONSTERUNIQUE_GetSuperUniqueBossHcIdx(pGame, pTarget), nBonus, pGame->nDifficulty + 1, &SKILLS_IblisConsumeSkillLevel, pUnit,
+                 &nStat, &nLayer, &nValue) && nStat < sgptDataTables->nItemStatCostTxtRecordCount)
+             STATLIST_SetStatIfListIsValid(pStatList, nStat, nValue, nLayer);
+     }
+@@ -4344,13 +4345,54 @@
+ // one of four values (12,000, 13,200, 13,600 or 20,000 life) plus a twentieth of it for each player past the first
+ // (D2R's monster_playercount; here the game's player count): (pcl5 > cap) ? min(pcl5, cap + cap/20 * (players - 1))
+ // : pcl5, pcl5 being its max life. The engine's monstats columns boundmaxhp and boundmaxhpplayer hold the two
++
++// Iblis Engine: monpet.txt's calc2 gate as D2R writes it: Bind Demon's base level (sksrc('Bind Demon'.blvl)), at least
++// 15 for a unique or minion and 10 for a champion, or, for the 22 monsters whose calc2 asks it, 20 for any (a mod's
++// monstats.txt bindminlevel, engine/patches/0226). Before 0226 the level with its bonuses was used.
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++int __fastcall MONSTERUNIQUE_GetSuperUniqueBossHcIdx(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x005A03A0
++
++// Iblis Engine: the superunique whose own monpet.txt row applies to pTarget (D2R's monpet names 22 superuniques, as
++// Bishibosh), a mod's superuniques.txt bindhp being there; -1 for the monster's own row (engine/patches/0226)
++static int SKILLS_IblisMonPetSuperUnique(D2GameStrc* pGame, D2UnitStrc* pTarget)
++{
++    static const int nBindHp = IBLIS_ModColumnId("superuniques", "bindhp");
++    const int nSuperUnique = pGame && pTarget ? MONSTERUNIQUE_GetSuperUniqueBossHcIdx(pGame, pTarget) : -1;
++    return nSuperUnique >= 0 && IBLIS_ModColumnInt(nBindHp, nSuperUnique, 0) > 0 ? nSuperUnique : -1;
++}
++
++static int SKILLS_IblisBindLevelAllows(D2UnitStrc* pCaster, D2UnitStrc* pTarget, int nSkillId)
++{
++    static const int nMinLevel = IBLIS_ModColumnId("monstats", "bindminlevel");
++    static const int nSuperMinLevel = IBLIS_ModColumnId("superuniques", "bindminlevel");
++    D2SkillStrc* pSkill = SKILLS_GetHighestLevelSkillFromUnitAndId(pCaster, nSkillId);
++    const int nBase = pSkill ? SKILLS_GetSkillLevel(pCaster, pSkill, 0) : 0;
++    const int nSuperUnique = SKILLS_IblisMonPetSuperUnique(SUNIT_GetGameFromUnit(pCaster), pTarget);
++    const int nLeast = nSuperUnique >= 0 ? IBLIS_ModColumnInt(nSuperMinLevel, nSuperUnique, 0) : IBLIS_ModColumnInt(nMinLevel, pTarget->dwClassId, 0);
++    if (nLeast > 0)
++        return nBase >= nLeast;
++    const int bUnique = MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 8) || MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 0x10);
++    const int bChampion = MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 4);
++    return !(bUnique && nBase < 15 || bChampion && nBase < 10);
++}
++
+ // numbers (tools/resurrected_tables.py); a monster without them keeps its life.
+ extern "C" int IBLIS_ModMonsterBoundMaxHp(int nMonster, int* pPerPlayer);
+ int __fastcall PLAYER_GetPlayerCount(D2GameStrc* pGame); // 0x00535790
+ static void IBLIS_ApplyBoundLifeCap(D2GameStrc* pGame, D2UnitStrc* pTarget)
+ {
+     int nPerPlayer = 0;
+-    const int nCap = IBLIS_ModMonsterBoundMaxHp(pTarget->dwClassId, &nPerPlayer);
++    int nCap = IBLIS_ModMonsterBoundMaxHp(pTarget->dwClassId, &nPerPlayer);
++    // Iblis Engine: a superunique's own monpet.txt row (engine/patches/0226)
++    static const int nSuperCap = IBLIS_ModColumnId("superuniques", "boundmaxhp");
++    static const int nSuperPerPlayer = IBLIS_ModColumnId("superuniques", "boundmaxhpplayer");
++    const int nCapSuper = SKILLS_IblisMonPetSuperUnique(pGame, pTarget);
++    if (nCapSuper >= 0)
++    {
++        nCap = IBLIS_ModColumnInt(nSuperCap, nCapSuper, 0);
++        nPerPlayer = IBLIS_ModColumnInt(nSuperPerPlayer, nCapSuper, 0);
++    }
+     if (nCap <= 0)
+         return;
+     const int nPlayers = PLAYER_GetPlayerCount(pGame);
+@@ -4378,7 +4420,9 @@
+     if (pTarget->dwUnitType != UNIT_MONSTER || SUNIT_IsDead(pTarget) || SUNIT_GetOwner(pGame, pTarget)
+         || !SUNIT_AreUnitsHostile(pGame, pUnit, pTarget))
+         return 1;
+-    const int nBindHp = IBLIS_ModMonsterBindHp(pTarget->dwClassId);
++    static const int nSuperBindHp = IBLIS_ModColumnId("superuniques", "bindhp");   // Iblis Engine (0226)
++    const int nBindSuper = SKILLS_IblisMonPetSuperUnique(pGame, pTarget);
++    const int nBindHp = nBindSuper >= 0 ? IBLIS_ModColumnInt(nSuperBindHp, nBindSuper, -1) : IBLIS_ModMonsterBindHp(pTarget->dwClassId);
+     if (nBindHp < 0)
+         return 1;
+     const int nMaxHp = STATLIST_UnitGetStatValue(pTarget, STAT_MAXHP, 0);
+@@ -4387,7 +4431,7 @@
+         return 1;
+     const int bUnique = MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 8) || MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 0x10);
+     const int bChampion = MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 4);
+-    if (bUnique && nSkillLevel < 15 || bChampion && nSkillLevel < 10)
++    if (!SKILLS_IblisBindLevelAllows(pUnit, pTarget, nSkillId))   // Iblis Engine (0226)
+         return 1;
+     // dm34: (110 * lvl * (par4 - par3)) / (100 * (lvl + 6)) + par3
+     const int nPar3 = pSkillsTxtRecord->dwParam[2];
+@@ -4456,7 +4500,7 @@
+         return 0;
+     if (STATLIST_UnitGetStatValue(pTarget, IBLIS_STAT_HERALDTIER_BIND, 0) > 0)
+         return 0;
+-    if (IBLIS_ModMonsterBindHp(pTarget->dwClassId) < 0)
++    if (IBLIS_ModMonsterBindHp(pTarget->dwClassId) < 0 && SKILLS_IblisMonPetSuperUnique(pGame, pTarget) < 0)   // (0226)
+         return 0;
+     if (MONSTERS_GetHirelingTypeId(pTarget))
+         return 0;
+@@ -4469,9 +4513,8 @@
+         return 0;
+     if (!(pTarget->dwFlags & 4) && !(pTarget->dwFlags & 0x10000) && pTarget->dwAnimMode != 0 && pTarget->dwAnimMode != 12)
+         return 0;
+-    const int bUnique = MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 8) || MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 0x10);
+-    const int bChampion = MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 4);
+-    return !(bUnique && nSkillLevel < 15 || bChampion && nSkillLevel < 10);
++    (void)nSkillLevel;
++    return SKILLS_IblisBindLevelAllows(pCaster, pTarget, pSkill->nSkillId);   // Iblis Engine (0226)
+ }
+ 
+ static int __fastcall SKILLS_IblisSrvSt64_BindDemon(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)

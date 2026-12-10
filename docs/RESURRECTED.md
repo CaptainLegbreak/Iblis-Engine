@@ -70,6 +70,13 @@ there.
 - **Potions by class:** charstats `HealthPotionPercent` and `ManaPotionPercent` as engine columns (engine/patches/0223):
   the Warlock gets 150% and 200%.
 - **No Town Portal from the Colossal Summit:** levels `PreventTownPortal` as an engine column (engine/patches/0224).
+- **Consume bonuses:** monpet.txt's consumestat/consumepar/consumecalc as monstats engine columns (engine/patches/0225).
+- **Bind Demon's superuniques:** monpet's 22 superunique rows as superuniques engine columns; the gate reads the base
+  level (engine/patches/0226).
+- **Terror Zone schedule:** D2R's own (SHA-1 of the window's time and the file's seed, weighted so a zone never comes
+  twice running), in place of the engine's shuffle.
+- **Unique drop conditions:** uniqueitems `DropConditionCalc` (the PreCrafted Sunder charms in Hell only;
+  engine/patches/0227).
 - **Show Items toggle:** `-showitemstoggle` (engine/patches/0221), D2R's "Item Name Display: Toggle"; hold is the
   default, as in D2R.
 

@@ -218,7 +218,8 @@ Consume (engine/patches/0036; 1.14d's start-function list gets D2R's numbers 66 
 `SKILLS_RegisterSrvStartFunction`): the start function wants one of the Warlock's own demons as the target; the do
 function gives him the skill's aura state for auralencalc frames with its aura stats, keeps the demon's pet type in
 it, and takes calc1 (100) percent of the demon's life. On the skill's periodic runs the state ends once that pet type
-is back to its full number. D2R's monpet.txt bonuses from the consumed demon are left out (1.14d has no such table).
+is back to its full number. D2R's monpet.txt bonuses from the consumed demon come with engine/patches/0225 (2026-12-10): the stats each bound
+demon's row gives, added to the state's list.
 Checked in game at level 5: the state for 3000 frames, +9% life, faster movement, and its end when a new goatman came.
 
 Health Link, the Defiler's skill (engine/patches/0038): server start 70, server do 162 and event function 38 (all
@@ -651,8 +652,9 @@ D2RCore decompilation with the image functions it calls (the owner's matching, 2
   6. not a hireling;
   7. targetable as `0x14034C730` with its first check: not attached (143) or uninterruptable (54), with monstats and
      monstats2 rows, a walk mode (monstats2 mode flags WL), and attackable or dead;
-  8. monpet's calc2 gate: Bind Demon level 15 for a unique or minion and 10 for a champion. The 22 rows that ask for
-     20 are not carried.
+  8. monpet's calc2 gate: Bind Demon's base level 15 for a unique or minion and 10 for a champion; the 22 superuniques
+     monpet names have their own rows (base level 20, their own chance, cap and Consume bonuses), carried as
+     superuniques.txt engine columns since engine/patches/0226 (2026-12-10).
 - **The channel.** The caster gets state 216 (`skill_channeling`) for 20 frames, with stats 350 (the skill), 363 (the
   tick count, from 1) and 84 (the target's GUID). The skill's `srvmissilea`, `binddemonchannelmaker`, is made from
   the caster toward the target, and its do 43 makes `binddemonchannel`. A start on the same target renews the state

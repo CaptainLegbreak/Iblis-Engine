@@ -25,7 +25,7 @@ says it was.
 |---|---|---|---|
 | **Hell area levels** | D2R raised 16 Hell areas to monster level 85, e.g. Act 1 Cave 3 Treasure (83 → 85), the Tombs, Spider Cavern and the Dungeons. | **Done (2026-12-10):** D2R renamed the columns (`MonLvl`, `MonLvl(N)`, `MonLvl(H)`, `MonLvlEx…`); the tool now reads them under 1.14d's names (`D2R_RENAMED_COLUMNS`), so the 16 areas get 85 and the Colossal Summit gets D2R's levels (27/52/77, 37/68/87) instead of none. | None. |
 | **Terror Zones off in the shipped profile** | Terror Zones work offline (the owner's ruling, docs/RESURRECTED.md). | **Done (2026-12-10):** a manifest's `"terrorZones": true` turns them on without the flag; `resurrected_tables.py --desecrated` writes it; `-noterrorzones` turns them off. | None. |
-| **Terror Zone order** | Follows D2R's schedule. | Follows the engine's own order (docs/D2R_AUDIT.md, "Planned"). | Trace D2R's zone picker. |
+| **Terror Zone order** | Follows D2R's schedule. | **Done (2026-12-10):** D2R's offline schedule traced and ported (engine/platform/Mods.cpp); the seed is read whole (a double lost its low bits). | None. |
 | **difficultylevels** | Adds: PvP and pet damage percents (17%); mercenary damage vs bosses (50/35/25%); Prime Evil damage vs mercenaries (200%) and pets (400%); Fire Enchanted explosion damage (75/50/13%); mercenary stun limit (13); a resist floor (−100); the classic-mode resist penalty. | **Done (2026-12-10, engine/patches/0219):** checked against 1.14d's code, every one but the Fire Enchanted explosion is 1.14d's fixed number made data (PvP 17%, hireling vs hireling 25%, `HireableBossDamagePercent` renamed, Prime Evils 200%/400%, the stun limit 13, the resist floor −100). The explosion is now an engine column: Nightmare 50% where 1.14d had 67%. `ResistPenaltyNonExpansion` applies to classic games only. | None. |
 | **Skill delays** | `localdelay` on 27 skills (Meteor 30, Blizzard 45, Fire Wall 35, Frozen Orb 25, Valkyrie 15…); `globaldelay` on the two shape-shifts. | **Done (2026-12-10, engine/patches/0220):** traced: `globaldelay` is 1.14d's shared `delay`; `localdelay` is a per-skill cooldown, now an engine column; charstats' `MinimumCastingDelay` (12) raises both. D2R's cooldown on the skill icon isn't drawn. | The icon's cooldown display. |
 | **Stop functions** | `srvstopfunc`/`cltstopfunc` 1 on Whirlwind and Talic's Whirlwind. | **Done (2026-12-10, engine/patches/0222):** traced: an item's skill removed mid-use (Chaos's Whirlwind) is stopped first. | None. |
@@ -79,14 +79,15 @@ The owner asked for all of it (2026-12-10). State on 2026-12-10:
    where D2R reads `limitCorpses` was not found.
 7. The Show Items toggle. **Done** (0221, #474).
 8. Whirlwind's stop functions. **Done** (0222, #475).
-9. monpet; then levelgroups/actinfo with D2R's zone order. **Open:** monpet's Consume bonuses (consumestat/calc, whose
-   formulas use D2R's `sksrc` and `diff`), its level-20 bind rows; D2R's Terror Zone schedule.
+9. monpet; then levelgroups/actinfo with D2R's zone order. **Consume bonuses done** (0225); **the level-20 rows** (22 superuniques'
+   own rows) **and the base-level gate done** (0226). **D2R's Terror Zone schedule done** (Mods.cpp). `levelgroups`/`actinfo` are
+   not needed for it.
 10. The vendor columns, charstats, and the Chronicle's rewards and party case. **Vendors** were already carried;
     **charstats' potion percents done** (0223, #477); **PreventTownPortal done** (0224, #478). **Open:** the
     Chronicle's rewards and party case.
 
-Also open from the tables above: `DropConditionCalc` (6 uniques), `noAlwaysSpawn` and `QuestFlagEx` in treasure, the
-finishers' always-hit rule, the casting-feel skill columns, the skill icon's cooldown, the screens' search and item
+Also open from the tables above: `DropConditionCalc` (6 uniques; **done**, 0227), `noAlwaysSpawn` and `QuestFlagEx` in treasure, the
+finishers' always-hit rule, the casting-feel skill columns, the skill icon's cooldown (**done**, 0228), the screens' search and item
 pictures, preset loot filter profiles.
 
 ## On the owner's PC (2026-12-10)
