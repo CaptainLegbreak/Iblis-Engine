@@ -1,0 +1,15 @@
+diff -ruN a/Source/D2Sound/Src/D2SoundSmp.cpp b/Source/D2Sound/Src/D2SoundSmp.cpp
+--- a/Source/D2Sound/Src/D2SoundSmp.cpp	2026-12-09 21:58:55.232204326 -0800
++++ b/Source/D2Sound/Src/D2SoundSmp.cpp	2026-12-09 21:58:54.790725268 -0800
+@@ -415,6 +415,11 @@
+     unsigned int nDataSize = nSize;
+     D2WaveFormatStrc tFormat;
+     void* pData = D2SOUNDSMP_ReadWaveHeader(pFile, &nDataSize, &tFormat);
++    // Iblis Engine (engine/patches/0304): a sounds.txt row whose `Block 1` loop start lies at or past the end of its
++    // sound halted the game here (1.14d: "Unrecoverable internal error", line 607). Such a sound now loops from its start
++    // instead. Every stock sound's loop start lies inside it, so nothing stock changes.
++    if (pSound->nMinDataSize >= nDataSize)
++        pSound->nMinDataSize = 0;
+     D2_ASSERT(pSound->nMinDataSize < nDataSize, 0x25F);
+     pSound->nDataSize = nDataSize;
+     pSound->pData = pData;
