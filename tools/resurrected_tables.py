@@ -609,6 +609,7 @@ SKILL_CHECKED = {
     'BloodGolem': "calc1 is do 56's life percent (SetSummonPassiveStats), so D2R's per-level life is data; calc2 and calc3 are the drain's percent and the owner's share, which D2R's event 23 evaluates (engine/patches/0201); param4 and param7 are read by its formulas",
     'FireGolem': "lvlmana, param5 and passive stat 4 are numbers do 56 and its formulas read; calc2-4 and srvmissilea (monstercorpseexplode) are read by no 1.14d function for do 56, and no D2R server reader was found either (do 56 at 0x14055C080, its pet setters 0x14055B040, 0x14055EF80, 0x14055FB50 and 0x14055EC60, the event table): inert",
     'Throwing Mastery': "passive stats 1-3 and skill_pierce are the throw masteries and pierce 1.14d and 0183 read with the thrown-weapon layer; passive_mastery_noconsume is D2R's no-consume chance, which 0202 reads (mastery type 4); passive_mastery_replenish_oncrit (type 5) needs D2R's launch-time crits, not yet ported: inert",
+    'Leap Attack': "start 41 and do 78 (engine/patches/0203): D2R's landing ring of srvmissilea (leapattack, its shock wave, which takes the skill's damage and calc4's stun, 0) and the player's velocity at the start; its new damage columns are the skill's own, read by the landing hit and the missile; calc2 (par7) is read by no server function found",
     'Double Swing': "start 68, Cleave's (0045, timed again in 0179): the server takes calc3's attack rate, as client start 27 already gave the client",
 }
 

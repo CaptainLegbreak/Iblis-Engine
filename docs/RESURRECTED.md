@@ -269,7 +269,9 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
    - **Throwing Mastery (2026-12-09, engine/patches/0202): taken.** Its masteries and pierce were already read on the
      thrown-weapon layer (0183). 0202 reads D2R's no-consume chance. Its replenish-on-crit (passivestat6) waits for D2R's
      launch-time crits, so it does nothing yet.
-   - **Still held for code (1):** Leap Attack. Leap Attack's missile now comes with R5, but D2R rewrote its start 41 and do 78.
+   - **Leap Attack (2026-12-09, engine/patches/0203): taken.** D2R's start 41 and do 78. The player leaps at once, and the
+     landing sends out the leapattack shock wave, which carries the skill's new damage. calc2 (par7) is read by no server
+     function found. No R3 skill row is now held for code. Leap Attack's missile now comes with R5, but D2R rewrote its start 41 and do 78.
      - 12 rows remain held.
    - **R3 so far:**
      - 120 player and 24 monster rows taken.
