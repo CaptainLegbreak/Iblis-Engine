@@ -45,7 +45,49 @@ the mod points at code that isn't there.
 | R3 | D2R's skill changes on the seven classes (patch 2.4 and 2.5's skill rework: skills.txt's mechanics and numbers, skilldesc) | done (below): 132 player skills and 28 monster skills as D2R has them, none held, with the code 0177-0208 brought; skilldesc waits for D2R's strings (R6) (2026-12-10) |
 | R4 | Mercenaries and monsters: D2R's hireling rework (2.4), monster changes, its new AI and monster columns | done (below): the tables, the hireling columns (0205) and AI params (0206); `aip4` inert |
 | R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; done: the shared stash, auto gold, item level and socket display (0209), the gem, material and rune tabs (0210, 0211), the Advanced Stats page (0212, 0213), the loot filter and its screen (0214, 0217), the Chronicle's record and screen (0215, 0216) |
-| R6 | Strings and art for all of the above (D2R's legacy-mode item art and its text) | partly: the Warlock's; the skill descriptions and names from D2R's string files (2026-12-10) |
+| R6 | Strings and art for all of the above (D2R's legacy-mode item art and its text) | built on the owner's PC (below): every item, missile and overlay picture the tables name, the sounds, the strings; one sound left silent (2026-12-10) |
+
+## R6: the whole mod, built on the owner's PC (2026-12-10)
+
+The mod was built on the owner's PC from his own files, in his build folder (`Diablo Mod\iblis-resurrected-build`).
+It went to `D:\Diablo II\Mods\iblis-resurrected` with a profile of its own (`Profiles\resurrected.txt`) and the
+engine of main at #463 as `IblisEngine64-resurrected.exe` (nothing of his replaced). The commands, with `E` the D2R
+3.4 extract's `data` folder and `R` the IblisRoW mod's `data\global`:
+
+    python3 tools/resurrected_tables.py --d2r E/global/excel --base TABLES_114D --out OUT --token WK
+        --strings E/local/lng/strings --armor R/excel/armor.txt --row-excel R/excel
+        --legacy-ui E/global/ui --row-ui R/ui --desecrated E/hd/global/excel/desecratedzones.json
+    python3 tools/resurrected_art.py --chars R/chars/wk --out OUT --ui R/ui --select WK_CREATE_SCREEN --items R/items
+        --base TABLES_114D --legacy E/global --legacy R
+    python3 tools/resurrected_sounds.py --sounds E/global/excel/sounds.txt --base TABLES_114D --mod OUT
+        --sfx E/global/sfx --sfx E/hd/global/sfx --sfx E/local/sfx --voice warlock:necromancer
+
+- **TABLES_114D:** 1.14d's tables, from `-modlog`.
+- **WK_CREATE_SCREEN:** the Warlock's eight create-screen files, taken from the earlier Warlock build
+  (`Mods\iblis-warlock.zip`).
+- **What the tools gained for it (Claude, 2026-12-10):**
+  - **`resurrected_art.py --legacy`:** the classic art the tables name that 1.14d's tables don't (items' inventory
+    and drop art, missiles' CelFile, overlays' Filename), from D2R's own legacy files first, then IblisRoW's. It
+    lists what none has.
+  - **`resurrected_tables.py --row-excel`:** where D2R's rows name art its legacy files lack, IblisRoW's tables'
+    art cells, by key, over D2R's:
+    - `invbbb`, `invmsk` and `invdgr` for new uniques and set items (IblisRoW's `invarsaldiablolos` and the others);
+    - Miasma Chains' `ChainLightning` (IblisRoW's `miasmachains`).
+  - **`resurrected_sounds.py`:** items' dropsound and usesound.
+- **What it gave:**
+  - 109 art files, every one the tables name;
+  - 49 item files and the Warlock's 4135 character files and 31 UI files;
+  - 281 sound rows with 249 files converted, and 30 HD-only ones playing 1.14d's own;
+  - 4597 files, 155 MB.
+- **Not found:** the Worldstone Shard's drop sound (`item_worldstone_shard_hd.flac` is in no extracted folder), so it
+  is silent; and D2R's deliberate `none`.
+- **Checked:** its tables, strings and UI art, brought to the test rig, load and play (Druida in town, the Chronicle
+  and loot filter screens open).
+  - Without the UI art, entering the game crashed drawing a skill icon. Druida's buttons hold Warlock skills, and the
+    manifest names his icon file, so the mod is never used without its art.
+  - With it, those buttons draw his icons.
+  - The copy on D: matches the build (file count and bytes).
+  - Not played on the owner's PC.
 
 ## R1: D2R's changes to 1.14d's item rows
 

@@ -1289,6 +1289,11 @@ def advanced_stash_art(a, plans, report):
     return out
 
 
+ITEM_ART = ('invfile', 'flippyfile', 'uniqueinvfile', 'setinvfile')
+ROW_ART_TABLES = {'weapons': ITEM_ART, 'armor': ITEM_ART, 'misc': ITEM_ART, 'uniqueitems': ITEM_ART, 'setitems': ITEM_ART,
+                  'missiles': ('CelFile',), 'overlay': ('Filename',)}   # --row-excel (R6): each table's art columns
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--d2r', required=True)
@@ -1297,6 +1302,9 @@ def main():
     ap.add_argument('--token', default='NE')
     ap.add_argument('--strings')
     ap.add_argument('--armor')
+    ap.add_argument('--row-excel', help="a classic mod's data/global/excel folder (the IblisRoW mod's): its weapons, armor, misc, "
+                    "uniqueitems and setitems rows' art cells (invfile, flippyfile, uniqueinvfile, setinvfile), missiles' CelFile and overlay's "
+                    "Filename, by key, over D2R's (R6)")
     ap.add_argument('--legacy-ui', help="D2R's data/global/ui folder: the 10x10 stash's art and grid")
     ap.add_argument('--row-ui', help="the IblisRoW mod's data/global/ui folder: D2R's gem, material and rune stash tabs "
                     "in classic art, with their slots from its bankexpansionlayout.json (engine/patches/0210)")
@@ -1321,6 +1329,27 @@ def main():
             with open(a.armor, encoding='latin-1', newline='') as f:
                 rows = [line.rstrip('\r\n').split('\t') for line in f if line.strip('\r\n')]
             dh, dr = rows[0], rows[1:]
+        row_art = os.path.join(a.row_excel, table + '.txt') if a.row_excel else ''
+        if table in ROW_ART_TABLES and os.path.exists(row_art):
+            # R6 (2026-12-10, Claude): a classic mod's tables (IblisRoW's) give D2R's new items and missiles classic art
+            # where D2R's rows name art its legacy files lack (invbbb, invmsk, Miasma Chains' ChainLightning): its art
+            # cells, by key, over D2R's; every other cell stays D2R's
+            with open(row_art, encoding='latin-1', newline='') as f:
+                rrows = [line.rstrip('\r\n').split('\t') for line in f if line.strip('\r\n')]
+            maybe = lambda h, n: [c.lower() for c in h].index(n.lower()) if n.lower() in [c.lower() for c in h] else -1
+            rh, rk, dk_ = rrows[0], maybe(rrows[0], key), maybe(dh, key)
+            byk = {}
+            for r in rrows[1:]:
+                byk.setdefault((r[rk] if rk < len(r) else '').lower(), r)
+            for col in ROW_ART_TABLES[table]:
+                ri, di = maybe(rh, col), maybe(dh, col)
+                if ri < 0 or di < 0 or rk < 0 or dk_ < 0:
+                    continue
+                for r in dr:
+                    src = byk.get((r[dk_] if dk_ < len(r) else '').lower())
+                    v = src[ri].strip() if src and ri < len(src) else ''
+                    if v and di < len(r) and r[di].strip().lower() != v.lower():
+                        r[di] = v
         bk, dk = column(bh, key), column(dh, key)
         cell = lambda r, i: r[i] if i < len(r) else ''
         bkeys = [cell(r, bk) for r in br]

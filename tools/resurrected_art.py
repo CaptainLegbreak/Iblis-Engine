@@ -11,18 +11,102 @@ spells\skltree_w_back.dc6); SELECT_DIR holds the create screen's eight wk*.dc6 f
 data\global\ui. ITEMS_DIR holds inventory and drop art (inv*.dc6, flp*.dc6), copied to data\global\items. Nothing here is committed: the art is the player's.
 
 Run tools/resurrected_tables.py with --token WK so the class uses the folder.
+
+    python3 tools/resurrected_art.py --out MODS/iblis-resurrected --base TABLES_114D --legacy DIR [--legacy DIR ...]
+
+--legacy (R6, docs/RESURRECTED.md; 2026-12-10, Claude) gives the mod the classic art its tables name that 1.14d's
+don't, so 1.14d's archives lack it: items' inventory and drop art (weapons, armor and misc's invfile, flippyfile,
+uniqueinvfile, setinvfile; uniqueitems' and setitems' invfile; .dc6 under items), missiles' CelFile (.dcc under
+missiles) and overlays' Filename (.dcc under overlays). Each DIR is a data/global folder of classic art: D2R's own
+legacy files first (data/global of the player's D2R, extracted), then a mod's (IblisRoW's); a name is taken from the
+first that has it, in any case. TABLES_114D is 1.14d's tables (as for resurrected_tables.py). The names no DIR has
+are listed. --chars is then optional. Nothing here is committed: the art is the player's.
 """
-import argparse, os, shutil, struct, sys
+import argparse
+import csv, os, shutil, struct, sys
+
+
+LEGACY_ART = (
+    # (table, columns, folder under data/global, extension)
+    ('weapons', ('invfile', 'flippyfile', 'uniqueinvfile', 'setinvfile'), 'items', '.dc6'),
+    ('armor', ('invfile', 'flippyfile', 'uniqueinvfile', 'setinvfile'), 'items', '.dc6'),
+    ('misc', ('invfile', 'flippyfile', 'uniqueinvfile', 'setinvfile'), 'items', '.dc6'),
+    ('uniqueitems', ('invfile',), 'items', '.dc6'),
+    ('setitems', ('invfile',), 'items', '.dc6'),
+    ('missiles', ('CelFile',), 'missiles', '.dcc'),
+    ('overlay', ('Filename',), 'overlays', '.dcc'),
+)
+
+
+def read_table(path):
+    with open(path, encoding='latin1', newline='') as f:
+        rows = list(csv.reader(f, delimiter='\t', quoting=csv.QUOTE_NONE))
+    return (rows[0], rows[1:]) if rows else ([], [])
+
+
+def column_values(header, rows, columns):
+    lower = [c.lower() for c in header]
+    out = set()
+    for c in columns:
+        if c.lower() in lower:
+            i = lower.index(c.lower())
+            out.update(r[i].strip() for r in rows if i < len(r) and r[i].strip())
+    return out
+
+
+def copy_legacy(a):
+    """The art the mod's patch tables name that 1.14d's don't, from the --legacy folders (see the module's text)."""
+    copied, missing = 0, []
+    for folder, ext in sorted({(f, e) for _, _, f, e in LEGACY_ART}):
+        wanted = set()
+        for table, columns, f, e in LEGACY_ART:
+            if (f, e) != (folder, ext):
+                continue
+            known = set()
+            base = os.path.join(a.base, table + '.txt')
+            if os.path.exists(base):
+                known = {v.lower() for v in column_values(*read_table(base), columns)}
+            for kind in ('base', 'update'):
+                p = os.path.join(a.out, 'patches', kind, table + '.patch.txt')
+                if os.path.exists(p):
+                    wanted |= {v for v in column_values(*read_table(p), columns) if v.lower() not in known}
+        wanted = {v for v in wanted if v.lower() not in ('none', 'xxx', 'dummy', '0')}
+        found = {}
+        for root in a.legacy:
+            d = os.path.join(root, folder)
+            if os.path.isdir(d):
+                for name in os.listdir(d):
+                    found.setdefault(name.lower(), os.path.join(d, name))
+        out = os.path.join(a.out, 'data', 'global', folder)
+        for name in sorted(wanted):
+            src = found.get(name.lower() + ext)
+            if not src:
+                missing.append('%s/%s%s' % (folder, name, ext))
+                continue
+            os.makedirs(out, exist_ok=True)
+            shutil.copyfile(src, os.path.join(out, name + ext))
+            copied += 1
+    print('%d legacy art files copied' % copied)
+    for m in missing:
+        print('  not found in --legacy: %s' % m)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--chars', required=True)
+    ap.add_argument('--chars')
+    ap.add_argument('--base')
+    ap.add_argument('--legacy', action='append', default=[])
     ap.add_argument('--out', required=True)
     ap.add_argument('--ui')
     ap.add_argument('--select')
     ap.add_argument('--items')
     a = ap.parse_args()
+    if a.legacy:
+        if not a.base:
+            sys.exit('--legacy needs --base, 1.14d\'s tables')
+        copy_legacy(a)
+    if not a.chars:
+        return
 
     dst = os.path.join(a.out, 'data', 'global', 'chars', 'WK')
     files = 0

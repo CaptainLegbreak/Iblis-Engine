@@ -26,7 +26,8 @@ sounds are Blizzard's and stay on the player's disk.
 import argparse, csv, os, re, subprocess, sys
 
 SOUND_COLUMNS = ('stsound', 'dosound', 'dosound a', 'dosound b', 'tgtsound', 'prgsound', 'travelsound', 'hitsound', 'progsound',
-                 'sound', 'onsound', 'offsound', 'deathsound', 'castsound')
+                 'sound', 'onsound', 'offsound', 'deathsound', 'castsound',
+                 'dropsound', 'usesound')   # items' (weapons, armor, misc; R6, 2026-12-10)
 
 
 def load(path):
