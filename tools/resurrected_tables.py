@@ -620,7 +620,51 @@ MISSILE_SKIP = re.compile(r'^(pcltdofunc|pclthitfunc|cltparam\d|chitpar\d|cltcal
                           r'cltsubmissile\d|clientcol|clientsend|travelsound|hitsound|progsound|progoverlay|explosion|'
                           r'collidesound|holdanim|light|flicker|red|green|blue|initsteps|activate|loopanim|celfile|'
                           r'animrate|animlen|animspeed|randstart|subloopsound|trans|qualified|nouniqmod|nomultishot)$')
-MISSILE_CHECKED = {}
+# R5 rows checked (2026-12-09): name -> reason
+MISSILE_CHECKED = {
+    'magicarrow': "dparam1/dparam2: 1.14d's dmg 1 reads only dmgcalc: inert in the engine (D2R's own use of them is a gap)",
+    'andarielspray': 'params 1 and 2 are read by no 1.14d server function (do 1)',
+    'rancidgasepotion': "param1: hit 2 reads the cloud's params (its hit submissile's), not the potion's",
+    'chokinggaspoition': "param1: hit 2 reads the cloud's params (its hit submissile's), not the potion's",
+    'stranglinggaspotion': "param1: hit 2 reads the cloud's params (its hit submissile's), not the potion's",
+    'explosivepotionexp': 'param1: no server function',
+    'infernoflame1': 'param1 is read by no 1.14d server function (do 1 reads no params): client-side or unused',
+    'infernoflame2': 'param1 is read by no 1.14d server function (do 1 reads no params): client-side or unused',
+    'infernoflame3': 'param1 is read by no 1.14d server function (do 1 reads no params): client-side or unused',
+    'fireball': "shitpar1 is hit 1's first hit param in both (D2R 0x14045BC40 reads +0x70): data",
+    'catapult cold ball': "shitpar1 is hit 1's first hit param in both (D2R 0x14045BC40 reads +0x70): data",
+    'blaze': 'shitpar1: hit 8 reads no params',
+    'immolationarrow': 'param1: hit 9 reads its hit params and hitcalc, not param1',
+    'iceblast': 'param1: do 1 and dmg 4 read no params',
+    'meteorexplode': 'param1 is read by no 1.14d server function (do 1 reads no params): client-side or unused',
+    'vampiremeteorexp': 'param1 is read by no 1.14d server function (do 1 reads no params): client-side or unused',
+    'royalstrikemeteorexplode': 'param1 is read by no 1.14d server function (do 1 reads no params): client-side or unused',
+    'shout': 'param1: hit 18 reads no params',
+    'pantherpotgreen': "param1: hit 25 reads it in both (D2R 0x14045F4C0 reads +0x5C): D2R's value",
+    'grimwardsmall': 'shitpar1: hit 27 reads no params',
+    'grimwardmedium': 'shitpar1: hit 27 reads no params',
+    'monbonespirit': 'param2: do 7 reads only param1: inert',
+    'acidspray': 'param1 is read by no 1.14d server function (do 1 reads no params): client-side or unused',
+    'impinfernoflame1': 'param1: do 126 reads param2 only',
+    'impinfernoflame2': 'param1: do 126 reads param2 only',
+    'catapult meteor ball': "shitpar2 is hit 14's second hit param in both (D2R 0x14045E0B0 reads +0x74): data",
+    'moltenboulder': 'param1: do 6, hit 47 and dmg 14 read no params',
+    'moltenboulderemerge': 'param1: hit 48 reads no params',
+    'arcticblast1': "params 1 and 2: Arctic Blast's start 11 and do 19 read no missile params",
+    'arcticblast2': "params 1 and 2: Arctic Blast's start 11 and do 19 read no missile params",
+    'frozenhorror arcticblast1': 'param1: do 95 reads only param2 (kept), as its fallback length',
+    'frozenhorror arcticblast2': 'param1: do 95 reads only param2 (kept)',
+    'recycler vine': "params 1 and 2: no function reads them (do 1; do 95 is not its skill's)",
+    'tigerfury': "param1: do 32 reads it in both (D2R 0x14045B530 reads +0x5C): D2R's value",
+    'inferno sentry 1': "params 1 and 2: do 95 reads param2 only when calc1 is 0, and mon inferno sentry's calc1 is not",
+    'inferno sentry 2': "params 1 and 2: do 95 reads param2 only when calc1 is 0, and mon inferno sentry's calc1 is not",
+    'baal taunt lightning': 'param1 is read by no 1.14d server function (do 1 reads no params): client-side or unused',
+    'armageddonexplosion': 'param1 is read by no 1.14d server function (do 1 reads no params): client-side or unused',
+    'sentrylightninghit2': 'param1 is read by no 1.14d server function (do 1 reads no params): client-side or unused',
+    'diablogeddonexplosion': 'param1 is read by no 1.14d server function (do 1 reads no params): client-side or unused',
+    'royalstrikechainlightning': "1.14d's hit function '*12' reads as none: the same",
+    'armageddoncontrol': "shitpar1 is hit 56's first hit param in both (D2R 0x140452CA0 reads +0x70): data",
+}
 
 
 def missile_changes(load, column, a, plans, fix, report):
