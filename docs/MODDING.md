@@ -133,6 +133,9 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
   - `showMaxSockets`: "Max Sockets: N" on an item with no sockets yet whose type and level allow some.
 
   Either is on when any mod in the profile turns it on.
+- `terrorZones` (true or false) turns D2R's Terror Zones on, as `-terrorzones` does, when a mod in the profile says
+  true. The Resurrected mod says it, because D2R's Terror Zones work offline (the owner's ruling). `-noterrorzones`
+  turns them off either way.
 - `author`, `description` and `icon` are for the Mods screen (below). `description` is plain text; `\n` starts a new
   paragraph. `icon` is a file inside the mod: a `.png` (any colour type, not interlaced, at most 1024x1024; scaled
   down to fit 96x96) or a one-frame `.dc6` (at most 96x96, drawn as it is). Make it square, 96x96 or 64x64, on a
