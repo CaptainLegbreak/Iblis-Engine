@@ -75,6 +75,8 @@ there.
   level (engine/patches/0226).
 - **Terror Zone schedule:** D2R's own (SHA-1 of the window's time and the file's seed, weighted so a zone never comes
   twice running), in place of the engine's shuffle.
+- **Unique drop conditions:** uniqueitems `DropConditionCalc` (the PreCrafted Sunder charms in Hell only;
+  engine/patches/0227).
 - **Show Items toggle:** `-showitemstoggle` (engine/patches/0221), D2R's "Item Name Display: Toggle"; hold is the
   default, as in D2R.
 

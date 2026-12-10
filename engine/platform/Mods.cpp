@@ -3637,6 +3637,7 @@ static const char* const kStrColumns[][2] = {
     { "superuniques", "consumestat3" }, { "superuniques", "consumepar3" }, { "superuniques", "consumecalc3" },
     { "superuniques", "consumestat4" }, { "superuniques", "consumepar4" }, { "superuniques", "consumecalc4" },
     { "superuniques", "consumestat5" }, { "superuniques", "consumepar5" }, { "superuniques", "consumecalc5" },
+    { "uniqueitems", "dropconditioncalc" },   // 0227: D2R's condition on a unique's random roll (the Sunder charms: Hell)
 };
 static const int knStrColumns = (int)(sizeof(kStrColumns) / sizeof(kStrColumns[0]));
 
@@ -3661,6 +3662,21 @@ static const std::string& StrColumn(int nId, int nRecord)
     if (nId < 0 || nId >= knStrColumns || nRecord < 0 || (size_t)nRecord >= StrColumnValues()[nId].size())
         return sEmpty;
     return StrColumnValues()[nId][(size_t)nRecord];
+}
+
+// The id of table szTable's text column szColumn (kStrColumns), -1 for one the engine doesn't keep, and record nRecord's
+// text in it ("" when blank or absent) (0227).
+extern "C" int IBLIS_ModTextColumnId(const char* szTable, const char* szColumn)
+{
+    for (int i = 0; i < knStrColumns; ++i)
+        if (_stricmp(szTable, kStrColumns[i][0]) == 0 && _stricmp(szColumn, kStrColumns[i][1]) == 0)
+            return i;
+    return -1;
+}
+
+extern "C" const char* IBLIS_ModColumnText(int nId, int nRecord)
+{
+    return StrColumn(nId, nRecord).c_str();
 }
 
 // itemstatcost.txt's names by record (the merged table), for a column that names a stat

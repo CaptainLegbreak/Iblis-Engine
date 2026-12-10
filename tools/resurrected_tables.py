@@ -354,6 +354,7 @@ ENGINE_INT_COLUMNS = {
     'skills': ('skill', ['localdelay', 'alwayshit', 'prgchargesconsumed', 'srvstopfunc']),   # 0220, 0222
     'charstats': ('class', ['MinimumCastingDelay', 'HealthPotionPercent', 'ManaPotionPercent']),   # 0220, 0223
     'levels': ('Name', ['PreventTownPortal']),   # 0224
+    'uniqueitems': ('index', ['DropConditionCalc']),   # 0227 (a condition, kept as text)
 }
 
 
