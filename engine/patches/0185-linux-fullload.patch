@@ -1,0 +1,71 @@
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-09 16:34:16.845836519 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-09 16:34:15.942666162 -0800
+@@ -5555,14 +5555,24 @@
+ // his hands, its missile credited to the noted skill with the weapon's bonuses and no quantity used. With nothing
+ // noted yet it throws the weapon, credited to Full Load. Each missile gets calc2 more damage percent and is sent to
+ // every client, as Full Load has no client missile of its own.
+-#include <unordered_map>
++// Iblis Engine (engine/patches/0185): a fixed table in place of 0178's std::unordered_map, which the Linux build's
++// MSVC-compatible mode cannot compile (its STL needs char16_t): 256 notes, the oldest replaced when it is full.
+ namespace {
+-struct IblisLastThrow { int nSkill; int nLevel; };
+-std::unordered_map<unsigned long long, IblisLastThrow> gIblisLastThrows;
++struct IblisLastThrow { unsigned long long nKey; int nSkill; int nLevel; };
++IblisLastThrow gIblisLastThrows[256];
++int gnIblisLastThrows;
++int gnIblisLastThrowNext;
+ unsigned long long IblisThrowKey(D2GameStrc* pGame, D2UnitStrc* pUnit)
+ {
+     return ((unsigned long long)(D2_UINTPTR)pGame << 20) ^ (unsigned long long)pUnit->dwUnitId;
+ }
++IblisLastThrow* IblisFindThrow(unsigned long long nKey)
++{
++    for (int i = 0; i < gnIblisLastThrows; ++i)
++        if (gIblisLastThrows[i].nKey == nKey)
++            return &gIblisLastThrows[i];
++    return 0;
++}
+ }
+ 
+ static void IBLIS_FullLoadNote(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+@@ -5570,8 +5580,21 @@
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+     if (!pSkillsTxtRecord || pSkillsTxtRecord->nAnim != PLRMODE_THROW || pSkillsTxtRecord->wSrvDoFunc == 172)
+         return;
+-    IblisLastThrow tThrow = { nSkillId, nSkillLevel };
+-    gIblisLastThrows[IblisThrowKey(pGame, pUnit)] = tThrow;
++    const unsigned long long nKey = IblisThrowKey(pGame, pUnit);
++    IblisLastThrow* pThrow = IblisFindThrow(nKey);
++    if (!pThrow)
++    {
++        if (gnIblisLastThrows < 256)
++            pThrow = &gIblisLastThrows[gnIblisLastThrows++];
++        else
++        {
++            pThrow = &gIblisLastThrows[gnIblisLastThrowNext];
++            gnIblisLastThrowNext = (gnIblisLastThrowNext + 1) % 256;
++        }
++        pThrow->nKey = nKey;
++    }
++    pThrow->nSkill = nSkillId;
++    pThrow->nLevel = nSkillLevel;
+ }
+ 
+ static D2UnitStrc* IBLIS_FullLoadWeapon(D2UnitStrc* pUnit)
+@@ -5601,11 +5624,11 @@
+ 
+     int nThrowSkill = nSkillId;
+     int nThrowLevel = nSkillLevel;
+-    auto it = gIblisLastThrows.find(IblisThrowKey(pGame, pUnit));
+-    if (it != gIblisLastThrows.end() && SKILLS_GetSkillsTxtRecord(it->second.nSkill))
++    IblisLastThrow* it = IblisFindThrow(IblisThrowKey(pGame, pUnit));
++    if (it && SKILLS_GetSkillsTxtRecord(it->nSkill))
+     {
+-        nThrowSkill = it->second.nSkill;
+-        nThrowLevel = it->second.nLevel;
++        nThrowSkill = it->nSkill;
++        nThrowLevel = it->nLevel;
+     }
+     D2SkillsTxt* pThrowTxt = SKILLS_GetSkillsTxtRecord(nThrowSkill);
+     D2UnitStrc* pWeapon = 0;
