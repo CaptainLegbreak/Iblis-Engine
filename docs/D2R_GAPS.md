@@ -48,7 +48,7 @@ says it was.
 | **Show Items toggle** | Item labels can be held or toggled. | **Done (2026-12-10, engine/patches/0221):** `-showitemstoggle` makes Alt a toggle, as D2R's "Item Name Display: Toggle". Hold stays the default, as in D2R. |
 | **Chronicle rewards** | Rewards for completed categories. | Not ported. The record and screen are done (0215, 0216). |
 | **Chronicle in a party** | An item picked up by a party member counts for players in the game when it dropped. | Not ported. Marks also aren't saved with the item. |
-| **Search and pictures** | The Chronicle and loot filter screens have a search box and item pictures. | The Chronicle's search box (0231) and its item pictures, on hover (0232), are **done**. The loot filter has neither (0217). |
+| **Search and pictures** | The Chronicle and loot filter screens have a search box and item pictures. | The Chronicle's search box (0231) and its item pictures, on hover (0232), and the loot filter's item search (0233) are **done**. The loot filter's list has no pictures. |
 | **Preset loot filters** | Ready-made profiles, and import from the community. | Import works (clipboard). No preset profile ships with the mod. |
 | **Shrine, set and property text** | Shrine names and phrases; `sets.UIClass`; `properties.uiRangeType`; skilldesc's 5th dsc2 line, item proc text and the hireling icon. | Dropped. These are presentation, but shrine text and item proc lines show wrong or missing text. |
 | **Spell description lines** | `spelldescstr2`/`spelldesccolor` (11–12 misc items). | Dropped. Second description line missing on those items. |
