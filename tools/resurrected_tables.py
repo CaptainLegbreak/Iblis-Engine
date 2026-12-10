@@ -223,11 +223,23 @@ def property_groups(a):
     return out
 
 
+# Columns D2R renamed, by D2R's name: read under 1.14d's (a 1.14d table never has D2R's names). levels: D2R calls the
+# monster level columns MonLvl, MonLvl(N), MonLvl(H) and MonLvlEx..., where 1.14d has MonLvl1-3 and MonLvl1Ex-3Ex; without
+# this the 16 Hell areas D2R raised to 85 kept 1.14d's levels (docs/D2R_GAPS.md, 2026-12-10)
+D2R_RENAMED_COLUMNS = {
+    'levels': {'MonLvl': 'MonLvl1', 'MonLvl(N)': 'MonLvl2', 'MonLvl(H)': 'MonLvl3',
+               'MonLvlEx': 'MonLvl1Ex', 'MonLvlEx(N)': 'MonLvl2Ex', 'MonLvlEx(H)': 'MonLvl3Ex'},
+}
+
+
 def load(folder, table):
     for name in os.listdir(folder):
         if name.lower() == table + '.txt':
             with open(os.path.join(folder, name), encoding='latin-1', newline='') as f:
                 rows = [line.rstrip('\r\n').split('\t') for line in f if line.strip('\r\n')]
+            if table in D2R_RENAMED_COLUMNS:
+                names = D2R_RENAMED_COLUMNS[table]
+                rows[0] = [names.get(c, c) for c in rows[0]]
             return rows[0], rows[1:]
     sys.exit('%s has no %s.txt' % (folder, table))
 
@@ -329,6 +341,44 @@ def slots(header):
             if all(n in low for n in names):
                 out.append((i,) + tuple(low.index(n) for n in names))
     return out
+
+
+# D2R's number columns 1.14d's tables lack, which the engine keeps beside them (engine/platform/Mods.cpp kIntColumns),
+# by table: (key column, [D2R's column names]) (docs/D2R_GAPS.md, 2026-12-10)
+ENGINE_INT_COLUMNS = {
+    'monstats': ('Id', ['nopreventmonsterheal', 'CannotHerald', 'CannotDesecrate', 'ShieldBlockOverride']),   # 0218
+}
+
+
+def engine_int_columns(a, plans, renamed, report):
+    """The cells of ENGINE_INT_COLUMNS D2R fills, by the row the mod's table has (1.14d's, then the rows it adds), in the
+    table's update patch. A row D2R renamed in place is found by its 1.14d name."""
+    for table, (key, names) in ENGINE_INT_COLUMNS.items():
+        bh, br = load(a.base, table)
+        dh, dr = load(a.d2r, table)
+        bk, dk = column(bh, key), column(dh, key)
+        row_of = {}
+        for i, r in enumerate(br):
+            if r and bk < len(r) and r[bk]:
+                row_of.setdefault(r[bk].lower(), i + 1)
+        if table in plans:
+            plan = plans[table]
+            for i, r in enumerate(plan[4]):
+                row_of.setdefault(r[plan[3]].lower(), len(br) + i + 1)
+        cols = [(n, column(dh, n)) for n in names if n.lower() in [c.lower() for c in dh]]
+        rows, seen = {}, set()
+        for r in dr:
+            k = r[dk].strip() if dk < len(r) else ''
+            kl = renamed.get(k.lower(), k).lower()
+            if not k or kl in seen or kl not in row_of:
+                continue
+            seen.add(kl)
+            cells = {n: r[i].strip() for n, i in cols if i < len(r) and r[i].strip() not in ('', '0')}
+            if cells:
+                rows[row_of[kl]] = dict({bh[bk]: br[row_of[kl] - 1][bk] if row_of[kl] <= len(br) else k}, **cells)
+        if rows:
+            merge_update(a.out, table, bh[bk], rows)
+        report.append('%-13s %3d rows with the engine\'s columns %s' % (table, len(rows), ', '.join(n for n, _ in cols)))
 
 
 def merge_update(out, table, head, rows):
@@ -2047,7 +2097,7 @@ def main():
         os.makedirs(dst, exist_ok=True)
         with open(a.desecrated, 'rb') as src, open(os.path.join(dst, 'desecratedzones.json'), 'wb') as out:
             out.write(src.read())
-        report.append('terror zones  D2R\'s desecratedzones.json copied (-terrorzones)')
+        report.append('terror zones  D2R\'s desecratedzones.json copied, Terror Zones on (manifest terrorZones)')
 
     # the property groups: D2R's file copied into the mod for the engine, and a properties.txt row each
     groups = property_groups(a)
@@ -2112,8 +2162,11 @@ def main():
     # the conveniences' item level and socket display (docs/RESURRECTED.md, R5; engine/patches/0209)
     manifest['showItemLevel'] = True
     manifest['showMaxSockets'] = True
+    engine_int_columns(a, plans, renamed, report)   # D2R's number columns the engine keeps (engine/patches/0218)
     manifest['lootFilter'] = loot_filter(load, column, a, report)   # D2R's loot filter (engine/patches/0214)
     manifest['chronicle'] = chronicle(load, column, a, report)   # D2R's Chronicle (engine/patches/0215)
+    if a.desecrated:
+        manifest['terrorZones'] = True   # D2R's Terror Zones work offline (the owner); -noterrorzones turns them off
     if shared_stash:
         manifest['sharedStashPages'] = SHARED_STASH_PAGES   # D2R's shared stash (engine/patches/0113)
     if advanced_stash:

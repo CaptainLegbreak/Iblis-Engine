@@ -1,0 +1,77 @@
+# What Iblis: Resurrected doesn't have yet that D2R does (2026-12-10)
+
+The owner asked for this audit: what D2R (3.4, Reign of the Warlock) has that the mod doesn't. Claude made it.
+docs/D2R_AUDIT.md (2026-12-08) checks that the ported features match D2R. This file lists what isn't ported at all,
+or is only partly ported.
+
+## How it was checked
+
+- **Tables.** Every table in D2R's `data/global/excel` (the owner's extract) was compared with what
+  `tools/resurrected_tables.py` writes. Listed: whole tables the mod has nothing of, and D2R columns that hold data
+  but that the tool drops. Columns the engine gets through the manifest (item and runeword UI categories, stash
+  slots, the Chronicle) are left out.
+- **Values.** Where a dropped column holds balance numbers, D2R's values were read: levels, difficultylevels,
+  skills, monstats, monstats2, treasureclassex and misc.
+- **Systems.** D2R's systems were compared with the engine's flags (`HasFlag`), docs/DIFFERENCES.md and
+  docs/RESURRECTED.md. The sources were the patch notes for 2.4, 2.5 and 2.6, and the Reign of the Warlock overview.
+- **Owner's PC.** The deployed profile (`Profiles\resurrected.txt`) and the mod folder were looked at.
+
+Not checked: nothing was played for this audit. D2R's code was not read for the items below, except where a row
+says it was.
+
+## 1. Changes play and breaks the "3.4 rules" baseline
+
+| Gap | What D2R does | Where it stands | Suggested step |
+|---|---|---|---|
+| **Hell area levels** | D2R raised 16 Hell areas to monster level 85, e.g. Act 1 Cave 3 Treasure (83 → 85), the Tombs, Spider Cavern and the Dungeons. | **Done (2026-12-10):** D2R renamed the columns (`MonLvl`, `MonLvl(N)`, `MonLvl(H)`, `MonLvlEx…`); the tool now reads them under 1.14d's names (`D2R_RENAMED_COLUMNS`), so the 16 areas get 85 and the Colossal Summit gets D2R's levels (27/52/77, 37/68/87) instead of none. | None. |
+| **Terror Zones off in the shipped profile** | Terror Zones work offline (the owner's ruling, docs/RESURRECTED.md). | **Done (2026-12-10):** a manifest's `"terrorZones": true` turns them on without the flag; `resurrected_tables.py --desecrated` writes it; `-noterrorzones` turns them off. | None. |
+| **Terror Zone order** | Follows D2R's schedule. | Follows the engine's own order (docs/D2R_AUDIT.md, "Planned"). | Trace D2R's zone picker. |
+| **difficultylevels** | Adds: PvP and pet damage percents (17%); mercenary damage vs bosses (50/35/25%); Prime Evil damage vs mercenaries (200%) and pets (400%); Fire Enchanted explosion damage (75/50/13%); mercenary stun limit (13); a resist floor (−100); the classic-mode resist penalty. | None of these is carried. 1.14d's fixed values apply. | Add engine columns for the ones that change single player: the mercenary vs boss percent, the Prime Evil vs mercenary/pet percents, the Fire Enchanted explosion and the stun limit. The PvP numbers can wait. |
+| **Skill delays** | `localdelay` on 27 skills (Meteor 30, Blizzard 45, Fire Wall 35, Frozen Orb 25, Valkyrie 15…); `globaldelay` on the two shape-shifts. | The engine has no such column (only 1.14d's `delay`). | Trace D2R's use of both and add engine columns. |
+| **Stop functions** | `srvstopfunc`/`cltstopfunc` 1 on Whirlwind and Talic's Whirlwind. | Not ported (docs/D2R_AUDIT.md, "Planned"). | Trace and port the function. |
+| **Other skill columns** | `alwayshit` (Impale); `prgchargesconsumed` (Attack, Left Hand Swing, the Dragon kicks); `KeepCursorStateOnKill` (109 skills); `ContinueCastUnselected` (3); `ClearSelectedOnHold` (2); `rightskill` (243). | Dropped. `alwayshit` and `prgchargesconsumed` change play. The rest change how casting feels. | Do `alwayshit` and `prgchargesconsumed` first, with D2R's checks traced. |
+| **Monster columns** | `nopreventmonsterheal` (the Uber bosses and the Colossal Ancients); `ShieldBlockOverride` (19, Andariel and the Unravelers); `CannotHerald` (287) and `CannotDesecrate` (7); arm item types; `canNotUseTwoHandedItems`. | **Done (2026-12-10, engine/patches/0218):** `nopreventmonsterheal`, `CannotHerald`, `CannotDesecrate` and `ShieldBlockOverride` are engine columns. The arm item types and `canNotUseTwoHandedItems` are not carried. | The arm columns, if a monster needs them. |
+| **monstats2** | `limitCorpses` (golems, sentries, Wake of Destruction…); `SpawnUniqueMod hidedead` (Bone Wall, Hydras, the Act 5 mercenary summons…). | Dropped. States also lack `hidedead`. | One patch for both. |
+| **Treasure** | `noAlwaysSpawn` on the Terror consumable and Sunder treasure classes; `QuestFlagEx` (6). | Dropped. Whether the engine's Terror treasure code already covers `noAlwaysSpawn` was not checked. | Check against 0057/0147, then port. |
+| **Conditions** | `DropConditionCalc` (6 uniques); `UsageConditionCalc` (xa1–xa5, Worldstone Shards: Terror Zones on and Hell). | Dropped. The Shards' conditions are hard-coded in 0106. The uniques' drop conditions are not applied. | Read the 6 uniques' conditions and decide whether code is needed (docs/D2R_AUDIT.md, "Planned"). |
+| **charstats** | `SkillsPerLevel`, `LightRadius`, `MinimumCastingDelay`, `HealthPotionPercent`/`ManaPotionPercent`, starting item quality, the off-hand restriction for two-handers. | Dropped. 1.14d's fixed values apply. The Warlock's own values are the ones most likely to differ. | Compare with 1.14d's values. Port the ones that differ. |
+| **Ladder-only content** | `first/lastLadderSeason` on cube recipes, runes, sets, uniques and treasure; `disallowCraftingInLadder`. | The owner ruled ladder content available everywhere, so not carrying these is intended. Mosaic, ladder-retired in 3.x, stays (the owner, 2026-12-10). | None. |
+| **Vendors** | Hratli and Anya's buy ranges (`Hratli*`, `Anya*` on armour, weapons and misc); `PermStoreItem`. | Dropped. 1.14d's vendor lists apply to D2R's new items. | Port as engine columns, or map onto 1.14d's vendor columns where they line up. |
+| **Missing tables** | `levelgroups` (101), `monpet` (179, only partly through bindhp), `moncalc`, `objpreset` (584), `actinfo`, `cubemod`, `wanderingmon`. | No equivalent. `levelgroups` and `actinfo` hold the Terror Zone grouping. `monpet` holds the pet scaling (docs/D2R_AUDIT.md "Planned": monpet scaling). | `monpet` first, then `levelgroups`/`actinfo` along with the zone order. |
+| **Item type sockets** | D2R's `MaxSockets1-3` with level thresholds per type. | The thresholds match 1.14d's fixed 25/40, so there is nothing to port. | None. |
+
+## 2. Interface and conveniences
+
+| Gap | What D2R does | Where it stands |
+|---|---|---|
+| **Show Items toggle** | Item labels can be held or toggled. | docs/RESURRECTED.md lists "a ground-label toggle" as a convenience. No patch, flag or option has it: Alt is held, as in 1.14d. |
+| **Chronicle rewards** | Rewards for completed categories. | Not ported. The record and screen are done (0215, 0216). |
+| **Chronicle in a party** | An item picked up by a party member counts for players in the game when it dropped. | Not ported. Marks also aren't saved with the item. |
+| **Search and pictures** | The Chronicle and loot filter screens have a search box and item pictures. | Text only in both (0216, 0217). |
+| **Preset loot filters** | Ready-made profiles, and import from the community. | Import works (clipboard). No preset profile ships with the mod. |
+| **Shrine, set and property text** | Shrine names and phrases; `sets.UIClass`; `properties.uiRangeType`; skilldesc's 5th dsc2 line, item proc text and the hireling icon. | Dropped. These are presentation, but shrine text and item proc lines show wrong or missing text. |
+| **Spell description lines** | `spelldescstr2`/`spelldesccolor` (11–12 misc items). | Dropped. Second description line missing on those items. |
+| **Belts' default columns** | Which potion each belt column takes by default. | Dropped. |
+| **Achievements, cheats, AI tactics** | D2R systems (listed in Iblis-Resurrected's AGENTS.md). | Not looked into for this audit. Achievements are platform. |
+
+## 3. Presentation only (HD or sound)
+
+- sounds.txt: D2R's mixing columns (channel, volume and pitch ranges, ambience flags, redirects) are dropped.
+  `soundenviron` is missing. 1.14d's mix applies.
+- missiles `OnDiedSound` (11) and `MissileWeaponVFX`; overlay `StartSound` (10) and weapon-state flags; states
+  `vfxweaponstate`: dropped. The sounds are worth porting.
+- D2R's HD renderer, Legacy Graphics Emulation (2.4) and the transmog types (`TMogType`) are HD only. Out of scope.
+- `objects.Class` and `lvlwarp.NoInteract`/`UniqueId` are D2R bookkeeping.
+
+## Suggested order (one PR each)
+
+1. Hell level-85 areas (tool only).
+2. Terror Zones on with the mod (manifest switch).
+3. `nopreventmonsterheal`, `CannotHerald`, `ShieldBlockOverride`.
+4. difficultylevels' mercenary, Prime Evil and Fire Enchanted numbers.
+5. `localdelay`/`globaldelay`, then `alwayshit` and `prgchargesconsumed`.
+6. monstats2 `limitCorpses`/`hidedead`.
+7. The Show Items toggle.
+8. Whirlwind's stop functions.
+9. monpet; then levelgroups/actinfo with D2R's zone order.
+10. The vendor columns, charstats, and the Chronicle's rewards and party case.

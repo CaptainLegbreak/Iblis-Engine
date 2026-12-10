@@ -1,11 +1,12 @@
 diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
---- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 09:28:23.832693124 -0800
-+++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 09:28:22.367795344 -0800
-@@ -1815,6 +1815,31 @@
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 10:22:36.814123477 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 10:22:34.756318408 -0800
+@@ -1814,6 +1814,33 @@
+     }
  }
  
- // 0x0057C6C0
-+extern "C" int IBLIS_ModMonsterHitMaxLifeDrain(int nMonster);   // Iblis Engine: engine/platform/Mods.cpp (0311)
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
 +#define IBLIS_STAT_MAXHP 7
 +
 +// Iblis Engine (0311): a monster whose monstats.txt row gives HitMaxLifeDrain takes that many whole points of a
@@ -18,7 +19,8 @@ diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
 +        return;
 +    if (!(pDamage->wResultFlags & DAMAGERESULTFLAG_SUCCESSFULHIT) || (pDamage->wResultFlags & 0x8380))
 +        return;
-+    const int nDrain = IBLIS_ModMonsterHitMaxLifeDrain(pAttacker->dwClassId) << 8;
++    static const int nColumn = IBLIS_ModColumnId("monstats", "hitmaxlifedrain");
++    const int nDrain = IBLIS_ModColumnInt(nColumn, pAttacker->dwClassId, 0) << 8;
 +    if (nDrain <= 0)
 +        return;
 +    const int nBase = STATLIST_GetUnitBaseStat(pDefender, IBLIS_STAT_MAXHP, 0);
@@ -30,10 +32,10 @@ diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
 +        STATLIST_SetUnitStat(pDefender, STAT_HITPOINTS, nMaxLife, 0);
 +}
 +
+ // 0x0057C6C0
  void __fastcall SUNITDMG_ExecuteEvents(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pDefender, int bMissile, D2DamageStrc* pDamage)
  {
-     if (!SUNIT_AreUnitsHostile(pGame, pAttacker, pDefender) && !(pDamage->dwHitFlags & 0x1000))
-@@ -1913,6 +1938,7 @@
+@@ -1913,6 +1940,7 @@
  
      SUNITDMG_AddLeechedLife(pDefender, pDamage->dwAbsLife);
  

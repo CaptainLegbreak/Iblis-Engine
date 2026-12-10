@@ -240,6 +240,7 @@ struct Mod
     bool bShowItemLevel = false;        // "showItemLevel": an item's level in its tooltip (IBLIS_ModShowItemLevel)
     bool bShowMaxSockets = false;       // "showMaxSockets": an unsocketed item's most sockets in its tooltip
     std::shared_ptr<LootData> pLootFilter;   // "lootFilter": D2R's loot filter categories (IBLIS_LootFilterShows)
+    bool bTerrorZones = false;          // "terrorZones": Terror Zones on without -terrorzones (D2R's offline Terror Zones)
     bool bChronicle = false;            // "chronicle": D2R's Chronicle (IBLIS_ModChronicle, engine/patches/0215)
     std::set<std::string> aChronicleExcluded[2];   // its "exclude": the set items [0] and uniques [1] it leaves out
     std::map<std::string, std::string> aChronicleCategoryNames;   // its "categoryNames": item category -> its name (0216)
@@ -1055,6 +1056,12 @@ void ReadManifest(Mod& tMod)
                 Fail("The mod \"" + tMod.sId + "\": \"" + szKey + "\" in manifest.json is true or false.");
             (std::string(szKey) == "showItemLevel" ? tMod.bShowItemLevel : tMod.bShowMaxSockets) = pShow->bValue;
         }
+    }
+    if (const Json* pTerror = tManifest.Get("terrorZones"))
+    {
+        if (pTerror->eType != Json::Bool)
+            Fail("The mod \"" + tMod.sId + "\": \"terrorZones\" in manifest.json is true or false.");
+        tMod.bTerrorZones = pTerror->bValue;
     }
     if (const Json* pChronicle = tManifest.Get("chronicle"))
     {
@@ -3501,6 +3508,60 @@ void AppendFile(const std::string& sPath, const std::string& sText)
     CloseHandle(hFile);
 }
 
+// D2R's number columns the engine keeps beside a table, by (table, column), for the game's code to read by record
+// through IBLIS_ModColumnId and IBLIS_ModColumnInt (docs/D2R_GAPS.md, 2026-12-10). A table a mod gives no such column
+// leaves the game's default; a blank cell is 0.
+static const char* const kIntColumns[][2] = {
+    { "monstats", "nopreventmonsterheal" },   // 0218: Prevent Monster Heal can't take the monster (1.14d: classes 704-709)
+    { "monstats", "cannotherald" },           // 0218: never a Herald
+    { "monstats", "cannotdesecrate" },        // 0218: keeps its level in a terrorized zone
+    { "monstats", "shieldblockoverride" },    // 0218: 1 blocks without a shield, 2 never blocks
+    { "monstats", "hitmaxlifedrain" },        // 0311: whole points of maximum life a landed melee hit takes for good (Diablo's Black Death)
+};
+static const int knIntColumns = (int)(sizeof(kIntColumns) / sizeof(kIntColumns[0]));
+
+static std::vector<int>* IntColumnValues()
+{
+    static std::vector<int> aValues[sizeof(kIntColumns) / sizeof(kIntColumns[0])];
+    return aValues;
+}
+
+static std::vector<bool>& IntColumnPresent()
+{
+    static std::vector<bool> aPresent(sizeof(kIntColumns) / sizeof(kIntColumns[0]), false);
+    return aPresent;
+}
+
+static bool IsIntColumn(const std::string& sTable, const std::string& sColumn)
+{
+    const std::string sName = Lower(sColumn);
+    for (int i = 0; i < knIntColumns; ++i)
+        if (sTable == kIntColumns[i][0] && sName == kIntColumns[i][1])
+            return true;
+    return false;
+}
+
+// The id of table szTable's engine column szColumn (kIntColumns), -1 for one the engine doesn't keep.
+extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn)
+{
+    for (int i = 0; i < knIntColumns; ++i)
+        if (_stricmp(szTable, kIntColumns[i][0]) == 0 && _stricmp(szColumn, kIntColumns[i][1]) == 0)
+            return i;
+    return -1;
+}
+
+// Record nRecord's value in engine column nId: nDefault when no mod gives the table the column (or past its records),
+// else the cell's number (0 when blank).
+extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault)
+{
+    if (nId < 0 || nId >= knIntColumns || !IntColumnPresent()[(size_t)nId])
+        return nDefault;
+    const std::vector<int>& aValues = IntColumnValues()[nId];
+    if (nRecord < 0 || (size_t)nRecord >= aValues.size())
+        return nDefault;
+    return aValues[(size_t)nRecord];
+}
+
 // One patch over the table so far. Field writes are recorded in aSet (row key | column -> mod and value) and a
 // different value over another mod's goes into sConflicts.
 // Columns a mod's patch may give a table that 1.14d's lacks, which the engine keeps beside it rather than in the
@@ -3508,11 +3569,12 @@ void AppendFile(const std::string& sPath, const std::string& sText)
 // passed to the game's parser.
 static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn)
 {
+    if (IsIntColumn(sTable, sColumn))
+        return true;
     if (sTable == "missiles")
         return Lower(sColumn) == "radius";   // D2R's missiles.txt Radius, a formula (IBLIS_ModMissileRadius)
     if (sTable == "monstats")   // D2R's monpet.txt bindhp (IBLIS_ModMonsterBindHp) and bound life cap (IBLIS_ModMonsterBoundMaxHp), the Terror Zone treasure (IBLIS_ModTerrorTreasure)
         return Lower(sColumn) == "bindhp" || Lower(sColumn) == "boundmaxhp" || Lower(sColumn) == "boundmaxhpplayer"
-            || Lower(sColumn) == "hitmaxlifedrain"   // the engine's: maximum life a melee hit takes for good (IBLIS_ModMonsterHitMaxLifeDrain, 0311)
             || Lower(sColumn).compare(0, 23, "treasureclassdesecrated") == 0 || Lower(sColumn).compare(0, 19, "treasureclassherald") == 0;
     if (sTable == "itemstatcost")   // D2R's advdisplay: the stats its Advanced Stats page lists (IBLIS_ModStatAdvDisplay, engine/patches/0212)
         return Lower(sColumn) == "advdisplay";
@@ -3572,24 +3634,6 @@ static std::vector<int>& MonsterBindHp()
 {
     static std::vector<int> aBindHp;
     return aBindHp;
-}
-
-// monstats.txt's HitMaxLifeDrain by monster (record number, "Expansion" lines not counted): the whole points of maximum
-// life the monster's melee hit takes from a player for good, as Diablo's Black Death takes one (devilution
-// monster.cpp, M_TryH2HHit, MT_YZOMBIE); 0 for every monster when no mod gives the column. D2Game/UNIT/SUnitDmg.cpp
-// (engine/patches/0311)
-static std::vector<int>& MonsterHitMaxLifeDrain()
-{
-    static std::vector<int> aDrain;
-    return aDrain;
-}
-
-extern "C" int IBLIS_ModMonsterHitMaxLifeDrain(int nMonster)
-{
-    const auto& aDrain = MonsterHitMaxLifeDrain();
-    if (nMonster < 0 || static_cast<size_t>(nMonster) >= aDrain.size())
-        return 0;
-    return aDrain[static_cast<size_t>(nMonster)];
 }
 
 extern "C" int IBLIS_ModMonsterBindHp(int nMonster)
@@ -3871,9 +3915,14 @@ static const TerrorZones& Terror()
     if (tZones.bLoaded)
         return tZones;
     tZones.bLoaded = true;
-    if (!HasFlag("terrorzones"))
-        return tZones;
+    // -terrorzones, or a mod whose manifest says "terrorZones": true (the Resurrected mod: D2R's Terror Zones work
+    // offline, the owner's ruling); -noterrorzones turns them off either way (docs/D2R_GAPS.md, 2026-12-10)
     ModState& tState = const_cast<ModState&>(State());
+    bool bWanted = HasFlag("terrorzones");
+    for (const auto& pMod : tState.aMods)
+        bWanted = bWanted || pMod->bTerrorZones;
+    if (!bWanted || HasFlag("noterrorzones"))
+        return tZones;
     std::string sText;
     for (const auto& pMod : tState.aMods)
         for (const std::string& sFile : ModFiles(*pMod))
@@ -6689,6 +6738,27 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
     }
     // The engine's own columns (IsEngineColumn): kept by row, then left out of what the game parses.
     const size_t nTableColumns = SplitTabs(aLines[0]).size();
+    // kIntColumns: by record ("Expansion" lines not counted), cleared for a table loaded without them
+    for (int nId = 0; nId < knIntColumns; ++nId)
+    {
+        if (sTable != kIntColumns[nId][0])
+            continue;
+        std::vector<int>& aValues = IntColumnValues()[nId];
+        aValues.clear();
+        IntColumnPresent()[(size_t)nId] = false;
+        for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
+        {
+            if (Lower(aHeader[nColumn]) != kIntColumns[nId][1])
+                continue;
+            IntColumnPresent()[(size_t)nId] = true;
+            for (const auto& aRow : aRows)
+            {
+                if (!aRow.empty() && aRow[0] == "Expansion")
+                    continue;
+                aValues.push_back(nColumn < aRow.size() && !aRow[nColumn].empty() ? std::atoi(aRow[nColumn].c_str()) : 0);
+            }
+        }
+    }
     if (aHeader.size() > nTableColumns)
     {
         if (sTable == "monstats" || sTable == "superuniques")
@@ -6753,17 +6823,6 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
                     ++nRecord;
                 }
             }
-            auto& aDrain = MonsterHitMaxLifeDrain();
-            aDrain.clear();
-            for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
-                if (Lower(aHeader[nColumn]) == "hitmaxlifedrain")
-                    for (const auto& aRow : aRows)
-                    {
-                        if (!aRow.empty() && aRow[0] == "Expansion")
-                            continue;
-                        const int nDrain = nColumn < aRow.size() && !aRow[nColumn].empty() ? std::atoi(aRow[nColumn].c_str()) : 0;
-                        aDrain.push_back(nDrain > 0 ? nDrain : 0);
-                    }
             auto& aBindHp = MonsterBindHp();
             aBindHp.clear();
             for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)

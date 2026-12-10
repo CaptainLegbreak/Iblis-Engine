@@ -133,6 +133,9 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
   - `showMaxSockets`: "Max Sockets: N" on an item with no sockets yet whose type and level allow some.
 
   Either is on when any mod in the profile turns it on.
+- `terrorZones` (true or false) turns D2R's Terror Zones on, as `-terrorzones` does, when a mod in the profile says
+  true. The Resurrected mod says it, because D2R's Terror Zones work offline (the owner's ruling). `-noterrorzones`
+  turns them off either way.
 - `author`, `description` and `icon` are for the Mods screen (below). `description` is plain text; `\n` starts a new
   paragraph. `icon` is a file inside the mod: a `.png` (any colour type, not interlaced, at most 1024x1024; scaled
   down to fit 96x96) or a one-frame `.dc6` (at most 96x96, drawn as it is). Make it square, 96x96 or 64x64, on a
@@ -368,6 +371,10 @@ most often collide. Mods change them with **patch tables** rather than whole cop
     terrorized), `cond('IsDesecratedZonesEnabled')`, and D2R's Herald tests (0: no Heralds), with numbers, `( )`,
     `* / + -`, comparisons, `!` and `?:`. A class may name one defined after it, as D2R's tables do (1.14d's names
     none after it).
+    D2R's monstats.txt number columns (engine/patches/0218, `kIntColumns` in engine/platform/Mods.cpp):
+    `nopreventmonsterheal` (1: Prevent Monster Heal doesn't take the monster; without the column, 1.14d's Uber
+    bosses), `CannotHerald` (1: never a Herald), `CannotDesecrate` (1: keeps its level in a terrorized zone) and
+    `ShieldBlockOverride` (1: blocks without a shield, as `NoShldBlock`; 2: never blocks).
     And monstats.txt's `HitMaxLifeDrain` (engine/patches/0311): the whole points of a player's maximum life the
     monster's melee hit takes for good when it lands (not when blocked, dodged or missed), as Diablo's Black Death
     takes one; never while the player's maximum or its base would fall to it or below. Blank or 0: none.
