@@ -1,0 +1,30 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillAma.cpp b/Source/D2Game/SKILLS/SkillAma.cpp
+--- a/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 18:42:40.290605514 -0800
++++ b/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 18:40:14.721393944 -0800
+@@ -171,6 +171,10 @@
+     }
+ }
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++extern "C" int IBLIS_SkillExtraParam(int nSkillId, int nParam);   // engine/platform/Mods.cpp: D2R's Param9-Param20
++void __fastcall D2GAME_SKILLS_RewindSkillEx(D2GameStrc* pGame, D2UnitStrc* pUnit, int nElapsedFrames); // 0x00553DC0
++
+ // 0x005DAB40
+ int __fastcall SKILLS_SrvSt07_Impale(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+@@ -178,6 +182,15 @@
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+     if (pSkillsTxtRecord)
+     {
++        // Iblis Engine (engine/patches/0199): in D2R's mode, Param9 as the thrust's attack rate, then its events timed
++        // again from frame 0, as D2R's start 7 (0x140558590) does before the hit (0x140434290, 0x140490EF0: 1.14d's
++        // SKILLS_ApplyAttackRateModifier and D2GAME_SKILLS_RewindSkillEx, as start 68 has them)
++        if (IBLIS_ModRotw())
++        {
++            SKILLS_ApplyAttackRateModifier(pUnit, IBLIS_SkillExtraParam(nSkillId, 9));
++            D2GAME_SKILLS_RewindSkillEx(pGame, pUnit, 0);
++        }
++
+         D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+         if (pTarget && SUNIT_AreUnitsHostile(pGame, pUnit, pTarget))
+         {

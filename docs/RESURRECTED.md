@@ -243,8 +243,12 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      does. VineCycler is taken. CorpseCycler's calc2 is now its mana, which is 0 in D2R's table.
    - **Slow Missiles (2026-12-09, engine/patches/0196):** its new curse stat, skill_missile_damage_scale, now cuts the
      damage of the cursed unit's missiles, as in D2R.
-   - **Still held for code (9):** Impale, Blood Golem, Fire Golem, Sanctuary, Grim Ward, Throwing Mastery, Spirit of
-     Barbs, Barbs Aura, and Leap Attack (which waits for missiles.txt).
+   - **Impale (2026-12-09, engine/patches/0199):**
+     - Its slow on the target is the row's auratargetstate. 1.14d's do 2 already applies that, and D2R's do 2 does
+       the same.
+     - What needed code was the attack rate D2R's start 7 gives the thrust (Param9, 30).
+   - **Still held for code (8):** Blood Golem, Fire Golem, Sanctuary, Grim Ward, Throwing Mastery, Spirit of Barbs,
+     Barbs Aura, and Leap Attack (which waits for missiles.txt).
      - 12 rows remain held.
    - **R3 so far:**
      - 120 player and 24 monster rows taken.
