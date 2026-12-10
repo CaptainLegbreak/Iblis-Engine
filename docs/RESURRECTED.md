@@ -220,8 +220,7 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - Inert: SpiderLay's srvmissilea and CorpseCycler's calc2.
    - **Monster skills held (4), for code:**
      - MonFrenzy and BloodLordFrenzy: start 67 and do 9.
-     - VineCycler: D2R moves its mana from calc1, which 1.14d's hit 33 reads, to calc2. Taking it would leave
-       Solar Creeper restoring no mana.
+     - VineCycler: D2R moves its mana from calc1, which 1.14d's do 33 reads, to calc2. (Taken with 0190.)
      - Barbs Aura: held with Spirit of Barbs.
    - **D2R's start 67 and do 9 (2026-12-09, engine/patches/0177):** taken for Frenzy, MonFrenzy and BloodLordFrenzy.
      - In D2R's mode, each event frame of the swing is a hit, and a hit adds its Frenzy charge at once.
@@ -240,8 +239,10 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - Checked in play (2026-12-09): attack rate 150 on each Double Swing.
    - **Multiple Shot (2026-12-09, engine/patches/0189):** do 8 now reads calc5, D2R's Guided Arrow synergy, as each
      arrow's damage percent. Checked in play: Guided Arrow at level 10 gives +120%.
-   - **Still held for code (11):** Slow Missiles, Impale, Blood Golem, Fire Golem, Sanctuary, Grim Ward, Throwing Mastery,
-     Spirit of Barbs, Barbs Aura, VineCycler and Leap Attack (which waits for missiles.txt).
+   - **Solar Creeper's mana (2026-12-09, engine/patches/0190):** in D2R's mode the vine recycler reads calc2, as D2R's
+     does. VineCycler is taken. CorpseCycler's calc2 is now its mana, which is 0 in D2R's table.
+   - **Still held for code (10):** Slow Missiles, Impale, Blood Golem, Fire Golem, Sanctuary, Grim Ward, Throwing Mastery,
+     Spirit of Barbs, Barbs Aura, and Leap Attack (which waits for missiles.txt).
      - 12 rows remain held.
    - **R3 so far:**
      - 120 player and 24 monster rows taken.
