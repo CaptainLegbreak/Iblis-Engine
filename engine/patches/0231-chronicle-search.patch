@@ -1,0 +1,178 @@
+diff -ruN a/Source/D2Client/UI/CmdTbl.cpp b/Source/D2Client/UI/CmdTbl.cpp
+--- a/Source/D2Client/UI/CmdTbl.cpp	2026-12-10 14:15:01.598696430 -0800
++++ b/Source/D2Client/UI/CmdTbl.cpp	2026-12-10 14:14:56.415230314 -0800
+@@ -2318,6 +2318,7 @@
+ extern "C" int IBLIS_AdvStatsKey(int nKey);     // Iblis Engine: Unknown_004A6460.cpp (0213)
+ extern "C" int IBLIS_ChronicleScreenKey(int nKey, int bJBound);   // Iblis Engine: Unknown_004A6460.cpp (0216)
+ extern "C" int IBLIS_LootScreenKey(int nKey, int bLBound);         // Iblis Engine: Unknown_004A6460.cpp (0217)
++extern "C" int IBLIS_ChronicleSearchKey(int nKey);                  // Iblis Engine: Unknown_004A6460.cpp (0231)
+ 
+ // 0x0046A840
+ void __stdcall SCMD_HandleHotkeyMessage(SMSGHANDLER_PARAMS* pMsg)
+@@ -2337,6 +2338,15 @@
+ 
+     // Iblis Engine: the Chronicle screen's J key, when the player has bound nothing to J, and Escape to close it (0216)
+     // and the loot filter screen's L key (0217)
++    // Iblis Engine: while the Chronicle's search box has the keys, every key goes to it, none to the bound keys (0231)
++    if (gnHotkeyMode != 2 && IBLIS_ChronicleSearchKey((int)pMsg->wParam))
++    {
++        pMsg->bReturn = 1;
++        pMsg->lResult = 0;
++        SMsgBreakHandlerChain(pMsg);
++        return;
++    }
++
+     if (gnHotkeyMode != 2 && (pMsg->wParam == 'J' || pMsg->wParam == 'L' || pMsg->wParam == 0x1B))
+     {
+         int bBound = 0, bLBound = 0;
+diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-10 14:15:01.588500039 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-10 14:14:56.416211747 -0800
+@@ -2836,6 +2836,8 @@
+ };
+ 
+ static int gbIblisChr;
++static char gszIblisChrSearch[32];   // the search box's text, lower case (0231)
++static int gbIblisChrSearchFocus;    // 1 while the search box has the keys
+ static int gnIblisChrTab;          // 0 uniques, 1 sets, 2 runewords
+ static int gnIblisChrFilter;       // 0 All, 1 Discovered, 2 Remaining, 3 Newest to Oldest
+ static int gnIblisChrTiers = 7;    // the quality boxes: 1 normal, 2 exceptional, 4 elite
+@@ -3078,6 +3080,36 @@
+     gnIblisChrBuiltFound = IBLIS_ChronicleFound(0) + IBLIS_ChronicleFound(1) + IBLIS_ChronicleFound(2);
+ }
+ 
++// Iblis Engine: the search box (0231), as D2R's Chronicle has one: an entry shows when its name holds the text, case
++// ignored. A name not yet found still matches, though it shows as hidden, as the category counts already tell.
++static int IBLIS_ChrMatches(const Unicode* wszName)
++{
++    if (!wszName)
++        return 0;
++    for (int i = 0; wszName[i].wChar; ++i)
++    {
++        int j = 0;
++        for (; gszIblisChrSearch[j]; ++j)
++        {
++            unsigned int c = wszName[i + j].wChar;
++            if (!c)
++                return 0;
++            if (c >= 'A' && c <= 'Z')
++                c += 'a' - 'A';
++            if (c != (unsigned char)gszIblisChrSearch[j])
++                break;
++        }
++        if (!gszIblisChrSearch[j])
++            return 1;
++    }
++    return 0;
++}
++
++static int IBLIS_ChrSearchRect(int nLeft, int nTop, int nX, int nY)
++{
++    return nX >= nLeft + 8 && nX < nLeft + 186 && nY >= nTop + 54 && nY < nTop + 70;
++}
++
+ // The entries the category, the filter and the quality boxes show.
+ static void IBLIS_ChrFilter()
+ {
+@@ -3094,6 +3126,8 @@
+             continue;
+         if (gnIblisChrFilter == 2 && tEntry.bFound)
+             continue;
++        if (gszIblisChrSearch[0] && !IBLIS_ChrMatches(IBLIS_ChrName(tEntry.nRow)))
++            continue;
+         gaIblisChrShown[gnIblisChrShown++] = i;
+     }
+     if (gnIblisChrFilter == 3)
+@@ -3228,6 +3262,29 @@
+         }
+     }
+ 
++    // the search box (0231)
++    {
++        const int bHover = IBLIS_ChrSearchRect(nLeft, nTop, nMouseX, nMouseY);
++        D2GFX_DrawBox(nLeft + 10, nTop + 54, nLeft + 186, nTop + 70, gbIblisChrSearchFocus ? 0x1F : bHover ? 0x0F : 0x07, 5);
++        D2GFX_DrawBox(nLeft + 11, nTop + 55, nLeft + 185, nTop + 69, 0, 4);
++        if (gszIblisChrSearch[0] || gbIblisChrSearchFocus)
++        {
++            char szLine[40];
++            int n = 0;
++            for (; gszIblisChrSearch[n] && n < 32; ++n)
++                szLine[n] = gszIblisChrSearch[n];
++            if (gbIblisChrSearchFocus && (GetTickCount() / 500) & 1)
++                szLine[n++] = '_';
++            szLine[n] = 0;
++            IBLIS_ChrDrawA(szLine, nLeft + 14, nTop + 67, 0);
++        }
++        else
++        {
++            IBLIS_ChrText("ChronicleSearch", L"Search", wszText, 64);
++            IBLIS_ChrDraw(wszText, nLeft + 14, nTop + 67, 5);
++        }
++    }
++
+     // the categories
+     const int nListTop = nTop + 88;
+     for (int r = 0; r < IBLIS_CHR_CAT_ROWS && gnIblisChrCategoryTop + r < gnIblisChrCategories; ++r)
+@@ -3305,6 +3362,7 @@
+ static void IBLIS_ChrOpen(int bOpen)
+ {
+     gbIblisChr = bOpen;
++    gbIblisChrSearchFocus = 0;
+     if (bOpen)
+     {
+         gnIblisChrTop = gnIblisChrCategoryTop = 0;
+@@ -3335,6 +3393,7 @@
+             IBLIS_ChrBuild();
+         }
+     }
++    gbIblisChrSearchFocus = IBLIS_ChrSearchRect(nLeft, nTop, nX, nY);   // a click in the box gives it the keys (0231)
+     if (IBLIS_ChrOver(nX, nY, nLeft + 400, nTop + 52, nLeft + IBLIS_CHR_W - 8, nTop + 70))
+     {
+         gnIblisChrFilter = (gnIblisChrFilter + 1) % 4;
+@@ -3782,3 +3841,46 @@
+         gbIblisChr = 0;   // one screen at a time
+     return 1;
+ }
++
++// Iblis Engine: a key while the Chronicle's search box has the keys (UI/CmdTbl.cpp, before every other key; 0231):
++// letters, digits, space, the apostrophe and the hyphen type, Backspace deletes, Enter or Escape lets the keys go. 1 when
++// it took the key.
++extern "C" int IBLIS_ChronicleSearchKey(int nKey)
++{
++    if (!gbIblisChr || !gbIblisChrSearchFocus)
++        return 0;
++    int n = 0;
++    while (gszIblisChrSearch[n])
++        ++n;
++    char c = 0;
++    if (nKey >= 'A' && nKey <= 'Z')
++        c = (char)(nKey - 'A' + 'a');
++    else if (nKey >= '0' && nKey <= '9')
++        c = (char)nKey;
++    else if (nKey >= 0x60 && nKey <= 0x69)   // the keypad's digits
++        c = (char)(nKey - 0x60 + '0');
++    else if (nKey == ' ')
++        c = ' ';
++    else if (nKey == 0xDE)                   // VK_OEM_7
++        c = '\'';
++    else if (nKey == 0xBD || nKey == 0x6D)   // VK_OEM_MINUS, VK_SUBTRACT
++        c = '-';
++    if (c)
++    {
++        if (n < (int)sizeof(gszIblisChrSearch) - 1)
++        {
++            gszIblisChrSearch[n] = c;
++            gszIblisChrSearch[n + 1] = 0;
++        }
++        gnIblisChrTop = 0;
++    }
++    else if (nKey == 0x08)
++    {
++        if (n)
++            gszIblisChrSearch[n - 1] = 0;
++        gnIblisChrTop = 0;
++    }
++    else if (nKey == 0x0D || nKey == 0x1B)
++        gbIblisChrSearchFocus = 0;
++    return 1;
++}

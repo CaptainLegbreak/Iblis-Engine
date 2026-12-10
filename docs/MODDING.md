@@ -1152,6 +1152,10 @@ writes them).
     categories;
   - `runewordCategories`: `[[code, name], ...]`, the Runewords list's categories;
   - `runewords`: a runeword (runes.txt's Name) -> its categories' codes.
+- **Search** (engine/patches/0231): a click on the box under the tabs gives it the keys; letters, digits, space, `'` and
+  `-` type, Backspace deletes, Enter or Escape lets the keys go (none reach the bound keys meanwhile). The list shows the
+  entries whose name holds the text, case ignored. The box's placeholder is the mod's string `ChronicleSearch`, else
+  "Search".
 
 ## The conflict report (E2)
 
