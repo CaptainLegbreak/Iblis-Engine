@@ -374,7 +374,9 @@ most often collide. Mods change them with **patch tables** rather than whole cop
     D2R's monstats.txt number columns (engine/patches/0218, `kIntColumns` in engine/platform/Mods.cpp):
     `nopreventmonsterheal` (1: Prevent Monster Heal doesn't take the monster; without the column, 1.14d's Uber
     bosses), `CannotHerald` (1: never a Herald), `CannotDesecrate` (1: keeps its level in a terrorized zone) and
-    `ShieldBlockOverride` (1: blocks without a shield, as `NoShldBlock`; 2: never blocks).
+    `ShieldBlockOverride` (1: blocks without a shield, as `NoShldBlock`; 2: never blocks). D2R's difficultylevels.txt
+    `MonsterFireEnchantExplosionDamagePercent` (engine/patches/0219): the percent of `MonsterCEDamagePercent`'s damage a
+    Fire Enchanted monster's death explosion deals (without it, 1.14d's 75, 67 and 12.5).
   - **A key the table lacks adds a row** at the end, its other fields blank (monstats.txt's `hcIdx` left blank is
     numbered by the engine, one past the row before; levels.txt's `Id` and lvlprest.txt's `Def` likewise). Other
     tables reach an added row by its name at its own row number: 1.14d's monstats.txt names cr_lancer8 twice, so

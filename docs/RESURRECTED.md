@@ -59,6 +59,8 @@ there.
   Heralds and the Shards' drops need no `-terrorzones`; `-noterrorzones` turns them off.
 - **Monster columns:** `nopreventmonsterheal`, `CannotHerald`, `CannotDesecrate` and `ShieldBlockOverride`, as engine
   columns the tool writes (`ENGINE_INT_COLUMNS`, engine/patches/0218).
+- **difficultylevels:** D2R's new columns are 1.14d's fixed numbers made data, but for the Fire Enchanted explosion,
+  now an engine column (engine/patches/0219).
 
 ## R6: the whole mod, built on the owner's PC (2026-12-10)
 
