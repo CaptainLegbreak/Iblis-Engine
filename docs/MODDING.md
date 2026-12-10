@@ -639,8 +639,15 @@ framework step D4 in docs/DARKENING.md). Its `places` entry names three files:
   Diablo I's render.cpp draws them; what was drawn there before shows through. The lines of sight are the engine's own
   (a straight line to each square of the circle), not Diablo I's crawl table, so a square at the edge of what he sees
   can differ. Only with the palette layer; without it (`-nosdl`, `-hudlayer` ...) the walls are drawn whole.
-- **Not yet:** the automap; a see-through effect (a portal's glow) over a pillar can show a few of its pixels in the
-  level's colours.
+- **Its own map** (`"d1": { ..., "automap": "<an automap.draw behaviour>" }`, engine/patches/0309-d1-automap.patch): in
+  place of Diablo II's automap, the place draws its own (engine/include/IblisModApi.h, `IblisAutomap`). On the client,
+  every frame the local player is in the place, the behaviour is called to look (bDraw 0: his square in 256ths and
+  his facing, to mark what he sees); and while the automap is open, again to draw (bDraw 1) with `DrawLine` and
+  `SetPixel` in the place's own colour indexes, each drawn as its nearest Diablo II colour. It is given the level as
+  the engine keeps it (squares, pillars, SOL) and the megatiles its level.generate gave (`pMegatiles` in the request,
+  since 0309), so it reads nothing the server's thread may change. Diablo II's automap text (the level's name) stays.
+  The Darkening's levels give Diablo's map.
+- **Not yet:** the automap of a place drawn from a map (Old Tristram has Diablo II's).
 
 ### Generated levels and exits
 
