@@ -798,6 +798,234 @@ def skill_changes(load, column, a, plans, fix, report):
     return changes, held
 
 
+# D2R's changes to 1.14d's world, monster and mercenary rows (docs/RESURRECTED.md, R4) and skill descriptions (R6), as
+# update patches by row. table -> (key column, columns left as 1.14d has them, rows left as 1.14d has them)
+WORLD_TABLES = {
+    'monstats': ('Id', set(), set()),
+    'monstats2': ('Id', set(), set()),
+    'levels': ('Name', set(), set()),
+    'lvlprest': ('Name', set(), set()),
+    'npc': ('npc', set(), set()),
+    'superuniques': ('Superunique', set(), set()),
+    # skilldelay: D2R drops its set and remove functions, which 1.14d's skill delays still run on
+    'states': ('state', set(), {'skilldelay'}),
+    # the hireable pet's icon and class (D2R's new UI art) and the Shadow's name key (D2R's ui strings)
+    'pettype': ('pet type', {'micon1', 'micon2', 'micon3', 'micon4', 'mclass1', 'mclass2', 'mclass3', 'mclass4', 'name'}, set()),
+    'monumod': ('uniquemod', set(), set()),
+    'monsounds': ('Id', set(), set()),
+}
+# string keys: written only where D2R's string files (--strings) have them
+WORLD_STRINGS = {'namestr', 'descstr', 'str name', 'str short', 'str long', 'str alt'}
+
+
+def world_changes(load, column, a, plans, fix, report, d2r_text):
+    """D2R's changes to 1.14d's rows of WORLD_TABLES, the mercenaries (hireling.txt, whole) and, with D2R's string
+    files, skilldesc. A cell naming a skill, monster, state or sound the game lacks keeps 1.14d's value."""
+    import collections
+    cell = lambda r, i: r[i] if 0 <= i < len(r) else ''
+    norm = lambda v: v.strip().strip('"').strip()
+
+    def names(table, key):
+        h, rows = load(a.base, table)
+        k = column(h, key)
+        out = {norm(cell(r, k)).lower() for r in rows}
+        if table in plans:
+            out |= {norm(cell(r, plans[table][3])).lower() for r in plans[table][4]}
+        return out - {''}
+    skills, monsters, states = names('skills', 'skill'), names('monstats', 'Id'), names('states', 'state')
+    sounds = names('sounds', 'Sound')
+    refs = {}
+    for i in range(1, 9):
+        refs['skill%d' % i] = skills
+    for c in ('nextinclass', 'baseid', 'class', 'minion1', 'minion2', 'spawn'):
+        refs[c] = monsters
+    for c in ('init', 'footstep', 'attack1', 'attack2', 'weapon1', 'weapon2', 'hit', 'death', 'skill1', 'neutral'):
+        pass
+    sound_cols = {'attack1', 'att1del', 'weapon1', 'attack2', 'weapon2', 'hit', 'death', 'init', 'neutral', 'footstep',
+                  'footsteplayer', 'skill1', 'skill2', 'skill3', 'skill4', 'skill5', 'deathsound', 'helpsound'}
+    kept = []
+
+    def row_update(table, key, skip_cols, skip_rows, extra_strings=()):
+        bh, br = load(a.base, table)
+        dh, dr = load(a.d2r, table)
+        bk, dk = column(bh, key), column(dh, key)
+        dlow = [c.lower() for c in dh]
+        occ, by_key = collections.Counter(), {}
+        for r in dr:
+            k = norm(cell(r, dk)).lower()
+            if k:
+                by_key[(k, occ[k])] = r
+                occ[k] += 1
+        occ, changes = collections.Counter(), {}
+        for n, rb in enumerate(br):
+            k = norm(cell(rb, bk)).lower()
+            if not k:
+                continue
+            rd = by_key.get((k, occ[k]))
+            occ[k] += 1
+            if rd is None or k in skip_rows:
+                continue
+            cells = {}
+            for i, c in enumerate(bh):
+                cl = c.lower()
+                if i == bk or not c or c.startswith('*') or cl in skip_cols or cl not in dlow:
+                    continue
+                old, v = norm(cell(rb, i)), norm(cell(rd, dlow.index(cl)))
+                if old == v:
+                    continue
+                if v and table == 'monsounds' and cl in sound_cols and v.lower() not in sounds:
+                    kept.append('%s %s %s: %s' % (table, k, c, v))
+                    continue
+                if v and table != 'monsounds' and cl in refs and v.lower() not in refs[cl]:
+                    kept.append('%s %s %s: %s' % (table, k, c, v))
+                    continue
+                if v and (cl in WORLD_STRINGS or cl in extra_strings or re.match(r'^(desctext|dsc2text|dsc3text)', cl)) \
+                        and not re.fullmatch(r'-?\d+', v) and v not in d2r_text:
+                    kept.append('%s %s %s: %s (no string)' % (table, k, c, v))
+                    continue
+                cells[c] = fix(v) if v else '*clear'
+            if cells:
+                changes[n + 1] = dict({bh[bk]: norm(cell(rb, bk))}, **cells)
+        if changes:
+            merge_update(a.out, table, bh[bk], changes)
+        report.append('%-13s %3d of 1.14d\'s rows changed as D2R has them' % (table, len(changes)))
+
+    for table, (key, skip_cols, skip_rows) in WORLD_TABLES.items():
+        row_update(table, key, skip_cols, skip_rows)
+
+    # The mercenaries: D2R's hireling.txt whole (its new rows: the Act 2 auras in every difficulty, Ids 30-35, and
+    # the Frenzy Barbarian, Ids 36-38), in 1.14d's columns. HireDesc is 1.14d's code (hiredesc.txt): the row's own
+    # where 1.14d has the row, else the code 1.14d gives that mercenary's aura or skill.
+    bh, br = load(a.base, 'hireling')
+    dh, dr = load(a.d2r, 'hireling')
+    bi = {c.lower(): i for i, c in enumerate(bh)}
+    di = {c.lower(): i for i, c in enumerate(dh)}
+    hkey = lambda r, ix: tuple(norm(cell(r, ix[c])) for c in ('version', 'id', 'difficulty', 'level'))
+    desc_of_row = {hkey(r, bi): norm(cell(r, bi['hiredesc'])) for r in br}
+    desc_of_skill = {}
+    for r in br:
+        for c in ('skill2', 'skill1'):
+            desc_of_skill.setdefault((norm(cell(r, bi['hireling'])), norm(cell(r, bi[c]))), norm(cell(r, bi['hiredesc'])))
+    out_rows, bad = [], []
+    for r in dr:
+        if not norm(cell(r, di['hireling'])):
+            continue
+        row = []
+        for c in bh:
+            cl = c.lower()
+            v = norm(cell(r, di[cl])) if cl in di else ''
+            if cl == 'hiredesc':
+                v = desc_of_row.get(hkey(r, di)) or desc_of_skill.get((norm(cell(r, di['hireling'])), norm(cell(r, di['skill2'])))) \
+                    or desc_of_skill.get((norm(cell(r, di['hireling'])), norm(cell(r, di['skill1'])))) or ''
+            if re.match(r'^skill\d$', cl) and v and v.lower() not in skills:
+                bad.append(norm(cell(r, di['*subtype'])) + ' ' + v)
+            row.append(v)
+        out_rows.append(row)
+    if bad:
+        kept.append('hireling left as 1.14d has it: skills the game lacks: ' + ', '.join(bad))
+    else:
+        import os
+        path = os.path.join(a.out, 'data', 'global', 'excel')
+        os.makedirs(path, exist_ok=True)
+        with open(os.path.join(path, 'hireling.txt'), 'w', encoding='latin-1', newline='') as f:
+            f.write('\t'.join(bh) + '\r\n')
+            for row in out_rows:
+                f.write('\t'.join(row) + '\r\n')
+        report.append('hireling      %d rows, D2R\'s whole table (whole table in data\\global\\excel)' % len(out_rows))
+
+    # Skill descriptions (R6): only with D2R's string files, whose keys D2R's rows name
+    if d2r_text:
+        row_update('skilldesc', 'skilldesc', set(), set())
+    else:
+        report.append('skilldesc       0 of 1.14d\'s rows changed: without D2R\'s string files (--strings) they keep 1.14d\'s')
+    if kept:
+        report.append('world         %d cells kept as 1.14d has them (what they name is not in the game):' % len(kept))
+        report += ['  ' + k for k in kept]
+
+
+# The client's numbers for skill and missile functions the engine has: 1.14d's, and D2R's past them that a port filled
+# (D2Client SKILLS_RegisterCltDoFunction, gpfnClientSkillStartFuncs, gpfnCltDoFuncs)
+CLIENT_SKILL_STARTS = set(range(0, 54)) | {56}
+CLIENT_SKILL_DOS = set(range(0, 97)) | {97, 99, 100, 101, 102, 105, 108, 109}
+CLIENT_MISSILE_DOS = set(range(0, 69)) | {71, 73}
+
+
+def client_changes(load, column, a, plans, report):
+    """D2R's client columns of 1.14d's skill and missile rows (the rows the server passes took), each where what it
+    names is in the game: a client function the engine has, a missile, sound or overlay row. The server columns were
+    written before (skill_changes, missile_changes); this pass writes what still differs after them."""
+    import os
+    cell = lambda r, i: r[i] if 0 <= i < len(r) else ''
+    norm = lambda v: v.strip().strip('"').strip()
+
+    def names(table, key):
+        h, rows = load(a.base, table)
+        k = column(h, key)
+        out = {norm(cell(r, k)).lower() for r in rows}
+        if table in plans:
+            out |= {norm(cell(r, plans[table][3])).lower() for r in plans[table][4]}
+        return out - {''}
+    missiles, sounds, overlays = names('missiles', 'Missile'), names('sounds', 'Sound'), names('overlay', 'overlay')
+    kept = []
+    for table, key in (('skills', 'skill'), ('missiles', 'Missile')):
+        bh, br = load(a.base, table)
+        dh, dr = load(a.d2r, table)
+        bk, dk = column(bh, key), column(dh, key)
+        dlow = [c.lower() for c in dh]
+        by_name = {norm(cell(r, dk)).lower(): r for r in dr}
+        # what the earlier passes wrote
+        done = {}
+        path = os.path.join(a.out, 'patches', 'update', table + '.patch.txt')
+        if os.path.isfile(path):
+            with open(path, encoding='latin-1') as f:
+                lines = [l.rstrip('\r\n').split('\t') for l in f if l.strip('\r\n')]
+            for l in lines[1:]:
+                done[int(l[0])] = {lines[0][i].lower(): l[i] for i in range(2, min(len(l), len(lines[0]))) if l[i]}
+        changes = {}
+        for n, rb in enumerate(br):
+            name = norm(cell(rb, bk))
+            rd = by_name.get(name.lower())
+            if not name or rd is None:
+                continue
+            cells = {}
+            for i, c in enumerate(bh):
+                cl = c.lower()
+                if i == bk or not c or c.startswith('*') or cl not in dlow or cl in done.get(n + 1, {}):
+                    continue
+                old, v = norm(cell(rb, i)), norm(cell(rd, dlow.index(cl)))
+                if old.replace(' ', '') == v.replace(' ', '') or {old, v} <= {'', '0'}:
+                    continue
+                bad = False
+                if v and cl == 'cltstfunc':
+                    bad = int(v) not in CLIENT_SKILL_STARTS
+                elif v and cl in ('cltdofunc', 'cltprgfunc1', 'cltprgfunc2', 'cltprgfunc3'):
+                    bad = int(v) not in CLIENT_SKILL_DOS
+                elif v and cl == 'pcltdofunc':
+                    bad = int(v) not in CLIENT_MISSILE_DOS
+                elif v and cl == 'pclthitfunc':
+                    bad = int(v) > 60
+                elif v and re.match(r'^(cltmissile|cltsubmissile|clthitsubmissile|explosionmissile|submissile|hitsubmissile)', cl):
+                    bad = v.lower() not in missiles
+                elif v and ('sound' in cl or cl == 'stsoundclass'):
+                    bad = v.lower() not in sounds
+                elif v and 'overlay' in cl:
+                    bad = v.lower() not in overlays
+                elif cl == 'progoverlay' and v:
+                    bad = v.lower() not in overlays
+                if bad:
+                    kept.append('%s %s %s: %s' % (table, name, c, v))
+                    continue
+                cells[c] = v if v else '*clear'
+            if cells:
+                changes[n + 1] = dict({bh[bk]: name}, **cells)
+        if changes:
+            merge_update(a.out, table, bh[bk], changes)
+        report.append('%-13s %3d of 1.14d\'s rows with D2R\'s client columns' % (table, len(changes)))
+    if kept:
+        report.append('client        %d cells kept as 1.14d has them (no such client function, missile, sound or overlay):' % len(kept))
+        report += ['  ' + k for k in kept]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--d2r', required=True)
@@ -1394,8 +1622,8 @@ def main():
     with open(os.path.join(a.out, 'strings', '00-names.json'), 'w', encoding='utf-8') as f:
         json.dump(names, f, indent=1)
     copied = 0
+    d2r_text = {}
     if a.strings:
-        d2r_text = {}
         for name in sorted(os.listdir(a.strings)):
             if name.lower() in STRING_FILES:
                 with open(os.path.join(a.strings, name), 'rb') as src, open(os.path.join(a.out, 'strings', name.lower()), 'wb') as dst:
@@ -1536,6 +1764,8 @@ def main():
     # D2R's changes to 1.14d's skill rows (docs/RESURRECTED.md, R3): the rows whose changes are all numbers
     skill_changes(load, column, a, plans, fix, report)
     missile_changes(load, column, a, plans, fix, report)
+    world_changes(load, column, a, plans, fix, report, d2r_text)
+    client_changes(load, column, a, plans, report)
 
     # D2R's changes to 1.14d's item rows (docs/RESURRECTED.md, R1)
     written, kept = item_changes(load, column, a, plans, fix, NEW_PROPERTIES)

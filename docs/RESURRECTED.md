@@ -43,7 +43,7 @@ the mod points at code that isn't there.
 | R1 | D2R's changes to 1.14d's item rows: runewords, uniques, sets, set items, base items, affixes, gems, item types | done: below |
 | R2 | D2R's new item content: the runewords of patches 2.4 and 2.6 past 1.14d's rows, the set upgrade and other cube recipes, the new magic affixes and automods | first part done (the rows that need no new code): below; next, the code behind the rest |
 | R3 | D2R's skill changes on the seven classes (patch 2.4 and 2.5's skill rework: skills.txt's mechanics and numbers, skilldesc) | started: the numbers-only rows (below); next, the rows whose functions need checking |
-| R4 | Mercenaries and monsters: D2R's hireling rework (2.4), monster changes, its new AI and monster columns | |
+| R4 | Mercenaries and monsters: D2R's hireling rework (2.4), monster changes, its new AI and monster columns | tables done (below); next, the hireling code behind D2R's new columns |
 | R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; the shared stash and auto gold are done |
 | R6 | Strings and art for all of the above (D2R's legacy-mode item art and its text) | partly: the Warlock's |
 
@@ -308,6 +308,54 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
        Taken with engine/patches/0200 (2026-12-09): D2R's hit 7 and damage 15, so Holy Bolt and Fist of the Heavens
        hit demons as well as undead and pierce. All 89 of 1.14d's missile rows that D2R changes server-side are
        now written.
+
+## R4 and the client columns: monsters, mercenaries, the world (2026-12-09, Claude)
+
+The owner asked (2026-12-09) for every table change first, then one round of tests at the end. The tool's
+`world_changes` and `client_changes` write the rest of D2R's changes to 1.14d's rows, as update patches by row. A cell
+that names something the game lacks keeps 1.14d's value, and the tool lists it.
+
+- **Monsters** (monstats: 41 rows):
+  - the druid's summons' and the Spirit of Barbs' life and resistances;
+  - the Blood Golem's damage;
+  - the hirelings' AI params and `inventory`;
+  - the sand leapers', Duriel's and the third ancient's own monster copies of Leap, Holy Freeze and Leap Attack
+    (MonLeap, MonHolyFreeze, MonLeapAttack, D2R's new rows);
+  - Baal's throne and tentacles not counted;
+  - the minions' armour and experience.
+
+  Name and description keys (`NameStr`, `DescStr`) are written only with D2R's string files (`--strings`), whose keys
+  they are.
+- **monstats2** (5), **monsounds** (25: their timings, and sounds the game has), **monumod** (3: constants for
+  three mods, which 1.14d's handlers don't read), **superuniques** (2: the Dark Elder and the Cow King get their own
+  monster rows, D2R's new ones).
+- **The world**:
+  - levels (19): Hell's unique packs, the Act 3 treasure levels emptied, the Worldstone Keep's temples at 120,
+    and the Durance's quest flag 18;
+  - lvlprest (4: Populate);
+  - npc (6: the Act 5 vendors' quest prices);
+  - states (6: curable and noclear; `skilldelay` keeps 1.14d's set and remove functions, which the skill delays
+    still run on);
+  - pettype (6; the hireable icon and the Shadow's name key are D2R's UI art and strings).
+- **The mercenaries** (hireling.txt): D2R's whole table, 135 rows, in 1.14d's columns, in `data\global\excel`.
+  - D2R's new rows are the Act 2 auras in every difficulty (Ids 30-35) and the Frenzy Barbarian (Ids 36-38).
+  - Changes to existing rows: the Rogues' third arrow skill, the new prices and the stat changes.
+  - `HireDesc` is 1.14d's hiredesc code: the row's own, else the one 1.14d gives that mercenary's aura or skill.
+  - D2R's new columns (base resistances, the hiring level window, the resurrect price, `equivalentcharclass`) need
+    its hireling code, so they wait.
+- **The client columns** of the skill and missile rows the server passes took: 29 skill rows and 22 missile rows.
+  These are client functions, missiles, sounds, overlays, `leftskill` and the client calcs and params.
+  - Held, waiting for their client functions:
+    - client start 55 (Impale);
+    - client start 54 (FetishInferno, Baal Inferno, MegademonInferno, Horror Arctic Blast);
+    - missile client do 69 and 70 (corpseexplosion, vine beast death).
+- **Skill descriptions** (skilldesc, R6): written only with D2R's string files (`--strings`), since D2R's rows name
+  its string keys. Without them, 1.14d's descriptions stay.
+- **Left for later:**
+  - itemstatcost's description columns (`descfunc`, `descval`): D2R's description functions;
+  - gems' letters, overlays' art paths, sounds' files and objects' art (R6);
+  - misc's `pSpell`, which keeps 1.14d's numbering;
+  - the shrine with no name, and inventory's Big Bank, which `--legacy-ui` already sets.
 
 ## R2: D2R's new item rows
 
