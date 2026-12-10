@@ -347,6 +347,7 @@ def slots(header):
 # by table: (key column, [D2R's column names]) (docs/D2R_GAPS.md, 2026-12-10)
 ENGINE_INT_COLUMNS = {
     'monstats': ('Id', ['nopreventmonsterheal', 'CannotHerald', 'CannotDesecrate', 'ShieldBlockOverride']),   # 0218
+    'difficultylevels': ('Name', ['MonsterFireEnchantExplosionDamagePercent']),   # 0219
 }
 
 

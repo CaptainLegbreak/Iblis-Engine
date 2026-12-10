@@ -3516,6 +3516,7 @@ static const char* const kIntColumns[][2] = {
     { "monstats", "cannotherald" },           // 0218: never a Herald
     { "monstats", "cannotdesecrate" },        // 0218: keeps its level in a terrorized zone
     { "monstats", "shieldblockoverride" },    // 0218: 1 blocks without a shield, 2 never blocks
+    { "difficultylevels", "monsterfireenchantexplosiondamagepercent" },   // 0219: the part of a Fire Enchanted explosion
     { "monstats", "hitmaxlifedrain" },        // 0311: whole points of maximum life a landed melee hit takes for good (Diablo's Black Death)
 };
 static const int knIntColumns = (int)(sizeof(kIntColumns) / sizeof(kIntColumns[0]));
