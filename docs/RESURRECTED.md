@@ -43,7 +43,7 @@ the mod points at code that isn't there.
 | R1 | D2R's changes to 1.14d's item rows: runewords, uniques, sets, set items, base items, affixes, gems, item types | done: below |
 | R2 | D2R's new item content: the runewords of patches 2.4 and 2.6 past 1.14d's rows, the set upgrade and other cube recipes, the new magic affixes and automods | first part done (the rows that need no new code): below; next, the code behind the rest |
 | R3 | D2R's skill changes on the seven classes (patch 2.4 and 2.5's skill rework: skills.txt's mechanics and numbers, skilldesc) | started: the numbers-only rows (below); next, the rows whose functions need checking |
-| R4 | Mercenaries and monsters: D2R's hireling rework (2.4), monster changes, its new AI and monster columns | tables done (below); next, the hireling code behind D2R's new columns |
+| R4 | Mercenaries and monsters: D2R's hireling rework (2.4), monster changes, its new AI and monster columns | done (below): the tables, the hireling columns (0205) and AI params (0206); `aip4` inert |
 | R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; the shared stash and auto gold are done |
 | R6 | Strings and art for all of the above (D2R's legacy-mode item art and its text) | partly: the Warlock's |
 
@@ -215,8 +215,9 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
        - Dragon Talon's and Dragon Tail's param8.
        - Inferno Sentry's param3.
        - Quickness's itemeffect.
-       - Mind Blast's calc1 and calc2. Do 51 reads params 3 and 4 directly, so Psychic Hammer's synergy to its
-         conversion waits for code.
+       - Mind Blast's calc1 and calc2: read since 2026-12-10 (engine/patches/0208), as D2R's do 51 reads them (the
+         conversion chance and the base duration). With 3.4's tables they give 1.14d's values: par8, the Psychic
+         Hammer synergy, is empty.
    - **Monster skills (2026-12-09): 24 of 28 taken.** The tool now writes monster rows (no charclass) by the same rule.
      - Generic columns: Kick's restrict, Unsummon's stsuccessonly and Left Hand Swing's finishing.
      - Behaviour as D2R:
