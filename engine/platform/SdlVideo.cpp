@@ -196,9 +196,12 @@ extern "C" void IBLIS_SDL_Resize(int nWidth, int nHeight)
 }
 
 // The palette layer (Source/Include/IblisD1Level.h; docs/MODDING.md, "Diablo I tile layer"): a Diablo I level's
-// pillars are drawn into the game's frame in Diablo I's colour indices, and the layer keeps its own copy of each.
-// Presenting, a pixel that still holds its pillar's index is shown in the level's palette (its cycling ranges turned
-// one step per 50 ms, Diablo I's tick), every other pixel in the game's.
+// pillars are drawn into the game's frame, and the layer keeps its own copy of what it wrote there and of each pixel's
+// Diablo I colour. Presenting, a pixel that still holds what the layer wrote is shown in the level's palette (its
+// cycling ranges turned one step per 50 ms, Diablo I's tick), every other pixel in the game's. A lit pillar's pixel is
+// written as its lit colour's nearest in Diablo II's palette: a sprite or panel drawn over it that happens to write
+// the same index then shows as near enough the same colour, and a blend over it (a portal's glow) mixes a Diablo II
+// colour. Written as Diablo I's index, such pixels showed as specks of the level's colours (the owner, 2026-12-09).
 namespace
 {
 struct D1Layer
@@ -206,6 +209,7 @@ struct D1Layer
     bool bFrame = false;
     int nWidth = 0, nHeight = 0;
     std::vector<unsigned char> aCopy, aMask;
+    std::vector<unsigned char> aD1;              // a pixel's Diablo I colour index (unlit where aMask is 2)
     std::vector<unsigned char> aLevel;           // a pixel's light, 0 (full) to 15, when drawn by IBLIS_D1BlitLit (0137)
     const unsigned char* pLight = nullptr;       // the level's 16 x 256 light tables, for those pixels
     unsigned char aRgb[768];
@@ -238,6 +242,7 @@ extern "C" void IBLIS_D1Begin(int nWidth, int nHeight, const unsigned char* pRgb
         gtD1.aMask.assign(nSize, 0);
         gtD1.aCopy.assign(nSize, 0);
         gtD1.aLevel.assign(nSize, 0);
+        gtD1.aD1.assign(nSize, 0);
     }
     else
         std::memset(gtD1.aMask.data(), 0, nSize);
@@ -267,7 +272,7 @@ extern "C" void IBLIS_D1Light(const unsigned char* pLight)
 // A pixel's colour index as it shows: through its light where IBLIS_D1BlitLit drew it unlit (mask 2), else as kept
 static inline unsigned char D1Lit(size_t n)
 {
-    return gtD1.aMask[n] == 2 && gtD1.pLight ? gtD1.pLight[256 * gtD1.aLevel[n] + gtD1.aCopy[n]] : gtD1.aCopy[n];
+    return gtD1.aMask[n] == 2 && gtD1.pLight ? gtD1.pLight[256 * gtD1.aLevel[n] + gtD1.aD1[n]] : gtD1.aD1[n];
 }
 
 // Before the game blends a see-through box (a ground label's dark box, a hover's) into the frame: the level's pixels
@@ -338,7 +343,7 @@ extern "C" void IBLIS_D1Blit(const unsigned char* pDc6, int nFrame, int nX, int 
                 if (x >= nLeft && x < nRight && y >= nTop && y < nBottom)
                 {
                     const size_t n = static_cast<size_t>(y) * gtD1.nWidth + x;
-                    gtD1.aCopy[n] = pTable ? pTable[c] : c;
+                    gtD1.aCopy[n] = gtD1.aD1[n] = pTable ? pTable[c] : c;
                     gtD1.aMask[n] = 1;
                 }
             }
@@ -428,11 +433,16 @@ static void D1BlitLit(const unsigned char* pDc6, int nFrame, int nX, int nY, int
                     int nLevel = static_cast<int>((255.0f - fLight) * 15.0f / 255.0f + 0.5f);
                     nLevel = nLevel < 0 ? 0 : (nLevel > 15 ? 15 : nLevel);
                     const size_t n = static_cast<size_t>(y) * gtD1.nWidth + x;
-                    gtD1.aCopy[n] = c;
+                    gtD1.aD1[n] = c;
                     gtD1.aLevel[n] = static_cast<unsigned char>(nLevel);
                     gtD1.aMask[n] = 2;
+                    // into the frame (pFrame), the lit colour's nearest Diablo II colour; else the caller drew the
+                    // unlit index there
+                    const unsigned char nWritten = pFrame && gtD1.pToD2
+                        ? gtD1.pToD2[gtD1.pLight ? gtD1.pLight[256 * nLevel + c] : c] : c;
+                    gtD1.aCopy[n] = nWritten;
                     if (pFrame)
-                        pFrame[n] = c;
+                        pFrame[n] = nWritten;
                 }
             }
         }
@@ -445,12 +455,23 @@ extern "C" void IBLIS_D1BlitLit(const unsigned char* pDc6, int nFrame, int nX, i
     D1BlitLit(pDc6, nFrame, nX, nY, nTopX, nTopY, aIntensity, nLeft, nTop, nRight, nBottom);
 }
 
+// As IBLIS_D1BlitLit, but written into the game's frame too, each pixel its lit colour's nearest Diablo II colour
+// (engine/patches/0307). 0 when the frame isn't the one the layer covers: the caller draws the piece itself then.
+extern unsigned char* gpSurfaceBits;
+extern int gnRenderWidth, gnRenderHeight;
+extern "C" int IBLIS_D1BlitLitFrame(const unsigned char* pDc6, int nFrame, int nX, int nY, int nTopX, int nTopY, const int* aIntensity,
+                                    int nLeft, int nTop, int nRight, int nBottom)
+{
+    if (!gtD1.bFrame || !gtD1.pToD2 || !gpSurfaceBits || gnRenderWidth != gtD1.nWidth || gnRenderHeight != gtD1.nHeight)
+        return 0;
+    D1BlitLit(pDc6, nFrame, nX, nY, nTopX, nTopY, aIntensity, nLeft, nTop, nRight, nBottom, gpSurfaceBits);
+    return 1;
+}
+
 // A see-through piece (engine/patches/0173): as IBLIS_D1BlitLit, but through Diablo I's masks, written straight into the
 // game's frame too; the pixels a mask leaves out keep what was drawn there before. nArches 0: a pillar above the floor,
 // WallMask; else a floor piece, its left half through LeftMask if nArches has 1, its right through RightMask if it has 2.
 // 0 when the frame isn't the one the layer covers.
-extern unsigned char* gpSurfaceBits;
-extern int gnRenderWidth, gnRenderHeight;
 extern "C" int IBLIS_D1BlitLitSeeThrough(const unsigned char* pDc6, int nFrame, int nX, int nY, int nTopX, int nTopY, const int* aIntensity,
                                          int nLeft, int nTop, int nRight, int nBottom, int nArches)
 {

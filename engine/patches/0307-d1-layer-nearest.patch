@@ -1,0 +1,27 @@
+diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
+--- a/Source/D2Client/GAME/Wall2.cpp	2026-12-09 23:30:39.600357638 -0800
++++ b/Source/D2Client/GAME/Wall2.cpp	2026-12-09 23:30:38.193584247 -0800
+@@ -330,6 +330,10 @@
+                     return;
+             }
+         }
++        // Iblis Engine (0307): the frame gets each pixel's lit colour's nearest Diablo II colour, not Diablo I's index
++        if (IBLIS_D1BlitLitFrame(bFloor ? pD1->pFloorsDc6 : pD1->pPillarsDc6, nFrame, nScreenX, nScreenY, nScreenX, nScreenY - 32,
++                aIntensity, pView->tViewRect.left, pView->tViewRect.top, pView->tViewRect.right, pView->tViewRect.bottom))
++            return;
+         TEXTURE_CelDraw(&tContext, nScreenX, nScreenY, (unsigned int)-1, 5, saIdentity);
+         IBLIS_D1BlitLit(bFloor ? pD1->pFloorsDc6 : pD1->pPillarsDc6, nFrame, nScreenX, nScreenY, nScreenX, nScreenY - 32, aIntensity,
+             pView->tViewRect.left, pView->tViewRect.top, pView->tViewRect.right, pView->tViewRect.bottom);
+diff -ruN a/Source/Include/IblisD1Level.h b/Source/Include/IblisD1Level.h
+--- a/Source/Include/IblisD1Level.h	2026-12-09 23:30:39.601053506 -0800
++++ b/Source/Include/IblisD1Level.h	2026-12-09 23:30:38.192714841 -0800
+@@ -32,6 +32,9 @@
+ // engine/patches/0137: a square's piece lit per pixel from its four corners' light (top, right, bottom, left; Diablo
+ // II's light grid, 255 full), its diamond's top corner at nTopX, nTopY; and the level's light tables for it
+ extern "C" void IBLIS_D1BlitLit(const unsigned char* pDc6, int nFrame, int nX, int nY, int nTopX, int nTopY, const int* aIntensity, int nLeft, int nTop, int nRight, int nBottom);
++// engine/patches/0307: as IBLIS_D1BlitLit, and written into the game's frame as each lit colour's nearest Diablo II
++// colour, so what is drawn over or blended into it later works on Diablo II's colours; 0 when it can't (draw it then)
++extern "C" int IBLIS_D1BlitLitFrame(const unsigned char* pDc6, int nFrame, int nX, int nY, int nTopX, int nTopY, const int* aIntensity, int nLeft, int nTop, int nRight, int nBottom);
+ extern "C" void IBLIS_D1Light(const unsigned char* pLight);
+ // engine/patches/0173: a see-through piece, drawn as IBLIS_D1BlitLit draws one but through Diablo I's masks
+ // (render.cpp), straight into the game's frame and the layer: the pixels a mask leaves out show what was drawn there
