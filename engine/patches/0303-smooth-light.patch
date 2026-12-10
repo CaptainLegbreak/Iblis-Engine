@@ -1,11 +1,11 @@
 diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
---- a/Source/D2Gfx/SRC/Window.cpp	2026-12-09 20:30:42.010873801 -0800
-+++ b/Source/D2Gfx/SRC/Window.cpp	2026-12-09 20:30:34.075163166 -0800
+--- a/Source/D2Gfx/SRC/Window.cpp	2026-12-09 20:46:20.037707063 -0800
++++ b/Source/D2Gfx/SRC/Window.cpp	2026-12-09 20:46:18.923400946 -0800
 @@ -2558,6 +2558,18 @@
  }
  
  // 0x004F8120
-+// Iblis Engine 0302: the light blended across every lit block (engine/platform/SdlVideo.cpp: with SDL presenting,
++// Iblis Engine 0303: the light blended across every lit block (engine/platform/SdlVideo.cpp: with SDL presenting,
 +// unless -steplight). 1.14d's software renderer blends a block only when its corners differ by 10 or more and gives the
 +// rest one level, so the light steps at the blocks' edges, a grid on the floor; Glide and Direct3D always blend.
 +extern "C" int IBLIS_SmoothLight();

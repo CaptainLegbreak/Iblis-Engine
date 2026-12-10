@@ -221,7 +221,7 @@ extern "C" int IBLIS_D1PaletteActive()
     return IBLIS_SDL_Requested() && !HasArgument("hudlayer");
 }
 
-// engine/patches/0302: with SDL presenting, the software renderer blends the light across every lit floor and wall
+// engine/patches/0303: with SDL presenting, the software renderer blends the light across every lit floor and wall
 // block, as Glide and Direct3D do; -steplight keeps 1.14d's GDI and DirectDraw light, which steps at the blocks' edges
 extern "C" int IBLIS_SmoothLight()
 {
