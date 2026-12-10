@@ -1097,6 +1097,12 @@ writes them).
   keeps its index name, name, finder, dropping monster and time.
 - **In chat:** `/chronicle` shows the uniques, sets and runewords found against D2R's totals, and the five newest.
 - **Strings:** `ChronicleEligibilityNotice` and `ChronicleItemFoundPrefix` from the mod's strings, else English.
+- **The screen** (engine/patches/0216): J opens it, when the player has bound nothing to J. Escape, J or its X closes
+  it. The manifest's `chronicle` also gives:
+  - `categoryNames`: an item category's name, for the Uniques list, which groups its uniques by the loot filter's
+    categories;
+  - `runewordCategories`: `[[code, name], ...]`, the Runewords list's categories;
+  - `runewords`: a runeword (runes.txt's Name) -> its categories' codes.
 
 ## The conflict report (E2)
 
