@@ -1,0 +1,175 @@
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-10 10:46:49.361214616 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-10 10:31:56.864545526 -0800
+@@ -3624,6 +3624,11 @@
+     return pUnit && pUnit->dwUnitType == UNIT_PLAYER;
+ }
+ 
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++extern "C" void IBLIS_SkillCooldownStart(int nUnitType, int nUnitId, int nSkill, int nFrames);   // (0220)
++extern "C" int IBLIS_SkillCooldownLeft(int nUnitType, int nUnitId, int nSkill);
++
+ // 0x006478F0
+ static BOOL __stdcall SKILLS_CheckSkillDelay(D2SkillStrc* pSkill, D2UnitStrc* pUnit)
+ {
+@@ -3632,6 +3637,15 @@
+         return 1;
+     }
+ 
++    // Iblis Engine: a skill on its own cooldown (a mod's skills.txt localdelay, D2R's) can't be used, as D2R's
++    // 0x1403404A0 checks stat skill_cooldown at the skill's layer first (engine/patches/0220)
++    static const int nLocalDelay = IBLIS_ModColumnId("skills", "localdelay");
++    D2SkillsTxt* pCooldownTxt = pSkill ? pSkill->pSkillsTxt : 0;
++    if (pCooldownTxt && IBLIS_SkillCooldownLeft(pUnit->dwUnitType, pUnit->dwUnitId, pCooldownTxt->nSkillId) > 0)
++    {
++        return 0;
++    }
++
+     if (!STATES_CheckState(pUnit, STATE_SKILLDELAY))
+     {
+         return 1;
+@@ -3643,8 +3657,10 @@
+         return 1;
+     }
+ 
++    // D2R: the shared delay holds a skill with either delay (0x1403404A0: globaldelay, then localdelay)
+     const int nSkillId = pSkillsTxt->nSkillId;
+-    return SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxt->dwDelay, nSkillId, SKILLS_GetSkillLevel(pUnit, pSkill, 1)) <= 0;
++    return SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxt->dwDelay, nSkillId, SKILLS_GetSkillLevel(pUnit, pSkill, 1)) <= 0
++        && IBLIS_ModColumnInt(nLocalDelay, nSkillId, 0) <= 0;
+ }
+ 
+ // 0x00647BC0
+diff -ruN a/Source/D2Game/SKILLS/SkillAss.cpp b/Source/D2Game/SKILLS/SkillAss.cpp
+--- a/Source/D2Game/SKILLS/SkillAss.cpp	2026-12-10 10:46:49.368796482 -0800
++++ b/Source/D2Game/SKILLS/SkillAss.cpp	2026-12-10 10:45:04.434160588 -0800
+@@ -2142,6 +2142,9 @@
+     return 1;
+ }
+ 
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++
+ // 0x005D5220
+ void __fastcall SKILLS_ReleaseProgressiveCharges(D2GameStrc* pGame, D2UnitStrc* pUnit, D2DamageStrc* pDamage)
+ {
+@@ -2160,6 +2163,12 @@
+     // rolls nothing, so 1.14d's play is unchanged (engine/patches/0132-charge-noconsume.patch)
+     const int nNoConsume = STATLIST_UnitGetStatValue(pUnit, 200, 0);
+     const int bNoConsume = nNoConsume > 0 && (int)(SEED_RollRandomNumber(&pUnit->pSeed) % 100) < nNoConsume;
++    // Iblis Engine: the charges the finishing skill takes, a mod's skills.txt prgchargesconsumed (D2R 2.4: one for Attack
++    // and the Dragon kicks), as D2R's 0x14056BFE0 takes them; without the column every charge goes, as in 1.14d
++    // (engine/patches/0220)
++    static const int nChargesConsumedColumn = IBLIS_ModColumnId("skills", "prgchargesconsumed");
++    D2SkillStrc* pFinisher = UNITS_GetUsedSkill(pUnit);
++    const int nChargesConsumed = pFinisher ? IBLIS_ModColumnInt(nChargesConsumedColumn, SKILLS_GetSkillIdFromSkill(pFinisher, __FILE__, __LINE__), 0) : 0;
+     for (int i = 0; i < sgptDataTables->nProgressiveStates; ++i)
+     {
+         if (!STATES_CheckState(pUnit, sgptDataTables->pProgressiveStates[i]))
+@@ -2169,6 +2178,9 @@
+             continue;
+         int nSkill = STATLIST_GetStatValue(pStatList, STAT_MODIFIERLIST_SKILL, 0);
+         D2SkillsTxt* pSkills = SCMD_GetSkillsTxtRecord(nSkill);
++        int nHeldCharges = 0;   // Iblis Engine (0220): the charges before the release
++        if (pSkills && pSkills->wAuraStat[0] >= 0 && pSkills->wAuraStat[0] < sgptDataTables->nItemStatCostTxtRecordCount)
++            nHeldCharges = STATLIST_GetStatValue(pStatList, pSkills->wAuraStat[0], 0);
+         if (pSkills)
+         {
+             int nLevel = STATLIST_GetStatValue(pStatList, STAT_MODIFIERLIST_LEVEL, 0);
+@@ -2221,6 +2233,12 @@
+             }
+             continue;
+         }
++        if (nChargesConsumed > 0 && pSkills && nHeldCharges - nChargesConsumed > 0)
++        {
++            // Iblis Engine (0220): the charges left stay, their list's length unchanged, as D2R's do
++            STATLIST_SetStatIfListIsValid(pStatList, pSkills->wAuraStat[0], nHeldCharges - nChargesConsumed, 0);
++            continue;
++        }
+         STATLIST_ExpireUnitStatList(pUnit, pStatList);
+         STATLIST_FreeStatList(pStatList);
+     }
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-10 10:46:49.366815197 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-10 10:31:56.867208674 -0800
+@@ -1847,8 +1847,31 @@
+ }
+ 
+ // 0x0056EF90
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++extern "C" void IBLIS_SkillCooldownStart(int nUnitType, int nUnitId, int nSkill, int nFrames);   // (0220)
++extern "C" int IBLIS_SkillCooldownLeft(int nUnitType, int nUnitId, int nSkill);
++
++// Iblis Engine: a mod's charstats.txt MinimumCastingDelay, the least a player's delay or cooldown lasts (D2R raises both
++// to it: 0x140439470, 0x140439500), and the skill's own cooldown, skills.txt localdelay (engine/patches/0220)
++static int IBLIS_RaiseToMinimumDelay(D2UnitStrc* pUnit, int nDelay)
++{
++    static const int nMinimum = IBLIS_ModColumnId("charstats", "minimumcastingdelay");
++    const int nLeast = pUnit && pUnit->dwUnitType == UNIT_PLAYER ? IBLIS_ModColumnInt(nMinimum, pUnit->dwClassId, 0) : 0;
++    return nDelay > 0 && nDelay < nLeast ? nLeast : nDelay;
++}
++
++static void IBLIS_StartLocalDelay(D2UnitStrc* pUnit, int nSkillId)
++{
++    static const int nLocalDelay = IBLIS_ModColumnId("skills", "localdelay");
++    const int nDelay = IBLIS_ModColumnInt(nLocalDelay, nSkillId, 0);
++    if (nDelay > 0 && pUnit && pUnit->dwUnitType == UNIT_PLAYER)
++        IBLIS_SkillCooldownStart(pUnit->dwUnitType, pUnit->dwUnitId, nSkillId, IBLIS_RaiseToMinimumDelay(pUnit, nDelay));
++}
++
+ static void __stdcall D2GAME_SKILLS_SetDelay(D2GameStrc* pGame, D2UnitStrc* pUnit, int nDelay)
+ {
++    nDelay = IBLIS_RaiseToMinimumDelay(pUnit, nDelay);   // Iblis Engine (0220)
+     const int nExpireFrame = nDelay + pGame->dwGameFrame;
+     if (pUnit && !pUnit->dwUnitType && nDelay)
+     {
+@@ -1893,6 +1916,7 @@
+         {
+             D2GAME_SKILLS_SetDelay(pGame, pUnit, nSkillDelay);
+         }
++        IBLIS_StartLocalDelay(pUnit, nSkillId);   // Iblis Engine (0220)
+     }
+ }
+ 
+@@ -3625,6 +3649,10 @@
+                 D2GAME_SKILLS_SetDelay(pGame, pUnit, nDelay);
+             }
+         }
++        // Iblis Engine: the skill's own cooldown (a mod's localdelay, D2R's 0x14043ACB0 after the shared delay), once a
++        // sequence as the shared delay is (engine/patches/0220)
++        if (pSkillsTxtRecord->nAnim != PLRMODE_SEQUENCE || !(pUnit->dwSeqFrame & 0xFFFFFF00))
++            IBLIS_StartLocalDelay(pUnit, nSkillId);
+     }
+ 
+     return nResult;
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 10:46:49.402125902 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 10:46:48.163389419 -0800
+@@ -3383,6 +3383,16 @@
+         return 0;
+     }
+ 
++    // Iblis Engine: a skill a mod's skills.txt marks alwayshit (D2R 3.4: Impale) hits without the to-hit roll and can't be
++    // blocked or dodged, as D2R's 0x14044B720 takes its callers' flag (skill record +0x29) (engine/patches/0220)
++    static const int nAlwaysHit = IBLIS_ModColumnId("skills", "alwayshit");
++    D2SkillStrc* pUsedSkill = UNITS_GetUsedSkill(pAttacker);
++    const int bAlwaysHit = pUsedSkill && IBLIS_ModColumnInt(nAlwaysHit, SKILLS_GetSkillIdFromSkill(pUsedSkill, __FILE__, __LINE__), 0) > 0;
++    if (bAlwaysHit)
++    {
++        nFlags |= 1;
++    }
++
+     if (!(nFlags & 1))
+     {
+         if (SUNITDMG_IsHitSuccessful(pAttacker, pDefender, nStatValue, 0))
+@@ -3391,7 +3401,7 @@
+         }
+     }
+ 
+-    if (nFlags & 1)
++    if ((nFlags & 1) && !bAlwaysHit)
+     {
+         const int nBlock = SUNITDMG_ApplyBlockOrDodge(pGame, pAttacker, pDefender, 0, 1);
+         if (nBlock & 2)

@@ -376,7 +376,11 @@ most often collide. Mods change them with **patch tables** rather than whole cop
     bosses), `CannotHerald` (1: never a Herald), `CannotDesecrate` (1: keeps its level in a terrorized zone) and
     `ShieldBlockOverride` (1: blocks without a shield, as `NoShldBlock`; 2: never blocks). D2R's difficultylevels.txt
     `MonsterFireEnchantExplosionDamagePercent` (engine/patches/0219): the percent of `MonsterCEDamagePercent`'s damage a
-    Fire Enchanted monster's death explosion deals (without it, 1.14d's 75, 67 and 12.5). And monstats.txt's
+    Fire Enchanted monster's death explosion deals (without it, 1.14d's 75, 67 and 12.5). D2R's skills.txt `localdelay`
+    (engine/patches/0220): the skill's own cooldown in frames, beside the shared `delay`; charstats.txt
+    `MinimumCastingDelay`: the least a player's delay or cooldown lasts. D2R's skills.txt `alwayshit` (no to-hit roll,
+    block or dodge for the skill's melee hits) and `prgchargesconsumed` (the charges a finishing skill takes; the rest
+    stay). And monstats.txt's
     `HitMaxLifeDrain` (engine/patches/0311): the whole points of a player's maximum life the monster's melee hit takes
     for good when it lands (not when blocked, dodged or missed), as Diablo's Black Death takes one; never while the
     player's maximum or its base would fall to it or below. Blank or 0: none.
