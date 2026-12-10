@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
---- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-10 13:00:25.889982650 -0800
-+++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-10 13:00:23.767337216 -0800
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-10 13:18:27.288540050 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-10 13:14:54.127640913 -0800
 @@ -1922,12 +1922,18 @@
  const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback);   // Fog/Src/Excel/Excel.cpp
  extern "C" void* IBLIS_ModSkillDamageBehaviour(const char* szSkill);   // Iblis Engine: engine/platform/Mods.cpp (0313)
@@ -87,8 +87,8 @@ diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cp
  
  // 0x00644D50
 diff -ruN a/Source/D2Common/UNITS/Missile.cpp b/Source/D2Common/UNITS/Missile.cpp
---- a/Source/D2Common/UNITS/Missile.cpp	2026-12-10 13:00:25.758226338 -0800
-+++ b/Source/D2Common/UNITS/Missile.cpp	2026-12-10 13:00:23.768366214 -0800
+--- a/Source/D2Common/UNITS/Missile.cpp	2026-12-10 13:18:27.167599631 -0800
++++ b/Source/D2Common/UNITS/Missile.cpp	2026-12-10 13:14:54.128670790 -0800
 @@ -1207,6 +1207,8 @@
      return DATATBLS_CalcEvaluateExpression(sgptDataTables->pMissCode + nCalc, sgptDataTables->nMissCodeSize - nCalc, MISSILE_GetCalcParamValue, gpfnMissileCalcFunctions, gnMissileCalcFunctionCount, &pMissileCalc);
  }
@@ -113,8 +113,8 @@ diff -ruN a/Source/D2Common/UNITS/Missile.cpp b/Source/D2Common/UNITS/Missile.cp
      }
      if (pMissilesTxtRecord->nHoly & 1) pMissileDamageData->nFlags |= 0x100;
 diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
---- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-10 13:00:25.886980747 -0800
-+++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-10 13:00:23.770668728 -0800
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-10 13:18:27.285488714 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-10 13:14:54.129775403 -0800
 @@ -3511,6 +3511,9 @@
  static void IBLIS_FullLoadNote(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel);
  extern "C" void IBLIS_EchoesRepeat(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId);   // Iblis Engine (0194)
