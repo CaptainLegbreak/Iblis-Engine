@@ -44,7 +44,7 @@ the mod points at code that isn't there.
 | R2 | D2R's new item content: the runewords of patches 2.4 and 2.6 past 1.14d's rows, the set upgrade and other cube recipes, the new magic affixes and automods | done (below): every new row the game can carry, with the code they needed (0132, 0133, 0135, 0147); D2R's own switched-off rows stay out (2026-12-10) |
 | R3 | D2R's skill changes on the seven classes (patch 2.4 and 2.5's skill rework: skills.txt's mechanics and numbers, skilldesc) | done (below): 132 player skills and 28 monster skills as D2R has them, none held, with the code 0177-0208 brought; skilldesc waits for D2R's strings (R6) (2026-12-10) |
 | R4 | Mercenaries and monsters: D2R's hireling rework (2.4), monster changes, its new AI and monster columns | done (below): the tables, the hireling columns (0205) and AI params (0206); `aip4` inert |
-| R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; done: the shared stash, auto gold, item level and socket display (0209), the gem, material and rune tabs (0210, 0211), the Advanced Stats page (0212) |
+| R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; done: the shared stash, auto gold, item level and socket display (0209), the gem, material and rune tabs (0210, 0211), the Advanced Stats page (0212, 0213) |
 | R6 | Strings and art for all of the above (D2R's legacy-mode item art and its text) | partly: the Warlock's; the skill descriptions and names from D2R's string files (2026-12-10) |
 
 ## R1: D2R's changes to 1.14d's item rows
@@ -420,6 +420,15 @@ engine column, and engine/patches/0212 adds the page.
   classic font on a dark box.
 - **What it lists:** each stat the player has, as the item line its description function writes.
 - **Left out:** stats kept per layer (chance to cast, auras, reanimate).
+- **Since 0213** (the owner, 2026-12-10, after a look at how other mods and games show such a page: PlugY's extra
+  sheet pages, Project Diablo 2's and BH's 8 key, Diablo III's details list):
+  - The **8 key** opens the page (and the sheet), turns it, and closes it after its last page, when the player has
+    bound nothing else to 8.
+  - The page opens **beside the sheet** when the right half of the screen is free; with the inventory, a store, the
+    stash or the skill tree open it covers the sheet's middle, as before.
+  - Lines come under **headings**: Speed, Offense, Defense, Recovery, Find and Other, by stat (strings
+    `IblisAdvStatsSpeed` and the like, else English).
+  - With the **mercenary's inventory** open, the key shows the mercenary's stats.
 
 ## R2: D2R's new item rows
 
