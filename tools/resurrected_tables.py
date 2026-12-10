@@ -352,7 +352,7 @@ ENGINE_INT_COLUMNS = {
     'monstats': ('Id', ['nopreventmonsterheal', 'CannotHerald', 'CannotDesecrate', 'ShieldBlockOverride']),   # 0218
     'difficultylevels': ('Name', ['MonsterFireEnchantExplosionDamagePercent']),   # 0219
     'skills': ('skill', ['localdelay', 'alwayshit', 'prgchargesconsumed', 'srvstopfunc']),   # 0220, 0222
-    'charstats': ('class', ['MinimumCastingDelay']),   # 0220
+    'charstats': ('class', ['MinimumCastingDelay', 'HealthPotionPercent', 'ManaPotionPercent']),   # 0220, 0223
 }
 
 

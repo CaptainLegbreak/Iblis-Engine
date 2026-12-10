@@ -67,6 +67,8 @@ there.
 - **Always-hit and charges:** skills.txt `alwayshit` (Impale) and `prgchargesconsumed` (finishers take one charge) as
   engine columns (engine/patches/0220).
 - **Stop functions:** skills.txt `srvstopfunc` (Whirlwind) as an engine column (engine/patches/0222).
+- **Potions by class:** charstats `HealthPotionPercent` and `ManaPotionPercent` as engine columns (engine/patches/0223):
+  the Warlock gets 150% and 200%.
 - **Show Items toggle:** `-showitemstoggle` (engine/patches/0221), D2R's "Item Name Display: Toggle"; hold is the
   default, as in D2R.
 

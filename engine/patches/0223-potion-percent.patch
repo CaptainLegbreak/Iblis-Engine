@@ -1,0 +1,41 @@
+diff -ruN a/Source/D2Common/ITEMS/Items.cpp b/Source/D2Common/ITEMS/Items.cpp
+--- a/Source/D2Common/ITEMS/Items.cpp	2026-12-10 11:26:24.457120091 -0800
++++ b/Source/D2Common/ITEMS/Items.cpp	2026-12-10 11:26:23.229546271 -0800
+@@ -3095,11 +3095,22 @@
+     return nUnidItems;
+ }
+ 
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++
+ // 0x0062A5D0
+ int __stdcall ITEMS_GetBonusLifeBasedOnClass(D2UnitStrc* pPlayer, int nValue)
+ {
+     int nResult = nValue;
+ 
++    // Iblis Engine: a mod's charstats.txt HealthPotionPercent, as D2R's 0x1403749A0 reads it (charstats +0xC8; D2R 3.4:
++    // the Warlock 150), in place of the class switch below (engine/patches/0223)
++    static const int nHealthPercent = IBLIS_ModColumnId("charstats", "healthpotionpercent");
++    if (pPlayer && pPlayer->dwUnitType == UNIT_PLAYER && IBLIS_ModColumnInt(nHealthPercent, pPlayer->dwClassId, 0) > 0)
++    {
++        return DATATBLS_ApplyRatio(nValue, IBLIS_ModColumnInt(nHealthPercent, pPlayer->dwClassId, 100), 100);
++    }
++
+     if (!pPlayer || pPlayer->dwUnitType != UNIT_PLAYER)
+     {
+         nResult = 2 * nValue;
+@@ -3127,6 +3138,14 @@
+ {
+     int nResult = nValue;
+ 
++    // Iblis Engine: a mod's charstats.txt ManaPotionPercent, as D2R's 0x140374AD0 (charstats +0xCC; the Warlock 200)
++    // (engine/patches/0223)
++    static const int nManaPercent = IBLIS_ModColumnId("charstats", "manapotionpercent");
++    if (pPlayer && pPlayer->dwUnitType == UNIT_PLAYER && IBLIS_ModColumnInt(nManaPercent, pPlayer->dwClassId, 0) > 0)
++    {
++        return DATATBLS_ApplyRatio(nValue, IBLIS_ModColumnInt(nManaPercent, pPlayer->dwClassId, 100), 100);
++    }
++
+     if (pPlayer && pPlayer->dwUnitType == UNIT_PLAYER)
+     {
+         switch (pPlayer->dwClassId)
