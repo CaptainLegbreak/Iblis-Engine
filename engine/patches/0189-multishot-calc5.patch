@@ -1,0 +1,28 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillAma.cpp b/Source/D2Game/SKILLS/SkillAma.cpp
+--- a/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 16:25:45.166211270 -0800
++++ b/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 16:25:44.744258999 -0800
+@@ -580,6 +580,9 @@
+     return 1;
+ }
+ 
++extern "C" int IBLIS_EvaluateSkillCalc(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nCalc);   // Iblis Engine: SKILLS/SkillBar.cpp (0094)
++void __fastcall SKILLS_AddDamagePercentBonus(D2UnitStrc* pUnit, D2_INTPTR nBonus);
++
+ // 0x005DB410
+ int __fastcall SKILLS_SrvDo008_MultipleShot_Teeth_ShockWave(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+@@ -639,6 +642,14 @@
+         missile.nSkillLevel = nSkillLevel;
+         missile.nMissile = nMissile;
+         missile.nActivateFrame = SKILLS_EvaluateSkillFormula(missile.pOwner, pSkillsTxtRecord->dwCalc[1], missile.nSkill, missile.nSkillLevel);
++        // Iblis Engine (engine/patches/0189): D2R's do 8 (0x140557840) gives every missile calc5 more damage percent
++        // (its init function 4, 1.14d's SKILLS_AddDamagePercentBonus), as Multiple Shot's synergy from Guided Arrow.
++        // calc5 is D2R's column (engine/patches/0045): a row without it gives 0 and nothing changes.
++        missile.nInitArg = IBLIS_EvaluateSkillCalc(pUnit, nSkillId, nSkillLevel, 4);
++        if (missile.nInitArg)
++        {
++            missile.pInitFunc = SKILLS_AddDamagePercentBonus;
++        }
+         missile.dwFlags |= 0x10000;
+         const int nOutside = (nTotal - nActive) / 2;
+         if (nOutside > 0)
