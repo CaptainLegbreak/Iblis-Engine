@@ -869,6 +869,16 @@ resistance penalty there (difficultylevels.txt's ResistPenalty, -40 and -100 in 
 resistances count as they are against damage in that place, and the character sheet and the stat displays show them
 so. Diablo took nothing off on its harder difficulties, so the Darkening's Diablo levels say false.
 
+A place's `"soundEnviron": "<a soundenviron.txt Handle>"` (engine/patches/0310-mod-sound-environs.patch) is its sound
+environment in place of its levels.txt row's `SoundEnv`: its music (`Song`), ambience, events and footstep material.
+A mod adds rows to soundenviron.txt with a patch, as to any table (`patches/<stage>/soundenviron.patch.txt`, keyed by
+`Handle`); its `Song`, `Day Ambience`, `Night Ambience`, `Day Event` and `Night Event` may name a sounds.txt row
+instead of giving its number. A row's song plays as 1.14d's songs do (the music volume; stopped when the place's song
+changes; fading), but starts from its beginning each time, as 1.14d keeps a place only in its own songs. A song row is
+`Stream` 1 and `Music Vol` 1, with `Stereo` as its file is. A mod's streamed sounds (its music, and speech marked
+`Stream`) play from its folder: 1.14d streamed only from an archive. The Darkening gives each of its places Diablo's
+track for it, with no ambience.
+
 A place's `"drop": "<a monster.drop behaviour>"` decides what its monsters drop (engine/patches/0089-monster-drop.patch):
 as a monster killed there dies, after its treasure class is chosen, the behaviour is given the monster (its monstats
 Id, level with the difficulty's, normal level, difficulty, whether it is unique) and a seed from the monster's own,

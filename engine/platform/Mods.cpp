@@ -176,6 +176,7 @@ struct ModPlace
     bool bDiabloUi = false;                      // "ui": "diablo": its mod's "uiArt" screens for every class (0075)
     bool bExitsAsStairs = false;                 // "exitsAs": "stairs": its Diablo I exits are walked onto, not drawn (0134)
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
+    std::string sSoundEnviron;                   // "soundEnviron": its soundenviron.txt row by Handle (0310): music, ambience
 };
 
 // "forms": a shape-shift skill whose form follows the weapons in hand (D2Game SKILLS/SkillDruid.cpp, engine/patches/0162)
@@ -1286,6 +1287,12 @@ void ReadManifest(Mod& tMod)
                 if (pPenalty->eType != Json::Bool)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"resistPenalty\" that isn't true or false.");
                 tPlace.bNoResistPenalty = !pPenalty->bValue;
+            }
+            if (const Json* pEnviron = tItem.Get("soundEnviron"))
+            {
+                if (pEnviron->eType != Json::String || pEnviron->sValue.empty())
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"soundEnviron\" that isn't a soundenviron.txt Handle.");
+                tPlace.sSoundEnviron = pEnviron->sValue;
             }
             if (const Json* pDrop = tItem.Get("drop"))
             {
@@ -3024,6 +3031,33 @@ extern "C" int IBLIS_ModLevelResistPenalty(int nLevelId)
 {
     const ModPlace* pPlace = PlaceOfLevel(nLevelId);
     return pPlace && pPlace->bNoResistPenalty ? 0 : 1;
+}
+
+// soundenviron.txt as the client loaded it (0310): each row's Handle by record, and the songs of rows mods added
+namespace
+{
+std::map<std::string, int> gaSoundEnvironByName;
+std::set<int> gaModSongs;
+}
+
+// A place's sound environment ("soundEnviron": a soundenviron.txt Handle): its record, or -1 for the level's own
+// SoundEnv. D2Client/UNIT/UnitMode.cpp, UNITMODE_GetPlayerSoundEnviron (engine/patches/0310)
+extern "C" int IBLIS_ModLevelSoundEnviron(int nLevelId)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    if (!pPlace || pPlace->sSoundEnviron.empty())
+        return -1;
+    const auto it = gaSoundEnvironByName.find(Lower(pPlace->sSoundEnviron));
+    if (it == gaSoundEnvironByName.end())
+        Fail("The place \"" + pPlace->sLevel + "\" names the sound environment \"" + pPlace->sSoundEnviron + "\", which soundenviron.txt hasn't.");
+    return it->second;
+}
+
+// Whether sounds.txt row nSound is the song of a soundenviron.txt row a mod added: a song as 1.14d's are (its music
+// volume, stopped when the song changes), outside the range 1.14d's songs span (engine/patches/0310)
+extern "C" int IBLIS_ModIsSong(int nSound)
+{
+    return nSound > 0 && gaModSongs.count(nSound) ? 1 : 0;
 }
 
 // Whether a level a mod adds is a town ("town": true): no fighting there, as in the acts' towns.
@@ -6492,6 +6526,54 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
         }
     }
     NumberAddedRows(sTable, aHeader, aRows);
+    if (sTable == "soundenviron")
+    {
+        // (0310) the rows' Handles, and a sound named in place of its number (Song, the ambiences and events) as its
+        // sounds.txt row: the client parses sounds.txt, mods' rows included, before this table (IBLIS_ModSoundNames)
+        gaSoundEnvironByName.clear();
+        gaModSongs.clear();
+        std::set<std::string> aBaseNames;
+        for (size_t i = 1; i < aLines.size(); ++i)
+        {
+            const std::vector<std::string> aCells = SplitTabs(aLines[i]);
+            if (!aCells.empty())
+                aBaseNames.insert(Lower(aCells[0]));
+        }
+        int nSongColumn = -1;
+        for (size_t nColumn = 0; nColumn < aHeader.size(); ++nColumn)
+        {
+            const std::string sName = Lower(aHeader[nColumn]);
+            if (sName == "song")
+                nSongColumn = (int)nColumn;
+            if (sName != "song" && sName != "day ambience" && sName != "night ambience" && sName != "day event" && sName != "night event")
+                continue;
+            for (auto& aRow : aRows)
+            {
+                if (nColumn >= aRow.size() || aRow[nColumn].empty())
+                    continue;
+                const std::string& sValue = aRow[nColumn];
+                if (sValue.find_first_not_of("0123456789-") == std::string::npos)
+                    continue;
+                const auto it = gaSoundByName.find(Lower(sValue));
+                if (it == gaSoundByName.end())
+                    Fail("soundenviron.txt: the row \"" + aRow[0] + "\" names the sound \"" + sValue + "\" in \"" + aHeader[nColumn] + "\", which sounds.txt hasn't.");
+                aRow[nColumn] = std::to_string(it->second);
+            }
+        }
+        int nRecord = 0;
+        for (const auto& aRow : aRows)
+        {
+            if (aRow.empty() || aRow[0].empty())
+                continue;
+            gaSoundEnvironByName.emplace(Lower(aRow[0]), nRecord++);
+            if (nSongColumn >= 0 && (size_t)nSongColumn < aRow.size() && !aBaseNames.count(Lower(aRow[0])))
+            {
+                const int nSong = std::atoi(aRow[(size_t)nSongColumn].c_str());
+                if (nSong > 0)
+                    gaModSongs.insert(nSong);
+            }
+        }
+    }
     if (sApplied.empty())
         return nullptr;
     if (sTable == "treasureclassex")
