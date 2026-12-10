@@ -1141,7 +1141,8 @@ writes them).
 - **When it records:**
   - A set item or unique that drops is marked with the players in the game.
   - While the item is unidentified, its tooltip says "Eligible for Chronicle" to them.
-  - When one of them identifies it (scroll, tome or Cain), it is recorded for him. A runeword is recorded when its
+  - When one of them identifies it (scroll, tome or Cain), it is recorded for him, and for each of them still in the
+    game and in his party (engine/patches/0235). A runeword is recorded when its
     maker makes it.
   - The marks last as long as the game, as D2R's do.
 - **Where:** the record belongs to the save folder's characters, in `Chronicle.json` beside the saves. Each entry
