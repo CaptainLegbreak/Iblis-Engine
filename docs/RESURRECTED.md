@@ -262,6 +262,26 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
    - Holy Bolt's and Fist of the Heavens' damage 15;
    - Whirlwind's stop functions.
 4. missiles.txt's 114 changed rows, the monster skills, and the descriptions (skilldesc, R6).
+   - **R5, missiles.txt (2026-12-09):** 103 of 1.14d's rows differ in D2R. The tool now writes a changed row when every
+     server-side column it changes is one any missile's code reads the same way (MISSILE_GENERIC: range, speed,
+     damage, mastery and the like). 45 rows are written.
+     - Ranges: D2R folds LevRange into a Range formula (`N + (lvl * M)`, equal to 1.14d's Range + LevRange times the
+       level). The engine already compiles a Range formula (D2Common/DATATBLS/MissileTbls.cpp), and LevRange is cleared
+       on those rows.
+     - Client columns (the client functions and params, sounds, light) are left as 1.14d has them, as R3 does for
+       skills. The client steps take them.
+     - 44 rows were held for function checks. Their params, hit params or server functions change (param1 32
+       times, param2 7, shitpar1/2 9, a damage function 2, a hit function 1, dparam 2).
+     - **Checked (2026-12-09): 42 of the 44 taken** (MISSILE_CHECKED). 87 rows are now written.
+       - Most cleared params belong to missiles no 1.14d server function reads params of: do 1 alone, and hits 8,
+         18, 27 and 48.
+       - The gas potions' param1: hit 2 reads the cloud's params, not the potion's.
+       - The monster infernos: do 95 falls back to param2 only when calc1 is 0. Mon inferno sentry's calc1 isn't 0,
+         and Horror Arctic Blast keeps its param2.
+       - Same field in D2R: hits 1, 14 and 56 and do 32 / hit 25 read the same hit param or param in D2R
+         (0x14045BC40, 0x14045E0B0, 0x140452CA0, 0x14045B530, 0x14045F4C0), so D2R's new values are data.
+       - Magic Arrow's dparams are read by no 1.14d function. They're taken as inert, and D2R's use of them is a gap.
+     - **Held (2):** holybolt and fistoftheheavensbolt. They take D2R's damage function 15 and a new hit param.
 
 ## R2: D2R's new item rows
 

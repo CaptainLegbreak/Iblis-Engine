@@ -20,9 +20,8 @@
   `<string>` or the like. The Linux build compiles them in MSVC-compatible mode, where those headers fail (clang:
   `char16_t` undeclared). Use fixed arrays or the game's own allocators, and build for Linux before opening a PR
   (`bash tools/linux_build.sh`). The owner's ruling, Dec 9 2026, after 0178 and 0190 broke the Linux build.
-- Engine patch numbers come in blocks, one per session working here (the owner's ruling, Dec 9 2026): 0200–0299,
-  0300–0399 and 0400–0499 each belong to one session. A session takes the lowest number in its own block that isn't on
-  origin/main or in one of its open PRs, and doesn't renumber a patch because another number was used meanwhile.
-  Patches apply in numeric order (so 0300's after 0200's, before 0400's): before opening a PR, merge origin/main, run
-  tools/x64_apply.py on the whole set and rebuild; a patch touching the same lines as another block's is refreshed on
-  top of it.
+- Patch numbers come in blocks, one per session (the owner's ruling, Dec 9 2026): 0200-0299, 0300-0399 and 0400-0499,
+  each session's own. Take the lowest number in your block that isn't on origin/main or in one of your open PRs, and
+  don't renumber when another block's number is used meanwhile. Patches apply in numeric order: before a PR, merge
+  origin/main, apply the whole set (tools/x64_apply.py), rebuild, and refresh yours on top of another block's patch
+  that touches the same lines.
