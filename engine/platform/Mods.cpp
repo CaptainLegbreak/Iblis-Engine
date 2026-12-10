@@ -3522,6 +3522,7 @@ static const char* const kIntColumns[][2] = {
     { "charstats", "minimumcastingdelay" },   // 0220: the least a class's delay or cooldown lasts, in frames
     { "skills", "alwayshit" },                // 0220: no to-hit roll, block or dodge
     { "skills", "prgchargesconsumed" },       // 0220: the charges a finishing skill takes
+    { "skills", "srvstopfunc" },              // 0222: what stops the skill when it goes mid-use (1: the Whirlwind end)
     { "monstats", "hitmaxlifedrain" },        // 0311: whole points of maximum life a landed melee hit takes for good (Diablo's Black Death)
 };
 static const int knIntColumns = (int)(sizeof(kIntColumns) / sizeof(kIntColumns[0]));
