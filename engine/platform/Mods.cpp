@@ -3512,6 +3512,7 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
         return Lower(sColumn) == "radius";   // D2R's missiles.txt Radius, a formula (IBLIS_ModMissileRadius)
     if (sTable == "monstats")   // D2R's monpet.txt bindhp (IBLIS_ModMonsterBindHp) and bound life cap (IBLIS_ModMonsterBoundMaxHp), the Terror Zone treasure (IBLIS_ModTerrorTreasure)
         return Lower(sColumn) == "bindhp" || Lower(sColumn) == "boundmaxhp" || Lower(sColumn) == "boundmaxhpplayer"
+            || Lower(sColumn) == "hitmaxlifedrain"   // the engine's: maximum life a melee hit takes for good (IBLIS_ModMonsterHitMaxLifeDrain, 0311)
             || Lower(sColumn).compare(0, 23, "treasureclassdesecrated") == 0 || Lower(sColumn).compare(0, 19, "treasureclassherald") == 0;
     if (sTable == "itemstatcost")   // D2R's advdisplay: the stats its Advanced Stats page lists (IBLIS_ModStatAdvDisplay, engine/patches/0212)
         return Lower(sColumn) == "advdisplay";
@@ -3571,6 +3572,24 @@ static std::vector<int>& MonsterBindHp()
 {
     static std::vector<int> aBindHp;
     return aBindHp;
+}
+
+// monstats.txt's HitMaxLifeDrain by monster (record number, "Expansion" lines not counted): the whole points of maximum
+// life the monster's melee hit takes from a player for good, as Diablo's Black Death takes one (devilution
+// monster.cpp, M_TryH2HHit, MT_YZOMBIE); 0 for every monster when no mod gives the column. D2Game/UNIT/SUnitDmg.cpp
+// (engine/patches/0311)
+static std::vector<int>& MonsterHitMaxLifeDrain()
+{
+    static std::vector<int> aDrain;
+    return aDrain;
+}
+
+extern "C" int IBLIS_ModMonsterHitMaxLifeDrain(int nMonster)
+{
+    const auto& aDrain = MonsterHitMaxLifeDrain();
+    if (nMonster < 0 || static_cast<size_t>(nMonster) >= aDrain.size())
+        return 0;
+    return aDrain[static_cast<size_t>(nMonster)];
 }
 
 extern "C" int IBLIS_ModMonsterBindHp(int nMonster)
@@ -6734,6 +6753,17 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
                     ++nRecord;
                 }
             }
+            auto& aDrain = MonsterHitMaxLifeDrain();
+            aDrain.clear();
+            for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
+                if (Lower(aHeader[nColumn]) == "hitmaxlifedrain")
+                    for (const auto& aRow : aRows)
+                    {
+                        if (!aRow.empty() && aRow[0] == "Expansion")
+                            continue;
+                        const int nDrain = nColumn < aRow.size() && !aRow[nColumn].empty() ? std::atoi(aRow[nColumn].c_str()) : 0;
+                        aDrain.push_back(nDrain > 0 ? nDrain : 0);
+                    }
             auto& aBindHp = MonsterBindHp();
             aBindHp.clear();
             for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
