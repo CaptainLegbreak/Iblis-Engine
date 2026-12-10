@@ -1,0 +1,149 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillAma.cpp b/Source/D2Game/SKILLS/SkillAma.cpp
+--- a/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 19:40:00.950650440 -0800
++++ b/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 19:39:59.875664239 -0800
+@@ -1175,7 +1175,7 @@
+ void __fastcall PLAYERPETS_RemovePet(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nPetGUID, int bKillPet); // 0x005750E0
+ void __fastcall SKILLS_RegisterSrvDoFunction(int nDoFunc, int (__fastcall* pfnDo)(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel));
+ namespace {
+-struct IblisTimedPet { D2GameStrc* pGame; int nOwnerGUID; int nPetGUID; unsigned int nEndFrame; int nSkill; };   // nSkill: the calling skill (0194)
++struct IblisTimedPet { D2GameStrc* pGame; int nOwnerGUID; int nPetGUID; unsigned int nEndFrame; int nSkill; int nBonus; };   // nSkill: the calling skill (0194); nBonus: the damage percent 0300 gave it
+ // Iblis Engine (engine/patches/0192): a fixed table in place of 0190's std::vector, which the Linux build's
+ // MSVC-compatible mode cannot compile: 1024 timed pets at once; past that a pet is not timed.
+ IblisTimedPet gIblisTimedPets[1024];
+@@ -1214,7 +1214,7 @@
+     const int nFrames = (int)pSkillsTxtRecord->dwAuraLenCalc >= 0 ? SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwAuraLenCalc, nSkillId, nSkillLevel) : 0;
+     if (nFrames > 0)
+     {
+-        IblisTimedPet tPet = { pGame, (int)pUnit->dwUnitId, (int)pPet->dwUnitId, pGame->dwGameFrame + nFrames, nSkillId };
++        IblisTimedPet tPet = { pGame, (int)pUnit->dwUnitId, (int)pPet->dwUnitId, pGame->dwGameFrame + nFrames, nSkillId, 0 };
+         if (gnIblisTimedPets < 1024)
+             gIblisTimedPets[gnIblisTimedPets++] = tPet;
+     }
+@@ -1260,12 +1260,127 @@
+     }
+ }
+ 
++// Iblis Engine (engine/patches/0300): the owner's echo stats, when a mod's itemstatcost.txt names them. Every 5 frames
++// each living do-173 pet's damage percent is set to his item_echo_damage, plus his item_echo_lowlife times the part of
++// his life he is missing (the full value at none left), plus his item_echo_kinship while he has the state the calling
++// skill's `auratargetstate` names (not its aurastate, which 1.14d puts on the pet itself; for Iblis: Scions' Kinship, the
++// Ancient's own Ancestral Form). Only what this adds is changed, so the pet's
++// other damage percent stays. Without the rows nothing changes.
++extern "C" int IBLIS_StatIdByName(const char* szStat);   // D2Common DATATBLS/DataTbls.cpp
++static int IBLIS_EchoStat(const char* szStat, int* pCache)
++{
++    if (*pCache == -2)
++        *pCache = IBLIS_StatIdByName(szStat);
++    return *pCache;
++}
++static void IBLIS_EchoBonuses(D2GameStrc* pGame)
++{
++    static int nDamageStat = -2, nLowLifeStat = -2, nKinshipStat = -2;
++    const int nDamage = IBLIS_EchoStat("item_echo_damage", &nDamageStat);
++    const int nLowLife = IBLIS_EchoStat("item_echo_lowlife", &nLowLifeStat);
++    const int nKinship = IBLIS_EchoStat("item_echo_kinship", &nKinshipStat);
++    if ((nDamage < 0 && nLowLife < 0 && nKinship < 0) || pGame->dwGameFrame % 5)
++        return;
++    for (int i = 0; i < gnIblisTimedPets; ++i)
++    {
++        IblisTimedPet& t = gIblisTimedPets[i];
++        if (t.pGame != pGame)
++            continue;
++        D2UnitStrc* pPet = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, t.nPetGUID);
++        D2UnitStrc* pOwner = SUNIT_GetServerUnit(pGame, UNIT_PLAYER, t.nOwnerGUID);
++        if (!pPet || !pOwner || SUNIT_IsDead(pPet))
++            continue;
++        int nBonus = nDamage >= 0 ? STATLIST_UnitGetStatValue(pOwner, nDamage, 0) : 0;
++        if (nLowLife >= 0)
++        {
++            const int nMax = STATLIST_UnitGetStatValue(pOwner, STAT_MAXHP, 0);
++            const int nLife = STATLIST_UnitGetStatValue(pOwner, STAT_HITPOINTS, 0);
++            if (nMax > 0 && nLife < nMax)
++                nBonus += DATATBLS_ApplyRatio(STATLIST_UnitGetStatValue(pOwner, nLowLife, 0), nMax - (nLife > 0 ? nLife : 0), nMax);
++        }
++        D2SkillsTxt* pCall = SKILLS_GetSkillsTxtRecord(t.nSkill);
++        if (nKinship >= 0 && pCall && pCall->wAuraTargetState >= 0 && pCall->wAuraTargetState < sgptDataTables->nStatesTxtRecordCount
++            && STATES_CheckState(pOwner, pCall->wAuraTargetState))
++            nBonus += STATLIST_UnitGetStatValue(pOwner, nKinship, 0);
++        if (nBonus != t.nBonus)
++        {
++            STATLIST_SetUnitStat(pPet, STAT_DAMAGEPERCENT, STATLIST_UnitGetStatValue(pPet, STAT_DAMAGEPERCENT, 0) - t.nBonus + nBonus, 0);
++            t.nBonus = nBonus;
++        }
++    }
++}
++
++// Iblis Engine (engine/patches/0300): event function 49 (D2R's list ends at 39), a skill whose aurastate is on its
++// owner moves the skill's calc1 percent of each damage he takes (after his resistances) to his living do-173 pets,
++// split evenly, taken from their life; a pet brought to none dies as its time running out would kill it. For Iblis:
++// Scions' Ancestral Ward (auraevent1 `absorbdamage`, auraeventfunc1 49). Nothing else names 49.
++void __fastcall SKILLS_RegisterEventFunction(int nEventFunc, D2UnitEventCallbackFunction pfnEvent);
++static int __fastcall SKILLS_IblisEventFunc49_ShareWithPets(D2GameStrc* pGame, int nEvent, D2UnitStrc* pUnit, D2UnitStrc* pAttacker, D2DamageStrc* pDamage, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkill = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pGame || !pUnit || !pDamage || !pSkill || pUnit->dwUnitType != UNIT_PLAYER || !gnIblisTimedPets)
++        return 0;
++    if (pSkill->nAuraState < 0 || pSkill->nAuraState >= sgptDataTables->nStatesTxtRecordCount || !STATES_CheckState(pUnit, pSkill->nAuraState))
++        return 0;
++    const int nPercent = SKILLS_EvaluateSkillFormula(pUnit, pSkill->dwCalc[0], nSkillId, nSkillLevel);
++    if (nPercent <= 0)
++        return 0;
++    int nPets = 0;
++    for (int i = 0; i < gnIblisTimedPets; ++i)
++    {
++        const IblisTimedPet& t = gIblisTimedPets[i];
++        D2UnitStrc* pPet = t.pGame == pGame && t.nOwnerGUID == (int)pUnit->dwUnitId ? SUNIT_GetServerUnit(pGame, UNIT_MONSTER, t.nPetGUID) : 0;
++        if (pPet && !SUNIT_IsDead(pPet))
++            ++nPets;
++    }
++    if (!nPets)
++        return 0;
++    const int nPct = nPercent > 100 ? 100 : nPercent;
++    int nMoved = 0;
++    int* apDamage[6] = { &pDamage->dwPhysDamage, &pDamage->dwFireDamage, &pDamage->dwLtngDamage, &pDamage->dwMagDamage, &pDamage->dwColdDamage, &pDamage->dwPoisDamage };
++    for (int k = 0; k < 6; ++k)
++    {
++        if (*apDamage[k] <= 0)
++            continue;
++        const int nTake = DATATBLS_ApplyRatio(*apDamage[k], nPct, 100);
++        *apDamage[k] -= nTake;
++        nMoved += nTake;
++    }
++    if (nMoved <= 0)
++        return 0;
++    const int nEach = nMoved / nPets > 0 ? nMoved / nPets : 1;
++    for (int i = 0; i < gnIblisTimedPets;)
++    {
++        const IblisTimedPet t = gIblisTimedPets[i];
++        D2UnitStrc* pPet = t.pGame == pGame && t.nOwnerGUID == (int)pUnit->dwUnitId ? SUNIT_GetServerUnit(pGame, UNIT_MONSTER, t.nPetGUID) : 0;
++        if (!pPet || SUNIT_IsDead(pPet))
++        {
++            ++i;
++            continue;
++        }
++        const int nLife = STATLIST_UnitGetStatValue(pPet, STAT_HITPOINTS, 0) - nEach;
++        if (nLife > 0)
++        {
++            STATLIST_SetUnitStat(pPet, STAT_HITPOINTS, nLife, 0);
++            ++i;
++            continue;
++        }
++        for (int j = i + 1; j < gnIblisTimedPets; ++j)
++            gIblisTimedPets[j - 1] = gIblisTimedPets[j];
++        --gnIblisTimedPets;
++        PLAYERPETS_RemovePet(pGame, pUnit, t.nPetGUID, 1);
++    }
++    return 1;
++}
++static const int gbIblisEventFunc49 = (SKILLS_RegisterEventFunction(49, &SKILLS_IblisEventFunc49_ShareWithPets), 1);
++
+ // Each game frame (GAME_UpdateProgress): a timed pet whose time is up is removed and killed by its owner's pet list,
+ // or killed if its owner is gone.
+ extern "C" void IBLIS_TimedPetsUpdate(D2GameStrc* pGame)
+ {
+     if (!gnIblisTimedPets || !pGame)
+         return;
++    IBLIS_EchoBonuses(pGame);
+     for (int i = 0; i < gnIblisTimedPets;)
+     {
+         IblisTimedPet& t = gIblisTimedPets[i];

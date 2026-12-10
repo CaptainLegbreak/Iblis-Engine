@@ -225,6 +225,18 @@ changes.
   no Skill1 its first attack (A1, a missile if `MissA1` names one), at his target, unit or point, unless it is already
   in an attack or skill mode. Iblis: Scions' Madawc throws when he throws, Talic sweeps when he swings, Korlic leaps
   when he leaps.
+- **Its owner's echo stats** (engine/patches/0300-echo-bonuses.patch): when a mod's itemstatcost.txt has rows named
+  `item_echo_damage`, `item_echo_lowlife` and `item_echo_kinship`, every 5 frames each living do-173 pet's damage
+  percent is its owner's `item_echo_damage`, plus his `item_echo_lowlife` times the part of his life he is missing (the
+  whole value at none left), plus his `item_echo_kinship` while he wears the state the summoning skill's
+  `auratargetstate` names. Not its `aurastate`: 1.14d's summon code (D2GAME_SetSummonPassiveStats) puts that state
+  on the pet itself. Only what this adds is changed. Iblis: Scions' Ancestral Blood and Kinship (the Ancient's own
+  Ancestral Form).
+- **Taking his hits** (engine/patches/0300-echo-bonuses.patch): event function 49 (`auraeventfunc1` 49 with
+  `auraevent1` `absorbdamage`, on a skill with server do 23 as Energy Shield) moves the skill's `calc1` percent (at
+  most 100) of each damage type the owner takes, while its `aurastate` is on him, to his living do-173 pets, split
+  evenly and taken from their life; a pet brought to none dies as if its time ran out. With no pet out nothing is
+  moved. Iblis: Scions' Ancestral Ward.
 
 ### A skill that casts others
 
