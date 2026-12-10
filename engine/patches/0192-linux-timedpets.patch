@@ -1,0 +1,53 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillAma.cpp b/Source/D2Game/SKILLS/SkillAma.cpp
+--- a/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 17:37:51.429211107 -0800
++++ b/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-09 17:37:50.399842822 -0800
+@@ -1171,12 +1171,14 @@
+ // type and petmax, its base and passive stats (calc2 as Valkyrie's); and when its auralencalc gives frames, the pet is
+ // killed that many frames after it was called, as its owner's unsummon would. For Iblis: Scions' echoes of the
+ // Ancients. Nothing else names do 173, so nothing else changes.
+-#include <vector>
+ void __fastcall PLAYERPETS_RemovePet(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nPetGUID, int bKillPet); // 0x005750E0
+ void __fastcall SKILLS_RegisterSrvDoFunction(int nDoFunc, int (__fastcall* pfnDo)(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel));
+ namespace {
+ struct IblisTimedPet { D2GameStrc* pGame; int nOwnerGUID; int nPetGUID; unsigned int nEndFrame; };
+-std::vector<IblisTimedPet> gIblisTimedPets;
++// Iblis Engine (engine/patches/0192): a fixed table in place of 0190's std::vector, which the Linux build's
++// MSVC-compatible mode cannot compile: 1024 timed pets at once; past that a pet is not timed.
++IblisTimedPet gIblisTimedPets[1024];
++int gnIblisTimedPets;
+ }
+ 
+ int __fastcall SKILLS_IblisSrvDo173_TimedPet(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+@@ -1212,7 +1214,8 @@
+     if (nFrames > 0)
+     {
+         IblisTimedPet tPet = { pGame, (int)pUnit->dwUnitId, (int)pPet->dwUnitId, pGame->dwGameFrame + nFrames };
+-        gIblisTimedPets.push_back(tPet);
++        if (gnIblisTimedPets < 1024)
++            gIblisTimedPets[gnIblisTimedPets++] = tPet;
+     }
+     return 1;
+ }
+@@ -1222,9 +1225,9 @@
+ // or killed if its owner is gone.
+ extern "C" void IBLIS_TimedPetsUpdate(D2GameStrc* pGame)
+ {
+-    if (gIblisTimedPets.empty() || !pGame)
++    if (!gnIblisTimedPets || !pGame)
+         return;
+-    for (size_t i = 0; i < gIblisTimedPets.size();)
++    for (int i = 0; i < gnIblisTimedPets;)
+     {
+         IblisTimedPet& t = gIblisTimedPets[i];
+         if (t.pGame != pGame || t.nEndFrame > pGame->dwGameFrame)
+@@ -1233,7 +1236,9 @@
+             continue;
+         }
+         const IblisTimedPet tDone = t;
+-        gIblisTimedPets.erase(gIblisTimedPets.begin() + i);
++        for (int j = i + 1; j < gnIblisTimedPets; ++j)
++            gIblisTimedPets[j - 1] = gIblisTimedPets[j];
++        --gnIblisTimedPets;
+         D2UnitStrc* pPet = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, tDone.nPetGUID);
+         if (!pPet)
+             continue;
