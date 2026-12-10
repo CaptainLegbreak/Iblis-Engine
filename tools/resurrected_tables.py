@@ -2059,7 +2059,7 @@ def main():
         os.makedirs(dst, exist_ok=True)
         with open(a.desecrated, 'rb') as src, open(os.path.join(dst, 'desecratedzones.json'), 'wb') as out:
             out.write(src.read())
-        report.append('terror zones  D2R\'s desecratedzones.json copied (-terrorzones)')
+        report.append('terror zones  D2R\'s desecratedzones.json copied, Terror Zones on (manifest terrorZones)')
 
     # the property groups: D2R's file copied into the mod for the engine, and a properties.txt row each
     groups = property_groups(a)
@@ -2126,6 +2126,8 @@ def main():
     manifest['showMaxSockets'] = True
     manifest['lootFilter'] = loot_filter(load, column, a, report)   # D2R's loot filter (engine/patches/0214)
     manifest['chronicle'] = chronicle(load, column, a, report)   # D2R's Chronicle (engine/patches/0215)
+    if a.desecrated:
+        manifest['terrorZones'] = True   # D2R's Terror Zones work offline (the owner); -noterrorzones turns them off
     if shared_stash:
         manifest['sharedStashPages'] = SHARED_STASH_PAGES   # D2R's shared stash (engine/patches/0113)
     if advanced_stash:

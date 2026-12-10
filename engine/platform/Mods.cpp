@@ -240,6 +240,7 @@ struct Mod
     bool bShowItemLevel = false;        // "showItemLevel": an item's level in its tooltip (IBLIS_ModShowItemLevel)
     bool bShowMaxSockets = false;       // "showMaxSockets": an unsocketed item's most sockets in its tooltip
     std::shared_ptr<LootData> pLootFilter;   // "lootFilter": D2R's loot filter categories (IBLIS_LootFilterShows)
+    bool bTerrorZones = false;          // "terrorZones": Terror Zones on without -terrorzones (D2R's offline Terror Zones)
     bool bChronicle = false;            // "chronicle": D2R's Chronicle (IBLIS_ModChronicle, engine/patches/0215)
     std::set<std::string> aChronicleExcluded[2];   // its "exclude": the set items [0] and uniques [1] it leaves out
     std::map<std::string, std::string> aChronicleCategoryNames;   // its "categoryNames": item category -> its name (0216)
@@ -1055,6 +1056,12 @@ void ReadManifest(Mod& tMod)
                 Fail("The mod \"" + tMod.sId + "\": \"" + szKey + "\" in manifest.json is true or false.");
             (std::string(szKey) == "showItemLevel" ? tMod.bShowItemLevel : tMod.bShowMaxSockets) = pShow->bValue;
         }
+    }
+    if (const Json* pTerror = tManifest.Get("terrorZones"))
+    {
+        if (pTerror->eType != Json::Bool)
+            Fail("The mod \"" + tMod.sId + "\": \"terrorZones\" in manifest.json is true or false.");
+        tMod.bTerrorZones = pTerror->bValue;
     }
     if (const Json* pChronicle = tManifest.Get("chronicle"))
     {
@@ -3848,9 +3855,14 @@ static const TerrorZones& Terror()
     if (tZones.bLoaded)
         return tZones;
     tZones.bLoaded = true;
-    if (!HasFlag("terrorzones"))
-        return tZones;
+    // -terrorzones, or a mod whose manifest says "terrorZones": true (the Resurrected mod: D2R's Terror Zones work
+    // offline, the owner's ruling); -noterrorzones turns them off either way (docs/D2R_GAPS.md, 2026-12-10)
     ModState& tState = const_cast<ModState&>(State());
+    bool bWanted = HasFlag("terrorzones");
+    for (const auto& pMod : tState.aMods)
+        bWanted = bWanted || pMod->bTerrorZones;
+    if (!bWanted || HasFlag("noterrorzones"))
+        return tZones;
     std::string sText;
     for (const auto& pMod : tState.aMods)
         for (const std::string& sFile : ModFiles(*pMod))

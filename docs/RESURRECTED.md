@@ -55,6 +55,8 @@ there.
 - **Hell area levels:** D2R renamed levels.txt's monster level columns (`MonLvl`, `MonLvl(N)`, `MonLvl(H)`, `MonLvlEx`,
   `MonLvlEx(N)`, `MonLvlEx(H)`). `resurrected_tables.py` reads them under 1.14d's names (`D2R_RENAMED_COLUMNS`), so the
   16 Hell areas D2R raised to 85 have it, and the Colossal Summit has D2R's levels.
+- **Terror Zones on:** the mod's manifest says `"terrorZones": true` (written with `--desecrated`), so Terror Zones,
+  Heralds and the Shards' drops need no `-terrorzones`; `-noterrorzones` turns them off.
 
 ## R6: the whole mod, built on the owner's PC (2026-12-10)
 
