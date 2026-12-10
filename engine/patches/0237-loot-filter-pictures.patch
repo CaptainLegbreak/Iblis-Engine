@@ -1,0 +1,56 @@
+diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-10 15:29:52.633206967 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-10 15:29:51.495468150 -0800
+@@ -3128,6 +3128,8 @@
+     gszIblisChrPicture[0] = 0;
+ }
+ 
++static void IBLIS_DrawItemPicture(const D2ItemsTxt* pItem, const char* szInvFile, int nRight, int nY);
++
+ static void IBLIS_ChrDrawPicture(const IblisChrEntry& tEntry, int nRight, int nY)
+ {
+     unsigned int dwCode = 0;
+@@ -3152,7 +3154,14 @@
+         return;
+     if (!szInvFile || !szInvFile[0])
+         szInvFile = pItem->szUniqueInvFile[0] && gnIblisChrTab == 0 ? pItem->szUniqueInvFile : pItem->szInvFile;
+-    if (!szInvFile[0])
++    IBLIS_DrawItemPicture(pItem, szInvFile, nRight, nY);
++}
++
++// An item's inventory picture (data\global\items\<szInvFile>) in a box whose right edge is nRight, by the row at nY:
++// the Chronicle's (0232) and the loot filter's item search (0237).
++static void IBLIS_DrawItemPicture(const D2ItemsTxt* pItem, const char* szInvFile, int nRight, int nY)
++{
++    if (!pItem || !szInvFile || !szInvFile[0])
+         return;
+     int bSame = 1;
+     for (int i = 0; bSame && (szInvFile[i] || gszIblisChrPicture[i]); ++i)
+@@ -3893,9 +3902,13 @@
+             D2GFX_DrawBox(nDetailX - 1, nListTop, nLeft + IBLIS_LF_W - 7, nListBottom, 0, 4);
+             if (gnIblisLfHits < IBLIS_LF_MAX_HITS)
+                 gaIblisLfHits[gnIblisLfHits++] = { nDetailX - 2, nListTop - 1, nLeft + IBLIS_LF_W - 6, nListBottom + 1, IBLIS_LF_NOTHING, 0 };
++            int nPictureRow = -1;   // the found item under the mouse, whose picture is drawn at the list's right (0237)
+             for (int r = 0; r < nFound; ++r)
+             {
+                 const D2ItemsTxt& tItem = pItems->pItemsTxt[anFound[r]];
++                if (gnIblisLfMouseX >= nDetailX && gnIblisLfMouseX < nLeft + IBLIS_LF_W - 6
++                    && gnIblisLfMouseY >= nListTop + 5 + r * 12 && gnIblisLfMouseY < nListTop + 17 + r * 12)
++                    nPictureRow = r;
+                 const int bNamed = IBLIS_LootEdRuleCode(nSelected, gnIblisLfRule, tItem.dwCode, IBLIS_LfTypeCode(tItem), 0);
+                 Unicode wszName[96];
+                 wszName[0].wChar = '[';
+@@ -3905,6 +3918,13 @@
+                 IBLIS_ChrCopy(D2LANG_GetStringFromTblIndex(tItem.wNameStr), wszName + 4, 92);
+                 IBLIS_LfButton(wszName, nDetailX + 4, nListTop + 16 + r * 12, IBLIS_LF_ITEM_CODE, anFound[r], bNamed, 0);
+             }
++            if (nPictureRow >= 0)
++            {
++                const D2ItemsTxt& tItem = pItems->pItemsTxt[anFound[nPictureRow]];
++                IBLIS_DrawItemPicture(&tItem, tItem.szInvFile, nLeft + IBLIS_LF_W - 12, nListTop + 40);   // below "+N more"
++            }
++            else
++                IBLIS_ChrFreePicture();
+             if (!nFound)
+                 IBLIS_ChrDrawA("-", nDetailX + 4, nListTop + 16, 5);
+             if (nMore)
