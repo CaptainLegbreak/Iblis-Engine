@@ -237,6 +237,10 @@ changes.
   most 100) of each damage type the owner takes, while its `aurastate` is on him, to his living do-173 pets, split
   evenly and taken from their life; a pet brought to none dies as if its time ran out. With no pet out nothing is
   moved. Iblis: Scions' Ancestral Ward.
+- **Catching up** (engine/patches/0305-echo-catchup.patch): every 8 frames, a living do-173 pet farther from its owner
+  than the summoning skill's `Param7` (sub-tiles; 0 for never) and not attacking uses its monstats `Skill2` (in
+  `Sk2mode`) at his spot. Iblis: Scions' echoes, whose Skill2 is the monsters' Jump (the Sand Leapers'): they leap after
+  him when he outruns them.
 
 ### A skill that casts others
 
