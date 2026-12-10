@@ -147,6 +147,7 @@ struct ModPlace
     std::vector<std::pair<int, int>> aD1Cycle;   // the palette ranges turned one step each Diablo I tick
     std::string sOnEnter;                        // "onEnter": the place.enter behaviour called when a player comes in
     std::string sD1Generate, sD1Param;           // "d1" "generate": its level.generate behaviour, and "param" for it
+    std::string sD1Automap;                      // "d1" "automap": its automap.draw behaviour, its own map (0309)
     struct Exit
     {
         std::string sTo;           // the place it leads to (a levels.txt Name)
@@ -1111,6 +1112,12 @@ void ReadManifest(Mod& tMod)
                 }
                 tPlace.sD1Floors = pFloors->sValue;
                 tPlace.sD1Pillars = pPillars->sValue;
+                if (const Json* pAutomap = pD1->Get("automap"))
+                {
+                    if (pAutomap->eType != Json::String || pAutomap->sValue.empty())
+                        Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"d1\" \"automap\" that isn't a behaviour's name.");
+                    tPlace.sD1Automap = pAutomap->sValue;
+                }
                 if (const Json* pPalette = pD1->Get("palette"))
                 {
                     if (pPalette->eType != Json::String)
@@ -1792,7 +1799,7 @@ std::string& BehaviourReport()
     return s;
 }
 
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -1965,6 +1972,8 @@ void LoadNatives(ModState& tState)
                 Need(tPlace.sOnEnter, "place.enter", "when a player comes in");
             if (!tPlace.sD1Generate.empty())
                 Need(tPlace.sD1Generate, "level.generate", "to make its level");
+            if (!tPlace.sD1Automap.empty())
+                Need(tPlace.sD1Automap, "automap.draw", "for its map");
             if (!tPlace.sPopulate.empty())
                 Need(tPlace.sPopulate, "level.populate", "to plan its monsters");
             if (!tPlace.sDrop.empty())
@@ -4533,6 +4542,8 @@ struct IblisD1Level
     int nExits;
     int aExits[16][3];
     const unsigned char* pTrans;   // see-through regions, or null (0173)
+    const unsigned char* pMegatiles;   // the megatiles, for the automap, or null (0309)
+    int nMegaWidth, nMegaHeight;
 };
 
 namespace
@@ -4669,6 +4680,7 @@ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGame
                 std::fill(pPillars, pPillars + IBLIS_LEVEL_MAX * IBLIS_LEVEL_MAX, static_cast<unsigned short>(0xFFFF));
                 std::fill(pSol, pSol + IBLIS_LEVEL_MAX * IBLIS_LEVEL_MAX, static_cast<unsigned char>(1));
                 unsigned char* pTrans = new unsigned char[IBLIS_LEVEL_MAX * IBLIS_LEVEL_MAX]();   // see-through regions (0173)
+                unsigned char* pMegatiles = new unsigned char[(IBLIS_LEVEL_MAX / 2) * (IBLIS_LEVEL_MAX / 2)]();   // for the automap (0309)
                 IblisLevelRequest tRequest = {};
                 tRequest.nSize = sizeof(tRequest);
                 tRequest.nLevelId = nLevelId;
@@ -4678,6 +4690,7 @@ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGame
                 tRequest.pPillars = pPillars;
                 tRequest.pSol = pSol;
                 tRequest.pTrans = pTrans;
+                tRequest.pMegatiles = pMegatiles;
                 const std::string sWho = "The mod \"" + pMod->sId + "\": the place \"" + tPlace.sLevel + "\"'s level.generate behaviour " + tPlace.sD1Generate;
                 const std::string sWas = Initialising();
                 Initialising() = itGenerate->second.sMod;
@@ -4703,6 +4716,16 @@ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGame
                     pLevel->pTrans = pTrans;
                 else
                     delete[] pTrans;
+                // its megatiles, for its automap (0309), when the behaviour gave them
+                if (tRequest.pMegatiles == pMegatiles && tRequest.nMegaWidth > 0 && tRequest.nMegaHeight > 0
+                    && tRequest.nMegaWidth <= IBLIS_LEVEL_MAX / 2 && tRequest.nMegaHeight <= IBLIS_LEVEL_MAX / 2)
+                {
+                    pLevel->pMegatiles = pMegatiles;
+                    pLevel->nMegaWidth = tRequest.nMegaWidth;
+                    pLevel->nMegaHeight = tRequest.nMegaHeight;
+                }
+                else
+                    delete[] pMegatiles;
                 unsigned int nHash = 2166136261u;   // FNV-1a over the grid, for the log: the same seed makes the same level
                 for (int i = 0; i < tRequest.nWidth * tRequest.nHeight; ++i)
                     nHash = (nHash ^ pPillars[i] ^ (pSol[i] << 16)) * 16777619u;
@@ -4820,6 +4843,47 @@ extern "C" int IBLIS_ModD1SquareSet(int nLevelId, int nSet, int bOn)
 // place that says "exitsAs": "stairs", the exit (its index in the place's "exits") whose "pieces" has the pillar of
 // square nSquareX, nSquareY or of one up to its "reach" squares east (within its "near" squares of it, when set), or
 // whose own square it is when it names no pieces; -1 for none. Only an exit with a "label" counts.
+// A Diablo I place's own map (its "d1" "automap" behaviour, engine/patches/0309): the client's call each frame (bDraw 0,
+// the player's sight) and while the automap is open (bDraw 1, the map drawn through pfnLine and pfnPixel). 0 when the
+// level is no place with one, so Diablo II's automap is drawn.
+extern "C" int IBLIS_ModD1Automap(int nLevelId, unsigned int nGameSeed, int bDraw, int nX256, int nY256, int nDir, int nLeft, int nTop,
+                                  int nRight, int nBottom, void (*pfnLine)(int, int, int, int, int), void (*pfnPixel)(int, int, int))
+{
+    const ModPlace* pPlace = PlaceOfLevel(nLevelId);
+    if (!pPlace || pPlace->sD1Automap.empty())
+        return 0;
+    const auto it = Behaviours().find(pPlace->sD1Automap);
+    if (it == Behaviours().end() || it->second.sKind != "automap.draw")
+        return 0;
+    const IblisD1Level* pD1 = IBLIS_ModD1Level(nLevelId, nGameSeed);
+    if (!pD1)
+        return 0;
+    IblisAutomap tMap = {};
+    tMap.nSize = sizeof(tMap);
+    tMap.nLevelId = nLevelId;
+    tMap.nGameSeed = nGameSeed;
+    tMap.bDraw = bDraw;
+    tMap.nX256 = nX256;
+    tMap.nY256 = nY256;
+    tMap.nDir = nDir;
+    tMap.nLeft = nLeft;
+    tMap.nTop = nTop;
+    tMap.nRight = nRight;
+    tMap.nBottom = nBottom;
+    tMap.DrawLine = pfnLine;
+    tMap.SetPixel = pfnPixel;
+    tMap.szParam = pPlace->sD1Param.c_str();
+    tMap.nWidth = pD1->nWidth;
+    tMap.nHeight = pD1->nHeight;
+    tMap.pPillars = pD1->pPillars;
+    tMap.pSol = pD1->pSol;
+    tMap.pMegatiles = pD1->pMegatiles;
+    tMap.nMegaWidth = pD1->nMegaWidth;
+    tMap.nMegaHeight = pD1->nMegaHeight;
+    reinterpret_cast<IblisAutomapFn>(it->second.pfn)(&tMap);
+    return 1;
+}
+
 extern "C" int IBLIS_ModD1ExitAtSquare(int nLevelId, unsigned int nGameSeed, int nSquareX, int nSquareY)
 {
     if (!IBLIS_ModPlaceExitsAsStairs(nLevelId))

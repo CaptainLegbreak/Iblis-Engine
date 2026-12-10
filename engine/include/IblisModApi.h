@@ -44,7 +44,7 @@ typedef struct IblisPlaceEvent
 typedef void (*IblisPlaceEnterFn)(const IblisPlaceEvent* pEvent);
 
 /* The kinds: "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move", "item.use",
- * "item.requirement", "monster.drop", "object.operate", "quest.event". */
+ * "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw". */
 
 /* "level.generate": the layout of a Diablo I place (manifest "places", "d1": { "generate": the behaviour's name,
  * "param": any text for it }), made when the place is first needed in a game, on the server and on each client
@@ -75,6 +75,10 @@ typedef struct IblisLevelRequest
     IblisLevelExit aExits[IBLIS_LEVEL_EXITS];
     unsigned char* pTrans;      /* the same squares' see-through region (Diablo I's dTransVal), 0 none, zeroed: walls with
                                    SOL 8 in a region the player sees into are drawn see-through (engine/patches/0173) */
+    /* since engine/patches/0309 (check nSize covers them): the level's megatiles (Diablo I's dungeon[][], 2 x 2
+     * squares each, from the square 16, 16, as Diablo lays them), for its automap.draw behaviour; nMegaWidth 0 none */
+    unsigned char* pMegatiles;  /* IBLIS_LEVEL_MAX / 2 squared bytes, zeroed, rows by x: [x * nMegaHeight + y] */
+    int nMegaWidth, nMegaHeight;
 } IblisLevelRequest;
 typedef int (*IblisLevelGenerateFn)(IblisLevelRequest* pRequest);
 
@@ -336,6 +340,31 @@ typedef struct IblisQuestEvent
     unsigned int nGameSeed;
 } IblisQuestEvent;
 typedef void (*IblisQuestEventFn)(const IblisQuestEvent* pEvent);
+
+/* "automap.draw": a Diablo I place's own map, in place of Diablo II's automap (manifest "places", "d1": { "automap":
+ * the behaviour's name }; engine/patches/0309). Called on the client every frame the local player is in the place
+ * with bDraw 0, to mark what he sees; and when the automap is open, again with bDraw 1, to draw the map with DrawLine
+ * and SetPixel. Colours are the place's own palette indexes (Diablo I's): the engine draws each as its nearest
+ * Diablo II colour. */
+typedef struct IblisAutomap
+{
+    int nSize;                  /* sizeof(IblisAutomap) as the engine has it */
+    int nLevelId;
+    unsigned int nGameSeed;     /* the game's seed, as for level.generate */
+    int bDraw;                  /* 0: look (the player's sight); 1: draw the map */
+    int nX256, nY256;           /* the local player's square, in 256ths, from the level's top corner */
+    int nDir;                   /* his facing, Diablo I's: 0 S, 1 SW, 2 W, 3 NW, 4 N, 5 NE, 6 E, 7 SE */
+    int nLeft, nTop, nRight, nBottom;   /* bDraw 1: the screen area the map is drawn in, centred on the player */
+    void (*DrawLine)(int nX1, int nY1, int nX2, int nY2, int nColor);
+    void (*SetPixel)(int nX, int nY, int nColor);
+    const char* szParam;        /* the place's "d1" "param" */
+    int nWidth, nHeight;        /* the level as its level.generate made it: squares */
+    const unsigned short* pPillars;   /* per square, rows top first: the pillar, 0xFFFF none */
+    const unsigned char* pSol;  /* per square: SOL (2 blocks sight) */
+    const unsigned char* pMegatiles;  /* its megatiles, [x * nMegaHeight + y], or null */
+    int nMegaWidth, nMegaHeight;
+} IblisAutomap;
+typedef void (*IblisAutomapFn)(const IblisAutomap* pMap);
 
 typedef struct IblisEngine
 {

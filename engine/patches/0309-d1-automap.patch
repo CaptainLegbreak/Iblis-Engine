@@ -1,0 +1,105 @@
+diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-10 01:16:21.732200684 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-10 01:05:29.024766430 -0800
+@@ -2792,6 +2792,8 @@
+     return 1;
+ }
+ 
++extern "C" void IBLIS_D1MapLook();   // Iblis Engine: D2Client/Unknown_0045AE90.cpp (0309)
++
+ static void GAME_PlaceView(D2UnitStrc* pPlayer, int nLeft, int nTop, int nRight, int nBottom)
+ {
+     VIEW_SetViewRects(gpClientView, nLeft, nTop, nRight, nBottom);
+@@ -2863,6 +2865,7 @@
+ 
+     D2Win_10179_UpdatePaletteFlash();
+     AUTOMAP_UpdateAutomapOrigin();
++    IBLIS_D1MapLook();   // Iblis Engine (0309): a Diablo I place's map learns what the player sees
+     if (UI_GetPanelSlideMode() != 3 || IBLIS_IsHighResolution())   // Iblis Engine: the world shows between two panels
+     {
+         D2_LONG nWorldWidth, nWorldHeight;
+diff -ruN a/Source/D2Client/Unknown_0045AE90.cpp b/Source/D2Client/Unknown_0045AE90.cpp
+--- a/Source/D2Client/Unknown_0045AE90.cpp	2026-12-10 01:16:21.295195112 -0800
++++ b/Source/D2Client/Unknown_0045AE90.cpp	2026-12-10 01:05:29.023129267 -0800
+@@ -18,6 +18,55 @@
+ 
+ int gnPanelSlideMode; // 0x007A5210
+ 
++// Iblis Engine (0309): a Diablo I place's own map, drawn by its "d1" "automap" behaviour (engine/platform/Mods.cpp)
++#include "IblisD1Level.h"
++extern "C" int IBLIS_ModD1Automap(int nLevelId, unsigned int nGameSeed, int bDraw, int nX256, int nY256, int nDir, int nLeft, int nTop,
++                                  int nRight, int nBottom, void (*pfnLine)(int, int, int, int, int), void (*pfnPixel)(int, int, int));
++extern const IblisD1Level* gpIblisD1Level;
++static void IBLIS_D1MapLine(int nX1, int nY1, int nX2, int nY2, int nColor)
++{
++    // the place's colour's nearest Diablo II colour
++    const unsigned char* pToD2 = gpIblisD1Level ? gpIblisD1Level->pToD2 : 0;
++    D2GFX_DrawLine(nX1, nY1, nX2, nY2, pToD2 ? pToD2[nColor & 0xFF] : (unsigned char)nColor, 0xFF);
++}
++static void IBLIS_D1MapPixel(int nX, int nY, int nColor)
++{
++    IBLIS_D1MapLine(nX, nY, nX, nY, nColor);
++}
++// The local player's level and place in it for the behaviour: his square in 256ths from the level's corner (client
++// coordinates are 16 (x - y), 8 (x + y) in sub-tiles; a square is 2 x 2) and his facing, Diablo I's, from his last move.
++static int IBLIS_D1Map(int bDraw)
++{
++    static int snLastX = 0x7FFFFFFF, snLastY, snDir = 0;
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    D2ActiveRoomStrc* pRoom = pPlayer ? UNITS_GetRoom(pPlayer) : 0;
++    if (!pRoom || !pRoom->pDrlgRoom || !pRoom->pDrlgRoom->ptDrlgLevel || !pRoom->pDrlgRoom->ptDrlgLevel->pDrlg)
++        return 0;
++    const int nCX = UNITS_GetClientCoordX(pPlayer), nCY = UNITS_GetClientCoordY(pPlayer);
++    const int nSubX256 = 8 * nCX + 16 * nCY, nSubY256 = 16 * nCY - 8 * nCX;
++    const int nX256 = (nSubX256 - 256 * 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosX) / 2;
++    const int nY256 = (nSubY256 - 256 * 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosY) / 2;
++    if (snLastX != 0x7FFFFFFF && (nX256 != snLastX || nY256 != snLastY))
++    {
++        // Diablo I's directions by the move's signs: S (+,+), SW (0,+), W (-,+), NW (-,0), N (-,-), NE (0,-), E (+,-), SE (+,0)
++        const int dx = nX256 - snLastX, dy = nY256 - snLastY;
++        const int sx = 2 * dx > (dy < 0 ? -dy : dy) ? 1 : (-2 * dx > (dy < 0 ? -dy : dy) ? -1 : 0);
++        const int sy = 2 * dy > (dx < 0 ? -dx : dx) ? 1 : (-2 * dy > (dx < 0 ? -dx : dx) ? -1 : 0);
++        static const int kDir[3][3] = { { 4, 3, 2 }, { 5, -1, 1 }, { 6, 7, 0 } };   // [sx + 1][sy + 1]
++        if (kDir[sx + 1][sy + 1] >= 0)
++            snDir = kDir[sx + 1][sy + 1];
++    }
++    snLastX = nX256;
++    snLastY = nY256;
++    return IBLIS_ModD1Automap(DUNGEON_GetLevelIdFromRoom(pRoom), pRoom->pDrlgRoom->ptDrlgLevel->pDrlg->dwGameLowSeed, bDraw, nX256, nY256,
++        snDir, 0, 0, gnScreenWidth, gnScreenHeight, IBLIS_D1MapLine, IBLIS_D1MapPixel);
++}
++// Each frame: what the player sees joins the place's map (0309)
++extern "C" void IBLIS_D1MapLook()
++{
++    IBLIS_D1Map(0);
++}
++
+ struct D2UnitStrc;
+ 
+ 
+@@ -52,8 +101,11 @@
+         return;
+     }
+     AUTOMAP_UpdateAutomapLayout();
+-    AUTOMAP_PaintAutomap();
+-    AUTOMAP_DrawAutomapUnits();
++    if (!IBLIS_D1Map(1))   // Iblis Engine (0309): a Diablo I place draws its own map
++    {
++        AUTOMAP_PaintAutomap();
++        AUTOMAP_DrawAutomapUnits();
++    }
+     gnAutomapTextY = 0x18;
+     const int nAct = GAME_GetConnectionType();
+     const int nPrevious = D2Win_10127_SetFont(1);
+diff -ruN a/Source/Include/IblisD1Level.h b/Source/Include/IblisD1Level.h
+--- a/Source/Include/IblisD1Level.h	2026-12-10 01:16:21.887983529 -0800
++++ b/Source/Include/IblisD1Level.h	2026-12-10 01:05:29.025150141 -0800
+@@ -21,6 +21,8 @@
+     int aExits[16][3];              // the place's ways to other places: which of its "exits", and the square (x, y)
+     const unsigned char* pTrans;    // per square: its see-through region (Diablo I's dTransVal), 0 none; null for a
+                                     // place drawn from a map (engine/patches/0173)
++    const unsigned char* pMegatiles;  // its megatiles (Diablo I's dungeon[][]), [x * nMegaHeight + y], for its automap;
++    int nMegaWidth, nMegaHeight;      // null and 0 when the level.generate gave none (engine/patches/0309)
+ };
+ // The palette layer (engine/platform/SdlVideo.cpp): with SDL presenting the frame, a Diablo I level's pillars keep
+ // Diablo I's colours. Each frame the layer keeps its own copy of the pillars it drew; a pixel still holding the pillar's
