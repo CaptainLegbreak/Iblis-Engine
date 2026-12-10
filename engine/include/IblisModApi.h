@@ -43,8 +43,8 @@ typedef struct IblisPlaceEvent
 } IblisPlaceEvent;
 typedef void (*IblisPlaceEnterFn)(const IblisPlaceEvent* pEvent);
 
-/* The kinds: "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "missile.move", "item.use",
- * "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw". */
+/* The kinds: "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move",
+ * "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw". */
 
 /* "level.generate": the layout of a Diablo I place (manifest "places", "d1": { "generate": the behaviour's name,
  * "param": any text for it }), made when the place is first needed in a game, on the server and on each client
@@ -163,6 +163,23 @@ typedef struct IblisSkillCast
     const char* szCasterClass;  /* playerclass.txt code for a player (lower case), monstats Id for a monster */
 } IblisSkillCast;
 typedef int (*IblisSkillCastFn)(const IblisSkillCast* pCast);
+
+/* A skill.damage behaviour, registered as "damage:<skills.txt skill name>" (case-blind; engine/patches/0313), works out
+ * the skill's elemental damage range wherever the game does (its missiles' hits on the server, its description and
+ * missiles on the clients), in place of the row's EMin/EMax, their levels and EDmgSymPerCalc. It fills nMin and nMax
+ * in 256ths of a point and returns 1, or returns 0 to leave the row's own. Every side must get the same from the
+ * same caster, so it may read only what the struct holds. The game picks the hit's damage between the two as for any
+ * skill, and adds an elemental mastery's bonus after. */
+typedef struct IblisSkillDamage
+{
+    int nSize;                  /* sizeof(IblisSkillDamage) as the engine fills it */
+    const char* szSkill;        /* the row's skill name, as the game keeps it */
+    int nSkillId, nSkillLevel;
+    int nCasterType;            /* IBLIS_UNIT_..., -1 without a caster (a description with no unit) */
+    int nCharLevel, nStrength, nDexterity, nEnergy, nVitality;   /* the caster's, items and states included */
+    int nMin, nMax;             /* out, in 256ths */
+} IblisSkillDamage;
+typedef int (*IblisSkillDamageFn)(IblisSkillDamage* pDamage);
 
 /* A missile.move behaviour, registered under a missiles.txt row's name (case-blind), runs every frame of each such
  * missile after the row's own do function, on the server and on each client: each side flies its own copy of a cast's

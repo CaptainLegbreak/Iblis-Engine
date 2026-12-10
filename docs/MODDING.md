@@ -838,6 +838,15 @@ damage, a heal, a state, a draw from the owner's seed), and `SkillUnitLife` give
 (engine/patches/0046-skill-life-cost.patch); on a client's side they do nothing and return 0. The Darkening's Charged Bolt, Lightning, runes and
 Bone Spirit are the examples.
 
+A skill's damage can come from its caster (engine/patches/0313-skill-damage.patch): a `skill.damage` behaviour,
+registered as `damage:<skill>` (the skills.txt row's skill name, case-blind), is given the skill's level and the caster's
+character level, Strength, Dexterity, Energy and Vitality (items and states included) and fills the elemental damage's
+lowest and highest, in 256ths, in place of the row's `EMin`, `EMax`, their levels and `EDmgSymPerCalc`, wherever the game
+works them out: its missiles' hits on the server, and its description and missiles on the clients, so it must give the
+same from the same numbers on every side. The game still picks a hit's damage between the two and adds an elemental
+mastery's bonus after. Returning 0 leaves the row's own. The Darkening's spells take Diablo's damage this way (Firebolt's
+Magic / 8 + spell level + 1 to + 10, Fireball's 2 x character level + 4 to + 40, an eighth more a spell level).
+
 A player's `skill.cast` behaviour can aim the skill at one of his items (engine/patches/0058-skill-item-target.patch),
 as Diablo's Repair and Recharge do: `SkillTargetItem(nCursor)` opens his inventory with an item cursor (frame
 `nCursor` of the shop cursors, 1 the repair hammer; the cursor state 1.14d kept for Transmogrify and never showed).
