@@ -1,0 +1,174 @@
+diff -ruN a/Source/D2Client/Sound/SoundHdr.cpp b/Source/D2Client/Sound/SoundHdr.cpp
+--- a/Source/D2Client/Sound/SoundHdr.cpp	2026-12-10 03:58:57.681213821 -0800
++++ b/Source/D2Client/Sound/SoundHdr.cpp	2026-12-10 03:43:31.970075918 -0800
+@@ -28,6 +28,7 @@
+ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int nBaseSize, int* pnSize); // Iblis Engine: a table's text with the mods' patches (docs/MODDING.md)
+ extern "C" void IBLIS_ModFree(void* p);
+ extern "C" void IBLIS_ModSoundNames(const char* pText, int nSize); // Iblis Engine: the rows' names, for a mod class's soundPrefix
++extern "C" int IBLIS_ModIsSong(int nSound); // Iblis Engine (0310): the song of a soundenviron.txt row a mod added
+ 
+ 
+ 
+@@ -310,6 +311,18 @@
+ 
+     wsprintfA(szPath, "%s\\soundenviron.txt", "DATA\\GLOBAL\\EXCEL");
+     pData = ARCHIVE_AllocateBufferAndReadFile(D2Win_GetArchive(), szPath, &nSize, ".\\Sound\\SoundHdr.cpp", 0x10D);
++    // Iblis Engine (0310): the mods' patches to soundenviron.txt merged as sounds.txt's are; a sound may be named in
++    // place of its number (engine/platform/Mods.cpp resolves it against the sounds.txt just parsed)
++    nMerged = 0;
++    if (void* pMerged = pData ? IBLIS_ModMergeTable("soundenviron", pData, nSize, &nMerged) : nullptr)
++    {
++        FOG_Free(pData, ".\\Sound\\SoundHdr.cpp", __LINE__, 0);
++        pData = FOG_Alloc(nMerged + 800, ".\\Sound\\SoundHdr.cpp", __LINE__, 0);
++        memcpy(pData, pMerged, nMerged);
++        memset((char*)pData + nMerged, 0, 800);
++        nSize = nMerged;
++        IBLIS_ModFree(pMerged);
++    }
+     pBinFile = FOG_CreateBinFile(pData, nSize);
+     gnSoundEnvironTxtRecordCount = FOG_GetRecordCountFromBinFile(pBinFile);
+     D2SoundEnvironTxtStrc* pSoundEnviron = (D2SoundEnvironTxtStrc*)FOG_Alloc(gnSoundEnvironTxtRecordCount * sizeof(D2SoundEnvironTxtStrc), ".\\Sound\\SoundHdr.cpp", 0x112, 0);
+@@ -353,7 +366,9 @@
+     for (int j = 0; j < gnSoundEnvironTxtRecordCount; ++j, ++pEnv)
+     {
+         const int nSong = pEnv->nSong;
+-        if (nSong > 0)
++        // Iblis Engine (0310): a mod's songs lie past 1.14d's, among other sounds, so they stay out of the range
++        // (IBLIS_ModIsSong answers for them); 1.14d's range is as it was
++        if (nSong > 0 && !IBLIS_ModIsSong(nSong))
+         {
+             if (nSong < gnSongMin)
+                 gnSongMin = nSong;
+diff -ruN a/Source/D2Client/Sound/SoundInst.cpp b/Source/D2Client/Sound/SoundInst.cpp
+--- a/Source/D2Client/Sound/SoundInst.cpp	2026-12-10 03:58:57.589732713 -0800
++++ b/Source/D2Client/Sound/SoundInst.cpp	2026-12-10 03:43:31.970770168 -0800
+@@ -353,6 +353,13 @@
+     return 0.0f;
+ }
+ 
++// Iblis Engine (0310): a song, 1.14d's (their range) or a mod's (IBLIS_ModIsSong)
++extern "C" int IBLIS_ModIsSong(int nSound);
++static inline int IBLIS_IsSong(int nSound)
++{
++    return (nSound >= SOUNDHDR_GetSongMin() && nSound <= SOUNDHDR_GetSongMax()) || IBLIS_ModIsSong(nSound);
++}
++
+ // 0x004B9A00
+ int __fastcall SOUNDINST_PlaySound(int nSoundId, D2UnitStrc* pUnit, int nDelay, int nArg3, int nArg4)
+ {
+@@ -881,7 +888,7 @@
+         D2ClientSoundStrc* pSound = pNode->pSound;
+         D2SoundsTxt* pTxt = SOUNDHDR_GetSoundRecord(pSound->nSoundId);
+         int bAudible = bEnabled;
+-        if (pSound->nSoundId >= SOUNDHDR_GetSongMin() && pSound->nSoundId <= SOUNDHDR_GetSongMax() && !D2SOUND_GetMusicVolumeOption())
++        if (IBLIS_IsSong(pSound->nSoundId) && !D2SOUND_GetMusicVolumeOption())
+             bAudible = 0;
+ 
+         if (pSound->nType == 2)
+@@ -1197,7 +1204,7 @@
+     for (; pNode; pNode = pNode->pNext)
+     {
+         D2ClientSoundStrc* pEntry = pNode->pSound;
+-        if (pEntry->nSoundId >= SOUNDHDR_GetSongMin() && pEntry->nSoundId <= SOUNDHDR_GetSongMax())
++        if (IBLIS_IsSong(pEntry->nSoundId))
+         {
+             D2SoundsTxt* pTxt = SOUNDHDR_GetSoundRecord(pEntry->nSoundId);
+             pEntry->bLocked = 1;
+diff -ruN a/Source/D2Client/UNIT/UnitMode.cpp b/Source/D2Client/UNIT/UnitMode.cpp
+--- a/Source/D2Client/UNIT/UnitMode.cpp	2026-12-10 03:58:58.139708505 -0800
++++ b/Source/D2Client/UNIT/UnitMode.cpp	2026-12-10 03:43:31.971210675 -0800
+@@ -1186,6 +1186,7 @@
+ }
+ 
+ // 0x004817A0
++extern "C" int IBLIS_ModLevelSoundEnviron(int nLevelId); // Iblis Engine (0310): a mod's place's "soundEnviron"
+ int __cdecl UNITMODE_GetPlayerSoundEnviron()
+ {
+     int nLevelId = 0;
+@@ -1198,6 +1199,10 @@
+     }
+     if (!nLevelId)
+         return 0;
++    // Iblis Engine (0310): a mod's place may name its sound environment, its music and ambience
++    const int nModEnviron = IBLIS_ModLevelSoundEnviron(nLevelId);
++    if (nModEnviron >= 0)
++        return nModEnviron;
+     return DATATBLS_GetLevelsTxtRecord(nLevelId)->nSoundEnv;
+ }
+ 
+diff -ruN a/Source/D2Client/Unknown_004DCAA0.cpp b/Source/D2Client/Unknown_004DCAA0.cpp
+--- a/Source/D2Client/Unknown_004DCAA0.cpp	2026-12-10 03:58:56.853340774 -0800
++++ b/Source/D2Client/Unknown_004DCAA0.cpp	2026-12-10 03:43:31.971544373 -0800
+@@ -32,6 +32,14 @@
+ 
+ extern "C" int gnGlobal_007C89E4; // 0x007C89E4
+ 
++// Iblis Engine (0310): a mod's songs (soundenviron.txt rows it adds) are songs too, outside 1.14d's range; their
++// place in the song isn't kept (gpSongTable spans 1.14d's songs), so each starts from its beginning, as Diablo's do
++extern "C" int IBLIS_ModIsSong(int nSound);
++static inline int IBLIS_InSongTable(int nSong)
++{
++    return nSong >= SOUNDHDR_GetSongMin() && nSong <= SOUNDHDR_GetSongMax();
++}
++
+ // 0x004DCAA0
+ void __fastcall SOUNDHDR_UpdateLevelSong(unsigned int dwTick)
+ {
+@@ -52,7 +60,7 @@
+     if (pSoundEnvironTxtRecord)
+     {
+         nSong = pSoundEnvironTxtRecord->nSong;
+-        if (nSong && (nSong < SOUNDHDR_GetSongMin() || nSong > SOUNDHDR_GetSongMax()))
++        if (nSong && !IBLIS_InSongTable(nSong) && !IBLIS_ModIsSong(nSong))
+         {
+             nSong = 0;
+         }
+@@ -125,7 +133,7 @@
+     if (gnCurrentSongId && bEnabled && !SOUNDINST_FindSoundHandle(gnCurrentSongId))
+     {
+         const int nOffset = 4 * (gnCurrentSongId - SOUNDHDR_GetSongMin());
+-        int nValue = *(int*)(sub_00481810() + nOffset);
++        int nValue = IBLIS_InSongTable(gnCurrentSongId) ? *(int*)(sub_00481810() + nOffset) : 0;
+         int nMode = !SOUNDINST_IsSongPlaying() && !nValue ? 2 : 0;
+         SOUNDINST_StopSongs();
+         SOUNDINST_PlaySound(gnCurrentSongId, 0, 0, nMode, nValue);
+@@ -168,7 +176,8 @@
+     }
+ 
+     const int nOffset = 4 * (gnCurrentSongId - SOUNDHDR_GetSongMin());
+-    *(int*)(sub_00481810() + nOffset) = nValue;
++    if (IBLIS_InSongTable(gnCurrentSongId))
++        *(int*)(sub_00481810() + nOffset) = nValue;
+     gdwSongPositionTick = dwTick;
+ }
+ 
+@@ -183,7 +192,8 @@
+         {
+             const int nValue = nIndex > 0 ? pSoundTxt->nBlock[nIndex - 1] : 0;
+             const int nOffset = 4 * (gnCurrentSongId - SOUNDHDR_GetSongMin());
+-            *(int*)(sub_00481810() + nOffset) = nValue;
++            if (IBLIS_InSongTable(gnCurrentSongId))
++                *(int*)(sub_00481810() + nOffset) = nValue;
+             gdwSongPositionTick = DLIGHTMAP_GetSoundTick();
+         }
+     }
+diff -ruN a/Source/Storm/SOURCE/SFILE.CPP b/Source/Storm/SOURCE/SFILE.CPP
+--- a/Source/Storm/SOURCE/SFILE.CPP	2026-12-10 03:58:57.622640921 -0800
++++ b/Source/Storm/SOURCE/SFILE.CPP	2026-12-10 03:58:56.712659045 -0800
+@@ -2721,11 +2721,11 @@
+     gBasePathLock_00779068.Enter();
+     if (!GetFileRec(hFile, &pFile)) { gBasePathLock_00779068.Leave(); return 0; }
+     if (pFile->bDdaActive) SFileDdaEnd(hFile);
+-    if (!((gnStormDirectFlags_00779058 | nFlags) & 1) && (pFile->nKind != -1 || !pFile->archive)) {
+-        SErrSetLastError(0x8510006f);
+-        gBasePathLock_00779068.Leave();
+-        return 0;
+-    }
++    // Iblis Engine (0310): a loose file streams too. 1.14d streamed only from an archive unless direct access was on,
++    // and a mod's files are loose (its folder), so a mod's music and speech (sounds.txt Stream) never played. 1.14d's
++    // own streams are all in its archives, so they stream as before.
++    // (1.14d: if (!((gnStormDirectFlags_00779058 | nFlags) & 1) && (pFile->nKind != -1 || !pFile->archive)), error
++    // 0x8510006f)
+     if (!gnBlock_007790A0) gnBlock_007790A0 = 0x4000;
+     gnStreamChunk_00779038 = gnBlock_007790A0;
+     if (!gpStreamBuffer_00779050) gpStreamBuffer_00779050 = (unsigned char*)SMemAlloc(gnStreamChunk_00779038, ".\\SOURCE\\SFILE.CPP", 0xc5d, 0);
