@@ -168,7 +168,9 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - Double Swing and Frenzy: D2R gives them start functions 68 and 67.
      - Leap Attack: its new missile leapattack comes with missiles.txt.
      - Grim Ward: D2R's slowing and damage-resist aura stats need code, because 1.14d's terror curse (Ai/AiUtil.cpp)
-       applies no stats.
+       applies no stats. (Corrected 2026-12-09: the ward missile's do 14 runs the skill's do 30, 1.14d's curse,
+       which applies the row's aura stats to the monsters around it. So D2R's stats are data, and Grim Ward is
+       taken.)
      - Throwing Mastery: passive_mastery_noconsume needs D2R's code.
    - **Druid (2026-12-09): 19 of 20 taken.**
      - The summons:
@@ -247,8 +249,8 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - Its slow on the target is the row's auratargetstate. 1.14d's do 2 already applies that, and D2R's do 2 does
        the same.
      - What needed code was the attack rate D2R's start 7 gives the thrust (Param9, 30).
-   - **Still held for code (8):** Blood Golem, Fire Golem, Sanctuary, Grim Ward, Throwing Mastery, Spirit of Barbs,
-     Barbs Aura, and Leap Attack (which waits for missiles.txt).
+   - **Still held for code (7):** Blood Golem, Fire Golem, Sanctuary, Throwing Mastery, Spirit of Barbs, Barbs Aura,
+     and Leap Attack. Leap Attack's missile now comes with R5, but D2R rewrote its start 41 and do 78.
      - 12 rows remain held.
    - **R3 so far:**
      - 120 player and 24 monster rows taken.
