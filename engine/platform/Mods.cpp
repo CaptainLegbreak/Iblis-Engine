@@ -3090,6 +3090,10 @@ extern "C" int IBLIS_ModLevelSoundEnviron(int nLevelId)
     const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
     if (!pPlace || pPlace->sSoundEnviron.empty())
         return -1;
+    // without a sound device the client never loads soundenviron.txt, but still asks for the environment: nothing to
+    // name then (the level's own is as good)
+    if (gaSoundEnvironByName.empty())
+        return -1;
     const auto it = gaSoundEnvironByName.find(Lower(pPlace->sSoundEnviron));
     if (it == gaSoundEnvironByName.end())
         Fail("The place \"" + pPlace->sLevel + "\" names the sound environment \"" + pPlace->sSoundEnviron + "\", which soundenviron.txt hasn't.");
