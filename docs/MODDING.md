@@ -233,6 +233,14 @@ Ancients) runs, for the caster, the server do function of each skill its `sumski
 its `sumsk1calc`-`sumsk5calc` gives, or its own level where a calc gives none above 0. Without a row naming do 174
 nothing changes.
 
+### A passive at low life
+
+A passive skill whose `aurastate` names a state and whose `auralencalc` gives a life percent
+(engine/patches/0196-lowlife-passives.patch; Iblis: Scions' Grave Oath and Blood of the Mountain) keeps that state on
+its owner while his life is above the percent, and off at or below it. 1.14d's passive refresh already drops a
+passive's stats while its aurastate is on, so its passive stats count only at low life. Give it a `passivestate` of
+its own as well. Checked for each player each game frame; no 1.14d passive has an aurastate.
+
 ### Thrown potion stats
 
 A mod's itemstatcost.txt can name four stats the engine reads for thrown items (engine/patches/0186-potion-stats.patch;
