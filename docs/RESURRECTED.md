@@ -282,6 +282,9 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
          (0x14045BC40, 0x14045E0B0, 0x140452CA0, 0x14045B530, 0x14045F4C0), so D2R's new values are data.
        - Magic Arrow's dparams are read by no 1.14d function. They're taken as inert, and D2R's use of them is a gap.
      - **Held (2):** holybolt and fistoftheheavensbolt. They take D2R's damage function 15 and a new hit param.
+       Taken with engine/patches/0200 (2026-12-09): D2R's hit 7 and damage 15, so Holy Bolt and Fist of the Heavens
+       hit demons as well as undead and pierce. All 89 of 1.14d's missile rows that D2R changes server-side are
+       now written.
 
 ## R2: D2R's new item rows
 

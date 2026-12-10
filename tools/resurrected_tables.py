@@ -663,6 +663,8 @@ MISSILE_CHECKED = {
     'sentrylightninghit2': 'param1 is read by no 1.14d server function (do 1 reads no params): client-side or unused',
     'diablogeddonexplosion': 'param1 is read by no 1.14d server function (do 1 reads no params): client-side or unused',
     'royalstrikechainlightning': "1.14d's hit function '*12' reads as none: the same",
+    'holybolt': "damage function 15 and hit 7's D2R form in D2R's mode (0200): hit param 2 is 3, undead or demon; etype mag",
+    'fistoftheheavensbolt': "damage function 15 and hit 7's D2R form in D2R's mode (0200): hit param 2 is 3, undead or demon",
     'armageddoncontrol': "shitpar1 is hit 56's first hit param in both (D2R 0x140452CA0 reads +0x70): data",
 }
 
