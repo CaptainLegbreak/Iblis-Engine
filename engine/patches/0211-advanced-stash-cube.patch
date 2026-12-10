@@ -1,0 +1,334 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-10 02:30:53.520947083 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-10 02:22:41.228695518 -0800
+@@ -1136,6 +1136,9 @@
+ D2InventoryGridInfoStrc gtTradePage2Grid;        // 0x007BCA30
+ 
+ D2InventoryGridInfoStrc gtCubeGrid;        // 0x007BCB70
++static int INV_IblisInAdvCubeGrid(int nX, int nY);   // Iblis Engine: the cube on an advanced stash tab (0211), below
++static D2InventoryGridInfoStrc* INV_IblisAdvCubeGrid();
++static int INV_IblisAdvTab();
+ 
+ int __cdecl GAME_IsExitPending(); // 0x0044DA30
+ 
+@@ -4239,7 +4242,21 @@
+     if (gnInvPanelMode == 0xC)
+     {
+         const unsigned char nOldTab = gnSelectedTab;
+-        if (INV_IsInStashRect(nX, nY))
++        if (INV_IblisInAdvCubeGrid(nX, nY))
++        {
++            gnSelectedTab = 3;   // 0211: the cube's grid on an advanced tab
++            D2UnitStrc* pCursorItem = INVENTORY_GetCursorItem(pInventory);
++            INV_UpdateGridHover(pPlayer, pInventory, pCursorItem, nX, nY, 3, INV_IblisAdvCubeGrid());
++        }
++        else if (INV_IblisAdvTab() >= 0)
++        {
++            pMsg->bReturn = 0;   // 0210: an advanced tab's grid is empty
++            gbHoverInGrid = 0;
++            gbHoverInBodyLoc = 0;
++            gpHoverItem = 0;
++            gpLastHoverItem = 0;
++        }
++        else if (INV_IsInStashRect(nX, nY))
+         {
+             gnSelectedTab = 4;
+             D2UnitStrc* pCursorItem = INVENTORY_GetCursorItem(pInventory);
+@@ -4822,6 +4839,10 @@
+ static D2CelFileStrc* gpIblisAdvCubeCel;
+ static D2CelFileStrc* gapIblisAdvItemCel[IBLIS_ADV_MAX_SLOTS];
+ static unsigned short gaIblisAdvCount[IBLIS_ADV_MAX_SLOTS];
++static int gbIblisAdvCube;                       // 0211: the player has the cube (event 0x5A type 113)
++static D2CelFileStrc* gpIblisAdvConvertCel;      // 0211: D2R's miniconvert, the Transmute button
++static int gbIblisAdvConvertDown;
++static D2InventoryGridInfoStrc gtIblisAdvCubeGrid;   // 0211: the cube's grid where these tabs show it
+ 
+ static int INV_IblisAdvTabs()
+ {
+@@ -4841,6 +4862,12 @@
+     return INV_IblisAdvTabs() && gnIblisStashTab > nPages ? gnIblisStashTab - nPages - 1 : -1;
+ }
+ 
++// 0211: whether the player has the Horadric Cube on these tabs (event 0x5A type 113, UI/text.cpp)
++extern "C" void IBLIS_InvSetAdvStashCube(unsigned int nHasCube)
++{
++    gbIblisAdvCube = nHasCube != 0;
++}
++
+ // The server's count for a slot (event 0x5A type 112: the slot << 16 | the count; 0xFFFFFFFF clears them all).
+ extern "C" void IBLIS_InvSetAdvStashCount(unsigned int nParam)
+ {
+@@ -4903,6 +4930,8 @@
+         }
+         SStrPrintf(szPath, sizeof(szPath), "%s\\ui\\panel\\AdvStashCube", gszDataGlobal);
+         gpIblisAdvCubeCel = ARCHIVE_LoadClientCellFile(szPath, 0);
++        SStrPrintf(szPath, sizeof(szPath), "%s\\ui\\panel\\MiniConvert", gszDataGlobal);
++        gpIblisAdvConvertCel = ARCHIVE_LoadClientCellFile(szPath, 0);   // 0211
+         const int nSlots = IBLIS_ModAdvStashSlotCount();
+         for (int nSlot = 0; nSlot < nSlots && nSlot < IBLIS_ADV_MAX_SLOTS; ++nSlot)
+         {
+@@ -4927,7 +4956,7 @@
+ static void INV_IblisFreeStashCels()
+ {
+     D2CelFileStrc** aCels[] = { &gpIblisStashTabsCel, &gpIblisSharedStashCel, &gpIblisStashNavCel, &gpIblisAdvTabsCel,
+-        &gapIblisAdvPageCel[0], &gapIblisAdvPageCel[1], &gapIblisAdvPageCel[2], &gpIblisAdvCubeCel };
++        &gapIblisAdvPageCel[0], &gapIblisAdvPageCel[1], &gapIblisAdvPageCel[2], &gpIblisAdvCubeCel, &gpIblisAdvConvertCel };
+     for (D2CelFileStrc** ppCel : aCels)
+     {
+         if (*ppCel)
+@@ -5018,6 +5047,37 @@
+     return 0;
+ }
+ 
++// 0211: the cube's grid on the advanced tab shown, where the manifest puts the cover (D2R: 116,230), with the cube
++// grid's own cells (inventory.txt's Transmogrify Box: 3x4 of 29); 0 when there is no cube here.
++static D2InventoryGridInfoStrc* INV_IblisAdvCubeGrid()
++{
++    int nX, nY;
++    if (INV_IblisAdvTab() < 0 || !gbIblisAdvCube || !IBLIS_ModAdvStashCube(&nX, &nY))
++        return 0;
++    gtIblisAdvCubeGrid = gtCubeGrid;
++    gtIblisAdvCubeGrid.nGridLeft = gnPanelOffsetX + nX;
++    gtIblisAdvCubeGrid.nGridTop = INV_IblisStashTop() + nY;
++    gtIblisAdvCubeGrid.nGridRight = gtIblisAdvCubeGrid.nGridLeft + gtCubeGrid.nGridX * gtCubeGrid.nGridBoxWidth;
++    gtIblisAdvCubeGrid.nGridBottom = gtIblisAdvCubeGrid.nGridTop + gtCubeGrid.nGridY * gtCubeGrid.nGridBoxHeight;
++    return &gtIblisAdvCubeGrid;
++}
++
++static int INV_IblisInAdvCubeGrid(int nX, int nY)
++{
++    D2InventoryGridInfoStrc* pGrid = INV_IblisAdvCubeGrid();
++    return pGrid && nX >= pGrid->nGridLeft && nX < pGrid->nGridRight && nY >= pGrid->nGridTop && nY < pGrid->nGridBottom;
++}
++
++// 0211: the Transmute button (D2R's convert, 32x32 at the cube's left + 27, top + 121: 143,351 with the cube at 116,230).
++static int INV_IblisOverAdvConvert(int nX, int nY)
++{
++    D2InventoryGridInfoStrc* pGrid = INV_IblisAdvCubeGrid();
++    if (!pGrid || !gpIblisAdvConvertCel)
++        return 0;
++    const int nLeft = pGrid->nGridLeft + 27, nTop = pGrid->nGridTop + 121;
++    return nX >= nLeft && nX < nLeft + 32 && nY >= nTop && nY < nTop + 32;
++}
++
+ // 0210: the slot under the point on the advanced tab shown, else -1.
+ static int INV_IblisOverAdvSlot(int nX, int nY)
+ {
+@@ -5049,7 +5109,30 @@
+         return;
+     const int nTop = INV_IblisStashTop();
+     int nCubeX, nCubeY;
+-    if (gpIblisAdvCubeCel && IBLIS_ModAdvStashCube(&nCubeX, &nCubeY))
++    if (D2InventoryGridInfoStrc* pGrid = INV_IblisAdvCubeGrid())
++    {
++        // 0211: the cube's own items in its grid here, and its Transmute button
++        const D2InventoryGridInfoStrc tSaved = gtCubeGrid;
++        gtCubeGrid = *pGrid;
++        const unsigned char nOldTab = gnSelectedTab;
++        gnSelectedTab = 3;
++        INV_DrawUnitInventory(CUNIT_GetPlayerUnit());
++        gnSelectedTab = nOldTab;
++        gtCubeGrid = tSaved;
++        if (gpIblisAdvConvertCel)
++        {
++            pContext->pCelFile = gpIblisAdvConvertCel;
++            pContext->nFrame = gbIblisAdvConvertDown ? 1 : 0;
++            TEXTURE_CelDraw(pContext, pGrid->nGridLeft + 27, pGrid->nGridTop + 121 + 32, -1, 5, 0);
++            gbIblisAdvConvertDown = 0;   // shown pressed for the frame after the click
++            if (INV_IblisOverAdvConvert(sub_00468730(), sub_00468740()))
++            {
++                const Unicode* wszText = D2LANG_GetStringFromTblIndex(0xD0D);   // the cube's "Transmute"
++                D2Win_10129_DrawFramedText(wszText, pGrid->nGridLeft + 43 - D2Win_10121_GetTextWidth(wszText) / 2, pGrid->nGridTop + 118, 0, 0);
++            }
++        }
++    }
++    else if (gpIblisAdvCubeCel && IBLIS_ModAdvStashCube(&nCubeX, &nCubeY))
+     {
+         pContext->pCelFile = gpIblisAdvCubeCel;
+         pContext->nFrame = 0;
+@@ -5119,10 +5202,28 @@
+ 
+ // 0210: a button down on an advanced tab's panel: the cursor's item into its slot, else one of the slot's items out.
+ // 1 when the point was on the panel (below the tab bar, clear of the close button), so the stash's grid takes nothing.
+-static int INV_IblisAdvStashClick(int nX, int nY)
++static int INV_IblisAdvStashClick(int nX, int nY, int nFlags)
+ {
+     if (INV_IblisAdvTab() < 0)
+         return 0;
++    if (INV_IblisOverAdvConvert(nX, nY))
++    {
++        gbIblisAdvConvertDown = 1;
++        MSG_SendShorts(0x4F, 0x64, 0, 0);   // 0211: IBLIS_STASH_ADV_TRANSMUTE, the cube's Transmute
++        return 1;
++    }
++    if (INV_IblisInAdvCubeGrid(nX, nY))
++    {
++        // 0211: the cube's grid here is its own page (3), so an item goes in or out as in the cube
++        D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++        if (pPlayer && pPlayer->pInventory)
++            INV_ClickInvGrid(pPlayer, pPlayer->pInventory, nX, nY, nFlags, INV_IblisAdvCubeGrid(), 3);
++        gbHoverInGrid = 0;
++        gbHoverInBodyLoc = 0;
++        gpHoverItem = 0;
++        gpLastHoverItem = 0;
++        return 1;
++    }
+     const int nTop = INV_IblisStashTop();
+     if (nX < gnPanelOffsetX || nX >= gnPanelOffsetX + 320 || nY < nTop + 31 || nY >= nTop + 432)
+         return 0;
+@@ -10545,7 +10646,7 @@
+     }
+     const int nY = pMsg->nYpos;
+     const int nX = pMsg->nXpos;
+-    if (INV_IblisStashTabClick(nX, nY) || INV_IblisAdvStashClick(nX, nY))   // Iblis Engine: D2R's tabs and page arrows (0113), its gem, material and rune slots (0210)
++    if (INV_IblisStashTabClick(nX, nY) || INV_IblisAdvStashClick(nX, nY, pMsg->wParam))   // Iblis Engine: D2R's tabs and page arrows (0113), its gem, material and rune slots (0210)
+     {
+         pMsg->bReturn = 1;
+         pMsg->lResult = 0;
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-10 02:30:53.522133629 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-10 02:21:40.513157705 -0800
+@@ -2234,7 +2234,8 @@
+ int gnIblisTerrorActs;
+ extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
+ extern "C" void IBLIS_InvSetSharedGold(unsigned int nGold);
+-extern "C" void IBLIS_InvSetAdvStashCount(unsigned int nParam);   // Iblis Engine: UI/inv.cpp (0210)   // Iblis Engine: UI/inv.cpp (0115)
++extern "C" void IBLIS_InvSetAdvStashCount(unsigned int nParam);   // Iblis Engine: UI/inv.cpp (0210)
++extern "C" void IBLIS_InvSetAdvStashCube(unsigned int nHasCube);   // Iblis Engine: UI/inv.cpp (0211)   // Iblis Engine: UI/inv.cpp (0115)
+ 
+ void __fastcall IBLIS_TextShowQuestText(int nString, int nSound, int nSpeed);   // Iblis Engine: UI/text_004A10E0.cpp (0130, 0131)
+ extern "C" int IBLIS_ModD1SquareSet(int nLevelId, int nSet, int bOn);   // Iblis Engine (0148)
+@@ -2334,6 +2335,11 @@
+         SOUNDINST_PlaySound((int)pPacket->dwParam, 0, 0, 0, 0);   // Iblis Engine: a quest's sound (D2Game/GAME/Clients.cpp, 0121)
+         return;
+     }
++    if (pPacket->nType == 113)
++    {
++        IBLIS_InvSetAdvStashCube(pPacket->dwParam);   // Iblis Engine: the cube on the advanced stash tabs (UI/inv.cpp, 0211)
++        return;
++    }
+     if (pPacket->nType == 112)
+     {
+         IBLIS_InvSetAdvStashCount(pPacket->dwParam);   // Iblis Engine: an advanced stash slot's count (UI/inv.cpp, 0210)
+diff -ruN a/Source/D2Game/PLAYER/PlrSave.cpp b/Source/D2Game/PLAYER/PlrSave.cpp
+--- a/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-10 02:30:53.522713572 -0800
++++ b/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-10 02:21:40.493030671 -0800
+@@ -3107,6 +3107,7 @@
+     int nTab;                 // 0 personal, 1.. a shared page
+     int bHardcore;
+     int nPersonalSize;        // the personal page while a shared one is shown ("JM", count, items)
++    int bPersonalCube;        // 0211: the personal page kept aside holds a Horadric Cube
+     unsigned char aPersonal[IBLIS_STASH_PAGE_SIZE];
+ };
+ 
+@@ -3151,6 +3152,7 @@
+         pFree->nTab = 0;
+         pFree->bHardcore = (ARENA_GetFlags(pGame) & 0x800) != 0;
+         pFree->nPersonalSize = 0;
++        pFree->bPersonalCube = 0;
+         return pFree;
+     }
+     return 0;
+@@ -3312,6 +3314,8 @@
+ // tab nTab, 0 the personal page, 1.. a shared page. 0 when the player isn't in a stash or the page can't be shown.
+ static int IBLIS_AdvTabs(D2GameStrc* pGame);   // engine/patches/0210, below
+ static void IBLIS_AdvSendCounts(D2UnitStrc* pPlayer, int bHardcore);
++static int IBLIS_AdvHasCube(D2UnitStrc* pPlayer, int nPage);   // 0211, below
++static void IBLIS_AdvSendCube(D2GameStrc* pGame, D2UnitStrc* pPlayer);
+ 
+ extern "C" int IBLIS_StashSelectTab(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nTab)
+ {
+@@ -3338,14 +3342,20 @@
+         if (pEntry->nTab)
+             pShared->aSize[pEntry->nTab - 1] = nGrid;
+         else
++        {
+             pEntry->nPersonalSize = nGrid;
++            pEntry->bPersonalCube = IBLIS_AdvHasCube(pPlayer, INVPAGE_STASH);   // 0211
++        }
+     }
+     IBLIS_StashClearGrid(pGame, pPlayer);
+ 
+     const int nOldTab = pEntry->nTab;
+     pEntry->nTab = nTab;
+     if (nTab > nPages)
++    {
+         IBLIS_AdvSendCounts(pPlayer, pEntry->bHardcore);   // 0210: the tab's counts, the grid left empty
++        IBLIS_AdvSendCube(pGame, pPlayer);                  // 0211: whether the cube is there
++    }
+     else if (nTab)
+         IBLIS_StashFillGrid(pGame, pPlayer, pShared->aPage[nTab - 1], pShared->aSize[nTab - 1]);
+     else
+@@ -3686,3 +3696,39 @@
+     IBLIS_AdvChanged(pGame, pPlayer, pEntry, nSlot);
+     return 1;
+ }
++
++// Iblis Engine: D2R's Horadric Cube on the gem, material and rune tabs (engine/patches/0211). As in D2R's Reign of the
++// Warlock, a player who has the cube sees its 3x4 grid on these tabs (bankexpansionlayout.json:
++// advancedstash_horadriccube, the grid at 116,230 and the Transmute button, PANEL\miniconvert, at 143,351), and can
++// put items in, take them out and transmute without opening the cube; a player without one sees its cover. The cube's
++// items are the inventory's cube page as ever (page 3), so its grid here is that page. "Has the cube": a Horadric Cube
++// in the inventory, or on the personal stash page kept aside while these tabs are shown. The client is told with event
++// 0x5A type 113 (dwParam 1 or 0), and transmutes with button 0x64 of message 0x4F, which runs the cube's own
++// transmute (PLAYER/PlrTrade.cpp, PLRTRADE_HandleCubeInteraction).
++#define IBLIS_CUBE_CODE 0x20786F62   // 'box '
++
++static int IBLIS_AdvHasCube(D2UnitStrc* pPlayer, int nPage)
++{
++    if (!pPlayer || !pPlayer->pInventory)
++        return 0;
++    for (D2UnitStrc* pNode = INVENTORY_GetFirstItem(pPlayer->pInventory); pNode; pNode = INVENTORY_GetNextItem(pNode))
++    {
++        D2UnitStrc* pItem = INVENTORY_UnitIsItem(pNode);
++        D2ItemsTxt* pItemsTxt = pItem ? DATATBLS_GetItemsTxtRecord(pItem->dwClassId) : 0;
++        if (pItemsTxt && pItemsTxt->dwCode == IBLIS_CUBE_CODE && ITEMS_GetInvPage(pItem) == nPage)
++            return 1;
++    }
++    return 0;
++}
++
++// The player on an advanced tab who has the cube (in his inventory, or on his personal page kept aside).
++extern "C" int IBLIS_StashAdvCube(D2GameStrc* pGame, D2UnitStrc* pPlayer)
++{
++    IblisStashPlayer* pEntry = IBLIS_AdvPlayer(pGame, pPlayer);
++    return pEntry && (pEntry->bPersonalCube || IBLIS_AdvHasCube(pPlayer, 0));
++}
++
++static void IBLIS_AdvSendCube(D2GameStrc* pGame, D2UnitStrc* pPlayer)
++{
++    IBLIS_SendStashEvent(pPlayer, 113, IBLIS_StashAdvCube(pGame, pPlayer) ? 1 : 0);
++}
+diff -ruN a/Source/D2Game/PLAYER/PlrTrade.cpp b/Source/D2Game/PLAYER/PlrTrade.cpp
+--- a/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-10 02:30:53.523385487 -0800
++++ b/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-10 02:21:40.493562183 -0800
+@@ -311,6 +311,8 @@
+ #define IBLIS_STASH_TAB_BUTTON 0x60   // Iblis Engine: the stash's tab, nGold the tab (D2Client UI/inv.cpp, 0113)
+ #define IBLIS_STASH_ADV_DEPOSIT 0x62    // Iblis Engine: the cursor's item into an advanced stash slot (0210)
+ #define IBLIS_STASH_ADV_WITHDRAW 0x63   // Iblis Engine: one of a slot's items out, nGold the slot (0210)
++#define IBLIS_STASH_ADV_TRANSMUTE 0x64  // Iblis Engine: the cube's Transmute on an advanced tab (0211)
++extern "C" int IBLIS_StashAdvCube(D2GameStrc* pGame, D2UnitStrc* pPlayer);   // PLAYER/PlrSave.cpp (0211)
+ extern "C" int IBLIS_StashSelectTab(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nTab);   // PLAYER/PlrSave.cpp
+ extern "C" int IBLIS_StashAdvDeposit(D2GameStrc* pGame, D2UnitStrc* pPlayer);   // PLAYER/PlrSave.cpp (0210)
+ extern "C" int IBLIS_StashAdvWithdraw(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nSlot);
+@@ -350,6 +352,10 @@
+     case IBLIS_STASH_ADV_WITHDRAW:
+         IBLIS_StashAdvWithdraw(pGame, pPlayer, nGold);   // Iblis Engine: nGold the slot (0210)
+         break;
++    case IBLIS_STASH_ADV_TRANSMUTE:
++        if (IBLIS_StashAdvCube(pGame, pPlayer))
++            PLRTRADE_HandleCubeInteraction(pGame, pPlayer);   // Iblis Engine: the cube on an advanced tab (0211)
++        break;
+     case 0x12:
+     {
+         IBLIS_StashSelectTab(pGame, pPlayer, 0);   // Iblis Engine: a closed stash is back on its personal page (0113)
+@@ -2353,7 +2359,8 @@
+     int nUnitGUID;
+     if (SUNIT_GetInteractInfo(pPlayer, &nUnitType, &nUnitGUID))
+     {
+-        if ((nButton >= 0x12 && nButton <= 0x14) || nButton == IBLIS_STASH_TAB_BUTTON || nButton == IBLIS_STASH_ADV_DEPOSIT || nButton == IBLIS_STASH_ADV_WITHDRAW)   // Iblis Engine: the stash's tabs (0113) and slots (0210)
++        if ((nButton >= 0x12 && nButton <= 0x14) || nButton == IBLIS_STASH_TAB_BUTTON || nButton == IBLIS_STASH_ADV_DEPOSIT || nButton == IBLIS_STASH_ADV_WITHDRAW
++            || nButton == IBLIS_STASH_ADV_TRANSMUTE)   // Iblis Engine: the stash's tabs (0113), slots (0210) and cube (0211)
+         {
+             if (nUnitType != 2)
+             {

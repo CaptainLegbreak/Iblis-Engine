@@ -51,8 +51,21 @@ def main():
     if "--refresh" in a:
         name = a[a.index("--refresh") + 1]
         target = os.path.abspath(patch_path(name))
+        # A new patch (no file yet) sorts among the others: the tree it is diffed against is the patches before its
+        # place, not the whole series, or it would take in the later patches' changes reversed (2026-12-10, after 0210
+        # did). OUT must then hold only the patches up to it: build it with apply(OUT, upto=the next patch).
+        upto = target
+        if target not in [os.path.abspath(p) for p in series()]:
+            later = sorted(p for p in series() if os.path.dirname(os.path.abspath(p)) == os.path.dirname(target)
+                           and os.path.basename(p) > os.path.basename(target))
+            upto = os.path.abspath(later[0]) if later else None
+        if upto:
+            later = [p for p in series() if os.path.dirname(os.path.abspath(p)) == os.path.dirname(target)
+                     and os.path.basename(p) > os.path.basename(target)]
+            if later:
+                print("note: %d patches come after %s; OUT must not hold them" % (len(later), name))
         work = tempfile.mkdtemp()
-        apply(os.path.join(work, "a"), upto=target)                 # the tree the patches before NAME give
+        apply(os.path.join(work, "a"), upto=upto)                   # the tree the patches before NAME give
         os.makedirs(os.path.join(work, "b"))
         os.symlink(os.path.join(out, "Source"), os.path.join(work, "b", "Source"))
         d = subprocess.run(["diff", "-ruN", "a/Source", "b/Source"], cwd=work, capture_output=True, text=True,

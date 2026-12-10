@@ -1031,8 +1031,16 @@ five tabs: Personal, Shared, Gems, Materials and Runes (engine/patches/0210-adva
   `AdvStashGems`, `AdvStashMats` and `AdvStashRunes` (the pages, in the stash panel's four pieces) and `AdvStashCube`
   (the cube cover).
 - **Names:** the tab names are the mod's strings `gems`, `materials` and `runes`, else English.
-- **Not yet:** the Horadric Cube on these pages is a cover only. D2R's mini cube (its 3x4 grid and convert button) and
-  its Withdraw button are not ported.
+- **The Horadric Cube** (engine/patches/0211): as in D2R's Reign of the Warlock, a player who has the cube sees its
+  grid on these pages, where the manifest's `cube` puts it, with D2R's Transmute button under it (`ui\panel\MiniConvert`,
+  32x32, 27 right and 121 down from the grid).
+  - The grid is the cube's own page, so items go in and out and Transmute works as in the cube, without opening it.
+  - "Has the cube" means a Horadric Cube in the inventory, or on the personal stash page.
+  - A player without one sees the cover (`AdvStashCube`).
+  - The server tells the client with event 0x5A type 113 (1 or 0), and Transmute is button 0x64 of message 0x4F,
+    which runs the cube's own transmute.
+- **Left out:** D2R's Withdraw button on these pages takes items out of the previous season's stash (D2R's
+  `AdvancedStashWithdrawTooltip`), which has no offline meaning, so it is not ported (Claude, 2026-12-10).
 
 ## The conflict report (E2)
 
