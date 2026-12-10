@@ -1,0 +1,134 @@
+diff -ruN a/Source/D2Common/UNITS/Missile.cpp b/Source/D2Common/UNITS/Missile.cpp
+--- a/Source/D2Common/UNITS/Missile.cpp	2026-12-10 00:22:54.577729774 -0800
++++ b/Source/D2Common/UNITS/Missile.cpp	2026-12-10 00:22:46.685329444 -0800
+@@ -556,6 +556,21 @@
+     return 0;
+ }
+ 
++// Iblis Engine (engine/patches/0207): D2R rolls a player's missile crit when the throw is launched (D2R 0x1403BA820,
++// the same three rolls), so that its quantity use can see it; the missile's damage then takes that result (D2R's
++// missile damage, 0x1403BF9B0, flag 0x10000 in the params) instead of rolling again. -1: none pending.
++static int gnIblisPendingMissileCrit = -1;
++
++extern "C" int IBLIS_MissileRollCritical(D2UnitStrc* pUnit, D2UnitStrc* pItem)
++{
++    return MISSILE_CheckCritical(pUnit, pItem);
++}
++
++extern "C" void IBLIS_MissileSetPendingCritical(int nCrit)
++{
++    gnIblisPendingMissileCrit = nCrit;
++}
++
+ // 0x0064A930
+ static void MISSILE_AddElements(D2MissileDamageDataStrc* damage, D2UnitStrc* unit, int shift)
+ {
+@@ -1257,7 +1272,12 @@
+             item = UNITS_GetWeaponForSkill(pOwner, 1);
+         else if (pOwner->dwUnitType == 1 && pOwner->pInventory)
+             item = UNITS_GetEquippedWeaponFromMonster(pOwner);
+-        if (MISSILE_CheckCritical(pOwner, item)) pMissileDamageData->nFlags |= 2;
++        if (gnIblisPendingMissileCrit >= 0)
++        {
++            if (gnIblisPendingMissileCrit) pMissileDamageData->nFlags |= 2;
++            gnIblisPendingMissileCrit = -1;
++        }
++        else if (MISSILE_CheckCritical(pOwner, item)) pMissileDamageData->nFlags |= 2;
+         int bonus = 0;
+         if (item && item->dwUnitType == 4)
+         {
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-10 00:22:55.398636659 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-10 00:22:53.653768269 -0800
+@@ -1310,17 +1310,38 @@
+ // Iblis Engine (engine/patches/0202): in D2R's mode, a throw may not use its item, as D2R's quantity use does (D2R
+ // 0x140439130): the chance is the item's item_noconsume (stat 205) plus the throwing mastery's passive_mastery_noconsume
+ // (mastery type 4), rolled on the thrower's seed. D2R also refills the stack when a launch-time crit meets
+-// passive_mastery_replenish_oncrit (type 5); 1.14d rolls crits when a missile hits, so that part waits for D2R's
+-// launch crits.
++// passive_mastery_replenish_oncrit (type 5): engine/patches/0207.
+ extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++extern "C" int IBLIS_MissileRollCritical(D2UnitStrc* pUnit, D2UnitStrc* pItem);   // D2Common/UNITS/Missile.cpp
++extern "C" void IBLIS_MissileSetPendingCritical(int nCrit);   // D2Common/UNITS/Missile.cpp
++
++// Iblis Engine (engine/patches/0207): the crit of the throw being launched, rolled before its quantity is used, as
++// D2R's launch (0x1404333F0) does; 0 outside such a launch.
++static int gbIblisLaunchCrit = 0;
++
++// Rolls the launch crit, uses the quantity, and hands the crit to the missile's damage (D2R 0x1404333F0).
++static int SKILLS_IblisConsumeAtLaunch(D2GameStrc* pGame, D2UnitStrc* pUnit);
+ 
+ // 0x0056C310
+ int __fastcall SKILLS_ConsumeItemQuantity(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem)
+ {
+     if (pItem && pUnit && IBLIS_ModRotw())
+     {
++        // 0207: a launch crit refills the stack when the throwing mastery gives passive_mastery_replenish_oncrit (type
++        // 5), as D2R's 0x140439130 does (it sets the quantity to the item's max stack and sends it).
++        const int bRefill = gbIblisLaunchCrit && SKILLS_GetWeaponMasteryBonus(pUnit, pItem, 0, 5);
+         const int nNoConsume = STATLIST_UnitGetStatValue(pItem, 205, 0) + SKILLS_GetWeaponMasteryBonus(pUnit, pItem, 0, 4);
+-        if (nNoConsume && (int)((unsigned int)SEED_RollRandomNumber(&pUnit->pSeed) % 100) < nNoConsume)
++        const int bKeep = nNoConsume && (int)((unsigned int)SEED_RollRandomNumber(&pUnit->pSeed) % 100) < nNoConsume;
++        if (bRefill)
++        {
++            const int nQuantity = STATLIST_UnitGetStatValue(pItem, STAT_QUANTITY, 0);
++            const int nMaxStack = ITEMS_GetTotalMaxStack(pItem);
++            STATLIST_SetUnitStat(pItem, STAT_QUANTITY, nMaxStack, 0);
++            D2GAME_PACKETS_SendPacket0x3E(UnitGetClient(pUnit, ".\\SKILLS\\Skills.cpp", 1330), pItem, 1, STAT_QUANTITY, nMaxStack, 0);
++            ITEMS_ScheduleQuantityReplenishment(pGame, pItem);
++            return nQuantity + 1;
++        }
++        if (bKeep)
+         {
+             const int nQuantity = STATLIST_UnitGetStatValue(pItem, STAT_QUANTITY, 0);
+             ITEMS_ScheduleQuantityReplenishment(pGame, pItem);
+@@ -2427,6 +2448,14 @@
+             }
+         }
+ 
++        if (bCheckItemQuantity && !pUnit->dwUnitType && IBLIS_ModRotw())
++        {
++            if (SKILLS_IblisConsumeAtLaunch(pGame, pUnit) <= 0) return 0;
++            D2UnitStrc* pMissile = MISSILES_CreateMissileFromParams(pGame, &missileParams);
++            IBLIS_MissileSetPendingCritical(-1);
++            return pMissile;
++        }
++
+         if (!bCheckItemQuantity || pUnit->dwUnitType || SKILLS_ConsumeWeaponOrAmmoQuantity(pGame, pUnit) > 0)
+         {
+             return MISSILES_CreateMissileFromParams(pGame, &missileParams);
+@@ -2459,6 +2488,14 @@
+         return 0;
+     }
+ 
++    if (bSkipCheck && pUnit->dwUnitType == UNIT_PLAYER && IBLIS_ModRotw())
++    {
++        if (SKILLS_IblisConsumeAtLaunch(pGame, pUnit) <= 0) return 0;
++        D2UnitStrc* pMissile = MISSILES_CreateMissileFromParams(pGame, &missileParams);
++        IBLIS_MissileSetPendingCritical(-1);
++        return pMissile;
++    }
++
+     if (!bSkipCheck || pUnit->dwUnitType != UNIT_PLAYER || SKILLS_ConsumeWeaponOrAmmoQuantity(pGame, pUnit) > 0)
+     {
+         return MISSILES_CreateMissileFromParams(pGame, &missileParams);
+@@ -2466,6 +2503,19 @@
+     return 0;
+ }
+ 
++static int SKILLS_IblisConsumeAtLaunch(D2GameStrc* pGame, D2UnitStrc* pUnit)
++{
++    const int bCrit = IBLIS_MissileRollCritical(pUnit, UNITS_GetWeaponForSkill(pUnit, 1)) ? 1 : 0;
++    gbIblisLaunchCrit = bCrit;
++    const int nQuantity = SKILLS_ConsumeWeaponOrAmmoQuantity(pGame, pUnit);
++    gbIblisLaunchCrit = 0;
++    if (nQuantity > 0)
++    {
++        IBLIS_MissileSetPendingCritical(bCrit);
++    }
++    return nQuantity;
++}
++
+ // 0x0056F070
+ int __fastcall SKILLS_SrvDo001_Attack_LeftHandSwing(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
