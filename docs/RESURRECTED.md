@@ -44,7 +44,7 @@ the mod points at code that isn't there.
 | R2 | D2R's new item content: the runewords of patches 2.4 and 2.6 past 1.14d's rows, the set upgrade and other cube recipes, the new magic affixes and automods | done (below): every new row the game can carry, with the code they needed (0132, 0133, 0135, 0147); D2R's own switched-off rows stay out (2026-12-10) |
 | R3 | D2R's skill changes on the seven classes (patch 2.4 and 2.5's skill rework: skills.txt's mechanics and numbers, skilldesc) | done (below): 132 player skills and 28 monster skills as D2R has them, none held, with the code 0177-0208 brought; skilldesc waits for D2R's strings (R6) (2026-12-10) |
 | R4 | Mercenaries and monsters: D2R's hireling rework (2.4), monster changes, its new AI and monster columns | done (below): the tables, the hireling columns (0205) and AI params (0206); `aip4` inert |
-| R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; done: the shared stash, auto gold, item level and socket display (0209), the gem, material and rune tabs (0210, 0211), the Advanced Stats page (0212, 0213), the loot filter (0214; its screen is still to do), the Chronicle's record (0215; its screen is still to do) |
+| R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; done: the shared stash, auto gold, item level and socket display (0209), the gem, material and rune tabs (0210, 0211), the Advanced Stats page (0212, 0213), the loot filter (0214; its screen is still to do), the Chronicle's record and screen (0215, 0216) |
 | R6 | Strings and art for all of the above (D2R's legacy-mode item art and its text) | partly: the Warlock's; the skill descriptions and names from D2R's string files (2026-12-10) |
 
 ## R1: D2R's changes to 1.14d's item rows
@@ -453,7 +453,7 @@ Items key labels (`LootFilter.cpp`, 0x1401C1120 and 0x1401BFE30; `LootFilterPars
 ## R5: the Chronicle (2026-12-10)
 
 D2R's Chronicle lists the uniques, set items and runewords an account has found. The record is ported from D2R's
-code; its screen (the three lists, search, the rewards) is still to do.
+code (0215), and its screen in the classic look (0216).
 - **Recording:**
   - A dropped set item or unique carries "Chronicle Data": the players in the game when it dropped (at most 8) and
     the monster that dropped it (`Chronicle.cpp`; the tooltip's 0x1402C23C0 shows "Eligible for Chronicle" on an
@@ -472,6 +472,22 @@ code; its screen (the three lists, search, the rewards) is still to do.
   is kept by index name, so it survives the tables' rows moving.
 - **Rewards:** D2R's rewards (a Town Portal look, footsteps, a backlight) are HD effects the classic look has no art
   for. They are left out (Claude, 2026-12-10).
+- **The screen (0216; Claude, 2026-12-10):** D2R has it in HD only, so it is the classic font on a dark box, as the
+  Advanced Stats page.
+  - **Opening it:** the J key, when the player has bound nothing to J. J is free in 1.14d's default keys, and D2R's
+    own Chronicle key is not in its strings.
+  - **The layout follows D2R's:** the three lists (Uniques, Sets, Runewords) with their completion; categories on the
+    left; the category's entries on the right, a found one by name with when, by whom and from what, one not found
+    as D2R's "???".
+  - **Kept from D2R:** the filter (All, Discovered, Remaining, Newest to Oldest) and the quality boxes (Normal,
+    Exceptional, Elite).
+  - **The groups:** the Uniques list by the loot filter's item categories (Armor > Helms and so on, D2R's
+    item-names strings); the Sets list by set; the Runewords list by runeworduicategories.txt. A runeword takes its
+    item types' own categories (itemtypes.txt's RunewordCategory1 and 2). A type with none takes the categories of
+    the types under it: D2R's data puts Voodoo Heads under Body Armor, so taking every type under a shield runeword's
+    "shld" would list Ancients' Pledge there.
+  - **Left out:** the search box, the item pictures and the rewards button. The box is translucent: D2GFX_DrawBox's
+    modes 4 and 5 both darken rather than cover.
 - **The pickup case is not ported:** 0x1404260B0 records an identified marked item a player picks up (one another
   player identified). Here, only identifying records.
 

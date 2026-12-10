@@ -1077,8 +1077,11 @@ def client_changes(load, column, a, plans, report):
 
 
 def chronicle(load, column, a, report):
-    """D2R's Chronicle for the manifest's "chronicle" (docs/RESURRECTED.md, R5; engine/patches/0215; 2026-12-10,
-    Claude): the set items and uniques D2R's tables leave out of it (their disableChronicle), by index name."""
+    """D2R's Chronicle for the manifest's "chronicle" (docs/RESURRECTED.md, R5; engine/patches/0215, 0216; 2026-12-10,
+    Claude): the set items and uniques D2R's tables leave out of it (their disableChronicle), by index name; the names
+    of the item categories its Uniques list is grouped by (itemuicategories.txt's, D2R's item-names.json strings);
+    and its Runewords list's categories (runeworduicategories.txt) with each runeword's: those of its item types
+    (itemtypes.txt's RunewordCategory1 and 2), or for a type with none, those of the types under it."""
     norm = lambda v: v.strip().strip('"').strip()
     cell = lambda r, i: r[i] if 0 <= i < len(r) else ''
     exclude = {}
@@ -1086,8 +1089,60 @@ def chronicle(load, column, a, report):
         h, rows = load(a.d2r, table)
         ic, id_ = column(h, 'index'), column(h, 'disableChronicle')
         exclude[key] = [norm(cell(r, ic)) for r in rows if norm(cell(r, id_)) not in ('', '0') and norm(cell(r, ic))]
-    report.append('chronicle     %d set items and %d uniques left out (disableChronicle)' % (len(exclude['sets']), len(exclude['uniques'])))
-    return {'exclude': exclude}
+    text = {}
+    if a.strings:
+        for name in os.listdir(a.strings):
+            if name.lower() == 'item-names.json':
+                with open(os.path.join(a.strings, name), encoding='utf-8-sig') as f:
+                    text = {e['Key']: e.get('enUS', '') for e in json.load(f) if 'Key' in e}
+    ch, cr = load(a.d2r, 'itemuicategories')
+    names = {}
+    for r in cr:
+        code = norm(cell(r, column(ch, 'Name')))
+        if code and code not in ('Null', 'dns'):
+            names[code] = text.get(code) or code
+    rh, rr = load(a.d2r, 'runeworduicategories')
+    rw_cats = [[norm(cell(r, 0)), text.get(norm(cell(r, 0))) or norm(cell(r, 1))] for r in rr if norm(cell(r, 0))]
+    th, tr = load(a.d2r, 'itemtypes')
+    tc, te1, te2 = column(th, 'Code'), column(th, 'Equiv1'), column(th, 'Equiv2')
+    tr1, tr2 = column(th, 'RunewordCategory1'), column(th, 'RunewordCategory2')
+    parents, own = {}, {}
+    for r in tr:
+        code = norm(cell(r, tc))
+        if not code:
+            continue
+        parents[code] = [p for p in (norm(cell(r, te1)), norm(cell(r, te2))) if p]
+        own[code] = [c for c in (norm(cell(r, tr1)), norm(cell(r, tr2))) if c]
+    def ancestors(code, seen=None):
+        seen = seen if seen is not None else set()
+        for p in parents.get(code, []):
+            if p not in seen:
+                seen.add(p)
+                ancestors(p, seen)
+        return seen
+    under = {}
+    for code in parents:
+        for anc in ancestors(code):
+            under.setdefault(anc, set()).add(code)
+    runewords = {}
+    uh, ur = load(a.d2r, 'runes')
+    un, uc = column(uh, 'Name'), column(uh, 'complete')
+    itypes = [column(uh, 'itype%d' % i) for i in range(1, 7)]
+    for r in ur:
+        if norm(cell(r, uc)) != '1':
+            continue
+        cats = []
+        for i in itypes:
+            t = norm(cell(r, i))
+            # the type's own category; a type with none (weap, mele) takes those of the types under it
+            for x in ([t] if own.get(t) else sorted(under.get(t, ()))):
+                for c in own.get(x, []):
+                    if c not in cats:
+                        cats.append(c)
+        runewords[norm(cell(r, un))] = sorted(cats, key=lambda c: [x[0] for x in rw_cats].index(c) if c in [x[0] for x in rw_cats] else 99)
+    report.append('chronicle     %d set items and %d uniques left out (disableChronicle); %d categories, %d runewords placed'
+                  % (len(exclude['sets']), len(exclude['uniques']), len(names), len(runewords)))
+    return {'exclude': exclude, 'categoryNames': names, 'runewordCategories': rw_cats, 'runewords': runewords}
 
 
 def loot_filter(load, column, a, report):

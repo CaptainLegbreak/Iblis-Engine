@@ -242,6 +242,9 @@ struct Mod
     std::shared_ptr<LootData> pLootFilter;   // "lootFilter": D2R's loot filter categories (IBLIS_LootFilterShows)
     bool bChronicle = false;            // "chronicle": D2R's Chronicle (IBLIS_ModChronicle, engine/patches/0215)
     std::set<std::string> aChronicleExcluded[2];   // its "exclude": the set items [0] and uniques [1] it leaves out
+    std::map<std::string, std::string> aChronicleCategoryNames;   // its "categoryNames": item category -> its name (0216)
+    std::vector<std::pair<std::string, std::string>> aChronicleRunewordCategories;   // "runewordCategories": code, name
+    std::map<std::string, std::vector<int>> aChronicleRunewords;   // "runewords": runeword -> its categories' rows
     bool bRotw = false;                 // "d2rMode": "rotw": the game plays as D2R's Reign of the Warlock mode (IBLIS_ModRotw)
     std::vector<ModForm> aForms;        // "forms": weapon-picked shape-shift forms (IBLIS_ModForm...)
     std::vector<ModPull> aPulls;        // "pulls": skills whose missiles pull (IBLIS_ModPull...)
@@ -1077,6 +1080,37 @@ void ReadManifest(Mod& tMod)
                         Fail(sBad);
                     tMod.aChronicleExcluded[nType].insert(tName.sValue);
                 }
+            }
+        }
+        if (const Json* pNames = pChronicle->Get("categoryNames"))
+        {
+            if (pNames->eType != Json::Object)
+                Fail(sBad);
+            for (const auto& tMember : pNames->aMembers)
+                tMod.aChronicleCategoryNames[tMember.first] = tMember.second.sValue;
+        }
+        if (const Json* pCategories = pChronicle->Get("runewordCategories"))
+        {
+            if (pCategories->eType != Json::Array)
+                Fail(sBad);
+            for (const Json& tCategory : pCategories->aItems)
+            {
+                if (tCategory.eType != Json::Array || tCategory.aItems.size() != 2)
+                    Fail(sBad);
+                tMod.aChronicleRunewordCategories.emplace_back(tCategory.aItems[0].sValue, tCategory.aItems[1].sValue);
+            }
+        }
+        if (const Json* pRunewords = pChronicle->Get("runewords"))
+        {
+            if (pRunewords->eType != Json::Object)
+                Fail(sBad);
+            for (const auto& tMember : pRunewords->aMembers)
+            {
+                std::vector<int>& aRows = tMod.aChronicleRunewords[tMember.first];
+                for (const Json& tCode : tMember.second.aItems)
+                    for (size_t i = 0; i < tMod.aChronicleRunewordCategories.size(); ++i)
+                        if (tMod.aChronicleRunewordCategories[i].first == tCode.sValue)
+                            aRows.push_back((int)i);
             }
         }
     }
@@ -9420,4 +9454,119 @@ extern "C" int IBLIS_ChronicleRecent(int nIndex, char* szOut, int nOut)
     memcpy(szOut, sLine.data(), nCopy);
     szOut[nCopy] = 0;
     return 1;
+}
+
+// ---- D2R's Chronicle screen's lists (engine/patches/0216) ----
+namespace
+{
+void ChronicleCopy(const std::string& sText, char* szOut, int nOut)
+{
+    if (!szOut || nOut <= 0)
+        return;
+    const size_t nCopy = std::min(sText.size(), (size_t)nOut - 1);
+    memcpy(szOut, sText.data(), nCopy);
+    szOut[nCopy] = 0;
+}
+}   // namespace
+
+// The loot filter category an item goes in (as the loot filter places it: its own, else its type's), -1 for none, and
+// its parent's row; the Uniques list is grouped by them.
+extern "C" int IBLIS_ChronicleItemCategory(unsigned int dwCode, unsigned int dwTypeCode, int* pParent)
+{
+    const LootData* pData = LootFilterData();
+    if (pParent)
+        *pParent = -1;
+    if (!pData)
+        return -1;
+    int nCategory = -1;
+    const auto itItem = pData->aItems.find(LootCode(dwCode));
+    const auto itType = pData->aTypes.find(LootCode(dwTypeCode));
+    if (itItem != pData->aItems.end())
+        nCategory = itItem->second;
+    else if (itType != pData->aTypes.end())
+        nCategory = itType->second;
+    if (nCategory <= 0 || nCategory >= (int)pData->aCategories.size())
+        return -1;
+    if (pParent)
+        *pParent = pData->aCategories[nCategory].nParent > 0 ? pData->aCategories[nCategory].nParent : -1;
+    return nCategory;
+}
+
+// A loot filter category's name (UTF-8) by its row: the Chronicle's categoryNames, else its code.
+extern "C" int IBLIS_ChronicleCategoryName(int nCategory, char* szOut, int nOut)
+{
+    const LootData* pData = LootFilterData();
+    const Mod* pMod = ChronicleMod();
+    if (!pData || nCategory < 0 || nCategory >= (int)pData->aCategories.size())
+        return 0;
+    const std::string& sCode = pData->aCategories[nCategory].sName;
+    std::string sName = sCode;
+    if (pMod)
+    {
+        const auto it = pMod->aChronicleCategoryNames.find(sCode);
+        if (it != pMod->aChronicleCategoryNames.end())
+            sName = it->second;
+    }
+    ChronicleCopy(sName, szOut, nOut);
+    return 1;
+}
+
+// The Runewords list's categories: how many, each one's name (UTF-8), and whether a runeword (runes.txt's Name) is in one.
+extern "C" int IBLIS_ChronicleRunewordCategoryCount()
+{
+    const Mod* pMod = ChronicleMod();
+    return pMod ? (int)pMod->aChronicleRunewordCategories.size() : 0;
+}
+
+extern "C" int IBLIS_ChronicleRunewordCategoryName(int nCategory, char* szOut, int nOut)
+{
+    const Mod* pMod = ChronicleMod();
+    if (!pMod || nCategory < 0 || nCategory >= (int)pMod->aChronicleRunewordCategories.size())
+        return 0;
+    ChronicleCopy(pMod->aChronicleRunewordCategories[nCategory].second, szOut, nOut);
+    return 1;
+}
+
+extern "C" int IBLIS_ChronicleRunewordIn(const char* szRuneword, int nCategory)
+{
+    const Mod* pMod = ChronicleMod();
+    if (!pMod || !szRuneword)
+        return 0;
+    const auto it = pMod->aChronicleRunewords.find(szRuneword);
+    if (it == pMod->aChronicleRunewords.end())
+        return 0;
+    return std::find(it->second.begin(), it->second.end(), nCategory) != it->second.end();
+}
+
+// An entry's record: 1 when found, with when (seconds since 1970) and a line saying when, by whom and from what (UTF-8;
+// D2R's ChronicleEntryFoundTimestampFormat).
+extern "C" int IBLIS_ChronicleEntry(int nType, const char* szKey, long long* pTime, char* szOut, int nOut)
+{
+    if (!ChronicleMod() || !szKey)
+        return 0;
+    for (const ChronicleEntry& tEntry : ChronicleLoaded().aEntries)
+    {
+        if (tEntry.nType != nType || tEntry.sKey != szKey)
+            continue;
+        if (pTime)
+            *pTime = tEntry.nTime;
+        std::string sLine;
+        if (tEntry.nTime > 0)
+        {
+            const time_t nTime = (time_t)tEntry.nTime;
+            if (const tm* pTm = localtime(&nTime))
+            {
+                char szWhen[32];
+                strftime(szWhen, sizeof(szWhen), "%m/%d/%Y, %H:%M", pTm);
+                sLine = szWhen;
+            }
+        }
+        if (!tEntry.sFoundBy.empty())
+            sLine += (sLine.empty() ? "" : ", ") + std::string("by ") + tEntry.sFoundBy;
+        if (!tEntry.sDroppedBy.empty())
+            sLine += (sLine.empty() ? "" : ", ") + std::string("dropped by ") + tEntry.sDroppedBy;
+        ChronicleCopy(sLine, szOut, nOut);
+        return 1;
+    }
+    return 0;
 }
