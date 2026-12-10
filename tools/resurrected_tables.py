@@ -604,6 +604,8 @@ SKILL_CHECKED = {
     'Impale': "its slow on the target is do 2's auratargetstate, as in 1.14d; param9 the attack rate start 7 gives in D2R's mode (0199); tohit and interrupt generic",
     'Grim Ward': "its ward (missile do 14) runs the skill's do 30 every param1 frames: 1.14d's curse, which applies the row's aura stats with auratargetstate (terror) to the monsters in aurarangecalc, so D2R's slow and damage resist are data; calc1 1000 equals 1.14d's ln34 (1000 + 0); calc2 ln12 is the scare's distance, which 1.14d's hit 28 reads as ln12 directly and D2R's (0x14045F920) as calc2",
     'Sanctuary': "D2R moves its undead bonuses from aura stats to passive stats 1-3, which 1.14d's do 66 already gives the caster's aura state (SKILLS_ApplyAuraToSelf with the first five passive stats); param7 is read by no 1.14d function (D2R's proximity damage): inert",
+    'Barbs Aura': "D2R swaps thorns_percent (ln34) for item_attackertakesdamage evaluated as edmn, as it does for Thorns, which is taken: 1.14d's edmn (skillcalc 17) is EMin plus the level steps shifted by HitShift 8 and back, so it is flat; params 3-4 were ln34's and are read by nothing else",
+    'Spirit of Barbs': "do 119 reads PetMax and calc2 only; params 3, 4 and 7 were Barbs Aura's percent for the description, and mindam's columns are read by no 1.14d function for a summon (the damage now comes from Barbs Aura's edmn): description only (R6)",
     'Double Swing': "start 68, Cleave's (0045, timed again in 0179): the server takes calc3's attack rate, as client start 27 already gave the client",
 }
 
