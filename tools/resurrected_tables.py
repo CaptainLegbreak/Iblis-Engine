@@ -353,6 +353,7 @@ ENGINE_INT_COLUMNS = {
     'difficultylevels': ('Name', ['MonsterFireEnchantExplosionDamagePercent']),   # 0219
     'skills': ('skill', ['localdelay', 'alwayshit', 'prgchargesconsumed', 'srvstopfunc']),   # 0220, 0222
     'charstats': ('class', ['MinimumCastingDelay', 'HealthPotionPercent', 'ManaPotionPercent']),   # 0220, 0223
+    'levels': ('Name', ['PreventTownPortal']),   # 0224
 }
 
 
