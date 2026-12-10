@@ -652,8 +652,9 @@ D2RCore decompilation with the image functions it calls (the owner's matching, 2
   6. not a hireling;
   7. targetable as `0x14034C730` with its first check: not attached (143) or uninterruptable (54), with monstats and
      monstats2 rows, a walk mode (monstats2 mode flags WL), and attackable or dead;
-  8. monpet's calc2 gate: Bind Demon level 15 for a unique or minion and 10 for a champion. The 22 rows that ask for
-     20 are not carried.
+  8. monpet's calc2 gate: Bind Demon's base level 15 for a unique or minion and 10 for a champion; the 22 superuniques
+     monpet names have their own rows (base level 20, their own chance, cap and Consume bonuses), carried as
+     superuniques.txt engine columns since engine/patches/0226 (2026-12-10).
 - **The channel.** The caster gets state 216 (`skill_channeling`) for 20 frames, with stats 350 (the skill), 363 (the
   tick count, from 1) and 84 (the target's GUID). The skill's `srvmissilea`, `binddemonchannelmaker`, is made from
   the caster toward the target, and its do 43 makes `binddemonchannel`. A start on the same target renews the state

@@ -420,6 +420,54 @@ def consume_bonuses(a, plans, report):
     if rows:
         merge_update(a.out, 'monstats', 'Id', rows)
     report.append('%-13s %3d monsters with Consume bonuses (consumestat)' % ('monpet', len(rows)))
+    # calc2's gate: 22 rows ask Bind Demon's base level 20 whatever the monster's quality (engine/patches/0226)
+    ci = low.index('calc2') if 'calc2' in low else -1
+    gate = {}
+    for r in mr:
+        if r and r[0] and r[0].lower() in row_of and 0 <= ci < len(r):
+            m = re.match(r"^\(sksrc\('BindDemon'\.blvl\)>=(\d+)\)\?1:0$", r[ci].strip().strip('"').replace(' ', ''))
+            if m:
+                gate[row_of[r[0].lower()]] = {'Id': r[0], 'bindminlevel': m.group(1)}
+    if gate:
+        merge_update(a.out, 'monstats', 'Id', gate)
+    report.append('%-13s %3d monsters Bind Demon takes only from base level 20 (bindminlevel)' % ('monpet', len(gate)))
+    # monpet's superunique rows (22: Bishibosh, the Smith, ...): the same columns on superuniques.txt, which the engine
+    # uses for that superunique in place of its monster's row (engine/patches/0226)
+    sh, sr = load(a.base, 'superuniques')
+    su_row = {}
+    for i, r in enumerate(sr):
+        if r and r[0]:
+            su_row.setdefault(r[0].lower(), i + 1)
+    if 'superuniques' in plans:
+        plan = plans['superuniques']
+        for i, r in enumerate(plan[4]):
+            su_row.setdefault(r[plan[3]].lower(), len(sr) + i + 1)
+    bi = low.index('bindchancecalc') if 'bindchancecalc' in low else -1
+    bc = low.index('boundcalc1') if 'boundcalc1' in low else -1
+    su_rows = {}
+    for r in mr:
+        if not r or not r[0] or r[0].lower() in row_of or r[0].lower() not in su_row:
+            continue
+        cells = {}
+        m = re.search(r'hpct\s*<\s*(\d+)', r[bi]) if 0 <= bi < len(r) else None
+        if m:
+            cells['bindhp'] = m.group(1)
+        mc = re.search(r"pcl5>(\d+)\).*\+\((\d+)\*\(stat\('monster_playercount", r[bc]) if 0 <= bc < len(r) else None
+        if mc:
+            cells['boundmaxhp'], cells['boundmaxhpplayer'] = mc.group(1), mc.group(2)
+        mg = re.match(r"^\(sksrc\('BindDemon'\.blvl\)>=(\d+)\)\?1:0$", r[ci].strip().strip('"').replace(' ', '')) if 0 <= ci < len(r) else None
+        if mg:
+            cells['bindminlevel'] = mg.group(1)
+        for n in range(1, 6):
+            for k in ('consumestat', 'consumepar', 'consumecalc'):
+                c = '%s%d' % (k, n)
+                if c in low and low.index(c) < len(r) and r[low.index(c)].strip():
+                    cells[c] = r[low.index(c)].strip().strip('"')
+        if cells:
+            su_rows[su_row[r[0].lower()]] = dict({'Superunique': r[0]}, **cells)
+    if su_rows:
+        merge_update(a.out, 'superuniques', 'Superunique', su_rows)
+    report.append('%-13s %3d superuniques with their own row (bindhp, boundmaxhp, bindminlevel, consumestat)' % ('monpet', len(su_rows)))
 
 
 def merge_update(out, table, head, rows):
