@@ -31,6 +31,7 @@
 #include <string>
 #include <vector>
 #include <tuple>
+#include <chrono>
 
 extern "C" const char* IBLIS_CommandLine();   // Settings.cpp
 
@@ -3554,6 +3555,10 @@ static const char* const kIntColumns[][2] = {
     { "monstats", "cannotdesecrate" },        // 0218: keeps its level in a terrorized zone
     { "monstats", "shieldblockoverride" },    // 0218: 1 blocks without a shield, 2 never blocks
     { "difficultylevels", "monsterfireenchantexplosiondamagepercent" },   // 0219: the part of a Fire Enchanted explosion
+    { "skills", "localdelay" },               // 0220: the skill's own cooldown, in frames
+    { "charstats", "minimumcastingdelay" },   // 0220: the least a class's delay or cooldown lasts, in frames
+    { "skills", "alwayshit" },                // 0220: no to-hit roll, block or dodge
+    { "skills", "prgchargesconsumed" },       // 0220: the charges a finishing skill takes
     { "skills", "manawhole" },               // 0312: 1: the row's cost at a level in whole points, the fraction dropped (Diablo's Fire Bolt)
     { "skills", "manacharlevel" },           // 0312: whole points of mana each character level adds (Diablo's Healing: 2)
     { "monstats", "hitmaxlifedrain" },        // 0311: whole points of maximum life a landed melee hit takes for good (Diablo's Black Death)
@@ -3600,6 +3605,47 @@ extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault)
     if (nRecord < 0 || (size_t)nRecord >= aValues.size())
         return nDefault;
     return aValues[(size_t)nRecord];
+}
+
+// D2R's per-skill cooldowns (skills.txt localdelay, engine/patches/0220): when each unit's skill is usable again, by
+// unit type and id, on a steady clock, so the game's server and the client of the same process see the same entry
+// (D2R keeps it as stat skill_cooldown on state cooldown, which its client learns some other way). A frame is 40 ms.
+static std::map<std::tuple<int, int, int>, std::chrono::steady_clock::time_point>& SkillCooldowns()
+{
+    static std::map<std::tuple<int, int, int>, std::chrono::steady_clock::time_point> aCooldowns;
+    return aCooldowns;
+}
+
+static std::mutex& SkillCooldownLock()
+{
+    static std::mutex tLock;
+    return tLock;
+}
+
+extern "C" void IBLIS_SkillCooldownStart(int nUnitType, int nUnitId, int nSkill, int nFrames)
+{
+    if (nFrames <= 0)
+        return;
+    const auto tNow = std::chrono::steady_clock::now();
+    std::lock_guard<std::mutex> tGuard(SkillCooldownLock());
+    auto& aCooldowns = SkillCooldowns();
+    for (auto it = aCooldowns.begin(); it != aCooldowns.end();)
+        it = it->second <= tNow ? aCooldowns.erase(it) : std::next(it);
+    aCooldowns[std::make_tuple(nUnitType, nUnitId, nSkill)] = tNow + std::chrono::milliseconds(40LL * nFrames);
+}
+
+// The frames left of unit's cooldown on nSkill, 0 when it is usable.
+extern "C" int IBLIS_SkillCooldownLeft(int nUnitType, int nUnitId, int nSkill)
+{
+    std::lock_guard<std::mutex> tGuard(SkillCooldownLock());
+    const auto& aCooldowns = SkillCooldowns();
+    if (aCooldowns.empty())
+        return 0;
+    const auto it = aCooldowns.find(std::make_tuple(nUnitType, nUnitId, nSkill));
+    if (it == aCooldowns.end())
+        return 0;
+    const long long nMs = std::chrono::duration_cast<std::chrono::milliseconds>(it->second - std::chrono::steady_clock::now()).count();
+    return nMs > 0 ? (int)((nMs + 39) / 40) : 0;
 }
 
 // One patch over the table so far. Field writes are recorded in aSet (row key | column -> mod and value) and a
