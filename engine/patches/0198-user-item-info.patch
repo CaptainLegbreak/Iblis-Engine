@@ -1,0 +1,163 @@
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-09 18:52:43.198516992 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-09 18:52:41.559332910 -0800
+@@ -2920,6 +2920,93 @@
+     unsigned int nSeed, int* pnGold, const char** pszItem, int* pnItemLevel, int* pnQuality, const char** pszPrefix,
+     const char** pszSuffix, const char** pszUnique, const char** pszChargedSkill, int* pnChargedLevel, int* pnCharges);
+ extern "C" int IBLIS_SkillIdByName(const char* szSkill);   // Iblis Engine: Mods.cpp
++#include "IblisModSkill.h"
++#include "D2PropertiesTxt.h"
++unsigned short __stdcall ITEMS_GetSuffixId(D2UnitStrc* pItem, int nSuffixNo); // 0x00627F80
++
++// Iblis Engine 0198: what IblisUserItemInfo tells of an item (D2Game/SKILLS/Skills.cpp's IBLIS_UserItemInfo)
++extern "C" int IBLIS_ItemInfoFlat(D2UnitStrc* pItem, IblisUserItemInfo* pInfo)
++{
++    if (!pItem || pItem->dwUnitType != UNIT_ITEM || !pInfo || pInfo->nSize < (int)sizeof(IblisUserItemInfo))
++        return 0;
++    const int nSize = pInfo->nSize;
++    memset(pInfo, 0, sizeof(IblisUserItemInfo));
++    pInfo->nSize = nSize;
++    pInfo->nItemLevel = ITEMS_GetItemLevel(pItem);
++    D2StatListStrc* pMagic = STATLIST_GetStatListFromUnitStateOrFlag(pItem, 0, 0x40);
++    // a magic item's prefix and suffix (other qualities keep other things in those places)
++    for (int a = 0; a < 2 && ITEMS_GetItemQuality(pItem) == ITEMQUAL_MAGIC; ++a)
++    {
++        const int nId = a == 0 ? ITEMS_GetPrefixId(pItem, 0) : ITEMS_GetSuffixId(pItem, 0);
++        D2MagicAffixTxt* pAffix = nId ? DATATBLS_GetMagicAffixTxtRecord(nId) : 0;
++        if (!pAffix)
++            continue;
++        IblisItemAffix& t = a == 0 ? pInfo->tPrefix : pInfo->tSuffix;
++        strncpy(t.szName, pAffix->szName, sizeof(t.szName) - 1);
++        for (int m = 0; m < 3; ++m)
++        {
++            const D2PropertyStrc& tProperty = pAffix->pProperties[m];
++            if (tProperty.nProperty < 0 || tProperty.nProperty >= sgptDataTables->nPropertiesTxtRecordCount)
++                continue;
++            // the first stat the property names (dmg% names none of its own in its first column: its functions set
++            // the damage percents)
++            int nStat = -1;
++            for (int k = 0; k < 7 && nStat < 0; ++k)
++            {
++                const int nCandidate = sgptDataTables->pPropertiesTxt[tProperty.nProperty].wStat[k];
++                if (nCandidate < sgptDataTables->nItemStatCostTxtRecordCount)
++                    nStat = nCandidate;
++            }
++            if (nStat < 0)   // a property whose function names its stat (ITEMMODS' 5 min damage, 6 max, 7 damage percent)
++                switch (sgptDataTables->pPropertiesTxt[tProperty.nProperty].nFunc[0])
++                {
++                case 5: nStat = STAT_MINDAMAGE; break;
++                case 6: nStat = STAT_MAXDAMAGE; break;
++                case 7: nStat = STAT_ITEM_MAXDAMAGE_PERCENT; break;
++                }
++            if (nStat < 0)
++                continue;
++            t.abHas[m] = 1;
++            t.anMin[m] = tProperty.nMin;
++            t.anMax[m] = tProperty.nMax;
++            // the item's own stats and its magic stat list's (flag 0x40, where its affixes put theirs; an item in the
++            // inventory doesn't add that list into its own totals)
++            int nValue = STATLIST_GetUnitBaseStat(pItem, nStat, (unsigned short)tProperty.nLayer);
++            if (pMagic)
++                for (int i = 0; i < pMagic->Stats.nStatCount; ++i)
++                    if (pMagic->Stats.pStat[i].nStat == nStat && pMagic->Stats.pStat[i].nLayer == (unsigned short)tProperty.nLayer)
++                        nValue += pMagic->Stats.pStat[i].nValue;
++            t.anValue[m] = nValue >> sgptDataTables->pItemStatCostTxt[nStat].nValShift;
++        }
++    }
++    if (ITEMS_GetItemQuality(pItem) == ITEMQUAL_UNIQUE)
++        if (D2UniqueItemsTxt* pUnique = ITEMS_GetUniqueItemsTxtRecord(ITEMS_GetFileIndex(pItem)))
++            strncpy(pInfo->szUnique, pUnique->szName, sizeof(pInfo->szUnique) - 1);
++    pInfo->nDurability = STATLIST_GetUnitBaseStat(pItem, STAT_DURABILITY, 0);
++    pInfo->nMaxDurability = STATLIST_UnitGetStatValue(pItem, STAT_MAXDURABILITY, 0);
++    pInfo->nDefense = STATLIST_UnitGetStatValue(pItem, STAT_ARMORCLASS, 0);
++    pInfo->nQuantity = STATLIST_GetUnitBaseStat(pItem, STAT_QUANTITY, 0);
++    // its first charged skill (stat 204: layer skill << 6 | level, value charges | most << 8), in its stat list of flag
++    // 0x40 (Diablo II's charged properties, and a mod's since 0191) or its base stats (a mod's before 0191)
++    pInfo->nChargedSkill = -1;
++    D2StatStrc aStats[8];
++    int nFound = STATLIST_CopyStats(pItem, 204, aStats, 8);
++    if (nFound < 0)
++        nFound = 0;
++    if (nFound == 0)
++        if (pMagic)
++            for (int i = 0; i < pMagic->Stats.nStatCount && nFound < 1; ++i)
++                if (pMagic->Stats.pStat[i].nStat == 204)
++                    aStats[nFound++] = pMagic->Stats.pStat[i];
++    if (nFound > 0)
++    {
++        pInfo->nChargedSkill = aStats[0].nLayer >> 6;
++        pInfo->nChargedLevel = aStats[0].nLayer & 0x3F;
++        pInfo->nCharges = aStats[0].nValue & 0xFF;
++        pInfo->nMaxCharges = (aStats[0].nValue >> 8) & 0xFF;
++    }
++    return 1;
++}
+ // Iblis Engine 0191: a charged skill (stat 204: layer skill << 6 | level, value charges | most charges << 8) put where
+ // Diablo II's own charged properties go, the item's stat list of flag 0x40 (ITEMMODS_AssignChargedSkill, through
+ // ITEMMODS_GetOrCreateStatList): the item's description lists the charges from there, not from its base stats
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-09 18:52:43.206109297 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-09 18:52:41.561108056 -0800
+@@ -3270,6 +3270,18 @@
+     return nCount;
+ }
+ 
++// Iblis Engine 0198: one of the player's items' affixes, unique, durability and level (IblisUserItemInfo)
++extern "C" int IBLIS_ItemInfoFlat(D2UnitStrc* pItem, IblisUserItemInfo* pInfo);   // D2Game/ITEMS/Items.cpp
++extern "C" int IBLIS_UserItemInfo(unsigned int nItemId, IblisUserItemInfo* pInfo)
++{
++    if (!gpIblisSkillUnit || !gpIblisSkillUnit->pInventory)
++        return 0;
++    for (D2UnitStrc* pItem = INVENTORY_GetFirstItem(gpIblisSkillUnit->pInventory); pItem; pItem = INVENTORY_GetNextItem(pItem))
++        if (pItem->dwUnitType == UNIT_ITEM && pItem->dwUnitId == nItemId)
++            return IBLIS_ItemInfoFlat(pItem, pInfo);
++    return 0;
++}
++
+ // one of the player's items becomes the item the Skill item commands read and change
+ extern "C" int IBLIS_UserTargetItem(unsigned int nItemId)
+ {
+@@ -3342,6 +3354,15 @@
+     return nAdd;
+ }
+ 
++// Iblis Engine 0198: the gold the player has room for (Diablo II's limit, his level's, less what he carries)
++extern "C" int IBLIS_UserGoldRoom()
++{
++    if (!gpIblisSkillUnit)
++        return 0;
++    const int nRoom = UNITS_GetInventoryGoldLimit(gpIblisSkillUnit) - STATLIST_UnitGetStatValue(gpIblisSkillUnit, STAT_GOLD, 0);
++    return nRoom > 0 ? nRoom : 0;
++}
++
+ // adds to the player's base stat (itemstatcost.txt id), in whole points (life, mana and stamina as the game keeps them)
+ extern "C" int IBLIS_UserAddStat(int nStatId, int nDelta)
+ {
+diff -ruN a/Source/Include/IblisModSkill.h b/Source/Include/IblisModSkill.h
+--- a/Source/Include/IblisModSkill.h	2026-12-09 18:52:42.923358132 -0800
++++ b/Source/Include/IblisModSkill.h	2026-12-09 18:52:41.557975227 -0800
+@@ -44,3 +44,24 @@
+     int bIdentified;
+     int nWidth, nHeight;  // its inventory cells (0114)
+ };
++
++// Iblis Engine 0198: one of the player's items' prefix or suffix: its row's Name, and for each of its three mods the
++// value the item has of the mod's first stat (in whole points, as the tooltip shows it) and the row's range
++struct IblisItemAffix
++{
++    char szName[32];      // "" when none
++    int abHas[3];         // the mod is there (its property gives a stat)
++    int anValue[3], anMin[3], anMax[3];
++};
++// ... and the item: its level, affixes, unique (uniqueitems.txt index), durability, defense and quantity
++struct IblisUserItemInfo
++{
++    int nSize;            // sizeof as the caller has it
++    int nItemLevel;
++    IblisItemAffix tPrefix, tSuffix;
++    char szUnique[32];
++    int nDurability, nMaxDurability;   // 0 for an item without
++    int nDefense;
++    int nQuantity;
++    int nChargedSkill, nChargedLevel, nCharges, nMaxCharges;   // its first charged skill (skills.txt row), or -1
++};

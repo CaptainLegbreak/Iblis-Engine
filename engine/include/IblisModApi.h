@@ -582,7 +582,33 @@ typedef struct IblisEngine
     /* engine/patches/0181, from a quest.event behaviour: an item put in the event's player's inventory, as Diablo's
      * stores sell one (StoreAutoPlace): where it fits, or nothing made and 0 when it doesn't (Diablo's "no room"). */
     int (*QuestGiveItem)(const struct IblisGiveItem* pItem);
+    /* engine/patches/0198, for the player an object.operate or quest.event behaviour acts for (as UserItems): one of his
+     * items' level, prefix and suffix (each its row's Name, and for each of the row's mods the value the item has of the
+     * mod's first stat, in whole points, with the row's range: a mod can work back to the value Diablo rolled), its
+     * unique (uniqueitems.txt index), durability, defense, quantity and first charged skill; 0 when he has no such item. UserGoldRoom: the
+     * gold he has room for (Diablo II's limit for his level, less what he carries), as Diablo's StoreGoldFit asks before
+     * a sale. */
+    int (*UserItemInfo)(unsigned int nItemId, struct IblisUserItemInfo* pInfo);
+    int (*UserGoldRoom)(void);
 } IblisEngine;
+/* UserItemInfo's item (0198) */
+typedef struct IblisItemAffix
+{
+    char szName[32];            /* "" when none */
+    int abHas[3];               /* the mod is there */
+    int anValue[3], anMin[3], anMax[3];
+} IblisItemAffix;
+typedef struct IblisUserItemInfo
+{
+    int nSize;                  /* sizeof(IblisUserItemInfo) as the mod has it: set before the call */
+    int nItemLevel;
+    IblisItemAffix tPrefix, tSuffix;
+    char szUnique[32];          /* "" when not a unique */
+    int nDurability, nMaxDurability;   /* 0 for an item without */
+    int nDefense;
+    int nQuantity;
+    int nChargedSkill, nChargedLevel, nCharges, nMaxCharges;   /* its first charged skill (skills.txt row), or -1 */
+} IblisUserItemInfo;
 /* QuestGiveItem's item (0181): a base by code, its level and quality (IBLIS_QUALITY_NORMAL or _MAGIC), and for a magic
  * one its prefix and suffix by name (as IblisMonsterDrop's), each with the value Diablo rolled and the range it rolled
  * in (aPrefixRoll: value, min, max): each of the affix's properties takes its own range's value at that place (the
