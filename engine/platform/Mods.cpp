@@ -3562,6 +3562,7 @@ static const char* const kIntColumns[][2] = {
     { "skills", "srvstopfunc" },              // 0222: what stops the skill when it goes mid-use (1: the Whirlwind end)
     { "charstats", "healthpotionpercent" },   // 0223: the percent of a healing potion the class gets
     { "charstats", "manapotionpercent" },     // 0223: the percent of a mana potion the class gets
+    { "levels", "preventtownportal" },        // 0224: no Town Portal from the level
     { "skills", "manawhole" },               // 0312: 1: the row's cost at a level in whole points, the fraction dropped (Diablo's Fire Bolt)
     { "skills", "manacharlevel" },           // 0312: whole points of mana each character level adds (Diablo's Healing: 2)
     { "monstats", "hitmaxlifedrain" },        // 0311: whole points of maximum life a landed melee hit takes for good (Diablo's Black Death)

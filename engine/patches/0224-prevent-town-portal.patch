@@ -1,0 +1,26 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillItem.cpp b/Source/D2Game/SKILLS/SkillItem.cpp
+--- a/Source/D2Game/SKILLS/SkillItem.cpp	2026-12-10 11:40:16.462728838 -0800
++++ b/Source/D2Game/SKILLS/SkillItem.cpp	2026-12-10 11:40:15.649021231 -0800
+@@ -1731,6 +1731,9 @@
+     return 1;
+ }
+ 
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++
+ // 0x005BE290
+ int __fastcall SKILLITEM_pSpell02_CastPortal(D2GameStrc* game,D2UnitStrc* unit,D2UnitStrc* item,int unused1,int unused2,int unused3,int unused4)
+ {
+@@ -1739,7 +1742,11 @@
+  D2ActiveRoomStrc* room=UNITS_GetRoom(unit);
+  unsigned char act=DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(room));
+  int town=DUNGEON_GetTownLevelIdFromActNo(act);
+- if(DUNGEON_IsRoomInTown(room) || DUNGEON_GetLevelIdFromRoom(room)==LEVEL_PANDEMONIUMFINALE) {
++ // Iblis Engine: a level a mod's levels.txt marks PreventTownPortal (D2R's column, read as its 0x14046FA70 reads levels
++ // +0x184; D2R 3.4: the towns, the Pandemonium Finale and the Colossal Summit) takes no portal either (0224)
++ static const int nPreventTownPortal = IBLIS_ModColumnId("levels", "preventtownportal");
++ if(DUNGEON_IsRoomInTown(room) || DUNGEON_GetLevelIdFromRoom(room)==LEVEL_PANDEMONIUMFINALE
++  || IBLIS_ModColumnInt(nPreventTownPortal, DUNGEON_GetLevelIdFromRoom(room), 0) > 0) {
+   SUNIT_AttachSound(unit,24,unit);return 0;
+  }
+  PLAYER_RemoveTownPortal(game,unit);
