@@ -3227,6 +3227,8 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
     if (sTable == "monstats")   // D2R's monpet.txt bindhp (IBLIS_ModMonsterBindHp) and bound life cap (IBLIS_ModMonsterBoundMaxHp), the Terror Zone treasure (IBLIS_ModTerrorTreasure)
         return Lower(sColumn) == "bindhp" || Lower(sColumn) == "boundmaxhp" || Lower(sColumn) == "boundmaxhpplayer"
             || Lower(sColumn).compare(0, 23, "treasureclassdesecrated") == 0 || Lower(sColumn).compare(0, 19, "treasureclassherald") == 0;
+    if (sTable == "hireling")   // D2R's hireling.txt HiringMaxLevelDifference and equivalentcharclass (IBLIS_ModHireling*, engine/patches/0205)
+        return Lower(sColumn) == "hiringmaxleveldifference" || Lower(sColumn) == "equivalentcharclass";
     if (sTable == "superuniques")   // D2R's "TC Desecrated", "TC(N) Desecrated", "TC(H) Desecrated" (IBLIS_ModTerrorTreasure)
         return Lower(sColumn).find("desecrated") != std::string::npos;
     if (sTable == "treasureclassex")   // D2R's ConditionCalc, a formula (IBLIS_ModTcCondition)
@@ -3289,6 +3291,27 @@ extern "C" int IBLIS_ModMonsterBindHp(int nMonster)
     if (nMonster < 0 || static_cast<size_t>(nMonster) >= aBindHp.size())
         return -1;
     return aBindHp[static_cast<size_t>(nMonster)];
+}
+
+// hireling.txt's HiringMaxLevelDifference and equivalentcharclass by record, from D2R's columns (engine/patches/0205):
+// how far under the player's level a hireling on offer may be (1.14d: 5), and the player class whose class items the
+// hireling may use and whose class skill bonuses it takes (D2R 0x1403473D0); -1 where the column gives none.
+static std::vector<std::pair<int, int>>& HirelingExtra()
+{
+    static std::vector<std::pair<int, int>> aExtra;
+    return aExtra;
+}
+
+extern "C" int IBLIS_ModHirelingMaxLevelDifference(int nRecord)
+{
+    const auto& a = HirelingExtra();
+    return nRecord >= 0 && static_cast<size_t>(nRecord) < a.size() ? a[static_cast<size_t>(nRecord)].first : -1;
+}
+
+extern "C" int IBLIS_ModHirelingEquivalentClass(int nRecord)
+{
+    const auto& a = HirelingExtra();
+    return nRecord >= 0 && static_cast<size_t>(nRecord) < a.size() ? a[static_cast<size_t>(nRecord)].second : -1;
 }
 
 // monstats.txt's boundmaxhp and boundmaxhpplayer by monster (record number, "Expansion" lines not counted): the life a
@@ -6340,6 +6363,37 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
                         if (sValue.size() >= 2 && sValue.front() == '"' && sValue.back() == '"')
                             sValue = sValue.substr(1, sValue.size() - 2);
                         aConditions[nRecord] = sValue;
+                    }
+                    ++nRecord;
+                }
+            }
+        }
+        if (sTable == "hireling")
+        {
+            static const char* const kClassCodes[] = { "ama", "sor", "nec", "pal", "bar", "dru", "ass", "war" };
+            auto& aExtra = HirelingExtra();
+            aExtra.clear();
+            for (const auto& aRow : aRows)
+                if (aRow.empty() || aRow[0] != "Expansion")
+                    aExtra.push_back(std::make_pair(-1, -1));
+            for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
+            {
+                const std::string sName = Lower(aHeader[nColumn]);
+                if (sName != "hiringmaxleveldifference" && sName != "equivalentcharclass")
+                    continue;
+                size_t nRecord = 0;
+                for (const auto& aRow : aRows)
+                {
+                    if (!aRow.empty() && aRow[0] == "Expansion")
+                        continue;
+                    if (nColumn < aRow.size() && !aRow[nColumn].empty())
+                    {
+                        if (sName == "hiringmaxleveldifference")
+                            aExtra[nRecord].first = std::atoi(aRow[nColumn].c_str());
+                        else
+                            for (int nClass = 0; nClass < 8; ++nClass)
+                                if (Lower(aRow[nColumn]) == kClassCodes[nClass])
+                                    aExtra[nRecord].second = nClass;
                     }
                     ++nRecord;
                 }

@@ -1,0 +1,84 @@
+diff -ruN a/Source/D2Game/Ai/AiThink4.cpp b/Source/D2Game/Ai/AiThink4.cpp
+--- a/Source/D2Game/Ai/AiThink4.cpp	2026-12-10 00:13:18.774532683 -0800
++++ b/Source/D2Game/Ai/AiThink4.cpp	2026-12-10 00:13:13.707615587 -0800
+@@ -3420,6 +3420,8 @@
+     return -1;
+ }
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
+ // 0x005E4D30
+ void __fastcall AITHINK_SelectHirelingAction(D2GameStrc* pGame, D2UnitStrc* pUnit, int nMonsterId, int nHirelingId, D2UnitStrc* pTarget, D2SeedStrc* pSeed)
+ {
+@@ -3516,6 +3518,27 @@
+         }
+     }
+ 
++    if (IBLIS_ModRotw())
++    {
++        // Iblis (RotW): D2R's basic attack comes from monstats: aip1 range type (1 ranged skips the melee check),
++        // aip2 the monstats skill slot to use (1-based), else aip3 the mode to attack in.
++        const int nDifficulty = pGame->nDifficulty;
++        const int nRangeType = pMonStatsTxtRecord->wAiParam[0][nDifficulty];
++        const int nSkillSlot = pMonStatsTxtRecord->wAiParam[1][nDifficulty];
++        if (nRangeType == 1 || UNITS_IsInMeleeRange(pUnit, pTarget, 0))
++        {
++            if (nSkillSlot > 0 && nSkillSlot <= 8)
++            {
++                AITACTICS_UseSkill(pGame, pUnit, pMonStatsTxtRecord->nSkillMode[nSkillSlot - 1], pMonStatsTxtRecord->nSkill[nSkillSlot - 1], pTarget, 0, 0);
++                return;
++            }
++            AITACTICS_ChangeModeAndTargetUnit(pGame, pUnit, pMonStatsTxtRecord->wAiParam[2][nDifficulty], pTarget);
++            return;
++        }
++        AITACTICS_IdleInNeutralMode(pGame, pUnit, 10);
++        return;
++    }
++
+     switch (MONSTERS_GetValidMonsterId(nMonsterId))
+     {
+     case MONSTER_ROGUEHIRE:
+@@ -3554,7 +3577,9 @@
+     D2MonStatsTxt* pMonStatsTxt = pAiTickParam->pMonstatsTxt;
+     D2AiControlStrc* pAiControl = pAiTickParam->pAiControl;
+     int nChance;
+-    if (nMonsterId == MONSTER_ACT2HIRE || nMonsterId > 559 && nMonsterId <= 561)
++    // Iblis (RotW): D2R tests aip1 (range type) for melee instead of the class: melee (2) always acts at 98%.
++    const int bRotwMelee = IBLIS_ModRotw() && pMonStatsTxt->wAiParam[0][pGame->nDifficulty] == 2;
++    if (IBLIS_ModRotw() ? bRotwMelee : (nMonsterId == MONSTER_ACT2HIRE || nMonsterId > 559 && nMonsterId <= 561))
+         nChance = 98;
+     else
+     {
+@@ -3578,7 +3603,7 @@
+     }
+     else
+         pAiControl->dwAiParam[0] += 10;
+-    if (!pMonStatsTxt->wAiParam[0][pGame->nDifficulty])
++    if (IBLIS_ModRotw() ? !bRotwMelee : !pMonStatsTxt->wAiParam[0][pGame->nDifficulty])
+     {
+         if (nDistance < 4 && (int)(RollSeed(pSeed) % 100) < 50)
+         {
+diff -ruN a/Source/D2Game/SKILLS/SkillDruid.cpp b/Source/D2Game/SKILLS/SkillDruid.cpp
+--- a/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-10 00:13:18.949012571 -0800
++++ b/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-10 00:13:13.705763085 -0800
+@@ -2099,6 +2099,8 @@
+ 
+ 
+ // 0x005E52D0
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
+ void __fastcall AITHINK_Fn061_Hireable(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pTick)
+ {
+     int nMonsterId;
+@@ -2187,6 +2189,11 @@
+     case MONSTER_ACT2HIRE: case MONSTER_ACT5HIRE1: case MONSTER_ACT5HIRE2: bRanged = 0; break;
+     default: bRanged = 1; break;
+     }
++    // Iblis (RotW): D2R's Hireable reads monstats aip1 as the range type (1 ranged, 2 melee, 3 hybrid), not the class.
++    if (IBLIS_ModRotw() && pTick->pMonstatsTxt)
++    {
++        bRanged = pTick->pMonstatsTxt->wAiParam[0][pGame->nDifficulty] != 2;
++    }
+     int bBlocked = 0;
+     int nPattern = PATH_GetUnitCollisionPattern(pUnit);
+     if (COLLISION_CheckAnyCollisionWithPattern(UNITS_GetRoom(pUnit), CLIENTS_GetUnitX(pUnit), CLIENTS_GetUnitY(pUnit), nPattern, 0x40))

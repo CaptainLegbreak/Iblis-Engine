@@ -341,8 +341,17 @@ that names something the game lacks keeps 1.14d's value, and the tool lists it.
   - D2R's new rows are the Act 2 auras in every difficulty (Ids 30-35) and the Frenzy Barbarian (Ids 36-38).
   - Changes to existing rows: the Rogues' third arrow skill, the new prices and the stat changes.
   - `HireDesc` is 1.14d's hiredesc code: the row's own, else the one 1.14d gives that mercenary's aura or skill.
-  - D2R's new columns (base resistances, the hiring level window, the resurrect price, `equivalentcharclass`) need
-    its hireling code, so they wait.
+  - D2R's new columns (2026-12-09, engine/patches/0205):
+    - its per-element resistances are all alike, and they become 1.14d's single `Resist` and `Resist/Lvl`;
+    - the resurrect price columns equal 1.14d's fixed formula (15, 2, 50000), so they need nothing;
+    - `HiringMaxLevelDifference` and `equivalentcharclass` are engine columns, which 0205 reads.
+  - Their AI params (2026-12-10, engine/patches/0206): D2R's Hireable AI reads monstats `aip1` as the range type (1
+    ranged, 2 melee, 3 hybrid), `aip2` as the monstats skill slot of the basic attack and `aip3` as the mode of the
+    basic attack without a skill (D2R 0x1405BEAC0, 0x1405BF6E0, 0x1405BF070), where 1.14d tests the class and only
+    tells `aip1` 0 from not 0. Without 0206, D2R's tables would have sent the Rogue (`aip1` 1) into melee.
+    `aip4` (whether the hireling's bonus damage applies to missiles) has no reader found yet, so it is inert.
+  - The first version of this writer (#439) left 1.14d's SubType, Share, Resist, Resist/Lvl, weapon types and art
+    columns empty. They now come from D2R's renamed columns or from 1.14d's row for that mercenary (fixed 2026-12-09).
 - **The client columns** of the skill and missile rows the server passes took: 29 skill rows and 22 missile rows.
   These are client functions, missiles, sounds, overlays, `leftskill` and the client calcs and params.
   - Client starts 55 (Impale: its Param9 as the client's attack rate, matching the server's start 7) and 54 (the
