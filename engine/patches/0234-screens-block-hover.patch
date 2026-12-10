@@ -1,0 +1,52 @@
+diff -ruN a/Source/D2Client/GAME/Select.cpp b/Source/D2Client/GAME/Select.cpp
+--- a/Source/D2Client/GAME/Select.cpp	2026-12-10 14:51:22.763177913 -0800
++++ b/Source/D2Client/GAME/Select.cpp	2026-12-10 14:51:21.808674746 -0800
+@@ -287,6 +287,8 @@
+     *pnY += PLAYER_GetScreenOffsetY();
+ }
+ 
++extern "C" int IBLIS_ScreenUnderMouse(int nX, int nY);   // Iblis Engine: Unknown_004A6460.cpp (0234)
++
+ // 0x00467130
+ static int SELECT_GetHoverCursorPos(int* pnX, int* pnY)
+ {
+@@ -333,6 +335,13 @@
+     {
+         SELECT_SetHoverUnit(0);
+         return 1;
++    }
++
++    // Iblis Engine: the Chronicle and loot filter screens cover the world: nothing under them is hovered (0234)
++    if (IBLIS_ScreenUnderMouse(*pnX, *pnY))
++    {
++        SELECT_SetHoverUnit(0);
++        return 1;
+     }
+ 
+     switch (nMode)
+diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-10 14:51:22.896355075 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-10 14:51:21.809033442 -0800
+@@ -4097,3 +4097,22 @@
+         *pFocus = 0;
+     return 1;
+ }
++
++// Iblis Engine: whether the Chronicle or the loot filter screen covers the point (GAME/Select.cpp, the hovered unit; 0234).
++extern "C" int IBLIS_ScreenUnderMouse(int nX, int nY)
++{
++    int nLeft, nTop;
++    if (gbIblisChr)
++    {
++        IBLIS_ChrBox(&nLeft, &nTop);
++        if (IBLIS_ChrOver(nX, nY, nLeft, nTop, nLeft + IBLIS_CHR_W, nTop + IBLIS_CHR_H))
++            return 1;
++    }
++    if (gbIblisLf)
++    {
++        IBLIS_LfBox(&nLeft, &nTop);
++        if (nX >= nLeft && nX < nLeft + IBLIS_LF_W && nY >= nTop && nY < nTop + IBLIS_LF_H)
++            return 1;
++    }
++    return 0;
++}
