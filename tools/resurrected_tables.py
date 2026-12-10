@@ -1117,11 +1117,14 @@ def stat_changes(load, column, a, report):
                 kept.append('itemstatcost %s %s: %s' % (name, c, v))
                 continue
             cells[c] = v if v else '*clear'
+        # D2R's advdisplay, an engine column: the stats its Advanced Stats page lists (engine/patches/0212)
+        if 'advdisplay' in dlow and norm(cell(rd, dlow.index('advdisplay'))):
+            cells['advdisplay'] = norm(cell(rd, dlow.index('advdisplay')))
         if cells:
             changes[n + 1] = dict({bh[bk]: name}, **cells)
     if changes:
         merge_update(a.out, 'itemstatcost', bh[bk], changes)
-    report.append('itemstatcost %3d of 1.14d\'s rows changed as D2R has them (order, events, send bits)' % len(changes))
+    report.append('itemstatcost %3d of 1.14d\'s rows changed as D2R has them (order, events, send bits, advdisplay)' % len(changes))
     if kept:
         report.append('itemstatcost  %d cells kept as 1.14d has them (no such event):' % len(kept))
         report += ['  ' + k for k in kept]
@@ -1349,6 +1352,9 @@ def main():
                     cols.append((c, dlow.index(c)))
         if table == 'missiles' and 'radius' in dlow:
             cols.append(('Radius', dlow.index('radius')))
+        # and itemstatcost's advdisplay: the stats D2R's Advanced Stats page lists (engine/patches/0212)
+        if table == 'itemstatcost' and 'advdisplay' in dlow:
+            cols.append(('advdisplay', dlow.index('advdisplay')))
         # and uniqueitems' spawnable, 0 written out: a unique only a treasure class or a recipe names (engine/patches/0147)
         if table == 'uniqueitems' and 'spawnable' in dlow:
             cols.append(('spawnable', -5))
