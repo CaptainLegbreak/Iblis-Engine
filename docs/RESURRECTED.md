@@ -45,7 +45,7 @@ the mod points at code that isn't there.
 | R3 | D2R's skill changes on the seven classes (patch 2.4 and 2.5's skill rework: skills.txt's mechanics and numbers, skilldesc) | done (below): 132 player skills and 28 monster skills as D2R has them, none held, with the code 0177-0208 brought; skilldesc waits for D2R's strings (R6) (2026-12-10) |
 | R4 | Mercenaries and monsters: D2R's hireling rework (2.4), monster changes, its new AI and monster columns | done (below): the tables, the hireling columns (0205) and AI params (0206); `aip4` inert |
 | R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; the shared stash and auto gold are done |
-| R6 | Strings and art for all of the above (D2R's legacy-mode item art and its text) | partly: the Warlock's |
+| R6 | Strings and art for all of the above (D2R's legacy-mode item art and its text) | partly: the Warlock's; the skill descriptions and names from D2R's string files (2026-12-10) |
 
 ## R1: D2R's changes to 1.14d's item rows
 
@@ -362,6 +362,14 @@ that names something the game lacks keeps 1.14d's value, and the tool lists it.
     are ported.
 - **Skill descriptions** (skilldesc, R6): written only with D2R's string files (`--strings`), since D2R's rows name
   its string keys. Without them, 1.14d's descriptions stay.
+  - Run with the owner's D2R 3.4.95032 strings (2026-12-10, Claude): 219 of 1.14d's skilldesc rows written and 124 of
+    D2R's description lines copied (`zz-d2r-lines.json`). D2R's line types 74-79 are the engine's since the Warlock's
+    port. With the strings, 57 monstats rows are written in place of 41: the name and description keys come along.
+  - A name key from D2R's other string files (`ui.json`, `mercenaries.json`, `levels.json`, `npcs.json`,
+    `objects.json`) is looked up there too, and only that key is copied, into `zz-d2r-lines.json`. This brings the
+    Desert Mercenary's and the Barbarians' D2R names (2026-12-10).
+  - A description line's key must come from the copied files. The scrolls' and tomes' D2R line (`scrollbooktext`,
+    "Quantity: %d of 20") stays out: 1.14d's line function 56 reads an item code there, so their 1.14d lines stay.
 - **Left for later:**
   - itemstatcost's description columns (`descfunc`, `descval`): D2R's description functions;
   - gems' letters, overlays' art paths, sounds' files and objects' art (R6);
