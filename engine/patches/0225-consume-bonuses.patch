@@ -1,0 +1,39 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-10 12:08:20.057294674 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-10 12:08:05.922960613 -0800
+@@ -3785,6 +3785,17 @@
+     return SKILLS_IblisFindPetType(pUnit, pTarget->dwUnitId, nPetType) > 0;
+ }
+ 
++extern "C" int IBLIS_ModConsumeBonus(int nMonster, int nIndex, int nDiff, int (*pfnSkill)(void* pCtx, int nSkill, int bBase),
++    void* pCtx, int* pnStat, int* pnLayer, int* pnValue);   // engine/platform/Mods.cpp (0225)
++
++// sksrc('Skill'.lvl) and .blvl for a Consume bonus: the caster's level in the skill, with its bonuses or without
++static int SKILLS_IblisConsumeSkillLevel(void* pCtx, int nSkill, int bBase)
++{
++    D2UnitStrc* pUnit = (D2UnitStrc*)pCtx;
++    D2SkillStrc* pSkill = SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nSkill);
++    return pSkill ? SKILLS_GetSkillLevel(pUnit, pSkill, bBase ? 0 : 1) : 0;
++}
++
+ int __fastcall SKILLS_SrvDo159_Consume(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+@@ -3843,6 +3854,17 @@
+     STATLIST_SetStatIfListIsValid(pStatList, STAT_MODIFIERLIST_LEVEL, nSkillLevel, 0);
+     STATLIST_SetStatIfListIsValid(pStatList, STAT_UNSENTPARAM1, nPetType, 0);
+ 
++    // Iblis Engine: the consumed demon's own bonuses, a mod's monpet.txt consumestat/consumepar/consumecalc for its
++    // monster (written as monstats.txt columns), added to the state's list as D2R's 0x140521970 does after the aura
++    // stats (engine/patches/0225)
++    for (int nBonus = 0; nBonus < 5; ++nBonus)
++    {
++        int nStat = 0, nLayer = 0, nValue = 0;
++        if (IBLIS_ModConsumeBonus(pTarget->dwClassId, nBonus, pGame->nDifficulty + 1, &SKILLS_IblisConsumeSkillLevel, pUnit,
++                &nStat, &nLayer, &nValue) && nStat < sgptDataTables->nItemStatCostTxtRecordCount)
++            STATLIST_SetStatIfListIsValid(pStatList, nStat, nValue, nLayer);
++    }
++
+     const int nPercent = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
+     if (nPercent > 0)
+     {

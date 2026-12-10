@@ -388,6 +388,40 @@ def engine_int_columns(a, plans, renamed, report):
         report.append('%-13s %3d rows with the engine\'s columns %s' % (table, len(rows), ', '.join(n for n, _ in cols)))
 
 
+def consume_bonuses(a, plans, report):
+    """D2R's monpet.txt consumestat1-5, consumepar1-5 and consumecalc1-5 (what consuming a bound demon gives the
+    Warlock), written as the engine's monstats.txt columns of the same names, by the row of the monster monpet names
+    (its first row, as for bindhp). The engine evaluates the calc (Mods.cpp IBLIS_ModConsumeBonus)."""
+    try:
+        mh, mr = load(a.d2r, 'monpet')
+    except SystemExit:
+        return
+    bh, br = load(a.base, 'monstats')
+    row_of = {}
+    for i, r in enumerate(br):
+        if r and r[0]:
+            row_of.setdefault(r[0].lower(), i + 1)
+    plan = plans['monstats']
+    for i, r in enumerate(plan[4]):
+        row_of.setdefault(r[plan[3]].lower(), len(br) + i + 1)
+    low = [c.lower() for c in mh]
+    rows = {}
+    for r in mr:
+        if not r or not r[0] or r[0].lower() not in row_of:
+            continue
+        cells = {}
+        for n in range(1, 6):
+            for k in ('consumestat', 'consumepar', 'consumecalc'):
+                c = '%s%d' % (k, n)
+                if c in low and low.index(c) < len(r) and r[low.index(c)].strip():
+                    cells[c] = r[low.index(c)].strip().strip('"')
+        if cells.get('consumestat1') or cells.get('consumestat2') or cells.get('consumestat3'):
+            rows[row_of[r[0].lower()]] = dict({'Id': r[0]}, **cells)
+    if rows:
+        merge_update(a.out, 'monstats', 'Id', rows)
+    report.append('%-13s %3d monsters with Consume bonuses (consumestat)' % ('monpet', len(rows)))
+
+
 def merge_update(out, table, head, rows):
     """Adds rows (row number -> {column: value}) to the mod's update patch of table, keyed by *row, merged with what
     is there: one patch file a table and stage, its columns the union, each row's cells from both."""
@@ -2170,6 +2204,7 @@ def main():
     manifest['showItemLevel'] = True
     manifest['showMaxSockets'] = True
     engine_int_columns(a, plans, renamed, report)   # D2R's number columns the engine keeps (engine/patches/0218)
+    consume_bonuses(a, plans, report)   # monpet.txt's Consume bonuses as monstats.txt columns (engine/patches/0225)
     manifest['lootFilter'] = loot_filter(load, column, a, report)   # D2R's loot filter (engine/patches/0214)
     manifest['chronicle'] = chronicle(load, column, a, report)   # D2R's Chronicle (engine/patches/0215)
     if a.desecrated:
