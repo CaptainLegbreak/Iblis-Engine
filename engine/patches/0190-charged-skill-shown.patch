@@ -1,0 +1,46 @@
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-09 17:25:52.944025350 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-09 17:25:51.359872983 -0800
+@@ -2920,6 +2920,24 @@
+     unsigned int nSeed, int* pnGold, const char** pszItem, int* pnItemLevel, int* pnQuality, const char** pszPrefix,
+     const char** pszSuffix, const char** pszUnique, const char** pszChargedSkill, int* pnChargedLevel, int* pnCharges);
+ extern "C" int IBLIS_SkillIdByName(const char* szSkill);   // Iblis Engine: Mods.cpp
++// Iblis Engine 0190: a charged skill (stat 204: layer skill << 6 | level, value charges | most charges << 8) put where
++// Diablo II's own charged properties go, the item's stat list of flag 0x40 (ITEMMODS_AssignChargedSkill, through
++// ITEMMODS_GetOrCreateStatList): the item's description lists the charges from there, not from its base stats
++static void IBLIS_SetChargedSkill(D2UnitStrc* pItem, int nSkillId, int nLevel, int nCharges, int nMostCharges)
++{
++    if (!pItem || nSkillId < 0)
++        return;
++    D2StatListStrc* pStatList = STATLIST_GetStatListFromUnitStateOrFlag(pItem, 0, 0x40);
++    if (!pStatList)
++    {
++        pStatList = STATLIST_AllocStatList(pItem->pMemoryPool, 0x40, 0, 4, pItem->dwUnitId);
++        if (!pStatList)
++            return;
++        D2COMMON_10475_PostStatToStatList(pItem, pStatList, 1);
++        STATLIST_SetState(pStatList, 0);
++    }
++    STATLIST_SetStatValue(pStatList, 204, (nCharges & 0xFF) | ((nMostCharges & 0xFF) << 8), (unsigned short)((nSkillId << 6) | (nLevel & 0x3F)));
++}
+ const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback); // 0x006BD380
+ extern "C" int IBLIS_ModHasMonsterDrop(int nLevelId);
+ extern "C" int __cdecl _stricmp(const char* szA, const char* szB);
+@@ -3045,7 +3063,7 @@
+         {
+             const int nLevel = D2_MIN(D2_MAX(nChargedLevel, 1), 63);
+             const int nCount = D2_MIN(nCharges, 255);
+-            STATLIST_SetUnitStat(pItem, 204, nCount | (nCount << 8), (nChargedSkill << 6) | nLevel);
++            IBLIS_SetChargedSkill(pItem, nChargedSkill, nLevel, nCount, nCount);   // 0190
+         }
+     }
+     return 1;
+@@ -3122,7 +3140,7 @@
+     {
+         const int nLevel = D2_MIN(D2_MAX(nChargedLevel, 1), 63);
+         const int nMost = D2_MIN(nMaxCharges, 255), nNow = D2_MIN(D2_MAX(nCharges, 0), nMost);
+-        STATLIST_SetUnitStat(pItem, 204, nNow | (nMost << 8), (nChargedSkill << 6) | nLevel);
++        IBLIS_SetChargedSkill(pItem, nChargedSkill, nLevel, nNow, nMost);   // 0190
+     }
+     ITEMS_SetItemFlag(pItem, 0x10, bIdentified ? 1 : 0);
+     {
