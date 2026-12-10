@@ -1,0 +1,26 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-10 15:02:28.624839675 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-10 15:02:23.708675159 -0800
+@@ -3744,13 +3744,18 @@
+         IblisChronicleMark& tMark = gaIblisChronicleMarks[i];
+         if (tMark.pGame != pGame || tMark.nItemId != pItem->dwUnitId)
+             continue;
++        // the player who identified it, if it was marked for him, and each player it was marked for who is still in
++        // the game and in his party: D2R's party case, an item a party member finds counts for those there when it
++        // dropped (engine/patches/0235)
++        const unsigned int nMonster = tMark.nMonster >= 0 && tMark.nMonster < 0x3FFF ? (unsigned int)tMark.nMonster : 0x3FFF;
++        const int nParty = SUNIT_GetPartyId(pPlayer);
+         for (int nPlayer = 0; nPlayer < tMark.nPlayers; ++nPlayer)
+         {
+-            if (tMark.aPlayers[nPlayer] != pPlayer->dwUnitId)
++            D2UnitStrc* pMarked = tMark.aPlayers[nPlayer] == pPlayer->dwUnitId ? pPlayer
++                : nParty != -1 ? SUNIT_GetServerUnit(pGame, UNIT_PLAYER, tMark.aPlayers[nPlayer]) : 0;
++            if (!pMarked || (pMarked != pPlayer && SUNIT_GetPartyId(pMarked) != nParty))
+                 continue;
+-            const unsigned int nMonster = tMark.nMonster >= 0 && tMark.nMonster < 0x3FFF ? (unsigned int)tMark.nMonster : 0x3FFF;
+-            IBLIS_SendStashEvent(pPlayer, 115, (unsigned int)nType << 30 | nMonster << 16 | (unsigned int)nRow);
+-            return;
++            IBLIS_SendStashEvent(pMarked, 115, (unsigned int)nType << 30 | nMonster << 16 | (unsigned int)nRow);
+         }
+         return;
+     }

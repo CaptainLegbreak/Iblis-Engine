@@ -47,8 +47,8 @@ says it was.
 |---|---|---|
 | **Show Items toggle** | Item labels can be held or toggled. | **Done (2026-12-10, engine/patches/0221):** `-showitemstoggle` makes Alt a toggle, as D2R's "Item Name Display: Toggle". Hold stays the default, as in D2R. |
 | **Chronicle rewards** | Rewards for completed categories. | Not ported. The record and screen are done (0215, 0216). |
-| **Chronicle in a party** | An item picked up by a party member counts for players in the game when it dropped. | Not ported. Marks also aren't saved with the item. |
-| **Search and pictures** | The Chronicle and loot filter screens have a search box and item pictures. | The Chronicle's search box (0231) and its item pictures, on hover (0232), are **done**. The loot filter has neither (0217). |
+| **Chronicle in a party** | An item picked up by a party member counts for players in the game when it dropped. | **Done** (0235), on identifying, for the marked players still in the game and in the party. Marks still aren't saved with the item. |
+| **Search and pictures** | The Chronicle and loot filter screens have a search box and item pictures. | The Chronicle's search box (0231) and its item pictures, on hover (0232), and the loot filter's item search (0233) are **done**. The loot filter's list has no pictures. |
 | **Preset loot filters** | Ready-made profiles, and import from the community. | Import works (clipboard). No preset profile ships with the mod. |
 | **Shrine, set and property text** | Shrine names and phrases; `sets.UIClass`; `properties.uiRangeType`; skilldesc's 5th dsc2 line, item proc text and the hireling icon. | Dropped. These are presentation, but shrine text and item proc lines show wrong or missing text. |
 | **Spell description lines** | `spelldescstr2`/`spelldesccolor` (11–12 misc items). | Dropped. Second description line missing on those items. |
@@ -125,3 +125,7 @@ Rebuilt again at #489 (R9): the tables tool from main (0229's shard conditions, 
 four case-only duplicates of the advanced stash art (`AdvStashGems.dc6` and `advstashgems.dc6`, the same bytes),
 which Windows keeps once, as in R8. The exe is main at #489. R8's mod and exe are in `D:\Diablo II\_old`
 (`iblis-resurrected-r8`, `IblisEngine64-resurrected-r8.exe`).
+
+The engine on the PC was replaced again at #494 (0231-0234: the Chronicle's search box and pictures, the loot filter's
+item search, the screens blocking the world's hover); the mod's files are R9's, unchanged. The exe at #489 is
+`D:\Diablo II\_old\IblisEngine64-resurrected-r9.exe`.

@@ -1130,8 +1130,10 @@ X closes it.
 - **Rules:** enabled or not, Show or Hide, in order (New, Delete, Up, Down). A new rule is "Rule N".
 - **The chosen rule's tests:** rarity with ethereal/socketed, quality, the equipment and the other items'
   categories, and gold piles (-1000 to +1000 steps).
-- **Saving:** each edit saves at once, in D2R's profile code. A rule's single item codes, which the screen has no
-  text box for, are kept and counted.
+- **Items** (engine/patches/0233): the search box under the tests. Typing lists the base items whose name holds the text
+  (up to 14, over the categories); a click names or un-names the item in the rule, by code: D2R's `equipmentItemCode`
+  for an item of an equipment category, `itemCode` for another. Keys go to the box as on the Chronicle's.
+- **Saving:** each edit saves at once, in D2R's profile code.
 
 ### Chronicle
 
@@ -1142,7 +1144,8 @@ writes them).
 - **When it records:**
   - A set item or unique that drops is marked with the players in the game.
   - While the item is unidentified, its tooltip says "Eligible for Chronicle" to them.
-  - When one of them identifies it (scroll, tome or Cain), it is recorded for him. A runeword is recorded when its
+  - When one of them identifies it (scroll, tome or Cain), it is recorded for him, and for each of them still in the
+    game and in his party (engine/patches/0235). A runeword is recorded when its
     maker makes it.
   - The marks last as long as the game, as D2R's do.
 - **Where:** the record belongs to the save folder's characters, in `Chronicle.json` beside the saves. Each entry
