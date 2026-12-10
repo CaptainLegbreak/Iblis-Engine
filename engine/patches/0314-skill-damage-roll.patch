@@ -1,0 +1,167 @@
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-10 13:18:27.288540050 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-10 13:14:54.127640913 -0800
+@@ -1922,12 +1922,18 @@
+ const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback);   // Fog/Src/Excel/Excel.cpp
+ extern "C" void* IBLIS_ModSkillDamageBehaviour(const char* szSkill);   // Iblis Engine: engine/platform/Mods.cpp (0313)
+ extern "C" int IBLIS_ModSkillDamage(void* pfnBehaviour, const char* szSkill, int nSkillId, int nSkillLevel, int nCasterType,
+-    int nCharLevel, int nStrength, int nDexterity, int nEnergy, int nVitality, int* pnMin, int* pnMax);
++    int nCharLevel, int nStrength, int nDexterity, int nEnergy, int nVitality, int* pnMin, int* pnMax, int bRoll, unsigned int nRollSeed, unsigned int nCastSeed);
+ 
+-// Iblis Engine (0313): a mod's skill.damage behaviour for a skill ("damage:<skill>"), looked up once per skill; the range
+-// it gives (256ths) in place of the row's EMin/EMax, its levels and EDmgSymPerCalc: Diablo's spells grow with the
+-// character's level and Magic. 0, and the row's own, without one.
+-static int IBLIS_SkillDamageRange(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int* pnMin, int* pnMax)
++// Iblis Engine (0314): the number the server drew for the cast now running (D2Game SKILLS_ExecuteSkill), for a
++// skill.damage behaviour that rolls once a cast (Diablo's Nova)
++static unsigned int gnIblisSkillCastSeed;
++extern "C" void IBLIS_SkillDamageCastSeed(unsigned int nSeed)
++{
++    gnIblisSkillCastSeed = nSeed;
++}
++
++// Iblis Engine (0314): a skill's skill.damage behaviour ("damage:<skill>"), looked up once per skill, or null
++static void* IBLIS_SkillDamageBehaviourOf(int nSkillId)
+ {
+     static void* apBehaviours[4096];   // by skill id: unknown, none (pNone) or the behaviour
+     static void* const pNone = (void*)&apBehaviours;
+@@ -1936,21 +1942,56 @@
+         return 0;
+     }
+ 
+-    const char* szName = FOG_GetLinkNodeText(sgptDataTables->pSkillsLinker, nSkillId, 0);
+     if (!apBehaviours[nSkillId])
+     {
++        const char* szName = FOG_GetLinkNodeText(sgptDataTables->pSkillsLinker, nSkillId, 0);
+         void* pfn = szName ? IBLIS_ModSkillDamageBehaviour(szName) : 0;
+         apBehaviours[nSkillId] = pfn ? pfn : pNone;
+     }
+-    if (apBehaviours[nSkillId] == pNone)
++    return apBehaviours[nSkillId] == pNone ? 0 : apBehaviours[nSkillId];
++}
++
++// whether a skill has one (D2Game D2GAME_RollElementalDamage, before it draws for the roll)
++extern "C" int IBLIS_SkillHasDamageBehaviour(int nSkillId)
++{
++    return IBLIS_SkillDamageBehaviourOf(nSkillId) != 0;
++}
++
++// Iblis Engine (0313): a mod's skill.damage behaviour for a skill ("damage:<skill>"), looked up once per skill; the range
++// it gives (256ths) in place of the row's EMin/EMax, its levels and EDmgSymPerCalc: Diablo's spells grow with the
++// character's level and Magic. 0, and the row's own, without one.
++static int IBLIS_SkillDamageRange(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int* pnMin, int* pnMax, int bRoll = 0, unsigned int nRollSeed = 0)
++{
++    void* pfnBehaviour = IBLIS_SkillDamageBehaviourOf(nSkillId);   // Iblis Engine (0314): the lookup on its own
++    if (!pfnBehaviour)
+     {
+         return 0;
+     }
+ 
+-    return IBLIS_ModSkillDamage(apBehaviours[nSkillId], szName, nSkillId, nSkillLevel, pUnit ? (int)pUnit->dwUnitType : -1,
++    return IBLIS_ModSkillDamage(pfnBehaviour, FOG_GetLinkNodeText(sgptDataTables->pSkillsLinker, nSkillId, 0), nSkillId, nSkillLevel, pUnit ? (int)pUnit->dwUnitType : -1,
+         pUnit ? STATLIST_UnitGetStatValue(pUnit, STAT_LEVEL, 0) : 0, pUnit ? STATLIST_UnitGetStatValue(pUnit, STAT_STRENGTH, 0) : 0,
+         pUnit ? STATLIST_UnitGetStatValue(pUnit, STAT_DEXTERITY, 0) : 0, pUnit ? STATLIST_UnitGetStatValue(pUnit, STAT_ENERGY, 0) : 0,
+-        pUnit ? STATLIST_UnitGetStatValue(pUnit, STAT_VITALITY, 0) : 0, pnMin, pnMax);
++        pUnit ? STATLIST_UnitGetStatValue(pUnit, STAT_VITALITY, 0) : 0, pnMin, pnMax, bRoll, nRollSeed,
++        gnIblisSkillCastSeed);
++}
++
++static int __fastcall SKILLS_CalculateMasteryBonus(D2UnitStrc* pUnit, int nElemType, int nSrcDamage); // 0x00644C90
++
++// Iblis Engine (0314): one missile's or hit's elemental damage (256ths) rolled by the skill's skill.damage behaviour from
++// nRollSeed, or from the cast's number (IBLIS_SkillDamageCastSeed: the same for each missile one cast makes), with the
++// caster's elemental mastery as SKILLS_GetMinElemDamage adds it: Diablo's dice, in place of an even pick
++// between the range's ends. 0 when the skill has no behaviour or it rolls nothing (the range stands).
++extern "C" int IBLIS_SkillDamageRoll(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, unsigned int nRollSeed, int* pnDamage)
++{
++    D2SkillsTxt* pSkillsTxtRecord = DATATBLS_GetSkillsTxtRecord(nSkillId);
++    int nMin, nMax;
++    if (!pSkillsTxtRecord || nSkillLevel <= 0 || !pnDamage || !IBLIS_SkillDamageRange(pUnit, nSkillId, nSkillLevel, &nMin, &nMax, 1, nRollSeed) || nMin != nMax)
++    {
++        return 0;
++    }
++
++    *pnDamage = nMin + (pUnit ? SKILLS_CalculateMasteryBonus(pUnit, pSkillsTxtRecord->nEType, nMin) : 0);
++    return 1;
+ }
+ 
+ // 0x00644D50
+diff -ruN a/Source/D2Common/UNITS/Missile.cpp b/Source/D2Common/UNITS/Missile.cpp
+--- a/Source/D2Common/UNITS/Missile.cpp	2026-12-10 13:18:27.167599631 -0800
++++ b/Source/D2Common/UNITS/Missile.cpp	2026-12-10 13:14:54.128670790 -0800
+@@ -1207,6 +1207,8 @@
+     return DATATBLS_CalcEvaluateExpression(sgptDataTables->pMissCode + nCalc, sgptDataTables->nMissCodeSize - nCalc, MISSILE_GetCalcParamValue, gpfnMissileCalcFunctions, gnMissileCalcFunctionCount, &pMissileCalc);
+ }
+ 
++extern "C" int IBLIS_SkillDamageRoll(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, unsigned int nRollSeed, int* pnDamage);   // Iblis Engine: D2Common/SKILLS/Skills.cpp (0314)
++
+ // 0x0064B860
+ void __stdcall MISSILE_CalculateDamageData(D2MissileDamageDataStrc* pMissileDamageData, D2UnitStrc* pOwner, D2UnitStrc* pOrigin, D2UnitStrc* pMissile, int nLevel)
+ {
+@@ -1254,6 +1256,13 @@
+         element = pSkillsTxtRecord->nEType;
+         elementMin = SKILLS_GetMinElemDamage(pOwner, skill, nLevel, 1);
+         elementMax = SKILLS_GetMaxElemDamage(pOwner, skill, nLevel, 1);
++        // Iblis Engine (0314): a mod's skill.damage behaviour may roll this missile's damage (Diablo's dice), from a
++        // number of the missile's own that no other draw uses
++        int nRolled;
++        if (IBLIS_SkillDamageRoll(pOwner, skill, nLevel, (pMissile->pSeed.nLowSeed ^ (pMissile->pSeed.nHighSeed * 0x9E3779B1u)) + pMissile->dwUnitId * 0x01000193u, &nRolled))
++        {
++            elementMin = elementMax = nRolled;
++        }
+         elementLength = SKILLS_GetElementalLength(pOwner, skill, nLevel, 1);
+     }
+     if (pMissilesTxtRecord->nHoly & 1) pMissileDamageData->nFlags |= 0x100;
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-10 13:18:27.285488714 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-10 13:14:54.129775403 -0800
+@@ -3511,6 +3511,9 @@
+ static void IBLIS_FullLoadNote(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel);
+ extern "C" void IBLIS_EchoesRepeat(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId);   // Iblis Engine (0194)
+ 
++extern "C" int IBLIS_SkillHasDamageBehaviour(int nSkillId);   // Iblis Engine: D2Common/SKILLS/Skills.cpp (0314)
++extern "C" void IBLIS_SkillDamageCastSeed(unsigned int nSeed);
++
+ // 0x0056F7F0
+ int __fastcall SKILLS_ExecuteSkill(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int bApplyCosts, int bSkipSkillCheck, int bItemEffect)
+ {
+@@ -3526,6 +3529,13 @@
+         return 0;
+     }
+ 
++    // Iblis Engine (0314): a skill whose damage a mod's skill.damage behaviour rolls gets one number for the whole cast,
++    // drawn from the caster's seed (no other skill draws it, so 1.14d's draws stay as they were)
++    if (IBLIS_SkillHasDamageBehaviour(nSkillId))
++    {
++        IBLIS_SkillDamageCastSeed((unsigned int)SEED_RollRandomNumber(&pUnit->pSeed));
++    }
++
+     int bLivingUnit;
+     if (pUnit->dwUnitType == UNIT_PLAYER || pUnit->dwUnitType == UNIT_MONSTER)
+     {
+@@ -4753,6 +4763,9 @@
+     }
+ }
+ 
++extern "C" int IBLIS_SkillDamageRoll(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, unsigned int nRollSeed, int* pnDamage);   // Iblis Engine: D2Common/SKILLS/Skills.cpp (0314)
++extern "C" int IBLIS_SkillHasDamageBehaviour(int nSkillId);
++
+ // 0x0056E0C0
+ int __fastcall D2GAME_RollElementalDamage(D2UnitStrc* pUnit, D2DamageStrc* pDamage, int nSkillId, int nSkillLevel)
+ {
+@@ -4763,7 +4776,14 @@
+     const int nLength = SKILLS_GetElementalLength(pUnit, nSkillId, nSkillLevel, 1);
+     const int nMinDamage = SKILLS_GetMinElemDamage(pUnit, nSkillId, nSkillLevel, 1);
+     const int nMaxDamage = SKILLS_GetMaxElemDamage(pUnit, nSkillId, nSkillLevel, 1);
+-    const int nDamage = ITEMS_RollLimitedRandomNumber(&pUnit->pSeed, nMaxDamage - nMinDamage) + nMinDamage;
++    int nDamage;
++    // Iblis Engine (0314): a mod's skill.damage behaviour may roll the hit itself (Diablo's dice), from one draw of the
++    // caster's seed in place of the even pick's
++    if (!IBLIS_SkillHasDamageBehaviour(nSkillId)
++        || !IBLIS_SkillDamageRoll(pUnit, nSkillId, nSkillLevel, (unsigned int)SEED_RollRandomNumber(&pUnit->pSeed), &nDamage))
++    {
++        nDamage = ITEMS_RollLimitedRandomNumber(&pUnit->pSeed, nMaxDamage - nMinDamage) + nMinDamage;
++    }
+     SKILLS_AddElementalDamage(pUnit, pDamage, pSkillsTxtRecord->nEType, nDamage, nLength, 0, 0);
+     return nDamage;
+ }

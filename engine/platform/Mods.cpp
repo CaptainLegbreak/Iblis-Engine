@@ -6341,8 +6341,10 @@ extern "C" void* IBLIS_ModSkillDamageBehaviour(const char* szSkill)
 
 // A skill.damage behaviour's range for one caster (D2Common SKILLS_GetMinElemDamage, SKILLS_GetMaxElemDamage): 1 with
 // *pnMin and *pnMax in 256ths (never below 0, the maximum never below the minimum), 0 when it leaves the row's own.
+// With bRoll, one missile's or hit's damage rolled by the behaviour from nRollSeed or nCastSeed (D2Common
+// IBLIS_SkillDamageRoll, 0314).
 extern "C" int IBLIS_ModSkillDamage(void* pfnBehaviour, const char* szSkill, int nSkillId, int nSkillLevel, int nCasterType,
-    int nCharLevel, int nStrength, int nDexterity, int nEnergy, int nVitality, int* pnMin, int* pnMax)
+    int nCharLevel, int nStrength, int nDexterity, int nEnergy, int nVitality, int* pnMin, int* pnMax, int bRoll, unsigned int nRollSeed, unsigned int nCastSeed)
 {
     if (!pfnBehaviour || !pnMin || !pnMax)
         return 0;
@@ -6357,6 +6359,9 @@ extern "C" int IBLIS_ModSkillDamage(void* pfnBehaviour, const char* szSkill, int
     tDamage.nDexterity = nDexterity;
     tDamage.nEnergy = nEnergy;
     tDamage.nVitality = nVitality;
+    tDamage.bRoll = bRoll;   // 0314
+    tDamage.nRollSeed = nRollSeed;
+    tDamage.nCastSeed = nCastSeed;
     if (!reinterpret_cast<IblisSkillDamageFn>(pfnBehaviour)(&tDamage))
         return 0;
     *pnMin = tDamage.nMin > 0 ? tDamage.nMin : 0;
