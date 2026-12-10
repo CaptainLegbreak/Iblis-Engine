@@ -86,7 +86,7 @@ The owner asked for all of it (2026-12-10). State on 2026-12-10:
     **charstats' potion percents done** (0223, #477); **PreventTownPortal done** (0224, #478). **Open:** the
     Chronicle's rewards and party case.
 
-Also open from the tables above: `DropConditionCalc` (6 uniques), `noAlwaysSpawn` and `QuestFlagEx` in treasure, the
+Also open from the tables above: `DropConditionCalc` (6 uniques; **done**, 0227), `noAlwaysSpawn` and `QuestFlagEx` in treasure, the
 finishers' always-hit rule, the casting-feel skill columns, the skill icon's cooldown, the screens' search and item
 pictures, preset loot filter profiles.
 

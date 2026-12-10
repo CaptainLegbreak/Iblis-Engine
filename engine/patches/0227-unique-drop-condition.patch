@@ -1,0 +1,41 @@
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-10 12:53:01.247304701 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-10 12:53:00.267959695 -0800
+@@ -688,6 +688,7 @@
+ }
+ 
+ extern "C" int IBLIS_ModUniqueSpawnable(int nUnique);   // Iblis Engine: engine/platform/Mods.cpp (0147)
++static int ITEMS_IblisUniqueDropConditionHolds(D2GameStrc* pGame, int nUnique);   // Iblis Engine (0227), below
+ 
+ // 0x00556530
+ static int __stdcall ITEMS_CanUniqueItemBeDropped(D2GameStrc* pGame, D2UnitStrc* pItem)
+@@ -830,6 +831,7 @@
+   if(pUnique->nLevel>ITEMS_GetItemLevel(pItem)) continue;
+   if((unsigned int)pItemDrop->nItemIndex>0 && pItemDrop->nItemIndex-1==i) nSelected=i;
+   else if(!IBLIS_ModUniqueSpawnable(i)) continue;   // Iblis Engine (0147): D2R's spawnable, a unique only a class or recipe names
++  else if(!ITEMS_IblisUniqueDropConditionHolds(pGame,i)) continue;   // Iblis Engine (0227): D2R's DropConditionCalc
+   gUniqueSelections[nCount].nIndex=i;
+   gUniqueSelections[nCount].nRarity=nTotalRarity;
+   ++nCount;
+@@ -2528,6 +2530,21 @@
+     return ITEMS_IblisTcExpression(t) != 0;
+ }
+ 
++// Iblis Engine: a mod's uniqueitems.txt DropConditionCalc (D2R 3.4: the six PreCrafted Sunder charms,
++// cond('Difficulty', hell)): a unique whose condition is 0 is left out of the random unique roll, read with the
++// treasure class conditions' parser (engine/patches/0227).
++extern "C" int IBLIS_ModTextColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp
++extern "C" const char* IBLIS_ModColumnText(int nId, int nRecord);
++static int ITEMS_IblisUniqueDropConditionHolds(D2GameStrc* pGame, int nUnique)
++{
++    static const int nColumn = IBLIS_ModTextColumnId("uniqueitems", "dropconditioncalc");
++    const char* szCondition = IBLIS_ModColumnText(nColumn, nUnique);
++    if (!szCondition || !*szCondition)
++        return 1;
++    IblisTcCondition t = { szCondition, pGame, 0 };
++    return ITEMS_IblisTcExpression(t) != 0;
++}
++
+ // A class's entry i weight in an expansion game (its chance, from the running sums the table keeps).
+ static int ITEMS_IblisTcWeight(D2TCExShortStrc* pTC, int i)
+ {
