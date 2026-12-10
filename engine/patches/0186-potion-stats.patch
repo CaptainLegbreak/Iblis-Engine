@@ -1,0 +1,184 @@
+diff -ruN a/Source/D2Common/DATATBLS/DataTbls.cpp b/Source/D2Common/DATATBLS/DataTbls.cpp
+--- a/Source/D2Common/DATATBLS/DataTbls.cpp	2026-12-09 16:44:31.491624235 -0800
++++ b/Source/D2Common/DATATBLS/DataTbls.cpp	2026-12-09 16:26:28.718817072 -0800
+@@ -811,6 +811,16 @@
+     }
+ }
+ 
++// Iblis Engine (engine/patches/0186): an itemstatcost.txt row's number by its Stat name, -1 when the table has none (a
++// stat a mod's tables name for the engine, such as the thrown potions' stats: 1.14d's tables have none of them)
++extern "C" int IBLIS_StatIdByName(const char* szStat)
++{
++    if (!szStat || !sgtDataTables.pItemStatCostLinker)
++        return -1;
++    const int nRow = FOG_GetLinkIndex(sgtDataTables.pItemStatCostLinker, szStat, 0);
++    return nRow >= 0 && nRow < sgtDataTables.nItemStatCostTxtRecordCount ? nRow : -1;
++}
++
+ extern "C" int IBLIS_SkillExtraCalc(int nSkillId, int nCalc)
+ {
+     if (nSkillId < 0 || nSkillId >= gnIblisSkillExtraCalc || nCalc < 5 || nCalc > 10)
+diff -ruN a/Source/D2Common/ITEMS/Items.cpp b/Source/D2Common/ITEMS/Items.cpp
+--- a/Source/D2Common/ITEMS/Items.cpp	2026-12-09 16:44:31.247768153 -0800
++++ b/Source/D2Common/ITEMS/Items.cpp	2026-12-09 16:26:28.720563772 -0800
+@@ -1814,12 +1814,33 @@
+ }
+ 
+ // 0x006295B0
++// Iblis Engine (engine/patches/0186): a throwing item in the hand of a player whose class has a manifest `throwOffhand`
++// stacks the off-hand item's item_extra_stack too: all of it for a thrown potion, half for another throwing item. Only
++// such a class is looked at, so 1.14d's stacks are unchanged.
++extern "C" const char* IBLIS_ModClassThrowOffhand(int nClass);   // engine/platform/Mods.cpp (0172)
++static int IBLIS_OffhandExtraStack(D2UnitStrc* hItem)
++{
++    D2ItemDataStrc* pItemData = hItem->pItemData;
++    if (!pItemData || (pItemData->nBodyLoc != 4 && pItemData->nBodyLoc != 5))
++        return 0;
++    D2InventoryStrc* pInventory = pItemData->pExtraData.pParentInv;
++    D2UnitStrc* pOwner = pInventory ? pInventory->pOwner : 0;
++    if (!pOwner || pOwner->dwUnitType != UNIT_PLAYER || !IBLIS_ModClassThrowOffhand(pOwner->dwClassId))
++        return 0;
++    D2UnitStrc* pOther = INVENTORY_GetItemFromBodyLoc(pInventory, pItemData->nBodyLoc == 4 ? 5 : 4);
++    if (!pOther || pOther == hItem)
++        return 0;
++    const int nExtra = STATLIST_UnitGetStatValue(pOther, 254, 0);
++    return ITEMSIsA(hItem, ITEMTYPE_MISSILE_POTION) ? nExtra : nExtra / 2;
++}
++
+ int __stdcall ITEMS_GetTotalMaxStack(D2UnitStrc* hItem)
+ {
+     D2_ASSERT(hItem, 3418);
+     D2_ASSERT(hItem->dwUnitType == UNIT_ITEM, 3419);
+ 
+     int nMaxStack = ITEMS_GetMaxStack(hItem->dwClassId) + STATLIST_UnitGetStatValue(hItem, 254, 0);
++    nMaxStack += IBLIS_OffhandExtraStack(hItem);   // Iblis Engine (0186)
+     if (nMaxStack >= 511)
+     {
+         nMaxStack = 511;
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-09 16:44:31.863688481 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-09 16:44:12.808738204 -0800
+@@ -107,6 +107,8 @@
+ #include "D2ClientApi.h"
+ #include "D2GameDecls.h"
+ #include "D2GameApi.h"
++extern "C" int IBLIS_PotionRadiusStat();   // Iblis Engine (0186), D2Game SKILLS/Skills.cpp
++extern "C" int IBLIS_PotionCloudStat();
+ extern "C" int IBLIS_SkillPierceValue(D2UnitStrc* pUnit);   // Iblis Engine: with a passive's thrown-weapon layer (engine/patches/0183)
+ 
+ 
+@@ -566,7 +568,8 @@
+         pOrigin = pMissile;
+     }
+ 
+-    MISSMODE_CreatePoisonCloudHitSubmissiles(pGame, SUNIT_GetOwner(pGame, pMissile), pOrigin, pMissilesTxtRecord->wHitSubMissile[0], MISSILE_GetSkill(pMissile), MISSILE_GetLevel(pMissile), pMissilesTxtRecord->dwHitPar[0], pMissilesTxtRecord->dwHitPar[1], pMissilesTxtRecord->dwHitPar[2]);
++    MISSMODE_CreatePoisonCloudHitSubmissiles(pGame, SUNIT_GetOwner(pGame, pMissile), pOrigin, pMissilesTxtRecord->wHitSubMissile[0], MISSILE_GetSkill(pMissile), MISSILE_GetLevel(pMissile), pMissilesTxtRecord->dwHitPar[0], pMissilesTxtRecord->dwHitPar[1],
++        pMissilesTxtRecord->dwHitPar[2] + (IBLIS_PotionCloudStat() >= 0 ? STATLIST_UnitGetStatValue(pMissile, IBLIS_PotionCloudStat(), 0) : 0));   // Iblis Engine (0186): item_potion_cloud
+     return 3;
+ }
+ 
+@@ -1685,6 +1688,10 @@
+         }
+     }
+ 
++    // Iblis Engine (0186): a thrown potion's item_potion_radius (Skills.cpp, IBLIS_PotionMissileBonus)
++    if (IBLIS_PotionRadiusStat() >= 0)
++        nRange += STATLIST_UnitGetStatValue(pMissile, IBLIS_PotionRadiusStat(), 0);
++
+     const int nX = UNITS_GetXPositionInline(pMissile);
+     const int nY = UNITS_GetYPositionInline(pMissile);
+ 
+diff -ruN a/Source/D2Game/SKILLS/SkillBar.cpp b/Source/D2Game/SKILLS/SkillBar.cpp
+--- a/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-09 16:44:31.830838586 -0800
++++ b/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-09 16:26:47.008187896 -0800
+@@ -672,6 +672,8 @@
+ 
+ // 0x005D88B0
+ extern "C" int IBLIS_FormMissile(D2UnitStrc* pUnit, int nMissile);   // Iblis Engine (SkillDruid.cpp, 0166)
++extern "C" void SKILLS_ApplyPotionBonusToMissile(D2UnitStrc* pUnit, D2UnitStrc* pMissile, D2UnitStrc* pWeapon);   // Iblis Engine (0186), Skills.cpp
++
+ int __fastcall SKILLS_SrvDo074_DoubleThrow(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+@@ -708,6 +710,7 @@
+         STATLIST_AddUnitStat(pMissile, 19, SKILLS_GetToHitFactor(pUnit, nSkillId, nSkillLevel), 0);
+         const int nDamagePercent = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
+         STATLIST_AddUnitStat(pMissile, 25, nDamagePercent, 0);
++        SKILLS_ApplyPotionBonusToMissile(pUnit, pMissile, pItem);   // Iblis Engine (0186)
+     }
+ 
+     return 1;
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-09 16:44:31.837710999 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-09 16:44:12.810260451 -0800
+@@ -1429,11 +1429,70 @@
+     return 0;
+ }
+ 
++// Iblis Engine (engine/patches/0186): a thrown item's missile takes the thrower's thrown potion stats, when a mod's
++// itemstatcost.txt names them: item_potion_damage, more elemental damage percent for a thrown potion's missile (added to
++// its masteries, which its fire, cold, lightning and poison rolls read), half of it as damage percent for another
++// thrown weapon's; item_potion_strength, that percent of his Strength plus his level added to it for a potion (a
++// potion scaling as a weapon does); item_potion_radius, sub-tiles added to an exploding potion's radius (server hit
++// 44); item_potion_cloud, loops added to a gas potion's cloud (server hit 2). Each is his unlayered value plus what a
++// passive with passiveitype `thro` keeps in that layer. Without the rows nothing changes.
++extern "C" int IBLIS_StatIdByName(const char* szStat);   // D2Common DATATBLS/DataTbls.cpp
++static int IBLIS_PotionStat(const char* szStat, int* pCache)
++{
++    if (*pCache == -2)
++        *pCache = IBLIS_StatIdByName(szStat);
++    return *pCache;
++}
++extern "C" int IBLIS_PotionRadiusStat() { static int n = -2; return IBLIS_PotionStat("item_potion_radius", &n); }
++extern "C" int IBLIS_PotionCloudStat() { static int n = -2; return IBLIS_PotionStat("item_potion_cloud", &n); }
++static int IBLIS_UnitPotionValue(D2UnitStrc* pUnit, int nStat)
++{
++    return nStat < 0 ? 0 : STATLIST_UnitGetStatValue(pUnit, nStat, 0) + STATLIST_UnitGetStatValue(pUnit, nStat, ITEMTYPE_THROWN_WEAPON);
++}
++static void IBLIS_PotionMissileBonus(D2UnitStrc* pUnit, D2UnitStrc* pMissile, D2UnitStrc* pWeapon)
++{
++    static int nDamageStat = -2, nStrengthStat = -2;
++    const int nDamage = IBLIS_PotionStat("item_potion_damage", &nDamageStat);
++    const int nStrength = IBLIS_PotionStat("item_potion_strength", &nStrengthStat);
++    const int nRadius = IBLIS_PotionRadiusStat();
++    const int nCloud = IBLIS_PotionCloudStat();
++    if (nDamage < 0 && nStrength < 0 && nRadius < 0 && nCloud < 0)
++        return;
++    if (!ITEMSIsA(pWeapon, ITEMTYPE_THROWN_WEAPON) && !ITEMSIsA(pWeapon, ITEMTYPE_MISSILE_POTION))
++        return;
++    int nPercent = IBLIS_UnitPotionValue(pUnit, nDamage);
++    if (!ITEMSIsA(pWeapon, ITEMTYPE_MISSILE_POTION))
++    {
++        if (nPercent / 2)
++            STATLIST_SetUnitStat(pMissile, STAT_DAMAGEPERCENT, STATLIST_UnitGetStatValue(pMissile, STAT_DAMAGEPERCENT, 0) + nPercent / 2, 0);
++        return;
++    }
++    const int nScale = IBLIS_UnitPotionValue(pUnit, nStrength);
++    if (nScale > 0)
++        nPercent += (STATLIST_UnitGetStatValue(pUnit, STAT_STRENGTH, 0) + STATLIST_UnitGetStatValue(pUnit, STAT_LEVEL, 0)) * nScale / 100;
++    if (nPercent)
++    {
++        static const int anMasteries[4] = { STAT_PASSIVE_FIRE_MASTERY, STAT_PASSIVE_COLD_MASTERY, STAT_PASSIVE_LTNG_MASTERY, STAT_PASSIVE_POIS_MASTERY };
++        for (int i = 0; i < 4; ++i)
++            STATLIST_SetUnitStat(pMissile, anMasteries[i], STATLIST_UnitGetStatValue(pMissile, anMasteries[i], 0) + nPercent, 0);
++    }
++    if (nRadius >= 0 && IBLIS_UnitPotionValue(pUnit, nRadius))
++        STATLIST_SetUnitStat(pMissile, nRadius, IBLIS_UnitPotionValue(pUnit, nRadius), 0);
++    if (nCloud >= 0 && IBLIS_UnitPotionValue(pUnit, nCloud))
++        STATLIST_SetUnitStat(pMissile, nCloud, IBLIS_UnitPotionValue(pUnit, nCloud), 0);
++}
++extern "C" void SKILLS_ApplyPotionBonusToMissile(D2UnitStrc* pUnit, D2UnitStrc* pMissile, D2UnitStrc* pWeapon)
++{
++    if (pUnit && pMissile && pWeapon)
++        IBLIS_PotionMissileBonus(pUnit, pMissile, pWeapon);
++}
++
+ // 0x0056C600
+ void __fastcall SKILLS_ApplyWeaponBonusToMissile(D2UnitStrc* pUnit, D2UnitStrc* pMissile, D2UnitStrc* pWeapon)
+ {
+     if (pUnit && pMissile && pWeapon)
+     {
++        IBLIS_PotionMissileBonus(pUnit, pMissile, pWeapon);   // Iblis Engine (0186)
+         const int nToHit = STATLIST_UnitGetStatValue(pMissile, STAT_TOHIT, 0);
+         const int nToHitBonus = D2Common_11024(pUnit, pWeapon, 0, 0, 0);
+         STATLIST_SetUnitStat(pMissile, STAT_TOHIT, nToHitBonus + nToHit, 0);
