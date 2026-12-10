@@ -66,13 +66,33 @@ says it was.
 
 ## Suggested order (one PR each)
 
-1. Hell level-85 areas (tool only).
-2. Terror Zones on with the mod (manifest switch).
-3. `nopreventmonsterheal`, `CannotHerald`, `ShieldBlockOverride`.
-4. difficultylevels' mercenary, Prime Evil and Fire Enchanted numbers.
-5. `localdelay`/`globaldelay`, then `alwayshit` and `prgchargesconsumed`.
-6. monstats2 `limitCorpses`/`hidedead`.
-7. The Show Items toggle.
-8. Whirlwind's stop functions.
-9. monpet; then levelgroups/actinfo with D2R's zone order.
-10. The vendor columns, charstats, and the Chronicle's rewards and party case.
+The owner asked for all of it (2026-12-10). State on 2026-12-10:
+
+1. Hell level-85 areas (tool only). **Done** (#467).
+2. Terror Zones on with the mod (manifest switch). **Done** (#468).
+3. `nopreventmonsterheal`, `CannotHerald`, `ShieldBlockOverride`. **Done** (0218, #469), with `CannotDesecrate`.
+4. difficultylevels' mercenary, Prime Evil and Fire Enchanted numbers. **Done** (0219, #471): only the Fire Enchanted
+   explosion differed from 1.14d's code.
+5. `localdelay`/`globaldelay`, then `alwayshit` and `prgchargesconsumed`. **Done** (0220, #473), with
+   `MinimumCastingDelay`.
+6. monstats2 `limitCorpses`/`hidedead`. **Open:** what they do on screen is data (monumod `hidedead`, the state);
+   where D2R reads `limitCorpses` was not found.
+7. The Show Items toggle. **Done** (0221, #474).
+8. Whirlwind's stop functions. **Done** (0222, #475).
+9. monpet; then levelgroups/actinfo with D2R's zone order. **Open:** monpet's Consume bonuses (consumestat/calc, whose
+   formulas use D2R's `sksrc` and `diff`), its level-20 bind rows; D2R's Terror Zone schedule.
+10. The vendor columns, charstats, and the Chronicle's rewards and party case. **Vendors** were already carried;
+    **charstats' potion percents done** (0223, #477); **PreventTownPortal done** (0224, #478). **Open:** the
+    Chronicle's rewards and party case.
+
+Also open from the tables above: `DropConditionCalc` (6 uniques), `noAlwaysSpawn` and `QuestFlagEx` in treasure, the
+finishers' always-hit rule, the casting-feel skill columns, the skill icon's cooldown, the screens' search and item
+pictures, preset loot filter profiles.
+
+## On the owner's PC (2026-12-10)
+
+The mod was rebuilt with the tools at #478 (R6's command lines, docs/RESURRECTED.md) and put in
+`D:\Diablo II\Mods\iblis-resurrected`, with the Worldstone Shard's drop sound copied over; R6's copy went to
+`D:\Diablo II\_old\iblis-resurrected-r6`. The engine at #478 is `IblisEngine64-resurrected.exe` (R6's in `_old`).
+The reports differ from R6's only where these steps changed the tables. The profile is unchanged: the manifest turns
+the Terror Zones on.
