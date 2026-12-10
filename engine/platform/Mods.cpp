@@ -239,6 +239,8 @@ struct Mod
     bool bShowItemLevel = false;        // "showItemLevel": an item's level in its tooltip (IBLIS_ModShowItemLevel)
     bool bShowMaxSockets = false;       // "showMaxSockets": an unsocketed item's most sockets in its tooltip
     std::shared_ptr<LootData> pLootFilter;   // "lootFilter": D2R's loot filter categories (IBLIS_LootFilterShows)
+    bool bChronicle = false;            // "chronicle": D2R's Chronicle (IBLIS_ModChronicle, engine/patches/0215)
+    std::set<std::string> aChronicleExcluded[2];   // its "exclude": the set items [0] and uniques [1] it leaves out
     bool bRotw = false;                 // "d2rMode": "rotw": the game plays as D2R's Reign of the Warlock mode (IBLIS_ModRotw)
     std::vector<ModForm> aForms;        // "forms": weapon-picked shape-shift forms (IBLIS_ModForm...)
     std::vector<ModPull> aPulls;        // "pulls": skills whose missiles pull (IBLIS_ModPull...)
@@ -1048,6 +1050,33 @@ void ReadManifest(Mod& tMod)
             if (pShow->eType != Json::Bool)
                 Fail("The mod \"" + tMod.sId + "\": \"" + szKey + "\" in manifest.json is true or false.");
             (std::string(szKey) == "showItemLevel" ? tMod.bShowItemLevel : tMod.bShowMaxSockets) = pShow->bValue;
+        }
+    }
+    if (const Json* pChronicle = tManifest.Get("chronicle"))
+    {
+        const std::string sBad = "The mod \"" + tMod.sId + "\": \"chronicle\" in manifest.json is {\"exclude\": {\"sets\": [set item, ...], "
+            "\"uniques\": [unique item, ...]}}, by their index names.";
+        if (pChronicle->eType != Json::Object)
+            Fail(sBad);
+        tMod.bChronicle = true;
+        if (const Json* pExclude = pChronicle->Get("exclude"))
+        {
+            if (pExclude->eType != Json::Object)
+                Fail(sBad);
+            for (int nType = 0; nType < 2; ++nType)
+            {
+                const Json* pList = pExclude->Get(nType ? "uniques" : "sets");
+                if (!pList)
+                    continue;
+                if (pList->eType != Json::Array)
+                    Fail(sBad);
+                for (const Json& tName : pList->aItems)
+                {
+                    if (tName.eType != Json::String)
+                        Fail(sBad);
+                    tMod.aChronicleExcluded[nType].insert(tName.sValue);
+                }
+            }
         }
     }
     if (const Json* pLoot = tManifest.Get("lootFilter"))
@@ -9116,4 +9145,188 @@ extern "C" void IBLIS_LootFilterCommand(const char* szArgs, char* szOut, int nOu
         memcpy(szOut, sAnswer.data(), nCopy);
         szOut[nCopy] = 0;
     }
+}
+
+// ---- D2R's Chronicle (engine/patches/0215) ----
+// With a mod whose manifest has "chronicle", the game records the set items and uniques its player identifies and the
+// runewords he makes, as D2R's Chronicle does (D2Game GAME/Clients.cpp tells the client; D2Client UI/text.cpp records).
+// The record is kept for every character of the save folder in Chronicle.json beside the saves: {"entries": [{"type":
+// 0 set item, 1 unique, 2 runeword, "key": its index name, "name": its name as shown, "foundBy": the character,
+// "droppedBy": the monster, "time": seconds since 1970}, ...]}, in the order found.
+namespace
+{
+struct ChronicleEntry
+{
+    int nType;
+    std::string sKey, sName, sFoundBy, sDroppedBy;
+    long long nTime;
+};
+
+struct ChronicleState
+{
+    bool bLoaded = false;
+    std::vector<ChronicleEntry> aEntries;
+};
+
+ChronicleState& Chronicle()
+{
+    static ChronicleState tState;
+    return tState;
+}
+
+std::string ChronicleFile()
+{
+    char szFolder[MAX_PATH] = {};
+    FOG_GetSavePath(szFolder, sizeof(szFolder));
+    return std::string(szFolder) + "Chronicle.json";
+}
+
+const Mod* ChronicleMod()
+{
+    for (const auto& pMod : State().aMods)
+        if (pMod->bChronicle)
+            return pMod.get();
+    return nullptr;
+}
+
+void ChronicleLoad()
+{
+    ChronicleState& tState = Chronicle();
+    tState = ChronicleState();
+    tState.bLoaded = true;
+    const std::string sText = ReadDiskFile(ChronicleFile());
+    if (sText.empty())
+        return;
+    Json tFile;
+    JsonReader tReader(sText);
+    if (!tReader.Read(tFile) || tFile.eType != Json::Object)
+        return;
+    const Json* pEntries = tFile.Get("entries");
+    if (!pEntries || pEntries->eType != Json::Array)
+        return;
+    for (const Json& tEntry : pEntries->aItems)
+    {
+        const Json* pType = tEntry.Get("type");
+        const Json* pKey = tEntry.Get("key");
+        if (!pType || pType->eType != Json::Number || !pKey || pKey->eType != Json::String)
+            continue;
+        ChronicleEntry tOut;
+        tOut.nType = (int)pType->fValue;
+        tOut.sKey = pKey->sValue;
+        if (const Json* p = tEntry.Get("name")) tOut.sName = p->sValue;
+        if (const Json* p = tEntry.Get("foundBy")) tOut.sFoundBy = p->sValue;
+        if (const Json* p = tEntry.Get("droppedBy")) tOut.sDroppedBy = p->sValue;
+        const Json* pTime = tEntry.Get("time");
+        tOut.nTime = pTime && pTime->eType == Json::Number ? (long long)pTime->fValue : 0;
+        tState.aEntries.push_back(tOut);
+    }
+}
+
+bool ChronicleSave()
+{
+    std::string sOut = "{\"entries\": [";
+    const auto& aEntries = Chronicle().aEntries;
+    for (size_t i = 0; i < aEntries.size(); ++i)
+    {
+        Json tEntry;
+        tEntry.eType = Json::Object;
+        Json t;
+        t.eType = Json::Number; t.fValue = aEntries[i].nType; tEntry.aMembers.emplace_back("type", t);
+        t = Json(); t.eType = Json::String; t.sValue = aEntries[i].sKey; tEntry.aMembers.emplace_back("key", t);
+        t.sValue = aEntries[i].sName; tEntry.aMembers.emplace_back("name", t);
+        t.sValue = aEntries[i].sFoundBy; tEntry.aMembers.emplace_back("foundBy", t);
+        t.sValue = aEntries[i].sDroppedBy; tEntry.aMembers.emplace_back("droppedBy", t);
+        t = Json(); t.eType = Json::Number; t.fValue = (double)aEntries[i].nTime; tEntry.aMembers.emplace_back("time", t);
+        sOut += i ? ",\n" : "\n";
+        JsonWrite(tEntry, sOut);
+    }
+    sOut += "\n]}\n";
+    return WriteDiskFile(ChronicleFile(), sOut);
+}
+
+ChronicleState& ChronicleLoaded()
+{
+    if (!Chronicle().bLoaded)
+        ChronicleLoad();
+    return Chronicle();
+}
+}   // namespace
+
+// Whether a mod of the game has D2R's Chronicle.
+extern "C" int IBLIS_ModChronicle()
+{
+    return ChronicleMod() != nullptr;
+}
+
+// Whether the Chronicle leaves out a set item (0) or a unique (1), by its index name (D2R's disableChronicle).
+extern "C" int IBLIS_ModChronicleExcluded(int nType, const char* szName)
+{
+    const Mod* pMod = ChronicleMod();
+    return pMod && szName && nType >= 0 && nType < 2 && pMod->aChronicleExcluded[nType].count(szName) != 0;
+}
+
+// Records an entry (UTF-8 texts); 1 when it is new, 0 when the Chronicle has it already.
+extern "C" int IBLIS_ChronicleRecord(int nType, const char* szKey, const char* szName, const char* szFoundBy, const char* szDroppedBy)
+{
+    if (!ChronicleMod() || !szKey)
+        return 0;
+    ChronicleState& tState = ChronicleLoaded();
+    for (const ChronicleEntry& tEntry : tState.aEntries)
+        if (tEntry.nType == nType && tEntry.sKey == szKey)
+            return 0;
+    tState.aEntries.push_back({nType, szKey, szName ? szName : "", szFoundBy ? szFoundBy : "", szDroppedBy ? szDroppedBy : "",
+                               (long long)time(nullptr)});
+    ChronicleSave();
+    return 1;
+}
+
+// Whether the Chronicle has an entry.
+extern "C" int IBLIS_ChronicleHas(int nType, const char* szKey)
+{
+    if (!ChronicleMod() || !szKey)
+        return 0;
+    for (const ChronicleEntry& tEntry : ChronicleLoaded().aEntries)
+        if (tEntry.nType == nType && tEntry.sKey == szKey)
+            return 1;
+    return 0;
+}
+
+// How many entries of a type it has.
+extern "C" int IBLIS_ChronicleFound(int nType)
+{
+    int n = 0;
+    if (ChronicleMod())
+        for (const ChronicleEntry& tEntry : ChronicleLoaded().aEntries)
+            n += tEntry.nType == nType;
+    return n;
+}
+
+// The nth newest entry as a line (UTF-8): its name, who found it, what dropped it and when; 0 past the last.
+extern "C" int IBLIS_ChronicleRecent(int nIndex, char* szOut, int nOut)
+{
+    if (!ChronicleMod() || !szOut || nOut <= 0)
+        return 0;
+    const auto& aEntries = ChronicleLoaded().aEntries;
+    if (nIndex < 0 || nIndex >= (int)aEntries.size())
+        return 0;
+    const ChronicleEntry& tEntry = aEntries[aEntries.size() - 1 - (size_t)nIndex];
+    std::string sLine = tEntry.sName.empty() ? tEntry.sKey : tEntry.sName;
+    if (!tEntry.sFoundBy.empty())
+        sLine += ", found by " + tEntry.sFoundBy;
+    if (!tEntry.sDroppedBy.empty())
+        sLine += ", dropped by " + tEntry.sDroppedBy;
+    if (tEntry.nTime > 0)
+    {
+        const time_t nTime = (time_t)tEntry.nTime;
+        if (const tm* pTm = localtime(&nTime))
+        {
+            char szWhen[32];
+            strftime(szWhen, sizeof(szWhen), "%m/%d/%Y, %H:%M", pTm);   // D2R's ChronicleEntryFoundTimestampFormat
+            sLine += std::string(", ") + szWhen;
+        }
+    }
+    const size_t nCopy = std::min(sLine.size(), (size_t)nOut - 1);
+    memcpy(szOut, sLine.data(), nCopy);
+    szOut[nCopy] = 0;
+    return 1;
 }

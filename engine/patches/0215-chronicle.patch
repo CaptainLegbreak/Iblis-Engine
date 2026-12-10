@@ -1,0 +1,407 @@
+diff -ruN a/Source/D2Client/UI/chat.cpp b/Source/D2Client/UI/chat.cpp
+--- a/Source/D2Client/UI/chat.cpp	2026-12-10 04:03:28.875428359 -0800
++++ b/Source/D2Client/UI/chat.cpp	2026-12-10 03:55:09.481044190 -0800
+@@ -19,6 +19,8 @@
+ #include "D2Unicode.h"
+ #include "D2WinSplitText.h"
+ #include "D2ClientChatCommand.h"
++#include "D2LevelTxt.h"
++#include "D2TxtItems.h"
+ #include "FogApi.h"
+ #include "StormApi.h"
+ #include "D2CommonApi.h"
+@@ -1587,6 +1589,47 @@
+     }
+ }
+ 
++// Iblis Engine: D2R's Chronicle in chat (engine/patches/0215): /chronicle shows how much of it the save folder's
++// characters have found (D2R's three lists: uniques, sets, runewords; the uniques D2R's tables enable and the runewords
++// they complete, less what the mod leaves out) and the newest entries, until the Chronicle's own screen.
++extern "C" int IBLIS_ModChronicle();                                          // engine/platform/Mods.cpp
++extern "C" int IBLIS_ModChronicleExcluded(int nType, const char* szName);
++extern "C" int IBLIS_ChronicleFound(int nType);
++extern "C" int IBLIS_ChronicleRecent(int nIndex, char* szOut, int nOut);
++D2RuneDataTbl* __fastcall DATATBLS_GetRuneDataTables(); // 0x00639CB0
++static void IBLIS_ChronicleChatLine(const char* szLine)
++{
++    Unicode wszLine[0x101];
++    const int nChars = MultiByteToWideChar(65001, 0, szLine, -1, (wchar_t*)wszLine, 0x100);
++    wszLine[nChars > 0 ? nChars - 1 : 0].wChar = 0;
++    TEXT_PrintChatLine(wszLine, 4);
++}
++
++static void IBLIS_ChronicleChat()
++{
++    if (!IBLIS_ModChronicle())
++    {
++        IBLIS_ChronicleChatLine("No mod of this game has the Chronicle.");
++        return;
++    }
++    int aTotal[3] = {};
++    for (int i = 0; i < sgptDataTables->nSetItemsTxtRecordCount; ++i)
++        aTotal[0] += !IBLIS_ModChronicleExcluded(0, sgptDataTables->pSetItemsTxt[i].szName);
++    for (int i = 0; i < sgptDataTables->nUniqueItemsTxtRecordCount; ++i)
++        aTotal[1] += (sgptDataTables->pUniqueItemsTxt[i].nUniqueItemFlags[0] & 1) && !IBLIS_ModChronicleExcluded(1, sgptDataTables->pUniqueItemsTxt[i].szName);
++    if (D2RuneDataTbl* pRunes = DATATBLS_GetRuneDataTables())
++        for (int i = 0; i < pRunes->nRunesTxtRecordCount; ++i)
++            aTotal[2] += pRunes->pRunesTxt[i].nComplete != 0;
++    static const char* const aszNames[3] = { "Sets", "Uniques", "Runewords" };
++    char szLine[512];
++    sprintf(szLine, "Chronicle: Uniques %d / %d, Sets %d / %d, Runewords %d / %d", IBLIS_ChronicleFound(1), aTotal[1],
++            IBLIS_ChronicleFound(0), aTotal[0], IBLIS_ChronicleFound(2), aTotal[2]);
++    (void)aszNames;
++    IBLIS_ChronicleChatLine(szLine);
++    for (int i = 0; i < 5 && IBLIS_ChronicleRecent(i, szLine, sizeof(szLine)); ++i)
++        IBLIS_ChronicleChatLine(szLine);
++}
++
+ // 0x0047C420
+ static void __stdcall CHAT_HandleChatCommand(const Unicode* pLine, char* szText, int nSkip)
+ {
+@@ -1595,6 +1638,12 @@
+     tSend.nLang = gnLanguageId;
+     char* pText = nSkip + szText;
+     char* pCommand = pText;
++    if (!_stricmp(pText, "/chronicle"))
++    {
++        IBLIS_ChronicleChat();   // Iblis Engine: D2R's Chronicle (0215)
++        UI_SetUIVar(5, 1, 0);
++        return;
++    }
+     if (!_strnicmp(pText, "/lootfilter", 11) && (!pText[11] || pText[11] == ' '))
+     {
+         // Iblis Engine: the loot filter's profiles (0214)
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-10 04:03:28.866135777 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-10 03:55:05.054812914 -0800
+@@ -2914,6 +2914,26 @@
+ // with no sockets yet whose type and level allow some (ITEMS_GetMaxSockets: the most the cube or Larzuk can give it)
+ extern "C" int IBLIS_ModShowItemInfo(int nWhich);   // engine/platform/Mods.cpp
+ unsigned char __stdcall ITEMS_GetMaxSockets(D2UnitStrc* pItem);
++// Iblis Engine: D2R's Chronicle (engine/patches/0215). The items the server marked for the player when they dropped
++// (event 0x5A type 114, D2Game GAME/Clients.cpp): while one is unidentified its tooltip says "Eligible for Chronicle"
++// (D2R's ChronicleEligibilityNotice, 0x1402C23C0). The newest 256 are kept.
++extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);   // engine/platform/Mods.cpp
++static unsigned int gaIblisChronicleEligible[256];
++static int gnIblisChronicleEligible;
++extern "C" void IBLIS_InvChronicleEligible(unsigned int nItemId)
++{
++    gaIblisChronicleEligible[gnIblisChronicleEligible] = nItemId + 1;
++    gnIblisChronicleEligible = (gnIblisChronicleEligible + 1) % 256;
++}
++
++static int IBLIS_InvChronicleIsEligible(D2UnitStrc* pItem)
++{
++    for (int i = 0; i < 256; ++i)
++        if (gaIblisChronicleEligible[i] == pItem->dwUnitId + 1)
++            return 1;
++    return 0;
++}
++
+ static void IBLIS_AppendItemInfo(D2UnitStrc* pItem, Unicode* pText)
+ {
+     pText->wChar = 0;
+@@ -2944,6 +2964,16 @@
+         pText[n++].wChar = (unsigned char)*p;
+         pText[n].wChar = 0;
+     }
++    if (!ITEMS_CheckItemFlag(pItem, 0x10, __LINE__, __FILE__) && IBLIS_InvChronicleIsEligible(pItem))
++    {
++        const wchar_t* pNotice = 0;
++        if (!IBLIS_ModStringByKey("ChronicleEligibilityNotice", &pNotice) || !pNotice)
++            pNotice = L"Eligible for Chronicle";
++        for (int i = 0; pNotice[i] && n < 0xF0; ++i)
++            pText[n++].wChar = pNotice[i];
++        pText[n].wChar = 0;
++        sub_00526700(pText, D2LANG_GetStringFromTblIndex(0xF9E));
++    }
+ }
+ 
+ // 0x00485170
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-10 04:03:28.867330662 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-10 03:55:47.141104374 -0800
+@@ -40,6 +40,8 @@
+ #include "D2ClientTextBox.h"
+ #include "D2ClientQuestText.h"
+ #include "D2ClientKeyConfig.h"
++#include "D2Records.h"
++#include "D2TxtItems.h"
+ #include "FogApi.h"
+ #include "StormApi.h"
+ #include "D2Packets.h"
+@@ -2233,6 +2235,92 @@
+ // IBLIS_SendTerrorActs: event type 96, which 1.14d's server never sends), for the automap (UI/automap.cpp).
+ int gnIblisTerrorActs;
+ extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
++
++// Iblis Engine: D2R's Chronicle (engine/patches/0215). The server's word that the player found an entry (event 0x5A
++// type 115, D2Game GAME/Clients.cpp): it is recorded (engine/platform/Mods.cpp) with its name, who found it and what
++// dropped it, and a new one is announced in D2R's words.
++extern "C" int IBLIS_ChronicleRecord(int nType, const char* szKey, const char* szName, const char* szFoundBy, const char* szDroppedBy);
++extern "C" void IBLIS_InvChronicleEligible(unsigned int nItemId);   // UI/inv.cpp
++D2RuneDataTbl* __fastcall DATATBLS_GetRuneDataTables(); // 0x00639CB0
++
++static void IBLIS_TextUtf8(const Unicode* pText, char* szOut, int nOut)
++{
++    int n = 0;
++    for (; pText && pText->wChar && n < nOut - 4; ++pText)
++    {
++        const unsigned int c = pText->wChar;
++        if (c < 0x80)
++            szOut[n++] = (char)c;
++        else if (c < 0x800)
++        {
++            szOut[n++] = (char)(0xC0 | (c >> 6));
++            szOut[n++] = (char)(0x80 | (c & 0x3F));
++        }
++        else
++        {
++            szOut[n++] = (char)(0xE0 | (c >> 12));
++            szOut[n++] = (char)(0x80 | ((c >> 6) & 0x3F));
++            szOut[n++] = (char)(0x80 | (c & 0x3F));
++        }
++    }
++    szOut[n] = 0;
++}
++
++static void IBLIS_TextChronicleRecorded(unsigned int dwParam, Unicode* wszBuffer)
++{
++    const int nType = (int)(dwParam >> 30);
++    const int nMonster = (int)((dwParam >> 16) & 0x3FFF);
++    const int nRow = (int)(dwParam & 0xFFFF);
++    const char* szKey = 0;
++    const Unicode* pName = 0;
++    if (nType == 1 && nRow < sgptDataTables->nUniqueItemsTxtRecordCount)
++    {
++        szKey = sgptDataTables->pUniqueItemsTxt[nRow].szName;
++        pName = D2LANG_GetStringFromTblIndex(sgptDataTables->pUniqueItemsTxt[nRow].wTblIndex);
++    }
++    else if (nType == 0 && nRow < sgptDataTables->nSetItemsTxtRecordCount)
++    {
++        szKey = sgptDataTables->pSetItemsTxt[nRow].szName;
++        pName = D2LANG_GetStringFromTblIndex(sgptDataTables->pSetItemsTxt[nRow].wTblIndex);
++    }
++    else if (nType == 2)
++    {
++        D2RuneDataTbl* pTable = DATATBLS_GetRuneDataTables();
++        if (pTable && nRow < pTable->nRunesTxtRecordCount)
++        {
++            szKey = pTable->pRunesTxt[nRow].szName;
++            pName = D2LANG_GetStringFromTblIndex(pTable->pRunesTxt[nRow].wStringId);
++        }
++    }
++    if (!szKey)
++        return;
++    char szName[256], szMonster[128] = "", szFoundBy[32] = "";
++    IBLIS_TextUtf8(pName, szName, sizeof(szName));
++    if (nMonster != 0x3FFF)
++        if (D2MonStatsTxt* pMonster = DATATBLS_GetMonStatsTxtRecord(nMonster))
++            IBLIS_TextUtf8(D2LANG_GetStringFromTblIndex(pMonster->wNameStr), szMonster, sizeof(szMonster));
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    if (pPlayer && pPlayer->pPlayerData)
++    {
++        const char* szPlayer = (const char*)pPlayer->pPlayerData;   // its szName, at 0
++        for (int i = 0; i < 15 && szPlayer[i]; ++i)
++            szFoundBy[i] = szPlayer[i], szFoundBy[i + 1] = 0;
++    }
++    if (!IBLIS_ChronicleRecord(nType, szKey, szName, szFoundBy, szMonster))
++        return;
++    const wchar_t* pPrefix = 0;
++    if (!IBLIS_ModStringByKey("ChronicleItemFoundPrefix", &pPrefix) || !pPrefix)
++        pPrefix = L"Chronicle Item Discovered";
++    int n = 0;
++    for (; pPrefix[n] && n < 0x80; ++n)
++        wszBuffer[n].wChar = pPrefix[n];
++    wszBuffer[n++].wChar = ':';
++    wszBuffer[n++].wChar = ' ';
++    for (int i = 0; pName && pName[i].wChar && n < 0x130; ++i)
++        wszBuffer[n++] = pName[i];
++    wszBuffer[n].wChar = 0;
++    TEXT_PrintChatLine(wszBuffer, 4);
++}
+ extern "C" void IBLIS_InvSetSharedGold(unsigned int nGold);
+ extern "C" void IBLIS_InvSetAdvStashCount(unsigned int nParam);   // Iblis Engine: UI/inv.cpp (0210)
+ extern "C" void IBLIS_InvSetAdvStashCube(unsigned int nHasCube);   // Iblis Engine: UI/inv.cpp (0211)   // Iblis Engine: UI/inv.cpp (0115)
+@@ -2335,6 +2423,16 @@
+         SOUNDINST_PlaySound((int)pPacket->dwParam, 0, 0, 0, 0);   // Iblis Engine: a quest's sound (D2Game/GAME/Clients.cpp, 0121)
+         return;
+     }
++    if (pPacket->nType == 114)
++    {
++        IBLIS_InvChronicleEligible(pPacket->dwParam);   // Iblis Engine: an item eligible for D2R's Chronicle (UI/inv.cpp, 0215)
++        return;
++    }
++    if (pPacket->nType == 115)
++    {
++        IBLIS_TextChronicleRecorded(pPacket->dwParam, wszBuffer);   // Iblis Engine: a Chronicle entry found (0215)
++        return;
++    }
+     if (pPacket->nType == 113)
+     {
+         IBLIS_InvSetAdvStashCube(pPacket->dwParam);   // Iblis Engine: the cube on the advanced stash tabs (UI/inv.cpp, 0211)
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-10 04:03:28.790878737 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-10 04:03:27.442726933 -0800
+@@ -34,6 +34,7 @@
+ #include "D2Primitives.h"
+ #include "D2DrlgRooms.h"
+ #include "D2LevelTxt.h"
++#include "D2TxtItems.h"
+ #include "D2ItemModes.h"
+ #include "D2ObjModes.h"
+ #include "D2Unicode.h"
+@@ -3664,3 +3665,105 @@
+     *ppClientInfo = pClient->pClientInfo;
+ }
+ 
++// Iblis Engine: D2R's Chronicle (engine/patches/0215; docs/RESURRECTED.md, R5). With a mod whose manifest has
++// "chronicle" (engine/platform/Mods.cpp), a set item or unique that drops is marked with the players in the game then
++// (D2R's item "Chronicle Data", 0x14036CAF0; at most 8) and the monster it dropped from. Each of those players' clients
++// is told (event 0x5A type 114, the item's id), and shows "Eligible for Chronicle" on it while it is unidentified.
++// When one of them identifies it (0x1404247D0), his client is told the entry (event 0x5A type 115: the type << 30 |
++// the monster << 16 | the row, the type 0 set item, 1 unique, 2 runeword; the monster 0x3FFF for none) and records it.
++// A runeword made is told the same way, with no monster. The marks are kept while the game runs, as D2R keeps them
++// (not saved: an item identified in a later game counts for no one), the oldest given up after 1024.
++extern "C" int IBLIS_ModChronicle();                                          // engine/platform/Mods.cpp
++extern "C" int IBLIS_ModChronicleExcluded(int nType, const char* szName);
++D2RuneDataTbl* __fastcall DATATBLS_GetRuneDataTables(); // 0x00639CB0
++int __stdcall ITEMS_CheckItemFlag(D2UnitStrc* pItem, unsigned int dwFlag, int nLine, const char* szFile); // 0x006280A0
++
++struct IblisChronicleMark
++{
++    D2GameStrc* pGame;
++    unsigned int nItemId;
++    int nMonster;
++    int nPlayers;
++    unsigned int aPlayers[8];
++};
++static IblisChronicleMark gaIblisChronicleMarks[1024];
++static int gnIblisChronicleNext;
++
++// The item's entry: its type (0 set item, 1 unique) and row; 0 when the Chronicle leaves it out.
++static int IBLIS_ChronicleEntry(D2UnitStrc* pItem, int* pType, int* pRow)
++{
++    const int nQuality = ITEMS_GetItemQuality(pItem);
++    const int nRow = ITEMS_GetFileIndex(pItem);
++    if (nQuality == ITEMQUAL_UNIQUE && nRow >= 0 && nRow < sgptDataTables->nUniqueItemsTxtRecordCount)
++    {
++        *pType = 1;
++        *pRow = nRow;
++        return !IBLIS_ModChronicleExcluded(1, sgptDataTables->pUniqueItemsTxt[nRow].szName);
++    }
++    if (nQuality == ITEMQUAL_SET && nRow >= 0 && nRow < sgptDataTables->nSetItemsTxtRecordCount)
++    {
++        *pType = 0;
++        *pRow = nRow;
++        return !IBLIS_ModChronicleExcluded(0, sgptDataTables->pSetItemsTxt[nRow].szName);
++    }
++    return 0;
++}
++
++// A dropped item (ITEMS/Items.cpp, the treasure class drop): marked with the players in the game.
++extern "C" void IBLIS_ChronicleMarkDrop(D2GameStrc* pGame, D2UnitStrc* pItem, D2UnitStrc* pSpawner)
++{
++    int nType, nRow;
++    if (!pGame || !pItem || !IBLIS_ModChronicle() || ITEMS_CheckItemFlag(pItem, 0x10, __LINE__, __FILE__)
++        || !IBLIS_ChronicleEntry(pItem, &nType, &nRow))
++        return;
++    IblisChronicleMark& tMark = gaIblisChronicleMarks[gnIblisChronicleNext];
++    gnIblisChronicleNext = (gnIblisChronicleNext + 1) % 1024;
++    tMark.pGame = pGame;
++    tMark.nItemId = pItem->dwUnitId;
++    tMark.nMonster = pSpawner && pSpawner->dwUnitType == UNIT_MONSTER ? (int)pSpawner->dwClassId : -1;
++    tMark.nPlayers = 0;
++    for (D2ClientStrc* pClient = pGame->pClientList; pClient && tMark.nPlayers < 8; pClient = pClient->pNext)
++    {
++        D2UnitStrc* pPlayer = CLIENTS_GetPlayerFromClient(pClient, 0);
++        if (!pPlayer)
++            continue;
++        tMark.aPlayers[tMark.nPlayers++] = pPlayer->dwUnitId;
++        IBLIS_SendStashEvent(pPlayer, 114, pItem->dwUnitId);
++    }
++}
++
++// The player identified the item (ITEMS/ItemMode.cpp, D2GAME_ITEMS_Identify).
++extern "C" void IBLIS_ChronicleIdentified(D2GameStrc* pGame, D2UnitStrc* pItem, D2UnitStrc* pPlayer)
++{
++    int nType, nRow;
++    if (!pGame || !pItem || !pPlayer || pPlayer->dwUnitType != UNIT_PLAYER || !IBLIS_ModChronicle()
++        || !IBLIS_ChronicleEntry(pItem, &nType, &nRow))
++        return;
++    for (int i = 0; i < 1024; ++i)
++    {
++        IblisChronicleMark& tMark = gaIblisChronicleMarks[i];
++        if (tMark.pGame != pGame || tMark.nItemId != pItem->dwUnitId)
++            continue;
++        for (int nPlayer = 0; nPlayer < tMark.nPlayers; ++nPlayer)
++        {
++            if (tMark.aPlayers[nPlayer] != pPlayer->dwUnitId)
++                continue;
++            const unsigned int nMonster = tMark.nMonster >= 0 && tMark.nMonster < 0x3FFF ? (unsigned int)tMark.nMonster : 0x3FFF;
++            IBLIS_SendStashEvent(pPlayer, 115, (unsigned int)nType << 30 | nMonster << 16 | (unsigned int)nRow);
++            return;
++        }
++        return;
++    }
++}
++
++// The player made a runeword (ITEMS/ItemMode.cpp, a socket filled).
++extern "C" void IBLIS_ChronicleRuneword(D2GameStrc* pGame, D2UnitStrc* pItem, D2UnitStrc* pPlayer)
++{
++    if (!pGame || !pItem || !pPlayer || pPlayer->dwUnitType != UNIT_PLAYER || !IBLIS_ModChronicle())
++        return;
++    const D2RunesTxt* pRunes = ITEMS_GetRunesTxtRecordFromItem(pItem);
++    D2RuneDataTbl* pTable = DATATBLS_GetRuneDataTables();
++    if (!pRunes || !pTable || pRunes < pTable->pRunesTxt || pRunes >= pTable->pRunesTxt + pTable->nRunesTxtRecordCount)
++        return;
++    IBLIS_SendStashEvent(pPlayer, 115, 2u << 30 | 0x3FFFu << 16 | (unsigned int)(pRunes - pTable->pRunesTxt));
++}
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-10 04:03:28.793773599 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-10 03:54:14.201784218 -0800
+@@ -2319,6 +2319,8 @@
+     }
+ }
+ 
++extern "C" void IBLIS_ChronicleIdentified(D2GameStrc* pGame, D2UnitStrc* pItem, D2UnitStrc* pPlayer);   // Iblis Engine: GAME/Clients.cpp (0215)
++extern "C" void IBLIS_ChronicleRuneword(D2GameStrc* pGame, D2UnitStrc* pItem, D2UnitStrc* pPlayer);
+ // 0x00562590
+ void __fastcall D2GAME_ITEMS_Identify(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pItem)
+ {
+@@ -2331,6 +2333,7 @@
+     D2_ASSERT(!ITEMS_CheckItemCMDFlag(pItem, 0x100000), 0x1383);
+ 
+     ITEMMODE_IdentifyItemAndApplyCharmProperties(pGame, pItem, pPlayer);
++    IBLIS_ChronicleIdentified(pGame, pItem, pPlayer);   // Iblis Engine: D2R's Chronicle (0215)
+     ITEMS_SetItemFlag(pItem, IFLAG_NEWITEM, 1);
+ 
+     if (ITEMS_CheckItemFlag(pItem, IFLAG_NOEQUIP, 0x1389, ".\\ITEMS\\ItemMode.cpp"))
+@@ -4348,6 +4351,8 @@
+     if (pRunesTxt && ((pRunesTxt->nServer && pGame->dwGameType) || !pRunesTxt->nServer))
+     {
+         ITEMMODS_UpdateRuneword(pItem, pFiller, 0);
++        if (ITEMS_GetItemFlags(pItem) & 0x4000000)
++            IBLIS_ChronicleRuneword(pGame, pItem, pUnit);   // Iblis Engine: D2R's Chronicle, a runeword made (0215)
+         ITEMS_ScheduleDurabilityReplenishment(pGame, pItem);
+         ITEMS_ScheduleQuantityReplenishment(pGame, pItem);
+         if (bRecharge) D2GAME_RechargeItem(pGame, pUnit, pItem);
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-10 04:03:28.827845421 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-10 03:54:14.200769767 -0800
+@@ -2555,6 +2555,7 @@
+ }
+ 
+ // 0x0055A6D0
++extern "C" void IBLIS_ChronicleMarkDrop(D2GameStrc* pGame, D2UnitStrc* pItem, D2UnitStrc* pSpawner);   // Iblis Engine: GAME/Clients.cpp (0215)
+ void __fastcall ITEMS_DropTreasureClass(D2GameStrc* pGame, D2UnitStrc* pMonster, D2UnitStrc* pPlayer, D2TCExShortStrc* pTCTxtRecord, int nQuality, int nLvl, int bIgnoreNoDrop, D2UnitStrc** ppItems, int* pnItemsDropped, int nMaxItems)
+ {
+     const int bExpansion = pGame->bExpansion;
+@@ -2888,6 +2889,7 @@
+             {
+                 continue;
+             }
++            IBLIS_ChronicleMarkDrop(pGame, pItem, pMonster);   // Iblis Engine: D2R's Chronicle (GAME/Clients.cpp, 0215)
+ 
+             if (ITEMSIsA(pItem, 4) && pTC->pInfo[nIndex].nTxtRow)
+             {

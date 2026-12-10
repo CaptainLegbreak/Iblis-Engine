@@ -44,7 +44,7 @@ the mod points at code that isn't there.
 | R2 | D2R's new item content: the runewords of patches 2.4 and 2.6 past 1.14d's rows, the set upgrade and other cube recipes, the new magic affixes and automods | done (below): every new row the game can carry, with the code they needed (0132, 0133, 0135, 0147); D2R's own switched-off rows stay out (2026-12-10) |
 | R3 | D2R's skill changes on the seven classes (patch 2.4 and 2.5's skill rework: skills.txt's mechanics and numbers, skilldesc) | done (below): 132 player skills and 28 monster skills as D2R has them, none held, with the code 0177-0208 brought; skilldesc waits for D2R's strings (R6) (2026-12-10) |
 | R4 | Mercenaries and monsters: D2R's hireling rework (2.4), monster changes, its new AI and monster columns | done (below): the tables, the hireling columns (0205) and AI params (0206); `aip4` inert |
-| R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; done: the shared stash, auto gold, item level and socket display (0209), the gem, material and rune tabs (0210, 0211), the Advanced Stats page (0212, 0213), the loot filter (0214; its screen is still to do) |
+| R5 | Conveniences: the gem/rune/material tab, the advanced stats screen, item level and socket display, the loot filter, the Chronicle | engine code; done: the shared stash, auto gold, item level and socket display (0209), the gem, material and rune tabs (0210, 0211), the Advanced Stats page (0212, 0213), the loot filter (0214; its screen is still to do), the Chronicle's record (0215; its screen is still to do) |
 | R6 | Strings and art for all of the above (D2R's legacy-mode item art and its text) | partly: the Warlock's; the skill descriptions and names from D2R's string files (2026-12-10) |
 
 ## R1: D2R's changes to 1.14d's item rows
@@ -449,6 +449,31 @@ Items key labels (`LootFilter.cpp`, 0x1401C1120 and 0x1401BFE30; `LootFilterPars
 - **Unclear in D2R:** the items whose type has no UICategory (elixirs, ears, herbs, body parts, the torch) are left
   in no category, so only quest and gold rules reach them and they are always labelled. D2R's category for an empty
   cell is not shown by the code read.
+
+## R5: the Chronicle (2026-12-10)
+
+D2R's Chronicle lists the uniques, set items and runewords an account has found. The record is ported from D2R's
+code; its screen (the three lists, search, the rewards) is still to do.
+- **Recording:**
+  - A dropped set item or unique carries "Chronicle Data": the players in the game when it dropped (at most 8) and
+    the monster that dropped it (`Chronicle.cpp`; the tooltip's 0x1402C23C0 shows "Eligible for Chronicle" on an
+    unidentified one).
+  - When an eligible player identifies it, it is recorded (0x1404247D0), and D2R's server tells the client (its
+    message 0x87; here event 0x5A type 115).
+  - A runeword is recorded when made.
+  - The marks are not saved, so an item identified in a later game counts for no one.
+  - A player on D2R's forum suspected as much: it "has to happen in the game it was found in".
+- **Left out:** D2R's `disableChronicle` rows, through the manifest (5 set items, 24 uniques).
+- **Totals:** the uniques the tables enable, every set item, and the runewords the tables complete, less those left
+  out (408, 135 and 99 with D2R 3.4's tables). D2R's own totals come from code not yet read (0x1403D8FC0), so they
+  may differ a little.
+- **The record:** `Chronicle.json` beside the saves, one for the save folder (D2R keeps one per account). D2R's
+  binary record (magic 0xC0EAEDC0, version 1, then per entry its id, monster and time) is not used: an entry here
+  is kept by index name, so it survives the tables' rows moving.
+- **Rewards:** D2R's rewards (a Town Portal look, footsteps, a backlight) are HD effects the classic look has no art
+  for. They are left out (Claude, 2026-12-10).
+- **The pickup case is not ported:** 0x1404260B0 records an identified marked item a player picks up (one another
+  player identified). Here, only identifying records.
 
 ## R2: D2R's new item rows
 

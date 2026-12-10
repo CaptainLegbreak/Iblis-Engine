@@ -1071,6 +1071,23 @@ In chat:
 
 The Linux build has no clipboard: there, the code goes into `LootFilter.json` by hand.
 
+### Chronicle
+
+D2R's Chronicle (engine/patches/0215) needs a mod's `chronicle`: `{"exclude": {"sets": [set item, ...], "uniques":
+[unique item, ...]}}`, the items it leaves out by index name (D2R's `disableChronicle`; `tools/resurrected_tables.py`
+writes them).
+
+- **When it records:**
+  - A set item or unique that drops is marked with the players in the game.
+  - While the item is unidentified, its tooltip says "Eligible for Chronicle" to them.
+  - When one of them identifies it (scroll, tome or Cain), it is recorded for him. A runeword is recorded when its
+    maker makes it.
+  - The marks last as long as the game, as D2R's do.
+- **Where:** the record belongs to the save folder's characters, in `Chronicle.json` beside the saves. Each entry
+  keeps its index name, name, finder, dropping monster and time.
+- **In chat:** `/chronicle` shows the uniques, sets and runewords found against D2R's totals, and the five newest.
+- **Strings:** `ChronicleEligibilityNotice` and `ChronicleItemFoundPrefix` from the mod's strings, else English.
+
 ## The conflict report (E2)
 
 `-modreport` writes `ModReport.txt`, and later the mod manager shows the same:

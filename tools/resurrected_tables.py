@@ -1076,6 +1076,20 @@ def client_changes(load, column, a, plans, report):
         report += ['  ' + k for k in kept]
 
 
+def chronicle(load, column, a, report):
+    """D2R's Chronicle for the manifest's "chronicle" (docs/RESURRECTED.md, R5; engine/patches/0215; 2026-12-10,
+    Claude): the set items and uniques D2R's tables leave out of it (their disableChronicle), by index name."""
+    norm = lambda v: v.strip().strip('"').strip()
+    cell = lambda r, i: r[i] if 0 <= i < len(r) else ''
+    exclude = {}
+    for table, key in (('setitems', 'sets'), ('uniqueitems', 'uniques')):
+        h, rows = load(a.d2r, table)
+        ic, id_ = column(h, 'index'), column(h, 'disableChronicle')
+        exclude[key] = [norm(cell(r, ic)) for r in rows if norm(cell(r, id_)) not in ('', '0') and norm(cell(r, ic))]
+    report.append('chronicle     %d set items and %d uniques left out (disableChronicle)' % (len(exclude['sets']), len(exclude['uniques'])))
+    return {'exclude': exclude}
+
+
 def loot_filter(load, column, a, report):
     """D2R's loot filter categories for the manifest's "lootFilter" (docs/RESURRECTED.md, R5; engine/patches/0214;
     2026-12-10, Claude). D2R's itemuicategories.txt names the categories its loot filter rules choose from (each with
@@ -1803,6 +1817,8 @@ def main():
     names.update({'SharedStashCantInsertItem': 'This item cannot be placed in the shared stash.',
                   'SharedStashCantUseItem': 'This item cannot be used in the shared stash.',
                   'SharedStashCantSocketItem': 'This item cannot be socketed in the shared stash.'})
+    # the Chronicle's notice and announcement (D2R's ui.json, engine/patches/0215)
+    names.update({'ChronicleEligibilityNotice': 'Eligible for Chronicle', 'ChronicleItemFoundPrefix': 'Chronicle Item Discovered'})
     # R2's new items' names, for want of D2R's string files (whose keys they are; --strings copies them, and they win):
     # set and set item names (their keys are their English names), the affixes' (Virulent#2, the level's key of its
     # own, is "Virulent") and the runewords' (runes.txt names them Runeword171; its Rune Name is the English)
@@ -2013,6 +2029,7 @@ def main():
     manifest['showItemLevel'] = True
     manifest['showMaxSockets'] = True
     manifest['lootFilter'] = loot_filter(load, column, a, report)   # D2R's loot filter (engine/patches/0214)
+    manifest['chronicle'] = chronicle(load, column, a, report)   # D2R's Chronicle (engine/patches/0215)
     if shared_stash:
         manifest['sharedStashPages'] = SHARED_STASH_PAGES   # D2R's shared stash (engine/patches/0113)
     if advanced_stash:
