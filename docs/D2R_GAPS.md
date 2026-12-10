@@ -44,7 +44,7 @@ says it was.
 
 | Gap | What D2R does | Where it stands |
 |---|---|---|
-| **Show Items toggle** | Item labels can be held or toggled. | docs/RESURRECTED.md lists "a ground-label toggle" as a convenience. No patch, flag or option has it: Alt is held, as in 1.14d. |
+| **Show Items toggle** | Item labels can be held or toggled. | **Done (2026-12-10, engine/patches/0221):** `-showitemstoggle` makes Alt a toggle, as D2R's "Item Name Display: Toggle". Hold stays the default, as in D2R. |
 | **Chronicle rewards** | Rewards for completed categories. | Not ported. The record and screen are done (0215, 0216). |
 | **Chronicle in a party** | An item picked up by a party member counts for players in the game when it dropped. | Not ported. Marks also aren't saved with the item. |
 | **Search and pictures** | The Chronicle and loot filter screens have a search box and item pictures. | Text only in both (0216, 0217). |

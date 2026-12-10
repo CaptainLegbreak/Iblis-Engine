@@ -66,6 +66,8 @@ there.
   on their own instead of sharing one delay, as in D2R since 2.4.
 - **Always-hit and charges:** skills.txt `alwayshit` (Impale) and `prgchargesconsumed` (finishers take one charge) as
   engine columns (engine/patches/0220).
+- **Show Items toggle:** `-showitemstoggle` (engine/patches/0221), D2R's "Item Name Display: Toggle"; hold is the
+  default, as in D2R.
 
 ## R6: the whole mod, built on the owner's PC (2026-12-10)
 

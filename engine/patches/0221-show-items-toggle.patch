@@ -1,0 +1,51 @@
+diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-10 11:00:35.451962280 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-10 11:00:34.431734813 -0800
+@@ -2549,13 +2549,16 @@
+     SMsgBreakHandlerChain(pMsg);
+ }
+ 
++extern "C" int IBLIS_ShowItemsToggle();   // engine/platform/Mods.cpp (0221)
++
+ // 0x0044C5E0
+ void __stdcall GAME_HandleActivateApp(SMSGHANDLER_PARAMS* pMessage)
+ {
+     gbClientAppActive = pMessage->wParam;
+     if (pMessage->wParam)
+     {
+-        UI_SetUIVar(0xD, 1, 0);
++        if (!IBLIS_ShowItemsToggle())   // Iblis Engine: -showitemstoggle keeps the labels as they were (0221)
++            UI_SetUIVar(0xD, 1, 0);
+         gbStandStillHeld = 0;
+         SELECT_ClearSelection();
+         D2Win_10176_StartPaletteFlash(0);
+diff -ruN a/Source/D2Client/UI/CmdTbl.cpp b/Source/D2Client/UI/CmdTbl.cpp
+--- a/Source/D2Client/UI/CmdTbl.cpp	2026-12-10 11:00:35.561156562 -0800
++++ b/Source/D2Client/UI/CmdTbl.cpp	2026-12-10 11:00:34.430847418 -0800
+@@ -1703,8 +1703,17 @@
+ }
+ 
+ // 0x00469090
++extern "C" int IBLIS_ShowItemsToggle();   // engine/platform/Mods.cpp (0221)
++
+ void __cdecl CMDTBL_HotkeyUiVarOff()
+ {
++    // Iblis Engine: -showitemstoggle, D2R's "Item Name Display: Toggle": the Show Items key turns the labels on and off
++    // instead of showing them while it is held (engine/patches/0221)
++    if (IBLIS_ShowItemsToggle())
++    {
++        UI_SetUIVar(0xD, 2, 0);
++        return;
++    }
+     UI_SetUIVar(0xD, 0, 0);
+ }
+ 
+@@ -1815,6 +1824,8 @@
+ // 0x00469210
+ void __cdecl CMDTBL_HotkeyUiVarOn()
+ {
++    if (IBLIS_ShowItemsToggle())
++        return;   // Iblis Engine: -showitemstoggle, the labels stay as the key left them (0221)
+     UI_SetUIVar(0xD, 1, 0);
+     SELECT_ClearSelection();
+ }
