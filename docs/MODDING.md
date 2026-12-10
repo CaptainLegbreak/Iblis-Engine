@@ -1138,7 +1138,8 @@ X closes it.
   categories, and gold piles (-1000 to +1000 steps).
 - **Items** (engine/patches/0233): the search box under the tests. Typing lists the base items whose name holds the text
   (up to 14, over the categories); a click names or un-names the item in the rule, by code: D2R's `equipmentItemCode`
-  for an item of an equipment category, `itemCode` for another. Keys go to the box as on the Chronicle's.
+  for an item of an equipment category, `itemCode` for another. Keys go to the box as on the Chronicle's. The mouse over
+  a listed item shows its inventory picture (engine/patches/0237).
 - **Saving:** each edit saves at once, in D2R's profile code.
 
 ### Chronicle
