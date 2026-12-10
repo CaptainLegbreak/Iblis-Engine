@@ -1,0 +1,68 @@
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-10 13:32:02.599157976 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-10 13:31:50.891374943 -0800
+@@ -72,6 +72,8 @@
+ 
+ #include "D2GameFuncs.h"
+ #include "D2CommonApi3.h"
++struct D2QuestTimerStrc;   // Iblis Engine (0229)
++#include "D2QuestInfo.h"   // Iblis Engine (0229)
+ struct D2GameStrc;
+ int IBLIS_GameMonsterLevelInArea(D2GameStrc* pGame, int nLevelId);   // engine/patches/0054 (Game.cpp)
+ 
+@@ -2427,6 +2429,17 @@
+         }
+         if (!_stricmp(szName, "IsDesecratedZonesEnabled"))
+             return IBLIS_TerrorZonesEnabled();
++        if (!_stricmp(szName, "QuestFlag"))
++        {
++            // Iblis Engine: D2R's QuestFlagEx, which resurrected_tables.py writes as cond('QuestFlag', N): quest N done
++            // in the game's quest record, as D2R's 0x140444920 asks it (0x140514FD0: states 0, 15 and 13) (0229)
++            int nQuest = 0;
++            for (const char* q = szArg; *q >= '0' && *q <= '9'; ++q)
++                nQuest = nQuest * 10 + (*q - '0');
++            D2BitBufferStrc* pFlags = t.pGame && t.pGame->pQuestControl ? t.pGame->pQuestControl->pQuestFlags : nullptr;
++            return pFlags && nQuest >= 0 && nQuest <= 0x29 && (QUESTRECORD_GetQuestState(pFlags, nQuest, 0)
++                || QUESTRECORD_GetQuestState(pFlags, nQuest, 15) || QUESTRECORD_GetQuestState(pFlags, nQuest, 13));
++        }
+         if (!_stricmp(szName, "MonsterTestElite") && !_stricmp(szArg, "herald"))
+         {
+             const int nStateHerald = 228;   // D2R's states.txt herald
+@@ -2573,6 +2586,8 @@
+ 
+ // 0x0055A6D0
+ extern "C" void IBLIS_ChronicleMarkDrop(D2GameStrc* pGame, D2UnitStrc* pItem, D2UnitStrc* pSpawner);   // Iblis Engine: GAME/Clients.cpp (0215)
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
+ void __fastcall ITEMS_DropTreasureClass(D2GameStrc* pGame, D2UnitStrc* pMonster, D2UnitStrc* pPlayer, D2TCExShortStrc* pTCTxtRecord, int nQuality, int nLvl, int bIgnoreNoDrop, D2UnitStrc** ppItems, int* pnItemsDropped, int nMaxItems)
+ {
+     const int bExpansion = pGame->bExpansion;
+@@ -2628,6 +2643,10 @@
+         while (tcArray[nCounter].nPicks)
+         {
+             D2TCExShortStrc* pTC = tcArray[nCounter].pTC;
++            // Iblis Engine: a class a mod's treasureclassex.txt marks noAlwaysSpawn (D2R 3.4: the Terror consumables
++            // and Sunder charms) rolls its NoDrop even when the drop ignores NoDrop, as D2R's 0x1404404F0 does
++            // (compiled class flag 0x20) (engine/patches/0229)
++            static const int nNoAlwaysSpawn = IBLIS_ModColumnId("treasureclassex", "noalwaysspawn");
+             int bIblisFiltered = 0;   // Iblis Engine: entries left out by their class's condition (D2R)
+             const int nChance = bExpansion ? ITEMS_IblisTcChance(pGame, pMonster, pTC, &bIblisFiltered) : pTC->nClassic;
+             if (nChance <= 0)
+@@ -2687,7 +2706,7 @@
+                     }
+                 }
+ 
+-                if (!bIgnoreNoDrop)
++                if (!bIgnoreNoDrop || IBLIS_ModColumnInt(nNoAlwaysSpawn, (int)(pTC - sgptDataTables->pTreasureClassEx), 0) > 0)
+                 {
+                     nRand = nNoDrop + nChance;
+                 }
+@@ -2709,7 +2728,7 @@
+                     nRand = nRoll & (nRand - 1);
+                 }
+ 
+-                if (!bIgnoreNoDrop)
++                if (!bIgnoreNoDrop || IBLIS_ModColumnInt(nNoAlwaysSpawn, (int)(pTC - sgptDataTables->pTreasureClassEx), 0) > 0)
+                 {
+                     if (nRand < nNoDrop)
+                     {

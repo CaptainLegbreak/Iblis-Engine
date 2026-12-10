@@ -1908,6 +1908,7 @@ def main():
         stack += [i for i, _ in item_slots(tcs_d[n]) if live(i)]
     if need:
         bcols = [c for c in th_b if c and not c.startswith('*')] + (['ConditionCalc'] if 'conditioncalc' in tcol_d else [])
+        bcols += ['noAlwaysSpawn'] if 'noalwaysspawn' in tcol_d else []   # engine/patches/0229
         out_rows, done = [], set()
         for r in tr_d:   # D2R's order, a class after those it names (checked below)
             if not r or r[0] not in need:
@@ -1923,6 +1924,13 @@ def main():
                     vals.append(r[tcol_d[c.lower()]])
                 else:
                     vals.append('')
+            # D2R's QuestFlagEx (the Terrorize Act classes: 40, Eve of Destruction): the class drops only in a game whose
+            # quest record has that quest done (its 0x140444920), joined to the condition (engine/patches/0229)
+            qf = r[tcol_d['questflagex']].strip() if 'questflagex' in tcol_d and tcol_d['questflagex'] < len(r) else ''
+            if qf and qf != '0' and 'ConditionCalc' in bcols:
+                k = bcols.index('ConditionCalc')
+                old = vals[k].strip().strip('"')
+                vals[k] = ("(%s)*cond('QuestFlag',%s)" % (old, qf)) if old else "cond('QuestFlag',%s)" % qf
             out_rows.append('\t'.join(vals))
             done.add(r[0])
         with open(os.path.join(a.out, 'patches', 'base', 'treasureclassex.patch.txt'), 'w', encoding='latin-1', newline='') as f:

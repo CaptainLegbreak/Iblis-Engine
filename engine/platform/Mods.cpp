@@ -3564,6 +3564,7 @@ static const char* const kIntColumns[][2] = {
     { "charstats", "manapotionpercent" },     // 0223: the percent of a mana potion the class gets
     { "levels", "preventtownportal" },        // 0224: no Town Portal from the level
     { "monstats", "bindminlevel" },           // 0226: Bind Demon's least base level for the monster, any quality
+    { "treasureclassex", "noalwaysspawn" },   // 0229: the class rolls its NoDrop even when a drop ignores NoDrop
     { "superuniques", "bindhp" },             // 0226: a superunique's own monpet.txt row: its bind life percent,
     { "superuniques", "boundmaxhp" },         // its bound life cap,
     { "superuniques", "boundmaxhpplayer" },   // what each player past the first adds to it,

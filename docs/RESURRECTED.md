@@ -77,6 +77,7 @@ there.
   twice running), in place of the engine's shuffle.
 - **Unique drop conditions:** uniqueitems `DropConditionCalc` (the PreCrafted Sunder charms in Hell only;
   engine/patches/0227).
+- **Shard classes:** treasureclassex `QuestFlagEx` (as a condition) and `noAlwaysSpawn` (engine/patches/0229).
 - **Show Items toggle:** `-showitemstoggle` (engine/patches/0221), D2R's "Item Name Display: Toggle"; hold is the
   default, as in D2R.
 
