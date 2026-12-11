@@ -1,0 +1,31 @@
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-11 07:31:39.151338925 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-11 07:31:37.941931463 -0800
+@@ -2961,6 +2961,16 @@
+     return 1;
+ }
+ 
++// Iblis Engine (0327): a town portal opened by the caster, as his scroll of Town Portal opens it (SKILLITEM_pSpell02_CastPortal,
++// with no scroll): none in a town or a level that prevents one, his earlier portal closed
++int __fastcall SKILLITEM_pSpell02_CastPortal(D2GameStrc* game, D2UnitStrc* unit, D2UnitStrc* item, int unused1, int unused2, int unused3, int unused4);
++extern "C" int IBLIS_SkillTownPortal(void)
++{
++    if (!gpIblisSkillGame || !gpIblisSkillUnit || gpIblisSkillUnit->dwUnitType != UNIT_PLAYER)
++        return 0;
++    return SKILLITEM_pSpell02_CastPortal(gpIblisSkillGame, gpIblisSkillUnit, 0, 0, 0, 0, 0) ? 1 : 0;
++}
++
+ extern "C" int IBLIS_SkillMove(int nX, int nY)
+ {
+     if (!gpIblisSkillUnit)
+diff -ruN a/Source/Include/IblisModSkill.h b/Source/Include/IblisModSkill.h
+--- a/Source/Include/IblisModSkill.h	2026-12-11 07:31:38.970958522 -0800
++++ b/Source/Include/IblisModSkill.h	2026-12-11 07:31:37.940089327 -0800
+@@ -28,6 +28,7 @@
+ extern "C" int IBLIS_SkillDamage(int nUnitType, unsigned int nUnitId, int nAmount, const char* szElement);
+ extern "C" int IBLIS_SkillHeal(int nUnitType, unsigned int nUnitId, int nLife, int nMana);
+ extern "C" int IBLIS_SkillMove(int nX, int nY);
++extern "C" int IBLIS_SkillTownPortal(void);   // Iblis Engine (0327)
+ extern "C" int IBLIS_SkillState(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStat, int nValue);
+ extern "C" int IBLIS_SkillRandom(int nRange);
+ extern "C" int IBLIS_SkillStates(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStats,

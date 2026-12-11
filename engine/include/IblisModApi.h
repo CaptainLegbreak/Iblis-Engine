@@ -709,6 +709,10 @@ typedef struct IblisEngine
     /* engine/patches/0301, for the same player: one of his items recharged, its charged skills full, as Diablo II's own
      * recharge does (its client told); 1 when a charge was added. Diablo's Adria recharging a staff. */
     int (*UserRechargeItem)(unsigned int nItemId);
+    /* engine/patches/0327, from a skill.cast behaviour: the caster (a player) opens a town portal, as his scroll of Town
+     * Portal does (none in a town or a level that prevents one; his earlier one closes); 1 when it opened. Diablo's Town
+     * Portal spell. */
+    int (*SkillTownPortal)(void);
 } IblisEngine;
 /* UserItemInfo's item (0198) */
 typedef struct IblisItemAffix
