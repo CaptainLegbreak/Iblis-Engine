@@ -1,0 +1,264 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-11 08:17:33.829496749 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-11 08:17:32.457818356 -0800
+@@ -40,6 +40,8 @@
+ 
+ #include "IblisResolution.h"
+ extern "C" const char* IBLIS_ModClassName(int nClass); // Iblis Engine: the name of a class a mod adds
++struct D2InventoryStrc;
++extern "C" int IBLIS_WieldTypeToEquip(D2UnitStrc* pPlayer, D2InventoryStrc* pInventory);   // D2Common/INVENTORY/Inventory.cpp (0252)
+ extern "C" int IBLIS_ModClassBase(int nClass); // Iblis Engine: the stock class a mod's class uses where a list has seven entries (docs/MODDING.md, "Classes")
+ int __fastcall DATATBLS_GetPlayerClassCount(); // Iblis Engine: charstats.txt's class count (7 with stock tables); it is also the "no class" value
+ #include "D2ClientUi.h"
+@@ -2593,7 +2595,7 @@
+         pItem=INVENTORY_GetItemFromBodyLoc(pInventory,nBodyLoc);
+         if(!pItem)continue;
+         ITEMS_GetDimensions(pItem,&nWidth,&nHeight,"d:\\diablo2\\Diablo2\\Source\\D2Common/CmnItems.h",0x6DC);
+-        int bDualWield=INVENTORY_GetWieldType(pPlayer,pInventory)==2;
++        int bDualWield=IBLIS_WieldTypeToEquip(pPlayer,pInventory)==2;   // Iblis Engine (0252)
+         switch(nBodyLoc)
+         {
+         case 5:
+@@ -4175,7 +4177,7 @@
+         gpLastHoverItem = 0;
+         return;
+     }
+-    const int bTwoHanded = INVENTORY_GetWieldType(pPlayer, pInventory) == 2;
++    const int bTwoHanded = IBLIS_WieldTypeToEquip(pPlayer, pInventory) == 2;   // Iblis Engine (0252)
+     D2UnitStrc* pItem = INVENTORY_GetItemFromBodyLoc(pPlayer->pInventory, nBodyLoc);
+     if ((nBodyLoc == 4 || nBodyLoc == 5) && bTwoHanded)
+     {
+@@ -7295,7 +7297,7 @@
+ 
+     D2UnitStrc* pRightItem = pInventory ? INVENTORY_GetItemFromBodyLoc(pInventory, 4) : 0;
+     D2UnitStrc* pLeftItem = pInventory ? INVENTORY_GetItemFromBodyLoc(pInventory, 5) : 0;
+-    int bTwoHanded = pInventory ? INVENTORY_GetWieldType(pUnit, pInventory) == 2 : 0;
++    int bTwoHanded = pInventory ? IBLIS_WieldTypeToEquip(pUnit, pInventory) == 2 : 0;   // Iblis Engine (0252)
+ 
+     if (!pLeftItem)
+     {
+@@ -9342,7 +9344,7 @@
+     }
+     const D2_INTPTR bRightHand = (D2_INTPTR)INVENTORY_GetItemFromBodyLoc(pInventory, 4);
+     const D2_INTPTR bLeftHand = (D2_INTPTR)INVENTORY_GetItemFromBodyLoc(pInventory, 5);
+-    const int bTwoHanded = INVENTORY_GetWieldType(pPlayer, pInventory) == 2;
++    const int bTwoHanded = IBLIS_WieldTypeToEquip(pPlayer, pInventory) == 2;   // Iblis Engine (0252)
+ 
+     if (!INVENTORY_GetItemFromBodyLoc(pInventory, 5))
+     {
+diff -ruN a/Source/D2Common/INVENTORY/Inventory.cpp b/Source/D2Common/INVENTORY/Inventory.cpp
+--- a/Source/D2Common/INVENTORY/Inventory.cpp	2026-12-11 08:17:33.827058731 -0800
++++ b/Source/D2Common/INVENTORY/Inventory.cpp	2026-12-11 08:16:42.385776245 -0800
+@@ -191,6 +191,10 @@
+ static s32 __cdecl INVENTORY_FindComponentArrayIndex(u32 second, u32 first);
+ 
+ static int INVENTORY_CanItemsBeWieldedTogether(D2UnitStrc* pUnit, D2UnitStrc* pItem1, D2UnitStrc* pItem2);
++extern "C" int IBLIS_ItemTwoHandedToEquip(D2UnitStrc* pUnit, D2UnitStrc* pItem);   // D2Common/ITEMS/Items.cpp (0252)
++extern "C" int IBLIS_TwoHandedOffhandAllowed(D2UnitStrc* pUnit, D2UnitStrc* pItem1, D2UnitStrc* pItem2);
++extern "C" int IBLIS_WieldsTwoHandedInOneHand(D2UnitStrc* pUnit, D2UnitStrc* pItem);
++extern "C" int IBLIS_WieldTypeToEquip(D2UnitStrc* pPlayer, D2InventoryStrc* pInventory);
+ 
+ static BOOL __stdcall INVENTORY_CanItemBePlacedInInventory(D2UnitStrc* pPlayer, D2UnitStrc* pItem, D2InventoryStrc* pInventory);
+ 
+@@ -3144,6 +3148,35 @@
+     return -1;
+ }
+ 
++// Iblis Engine: whether pUnit holds the two-handed pItem in one hand, as D2R's handedness for equipping counts it (a
++// class with charstats TwoHandedOffHandRestrictItemType and a two-handed melee weapon) (engine/patches/0252)
++extern "C" int IBLIS_WieldsTwoHandedInOneHand(D2UnitStrc* pUnit, D2UnitStrc* pItem)
++{
++    return pItem && ITEMS_CheckWeaponIfTwoHanded(pItem) && !ITEMS_Is1Or2Handed(pUnit, pItem) && !IBLIS_ItemTwoHandedToEquip(pUnit, pItem);
++}
++
++// Iblis Engine: INVENTORY_GetWieldType for equipping, as D2R's 0x140288A60 asks it with its flag set: the inventory's
++// hands, where a two-handed weapon held in one hand (above) fills only its own (engine/patches/0252). The game's
++// other uses (damage, the weapon class) keep 1.14d's answer, D2R's without the flag
++extern "C" int IBLIS_WieldTypeToEquip(D2UnitStrc* pPlayer, D2InventoryStrc* pInventory)
++{
++    const int nType = INVENTORY_GetWieldType(pPlayer, pInventory);
++    if (nType != 2)
++    {
++        return nType;
++    }
++
++    D2UnitStrc* pLeftHandItem = INVENTORY_GetItemFromBodyLocInl(pInventory, BODYLOC_LARM);
++    D2UnitStrc* pRightHandItem = INVENTORY_GetItemFromBodyLocInl(pInventory, BODYLOC_RARM);
++    if ((pLeftHandItem && ITEMS_CheckWeaponIfTwoHanded(pLeftHandItem) && !IBLIS_WieldsTwoHandedInOneHand(pPlayer, pLeftHandItem))
++        || (pRightHandItem && ITEMS_CheckWeaponIfTwoHanded(pRightHandItem) && !IBLIS_WieldsTwoHandedInOneHand(pPlayer, pRightHandItem)))
++    {
++        return 2;
++    }
++
++    return -1;
++}
++
+ // 0x0063D430
+ void __stdcall INVENTORY_SetOwnerId(D2InventoryStrc* pInventory, int nOwnerGuid)
+ {
+@@ -3651,12 +3684,19 @@
+         return 0;
+     }
+ 
+-    if (ITEMS_CheckWeaponIfTwoHanded(pItem1) && !ITEMS_Is1Or2Handed(pUnit, pItem1))
++    // Iblis Engine: D2R's handedness for equipping, and its off-hand rule (charstats TwoHandedOffHandRestrictItemType:
++    // the Warlock's two-handed melee weapon beside a grimoire) (engine/patches/0252)
++    if (IBLIS_ItemTwoHandedToEquip(pUnit, pItem1))
++    {
++        return 0;
++    }
++
++    if (IBLIS_ItemTwoHandedToEquip(pUnit, pItem2))
+     {
+         return 0;
+     }
+ 
+-    if (ITEMS_CheckWeaponIfTwoHanded(pItem2) && !ITEMS_Is1Or2Handed(pUnit, pItem2))
++    if (!IBLIS_TwoHandedOffhandAllowed(pUnit, pItem1, pItem2))
+     {
+         return 0;
+     }
+@@ -3756,7 +3796,7 @@
+         return 3;
+     }
+ 
+-    if (pOtherItem && ITEMS_CheckWeaponIfTwoHanded(pOtherItem))
++    if (pOtherItem && ITEMS_CheckWeaponIfTwoHanded(pOtherItem) && !IBLIS_WieldsTwoHandedInOneHand(pUnit, pOtherItem))   // Iblis Engine (0252)
+     {
+         return 4;
+     }
+@@ -3777,7 +3817,7 @@
+         return;
+     }
+ 
+-    const BOOL bDualWield = INVENTORY_GetWieldType(pPlayer, pInventory) == 2;
++    const BOOL bDualWield = IBLIS_WieldTypeToEquip(pPlayer, pInventory) == 2;   // Iblis Engine (0252)
+     if (*ppItem || !INVENTORY_ValidateBodyLoc(nBodyLoc))
+     {
+         return;
+diff -ruN a/Source/D2Common/ITEMS/Items.cpp b/Source/D2Common/ITEMS/Items.cpp
+--- a/Source/D2Common/ITEMS/Items.cpp	2026-12-11 08:17:33.766512619 -0800
++++ b/Source/D2Common/ITEMS/Items.cpp	2026-12-11 08:16:23.501726922 -0800
+@@ -2643,6 +2643,97 @@
+     return FALSE;
+ }
+ 
++extern "C" int IBLIS_ModTextColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0227)
++extern "C" const char* IBLIS_ModColumnText(int nId, int nRecord);
++
++// Iblis Engine: D2R's charstats.txt TwoHandedOffHandRestrictItemType (3.2; the Warlock's is grim): the item type a
++// class may hold beside a two-handed melee weapon, by its itemtypes.txt row, or -1 when the class has none (D2R's
++// handedness 0x140273FC0 and off-hand check 0x140289AC0, build 95032; engine/patches/0252)
++extern "C" int IBLIS_TwoHandedOffhandType(D2UnitStrc* pUnit)
++{
++    static int anTypes[64];
++    static int bInit = 0;
++    if (!bInit)
++    {
++        for (int i = 0; i < 64; ++i)
++            anTypes[i] = -2;
++        bInit = 1;
++    }
++
++    if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER || pUnit->dwClassId < 0 || pUnit->dwClassId >= 64)
++    {
++        return -1;
++    }
++
++    int* pType = &anTypes[pUnit->dwClassId];
++    if (*pType == -2)
++    {
++        *pType = -1;
++        static const int nColumn = IBLIS_ModTextColumnId("charstats", "twohandedoffhandrestrictitemtype");
++        const char* szCode = IBLIS_ModColumnText(nColumn, pUnit->dwClassId);
++        if (szCode && szCode[0])
++        {
++            for (int i = 0; i < sgptDataTables->nItemTypesTxtRecordCount && *pType < 0; ++i)
++            {
++                const char* szType = sgptDataTables->pItemTypesTxt[i].szCode;
++                int j = 0;
++                while (j < 4 && szCode[j] && szType[j] == szCode[j])
++                    ++j;
++                if (j == 4 || (!szCode[j] && (szType[j] == ' ' || szType[j] == 0)))
++                    *pType = i;
++            }
++        }
++    }
++
++    return *pType;
++}
++
++// Iblis Engine: whether pItem needs both hands when pUnit equips it: a two-handed weapon (not a Barbarian's 1-or-2
++// handed one), except a two-handed melee weapon for a class with TwoHandedOffHandRestrictItemType, which D2R's
++// handedness counts as one-handed for equipping (and two-handed for damage) (engine/patches/0252)
++extern "C" int IBLIS_ItemTwoHandedToEquip(D2UnitStrc* pUnit, D2UnitStrc* pItem)
++{
++    if (!ITEMS_CheckWeaponIfTwoHanded(pItem) || ITEMS_Is1Or2Handed(pUnit, pItem))
++    {
++        return 0;
++    }
++
++    return !(ITEMSIsA(pItem, 0x2E) && IBLIS_TwoHandedOffhandType(pUnit) >= 0);
++}
++
++// Iblis Engine: D2R's off-hand check 0x140289AC0 for a class with TwoHandedOffHandRestrictItemType: beside a weapon
++// it holds as two-handed, the other item must be of that type (since 3.2 a grimoire, no shield); two weapons are
++// refused here, as D2R does (engine/patches/0252)
++extern "C" int IBLIS_TwoHandedOffhandAllowed(D2UnitStrc* pUnit, D2UnitStrc* pItem1, D2UnitStrc* pItem2)
++{
++    const int nType = IBLIS_TwoHandedOffhandType(pUnit);
++    if (nType < 0 || !pItem1 || !pItem2)
++    {
++        return 1;
++    }
++
++    const int bWeapon1 = ITEMSIsA(pItem1, 0x2D);
++    const int bWeapon2 = ITEMSIsA(pItem2, 0x2D);
++    if (!bWeapon1 && !bWeapon2)
++    {
++        return 1;
++    }
++
++    if (bWeapon1 && bWeapon2)
++    {
++        return 0;
++    }
++
++    D2UnitStrc* pWeapon = bWeapon1 ? pItem1 : pItem2;
++    D2UnitStrc* pOther = bWeapon1 ? pItem2 : pItem1;
++    if (!ITEMS_CheckWeaponIfTwoHanded(pWeapon) || ITEMS_Is1Or2Handed(pUnit, pWeapon))
++    {
++        return 1;
++    }
++
++    return ITEMSIsA(pOther, nType) != 0;
++}
++
+ // 0x0062A250
+ static inline unsigned char ITEMS_PackTransformColor(int nTransform, int nColor)
+ {
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-11 08:17:33.764059216 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-11 08:16:54.522339976 -0800
+@@ -4005,6 +4005,8 @@
+ }
+ 
+ extern "C" int IBLIS_ThrowOffhandPair(D2UnitStrc* pUnit, D2UnitStrc* pItem1, D2UnitStrc* pItem2);   // Iblis Engine (0172)
++extern "C" int IBLIS_ItemTwoHandedToEquip(D2UnitStrc* pUnit, D2UnitStrc* pItem);   // Iblis Engine (0252)
++extern "C" int IBLIS_TwoHandedOffhandAllowed(D2UnitStrc* pUnit, D2UnitStrc* pItem1, D2UnitStrc* pItem2);
+ 
+ // 0x0055F2D0
+ int __fastcall ITEMMODE_ResolveBodySlotPair(D2UnitStrc* pUnit, D2UnitStrc* pItem, D2UnitStrc** ppPrimary, D2UnitStrc** ppOther, int* pBodyLoc)
+@@ -4044,8 +4046,10 @@
+         }
+         if (ITEMS_GetAmmoType(*ppOther) > 0) return ITEMSIsA(pItem, ITEMS_GetAmmoType(*ppOther)) != 0;
+         if (ITEMS_GetQuiverType(*ppOther) > 0) return ITEMSIsA(pItem, ITEMS_GetQuiverType(*ppOther)) != 0;
+-        if (ITEMS_CheckWeaponIfTwoHanded(pItem) && !ITEMS_Is1Or2Handed(pUnit, pItem)) return 0;
+-        if (ITEMS_CheckWeaponIfTwoHanded(*ppOther) && !ITEMS_Is1Or2Handed(pUnit, *ppOther)) return 0;
++        // Iblis Engine: D2R's handedness for equipping and its off-hand rule (engine/patches/0252)
++        if (IBLIS_ItemTwoHandedToEquip(pUnit, pItem)) return 0;
++        if (IBLIS_ItemTwoHandedToEquip(pUnit, *ppOther)) return 0;
++        if (!IBLIS_TwoHandedOffhandAllowed(pUnit, pItem, *ppOther)) return 0;
+         {
+             int bItemWeapon = ITEMSIsA(pItem, 45);
+             int bOtherWeapon = ITEMSIsA(*ppOther, 45);

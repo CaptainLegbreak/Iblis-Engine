@@ -3938,6 +3938,7 @@ static const char* const kStrColumns[][2] = {
     { "superuniques", "consumestat4" }, { "superuniques", "consumepar4" }, { "superuniques", "consumecalc4" },
     { "superuniques", "consumestat5" }, { "superuniques", "consumepar5" }, { "superuniques", "consumecalc5" },
     { "uniqueitems", "dropconditioncalc" },   // 0227: D2R's condition on a unique's random roll (the Sunder charms: Hell)
+    { "charstats", "twohandedoffhandrestrictitemtype" },   // 0252: what a class may hold beside a two-handed melee weapon
 };
 static const int knStrColumns = (int)(sizeof(kStrColumns) / sizeof(kStrColumns[0]));
 
