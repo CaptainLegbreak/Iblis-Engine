@@ -882,7 +882,9 @@ his own eyes, as Diablo II shows a unit's overhead chat (one byte a letter): the
 (engine/patches/0330-object-trap.patch), from an `object.operate` behaviour, sets off a trap at the operating player:
 Diablo II's own unseen trap monster appears on a square of his Diablo I level at the character level given, casts a
 skills.txt skill at him at the skill level given, and goes after the frames given (a `skill.damage` behaviour reads the
-level as its caster's): the Darkening's trapped chests and wall traps.
+level as its caster's): the Darkening's trapped chests and wall traps. `ObjectBurst` (engine/patches/0331-object-burst.patch) makes the
+object burst: the players and monsters near it take damage of an element, each from its own range, and the objects of
+its row near it are set off in turn (Diablo's exploding barrels).
 
 A skill's damage can come from its caster (engine/patches/0313-skill-damage.patch): a `skill.damage` behaviour,
 registered as `damage:<skill>` (the skills.txt row's skill name, case-blind), is given the skill's level and the caster's

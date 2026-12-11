@@ -1943,6 +1943,7 @@ extern "C" int IBLIS_SkillDamage(int nUnitType, unsigned int nUnitId, int nAmoun
 extern "C" int IBLIS_SkillHeal(int nUnitType, unsigned int nUnitId, int nLife, int nMana);
 extern "C" int IBLIS_SkillTownPortal(void);
 extern "C" int IBLIS_UserMessage(const char* szStringKey);
+extern "C" int IBLIS_ObjectBurst(int nRadius, int nPlayerMin, int nPlayerMax, int nMonsterMin, int nMonsterMax, const char* szElement);
 extern "C" int IBLIS_ObjectTrap(const char* szSkill, int nSkillLevel, int nCasterLevel, int nSquareX, int nSquareY, int nFrames);
 extern "C" int IBLIS_SkillMove(int nX, int nY);
 extern "C" int IBLIS_SkillState(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStat, int nValue);
@@ -2123,6 +2124,7 @@ void LoadNatives(ModState& tState)
         tEngine.SkillTownPortal = &IBLIS_SkillTownPortal;
         tEngine.UserMessage = &IBLIS_UserMessage;
         tEngine.ObjectTrap = &IBLIS_ObjectTrap;
+        tEngine.ObjectBurst = &IBLIS_ObjectBurst;
         tEngine.SkillMove = &IBLIS_SkillMove;
         tEngine.SkillState = &IBLIS_SkillState;
         tEngine.SkillRandom = &IBLIS_SkillRandom;
@@ -7050,6 +7052,8 @@ struct IblisObjectSide
     const IblisItemUseSide* pUserSide;   // 0112
     int (*pfnReset)(void* pGame, void* pObject, int nSquareX, int nSquareY);   // 0116
     int (*pfnSound)(void* pGame, void* pObject, int nSound);   // 0175
+    int (*pfnBurst)(void* pGame, void* pObject, void* pPlayer, int nRadius, int nPlayerMin, int nPlayerMax, int nMonsterMin,
+                    int nMonsterMax, int nElement);   // 0331
 };
 struct IblisObjectOperateState
 {
@@ -7151,6 +7155,17 @@ extern "C" int IBLIS_ObjectSound(const char* szSound)
     if (State().bLog)
         AppendFile(State().sBase + "ModLog.txt", "  object sound " + std::string(szSound) + (bSent ? "" : ": no such sound") + "\r\n");
     return bSent;
+}
+
+// the object bursts, as Diablo's exploding barrels (0331): szElement "phys", "fire", "ltng" or "cold"
+extern "C" int IBLIS_ObjectBurst(int nRadius, int nPlayerMin, int nPlayerMax, int nMonsterMin, int nMonsterMax, const char* szElement)
+{
+    if (!gpObjectSide || !gpObjectSide->pfnBurst)
+        return 0;
+    const std::string sElement = szElement ? Lower(szElement) : "";
+    const int nElement = sElement == "fire" ? 1 : sElement == "ltng" ? 2 : sElement == "cold" ? 3 : 0;
+    const IblisObjectSide* pSide = gpObjectSide;   // a burst may set off other objects, whose behaviours run inside it
+    return pSide->pfnBurst(pSide->pGame, pSide->pObject, pSide->pPlayer, nRadius, nPlayerMin, nPlayerMax, nMonsterMin, nMonsterMax, nElement);
 }
 
 extern "C" int IBLIS_ObjectSpawnMonster(const char* szMonster)

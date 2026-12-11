@@ -1,0 +1,108 @@
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-11 10:55:42.114611203 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-11 10:55:40.982253315 -0800
+@@ -2489,6 +2489,82 @@
+     return 1;
+ }
+ 
++// Iblis Engine (0331): the object bursts, as Diablo's exploding barrels (BreakBarrel): each living player and monster
++// within nRadius sub-tiles of it, in its room and the rooms beside it, takes damage of the element (0 physical, 1 fire,
++// 2 lightning, 3 cold) rolled on the object's seed between the player's or the monster's range, whole points, without
++// a roll to hit; then every object of the same class there still neutral is operated by the same player, as Diablo
++// breaks the exploding barrels beside one (each runs its own object.operate behaviour)
++static void IBLIS_ObjectBurstHit(D2GameStrc* pGame, D2UnitStrc* pObject, D2UnitStrc* pTarget, int nMin, int nMax, int nElement)
++{
++    if (nMax < nMin)
++        nMax = nMin;
++    const int nDamage = (nMin + (int)ITEMS_RollLimitedRandomNumber(&pObject->pSeed, nMax - nMin + 1)) << 8;
++    if (nDamage <= 0)
++        return;
++    D2DamageStrc tDamage;
++    memset(&tDamage, 0, sizeof(tDamage));
++    switch (nElement)
++    {
++    case 1: tDamage.dwFireDamage = nDamage; tDamage.dwHitClass = 0x20; break;
++    case 2: tDamage.dwLtngDamage = nDamage; tDamage.dwHitClass = 0x40; break;
++    case 3: tDamage.dwColdDamage = nDamage; tDamage.dwHitClass = 0x30; break;
++    default: tDamage.dwPhysDamage = nDamage; break;
++    }
++    tDamage.wResultFlags = 1;   // a hit
++    if (!STATES_CheckState(pTarget, 54))   // STATE_UNINTERRUPTABLE
++        tDamage.wResultFlags |= 4;   // and it is hit back
++    SUNITDMG_CalculateTotalDamage(pGame, pObject, pTarget, &tDamage);
++    SUNITDMG_ExecuteEvents(pGame, pObject, pTarget, 0, &tDamage);
++    SUNITDMG_ExecuteMissileDamage(pGame, pObject, pTarget, &tDamage);
++}
++static int IBLIS_ObjectBurstSide(void* pG, void* pO, void* pP, int nRadius, int nPlayerMin, int nPlayerMax, int nMonsterMin, int nMonsterMax,
++                                 int nElement)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    D2UnitStrc* pObject = (D2UnitStrc*)pO;
++    D2UnitStrc* pPlayer = (D2UnitStrc*)pP;
++    D2ActiveRoomStrc* pRoom = pObject ? UNITS_GetRoom(pObject) : 0;
++    if (!pGame || !pRoom || nRadius < 0)
++        return 0;
++    D2CoordStrc tAt;
++    UNITS_GetCoords(pObject, &tAt);
++    D2ActiveRoomStrc** ppRooms = 0;
++    int nRooms = 0;
++    DUNGEON_GetAdjacentRoomsListFromRoom(pRoom, &ppRooms, &nRooms);
++    // the units hit first, then the objects set off (each of those may change the rooms' lists as it bursts)
++    unsigned int aChain[32];
++    int nChain = 0;
++    for (int i = 0; i < nRooms; ++i)
++    {
++        if (!ppRooms[i])
++            continue;
++        for (D2UnitStrc* pUnit = ppRooms[i]->pUnitFirst; pUnit; pUnit = pUnit->ptRoomNext)
++        {
++            if (pUnit == pObject)
++                continue;
++            if (pUnit->dwUnitType == UNIT_PLAYER && pUnit->dwAnimMode != PLRMODE_DEAD && pUnit->dwAnimMode != PLRMODE_DEATH
++                && UNITS_IsInRange(pUnit, &tAt, nRadius))
++                IBLIS_ObjectBurstHit(pGame, pObject, pUnit, nPlayerMin, nPlayerMax, nElement);
++            else if (pUnit->dwUnitType == UNIT_MONSTER && pUnit->dwAnimMode != MONMODE_DEAD && pUnit->dwAnimMode != MONMODE_DEATH
++                     && UNITS_IsInRange(pUnit, &tAt, nRadius))
++                IBLIS_ObjectBurstHit(pGame, pObject, pUnit, nMonsterMin, nMonsterMax, nElement);
++            else if (pUnit->dwUnitType == UNIT_OBJECT && pUnit->dwClassId == pObject->dwClassId && pUnit->dwAnimMode == OBJMODE_NEUTRAL
++                     && UNITS_IsInRange(pUnit, &tAt, nRadius) && nChain < 32)
++                aChain[nChain++] = pUnit->dwUnitId;
++        }
++    }
++    for (int i = 0; i < nChain && pPlayer; ++i)
++    {
++        D2UnitStrc* pNext = SUNIT_GetServerUnit(pGame, UNIT_OBJECT, aChain[i]);
++        if (pNext && pNext->dwAnimMode == OBJMODE_NEUTRAL)
++        {
++            int nResult = 1;
++            OBJECTS_OperateHandler(pGame, pPlayer, UNIT_OBJECT, aChain[i], &nResult);
++        }
++    }
++    return 1;
++}
++
+ // a player, monster or corpse on the square's sub-tiles (Diablo keeps a door open on them)
+ static int IBLIS_ObjectSquareTakenSide(void* pG, void* pO, int nSquareX, int nSquareY)
+ {
+@@ -2557,7 +2633,7 @@
+     IBLIS_ItemUserSide(pGame, pPlayer, &tUserSide);
+     IblisObjectSide tSide = { pGame, pObject, pPlayer, &IBLIS_ObjectSetModeSide, &IBLIS_ObjectDropSide, &IBLIS_ObjectSpawnSide,
+                               &IBLIS_ObjectSetSquareSide, &IBLIS_ObjectSquareTakenSide, &tUserSide, &IBLIS_ObjectResetSide,
+-                              &IBLIS_ObjectSoundSide };
++                              &IBLIS_ObjectSoundSide, &IBLIS_ObjectBurstSide };
+     void* apSaved[3];
+     IBLIS_SkillUserBegin(pGame, pPlayer, apSaved);   // the Skill item and User commands act for the player (0112)
+     const int nHandled = IBLIS_ModObjectOperate(apBehaviours[nRow], &tState, &tSide);
+diff -ruN a/Source/Include/IblisModItem.h b/Source/Include/IblisModItem.h
+--- a/Source/Include/IblisModItem.h	2026-12-11 10:55:42.115105822 -0800
++++ b/Source/Include/IblisModItem.h	2026-12-11 10:54:13.498925548 -0800
+@@ -49,6 +49,9 @@
+     int (*pfnReset)(void* pGame, void* pObject, int nSquareX, int nSquareY);
+     // a sounds.txt row played at the object for the players in its level (0175)
+     int (*pfnSound)(void* pGame, void* pObject, int nSound);
++    // the object bursts: the players and monsters near it hurt, the same objects near it set off (0331)
++    int (*pfnBurst)(void* pGame, void* pObject, void* pPlayer, int nRadius, int nPlayerMin, int nPlayerMax, int nMonsterMin,
++                    int nMonsterMax, int nElement);
+ };
+ 
+ // Iblis Engine: the player's side of an item.use, for any player (D2Game/ITEMS/ItemMode.cpp; 0112)
