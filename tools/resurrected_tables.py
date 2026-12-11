@@ -402,6 +402,7 @@ ENGINE_STRING_KEYS = ['DesecratedZoneUniqueTokenGained']
 # music, ambience and events over the area's own reverb; engine/patches/0253), as rows the mod adds. 1.14d's columns
 # only; a sound 1.14d's sounds.txt lacks takes the 1.14d row playing the same file (music_desecrated is
 # common\options.flac, 1.14d's music_options: common\options.wav), else keeps D2R's name for resurrected_sounds.py
+SOUND_ENVIRON_114D_ROWS = 50   # 1.14d's soundenviron.txt: Index 0 to 49, which D2R keeps
 SOUND_ENVIRON_COLUMNS = ['Handle', 'Song', 'Day Ambience', 'Night Ambience', 'Day Event', 'Night Event', 'Event Delay']
 
 
@@ -431,6 +432,17 @@ def sound_environ_rows(a, report):
         if r and r[0] and dh.index('InheritEnvrionment') < len(r) and r[dh.index('InheritEnvrionment')] == '1':
             rows.append([r[0]] + [sound(r[dh.index(c)]) if c != 'Event Delay' else r[dh.index(c)]
                                   for c in SOUND_ENVIRON_COLUMNS[1:]])
+    # 1.14d's rows (D2R keeps them first, at the same Index): D2R's ambient events and how often they play (3.4: nine
+    # rows' Event Delay, and events for the Rogue Encampment and the Arcane Sanctuary); a blank event is 1.14d's 0
+    update = {}
+    for r in dr:
+        if r and r[0] and r[1].isdigit() and int(r[1]) < SOUND_ENVIRON_114D_ROWS:
+            update[int(r[1]) + 1] = {'Handle': r[0], 'Day Event': sound(r[dh.index('Day Event')]) or '0',
+                                     'Night Event': sound(r[dh.index('Night Event')]) or '0',
+                                     'Event Delay': r[dh.index('Event Delay')] or '0'}
+    if update:
+        merge_update(a.out, 'soundenviron', 'Handle', update)
+        report.append('%-13s %3d of 1.14d\'s rows with D2R\'s Day Event, Night Event and Event Delay' % ('soundenviron', len(update)))
     if rows:
         with open(os.path.join(a.out, 'patches', 'base', 'soundenviron.patch.txt'), 'w', encoding='latin-1', newline='') as f:
             for row in [SOUND_ENVIRON_COLUMNS] + rows:

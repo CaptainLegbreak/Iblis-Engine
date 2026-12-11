@@ -26,6 +26,7 @@ sounds are Blizzard's and stay on the player's disk.
 import argparse, csv, json, os, re, subprocess, sys
 
 SOUND_COLUMNS = ('ondiedsound', 'startsound',   # missiles' and overlays' (engine columns, patches/update; 0254)
+                 'song', 'day ambience', 'night ambience', 'day event', 'night event',   # soundenviron's (0253)
                  'stsound', 'dosound', 'dosound a', 'dosound b', 'tgtsound', 'prgsound', 'travelsound', 'hitsound', 'progsound',
                  'sound', 'onsound', 'offsound', 'deathsound', 'castsound',
                  'dropsound', 'usesound')   # items' (weapons, armor, misc; R6, 2026-12-10)
@@ -76,7 +77,7 @@ def main():
         for r in rows:
             for i in cols:
                 v = r[i].strip() if i < len(r) else ''
-                if v and v.lower() not in have and v.lower() not in wanted:
+                if v and not v.startswith('*') and not v.lstrip('-').isdigit() and v.lower() not in have and v.lower() not in wanted:
                     wanted.append(v.lower())
 
     # D2R's sounds for coming into a terrorized area and drawing a Herald's ire, which the engine plays by name
