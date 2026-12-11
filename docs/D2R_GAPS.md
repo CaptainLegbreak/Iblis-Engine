@@ -171,3 +171,10 @@ in those four lines; the art and sound reports are R13's. The mod (built in `r14
 copied over) and the exe at #534 are in `D:\Diablo II`; R13's mod is `D:\Diablo II\_old\iblis-resurrected-r13`, the
 exe at #529 `IblisEngine64-resurrected-r17.exe`. The four stash pictures D2R names twice (`AdvStash*` and `advstash*`)
 keep one copy each on Windows, as R13's install did. Checked: the copied manifest, belts, misc and strings files by MD5.
+
+Rebuilt again at #537 (R15, 2026-12-11): the tables and sound tools from main (0252's charstats column, 0253's
+terrorized area row and `desecrated_enter`), the art tool as R14's. The tables report differs from R14's in those two
+lines, the sounds report in taking `desecrated_enter`, whose file (`quest\desecrated_enter.flac`) isn't in the owner's
+D2R extract yet, so the sound stays silent until it is extracted and the sound step rerun; the art report is R14's.
+R14's mod is `D:\Diablo II\_old\iblis-resurrected-r14`, the exe at #534 `IblisEngine64-resurrected-r18.exe`. Checked:
+the copied manifest, charstats, soundenviron and sounds files by MD5.
