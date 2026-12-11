@@ -1,0 +1,145 @@
+diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
+--- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-11 09:42:55.399472740 -0800
++++ b/Source/D2Client/ENGINE/Gfx.cpp	2026-12-11 09:42:35.616409243 -0800
+@@ -3443,6 +3443,8 @@
+     }
+ }
+ 
++extern "C" int IBLIS_ModRecordSound(const char* szTable, const char* szColumn, int nRecord);   // Iblis Engine (0254)
++int __fastcall SOUNDINST_PlaySound(int nSoundId, D2UnitStrc* pUnit, int nDelay, int nArg3, int nArg4); // 0x004B9A00
+ // 0x00470390
+ void __fastcall GFX_AddUnitOverlay(D2UnitStrc* pUnit, int nOverlay, int nType, int nArg4, int nArg5, int nArg6, int nArg7, int nArg8)
+ {
+@@ -3526,6 +3528,10 @@
+     pNew->bFront = pTxt->nPreDraw;
+     pNew->pNext = pGfx->pOverlays;
+     pGfx->pOverlays = pNew;
++    // Iblis Engine (0254): D2R's overlay.txt StartSound (3.4: Psychic Ward, Hex Purge), played on the unit as the
++    // overlay starts
++    if (const int nStartSound = IBLIS_ModRecordSound("overlay", "startsound", nOverlay))
++        SOUNDINST_PlaySound(nStartSound, pUnit, 0, 0, 0);
+     if (pNew->nType == 8)
+     {
+         pNew->nState = nArg5;
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-11 09:42:55.328514632 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-11 09:42:35.617285773 -0800
+@@ -2335,6 +2335,8 @@
+ extern "C" void IBLIS_PlayModCinematic(int nCinematic, int bLeave);   // Iblis Engine: Unknown_00482C70.cpp (0169)
+ extern "C" void IBLIS_StartEnding(int nCinematic, int nTicks, int nX, int nY);   // Iblis Engine: GAME/Game.cpp (0174)
+ extern "C" void IBLIS_D1RefreshCollisionAt(D2ActiveRoomStrc* pRoom, int nLevelId);   // D2Common (0148)
++extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);   // Iblis Engine (0254)
++extern "C" int IBLIS_ModSoundByName(const char* szSound);
+ void __fastcall TEXT_HandleEventMessage(D2GSPacketSrv5A* pPacket)
+ {
+     Unicode wszBuffer[0x132];
+@@ -2342,6 +2344,24 @@
+     Unicode wszName2[16];
+     if (strlen(pPacket->szText) >= 15)
+         pPacket->szText[15] = 0;
++    if (pPacket->nType == 116)
++    {
++        // Iblis Engine: a Herald's ire drawn in a terrorized zone (D2Game/MONSTER/MonsterUnique.cpp, 0254): D2R's
++        // DesecratedZoneUniqueTokenGained line ("You draw the ire of a Herald!") and its sound, 4840 (0x14013A393)
++        const wchar_t* wszIre = 0;
++        if (IBLIS_ModStringByKey("DesecratedZoneUniqueTokenGained", &wszIre) && wszIre)
++        {
++            Unicode wszLine[0x100];
++            int n = 0;
++            for (; wszIre[n] && n < 0xFF; ++n)
++                wszLine[n].wChar = (unsigned short)wszIre[n];
++            wszLine[n].wChar = 0;
++            TEXT_PrintChatLine(wszLine, 1);
++        }
++        if (const int nSound = IBLIS_ModSoundByName("desecrated_zone_unique_chance_gained"))
++            SOUNDINST_PlaySound(nSound, 0, 0, 0, 0);
++        return;
++    }
+     if (pPacket->nType == 96)
+     {
+         gnIblisTerrorActs = (int)pPacket->dwParam;
+diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
+--- a/Source/D2Client/UNIT/Missile.cpp	2026-12-11 09:42:55.243811385 -0800
++++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-11 09:42:35.615332850 -0800
+@@ -2337,6 +2337,17 @@
+     MISSILE_CltDoCommon(pMissile);
+ }
+ 
++// Iblis Engine: D2R's missiles.txt OnDiedSound (3.4: the Warlock's sigils and Miasma Chains, the heraldspawner's
++// desecrated_zone_unique_spawned), played where the missile ends, as it ends on the client (here, or by its hit when
++// that kills it) (engine/platform/Mods.cpp's IBLIS_ModRecordSound; engine/patches/0254)
++extern "C" int IBLIS_ModRecordSound(const char* szTable, const char* szColumn, int nRecord);
++static void IBLIS_MissileDiedSound(D2UnitStrc* pMissile)
++{
++    const int nSound = pMissile ? IBLIS_ModRecordSound("missiles", "ondiedsound", (int)pMissile->dwClassId) : 0;
++    if (nSound > 0)
++        SOUNDINST_PlaySound(nSound, pMissile, 0, 0, 0);
++}
++
+ // 0x004CD390
+ void __fastcall MISSILE_CltDoDefault(D2UnitStrc* pMissile)
+ {
+@@ -2355,6 +2366,8 @@
+         }
+     }
+ 
++    IBLIS_MissileDiedSound(pMissile);   // Iblis Engine (0254)
++
+     D2R01LightStrc* pLight = UNITS_ResetLightMap(pMissile);
+     if (pLight)
+     {
+@@ -6370,6 +6383,7 @@
+ 
+         if (nResult & 1)
+         {
++            IBLIS_MissileDiedSound(pMissile);   // Iblis Engine (0254)
+             const int bFlag = UNITS_TestFlagBit(pMissile, 0x15);
+             const int nUnitType = pMissile->dwUnitType;
+             const int nUnitId = pMissile->dwUnitId;
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-11 09:42:55.382315393 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-11 09:42:35.618515709 -0800
+@@ -2877,6 +2877,19 @@
+     }
+ }
+ 
++// Iblis Engine: a Herald's ire drawn (MONSTER/MonsterUnique.cpp, 0254), told to every client in the event message
++// (0x5A) as type 116, which 1.14d's client passes over: D2Client/UI/text.cpp shows D2R's line and plays its sound
++void __fastcall IBLIS_SendHeraldIre(D2GameStrc* pGame)
++{
++    for (D2ClientStrc* pClient = pGame ? pGame->pClientList : nullptr; pClient; pClient = pClient->pNext)
++    {
++        D2GSPacketSrv5A tPacket = {};
++        tPacket.nHeader = 0x5A;
++        tPacket.nType = 116;
++        D2GAME_PACKETS_SendPacket0x5A(pClient, &tPacket);
++    }
++}
++
+ // Iblis Engine: the shared stash's news for its player (PLAYER/PlrSave.cpp, engine/patches/0115): event type 97, a
+ // refusal (dwParam: 0 placed, 1 used, 2 socketed), and 98, the shared gold (dwParam); 1.14d's server never sends them.
+ // Iblis Engine: an event message with its text bytes set (0139: a quest log line)
+diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-11 09:42:55.342475033 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-11 09:42:35.617945756 -0800
+@@ -4130,6 +4130,7 @@
+ int __fastcall CLIENTS_GetUnitY(D2UnitStrc* pUnit); // 0x0045AE20
+ extern "C" int IBLIS_TerrorHeraldChance(int nDifficulty, int nTier, int nKills);
+ static const int IBLIS_MISSILE_HERALDSPAWNER = 737;
++void __fastcall IBLIS_SendHeraldIre(D2GameStrc* pGame);   // GAME/Clients.cpp (0254)
+ 
+ struct IblisHeraldGame
+ {
+@@ -4256,7 +4257,12 @@
+         return;
+ 
+     if (IBLIS_MISSILE_HERALDSPAWNER < sgptDataTables->nMissilesTxtRecordCount)
++    {
+         D2GAME_CreateMissile(pGame, pPlayer, 0, 1, IBLIS_MISSILE_HERALDSPAWNER, CLIENTS_GetUnitX(pPlayer), CLIENTS_GetUnitY(pPlayer));
++        // Iblis Engine (0254): every client is told, as D2R's token gain (0x140498470) sends event message 0x5A/0x18;
++        // this trigger has no token stage, so the ire comes with the spawner (GAME/Clients.cpp, D2Client's type 116)
++        IBLIS_SendHeraldIre(pGame);
++    }
+ }
+ 
+ // The Herald a heraldspawner brings at nX, nY: a monster of the level's monster region, picked by its rarity as the

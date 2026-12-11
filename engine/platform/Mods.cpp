@@ -3444,6 +3444,26 @@ extern "C" int IBLIS_ModSoundByName(const char* szSound)
     return it != gaSoundByName.end() && it->second > 0 ? it->second : 0;
 }
 
+// The sound a text column names for record nRecord (kStrColumns: missiles' OnDiedSound, overlay's StartSound), as a
+// sounds.txt row, 0 for none; looked up once per record (engine/patches/0254)
+extern "C" int IBLIS_ModTextColumnId(const char* szTable, const char* szColumn);
+extern "C" const char* IBLIS_ModColumnText(int nId, int nRecord);
+extern "C" int IBLIS_ModRecordSound(const char* szTable, const char* szColumn, int nRecord)
+{
+    static std::map<std::pair<int, int>, int> aCache;
+    const int nId = IBLIS_ModTextColumnId(szTable, szColumn);
+    if (nId < 0 || nRecord < 0 || gaSoundByName.empty())
+        return 0;
+    const auto tKey = std::make_pair(nId, nRecord);
+    const auto it = aCache.find(tKey);
+    if (it != aCache.end())
+        return it->second;
+    const char* szSound = IBLIS_ModColumnText(nId, nRecord);
+    const int nSound = szSound && szSound[0] ? IBLIS_ModSoundByName(szSound) : 0;
+    aCache.emplace(tKey, nSound);
+    return nSound;
+}
+
 // Whether sounds.txt row nSound is the song of a soundenviron.txt row a mod added: a song as 1.14d's are (its music
 // volume, stopped when the song changes), outside the range 1.14d's songs span (engine/patches/0310)
 extern "C" int IBLIS_ModIsSong(int nSound)
@@ -3953,6 +3973,8 @@ static const char* const kStrColumns[][2] = {
     { "superuniques", "consumestat5" }, { "superuniques", "consumepar5" }, { "superuniques", "consumecalc5" },
     { "uniqueitems", "dropconditioncalc" },   // 0227: D2R's condition on a unique's random roll (the Sunder charms: Hell)
     { "charstats", "twohandedoffhandrestrictitemtype" },   // 0252: what a class may hold beside a two-handed melee weapon
+    { "missiles", "ondiedsound" },   // 0254: D2R's sound when a missile ends
+    { "overlay", "startsound" },   // 0254: D2R's sound when an overlay starts
 };
 static const int knStrColumns = (int)(sizeof(kStrColumns) / sizeof(kStrColumns[0]));
 

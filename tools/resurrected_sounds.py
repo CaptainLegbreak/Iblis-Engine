@@ -25,7 +25,8 @@ sounds are Blizzard's and stay on the player's disk.
 """
 import argparse, csv, json, os, re, subprocess, sys
 
-SOUND_COLUMNS = ('stsound', 'dosound', 'dosound a', 'dosound b', 'tgtsound', 'prgsound', 'travelsound', 'hitsound', 'progsound',
+SOUND_COLUMNS = ('ondiedsound', 'startsound',   # missiles' and overlays' (engine columns, patches/update; 0254)
+                 'stsound', 'dosound', 'dosound a', 'dosound b', 'tgtsound', 'prgsound', 'travelsound', 'hitsound', 'progsound',
                  'sound', 'onsound', 'offsound', 'deathsound', 'castsound',
                  'dropsound', 'usesound')   # items' (weapons, armor, misc; R6, 2026-12-10)
 
@@ -66,10 +67,11 @@ def main():
     # the sound names the mod's tables give
     wanted = []
     patches = os.path.join(a.mod, 'patches', 'base')
-    for name in sorted(os.listdir(patches)):
-        if name == 'sounds.patch.txt':
-            continue
-        h, rows = load(os.path.join(patches, name))
+    update = os.path.join(a.mod, 'patches', 'update')
+    tables = [os.path.join(patches, n) for n in sorted(os.listdir(patches)) if n != 'sounds.patch.txt']
+    tables += [os.path.join(update, n) for n in sorted(os.listdir(update))] if os.path.isdir(update) else []
+    for path in tables:
+        h, rows = load(path)
         cols = [i for i, c in enumerate(h) if c.lower() in SOUND_COLUMNS]
         for r in rows:
             for i in cols:
@@ -77,15 +79,16 @@ def main():
                 if v and v.lower() not in have and v.lower() not in wanted:
                     wanted.append(v.lower())
 
-    # D2R's sound for coming into a terrorized area, which the engine plays by name (engine/patches/0253), when the
-    # mod's Terror Zones are on
+    # D2R's sounds for coming into a terrorized area and drawing a Herald's ire, which the engine plays by name
+    # (engine/patches/0253, 0254), when the mod's Terror Zones are on
     try:
         with open(os.path.join(a.mod, 'manifest.json')) as f:
             terror = json.load(f).get('terrorZones') is True
     except (OSError, ValueError):
         terror = False
-    if terror and 'desecrated_enter' not in have and 'desecrated_enter' not in wanted:
-        wanted.append('desecrated_enter')
+    for name in ('desecrated_enter', 'desecrated_zone_unique_chance_gained') if terror else ():   # 0253, 0254
+        if name not in have and name not in wanted:
+            wanted.append(name)
 
     # the class's voice: its rows named as the base class's
     if a.voice:
