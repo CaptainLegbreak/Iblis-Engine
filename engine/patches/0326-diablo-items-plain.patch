@@ -1,0 +1,36 @@
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-11 03:13:00.688370423 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-11 03:07:41.864482717 -0800
+@@ -3111,6 +3111,8 @@
+     tItemDrop.nY = tItemCoords.nY;
+     tItemDrop.pRoom = pRoom;
+     tItemDrop.wUnitInitFlags = 1;
++    // Iblis Engine (0326): a mod's drop is the item its behaviour named: never ethereal or socketed, and no staff skills
++    tItemDrop.dwFlags2 |= 2 | 8 | 0x40000000;
+     tItemDrop.nQuality = nQuality;
+     tItemDrop.nItemLvl = D2_MAX(nItemLevel, 1);
+     if (nQuality == 4)
+@@ -3246,6 +3248,7 @@
+     tItemDrop.nSpawnType = 4;
+     tItemDrop.wUnitInitFlags = 1;
+     tItemDrop.dwFlags2 |= 2 | 8;   // Iblis Engine 0187: a bought item is never made ethereal or socketed (ITEMS_MakeEthereal, the sockets' roll)
++    tItemDrop.dwFlags2 |= 0x40000000;   // Iblis Engine (0326): and gets no staff skills
+     tItemDrop.nQuality = nQuality;
+     tItemDrop.nItemLvl = D2_MAX(nItemLevel, 1);
+     if (nQuality == 4)
+diff -ruN a/Source/D2Game/ITEMS/ItemsMagic.cpp b/Source/D2Game/ITEMS/ItemsMagic.cpp
+--- a/Source/D2Game/ITEMS/ItemsMagic.cpp	2026-12-11 03:13:00.437785708 -0800
++++ b/Source/D2Game/ITEMS/ItemsMagic.cpp	2026-12-11 03:07:41.863216279 -0800
+@@ -585,6 +585,12 @@
+ // 0x005C1260
+ void __fastcall ITEMS_AssignStaffModsForFormat(D2UnitStrc* pItem, D2ItemDropStrc* pItemDrop)
+ {
++    // Iblis Engine (0326): an item a mod's behaviour makes whole (its drop or its store, 0x40000000) gets no staff skills
++    if (pItemDrop && (pItemDrop->dwFlags2 & 0x40000000))
++    {
++        return;
++    }
++
+     const int nClassId = ITEMS_GetStaffMods(pItem);
+     if (nClassId < 0 || nClassId >= NUMBER_OF_PLAYERCLASSES)
+     {

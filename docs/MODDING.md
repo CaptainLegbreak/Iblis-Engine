@@ -806,7 +806,8 @@ store sells one: an `IblisGiveItem` names the base by code, its level and qualit
 name, each with the value Diablo rolled and the range it rolled in (each of the affix's properties takes its own range's
 value at that place; a range of 0 to 0 leaves the game's roll), a charged skill and whether it is identified. It goes
 where Diablo II places a bought item; when it doesn't fit nothing is made and the call answers 0. The item is whole, as a
-vendor's: its durability at its maximum, never ethereal and without sockets (engine/patches/0187-quest-give-whole.patch).
+vendor's: its durability at its maximum, never ethereal and without sockets (engine/patches/0187-quest-give-whole.patch),
+and with no staff skills (engine/patches/0326-diablo-items-plain.patch).
 Name a prefix by its row's key (a mod's prefix whose name Diablo II uses has its own key, as the Darkening's
 "darkening:Garnet"): the name alone finds Diablo II's row of that name.
 
@@ -976,7 +977,8 @@ Id, level with the difficulty's, normal level, difficulty, whether it is unique)
 and writes gold and at most one item by the tables' own names: a base code, an item level, a quality (normal, magic,
 unique) and a prefix and suffix by magicprefix/magicsuffix Name or a unique by uniqueitems index, and a charged
 skill on it (a skills.txt name, its level and charges, as a Diablo staff's spell: engine/patches/0090). Returning 1 makes
-that the drop (nothing included); 0 leaves the monster its treasure class. The engine makes the item as a treasure
+that the drop (nothing included); 0 leaves the monster its treasure class. The item is the one named: never ethereal,
+without sockets and with no staff skills (engine/patches/0326-diablo-items-plain.patch). The engine makes the item as a treasure
 class's is made, the affixes and unique forced (a name a mod shares with Diablo II's means the mod's row, the last of
 that name; an affix that doesn't fit the item is rolled as any other); magic and unique items drop unidentified, and
 Diablo II's gold find applies to the gold. In every other level nothing is asked and nothing rolled, so the drops stay
