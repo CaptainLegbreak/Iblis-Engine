@@ -582,7 +582,7 @@ code (0215), and its screen in the classic look (0216).
 - **The screen (0216; Claude, 2026-12-10):** D2R has it in HD only, so it was the classic font on a dark box, as the
   Advanced Stats page. **Since 0244 (the owner's choice, 2026-12-11, of a mock-up):** D2R's layout built from LoD's own
   art (the quest log's stone, the front end's buttons, check boxes, text box and scroll arrows, the panels' close
-  button), the text in Exocet capitals, each entry with its picture shrunk to the row, View Rewards as a page of its
+  button), the text in LoD's Font24, Font16 and Font8 (0245: Exocet capitals at first, which the owner found rough), each entry with its picture shrunk to the row, View Rewards as a page of its
   own. D2R's Remaining box replaces the filter text; Discovered and Newest to Oldest went with it, as D2R's current
   screen has them no longer.
   - **Opening it:** the J key, when the player has bound nothing to J. J is free in 1.14d's default keys, and D2R's
