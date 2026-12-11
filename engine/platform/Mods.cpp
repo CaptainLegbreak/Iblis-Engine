@@ -113,6 +113,7 @@ struct ModClass
     bool bNoSkillPoints = false;
     int nBelt = -1;                // "belt": the belts.txt row (0 to 6) used while no belt is worn, -1 Diablo II's (0082)
     bool bTownWalk = false;        // "townWalk": true: in a town it walks, never runs (Diablo has no run) (0308)
+    bool bChargesOwnLevel = false;   // "chargesAtOwnLevel": true: its charged skills cast at its own level in them (Diablo's staves) (0325)
     bool bNoArrows = false;        // "bowsNeedNoArrows": true: its bows shoot with no arrows, none spent (Diablo's bows) (0324)
     int nSpellManaPercent = 100;   // "spellManaPercent": the part of a skill's mana cost it pays, before the row's minmana (0312)
     int nManaAdd = 0;              // "manaAdd": mana a new character has on top of its Energy, in 256ths (0091)
@@ -1550,6 +1551,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"belt\" that isn't a belts.txt row from 0 to 6.");
                 tClass.nBelt = (int)pBelt->fValue;
             }
+            if (const Json* pOwnLevel = tItem.Get("chargesAtOwnLevel"))
+            {
+                if (pOwnLevel->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"chargesAtOwnLevel\" that isn't true or false.");
+                tClass.bChargesOwnLevel = pOwnLevel->bValue;
+            }
             if (const Json* pNoArrows = tItem.Get("bowsNeedNoArrows"))
             {
                 if (pNoArrows->eType != Json::Bool)
@@ -2614,6 +2621,14 @@ extern "C" int IBLIS_ModClassBelt(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && pClass->nBelt >= 0 ? pClass->nBelt : 2;
+}
+
+// Whether a class's charged skills cast at its own level in them, with its items' bonus, at least 1
+// ("chargesAtOwnLevel": true): Diablo casts a staff's spell at the player's level in it (D2Common SKILLS_GetSkillLevel, 0325)
+extern "C" int IBLIS_ModClassChargesAtOwnLevel(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && pClass->bChargesOwnLevel;
 }
 
 // Whether a class's bows shoot with no arrows and spend none ("bowsNeedNoArrows": true): Diablo's bows need no quiver
