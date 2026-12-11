@@ -1,0 +1,69 @@
+diff -ruN a/Source/D2Common/INVENTORY/Inventory.cpp b/Source/D2Common/INVENTORY/Inventory.cpp
+--- a/Source/D2Common/INVENTORY/Inventory.cpp	2026-12-11 05:04:50.406582952 -0800
++++ b/Source/D2Common/INVENTORY/Inventory.cpp	2026-12-11 05:04:41.292605186 -0800
+@@ -2246,6 +2246,50 @@
+ }
+ 
+ extern "C" int IBLIS_ModClassBelt(int nClass);   // Iblis Engine: a class's belt while it wears none (0082)
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++extern "C" int __stdcall FOG_GetLinkIndexByCode(D2TxtLinkStrc* pLink, unsigned int nCode, int bLogError);
++
++// Iblis Engine: D2R's belts' default columns (engine/patches/0249; belts.txt defaultItemTypeColN and defaultItemCodeColN,
++// the mod's iblisbelttypeN and iblisbeltcodeN: a code packed as the game packs one). The column of the belt whose
++// default takes the item: by its code where the column names one (the Town Portal scroll), else by its type; -1 for
++// none. With no mod's columns every column is 0 and none is found, as in 1.14d.
++static int INVENTORY_IblisBeltDefaultColumn(int nBeltType, D2UnitStrc* pItem, D2ItemsTxt* pItemsTxtRecord)
++{
++    static int anType[BELT_COLUMNS] = { -2 }, anCode[BELT_COLUMNS];
++    if (anType[0] == -2)
++    {
++        static const char* const aszType[BELT_COLUMNS] = { "iblisbelttype1", "iblisbelttype2", "iblisbelttype3", "iblisbelttype4" };
++        static const char* const aszCode[BELT_COLUMNS] = { "iblisbeltcode1", "iblisbeltcode2", "iblisbeltcode3", "iblisbeltcode4" };
++        for (int i = 0; i < BELT_COLUMNS; ++i)
++        {
++            anType[i] = IBLIS_ModColumnId("belts", aszType[i]);
++            anCode[i] = IBLIS_ModColumnId("belts", aszCode[i]);
++        }
++    }
++    if (!pItemsTxtRecord)
++        return -1;
++    // first a column whose item or type is the item's own (a rejuvenation potion is a healing and a mana potion too,
++    // so it would take the healing column first), then one of a type the item's is a kind of
++    for (int nPass = 0; nPass < 2; ++nPass)
++        for (int i = 0; i < BELT_COLUMNS; ++i)
++        {
++            const unsigned int dwCode = (unsigned int)IBLIS_ModColumnInt(anCode[i], nBeltType, 0);
++            if (dwCode)
++            {
++                if (pItemsTxtRecord->dwCode == dwCode)
++                    return i;
++                continue;
++            }
++            const unsigned int dwType = (unsigned int)IBLIS_ModColumnInt(anType[i], nBeltType, 0);
++            const int nType = dwType ? FOG_GetLinkIndexByCode(sgptDataTables->pItemTypesLinker, dwType, 0) : -1;
++            if (nType < 0)
++                continue;
++            if (nPass ? ITEMSIsA(pItem, nType) : pItemsTxtRecord->wType[0] == nType)
++                return i;
++        }
++    return -1;
++}
+ 
+ // 0x0063C600
+ BOOL __stdcall INVENTORY_GetFreeBeltSlot(D2InventoryStrc* pInventory, D2UnitStrc* pItem, int* pFreeSlotId)
+@@ -2316,6 +2360,14 @@
+             return FALSE;
+         }
+ 
++        // Iblis Engine: the column D2R's belt gives the item's kind, while it is empty (0249)
++        const int nDefault = INVENTORY_IblisBeltDefaultColumn(nBeltType, pItem, pItemsTxtRecord);
++        if (nDefault >= 0 && !pInventoryGrid->ppItems[nDefault])
++        {
++            *pFreeSlotId = nDefault;
++            return TRUE;
++        }
++
+         for (int i = 0; i < BELT_COLUMNS; ++i)
+         {
+             if (!pInventoryGrid->ppItems[i])

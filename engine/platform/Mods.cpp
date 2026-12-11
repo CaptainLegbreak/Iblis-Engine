@@ -3859,6 +3859,14 @@ static const char* const kIntColumns[][2] = {
     { "superuniques", "bindminlevel" },       // and Bind Demon's least base level for it
     { "skills", "manawhole" },               // 0312: 1: the row's cost at a level in whole points, the fraction dropped (Diablo's Fire Bolt)
     { "skills", "manacharlevel" },           // 0312: whole points of mana each character level adds (Diablo's Healing: 2)
+    { "belts", "iblisbelttype1" },            // 0249: D2R's belts' default columns: the item type (its code, packed)
+    { "belts", "iblisbelttype2" },
+    { "belts", "iblisbelttype3" },
+    { "belts", "iblisbelttype4" },
+    { "belts", "iblisbeltcode1" },            // 0249: or the item (its code, packed), which wins
+    { "belts", "iblisbeltcode2" },
+    { "belts", "iblisbeltcode3" },
+    { "belts", "iblisbeltcode4" },
     { "monstats", "hitmaxlifedrain" },        // 0311: whole points of maximum life a landed melee hit takes for good (Diablo's Black Death)
 };
 static const int knIntColumns = (int)(sizeof(kIntColumns) / sizeof(kIntColumns[0]));

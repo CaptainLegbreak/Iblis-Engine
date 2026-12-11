@@ -522,6 +522,35 @@ def consume_bonuses(a, plans, report):
     report.append('%-13s %3d superuniques with their own row (bindhp, boundmaxhp, bindminlevel, consumestat)' % ('monpet', len(su_rows)))
 
 
+def belt_defaults(a, plans, report):
+    """D2R's belts.txt defaultItemTypeColN and defaultItemCodeColN: the column of the belt a picked-up potion or scroll
+    goes to when no column holds its kind yet (engine/patches/0249; 2026-12-11, Claude). The engine reads them as the
+    belts' number columns iblisbelttypeN and iblisbeltcodeN: the item type's or item's code packed as the game packs
+    one (its four characters, spaces after, little end first), 0 for none."""
+    pack = lambda code: str(int.from_bytes((code + '    ')[:4].encode('latin-1'), 'little'))
+    bh, br = load(a.base, 'belts')
+    dh, dr = load(a.d2r, 'belts')
+    bk, dk = column(bh, 'name'), column(dh, 'name')
+    row_of = {r[bk].lower(): i + 1 for i, r in enumerate(br) if r and bk < len(r) and r[bk]}
+    rows = {}
+    for r in dr:
+        k = r[dk].strip().lower() if dk < len(r) else ''
+        if k not in row_of:
+            continue
+        cells = {}
+        for c in range(1, 5):
+            t = r[column(dh, 'defaultItemTypeCol%d' % c)].strip()
+            code = r[column(dh, 'defaultItemCodeCol%d' % c)].strip()
+            if t:
+                cells['iblisbelttype%d' % c] = pack(t)
+            if code:
+                cells['iblisbeltcode%d' % c] = pack(code)
+        if cells:
+            rows[row_of[k]] = dict({bh[bk]: br[row_of[k] - 1][bk]}, **cells)
+    if rows:
+        merge_update(a.out, 'belts', bh[bk], rows)
+    report.append('%-13s %3d belts with D2R\'s default columns' % ('belts', len(rows)))
+
 def merge_update(out, table, head, rows):
     """Adds rows (row number -> {column: value}) to the mod's update patch of table, keyed by *row, merged with what
     is there: one patch file a table and stage, its columns the union, each row's cells from both."""
@@ -2362,6 +2391,7 @@ def main():
     manifest['showItemLevel'] = True
     manifest['showMaxSockets'] = True
     engine_int_columns(a, plans, renamed, report)   # D2R's number columns the engine keeps (engine/patches/0218)
+    belt_defaults(a, plans, report)   # D2R's belts' default columns (engine/patches/0249)
     spawn_unique_states(a, plans, report)   # D2R's SpawnUniqueMod as the state it turns on (engine/patches/0230)
     consume_bonuses(a, plans, report)   # monpet.txt's Consume bonuses as monstats.txt columns (engine/patches/0225)
     manifest['lootFilter'] = loot_filter(load, column, a, report)   # D2R's loot filter (engine/patches/0214)

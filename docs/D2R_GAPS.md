@@ -52,7 +52,7 @@ says it was.
 | **Preset loot filters** | Ready-made profiles, and import from the community. | **Done** (0248): three presets ship (Hide Junk, Midgame, Endgame; Claude's), with a Presets button and `/lootfilter presets`. Import works (clipboard). |
 | **Shrine, set and property text** | Shrine names and phrases; `sets.UIClass`; `properties.uiRangeType`; skilldesc's 5th dsc2 line, item proc text and the hireling icon. | Dropped. These are presentation, but shrine text and item proc lines show wrong or missing text. |
 | **Spell description lines** | `spelldescstr2`/`spelldesccolor` (11–12 misc items). | Dropped. Second description line missing on those items. |
-| **Belts' default columns** | Which potion each belt column takes by default. | Dropped. |
+| **Belts' default columns** | Which potion each belt column takes by default. | **Done** (0249): a potion picked up with no column holding its kind goes to its default column while that is empty. |
 | **Achievements, cheats, AI tactics** | D2R systems (listed in Iblis-Resurrected's AGENTS.md). | Not looked into for this audit. Achievements are platform. |
 
 ## 3. Presentation only (HD or sound)
@@ -109,8 +109,7 @@ Everything the audit listed for play and the screens is done, except:
 - **The Chronicle's marks** aren't saved with the item: one identified in a later game counts for no one, as in D2R.
 - **Presentation only, left out:** shrines' D2R string keys (1.14d's own shrine text applies; D2R moved the shrine
   arguments into code, which the tool doesn't carry), skilldesc's 5th `dsc2` line (written in the 4th's place when it is blank, so Miasma Chains shows
-  it since 2026-12-11; Decrepify, Iron Golem and Werewolf use all four) and item proc text (the Marks), misc.txt's `spelldesccolor` and controller `spelldescstr2`, belts'
-  `defaultItemType`/`Code` columns (read by no 1.14d-shaped code found; D2R's HD belt), `sets.UIClass`,
+  it since 2026-12-11; Decrepify, Iron Golem and Werewolf use all four) and item proc text (the Marks), misc.txt's `spelldesccolor` and controller `spelldescstr2`, `sets.UIClass`,
   `properties.uiRangeType`, skilldesc's `HireableIconCel`, achievements, cheats. (Chronicle rewards, once listed here, are done in classic art: 0243.)
 - **Preset loot filter profiles:** done (0248).
 
