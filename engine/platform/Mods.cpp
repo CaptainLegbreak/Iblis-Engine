@@ -10533,9 +10533,9 @@ extern "C" int IBLIS_ChronicleEntryParts(int nType, const char* szKey, char* szW
 // A part of a DC6 file's frame (nX, nY, nWidth x nHeight from its top left; 0 wide for the whole frame) made to fit
 // nMax x nMax (0 for no limit), as a one-frame DC6 (0244: the Chronicle screen's item pictures, which D2R shows shrunk
 // to its rows, and its stone, a piece of the quest log's). Each pixel is the source pixel nearest its centre; none is
-// made larger. Writes the file to pOut and gives its size, or 0 when the input isn't a DC6 or pOut is too small.
+// made larger. nMirror: 1 flips it left to right, 2 top to bottom (0247: mirrored tiles of the stone meet without seams). Writes the file to pOut and gives its size, or 0 when the input isn't a DC6 or pOut is too small.
 extern "C" int IBLIS_Dc6Part(const unsigned char* pIn, int nIn, int nFrameIndex, int nX, int nY, int nWidth, int nHeight, int nMax,
-                             unsigned char* pOut, int nOutMax)
+                             unsigned char* pOut, int nOutMax, int nMirror)
 {
     auto Le32 = [&](long long nAt) -> unsigned int {
         return nAt >= 0 && nAt + 4 <= nIn ? (unsigned int)pIn[nAt] | (unsigned int)pIn[nAt + 1] << 8 | (unsigned int)pIn[nAt + 2] << 16 | (unsigned int)pIn[nAt + 3] << 24 : 0;
@@ -10579,8 +10579,12 @@ extern "C" int IBLIS_Dc6Part(const unsigned char* pIn, int nIn, int nFrameIndex,
     std::string sData;
     for (int y = nNewHeight - 1; y >= 0; --y)
     {
-        const int sy = nY + (2 * y + 1) * nHeight / (2 * nNewHeight);
-        auto At = [&](int nx) { return aPixels[static_cast<size_t>(sy) * nFullWidth + nX + (2 * nx + 1) * nWidth / (2 * nNewWidth)]; };
+        const int my = (nMirror & 2) ? nNewHeight - 1 - y : y;
+        const int sy = nY + (2 * my + 1) * nHeight / (2 * nNewHeight);
+        auto At = [&](int nx) {
+            const int mx = (nMirror & 1) ? nNewWidth - 1 - nx : nx;
+            return aPixels[static_cast<size_t>(sy) * nFullWidth + nX + (2 * mx + 1) * nWidth / (2 * nNewWidth)];
+        };
         int x = 0;
         while (x < nNewWidth)
         {

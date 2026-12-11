@@ -536,7 +536,10 @@ Items key labels (`LootFilter.cpp`, 0x1401C1120 and 0x1401BFE30; `LootFilterPars
 - **Profiles:** D2R's own profile codes, so a code exported from D2R, or from a filter builder for D2R, works
   unchanged. They are kept in `LootFilter.json` beside the saves and chosen in chat (`/lootfilter`, docs/MODDING.md).
 - **The screen (0217; Claude, 2026-12-10):** D2R's editor (lootfilterprofilepanelhd, its rule details and item
-  panel), in the classic look as the Chronicle screen.
+  panel), in the classic look as the Chronicle screen. **Since 0247 (the owner's ask, 2026-12-11):** the Chronicle's
+  new look: its stone and gold edge, Font24 title and Font16 headings, the profiles and rules as rows, buttons as
+  boxes, LoD's check boxes, the search box as the Chronicle's. The mouse wheel scrolls the profiles and rules here, and
+  the Chronicle's categories and entries.
   - **Opening it:** the L key, when the player has bound nothing to L (free in 1.14d's default keys).
   - **Profiles:** listed, with New, Delete (asked twice, for D2R's delete prompt) and Off. The profile in use is the
     one edited.
