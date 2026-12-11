@@ -288,6 +288,10 @@ A mod's itemstatcost.txt can name two stats the engine reads by name (engine/pat
 - **`item_classlessskills`**: that many levels more to every skill of no class (skills.txt `charclass` empty) a player
   has, as `item_allskills` adds to every skill. The Darkening: Diablo's spells, which no class owns (Angel's and
   Arch-Angel's).
+- **`item_classlessskillsdown`** (engine/patches/0328-spell-levels-down.patch): that many levels fewer, never taking a
+  skill the player has learnt below level 1 (Diablo casts it at level 0 at worst; a Diablo II skill at level 0 can't be
+  cast) nor one he hasn't below 0. A stat of its own because a stat's save layout can't change once items carry it.
+  The Darkening: the uniques with "-n to all spell levels" (Bovine Plate, Bloodslayer, Crackrust).
 - **`item_halfmissiledamage`**: a player with it above 0 takes half of every missile's damage (each element), halved
   before the hit's damage is totalled and taken. The Darkening: "of thieves" and the Empyrean Band, as Hellfire has
   them.

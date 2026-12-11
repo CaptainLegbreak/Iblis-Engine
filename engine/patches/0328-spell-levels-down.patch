@@ -1,0 +1,40 @@
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-11 09:07:17.335400710 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-11 08:43:15.322155629 -0800
+@@ -1295,6 +1295,15 @@
+         nStat = IBLIS_StatIdByName("item_classlessskills");
+     return nStat;
+ }
++// Iblis Engine (0328): and item_classlessskillsdown, that many levels fewer (a unique's "-2 to all spell levels"; a
++// row of its own, as item_classlessskills saves no sign); -1 without the row
++static int IBLIS_ClasslessSkillsDownStat()
++{
++    static int nStat = -2;
++    if (nStat == -2)
++        nStat = IBLIS_StatIdByName("item_classlessskillsdown");
++    return nStat;
++}
+ // 0x00644180
+ static int __stdcall SKILLS_GetBonusSkillLevel(D2UnitStrc* pUnit, D2SkillStrc* pSkill)
+ {
+@@ -1345,6 +1354,20 @@
+             // Iblis Engine (0321): a skill of no class takes a mod's item_classlessskills
+             if (pSkillsTxtRecord->nCharClass < 0 && pUnit->dwUnitType == UNIT_PLAYER && IBLIS_ClasslessSkillsStat() >= 0)
+                 nSkillLevel += STATLIST_UnitGetStatValue(pUnit, IBLIS_ClasslessSkillsStat(), 0);
++            // Iblis Engine (0328): less a mod's item_classlessskillsdown, never below level 1 in all (Diablo casts a
++            // learned spell at level 0 at worst; a Diablo II skill at level 0 can't be cast)
++            if (pSkillsTxtRecord->nCharClass < 0 && pUnit->dwUnitType == UNIT_PLAYER && IBLIS_ClasslessSkillsDownStat() >= 0)
++            {
++                const int nDown = STATLIST_UnitGetStatValue(pUnit, IBLIS_ClasslessSkillsDownStat(), 0);
++                if (nDown > 0)
++                {
++                    nSkillLevel -= nDown;
++                    if (pSkill->nSkillLevel >= 1 && pSkill->nSkillLevel + nSkillLevel < 1)
++                        nSkillLevel = 1 - pSkill->nSkillLevel;
++                    else if (pSkill->nSkillLevel < 1 && pSkill->nSkillLevel + nSkillLevel < 0)
++                        nSkillLevel = -pSkill->nSkillLevel;
++                }
++            }
+         }
+     }
+     else
