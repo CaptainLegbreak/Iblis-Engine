@@ -579,8 +579,12 @@ code (0215), and its screen in the classic look (0216).
   `IBLIS_PORTAL_SHIFT` in PalShift.cpp, and red, green, blue and pink rows were tried). The screen's top left line
   turns each off or on once earned, as D2R's Rewards page lets the player choose. They are drawn by each player's own
   client for himself: another player doesn't see them (D2R shows them to the party).
-- **The screen (0216; Claude, 2026-12-10):** D2R has it in HD only, so it is the classic font on a dark box, as the
-  Advanced Stats page.
+- **The screen (0216; Claude, 2026-12-10):** D2R has it in HD only, so it was the classic font on a dark box, as the
+  Advanced Stats page. **Since 0244 (the owner's choice, 2026-12-11, of a mock-up):** D2R's layout built from LoD's own
+  art (the quest log's stone, the front end's buttons, check boxes, text box and scroll arrows, the panels' close
+  button), the text in Exocet capitals, each entry with its picture shrunk to the row, View Rewards as a page of its
+  own. D2R's Remaining box replaces the filter text; Discovered and Newest to Oldest went with it, as D2R's current
+  screen has them no longer.
   - **Opening it:** the J key, when the player has bound nothing to J. J is free in 1.14d's default keys, and D2R's
     own Chronicle key is not in its strings.
   - **The layout follows D2R's:** the three lists (Uniques, Sets, Runewords) with their completion; categories on the

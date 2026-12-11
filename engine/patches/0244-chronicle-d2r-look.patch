@@ -1,0 +1,1074 @@
+diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-11 03:06:04.183476487 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-11 03:06:02.886434887 -0800
+@@ -682,11 +682,13 @@
+ }
+ 
+ static void IBLIS_ChrFreePicture();   // Iblis Engine: the Chronicle screen's picture, further down (0232)
++static void IBLIS_ChrFreeCels();      // Iblis Engine: the Chronicle screen's art (0244)
+ 
+ // 0x004A6480
+ void __cdecl TEXT_FreeLevelCels()
+ {
+     IBLIS_ChrFreePicture();   // Iblis Engine: with the game's other cels (0232)
++    IBLIS_ChrFreeCels();      // and the Chronicle screen's (0244)
+     if (gpLevelCel)
+     {
+         ARCHIVE_FreeClientCellFile(gpLevelCel);
+@@ -2813,10 +2815,10 @@
+ extern "C" int IBLIS_ChronicleEntry(int nType, const char* szKey, long long* pTime, char* szOut, int nOut);
+ D2RuneDataTbl* __fastcall DATATBLS_GetRuneDataTables(); // 0x00639CB0
+ 
+-#define IBLIS_CHR_W 600
+-#define IBLIS_CHR_H 420
+-#define IBLIS_CHR_ENTRY_ROWS 13
+-#define IBLIS_CHR_CAT_ROWS 25
++#define IBLIS_CHR_W 640   // D2R's layout (0244)
++#define IBLIS_CHR_H 476
++#define IBLIS_CHR_ENTRY_ROWS 7
++#define IBLIS_CHR_CAT_ROWS 9
+ #define IBLIS_CHR_MAX 1024
+ #define IBLIS_CHR_MAX_CATEGORIES 96
+ 
+@@ -2843,7 +2845,7 @@
+ static char gszIblisChrSearch[32];   // the search box's text, lower case (0231)
+ static int gbIblisChrSearchFocus;    // 1 while the search box has the keys
+ static int gnIblisChrTab;          // 0 uniques, 1 sets, 2 runewords
+-static int gnIblisChrFilter;       // 0 All, 1 Discovered, 2 Remaining, 3 Newest to Oldest
++static int gnIblisChrFilter;       // 0 all, 2 Remaining (D2R's box, 0244)
+ static int gnIblisChrTiers = 7;    // the quality boxes: 1 normal, 2 exceptional, 4 elite
+ static int gnIblisChrCategory;
+ static int gnIblisChrCategoryTop;
+@@ -3109,13 +3111,9 @@
+     return 0;
+ }
+ 
+-static int IBLIS_ChrSearchRect(int nLeft, int nTop, int nX, int nY)
+-{
+-    return nX >= nLeft + 8 && nX < nLeft + 186 && nY >= nTop + 54 && nY < nTop + 70;
+-}
+ 
+-// Iblis Engine: the picture of the entry under the mouse (0232), as D2R's Chronicle shows each item: the unique's or set
+-// item's own inventory art, else its base item's. One picture is loaded at a time.
++// Iblis Engine: an item's picture in a box (0232; the loot filter screen's search list, 0237; the Chronicle screen draws
++// its own, shrunk to its rows, since 0244). One picture is loaded at a time.
+ D2CelFileStrc* __fastcall ARCHIVE_LoadClientCellFile(const char* szFile, int nType);   // 0x004788B0
+ static D2CelFileStrc* gpIblisChrPictureCel;
+ static char gszIblisChrPicture[64];
+@@ -3130,32 +3128,6 @@
+ 
+ static void IBLIS_DrawItemPicture(const D2ItemsTxt* pItem, const char* szInvFile, int nRight, int nY);
+ 
+-static void IBLIS_ChrDrawPicture(const IblisChrEntry& tEntry, int nRight, int nY)
+-{
+-    unsigned int dwCode = 0;
+-    const char* szInvFile = 0;
+-    if (gnIblisChrTab == 0)
+-    {
+-        const D2UniqueItemsTxt& tUnique = sgptDataTables->pUniqueItemsTxt[tEntry.nRow];
+-        dwCode = tUnique.dwCode;
+-        szInvFile = tUnique.szInvFile;
+-    }
+-    else if (gnIblisChrTab == 1)
+-    {
+-        const D2SetItemsTxt& tItem = sgptDataTables->pSetItemsTxt[tEntry.nRow];
+-        dwCode = tItem.dwItemCode;
+-        szInvFile = tItem.szInvFile;
+-    }
+-    else
+-        return;   // a runeword's base item is the player's choice
+-    int nItemId = -1;
+-    D2ItemsTxt* pItem = DATATBLS_GetItemRecordFromItemCode(dwCode, &nItemId);
+-    if (!pItem)
+-        return;
+-    if (!szInvFile || !szInvFile[0])
+-        szInvFile = pItem->szUniqueInvFile[0] && gnIblisChrTab == 0 ? pItem->szUniqueInvFile : pItem->szInvFile;
+-    IBLIS_DrawItemPicture(pItem, szInvFile, nRight, nY);
+-}
+ 
+ // An item's inventory picture (data\global\items\<szInvFile>) in a box whose right edge is nRight, by the row at nY:
+ // the Chronicle's (0232) and the loot filter's item search (0237).
+@@ -3206,25 +3178,12 @@
+             continue;
+         if (gnIblisChrTab != 2 && !(gnIblisChrTiers & (1 << tEntry.nTier)))
+             continue;
+-        if ((gnIblisChrFilter == 1 || gnIblisChrFilter == 3) && !tEntry.bFound)
+-            continue;
+         if (gnIblisChrFilter == 2 && tEntry.bFound)
+             continue;
+         if (gszIblisChrSearch[0] && !IBLIS_ChrMatches(IBLIS_ChrName(tEntry.nRow)))
+             continue;
+         gaIblisChrShown[gnIblisChrShown++] = i;
+     }
+-    if (gnIblisChrFilter == 3)
+-    {
+-        // newest first
+-        for (int i = 1; i < gnIblisChrShown; ++i)
+-            for (int j = i; j > 0 && gaIblisChrEntries[gaIblisChrShown[j]].nTime > gaIblisChrEntries[gaIblisChrShown[j - 1]].nTime; --j)
+-            {
+-                const int n = gaIblisChrShown[j];
+-                gaIblisChrShown[j] = gaIblisChrShown[j - 1];
+-                gaIblisChrShown[j - 1] = n;
+-            }
+-    }
+     if (gnIblisChrTop >= gnIblisChrShown)
+         gnIblisChrTop = 0;
+ }
+@@ -3232,7 +3191,7 @@
+ static void IBLIS_ChrBox(int* pLeft, int* pTop)
+ {
+     *pLeft = (gnScreenWidth - IBLIS_CHR_W) / 2;
+-    *pTop = (gnScreenHeight - 47 - IBLIS_CHR_H) / 2;
++    *pTop = (gnScreenHeight - 100 - IBLIS_CHR_H) / 2;   // clear of the control panel's orbs (0244)
+     if (*pTop < 4)
+         *pTop = 4;
+ }
+@@ -3253,29 +3212,45 @@
+     wszOut[n].wChar = 0;
+ }
+ 
++static int gbIblisChrCaps;   // 1 while the Chronicle screen draws: its text is in capitals, as D2R's (0244)
++
++// The text as drawn: in capitals while gbIblisChrCaps (Exocet has none of its own lower case).
++static const Unicode* IBLIS_ChrCase(const Unicode* wszText, Unicode* wszOut, int nOut)
++{
++    if (!gbIblisChrCaps || !wszText)
++        return wszText;
++    int n = 0;
++    for (; wszText[n].wChar && n < nOut - 1; ++n)
++    {
++        unsigned int c = wszText[n].wChar;
++        if ((c >= 'a' && c <= 'z') || (c >= 0xE0 && c <= 0xFE && c != 0xF7))
++            c -= 0x20;
++        wszOut[n].wChar = (unsigned short)c;
++    }
++    wszOut[n].wChar = 0;
++    return wszOut;
++}
++
+ static void IBLIS_ChrDraw(const Unicode* wszText, int nX, int nY, int nColor)
+ {
+-    D2Win_10117_DrawText(wszText, nX, nY, nColor, 0);
++    Unicode wszCase[256];
++    D2Win_10117_DrawText(IBLIS_ChrCase(wszText, wszCase, 256), nX, nY, nColor, 0);
++}
++
++static int IBLIS_ChrWidth(const Unicode* wszText)
++{
++    Unicode wszCase[256];
++    return D2Win_10121_GetTextWidth(IBLIS_ChrCase(wszText, wszCase, 256));
+ }
+ 
+ static void IBLIS_ChrDrawA(const char* szText, int nX, int nY, int nColor)
+ {
+     Unicode wszText[128];
+     IBLIS_ChrAscii(szText, wszText, 128);
+-    D2Win_10117_DrawText(wszText, nX, nY, nColor, 0);
++    IBLIS_ChrDraw(wszText, nX, nY, nColor);
+ }
+ 
+-// The tabs' labels, the filter's and the quality boxes' (each a rectangle: left, top, right, bottom).
+-static void IBLIS_ChrTabRect(int nTab, int nLeft, int nTop, int* pRect)
+-{
+-    pRect[0] = nLeft + 16 + nTab * 196;
+-    pRect[1] = nTop + 28;
+-    pRect[2] = pRect[0] + 190;
+-    pRect[3] = nTop + 44;
+-}
+ 
+-static const wchar_t* const gaIblisChrFilterText[4] = { L"All", L"Discovered", L"Remaining", L"Newest to Oldest" };
+-static const char* const gaIblisChrFilterKeys[4] = { "ChronicleFilterSelect", "ChronicleFilterDiscovered", "ChronicleFilterRemaining", "ChronicleFilterRecent" };
+ static const wchar_t* const gaIblisChrTierText[3] = { L"Normal", L"Exceptional", L"Elite" };
+ static const char* const gaIblisChrTierKeys[3] = { "NormalQuality", "ExceptionalQuality", "EliteQuality" };
+ 
+@@ -3294,9 +3269,12 @@
+ static int gnIblisChrRewardDone;         // the tabs complete, a bit each
+ 
+ // Whether every entry of a tab (as IBLIS_ChrBuild lists them) is in the record.
+-static int IBLIS_ChrTabComplete(int nTab)
++static int ganIblisChrTabFound[3], ganIblisChrTabTotal[3];   // each tab's found and total, as worked out with gnIblisChrRewardDone
++
++// How many entries of a tab (as IBLIS_ChrBuild lists them) there are, and how many the record has.
++static void IBLIS_ChrTabCount(int nTab, int* pFound, int* pTotal)
+ {
+-    int nTotal = 0;
++    int nFound = 0, nTotal = 0;
+     if (nTab == 0)
+     {
+         for (int i = 0; i < sgptDataTables->nUniqueItemsTxtRecordCount; ++i)
+@@ -3304,8 +3282,7 @@
+             const D2UniqueItemsTxt& tUnique = sgptDataTables->pUniqueItemsTxt[i];
+             if (!(tUnique.nUniqueItemFlags[0] & 1) || IBLIS_ModChronicleExcluded(1, tUnique.szName))
+                 continue;
+-            if (!IBLIS_ChronicleHas(1, tUnique.szName))
+-                return 0;
++            nFound += IBLIS_ChronicleHas(1, tUnique.szName) != 0;
+             ++nTotal;
+         }
+     }
+@@ -3316,8 +3293,7 @@
+             const D2SetItemsTxt& tItem = sgptDataTables->pSetItemsTxt[i];
+             if (IBLIS_ModChronicleExcluded(0, tItem.szName))
+                 continue;
+-            if (!IBLIS_ChronicleHas(0, tItem.szName))
+-                return 0;
++            nFound += IBLIS_ChronicleHas(0, tItem.szName) != 0;
+             ++nTotal;
+         }
+     }
+@@ -3327,12 +3303,12 @@
+         {
+             if (!pRunes->pRunesTxt[i].nComplete)
+                 continue;
+-            if (!IBLIS_ChronicleHas(2, pRunes->pRunesTxt[i].szName))
+-                return 0;
++            nFound += IBLIS_ChronicleHas(2, pRunes->pRunesTxt[i].szName) != 0;
+             ++nTotal;
+         }
+     }
+-    return nTotal > 0;
++    *pFound = nFound;
++    *pTotal = nTotal;
+ }
+ 
+ // Whether a reward is earned (0 Backlight, 1 Footsteps, 2 Town Portal), whatever the player chose.
+@@ -3346,8 +3322,11 @@
+         gnIblisChrRewardFound = nFound;
+         gnIblisChrRewardDone = 0;
+         for (int nTab = 0; nTab < 3; ++nTab)
+-            if (IBLIS_ChrTabComplete(nTab))
++        {
++            IBLIS_ChrTabCount(nTab, &ganIblisChrTabFound[nTab], &ganIblisChrTabTotal[nTab]);
++            if (ganIblisChrTabTotal[nTab] && ganIblisChrTabFound[nTab] == ganIblisChrTabTotal[nTab])
+                 gnIblisChrRewardDone |= 1 << nTab;
++        }
+     }
+     return gnIblisChrRewardDone >> nReward & 1;
+ }
+@@ -3363,42 +3342,375 @@
+ static const char* const gaIblisChrRewardHowKeys[3] = { "ChronicleRewardsUniqueDescription", "ChronicleRewardsSetDescription", "ChronicleRewardsRunewordDescription" };
+ static const wchar_t* const gaIblisChrRewardHowText[3] = { L"Identify all Unique items", L"Identify all Set items", L"Create all possible runewords" };
+ 
+-static void IBLIS_ChrAppend(Unicode* wszText, int nOut, const wchar_t* wszMore)
++// Iblis Engine: the Chronicle screen in D2R's layout (engine/patches/0244; the owner chose a mock-up matching D2R's
++// Chronicle in LoD's own art, 2026-12-11). As D2R's: the title and close button, the three tabs, the quality boxes and
++// Remaining, the categories on the left with the category's completion and View Rewards under them, and on the right
++// the entries, each with its item's picture shrunk to the row, its name, a line, when it was first found and what
++// dropped it; one not found yet shows its base item's name in grey and its picture faded. View Rewards shows the three
++// rewards (0243) in the list's place, each turned off or on there once earned. The art is LoD's own, from the game's
++// archives: the quest log's stone without its edges (menu\questbackground), the front end's stone buttons (MediumButtonBlank) as the tabs,
++// its check boxes (clickbox), text box (textbox2) and scroll arrows (joingamescrollbars), the panels' close button
++// (Panel\buysellbtn) and the skill points' box (Panel\skillpoints) for the completion; the rows are dark boxes with a
++// gold edge. The text is LoD's Exocet, as D2R's is.
++extern "C" int IBLIS_ChronicleEntryParts(int nType, const char* szKey, char* szWhen, char* szBy, char* szFrom, int nOut);   // engine/platform/Mods.cpp
++extern "C" int IBLIS_Dc6Part(const unsigned char* pIn, int nIn, int nFrameIndex, int nX, int nY, int nWidth, int nHeight, int nMax,
++                             unsigned char* pOut, int nOutMax);
++
++// A part of a DC6 file's frame as a cel of its own (IBLIS_Dc6Part, Mods.cpp), shrunk to fit nMax (0: as it is); 0 when
++// the archives haven't the file.
++static D2CelFileStrc* IBLIS_ChrCelPart(const char* szPath, int nFrame, int nX, int nY, int nWidth, int nHeight, int nMax, int* pWidth, int* pHeight)
+ {
++    void* hFile = 0;
++    if (!ARCHIVE_OpenFile(0, szPath, &hFile, 1))
++        return 0;
++    ARCHIVE_CloseFile(0, hFile);
++    unsigned int nSize = 0;
++    unsigned char* pFile = (unsigned char*)ARCHIVE_AllocateBufferAndReadFile(0, szPath, &nSize, __FILE__, __LINE__);
++    if (!pFile)
++        return 0;
++    const int nOutMax = 2 * (nMax > 0 ? nMax * nMax : 256 * 256) + 1024;
++    unsigned char* pOut = (unsigned char*)FOG_Alloc(nOutMax, __FILE__, __LINE__, 0);
++    const int nOut = pOut ? IBLIS_Dc6Part(pFile, (int)nSize, nFrame, nX, nY, nWidth, nHeight, nMax, pOut, nOutMax) : 0;
++    FOG_Free(pFile, __FILE__, __LINE__, 0);
++    if (!nOut)
++    {
++        if (pOut)
++            FOG_Free(pOut, __FILE__, __LINE__, 0);
++        return 0;
++    }
++    if (pWidth)
++        *pWidth = pOut[32] | pOut[33] << 8;
++    if (pHeight)
++        *pHeight = pOut[36] | pOut[37] << 8;
++    D2CelFileStrc* pCel = 0;
++    CelFileNormalize((D2CelFileStrc*)pOut, &pCel, __FILE__, __LINE__, -1, 0);
++    return pCel;
++}
++
++
++#define IBLIS_CHR_TAB_Y 30
++#define IBLIS_CHR_CHECK_Y 76
++#define IBLIS_CHR_LIST_Y 102
++#define IBLIS_CHR_CAT_X 14
++#define IBLIS_CHR_CAT_R 152
++#define IBLIS_CHR_CAT_PITCH 32
++#define IBLIS_CHR_ENT_X 174
++#define IBLIS_CHR_ENT_PITCH 52
++#define IBLIS_CHR_PICTURE 38
++#define IBLIS_CHR_GOLD 90      // palette indices, the same in every act: a gold edge, a dim one
++#define IBLIS_CHR_DIM 68
++
++enum { IBLIS_CEL_BUTTON, IBLIS_CEL_CHECK, IBLIS_CEL_CLOSE, IBLIS_CEL_BAR, IBLIS_CEL_TEXTBOX, IBLIS_CEL_SCROLL, IBLIS_CEL_COUNT };
++static const char* const gaszIblisChrCels[IBLIS_CEL_COUNT] = { "FrontEnd\\MediumButtonBlank",
++    "FrontEnd\\clickbox", "Panel\\buysellbtn", "Panel\\skillpoints", "FrontEnd\\textbox2", "FrontEnd\\joingamescrollbars" };
++static D2CelFileStrc* gapIblisChrCels[IBLIS_CEL_COUNT];
++static D2CelFileStrc* gpIblisChrStone;   // the quest log's stone, without its edges (250 x 180)
++static int gbIblisChrRewards;   // 1 while View Rewards shows the rewards
++
++// The shrunk pictures, kept while the screen is open (the rows on show, a few more).
++struct IblisChrShrunk
++{
++    char szFile[40];
++    D2CelFileStrc* pCel;
++    int nWidth, nHeight;
++    unsigned int nUsed;
++};
++static IblisChrShrunk gaIblisChrShrunk[24];
++static unsigned int gnIblisChrShrunkClock;
++
++static void IBLIS_ChrFreeCels()
++{
++    for (int i = 0; i < IBLIS_CEL_COUNT; ++i)
++    {
++        if (gapIblisChrCels[i])
++            ARCHIVE_FreeClientCellFile(gapIblisChrCels[i]);
++        gapIblisChrCels[i] = 0;
++    }
++    if (gpIblisChrStone)
++        ARCHIVE_FreeClientCellFile(gpIblisChrStone);
++    gpIblisChrStone = 0;
++    for (int i = 0; i < 24; ++i)
++    {
++        if (gaIblisChrShrunk[i].pCel)
++            ARCHIVE_FreeClientCellFile(gaIblisChrShrunk[i].pCel);
++        gaIblisChrShrunk[i].pCel = 0;
++        gaIblisChrShrunk[i].szFile[0] = 0;
++    }
++}
++
++static D2CelFileStrc* IBLIS_ChrCel(int nCel)
++{
++    if (!gapIblisChrCels[nCel])
++    {
++        char szPath[128];
++        wsprintfA(szPath, "%s\\UI\\%s", gszDataGlobal, gaszIblisChrCels[nCel]);
++        gapIblisChrCels[nCel] = ARCHIVE_LoadClientCellFile(szPath, 0);
++    }
++    return gapIblisChrCels[nCel];
++}
++
++static void IBLIS_ChrDrawCel(int nCel, int nFrame, int nX, int nBottom, int nMode)
++{
++    D2CelFileStrc* pCel = IBLIS_ChrCel(nCel);
++    if (!pCel)
++        return;
++    D2GfxDataStrc tContext;
++    memset(&tContext, 0, sizeof(tContext));
++    tContext.pCelFile = pCel;
++    tContext.nFrame = nFrame;
++    TEXTURE_CelDraw(&tContext, nX, nBottom, -1, nMode, 0);
++}
++
++// An item's inventory picture (data\global\items\<file>.dc6) made to fit the rows (IBLIS_ChrCelPart).
++static IblisChrShrunk* IBLIS_ChrShrunkPicture(const char* szFile)
++{
++    if (!szFile || !szFile[0])
++        return 0;
++    IblisChrShrunk* pOldest = &gaIblisChrShrunk[0];
++    for (int i = 0; i < 24; ++i)
++    {
++        IblisChrShrunk& tSlot = gaIblisChrShrunk[i];
++        int bSame = tSlot.szFile[0] != 0;
++        for (int c = 0; bSame && (tSlot.szFile[c] || szFile[c]); ++c)
++            bSame = c < (int)sizeof(tSlot.szFile) - 1 && (tSlot.szFile[c] | 0x20) == (szFile[c] | 0x20);
++        if (bSame)
++        {
++            tSlot.nUsed = ++gnIblisChrShrunkClock;
++            return tSlot.pCel ? &tSlot : 0;
++        }
++        if (tSlot.nUsed < pOldest->nUsed)
++            pOldest = &tSlot;
++    }
++    IblisChrShrunk& tSlot = *pOldest;
++    if (tSlot.pCel)
++        ARCHIVE_FreeClientCellFile(tSlot.pCel);
++    tSlot.pCel = 0;
++    int nName = 0;
++    for (; szFile[nName] && nName < (int)sizeof(tSlot.szFile) - 1; ++nName)
++        tSlot.szFile[nName] = szFile[nName];
++    tSlot.szFile[nName] = 0;
++    tSlot.nUsed = ++gnIblisChrShrunkClock;
++    char szPath[160];
++    wsprintfA(szPath, "%s\\items\\%s.dc6", gszDataGlobal, szFile);
++    tSlot.pCel = IBLIS_ChrCelPart(szPath, 0, 0, 0, 0, 0, IBLIS_CHR_PICTURE, &tSlot.nWidth, &tSlot.nHeight);
++    return tSlot.pCel ? &tSlot : 0;
++}
++
++// The inventory picture of an entry: found, the unique's or set item's own (else its base item's unique or set
++// picture); not found, its base item's; a runeword, its first rune's.
++static const char* IBLIS_ChrPictureFile(const IblisChrEntry& tEntry)
++{
++    int nItemId = -1;
++    if (gnIblisChrTab == 2)
++    {
++        const D2RunesTxt& tRunes = DATATBLS_GetRuneDataTables()->pRunesTxt[tEntry.nRow];
++        const D2ItemsTxt* pRune = tRunes.nRune[0] > 0 ? DATATBLS_GetItemsTxtRecord(tRunes.nRune[0]) : 0;
++        return pRune ? pRune->szInvFile : 0;
++    }
++    const unsigned int dwCode = gnIblisChrTab == 0 ? sgptDataTables->pUniqueItemsTxt[tEntry.nRow].dwCode : sgptDataTables->pSetItemsTxt[tEntry.nRow].dwItemCode;
++    const char* szOwn = gnIblisChrTab == 0 ? sgptDataTables->pUniqueItemsTxt[tEntry.nRow].szInvFile : sgptDataTables->pSetItemsTxt[tEntry.nRow].szInvFile;
++    const D2ItemsTxt* pItem = DATATBLS_GetItemRecordFromItemCode(dwCode, &nItemId);
++    if (tEntry.bFound && szOwn[0])
++        return szOwn;
++    if (!pItem)
++        return 0;
++    if (tEntry.bFound)
++    {
++        const char* szKind = gnIblisChrTab == 0 ? pItem->szUniqueInvFile : pItem->szSetInvFile;
++        if (szKind[0])
++            return szKind;
++    }
++    return pItem->szInvFile;
++}
++
++// The name a row shows: found, the entry's; not found, its base item's (a runeword's stays hidden, "???").
++static const Unicode* IBLIS_ChrRowName(const IblisChrEntry& tEntry, const Unicode* wszHidden)
++{
++    if (tEntry.bFound)
++        return IBLIS_ChrName(tEntry.nRow);
++    if (gnIblisChrTab == 2)
++        return wszHidden;
++    int nItemId = -1;
++    const unsigned int dwCode = gnIblisChrTab == 0 ? sgptDataTables->pUniqueItemsTxt[tEntry.nRow].dwCode : sgptDataTables->pSetItemsTxt[tEntry.nRow].dwItemCode;
++    const D2ItemsTxt* pItem = DATATBLS_GetItemRecordFromItemCode(dwCode, &nItemId);
++    return pItem ? D2LANG_GetStringFromTblIndex(pItem->wNameStr) : wszHidden;
++}
++
++static void IBLIS_ChrEdge(int nLeft, int nTop, int nRight, int nBottom, int nColor)
++{
++    D2GFX_DrawLine(nLeft, nTop, nRight, nTop, nColor, 0xFF);
++    D2GFX_DrawLine(nLeft, nBottom, nRight, nBottom, nColor, 0xFF);
++    D2GFX_DrawLine(nLeft, nTop, nLeft, nBottom, nColor, 0xFF);
++    D2GFX_DrawLine(nRight, nTop, nRight, nBottom + 1, nColor, 0xFF);
++}
++
++static void IBLIS_ChrRow(int nLeft, int nTop, int nRight, int nBottom, int bLit)
++{
++    D2GFX_DrawBox(nLeft, nTop, nRight, nBottom, 0, 4);
++    IBLIS_ChrEdge(nLeft, nTop, nRight, nBottom, bLit ? IBLIS_CHR_GOLD : IBLIS_CHR_DIM);
++}
++
++static void IBLIS_ChrDrawCentred(const Unicode* wszText, int nCentre, int nY, int nColor)
++{
++    IBLIS_ChrDraw(wszText, nCentre - IBLIS_ChrWidth(wszText) / 2, nY, nColor);
++}
++
++// Text cut to nWidth, with ".." where it was cut (a long set's name on its category).
++static void IBLIS_ChrDrawFit(const Unicode* wszText, int nX, int nY, int nColor, int nWidth)
++{
++    if (IBLIS_ChrWidth(wszText) <= nWidth)
++    {
++        IBLIS_ChrDraw(wszText, nX, nY, nColor);
++        return;
++    }
++    Unicode wszCut[128];
+     int n = 0;
+-    while (wszText[n].wChar)
+-        ++n;
+-    for (int i = 0; wszMore[i] && n < nOut - 1; ++i)
+-        wszText[n++].wChar = wszMore[i];
+-    wszText[n].wChar = 0;
++    for (; wszText[n].wChar && n < 120; ++n)
++        wszCut[n] = wszText[n];
++    while (n > 0)
++    {
++        wszCut[n].wChar = '.';
++        wszCut[n + 1].wChar = '.';
++        wszCut[n + 2].wChar = 0;
++        if (IBLIS_ChrWidth(wszCut) <= nWidth)
++            break;
++        --n;
++    }
++    IBLIS_ChrDraw(wszCut, nX, nY, nColor);
+ }
+ 
+-// The tab's reward line at the top left: its name, then ON or OFF once earned (a click turns it), else how to earn it.
+-static void IBLIS_ChrRewardLine(int nLeft, int nTop, int nMouseX, int nMouseY, int bDraw, int* pRight)
++// The scroll bars: arrows at the ends, the thumb where the first row on show falls.
++static void IBLIS_ChrScrollBar(int nX, int nTop, int nBottom, int nFirst, int nCount, int nRows)
+ {
+-    Unicode wszText[128];
+-    Unicode wszPart[64];
+-    IBLIS_ChrText(gaIblisChrRewardKeys[gnIblisChrTab], gaIblisChrRewardText[gnIblisChrTab], wszText, 128);
+-    IBLIS_ChrAppend(wszText, 128, L": ");
+-    const int bEarned = IBLIS_ChrRewardEarned(gnIblisChrTab);
+-    const int bOff = IBLIS_ChronicleRewardOff(gnIblisChrTab);
+-    if (bEarned)
+-        IBLIS_ChrText(bOff ? "Off" : "On", bOff ? L"OFF" : L"ON", wszPart, 64);
++    D2GFX_DrawBox(nX, nTop, nX + 11, nBottom, 0, 4);
++    IBLIS_ChrEdge(nX, nTop, nX + 11, nBottom, IBLIS_CHR_DIM);
++    IBLIS_ChrDrawCel(IBLIS_CEL_SCROLL, 0, nX, nTop + 14, 5);
++    IBLIS_ChrDrawCel(IBLIS_CEL_SCROLL, 1, nX, nBottom, 5);
++    if (nCount > nRows)
++    {
++        const int nTrack = nBottom - nTop - 28 - 14;
++        const int nThumb = nTop + 14 + nTrack * nFirst / (nCount - nRows);
++        D2GFX_DrawBox(nX + 2, nThumb, nX + 10, nThumb + 14, IBLIS_CHR_DIM, 5);
++        IBLIS_ChrEdge(nX + 2, nThumb, nX + 9, nThumb + 13, IBLIS_CHR_GOLD);
++    }
++}
++
++// A click on a scroll bar: the new first row.
++static int IBLIS_ChrScrollClick(int nY, int nTop, int nBottom, int nFirst, int nCount, int nRows)
++{
++    if (nCount <= nRows)
++        return 0;
++    if (nY < nTop + 14)
++        --nFirst;
++    else if (nY >= nBottom - 14)
++        ++nFirst;
+     else
+-        IBLIS_ChrText(gaIblisChrRewardHowKeys[gnIblisChrTab], gaIblisChrRewardHowText[gnIblisChrTab], wszPart, 64);
+-    wchar_t wszMore[64];
+-    int n = 0;
+-    for (; wszPart[n].wChar && n < 63; ++n)
+-        wszMore[n] = wszPart[n].wChar;
+-    wszMore[n] = 0;
+-    IBLIS_ChrAppend(wszText, 128, wszMore);
+-    const int nRight = nLeft + 14 + D2Win_10121_GetTextWidth(wszText);
++    {
++        const int nTrack = nBottom - nTop - 28 - 14;
++        const int nThumb = nTop + 14 + nTrack * nFirst / (nCount - nRows);
++        nFirst += nY < nThumb ? -nRows : nY >= nThumb + 14 ? nRows : 0;
++    }
++    return nFirst < 0 ? 0 : nFirst > nCount - nRows ? nCount - nRows : nFirst;
++}
++
++// A check box and its label; with pRight, only where it ends (nothing drawn).
++static void IBLIS_ChrCheck(int nX, int nY, int bChecked, const char* szKey, const wchar_t* wszDefault, int* pRight)
++{
++    Unicode wszText[64];
++    IBLIS_ChrText(szKey, wszDefault, wszText, 64);
++    const int nOldFont = D2Win_10127_SetFont(11);
+     if (pRight)
+-        *pRight = nRight;
+-    if (!bDraw)
+-        return;
+-    const int bHover = bEarned && IBLIS_ChrOver(nMouseX, nMouseY, nLeft + 8, nTop + 2, nRight + 4, nTop + 22);
+-    IBLIS_ChrDraw(wszText, nLeft + 14, nTop + 16, !bEarned ? 5 : bHover ? 9 : bOff ? 0 : 2);
++        *pRight = nX + 20 + IBLIS_ChrWidth(wszText);
++    else
++    {
++        IBLIS_ChrDrawCel(IBLIS_CEL_CHECK, bChecked ? 1 : 0, nX, nY + 16, 5);
++        IBLIS_ChrDraw(wszText, nX + 20, nY + 13, 4);
++    }
++    D2Win_10127_SetFont(nOldFont);
++}
++
++// Where the quality boxes and Remaining are (each box's left; the search box follows the last quality box).
++static void IBLIS_ChrCheckPlaces(int nLeft, int* pX)
++{
++    int nX = nLeft + 16;
++    for (int nTier = 0; nTier < 3; ++nTier)
++    {
++        pX[nTier] = nX;
++        int nRight = 0;
++        IBLIS_ChrCheck(nX, 0, 0, gaIblisChrTierKeys[nTier], gaIblisChrTierText[nTier], &nRight);
++        nX = nRight + 14;
++    }
++    pX[3] = nX + 4;                    // the search box
++    pX[4] = nLeft + IBLIS_CHR_W - 108; // Remaining
++}
++
++static const Unicode* IBLIS_ChrWide(const char* szKey, const wchar_t* wszDefault, Unicode* wszOut, int nOut)
++{
++    IBLIS_ChrText(szKey, wszDefault, wszOut, nOut);
++    return wszOut;
++}
++
++// A string of the mod's with a %s (D2R's "First Found: %s"), filled with UTF-8 text.
++static void IBLIS_ChrFormat(const char* szKey, const wchar_t* wszDefault, const char* szValue, Unicode* wszOut, int nOut)
++{
++    Unicode wszPattern[64];
++    Unicode wszValue[96];
++    IBLIS_ChrText(szKey, wszDefault, wszPattern, 64);
++    IBLIS_ChrFromUtf8(szValue, wszValue, 96);
++    int n = 0;
++    for (int i = 0; wszPattern[i].wChar && n < nOut - 1; ++i)
++    {
++        if (wszPattern[i].wChar == '%' && wszPattern[i + 1].wChar == 's')
++        {
++            for (int j = 0; wszValue[j].wChar && n < nOut - 1; ++j)
++                wszOut[n++] = wszValue[j];
++            ++i;
++            continue;
++        }
++        wszOut[n++] = wszPattern[i];
++    }
++    wszOut[n].wChar = 0;
++}
++
++static void IBLIS_ChrDrawRewards(int nLeft, int nTop, int nMouseX, int nMouseY)
++{
++    static const char* const aszItemKeys[3] = { "ChronicleRewardsUniqueItemType", "ChronicleRewardsSetItemType", "ChronicleRewardsRunewordItemType" };
++    static const wchar_t* const aItemText[3] = { L"Uniques", L"Sets", L"Runewords" };
++    Unicode wszText[128];
++    const int nRight = nLeft + IBLIS_CHR_W - 28;
++    for (int nReward = 0; nReward < 3; ++nReward)
++    {
++        const int nY = nTop + IBLIS_CHR_LIST_Y + nReward * IBLIS_CHR_ENT_PITCH * 2;
++        const int bEarned = IBLIS_ChrRewardEarned(nReward);
++        const int bOff = IBLIS_ChronicleRewardOff(nReward);
++        IBLIS_ChrRow(nLeft + IBLIS_CHR_ENT_X, nY, nRight, nY + IBLIS_CHR_ENT_PITCH * 2 - 8, bEarned);
++        D2Win_10127_SetFont(9);
++        IBLIS_ChrDraw(IBLIS_ChrWide(gaIblisChrRewardKeys[nReward], gaIblisChrRewardText[nReward], wszText, 128), nLeft + IBLIS_CHR_ENT_X + 14, nY + 22, bEarned ? 4 : 5);
++        D2GFX_DrawLine(nLeft + IBLIS_CHR_ENT_X + 14, nY + 28, nRight - 14, nY + 28, IBLIS_CHR_DIM, 0xFF);
++        D2Win_10127_SetFont(11);
++        IBLIS_ChrDraw(IBLIS_ChrWide(gaIblisChrRewardHowKeys[nReward], gaIblisChrRewardHowText[nReward], wszText, 128), nLeft + IBLIS_CHR_ENT_X + 14, nY + 46, 0);
++        char szCount[64];
++        wsprintfA(szCount, "%d / %d", ganIblisChrTabFound[nReward], ganIblisChrTabTotal[nReward]);
++        IBLIS_ChrText(aszItemKeys[nReward], aItemText[nReward], wszText, 64);
++        int n = 0;
++        while (wszText[n].wChar)
++            ++n;
++        wszText[n++].wChar = ':';
++        wszText[n++].wChar = ' ';
++        for (int i = 0; szCount[i] && n < 127; ++i)
++            wszText[n++].wChar = (unsigned char)szCount[i];
++        wszText[n].wChar = 0;
++        IBLIS_ChrDraw(wszText, nLeft + IBLIS_CHR_ENT_X + 14, nY + 64, 5);
++        // its switch, once earned: the button lit while on
++        const int nButton = nRight - 140;
++        if (bEarned)
++        {
++            const int bHover = IBLIS_ChrOver(nMouseX, nMouseY, nButton, nY + 50, nButton + 128, nY + 85);
++            IBLIS_ChrDrawCel(IBLIS_CEL_BUTTON, bOff ? 0 : 1, nButton, nY + 85, 5);
++            D2Win_10127_SetFont(9);
++            IBLIS_ChrDrawCentred(IBLIS_ChrWide(bOff ? "Off" : "On", bOff ? L"OFF" : L"ON", wszText, 16), nButton + 64, nY + 73, bHover ? 9 : bOff ? 5 : 2);
++        }
++    }
+ }
+ 
+ extern "C" void IBLIS_ChronicleScreenDraw()
+@@ -3413,67 +3725,66 @@
+     if (gnIblisChrBuiltFound != IBLIS_ChronicleFound(0) + IBLIS_ChronicleFound(1) + IBLIS_ChronicleFound(2))
+         IBLIS_ChrBuild();
+     IBLIS_ChrFilter();
++    IBLIS_ChrRewardEarned(0);   // the tabs' counts, for the rewards
+     int nLeft, nTop;
+     IBLIS_ChrBox(&nLeft, &nTop);
++    const int nRight = nLeft + IBLIS_CHR_W, nBottom = nTop + IBLIS_CHR_H;
+     const int nMouseX = sub_00468730();
+     const int nMouseY = sub_00468740();
+-    D2GFX_DrawBox(nLeft, nTop, nLeft + IBLIS_CHR_W, nTop + IBLIS_CHR_H, 0, 4);   // solid: the screen is a page of its own
+-    const int nOldFont = D2Win_10127_SetFont(6);
++    const int nOldFont = D2Win_10127_SetFont(9);
++    gbIblisChrCaps = 1;
+     Unicode wszText[256];
+ 
+-    // the title and the close box
+-    IBLIS_ChrText("Chronicle", L"Chronicle", wszText, 64);
+-    IBLIS_ChrDraw(wszText, nLeft + IBLIS_CHR_W / 2 - D2Win_10121_GetTextWidth(wszText) / 2, nTop + 16, 4);
+-    IBLIS_ChrRewardLine(nLeft, nTop, nMouseX, nMouseY, 1, 0);   // the tab's reward (0243)
+-    IBLIS_ChrDrawA("X", nLeft + IBLIS_CHR_W - 18, nTop + 16, IBLIS_ChrOver(nMouseX, nMouseY, nLeft + IBLIS_CHR_W - 24, nTop + 2, nLeft + IBLIS_CHR_W, nTop + 22) ? 4 : 0);
++    // the stone: the quest log's, without its edges, in tiles; then a gold edge
++    D2GFX_DrawBox(nLeft, nTop, nRight, nBottom, 0, 4);
++    if (!gpIblisChrStone)
++    {
++        char szPath[128];
++        wsprintfA(szPath, "%s\\UI\\menu\\questbackground.dc6", gszDataGlobal);
++        gpIblisChrStone = IBLIS_ChrCelPart(szPath, 0, 6, 36, 250, 180, 0, 0, 0);
++    }
++    if (gpIblisChrStone)
++        for (int nY = nTop; nY < nBottom; nY += 180)
++            for (int nX = nLeft; nX < nRight; nX += 250)
++            {
++                D2GfxDataStrc tContext;
++                memset(&tContext, 0, sizeof(tContext));
++                tContext.pCelFile = gpIblisChrStone;
++                TEXTURE_CelDraw(&tContext, nX + 250 > nRight ? nRight - 250 : nX, (nY + 180 > nBottom ? nBottom - 180 : nY) + 180, -1, 5, 0);
++            }
++    IBLIS_ChrEdge(nLeft, nTop, nRight - 1, nBottom - 1, IBLIS_CHR_GOLD);
++
++    // the title and the close button
++    D2Win_10127_SetFont(9);
++    IBLIS_ChrDrawCentred(IBLIS_ChrWide("Chronicle", L"Chronicle", wszText, 64), nLeft + IBLIS_CHR_W / 2, nTop + 22, 4);
++    const int bOverClose = IBLIS_ChrOver(nMouseX, nMouseY, nRight - 36, nTop + 4, nRight - 4, nTop + 36);
++    IBLIS_ChrDrawCel(IBLIS_CEL_CLOSE, bOverClose ? 11 : 10, nRight - 36, nTop + 36, 5);
+ 
+-    // the tabs, each with its completion
++    // the tabs
+     static const char* const aszTabKeys[3] = { "Unique", "Sets", "Runewords" };
+-    static const wchar_t* const aTabText[3] = { L"Uniques", L"Sets", L"Runewords" };
++    static const wchar_t* const aTabText[3] = { L"Unique", L"Sets", L"Runewords" };
++    D2Win_10127_SetFont(9);
+     for (int nTab = 0; nTab < 3; ++nTab)
+     {
+-        int aRect[4];
+-        IBLIS_ChrTabRect(nTab, nLeft, nTop, aRect);
+-        int nTotal = 0, nFound = 0;
+-        if (nTab == gnIblisChrTab && gnIblisChrCategories)
+-            nTotal = gaIblisChrCategories[0].nTotal, nFound = gaIblisChrCategories[0].nFound;
+-        IBLIS_ChrText(aszTabKeys[nTab], aTabText[nTab], wszText, 64);
+-        if (nTab == gnIblisChrTab)
+-        {
+-            char szCount[48];
+-            wsprintfA(szCount, "  %d / %d  (%d%%)", nFound, nTotal, nTotal ? nFound * 100 / nTotal : 0);
+-            int n = 0;
+-            while (wszText[n].wChar)
+-                ++n;
+-            for (int i = 0; szCount[i] && n < 255; ++i)
+-                wszText[n++].wChar = (unsigned char)szCount[i];
+-            wszText[n].wChar = 0;
+-        }
+-        const int bHover = IBLIS_ChrOver(nMouseX, nMouseY, aRect[0], aRect[1], aRect[2], aRect[3]);
+-        IBLIS_ChrDraw(wszText, aRect[0], aRect[3] - 2, nTab == gnIblisChrTab ? 4 : bHover ? 9 : 0);
+-    }
+-    D2GFX_DrawBox(nLeft + 10, nTop + 48, nLeft + IBLIS_CHR_W - 10, nTop + 49, 0x1F, 5);
+-
+-    // the filter and the quality boxes
+-    IBLIS_ChrText(gaIblisChrFilterKeys[gnIblisChrFilter], gaIblisChrFilterText[gnIblisChrFilter], wszText, 64);
+-    const int nFilterX = nLeft + IBLIS_CHR_W - 16 - D2Win_10121_GetTextWidth(wszText);
+-    IBLIS_ChrDraw(wszText, nFilterX, nTop + 66, IBLIS_ChrOver(nMouseX, nMouseY, nFilterX - 4, nTop + 52, nLeft + IBLIS_CHR_W - 8, nTop + 70) ? 9 : 4);
+-    if (gnIblisChrTab != 2)
+-    {
+-        int nX = nLeft + 200;
+-        for (int nTier = 0; nTier < 3; ++nTier)
+-        {
+-            IBLIS_ChrText(gaIblisChrTierKeys[nTier], gaIblisChrTierText[nTier], wszText, 64);
+-            IBLIS_ChrDraw(wszText, nX, nTop + 66, (gnIblisChrTiers & (1 << nTier)) ? 0 : 5);
+-            nX += D2Win_10121_GetTextWidth(wszText) + 14;
+-        }
++        const int nX = nLeft + IBLIS_CHR_W / 2 - 192 + nTab * 128;
++        const int bHover = IBLIS_ChrOver(nMouseX, nMouseY, nX, nTop + IBLIS_CHR_TAB_Y, nX + 128, nTop + IBLIS_CHR_TAB_Y + 35);
++        IBLIS_ChrDrawCel(IBLIS_CEL_BUTTON, nTab == gnIblisChrTab ? 1 : 0, nX, nTop + IBLIS_CHR_TAB_Y + 35, 5);
++        IBLIS_ChrDrawCentred(IBLIS_ChrWide(aszTabKeys[nTab], aTabText[nTab], wszText, 64), nX + 64, nTop + IBLIS_CHR_TAB_Y + 23,
++            nTab == gnIblisChrTab && !gbIblisChrRewards ? 4 : bHover ? 9 : 0);
+     }
+ 
+-    // the search box (0231)
++    // the quality boxes, the search box and Remaining
++    int aCheckX[5];
++    IBLIS_ChrCheckPlaces(nLeft, aCheckX);
++    if (gnIblisChrTab != 2)
++        for (int nTier = 0; nTier < 3; ++nTier)
++            IBLIS_ChrCheck(aCheckX[nTier], nTop + IBLIS_CHR_CHECK_Y, (gnIblisChrTiers >> nTier) & 1, gaIblisChrTierKeys[nTier], gaIblisChrTierText[nTier], 0);
+     {
+-        const int bHover = IBLIS_ChrSearchRect(nLeft, nTop, nMouseX, nMouseY);
+-        D2GFX_DrawBox(nLeft + 10, nTop + 54, nLeft + 186, nTop + 70, gbIblisChrSearchFocus ? 0x1F : bHover ? 0x0F : 0x07, 5);
+-        D2GFX_DrawBox(nLeft + 11, nTop + 55, nLeft + 185, nTop + 69, 0, 4);
++        const int nX = gnIblisChrTab != 2 ? aCheckX[3] : nLeft + 16;
++        IBLIS_ChrDrawCel(IBLIS_CEL_TEXTBOX, 0, nX, nTop + IBLIS_CHR_CHECK_Y + 21, 5);
++        if (gbIblisChrSearchFocus)
++            IBLIS_ChrEdge(nX, nTop + IBLIS_CHR_CHECK_Y - 5, nX + 168, nTop + IBLIS_CHR_CHECK_Y + 20, IBLIS_CHR_GOLD);
++        D2Win_10127_SetFont(6);
+         if (gszIblisChrSearch[0] || gbIblisChrSearchFocus)
+         {
+             char szLine[40];
+@@ -3483,93 +3794,112 @@
+             if (gbIblisChrSearchFocus && (GetTickCount() / 500) & 1)
+                 szLine[n++] = '_';
+             szLine[n] = 0;
+-            IBLIS_ChrDrawA(szLine, nLeft + 14, nTop + 67, 0);
++            IBLIS_ChrDrawA(szLine, nX + 8, nTop + IBLIS_CHR_CHECK_Y + 12, 0);
+         }
+         else
+-        {
+-            IBLIS_ChrText("ChronicleSearch", L"Search", wszText, 64);
+-            IBLIS_ChrDraw(wszText, nLeft + 14, nTop + 67, 5);
+-        }
++            IBLIS_ChrDraw(IBLIS_ChrWide("ChronicleSearchPlaceholder", L"Search...", wszText, 64), nX + 8, nTop + IBLIS_CHR_CHECK_Y + 12, 5);
++        D2Win_10127_SetFont(9);
+     }
++    IBLIS_ChrCheck(aCheckX[4], nTop + IBLIS_CHR_CHECK_Y, gnIblisChrFilter == 2, "ChronicleFilterRemaining", L"Remaining", 0);
+ 
+-    // the categories
+-    const int nListTop = nTop + 88;
++    // the categories, the category's completion and View Rewards
++    const int nListTop = nTop + IBLIS_CHR_LIST_Y;
++    D2Win_10127_SetFont(11);
+     for (int r = 0; r < IBLIS_CHR_CAT_ROWS && gnIblisChrCategoryTop + r < gnIblisChrCategories; ++r)
+     {
+         const int c = gnIblisChrCategoryTop + r;
+         const IblisChrCategory& tCategory = gaIblisChrCategories[c];
+-        const int nY = nListTop + r * 12;
++        const int nY = nListTop + r * IBLIS_CHR_CAT_PITCH;
++        const int bSelected = c == gnIblisChrCategory && !gbIblisChrRewards;
++        const int bHover = IBLIS_ChrOver(nMouseX, nMouseY, nLeft + IBLIS_CHR_CAT_X, nY, nLeft + IBLIS_CHR_CAT_R, nY + 28);
++        IBLIS_ChrRow(nLeft + IBLIS_CHR_CAT_X, nY, nLeft + IBLIS_CHR_CAT_R, nY + 28, bSelected);
+         const int nIndent = tCategory.nKind == 2 && gnIblisChrTab == 0 ? 10 : 0;
+-        const int bHover = IBLIS_ChrOver(nMouseX, nMouseY, nLeft + 8, nY - 11, nLeft + 186, nY + 1);
+-        IBLIS_ChrDraw(tCategory.wszName, nLeft + 14 + nIndent, nY, c == gnIblisChrCategory ? 4 : bHover ? 9 : tCategory.nKind == 1 ? 7 : 0);
+-        char szCount[24];
+-        wsprintfA(szCount, "%d/%d", tCategory.nFound, tCategory.nTotal);
+-        IBLIS_ChrAscii(szCount, wszText, 24);
+-        IBLIS_ChrDraw(wszText, nLeft + 184 - D2Win_10121_GetTextWidth(wszText), nY, tCategory.nFound == tCategory.nTotal && tCategory.nTotal ? 2 : 5);
+-    }
+-    if (gnIblisChrCategories > IBLIS_CHR_CAT_ROWS)
+-    {
+-        IBLIS_ChrDrawA("<<", nLeft + 14, nTop + IBLIS_CHR_H - 8, gnIblisChrCategoryTop > 0 ? 0 : 5);
+-        IBLIS_ChrDrawA(">>", nLeft + 164, nTop + IBLIS_CHR_H - 8, gnIblisChrCategoryTop + IBLIS_CHR_CAT_ROWS < gnIblisChrCategories ? 0 : 5);
+-    }
+-    D2GFX_DrawBox(nLeft + 192, nTop + 76, nLeft + 193, nTop + IBLIS_CHR_H - 6, 0x1F, 5);
+-
+-    // the entries
+-    Unicode wszHidden[16];
+-    IBLIS_ChrText("HiddenChronicleEntry", L"???", wszHidden, 16);
+-    const int nColor = gnIblisChrTab == 1 ? 2 : 4;   // set items green, uniques and runewords gold, as their names are
+-    int nPictureRow = -1;   // the found entry under the mouse, whose picture is drawn over the list (0232)
+-    for (int r = 0; r < IBLIS_CHR_ENTRY_ROWS && gnIblisChrTop + r < gnIblisChrShown; ++r)
+-    {
+-        const IblisChrEntry& tEntry = gaIblisChrEntries[gaIblisChrShown[gnIblisChrTop + r]];
+-        const int nY = nListTop + r * 24;
+-        if (!tEntry.bFound)
+-        {
+-            IBLIS_ChrDraw(wszHidden, nLeft + 206, nY, 5);
+-            continue;
+-        }
+-        if (IBLIS_ChrOver(nMouseX, nMouseY, nLeft + 200, nY - 12, nLeft + IBLIS_CHR_W - 8, nY + 12))
+-            nPictureRow = r;
+-        IBLIS_ChrDraw(IBLIS_ChrName(tEntry.nRow), nLeft + 206, nY, nColor);
+-        char szLine[256];
+-        if (IBLIS_ChronicleEntry(gaIblisChrType[gnIblisChrTab], IBLIS_ChrKey(tEntry.nRow), 0, szLine, sizeof(szLine)))
+-        {
+-            IBLIS_ChrFromUtf8(szLine, wszText, 256);
+-            IBLIS_ChrDraw(wszText, nLeft + 216, nY + 11, 5);
+-        }
++        IBLIS_ChrDrawFit(tCategory.wszName, nLeft + IBLIS_CHR_CAT_X + 8 + nIndent, nY + 19, bSelected ? 4 : bHover ? 9 : tCategory.nFound == tCategory.nTotal && tCategory.nTotal ? 2 : 0,
++            IBLIS_CHR_CAT_R - IBLIS_CHR_CAT_X - 14 - nIndent);
+     }
+-    if (!gnIblisChrShown)
+-        IBLIS_ChrDrawA("-", nLeft + 206, nListTop, 5);
+-    if (nPictureRow >= 0)
+-        IBLIS_ChrDrawPicture(gaIblisChrEntries[gaIblisChrShown[gnIblisChrTop + nPictureRow]], nLeft + IBLIS_CHR_W - 10, nListTop + nPictureRow * 24);
+-    else
+-        IBLIS_ChrFreePicture();
+-
+-    // the category's completion and the pages
++    IBLIS_ChrScrollBar(nLeft + IBLIS_CHR_CAT_R + 4, nListTop, nListTop + IBLIS_CHR_CAT_ROWS * IBLIS_CHR_CAT_PITCH - 4, gnIblisChrCategoryTop, gnIblisChrCategories, IBLIS_CHR_CAT_ROWS);
+     if (gnIblisChrCategory < gnIblisChrCategories)
+     {
+         const IblisChrCategory& tCategory = gaIblisChrCategories[gnIblisChrCategory];
+-        char szLine[64];
+-        wsprintfA(szLine, "  %d / %d  (%d%%)", tCategory.nFound, tCategory.nTotal, tCategory.nTotal ? tCategory.nFound * 100 / tCategory.nTotal : 0);
+-        IBLIS_ChrCopy(tCategory.wszName, wszText, 200);
++        const int nPercent = tCategory.nTotal ? tCategory.nFound * 100 / tCategory.nTotal : 0;
++        char szLine[48];
++        wsprintfA(szLine, "%d%% ", nPercent);
++        Unicode wszComplete[32];
++        IBLIS_ChrText("ChronicleComplete", L"Complete", wszComplete, 32);
++        IBLIS_ChrAscii(szLine, wszText, 48);
+         int n = 0;
+         while (wszText[n].wChar)
+             ++n;
+-        for (int i = 0; szLine[i] && n < 255; ++i)
+-            wszText[n++].wChar = (unsigned char)szLine[i];
++        for (int i = 0; wszComplete[i].wChar && n < 255; ++i)
++            wszText[n++] = wszComplete[i];
+         wszText[n].wChar = 0;
+-        IBLIS_ChrDraw(wszText, nLeft + 206, nTop + IBLIS_CHR_H - 8, 7);
++        D2Win_10127_SetFont(11);
++        IBLIS_ChrDrawCentred(wszText, nLeft + (IBLIS_CHR_CAT_X + IBLIS_CHR_CAT_R) / 2, nBottom - 62, 0);
++        IBLIS_ChrDrawCel(IBLIS_CEL_BAR, 0, nLeft + (IBLIS_CHR_CAT_X + IBLIS_CHR_CAT_R) / 2 - 67, nBottom - 37, 5);
++        if (nPercent > 0)
++            D2GFX_DrawBox(nLeft + (IBLIS_CHR_CAT_X + IBLIS_CHR_CAT_R) / 2 - 61, nBottom - 54, nLeft + (IBLIS_CHR_CAT_X + IBLIS_CHR_CAT_R) / 2 - 61 + (nPercent * 70) / 100, nBottom - 42, IBLIS_CHR_GOLD, 5);
+     }
+-    if (gnIblisChrShown > IBLIS_CHR_ENTRY_ROWS)
+     {
+-        char szPage[48];
+-        wsprintfA(szPage, "%d-%d of %d", gnIblisChrTop + 1, D2_MIN(gnIblisChrTop + IBLIS_CHR_ENTRY_ROWS, gnIblisChrShown), gnIblisChrShown);
+-        IBLIS_ChrAscii(szPage, wszText, 48);
+-        const int nPageX = nLeft + IBLIS_CHR_W - 60 - D2Win_10121_GetTextWidth(wszText);
+-        IBLIS_ChrDraw(wszText, nPageX, nTop + IBLIS_CHR_H - 8, 5);
+-        IBLIS_ChrDrawA("<<", nLeft + IBLIS_CHR_W - 50, nTop + IBLIS_CHR_H - 8, gnIblisChrTop > 0 ? 0 : 5);
+-        IBLIS_ChrDrawA(">>", nLeft + IBLIS_CHR_W - 26, nTop + IBLIS_CHR_H - 8, gnIblisChrTop + IBLIS_CHR_ENTRY_ROWS < gnIblisChrShown ? 0 : 5);
++        const int bHover = IBLIS_ChrOver(nMouseX, nMouseY, nLeft + IBLIS_CHR_CAT_X, nBottom - 32, nLeft + IBLIS_CHR_CAT_R, nBottom - 6);
++        IBLIS_ChrRow(nLeft + IBLIS_CHR_CAT_X, nBottom - 32, nLeft + IBLIS_CHR_CAT_R, nBottom - 6, gbIblisChrRewards);
++        D2Win_10127_SetFont(11);
++        if (gbIblisChrRewards)
++            IBLIS_ChrWide("ChronicleRewardsReturnToChronicle", L"Return to Chronicle", wszText, 64);
++        else
++            IBLIS_ChrWide("ViewRewardsButton", L"View Rewards", wszText, 64);
++        if (IBLIS_ChrWidth(wszText) > IBLIS_CHR_CAT_R - IBLIS_CHR_CAT_X - 8)
++            D2Win_10127_SetFont(6);   // too wide for the button in Exocet
++        IBLIS_ChrDrawCentred(wszText, nLeft + (IBLIS_CHR_CAT_X + IBLIS_CHR_CAT_R) / 2, nBottom - 14, bHover ? 9 : 0);
+     }
++
++    // the entries, or the rewards
++    const int nEntRight = nRight - 28;
++    if (gbIblisChrRewards)
++        IBLIS_ChrDrawRewards(nLeft, nTop, nMouseX, nMouseY);
++    else
++    {
++        Unicode wszHidden[16];
++        IBLIS_ChrText("HiddenChronicleEntry", L"???", wszHidden, 16);
++        const int nColor = gnIblisChrTab == 1 ? 2 : 4;   // set items green, uniques and runewords gold, as their names are
++        for (int r = 0; r < IBLIS_CHR_ENTRY_ROWS && gnIblisChrTop + r < gnIblisChrShown; ++r)
++        {
++            const IblisChrEntry& tEntry = gaIblisChrEntries[gaIblisChrShown[gnIblisChrTop + r]];
++            const int nY = nListTop + r * IBLIS_CHR_ENT_PITCH;
++            const int nX = nLeft + IBLIS_CHR_ENT_X;
++            IBLIS_ChrRow(nX, nY, nEntRight, nY + IBLIS_CHR_ENT_PITCH - 4, 0);
++            IBLIS_ChrRow(nX + 3, nY + 3, nX + 45, nY + 45, 0);   // the picture's box
++            if (IblisChrShrunk* pPicture = IBLIS_ChrShrunkPicture(IBLIS_ChrPictureFile(tEntry)))
++            {
++                D2GfxDataStrc tContext;
++                memset(&tContext, 0, sizeof(tContext));
++                tContext.pCelFile = pPicture->pCel;
++                TEXTURE_CelDraw(&tContext, nX + 24 - pPicture->nWidth / 2, nY + 24 + pPicture->nHeight / 2, -1, tEntry.bFound ? 5 : 2, 0);
++            }
++            D2Win_10127_SetFont(9);
++            if (!tEntry.bFound)
++            {
++                IBLIS_ChrDraw(IBLIS_ChrRowName(tEntry, wszHidden), nX + 56, nY + 30, 5);
++                continue;
++            }
++            IBLIS_ChrDraw(IBLIS_ChrRowName(tEntry, wszHidden), nX + 56, nY + 16, nColor);
++            D2GFX_DrawLine(nX + 56, nY + 20, nEntRight - 12, nY + 20, IBLIS_CHR_DIM, 0xFF);
++            char szWhen[64], szBy[64], szFrom[96];
++            szWhen[0] = szBy[0] = szFrom[0] = 0;
++            IBLIS_ChronicleEntryParts(gaIblisChrType[gnIblisChrTab], IBLIS_ChrKey(tEntry.nRow), szWhen, szBy, szFrom, 64);
++            D2Win_10127_SetFont(11);
++            IBLIS_ChrFormat("ChronicleEntryFoundTimestampText", L"First Found: %s", szWhen, wszText, 256);
++            IBLIS_ChrDraw(wszText, nX + 56, nY + 32, 0);
++            if (szFrom[0])
++                IBLIS_ChrFormat("ChronicleEntryDroppedBy", L"Dropped By: %s", szFrom, wszText, 256);
++            else
++                IBLIS_ChrFormat("ChronicleEntryFoundBy", L"First Found By: %s", szBy, wszText, 256);
++            IBLIS_ChrDraw(wszText, nX + 56, nY + 43, 0);
++        }
++        if (!gnIblisChrShown)
++            IBLIS_ChrDrawA("-", nLeft + IBLIS_CHR_ENT_X + 14, nListTop + 20, 5);
++    }
++    IBLIS_ChrScrollBar(nRight - 22, nListTop, nBottom - 10, gbIblisChrRewards ? 0 : gnIblisChrTop, gbIblisChrRewards ? 0 : gnIblisChrShown, IBLIS_CHR_ENTRY_ROWS);
++    gbIblisChrCaps = 0;
+     D2Win_10127_SetFont(nOldFont);
+ }
+ 
+@@ -3591,75 +3921,77 @@
+         return 0;
+     int nLeft, nTop;
+     IBLIS_ChrBox(&nLeft, &nTop);
+-    if (!IBLIS_ChrOver(nX, nY, nLeft, nTop, nLeft + IBLIS_CHR_W, nTop + IBLIS_CHR_H))
++    const int nRight = nLeft + IBLIS_CHR_W, nBottom = nTop + IBLIS_CHR_H;
++    if (!IBLIS_ChrOver(nX, nY, nLeft, nTop, nRight, nBottom))
+         return 0;
+-    const int nOldFont = D2Win_10127_SetFont(6);
+-    if (IBLIS_ChrOver(nX, nY, nLeft + IBLIS_CHR_W - 24, nTop + 2, nLeft + IBLIS_CHR_W, nTop + 22))
++    const int nOldFont = D2Win_10127_SetFont(9);
++    gbIblisChrCaps = 1;   // the widths as drawn
++    const int nListTop = nTop + IBLIS_CHR_LIST_Y;
++    gbIblisChrSearchFocus = 0;
++    if (IBLIS_ChrOver(nX, nY, nRight - 36, nTop + 4, nRight - 4, nTop + 36))
+         gbIblisChr = 0;
+-    {
+-        int nRight = 0;   // the tab's reward line turns the reward off or on, once earned (0243)
+-        IBLIS_ChrRewardLine(nLeft, nTop, 0, 0, 0, &nRight);
+-        if (IBLIS_ChrOver(nX, nY, nLeft + 8, nTop + 2, nRight + 4, nTop + 22) && IBLIS_ChrRewardEarned(gnIblisChrTab))
+-            IBLIS_ChronicleSetRewardOff(gnIblisChrTab, !IBLIS_ChronicleRewardOff(gnIblisChrTab));
+-    }
+     for (int nTab = 0; nTab < 3; ++nTab)
+     {
+-        int aRect[4];
+-        IBLIS_ChrTabRect(nTab, nLeft, nTop, aRect);
+-        if (IBLIS_ChrOver(nX, nY, aRect[0], aRect[1], aRect[2], aRect[3]) && nTab != gnIblisChrTab)
++        const int nTabX = nLeft + IBLIS_CHR_W / 2 - 192 + nTab * 128;
++        if (IBLIS_ChrOver(nX, nY, nTabX, nTop + IBLIS_CHR_TAB_Y, nTabX + 128, nTop + IBLIS_CHR_TAB_Y + 35) && (nTab != gnIblisChrTab || gbIblisChrRewards))
+         {
+             gnIblisChrTab = nTab;
++            gbIblisChrRewards = 0;
+             gnIblisChrCategory = gnIblisChrTop = gnIblisChrCategoryTop = 0;
+             IBLIS_ChrBuild();
+         }
+     }
+-    gbIblisChrSearchFocus = IBLIS_ChrSearchRect(nLeft, nTop, nX, nY);   // a click in the box gives it the keys (0231)
+-    if (IBLIS_ChrOver(nX, nY, nLeft + 400, nTop + 52, nLeft + IBLIS_CHR_W - 8, nTop + 70))
+-    {
+-        gnIblisChrFilter = (gnIblisChrFilter + 1) % 4;
+-        gnIblisChrTop = 0;
+-    }
+-    else if (gnIblisChrTab != 2 && nY >= nTop + 54 && nY < nTop + 70)
+-    {
+-        Unicode wszText[64];
+-        int nTierX = nLeft + 200;
+-        for (int nTier = 0; nTier < 3; ++nTier)
+-        {
+-            IBLIS_ChrText(gaIblisChrTierKeys[nTier], gaIblisChrTierText[nTier], wszText, 64);
+-            const int nWidth = D2Win_10121_GetTextWidth(wszText);
+-            if (nX >= nTierX && nX < nTierX + nWidth && (gnIblisChrTiers & ~(1 << nTier)))
++    int aCheckX[5];
++    IBLIS_ChrCheckPlaces(nLeft, aCheckX);
++    if (nY >= nTop + IBLIS_CHR_CHECK_Y - 4 && nY < nTop + IBLIS_CHR_CHECK_Y + 20)
++    {
++        int nRight2 = 0;
++        if (gnIblisChrTab != 2)
++            for (int nTier = 0; nTier < 3; ++nTier)
+             {
+-                gnIblisChrTiers ^= 1 << nTier;   // at least one stays checked
+-                gnIblisChrTop = 0;
++                IBLIS_ChrCheck(aCheckX[nTier], 0, 0, gaIblisChrTierKeys[nTier], gaIblisChrTierText[nTier], &nRight2);
++                if (nX >= aCheckX[nTier] && nX < nRight2 && (gnIblisChrTiers & ~(1 << nTier)))
++                {
++                    gnIblisChrTiers ^= 1 << nTier;   // at least one stays checked
++                    gnIblisChrTop = 0;
++                }
+             }
+-            nTierX += nWidth + 14;
++        IBLIS_ChrCheck(aCheckX[4], 0, 0, "ChronicleFilterRemaining", L"Remaining", &nRight2);
++        if (nX >= aCheckX[4] && nX < nRight2)
++        {
++            gnIblisChrFilter = gnIblisChrFilter == 2 ? 0 : 2;
++            gnIblisChrTop = 0;
+         }
++        const int nSearchX = gnIblisChrTab != 2 ? aCheckX[3] : nLeft + 16;
++        gbIblisChrSearchFocus = nX >= nSearchX && nX < nSearchX + 169;   // a click in the box gives it the keys (0231)
+     }
+-    const int nListTop = nTop + 88;
+-    if (nX >= nLeft + 8 && nX < nLeft + 186 && nY >= nListTop - 11 && nY < nListTop - 11 + IBLIS_CHR_CAT_ROWS * 12)
++    // the categories, their scroll bar and View Rewards
++    if (nX >= nLeft + IBLIS_CHR_CAT_X && nX < nLeft + IBLIS_CHR_CAT_R && nY >= nListTop && nY < nListTop + IBLIS_CHR_CAT_ROWS * IBLIS_CHR_CAT_PITCH)
+     {
+-        const int c = gnIblisChrCategoryTop + (nY - (nListTop - 11)) / 12;
+-        if (c < gnIblisChrCategories)
++        const int c = gnIblisChrCategoryTop + (nY - nListTop) / IBLIS_CHR_CAT_PITCH;
++        if (c < gnIblisChrCategories && (nY - nListTop) % IBLIS_CHR_CAT_PITCH < 28)
+         {
+             gnIblisChrCategory = c;
+             gnIblisChrTop = 0;
++            gbIblisChrRewards = 0;
+         }
+     }
+-    if (nY >= nTop + IBLIS_CHR_H - 20)
+-    {
+-        if (gnIblisChrCategories > IBLIS_CHR_CAT_ROWS && nX >= nLeft + 10 && nX < nLeft + 40 && gnIblisChrCategoryTop > 0)
+-            gnIblisChrCategoryTop -= IBLIS_CHR_CAT_ROWS;
+-        if (gnIblisChrCategories > IBLIS_CHR_CAT_ROWS && nX >= nLeft + 160 && nX < nLeft + 190 && gnIblisChrCategoryTop + IBLIS_CHR_CAT_ROWS < gnIblisChrCategories)
+-            gnIblisChrCategoryTop += IBLIS_CHR_CAT_ROWS;
+-        if (nX >= nLeft + IBLIS_CHR_W - 54 && nX < nLeft + IBLIS_CHR_W - 32 && gnIblisChrTop > 0)
+-            gnIblisChrTop -= IBLIS_CHR_ENTRY_ROWS;
+-        if (nX >= nLeft + IBLIS_CHR_W - 30 && nX < nLeft + IBLIS_CHR_W - 4 && gnIblisChrTop + IBLIS_CHR_ENTRY_ROWS < gnIblisChrShown)
+-            gnIblisChrTop += IBLIS_CHR_ENTRY_ROWS;
+-        if (gnIblisChrCategoryTop < 0)
+-            gnIblisChrCategoryTop = 0;
+-        if (gnIblisChrTop < 0)
+-            gnIblisChrTop = 0;
+-    }
++    if (nX >= nLeft + IBLIS_CHR_CAT_R + 4 && nX < nLeft + IBLIS_CHR_CAT_R + 16 && nY >= nListTop && nY < nListTop + IBLIS_CHR_CAT_ROWS * IBLIS_CHR_CAT_PITCH - 4)
++        gnIblisChrCategoryTop = IBLIS_ChrScrollClick(nY, nListTop, nListTop + IBLIS_CHR_CAT_ROWS * IBLIS_CHR_CAT_PITCH - 4, gnIblisChrCategoryTop, gnIblisChrCategories, IBLIS_CHR_CAT_ROWS);
++    if (IBLIS_ChrOver(nX, nY, nLeft + IBLIS_CHR_CAT_X, nBottom - 32, nLeft + IBLIS_CHR_CAT_R, nBottom - 6))
++        gbIblisChrRewards = !gbIblisChrRewards;
++    // the entries' scroll bar, or a reward's switch
++    if (nX >= nRight - 22 && nX < nRight - 10 && nY >= nListTop && nY < nBottom - 10 && !gbIblisChrRewards)
++        gnIblisChrTop = IBLIS_ChrScrollClick(nY, nListTop, nBottom - 10, gnIblisChrTop, gnIblisChrShown, IBLIS_CHR_ENTRY_ROWS);
++    if (gbIblisChrRewards)
++        for (int nReward = 0; nReward < 3; ++nReward)
++        {
++            const int nRowY = nListTop + nReward * IBLIS_CHR_ENT_PITCH * 2;
++            const int nButton = nRight - 28 - 140;
++            if (IBLIS_ChrOver(nX, nY, nButton, nRowY + 50, nButton + 128, nRowY + 85) && IBLIS_ChrRewardEarned(nReward))
++                IBLIS_ChronicleSetRewardOff(nReward, !IBLIS_ChronicleRewardOff(nReward));
++        }
++    gbIblisChrCaps = 0;
+     D2Win_10127_SetFont(nOldFont);
+     SOUNDINST_PlaySound(4, 0, 0, 0, 0);
+     return 1;

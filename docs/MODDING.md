@@ -1212,13 +1212,17 @@ writes them).
   `-` type, Backspace deletes, Enter or Escape lets the keys go (none reach the bound keys meanwhile). The list shows the
   entries whose name holds the text, case ignored. The box's placeholder is the mod's string `ChronicleSearch`, else
   "Search".
-- **Pictures** (engine/patches/0232): the mouse over a found unique or set item shows its inventory picture at the
-  list's right (its own `invfile`, else its base item's unique or plain one); runewords have none.
+- **The look** (engine/patches/0244): D2R's layout in LoD's art, as docs/RESURRECTED.md tells. Each entry shows its
+  inventory picture shrunk to the row (found: its own `invfile`, else its base item's unique or set one; not found:
+  the base item's, faded; a runeword: its first rune's). Strings it takes from the mod, else English: `Unique`,
+  `Sets`, `Runewords`, `ChronicleFilterRemaining`, `ChronicleSearchPlaceholder`, `ChronicleComplete`,
+  `ViewRewardsButton`, `ChronicleRewardsReturnToChronicle`, `ChronicleEntryFoundTimestampText`,
+  `ChronicleEntryDroppedBy`, `ChronicleEntryFoundBy` (D2R's keys).
 - **Rewards** (engine/patches/0243): a list completed earns D2R's reward for it, in the classic look, for the local
   player only: all the uniques, the **Backlight** (overlay.txt's `valkyrie` glow behind the player); all the set
   items, the **Footsteps** (missiles.txt's `footprint`, coloured green, left every two subtiles walked or run); all the
   runewords, the **Town Portal** (the player's own town portals in gold, RandTransforms.dat's row 3). The line at the
-  Chronicle screen's top left shows the tab's reward: ON or OFF once earned (a click turns it, saved as
+  Chronicle screen's View Rewards page (0244; a line at its top left before) shows each reward: ON or OFF once earned (a click turns it, saved as
   `rewardsOff` in `Chronicle.json`, a bit each: 1 Backlight, 2 Footsteps, 4 Town Portal), else how to earn it. Its
   texts are the mod's strings `ChronicleRewards…Title`, `…Description`, `On` and `Off` (D2R's keys), else English.
 
