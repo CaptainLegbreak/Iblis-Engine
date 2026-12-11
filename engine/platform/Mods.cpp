@@ -6606,6 +6606,7 @@ struct IblisMissileState
     int nOwnerType;
     unsigned int nOwnerId;
     int nSkillId, nSkillLevel;
+    int nOwnerLevel;            // engine/patches/0322
 };
 
 namespace {
@@ -6695,6 +6696,7 @@ extern "C" int IBLIS_ModMissileMove(void* pfnBehaviour, const IblisMissileState*
     tMissile.nSeed = tMemory.nSeed;
     tMissile.pMemory = tMemory.aMemory;
     tMissile.bFirst = bFirst ? 1 : 0;
+    tMissile.nOwnerLevel = pState->nOwnerLevel;
     const IblisMissileSide* pOuterSide = gpMissileSide;
     const int bOuterEnded = gbMissileEnded;
     gpMissileSide = pSide;
