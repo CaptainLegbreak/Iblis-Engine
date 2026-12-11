@@ -506,6 +506,13 @@ the create screen for at most eight.
 - **Walking in towns** (`"townWalk": true`, engine/patches/0308-town-walk.patch): the class walks in a town when told
   to run, with its town walk; outside towns it runs as any class. Diablo has no run, and its players walk through
   Tristram with their town walk, so the Darkening's Diablo classes say it.
+- **Charges at the class's own level** (`"chargesAtOwnLevel": true`, engine/patches/0325-diablo-staves.patch): a
+  charged skill (an item's charges) casts at the player's own level in that skill, with his items' bonus to it, at
+  least 1, in place of the charges' level. Diablo casts a staff's spell at the player's level in it, so the Darkening's
+  Diablo classes say it.
+- **Items named after their charges** (the string `IblisChargedNameJoin`, engine/patches/0325-diablo-staves.patch): when
+  a mod's strings have it (the Darkening's is " of "), a normal or magic item with a charged skill and no suffix is
+  named its name, that string and its first charged skill's name: Diablo's "Short Staff of Firebolt".
 - **Bows without arrows** (`"bowsNeedNoArrows": true`, engine/patches/0324-diablo-arrows.patch): the class's bows and
   crossbows shoot with no quiver and spend nothing; Diablo II's arrow missile flies. Diablo's bows need no arrows, so
   the Darkening's Diablo classes say it; Diablo II's classes still need theirs.
