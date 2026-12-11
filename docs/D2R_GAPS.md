@@ -58,7 +58,11 @@ says it was.
 ## 3. Presentation only (HD or sound)
 
 - sounds.txt: D2R's mixing columns (channel, volume and pitch ranges, ambience flags, redirects) are dropped.
-  `soundenviron` is missing. 1.14d's mix applies.
+  `soundenviron` (compared 2026-12-11): D2R's rows name their sounds where 1.14d's number them, and add 25 rows. One
+  is the terrorized area's (`ESOUNDENVIRON_INHERIT_DESECRATED`): **done** (engine/patches/0253: its music, ambience and
+  events in a terrorized area, and `desecrated_enter` on coming in). The others are HD only (indoor areas, the front
+  end). Not carried: D2R's changed `Event Delay` on nine rows (how often the ambient events play) and the event
+  sounds 1.14d lacks that it gives the Rogue Encampment (an HD one) and the Arcane Sanctuary.
 - missiles `OnDiedSound` (11) and `MissileWeaponVFX`; overlay `StartSound` (10) and weapon-state flags; states
   `vfxweaponstate`: dropped. The sounds are worth porting.
 - D2R's HD renderer, Legacy Graphics Emulation (2.4) and the transmog types (`TMogType`) are HD only. Out of scope.
@@ -167,3 +171,13 @@ in those four lines; the art and sound reports are R13's. The mod (built in `r14
 copied over) and the exe at #534 are in `D:\Diablo II`; R13's mod is `D:\Diablo II\_old\iblis-resurrected-r13`, the
 exe at #529 `IblisEngine64-resurrected-r17.exe`. The four stash pictures D2R names twice (`AdvStash*` and `advstash*`)
 keep one copy each on Windows, as R13's install did. Checked: the copied manifest, belts, misc and strings files by MD5.
+
+Rebuilt again at #537 (R15, 2026-12-11): the tables and sound tools from main (0252's charstats column, 0253's
+terrorized area row and `desecrated_enter`), the art tool as R14's. The tables report differs from R14's in those two
+lines, the sounds report in taking `desecrated_enter`, whose file (`quest\desecrated_enter.flac`) wasn't in the owner's
+D2R extract; the art report is R14's. Later the same day `tools/casc_extract.py` took it and
+`hd\global\sfx\item\item_worldstone_shard_hd.flac` from the owner's D2R install into the extract, the sound step ran
+again (one file not found now, D2R's `none.flac`), and `desecrated_enter.wav` was copied into the installed mod; the
+shard's sound converted the same as the copy before it (MD5), and the sounds patch is unchanged.
+R14's mod is `D:\Diablo II\_old\iblis-resurrected-r14`, the exe at #534 `IblisEngine64-resurrected-r18.exe`. Checked:
+the copied manifest, charstats, soundenviron and sounds files by MD5.
