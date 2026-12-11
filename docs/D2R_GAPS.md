@@ -183,3 +183,20 @@ again (one file not found now, D2R's `none.flac`), and `desecrated_enter.wav` wa
 shard's sound converted the same as the copy before it (MD5), and the sounds patch is unchanged.
 R14's mod is `D:\Diablo II\_old\iblis-resurrected-r14`, the exe at #534 `IblisEngine64-resurrected-r18.exe`. Checked:
 the copied manifest, charstats, soundenviron and sounds files by MD5.
+
+Rebuilt again at #543 (R16, 2026-12-11): the tables and sound tools from main (0254's `OnDiedSound` and `StartSound`,
+the ambient events), the art tool as R15's. The tables report differs from R15's in those three lines. Before the sound
+step, `tools/casc_extract.py` took the 18 files its first run lacked from the owner's D2R install (Arcane Sanctuary
+events 01 to 06, the HD wilderness wind 01 to 06 the Rogue Encampment's new day event plays, their HD takes); the step
+then found all but `none.flac` and seven Arcane events, 07 to 13, which D2R's own data hasn't either (its group names
+13, the install has 6). R15's mod is `D:\Diablo II\_old\iblis-resurrected-r15`, the exe at #537
+`IblisEngine64-resurrected-r19.exe`; the exe is #543's build (MD5 checked against it). Checked: the copied manifest,
+update patches, sounds patch and D2R strings by MD5.
+
+Rebuilt again at #545 (R17, 2026-12-11): the tables tool from main (`--row-excel` takes IblisRoW's Warlock effect rows,
+docs/RESURRECTED.md), the art step with `--legacy` IblisRoW first. The tables report differs from R16's only in the
+seven overlay rows from IblisRoW; the art report copies 116 files (R16: 109), every overlay and missile IblisRoW has
+now IblisRoW's own (checked by MD5 for Apocalypse's overlay, Surge's hex burst, Bind Demon's tether, the Bane enchant
+and cast, the Cleave cast); the sounds report is R16's. The exe is #543's (no engine change). R16's mod is
+`D:\Diablo II\_old\iblis-resurrected-r16`. The copy was checked file by file by size; one sound the first copy cut
+short was copied again (the cut copy is in `_old\r17_partial`).

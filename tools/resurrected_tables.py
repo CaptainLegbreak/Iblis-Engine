@@ -1651,8 +1651,18 @@ def advanced_stash_art(a, plans, report):
 
 
 ITEM_ART = ('invfile', 'flippyfile', 'uniqueinvfile', 'setinvfile')
+# the columns that say how a missile's or an overlay's art is drawn (2026-12-11, Claude: the IblisRoW mod's Warlock effects
+# are drawn as it draws them, its frame counts, loops, directions, blend, light, delay before showing and the client-only
+# explosion art; not Size, speed, range or params, which play)
+MISSILE_DRAW = ('CelFile', 'AnimLen', 'AnimRate', 'LoopAnim', 'SubLoop', 'SubStart', 'SubStop', 'Trans', 'NumDirections',
+                'InitSteps', 'Red', 'Green', 'Blue', 'Light', 'Flicker', 'ExplosionMissile')
+OVERLAY_DRAW = ('Filename', '*Frames', 'PreDraw', 'Xoffset', 'Yoffset', 'Height1', 'Height2', 'Height3', 'Height4',
+                'AnimRate', 'Trans', 'InitRadius', 'Radius', 'Red', 'Green', 'Blue', 'NumDirections')
 ROW_ART_TABLES = {'weapons': ITEM_ART, 'armor': ITEM_ART, 'misc': ITEM_ART, 'uniqueitems': ITEM_ART, 'setitems': ITEM_ART,
-                  'missiles': ('CelFile',), 'overlay': ('Filename',)}   # --row-excel (R6): each table's art columns
+                  'missiles': MISSILE_DRAW, 'overlay': OVERLAY_DRAW,
+                  'skills': ('castoverlay',), 'states': ('castoverlay',)}   # --row-excel (R6): each table's art columns
+ROW_ART_SKIP = {('overlay', 'Trans'): {'8'}}   # a draw mode 1.14d's renderer doesn't have (D2R's demon ground smoke)
+ROW_NEW_ROWS = ('overlay',)   # tables whose rows --row-excel adds (its per-hex casts and enchants, the Cleave cast)
 
 
 def main():
@@ -1709,8 +1719,18 @@ def main():
                 for r in dr:
                     src = byk.get((r[dk_] if dk_ < len(r) else '').lower())
                     v = src[ri].strip() if src and ri < len(src) else ''
+                    if v in ROW_ART_SKIP.get((table, col), ()):
+                        continue
                     if v and di < len(r) and r[di].strip().lower() != v.lower():
                         r[di] = v
+            if table in ROW_NEW_ROWS and [c.lower() for c in rh] == [c.lower() for c in dh]:
+                # its own rows, which neither D2R nor 1.14d has, as D2R's new rows (2026-12-11, Claude)
+                have = {(r[dk_] if dk_ < len(r) else '').lower() for r in dr} | {k.lower() for k in (cell_ for cell_ in
+                        (r[column(bh, key)] if column(bh, key) < len(r) else '' for r in br))}
+                added = [r for r in rrows[1:] if rk < len(r) and r[rk] and r[rk].lower() not in have]
+                dr = dr + added
+                if added:
+                    print('%s: %d rows from --row-excel (%s)' % (table, len(added), ', '.join(r[rk] for r in added)))
         bk, dk = column(bh, key), column(dh, key)
         cell = lambda r, i: r[i] if i < len(r) else ''
         bkeys = [cell(r, bk) for r in br]

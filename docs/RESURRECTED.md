@@ -94,7 +94,7 @@ engine of main at #463 as `IblisEngine64-resurrected.exe` (nothing of his replac
         --strings E/local/lng/strings --armor R/excel/armor.txt --row-excel R/excel
         --legacy-ui E/global/ui --row-ui R/ui --desecrated E/hd/global/excel/desecratedzones.json
     python3 tools/resurrected_art.py --chars R/chars/wk --out OUT --ui R/ui --select WK_CREATE_SCREEN --items R/items
-        --base TABLES_114D --legacy E/global --legacy R
+        --base TABLES_114D --legacy R --legacy E/global
     python3 tools/resurrected_sounds.py --sounds E/global/excel/sounds.txt --base TABLES_114D --mod OUT
         --sfx E/global/sfx --sfx E/hd/global/sfx --sfx E/local/sfx --voice warlock:necromancer
 
@@ -110,6 +110,15 @@ engine of main at #463 as `IblisEngine64-resurrected.exe` (nothing of his replac
     - `invbbb`, `invmsk` and `invdgr` for new uniques and set items (IblisRoW's `invarsaldiablolos` and the others);
     - Miasma Chains' `ChainLightning` (IblisRoW's `miasmachains`).
   - **`resurrected_sounds.py`:** items' dropsound and usesound.
+  - **Later (Claude, 2026-12-11, on the owner's word that IblisRoW's Warlock effects are the baseline):**
+    `--row-excel` also takes how IblisRoW draws its Warlock effects: missiles' frame counts, loops, directions, blend,
+    light, show delay (`InitSteps`) and client-only `ExplosionMissile` (not `Size`, speed, range or params, which
+    play); overlays' frames, offsets, heights, blend, light and directions (not `Trans` 8, which 1.14d's renderer
+    hasn't); the skills' and states' `castoverlay` (the per-hex casts and enchants, the Cleave cast); and its seven
+    overlay rows D2R hasn't. Before, the mod drew IblisRoW's art with D2R's rows: the sigils as 2 frames of 16,
+    Miasma Bolt in 1 direction of 16, Eldritch Blast's nova as 32 directions of 1. And `--legacy R` goes before
+    `--legacy E/global`, so where both have a file IblisRoW's own render is taken: nine of them, among them
+    Apocalypse's overlay, the Hex Purge explosion, Surge's hex burst and Bind Demon's tether, were D2R's placeholder.
 - **What it gave:**
   - 109 art files, every one the tables name;
   - 49 item files and the Warlock's 4135 character files and 31 UI files;
