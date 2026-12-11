@@ -118,3 +118,11 @@ code turns up, for instance in the retail executable, the curve and the trigger 
      - The defaults' boosts (mod 30 +6) apply to unique packs (`0x140499880`) and superuniques (`0x140499BA0`) in the
        terrorized zone.
      - A Herald gets those and then its tier's (mod 30 always, `0x140498810`).
+
+## The ire message and the sounds (2026-12-11, engine/patches/0254)
+
+D2R's token gain (`0x140498470`) sends every client event message 0x5A/0x18; D2R's client shows the string
+`DesecratedZoneUniqueTokenGained` ("You draw the ire of a Herald!") as a Terror Zone notification and plays sound 4840,
+`desecrated_zone_unique_chance_gained` (`0x14013A393`). The reconstructed trigger has no token stage, so the engine
+sends its own type 116 when the `heraldspawner` is made: the client prints the line in the chat (red) and plays the
+sound. The spawner's own `OnDiedSound`, `desecrated_zone_unique_spawned`, plays where it ends, with the Herald.

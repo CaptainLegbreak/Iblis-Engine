@@ -63,8 +63,9 @@ says it was.
   events in a terrorized area, and `desecrated_enter` on coming in). The others are HD only (indoor areas, the front
   end). Not carried: D2R's changed `Event Delay` on nine rows (how often the ambient events play) and the event
   sounds 1.14d lacks that it gives the Rogue Encampment (an HD one) and the Arcane Sanctuary.
-- missiles `OnDiedSound` (11) and `MissileWeaponVFX`; overlay `StartSound` (10) and weapon-state flags; states
-  `vfxweaponstate`: dropped. The sounds are worth porting.
+- missiles `OnDiedSound` (11) and overlay `StartSound` (10): **done** (engine/patches/0254, engine columns of sound
+  names). `MissileWeaponVFX`, overlay weapon-state flags and states `vfxweaponstate` are HD effects on the weapon:
+  dropped.
 - D2R's HD renderer, Legacy Graphics Emulation (2.4) and the transmog types (`TMogType`) are HD only. Out of scope.
 - `objects.Class` and `lvlwarp.NoInteract`/`UniqueId` are D2R bookkeeping.
 

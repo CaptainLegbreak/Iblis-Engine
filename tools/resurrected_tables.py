@@ -358,6 +358,8 @@ ENGINE_INT_COLUMNS = {
     'levels': ('Name', ['PreventTownPortal']),   # 0224
     'uniqueitems': ('index', ['DropConditionCalc']),   # 0227 (a condition, kept as text)
     'misc': ('code', ['spelldesccolor']),   # 0250
+    'missiles': ('Missile', ['OnDiedSound']),   # 0254 (a sound name)
+    'overlay': ('overlay', ['StartSound']),   # 0254 (a sound name)
 }
 
 
@@ -390,6 +392,10 @@ def engine_int_columns(a, plans, renamed, report):
         if rows:
             merge_update(a.out, table, bh[bk], rows)
         report.append('%-13s %3d rows with the engine\'s columns %s' % (table, len(rows), ', '.join(n for n, _ in cols)))
+
+
+# D2R's strings the engine shows by their key: a Herald's ire drawn (engine/patches/0254)
+ENGINE_STRING_KEYS = ['DesecratedZoneUniqueTokenGained']
 
 
 # D2R's soundenviron.txt rows with InheritEnvrionment (3.4: ESOUNDENVIRON_INHERIT_DESECRATED, a terrorized area's
@@ -2451,6 +2457,9 @@ def main():
         for k in sorted(looked_up.used):
             d2r_lines.setdefault(k, d2r_lookup[k])
         d2r_lines.update(item_proc_text(load, column, a, d2r_text, report))   # engine/patches/0250
+        for k in ENGINE_STRING_KEYS:   # strings the engine shows by key
+            if k in d2r_lookup:
+                d2r_lines.setdefault(k, d2r_lookup[k])
         with open(os.path.join(a.out, 'strings', 'zz-d2r-lines.json'), 'w', encoding='utf-8') as f:
             json.dump(d2r_lines, f, indent=1, ensure_ascii=False)
         if looked_up.used:
