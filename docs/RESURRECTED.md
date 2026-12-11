@@ -297,7 +297,8 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
        - Cobra Strike's calc1 and Dragon Flight's calc1 are the ln12 that 1.14d reads directly.
      - Inert in the engine:
        - Fists of Fire's and Claws of Thunder's param5: the freeze divisor, read only for cold.
-       - Dragon Talon's and Dragon Tail's param8.
+       - Dragon Talon's and Dragon Tail's param8: read since engine/patches/0240 (2026-12-11), with Dragon Claw's and
+         Dragon Flight's, as D2R's always-hit-with-charges.
        - Inferno Sentry's param3.
        - Quickness's itemeffect.
        - Mind Blast's calc1 and calc2: read since 2026-12-10 (engine/patches/0208), as D2R's do 51 reads them (the

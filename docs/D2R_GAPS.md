@@ -95,8 +95,8 @@ pictures, preset loot filter profiles.
 
 Everything the audit listed for play and the screens is done, except:
 
-- **"Finishing moves always hit with charges":** D2R's melee callers pass only `alwayshit` (0220); the rule wasn't found
-  in its code (it may sit in D2RLoader's code or in the data).
+- **"Finishing moves always hit with charges": done** (0240, 2026-12-11). It is skills.txt's Param8 on the four Dragon
+  skills ("Always Hit, enabled only when Charges are consumed"), read by their do functions (0x140572F2A).
 - **monstats2 `limitCorpses`:** no reader found in the image (flags +4, bit 21: `test`, `bt`, the bit-mask table's entry,
   a byte load of +6 with mask 0x20); it may be unused.
 - **monpet `numunderlingcalc`** (a bound Fallen Shaman, Fetish Shaman or Vile Mother: 5 or 7): read by the monpet
