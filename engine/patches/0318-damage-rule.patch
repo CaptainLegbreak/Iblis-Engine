@@ -1,0 +1,76 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 17:00:17.801371316 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 17:00:15.721782946 -0800
+@@ -1049,13 +1049,54 @@
+ }
+ 
+ // 0x0057B660
++extern "C" int IBLIS_ModDamageFlat(int nLevelId, int nPhase, int nAttackerClass, int nAttackerLevel, int nAttackerStrength,
++    int nAttackerDexterity, int nDefenderClass, int nDefenderLevel, int nWeaponKinds, int nPhysDamage, unsigned int nRollSeed);   // Iblis Engine: engine/platform/Mods.cpp (0318)
++
++// Iblis Engine (0318): what a player holds, for a combat.hit behaviour's damage: 1 a sword or a dagger in either hand,
++// 2 a mace, club or hammer
++static int IBLIS_WeaponKinds(D2UnitStrc* pUnit)
++{
++    if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER || !pUnit->pInventory)
++    {
++        return 0;
++    }
++
++    int nKinds = 0;
++    for (int nLoc = 4; nLoc <= 5; ++nLoc)
++    {
++        D2UnitStrc* pItem = INVENTORY_GetItemFromBodyLoc(pUnit->pInventory, nLoc);
++        if (!pItem)
++        {
++            continue;
++        }
++        if (ITEMSIsA(pItem, ITEMTYPE_SWORD) || ITEMSIsA(pItem, ITEMTYPE_KNIFE))
++        {
++            nKinds |= 1;
++        }
++        if (ITEMSIsA(pItem, ITEMTYPE_MACE) || ITEMSIsA(pItem, ITEMTYPE_CLUB) || ITEMSIsA(pItem, ITEMTYPE_HAMMER))
++        {
++            nKinds |= 2;
++        }
++    }
++    return nKinds;
++}
++
++// Iblis Engine (0318): the level a unit stands in, for the place's rules
++static int IBLIS_UnitLevelId(D2UnitStrc* pUnit)
++{
++    return pUnit && UNITS_GetRoom(pUnit) ? DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit)) : 0;
++}
++
+ static void SUNITDMG_AddUndeadDamagePercent(D2DamageStrc* pDamage, D2UnitStrc* pAttacker, D2UnitStrc* pDefender)
+ {
+     if (MONSTERS_IsUndead(pDefender))
+     {
+         int nPct = 0;
+         D2UnitStrc* pWeapon = PLAYER_GetWeaponForSkill(pAttacker);
+-        if (pWeapon && ITEMSIsA(pWeapon, ITEMTYPE_BLUNT))
++        // Iblis Engine (0318): a place's "hitRule" may drop Diablo II's blunt bonus (Diablo's weapon kinds instead)
++        if (pWeapon && ITEMSIsA(pWeapon, ITEMTYPE_BLUNT)
++            && !(pAttacker->dwUnitType == UNIT_PLAYER && IBLIS_ModDamageFlat(IBLIS_UnitLevelId(pAttacker), 0, (int)pAttacker->dwClassId,
++                STATLIST_UnitGetStatValue(pAttacker, STAT_LEVEL, 0), 0, 0, (int)pDefender->dwClassId, 0, IBLIS_WeaponKinds(pAttacker), 0, 0) == 0))
+         {
+             nPct = 50;
+         }
+@@ -1176,6 +1217,16 @@
+         pDamage->wResultFlags|=0x2000;
+     }
+ elemental:
++    // Iblis Engine (0318): a place's "hitRule" may change a player's melee blow's physical damage on a monster
++    // (Diablo's Warrior's double damage, its weapon kinds against undead and animals)
++    if (!(pDamage->dwHitFlags & 1) && !nWeapon && nAttackerType == UNIT_PLAYER && nDefenderType == UNIT_MONSTER && IBLIS_UnitLevelId(pAttacker) > 136)
++    {
++        const int nLevelId = IBLIS_UnitLevelId(pAttacker);
++        pDamage->dwPhysDamage = IBLIS_ModDamageFlat(nLevelId, 1, (int)pAttacker->dwClassId, STATLIST_UnitGetStatValue(pAttacker, STAT_LEVEL, 0),
++            STATLIST_UnitGetStatValue(pAttacker, STAT_STRENGTH, 0), STATLIST_UnitGetStatValue(pAttacker, STAT_DEXTERITY, 0),
++            (int)pDefender->dwClassId, STATLIST_UnitGetStatValue(pDefender, STAT_LEVEL, 0), IBLIS_WeaponKinds(pAttacker),
++            pDamage->dwPhysDamage, (unsigned int)SEED_RollInRange(&pAttacker->pSeed, 0, 0x7FFFFFFF));
++    }
+     if(nSrcDam!=128)
+     {
+         pDamage->dwFireDamage=SUNITDMG_AddStatDamage(48,329,0,0,pDamage->dwFireDamage,49,pAttacker)*nSrcDam/128;

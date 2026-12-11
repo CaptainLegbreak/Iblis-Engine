@@ -915,7 +915,12 @@ there lands: the behaviour gets both units' numbers (`IblisHitChance`: level, at
 armour class, Diablo II's defense and chance, missile or blow, distance) and sets the chance, or leaves Diablo II's.
 The Darkening's gives Diablo's to-hit to its four classes and leaves Diablo II's classes alone. Asked with `bBlock`
 (engine/patches/0317-block-rule.patch) it gives the chance that a landed attack is blocked instead, seeing the
-defender's mode and what it holds.
+defender's mode and what it holds. Asked with `bDamage` (engine/patches/0318-damage-rule.patch), for a player's
+melee blow that landed on a monster, it may drop Diablo II's +50 % for a blunt weapon on undead (`nDamagePhase` 0,
+`nChance` 0) and then change the blow's physical damage after Diablo II's bonuses and critical strikes (`nDamagePhase`
+1, `nPhysDamage` in 256ths), knowing what the player holds (`nWeaponKinds`: 1 a sword or dagger, 2 a mace, club or
+hammer) and with a number of the blow's own (`nRollSeed`). The Darkening's gives its Warrior Diablo's double-damage
+blows and its four classes Diablo's swords and maces against undead and animals.
 
 A place's `"walkOnly": true` (engine/patches/0315-walk-only.patch) has every player walk there when told to run,
 as nobody runs in Diablo's dungeons.
