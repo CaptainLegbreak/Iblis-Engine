@@ -472,6 +472,17 @@ def consume_bonuses(a, plans, report):
     if gate:
         merge_update(a.out, 'monstats', 'Id', gate)
     report.append('%-13s %3d monsters Bind Demon takes only from base level 20 (bindminlevel)' % ('monpet', len(gate)))
+    # numunderlingcalc (D2R 3.4: 5 for the Fallen Shamans and Vile Mothers, 7 for the Fetish Shamans): how many raised
+    # or spawned underlings a bound summoner may have, as the engine's monstats column numunderlings. D2R's code for it
+    # isn't in the image (D2RLoader's D2RCore serves monpet); the engine's own logic reads it (engine/patches/0242)
+    ui = low.index('numunderlingcalc') if 'numunderlingcalc' in low else -1
+    under = {}
+    for r in mr:
+        if r and r[0] and r[0].lower() in row_of and 0 <= ui < len(r) and r[ui].strip().isdigit() and int(r[ui]) > 0:
+            under[row_of[r[0].lower()]] = {'Id': r[0], 'numunderlings': r[ui].strip()}
+    if under:
+        merge_update(a.out, 'monstats', 'Id', under)
+    report.append('%-13s %3d bound summoners with an underling cap (numunderlings)' % ('monpet', len(under)))
     # monpet's superunique rows (22: Bishibosh, the Smith, ...): the same columns on superuniques.txt, which the engine
     # uses for that superunique in place of its monster's row (engine/patches/0226)
     sh, sr = load(a.base, 'superuniques')

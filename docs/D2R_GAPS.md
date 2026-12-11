@@ -99,7 +99,8 @@ Everything the audit listed for play and the screens is done, except:
   skills ("Always Hit, enabled only when Charges are consumed"), read by their do functions (0x140572F2A).
 - **monstats2 `limitCorpses`:** no reader found in the image (flags +4, bit 21: `test`, `bt`, the bit-mask table's entry,
   a byte load of +6 with mask 0x20); it may be unused.
-- **monpet `numunderlingcalc`** (a bound Fallen Shaman, Fetish Shaman or Vile Mother: 5 or 7): read by the monpet
+- **monpet `numunderlingcalc`: done with the engine's own logic** (0242, the owner's call, 2026-12-11): a bound summoner's
+  raised or spawned underlings are the player's, at most that many. The search for D2R's reader, for the record (5 or 7): read by the monpet
   loader (record +0x3C) but its user wasn't found in the summoners' AI (FallenShaman `0x5B3FD0`); not ported. The image
   this audit reads is D2RLoader's copy, whose MonPet gameplay (Bind Demon's server do 158, `0x140520CF0`, among it) runs
   in D2RLoader's D2RCore: the owner's analysis of it (`Diablo Mod\d2r_core_gameplay_20261029`) maps that MonPet's
