@@ -273,7 +273,9 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - Cyclone Armor and Hurricane: restrict, a generic column.
      - Werebear: its numbers.
      - Inert in the engine:
-       - Raven's calc3, Twister's calc2 and Shock Wave's calc4.
+       - Raven's calc3 and Shock Wave's calc4. (D2R's dmg 7, 0x140453E30, evaluates the skill's calc4, ln12 for Shock
+         Wave and War Cry, which equals 1.14d's param-by-level stun: no change.) Twister's calc2 is read since
+         engine/patches/0241 (2026-12-11): Arctic Blast's synergy to its stun.
        - The creepers' changed params.
        - Werebear's param12. Its skill_concentration is read since engine/patches/0239 (2026-12-11): the bear state's
          stat is rolled as D2R does, so Werebear's attacks aren't interrupted.

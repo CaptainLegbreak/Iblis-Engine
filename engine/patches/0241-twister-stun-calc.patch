@@ -1,0 +1,18 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-11 00:07:26.982693696 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-11 00:07:25.954802316 -0800
+@@ -3016,6 +3016,14 @@
+     {
+         D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+         nStunLength = !pSkillsTxtRecord ? 0 : pSkillsTxtRecord->dwParam[1];
++        // Iblis Engine: D2R's dmg 9 (0x140454010) takes the skill's calc2 with the owner and the missile's level (D2R
++        // 3.4's Twister: par2 + par7 * Arctic Blast's base level); a skill without calc2 keeps 1.14d's param2
++        // (engine/patches/0241)
++        D2UnitStrc* pOwner = pSkillsTxtRecord && (int)pSkillsTxtRecord->dwCalc[1] >= 0 ? SUNIT_GetOwner(pGame, pMissile) : 0;
++        if (pOwner)
++        {
++            nStunLength = SKILLS_EvaluateSkillFormula(pOwner, pSkillsTxtRecord->dwCalc[1], nSkillId, MISSILE_GetLevel(pMissile));
++        }
+     }
+ 
+     pDamage->dwStunLen = nStunLength;
