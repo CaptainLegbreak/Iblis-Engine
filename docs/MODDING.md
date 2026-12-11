@@ -867,7 +867,9 @@ behaviour can also use the `Skill` commands, acting for the missile's owner with
 damage, a heal, a state, a draw from the owner's seed), and `SkillUnitLife` gives a unit's life and most life (from a
 `skill.cast` too), and `SkillLifeCost` has the caster (or the missile's owner) pay some life, never going below 1
 (engine/patches/0046-skill-life-cost.patch); on a client's side they do nothing and return 0. The Darkening's Charged Bolt, Lightning, runes and
-Bone Spirit are the examples.
+Bone Spirit are the examples. `SkillTownPortal` (engine/patches/0327-skill-town-portal.patch) has a player's `skill.cast`
+open a town portal where he stands, as his scroll of Town Portal does (none in a town or a level that prevents one; his
+earlier one closes): the Darkening's Town Portal spell.
 
 A skill's damage can come from its caster (engine/patches/0313-skill-damage.patch): a `skill.damage` behaviour,
 registered as `damage:<skill>` (the skills.txt row's skill name, case-blind), is given the skill's level and the caster's
