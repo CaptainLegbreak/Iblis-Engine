@@ -542,7 +542,11 @@ Items key labels (`LootFilter.cpp`, 0x1401C1120 and 0x1401BFE30; `LootFilterPars
   the Chronicle's categories and entries.
   - **Opening it:** the L key, when the player has bound nothing to L (free in 1.14d's default keys).
   - **Profiles:** listed, with New, Delete (asked twice, for D2R's delete prompt) and Off. The profile in use is the
-    one edited.
+    one edited. **Presets (0248; the owner asked for ready-made profiles, 2026-12-11; their rules are Claude's):**
+    "Iblis: Hide Junk" (shows socketed/ethereal bases and jewelry, hides inferior gear and gold under 100),
+    "Iblis: Midgame" (also shows rares, sets and uniques, hides plain gear and gold under 1,000) and "Iblis: Endgame"
+    (shows elite socketed/ethereal bases, magic-or-better jewelry, sets and uniques; hides other gear, potions,
+    scrolls, ammunition and gold under 5,000). A player with no LootFilter.json starts with them, none selected.
   - **Rules:** each enabled or not, Show or Hide, in order, with New, Delete, Up and Down.
   - **The chosen rule's tests:** D2R's rarity boxes (with ethereal/socketed), quality boxes, the equipment
     categories by parent, the other items' categories (not D2R's "dns"), and gold piles with steps of 100 and 1000.

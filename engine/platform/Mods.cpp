@@ -216,6 +216,7 @@ struct LootData
 {
     std::vector<LootCategory> aCategories;
     std::map<std::string, int> aTypes, aItems;
+    std::vector<std::string> aPresets;   // "presets": profiles in D2R's code the mod ships, as JSON text (0248)
 };
 
 struct Mod
@@ -850,6 +851,8 @@ std::vector<std::string> IdList(const Mod& tMod, const Json& tManifest, const ch
     return aIds;
 }
 
+void JsonWrite(const Json& t, std::string& sOut);   // further down: a preset profile kept as text (0248)
+
 void ReadManifest(Mod& tMod)
 {
     const std::string sText = ManifestText(tMod);
@@ -1162,6 +1165,17 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": \"lootFilter\" places " + tMember.first + " in \"" + tMember.second.sValue
                         + "\", not one of its categories.");
                 (std::string(szKey) == "types" ? pData->aTypes : pData->aItems)[tMember.first] = nRow;
+            }
+        }
+        if (const Json* pPresets = pLoot->Get("presets"))
+        {
+            if (pPresets->eType != Json::Array)
+                Fail("The mod \"" + tMod.sId + "\": \"lootFilter\"'s \"presets\" in manifest.json is an array of profiles in D2R's code.");
+            for (const Json& tPreset : pPresets->aItems)
+            {
+                std::string sText;
+                JsonWrite(tPreset, sText);
+                pData->aPresets.push_back(sText);
             }
         }
         tMod.pLootFilter = pData;
@@ -9830,6 +9844,37 @@ bool LootProfileFrom(const Json& tCode, const LootData& tData, LootProfile& tOut
     return true;
 }
 
+// The mod's preset profiles (0248) not already among the player's, by name: how many were added. A preset the tables
+// can't read (a category they lack) is left out, with the first such reason kept.
+int LootFilterAddPresets(LootFilterState& tState, const LootData& tData)
+{
+    int nAdded = 0;
+    for (const std::string& sText : tData.aPresets)
+    {
+        LootProfile tProfile;
+        std::string sError;
+        Json tCode;
+        JsonReader tReader(sText);
+        if (!tReader.Read(tCode))
+            sError = tReader.sError;
+        if (!sError.empty() || !LootProfileFrom(tCode, tData, tProfile, sError))
+        {
+            if (tState.sError.empty())
+                tState.sError = "the mod's preset: " + sError;
+            continue;
+        }
+        bool bHave = false;
+        for (const LootProfile& t : tState.aProfiles)
+            bHave = bHave || t.sName == tProfile.sName;
+        if (!bHave)
+        {
+            tState.aProfiles.push_back(tProfile);
+            ++nAdded;
+        }
+    }
+    return nAdded;
+}
+
 void LootFilterLoad()
 {
     LootFilterState& tState = LootFilter();
@@ -9840,7 +9885,12 @@ void LootFilterLoad()
         return;
     const std::string sText = ReadDiskFile(LootFilterFile());
     if (sText.empty())
+    {
+        // no LootFilter.json yet: the mod's presets (0248), none selected, so the game labels every item until the
+        // player picks one
+        LootFilterAddPresets(tState, *pData);
         return;
+    }
     Json tFile;
     JsonReader tReader(sText);
     if (!tReader.Read(tFile) || tFile.eType != Json::Object)
@@ -10064,8 +10114,10 @@ bool LootClipboardSet(const std::string& sText)
 //   /lootfilter export        put the selected profile's code on the clipboard (for D2R's import)
 //   /lootfilter reload        read LootFilter.json again
 //   /lootfilter rename <name> rename the selected profile (0217)
+//   /lootfilter presets       add the mod's preset profiles the player hasn't (0248)
 extern "C" int IBLIS_LootEdSelected();
 extern "C" int IBLIS_LootEdRenameSelected(const char* szName);
+extern "C" int IBLIS_LootEdAddPresets();
 extern "C" void IBLIS_LootFilterCommand(const char* szArgs, char* szOut, int nOut)
 {
     std::string sArgs(szArgs ? szArgs : "");
@@ -10129,6 +10181,12 @@ extern "C" void IBLIS_LootFilterCommand(const char* szArgs, char* szOut, int nOu
                 sAnswer = "\"" + sName + "\" is empty or taken.";
             else
                 sAnswer = "Loot filter renamed \"" + tState.sSelected + "\".";
+        }
+        else if (sLower == "presets")
+        {
+            const int nAdded = IBLIS_LootEdAddPresets();
+            sAnswer = nAdded ? "Added " + std::to_string(nAdded) + " preset profile" + (nAdded == 1 ? "." : "s.")
+                             : std::string(pData->aPresets.empty() ? "This mod has no preset profiles." : "Every preset profile is already there.");
         }
         else if (sLower == "export")
         {
@@ -10788,6 +10846,26 @@ extern "C" int IBLIS_LootEdNewProfile()
     tState.sSelected = tProfile.sName;
     LootEdSave((int)tState.aProfiles.size() - 1);
     return (int)tState.aProfiles.size() - 1;
+}
+
+// The screen's Presets button and /lootfilter presets (0248): adds the mod's presets the player hasn't, and saves.
+extern "C" int IBLIS_LootEdAddPresets()
+{
+    LootFilterState& tState = LootFilter();
+    if (!tState.bLoaded)
+        LootFilterLoad();
+    const LootData* pData = LootFilterData();
+    const int nAdded = pData ? LootFilterAddPresets(tState, *pData) : 0;
+    if (nAdded)
+        LootFilterSave();
+    return nAdded;
+}
+
+// How many presets the mod has.
+extern "C" int IBLIS_LootEdPresetCount()
+{
+    const LootData* pData = LootFilterData();
+    return pData ? (int)pData->aPresets.size() : 0;
 }
 
 extern "C" void IBLIS_LootEdDeleteProfile(int nProfile)

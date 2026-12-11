@@ -49,7 +49,7 @@ says it was.
 | **Chronicle rewards** | Rewards for completed categories. | **Done** (0243), in classic art: Backlight, Footsteps, Town Portal, each turned off or on from the Chronicle screen. Other players don't see them. |
 | **Chronicle in a party** | An item picked up by a party member counts for players in the game when it dropped. | **Done** (0235), on identifying, for the marked players still in the game and in the party. Marks still aren't saved with the item. |
 | **Search and pictures** | The Chronicle and loot filter screens have a search box and item pictures. | The Chronicle's search box (0231) and its item pictures, on hover (0232), and the loot filter's item search (0233) are **done**. The loot filter's list shows pictures on hover too (0237). |
-| **Preset loot filters** | Ready-made profiles, and import from the community. | Import works (clipboard). No preset profile ships with the mod. |
+| **Preset loot filters** | Ready-made profiles, and import from the community. | **Done** (0248): three presets ship (Hide Junk, Midgame, Endgame; Claude's), with a Presets button and `/lootfilter presets`. Import works (clipboard). |
 | **Shrine, set and property text** | Shrine names and phrases; `sets.UIClass`; `properties.uiRangeType`; skilldesc's 5th dsc2 line, item proc text and the hireling icon. | Dropped. These are presentation, but shrine text and item proc lines show wrong or missing text. |
 | **Spell description lines** | `spelldescstr2`/`spelldesccolor` (11–12 misc items). | Dropped. Second description line missing on those items. |
 | **Belts' default columns** | Which potion each belt column takes by default. | Dropped. |
@@ -112,7 +112,7 @@ Everything the audit listed for play and the screens is done, except:
   it since 2026-12-11; Decrepify, Iron Golem and Werewolf use all four) and item proc text (the Marks), misc.txt's `spelldesccolor` and controller `spelldescstr2`, belts'
   `defaultItemType`/`Code` columns (read by no 1.14d-shaped code found; D2R's HD belt), `sets.UIClass`,
   `properties.uiRangeType`, skilldesc's `HireableIconCel`, achievements, cheats. (Chronicle rewards, once listed here, are done in classic art: 0243.)
-- **Preset loot filter profiles:** none ships; import works.
+- **Preset loot filter profiles:** done (0248).
 
 ## On the owner's PC (2026-12-10)
 

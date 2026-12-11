@@ -1336,6 +1336,32 @@ def chronicle(load, column, a, report):
     return {'exclude': exclude, 'categoryNames': names, 'runewordCategories': rw_cats, 'runewords': runewords}
 
 
+# The mod's preset loot filter profiles (engine/patches/0248; the owner asked for ready-made ones, 2026-12-11; their
+# contents are Claude's). In D2R's profile code, the names its export uses; a show rule wins over a hide rule.
+LOOT_PRESETS = [
+    {'name': 'Iblis: Hide Junk', 'rules': [
+        {'name': 'Socketed and ethereal bases', 'enabled': True, 'ruleType': 'show', 'filterEtherealSocketed': True},
+        {'name': 'Jewelry and charms', 'enabled': True, 'ruleType': 'show', 'equipmentCategory': ['acce']},
+        {'name': 'Inferior gear', 'enabled': True, 'ruleType': 'hide', 'equipmentRarity': ['lowQuality']},
+        {'name': 'Small gold', 'enabled': True, 'ruleType': 'hide', 'goldFilterValue': 100}]},
+    {'name': 'Iblis: Midgame', 'rules': [
+        {'name': 'Socketed and ethereal bases', 'enabled': True, 'ruleType': 'show', 'filterEtherealSocketed': True},
+        {'name': 'Jewelry and charms', 'enabled': True, 'ruleType': 'show', 'equipmentCategory': ['acce']},
+        {'name': 'Rares, sets and uniques', 'enabled': True, 'ruleType': 'show', 'equipmentRarity': ['rare', 'set', 'unique']},
+        {'name': 'Plain gear', 'enabled': True, 'ruleType': 'hide', 'equipmentRarity': ['lowQuality', 'normal', 'hiQuality']},
+        {'name': 'Small gold', 'enabled': True, 'ruleType': 'hide', 'goldFilterValue': 1000}]},
+    {'name': 'Iblis: Endgame', 'rules': [
+        {'name': 'Elite socketed and ethereal bases', 'enabled': True, 'ruleType': 'show', 'filterEtherealSocketed': True,
+         'equipmentQuality': ['elite']},
+        {'name': 'Jewelry and charms', 'enabled': True, 'ruleType': 'show', 'equipmentCategory': ['acce'],
+         'equipmentRarity': ['magic', 'rare', 'set', 'unique']},
+        {'name': 'Sets and uniques', 'enabled': True, 'ruleType': 'show', 'equipmentRarity': ['set', 'unique']},
+        {'name': 'Other gear', 'enabled': True, 'ruleType': 'hide', 'equipmentRarity': ['lowQuality', 'normal', 'hiQuality', 'magic', 'rare']},
+        {'name': 'Potions, scrolls and ammunition', 'enabled': True, 'ruleType': 'hide', 'itemCategory': ['potis', 'scrlt', 'ammo']},
+        {'name': 'Small gold', 'enabled': True, 'ruleType': 'hide', 'goldFilterValue': 5000}]},
+]
+
+
 def loot_filter(load, column, a, report):
     """D2R's loot filter categories for the manifest's "lootFilter" (docs/RESURRECTED.md, R5; engine/patches/0214;
     2026-12-10, Claude). D2R's itemuicategories.txt names the categories its loot filter rules choose from (each with
@@ -1368,7 +1394,13 @@ def loot_filter(load, column, a, report):
             if code and cat in names and names.index(cat) != 46:
                 items[code] = cat
     report.append('loot filter   %d categories, %d item types and %d items placed' % (len(categories), len(types), len(items)))
-    return {'categories': categories, 'types': types, 'items': items}
+    known = set(names)
+    for preset in LOOT_PRESETS:   # every category a preset names is one of D2R's
+        for rule in preset['rules']:
+            for key in ('equipmentCategory', 'itemCategory'):
+                assert all(c in known for c in rule.get(key, [])), (preset['name'], rule['name'])
+    report.append('loot filter   %d preset profiles' % len(LOOT_PRESETS))
+    return {'categories': categories, 'types': types, 'items': items, 'presets': LOOT_PRESETS}
 
 
 def stat_changes(load, column, a, report):

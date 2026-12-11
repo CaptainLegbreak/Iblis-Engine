@@ -1,0 +1,44 @@
+diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-11 04:38:52.608028307 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-11 04:38:51.402649277 -0800
+@@ -4069,6 +4069,8 @@
+ extern "C" int IBLIS_LootEdSelected();
+ extern "C" void IBLIS_LootEdSelect(int nProfile);
+ extern "C" int IBLIS_LootEdNewProfile();
++extern "C" int IBLIS_LootEdAddPresets();     // the mod's preset profiles (0248)
++extern "C" int IBLIS_LootEdPresetCount();
+ extern "C" void IBLIS_LootEdDeleteProfile(int nProfile);
+ extern "C" int IBLIS_LootEdRuleCount(int nProfile);
+ extern "C" int IBLIS_LootEdRuleName(int nProfile, int nRule, char* szOut, int nOut);
+@@ -4092,7 +4094,8 @@
+     IBLIS_LF_RULE, IBLIS_LF_RULE_ENABLED, IBLIS_LF_RULE_TYPE, IBLIS_LF_NEW_RULE, IBLIS_LF_DELETE_RULE, IBLIS_LF_RULE_UP,
+     IBLIS_LF_RULE_DOWN, IBLIS_LF_RARITY, IBLIS_LF_ETHSOCK, IBLIS_LF_TIER, IBLIS_LF_CATEGORY, IBLIS_LF_MISC_CATEGORY,
+     IBLIS_LF_GOLD, IBLIS_LF_GOLD_BY, IBLIS_LF_PROFILES_PAGE, IBLIS_LF_RULES_PAGE,
+-    IBLIS_LF_SEARCH, IBLIS_LF_ITEM_CODE, IBLIS_LF_NOTHING,   // 0233: the item search box, a found item, the list's ground
++    IBLIS_LF_SEARCH, IBLIS_LF_ITEM_CODE, IBLIS_LF_NOTHING,
++    IBLIS_LF_PRESETS,   // 0248: add the mod's preset profiles   // 0233: the item search box, a found item, the list's ground
+ };
+ 
+ struct IblisLfHit
+@@ -4281,9 +4284,11 @@
+     int nX = nLeft + 14;
+     nX += IBLIS_LfBoxButton("New", nX, nButtonsY, IBLIS_LF_NEW_PROFILE, 0, 0, 0) + 4;
+     nX += IBLIS_LfBoxButton(gnIblisLfConfirm == IBLIS_LF_DELETE_PROFILE ? "Delete?" : "Delete", nX, nButtonsY, IBLIS_LF_DELETE_PROFILE, 0, gnIblisLfConfirm == IBLIS_LF_DELETE_PROFILE, nSelected < 0) + 4;
+-    IBLIS_LfBoxButton("Off", nX, nButtonsY, IBLIS_LF_OFF, 0, nSelected < 0, 0);
++    nX += IBLIS_LfBoxButton("Off", nX, nButtonsY, IBLIS_LF_OFF, 0, nSelected < 0, 0) + 4;
+     if (nProfiles > IBLIS_LF_ROWS)
+-        IBLIS_LfBoxButton(">>", nLeft + 136, nTop + 56, IBLIS_LF_PROFILES_PAGE, 0, 0, 0);
++        IBLIS_LfBoxButton(">>", nX, nButtonsY, IBLIS_LF_PROFILES_PAGE, 0, 0, 0);
++    if (IBLIS_LootEdPresetCount())
++        IBLIS_LfBoxButton("Presets", nLeft + 100, nTop + 56, IBLIS_LF_PRESETS, 0, 0, 0);   // adds those the player hasn't (0248)
+ 
+     // the rules of the profile in use, in order: each one's switch, Show or Hide, and name
+     IBLIS_LfHeading("LootFilterRules", L"Rules", nLeft + 186, nTop + 56);
+@@ -4491,6 +4496,7 @@
+     case IBLIS_LF_CLOSE: gbIblisLf = 0; break;
+     case IBLIS_LF_PROFILE: IBLIS_LootEdSelect(nArg); gnIblisLfRule = gnIblisLfRuleTop = 0; break;
+     case IBLIS_LF_NEW_PROFILE: IBLIS_LootEdNewProfile(); gnIblisLfRule = gnIblisLfRuleTop = 0; break;
++    case IBLIS_LF_PRESETS: IBLIS_LootEdAddPresets(); break;
+     case IBLIS_LF_DELETE_PROFILE:
+         if (nSelected >= 0 && nConfirm == IBLIS_LF_DELETE_PROFILE)
+             IBLIS_LootEdDeleteProfile(nSelected);
