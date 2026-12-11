@@ -10501,6 +10501,121 @@ extern "C" int IBLIS_ChronicleEntry(int nType, const char* szKey, long long* pTi
     return 0;
 }
 
+// The parts of an entry the Chronicle screen shows (0244), each UTF-8: when it was first found (D2R's format,
+// "%m/%d/%Y, %H:%M"), by whom and what dropped it; empty where the record has none. 1 when the Chronicle has it.
+extern "C" int IBLIS_ChronicleEntryParts(int nType, const char* szKey, char* szWhen, char* szBy, char* szFrom, int nOut)
+{
+    if (!ChronicleMod() || !szKey || nOut <= 0)
+        return 0;
+    for (const ChronicleEntry& tEntry : ChronicleLoaded().aEntries)
+    {
+        if (tEntry.nType != nType || tEntry.sKey != szKey)
+            continue;
+        std::string sWhen;
+        if (tEntry.nTime > 0)
+        {
+            const time_t nTime = (time_t)tEntry.nTime;
+            if (const tm* pTm = localtime(&nTime))
+            {
+                char szText[32];
+                strftime(szText, sizeof(szText), "%m/%d/%Y, %H:%M", pTm);
+                sWhen = szText;
+            }
+        }
+        if (szWhen) ChronicleCopy(sWhen, szWhen, nOut);
+        if (szBy) ChronicleCopy(tEntry.sFoundBy, szBy, nOut);
+        if (szFrom) ChronicleCopy(tEntry.sDroppedBy, szFrom, nOut);
+        return 1;
+    }
+    return 0;
+}
+
+// A part of a DC6 file's frame (nX, nY, nWidth x nHeight from its top left; 0 wide for the whole frame) made to fit
+// nMax x nMax (0 for no limit), as a one-frame DC6 (0244: the Chronicle screen's item pictures, which D2R shows shrunk
+// to its rows, and its stone, a piece of the quest log's). Each pixel is the source pixel nearest its centre; none is
+// made larger. Writes the file to pOut and gives its size, or 0 when the input isn't a DC6 or pOut is too small.
+extern "C" int IBLIS_Dc6Part(const unsigned char* pIn, int nIn, int nFrameIndex, int nX, int nY, int nWidth, int nHeight, int nMax,
+                             unsigned char* pOut, int nOutMax)
+{
+    auto Le32 = [&](long long nAt) -> unsigned int {
+        return nAt >= 0 && nAt + 4 <= nIn ? (unsigned int)pIn[nAt] | (unsigned int)pIn[nAt + 1] << 8 | (unsigned int)pIn[nAt + 2] << 16 | (unsigned int)pIn[nAt + 3] << 24 : 0;
+    };
+    if (!pIn || nIn < 28 || Le32(0) != 6 || nFrameIndex < 0 || (unsigned int)nFrameIndex >= Le32(16) * Le32(20))
+        return 0;
+    const unsigned int nFrame = Le32(24 + 4LL * nFrameIndex);
+    if (nFrame + 32 > (unsigned int)nIn)
+        return 0;
+    const int nFullWidth = (int)Le32(nFrame + 4), nFullHeight = (int)Le32(nFrame + 8);
+    const unsigned int nLength = Le32(nFrame + 28);
+    if (nFullWidth <= 0 || nFullHeight <= 0 || nFullWidth > 1024 || nFullHeight > 1024 || nFrame + 32 + nLength > (unsigned int)nIn)
+        return 0;
+    std::vector<int> aPixels(static_cast<size_t>(nFullWidth) * nFullHeight, -1);   // -1 see-through
+    {
+        const unsigned char* p = pIn + nFrame + 32;
+        const unsigned char* pEnd = p + nLength;
+        int x = 0, y = nFullHeight - 1;
+        while (p < pEnd && y >= 0)
+        {
+            const unsigned char c = *p++;
+            if (c == 0x80) { x = 0; --y; }
+            else if (c & 0x80) x += c & 0x7F;
+            else
+                for (int i = 0; i < c && p < pEnd; ++i, ++x, ++p)
+                    if (x < nFullWidth) aPixels[static_cast<size_t>(y) * nFullWidth + x] = *p;
+        }
+    }
+    if (nWidth <= 0 || nHeight <= 0)
+        nX = nY = 0, nWidth = nFullWidth, nHeight = nFullHeight;
+    nX = std::max(0, std::min(nX, nFullWidth - 1));
+    nY = std::max(0, std::min(nY, nFullHeight - 1));
+    nWidth = std::min(nWidth, nFullWidth - nX);
+    nHeight = std::min(nHeight, nFullHeight - nY);
+    int nNewWidth = nWidth, nNewHeight = nHeight;
+    if (nMax > 0 && (nWidth > nMax || nHeight > nMax))
+    {
+        if (nWidth >= nHeight) { nNewWidth = nMax; nNewHeight = std::max(1, nHeight * nMax / nWidth); }
+        else { nNewHeight = nMax; nNewWidth = std::max(1, nWidth * nMax / nHeight); }
+    }
+    std::string sData;
+    for (int y = nNewHeight - 1; y >= 0; --y)
+    {
+        const int sy = nY + (2 * y + 1) * nHeight / (2 * nNewHeight);
+        auto At = [&](int nx) { return aPixels[static_cast<size_t>(sy) * nFullWidth + nX + (2 * nx + 1) * nWidth / (2 * nNewWidth)]; };
+        int x = 0;
+        while (x < nNewWidth)
+        {
+            int nRun = 0;
+            while (x + nRun < nNewWidth && nRun < 127 && At(x + nRun) < 0)
+                ++nRun;
+            if (nRun)
+            {
+                x += nRun;
+                if (x >= nNewWidth)
+                    break;
+                sData += static_cast<char>(0x80 | nRun);
+                continue;
+            }
+            while (x + nRun < nNewWidth && nRun < 127 && At(x + nRun) >= 0)
+                ++nRun;
+            sData += static_cast<char>(nRun);
+            for (int i = 0; i < nRun; ++i)
+                sData += static_cast<char>(At(x + i));
+            x += nRun;
+        }
+        sData += static_cast<char>(0x80);
+    }
+    std::string sFile;
+    for (unsigned int n : { 6u, 1u, 0u, 0xEEEEEEEEu, 1u, 1u, 28u, 0u, (unsigned int)nNewWidth, (unsigned int)nNewHeight, 0u, 0u, 0u, 0u,
+                            (unsigned int)sData.size() })
+        PutLe32(sFile, n);
+    sFile += sData;
+    sFile += "\xEE\xEE\xEE";
+    if ((int)sFile.size() > nOutMax || !pOut)
+        return 0;
+    memcpy(pOut, sFile.data(), sFile.size());
+    return (int)sFile.size();
+}
+
 // ---- D2R's loot filter screen's edits (engine/patches/0217) ----
 // The screen (D2Client Unknown_004A6460.cpp) edits the profiles of LootFilter.json (0214): each edit rebuilds the
 // profile's code from its rules, in D2R's names, and saves the file. A rule as the screen sees it:
