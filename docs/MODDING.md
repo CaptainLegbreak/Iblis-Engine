@@ -920,7 +920,11 @@ melee blow that landed on a monster, it may drop Diablo II's +50 % for a blunt w
 `nChance` 0) and then change the blow's physical damage after Diablo II's bonuses and critical strikes (`nDamagePhase`
 1, `nPhysDamage` in 256ths), knowing what the player holds (`nWeaponKinds`: 1 a sword or dagger, 2 a mace, club or
 hammer) and with a number of the blow's own (`nRollSeed`). The Darkening's gives its Warrior Diablo's double-damage
-blows and its four classes Diablo's swords and maces against undead and animals.
+blows and its four classes Diablo's swords and maces against undead and animals. Asked with `bRecovery`
+(engine/patches/0319-hit-recovery-rule.patch), it gives the chance that a landed hit gets its defender hit back
+(`nPhysDamage` the hit's whole damage), once Diablo II's exceptions are out (frozen, poison alone, a monster with no
+hit mode; a stunned unit always is); the Darkening's gives Diablo's: a monster at the hit's life of its level + 3, a
+Diablo class at its level.
 
 A place's `"walkOnly": true` (engine/patches/0315-walk-only.patch) has every player walk there when told to run,
 as nobody runs in Diablo's dungeons.
