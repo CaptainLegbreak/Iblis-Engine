@@ -1,0 +1,41 @@
+diff -ruN a/Source/D2Game/Ai/AiTatics.cpp b/Source/D2Game/Ai/AiTatics.cpp
+--- a/Source/D2Game/Ai/AiTatics.cpp	2026-12-11 05:37:55.323574389 -0800
++++ b/Source/D2Game/Ai/AiTatics.cpp	2026-12-11 05:37:55.192404182 -0800
+@@ -1109,6 +1109,21 @@
+         return 0;
+     }
+ }
++// Iblis Engine: D2R's way away from a target (engine/patches/0251; D2R 0x1404A7540, which its walk-away and run-away
++// helpers share): on each axis the unit moves away from the target, and where the two share the axis it moves back
++// (toward lower coordinates), where 1.14d stays on it. Only in a game of a mod in D2R's Reign of the Warlock mode
++// ("d2rMode": "rotw"), so that 1.14d's monsters flee as they did.
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++static void AITACTICS_IblisEscapeAxes(int* pDirX, int* pDirY)
++{
++    if (!IBLIS_ModRotw())
++        return;
++    if (!*pDirX)
++        *pDirX = -1;
++    if (!*pDirY)
++        *pDirY = -1;
++}
++
+ // 0x005DEFE0
+ int __fastcall AITACTICS_WalkAwayFromTarget(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, unsigned char nMaxDistance, int bDeleteEvent)
+ {
+@@ -1141,6 +1156,7 @@
+     {
+         nDirY = 1;
+     }
++    AITACTICS_IblisEscapeAxes(&nDirX, &nDirY);   // Iblis Engine: D2R's way away on a shared axis (0251)
+ 
+     const int nDestX = nX + nMaxDistance * nDirX;
+     const int nDestY = nY + nMaxDistance * nDirY;
+@@ -1212,6 +1228,7 @@
+     {
+         nDirY = 1;
+     }
++    AITACTICS_IblisEscapeAxes(&nDirX, &nDirY);   // Iblis Engine: D2R's way away on a shared axis (0251)
+ 
+     nX += nDistance * nDirX;
+     if (nDistance > 5)
