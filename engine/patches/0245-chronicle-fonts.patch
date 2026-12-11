@@ -1,0 +1,216 @@
+diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-11 03:29:43.126211997 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-11 03:29:41.753788091 -0800
+@@ -3212,35 +3212,14 @@
+     wszOut[n].wChar = 0;
+ }
+ 
+-static int gbIblisChrCaps;   // 1 while the Chronicle screen draws: its text is in capitals, as D2R's (0244)
+-
+-// The text as drawn: in capitals while gbIblisChrCaps (Exocet has none of its own lower case).
+-static const Unicode* IBLIS_ChrCase(const Unicode* wszText, Unicode* wszOut, int nOut)
+-{
+-    if (!gbIblisChrCaps || !wszText)
+-        return wszText;
+-    int n = 0;
+-    for (; wszText[n].wChar && n < nOut - 1; ++n)
+-    {
+-        unsigned int c = wszText[n].wChar;
+-        if ((c >= 'a' && c <= 'z') || (c >= 0xE0 && c <= 0xFE && c != 0xF7))
+-            c -= 0x20;
+-        wszOut[n].wChar = (unsigned short)c;
+-    }
+-    wszOut[n].wChar = 0;
+-    return wszOut;
+-}
+-
+ static void IBLIS_ChrDraw(const Unicode* wszText, int nX, int nY, int nColor)
+ {
+-    Unicode wszCase[256];
+-    D2Win_10117_DrawText(IBLIS_ChrCase(wszText, wszCase, 256), nX, nY, nColor, 0);
++    D2Win_10117_DrawText(wszText, nX, nY, nColor, 0);
+ }
+ 
+ static int IBLIS_ChrWidth(const Unicode* wszText)
+ {
+-    Unicode wszCase[256];
+-    return D2Win_10121_GetTextWidth(IBLIS_ChrCase(wszText, wszCase, 256));
++    return D2Win_10121_GetTextWidth(wszText);
+ }
+ 
+ static void IBLIS_ChrDrawA(const char* szText, int nX, int nY, int nColor)
+@@ -3351,7 +3330,7 @@
+ // archives: the quest log's stone without its edges (menu\questbackground), the front end's stone buttons (MediumButtonBlank) as the tabs,
+ // its check boxes (clickbox), text box (textbox2) and scroll arrows (joingamescrollbars), the panels' close button
+ // (Panel\buysellbtn) and the skill points' box (Panel\skillpoints) for the completion; the rows are dark boxes with a
+-// gold edge. The text is LoD's Exocet, as D2R's is.
++// gold edge. The text is LoD's: Font24, Font16 and Font8 (0245).
+ extern "C" int IBLIS_ChronicleEntryParts(int nType, const char* szKey, char* szWhen, char* szBy, char* szFrom, int nOut);   // engine/platform/Mods.cpp
+ extern "C" int IBLIS_Dc6Part(const unsigned char* pIn, int nIn, int nFrameIndex, int nX, int nY, int nWidth, int nHeight, int nMax,
+                              unsigned char* pOut, int nOutMax);
+@@ -3397,6 +3376,11 @@
+ #define IBLIS_CHR_ENT_X 174
+ #define IBLIS_CHR_ENT_PITCH 52
+ #define IBLIS_CHR_PICTURE 38
++// The fonts (0245, the owner's ask to touch them up): LoD's Font24 for the title; Font16, the item text's (capitals and
++// small capitals, close to D2R's), for names, tabs and categories; Font8 for the details.
++#define IBLIS_CHR_TITLE 7
++#define IBLIS_CHR_FONT 1
++#define IBLIS_CHR_SMALL 0
+ #define IBLIS_CHR_GOLD 90      // palette indices, the same in every act: a gold edge, a dim one
+ #define IBLIS_CHR_DIM 68
+ 
+@@ -3618,7 +3602,7 @@
+ {
+     Unicode wszText[64];
+     IBLIS_ChrText(szKey, wszDefault, wszText, 64);
+-    const int nOldFont = D2Win_10127_SetFont(11);
++    const int nOldFont = D2Win_10127_SetFont(IBLIS_CHR_SMALL);
+     if (pRight)
+         *pRight = nX + 20 + IBLIS_ChrWidth(wszText);
+     else
+@@ -3684,10 +3668,10 @@
+         const int bEarned = IBLIS_ChrRewardEarned(nReward);
+         const int bOff = IBLIS_ChronicleRewardOff(nReward);
+         IBLIS_ChrRow(nLeft + IBLIS_CHR_ENT_X, nY, nRight, nY + IBLIS_CHR_ENT_PITCH * 2 - 8, bEarned);
+-        D2Win_10127_SetFont(9);
++        D2Win_10127_SetFont(IBLIS_CHR_FONT);
+         IBLIS_ChrDraw(IBLIS_ChrWide(gaIblisChrRewardKeys[nReward], gaIblisChrRewardText[nReward], wszText, 128), nLeft + IBLIS_CHR_ENT_X + 14, nY + 22, bEarned ? 4 : 5);
+         D2GFX_DrawLine(nLeft + IBLIS_CHR_ENT_X + 14, nY + 28, nRight - 14, nY + 28, IBLIS_CHR_DIM, 0xFF);
+-        D2Win_10127_SetFont(11);
++        D2Win_10127_SetFont(IBLIS_CHR_SMALL);
+         IBLIS_ChrDraw(IBLIS_ChrWide(gaIblisChrRewardHowKeys[nReward], gaIblisChrRewardHowText[nReward], wszText, 128), nLeft + IBLIS_CHR_ENT_X + 14, nY + 46, 0);
+         char szCount[64];
+         wsprintfA(szCount, "%d / %d", ganIblisChrTabFound[nReward], ganIblisChrTabTotal[nReward]);
+@@ -3707,7 +3691,7 @@
+         {
+             const int bHover = IBLIS_ChrOver(nMouseX, nMouseY, nButton, nY + 50, nButton + 128, nY + 85);
+             IBLIS_ChrDrawCel(IBLIS_CEL_BUTTON, bOff ? 0 : 1, nButton, nY + 85, 5);
+-            D2Win_10127_SetFont(9);
++            D2Win_10127_SetFont(IBLIS_CHR_FONT);
+             IBLIS_ChrDrawCentred(IBLIS_ChrWide(bOff ? "Off" : "On", bOff ? L"OFF" : L"ON", wszText, 16), nButton + 64, nY + 73, bHover ? 9 : bOff ? 5 : 2);
+         }
+     }
+@@ -3731,8 +3715,7 @@
+     const int nRight = nLeft + IBLIS_CHR_W, nBottom = nTop + IBLIS_CHR_H;
+     const int nMouseX = sub_00468730();
+     const int nMouseY = sub_00468740();
+-    const int nOldFont = D2Win_10127_SetFont(9);
+-    gbIblisChrCaps = 1;
++    const int nOldFont = D2Win_10127_SetFont(IBLIS_CHR_FONT);
+     Unicode wszText[256];
+ 
+     // the stone: the quest log's, without its edges, in tiles; then a gold edge
+@@ -3755,15 +3738,15 @@
+     IBLIS_ChrEdge(nLeft, nTop, nRight - 1, nBottom - 1, IBLIS_CHR_GOLD);
+ 
+     // the title and the close button
+-    D2Win_10127_SetFont(9);
+-    IBLIS_ChrDrawCentred(IBLIS_ChrWide("Chronicle", L"Chronicle", wszText, 64), nLeft + IBLIS_CHR_W / 2, nTop + 22, 4);
++    D2Win_10127_SetFont(IBLIS_CHR_TITLE);
++    IBLIS_ChrDrawCentred(IBLIS_ChrWide("Chronicle", L"Chronicle", wszText, 64), nLeft + IBLIS_CHR_W / 2, nTop + 24, 4);
+     const int bOverClose = IBLIS_ChrOver(nMouseX, nMouseY, nRight - 36, nTop + 4, nRight - 4, nTop + 36);
+     IBLIS_ChrDrawCel(IBLIS_CEL_CLOSE, bOverClose ? 11 : 10, nRight - 36, nTop + 36, 5);
+ 
+     // the tabs
+     static const char* const aszTabKeys[3] = { "Unique", "Sets", "Runewords" };
+     static const wchar_t* const aTabText[3] = { L"Unique", L"Sets", L"Runewords" };
+-    D2Win_10127_SetFont(9);
++    D2Win_10127_SetFont(IBLIS_CHR_FONT);
+     for (int nTab = 0; nTab < 3; ++nTab)
+     {
+         const int nX = nLeft + IBLIS_CHR_W / 2 - 192 + nTab * 128;
+@@ -3784,7 +3767,7 @@
+         IBLIS_ChrDrawCel(IBLIS_CEL_TEXTBOX, 0, nX, nTop + IBLIS_CHR_CHECK_Y + 21, 5);
+         if (gbIblisChrSearchFocus)
+             IBLIS_ChrEdge(nX, nTop + IBLIS_CHR_CHECK_Y - 5, nX + 168, nTop + IBLIS_CHR_CHECK_Y + 20, IBLIS_CHR_GOLD);
+-        D2Win_10127_SetFont(6);
++        D2Win_10127_SetFont(IBLIS_CHR_SMALL);
+         if (gszIblisChrSearch[0] || gbIblisChrSearchFocus)
+         {
+             char szLine[40];
+@@ -3798,13 +3781,13 @@
+         }
+         else
+             IBLIS_ChrDraw(IBLIS_ChrWide("ChronicleSearchPlaceholder", L"Search...", wszText, 64), nX + 8, nTop + IBLIS_CHR_CHECK_Y + 12, 5);
+-        D2Win_10127_SetFont(9);
++        D2Win_10127_SetFont(IBLIS_CHR_FONT);
+     }
+     IBLIS_ChrCheck(aCheckX[4], nTop + IBLIS_CHR_CHECK_Y, gnIblisChrFilter == 2, "ChronicleFilterRemaining", L"Remaining", 0);
+ 
+     // the categories, the category's completion and View Rewards
+     const int nListTop = nTop + IBLIS_CHR_LIST_Y;
+-    D2Win_10127_SetFont(11);
++    D2Win_10127_SetFont(IBLIS_CHR_FONT);
+     for (int r = 0; r < IBLIS_CHR_CAT_ROWS && gnIblisChrCategoryTop + r < gnIblisChrCategories; ++r)
+     {
+         const int c = gnIblisChrCategoryTop + r;
+@@ -3833,7 +3816,7 @@
+         for (int i = 0; wszComplete[i].wChar && n < 255; ++i)
+             wszText[n++] = wszComplete[i];
+         wszText[n].wChar = 0;
+-        D2Win_10127_SetFont(11);
++        D2Win_10127_SetFont(IBLIS_CHR_SMALL);
+         IBLIS_ChrDrawCentred(wszText, nLeft + (IBLIS_CHR_CAT_X + IBLIS_CHR_CAT_R) / 2, nBottom - 62, 0);
+         IBLIS_ChrDrawCel(IBLIS_CEL_BAR, 0, nLeft + (IBLIS_CHR_CAT_X + IBLIS_CHR_CAT_R) / 2 - 67, nBottom - 37, 5);
+         if (nPercent > 0)
+@@ -3842,13 +3825,13 @@
+     {
+         const int bHover = IBLIS_ChrOver(nMouseX, nMouseY, nLeft + IBLIS_CHR_CAT_X, nBottom - 32, nLeft + IBLIS_CHR_CAT_R, nBottom - 6);
+         IBLIS_ChrRow(nLeft + IBLIS_CHR_CAT_X, nBottom - 32, nLeft + IBLIS_CHR_CAT_R, nBottom - 6, gbIblisChrRewards);
+-        D2Win_10127_SetFont(11);
++        D2Win_10127_SetFont(IBLIS_CHR_SMALL);
+         if (gbIblisChrRewards)
+             IBLIS_ChrWide("ChronicleRewardsReturnToChronicle", L"Return to Chronicle", wszText, 64);
+         else
+             IBLIS_ChrWide("ViewRewardsButton", L"View Rewards", wszText, 64);
+         if (IBLIS_ChrWidth(wszText) > IBLIS_CHR_CAT_R - IBLIS_CHR_CAT_X - 8)
+-            D2Win_10127_SetFont(6);   // too wide for the button in Exocet
++            D2Win_10127_SetFont(6);   // too wide for the button in Font8
+         IBLIS_ChrDrawCentred(wszText, nLeft + (IBLIS_CHR_CAT_X + IBLIS_CHR_CAT_R) / 2, nBottom - 14, bHover ? 9 : 0);
+     }
+ 
+@@ -3875,7 +3858,7 @@
+                 tContext.pCelFile = pPicture->pCel;
+                 TEXTURE_CelDraw(&tContext, nX + 24 - pPicture->nWidth / 2, nY + 24 + pPicture->nHeight / 2, -1, tEntry.bFound ? 5 : 2, 0);
+             }
+-            D2Win_10127_SetFont(9);
++            D2Win_10127_SetFont(IBLIS_CHR_FONT);
+             if (!tEntry.bFound)
+             {
+                 IBLIS_ChrDraw(IBLIS_ChrRowName(tEntry, wszHidden), nX + 56, nY + 30, 5);
+@@ -3886,7 +3869,7 @@
+             char szWhen[64], szBy[64], szFrom[96];
+             szWhen[0] = szBy[0] = szFrom[0] = 0;
+             IBLIS_ChronicleEntryParts(gaIblisChrType[gnIblisChrTab], IBLIS_ChrKey(tEntry.nRow), szWhen, szBy, szFrom, 64);
+-            D2Win_10127_SetFont(11);
++            D2Win_10127_SetFont(IBLIS_CHR_SMALL);
+             IBLIS_ChrFormat("ChronicleEntryFoundTimestampText", L"First Found: %s", szWhen, wszText, 256);
+             IBLIS_ChrDraw(wszText, nX + 56, nY + 32, 0);
+             if (szFrom[0])
+@@ -3899,7 +3882,6 @@
+             IBLIS_ChrDrawA("-", nLeft + IBLIS_CHR_ENT_X + 14, nListTop + 20, 5);
+     }
+     IBLIS_ChrScrollBar(nRight - 22, nListTop, nBottom - 10, gbIblisChrRewards ? 0 : gnIblisChrTop, gbIblisChrRewards ? 0 : gnIblisChrShown, IBLIS_CHR_ENTRY_ROWS);
+-    gbIblisChrCaps = 0;
+     D2Win_10127_SetFont(nOldFont);
+ }
+ 
+@@ -3924,8 +3906,7 @@
+     const int nRight = nLeft + IBLIS_CHR_W, nBottom = nTop + IBLIS_CHR_H;
+     if (!IBLIS_ChrOver(nX, nY, nLeft, nTop, nRight, nBottom))
+         return 0;
+-    const int nOldFont = D2Win_10127_SetFont(9);
+-    gbIblisChrCaps = 1;   // the widths as drawn
++    const int nOldFont = D2Win_10127_SetFont(IBLIS_CHR_FONT);
+     const int nListTop = nTop + IBLIS_CHR_LIST_Y;
+     gbIblisChrSearchFocus = 0;
+     if (IBLIS_ChrOver(nX, nY, nRight - 36, nTop + 4, nRight - 4, nTop + 36))
+@@ -3991,7 +3972,6 @@
+             if (IBLIS_ChrOver(nX, nY, nButton, nRowY + 50, nButton + 128, nRowY + 85) && IBLIS_ChrRewardEarned(nReward))
+                 IBLIS_ChronicleSetRewardOff(nReward, !IBLIS_ChronicleRewardOff(nReward));
+         }
+-    gbIblisChrCaps = 0;
+     D2Win_10127_SetFont(nOldFont);
+     SOUNDINST_PlaySound(4, 0, 0, 0, 0);
+     return 1;
