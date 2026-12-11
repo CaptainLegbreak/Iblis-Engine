@@ -3171,6 +3171,34 @@ extern "C" int IBLIS_ModHitChance(IblisHitChance* pHit)
     return pHit->nChance < 0 ? 0 : pHit->nChance > 100 ? 100 : pHit->nChance;
 }
 
+// The chance (0 to 100) that a landed attack in level nLevelId is blocked, from the place's "hitRule" (D2Game/UNIT/
+// SUnitDmg.cpp SUNITDMG_ApplyBlockOrDodge, engine/patches/0317); -1 where none decides (Diablo II's stands)
+extern "C" int IBLIS_ModBlockChanceFlat(int nLevelId, int bMissile, int nAttackerType, int nAttackerClass, int nAttackerLevel,
+    int nAttackerDexterity, int nDefenderType, int nDefenderClass, int nDefenderLevel, int nDefenderDexterity,
+    int nDefenderMode, int nDefenderHands, int nDistance, int nChance)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    if (!pPlace || pPlace->sHitRule.empty())
+        return -1;
+    IblisHitChance tHit = {};
+    tHit.nLevelId = nLevelId;
+    tHit.bMissile = bMissile;
+    tHit.nAttackerType = nAttackerType;
+    tHit.szAttackerClass = HitClassName(nAttackerType, nAttackerClass);
+    tHit.nAttackerLevel = nAttackerLevel;
+    tHit.nAttackerDexterity = nAttackerDexterity;
+    tHit.nDefenderType = nDefenderType;
+    tHit.szDefenderClass = HitClassName(nDefenderType, nDefenderClass);
+    tHit.nDefenderLevel = nDefenderLevel;
+    tHit.nDefenderDexterity = nDefenderDexterity;
+    tHit.nDistance = nDistance;
+    tHit.nChance = nChance;
+    tHit.bBlock = 1;
+    tHit.nDefenderMode = nDefenderMode;
+    tHit.nDefenderHands = nDefenderHands;
+    return IBLIS_ModHitChance(&tHit);
+}
+
 // the game's side of it, in plain numbers (D2Game/UNIT/SUnitDmg.cpp)
 extern "C" int IBLIS_ModHitChanceFlat(int nLevelId, int bMissile, int nAttackerType, int nAttackerClass, int nAttackerLevel,
     int nAttackerDexterity, int nAttackerStrength, int nAttackerEnergy, int nAttackerAttackRating, int nAttackerToHitPercent,

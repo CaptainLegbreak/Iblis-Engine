@@ -913,7 +913,9 @@ so. Diablo took nothing off on its harder difficulties, so the Darkening's Diabl
 A place's `"hitRule": "<a combat.hit behaviour>"` (engine/patches/0316-hit-rule.patch) gives the chance that an attack
 there lands: the behaviour gets both units' numbers (`IblisHitChance`: level, attributes, attack rating, to-hit percent,
 armour class, Diablo II's defense and chance, missile or blow, distance) and sets the chance, or leaves Diablo II's.
-The Darkening's gives Diablo's to-hit to its four classes and leaves Diablo II's classes alone.
+The Darkening's gives Diablo's to-hit to its four classes and leaves Diablo II's classes alone. Asked with `bBlock`
+(engine/patches/0317-block-rule.patch) it gives the chance that a landed attack is blocked instead, seeing the
+defender's mode and what it holds.
 
 A place's `"walkOnly": true` (engine/patches/0315-walk-only.patch) has every player walk there when told to run,
 as nobody runs in Diablo's dungeons.
