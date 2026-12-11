@@ -91,24 +91,23 @@ Also open from the tables above: `DropConditionCalc` (6 uniques; **done**, 0227)
 finishers' always-hit rule, the casting-feel skill columns, the skill icon's cooldown (**done**, 0228), the screens' search and item
 pictures, preset loot filter profiles.
 
-## Still open (2026-12-10, after #485)
+## Still open (2026-12-10, after #503)
 
-- monstats2 `limitCorpses`: where D2R reads it (monstats2 flags bit 21) wasn't found. The `hidedead` unique mod is
-  **done** (0230): Bone Wall, the Hydras, the Valkyrie, the Shadows and the Druid's summons leave no body.
-- The casting-feel columns, traced (2026-12-10): D2R reads them in its client's skill-press code (Player.cpp
-  0x1401013B0, 0x140101FA0: `ClearSelectedOnHold` clears a per-local-player hold slot; 0x1400FF010:
-  `KeepCursorStateOnKill`), which works on D2R's own input layer (eight local players' slots, the controller's
-  targeting), not 1.14d's. Not ported yet; `ContinueCastUnselected`'s reader wasn't found.
-- treasureclassex `noAlwaysSpawn` and `QuestFlagEx`: **done** (0229): the Worldstone Shards need Baal's quest done in
-  the game, and a forced drop still rolls their NoDrop.
-- "Finishing moves always hit with charges": D2R's melee callers pass only `alwayshit`; the rule wasn't found in its
-  code (it may sit in D2RLoader's code or in the data).
-- The casting-feel skill columns: **done**, `KeepCursorStateOnKill` (0236), `ContinueCastUnselected` and
-  `ClearSelectedOnHold` (0238).
-- monstats2 `limitCorpses`: a search of the image for its bit (flags +4, bit 21: `test`, `bt`, the bit-mask table's
-  entry for it, a byte load of +6 with mask 0x20) found no reader; it may be unused in D2R's code.
-- The Chronicle and loot filter screens' search box and item pictures; the Chronicle's party pickup case. Its rewards
-  are cosmetic (HD), out of scope.
+Everything the audit listed for play and the screens is done, except:
+
+- **"Finishing moves always hit with charges":** D2R's melee callers pass only `alwayshit` (0220); the rule wasn't found
+  in its code (it may sit in D2RLoader's code or in the data).
+- **monstats2 `limitCorpses`:** no reader found in the image (flags +4, bit 21: `test`, `bt`, the bit-mask table's entry,
+  a byte load of +6 with mask 0x20); it may be unused.
+- **monpet `numunderlingcalc`** (a bound Fallen Shaman, Fetish Shaman or Vile Mother: 5 or 7): read by the monpet
+  loader (record +0x38) but its user wasn't found in the summoners' AI (FallenShaman `0x5B3FD0`); not ported.
+- **The Chronicle's marks** aren't saved with the item: one identified in a later game counts for no one, as in D2R.
+- **Presentation only, left out:** shrines' D2R string keys (1.14d's own shrine text applies; D2R moved the shrine
+  arguments into code, which the tool doesn't carry), skilldesc's 5th `dsc2` line (Decrepify, Iron Golem, Miasma Chains,
+  Werewolf) and item proc text (the Marks), misc.txt's `spelldesccolor` and controller `spelldescstr2`, belts'
+  `defaultItemType`/`Code` columns (read by no 1.14d-shaped code found; D2R's HD belt), `sets.UIClass`,
+  `properties.uiRangeType`, skilldesc's `HireableIconCel`, Chronicle rewards (HD cosmetics), achievements, cheats.
+- **Preset loot filter profiles:** none ships; import works.
 
 ## On the owner's PC (2026-12-10)
 
