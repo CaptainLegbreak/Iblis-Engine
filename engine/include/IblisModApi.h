@@ -189,7 +189,7 @@ typedef struct IblisSkillDamage
 typedef int (*IblisSkillDamageFn)(IblisSkillDamage* pDamage);
 
 /* A combat.hit behaviour, named by a place's "hitRule" (engine/patches/0316), gives the chance (0 to 100) that an
- * attack on the server in that place lands, in place of Diablo II's attack rating against defense: a player's or a
+ * attack on the server in that place lands (and, with bBlock, that it is blocked: 0317), in place of Diablo II's attack rating against defense: a player's or a
  * monster's melee or missile attack on a player or a monster (the to-hit roll before block and dodge). It gets both
  * units' numbers and Diablo II's own chance, sets nChance and returns 1, or returns 0 to leave Diablo II's. */
 typedef struct IblisHitChance
@@ -209,6 +209,14 @@ typedef struct IblisHitChance
     int nDefenderDefense;       /* Diablo II's whole defense against this attack */
     int nDistance;              /* between them, in Diablo I squares (two sub-tiles), the larger of across and down */
     int nChance;                /* in: Diablo II's chance; out: the mod's */
+    /* engine/patches/0317: bBlock 1 when the behaviour is asked for the defender's chance to block the attack, which
+     * has landed (Diablo II's block chance in nChance, already cut to a third while the player moves; 0 for a unit
+     * that can't block); then nDefenderMode is its mode (a player's PLRMODE: 1 standing, 5 in town, 7 and 8 attacking,
+     * 2, 3 and 6 walking or running...) and nDefenderHands what it holds: 1 a shield, 2 a staff, 4 one one-handed
+     * weapon and nothing else, 8 nothing in either hand. Check nSize before reading them. */
+    int bBlock;
+    int nDefenderMode;
+    int nDefenderHands;
 } IblisHitChance;
 typedef int (*IblisHitChanceFn)(IblisHitChance* pHit);
 
