@@ -1,0 +1,52 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 17:32:44.358998128 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 17:32:42.949288192 -0800
+@@ -2439,6 +2439,30 @@
+     return SUNITDMG_AbsorbDamage(pContext, pEntry, nValue);
+ }
+ 
++extern "C" int IBLIS_ModHitRecoveryFlat(int nLevelId, int nAttackerType, int nAttackerClass, int nAttackerLevel,
++    int nDefenderType, int nDefenderClass, int nDefenderLevel, int nDamage);   // Iblis Engine: engine/platform/Mods.cpp (0319)
++
++// Iblis Engine (0319): whether a hit leaves pUnit without hit recovery, a place's "hitRule" deciding in its places once
++// Diablo II's own exceptions (frozen, poison alone, a monster with no hit mode) are out; Diablo II's otherwise
++static int IBLIS_SkipHitRecovery(D2UnitStrc* pAttacker, D2UnitStrc* pUnit, D2DamageStrc* pDamage)
++{
++    const int nLevelId = IBLIS_UnitLevelId(pUnit);
++    if (nLevelId > 136 && !STATES_CheckState(pUnit, STATE_FREEZE) && !(pDamage->dwPoisDamage && pDamage->dwPoisDamage == pDamage->dwDmgTotal)
++        && !(pUnit->dwUnitType == UNIT_MONSTER && !MONSTERUNIQUE_TestMonModeFlag(pUnit->dwClassId, 3)))
++    {
++        const int nChance = IBLIS_ModHitRecoveryFlat(nLevelId, pAttacker ? (int)pAttacker->dwUnitType : -1,
++            pAttacker ? (int)pAttacker->dwClassId : -1, pAttacker ? STATLIST_UnitGetStatValue(pAttacker, STAT_LEVEL, 0) : 0,
++            (int)pUnit->dwUnitType, (int)pUnit->dwClassId, STATLIST_UnitGetStatValue(pUnit, STAT_LEVEL, 0), pDamage->dwDmgTotal);
++        if (nChance >= 100)
++            return 0;
++        if (nChance == 0)
++            return 1;
++        if (nChance > 0)
++            return SEED_RollInRange(&pUnit->pSeed, 0, 100) >= nChance;
++    }
++    return SUNITDMG_ShouldSkipHitRecovery(pUnit, pDamage, pDamage->dwHitClass);
++}
++
+ // 0x0057CEE0
+ void __fastcall SUNITDMG_ExecuteMissileDamage(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pUnit, D2DamageStrc* pDamage)
+ {
+@@ -2560,7 +2584,7 @@
+         {
+             if (pDamage->wResultFlags & 0x04)
+             {
+-                if (STATLIST_GetStatListFromUnitAndState(pUnit, STATE_STUNNED) || !SUNITDMG_ShouldSkipHitRecovery(pUnit, pDamage, pDamage->dwHitClass))
++                if (STATLIST_GetStatListFromUnitAndState(pUnit, STATE_STUNNED) || !IBLIS_SkipHitRecovery(pAttacker, pUnit, pDamage))   // Iblis Engine (0319)
+                 {
+                     PLRMODE_ChangeModeToCoords(pGame, pUnit, 0, 0x04, pDamage->dwDmgTotal, 0, 0);
+                     return;
+@@ -2634,7 +2658,7 @@
+ 
+         if (pDamage->wResultFlags & 0x04)
+         {
+-            if (STATLIST_GetStatListFromUnitAndState(pUnit, STATE_STUNNED) || !SUNITDMG_ShouldSkipHitRecovery(pUnit, pDamage, pDamage->dwHitClass))
++            if (STATLIST_GetStatListFromUnitAndState(pUnit, STATE_STUNNED) || !IBLIS_SkipHitRecovery(pAttacker, pUnit, pDamage))   // Iblis Engine (0319)
+             {
+                 MONSTERMODE_GetModeChangeInfo(pUnit, 0x03, &modeChange);
+                 D2GAME_ModeChange(pGame, &modeChange, 1);

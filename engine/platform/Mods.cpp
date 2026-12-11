@@ -3199,6 +3199,26 @@ extern "C" int IBLIS_ModBlockChanceFlat(int nLevelId, int bMissile, int nAttacke
     return IBLIS_ModHitChance(&tHit);
 }
 
+// Whether a hit in level nLevelId gets its defender hit back: the chance (0 to 100) from the place's "hitRule" (D2Game/UNIT/
+// SUnitDmg.cpp SUNITDMG_ExecuteMissileDamage, engine/patches/0319); -1 where none decides (Diablo II's stands)
+extern "C" int IBLIS_ModHitRecoveryFlat(int nLevelId, int nAttackerType, int nAttackerClass, int nAttackerLevel,
+    int nDefenderType, int nDefenderClass, int nDefenderLevel, int nDamage)
+{
+    IblisHitChance tHit = {};
+    tHit.nLevelId = nLevelId;
+    tHit.nAttackerType = nAttackerType;
+    tHit.szAttackerClass = nAttackerType >= 0 ? HitClassName(nAttackerType, nAttackerClass) : "";
+    tHit.nAttackerLevel = nAttackerLevel;
+    tHit.nDefenderType = nDefenderType;
+    tHit.szDefenderClass = HitClassName(nDefenderType, nDefenderClass);
+    tHit.nDefenderLevel = nDefenderLevel;
+    tHit.nPhysDamage = nDamage;
+    tHit.nChance = -1;
+    tHit.bRecovery = 1;
+    const int nChance = IBLIS_ModHitChance(&tHit);
+    return nChance;
+}
+
 // A player's melee blow on a monster in level nLevelId, its physical damage, from the place's "hitRule" (D2Game/UNIT/
 // SUnitDmg.cpp SUNITDMG_FillDamageValues, engine/patches/0318): phase 0, whether Diablo II's blunt-against-undead bonus
 // stays (1, or -1 with no rule; 0 to drop it); phase 1, the damage (256ths), nPhysDamage itself with no rule.

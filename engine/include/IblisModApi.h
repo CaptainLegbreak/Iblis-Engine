@@ -227,6 +227,11 @@ typedef struct IblisHitChance
     int nPhysDamage;
     int nWeaponKinds;
     unsigned int nRollSeed;
+    /* engine/patches/0319: bRecovery 1 when a hit that landed on the defender asks whether it is hit back (Diablo II's
+     * hit recovery, D2Game SUNITDMG_ExecuteMissileDamage): nPhysDamage is the hit's whole damage (256ths), nChance the
+     * chance it is (0 never, 100 always). The attacker may be none (nAttackerType -1). Diablo II's exceptions stand
+     * first: a frozen unit, poison alone, a monster with no hit mode; a stunned one is always hit back. */
+    int bRecovery;
 } IblisHitChance;
 typedef int (*IblisHitChanceFn)(IblisHitChance* pHit);
 
