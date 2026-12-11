@@ -88,13 +88,13 @@ there.
 The mod was built on the owner's PC from his own files, in his build folder (`Diablo Mod\iblis-resurrected-build`).
 It went to `D:\Diablo II\Mods\iblis-resurrected` with a profile of its own (`Profiles\resurrected.txt`) and the
 engine of main at #463 as `IblisEngine64-resurrected.exe` (nothing of his replaced). The commands, with `E` the D2R
-3.4 extract's `data` folder and `R` the IblisRoW mod's `data\global`:
+3.4 extract's `data` folder, `R` the IblisRoW mod's `data\global` and `FX` the rebuilt Warlock effects (below):
 
     python3 tools/resurrected_tables.py --d2r E/global/excel --base TABLES_114D --out OUT --token WK
-        --strings E/local/lng/strings --armor R/excel/armor.txt --row-excel R/excel
+        --strings E/local/lng/strings --armor R/excel/armor.txt --row-excel R/excel --row-excel FX/excel
         --legacy-ui E/global/ui --row-ui R/ui --desecrated E/hd/global/excel/desecratedzones.json
     python3 tools/resurrected_art.py --chars R/chars/wk --out OUT --ui R/ui --select WK_CREATE_SCREEN --items R/items
-        --base TABLES_114D --legacy R --legacy E/global
+        --base TABLES_114D --legacy FX --legacy R --legacy E/global
     python3 tools/resurrected_sounds.py --sounds E/global/excel/sounds.txt --base TABLES_114D --mod OUT
         --sfx E/global/sfx --sfx E/hd/global/sfx --sfx E/local/sfx --voice warlock:necromancer
 
@@ -119,6 +119,13 @@ engine of main at #463 as `IblisEngine64-resurrected.exe` (nothing of his replac
     Miasma Bolt in 1 direction of 16, Eldritch Blast's nova as 32 directions of 1. And `--legacy R` goes before
     `--legacy E/global`, so where both have a file IblisRoW's own render is taken: nine of them, among them
     Apocalypse's overlay, the Hex Purge explosion, Surge's hex burst and Bind Demon's tether, were D2R's placeholder.
+  - **Rebuilt Warlock effects (Claude, 2026-12-11, the owner's direction):** `FX` is the owner's folder of the
+    Warlock's effects rebuilt from D2R's own particle files (simulated layer by layer, drawn in the classic camera),
+    each approved by him before it goes in (`Diablo Mod\IBLIS_WARLOCK_RENDER\resurrected_fx`, private: the art is
+    made from D2R's). It goes first to `--legacy` and last to `--row-excel`, which may now be given more than once (a
+    later folder's cells win); its `excel/overlay.txt` holds only the key and the columns it changes. First: the fire
+    cast (`warlock_fire_cast_1`), with the classic fire cast's light (radius 1 to 9, 255/178/64), as D2R's effect
+    carries a light of its own.
 - **What it gave:**
   - 109 art files, every one the tables name;
   - 49 item files and the Warlock's 4135 character files and 31 UI files;
