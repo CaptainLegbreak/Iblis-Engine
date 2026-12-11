@@ -3199,6 +3199,42 @@ extern "C" int IBLIS_ModBlockChanceFlat(int nLevelId, int bMissile, int nAttacke
     return IBLIS_ModHitChance(&tHit);
 }
 
+// A player's melee blow on a monster in level nLevelId, its physical damage, from the place's "hitRule" (D2Game/UNIT/
+// SUnitDmg.cpp SUNITDMG_FillDamageValues, engine/patches/0318): phase 0, whether Diablo II's blunt-against-undead bonus
+// stays (1, or -1 with no rule; 0 to drop it); phase 1, the damage (256ths), nPhysDamage itself with no rule.
+extern "C" int IBLIS_ModDamageFlat(int nLevelId, int nPhase, int nAttackerClass, int nAttackerLevel, int nAttackerStrength,
+    int nAttackerDexterity, int nDefenderClass, int nDefenderLevel, int nWeaponKinds, int nPhysDamage, unsigned int nRollSeed)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    if (!pPlace || pPlace->sHitRule.empty())
+        return nPhase ? nPhysDamage : -1;
+    IblisHitChance tHit = {};
+    tHit.nLevelId = nLevelId;
+    tHit.nAttackerType = 0;
+    tHit.szAttackerClass = HitClassName(0, nAttackerClass);
+    tHit.nAttackerLevel = nAttackerLevel;
+    tHit.nAttackerStrength = nAttackerStrength;
+    tHit.nAttackerDexterity = nAttackerDexterity;
+    tHit.nDefenderType = 1;
+    tHit.szDefenderClass = HitClassName(1, nDefenderClass);
+    tHit.nDefenderLevel = nDefenderLevel;
+    tHit.nChance = 1;
+    tHit.bDamage = 1;
+    tHit.nDamagePhase = nPhase;
+    tHit.nPhysDamage = nPhysDamage;
+    tHit.nWeaponKinds = nWeaponKinds;
+    tHit.nRollSeed = nRollSeed;
+    const auto it = Behaviours().find(pPlace->sHitRule);
+    if (it == Behaviours().end() || it->second.sKind != "combat.hit")
+        return nPhase ? nPhysDamage : -1;
+    tHit.nSize = sizeof(IblisHitChance);
+    if (!reinterpret_cast<IblisHitChanceFn>(it->second.pfn)(&tHit))
+        return nPhase ? nPhysDamage : -1;
+    if (nPhase)
+        return tHit.nPhysDamage > 0 ? tHit.nPhysDamage : 0;
+    return tHit.nChance ? 1 : 0;
+}
+
 // the game's side of it, in plain numbers (D2Game/UNIT/SUnitDmg.cpp)
 extern "C" int IBLIS_ModHitChanceFlat(int nLevelId, int bMissile, int nAttackerType, int nAttackerClass, int nAttackerLevel,
     int nAttackerDexterity, int nAttackerStrength, int nAttackerEnergy, int nAttackerAttackRating, int nAttackerToHitPercent,

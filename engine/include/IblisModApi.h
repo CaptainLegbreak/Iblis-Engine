@@ -217,6 +217,16 @@ typedef struct IblisHitChance
     int bBlock;
     int nDefenderMode;
     int nDefenderHands;
+    /* engine/patches/0318: bDamage 1 when a player's melee blow on a monster has landed and its physical damage is
+     * worked out (D2Game SUNITDMG_FillDamageValues). nDamagePhase 0, before Diablo II's bonuses: set nChance 0 to drop
+     * Diablo II's +50 % for a blunt weapon against undead (1 keeps it). nDamagePhase 1, after them and Diablo II's
+     * critical and deadly strikes: nPhysDamage (256ths) may be changed, nRollSeed being a number of this blow's own.
+     * nWeaponKinds: 1 a sword or a dagger in either hand, 2 a mace, club or hammer. Check nSize before reading them. */
+    int bDamage;
+    int nDamagePhase;
+    int nPhysDamage;
+    int nWeaponKinds;
+    unsigned int nRollSeed;
 } IblisHitChance;
 typedef int (*IblisHitChanceFn)(IblisHitChance* pHit);
 
