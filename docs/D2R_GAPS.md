@@ -137,3 +137,8 @@ Rebuilt again at #497 (R10): the tables tool from main (0236's `KeepCursorStateO
 sound reports are R9's, and the mod differs from R9's only in `patches/update/skills.patch.txt`. Checked by MD5 as
 before. The exe is main at #497 (0235's party Chronicle, 0236). R9's mod is `D:\Diablo II\_old\iblis-resurrected-r9`,
 the exe at #494 `IblisEngine64-resurrected-r9b.exe`.
+
+Rebuilt again at #502 (R11): the tables tool from main (0238's `ContinueCastUnselected` and `ClearSelectedOnHold`); the
+mod differs from R10's only in `patches/update/skills.patch.txt`, and the exe is main at #502 (0237, 0238, and #501's
+0316 from another session). The engine and the mod go together: an engine older than 0238 stops on that skills patch's
+new columns. R10's mod and exe are in `D:\Diablo II\_old` (`iblis-resurrected-r10`, `IblisEngine64-resurrected-r10.exe`).
