@@ -229,7 +229,9 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - Fist of the Heavens and Conviction: generic columns. Conviction no longer needs a melee weapon.
      - Inert in the engine:
        - Charge's, Blessed Hammer's and the elemental auras' new params and calcs, read by none of their 1.14d
-         functions.
+         functions. Checked against D2R's code (2026-12-11): Blessed Hammer's calc1 (par1) is read by D2R's
+         concentration bonus (0x14033AE70: damage percent times calc1 / 8), which is 1.14d's
+         `SKILLS_GetConcentrationDamageBonus` with param1 read directly: the same number.
    - **Paladin held (1), for code:**
      - Sanctuary: D2R moves its undead bonuses from aura stats to passive stats. The engine applies passive stats
        only with a passive state, which Sanctuary has none of, so taking it would drop the bonuses.
@@ -273,7 +275,8 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - Cyclone Armor and Hurricane: restrict, a generic column.
      - Werebear: its numbers.
      - Inert in the engine:
-       - Raven's calc3 and Shock Wave's calc4. (D2R's dmg 7, 0x140453E30, evaluates the skill's calc4, ln12 for Shock
+       - Raven's calc3 (ln56, read by D2R's raven AI at 0x1405CCA50 as its hit count, which 1.14d's
+         `AITHINK_Fn107_Raven` takes as the summon level, the same ln56) and Shock Wave's calc4. (D2R's dmg 7, 0x140453E30, evaluates the skill's calc4, ln12 for Shock
          Wave and War Cry, which equals 1.14d's param-by-level stun: no change.) Twister's calc2 is read since
          engine/patches/0241 (2026-12-11): Arctic Blast's synergy to its stun.
        - The creepers' changed params.
