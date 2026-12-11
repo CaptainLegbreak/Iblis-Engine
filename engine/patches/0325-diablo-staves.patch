@@ -1,0 +1,76 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-11 02:52:29.829689356 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-11 02:52:28.427665072 -0800
+@@ -7801,6 +7801,36 @@
+     }
+ }
+ 
++D2SkillDescTxt* __fastcall TEXT_GetSkillDescTxtRecord(int nSkillId);   // Unknown_004A6460.cpp
++// Iblis Engine (0325): with a mod's string "IblisChargedNameJoin" (" of "), a normal or magic item with a charged skill
++// and no suffix is named after its first charged skill, as Diablo names its staves ("Short Staff of Firebolt")
++static void INV_IblisChargedName(D2UnitStrc* pItem, Unicode* pOut, int nMaxLen)
++{
++    const wchar_t* pJoin = 0;
++    if (!IBLIS_ModStringByKey("IblisChargedNameJoin", &pJoin) || !pJoin)
++        return;
++    const int nQuality = ITEMS_GetItemQuality(pItem);
++    if (nQuality != ITEMQUAL_NORMAL && nQuality != ITEMQUAL_SUPERIOR && nQuality != ITEMQUAL_MAGIC)
++        return;
++    if (nQuality == ITEMQUAL_MAGIC && ITEMS_GetSuffixId(pItem, 0))
++        return;
++    D2StatStrc aStats[8];
++    if (STATLIST_CopyStats(pItem, STAT_ITEM_CHARGED_SKILL, aStats, 8) <= 0)
++        return;
++    D2SkillDescTxt* pDesc = TEXT_GetSkillDescTxtRecord(aStats[0].nLayer >> sgptDataTables->nStuff);
++    if (!pDesc)
++        return;
++    const Unicode* pName = D2LANG_GetStringFromTblIndex(pDesc->wStrName);
++    if (!pName || UNICODE_StrLen(pOut) + UNICODE_StrLen((const Unicode*)pJoin) + UNICODE_StrLen(pName) + 1 >= nMaxLen)
++        return;
++    // a magic item with no suffix is named "prefix base " (the empty suffix's space): the name ends at the base
++    int nEnd = UNICODE_StrLen(pOut);
++    while (nEnd > 0 && pOut[nEnd - 1].wChar == ' ')
++        pOut[--nEnd].wChar = 0;
++    sub_00526700(pOut, (const Unicode*)pJoin);
++    sub_00526700(pOut, pName);
++}
++
+ // 0x0048C060
+ void __fastcall INV_BuildItemName(D2UnitStrc* pItem, Unicode* pOut, int nMaxLen)
+ {
+@@ -8168,6 +8198,7 @@
+             sub_005267E0(pOut, INV_SkipBracketTag(WSZ(aName)));
+         }
+ 
++        INV_IblisChargedName(pItem, pOut, nMaxLen);
+         INV_FormatEarName(pItem, pOut);
+         sub_00452170_ReturnText(pOut);
+         if (pItemsTxt->nQuest)
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-11 02:52:29.973588339 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-11 02:52:28.428572708 -0800
+@@ -1376,6 +1376,8 @@
+     return nSkillLevel + STATLIST_UnitGetStatValue(pUnit, STAT_ITEM_SINGLESKILL, (unsigned short)nSkillId);
+ }
+ 
++extern "C" int IBLIS_ModClassChargesAtOwnLevel(int nClass);   // engine/platform/Mods.cpp (Iblis Engine, 0325)
++
+ // @ref 0x00644180
+ // 0x006442A0
+ inline int __stdcall SKILLS_GetSkillLevel(D2UnitStrc* pUnit, D2SkillStrc* pSkill, int bBonus)
+@@ -1390,6 +1392,15 @@
+         {
+             nSkillLevel += SKILLS_GetBonusSkillLevel(pUnit, pSkill);
+         }
++        else if (pSkill->nOwnerGUID != -1 && pUnit->dwUnitType == UNIT_PLAYER && pSkill->pSkillsTxt
++            && IBLIS_ModClassChargesAtOwnLevel((int)pUnit->dwClassId))
++        {
++            // Iblis Engine (0325): a class whose charges cast at its own level ("chargesAtOwnLevel", Diablo's staves):
++            // its own level in the skill, with its items' bonus, at least 1
++            D2SkillStrc* pOwn = SKILLS_GetSkillById(pUnit, pSkill->pSkillsTxt->nSkillId, -1);
++            nSkillLevel = (pOwn ? pOwn->nSkillLevel : 0) + (bBonus ? SKILLS_GetBonusSkillLevel(pUnit, pOwn ? pOwn : pSkill) : 0);
++            nSkillLevel = D2_MAX(nSkillLevel, 1);
++        }
+ 
+         nSkillLevel = D2_MAX(nSkillLevel, 0);
+         return D2_MIN(nSkillLevel, DATATBLS_GetMaxLevel(0));
