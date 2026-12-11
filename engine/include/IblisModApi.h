@@ -238,7 +238,9 @@ typedef struct IblisHitChance
      * It gets the base damage of the weapons in his hands (items.txt, summed; 0 with none), his whole minimum and
      * maximum damage (the mindamage and maxdamage stats: those plus the items' flat damage, Diablo II's 1 to 2 with no
      * weapon) and his items' enhanced damage percent (item_maxdamage_percent); nWeaponKinds adds 4 a staff, 8 any
-     * weapon, 16 a shield, 32 a bow; nRollSeed is the blow's own. */
+     * weapon, 16 a shield, 32 a bow; nRollSeed is the blow's own. Since engine/patches/0324 it is asked the same with
+     * bMissile for a player's arrow (a missile of his Attack) as it hits a monster, its physical damage only (no phase
+     * 0 or 1 follows). */
     int nWeaponMin, nWeaponMax;
     int nDamageMin, nDamageMax;
     int nDamagePercent;
