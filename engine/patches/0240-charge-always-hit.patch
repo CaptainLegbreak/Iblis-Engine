@@ -1,0 +1,104 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillAss.cpp b/Source/D2Game/SKILLS/SkillAss.cpp
+--- a/Source/D2Game/SKILLS/SkillAss.cpp	2026-12-10 23:58:40.541119446 -0800
++++ b/Source/D2Game/SKILLS/SkillAss.cpp	2026-12-10 23:58:39.207410366 -0800
+@@ -2145,6 +2145,46 @@
+ extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
+ extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
+ 
++// Iblis Engine: D2R's always-hit finishers (engine/patches/0240). D2R's Dragon Talon, Dragon Claw, Dragon Tail and
++// Dragon Flight have Param8 1, "Always Hit (enabled only when Charges are consumed)": their attack hits without the
++// to-hit roll when the unit holds at least the skill's prgchargesconsumed charges, counted over every progressive state
++// before the release (0x140572F2A with 0x14033AA70). Only with a mod's prgchargesconsumed column, so 1.14d's are
++// unchanged. The mark lives while the do function runs; SUNITDMG_GetResultFlags reads it (UNIT/SUnitDmg.cpp).
++extern D2UnitStrc* gpIblisChargeHitUnit;
++struct IblisChargeHitScope
++{
++    D2UnitStrc* pUnit;
++    IblisChargeHitScope(D2UnitStrc* pUnitArg, D2SkillsTxt* pSkillsTxtRecord, int nSkillId) : pUnit(0)
++    {
++        static const int nConsumedColumn = IBLIS_ModColumnId("skills", "prgchargesconsumed");
++        const int nConsumed = IBLIS_ModColumnInt(nConsumedColumn, nSkillId, -1);
++        if (!pUnitArg || !pSkillsTxtRecord || nConsumed < 0 || pSkillsTxtRecord->dwParam[7] != 1)
++            return;
++        int nCharges = 0;
++        for (int i = 0; i < sgptDataTables->nProgressiveStates; ++i)
++        {
++            if (!STATES_CheckState(pUnitArg, sgptDataTables->pProgressiveStates[i]))
++                continue;
++            D2StatListStrc* pStatList = STATLIST_GetStatListFromUnitAndState(pUnitArg, sgptDataTables->pProgressiveStates[i]);
++            if (!pStatList)
++                continue;
++            D2SkillsTxt* pSkills = SCMD_GetSkillsTxtRecord(STATLIST_GetStatValue(pStatList, STAT_MODIFIERLIST_SKILL, 0));
++            if (pSkills && pSkills->wAuraStat[0] >= 0 && pSkills->wAuraStat[0] < sgptDataTables->nItemStatCostTxtRecordCount)
++                nCharges += STATLIST_GetStatValue(pStatList, pSkills->wAuraStat[0], 0);
++        }
++        if (nCharges >= nConsumed)
++        {
++            pUnit = pUnitArg;
++            gpIblisChargeHitUnit = pUnitArg;
++        }
++    }
++    ~IblisChargeHitScope()
++    {
++        if (pUnit && gpIblisChargeHitUnit == pUnit)
++            gpIblisChargeHitUnit = 0;
++    }
++};
++
+ // 0x005D5220
+ void __fastcall SKILLS_ReleaseProgressiveCharges(D2GameStrc* pGame, D2UnitStrc* pUnit, D2DamageStrc* pDamage)
+ {
+@@ -2445,6 +2485,7 @@
+         return 0;
+     }
+ 
++    IblisChargeHitScope tChargeHit(pUnit, pSkillsTxtRecord, nSkillId);   // Iblis Engine (0240)
+     SKILLS_ReleaseProgressiveCharges(pGame, pUnit, SUNITDMG_GetDamageFromUnits(pUnit, pTarget));
+     SUNITDMG_DrainItemDurability(pGame, pUnit, pTarget, 0);
+ 
+@@ -2827,6 +2868,7 @@
+     {
+         return 0;
+     }
++    IblisChargeHitScope tChargeHit(pUnit, SKILLS_GetSkillsTxtRecord(nSkillId), nSkillId);   // Iblis Engine (0240)
+ 
+     if ((pUnit->dwSeqFrame >> 8) % 2 == 0)
+     {
+@@ -3459,6 +3501,7 @@
+     }
+ 
+     D2DamageStrc physDamage = *pDamage;
++    IblisChargeHitScope tChargeHit(pUnit, pSkillsTxtRecord, nSkillId);   // Iblis Engine (0240)
+     SKILLS_ReleaseProgressiveCharges(pGame, pUnit, pDamage);
+     SUNITDMG_DrainItemDurability(pGame, pUnit, pTarget, 0);
+ 
+@@ -3687,6 +3730,7 @@
+     {
+         return 0;
+     }
++    IblisChargeHitScope tChargeHit(pUnit, pSkillsTxtRecord, nSkillId);   // Iblis Engine (0240)
+ 
+     if (((pUnit->dwSeqFrame >> 8) % 2) == 0)
+     {
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 23:58:40.542370610 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 23:58:39.208321932 -0800
+@@ -430,6 +430,8 @@
+ 
+ extern "C" void IBLIS_BloodOath(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pDefender, D2DamageStrc* pDamage);
+ 
++D2UnitStrc* gpIblisChargeHitUnit;   // Iblis Engine: SKILLS/SkillAss.cpp's always-hit finisher, while its do runs (0240)
++
+ // 0x0057A830
+ int __fastcall SUNITDMG_CheckMonType(int nMonType1, int nMonType2)
+ {
+@@ -3387,7 +3389,8 @@
+     // blocked or dodged, as D2R's 0x14044B720 takes its callers' flag (skill record +0x29) (engine/patches/0220)
+     static const int nAlwaysHit = IBLIS_ModColumnId("skills", "alwayshit");
+     D2SkillStrc* pUsedSkill = UNITS_GetUsedSkill(pAttacker);
+-    const int bAlwaysHit = pUsedSkill && IBLIS_ModColumnInt(nAlwaysHit, SKILLS_GetSkillIdFromSkill(pUsedSkill, __FILE__, __LINE__), 0) > 0;
++    const int bAlwaysHit = (pUsedSkill && IBLIS_ModColumnInt(nAlwaysHit, SKILLS_GetSkillIdFromSkill(pUsedSkill, __FILE__, __LINE__), 0) > 0)
++        || (pAttacker && pAttacker == gpIblisChargeHitUnit);   // Iblis Engine: a Dragon finisher with its charges (0240)
+     if (bAlwaysHit)
+     {
+         nFlags |= 1;
