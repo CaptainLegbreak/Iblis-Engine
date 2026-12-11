@@ -1157,6 +1157,9 @@ D2R's loot filter (engine/patches/0214) needs a mod's `lootFilter`, which says w
 
 The player's profiles are D2R's "profile code", the JSON D2R's loot filter screen exports and imports. They are
 kept for every character of the save folder in `LootFilter.json`: `{"selected": name, "profiles": [code, ...]}`.
+`lootFilter`'s `presets` (engine/patches/0248) is a list of profiles in the same code the mod ships: with no
+`LootFilter.json` yet, the player starts with them (none selected, so every item is labelled until one is picked);
+the screen's Presets button and `/lootfilter presets` add any the player hasn't, by name.
 The selected profile decides which items the Show Items key (Alt) labels:
 - an item a show rule matches is labelled;
 - otherwise, one a hide rule matches is not;
@@ -1171,6 +1174,7 @@ In chat:
 - `/lootfilter import` adds the profile code on the clipboard and selects it.
 - `/lootfilter export` puts the selected profile's code on the clipboard, for D2R or a filter builder.
 - `/lootfilter reload` reads the file again.
+- `/lootfilter presets` adds the mod's preset profiles the player hasn't (0248).
 
 The Linux build has no clipboard: there, the code goes into `LootFilter.json` by hand.
 
