@@ -1,0 +1,54 @@
+diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-11 03:47:39.020479924 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-11 03:47:38.153610681 -0800
+@@ -3329,7 +3329,7 @@
+ // rewards (0243) in the list's place, each turned off or on there once earned. The art is LoD's own, from the game's
+ // archives: the quest log's stone without its edges (menu\questbackground), the front end's stone buttons (MediumButtonBlank) as the tabs,
+ // its check boxes (clickbox), text box (textbox2) and scroll arrows (joingamescrollbars), the panels' close button
+-// (Panel\buysellbtn) and the skill points' box (Panel\skillpoints) for the completion; the rows are dark boxes with a
++// (Panel\buysellbtn); the rows and the completion's box and bar (0246) are dark boxes with a
+ // gold edge. The text is LoD's: Font24, Font16 and Font8 (0245).
+ extern "C" int IBLIS_ChronicleEntryParts(int nType, const char* szKey, char* szWhen, char* szBy, char* szFrom, int nOut);   // engine/platform/Mods.cpp
+ extern "C" int IBLIS_Dc6Part(const unsigned char* pIn, int nIn, int nFrameIndex, int nX, int nY, int nWidth, int nHeight, int nMax,
+@@ -3381,12 +3381,13 @@
+ #define IBLIS_CHR_TITLE 7
+ #define IBLIS_CHR_FONT 1
+ #define IBLIS_CHR_SMALL 0
+-#define IBLIS_CHR_GOLD 90      // palette indices, the same in every act: a gold edge, a dim one
++#define IBLIS_CHR_GOLD 90
++#define IBLIS_CHR_LIGHT 165   // a light gold, the completion bar's top edge (0246)      // palette indices, the same in every act: a gold edge, a dim one
+ #define IBLIS_CHR_DIM 68
+ 
+-enum { IBLIS_CEL_BUTTON, IBLIS_CEL_CHECK, IBLIS_CEL_CLOSE, IBLIS_CEL_BAR, IBLIS_CEL_TEXTBOX, IBLIS_CEL_SCROLL, IBLIS_CEL_COUNT };
++enum { IBLIS_CEL_BUTTON, IBLIS_CEL_CHECK, IBLIS_CEL_CLOSE, IBLIS_CEL_TEXTBOX, IBLIS_CEL_SCROLL, IBLIS_CEL_COUNT };
+ static const char* const gaszIblisChrCels[IBLIS_CEL_COUNT] = { "FrontEnd\\MediumButtonBlank",
+-    "FrontEnd\\clickbox", "Panel\\buysellbtn", "Panel\\skillpoints", "FrontEnd\\textbox2", "FrontEnd\\joingamescrollbars" };
++    "FrontEnd\\clickbox", "Panel\\buysellbtn", "FrontEnd\\textbox2", "FrontEnd\\joingamescrollbars" };
+ static D2CelFileStrc* gapIblisChrCels[IBLIS_CEL_COUNT];
+ static D2CelFileStrc* gpIblisChrStone;   // the quest log's stone, without its edges (250 x 180)
+ static int gbIblisChrRewards;   // 1 while View Rewards shows the rewards
+@@ -3816,11 +3817,20 @@
+         for (int i = 0; wszComplete[i].wChar && n < 255; ++i)
+             wszText[n++] = wszComplete[i];
+         wszText[n].wChar = 0;
++        // as D2R's: a box with the text over a bar the box's width (0246), the bar's fill gold with a light top edge
++        const int nBoxLeft = nLeft + IBLIS_CHR_CAT_X, nBoxRight = nLeft + IBLIS_CHR_CAT_R;
++        IBLIS_ChrRow(nBoxLeft, nBottom - 76, nBoxRight, nBottom - 38, 0);
+         D2Win_10127_SetFont(IBLIS_CHR_SMALL);
+-        IBLIS_ChrDrawCentred(wszText, nLeft + (IBLIS_CHR_CAT_X + IBLIS_CHR_CAT_R) / 2, nBottom - 62, 0);
+-        IBLIS_ChrDrawCel(IBLIS_CEL_BAR, 0, nLeft + (IBLIS_CHR_CAT_X + IBLIS_CHR_CAT_R) / 2 - 67, nBottom - 37, 5);
+-        if (nPercent > 0)
+-            D2GFX_DrawBox(nLeft + (IBLIS_CHR_CAT_X + IBLIS_CHR_CAT_R) / 2 - 61, nBottom - 54, nLeft + (IBLIS_CHR_CAT_X + IBLIS_CHR_CAT_R) / 2 - 61 + (nPercent * 70) / 100, nBottom - 42, IBLIS_CHR_GOLD, 5);
++        IBLIS_ChrDrawCentred(wszText, (nBoxLeft + nBoxRight) / 2, nBottom - 60, 0);
++        const int nBarLeft = nBoxLeft + 8, nBarRight = nBoxRight - 8, nBarTop = nBottom - 54, nBarBottom = nBottom - 45;
++        IBLIS_ChrEdge(nBarLeft - 1, nBarTop - 1, nBarRight, nBarBottom, IBLIS_CHR_DIM);
++        const int nFill = (nBarRight - nBarLeft) * nPercent / 100;
++        if (nFill > 0)
++        {
++            D2GFX_DrawBox(nBarLeft, nBarTop, nBarLeft + nFill, nBarBottom, IBLIS_CHR_GOLD, 5);
++            D2GFX_DrawLine(nBarLeft, nBarTop, nBarLeft + nFill - 1, nBarTop, IBLIS_CHR_LIGHT, 0xFF);
++            D2GFX_DrawLine(nBarLeft, nBarBottom - 1, nBarLeft + nFill - 1, nBarBottom - 1, IBLIS_CHR_DIM, 0xFF);
++        }
+     }
+     {
+         const int bHover = IBLIS_ChrOver(nMouseX, nMouseY, nLeft + IBLIS_CHR_CAT_X, nBottom - 32, nLeft + IBLIS_CHR_CAT_R, nBottom - 6);
