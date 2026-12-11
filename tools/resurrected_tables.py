@@ -1694,6 +1694,17 @@ def main():
                     cols.append((c, dlow.index(c)))
         base_rows = len(load(a.base, table)[1])
         def line(first, r, number=''):
+            if table == 'skilldesc' and 'dsc2line5' in dlow:
+                # D2R's fifth dsc2 line, which 1.14d's skilldesc lacks, takes the fourth's place when the row leaves it
+                # blank (Miasma Chains); a row using all four keeps four (Decrepify, Iron Golem, Werewolf)
+                k5 = dlow.index('dsc2line5')
+                if k5 < len(r) and r[k5].strip() and r[k5].strip() != '0':
+                    k4 = dlow.index('dsc2line4')
+                    if not (k4 < len(r) and r[k4].strip() and r[k4].strip() != '0'):
+                        r = list(r) + [''] * max(0, len(dlow) - len(r))
+                        for c in ('dsc2line', 'dsc2texta', 'dsc2textb', 'dsc2calca', 'dsc2calcb'):
+                            if c + '5' in dlow and c + '4' in dlow:
+                                r[dlow.index(c + '4')] = r[dlow.index(c + '5')]
             out = [first]
             for name, i in cols[1:]:
                 value = str(number) if i == -1 else '0' if i == -2 else '1' if i == -3 else fix(r[i]) if i < len(r) else ''

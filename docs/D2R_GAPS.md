@@ -108,8 +108,8 @@ Everything the audit listed for play and the screens is done, except:
   cap either. Porting from that third-party code is the owner's call (as for 0170).
 - **The Chronicle's marks** aren't saved with the item: one identified in a later game counts for no one, as in D2R.
 - **Presentation only, left out:** shrines' D2R string keys (1.14d's own shrine text applies; D2R moved the shrine
-  arguments into code, which the tool doesn't carry), skilldesc's 5th `dsc2` line (Decrepify, Iron Golem, Miasma Chains,
-  Werewolf) and item proc text (the Marks), misc.txt's `spelldesccolor` and controller `spelldescstr2`, belts'
+  arguments into code, which the tool doesn't carry), skilldesc's 5th `dsc2` line (written in the 4th's place when it is blank, so Miasma Chains shows
+  it since 2026-12-11; Decrepify, Iron Golem and Werewolf use all four) and item proc text (the Marks), misc.txt's `spelldesccolor` and controller `spelldescstr2`, belts'
   `defaultItemType`/`Code` columns (read by no 1.14d-shaped code found; D2R's HD belt), `sets.UIClass`,
   `properties.uiRangeType`, skilldesc's `HireableIconCel`, Chronicle rewards (HD cosmetics), achievements, cheats.
 - **Preset loot filter profiles:** none ships; import works.
