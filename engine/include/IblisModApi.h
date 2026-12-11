@@ -713,6 +713,10 @@ typedef struct IblisEngine
      * Portal does (none in a town or a level that prevents one; his earlier one closes); 1 when it opened. Diablo's Town
      * Portal spell. */
     int (*SkillTownPortal)(void);
+    /* engine/patches/0329, from an object.operate or quest.event behaviour (or a skill.cast's player): a mod string (its
+     * key) shown over the player's head for his own eyes, as Diablo II shows a unit's overhead chat; one byte a
+     * letter. Diablo's messages ("You feel stronger."). 1 when sent. */
+    int (*UserMessage)(const char* szStringKey);
 } IblisEngine;
 /* UserItemInfo's item (0198) */
 typedef struct IblisItemAffix

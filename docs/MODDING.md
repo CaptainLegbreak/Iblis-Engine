@@ -876,7 +876,9 @@ damage, a heal, a state, a draw from the owner's seed), and `SkillUnitLife` give
 (engine/patches/0046-skill-life-cost.patch); on a client's side they do nothing and return 0. The Darkening's Charged Bolt, Lightning, runes and
 Bone Spirit are the examples. `SkillTownPortal` (engine/patches/0327-skill-town-portal.patch) has a player's `skill.cast`
 open a town portal where he stands, as his scroll of Town Portal does (none in a town or a level that prevents one; his
-earlier one closes): the Darkening's Town Portal spell.
+earlier one closes): the Darkening's Town Portal spell. `UserMessage` (engine/patches/0329-user-message.patch), from an
+`object.operate` or `quest.event` behaviour (or a player's `skill.cast`), shows a mod string over the player's head for
+his own eyes, as Diablo II shows a unit's overhead chat (one byte a letter): the Darkening's shrine messages.
 
 A skill's damage can come from its caster (engine/patches/0313-skill-damage.patch): a `skill.damage` behaviour,
 registered as `damage:<skill>` (the skills.txt row's skill name, case-blind), is given the skill's level and the caster's

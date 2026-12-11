@@ -1942,6 +1942,7 @@ extern "C" int IBLIS_SkillHit(int nUnitType, unsigned int nUnitId, int nPercent)
 extern "C" int IBLIS_SkillDamage(int nUnitType, unsigned int nUnitId, int nAmount, const char* szElement);
 extern "C" int IBLIS_SkillHeal(int nUnitType, unsigned int nUnitId, int nLife, int nMana);
 extern "C" int IBLIS_SkillTownPortal(void);
+extern "C" int IBLIS_UserMessage(const char* szStringKey);
 extern "C" int IBLIS_SkillMove(int nX, int nY);
 extern "C" int IBLIS_SkillState(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStat, int nValue);
 extern "C" int IBLIS_SkillRandom(int nRange);
@@ -2119,6 +2120,7 @@ void LoadNatives(ModState& tState)
         tEngine.SkillDamage = &IBLIS_SkillDamage;
         tEngine.SkillHeal = &IBLIS_SkillHeal;
         tEngine.SkillTownPortal = &IBLIS_SkillTownPortal;
+        tEngine.UserMessage = &IBLIS_UserMessage;
         tEngine.SkillMove = &IBLIS_SkillMove;
         tEngine.SkillState = &IBLIS_SkillState;
         tEngine.SkillRandom = &IBLIS_SkillRandom;

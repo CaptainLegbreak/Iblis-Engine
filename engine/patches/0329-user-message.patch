@@ -1,0 +1,37 @@
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-11 09:38:53.806974034 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-11 09:38:52.297458354 -0800
+@@ -3487,6 +3487,33 @@
+     return nAdd;
+ }
+ 
++// Iblis Engine (0329): a mod string (its key, from the mods' strings) shown over the player's head, as Diablo II shows
++// a unit's overhead chat (packet 0x26, type 5), to his own client: Diablo's messages (a shrine's "You feel stronger.")
++#include "D2Packets.h"
++extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);   // engine/platform/Mods.cpp
++extern "C" int IBLIS_UserMessage(const char* szStringKey)
++{
++    if (!gpIblisSkillUnit || gpIblisSkillUnit->dwUnitType != UNIT_PLAYER || !szStringKey)
++        return 0;
++    const wchar_t* pText = 0;
++    if (!IBLIS_ModStringByKey(szStringKey, &pText) || !pText)
++        return 0;
++    D2ClientStrc* pClient = UnitGetClient(gpIblisSkillUnit, __FILE__, __LINE__);
++    if (!pClient)
++        return 0;
++    D2GSPacketSrv26 tPacket = {};
++    tPacket.nHeader = 0x26;
++    tPacket.nMessageType = 5;
++    tPacket.nUnitType = UNIT_PLAYER;
++    tPacket.dwUnitGUID = gpIblisSkillUnit->dwUnitId;
++    int i = 0;
++    for (; pText[i] && i < 255; ++i)   // the packet's text is one byte a letter: Diablo's messages are plain ASCII
++        tPacket.szMessage[i] = pText[i] < 256 ? (char)pText[i] : '?';
++    tPacket.szMessage[i] = 0;
++    D2GAME_PACKETS_SendPacket0x26_ServerMessage(pClient, &tPacket);
++    return 1;
++}
++
+ // Iblis Engine 0198: the gold the player has room for (Diablo II's limit, his level's, less what he carries)
+ extern "C" int IBLIS_UserGoldRoom()
+ {
