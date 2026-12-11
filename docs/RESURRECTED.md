@@ -275,8 +275,8 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
      - Inert in the engine:
        - Raven's calc3, Twister's calc2 and Shock Wave's calc4.
        - The creepers' changed params.
-       - Werebear's skill_concentration and param12. 1.14d reads that stat only from Concentration's state
-         (PLAYER/PlrModes.cpp), so Werebear isn't yet uninterruptible.
+       - Werebear's param12. Its skill_concentration is read since engine/patches/0239 (2026-12-11): the bear state's
+         stat is rolled as D2R does, so Werebear's attacks aren't interrupted.
    - **Druid: Spirit of Barbs, held for code until 2026-12-09, corrected (Claude).** It needs no code.
      - D2R's Barbs Aura swaps thorns_percent for item_attackertakesdamage evaluated as edmn, the same change it makes to
        Thorns, which was already taken. 1.14d's edmn (skillcalc 17) is EMin plus the level steps, shifted up by
