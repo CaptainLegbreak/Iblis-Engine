@@ -392,7 +392,8 @@ most often collide. Mods change them with **patch tables** rather than whole cop
     (engine/patches/0220): the skill's own cooldown in frames, beside the shared `delay`; charstats.txt
     `MinimumCastingDelay`: the least a player's delay or cooldown lasts. D2R's skills.txt `alwayshit` (no to-hit roll,
     block or dodge for the skill's melee hits) and `prgchargesconsumed` (the charges a finishing skill takes; the rest
-    stay), and `KeepCursorStateOnKill` (engine/patches/0236: the selected unit's death while the button is held keeps
+    stay), monstats.txt's `numunderlings` (engine/patches/0242: a bound summoner's raised or spawned underlings are the
+    player's, at most that many), and `KeepCursorStateOnKill` (engine/patches/0236: the selected unit's death while the button is held keeps
     the button's state), `ContinueCastUnselected` and `ClearSelectedOnHold` (engine/patches/0238: the held skill goes on at
     the cursor with no target; a press lets the hover go). monstats2.txt's `SpawnUniqueState` (engine/patches/0230): a state, by its row, every monster of the class
     gets when it spawns, for D2R's `SpawnUniqueMod` (its `hidedead` unique mod turns on the `hidedead` state; with

@@ -3787,6 +3787,7 @@ static const char* const kIntColumns[][2] = {
     { "skills", "clearselectedonhold" },      // 0238: a press lets the hover go while the skill is in use
     { "skills", "keepcursorstateonkill" },    // 0236: a kill while the button is held keeps the button's state
     { "monstats2", "spawnuniquestate" },      // 0230: a state every monster of the class gets when it spawns (D2R's SpawnUniqueMod hidedead)
+    { "monstats", "numunderlings" },          // 0242: a bound summoner's underlings, at most (monpet numunderlingcalc)
     { "monstats", "bindminlevel" },           // 0226: Bind Demon's least base level for the monster, any quality
     { "treasureclassex", "noalwaysspawn" },   // 0229: the class rolls its NoDrop even when a drop ignores NoDrop
     { "superuniques", "bindhp" },             // 0226: a superunique's own monpet.txt row: its bind life percent,

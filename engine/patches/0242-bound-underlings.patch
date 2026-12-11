@@ -1,0 +1,144 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillMonst.cpp b/Source/D2Game/SKILLS/SkillMonst.cpp
+--- a/Source/D2Game/SKILLS/SkillMonst.cpp	2026-12-11 00:23:57.950938853 -0800
++++ b/Source/D2Game/SKILLS/SkillMonst.cpp	2026-12-11 00:23:57.664167090 -0800
+@@ -992,6 +992,88 @@
+ }
+ 
+ // 0x005CBE00
++
++// Iblis Engine: a bound summoner's underlings (engine/patches/0242; the owner's call, 2026-12-11: our own logic, as D2R's
++// is in D2RLoader's D2RCore). A summoner Bind Demon took (a monster the player owns) whose monstats has the engine's
++// numunderlings column (D2R monpet's numunderlingcalc: 5 for the Fallen Shamans and Vile Mothers, 7 for the Fetish
++// Shamans) raises or spawns its underlings for the player, not against him: each becomes the player's pet of the
++// "invis" pet type (no skill uses it; not sent to the party), and while it has numunderlings of them living it raises
++// or spawns none. A summoner nobody owns, or a monster without the column, is unchanged.
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++void __fastcall PLAYERPETS_AddSummonedPet(D2GameStrc* pGame, D2UnitStrc* pOwner, D2UnitStrc* pPet, int nPetType, int nPetMax); // 0x00575D90
++void __fastcall D2GAME_UpdateSummonAI(D2GameStrc* pGame, D2UnitStrc* pUnit, int nNodeData, int nNodeIndex); // 0x005B1900
++
++struct IblisUnderlingStrc
++{
++    D2GameStrc* pGame;
++    int nUnderling;
++    int nMaster;
++};
++static IblisUnderlingStrc gaIblisUnderlings[256];
++
++// The player owning pUnit when pUnit is a bound summoner with numunderlings; *pnMax gets the number.
++static D2UnitStrc* SKILLS_IblisBoundSummonerOwner(D2GameStrc* pGame, D2UnitStrc* pUnit, int* pnMax)
++{
++    static const int nColumn = IBLIS_ModColumnId("monstats", "numunderlings");
++    if (!pUnit || pUnit->dwUnitType != UNIT_MONSTER || nColumn < 0)
++        return 0;
++    const int nMax = IBLIS_ModColumnInt(nColumn, pUnit->dwClassId, 0);
++    if (nMax <= 0)
++        return 0;
++    D2UnitStrc* pOwner = SUNIT_GetOwner(pGame, pUnit);
++    if (!pOwner || pOwner->dwUnitType != UNIT_PLAYER)
++        return 0;
++    *pnMax = nMax;
++    return pOwner;
++}
++
++// The bound summoner's living underlings; frees the slots of the dead and the gone.
++static int SKILLS_IblisUnderlingCount(D2GameStrc* pGame, D2UnitStrc* pMaster)
++{
++    int nCount = 0;
++    for (int i = 0; i < (int)(sizeof(gaIblisUnderlings) / sizeof(gaIblisUnderlings[0])); ++i)
++    {
++        IblisUnderlingStrc& tSlot = gaIblisUnderlings[i];
++        if (tSlot.pGame != pGame)
++            continue;
++        D2UnitStrc* pUnderling = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, tSlot.nUnderling);
++        if (!pUnderling || SUNIT_IsDead(pUnderling))
++        {
++            tSlot.pGame = 0;
++            continue;
++        }
++        if (tSlot.nMaster == (int)pMaster->dwUnitId)
++            ++nCount;
++    }
++    return nCount;
++}
++
++// The raised or spawned unit becomes the player's, recorded as the summoner's underling.
++static void SKILLS_IblisTakeUnderling(D2GameStrc* pGame, D2UnitStrc* pOwner, D2UnitStrc* pMaster, D2UnitStrc* pUnderling)
++{
++    if (!pUnderling || pUnderling->dwUnitType != UNIT_MONSTER || !sgptDataTables->pPetTypeLinker)
++        return;
++    static const int nPetType = FOG_GetLinkIndex(sgptDataTables->pPetTypeLinker, "invis", 0);
++    if (nPetType <= 0)
++        return;
++    SKILLS_ClearMonsterMinionOwnership(pUnderling);
++    PLAYERPETS_AddSummonedPet(pGame, pOwner, pUnderling, nPetType, 100);
++    D2GAME_UpdateSummonAI(pGame, pUnderling, 0, pOwner->dwNodeIndex);
++    PATH_RefreshCollisionPattern(pUnderling);
++    UNITROOM_RefreshUnit(pUnderling);
++    for (int i = 0; i < (int)(sizeof(gaIblisUnderlings) / sizeof(gaIblisUnderlings[0])); ++i)
++    {
++        if (!gaIblisUnderlings[i].pGame)
++        {
++            gaIblisUnderlings[i].pGame = pGame;
++            gaIblisUnderlings[i].nUnderling = pUnderling->dwUnitId;
++            gaIblisUnderlings[i].nMaster = pMaster->dwUnitId;
++            return;
++        }
++    }
++}
++
+ int __fastcall SKILLS_SrvDo091_Nest_EvilHutSpawner(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+@@ -1019,6 +1101,13 @@
+         return 0;
+     }
+ 
++    int nUnderlings = 0;
++    D2UnitStrc* pBoundOwner = SKILLS_IblisBoundSummonerOwner(pGame, pUnit, &nUnderlings);   // Iblis Engine (0242)
++    if (pBoundOwner && SKILLS_IblisUnderlingCount(pGame, pUnit) >= nUnderlings)
++    {
++        return 0;
++    }
++
+     COLLISION_ResetMaskWithPattern(pRoom, nX, nY, 1, 0x100);
+ 
+     D2UnitStrc* pSummon = D2GAME_SpawnMonster(pGame, pRoom, nX, nY, nMonsterId, nAnimMode, 1, 0);
+@@ -1027,6 +1116,11 @@
+         return 0;
+     }
+ 
++    if (pBoundOwner)
++    {
++        SKILLS_IblisTakeUnderling(pGame, pBoundOwner, pUnit, pSummon);   // Iblis Engine (0242)
++    }
++
+     pSummon->dwFlags |= UNITFLAG_NOXP | UNITFLAG_NOTC;
+ 
+     if (pSkillsTxtRecord->wSumOverlay >= 0 && pSkillsTxtRecord->wSumOverlay < sgptDataTables->nOverlayTxtRecordCount)
+@@ -1613,6 +1707,13 @@
+         return 0;
+     }
+ 
++    int nUnderlings = 0;
++    D2UnitStrc* pBoundOwner = SKILLS_IblisBoundSummonerOwner(pGame, pUnit, &nUnderlings);   // Iblis Engine (0242)
++    if (pBoundOwner && SKILLS_IblisUnderlingCount(pGame, pUnit) >= nUnderlings)
++    {
++        return 0;
++    }
++
+     PATH_SetPathTarget(pUnit->pDynamicPath, pTarget);
+     SKILLS_ResurrectUnit(pGame, pTarget);
+ 
+@@ -1626,6 +1727,11 @@
+         D2GAME_ModeChange(pGame, &tModeChange, nMode != MONMODE_SEQUENCE);
+     }
+ 
++    if (pBoundOwner)
++    {
++        SKILLS_IblisTakeUnderling(pGame, pBoundOwner, pUnit, pTarget);   // Iblis Engine (0242)
++    }
++
+     if (pSkillsTxtRecord->wSrvOverlay >= 0 && pSkillsTxtRecord->wSrvOverlay < sgptDataTables->nOverlayTxtRecordCount)
+     {
+         UNITS_SetOverlay(pTarget, pSkillsTxtRecord->wSrvOverlay, 0);
