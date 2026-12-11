@@ -723,6 +723,13 @@ typedef struct IblisEngine
      * skill szSkill at level nSkillLevel at him, and goes nFrames later. Diablo's trapped chests and wall traps (a
      * skill.damage behaviour can read the level as the caster's). 1 when cast. */
     int (*ObjectTrap)(const char* szSkill, int nSkillLevel, int nCasterLevel, int nSquareX, int nSquareY, int nFrames);
+    /* engine/patches/0331, from an object.operate behaviour: the object bursts, as Diablo's exploding barrels do. Each
+     * living player and monster within nRadius sub-tiles of it takes damage of szElement ("phys", "fire", "ltng",
+     * "cold") between the players' or the monsters' range, whole points, rolled on the object's seed, with no roll to
+     * hit; then every other object of its objects.txt row near it, still unused, is operated by the same player (its
+     * own object.operate behaviour runs, so a barrel sets off the next). Call it after ObjectSetMode, so a burst
+     * coming back finds this one used. 1 when done. */
+    int (*ObjectBurst)(int nRadius, int nPlayerMin, int nPlayerMax, int nMonsterMin, int nMonsterMax, const char* szElement);
 } IblisEngine;
 /* UserItemInfo's item (0198) */
 typedef struct IblisItemAffix
