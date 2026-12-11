@@ -145,3 +145,7 @@ Rebuilt again at #502 (R11): the tables tool from main (0238's `ContinueCastUnse
 mod differs from R10's only in `patches/update/skills.patch.txt`, and the exe is main at #502 (0237, 0238, and #501's
 0316 from another session). The engine and the mod go together: an engine older than 0238 stops on that skills patch's
 new columns. R10's mod and exe are in `D:\Diablo II\_old` (`iblis-resurrected-r10`, `IblisEngine64-resurrected-r10.exe`).
+
+The engine on the PC was replaced at #513 (0239's Werebear, 0240's Dragon finishers, and other sessions' patches to
+#511); the mod's files are R11's, unchanged (the tables tool hasn't changed since 0238). The exe at #502 is
+`D:\Diablo II\_old\IblisEngine64-resurrected-r11.exe`.
