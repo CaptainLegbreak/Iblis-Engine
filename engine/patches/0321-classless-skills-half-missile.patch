@@ -1,0 +1,66 @@
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-10 22:33:43.320487811 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-10 22:33:41.798719020 -0800
+@@ -1271,6 +1271,16 @@
+ }
+ 
+ extern "C" int IBLIS_HirelingEquivalentClass(D2UnitStrc* pUnit);   // D2Common/DATATBLS/MonsterTbls.cpp (engine/patches/0205)
++extern "C" int IBLIS_StatIdByName(const char* szStat);   // D2Common/DATATBLS/DataTbls.cpp
++// Iblis Engine (0321): a mod's itemstatcost.txt row named item_classlessskills: that many levels more to each skill of
++// no class a player has (a Diablo I spell's level from a staff, Diablo's SPLLVLADD); -1 without the row
++static int IBLIS_ClasslessSkillsStat()
++{
++    static int nStat = -2;
++    if (nStat == -2)
++        nStat = IBLIS_StatIdByName("item_classlessskills");
++    return nStat;
++}
+ // 0x00644180
+ static int __stdcall SKILLS_GetBonusSkillLevel(D2UnitStrc* pUnit, D2SkillStrc* pSkill)
+ {
+@@ -1318,6 +1328,9 @@
+         else
+         {
+             nSkillLevel += STATLIST_UnitGetStatValue(pUnit, STAT_ITEM_NONCLASSSKILL, (unsigned short)nSkillId);
++            // Iblis Engine (0321): a skill of no class takes a mod's item_classlessskills
++            if (pSkillsTxtRecord->nCharClass < 0 && pUnit->dwUnitType == UNIT_PLAYER && IBLIS_ClasslessSkillsStat() >= 0)
++                nSkillLevel += STATLIST_UnitGetStatValue(pUnit, IBLIS_ClasslessSkillsStat(), 0);
+         }
+     }
+     else
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-10 22:33:43.164729656 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-10 22:33:41.818004199 -0800
+@@ -4011,6 +4011,7 @@
+ 
+ extern "C" void IBLIS_PullOnHit(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pOwner, D2UnitStrc* pDefender);   // Iblis Engine (SkillDruid.cpp, 0168)
+ 
++extern "C" int IBLIS_StatIdByName(const char* szStat);   // D2Common DATATBLS/DataTbls.cpp (Iblis Engine, 0321)
+ // 0x005AD730
+ void __fastcall MISSMODE_SetDamageFlags(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pDefender, D2DamageStrc* pDamage)
+ {
+@@ -4089,6 +4090,24 @@
+ 
+     MISSMODE_SetMissileHitFlags(pMissile, pDamage);
+ 
++    // Iblis Engine (0321): a player with a mod's item_halfmissiledamage takes half a missile's damage (Diablo I's "of
++    // thieves" as Hellfire has it)
++    {
++        static int nHalfStat = -2;
++        if (nHalfStat == -2)
++            nHalfStat = IBLIS_StatIdByName("item_halfmissiledamage");
++        if (nHalfStat >= 0 && pDefender && pDefender->dwUnitType == UNIT_PLAYER && STATLIST_UnitGetStatValue(pDefender, nHalfStat, 0) > 0)
++        {
++            pDamage->dwPhysDamage /= 2;
++            pDamage->dwFireDamage /= 2;
++            pDamage->dwBurnDamage /= 2;
++            pDamage->dwLtngDamage /= 2;
++            pDamage->dwMagDamage /= 2;
++            pDamage->dwColdDamage /= 2;
++            pDamage->dwPoisDamage /= 2;
++        }
++    }
++
+     if (pDamage->wResultFlags & 1)
+     {
+         SUNITDMG_ExecuteEvents(pGame, pOwner, pDefender, 1, pDamage);
