@@ -149,3 +149,6 @@ new columns. R10's mod and exe are in `D:\Diablo II\_old` (`iblis-resurrected-r1
 The engine on the PC was replaced at #513 (0239's Werebear, 0240's Dragon finishers, and other sessions' patches to
 #511); the mod's files are R11's, unchanged (the tables tool hasn't changed since 0238). The exe at #502 is
 `D:\Diablo II\_old\IblisEngine64-resurrected-r11.exe`.
+
+The engine on the PC was replaced at #516 (0241's Twister stun); the mod's files are R11's, unchanged. The exe at #513
+is `D:\Diablo II\_old\IblisEngine64-resurrected-r11b.exe`.
