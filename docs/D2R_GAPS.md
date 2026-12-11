@@ -157,3 +157,7 @@ is `D:\Diablo II\_old\IblisEngine64-resurrected-r11b.exe`.
 Rebuilt again at #519 (R12): the tables tool from main (0242's `numunderlings` on 18 monsters); the mod differs from
 R11's only in `patches/update/monstats.patch.txt`, checked by MD5 as before. The exe is main at #519 (0239-0242). R11's
 mod is `D:\Diablo II\_old\iblis-resurrected-r11`, the exe at #516 `IblisEngine64-resurrected-r11c.exe`.
+
+Rebuilt again at #521 (R13): the tables tool from main (Miasma Chains' fifth dsc2 line in its blank fourth); the mod
+differs from R12's only in `patches/base/skilldesc.patch.txt`, checked by MD5 as before. The exe is unchanged (#519).
+R12's mod is `D:\Diablo II\_old\iblis-resurrected-r12`.
