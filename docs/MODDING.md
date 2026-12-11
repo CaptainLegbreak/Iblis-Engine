@@ -1202,6 +1202,13 @@ writes them).
   "Search".
 - **Pictures** (engine/patches/0232): the mouse over a found unique or set item shows its inventory picture at the
   list's right (its own `invfile`, else its base item's unique or plain one); runewords have none.
+- **Rewards** (engine/patches/0243): a list completed earns D2R's reward for it, in the classic look, for the local
+  player only: all the uniques, the **Backlight** (overlay.txt's `valkyrie` glow behind the player); all the set
+  items, the **Footsteps** (missiles.txt's `footprint`, coloured green, left every two subtiles walked or run); all the
+  runewords, the **Town Portal** (the player's own town portals in gold, RandTransforms.dat's row 3). The line at the
+  Chronicle screen's top left shows the tab's reward: ON or OFF once earned (a click turns it, saved as
+  `rewardsOff` in `Chronicle.json`, a bit each: 1 Backlight, 2 Footsteps, 4 Town Portal), else how to earn it. Its
+  texts are the mod's strings `ChronicleRewards…Title`, `…Description`, `On` and `Off` (D2R's keys), else English.
 
 ## The conflict report (E2)
 

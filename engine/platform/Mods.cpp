@@ -10150,6 +10150,7 @@ struct ChronicleState
 {
     bool bLoaded = false;
     std::vector<ChronicleEntry> aEntries;
+    int nRewardsOff = 0;   // the rewards the player turned off, a bit each (0243): 1 Backlight, 2 Footsteps, 4 Town Portal
 };
 
 ChronicleState& Chronicle()
@@ -10185,6 +10186,9 @@ void ChronicleLoad()
     JsonReader tReader(sText);
     if (!tReader.Read(tFile) || tFile.eType != Json::Object)
         return;
+    if (const Json* pOff = tFile.Get("rewardsOff"))
+        if (pOff->eType == Json::Number)
+            tState.nRewardsOff = (int)pOff->fValue & 7;
     const Json* pEntries = tFile.Get("entries");
     if (!pEntries || pEntries->eType != Json::Array)
         return;
@@ -10208,7 +10212,7 @@ void ChronicleLoad()
 
 bool ChronicleSave()
 {
-    std::string sOut = "{\"entries\": [";
+    std::string sOut = "{\"rewardsOff\": " + std::to_string(Chronicle().nRewardsOff) + ",\n\"entries\": [";
     const auto& aEntries = Chronicle().aEntries;
     for (size_t i = 0; i < aEntries.size(); ++i)
     {
@@ -10262,6 +10266,24 @@ extern "C" int IBLIS_ChronicleRecord(int nType, const char* szKey, const char* s
                                (long long)time(nullptr)});
     ChronicleSave();
     return 1;
+}
+
+// The Chronicle's rewards (0243): whether the player turned one off (0 Backlight, for the uniques; 1 Footsteps, for the
+// set items; 2 Town Portal, for the runewords), and turning one off or on, saved in Chronicle.json at once.
+extern "C" int IBLIS_ChronicleRewardOff(int nReward)
+{
+    return ChronicleMod() && nReward >= 0 && nReward < 3 && (ChronicleLoaded().nRewardsOff >> nReward & 1);
+}
+
+extern "C" void IBLIS_ChronicleSetRewardOff(int nReward, int bOff)
+{
+    if (!ChronicleMod() || nReward < 0 || nReward >= 3)
+        return;
+    ChronicleState& tState = ChronicleLoaded();
+    const int nOld = tState.nRewardsOff;
+    tState.nRewardsOff = bOff ? nOld | 1 << nReward : nOld & ~(1 << nReward);
+    if (tState.nRewardsOff != nOld)
+        ChronicleSave();
 }
 
 // Whether the Chronicle has an entry.

@@ -1,0 +1,296 @@
+diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
+--- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-11 01:46:53.462348238 -0800
++++ b/Source/D2Client/ENGINE/Gfx.cpp	2026-12-11 01:46:49.552513260 -0800
+@@ -14,6 +14,7 @@
+ #include "D2ClientTypes.h"
+ #include "D2ClientGame.h"
+ #include "D2Path.h"
++#include "D2GameTypes.h"
+ #include "D2LevelIds.h"
+ #include "D2ClientGfxState.h"
+ #include "D2PlayerModes.h"
+@@ -3792,6 +3793,64 @@
+     }
+ }
+ 
++// Iblis Engine: two of the Chronicle's rewards (engine/patches/0243; D2Client/Unknown_004A6460.cpp has the third and
++// the screen that turns them off). With the Backlight (all the uniques found) the local player has the Valkyrie's glow
++// behind them, an overlay of its own kind (10) that loops until the reward is turned off; with the Footsteps (all the
++// set items found) the game's footprint missile (missiles.txt "footprint", Footsteps01, unused in 1.14d) is left every
++// two subtiles the player walks or runs, foot after foot, turned the way the player goes and coloured green, the set
++// items' colour, with the poison state's colour shift; each lasts its row's range (128 frames).
++extern "C" int IBLIS_ChronicleRewardOn(int nReward);
++#define IBLIS_FOOTSTEP_MISSILE 84    // MISSILE_FOOTPRINT
++#define IBLIS_FOOTSTEP_SHIFT 104     // states.txt poison's colorshift
++#define IBLIS_BACKLIGHT_OVERLAY 166   // overlay.txt's "valkyrie" (ValkarieGlow), drawn behind the unit
++#define IBLIS_BACKLIGHT_TYPE 10
++
++static void GFX_IblisChronicleRewards(D2UnitStrc* pUnit, D2UnitGfxDataStrc* pOwner)
++{
++    static int gnIblisStepX, gnIblisStepY, gnIblisStepFoot;
++    if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER)
++        return;
++    const int bPlayer = pUnit == CUNIT_GetPlayerUnit();
++    const int bGlow = bPlayer && IBLIS_ChronicleRewardOn(0);
++    D2UnitOverlayStrc* pGlow = 0;
++    for (D2UnitOverlayStrc* pNode = pOwner->pOverlays; pNode && !pGlow; pNode = pNode->pNext)
++        if (pNode->nType == IBLIS_BACKLIGHT_TYPE)
++            pGlow = pNode;
++    if (bGlow && !pGlow)
++        GFX_AddUnitOverlay(pUnit, IBLIS_BACKLIGHT_OVERLAY, IBLIS_BACKLIGHT_TYPE, 0, 0, 0, 0, 0);
++    else if (!bGlow && pGlow)
++        GFX_RemoveStateOverlay(pUnit, pGlow);
++    if (!bPlayer)
++        return;
++    const int nX = UNITS_GetPrecisionX(pUnit) >> 16;   // in subtiles
++    const int nY = UNITS_GetPrecisionY(pUnit) >> 16;
++    const int nDX = nX > gnIblisStepX ? nX - gnIblisStepX : gnIblisStepX - nX;
++    const int nDY = nY > gnIblisStepY ? nY - gnIblisStepY : gnIblisStepY - nY;
++    const int nDistance = nDX > nDY ? nDX : nDY;
++    if (nDistance < 2)
++        return;
++    const int nMode = UNITS_GetAnimOrSeqMode(pUnit);
++    gnIblisStepX = nX;
++    gnIblisStepY = nY;
++    if (nDistance > 6 || (nMode != PLRMODE_WALK && nMode != PLRMODE_RUN && nMode != PLRMODE_TOWNWALK) || !IBLIS_ChronicleRewardOn(1))
++        return;   // a jump (a teleport, a waypoint) leaves no trail
++    gnIblisStepFoot ^= 1;
++    D2MissileStrc tStep;
++    memset(&tStep, 0, sizeof(tStep));
++    tStep.pOwner = pUnit;
++    tStep.pOrigin = pUnit;
++    tStep.nMissile = IBLIS_FOOTSTEP_MISSILE;
++    tStep.nSkillLevel = 1;
++    D2UnitStrc* pStep = MISSILE_CreateClientMissile(&tStep);
++    if (!pStep)
++        return;
++    pStep->nSeqCurrentFramePrecise = gnIblisStepFoot << 8;   // its two frames: the left foot and the right
++    MISSILE_SetAnimSpeed(pStep, 0);
++    pStep->nPaletteIndex = IBLIS_FOOTSTEP_SHIFT;
++    if (pStep->pDynamicPath && pUnit->pDynamicPath)
++        D2COMMON_10160_PathUpdateDirection(pStep->pDynamicPath, PATH_GetDirection(pUnit->pDynamicPath));
++}
++
+ // 0x00470C30
+ void __fastcall GFX_UpdateStateOverlays(D2UnitStrc* pUnit)
+ {
+@@ -3799,6 +3858,7 @@
+     int nNextOverlay;
+     D2UnitGfxDataStrc* pOwner = CUNIT_GetGfxData(pUnit);
+     D2_ASSERT(pOwner, 0x2FE);
++    GFX_IblisChronicleRewards(pUnit, pOwner);   // Iblis Engine: the Chronicle's Backlight and Footsteps (0243)
+ 
+     const unsigned int dwTick = GetTickCount();
+     int nOverlay;
+@@ -3933,6 +3993,7 @@
+         case 1:
+         case 3:
+         case 8:
++        case IBLIS_BACKLIGHT_TYPE:   // Iblis Engine: the Backlight loops (0243)
+             pNode->nFrame -= pNode->nFrames;
+             break;
+ 
+diff -ruN a/Source/D2Client/GAME/PalShift.cpp b/Source/D2Client/GAME/PalShift.cpp
+--- a/Source/D2Client/GAME/PalShift.cpp	2026-12-11 01:46:52.986663390 -0800
++++ b/Source/D2Client/GAME/PalShift.cpp	2026-12-11 01:46:45.541991293 -0800
+@@ -9,6 +9,7 @@
+ #include "FogApi.h"
+ #include "D2CommonApi.h"
+ #include "D2ClientApi.h"
++#include "D2UnitData.h"
+ 
+ struct D2MonStatsTxt;
+ 
+@@ -296,10 +297,39 @@
+ 
+ 
+ 
++// Iblis Engine: the Chronicle's Town Portal (engine/patches/0243; all the runewords made): the local player's own town
++// portals take one of the global colour shifts (RandTransforms.dat, as the monsters' random colours): gold, as the
++// runewords' names, D2R's reward being a portal of another colour. In a single player game every town portal is the player's; in a game of several,
++// the one the roster names the player as owner of.
++extern "C" int IBLIS_ChronicleRewardOn(int nReward);
++const char* __fastcall ROSTER_GetPortalOwnerName(int nUnitId); // 0x0047A290
++#define IBLIS_PORTAL_OBJECT 59   // objects.txt's town portal (OBJECT_TOWN_PORTAL)
++#define IBLIS_PORTAL_SHIFT 3     // its row of RandTransforms.dat: gold, the runewords' colour
++
++static int PALSHIFT_IblisOwnPortal(D2UnitStrc* pUnit)
++{
++    if (pUnit->dwClassId != IBLIS_PORTAL_OBJECT || !gbGlobalPalShifts)
++        return 0;
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    if (!pPlayer || !pPlayer->pPlayerData || !IBLIS_ChronicleRewardOn(2))
++        return 0;
++    if (gnGameType == 0 || gnGameType == 1)
++        return 1;
++    const char* szOwner = ROSTER_GetPortalOwnerName(pUnit->dwUnitId);
++    const char* szName = pPlayer->pPlayerData->szName;
++    if (!szOwner)
++        return 0;
++    int n = 0;
++    for (; n < 16 && szOwner[n] && szOwner[n] == szName[n]; ++n) {}
++    return n == 16 || szOwner[n] == szName[n];
++}
++
+ // 0x00477530
+ unsigned char* __fastcall PALSHIFT_GetPalShift(D2UnitStrc* pUnit)
+ {
+     const int nType = pUnit ? pUnit->dwUnitType : UNIT_INVALID;
++    if (nType == UNIT_OBJECT && PALSHIFT_IblisOwnPortal(pUnit))
++        return gabGlobalPalShifts[IBLIS_PORTAL_SHIFT];   // Iblis Engine: the Chronicle's Town Portal (0243)
+     if (nType == UNIT_MONSTER)
+     {
+         D2PalShiftNodeStrc* pData = gpPalShiftEntries[pUnit->dwClassId].pShift;
+diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-11 01:46:54.212838374 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-11 01:07:45.255735857 -0800
+@@ -3279,6 +3279,128 @@
+ static const wchar_t* const gaIblisChrTierText[3] = { L"Normal", L"Exceptional", L"Elite" };
+ static const char* const gaIblisChrTierKeys[3] = { "NormalQuality", "ExceptionalQuality", "EliteQuality" };
+ 
++// Iblis Engine: the Chronicle's rewards (engine/patches/0243; docs/RESURRECTED.md, R5), as D2R gives them: all the
++// uniques found, the Backlight; all the set items, the Footsteps; all the runewords made, the Town Portal. Each is the
++// classic look's own version (D2R's are HD art the classic look lacks): a glow behind the player (the Valkyrie's), the
++// game's unused footprint missile left where the player walks, with a faint light, and the player's own town portals
++// recoloured. The line at the top left of the Chronicle screen shows the tab's reward, and a click there turns a reward
++// earned off or on again (saved in Chronicle.json, as D2R lets the player choose). All three are the local player's
++// only, drawn by this client.
++extern "C" int IBLIS_ChronicleHas(int nType, const char* szKey);              // engine/platform/Mods.cpp
++extern "C" int IBLIS_ChronicleRewardOff(int nReward);
++extern "C" void IBLIS_ChronicleSetRewardOff(int nReward, int bOff);
++
++static int gnIblisChrRewardFound = -1;   // the entries counted when gnIblisChrRewardDone was last worked out
++static int gnIblisChrRewardDone;         // the tabs complete, a bit each
++
++// Whether every entry of a tab (as IBLIS_ChrBuild lists them) is in the record.
++static int IBLIS_ChrTabComplete(int nTab)
++{
++    int nTotal = 0;
++    if (nTab == 0)
++    {
++        for (int i = 0; i < sgptDataTables->nUniqueItemsTxtRecordCount; ++i)
++        {
++            const D2UniqueItemsTxt& tUnique = sgptDataTables->pUniqueItemsTxt[i];
++            if (!(tUnique.nUniqueItemFlags[0] & 1) || IBLIS_ModChronicleExcluded(1, tUnique.szName))
++                continue;
++            if (!IBLIS_ChronicleHas(1, tUnique.szName))
++                return 0;
++            ++nTotal;
++        }
++    }
++    else if (nTab == 1)
++    {
++        for (int i = 0; i < sgptDataTables->nSetItemsTxtRecordCount; ++i)
++        {
++            const D2SetItemsTxt& tItem = sgptDataTables->pSetItemsTxt[i];
++            if (IBLIS_ModChronicleExcluded(0, tItem.szName))
++                continue;
++            if (!IBLIS_ChronicleHas(0, tItem.szName))
++                return 0;
++            ++nTotal;
++        }
++    }
++    else if (D2RuneDataTbl* pRunes = DATATBLS_GetRuneDataTables())
++    {
++        for (int i = 0; i < pRunes->nRunesTxtRecordCount; ++i)
++        {
++            if (!pRunes->pRunesTxt[i].nComplete)
++                continue;
++            if (!IBLIS_ChronicleHas(2, pRunes->pRunesTxt[i].szName))
++                return 0;
++            ++nTotal;
++        }
++    }
++    return nTotal > 0;
++}
++
++// Whether a reward is earned (0 Backlight, 1 Footsteps, 2 Town Portal), whatever the player chose.
++static int IBLIS_ChrRewardEarned(int nReward)
++{
++    if (!sgptDataTables || nReward < 0 || nReward >= 3)
++        return 0;
++    const int nFound = IBLIS_ChronicleFound(0) + IBLIS_ChronicleFound(1) + IBLIS_ChronicleFound(2);
++    if (nFound != gnIblisChrRewardFound)
++    {
++        gnIblisChrRewardFound = nFound;
++        gnIblisChrRewardDone = 0;
++        for (int nTab = 0; nTab < 3; ++nTab)
++            if (IBLIS_ChrTabComplete(nTab))
++                gnIblisChrRewardDone |= 1 << nTab;
++    }
++    return gnIblisChrRewardDone >> nReward & 1;
++}
++
++// Whether a reward shows: the mod has the Chronicle, the reward is earned, and the player has not turned it off.
++extern "C" int IBLIS_ChronicleRewardOn(int nReward)
++{
++    return IBLIS_ModChronicle() && !IBLIS_ChronicleRewardOff(nReward) && IBLIS_ChrRewardEarned(nReward);
++}
++
++static const char* const gaIblisChrRewardKeys[3] = { "ChronicleRewardsUniqueTitle", "ChronicleRewardsSetTitle", "ChronicleRewardsRunewordTitle" };
++static const wchar_t* const gaIblisChrRewardText[3] = { L"Backlight", L"Footsteps", L"Town Portal" };
++static const char* const gaIblisChrRewardHowKeys[3] = { "ChronicleRewardsUniqueDescription", "ChronicleRewardsSetDescription", "ChronicleRewardsRunewordDescription" };
++static const wchar_t* const gaIblisChrRewardHowText[3] = { L"Identify all Unique items", L"Identify all Set items", L"Create all possible runewords" };
++
++static void IBLIS_ChrAppend(Unicode* wszText, int nOut, const wchar_t* wszMore)
++{
++    int n = 0;
++    while (wszText[n].wChar)
++        ++n;
++    for (int i = 0; wszMore[i] && n < nOut - 1; ++i)
++        wszText[n++].wChar = wszMore[i];
++    wszText[n].wChar = 0;
++}
++
++// The tab's reward line at the top left: its name, then ON or OFF once earned (a click turns it), else how to earn it.
++static void IBLIS_ChrRewardLine(int nLeft, int nTop, int nMouseX, int nMouseY, int bDraw, int* pRight)
++{
++    Unicode wszText[128];
++    Unicode wszPart[64];
++    IBLIS_ChrText(gaIblisChrRewardKeys[gnIblisChrTab], gaIblisChrRewardText[gnIblisChrTab], wszText, 128);
++    IBLIS_ChrAppend(wszText, 128, L": ");
++    const int bEarned = IBLIS_ChrRewardEarned(gnIblisChrTab);
++    const int bOff = IBLIS_ChronicleRewardOff(gnIblisChrTab);
++    if (bEarned)
++        IBLIS_ChrText(bOff ? "Off" : "On", bOff ? L"OFF" : L"ON", wszPart, 64);
++    else
++        IBLIS_ChrText(gaIblisChrRewardHowKeys[gnIblisChrTab], gaIblisChrRewardHowText[gnIblisChrTab], wszPart, 64);
++    wchar_t wszMore[64];
++    int n = 0;
++    for (; wszPart[n].wChar && n < 63; ++n)
++        wszMore[n] = wszPart[n].wChar;
++    wszMore[n] = 0;
++    IBLIS_ChrAppend(wszText, 128, wszMore);
++    const int nRight = nLeft + 14 + D2Win_10121_GetTextWidth(wszText);
++    if (pRight)
++        *pRight = nRight;
++    if (!bDraw)
++        return;
++    const int bHover = bEarned && IBLIS_ChrOver(nMouseX, nMouseY, nLeft + 8, nTop + 2, nRight + 4, nTop + 22);
++    IBLIS_ChrDraw(wszText, nLeft + 14, nTop + 16, !bEarned ? 5 : bHover ? 9 : bOff ? 0 : 2);
++}
++
+ extern "C" void IBLIS_ChronicleScreenDraw()
+ {
+     if (!gbIblisChr)
+@@ -3302,6 +3424,7 @@
+     // the title and the close box
+     IBLIS_ChrText("Chronicle", L"Chronicle", wszText, 64);
+     IBLIS_ChrDraw(wszText, nLeft + IBLIS_CHR_W / 2 - D2Win_10121_GetTextWidth(wszText) / 2, nTop + 16, 4);
++    IBLIS_ChrRewardLine(nLeft, nTop, nMouseX, nMouseY, 1, 0);   // the tab's reward (0243)
+     IBLIS_ChrDrawA("X", nLeft + IBLIS_CHR_W - 18, nTop + 16, IBLIS_ChrOver(nMouseX, nMouseY, nLeft + IBLIS_CHR_W - 24, nTop + 2, nLeft + IBLIS_CHR_W, nTop + 22) ? 4 : 0);
+ 
+     // the tabs, each with its completion
+@@ -3473,6 +3596,12 @@
+     const int nOldFont = D2Win_10127_SetFont(6);
+     if (IBLIS_ChrOver(nX, nY, nLeft + IBLIS_CHR_W - 24, nTop + 2, nLeft + IBLIS_CHR_W, nTop + 22))
+         gbIblisChr = 0;
++    {
++        int nRight = 0;   // the tab's reward line turns the reward off or on, once earned (0243)
++        IBLIS_ChrRewardLine(nLeft, nTop, 0, 0, 0, &nRight);
++        if (IBLIS_ChrOver(nX, nY, nLeft + 8, nTop + 2, nRight + 4, nTop + 22) && IBLIS_ChrRewardEarned(gnIblisChrTab))
++            IBLIS_ChronicleSetRewardOff(gnIblisChrTab, !IBLIS_ChronicleRewardOff(gnIblisChrTab));
++    }
+     for (int nTab = 0; nTab < 3; ++nTab)
+     {
+         int aRect[4];

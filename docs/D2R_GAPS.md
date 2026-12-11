@@ -46,7 +46,7 @@ says it was.
 | Gap | What D2R does | Where it stands |
 |---|---|---|
 | **Show Items toggle** | Item labels can be held or toggled. | **Done (2026-12-10, engine/patches/0221):** `-showitemstoggle` makes Alt a toggle, as D2R's "Item Name Display: Toggle". Hold stays the default, as in D2R. |
-| **Chronicle rewards** | Rewards for completed categories. | Not ported. The record and screen are done (0215, 0216). |
+| **Chronicle rewards** | Rewards for completed categories. | **Done** (0243), in classic art: Backlight, Footsteps, Town Portal, each turned off or on from the Chronicle screen. Other players don't see them. |
 | **Chronicle in a party** | An item picked up by a party member counts for players in the game when it dropped. | **Done** (0235), on identifying, for the marked players still in the game and in the party. Marks still aren't saved with the item. |
 | **Search and pictures** | The Chronicle and loot filter screens have a search box and item pictures. | The Chronicle's search box (0231) and its item pictures, on hover (0232), and the loot filter's item search (0233) are **done**. The loot filter's list shows pictures on hover too (0237). |
 | **Preset loot filters** | Ready-made profiles, and import from the community. | Import works (clipboard). No preset profile ships with the mod. |
@@ -85,7 +85,7 @@ The owner asked for all of it (2026-12-10). State on 2026-12-10:
    not needed for it.
 10. The vendor columns, charstats, and the Chronicle's rewards and party case. **Vendors** were already carried;
     **charstats' potion percents done** (0223, #477); **PreventTownPortal done** (0224, #478). **Open:** the
-    Chronicle's rewards and party case.
+    Chronicle's rewards (**done**, 0243) and party case (**done**, 0235).
 
 Also open from the tables above: `DropConditionCalc` (6 uniques; **done**, 0227), `noAlwaysSpawn` and `QuestFlagEx` in treasure, the
 finishers' always-hit rule, the casting-feel skill columns, the skill icon's cooldown (**done**, 0228), the screens' search and item
@@ -111,7 +111,7 @@ Everything the audit listed for play and the screens is done, except:
   arguments into code, which the tool doesn't carry), skilldesc's 5th `dsc2` line (written in the 4th's place when it is blank, so Miasma Chains shows
   it since 2026-12-11; Decrepify, Iron Golem and Werewolf use all four) and item proc text (the Marks), misc.txt's `spelldesccolor` and controller `spelldescstr2`, belts'
   `defaultItemType`/`Code` columns (read by no 1.14d-shaped code found; D2R's HD belt), `sets.UIClass`,
-  `properties.uiRangeType`, skilldesc's `HireableIconCel`, Chronicle rewards (HD cosmetics), achievements, cheats.
+  `properties.uiRangeType`, skilldesc's `HireableIconCel`, achievements, cheats. (Chronicle rewards, once listed here, are done in classic art: 0243.)
 - **Preset loot filter profiles:** none ships; import works.
 
 ## On the owner's PC (2026-12-10)

@@ -572,8 +572,13 @@ code (0215), and its screen in the classic look (0216).
 - **The record:** `Chronicle.json` beside the saves, one for the save folder (D2R keeps one per account). D2R's
   binary record (magic 0xC0EAEDC0, version 1, then per entry its id, monster and time) is not used: an entry here
   is kept by index name, so it survives the tables' rows moving.
-- **Rewards:** D2R's rewards (a Town Portal look, footsteps, a backlight) are HD effects the classic look has no art
-  for. They are left out (Claude, 2026-12-10).
+- **Rewards (0243; the owner asked for all three, 2026-12-11):** D2R's are HD effects, so each is made from classic
+  art: the Backlight (all uniques) is the Valkyrie's glow behind the player; the Footsteps (all set items) the game's
+  unused footprint missile, coloured green with the poison colour shift; the Town Portal (all runewords) the player's
+  own portals in gold (Claude's choices of glow and colours, 2026-12-11; the portal's colour is one constant,
+  `IBLIS_PORTAL_SHIFT` in PalShift.cpp, and red, green, blue and pink rows were tried). The screen's top left line
+  turns each off or on once earned, as D2R's Rewards page lets the player choose. They are drawn by each player's own
+  client for himself: another player doesn't see them (D2R shows them to the party).
 - **The screen (0216; Claude, 2026-12-10):** D2R has it in HD only, so it is the classic font on a dark box, as the
   Advanced Stats page.
   - **Opening it:** the J key, when the player has bound nothing to J. J is free in 1.14d's default keys, and D2R's
@@ -588,7 +593,7 @@ code (0215), and its screen in the classic look (0216).
     item types' own categories (itemtypes.txt's RunewordCategory1 and 2). A type with none takes the categories of
     the types under it: D2R's data puts Voodoo Heads under Body Armor, so taking every type under a shield runeword's
     "shld" would list Ancients' Pledge there.
-  - **Left out:** the search box, the item pictures and the rewards button. The box is translucent: D2GFX_DrawBox's
+  - **Left out at first:** the search box, the item pictures and the rewards button (since added: 0231, 0232, 0243). The box is translucent: D2GFX_DrawBox's
     modes 4 and 5 both darken rather than cover.
 - **The pickup case is not ported:** 0x1404260B0 records an identified marked item a player picks up (one another
   player identified). Here, only identifying records.
