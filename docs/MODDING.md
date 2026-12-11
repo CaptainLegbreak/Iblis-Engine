@@ -847,7 +847,9 @@ it, as that side knows them (its type, id and position), or (engine/patches/0041
 of them, players, monsters or both, its owner left out if asked, nearest first. A missile a `skill.cast` behaviour fires whose row is marked
 `ClientSend` is sent to the clients when it is made (Diablo II sends such a row only to a client that comes into its
 room), so a still missile laid by a cast, such as a rune, is on both sides, and a moving one (engine/patches/
-0320-skill-missile-path.patch) is sent with its path, so each client's copy flies the server's way; once a behaviour ends its missile, it is not
+0320-skill-missile-path.patch) is sent with its path, so each client's copy flies the server's way. A behaviour
+sees its missile's owner's level (`nOwnerLevel`, engine/patches/0322-missile-owner-level.patch: a player's character
+level), for a missile whose doing grows with its caster; once a behaviour ends its missile, it is not
 run for it again on that side. On the server's side (engine/patches/0039-missile-skill-commands.patch) a missile's
 behaviour can also use the `Skill` commands, acting for the missile's owner with the missile's skill and level (a hit,
 damage, a heal, a state, a draw from the owner's seed), and `SkillUnitLife` gives a unit's life and most life (from a

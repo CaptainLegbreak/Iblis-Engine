@@ -255,6 +255,10 @@ typedef struct IblisMissile
     unsigned int nSeed;         /* the same on every side: from the missile, its start and its aim */
     int* pMemory;               /* eight ints kept with this missile on this side, 0 at its first frame */
     int bFirst;                 /* its first frame here */
+    /* since engine/patches/0322 (check nSize covers it): its owner's level (a player's character level, a monster's
+     * level as its side knows it), 0 without an owner, for a missile whose doing grows with its caster (Diablo's
+     * Guardian lasting longer, Apocalypse hitting harder) */
+    int nOwnerLevel;
 } IblisMissile;
 
 /* A unit a missile found (MissileFindUnits) */

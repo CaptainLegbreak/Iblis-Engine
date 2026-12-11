@@ -1,0 +1,33 @@
+diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
+--- a/Source/D2Client/UNIT/Missile.cpp	2026-12-10 22:59:44.865124875 -0800
++++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-10 22:59:43.760133037 -0800
+@@ -2078,6 +2078,7 @@
+     tState.nOwnerId = pOwner ? pOwner->dwUnitId : 0;
+     tState.nSkillId = MISSILE_GetSkill(pMissile);
+     tState.nSkillLevel = MISSILE_GetLevel(pMissile);
++    tState.nOwnerLevel = pOwner ? STATLIST_UnitGetStatValue(pOwner, STAT_LEVEL, 0) : 0;   // Iblis Engine (0322)
+     IblisMissileSide tSide = { pMissile, &IBLIS_CltMissileTurn, &IBLIS_CltMissileEnd, &IBLIS_CltMissileSpawn, &IBLIS_CltMissileFindUnits };
+     IBLIS_ModMissileMove(apBehaviours[nClass], &tState, &tSide);
+ }
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-10 22:59:45.067162714 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-10 22:59:43.759080291 -0800
+@@ -4354,6 +4354,7 @@
+     tState.nOwnerId = pOwner ? pOwner->dwUnitId : 0;
+     tState.nSkillId = MISSILE_GetSkill(pMissile);
+     tState.nSkillLevel = MISSILE_GetLevel(pMissile);
++    tState.nOwnerLevel = pOwner ? STATLIST_UnitGetStatValue(pOwner, STAT_LEVEL, 0) : 0;   // Iblis Engine (0322)
+     IblisMissileSide tSide = { pMissile, &IBLIS_SrvMissileTurn, &IBLIS_SrvMissileEnd, &IBLIS_SrvMissileSpawn, &IBLIS_SrvMissileFindUnits };
+     gpIblisMissileGame = pGame;
+     // the Skill commands act for the missile's owner, with its skill and level (engine/patches/0039)
+diff -ruN a/Source/Include/IblisModMissile.h b/Source/Include/IblisModMissile.h
+--- a/Source/Include/IblisModMissile.h	2026-12-10 22:59:44.414377949 -0800
++++ b/Source/Include/IblisModMissile.h	2026-12-10 22:59:43.757239415 -0800
+@@ -23,6 +23,7 @@
+     int nOwnerType;             // -1 without an owner
+     unsigned int nOwnerId;
+     int nSkillId, nSkillLevel;
++    int nOwnerLevel;            // Iblis Engine (0322): its owner's level (a player's character level), 0 without one
+ };
+ 
+ extern "C" void* IBLIS_ModMissileBehaviour(const char* szMissile);
