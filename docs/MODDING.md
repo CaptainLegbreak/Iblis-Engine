@@ -878,7 +878,11 @@ Bone Spirit are the examples. `SkillTownPortal` (engine/patches/0327-skill-town-
 open a town portal where he stands, as his scroll of Town Portal does (none in a town or a level that prevents one; his
 earlier one closes): the Darkening's Town Portal spell. `UserMessage` (engine/patches/0329-user-message.patch), from an
 `object.operate` or `quest.event` behaviour (or a player's `skill.cast`), shows a mod string over the player's head for
-his own eyes, as Diablo II shows a unit's overhead chat (one byte a letter): the Darkening's shrine messages.
+his own eyes, as Diablo II shows a unit's overhead chat (one byte a letter): the Darkening's shrine messages. `ObjectTrap`
+(engine/patches/0330-object-trap.patch), from an `object.operate` behaviour, sets off a trap at the operating player:
+Diablo II's own unseen trap monster appears on a square of his Diablo I level at the character level given, casts a
+skills.txt skill at him at the skill level given, and goes after the frames given (a `skill.damage` behaviour reads the
+level as its caster's): the Darkening's trapped chests and wall traps.
 
 A skill's damage can come from its caster (engine/patches/0313-skill-damage.patch): a `skill.damage` behaviour,
 registered as `damage:<skill>` (the skills.txt row's skill name, case-blind), is given the skill's level and the caster's

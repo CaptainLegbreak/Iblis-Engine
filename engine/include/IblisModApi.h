@@ -717,6 +717,12 @@ typedef struct IblisEngine
      * key) shown over the player's head for his own eyes, as Diablo II shows a unit's overhead chat; one byte a
      * letter. Diablo's messages ("You feel stronger."). 1 when sent. */
     int (*UserMessage)(const char* szStringKey);
+    /* engine/patches/0330, from an object.operate behaviour: a trap set off by the operating player. Diablo II's own
+     * unseen trap monster (trap-firebolt, as its trapped chests make one) appears on a square of his Diablo I level
+     * (counted from its corner, as IblisObjectOperate's nOriginX/Y) at character level nCasterLevel, casts the skills.txt
+     * skill szSkill at level nSkillLevel at him, and goes nFrames later. Diablo's trapped chests and wall traps (a
+     * skill.damage behaviour can read the level as the caster's). 1 when cast. */
+    int (*ObjectTrap)(const char* szSkill, int nSkillLevel, int nCasterLevel, int nSquareX, int nSquareY, int nFrames);
 } IblisEngine;
 /* UserItemInfo's item (0198) */
 typedef struct IblisItemAffix
