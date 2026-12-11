@@ -356,6 +356,7 @@ ENGINE_INT_COLUMNS = {
     'charstats': ('class', ['MinimumCastingDelay', 'HealthPotionPercent', 'ManaPotionPercent']),   # 0220, 0223
     'levels': ('Name', ['PreventTownPortal']),   # 0224
     'uniqueitems': ('index', ['DropConditionCalc']),   # 0227 (a condition, kept as text)
+    'misc': ('code', ['spelldesccolor']),   # 0250
 }
 
 
@@ -550,6 +551,54 @@ def belt_defaults(a, plans, report):
     if rows:
         merge_update(a.out, 'belts', bh[bk], rows)
     report.append('%-13s %3d belts with D2R\'s default columns' % ('belts', len(rows)))
+
+def item_proc_text(load, column, a, d2r_text, report):
+    """D2R's skilldesc "item proc text" (the Mark of the Bear and of the Wolf, which Metamorphosis casts on striking):
+    the lines D2R writes under such a chance-to-cast line, its string filled with the skill's own description lines
+    in order (engine/patches/0250; 2026-12-11, Claude). The engine shows the result, keyed IblisItemProc<the skill's
+    row>, under the chance-to-cast line. Only the description kinds those rows use are worked out: 74 (a string with
+    one number), 75 (two) and 12 (seconds); par1 to par8 and len (the aura's length, auralencalc, in frames) as
+    their values. A row with any other kind or value is left to the plain line."""
+    sh, sr = load(a.d2r, 'skills')
+    dh, dr = load(a.d2r, 'skilldesc')
+    if 'item proc text' not in [c.lower() for c in dh]:
+        return {}
+    dk, pk = column(dh, 'skilldesc'), column(dh, 'item proc text')
+    nk = column(dh, 'item proc descline count')
+    desc_rows = {r[dk].lower(): r for r in dr if r and dk < len(r) and r[dk]}
+    out = {}
+    cell = lambda h, r, c: r[column(h, c)].strip() if column(h, c) < len(r) else ''
+    for i, r in enumerate(sr):
+        if not r or column(sh, 'skilldesc') >= len(r):
+            continue
+        d = desc_rows.get(r[column(sh, 'skilldesc')].strip().lower())
+        if not d or pk >= len(d) or not d[pk].strip() or d[pk].strip() not in d2r_text:
+            continue
+        values = {'par%d' % n: cell(sh, r, 'Param%d' % n) or '0' for n in range(1, 9)}
+        values['len'] = cell(sh, r, 'auralencalc') or '0'
+        lines, ok = [], True
+        for n in range(1, int(cell(dh, d, 'item proc descline count') or 0) + 1):
+            kind, text, calc = cell(dh, d, 'descline%d' % n), cell(dh, d, 'desctexta%d' % n), cell(dh, d, 'desccalca%d' % n)
+            if calc not in values or not values[calc].lstrip('-').isdigit():
+                ok = False
+                break
+            v = int(values[calc])
+            if kind == '74' and text in d2r_text:
+                lines.append(d2r_text[text].replace('%+d', '%+d' % v).replace('%d', str(v)).replace('%%', '%'))
+            elif kind == '12':
+                lines.append('%d %s' % (v // 25, 'Seconds'))
+            else:
+                ok = False
+                break
+        if not ok:
+            continue
+        text = d2r_text[d[pk].strip()]
+        for line in lines:
+            text = text.replace('%s', line, 1)
+        out['IblisItemProc%d' % i] = text
+    report.append('strings       %d skills\' item proc text (%s)' % (len(out), ', '.join(sorted(out))))
+    return out
+
 
 def merge_update(out, table, head, rows):
     """Adds rows (row number -> {column: value}) to the mod's update patch of table, keyed by *row, merged with what
@@ -2359,6 +2408,7 @@ def main():
         world_changes(load, column, a, plans, fix, report, looked_up)
         for k in sorted(looked_up.used):
             d2r_lines.setdefault(k, d2r_lookup[k])
+        d2r_lines.update(item_proc_text(load, column, a, d2r_text, report))   # engine/patches/0250
         with open(os.path.join(a.out, 'strings', 'zz-d2r-lines.json'), 'w', encoding='utf-8') as f:
             json.dump(d2r_lines, f, indent=1, ensure_ascii=False)
         if looked_up.used:

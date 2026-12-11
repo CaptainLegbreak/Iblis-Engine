@@ -50,8 +50,8 @@ says it was.
 | **Chronicle in a party** | An item picked up by a party member counts for players in the game when it dropped. | **Done** (0235), on identifying, for the marked players still in the game and in the party. Marks still aren't saved with the item. |
 | **Search and pictures** | The Chronicle and loot filter screens have a search box and item pictures. | The Chronicle's search box (0231) and its item pictures, on hover (0232), and the loot filter's item search (0233) are **done**. The loot filter's list shows pictures on hover too (0237). |
 | **Preset loot filters** | Ready-made profiles, and import from the community. | **Done** (0248): three presets ship (Hide Junk, Midgame, Endgame; Claude's), with a Presets button and `/lootfilter presets`. Import works (clipboard). |
-| **Shrine, set and property text** | Shrine names and phrases; `sets.UIClass`; `properties.uiRangeType`; skilldesc's 5th dsc2 line, item proc text and the hireling icon. | Dropped. These are presentation, but shrine text and item proc lines show wrong or missing text. |
-| **Spell description lines** | `spelldescstr2`/`spelldesccolor` (11–12 misc items). | Dropped. Second description line missing on those items. |
+| **Shrine, set and property text** | Shrine names and phrases; `sets.UIClass`; `properties.uiRangeType`; skilldesc's 5th dsc2 line, item proc text and the hireling icon. | **Item proc text done** (0250: Metamorphosis's Mark of the Bear and of the Wolf show D2R's lines under their chance-to-cast line). **Shrines: nothing to port** (checked 2026-12-11): D2R's 23 shrines are 1.14d's, same codes, effects, rarity and levels; it moved their numbers into code (its blank Arg0/Arg1/Duration cells) and keys their names by string, which 1.14d's own names and phrases already give. `UIClass`, `uiRangeType` and the hireling icon are D2R's HD interface only. |
+| **Spell description lines** | `spelldescstr2`/`spelldesccolor` (11–12 misc items). | **Colour done** (0250): the use line takes D2R's colour (gold, or orange for the Token and the Worldstone Shards). `spelldescstr2` is D2R's controller text only ("...Controller" keys, and Malah's potion's own line, which 1.14d shows already): nothing for the mouse. |
 | **Belts' default columns** | Which potion each belt column takes by default. | **Done** (0249): a potion picked up with no column holding its kind goes to its default column while that is empty. |
 | **Achievements, cheats, AI tactics** | D2R systems (listed in Iblis-Resurrected's AGENTS.md). | Not looked into for this audit. Achievements are platform. |
 
@@ -109,7 +109,7 @@ Everything the audit listed for play and the screens is done, except:
 - **The Chronicle's marks** aren't saved with the item: one identified in a later game counts for no one, as in D2R.
 - **Presentation only, left out:** shrines' D2R string keys (1.14d's own shrine text applies; D2R moved the shrine
   arguments into code, which the tool doesn't carry), skilldesc's 5th `dsc2` line (written in the 4th's place when it is blank, so Miasma Chains shows
-  it since 2026-12-11; Decrepify, Iron Golem and Werewolf use all four) and item proc text (the Marks), misc.txt's `spelldesccolor` and controller `spelldescstr2`, `sets.UIClass`,
+  it since 2026-12-11; Decrepify, Iron Golem and Werewolf use all four) and misc.txt's controller `spelldescstr2` (the item proc text and `spelldesccolor` are done, 0250; shrines need nothing), `sets.UIClass`,
   `properties.uiRangeType`, skilldesc's `HireableIconCel`, achievements, cheats. (Chronicle rewards, once listed here, are done in classic art: 0243.)
 - **Preset loot filter profiles:** done (0248).
 

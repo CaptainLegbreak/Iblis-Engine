@@ -1,0 +1,100 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-11 05:22:13.561479393 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-11 05:18:13.551297633 -0800
+@@ -82,6 +82,8 @@
+ #include "FogApi2.h"
+ #include "D2WinApi2.h"
+ #include "D2LangDecls.h"
++#include "D2ItemDataTbl.h"   // Iblis Engine (0250)
++#include "D2CommonApi2.h"
+ 
+ 
+ 
+@@ -3479,6 +3481,24 @@
+ 
+ 
+ 
++// Iblis Engine: D2R's misc.txt spelldesccolor (engine/patches/0250): the colour of the use line a misc item's
++// spelldesc gives (Right Click to Read and the like), a colour code as the game's (4 gold, 8 orange). The mod's misc
++// column spelldesccolor, by the item's row among the misc items; with none the line keeps the item text's colour.
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++static void IBLIS_ColorFormulaLine(D2ItemsTxt* pRecord, Unicode* pBuffer, int nStart)
++{
++    static const int nColorColumn = IBLIS_ModColumnId("misc", "spelldesccolor");
++    D2ItemDataTbl* pItems = DATATBLS_GetItemDataTables();
++    if (!pItems || !pItems->pMisc || pRecord < pItems->pMisc)
++        return;
++    const int nRow = (int)(pRecord - pItems->pMisc);
++    const int nColor = IBLIS_ModColumnInt(nColorColumn, nRow, 0);
++    if (nColor <= 0 || nColor > 12 || !pBuffer[nStart].wChar)
++        return;
++    INV_PrefixColorCode(pBuffer + nStart, nColor);
++}
++
+ // 0x00486370
+ static void __stdcall INV_AppendItemFormulaText(D2UnitStrc* pItem, D2ItemsTxt* pRecord, Unicode* pBuffer)
+ {
+@@ -3495,6 +3515,10 @@
+ 
+     const Unicode* pSeparator = D2LANG_GetStringFromTblIndex(0xF9B);
+     const Unicode* pLineEnd = D2LANG_GetStringFromTblIndex(0xF9E);
++    int nStart = 0;   // Iblis Engine: where the line starts (0250); the first kind writes over the buffer
++    if (pRecord->nDescType != 1)
++        while (pBuffer[nStart].wChar)
++            ++nStart;
+     switch (pRecord->nDescType)
+     {
+     case 1:
+@@ -3551,6 +3575,7 @@
+         break;
+     }
+     }
++    IBLIS_ColorFormulaLine(pRecord, pBuffer, nStart);   // Iblis Engine: D2R's misc.txt spelldesccolor (0250)
+ }
+ 
+ // 0x004865D0
+diff -ruN a/Source/D2Client/Unknown_004E4670.cpp b/Source/D2Client/Unknown_004E4670.cpp
+--- a/Source/D2Client/Unknown_004E4670.cpp	2026-12-11 05:22:13.554292956 -0800
++++ b/Source/D2Client/Unknown_004E4670.cpp	2026-12-11 05:22:11.918038796 -0800
+@@ -357,6 +357,32 @@
+     return 1;
+ }
+ 
++// Iblis Engine: D2R's skilldesc "item proc text" (engine/patches/0250): the lines D2R writes with a chance-to-cast
++// line for a skill that has them (the Mark of the Bear and of the Wolf, which Metamorphosis casts), worked out by
++// tools/resurrected_tables.py into the mod's string IblisItemProc<the skill's row>; added to the line, up to its 256.
++extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);   // engine/platform/Mods.cpp
++static void IBLIS_AppendItemProcText(Unicode* pOut, int nSkillId)
++{
++    char szKey[32] = "IblisItemProc";
++    int n = 13;
++    char szDigits[12];
++    int d = 0;
++    unsigned int u = (unsigned int)nSkillId;
++    do { szDigits[d++] = (char)('0' + u % 10); u /= 10; } while (u && d < 11);
++    while (d)
++        szKey[n++] = szDigits[--d];
++    szKey[n] = 0;
++    const wchar_t* pText = 0;
++    if (!IBLIS_ModStringByKey(szKey, &pText) || !pText)
++        return;
++    int nAt = 0;
++    while (pOut[nAt].wChar)
++        ++nAt;
++    for (int i = 0; pText[i] && nAt < 255; ++i)
++        pOut[nAt++].wChar = (unsigned short)pText[i];
++    pOut[nAt].wChar = 0;
++}
++
+ // 0x004E4D80
+ static int __stdcall SKILLDESC_BuildStatText(D2UnitStrc* pUnit, D2StatListStrc* pStatList, int nStatId, int nLayer, int nValue, Unicode* pOut)
+ {
+@@ -638,6 +664,7 @@
+             return 0;
+ 
+         UNICODE_Sprintf(256, pOut, D2LANG_GetStringFromTblIndex(pRecord->wDescStrPos), nDisplay, 0, nLevel, D2LANG_GetStringFromTblIndex(SKILLDESC_GetSkillDescStringId(nSkillId, 0)));
++        IBLIS_AppendItemProcText(pOut, nSkillId);   // Iblis Engine: D2R's item proc text (0250)
+         break;
+     }
+     case 16:
