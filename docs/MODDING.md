@@ -506,6 +506,9 @@ the create screen for at most eight.
 - **Walking in towns** (`"townWalk": true`, engine/patches/0308-town-walk.patch): the class walks in a town when told
   to run, with its town walk; outside towns it runs as any class. Diablo has no run, and its players walk through
   Tristram with their town walk, so the Darkening's Diablo classes say it.
+- **Bows without arrows** (`"bowsNeedNoArrows": true`, engine/patches/0324-diablo-arrows.patch): the class's bows and
+  crossbows shoot with no quiver and spend nothing; Diablo II's arrow missile flies. Diablo's bows need no arrows, so
+  the Darkening's Diablo classes say it; Diablo II's classes still need theirs.
 - **A belt without a belt** (`"belt": 1`, engine/patches/0082-diablo-belt-eight.patch): the belts.txt row (0 to 6)
   the class's belt is while it wears none, in place of Diablo II's row 2 (four slots): its slots, where a potion goes
   when it is picked up or shift-clicked, and what falls out when a belt comes off. Diablo has no belts, its eight
@@ -939,7 +942,9 @@ hammer) and with a number of the blow's own (`nRollSeed`). The Darkening's gives
 blows and its four classes Diablo's swords and maces against undead and animals. Asked with phase 2 (engine/patches/0323-diablo-base-damage.patch),
 before Diablo II rolls the blow, it may give the blow's whole base damage itself, in place of Diablo II's roll, its
 Strength and enhanced damage bonuses and its critical strikes, knowing the base damage of the weapons in hand, the
-player's whole minimum and maximum damage and his enhanced damage percent; the Darkening's gives its classes Diablo's. Asked with `bRecovery`
+player's whole minimum and maximum damage and his enhanced damage percent; the Darkening's gives its classes Diablo's. The
+same phase 2 is asked with `bMissile` (engine/patches/0324-diablo-arrows.patch) as a player's arrow (a missile of his
+Attack) hits a monster, for the arrow's physical damage; no other phase follows it. Asked with `bRecovery`
 (engine/patches/0319-hit-recovery-rule.patch), it gives the chance that a landed hit gets its defender hit back
 (`nPhysDamage` the hit's whole damage), once Diablo II's exceptions are out (frozen, poison alone, a monster with no
 hit mode; a stunned unit always is); the Darkening's gives Diablo's: a monster at the hit's life of its level + 3, a

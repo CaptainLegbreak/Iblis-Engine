@@ -1,0 +1,176 @@
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-11 01:31:57.675496687 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-11 01:31:56.190511691 -0800
+@@ -389,6 +389,8 @@
+     *pY = nX;
+ }
+ 
++extern "C" int IBLIS_ModClassNoArrows(int nClass);   // engine/platform/Mods.cpp (Iblis Engine, 0324)
++
+ // 0x004C54F0
+ int __fastcall SKILLS_CanThrow(D2UnitStrc* pUnit)
+ {
+@@ -409,6 +411,11 @@
+     if (ITEMS_GetAmmoType(pWeapon))
+     {
+         bNoAmmo = 0;
++        // Iblis Engine (0324): a class whose bows need no arrows shoots without them (D2Game SKILLS_CanUseWeaponAmmo)
++        if (IBLIS_ModClassNoArrows((int)pUnit->dwClassId))
++        {
++            return 1;
++        }
+         if (!SKILLS_GetSkillIdFromSkill(UNITS_GetUsedSkill(pUnit), ".\\SKILLS\\Skills.cpp", 0xB6)
+             && STATLIST_UnitGetItemStatOrSkillStatValue(pWeapon, STAT_ITEM_MAGICARROW, 0))
+         {
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-11 01:31:57.878782391 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-11 01:25:24.108946926 -0800
+@@ -295,6 +295,7 @@
+ static D2UnitStrc* __stdcall SKILLS_GetOtherHandItem(int nBodyLoc, D2InventoryStrc* pInventory);
+ 
+ static BOOL __stdcall SKILLS_CheckWeaponTypes(D2UnitStrc* pUnit, D2SkillStrc* pSkill);
++static BOOL __stdcall SKILLS_IblisCheckWeaponTypes(D2UnitStrc* pUnit, D2SkillStrc* pSkill);
+ 
+ static BOOL D2Common_SKILLS_CheckShapeRestriction(D2UnitStrc* pUnit, D2SkillStrc* pSkill); // 0x00644060
+ 
+@@ -1019,6 +1020,10 @@
+     return INVENTORY_GetItemFromBodyLoc(pInventory, 5);
+ }
+ 
++extern "C" int IBLIS_ModClassNoArrows(int nClass);   // engine/platform/Mods.cpp (Iblis Engine, 0324)
++// Iblis Engine (0324): set by SKILLS_CheckWeaponTypes while it asks for a player whose class's bows need no arrows
++static int gbIblisNoArrows = 0;
++
+ // 0x00643D90
+ static BOOL __stdcall SKILLS_IsItemAllowedForSkill(D2UnitStrc* pItem, D2UnitStrc* pUnit, D2SkillsTxt* pSkillsTxtRecord, int nType)
+ {
+@@ -1078,7 +1083,7 @@
+ 
+             if (ITEMS_GetAmmoType(pItem))
+             {
+-                if (SKILLS_HasFlag(pSkillsTxtRecord, 16))
++                if (SKILLS_HasFlag(pSkillsTxtRecord, 16) || gbIblisNoArrows)   // Iblis Engine (0324): or no arrows needed
+                 {
+                     return TRUE;
+                 }
+@@ -1184,6 +1189,15 @@
+     return FALSE;
+ }
+ 
++// Iblis Engine (0324): SKILLS_CheckWeaponTypes, with a class whose bows need no arrows ("bowsNeedNoArrows") asked as such
++static BOOL __stdcall SKILLS_IblisCheckWeaponTypes(D2UnitStrc* pUnit, D2SkillStrc* pSkill)
++{
++    gbIblisNoArrows = pUnit && pUnit->dwUnitType == UNIT_PLAYER && IBLIS_ModClassNoArrows((int)pUnit->dwClassId);
++    const BOOL bResult = SKILLS_CheckWeaponTypes(pUnit, pSkill);
++    gbIblisNoArrows = 0;
++    return bResult;
++}
++
+ // 0x00644060
+ static BOOL D2Common_SKILLS_CheckShapeRestriction(D2UnitStrc* pUnit, D2SkillStrc* pSkill)
+ {
+@@ -3294,7 +3308,7 @@
+         return 2;
+     }
+ 
+-    if (!SKILLS_CheckWeaponTypes(pUnit, ptSkill))
++    if (!SKILLS_IblisCheckWeaponTypes(pUnit, ptSkill))
+     {
+         return 2;
+     }
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-11 01:31:57.884074245 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-11 01:31:56.186700551 -0800
+@@ -4020,6 +4020,11 @@
+ extern "C" void IBLIS_PullOnHit(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pOwner, D2UnitStrc* pDefender);   // Iblis Engine (SkillDruid.cpp, 0168)
+ 
+ extern "C" int IBLIS_StatIdByName(const char* szStat);   // D2Common DATATBLS/DataTbls.cpp (Iblis Engine, 0321)
++extern "C" void IBLIS_WeaponBaseDamage(D2UnitStrc* pUnit, int* pnMin, int* pnMax);   // UNIT/SUnitDmg.cpp (Iblis Engine, 0324)
++extern "C" int IBLIS_WeaponKinds(D2UnitStrc* pUnit);
++extern "C" int IBLIS_ModMissileDamageBaseFlat(int nLevelId, int nAttackerClass, int nAttackerLevel, int nAttackerStrength,
++    int nAttackerDexterity, int nDefenderClass, int nDefenderLevel, int nWeaponKinds, int nWeaponMin, int nWeaponMax,
++    int nDamageMin, int nDamageMax, int nDamagePercent, unsigned int nRollSeed);   // engine/platform/Mods.cpp (0324)
+ // 0x005AD730
+ void __fastcall MISSMODE_SetDamageFlags(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pDefender, D2DamageStrc* pDamage)
+ {
+@@ -4098,6 +4103,23 @@
+ 
+     MISSMODE_SetMissileHitFlags(pMissile, pDamage);
+ 
++    // Iblis Engine (0324): a place's "hitRule" may give a player's arrow (a missile of his Attack) on a monster its
++    // physical damage, in place of what Diablo II rolled for it (Diablo's own, for its classes)
++    if (pOwner && pOwner->dwUnitType == UNIT_PLAYER && pDefender && pDefender->dwUnitType == UNIT_MONSTER && !MISSILE_GetSkill(pMissile)
++        && UNITS_GetRoom(pOwner) && DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pOwner)) > 136)
++    {
++        int nWeaponMin, nWeaponMax;
++        IBLIS_WeaponBaseDamage(pOwner, &nWeaponMin, &nWeaponMax);
++        const int nBase = IBLIS_ModMissileDamageBaseFlat(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pOwner)), (int)pOwner->dwClassId,
++            STATLIST_UnitGetStatValue(pOwner, STAT_LEVEL, 0), STATLIST_UnitGetStatValue(pOwner, STAT_STRENGTH, 0),
++            STATLIST_UnitGetStatValue(pOwner, STAT_DEXTERITY, 0), (int)pDefender->dwClassId,
++            STATLIST_UnitGetStatValue(pDefender, STAT_LEVEL, 0), IBLIS_WeaponKinds(pOwner), nWeaponMin, nWeaponMax,
++            STATLIST_UnitGetStatValue(pOwner, STAT_MINDAMAGE, 0), STATLIST_UnitGetStatValue(pOwner, STAT_MAXDAMAGE, 0),
++            STATLIST_UnitGetStatValue(pOwner, STAT_ITEM_MAXDAMAGE_PERCENT, 0), (unsigned int)SEED_RollInRange(&pMissile->pSeed, 0, 0x7FFFFFFF));
++        if (nBase >= 0)
++            pDamage->dwPhysDamage = nBase;
++    }
++
+     // Iblis Engine (0321): a player with a mod's item_halfmissiledamage takes half a missile's damage (Diablo I's "of
+     // thieves" as Hellfire has it)
+     {
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-11 01:31:57.876256144 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-11 01:31:56.188822384 -0800
+@@ -1387,6 +1387,8 @@
+     return 0;
+ }
+ 
++extern "C" int IBLIS_ModClassNoArrows(int nClass);   // engine/platform/Mods.cpp (Iblis Engine, 0324)
++
+ // 0x0056C3F0
+ int __fastcall SKILLS_ConsumeWeaponOrAmmoQuantity(D2GameStrc* pGame, D2UnitStrc* pUnit)
+ {
+@@ -1398,6 +1400,11 @@
+         if (ITEMSIsA(pWeapon, ITEMTYPE_BOW) || ITEMSIsA(pWeapon, ITEMTYPE_CROSSBOW))
+         {
+             bNoBow = 0;
++            // Iblis Engine (0324): a class whose bows need no arrows spends none
++            if (IBLIS_ModClassNoArrows((int)pUnit->dwClassId))
++            {
++                return 1;
++            }
+         }
+ 
+         D2InventoryStrc* pInventory = pUnit->pInventory;
+@@ -1446,6 +1453,11 @@
+     if (ITEMS_GetAmmoType(pWeapon))
+     {
+         bNoAmmoItem = 0;
++        // Iblis Engine (0324): a class whose bows need no arrows shoots without them
++        if (IBLIS_ModClassNoArrows((int)pUnit->dwClassId))
++        {
++            return 1;
++        }
+         if (!SKILLS_GetSkillIdFromSkill(pSkill, ".\\SKILLS\\Skills.cpp", 1600) && STATLIST_UnitGetItemStatOrSkillStatValue(pWeapon, STAT_ITEM_MAGICARROW, 0))
+         {
+             return 1;
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-11 01:31:57.887496462 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-11 00:36:24.366603805 -0800
+@@ -1056,7 +1056,7 @@
+ 
+ // Iblis Engine (0318): what a player holds, for a combat.hit behaviour's damage: 1 a sword or a dagger in either hand,
+ // 2 a mace, club or hammer
+-static int IBLIS_WeaponKinds(D2UnitStrc* pUnit)
++extern "C" int IBLIS_WeaponKinds(D2UnitStrc* pUnit)   // Iblis Engine (0324): MissMode.cpp's too
+ {
+     if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER || !pUnit->pInventory)
+     {
+@@ -1106,7 +1106,7 @@
+ 
+ // Iblis Engine (0323): the base damage of a player's weapons in his hands (items.txt mindam and maxdam, or the
+ // two-handed ones), summed; 0 with none
+-static void IBLIS_WeaponBaseDamage(D2UnitStrc* pUnit, int* pnMin, int* pnMax)
++extern "C" void IBLIS_WeaponBaseDamage(D2UnitStrc* pUnit, int* pnMin, int* pnMax)   // Iblis Engine (0324): MissMode.cpp's too
+ {
+     *pnMin = *pnMax = 0;
+     if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER || !pUnit->pInventory)
