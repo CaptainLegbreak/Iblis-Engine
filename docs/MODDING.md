@@ -280,6 +280,18 @@ its owner while his life is above the percent, and off at or below it. 1.14d's p
 passive's stats while its aurastate is on, so its passive stats count only at low life. Give it a `passivestate` of
 its own as well. Checked for each player each game frame; no 1.14d passive has an aurastate.
 
+### Spell levels and half missile damage
+
+A mod's itemstatcost.txt can name two stats the engine reads by name (engine/patches/0321-classless-skills-half-missile.patch;
+1.14d's tables have neither, so nothing changes without them):
+
+- **`item_classlessskills`**: that many levels more to every skill of no class (skills.txt `charclass` empty) a player
+  has, as `item_allskills` adds to every skill. The Darkening: Diablo's spells, which no class owns (Angel's and
+  Arch-Angel's).
+- **`item_halfmissiledamage`**: a player with it above 0 takes half of every missile's damage (each element), halved
+  before the hit's damage is totalled and taken. The Darkening: "of thieves" and the Empyrean Band, as Hellfire has
+  them.
+
 ### Thrown potion stats
 
 A mod's itemstatcost.txt can name four stats the engine reads for thrown items (engine/patches/0186-potion-stats.patch;
