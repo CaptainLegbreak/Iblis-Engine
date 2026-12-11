@@ -113,6 +113,7 @@ struct ModClass
     bool bNoSkillPoints = false;
     int nBelt = -1;                // "belt": the belts.txt row (0 to 6) used while no belt is worn, -1 Diablo II's (0082)
     bool bTownWalk = false;        // "townWalk": true: in a town it walks, never runs (Diablo has no run) (0308)
+    bool bNoArrows = false;        // "bowsNeedNoArrows": true: its bows shoot with no arrows, none spent (Diablo's bows) (0324)
     int nSpellManaPercent = 100;   // "spellManaPercent": the part of a skill's mana cost it pays, before the row's minmana (0312)
     int nManaAdd = 0;              // "manaAdd": mana a new character has on top of its Energy, in 256ths (0091)
     bool bDiabloExperience = false;          // "experienceRule": "diablo": a kill's experience by Diablo's rule (0093)
@@ -1549,6 +1550,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"belt\" that isn't a belts.txt row from 0 to 6.");
                 tClass.nBelt = (int)pBelt->fValue;
             }
+            if (const Json* pNoArrows = tItem.Get("bowsNeedNoArrows"))
+            {
+                if (pNoArrows->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"bowsNeedNoArrows\" that isn't true or false.");
+                tClass.bNoArrows = pNoArrows->bValue;
+            }
             if (const Json* pTownWalk = tItem.Get("townWalk"))
             {
                 if (pTownWalk->eType != Json::Bool)
@@ -2609,6 +2616,14 @@ extern "C" int IBLIS_ModClassBelt(int nClass)
     return pClass && pClass->nBelt >= 0 ? pClass->nBelt : 2;
 }
 
+// Whether a class's bows shoot with no arrows and spend none ("bowsNeedNoArrows": true): Diablo's bows need no quiver
+// (D2Game and D2Client SKILLS, engine/patches/0324)
+extern "C" int IBLIS_ModClassNoArrows(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && pClass->bNoArrows;
+}
+
 // Whether a class walks in a town when told to run ("townWalk": true): Diablo has no run, and in its town its players
 // walk with their town walk. 0 for every other class, which runs there as in 1.14d. D2Game/PLAYER/PlrModes.cpp
 // (engine/patches/0308)
@@ -3222,7 +3237,25 @@ extern "C" int IBLIS_ModHitRecoveryFlat(int nLevelId, int nAttackerType, int nAt
 // A player's melee blow on a monster in level nLevelId: its whole base damage (256ths) from the place's "hitRule"
 // (D2Game/UNIT/SUnitDmg.cpp SUNITDMG_FillDamageValues, engine/patches/0323), in place of Diablo II's roll and bonuses;
 // -1 where none gives it
+static int ModDamageBase(int bMissile, int nLevelId, int nAttackerClass, int nAttackerLevel, int nAttackerStrength,
+    int nAttackerDexterity, int nDefenderClass, int nDefenderLevel, int nWeaponKinds, int nWeaponMin, int nWeaponMax,
+    int nDamageMin, int nDamageMax, int nDamagePercent, unsigned int nRollSeed);
 extern "C" int IBLIS_ModDamageBaseFlat(int nLevelId, int nAttackerClass, int nAttackerLevel, int nAttackerStrength,
+    int nAttackerDexterity, int nDefenderClass, int nDefenderLevel, int nWeaponKinds, int nWeaponMin, int nWeaponMax,
+    int nDamageMin, int nDamageMax, int nDamagePercent, unsigned int nRollSeed)
+{
+    return ModDamageBase(0, nLevelId, nAttackerClass, nAttackerLevel, nAttackerStrength, nAttackerDexterity, nDefenderClass,
+        nDefenderLevel, nWeaponKinds, nWeaponMin, nWeaponMax, nDamageMin, nDamageMax, nDamagePercent, nRollSeed);
+}
+// A player's arrow (a missile of his Attack) on a monster: the same, with bMissile (D2Game MissMode.cpp, engine/patches/0324)
+extern "C" int IBLIS_ModMissileDamageBaseFlat(int nLevelId, int nAttackerClass, int nAttackerLevel, int nAttackerStrength,
+    int nAttackerDexterity, int nDefenderClass, int nDefenderLevel, int nWeaponKinds, int nWeaponMin, int nWeaponMax,
+    int nDamageMin, int nDamageMax, int nDamagePercent, unsigned int nRollSeed)
+{
+    return ModDamageBase(1, nLevelId, nAttackerClass, nAttackerLevel, nAttackerStrength, nAttackerDexterity, nDefenderClass,
+        nDefenderLevel, nWeaponKinds, nWeaponMin, nWeaponMax, nDamageMin, nDamageMax, nDamagePercent, nRollSeed);
+}
+static int ModDamageBase(int bMissile, int nLevelId, int nAttackerClass, int nAttackerLevel, int nAttackerStrength,
     int nAttackerDexterity, int nDefenderClass, int nDefenderLevel, int nWeaponKinds, int nWeaponMin, int nWeaponMax,
     int nDamageMin, int nDamageMax, int nDamagePercent, unsigned int nRollSeed)
 {
@@ -3243,6 +3276,7 @@ extern "C" int IBLIS_ModDamageBaseFlat(int nLevelId, int nAttackerClass, int nAt
     tHit.nDefenderType = 1;
     tHit.szDefenderClass = HitClassName(1, nDefenderClass);
     tHit.nDefenderLevel = nDefenderLevel;
+    tHit.bMissile = bMissile;
     tHit.bDamage = 1;
     tHit.nDamagePhase = 2;
     tHit.nWeaponKinds = nWeaponKinds;
