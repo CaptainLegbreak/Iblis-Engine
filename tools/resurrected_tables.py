@@ -392,6 +392,47 @@ def engine_int_columns(a, plans, renamed, report):
         report.append('%-13s %3d rows with the engine\'s columns %s' % (table, len(rows), ', '.join(n for n, _ in cols)))
 
 
+# D2R's soundenviron.txt rows with InheritEnvrionment (3.4: ESOUNDENVIRON_INHERIT_DESECRATED, a terrorized area's
+# music, ambience and events over the area's own reverb; engine/patches/0253), as rows the mod adds. 1.14d's columns
+# only; a sound 1.14d's sounds.txt lacks takes the 1.14d row playing the same file (music_desecrated is
+# common\options.flac, 1.14d's music_options: common\options.wav), else keeps D2R's name for resurrected_sounds.py
+SOUND_ENVIRON_COLUMNS = ['Handle', 'Song', 'Day Ambience', 'Night Ambience', 'Day Event', 'Night Event', 'Event Delay']
+
+
+def sound_environ_rows(a, report):
+    if not any(n.lower() == 'soundenviron.txt' for n in os.listdir(a.d2r)):
+        return
+    dh, dr = load(a.d2r, 'soundenviron')
+    if 'InheritEnvrionment' not in dh:
+        return
+    sh, sr = load(a.d2r, 'sounds')
+    bh, br = load(a.base, 'sounds')
+    have = {r[0].lower(): r[0] for r in br if r}
+    stem = lambda f: re.sub(r'\.(flac|wav)$', '', f.replace('/', '\\').lower())
+    by_file = {}
+    for r in br:
+        if r and len(r) > 2:
+            by_file.setdefault(stem(r[bh.index('FileName')]), r[0])
+    d2r_file = {r[0].lower(): r[sh.index('FileName')] for r in sr if r and sh.index('FileName') < len(r)}
+
+    def sound(v):
+        if not v or v.lower() in have:
+            return have.get(v.lower(), v)
+        return by_file.get(stem(d2r_file.get(v.lower(), '')), v)
+
+    rows = []
+    for r in dr:
+        if r and r[0] and dh.index('InheritEnvrionment') < len(r) and r[dh.index('InheritEnvrionment')] == '1':
+            rows.append([r[0]] + [sound(r[dh.index(c)]) if c != 'Event Delay' else r[dh.index(c)]
+                                  for c in SOUND_ENVIRON_COLUMNS[1:]])
+    if rows:
+        with open(os.path.join(a.out, 'patches', 'base', 'soundenviron.patch.txt'), 'w', encoding='latin-1', newline='') as f:
+            for row in [SOUND_ENVIRON_COLUMNS] + rows:
+                f.write('\t'.join(row) + '\r\n')
+    report.append('%-13s %3d rows with InheritEnvrionment (a terrorized area\'s music): %s' % (
+        'soundenviron', len(rows), '; '.join('%s song %s' % (r[0], r[1]) for r in rows)))
+
+
 # D2R's monstats2 SpawnUniqueMod: a unique mod every monster of the class gets when it spawns. D2R's only one is
 # hidedead (Bone Wall, the Hydras, the Valkyrie, the Shadows, the Druid's summons...), whose handler (umod 44) does
 # nothing but turn on the hidedead state, so the dead summon isn't drawn or targeted. 1.14d's unique mod handlers stop
@@ -2443,6 +2484,7 @@ def main():
     manifest['showMaxSockets'] = True
     engine_int_columns(a, plans, renamed, report)   # D2R's number columns the engine keeps (engine/patches/0218)
     belt_defaults(a, plans, report)   # D2R's belts' default columns (engine/patches/0249)
+    sound_environ_rows(a, report)   # a terrorized area's music (engine/patches/0253)
     spawn_unique_states(a, plans, report)   # D2R's SpawnUniqueMod as the state it turns on (engine/patches/0230)
     consume_bonuses(a, plans, report)   # monpet.txt's Consume bonuses as monstats.txt columns (engine/patches/0225)
     manifest['lootFilter'] = loot_filter(load, column, a, report)   # D2R's loot filter (engine/patches/0214)

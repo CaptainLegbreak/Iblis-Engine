@@ -1,0 +1,95 @@
+diff -ruN a/Source/D2Client/UI/SkillDesc.cpp b/Source/D2Client/UI/SkillDesc.cpp
+--- a/Source/D2Client/UI/SkillDesc.cpp	2026-12-11 08:42:19.472247617 -0800
++++ b/Source/D2Client/UI/SkillDesc.cpp	2026-12-11 08:41:42.317385703 -0800
+@@ -859,6 +859,8 @@
+     return nCycle < 1 || nCycle > 3;
+ }
+ 
++extern "C" int IBLIS_PlayerMusicEnviron();   // Iblis Engine (0253): UNIT/UnitMode.cpp
++
+ // 0x004E42E0
+ void __fastcall SKILLDESC_UpdateEnvironSounds(unsigned int dwTick)
+ {
+@@ -882,7 +884,7 @@
+         bNight = 1;
+         break;
+     }
+-    const int nEnviron = UNITMODE_GetPlayerSoundEnviron();
++    const int nEnviron = IBLIS_PlayerMusicEnviron();   // Iblis Engine (0253): a terrorized area's ambience and events
+     D2SoundEnvironTxtStrc* pEnv = SOUNDHDR_GetSoundEnvironTxtRecord(nEnviron);
+     if (pEnv)
+     {
+diff -ruN a/Source/D2Client/UNIT/UnitMode.cpp b/Source/D2Client/UNIT/UnitMode.cpp
+--- a/Source/D2Client/UNIT/UnitMode.cpp	2026-12-11 08:42:19.303360674 -0800
++++ b/Source/D2Client/UNIT/UnitMode.cpp	2026-12-11 08:41:42.316392441 -0800
+@@ -1208,6 +1208,26 @@
+     SOUNDINST_RefreshGroupTimers();
+ }
+ 
++// Iblis Engine: D2R's terrorized zone sound (engine/patches/0253). Coming into a terrorized area, D2R plays
++// desecrated_enter (sound 4738) and applies soundenviron.txt row 75, ESOUNDENVIRON_INHERIT_DESECRATED (0x14010CA39);
++// a row with InheritEnvrionment keeps the area's environment and brings its own song, ambience and events
++// (0x1401B6C20, build 95032). The row the music, ambience and events come from: that one in a terrorized area when the
++// mod's soundenviron.txt has it, else the area's own (UNITMODE_GetPlayerSoundEnviron). Reverb and footsteps keep the
++// area's
++extern "C" int IBLIS_ModSoundEnvironByHandle(const char* szHandle);   // engine/platform/Mods.cpp
++extern "C" int IBLIS_TerrorLevelForGame(int nLevel, int nActMask);
++extern "C" int IBLIS_TerrorZoneFirstLevel();
++extern int gnIblisTerrorActs;   // UI/text.cpp
++extern "C" int IBLIS_PlayerMusicEnviron()
++{
++    const int nEnviron = UNITMODE_GetPlayerSoundEnviron();
++    const int nLevelId = UNITMODE_GetPlayerLevelId();
++    if (!nLevelId || IBLIS_TerrorZoneFirstLevel() < 0 || !IBLIS_TerrorLevelForGame(nLevelId, gnIblisTerrorActs))
++        return nEnviron;
++    const int nTerror = IBLIS_ModSoundEnvironByHandle("ESOUNDENVIRON_INHERIT_DESECRATED");
++    return nTerror >= 0 ? nTerror : nEnviron;
++}
++
+ 
+ // Iblis Engine: auto gold pickup, D2R's option (D2Client\src\Game\AutoGoldManager.cpp), off unless -autogold is given.
+ // Gold on the ground within the server's pick-up reach (4, no collision, so the server picks it up where the
+diff -ruN a/Source/D2Client/Unknown_004DCAA0.cpp b/Source/D2Client/Unknown_004DCAA0.cpp
+--- a/Source/D2Client/Unknown_004DCAA0.cpp	2026-12-11 08:42:18.618791213 -0800
++++ b/Source/D2Client/Unknown_004DCAA0.cpp	2026-12-11 08:41:42.316618894 -0800
+@@ -16,6 +16,10 @@
+ D2TimedHintStrc gtTimedHint;                                                                        // 0x007C89E4
+ int gnSpeechLevelId;                                                                                      // 0x007C8A04
+ 
++extern "C" int IBLIS_PlayerMusicEnviron();   // Iblis Engine (0253): UNIT/UnitMode.cpp
++extern "C" int IBLIS_ModSoundByName(const char* szSound);
++static int gbIblisInTerror;   // Iblis Engine (0253): the player was in a terrorized area at the last update
++
+ int __fastcall SOUNDINST_IsTypeOneSound(int nHandle);                                                                  // 0x004B9590
+ int __fastcall SOUNDINST_FindSoundHandle(int nId);                                                                     // 0x004B9610
+ int __fastcall SOUNDINST_PlaySound(int nSoundId, D2UnitStrc* pUnit, int nArg2, int nArg3, int nArg4);           // 0x004B9A00
+@@ -47,8 +51,20 @@
+         gdwLevelEnterTick = dwTick;
+     }
+ 
++    // Iblis Engine (0253): a terrorized area's song is its soundenviron.txt row's (UNIT/UnitMode.cpp), and coming into
++    // one plays desecrated_enter, as D2R does
++    const int nMusicEnviron = IBLIS_PlayerMusicEnviron();
++    const int bTerror = nMusicEnviron != UNITMODE_GetPlayerSoundEnviron();
++    if (bTerror && !gbIblisInTerror)
++    {
++        const int nEnter = IBLIS_ModSoundByName("desecrated_enter");
++        if (nEnter > 0)
++            SOUNDINST_PlaySound(nEnter, 0, 0, 0, 0);
++    }
++    gbIblisInTerror = bTerror;
++
+     int nSong = 0;
+-    D2SoundEnvironTxtStrc* pSoundEnvironTxtRecord = SOUNDHDR_GetSoundEnvironTxtRecord(UNITMODE_GetPlayerSoundEnviron());
++    D2SoundEnvironTxtStrc* pSoundEnvironTxtRecord = SOUNDHDR_GetSoundEnvironTxtRecord(nMusicEnviron);
+     if (pSoundEnvironTxtRecord)
+     {
+         nSong = pSoundEnvironTxtRecord->nSong;
+@@ -224,6 +240,7 @@
+     gdwSongStartTick = 0;
+     gnCurrentSongId = 0;
+     gnSongLevelId = 0;
++    gbIblisInTerror = 0;   // Iblis Engine (0253)
+     gdwSongPositionTick = 0;
+     gnGlobal_007C89E4 = 0;
+     gnSpeechLevelId = 0;
