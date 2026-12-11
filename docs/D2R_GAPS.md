@@ -108,8 +108,8 @@ Everything the audit listed for play and the screens is done, except:
   cap either. Porting from that third-party code is the owner's call (as for 0170).
 - **The Chronicle's marks** aren't saved with the item: one identified in a later game counts for no one, as in D2R.
 - **Presentation only, left out:** shrines' D2R string keys (1.14d's own shrine text applies; D2R moved the shrine
-  arguments into code, which the tool doesn't carry), skilldesc's 5th `dsc2` line (Decrepify, Iron Golem, Miasma Chains,
-  Werewolf) and item proc text (the Marks), misc.txt's `spelldesccolor` and controller `spelldescstr2`, belts'
+  arguments into code, which the tool doesn't carry), skilldesc's 5th `dsc2` line (written in the 4th's place when it is blank, so Miasma Chains shows
+  it since 2026-12-11; Decrepify, Iron Golem and Werewolf use all four) and item proc text (the Marks), misc.txt's `spelldesccolor` and controller `spelldescstr2`, belts'
   `defaultItemType`/`Code` columns (read by no 1.14d-shaped code found; D2R's HD belt), `sets.UIClass`,
   `properties.uiRangeType`, skilldesc's `HireableIconCel`, Chronicle rewards (HD cosmetics), achievements, cheats.
 - **Preset loot filter profiles:** none ships; import works.
@@ -153,3 +153,11 @@ The engine on the PC was replaced at #513 (0239's Werebear, 0240's Dragon finish
 
 The engine on the PC was replaced at #516 (0241's Twister stun); the mod's files are R11's, unchanged. The exe at #513
 is `D:\Diablo II\_old\IblisEngine64-resurrected-r11b.exe`.
+
+Rebuilt again at #519 (R12): the tables tool from main (0242's `numunderlings` on 18 monsters); the mod differs from
+R11's only in `patches/update/monstats.patch.txt`, checked by MD5 as before. The exe is main at #519 (0239-0242). R11's
+mod is `D:\Diablo II\_old\iblis-resurrected-r11`, the exe at #516 `IblisEngine64-resurrected-r11c.exe`.
+
+Rebuilt again at #521 (R13): the tables tool from main (Miasma Chains' fifth dsc2 line in its blank fourth); the mod
+differs from R12's only in `patches/base/skilldesc.patch.txt`, checked by MD5 as before. The exe is unchanged (#519).
+R12's mod is `D:\Diablo II\_old\iblis-resurrected-r12`.
