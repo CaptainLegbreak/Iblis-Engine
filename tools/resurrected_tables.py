@@ -1673,9 +1673,11 @@ def main():
     ap.add_argument('--token', default='NE')
     ap.add_argument('--strings')
     ap.add_argument('--armor')
-    ap.add_argument('--row-excel', help="a classic mod's data/global/excel folder (the IblisRoW mod's): its weapons, armor, misc, "
-                    "uniqueitems and setitems rows' art cells (invfile, flippyfile, uniqueinvfile, setinvfile), missiles' CelFile and overlay's "
-                    "Filename, by key, over D2R's (R6)")
+    ap.add_argument('--row-excel', action='append', default=[],
+                    help="a classic mod's data/global/excel folder (the IblisRoW mod's): its weapons, armor, misc, "
+                    "uniqueitems and setitems rows' art cells (invfile, flippyfile, uniqueinvfile, setinvfile), missiles' "
+                    "draw columns and overlay's, by key, over D2R's (R6). May be given again: a later folder's cells win "
+                    "(the rebuilt Warlock effects, whose excel/overlay.txt holds only the key and the columns it changes)")
     ap.add_argument('--legacy-ui', help="D2R's data/global/ui folder: the 10x10 stash's art and grid")
     ap.add_argument('--row-ui', help="the IblisRoW mod's data/global/ui folder: D2R's gem, material and rune stash tabs "
                     "in classic art, with their slots from its bankexpansionlayout.json (engine/patches/0210)")
@@ -1700,8 +1702,10 @@ def main():
             with open(a.armor, encoding='latin-1', newline='') as f:
                 rows = [line.rstrip('\r\n').split('\t') for line in f if line.strip('\r\n')]
             dh, dr = rows[0], rows[1:]
-        row_art = os.path.join(a.row_excel, table + '.txt') if a.row_excel else ''
-        if table in ROW_ART_TABLES and os.path.exists(row_art):
+        for row_dir in a.row_excel:   # in order: a later folder's cells win
+            row_art = os.path.join(row_dir, table + '.txt')
+            if table not in ROW_ART_TABLES or not os.path.exists(row_art):
+                continue
             # R6 (2026-12-10, Claude): a classic mod's tables (IblisRoW's) give D2R's new items and missiles classic art
             # where D2R's rows name art its legacy files lack (invbbb, invmsk, Miasma Chains' ChainLightning): its art
             # cells, by key, over D2R's; every other cell stays D2R's
