@@ -1,0 +1,81 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 23:58:06.593676450 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-10 23:58:05.010843768 -0800
+@@ -1077,10 +1077,51 @@
+         {
+             nKinds |= 2;
+         }
++        // Iblis Engine (0323): 4 a staff, 8 any weapon, 16 a shield, 32 a bow (for a rule's base damage)
++        if (ITEMSIsA(pItem, ITEMTYPE_STAFF))
++        {
++            nKinds |= 4;
++        }
++        if (ITEMSIsA(pItem, ITEMTYPE_WEAPON))
++        {
++            nKinds |= 8;
++        }
++        if (ITEMSIsA(pItem, ITEMTYPE_ANY_SHIELD))
++        {
++            nKinds |= 16;
++        }
++        if (ITEMSIsA(pItem, ITEMTYPE_BOW))
++        {
++            nKinds |= 32;
++        }
+     }
+     return nKinds;
+ }
+ 
++extern "C" int IBLIS_ModDamageBaseFlat(int nLevelId, int nAttackerClass, int nAttackerLevel, int nAttackerStrength,
++    int nAttackerDexterity, int nDefenderClass, int nDefenderLevel, int nWeaponKinds, int nWeaponMin, int nWeaponMax,
++    int nDamageMin, int nDamageMax, int nDamagePercent, unsigned int nRollSeed);   // Iblis Engine: engine/platform/Mods.cpp (0323)
++
++// Iblis Engine (0323): the base damage of a player's weapons in his hands (items.txt mindam and maxdam, or the
++// two-handed ones), summed; 0 with none
++static void IBLIS_WeaponBaseDamage(D2UnitStrc* pUnit, int* pnMin, int* pnMax)
++{
++    *pnMin = *pnMax = 0;
++    if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER || !pUnit->pInventory)
++        return;
++    for (int nLoc = 4; nLoc <= 5; ++nLoc)
++    {
++        D2UnitStrc* pItem = INVENTORY_GetItemFromBodyLoc(pUnit->pInventory, nLoc);
++        if (!pItem || !ITEMSIsA(pItem, ITEMTYPE_WEAPON))
++            continue;
++        D2ItemsTxt* pTxt = DATATBLS_GetItemsTxtRecord(pItem->dwClassId);
++        if (!pTxt)
++            continue;
++        *pnMin += pTxt->nMinDam ? pTxt->nMinDam : pTxt->n2HandMinDam;
++        *pnMax += pTxt->nMaxDam ? pTxt->nMaxDam : pTxt->n2HandMaxDam;
++    }
++}
++
+ // Iblis Engine (0318): the level a unit stands in, for the place's rules
+ static int IBLIS_UnitLevelId(D2UnitStrc* pUnit)
+ {
+@@ -1196,6 +1237,25 @@
+     }
+     if(!(pDamage->dwHitFlags&1))
+     {
++        // Iblis Engine (0323): a place's "hitRule" may give a player's melee blow on a monster its own base damage, in
++        // place of Diablo II's roll, bonuses and critical strikes (Diablo's own, for its classes)
++        if (!nWeapon && nAttackerType == UNIT_PLAYER && nDefenderType == UNIT_MONSTER && IBLIS_UnitLevelId(pAttacker) > 136)
++        {
++            int nWeaponMin, nWeaponMax;
++            IBLIS_WeaponBaseDamage(pAttacker, &nWeaponMin, &nWeaponMax);
++            const int nBase = IBLIS_ModDamageBaseFlat(IBLIS_UnitLevelId(pAttacker), (int)pAttacker->dwClassId,
++                STATLIST_UnitGetStatValue(pAttacker, STAT_LEVEL, 0), STATLIST_UnitGetStatValue(pAttacker, STAT_STRENGTH, 0),
++                STATLIST_UnitGetStatValue(pAttacker, STAT_DEXTERITY, 0), (int)pDefender->dwClassId,
++                STATLIST_UnitGetStatValue(pDefender, STAT_LEVEL, 0), IBLIS_WeaponKinds(pAttacker), nWeaponMin, nWeaponMax,
++                STATLIST_UnitGetStatValue(pAttacker, STAT_MINDAMAGE, 0), STATLIST_UnitGetStatValue(pAttacker, STAT_MAXDAMAGE, 0),
++                STATLIST_UnitGetStatValue(pAttacker, STAT_ITEM_MAXDAMAGE_PERCENT, 0),
++                (unsigned int)SEED_RollInRange(&pAttacker->pSeed, 0, 0x7FFFFFFF));
++            if (nBase >= 0)
++            {
++                pDamage->dwPhysDamage = nBase;
++                goto elemental;
++            }
++        }
+         pDamage->dwPhysDamage=SUNITDMG_ApplyDamageBonuses(pAttacker,1,0,0,0,pDamage->dwEnDmgPct,pDamage->dwPhysDamage,nSrcDam);
+         if(!nWeapon)
+         {

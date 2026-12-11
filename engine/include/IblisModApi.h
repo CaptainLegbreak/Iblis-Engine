@@ -232,6 +232,16 @@ typedef struct IblisHitChance
      * chance it is (0 never, 100 always). The attacker may be none (nAttackerType -1). Diablo II's exceptions stand
      * first: a frozen unit, poison alone, a monster with no hit mode; a stunned one is always hit back. */
     int bRecovery;
+    /* engine/patches/0323: with bDamage, nDamagePhase 2, before Diablo II rolls a player's melee blow on a monster: the
+     * behaviour may give the blow's whole base damage itself (nPhysDamage, 256ths, returning 1 with nChance 1), in
+     * place of Diablo II's roll, its bonuses (Strength, enhanced damage) and its critical strikes; phase 1 still follows.
+     * It gets the base damage of the weapons in his hands (items.txt, summed; 0 with none), his whole minimum and
+     * maximum damage (the mindamage and maxdamage stats: those plus the items' flat damage, Diablo II's 1 to 2 with no
+     * weapon) and his items' enhanced damage percent (item_maxdamage_percent); nWeaponKinds adds 4 a staff, 8 any
+     * weapon, 16 a shield, 32 a bow; nRollSeed is the blow's own. */
+    int nWeaponMin, nWeaponMax;
+    int nDamageMin, nDamageMax;
+    int nDamagePercent;
 } IblisHitChance;
 typedef int (*IblisHitChanceFn)(IblisHitChance* pHit);
 
