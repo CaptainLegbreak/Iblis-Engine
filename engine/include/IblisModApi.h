@@ -730,6 +730,12 @@ typedef struct IblisEngine
      * own object.operate behaviour runs, so a barrel sets off the next). Call it after ObjectSetMode, so a burst
      * coming back finds this one used. 1 when done. */
     int (*ObjectBurst)(int nRadius, int nPlayerMin, int nPlayerMax, int nMonsterMin, int nMonsterMax, const char* szElement);
+    /* engine/patches/0332, from an object.operate behaviour (or a skill.cast's player): one of the player's items in
+     * his inventory or belt (an IblisUserItem's nItemId) is made again as the base szCode where it lies, as Diablo II's
+     * Transmogrify makes its own: a normal item of its level and seed, in its cells or belt slot (elsewhere if they're
+     * taken); only a base of the same inventory size. Diablo's Eldritch shrine turning his potions into Rejuvenation.
+     * 1 when done. */
+    int (*UserItemSetBase)(unsigned int nItemId, const char* szCode);
 } IblisEngine;
 /* UserItemInfo's item (0198) */
 typedef struct IblisItemAffix

@@ -1,0 +1,83 @@
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-11 11:58:04.450599234 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-11 11:57:59.176937888 -0800
+@@ -5869,6 +5869,37 @@
+     return 0;
+ }
+ 
++// Iblis Engine 0332: an item of the player's (in his inventory or belt) made again as another base where it lies, as
++// D2GAME_Transmogrify makes its own (its level and seed kept, a normal item); in the belt, back in its slot; 1 when done
++extern "C" int IBLIS_ItemSetBaseFlat(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem, int nItemId)
++{
++    if (!pGame || !pUnit || !pItem || pItem->dwUnitType != UNIT_ITEM || !pUnit->pInventory
++        || !INVENTORY_CompareWithItemsParentInventory(pUnit->pInventory, pItem))
++        return 0;
++    const int bBelt = pItem->dwAnimMode == IMODE_INBELT;
++    if (!bBelt && pItem->dwAnimMode != IMODE_STORED)
++        return 0;
++    D2ItemDropStrc itemDrop;
++    ITEMMODE_InitItemDropFromItem(nItemId, pGame, pItem, &itemDrop);
++    ITEMMODE_RemoveItemAndNotify(pGame, pUnit, pItem);
++    D2UnitStrc* pNewItem = D2GAME_CreateItemEx(pGame, &itemDrop, 0);
++    if (!pNewItem)
++        return 0;
++    if (bBelt)
++    {
++        int nStatus = 0;
++        if (ITEMMODE_PlaceCursorItemInBelt(pGame, pUnit, pNewItem->dwUnitId, itemDrop.nX, 0, &nStatus))
++            return 1;
++    }
++    ITEMS_SetInvPage(pNewItem, 0);
++    if (!bBelt && D2GAME_PlaceItem(".\\ITEMS\\ItemMode.cpp", __LINE__, pGame, pUnit, pNewItem->dwUnitId, itemDrop.nX, itemDrop.nY, 0, 1, 0))
++        return 1;
++    if (D2GAME_PlaceItem(".\\ITEMS\\ItemMode.cpp", __LINE__, pGame, pUnit, pNewItem->dwUnitId, 0, 0, 1, 1, 0))
++        return 1;
++    ITEMMODE_DropCursorItem(pGame, pUnit, pNewItem->dwUnitId);
++    return 1;
++}
++
+ // 0x00562F30
+ int __fastcall ITEMMODE_RecoverCorpseItems(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pCorpse)
+ {
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-11 11:58:04.544262541 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-11 11:57:59.177937531 -0800
+@@ -3448,6 +3448,38 @@
+     return 0;
+ }
+ 
++// Iblis Engine 0332: one of the player's items made again as another base where it lies (ItemMode.cpp
++// IBLIS_ItemSetBaseFlat), as Diablo's Eldritch shrine turns his potions into Rejuvenation; 1 when done
++extern "C" int IBLIS_ItemSetBaseFlat(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem, int nItemId);
++extern "C" int IBLIS_UserItemSetBase(unsigned int nItemId, const char* szCode)
++{
++    if (!gpIblisSkillUnit || !gpIblisSkillGame || !gpIblisSkillUnit->pInventory || !szCode || !*szCode)
++        return 0;
++    unsigned int dwCode = 0;
++    int bEnded = 0;
++    for (int i = 0; i < 4; ++i)
++    {
++        if (!bEnded && !szCode[i])
++            bEnded = 1;
++        dwCode |= (unsigned int)(unsigned char)(bEnded ? ' ' : szCode[i]) << (8 * i);
++    }
++    int nClassId = -1;
++    D2ItemsTxt* pNew = DATATBLS_GetItemRecordFromItemCode(dwCode, &nClassId);
++    if (!pNew || nClassId < 0)
++        return 0;
++    for (D2UnitStrc* pItem = INVENTORY_GetFirstItem(gpIblisSkillUnit->pInventory); pItem; pItem = INVENTORY_GetNextItem(pItem))
++        if (pItem->dwUnitType == UNIT_ITEM && pItem->dwUnitId == nItemId)
++        {
++            D2ItemsTxt* pOld = DATATBLS_GetItemsTxtRecord(pItem->dwClassId);
++            if (!pOld || pOld->nInvWidth != pNew->nInvWidth || pOld->nInvHeight != pNew->nInvHeight)
++                return 0;
++            if (pItem == gpIblisSkillItemTarget)
++                gpIblisSkillItemTarget = 0;
++            return IBLIS_ItemSetBaseFlat(gpIblisSkillGame, gpIblisSkillUnit, pItem, nClassId);
++        }
++    return 0;
++}
++
+ // the player moved to a square of his Diablo I level (2 x 2 sub-tiles from its corner), the nearest free place to it
+ extern "C" int IBLIS_UserTeleport(int nSquareX, int nSquareY)
+ {
