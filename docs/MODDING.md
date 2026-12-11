@@ -884,7 +884,9 @@ Diablo II's own unseen trap monster appears on a square of his Diablo I level at
 skills.txt skill at him at the skill level given, and goes after the frames given (a `skill.damage` behaviour reads the
 level as its caster's): the Darkening's trapped chests and wall traps. `ObjectBurst` (engine/patches/0331-object-burst.patch) makes the
 object burst: the players and monsters near it take damage of an element, each from its own range, and the objects of
-its row near it are set off in turn (Diablo's exploding barrels).
+its row near it are set off in turn (Diablo's exploding barrels). `UserItemSetBase` (engine/patches/0332-item-base.patch)
+makes one of the operating player's items again as another base of the same size where it lies, in his inventory or
+belt (Diablo's Eldritch shrine).
 
 A skill's damage can come from its caster (engine/patches/0313-skill-damage.patch): a `skill.damage` behaviour,
 registered as `damage:<skill>` (the skills.txt row's skill name, case-blind), is given the skill's level and the caster's
