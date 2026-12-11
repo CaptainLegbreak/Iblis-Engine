@@ -1,0 +1,59 @@
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-11 10:10:40.782133865 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-11 10:10:30.406044495 -0800
+@@ -3474,6 +3474,55 @@
+     return 1;
+ }
+ 
++// Iblis Engine (0330): a trap set off by the operating player, from an object.operate behaviour: Diablo II's own trap
++// monster (trap-firebolt, unseen, as its chests' traps make one: OBJMODE_SpawnTrapMonster) is made on a square of the
++// player's Diablo I level (2 x 2 sub-tiles from its corner) at character level nCasterLevel, and casts a skills.txt skill
++// at level nSkillLevel at the player, as Diablo's trapped chests and wall traps fire. Its Trap-Missile AI is told its
++// shots are spent, so it goes after nFrames, as Diablo II's own traps go once they have fired.
++D2UnitStrc* __fastcall MONSTERSPAWN_SpawnAtCoordinates(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nMonsterId, int nAnimMode, short nFlags); // 0x005B3090
++void __fastcall AITACTICS_IdleInNeutralMode(D2GameStrc* pGame, D2UnitStrc* pUnit, int nFrames); // 0x005DE080
++void __stdcall SKILLS_AssignSkill(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int bRemove, const char* szFile, int nLine); // 0x00647280
++extern "C" int IBLIS_ObjectTrap(const char* szSkill, int nSkillLevel, int nCasterLevel, int nSquareX, int nSquareY, int nFrames)
++{
++    if (!gpIblisSkillUnit || !gpIblisSkillGame || !szSkill || nSkillLevel < 1)
++        return 0;
++    D2GameStrc* pGame = gpIblisSkillGame;
++    D2UnitStrc* pPlayer = gpIblisSkillUnit;
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pPlayer);
++    if (!pRoom || !pRoom->pDrlgRoom || !pRoom->pDrlgRoom->ptDrlgLevel)
++        return 0;
++    const int nSkillId = FOG_GetLinkIndex(sgptDataTables->pSkillsLinker, szSkill, 0);
++    if (nSkillId < 0 || nSkillId >= sgptDataTables->nSkillsTxtRecordCount)
++        return 0;
++    D2DrlgLevelStrc* pLevel = pRoom->pDrlgRoom->ptDrlgLevel;
++    const int nX = 5 * pLevel->nPosX + 2 * nSquareX + 1;
++    const int nY = 5 * pLevel->nPosY + 2 * nSquareY + 1;
++    D2ActiveRoomStrc* pAt = COLLISION_GetRoomBySubTileCoordinates(pRoom, nX, nY);
++    if (!pAt)
++        return 0;
++    D2UnitStrc* pTrap = MONSTERSPAWN_SpawnAtCoordinates(pGame, pAt, nX, nY, MONSTER_TRAP_FIREBOLT, 1, 136);
++    if (!pTrap || pTrap->dwUnitType != UNIT_MONSTER)
++        return 0;
++    if (nCasterLevel > 0)
++        STATLIST_SetUnitStat(pTrap, STAT_LEVEL, nCasterLevel, 0);
++    SKILLS_AssignSkill(pTrap, nSkillId, nSkillLevel, 0, __FILE__, __LINE__);
++    UNITS_SetUsedSkill(pTrap, SKILLS_GetHighestLevelSkillFromUnitAndId(pTrap, nSkillId));
++    UNITS_SetTargetUnitForDynamicUnit(pTrap, pPlayer);
++    void* apSaved[3] = { gpIblisSkillGame, gpIblisSkillUnit, gpIblisSkillItemTarget };
++    gpIblisSkillItemTarget = 0;
++    SKILLS_ExecuteSkill(pGame, pTrap, nSkillId, nSkillLevel, 0, 1, 0);
++    gpIblisSkillGame = (D2GameStrc*)apSaved[0];   // a skill.cast behaviour run by the cast sets its own
++    gpIblisSkillUnit = (D2UnitStrc*)apSaved[1];
++    gpIblisSkillItemTarget = (D2UnitStrc*)apSaved[2];
++    if (pTrap->pMonsterData && pTrap->pMonsterData->pAiControl)
++    {
++        pTrap->pMonsterData->pAiControl->dwAiParam[0] = 0x7FFF;   // its shots spent: its next think ends it
++        pTrap->pMonsterData->pAiControl->dwAiParam[1] = 0;
++    }
++    AITACTICS_IdleInNeutralMode(pGame, pTrap, nFrames > 0 ? nFrames : 1);
++    return 1;
++}
++
+ // gold added to the player's, up to what he can carry; the gold added
+ extern "C" int IBLIS_UserGold(int nGold)
+ {
