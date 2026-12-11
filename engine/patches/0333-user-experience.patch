@@ -1,0 +1,27 @@
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-11 12:22:02.156282745 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-11 12:22:00.800481263 -0800
+@@ -3555,6 +3555,23 @@
+     return 1;
+ }
+ 
++// Iblis Engine 0333: experience for the player: a gain as a kill's (SUNITDMG_AddExperience: his levels as Diablo II
++// gives them), a loss straight off his experience, down to 0, no level lost (Diablo's Glowing shrine); 1 when done
++extern "C" int IBLIS_UserExperience(int nDelta)
++{
++    if (!gpIblisSkillUnit || !gpIblisSkillGame || gpIblisSkillUnit->dwUnitType != UNIT_PLAYER || !nDelta)
++        return 0;
++    if (nDelta > 0)
++    {
++        SUNITDMG_AddExperience(gpIblisSkillGame, gpIblisSkillUnit, nDelta);
++        return 1;
++    }
++    const unsigned int nHas = (unsigned int)STATLIST_UnitGetStatValue(gpIblisSkillUnit, STAT_EXPERIENCE, 0);
++    const unsigned int nLoss = (unsigned int)(-(long long)nDelta);
++    STATLIST_SetUnitStat(gpIblisSkillUnit, STAT_EXPERIENCE, (int)(nLoss >= nHas ? 0 : nHas - nLoss), 0);
++    return 1;
++}
++
+ // gold added to the player's, up to what he can carry; the gold added
+ extern "C" int IBLIS_UserGold(int nGold)
+ {

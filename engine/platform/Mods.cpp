@@ -1945,6 +1945,7 @@ extern "C" int IBLIS_SkillTownPortal(void);
 extern "C" int IBLIS_UserMessage(const char* szStringKey);
 extern "C" int IBLIS_ObjectBurst(int nRadius, int nPlayerMin, int nPlayerMax, int nMonsterMin, int nMonsterMax, const char* szElement);
 extern "C" int IBLIS_UserItemSetBase(unsigned int nItemId, const char* szCode);
+extern "C" int IBLIS_UserExperience(int nDelta);
 extern "C" int IBLIS_ObjectTrap(const char* szSkill, int nSkillLevel, int nCasterLevel, int nSquareX, int nSquareY, int nFrames);
 extern "C" int IBLIS_SkillMove(int nX, int nY);
 extern "C" int IBLIS_SkillState(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStat, int nValue);
@@ -2127,6 +2128,7 @@ void LoadNatives(ModState& tState)
         tEngine.ObjectTrap = &IBLIS_ObjectTrap;
         tEngine.ObjectBurst = &IBLIS_ObjectBurst;
         tEngine.UserItemSetBase = &IBLIS_UserItemSetBase;
+        tEngine.UserExperience = &IBLIS_UserExperience;
         tEngine.SkillMove = &IBLIS_SkillMove;
         tEngine.SkillState = &IBLIS_SkillState;
         tEngine.SkillRandom = &IBLIS_SkillRandom;

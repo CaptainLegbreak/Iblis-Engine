@@ -736,6 +736,10 @@ typedef struct IblisEngine
      * taken); only a base of the same inventory size. Diablo's Eldritch shrine turning his potions into Rejuvenation.
      * 1 when done. */
     int (*UserItemSetBase)(unsigned int nItemId, const char* szCode);
+    /* engine/patches/0333, from an object.operate behaviour (or a skill.cast's player): experience for the player. A gain
+     * as a kill's (his levels as Diablo II gives them); a loss straight off his experience, down to 0, no level lost
+     * (Diablo's Glowing shrine). His experience is ItemUserStat(13). 1 when done. */
+    int (*UserExperience)(int nDelta);
 } IblisEngine;
 /* UserItemInfo's item (0198) */
 typedef struct IblisItemAffix
