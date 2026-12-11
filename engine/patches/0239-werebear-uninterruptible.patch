@@ -1,0 +1,22 @@
+diff -ruN a/Source/D2Game/PLAYER/PlrModes.cpp b/Source/D2Game/PLAYER/PlrModes.cpp
+--- a/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-10 23:48:52.898390549 -0800
++++ b/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-10 23:48:52.404896512 -0800
+@@ -431,7 +431,17 @@
+ 
+     if (pUsedSkillsTxtRecord->nFlags[3] & gdwBitMasks[7])
+     {
+-        if ((STATES_CheckState(pUnit, STATE_CONCENTRATION)
++        // Iblis Engine: D2R's Werebear (engine/patches/0239). D2R's Werebear gives its form skill_concentration (D2R's
++        // skills.txt aurastat4, "% chance for uninterruptible attack"), and its hit path rolls it on the bear state
++        // before Concentration's (0x14042A16B); 1.14d reads the stat only from Concentration's state. The roll is made
++        // only when the bear's list has the stat, so 1.14d's Werebear, which hasn't, rolls nothing.
++        int bBear = 0;
++        if (STATES_CheckState(pUnit, STATE_BEAR))
++        {
++            const int nBear = STATLIST_GetStatValue(STATLIST_GetStatListFromUnitAndState(pUnit, STATE_BEAR), STAT_SKILL_CONCENTRATION, 0);
++            bBear = nBear > 0 && (int)(SEED_RollLimitedRandomNumber(&pUnit->pSeed, 100)) < nBear;
++        }
++        if (bBear || (STATES_CheckState(pUnit, STATE_CONCENTRATION)
+             && (int)(SEED_RollLimitedRandomNumber(&pUnit->pSeed, 100)) < sub_GetConcStat(pUnit))
+             || STATES_CheckState(pUnit, STATE_CONCENTRATE))
+         {
