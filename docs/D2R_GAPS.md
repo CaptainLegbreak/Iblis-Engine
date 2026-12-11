@@ -58,7 +58,11 @@ says it was.
 ## 3. Presentation only (HD or sound)
 
 - sounds.txt: D2R's mixing columns (channel, volume and pitch ranges, ambience flags, redirects) are dropped.
-  `soundenviron` is missing. 1.14d's mix applies.
+  `soundenviron` (compared 2026-12-11): D2R's rows name their sounds where 1.14d's number them, and add 25 rows. One
+  is the terrorized area's (`ESOUNDENVIRON_INHERIT_DESECRATED`): **done** (engine/patches/0253: its music, ambience and
+  events in a terrorized area, and `desecrated_enter` on coming in). The others are HD only (indoor areas, the front
+  end). Not carried: D2R's changed `Event Delay` on nine rows (how often the ambient events play) and the event
+  sounds 1.14d lacks that it gives the Rogue Encampment (an HD one) and the Arcane Sanctuary.
 - missiles `OnDiedSound` (11) and `MissileWeaponVFX`; overlay `StartSound` (10) and weapon-state flags; states
   `vfxweaponstate`: dropped. The sounds are worth porting.
 - D2R's HD renderer, Legacy Graphics Emulation (2.4) and the transmog types (`TMogType`) are HD only. Out of scope.

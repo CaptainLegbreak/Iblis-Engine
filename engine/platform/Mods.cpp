@@ -3430,6 +3430,20 @@ extern "C" int IBLIS_ModLevelSoundEnviron(int nLevelId)
     return it->second;
 }
 
+// A soundenviron.txt row by its Handle and a sounds.txt row by its name, as the client loaded them: -1 and 0 when the
+// table hasn't it (or isn't loaded, without a sound device). D2R's terrorized zone sound (engine/patches/0253)
+extern "C" int IBLIS_ModSoundEnvironByHandle(const char* szHandle)
+{
+    const auto it = szHandle ? gaSoundEnvironByName.find(Lower(szHandle)) : gaSoundEnvironByName.end();
+    return it != gaSoundEnvironByName.end() ? it->second : -1;
+}
+
+extern "C" int IBLIS_ModSoundByName(const char* szSound)
+{
+    const auto it = szSound ? gaSoundByName.find(Lower(szSound)) : gaSoundByName.end();
+    return it != gaSoundByName.end() && it->second > 0 ? it->second : 0;
+}
+
 // Whether sounds.txt row nSound is the song of a soundenviron.txt row a mod added: a song as 1.14d's are (its music
 // volume, stopped when the song changes), outside the range 1.14d's songs span (engine/patches/0310)
 extern "C" int IBLIS_ModIsSong(int nSound)
