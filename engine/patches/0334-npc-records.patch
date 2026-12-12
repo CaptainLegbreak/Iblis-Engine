@@ -1,0 +1,25 @@
+diff -ruN a/Source/D2Game/UNIT/sunitproxy.cpp b/Source/D2Game/UNIT/sunitproxy.cpp
+--- a/Source/D2Game/UNIT/sunitproxy.cpp	2026-12-11 19:11:38.039626100 -0800
++++ b/Source/D2Game/UNIT/sunitproxy.cpp	2026-12-11 19:11:37.471495223 -0800
+@@ -193,8 +193,10 @@
+ // 0x00536070
+ void __fastcall SUNITPROXY_InitializeNpcControl(D2GameStrc* pGame)
+ {
+-    D2NpcRecordStrc* pRecords = (D2NpcRecordStrc*)FOG_AllocPool(pGame->pMemoryPool, sizeof(D2NpcRecordStrc)*64, ".\\UNIT\\sunitproxy.cpp", 0xB7, 0);
+-    memset(pRecords, 0, sizeof(D2NpcRecordStrc)*64);
++    // Iblis Engine (engine/patches/0334): room for 128 monstats rows that can be talked to (interact), not 64: a mod's
++    // NPCs (the Darkening's Old Tristram people and Diablo's monsters that talk) came past Diablo II's 64
++    D2NpcRecordStrc* pRecords = (D2NpcRecordStrc*)FOG_AllocPool(pGame->pMemoryPool, sizeof(D2NpcRecordStrc)*128, ".\\UNIT\\sunitproxy.cpp", 0xB7, 0);
++    memset(pRecords, 0, sizeof(D2NpcRecordStrc)*128);
+     D2NpcControlStrc* pControl = (D2NpcControlStrc*)FOG_AllocPool(pGame->pMemoryPool, sizeof(D2NpcControlStrc), ".\\UNIT\\sunitproxy.cpp", 0xB9, 0);
+     pControl->pFirstRecord = 0;
+     pControl->nArraySize = 0;
+@@ -226,7 +228,7 @@
+         pNpc->pVendorChain = 0;
+         pNpc->pGamble = 0;
+         pNpc->bGambleInit = 0;
+-        D2_ASSERT(nCount < 64, 0xE6);
++        D2_ASSERT(nCount < 128, 0xE6);
+         const int nConfigCount = gnNpcConfigCount;
+         ++pControl->nArraySize;
+         int nConfig = 0;
