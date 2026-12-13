@@ -6209,7 +6209,7 @@ static int QuestDrop(const IblisMonsterDrop* pDrop, int nSquareX, int nSquareY)
 {
     if (!gpQuestSide || !pDrop || !gpQuestSide->pfnDrop)
         return 0;
-    const bool bFull = pDrop->nSize >= (int)sizeof(IblisMonsterDrop);
+    const bool bFull = pDrop->nSize >= (int)(offsetof(IblisMonsterDrop, nCharges) + sizeof(int));   // the charges (0090); 0337 added nPlayerId after them
     return gpQuestSide->pfnDrop(gpQuestSide->pGame, gpQuestSide->pAt, gpQuestSide->pPlayer, gpQuestSide->nOriginX + 2 * nSquareX + 1,
                                 gpQuestSide->nOriginY + 2 * nSquareY + 1, pDrop->nGold, pDrop->szItem, pDrop->nItemLevel, pDrop->nQuality,
                                 pDrop->szPrefix, pDrop->szSuffix, pDrop->szUnique, bFull ? pDrop->szChargedSkill : nullptr,
@@ -7168,9 +7168,9 @@ extern "C" int IBLIS_ObjectDrop(const IblisMonsterDrop* pDrop)
         return 0;
     return gpObjectSide->pfnDrop(gpObjectSide->pGame, gpObjectSide->pObject, gpObjectSide->pPlayer, pDrop->nGold, pDrop->szItem,
                                  pDrop->nItemLevel, pDrop->nQuality, pDrop->szPrefix, pDrop->szSuffix, pDrop->szUnique,
-                                 pDrop->nSize >= (int)sizeof(IblisMonsterDrop) ? pDrop->szChargedSkill : nullptr,
-                                 pDrop->nSize >= (int)sizeof(IblisMonsterDrop) ? pDrop->nChargedLevel : 0,
-                                 pDrop->nSize >= (int)sizeof(IblisMonsterDrop) ? pDrop->nCharges : 0);
+                                 pDrop->nSize >= (int)(offsetof(IblisMonsterDrop, nCharges) + sizeof(int)) ? pDrop->szChargedSkill : nullptr,
+                                 pDrop->nSize >= (int)(offsetof(IblisMonsterDrop, nCharges) + sizeof(int)) ? pDrop->nChargedLevel : 0,
+                                 pDrop->nSize >= (int)(offsetof(IblisMonsterDrop, nCharges) + sizeof(int)) ? pDrop->nCharges : 0);
 }
 
 extern "C" int IBLIS_ObjectSetSquare(int nSquareX, int nSquareY, int nPillar, int nSol)
@@ -7354,7 +7354,8 @@ extern "C" int IBLIS_ModHasMonsterDrop(int nLevelId)
 // The same for D2Game, which doesn't see the mod header: the request's fields in, the result's out (0089).
 extern "C" int IBLIS_ModMonsterDropFlat(int nLevelId, const char* szMonster, int nLevel, int nBaseLevel, int nDifficulty, int bUnique,
     unsigned int nSeed, int* pnGold, const char** pszItem, int* pnItemLevel, int* pnQuality, const char** pszPrefix,
-    const char** pszSuffix, const char** pszUnique, const char** pszChargedSkill, int* pnChargedLevel, int* pnCharges)
+    const char** pszSuffix, const char** pszUnique, const char** pszChargedSkill, int* pnChargedLevel, int* pnCharges,
+    unsigned int nKillerId)
 {
     IblisMonsterDrop tDrop = {};
     tDrop.nSize = sizeof(tDrop);
@@ -7365,6 +7366,7 @@ extern "C" int IBLIS_ModMonsterDropFlat(int nLevelId, const char* szMonster, int
     tDrop.bUnique = bUnique;
     tDrop.nLevelId = nLevelId;
     tDrop.nSeed = nSeed;
+    tDrop.nPlayerId = nKillerId;   // 0337
     if (!IBLIS_ModMonsterDrop(nLevelId, &tDrop))
         return 0;
     *pnGold = tDrop.nGold;

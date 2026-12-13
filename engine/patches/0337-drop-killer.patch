@@ -1,0 +1,34 @@
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-13 01:48:59.879004355 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-13 01:48:59.903830326 -0800
+@@ -2956,7 +2956,8 @@
+ // (bForce, nItemIndex). 1 when the behaviour gave the drop.
+ extern "C" int IBLIS_ModMonsterDropFlat(int nLevelId, const char* szMonster, int nLevel, int nBaseLevel, int nDifficulty, int bUnique,
+     unsigned int nSeed, int* pnGold, const char** pszItem, int* pnItemLevel, int* pnQuality, const char** pszPrefix,
+-    const char** pszSuffix, const char** pszUnique, const char** pszChargedSkill, int* pnChargedLevel, int* pnCharges);
++    const char** pszSuffix, const char** pszUnique, const char** pszChargedSkill, int* pnChargedLevel, int* pnCharges,
++    unsigned int nKillerId);   // nKillerId since 0337
+ extern "C" int IBLIS_SkillIdByName(const char* szSkill);   // Iblis Engine: Mods.cpp
+ #include "IblisModSkill.h"
+ #include "D2PropertiesTxt.h"
+@@ -3139,6 +3140,11 @@
+ {
+     if (!pGame || !pMonster || !IBLIS_ModHasMonsterDrop(nLevelId))   // nothing rolled where no behaviour drops
+         return 0;
++    // Iblis Engine: the player who killed it, or whose minion did, for a behaviour that keeps a player's quests (0337)
++    D2UnitStrc* pKiller = pPlayer;
++    if (pKiller && pKiller->dwUnitType != UNIT_PLAYER)
++        pKiller = SUNIT_GetOwner(pGame, pKiller);
++    const unsigned int nKillerId = pKiller && pKiller->dwUnitType == UNIT_PLAYER ? pKiller->dwUnitId : 0;
+     unsigned int nSeed;
+     D2_SEED_ROLL(pMonster, nSeed);
+     int nGold = 0, nDropLevel = 0, nQuality = 0;
+@@ -3150,7 +3156,7 @@
+     int nChargedLevel = 0, nCharges = 0;
+     if (!IBLIS_ModMonsterDropFlat(nLevelId, FOG_GetLinkNodeText(sgptDataTables->pMonStatsLinker, pMonster->dwClassId, 0),
+             STATLIST_UnitGetStatValue(pMonster, STAT_LEVEL, 0), nBaseLevel, pGame->nDifficulty, bUnique, nSeed, &nGold, &szItem,
+-            &nDropLevel, &nQuality, &szPrefix, &szSuffix, &szUnique, &szChargedSkill, &nChargedLevel, &nCharges))
++            &nDropLevel, &nQuality, &szPrefix, &szSuffix, &szUnique, &szChargedSkill, &nChargedLevel, &nCharges, nKillerId))
+         return 0;
+     return IBLIS_DropFlatAt(pGame, pMonster, pPlayer, nItemLevel, nGold, szItem, nDropLevel, nQuality, szPrefix, szSuffix,
+                             szUnique, szChargedSkill, nChargedLevel, nCharges);

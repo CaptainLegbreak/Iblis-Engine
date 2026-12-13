@@ -380,6 +380,10 @@ typedef struct IblisMonsterDrop
     const char* szChargedSkill;
     int nChargedLevel;
     int nCharges;
+    /* engine/patches/0337 (nSize tells): the player who killed the monster, or whose minion did (StateRead's id), 0
+     * when no player did; for a behaviour whose drop follows a player's quests (Diablo's SpawnItem making the Brain in
+     * place of a monster's roll once Adria has the Black Mushroom). Not set when a quest behaviour asks for a drop. */
+    unsigned int nPlayerId;
 } IblisMonsterDrop;
 typedef int (*IblisMonsterDropFn)(IblisMonsterDrop* pDrop);
 
