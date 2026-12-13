@@ -2014,6 +2014,9 @@ static int QuestItemRemove();   // 0336
 static int QuestMonsterStat(int nLevelId, const char* szMonster, int nStat, int nValue, int nOp);   // 0339
 static int QuestMonsterRemove(int nLevelId, const char* szMonster);   // 0342
 static int QuestSoundLater(const char* szSound, int nTicks);   // 0343
+static int QuestItemKeep(const char* szKey, unsigned int nItemId);   // 0344
+static int QuestItemLay(const char* szKey, int nSquareX, int nSquareY);
+static std::string& ItemSaveFolder();
 static int QuestPlayerItem(const char* szCode, int bTake);   // 0156
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
@@ -2198,6 +2201,8 @@ void LoadNatives(ModState& tState)
         tEngine.QuestMonsterStat = &QuestMonsterStat;   // 0339
         tEngine.QuestMonsterRemove = &QuestMonsterRemove;   // 0342
         tEngine.QuestSoundLater = &QuestSoundLater;   // 0343
+        tEngine.QuestItemKeep = &QuestItemKeep;   // 0344
+        tEngine.QuestItemLay = &QuestItemLay;
         tEngine.UserItemInfo = &IBLIS_UserItemInfo;   // 0198
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
@@ -3672,6 +3677,13 @@ std::string StateFileFor(const char* szSavePath, const std::string& sModId)
 // When a character's .d2s has been read and his unit made: his mods' state, from their files
 extern "C" void IBLIS_ModLoadCharacterState(const char* szSavePath, unsigned int nPlayerId)
 {
+    if (szSavePath && *szSavePath)   // the save folder, for the items mods keep between games (0344)
+    {
+        std::string sFolder(szSavePath);
+        const size_t nSlash = sFolder.find_last_of("\\/");
+        if (nSlash != std::string::npos)
+            ItemSaveFolder() = sFolder.substr(0, nSlash + 1);
+    }
     CharacterStates& tStates = PlayerStates()[nPlayerId];
     tStates.clear();
     if (!State().bActive)
@@ -6108,6 +6120,12 @@ struct QuestGame
         std::string sItem, sPrefix, sSuffix, sUnique, sChargedSkill;
     };
     std::vector<DropLater> aDropsLater;
+    struct ItemLater                             // a kept item laid on a sub-tile out of play, made when it can be (0344)
+    {
+        int nX, nY;
+        std::string sBytes;
+    };
+    std::vector<ItemLater> aItemsLater;
     int nGeneration = 0;                         // counts the changes: an exit the game found closed is looked at again
 };
 static std::mutex& QuestLock()   // a server's games run in their own threads
@@ -6210,6 +6228,9 @@ struct IblisQuestSide
     int (*pfnKill)(void* pGame, int nLevelId, const char* szMonster, int bDrop);
     // since 0339: a stat of every living monster of one monstats Id in a level of the game changed
     int (*pfnStat)(void* pGame, int nLevelId, const char* szMonster, int nStat, int nValue, int nOp);
+    // since 0344: a ground item's bytes; an item made from them on a sub-tile near the event (-1 out of play)
+    int (*pfnItemBytes)(void* pGame, unsigned int nItemId, unsigned char* pBuffer, int nMax);
+    int (*pfnItemLay)(void* pGame, void* pAt, int nX, int nY, const unsigned char* pBytes, int nSize);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -6300,17 +6321,68 @@ static void QuestRetryDrops()
     auto& aKept = QuestGames()[QuestCurrentGame()].aDropsLater;
     aKept.insert(aKept.end(), aStill.begin(), aStill.end());
 }
+// The same for kept items (0344)
+static void QuestRetryItems()
+{
+    if (!gpQuestSide || !gpQuestSide->pfnItemLay || !gpQuestSide->pAt)
+        return;
+    std::vector<QuestGame::ItemLater> aLater;
+    {
+        std::lock_guard<std::mutex> tGuard(QuestLock());
+        if (!QuestCurrentGame().first)
+            return;
+        auto itGame = QuestGames().find(QuestCurrentGame());
+        if (itGame == QuestGames().end() || itGame->second.aItemsLater.empty())
+            return;
+        aLater.swap(itGame->second.aItemsLater);
+    }
+    std::vector<QuestGame::ItemLater> aStill;
+    for (const QuestGame::ItemLater& t : aLater)
+        if (gpQuestSide->pfnItemLay(gpQuestSide->pGame, gpQuestSide->pAt, t.nX, t.nY, (const unsigned char*)t.sBytes.data(), (int)t.sBytes.size()) < 0)
+            aStill.push_back(t);
+    std::lock_guard<std::mutex> tGuard(QuestLock());
+    auto& aKept = QuestGames()[QuestCurrentGame()].aItemsLater;
+    aKept.insert(aKept.end(), aStill.begin(), aStill.end());
+}
 extern "C" int IBLIS_DropFlatInRoom(void* pGame, void* pRoom, int nX, int nY, int nItemLevel, int nGold, const char* szItem, int nQuality,
     const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges);   // D2Game ITEMS/Items.cpp
 // The game side, as a room of a game fills: the kept drops on its sub-tiles made in it (0341)
+extern "C" unsigned int IBLIS_ItemFromBytesInRoom(void* pG, void* pR, int nX, int nY, const unsigned char* pBytes, int nSize);   // D2Game UNIT/SUnitInactive.cpp (0344)
 extern "C" int IBLIS_ModQuestDropsDue(void* pGame, int nGameId, int nX, int nY, int nWidth, int nHeight, void* pRoom)
 {
     std::vector<QuestGame::DropLater> aDue;
+    std::vector<QuestGame::ItemLater> aItemsDue;   // 0344
+    {
+        std::lock_guard<std::mutex> tGuard(QuestLock());
+        auto itGame = QuestGames().find(std::make_pair((const void*)pGame, nGameId));
+        if (itGame == QuestGames().end())
+            return 0;
+        auto& aItems = itGame->second.aItemsLater;
+        for (size_t i = 0; i < aItems.size(); )
+        {
+            if (aItems[i].nX >= nX && aItems[i].nY >= nY && aItems[i].nX < nX + nWidth && aItems[i].nY < nY + nHeight)
+            {
+                aItemsDue.push_back(aItems[i]);
+                aItems.erase(aItems.begin() + i);
+            }
+            else
+                ++i;
+        }
+    }
+    int nItemsMade = 0;
+    for (const QuestGame::ItemLater& t : aItemsDue)
+    {
+        const unsigned int nMade = IBLIS_ItemFromBytesInRoom(pGame, pRoom, t.nX, t.nY, (const unsigned char*)t.sBytes.data(), (int)t.sBytes.size());
+        nItemsMade += nMade ? 1 : 0;
+        if (State().bLog)
+            AppendFile(State().sBase + "ModLog.txt", std::string("  quest: a kept item ") + (nMade ? "laid" : "could not be laid") + " as its room filled at "
+                + std::to_string(t.nX) + "," + std::to_string(t.nY) + "\r\n");
+    }
     {
         std::lock_guard<std::mutex> tGuard(QuestLock());
         auto itGame = QuestGames().find(std::make_pair((const void*)pGame, nGameId));
         if (itGame == QuestGames().end() || itGame->second.aDropsLater.empty())
-            return 0;
+            return nItemsMade;
         auto& aKept = itGame->second.aDropsLater;
         for (size_t i = 0; i < aKept.size(); )
         {
@@ -6333,7 +6405,7 @@ extern "C" int IBLIS_ModQuestDropsDue(void* pGame, int nGameId, int nX, int nY, 
             AppendFile(State().sBase + "ModLog.txt", "  quest: kept " + t.sItem + (bMade ? " made" : " could not be made") + " as its room filled at "
                 + std::to_string(t.nX) + "," + std::to_string(t.nY) + "\r\n");
     }
-    return nMade;
+    return nMade + nItemsMade;
 }
 static int QuestSpawnMonster(const char* szMonster, int nSquareX, int nSquareY)
 {
@@ -6421,6 +6493,77 @@ static int QuestSoundLater(const char* szSound, int nTicks)
         return 0;
     const int nLater = nTicks > 0xFFFF ? 0xFFFF : nTicks;
     return gpQuestSide->pfnSound(gpQuestSide->pGame, gpQuestSide->pPlayer, it->second | (nLater << 16));
+}
+
+// A ground item kept by a mod between games (0344), as Hellfire keeps the Cornerstone's item in the registry for every
+// character (CornerstoneSave, CornerstoneLoad): "<key>.item" in the folder of the last character loaded (the save
+// folder), its bytes as an inactive room keeps them; nItemId 0 keeps that there is none. QuestItemLay makes the kept
+// item on a square of the event's level, at once or when its room fills, and returns its unit id (made now), 1 (kept
+// for its room) or 0 (none kept).
+namespace { bool WriteDiskFile(const std::string& sPath, const std::string& sText); }
+static std::string& ItemSaveFolder()
+{
+    static std::string sFolder;
+    return sFolder;
+}
+static std::string KeptItemFile(const char* szKey)
+{
+    std::string sName;
+    for (const char* p = szKey; p && *p && sName.size() < 64; ++p)
+        if ((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '-' || *p == '_' || *p == '.')
+            sName += *p;
+    if (sName.empty() || sName[0] == '.')
+        return "";
+    const std::string& sFolder = ItemSaveFolder();
+    return (sFolder.empty() ? State().sBase + "Save\\" : sFolder) + sName + ".item";
+}
+static int QuestItemKeep(const char* szKey, unsigned int nItemId)
+{
+    const std::string sFile = KeptItemFile(szKey);
+    if (sFile.empty() || !gpQuestSide)
+        return 0;
+    std::string sBytes;
+    if (nItemId)
+    {
+        if (!gpQuestSide->pfnItemBytes)
+            return 0;
+        unsigned char aBytes[4096];
+        const int nSize = gpQuestSide->pfnItemBytes(gpQuestSide->pGame, nItemId, aBytes, sizeof(aBytes));
+        if (nSize <= 0 || nSize > (int)sizeof(aBytes))
+            return 0;
+        sBytes.assign((const char*)aBytes, nSize);
+    }
+    const bool bWritten = WriteDiskFile(sFile, sBytes);
+    if (State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  quest: " + sFile + (bWritten ? " kept: " : " not written: ") + std::to_string(sBytes.size())
+            + " bytes\r\n");
+    return bWritten ? 1 : 0;
+}
+static int QuestItemLay(const char* szKey, int nSquareX, int nSquareY)
+{
+    const std::string sFile = KeptItemFile(szKey);
+    if (sFile.empty() || !gpQuestSide || !gpQuestSide->pfnItemLay)
+        return 0;
+    const std::string sBytes = ReadDiskFile(sFile);
+    if (sBytes.empty() || sBytes.size() > 4096)
+        return 0;
+    const int nX = gpQuestSide->nOriginX + 2 * nSquareX + 1, nY = gpQuestSide->nOriginY + 2 * nSquareY + 1;
+    const int nMade = gpQuestSide->pfnItemLay(gpQuestSide->pGame, gpQuestSide->pAt, nX, nY, (const unsigned char*)sBytes.data(), (int)sBytes.size());
+    if (nMade >= 0)
+    {
+        if (State().bLog)
+            AppendFile(State().sBase + "ModLog.txt", "  quest: " + sFile + (nMade ? " laid at " : " could not be laid at ") + std::to_string(nX)
+                + "," + std::to_string(nY) + "\r\n");
+        return nMade;
+    }
+    std::lock_guard<std::mutex> tGuard(QuestLock());
+    if (!QuestCurrentGame().first)
+        return 0;
+    QuestGames()[QuestCurrentGame()].aItemsLater.push_back({ nX, nY, sBytes });
+    if (State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  quest: " + sFile + " kept for sub-tile " + std::to_string(nX) + "," + std::to_string(nY)
+            + ", out of play\r\n");
+    return 1;
 }
 
 // A monster's stand-in in a game (engine/patches/0140): from a quest.event behaviour, every monster of monstats Id szFrom
@@ -7629,6 +7772,7 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
     gbQuestTalkTaken = 0;
     gbQuestItemRemove = 0;
     QuestRetryDrops();   // 0341
+    QuestRetryItems();   // 0344
     const int nOuterEvent = gnQuestEvent;
     gnQuestEvent = nEvent;
     // the ItemUser and User commands act on the event's player (0176), as for an item he uses or an object he operates

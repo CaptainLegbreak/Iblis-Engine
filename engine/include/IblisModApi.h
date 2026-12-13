@@ -430,7 +430,8 @@ typedef struct IblisQuestEvent
     /* since engine/patches/0161: the game's seed, from which its levels are made (a level.generate's nGameSeed) */
     unsigned int nGameSeed;
     /* since engine/patches/0338: for a drop, the sub-tile the player clicked to drop it (Diablo's InvPutItem checks the
-     * cursor's square, not where the item lands: the Rune Bomb on the Hive's mound); for any other event, nX and nY */
+     * cursor's square, not where the item lands: the Rune Bomb on the Hive's mound); since 0344 for a pickup, the
+     * sub-tile the item lay on; for any other event, nX and nY */
     int nTargetX, nTargetY;
 } IblisQuestEvent;
 typedef void (*IblisQuestEventFn)(const IblisQuestEvent* pEvent);
@@ -778,6 +779,15 @@ typedef struct IblisEngine
      * up to 0xFFFF), as Diablo's sfxdelay holds a line after the player comes into a level (PlayDungMsgs). The client
      * holds it; 0 plays it now. Returns 1 when sent. */
     int (*QuestSoundLater)(const char* szSound, int nTicks);
+    /* engine/patches/0344, from a quest.event behaviour: an item kept between games for every character, as Hellfire
+     * keeps the Cornerstone of the World's item in the registry. QuestItemKeep writes the ground item nItemId of the
+     * event's game (with its socketed items) as szKey (letters, digits, - _ .) in the save folder, or that there is none
+     * when nItemId is 0; returns 1 when written. QuestItemLay makes the item kept as szKey on a Diablo I square of the
+     * event's level (as QuestDrop counts them, exactly there), at once or when that square's room fills: its unit id when
+     * made now, 1 when kept for its room, 0 when none is kept. A pickup event's nTargetX, nTargetY are where the item lay
+     * (0344). */
+    int (*QuestItemKeep)(const char* szKey, unsigned int nItemId);
+    int (*QuestItemLay)(const char* szKey, int nSquareX, int nSquareY);
 } IblisEngine;
 #define IBLIS_STAT_SET 0
 #define IBLIS_STAT_ADD 1

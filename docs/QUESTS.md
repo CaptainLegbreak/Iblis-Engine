@@ -124,6 +124,9 @@ Exits and ways in built 2026-12-08 (engine/patches/0118-quest-exits.patch):
   - `QuestSoundLater(name, ticks)` (engine/patches/0343-quest-sound-later.patch): `QuestSound` held by the client for
     that many of Diablo's game ticks (50 ms), as Diablo's sfxdelay holds a line after the player comes into a level
     or picks up a quest item.
+  - `QuestItemKeep(key, item)` and `QuestItemLay(key, x, y)` (engine/patches/0344-quest-item-keep.patch): a ground item
+    kept as `<key>.item` in the save folder for every character, and laid on a square later (Hellfire's Cornerstone of
+    the World, kept in the registry). A pickup event's target is where the item lay.
 
   Squares count from the corner of the event's level and must be near where it happened (its room or one beside it).
   Diablo's quest drops fall where a monster died or where a player stands.
