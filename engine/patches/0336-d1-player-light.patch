@@ -1,0 +1,63 @@
+diff -ruN a/Source/D2Client/DRAW/dLightMap.cpp b/Source/D2Client/DRAW/dLightMap.cpp
+--- a/Source/D2Client/DRAW/dLightMap.cpp	2026-12-13 10:08:45.230392576 -0800
++++ b/Source/D2Client/DRAW/dLightMap.cpp	2026-12-13 10:08:45.256151904 -0800
+@@ -634,6 +634,38 @@
+ 
+ 
+ 
++// Iblis Engine (engine/patches/0336): in a mod place whose manifest entry gives "playerLight" (squares, Diablo I's
++// light radius: 10), the local player's light reaches that far, two sub-tiles a square, plus his items' light radius,
++// up to 31 sub-tiles (Diablo II's cap is 18); leaving the place gives Diablo II's 13 again. Its light falls off as
++// Diablo II's does, evenly to nothing at the radius, which is how Diablo I's does across its squares.
++extern "C" int IBLIS_ModPlacePlayerLight(int nLevelId);
++int gnIblisPlayerLightDelta;
++static void IBLIS_PlaceLight(D2R01LightStrc* pLight)
++{
++    static int snSet;
++    if (pLight->nUnitType != 0)
++        return;
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit2();
++    if (!pPlayer || pLight->nUnitId != pPlayer->dwUnitId)
++        return;
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pPlayer);
++    const int nPlace = pRoom ? IBLIS_ModPlacePlayerLight(DUNGEON_GetLevelIdFromRoom(pRoom)) : 0;
++    if (nPlace > 0)
++    {
++        int nSize = nPlace + gnIblisPlayerLightDelta;
++        nSize = nSize < 1 ? 1 : nSize > 31 ? 31 : nSize;
++        pLight->nTargetRadius = nSize << 3;
++        snSet = 1;
++    }
++    else if (snSet)
++    {
++        snSet = 0;
++        int nSize = 0xD + gnIblisPlayerLightDelta;   // AUTOMAP_SetUnitLightRadius's
++        nSize = nSize < 0 ? 0 : nSize > LIGHT_MAX_SIZE ? LIGHT_MAX_SIZE : nSize;
++        pLight->nTargetRadius = nSize << 3;
++    }
++}
++
+ // 0x004748D0
+ static void __stdcall DLIGHTMAP_AddAreaLight(D2R01LightStrc* pLight, int bNoClamp)
+ {
+@@ -1087,6 +1119,7 @@
+         }
+     }
+ 
++    IBLIS_PlaceLight(pLight);   // Iblis Engine: a mod place's own light for the player (0336)
+     if (pLight->nTargetRadius != pLight->nRadius)
+     {
+         if (pLight->nMode == 2)
+diff -ruN a/Source/D2Client/UI/automap.cpp b/Source/D2Client/UI/automap.cpp
+--- a/Source/D2Client/UI/automap.cpp	2026-12-13 10:08:45.236848992 -0800
++++ b/Source/D2Client/UI/automap.cpp	2026-12-13 10:08:45.255991717 -0800
+@@ -3926,6 +3926,9 @@
+     if (pUnit->dwUnitType == UNIT_PLAYER)
+     {
+         nRadius = 0xD;
++        extern int gnIblisPlayerLightDelta;   // Iblis Engine: the items' share, for a place's own light (0336)
++        if (pUnit == CUNIT_GetPlayerUnit())
++            gnIblisPlayerLightDelta = nDelta;
+     }
+     else
+     {
