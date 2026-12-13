@@ -5,7 +5,7 @@ diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
  static const int kIblisInfoRows[5][5] = {
      { 82 }, { 70, 94 }, { 64, 82, 100 }, { 60, 75, 89, 104 }, { 58, 70, 82, 94, 105 } };
  
-+// Diablo's spell list's hovered icon (UI/spellsel.cpp, 0348): its lines, white, in place of what the cursor is over,
++// Diablo's spell list's hovered icon (UI/spellsel.cpp, 0349): its lines, white, in place of what the cursor is over,
 +// shown once (the list sets them each frame it is hovered)
 +static Unicode gawszIblisPickerLines[3][0x80];
 +static int gnIblisPickerLines;
@@ -45,17 +45,17 @@ diff -ruN a/Source/D2Client/UI/spellsel.cpp b/Source/D2Client/UI/spellsel.cpp
      D2Win_10129_DrawFramedText(wszText, nX, nY - 0x32, nState, 1);
  }
  
-+// Iblis Engine: Diablo's spell list for the right hand (engine/patches/0348; devilution control.cpp DrawSpellList), for a
++// Iblis Engine: Diablo's spell list for the right hand (engine/patches/0349; devilution control.cpp DrawSpellList), for a
 +// class whose manifest says "skillPicker": "diablo": the class's own skill ("ownSkill"), then its spells, its scrolls and
 +// its charged skills, each kind in skill order, from the right of Diablo's 640-wide screen (the rightmost icon's left
 +// edge at 580, Diablo's 12 + 560 + 56 less the 48-pixel icon) leftwards, ten to a row, a full row moving up a row; a
 +// kind that ends part-way along a row leaves one empty square before the next. The first row's bottom is 17 pixels
 +// above Diablo's control panel where it is shown. The slots are Diablo II's (SPELLSEL_AddSkillSlot), so a click and the
 +// hotkeys work as before.
-+extern "C" int IBLIS_ModClassSkillPicker(int nClass);   // engine/platform/Mods.cpp (0348)
++extern "C" int IBLIS_ModClassSkillPicker(int nClass);   // engine/platform/Mods.cpp (0349)
 +extern "C" int IBLIS_ModClassOwnSkill(int nClass);      // (0067)
 +extern "C" int IBLIS_DiabloPanelShown();                // UI/panel.cpp (0079)
-+extern "C" void IBLIS_DiabloInfoPicker(const Unicode* pLine1, const Unicode* pLine2, const Unicode* pLine3);   // UI/panel.cpp (0348)
++extern "C" void IBLIS_DiabloInfoPicker(const Unicode* pLine1, const Unicode* pLine2, const Unicode* pLine3);   // UI/panel.cpp (0349)
 +// The hovered icon (DrawSpellList): its kind's frame over it (the class's art "skillPickerFrames": spelicon.cel's
 +// SPLICONLAST + 1 to + 4 made 48 x 48, for scroll, charges, skill and spell), and Diablo's lines in the panel's info
 +// box in place of Diablo II's popup: "<name> Skill"; "<name> Spell" and "Spell Level N"; "Scroll of <name>" and
@@ -213,7 +213,7 @@ diff -ruN a/Source/D2Client/UI/spellsel.cpp b/Source/D2Client/UI/spellsel.cpp
  // 0x004AA3A0
  void __fastcall SPELLSEL_BuildSkillRows(D2UnitStrc* pUnit, int nStartX, int bLeft, int bNoSlots, int bNoDraw)
  {
-+    if (!bLeft && pUnit && IBLIS_ModClassSkillPicker(pUnit->dwClassId))   // Iblis Engine: Diablo's spell list (0348)
++    if (!bLeft && pUnit && IBLIS_ModClassSkillPicker(pUnit->dwClassId))   // Iblis Engine: Diablo's spell list (0349)
 +    {
 +        IBLIS_DiabloSkillRows(pUnit, bNoSlots, bNoDraw);
 +        return;

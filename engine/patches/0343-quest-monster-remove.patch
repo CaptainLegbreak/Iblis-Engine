@@ -7,7 +7,7 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
      const int nFrom = pGame ? FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, szFrom, 0) : -1;
 -    const int nTo = pGame ? FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, szTo, 0) : -1;
 -    if (nFrom < 0 || nTo < 0)
-+    // Iblis Engine: szTo "" removes them, none made in their place (0342; Diablo's InitTowners leaving a townsperson out)
++    // Iblis Engine: szTo "" removes them, none made in their place (0343; Diablo's InitTowners leaving a townsperson out)
 +    const bool bRemove = szTo && !*szTo;
 +    const int nTo = pGame && !bRemove ? FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, szTo, 0) : -1;
 +    if (nFrom < 0 || (nTo < 0 && !bRemove))
@@ -33,7 +33,7 @@ diff -ruN a/Source/D2Game/Unknown_0054DAC0.cpp b/Source/D2Game/Unknown_0054DAC0.
 -        // Iblis Engine: a quest's stand-in for this monster in this game (0140)
 -        const int nMonsterId = FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker,
 -            IBLIS_ModMonsterSwapIn(pGame, pGame->nGameId, nLevelId, pPlan->aszMonster[i]), 0);
-+        // Iblis Engine: a quest's stand-in for this monster in this game (0140), or none: left out (0342)
++        // Iblis Engine: a quest's stand-in for this monster in this game (0140), or none: left out (0343)
 +        const char* szAs = IBLIS_ModMonsterSwapIn(pGame, pGame->nGameId, nLevelId, pPlan->aszMonster[i]);
 +        if (szAs && !*szAs)
 +            continue;

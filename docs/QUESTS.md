@@ -103,35 +103,35 @@ Exits and ways in built 2026-12-08 (engine/patches/0118-quest-exits.patch):
   - `QuestMonsterKill(level, monster, drop)` (engine/patches/0335-quest-monster-kill.patch): every monster of one
     monstats Id in a level of the event's game that is there now dies where it stands, with no killer (no experience),
     its treasure dropped when asked (Diablo's M_StartKill(i, -1): Lachdanan laid to rest).
-  - `QuestItemRemove()` (engine/patches/0336-quest-item-remove.patch): from a drop event, the dropped item goes from
+  - `QuestItemRemove()` (engine/patches/0337-quest-item-remove.patch): from a drop event, the dropped item goes from
     the ground once the event is done, for every player (Diablo's InvPutItem placing nothing: Hellfire's Rune Bomb
     used up at the Hive's entrance).
-  - The killer of a monster.drop (engine/patches/0337-drop-killer.patch): `IblisMonsterDrop.nPlayerId`, the player who
+  - The killer of a monster.drop (engine/patches/0338-drop-killer.patch): `IblisMonsterDrop.nPlayerId`, the player who
     killed it (0 for none), so a drop can follow that player's quest (Hellfire's Brain in place of a monster's drop).
-  - The square clicked for a drop (engine/patches/0338-drop-target.patch): a client with mods that have quest events
+  - The square clicked for a drop (engine/patches/0339-drop-target.patch): a client with mods that have quest events
     sends the square under the cursor before dropping an item; the drop event's `nTargetX`, `nTargetY` carry it, as
     Diablo's InvPutItem uses the cursor's square (the Rune Bomb at the Hive, the Cathedral Map at the Crypt).
-  - `QuestMonsterStat(level, monster, stat, value, op)` (engine/patches/0339-monster-stat.patch): a base stat of every
+  - `QuestMonsterStat(level, monster, stat, value, op)` (engine/patches/0340-monster-stat.patch): a base stat of every
     monster of one monstats Id in a level of the event's game set, added to, scaled by a percent or copied from another
     stat (Na-Krul weakened by his tomes).
-  - An item's player in `item.use` (engine/patches/0340-item-use-user.patch): the User commands act on the player who
+  - An item's player in `item.use` (engine/patches/0341-item-use-user.patch): the User commands act on the player who
     used the item (the Spectral Elixir's +3 to every attribute).
-  - `QuestDrop` out of reach (engine/patches/0341-quest-drop-later.patch): a drop whose squares' room isn't filled yet is
+  - `QuestDrop` out of reach (engine/patches/0342-quest-drop-later.patch): a drop whose squares' room isn't filled yet is
     kept for the game and made when the room fills (the Golden Elixir and the Fungal Tome laid on arrival).
-  - `QuestMonsterRemove(level, monster)` (engine/patches/0342-quest-monster-remove.patch): every monster of one
+  - `QuestMonsterRemove(level, monster)` (engine/patches/0343-quest-monster-remove.patch): every monster of one
     monstats Id in a level goes, unseen and with nothing dropped, now and when rooms fill later (a townsperson Diablo
     leaves out).
-  - `QuestSoundLater(name, ticks)` (engine/patches/0343-quest-sound-later.patch): `QuestSound` held by the client for
+  - `QuestSoundLater(name, ticks)` (engine/patches/0344-quest-sound-later.patch): `QuestSound` held by the client for
     that many of Diablo's game ticks (50 ms), as Diablo's sfxdelay holds a line after the player comes into a level
     or picks up a quest item.
-  - `QuestItemKeep(key, item)` and `QuestItemLay(key, x, y)` (engine/patches/0344-quest-item-keep.patch): a ground item
+  - `QuestItemKeep(key, item)` and `QuestItemLay(key, x, y)` (engine/patches/0345-quest-item-keep.patch): a ground item
     kept as `<key>.item` in the save folder for every character, and laid on a square later (Hellfire's Cornerstone of
     the World, kept in the registry). A pickup event's target is where the item lay.
-  - `QuestMissile(missile, x, y)` (engine/patches/0345-quest-missile.patch): a missiles.txt row made still on a square
+  - `QuestMissile(missile, x, y)` (engine/patches/0346-quest-missile.patch): a missiles.txt row made still on a square
     (Hellfire's Rune Bomb explosions at the Hive).
-  - `QuestPicture(key)` (engine/patches/0346-quest-picture.patch): a picture named in the mod's `"uiArt"` (a key
+  - `QuestPicture(key)` (engine/patches/0347-quest-picture.patch): a picture named in the mod's `"uiArt"` (a key
     starting `picture`) shown over the player's view until a click or key (Hellfire's Cathedral Map).
-  - `QuestObjectAdd(object, x, y)` (engine/patches/0347-quest-object.patch): an object made on a square, now or when its
+  - `QuestObjectAdd(object, x, y)` (engine/patches/0348-quest-object.patch): an object made on a square, now or when its
     room fills (the doors and lights Diablo's ObjChangeMap adds as Ogden's Sign opens level 4).
 
   Squares count from the corner of the event's level and must be near where it happened (its room or one beside it).

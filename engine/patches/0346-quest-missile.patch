@@ -2,13 +2,13 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
 --- a/Source/D2Game/GAME/Clients.cpp	2026-12-13 02:51:35.620453218 -0800
 +++ b/Source/D2Game/GAME/Clients.cpp	2026-12-13 02:52:01.897661138 -0800
 @@ -916,7 +916,10 @@
-     // since 0344: a ground item's bytes; an item made from them on a sub-tile near the event (-1 out of play)
+     // since 0345: a ground item's bytes; an item made from them on a sub-tile near the event (-1 out of play)
      int (*pfnItemBytes)(void* pGame, unsigned int nItemId, unsigned char* pBuffer, int nMax);
      int (*pfnItemLay)(void* pGame, void* pAt, int nX, int nY, const unsigned char* pBytes, int nSize);
-+    // since 0345: a missiles.txt row made at a sub-tile, owned by the event's player (or its unit)
++    // since 0346: a missiles.txt row made at a sub-tile, owned by the event's player (or its unit)
 +    int (*pfnMissile)(void* pGame, void* pOwner, const char* szMissile, int nX, int nY);
  };
-+extern "C" int IBLIS_QuestMissileAt(void* pG, void* pO, const char* szMissile, int nX, int nY);   // SKILLS/Skills.cpp (0345)
++extern "C" int IBLIS_QuestMissileAt(void* pG, void* pO, const char* szMissile, int nX, int nY);   // SKILLS/Skills.cpp (0346)
  extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
  #include "IblisModItem.h"   // Iblis Engine: IBLIS_ItemUserSide, IBLIS_SkillUserBegin and End (0176)
  extern "C" int IBLIS_DropFlatAtXY(D2GameStrc* pGame, D2UnitStrc* pSource, D2UnitStrc* pPlayer, int nX, int nY, int nItemLevel, int nGold,
@@ -28,7 +28,7 @@ diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
      return pMissile ? 1 : 0;
  }
  
-+// Iblis Engine: a quest's missile (0345; Hellfire's Rune Bomb at the Hive: MIS_HIVEEXP2's four MIS_HIVEEXP explosions):
++// Iblis Engine: a quest's missile (0346; Hellfire's Rune Bomb at the Hive: MIS_HIVEEXP2's four MIS_HIVEEXP explosions):
 +// a missiles.txt row made by the game at a sub-tile, still there (its target the same sub-tile), owned by pOwner (the
 +// event's player or unit), with no skill, and sent to every client as a rune's is
 +extern "C" int IBLIS_QuestMissileAt(void* pG, void* pO, const char* szMissile, int nX, int nY)

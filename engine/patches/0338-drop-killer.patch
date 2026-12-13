@@ -7,7 +7,7 @@ diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
      unsigned int nSeed, int* pnGold, const char** pszItem, int* pnItemLevel, int* pnQuality, const char** pszPrefix,
 -    const char** pszSuffix, const char** pszUnique, const char** pszChargedSkill, int* pnChargedLevel, int* pnCharges);
 +    const char** pszSuffix, const char** pszUnique, const char** pszChargedSkill, int* pnChargedLevel, int* pnCharges,
-+    unsigned int nKillerId);   // nKillerId since 0337
++    unsigned int nKillerId);   // nKillerId since 0338
  extern "C" int IBLIS_SkillIdByName(const char* szSkill);   // Iblis Engine: Mods.cpp
  #include "IblisModSkill.h"
  #include "D2PropertiesTxt.h"
@@ -15,7 +15,7 @@ diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
  {
      if (!pGame || !pMonster || !IBLIS_ModHasMonsterDrop(nLevelId))   // nothing rolled where no behaviour drops
          return 0;
-+    // Iblis Engine: the player who killed it, or whose minion did, for a behaviour that keeps a player's quests (0337)
++    // Iblis Engine: the player who killed it, or whose minion did, for a behaviour that keeps a player's quests (0338)
 +    D2UnitStrc* pKiller = pPlayer;
 +    if (pKiller && pKiller->dwUnitType != UNIT_PLAYER)
 +        pKiller = SUNIT_GetOwner(pGame, pKiller);

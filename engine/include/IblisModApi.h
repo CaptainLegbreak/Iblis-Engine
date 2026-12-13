@@ -380,7 +380,7 @@ typedef struct IblisMonsterDrop
     const char* szChargedSkill;
     int nChargedLevel;
     int nCharges;
-    /* engine/patches/0337 (nSize tells): the player who killed the monster, or whose minion did (StateRead's id), 0
+    /* engine/patches/0338 (nSize tells): the player who killed the monster, or whose minion did (StateRead's id), 0
      * when no player did; for a behaviour whose drop follows a player's quests (Diablo's SpawnItem making the Brain in
      * place of a monster's roll once Adria has the Black Mushroom). Not set when a quest behaviour asks for a drop. */
     unsigned int nPlayerId;
@@ -429,8 +429,8 @@ typedef struct IblisQuestEvent
     int nPlayerLevel;
     /* since engine/patches/0161: the game's seed, from which its levels are made (a level.generate's nGameSeed) */
     unsigned int nGameSeed;
-    /* since engine/patches/0338: for a drop, the sub-tile the player clicked to drop it (Diablo's InvPutItem checks the
-     * cursor's square, not where the item lands: the Rune Bomb on the Hive's mound); since 0344 for a pickup, the
+    /* since engine/patches/0339: for a drop, the sub-tile the player clicked to drop it (Diablo's InvPutItem checks the
+     * cursor's square, not where the item lands: the Rune Bomb on the Hive's mound); since 0345 for a pickup, the
      * sub-tile the item lay on; for any other event, nX and nY */
     int nTargetX, nTargetY;
 } IblisQuestEvent;
@@ -591,7 +591,7 @@ typedef struct IblisEngine
      * him as for an item's use; UserItems lists his items (up to nMax; the count of all); UserTargetItem makes one the
      * item the Skill item commands read and change (SkillItemStat, SkillItemStats, SkillSetItemStat, SkillDestroyItem:
      * durability, defense, damage, a charged skill's charges); UserAddStat adds to one of his base stats (an
-     * itemstatcost.txt id, whole points), as a Diablo shrine changes them. Since engine/patches/0340 these act for an
+     * itemstatcost.txt id, whole points), as a Diablo shrine changes them. Since engine/patches/0341 these act for an
      * item.use behaviour's user as well (a Diablo elixir). */
     int (*UserItems)(IblisUserItem* aItems, int nMax);
     int (*UserTargetItem)(unsigned int nItemId);
@@ -623,7 +623,7 @@ typedef struct IblisEngine
      * square (Diablo's quest items where a monster fell: the Butcher's cleaver). QuestSpawnMonster: a monstats Id made
      * there. QuestSound: a sounds.txt row (its Sound name) played to the event's player, as Diablo's quest speech and
      * sounds; 0 when the game has no client with the sounds loaded (a game server). Each returns 1 when done. Since
-     * engine/patches/0341 a QuestDrop on a square out of reach (no room in play near the event) is kept for the game and
+     * engine/patches/0342 a QuestDrop on a square out of reach (no room in play near the event) is kept for the game and
      * made when a room on the square fills or a later quest event reaches it (Diablo's quest items laid as a level loads),
      * and returns 1. */
     int (*QuestDrop)(const IblisMonsterDrop* pDrop, int nSquareX, int nSquareY);
@@ -757,46 +757,46 @@ typedef struct IblisEngine
      * bDrop. Diablo's M_StartKill(i, -1): Lachdanan laid to rest once he has the Golden Elixir. Only the monsters there
      * now. Returns how many died. */
     int (*QuestMonsterKill)(int nLevelId, const char* szMonster, int bDrop);
-    /* engine/patches/0336, from a quest.event behaviour for a drop (IBLIS_QUEST_DROP): the dropped item goes from the
+    /* engine/patches/0337, from a quest.event behaviour for a drop (IBLIS_QUEST_DROP): the dropped item goes from the
      * ground once the event is done, for every player, as Diablo's InvPutItem uses up a quest item put where it acts
      * (Hellfire's Rune Bomb dropped at the Hive's entrance: nothing is placed). Returns 1 when it will go, 0 outside a
      * drop event. */
     int (*QuestItemRemove)(void);
-    /* engine/patches/0339, from a quest.event behaviour: in level nLevelId of the event's game, every monster of monstats
+    /* engine/patches/0340, from a quest.event behaviour: in level nLevelId of the event's game, every monster of monstats
      * Id szMonster that isn't dying or dead has its base stat nStat (an itemstatcost.txt row: 31 armour, 6 and 7 life
      * and maximum life in 256ths, 37 magic resistance and the rest) set to nValue (IBLIS_STAT_SET), raised by it
      * (IBLIS_STAT_ADD), made nValue percent of itself (IBLIS_STAT_PERCENT) or set to its own base stat nValue
      * (IBLIS_STAT_COPY: its life to its maximum). Diablo's monster_some_crypt: Na-Krul weakened once his tomes are read.
      * Only the monsters there now. Returns how many changed. */
     int (*QuestMonsterStat)(int nLevelId, const char* szMonster, int nStat, int nValue, int nOp);
-    /* engine/patches/0342, from a quest.event behaviour: in level nLevelId of the event's game, every monster of monstats
+    /* engine/patches/0343, from a quest.event behaviour: in level nLevelId of the event's game, every monster of monstats
      * Id szMonster goes, unseen and with nothing dropped, now and whenever that level's rooms are filled later in the
      * game, as Diablo's InitTowners leaves a townsperson out (Lester once he has given his reward, the Wounded Townsman
      * once the Butcher is dead). For the game, not a player. QuestMonsterSwap(level, monster, monster) puts it back.
      * Returns 1 when kept. */
     int (*QuestMonsterRemove)(int nLevelId, const char* szMonster);
-    /* engine/patches/0343, from a quest.event behaviour: QuestSound played nTicks later (Diablo's game ticks, 50 ms each;
+    /* engine/patches/0344, from a quest.event behaviour: QuestSound played nTicks later (Diablo's game ticks, 50 ms each;
      * up to 0xFFFF), as Diablo's sfxdelay holds a line after the player comes into a level (PlayDungMsgs). The client
      * holds it; 0 plays it now. Returns 1 when sent. */
     int (*QuestSoundLater)(const char* szSound, int nTicks);
-    /* engine/patches/0344, from a quest.event behaviour: an item kept between games for every character, as Hellfire
+    /* engine/patches/0345, from a quest.event behaviour: an item kept between games for every character, as Hellfire
      * keeps the Cornerstone of the World's item in the registry. QuestItemKeep writes the ground item nItemId of the
      * event's game (with its socketed items) as szKey (letters, digits, - _ .) in the save folder, or that there is none
      * when nItemId is 0; returns 1 when written. QuestItemLay makes the item kept as szKey on a Diablo I square of the
      * event's level (as QuestDrop counts them, exactly there), at once or when that square's room fills: its unit id when
      * made now, 1 when kept for its room, 0 when none is kept. A pickup event's nTargetX, nTargetY are where the item lay
-     * (0344). */
+     * (0345). */
     int (*QuestItemKeep)(const char* szKey, unsigned int nItemId);
     int (*QuestItemLay)(const char* szKey, int nSquareX, int nSquareY);
-    /* engine/patches/0345, from a quest.event behaviour: a missiles.txt row (its name) made by the game on a Diablo I
+    /* engine/patches/0346, from a quest.event behaviour: a missiles.txt row (its name) made by the game on a Diablo I
      * square of the event's level (as QuestDrop counts them), still, owned by the event's player (else its unit), and
      * sent to every client (Hellfire's Rune Bomb: MIS_HIVEEXP at the Hive's four squares). Returns 1 when made. */
     int (*QuestMissile)(const char* szMissile, int nSquareX, int nSquareY);
-    /* engine/patches/0346, from a quest.event behaviour: a picture shown to the event's player over his view, as
+    /* engine/patches/0347, from a quest.event behaviour: a picture shown to the event's player over his view, as
      * Diablo's 640 x 352 view, until he clicks or presses a key (Hellfire's Cathedral Map: doom_init). szKey is a
      * "uiArt" key of the place's mod starting "picture" (at most 15 characters), naming its art. Returns 1 when sent. */
     int (*QuestPicture)(const char* szKey);
-    /* engine/patches/0347, from a quest.event behaviour: an object (its objects.txt Name) made on a Diablo I square of
+    /* engine/patches/0348, from a quest.event behaviour: an object (its objects.txt Name) made on a Diablo I square of
      * the event's level (as QuestDrop counts them), at once or when that square's room fills, as Diablo's ObjChangeMap
      * adds the doors and lights of the part of a level it opens. Returns 1 when made or kept. */
     int (*QuestObjectAdd)(const char* szObject, int nSquareX, int nSquareY);

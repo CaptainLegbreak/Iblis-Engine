@@ -120,7 +120,7 @@ struct ModClass
     bool bDiabloExperience = false;          // "experienceRule": "diablo": a kill's experience by Diablo's rule (0093)
     std::vector<unsigned int> aExperience;   // "experience": the experience each level starts at, from level 1; its length the top level (0092)
     bool bDiabloSheet = false;     // "characterPanel": "diablo": Diablo's character sheet in place of the panel (0068)
-    bool bDiabloPicker = false;    // "skillPicker": "diablo": Diablo's spell list for the right hand (0348)
+    bool bDiabloPicker = false;    // "skillPicker": "diablo": Diablo's spell list for the right hand (0349)
     std::string sOwnSkill;         // "ownSkill": the skills.txt name of the class's own skill, first in its spellbook (0067)
     bool bSpellbook = false;       // "skillPanel": "spellbook": the skill panel shows the classless skills the player has   // "skillPoints": false: no skill points from levels or quests (skills learned another way)
     bool bWholeSprite = false;   // "sprite": "whole": drawn from whole-body sprites (docs/MODDING.md, "Whole-sprite classes")   // "figure": stands on the create screen; without it the class is in its "Classes" list
@@ -1550,7 +1550,7 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"characterPanel\" that isn't \"diablo\" or \"panel\".");
                 tClass.bDiabloSheet = pSheet->sValue == "diablo";
             }
-            if (const Json* pPicker = tItem.Get("skillPicker"))   // 0348
+            if (const Json* pPicker = tItem.Get("skillPicker"))   // 0349
             {
                 if (pPicker->eType != Json::String || (pPicker->sValue != "diablo" && pPicker->sValue != "list"))
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"skillPicker\" that isn't \"diablo\" or \"list\".");
@@ -2019,16 +2019,16 @@ static int QuestMenuText(int nRow, const char* szText, int nX, int nFlags, int n
 static int QuestMenuScroll(int nUpRow, int nDownRow, int nFirst, int nCount);
 static int QuestGiveItem(const IblisGiveItem* pItem);   // 0181
 static int QuestMonsterKill(int nLevelId, const char* szMonster, int bDrop);   // 0335
-static int QuestItemRemove();   // 0336
-static int QuestMonsterStat(int nLevelId, const char* szMonster, int nStat, int nValue, int nOp);   // 0339
-static int QuestMonsterRemove(int nLevelId, const char* szMonster);   // 0342
-static int QuestSoundLater(const char* szSound, int nTicks);   // 0343
-static int QuestItemKeep(const char* szKey, unsigned int nItemId);   // 0344
+static int QuestItemRemove();   // 0337
+static int QuestMonsterStat(int nLevelId, const char* szMonster, int nStat, int nValue, int nOp);   // 0340
+static int QuestMonsterRemove(int nLevelId, const char* szMonster);   // 0343
+static int QuestSoundLater(const char* szSound, int nTicks);   // 0344
+static int QuestItemKeep(const char* szKey, unsigned int nItemId);   // 0345
 static int QuestItemLay(const char* szKey, int nSquareX, int nSquareY);
 static std::string& ItemSaveFolder();
-static int QuestMissile(const char* szMissile, int nSquareX, int nSquareY);   // 0345
-static int QuestPicture(const char* szKey);   // 0346
-static int QuestObjectAdd(const char* szObject, int nSquareX, int nSquareY);   // 0347
+static int QuestMissile(const char* szMissile, int nSquareX, int nSquareY);   // 0346
+static int QuestPicture(const char* szKey);   // 0347
+static int QuestObjectAdd(const char* szObject, int nSquareX, int nSquareY);   // 0348
 static int QuestPlayerItem(const char* szCode, int bTake);   // 0156
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
@@ -2209,15 +2209,15 @@ void LoadNatives(ModState& tState)
         tEngine.QuestMenuScroll = &QuestMenuScroll;
         tEngine.QuestGiveItem = &QuestGiveItem;   // 0181
         tEngine.QuestMonsterKill = &QuestMonsterKill;   // 0335
-        tEngine.QuestItemRemove = &QuestItemRemove;   // 0336
-        tEngine.QuestMonsterStat = &QuestMonsterStat;   // 0339
-        tEngine.QuestMonsterRemove = &QuestMonsterRemove;   // 0342
-        tEngine.QuestSoundLater = &QuestSoundLater;   // 0343
-        tEngine.QuestItemKeep = &QuestItemKeep;   // 0344
+        tEngine.QuestItemRemove = &QuestItemRemove;   // 0337
+        tEngine.QuestMonsterStat = &QuestMonsterStat;   // 0340
+        tEngine.QuestMonsterRemove = &QuestMonsterRemove;   // 0343
+        tEngine.QuestSoundLater = &QuestSoundLater;   // 0344
+        tEngine.QuestItemKeep = &QuestItemKeep;   // 0345
         tEngine.QuestItemLay = &QuestItemLay;
-        tEngine.QuestMissile = &QuestMissile;   // 0345
-        tEngine.QuestPicture = &QuestPicture;   // 0346
-        tEngine.QuestObjectAdd = &QuestObjectAdd;   // 0347
+        tEngine.QuestMissile = &QuestMissile;   // 0346
+        tEngine.QuestPicture = &QuestPicture;   // 0347
+        tEngine.QuestObjectAdd = &QuestObjectAdd;   // 0348
         tEngine.UserItemInfo = &IBLIS_UserItemInfo;   // 0198
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
@@ -2652,7 +2652,7 @@ extern "C" int IBLIS_ModClassDiabloSheet(int nClass)
 }
 
 // Whether a class's right-hand skill picker is Diablo's spell list ("skillPicker": "diablo"; D2Client/UI/spellsel.cpp,
-// engine/patches/0348)
+// engine/patches/0349)
 extern "C" int IBLIS_ModClassSkillPicker(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
@@ -3700,7 +3700,7 @@ std::string StateFileFor(const char* szSavePath, const std::string& sModId)
 // When a character's .d2s has been read and his unit made: his mods' state, from their files
 extern "C" void IBLIS_ModLoadCharacterState(const char* szSavePath, unsigned int nPlayerId)
 {
-    if (szSavePath && *szSavePath)   // the save folder, for the items mods keep between games (0344)
+    if (szSavePath && *szSavePath)   // the save folder, for the items mods keep between games (0345)
     {
         std::string sFolder(szSavePath);
         const size_t nSlash = sFolder.find_last_of("\\/");
@@ -6137,19 +6137,19 @@ struct QuestGame
     std::map<std::pair<int, int>, int> aExits;   // (level, exit) -> target level, 0 closed
     std::map<int, int> aWaysIn;                  // place's level -> 1 open, 0 shut
     std::map<std::pair<int, std::string>, std::string> aSwaps;   // (level, monstats Id lower case) -> its stand-in (0140)
-    struct DropLater                             // a quest's drop on a square out of play, made when it can be (0341)
+    struct DropLater                             // a quest's drop on a square out of play, made when it can be (0342)
     {
         int nX, nY, nGold, nItemLevel, nQuality, nChargedLevel, nCharges;
         std::string sItem, sPrefix, sSuffix, sUnique, sChargedSkill;
     };
     std::vector<DropLater> aDropsLater;
-    struct ItemLater                             // a kept item laid on a sub-tile out of play, made when it can be (0344)
+    struct ItemLater                             // a kept item laid on a sub-tile out of play, made when it can be (0345)
     {
         int nX, nY;
         std::string sBytes;
     };
     std::vector<ItemLater> aItemsLater;
-    struct ObjectLater                           // a quest's object on a sub-tile out of play, made when it can be (0347)
+    struct ObjectLater                           // a quest's object on a sub-tile out of play, made when it can be (0348)
     {
         int nX, nY;
         std::string sObject;
@@ -6255,24 +6255,24 @@ struct IblisQuestSide
                        int nCharges, int nMaxCharges);
     // since 0335: every monster of one monstats Id in a level of the game dies where it stands, with no killer
     int (*pfnKill)(void* pGame, int nLevelId, const char* szMonster, int bDrop);
-    // since 0339: a stat of every living monster of one monstats Id in a level of the game changed
+    // since 0340: a stat of every living monster of one monstats Id in a level of the game changed
     int (*pfnStat)(void* pGame, int nLevelId, const char* szMonster, int nStat, int nValue, int nOp);
-    // since 0344: a ground item's bytes; an item made from them on a sub-tile near the event (-1 out of play)
+    // since 0345: a ground item's bytes; an item made from them on a sub-tile near the event (-1 out of play)
     int (*pfnItemBytes)(void* pGame, unsigned int nItemId, unsigned char* pBuffer, int nMax);
     int (*pfnItemLay)(void* pGame, void* pAt, int nX, int nY, const unsigned char* pBytes, int nSize);
-    // since 0345: a missiles.txt row made at a sub-tile, owned by the event's player (or its unit)
+    // since 0346: a missiles.txt row made at a sub-tile, owned by the event's player (or its unit)
     int (*pfnMissile)(void* pGame, void* pOwner, const char* szMissile, int nX, int nY);
-    // since 0346: a mod's picture shown to the event's player, by its "uiArt" key
+    // since 0347: a mod's picture shown to the event's player, by its "uiArt" key
     int (*pfnPicture)(void* pGame, void* pPlayer, const char* szKey);
-    // since 0347: an object made on a sub-tile near the event (-1 out of play)
+    // since 0348: an object made on a sub-tile near the event (-1 out of play)
     int (*pfnObject)(void* pGame, void* pAt, int nX, int nY, const char* szObject);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
-static thread_local int gnQuestEvent = 0;        // the event being sent to the behaviours (0336)
-static thread_local int gbQuestItemRemove = 0;   // a drop event's behaviour asked for its item to go (0336)
-static thread_local int gbQuestTarget = 0, gnQuestTargetX = 0, gnQuestTargetY = 0;   // the next event's clicked sub-tile (0338)
-// For the game side, before a drop event: the sub-tile the player clicked to drop the item (0338)
+static thread_local int gnQuestEvent = 0;        // the event being sent to the behaviours (0337)
+static thread_local int gbQuestItemRemove = 0;   // a drop event's behaviour asked for its item to go (0337)
+static thread_local int gbQuestTarget = 0, gnQuestTargetX = 0, gnQuestTargetY = 0;   // the next event's clicked sub-tile (0339)
+// For the game side, before a drop event: the sub-tile the player clicked to drop the item (0339)
 extern "C" void IBLIS_ModQuestSetTarget(int nX, int nY)
 {
     gbQuestTarget = 1;
@@ -6289,12 +6289,12 @@ static const char* NonEmpty(const std::string& s)
 }
 // A drop on a square that no room in play near the event holds (the game side answers -1) is kept for the game and
 // made when a room on the square fills (IBLIS_ModQuestDropsDue) or a later quest event of the game reaches it
-// (QuestRetryDrops): Diablo's quest items laid as a level loads, wherever they are (0341). It then counts as made (1).
+// (QuestRetryDrops): Diablo's quest items laid as a level loads, wherever they are (0342). It then counts as made (1).
 static int QuestDrop(const IblisMonsterDrop* pDrop, int nSquareX, int nSquareY)
 {
     if (!gpQuestSide || !pDrop || !gpQuestSide->pfnDrop)
         return 0;
-    const bool bFull = pDrop->nSize >= (int)(offsetof(IblisMonsterDrop, nCharges) + sizeof(int));   // the charges (0090); 0337 added nPlayerId after them
+    const bool bFull = pDrop->nSize >= (int)(offsetof(IblisMonsterDrop, nCharges) + sizeof(int));   // the charges (0090); 0338 added nPlayerId after them
     const int nX = gpQuestSide->nOriginX + 2 * nSquareX + 1, nY = gpQuestSide->nOriginY + 2 * nSquareY + 1;
     const int nDone = gpQuestSide->pfnDrop(gpQuestSide->pGame, gpQuestSide->pAt, gpQuestSide->pPlayer, nX, nY, pDrop->nGold, pDrop->szItem,
                                            pDrop->nItemLevel, pDrop->nQuality, pDrop->szPrefix, pDrop->szSuffix, pDrop->szUnique,
@@ -6326,7 +6326,7 @@ static int QuestDrop(const IblisMonsterDrop* pDrop, int nSquareX, int nSquareY)
     return 1;
 }
 // Each quest event of a game tries its kept drops again from the event's unit, as a room already in play won't fill
-// again (0341)
+// again (0342)
 static void QuestRetryDrops()
 {
     if (!gpQuestSide || !gpQuestSide->pfnDrop || !gpQuestSide->pAt)
@@ -6356,7 +6356,7 @@ static void QuestRetryDrops()
     auto& aKept = QuestGames()[QuestCurrentGame()].aDropsLater;
     aKept.insert(aKept.end(), aStill.begin(), aStill.end());
 }
-// The same for kept objects (0347)
+// The same for kept objects (0348)
 static void QuestRetryObjects()
 {
     if (!gpQuestSide || !gpQuestSide->pfnObject || !gpQuestSide->pAt)
@@ -6379,7 +6379,7 @@ static void QuestRetryObjects()
     auto& aKept = QuestGames()[QuestCurrentGame()].aObjectsLater;
     aKept.insert(aKept.end(), aStill.begin(), aStill.end());
 }
-// The same for kept items (0344)
+// The same for kept items (0345)
 static void QuestRetryItems()
 {
     if (!gpQuestSide || !gpQuestSide->pfnItemLay || !gpQuestSide->pAt)
@@ -6404,14 +6404,14 @@ static void QuestRetryItems()
 }
 extern "C" int IBLIS_DropFlatInRoom(void* pGame, void* pRoom, int nX, int nY, int nItemLevel, int nGold, const char* szItem, int nQuality,
     const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges);   // D2Game ITEMS/Items.cpp
-// The game side, as a room of a game fills: the kept drops on its sub-tiles made in it (0341)
-extern "C" unsigned int IBLIS_ItemFromBytesInRoom(void* pG, void* pR, int nX, int nY, const unsigned char* pBytes, int nSize);   // D2Game UNIT/SUnitInactive.cpp (0344)
-extern "C" int IBLIS_ObjectInRoom(void* pG, void* pR, int nX, int nY, const char* szObject);   // D2Game Unknown_0054DAC0.cpp (0347)
+// The game side, as a room of a game fills: the kept drops on its sub-tiles made in it (0342)
+extern "C" unsigned int IBLIS_ItemFromBytesInRoom(void* pG, void* pR, int nX, int nY, const unsigned char* pBytes, int nSize);   // D2Game UNIT/SUnitInactive.cpp (0345)
+extern "C" int IBLIS_ObjectInRoom(void* pG, void* pR, int nX, int nY, const char* szObject);   // D2Game Unknown_0054DAC0.cpp (0348)
 extern "C" int IBLIS_ModQuestDropsDue(void* pGame, int nGameId, int nX, int nY, int nWidth, int nHeight, void* pRoom)
 {
     std::vector<QuestGame::DropLater> aDue;
-    std::vector<QuestGame::ItemLater> aItemsDue;   // 0344
-    std::vector<QuestGame::ObjectLater> aObjectsDue;   // 0347
+    std::vector<QuestGame::ItemLater> aItemsDue;   // 0345
+    std::vector<QuestGame::ObjectLater> aObjectsDue;   // 0348
     {
         std::lock_guard<std::mutex> tGuard(QuestLock());
         auto itGame = QuestGames().find(std::make_pair((const void*)pGame, nGameId));
@@ -6560,7 +6560,7 @@ static int QuestSound(const char* szSound)
     const auto it = gaSoundByName.find(Lower(szSound));   // sounds.txt as the client loaded it
     return it != gaSoundByName.end() && it->second > 0 ? gpQuestSide->pfnSound(gpQuestSide->pGame, gpQuestSide->pPlayer, it->second) : 0;
 }
-// QuestSound after nTicks of Diablo's game ticks (50 ms; 1 to 0xFFFF), as Diablo's sfxdelay (0343): the client holds it.
+// QuestSound after nTicks of Diablo's game ticks (50 ms; 1 to 0xFFFF), as Diablo's sfxdelay (0344): the client holds it.
 static int QuestSoundLater(const char* szSound, int nTicks)
 {
     if (nTicks <= 0)
@@ -6574,7 +6574,7 @@ static int QuestSoundLater(const char* szSound, int nTicks)
     return gpQuestSide->pfnSound(gpQuestSide->pGame, gpQuestSide->pPlayer, it->second | (nLater << 16));
 }
 
-// A ground item kept by a mod between games (0344), as Hellfire keeps the Cornerstone's item in the registry for every
+// A ground item kept by a mod between games (0345), as Hellfire keeps the Cornerstone's item in the registry for every
 // character (CornerstoneSave, CornerstoneLoad): "<key>.item" in the folder of the last character loaded (the save
 // folder), its bytes as an inactive room keeps them; nItemId 0 keeps that there is none. QuestItemLay makes the kept
 // item on a square of the event's level, at once or when its room fills, and returns its unit id (made now), 1 (kept
@@ -6645,7 +6645,7 @@ static int QuestItemLay(const char* szKey, int nSquareX, int nSquareY)
     return 1;
 }
 
-// A quest's missile (0345): a missiles.txt row made by the game on a Diablo I square of the event's level (its middle
+// A quest's missile (0346): a missiles.txt row made by the game on a Diablo I square of the event's level (its middle
 // sub-tile), still, owned by the event's player or else its unit (Hellfire's Rune Bomb explosions at the Hive)
 static int QuestMissile(const char* szMissile, int nSquareX, int nSquareY)
 {
@@ -6656,7 +6656,7 @@ static int QuestMissile(const char* szMissile, int nSquareX, int nSquareY)
                                    gpQuestSide->nOriginY + 2 * nSquareY + 1);
 }
 
-// A mod's picture over the event's player's view until he clicks or presses a key (0346): a "uiArt" key starting
+// A mod's picture over the event's player's view until he clicks or presses a key (0347): a "uiArt" key starting
 // "picture", at most 15 characters (Hellfire's Cathedral Map, doom_init)
 static int QuestPicture(const char* szKey)
 {
@@ -6665,7 +6665,7 @@ static int QuestPicture(const char* szKey)
     return gpQuestSide->pfnPicture(gpQuestSide->pGame, gpQuestSide->pPlayer, szKey);
 }
 
-// A quest's object (0347): an objects.txt Name made on a Diablo I square of the event's level (its middle sub-tile), at
+// A quest's object (0348): an objects.txt Name made on a Diablo I square of the event's level (its middle sub-tile), at
 // once or when that square's room fills (Diablo's ObjChangeMap adding the doors and lights of the part it opens)
 static int QuestObjectAdd(const char* szObject, int nSquareX, int nSquareY)
 {
@@ -6711,7 +6711,7 @@ static int QuestMonsterSwap(int nLevelId, const char* szFrom, const char* szTo)
         gpQuestSide->pfnSwap(gpQuestSide->pGame, nLevelId, szFrom, szTo);
     return 1;
 }
-// A quest's monster taken out of a level of its game (engine/patches/0342): from a quest.event behaviour, every monster of
+// A quest's monster taken out of a level of its game (engine/patches/0343): from a quest.event behaviour, every monster of
 // monstats Id szMonster in level nLevelId of the event's game goes, unseen and with nothing dropped, now and whenever
 // that level's rooms are filled later in the game (a swap to none), as Diablo's InitTowners leaves Lester out once he has
 // given his reward. QuestMonsterSwap with szFrom puts it back.
@@ -6743,7 +6743,7 @@ static int QuestMonsterKill(int nLevelId, const char* szMonster, int bDrop)
             + std::to_string(nDied) + " laid to rest\r\n");
     return nDied;
 }
-// A quest's change to a monster's stat (engine/patches/0339): from a quest.event behaviour, every living monster of
+// A quest's change to a monster's stat (engine/patches/0340): from a quest.event behaviour, every living monster of
 // monstats Id szMonster in level nLevelId of the event's game has its base stat nStat set, raised, scaled or copied
 // (IBLIS_STAT_SET, _ADD, _PERCENT, _COPY), as Diablo's monster_some_crypt weakens Na-Krul
 static int QuestMonsterStat(int nLevelId, const char* szMonster, int nStat, int nValue, int nOp)
@@ -6756,7 +6756,7 @@ static int QuestMonsterStat(int nLevelId, const char* szMonster, int nStat, int 
             + std::to_string(nStat) + " op " + std::to_string(nOp) + " " + std::to_string(nValue) + " on " + std::to_string(nChanged) + "\r\n");
     return nChanged;
 }
-// A quest item used up where it is dropped (engine/patches/0336): from a quest.event behaviour for a drop, the dropped
+// A quest item used up where it is dropped (engine/patches/0337): from a quest.event behaviour for a drop, the dropped
 // item goes from the ground once the event is done (D2Game ITEMS/ItemMode.cpp asks IBLIS_ModQuestItemRemoved), as
 // Diablo's InvPutItem places nothing for the Rune Bomb at the Hive's entrance
 static int QuestItemRemove()
@@ -7794,7 +7794,7 @@ extern "C" int IBLIS_ModMonsterDropFlat(int nLevelId, const char* szMonster, int
     tDrop.bUnique = bUnique;
     tDrop.nLevelId = nLevelId;
     tDrop.nSeed = nSeed;
-    tDrop.nPlayerId = nKillerId;   // 0337
+    tDrop.nPlayerId = nKillerId;   // 0338
     if (!IBLIS_ModMonsterDrop(nLevelId, &tDrop))
         return 0;
     *pnGold = tDrop.nGold;
@@ -7885,14 +7885,14 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
     tEvent.szPlayerClass = gpQuestSide && gpQuestSide->szPlayerClass ? gpQuestSide->szPlayerClass : "";
     tEvent.nPlayerLevel = gpQuestSide ? gpQuestSide->nPlayerLevel : 0;
     tEvent.nGameSeed = gpQuestSide ? gpQuestSide->nGameSeed : 0;   // 0161
-    tEvent.nTargetX = gbQuestTarget ? gnQuestTargetX : nX;   // 0338
+    tEvent.nTargetX = gbQuestTarget ? gnQuestTargetX : nX;   // 0339
     tEvent.nTargetY = gbQuestTarget ? gnQuestTargetY : nY;
     gbQuestTarget = 0;
     gbQuestTalkTaken = 0;
     gbQuestItemRemove = 0;
-    QuestRetryDrops();   // 0341
-    QuestRetryItems();   // 0344
-    QuestRetryObjects();   // 0347
+    QuestRetryDrops();   // 0342
+    QuestRetryItems();   // 0345
+    QuestRetryObjects();   // 0348
     const int nOuterEvent = gnQuestEvent;
     gnQuestEvent = nEvent;
     // the ItemUser and User commands act on the event's player (0176), as for an item he uses or an object he operates

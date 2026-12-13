@@ -5,7 +5,7 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
                         int nCharges, int nMaxCharges);
      // since 0335: every monster of one monstats Id in a level of the game dies where it stands, with no killer
      int (*pfnKill)(void* pGame, int nLevelId, const char* szMonster, int bDrop);
-+    // since 0339: a stat of every living monster of one monstats Id in a level of the game changed
++    // since 0340: a stat of every living monster of one monstats Id in a level of the game changed
 +    int (*pfnStat)(void* pGame, int nLevelId, const char* szMonster, int nStat, int nValue, int nOp);
  };
  extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
@@ -14,7 +14,7 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
      }
      return nDying;
  }
-+// Iblis Engine: a quest changes a monster's stat (0339; Diablo's monster_some_crypt weakening Na-Krul once his tomes are
++// Iblis Engine: a quest changes a monster's stat (0340; Diablo's monster_some_crypt weakening Na-Krul once his tomes are
 +// read): for each monster of szMonster in level nLevelId of the game, not dying or dead, its base stat nStat (layer 0)
 +// is set to nValue (nOp 0), raised by nValue (1), made nValue percent of itself (2), or set to its own base stat nValue
 +// (3: its life to its new maximum). Returns how many changed.

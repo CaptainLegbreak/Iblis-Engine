@@ -5,7 +5,7 @@ diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
      tState.nDifficulty = pGame->nDifficulty;
      IblisItemUseSide tSide;
      IBLIS_ItemUserSide(pGame, pUser, &tSide);
-+    // Iblis Engine: the User commands act for the item's user too (0340), as for an object's or a quest's player: a
++    // Iblis Engine: the User commands act for the item's user too (0341), as for an object's or a quest's player: a
 +    // Diablo elixir raising his base stats (UserAddStat)
 +    void* apIblisSaved[3];
 +    IBLIS_SkillUserBegin(pGame, pUser, apIblisSaved);
