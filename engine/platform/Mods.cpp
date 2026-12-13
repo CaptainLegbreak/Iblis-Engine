@@ -2011,6 +2011,7 @@ static int QuestMenuScroll(int nUpRow, int nDownRow, int nFirst, int nCount);
 static int QuestGiveItem(const IblisGiveItem* pItem);   // 0181
 static int QuestMonsterKill(int nLevelId, const char* szMonster, int bDrop);   // 0335
 static int QuestItemRemove();   // 0336
+static int QuestMonsterStat(int nLevelId, const char* szMonster, int nStat, int nValue, int nOp);   // 0339
 static int QuestPlayerItem(const char* szCode, int bTake);   // 0156
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
@@ -2192,6 +2193,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestGiveItem = &QuestGiveItem;   // 0181
         tEngine.QuestMonsterKill = &QuestMonsterKill;   // 0335
         tEngine.QuestItemRemove = &QuestItemRemove;   // 0336
+        tEngine.QuestMonsterStat = &QuestMonsterStat;   // 0339
         tEngine.UserItemInfo = &IBLIS_UserItemInfo;   // 0198
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
@@ -6196,6 +6198,8 @@ struct IblisQuestSide
                        int nCharges, int nMaxCharges);
     // since 0335: every monster of one monstats Id in a level of the game dies where it stands, with no killer
     int (*pfnKill)(void* pGame, int nLevelId, const char* szMonster, int bDrop);
+    // since 0339: a stat of every living monster of one monstats Id in a level of the game changed
+    int (*pfnStat)(void* pGame, int nLevelId, const char* szMonster, int nStat, int nValue, int nOp);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -6335,6 +6339,19 @@ static int QuestMonsterKill(int nLevelId, const char* szMonster, int bDrop)
         AppendFile(State().sBase + "ModLog.txt", "  quest: level " + std::to_string(nLevelId) + "'s " + szMonster + ": "
             + std::to_string(nDied) + " laid to rest\r\n");
     return nDied;
+}
+// A quest's change to a monster's stat (engine/patches/0339): from a quest.event behaviour, every living monster of
+// monstats Id szMonster in level nLevelId of the event's game has its base stat nStat set, raised, scaled or copied
+// (IBLIS_STAT_SET, _ADD, _PERCENT, _COPY), as Diablo's monster_some_crypt weakens Na-Krul
+static int QuestMonsterStat(int nLevelId, const char* szMonster, int nStat, int nValue, int nOp)
+{
+    if (!szMonster || !*szMonster || nLevelId <= 0 || !gpQuestSide || !gpQuestSide->pfnStat)
+        return 0;
+    const int nChanged = gpQuestSide->pfnStat(gpQuestSide->pGame, nLevelId, szMonster, nStat, nValue, nOp);
+    if (State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  quest: level " + std::to_string(nLevelId) + "'s " + szMonster + ": stat "
+            + std::to_string(nStat) + " op " + std::to_string(nOp) + " " + std::to_string(nValue) + " on " + std::to_string(nChanged) + "\r\n");
+    return nChanged;
 }
 // A quest item used up where it is dropped (engine/patches/0336): from a quest.event behaviour for a drop, the dropped
 // item goes from the ground once the event is done (D2Game ITEMS/ItemMode.cpp asks IBLIS_ModQuestItemRemoved), as

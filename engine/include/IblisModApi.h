@@ -757,7 +757,18 @@ typedef struct IblisEngine
      * (Hellfire's Rune Bomb dropped at the Hive's entrance: nothing is placed). Returns 1 when it will go, 0 outside a
      * drop event. */
     int (*QuestItemRemove)(void);
+    /* engine/patches/0339, from a quest.event behaviour: in level nLevelId of the event's game, every monster of monstats
+     * Id szMonster that isn't dying or dead has its base stat nStat (an itemstatcost.txt row: 31 armour, 6 and 7 life
+     * and maximum life in 256ths, 37 magic resistance and the rest) set to nValue (IBLIS_STAT_SET), raised by it
+     * (IBLIS_STAT_ADD), made nValue percent of itself (IBLIS_STAT_PERCENT) or set to its own base stat nValue
+     * (IBLIS_STAT_COPY: its life to its maximum). Diablo's monster_some_crypt: Na-Krul weakened once his tomes are read.
+     * Only the monsters there now. Returns how many changed. */
+    int (*QuestMonsterStat)(int nLevelId, const char* szMonster, int nStat, int nValue, int nOp);
 } IblisEngine;
+#define IBLIS_STAT_SET 0
+#define IBLIS_STAT_ADD 1
+#define IBLIS_STAT_PERCENT 2
+#define IBLIS_STAT_COPY 3
 /* UserItemInfo's item (0198) */
 typedef struct IblisItemAffix
 {
