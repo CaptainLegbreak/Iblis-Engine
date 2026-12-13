@@ -2009,6 +2009,7 @@ static int QuestMenuClose();
 static int QuestMenuText(int nRow, const char* szText, int nX, int nFlags, int nValue);   // 0180
 static int QuestMenuScroll(int nUpRow, int nDownRow, int nFirst, int nCount);
 static int QuestGiveItem(const IblisGiveItem* pItem);   // 0181
+static int QuestMonsterKill(int nLevelId, const char* szMonster, int bDrop);   // 0335
 static int QuestPlayerItem(const char* szCode, int bTake);   // 0156
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
@@ -2188,6 +2189,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestMenuText = &QuestMenuText;   // 0180
         tEngine.QuestMenuScroll = &QuestMenuScroll;
         tEngine.QuestGiveItem = &QuestGiveItem;   // 0181
+        tEngine.QuestMonsterKill = &QuestMonsterKill;   // 0335
         tEngine.UserItemInfo = &IBLIS_UserItemInfo;   // 0198
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
@@ -6190,6 +6192,8 @@ struct IblisQuestSide
     int (*pfnGiveItem)(void* pGame, void* pPlayer, const char* szItem, int nItemLevel, int nQuality, const char* szPrefix,
                        const char* szSuffix, const int* aRolls, int bIdentified, const char* szChargedSkill, int nChargedLevel,
                        int nCharges, int nMaxCharges);
+    // since 0335: every monster of one monstats Id in a level of the game dies where it stands, with no killer
+    int (*pfnKill)(void* pGame, int nLevelId, const char* szMonster, int bDrop);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -6307,6 +6311,18 @@ static int QuestMonsterSwap(int nLevelId, const char* szFrom, const char* szTo)
     if (szTo && *szTo && gpQuestSide && gpQuestSide->pfnSwap)
         gpQuestSide->pfnSwap(gpQuestSide->pGame, nLevelId, szFrom, szTo);
     return 1;
+}
+// A quest's monster laid to rest (engine/patches/0335): from a quest.event behaviour, every monster of monstats Id
+// szMonster in level nLevelId of the event's game dies where it stands, with no killer; its treasure drops when bDrop
+static int QuestMonsterKill(int nLevelId, const char* szMonster, int bDrop)
+{
+    if (!szMonster || !*szMonster || nLevelId <= 0 || !gpQuestSide || !gpQuestSide->pfnKill)
+        return 0;
+    const int nDied = gpQuestSide->pfnKill(gpQuestSide->pGame, nLevelId, szMonster, bDrop);
+    if (State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  quest: level " + std::to_string(nLevelId) + "'s " + szMonster + ": "
+            + std::to_string(nDied) + " laid to rest\r\n");
+    return nDied;
 }
 static int QuestSquares(int nLevelId, const char* szSet, int bIn)
 {

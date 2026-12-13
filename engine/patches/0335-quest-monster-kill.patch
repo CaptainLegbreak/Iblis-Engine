@@ -1,0 +1,67 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-12 15:37:00.941633305 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-12 15:37:00.975107099 -0800
+@@ -909,6 +909,8 @@
+     int (*pfnGiveItem)(void* pGame, void* pPlayer, const char* szItem, int nItemLevel, int nQuality, const char* szPrefix,
+                        const char* szSuffix, const int* aRolls, int bIdentified, const char* szChargedSkill, int nChargedLevel,
+                        int nCharges, int nMaxCharges);
++    // since 0335: every monster of one monstats Id in a level of the game dies where it stands, with no killer
++    int (*pfnKill)(void* pGame, int nLevelId, const char* szMonster, int bDrop);
+ };
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+ #include "IblisModItem.h"   // Iblis Engine: IBLIS_ItemUserSide, IBLIS_SkillUserBegin and End (0176)
+@@ -1098,6 +1100,30 @@
+             IBLIS_SendEventWithText(pUnit, 108, (unsigned int)(nCinematic & 0xFFFF) | ((unsigned int)nSendTicks << 16), aPlace, 4);
+     return 1 + nDying;
+ }
++// Iblis Engine: a quest's monster laid to rest (0335; Diablo's M_StartKill(i, -1), Lachdanan given the Golden Elixir):
++// each monster of szMonster in level nLevelId of the game, not already dying or dead, dies where it stands with no killer
++// (no experience); its treasure drops when bDrop, else nothing (UNITFLAG_NOTC)
++static int IBLIS_QuestKillSide(void* pG, int nLevelId, const char* szMonster, int bDrop)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    const int nClass = pGame && szMonster ? FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, szMonster, 0) : -1;
++    if (nClass < 0)
++        return 0;
++    D2UnitStrc* apDying[64];
++    int nDying = 0;
++    for (int i = 0; i < 128 && nDying < 64; ++i)
++        for (D2UnitStrc* pUnit = pGame->pUnitList[1][i]; pUnit && nDying < 64; pUnit = SUNIT_GetNextUnitFromList(pUnit))
++            if ((int)pUnit->dwClassId == nClass && UNITS_GetRoom(pUnit) && DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit)) == nLevelId
++                && pUnit->dwAnimMode != 0 && pUnit->dwAnimMode != 12)   // MONMODE_DEATH, MONMODE_DEAD
++                apDying[nDying++] = pUnit;
++    for (int i = 0; i < nDying; ++i)
++    {
++        if (!bDrop)
++            apDying[i]->dwFlags |= 0x00020000;   // UNITFLAG_NOTC: nothing dropped (MONSTERMODE_TryDropTreasure)
++        SUNITDMG_KillMonster(pGame, apDying[i], 0, 0);   // no killer: no experience
++    }
++    return nDying;
++}
+ static int IBLIS_QuestCinematicSide(void* pG, void* pP, int nCinematic, int bLeave)
+ {
+     if (!pG || !pP || nCinematic <= 0)
+@@ -1226,7 +1252,7 @@
+                              &IBLIS_QuestSquaresSide, &IBLIS_QuestMenuSide, &IBLIS_QuestItemSide,
+                              &IBLIS_QuestLevelSquareSide, nGameSeed, &IBLIS_QuestCinematicSide, &IBLIS_QuestEndingSide,
+                              bPlayer ? (const void*)&tUserSide : 0, &IBLIS_QuestMenuTextSide,
+-                             &IBLIS_QuestGiveItemSide };
++                             &IBLIS_QuestGiveItemSide, &IBLIS_QuestKillSide };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
+diff -ruN a/Source/D2Game/PLAYER/PlrMsg.cpp b/Source/D2Game/PLAYER/PlrMsg.cpp
+--- a/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-12 16:11:49.408686239 -0800
++++ b/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-12 16:11:49.423522169 -0800
+@@ -1177,6 +1177,11 @@
+             PATH_ClearPathingFlagAndPoints(pPlayer->pDynamicPath);
+             if (IBLIS_GameQuestTalk(pGame, pPlayer, pUnit))   // Iblis Engine: a mod's quest took the talk (0130)
+                 return 0;
++            // Iblis Engine: only a monster with an NPC record is talked to (0335). A quest's swap (0140) or kill (0335) can
++            // leave a client's interaction aimed at a monster that has none, as a talking monster's fighting stand-in
++            // under its id; 1.14d's clients never send one so
++            if (!MONSTER_GetMonInteract(pUnit))
++                return 0;
+             MONSTERAI_StartNpcInteraction(pGame, pPlayer, pUnit, MONSTER_GetMonInteract(pUnit), 0);
+         }
+ 
