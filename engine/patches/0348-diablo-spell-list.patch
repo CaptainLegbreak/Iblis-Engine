@@ -1,0 +1,223 @@
+diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
+--- a/Source/D2Client/UI/panel.cpp	2026-12-13 03:18:11.298405237 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-13 03:18:14.058767344 -0800
+@@ -3226,10 +3226,36 @@
+ static const int kIblisInfoRows[5][5] = {
+     { 82 }, { 70, 94 }, { 64, 82, 100 }, { 60, 75, 89, 104 }, { 58, 70, 82, 94, 105 } };
+ 
++// Diablo's spell list's hovered icon (UI/spellsel.cpp, 0348): its lines, white, in place of what the cursor is over,
++// shown once (the list sets them each frame it is hovered)
++static Unicode gawszIblisPickerLines[3][0x80];
++static int gnIblisPickerLines;
++extern "C" void IBLIS_DiabloInfoPicker(const Unicode* pLine1, const Unicode* pLine2, const Unicode* pLine3)
++{
++    const Unicode* apLines[3] = { pLine1, pLine2, pLine3 };
++    gnIblisPickerLines = 0;
++    for (int i = 0; i < 3; ++i)
++        if (apLines[i] && apLines[i][0].wChar)
++            Unicode::strncpy(gawszIblisPickerLines[gnIblisPickerLines++], apLines[i], 0x7F);
++}
+ static void IBLIS_DiabloInfoBox(D2UnitStrc* pPlayer)
+ {
+     Unicode awszLines[5][0x80];
+     int nLines = 0, nColor = 0;
++    if (gnIblisPickerLines)
++    {
++        const int nLeft = (gnScreenWidth - 640) / 2, nTop = gnScreenHeight - 128;
++        const int nOldFont = D2Win_10127_SetFont(6);
++        for (int i = 0; i < gnIblisPickerLines; ++i)
++        {
++            const int nWidth = D2Win_10121_GetTextWidth(gawszIblisPickerLines[i]);
++            D2Win_10117_DrawText(gawszIblisPickerLines[i], nLeft + 177 + (nWidth < 288 ? (288 - nWidth) / 2 : 0),
++                nTop + kIblisInfoRows[gnIblisPickerLines - 1][i], 0, 0);
++        }
++        D2Win_10127_SetFont(nOldFont);
++        gnIblisPickerLines = 0;
++        return;
++    }
+     D2UnitStrc* pUnit = INVENTORY_GetCursorItem(pPlayer->pInventory);
+     if (!pUnit)
+         pUnit = SELECT_GetSelectedUnit();
+diff -ruN a/Source/D2Client/UI/spellsel.cpp b/Source/D2Client/UI/spellsel.cpp
+--- a/Source/D2Client/UI/spellsel.cpp	2026-12-13 03:13:32.610980223 -0800
++++ b/Source/D2Client/UI/spellsel.cpp	2026-12-13 03:18:14.056480907 -0800
+@@ -701,9 +701,179 @@
+     D2Win_10129_DrawFramedText(wszText, nX, nY - 0x32, nState, 1);
+ }
+ 
++// Iblis Engine: Diablo's spell list for the right hand (engine/patches/0348; devilution control.cpp DrawSpellList), for a
++// class whose manifest says "skillPicker": "diablo": the class's own skill ("ownSkill"), then its spells, its scrolls and
++// its charged skills, each kind in skill order, from the right of Diablo's 640-wide screen (the rightmost icon's left
++// edge at 580, Diablo's 12 + 560 + 56 less the 48-pixel icon) leftwards, ten to a row, a full row moving up a row; a
++// kind that ends part-way along a row leaves one empty square before the next. The first row's bottom is 17 pixels
++// above Diablo's control panel where it is shown. The slots are Diablo II's (SPELLSEL_AddSkillSlot), so a click and the
++// hotkeys work as before.
++extern "C" int IBLIS_ModClassSkillPicker(int nClass);   // engine/platform/Mods.cpp (0348)
++extern "C" int IBLIS_ModClassOwnSkill(int nClass);      // (0067)
++extern "C" int IBLIS_DiabloPanelShown();                // UI/panel.cpp (0079)
++extern "C" void IBLIS_DiabloInfoPicker(const Unicode* pLine1, const Unicode* pLine2, const Unicode* pLine3);   // UI/panel.cpp (0348)
++// The hovered icon (DrawSpellList): its kind's frame over it (the class's art "skillPickerFrames": spelicon.cel's
++// SPLICONLAST + 1 to + 4 made 48 x 48, for scroll, charges, skill and spell), and Diablo's lines in the panel's info
++// box in place of Diablo II's popup: "<name> Skill"; "<name> Spell" and "Spell Level N"; "Scroll of <name>" and
++// "N Scrolls"; "Staff of <name>" and "N Charges"
++static D2CelFileStrc* gpIblisPickerFrames;
++static const char* gszIblisPickerFrames;
++static void IBLIS_DiabloSkillHover(D2UnitStrc* pUnit, D2SkillStrc* pSkill, D2SkillsTxt* pSkillsTxt, int nKind, int nQuantity, int nCharges,
++    int nX, int nY, int bDraw)
++{
++    const int nMouseX = sub_00468730(), nMouseY = sub_00468740();
++    if (nMouseX < nX || nMouseX >= nX + 0x30 || nMouseY <= nY - 0x30 || nMouseY > nY)
++        return;
++    if (bDraw)
++    {
++        const char* szFrames = IBLIS_ModClassArt(pUnit->dwClassId, "skillPickerFrames");
++        if (szFrames && *szFrames && (!gpIblisPickerFrames || gszIblisPickerFrames != szFrames))
++        {
++            gpIblisPickerFrames = GAME_LoadUiCelFile(szFrames);
++            gszIblisPickerFrames = szFrames;
++        }
++        if (szFrames && *szFrames && gpIblisPickerFrames)
++        {
++            static const int kFrame[4] = { 2, 3, 0, 1 };   // skill, spell, scroll, charges
++            D2GfxDataStrc tCel;
++            memset(&tCel, 0, sizeof(tCel));
++            tCel.pCelFile = gpIblisPickerFrames;
++            tCel.nFrame = kFrame[nKind];
++            TEXTURE_CelDraw(&tCel, nX, nY, -1, 5, 0);
++        }
++        return;
++    }
++    const Unicode* pName = D2LANG_GetStringFromTblIndex(SKILLDESC_GetSkillDescStringId(pSkillsTxt->nSkillId, 0));
++    char szFirst[16] = "", szAfter[16] = "", szSecond[48] = "";
++    switch (nKind)
++    {
++    case 0:
++        wsprintfA(szAfter, " Skill");
++        break;
++    case 1:
++    {
++        wsprintfA(szAfter, " Spell");
++        const int nLevel = SKILLS_GetSkillLevel(pUnit, pSkill, 1);
++        if (nLevel == 0)
++            wsprintfA(szSecond, "Spell Level 0 - Unusable");
++        else
++            wsprintfA(szSecond, "Spell Level %d", nLevel);
++        break;
++    }
++    case 2:
++        wsprintfA(szFirst, "Scroll of ");
++        wsprintfA(szSecond, nQuantity == 1 ? "1 Scroll" : "%d Scrolls", nQuantity);
++        break;
++    default:
++        wsprintfA(szFirst, "Staff of ");
++        wsprintfA(szSecond, nCharges == 1 ? "1 Charge" : "%d Charges", nCharges);
++        break;
++    }
++    Unicode wszLine1[0x80], wszLine2[0x40], wszPart[0x20];
++    UNICODE_ToUnicode(wszLine1, szFirst, 0x1F);
++    if (pName)
++        Unicode::strcat(wszLine1, pName);
++    UNICODE_ToUnicode(wszPart, szAfter, 0x1F);
++    Unicode::strcat(wszLine1, wszPart);
++    UNICODE_ToUnicode(wszLine2, szSecond, 0x3F);
++    IBLIS_DiabloInfoPicker(wszLine1, wszLine2, 0);
++}
++static int IBLIS_DiabloSkillKind(D2SkillStrc* pSkill, D2SkillsTxt* pSkillsTxt, int nOwnSkill, int* pnOwner, int* pnCharges, int* pnQuantity)
++{
++    *pnOwner = -1;
++    *pnCharges = 0;
++    *pnQuantity = 0;
++    if (SKILLS_GetSkillInfo(pSkill, pnOwner, 0, 0, pnCharges))
++        return 3;   // a staff's charges (_pISpells)
++    *pnQuantity = SKILLS_GetQuantity(pSkill);
++    if (*pnQuantity > 0 && (pSkillsTxt->nFlags[4 + (SKILLSFLAGINDEX2_SCROLL >> 3)] & gdwBitMasks[SKILLSFLAGINDEX2_SCROLL & 7]))
++        return 2;   // scrolls (_pScrlSpells)
++    *pnQuantity = 0;
++    return pSkillsTxt->nSkillId == nOwnSkill ? 0 : 1;   // the class's skill (_pAblSpells), else a spell (_pMemSpells)
++}
++static void IBLIS_DiabloSkillRows(D2UnitStrc* pUnit, int bNoSlots, int bNoDraw)
++{
++    const int nRight = (gnScreenWidth - 640) / 2 + 580;
++    const int nLast = nRight - 9 * 0x30;
++    int nX = nRight;
++    int nY = IBLIS_DiabloPanelShown() ? gnScreenHeight - 128 - 17 : gnScreenHeight - 0x56;
++    const int nOwnSkill = IBLIS_ModClassOwnSkill(pUnit->dwClassId);
++    unsigned char abPoolUsed[0x100];
++    memset(abPoolUsed, 0, sizeof(abPoolUsed));
++    for (int nKind = 0; nKind < 4; ++nKind)
++    {
++        D2SkillStrc* apSkills[256];
++        int nSkills = 0;
++        for (D2SkillStrc* pSkill = UNITS_GetStartSkill(pUnit); pSkill && nSkills < 256; pSkill = SKILLS_GetNextSkill(pSkill))
++        {
++            D2SkillsTxt* pSkillsTxt = SKILLS_GetSkillsTxtRecordFromSkill(pSkill);
++            if (!pSkillsTxt || !CLIENT_GetSkillDescTxtRecord(pSkillsTxt->nSkillId))
++                continue;
++            if ((pSkillsTxt->nFlags[SKILLSFLAGINDEX_PASSIVE >> 3] & gdwBitMasks[SKILLSFLAGINDEX_PASSIVE & 7]) || (SKILLS_GetFlags(pSkill) & 8))
++                continue;
++            int nOwner, nCharges, nQuantity;
++            if (IBLIS_DiabloSkillKind(pSkill, pSkillsTxt, nOwnSkill, &nOwner, &nCharges, &nQuantity) != nKind)
++                continue;
++            int i = nSkills++;   // in skill order, as Diablo goes through its spells by number
++            for (; i > 0 && SKILLS_GetSkillsTxtRecordFromSkill(apSkills[i - 1])->nSkillId > pSkillsTxt->nSkillId; --i)
++                apSkills[i] = apSkills[i - 1];
++            apSkills[i] = pSkill;
++        }
++        int nShown = 0;
++        for (int k = 0; k < nSkills; ++k)
++        {
++            D2SkillStrc* pSkill = apSkills[k];
++            D2SkillsTxt* pSkillsTxt = SKILLS_GetSkillsTxtRecordFromSkill(pSkill);
++            D2SkillDescTxt* pSkillDescTxt = CLIENT_GetSkillDescTxtRecord(pSkillsTxt->nSkillId);
++            if (pSkillDescTxt->nListPool > 0 && pSkillDescTxt->nListPool < 0x100)
++            {
++                if (abPoolUsed[pSkillDescTxt->nListPool] > 0)
++                    continue;
++                abPoolUsed[pSkillDescTxt->nListPool] = 1;
++            }
++            int nOwner, nCharges, nQuantity;
++            IBLIS_DiabloSkillKind(pSkill, pSkillsTxt, nOwnSkill, &nOwner, &nCharges, &nQuantity);
++            const int nUse = PLRSKILLS_GetSkillUseState(pUnit, pSkill);
++            const int nState = nUse ? (nUse == 6 ? 4 : 1) : 0;
++            if (!bNoSlots)
++            {
++                if (!bNoDraw)
++                {
++                    SPELLSEL_DrawSkillSlot(pSkillsTxt, nOwner, nCharges, nState, nX, nY, 0);
++                    IBLIS_DiabloSkillHover(pUnit, pSkill, pSkillsTxt, nKind, nQuantity, nCharges, nX, nY, 1);
++                }
++                SPELLSEL_AddSkillSlot(nX, 0, nY, pSkill, nState);
++            }
++            else
++                IBLIS_DiabloSkillHover(pUnit, pSkill, pSkillsTxt, nKind, nQuantity, nCharges, nX, nY, 0);
++            ++nShown;
++            nX -= 0x30;
++            if (nX < nLast)
++            {
++                nY -= 0x30;
++                nX = nRight;
++            }
++        }
++        if (nShown && nX != nRight)   // the next kind after one empty square
++        {
++            nX -= 0x30;
++            if (nX < nLast)
++            {
++                nY -= 0x30;
++                nX = nRight;
++            }
++        }
++    }
++}
++
+ // 0x004AA3A0
+ void __fastcall SPELLSEL_BuildSkillRows(D2UnitStrc* pUnit, int nStartX, int bLeft, int bNoSlots, int bNoDraw)
+ {
++    if (!bLeft && pUnit && IBLIS_ModClassSkillPicker(pUnit->dwClassId))   // Iblis Engine: Diablo's spell list (0348)
++    {
++        IBLIS_DiabloSkillRows(pUnit, bNoSlots, bNoDraw);
++        return;
++    }
+     int nY = gnScreenHeight - 0x56;
+     int nMaxRow = 0;
+     const int nStepX = bLeft ? 0x30 : -0x30;

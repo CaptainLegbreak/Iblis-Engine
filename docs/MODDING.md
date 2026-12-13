@@ -792,6 +792,11 @@ first mod in load order with a `"cinematicsTab"` has the tab. Only the expansion
 In a Diablo I place a unit two sub-tiles across meets the squares' own bits at its sub-tile only
 (engine/patches/0149-d1-narrow-ways.patch), so it walks Diablo's ways one square wide.
 
+Diablo's spell list (engine/patches/0348-diablo-spell-list.patch): a class's `"skillPicker": "diablo"` gives its right
+hand Diablo's list (devilution DrawSpellList): its `ownSkill`, then its spells, scrolls and charged skills, laid as
+Diablo lays them; the class's art `"skillPickerFrames"` (four frames: scroll, charges, skill, spell) frames the hovered
+icon, and Diablo's lines show in Diablo's info box. `"list"` (the default) keeps Diablo II's.
+
 A mod's pictures (engine/patches/0346-quest-picture.patch): `"uiArt"` keys starting `picture` (at most 15 characters)
 name art a `quest.event` behaviour shows with `QuestPicture(key)` over the player's view, drawn as Diablo's 640 x 352
 view with its bottom left at 0, 351, until a click or a key.

@@ -120,6 +120,7 @@ struct ModClass
     bool bDiabloExperience = false;          // "experienceRule": "diablo": a kill's experience by Diablo's rule (0093)
     std::vector<unsigned int> aExperience;   // "experience": the experience each level starts at, from level 1; its length the top level (0092)
     bool bDiabloSheet = false;     // "characterPanel": "diablo": Diablo's character sheet in place of the panel (0068)
+    bool bDiabloPicker = false;    // "skillPicker": "diablo": Diablo's spell list for the right hand (0348)
     std::string sOwnSkill;         // "ownSkill": the skills.txt name of the class's own skill, first in its spellbook (0067)
     bool bSpellbook = false;       // "skillPanel": "spellbook": the skill panel shows the classless skills the player has   // "skillPoints": false: no skill points from levels or quests (skills learned another way)
     bool bWholeSprite = false;   // "sprite": "whole": drawn from whole-body sprites (docs/MODDING.md, "Whole-sprite classes")   // "figure": stands on the create screen; without it the class is in its "Classes" list
@@ -1488,8 +1489,9 @@ void ReadManifest(Mod& tMod)
                 {
                     if (tMember.second.eType != Json::String || (tMember.first != "createScreen" && tMember.first != "skillIcons" && tMember.first != "skillTree" && tMember.first != "token"
                         && tMember.first != "spellBook" && tMember.first != "spellBookTabs" && tMember.first != "spellBookIcons"
-                        && tMember.first != "charSheet" && tMember.first != "charButtons" && tMember.first != "components"))
-                        Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has art \"" + tMember.first + "\"; art is createScreen, skillIcons, skillTree, spellBook, spellBookTabs, spellBookIcons, charSheet, charButtons, components (file names) or token (the two letters of its data\\global\\chars folder).");
+                        && tMember.first != "charSheet" && tMember.first != "charButtons" && tMember.first != "components"
+                        && tMember.first != "skillPickerFrames"))
+                        Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has art \"" + tMember.first + "\"; art is createScreen, skillIcons, skillTree, spellBook, spellBookTabs, spellBookIcons, charSheet, charButtons, components, skillPickerFrames (file names) or token (the two letters of its data\\global\\chars folder).");
                     tClass.aArt[tMember.first] = tMember.second.sValue;
                 }
             }
@@ -1547,6 +1549,12 @@ void ReadManifest(Mod& tMod)
                 if (pSheet->eType != Json::String || (pSheet->sValue != "diablo" && pSheet->sValue != "panel"))
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"characterPanel\" that isn't \"diablo\" or \"panel\".");
                 tClass.bDiabloSheet = pSheet->sValue == "diablo";
+            }
+            if (const Json* pPicker = tItem.Get("skillPicker"))   // 0348
+            {
+                if (pPicker->eType != Json::String || (pPicker->sValue != "diablo" && pPicker->sValue != "list"))
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"skillPicker\" that isn't \"diablo\" or \"list\".");
+                tClass.bDiabloPicker = pPicker->sValue == "diablo";
             }
             if (const Json* pOwn = tItem.Get("ownSkill"))
             {
@@ -2641,6 +2649,14 @@ extern "C" int IBLIS_ModClassDiabloSheet(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && pClass->bDiabloSheet;
+}
+
+// Whether a class's right-hand skill picker is Diablo's spell list ("skillPicker": "diablo"; D2Client/UI/spellsel.cpp,
+// engine/patches/0348)
+extern "C" int IBLIS_ModClassSkillPicker(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && pClass->bDiabloPicker;
 }
 
 // A spellbook class's own skill ("ownSkill": a skills.txt name), drawn in the book's first square whatever its skilldesc
