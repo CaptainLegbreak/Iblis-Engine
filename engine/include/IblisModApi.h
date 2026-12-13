@@ -590,7 +590,8 @@ typedef struct IblisEngine
      * him as for an item's use; UserItems lists his items (up to nMax; the count of all); UserTargetItem makes one the
      * item the Skill item commands read and change (SkillItemStat, SkillItemStats, SkillSetItemStat, SkillDestroyItem:
      * durability, defense, damage, a charged skill's charges); UserAddStat adds to one of his base stats (an
-     * itemstatcost.txt id, whole points), as a Diablo shrine changes them. */
+     * itemstatcost.txt id, whole points), as a Diablo shrine changes them. Since engine/patches/0340 these act for an
+     * item.use behaviour's user as well (a Diablo elixir). */
     int (*UserItems)(IblisUserItem* aItems, int nMax);
     int (*UserTargetItem)(unsigned int nItemId);
     int (*UserAddStat)(int nStatId, int nDelta);
