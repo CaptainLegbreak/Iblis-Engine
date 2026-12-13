@@ -621,7 +621,10 @@ typedef struct IblisEngine
      * room or one beside it). QuestDrop: gold and an item, as a monster.drop answers, made on the free place nearest the
      * square (Diablo's quest items where a monster fell: the Butcher's cleaver). QuestSpawnMonster: a monstats Id made
      * there. QuestSound: a sounds.txt row (its Sound name) played to the event's player, as Diablo's quest speech and
-     * sounds; 0 when the game has no client with the sounds loaded (a game server). Each returns 1 when done. */
+     * sounds; 0 when the game has no client with the sounds loaded (a game server). Each returns 1 when done. Since
+     * engine/patches/0341 a QuestDrop on a square out of reach (no room in play near the event) is kept for the game and
+     * made when a room on the square fills or a later quest event reaches it (Diablo's quest items laid as a level loads),
+     * and returns 1. */
     int (*QuestDrop)(const IblisMonsterDrop* pDrop, int nSquareX, int nSquareY);
     int (*QuestSpawnMonster)(const char* szMonster, int nSquareX, int nSquareY);
     int (*QuestSound)(const char* szSound);

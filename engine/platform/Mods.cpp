@@ -6098,6 +6098,12 @@ struct QuestGame
     std::map<std::pair<int, int>, int> aExits;   // (level, exit) -> target level, 0 closed
     std::map<int, int> aWaysIn;                  // place's level -> 1 open, 0 shut
     std::map<std::pair<int, std::string>, std::string> aSwaps;   // (level, monstats Id lower case) -> its stand-in (0140)
+    struct DropLater                             // a quest's drop on a square out of play, made when it can be (0341)
+    {
+        int nX, nY, nGold, nItemLevel, nQuality, nChargedLevel, nCharges;
+        std::string sItem, sPrefix, sSuffix, sUnique, sChargedSkill;
+    };
+    std::vector<DropLater> aDropsLater;
     int nGeneration = 0;                         // counts the changes: an exit the game found closed is looked at again
 };
 static std::mutex& QuestLock()   // a server's games run in their own threads
@@ -6217,15 +6223,113 @@ extern "C" void IBLIS_ModQuestSetSide(const void* pSide)
 {
     gpQuestSide = static_cast<const IblisQuestSide*>(pSide);
 }
+static const char* NonEmpty(const std::string& s)
+{
+    return s.empty() ? nullptr : s.c_str();
+}
+// A drop on a square that no room in play near the event holds (the game side answers -1) is kept for the game and
+// made when a room on the square fills (IBLIS_ModQuestDropsDue) or a later quest event of the game reaches it
+// (QuestRetryDrops): Diablo's quest items laid as a level loads, wherever they are (0341). It then counts as made (1).
 static int QuestDrop(const IblisMonsterDrop* pDrop, int nSquareX, int nSquareY)
 {
     if (!gpQuestSide || !pDrop || !gpQuestSide->pfnDrop)
         return 0;
     const bool bFull = pDrop->nSize >= (int)(offsetof(IblisMonsterDrop, nCharges) + sizeof(int));   // the charges (0090); 0337 added nPlayerId after them
-    return gpQuestSide->pfnDrop(gpQuestSide->pGame, gpQuestSide->pAt, gpQuestSide->pPlayer, gpQuestSide->nOriginX + 2 * nSquareX + 1,
-                                gpQuestSide->nOriginY + 2 * nSquareY + 1, pDrop->nGold, pDrop->szItem, pDrop->nItemLevel, pDrop->nQuality,
-                                pDrop->szPrefix, pDrop->szSuffix, pDrop->szUnique, bFull ? pDrop->szChargedSkill : nullptr,
-                                bFull ? pDrop->nChargedLevel : 0, bFull ? pDrop->nCharges : 0);
+    const int nX = gpQuestSide->nOriginX + 2 * nSquareX + 1, nY = gpQuestSide->nOriginY + 2 * nSquareY + 1;
+    const int nDone = gpQuestSide->pfnDrop(gpQuestSide->pGame, gpQuestSide->pAt, gpQuestSide->pPlayer, nX, nY, pDrop->nGold, pDrop->szItem,
+                                           pDrop->nItemLevel, pDrop->nQuality, pDrop->szPrefix, pDrop->szSuffix, pDrop->szUnique,
+                                           bFull ? pDrop->szChargedSkill : nullptr, bFull ? pDrop->nChargedLevel : 0, bFull ? pDrop->nCharges : 0);
+    if (nDone >= 0)
+        return nDone;
+    QuestGame::DropLater tLater;
+    tLater.nX = nX;
+    tLater.nY = nY;
+    tLater.nGold = pDrop->nGold;
+    tLater.nItemLevel = pDrop->nItemLevel;
+    tLater.nQuality = pDrop->nQuality;
+    tLater.nChargedLevel = bFull ? pDrop->nChargedLevel : 0;
+    tLater.nCharges = bFull ? pDrop->nCharges : 0;
+    tLater.sItem = pDrop->szItem ? pDrop->szItem : "";
+    tLater.sPrefix = pDrop->szPrefix ? pDrop->szPrefix : "";
+    tLater.sSuffix = pDrop->szSuffix ? pDrop->szSuffix : "";
+    tLater.sUnique = pDrop->szUnique ? pDrop->szUnique : "";
+    tLater.sChargedSkill = bFull && pDrop->szChargedSkill ? pDrop->szChargedSkill : "";
+    {
+        std::lock_guard<std::mutex> tGuard(QuestLock());
+        if (!QuestCurrentGame().first)
+            return 0;
+        QuestGames()[QuestCurrentGame()].aDropsLater.push_back(tLater);
+    }
+    if (State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  quest: " + tLater.sItem + " kept for sub-tile " + std::to_string(nX) + "," + std::to_string(nY)
+            + ", out of play\r\n");
+    return 1;
+}
+// Each quest event of a game tries its kept drops again from the event's unit, as a room already in play won't fill
+// again (0341)
+static void QuestRetryDrops()
+{
+    if (!gpQuestSide || !gpQuestSide->pfnDrop || !gpQuestSide->pAt)
+        return;
+    std::vector<QuestGame::DropLater> aLater;
+    {
+        std::lock_guard<std::mutex> tGuard(QuestLock());
+        if (!QuestCurrentGame().first)
+            return;
+        auto itGame = QuestGames().find(QuestCurrentGame());
+        if (itGame == QuestGames().end() || itGame->second.aDropsLater.empty())
+            return;
+        aLater.swap(itGame->second.aDropsLater);
+    }
+    std::vector<QuestGame::DropLater> aStill;
+    for (const QuestGame::DropLater& t : aLater)
+    {
+        const int nDone = gpQuestSide->pfnDrop(gpQuestSide->pGame, gpQuestSide->pAt, gpQuestSide->pPlayer, t.nX, t.nY, t.nGold, NonEmpty(t.sItem),
+                                               t.nItemLevel, t.nQuality, NonEmpty(t.sPrefix), NonEmpty(t.sSuffix), NonEmpty(t.sUnique),
+                                               NonEmpty(t.sChargedSkill), t.nChargedLevel, t.nCharges);
+        if (nDone < 0)
+            aStill.push_back(t);
+        else if (State().bLog)
+            AppendFile(State().sBase + "ModLog.txt", "  quest: kept " + t.sItem + " made at " + std::to_string(t.nX) + "," + std::to_string(t.nY) + "\r\n");
+    }
+    std::lock_guard<std::mutex> tGuard(QuestLock());
+    auto& aKept = QuestGames()[QuestCurrentGame()].aDropsLater;
+    aKept.insert(aKept.end(), aStill.begin(), aStill.end());
+}
+extern "C" int IBLIS_DropFlatInRoom(void* pGame, void* pRoom, int nX, int nY, int nItemLevel, int nGold, const char* szItem, int nQuality,
+    const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges);   // D2Game ITEMS/Items.cpp
+// The game side, as a room of a game fills: the kept drops on its sub-tiles made in it (0341)
+extern "C" int IBLIS_ModQuestDropsDue(void* pGame, int nGameId, int nX, int nY, int nWidth, int nHeight, void* pRoom)
+{
+    std::vector<QuestGame::DropLater> aDue;
+    {
+        std::lock_guard<std::mutex> tGuard(QuestLock());
+        auto itGame = QuestGames().find(std::make_pair((const void*)pGame, nGameId));
+        if (itGame == QuestGames().end() || itGame->second.aDropsLater.empty())
+            return 0;
+        auto& aKept = itGame->second.aDropsLater;
+        for (size_t i = 0; i < aKept.size(); )
+        {
+            if (aKept[i].nX >= nX && aKept[i].nY >= nY && aKept[i].nX < nX + nWidth && aKept[i].nY < nY + nHeight)
+            {
+                aDue.push_back(aKept[i]);
+                aKept.erase(aKept.begin() + i);
+            }
+            else
+                ++i;
+        }
+    }
+    int nMade = 0;
+    for (const QuestGame::DropLater& t : aDue)
+    {
+        const int bMade = IBLIS_DropFlatInRoom(pGame, pRoom, t.nX, t.nY, t.nItemLevel, t.nGold, NonEmpty(t.sItem), t.nQuality, NonEmpty(t.sPrefix),
+                                               NonEmpty(t.sSuffix), NonEmpty(t.sUnique), NonEmpty(t.sChargedSkill), t.nChargedLevel, t.nCharges);
+        nMade += bMade ? 1 : 0;
+        if (State().bLog)
+            AppendFile(State().sBase + "ModLog.txt", "  quest: kept " + t.sItem + (bMade ? " made" : " could not be made") + " as its room filled at "
+                + std::to_string(t.nX) + "," + std::to_string(t.nY) + "\r\n");
+    }
+    return nMade;
 }
 static int QuestSpawnMonster(const char* szMonster, int nSquareX, int nSquareY)
 {
@@ -7487,6 +7591,7 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
     gbQuestTarget = 0;
     gbQuestTalkTaken = 0;
     gbQuestItemRemove = 0;
+    QuestRetryDrops();   // 0341
     const int nOuterEvent = gnQuestEvent;
     gnQuestEvent = nEvent;
     // the ItemUser and User commands act on the event's player (0176), as for an item he uses or an object he operates

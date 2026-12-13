@@ -1,0 +1,102 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-13 02:13:06.406555805 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-13 02:13:06.459019922 -0800
+@@ -926,6 +926,9 @@
+ static int IBLIS_QuestDropSide(void* pG, void* pAt, void* pP, int nX, int nY, int nGold, const char* szItem, int nItemLevel, int nQuality,
+     const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges)
+ {
++    // Iblis Engine: -1 when no room in play near the event holds the square, for the mod side to keep the drop (0341)
++    if (pG && pAt && UNITS_GetRoom((D2UnitStrc*)pAt) && !COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom((D2UnitStrc*)pAt), nX, nY))
++        return -1;
+     return IBLIS_DropFlatAtXY((D2GameStrc*)pG, (D2UnitStrc*)pAt, (D2UnitStrc*)pP, nX, nY, nItemLevel, nGold, szItem, nQuality, szPrefix,
+                               szSuffix, szUnique, szChargedSkill, nChargedLevel, nCharges);
+ }
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-13 02:13:06.413317687 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-13 02:13:06.460744715 -0800
+@@ -3085,13 +3085,15 @@
+ }
+ 
+ static const D2CoordStrc* gpIblisDropXY;   // Iblis Engine: a quest's drop at a sub-tile (IBLIS_DropFlatAtXY, 0121)
++static D2ActiveRoomStrc* gpIblisDropRoom;   // Iblis Engine: a kept quest drop's room, made as it fills (IBLIS_DropFlatInRoom, 0341)
+ D2ActiveRoomStrc* __stdcall COLLISION_GetRoomBySubTileCoordinates(D2ActiveRoomStrc* pRoom, int nX, int nY);
+ static D2UnitStrc* IBLIS_DropItemAt(D2GameStrc* pGame, D2UnitStrc* pMonster, int nItemId, int nItemLevel, int nQuality, int nPrefix,
+     int nSuffix, int nUnique)
+ {
+-    D2CoordStrc tCoords;
+-    UNITS_GetCoords(pMonster, &tCoords);
+-    D2ActiveRoomStrc* pNear = UNITS_GetRoom(pMonster);
++    D2CoordStrc tCoords = {};
++    if (pMonster)
++        UNITS_GetCoords(pMonster, &tCoords);
++    D2ActiveRoomStrc* pNear = pMonster ? UNITS_GetRoom(pMonster) : gpIblisDropRoom;
+     if (gpIblisDropXY)
+     {
+         tCoords = *gpIblisDropXY;
+@@ -3166,14 +3168,15 @@
+     const char* szItem, int nDropLevel, int nQuality, const char* szPrefix, const char* szSuffix, const char* szUnique,
+     const char* szChargedSkill, int nChargedLevel, int nCharges)
+ {
+-    if (!pGame || !pMonster)
++    if (!pGame || (!pMonster && !gpIblisDropRoom))
+         return 0;
+     if (nGold > 0)
+     {
+         if (D2UnitStrc* pGold = IBLIS_DropItemAt(pGame, pMonster, DATATBLS_GetItemIdFromItemCode(' dlg'), nItemLevel, 2, 0, 0, -1))
+         {
+             D2GAME_SetStatOrResetGold(pGold, 0xE, nGold);
+-            ITEMS_ApplyGoldFind(pPlayer, pGold);
++            if (pPlayer)
++                ITEMS_ApplyGoldFind(pPlayer, pGold);
+         }
+     }
+     if (szItem && *szItem)
+@@ -3310,6 +3313,28 @@
+     return nDone;
+ }
+ 
++// Iblis Engine: a quest's kept drop made at the free place nearest a sub-tile of a room as it fills (0341; engine/platform/
++// Mods.cpp IBLIS_ModQuestDropsDue, from Unknown_0054DAC0.cpp's D2GAME_PopulateModRoom): as IBLIS_DropFlatAtXY, with no
++// unit beside it
++extern "C" int IBLIS_DropFlatInRoom(void* pG, void* pR, int nX, int nY, int nItemLevel, int nGold, const char* szItem, int nQuality,
++    const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    D2ActiveRoomStrc* pRoom = (D2ActiveRoomStrc*)pR;
++    if (!pGame || !pRoom || !COLLISION_GetRoomBySubTileCoordinates(pRoom, nX, nY))
++        return 0;
++    D2CoordStrc tAt;
++    tAt.nX = nX;
++    tAt.nY = nY;
++    gpIblisDropXY = &tAt;
++    gpIblisDropRoom = pRoom;
++    const int nDone = IBLIS_DropFlatAt(pGame, 0, 0, nItemLevel, nGold, szItem, nItemLevel, nQuality, szPrefix, szSuffix, szUnique,
++                                       szChargedSkill, nChargedLevel, nCharges);
++    gpIblisDropXY = 0;
++    gpIblisDropRoom = 0;
++    return nDone;
++}
++
+ // 0x00559130
+ D2UnitStrc* __fastcall ITEMS_DropRandomItemNearCoordinates(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, D2CoordStrc* pCoords, D2ItemDropStrc* pItemDropOut)
+ {
+diff -ruN a/Source/D2Game/Unknown_0054DAC0.cpp b/Source/D2Game/Unknown_0054DAC0.cpp
+--- a/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-13 02:13:06.420130082 -0800
++++ b/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-13 02:13:06.462402763 -0800
+@@ -828,6 +828,7 @@
+ }
+ 
+ extern "C" const char* IBLIS_ModMonsterSwapIn(const void* pGame, int nGameId, int nLevelId, const char* szMonster);   // 0140
++extern "C" int IBLIS_ModQuestDropsDue(void* pGame, int nGameId, int nX, int nY, int nWidth, int nHeight, void* pRoom);   // 0341
+ static int D2GAME_PopulateModRoom(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom)
+ {
+     const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+@@ -905,6 +906,8 @@
+         else
+             ++nFailed;
+     }
++    // Iblis Engine: a quest's drops kept for squares that were out of play, made as their room fills (0341)
++    IBLIS_ModQuestDropsDue(pGame, pGame->nGameId, tCoords.nSubtileX, tCoords.nSubtileY, tCoords.nSubtileWidth, tCoords.nSubtileHeight, pRoom);
+     char szLine[200];
+     const int nLength = wsprintfA(szLine, "level %d: a room at %d,%d filled with %d planned monsters (%d not in monstats, %d had no room)", nLevelId,
+               tCoords.nSubtileX, tCoords.nSubtileY, nPlaced, nMissing, nFailed);
