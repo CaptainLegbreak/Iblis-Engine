@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
---- a/Source/D2Client/UI/panel.cpp	2026-12-13 03:18:11.298405237 -0800
-+++ b/Source/D2Client/UI/panel.cpp	2026-12-13 03:18:14.058767344 -0800
+--- a/Source/D2Client/UI/panel.cpp	2026-12-13 13:09:58.345511730 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-13 13:09:56.078983854 -0800
 @@ -3226,10 +3226,36 @@
  static const int kIblisInfoRows[5][5] = {
      { 82 }, { 70, 94 }, { 64, 82, 100 }, { 60, 75, 89, 104 }, { 58, 70, 82, 94, 105 } };
@@ -39,9 +39,9 @@ diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
      if (!pUnit)
          pUnit = SELECT_GetSelectedUnit();
 diff -ruN a/Source/D2Client/UI/spellsel.cpp b/Source/D2Client/UI/spellsel.cpp
---- a/Source/D2Client/UI/spellsel.cpp	2026-12-13 03:13:32.610980223 -0800
-+++ b/Source/D2Client/UI/spellsel.cpp	2026-12-13 03:18:14.056480907 -0800
-@@ -701,9 +701,179 @@
+--- a/Source/D2Client/UI/spellsel.cpp	2026-12-13 13:09:58.346241860 -0800
++++ b/Source/D2Client/UI/spellsel.cpp	2026-12-13 13:09:56.077715153 -0800
+@@ -701,9 +701,193 @@
      D2Win_10129_DrawFramedText(wszText, nX, nY - 0x32, nState, 1);
  }
  
@@ -114,6 +114,14 @@ diff -ruN a/Source/D2Client/UI/spellsel.cpp b/Source/D2Client/UI/spellsel.cpp
 +        break;
 +    }
 +    Unicode wszLine1[0x80], wszLine2[0x40], wszPart[0x20];
++    if (pName && szFirst[0])   // a name that already says it ("Scroll of Identify"): not twice
++    {
++        int i = 0;
++        while (szFirst[i] && pName[i].wChar && (pName[i].wChar | 0x20) == (szFirst[i] | 0x20))
++            ++i;
++        if (!szFirst[i])
++            szFirst[0] = 0;
++    }
 +    UNICODE_ToUnicode(wszLine1, szFirst, 0x1F);
 +    if (pName)
 +        Unicode::strcat(wszLine1, pName);
@@ -129,9 +137,15 @@ diff -ruN a/Source/D2Client/UI/spellsel.cpp b/Source/D2Client/UI/spellsel.cpp
 +    *pnQuantity = 0;
 +    if (SKILLS_GetSkillInfo(pSkill, pnOwner, 0, 0, pnCharges))
 +        return 3;   // a staff's charges (_pISpells)
++    // Diablo II's own skills every class has (Attack, Kick, Throw, Unsummon, the left hand's throw and swing): Diablo's
++    // list has none of them
++    if (pSkillsTxt->nSkillId >= 0 && pSkillsTxt->nSkillId <= 5)
++        return -1;
 +    *pnQuantity = SKILLS_GetQuantity(pSkill);
-+    if (*pnQuantity > 0 && (pSkillsTxt->nFlags[4 + (SKILLSFLAGINDEX2_SCROLL >> 3)] & gdwBitMasks[SKILLSFLAGINDEX2_SCROLL & 7]))
-+        return 2;   // scrolls (_pScrlSpells)
++    const int bScroll = (pSkillsTxt->nFlags[4 + (SKILLSFLAGINDEX2_SCROLL >> 3)] & gdwBitMasks[SKILLSFLAGINDEX2_SCROLL & 7]) != 0
++        || (pSkillsTxt->nSkillId >= 217 && pSkillsTxt->nSkillId <= 220);   // the scrolls and tomes of Identify and Town Portal
++    if (bScroll)
++        return *pnQuantity > 0 ? 2 : -1;   // scrolls (_pScrlSpells); none left, not listed
 +    *pnQuantity = 0;
 +    return pSkillsTxt->nSkillId == nOwnSkill ? 0 : 1;   // the class's skill (_pAblSpells), else a spell (_pMemSpells)
 +}
