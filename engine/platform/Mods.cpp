@@ -179,6 +179,7 @@ struct ModPlace
     std::string sDrop;                           // "drop": the monster.drop behaviour its monsters drop by (0089)
     bool bDiabloUi = false;                      // "ui": "diablo": its mod's "uiArt" screens for every class (0075)
     bool bExitsAsStairs = false;                 // "exitsAs": "stairs": its Diablo I exits are walked onto, not drawn (0134)
+    int nPlayerLight = 0;                        // "playerLight": the player's light radius there, in squares (0336)
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
     bool bWalkOnly = false;                      // "walkOnly": true: every player walks there, never runs (0315)
     std::string sHitRule;                        // "hitRule": its combat.hit behaviour, the chance an attack lands there (0316)
@@ -1283,6 +1284,12 @@ void ReadManifest(Mod& tMod)
                 if (pExitsAs->eType != Json::String || (pExitsAs->sValue != "stairs" && pExitsAs->sValue != "portals"))
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has an \"exitsAs\" that isn't \"stairs\" or \"portals\".");
                 tPlace.bExitsAsStairs = pExitsAs->sValue == "stairs";
+            }
+            if (const Json* pLight = tItem.Get("playerLight"))
+            {
+                if (pLight->eType != Json::Number || pLight->fValue < 1 || pLight->fValue > 15 || pLight->fValue != (int)pLight->fValue)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"playerLight\" that isn't a whole number of squares from 1 to 15.");
+                tPlace.nPlayerLight = (int)pLight->fValue;
             }
             if (const Json* pEnter = tItem.Get("onEnter"))
             {
@@ -2959,6 +2966,23 @@ extern "C" int IBLIS_ModPlaceExitsAsStairs(int nLevelId)
             if (tPlace.bExitsAsStairs && LevelIdByName(tPlace.sLevel) == nLevelId)
                 return 1;
     return 0;
+}
+
+// The player's light radius in level nLevelId's place, in sub-tiles (its manifest entry's "playerLight", squares, two
+// sub-tiles each), or 0 for Diablo II's (engine/patches/0336). Asked every frame: kept per level id.
+extern "C" int IBLIS_ModPlacePlayerLight(int nLevelId)
+{
+    static int snLevel = -1, snLight = 0;
+    if (nLevelId == snLevel)
+        return snLight;
+    snLevel = nLevelId;
+    snLight = 0;
+    if (nLevelId > 136)
+        for (const auto& pMod : State().aMods)
+            for (const ModPlace& tPlace : pMod->aPlaces)
+                if (tPlace.nPlayerLight > 0 && LevelIdByName(tPlace.sLevel) == nLevelId)
+                    snLight = 2 * tPlace.nPlayerLight;
+    return snLight;
 }
 
 // Whether exit nExit of level nLevelId's place is a red portal though the place's exits are stairs (0158)
