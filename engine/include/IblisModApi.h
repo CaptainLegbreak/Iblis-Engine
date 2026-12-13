@@ -740,6 +740,11 @@ typedef struct IblisEngine
      * as a kill's (his levels as Diablo II gives them); a loss straight off his experience, down to 0, no level lost
      * (Diablo's Glowing shrine). His experience is ItemUserStat(13). 1 when done. */
     int (*UserExperience)(int nDelta);
+    /* engine/patches/0335, from a quest.event behaviour: in level nLevelId of the event's game, every monster of monstats
+     * Id szMonster that isn't dying or dead dies where it stands, with no killer (no experience); its treasure drops when
+     * bDrop. Diablo's M_StartKill(i, -1): Lachdanan laid to rest once he has the Golden Elixir. Only the monsters there
+     * now. Returns how many died. */
+    int (*QuestMonsterKill)(int nLevelId, const char* szMonster, int bDrop);
 } IblisEngine;
 /* UserItemInfo's item (0198) */
 typedef struct IblisItemAffix

@@ -100,6 +100,9 @@ Exits and ways in built 2026-12-08 (engine/patches/0118-quest-exits.patch):
   - `QuestMonsterSwap(level, from, to)` (engine/patches/0140-quest-monster-swap.patch): every monster of one monstats
     Id in a level of the event's game becomes another where it stands, now and when rooms fill later (Diablo's
     towners change so).
+  - `QuestMonsterKill(level, monster, drop)` (engine/patches/0335-quest-monster-kill.patch): every monster of one
+    monstats Id in a level of the event's game that is there now dies where it stands, with no killer (no experience),
+    its treasure dropped when asked (Diablo's M_StartKill(i, -1): Lachdanan laid to rest).
 
   Squares count from the corner of the event's level and must be near where it happened (its room or one beside it).
   Diablo's quest drops fall where a monster died or where a player stands.
