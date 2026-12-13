@@ -774,6 +774,10 @@ typedef struct IblisEngine
      * once the Butcher is dead). For the game, not a player. QuestMonsterSwap(level, monster, monster) puts it back.
      * Returns 1 when kept. */
     int (*QuestMonsterRemove)(int nLevelId, const char* szMonster);
+    /* engine/patches/0343, from a quest.event behaviour: QuestSound played nTicks later (Diablo's game ticks, 50 ms each;
+     * up to 0xFFFF), as Diablo's sfxdelay holds a line after the player comes into a level (PlayDungMsgs). The client
+     * holds it; 0 plays it now. Returns 1 when sent. */
+    int (*QuestSoundLater)(const char* szSound, int nTicks);
 } IblisEngine;
 #define IBLIS_STAT_SET 0
 #define IBLIS_STAT_ADD 1

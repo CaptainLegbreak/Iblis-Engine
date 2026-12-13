@@ -106,6 +106,24 @@ Exits and ways in built 2026-12-08 (engine/patches/0118-quest-exits.patch):
   - `QuestItemRemove()` (engine/patches/0336-quest-item-remove.patch): from a drop event, the dropped item goes from
     the ground once the event is done, for every player (Diablo's InvPutItem placing nothing: Hellfire's Rune Bomb
     used up at the Hive's entrance).
+  - The killer of a monster.drop (engine/patches/0337-drop-killer.patch): `IblisMonsterDrop.nPlayerId`, the player who
+    killed it (0 for none), so a drop can follow that player's quest (Hellfire's Brain in place of a monster's drop).
+  - The square clicked for a drop (engine/patches/0338-drop-target.patch): a client with mods that have quest events
+    sends the square under the cursor before dropping an item; the drop event's `nTargetX`, `nTargetY` carry it, as
+    Diablo's InvPutItem uses the cursor's square (the Rune Bomb at the Hive, the Cathedral Map at the Crypt).
+  - `QuestMonsterStat(level, monster, stat, value, op)` (engine/patches/0339-monster-stat.patch): a base stat of every
+    monster of one monstats Id in a level of the event's game set, added to, scaled by a percent or copied from another
+    stat (Na-Krul weakened by his tomes).
+  - An item's player in `item.use` (engine/patches/0340-item-use-user.patch): the User commands act on the player who
+    used the item (the Spectral Elixir's +3 to every attribute).
+  - `QuestDrop` out of reach (engine/patches/0341-quest-drop-later.patch): a drop whose squares' room isn't filled yet is
+    kept for the game and made when the room fills (the Golden Elixir and the Fungal Tome laid on arrival).
+  - `QuestMonsterRemove(level, monster)` (engine/patches/0342-quest-monster-remove.patch): every monster of one
+    monstats Id in a level goes, unseen and with nothing dropped, now and when rooms fill later (a townsperson Diablo
+    leaves out).
+  - `QuestSoundLater(name, ticks)` (engine/patches/0343-quest-sound-later.patch): `QuestSound` held by the client for
+    that many of Diablo's game ticks (50 ms), as Diablo's sfxdelay holds a line after the player comes into a level
+    or picks up a quest item.
 
   Squares count from the corner of the event's level and must be near where it happened (its room or one beside it).
   Diablo's quest drops fall where a monster died or where a player stands.

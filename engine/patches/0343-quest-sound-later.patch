@@ -1,0 +1,64 @@
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-13 02:32:14.143061465 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-13 02:32:56.279568646 -0800
+@@ -2334,6 +2334,38 @@
+ extern "C" void IBLIS_DiabloStoreScroll(int nUp, int nDown, int nPos, int nCount);
+ extern "C" void IBLIS_PlayModCinematic(int nCinematic, int bLeave);   // Iblis Engine: Unknown_00482C70.cpp (0169)
+ extern "C" void IBLIS_StartEnding(int nCinematic, int nTicks, int nX, int nY);   // Iblis Engine: GAME/Game.cpp (0174)
++// Iblis Engine: a quest's sound held for a delay (0343), as Diablo's sfxdelay plays a line some ticks after a player
++// comes into a level (PlayDungMsgs): up to 8 at once, each due at a GetTickCount time
++struct IblisQuestLater
++{
++    unsigned int dwDue;
++    int nSound;
++};
++static IblisQuestLater gaIblisQuestLater[8];
++static int gnIblisQuestLater;
++static void IBLIS_QuestLater(int nSound, int nTicks)
++{
++    if (gnIblisQuestLater >= 8)
++        return;
++    IblisQuestLater& t = gaIblisQuestLater[gnIblisQuestLater++];
++    t.dwDue = GetTickCount() + (unsigned int)nTicks * 50;   // Diablo's game ticks, 20 a second
++    t.nSound = nSound;
++}
++static void IBLIS_QuestLaterDue()
++{
++    const unsigned int dwNow = GetTickCount();
++    for (int i = 0; i < gnIblisQuestLater; )
++    {
++        if ((int)(dwNow - gaIblisQuestLater[i].dwDue) < 0)
++        {
++            ++i;
++            continue;
++        }
++        const int nSound = gaIblisQuestLater[i].nSound;
++        gaIblisQuestLater[i] = gaIblisQuestLater[--gnIblisQuestLater];
++        SOUNDINST_PlaySound(nSound, 0, 0, 0, 0);
++    }
++}
+ extern "C" void IBLIS_D1RefreshCollisionAt(D2ActiveRoomStrc* pRoom, int nLevelId);   // D2Common (0148)
+ extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);   // Iblis Engine (0254)
+ extern "C" int IBLIS_ModSoundByName(const char* szSound);
+@@ -2440,7 +2472,11 @@
+     }
+     if (pPacket->nType == 99)
+     {
+-        SOUNDINST_PlaySound((int)pPacket->dwParam, 0, 0, 0, 0);   // Iblis Engine: a quest's sound (D2Game/GAME/Clients.cpp, 0121)
++        // Iblis Engine: a quest's sound (D2Game/GAME/Clients.cpp, 0121); since 0343 the high half a delay in Diablo's ticks
++        if (pPacket->dwParam >> 16)
++            IBLIS_QuestLater((int)(pPacket->dwParam & 0xFFFF), (int)(pPacket->dwParam >> 16));
++        else
++            SOUNDINST_PlaySound((int)pPacket->dwParam, 0, 0, 0, 0);
+         return;
+     }
+     if (pPacket->nType == 114)
+@@ -3652,6 +3688,8 @@
+     D2RectStrc tViewRect;
+     D2CoordStrc tViewPos;
+ 
++    IBLIS_QuestLaterDue();   // Iblis Engine: a quest's delayed sounds and texts (0343)
++
+     ++gtTextState.nGameFrame;
+     int nResult = 0;
+     VIEW_GetViewRect(pView, &tViewRect.nLeft, &tViewRect.nTop, &tViewRect.nRight, &tViewRect.nBottom);

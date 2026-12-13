@@ -2013,6 +2013,7 @@ static int QuestMonsterKill(int nLevelId, const char* szMonster, int bDrop);   /
 static int QuestItemRemove();   // 0336
 static int QuestMonsterStat(int nLevelId, const char* szMonster, int nStat, int nValue, int nOp);   // 0339
 static int QuestMonsterRemove(int nLevelId, const char* szMonster);   // 0342
+static int QuestSoundLater(const char* szSound, int nTicks);   // 0343
 static int QuestPlayerItem(const char* szCode, int bTake);   // 0156
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
@@ -2196,6 +2197,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestItemRemove = &QuestItemRemove;   // 0336
         tEngine.QuestMonsterStat = &QuestMonsterStat;   // 0339
         tEngine.QuestMonsterRemove = &QuestMonsterRemove;   // 0342
+        tEngine.QuestSoundLater = &QuestSoundLater;   // 0343
         tEngine.UserItemInfo = &IBLIS_UserItemInfo;   // 0198
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
@@ -6406,6 +6408,19 @@ static int QuestSound(const char* szSound)
         return 0;
     const auto it = gaSoundByName.find(Lower(szSound));   // sounds.txt as the client loaded it
     return it != gaSoundByName.end() && it->second > 0 ? gpQuestSide->pfnSound(gpQuestSide->pGame, gpQuestSide->pPlayer, it->second) : 0;
+}
+// QuestSound after nTicks of Diablo's game ticks (50 ms; 1 to 0xFFFF), as Diablo's sfxdelay (0343): the client holds it.
+static int QuestSoundLater(const char* szSound, int nTicks)
+{
+    if (nTicks <= 0)
+        return QuestSound(szSound);
+    if (!gpQuestSide || !szSound || !gpQuestSide->pPlayer || !gpQuestSide->pfnSound)
+        return 0;
+    const auto it = gaSoundByName.find(Lower(szSound));
+    if (it == gaSoundByName.end() || it->second <= 0 || it->second > 0xFFFF)
+        return 0;
+    const int nLater = nTicks > 0xFFFF ? 0xFFFF : nTicks;
+    return gpQuestSide->pfnSound(gpQuestSide->pGame, gpQuestSide->pPlayer, it->second | (nLater << 16));
 }
 
 // A monster's stand-in in a game (engine/patches/0140): from a quest.event behaviour, every monster of monstats Id szFrom
