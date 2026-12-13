@@ -1207,8 +1207,9 @@ void ReadManifest(Mod& tMod)
                 && tMember.first != "questTextFontTable" && tMember.first != "questLog" && tMember.first != "questLogPent"
                 && tMember.first != "questLogFont" && tMember.first != "questLogFontGold" && tMember.first != "questLogFontTable"
                 && tMember.first != "storeBox" && tMember.first != "storeFontBlue" && tMember.first != "storeFontRed"
-                && tMember.first != "storeSlider" && tMember.first != "questLogTitle" && tMember.first != "questLogClose"))
-                Fail("The mod \"" + tMod.sId + "\": \"uiArt\" has \"" + tMember.first + "\"; its art is charSheet, charButtons, controlPanel, controlBulbs, controlButtons, questTextBox, questTextFont, questLog, questLogPent, questLogFont, questLogFontGold, storeBox, storeFontBlue, storeFontRed and storeSlider (file names), inventoryTable, questTextFontTable and questLogFontTable (tables in the mod), and questLogTitle and questLogClose (string keys).");
+                && tMember.first != "storeSlider" && tMember.first != "questLogTitle" && tMember.first != "questLogClose"
+                && (tMember.first.compare(0, 7, "picture") != 0 || tMember.first.size() > 15)))
+                Fail("The mod \"" + tMod.sId + "\": \"uiArt\" has \"" + tMember.first + "\"; its art is charSheet, charButtons, controlPanel, controlBulbs, controlButtons, questTextBox, questTextFont, questLog, questLogPent, questLogFont, questLogFontGold, storeBox, storeFontBlue, storeFontRed and storeSlider (file names), inventoryTable, questTextFontTable and questLogFontTable (tables in the mod), and questLogTitle and questLogClose (string keys), and pictures for QuestPicture (keys starting \"picture\", at most 15 characters; file names).");
             tMod.aUiArt[tMember.first] = tMember.second.sValue;
         }
     }
@@ -2017,6 +2018,8 @@ static int QuestSoundLater(const char* szSound, int nTicks);   // 0343
 static int QuestItemKeep(const char* szKey, unsigned int nItemId);   // 0344
 static int QuestItemLay(const char* szKey, int nSquareX, int nSquareY);
 static std::string& ItemSaveFolder();
+static int QuestMissile(const char* szMissile, int nSquareX, int nSquareY);   // 0345
+static int QuestPicture(const char* szKey);   // 0346
 static int QuestPlayerItem(const char* szCode, int bTake);   // 0156
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
@@ -2203,6 +2206,8 @@ void LoadNatives(ModState& tState)
         tEngine.QuestSoundLater = &QuestSoundLater;   // 0343
         tEngine.QuestItemKeep = &QuestItemKeep;   // 0344
         tEngine.QuestItemLay = &QuestItemLay;
+        tEngine.QuestMissile = &QuestMissile;   // 0345
+        tEngine.QuestPicture = &QuestPicture;   // 0346
         tEngine.UserItemInfo = &IBLIS_UserItemInfo;   // 0198
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
@@ -6231,6 +6236,10 @@ struct IblisQuestSide
     // since 0344: a ground item's bytes; an item made from them on a sub-tile near the event (-1 out of play)
     int (*pfnItemBytes)(void* pGame, unsigned int nItemId, unsigned char* pBuffer, int nMax);
     int (*pfnItemLay)(void* pGame, void* pAt, int nX, int nY, const unsigned char* pBytes, int nSize);
+    // since 0345: a missiles.txt row made at a sub-tile, owned by the event's player (or its unit)
+    int (*pfnMissile)(void* pGame, void* pOwner, const char* szMissile, int nX, int nY);
+    // since 0346: a mod's picture shown to the event's player, by its "uiArt" key
+    int (*pfnPicture)(void* pGame, void* pPlayer, const char* szKey);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -6564,6 +6573,26 @@ static int QuestItemLay(const char* szKey, int nSquareX, int nSquareY)
         AppendFile(State().sBase + "ModLog.txt", "  quest: " + sFile + " kept for sub-tile " + std::to_string(nX) + "," + std::to_string(nY)
             + ", out of play\r\n");
     return 1;
+}
+
+// A quest's missile (0345): a missiles.txt row made by the game on a Diablo I square of the event's level (its middle
+// sub-tile), still, owned by the event's player or else its unit (Hellfire's Rune Bomb explosions at the Hive)
+static int QuestMissile(const char* szMissile, int nSquareX, int nSquareY)
+{
+    if (!gpQuestSide || !gpQuestSide->pfnMissile || !szMissile || !*szMissile)
+        return 0;
+    void* pOwner = gpQuestSide->pPlayer ? gpQuestSide->pPlayer : gpQuestSide->pAt;
+    return gpQuestSide->pfnMissile(gpQuestSide->pGame, pOwner, Lower(szMissile).c_str(), gpQuestSide->nOriginX + 2 * nSquareX + 1,
+                                   gpQuestSide->nOriginY + 2 * nSquareY + 1);
+}
+
+// A mod's picture over the event's player's view until he clicks or presses a key (0346): a "uiArt" key starting
+// "picture", at most 15 characters (Hellfire's Cathedral Map, doom_init)
+static int QuestPicture(const char* szKey)
+{
+    if (!gpQuestSide || !gpQuestSide->pPlayer || !gpQuestSide->pfnPicture || !szKey || strncmp(szKey, "picture", 7) != 0 || strlen(szKey) > 15)
+        return 0;
+    return gpQuestSide->pfnPicture(gpQuestSide->pGame, gpQuestSide->pPlayer, szKey);
 }
 
 // A monster's stand-in in a game (engine/patches/0140): from a quest.event behaviour, every monster of monstats Id szFrom

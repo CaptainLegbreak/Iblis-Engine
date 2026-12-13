@@ -127,6 +127,10 @@ Exits and ways in built 2026-12-08 (engine/patches/0118-quest-exits.patch):
   - `QuestItemKeep(key, item)` and `QuestItemLay(key, x, y)` (engine/patches/0344-quest-item-keep.patch): a ground item
     kept as `<key>.item` in the save folder for every character, and laid on a square later (Hellfire's Cornerstone of
     the World, kept in the registry). A pickup event's target is where the item lay.
+  - `QuestMissile(missile, x, y)` (engine/patches/0345-quest-missile.patch): a missiles.txt row made still on a square
+    (Hellfire's Rune Bomb explosions at the Hive).
+  - `QuestPicture(key)` (engine/patches/0346-quest-picture.patch): a picture named in the mod's `"uiArt"` (a key
+    starting `picture`) shown over the player's view until a click or key (Hellfire's Cathedral Map).
 
   Squares count from the corner of the event's level and must be near where it happened (its room or one beside it).
   Diablo's quest drops fall where a monster died or where a player stands.

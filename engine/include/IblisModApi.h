@@ -788,6 +788,14 @@ typedef struct IblisEngine
      * (0344). */
     int (*QuestItemKeep)(const char* szKey, unsigned int nItemId);
     int (*QuestItemLay)(const char* szKey, int nSquareX, int nSquareY);
+    /* engine/patches/0345, from a quest.event behaviour: a missiles.txt row (its name) made by the game on a Diablo I
+     * square of the event's level (as QuestDrop counts them), still, owned by the event's player (else its unit), and
+     * sent to every client (Hellfire's Rune Bomb: MIS_HIVEEXP at the Hive's four squares). Returns 1 when made. */
+    int (*QuestMissile)(const char* szMissile, int nSquareX, int nSquareY);
+    /* engine/patches/0346, from a quest.event behaviour: a picture shown to the event's player over his view, as
+     * Diablo's 640 x 352 view, until he clicks or presses a key (Hellfire's Cathedral Map: doom_init). szKey is a
+     * "uiArt" key of the place's mod starting "picture" (at most 15 characters), naming its art. Returns 1 when sent. */
+    int (*QuestPicture)(const char* szKey);
 } IblisEngine;
 #define IBLIS_STAT_SET 0
 #define IBLIS_STAT_ADD 1
