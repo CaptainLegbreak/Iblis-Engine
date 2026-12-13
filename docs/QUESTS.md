@@ -103,6 +103,9 @@ Exits and ways in built 2026-12-08 (engine/patches/0118-quest-exits.patch):
   - `QuestMonsterKill(level, monster, drop)` (engine/patches/0335-quest-monster-kill.patch): every monster of one
     monstats Id in a level of the event's game that is there now dies where it stands, with no killer (no experience),
     its treasure dropped when asked (Diablo's M_StartKill(i, -1): Lachdanan laid to rest).
+  - `QuestItemRemove()` (engine/patches/0336-quest-item-remove.patch): from a drop event, the dropped item goes from
+    the ground once the event is done, for every player (Diablo's InvPutItem placing nothing: Hellfire's Rune Bomb
+    used up at the Hive's entrance).
 
   Squares count from the corner of the event's level and must be near where it happened (its room or one beside it).
   Diablo's quest drops fall where a monster died or where a player stands.

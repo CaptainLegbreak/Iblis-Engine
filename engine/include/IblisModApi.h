@@ -745,6 +745,11 @@ typedef struct IblisEngine
      * bDrop. Diablo's M_StartKill(i, -1): Lachdanan laid to rest once he has the Golden Elixir. Only the monsters there
      * now. Returns how many died. */
     int (*QuestMonsterKill)(int nLevelId, const char* szMonster, int bDrop);
+    /* engine/patches/0336, from a quest.event behaviour for a drop (IBLIS_QUEST_DROP): the dropped item goes from the
+     * ground once the event is done, for every player, as Diablo's InvPutItem uses up a quest item put where it acts
+     * (Hellfire's Rune Bomb dropped at the Hive's entrance: nothing is placed). Returns 1 when it will go, 0 outside a
+     * drop event. */
+    int (*QuestItemRemove)(void);
 } IblisEngine;
 /* UserItemInfo's item (0198) */
 typedef struct IblisItemAffix

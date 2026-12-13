@@ -2010,6 +2010,7 @@ static int QuestMenuText(int nRow, const char* szText, int nX, int nFlags, int n
 static int QuestMenuScroll(int nUpRow, int nDownRow, int nFirst, int nCount);
 static int QuestGiveItem(const IblisGiveItem* pItem);   // 0181
 static int QuestMonsterKill(int nLevelId, const char* szMonster, int bDrop);   // 0335
+static int QuestItemRemove();   // 0336
 static int QuestPlayerItem(const char* szCode, int bTake);   // 0156
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
@@ -2190,6 +2191,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestMenuScroll = &QuestMenuScroll;
         tEngine.QuestGiveItem = &QuestGiveItem;   // 0181
         tEngine.QuestMonsterKill = &QuestMonsterKill;   // 0335
+        tEngine.QuestItemRemove = &QuestItemRemove;   // 0336
         tEngine.UserItemInfo = &IBLIS_UserItemInfo;   // 0198
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
@@ -6197,6 +6199,8 @@ struct IblisQuestSide
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
+static thread_local int gnQuestEvent = 0;        // the event being sent to the behaviours (0336)
+static thread_local int gbQuestItemRemove = 0;   // a drop event's behaviour asked for its item to go (0336)
 extern "C" void IBLIS_ModQuestSetSide(const void* pSide)
 {
     gpQuestSide = static_cast<const IblisQuestSide*>(pSide);
@@ -6323,6 +6327,25 @@ static int QuestMonsterKill(int nLevelId, const char* szMonster, int bDrop)
         AppendFile(State().sBase + "ModLog.txt", "  quest: level " + std::to_string(nLevelId) + "'s " + szMonster + ": "
             + std::to_string(nDied) + " laid to rest\r\n");
     return nDied;
+}
+// A quest item used up where it is dropped (engine/patches/0336): from a quest.event behaviour for a drop, the dropped
+// item goes from the ground once the event is done (D2Game ITEMS/ItemMode.cpp asks IBLIS_ModQuestItemRemoved), as
+// Diablo's InvPutItem places nothing for the Rune Bomb at the Hive's entrance
+static int QuestItemRemove()
+{
+    if (!gpQuestSide || gnQuestEvent != IBLIS_QUEST_DROP)
+        return 0;
+    gbQuestItemRemove = 1;
+    if (State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  quest: the dropped item goes\r\n");
+    return 1;
+}
+// For the game side, after a drop event: whether a behaviour asked for the item to go.
+extern "C" int IBLIS_ModQuestItemRemoved()
+{
+    const int bRemove = gbQuestItemRemove;
+    gbQuestItemRemove = 0;
+    return bRemove;
 }
 static int QuestSquares(int nLevelId, const char* szSet, int bIn)
 {
@@ -7433,6 +7456,9 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
     tEvent.nPlayerLevel = gpQuestSide ? gpQuestSide->nPlayerLevel : 0;
     tEvent.nGameSeed = gpQuestSide ? gpQuestSide->nGameSeed : 0;   // 0161
     gbQuestTalkTaken = 0;
+    gbQuestItemRemove = 0;
+    const int nOuterEvent = gnQuestEvent;
+    gnQuestEvent = nEvent;
     // the ItemUser and User commands act on the event's player (0176), as for an item he uses or an object he operates
     const IblisItemUseSide* pOuterUser = gpItemUseSide;
     if (gpQuestSide && gpQuestSide->pUserSide)
@@ -7454,6 +7480,7 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
     }
     Initialising() = sWas;
     gpItemUseSide = pOuterUser;
+    gnQuestEvent = nOuterEvent;
 }
 
 // A line for ModLog.txt (-modlog), from the game's side of a mod feature.
