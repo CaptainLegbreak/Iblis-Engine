@@ -81,7 +81,7 @@ diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
          gnIblisTerrorActs = (int)pPacket->dwParam;
          return;
      }
-+    if (pPacket->nType == 116)
++    if (pPacket->nType == 117)
 +    {
 +        // Iblis Engine: a mod's picture over the view, by its "uiArt" key (D2Game/GAME/Clients.cpp; UI/panel.cpp, 0347)
 +        char szKey[16];
@@ -130,7 +130,7 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
  // (no experience); its treasure drops when bDrop, else nothing (UNITFLAG_NOTC)
  extern "C" int IBLIS_ItemBytes(void* pG, unsigned int nItemId, unsigned char* pBuffer, int nMax);   // UNIT/SUnitInactive.cpp (0345)
  extern "C" unsigned int IBLIS_ItemFromBytesInRoom(void* pG, void* pR, int nX, int nY, const unsigned char* pBytes, int nSize);
-+// Iblis Engine: a mod's picture over the player's view (0347): event type 116, which 1.14d's server never sends, with
++// Iblis Engine: a mod's picture over the player's view (0347): event type 117, which 1.14d's server never sends, with
 +// the "uiArt" key (at most 15 characters) as its text (D2Client/UI/text.cpp)
 +static int IBLIS_QuestPictureSide(void* pG, void* pP, const char* szKey)
 +{
@@ -142,7 +142,7 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
 +        aKey[n] = (unsigned char)szKey[n];
 +    if (szKey[n])
 +        return 0;
-+    IBLIS_SendEventWithText((D2UnitStrc*)pP, 116, 0, aKey, n + 1);
++    IBLIS_SendEventWithText((D2UnitStrc*)pP, 117, 0, aKey, n + 1);
 +    return 1;
 +}
  // Iblis Engine: a kept item laid on a sub-tile of a room near the event (0345): its new unit id, -1 when no room in play

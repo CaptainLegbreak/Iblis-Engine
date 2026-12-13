@@ -11,7 +11,7 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
  extern "C" int IBLIS_QuestMissileAt(void* pG, void* pO, const char* szMissile, int nX, int nY);   // SKILLS/Skills.cpp (0346)
  extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
 @@ -1135,6 +1137,17 @@
-     IBLIS_SendEventWithText((D2UnitStrc*)pP, 116, 0, aKey, n + 1);
+     IBLIS_SendEventWithText((D2UnitStrc*)pP, 117, 0, aKey, n + 1);
      return 1;
  }
 +extern "C" int IBLIS_ObjectInRoom(void* pG, void* pR, int nX, int nY, const char* szObject);   // Unknown_0054DAC0.cpp (0348)
