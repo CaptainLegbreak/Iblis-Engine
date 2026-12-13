@@ -768,6 +768,12 @@ typedef struct IblisEngine
      * (IBLIS_STAT_COPY: its life to its maximum). Diablo's monster_some_crypt: Na-Krul weakened once his tomes are read.
      * Only the monsters there now. Returns how many changed. */
     int (*QuestMonsterStat)(int nLevelId, const char* szMonster, int nStat, int nValue, int nOp);
+    /* engine/patches/0342, from a quest.event behaviour: in level nLevelId of the event's game, every monster of monstats
+     * Id szMonster goes, unseen and with nothing dropped, now and whenever that level's rooms are filled later in the
+     * game, as Diablo's InitTowners leaves a townsperson out (Lester once he has given his reward, the Wounded Townsman
+     * once the Butcher is dead). For the game, not a player. QuestMonsterSwap(level, monster, monster) puts it back.
+     * Returns 1 when kept. */
+    int (*QuestMonsterRemove)(int nLevelId, const char* szMonster);
 } IblisEngine;
 #define IBLIS_STAT_SET 0
 #define IBLIS_STAT_ADD 1

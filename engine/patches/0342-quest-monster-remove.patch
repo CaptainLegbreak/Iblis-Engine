@@ -1,0 +1,43 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-13 02:17:25.276641896 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-13 02:17:25.313467037 -0800
+@@ -988,8 +988,10 @@
+ {
+     D2GameStrc* pGame = (D2GameStrc*)pG;
+     const int nFrom = pGame ? FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, szFrom, 0) : -1;
+-    const int nTo = pGame ? FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, szTo, 0) : -1;
+-    if (nFrom < 0 || nTo < 0)
++    // Iblis Engine: szTo "" removes them, none made in their place (0342; Diablo's InitTowners leaving a townsperson out)
++    const bool bRemove = szTo && !*szTo;
++    const int nTo = pGame && !bRemove ? FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, szTo, 0) : -1;
++    if (nFrom < 0 || (nTo < 0 && !bRemove))
+         return 0;
+     D2UnitStrc* apFound[64];
+     int nFound = 0;
+@@ -1004,7 +1006,7 @@
+         const int nX = CLIENTS_GetUnitX(apFound[i]), nY = CLIENTS_GetUnitY(apFound[i]);
+         DUNGEON_AllocDrlgDelete(pRoom, apFound[i]->dwUnitType, apFound[i]->dwUnitId);
+         SUNIT_RemoveUnit(pGame, apFound[i]);
+-        if (D2GAME_SpawnMonster(pGame, pRoom, nX, nY, nTo, 1, 4, 0))
++        if (bRemove || D2GAME_SpawnMonster(pGame, pRoom, nX, nY, nTo, 1, 4, 0))
+             ++nSwapped;
+     }
+     return nSwapped;
+diff -ruN a/Source/D2Game/Unknown_0054DAC0.cpp b/Source/D2Game/Unknown_0054DAC0.cpp
+--- a/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-13 02:17:25.282033766 -0800
++++ b/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-13 02:17:25.314874957 -0800
+@@ -896,9 +896,11 @@
+                 ++nFailed;
+             continue;
+         }
+-        // Iblis Engine: a quest's stand-in for this monster in this game (0140)
+-        const int nMonsterId = FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker,
+-            IBLIS_ModMonsterSwapIn(pGame, pGame->nGameId, nLevelId, pPlan->aszMonster[i]), 0);
++        // Iblis Engine: a quest's stand-in for this monster in this game (0140), or none: left out (0342)
++        const char* szAs = IBLIS_ModMonsterSwapIn(pGame, pGame->nGameId, nLevelId, pPlan->aszMonster[i]);
++        if (szAs && !*szAs)
++            continue;
++        const int nMonsterId = FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, szAs, 0);
+         if (nMonsterId < 0)
+             ++nMissing;
+         else if (D2GAME_SpawnMonster(pGame, pRoom, nX, nY, nMonsterId, 1, 4, 0))

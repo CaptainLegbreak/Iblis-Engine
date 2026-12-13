@@ -2012,6 +2012,7 @@ static int QuestGiveItem(const IblisGiveItem* pItem);   // 0181
 static int QuestMonsterKill(int nLevelId, const char* szMonster, int bDrop);   // 0335
 static int QuestItemRemove();   // 0336
 static int QuestMonsterStat(int nLevelId, const char* szMonster, int nStat, int nValue, int nOp);   // 0339
+static int QuestMonsterRemove(int nLevelId, const char* szMonster);   // 0342
 static int QuestPlayerItem(const char* szCode, int bTake);   // 0156
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
@@ -2194,6 +2195,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestMonsterKill = &QuestMonsterKill;   // 0335
         tEngine.QuestItemRemove = &QuestItemRemove;   // 0336
         tEngine.QuestMonsterStat = &QuestMonsterStat;   // 0339
+        tEngine.QuestMonsterRemove = &QuestMonsterRemove;   // 0342
         tEngine.UserItemInfo = &IBLIS_UserItemInfo;   // 0198
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
@@ -6430,6 +6432,26 @@ static int QuestMonsterSwap(int nLevelId, const char* szFrom, const char* szTo)
             + (szTo && *szTo ? szTo : "itself again") + "\r\n");
     if (szTo && *szTo && gpQuestSide && gpQuestSide->pfnSwap)
         gpQuestSide->pfnSwap(gpQuestSide->pGame, nLevelId, szFrom, szTo);
+    return 1;
+}
+// A quest's monster taken out of a level of its game (engine/patches/0342): from a quest.event behaviour, every monster of
+// monstats Id szMonster in level nLevelId of the event's game goes, unseen and with nothing dropped, now and whenever
+// that level's rooms are filled later in the game (a swap to none), as Diablo's InitTowners leaves Lester out once he has
+// given his reward. QuestMonsterSwap with szFrom puts it back.
+static int QuestMonsterRemove(int nLevelId, const char* szMonster)
+{
+    if (!szMonster || !*szMonster || nLevelId <= 0)
+        return 0;
+    {
+        std::lock_guard<std::mutex> tGuard(QuestLock());
+        if (!QuestCurrentGame().first)
+            return 0;
+        QuestGames()[QuestCurrentGame()].aSwaps[std::make_pair(nLevelId, Lower(szMonster))] = "";
+    }
+    const int nGone = gpQuestSide && gpQuestSide->pfnSwap ? gpQuestSide->pfnSwap(gpQuestSide->pGame, nLevelId, szMonster, "") : 0;
+    if (State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  quest: level " + std::to_string(nLevelId) + "'s " + szMonster + " taken out ("
+            + std::to_string(nGone) + " there now)\r\n");
     return 1;
 }
 // A quest's monster laid to rest (engine/patches/0335): from a quest.event behaviour, every monster of monstats Id
