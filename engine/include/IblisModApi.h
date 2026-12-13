@@ -796,6 +796,10 @@ typedef struct IblisEngine
      * Diablo's 640 x 352 view, until he clicks or presses a key (Hellfire's Cathedral Map: doom_init). szKey is a
      * "uiArt" key of the place's mod starting "picture" (at most 15 characters), naming its art. Returns 1 when sent. */
     int (*QuestPicture)(const char* szKey);
+    /* engine/patches/0347, from a quest.event behaviour: an object (its objects.txt Name) made on a Diablo I square of
+     * the event's level (as QuestDrop counts them), at once or when that square's room fills, as Diablo's ObjChangeMap
+     * adds the doors and lights of the part of a level it opens. Returns 1 when made or kept. */
+    int (*QuestObjectAdd)(const char* szObject, int nSquareX, int nSquareY);
 } IblisEngine;
 #define IBLIS_STAT_SET 0
 #define IBLIS_STAT_ADD 1

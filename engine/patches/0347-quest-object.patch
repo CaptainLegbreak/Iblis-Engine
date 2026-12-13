@@ -1,0 +1,65 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-13 03:06:40.128576361 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-13 03:07:14.981352794 -0800
+@@ -920,6 +920,8 @@
+     int (*pfnMissile)(void* pGame, void* pOwner, const char* szMissile, int nX, int nY);
+     // since 0346: a mod's picture shown to the event's player, by its "uiArt" key
+     int (*pfnPicture)(void* pGame, void* pPlayer, const char* szKey);
++    // since 0347: an object made on a sub-tile near the event (-1 out of play)
++    int (*pfnObject)(void* pGame, void* pAt, int nX, int nY, const char* szObject);
+ };
+ extern "C" int IBLIS_QuestMissileAt(void* pG, void* pO, const char* szMissile, int nX, int nY);   // SKILLS/Skills.cpp (0345)
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+@@ -1135,6 +1137,17 @@
+     IBLIS_SendEventWithText((D2UnitStrc*)pP, 116, 0, aKey, n + 1);
+     return 1;
+ }
++extern "C" int IBLIS_ObjectInRoom(void* pG, void* pR, int nX, int nY, const char* szObject);   // Unknown_0054DAC0.cpp (0347)
++// Iblis Engine: a quest's object on a sub-tile of a room near the event (0347): 1 made, 0 not, -1 when no room in play
++// holds the sub-tile (the mod side keeps it for when the room fills)
++static int IBLIS_QuestObjectSide(void* pG, void* pA, int nX, int nY, const char* szObject)
++{
++    D2UnitStrc* pAt = (D2UnitStrc*)pA;
++    if (!pG || !pAt || !UNITS_GetRoom(pAt))
++        return -1;
++    D2ActiveRoomStrc* pRoom = COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom(pAt), nX, nY);
++    return pRoom ? IBLIS_ObjectInRoom(pG, pRoom, nX, nY, szObject) : -1;
++}
+ // Iblis Engine: a kept item laid on a sub-tile of a room near the event (0344): its new unit id, -1 when no room in play
+ // there holds the sub-tile (the mod side keeps it for when the room fills), 0 when it could not be made
+ static int IBLIS_QuestItemLaySide(void* pG, void* pA, int nX, int nY, const unsigned char* pBytes, int nSize)
+@@ -1324,7 +1337,7 @@
+                              &IBLIS_QuestLevelSquareSide, nGameSeed, &IBLIS_QuestCinematicSide, &IBLIS_QuestEndingSide,
+                              bPlayer ? (const void*)&tUserSide : 0, &IBLIS_QuestMenuTextSide,
+                              &IBLIS_QuestGiveItemSide, &IBLIS_QuestKillSide, &IBLIS_QuestStatSide, &IBLIS_ItemBytes,
+-                             &IBLIS_QuestItemLaySide, &IBLIS_QuestMissileAt, &IBLIS_QuestPictureSide };
++                             &IBLIS_QuestItemLaySide, &IBLIS_QuestMissileAt, &IBLIS_QuestPictureSide, &IBLIS_QuestObjectSide };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
+diff -ruN a/Source/D2Game/Unknown_0054DAC0.cpp b/Source/D2Game/Unknown_0054DAC0.cpp
+--- a/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-13 03:06:40.123690935 -0800
++++ b/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-13 03:07:14.979609165 -0800
+@@ -827,6 +827,22 @@
+     return -1;
+ }
+ 
++// Iblis Engine: a quest's object on a sub-tile of a room in play (0347; Diablo's ObjChangeMap adding the opened part's
++// doors and lights, AddL1Objs): an objects.txt Name made as a planned object is, and told to the room's clients
++extern "C" int IBLIS_ObjectInRoom(void* pG, void* pR, int nX, int nY, const char* szObject)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    D2ActiveRoomStrc* pRoom = (D2ActiveRoomStrc*)pR;
++    const int nObject = pGame && pRoom && szObject ? D2GAME_ObjectRowByName(szObject) : -1;
++    if (nObject < 0)
++        return 0;
++    D2UnitStrc* pObject = SUNIT_CreatePresetUnit(pGame, pRoom, UNIT_OBJECT, nObject, nX, nY, 0, 0);
++    if (!pObject)
++        return 0;
++    UNITROOM_RefreshUnit(pObject);
++    return 1;
++}
++
+ extern "C" const char* IBLIS_ModMonsterSwapIn(const void* pGame, int nGameId, int nLevelId, const char* szMonster);   // 0140
+ extern "C" int IBLIS_ModQuestDropsDue(void* pGame, int nGameId, int nX, int nY, int nWidth, int nHeight, void* pRoom);   // 0341
+ static int D2GAME_PopulateModRoom(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom)

@@ -131,6 +131,8 @@ Exits and ways in built 2026-12-08 (engine/patches/0118-quest-exits.patch):
     (Hellfire's Rune Bomb explosions at the Hive).
   - `QuestPicture(key)` (engine/patches/0346-quest-picture.patch): a picture named in the mod's `"uiArt"` (a key
     starting `picture`) shown over the player's view until a click or key (Hellfire's Cathedral Map).
+  - `QuestObjectAdd(object, x, y)` (engine/patches/0347-quest-object.patch): an object made on a square, now or when its
+    room fills (the doors and lights Diablo's ObjChangeMap adds as Ogden's Sign opens level 4).
 
   Squares count from the corner of the event's level and must be near where it happened (its room or one beside it).
   Diablo's quest drops fall where a monster died or where a player stands.
