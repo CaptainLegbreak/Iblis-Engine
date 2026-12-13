@@ -72,8 +72,8 @@ diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
  
 diff -ruN a/Source/D2Game/UNIT/SUnitInactive.cpp b/Source/D2Game/UNIT/SUnitInactive.cpp
 --- a/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-13 02:40:45.457248423 -0800
-+++ b/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-13 02:43:48.513266967 -0800
-@@ -1541,4 +1541,58 @@
++++ b/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-13 03:04:44.110870033 -0800
+@@ -1541,4 +1541,59 @@
      }
  }
  
@@ -114,6 +114,7 @@ diff -ruN a/Source/D2Game/UNIT/SUnitInactive.cpp b/Source/D2Game/UNIT/SUnitInact
 +    pBitstream += nUsed;
 +    nAvailableSize -= nUsed;
 +    pItem->pItemData->dwActionStamp = 0;
++    UNITROOM_RefreshUnit(pItem);   // told to the clients of a room in play, as a planned item (Unknown_0054DAC0.cpp)
 +    if (tItemSave.nItemFileIndex)
 +    {
 +        D2InventoryStrc* pInventory = pItem->pInventory;
