@@ -6201,6 +6201,14 @@ static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
 static thread_local int gnQuestEvent = 0;        // the event being sent to the behaviours (0336)
 static thread_local int gbQuestItemRemove = 0;   // a drop event's behaviour asked for its item to go (0336)
+static thread_local int gbQuestTarget = 0, gnQuestTargetX = 0, gnQuestTargetY = 0;   // the next event's clicked sub-tile (0338)
+// For the game side, before a drop event: the sub-tile the player clicked to drop the item (0338)
+extern "C" void IBLIS_ModQuestSetTarget(int nX, int nY)
+{
+    gbQuestTarget = 1;
+    gnQuestTargetX = nX;
+    gnQuestTargetY = nY;
+}
 extern "C" void IBLIS_ModQuestSetSide(const void* pSide)
 {
     gpQuestSide = static_cast<const IblisQuestSide*>(pSide);
@@ -7457,6 +7465,9 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
     tEvent.szPlayerClass = gpQuestSide && gpQuestSide->szPlayerClass ? gpQuestSide->szPlayerClass : "";
     tEvent.nPlayerLevel = gpQuestSide ? gpQuestSide->nPlayerLevel : 0;
     tEvent.nGameSeed = gpQuestSide ? gpQuestSide->nGameSeed : 0;   // 0161
+    tEvent.nTargetX = gbQuestTarget ? gnQuestTargetX : nX;   // 0338
+    tEvent.nTargetY = gbQuestTarget ? gnQuestTargetY : nY;
+    gbQuestTarget = 0;
     gbQuestTalkTaken = 0;
     gbQuestItemRemove = 0;
     const int nOuterEvent = gnQuestEvent;

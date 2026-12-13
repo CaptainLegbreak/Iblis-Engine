@@ -429,6 +429,9 @@ typedef struct IblisQuestEvent
     int nPlayerLevel;
     /* since engine/patches/0161: the game's seed, from which its levels are made (a level.generate's nGameSeed) */
     unsigned int nGameSeed;
+    /* since engine/patches/0338: for a drop, the sub-tile the player clicked to drop it (Diablo's InvPutItem checks the
+     * cursor's square, not where the item lands: the Rune Bomb on the Hive's mound); for any other event, nX and nY */
+    int nTargetX, nTargetY;
 } IblisQuestEvent;
 typedef void (*IblisQuestEventFn)(const IblisQuestEvent* pEvent);
 
