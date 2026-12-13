@@ -31,6 +31,7 @@ diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
 +// Iblis Engine: a quest's missile (0346; Hellfire's Rune Bomb at the Hive: MIS_HIVEEXP2's four MIS_HIVEEXP explosions):
 +// a missiles.txt row made by the game at a sub-tile, still there (its target the same sub-tile), owned by pOwner (the
 +// event's player or unit), with no skill, and sent to every client as a rune's is
++extern "C" void IBLIS_MissileSendToClients(D2GameStrc* pGame, D2UnitStrc* pMissile);   // below: to every client
 +extern "C" int IBLIS_QuestMissileAt(void* pG, void* pO, const char* szMissile, int nX, int nY)
 +{
 +    D2GameStrc* pGame = (D2GameStrc*)pG;
@@ -50,9 +51,8 @@ diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
 +    tParams.nTargetY = nY;
 +    tParams.nMissile = nMissile;
 +    D2UnitStrc* pMissile = MISSILES_CreateMissileFromParams(pGame, &tParams);
-+    if (pMissile)
-+        for (D2ClientStrc* pClient = pGame->pClientList; pClient; pClient = pClient->pNext)
-+            MISSILES_SyncToClient(pClient, pGame, pMissile, pMissile->pDynamicPath && PATH_GetVelocity(pMissile->pDynamicPath));
++    if (pMissile)   // whether or not its row says ClientSend
++        IBLIS_MissileSendToClients(pGame, pMissile);
 +    return pMissile ? 1 : 0;
 +}
 +
