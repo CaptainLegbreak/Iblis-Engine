@@ -1,0 +1,16 @@
+diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cpp
+--- a/Source/D2Launch/Src/MainMenus.cpp	2026-12-13 14:21:04.249933218 -0800
++++ b/Source/D2Launch/Src/MainMenus.cpp	2026-12-13 14:21:04.313004519 -0800
+@@ -4567,7 +4567,11 @@
+         for (int i = 0; i < gnListedClasses; ++i)
+             bListed |= gaListedClasses[i] == gnTextSentinel;
+         MAINMENUS_SetButtonLabel(gpClassListButton, bListed ? IBLIS_ModClassName(gnTextSentinel) : "Classes");
+-        gbClassListOpen = 0;
++        // Iblis Engine (0350): the list closes when a class is chosen, not when the figures' handler runs for a mouse
++        // released over none of them, which a click on the "Classes" button itself is (it opened on the press and
++        // closed again on the release)
++        if (gnTextSentinel != -1)
++            gbClassListOpen = 0;
+         MAINMENUS_LayOutClassList();
+     }
+     MAINMENUS_SetModeFlags((char)gnTextSentinel);
