@@ -1,0 +1,28 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-14 10:02:45.577433505 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-14 10:02:31.755268907 -0800
+@@ -6683,8 +6683,13 @@
+ //   1.14d's do 3 family pulses; then do 1. Left out: the hit class D2R hands the damage, and its cast id.
+ //   D2R takes another pulse (0x140466530, not read yet) for a row with Param1 set (miasmachainscloud); that row gets
+ //   this one for now.
+-// - Server hit 41 (0x140456270, not matched yet), miasmabolt: its first hit sub-missile at the unit hit (or where the
+-//   missile is), for the missile's owner, skill and level. D2R's copies more of the missile's state across.
++// - Server hit 41 (0x140456270, not matched yet), miasmabolt and miasmachains: its first hit sub-missile at the unit
++//   hit (or where the missile is), for the missile's owner, skill and level. Since engine/patches/0262, from 3.4's own
++//   (build 95032 0x140403790, read from the retail image): it returns 3, kill and damage, as 3.4's does through its
++//   chain step (0x1403F9E60), where it returned 2 (damage, the missile kept going). That chain step sends a copy of
++//   the missile on to the nearest other unit while its missile data +0x30 count is above 1; no Warlock missile gets a
++//   count (+0x30 is written only by other missiles' functions and by the step itself), so it is not ported. Also not
++//   ported: a row with Param1 above 0 has its sub-missile take the unit hit as its own (no Warlock row has one).
+ static void MISSMODE_IblisDropAt(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pOwner, int nMissile, int nX, int nY)
+ {
+     D2MissileStrc missileParams;
+@@ -6803,7 +6808,7 @@
+         D2UnitStrc* pAt = pUnit ? pUnit : pMissile;
+         MISSMODE_IblisDropAt(pGame, pMissile, pOwner, pTxt->wHitSubMissile[0], CLIENTS_GetUnitX(pAt), CLIENTS_GetUnitY(pAt));
+     }
+-    return 2;
++    return pTxt ? 3 : 1;   // 3.4's chain step: 1 without a row, else 3 (engine/patches/0262)
+ }
+ 
+ // - Server do 43 (D2R 0x140455880, parked; written from its disassembly, in part), the Miasma Chains makers: on

@@ -1,0 +1,61 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 09:07:38.098313863 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 09:07:36.689692026 -0800
+@@ -4451,6 +4451,22 @@
+     return nSuperUnique >= 0 && IBLIS_ModColumnInt(nBindHp, nSuperUnique, 0) > 0 ? nSuperUnique : -1;
+ }
+ 
++// Iblis Engine (engine/patches/0257): the bind chance a target has, as D2R 3.4 looks up its monpet.txt row (in
++// 0x140296EC0): a superunique (monster type flag 2) by its own row only (superuniques.txt's link, which its loader
++// leaves unset for the superuniques monpet does not name), any other monster by its monster's row; -1 for none, and
++// Bind Demon neither starts on nor takes such a target. Before 0257 a superunique without a row of its own took its
++// monster's.
++static int SKILLS_IblisBindHpOf(D2GameStrc* pGame, D2UnitStrc* pTarget)
++{
++    static const int nSuperBindHp = IBLIS_ModColumnId("superuniques", "bindhp");
++    if (!pGame || !pTarget)
++        return -1;
++    const int nSuperUnique = MONSTERUNIQUE_GetSuperUniqueBossHcIdx(pGame, pTarget);
++    if (nSuperUnique >= 0)
++        return SKILLS_IblisMonPetSuperUnique(pGame, pTarget) >= 0 ? IBLIS_ModColumnInt(nSuperBindHp, nSuperUnique, -1) : -1;
++    return IBLIS_ModMonsterBindHp(pTarget->dwClassId);
++}
++
+ static int SKILLS_IblisBindLevelAllows(D2UnitStrc* pCaster, D2UnitStrc* pTarget, int nSkillId)
+ {
+     static const int nMinLevel = IBLIS_ModColumnId("monstats", "bindminlevel");
+@@ -4509,9 +4525,7 @@
+     if (pTarget->dwUnitType != UNIT_MONSTER || SUNIT_IsDead(pTarget) || SUNIT_GetOwner(pGame, pTarget)
+         || !SUNIT_AreUnitsHostile(pGame, pUnit, pTarget))
+         return 1;
+-    static const int nSuperBindHp = IBLIS_ModColumnId("superuniques", "bindhp");   // Iblis Engine (0226)
+-    const int nBindSuper = SKILLS_IblisMonPetSuperUnique(pGame, pTarget);
+-    const int nBindHp = nBindSuper >= 0 ? IBLIS_ModColumnInt(nSuperBindHp, nBindSuper, -1) : IBLIS_ModMonsterBindHp(pTarget->dwClassId);
++    const int nBindHp = SKILLS_IblisBindHpOf(pGame, pTarget);   // Iblis Engine (0226, 0257)
+     if (nBindHp < 0)
+         return 1;
+     const int nMaxHp = STATLIST_UnitGetStatValue(pTarget, STAT_MAXHP, 0);
+@@ -4572,6 +4586,14 @@
+ //   target. A start on the same target renews the state for 7 frames and counts a tick. On another target the
+ //   state ends and the start fails. D2R also rewinds the caster's sequence to frame 8 on each renewal and lengthens
+ //   the maker missile's life; neither is done here (the channel missile follows the state instead: do 4).
++// - Checked against D2R 3.4's own (engine/patches/0257): start 64 is 0x140452F50, its target test 0x140296EC0 and the
++//   channel 0x1403B7810, read from the retail image. The test and the channel's state, stats, renewal and refusal
++//   are as here, but for the monpet row of a superunique (SKILLS_IblisBindHpOf). Left as they are, each needing D2R's
++//   missile server do 43 (0x140402F00, not ported) or its client start: 3.4 makes the maker at the target (origin the
++//   target, flag 1) and keeps it in the list (stats 353, 354) and its target in the missile; a renewal rewinds the
++//   caster to frame 8 (0x140379390, 1.14d's D2GAME_SKILLS_RewindSkillEx) and adds 7 frames to the maker, or makes it
++//   again if it is gone; and the state's end (its remove callback, 0x1403B7730) sets the caster's flag 0x40 if it is
++//   still using the skill, so the cast's do 158 does not roll, and leaves the maker one frame.
+ static const int IBLIS_STATE_SKILL_CHANNELING = 216;
+ static const int IBLIS_STAT_SKILL_CHANNELING_TICK = 363;
+ static const int IBLIS_STAT_HERALDTIER_BIND = 367;
+@@ -4589,7 +4611,7 @@
+         return 0;
+     if (STATLIST_UnitGetStatValue(pTarget, IBLIS_STAT_HERALDTIER_BIND, 0) > 0)
+         return 0;
+-    if (IBLIS_ModMonsterBindHp(pTarget->dwClassId) < 0 && SKILLS_IblisMonPetSuperUnique(pGame, pTarget) < 0)   // (0226)
++    if (SKILLS_IblisBindHpOf(pGame, pTarget) < 0)   // (0226, 0257)
+         return 0;
+     if (MONSTERS_GetHirelingTypeId(pTarget))
+         return 0;
