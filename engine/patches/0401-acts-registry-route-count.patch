@@ -1,0 +1,99 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-14 14:04:31.412969650 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-14 14:04:01.902335853 -0800
+@@ -5,6 +5,7 @@
+ #define D2_UINTPTR unsigned int
+ #endif
+ #include "D2GameEvents.h"
++#include "../../../../engine/include/IblisActRegistry.h"   // Iblis Engine: acts-as-a-registry (0401)
+ #include "D2SkillIds.h"
+ #include "D2GameObjs.h"
+ #include "D2StatIds.h"
+@@ -1752,7 +1753,7 @@
+ void __fastcall CLIENTS_SetActNo(D2ClientStrc* pClient, unsigned char nAct)
+ {
+     D2_ASSERT(pClient, 2026);
+-    D2_ASSERT(nAct < NUM_ACTS, 2027);
++    D2_ASSERT(nAct < gnIblisActCount, 2027);
+ 
+     pClient->bAct = nAct;
+ }
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-14 14:04:31.446983519 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-14 14:04:01.901107576 -0800
+@@ -5,6 +5,7 @@
+ #define D2_UINTPTR unsigned int
+ #endif
+ #include "D2Check.h"
++#include "../../../../engine/include/IblisActRegistry.h"   // Iblis Engine: acts-as-a-registry (0401)
+ #include "D2GameEvents.h"
+ #include "D2MonsterIds.h"
+ #include "D2StatIds.h"
+@@ -1366,7 +1367,7 @@
+     PARTY_FreePartyControl(pGame);
+     ARENA_FreeArena(pGame);
+ 
+-    for (int i = 0; i < NUM_ACTS; ++i)
++    for (int i = 0; i < gnIblisActCount; ++i)
+     {
+         if (pGame->pAct[i])
+         {
+@@ -2564,7 +2565,7 @@
+ // 0x0052D240
+ void __stdcall GAME_RemoveUntilableRooms(D2GameStrc* pGame)
+ {
+-    for (int i = 0; i < NUM_ACTS; ++i)
++    for (int i = 0; i < gnIblisActCount; ++i)
+     {
+         if (pGame->pAct[i])
+         {
+@@ -5229,25 +5230,12 @@
+ 
+ extern const char gData_006E0568[272] = { 0 }; // 0x006E0568
+ 
+-// Iblis Engine: acts-as-a-registry scaffold (docs/ACTS_REGISTRY.md, step 1 of 4).
+-// A runtime act table seeded to the stock five acts. Nothing reads it yet, so this is
+-// behaviour-neutral: no call site, and no act-indexed read is changed, so the stock game and
+-// the replays are unaffected. Step 2 routes the NUM_ACTS loops and the per-act tables through
+-// it (and promotes these to a shared header); step 3 widens the level-id and waypoint ceilings;
+-// step 4 lets a mod append an act (Unearthed's Act IV, Uber Iblis Adventure Mode).
+-#define IBLIS_NUM_ACTS_MAX 8   // stock 5, with room for mod acts; the real ceiling is tuned in step 4
+-
+-struct IblisActDef
+-{
+-    int nTownLevelId;       // seeded from gnTownLevelIdsByAct via DUNGEON_GetTownLevelIdFromActNo
+-    int nFirstLevelId;      // wired from the first-level-by-act table in step 2
+-    int nStartTargetLevel;  // seeded from gnStartingActTargetLevels
+-    int nEnvironment;       // wired in step 2 (today the light/day cycle branches on act number)
+-    int nGenerator;         // 0 = stock act level-chains; a mod act names its own generator
+-};
+-
+-extern int gnIblisActCount = NUM_ACTS;
+-extern IblisActDef gIblisActRegistry[IBLIS_NUM_ACTS_MAX] = {};
++// Iblis Engine: acts-as-a-registry (docs/ACTS_REGISTRY.md). The type, the IBLIS_NUM_ACTS_MAX ceiling and the
++// extern decls are in engine/include/IblisActRegistry.h (included at the top of this file). gnIblisActCount is
++// seeded to NUM_ACTS and the act-count loops read it, so the stock game stays five acts and the replays are
++// unchanged; a later step wires IBLIS_SeedActRegistry into init and lets a mod append an act.
++int gnIblisActCount = NUM_ACTS;
++IblisActDef gIblisActRegistry[IBLIS_NUM_ACTS_MAX] = {};
+ 
+ extern const int gnStartingActTargetLevels[5];                      // D2Game (Unknown_00570420.cpp)
+ int __stdcall DUNGEON_GetTownLevelIdFromActNo(unsigned char nAct);  // D2Common (DUNGEON/Dungeon.cpp)
+diff -ruN a/Source/D2Game/GAME/Level.cpp b/Source/D2Game/GAME/Level.cpp
+--- a/Source/D2Game/GAME/Level.cpp	2026-12-14 12:58:45.694927305 -0800
++++ b/Source/D2Game/GAME/Level.cpp	2026-12-14 14:04:01.901673959 -0800
+@@ -1,4 +1,5 @@
+ #include "D2Game.h"
++#include "../../../../engine/include/IblisActRegistry.h"   // Iblis Engine: acts-as-a-registry (0401)
+ #include "D2Packets.h"
+ #include "D2Structs.h"
+ #include "D2Path.h"
+@@ -184,7 +185,7 @@
+ // 0x0053A820
+ void __fastcall LEVEL_FreeDrlgDeletes(D2GameStrc* pGame)
+ {
+-    for (int i = 0; i < NUM_ACTS; ++i)
++    for (int i = 0; i < gnIblisActCount; ++i)
+     {
+         D2DrlgActStrc* pAct = pGame->pAct[i];
+         if (pAct && pAct->bHasPendingRoomDeletions)

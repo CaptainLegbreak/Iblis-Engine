@@ -1,0 +1,11 @@
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-14 14:20:29.998438009 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-14 14:20:28.376072251 -0800
+@@ -2764,6 +2764,7 @@
+ // 0x00530690
+ int __stdcall GAME_Initialize()
+ {
++    IBLIS_SeedActRegistry();   // Iblis Engine: populate the act registry once at startup (docs/ACTS_REGISTRY.md)
+     SRegLoadValue("Diablo II", "PlayerPos", 0, &gdwPlayerPos);
+     for (int i = 0; i < 1024; ++i)
+     {
