@@ -1,0 +1,34 @@
+diff -ruN a/Source/D2Client/DRAW/dLightMap.cpp b/Source/D2Client/DRAW/dLightMap.cpp
+--- a/Source/D2Client/DRAW/dLightMap.cpp	2026-12-13 20:28:19.533902488 -0800
++++ b/Source/D2Client/DRAW/dLightMap.cpp	2026-12-13 20:38:33.756850534 -0800
+@@ -1103,6 +1103,17 @@
+     }
+ }
+ 
++// Iblis Engine (engine/patches/0353): in a mod place whose manifest entry says "lightThroughWalls", a light reaches every
++// cell within its radius by distance, as Diablo's DoLighting does, with no shadow from walls: Diablo II's masked and
++// blended lights stop at collision 0x22, which left a Diablo I room's far walls black. Asked for the player's level.
++extern "C" int IBLIS_ModPlaceLightThroughWalls(int nLevelId);
++static int IBLIS_LightThroughWalls()
++{
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    D2ActiveRoomStrc* pRoom = pPlayer ? UNITS_GetRoom(pPlayer) : 0;
++    return pRoom && IBLIS_ModPlaceLightThroughWalls(DUNGEON_GetLevelIdFromRoom(pRoom));
++}
++
+ // 0x004755A0
+ static void __stdcall DLIGHTMAP_UpdateLight(int nLevel, D2R01LightStrc* pLight)
+ {
+@@ -1153,6 +1164,12 @@
+         return;
+     }
+ 
++    if (IBLIS_LightThroughWalls())   // Iblis Engine: by distance alone, no wall's shadow (0353)
++    {
++        DLIGHTMAP_AddAreaLight(pLight, 1);
++        return;
++    }
++
+     if (!pLight->nMode && nLevel > 1)
+     {
+         DLIGHTMAP_AddBlendedAreaLight(pLight);

@@ -182,6 +182,7 @@ struct ModPlace
     bool bExitsAsStairs = false;                 // "exitsAs": "stairs": its Diablo I exits are walked onto, not drawn (0134)
     int nPlayerLight = 0;                        // "playerLight": the player's light radius there, in squares (0336)
     bool bUnlitMissiles = false;                 // "unlitMissiles": missiles there drawn unlit, as Diablo's (0352)
+    bool bLightThroughWalls = false;             // "lightThroughWalls": light there by distance alone, as Diablo's (0353)
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
     bool bWalkOnly = false;                      // "walkOnly": true: every player walks there, never runs (0315)
     std::string sHitRule;                        // "hitRule": its combat.hit behaviour, the chance an attack lands there (0316)
@@ -1305,6 +1306,12 @@ void ReadManifest(Mod& tMod)
                 if (pLight->eType != Json::Number || pLight->fValue < 1 || pLight->fValue > 15 || pLight->fValue != (int)pLight->fValue)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"playerLight\" that isn't a whole number of squares from 1 to 15.");
                 tPlace.nPlayerLight = (int)pLight->fValue;
+            }
+            if (const Json* pThrough = tItem.Get("lightThroughWalls"))   // 0353
+            {
+                if (pThrough->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"lightThroughWalls\" that isn't true or false.");
+                tPlace.bLightThroughWalls = pThrough->bValue;
             }
             if (const Json* pUnlit = tItem.Get("unlitMissiles"))   // 0352
             {
@@ -3058,6 +3065,23 @@ extern "C" int IBLIS_ModPlaceUnlitMissiles(int nLevelId)
                 if (tPlace.bUnlitMissiles && LevelIdByName(tPlace.sLevel) == nLevelId)
                     snUnlit = 1;
     return snUnlit;
+}
+// Whether a light in level nLevelId's place reaches by distance alone, walls casting no shadow: the place says
+// "lightThroughWalls" (engine/patches/0353). Diablo's DoLighting lights every square within the radius by its distance,
+// walls and what is behind them included; Diablo II's light stops at walls (collision 0x22) and leaves them dark.
+extern "C" int IBLIS_ModPlaceLightThroughWalls(int nLevelId)
+{
+    static int snLevel = -1, snThrough = 0;
+    if (nLevelId == snLevel)
+        return snThrough;
+    snLevel = nLevelId;
+    snThrough = 0;
+    if (nLevelId > 136)
+        for (const auto& pMod : State().aMods)
+            for (const ModPlace& tPlace : pMod->aPlaces)
+                if (tPlace.bLightThroughWalls && LevelIdByName(tPlace.sLevel) == nLevelId)
+                    snThrough = 1;
+    return snThrough;
 }
 extern "C" int IBLIS_ModMissileLit(const char* szMissile)
 {
