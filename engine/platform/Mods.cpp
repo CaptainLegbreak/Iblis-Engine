@@ -4046,6 +4046,7 @@ static const char* const kIntColumns[][2] = {
     { "superuniques", "boundmaxhp" },         // its bound life cap,
     { "superuniques", "boundmaxhpplayer" },   // what each player past the first adds to it,
     { "superuniques", "bindminlevel" },       // and Bind Demon's least base level for it
+    { "superuniques", "bindhpdiv" },          // 0267: and what its missing life percent is divided by for the bind chance (monpet calc4)
     { "skills", "manawhole" },               // 0312: 1: the row's cost at a level in whole points, the fraction dropped (Diablo's Fire Bolt)
     { "skills", "manacharlevel" },           // 0312: whole points of mana each character level adds (Diablo's Healing: 2)
     { "belts", "iblisbelttype1" },            // 0249: D2R's belts' default columns: the item type (its code, packed)

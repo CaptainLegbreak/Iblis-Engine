@@ -557,6 +557,7 @@ def consume_bonuses(a, plans, report):
             su_row.setdefault(r[plan[3]].lower(), len(sr) + i + 1)
     bi = low.index('bindchancecalc') if 'bindchancecalc' in low else -1
     bc = low.index('boundcalc1') if 'boundcalc1' in low else -1
+    c4 = low.index('calc4') if 'calc4' in low else -1
     su_rows = {}
     for r in mr:
         if not r or not r[0] or r[0].lower() in row_of or r[0].lower() not in su_row:
@@ -571,6 +572,11 @@ def consume_bonuses(a, plans, report):
         mg = re.match(r"^\(sksrc\('BindDemon'\.blvl\)>=(\d+)\)\?1:0$", r[ci].strip().strip('"').replace(' ', '')) if 0 <= ci < len(r) else None
         if mg:
             cells['bindminlevel'] = mg.group(1)
+        # calc4, the chance missing life adds: (100-hpct)/K on these rows, K their own (25 to 50), where the monster
+        # rows divide by quality (engine/patches/0267)
+        md = re.match(r'^\(100-hpct\)/(\d+)$', r[c4].strip().strip('"').replace(' ', '')) if 0 <= c4 < len(r) else None
+        if md:
+            cells['bindhpdiv'] = md.group(1)
         for n in range(1, 6):
             for k in ('consumestat', 'consumepar', 'consumecalc'):
                 c = '%s%d' % (k, n)
@@ -580,7 +586,7 @@ def consume_bonuses(a, plans, report):
             su_rows[su_row[r[0].lower()]] = dict({'Superunique': r[0]}, **cells)
     if su_rows:
         merge_update(a.out, 'superuniques', 'Superunique', su_rows)
-    report.append('%-13s %3d superuniques with their own row (bindhp, boundmaxhp, bindminlevel, consumestat)' % ('monpet', len(su_rows)))
+    report.append('%-13s %3d superuniques with their own row (bindhp, boundmaxhp, bindminlevel, bindhpdiv, consumestat)' % ('monpet', len(su_rows)))
 
 
 def belt_defaults(a, plans, report):

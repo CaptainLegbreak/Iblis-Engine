@@ -1,0 +1,17 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 11:34:09.143440670 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 11:33:59.877691469 -0800
+@@ -4830,7 +4830,12 @@
+             break;
+         }
+     }
+-    nChance += (100 - nHpPct) / (bUnique ? 20 : bChampion ? 10 : 5);
++    // monpet.txt's calc4: the 22 superuniques with a row of their own divide by their own number (25 to 50, the
++    // engine's superuniques column bindhpdiv, engine/patches/0267), where the engine took the quality's
++    static const int nHpDiv = IBLIS_ModColumnId("superuniques", "bindhpdiv");
++    const int nOwnRow = SKILLS_IblisMonPetSuperUnique(pGame, pTarget);
++    const int nOwnDiv = nOwnRow >= 0 ? IBLIS_ModColumnInt(nHpDiv, nOwnRow, 0) : 0;
++    nChance += (100 - nHpPct) / (nOwnDiv > 0 ? nOwnDiv : bUnique ? 20 : bChampion ? 10 : 5);
+     if (nChance <= 0)
+         return 1;
+     // a twelfth of the chance on each tick, as D2R's roll on every twelfth: nChance in 1200 (nChance percent / 12)
