@@ -1,0 +1,21 @@
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-14 10:00:38.410104907 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-14 10:00:29.647557748 -0800
+@@ -3012,10 +3012,13 @@
+ static const int gbIblisCltSt5455 = ((gpfnClientSkillStartFuncs[54] ? 0 : (gpfnClientSkillStartFuncs[54] = (CLIENTSKILLSTARTFN)&SKILLS_CltSt54_InfernoStart, 1)),
+     (gpfnClientSkillStartFuncs[55] ? 0 : (gpfnClientSkillStartFuncs[55] = (CLIENTSKILLSTARTFN)&SKILLS_CltSt55_ParamAttackRate, 1)), 1);
+ 
+-// Iblis Engine (engine/patches/0255): D2R's client start 59 (Cleave, Goatman Cleave) is the same function as its start 55
+-// (0x1402AFA90, verified in Iblis-Resurrected; Iblis 2R's 0x1401F8DA0 in 3.4's build 95032 is its match): the skill's
+-// Param9 as the client's attack rate for the swing (Cleave's 10; the server's start 68 takes calc3, engine/patches/0045)
+-static const int gbIblisCltSt59 = (gpfnClientSkillStartFuncs[59] ? 0 : (gpfnClientSkillStartFuncs[59] = (CLIENTSKILLSTARTFN)&SKILLS_CltSt55_ParamAttackRate, 1));
++// Iblis Engine (engine/patches/0255, 0261): D2R's client start 59 (Cleave, Goatman Cleave). In 3.4's build 95032
++// (0x1401FE840, read from the retail image; docs/WARLOCK_AUDIT_34.md finding 3) it queues the swing in the client's
++// effect list with a random variant and then runs client start 27's function (0x1401CF860, 1.14d's
++// SKILLS_EvaluateClientSkillCalc): cltcalc1 as the swing's attack rate, Cleave's clc3, the value the server's start
++// 68 gives. 0255 gave it start 55's function (Param9), as 93847's table has, which made the client swing at another
++// rate than the server. The effect list is not ported.
++static const int gbIblisCltSt59 = (gpfnClientSkillStartFuncs[59] ? 0 : (gpfnClientSkillStartFuncs[59] = (CLIENTSKILLSTARTFN)&SKILLS_EvaluateClientSkillCalc, 1));
+ 
+ // Iblis Engine: D2R's client runs a periodic skill's client do on its own, every perdelay frames while the unit has
+ // the skill's aura state, as the server runs its server do (1.14d's client has no such run). Done here for the
