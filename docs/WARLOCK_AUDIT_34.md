@@ -49,7 +49,17 @@ matched functions are compared under "Iblis 2R's matched functions".
   tables; its code nonetheless changed in places (missile hit 34 and client start 59 below), so "not read" stays an
   open risk, smallest for the verified-source ports.
 
-## Findings that change play (open)
+## Findings that change play
+
+All four are fixed in the next patches (2026-12-14):
+
+| Finding | Fixed in |
+|---|---|
+| 1, Psychic Ward | 0259 (#566) |
+| 2, Echoing Strike | 0260 (#567) |
+| 3, Cleave's client rate | 0261 (#568) |
+| 4, Miasma hit 41 | 0262 (#569), traced |
+
 
 1. **Psychic Ward does nothing (gameplay, large).** Its rows name aura events 40 (`absorbdamage`) and 37
    (`damagedinmelee`), and the engine has neither function.
@@ -68,7 +78,8 @@ matched functions are compared under "Iblis 2R's matched functions".
    each level past the first. The engine's do 166 applies calc6's scale but never calc1.
 3. **Cleave's client swing rate is the wrong value (gameplay timing).** 3.4's client start 59 (`0x1401FE840`) queues
    the swing in the client's effect list with a random variant. It then runs client start 28's function
-   (`0x1401CF860`, submitted in 2R), which sets `cltcalc1` as the attack rate: `clc3`, the same value as the server's
+   (`0x1401CF860`, submitted in 2R; client start 27's function, 1.14d's `SKILLS_EvaluateClientSkillCalc`), which sets
+   `cltcalc1` as the attack rate: `clc3`, the same value as the server's
    start 68 (`dm34`).
    - engine/patches/0255 gave start 59 start 55's function, which sets Param9 as the rate (10). That was read from
      93847, where both slots hold one function.
@@ -82,8 +93,11 @@ matched functions are compared under "Iblis 2R's matched functions".
      sends a copy of the missile from the hit unit to the nearest other unit, with the count one less. The search
      range is the row's +0x70, else the skill's aura range, at least 1; the unit filter is 0x88583. It returns 3.
 
-   The engine has no jump and returns 2. This audit did not trace where the count is set. If Miasma Chains' makers set
-   it, the engine's chains do not hop from enemy to enemy as 3.4's do.
+   The engine had no jump and returned 2, so its missile flew on after the hit.
+
+   **Traced for 0262:** no Warlock missile ever gets the count, so nothing jumps in 3.4 either. D2R's +0x30 is a shared
+   field: elsewhere it holds a unit type, Fire Wall's count-down, or Echoing Strike's return flag. Only other
+   missiles' functions and the step itself write it. 0262 returns 3 as 3.4 does.
 
 ## Smaller differences (open)
 
@@ -106,7 +120,13 @@ matched functions are compared under "Iblis 2R's matched functions".
   every-12th-tick gate. The two match in expectation, not roll by roll. 93847's console override and roll log are gone
   in 3.4.
 - **Missile do 45 (miasmachains):** in 3.4 it flies (do 1, re-aimed at its unit) only while its data +0x3C is 1, and
-  otherwise runs do 4, staying on its bound unit like Bind Demon's channel. The engine always re-aims and flies.
+  otherwise runs do 4, staying on its bound unit like Bind Demon's channel. The engine always re-aims and flies, which
+  is the same for 3.4's rows: do 43 sets +0x3C to 1 (param type 9) when the maker's Param4 is above 0, and
+  miasmachainsmaker's is 1.
+- **Server do 166's later blades and Mirrored Blades' later hits** carry an on-hit callback in 3.4 (`0x1403EFDF0`
+  through `0x141733EA0` → `0x140459340`). It rolls a stat as a percent chance and then, by calc7 or calc8 with calc9,
+  applies `0x1403C8020`, which scales a duration by the target's kind (player, hireling, monster, boss ×2). Not
+  ported, and not yet identified further.
 - **Missile client hit 5 (echoingstrike):** 3.4's (matched in 2R, `0x1401257E0`) turns the client's blade copy with
   the same helper the server's hit 34 uses (`0x1402D8770`). The engine's slot 5 is empty (visual).
 - **Bind Demon:**
@@ -170,7 +190,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | do 163 | (no 3.4 row) | `0x140457810` | - | verified source | not read |
 | do 164 | Cleave, Goatman Cleave | `0x140457CE0` | - | parked source | read: matches (arc in 64 directions) |
 | do 165 | Eldritch Blast | `0x140458340` | - | verified source | not read |
-| do 166 | Echoing Strike, Blade Warp, Mirrored Blades | `0x140459040` | - | parked sources | read: **calc1 missing** (finding 2), fan and melee details |
+| do 166 | Echoing Strike, Blade Warp, Mirrored Blades | `0x140459040` | - | parked sources, 0260 | read: matches since 0260 apart from the on-hit proc, blade index, cast ids and melee details |
 | do 167 | Miasma Chains | `0x140459A50` | - | verified source | read: matches (the engine adds the target unit for its do 43) |
 | do 168 | Talic's Whirlwind | `0x140472250` | - | verified source | not read |
 | do 169 | UberAncientsHeal | `0x140478CE0` | - | verified source | not read |
@@ -184,11 +204,11 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | 33 | Sigil Death (killed) | `0x1403B72B0` | - | written from what it calls | read: 3.4 is generic (aurastatcalc1-4 choose chance, swap, caster, animation); Sigil Death's values take the engine's path |
 | 34 | Sigil Death | `0x1404517E0` | - | verified source | not read |
 | 35 | Blood Oath | `0x140453730` | - | verified source | not read |
-| 36 | the Hexes | `0x140453AD0` | - | parked source | not read |
-| 37 | Psychic Ward (damagedinmelee) | `0x140453E70` | - | **none** | read: finding 1 |
+| 36 | the Hexes | `0x140453AD0` | - | parked source | read: matches; 3.4 also registers hextrigger (15) on Hex Purge's target, which never fires in the engine |
+| 37 | Psychic Ward (damagedinmelee) | `0x140453E70` | - | 0259 | read: matches since 0259 (no cast id) |
 | 38 | Health Link | `0x140457120` | - | verified source | not read |
-| 39 | Hex Purge | `0x1404595D0` | - | verified source | not read |
-| 40 | Psychic Ward (absorbdamage) | `0x140454040` | - | **none** | read: finding 1 |
+| 39 | Hex Purge | `0x1404595D0` | - | verified source | read: matches (no cast id) |
+| 40 | Psychic Ward (absorbdamage) | `0x140454040` | - | 0259 | read: matches since 0259 |
 
 ### Skill client functions
 
@@ -198,7 +218,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | start 55 | Impale | `0x1401F8DA0` | submitted | 0204 (Param9 rate) | 2R's source: Param9 as the rate; matches |
 | start 56 | Consume | `0x1401FE190` | - | 0167 | read in part: the pet test by pet type or group; same shape |
 | start 57 | Mirrored Blades | `0x1401FE910` | - | none | not read |
-| start 59 | Cleave, Goatman Cleave | `0x1401FE840` | - | 0255 (start 55's function) | read: **differs** (finding 3) |
+| start 59 | Cleave, Goatman Cleave | `0x1401FE840` | - | 0255, 0261 | read: matches since 0261 (start 27's function); effect list not ported |
 | start 60 | Eldritch Blast | `0x1401BD640` | - | none | not read |
 | start 61 | Bind Demon | `0x1401FF960` | - | none | not read |
 | do 97 | Volcano, Colossal Volcano | `0x1402008B0` | matched | ported | not compared in depth |
@@ -226,9 +246,9 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | server do 42 | flamewaveunveiling | `0x140402010` | - | verified source | not read |
 | server do 43 | the makers | `0x140402F00` | - | parked source, 0258 | read in part: one sub-missile, then the callback hands it to the channel list (0258) |
 | server do 44 | echoingstrike | `0x140404870` | - | verified source, 0255 | read with hit 34 (0255) |
-| server do 45 | miasmachains | `0x140404B70` | - | parked source | read: the bound phase (do 4) is missing (above) |
+| server do 45 | miasmachains | `0x140404B70` | - | parked source | read: matches for 3.4's rows (it flies while its data +0x3C is 1, set by do 43 when Param4 > 0, as miasmachainsmaker's) |
 | server hit 34 | echoingstrike | `0x1403FD360` | - | 0165, 0255 | read: matches since 0255 |
-| server hit 41 | miasmabolt, miasmachains | `0x140403790` | - | written from what it creates | read: **the jump is missing** (finding 4) |
+| server hit 41 | miasmabolt, miasmachains | `0x140403790` | - | written from what it creates, 0262 | read: matches since 0262 (the jump never runs for these rows; Param1's attach not ported, unused) |
 | server hit 42 | bladewarp | `0x1403FDC50` | - | parked source | not read |
 | server hit 49 | heraldspawner | `0x1403FF9B0` | - | the engine's own (docs/HERALDS.md) | read in 0255: the Terror Zone queue not ported |
 | server hit 60 | colossal throwing axe | `0x1403FD9A0` | matched | 0152 | matched in 2R: hit 38's burst with result bit 2; matches |
