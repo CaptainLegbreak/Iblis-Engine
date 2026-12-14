@@ -1,0 +1,93 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 11:32:54.858431241 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 11:32:45.106662216 -0800
+@@ -3993,8 +3993,12 @@
+ //   shared with every other linked unit within aurarangecalc of it (25), calc1 percent of each kind of damage
+ //   (burning included), from the same attacker, the rest of the hit copied (0x140456E60). A link whose Defiler is
+ //   gone ends. 93847 used calc2 as the sharing range; in 3.4 calc2 is the limit above.
+-// Not ported: 3.4's per-cast record of shared hits (stat 84's layers and 355 on the linked unit's list, by the
+-// attacker's cast id, 0x140456D30), which needs the cast ids; a hit shares once, as before.
++// - Once per cast (engine/patches/0266, 3.4's 0x140456D30): each linked unit's link list records, for the current
++//   frame, the casts that gave it a share (stat 84 layer 0 the frame, 355 how many, 84 layers 1.. the casts). A unit
++//   hit by a cast it already took a share from this frame shares nothing, and takes no second share of it. 3.4 keys
++//   the record on the attacker's cast id (unit +0x12c); the engine has no cast ids, and as 3.4 reads the attacker's
++//   current id for every hit, the attacker itself, within the frame, is the same key (IBLIS_HealthLinkCastKey). So
++//   an area hit on several linked units shares from the first one hit only, where each of them shared before.
+ struct IblisHealthLinkArgs
+ {
+     D2UnkNecSkillStrc tCurse;
+@@ -4163,8 +4167,36 @@
+     return 1;
+ }
+ 
++// the attacker standing in for its cast id (see above)
++static int IBLIS_HealthLinkCastKey(D2UnitStrc* pAttacker)
++{
++    return (int)(((unsigned int)pAttacker->dwUnitId << 3) | ((unsigned int)pAttacker->dwUnitType & 7));
++}
++
++// 3.4's 0x140456D30: 0 when the list has the cast this frame, else the layer to record it at (a list last written in
++// an earlier frame is cleared first)
++static int SKILLS_IblisHealthLinkCastSlot(D2StatListStrc* pList, int nFrame, int nKey)
++{
++    if (!pList || 355 >= sgptDataTables->nItemStatCostTxtRecordCount)
++        return 1;
++    const int nCount = STATLIST_GetStatValue(pList, 355, 0) & 0xFFFF;
++    if (STATLIST_GetStatValue(pList, STAT_UNSENTPARAM1, 0) == nFrame)
++    {
++        for (int i = nCount; i >= 1; --i)
++            if (STATLIST_GetStatValue(pList, STAT_UNSENTPARAM1, i) == nKey)
++                return 0;
++        return nCount + 1;
++    }
++    for (int i = nCount; i >= 1; --i)
++        STATLIST_SetStatIfListIsValid(pList, STAT_UNSENTPARAM1, 0, i);
++    STATLIST_SetStatIfListIsValid(pList, 355, 0, 0);
++    return 1;
++}
++
+ struct IblisHealthShareArgs
+ {
++    int nFrame;
++    int nKey;
+     D2UnitStrc* pHit;
+     D2UnitStrc* pSource;
+     D2DamageStrc* pDamage;
+@@ -4178,6 +4210,17 @@
+     IblisHealthShareArgs* pArgs = (IblisHealthShareArgs*)pAuraCallback->pArgs;
+     if (!pTarget || pTarget == pArgs->pHit || !(pTarget->dwFlags & 4) || SUNIT_IsDead(pTarget) || !STATES_CheckState(pTarget, pArgs->nState))
+         return 0;
++    // once per cast: the share is recorded on its link list (3.4's 0x140456E60)
++    D2StatListStrc* pLink = STATLIST_GetStatListFromUnitAndState(pTarget, pArgs->nState);
++    const int nSlot = SKILLS_IblisHealthLinkCastSlot(pLink, pArgs->nFrame, pArgs->nKey);
++    if (!nSlot)
++        return 0;
++    if (pLink && 355 < sgptDataTables->nItemStatCostTxtRecordCount)
++    {
++        STATLIST_SetStatIfListIsValid(pLink, STAT_UNSENTPARAM1, pArgs->nFrame, 0);
++        STATLIST_SetStatIfListIsValid(pLink, 355, nSlot, 0);
++        STATLIST_SetStatIfListIsValid(pLink, STAT_UNSENTPARAM1, pArgs->nKey, nSlot);
++    }
+ 
+     D2DamageStrc tDamage = *pArgs->pDamage;
+     tDamage.wResultFlags = (unsigned short)((tDamage.wResultFlags & ~0x48) | 0x20);
+@@ -4207,6 +4250,10 @@
+     D2StatListStrc* pList = STATLIST_GetStatListFromUnitAndState(pDefender, pSkill->wAuraTargetState);
+     if (!pList)
+         return 0;
++    // once per cast: a unit that already took a share of this cast this frame shares nothing (3.4's 0x140457120)
++    const int nKey = IBLIS_HealthLinkCastKey(pAttacker);
++    if (!SKILLS_IblisHealthLinkCastSlot(pList, pGame->dwGameFrame, nKey))
++        return 0;
+     D2UnitStrc* pOwner = SUNIT_GetServerUnit(pGame, pList->dwOwnerType, pList->dwOwnerId);
+     if (!pOwner)
+     {
+@@ -4217,6 +4264,8 @@
+     }
+ 
+     IblisHealthShareArgs tArgs = {};
++    tArgs.nFrame = pGame->dwGameFrame;
++    tArgs.nKey = nKey;
+     tArgs.pHit = pDefender;
+     tArgs.pSource = pAttacker;
+     tArgs.pDamage = pDamage;
