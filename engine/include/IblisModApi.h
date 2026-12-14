@@ -161,6 +161,11 @@ typedef struct IblisSkillCast
     int nCharLevel, nStrength, nDexterity, nEnergy, nVitality;
     unsigned int nSeed;         /* a draw from the caster's seed */
     const char* szCasterClass;  /* playerclass.txt code for a player (lower case), monstats Id for a monster */
+    /* engine/patches/0354: the game's seed (as a level.generate's nGameSeed) and the caster's level's origin in
+     * sub-tiles (as an object.operate's nOriginX, nOriginY), so a behaviour finds its own state for a level's objects.
+     * Check nSize before reading them. */
+    unsigned int nGameSeed;
+    int nOriginX, nOriginY;
 } IblisSkillCast;
 typedef int (*IblisSkillCastFn)(const IblisSkillCast* pCast);
 

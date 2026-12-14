@@ -7256,6 +7256,8 @@ struct IblisSkillCastState
     int nCharLevel, nStrength, nDexterity, nEnergy, nVitality;
     unsigned int nSeed;
     const char* szCasterClass;
+    unsigned int nGameSeed;      // 0354: the game's seed and the level's origin; must match the tree's IblisModSkill.h
+    int nOriginX, nOriginY;
 };
 
 // a skill.cast behaviour registered under the skill's name (case-blind), or null; the game asks once per skill
@@ -7349,6 +7351,9 @@ extern "C" int IBLIS_ModSkillCast(void* pfnBehaviour, const IblisSkillCastState*
     tCast.nVitality = pState->nVitality;
     tCast.nSeed = pState->nSeed;
     tCast.szCasterClass = pState->szCasterClass ? pState->szCasterClass : "";
+    tCast.nGameSeed = pState->nGameSeed;   // 0354
+    tCast.nOriginX = pState->nOriginX;
+    tCast.nOriginY = pState->nOriginY;
     return reinterpret_cast<IblisSkillCastFn>(pfnBehaviour)(&tCast);
 }
 

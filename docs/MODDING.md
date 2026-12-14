@@ -858,7 +858,9 @@ A mod's skills can run in its native code (engine/patches/0029-skill-cast.patch;
 behaviour registered under a skills.txt row's skill name (case-blind; a mod's own row or a stock one) runs on the server
 when a cast of that skill lands, in place of the row's `srvdofunc`; the row still gives the start function, the
 animation, the targeting, the mana and the client side. It is given an `IblisSkillCast` (the skill and its level, the
-caster's type, id, class code, position, life, mana and attributes, the target unit if there is one and the point) and
+caster's type, id, class code, position, life, mana and attributes, the target unit if there is one and the point;
+since engine/patches/0354-skill-cast-seed.patch also the game's seed and the level's origin in sub-tiles, as an
+`object.operate` gets them, so a behaviour finds its own state for that game's level) and
 acts through `IblisEngine`'s `Skill` functions: a missiles.txt missile from a point at a point (the caster's, with the
 skill and its level), the skill's own damage on a unit (a share of it), a fixed amount of an element, a heal of life or
 mana, the caster moved, a states.txt state on a unit for some frames with an itemstatcost stat while it lasts, a draw
