@@ -1,0 +1,50 @@
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-14 09:45:32.972967495 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-14 09:58:08.212161607 -0800
+@@ -3630,6 +3630,37 @@
+     return pItem;
+ }
+ 
++// Iblis Engine (engine/patches/0356): a mod's "identifiedTypes" (itemtypes.txt codes) are made identified whatever
++// their quality, as Diablo I shows a book's spell: the Darkening's books are magic only to carry their spell as a suffix
++extern "C" int IBLIS_ModIdentifiedTypes(const char** aszCodes, int nMax);   // engine/platform/Mods.cpp
++extern "C" int __stdcall FOG_GetLinkIndexByCode(D2TxtLinkStrc* pLink, unsigned int nCode, int bLogError); // 0x006BD130
++int __stdcall ITEMS_CheckItemTypeIdByItemId(int nItemId, int nItemType); // 0x00629A90
++static int IBLIS_AlwaysIdentified(D2UnitStrc* pItem)
++{
++    static int snTypes = -1;
++    static int anTypes[16];
++    if (snTypes < 0)
++    {
++        const char* aszCodes[16];
++        const int nCodes = IBLIS_ModIdentifiedTypes(aszCodes, 16);
++        snTypes = 0;
++        for (int i = 0; i < nCodes; ++i)
++        {
++            unsigned char aCode[4] = { ' ', ' ', ' ', ' ' };
++            for (int k = 0; k < 4 && aszCodes[i][k]; ++k)
++                aCode[k] = (unsigned char)aszCodes[i][k];
++            const int nType = FOG_GetLinkIndexByCode(sgptDataTables->pItemTypesLinker,
++                aCode[0] | (aCode[1] << 8) | (aCode[2] << 16) | ((unsigned int)aCode[3] << 24), 0);
++            if (nType >= 0)
++                anTypes[snTypes++] = nType;
++        }
++    }
++    for (int i = 0; i < snTypes; ++i)
++        if (ITEMS_CheckItemTypeIdByItemId(pItem->dwClassId, anTypes[i]))
++            return 1;
++    return 0;
++}
++
+ // 0x00558D90
+ D2UnitStrc* __fastcall D2GAME_CreateItemEx(D2GameStrc* pGame, D2ItemDropStrc* pItemDrop, int bUseSeed)
+ {
+@@ -3777,6 +3808,8 @@
+     ITEMS_ScheduleDurabilityReplenishment(pGame, pItem);
+     ITEMS_ScheduleQuantityReplenishment(pGame, pItem);
+ 
++    if (IBLIS_AlwaysIdentified(pItem))   // Iblis Engine (0356)
++        ITEMS_SetItemFlag(pItem, 0x10, 1);
+     return pItem;
+ }
+ 

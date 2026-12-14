@@ -133,6 +133,10 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
   - `showMaxSockets`: "Max Sockets: N" on an item with no sockets yet whose type and level allow some.
 
   Either is on when any mod in the profile turns it on.
+- `identifiedTypes` lists itemtypes.txt codes (at most 4 letters each) whose items are made identified whatever
+  their quality (engine/patches/0356). The Darkening lists its books (`dbok`): they are magic only to carry their spell
+  as a suffix, and Diablo I always shows a book's spell. The lists of every mod in the profile are joined, up to 16
+  codes; the codes are read when the game makes its first item.
 - `terrorZones` (true or false) turns D2R's Terror Zones on, as `-terrorzones` does, when a mod in the profile says
   true. The Resurrected mod says it, because D2R's Terror Zones work offline (the owner's ruling). `-noterrorzones`
   turns them off either way.
