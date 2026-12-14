@@ -1,0 +1,91 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 15:15:54.412167483 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 15:15:48.509208962 -0800
+@@ -4484,10 +4484,43 @@
+     int nSkillLevel;
+     int nX;
+     int nY;
+-    double fBearing;
+-    double fHalfArc;
++    int nArcBegin;   // 3.4's arc in D2's 64 directions (engine/patches/0269)
++    int nArcEnd;
+ };
+ 
++// Iblis Engine (engine/patches/0269): 3.4's Cleave arc, in D2's 64 directions as its do 164 (0x140457CE0) works it out:
++// 93847's verified 0x1403C4C50 and 0x1403C4CE0, read from the image (3.4's is 0x14028BD30). The bearing to the aim
++// point is PATH_ComputeDirection's 0-63; calc5/calc6 of the circle is the arc, half to each side, each end cut toward
++// 0 and wrapped. calc5 or calc6 at 0: no arc. calc5 at least calc6: the whole circle (begin = end).
++static int SKILLS_IblisCleaveArc(int nBearing, int nSlices, int nTotal, int* pBegin, int* pEnd)
++{
++    *pBegin = nBearing;
++    *pEnd = nBearing;
++    if (!nSlices || !nTotal)
++        return 0;
++    if (nSlices >= nTotal)
++        return 1;
++    const float fHalf = (float)nSlices / (float)nTotal * 64.0f * 0.5f;
++    int nBegin = (int)((float)nBearing - fHalf) % 64;
++    int nEnd = (int)((float)nBearing + fHalf) % 64;
++    if (nBegin < 0)
++        nBegin += 64;
++    if (nEnd < 0)
++        nEnd += 64;
++    *pBegin = nBegin;
++    *pEnd = nEnd;
++    return 1;
++}
++
++static int SKILLS_IblisCleaveInArc(int nDirection, int nBegin, int nEnd)
++{
++    if (nBegin == nEnd)
++        return 1;
++    if (nBegin < nEnd)
++        return nDirection >= nBegin && nDirection <= nEnd;
++    return nDirection >= nBegin || nDirection <= nEnd;
++}
++
+ static int __fastcall SKILLS_AuraCallback_IblisCleave(D2AuraCallbackStrc* pAuraCallback, D2UnitStrc* pTarget)
+ {
+     D2IblisCleaveArgs* pArgs = (D2IblisCleaveArgs*)pAuraCallback->pArgs;
+@@ -4495,18 +4528,8 @@
+     D2UnitStrc* pUnit = pArgs->pUnit;
+     if (!pTarget || pTarget == pUnit || SUNIT_IsDead(pTarget))
+         return 0;
+-    const int nDX = CLIENTS_GetUnitX(pTarget) - pArgs->nX;
+-    const int nDY = CLIENTS_GetUnitY(pTarget) - pArgs->nY;
+-    if (nDX || nDY)
+-    {
+-        double fDiff = atan2((double)nDY, (double)nDX) - pArgs->fBearing;
+-        while (fDiff > 3.14159265358979)
+-            fDiff -= 2 * 3.14159265358979;
+-        while (fDiff < -3.14159265358979)
+-            fDiff += 2 * 3.14159265358979;
+-        if (fabs(fDiff) > pArgs->fHalfArc)
+-            return 0;
+-    }
++    if (!SKILLS_IblisCleaveInArc(PATH_ComputeDirection(pArgs->nX, pArgs->nY, CLIENTS_GetUnitX(pTarget), CLIENTS_GetUnitY(pTarget)), pArgs->nArcBegin, pArgs->nArcEnd))
++        return 0;
+     D2SkillsTxt* pSkillsTxtRecord = pArgs->pSkillsTxtRecord;
+     const int nSkillId = pArgs->nSkillId;
+     const int nSkillLevel = pArgs->nSkillLevel;
+@@ -4550,16 +4573,15 @@
+     args.nSkillLevel = nSkillLevel;
+     args.nX = CLIENTS_GetUnitX(pUnit);
+     args.nY = CLIENTS_GetUnitY(pUnit);
+-    args.fBearing = atan2((double)(nTargetY - args.nY), (double)(nTargetX - args.nX));
+     int nSlices = SKILLS_IblisExtraCalc(pUnit, nSkillId, nSkillLevel, 5);
+     int nTotal = SKILLS_IblisExtraCalc(pUnit, nSkillId, nSkillLevel, 6);
++    // 3.4 clamps both to 0 and up (calc5 and calc6), then takes its arc from the bearing to the aim point
+     if (nSlices < 0)
+         nSlices = 0;
+-    if (nTotal <= 0 || nSlices <= 0)
++    if (nTotal < 0)
++        nTotal = 0;
++    if (!SKILLS_IblisCleaveArc(PATH_ComputeDirection(args.nX, args.nY, nTargetX, nTargetY), nSlices, nTotal, &args.nArcBegin, &args.nArcEnd))
+         return 1;
+-    if (nSlices > nTotal)
+-        nSlices = nTotal;
+-    args.fHalfArc = 3.14159265358979 * nSlices / nTotal;
+     const int nRange = UNITS_GetMeleeRange(pUnit) + 4 + SKILLS_IblisExtraCalc(pUnit, nSkillId, nSkillLevel, 7);
+     SKILLS_IterateAuraTargets(pGame, pUnit, 0, 0, nRange, pSkillsTxtRecord->dwAuraFilter, SKILLS_AuraCallback_IblisCleave, &args, 0, __FILE__, __LINE__);
+     return 1;

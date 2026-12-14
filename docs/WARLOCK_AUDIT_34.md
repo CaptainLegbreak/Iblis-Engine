@@ -103,7 +103,7 @@ All four are fixed in the next patches (2026-12-14):
 
 - **Server do 166, the fan:**
   - 3.4 scales a close aim point up before halving it into the side step (×4 under 2 subtiles, ×2 under 4), so a
-    close target still spreads the blades. The engine's step can be 0 there, which stacks them.
+    close target still spreads the blades. Done in 0260 (#567).
   - 3.4 gives each blade its index in the missile data (+0x3C, flag 0x40000 at +0x40) and +0x44 = 1 after the first.
   - 3.4 gives each blade a fresh cast id when Param12 is set (Echoing Strike), else the caster's. The engine has no
     cast ids, so each missile hits as in 1.14d.
@@ -112,10 +112,14 @@ All four are fixed in the next patches (2026-12-14):
     `0x141733EA0`), ported in 0263 (#571);
   - 3.4 resolves each hit before the next (`0x14039B150` per hit; only the first wears items). The engine queued
     them all and resolved only the newest, so one hit landed: fixed in 0263 (#571).
-- **Server do 164 (Cleave):** 3.4 works out the arc in D2's 64 directions (`0x14028BD30`); the engine uses atan2 and
-  radians. Units on the arc's edge can fall differently.
+- **Server do 164 (Cleave):** 3.4 works out the arc in D2's 64 directions (`0x14028BD30`); the engine used atan2 and
+  radians, so units on the arc's edge could fall differently. Fixed in 0269 (2026-12-14), from 93847's verified
+  `0x1403C4C50` and `0x1403C4CE0` (3.4's arc helper not compared byte for byte: the decoded image was not in that
+  session).
 - **Server do 160 (Blood Boil):** 3.4 spares a demon whose life after the cost would be under one whole point. The
   engine spares one whose life would be under 1/256 of a point.
+  Unsettled (2026-12-14): the table below reads do 160 as matching, and 93847's verified pet callback
+  (`0x140521320`) has the engine's test (`life <= cost + 1`, in 1/256 points). To be read again in 3.4 before changing.
 - **Server do 158 (Bind Demon's roll):** 3.4 evaluates monpet's `bindchancecalc` itself, each do, against
   `seed % 100`. The engine writes that formula by hand and rolls a twelfth of it, its reading of the calc's
   every-12th-tick gate. The two match in expectation, not roll by roll. 93847's console override and roll log are gone
@@ -196,7 +200,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | do 161 | Engorge | `0x140455B80` | - | verified source | same shape |
 | do 162 | Health Link | `0x140456AB0` | - | 0264 (#572) | read: fixed in 0264 |
 | do 163 | (no 3.4 row) | `0x140457810` | - | verified source | not read |
-| do 164 | Cleave, Goatman Cleave | `0x140457CE0` | - | parked source | read: matches (arc in 64 directions) |
+| do 164 | Cleave, Goatman Cleave | `0x140457CE0` | - | parked source, 0269 | read: the arc in 64 directions, as the engine's since 0269 |
 | do 165 | Eldritch Blast | `0x140458340` | - | 0265 (#573) | read: its hit skips block and dodge; fixed in 0265 |
 | do 166 | Echoing Strike, Blade Warp, Mirrored Blades | `0x140459040` | - | parked sources, 0260 | read: matches since 0263 apart from the blade index and cast ids |
 | do 167 | Miasma Chains | `0x140459A50` | - | verified source | read: matches (the engine adds the target unit for its do 43) |
