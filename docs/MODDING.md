@@ -1007,7 +1007,8 @@ Attack) hits a monster, for the arrow's physical damage; no other phase follows 
 hit mode; a stunned unit always is); the Darkening's gives Diablo's: a monster at the hit's life of its level + 3, a
 Diablo class at its level. While it is asked a melee blow's damage (phases 1 and 2), `HitAttackerStat` gives the
 player's whole value of an itemstatcost.txt stat by its name (engine/patches/0359-hit-attacker-stat.patch), for a mod's
-own item stats: the Darkening's Jester's and "of devastation".
+own item stats: the Darkening's Jester's and "of devastation"; `HitAttackerLoseLife` takes life from him, down to 1
+(engine/patches/0360-hit-attacker-life.patch), as Hellfire's "of peril" does.
 
 A place's `"walkOnly": true` (engine/patches/0315-walk-only.patch) has every player walk there when told to run,
 as nobody runs in Diablo's dungeons.
