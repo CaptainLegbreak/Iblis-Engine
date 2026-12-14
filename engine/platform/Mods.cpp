@@ -2092,7 +2092,7 @@ std::string& BehaviourReport()
     return s;
 }
 
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit", "object.label" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -7587,6 +7587,46 @@ extern "C" int IBLIS_ModItemRequirement(const char* szCode, IblisItemRequirement
         return 0;
     pReq->nSize = sizeof(*pReq);
     return reinterpret_cast<IblisItemRequirementFn>(it->second)(pReq) ? 1 : 0;
+}
+
+// "label:<objects.txt Name>", asked on the client wherever an object of that row is named (engine/patches/0355); 1 when
+// the behaviour gave another name (and perhaps a colour) in szOut
+extern "C" int IBLIS_ModObjectLabel(const char* szObject, int nLevelId, unsigned int nGameSeed, int nDifficulty, int nX, int nY,
+    int nOriginX, int nOriginY, const char* szPlayerClass, const char* szName, char* szOut, int nOut, int* pnColor)
+{
+    if (!szObject || !szOut || nOut <= 0 || !pnColor || !State().bActive)
+        return 0;
+    static std::map<std::string, void*> aFound;   // by row: the behaviour or null
+    const std::string sKey = Lower(szObject);
+    auto it = aFound.find(sKey);
+    if (it == aFound.end())
+    {
+        void* pfn = nullptr;
+        for (const auto& tBehaviour : Behaviours())
+            if (tBehaviour.second.sKind == "object.label" && _stricmp(tBehaviour.first.c_str(), ("label:" + sKey).c_str()) == 0)
+                pfn = tBehaviour.second.pfn;
+        it = aFound.emplace(sKey, pfn).first;
+    }
+    if (!it->second)
+        return 0;
+    IblisObjectLabel tLabel = {};
+    tLabel.nSize = sizeof(tLabel);
+    tLabel.szObject = szObject;
+    tLabel.nLevelId = nLevelId;
+    tLabel.nGameSeed = nGameSeed;
+    tLabel.nDifficulty = nDifficulty;
+    tLabel.nX = nX;
+    tLabel.nY = nY;
+    tLabel.nOriginX = nOriginX;
+    tLabel.nOriginY = nOriginY;
+    tLabel.szPlayerClass = szPlayerClass ? szPlayerClass : "";
+    tLabel.szName = szName ? szName : "";
+    tLabel.szOut = szOut;
+    tLabel.nOut = nOut;
+    tLabel.pnColor = pnColor;
+    szOut[0] = 0;
+    *pnColor = -1;
+    return reinterpret_cast<IblisObjectLabelFn>(it->second)(&tLabel) && szOut[0] ? 1 : 0;
 }
 
 extern "C" void* IBLIS_ModItemBehaviour(const char* szCode)

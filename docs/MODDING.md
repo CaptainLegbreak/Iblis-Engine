@@ -854,6 +854,12 @@ through `IblisEngine`'s `Ai` functions: attack in a mode, walk or run to its tar
 for some frames, use a skills.txt skill by name; `AiRandom` draws from the monster's own seed. A behaviour that gives
 no command stands for 10 frames. The row's text is matched without case (the game keeps it in lower case).
 
+An `object.label` behaviour (engine/patches/0355-object-label.patch), registered as `label:<objects.txt Name>`, runs on
+the client wherever an object of that row is named (its hover label and a Diablo I place's info box): given the object,
+its level, the game's seed and the level's origin, the local player's playerclass.txt code and the engine's own name, it
+may give another name and a Diablo II text colour (`IblisObjectLabel`). It must only read what the mod keeps: the
+Darkening names a trapped Diablo object "Trapped <name>" in red for its Rogue, as Diablo's GetObjectStr.
+
 A mod's skills can run in its native code (engine/patches/0029-skill-cast.patch; framework step D7). A `skill.cast`
 behaviour registered under a skills.txt row's skill name (case-blind; a mod's own row or a stock one) runs on the server
 when a cast of that skill lands, in place of the row's `srvdofunc`; the row still gives the start function, the
