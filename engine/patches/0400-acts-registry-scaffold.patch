@@ -1,0 +1,45 @@
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-14 13:50:04.162235649 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-14 13:50:03.024715612 -0800
+@@ -5228,3 +5228,41 @@
+ extern const char gData_006E0550[24] = { 0 }; // 0x006E0550
+ 
+ extern const char gData_006E0568[272] = { 0 }; // 0x006E0568
++
++// Iblis Engine: acts-as-a-registry scaffold (docs/ACTS_REGISTRY.md, step 1 of 4).
++// A runtime act table seeded to the stock five acts. Nothing reads it yet, so this is
++// behaviour-neutral: no call site, and no act-indexed read is changed, so the stock game and
++// the replays are unaffected. Step 2 routes the NUM_ACTS loops and the per-act tables through
++// it (and promotes these to a shared header); step 3 widens the level-id and waypoint ceilings;
++// step 4 lets a mod append an act (Unearthed's Act IV, Uber Iblis Adventure Mode).
++#define IBLIS_NUM_ACTS_MAX 8   // stock 5, with room for mod acts; the real ceiling is tuned in step 4
++
++struct IblisActDef
++{
++    int nTownLevelId;       // seeded from gnTownLevelIdsByAct via DUNGEON_GetTownLevelIdFromActNo
++    int nFirstLevelId;      // wired from the first-level-by-act table in step 2
++    int nStartTargetLevel;  // seeded from gnStartingActTargetLevels
++    int nEnvironment;       // wired in step 2 (today the light/day cycle branches on act number)
++    int nGenerator;         // 0 = stock act level-chains; a mod act names its own generator
++};
++
++extern int gnIblisActCount = NUM_ACTS;
++extern IblisActDef gIblisActRegistry[IBLIS_NUM_ACTS_MAX] = {};
++
++extern const int gnStartingActTargetLevels[5];                      // D2Game (Unknown_00570420.cpp)
++int __stdcall DUNGEON_GetTownLevelIdFromActNo(unsigned char nAct);  // D2Common (DUNGEON/Dungeon.cpp)
++
++// Fill the registry with the stock five acts' own values. Not called yet (step 2 wires it into init).
++void IBLIS_SeedActRegistry()
++{
++    for (int nAct = 0; nAct < NUM_ACTS; ++nAct)
++    {
++        IblisActDef* p = &gIblisActRegistry[nAct];
++        p->nTownLevelId = DUNGEON_GetTownLevelIdFromActNo((unsigned char)nAct);
++        p->nStartTargetLevel = gnStartingActTargetLevels[nAct];
++        p->nFirstLevelId = 0;      // step 2: from the first-level-by-act table
++        p->nEnvironment = nAct;    // step 2: today this branches on act number
++        p->nGenerator = 0;         // stock act level-chains
++    }
++    gnIblisActCount = NUM_ACTS;
++}
