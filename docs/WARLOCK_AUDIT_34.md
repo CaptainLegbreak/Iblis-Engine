@@ -130,7 +130,7 @@ All four are fixed in the next patches (2026-12-14):
   hit skill's calc7 (melee) or calc8 (missile) for monsters and calc9 for players and hirelings, where event 16 passes
   4, 10 and 10. Echoing Strike has none of those calcs, so its later blades never crush. Ported in 0263 (#571).
 - **Missile client hit 5 (echoingstrike):** 3.4's (matched in 2R, `0x1401257E0`) turns the client's blade copy with
-  the same helper the server's hit 34 uses (`0x1402D8770`). The engine's slot 5 is empty (visual).
+  the same helper the server's hit 34 uses (`0x1402D8770`). The engine's slot 5 is empty (visual). Ported in 0268 (#576).
 - **Bind Demon:**
   - 3.4 makes the channel's maker at the target, with the target's type and GUID in its missile data, which its do 43
     reads through the row's anchor type. The engine makes it at the caster toward the target.
@@ -150,6 +150,7 @@ All four are fixed in the next patches (2026-12-14):
 | Eldritch Blast's hit, Sigil Death's calc2, Blood Oath's share, Blade Warp's later blades | `0x140457FF0`, `0x1404517E0`, `0x1404535B0`, `0x1403FDC50` | 0265 (#573) |
 | Health Link shares once per cast (keyed on the attacker within the frame) | `0x140456D30` | 0266 (#574) |
 | Bind Demon: a superunique's own monpet calc4 divisor (25-50) | monpet.txt calc4 | 0267 (#575) |
+| Echoing Strike's client blade turns at walls | client hit 5 `0x1401257E0` | 0268 (#576) |
 
 ## The tables
 
@@ -268,7 +269,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | client do 75 | echoingstrike | `0x14012F3B0` | - | 0255 | not read in 3.4 |
 | client do 76 | miasmachains | `0x14012F610` | - | 0255 (its follow) | not read |
 | client do 77 | heraldspawner | `0x14012F750` | - | none | not read |
-| client hit 5 | echoingstrike | `0x1401257E0` | matched | none | matched in 2R: the blade turn on the client (above) |
+| client hit 5 | echoingstrike | `0x1401257E0` | matched | 0268 (#576) | matched in 2R; ported: the client blade turns at walls as the server's |
 | client hit 65 | miasmachains | `0x14012F5E0` | matched | 0255 | matched in 2R: binds the chain to the hit unit; matches |
 
 ## Iblis 2R's matched functions
@@ -276,7 +277,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | Function | 2R's source | Engine |
 |---|---|---|
 | client hit 65 `0x14012F5E0` | writes the hit unit's type and GUID into the missile data (+0x28, +0x2C) | `MISSILE_CltHit65_HomeOnUnit` sets the same unit as home: matches |
-| client hit 5 `0x1401257E0` | runs the blade-turn helper on a client hit | empty slot (visual difference) |
+| client hit 5 `0x1401257E0` | runs the blade-turn helper on a client hit | ported in 0268 (#576) |
 | client do 103 `0x1401FE8F0` | sets the unit's flag 0x40 | none |
 | server start 67 `0x140470F50` | zeroes the used skill's two counters | none (nothing reads them) |
 | missile hit 60 `0x1403FD9A0` | `0x1403FD730() \| 2` | 0152: matches |
