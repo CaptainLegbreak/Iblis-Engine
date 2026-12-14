@@ -571,7 +571,9 @@ typedef struct IblisEngine
     /* A player's skill.cast behaviour can aim the skill at one of his items: SkillTargetItem shows his item cursor
      * (frame nCursor of the shop cursors) over his opened inventory; when he clicks an item the behaviour runs again,
      * with nTargetType 4 and the item's id, and reads and changes that item's base stats (layer 0 for most; a charged
-     * skill's, stat 204, is the skill's id << 6 | its level, its value charges | most charges << 8) */
+     * skill's, stat 204, is the skill's id << 6 | its level, its value charges | most charges << 8; since
+ * engine/patches/0358 it goes in the item's stat list of flag 0x40, where Diablo II keeps charged skills, so the save
+ * keeps it, even on a normal item, and the client is told it whole: one the item lacked, or fewer most charges) */
     int (*SkillTargetItem)(int nCursor);
     int (*SkillItemStat)(int nStatId, int nLayer);
     int (*SkillItemStats)(int nStatId, int* anLayers, int* anValues, int nMax);

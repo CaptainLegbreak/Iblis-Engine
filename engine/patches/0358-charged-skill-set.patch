@@ -1,0 +1,99 @@
+diff -ruN a/Source/D2Client/UNIT/Item.cpp b/Source/D2Client/UNIT/Item.cpp
+--- a/Source/D2Client/UNIT/Item.cpp	2026-12-14 13:03:00.307202619 -0800
++++ b/Source/D2Client/UNIT/Item.cpp	2026-12-14 13:20:31.428713582 -0800
+@@ -1256,6 +1256,48 @@
+ }
+ 
+ // 0x004C1F30
++// Iblis Engine (engine/patches/0358): a charged skill the server set whole (a mod's SkillSetItemStat: a Diablo staff's
++// charges given, or recharged to fewer most charges) that ITEM_SetChargedSkill can't show, as it changes only the
++// charges of one the item has, up to its most: written whole in the item's stat list of flag 0x40, state 0. 0, for
++// ITEM_SetChargedSkill as before, when the item (or a socketed one) has it with these most charges, as every update
++// 1.14d's server sends has
++static int IBLIS_SetChargedSkillExact(D2UnitStrc* pItem, unsigned short nLayer, unsigned int nValue)
++{
++    if (!pItem || !(nValue >> 8))
++        return 0;
++    for (D2StatListStrc* pStatList = STATLIST_GetStatListFromUnitAndFlag(pItem, 0x40); pStatList; pStatList = STATLIST_GetStatListFromFlag(pStatList, 0x40))
++    {
++        const int nHas = STATLIST_GetStatValue(pStatList, STAT_ITEM_CHARGED_SKILL, nLayer);
++        if (nHas)
++        {
++            if ((unsigned int)(nHas >> 8) == (nValue >> 8))
++                return 0;
++            STATLIST_SetBaseStat2(pStatList, STAT_ITEM_CHARGED_SKILL, (int)nValue, nLayer, pItem);
++            return 1;
++        }
++    }
++    if (pItem->pInventory)
++        for (D2UnitStrc* i = INVENTORY_GetFirstItem(pItem->pInventory); i; i = INVENTORY_GetNextItem(i))
++        {
++            D2UnitStrc* pSocketed = INVENTORY_UnitIsItem(i);
++            for (D2StatListStrc* pStatList = pSocketed ? STATLIST_GetStatListFromUnitAndFlag(pSocketed, 0x40) : 0; pStatList;
++                 pStatList = STATLIST_GetStatListFromFlag(pStatList, 0x40))
++                if (STATLIST_GetStatValue(pStatList, STAT_ITEM_CHARGED_SKILL, nLayer))
++                    return 0;
++        }
++    D2StatListStrc* pStatList = STATLIST_GetStatListFromUnitStateOrFlag(pItem, 0, 0x40);
++    if (!pStatList)
++    {
++        pStatList = STATLIST_AllocStatList(0, 0x40, 0, 4, pItem->dwUnitId);
++        if (!pStatList)
++            return 0;
++        D2COMMON_10475_PostStatToStatList(pItem, pStatList, 1);
++        STATLIST_SetState(pStatList, 0);
++    }
++    STATLIST_SetBaseStat2(pStatList, STAT_ITEM_CHARGED_SKILL, (int)nValue, nLayer, pItem);
++    return 1;
++}
++
+ void __fastcall ITEM_UpdateItemStat(unsigned int nA, unsigned char nB, unsigned int nC, unsigned int nD, unsigned short nE)
+ {
+     D2UnitStrc* pItem = CUNIT_FindClientUnit(nA, 4);
+@@ -1264,7 +1306,7 @@
+ 
+     if (nC == 0xCC)
+     {
+-        if (CUNIT_GetPlayerUnit())
++        if (CUNIT_GetPlayerUnit() && !IBLIS_SetChargedSkillExact(pItem, nE, nD))   // Iblis Engine (0358)
+             ITEM_SetChargedSkill(pItem, nE >> sgptDataTables->nStuff, nE & sgptDataTables->nShiftedStuff, nD & 0xFF);
+         return;
+     }
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-14 13:03:00.305377309 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-14 13:20:31.427382560 -0800
+@@ -3669,12 +3669,32 @@
+     return 1;
+ }
+ 
+-// sets the chosen item's base stat and tells its owner's client
++// sets the chosen item's base stat and tells its owner's client. Iblis Engine (engine/patches/0358): a charged skill
++// (stat 204) goes where Diablo II keeps an item's charged skills, its stat list of flag 0x40 and state 0 (made when the
++// item has none, as ITEMMODS_AssignChargedSkill makes it), which the save writes (ITEMS_SerializeItemComplete): in its
++// base stats it was gone at the next game, and beside a staff's own charges it counted twice
+ extern "C" int IBLIS_SkillSetItemStat(int nStatId, int nLayer, int nValue)
+ {
+     if (!gpIblisSkillItemTarget || !gpIblisSkillUnit || nStatId < 0)
+         return 0;
+-    STATLIST_SetUnitStat(gpIblisSkillItemTarget, nStatId, nValue, (unsigned short)nLayer);
++    if (nStatId == STAT_ITEM_CHARGED_SKILL)
++    {
++        D2UnitStrc* pItem = gpIblisSkillItemTarget;
++        D2StatListStrc* pStatList = STATLIST_GetStatListFromUnitStateOrFlag(pItem, 0, 0x40);
++        if (!pStatList)
++        {
++            pStatList = STATLIST_AllocStatList(pItem->pMemoryPool, 0x40, 0, 4, pItem->dwUnitId);
++            if (!pStatList)
++                return 0;
++            D2COMMON_10475_PostStatToStatList(pItem, pStatList, 1);
++            STATLIST_SetState(pStatList, 0);
++        }
++        if (STATLIST_GetUnitBaseStat(pItem, nStatId, (unsigned short)nLayer))
++            STATLIST_SetUnitStat(pItem, nStatId, 0, (unsigned short)nLayer);   // a copy an earlier build left in the base
++        STATLIST_SetBaseStat2(pStatList, nStatId, nValue, (unsigned short)nLayer, pItem);
++    }
++    else
++        STATLIST_SetUnitStat(gpIblisSkillItemTarget, nStatId, nValue, (unsigned short)nLayer);
+     D2GAME_PACKETS_SendPacket0x3E(UnitGetClient(gpIblisSkillUnit, ".\\SKILLS\\Skills.cpp", __LINE__), gpIblisSkillItemTarget, 1, nStatId,
+         (unsigned int)nValue, (unsigned short)nLayer);
+     return 1;
