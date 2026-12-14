@@ -726,8 +726,9 @@ D2R's server do 158 (`0x140520CF0`, parked; from its source) with D2R's monpet.t
   keeps beside the table (`IBLIS_ModMonsterBindHp`); 148 of monpet's 171 monsters are in the 1.14d table.
 - **The roll** (monpet's calc1-calc4, as one formula): below bindhp percent of its life, a champion only from Bind
   Demon level 10 and a unique or minion from 15, the chance is dm34 of Param3/Param4 (12 to 64) + Death Mark's level
-  + the missing life percent / 5 (/ 10 a champion, / 20 a unique or minion). D2R rolls on every twelfth tick of the
-  channel; this rolls on each with a twelfth of the chance.
+  + the missing life percent / 5 (/ 10 a champion, / 20 a unique or minion; since engine/patches/0267, a superunique
+  with a monpet row of its own divides by that row's number, 25 to 50, the superuniques column `bindhpdiv`). D2R rolls
+  on every twelfth tick of the channel; this rolls on each with a twelfth of the chance.
 - **Taken**, the monster leaves its leader and becomes the caster's pet of the skill's pet type (`binddemon`, petmax
   1), as Revive's pets are made (summon passive stats, the pet list, summon AI). Not ported: D2R's removal of the
   monster from its spawn region, the client do 106 (the held cast animation).
