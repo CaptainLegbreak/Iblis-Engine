@@ -308,7 +308,10 @@ typedef int (*IblisItemUseFn)(const IblisItemUse* pUse);
  * is shown (its tooltip): given the item and the player looking at it, it fills the stat a requirement is in
  * (itemstatcost.txt row: 1 energy), the value and a label ("Required Magic") and returns 1; the engine shows
  * "<label>: <value>", red when the player's base stat is below it. Refusing the item is the mod's own (its item.use
- * or skill.cast) */
+ * or skill.cast), unless it sets bEnforced (engine/patches/0357): then the requirement is one of the item's own, as
+ * Strength and Dexterity are (ITEMS_CheckRequirements, asked on the client and the server, with the player's whole
+ * stat): below it the item can't be equipped, gives none of its stats and is drawn red, and the line is red by the
+ * whole stat too. Fields after szLabel are there when nSize covers them. */
 typedef struct IblisItemRequirement
 {
     int nSize;
@@ -320,6 +323,9 @@ typedef struct IblisItemRequirement
     const char* szUserClass;    /* the player's playerclass.txt code */
     int nStat, nValue;          /* filled by the behaviour */
     char szLabel[48];
+    int nChargedSkillId;        /* engine/patches/0357: its first charged skill (item_charged_skill), or -1 */
+    const char* szChargedSkill; /* that skill's skills.txt name, or "" */
+    int bEnforced;              /* set by the behaviour: the item is unusable below the requirement (above) */
 } IblisItemRequirement;
 typedef int (*IblisItemRequirementFn)(IblisItemRequirement* pReq);
 
