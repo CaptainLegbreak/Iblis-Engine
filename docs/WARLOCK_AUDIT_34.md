@@ -224,10 +224,10 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | start 54 | FetishInferno and others | `0x1401C3510` | submitted | 0204 | not read |
 | start 55 | Impale | `0x1401F8DA0` | submitted | 0204 (Param9 rate) | 2R's source: Param9 as the rate; matches |
 | start 56 | Consume | `0x1401FE190` | - | 0167 | read in part: the pet test by pet type or group; same shape |
-| start 57 | Mirrored Blades | `0x1401FE910` | - | none | not read |
+| start 57 | Mirrored Blades | `0x1401FE910` | - | none | read: up to cltcalc2 (4) mirror images through D2R's client effect list, then client start 27 (cltcalc1, clc3, as the attack rate). Not ported: the images have no classic counterpart, and the attack rate only on the client would run ahead of the server, which has no start for the skill |
 | start 59 | Cleave, Goatman Cleave | `0x1401FE840` | - | 0255, 0261 | read: matches since 0261 (start 27's function); effect list not ported |
-| start 60 | Eldritch Blast | `0x1401BD640` | - | none | not read |
-| start 61 | Bind Demon | `0x1401FF960` | - | none | not read |
+| start 60 | Eldritch Blast | `0x1401BD640` | - | none | read: stamps the client's copy of the skill with the frame (for its periodic visual, client do 109); cancels the cast when the unit lacks the skill |
+| start 61 | Bind Demon | `0x1401FF960` | - | none | read: the server's bind test (`0x140296EC0`) on the client; a bindable target runs client start 58 (prgoverlay on the caster and a client copy of state 216), any other plays the can't sound (`0x140143630`, 0x14) and cancels the animation. Not ported (the server refuses, engine/patches/0257) |
 | do 97 | Volcano, Colossal Volcano | `0x1402008B0` | matched | ported | not compared in depth |
 | do 98 | Sigil Death Explosion | `0x1401FDBA0` | - | none | not read |
 | do 99 | Ring of Fire | `0x1401FDC50` | - | ported | not read |
@@ -247,10 +247,10 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 |---|---|---|---|---|---|
 | server do 4 | binddemonchannel | `0x140402880` | - | 0170, 0258 | read: matches since 0258 (life from the start and the state's end) |
 | server do 37 | miasmaboltcloudmaker | `0x140401BB0` | - | verified source | read: matches |
-| server do 38 | flamewave | `0x140402210` | - | verified source | not read |
+| server do 38 | flamewave | `0x140402210` | - | verified source | read: matches (its layout `0x1402D82E0`: the 9x9 linger table at `0x14163DB90` is the engine's, same indexing, velocity, flags 0x8001); 3.4 also copies the lane's data +0x30 to each fire, which nothing read here uses |
 | server do 39 | abysscenter, abyssexplode | `0x140404410` | - | verified source | read: matches (same calls, period, filter 0xA783, first-pulse flag) |
 | server do 41 | miasma clouds | `0x140402640` | - | 93847 source | read: period InitSteps, Param1 link or area pulse; matches |
-| server do 42 | flamewaveunveiling | `0x140402010` | - | verified source | not read |
+| server do 42 | flamewaveunveiling | `0x140402010` | - | verified source | read in part: same calls and constants (layout `0x1402D7D50`) |
 | server do 43 | the makers | `0x140402F00` | - | parked source, 0258 | read in part: one sub-missile, then the callback hands it to the channel list (0258) |
 | server do 44 | echoingstrike | `0x140404870` | - | verified source, 0255 | read with hit 34 (0255) |
 | server do 45 | miasmachains | `0x140404B70` | - | parked source | read: matches for 3.4's rows (it flies while its data +0x3C is 1, set by do 43 when Param4 > 0, as miasmachainsmaker's) |
