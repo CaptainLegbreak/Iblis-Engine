@@ -1,0 +1,209 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-14 11:02:03.592200774 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-14 11:01:15.034753815 -0800
+@@ -923,6 +923,13 @@
+             pDamage->dwPoisDamage = (int)((float)pDamage->dwPoisDamage * fScale);
+         }
+     }
++
++    // Iblis Engine (engine/patches/0263): D2R's damage modifier 1 (missile data +0x44, 0x1403EFDF0), set on Echoing
++    // Strike's blades after the first: the later-hit callback, bound to the missile's own skill and level
++    if (pMissile && pMissile->dwUnitType == UNIT_MISSILE && pMissile->pMissileData && pMissile->pMissileData->nIblisLaterHit == 1)
++    {
++        IBLIS_MarkLaterHit(pDamage, pMissile->pMissileData->nSkill, pMissile->pMissileData->nLevel);
++    }
+ }
+ 
+ // 0x005A8C70
+diff -ruN a/Source/D2Game/SKILLS/SkillItem.cpp b/Source/D2Game/SKILLS/SkillItem.cpp
+--- a/Source/D2Game/SKILLS/SkillItem.cpp	2026-12-14 11:02:03.495980733 -0800
++++ b/Source/D2Game/SKILLS/SkillItem.cpp	2026-12-14 11:01:56.812814723 -0800
+@@ -1375,6 +1375,17 @@
+ }
+ 
+ // 0x005BFFC0
++extern "C" int IBLIS_SkillExtraCalc(int nSkillId, int nCalc);
++int __stdcall SKILLS_EvaluateSkillFormula(D2UnitStrc* pUnit, unsigned int nCalc, int nSkillId, int nSkillLevel); // 0x00646CA0
++
++// Iblis Engine (engine/patches/0263): a later hit's divisors, D2R 3.4's 0x140459340: the hit skill's calc7 (melee) or
++// calc8 (missile, event 6) for a monster, calc9 for a player or a hireling. A calc the row lacks gives 0.
++static int SKILLITEM_IblisLaterHitCalc(D2UnitStrc* pAttacker, const D2DamageStrc* pDamage, int nCalc)
++{
++    const int nOffset = IBLIS_SkillExtraCalc(pDamage->nIblisHitSkill, nCalc);
++    return nOffset >= 0 ? SKILLS_EvaluateSkillFormula(pAttacker, nOffset, pDamage->nIblisHitSkill, pDamage->nIblisHitLevel & 0xFFFF) : 0;
++}
++
+ int __fastcall SKILLITEM_EventFunc16_CrushingBlow(D2GameStrc* pGame, int nEvent, D2UnitStrc* pAttacker, D2UnitStrc* pUnit, D2DamageStrc* pDamage, int nSkillId, int nSkillLevel)
+ {
+     if (!pAttacker || !pUnit)
+@@ -1393,22 +1404,33 @@
+         return 0;
+     }
+ 
+-    int nDivisor = 4;
++    // Iblis Engine (engine/patches/0263): D2R 3.4's crushing blow (0x1403C8020) takes its divisors as arguments,
++    // 4, 10 and 10 from event function 16 (0x1403C7F40), the hit skill's calcs from a later hit's callback; a boss
++    // doubles the monster's (1.14d's 8). A divisor of 0 or less does nothing.
++    int nMonsterDivisor = 4;
++    int nOtherDivisor = 10;
++    if (IBLIS_IsLaterHit(pDamage))
++    {
++        nMonsterDivisor = SKILLITEM_IblisLaterHitCalc(pAttacker, pDamage, nEvent == 6 ? 8 : 7);
++        nOtherDivisor = SKILLITEM_IblisLaterHitCalc(pAttacker, pDamage, 9);
++    }
++
++    int nDivisor = nMonsterDivisor;
+     if (pUnit->dwUnitType == UNIT_PLAYER)
+     {
+-        nDivisor = 10;
++        nDivisor = nOtherDivisor;
+     }
+     else if (pUnit->dwUnitType == UNIT_MONSTER)
+     {
+         if (MONSTERS_GetHirelingTypeId(pUnit))
+         {
+-            nDivisor = 10;
++            nDivisor = nOtherDivisor;
+         }
+         else
+         {
+             if (MONSTERS_IsBoss(0, pUnit) || MONSTERUNIQUE_CheckMonTypeFlag(pUnit, 2))
+             {
+-                nDivisor = 8;
++                nDivisor = nMonsterDivisor * 2;
+             }
+ 
+             int nPlayerCount = STATLIST_UnitGetStatValue(pUnit, STAT_MONSTER_PLAYERCOUNT, 0);
+@@ -1430,6 +1452,11 @@
+         nDivisor *= 2;
+     }
+ 
++    if (nDivisor <= 0)
++    {
++        return 0;
++    }
++
+     const int nHitpoints = STATLIST_UnitGetStatValue(pUnit, STAT_HITPOINTS, 0);
+     int nCrushingBlowHp = nHitpoints / nDivisor;
+ 
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 11:02:03.588074102 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 11:01:31.403431357 -0800
+@@ -4413,10 +4413,14 @@
+ //   either side of the line, 1, -1, 2, -2... (lobbed when the skill lobs). Since engine/patches/0260, from 3.4's own
+ //   (0x1404587F0): calc1 goes to each blade's damagepercent; calc6 is its skill_missile_damage_scale (stat 360),
+ //   where it was calc6 - 100 on damagepercent; a close aim point still spreads the blades. Not done: the blade index
+-//   3.4 keeps in the missile, its cast ids, and the on-hit callback (0x1403EFDF0) it gives every blade after the
+-//   first (calc7-calc9's proc, 0x140459340).
+-// - Without one (Mirrored Blades): calc5 melee hits on the target, as 1.14d's Whirlwind hits, all but the first
+-//   with the skill's source damage scaled by calc6. D2R's ranged-weapon branch (0x1403B7490) is not ported.
++//   3.4 keeps in the missile and its cast ids. Since engine/patches/0263, every blade after the first carries 3.4's
++//   damage modifier 1 (missile data +0x44, 0x1403EFDF0): its crushing blow takes the divisors of the missile's skill
++//   (IBLIS_MarkLaterHit, Include/D2GameTypes.h); Echoing Strike's row has no calc7-calc9, so those blades never crush.
++// - Without one (Mirrored Blades): calc5 melee hits on the target, all but the first with the skill's source damage
++//   scaled by calc6. Since engine/patches/0263, as 3.4's 0x140458D00: each hit is resolved before the next
++//   (0x14046E940, then 0x14039B150), where the port resolved only the last; the hits after the first carry the
++//   later-hit callback (calc7-calc9 as crushing blow's divisors) and wear no items (0x14039B150's fifth argument).
++//   The hits stop when the target dies. D2R's ranged-weapon branch (0x1403B7490) is not ported.
+ D2UnitStrc* __fastcall SKILLS_CreateMissileAtOffset(D2GameStrc* pGame, int nMissileId, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nX, int nY, int nTargetX, int nTargetY, int bCheckItemQuantity); // 0x0056ECB0
+ D2UnitStrc* __fastcall SKILLS_CreateMissileFromOrigin(D2GameStrc* pGame, int nMissileId, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nX, int nY, int nTargetX, int nTargetY, int bSkipCheck); // 0x0056EE90
+ extern "C" int IBLIS_SkillExtraParam(int nSkillId, int nParam);
+@@ -4479,6 +4483,9 @@
+                 : SKILLS_CreateMissileAtOffset(pGame, nMissile, pUnit, nSkillId, nSkillLevel, nOffsetX, nOffsetY, nTargetX + nOffsetX, nTargetY + nOffsetY, 0);
+             if (!pMissile)
+                 continue;
++            // 3.4 (0x1404587F0, engine/patches/0263): damage modifier 1 on every blade after the first
++            if (i && pMissile->pMissileData)
++                pMissile->pMissileData->nIblisLaterHit = 1;
+             // 3.4 (0x1402DCDD0, engine/patches/0260): calc1 added to the blade's damagepercent (Echoing Strike's
+             // ln12: 30, and 5 more for each level past the first)
+             if (nBladeBonus)
+@@ -4503,6 +4510,8 @@
+         nScaled = 0xFF;
+     for (int i = 0; i < nCount; ++i)
+     {
++        if (i && SUNIT_IsDead(pTarget))
++            break;
+         D2DamageStrc damage;
+         memset(&damage, 0, sizeof(damage));
+         damage.wResultFlags = SUNITDMG_GetResultFlags(pGame, pUnit, pTarget, SKILLS_GetToHitFactor(pUnit, nSkillId, nSkillLevel), 0);
+@@ -4515,9 +4524,11 @@
+             damage.dwEnDmgPct = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
+             D2GAME_RollElementalDamage(pUnit, &damage, nSkillId, nSkillLevel);
+         }
++        if (i)
++            IBLIS_MarkLaterHit(&damage, nSkillId, nSkillLevel);   // 3.4's combat entry callback (engine/patches/0263)
+         SUNITDMG_AllocCombat(pGame, pUnit, pTarget, &damage, (unsigned char)(i || !bFirstFull && nPercent > 0 ? nScaled : nSrcDam));
++        SUNITDMG_DrainItemDurability(pGame, pUnit, pTarget, 0);
+     }
+-    SUNITDMG_DrainItemDurability(pGame, pUnit, pTarget, 0);
+     return 1;
+ }
+ 
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-14 11:02:03.532754881 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-14 11:01:31.403895147 -0800
+@@ -2718,7 +2718,12 @@
+ 
+             SUNITDMG_ApplyHitClass(&tDamage, pAttacker);
+ 
+-            SUNITDMG_DamageItems(pAttacker, pGame, pDefender);
++            // Iblis Engine (engine/patches/0263): a later hit (Mirrored Blades' after the first) wears no items, as
++            // D2R 3.4's 0x14039B150 does when its fifth argument is 0
++            if (!IBLIS_IsLaterHit(&tDamage))
++            {
++                SUNITDMG_DamageItems(pAttacker, pGame, pDefender);
++            }
+         }
+ 
+         SUNITEVENT_Trigger(pGame, 7, pAttacker, pDefender, &tDamage);
+diff -ruN a/Source/Include/D2GameTypes.h b/Source/Include/D2GameTypes.h
+--- a/Source/Include/D2GameTypes.h	2026-12-14 11:02:02.504276504 -0800
++++ b/Source/Include/D2GameTypes.h	2026-12-14 11:01:15.032931581 -0800
+@@ -47,10 +47,10 @@
+     int dwStunLen; // 0x44
+     int dwAbsLife; // 0x48
+     int dwDmgTotal; // 0x4C
+-    int unused0x50; // 0x50
++    int nIblisHitSkill; // 0x50: unused in 1.14d. Iblis Engine (engine/patches/0263): IBLIS_MarkLaterHit
+     int dwPiercePct; // 0x54
+     int dwDamageRate; // 0x58
+-    int unused0x5C; // 0x5C
++    int nIblisHitLevel; // 0x5C: unused in 1.14d. Iblis Engine (engine/patches/0263): IBLIS_MarkLaterHit
+     unsigned int dwHitClass; // 0x60
+     unsigned char nHitClassActiveSet; // 0x64
+     signed char nConvType; // 0x65
+@@ -189,6 +189,23 @@
+ 
+ D2_CHECK_SIZE(D2DamageStrc, 0x70);
+ D2_CHECK_OFFSET(D2DamageStrc, dwHitClass, 0x60);
++
++// Iblis Engine (engine/patches/0263): D2R 3.4 gives the hits after the first of Mirrored Blades (server do 166's melee
++// branch, 0x140458D00) and the blades after the first of Echoing Strike (missile data +0x44 = 1, its damage modifier
++// 0x1403EFDF0) a callback on their damage (D2R damage +0x158, 0x140459340) bound to the hit's skill and level: it
++// stands in for the attacker's crushing blow (3.4's event function 16) with that skill's calc7 (melee) or calc8
++// (missile) as the monster divisor and calc9 for players and hirelings (SKILLITEM_EventFunc16_CrushingBlow). The
++// damage carries the skill in two fields 1.14d leaves unused, tagged so a struct filled another way never reads as one.
++#define IBLIS_LATER_HIT_TAG 0x1B150000
++static inline void IBLIS_MarkLaterHit(D2DamageStrc* pDamage, int nSkillId, int nSkillLevel)
++{
++    pDamage->nIblisHitSkill = nSkillId;
++    pDamage->nIblisHitLevel = IBLIS_LATER_HIT_TAG | (nSkillLevel & 0xFFFF);
++}
++static inline int IBLIS_IsLaterHit(const D2DamageStrc* pDamage)
++{
++    return pDamage && ((unsigned int)pDamage->nIblisHitLevel & 0xFFFF0000) == IBLIS_LATER_HIT_TAG;
++}
+ D2_CHECK_MEM_SIZE(D2MissileStrc, 0x5C);
+ D2_CHECK_MEM_OFFSET(D2MissileStrc, pInitFunc, 0x54);
+ D2_CHECK_MEM_SIZE(D2ModeChangeStrc, 0x20);
+diff -ruN a/Source/Include/D2MissileData.h b/Source/Include/D2MissileData.h
+--- a/Source/Include/D2MissileData.h	2026-12-14 11:02:03.072931145 -0800
++++ b/Source/Include/D2MissileData.h	2026-12-14 11:01:15.033238996 -0800
+@@ -26,5 +26,6 @@
+     unsigned int nIblisWave; // Iblis Engine: D2R's packed wave parameters (Include/IblisFlameWave.h)
+     int nIblisWallCount; // Iblis Engine: D2R's Fire Wall count-down to removal (missile data +0x30 in D2R; SkillSor.cpp)
+     unsigned int nIblisReturn; // Iblis Engine: D2R's flag 4 at missile data +0x30, set while a missile flies back to its owner (MissMode.cpp, server do 44)
++    int nIblisLaterHit; // Iblis Engine: D2R's damage modifier index (missile data +0x44), 1 on Echoing Strike's blades after the first (SkillNec.cpp, engine/patches/0263)
+     int nIblisLinkLength; // Iblis Engine: a Miasma Chains link's length in subtiles, from its maker's SrvCalc1 (MissMode.cpp, server do 43)
+ };
