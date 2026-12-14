@@ -1,0 +1,85 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 09:57:24.506276907 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 09:57:06.046451516 -0800
+@@ -4123,6 +4123,81 @@
+ static const int gbIblisSrvDo162 = (SKILLS_RegisterSrvDoFunction(162, &SKILLS_SrvDo162_HealthLink), 1);
+ static const int gbIblisEventFunc38 = (SKILLS_RegisterEventFunction(38, &SKILLS_EventFunc38_HealthLink), 1);
+ 
++// Iblis Engine (engine/patches/0259): Psychic Ward's two aura events, from D2R 3.4's own (build 95032, read from the
++// retail image; docs/WARLOCK_AUDIT_34.md finding 1). The skill's do 18 gives the Warlock its aura state with aurastat1
++// (psychicward, the pool) and aurastat2 (psychicwardmax), and registers these.
++// - Event 40 (absorbdamage, 3.4 0x140454040): while the state's list has aurastat2 above 0, a hit's physical damage
++//   is taken from the pool first and the pool is written back. A pool at 0 ends the ward: the state goes off and its
++//   list is freed. When something was taken and there is an attacker (and the pool is left), the skill's prgoverlay plus
++//   the eighth of D2's 64 directions toward the attacker (psychicward_hit0-7) plays on the Warlock. A pool below 0
++//   does nothing.
++// - Event 37 (damagedinmelee, 3.4 0x140453E70): a melee attacker that can be attacked (unit flag 4) takes, from the
++//   Warlock, a hit with result flags 0x24 and calc1 (dm12, "Stun Length") as its stun length and no damage. 3.4 also
++//   gives the hit the event's cast id; the engine has none.
++static int __fastcall SKILLS_EventFunc40_PsychicWard(D2GameStrc* pGame, int nEvent, D2UnitStrc* pDefender, D2UnitStrc* pAttacker, D2DamageStrc* pDamage, int nSkillId, int nSkillLevel)
++{
++    if (!pDefender || !pDamage)
++        return 0;
++    D2SkillsTxt* pSkill = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkill || pSkill->nAuraState < 0 || pSkill->nAuraState >= sgptDataTables->nStatesTxtRecordCount)
++        return 0;
++    D2StatListStrc* pList = STATLIST_GetStatListFromUnitAndState(pDefender, pSkill->nAuraState);
++    if (!pList)
++        return 0;
++    const int nMaxStat = pSkill->wAuraStat[1];
++    const int nPoolStat = pSkill->wAuraStat[0];
++    if (nMaxStat < 0 || nMaxStat >= sgptDataTables->nItemStatCostTxtRecordCount || STATLIST_GetStatValue(pList, nMaxStat, 0) <= 0)
++        return 0;
++    if (nPoolStat < 0 || nPoolStat >= sgptDataTables->nItemStatCostTxtRecordCount)
++        return 0;
++
++    const int nPool = STATLIST_GetStatValue(pList, nPoolStat, 0);
++    if (nPool < 0)
++        return 1;
++    if (nPool > 0)
++    {
++        const int nPhys = pDamage->dwPhysDamage;
++        if (nPhys <= 0)
++            return 1;
++        const int nLeft = nPool > nPhys ? nPool - nPhys : 0;
++        pDamage->dwPhysDamage = nPool > nPhys ? 0 : nPhys - nPool;
++        STATLIST_SetStatIfListIsValid(pList, nPoolStat, nLeft, 0);
++        if (nLeft)
++        {
++            const int nOverlay = pSkill->wPrgOverlay;
++            if (pAttacker && nOverlay >= 0 && nOverlay <= sgptDataTables->nOverlayTxtRecordCount)
++            {
++                const int nDirection = UNITS_GetDirectionToCoords(pDefender, CLIENTS_GetUnitX(pAttacker), CLIENTS_GetUnitY(pAttacker));
++                UNITS_SetOverlay(pDefender, nOverlay + ((nDirection & 63) >> 3), 0);
++            }
++            return 1;
++        }
++    }
++
++    STATES_ToggleState(pDefender, pSkill->nAuraState, 0);
++    STATLIST_ExpireUnitStatList(pDefender, pList);
++    STATLIST_FreeStatList(pList);
++    return 1;
++}
++
++static int __fastcall SKILLS_EventFunc37_PsychicWardStun(D2GameStrc* pGame, int nEvent, D2UnitStrc* pDefender, D2UnitStrc* pAttacker, D2DamageStrc* pDamage, int nSkillId, int nSkillLevel)
++{
++    if (!pDefender || !pAttacker || !(pAttacker->dwFlags & 4))
++        return 0;
++    D2SkillsTxt* pSkill = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pSkill)
++        return 0;
++    D2DamageStrc tDamage = {};
++    tDamage.wResultFlags = 0x24;
++    tDamage.dwStunLen = SKILLS_EvaluateSkillFormula(pDefender, pSkill->dwCalc[0], nSkillId, nSkillLevel);
++    SUNITDMG_ExecuteEvents(pGame, pDefender, pAttacker, 1, &tDamage);
++    SUNITDMG_ExecuteMissileDamage(pGame, pDefender, pAttacker, &tDamage);
++    return 1;
++}
++
++static const int gbIblisEventFunc40 = (SKILLS_RegisterEventFunction(40, &SKILLS_EventFunc40_PsychicWard), 1);
++static const int gbIblisEventFunc37 = (SKILLS_RegisterEventFunction(37, &SKILLS_EventFunc37_PsychicWardStun), 1);
++
+ // Iblis Engine: Flame Wave's cast, D2R's skill do 156 (D2R build 93847 0x1405227B0, not matched yet: written from its
+ // parked source and disassembly). The skill's missile (flamewaveunveiling) goes from the caster toward the target
+ // point, holding still (velocity 1) when calc2 gives its lanes a delay, with the packed wave values calc1 lanes a
