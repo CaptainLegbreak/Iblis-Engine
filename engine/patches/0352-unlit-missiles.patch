@@ -1,0 +1,45 @@
+diff -ruN a/Source/D2Client/Unknown_004DC7B0.cpp b/Source/D2Client/Unknown_004DC7B0.cpp
+--- a/Source/D2Client/Unknown_004DC7B0.cpp	2026-12-13 19:04:17.473913549 -0800
++++ b/Source/D2Client/Unknown_004DC7B0.cpp	2026-12-13 19:24:56.522174788 -0800
+@@ -3,6 +3,7 @@
+ #include "D2ClientFuncs.h"
+ #include "D2Structs.h"
+ #include "D2Txt.h"
++#include "D2DataTbls.h"
+ #include "D2CommonApi.h"
+ #include "D2CommonApi2.h"
+ 
+@@ -58,6 +59,24 @@
+ 
+ // 0x004DC7B0
+ extern "C" int IBLIS_D1StairsAt(D2ActiveRoomStrc* pRoom, int nX, int nY);   // Iblis Engine: D2Common (0134)
++extern "C" int IBLIS_ModPlaceUnlitMissiles(int nLevelId);   // Iblis Engine: engine/platform/Mods.cpp (0352)
++extern "C" int IBLIS_ModMissileLit(const char* szMissile);
++const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback);   // Fog
++// Iblis Engine (0352): whether a missile is drawn at its art's own brightness, as Diablo draws all but a few, not by the
++// light where it is: in a mod place with "unlitMissiles", for a row no mod lists in "litMissiles" (kept per row)
++static int IBLIS_MissileUnlit(D2UnitStrc* pUnit)
++{
++    D2ActiveRoomStrc* pRoom = pUnit ? UNITS_GetRoom(pUnit) : 0;
++    if (!pRoom || !IBLIS_ModPlaceUnlitMissiles(DUNGEON_GetLevelIdFromRoom(pRoom)))
++        return 0;
++    static unsigned char saKnown[4096];   // 0 not asked, 1 lit, 2 unlit
++    const unsigned int nClass = pUnit->dwClassId;
++    if (nClass >= sizeof(saKnown))
++        return 0;
++    if (!saKnown[nClass])
++        saKnown[nClass] = IBLIS_ModMissileLit(FOG_GetLinkNodeText(sgptDataTables->pMissilesLinker, nClass, 0)) ? 1 : 2;
++    return saKnown[nClass] == 2;
++}
+ int __fastcall CLIENTS_GetUnitX(D2UnitStrc* pUnit); // 0x0045ADF0
+ int __fastcall CLIENTS_GetUnitY(D2UnitStrc* pUnit); // 0x0045AE20
+ void __fastcall sub_004DC7B0_DrawUnitByType(D2UnitStrc* pUnit, int nColor, int bForce)
+@@ -137,6 +156,8 @@
+         D2MissilesTxt* pMisTxt = VIEW_GetMissilesTxtRecord(!pUnit ? -1 : pUnit->dwClassId);
+         if (!pMisTxt)
+             break;
++        if (IBLIS_MissileUnlit(pUnit))   // Iblis Engine: at its art's own brightness (0352)
++            nColor = -1;
+         if (GFX_DrawUnit(pUnit, nColor, nX + pMisTxt->nXOffset, nY + pMisTxt->nZOffset + pMisTxt->nYOffset, 0, 1) && pUnit)
+             pUnit->dwFlags |= 0x10000000;
+         break;

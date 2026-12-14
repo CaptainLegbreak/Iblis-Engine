@@ -181,6 +181,7 @@ struct ModPlace
     bool bDiabloUi = false;                      // "ui": "diablo": its mod's "uiArt" screens for every class (0075)
     bool bExitsAsStairs = false;                 // "exitsAs": "stairs": its Diablo I exits are walked onto, not drawn (0134)
     int nPlayerLight = 0;                        // "playerLight": the player's light radius there, in squares (0336)
+    bool bUnlitMissiles = false;                 // "unlitMissiles": missiles there drawn unlit, as Diablo's (0352)
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
     bool bWalkOnly = false;                      // "walkOnly": true: every player walks there, never runs (0315)
     std::string sHitRule;                        // "hitRule": its combat.hit behaviour, the chance an attack lands there (0316)
@@ -242,6 +243,7 @@ struct Mod
     int nNativeInterface = 0;
     std::map<std::string, std::string> aUiArt;   // "uiArt": what -> file, the screens of its "ui": "diablo" places (0075)
     std::vector<std::string> aEvents;   // "events": the D2R events it turns on, as "pandemonium" (IBLIS_ModEvent)
+    std::vector<std::string> aLitMissiles;   // "litMissiles": missiles.txt rows still lit in an "unlitMissiles" place (0352)
     int nSharedStashPages = 0;          // "sharedStashPages": D2R's shared stash and its page count (IBLIS_ModSharedStashPages)
     struct AdvStashSlot { char szCode[5]; int nTab, nX, nY, nWidth, nHeight; };
     std::vector<AdvStashSlot> aAdvStash;   // "advancedStash": D2R's gem, material and rune tabs (IBLIS_ModAdvStash...)
@@ -939,6 +941,17 @@ void ReadManifest(Mod& tMod)
     tMod.aLoadBefore = IdList(tMod, tManifest, "loadBefore");
     tMod.aIncompatible = IdList(tMod, tManifest, "incompatible");
     tMod.aEvents = IdList(tMod, tManifest, "events");
+    if (const Json* pLit = tManifest.Get("litMissiles"))   // 0352
+    {
+        if (pLit->eType != Json::Array)
+            Fail("The mod \"" + tMod.sId + "\": \"litMissiles\" in manifest.json is a list of missiles.txt rows.");
+        for (const Json& tItem : pLit->aItems)
+        {
+            if (tItem.eType != Json::String || tItem.sValue.empty())
+                Fail("The mod \"" + tMod.sId + "\": \"litMissiles\" in manifest.json lists something that isn't a missiles.txt row.");
+            tMod.aLitMissiles.push_back(Lower(tItem.sValue));
+        }
+    }
     for (const std::string& sEvent : tMod.aEvents)
         if (sEvent != "pandemonium")
             Fail("The mod \"" + tMod.sId + "\": \"events\" lists \"" + sEvent + "\"; the events a mod can turn on are: pandemonium.");
@@ -1292,6 +1305,12 @@ void ReadManifest(Mod& tMod)
                 if (pLight->eType != Json::Number || pLight->fValue < 1 || pLight->fValue > 15 || pLight->fValue != (int)pLight->fValue)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"playerLight\" that isn't a whole number of squares from 1 to 15.");
                 tPlace.nPlayerLight = (int)pLight->fValue;
+            }
+            if (const Json* pUnlit = tItem.Get("unlitMissiles"))   // 0352
+            {
+                if (pUnlit->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has an \"unlitMissiles\" that isn't true or false.");
+                tPlace.bUnlitMissiles = pUnlit->bValue;
             }
             if (const Json* pEnter = tItem.Get("onEnter"))
             {
@@ -3021,6 +3040,35 @@ extern "C" int IBLIS_ModPlacePlayerLight(int nLevelId)
                 if (tPlace.nPlayerLight > 0 && LevelIdByName(tPlace.sLevel) == nLevelId)
                     snLight = 2 * tPlace.nPlayerLight;
     return snLight;
+}
+
+// Whether a missile of row szMissile (missiles.txt's Missile) is drawn unlit in level nLevelId's place: the place says
+// "unlitMissiles" and no mod lists the row in "litMissiles" (engine/patches/0352). Diablo draws a missile at its art's
+// own brightness, not by the light where it is, but for the few it marks (_miLightFlag: acid's puddle, ...).
+extern "C" int IBLIS_ModPlaceUnlitMissiles(int nLevelId)
+{
+    static int snLevel = -1, snUnlit = 0;
+    if (nLevelId == snLevel)
+        return snUnlit;
+    snLevel = nLevelId;
+    snUnlit = 0;
+    if (nLevelId > 136)
+        for (const auto& pMod : State().aMods)
+            for (const ModPlace& tPlace : pMod->aPlaces)
+                if (tPlace.bUnlitMissiles && LevelIdByName(tPlace.sLevel) == nLevelId)
+                    snUnlit = 1;
+    return snUnlit;
+}
+extern "C" int IBLIS_ModMissileLit(const char* szMissile)
+{
+    if (!szMissile)
+        return 1;
+    const std::string sMissile = Lower(szMissile);
+    for (const auto& pMod : State().aMods)
+        for (const std::string& sLit : pMod->aLitMissiles)
+            if (sLit == sMissile)
+                return 1;
+    return 0;
 }
 
 // Whether exit nExit of level nLevelId's place is a red portal though the place's exits are stairs (0158)
