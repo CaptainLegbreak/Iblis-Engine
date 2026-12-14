@@ -1,0 +1,52 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-14 13:44:01.353084347 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-14 14:20:00.339882531 -0800
+@@ -1050,6 +1050,19 @@
+     }
+ }
+ 
++// Iblis Engine (engine/patches/0359): the player whose blow a place's "hitRule" is asked the damage of (phases 1 and 2),
++// for the behaviour's HitAttackerStat: his whole value of an itemstatcost.txt stat, by its name (a mod's own item
++// stats: Diablo's Jester's and "of devastation"); 0 outside such a call. One blow at a time on the server's thread.
++static thread_local D2UnitStrc* gpIblisHitAttacker;
++extern "C" int IBLIS_StatIdByName(const char* szStat);   // D2Common/DATATBLS/DataTbls.cpp
++extern "C" int IBLIS_HitAttackerStat(const char* szStat)
++{
++    if (!gpIblisHitAttacker || !szStat)
++        return 0;
++    const int nStat = IBLIS_StatIdByName(szStat);
++    return nStat >= 0 ? STATLIST_UnitGetStatValue(gpIblisHitAttacker, nStat, 0) : 0;
++}
++
+ // 0x0057B660
+ extern "C" int IBLIS_ModDamageFlat(int nLevelId, int nPhase, int nAttackerClass, int nAttackerLevel, int nAttackerStrength,
+     int nAttackerDexterity, int nDefenderClass, int nDefenderLevel, int nWeaponKinds, int nPhysDamage, unsigned int nRollSeed);   // Iblis Engine: engine/platform/Mods.cpp (0318)
+@@ -1245,6 +1258,7 @@
+         {
+             int nWeaponMin, nWeaponMax;
+             IBLIS_WeaponBaseDamage(pAttacker, &nWeaponMin, &nWeaponMax);
++            gpIblisHitAttacker = pAttacker;   // Iblis Engine (0359)
+             const int nBase = IBLIS_ModDamageBaseFlat(IBLIS_UnitLevelId(pAttacker), (int)pAttacker->dwClassId,
+                 STATLIST_UnitGetStatValue(pAttacker, STAT_LEVEL, 0), STATLIST_UnitGetStatValue(pAttacker, STAT_STRENGTH, 0),
+                 STATLIST_UnitGetStatValue(pAttacker, STAT_DEXTERITY, 0), (int)pDefender->dwClassId,
+@@ -1252,6 +1266,7 @@
+                 STATLIST_UnitGetStatValue(pAttacker, STAT_MINDAMAGE, 0), STATLIST_UnitGetStatValue(pAttacker, STAT_MAXDAMAGE, 0),
+                 STATLIST_UnitGetStatValue(pAttacker, STAT_ITEM_MAXDAMAGE_PERCENT, 0),
+                 (unsigned int)SEED_RollInRange(&pAttacker->pSeed, 0, 0x7FFFFFFF));
++            gpIblisHitAttacker = 0;
+             if (nBase >= 0)
+             {
+                 pDamage->dwPhysDamage = nBase;
+@@ -1284,10 +1299,12 @@
+     if (!(pDamage->dwHitFlags & 1) && !nWeapon && nAttackerType == UNIT_PLAYER && nDefenderType == UNIT_MONSTER && IBLIS_UnitLevelId(pAttacker) > 136)
+     {
+         const int nLevelId = IBLIS_UnitLevelId(pAttacker);
++        gpIblisHitAttacker = pAttacker;   // Iblis Engine (0359)
+         pDamage->dwPhysDamage = IBLIS_ModDamageFlat(nLevelId, 1, (int)pAttacker->dwClassId, STATLIST_UnitGetStatValue(pAttacker, STAT_LEVEL, 0),
+             STATLIST_UnitGetStatValue(pAttacker, STAT_STRENGTH, 0), STATLIST_UnitGetStatValue(pAttacker, STAT_DEXTERITY, 0),
+             (int)pDefender->dwClassId, STATLIST_UnitGetStatValue(pDefender, STAT_LEVEL, 0), IBLIS_WeaponKinds(pAttacker),
+             pDamage->dwPhysDamage, (unsigned int)SEED_RollInRange(&pAttacker->pSeed, 0, 0x7FFFFFFF));
++        gpIblisHitAttacker = 0;
+     }
+     if(nSrcDam!=128)
+     {

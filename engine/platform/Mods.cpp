@@ -2075,6 +2075,7 @@ static int QuestMissile(const char* szMissile, int nSquareX, int nSquareY);   //
 static int QuestPicture(const char* szKey);   // 0347
 static int QuestObjectAdd(const char* szObject, int nSquareX, int nSquareY);   // 0348
 static unsigned int QuestItemLaid(const char* szKey);   // 0351
+extern "C" int IBLIS_HitAttackerStat(const char* szStat);   // D2Game/UNIT/SUnitDmg.cpp (0359)
 static int QuestPlayerItem(const char* szCode, int bTake);   // 0156
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
@@ -2265,6 +2266,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestPicture = &QuestPicture;   // 0347
         tEngine.QuestObjectAdd = &QuestObjectAdd;   // 0348
         tEngine.QuestItemLaid = &QuestItemLaid;   // 0351
+        tEngine.HitAttackerStat = &IBLIS_HitAttackerStat;   // 0359
         tEngine.UserItemInfo = &IBLIS_UserItemInfo;   // 0198
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
