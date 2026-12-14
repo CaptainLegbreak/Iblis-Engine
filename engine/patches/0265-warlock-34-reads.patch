@@ -1,0 +1,65 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-14 11:22:19.460809983 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-14 11:22:07.373200763 -0800
+@@ -6954,7 +6954,10 @@
+         return 1;
+     const int nX = CLIENTS_GetUnitX(pMissile);
+     const int nY = CLIENTS_GetUnitY(pMissile);
+-    D2LevelsTxt* pLevelsTxtRecord = DATATBLS_GetLevelsTxtRecord(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pMissile)));
++    // 3.4 (0x1403FDC50, engine/patches/0265): a blade after the first (D2R's flag 0x40000 at missile data +0x40, set
++    // with its index by server do 166) explodes without moving its owner; only the first warps
++    const int bLaterBlade = pMissile->pMissileData && pMissile->pMissileData->nIblisLaterHit;
++    D2LevelsTxt* pLevelsTxtRecord = bLaterBlade ? 0 : DATATBLS_GetLevelsTxtRecord(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pMissile)));
+     if (pLevelsTxtRecord && pLevelsTxtRecord->nTeleport)
+     {
+         if (pLevelsTxtRecord->nTeleport == 2 && UNITS_TestCollisionByCoordinates(pOwner, nX, nY, 0x804))
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 11:22:19.464755173 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 11:21:22.140218313 -0800
+@@ -3352,8 +3352,11 @@
+ 
+     if (bHexed)
+     {
++        // 3.4 (0x140457FF0, engine/patches/0265): the hit goes straight to the damage code as a missile's, with no
++        // block or dodge roll (SKILLS_ApplyDamageToTarget rolled them)
+         D2DamageStrc tDamage = pArgs->tDamage;
+-        SKILLS_ApplyDamageToTarget(pGame, pAuraCallback->pOwner, pTarget, &tDamage, 0);
++        SUNITDMG_ExecuteEvents(pGame, pAuraCallback->pOwner, pTarget, 1, &tDamage);
++        SUNITDMG_ExecuteMissileDamage(pGame, pAuraCallback->pOwner, pTarget, &tDamage);
+         if (pArgs->nOverlay > 0 && pArgs->nOverlay < sgptDataTables->nOverlayTxtRecordCount)
+             UNITS_SetOverlay(pTarget, pArgs->nOverlay, 0);
+     }
+@@ -3776,8 +3779,10 @@
+     if (!pSkill)
+         return 0;
+ 
+-    D2MonStatsTxt* pMonStats = &sgptDataTables->pMonStatsTxt[pTarget->dwClassId];
+-    const int nPercent = SKILLS_EvaluateSkillFormula(pSource, MONSTERS_IsBoss(pMonStats, pTarget) ? pSkill->dwCalc[1] : pSkill->dwCalc[0], nSkillId, nSkillLevel);
++    // 3.4 (0x1404517E0, engine/patches/0265): calc2 for a superunique, champion or unique (monster type flags 2, 4
++    // and 8; its row: "% HP to kill champion, unique, and superunique monsters"), calc1 for the rest, act bosses
++    // included. The engine asked MONSTERS_IsBoss.
++    const int nPercent = SKILLS_EvaluateSkillFormula(pSource, MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 0xE) ? pSkill->dwCalc[1] : pSkill->dwCalc[0], nSkillId, nSkillLevel);
+     const int nMaxLife = STATLIST_GetMaxLifeFromUnit(pTarget) >> 8;
+     if (nPercent <= 0 || nMaxLife <= 0)
+         return 0;
+@@ -5046,13 +5051,17 @@
+     const int nShare = nRedirected / nPets;
+     if (nShare <= 0)
+         return;
++    // 3.4 (0x140453730's pet callback 0x1404535B0, engine/patches/0265): each share is life the demon loses as it is,
++    // the hit's total with no resistance, block, dodge or on-hit event (result flags 0x4021, not a missile's), where
++    // the engine dealt it as physical damage through SKILLS_ApplyDamageToTarget
+     for (int i = 0; i < nPets; ++i)
+     {
+         D2DamageStrc tShare;
+         memset(&tShare, 0, sizeof(tShare));
+-        tShare.wResultFlags = 1;
++        tShare.wResultFlags = 0x4021;
+         tShare.dwHitFlags = 0x1000;
+-        tShare.dwPhysDamage = nShare;
+-        SKILLS_ApplyDamageToTarget(pGame, pAttacker, apPets[i], &tShare, 0);
++        tShare.dwDmgTotal = nShare;
++        SUNITDMG_ExecuteEvents(pGame, pAttacker, apPets[i], 0, &tShare);
++        SUNITDMG_ExecuteMissileDamage(pGame, pAttacker, apPets[i], &tShare);
+     }
+ }
