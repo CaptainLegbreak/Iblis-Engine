@@ -845,6 +845,9 @@ typedef struct IblisEngine
      * whole value of an itemstatcost.txt stat, by its Stat name (a mod's own item stat, as Diablo's Jester's); 0 for a
      * stat that isn't there, and outside such a call. */
     int (*HitAttackerStat)(const char* szStat);
+    /* engine/patches/0360, from the same call: life (256ths of a point) taken from that player by his own blow, what he
+     * has less nLife when he has more, else 1 life left (Hellfire's "of peril"); 1 when taken. */
+    int (*HitAttackerLoseLife)(int nLife);
 } IblisEngine;
 #define IBLIS_STAT_SET 0
 #define IBLIS_STAT_ADD 1

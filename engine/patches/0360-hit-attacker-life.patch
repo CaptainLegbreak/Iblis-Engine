@@ -1,0 +1,21 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-14 14:39:39.387346128 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-14 14:55:14.385863722 -0800
+@@ -1063,6 +1063,17 @@
+     return nStat >= 0 ? STATLIST_UnitGetStatValue(gpIblisHitAttacker, nStat, 0) : 0;
+ }
+ 
++// Iblis Engine (engine/patches/0360): life (256ths) taken from that player by his own blow, as Hellfire's "of peril"
++// takes it in PlrHitMonst: what he has less nLife when he has more, else 1 life left; 1 when taken
++extern "C" int IBLIS_HitAttackerLoseLife(int nLife)
++{
++    if (!gpIblisHitAttacker || nLife <= 0)
++        return 0;
++    const int nHas = STATLIST_UnitGetStatValue(gpIblisHitAttacker, STAT_HITPOINTS, 0);
++    STATLIST_SetUnitStat(gpIblisHitAttacker, STAT_HITPOINTS, nHas > nLife ? nHas - nLife : 256, 0);
++    return 1;
++}
++
+ // 0x0057B660
+ extern "C" int IBLIS_ModDamageFlat(int nLevelId, int nPhase, int nAttackerClass, int nAttackerLevel, int nAttackerStrength,
+     int nAttackerDexterity, int nDefenderClass, int nDefenderLevel, int nWeaponKinds, int nPhysDamage, unsigned int nRollSeed);   // Iblis Engine: engine/platform/Mods.cpp (0318)
