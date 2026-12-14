@@ -1,0 +1,97 @@
+diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
+--- a/Source/D2Client/UNIT/Missile.cpp	2026-12-14 11:42:20.221079027 -0800
++++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-14 11:42:18.543077243 -0800
+@@ -8495,6 +8495,32 @@
+ 
+ int __stdcall UNITS_GetDistanceToOtherUnit(D2UnitStrc* pUnit1, D2UnitStrc* pUnit2); // 0x00641530
+ 
++// the client copy's turn toward its owner, as the server's hit 34 turns its blade (D2Game/MISSILES/MissMode.cpp,
++// MISSMODE_IblisEchoTurn): the return flag set, its frames the time to its owner (at most 50 subtiles away) at its
++// speed, plus nExtra; 0 when it can't turn
++static int MISSILE_IblisEchoTurnClient(D2UnitStrc* pMissile, D2UnitStrc* pOwner, int nExtra)
++{
++    D2MissileDataStrc* pData = pMissile->pMissileData;
++    D2DynamicPathStrc* pPath = pMissile->pDynamicPath;
++    if (!pData || !pPath || !pOwner)
++        return 0;
++    int nDistance = UNITS_GetDistanceToOtherUnit(pMissile, pOwner);
++    if (nDistance > 50)
++        nDistance = 50;
++    const int nVelocity = PATH_GetVelocity(pPath);
++    const int nSpeed = (nVelocity < 0 ? -nVelocity : nVelocity) << 4;
++    if (!nSpeed)
++        return 0;
++    int nFrames = (nDistance << 16) / nSpeed;
++    nFrames = nFrames < 1 ? 1 : nFrames > 0x7FFF ? 0x7FFF : nFrames;
++    pData->nIblisReturn |= 4;
++    MISSILE_SetTotalFrames(pMissile, nFrames + nExtra);
++    MISSILE_SetCurrentFrame(pMissile, nFrames + nExtra);
++    PATH_SetPathTarget(pPath, pOwner);
++    PATH_CalculatePath(pPath, pMissile, 0);
++    return 1;
++}
++
+ static void __fastcall MISSILE_CltDo75_EchoingStrike(D2UnitStrc* pMissile)
+ {
+     D2MissilesTxt* pTxt = pMissile ? IBLIS_WaveTxt(pMissile->dwClassId) : 0;
+@@ -8513,21 +8539,7 @@
+         D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pMissile);
+         if (!(pData->nIblisReturn & 4) && MISSILE_GetCurrentFrame(pMissile) <= 1 && !(pRoom && DUNGEON_IsRoomInTown(pRoom)))
+         {
+-            int nDistance = UNITS_GetDistanceToOtherUnit(pMissile, pOwner);
+-            if (nDistance > 50)
+-                nDistance = 50;
+-            const int nVelocity = PATH_GetVelocity(pPath);
+-            const int nSpeed = (nVelocity < 0 ? -nVelocity : nVelocity) << 4;
+-            if (nSpeed)
+-            {
+-                int nFrames = (nDistance << 16) / nSpeed;
+-                nFrames = nFrames < 1 ? 1 : nFrames > 0x7FFF ? 0x7FFF : nFrames;
+-                pData->nIblisReturn |= 4;
+-                MISSILE_SetTotalFrames(pMissile, nFrames + 1);   // CltDoCommon takes one off below
+-                MISSILE_SetCurrentFrame(pMissile, nFrames + 1);
+-                PATH_SetPathTarget(pPath, pOwner);
+-                PATH_CalculatePath(pPath, pMissile, 0);
+-            }
++            MISSILE_IblisEchoTurnClient(pMissile, pOwner, 1);   // CltDoCommon takes one off below
+         }
+         else if (pData->nIblisReturn & 4)
+         {
+@@ -8542,12 +8554,37 @@
+     MISSILE_CltDoCommon(pMissile);
+ }
+ 
++// Iblis Engine (engine/patches/0268): D2R 3.4's client hit 5 (0x1401257E0, matched in Iblis 2R), echoingstrike's: the
++// client's blade goes through the server's turn (0x1402D8770, the server's hit 34) and stays while that turns it or
++// lets it fly on, else it ends. In a town it ends; a unit hit while frames remain, out or back, and it flies on; a
++// wall or its frames run out on the way out, and it turns toward its owner; on the way back, it ends. Before 0268
++// the slot was empty (1.14d has no client hit 5), so the client's blade ended at a wall where the server's turned.
++static int __fastcall MISSILE_CltHit05_EchoingStrike(D2UnitStrc* pMissile, D2UnitStrc* pTarget)
++{
++    // only a row whose server hit is 34 (echoingstrike); for any other a 1 is what the empty slot gave
++    D2MissilesTxt* pTxt = pMissile ? IBLIS_WaveTxt(pMissile->dwClassId) : 0;
++    if (!pTxt || pTxt->wSrvHitFunc != 34)
++        return 1;
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pMissile);
++    D2MissileDataStrc* pData = pMissile->pMissileData;
++    D2DynamicPathStrc* pPath = pMissile->pDynamicPath;
++    if ((pRoom && DUNGEON_IsRoomInTown(pRoom)) || !pData || !pPath)
++        return 1;
++    const int bWall = !pTarget && (PATH_GetCollidedWithMask(pPath) & 4);
++    if (pData->nIblisReturn & 4)
++        return !bWall && MISSILE_GetCurrentFrame(pMissile) > 0 ? 0 : 1;
++    if (!bWall && MISSILE_GetCurrentFrame(pMissile) > 0)
++        return 0;
++    return MISSILE_IblisEchoTurnClient(pMissile, CUNIT_GetOwnerUnit(pMissile), 0) ? 0 : 1;
++}
++
+ static int MISSILE_IblisRegisterWarlockMissiles()
+ {
+     gpfnCltDoFuncs[74] = &MISSILE_CltDo74_FollowHome;
+     gpfnCltDoFuncs[75] = &MISSILE_CltDo75_EchoingStrike;
+     gpfnCltDoFuncs[76] = &MISSILE_CltDo76_MiasmaChains;
+     gpfnCltHitFuncs[65] = &MISSILE_CltHit65_HomeOnUnit;
++    gpfnCltHitFuncs[5] = &MISSILE_CltHit05_EchoingStrike;   // 0268
+     return 1;
+ }
+ static const int gbIblisWarlockMissiles = MISSILE_IblisRegisterWarlockMissiles();
