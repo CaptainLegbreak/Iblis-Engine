@@ -1,0 +1,68 @@
+diff -ruN a/Source/D2Client/UNIT/CUnit.cpp b/Source/D2Client/UNIT/CUnit.cpp
+--- a/Source/D2Client/UNIT/CUnit.cpp	2026-12-14 09:03:44.193482259 -0800
++++ b/Source/D2Client/UNIT/CUnit.cpp	2026-12-14 09:27:16.016052718 -0800
+@@ -1592,8 +1592,64 @@
+ }
+ 
+ // 0x00464A60
++// Iblis Engine (engine/patches/0355): a mod's object.label behaviour ("label:<objects.txt Name>") may name an object
++// otherwise, given the engine's own name, and colour it: Diablo names a trapped object "Trapped <name>" in red for the
++// Rogue (GetObjectStr). Asked on the client wherever the object's name is wanted (its hover label, a Diablo I info box).
++extern "C" int IBLIS_ModObjectLabel(const char* szObject, int nLevelId, unsigned int nGameSeed, int nDifficulty, int nX, int nY,
++    int nOriginX, int nOriginY, const char* szPlayerClass, const char* szName, char* szOut, int nOut, int* pnColor);
++static const Unicode* __fastcall CUNIT_GetUnitNameD2(D2UnitStrc* pUnit);
++static const Unicode* IBLIS_ObjectLabel(D2UnitStrc* pUnit, const Unicode* pName)
++{
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
++    if (!pName || !pRoom || !pRoom->pDrlgRoom || !pRoom->pDrlgRoom->ptDrlgLevel || !pRoom->pDrlgRoom->ptDrlgLevel->pDrlg
++        || !pUnit->pObjectData || !pUnit->pObjectData->pObjectTxt)
++        return pName;
++    D2DrlgLevelStrc* pLevel = pRoom->pDrlgRoom->ptDrlgLevel;
++    static char aszClass[5];   // the local player's playerclass.txt code
++    aszClass[0] = 0;
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    if (pPlayer && pPlayer->dwUnitType == UNIT_PLAYER && sgptDataTables->pPlayerClassTxt && pPlayer->dwClassId < 64)
++    {
++        for (int i = 0; i < 4; ++i)
++            aszClass[i] = ((const char*)sgptDataTables->pPlayerClassTxt)[4 * pPlayer->dwClassId + i];
++        aszClass[4] = 0;
++        for (int i = 3; i >= 0 && (aszClass[i] == ' ' || !aszClass[i]); --i)
++            aszClass[i] = 0;
++    }
++    char szName[128];
++    Unicode::unicode2Win(szName, pName, 127);
++    szName[127] = 0;
++    char szOut[128];
++    szOut[0] = 0;
++    int nColor = -1;
++    if (!IBLIS_ModObjectLabel(pUnit->pObjectData->pObjectTxt->szName, DUNGEON_GetLevelIdFromRoom(pRoom), pLevel->pDrlg->dwGameLowSeed,
++            GAME_GetDifficulty(), CLIENTS_GetUnitX(pUnit), CLIENTS_GetUnitY(pUnit), 5 * pLevel->nPosX, 5 * pLevel->nPosY, aszClass, szName,
++            szOut, 128, &nColor))
++        return pName;
++    szOut[127] = 0;
++    static Unicode awszLabel[0x84];
++    int n = 0;
++    if (nColor >= 0 && nColor <= 12)
++    {
++        awszLabel[n++].wChar = 0xFF;   // Diablo II's colour code: \xFFc and the colour's digit (1 red)
++        awszLabel[n++].wChar = 'c';
++        awszLabel[n++].wChar = (unsigned short)(nColor < 10 ? '0' + nColor : ';' + nColor - 10);
++    }
++    Unicode::win2Unicode(&awszLabel[n], szOut, 0x7F);
++    return awszLabel;
++}
++
+ const Unicode* __fastcall CUNIT_GetUnitName(D2UnitStrc* pUnit)
+ {
++    const Unicode* pName = CUNIT_GetUnitNameD2(pUnit);
++    if (pUnit && pUnit->dwUnitType == UNIT_OBJECT)
++        pName = IBLIS_ObjectLabel(pUnit, pName);   // Iblis Engine (0355)
++    return pName;
++}
++
++// the unit's own name, as Diablo II has it
++static const Unicode* __fastcall CUNIT_GetUnitNameD2(D2UnitStrc* pUnit)
++{
+     const Unicode* pName;
+     D2ActiveRoomStrc* pRoom;
+     D2UnitStrc* pTile;

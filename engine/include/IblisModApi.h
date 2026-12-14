@@ -441,6 +441,28 @@ typedef struct IblisQuestEvent
 } IblisQuestEvent;
 typedef void (*IblisQuestEventFn)(const IblisQuestEvent* pEvent);
 
+/* An object.label behaviour, registered as "label:<objects.txt Name>" (case-blind; engine/patches/0355), runs on the
+ * client wherever an object of that row is named (its hover label, a Diablo I info box), every time it is: given the
+ * object, where it is and the local player's class, it may write another name to szOut (nOut bytes, Windows-1252) and
+ * a Diablo II text colour to *pnColor (1 red, -1 to keep the label's own) and return 1; 0 keeps the engine's name. It
+ * must be quick and must not change the game: it may only read what a mod keeps. */
+typedef struct IblisObjectLabel
+{
+    int nSize;                  /* sizeof(IblisObjectLabel) as the engine fills it */
+    const char* szObject;       /* its objects.txt Name */
+    int nLevelId;
+    unsigned int nGameSeed;     /* the game's seed, as for level.generate */
+    int nDifficulty;
+    int nX, nY;                 /* the object's sub-tile */
+    int nOriginX, nOriginY;     /* the level's top corner in sub-tiles: a Diablo I square is ((nX - nOriginX) / 2, ...) */
+    const char* szPlayerClass;  /* the local player's playerclass.txt code, "" for none */
+    const char* szName;         /* the engine's own name for it ("Closed Door", "Sarcophagus") */
+    char* szOut;                /* out */
+    int nOut;
+    int* pnColor;               /* out */
+} IblisObjectLabel;
+typedef int (*IblisObjectLabelFn)(const IblisObjectLabel* pLabel);
+
 /* "automap.draw": a Diablo I place's own map, in place of Diablo II's automap (manifest "places", "d1": { "automap":
  * the behaviour's name }; engine/patches/0309). Called on the client every frame the local player is in the place
  * with bDraw 0, to mark what he sees; and when the automap is open, again with bDraw 1, to draw the map with DrawLine
