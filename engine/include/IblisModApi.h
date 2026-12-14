@@ -800,6 +800,12 @@ typedef struct IblisEngine
      * the event's level (as QuestDrop counts them), at once or when that square's room fills, as Diablo's ObjChangeMap
      * adds the doors and lights of the part of a level it opens. Returns 1 when made or kept. */
     int (*QuestObjectAdd)(const char* szObject, int nSquareX, int nSquareY);
+    /* engine/patches/0351, from a quest.event behaviour: the unit id the item kept as szKey was made as in the event's
+     * game by QuestItemLay, at once or as its room filled; 0 while it is not made. Diablo II lays an item on the nearest
+     * free sub-tile, so it may lie squares from where it was asked for: its pickup event's nUnitId tells it. Since 0351
+     * an item picked up into the inventory, belt or a hand sends a pickup event too, with nTargetX, nTargetY where it
+     * lay. */
+    unsigned int (*QuestItemLaid)(const char* szKey);
 } IblisEngine;
 #define IBLIS_STAT_SET 0
 #define IBLIS_STAT_ADD 1

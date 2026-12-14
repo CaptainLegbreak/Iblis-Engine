@@ -2036,6 +2036,7 @@ static std::string& ItemSaveFolder();
 static int QuestMissile(const char* szMissile, int nSquareX, int nSquareY);   // 0346
 static int QuestPicture(const char* szKey);   // 0347
 static int QuestObjectAdd(const char* szObject, int nSquareX, int nSquareY);   // 0348
+static unsigned int QuestItemLaid(const char* szKey);   // 0351
 static int QuestPlayerItem(const char* szCode, int bTake);   // 0156
 static int QuestWayInSet(int nPlaceLevelId, int nOpen);
 extern "C" int IBLIS_ItemUserHeal(int nLife, int nMana);
@@ -2225,6 +2226,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestMissile = &QuestMissile;   // 0346
         tEngine.QuestPicture = &QuestPicture;   // 0347
         tEngine.QuestObjectAdd = &QuestObjectAdd;   // 0348
+        tEngine.QuestItemLaid = &QuestItemLaid;   // 0351
         tEngine.UserItemInfo = &IBLIS_UserItemInfo;   // 0198
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
@@ -6171,8 +6173,10 @@ struct QuestGame
     {
         int nX, nY;
         std::string sBytes;
+        std::string sKey;                        // its QuestItemLay key (0351)
     };
     std::vector<ItemLater> aItemsLater;
+    std::map<std::string, unsigned int> aItemsLaid;   // QuestItemLay key -> the unit id it was made as in this game (0351)
     struct ObjectLater                           // a quest's object on a sub-tile out of play, made when it can be (0348)
     {
         int nX, nY;
@@ -6419,12 +6423,20 @@ static void QuestRetryItems()
         aLater.swap(itGame->second.aItemsLater);
     }
     std::vector<QuestGame::ItemLater> aStill;
+    std::vector<std::pair<std::string, unsigned int>> aLaid;   // 0351
     for (const QuestGame::ItemLater& t : aLater)
-        if (gpQuestSide->pfnItemLay(gpQuestSide->pGame, gpQuestSide->pAt, t.nX, t.nY, (const unsigned char*)t.sBytes.data(), (int)t.sBytes.size()) < 0)
+    {
+        const int nMade = gpQuestSide->pfnItemLay(gpQuestSide->pGame, gpQuestSide->pAt, t.nX, t.nY, (const unsigned char*)t.sBytes.data(), (int)t.sBytes.size());
+        if (nMade < 0)
             aStill.push_back(t);
+        else if (nMade > 0)
+            aLaid.push_back(std::make_pair(t.sKey, (unsigned int)nMade));
+    }
     std::lock_guard<std::mutex> tGuard(QuestLock());
-    auto& aKept = QuestGames()[QuestCurrentGame()].aItemsLater;
-    aKept.insert(aKept.end(), aStill.begin(), aStill.end());
+    QuestGame& tGame = QuestGames()[QuestCurrentGame()];
+    tGame.aItemsLater.insert(tGame.aItemsLater.end(), aStill.begin(), aStill.end());
+    for (const auto& tLaid : aLaid)
+        tGame.aItemsLaid[tLaid.first] = tLaid.second;
 }
 extern "C" int IBLIS_DropFlatInRoom(void* pGame, void* pRoom, int nX, int nY, int nItemLevel, int nGold, const char* szItem, int nQuality,
     const char* szPrefix, const char* szSuffix, const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges);   // D2Game ITEMS/Items.cpp
@@ -6477,6 +6489,13 @@ extern "C" int IBLIS_ModQuestDropsDue(void* pGame, int nGameId, int nX, int nY, 
     {
         const unsigned int nMade = IBLIS_ItemFromBytesInRoom(pGame, pRoom, t.nX, t.nY, (const unsigned char*)t.sBytes.data(), (int)t.sBytes.size());
         nItemsMade += nMade ? 1 : 0;
+        if (nMade)   // the mod asks for it by its key (QuestItemLaid, 0351)
+        {
+            std::lock_guard<std::mutex> tGuard(QuestLock());
+            auto itGame = QuestGames().find(std::make_pair((const void*)pGame, nGameId));
+            if (itGame != QuestGames().end())
+                itGame->second.aItemsLaid[t.sKey] = nMade;
+        }
         if (State().bLog)
             AppendFile(State().sBase + "ModLog.txt", std::string("  quest: a kept item ") + (nMade ? "laid" : "could not be laid") + " as its room filled at "
                 + std::to_string(t.nX) + "," + std::to_string(t.nY) + "\r\n");
@@ -6657,16 +6676,39 @@ static int QuestItemLay(const char* szKey, int nSquareX, int nSquareY)
         if (State().bLog)
             AppendFile(State().sBase + "ModLog.txt", "  quest: " + sFile + (nMade ? " laid at " : " could not be laid at ") + std::to_string(nX)
                 + "," + std::to_string(nY) + "\r\n");
+        if (nMade > 0)
+        {
+            std::lock_guard<std::mutex> tGuard(QuestLock());
+            if (QuestCurrentGame().first)
+                QuestGames()[QuestCurrentGame()].aItemsLaid[szKey] = (unsigned int)nMade;   // 0351
+        }
         return nMade;
     }
     std::lock_guard<std::mutex> tGuard(QuestLock());
     if (!QuestCurrentGame().first)
         return 0;
-    QuestGames()[QuestCurrentGame()].aItemsLater.push_back({ nX, nY, sBytes });
+    QuestGames()[QuestCurrentGame()].aItemsLater.push_back({ nX, nY, sBytes, szKey });
     if (State().bLog)
         AppendFile(State().sBase + "ModLog.txt", "  quest: " + sFile + " kept for sub-tile " + std::to_string(nX) + "," + std::to_string(nY)
             + ", out of play\r\n");
     return 1;
+}
+
+// The unit id the item kept as szKey was made as in the event's game by QuestItemLay, at once or as its room filled,
+// 0 while it is not made (0351): D2 lays an item on the nearest free sub-tile, so a mod knows it by its unit, not where
+// it lies
+static unsigned int QuestItemLaid(const char* szKey)
+{
+    if (!szKey)
+        return 0;
+    std::lock_guard<std::mutex> tGuard(QuestLock());
+    if (!QuestCurrentGame().first)
+        return 0;
+    auto itGame = QuestGames().find(QuestCurrentGame());
+    if (itGame == QuestGames().end())
+        return 0;
+    auto itLaid = itGame->second.aItemsLaid.find(szKey);
+    return itLaid == itGame->second.aItemsLaid.end() ? 0 : itLaid->second;
 }
 
 // A quest's missile (0346): a missiles.txt row made by the game on a Diablo I square of the event's level (its middle

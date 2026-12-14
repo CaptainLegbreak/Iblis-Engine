@@ -133,6 +133,9 @@ Exits and ways in built 2026-12-08 (engine/patches/0118-quest-exits.patch):
     starting `picture`) shown over the player's view until a click or key (Hellfire's Cathedral Map).
   - `QuestObjectAdd(object, x, y)` (engine/patches/0348-quest-object.patch): an object made on a square, now or when its
     room fills (the doors and lights Diablo's ObjChangeMap adds as Ogden's Sign opens level 4).
+  - `QuestItemLaid(key)` (engine/patches/0351-pickup-events.patch): the unit id the item kept as `key` was laid as in
+    this game, 0 while it is not; Diablo II lays it on the nearest free sub-tile, so its pickup is known by its unit.
+    Since 0351 a pickup into the inventory, belt or a hand sends a pickup event too, not only onto the cursor.
 
   Squares count from the corner of the event's level and must be near where it happened (its room or one beside it).
   Diablo's quest drops fall where a monster died or where a player stands.
