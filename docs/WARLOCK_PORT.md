@@ -122,7 +122,7 @@ function there, so its behaviour has to come from D2R's own (3.4) code or be wri
 | server do 154 | Ring of Fire | `0x140523db0` | verified |
 | server do 155 | Death Mark | `0x140521ec0` | verified |
 | server do 156 | Flame Wave | `0x1405227b0` | verified |
-| server do 157 | Sigil Lethargy, Sigil Rancor, Sigil Death | D2RLoader slot | not in the image |
+| server do 157 | Sigil Lethargy, Sigil Rancor, Sigil Death | D2RLoader slot; 3.4 `0x140451500` | found in the retail 3.4 image |
 | server do 158 | Bind Demon | `0x140520cf0` | parked |
 | server do 159 | Consume | `0x140521970` | parked |
 | server do 160 | Blood Boil | `0x140520f80` | verified |
@@ -158,16 +158,16 @@ function there, so its behaviour has to come from D2R's own (3.4) code or be wri
 | missile server do 43 | miasmachainsmaker, miasmachainscloudmaker, binddemonchannelmaker | `0x140455880` | parked |
 | missile server do 44 | echoingstrike | `0x140457a10` | verified |
 | missile server do 45 | miasmachains | `0x140457b10` | parked |
-| missile server hit 34 | echoingstrike | `0x140460180` | verified (ported, engine/patches/0165) |
+| missile server hit 34 | echoingstrike | `0x140460180`; 3.4 `0x1403FD360` | verified (ported, engine/patches/0165); 3.4's, which turns the blade, read and ported (engine/patches/0255) |
 | missile server hit 60 | colossal throwing axe | `0x1404607f0` | verified (ported, engine/patches/0152: hit 38's burst with result bit 2) |
-| missile server damage 16 | echoingstrike | D2RLoader slot | not in the image |
+| missile server damage 16 | echoingstrike | D2RLoader slot; 3.4 `0x140401010` | read from the retail 3.4 image: what 0165 does, for 3.4's row (0255) |
 | missile server damage 17 | ringoffire | `0x1404549f0` | verified |
 | missile client do 71 | flamewave | `0x1401b4c70` | verified |
 | missile client do 73 | flamewaveunveiling | `0x1401b4ac0` | verified |
 | missile client do 74 | miasmachainscloud, binddemonchannel | `0x1401b50f0` | verified (ported, engine/patches/0255) |
 | missile client do 75 | echoingstrike | `0x1401b5170` | verified (ported, engine/patches/0255) |
 | missile client do 76 | miasmachains | `0x1401b52a0` | parked (its follow ported from what it calls, engine/patches/0255) |
-| missile client do 77 | heraldspawner | D2RLoader slot | not in the image |
+| missile client do 77 | heraldspawner | D2RLoader slot; 3.4 `0x14012F750` | found in the retail 3.4 image, not read yet |
 | missile client hit 65 | miasmachains | `0x1401b5280` | verified (ported, engine/patches/0255) |
 | missile client do 67 | miasmaboltcloudmaker | `0x1401b6c00` | verified (1.14d's do 67 does the same) |
 | client start 56 | Consume | `0x1402b67e0` (engine/patches/0167); Iblis-Resurrected's priority list reads `0x1402b9880` | parked; `0x1402b9880` verified (a SkillsEMon.cpp function: one reading is wrong, to settle against the image) |
@@ -203,7 +203,7 @@ auralencalc frames with its aura stats; the corpse is used up. Checked in game a
 for 800 frames, damage reduction up. The client's missiles (from the corpse to each demon, and one on the corpse)
 were not seen: the test rig casts on the server only.
 
-The Sigils (engine/patches/0033): D2R's server do 157 is in a slot D2RLoader replaced, so it follows the tables.
+The Sigils (engine/patches/0033): D2R's server do 157 is in a slot D2RLoader replaced in 93847, so it follows the tables.
 The cast sets a sigil missile (srvmissilea/b/c by prgcalc1: small, medium, large at levels 1, 10, 20) on an open spot
 where the Warlock aims; the missile (missile server do 14, 1.14d's Grim Ward) runs skill do 30 (Lethargy, Death: as a
 curse on enemies) or 61 (Rancor: on allies) every 6 frames for 100+25 per level frames, with the skill's aura target
@@ -281,7 +281,7 @@ Two things the sources show that the port has to keep:
   (`0x1404372e8`, 1.14d's `SKILLS_EventCallback_PeriodicSkillAura`): Eldritch Blast is a periodic skill (perdelay
   30) whose server start 28 gives the Warlock its aura state, and each run then blasts hexed enemies. The engine marks
   that run with a counter instead of the unit flag (`SKILLS_IsPeriodicSkillRun`, engine/patches/0018).
-- A D2RLoader slot (the Sigils' server do 157, Echoing Strike's damage 16) has no function in the image; those
+- A D2RLoader slot (the Sigils' server do 157, Echoing Strike's damage 16) has no function in the 93847 image (3.4's are read from the retail image: "D2R 3.4's own functions"); those
   behaviours have to come from D2R's 3.4 code or the skill's description.
 
 ## What the tables still point at that the engine lacks
@@ -516,6 +516,9 @@ byte +0x15D, InitSteps by its place: engine/patches/0255; every frame before), t
 damage function 16 is a D2RLoader slot); the skill hits on the way out and on the way back in D2R, so the engine sets
 it when the outward flight would end: the blade turns back with its full range again, can hit what it hit on the way
 out (NextHit, NextDelay 20), and ends at the caster (as its range ending would: AlwaysExplode, so the hit handler).
+**Superseded by engine/patches/0255** (3.4's own code, read from the retail image): the blade turns in hit 34, when its
+frames run out or it hits a wall, for the time it takes to reach its owner (see "The Warlock's client missile
+functions").
 Damage function 16's other part, D2R's "chance of pulling targets on the return trip" (DmgCalc1), is empty in D2R's
 own file and not ported.
 - **Checked** with `-profile wcast -testlevel 38 -testdummy 2 -testskills 10 -teststat 19,5000 -testuse 388 -modlog`
@@ -738,10 +741,24 @@ from D2R build 93847's functions as Iblis-Resurrected matched them (2026-12-14):
   mode (`0x1403BC780`).
 - **Client hit 65** (`0x1401B5280`, verified), `miasmachains`: the chain takes the unit it hits as its home. The row
   has no ClientCol, so the client's chain seldom hits anything itself; as in D2R.
+- **Echoing Strike's way back, from 3.4** (build 95032, the retail image: server hit 34 `0x1403FD360` with
+  `0x1402D8770`, damage 16 `0x140401010`, do 44 `0x140404870`). In 3.4 the hit function is what turns the blade.
+  Called with the unit hit, or with none when its frames run out or it runs into a wall:
+  - in a town it ends;
+  - on its way out a unit hit while frames remain takes the damage and the blade flies on;
+  - when its frames run out or it hits a wall it turns: the return flag set (+0x30 = 4), its frames, total and left, made
+    the time to its owner at its speed, `(min(distance, 50) << 16) / (velocity << 4)`, at least 1, its path aimed at
+    its owner and recalculated, and a new cast id (so it can hit the same units again; NextHit does that here);
+  - on its way back a unit hit while frames remain takes the damage; a wall, or its frames running out, ends it.
+  Damage 16 adds the row's HitFlags and ResultFlags and raises the hextrigger event once per blade, which 0165 does.
+  Its other two parts are empty in 3.4's row: a pull chance on the way back (DmgCalc1, result flag 0x40, which 1.14d
+  doesn't read) and weapon wear on the first hit (dParam1). Do 44 only re-aims while the flag is set. Before, the
+  engine turned the blade where its frames ran out with its full range again and ended it at its owner; now it does
+  3.4's, and the blade also turns at walls.
 - **Client do 75** (`0x1401B5170`, verified), `echoingstrike`: while its return flag is set, the blade re-aims at its
-  owner every InitSteps frames, then moves as do 1. D2R sets the flag outside the image (damage function 16, a
-  D2RLoader slot), so the client copy sets it where the server's do 44 does (its outward flight ending: the full range
-  again) and ends at its owner, so both copies fly the same way back.
+  owner every InitSteps frames, then moves as do 1. The client copy turns as 3.4's hit 34 does when its frames run
+  out (out of town), so both copies fly the same way back. A wall ends the client copy (1.14d's CltDoCommon removes it
+  on the collision) where the server's turns.
 - **InitSteps.** Server do 44 and client do 75 read D2R's record byte +0x15D for the re-aim period. It is InitSteps:
   1.14d's +0x135 moved by the 0x28 bytes D2R adds before it (HitFlags +0xA8 to +0xD0 and KnockBack +0xAE to +0xD6
   moved the same), and the verified do 41 takes the Miasma clouds' 25-frame pulse from it. Do 44 re-aimed every frame
@@ -756,12 +773,39 @@ from D2R build 93847's functions as Iblis-Resurrected matched them (2026-12-14):
   out is gone, as its callback only deals damage), do 41 and its pulse (the Miasma clouds), client do 71 (Flame
   Wave's lanes), server start 68 and server do 166: the ports do what the sources do, less D2R's hit class on the
   damage, its cast ids and its frame stamps.
-- Still without code: missile damage 16 (`echoingstrike`) and client do 77 (`heraldspawner`), D2RLoader slots in
-  93847. Iblis 2R's image is the retail 3.4 file, where these slots hold Blizzard's functions: they come once 2R pairs
-  its function tables and matches them.
+- Still without code: client do 77 (`heraldspawner`; 3.4's is `0x14012F750`, found but not read yet).
 - **Checked:** the whole patch series applies; the Linux build compiles every game file and links, with the new
   functions in the program. Not checked in play (the session had no Wine and no game files): the channel on its
-  demon, the blades' way back on the client, Cleave's client swing rate.
+  demon, the blades' turn and way back on server and client, Cleave's client swing rate.
+
+## D2R 3.4's own functions, from the retail image (2026-12-14)
+
+The owner's decoded copy of the retail 3.4 `D2R.exe` (build 95032; its `.text` is the code Iblis 2R matches against,
+its `.data` a different dump's) has every function slot that D2RLoader replaced in 93847. The tables, by their entry
+sizes against 93847's (Iblis-Resurrected's function-table pairs):
+
+| List | 3.4 address |
+|---|---|
+| skill server start | `0x14164C710` |
+| skill server do | `0x14164C9F0` |
+| skill event | `0x14164C5B0` |
+| object operate | `0x14164D540` |
+| missile server do | `0x14164D980` |
+| missile server hit | `0x14164DB40` (76 slots) |
+| missile server damage | `0x14164DDA0` |
+| missile client do | `0x141611EF0` |
+| missile client hit | `0x1416121D0` |
+
+The slots 93847 lacked: server start 64 `0x140452F50` (Bind Demon), server do 157 `0x140451500` (the Sigils), missile damage 16 `0x140401010` (Echoing Strike, 0255), missile server hit 49 `0x1403FF9B0` and client do 77
+`0x14012F750` (the Herald spawner). Read so far:
+- **Server start 64** is short in 3.4: a target test (`0x140296EC0`, 388 bytes) and then a shared start
+  (`0x1403B7810`, 1,531 bytes, the channel's states, stats and missile). The engine's start 64 (0170) was written from
+  D2RCore's decompilation; checking it against these two is still to do.
+- **Server hit 49** (Herald spawner) has two ways: a Herald the Terror Zone system queued for the missile's level (a
+  list on the game per level, the entry found by the missile's id: the monster and its parameter, spawned at the
+  missile's spot when the missile is in that level, else kept for later), or the row's SHitCalc1 as a monstats index at
+  sHitPar3's tier (0: the game's current tier; empty in 3.4's row). The engine's hit 49 (0143) brings one of the level's
+  monsters at the game's Herald tier; matching 3.4's needs the Terror Zone queue, docs/HERALDS.md.
 
 ## Client functions left as they are (2026-12-06)
 
