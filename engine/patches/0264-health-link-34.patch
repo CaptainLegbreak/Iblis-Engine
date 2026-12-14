@@ -1,0 +1,273 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 11:19:14.343861460 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 11:19:10.219670737 -0800
+@@ -3972,26 +3972,139 @@
+ static const int gbIblisSrvSt69 = (SKILLS_RegisterSrvStartFunction(69, &SKILLS_SrvSt69_Consume), 1);
+ static const int gbIblisSrvDo159 = (SKILLS_RegisterSrvDoFunction(159, &SKILLS_SrvDo159_Consume), 1);
+ 
+-// Iblis Engine: Health Link, the Defiler's skill (D2R build 93847: server start 70, 0x140524820, server do 162,
+-// 0x140522A70, its target callbacks 0x140522C30 and 0x14051DE30, and event function 38, 0x14051FAA0, all verified;
+-// the shared hit's callback 0x14051E830 from its parked source). The Defiler links its target and up to calc3 more
+-// enemies within the aura range with the skill's aura target state (auralencalc frames); while linked, a real hit on
+-// one of them (not a kill, with damage) is shared: every other linked unit within calc2 subtiles of the one hit takes
+-// calc1 percent of it, from the same attacker, once per hit (a shared hit doesn't share again). The start function
+-// refuses when the Defiler already holds its limit of linked units. docs/WARLOCK_PORT.md.
++// Iblis Engine: Health Link, the Defiler's skill. First ported from D2R build 93847 (server start 70, 0x140524820,
++// server do 162, 0x140522A70, event function 38, 0x14051FAA0); since engine/patches/0264 as D2R 3.4 (build 95032)
++// does it, where the skill's columns mean other things:
++// - The Defiler keeps the units it links in its aurastate's list (healthlinkcaster, auralencalc frames, renewed by each
++//   start): stat 84 (unsentparam1) their count, 353/354 (source_unit_type/id) at layer i the i-th. Server start 70
++//   (0x140456180) renews that list, drops the units gone or no longer linked, and lets the skill run only while the
++//   Defiler holds fewer than calc2 ("Max number of affected units"; 2 to 6). When the list ends, every link it holds
++//   ends with it (its remove callback, 0x140455EE0).
++// - Server do 162 (0x140456AB0) links the target (0x140456710), then monsters around the target within aurarangecalc
++//   that are not linked yet, while calc3 ("Number of affected units per cast") lasts and start 70 says there is room
++//   (0x140456A10). Each link is the aura target state (healthlink, auralencalc frames) with the skill's aura stats and
++//   events, and the linked unit goes into the Defiler's list.
++// - Event function 38 (absorbdamage, 0x140457120): a hit on a linked unit (a hit, not a shared one, with damage) is
++//   shared with every other linked unit within aurarangecalc of it (25), calc1 percent of each kind of damage
++//   (burning included), from the same attacker, the rest of the hit copied (0x140456E60). A link whose Defiler is
++//   gone ends. 93847 used calc2 as the sharing range; in 3.4 calc2 is the limit above.
++// Not ported: 3.4's per-cast record of shared hits (stat 84's layers and 355 on the linked unit's list, by the
++// attacker's cast id, 0x140456D30), which needs the cast ids; a hit shares once, as before.
+ struct IblisHealthLinkArgs
+ {
+     D2UnkNecSkillStrc tCurse;
++    D2SkillsTxt* pSkill;
+     int nCharges;
+ };
+ 
++static int SKILLS_IblisHealthLinkStatsOk()
++{
++    return 354 < sgptDataTables->nItemStatCostTxtRecordCount;
++}
++
++// the Defiler's list ends (expired, replaced, or the Defiler gone): every link it holds ends with it (0x140455EE0)
++static void __fastcall SKILLS_IblisHealthLinkCasterEnds(D2UnitStrc* pUnit, int nState, D2StatListStrc* pStatList)
++{
++    D2GameStrc* pGame = pUnit ? SUNIT_GetGameFromUnit(pUnit) : 0;
++    D2SkillsTxt* pSkill = pStatList ? SKILLS_GetSkillsTxtRecord(STATLIST_GetSkillId(pStatList)) : 0;
++    if (pGame && pSkill && SKILLS_IblisHealthLinkStatsOk() && pSkill->wAuraTargetState >= 0 && pSkill->wAuraTargetState < sgptDataTables->nStatesTxtRecordCount)
++    {
++        const int nCount = STATLIST_GetStatValue(pStatList, STAT_UNSENTPARAM1, 0);
++        for (int i = 0; i < nCount; ++i)
++        {
++            D2UnitStrc* pLinked = SUNIT_GetServerUnit(pGame, STATLIST_GetStatValue(pStatList, 353, i), STATLIST_GetStatValue(pStatList, 354, i));
++            if (!pLinked || !STATES_CheckState(pLinked, pSkill->wAuraTargetState))
++                continue;
++            D2StatListStrc* pLink = STATLIST_GetStatListFromUnitAndState(pLinked, pSkill->wAuraTargetState);
++            if (pLink && pLink->dwOwnerType == pUnit->dwUnitType && pLink->dwOwnerId == pUnit->dwUnitId)
++            {
++                STATLIST_ExpireUnitStatList(pLinked, pLink);
++                STATLIST_FreeStatList(pLink);
++            }
++        }
++    }
++    SKILLS_RemoveStateAndRefreshPassives(pUnit, nState, pStatList);
++}
++
++// 3.4's server start 70 (0x140456180): renews the Defiler's list and says whether it has room for one more link
++static int SKILLS_IblisHealthLinkRoom(D2GameStrc* pGame, D2UnitStrc* pUnit, D2SkillsTxt* pSkill, int nSkillId, int nSkillLevel)
++{
++    if (pSkill->nAuraState < 0 || pSkill->nAuraState >= sgptDataTables->nStatesTxtRecordCount
++        || pSkill->wAuraTargetState < 0 || pSkill->wAuraTargetState >= sgptDataTables->nStatesTxtRecordCount)
++        return 0;
++    const int nMax = SKILLS_EvaluateSkillFormula(pUnit, pSkill->dwCalc[1], nSkillId, nSkillLevel);
++    if (nMax <= 0)
++        return 1;
++
++    D2CurseStrc curse = {};
++    curse.pUnit = pUnit;
++    curse.pTarget = pUnit;
++    curse.nSkill = nSkillId;
++    curse.nSkillLevel = nSkillLevel;
++    curse.nDuration = SKILLS_EvaluateSkillFormula(pUnit, pSkill->dwAuraLenCalc, nSkillId, nSkillLevel);
++    curse.nStat = -1;
++    curse.nState = pSkill->nAuraState;
++    curse.pStateRemoveCallback = SKILLS_IblisHealthLinkCasterEnds;
++    D2StatListStrc* pList = SKILLS_ApplyStateEffect(&curse);
++    if (!pList)
++        return 0;
++    STATLIST_SetStatIfListIsValid(pList, STAT_MODIFIERLIST_SKILL, nSkillId, 0);
++    STATLIST_SetStatIfListIsValid(pList, STAT_MODIFIERLIST_LEVEL, nSkillLevel, 0);
++    if (!SKILLS_IblisHealthLinkStatsOk())
++        return 1;
++
++    const int nCount = STATLIST_GetStatValue(pList, STAT_UNSENTPARAM1, 0);
++    int nKept = 0;
++    for (int i = 0; i < nCount; ++i)
++    {
++        const int nType = STATLIST_GetStatValue(pList, 353, i);
++        const int nGUID = STATLIST_GetStatValue(pList, 354, i);
++        D2UnitStrc* pLinked = SUNIT_GetServerUnit(pGame, nType, nGUID);
++        if (!pLinked || !STATES_CheckState(pLinked, pSkill->wAuraTargetState))
++            continue;
++        if (nKept != i)
++        {
++            STATLIST_SetStatIfListIsValid(pList, 353, nType, nKept);
++            STATLIST_SetStatIfListIsValid(pList, 354, nGUID, nKept);
++        }
++        ++nKept;
++    }
++    for (int i = nKept; i < nCount; ++i)
++    {
++        STATLIST_SetStatIfListIsValid(pList, 353, 0, i);
++        STATLIST_SetStatIfListIsValid(pList, 354, 0, i);
++    }
++    STATLIST_SetStatIfListIsValid(pList, STAT_UNSENTPARAM1, nKept, 0);
++    return nKept < nMax;
++}
++
++// 3.4's link (0x140456710): the aura target state on the unit, and the unit at the end of the Defiler's list
++static int SKILLS_IblisHealthLinkAdd(D2UnitStrc* pTarget, IblisHealthLinkArgs* pArgs)
++{
++    if (!SKILLS_AuraCallback_ApplyCurse(pTarget, &pArgs->tCurse))
++        return 0;
++    D2UnitStrc* pUnit = pArgs->tCurse.pUnit;
++    D2StatListStrc* pList = pArgs->pSkill->nAuraState >= 0 ? STATLIST_GetStatListFromUnitAndState(pUnit, pArgs->pSkill->nAuraState) : 0;
++    if (pList && SKILLS_IblisHealthLinkStatsOk())
++    {
++        const int nCount = STATLIST_GetStatValue(pList, STAT_UNSENTPARAM1, 0);
++        STATLIST_SetStatIfListIsValid(pList, 353, pTarget->dwUnitType, nCount);
++        STATLIST_SetStatIfListIsValid(pList, 354, pTarget->dwUnitId, nCount);
++        STATLIST_SetStatIfListIsValid(pList, STAT_UNSENTPARAM1, nCount + 1, 0);
++    }
++    return 1;
++}
++
++// 3.4's 0x140456A10: a monster not linked yet, while the cast's links last and the Defiler has room
+ static int __fastcall SKILLS_AuraCallback_HealthLink(D2AuraCallbackStrc* pAuraCallback, D2UnitStrc* pTarget)
+ {
+     IblisHealthLinkArgs* pArgs = (IblisHealthLinkArgs*)pAuraCallback->pArgs;
+     if (!pTarget || pTarget->dwUnitType != UNIT_MONSTER || pArgs->nCharges <= 0 || STATES_CheckState(pTarget, pArgs->tCurse.nAuraTargetState))
+         return 0;
+-    if (SKILLS_AuraCallback_ApplyCurse(pTarget, &pArgs->tCurse))
+-        --pArgs->nCharges;
++    if (!SKILLS_IblisHealthLinkRoom(pArgs->tCurse.pGame, pArgs->tCurse.pUnit, pArgs->pSkill, pArgs->tCurse.nSkillId, pArgs->tCurse.nSkillLevel))
++        return 0;
++    SKILLS_IblisHealthLinkAdd(pTarget, pArgs);
++    --pArgs->nCharges;
+     return 1;
+ }
+ 
+@@ -3999,10 +4112,9 @@
+ {
+     D2SkillsTxt* pSkill = SKILLS_GetSkillsTxtRecord(nSkillId);
+     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+-    if (!pSkill || !pTarget || pSkill->wAuraTargetState < 0 || pSkill->wAuraTargetState >= sgptDataTables->nStatesTxtRecordCount)
++    if (!pSkill || !pTarget)
+         return 0;
+-    // a target that already carries the link gains nothing
+-    return !STATES_CheckState(pTarget, pSkill->wAuraTargetState);
++    return SKILLS_IblisHealthLinkRoom(pGame, pUnit, pSkill, nSkillId, nSkillLevel);
+ }
+ 
+ int __fastcall SKILLS_SrvDo162_HealthLink(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+@@ -4035,17 +4147,14 @@
+         tCurse.nAuraEvent[i] = pSkill->wAuraEvent[i];
+         tCurse.nAuraEventFunc[i] = pSkill->wAuraEventFunc[i];
+     }
++    tArgs.pSkill = pSkill;
+     tArgs.nCharges = SKILLS_EvaluateSkillFormula(pUnit, pSkill->dwCalc[2], nSkillId, nSkillLevel);
+-    if (tArgs.nCharges <= 0)
+-        tArgs.nCharges = 1;
+ 
+-    if (!STATES_CheckState(pTarget, tCurse.nAuraTargetState) && SKILLS_AuraCallback_ApplyCurse(pTarget, &tCurse))
+-        --tArgs.nCharges;
+-    if (tArgs.nCharges > 0 && !DUNGEON_IsRoomInTown(UNITS_GetRoom(pTarget)))
+-    {
+-        const int nRange = SKILLS_EvaluateSkillFormula(pUnit, pSkill->dwAuraRangeCalc, nSkillId, nSkillLevel);
+-        SKILLS_IterateAuraTargets(pGame, pUnit, CLIENTS_GetUnitX(pTarget), CLIENTS_GetUnitY(pTarget), nRange, pSkill->dwAuraFilter, SKILLS_AuraCallback_HealthLink, &tArgs, 0, __FILE__, __LINE__);
+-    }
++    // the target first (start 70 has made room for it), then the monsters around it
++    SKILLS_IblisHealthLinkAdd(pTarget, &tArgs);
++    --tArgs.nCharges;
++    const int nRange = SKILLS_EvaluateSkillFormula(pUnit, pSkill->dwAuraRangeCalc, nSkillId, nSkillLevel);
++    SKILLS_IterateAuraTargets(pGame, pUnit, CLIENTS_GetUnitX(pTarget), CLIENTS_GetUnitY(pTarget), nRange, pSkill->dwAuraFilter, SKILLS_AuraCallback_HealthLink, &tArgs, 0, __FILE__, __LINE__);
+     return 1;
+ }
+ 
+@@ -4055,31 +4164,25 @@
+     D2UnitStrc* pSource;
+     D2DamageStrc* pDamage;
+     int nState;
+-    int nPercent;
+-    int nRangeSq;
++    float fPercent;
+ };
+ 
++// 3.4's 0x140456E60: a linked unit that can be hit takes the share, the hit copied with each kind of damage scaled
+ static int __fastcall SKILLS_AuraCallback_HealthShare(D2AuraCallbackStrc* pAuraCallback, D2UnitStrc* pTarget)
+ {
+     IblisHealthShareArgs* pArgs = (IblisHealthShareArgs*)pAuraCallback->pArgs;
+-    if (!pTarget || pTarget == pArgs->pHit || SUNIT_IsDead(pTarget) || !STATES_CheckState(pTarget, pArgs->nState))
++    if (!pTarget || pTarget == pArgs->pHit || !(pTarget->dwFlags & 4) || SUNIT_IsDead(pTarget) || !STATES_CheckState(pTarget, pArgs->nState))
+         return 0;
+-    const int nDX = CLIENTS_GetUnitX(pTarget) - CLIENTS_GetUnitX(pArgs->pHit);
+-    const int nDY = CLIENTS_GetUnitY(pTarget) - CLIENTS_GetUnitY(pArgs->pHit);
+-    if (nDX * nDX + nDY * nDY > pArgs->nRangeSq)
+-        return 0;
+-
+-    D2DamageStrc tDamage = {};
+-    const D2DamageStrc* pFrom = pArgs->pDamage;
+-    tDamage.wResultFlags = (unsigned short)((pFrom->wResultFlags & ~2) | 0x20);
+-    tDamage.dwHitFlags = pFrom->dwHitFlags;
+-    tDamage.dwPhysDamage = DATATBLS_ApplyRatio(pFrom->dwPhysDamage, pArgs->nPercent, 100);
+-    tDamage.dwFireDamage = DATATBLS_ApplyRatio(pFrom->dwFireDamage, pArgs->nPercent, 100);
+-    tDamage.dwLtngDamage = DATATBLS_ApplyRatio(pFrom->dwLtngDamage, pArgs->nPercent, 100);
+-    tDamage.dwMagDamage = DATATBLS_ApplyRatio(pFrom->dwMagDamage, pArgs->nPercent, 100);
+-    tDamage.dwColdDamage = DATATBLS_ApplyRatio(pFrom->dwColdDamage, pArgs->nPercent, 100);
+-    tDamage.dwPoisDamage = DATATBLS_ApplyRatio(pFrom->dwPoisDamage, pArgs->nPercent, 100);
+-    tDamage.dwPoisLen = pFrom->dwPoisLen;
++
++    D2DamageStrc tDamage = *pArgs->pDamage;
++    tDamage.wResultFlags = (unsigned short)((tDamage.wResultFlags & ~0x48) | 0x20);
++    tDamage.dwPhysDamage = (int)((float)tDamage.dwPhysDamage * pArgs->fPercent);
++    tDamage.dwFireDamage = (int)((float)tDamage.dwFireDamage * pArgs->fPercent);
++    tDamage.dwBurnDamage = (int)((float)tDamage.dwBurnDamage * pArgs->fPercent);
++    tDamage.dwLtngDamage = (int)((float)tDamage.dwLtngDamage * pArgs->fPercent);
++    tDamage.dwMagDamage = (int)((float)tDamage.dwMagDamage * pArgs->fPercent);
++    tDamage.dwColdDamage = (int)((float)tDamage.dwColdDamage * pArgs->fPercent);
++    tDamage.dwPoisDamage = (int)((float)tDamage.dwPoisDamage * pArgs->fPercent);
+     SUNITDMG_ExecuteEvents(pAuraCallback->pGame, pArgs->pSource, pTarget, 1, &tDamage);
+     SUNITDMG_ExecuteMissileDamage(pAuraCallback->pGame, pArgs->pSource, pTarget, &tDamage);
+     return 1;
+@@ -4090,27 +4193,32 @@
+     static int nIblisSharing;
+     if (nIblisSharing || !pDefender || !pAttacker || !pDamage || (pDamage->wResultFlags & 0x21) != 1)
+         return 0;
+-    if (!pDamage->dwPhysDamage && !pDamage->dwFireDamage && !pDamage->dwLtngDamage && !pDamage->dwMagDamage && !pDamage->dwColdDamage && !pDamage->dwPoisDamage)
++    if (pDamage->dwPhysDamage <= 0 && pDamage->dwFireDamage <= 0 && pDamage->dwBurnDamage <= 0 && pDamage->dwLtngDamage <= 0 && pDamage->dwMagDamage <= 0
++        && pDamage->dwColdDamage <= 0 && pDamage->dwPoisDamage <= 0)
+         return 0;
+     D2SkillsTxt* pSkill = SKILLS_GetSkillsTxtRecord(nSkillId);
+-    if (!pSkill || pSkill->wAuraTargetState < 0)
++    if (!pSkill || pSkill->wAuraTargetState < 0 || pSkill->wAuraTargetState >= sgptDataTables->nStatesTxtRecordCount)
+         return 0;
+     D2StatListStrc* pList = STATLIST_GetStatListFromUnitAndState(pDefender, pSkill->wAuraTargetState);
+     if (!pList)
+         return 0;
+     D2UnitStrc* pOwner = SUNIT_GetServerUnit(pGame, pList->dwOwnerType, pList->dwOwnerId);
+     if (!pOwner)
++    {
++        // 3.4: the Defiler is gone, so is the link
++        STATLIST_ExpireUnitStatList(pDefender, pList);
++        STATLIST_FreeStatList(pList);
+         return 0;
++    }
+ 
+     IblisHealthShareArgs tArgs = {};
+     tArgs.pHit = pDefender;
+     tArgs.pSource = pAttacker;
+     tArgs.pDamage = pDamage;
+     tArgs.nState = pSkill->wAuraTargetState;
+-    tArgs.nPercent = SKILLS_EvaluateSkillFormula(pOwner, pSkill->dwCalc[0], nSkillId, nSkillLevel);
+-    const int nRange = SKILLS_EvaluateSkillFormula(pOwner, pSkill->dwCalc[1], nSkillId, nSkillLevel);
+-    tArgs.nRangeSq = nRange * nRange;
+-    if (tArgs.nPercent <= 0 || nRange <= 0)
++    tArgs.fPercent = (float)SKILLS_EvaluateSkillFormula(pOwner, pSkill->dwCalc[0], nSkillId, nSkillLevel) / 100.0f;
++    const int nRange = SKILLS_EvaluateSkillFormula(pOwner, pSkill->dwAuraRangeCalc, nSkillId, nSkillLevel);
++    if (nRange <= 0)
+         return 0;
+ 
+     ++nIblisSharing;
