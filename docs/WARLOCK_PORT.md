@@ -122,7 +122,7 @@ function there, so its behaviour has to come from D2R's own (3.4) code or be wri
 | server do 154 | Ring of Fire | `0x140523db0` | verified |
 | server do 155 | Death Mark | `0x140521ec0` | verified |
 | server do 156 | Flame Wave | `0x1405227b0` | verified |
-| server do 157 | Sigil Lethargy, Sigil Rancor, Sigil Death | D2RLoader slot; 3.4 `0x140451500` | found in the retail 3.4 image |
+| server do 157 | Sigil Lethargy, Sigil Rancor, Sigil Death | D2RLoader slot; 3.4 `0x140451500` | read from the retail 3.4 image (ported, engine/patches/0256) |
 | server do 158 | Bind Demon | `0x140520cf0` | parked |
 | server do 159 | Consume | `0x140521970` | parked |
 | server do 160 | Blood Boil | `0x140520f80` | verified |
@@ -203,12 +203,25 @@ auralencalc frames with its aura stats; the corpse is used up. Checked in game a
 for 800 frames, damage reduction up. The client's missiles (from the corpse to each demon, and one on the corpse)
 were not seen: the test rig casts on the server only.
 
-The Sigils (engine/patches/0033): D2R's server do 157 is in a slot D2RLoader replaced in 93847, so it follows the tables.
+The Sigils (engine/patches/0033, and 0256 from 3.4's own do 157: below): D2R's server do 157 is in a slot D2RLoader replaced in 93847, so it followed the tables.
 The cast sets a sigil missile (srvmissilea/b/c by prgcalc1: small, medium, large at levels 1, 10, 20) on an open spot
 where the Warlock aims; the missile (missile server do 14, 1.14d's Grim Ward) runs skill do 30 (Lethargy, Death: as a
 curse on enemies) or 61 (Rancor: on allies) every 6 frames for 100+25 per level frames, with the skill's aura target
 state and stats. The client draws cltmissilea/b/c there. Checked in game: the sigils pulse and enemies in Lethargy's
 take its state.
+
+**3.4's own do 157** (build 95032 `0x140451500`, read from the retail image; engine/patches/0256) differs in three ways,
+now followed:
+- The sigil goes where the Warlock aims, not on an open spot near it: the cast fails when that spot is blocked
+  (collision mask 5 over the missile's Size, `0x1403B65F0`) or more than 100 subtiles away.
+- **Missile Limit** (calc3, 1 for each Sigil): the Warlock keeps at most that many missiles under the skill's aura
+  state, `sigil`, which the three share, so a new sigil of any kind ends the old one at once (its frames left made 0).
+  3.4 keeps them as stats 354 and 355 on the state's list (`0x1402967B0`, `0x1402961C0`); here they are found among
+  the game's missiles (the caster's, of a do 157 skill with that aura state), the one with the fewest frames left
+  ended first.
+- The Warlock has the `sigil` state while a sigil lasts: its list ends with the newest sigil, and event 12 removes it.
+  The state has no stats or art in 3.4's states.txt.
+Before 0256 every cast added a sigil, so several could stand at once.
 
 Sigil Death's mark (engine/patches/0035): D2R's event function 34 (verified) runs on the mark's install and each hit
 the marked monster takes, and kills it when the hit leaves it at or below calc1 percent of its life (calc2 for a
@@ -255,9 +268,9 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Blade Warp | **ported** (0047, 0048) | server do 166; bladewarp's server hit 42 (parked, ported from its source) |
 | Cleave | **ported** (0045) | server start 68 (written from its two calls); server do 164 (parked, ported from its source); client do 103 (verified, not ported: the client swings without it); client start 59 (verified; 0255) |
 | Mirrored Blades | **ported** (0047) | server start 68 (0045); server do 166; sequence 25 (0045); client do 104 (not ported) |
-| Sigil Lethargy | **ported** (0033) | server do 157 (loader slot, written from the tables); client do 101 (parked) |
+| Sigil Lethargy | **ported** (0033, 0256) | server do 157 (loader slot in 93847, written from the tables; 3.4's read from the retail image, 0256); client do 101 (parked) |
 | Miasma Bolt | **ported** (0042) | miasmaboltcloudmaker: missile server do 37 (verified); miasmaboltcloud: missile server do 41 (parked, ported from its source); miasmabolt: missile server hit 41 (written from what it creates) |
-| Sigil Rancor | **ported** (0033) | server do 157 (loader slot, written from the tables); client do 101 (parked) |
+| Sigil Rancor | **ported** (0033, 0256) | server do 157 (loader slot in 93847, written from the tables; 3.4's read from the retail image, 0256); client do 101 (parked) |
 | Flame Wave | **ported** (0040) | server do 156 (parked, ported from its source); client do 100 (parked, ported from its source); flamewaveunveiling: missile server do 42 (verified); flamewaveunveiling: missile client do 73 (verified); flamewave: missile server do 38 (verified); flamewave: missile client do 71 (parked, ported from its source); the layouts they call (written from their disassembly) |
 | Miasma Chains | **ported** (0043, 0078) | server do 167 (verified); miasmachainsmaker and miasmachainscloudmaker: missile server do 43 (parked, written in part from its disassembly; the missile limit, 0078); miasmachains: missile server do 45 (parked, written from its disassembly, 0078); miasmachains: missile client do 76 (parked; its follow, 0255); miasmachains: missile client hit 65 (verified; 0255); miasmachainscloud: missile client do 74 (verified; 0255); miasmachainscloud: missile server do 41 (0042) with D2R's link pulse (0078) |
 | Sigil Death | **ported** (0033, 0035) | server do 157; client do 101; events 33 and 34; Sigil Death Explosion's server do 153 (verified) |
@@ -796,7 +809,8 @@ sizes against 93847's (Iblis-Resurrected's function-table pairs):
 | missile client do | `0x141611EF0` |
 | missile client hit | `0x1416121D0` |
 
-The slots 93847 lacked: server start 64 `0x140452F50` (Bind Demon), server do 157 `0x140451500` (the Sigils), missile damage 16 `0x140401010` (Echoing Strike, 0255), missile server hit 49 `0x1403FF9B0` and client do 77
+The slots 93847 lacked: server start 64 `0x140452F50` (Bind Demon), server do 157 `0x140451500` (the Sigils, ported in
+0256), missile damage 16 `0x140401010` (Echoing Strike, 0255), missile server hit 49 `0x1403FF9B0` and client do 77
 `0x14012F750` (the Herald spawner). Read so far:
 - **Server start 64** is short in 3.4: a target test (`0x140296EC0`, 388 bytes) and then a shared start
   (`0x1403B7810`, 1,531 bytes, the channel's states, stats and missile). The engine's start 64 (0170) was written from

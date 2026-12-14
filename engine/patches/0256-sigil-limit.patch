@@ -1,0 +1,151 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 08:44:00.524854874 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 08:43:41.557065403 -0800
+@@ -3580,31 +3580,77 @@
+ 
+ static const int gbIblisSrvDo161 = (SKILLS_RegisterSrvDoFunction(161, &SKILLS_SrvDo161_Engorge), 1);
+ 
+-// Iblis Engine: skill do function 157 (Sigil Lethargy, Sigil Rancor, Sigil Death). D2R's is in a slot D2RLoader
+-// replaced, so this follows the tables: the Warlock sets a sigil on the ground where he aims (an open spot near it),
+-// the skill's srvmissilea, b or c by its prgcalc1 (1 small, 2 medium, 3 large: levels 1, 10 and 20). The sigil
+-// missile (missile server do 14, 1.14d's Grim Ward) runs its Param2 skill do every Param1 frames for its range of
+-// frames: 30 (as the Necromancer's curses) or 61 (Rancor's, on allies), within the skill's aura range, with its
+-// aura target state and stats. Sigil Death's mark has its events (D2R's event functions 33 and 34, below; the fourth,
+-// its install, engine/patches/0160). docs/WARLOCK_PORT.md.
++// Iblis Engine: skill do function 157 (Sigil Lethargy, Sigil Rancor, Sigil Death). In 93847 D2RLoader replaced the
++// slot; D2R 3.4's own (build 95032 0x140451500, read from the retail image: engine/patches/0256) does this:
++// - the sigil is the skill's srvmissilea, b or c by its prgcalc1 (1 small, 2 medium, 3 large: levels 1, 10 and 20;
++//   0x140296100, which takes the first when the chosen one is empty);
++// - it is set where the Warlock aims, not near it: no cast when that spot is blocked (collision mask 5, over the
++//   missile's Size; 0x1403B65F0) or more than 100 subtiles away (0x1402CAF80);
++// - the missile limit (calc3, "Missile Limit": 1 for each Sigil): the Warlock keeps at most that many missiles under
++//   the skill's aura state ("sigil", which the three share), the oldest ended at once (its frames left made 0) to make
++//   room (0x1402967B0 and 0x1402961C0, which keep them as stats on the state's list);
++// - the Warlock has the aura state while one of them lasts (its list ending with the last; event 12 removes it).
++// The sigil missile (missile server do 14, 1.14d's Grim Ward) runs its Param2 skill do every Param1 frames for its
++// range of frames: 30 (as the Necromancer's curses) or 61 (Rancor's, on allies), within the skill's aura range, with
++// its aura target state and stats. Sigil Death's mark has its events (D2R's event functions 33 and 34, below; the
++// fourth, its install, engine/patches/0160). docs/WARLOCK_PORT.md.
++unsigned short __stdcall COLLISION_CheckMaskWithSize(D2ActiveRoomStrc* pRoom, int nX, int nY, int nUnitSize, unsigned short nMask); // 0x0064D9B0
++int __stdcall MISSILE_GetSkill(D2UnitStrc* pMissile); // 0x0064A280
++D2StatListStrc* __stdcall STATLIST_GetStatListFromUnitAndState(D2UnitStrc* pUnit, int nState); // 0x006256B0
++void __stdcall STATLIST_SetListExpireFrame(D2StatListStrc* pStatList, int nExpireFrame); // 0x006260B0
++void __fastcall SKILLS_StatRemoveCallback_RemoveState(D2UnitStrc* pUnit, int nState, D2StatListStrc* pStatList); // 0x005C8BF0
++typedef void(__fastcall* IblisStatListRemoveCallback)(D2UnitStrc* pUnit, int nState, D2StatListStrc* pStatList);
++void __stdcall STATLIST_SetStatRemoveCallback(D2StatListStrc* pStatList, IblisStatListRemoveCallback pfStatRemove); // 0x00625CE0 (as SkillSor.cpp declares it)
++
++#include "D2MissileData.h"
++// The caster's missiles under one aura state: those of a skill run by do 157 with that state.
++static int SKILLS_IblisSigilsOf(D2GameStrc* pGame, D2UnitStrc* pUnit, int nAuraState, D2UnitStrc** ppFound, int nMax)
++{
++    int nCount = 0;
++    for (int i = 0; i < 128; ++i)
++    {
++        for (D2UnitStrc* pMissile = pGame->pUnitList[UNIT_MISSILE][i]; pMissile; pMissile = pMissile->pListNext)
++        {
++            if (pMissile->dwUnitType != UNIT_MISSILE || !pMissile->pMissileData || MISSILE_GetCurrentFrame(pMissile) <= 0
++                || pMissile->pMissileData->dwOwnerGUID != (int)pUnit->dwUnitId || pMissile->pMissileData->nOwnerType != pUnit->dwUnitType)
++                continue;
++            D2SkillsTxt* pSkills = SKILLS_GetSkillsTxtRecord(MISSILE_GetSkill(pMissile));
++            if (!pSkills || pSkills->wSrvDoFunc != 157 || pSkills->nAuraState != nAuraState)
++                continue;
++            if (nCount < nMax)
++                ppFound[nCount] = pMissile;
++            ++nCount;
++        }
++    }
++    return nCount;
++}
++
+ int __fastcall SKILLS_SrvDo157_Sigil(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+     if (!pSkillsTxtRecord || !pUnit)
+         return 0;
+ 
+-    pUnit->dwFlags |= 0x40;
+-
+     const int nSize = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwPrgCalc[0], nSkillId, nSkillLevel);
+-    const int nMissile = nSize >= 3 ? pSkillsTxtRecord->wSrvMissileC : nSize == 2 ? pSkillsTxtRecord->wSrvMissileB : pSkillsTxtRecord->wSrvMissileA;
++    const short aMissiles[3] = { pSkillsTxtRecord->wSrvMissileA, pSkillsTxtRecord->wSrvMissileB, pSkillsTxtRecord->wSrvMissileC };
++    int nMissile = aMissiles[nSize < 1 ? 0 : nSize > 3 ? 2 : nSize - 1];
++    if (nMissile < 0)
++        nMissile = aMissiles[0];
+     if (nMissile < 0 || nMissile >= sgptDataTables->nMissilesTxtRecordCount)
+         return 0;
+ 
+-    D2CoordStrc tCoords = {};
+-    if (!D2GAME_GetXAndYFromTargetUnit(pGame, pUnit, &tCoords.nX, &tCoords.nY))
++    pUnit->dwFlags |= 0x40;
++
++    int nX = 0;
++    int nY = 0;
++    if (!D2GAME_GetXAndYFromTargetUnit(pGame, pUnit, &nX, &nY) || !nX || !nY)
++        return 0;
++    D2ActiveRoomStrc* pRoom = COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom(pUnit), nX, nY);
++    if (!pRoom || COLLISION_CheckMaskWithSize(pRoom, nX, nY, sgptDataTables->pMissilesTxt[nMissile].nSize ? sgptDataTables->pMissilesTxt[nMissile].nSize : 1, 5))
+         return 0;
+-    D2ActiveRoomStrc* pRoom = COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom(pUnit), tCoords.nX, tCoords.nY);
+-    if (!pRoom || !COLLISION_GetFreeCoordinates(pRoom, &tCoords, 2, 0x1000, 1))
++    const int nDX = nX - CLIENTS_GetUnitX(pUnit);
++    const int nDY = nY - CLIENTS_GetUnitY(pUnit);
++    if (nDX * nDX + nDY * nDY > 100 * 100)
+         return 0;
+ 
+     D2MissileStrc missileParams;
+@@ -3614,9 +3660,52 @@
+     missileParams.pOwner = pUnit;
+     missileParams.nSkill = nSkillId;
+     missileParams.nSkillLevel = nSkillLevel;
+-    missileParams.nX = tCoords.nX;
+-    missileParams.nY = tCoords.nY;
+-    MISSILES_CreateMissileFromParams(pGame, &missileParams);
++    missileParams.nX = nX;
++    missileParams.nY = nY;
++    D2UnitStrc* pSigil = MISSILES_CreateMissileFromParams(pGame, &missileParams);
++    if (!pSigil)
++        return 0;
++
++    const int nState = pSkillsTxtRecord->nAuraState;
++    const int nLimit = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[2], nSkillId, nSkillLevel);
++    if (nLimit <= 0 || nState < 0 || nState >= sgptDataTables->nStatesTxtRecordCount)
++        return 1;
++
++    // the oldest beyond the limit end (the fewest frames left first; the new sigil is among those counted)
++    D2UnitStrc* apSigils[64];
++    int nCount = SKILLS_IblisSigilsOf(pGame, pUnit, nState, apSigils, 64);
++    if (nCount > 64)
++        nCount = 64;
++    while (nCount > nLimit)
++    {
++        int nOldest = -1;
++        for (int i = 0; i < nCount; ++i)
++            if (apSigils[i] != pSigil && (nOldest < 0 || MISSILE_GetCurrentFrame(apSigils[i]) < MISSILE_GetCurrentFrame(apSigils[nOldest])))
++                nOldest = i;
++        if (nOldest < 0)
++            break;
++        MISSILE_SetCurrentFrame(apSigils[nOldest], 0);
++        apSigils[nOldest] = apSigils[--nCount];
++    }
++
++    // the aura state on the Warlock while a sigil lasts
++    const int nEnd = pGame->dwGameFrame + MISSILE_GetCurrentFrame(pSigil);
++    D2StatListStrc* pList = STATLIST_GetStatListFromUnitAndState(pUnit, nState);
++    if (!pList)
++    {
++        pList = STATLIST_AllocStatList(pGame->pMemoryPool, 2, nEnd, pUnit->dwUnitType, pUnit->dwUnitId);
++        if (!pList)
++            return 1;
++        D2COMMON_10475_PostStatToStatList(pUnit, pList, 1);
++        STATLIST_SetStatRemoveCallback(pList, SKILLS_StatRemoveCallback_RemoveState);
++        STATLIST_SetState(pList, nState);
++        STATES_ToggleState(pUnit, nState, 1);
++    }
++    else
++    {
++        STATLIST_SetListExpireFrame(pList, nEnd);
++    }
++    EVENT_SetEvent(pGame, pUnit, 12, nEnd, 0, 0);
+     return 1;
+ }
+ 
