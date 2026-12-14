@@ -146,6 +146,8 @@ All four are fixed in the next patches (2026-12-14):
 | Bind Demon: a superunique's own monpet row only | target test `0x140296EC0`, monpet loader `0x1402BB710` | 0257 (#562) |
 | Bind Demon's channel missile: kept, lengthened, remade, ended | `0x1403B7810`, do 43's callback `0x1404035E0`, `0x1403B7730` | 0258 (#563) |
 | Mirrored Blades' hits each resolved; later hits' and blades' crushing blow | `0x140458D00`, `0x140459340`, `0x1403C8020`, `0x1403EFDF0` | 0263 (#571) |
+| Health Link: the caster's link limit and list, the sharing range | `0x140456180`, `0x140456AB0`, `0x140457120` | 0264 (#572) |
+| Eldritch Blast's hit, Sigil Death's calc2, Blood Oath's share, Blade Warp's later blades | `0x140457FF0`, `0x1404517E0`, `0x1404535B0`, `0x1403FDC50` | 0265 (#573) |
 
 ## The tables
 
@@ -178,21 +180,21 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | start 66 | Blood Oath | `0x1403B0910` | - | event 35 from the damage code | read: 3.4 registers the aura events on the passive state's list; same effect by another route |
 | start 67 | Goatman Frenzy | `0x140470F50` | matched | none | matched in 2R: zeroes two counters only D2R's do 9 reads (D2R_AUDIT item 7) |
 | start 68 | Cleave, Mirrored Blades, Double Swing | `0x14046F800` | - | 0045, 0179 | read: calc3 as the attack rate, then the swing's events timed again from frame 0 (`0x140379610`); matches |
-| start 69 | Consume | `0x140454860` | - | verified 93847 source | not read |
-| start 70 | Health Link | `0x140456180` | - | verified 93847 source | not read |
+| start 69 | Consume | `0x140454860` | - | verified 93847 source | read: matches |
+| start 70 | Health Link | `0x140456180` | - | 0264 (#572) | read: differed (a limit of calc2 links on the caster's list); fixed in 0264 |
 | do 153 | Sigil Death Explosion | `0x140451AE0` | - | verified source | read: the corpse explosion on a monster target; matches |
 | do 154 | Ring of Fire | `0x140451BA0` | - | verified source | same shape |
 | do 155 | Death Mark | `0x1404520A0` | - | verified source | same shape |
 | do 156 | Flame Wave | `0x1404543D0` | - | verified source | same shape |
 | do 157 | the Sigils | `0x140451500` | - | 0033, 0256 | read: matches since 0256 |
 | do 158 | Bind Demon | `0x140453050` | - | parked source | read: roll differs in form (above) |
-| do 159 | Consume | `0x140454A90` | - | parked source | not read |
+| do 159 | Consume | `0x140454A90` | - | parked source | read: matches apart from the cast id stat (202) on its list |
 | do 160 | Blood Boil | `0x1404556C0` | - | verified source | read: matches (life floor) |
 | do 161 | Engorge | `0x140455B80` | - | verified source | same shape |
-| do 162 | Health Link | `0x140456AB0` | - | verified source | not read |
+| do 162 | Health Link | `0x140456AB0` | - | 0264 (#572) | read: fixed in 0264 |
 | do 163 | (no 3.4 row) | `0x140457810` | - | verified source | not read |
 | do 164 | Cleave, Goatman Cleave | `0x140457CE0` | - | parked source | read: matches (arc in 64 directions) |
-| do 165 | Eldritch Blast | `0x140458340` | - | verified source | not read |
+| do 165 | Eldritch Blast | `0x140458340` | - | 0265 (#573) | read: its hit skips block and dodge; fixed in 0265 |
 | do 166 | Echoing Strike, Blade Warp, Mirrored Blades | `0x140459040` | - | parked sources, 0260 | read: matches since 0263 apart from the blade index and cast ids |
 | do 167 | Miasma Chains | `0x140459A50` | - | verified source | read: matches (the engine adds the target unit for its do 43) |
 | do 168 | Talic's Whirlwind | `0x140472250` | - | verified source | not read |
@@ -205,11 +207,11 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | Event | Used by | 3.4 | 2R | Engine | Against 3.4 |
 |---|---|---|---|---|---|
 | 33 | Sigil Death (killed) | `0x1403B72B0` | - | written from what it calls | read: 3.4 is generic (aurastatcalc1-4 choose chance, swap, caster, animation); Sigil Death's values take the engine's path |
-| 34 | Sigil Death | `0x1404517E0` | - | verified source | not read |
-| 35 | Blood Oath | `0x140453730` | - | verified source | not read |
+| 34 | Sigil Death | `0x1404517E0` | - | 0265 (#573) | read: calc2 for superunique, champion and unique, not bosses; fixed in 0265 |
+| 35 | Blood Oath | `0x140453730` | - | 0265 (#573) | read: the share is raw life loss; fixed in 0265 |
 | 36 | the Hexes | `0x140453AD0` | - | parked source | read: matches; 3.4 also registers hextrigger (15) on Hex Purge's target, which never fires in the engine |
 | 37 | Psychic Ward (damagedinmelee) | `0x140453E70` | - | 0259 | read: matches since 0259 (no cast id) |
-| 38 | Health Link | `0x140457120` | - | verified source | not read |
+| 38 | Health Link | `0x140457120` | - | 0264 (#572) | read: range is aurarangecalc, not calc2; fixed in 0264 (cast-id record left) |
 | 39 | Hex Purge | `0x1404595D0` | - | verified source | read: matches (no cast id) |
 | 40 | Psychic Ward (absorbdamage) | `0x140454040` | - | 0259 | read: matches since 0259 |
 
@@ -242,9 +244,9 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | Slot | Used by | 3.4 | 2R | Engine | Against 3.4 |
 |---|---|---|---|---|---|
 | server do 4 | binddemonchannel | `0x140402880` | - | 0170, 0258 | read: matches since 0258 (life from the start and the state's end) |
-| server do 37 | miasmaboltcloudmaker | `0x140401BB0` | - | verified source | not read |
+| server do 37 | miasmaboltcloudmaker | `0x140401BB0` | - | verified source | read: matches |
 | server do 38 | flamewave | `0x140402210` | - | verified source | not read |
-| server do 39 | abysscenter, abyssexplode | `0x140404410` | - | verified source | not read |
+| server do 39 | abysscenter, abyssexplode | `0x140404410` | - | verified source | read: matches (same calls, period, filter 0xA783, first-pulse flag) |
 | server do 41 | miasma clouds | `0x140402640` | - | 93847 source | read: period InitSteps, Param1 link or area pulse; matches |
 | server do 42 | flamewaveunveiling | `0x140402010` | - | verified source | not read |
 | server do 43 | the makers | `0x140402F00` | - | parked source, 0258 | read in part: one sub-missile, then the callback hands it to the channel list (0258) |
@@ -252,7 +254,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | server do 45 | miasmachains | `0x140404B70` | - | parked source | read: matches for 3.4's rows (it flies while its data +0x3C is 1, set by do 43 when Param4 > 0, as miasmachainsmaker's) |
 | server hit 34 | echoingstrike | `0x1403FD360` | - | 0165, 0255 | read: matches since 0255 |
 | server hit 41 | miasmabolt, miasmachains | `0x140403790` | - | written from what it creates, 0262 | read: matches since 0262 (the jump never runs for these rows; Param1's attach not ported, unused) |
-| server hit 42 | bladewarp | `0x1403FDC50` | - | parked source | not read |
+| server hit 42 | bladewarp | `0x1403FDC50` | - | 0265 (#573) | read: later blades don't warp; fixed in 0265 |
 | server hit 49 | heraldspawner | `0x1403FF9B0` | - | the engine's own (docs/HERALDS.md) | read in 0255: the Terror Zone queue not ported |
 | server hit 60 | colossal throwing axe | `0x1403FD9A0` | matched | 0152 | matched in 2R: hit 38's burst with result bit 2; matches |
 | damage 15 | holybolt, fistoftheheavensbolt | `0x140400D00` | - | 0200 (from 93847 `0x1404544C0`) | not read |
