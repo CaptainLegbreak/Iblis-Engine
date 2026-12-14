@@ -1008,7 +1008,8 @@ hit mode; a stunned unit always is); the Darkening's gives Diablo's: a monster a
 Diablo class at its level. While it is asked a melee blow's damage (phases 1 and 2), `HitAttackerStat` gives the
 player's whole value of an itemstatcost.txt stat by its name (engine/patches/0359-hit-attacker-stat.patch), for a mod's
 own item stats: the Darkening's Jester's and "of devastation"; `HitAttackerLoseLife` takes life from him, down to 1
-(engine/patches/0360-hit-attacker-life.patch), as Hellfire's "of peril" does.
+(engine/patches/0360-hit-attacker-life.patch), as Hellfire's "of peril" does; in phase 1 `HitDefenderClone` makes a copy
+of the monster hit beside it, a plain one only (engine/patches/0361-hit-defender-clone.patch), as Doppelganger's does.
 
 A place's `"walkOnly": true` (engine/patches/0315-walk-only.patch) has every player walk there when told to run,
 as nobody runs in Diablo's dungeons.
