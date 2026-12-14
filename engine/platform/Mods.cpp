@@ -7591,26 +7591,33 @@ thread_local const IblisItemUseSide* gpItemUseSide;
 }
 
 // An item's requirement from a mod (engine/patches/0066): the item.requirement behaviour registered as
-// "requirement:<code>", asked on the client when the item's tooltip is made; 1 with the stat, value and label filled
+// "requirement:<code>", asked on the client when the item's tooltip is made, and on both sides by
+// ITEMS_CheckRequirements (0357); 1 with the stat, value and label filled
 extern "C" int IBLIS_ModItemRequirement(const char* szCode, IblisItemRequirement* pReq)
 {
     if (!szCode || !pReq || !State().bActive)
         return 0;
     static std::map<std::string, void*> aFound;   // by code: the behaviour or null
+    static std::mutex tLock;   // the client's and the server's threads both ask (ITEMS_CheckRequirements, 0357)
     const std::string sKey = Lower(szCode);
-    auto it = aFound.find(sKey);
-    if (it == aFound.end())
+    void* pfnFound = nullptr;
     {
-        void* pfn = nullptr;
-        for (const auto& tBehaviour : Behaviours())
-            if (tBehaviour.second.sKind == "item.requirement" && _stricmp(tBehaviour.first.c_str(), ("requirement:" + sKey).c_str()) == 0)
-                pfn = tBehaviour.second.pfn;
-        it = aFound.emplace(sKey, pfn).first;
+        std::lock_guard<std::mutex> tGuard(tLock);
+        auto it = aFound.find(sKey);
+        if (it == aFound.end())
+        {
+            void* pfn = nullptr;
+            for (const auto& tBehaviour : Behaviours())
+                if (tBehaviour.second.sKind == "item.requirement" && _stricmp(tBehaviour.first.c_str(), ("requirement:" + sKey).c_str()) == 0)
+                    pfn = tBehaviour.second.pfn;
+            it = aFound.emplace(sKey, pfn).first;
+        }
+        pfnFound = it->second;
     }
-    if (!it->second)
+    if (!pfnFound)
         return 0;
     pReq->nSize = sizeof(*pReq);
-    return reinterpret_cast<IblisItemRequirementFn>(it->second)(pReq) ? 1 : 0;
+    return reinterpret_cast<IblisItemRequirementFn>(pfnFound)(pReq) ? 1 : 0;
 }
 
 // "label:<objects.txt Name>", asked on the client wherever an object of that row is named (engine/patches/0355); 1 when
