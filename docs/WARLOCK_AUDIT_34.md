@@ -118,8 +118,8 @@ All four are fixed in the next patches (2026-12-14):
   session).
 - **Server do 160 (Blood Boil):** 3.4 spares a demon whose life after the cost would be under one whole point. The
   engine spares one whose life would be under 1/256 of a point.
-  Unsettled (2026-12-14): the table below reads do 160 as matching, and 93847's verified pet callback
-  (`0x140521320`) has the engine's test (`life <= cost + 1`, in 1/256 points). To be read again in 3.4 before changing.
+  Settled (2026-12-14, from the decoded image): 3.4's pet callback `0x1404552B0` spares the demon when life minus
+  the cost is under 0x100, and rolls each demon's damage on its own. Fixed in 0270.
 - **Server do 158 (Bind Demon's roll):** 3.4 evaluates monpet's `bindchancecalc` itself, each do, against
   `seed % 100`. The engine writes that formula by hand and rolls a twelfth of it, its reading of the calc's
   every-12th-tick gate. The two match in expectation, not roll by roll. 93847's console override and roll log are gone
@@ -196,7 +196,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | do 157 | the Sigils | `0x140451500` | - | 0033, 0256 | read: matches since 0256 |
 | do 158 | Bind Demon | `0x140453050` | - | parked source | read: roll differs in form (above) |
 | do 159 | Consume | `0x140454A90` | - | parked source | read: matches apart from the cast id stat (202) on its list |
-| do 160 | Blood Boil | `0x1404556C0` | - | verified source | read: matches (life floor) |
+| do 160 | Blood Boil | `0x1404556C0` | - | verified source, 0270 | read: the life floor (256) and the damage per demon, as the engine's since 0270 |
 | do 161 | Engorge | `0x140455B80` | - | verified source | same shape |
 | do 162 | Health Link | `0x140456AB0` | - | 0264 (#572) | read: fixed in 0264 |
 | do 163 | (no 3.4 row) | `0x140457810` | - | verified source | not read |

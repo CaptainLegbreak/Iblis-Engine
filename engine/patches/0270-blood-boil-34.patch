@@ -1,0 +1,39 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 15:29:50.572719389 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 15:29:39.588910561 -0800
+@@ -3479,10 +3479,6 @@
+     const int nMode = nPets == 2 ? 1 : nPets == 3 ? 2 : 0;   // as D2R's: one pet, or four and more, take calc1
+     IblisBloodBoilArgs tArgs = {};
+     IblisBloodBoilArgs* pArgs = &tArgs;
+-    D2GAME_RollPhysicalDamage(pUnit, &pArgs->tDamage, nSkillId, nSkillLevel);
+-    D2GAME_RollElementalDamage(pUnit, &pArgs->tDamage, nSkillId, nSkillLevel);
+-    pArgs->tDamage.dwHitFlags |= pSkillsTxtRecord->dwHitFlags;
+-    pArgs->tDamage.wResultFlags = pSkillsTxtRecord->wResultFlags | 0x4001;
+ 
+     const int bTown = DUNGEON_IsRoomInTown(UNITS_GetRoom(pUnit));
+     for (int i = 0; i < nPets; ++i)
+@@ -3491,7 +3487,9 @@
+         const int nMaxLife = STATLIST_GetMaxLifeFromUnit(pPet);
+         const int nLife = STATLIST_UnitGetStatValue(pPet, STAT_HITPOINTS, 0);
+         const int nPercent = SKILLS_EvaluateSkillFormula(pPet, pSkillsTxtRecord->dwCalc[nMode], nSkillId, nSkillLevel);
+-        if (nLife <= DATATBLS_ApplyRatio(nMaxLife, nPercent, 100) + 1)
++        // 3.4's pet callback (0x1404552B0, engine/patches/0270): a demon whose life after the cost would be under one
++        // whole point (256) is spared; the engine spared it only under 1/256 of a point, as 93847's 0x140521320 did
++        if (nLife - DATATBLS_ApplyRatio(nMaxLife, nPercent, 100) < 0x100)
+             continue;
+ 
+         if (nPercent > 0)
+@@ -3504,6 +3502,13 @@
+             SUNITDMG_ExecuteMissileDamage(pGame, pUnit, pPet, &tCost);
+         }
+ 
++        // 3.4 rolls each demon's blast on its own (0x1404552B0: 0x1403B5D90, 0x1403B5C20 per pet), where the engine
++        // rolled one for all of them (engine/patches/0270)
++        memset(&pArgs->tDamage, 0, sizeof(pArgs->tDamage));
++        D2GAME_RollPhysicalDamage(pUnit, &pArgs->tDamage, nSkillId, nSkillLevel);
++        D2GAME_RollElementalDamage(pUnit, &pArgs->tDamage, nSkillId, nSkillLevel);
++        pArgs->tDamage.dwHitFlags |= pSkillsTxtRecord->dwHitFlags;
++        pArgs->tDamage.wResultFlags = pSkillsTxtRecord->wResultFlags | 0x4001;
+         if (bTown)
+             continue;
+         const int nRange = SKILLS_EvaluateSkillFormula(pPet, pSkillsTxtRecord->dwAuraRangeCalc, nSkillId, nSkillLevel);
