@@ -109,8 +109,9 @@ All four are fixed in the next patches (2026-12-14):
     cast ids, so each missile hits as in 1.14d.
 - **Server do 166, the melee path (Mirrored Blades, `0x140458D00`):**
   - each hit after the first installs a callback on the attacker's combat entry for the target (functor
-    `0x141733EA0`), not modeled;
-  - durability is drained per hit in 3.4 and once in the engine.
+    `0x141733EA0`), ported in 0263 (#571);
+  - 3.4 resolves each hit before the next (`0x14039B150` per hit; only the first wears items). The engine queued
+    them all and resolved only the newest, so one hit landed: fixed in 0263 (#571).
 - **Server do 164 (Cleave):** 3.4 works out the arc in D2's 64 directions (`0x14028BD30`); the engine uses atan2 and
   radians. Units on the arc's edge can fall differently.
 - **Server do 160 (Blood Boil):** 3.4 spares a demon whose life after the cost would be under one whole point. The
@@ -124,9 +125,10 @@ All four are fixed in the next patches (2026-12-14):
   is the same for 3.4's rows: do 43 sets +0x3C to 1 (param type 9) when the maker's Param4 is above 0, and
   miasmachainsmaker's is 1.
 - **Server do 166's later blades and Mirrored Blades' later hits** carry an on-hit callback in 3.4 (`0x1403EFDF0`
-  through `0x141733EA0` → `0x140459340`). It rolls a stat as a percent chance and then, by calc7 or calc8 with calc9,
-  applies `0x1403C8020`, which scales a duration by the target's kind (player, hireling, monster, boss ×2). Not
-  ported, and not yet identified further.
+  through `0x141733EA0` → `0x140459340`). It stands in for the attacker's crushing blow (event function 16,
+  `0x1403C7F40`): `0x1403C8020` is 3.4's crushing blow with its divisors as arguments, and the callback passes the
+  hit skill's calc7 (melee) or calc8 (missile) for monsters and calc9 for players and hirelings, where event 16 passes
+  4, 10 and 10. Echoing Strike has none of those calcs, so its later blades never crush. Ported in 0263 (#571).
 - **Missile client hit 5 (echoingstrike):** 3.4's (matched in 2R, `0x1401257E0`) turns the client's blade copy with
   the same helper the server's hit 34 uses (`0x1402D8770`). The engine's slot 5 is empty (visual).
 - **Bind Demon:**
@@ -143,6 +145,7 @@ All four are fixed in the next patches (2026-12-14):
 | Echoing Strike's turn, client missiles 74-76 and hit 65 | missile hit 34 `0x1403FD360`, damage 16 `0x140401010` | 0255 (#559) |
 | Bind Demon: a superunique's own monpet row only | target test `0x140296EC0`, monpet loader `0x1402BB710` | 0257 (#562) |
 | Bind Demon's channel missile: kept, lengthened, remade, ended | `0x1403B7810`, do 43's callback `0x1404035E0`, `0x1403B7730` | 0258 (#563) |
+| Mirrored Blades' hits each resolved; later hits' and blades' crushing blow | `0x140458D00`, `0x140459340`, `0x1403C8020`, `0x1403EFDF0` | 0263 (#571) |
 
 ## The tables
 
@@ -190,7 +193,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | do 163 | (no 3.4 row) | `0x140457810` | - | verified source | not read |
 | do 164 | Cleave, Goatman Cleave | `0x140457CE0` | - | parked source | read: matches (arc in 64 directions) |
 | do 165 | Eldritch Blast | `0x140458340` | - | verified source | not read |
-| do 166 | Echoing Strike, Blade Warp, Mirrored Blades | `0x140459040` | - | parked sources, 0260 | read: matches since 0260 apart from the on-hit proc, blade index, cast ids and melee details |
+| do 166 | Echoing Strike, Blade Warp, Mirrored Blades | `0x140459040` | - | parked sources, 0260 | read: matches since 0263 apart from the blade index and cast ids |
 | do 167 | Miasma Chains | `0x140459A50` | - | verified source | read: matches (the engine adds the target unit for its do 43) |
 | do 168 | Talic's Whirlwind | `0x140472250` | - | verified source | not read |
 | do 169 | UberAncientsHeal | `0x140478CE0` | - | verified source | not read |
