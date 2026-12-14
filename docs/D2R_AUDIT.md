@@ -6,6 +6,9 @@ docs/RESURRECTED.md). Each feature was compared with D2R build 93847's code (the
 
 The audit was asked for by the owner. Claude made it.
 
+A later audit compares the Warlock's functions with D2R 3.4's own code (build 95032, the retail image Iblis 2R
+reconstructs): docs/WARLOCK_AUDIT_34.md (2026-12-14).
+
 ## How it was checked
 
 - **Function coverage.** Every function number in D2R's skills.txt and missiles.txt (server and client start, do, hit and damage) was
