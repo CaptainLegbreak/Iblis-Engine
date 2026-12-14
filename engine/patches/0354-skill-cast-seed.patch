@@ -1,0 +1,33 @@
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-14 07:48:35.714186055 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-14 08:35:07.174875833 -0800
+@@ -2815,6 +2815,17 @@
+     }
+     tState.nLevelId = DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit));
+     tState.nDifficulty = pGame->nDifficulty;
++    {   // Iblis Engine (0354): the game's seed and the level's origin, as an object.operate gets them (ObjMode.cpp)
++        D2ActiveRoomStrc* pCasterRoom = UNITS_GetRoom(pUnit);
++        if (pCasterRoom && pCasterRoom->pDrlgRoom && pCasterRoom->pDrlgRoom->ptDrlgLevel)
++        {
++            D2DrlgLevelStrc* pLevel = pCasterRoom->pDrlgRoom->ptDrlgLevel;
++            tState.nOriginX = 5 * pLevel->nPosX;
++            tState.nOriginY = 5 * pLevel->nPosY;
++            if (pLevel->pDrlg)
++                tState.nGameSeed = pLevel->pDrlg->dwGameLowSeed;
++        }
++    }
+     tState.nLife = STATLIST_UnitGetStatValue(pUnit, STAT_HITPOINTS, 0) >> 8;
+     tState.nMaxLife = STATLIST_GetMaxLifeFromUnit(pUnit) >> 8;
+     tState.nMana = STATLIST_UnitGetStatValue(pUnit, STAT_MANA, 0) >> 8;
+diff -ruN a/Source/Include/IblisModSkill.h b/Source/Include/IblisModSkill.h
+--- a/Source/Include/IblisModSkill.h	2026-12-14 07:48:35.712593072 -0800
++++ b/Source/Include/IblisModSkill.h	2026-12-14 08:35:07.173342505 -0800
+@@ -18,6 +18,8 @@
+     int nCharLevel, nStrength, nDexterity, nEnergy, nVitality;
+     unsigned int nSeed;          // the caster's seed, for its draws
+     const char* szCasterClass;   // playerclass.txt code for a player, monstats Id for a monster
++    unsigned int nGameSeed;      // Iblis Engine (0354): the game's seed, as for level.generate
++    int nOriginX, nOriginY;      // the caster's level's origin, in sub-tiles (5 x its tile position)
+ };
+ 
+ extern "C" void* IBLIS_ModSkillBehaviour(const char* szSkill);
