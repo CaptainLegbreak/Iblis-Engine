@@ -841,6 +841,10 @@ typedef struct IblisEngine
      * an item picked up into the inventory, belt or a hand sends a pickup event too, with nTargetX, nTargetY where it
      * lay. */
     unsigned int (*QuestItemLaid)(const char* szKey);
+    /* engine/patches/0359, from a combat.hit behaviour asked a player's blow's damage (bDamage, phases 1 and 2): his
+     * whole value of an itemstatcost.txt stat, by its Stat name (a mod's own item stat, as Diablo's Jester's); 0 for a
+     * stat that isn't there, and outside such a call. */
+    int (*HitAttackerStat)(const char* szStat);
 } IblisEngine;
 #define IBLIS_STAT_SET 0
 #define IBLIS_STAT_ADD 1
