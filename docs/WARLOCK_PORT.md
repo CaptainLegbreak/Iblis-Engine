@@ -681,8 +681,8 @@ D2RCore decompilation with the image functions it calls (the owner's matching, 2
   the caster toward the target, and its do 43 makes `binddemonchannel`. A start on the same target renews the state
   for 7 frames and counts a tick; on another target the state ends and the start fails.
 - **Missile server do 4** (`0x140455750`): the channel is stepped onto its bound unit each frame (`D2Common_10230`),
-  with no velocity. In town it does nothing more. It lasts while its owner has state 216 and ends when the state
-  does; D2R instead lengthens the maker on each renewal and cuts it short when the state goes.
+  with no velocity. In town it does nothing more. Its life is kept by the start and the state's end, as 3.4 keeps it
+  (engine/patches/0258; until then it lasted while its owner had state 216).
 - **Not ported:**
   - the caster's sequence rewind to frame 8 on each renewal (`UNITS_SetCurrentSequenceFrame`, `0x140490EF0`);
   - the client start 61 (the target test, then client start 58's overlay, sound and client state, and the
@@ -699,14 +699,20 @@ D2RCore decompilation with the image functions it calls (the owner's matching, 2
   - **The channel**, as the engine's: a player only; the state 216 list (20 frames, event 12 at its end) with stats
     350, 363 (1) and 84 (the target's GUID); a start on the same target renews it for 7 frames and counts a tick, on
     another ends the state and fails.
-  - **Not ported, each needing the maker's server do 43 (`0x140402F00`, 1,755 bytes, not read in full) or the client
-    start:** the maker is made at the target (origin the target, create flag 1, no target unit) and kept in the list
-    (stats 353 and 354, its type and GUID, `0x1402DD4B0`), with its target's type and GUID in its missile data
-    (+0x28, +0x2C); a renewal rewinds the caster to frame 8 (`0x140379390`, D2R's `D2GAME_SKILLS_RewindSkillEx`) and
-    gives the maker 7 more frames when it has fewer left than it has lived plus 7, or makes it again if it is gone;
-    the state's remove callback (`0x1403B7730`) ends the state, sets the caster's flag 0x40 when it is still using the
-    skill (so that cast's do 158 does not roll), and leaves the maker one frame. The engine's maker (do 43) makes the
-    channel on its first frame and ends, and the channel lasts while the state does (do 4).
+  - **The channel's missile** (engine/patches/0258): the list names a missile by stats 353 and 354
+    (`source_unit_type`, `source_unit_id`; `0x1402DD4B0` writes them and marks the missile with data flag 8). The
+    start names the maker it makes; the maker's do 43 hands each missile it makes to a callback (`0x1404035E0`),
+    which names that missile, the channel, in the maker's place when the maker was the named one. A renewal finds
+    the named missile (`0x1403B7670`): it gives it 7 more frames when it has fewer left than it has lived plus 7, or,
+    when it is gone, makes a maker again. The list's remove callback (`0x1403B7730`) ends the state, sets the
+    caster's flag 0x40 (1.14d's `UNITFLAG_SKSRVDOFUNC`, the do function done) when it is still using the skill, and
+    leaves the named missile one frame. The channel's own life is its range, 100 frames. 0258 does all of this; from
+    0170 to 0258 the channel lasted while its owner had state 216 (its do 4, which no longer checks the state).
+  - **Left as they are:** the maker is made at the target (origin the target, create flag 1, no target unit) with
+    its target's type and GUID in its missile data (+0x28, +0x2C), which 3.4's do 43 (`0x140402F00`, 1,755 bytes)
+    reads with the row's anchor type (Param1); the engine makes it at the caster toward the target, and its do 43
+    takes the maker's path target. A renewal rewinds the caster to frame 8 (`0x140379390`, D2R's
+    `D2GAME_SKILLS_RewindSkillEx`); the client would have to do the same, and D2R's client start 61 does not show it.
 - **Checked** with `-profile res -testlevel 2 -testdummy 19 -testskills 10 -testuse 382` and temporary logs: the
   start took the Fallen dummy, the maker (723) made the channel (724) aimed at it, and the channel stood on the
   dummy's spot until the state ended 20 frames later. Some runs never started the cast (see the PR).
