@@ -687,6 +687,26 @@ D2RCore decompilation with the image functions it calls (the owner's matching, 2
   - the caster's sequence rewind to frame 8 on each renewal (`UNITS_SetCurrentSequenceFrame`, `0x140490EF0`);
   - the client start 61 (the target test, then client start 58's overlay, sound and client state, and the
     "can't use this yet" line on a refusal).
+- **D2R 3.4's own start 64** (read from the retail image, engine/patches/0257): `0x140452F50` refreshes the caster's
+  path target (`0x140378760`: dropped if gone, or if it is an item equipped or in a belt (modes 1 and 2)), takes it
+  unless it is the caster, tests it (`0x140296EC0` with the level gate on) and runs the channel (`0x1403B7810`).
+  - **The target test** is the eight steps above. Its monpet row: a superunique's (monster type flag 2) comes only
+    from superuniques.txt's own link, which 3.4's monpet loader (`0x1402BB710`) sets for the superuniques monpet
+    names and leaves unset for the rest; any other monster's from its monstats row. A superunique monpet does not
+    name cannot be bound, whatever its monster: 0257 does so (`SKILLS_IblisBindHpOf`, in the start's test and in do
+    158), where 0226 let it take its monster's row. The row's `bindchancecalc` (+0x74) must be set, as the engine's
+    bindhp.
+  - **The channel**, as the engine's: a player only; the state 216 list (20 frames, event 12 at its end) with stats
+    350, 363 (1) and 84 (the target's GUID); a start on the same target renews it for 7 frames and counts a tick, on
+    another ends the state and fails.
+  - **Not ported, each needing the maker's server do 43 (`0x140402F00`, 1,755 bytes, not read in full) or the client
+    start:** the maker is made at the target (origin the target, create flag 1, no target unit) and kept in the list
+    (stats 353 and 354, its type and GUID, `0x1402DD4B0`), with its target's type and GUID in its missile data
+    (+0x28, +0x2C); a renewal rewinds the caster to frame 8 (`0x140379390`, D2R's `D2GAME_SKILLS_RewindSkillEx`) and
+    gives the maker 7 more frames when it has fewer left than it has lived plus 7, or makes it again if it is gone;
+    the state's remove callback (`0x1403B7730`) ends the state, sets the caster's flag 0x40 when it is still using the
+    skill (so that cast's do 158 does not roll), and leaves the maker one frame. The engine's maker (do 43) makes the
+    channel on its first frame and ends, and the channel lasts while the state does (do 4).
 - **Checked** with `-profile res -testlevel 2 -testdummy 19 -testskills 10 -testuse 382` and temporary logs: the
   start took the Fallen dummy, the maker (723) made the channel (724) aimed at it, and the channel stood on the
   dummy's spot until the state ended 20 frames later. Some runs never started the cast (see the PR).
@@ -812,9 +832,9 @@ sizes against 93847's (Iblis-Resurrected's function-table pairs):
 The slots 93847 lacked: server start 64 `0x140452F50` (Bind Demon), server do 157 `0x140451500` (the Sigils, ported in
 0256), missile damage 16 `0x140401010` (Echoing Strike, 0255), missile server hit 49 `0x1403FF9B0` and client do 77
 `0x14012F750` (the Herald spawner). Read so far:
-- **Server start 64** is short in 3.4: a target test (`0x140296EC0`, 388 bytes) and then a shared start
-  (`0x1403B7810`, 1,531 bytes, the channel's states, stats and missile). The engine's start 64 (0170) was written from
-  D2RCore's decompilation; checking it against these two is still to do.
+- **Server start 64** is short in 3.4: a target test (`0x140296EC0`, 388 bytes) and then the channel (`0x1403B7810`,
+  1,531 bytes). Checked against the engine's start 64 (0170) in engine/patches/0257; "Bind Demon's channel" below
+  has what differs.
 - **Server hit 49** (Herald spawner) has two ways: a Herald the Terror Zone system queued for the missile's level (a
   list on the game per level, the entry found by the missile's id: the monster and its parameter, spawned at the
   missile's spot when the missile is in that level, else kept for later), or the row's SHitCalc1 as a monstats index at
