@@ -1,0 +1,52 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-14 15:11:51.630355831 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-14 15:20:49.242204057 -0800
+@@ -1063,6 +1063,33 @@
+     return nStat >= 0 ? STATLIST_UnitGetStatValue(gpIblisHitAttacker, nStat, 0) : 0;
+ }
+ 
++// Iblis Engine (engine/patches/0361): the monster that blow lands on, for HitDefenderClone: with bDo 0, 1 when it can be
++// copied (a monster that is no unique, superunique, champion or boss; a unique's minions can, as Diablo's packs are
++// plain monsters); with bDo 1, the same, and a copy of it (its monstats row, full life) is made on the nearest free
++// place beside it once the blow's damage is known, as Hellfire's Doppelganger's AddDoppelganger does
++static thread_local D2UnitStrc* gpIblisHitDefender;
++static thread_local int gbIblisHitClone;
++D2UnitStrc* __fastcall D2GAME_SpawnMonster(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nMonsterId, int nAnimMode, int nMaxSearchRings, short nFlags); // 0x005B2F20
++extern "C" int IBLIS_HitDefenderClone(int bDo)
++{
++    D2UnitStrc* pDefender = gpIblisHitDefender;
++    if (!pDefender || pDefender->dwUnitType != UNIT_MONSTER || MONSTERUNIQUE_CheckMonTypeFlag(pDefender, 2 | 4 | 8)
++        || MONSTERS_IsBoss(0, pDefender))
++        return 0;
++    if (bDo)
++        gbIblisHitClone = 1;
++    return 1;
++}
++static void IBLIS_HitCloneMade(D2GameStrc* pGame, D2UnitStrc* pDefender)
++{
++    if (!gbIblisHitClone)
++        return;
++    gbIblisHitClone = 0;
++    D2ActiveRoomStrc* pRoom = pDefender ? UNITS_GetRoom(pDefender) : 0;
++    if (pGame && pRoom)
++        D2GAME_SpawnMonster(pGame, pRoom, CLIENTS_GetUnitX(pDefender), CLIENTS_GetUnitY(pDefender), (int)pDefender->dwClassId, 1, 4, 0);
++}
++
+ // Iblis Engine (engine/patches/0360): life (256ths) taken from that player by his own blow, as Hellfire's "of peril"
+ // takes it in PlrHitMonst: what he has less nLife when he has more, else 1 life left; 1 when taken
+ extern "C" int IBLIS_HitAttackerLoseLife(int nLife)
+@@ -1311,11 +1338,14 @@
+     {
+         const int nLevelId = IBLIS_UnitLevelId(pAttacker);
+         gpIblisHitAttacker = pAttacker;   // Iblis Engine (0359)
++        gpIblisHitDefender = pDefender;   // Iblis Engine (0361)
+         pDamage->dwPhysDamage = IBLIS_ModDamageFlat(nLevelId, 1, (int)pAttacker->dwClassId, STATLIST_UnitGetStatValue(pAttacker, STAT_LEVEL, 0),
+             STATLIST_UnitGetStatValue(pAttacker, STAT_STRENGTH, 0), STATLIST_UnitGetStatValue(pAttacker, STAT_DEXTERITY, 0),
+             (int)pDefender->dwClassId, STATLIST_UnitGetStatValue(pDefender, STAT_LEVEL, 0), IBLIS_WeaponKinds(pAttacker),
+             pDamage->dwPhysDamage, (unsigned int)SEED_RollInRange(&pAttacker->pSeed, 0, 0x7FFFFFFF));
+         gpIblisHitAttacker = 0;
++        gpIblisHitDefender = 0;
++        IBLIS_HitCloneMade(pGame, pDefender);   // Iblis Engine (0361)
+     }
+     if(nSrcDam!=128)
+     {

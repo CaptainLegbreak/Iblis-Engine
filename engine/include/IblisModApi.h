@@ -848,6 +848,11 @@ typedef struct IblisEngine
     /* engine/patches/0360, from the same call: life (256ths of a point) taken from that player by his own blow, what he
      * has less nLife when he has more, else 1 life left (Hellfire's "of peril"); 1 when taken. */
     int (*HitAttackerLoseLife)(int nLife);
+    /* engine/patches/0361, from a combat.hit behaviour asked a player's blow's damage in phase 1: with bDo 0, 1 when the
+     * monster it lands on can be copied (no unique, superunique, champion or boss); with bDo 1, the same, and a copy of
+     * it (its monstats row, full life) is made on the nearest free place beside it after the blow (Hellfire's
+     * Doppelganger's). */
+    int (*HitDefenderClone)(int bDo);
 } IblisEngine;
 #define IBLIS_STAT_SET 0
 #define IBLIS_STAT_ADD 1
