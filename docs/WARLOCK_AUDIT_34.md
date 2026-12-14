@@ -148,6 +148,8 @@ All four are fixed in the next patches (2026-12-14):
 | Mirrored Blades' hits each resolved; later hits' and blades' crushing blow | `0x140458D00`, `0x140459340`, `0x1403C8020`, `0x1403EFDF0` | 0263 (#571) |
 | Health Link: the caster's link limit and list, the sharing range | `0x140456180`, `0x140456AB0`, `0x140457120` | 0264 (#572) |
 | Eldritch Blast's hit, Sigil Death's calc2, Blood Oath's share, Blade Warp's later blades | `0x140457FF0`, `0x1404517E0`, `0x1404535B0`, `0x1403FDC50` | 0265 (#573) |
+| Health Link shares once per cast (keyed on the attacker within the frame) | `0x140456D30` | 0266 (#574) |
+| Bind Demon: a superunique's own monpet calc4 divisor (25-50) | monpet.txt calc4 | 0267 (#575) |
 
 ## The tables
 
@@ -211,7 +213,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | 35 | Blood Oath | `0x140453730` | - | 0265 (#573) | read: the share is raw life loss; fixed in 0265 |
 | 36 | the Hexes | `0x140453AD0` | - | parked source | read: matches; 3.4 also registers hextrigger (15) on Hex Purge's target, which never fires in the engine |
 | 37 | Psychic Ward (damagedinmelee) | `0x140453E70` | - | 0259 | read: matches since 0259 (no cast id) |
-| 38 | Health Link | `0x140457120` | - | 0264 (#572) | read: range is aurarangecalc, not calc2; fixed in 0264 (cast-id record left) |
+| 38 | Health Link | `0x140457120` | - | 0264 (#572), 0266 (#574) | read: range is aurarangecalc, not calc2; fixed in 0264; once per cast in 0266 |
 | 39 | Hex Purge | `0x1404595D0` | - | verified source | read: matches (no cast id) |
 | 40 | Psychic Ward (absorbdamage) | `0x140454040` | - | 0259 | read: matches since 0259 |
 
@@ -300,3 +302,11 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 4. Trace where missile data +0x30 is set for Miasma Chains and Miasma Bolt, then port hit 41's jump (`0x1403F9E60`).
 5. Read the "not read" rows, verified-source ports first by gameplay weight: events 34-36, 38 and 39; server do 159,
    162 and 165; then the client functions.
+
+## Cast ids (survey, 2026-12-14)
+
+3.4 keeps a cast id at unit +0x12c, handed out from a game counter (+0x16c); about 80 functions write it, damage
+carries it (+0x12c), and state lists record it as stat 202 (modifierlist_castid). The only Warlock behaviour found to
+depend on it is Health Link's once-per-cast sharing, ported in 0266 without cast ids (keyed on the attacker within the
+frame, which is what 3.4's read of the attacker's current id amounts to). Echoing Strike's fresh id per blade (Param12)
+changes nothing in the engine, where every missile hits on its own. No general "one hit per cast" rule was found.
