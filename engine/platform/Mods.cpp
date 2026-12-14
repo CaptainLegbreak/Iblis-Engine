@@ -245,6 +245,7 @@ struct Mod
     std::map<std::string, std::string> aUiArt;   // "uiArt": what -> file, the screens of its "ui": "diablo" places (0075)
     std::vector<std::string> aEvents;   // "events": the D2R events it turns on, as "pandemonium" (IBLIS_ModEvent)
     std::vector<std::string> aLitMissiles;   // "litMissiles": missiles.txt rows still lit in an "unlitMissiles" place (0352)
+    std::vector<std::string> aIdentifiedTypes;   // "identifiedTypes": itemtypes.txt codes always made identified (0356)
     int nSharedStashPages = 0;          // "sharedStashPages": D2R's shared stash and its page count (IBLIS_ModSharedStashPages)
     struct AdvStashSlot { char szCode[5]; int nTab, nX, nY, nWidth, nHeight; };
     std::vector<AdvStashSlot> aAdvStash;   // "advancedStash": D2R's gem, material and rune tabs (IBLIS_ModAdvStash...)
@@ -942,6 +943,17 @@ void ReadManifest(Mod& tMod)
     tMod.aLoadBefore = IdList(tMod, tManifest, "loadBefore");
     tMod.aIncompatible = IdList(tMod, tManifest, "incompatible");
     tMod.aEvents = IdList(tMod, tManifest, "events");
+    if (const Json* pIdent = tManifest.Get("identifiedTypes"))   // 0356
+    {
+        if (pIdent->eType != Json::Array)
+            Fail("The mod \"" + tMod.sId + "\": \"identifiedTypes\" in manifest.json is a list of itemtypes.txt codes.");
+        for (const Json& tItem : pIdent->aItems)
+        {
+            if (tItem.eType != Json::String || tItem.sValue.empty() || tItem.sValue.size() > 4)
+                Fail("The mod \"" + tMod.sId + "\": \"identifiedTypes\" in manifest.json lists something that isn't an itemtypes.txt code.");
+            tMod.aIdentifiedTypes.push_back(tItem.sValue);
+        }
+    }
     if (const Json* pLit = tManifest.Get("litMissiles"))   // 0352
     {
         if (pLit->eType != Json::Array)
@@ -3083,6 +3095,18 @@ extern "C" int IBLIS_ModPlaceLightThroughWalls(int nLevelId)
                     snThrough = 1;
     return snThrough;
 }
+// The itemtypes.txt codes every mod names in "identifiedTypes" (engine/patches/0356), at most nMax: an item of one of
+// those types is made identified, whatever its quality
+extern "C" int IBLIS_ModIdentifiedTypes(const char** aszCodes, int nMax)
+{
+    int n = 0;
+    for (const auto& pMod : State().aMods)
+        for (const std::string& sCode : pMod->aIdentifiedTypes)
+            if (n < nMax)
+                aszCodes[n++] = sCode.c_str();
+    return n;
+}
+
 extern "C" int IBLIS_ModMissileLit(const char* szMissile)
 {
     if (!szMissile)
