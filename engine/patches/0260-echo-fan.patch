@@ -1,0 +1,65 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 09:59:43.429956702 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-14 09:59:37.144325645 -0800
+@@ -4410,8 +4410,11 @@
+ // parked; with 0x140523370 and 0x1405230A0, parked, from their sources). docs/WARLOCK_PORT.md "Echoing Strike".
+ // - calc5 attacks (none, no cast); calc6 the damage percent the others take (all but the first when Param11 is set).
+ // - With a missile (srvmissilea): calc5 of it toward the target point, the first straight, the others stepped to
+-//   either side of the line, 1, -1, 2, -2... (lobbed when the skill lobs). D2R scales a missile damage stat of its own
+-//   by calc6; here calc6 - 100 goes to the missile's damagepercent, as 1.14d's SKILLS_AddDamagePercentBonus does.
++//   either side of the line, 1, -1, 2, -2... (lobbed when the skill lobs). Since engine/patches/0260, from 3.4's own
++//   (0x1404587F0): calc1 goes to each blade's damagepercent; calc6 is its skill_missile_damage_scale (stat 360),
++//   where it was calc6 - 100 on damagepercent; a close aim point still spreads the blades. Not done: the blade index
++//   3.4 keeps in the missile, its cast ids, and the on-hit callback (0x1403EFDF0) it gives every blade after the
++//   first (calc7-calc9's proc, 0x140459340).
+ // - Without one (Mirrored Blades): calc5 melee hits on the target, as 1.14d's Whirlwind hits, all but the first
+ //   with the skill's source damage scaled by calc6. D2R's ranged-weapon branch (0x1403B7490) is not ported.
+ D2UnitStrc* __fastcall SKILLS_CreateMissileAtOffset(D2GameStrc* pGame, int nMissileId, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nX, int nY, int nTargetX, int nTargetY, int bCheckItemQuantity); // 0x0056ECB0
+@@ -4437,8 +4440,23 @@
+         int nTargetY = 0;
+         if (!D2GAME_GetXAndYFromTargetUnit(pGame, pUnit, &nTargetX, &nTargetY))
+             return 0;
+-        int nStepX = nTargetY - CLIENTS_GetUnitY(pUnit);
+-        int nStepY = -(nTargetX - CLIENTS_GetUnitX(pUnit));
++        const int nBladeBonus = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
++        // 3.4 (0x1404587F0, engine/patches/0260): a close aim point is first scaled up (x4 under 2 subtiles, then x2
++        // under 4), so the side step does not come out 0 and the blades still spread
++        int nAimX = nTargetX - CLIENTS_GetUnitX(pUnit);
++        int nAimY = nTargetY - CLIENTS_GetUnitY(pUnit);
++        if (nAimX * nAimX + nAimY * nAimY < 4)
++        {
++            nAimX *= 4;
++            nAimY *= 4;
++        }
++        if (nAimX * nAimX + nAimY * nAimY < 16)
++        {
++            nAimX *= 2;
++            nAimY *= 2;
++        }
++        int nStepX = nAimY;
++        int nStepY = -nAimX;
+         while (nStepX * nStepX + nStepY * nStepY > 3)
+         {
+             nStepX /= 2;
+@@ -4459,8 +4477,19 @@
+             D2UnitStrc* pMissile = (pSkillsTxtRecord->nFlags[0] & gdwBitMasks[1])   // lob
+                 ? SKILLS_CreateMissileFromOrigin(pGame, nMissile, pUnit, nSkillId, nSkillLevel, nOffsetX, nOffsetY, nTargetX + nOffsetX, nTargetY + nOffsetY, 0)
+                 : SKILLS_CreateMissileAtOffset(pGame, nMissile, pUnit, nSkillId, nSkillLevel, nOffsetX, nOffsetY, nTargetX + nOffsetX, nTargetY + nOffsetY, 0);
+-            if (pMissile && nPercent > 0 && nPercent != 100 && (i || !bFirstFull))
+-                STATLIST_SetUnitStat(pMissile, STAT_DAMAGEPERCENT, STATLIST_UnitGetStatValue(pMissile, STAT_DAMAGEPERCENT, 0) + nPercent - 100, 0);
++            if (!pMissile)
++                continue;
++            // 3.4 (0x1402DCDD0, engine/patches/0260): calc1 added to the blade's damagepercent (Echoing Strike's
++            // ln12: 30, and 5 more for each level past the first)
++            if (nBladeBonus)
++                STATLIST_SetUnitStat(pMissile, STAT_DAMAGEPERCENT, STATLIST_UnitGetStatValue(pMissile, STAT_DAMAGEPERCENT, 0) + nBladeBonus, 0);
++            // calc6 as the blade's skill_missile_damage_scale (stat 360, read by MISSMODE_FillDamageParams since 0196):
++            // the scale it took from its owner times calc6/100, or calc6; all blades but the first when Param11 is set
++            if (nPercent != 100 && (i || !bFirstFull) && 360 < sgptDataTables->nItemStatCostTxtRecordCount)
++            {
++                const int nScale = STATLIST_UnitGetStatValue(pMissile, 360, 0);
++                STATLIST_SetUnitStat(pMissile, 360, nScale ? nScale * nPercent / 100 : nPercent, 0);
++            }
+         }
+         return 1;
+     }
