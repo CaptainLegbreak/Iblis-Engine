@@ -1,0 +1,136 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-13 02:40:45.464006718 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-13 02:42:21.189370673 -0800
+@@ -913,6 +913,9 @@
+     int (*pfnKill)(void* pGame, int nLevelId, const char* szMonster, int bDrop);
+     // since 0340: a stat of every living monster of one monstats Id in a level of the game changed
+     int (*pfnStat)(void* pGame, int nLevelId, const char* szMonster, int nStat, int nValue, int nOp);
++    // since 0345: a ground item's bytes; an item made from them on a sub-tile near the event (-1 out of play)
++    int (*pfnItemBytes)(void* pGame, unsigned int nItemId, unsigned char* pBuffer, int nMax);
++    int (*pfnItemLay)(void* pGame, void* pAt, int nX, int nY, const unsigned char* pBytes, int nSize);
+ };
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+ #include "IblisModItem.h"   // Iblis Engine: IBLIS_ItemUserSide, IBLIS_SkillUserBegin and End (0176)
+@@ -1110,6 +1113,20 @@
+ // Iblis Engine: a quest's monster laid to rest (0335; Diablo's M_StartKill(i, -1), Lachdanan given the Golden Elixir):
+ // each monster of szMonster in level nLevelId of the game, not already dying or dead, dies where it stands with no killer
+ // (no experience); its treasure drops when bDrop, else nothing (UNITFLAG_NOTC)
++extern "C" int IBLIS_ItemBytes(void* pG, unsigned int nItemId, unsigned char* pBuffer, int nMax);   // UNIT/SUnitInactive.cpp (0345)
++extern "C" unsigned int IBLIS_ItemFromBytesInRoom(void* pG, void* pR, int nX, int nY, const unsigned char* pBytes, int nSize);
++// Iblis Engine: a kept item laid on a sub-tile of a room near the event (0345): its new unit id, -1 when no room in play
++// there holds the sub-tile (the mod side keeps it for when the room fills), 0 when it could not be made
++static int IBLIS_QuestItemLaySide(void* pG, void* pA, int nX, int nY, const unsigned char* pBytes, int nSize)
++{
++    D2UnitStrc* pAt = (D2UnitStrc*)pA;
++    if (!pG || !pAt || !UNITS_GetRoom(pAt))
++        return -1;
++    D2ActiveRoomStrc* pRoom = COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom(pAt), nX, nY);
++    if (!pRoom)
++        return -1;
++    return (int)IBLIS_ItemFromBytesInRoom(pG, pRoom, nX, nY, pBytes, nSize);
++}
+ static int IBLIS_QuestKillSide(void* pG, int nLevelId, const char* szMonster, int bDrop)
+ {
+     D2GameStrc* pGame = (D2GameStrc*)pG;
+@@ -1286,7 +1303,8 @@
+                              &IBLIS_QuestSquaresSide, &IBLIS_QuestMenuSide, &IBLIS_QuestItemSide,
+                              &IBLIS_QuestLevelSquareSide, nGameSeed, &IBLIS_QuestCinematicSide, &IBLIS_QuestEndingSide,
+                              bPlayer ? (const void*)&tUserSide : 0, &IBLIS_QuestMenuTextSide,
+-                             &IBLIS_QuestGiveItemSide, &IBLIS_QuestKillSide, &IBLIS_QuestStatSide };
++                             &IBLIS_QuestGiveItemSide, &IBLIS_QuestKillSide, &IBLIS_QuestStatSide, &IBLIS_ItemBytes,
++                             &IBLIS_QuestItemLaySide };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-13 02:40:45.469878660 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-13 02:42:21.190681146 -0800
+@@ -1893,6 +1893,7 @@
+ extern "C" int IBLIS_ModQuestItemRemoved();   // Iblis Engine: engine/platform/Mods.cpp (0337)
+ extern "C" int IBLIS_TakeDropTarget(void* pGame, unsigned int nUnitId, int* pnX, int* pnY);   // Iblis Engine: PLAYER/PlrTrade.cpp (0339)
+ extern "C" void IBLIS_ModQuestSetTarget(int nX, int nY);   // Iblis Engine: engine/platform/Mods.cpp (0339)
++extern "C" int IBLIS_ModHasQuestEvents();   // Iblis Engine: engine/platform/Mods.cpp (0117)
+ void __fastcall D2GAME_PickupItemEx(D2GameStrc* ptGame, D2UnitStrc* hUnit, int nItemGUID, int* pItemStatus)
+ {
+     D2_ASSERT(ptGame, 1368);
+@@ -1936,6 +1937,7 @@
+     }
+     else
+     {
++        const int nLayX = CLIENTS_GetUnitX(pItem), nLayY = CLIENTS_GetUnitY(pItem);   // Iblis Engine: where it lay (0345)
+         UNITS_FreeCollisionPath(pItem);
+         UNITROOM_RemoveUnitFromRoom(pItem);
+         pItem->dwFlags &= ~UNITFLAG_TARGETABLE;
+@@ -1947,6 +1949,8 @@
+         pItem->dwFlags &= ~UNITFLAG_ISRESURRECT;
+         INVENTORY_AddItemToTradeInventory(hInventory, pItem);
+         QUESTS_ItemPickedUp(ptGame, hUnit, pItem);
++        if (IBLIS_ModHasQuestEvents())   // Iblis Engine: the pickup event's nTargetX, nTargetY (0345)
++            IBLIS_ModQuestSetTarget(nLayX, nLayY);
+         IBLIS_ItemQuestEvent(ptGame, hUnit, pItem, hUnit, 3);   // Iblis Engine: the quest.event behaviours (0117)
+     }
+ 
+diff -ruN a/Source/D2Game/UNIT/SUnitInactive.cpp b/Source/D2Game/UNIT/SUnitInactive.cpp
+--- a/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-13 02:40:45.457248423 -0800
++++ b/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-13 03:04:44.110870033 -0800
+@@ -1541,4 +1541,59 @@
+     }
+ }
+ 
+-
++// Iblis Engine: a ground item kept by a mod (0345; Hellfire's Cornerstone of the World keeps the item laid on it between
++// games, CornerstoneSave): its bytes as an inactive room keeps them (SUNITINACTIVE_CompressInactiveItem: with its socketed
++// items), and an item made from such bytes on a sub-tile of a room in play (SUNITINACTIVE_RestoreInactiveItem's way),
++// lying there with no removal time
++extern "C" int IBLIS_ItemBytes(void* pG, unsigned int nItemId, unsigned char* pBuffer, int nMax)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    D2UnitStrc* pItem = pGame && pBuffer && nMax > 0 ? SUNIT_GetServerUnit(pGame, UNIT_ITEM, nItemId) : 0;
++    if (!pItem || pItem->dwUnitType != UNIT_ITEM || pItem->dwAnimMode != 3)   // IMODE_ONGROUND
++        return 0;
++    return ITEMS_SerializeItemToBitstream(pItem, pBuffer, nMax, 1, 1, 0);
++}
++extern "C" unsigned int IBLIS_ItemFromBytesInRoom(void* pG, void* pR, int nX, int nY, const unsigned char* pBytes, int nSize)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    D2ActiveRoomStrc* pRoom = (D2ActiveRoomStrc*)pR;
++    if (!pGame || !pRoom || !pBytes || nSize <= 0)
++        return 0;
++    unsigned char aBytes[4096];
++    if (nSize > (int)sizeof(aBytes))
++        return 0;
++    memcpy(aBytes, pBytes, nSize);
++    unsigned char* pBitstream = aBytes;
++    unsigned int nAvailableSize = (unsigned int)nSize;
++    D2ItemSaveStrc tItemSave;
++    unsigned int nUsed;
++    if (!ITEMS_GetCompactItemDataFromBitstreamDefault(pBitstream, nAvailableSize, 1, &tItemSave))
++        return 0;
++    tItemSave.nX = nX;
++    tItemSave.nY = nY;
++    D2UnitStrc* pItem = ITEMS_CreateItemFromBitstream(pGame, pRoom, pBitstream, nAvailableSize, 1, &tItemSave, &nUsed, 0x60);
++    if (!pItem)
++        return 0;
++    pBitstream += nUsed;
++    nAvailableSize -= nUsed;
++    pItem->pItemData->dwActionStamp = 0;
++    UNITROOM_RefreshUnit(pItem);   // told to the clients of a room in play, as a planned item (Unknown_0054DAC0.cpp)
++    if (tItemSave.nItemFileIndex)
++    {
++        D2InventoryStrc* pInventory = pItem->pInventory;
++        if (!pInventory)
++            pInventory = INVENTORY_AllocInventory(0, pItem);
++        for (int i = 0; i < tItemSave.nItemFileIndex && nAvailableSize; ++i)
++        {
++            ITEMS_GetCompactItemDataFromBitstreamDefault(pBitstream, nAvailableSize, 1, &tItemSave);
++            D2UnitStrc* pSocketable = ITEMS_CreateItemFromBitstream(pGame, 0, pBitstream, nAvailableSize, 1, &tItemSave, &nUsed, 0x60);
++            if (!pSocketable)
++                break;
++            pBitstream += nUsed;
++            nAvailableSize -= nUsed;
++            INVENTORY_PlaceItemInSocket(pInventory, pSocketable, 1);
++            D2GAME_ITEMS_UpdateStatList(pGame, pSocketable, pItem);
++        }
++    }
++    return pItem->dwUnitId;
++}

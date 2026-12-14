@@ -1,0 +1,55 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-13 02:01:08.171547869 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-13 02:02:21.854532876 -0800
+@@ -911,6 +911,8 @@
+                        int nCharges, int nMaxCharges);
+     // since 0335: every monster of one monstats Id in a level of the game dies where it stands, with no killer
+     int (*pfnKill)(void* pGame, int nLevelId, const char* szMonster, int bDrop);
++    // since 0340: a stat of every living monster of one monstats Id in a level of the game changed
++    int (*pfnStat)(void* pGame, int nLevelId, const char* szMonster, int nStat, int nValue, int nOp);
+ };
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+ #include "IblisModItem.h"   // Iblis Engine: IBLIS_ItemUserSide, IBLIS_SkillUserBegin and End (0176)
+@@ -1124,6 +1126,33 @@
+     }
+     return nDying;
+ }
++// Iblis Engine: a quest changes a monster's stat (0340; Diablo's monster_some_crypt weakening Na-Krul once his tomes are
++// read): for each monster of szMonster in level nLevelId of the game, not dying or dead, its base stat nStat (layer 0)
++// is set to nValue (nOp 0), raised by nValue (1), made nValue percent of itself (2), or set to its own base stat nValue
++// (3: its life to its new maximum). Returns how many changed.
++static int IBLIS_QuestStatSide(void* pG, int nLevelId, const char* szMonster, int nStat, int nValue, int nOp)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    const int nClass = pGame && szMonster ? FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, szMonster, 0) : -1;
++    if (nClass < 0 || nStat < 0 || nStat >= sgptDataTables->nItemStatCostTxtRecordCount || nOp < 0 || nOp > 3)
++        return 0;
++    if (nOp == 3 && (nValue < 0 || nValue >= sgptDataTables->nItemStatCostTxtRecordCount))
++        return 0;
++    int nChanged = 0;
++    for (int i = 0; i < 128; ++i)
++        for (D2UnitStrc* pUnit = pGame->pUnitList[1][i]; pUnit; pUnit = SUNIT_GetNextUnitFromList(pUnit))
++        {
++            if ((int)pUnit->dwClassId != nClass || !UNITS_GetRoom(pUnit) || DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit)) != nLevelId
++                || pUnit->dwAnimMode == 0 || pUnit->dwAnimMode == 12)   // MONMODE_DEATH, MONMODE_DEAD
++                continue;
++            const int nWas = STATLIST_GetUnitBaseStat(pUnit, nStat, 0);
++            const int nNew = nOp == 0 ? nValue : nOp == 1 ? nWas + nValue
++                : nOp == 2 ? (int)((long long)nWas * nValue / 100) : STATLIST_GetUnitBaseStat(pUnit, nValue, 0);
++            STATLIST_SetUnitStat(pUnit, nStat, nNew, 0);
++            ++nChanged;
++        }
++    return nChanged;
++}
+ static int IBLIS_QuestCinematicSide(void* pG, void* pP, int nCinematic, int bLeave)
+ {
+     if (!pG || !pP || nCinematic <= 0)
+@@ -1252,7 +1281,7 @@
+                              &IBLIS_QuestSquaresSide, &IBLIS_QuestMenuSide, &IBLIS_QuestItemSide,
+                              &IBLIS_QuestLevelSquareSide, nGameSeed, &IBLIS_QuestCinematicSide, &IBLIS_QuestEndingSide,
+                              bPlayer ? (const void*)&tUserSide : 0, &IBLIS_QuestMenuTextSide,
+-                             &IBLIS_QuestGiveItemSide, &IBLIS_QuestKillSide };
++                             &IBLIS_QuestGiveItemSide, &IBLIS_QuestKillSide, &IBLIS_QuestStatSide };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,

@@ -1,0 +1,30 @@
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-13 00:31:54.577832881 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-13 00:31:54.613287479 -0800
+@@ -1890,6 +1890,7 @@
+ 
+ // 0x0055CF50
+ extern "C" void IBLIS_ItemQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pItem, D2UnitStrc* pAt, int nEvent);   // Iblis Engine (0117)
++extern "C" int IBLIS_ModQuestItemRemoved();   // Iblis Engine: engine/platform/Mods.cpp (0337)
+ void __fastcall D2GAME_PickupItemEx(D2GameStrc* ptGame, D2UnitStrc* hUnit, int nItemGUID, int* pItemStatus)
+ {
+     D2_ASSERT(ptGame, 1368);
+@@ -4224,6 +4225,18 @@
+     D2GAME_DropItem(ptGame, hUnit, item, room, dropPosition.x, dropPosition.y);
+     INVENTORY_SetCursorItem(hUnit->inventory, 0);
+     IBLIS_ItemQuestEvent((D2GameStrc*)ptGame, (D2UnitStrc*)hUnit, (D2UnitStrc*)item, (D2UnitStrc*)item, 4);   // Iblis Engine: the quest.event behaviours (0117)
++    // Iblis Engine: a mod's quest used the item up where it was dropped (0337; Diablo's InvPutItem placing nothing for
++    // Hellfire's Rune Bomb at the Hive's entrance): it goes from the ground as a picked-up gold pile does
++    if (IBLIS_ModQuestItemRemoved())
++    {
++        D2UnitStrc* pUsed = (D2UnitStrc*)item;
++        DUNGEON_AllocDrlgDelete(UNITS_GetRoom(pUsed), pUsed->dwUnitType, pUsed->dwUnitId);
++        UNITS_FreeCollisionPath(pUsed);
++        UNITROOM_RemoveUnitFromRoom(pUsed);
++        pUsed->dwFlags &= ~2;
++        ITEMS_RemoveFromAllPlayers((D2GameStrc*)ptGame, pUsed);
++        return;
++    }
+     if (D2GAME_CheckHasFilledSockets((D2UnitStrc*)item, ".\\ITEMS\\ItemMode.cpp", 0x85B)) ITEMS_SetItemFlag(item, 1, 1);
+     if (ITEMS_CheckItemFlag(item, 0x4000, 0x85E, ".\\ITEMS\\ItemMode.cpp")) ITEMS_SetItemFlag(item, 0x4000, 0);
+     ITEMMODE_MoveCubeContentsToInventory(ptGame, item, hUnit);

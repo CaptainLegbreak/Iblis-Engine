@@ -1,0 +1,159 @@
+diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
+--- a/Source/D2Client/UI/panel.cpp	2026-12-13 02:56:23.739788520 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-13 02:56:23.780363443 -0800
+@@ -3059,6 +3059,55 @@
+     return 1;
+ }
+ 
++// Iblis Engine: a mod's picture over the view (engine/patches/0347; Hellfire's doom.cpp doom_init, doom_draw and
++// doom_close: the Cathedral Map's MapZtown.CEL). The place's mod names it in "uiArt" (a key starting "picture"); it is
++// drawn on Diablo's 640 x 480 screen with its bottom left at 0, 351 (SCREEN_X, PANEL_Y - 1), over the view and under
++// nothing of the panel, until a left or right click or a key (LeftMouseDown, RightMouseDown, PressKey, PressEscKey),
++// which it takes.
++static struct IblisPictureStrc
++{
++    int bOn;
++    D2CelFileStrc* pCel;
++    char szKey[16];
++} gtIblisPicture;
++extern "C" void IBLIS_DiabloPictureShow(const char* szKey)
++{
++    const char* szFile = IBLIS_ModPlaceUiArt(IBLIS_QTextLevel(), szKey);
++    if (!szFile || !*szFile)
++        return;
++    D2CelFileStrc* pCel = GAME_LoadUiCelFile(szFile);
++    if (!pCel)
++        return;
++    gtIblisPicture.pCel = pCel;
++    int i = 0;
++    for (; szKey[i] && i < 15; ++i)
++        gtIblisPicture.szKey[i] = szKey[i];
++    gtIblisPicture.szKey[i] = 0;
++    gtIblisPicture.bOn = 1;
++}
++extern "C" void IBLIS_DiabloPictureDraw()
++{
++    if (!gtIblisPicture.bOn || !gtIblisPicture.pCel)
++        return;
++    const int nLeft = (gnScreenWidth - 640) / 2, nTop = gnScreenHeight - 480;
++    D2GfxDataStrc tCel;
++    memset(&tCel, 0, sizeof(tCel));
++    tCel.pCelFile = gtIblisPicture.pCel;
++    tCel.nFrame = 0;
++    TEXTURE_CelDraw(&tCel, nLeft, nTop + 351, -1, 5, 0);
++}
++static int IBLIS_DiabloPictureTakes(SMSGHANDLER_PARAMS* pMsg)
++{
++    if (!gtIblisPicture.bOn)
++        return 0;
++    if (pMsg->uMessage == 0x201 || pMsg->uMessage == 0x204 || pMsg->uMessage == 0x100)
++    {
++        gtIblisPicture.bOn = 0;
++        return 1;
++    }
++    return pMsg->uMessage == 0x202 || pMsg->uMessage == 0x205;   // its click's release too
++}
++
+ // a left click above the control panel or Esc closes the box and is taken (devilution diablo.cpp LeftMouseDown,
+ // PressEscKey)
+ static int IBLIS_DiabloQuestTextTakes(SMSGHANDLER_PARAMS* pMsg)
+@@ -3081,6 +3130,8 @@
+ static int __stdcall IBLIS_DiabloPanelFirst(void* pParams)
+ {
+     SMSGHANDLER_PARAMS* pMsg = (SMSGHANDLER_PARAMS*)pParams;
++    if (IBLIS_DiabloPictureTakes(pMsg))     // a mod's picture closed (0347)
++        return 1;
+     if (IBLIS_DiabloQuestTextTakes(pMsg))   // Diablo's quest box closed (0131)
+         return 1;
+     if (IBLIS_DiabloQuestLogTakes(pMsg))    // Diablo's quest log (0139)
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-13 02:56:23.751217896 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-13 02:56:23.782949649 -0800
+@@ -2334,6 +2334,7 @@
+ extern "C" void IBLIS_DiabloStoreScroll(int nUp, int nDown, int nPos, int nCount);
+ extern "C" void IBLIS_PlayModCinematic(int nCinematic, int bLeave);   // Iblis Engine: Unknown_00482C70.cpp (0169)
+ extern "C" void IBLIS_StartEnding(int nCinematic, int nTicks, int nX, int nY);   // Iblis Engine: GAME/Game.cpp (0174)
++extern "C" void IBLIS_DiabloPictureShow(const char* szKey);   // Iblis Engine: UI/panel.cpp (0347)
+ // Iblis Engine: a quest's sound held for a delay (0344), as Diablo's sfxdelay plays a line some ticks after a player
+ // comes into a level (PlayDungMsgs): up to 8 at once, each due at a GetTickCount time
+ struct IblisQuestLater
+@@ -2399,6 +2400,17 @@
+         gnIblisTerrorActs = (int)pPacket->dwParam;
+         return;
+     }
++    if (pPacket->nType == 117)
++    {
++        // Iblis Engine: a mod's picture over the view, by its "uiArt" key (D2Game/GAME/Clients.cpp; UI/panel.cpp, 0347)
++        char szKey[16];
++        int i = 0;
++        for (; i < 15 && pPacket->szText[i]; ++i)
++            szKey[i] = pPacket->szText[i];
++        szKey[i] = 0;
++        IBLIS_DiabloPictureShow(szKey);
++        return;
++    }
+     if (pPacket->nType == 108)
+     {
+         // Iblis Engine: Diablo's ending (D2Game/GAME/Clients.cpp; GAME/Game.cpp, 0174)
+diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
+--- a/Source/D2Client/UI/ui.cpp	2026-12-13 02:56:23.745675967 -0800
++++ b/Source/D2Client/UI/ui.cpp	2026-12-13 02:56:23.781757503 -0800
+@@ -2,6 +2,7 @@
+ extern "C" void IBLIS_DiabloStoreDraw();      // Iblis Engine: UI/panel.cpp (0154)
+ extern "C" int IBLIS_DiabloStoreOpen();       // Iblis Engine: UI/panel.cpp (0180)
+ extern "C" void IBLIS_DiabloQuestTextDraw();   // Iblis Engine: UI/panel.cpp (0131)
++extern "C" void IBLIS_DiabloPictureDraw();     // Iblis Engine: UI/panel.cpp (0347)
+ #ifndef D2_UINTPTR
+ #define D2_UINTPTR unsigned int
+ #endif
+@@ -3204,6 +3205,7 @@
+     IBLIS_DiabloQuestLogDraw();    // Iblis Engine: Diablo's quest log (UI/panel.cpp, 0139)
+     IBLIS_DiabloStoreDraw();       // Iblis Engine: Diablo's store box (UI/panel.cpp, 0154)
+     IBLIS_DiabloQuestTextDraw();   // Iblis Engine: Diablo's quest box (UI/panel.cpp, 0131)
++    IBLIS_DiabloPictureDraw();     // Iblis Engine: a mod's picture (UI/panel.cpp, 0347)
+     FONT_DrawQueuedFramedText();
+     // Iblis Engine: Diablo's store box hides what a hover names (a townsperson, a portal), as Diablo's store does (0180)
+     if (!IBLIS_DiabloStoreOpen())
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-13 02:56:23.756410265 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-13 02:56:23.784296243 -0800
+@@ -918,6 +918,8 @@
+     int (*pfnItemLay)(void* pGame, void* pAt, int nX, int nY, const unsigned char* pBytes, int nSize);
+     // since 0346: a missiles.txt row made at a sub-tile, owned by the event's player (or its unit)
+     int (*pfnMissile)(void* pGame, void* pOwner, const char* szMissile, int nX, int nY);
++    // since 0347: a mod's picture shown to the event's player, by its "uiArt" key
++    int (*pfnPicture)(void* pGame, void* pPlayer, const char* szKey);
+ };
+ extern "C" int IBLIS_QuestMissileAt(void* pG, void* pO, const char* szMissile, int nX, int nY);   // SKILLS/Skills.cpp (0346)
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+@@ -1118,6 +1120,21 @@
+ // (no experience); its treasure drops when bDrop, else nothing (UNITFLAG_NOTC)
+ extern "C" int IBLIS_ItemBytes(void* pG, unsigned int nItemId, unsigned char* pBuffer, int nMax);   // UNIT/SUnitInactive.cpp (0345)
+ extern "C" unsigned int IBLIS_ItemFromBytesInRoom(void* pG, void* pR, int nX, int nY, const unsigned char* pBytes, int nSize);
++// Iblis Engine: a mod's picture over the player's view (0347): event type 117, which 1.14d's server never sends, with
++// the "uiArt" key (at most 15 characters) as its text (D2Client/UI/text.cpp)
++static int IBLIS_QuestPictureSide(void* pG, void* pP, const char* szKey)
++{
++    if (!pG || !pP || !szKey || !*szKey)
++        return 0;
++    unsigned char aKey[16] = {};
++    int n = 0;
++    for (; szKey[n] && n < 15; ++n)
++        aKey[n] = (unsigned char)szKey[n];
++    if (szKey[n])
++        return 0;
++    IBLIS_SendEventWithText((D2UnitStrc*)pP, 117, 0, aKey, n + 1);
++    return 1;
++}
+ // Iblis Engine: a kept item laid on a sub-tile of a room near the event (0345): its new unit id, -1 when no room in play
+ // there holds the sub-tile (the mod side keeps it for when the room fills), 0 when it could not be made
+ static int IBLIS_QuestItemLaySide(void* pG, void* pA, int nX, int nY, const unsigned char* pBytes, int nSize)
+@@ -1307,7 +1324,7 @@
+                              &IBLIS_QuestLevelSquareSide, nGameSeed, &IBLIS_QuestCinematicSide, &IBLIS_QuestEndingSide,
+                              bPlayer ? (const void*)&tUserSide : 0, &IBLIS_QuestMenuTextSide,
+                              &IBLIS_QuestGiveItemSide, &IBLIS_QuestKillSide, &IBLIS_QuestStatSide, &IBLIS_ItemBytes,
+-                             &IBLIS_QuestItemLaySide, &IBLIS_QuestMissileAt };
++                             &IBLIS_QuestItemLaySide, &IBLIS_QuestMissileAt, &IBLIS_QuestPictureSide };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,

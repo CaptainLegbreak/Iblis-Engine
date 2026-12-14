@@ -1,0 +1,43 @@
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-13 16:13:22.714824979 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-13 16:13:22.753006779 -0800
+@@ -4646,6 +4646,8 @@
+         }
+ 
+         ITEMMODE_ClearTargetingFlags(pUnit, ".\\ITEMS\\ItemMode.cpp", 0x7A2);
++        // Iblis Engine (0351): where it lay, for the pickup event of whichever way it goes into the inventory
++        const int nLayX = CLIENTS_GetUnitX(pItem), nLayY = CLIENTS_GetUnitY(pItem);
+ 
+         if (!ITEMMODE_CanPickUpItem(ptGame, pUnit, pItem))
+         {
+@@ -4683,6 +4685,8 @@
+                 if (ITEMMODE_EquipItemAtResolvedBodyLocation(ptGame, pUnit, pItem, 0))
+                 {
+                     QUESTS_ItemPickedUp(ptGame, pUnit, pItem);
++                    if (IBLIS_ModHasQuestEvents())   // Iblis Engine: where it lay (0351, as 0345's for the cursor)
++                        IBLIS_ModQuestSetTarget(nLayX, nLayY);
+                     IBLIS_ItemQuestEvent(ptGame, pUnit, pItem, pUnit, 3);   // Iblis Engine: the quest.event behaviours (0117)
+                     return 1;
+                 }
+@@ -4720,6 +4724,9 @@
+                         UNITS_RefreshInventory(pUnit, 1);
+                     }
+ 
++                    if (IBLIS_ModHasQuestEvents())   // Iblis Engine: a pickup into the belt is a pickup too (0351)
++                        IBLIS_ModQuestSetTarget(nLayX, nLayY);
++                    IBLIS_ItemQuestEvent(ptGame, pUnit, pItem, pUnit, 3);
+                     return 1;
+                 }
+ 
+@@ -4729,6 +4736,11 @@
+             {
+                 if (ITEMMODE_PlaceItemAtFreeInventoryPosition(ptGame, 1, 0, ".\\ITEMS\\ItemMode.cpp", 0x7EF, pUnit, pItem))
+                 {
++                    // Iblis Engine (0351): the usual pickup, into the inventory, tells the quest.event behaviours as a
++                    // pickup to the cursor does (0117), with where the item lay
++                    if (IBLIS_ModHasQuestEvents())
++                        IBLIS_ModQuestSetTarget(nLayX, nLayY);
++                    IBLIS_ItemQuestEvent(ptGame, pUnit, pItem, pUnit, 3);
+                     return 1;
+                 }
+ 

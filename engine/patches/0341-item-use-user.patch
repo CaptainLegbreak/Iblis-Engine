@@ -1,0 +1,16 @@
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-13 02:07:29.070060649 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-13 02:07:35.446195798 -0800
+@@ -3184,7 +3184,12 @@
+     tState.nDifficulty = pGame->nDifficulty;
+     IblisItemUseSide tSide;
+     IBLIS_ItemUserSide(pGame, pUser, &tSide);
++    // Iblis Engine: the User commands act for the item's user too (0341), as for an object's or a quest's player: a
++    // Diablo elixir raising his base stats (UserAddStat)
++    void* apIblisSaved[3];
++    IBLIS_SkillUserBegin(pGame, pUser, apIblisSaved);
+     const int nResult = IBLIS_ModItemUse(apBehaviours[nRecord], &tState, &tSide);
++    IBLIS_SkillUserEnd(apIblisSaved);
+     if (nResult == 1)
+     {
+         ITEMMODE_ClearTargetingFlags(pUser, ".\\ITEMS\\ItemMode.cpp", 0x1060);

@@ -1,0 +1,104 @@
+diff -ruN a/Source/D2Client/UNIT/Player.cpp b/Source/D2Client/UNIT/Player.cpp
+--- a/Source/D2Client/UNIT/Player.cpp	2026-12-13 01:55:14.892087368 -0800
++++ b/Source/D2Client/UNIT/Player.cpp	2026-12-13 01:55:14.932530094 -0800
+@@ -1960,6 +1960,8 @@
+     return 1;
+ }
+ 
++extern "C" int IBLIS_ModHasQuestEvents();   // Iblis Engine: engine/platform/Mods.cpp (0117)
++#define IBLIS_DROP_TARGET_BUTTON 0x62      // Iblis Engine: the dropped item's clicked sub-tile (0339; D2Game PLAYER/PlrTrade.cpp)
+ // 0x004629A0
+ static int PLAYER_CmdLeftSkill(D2PlayerCmdStrc* pCmd)
+ {
+@@ -1984,6 +1986,10 @@
+     if (!pItem)
+         return 1;
+ 
++    // Iblis Engine: where the player clicked to drop it goes first, for a mod's quest (0339: Diablo's InvPutItem checks the
++    // cursor's square); only while a mod has quest events, so a stock server never sees the button
++    if (IBLIS_ModHasQuestEvents())
++        MSG_SendShorts(0x4F, IBLIS_DROP_TARGET_BUTTON, (short)(pCmd->nX & 0xFFFF), (short)(pCmd->nY & 0xFFFF));
+     MSG_SendDword(0x17, pItem->dwUnitId);
+     return 0;
+ }
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-13 01:55:14.902855585 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-13 01:55:14.935038010 -0800
+@@ -1891,6 +1891,8 @@
+ // 0x0055CF50
+ extern "C" void IBLIS_ItemQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pItem, D2UnitStrc* pAt, int nEvent);   // Iblis Engine (0117)
+ extern "C" int IBLIS_ModQuestItemRemoved();   // Iblis Engine: engine/platform/Mods.cpp (0337)
++extern "C" int IBLIS_TakeDropTarget(void* pGame, unsigned int nUnitId, int* pnX, int* pnY);   // Iblis Engine: PLAYER/PlrTrade.cpp (0339)
++extern "C" void IBLIS_ModQuestSetTarget(int nX, int nY);   // Iblis Engine: engine/platform/Mods.cpp (0339)
+ void __fastcall D2GAME_PickupItemEx(D2GameStrc* ptGame, D2UnitStrc* hUnit, int nItemGUID, int* pItemStatus)
+ {
+     D2_ASSERT(ptGame, 1368);
+@@ -4224,6 +4226,9 @@
+     if (!room) return;
+     D2GAME_DropItem(ptGame, hUnit, item, room, dropPosition.x, dropPosition.y);
+     INVENTORY_SetCursorItem(hUnit->inventory, 0);
++    int nIblisTargetX, nIblisTargetY;   // Iblis Engine: the sub-tile the player clicked to drop it, for the event (0339)
++    if (IBLIS_TakeDropTarget(ptGame, ((D2UnitStrc*)hUnit)->dwUnitId, &nIblisTargetX, &nIblisTargetY))
++        IBLIS_ModQuestSetTarget(nIblisTargetX, nIblisTargetY);
+     IBLIS_ItemQuestEvent((D2GameStrc*)ptGame, (D2UnitStrc*)hUnit, (D2UnitStrc*)item, (D2UnitStrc*)item, 4);   // Iblis Engine: the quest.event behaviours (0117)
+     // Iblis Engine: a mod's quest used the item up where it was dropped (0337; Diablo's InvPutItem placing nothing for
+     // Hellfire's Rune Bomb at the Hive's entrance): it goes from the ground as a picked-up gold pile does
+diff -ruN a/Source/D2Game/PLAYER/PlrTrade.cpp b/Source/D2Game/PLAYER/PlrTrade.cpp
+--- a/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-13 01:55:14.897597008 -0800
++++ b/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-13 01:55:14.933793500 -0800
+@@ -2339,6 +2339,43 @@
+ // Iblis Engine: a line chosen in Diablo's store box (0154; D2Client UI/panel.cpp), nGold the menu's id in its high
+ // half and the row in its low (-1 for Esc): the mods' quest event IBLIS_QUEST_MENU (9), nUnitId the menu, nExit the row
+ #define IBLIS_MENU_BUTTON 0x61
++// Iblis Engine: the sub-tile a player clicked to drop his cursor's item, sent by his client just before the drop (0339;
++// D2Client UNIT/Player.cpp), kept for ITEMS/ItemMode.cpp's drop event: the x in nGold's high half, the y in its low
++#define IBLIS_DROP_TARGET_BUTTON 0x62
++struct IblisDropTarget
++{
++    void* pGame;
++    unsigned int nUnitId;
++    int nX, nY;
++};
++static IblisDropTarget gaIblisDropTargets[16];
++static int gnIblisDropTargetNext;
++static void IBLIS_KeepDropTarget(void* pGame, unsigned int nUnitId, int nX, int nY)
++{
++    IblisDropTarget* pSlot = 0;
++    for (int i = 0; i < 16 && !pSlot; ++i)
++        if (gaIblisDropTargets[i].pGame == pGame && gaIblisDropTargets[i].nUnitId == nUnitId)
++            pSlot = &gaIblisDropTargets[i];
++    if (!pSlot)
++        pSlot = &gaIblisDropTargets[gnIblisDropTargetNext++ & 15];
++    pSlot->pGame = pGame;
++    pSlot->nUnitId = nUnitId;
++    pSlot->nX = nX;
++    pSlot->nY = nY;
++}
++// The kept sub-tile for this player's drop, taken (1), or none (0)
++extern "C" int IBLIS_TakeDropTarget(void* pGame, unsigned int nUnitId, int* pnX, int* pnY)
++{
++    for (int i = 0; i < 16; ++i)
++        if (gaIblisDropTargets[i].pGame == pGame && gaIblisDropTargets[i].nUnitId == nUnitId)
++        {
++            *pnX = gaIblisDropTargets[i].nX;
++            *pnY = gaIblisDropTargets[i].nY;
++            gaIblisDropTargets[i].pGame = 0;
++            return 1;
++        }
++    return 0;
++}
+ extern "C" void IBLIS_GameQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pAt, int nEvent, int nPreviousLevelId, int nExit,
+     const char* szMonster, int bUnique, int nSuperUnique, unsigned int nUnitId, const char* szItem, const char* szObject);
+ 
+@@ -2349,6 +2386,11 @@
+     {
+         return 1;
+     }
++    if (nButton == IBLIS_DROP_TARGET_BUTTON)
++    {
++        IBLIS_KeepDropTarget(pGame, pPlayer->dwUnitId, (int)((nGold >> 16) & 0xFFFF), (int)(nGold & 0xFFFF));
++        return 0;
++    }
+     if (nButton == IBLIS_MENU_BUTTON)
+     {
+         IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, 9, -1, (short)(nGold & 0xFFFF), "", 0, -1, nGold >> 16, "", "");
