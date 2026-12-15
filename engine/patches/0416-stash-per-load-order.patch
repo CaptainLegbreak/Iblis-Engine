@@ -1,0 +1,22 @@
+diff -ruN a/Source/D2Game/PLAYER/PlrSave.cpp b/Source/D2Game/PLAYER/PlrSave.cpp
+--- a/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-15 04:09:48.427650204 -0800
++++ b/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-15 04:09:47.297748171 -0800
+@@ -3166,6 +3166,8 @@
+             gaIblisStashPlayers[i].pGame = 0;
+ }
+ 
++extern "C" int IBLIS_ModStashFile(const char* szFolder, const char* szName, char* szOut, int nOutSize);   // engine/platform/Mods.cpp
++
+ static void IBLIS_StashFileName(char* szFile, int nSize, int bHardcore)
+ {
+     char szPath[0x400];
+@@ -3175,6 +3177,9 @@
+         ++nLength;
+     if (nLength + 32 > nSize)
+         szPath[0] = 0;
++    // (0416) a profile's shared stash is its load order's: "Stash <id>\" beside its saves (IBLIS_ModStashFile)
++    if (IBLIS_ModStashFile(szPath, bHardcore ? "SharedStashHardCoreV2.d2i" : "SharedStashSoftCoreV2.d2i", szFile, nSize))
++        return;
+     sprintf(szFile, "%sSharedStash%sV2.d2i", szPath, bHardcore ? "HardCore" : "SoftCore");
+ }
+ 
