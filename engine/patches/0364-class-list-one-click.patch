@@ -1,0 +1,71 @@
+diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cpp
+--- a/Source/D2Launch/Src/MainMenus.cpp	2026-12-14 18:57:11.316787908 -0800
++++ b/Source/D2Launch/Src/MainMenus.cpp	2026-12-14 19:42:52.643976992 -0800
+@@ -4213,6 +4213,7 @@
+ // them, IBLIS_CLASS_LIST_ROWS at a time; with more than that, its last row turns the page.
+ enum { IBLIS_CLASS_LIST_ROWS = 5, IBLIS_MAX_LISTED_CLASSES = 32 };
+ extern "C" int IBLIS_ModClassHasFigure(int nClass);
++int __stdcall CONTROL_MouseInsideRect(const tagRECT* pRect); // D2Win 0x004F97B0, for the list rows
+ static D2LaunchControlTemplateStrc gatClassListTemplates[IBLIS_CLASS_LIST_ROWS + 1];
+ static D2WinControlStrc* gpClassListButton;                       // "Classes", or the listed class chosen
+ static D2WinControlStrc* gapClassListRows[IBLIS_CLASS_LIST_ROWS];
+@@ -4297,19 +4298,11 @@
+     return 1;
+ }
+ 
+-// Iblis Engine: the list row under the mouse, or -1 (engine/patches/0071): the figure standing behind the open list
+-// takes the click, so a click on it picks the row under the mouse instead
+-static int gnClassListHoverRow = -1;
+-
+ static int __stdcall MAINMENUS_OnHoverClassListRow(SMSGHANDLER_PARAMS* pMsg)
+ {
+     for (int nRow = 0; nRow < IBLIS_CLASS_LIST_ROWS; ++nRow)
+         if ((void*)gapClassListRows[nRow] == (void*)pMsg->hWnd)
+         {
+-            if (pMsg->lParam)
+-                gnClassListHoverRow = nRow;
+-            else if (gnClassListHoverRow == nRow)
+-                gnClassListHoverRow = -1;
+             if (gaClassListRowClass[nRow] >= 0)
+                 MAINMENUS_ShowModClassDescription(gbClassListOpen ? (unsigned int)pMsg->lParam : 0, gaClassListRowClass[nRow]);
+         }
+@@ -4332,7 +4325,6 @@
+     gnListedClasses = 0;
+     gnClassListPage = 0;
+     gbClassListOpen = 0;
+-    gnClassListHoverRow = -1;
+     gpClassListButton = nullptr;
+     for (int nRow = 0; nRow < IBLIS_CLASS_LIST_ROWS; ++nRow)
+         gapClassListRows[nRow] = nullptr;
+@@ -4455,14 +4447,23 @@
+ // 0x00433BF0
+ int __stdcall MAINMENUS_SelectCharacterClass(D2MenuCallbackArgStrc* pArg)
+ {
+-    if (gbClassListOpen && gnClassListHoverRow >= 0 && gapClassListRows[gnClassListHoverRow])
+-    {
+-        // Iblis Engine: the click is on the open "Classes" list in front of this figure (engine/patches/0071)
+-        SMSGHANDLER_PARAMS tMsg = {};
+-        tMsg.hWnd = (decltype(tMsg.hWnd))(void*)gapClassListRows[gnClassListHoverRow];
+-        MAINMENUS_OnPickListedClass(&tMsg);
+-        return 0;   // and the figure doesn't step forward, as for a click it refuses
+-    }
++    // Iblis Engine: the click is on the open "Classes" list in front of this figure (engine/patches/0071, 0364). The
++    // figure refuses it and doesn't step forward; the row's own button, next in line for the click, acts on the
++    // release, once. The row is found by where the mouse is now, not by the last hover, which a quick click outruns.
++    if (gbClassListOpen)
++        for (int nRow = 0; nRow < IBLIS_CLASS_LIST_ROWS; ++nRow)
++        {
++            D2WinControlStrc* pRow = gapClassListRows[nRow];
++            if (!pRow || gaClassListRowClass[nRow] == -1)
++                continue;
++            tagRECT tRow;
++            tRow.left = pRow->nImageX;
++            tRow.top = pRow->nImageY - pRow->nHeight;
++            tRow.right = pRow->nImageX + pRow->nWidth;
++            tRow.bottom = pRow->nImageY;
++            if (CONTROL_MouseInsideRect(&tRow))
++                return 0;
++        }
+     int nImageState = IMAGE_GetAnimType(pArg->pControl);
+     if (FOG_IsExpansion())
+     {

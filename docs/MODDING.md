@@ -467,7 +467,8 @@ the create screen for at most eight.
   on the create screen beside the stock seven, as the Warlock does. Every other class a mod adds is in the "Classes
   classes" list: a button above Exit that opens a list upwards, five rows at a time (with more classes, the last row
   turns the page). Hovering a row shows the class's name and description, picking it chooses the class as clicking
-  a figure would, and the button then shows its name (engine/patches/0013-class-list.patch).
+  a figure would, and the button then shows its name (engine/patches/0013-class-list.patch). One click on a row does
+  it, "Next page" included, even where the row stands in front of a figure (0071, 0364).
 
 - **In the game's code** the class count is `DATATBLS_GetPlayerClassCount()` (charstats.txt's rows; also the "no
   class" value, as in D2R) and, in the menus, where the tables aren't loaded yet, `IBLIS_ModClassCount()`.
