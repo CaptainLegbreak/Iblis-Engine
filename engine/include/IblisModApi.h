@@ -249,6 +249,10 @@ typedef struct IblisHitChance
     int nWeaponMin, nWeaponMax;
     int nDamageMin, nDamageMax;
     int nDamagePercent;
+    /* engine/patches/0377: the enhanced damage percent of the weapons in his hands themselves (each one's
+     * item_maxdamage_percent, summed), which Diablo II keeps on the weapon and folds into nDamageMin and nDamageMax
+     * rather than nDamagePercent. Check nSize before reading it. */
+    int nWeaponPercent;
 } IblisHitChance;
 typedef int (*IblisHitChanceFn)(IblisHitChance* pHit);
 

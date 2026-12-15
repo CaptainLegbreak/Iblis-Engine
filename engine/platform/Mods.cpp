@@ -3619,6 +3619,7 @@ extern "C" int IBLIS_ModHitRecoveryFlat(int nLevelId, int nAttackerType, int nAt
     return nChance;
 }
 
+extern "C" int IBLIS_WeaponPercent(void);   // D2Game/UNIT/SUnitDmg.cpp IBLIS_WeaponBaseDamage's, just before (0377)
 // A player's melee blow on a monster in level nLevelId: its whole base damage (256ths) from the place's "hitRule"
 // (D2Game/UNIT/SUnitDmg.cpp SUNITDMG_FillDamageValues, engine/patches/0323), in place of Diablo II's roll and bonuses;
 // -1 where none gives it
@@ -3671,6 +3672,7 @@ static int ModDamageBase(int bMissile, int nLevelId, int nAttackerClass, int nAt
     tHit.nDamageMin = nDamageMin;
     tHit.nDamageMax = nDamageMax;
     tHit.nDamagePercent = nDamagePercent;
+    tHit.nWeaponPercent = IBLIS_WeaponPercent();
     if (!reinterpret_cast<IblisHitChanceFn>(it->second.pfn)(&tHit) || tHit.nChance != 1)
         return -1;
     return tHit.nPhysDamage > 0 ? tHit.nPhysDamage : 0;
