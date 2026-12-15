@@ -1,0 +1,61 @@
+diff -ruN a/Source/Main/Unknown_004053F0.cpp b/Source/Main/Unknown_004053F0.cpp
+--- a/Source/Main/Unknown_004053F0.cpp	2026-12-15 09:52:48.154210408 -0800
++++ b/Source/Main/Unknown_004053F0.cpp	2026-12-15 09:52:41.089447858 -0800
+@@ -43,9 +43,27 @@
+ void __cdecl operator delete(void* pMemory);
+ void* __cdecl operator new(size_t nSize);
+ 
++// Iblis Engine (engine/patches/0375): new and delete take the C library's heap, not Storm's "new" heap. The engine's
++// own C++ code (engine/platform: its strings, vectors and maps) is linked into the program and allocates through
++// them; Storm finds a block of 256 bytes or more by walking one best-fit free list, which those allocations left
++// longer every game until loading a game took tens of seconds (as the Linux build already keeps that code off Storm,
++// tools/linux_build.sh). Each block starts with a 16-byte header holding kIblisNewMark, so delete (and SMemFree,
++// IBLIS_CrtNewFree) know a block of this heap from one of Storm's, which still goes back to Storm.
++extern "C" void* __cdecl malloc(size_t nSize);
++extern "C" void __cdecl free(void* pMemory);
++static const unsigned long long kIblisNewMark = 0x49424C49534E4557ull;   // "IBLISNEW"
++extern "C" int IBLIS_CrtNewFree(void* pMemory)
++{
++    if (!pMemory || ((unsigned long long*)pMemory)[-2] != kIblisNewMark)
++        return 0;
++    ((unsigned long long*)pMemory)[-2] = 0;
++    free((char*)pMemory - 16);
++    return 1;
++}
++
+ void __cdecl operator delete(void* pMemory)
+ {
+-    if (pMemory)
++    if (pMemory && !IBLIS_CrtNewFree(pMemory))
+     {
+         SMemFree(pMemory, "delete", -1, 0);
+     }
+@@ -53,7 +71,12 @@
+ 
+ void* __cdecl operator new(size_t nSize)
+ {
+-    return SMemAlloc(nSize, gszNew, -1, 0);
++    unsigned long long* pBlock = (unsigned long long*)malloc(nSize + 16);
++    if (!pBlock)
++        return SMemAlloc(nSize, gszNew, -1, 0);   // as before, Storm reports the failure
++    pBlock[0] = kIblisNewMark;
++    pBlock[1] = nSize;
++    return pBlock + 2;
+ }
+ 
+ // 0x00405430
+diff -ruN a/Source/Storm/SOURCE/SMEM.CPP b/Source/Storm/SOURCE/SMEM.CPP
+--- a/Source/Storm/SOURCE/SMEM.CPP	2026-12-15 09:52:48.158835963 -0800
++++ b/Source/Storm/SOURCE/SMEM.CPP	2026-12-15 09:52:41.089853331 -0800
+@@ -573,8 +573,11 @@
+ }
+ 
+ // 0x00412650
++extern "C" int IBLIS_CrtNewFree(void* pMemory);   // Iblis Engine: Main/Unknown_004053F0.cpp (0375)
+ extern "C" int __stdcall SMemFree(void* pMemory, const char* szFile, int nLine, unsigned int dwFlags)
+ {
++    if (IBLIS_CrtNewFree(pMemory))   // Iblis Engine (0375): a block from operator new goes back to the C library's heap
++        return 1;
+     if (!gbHeapInitialized)
+     {
+         SMemInitialize();
