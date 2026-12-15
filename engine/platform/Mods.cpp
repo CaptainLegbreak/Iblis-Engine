@@ -185,6 +185,7 @@ struct ModPlace
     bool bLightThroughWalls = false;             // "lightThroughWalls": light there by distance alone, as Diablo's (0353)
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
     bool bWalkOnly = false;                      // "walkOnly": true: every player walks there, never runs (0315)
+    bool bEightWays = false;                     // "eightWays": true: players move in Diablo's eight directions (0363)
     std::string sHitRule;                        // "hitRule": its combat.hit behaviour, the chance an attack lands there (0316)
     std::string sSoundEnviron;                   // "soundEnviron": its soundenviron.txt row by Handle (0310): music, ambience
 };
@@ -1407,6 +1408,12 @@ void ReadManifest(Mod& tMod)
                 if (pWalk->eType != Json::Bool)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"walkOnly\" that isn't true or false.");
                 tPlace.bWalkOnly = pWalk->bValue;
+            }
+            if (const Json* pEight = tItem.Get("eightWays"))
+            {
+                if (pEight->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has an \"eightWays\" that isn't true or false.");
+                tPlace.bEightWays = pEight->bValue;
             }
             if (const Json* pEnviron = tItem.Get("soundEnviron"))
             {
@@ -3573,6 +3580,15 @@ extern "C" int IBLIS_ModLevelWalkOnly(int nLevelId)
 {
     const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
     return pPlace && pPlace->bWalkOnly ? 1 : 0;
+}
+
+// Whether players move in Diablo's eight directions in level nLevelId ("eightWays": true, Diablo's places): each leg of a
+// player's walk is made a diagonal and a straight part (D2Common/PATH/Path.cpp PATH_CalculatePath, engine/patches/0363).
+// 0 everywhere else.
+extern "C" int IBLIS_ModLevelEightWays(int nLevelId)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    return pPlace && pPlace->bEightWays ? 1 : 0;
 }
 
 // Whether Nightmare's and Hell's resistance penalty (difficultylevels.txt's ResistPenalty, -20 and -50 in classic)

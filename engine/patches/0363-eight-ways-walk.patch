@@ -1,0 +1,123 @@
+diff -ruN a/Source/D2Client/UNIT/Player.cpp b/Source/D2Client/UNIT/Player.cpp
+--- a/Source/D2Client/UNIT/Player.cpp	2026-12-14 17:36:15.583519341 -0800
++++ b/Source/D2Client/UNIT/Player.cpp	2026-12-14 18:27:16.274368817 -0800
+@@ -194,6 +194,7 @@
+ 
+ 
+ int __stdcall DUNGEON_GetLevelIdFromRoom(D2ActiveRoomStrc* pRoom);                                          // 0x0061A1B0
++extern "C" int IBLIS_ModLevelWalkOnly(int nLevelId);   // Iblis Engine: engine/platform/Mods.cpp (0315, 0363)
+ 
+ int __stdcall DUNGEON_GetPortalFlagFromLevelId(int nLevelId);                                               // 0x0061AE30
+ 
+@@ -2154,7 +2155,10 @@
+         }
+     }
+ 
+-    if ((nKeyFlags & 8) && STATLIST_UnitGetStatValue(tCmd.pPlayer, STAT_STAMINA, 0))
++    // Iblis Engine (0363): no run in a place that says "walkOnly" (Diablo's dungeons), where the server walks every
++    // player (0315): the client walks him too, so the two agree
++    if ((nKeyFlags & 8) && STATLIST_UnitGetStatValue(tCmd.pPlayer, STAT_STAMINA, 0)
++        && !(UNITS_GetRoom(tCmd.pPlayer) && IBLIS_ModLevelWalkOnly(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(tCmd.pPlayer)))))
+         tCmd.dwFlags |= 0x40;
+     if (nKeyFlags & 4)
+         tCmd.dwFlags |= 0x20;
+diff -ruN a/Source/D2Common/PATH/Path.cpp b/Source/D2Common/PATH/Path.cpp
+--- a/Source/D2Common/PATH/Path.cpp	2026-12-14 17:36:15.581625824 -0800
++++ b/Source/D2Common/PATH/Path.cpp	2026-12-14 18:27:16.272369388 -0800
+@@ -1045,6 +1045,83 @@
+ }
+ 
+ // 0x00649970
++// Iblis Engine (engine/patches/0363): a player walking in a place that says "eightWays" (Diablo's places) moves in
++// Diablo's eight directions, as Diablo's players step from square to square: each leg of his path that is neither
++// straight nor diagonal on the sub-tile grid becomes a diagonal part and a straight part (IBLIS_PathEightLeg). Both
++// sides compute the walk here, so they agree.
++extern "C" int IBLIS_ModLevelEightWays(int nLevelId);   // engine/platform/Mods.cpp
++static int IBLIS_PathLegClear(D2DynamicPathStrc* pPath, D2PathPointStrc tFrom, D2PathPointStrc tTo)
++{
++    const int nStepX = tTo.X > tFrom.X ? 1 : tTo.X < tFrom.X ? -1 : 0;
++    const int nStepY = tTo.Y > tFrom.Y ? 1 : tTo.Y < tFrom.Y ? -1 : 0;
++    int nX = tFrom.X, nY = tFrom.Y;
++    while (nX != tTo.X || nY != tTo.Y)
++    {
++        nX += nStepX;
++        nY += nStepY;
++        if (COLLISION_CheckAnyCollisionWithPattern(pPath->pRoom, nX, nY, pPath->dwCollisionPattern, pPath->nMoveTestCollisionMask))
++            return 0;
++    }
++    return 1;
++}
++// one leg made Diablo's: a diagonal and a straight part (the diagonal first when clear, else the straight first); when
++// neither way is clear the leg is cut at its middle, which lies on the leg as it was (clear), and each half made so,
++// down to legs too short to cut, which stay as they were. The points go to aOut (at most nMax); how many there are now
++static int IBLIS_PathEightLeg(D2DynamicPathStrc* pPath, D2PathPointStrc tFrom, D2PathPointStrc tTo, D2PathPointStrc* aOut, int nOut,
++    int nMax, int nDepth)
++{
++    const int nDx = tTo.X - tFrom.X, nDy = tTo.Y - tFrom.Y;
++    const int nAx = nDx < 0 ? -nDx : nDx, nAy = nDy < 0 ? -nDy : nDy;
++    if (nAx && nAy && nAx != nAy && nOut + 1 < nMax)
++    {
++        const int nDiag = nAx < nAy ? nAx : nAy;
++        const int nSx = nDx > 0 ? 1 : -1, nSy = nDy > 0 ? 1 : -1;
++        D2PathPointStrc tDiagFirst, tStraightFirst;
++        tDiagFirst.X = (unsigned short)(tFrom.X + nSx * nDiag);
++        tDiagFirst.Y = (unsigned short)(tFrom.Y + nSy * nDiag);
++        tStraightFirst.X = (unsigned short)(tTo.X - nSx * nDiag);
++        tStraightFirst.Y = (unsigned short)(tTo.Y - nSy * nDiag);
++        if (IBLIS_PathLegClear(pPath, tFrom, tDiagFirst) && IBLIS_PathLegClear(pPath, tDiagFirst, tTo))
++        {
++            aOut[nOut++] = tDiagFirst;
++        }
++        else if (IBLIS_PathLegClear(pPath, tFrom, tStraightFirst) && IBLIS_PathLegClear(pPath, tStraightFirst, tTo))
++        {
++            aOut[nOut++] = tStraightFirst;
++        }
++        else if (nDepth < 6 && (nAx > 2 || nAy > 2))
++        {
++            D2PathPointStrc tMid;
++            tMid.X = (unsigned short)(tFrom.X + nDx / 2);
++            tMid.Y = (unsigned short)(tFrom.Y + nDy / 2);
++            nOut = IBLIS_PathEightLeg(pPath, tFrom, tMid, aOut, nOut, nMax, nDepth + 1);
++            if (nOut >= nMax)
++                return nOut;
++            return IBLIS_PathEightLeg(pPath, tMid, tTo, aOut, nOut, nMax, nDepth + 1);
++        }
++    }
++    if (nOut < nMax)
++        aOut[nOut++] = tTo;
++    return nOut;
++}
++static int IBLIS_PathEightWays(D2DynamicPathStrc* pPath, D2PathPointStrc tStart, int nPoints)
++{
++    D2PathPointStrc aOut[78];
++    int nMax = (int)(sizeof(pPath->PathPoints) / sizeof(pPath->PathPoints[0]));
++    if (nMax > 78)
++        nMax = 78;
++    int nOut = 0;
++    D2PathPointStrc tCur = tStart;
++    for (int i = 0; i < nPoints && nOut < nMax; ++i)
++    {
++        nOut = IBLIS_PathEightLeg(pPath, tCur, pPath->PathPoints[i], aOut, nOut, nMax, 0);
++        tCur = pPath->PathPoints[i];
++    }
++    for (int i = 0; i < nOut; ++i)
++        pPath->PathPoints[i] = aOut[i];
++    return nOut;
++}
++
+ int __stdcall PATH_CalculatePath(D2DynamicPathStrc* pPath, D2UnitStrc* pUnit, int bAllowInTown)
+ {
+     if (!pPath)
+@@ -1122,6 +1199,12 @@
+                             pPath->dwCurrentPointIdx = 0;
+                             D2_ASSERT(!IsBadCodePtr((void*)gpfnPathFunctions[tPathInfo.nPathType]), LINE_PATH_FUNCTION);
+                             nPathPoints = gpfnPathFunctions[tPathInfo.nPathType](&tPathInfo);
++                            // Iblis Engine (0363): Diablo's eight directions for a player walking in such a place
++                            if (nPathPoints > 0 && pUnit && pUnit->dwUnitType == UNIT_PLAYER && tPathInfo.nPathType == PATHTYPE_STRAIGHT
++                                && pPath->pRoom && IBLIS_ModLevelEightWays(DUNGEON_GetLevelIdFromRoom(pPath->pRoom)))
++                            {
++                                nPathPoints = IBLIS_PathEightWays(pPath, tStart, nPathPoints);
++                            }
+                         }
+                         else
+                         {
