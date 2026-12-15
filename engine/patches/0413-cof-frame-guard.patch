@@ -1,0 +1,17 @@
+diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.cpp
+--- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-14 23:28:00.449912589 -0800
++++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-14 23:27:58.365030395 -0800
+@@ -1533,6 +1533,13 @@
+         return 0;
+     }
+ 
++    // Iblis Engine (0413): a frame past the COF's own frames per direction wraps round. A unit takes its frame
++    // count from AnimData, so a mod's COF with fewer frames than the AnimData record it is drawn by (a mod replacing
++    // a 1.14d object's art without an animdata row) read the next direction's order, or past the COF, and drew
++    // layers that aren't there (GFXUTIL_GetComponentsMaxHeight's halt). 1.14d's own COFs always have the frames.
++    if (pBlock->nWidth && nY >= pBlock->nWidth)
++        nY %= pBlock->nWidth;
++
+     return &pBlock->pData[(pBlock->nWidth * nX + nY + 9) * pBlock->nCount + pBlock->nWidth];
+ }
+ 
