@@ -1,0 +1,42 @@
+diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
+--- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-15 12:10:41.070385834 -0800
++++ b/Source/D2Client/ENGINE/Gfx.cpp	2026-12-15 12:10:39.083822686 -0800
+@@ -4018,6 +4018,22 @@
+ }
+ 
+ // 0x00470EC0
++// Iblis Engine (engine/patches/0380): Diablo I's Infravision. While the local player has the state named "infravision"
++// (a states.txt row a mod adds) in a mod place, a monster standing where it would be drawn darker than half light is
++// drawn at full light in Diablo II's red (states.txt red's colorshift, 100), as Diablo I draws a monster through
++// Infravision in its red light table (scrollrt.cpp DrawMonster: _pInfraFlag, nLVal > 8)
++static int IBLIS_InfravisionOn(void)
++{
++    static int snState = -2;
++    if (snState == -2)
++        snState = FOG_GetLinkIndex(sgptDataTables->pStatesLinker, "infravision", 0);
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    if (snState < 0 || !pPlayer || !STATES_CheckState(pPlayer, snState))
++        return 0;
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pPlayer);
++    return pRoom && DUNGEON_GetLevelIdFromRoom(pRoom) > 136;
++}
++
+ static int __stdcall GFX_DrawGfxUnit(unsigned int dwColor, int nArg, int bOverlay, D2UnitStrc* pUnit, int nX, int nY)
+ {
+     int nTypeValue = UNIT_INVALID;
+@@ -4073,6 +4089,15 @@
+     if (!pLayer) return 0;
+     D2GfxLayerHeaderStrc* pHeader = sub_004DB040_GetLayerHeader(pLayer);
+     if (!pPalShift) pPalShift = PALSHIFT_GetPalShift(pUnit);
++    if (nUnitType == UNIT_MONSTER && IBLIS_InfravisionOn())   // Iblis Engine (0380)
++    {
++        const unsigned int r = (dwColor >> 24) & 0xFF, g = (dwColor >> 16) & 0xFF, b = (dwColor >> 8) & 0xFF;
++        if ((r > g ? (r > b ? r : b) : (g > b ? g : b)) < 0x80)
++        {
++            pPalShift = D2Win_10175_GetPL2Shift(100 - 1);
++            dwColor |= 0xFFFFFF00;
++        }
++    }
+     int bTransparent = CUNIT_IsSelectedUnit(pUnit);
+     int nDirection = UNITS_GetDirection(pUnit);
+     int nDirectionIndex, nDirectionCount;
