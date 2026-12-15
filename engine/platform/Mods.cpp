@@ -3671,6 +3671,8 @@ static int ModDamageBase(int bMissile, int nLevelId, int nAttackerClass, int nAt
     tHit.nDamageMin = nDamageMin;
     tHit.nDamageMax = nDamageMax;
     tHit.nDamagePercent = nDamagePercent;
+    extern int gnIblisWeaponPercent;   // D2Game/UNIT/SUnitDmg.cpp IBLIS_WeaponBaseDamage, just before (0377)
+    tHit.nWeaponPercent = gnIblisWeaponPercent;
     if (!reinterpret_cast<IblisHitChanceFn>(it->second.pfn)(&tHit) || tHit.nChance != 1)
         return -1;
     return tHit.nPhysDamage > 0 ? tHit.nPhysDamage : 0;

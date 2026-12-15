@@ -1,0 +1,24 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-15 11:31:46.698417834 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-15 11:31:44.303758671 -0800
+@@ -1205,9 +1205,12 @@
+ 
+ // Iblis Engine (0323): the base damage of a player's weapons in his hands (items.txt mindam and maxdam, or the
+ // two-handed ones), summed; 0 with none
++// Iblis Engine (0377): the enhanced damage percent of those weapons themselves, for engine/platform/Mods.cpp's blow
++int gnIblisWeaponPercent;
+ extern "C" void IBLIS_WeaponBaseDamage(D2UnitStrc* pUnit, int* pnMin, int* pnMax)   // Iblis Engine (0324): MissMode.cpp's too
+ {
+     *pnMin = *pnMax = 0;
++    gnIblisWeaponPercent = 0;
+     if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER || !pUnit->pInventory)
+         return;
+     for (int nLoc = 4; nLoc <= 5; ++nLoc)
+@@ -1220,6 +1223,7 @@
+             continue;
+         *pnMin += pTxt->nMinDam ? pTxt->nMinDam : pTxt->n2HandMinDam;
+         *pnMax += pTxt->nMaxDam ? pTxt->nMaxDam : pTxt->n2HandMaxDam;
++        gnIblisWeaponPercent += STATLIST_UnitGetStatValue(pItem, STAT_ITEM_MAXDAMAGE_PERCENT, 0);
+     }
+ }
+ 
