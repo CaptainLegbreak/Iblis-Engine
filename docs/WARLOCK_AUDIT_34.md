@@ -204,10 +204,10 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | do 165 | Eldritch Blast | `0x140458340` | - | 0265 (#573) | read: its hit skips block and dodge; fixed in 0265 |
 | do 166 | Echoing Strike, Blade Warp, Mirrored Blades | `0x140459040` | - | parked sources, 0260 | read: matches since 0263 apart from the blade index and cast ids |
 | do 167 | Miasma Chains | `0x140459A50` | - | verified source | read: matches (the engine adds the target unit for its do 43) |
-| do 168 | Talic's Whirlwind | `0x140472250` | - | verified source | not read |
-| do 169 | UberAncientsHeal | `0x140478CE0` | - | verified source | not read |
-| do 170 | Korlic's Leap Attack | `0x140474FF0` | - | verified source | not read |
-| do 171 | Charged Bolt Disk | `0x14047C830` | - | verified source | not read |
+| do 168 | Talic's Whirlwind | `0x140472250` | - | verified source | read (2026-12-14): calc3's chance against the unit's seed % 100, calc6's skill at calc2's level (`0x140472120`), then Whirlwind's do; matches |
+| do 169 | UberAncientsHeal | `0x140478CE0` | - | verified source | read (2026-12-14): life to calc1 percent of the maximum (at least 1, at most the maximum), never lowered; matches |
+| do 170 | Korlic's Leap Attack | `0x140474FF0` | - | verified source | read (2026-12-14): Leap Attack's do, then calc5's skill at calc6's level (`0x140472120`); matches |
+| do 171 | Charged Bolt Disk | `0x14047C830` | - | verified source | read (2026-12-14): calc1 missiles in the pattern (`0x1403B49C0`); matches |
 
 ### Skill event functions
 
@@ -264,7 +264,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | server hit 42 | bladewarp | `0x1403FDC50` | - | 0265 (#573) | read: later blades don't warp; fixed in 0265 |
 | server hit 49 | heraldspawner | `0x1403FF9B0` | - | the engine's own (docs/HERALDS.md) | read in 0255: the Terror Zone queue not ported |
 | server hit 60 | colossal throwing axe | `0x1403FD9A0` | matched | 0152 | matched in 2R: hit 38's burst with result bit 2; matches |
-| damage 15 | holybolt, fistoftheheavensbolt | `0x140400D00` | - | 0200 (from 93847 `0x1404544C0`) | not read |
+| damage 15 | holybolt, fistoftheheavensbolt | `0x140400D00` | - | 0200 (from 93847 `0x1404544C0`) | not read in full (420 instructions, a fresh roll of the element inlined); no effect on 3.4's rows: their DmgParam1 is 0, and hit 7 passes those targets by |
 | damage 16 | echoingstrike | `0x140401010` | - | 0165, 0255 | read in 0255: nothing new needed |
 | damage 17 | ringoffire | `0x1404012B0` | - | verified source | read: matches (float against integer rounding) |
 | client do 67 | miasmaboltcloudmaker | `0x140119AF0` | - | 1.14d's do 67 | not read |
