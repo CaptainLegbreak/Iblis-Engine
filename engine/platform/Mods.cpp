@@ -183,6 +183,7 @@ struct ModPlace
     int nPlayerLight = 0;                        // "playerLight": the player's light radius there, in squares (0336)
     bool bUnlitMissiles = false;                 // "unlitMissiles": missiles there drawn unlit, as Diablo's (0352)
     bool bLightThroughWalls = false;             // "lightThroughWalls": light there by distance alone, as Diablo's (0353)
+    bool bBrightestLight = false;                // "brightestLight": where lights overlap the brightest counts, as Diablo's (0368)
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
     bool bWalkOnly = false;                      // "walkOnly": true: every player walks there, never runs (0315)
     bool bEightWays = false;                     // "eightWays": true: players move in Diablo's eight directions (0363)
@@ -1327,6 +1328,12 @@ void ReadManifest(Mod& tMod)
                 if (pThrough->eType != Json::Bool)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"lightThroughWalls\" that isn't true or false.");
                 tPlace.bLightThroughWalls = pThrough->bValue;
+            }
+            if (const Json* pBrightest = tItem.Get("brightestLight"))
+            {
+                if (pBrightest->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"brightestLight\" that isn't true or false.");
+                tPlace.bBrightestLight = pBrightest->bValue;
             }
             if (const Json* pUnlit = tItem.Get("unlitMissiles"))   // 0352
             {
@@ -3101,6 +3108,16 @@ extern "C" int IBLIS_ModPlaceUnlitMissiles(int nLevelId)
                     snUnlit = 1;
     return snUnlit;
 }
+// Whether overlapping lights in level nLevelId's place take the brightest of them, not their sum: the place says
+// "brightestLight" (engine/patches/0368). Diablo's DoLighting keeps each square's brightest light (the lowest of its
+// LightLvls); Diablo II's light grid adds every light into a cell up to full, so near a few braziers a Diablo I room
+// was lit full far past the player's own light. D2Client/DRAW/dLightMap.cpp, asked once a light pass.
+extern "C" int IBLIS_ModPlaceBrightestLight(int nLevelId)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    return pPlace && pPlace->bBrightestLight ? 1 : 0;
+}
+
 // Whether a light in level nLevelId's place reaches by distance alone, walls casting no shadow: the place says
 // "lightThroughWalls" (engine/patches/0353). Diablo's DoLighting lights every square within the radius by its distance,
 // walls and what is behind them included; Diablo II's light stops at walls (collision 0x22) and leaves them dark.

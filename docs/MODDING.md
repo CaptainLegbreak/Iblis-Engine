@@ -745,7 +745,9 @@ but a few, not by the light where they are; a mod's top-level `"litMissiles": ["
 still drawn lit in such places (Diablo I's acid puddle, for one). A place's `"lightThroughWalls": true`
 (engine/patches/0353-light-through-walls.patch) lights it as Diablo I does: every light reaches each cell within its
 radius by distance alone, walls and what is behind them included, where Diablo II's light stops at walls and leaves
-them dark. A place's `"exitsAs": "stairs"` (engine/patches/0134-diablo-stairs.patch) makes its
+them dark. A place's `"brightestLight": true` (engine/patches/0368-brightest-light.patch) has overlapping lights take
+the brightest of them in each cell, as Diablo I's DoLighting keeps each square's brightest, where Diablo II adds them
+up to full (near a few braziers a Diablo I room was lit full well past the player's own light). A place's `"exitsAs": "stairs"` (engine/patches/0134-diablo-stairs.patch) makes its
 exits Diablo I's stairs: their portals are neither drawn nor lit and block nothing, and a player takes one by walking
 onto its square or to one sub-tile from it (a player is two sub-tiles wide, and Diablo I's doorways one square), as
 he would by operating the portal; he comes out on the partner's square, and isn't taken back until he has walked
