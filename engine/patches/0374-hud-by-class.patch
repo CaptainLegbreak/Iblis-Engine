@@ -1,0 +1,19 @@
+diff -ruN a/Source/D2Client/UI/spellsel.cpp b/Source/D2Client/UI/spellsel.cpp
+--- a/Source/D2Client/UI/spellsel.cpp	2026-12-15 04:31:11.604713821 -0800
++++ b/Source/D2Client/UI/spellsel.cpp	2026-12-15 04:31:11.625745519 -0800
+@@ -114,6 +114,15 @@
+ 
+ unsigned char gnCharClass; // 0x007A0522
+ 
++// Iblis Engine (0374): the local player's class, for the HUD that follows it (engine/platform/Mods.cpp
++// IBLIS_ModPlaceUiArt): the player unit's, else the class the character screen chose; -1 before either
++extern "C" int IBLIS_ClientPlayerClass(void)
++{
++    if (D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit())
++        return (int)pPlayer->dwClassId;
++    return gnCharClass ? (int)gnCharClass : -1;
++}
++
+ void* gpSkillIconCel; // 0x007C07F8
+ 
+ int ganIconValues[16]; // 0x007C0728

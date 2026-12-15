@@ -636,6 +636,12 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   it: a red portal beside him, with its partner in the place leading back, which stays for the game. `town` makes
   the place a town: no fighting, as in the acts' towns. `"fromOpen": false` keeps the way in shut until a quest
   opens it (the native `WayInSet`; engine/patches/0118-quest-exits.patch, docs/QUESTS.md Q3).
+- **The HUD by class** (engine/patches/0374-hud-by-class.patch): the HUD's screens, `"controlPanel"`,
+  `"controlBulbs"`, `"controlButtons"`, `"charSheet"`, `"charButtons"` and `"inventoryTable"`, follow the player's
+  class, not the place. A class whose manifest entry says `"ui": "diablo"` (or `"d2"`, the default) sees its mod's
+  everywhere, Diablo II's acts too; every other class, the stock ones included, sees Diablo II's everywhere, a Diablo
+  place too. What follows of these screens "in a place" now holds for such a class wherever it is. The quest log,
+  the quest box and the stores' box stay the place's, for every class.
 - **The interface by place** (engine/patches/0075-ui-by-place.patch): a place whose entry says `"ui": "diablo"` shows
   every class, the stock ones too, the screens its mod's manifest names in `"uiArt"`, while the player is in that
   place, and Diablo II's own elsewhere. So far there is one screen, the character sheet, with `"uiArt"`
