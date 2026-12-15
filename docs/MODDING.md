@@ -378,6 +378,10 @@ most often collide. Mods change them with **patch tables** rather than whole cop
     rows share the value a patch names (magicprefix has three "Sturdy"), it stops and says so. `*row` instead keys
     rows by their number in the table (1 is the first row after the header), as it stands when the patch applies. A
     `*row` key of `+` adds a row at the end, for a table whose names repeat (engine/patches/0172).
+    A row number past the end of 1.14d's table is a row some mod added, and which one depends on the load order:
+    a mod's edits of the rows it adds go in its base patch rows, by name. `tools/mod_fold_rows.py` moves a mod's
+    `*row` update edits of its own added rows there (Iblis: Resurrected's, loaded after iblis-scions, renamed
+    Scions' monsters, 2026-12-15).
   - **Then only the columns it changes**, by their names in the table. A blank cell leaves that field alone.
     `*clear` empties it.
   - **Columns 1.14d's table lacks** stop the load with a message, except the engine's own: skills.txt's
@@ -576,6 +580,11 @@ the create screen for at most eight.
   Barbarian does (1.14d's three checks: `UNITS_CanDualWield`, `INVENTORY_CanItemsBeWieldedTogether` and the item
   mode's two-weapon flag). Its weapon class still comes from the right hand's weapon, so its art draws the left one with
   a `left` role.
+- **Each hand to its kind** (`"fixedHands": true`; engine/patches/0370-fixed-hands.patch): a weapon goes only in the
+  weapon hand (body locations 4 and 11, the swap's too) and a shield only in the off hand (5 and 12), as the
+  Darkening's owner ruled for Diablo's classes (2026-12-15), which don't dual wield; Diablo II lets either hand take
+  either while the other is empty. D2Common's INVENTORY_CanEquipItemAtBodyLoc, which the client's cursor and the
+  server's equip both ask.
 - **An off hand for its throws** (`"throwOffhand": "cata"`, an itemtypes.txt code; engine/patches/0172-throw-offhand.patch):
   the class holds a throwing weapon or potion as a bow is held with its quiver. Beside a throwing item the other hand
   takes nothing or an item of that type, and that type goes beside nothing or a throwing item; a second weapon, a
@@ -1022,12 +1031,30 @@ there), so the two agree. A place's `"eightWays": true` (engine/patches/0363-eig
 move in Diablo's eight directions there: each leg of his walk that is neither straight nor diagonal on the sub-tile grid
 becomes a diagonal and a straight part (cut in two and tried again where neither way is clear), in the path code
 both sides share.
+In a Diablo I place the floors are drawn before what lies on them (engine/patches/0372-d1-floor-items.patch), and
+Diablo II's shadows are left out there. An item's drop animation (its `flippyfile`) must have 17 frames, as Diablo II's
+do: the item at rest is drawn as frame 16 (D2Common's item modes), so a shorter file leaves it undrawn.
+
 A place's `"walkStep": <ms>` (40 to 4000; engine/patches/0366-diablo-step.patch) has a walking player step as Diablo
 does there: the larger of his two axes moves 2 sub-tiles (one Diablo square) in that many milliseconds, so a diagonal
 covers 2 on both axes in the same time, where Diablo II moves at one speed every way. Diablo's step is 400 (8 frames
 at 20 a second, in town and in the dungeon alike, devilution `PWVel` and the town's velocities). It holds for the walk
 and town walk modes; running, knockback and the rest keep Diablo II's velocities, and so does a player's walk speed
 from items or states, as Diablo's players have none.
+A place's `"runStep": <ms>` (40 to 4000; engine/patches/0371-town-jog.patch) is the same for a run, where the place
+allows one (it doesn't say `"walkOnly"`): Hellfire's town jog is 200, twice its walk (devilution's `jogging_opt`). In a
+town, a class that says `"townWalk"` then runs there instead of walking (0308 turns a run into the town walk where the
+town has no `runStep`), and its run is drawn with its town walk's art and timing (TW in place of RN, in D2Common's
+COMPOSIT and the client's art tokens), as Hellfire's jog plays the walk; the run keeps its mode, so client and server
+move it alike.
+
+A place's `"townPortal": "<a place's levels.txt Name>"` (engine/patches/0369-place-town-portal.patch) is its town: a
+town portal opened there (the spell, a scroll, a book, Diablo II's portal shrine) leads to that place, not to its act's
+town, the portal's label names it, and a player who dies there comes back in it (on its first warp's room, as a town's
+revival point). The town place's `"townPortalAt": [x, y]`, a square of its Diablo I map (two sub-tiles each), is where
+such a portal stands; without it the portal stands at the level's first warp or middle, as Diablo II's rule for a
+level with no town portal spot. The Darkening's places name Old Tristram, whose portal stands on 57,40 (devilution
+portal.cpp WarpDropX/WarpDropY, the first player's).
 
 A place's `"soundEnviron": "<a soundenviron.txt Handle>"` (engine/patches/0310-mod-sound-environs.patch) is its sound
 environment in place of its levels.txt row's `SoundEnv`: its music (`Song`), ambience, events and footstep material.
@@ -1135,6 +1162,31 @@ them to the game's file when it loads; without them a new character folder's ani
   1.14d's format. Loading it with a different set (vanilla included) warns, naming what was added, removed or
   changed: OK plays it, Cancel goes back without loading it. Since profiles save apart, this only happens when a
   profile's mods change or a character is moved by hand.
+
+### Row numbers
+
+A row's number in itemstatcost.txt, skills.txt, uniqueitems.txt, setitems.txt, magicprefix.txt, magicsuffix.txt and
+runes.txt is its place in the merged table: the `Id`/`ID` columns are labels the game doesn't read. A saved character
+keeps those numbers (an item's stats and affixes, its unique, set or runeword, its skills), and the rows mods add come
+after 1.14d's in load order, so adding a mod to a profile or reordering it used to renumber them.
+
+A profile keeps them (engine/platform/Mods.cpp, `KeepRowNumbers`; 0414). The first time a row a mod adds is merged,
+its place after 1.14d's last row goes into `Profiles\<profile>.ids`, by name (and which of the added rows with that
+name, for magicprefix's repeated names). Each later start puts every added row back at its place:
+
+- **Reordering mods** changes no number.
+- **Adding a mod** puts its rows after every row the profile already has.
+- **Removing a mod** leaves a blank row (`iblis-unused-<number>`) in each of its rows' places, so nothing after them
+  moves. An item that had one of its stats or affixes still has the number, which now names nothing.
+- **A patch that removes one of 1.14d's rows** (`*remove`) moves every row after it, so that table's places aren't
+  kept, and `-modreport` says so.
+
+Without a profile nothing is kept, and 1.14d's own rows never move. The file is written by the game; deleting it
+starts the profile's numbering again from the load order (its characters' items then follow the new numbers).
+
+Two profiles with the same mods can number their added rows differently, so the multiplayer lock takes the profile's
+row numbers too: players whose numbers differ are refused, as for different mods. A profile's numbers aren't sent to
+a joining player yet, so for now players need profiles that were set up the same way.
 
 ### D2R's game mode
 

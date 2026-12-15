@@ -30,6 +30,8 @@ patch of just `*row` / `1` for every table, and a game started, gives them all),
 `tools/resurrected_art.py` and `tools/resurrected_sounds.py` add its art and sounds (docs/WARLOCK_PORT.md has their
 command lines). Every table goes in as patch tables (docs/MODDING.md "Tables"): D2R's new rows as base patches, its
 changes to 1.14d's rows as update patches by row, so Equilibrium and other mods can patch over them field by field.
+Its edits of its own new rows go in their base patch rows, by name (`tools/mod_fold_rows.py`, run at the end), so it
+loads the same after other mods that add rows.
 
 What can be carried depends on the engine: a row that names a function, a property, a skill or a column 1.14d's code
 lacks needs that code first. The tool leaves such a field as 1.14d has it and lists it in its report, so nothing in

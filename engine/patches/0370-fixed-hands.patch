@@ -1,0 +1,43 @@
+diff -ruN a/Source/D2Common/INVENTORY/Inventory.cpp b/Source/D2Common/INVENTORY/Inventory.cpp
+--- a/Source/D2Common/INVENTORY/Inventory.cpp	2026-12-15 00:04:20.427800710 -0800
++++ b/Source/D2Common/INVENTORY/Inventory.cpp	2026-12-15 00:04:20.465245183 -0800
+@@ -3971,6 +3971,27 @@
+     return pItemExtraData->pNextItem;
+ }
+ 
++extern "C" int IBLIS_ModClassFixedHands(int nClass);   // Iblis Engine: engine/platform/Mods.cpp (0370)
++
++// Iblis Engine (0370): a mod class that keeps each hand to its kind ("fixedHands": Diablo's classes, which don't dual
++// wield): no shield in the weapon hand (body locations 4 and 11), no weapon in the off hand (5 and 12). Whether item
++// pItem is refused at nBodyLoc for that reason.
++static int IBLIS_FixedHandsRefuse(D2UnitStrc* pUnit, D2UnitStrc* pItem, int nBodyLoc)
++{
++    if (!pItem || !pUnit || pUnit->dwUnitType != UNIT_PLAYER || pUnit->dwClassId < 7 || !IBLIS_ModClassFixedHands(pUnit->dwClassId))
++        return 0;
++    if (nBodyLoc == 4 || nBodyLoc == 11)
++    {
++        static int snShield = -2;   // itemtypes.txt's "Any Shield" (shld), found once
++        if (snShield == -2)
++            snShield = FOG_GetLinkIndexByCode(sgptDataTables->pItemTypesLinker, 0x646C6873, 0);
++        return snShield >= 0 && ITEMSIsA(pItem, snShield);
++    }
++    if (nBodyLoc == 5 || nBodyLoc == 12)
++        return ITEMSIsA(pItem, 0x2D);   // a weapon (weap)
++    return 0;
++}
++
+ // 0x0063DE60
+ int __stdcall INVENTORY_CanEquipItemAtBodyLoc(D2UnitStrc* pUnit, int nBodyLoc, D2UnitStrc* pItem, int bSkipRequirementCheck)
+ {
+@@ -3996,6 +4017,11 @@
+         {
+             return 0;
+         }
++
++        if (IBLIS_FixedHandsRefuse(pUnit, pItem, nBodyLoc))   // Iblis Engine: "fixedHands" (0370)
++        {
++            return 0;
++        }
+     }
+ 
+     switch (nBodyLoc)

@@ -137,6 +137,7 @@ struct ModClass
     bool bEquipLock = false;
     std::map<std::string, std::set<std::string>> aEquip;   // weapon class ("1hs") -> looks; "shield" -> shield looks
     bool bDualWield = false;     // "dualWield": true: a weapon in each hand, as the Barbarian (0146)
+    bool bFixedHands = false;    // "fixedHands": true: weapons only in the weapon hand, shields only in the off hand (0370)
     std::string sThrowOffhand;   // "throwOffhand": the item type the off hand takes beside a throwing item (0172)
 };
 
@@ -189,6 +190,10 @@ struct ModPlace
     bool bEightWays = false;                     // "eightWays": true: players move in Diablo's eight directions (0363)
     int nWalkStep = 0;                           // "walkStep": ms a player takes for one step of 2 x 2 sub-tiles, in
                                                  // any of the eight directions (Diablo's 400); 0 for Diablo II's speeds (0366)
+    int nRunStep = 0;                            // "runStep": the same for a run, where one is allowed (Hellfire's town jog, 200) (0371)
+    std::string sTownPortal;                     // "townPortal": the place (levels.txt Name) its town portals lead to and
+                                                 // its dead come back in, not its act's town (0369)
+    int nTownPortalX = -1, nTownPortalY = -1;    // "townPortalAt": in a town place, the square portals to it stand on (0369)
     std::string sHitRule;                        // "hitRule": its combat.hit behaviour, the chance an attack lands there (0316)
     std::string sSoundEnviron;                   // "soundEnviron": its soundenviron.txt row by Handle (0310): music, ambience
 };
@@ -1437,6 +1442,26 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"walkStep\" that isn't a whole number of milliseconds from 40 to 4000.");
                 tPlace.nWalkStep = (int)pStep->fValue;
             }
+            if (const Json* pRun = tItem.Get("runStep"))
+            {
+                if (pRun->eType != Json::Number || pRun->fValue < 40 || pRun->fValue > 4000 || pRun->fValue != (int)pRun->fValue)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"runStep\" that isn't a whole number of milliseconds from 40 to 4000.");
+                tPlace.nRunStep = (int)pRun->fValue;
+            }
+            if (const Json* pTownPortal = tItem.Get("townPortal"))
+            {
+                if (pTownPortal->eType != Json::String || pTownPortal->sValue.empty())
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"townPortal\" that isn't a place's levels.txt Name.");
+                tPlace.sTownPortal = pTownPortal->sValue;
+            }
+            if (const Json* pAt = tItem.Get("townPortalAt"))
+            {
+                if (pAt->eType != Json::Array || pAt->aItems.size() != 2 || pAt->aItems[0].eType != Json::Number
+                    || pAt->aItems[1].eType != Json::Number || pAt->aItems[0].fValue < 0 || pAt->aItems[1].fValue < 0)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"townPortalAt\" that isn't a square's [x, y].");
+                tPlace.nTownPortalX = (int)pAt->aItems[0].fValue;
+                tPlace.nTownPortalY = (int)pAt->aItems[1].fValue;
+            }
             if (const Json* pEnviron = tItem.Get("soundEnviron"))
             {
                 if (pEnviron->eType != Json::String || pEnviron->sValue.empty())
@@ -1605,6 +1630,12 @@ void ReadManifest(Mod& tMod)
                 if (pDual->eType != Json::Bool)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"dualWield\" that isn't true or false.");
                 tClass.bDualWield = pDual->bValue;
+            }
+            if (const Json* pFixed = tItem.Get("fixedHands"))
+            {
+                if (pFixed->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"fixedHands\" that isn't true or false.");
+                tClass.bFixedHands = pFixed->bValue;
             }
             if (const Json* pThrow = tItem.Get("throwOffhand"))
             {
@@ -3717,6 +3748,53 @@ extern "C" int IBLIS_ModLevelWalkStep(int nLevelId)
     return nStep;
 }
 
+// Diablo's step for a run in level nLevelId ("runStep", 0371): as walkStep, for a player running where a run is
+// allowed (Hellfire's town jog: a square each 200 ms, twice its walk); 0 where runs keep Diablo II's speed.
+extern "C" int IBLIS_ModLevelRunStep(int nLevelId)
+{
+    if (nLevelId <= 136)
+        return 0;
+    static volatile int anKnown[1024];   // as IBLIS_ModLevelWalkStep: asked at every step, on both threads
+    if (nLevelId < 1024 && anKnown[nLevelId])
+        return anKnown[nLevelId] - 1;
+    const ModPlace* pPlace = PlaceOfLevel(nLevelId);
+    const int nStep = pPlace ? pPlace->nRunStep : 0;
+    if (nLevelId < 1024)
+        anKnown[nLevelId] = nStep + 1;
+    return nStep;
+}
+
+// The town of level nLevelId's place ("townPortal", 0369): where a town portal from it leads and where a player who
+// died there comes back, as Diablo's portals lead to Tristram; 0 where the act's town is (Diablo II's rule).
+extern "C" int IBLIS_ModLevelTown(int nLevelId)
+{
+    if (nLevelId <= 136)
+        return 0;
+    static volatile int anKnown[1024];   // the town's id plus one, 0 not yet looked up; on the server's and client's threads
+    if (nLevelId < 1024 && anKnown[nLevelId])
+        return anKnown[nLevelId] - 1;
+    const ModPlace* pPlace = PlaceOfLevel(nLevelId);
+    int nTown = pPlace && !pPlace->sTownPortal.empty() ? LevelIdByName(pPlace->sTownPortal) : 0;
+    if (nTown < 0)
+        nTown = 0;
+    if (nLevelId < 1024)
+        anKnown[nLevelId] = nTown + 1;
+    return nTown;
+}
+
+// The square in town place nLevelId that a portal to it stands on ("townPortalAt", 0369): 1 with its square in
+// *pnX, *pnY (Diablo I squares of the place's map, two sub-tiles each), 0 for the level's own warp (Diablo II's).
+// Diablo's first portal stands at 57,40 in Tristram (devilution portal.cpp WarpDropX/WarpDropY).
+extern "C" int IBLIS_ModLevelTownPortalAt(int nLevelId, int* pnX, int* pnY)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    if (!pPlace || pPlace->nTownPortalX < 0)
+        return 0;
+    *pnX = pPlace->nTownPortalX;
+    *pnY = pPlace->nTownPortalY;
+    return 1;
+}
+
 // Whether Nightmare's and Hell's resistance penalty (difficultylevels.txt's ResistPenalty, -20 and -50 in classic)
 // counts in level nLevelId: 0 in a place that says "resistPenalty": false (Diablo's levels, where Diablo took nothing
 // off), 1 everywhere else. D2Game/UNIT/SUnitDmg.cpp and the client's resistance displays (engine/patches/0096)
@@ -5589,6 +5667,11 @@ extern "C" int IBLIS_SkillExtraParam(int nSkillId, int nParam)
     return aParams[static_cast<size_t>(nSkillId)][static_cast<size_t>(nParam - 9)];
 }
 
+// (0414) the table being merged: how many of its rows are still 1.14d's at its start, and whether a patch removed one
+// (then the rows after it moved, and KeepRowNumbers leaves the table alone)
+size_t gnIblisBaseRows = 0;
+bool gbIblisBaseRowRemoved = false;
+
 void ApplyPatch(const Mod& tMod, const char* szStage, const std::string& sTable, const std::string& sPatch,
                 std::vector<std::string>& aHeader, std::vector<std::vector<std::string>>& aRows,
                 std::map<std::string, FieldSet>& aSet, std::string& sConflicts)
@@ -5700,12 +5783,20 @@ void ApplyPatch(const Mod& tMod, const char* szStage, const std::string& sTable,
         }
     }
     std::vector<std::vector<std::string>> aKept;
+    size_t nBaseRemoved = 0;
     for (size_t i = 0; i < aRows.size(); ++i)
     {
         if (!aRemove[i])
             aKept.push_back(std::move(aRows[i]));
+        else if (i < gnIblisBaseRows)
+            ++nBaseRemoved;
     }
     aRows.swap(aKept);
+    if (nBaseRemoved)
+    {
+        gbIblisBaseRowRemoved = true;
+        gnIblisBaseRows -= nBaseRemoved;
+    }
 }
 }
 
@@ -8304,6 +8395,155 @@ extern "C" int IBLIS_ModLinkAlignFrom()
     return gnIblisLinkAlignFrom;
 }
 
+// ---- Row numbers kept per profile (0414) ----
+//
+// A row's number in itemstatcost, skills, uniqueitems, setitems, magicprefix, magicsuffix and runes is its place in
+// the merged table, and a character's save keeps those numbers (an item's stats and affixes, its unique or set
+// index, its skills). The rows mods add come after 1.14d's, in load order, so adding a mod or reordering the profile
+// moved them, and a saved item then named another mod's stat. A profile keeps the place each added row got, by
+// name, in Profiles\<profile>.ids: each later start puts every added row back at its place, a row whose mod is gone
+// leaves a blank row ("iblis-unused-<n>") so nothing after it moves, and rows new to the profile take the next places.
+// Without a profile nothing is kept, and 1.14d's own rows never move.
+namespace
+{
+const char* const kKeptTables[] = { "itemstatcost", "skills", "uniqueitems", "setitems", "magicprefix", "magicsuffix", "runes" };
+
+struct RowRegistry
+{
+    bool bLoaded = false;
+    std::map<std::string, std::vector<std::string>> aPlaces;   // a table's added rows by place: name, a tab, its count
+    std::string sLayout;                                        // what the lock takes: every kept table's places
+};
+
+RowRegistry& Registry()
+{
+    static RowRegistry sRegistry;
+    return sRegistry;
+}
+
+std::string RegistryPath()
+{
+    const ModState& tState = State();
+    return tState.sProfile.empty() ? std::string() : tState.sBase + "Profiles\\" + tState.sProfile + ".ids";
+}
+
+void LoadRegistry()
+{
+    RowRegistry& tRegistry = Registry();
+    if (tRegistry.bLoaded)
+        return;
+    tRegistry.bLoaded = true;
+    const std::string sPath = RegistryPath();
+    if (sPath.empty() || !IsFile(sPath))
+        return;
+    std::vector<std::string>* pPlaces = nullptr;
+    for (const std::string& sLine : SplitLines(ReadDiskFile(sPath)))
+    {
+        if (sLine.empty() || sLine[0] == '#')
+            continue;
+        if (sLine[0] == '[' && sLine.back() == ']')
+        {
+            pPlaces = &tRegistry.aPlaces[Lower(sLine.substr(1, sLine.size() - 2))];
+            continue;
+        }
+        const std::vector<std::string> aCells = SplitTabs(sLine);
+        if (!pPlaces || aCells.size() < 3)
+            Fail(sPath + ": \"" + sLine + "\" isn't a [table] line or a place, a row's name and which of the rows with that name.");
+        const size_t nPlace = static_cast<size_t>(std::atoi(aCells[0].c_str()));
+        if (nPlace != pPlaces->size())
+            Fail(sPath + ": the places in a table go 0, 1, 2 and on (\"" + sLine + "\").");
+        pPlaces->push_back(Lower(aCells[1]) + "\t" + aCells[2]);
+    }
+}
+
+void SaveRegistry()
+{
+    const std::string sPath = RegistryPath();
+    if (sPath.empty())
+        return;
+    std::string sText = "# Iblis Engine: where the rows this profile's mods add are kept, so a character's items keep their\r\n"
+                        "# stats, affixes and skills when mods are added or reordered (docs/MODDING.md, \"Row numbers\").\r\n"
+                        "# Each line is a place after 1.14d's last row, the name of the row kept there, and which of the\r\n"
+                        "# added rows with that name it is (1 the first; magicprefix has names twice). Written by the game.\r\n";
+    for (const auto& tTable : Registry().aPlaces)
+    {
+        sText += "[" + tTable.first + "]\r\n";
+        for (size_t i = 0; i < tTable.second.size(); ++i)
+            sText += std::to_string(i) + "\t" + tTable.second[i] + "\r\n";
+    }
+    if (!WriteDiskFile(sPath, sText))
+        Fail("Can't write " + sPath + ".");
+}
+}
+
+// Puts the rows mods added to a kept table at the places the profile's registry gives them ("Row numbers kept per
+// profile" above).
+// aBaseKeys are 1.14d's rows' keys in order (renamed rows stay in place; only a removed one moves the rest). Returns true when it changed the table (a blank row in a gone row's place
+// counts), so the merged table is used even when no mod patched it now.
+static bool KeepRowNumbers(const std::string& sTable, const std::vector<std::string>& aBaseKeys, const std::vector<std::string>& aHeader,
+                           std::vector<std::vector<std::string>>& aRows, std::string& sNotes)
+{
+    if (RegistryPath().empty() || std::find(std::begin(kKeptTables), std::end(kKeptTables), sTable) == std::end(kKeptTables))
+        return false;
+    LoadRegistry();
+    RowRegistry& tRegistry = Registry();
+    std::vector<std::string>& aPlaces = tRegistry.aPlaces[sTable];
+    const size_t nBase = aBaseKeys.size();
+    if (gbIblisBaseRowRemoved || aRows.size() < nBase)
+    {
+        // a patch removed one of 1.14d's rows (*remove), so the rows after it moved: places can't be kept here
+        sNotes += "  " + sTable + ".txt: a patch removed one of 1.14d's rows, so its added rows' numbers aren't kept\r\n";
+        return false;
+    }
+    // the added rows' keys: their name, a tab (no name has one) and which of the added rows with that name it is,
+    // 1 the first, for a name that comes again (magicprefix's)
+    std::map<std::string, size_t> aByKey;
+    std::map<std::string, int> aSeen;
+    std::vector<std::string> aKeys;
+    for (size_t i = nBase; i < aRows.size(); ++i)
+    {
+        const std::string sName = aRows[i].empty() ? std::string() : Lower(aRows[i][0]);
+        const std::string sKey = sName + "\t" + std::to_string(++aSeen[sName]);
+        aKeys.push_back(sKey);
+        aByKey[sKey] = i;
+    }
+    std::vector<std::vector<std::string>> aTail;
+    std::vector<bool> aPlaced(aRows.size(), false);
+    bool bChanged = false, bBlank = false;
+    for (size_t nPlace = 0; nPlace < aPlaces.size(); ++nPlace)
+    {
+        const auto it = aByKey.find(aPlaces[nPlace]);
+        if (it != aByKey.end() && !aPlaced[it->second])
+        {
+            aTail.push_back(aRows[it->second]);
+            aPlaced[it->second] = true;
+            continue;
+        }
+        std::vector<std::string> aBlank(aHeader.size());
+        if (!aBlank.empty())
+            aBlank[0] = "iblis-unused-" + std::to_string(nBase + nPlace);
+        aTail.push_back(aBlank);
+        bBlank = true;
+    }
+    for (size_t i = nBase; i < aRows.size(); ++i)
+    {
+        if (aPlaced[i])
+            continue;
+        aTail.push_back(aRows[i]);
+        aPlaces.push_back(aKeys[i - nBase]);
+        bChanged = true;
+    }
+    aRows.resize(nBase);
+    aRows.insert(aRows.end(), aTail.begin(), aTail.end());
+    std::string sLayout = sTable + ":";
+    for (const std::string& sKey : aPlaces)
+        sLayout += sKey + ",";
+    tRegistry.sLayout += sLayout + ";";
+    if (bChanged)
+        SaveRegistry();
+    return bChanged || bBlank || !aPlaces.empty();
+}
+
 extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int nBaseSize, int* pnSize)
 {
     ModState& tState = const_cast<ModState&>(State());
@@ -8322,6 +8562,8 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
         aRows.push_back(SplitTabs(aLines[i]));
     std::map<std::string, FieldSet> aSet;
     std::string sConflicts, sApplied;
+    gnIblisBaseRows = aRows.size();
+    gbIblisBaseRowRemoved = false;
     for (const char* szStage : kStages)
     {
         for (auto& pMod : tState.aMods)
@@ -8332,6 +8574,16 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
             ApplyPatch(*pMod, szStage, sTable, sPatch, aHeader, aRows, aSet, sConflicts);
             sApplied += (sApplied.empty() ? "" : ", ") + pMod->sId + " (" + szStage + ")";
         }
+    }
+    {
+        std::vector<std::string> aBaseKeys;
+        for (size_t i = 1; i < aLines.size(); ++i)
+        {
+            const std::vector<std::string> aCells = SplitTabs(aLines[i]);
+            aBaseKeys.push_back(aCells.empty() ? std::string() : Lower(aCells[0]));
+        }
+        if (KeepRowNumbers(sTable, aBaseKeys, aHeader, aRows, sConflicts) && sApplied.empty())
+            sApplied = "the profile's kept row numbers (" + RegistryPath() + ")";
     }
     NumberAddedRows(sTable, aHeader, aRows);
     if (sTable == "soundenviron")
@@ -8868,6 +9120,9 @@ struct ContentLock
     std::string sText;        // the lock's lines
     std::string sExempt;      // the visual and server mods, for the report
     unsigned int nToken = 0;
+    std::string sModsText;    // the mods' lines alone, and their hash, before the row numbers' line (0414)
+    std::uint64_t nModsHash = 0;
+    std::string sLayout;      // the kept row numbers the token was made with
 };
 
 std::string Hex(std::uint64_t n, int nDigits)
@@ -8879,11 +9134,18 @@ std::string Hex(std::uint64_t n, int nDigits)
     return s;
 }
 
+void LockToken(ContentLock& tLock);
+
 const ContentLock& Lock()
 {
     static ContentLock sLock;
     if (sLock.bReady)
+    {
+        // (0414) the tables merged since: the token takes the row numbers they kept
+        if (sLock.sLayout != Registry().sLayout)
+            LockToken(sLock);
         return sLock;
+    }
     sLock.bReady = true;
     ModState& tState = const_cast<ModState&>(State());
     std::uint64_t nAll = 0xCBF29CE484222325ull;
@@ -8919,15 +9181,33 @@ const ContentLock& Lock()
         nAll = Fnv64(sLine.data(), sLine.size() + 1, nAll);
         sLock.bEmpty = false;
     }
-    if (sLock.bEmpty)
-        sLock.nToken = kNoLockToken;
+    sLock.sModsText = sLock.sText;
+    sLock.nModsHash = nAll;
+    LockToken(sLock);
+    return sLock;
+}
+
+// The lock's token from the mods' lines and, with a profile that keeps row numbers, those numbers (0414): two
+// profiles with the same mods can number their added rows differently, and then their saves and tables disagree.
+void LockToken(ContentLock& tLock)
+{
+    std::uint64_t nAll = tLock.nModsHash;
+    tLock.sText = tLock.sModsText;
+    tLock.sLayout = Registry().sLayout;
+    if (!tLock.bEmpty && !tLock.sLayout.empty())
+    {
+        const std::string sLine = "row numbers " + Hex(Fnv64(tLock.sLayout.data(), tLock.sLayout.size(), 0xCBF29CE484222325ull), 16);
+        tLock.sText += sLine + "\r\n";
+        nAll = Fnv64(sLine.data(), sLine.size() + 1, nAll);
+    }
+    if (tLock.bEmpty)
+        tLock.nToken = kNoLockToken;
     else
     {
-        sLock.nToken = static_cast<unsigned int>(nAll ^ (nAll >> 32));
-        if (sLock.nToken == kStockJoinKey || sLock.nToken == kNoLockToken)
-            sLock.nToken ^= 1;
+        tLock.nToken = static_cast<unsigned int>(nAll ^ (nAll >> 32));
+        if (tLock.nToken == kStockJoinKey || tLock.nToken == kNoLockToken)
+            tLock.nToken ^= 1;
     }
-    return sLock;
 }
 
 std::string TokenText(unsigned int nToken)
@@ -10543,6 +10823,15 @@ extern "C" const char* IBLIS_ModClassThrowOffhand(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && !pClass->sThrowOffhand.empty() ? pClass->sThrowOffhand.c_str() : nullptr;
+}
+
+// Whether a class keeps each hand to its kind ("fixedHands": true, 0370): a weapon only in the weapon hand (body
+// locations 4 and 11), a shield only in the off hand (5 and 12), as the owner ruled for Diablo's classes (2026-12-14).
+// D2Common's INVENTORY_CanEquipItemAtBodyLoc, on the client's and the server's side.
+extern "C" int IBLIS_ModClassFixedHands(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && pClass->bFixedHands;
 }
 
 // Whether a class holds a weapon in each hand as the Barbarian does ("dualWield": true).
