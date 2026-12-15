@@ -1,0 +1,176 @@
+diff -ruN a/Source/D2Client/UNIT/Object.cpp b/Source/D2Client/UNIT/Object.cpp
+--- a/Source/D2Client/UNIT/Object.cpp	2026-12-14 23:56:53.915124184 -0800
++++ b/Source/D2Client/UNIT/Object.cpp	2026-12-14 23:57:24.976125333 -0800
+@@ -285,6 +285,7 @@
+     return 0;
+ }
+ 
++extern "C" int IBLIS_ModLevelTown(int nLevelId);   // Iblis Engine: engine/platform/Mods.cpp (0369)
+ // 0x004BC720
+ void __fastcall OBJECT_InitObject(D2UnitStrc* pUnit, D2ActiveRoomStrc* pRoom, int nX, int nY, int nObjectId, unsigned char nMode)
+ {
+@@ -328,7 +329,8 @@
+     case 0x3B:
+     {
+         nMode = DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(pRoom));
+-        const int eLevelId = DUNGEON_GetTownLevelIdFromActNo(nMode);
++        const int nModTown = IBLIS_ModLevelTown(DUNGEON_GetLevelIdFromRoom(pRoom));   // Iblis Engine: a place's town (0369)
++        const int eLevelId = nModTown ? nModTown : DUNGEON_GetTownLevelIdFromActNo(nMode);
+         D2_ASSERT(eLevelId <= 0xFF, 0x95);
+         pUnit->pObjectData->InteractType = eLevelId;
+         break;
+diff -ruN a/Source/D2Common/DRLG/DrlgWarp.cpp b/Source/D2Common/DRLG/DrlgWarp.cpp
+--- a/Source/D2Common/DRLG/DrlgWarp.cpp	2026-12-14 23:56:53.952046442 -0800
++++ b/Source/D2Common/DRLG/DrlgWarp.cpp	2026-12-14 23:57:24.977949416 -0800
+@@ -569,6 +569,8 @@
+     return 0;
+ }
+ 
++extern "C" int IBLIS_ModLevelTownPortalAt(int nLevelId, int* pnX, int* pnY);   // Iblis Engine: engine/platform/Mods.cpp (0369)
++
+ // 0x0066B2B0
+ D2ActiveRoomStrc* __fastcall DRLGWARP_GetLevelEntryRoom(D2DrlgStrc* pDrlg, int nLevelId, int nTileIndex, int* pX, int* pY)
+ {
+@@ -586,6 +588,21 @@
+         DRLG_InitLevel(pLevel);
+     }
+ 
++    // Iblis Engine (0369): a town portal (tile 11) into a place that names its square ("townPortalAt") opens in the
++    // room holding that square; DUNGEON_FindActSpawnLocationEx then puts it on the square itself
++    int nSquareX, nSquareY;
++    if (nTileIndex == 11 && IBLIS_ModLevelTownPortalAt(nLevelId, &nSquareX, &nSquareY))
++    {
++        const int nTileX = (5 * pLevel->nPosX + 2 * nSquareX + 1) / 5, nTileY = (5 * pLevel->nPosY + 2 * nSquareY + 1) / 5;
++        pDrlgRoom = DRLG_GetRoomExFromLevelAndCoordinates(pLevel, nTileX, nTileY);
++        if (pDrlgRoom)
++        {
++            *pX = nTileX;
++            *pY = nTileY;
++            return DRLGWARP_GetActiveRoomFromRoomEx(pDrlgRoom);
++        }
++    }
++
+     if (pLevelDefBinRecord->dwPosition)
+     {
+         if (nTileIndex == 13)
+diff -ruN a/Source/D2Common/DUNGEON/Dungeon.cpp b/Source/D2Common/DUNGEON/Dungeon.cpp
+--- a/Source/D2Common/DUNGEON/Dungeon.cpp	2026-12-14 23:56:53.943917753 -0800
++++ b/Source/D2Common/DUNGEON/Dungeon.cpp	2026-12-14 23:57:24.978283568 -0800
+@@ -590,6 +590,8 @@
+     return DRLGWARP_GetLevelEntryRoom(ptAct->pDrlg, nLevelId, nTileIndex, pX, pY);
+ }
+ 
++extern "C" int IBLIS_ModLevelTownPortalAt(int nLevelId, int* pnX, int* pnY);   // Iblis Engine: engine/platform/Mods.cpp (0369)
++
+ // 0x0061B060
+ D2ActiveRoomStrc* __stdcall DUNGEON_FindActSpawnLocationEx(D2DrlgActStrc* ptAct, int nLevelId, int nTileIndex, int* pX, int* pY, int nUnitSize)
+ {
+@@ -603,6 +605,13 @@
+         SKILLS_GameTileToSubtileCoords(&nX, &nY);
+         tCoord.nX = nX + 3;
+         tCoord.nY = nY + 3;
++        // Iblis Engine (0369): a town portal into a place with "townPortalAt" stands on that Diablo I square's middle
++        int nSquareX, nSquareY;
++        if (nTileIndex == 11 && pRoom->pDrlgRoom && IBLIS_ModLevelTownPortalAt(nLevelId, &nSquareX, &nSquareY))
++        {
++            tCoord.nX = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosX + 2 * nSquareX + 1;
++            tCoord.nY = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosY + 2 * nSquareY + 1;
++        }
+         D2_ASSERT(COLLISION_GetFreeCoordinates(pRoom, &tCoord, nUnitSize, 0x1C09, 0), 568);
+         *pX = tCoord.nX;
+         *pY = tCoord.nY;
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-14 23:56:53.936232599 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-14 23:57:24.977674230 -0800
+@@ -1609,6 +1609,8 @@
+     }
+ }
+ 
++extern "C" int IBLIS_ModLevelTown(int nLevelId);   // Iblis Engine: engine/platform/Mods.cpp (0369)
++
+ // 0x00582A30
+ void __fastcall D2GAME_SHRINES_Portal(D2ObjOperateFnStrc* pOp, D2ShrinesTxt* pShrinesTxtRecord)
+ {
+@@ -1618,7 +1620,8 @@
+     UNITS_GetCoords(pOp->hPlayer, &pCoord);
+ 
+     const unsigned char nAct = DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(pRoom));
+-    const int nTownId = DUNGEON_GetTownLevelIdFromActNo(nAct);
++    const int nModTown = IBLIS_ModLevelTown(DUNGEON_GetLevelIdFromRoom(pRoom));   // Iblis Engine: a place's town (0369)
++    const int nTownId = nModTown ? nModTown : DUNGEON_GetTownLevelIdFromActNo(nAct);
+ 
+     if (COLLISION_GetFreeCoordinates(UNITS_GetRoom(pOp->hPlayer), &pCoord, 3, 0x1C09, 0))
+     {
+diff -ruN a/Source/D2Game/OBJECTS/Objects.cpp b/Source/D2Game/OBJECTS/Objects.cpp
+--- a/Source/D2Game/OBJECTS/Objects.cpp	2026-12-14 23:56:53.907620477 -0800
++++ b/Source/D2Game/OBJECTS/Objects.cpp	2026-12-14 23:57:24.975457951 -0800
+@@ -1094,11 +1094,14 @@
+     return pUnit ? pUnit->dwAnimMode : 0;
+ }
+ 
++extern "C" int IBLIS_ModLevelTown(int nLevelId);   // Iblis Engine: engine/platform/Mods.cpp (0369)
++
+ // 0x00550140
+ void __fastcall OBJECTS_InitFunction11_Portal(D2ObjInitFnStrc* pArgs)
+ {
+     const unsigned char nAct = DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(pArgs->pRoom));
+-    const int eLevelId = DUNGEON_GetTownLevelIdFromActNo(nAct);
++    const int nModTown = IBLIS_ModLevelTown(DUNGEON_GetLevelIdFromRoom(pArgs->pRoom));   // Iblis Engine: a place's town (0369)
++    const int eLevelId = nModTown ? nModTown : DUNGEON_GetTownLevelIdFromActNo(nAct);
+     D2_ASSERT(eLevelId <= 0xFF, 0x46F);
+ 
+     pArgs->pObject->pObjectData->InteractType = (unsigned char)eLevelId;
+diff -ruN a/Source/D2Game/PLAYER/PlrMsg.cpp b/Source/D2Game/PLAYER/PlrMsg.cpp
+--- a/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-14 23:56:53.924569080 -0800
++++ b/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-14 23:57:24.977162975 -0800
+@@ -3401,6 +3401,8 @@
+     return 3;
+ }
+ 
++extern "C" int IBLIS_ModLevelTown(int nLevelId);   // Iblis Engine: engine/platform/Mods.cpp (0369)
++
+ // 0x0054B830
+ void __fastcall D2GAME_PlayerChangeAct(D2GameStrc* pGame, D2UnitStrc* pUnit, int dwDestLvl, int nTileCalc)
+ {
+@@ -3410,7 +3412,8 @@
+ 
+     if (!dwDestLvl)
+     {
+-        const int nTownLevelId = DUNGEON_GetTownLevelIdFromActNo(nSourceAct);
++        const int nModTown = IBLIS_ModLevelTown(DUNGEON_GetLevelIdFromRoom(pRoom));   // Iblis Engine: a place's town (0369)
++        const int nTownLevelId = nModTown ? nModTown : DUNGEON_GetTownLevelIdFromActNo(nSourceAct);
+         LEVEL_WarpUnit(pGame, pUnit, nTownLevelId, nTileCalc);
+         return;
+     }
+@@ -3850,7 +3853,9 @@
+ 
+     DRLG_GetActNoFromLevelId(0);
+     const unsigned char nSourceAct = DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit)));
+-    const int nTownLevelId = DUNGEON_GetTownLevelIdFromActNo(nSourceAct);
++    // Iblis Engine (0369): a player who died in a place comes back in its town ("townPortal")
++    const int nModTown = IBLIS_ModLevelTown(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit)));
++    const int nTownLevelId = nModTown ? nModTown : DUNGEON_GetTownLevelIdFromActNo(nSourceAct);
+     LEVEL_WarpUnit(pGame, pUnit, nTownLevelId, n0);
+ 
+     PLRMODE_ChangeModeToCoords(pGame, pUnit, 0, 1, 0, 0, 1);
+diff -ruN a/Source/D2Game/SKILLS/SkillItem.cpp b/Source/D2Game/SKILLS/SkillItem.cpp
+--- a/Source/D2Game/SKILLS/SkillItem.cpp	2026-12-14 23:56:53.899383811 -0800
++++ b/Source/D2Game/SKILLS/SkillItem.cpp	2026-12-14 23:57:24.974672149 -0800
+@@ -1761,6 +1761,8 @@
+ extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
+ extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
+ 
++extern "C" int IBLIS_ModLevelTown(int nLevelId);   // Iblis Engine: engine/platform/Mods.cpp (0369)
++
+ // 0x005BE290
+ int __fastcall SKILLITEM_pSpell02_CastPortal(D2GameStrc* game,D2UnitStrc* unit,D2UnitStrc* item,int unused1,int unused2,int unused3,int unused4)
+ {
+@@ -1769,6 +1771,8 @@
+  D2ActiveRoomStrc* room=UNITS_GetRoom(unit);
+  unsigned char act=DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(room));
+  int town=DUNGEON_GetTownLevelIdFromActNo(act);
++ // Iblis Engine (0369): a place's portals lead to the town its manifest names ("townPortal": Diablo's to Tristram)
++ if(const int nModTown=IBLIS_ModLevelTown(DUNGEON_GetLevelIdFromRoom(room))) town=nModTown;
+  // Iblis Engine: a level a mod's levels.txt marks PreventTownPortal (D2R's column, read as its 0x14046FA70 reads levels
+  // +0x184; D2R 3.4: the towns, the Pandemonium Finale and the Colossal Summit) takes no portal either (0224)
+  static const int nPreventTownPortal = IBLIS_ModColumnId("levels", "preventtownportal");

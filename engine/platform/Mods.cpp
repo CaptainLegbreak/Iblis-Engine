@@ -189,6 +189,9 @@ struct ModPlace
     bool bEightWays = false;                     // "eightWays": true: players move in Diablo's eight directions (0363)
     int nWalkStep = 0;                           // "walkStep": ms a player takes for one step of 2 x 2 sub-tiles, in
                                                  // any of the eight directions (Diablo's 400); 0 for Diablo II's speeds (0366)
+    std::string sTownPortal;                     // "townPortal": the place (levels.txt Name) its town portals lead to and
+                                                 // its dead come back in, not its act's town (0369)
+    int nTownPortalX = -1, nTownPortalY = -1;    // "townPortalAt": in a town place, the square portals to it stand on (0369)
     std::string sHitRule;                        // "hitRule": its combat.hit behaviour, the chance an attack lands there (0316)
     std::string sSoundEnviron;                   // "soundEnviron": its soundenviron.txt row by Handle (0310): music, ambience
 };
@@ -1434,6 +1437,20 @@ void ReadManifest(Mod& tMod)
                 if (pStep->eType != Json::Number || pStep->fValue < 40 || pStep->fValue > 4000 || pStep->fValue != (int)pStep->fValue)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"walkStep\" that isn't a whole number of milliseconds from 40 to 4000.");
                 tPlace.nWalkStep = (int)pStep->fValue;
+            }
+            if (const Json* pTownPortal = tItem.Get("townPortal"))
+            {
+                if (pTownPortal->eType != Json::String || pTownPortal->sValue.empty())
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"townPortal\" that isn't a place's levels.txt Name.");
+                tPlace.sTownPortal = pTownPortal->sValue;
+            }
+            if (const Json* pAt = tItem.Get("townPortalAt"))
+            {
+                if (pAt->eType != Json::Array || pAt->aItems.size() != 2 || pAt->aItems[0].eType != Json::Number
+                    || pAt->aItems[1].eType != Json::Number || pAt->aItems[0].fValue < 0 || pAt->aItems[1].fValue < 0)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"townPortalAt\" that isn't a square's [x, y].");
+                tPlace.nTownPortalX = (int)pAt->aItems[0].fValue;
+                tPlace.nTownPortalY = (int)pAt->aItems[1].fValue;
             }
             if (const Json* pEnviron = tItem.Get("soundEnviron"))
             {
@@ -3704,6 +3721,37 @@ extern "C" int IBLIS_ModLevelWalkStep(int nLevelId)
     if (nLevelId < 1024)
         anKnown[nLevelId] = nStep + 1;
     return nStep;
+}
+
+// The town of level nLevelId's place ("townPortal", 0369): where a town portal from it leads and where a player who
+// died there comes back, as Diablo's portals lead to Tristram; 0 where the act's town is (Diablo II's rule).
+extern "C" int IBLIS_ModLevelTown(int nLevelId)
+{
+    if (nLevelId <= 136)
+        return 0;
+    static volatile int anKnown[1024];   // the town's id plus one, 0 not yet looked up; on the server's and client's threads
+    if (nLevelId < 1024 && anKnown[nLevelId])
+        return anKnown[nLevelId] - 1;
+    const ModPlace* pPlace = PlaceOfLevel(nLevelId);
+    int nTown = pPlace && !pPlace->sTownPortal.empty() ? LevelIdByName(pPlace->sTownPortal) : 0;
+    if (nTown < 0)
+        nTown = 0;
+    if (nLevelId < 1024)
+        anKnown[nLevelId] = nTown + 1;
+    return nTown;
+}
+
+// The square in town place nLevelId that a portal to it stands on ("townPortalAt", 0369): 1 with its square in
+// *pnX, *pnY (Diablo I squares of the place's map, two sub-tiles each), 0 for the level's own warp (Diablo II's).
+// Diablo's first portal stands at 57,40 in Tristram (devilution portal.cpp WarpDropX/WarpDropY).
+extern "C" int IBLIS_ModLevelTownPortalAt(int nLevelId, int* pnX, int* pnY)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    if (!pPlace || pPlace->nTownPortalX < 0)
+        return 0;
+    *pnX = pPlace->nTownPortalX;
+    *pnY = pPlace->nTownPortalY;
+    return 1;
 }
 
 // Whether Nightmare's and Hell's resistance penalty (difficultylevels.txt's ResistPenalty, -20 and -50 in classic)
