@@ -1,0 +1,15 @@
+diff -ruN a/Source/D2Common/DATATBLS/MonsterTbls.cpp b/Source/D2Common/DATATBLS/MonsterTbls.cpp
+--- a/Source/D2Common/DATATBLS/MonsterTbls.cpp	2026-12-14 23:08:29.713777220 -0800
++++ b/Source/D2Common/DATATBLS/MonsterTbls.cpp	2026-12-14 23:08:28.166725446 -0800
+@@ -749,6 +749,11 @@
+         // Which of the two, and what it said, is not known. See DEAD_ORIGINAL in tools/status.py.
+         for (short j = 0; j < i; ++j) { }
+         unsigned int nId = nNext;
++        // Iblis Engine (0412): a row whose BaseId names no row (a mod's mistake, or two mods' row-numbered patches
++        // landing on each other's rows) has -1 there, and 1.14d read the record before the table's first, which
++        // crashes when that memory isn't mapped. Such a row is its own base. 1.14d's tables have none.
++        if ((short)nId < 0)
++            nId = i;
+         do
+         {
+             if ((short)nId == i)
