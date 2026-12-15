@@ -183,6 +183,7 @@ struct ModPlace
     int nPlayerLight = 0;                        // "playerLight": the player's light radius there, in squares (0336)
     bool bUnlitMissiles = false;                 // "unlitMissiles": missiles there drawn unlit, as Diablo's (0352)
     bool bLightThroughWalls = false;             // "lightThroughWalls": light there by distance alone, as Diablo's (0353)
+    bool bBrightestLight = false;                // "brightestLight": where lights overlap the brightest counts, as Diablo's (0368)
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
     bool bWalkOnly = false;                      // "walkOnly": true: every player walks there, never runs (0315)
     bool bEightWays = false;                     // "eightWays": true: players move in Diablo's eight directions (0363)
@@ -235,8 +236,6 @@ struct Mod
     bool bOpened = false;
     std::map<std::string, ZipEntry> aZip;  // .zip: lower-case name with backslashes -> entry
     std::string sCache;                    // .zip: where its files are unpacked, with a trailing backslash
-    std::vector<std::string> aContentFiles;   // ModFiles: listed once, on first use
-    bool bContentListed = false;
     // manifest.json (E2); a mod without one is a classic mod: no rules, and its files replace the game's whole.
     bool bManifest = false;
     std::string sName, sVersion, sKind;
@@ -1330,6 +1329,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"lightThroughWalls\" that isn't true or false.");
                 tPlace.bLightThroughWalls = pThrough->bValue;
             }
+            if (const Json* pBrightest = tItem.Get("brightestLight"))
+            {
+                if (pBrightest->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"brightestLight\" that isn't true or false.");
+                tPlace.bBrightestLight = pBrightest->bValue;
+            }
             if (const Json* pUnlit = tItem.Get("unlitMissiles"))   // 0352
             {
                 if (pUnlit->eType != Json::Bool)
@@ -1824,8 +1829,8 @@ void SortMods(ModState& tState)
     aMods.swap(aSorted);
 }
 
-// Every file a mod has, as lower-case game paths with backslashes, listed once (ModFiles).
-const std::vector<std::string>& ModFiles(Mod& tMod);
+// Every file a mod has, as lower-case game paths with backslashes (for the report).
+std::vector<std::string> ModFiles(Mod& tMod);
 
 // -modreport: ModReport.txt next to the exe.
 void WriteReport(ModState& tState)
@@ -1845,7 +1850,7 @@ void WriteReport(ModState& tState)
     std::map<std::string, size_t> aCount;
     for (const auto& pMod : tState.aMods)
     {
-        const std::vector<std::string>& aFiles = ModFiles(*pMod);
+        const std::vector<std::string> aFiles = ModFiles(*pMod);
         aCount[pMod->sId] = aFiles.size();
         for (const std::string& sFile : aFiles)
             aWho[sFile].push_back(pMod->sId);
@@ -1961,14 +1966,8 @@ void ListFolder(const std::string& sRoot, const std::string& sSub, std::vector<s
     FindClose(hFind);
 }
 
-// Listed once per mod and kept: the tables, strings, animation data, Terror Zones and the content lock each ask for
-// it, and a big mod has tens of thousands of files (0409).
-const std::vector<std::string>& ModFiles(Mod& tMod)
+std::vector<std::string> ModFiles(Mod& tMod)
 {
-    static std::mutex sListLock;
-    std::lock_guard<std::mutex> tGuard(sListLock);
-    if (tMod.bContentListed)
-        return tMod.aContentFiles;
     std::vector<std::string> aFiles;
     if (tMod.eKind == Mod::Folder)
         ListFolder(tMod.sPath, "", aFiles, 0);
@@ -1991,15 +1990,12 @@ const std::vector<std::string>& ModFiles(Mod& tMod)
             nStart = nEnd + 1;
         }
     }
-    std::vector<std::string>& aContent = tMod.aContentFiles;
-    aContent.clear();
-    aContent.reserve(aFiles.size());
-    for (std::string& sFile : aFiles)
+    std::vector<std::string> aContent;
+    for (const std::string& sFile : aFiles)
     {
         if (!NotContent(sFile))
-            aContent.push_back(std::move(sFile));
+            aContent.push_back(sFile);
     }
-    tMod.bContentListed = true;
     return aContent;
 }
 
@@ -3112,6 +3108,16 @@ extern "C" int IBLIS_ModPlaceUnlitMissiles(int nLevelId)
                     snUnlit = 1;
     return snUnlit;
 }
+// Whether overlapping lights in level nLevelId's place take the brightest of them, not their sum: the place says
+// "brightestLight" (engine/patches/0368). Diablo's DoLighting keeps each square's brightest light (the lowest of its
+// LightLvls); Diablo II's light grid adds every light into a cell up to full, so near a few braziers a Diablo I room
+// was lit full far past the player's own light. D2Client/DRAW/dLightMap.cpp, asked once a light pass.
+extern "C" int IBLIS_ModPlaceBrightestLight(int nLevelId)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    return pPlace && pPlace->bBrightestLight ? 1 : 0;
+}
+
 // Whether a light in level nLevelId's place reaches by distance alone, walls casting no shadow: the place says
 // "lightThroughWalls" (engine/patches/0353). Diablo's DoLighting lights every square within the radius by its distance,
 // walls and what is behind them included; Diablo II's light stops at walls (collision 0x22) and leaves them dark.
@@ -5634,13 +5640,12 @@ extern "C" void* IBLIS_ModMergeAnimData(const void* pBase, int* pnSize)
     std::vector<Record> aAdded;
     for (const auto& pMod : tState.aMods)
     {
-        std::vector<std::string> aFiles;
-        for (const std::string& sFile : ModFiles(*pMod))
-            if (sFile.compare(0, 9, "animdata\\") == 0 && sFile.size() >= 14 && sFile.compare(sFile.size() - 4, 4, ".txt") == 0)
-                aFiles.push_back(sFile);
+        std::vector<std::string> aFiles = ModFiles(*pMod);
         std::sort(aFiles.begin(), aFiles.end());
         for (const std::string& sFile : aFiles)
         {
+            if (sFile.compare(0, 9, "animdata\\") != 0 || sFile.size() < 14 || sFile.compare(sFile.size() - 4, 4, ".txt") != 0)
+                continue;
             const std::vector<std::string> aLines = SplitLines(ReadModFile(*pMod, sFile));
             for (size_t nLine = 1; nLine < aLines.size(); ++nLine)
             {
@@ -5768,13 +5773,12 @@ const ModStrings& Strings()
     };
     for (const auto& pMod : tState.aMods)
     {
-        std::vector<std::string> aFiles;
-        for (const std::string& sFile : ModFiles(*pMod))
-            if (sFile.compare(0, 8, "strings\\") == 0 && sFile.size() >= 14 && sFile.compare(sFile.size() - 5, 5, ".json") == 0)
-                aFiles.push_back(sFile);
+        std::vector<std::string> aFiles = ModFiles(*pMod);
         std::sort(aFiles.begin(), aFiles.end());
         for (const std::string& sFile : aFiles)
         {
+            if (sFile.compare(0, 8, "strings\\") != 0 || sFile.size() < 14 || sFile.compare(sFile.size() - 5, 5, ".json") != 0)
+                continue;
             std::string sText = ReadModFile(*pMod, sFile);
             if (sText.compare(0, 3, "\xEF\xBB\xBF") == 0)
                 sText.erase(0, 3);
