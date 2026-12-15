@@ -42,6 +42,8 @@ jobs:
           $exe = Get-ChildItem -Path build -Recurse -Filter Game.exe | Select-Object -First 1
           if (-not $exe) { throw "Game.exe not found under build/" }
           Copy-Item $exe.FullName out/Game.exe
+          $map = Get-ChildItem -Path build -Recurse -Filter Game.map | Select-Object -First 1
+          if ($map) { Copy-Item $map.FullName out/Game.map }
           git rev-parse HEAD | Out-File -Encoding ascii out/COMMIT.txt
           Get-FileHash out/Game.exe -Algorithm SHA256 | Format-List | Out-File -Encoding ascii out/SHA256.txt
 
