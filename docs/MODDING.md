@@ -62,7 +62,10 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
   host has no gameplay mods (engine/platform/Mods.cpp, engine/patches/0094-mod-lock.patch). `-modreport` lists the
   lock (each gameplay mod's id, version and content hash, and the token) and the mods exempt from it; `-modlog`
   logs every join with both locks and the answer. Without a profile the packet and the answers are 1.14d's.
-  Checked in two games over TCP/IP: docs/DIFFERENCES.md, "Multiplayer lock".
+  Checked in two games over TCP/IP: docs/DIFFERENCES.md, "Multiplayer lock". A single-player game's host is the
+  client's own process, with the same mods, so its client sends a fixed token instead (`IBLIS_ModLockSameProcess`,
+  engine/patches/0415): making the lock reads and hashes every file of every gameplay mod, which with big mods was most
+  of entering a game. Only a host that is itself in a single-player game takes that token; any other refuses it.
 - **The Mods screen** (2026-12-08): a Mods button on the main menu opens a screen to pick a profile, add mods to it,
   remove them and put them in order, with each mod's icon and details; Apply saves the profile and restarts the
   game with it. See "The Mods screen" below (engine/platform/Mods.cpp, engine/patches/0120-mod-menu.patch).
