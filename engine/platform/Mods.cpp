@@ -190,6 +190,7 @@ struct ModPlace
     bool bEightWays = false;                     // "eightWays": true: players move in Diablo's eight directions (0363)
     int nWalkStep = 0;                           // "walkStep": ms a player takes for one step of 2 x 2 sub-tiles, in
                                                  // any of the eight directions (Diablo's 400); 0 for Diablo II's speeds (0366)
+    int nRunStep = 0;                            // "runStep": the same for a run, where one is allowed (Hellfire's town jog, 200) (0371)
     std::string sTownPortal;                     // "townPortal": the place (levels.txt Name) its town portals lead to and
                                                  // its dead come back in, not its act's town (0369)
     int nTownPortalX = -1, nTownPortalY = -1;    // "townPortalAt": in a town place, the square portals to it stand on (0369)
@@ -1438,6 +1439,12 @@ void ReadManifest(Mod& tMod)
                 if (pStep->eType != Json::Number || pStep->fValue < 40 || pStep->fValue > 4000 || pStep->fValue != (int)pStep->fValue)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"walkStep\" that isn't a whole number of milliseconds from 40 to 4000.");
                 tPlace.nWalkStep = (int)pStep->fValue;
+            }
+            if (const Json* pRun = tItem.Get("runStep"))
+            {
+                if (pRun->eType != Json::Number || pRun->fValue < 40 || pRun->fValue > 4000 || pRun->fValue != (int)pRun->fValue)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"runStep\" that isn't a whole number of milliseconds from 40 to 4000.");
+                tPlace.nRunStep = (int)pRun->fValue;
             }
             if (const Json* pTownPortal = tItem.Get("townPortal"))
             {
@@ -3725,6 +3732,22 @@ extern "C" int IBLIS_ModLevelWalkStep(int nLevelId)
         return anKnown[nLevelId] - 1;
     const ModPlace* pPlace = PlaceOfLevel(nLevelId);
     const int nStep = pPlace ? pPlace->nWalkStep : 0;
+    if (nLevelId < 1024)
+        anKnown[nLevelId] = nStep + 1;
+    return nStep;
+}
+
+// Diablo's step for a run in level nLevelId ("runStep", 0371): as walkStep, for a player running where a run is
+// allowed (Hellfire's town jog: a square each 200 ms, twice its walk); 0 where runs keep Diablo II's speed.
+extern "C" int IBLIS_ModLevelRunStep(int nLevelId)
+{
+    if (nLevelId <= 136)
+        return 0;
+    static volatile int anKnown[1024];   // as IBLIS_ModLevelWalkStep: asked at every step, on both threads
+    if (nLevelId < 1024 && anKnown[nLevelId])
+        return anKnown[nLevelId] - 1;
+    const ModPlace* pPlace = PlaceOfLevel(nLevelId);
+    const int nStep = pPlace ? pPlace->nRunStep : 0;
     if (nLevelId < 1024)
         anKnown[nLevelId] = nStep + 1;
     return nStep;
