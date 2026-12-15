@@ -19,6 +19,7 @@ struct D2UnitStrc;
 #define IBLIS_MOUNTED_MODE_MW 0x2020574Du   // "MW  " mounted walk
 #define IBLIS_MOUNTED_MODE_MR 0x2020524Du   // "MR  " mounted gallop
 #define IBLIS_MOUNTED_WCLASS_HTH 0x20687468u // "hth " weapon class (weapons hidden while riding)
+#define IBLIS_MOUNTED_SPEED_PCT 150          // mounted move speed, as a percent of the on-foot speed (+50%)
 
 // The MN/MW/MR token for a movement/idle player mode; 0 for any other mode, meaning "not remapped" so the caller
 // keeps the stock token. Mode values are D2C_PlayerModes (Source/Include/D2PlayerModes.h).

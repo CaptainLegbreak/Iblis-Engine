@@ -1,0 +1,32 @@
+diff -ruN a/Source/D2Common/UNITS/Units.cpp b/Source/D2Common/UNITS/Units.cpp
+--- a/Source/D2Common/UNITS/Units.cpp	2026-12-14 19:21:07.434375944 -0800
++++ b/Source/D2Common/UNITS/Units.cpp	2026-12-14 19:20:56.104859356 -0800
+@@ -35,6 +35,7 @@
+ #include "D2AnimData.h"
+ 
+ #include "D2PlayerModes.h"
++#include "../../../../engine/include/IblisMounted.h"   // Iblis Engine: mounted player modes (0407)
+ 
+ #include "D2MonModes.h"
+ #include "FogApi.h"
+@@ -2839,6 +2840,10 @@
+ {
+     if (!pUnit || pUnit->dwUnitType == UNIT_TILE)
+         return 0;
++    // Iblis Engine: a mounted player dismounts the instant it does anything but idle/walk/run -- the dismount
++    // strike, so the action plays on foot with the weapon drawn (docs/MOUNTED_MODES.md).
++    if (IBLIS_IsPlayerMounted(pUnit) && !IBLIS_MountedModeToken(nMode))
++        IBLIS_SetPlayerMounted(pUnit, 0);
+     if (pUnit->dwAnimMode != nMode)
+     {
+         UNITROOM_RefreshUnit(pUnit);
+@@ -3732,6 +3737,9 @@
+             {
+                 nVelocityPercent = 0x19;
+             }
++            // Iblis Engine: a mounted player moves (and gallops) faster (docs/MOUNTED_MODES.md). Inert unless mounted.
++            if (IBLIS_IsPlayerMounted(pUnit))
++                nVelocityPercent = nVelocityPercent * IBLIS_MOUNTED_SPEED_PCT / 100;
+ 
+             UNITS_SetAnimationSpeed_Inl(pUnit, nVelocityPercent * UNITS_GetBaseAnimSpeed(nUnitType, nClassId, nAnimMode) / 100);
+             PATH_SetVelocity(pUnit->pDynamicPath, nVelocityPercent * UNITS_GetBaseVelocity(nUnitType, nClassId) / 100, ".\\UNITS\\Units.cpp", 0xD0A);
