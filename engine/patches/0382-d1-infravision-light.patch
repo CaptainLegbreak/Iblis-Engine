@@ -1,0 +1,21 @@
+diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
+--- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-15 13:50:19.245881627 -0800
++++ b/Source/D2Client/ENGINE/Gfx.cpp	2026-12-15 13:50:17.678088243 -0800
+@@ -4091,11 +4091,15 @@
+     if (!pPalShift) pPalShift = PALSHIFT_GetPalShift(pUnit);
+     if (nUnitType == UNIT_MONSTER && IBLIS_InfravisionOn())   // Iblis Engine (0380)
+     {
++        // Iblis Engine (0382): the light is the colour's low byte (0x80 half, 0xFF full; the top three bytes are its
++        // red, green and blue, white in Diablo's places), so a monster is darker than half when the lower of its light
++        // and its brightest colour is under 0x80, and is drawn white at full light
+         const unsigned int r = (dwColor >> 24) & 0xFF, g = (dwColor >> 16) & 0xFF, b = (dwColor >> 8) & 0xFF;
+-        if ((r > g ? (r > b ? r : b) : (g > b ? g : b)) < 0x80)
++        const unsigned int nColour = r > g ? (r > b ? r : b) : (g > b ? g : b), nLight = dwColor & 0xFF;
++        if ((nLight < nColour ? nLight : nColour) < 0x80)
+         {
+             pPalShift = D2Win_10175_GetPL2Shift(100 - 1);
+-            dwColor |= 0xFFFFFF00;
++            dwColor = 0xFFFFFFFF;
+         }
+     }
+     int bTransparent = CUNIT_IsSelectedUnit(pUnit);
