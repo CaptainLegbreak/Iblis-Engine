@@ -1,0 +1,52 @@
+name: windows-build
+# Builds the x64 Game.exe on GitHub's Windows runner (Visual Studio 2022 + Ninja + cl), the way
+# tools/linux_build.sh builds the Linux program: x64_apply.py, then CMake. Ninja, not the Visual Studio
+# generator: tools/comdat_any.py is handed CMakeFiles/<target>.dir, which is where Ninja puts the objects.
+# The exe is uploaded as a short-lived artifact; nothing is committed.
+on:
+  push:
+    branches: [ci/windows-build]
+  workflow_dispatch:
+
+jobs:
+  game:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Git's patch.exe on PATH (x64_apply.py needs it)
+        shell: pwsh
+        run: echo "C:\Program Files\Git\usr\bin" >> $env:GITHUB_PATH
+
+      - name: Apply the patch layers
+        shell: pwsh
+        run: python tools/x64_apply.py
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure (Ninja, Release; CMake fetches and builds SDL3)
+        shell: cmd
+        run: cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -S . -B build
+
+      - name: Build Game.exe
+        shell: cmd
+        run: cmake --build build --target Game
+
+      - name: Collect
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          $exe = Get-ChildItem -Path build -Recurse -Filter Game.exe | Select-Object -First 1
+          if (-not $exe) { throw "Game.exe not found under build/" }
+          Copy-Item $exe.FullName out/Game.exe
+          git rev-parse HEAD | Out-File -Encoding ascii out/COMMIT.txt
+          Get-FileHash out/Game.exe -Algorithm SHA256 | Format-List | Out-File -Encoding ascii out/SHA256.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Game-exe
+          path: out/
+          retention-days: 3
