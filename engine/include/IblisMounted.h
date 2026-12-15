@@ -30,14 +30,25 @@ inline unsigned int IBLIS_MountedModeToken(int nMode)
     case 1:  return IBLIS_MOUNTED_MODE_MN;   // PLRMODE_NEUTRAL
     case 2:  return IBLIS_MOUNTED_MODE_MW;   // PLRMODE_WALK
     case 3:  return IBLIS_MOUNTED_MODE_MR;   // PLRMODE_RUN
+    case 5:  return IBLIS_MOUNTED_MODE_MN;   // PLRMODE_TOWNNEUTRAL (a player in town idles in TN, not NU)
+    case 6:  return IBLIS_MOUNTED_MODE_MW;   // PLRMODE_TOWNWALK (and walks in TW; there is no running in town)
     default: return 0;
     }
 }
 
-// True while this player unit is riding. Keyed by the unit's dwUnitId, so the same answer is given on the render
-// side (D2Client) and the timing side (D2Common). With nobody mounted it is always false and every mounted hook is
-// a no-op, so the game behaves exactly as 1.14d.
+// True while this player unit is riding. Keyed by unit type (players only: monsters have their own id space) and
+// dwUnitId, so the client's and the server's copy of the player agree. With nobody mounted it is always false and
+// every mounted hook is a no-op, so the game behaves exactly as 1.14d.
 bool IBLIS_IsPlayerMounted(const D2UnitStrc* pUnit);
 
-// Mount (bMounted != 0) or dismount (0) this player. Both defined in D2Common (Composit.cpp).
+// Mount (bMounted != 0) or dismount (0) this player. Defined in D2Common (Composit.cpp).
 void IBLIS_SetPlayerMounted(const D2UnitStrc* pUnit, int bMounted);
+
+// Counts mount state changes; *pChangedUnitId receives the id of the player whose state changed last. The client
+// compares it with what it last loaded art for (D2Common, Composit.cpp).
+unsigned int IBLIS_MountGeneration(unsigned int* pChangedUnitId);
+
+// Client only (D2Client, ENGINE/Gfx.cpp): if this player's mount state changed since its art was loaded, drop the
+// cached art so the next draw loads the mounted (or on-foot) set. Called where the client refreshes a unit's art
+// for a mode change, and right after the H toggle.
+void IBLIS_GfxSyncMount(D2UnitStrc* pUnit);

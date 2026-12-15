@@ -1,7 +1,7 @@
 # Mounted player modes (Uber Iblis Adventure Mode)
 
-How the engine draws and runs a player on horseback, using the mounted art already built for all eight classes
-(seven real + the Warlock placeholder): one DCC per component layer plus a COF per mode, with three mounted modes
+How the engine draws and runs a player on horseback, using the mounted art built for all eight classes (seven real +
+the Warlock placeholder): one DCC per component layer plus a COF per mode, with three mounted modes
 
 | Mode token | Meaning | Horse (classic action) | Rider |
 |---|---|---|---|
@@ -9,83 +9,95 @@ How the engine draws and runs a player on horseback, using the mounted art alrea
 | `MW` | mounted walk | walk | — |
 | `MR` | mounted gallop | run | — |
 
-8 directions, 10 frames per direction, weapon class `HTH` only (weapons hidden while riding; the dismount strike
-draws them). AnimData rows `<class>MNHTH` / `MWHTH` / `MRHTH` (10 frames, speed 102) ship with the art.
+8 directions, 10 frames per direction, weapon class `HTH` only (weapons hidden while riding; attacking dismounts and
+draws them). AnimData rows `<class>MNHTH` / `MWHTH` / `MRHTH` (10 frames, speed 102) ship with the art, in a mod's
+`animdata/*.txt`.
 
 ## The invariant
 
-With no player mounted the engine behaves exactly as 1.14d: every change here is inert until a unit is actually
-mounted, so the 14 replay cases stay identical (docs/X64_REPLAY.md). Being mounted is the gate — there is no option
-to read, the same way `showitems` and `item.requirement` do nothing without the mod data that turns them on.
+With no player mounted the engine behaves exactly as 1.14d: every change here is inert until a unit is mounted, so
+the 14 replay cases stay identical (docs/X64_REPLAY.md). Being mounted is the gate: nothing mounts unless the player
+presses H, which no replay does.
 
 ## Why token-remap, not new player modes
 
-The obvious design — add `PLRMODE_MOUNTEDIDLE/WALK/GALLOP` to `D2C_PlayerModes` — is wrong here. The 20-mode set is
-hard-wired in `enum D2C_PlayerModes` (Source/Include/D2PlayerModes.h), `gaPlayerModesAnimModulators[20]`
-(Units.cpp), `gadwModeTokens[20]` + `gnModeTokens` (D2Comp.cpp), `gaPlrModeTokens[20]` (GfxUtil.cpp) and a long tail
-of `case PLRMODE_*` switches. Growing it from 20 to 23 touches all of that and risks the replays for a cosmetic set
-of animations.
+Adding `PLRMODE_MOUNTEDIDLE/WALK/GALLOP` to `D2C_PlayerModes` would grow the hard-wired 20-mode set
+(`enum D2C_PlayerModes`, `gaPlayerModesAnimModulators[20]`, `gadwModeTokens[20]` + `gnModeTokens`,
+`gaPlrModeTokens[20]`, the art cache's per-mode entries and a long tail of `case PLRMODE_*` switches). Instead the
+engine keeps `dwAnimMode` as the ordinary mode while mounted (so movement, pathing and the net code are unchanged) and
+remaps only the art and timing names: a mounted player's movement modes resolve under `MN`/`MW`/`MR` and `HTH`.
 
-Instead the engine keeps `dwAnimMode` as the ordinary `NEUTRAL` / `WALK` / `RUN` while mounted (so movement,
-pathing, velocity and net code are unchanged) and **remaps only the animation tokens** at the points where a mode
-becomes a sprite/COF/AnimData name: idle/walk/run resolve under `MN`/`MW`/`MR` and weapon class `HTH`. The mounted
-art's AnimData rows then drive the mounted timing. Non-movement modes (attack, cast, get-hit, skills, death) are not
-remapped; entering one dismounts first (the dismount strike).
+| Player mode | Mounted as |
+|---|---|
+| `NEUTRAL` (1), `TOWNNEUTRAL` (5) | `MN` |
+| `WALK` (2), `TOWNWALK` (6) | `MW` |
+| `RUN` (3) | `MR` |
+| anything else (attack, cast, throw, kick, block, skills, get-hit, knockback, sequence, death) | dismounts first |
 
-Mode-token values (packed little-endian, as `gadwModeTokens` stores them): `MN` = `0x20204E4D`, `MW` = `0x2020574D`,
-`MR` = `0x2020524D`; `HTH` weapon class = `gadwWClassTokens[1]` = `0x20687468`.
+Town matters: in town a player idles in `TN` and walks in `TW`, never `NU`/`WL`, so both are mapped.
 
-## Hook points (named, from the current tree)
+Token values (packed little-endian, as `gadwModeTokens` stores them): `MN` `0x20204E4D`, `MW` `0x2020574D`, `MR`
+`0x2020524D`; `HTH` `0x20687468`.
 
-1. **Gameplay timing** — `DATATBLS_GetAnimDataRecord(pUnit, nClassId, nMode, nUnitType, pInventory)`
-   (Units.cpp:361, called from COMPOSIT_SetMode at Units.cpp:1146, sets `pUnit->pAnimData`). When the unit is a
-   mounted player and `nMode` is `NEUTRAL`/`WALK`/`RUN`, build the AnimData key under the `MN`/`MW`/`MR` token and
-   `HTH`. This is what makes the mounted frame count and speed drive the gait.
-2. **Weapon class** — `COMPOSIT_GetWeaponClassCode(pUnit, nUnitType, nClass, nMode, pInventory, pWeaponClassId)`
-   (Composit.cpp:106). Mounted → return the `HTH` class, so every layer resolves to the `HTH` art regardless of the
-   equipped weapon.
-3. **Render tokens** — the composite path builders `D2COMP_BuildCofPath` / the per-layer `pGfxData->dwModeToken =
-   gadwModeTokens[nMode]` (D2Comp.cpp) and `pToken->dwModeToken = gaPlrModeTokens[pToken->nMode]` (GfxUtil.cpp:2009).
-   Mounted + mode in {NEUTRAL,WALK,RUN} → substitute the `MN`/`MW`/`MR` token.
-4. **The horse** — component `S4` (token `LIT`) is listed in the mounted COFs and must be composited for a mounted
-   player. For the seven real riders `S4` is the horse; the Warlock placeholder also puts the horse on `S4` and the
-   hooded rider on `TR`. No per-class special-casing: the COF decides which layers draw.
+## Hook points
 
-All four read a single predicate, `IBLIS_IsPlayerMounted(pUnit)`, and a single token map,
-`IBLIS_MountedModeToken(nMode)` (returns the `MN`/`MW`/`MR` token for `NEUTRAL`/`WALK`/`RUN`, else 0). Both live in
-`Source/Include/IblisMounted.h`.
+All read one predicate, `IBLIS_IsPlayerMounted(pUnit)`, and one map, `IBLIS_MountedModeToken(nMode)`
+(engine/include/IblisMounted.h).
+
+1. **COF and AnimData name** — `D2Common_10884_COMPOSIT_unk` (D2Common/COMPOSIT/Composit.cpp). This one builder makes
+   both the player's COF path (`full`: `DATA\GLOBAL\CHARS\<c>\COF\<c><m><w>.COF`, used by the client's art loader
+   through `D2Common_10885`) and the AnimData key (`<c><m><w>`, used by `DATATBLS_GetAnimDataRecord`). Mounted, the
+   mode becomes `MN`/`MW`/`MR` and the weapon class `HTH`, so the mounted COF's layers (the horse on `S4`), its
+   10-frame cycles and its draw order are used, and the gait is timed by the mounted AnimData rows.
+2. **Weapon class** — `COMPOSIT_GetWeaponClassCode` (same file), which `COMPOSIT_GetWeaponClassId`, `10884`, the art
+   preloader and the bow check all go through: mounted, it returns `HTH`.
+3. **Per-layer sprite name** — the client composite (D2Client/ENGINE/GfxUtil.cpp) builds each layer's DCC name from
+   `gaPlrModeTokens[nMode]`; mounted, the mode token is `MN`/`MW`/`MR`. A layer with no equipped item (the horse on
+   `S4`) takes token `LIT`, as 1.14d does for such layers.
+4. **The art cache** — the client caches a unit's loaded art per mode number, and mounting keeps the mode number
+   (idle stays idle). `IBLIS_GfxSyncMount` (D2Client/ENGINE/Gfx.cpp) drops the player's cached art when its mount
+   state has changed since the art was loaded, as a shapeshift does (`PLRSKILLS_ResetTransform`). It runs where the
+   client refreshes a unit's art for a mode change (`GFX_RefreshUnitGfx`), which also catches the dismount an attack
+   makes, and right after the H toggle.
 
 ## Mounted state
 
-A per-unit flag, cleared by default. Where it lives is settled in the storage patch (0403): either a free
-`D2UnitStrc` flag bit or an Iblis side-table keyed by unit id (as the act registry keeps its own table), whichever
-keeps `D2UnitStrc` byte-compatible with the replays. `IBLIS_IsPlayerMounted` reads it; until a mount sets it, it is
-always false and every hook above is a no-op.
+Held in D2Common (Composit.cpp) as the mounted player's `dwUnitId`, checked together with the unit type: monsters
+have their own id space, so a monster that shares the player's id is never "mounted". The client's and the server's
+copy of the player share the id, so both sides agree in single player. A generation counter and the id of the last
+player whose state changed (`IBLIS_MountGeneration`) let the client know when to reload art. Nothing is added to
+`D2UnitStrc`, so its layout is unchanged. The state is not sent over the network: mounting is single player for now.
 
 ## Movement and actions while mounted
 
-- **Speed:** mounted walk/run velocity is scaled by a mounted factor (tuned in the speed patch); the base `WALK`/`RUN`
-  modes and their velocity code are untouched otherwise.
-- **Dismount strike:** any mode that is not `NEUTRAL`/`WALK`/`RUN` (attack, cast, throw, kick, block, skills,
-  get-hit, death) clears the mounted flag first, so the action plays with the normal on-foot art and the weapon
-  drawn. Re-mounting is an explicit action.
-- **Mount / dismount trigger:** a mount action (a mount item or skill, or a bound key) toggles the flag when the
-  player is in town or idle. Details in the mount/dismount patch.
+- **Mount / dismount:** H, in the in-game key handler (`SCMD_HandleHotkeyMessage`, D2Client/UI/CmdTbl.cpp), after the
+  key-repeat filter and after chat/UI have had the key. It mounts only from idle/walk/run (town included), and
+  dismounts at any time. It then reloads the art (`IBLIS_GfxSyncMount`) and the AnimData record, animation speed and
+  velocity (`UnitUpdateAnimRateAndVel`), so pressing it while standing still takes effect at once.
+- **Speed:** in `UnitUpdateAnimRateAndVel` (D2Common/UNITS/Units.cpp) a mounted player's velocity percent is scaled by
+  `IBLIS_MOUNTED_SPEED_PCT` (150 = +50%), lifting both path velocity and the gallop animation. It runs on every mode
+  change, so the server's copy picks it up as soon as the player moves.
+- **Dismount strike:** `UNITS_ChangeAnimMode` clears the mounted state when the new mode is not one the map remaps,
+  so an attack or cast plays on foot with the weapon drawn. Get-hit and block are in that set too (the mounted art has
+  no flinch), which means being hit dismounts; that is a design choice to revisit with play.
 
 ## Patch sequence (block 0400-0499)
 
-- **0403** — `IblisMounted.h`: the predicate (returns false), the mode-token map, the token constants, and the
-  mounted-flag storage. Behaviour-neutral: no live call sites, predicate false.
-- **0404** — wire the token remap + forced `HTH` at the four hook points above, all guarded by the predicate (still
-  inert, predicate false, so replays unchanged).
-- **0405** — ensure component `S4` composites for a mounted player.
-- **0406** — mount/dismount: the action that sets and clears the flag, plus mounted movement speed.
-- **0407** — the dismount strike: non-movement modes dismount first.
+- **0403** — `IblisMounted.h` and the predicate (then always false).
+- **0404** — the AnimData remap (superseded by 0408, which moves it into `10884`).
+- **0405** — the per-layer sprite name and weapon class in the client composite.
+- **0406** — mounted state and the H toggle.
+- **0407** — mounted speed and the dismount strike.
+- **0408** — corrections found reviewing 0403-0407: town modes mapped; the COF (not only the layer sprites) and the
+  AnimData key remapped in the one builder, `10884`; `HTH` forced in `COMPOSIT_GetWeaponClassCode` for every caller;
+  the art cache reloaded on a mount change and after H; the AnimData record and speed refreshed after H; the state
+  keyed by unit type as well as id.
 
 ## Test
 
 - Default build, nobody mounted: all 14 replay cases identical to 1.14d (docs/X64_REPLAY.md).
-- With a player mounted: idle/walk/gallop draw the `MN`/`MW`/`MR` art for the class, weapon class is `HTH`, the horse
-  (`S4`) shows, equipped armor tiers and helms still show on the real riders (the Warlock placeholder shows the hood
-  regardless); starting an attack or cast dismounts and the strike plays on foot.
-- Added to docs/DIFFERENCES.md once 0406 makes mounting reachable in play.
+- With a profile loading a mod with the mounted art (`Mods/<id>/data/global/chars/…` + `animdata/*.txt`): H in town
+  and in the field mounts; idle/walk/gallop draw the `MN`/`MW`/`MR` art with the horse; equipped armour tiers and helms
+  show on the seven real riders (the Warlock placeholder shows the hood); attacking or casting dismounts and plays on
+  foot; H again dismounts.
+- Added to docs/DIFFERENCES.md once it has been seen working in game.
