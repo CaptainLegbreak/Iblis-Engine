@@ -2,8 +2,11 @@
 // but some ends never reach it: a fault Windows swallows, a fast-fail, a quiet exit() or ExitProcess on an error
 // path. This file sees those too and appends what it saw to IblisCrash.txt beside the exe: the exception code, where
 // it happened (module+offset) and the call stack, or the stack of whoever called exit/ExitProcess/TerminateProcess.
+// It also notes a hang: a window of the game's that stops answering for 10 seconds gets every thread's stack written,
+// and how long it took once it answers again.
 // It changes nothing the game does: it only watches and writes. It starts itself (a static object), before main.
 #include <windows.h>
+#include <tlhelp32.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <signal.h>
@@ -64,20 +67,22 @@ void LogCallerStack()
         LogAddress("at", (DWORD64)apFrames[i]);
 }
 
-// A faulting thread's stack, unwound from its context.
-void LogContextStack(const CONTEXT* pContext)
+// A thread's stack, unwound from its context: up to nMax return addresses into aOut, the first where it is. The
+// addresses are only collected here (a hang's threads are suspended meanwhile) and written afterwards.
+int WalkStack(const CONTEXT* pContext, DWORD64* aOut, int nMax)
 {
     CONTEXT tContext = *pContext;
-    if (!tContext.Rip)
+    int nOut = 0;
+    if (!tContext.Rip && nMax > 0)
     {
         // a call through a null pointer: the caller's return address is on top of the stack
-        LogAddress("in", 0);
+        aOut[nOut++] = 0;
         tContext.Rip = *(DWORD64*)tContext.Rsp;
         tContext.Rsp += 8;
     }
-    for (int i = 0; i < 48 && tContext.Rip; ++i)
+    while (nOut < nMax && tContext.Rip)
     {
-        LogAddress(i ? "at" : "in", tContext.Rip);
+        aOut[nOut++] = tContext.Rip;
         DWORD64 nImageBase;
         PRUNTIME_FUNCTION pFunction = RtlLookupFunctionEntry(tContext.Rip, &nImageBase, 0);
         if (!pFunction)
@@ -91,6 +96,20 @@ void LogContextStack(const CONTEXT* pContext)
         DWORD64 nEstablisher;
         RtlVirtualUnwind(UNW_FLAG_NHANDLER, nImageBase, tContext.Rip, pFunction, &tContext, &pHandlerData, &nEstablisher, 0);
     }
+    return nOut;
+}
+
+void LogFrames(const DWORD64* aFrames, int nFrames)
+{
+    for (int i = 0; i < nFrames; ++i)
+        LogAddress(i ? "at" : "in", aFrames[i]);
+}
+
+// A faulting thread's stack.
+void LogContextStack(const CONTEXT* pContext)
+{
+    DWORD64 aFrames[48];
+    LogFrames(aFrames, WalkStack(pContext, aFrames, 48));
 }
 
 bool Claim()
@@ -212,6 +231,94 @@ void OnPureCall()
     LogExit("pure virtual call");
 }
 
+// ---- Hangs ----
+// A thread watches the game's windows: one Windows calls hung (IsHungAppWindow: no messages taken for 5 seconds) for
+// 10 seconds running gets one entry with every other thread's stack; each thread is suspended only while its stack is
+// read. When the window answers again, how long it was out is written. At most 4 hangs a run.
+DWORD gdwMainThread;
+const DWORD kHangMs = 10000;
+
+BOOL CALLBACK FindHungWindow(HWND hWnd, LPARAM lParam)
+{
+    DWORD dwProcess = 0;
+    GetWindowThreadProcessId(hWnd, &dwProcess);
+    if (dwProcess == GetCurrentProcessId() && IsWindowVisible(hWnd) && IsHungAppWindow(hWnd))
+    {
+        *(HWND*)lParam = hWnd;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+void LogAllThreads()
+{
+    HANDLE hSnap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    if (hSnap == INVALID_HANDLE_VALUE)
+        return;
+    THREADENTRY32 tEntry;
+    tEntry.dwSize = sizeof(tEntry);
+    for (BOOL bMore = Thread32First(hSnap, &tEntry); bMore; bMore = Thread32Next(hSnap, &tEntry))
+    {
+        if (tEntry.th32OwnerProcessID != GetCurrentProcessId() || tEntry.th32ThreadID == GetCurrentThreadId())
+            continue;
+        HANDLE hThread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, tEntry.th32ThreadID);
+        if (!hThread)
+            continue;
+        DWORD64 aFrames[32];
+        int nFrames = 0;
+        if (SuspendThread(hThread) != (DWORD)-1)
+        {
+            CONTEXT tContext = {};
+            tContext.ContextFlags = CONTEXT_FULL;
+            if (GetThreadContext(hThread, &tContext))
+                nFrames = WalkStack(&tContext, aFrames, 32);
+            ResumeThread(hThread);
+        }
+        CloseHandle(hThread);
+        char szLine[96];
+        sprintf_s(szLine, "  thread %lu%s:\r\n", tEntry.th32ThreadID, tEntry.th32ThreadID == gdwMainThread ? " (main)" : "");
+        LogLine(szLine);
+        LogFrames(aFrames, nFrames);
+    }
+    CloseHandle(hSnap);
+}
+
+DWORD WINAPI WatchHangs(void*)
+{
+    int nHangs = 0;
+    DWORD dwHungSince = 0;
+    bool bLogged = false;
+    for (;;)
+    {
+        Sleep(1000);
+        HWND hHung = 0;
+        EnumWindows(FindHungWindow, (LPARAM)&hHung);
+        const DWORD dwNow = GetTickCount();
+        if (!hHung)
+        {
+            if (bLogged)
+            {
+                char szWhat[96];
+                sprintf_s(szWhat, "answering again after %lu s", (dwNow - dwHungSince) / 1000);
+                LogHeader(szWhat);
+            }
+            dwHungSince = 0;
+            bLogged = false;
+            continue;
+        }
+        if (!dwHungSince)
+            dwHungSince = dwNow - 5000;   // Windows calls a window hung after 5 seconds without messages
+        if (bLogged || nHangs >= 4 || dwNow - dwHungSince < kHangMs)
+            continue;
+        ++nHangs;
+        bLogged = true;
+        char szWhat[96];
+        sprintf_s(szWhat, "not answering for %lu s; every thread's stack follows", (dwNow - dwHungSince) / 1000);
+        LogHeader(szWhat);
+        LogAllThreads();
+    }
+}
+
 struct Install
 {
     Install()
@@ -225,6 +332,9 @@ struct Install
         signal(SIGABRT, OnAbort);
         _set_invalid_parameter_handler(OnInvalidParameter);
         _set_purecall_handler(OnPureCall);
+        gdwMainThread = GetCurrentThreadId();
+        if (HANDLE hWatch = CreateThread(0, 64 * 1024, WatchHangs, 0, 0, 0))
+            CloseHandle(hWatch);
         char szLine[MAX_PATH + 64];
         sprintf_s(szLine, "\r\n---- started, Game base %p\r\n", (void*)GetModuleHandleA(0));
         LogLine(szLine);
