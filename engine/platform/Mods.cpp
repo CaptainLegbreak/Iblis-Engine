@@ -120,6 +120,8 @@ struct ModClass
     bool bDiabloExperience = false;          // "experienceRule": "diablo": a kill's experience by Diablo's rule (0093)
     std::vector<unsigned int> aExperience;   // "experience": the experience each level starts at, from level 1; its length the top level (0092)
     bool bDiabloSheet = false;     // "characterPanel": "diablo": Diablo's character sheet in place of the panel (0068)
+    bool bDiabloHud = false;       // "ui": "diablo": its mod's "uiArt" HUD (control panel, character sheet, inventory)
+                                   // wherever it is; without it a class sees Diablo II's HUD everywhere (0374)
     bool bDiabloPicker = false;    // "skillPicker": "diablo": Diablo's spell list for the right hand (0349)
     std::string sOwnSkill;         // "ownSkill": the skills.txt name of the class's own skill, first in its spellbook (0067)
     bool bSpellbook = false;       // "skillPanel": "spellbook": the skill panel shows the classless skills the player has   // "skillPoints": false: no skill points from levels or quests (skills learned another way)
@@ -1646,6 +1648,12 @@ void ReadManifest(Mod& tMod)
                 if (pPanel->eType != Json::String || (pPanel->sValue != "spellbook" && pPanel->sValue != "tree"))
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"skillPanel\" that isn't \"spellbook\" or \"tree\".");
                 tClass.bSpellbook = pPanel->sValue == "spellbook";
+            }
+            if (const Json* pUi = tItem.Get("ui"))   // 0374
+            {
+                if (pUi->eType != Json::String || (pUi->sValue != "diablo" && pUi->sValue != "d2"))
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"ui\" that isn't \"diablo\" or \"d2\".");
+                tClass.bDiabloHud = pUi->sValue == "diablo";
             }
             if (const Json* pSheet = tItem.Get("characterPanel"))
             {
@@ -3267,11 +3275,49 @@ extern "C" int IBLIS_ModD1ExitAsPortal(int nLevelId, int nExit)
     return pPlace && nExit >= 0 && nExit < static_cast<int>(pPlace->aExits.size()) && pPlace->aExits[nExit].bPortal;
 }
 
+// The HUD's art (0374): the control panel, its buttons and bulbs, the character sheet and the inventory panel's table
+// follow the player's class, not the place: a class that says "ui": "diablo" sees its mod's everywhere, Diablo II's
+// acts too, and any other class Diablo II's everywhere (the Darkening's owner, 2026-12-15: "I want diablo 2 classes to
+// just use their default hud everywhere, and d1 classes to use the d1 hud everywhere"). The quest log, the quest box and
+// the stores' box stay the place's.
+static bool IsHudArt(const char* szWhat)
+{
+    static const char* const kHud[] = { "controlPanel", "controlBulbs", "controlButtons", "charSheet", "charButtons", "inventoryTable" };
+    for (const char* sz : kHud)
+        if (!std::strcmp(sz, szWhat))
+            return true;
+    return false;
+}
+// The mod of a class that says "ui": "diablo", or nullptr
+static const Mod* DiabloHudMod(int nClass)
+{
+    if (nClass < 7)
+        return nullptr;
+    int n = 7;
+    for (const auto& pMod : State().aMods)
+        for (const ModClass& tClass : pMod->aClasses)
+            if (n++ == nClass)
+                return tClass.bDiabloHud ? pMod.get() : nullptr;
+    return nullptr;
+}
+extern "C" int IBLIS_ClientPlayerClass(void);   // D2Client/UI/spellsel.cpp (0374): the local player's class, -1 none
+
 // The screen art a place shows every class (engine/patches/0075): its mod's "uiArt" szWhat when level nLevelId is a
-// place of that mod whose manifest entry says "ui": "diablo", else "". The text lasts while the game runs.
+// place of that mod whose manifest entry says "ui": "diablo", else "". The text lasts while the game runs. The HUD's
+// art is the local player's class's instead (IsHudArt, 0374).
 extern "C" const char* IBLIS_ModPlaceUiArt(int nLevelId, const char* szWhat)
 {
-    if (nLevelId <= 0 || !szWhat)
+    if (!szWhat)
+        return "";
+    if (IsHudArt(szWhat))
+    {
+        const Mod* pMod = DiabloHudMod(IBLIS_ClientPlayerClass());
+        if (!pMod)
+            return "";
+        const auto itArt = pMod->aUiArt.find(szWhat);
+        return itArt == pMod->aUiArt.end() ? "" : itArt->second.c_str();
+    }
+    if (nLevelId <= 0)
         return "";
     for (const auto& pMod : State().aMods)
     {
@@ -3448,9 +3494,12 @@ const std::vector<ClassicInvRow>& ClassicInvTable(Mod& tMod, const std::string& 
 }
 }
 
+// The inventory panel a class sees (0374: by its class, wherever it is, as the HUD): the row for it of the "inventoryTable"
+// of the mod whose class says "ui": "diablo"; 0 for Diablo II's own panel. nLevelId is no longer asked.
 extern "C" int IBLIS_ModClassicInventory(int nLevelId, int nClass, int* aValues, const char** pszPanel)
 {
-    if (nLevelId <= 0 || !aValues || !pszPanel)
+    (void)nLevelId;
+    if (!aValues || !pszPanel)
         return 0;
     static const char* const kStock[7] = { "amazon", "sorceress", "necromancer", "paladin", "barbarian", "druid", "assassin" };
     std::string sName;
@@ -3460,27 +3509,21 @@ extern "C" int IBLIS_ModClassicInventory(int nLevelId, int nClass, int* aValues,
         sName = Lower(pClass->sName);
     else
         return 0;
-    for (const auto& pMod : State().aMods)
+    Mod* pMod = const_cast<Mod*>(DiabloHudMod(nClass));
+    if (!pMod)
+        return 0;
+    const auto itTable = pMod->aUiArt.find("inventoryTable");
+    if (itTable == pMod->aUiArt.end())
+        return 0;
+    for (const ClassicInvRow& tRow : ClassicInvTable(*pMod, itTable->second))
     {
-        for (const ModPlace& tPlace : pMod->aPlaces)
-        {
-            if (!tPlace.bDiabloUi || LevelIdByName(tPlace.sLevel) != nLevelId)
-                continue;
-            const auto itTable = pMod->aUiArt.find("inventoryTable");
-            if (itTable == pMod->aUiArt.end())
-                return 0;
-            for (const ClassicInvRow& tRow : ClassicInvTable(*pMod, itTable->second))
-            {
-                const size_t nColon = tRow.sKey.find(':');
-                if (tRow.sKey != sName && (nColon == std::string::npos || tRow.sKey.substr(nColon + 1) != sName))
-                    continue;
-                for (int n = 0; n < 72; ++n)
-                    aValues[n] = tRow.aValues[n];
-                *pszPanel = tRow.sPanel.c_str();
-                return 1;
-            }
-            return 0;
-        }
+        const size_t nColon = tRow.sKey.find(':');
+        if (tRow.sKey != sName && (nColon == std::string::npos || tRow.sKey.substr(nColon + 1) != sName))
+            continue;
+        for (int n = 0; n < 72; ++n)
+            aValues[n] = tRow.aValues[n];
+        *pszPanel = tRow.sPanel.c_str();
+        return 1;
     }
     return 0;
 }
