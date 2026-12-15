@@ -1,0 +1,23 @@
+diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-14 21:55:36.375097109 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-14 22:00:26.087530082 -0800
+@@ -5817,16 +5817,18 @@
+     }
+     STRTABLE_GetLanguageInfoField(szLanguage, 0);
+     sprintf(szPath, "%s\\UI\\%s\\%s\\%s", gszDataLocal, szLanguage, szAct, pLevelsTxt->szEntryFile);
++    int bTitle = pLevelsTxt->szEntryFile[0] != 0;   // Iblis Engine: a level with no EntryFile (a mod's) has no title picture (0367)
+     for (int i = 0; i < gnQuestScreens; ++i)
+     {
+         if (nLevelId == *(int*)gaQuestScreens[i].nLevelId && INV_GetTableByte(0, *(int*)gaQuestScreens[i].nQuest))
+         {
+             sprintf(szPath, "%s\\UI\\%s\\ACT1\\%s", gszDataLocal, szLanguage, gaQuestScreens[i].szName);
++            bTitle = 1;
+             break;
+         }
+     }
+ 
+-    if (!gpLoadingCell)
++    if (!gpLoadingCell && bTitle)   // Iblis Engine: not asked for every frame of the title's time when there is none (0367)
+     {
+         gpLoadingCell = ARCHIVE_LoadClientCellFile(szPath, 0);
+     }
