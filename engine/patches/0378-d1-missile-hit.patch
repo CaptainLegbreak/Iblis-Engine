@@ -1,0 +1,183 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-15 11:43:16.953626601 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-15 11:43:15.600904062 -0800
+@@ -3846,6 +3846,7 @@
+ }
+ 
+ 
++extern "C" int IBLIS_IsModTrap(D2UnitStrc* pOwner);   // Iblis Engine: D2Game MissMode.cpp (0378)
+ static int __stdcall MONSTERMODE_CanCollideWithUnit(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit, D2UnitStrc* pOwner, D2MissilesTxt* pMissilesTxtRecord)
+ {
+     if (!UNITS_IsValidTargetInline(pUnit))
+@@ -3863,7 +3864,7 @@
+         return 0;
+     }
+ 
+-    if (MISSILE_CheckUnitIfOwner(pMissile, pUnit) || (pOwner && !SUNIT_AreUnitsHostile(pGame, pOwner, pUnit) && !pMissilesTxtRecord->nCollideFriend))
++    if (MISSILE_CheckUnitIfOwner(pMissile, pUnit) || (pOwner && !SUNIT_AreUnitsHostile(pGame, pOwner, pUnit) && !pMissilesTxtRecord->nCollideFriend && !IBLIS_IsModTrap(pOwner)))
+     {
+         return 0;
+     }
+@@ -4462,6 +4463,48 @@
+ }
+ 
+ 
++// Iblis Engine (engine/patches/0378): in a mod place (a level past Diablo II's 136), a trap set off by a mod (0330's
++// unseen trap-firebolt) fires as Diablo I's traps do, whose missiles belong to no one and strike monsters as well as
++// players (devilution CheckMissileCol: MonsterTrapHit, PlayerMHit with no monster)
++extern "C" int IBLIS_IsModTrap(D2UnitStrc* pOwner)
++{
++    if (!pOwner || pOwner->dwUnitType != UNIT_MONSTER || pOwner->dwClassId != MONSTER_TRAP_FIREBOLT)
++        return 0;
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pOwner);
++    return pRoom && DUNGEON_GetLevelIdFromRoom(pRoom) > 136;
++}
++extern "C" int IBLIS_ModMissileHitChanceFlat(int nLevelId, int nAttackerClass, int nAttackerLevel, int bTrap, int bMagic,
++    int nDefenderType, int nDefenderClass, int nDefenderLevel, int nDefenderDexterity, int nDefenderArmorClass,
++    int nDistance);   // engine/platform/Mods.cpp (0378)
++// Iblis Engine (0378): a monster's or a mod trap's missile that Diablo II doesn't roll (no ToHit: a spell, a trap's
++// shot) gets the place's "hitRule" chance on a player, and a mod trap's on a monster too, as Diablo I rolls each missile
++// (PlayerMHit, MonsterTrapHit). -1 where no rule decides (Diablo II's stands), 0 a hit, 1 a miss.
++static int IBLIS_MissileHitRoll(D2UnitStrc* pOwner, D2UnitStrc* pUnit, D2MissilesTxt* pTxt)
++{
++    if (!pOwner || !pUnit || !pTxt || pOwner->dwUnitType != UNIT_MONSTER)
++        return -1;
++    const int bTrap = IBLIS_IsModTrap(pOwner);
++    if (pTxt->nToHit && !bTrap)
++        return -1;
++    if (pUnit->dwUnitType != UNIT_PLAYER && !(bTrap && pUnit->dwUnitType == UNIT_MONSTER))
++        return -1;
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pOwner);
++    const int nLevelId = pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0;
++    if (nLevelId <= 136)
++        return -1;
++    int dx = CLIENTS_GetUnitX(pOwner) - CLIENTS_GetUnitX(pUnit), dy = CLIENTS_GetUnitY(pOwner) - CLIENTS_GetUnitY(pUnit);
++    dx = dx < 0 ? -dx : dx;
++    dy = dy < 0 ? -dy : dy;
++    const int nDistance = (dx > dy ? dx : dy) >> 1;
++    const int nChance = IBLIS_ModMissileHitChanceFlat(nLevelId, (int)pOwner->dwClassId,
++        STATLIST_UnitGetStatValue(pOwner, STAT_LEVEL, 0), bTrap, pTxt->nElemType != 0, (int)pUnit->dwUnitType,
++        (int)pUnit->dwClassId, STATLIST_UnitGetStatValue(pUnit, STAT_LEVEL, 0),
++        STATLIST_UnitGetStatValue(pUnit, STAT_DEXTERITY, 0), STATLIST_UnitGetStatValue(pUnit, STAT_ARMORCLASS, 0), nDistance);
++    if (nChance < 0)
++        return -1;
++    return (int)(SEED_RollInRange(&pOwner->pSeed, 0, 0x7FFFFFFF) % 100) < nChance ? 0 : 1;
++}
++
+ // 0x005ADF10
+ int __fastcall MISSMODE_SrvDmgHitHandler(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit, int bForceCollision)
+ {
+@@ -4492,7 +4535,7 @@
+             return 1;
+         }
+ 
+-        if (pOwner && !SUNIT_AreUnitsHostile(pGame, pOwner, pUnit) && !pTxt->nCollideFriend)
++        if (pOwner && !SUNIT_AreUnitsHostile(pGame, pOwner, pUnit) && !pTxt->nCollideFriend && !IBLIS_IsModTrap(pOwner))
+         {
+             return 1;
+         }
+@@ -4511,7 +4554,8 @@
+ 
+     if (pUnit)
+     {
+-        if (pTxt->nToHit)
++        const int nIblisRoll = IBLIS_MissileHitRoll(pOwner, pUnit, pTxt);   // Iblis Engine (0378)
++        if (pTxt->nToHit || nIblisRoll > 0)
+         {
+             int nToHit = 0;
+             if (pMissile)
+@@ -4519,7 +4563,7 @@
+                 nToHit = STATLIST_UnitGetStatValue(pMissile, STAT_TOHIT, 0);
+             }
+ 
+-            if (!SUNITDMG_IsHitSuccessful(pOwner, pUnit, nToHit, 1))
++            if (nIblisRoll > 0 || (nIblisRoll < 0 && !SUNITDMG_IsHitSuccessful(pOwner, pUnit, nToHit, 1)))
+             {
+                 MISSMODE_SetJustHitState(pMissile, pUnit);
+                 SUNITEVENT_Trigger(pGame, 0, pUnit, pMissile, 0);
+@@ -4562,6 +4606,8 @@
+     {
+         D2DamageStrc tDamage;
+         MISSMODE_FillDamageParams(pGame, pOwner, pMissile, pUnit, &tDamage);
++        if (IBLIS_IsModTrap(pOwner))
++            tDamage.dwHitFlags |= 0x1000;   // Iblis Engine (0378): a mod trap's missile hurts monsters too
+         const short nDmgFunc = pTxt->wSrvDmgFunc;
+         if (nDmgFunc > 0 && nDmgFunc < gnMissileSrvDmgFnCount)
+         {
+@@ -4619,7 +4665,7 @@
+             return 1;
+         }
+ 
+-        if (pOwner && !SUNIT_AreUnitsHostile(pGame, pOwner, pUnit) && !pTxt->nCollideFriend)
++        if (pOwner && !SUNIT_AreUnitsHostile(pGame, pOwner, pUnit) && !pTxt->nCollideFriend && !IBLIS_IsModTrap(pOwner))
+         {
+             return 1;
+         }
+@@ -4638,7 +4684,8 @@
+ 
+     if (pUnit)
+     {
+-        if (pTxt->nToHit)
++        const int nIblisRoll = IBLIS_MissileHitRoll(pOwner, pUnit, pTxt);   // Iblis Engine (0378)
++        if (pTxt->nToHit || nIblisRoll > 0)
+         {
+             int nToHit = 0;
+             if (pMissile)
+@@ -4646,7 +4693,7 @@
+                 nToHit = STATLIST_UnitGetStatValue(pMissile, STAT_TOHIT, 0);
+             }
+ 
+-            if (!SUNITDMG_IsHitSuccessful(pOwner, pUnit, nToHit, 1))
++            if (nIblisRoll > 0 || (nIblisRoll < 0 && !SUNITDMG_IsHitSuccessful(pOwner, pUnit, nToHit, 1)))
+             {
+                 MISSMODE_SetJustHitState(pMissile, pUnit);
+                 SUNITEVENT_Trigger(pGame, 0, pUnit, pMissile, 0);
+@@ -4689,6 +4736,8 @@
+     {
+         D2DamageStrc tDamage;
+         MISSMODE_FillDamageParams(pGame, pOwner, pMissile, pUnit, &tDamage);
++        if (IBLIS_IsModTrap(pOwner))
++            tDamage.dwHitFlags |= 0x1000;   // Iblis Engine (0378): a mod trap's missile hurts monsters too
+         const short nDmgFunc = pTxt->wSrvDmgFunc;
+         if (nDmgFunc > 0 && nDmgFunc < gnMissileSrvDmgFnCount)
+         {
+diff -ruN a/Source/D2Game/MONSTER/MonsterMode.cpp b/Source/D2Game/MONSTER/MonsterMode.cpp
+--- a/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-15 11:43:16.588313073 -0800
++++ b/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-15 11:43:15.601223584 -0800
+@@ -2278,6 +2278,7 @@
+ }
+ 
+ // 0x005A8730
++extern "C" int IBLIS_IsModTrap(D2UnitStrc* pOwner);   // Iblis Engine: D2Game MissMode.cpp (0378)
+ static int __stdcall MONSTERMODE_CanCollideWithUnit(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit, D2UnitStrc* pOwner, D2MissilesTxt* pMissilesTxtRecord)
+ {
+     if (!UNITS_IsValidTargetInline(pUnit))
+@@ -2300,7 +2301,7 @@
+         return 0;
+     }
+ 
+-    return !pOwner || SUNIT_AreUnitsHostile(pGame, pOwner, pUnit) || pMissilesTxtRecord->nCollideFriend;
++    return !pOwner || SUNIT_AreUnitsHostile(pGame, pOwner, pUnit) || pMissilesTxtRecord->nCollideFriend || IBLIS_IsModTrap(pOwner);
+ }
+ 
+ 
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-15 11:43:17.071273067 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-15 11:43:15.601489431 -0800
+@@ -3640,6 +3640,7 @@
+ }
+ 
+ // 0x0057EC10
++extern "C" int IBLIS_IsModTrap(D2UnitStrc* pOwner);   // Iblis Engine: D2Game MissMode.cpp (0378)
+ unsigned short __fastcall SUNITDMG_GetResultFlags(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pDefender, int nStatValue, int nRangeOffset)
+ {
+     int nFlags = 0;
+@@ -3659,7 +3660,7 @@
+         return 0;
+     }
+ 
+-    if (!SUNIT_AreUnitsHostile(pGame, pAttacker, pDefender))
++    if (!SUNIT_AreUnitsHostile(pGame, pAttacker, pDefender) && !IBLIS_IsModTrap(pAttacker))
+     {
+         return 0;
+     }

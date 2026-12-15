@@ -253,6 +253,14 @@ typedef struct IblisHitChance
      * item_maxdamage_percent, summed), which Diablo II keeps on the weapon and folds into nDamageMin and nDamageMax
      * rather than nDamagePercent. Check nSize before reading it. */
     int nWeaponPercent;
+    /* engine/patches/0378: bSpell 1 when the chance is asked for a monster's missile that Diablo II doesn't roll (a
+     * spell's, with no missiles.txt ToHit) on a player, or for a trap's: bTrap 1 for a trap a mod set off (0330), whose
+     * missile strikes monsters as well (the defender then a monster). bMagic 1 when the missile's damage has an element
+     * (Diablo I's magic missiles, against its arrows). The attacker's nAttackerType is the monster's (a trap's level is
+     * its caster level); nDefenderArmorClass is the defender's armorclass stat. Check nSize before reading them. */
+    int bSpell;
+    int bTrap;
+    int bMagic;
 } IblisHitChance;
 typedef int (*IblisHitChanceFn)(IblisHitChance* pHit);
 
