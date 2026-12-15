@@ -1,0 +1,52 @@
+diff -ruN a/Source/D2Client/GAME/View.cpp b/Source/D2Client/GAME/View.cpp
+--- a/Source/D2Client/GAME/View.cpp	2026-12-15 02:17:09.281563258 -0800
++++ b/Source/D2Client/GAME/View.cpp	2026-12-15 02:17:01.851154845 -0800
+@@ -414,6 +414,7 @@
+     return view;
+ }
+ 
++void WALL2_DrawD1Floors(D2ViewStrc* pView);   // Iblis Engine: D2Client/GAME/Wall2.cpp (0016, 0372)
+ // 0x00476BC0
+ void __fastcall ViewDraw2(D2ViewStrc* pView)
+ {
+@@ -481,6 +482,9 @@
+     }
+     WALL2_UpdateView(pView);
+     GFX_DrawWeatherLayers();
++    // Iblis Engine (0372): a Diablo I place's floors before the cells' floor lists, so what lies on the floor (items)
++    // is drawn over them, as Diablo draws an item on its square; they were drawn after, covering it
++    WALL2_DrawD1Floors(pView);
+     if (pView->tGrid.dwFlags & gdwBitMasks[3])
+     {
+         pView->SKILLS_DrawCellNodes();
+diff -ruN a/Source/D2Client/Unknown_004DF4B0.cpp b/Source/D2Client/Unknown_004DF4B0.cpp
+--- a/Source/D2Client/Unknown_004DF4B0.cpp	2026-12-15 02:17:09.506699943 -0800
++++ b/Source/D2Client/Unknown_004DF4B0.cpp	2026-12-15 02:17:01.851708801 -0800
+@@ -184,8 +184,7 @@
+ void WALL2_DrawD1Floors(D2ViewStrc* pView);
+ void __fastcall WALL2_UpdateFadingTileLights(D2ViewStrc* pCtx)
+ {
+-    int nCount = pCtx->tGrid.nSize * pCtx->tGrid.nSize;
+-    WALL2_DrawD1Floors(pCtx);
++    int nCount = pCtx->tGrid.nSize * pCtx->tGrid.nSize;   // Iblis Engine: the Diablo I floors are drawn before the floor lists (0372)
+     D2ViewCellStrc* pEntry = pCtx->tGrid.pCells;
+     while (nCount--)
+     {
+@@ -300,6 +299,8 @@
+     }
+ }
+ 
++extern int gnIblisPillarNodes;   // Iblis Engine: D2Client/GAME/Wall2.cpp, a Diablo I place in view (0016, 0372)
++
+ // 0x004DF4B0
+ static inline void SKILLS_DrawCellNode(D2ViewStrc* pView, D2ViewNodeStrc* pNode, int nArg)
+ {
+@@ -341,7 +342,7 @@
+                 SCMD_ReadGridCell(pNode->nX, pNode->nY, &nByte0, &nByte1, &nByte2, &nByte3);
+                 sub_004DC7B0(pNode->pUnit, (((nByte3 << 8 | nByte2) << 8 | nByte1) << 8) | nByte0, 0);
+             }
+-            else
++            else if (!gnIblisPillarNodes)   // Iblis Engine: no Diablo II shadows over a Diablo I place's floors (0372)
+             {
+                 SKILLS_DrawCellNode(this, pNode, nArg);
+             }
