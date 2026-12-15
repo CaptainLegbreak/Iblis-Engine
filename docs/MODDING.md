@@ -378,6 +378,10 @@ most often collide. Mods change them with **patch tables** rather than whole cop
     rows share the value a patch names (magicprefix has three "Sturdy"), it stops and says so. `*row` instead keys
     rows by their number in the table (1 is the first row after the header), as it stands when the patch applies. A
     `*row` key of `+` adds a row at the end, for a table whose names repeat (engine/patches/0172).
+    A row number past the end of 1.14d's table is a row some mod added, and which one depends on the load order:
+    a mod's edits of the rows it adds go in its base patch rows, by name. `tools/mod_fold_rows.py` moves a mod's
+    `*row` update edits of its own added rows there (Iblis: Resurrected's, loaded after iblis-scions, renamed
+    Scions' monsters, 2026-12-15).
   - **Then only the columns it changes**, by their names in the table. A blank cell leaves that field alone.
     `*clear` empties it.
   - **Columns 1.14d's table lacks** stop the load with a message, except the engine's own: skills.txt's
