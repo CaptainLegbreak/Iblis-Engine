@@ -4129,6 +4129,7 @@ namespace
 {
 std::uint64_t Fnv64(const void* pData, size_t nSize, std::uint64_t nHash);
 std::string Hex(std::uint64_t n, int nDigits);
+bool WriteDiskFile(const std::string& sPath, const std::string& sText);
 }
 
 extern "C" int IBLIS_ModStashFile(const char* szFolder, const char* szName, char* szOut, int nOutSize)
@@ -4150,7 +4151,7 @@ extern "C" int IBLIS_ModStashFile(const char* szFolder, const char* szName, char
         WriteDiskFile(sFolder + "load order.txt", "# The load order whose shared stash this folder holds (Iblis Engine, docs/MODDING.md \"Shared stash\").\r\n" + sList);
     const std::string sBefore = std::string(szFolder) + szName;
     if (!IsFile(sFile) && IsFile(sBefore))
-        MoveFileA(sBefore.c_str(), sFile.c_str());
+        MoveFileExA(sBefore.c_str(), sFile.c_str(), 0);
     memcpy(szOut, sFile.c_str(), sFile.size() + 1);
     return 1;
 }
