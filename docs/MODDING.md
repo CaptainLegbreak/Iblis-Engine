@@ -757,8 +757,8 @@ target's exit leading back, opened the first time a player is in either place an
 place with no exit back stays closed (the log says so), and so does `{ "to": null }`, an exit the place has but
 that leads nowhere yet (its index still counts: a generator numbers its exits by the list). By default the pair is drawn as red portals; Diablo I's stairs
 themselves are in the pillars. A place's `"playerLight": N` (engine/patches/0336-d1-player-light.patch) gives the local player's light radius there in
-squares, 1 to 15, two sub-tiles each, plus his items' light radius, up to 31 sub-tiles (Diablo II's 13, capped at 18,
-elsewhere): the Darkening's dungeons give Diablo I's 10. A place's `"unlitMissiles": true`
+squares, 1 to 15, two sub-tiles each, plus his items' light radius (counted in squares there, engine/patches/0376, the whole kept to 6 to 31 sub-tiles), up to 31 sub-tiles (Diablo II's 13, capped at 18,
+elsewhere): the Darkening's dungeons give Diablo I's 10. In such a place an object's light (objects.txt `LitN`, a diameter in sub-tiles) may reach past Diablo II's 18 sub-tiles, up to 31 (0376). A place's `"unlitMissiles": true`
 (engine/patches/0352-unlit-missiles.patch) draws missiles there at their art's own brightness, as Diablo I draws all
 but a few, not by the light where they are; a mod's top-level `"litMissiles": ["row", ...]` names missiles.txt rows
 still drawn lit in such places (Diablo I's acid puddle, for one). A place's `"lightThroughWalls": true`
