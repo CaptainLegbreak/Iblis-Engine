@@ -1,0 +1,63 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-15 03:27:00.159914859 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-15 03:26:54.387778682 -0800
+@@ -951,13 +951,14 @@
+     return IBLIS_GiveItemFlat((D2GameStrc*)pG, (D2UnitStrc*)pP, szItem, nItemLevel, nQuality, szPrefix, aRolls, szSuffix, aRolls + 3,
+                               bIdentified, szChargedSkill, nChargedLevel, nCharges, nMaxCharges);
+ }
++extern "C" D2UnitStrc* IBLIS_SpawnPlannedMonster(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nMonsterId);   // Iblis Engine: D2Game/Unknown_0054DAC0.cpp (0373)
+ static int IBLIS_QuestSpawnSide(void* pG, void* pA, int nX, int nY, const char* szMonster)
+ {
+     D2GameStrc* pGame = (D2GameStrc*)pG;
+     D2UnitStrc* pAt = (D2UnitStrc*)pA;
+     const int nMonsterId = pGame && pAt ? FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, szMonster, 0) : -1;
+     D2ActiveRoomStrc* pRoom = nMonsterId >= 0 && UNITS_GetRoom(pAt) ? COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom(pAt), nX, nY) : 0;
+-    return pRoom && D2GAME_SpawnMonster(pGame, pRoom, nX, nY, nMonsterId, 1, 4, 0) ? 1 : 0;
++    return pRoom && IBLIS_SpawnPlannedMonster(pGame, pRoom, nX, nY, nMonsterId) ? 1 : 0;   // Iblis Engine: on its square (0373)
+ }
+ // a sounds.txt row played by the player's client: event type 99, which 1.14d's server never sends (D2Client/UI/text.cpp)
+ static int IBLIS_QuestSoundSide(void* pG, void* pP, int nSound)
+@@ -1016,7 +1017,7 @@
+         const int nX = CLIENTS_GetUnitX(apFound[i]), nY = CLIENTS_GetUnitY(apFound[i]);
+         DUNGEON_AllocDrlgDelete(pRoom, apFound[i]->dwUnitType, apFound[i]->dwUnitId);
+         SUNIT_RemoveUnit(pGame, apFound[i]);
+-        if (bRemove || D2GAME_SpawnMonster(pGame, pRoom, nX, nY, nTo, 1, 4, 0))
++        if (bRemove || IBLIS_SpawnPlannedMonster(pGame, pRoom, nX, nY, nTo))   // Iblis Engine: where it stood (0373)
+             ++nSwapped;
+     }
+     return nSwapped;
+diff -ruN a/Source/D2Game/Unknown_0054DAC0.cpp b/Source/D2Game/Unknown_0054DAC0.cpp
+--- a/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-15 03:27:00.160590195 -0800
++++ b/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-15 03:26:54.381424748 -0800
+@@ -844,6 +844,22 @@
+ }
+ 
+ extern "C" const char* IBLIS_ModMonsterSwapIn(const void* pGame, int nGameId, int nLevelId, const char* szMonster);   // 0140
++
++// Iblis Engine (0373): a monster a mod place plans, or a quest puts, on a sub-tile: on that sub-tile, as Diablo places
++// its monsters and townsfolk on their squares. D2GAME_SpawnMonster with search rings (0 or more) starts its search 3
++// sub-tiles out and never tries the sub-tile itself, so every planned monster stood 1.5 squares or more off its square,
++// and a townsperson swapped in after a talk moved. A townsperson (monstats npc) stands there even where Diablo II's
++// collision blocks (Diablo's stand in doorways and against the well, spawn flag 0x80); another monster that can't
++// is placed nearby, as before.
++extern "C" D2UnitStrc* IBLIS_SpawnPlannedMonster(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nMonsterId)
++{
++    if (D2UnitStrc* pMonster = D2GAME_SpawnMonster(pGame, pRoom, nX, nY, nMonsterId, 1, -1, 0))
++        return pMonster;
++    const D2MonStatsTxt* pRecord = DATATBLS_GetMonStatsTxtRecord_Inline(nMonsterId);
++    if (pRecord && (pRecord->nMonStatsFlags[8 >> 3] & gdwBitMasks[8 & 7]))
++        return D2GAME_SpawnMonster(pGame, pRoom, nX, nY, nMonsterId, 1, -1, 0x80);
++    return D2GAME_SpawnMonster(pGame, pRoom, nX, nY, nMonsterId, 1, 4, 0);
++}
+ extern "C" int IBLIS_ModQuestDropsDue(void* pGame, int nGameId, int nX, int nY, int nWidth, int nHeight, void* pRoom);   // 0342
+ static int D2GAME_PopulateModRoom(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom)
+ {
+@@ -919,7 +935,7 @@
+         const int nMonsterId = FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, szAs, 0);
+         if (nMonsterId < 0)
+             ++nMissing;
+-        else if (D2GAME_SpawnMonster(pGame, pRoom, nX, nY, nMonsterId, 1, 4, 0))
++        else if (IBLIS_SpawnPlannedMonster(pGame, pRoom, nX, nY, nMonsterId))   // Iblis Engine: on its square (0373)
+             ++nPlaced;
+         else
+             ++nFailed;

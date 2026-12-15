@@ -1031,6 +1031,9 @@ there), so the two agree. A place's `"eightWays": true` (engine/patches/0363-eig
 move in Diablo's eight directions there: each leg of his walk that is neither straight nor diagonal on the sub-tile grid
 becomes a diagonal and a straight part (cut in two and tried again where neither way is clear), in the path code
 both sides share.
+A place's planned monsters (and a quest's, and a swap's stand-in) stand on their own sub-tile (engine/patches/0373):
+where Diablo II's collision blocks it, a townsperson (monstats `npc`) stands there anyway, as Diablo's townsfolk stand
+in doorways, and another monster is put nearby.
 In a Diablo I place the floors are drawn before what lies on them (engine/patches/0372-d1-floor-items.patch), and
 Diablo II's shadows are left out there. An item's drop animation (its `flippyfile`) must have 17 frames, as Diablo II's
 do: the item at rest is drawn as frame 16 (D2Common's item modes), so a shorter file leaves it undrawn.
