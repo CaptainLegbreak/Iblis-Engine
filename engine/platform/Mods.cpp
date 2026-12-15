@@ -137,6 +137,7 @@ struct ModClass
     bool bEquipLock = false;
     std::map<std::string, std::set<std::string>> aEquip;   // weapon class ("1hs") -> looks; "shield" -> shield looks
     bool bDualWield = false;     // "dualWield": true: a weapon in each hand, as the Barbarian (0146)
+    bool bFixedHands = false;    // "fixedHands": true: weapons only in the weapon hand, shields only in the off hand (0370)
     std::string sThrowOffhand;   // "throwOffhand": the item type the off hand takes beside a throwing item (0172)
 };
 
@@ -1620,6 +1621,12 @@ void ReadManifest(Mod& tMod)
                 if (pDual->eType != Json::Bool)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"dualWield\" that isn't true or false.");
                 tClass.bDualWield = pDual->bValue;
+            }
+            if (const Json* pFixed = tItem.Get("fixedHands"))
+            {
+                if (pFixed->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"fixedHands\" that isn't true or false.");
+                tClass.bFixedHands = pFixed->bValue;
             }
             if (const Json* pThrow = tItem.Get("throwOffhand"))
             {
@@ -10578,6 +10585,15 @@ extern "C" const char* IBLIS_ModClassThrowOffhand(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && !pClass->sThrowOffhand.empty() ? pClass->sThrowOffhand.c_str() : nullptr;
+}
+
+// Whether a class keeps each hand to its kind ("fixedHands": true, 0370): a weapon only in the weapon hand (body
+// locations 4 and 11), a shield only in the off hand (5 and 12), as the owner ruled for Diablo's classes (2026-12-14).
+// D2Common's INVENTORY_CanEquipItemAtBodyLoc, on the client's and the server's side.
+extern "C" int IBLIS_ModClassFixedHands(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && pClass->bFixedHands;
 }
 
 // Whether a class holds a weapon in each hand as the Barbarian does ("dualWield": true).

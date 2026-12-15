@@ -576,6 +576,11 @@ the create screen for at most eight.
   Barbarian does (1.14d's three checks: `UNITS_CanDualWield`, `INVENTORY_CanItemsBeWieldedTogether` and the item
   mode's two-weapon flag). Its weapon class still comes from the right hand's weapon, so its art draws the left one with
   a `left` role.
+- **Each hand to its kind** (`"fixedHands": true`; engine/patches/0370-fixed-hands.patch): a weapon goes only in the
+  weapon hand (body locations 4 and 11, the swap's too) and a shield only in the off hand (5 and 12), as the
+  Darkening's owner ruled for Diablo's classes (2026-12-15), which don't dual wield; Diablo II lets either hand take
+  either while the other is empty. D2Common's INVENTORY_CanEquipItemAtBodyLoc, which the client's cursor and the
+  server's equip both ask.
 - **An off hand for its throws** (`"throwOffhand": "cata"`, an itemtypes.txt code; engine/patches/0172-throw-offhand.patch):
   the class holds a throwing weapon or potion as a bow is held with its quiver. Beside a throwing item the other hand
   takes nothing or an item of that type, and that type goes beside nothing or a throwing item; a second weapon, a
