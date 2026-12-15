@@ -1,0 +1,148 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-15 12:01:58.808956211 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-15 12:01:18.890503506 -0800
+@@ -1830,6 +1830,35 @@
+     SKILLS_SetSummonResistance(pUnit, pPet);
+ }
+ 
++// Iblis Engine (engine/patches/0379): a mod's skill.summon behaviour for the skill may give the summoned pet its own
++// life, armour, to-hit and damage, worked out from the caster (Diablo I's golem: SpawnGolem's numbers)
++extern "C" int IBLIS_ModSummonStatsFlat(const char* szSkill, int nSkillLevel, int nCharLevel, int nMaxMana, int* anStats);
++const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback); // 0x006BD380
++static void IBLIS_SummonStats(D2UnitStrc* pUnit, D2UnitStrc* pPet, int nSkillId, int nSkillLevel)
++{
++    if (!pUnit || !pPet)
++        return;
++    int anStats[5] = {};   // life, armour, to-hit, least and most damage
++    const char* szSkill = FOG_GetLinkNodeText(sgptDataTables->pSkillsLinker, nSkillId, 0);
++    if (!szSkill || !IBLIS_ModSummonStatsFlat(szSkill, nSkillLevel, STATLIST_UnitGetStatValue(pUnit, STAT_LEVEL, 0),
++            STATLIST_GetMaxManaFromUnit(pUnit) >> 8, anStats))
++        return;
++    if (anStats[0] > 0)
++    {
++        STATLIST_SetUnitStat(pPet, STAT_MAXHP, anStats[0] << 8, 0);
++        STATLIST_SetUnitStat(pPet, STAT_HITPOINTS, anStats[0] << 8, 0);
++    }
++    if (anStats[1] > 0)
++        STATLIST_SetUnitStat(pPet, STAT_ARMORCLASS, anStats[1], 0);
++    if (anStats[2] > 0)
++        STATLIST_SetUnitStat(pPet, STAT_TOHIT, anStats[2], 0);
++    if (anStats[4] > 0)
++    {
++        STATLIST_SetUnitStat(pPet, STAT_MINDAMAGE, anStats[3], 0);
++        STATLIST_SetUnitStat(pPet, STAT_MAXDAMAGE, anStats[4], 0);
++    }
++}
++
+ // 0x005C5100
+ int __fastcall SKILLS_SrvDo056_Golem(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+@@ -1872,6 +1901,7 @@
+     }
+ 
+     SKILLS_SetGolemStats(pGame, pUnit, pPet, nSkillId, nSkillLevel);
++    IBLIS_SummonStats(pUnit, pPet, nSkillId, nSkillLevel);   // Iblis Engine (0379)
+     SCMD_SendUnitLifeAndPositionUpdate(UnitGetClient(pUnit, ".\\SKILLS\\SkillNec.cpp", 1787), pPet);
+     D2GAME_UpdateSummonAI(pGame, pPet, 0, pUnit->dwNodeIndex);
+     return 1;
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-15 12:01:58.954156216 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-15 12:01:18.889087870 -0800
+@@ -3035,6 +3035,22 @@
+     return SKILLS_ApplyStateEffect(&tCurse) ? 1 : 0;
+ }
+ 
++// Iblis Engine (engine/patches/0379): a unit's base stat (an itemstatcost.txt row, by name) raised by nDelta, never
++// below 0, from a skill.cast behaviour, as Hellfire's Reflect adds its charges (AddReflection's wReflections); the new
++// value, or -1
++extern "C" int IBLIS_SkillAddStat(int nUnitType, unsigned int nUnitId, const char* szStat, int nDelta)
++{
++    D2UnitStrc* pTarget = IBLIS_SkillUnit(nUnitType, nUnitId);
++    const int nStat = szStat && *szStat ? IBLIS_SkillLink(sgptDataTables->pItemStatCostLinker, szStat) : -1;
++    if (!pTarget || nStat < 0)
++        return -1;
++    int nValue = STATLIST_GetUnitBaseStat(pTarget, nStat, 0) + nDelta;
++    if (nValue < 0)
++        nValue = 0;
++    STATLIST_SetUnitStat(pTarget, nStat, nValue, 0);
++    return nValue;
++}
++
+ // the frames a unit's state has left (0 without it, or for one that doesn't end), as Hellfire's Search adds a new
+ // cast's time to it (engine/patches/0065)
+ extern "C" int IBLIS_SkillStateLeft(int nUnitType, unsigned int nUnitId, const char* szState)
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-15 12:01:58.997674196 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-15 12:01:18.889579866 -0800
+@@ -1328,6 +1328,38 @@
+     }
+ }
+ 
++// Iblis Engine (engine/patches/0379): a monster's melee blow on a player, from the place's "hitRule" (combat.hit with
++// nDamagePhase 3); while it runs the behaviour may read and change the player's stats and send damage back
++extern "C" int IBLIS_ModBlowTakenFlat(int nLevelId, int nAttackerClass, int nAttackerLevel, int nDefenderClass,
++    int nDefenderLevel, int nPhysDamage, unsigned int nRollSeed);   // engine/platform/Mods.cpp
++static int gnIblisReflect;
++// the defender's stat (an itemstatcost.txt row by name; its items' and states' too), -1 outside a blow or for no stat
++extern "C" int IBLIS_HitDefenderStat(const char* szStat)
++{
++    const int nStat = gpIblisHitDefender && szStat ? IBLIS_StatIdByName(szStat) : -1;
++    return nStat < 0 ? -1 : STATLIST_UnitGetStatValue(gpIblisHitDefender, nStat, 0);
++}
++// the defender's base stat raised by nDelta, never below 0; the new value, or -1
++extern "C" int IBLIS_HitDefenderAddStat(const char* szStat, int nDelta)
++{
++    const int nStat = gpIblisHitDefender && szStat ? IBLIS_StatIdByName(szStat) : -1;
++    if (nStat < 0)
++        return -1;
++    int nValue = STATLIST_GetUnitBaseStat(gpIblisHitDefender, nStat, 0) + nDelta;
++    if (nValue < 0)
++        nValue = 0;
++    STATLIST_SetUnitStat(gpIblisHitDefender, nStat, nValue, 0);
++    return nValue;
++}
++// physical damage (256ths) sent back to the attacker once the blow is worked out, which can kill it; 1 when it will go
++extern "C" int IBLIS_HitReflect(int nDamage)
++{
++    if (!gpIblisHitDefender || !gpIblisHitAttacker || nDamage <= 0)
++        return 0;
++    gnIblisReflect += nDamage;
++    return 1;
++}
++
+ // 0x0057B7D0
+ void __fastcall SUNITDMG_FillDamageValues(D2GameStrc* pGame,D2UnitStrc* pAttacker,D2UnitStrc* pDefender,D2DamageStrc* pDamage,int nWeapon,unsigned char nSrcDam)
+ {
+@@ -1403,6 +1435,32 @@
+         gpIblisHitDefender = 0;
+         IBLIS_HitCloneMade(pGame, pDefender);   // Iblis Engine (0361)
+     }
++    // Iblis Engine (0379): a monster's melee blow on a player in a mod place: the place's "hitRule" may change its
++    // physical damage and send some of it back to the monster (Hellfire's Reflect: CheckReflect in MonsterAttackPlayer)
++    if (!(pDamage->dwHitFlags & 1) && !nWeapon && nAttackerType == UNIT_MONSTER && nDefenderType == UNIT_PLAYER && IBLIS_UnitLevelId(pDefender) > 136)
++    {
++        gpIblisHitAttacker = pAttacker;
++        gpIblisHitDefender = pDefender;
++        gnIblisReflect = 0;
++        pDamage->dwPhysDamage = IBLIS_ModBlowTakenFlat(IBLIS_UnitLevelId(pDefender), (int)pAttacker->dwClassId,
++            STATLIST_UnitGetStatValue(pAttacker, STAT_LEVEL, 0), (int)pDefender->dwClassId,
++            STATLIST_UnitGetStatValue(pDefender, STAT_LEVEL, 0), pDamage->dwPhysDamage,
++            (unsigned int)SEED_RollInRange(&pAttacker->pSeed, 0, 0x7FFFFFFF));
++        gpIblisHitAttacker = 0;
++        gpIblisHitDefender = 0;
++        if (gnIblisReflect > 0 && !SUNIT_IsDead(pAttacker))
++        {
++            // as Diablo II's thorns hurt an attacker (D2Game SKILLS_ApplyThornsDamage): a physical hit from the player
++            D2DamageStrc tReflect;
++            memset(&tReflect, 0, sizeof(tReflect));
++            tReflect.dwPhysDamage = gnIblisReflect;
++            tReflect.dwHitClass = 0x8D;
++            tReflect.wResultFlags = 0x4021;
++            gnIblisReflect = 0;
++            SUNITDMG_ExecuteEvents(pGame, pDefender, pAttacker, 1, &tReflect);
++            SUNITDMG_ExecuteMissileDamage(pGame, pDefender, pAttacker, &tReflect);
++        }
++    }
+     if(nSrcDam!=128)
+     {
+         pDamage->dwFireDamage=SUNITDMG_AddStatDamage(48,329,0,0,pDamage->dwFireDamage,49,pAttacker)*nSrcDam/128;
