@@ -41,10 +41,11 @@ matched functions are compared under "Iblis 2R's matched functions".
   - the Sigils' do 157 (engine/patches/0256, PR #560);
   - Bind Demon's start and channel (0257 and 0258, PRs #562 and #563).
 
-  The other four are open.
-- **Not read against 3.4:** the engine's ports of 93847 sources that have no finding here. These are events 34, 35,
-  36, 38 and 39; server do 159, 162, 163, 165 and 168-171; server start 69 and 70; missile do 37, 38, 39 and 42;
-  missile hit 42; missile damage 15; and most of the client functions. Where this audit spot-checked a 3.4 function against its
+  The other four were fixed later: Psychic Ward (0259), Echoing Strike (0260, 0263, 0268), Cleave's swing rate (0261)
+  and Miasma's hit (0262); then Cleave's arc (0269) and Blood Boil (0270), 2026-12-14.
+- **Not read against 3.4 (as of 2026-12-14):** most client functions (client start 54, client do 98-109, client
+  missile do 67, 71 and 73-77), which change only what is drawn; and missile damage 15, whose 3.4 rows it cannot change
+  (see its row). Every server function in the tables below has been read; the rows say what each read found. Where this audit spot-checked a 3.4 function against its
   93847 source, the two had the same shape. RETAIL_95032.md in Iblis-Resurrected found that 3.4 is a data patch for the
   tables; its code nonetheless changed in places (missile hit 34 and client start 59 below), so "not read" stays an
   open risk, smallest for the verified-source ports.
