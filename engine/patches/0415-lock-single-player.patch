@@ -1,0 +1,24 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-15 03:53:38.568505349 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-15 03:53:36.905360768 -0800
+@@ -1761,6 +1761,9 @@
+     *(int*)tPacket.nServerHash = nServerHash;
+     *(unsigned short*)tPacket.nServerToken = wJoinId;
+     // Iblis Engine: with a profile, the multiplayer lock (E6) in the version and the constant the server never reads.
++    // A single-player game's host is this process, with these mods, so the lock isn't made for it (0415): making it
++    // reads every gameplay mod's files.
++    IBLIS_ModLockSameProcess(gnGameType == 0);
+     *(int*)tPacket.nVersion = IBLIS_ModLockVersion(GAME_GetComInterface()->pfnGetVersion());
+     // Iblis Engine: an engine client marks itself in the product constant, which 1.14d's server never reads, to
+     // take the desync check's checkpoints (F2, docs/DESYNC.md); -nodesynccheck sends 1.14d's.
+diff -ruN a/Source/Include/IblisPlatform.h b/Source/Include/IblisPlatform.h
+--- a/Source/Include/IblisPlatform.h	2026-12-15 03:53:38.048669101 -0800
++++ b/Source/Include/IblisPlatform.h	2026-12-15 03:53:36.905791981 -0800
+@@ -38,6 +38,7 @@
+ extern "C" void IBLIS_DesyncDiffered(int nFrame, unsigned int nServerStats, unsigned int nServerItems, unsigned int nServerCount, unsigned int nStats, unsigned int nItems, unsigned int nCount, const char* szDetail);
+ extern "C" int IBLIS_ModLockVersion(int nVersion);                 // the join packet's version: 0xE, or the lock's
+ extern "C" unsigned int IBLIS_ModLockKey(unsigned int nKey);       // the join packet's nKey2: 1.14d's, or the lock's token
++extern "C" void IBLIS_ModLockSameProcess(int bSameProcess);        // the game being joined is single player: no lock is made (0415)
+ extern "C" unsigned int IBLIS_ModLockCheck(int nVersion, unsigned int nKey, const char* szClientName);   // the host's answer: 0, 0x10 or 0x30
+ extern "C" unsigned int IBLIS_ModLockToken();                      // the lock's token, as the join packet carries it (C10)
+ extern "C" const char* IBLIS_ModLockLines();                       // its lines, "" with no gameplay mods

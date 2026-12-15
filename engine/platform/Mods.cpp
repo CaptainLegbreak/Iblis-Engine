@@ -9098,6 +9098,7 @@ namespace
 {
 const unsigned int kStockJoinKey = 0x91A519B6;    // nKey2 as 1.14d's client sends it
 const unsigned int kNoLockToken = 0x1B115000;     // an engine client with a profile and no gameplay mods
+const unsigned int kSameProcessToken = 0x1B115001;   // (0415) a single-player client: its host is its own process
 const int kStockVersion = 0xE;
 const int kLockedVersion = 0x4900000E;            // a client with gameplay mods: 1.14d's hosts refuse it (0x10)
 const unsigned int IBLIS_LOCK_ERROR = 0x30;       // the server error code for "different mods" (1.14d uses 1 to 26)
@@ -9205,8 +9206,8 @@ void LockToken(ContentLock& tLock)
     else
     {
         tLock.nToken = static_cast<unsigned int>(nAll ^ (nAll >> 32));
-        if (tLock.nToken == kStockJoinKey || tLock.nToken == kNoLockToken)
-            tLock.nToken ^= 1;
+        if (tLock.nToken == kStockJoinKey || tLock.nToken == kNoLockToken || tLock.nToken == kSameProcessToken)
+            tLock.nToken ^= 2;
     }
 }
 
@@ -9214,21 +9215,43 @@ std::string TokenText(unsigned int nToken)
 {
     return Hex(nToken, 8);
 }
+
+// (0415) Whether the game the client is joining is single player, whose host is this same process with these same
+// mods (INV_SendGameLogon sets it from 1.14d's game type before each join). The lock then isn't made: making it reads
+// and hashes every file of every gameplay mod, which with big mods was most of entering a game.
+bool gbIblisSameProcessGame = false;
+
+// Whether the profile has a gameplay mod (a classic mod counts): the lock's bEmpty, without reading the mods' files.
+bool HasGameplayMods()
+{
+    for (const auto& pMod : State().aMods)
+        if (!pMod->bManifest || pMod->sKind == "gameplay")
+            return true;
+    return false;
+}
+}
+
+extern "C" void IBLIS_ModLockSameProcess(int bSameProcess)
+{
+    gbIblisSameProcessGame = bSameProcess != 0;
 }
 
 // The join packet's version (client, INV_SendGameLogon): 1.14d's 0xE, or kLockedVersion with gameplay mods.
 extern "C" int IBLIS_ModLockVersion(int nVersion)
 {
-    if (!State().bActive || Lock().bEmpty)
+    if (!State().bActive || !HasGameplayMods())
         return nVersion;
     return kLockedVersion;
 }
 
-// The join packet's nKey2 (client): 1.14d's constant without a profile, else the lock's token.
+// The join packet's nKey2 (client): 1.14d's constant without a profile, else the lock's token; in a single-player
+// game, whose host is this process with these mods, kSameProcessToken (0415).
 extern "C" unsigned int IBLIS_ModLockKey(unsigned int nKey)
 {
     if (!State().bActive)
         return nKey;
+    if (gbIblisSameProcessGame)
+        return HasGameplayMods() ? kSameProcessToken : kNoLockToken;
     return Lock().nToken;
 }
 
@@ -9237,6 +9260,14 @@ extern "C" unsigned int IBLIS_ModLockKey(unsigned int nKey)
 // whose gameplay mods differ.
 extern "C" unsigned int IBLIS_ModLockCheck(int nVersion, unsigned int nKey, const char* szClientName)
 {
+    // (0415) a single-player game's own client: the same process, so the same mods. Only while this process is in a
+    // single-player game: a player joining a multiplayer host with this token is checked as below and refused.
+    if (gbIblisSameProcessGame && nKey == kSameProcessToken && State().bActive)
+    {
+        if (State().bLog)
+            AppendFile(State().sBase + "ModLog.txt", std::string("Join from \"") + (szClientName ? szClientName : "") + "\": single player, the same process: joined\r\n");
+        return 0;
+    }
     const bool bEngineClient = nKey != kStockJoinKey;
     const bool bHostEmpty = !State().bActive || Lock().bEmpty;
     const unsigned int nWanted = bHostEmpty ? kNoLockToken : Lock().nToken;
