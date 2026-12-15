@@ -186,6 +186,8 @@ struct ModPlace
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
     bool bWalkOnly = false;                      // "walkOnly": true: every player walks there, never runs (0315)
     bool bEightWays = false;                     // "eightWays": true: players move in Diablo's eight directions (0363)
+    int nWalkStep = 0;                           // "walkStep": ms a player takes for one step of 2 x 2 sub-tiles, in
+                                                 // any of the eight directions (Diablo's 400); 0 for Diablo II's speeds (0366)
     std::string sHitRule;                        // "hitRule": its combat.hit behaviour, the chance an attack lands there (0316)
     std::string sSoundEnviron;                   // "soundEnviron": its soundenviron.txt row by Handle (0310): music, ambience
 };
@@ -233,6 +235,8 @@ struct Mod
     bool bOpened = false;
     std::map<std::string, ZipEntry> aZip;  // .zip: lower-case name with backslashes -> entry
     std::string sCache;                    // .zip: where its files are unpacked, with a trailing backslash
+    std::vector<std::string> aContentFiles;   // ModFiles: listed once, on first use
+    bool bContentListed = false;
     // manifest.json (E2); a mod without one is a classic mod: no rules, and its files replace the game's whole.
     bool bManifest = false;
     std::string sName, sVersion, sKind;
@@ -1415,6 +1419,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has an \"eightWays\" that isn't true or false.");
                 tPlace.bEightWays = pEight->bValue;
             }
+            if (const Json* pStep = tItem.Get("walkStep"))
+            {
+                if (pStep->eType != Json::Number || pStep->fValue < 40 || pStep->fValue > 4000 || pStep->fValue != (int)pStep->fValue)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"walkStep\" that isn't a whole number of milliseconds from 40 to 4000.");
+                tPlace.nWalkStep = (int)pStep->fValue;
+            }
             if (const Json* pEnviron = tItem.Get("soundEnviron"))
             {
                 if (pEnviron->eType != Json::String || pEnviron->sValue.empty())
@@ -1814,8 +1824,8 @@ void SortMods(ModState& tState)
     aMods.swap(aSorted);
 }
 
-// Every file a mod has, as lower-case game paths with backslashes (for the report).
-std::vector<std::string> ModFiles(Mod& tMod);
+// Every file a mod has, as lower-case game paths with backslashes, listed once (ModFiles).
+const std::vector<std::string>& ModFiles(Mod& tMod);
 
 // -modreport: ModReport.txt next to the exe.
 void WriteReport(ModState& tState)
@@ -1835,7 +1845,7 @@ void WriteReport(ModState& tState)
     std::map<std::string, size_t> aCount;
     for (const auto& pMod : tState.aMods)
     {
-        const std::vector<std::string> aFiles = ModFiles(*pMod);
+        const std::vector<std::string>& aFiles = ModFiles(*pMod);
         aCount[pMod->sId] = aFiles.size();
         for (const std::string& sFile : aFiles)
             aWho[sFile].push_back(pMod->sId);
@@ -1951,8 +1961,14 @@ void ListFolder(const std::string& sRoot, const std::string& sSub, std::vector<s
     FindClose(hFind);
 }
 
-std::vector<std::string> ModFiles(Mod& tMod)
+// Listed once per mod and kept: the tables, strings, animation data, Terror Zones and the content lock each ask for
+// it, and a big mod has tens of thousands of files (0409).
+const std::vector<std::string>& ModFiles(Mod& tMod)
 {
+    static std::mutex sListLock;
+    std::lock_guard<std::mutex> tGuard(sListLock);
+    if (tMod.bContentListed)
+        return tMod.aContentFiles;
     std::vector<std::string> aFiles;
     if (tMod.eKind == Mod::Folder)
         ListFolder(tMod.sPath, "", aFiles, 0);
@@ -1975,12 +1991,15 @@ std::vector<std::string> ModFiles(Mod& tMod)
             nStart = nEnd + 1;
         }
     }
-    std::vector<std::string> aContent;
-    for (const std::string& sFile : aFiles)
+    std::vector<std::string>& aContent = tMod.aContentFiles;
+    aContent.clear();
+    aContent.reserve(aFiles.size());
+    for (std::string& sFile : aFiles)
     {
         if (!NotContent(sFile))
-            aContent.push_back(sFile);
+            aContent.push_back(std::move(sFile));
     }
+    tMod.bContentListed = true;
     return aContent;
 }
 
@@ -3589,6 +3608,26 @@ extern "C" int IBLIS_ModLevelEightWays(int nLevelId)
 {
     const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
     return pPlace && pPlace->bEightWays ? 1 : 0;
+}
+
+// Diablo's step in level nLevelId ("walkStep", 0366): the milliseconds a player takes to move 2 sub-tiles along an
+// axis, or 2 along each axis on a diagonal (one Diablo I square either way: Diablo walks square by square, each step
+// the same time whatever its direction), or 0 where players move at Diablo II's speeds. D2Common's path step
+// (PATH_ComputeVelocityAndDirectionVectorsToNextPoint), for a player walking or running
+extern "C" int IBLIS_ModLevelWalkStep(int nLevelId)
+{
+    if (nLevelId <= 136)
+        return 0;
+    // asked at every step of a moving player, on the server's and the client's threads: kept per level once found
+    // (the value plus one, 0 not yet; both threads find and write the same value)
+    static volatile int anKnown[1024];
+    if (nLevelId < 1024 && anKnown[nLevelId])
+        return anKnown[nLevelId] - 1;
+    const ModPlace* pPlace = PlaceOfLevel(nLevelId);
+    const int nStep = pPlace ? pPlace->nWalkStep : 0;
+    if (nLevelId < 1024)
+        anKnown[nLevelId] = nStep + 1;
+    return nStep;
 }
 
 // Whether Nightmare's and Hell's resistance penalty (difficultylevels.txt's ResistPenalty, -20 and -50 in classic)
@@ -5595,12 +5634,13 @@ extern "C" void* IBLIS_ModMergeAnimData(const void* pBase, int* pnSize)
     std::vector<Record> aAdded;
     for (const auto& pMod : tState.aMods)
     {
-        std::vector<std::string> aFiles = ModFiles(*pMod);
+        std::vector<std::string> aFiles;
+        for (const std::string& sFile : ModFiles(*pMod))
+            if (sFile.compare(0, 9, "animdata\\") == 0 && sFile.size() >= 14 && sFile.compare(sFile.size() - 4, 4, ".txt") == 0)
+                aFiles.push_back(sFile);
         std::sort(aFiles.begin(), aFiles.end());
         for (const std::string& sFile : aFiles)
         {
-            if (sFile.compare(0, 9, "animdata\\") != 0 || sFile.size() < 14 || sFile.compare(sFile.size() - 4, 4, ".txt") != 0)
-                continue;
             const std::vector<std::string> aLines = SplitLines(ReadModFile(*pMod, sFile));
             for (size_t nLine = 1; nLine < aLines.size(); ++nLine)
             {
@@ -5728,12 +5768,13 @@ const ModStrings& Strings()
     };
     for (const auto& pMod : tState.aMods)
     {
-        std::vector<std::string> aFiles = ModFiles(*pMod);
+        std::vector<std::string> aFiles;
+        for (const std::string& sFile : ModFiles(*pMod))
+            if (sFile.compare(0, 8, "strings\\") == 0 && sFile.size() >= 14 && sFile.compare(sFile.size() - 5, 5, ".json") == 0)
+                aFiles.push_back(sFile);
         std::sort(aFiles.begin(), aFiles.end());
         for (const std::string& sFile : aFiles)
         {
-            if (sFile.compare(0, 8, "strings\\") != 0 || sFile.size() < 14 || sFile.compare(sFile.size() - 5, 5, ".json") != 0)
-                continue;
             std::string sText = ReadModFile(*pMod, sFile);
             if (sText.compare(0, 3, "\xEF\xBB\xBF") == 0)
                 sText.erase(0, 3);
