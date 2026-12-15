@@ -1,0 +1,52 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-15 12:37:07.026914081 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-15 12:37:05.778378148 -0800
+@@ -9249,7 +9249,14 @@
+         if (gpIblisClassicCel)
+         {
+             if (IBLIS_GetLayoutMode() == 2 && !IBLIS_IsHighResolution())
++            {
+                 D2GFX_DrawBox(IBLIS_ClassicLeft() + 320, 0, gnScreenWidth, gnScreenHeight - 47, 0, 5);
++                // Iblis Engine (engine/patches/0381): and the band below it beside Diablo I's control panel, 640 wide and centred,
++                // which nothing else draws while the world stands aside (left showing whatever was there before: scrambled
++                // colours at the screen's corner)
++                D2GFX_DrawBox((gnScreenWidth + 640) / 2 > IBLIS_ClassicLeft() + 320 ? (gnScreenWidth + 640) / 2 : IBLIS_ClassicLeft() + 320,
++                    gnScreenHeight - 47, gnScreenWidth, gnScreenHeight, 0, 5);
++            }
+             tContext.pCelFile = gpIblisClassicCel;
+             tContext.nFrame = 0;
+             TEXTURE_CelDraw(&tContext, IBLIS_ClassicLeft() + 320, IBLIS_ClassicTop() + 352, -1, 5, 0);
+diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-15 12:37:06.853637427 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-15 12:37:05.779577752 -0800
+@@ -2089,7 +2089,13 @@
+     memset(&tCel, 0, sizeof(tCel));
+     // where Diablo II's border frame was (engine/patches/0077): plain black, the world not being drawn there
+     if (IBLIS_GetLayoutMode() == 2 && !IBLIS_IsHighResolution())
++    {
+         D2GFX_DrawBox(0, 0, nLeft + 320, gnScreenHeight - 47, 0, 5);
++        // Iblis Engine (engine/patches/0381): and the band below it beside Diablo I's control panel, 640 wide and centred,
++        // which nothing else draws while the world stands aside (left showing whatever was there before: scrambled
++        // colours at the screen's corner)
++        D2GFX_DrawBox(0, gnScreenHeight - 47, (gnScreenWidth - 640) / 2 < nLeft + 320 ? (gnScreenWidth - 640) / 2 : nLeft + 320, gnScreenHeight, 0, 5);
++    }
+     tCel.pCelFile = gapIblisSheetCels[0];
+     TEXTURE_CelDraw(&tCel, nLeft, nTop + 352, -1, 5, 0);
+     const int nOldFont = D2Win_10127_SetFont(6);
+diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA9C0.cpp
+--- a/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-15 12:37:06.930379578 -0800
++++ b/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-15 12:37:05.778726260 -0800
+@@ -209,7 +209,13 @@
+     const int nLeft = IBLIS_BookLeft(), nTop = IBLIS_BookTop();
+     // where Diablo II's border frame was (engine/patches/0077): plain black, the world not being drawn there
+     if (IBLIS_GetLayoutMode() == 2 && !IBLIS_IsHighResolution())
++    {
+         D2GFX_DrawBox(nLeft, 0, gnScreenWidth, gnScreenHeight - 47, 0, 5);
++        // Iblis Engine (engine/patches/0381): and the band below it beside Diablo I's control panel, 640 wide and centred,
++        // which nothing else draws while the world stands aside (left showing whatever was there before: scrambled
++        // colours at the screen's corner)
++        D2GFX_DrawBox((gnScreenWidth + 640) / 2 > nLeft ? (gnScreenWidth + 640) / 2 : nLeft, gnScreenHeight - 47, gnScreenWidth, gnScreenHeight, 0, 5);
++    }
+     IBLIS_BookCel(gapIblisBookCels[0], 0, nLeft, nTop + 352);
+     const int nTab = gnIblisBookPage - 1;
+     IBLIS_BookCel(gapIblisBookCels[1], nTab, nLeft + 7 + 76 * nTab + (nTab >= 2 ? 1 : 0), nTop + 348);
