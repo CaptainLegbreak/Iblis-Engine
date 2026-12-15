@@ -1029,6 +1029,14 @@ at 20 a second, in town and in the dungeon alike, devilution `PWVel` and the tow
 and town walk modes; running, knockback and the rest keep Diablo II's velocities, and so does a player's walk speed
 from items or states, as Diablo's players have none.
 
+A place's `"townPortal": "<a place's levels.txt Name>"` (engine/patches/0369-place-town-portal.patch) is its town: a
+town portal opened there (the spell, a scroll, a book, Diablo II's portal shrine) leads to that place, not to its act's
+town, the portal's label names it, and a player who dies there comes back in it (on its first warp's room, as a town's
+revival point). The town place's `"townPortalAt": [x, y]`, a square of its Diablo I map (two sub-tiles each), is where
+such a portal stands; without it the portal stands at the level's first warp or middle, as Diablo II's rule for a
+level with no town portal spot. The Darkening's places name Old Tristram, whose portal stands on 57,40 (devilution
+portal.cpp WarpDropX/WarpDropY, the first player's).
+
 A place's `"soundEnviron": "<a soundenviron.txt Handle>"` (engine/patches/0310-mod-sound-environs.patch) is its sound
 environment in place of its levels.txt row's `SoundEnv`: its music (`Song`), ambience, events and footstep material.
 A mod adds rows to soundenviron.txt with a patch, as to any table (`patches/<stage>/soundenviron.patch.txt`, keyed by
