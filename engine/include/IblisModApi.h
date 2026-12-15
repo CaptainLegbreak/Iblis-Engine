@@ -264,6 +264,22 @@ typedef struct IblisHitChance
 } IblisHitChance;
 typedef int (*IblisHitChanceFn)(IblisHitChance* pHit);
 
+/* A skill.summon behaviour, registered as "summon:<skills.txt skill name>" (case-blind; engine/patches/0379), gives the pet
+ * a summon skill of Diablo II's golem kind (srvdofunc 56) makes its own numbers, worked out from the caster, after
+ * Diablo II's: it fills what it gives (0 leaves Diablo II's) and returns 1. Diablo I's golem (SpawnGolem). */
+typedef struct IblisSummon
+{
+    int nSize;                  /* sizeof(IblisSummon) as the engine fills it */
+    const char* szSkill;        /* the row's name, as the game keeps it */
+    int nSkillLevel;
+    int nCharLevel;             /* the caster's */
+    int nMaxMana;               /* the caster's, whole points */
+    int nLife;                  /* out: whole points */
+    int nArmorClass, nToHit;    /* out */
+    int nMinDamage, nMaxDamage; /* out: whole points */
+} IblisSummon;
+typedef int (*IblisSummonFn)(IblisSummon* pSummon);
+
 /* A missile.move behaviour, registered under a missiles.txt row's name (case-blind), runs every frame of each such
  * missile after the row's own do function, on the server and on each client: each side flies its own copy of a cast's
  * missiles, so a behaviour must decide from what both sides share (nSeed, the start and aim, the age, its memory), and
@@ -869,6 +885,17 @@ typedef struct IblisEngine
      * szMark loses its own value of it from its enhanced damage (kept in the save, its client told), and one whose
      * enhanced damage would come to nBreak or below crumbles (Hellfire's "of decay"). 1 when asked. */
     int (*HitAttackerWeaponDecay)(const char* szMark, int nBreak);
+    /* engine/patches/0379, from a skill.cast behaviour: the base stat szStat (an itemstatcost.txt row's name) of the unit
+     * raised by nDelta, never below 0, kept in a player's save as the row says; the new value, or -1 (Hellfire's
+     * Reflect adds its charges). */
+    int (*SkillAddStat)(int nUnitType, unsigned int nUnitId, const char* szStat, int nDelta);
+    /* engine/patches/0379, from a combat.hit behaviour asked for a monster's melee blow on a player (bDamage 1 with
+     * nDamagePhase 3; the defender the player): his stat szStat (his items' and states' included), -1 for none;
+     * his base stat raised by nDelta (the new value, never below 0); and nDamage (256ths) of physical damage sent back
+     * to the monster once the blow is worked out, as Diablo II's thorns do, which can kill it (Hellfire's Reflect). */
+    int (*HitDefenderStat)(const char* szStat);
+    int (*HitDefenderAddStat)(const char* szStat, int nDelta);
+    int (*HitReflect)(int nDamage);
 } IblisEngine;
 #define IBLIS_STAT_SET 0
 #define IBLIS_STAT_ADD 1

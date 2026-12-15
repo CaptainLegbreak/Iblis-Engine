@@ -2221,6 +2221,10 @@ static int QuestObjectAdd(const char* szObject, int nSquareX, int nSquareY);   /
 static unsigned int QuestItemLaid(const char* szKey);   // 0351
 extern "C" int IBLIS_HitAttackerStat(const char* szStat);   // D2Game/UNIT/SUnitDmg.cpp (0359)
 extern "C" int IBLIS_HitAttackerLoseLife(int nLife);   // D2Game/UNIT/SUnitDmg.cpp (0360)
+extern "C" int IBLIS_SkillAddStat(int nUnitType, unsigned int nUnitId, const char* szStat, int nDelta);   // D2Game/SKILLS/Skills.cpp (0379)
+extern "C" int IBLIS_HitDefenderStat(const char* szStat);   // D2Game/UNIT/SUnitDmg.cpp (0379)
+extern "C" int IBLIS_HitDefenderAddStat(const char* szStat, int nDelta);
+extern "C" int IBLIS_HitReflect(int nDamage);
 extern "C" int IBLIS_HitDefenderClone(int bDo);   // D2Game/UNIT/SUnitDmg.cpp (0361)
 extern "C" int IBLIS_HitAttackerWeaponDecay(const char* szMark, int nBreak);   // D2Game/UNIT/SUnitDmg.cpp (0362)
 static int QuestPlayerItem(const char* szCode, int bTake);   // 0156
@@ -2252,7 +2256,7 @@ std::string& BehaviourReport()
     return s;
 }
 
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit", "object.label" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit", "object.label", "skill.summon" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -2417,6 +2421,10 @@ void LoadNatives(ModState& tState)
         tEngine.HitAttackerLoseLife = &IBLIS_HitAttackerLoseLife;   // 0360
         tEngine.HitDefenderClone = &IBLIS_HitDefenderClone;   // 0361
         tEngine.HitAttackerWeaponDecay = &IBLIS_HitAttackerWeaponDecay;   // 0362
+        tEngine.SkillAddStat = &IBLIS_SkillAddStat;   // 0379
+        tEngine.HitDefenderStat = &IBLIS_HitDefenderStat;
+        tEngine.HitDefenderAddStat = &IBLIS_HitDefenderAddStat;
+        tEngine.HitReflect = &IBLIS_HitReflect;
         tEngine.UserItemInfo = &IBLIS_UserItemInfo;   // 0198
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
@@ -3611,6 +3619,66 @@ extern "C" int IBLIS_ModMissileHitChanceFlat(int nLevelId, int nAttackerClass, i
     tHit.bTrap = bTrap;
     tHit.bMagic = bMagic;
     return IBLIS_ModHitChance(&tHit);
+}
+
+// A monster's melee blow on a player in level nLevelId: its physical damage (256ths) from the place's "hitRule"
+// (combat.hit, nDamagePhase 3; D2Game/UNIT/SUnitDmg.cpp SUNITDMG_FillDamageValues, engine/patches/0379), nPhysDamage
+// itself with no rule
+extern "C" int IBLIS_ModBlowTakenFlat(int nLevelId, int nAttackerClass, int nAttackerLevel, int nDefenderClass,
+    int nDefenderLevel, int nPhysDamage, unsigned int nRollSeed)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    if (!pPlace || pPlace->sHitRule.empty())
+        return nPhysDamage;
+    const auto it = Behaviours().find(pPlace->sHitRule);
+    if (it == Behaviours().end() || it->second.sKind != "combat.hit")
+        return nPhysDamage;
+    IblisHitChance tHit = {};
+    tHit.nSize = sizeof(IblisHitChance);
+    tHit.nLevelId = nLevelId;
+    tHit.nAttackerType = 1;
+    tHit.szAttackerClass = HitClassName(1, nAttackerClass);
+    tHit.nAttackerLevel = nAttackerLevel;
+    tHit.nDefenderType = 0;
+    tHit.szDefenderClass = HitClassName(0, nDefenderClass);
+    tHit.nDefenderLevel = nDefenderLevel;
+    tHit.bDamage = 1;
+    tHit.nDamagePhase = 3;
+    tHit.nPhysDamage = nPhysDamage;
+    tHit.nRollSeed = nRollSeed;
+    if (!reinterpret_cast<IblisHitChanceFn>(it->second.pfn)(&tHit))
+        return nPhysDamage;
+    return tHit.nPhysDamage > 0 ? tHit.nPhysDamage : 0;
+}
+
+// A summoned pet's numbers from a skill.summon behaviour under the skill's name (D2Game/SKILLS/SkillNec.cpp
+// IBLIS_SummonStats, engine/patches/0379): life, armour, to-hit, least and most damage in anStats (0 leaves Diablo
+// II's); 1 when a behaviour gave them
+extern "C" int IBLIS_ModSummonStatsFlat(const char* szSkill, int nSkillLevel, int nCharLevel, int nMaxMana, int* anStats)
+{
+    if (!szSkill || !anStats)
+        return 0;
+    const std::string sName = "summon:" + std::string(szSkill);
+    IblisSummonFn pfn = nullptr;
+    for (const auto& tBehaviour : Behaviours())
+        if (tBehaviour.second.sKind == "skill.summon" && _stricmp(tBehaviour.first.c_str(), sName.c_str()) == 0)
+            pfn = reinterpret_cast<IblisSummonFn>(tBehaviour.second.pfn);
+    if (!pfn)
+        return 0;
+    IblisSummon tSummon = {};
+    tSummon.nSize = sizeof(IblisSummon);
+    tSummon.szSkill = szSkill;
+    tSummon.nSkillLevel = nSkillLevel;
+    tSummon.nCharLevel = nCharLevel;
+    tSummon.nMaxMana = nMaxMana;
+    if (!pfn(&tSummon))
+        return 0;
+    anStats[0] = tSummon.nLife;
+    anStats[1] = tSummon.nArmorClass;
+    anStats[2] = tSummon.nToHit;
+    anStats[3] = tSummon.nMinDamage;
+    anStats[4] = tSummon.nMaxDamage;
+    return 1;
 }
 
 // The chance (0 to 100) that a landed attack in level nLevelId is blocked, from the place's "hitRule" (D2Game/UNIT/

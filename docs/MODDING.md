@@ -1035,6 +1035,14 @@ own item stats: the Darkening's Jester's and "of devastation"; `HitAttackerLoseL
 of the monster hit beside it, a plain one only (engine/patches/0361-hit-defender-clone.patch), as Doppelganger's does;
 `HitAttackerWeaponDecay` has the weapons in his hands with a given item stat lose its value from their enhanced damage
 once the hit is done, crumbling at a floor (engine/patches/0362-hit-weapon-decay.patch), as "of decay" does.
+It is also asked for a monster's spell or a mod trap's missile, which Diablo II doesn't roll (`bSpell`, `bTrap`,
+`bMagic`; engine/patches/0378-d1-missile-hit.patch: a mod trap's missile then strikes monsters too), and for a
+monster's melee blow on a player (`bDamage` with `nDamagePhase` 3, engine/patches/0379-d1-spells.patch), where it may
+change the blow's physical damage, read and change the player's stats (`HitDefenderStat`, `HitDefenderAddStat`) and
+send damage back to the monster as thorns do (`HitReflect`): Hellfire's Reflect. A skill.cast behaviour may raise a
+unit's base stat (`SkillAddStat`, 0379), and a `skill.summon` behaviour registered as `"summon:<skill>"` gives the pet
+of a golem-kind summon (skills.txt srvdofunc 56) its own life, armour, to-hit and damage (`IblisSummon`): Diablo I's
+Golem.
 
 A place's `"walkOnly": true` (engine/patches/0315-walk-only.patch) has every player walk there when told to run,
 as nobody runs in Diablo's dungeons; since engine/patches/0363 the client walks him too (it no longer asks to run
