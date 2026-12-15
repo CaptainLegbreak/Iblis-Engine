@@ -151,7 +151,8 @@ struct ModPlace
     bool bFromShut = false;    // "fromOpen": false: the way in stays shut until a quest opens it (WayInSet; 0118)
     bool bTown = false;        // "town": safe as a town is (no fighting), townsfolk
     std::string sD1Map, sD1Floors, sD1Pillars;   // "d1": drawn by the Diablo I tile layer (docs/MODDING.md)
-    std::string sD1Palette;                      // its .d1pal: Diablo I's colours, and Diablo II's nearest
+    std::vector<std::string> aD1Palettes;        // its .d1pal files: Diablo I's colours, and Diablo II's nearest; one is
+                                                 // picked for each game, as Diablo I picks one of four a level
     std::vector<std::pair<int, int>> aD1Cycle;   // the palette ranges turned one step each Diablo I tick
     std::string sOnEnter;                        // "onEnter": the place.enter behaviour called when a player comes in
     std::string sD1Generate, sD1Param;           // "d1" "generate": its level.generate behaviour, and "param" for it
@@ -1386,9 +1387,21 @@ void ReadManifest(Mod& tMod)
                 }
                 if (const Json* pPalette = pD1->Get("palette"))
                 {
-                    if (pPalette->eType != Json::String)
-                        Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"d1\" \"palette\" that isn't a file name.");
-                    tPlace.sD1Palette = pPalette->sValue;
+                    // a file name, or a list of them: one is picked for each game
+                    const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"d1\" \"palette\" that isn't a file name or a list of them."); };
+                    if (pPalette->eType == Json::String)
+                        tPlace.aD1Palettes.push_back(pPalette->sValue);
+                    else if (pPalette->eType == Json::Array && !pPalette->aItems.empty() && pPalette->aItems.size() <= 16)
+                    {
+                        for (const Json& tName : pPalette->aItems)
+                        {
+                            if (tName.eType != Json::String || tName.sValue.empty())
+                                Bad();
+                            tPlace.aD1Palettes.push_back(tName.sValue);
+                        }
+                    }
+                    else
+                        Bad();
                 }
                 if (const Json* pCycle = pD1->Get("cycle"))
                 {
@@ -6440,11 +6453,15 @@ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGame
                 pLevel->aCycle[i][0] = tPlace.aD1Cycle[i].first;
                 pLevel->aCycle[i][1] = tPlace.aD1Cycle[i].second;
             }
-            if (!tPlace.sD1Palette.empty())
+            if (!tPlace.aD1Palettes.empty())
             {
-                const std::string& sPalette = Keep(tPlace.sD1Palette);
+                // one of the place's palettes for this game and level, the same on the server and every client:
+                // Diablo I's LoadRndLvlPal picks one of a level type's four each time a level is loaded
+                const unsigned int nPick = ((nGameSeed ^ 0x9E3779B9u) * 2654435761u + static_cast<unsigned int>(nLevelId) * 40503u) >> 16;
+                const std::string& sChosen = tPlace.aD1Palettes[nPick % tPlace.aD1Palettes.size()];
+                const std::string& sPalette = Keep(sChosen);
                 if (sPalette.size() < 768 + 256)
-                    Fail("The mod \"" + pMod->sId + "\": " + tPlace.sD1Palette + " is not a Diablo I palette (768 bytes of colours, then 256 of Diablo II's nearest).");
+                    Fail("The mod \"" + pMod->sId + "\": " + sChosen + " is not a Diablo I palette (768 bytes of colours, then 256 of Diablo II's nearest).");
                 pLevel->pRgb = reinterpret_cast<const unsigned char*>(sPalette.data());
                 pLevel->pToD2 = pLevel->pRgb + 768;
                 unsigned char* pLight = new unsigned char[16 * 256];

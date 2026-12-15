@@ -708,7 +708,8 @@ framework step D4 in docs/DARKENING.md). Its `places` entry names three files:
 - **Collision** comes from the squares' SOL: blocks walking, sight and missiles as Diablo II's sub-tile bits 1, 2
   and 4, in place of the plain floor tiles of the level's preset map, which gives Diablo II its rooms.
 - **Its own palette** (`"palette"`, a `.d1pal`: the level's 256 colours as red, green, blue, then each colour's
-  nearest in Diablo II's Act I palette) and **colour cycling** (`"cycle": [[1, 31]]`, up to four ranges each turned
+  nearest in Diablo II's Act I palette; or a list of up to 16 of them, of which each game picks one for the level from
+  its seed, the same on every side, as Diablo I's LoadRndLvlPal picks one of a level type's four) and **colour cycling** (`"cycle": [[1, 31]]`, up to four ranges each turned
   one step per 50 ms, Diablo I's tick: the Caves' lava). With SDL presenting the frame (the default), the pillars are
   drawn in the level's own indices, lit by Diablo I's light (16 levels, each colour's nearest at that brightness,
   computed from the palette; each pixel's level blended from its square's four corners' light, so the light changes across
