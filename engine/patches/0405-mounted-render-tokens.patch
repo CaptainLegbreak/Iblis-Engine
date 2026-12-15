@@ -1,0 +1,32 @@
+diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.cpp
+--- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-14 18:57:35.995780525 -0800
++++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-14 18:57:24.976200017 -0800
+@@ -10,6 +10,7 @@
+ #include "D2Structs.h"
+ #include "D2DataTbls.h"
+ #include "D2UnitData.h"
++#include "../../../../engine/include/IblisMounted.h"   // Iblis Engine: mounted player modes (0405)
+ #include "D2Drlg.h"
+ #include "D2LevelTxt.h"
+ #include "D2CmpTypes.h"
+@@ -2068,6 +2069,9 @@
+         pToken->dwComponentToken = gaCompTokens[pToken->nComponent];
+         int nWeaponClassId;
+         pToken->dwWClassToken = COMPOSIT_GetWeaponClassId(pUnit, pInventory, &nWeaponClassId, pToken->nMode, 0);
++        // Iblis Engine: a mounted player renders under HTH (weapons hidden while riding). Inert unless mounted.
++        if (IBLIS_MountedModeToken(pToken->nMode) && IBLIS_IsPlayerMounted(pUnit))
++            pToken->dwWClassToken = IBLIS_MOUNTED_WCLASS_HTH;
+         if (!GFXUTIL_FindGfxListNode(pUnit, pToken->dwWClassToken, pToken->nMode) && !GFX_LoadUnitGfxNode(pUnit, pToken->dwWClassToken, pToken->nMode))
+             return 0;
+ 
+@@ -2107,6 +2111,10 @@
+             }
+ 
+             pToken->dwModeToken = gaPlrModeTokens[pToken->nMode];
++            // Iblis Engine: a mounted player renders idle/walk/run as MN/MW/MR (docs/MOUNTED_MODES.md). Inert unless mounted.
++            if (unsigned int dwMountMode = IBLIS_MountedModeToken(pToken->nMode))
++                if (IBLIS_IsPlayerMounted(pUnit))
++                    pToken->dwModeToken = dwMountMode;
+             D2ArmorCompsStrc tComps;
+             GFXUTIL_GetArmorComponents(pUnit, pInventory, nType, &tComps.n0);
+             D2UnitStrc* pItem = INVENTORY_GetCompositItem(pInventory, pToken->nComponent);
