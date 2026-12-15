@@ -1,0 +1,46 @@
+diff -ruN a/Source/D2Client/DRAW/dLightMap.cpp b/Source/D2Client/DRAW/dLightMap.cpp
+--- a/Source/D2Client/DRAW/dLightMap.cpp	2026-12-14 22:23:29.037593558 -0800
++++ b/Source/D2Client/DRAW/dLightMap.cpp	2026-12-14 22:29:25.926418844 -0800
+@@ -582,6 +582,12 @@
+ }
+ 
+ // 0x004747C0
++// Iblis Engine (engine/patches/0368): in a mod place that says "brightestLight", a cell keeps the brightest of the
++// lights reaching it (the level's own light included), as Diablo's DoLighting keeps each square's brightest, instead of
++// their sum. Set at the start of each light pass for the player's level.
++extern "C" int IBLIS_ModPlaceBrightestLight(int nLevelId);
++static int gbIblisBrightestLight;
++
+ static void __stdcall DLIGHTMAP_AddGridLight(int nIntensity, unsigned char nRed, unsigned char nGreen, unsigned char nBlue, int nY, int nX)
+ {
+     const int nGridX = (nX >> 3) - gnCellOriginX;
+@@ -598,7 +604,17 @@
+ 
+     D2LightCellStrc* pCell = &gaLightGrid[nGridY][nGridX];
+     const int nOld = pCell->nIntensity;
+-    const unsigned int nNew = LIGHT_MIN((unsigned int)(nOld + nIntensity), 0xFFu);
++    unsigned int nNew = LIGHT_MIN((unsigned int)(nOld + nIntensity), 0xFFu);
++    if (gbIblisBrightestLight)   // Iblis Engine (0368): the brightest light the cell gets counts, as Diablo's
++    {
++        if (nIntensity <= nOld)
++            return;
++        pCell->nIntensity = (unsigned char)(nIntensity > 0xFF ? 0xFF : nIntensity);
++        pCell->nRed = gbBlendLightColor ? nRed : 0;
++        pCell->nGreen = gbBlendLightColor ? nGreen : 0;
++        pCell->nBlue = gbBlendLightColor ? nBlue : 0;
++        return;
++    }
+ 
+     if (gbBlendLightColor)
+     {
+@@ -1499,6 +1515,10 @@
+     gnCellOriginY = nY - 0x18;
+     gnCellLimitX = gnCellOriginX + 0x30;
+     gnCellLimitY = gnCellOriginY + 0x30;
++    {
++        D2ActiveRoomStrc* pRoom = pPlayer ? UNITS_GetRoom(pPlayer) : 0;   // Iblis Engine: the place's rule (0368)
++        gbIblisBrightestLight = pRoom && IBLIS_ModPlaceBrightestLight(DUNGEON_GetLevelIdFromRoom(pRoom));
++    }
+     DLIGHTMAP_UpdateLightGrid(0);
+     DLIGHTMAP_ScanGridCollision();
+     const int nLevel = DLIGHTMAP_GetIndicatorLevel();

@@ -1,0 +1,46 @@
+diff -ruN a/Source/D2Client/UI/CmdTbl.cpp b/Source/D2Client/UI/CmdTbl.cpp
+--- a/Source/D2Client/UI/CmdTbl.cpp	2026-12-14 22:37:56.289901865 -0800
++++ b/Source/D2Client/UI/CmdTbl.cpp	2026-12-14 22:37:48.091112119 -0800
+@@ -2329,10 +2329,12 @@
+         return;
+     }
+     // Iblis Engine: H mounts/dismounts the local player (docs/MOUNTED_MODES.md). Runs only in-game and after
+-    // chat/UI consume keys, so typing H elsewhere is unaffected. Key-repeat is already filtered above.
+-    if ((unsigned short)pMsg->wParam == 'H')
++    // chat/UI consume keys, so typing H elsewhere is unaffected. Key-repeat is already filtered above. Only a class
++    // with mounted art takes H (0410): otherwise the key goes on to its own binding (1.14d's Help).
++    D2UnitStrc* pMountPlayer = (unsigned short)pMsg->wParam == 'H' ? CUNIT_GetPlayerUnit() : 0;
++    if (pMountPlayer && (IBLIS_IsPlayerMounted(pMountPlayer) || IBLIS_HasMountedArt(pMountPlayer)))
+     {
+-        if (D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit())
++        if (D2UnitStrc* pPlayer = pMountPlayer)
+         {
+             const int bMounted = IBLIS_IsPlayerMounted(pPlayer);
+             // mount only from idle/walk/run (not mid-attack or mid-cast); dismount at any time
+diff -ruN a/Source/D2Common/COMPOSIT/Composit.cpp b/Source/D2Common/COMPOSIT/Composit.cpp
+--- a/Source/D2Common/COMPOSIT/Composit.cpp	2026-12-14 22:37:56.290369768 -0800
++++ b/Source/D2Common/COMPOSIT/Composit.cpp	2026-12-14 22:37:54.463141253 -0800
+@@ -383,6 +383,23 @@
+ 
+ extern "C" unsigned int IBLIS_ModClassModeArt(int nClass, unsigned int dwMode, unsigned int dwWClass);   // Iblis Engine
+ 
++int __stdcall SFileFileExists(const char* szFileName);   // Storm (0x00418B80); a mod's file first
++
++// Iblis Engine (0410): the class's mounted idle COF exists, as D2Common_10884_COMPOSIT_unk would name it.
++int IBLIS_HasMountedArt(const D2UnitStrc* pUnit)
++{
++    if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER)
++        return 0;
++    const D2TokRecord* pClass = DATATBLS_GetPlrModeTypeTxtRecord(pUnit->dwClassId, 0);
++    if (!pClass)
++        return 0;
++    char szPath[0x104];
++    char w[4], c[4], m[4];
++    int nWeapon = (int)IBLIS_MOUNTED_WCLASS_HTH;
++    COMPOSIT_FormatPathInto(szPath, pClass->dwToken, IBLIS_MOUNTED_MODE_MN, &nWeapon, "DATA\\GLOBAL\\CHARS", 1, w, c, m);
++    return SFileFileExists(szPath);
++}
++
+ // 0x0064F5B0
+ void __stdcall D2Common_10884_COMPOSIT_unk(D2UnitStrc* unit,int cls,int mode,int type,D2InventoryStrc* inv,char* path,int* weapon,int full,int determine) {
+  unsigned int clsCode;

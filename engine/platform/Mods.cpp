@@ -183,6 +183,7 @@ struct ModPlace
     int nPlayerLight = 0;                        // "playerLight": the player's light radius there, in squares (0336)
     bool bUnlitMissiles = false;                 // "unlitMissiles": missiles there drawn unlit, as Diablo's (0352)
     bool bLightThroughWalls = false;             // "lightThroughWalls": light there by distance alone, as Diablo's (0353)
+    bool bBrightestLight = false;                // "brightestLight": where lights overlap the brightest counts, as Diablo's (0368)
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
     bool bWalkOnly = false;                      // "walkOnly": true: every player walks there, never runs (0315)
     bool bEightWays = false;                     // "eightWays": true: players move in Diablo's eight directions (0363)
@@ -237,6 +238,11 @@ struct Mod
     std::string sCache;                    // .zip: where its files are unpacked, with a trailing backslash
     std::vector<std::string> aContentFiles;   // ModFiles: listed once, on first use
     bool bContentListed = false;
+    // A folder mod's files, read once (FolderHasFile): their lower-case names, each ended by a zero, in one buffer,
+    // and the names' offsets in name order. 0 not read yet, 1 complete, 2 cut short (then the disk is asked).
+    std::string sDiskNames;
+    std::vector<unsigned int> aDiskNames;
+    int nDiskListed = 0;
     // manifest.json (E2); a mod without one is a classic mod: no rules, and its files replace the game's whole.
     bool bManifest = false;
     std::string sName, sVersion, sKind;
@@ -1330,6 +1336,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"lightThroughWalls\" that isn't true or false.");
                 tPlace.bLightThroughWalls = pThrough->bValue;
             }
+            if (const Json* pBrightest = tItem.Get("brightestLight"))
+            {
+                if (pBrightest->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"brightestLight\" that isn't true or false.");
+                tPlace.bBrightestLight = pBrightest->bValue;
+            }
             if (const Json* pUnlit = tItem.Get("unlitMissiles"))   // 0352
             {
                 if (pUnlit->eType != Json::Bool)
@@ -1959,6 +1971,71 @@ void ListFolder(const std::string& sRoot, const std::string& sSub, std::vector<s
             aOut.push_back(Lower(sSub + sName));
     } while (FindNextFileA(hFind, &tData));
     FindClose(hFind);
+}
+
+// A folder mod's files into one buffer of zero-ended lower-case names (ListFolder's names, without a string each:
+// on Windows every allocation is Storm's, and a big mod has tens of thousands of files). False when cut short.
+static bool ListFolderNames(const std::string& sRoot, const std::string& sSub, std::string& sNames, std::vector<unsigned int>& aOffsets, int nDepth)
+{
+    if (nDepth > 16 || aOffsets.size() > 200000)
+        return false;
+    WIN32_FIND_DATAA tData;
+    HANDLE hFind = FindFirstFileA((sRoot + sSub + "*").c_str(), &tData);
+    if (hFind == INVALID_HANDLE_VALUE)
+        return true;
+    bool bComplete = true;
+    do
+    {
+        const char* szName = tData.cFileName;
+        if (!std::strcmp(szName, ".") || !std::strcmp(szName, ".."))
+            continue;
+        if (tData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+        {
+            bComplete = ListFolderNames(sRoot, sSub + szName + "\\", sNames, aOffsets, nDepth + 1) && bComplete;
+            continue;
+        }
+        aOffsets.push_back(static_cast<unsigned int>(sNames.size()));
+        for (const char c : sSub)
+            sNames.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+        for (const char* p = szName; *p; ++p)
+            sNames.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(*p))));
+        sNames.push_back('\0');
+    } while (FindNextFileA(hFind, &tData));
+    FindClose(hFind);
+    return bComplete;
+}
+
+// Whether a folder mod has a file (sName relative to the mod, backslashes): looked up in the mod's file list, read
+// once on first use, instead of a disk check on every file the game opens (0411). A mod's files are taken to stay
+// as they were at start-up; a list cut short (ListFolderNames) falls back to the disk.
+static bool FolderHasFile(Mod& tMod, const std::string& sName)
+{
+    static std::mutex sLock;
+    std::lock_guard<std::mutex> tGuard(sLock);
+    if (!tMod.nDiskListed)
+    {
+        tMod.sDiskNames.reserve(1 << 20);
+        const bool bComplete = ListFolderNames(tMod.sPath, "", tMod.sDiskNames, tMod.aDiskNames, 0);
+        const char* szNames = tMod.sDiskNames.data();
+        std::sort(tMod.aDiskNames.begin(), tMod.aDiskNames.end(), [szNames](unsigned int a, unsigned int b) { return std::strcmp(szNames + a, szNames + b) < 0; });
+        tMod.nDiskListed = bComplete ? 1 : 2;
+    }
+    if (tMod.nDiskListed == 2)
+        return IsFile(tMod.sPath + sName);
+    char szKey[1024];
+    if (sName.size() >= sizeof(szKey))
+        return IsFile(tMod.sPath + sName);
+    size_t nKey = 0;   // lower case, doubled backslashes as one (as Windows reads a path)
+    for (const char c : sName)
+    {
+        if (c == '\\' && nKey && szKey[nKey - 1] == '\\')
+            continue;
+        szKey[nKey++] = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    szKey[nKey] = 0;
+    const char* szNames = tMod.sDiskNames.data();
+    const auto it = std::lower_bound(tMod.aDiskNames.begin(), tMod.aDiskNames.end(), szKey, [szNames](unsigned int a, const char* szWanted) { return std::strcmp(szNames + a, szWanted) < 0; });
+    return it != tMod.aDiskNames.end() && !std::strcmp(szNames + *it, szKey);
 }
 
 // Listed once per mod and kept: the tables, strings, animation data, Terror Zones and the content lock each ask for
@@ -2979,9 +3056,9 @@ extern "C" int IBLIS_ModFindFile(const char* szName, char* szOut, int nOutSize, 
         Mod& tMod = **it;
         if (tMod.eKind == Mod::Folder)
         {
-            const std::string sPath = tMod.sPath + sName;
-            if (!IsFile(sPath))
+            if (!FolderHasFile(tMod, sName))
                 continue;
+            const std::string sPath = tMod.sPath + sName;
             if (sPath.size() + 1 > static_cast<size_t>(nOutSize))
                 return 0;
             std::memcpy(szOut, sPath.c_str(), sPath.size() + 1);
@@ -3112,6 +3189,16 @@ extern "C" int IBLIS_ModPlaceUnlitMissiles(int nLevelId)
                     snUnlit = 1;
     return snUnlit;
 }
+// Whether overlapping lights in level nLevelId's place take the brightest of them, not their sum: the place says
+// "brightestLight" (engine/patches/0368). Diablo's DoLighting keeps each square's brightest light (the lowest of its
+// LightLvls); Diablo II's light grid adds every light into a cell up to full, so near a few braziers a Diablo I room
+// was lit full far past the player's own light. D2Client/DRAW/dLightMap.cpp, asked once a light pass.
+extern "C" int IBLIS_ModPlaceBrightestLight(int nLevelId)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    return pPlace && pPlace->bBrightestLight ? 1 : 0;
+}
+
 // Whether a light in level nLevelId's place reaches by distance alone, walls casting no shadow: the place says
 // "lightThroughWalls" (engine/patches/0353). Diablo's DoLighting lights every square within the radius by its distance,
 // walls and what is behind them included; Diablo II's light stops at walls (collision 0x22) and leaves them dark.
