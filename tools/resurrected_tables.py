@@ -2552,6 +2552,10 @@ def main():
         report.append('skill tree    close button squares: ' + ', '.join(close))
     with open(os.path.join(a.out, 'manifest.json'), 'w') as f:
         json.dump(manifest, f, indent=2)
+    # the mod's edits of its own added rows by name, not row number, so it loads the same after other mods
+    # (tools/mod_fold_rows.py; loaded after iblis-scions, its monstats edits had renamed Scions' monsters)
+    from mod_fold_rows import fold
+    fold(a.out, a.base, report)
     print('\n'.join(report))
     if renamed:
         print('kept 1.14d names for:', ', '.join(sorted(set(renamed.values()))))
