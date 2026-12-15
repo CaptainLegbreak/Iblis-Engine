@@ -1,0 +1,27 @@
+diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
+--- a/Source/D2Client/GAME/Wall2.cpp	2026-12-14 20:51:05.373766023 -0800
++++ b/Source/D2Client/GAME/Wall2.cpp	2026-12-14 21:07:18.575350651 -0800
+@@ -263,16 +263,23 @@
+             if (dx * dx + dy * dy > kRadius * kRadius || (!dx && !dy))
+                 continue;
+             const int nSteps = (dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy) ? (dx < 0 ? -dx : dx) : (dy < 0 ? -dy : dy);
++            int nLastX = nPX, nLastY = nPY;
+             for (int k = 1; k <= nSteps; ++k)   // the line from the player's square to this one, square by square
+             {
+                 const int x = nPX + (dx * k * 2 + (dx < 0 ? -nSteps : nSteps)) / (2 * nSteps);
+                 const int y = nPY + (dy * k * 2 + (dy < 0 ? -nSteps : nSteps)) / (2 * nSteps);
+                 if (x < 0 || y < 0 || x >= pD1->nWidth || y >= pD1->nHeight)
+                     break;
++                // a diagonal step between two squares that both block sight goes no further (Diablo's vision rays,
++                // 0365): two walls meeting at a corner close it
++                if (x != nLastX && y != nLastY && (pD1->pSol[nLastX + pD1->nWidth * y] & 2) && (pD1->pSol[x + pD1->nWidth * nLastY] & 2))
++                    break;
+                 const int n = x + pD1->nWidth * y;
+                 if (pD1->pSol[n] & 2)
+                     break;   // blocks sight: seen, but its region isn't marked
+                 gabIblisSeeThrough[pD1->pTrans[n]] = 1;
++                nLastX = x;
++                nLastY = y;
+             }
+         }
+     gabIblisSeeThrough[0] = 0;
