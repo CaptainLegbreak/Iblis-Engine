@@ -3571,6 +3571,35 @@ extern "C" int IBLIS_ModHitChance(IblisHitChance* pHit)
     return pHit->nChance < 0 ? 0 : pHit->nChance > 100 ? 100 : pHit->nChance;
 }
 
+// The chance (0 to 100) that a monster's missile Diablo II doesn't roll (a spell's), or a mod trap's, hits in level
+// nLevelId, from the place's "hitRule" (D2Game MissMode.cpp IBLIS_MissileHitRoll, engine/patches/0378); -1 where none
+// decides (Diablo II's: it always hits)
+extern "C" int IBLIS_ModMissileHitChanceFlat(int nLevelId, int nAttackerClass, int nAttackerLevel, int bTrap, int bMagic,
+    int nDefenderType, int nDefenderClass, int nDefenderLevel, int nDefenderDexterity, int nDefenderArmorClass,
+    int nDistance)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    if (!pPlace || pPlace->sHitRule.empty())
+        return -1;
+    IblisHitChance tHit = {};
+    tHit.nLevelId = nLevelId;
+    tHit.bMissile = 1;
+    tHit.nAttackerType = 1;
+    tHit.szAttackerClass = HitClassName(1, nAttackerClass);
+    tHit.nAttackerLevel = nAttackerLevel;
+    tHit.nDefenderType = nDefenderType;
+    tHit.szDefenderClass = HitClassName(nDefenderType, nDefenderClass);
+    tHit.nDefenderLevel = nDefenderLevel;
+    tHit.nDefenderDexterity = nDefenderDexterity;
+    tHit.nDefenderArmorClass = nDefenderArmorClass;
+    tHit.nDistance = nDistance;
+    tHit.nChance = -1;
+    tHit.bSpell = 1;
+    tHit.bTrap = bTrap;
+    tHit.bMagic = bMagic;
+    return IBLIS_ModHitChance(&tHit);
+}
+
 // The chance (0 to 100) that a landed attack in level nLevelId is blocked, from the place's "hitRule" (D2Game/UNIT/
 // SUnitDmg.cpp SUNITDMG_ApplyBlockOrDodge, engine/patches/0317); -1 where none decides (Diablo II's stands)
 extern "C" int IBLIS_ModBlockChanceFlat(int nLevelId, int bMissile, int nAttackerType, int nAttackerClass, int nAttackerLevel,
