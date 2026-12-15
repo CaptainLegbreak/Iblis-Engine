@@ -40,9 +40,10 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
 - **E2, second step (characters record their mods):** saving a character under a profile writes `<name>.mods`
   beside its `.d2s` (`PLRSAVE_SaveToLocalFile`, engine/patches/0001-mod-hooks.patch): one `id version` line per mod in load order,
   `-` for a classic mod's version. Saving without a profile removes it. Loading a character
-  (`D2GAME_SAVE_ReadFile`) whose record differs from the mods loaded now shows what's no longer loaded, newly loaded
-  or another version. OK plays on; Cancel returns to the main menu without loading it. A character with no record
-  loads without a word.
+  (`D2GAME_SAVE_ReadFile`) whose record differs from the mods loaded now shows what's no longer loaded, newly loaded,
+  in another load order (0416) or another version, and with a shared stash that the character will use this load
+  order's. OK plays on; Cancel returns to the main menu without loading it. A character with no record loads without
+  a word.
 - **E3 (patch tables):** as described under "Tables" below (engine/platform/Mods.cpp, and DataTbls.cpp in
   engine/patches/0001-mod-hooks.patch).
   - `-modlog` writes each merged table to `ModMerged\<table>.txt` next to the exe, and names the mods and stages
@@ -1205,9 +1206,16 @@ reads the Terror Zones' settings from the `rotw` block (the `expansion` block wh
 With a mod's `sharedStashPages` in a game saved to local files (single player; not an open or TCP/IP game), the
 stash has D2R's two tabs (engine/patches/0113-shared-stash.patch). Personal is the character's own stash. Shared has
 the given number of pages, turned with the arrows under the grid ("Page 1 / 5"), and every character of the profile
-sees the same ones: softcore characters in `SharedStashSoftCoreV2.d2i`, hardcore ones in `SharedStashHardCoreV2.d2i`,
-beside the profile's saves. D2R gives offline characters 3 shared pages and Reign of the Warlock characters 2 more, so
-the Resurrected mod asks for 5.
+playing the same load order sees the same ones: softcore characters in `SharedStashSoftCoreV2.d2i`, hardcore ones in
+`SharedStashHardCoreV2.d2i`. D2R gives offline characters 3 shared pages and Reign of the Warlock characters 2 more,
+so the Resurrected mod asks for 5.
+
+Each load order has its own shared stash (0416; owner, 2026-12-15): the profile's mods' ids in order, their versions
+left out so a mod's update keeps the stash. Its files are in `Stash <id>\` beside the profile's saves, with a
+`load order.txt` naming the mods (`IBLIS_ModStashFile`). A character saved with another load order is warned when it's
+loaded (above); played on, it uses the stash of the load order it's in now, and since every load order of a profile
+numbers the rows its mods add the same way ("Row numbers"), that stash's items read as its own do. The stash from
+before 0416 (beside the profile's saves) became the stash of the first load order to open it.
 
 - The stash's grid holds the page shown, as PlugY does: a switch takes the grid's items out into the page left and
   puts the new page's items in (D2Game PLAYER/PlrSave.cpp, `IBLIS_StashSelectTab`). An item on the cursor stays there,
