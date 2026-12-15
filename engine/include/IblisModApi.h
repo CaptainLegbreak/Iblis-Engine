@@ -853,6 +853,10 @@ typedef struct IblisEngine
      * it (its monstats row, full life) is made on the nearest free place beside it after the blow (Hellfire's
      * Doppelganger's). */
     int (*HitDefenderClone)(int bDo);
+    /* engine/patches/0362, from the same call: once the hit is done, each weapon in the player's hands with the item stat
+     * szMark loses its own value of it from its enhanced damage (kept in the save, its client told), and one whose
+     * enhanced damage would come to nBreak or below crumbles (Hellfire's "of decay"). 1 when asked. */
+    int (*HitAttackerWeaponDecay)(const char* szMark, int nBreak);
 } IblisEngine;
 #define IBLIS_STAT_SET 0
 #define IBLIS_STAT_ADD 1
