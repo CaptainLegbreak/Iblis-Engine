@@ -1027,6 +1027,10 @@ there), so the two agree. A place's `"eightWays": true` (engine/patches/0363-eig
 move in Diablo's eight directions there: each leg of his walk that is neither straight nor diagonal on the sub-tile grid
 becomes a diagonal and a straight part (cut in two and tried again where neither way is clear), in the path code
 both sides share.
+In a Diablo I place the floors are drawn before what lies on them (engine/patches/0372-d1-floor-items.patch), and
+Diablo II's shadows are left out there. An item's drop animation (its `flippyfile`) must have 17 frames, as Diablo II's
+do: the item at rest is drawn as frame 16 (D2Common's item modes), so a shorter file leaves it undrawn.
+
 A place's `"walkStep": <ms>` (40 to 4000; engine/patches/0366-diablo-step.patch) has a walking player step as Diablo
 does there: the larger of his two axes moves 2 sub-tiles (one Diablo square) in that many milliseconds, so a diagonal
 covers 2 on both axes in the same time, where Diablo II moves at one speed every way. Diablo's step is 400 (8 frames
