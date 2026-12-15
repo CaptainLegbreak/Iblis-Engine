@@ -52,3 +52,9 @@ unsigned int IBLIS_MountGeneration(unsigned int* pChangedUnitId);
 // cached art so the next draw loads the mounted (or on-foot) set. Called where the client refreshes a unit's art
 // for a mode change, and right after the H toggle.
 void IBLIS_GfxSyncMount(D2UnitStrc* pUnit);
+
+// Whether the player's class has mounted art: its mounted idle COF (DATA\GLOBAL\CHARS\<token>\COF\<token>MNHTH.COF)
+// in one of the profile's mods or the MPQs (Storm's SFileFileExists looks in the mods first). The H key mounts only
+// when it does, so without the mounts mod, or for a class it has no rider for, H is 1.14d's Help key (0410).
+// Defined in D2Common/COMPOSIT/Composit.cpp.
+int IBLIS_HasMountedArt(const D2UnitStrc* pUnit);
