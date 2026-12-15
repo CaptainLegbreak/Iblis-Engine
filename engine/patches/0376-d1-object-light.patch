@@ -1,0 +1,46 @@
+diff -ruN a/Source/D2Client/DRAW/dLightMap.cpp b/Source/D2Client/DRAW/dLightMap.cpp
+--- a/Source/D2Client/DRAW/dLightMap.cpp	2026-12-15 11:25:34.004864060 -0800
++++ b/Source/D2Client/DRAW/dLightMap.cpp	2026-12-15 11:25:28.419359569 -0800
+@@ -668,8 +668,11 @@
+     const int nPlace = pRoom ? IBLIS_ModPlacePlayerLight(DUNGEON_GetLevelIdFromRoom(pRoom)) : 0;
+     if (nPlace > 0)
+     {
+-        int nSize = nPlace + gnIblisPlayerLightDelta;
+-        nSize = nSize < 1 ? 1 : nSize > 31 ? 31 : nSize;
++        // Iblis Engine (0376): his items' light radius counts in squares here, as the place's does: Diablo I's light
++        // affixes are steps of one square (devilution's _iPLLight), its radius kept to 2 to 15 squares (CalcPlrItemVals),
++        // which reach full dark a square further, 3 to 16 (6 to 32 sub-tiles, the engine's light ending at 31)
++        int nSize = nPlace + 2 * gnIblisPlayerLightDelta;
++        nSize = nSize < 6 ? 6 : nSize > 31 ? 31 : nSize;
+         pLight->nTargetRadius = nSize << 3;
+         snSet = 1;
+     }
+diff -ruN a/Source/D2Client/UNIT/Object.cpp b/Source/D2Client/UNIT/Object.cpp
+--- a/Source/D2Client/UNIT/Object.cpp	2026-12-15 11:25:34.006483603 -0800
++++ b/Source/D2Client/UNIT/Object.cpp	2026-12-15 11:25:28.420051702 -0800
+@@ -215,6 +215,7 @@
+ extern "C" int IBLIS_D1StairsAt(D2ActiveRoomStrc* pRoom, int nX, int nY);   // Iblis Engine: D2Common (0134)
+ int __fastcall CLIENTS_GetUnitX(D2UnitStrc* pUnit); // 0x0045ADF0
+ int __fastcall CLIENTS_GetUnitY(D2UnitStrc* pUnit); // 0x0045AE20
++extern "C" int IBLIS_ModPlacePlayerLight(int nLevelId);   // Iblis Engine: engine/platform/Mods.cpp (0336, 0376)
+ static void __stdcall OBJECT_UpdateObjectLight(D2UnitStrc* pUnit, unsigned short nDiameter, int nRed, int nGreen, int nBlue)
+ {
+     if (pUnit->dwClassId == 60 && IBLIS_D1StairsAt(UNITS_GetRoom(pUnit), CLIENTS_GetUnitX(pUnit), CLIENTS_GetUnitY(pUnit)))
+@@ -236,6 +237,17 @@
+     }
+ 
+     DLIGHTMAP_SetLightSize(pLight, nDiameter >> 1);
++    // Iblis Engine (engine/patches/0376): in a mod place with its own player light ("playerLight"), an object's light
++    // may reach past Diablo II's 18 sub-tiles, up to the 31 the light map draws, as the player's does there (0336):
++    // Diablo I's braziers light 10 squares (Obj_Light), its torches 8, reaching full dark a square further
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
++    if ((nDiameter >> 1) > 18 && pRoom && IBLIS_ModPlacePlayerLight(DUNGEON_GetLevelIdFromRoom(pRoom)) > 0)
++    {
++        const int nSize = (nDiameter >> 1) > 31 ? 31 : nDiameter >> 1;
++        if (pLight->nRadius >= (18 << 3))
++            pLight->nRadius = nSize << 3;
++        pLight->nTargetRadius = nSize << 3;
++    }
+ }
+ 
+ // 0x004BC5E0
