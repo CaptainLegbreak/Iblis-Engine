@@ -1020,6 +1020,12 @@ there), so the two agree. A place's `"eightWays": true` (engine/patches/0363-eig
 move in Diablo's eight directions there: each leg of his walk that is neither straight nor diagonal on the sub-tile grid
 becomes a diagonal and a straight part (cut in two and tried again where neither way is clear), in the path code
 both sides share.
+A place's `"walkStep": <ms>` (40 to 4000; engine/patches/0366-diablo-step.patch) has a walking player step as Diablo
+does there: the larger of his two axes moves 2 sub-tiles (one Diablo square) in that many milliseconds, so a diagonal
+covers 2 on both axes in the same time, where Diablo II moves at one speed every way. Diablo's step is 400 (8 frames
+at 20 a second, in town and in the dungeon alike, devilution `PWVel` and the town's velocities). It holds for the walk
+and town walk modes; running, knockback and the rest keep Diablo II's velocities, and so does a player's walk speed
+from items or states, as Diablo's players have none.
 
 A place's `"soundEnviron": "<a soundenviron.txt Handle>"` (engine/patches/0310-mod-sound-environs.patch) is its sound
 environment in place of its levels.txt row's `SoundEnv`: its music (`Song`), ambience, events and footstep material.

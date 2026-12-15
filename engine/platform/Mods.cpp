@@ -186,6 +186,8 @@ struct ModPlace
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
     bool bWalkOnly = false;                      // "walkOnly": true: every player walks there, never runs (0315)
     bool bEightWays = false;                     // "eightWays": true: players move in Diablo's eight directions (0363)
+    int nWalkStep = 0;                           // "walkStep": ms a player takes for one step of 2 x 2 sub-tiles, in
+                                                 // any of the eight directions (Diablo's 400); 0 for Diablo II's speeds (0366)
     std::string sHitRule;                        // "hitRule": its combat.hit behaviour, the chance an attack lands there (0316)
     std::string sSoundEnviron;                   // "soundEnviron": its soundenviron.txt row by Handle (0310): music, ambience
 };
@@ -1414,6 +1416,12 @@ void ReadManifest(Mod& tMod)
                 if (pEight->eType != Json::Bool)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has an \"eightWays\" that isn't true or false.");
                 tPlace.bEightWays = pEight->bValue;
+            }
+            if (const Json* pStep = tItem.Get("walkStep"))
+            {
+                if (pStep->eType != Json::Number || pStep->fValue < 40 || pStep->fValue > 4000 || pStep->fValue != (int)pStep->fValue)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"walkStep\" that isn't a whole number of milliseconds from 40 to 4000.");
+                tPlace.nWalkStep = (int)pStep->fValue;
             }
             if (const Json* pEnviron = tItem.Get("soundEnviron"))
             {
@@ -3589,6 +3597,26 @@ extern "C" int IBLIS_ModLevelEightWays(int nLevelId)
 {
     const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
     return pPlace && pPlace->bEightWays ? 1 : 0;
+}
+
+// Diablo's step in level nLevelId ("walkStep", 0366): the milliseconds a player takes to move 2 sub-tiles along an
+// axis, or 2 along each axis on a diagonal (one Diablo I square either way: Diablo walks square by square, each step
+// the same time whatever its direction), or 0 where players move at Diablo II's speeds. D2Common's path step
+// (PATH_ComputeVelocityAndDirectionVectorsToNextPoint), for a player walking or running
+extern "C" int IBLIS_ModLevelWalkStep(int nLevelId)
+{
+    if (nLevelId <= 136)
+        return 0;
+    // asked at every step of a moving player, on the server's and the client's threads: kept per level once found
+    // (the value plus one, 0 not yet; both threads find and write the same value)
+    static volatile int anKnown[1024];
+    if (nLevelId < 1024 && anKnown[nLevelId])
+        return anKnown[nLevelId] - 1;
+    const ModPlace* pPlace = PlaceOfLevel(nLevelId);
+    const int nStep = pPlace ? pPlace->nWalkStep : 0;
+    if (nLevelId < 1024)
+        anKnown[nLevelId] = nStep + 1;
+    return nStep;
 }
 
 // Whether Nightmare's and Hell's resistance penalty (difficultylevels.txt's ResistPenalty, -20 and -50 in classic)
