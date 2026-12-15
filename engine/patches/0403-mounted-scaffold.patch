@@ -1,0 +1,19 @@
+diff -ruN a/Source/D2Common/COMPOSIT/Composit.cpp b/Source/D2Common/COMPOSIT/Composit.cpp
+--- a/Source/D2Common/COMPOSIT/Composit.cpp	2026-12-14 18:47:35.278811227 -0800
++++ b/Source/D2Common/COMPOSIT/Composit.cpp	2026-12-14 18:46:21.207292196 -0800
+@@ -14,6 +14,7 @@
+ struct D2CompositStrc;
+ struct D2UnitStrc;
+ #include "D2TokRecord.h"
++#include "../../../../engine/include/IblisMounted.h"   // Iblis Engine: mounted player modes (0403)
+ struct D2MonStatsTxt;
+ struct D2DataTablesStrc;
+ 
+@@ -463,3 +464,7 @@
+ extern D2CompositStrc gaCompositMonsterModes[1] = { { 0x20206867, 13 } }; // 0x00745914
+ 
+ extern unsigned int gnCompositMonsterModeCount = 1; // 0x0074591C
++
++// Iblis Engine: mounted-player predicate (docs/MOUNTED_MODES.md). Scaffold: always false until the mount
++// action lands (patch 0406), so every mounted animation hook built on it is inert and the replays are unchanged.
++bool IBLIS_IsPlayerMounted(const D2UnitStrc*) { return false; }

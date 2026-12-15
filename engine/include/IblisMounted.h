@@ -1,0 +1,37 @@
+#pragma once
+// Iblis Engine: mounted player modes (docs/MOUNTED_MODES.md).
+//
+// A player on horseback is drawn and timed from the mounted art (one DCC per component layer + a COF per mode)
+// already built for all eight classes, under three animation-mode tokens: MN (mounted idle), MW (mounted walk),
+// MR (mounted gallop), weapon class HTH. Rather than grow the hard-wired 20-mode set (enum D2C_PlayerModes,
+// gaPlayerModesAnimModulators, gadwModeTokens, gaPlrModeTokens, gnModeTokens and their switches), the engine keeps
+// dwAnimMode as the ordinary NEUTRAL/WALK/RUN while mounted and remaps only the animation tokens at the points
+// where a mode becomes a sprite/COF/AnimData name. Everything here is inert until a unit is actually mounted, so
+// with nobody mounted the game behaves exactly as 1.14d and the replays are unchanged (docs/X64_REPLAY.md).
+//
+// Defined in D2Common (COMPOSIT/Composit.cpp); included through the module include dir
+// (-I<tree>/Source/<module>), as the engine's other headers are.
+
+struct D2UnitStrc;
+
+// Mounted animation-mode tokens, packed as gadwModeTokens stores them (little-endian: byte0 byte1 ' ' ' ').
+#define IBLIS_MOUNTED_MODE_MN 0x20204E4Du   // "MN  " mounted idle
+#define IBLIS_MOUNTED_MODE_MW 0x2020574Du   // "MW  " mounted walk
+#define IBLIS_MOUNTED_MODE_MR 0x2020524Du   // "MR  " mounted gallop
+
+// The MN/MW/MR token for a movement/idle player mode; 0 for any other mode, meaning "not remapped" so the caller
+// keeps the stock token. Mode values are D2C_PlayerModes (Source/Include/D2PlayerModes.h).
+inline unsigned int IBLIS_MountedModeToken(int nMode)
+{
+    switch (nMode)
+    {
+    case 1:  return IBLIS_MOUNTED_MODE_MN;   // PLRMODE_NEUTRAL
+    case 2:  return IBLIS_MOUNTED_MODE_MW;   // PLRMODE_WALK
+    case 3:  return IBLIS_MOUNTED_MODE_MR;   // PLRMODE_RUN
+    default: return 0;
+    }
+}
+
+// True while this player unit is riding. Until the mount action lands (docs/MOUNTED_MODES.md, patch 0406) this is
+// always false, so every mounted hook built on it is a no-op.
+bool IBLIS_IsPlayerMounted(const D2UnitStrc* pUnit);
