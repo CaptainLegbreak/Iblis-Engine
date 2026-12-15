@@ -33,6 +33,10 @@ inline unsigned int IBLIS_MountedModeToken(int nMode)
     }
 }
 
-// True while this player unit is riding. Until the mount action lands (docs/MOUNTED_MODES.md, patch 0406) this is
-// always false, so every mounted hook built on it is a no-op.
+// True while this player unit is riding. Keyed by the unit's dwUnitId, so the same answer is given on the render
+// side (D2Client) and the timing side (D2Common). With nobody mounted it is always false and every mounted hook is
+// a no-op, so the game behaves exactly as 1.14d.
 bool IBLIS_IsPlayerMounted(const D2UnitStrc* pUnit);
+
+// Mount (bMounted != 0) or dismount (0) this player. Both defined in D2Common (Composit.cpp).
+void IBLIS_SetPlayerMounted(const D2UnitStrc* pUnit, int bMounted);

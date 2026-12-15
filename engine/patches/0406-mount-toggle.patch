@@ -1,0 +1,52 @@
+diff -ruN a/Source/D2Client/UI/CmdTbl.cpp b/Source/D2Client/UI/CmdTbl.cpp
+--- a/Source/D2Client/UI/CmdTbl.cpp	2026-12-14 19:04:56.761520060 -0800
++++ b/Source/D2Client/UI/CmdTbl.cpp	2026-12-14 19:04:44.413563627 -0800
+@@ -2,6 +2,7 @@
+ #include "D2StatIds.h"
+ #include "D2Client.h"
+ #include "D2ClientFuncs.h"
++#include "../../../../engine/include/IblisMounted.h"   // Iblis Engine: mounted player modes (0406)
+ #include "D2ClientTypes.h"
+ #include "D2ClientMenus.h"
+ #include "D2StormTypes.h"
+@@ -2327,6 +2328,17 @@
+     {
+         return;
+     }
++    // Iblis Engine: H mounts/dismounts the local player (docs/MOUNTED_MODES.md). Runs only in-game and after
++    // chat/UI consume keys, so typing H elsewhere is unaffected. Key-repeat is already filtered above.
++    if ((unsigned short)pMsg->wParam == 'H')
++    {
++        if (D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit())
++            IBLIS_SetPlayerMounted(pPlayer, !IBLIS_IsPlayerMounted(pPlayer));
++        pMsg->bReturn = 1;
++        pMsg->lResult = 0;
++        SMsgBreakHandlerChain(pMsg);
++        return;
++    }
+ 
+     if (gnHotkeyMode != 2 && IBLIS_DiabloBeltKey((int)pMsg->wParam))   // Iblis Engine: Diablo's belt keys 5 to 8 (0082)
+     {
+diff -ruN a/Source/D2Common/COMPOSIT/Composit.cpp b/Source/D2Common/COMPOSIT/Composit.cpp
+--- a/Source/D2Common/COMPOSIT/Composit.cpp	2026-12-14 19:04:57.146715277 -0800
++++ b/Source/D2Common/COMPOSIT/Composit.cpp	2026-12-14 19:04:32.583763110 -0800
+@@ -465,6 +465,16 @@
+ 
+ extern unsigned int gnCompositMonsterModeCount = 1; // 0x0074591C
+ 
+-// Iblis Engine: mounted-player predicate (docs/MOUNTED_MODES.md). Scaffold: always false until the mount
+-// action lands (patch 0406), so every mounted animation hook built on it is inert and the replays are unchanged.
+-bool IBLIS_IsPlayerMounted(const D2UnitStrc*) { return false; }
++// Iblis Engine: mounted-player state (docs/MOUNTED_MODES.md). The one mounted player is held by dwUnitId, so the
++// render side (D2Client) and the timing side (D2Common) agree. 0xFFFFFFFF = nobody mounted, the default, under
++// which every mounted hook is a no-op and the game behaves exactly as 1.14d.
++static unsigned int gnIblisMountedPlayerId = 0xFFFFFFFF;
++bool IBLIS_IsPlayerMounted(const D2UnitStrc* pUnit)
++{
++    return gnIblisMountedPlayerId != 0xFFFFFFFF && pUnit && pUnit->dwUnitId == gnIblisMountedPlayerId;
++}
++void IBLIS_SetPlayerMounted(const D2UnitStrc* pUnit, int bMounted)
++{
++    if (pUnit)
++        gnIblisMountedPlayerId = bMounted ? pUnit->dwUnitId : 0xFFFFFFFF;
++}
