@@ -4119,6 +4119,43 @@ extern "C" int IBLIS_StateWrite(const char* szModId, unsigned int nPlayerId, int
     return 1;
 }
 
+// (0416) The shared stash is kept per load order: the profile's mods' ids in order (their versions don't count, so a
+// mod's update keeps the stash), each order's stash in "Stash <id>\" beside the profile's saves with a "load order.txt"
+// naming its mods. Every load order of a profile numbers the rows its mods add the same way (KeepRowNumbers), so a
+// character taken to another load order reads that order's stash as its own items. The stash from before (the
+// profile's one, beside its saves) becomes the stash of the first load order that opens it. szOut gets the file;
+// 0 without a profile's mods (the caller keeps its own path).
+namespace
+{
+std::uint64_t Fnv64(const void* pData, size_t nSize, std::uint64_t nHash);
+std::string Hex(std::uint64_t n, int nDigits);
+bool WriteDiskFile(const std::string& sPath, const std::string& sText);
+}
+
+extern "C" int IBLIS_ModStashFile(const char* szFolder, const char* szName, char* szOut, int nOutSize)
+{
+    const ModState& tState = State();
+    if (!tState.bActive || tState.aMods.empty() || !szFolder || !szName || !szOut || nOutSize <= 0)
+        return 0;
+    std::string sIds, sList;
+    for (const auto& pMod : tState.aMods)
+    {
+        sIds += Lower(pMod->sId) + "\n";
+        sList += pMod->sId + "\r\n";
+    }
+    const std::string sFolder = std::string(szFolder) + "Stash " + Hex(Fnv64(sIds.data(), sIds.size(), 0xCBF29CE484222325ull), 8) + "\\";
+    const std::string sFile = sFolder + szName;
+    if (static_cast<int>(sFile.size()) >= nOutSize || !MakeFolders(sFile))
+        return 0;
+    if (!IsFile(sFolder + "load order.txt"))
+        WriteDiskFile(sFolder + "load order.txt", "# The load order whose shared stash this folder holds (Iblis Engine, docs/MODDING.md \"Shared stash\").\r\n" + sList);
+    const std::string sBefore = std::string(szFolder) + szName;
+    if (!IsFile(sFile) && IsFile(sBefore))
+        MoveFileExA(sBefore.c_str(), sFile.c_str(), 0);
+    memcpy(szOut, sFile.c_str(), sFile.size() + 1);
+    return 1;
+}
+
 // Before a character's .d2s is read: 1 to go on, 0 when the player cancels after being told that the mods differ
 // from the ones it was last saved with. A character with no record (never saved with mods) just goes on.
 extern "C" int IBLIS_ModCheckCharacter(const char* szSavePath)
@@ -4152,15 +4189,42 @@ extern "C" int IBLIS_ModCheckCharacter(const char* szSavePath)
         if (!bFound)
             sRemoved += "  " + tSaved.first + " " + tSaved.second + "\n";
     }
-    if (sAdded.empty() && sRemoved.empty() && sChanged.empty())
+    // (0416) the mods both lists have, in each list's order: a different order is a different load order
+    std::string sOrder;
+    {
+        std::vector<std::string> aWas, aNowOrder;
+        for (const auto& tSaved : aSaved)
+            for (const auto& tNow : aNow)
+                if (_stricmp(tSaved.first.c_str(), tNow.first.c_str()) == 0)
+                    aWas.push_back(tNow.first);
+        for (const auto& tNow : aNow)
+            for (const auto& tSaved : aSaved)
+                if (_stricmp(tSaved.first.c_str(), tNow.first.c_str()) == 0)
+                    aNowOrder.push_back(tNow.first);
+        if (aWas != aNowOrder)
+        {
+            const auto Join = [](const std::vector<std::string>& a) {
+                std::string sOut;
+                for (size_t i = 0; i < a.size(); ++i)
+                    sOut += (i ? ", " : "") + a[i];
+                return sOut;
+            };
+            sOrder = "  was: " + Join(aWas) + "\n  now: " + Join(aNowOrder) + "\n";
+        }
+    }
+    if (sAdded.empty() && sRemoved.empty() && sChanged.empty() && sOrder.empty())
         return 1;
     std::string sMessage = "This character was last saved with different mods.\n\n";
     if (!sRemoved.empty())
         sMessage += "No longer loaded:\n" + sRemoved + "\n";
     if (!sAdded.empty())
         sMessage += "Newly loaded:\n" + sAdded + "\n";
+    if (!sOrder.empty())
+        sMessage += "Another load order:\n" + sOrder + "\n";
     if (!sChanged.empty())
         sMessage += "Another version:\n" + sChanged + "\n";
+    if ((!sRemoved.empty() || !sAdded.empty() || !sOrder.empty()) && IBLIS_ModSharedStashPages() > 0)
+        sMessage += "Its shared stash will be this load order's; the other load order keeps its own.\n";
     sMessage += "Items or skills from a missing mod can be lost when the character is saved.\nPlay it anyway?";
     return MessageBoxA(nullptr, sMessage.c_str(), "Iblis Engine: mods", MB_OKCANCEL | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND) == IDOK;
 }
