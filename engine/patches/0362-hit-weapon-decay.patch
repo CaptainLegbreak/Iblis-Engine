@@ -1,0 +1,66 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-14 15:58:53.035645451 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-14 17:19:52.402199470 -0800
+@@ -1090,6 +1090,54 @@
+         D2GAME_SpawnMonster(pGame, pRoom, CLIENTS_GetUnitX(pDefender), CLIENTS_GetUnitY(pDefender), (int)pDefender->dwClassId, 1, 4, 0);
+ }
+ 
++// Iblis Engine (engine/patches/0362): HitAttackerWeaponDecay, asked in the same call: once the hit is in its combat
++// record (SUNITDMG_AllocCombat), each weapon in that player's hands with the item stat szMark loses its own value of
++// it from its enhanced damage (item_maxdamage_percent and item_mindamage_percent, in the item's stat list of flag 0x40,
++// which the save keeps; its client gets the item again, as after Identify), and one whose enhanced damage would come
++// to nBreak or below crumbles: Hellfire's "of decay" (WeaponDur: 5 points a hit, gone at -100 %)
++static thread_local int gnIblisDecayStat = -1;
++static thread_local int gnIblisDecayBreak;
++extern "C" int IBLIS_HitAttackerWeaponDecay(const char* szMark, int nBreak)
++{
++    const int nStat = gpIblisHitAttacker && szMark ? IBLIS_StatIdByName(szMark) : -1;
++    if (nStat < 0)
++        return 0;
++    gnIblisDecayStat = nStat;
++    gnIblisDecayBreak = nBreak;
++    return 1;
++}
++extern "C" int IBLIS_ItemDestroyNotify(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem);   // D2Game/ITEMS/ItemMode.cpp
++static void IBLIS_HitDecayWeapons(D2GameStrc* pGame, D2UnitStrc* pPlayer)
++{
++    if (gnIblisDecayStat < 0)
++        return;
++    const int nMark = gnIblisDecayStat;
++    gnIblisDecayStat = -1;
++    if (!pGame || !pPlayer || pPlayer->dwUnitType != UNIT_PLAYER || !pPlayer->pInventory)
++        return;
++    D2UnitStrc* apHands[2] = { INVENTORY_GetItemFromBodyLoc(pPlayer->pInventory, 4), INVENTORY_GetItemFromBodyLoc(pPlayer->pInventory, 5) };
++    for (int h = 0; h < 2; ++h)
++    {
++        D2UnitStrc* pItem = apHands[h];
++        if (!pItem || (h == 1 && pItem == apHands[0]) || !ITEMSIsA(pItem, ITEMTYPE_WEAPON))
++            continue;
++        const int nLoss = STATLIST_UnitGetStatValue(pItem, nMark, 0);
++        D2StatListStrc* pStatList = STATLIST_GetStatListFromUnitStateOrFlag(pItem, 0, 0x40);
++        if (nLoss <= 0 || !pStatList)
++            continue;
++        // the item's own enhanced damage, where its affixes keep it (a weapon's whole value of it goes into its damage)
++        const int nNow = STATLIST_GetStatValue(pStatList, STAT_ITEM_MAXDAMAGE_PERCENT, 0) - nLoss;
++        if (nNow <= gnIblisDecayBreak)
++        {
++            IBLIS_ItemDestroyNotify(pGame, pPlayer, pItem);
++            continue;
++        }
++        STATLIST_SetBaseStat2(pStatList, STAT_ITEM_MAXDAMAGE_PERCENT, nNow, 0, pItem);
++        STATLIST_SetBaseStat2(pStatList, STAT_ITEM_MINDAMAGE_PERCENT, STATLIST_GetStatValue(pStatList, STAT_ITEM_MINDAMAGE_PERCENT, 0) - nLoss, 0, pItem);
++        ITEMS_SetItemFlag(pItem, 0x1, 1);   // IFLAG_NEWITEM: the inventory sync sends the item's stats again
++    }
++}
++
+ // Iblis Engine (engine/patches/0360): life (256ths) taken from that player by his own blow, as Hellfire's "of peril"
+ // takes it in PlrHitMonst: what he has less nLife when he has more, else 1 life left; 1 when taken
+ extern "C" int IBLIS_HitAttackerLoseLife(int nLife)
+@@ -3325,6 +3373,7 @@
+     }
+ 
+     SUNITDMG_AddCombatRecord(pGame, pAttacker, pDefender, pDamage);
++    IBLIS_HitDecayWeapons(pGame, pAttacker);   // Iblis Engine (0362)
+ }
+ 
+ // 0x0057DCA0
