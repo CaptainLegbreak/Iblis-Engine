@@ -1,0 +1,60 @@
+diff -ruN a/Source/D2Common/Unknown_0064FAD0.cpp b/Source/D2Common/Unknown_0064FAD0.cpp
+--- a/Source/D2Common/Unknown_0064FAD0.cpp	2026-12-14 21:16:22.692488002 -0800
++++ b/Source/D2Common/Unknown_0064FAD0.cpp	2026-12-14 21:40:37.719296781 -0800
+@@ -1,4 +1,5 @@
+ #include "D2Common.h"
++#include "D2PlayerModes.h"
+ #include "D2StormLink.h"
+ 
+ #include "D2Structs.h"
+@@ -446,6 +447,28 @@
+ #endif
+ }
+ 
++extern "C" int IBLIS_ModLevelWalkStep(int nLevelId);   // engine/platform/Mods.cpp (0366)
++
++// Iblis Engine (engine/patches/0366): a player walking in a place with a "walkStep" moves as Diablo walks, square by
++// square, each step the same time whatever its direction: the larger of the two axes advances 2 sub-tiles in walkStep
++// ms (25 frames a second), so a diagonal covers 2 on both axes in that time, not Diablo II's same speed every way.
++// The velocity vector for direction (nX, nY), 4096 long; 0 where Diablo II's own stands.
++static int IBLIS_DiabloStepVelocity(D2DynamicPathStrc* pPath, int nX, int nY, D2CoordStrc* pVelocity)
++{
++    D2UnitStrc* pUnit = pPath->pUnit;
++    if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER || (pUnit->dwAnimMode != PLRMODE_WALK && pUnit->dwAnimMode != PLRMODE_TOWNWALK)
++        || !pPath->pRoom)
++        return 0;
++    const int nStep = IBLIS_ModLevelWalkStep(DUNGEON_GetLevelIdFromRoom(pPath->pRoom));
++    const int nMax = D2_MAX(D2_ABS(nX), D2_ABS(nY));
++    if (nStep <= 0 || nMax <= 0)
++        return 0;
++    const long long nPerFrame = (2LL << 16) * 40 / nStep;   // sub-tiles (16.16) the larger axis moves in a 40 ms frame
++    pVelocity->nX = (int)(nX * nPerFrame / nMax);
++    pVelocity->nY = (int)(nY * nPerFrame / nMax);
++    return 1;
++}
++
+ // 0x0064FE40
+ int __fastcall PATH_ComputeVelocityAndDirectionVectorsToNextPoint(D2DynamicPathStrc* pPath, int bNormalizeDirectionIfSamePos, int bForceDirectionNormalization)
+ {
+@@ -486,6 +509,8 @@
+ 
+     pPath->tVelocityVector.nX = (pPath->dwVelocity * tDirectionVector.nX) >> 8;
+     pPath->tVelocityVector.nY = (pPath->dwVelocity * tDirectionVector.nY) >> 8;
++    if (pPath->dwVelocity)   // Iblis Engine: Diablo's step where the place asks for it (0366)
++        IBLIS_DiabloStepVelocity(pPath, tDirectionVector.nX, tDirectionVector.nY, &pPath->tVelocityVector);
+ 
+     const int bSame = PATH_FromFP16(tTarget.dwPrecisionX) == PATH_FromFP16(ptGameCoords->dwPrecisionX + pPath->tVelocityVector.nX)
+         && PATH_FromFP16(tTarget.dwPrecisionY) == PATH_FromFP16(ptGameCoords->dwPrecisionY + pPath->tVelocityVector.nY);
+@@ -708,6 +733,12 @@
+     const int nVelocityMagnitude = (nBaseVelocity * pPath->dwVelocity) >> 6;
+     pPath->tVelocityVector.nX = (nVelocityMagnitude * pPath->tDirectionVector.nX) >> 12;
+     pPath->tVelocityVector.nY = (nVelocityMagnitude * pPath->tDirectionVector.nY) >> 12;
++    D2CoordStrc tStep;   // Iblis Engine: Diablo's step where the place asks for it, for this share of a frame (1024 whole, 0366)
++    if (pPath->dwVelocity && IBLIS_DiabloStepVelocity(pPath, pPath->tDirectionVector.nX, pPath->tDirectionVector.nY, &tStep))
++    {
++        pPath->tVelocityVector.nX = (int)((long long)tStep.nX * nBaseVelocity / 1024);
++        pPath->tVelocityVector.nY = (int)((long long)tStep.nY * nBaseVelocity / 1024);
++    }
+ }
+ 
+ // 0x00650350
