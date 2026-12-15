@@ -1,0 +1,28 @@
+diff -ruN a/Source/D2Common/DATATBLS/AnimTbls.cpp b/Source/D2Common/DATATBLS/AnimTbls.cpp
+--- a/Source/D2Common/DATATBLS/AnimTbls.cpp	2026-12-14 18:55:21.732877313 -0800
++++ b/Source/D2Common/DATATBLS/AnimTbls.cpp	2026-12-14 18:55:10.178264182 -0800
+@@ -1,5 +1,6 @@
+ #include "D2Structs.h"
+ #include "D2AnimData.h"
++#include "../../../../engine/include/IblisMounted.h"   // Iblis Engine: mounted player modes (0404)
+ #include "FogApi.h"
+ #include "D2CommonApi.h"
+ #include "D2HellApi.h"
+@@ -144,6 +145,17 @@
+     int nWeaponClassCode = 0;
+     char szPath[8] = {};
+     D2Common_10884_COMPOSIT_unk(pUnit, nClassId, nMode, nUnitType, pInventory, szPath, &nWeaponClassCode, 0, 1);
++    // Iblis Engine: a mounted player rides under MN/MW/MR + HTH (docs/MOUNTED_MODES.md). The AnimData key is
++    // "<class><mode><wclass>" (e.g. "WQNUHTH"); remap the 2-char mode and 3-char weapon class. Inert unless mounted.
++    if (unsigned int dwMountMode = IBLIS_MountedModeToken(nMode))
++    {
++        if (IBLIS_IsPlayerMounted(pUnit))
++        {
++            szPath[2] = (char)(dwMountMode & 0xFF);
++            szPath[3] = (char)((dwMountMode >> 8) & 0xFF);
++            szPath[4] = 'H'; szPath[5] = 'T'; szPath[6] = 'H'; szPath[7] = 0;
++        }
++    }
+     if (D2AnimDataRecordStrc* pFound = DATATBLS_GetAnimDataRecordFromPath(szPath))
+     {
+         return pFound;
