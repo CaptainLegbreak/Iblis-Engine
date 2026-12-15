@@ -1,0 +1,97 @@
+diff -ruN a/Source/Main/Unknown_004053F0.cpp b/Source/Main/Unknown_004053F0.cpp
+--- a/Source/Main/Unknown_004053F0.cpp	2026-12-14 22:13:02.492663612 -0800
++++ b/Source/Main/Unknown_004053F0.cpp	2026-12-14 22:09:22.325013368 -0800
+@@ -51,9 +51,12 @@
+     }
+ }
+ 
++extern "C" void* __stdcall IBLIS_NewAlloc(size_t nSize);   // Storm/SOURCE/SMEM.CPP (0409)
++
+ void* __cdecl operator new(size_t nSize)
+ {
+-    return SMemAlloc(nSize, gszNew, -1, 0);
++    // Iblis Engine (0409): from the C library's heap; delete's SMemFree knows the block (SMEM.CPP).
++    return IBLIS_NewAlloc(nSize);
+ }
+ 
+ // 0x00405430
+diff -ruN a/Source/Storm/SOURCE/SMEM.CPP b/Source/Storm/SOURCE/SMEM.CPP
+--- a/Source/Storm/SOURCE/SMEM.CPP	2026-12-14 22:13:02.496963475 -0800
++++ b/Source/Storm/SOURCE/SMEM.CPP	2026-12-14 22:13:01.810729215 -0800
+@@ -572,9 +572,49 @@
+     pHeap->nUsedBytes += nNewSize - nOldSize;
+ }
+ 
++// Iblis Engine (0409): the game's operator new takes its memory from the C library's heap instead of a Storm heap.
++// The engine's own code (the mods, its tables, its strings) allocates through operator new by the hundred thousand,
++// and Storm's best-fit search walks its whole free list on each allocation, so loading a profile with big mods took
++// tens of seconds. Each such block starts with 16 bytes: its size, then a tag mixed with its address, so SMemFree,
++// SMemGetSize and SMemReAlloc (which every delete reaches) tell it from a Storm block. A Storm block's 16 bytes
++// before its data are its header and the bytes before it, all in the heap's (or the large block's) own pages.
++extern "C" void* __cdecl malloc(D2_SIZE_T nSize);
++extern "C" void __cdecl free(void* pMemory);
++extern "C" void* __cdecl memcpy(void* pDst, const void* pSrc, D2_SIZE_T nSize);
++
++static const unsigned long long kIblisNewTag = 0x49424C49534E4557ull;   // "IBLISNEW"
++
++static inline int IBLIS_IsNewBlock(void* pMemory)
++{
++    return pMemory && ((unsigned long long*)pMemory)[-1] == (kIblisNewTag ^ (unsigned long long)(char*)pMemory);
++}
++
++extern "C" void* __stdcall IBLIS_NewAlloc(D2_SIZE_T nSize)
++{
++    unsigned long long* pBlock = (unsigned long long*)malloc(nSize + 16);
++    if (!pBlock)
++        FatalMemoryError(8, "new", -1);
++    char* pMemory = (char*)(pBlock + 2);
++    pBlock[0] = nSize;
++    pBlock[1] = kIblisNewTag ^ (unsigned long long)pMemory;
++    return pMemory;
++}
++
++static inline void IBLIS_NewFree(void* pMemory)
++{
++    unsigned long long* pBlock = (unsigned long long*)pMemory - 2;
++    pBlock[1] = 0;
++    free(pBlock);
++}
++
+ // 0x00412650
+ extern "C" int __stdcall SMemFree(void* pMemory, const char* szFile, int nLine, unsigned int dwFlags)
+ {
++    if (IBLIS_IsNewBlock(pMemory))
++    {
++        IBLIS_NewFree(pMemory);
++        return 1;
++    }
+     if (!gbHeapInitialized)
+     {
+         SMemInitialize();
+@@ -636,6 +676,8 @@
+ // 0x004127E0
+ unsigned int __stdcall SMemGetSize(void* pMemory, const char* szFile, int nLine)
+ {
++    if (IBLIS_IsNewBlock(pMemory))
++        return (unsigned int)((unsigned long long*)pMemory)[-2];
+     if (!gbHeapInitialized)
+     {
+         SMemInitialize();
+@@ -1032,6 +1074,17 @@
+         if (!gbHeapInitialized)
+             FatalMemoryError(0x8510007D, "SMemReAlloc()", -1);
+     }
++    if (IBLIS_IsNewBlock(pMemory))
++    {
++        const unsigned int nOld = (unsigned int)((unsigned long long*)pMemory)[-2];
++        void* pResult = SMemAlloc(nSize, szFile, nLine, dwFlags);
++        if (pResult)
++        {
++            memcpy(pResult, pMemory, nOld < nSize ? nOld : nSize);
++            IBLIS_NewFree(pMemory);
++        }
++        return pResult;
++    }
+     if (!pMemory || !CheckPointer(pMemory, 1, szFile, nLine))
+         return SMemAlloc(nSize, szFile, nLine, dwFlags);
+     D2SMemBlockStrc* pBlock = &((D2SMemBlockStrc*)pMemory)[-1];
