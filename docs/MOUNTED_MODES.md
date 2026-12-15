@@ -73,7 +73,10 @@ player whose state changed (`IBLIS_MountGeneration`) let the client know when to
 - **Mount / dismount:** H, in the in-game key handler (`SCMD_HandleHotkeyMessage`, D2Client/UI/CmdTbl.cpp), after the
   key-repeat filter and after chat/UI have had the key. It mounts only from idle/walk/run (town included), and
   dismounts at any time. It then reloads the art (`IBLIS_GfxSyncMount`) and the AnimData record, animation speed and
-  velocity (`UnitUpdateAnimRateAndVel`), so pressing it while standing still takes effect at once.
+  velocity (`UnitUpdateAnimRateAndVel`), so pressing it while standing still takes effect at once. H is taken only
+  when the player's class has mounted art (`IBLIS_HasMountedArt`: its `MN` `HTH` COF exists in a mod or the MPQs);
+  otherwise the key goes on to its own binding, 1.14d's Help screen. Before 0410 H was taken always, so without the
+  mounts mod Help couldn't be opened with it, and a class with no rider (a mod class, say) mounted into missing art.
 - **Speed:** in `UnitUpdateAnimRateAndVel` (D2Common/UNITS/Units.cpp) a mounted player's velocity percent is scaled by
   `IBLIS_MOUNTED_SPEED_PCT` (150 = +50%), lifting both path velocity and the gallop animation. It runs on every mode
   change, so the server's copy picks it up as soon as the player moves.
@@ -92,6 +95,7 @@ player whose state changed (`IBLIS_MountGeneration`) let the client know when to
   AnimData key remapped in the one builder, `10884`; `HTH` forced in `COMPOSIT_GetWeaponClassCode` for every caller;
   the art cache reloaded on a mount change and after H; the AnimData record and speed refreshed after H; the state
   keyed by unit type as well as id.
+- **0410** — H mounts only a class with mounted art, and otherwise leaves the key to its own binding (Help).
 
 ## Test
 
