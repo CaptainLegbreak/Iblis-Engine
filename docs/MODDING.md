@@ -1014,7 +1014,11 @@ of the monster hit beside it, a plain one only (engine/patches/0361-hit-defender
 once the hit is done, crumbling at a floor (engine/patches/0362-hit-weapon-decay.patch), as "of decay" does.
 
 A place's `"walkOnly": true` (engine/patches/0315-walk-only.patch) has every player walk there when told to run,
-as nobody runs in Diablo's dungeons.
+as nobody runs in Diablo's dungeons; since engine/patches/0363 the client walks him too (it no longer asks to run
+there), so the two agree. A place's `"eightWays": true` (engine/patches/0363-eight-ways-walk.patch) has every player
+move in Diablo's eight directions there: each leg of his walk that is neither straight nor diagonal on the sub-tile grid
+becomes a diagonal and a straight part (cut in two and tried again where neither way is clear), in the path code
+both sides share.
 
 A place's `"soundEnviron": "<a soundenviron.txt Handle>"` (engine/patches/0310-mod-sound-environs.patch) is its sound
 environment in place of its levels.txt row's `SoundEnv`: its music (`Song`), ambience, events and footstep material.
