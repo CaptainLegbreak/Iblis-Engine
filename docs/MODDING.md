@@ -1033,6 +1033,12 @@ covers 2 on both axes in the same time, where Diablo II moves at one speed every
 at 20 a second, in town and in the dungeon alike, devilution `PWVel` and the town's velocities). It holds for the walk
 and town walk modes; running, knockback and the rest keep Diablo II's velocities, and so does a player's walk speed
 from items or states, as Diablo's players have none.
+A place's `"runStep": <ms>` (40 to 4000; engine/patches/0371-town-jog.patch) is the same for a run, where the place
+allows one (it doesn't say `"walkOnly"`): Hellfire's town jog is 200, twice its walk (devilution's `jogging_opt`). In a
+town, a class that says `"townWalk"` then runs there instead of walking (0308 turns a run into the town walk where the
+town has no `runStep`), and its run is drawn with its town walk's art and timing (TW in place of RN, in D2Common's
+COMPOSIT and the client's art tokens), as Hellfire's jog plays the walk; the run keeps its mode, so client and server
+move it alike.
 
 A place's `"townPortal": "<a place's levels.txt Name>"` (engine/patches/0369-place-town-portal.patch) is its town: a
 town portal opened there (the spell, a scroll, a book, Diablo II's portal shrine) leads to that place, not to its act's

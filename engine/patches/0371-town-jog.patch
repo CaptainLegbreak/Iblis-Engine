@@ -1,0 +1,98 @@
+diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.cpp
+--- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-15 01:11:11.161038701 -0800
++++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-15 01:11:04.517041167 -0800
+@@ -1967,6 +1967,7 @@
+ extern "C" int IBLIS_ModClassComponentRole(int nClass, unsigned int dwMode, unsigned int dwWClass, int nComponent,
+                                            unsigned int* pdwLooks, unsigned int dwPadding);
+ extern "C" const char* IBLIS_ModClassThrowOffhand(int nClass);   // Iblis Engine (0172)
++extern "C" int IBLIS_ModClassTownWalk(int nClass);   // Iblis Engine: engine/platform/Mods.cpp (0308, 0371)
+ static D2UnitStrc* GFXUTIL_ModHandItem(D2InventoryStrc* pInventory, int nBodyLoc, int bShield)
+ {
+     D2UnitStrc* pItem = INVENTORY_GetItemFromBodyLoc(pInventory, nBodyLoc);
+@@ -1980,6 +1981,11 @@
+ static int GFXUTIL_ModComponentRole(D2UnitStrc* pUnit, D2InventoryStrc* pInventory, D2GfxDataStrc* pToken, D2ArmorCompsStrc* pComps)
+ {
+     const unsigned int dwWClass = pToken->dwWClassToken;
++    // Iblis Engine (0371): a class that says "townWalk" running (mode 3) in a town is drawn with its town walk (6), as
++    // Hellfire's town jog plays the walk; the run keeps its mode and speed (D2Common's COMPOSIT names the same art)
++    if (pToken->nMode == 3 && pUnit && IBLIS_ModClassTownWalk(pToken->nUnitIndex) && UNITS_GetRoom(pUnit)
++        && DUNGEON_IsRoomInTown(UNITS_GetRoom(pUnit)))
++        pToken->dwModeToken = gaPlrModeTokens[6];
+     if (const unsigned int dwArt = IBLIS_ModClassModeArt(pToken->nUnitIndex, pToken->dwModeToken, dwWClass))
+         pToken->dwModeToken = dwArt;
+     unsigned int aLooks[6] = {0, 0, 0, 0, 0, 0};   // light, medium, heavy; then the same with a helmet worn (0151)
+diff -ruN a/Source/D2Common/COMPOSIT/Composit.cpp b/Source/D2Common/COMPOSIT/Composit.cpp
+--- a/Source/D2Common/COMPOSIT/Composit.cpp	2026-12-15 01:11:11.036335153 -0800
++++ b/Source/D2Common/COMPOSIT/Composit.cpp	2026-12-15 00:10:53.389133376 -0800
+@@ -53,6 +53,7 @@
+ D2TokRecord* __stdcall DATATBLS_GetPlrModeTypeTxtRecord(unsigned int,int); // 0x0065B480
+ D2TokRecord* __stdcall DATATBLS_GetMonModeTxtRecord(unsigned int,int); // 0x0065B500
+ D2TokRecord* __stdcall DATATBLS_GetObjModeTypeTxtRecord(unsigned int,int); // 0x0065B570
++extern "C" int IBLIS_ModClassTownWalk(int nClass);   // Iblis Engine: engine/platform/Mods.cpp (0308, 0371)
+ 
+ // 0x0064F020
+ int __stdcall COMPOSIT_GetWeaponClassIdFromCode(int nWeaponClassCode)
+@@ -386,6 +387,10 @@
+   if(determine){if(mode && mode!=17){int weaponId;*weapon=COMPOSIT_GetWeaponClassCode(unit,0,cls,mode,inv,&weaponId);}else *weapon=0x20687468;}
+   for(unsigned int i=0;i<gnCompositPlayerModeCount;++i)if(mode==gaCompositPlayerModes[i].nWeaponClassId)modeCode=gaCompositPlayerModes[i].code;
+   if(mode==11 && *weapon!=0x20736831 && *weapon!=0x20746831 && *weapon!=0x20736A31 && *weapon!=0x20746A31 && *weapon!=0x20737331 && *weapon!=0x20747331)*weapon=0x20687468;
++  // Iblis Engine (0371): a class that says "townWalk" running (mode 3) in a town is drawn with its town walk's (6) COF
++  // and AnimData record, as Hellfire's town jog plays the walk; the run keeps its mode, so client and server move it alike
++  if(cls>=7 && mode==3 && unit && IBLIS_ModClassTownWalk(cls) && UNITS_GetRoom(unit) && DUNGEON_IsRoomInTown(UNITS_GetRoom(unit)))
++   modeCode=DATATBLS_GetPlrModeTypeTxtRecord(6,1)->dwToken;
+   // Iblis Engine: a mod class's mode with no art of its own uses another mode's COF and AnimData record (its
+   // components table's "mode" rows, docs/MODDING.md "Component roles"): a mercenary-drawn class kicks with its attack.
+   if(cls>=7){const unsigned int dwArt=IBLIS_ModClassModeArt(cls,modeCode,(unsigned int)*weapon);if(dwArt)modeCode=dwArt;}
+diff -ruN a/Source/D2Common/Unknown_0064FAD0.cpp b/Source/D2Common/Unknown_0064FAD0.cpp
+--- a/Source/D2Common/Unknown_0064FAD0.cpp	2026-12-15 01:11:11.607635209 -0800
++++ b/Source/D2Common/Unknown_0064FAD0.cpp	2026-12-15 00:10:37.837515279 -0800
+@@ -448,6 +448,7 @@
+ }
+ 
+ extern "C" int IBLIS_ModLevelWalkStep(int nLevelId);   // engine/platform/Mods.cpp (0366)
++extern "C" int IBLIS_ModLevelRunStep(int nLevelId);    // engine/platform/Mods.cpp (0371)
+ 
+ // Iblis Engine (engine/patches/0366): a player walking in a place with a "walkStep" moves as Diablo walks, square by
+ // square, each step the same time whatever its direction: the larger of the two axes advances 2 sub-tiles in walkStep
+@@ -456,10 +457,15 @@
+ static int IBLIS_DiabloStepVelocity(D2DynamicPathStrc* pPath, int nX, int nY, D2CoordStrc* pVelocity)
+ {
+     D2UnitStrc* pUnit = pPath->pUnit;
+-    if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER || (pUnit->dwAnimMode != PLRMODE_WALK && pUnit->dwAnimMode != PLRMODE_TOWNWALK)
+-        || !pPath->pRoom)
++    if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER || !pPath->pRoom)
++        return 0;
++    int nStep;
++    if (pUnit->dwAnimMode == PLRMODE_WALK || pUnit->dwAnimMode == PLRMODE_TOWNWALK)
++        nStep = IBLIS_ModLevelWalkStep(DUNGEON_GetLevelIdFromRoom(pPath->pRoom));
++    else if (pUnit->dwAnimMode == PLRMODE_RUN)   // a run where the place allows one: its "runStep" (Hellfire's town jog, 0371)
++        nStep = IBLIS_ModLevelRunStep(DUNGEON_GetLevelIdFromRoom(pPath->pRoom));
++    else
+         return 0;
+-    const int nStep = IBLIS_ModLevelWalkStep(DUNGEON_GetLevelIdFromRoom(pPath->pRoom));
+     const int nMax = D2_MAX(D2_ABS(nX), D2_ABS(nY));
+     if (nStep <= 0 || nMax <= 0)
+         return 0;
+diff -ruN a/Source/D2Game/PLAYER/PlrModes.cpp b/Source/D2Game/PLAYER/PlrModes.cpp
+--- a/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-15 01:11:11.477089928 -0800
++++ b/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-15 00:10:37.837014939 -0800
+@@ -607,6 +607,7 @@
+ 
+ // 0x0057F090
+ extern "C" int IBLIS_ModLevelWalkOnly(int nLevelId);   // Iblis Engine: engine/platform/Mods.cpp (0315)
++extern "C" int IBLIS_ModLevelRunStep(int nLevelId);    // Iblis Engine: engine/platform/Mods.cpp (0371)
+ 
+ static void __stdcall PLRMODE_StartMovement(D2GameStrc* ptGame, D2UnitStrc* pPlayer, int nMode)
+ {
+@@ -620,8 +621,10 @@
+     case 3:
+         // Iblis Engine (0308): a class that says "townWalk" walks in a town, with its town walk, when told to run
+         // Iblis Engine (0315): and every player walks in a place that says "walkOnly" (Diablo's dungeons)
++        // Iblis Engine (0371): but runs in a town place with a "runStep" (Hellfire's town jog), drawn with its town walk
+         if (STATLIST_UnitGetStatValue(pPlayer, STAT_STAMINA, 0)
+-            && !(IBLIS_ModClassTownWalk(pPlayer->dwClassId) && DUNGEON_IsRoomInTown(UNITS_GetRoom(pPlayer)))
++            && !(IBLIS_ModClassTownWalk(pPlayer->dwClassId) && DUNGEON_IsRoomInTown(UNITS_GetRoom(pPlayer))
++                 && !IBLIS_ModLevelRunStep(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer))))
+             && !(UNITS_GetRoom(pPlayer) && IBLIS_ModLevelWalkOnly(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer)))))
+         {
+             break;
