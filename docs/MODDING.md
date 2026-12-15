@@ -1163,6 +1163,31 @@ them to the game's file when it loads; without them a new character folder's ani
   changed: OK plays it, Cancel goes back without loading it. Since profiles save apart, this only happens when a
   profile's mods change or a character is moved by hand.
 
+### Row numbers
+
+A row's number in itemstatcost.txt, skills.txt, uniqueitems.txt, setitems.txt, magicprefix.txt, magicsuffix.txt and
+runes.txt is its place in the merged table: the `Id`/`ID` columns are labels the game doesn't read. A saved character
+keeps those numbers (an item's stats and affixes, its unique, set or runeword, its skills), and the rows mods add come
+after 1.14d's in load order, so adding a mod to a profile or reordering it used to renumber them.
+
+A profile keeps them (engine/platform/Mods.cpp, `KeepRowNumbers`; 0414). The first time a row a mod adds is merged,
+its place after 1.14d's last row goes into `Profiles\<profile>.ids`, by name (and which of the added rows with that
+name, for magicprefix's repeated names). Each later start puts every added row back at its place:
+
+- **Reordering mods** changes no number.
+- **Adding a mod** puts its rows after every row the profile already has.
+- **Removing a mod** leaves a blank row (`iblis-unused-<number>`) in each of its rows' places, so nothing after them
+  moves. An item that had one of its stats or affixes still has the number, which now names nothing.
+- **A patch that removes one of 1.14d's rows** (`*remove`) moves every row after it, so that table's places aren't
+  kept, and `-modreport` says so.
+
+Without a profile nothing is kept, and 1.14d's own rows never move. The file is written by the game; deleting it
+starts the profile's numbering again from the load order (its characters' items then follow the new numbers).
+
+Two profiles with the same mods can number their added rows differently, so the multiplayer lock takes the profile's
+row numbers too: players whose numbers differ are refused, as for different mods. A profile's numbers aren't sent to
+a joining player yet, so for now players need profiles that were set up the same way.
+
 ### D2R's game mode
 
 D2R 3.x plays a game as one of three versions: the base game, Lord of Destruction ("expansion" in its data) and Reign
