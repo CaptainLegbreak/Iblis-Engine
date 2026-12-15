@@ -1,0 +1,155 @@
+diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
+--- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-14 21:30:46.055094728 -0800
++++ b/Source/D2Client/ENGINE/Gfx.cpp	2026-12-14 21:30:20.125872049 -0800
+@@ -1,4 +1,5 @@
+ #include "IblisResolution.h"
++#include "../../../../engine/include/IblisMounted.h"   // Iblis Engine: mounted player modes (0408)
+ #include "D2LanguageNames.h"
+ #include "D2ItemTypes.h"
+ #include "D2StateIds.h"
+@@ -3549,6 +3550,25 @@
+ }
+ 
+ // 0x00470610
++// Iblis Engine: if this player's mount state changed since its art was loaded, drop the cached art (as a
++// shapeshift does, PLRSKILLS_ResetTransform) so the next load takes the mounted or on-foot set. The art is cached
++// per mode number, and mounting keeps the mode number (idle stays idle), so nothing else would reload it; this also
++// catches the dismount an attack makes on the game side (docs/MOUNTED_MODES.md). With nobody ever mounted the
++// generation stays 0 and this does nothing.
++void IBLIS_GfxSyncMount(D2UnitStrc* pUnit)
++{
++    static unsigned int snSeenGeneration = 0;
++    if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER)
++        return;
++    unsigned int nChangedId = 0xFFFFFFFF;
++    const unsigned int nGeneration = IBLIS_MountGeneration(&nChangedId);
++    if (nGeneration != snSeenGeneration && pUnit->dwUnitId == nChangedId)
++    {
++        snSeenGeneration = nGeneration;
++        GFX_ResetGfx(pUnit);
++    }
++}
++
+ void __fastcall GFX_RefreshUnitGfx(D2UnitStrc* pUnit, int nArg)
+ {
+     int nClassId;
+@@ -3569,6 +3589,7 @@
+     switch (nUnitType)
+     {
+     case UNIT_PLAYER:
++        IBLIS_GfxSyncMount(pUnit);   // Iblis Engine: reload the art set if the mount state changed (0408)
+         GFX_LoadGfxNodeSetByte(pUnit, nMode);
+         return;
+ 
+diff -ruN a/Source/D2Client/UI/CmdTbl.cpp b/Source/D2Client/UI/CmdTbl.cpp
+--- a/Source/D2Client/UI/CmdTbl.cpp	2026-12-14 21:30:46.289071277 -0800
++++ b/Source/D2Client/UI/CmdTbl.cpp	2026-12-14 21:30:20.126338976 -0800
+@@ -2333,7 +2333,16 @@
+     if ((unsigned short)pMsg->wParam == 'H')
+     {
+         if (D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit())
+-            IBLIS_SetPlayerMounted(pPlayer, !IBLIS_IsPlayerMounted(pPlayer));
++        {
++            const int bMounted = IBLIS_IsPlayerMounted(pPlayer);
++            // mount only from idle/walk/run (not mid-attack or mid-cast); dismount at any time
++            if (bMounted || IBLIS_MountedModeToken(pPlayer->dwAnimMode))
++            {
++                IBLIS_SetPlayerMounted(pPlayer, !bMounted);
++                IBLIS_GfxSyncMount(pPlayer);                                    // reload the art set now
++                UnitUpdateAnimRateAndVel(pPlayer, ".\\UI\\CmdTbl.cpp", __LINE__);   // and the AnimData record + speed
++            }
++        }
+         pMsg->bReturn = 1;
+         pMsg->lResult = 0;
+         SMsgBreakHandlerChain(pMsg);
+diff -ruN a/Source/D2Common/COMPOSIT/Composit.cpp b/Source/D2Common/COMPOSIT/Composit.cpp
+--- a/Source/D2Common/COMPOSIT/Composit.cpp	2026-12-14 21:30:46.289559738 -0800
++++ b/Source/D2Common/COMPOSIT/Composit.cpp	2026-12-14 21:29:57.719863786 -0800
+@@ -108,6 +108,15 @@
+ {
+     unsigned char nComponent = 0;
+ 
++    // Iblis Engine: a mounted player idles/walks/runs empty-handed (HTH): weapons are hidden while riding
++    // (docs/MOUNTED_MODES.md). Inert unless mounted.
++    if (nUnitType == UNIT_PLAYER && IBLIS_MountedModeToken(nMode) && IBLIS_IsPlayerMounted(pUnit))
++    {
++        if (pWeaponClassId)
++            *pWeaponClassId = COMPOSIT_GetWeaponClassIdFromCode((int)IBLIS_MOUNTED_WCLASS_HTH);
++        return (int)IBLIS_MOUNTED_WCLASS_HTH;
++    }
++
+     switch (nUnitType)
+     {
+     case 0:
+@@ -390,6 +399,10 @@
+   // Iblis Engine: a mod class's mode with no art of its own uses another mode's COF and AnimData record (its
+   // components table's "mode" rows, docs/MODDING.md "Component roles"): a mercenary-drawn class kicks with its attack.
+   if(cls>=7){const unsigned int dwArt=IBLIS_ModClassModeArt(cls,modeCode,(unsigned int)*weapon);if(dwArt)modeCode=dwArt;}
++  // Iblis Engine: a mounted player's idle/walk/run COF and AnimData record are the mounted ones (MN/MW/MR, HTH),
++  // so the horse layer, the 10-frame cycles and the mounted draw order all come from the mounted art
++  // (docs/MOUNTED_MODES.md). This one builder serves both the COF path (full) and the AnimData key. Inert unless mounted.
++  if(const unsigned int dwMount=IBLIS_MountedModeToken(mode)){if(IBLIS_IsPlayerMounted(unit)){modeCode=dwMount;*weapon=(int)IBLIS_MOUNTED_WCLASS_HTH;}}
+   COMPOSIT_FormatPathInto(path,clsCode,modeCode,weapon,"DATA\\GLOBAL\\CHARS",full,w,c,m);return;
+  }
+  case 1:{
+@@ -469,12 +482,29 @@
+ // render side (D2Client) and the timing side (D2Common) agree. 0xFFFFFFFF = nobody mounted, the default, under
+ // which every mounted hook is a no-op and the game behaves exactly as 1.14d.
+ static unsigned int gnIblisMountedPlayerId = 0xFFFFFFFF;
++static unsigned int gnIblisMountGeneration = 0;           // bumped on every mount state change (0408)
++static unsigned int gnIblisMountChangedId = 0xFFFFFFFF;   // the player whose state changed last
+ bool IBLIS_IsPlayerMounted(const D2UnitStrc* pUnit)
+ {
+-    return gnIblisMountedPlayerId != 0xFFFFFFFF && pUnit && pUnit->dwUnitId == gnIblisMountedPlayerId;
++    // players only: a monster with the same dwUnitId (monsters have their own id space) is never "mounted"
++    return gnIblisMountedPlayerId != 0xFFFFFFFF && pUnit && pUnit->dwUnitType == UNIT_PLAYER
++        && pUnit->dwUnitId == gnIblisMountedPlayerId;
+ }
+ void IBLIS_SetPlayerMounted(const D2UnitStrc* pUnit, int bMounted)
+ {
+-    if (pUnit)
+-        gnIblisMountedPlayerId = bMounted ? pUnit->dwUnitId : 0xFFFFFFFF;
++    if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER)
++        return;
++    const unsigned int nNew = bMounted ? pUnit->dwUnitId : 0xFFFFFFFF;
++    if (nNew != gnIblisMountedPlayerId)
++    {
++        gnIblisMountedPlayerId = nNew;
++        gnIblisMountChangedId = pUnit->dwUnitId;
++        ++gnIblisMountGeneration;
++    }
++}
++unsigned int IBLIS_MountGeneration(unsigned int* pChangedUnitId)
++{
++    if (pChangedUnitId)
++        *pChangedUnitId = gnIblisMountChangedId;
++    return gnIblisMountGeneration;
+ }
+diff -ruN a/Source/D2Common/DATATBLS/AnimTbls.cpp b/Source/D2Common/DATATBLS/AnimTbls.cpp
+--- a/Source/D2Common/DATATBLS/AnimTbls.cpp	2026-12-14 21:30:46.285866119 -0800
++++ b/Source/D2Common/DATATBLS/AnimTbls.cpp	2026-12-14 21:30:20.117778926 -0800
+@@ -1,6 +1,5 @@
+ #include "D2Structs.h"
+ #include "D2AnimData.h"
+-#include "../../../../engine/include/IblisMounted.h"   // Iblis Engine: mounted player modes (0404)
+ #include "FogApi.h"
+ #include "D2CommonApi.h"
+ #include "D2HellApi.h"
+@@ -145,17 +144,6 @@
+     int nWeaponClassCode = 0;
+     char szPath[8] = {};
+     D2Common_10884_COMPOSIT_unk(pUnit, nClassId, nMode, nUnitType, pInventory, szPath, &nWeaponClassCode, 0, 1);
+-    // Iblis Engine: a mounted player rides under MN/MW/MR + HTH (docs/MOUNTED_MODES.md). The AnimData key is
+-    // "<class><mode><wclass>" (e.g. "WQNUHTH"); remap the 2-char mode and 3-char weapon class. Inert unless mounted.
+-    if (unsigned int dwMountMode = IBLIS_MountedModeToken(nMode))
+-    {
+-        if (IBLIS_IsPlayerMounted(pUnit))
+-        {
+-            szPath[2] = (char)(dwMountMode & 0xFF);
+-            szPath[3] = (char)((dwMountMode >> 8) & 0xFF);
+-            szPath[4] = 'H'; szPath[5] = 'T'; szPath[6] = 'H'; szPath[7] = 0;
+-        }
+-    }
+     if (D2AnimDataRecordStrc* pFound = DATATBLS_GetAnimDataRecordFromPath(szPath))
+     {
+         return pFound;
