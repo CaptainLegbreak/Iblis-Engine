@@ -236,6 +236,11 @@ struct Mod
     bool bOpened = false;
     std::map<std::string, ZipEntry> aZip;  // .zip: lower-case name with backslashes -> entry
     std::string sCache;                    // .zip: where its files are unpacked, with a trailing backslash
+    // A folder mod's files, read once (FolderHasFile): their lower-case names, each ended by a zero, in one buffer,
+    // and the names' offsets in name order. 0 not read yet, 1 complete, 2 cut short (then the disk is asked).
+    std::string sDiskNames;
+    std::vector<unsigned int> aDiskNames;
+    int nDiskListed = 0;
     // manifest.json (E2); a mod without one is a classic mod: no rules, and its files replace the game's whole.
     bool bManifest = false;
     std::string sName, sVersion, sKind;
@@ -1966,6 +1971,71 @@ void ListFolder(const std::string& sRoot, const std::string& sSub, std::vector<s
     FindClose(hFind);
 }
 
+// A folder mod's files into one buffer of zero-ended lower-case names (ListFolder's names, without a string each:
+// on Windows every allocation is Storm's, and a big mod has tens of thousands of files). False when cut short.
+static bool ListFolderNames(const std::string& sRoot, const std::string& sSub, std::string& sNames, std::vector<unsigned int>& aOffsets, int nDepth)
+{
+    if (nDepth > 16 || aOffsets.size() > 200000)
+        return false;
+    WIN32_FIND_DATAA tData;
+    HANDLE hFind = FindFirstFileA((sRoot + sSub + "*").c_str(), &tData);
+    if (hFind == INVALID_HANDLE_VALUE)
+        return true;
+    bool bComplete = true;
+    do
+    {
+        const char* szName = tData.cFileName;
+        if (!std::strcmp(szName, ".") || !std::strcmp(szName, ".."))
+            continue;
+        if (tData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+        {
+            bComplete = ListFolderNames(sRoot, sSub + szName + "\\", sNames, aOffsets, nDepth + 1) && bComplete;
+            continue;
+        }
+        aOffsets.push_back(static_cast<unsigned int>(sNames.size()));
+        for (const char c : sSub)
+            sNames.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+        for (const char* p = szName; *p; ++p)
+            sNames.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(*p))));
+        sNames.push_back('\0');
+    } while (FindNextFileA(hFind, &tData));
+    FindClose(hFind);
+    return bComplete;
+}
+
+// Whether a folder mod has a file (sName relative to the mod, backslashes): looked up in the mod's file list, read
+// once on first use, instead of a disk check on every file the game opens (0411). A mod's files are taken to stay
+// as they were at start-up; a list cut short (ListFolderNames) falls back to the disk.
+static bool FolderHasFile(Mod& tMod, const std::string& sName)
+{
+    static std::mutex sLock;
+    std::lock_guard<std::mutex> tGuard(sLock);
+    if (!tMod.nDiskListed)
+    {
+        tMod.sDiskNames.reserve(1 << 20);
+        const bool bComplete = ListFolderNames(tMod.sPath, "", tMod.sDiskNames, tMod.aDiskNames, 0);
+        const char* szNames = tMod.sDiskNames.data();
+        std::sort(tMod.aDiskNames.begin(), tMod.aDiskNames.end(), [szNames](unsigned int a, unsigned int b) { return std::strcmp(szNames + a, szNames + b) < 0; });
+        tMod.nDiskListed = bComplete ? 1 : 2;
+    }
+    if (tMod.nDiskListed == 2)
+        return IsFile(tMod.sPath + sName);
+    char szKey[1024];
+    if (sName.size() >= sizeof(szKey))
+        return IsFile(tMod.sPath + sName);
+    size_t nKey = 0;   // lower case, doubled backslashes as one (as Windows reads a path)
+    for (const char c : sName)
+    {
+        if (c == '\\' && nKey && szKey[nKey - 1] == '\\')
+            continue;
+        szKey[nKey++] = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    szKey[nKey] = 0;
+    const char* szNames = tMod.sDiskNames.data();
+    const auto it = std::lower_bound(tMod.aDiskNames.begin(), tMod.aDiskNames.end(), szKey, [szNames](unsigned int a, const char* szWanted) { return std::strcmp(szNames + a, szWanted) < 0; });
+    return it != tMod.aDiskNames.end() && !std::strcmp(szNames + *it, szKey);
+}
+
 std::vector<std::string> ModFiles(Mod& tMod)
 {
     std::vector<std::string> aFiles;
@@ -2975,9 +3045,9 @@ extern "C" int IBLIS_ModFindFile(const char* szName, char* szOut, int nOutSize, 
         Mod& tMod = **it;
         if (tMod.eKind == Mod::Folder)
         {
-            const std::string sPath = tMod.sPath + sName;
-            if (!IsFile(sPath))
+            if (!FolderHasFile(tMod, sName))
                 continue;
+            const std::string sPath = tMod.sPath + sName;
             if (sPath.size() + 1 > static_cast<size_t>(nOutSize))
                 return 0;
             std::memcpy(szOut, sPath.c_str(), sPath.size() + 1);
