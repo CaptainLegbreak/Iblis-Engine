@@ -524,6 +524,15 @@ typedef struct IblisAutomap
     const unsigned char* pSol;  /* per square: SOL (2 blocks sight) */
     const unsigned char* pMegatiles;  /* its megatiles, [x * nMegaHeight + y], or null */
     int nMegaWidth, nMegaHeight;
+    /* since engine/patches/0397 (check nSize covers them), bDraw 0 only: what Diablo's DoVision lights (BFLAG_LIT), so
+     * the engine draws a monster only where it is lit (Diablo's DrawMonsterHelper; outside towns, Infravision aside).
+     * Fill pSeen (nWidth * nHeight, rows top first) with 1 for each square lit and 0 for the rest, from the local
+     * player's square and each of pViewers (nViewers squares, x then y: the other players in the level), nRadius
+     * squares (Diablo's _pLightRad, the local player's). Left untouched, every monster is drawn. */
+    unsigned char* pSeen;
+    int nRadius;
+    int nViewers;
+    const int* pViewers;
 } IblisAutomap;
 typedef void (*IblisAutomapFn)(const IblisAutomap* pMap);
 
