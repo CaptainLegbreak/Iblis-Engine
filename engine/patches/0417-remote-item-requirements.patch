@@ -1,0 +1,41 @@
+diff -ruN a/Source/D2Client/UNIT/CUnit.cpp b/Source/D2Client/UNIT/CUnit.cpp
+--- a/Source/D2Client/UNIT/CUnit.cpp	2026-12-16 06:07:46.484218990 -0800
++++ b/Source/D2Client/UNIT/CUnit.cpp	2026-12-16 06:07:44.642831407 -0800
+@@ -954,6 +954,7 @@
+     return pUnit->pDynamicPath ? PATH_GetYPosition(pUnit->pDynamicPath) : 0;
+ }
+ 
++extern D2UnitStrc* gpIblisClientPlayer;   // Iblis Engine (0417): D2Common ITEMS/Items.cpp
+ // 0x00463D90
+ inline void __fastcall CUNIT_SetPlayerUnit(D2UnitStrc* pUnit)
+ {
+@@ -971,6 +972,7 @@
+     }
+ 
+     gpPlayerUnit = pUnit;
++    gpIblisClientPlayer = pUnit;   // Iblis Engine (0417): for D2Common's ITEMS_CheckRequirements
+ }
+ 
+ // 0x00463DD0
+diff -ruN a/Source/D2Common/ITEMS/Items.cpp b/Source/D2Common/ITEMS/Items.cpp
+--- a/Source/D2Common/ITEMS/Items.cpp	2026-12-16 06:07:46.576832785 -0800
++++ b/Source/D2Common/ITEMS/Items.cpp	2026-12-16 06:07:44.641891931 -0800
+@@ -6388,11 +6388,18 @@
+ }
+ 
+ // Iblis Engine (engine/patches/0357): 0 when a mod enforces a requirement the unit's whole stat is below
++// Iblis Engine (0417): the client's own player (D2Client CUNIT_SetPlayerUnit sets it). A client knows another player's
++// stats only in part (Magic, Diablo's requirement for many items, never comes), so his items are taken as meeting a
++// mod's requirement there; the server enforces it for him (0357). Before, a client marked such an item of his unusable
++// and drew him without it (another player's Sorcerer without her staff)
++D2UnitStrc* gpIblisClientPlayer;
+ static int IBLIS_ModRequirementMet(D2UnitStrc* pItem, D2UnitStrc* pUnit)
+ {
+     IblisItemRequirement tReq;
+     if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER || !IBLIS_ItemModRequirement(pItem, pUnit, &tReq) || !tReq.bEnforced)
+         return 1;
++    if (!(pUnit->dwFlagEx & UNITFLAGEX_SERVERUNIT) && pUnit != gpIblisClientPlayer)   // 0417: another player, on a client
++        return 1;
+     return STATLIST_UnitGetStatValue(pUnit, tReq.nStat, 0) >= tReq.nValue;
+ }
+ 
