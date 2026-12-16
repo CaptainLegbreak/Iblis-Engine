@@ -1,0 +1,117 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-16 01:39:32.370694166 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-16 01:39:30.691666432 -0800
+@@ -1861,6 +1861,12 @@
+     return gpIblisClassicPanel != 0;
+ }
+ 
++// (0395) whether the local player's side panels are Diablo's now, for IblisResolution.h's layout
++extern "C" int IBLIS_ClassicPanels()
++{
++    return IBLIS_ClassicInventory();
++}
++
+ static int IBLIS_ClassicLeft() { return gnScreenWidth - gnPanelOffsetX - 640; }
+ static int IBLIS_ClassicTop() { return gnScreenHeight + gnPanelOffsetY - 480 + 40; }
+ 
+@@ -1903,6 +1909,18 @@
+ 
+ void __cdecl INV_LoadUiRecords()
+ {
++    // Iblis Engine (0395): the records again when the screen's size or the panels' offsets changed (the resolution
++    // changed in the options), as they were moved for the size they were loaded at: Diablo's panel followed the new
++    // size, its items stayed where the old one put them
++    static int s_anLoadedFor[4];
++    const int anNow[4] = { gnScreenWidth, gnScreenHeight, gnPanelOffsetX, gnPanelOffsetY };
++    if (anNow[0] != s_anLoadedFor[0] || anNow[1] != s_anLoadedFor[1] || anNow[2] != s_anLoadedFor[2] || anNow[3] != s_anLoadedFor[3])
++    {
++        for (int i = 0; i < 4; ++i)
++            s_anLoadedFor[i] = anNow[i];
++        gbUiRecordsLoaded = 0;
++        gbNpcUiRecordsLoaded = 0;
++    }
+     IBLIS_ClassicInventory();   // Iblis Engine: Diablo's or Diablo II's records (0087)
+     if (gpIblisClassicPanel != gpIblisClassicLoaded)
+     {
+@@ -9248,15 +9266,8 @@
+         }
+         if (gpIblisClassicCel)
+         {
+-            if (IBLIS_GetLayoutMode() == 2 && !IBLIS_IsHighResolution())
+-            {
+-                D2GFX_DrawBox(IBLIS_ClassicLeft() + 320, 0, gnScreenWidth, gnScreenHeight - 47, 0, 5);
+-                // Iblis Engine (engine/patches/0381): and the band below it beside Diablo I's control panel, 640 wide and centred,
+-                // which nothing else draws while the world stands aside (left showing whatever was there before: scrambled
+-                // colours at the screen's corner)
+-                D2GFX_DrawBox((gnScreenWidth + 640) / 2 > IBLIS_ClassicLeft() + 320 ? (gnScreenWidth + 640) / 2 : IBLIS_ClassicLeft() + 320,
+-                    gnScreenHeight - 47, gnScreenWidth, gnScreenHeight, 0, 5);
+-            }
++            // (0395) no black beside it any more: the world isn't moved aside for Diablo's panels (IblisResolution.h's
++            // IBLIS_PanelsAsHigh), so it is drawn all round them, as at a high resolution
+             tContext.pCelFile = gpIblisClassicCel;
+             tContext.nFrame = 0;
+             TEXTURE_CelDraw(&tContext, IBLIS_ClassicLeft() + 320, IBLIS_ClassicTop() + 352, -1, 5, 0);
+diff -ruN a/Source/Include/IblisResolution.h b/Source/Include/IblisResolution.h
+--- a/Source/Include/IblisResolution.h	2026-12-16 01:39:31.573671837 -0800
++++ b/Source/Include/IblisResolution.h	2026-12-16 01:39:30.689437218 -0800
+@@ -282,9 +282,19 @@
+ // at a high resolution. 1.14d's slide moves the view past the cells it has drawn, which its full-height panel
+ // hides; a high-resolution panel covers 320 of the width and 432 rows, so the view stays put and the world shows
+ // all around the panel. The client, the floor drawer and the wall drawer all use it.
++// Iblis Engine (0395): whether the local player's side panels are Diablo's (a mod class's classic inventory and
++// character sheet, 320 x 352, D2Client/UI/inv.cpp): they are laid out as at a high resolution at every size, the view
++// left where it is and the world drawn all round them, as Diablo II's at a high resolution, where a 1.14d slide
++// left the half beside them undrawn (shown black)
++extern "C" int IBLIS_ClassicPanels();
++inline int IBLIS_PanelsAsHigh()
++{
++    return IBLIS_IsHighResolution() || IBLIS_ClassicPanels();
++}
++
+ inline int IBLIS_SlideFor(int nWidth)
+ {
+-    return IBLIS_IsHighResolution() ? 0 : nWidth / 4;
++    return IBLIS_PanelsAsHigh() ? 0 : nWidth / 4;
+ }
+ 
+ // Iblis Engine: the world drawn down to the screen's bottom edge (engine/patches/0079): on while Diablo's control
+@@ -299,7 +309,7 @@
+ // across 640 or 800), a panel's 320 at a high resolution.
+ inline int IBLIS_PanelCoverFor(int nWidth)
+ {
+-    return IBLIS_FramedPanels() ? 400 : IBLIS_IsHighResolution() ? 320 : nWidth / 2;
++    return IBLIS_FramedPanels() ? 400 : IBLIS_PanelsAsHigh() ? 320 : nWidth / 2;
+ }
+ 
+ // The width the renderer leaves undrawn beside an open panel. 1.14d skips the world under the panel's whole
+@@ -307,26 +317,26 @@
+ // drawn everywhere and the panel over it.
+ inline int IBLIS_WorldCoverFor(int nWidth)
+ {
+-    return IBLIS_IsHighResolution() ? 0 : nWidth / 2;
++    return IBLIS_PanelsAsHigh() ? 0 : nWidth / 2;
+ }
+ 
+ // The column edges of the left and right side panels, for click and hover tests: 1.14d tests the screen's halves,
+ // which its panels fill; at a high resolution a panel is 320 columns at the screen's edge.
+ inline int IBLIS_LeftPanelEdge(int nWidth)
+ {
+-    return IBLIS_FramedPanels() ? 400 : IBLIS_IsHighResolution() ? 320 : nWidth / 2;
++    return IBLIS_FramedPanels() ? 400 : IBLIS_PanelsAsHigh() ? 320 : nWidth / 2;
+ }
+ 
+ inline int IBLIS_RightPanelEdge(int nWidth)
+ {
+-    return IBLIS_FramedPanels() ? nWidth - 400 : IBLIS_IsHighResolution() ? nWidth - 320 : nWidth / 2;
++    return IBLIS_FramedPanels() ? nWidth - 400 : IBLIS_PanelsAsHigh() ? nWidth - 320 : nWidth / 2;
+ }
+ 
+ // Whether row nY is on an open panel's rows: every row at 800x600 and below and in -hud's framed panels, the panel's
+ // 432 at other high resolutions.
+ inline int IBLIS_InPanelRows(int nY, int nHeight)
+ {
+-    return !IBLIS_IsHighResolution() || IBLIS_FramedPanels() || (nY >= (nHeight - 480) / 2 && nY < (nHeight - 480) / 2 + 432);
++    return !IBLIS_PanelsAsHigh() || IBLIS_FramedPanels() || (nY >= (nHeight - 480) / 2 && nY < (nHeight - 480) / 2 + 432);
+ }
+ 
+ // Software-drawing helpers for engine UI built from the game's own art (D2Gdi/Src/gdiCore.cpp; GDI only).
