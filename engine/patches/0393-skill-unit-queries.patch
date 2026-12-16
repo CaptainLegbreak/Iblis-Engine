@@ -1,0 +1,45 @@
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-15 21:18:14.297937087 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-15 21:18:12.361200388 -0800
+@@ -3257,6 +3257,41 @@
+     return 1;
+ }
+ 
++// Iblis Engine (0393): from a skill.cast behaviour, a unit's stat (an itemstatcost.txt row, by name; its items' and
++// states' included), or -1 (no such unit or stat): a monster's magic resistance, as Hellfire's Berserk asks it
++extern "C" int IBLIS_SkillUnitStat(int nUnitType, unsigned int nUnitId, const char* szStat)
++{
++    D2UnitStrc* pTarget = IBLIS_SkillUnit(nUnitType, nUnitId);
++    const int nStat = szStat && *szStat ? IBLIS_SkillLink(sgptDataTables->pItemStatCostLinker, szStat) : -1;
++    if (!pTarget || nStat < 0)
++        return -1;
++    return STATLIST_UnitGetStatValue(pTarget, nStat, 0);
++}
++
++int __fastcall MONSTERUNIQUE_CheckMonTypeFlag(D2UnitStrc* pUnit, int nFlag); // 0x005A0180
++// Iblis Engine (0393): from a skill.cast behaviour, what a monster is: its monstats.txt row's Id (*pszClass, when asked)
++// and IBLIS_MONSTER_* flags (a superunique or unique, a champion, a minion, a player's own: his pet or summon); -1 for
++// a unit that isn't a monster
++extern "C" int IBLIS_SkillUnitMonster(int nUnitType, unsigned int nUnitId, const char** pszClass)
++{
++    D2UnitStrc* pTarget = IBLIS_SkillUnit(nUnitType, nUnitId);
++    if (!pTarget || pTarget->dwUnitType != UNIT_MONSTER)
++        return -1;
++    if (pszClass)
++        *pszClass = FOG_GetLinkNodeText(sgptDataTables->pMonStatsLinker, pTarget->dwClassId, 0);
++    int nFlags = 0;
++    if (MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 2 | 8))   // superunique, unique
++        nFlags |= 1;
++    if (MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 4))   // champion
++        nFlags |= 2;
++    if (MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 16))   // minion
++        nFlags |= 4;
++    D2UnitStrc* pOwner = SUNIT_GetOwner(gpIblisSkillGame, pTarget);
++    if (pOwner && pOwner != pTarget && pOwner->dwUnitType == UNIT_PLAYER)
++        nFlags |= 8;
++    return nFlags;
++}
++
+ // a unit's life and most life, whole points (the caster's own included)
+ extern "C" int IBLIS_SkillUnitLife(int nUnitType, unsigned int nUnitId, int* pnLife, int* pnMaxLife)
+ {
