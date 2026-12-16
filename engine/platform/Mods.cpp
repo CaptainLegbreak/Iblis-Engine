@@ -3885,6 +3885,14 @@ extern "C" int IBLIS_ModLevelWalkOnly(int nLevelId)
 // Whether players move in Diablo's eight directions in level nLevelId ("eightWays": true, Diablo's places): each leg of a
 // player's walk is made a diagonal and a straight part (D2Common/PATH/Path.cpp PATH_CalculatePath, engine/patches/0363).
 // 0 everywhere else.
+// Whether level nLevelId is a place with a "hitRule" (0316): Diablo's combat, where every hit plays the struck unit's
+// hit sound as Diablo's PlayEffect and StartPlrHit do, even while another of its sounds plays (engine/patches/0399)
+extern "C" int IBLIS_ModLevelHitRule(int nLevelId)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    return pPlace && !pPlace->sHitRule.empty() ? 1 : 0;
+}
+
 extern "C" int IBLIS_ModLevelEightWays(int nLevelId)
 {
     const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
