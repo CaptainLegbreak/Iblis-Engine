@@ -6632,6 +6632,26 @@ extern "C" int IBLIS_ModD1SquareSet(int nLevelId, int nSet, int bOn)
 // A Diablo I place's own map (its "d1" "automap" behaviour, engine/patches/0309): the client's call each frame (bDraw 0,
 // the player's sight) and while the automap is open (bDraw 1, the map drawn through pfnLine and pfnPixel). 0 when the
 // level is no place with one, so Diablo II's automap is drawn.
+// Diablo's sight for its monsters (engine/patches/0397): the client gives the viewers before each look (bDraw 0); the
+// behaviour fills the lit squares, which the client then asks for each monster it draws. A square of a level the last
+// look didn't fill counts as seen.
+static unsigned char s_abD1Seen[IBLIS_LEVEL_MAX * IBLIS_LEVEL_MAX];
+static int s_nD1SeenLevel = -1, s_nD1SeenWidth, s_nD1SeenHeight;
+static int s_nD1SeenRadius = 10, s_nD1SeenViewers, s_anD1SeenViewers[2 * 15];
+extern "C" void IBLIS_ModD1SetViewers(int nRadius, const int* pSquares, int nCount)
+{
+    s_nD1SeenRadius = nRadius;
+    s_nD1SeenViewers = nCount < 0 ? 0 : nCount > 15 ? 15 : nCount;
+    for (int i = 0; i < 2 * s_nD1SeenViewers; ++i)
+        s_anD1SeenViewers[i] = pSquares[i];
+}
+extern "C" int IBLIS_ModD1SquareSeen(int nLevelId, int nSquareX, int nSquareY)
+{
+    if (nLevelId != s_nD1SeenLevel || nSquareX < 0 || nSquareY < 0 || nSquareX >= s_nD1SeenWidth || nSquareY >= s_nD1SeenHeight)
+        return 1;
+    return s_abD1Seen[nSquareX + s_nD1SeenWidth * nSquareY] != 0;
+}
+
 extern "C" int IBLIS_ModD1Automap(int nLevelId, unsigned int nGameSeed, int bDraw, int nX256, int nY256, int nDir, int nLeft, int nTop,
                                   int nRight, int nBottom, void (*pfnLine)(int, int, int, int, int), void (*pfnPixel)(int, int, int))
 {
@@ -6666,7 +6686,22 @@ extern "C" int IBLIS_ModD1Automap(int nLevelId, unsigned int nGameSeed, int bDra
     tMap.pMegatiles = pD1->pMegatiles;
     tMap.nMegaWidth = pD1->nMegaWidth;
     tMap.nMegaHeight = pD1->nMegaHeight;
+    if (!bDraw)   // 0397: the lit squares, 0xFF until the behaviour fills them
+    {
+        tMap.pSeen = s_abD1Seen;
+        tMap.nRadius = s_nD1SeenRadius;
+        tMap.nViewers = s_nD1SeenViewers;
+        tMap.pViewers = s_anD1SeenViewers;
+        s_abD1Seen[0] = 0xFF;
+        s_nD1SeenLevel = -1;
+    }
     reinterpret_cast<IblisAutomapFn>(it->second.pfn)(&tMap);
+    if (!bDraw && s_abD1Seen[0] != 0xFF)
+    {
+        s_nD1SeenLevel = nLevelId;
+        s_nD1SeenWidth = pD1->nWidth;
+        s_nD1SeenHeight = pD1->nHeight;
+    }
     return 1;
 }
 

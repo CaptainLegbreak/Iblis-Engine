@@ -1,0 +1,88 @@
+diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
+--- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-16 02:40:09.894775190 -0800
++++ b/Source/D2Client/ENGINE/Gfx.cpp	2026-12-16 02:40:07.823134456 -0800
+@@ -4022,6 +4022,7 @@
+ // (a states.txt row a mod adds) in a mod place, a monster standing where it would be drawn darker than half light is
+ // drawn at full light in Diablo II's red (states.txt red's colorshift, 100), as Diablo I draws a monster through
+ // Infravision in its red light table (scrollrt.cpp DrawMonster: _pInfraFlag, nLVal > 8)
++extern "C" int IBLIS_D1MonsterUnseen(D2UnitStrc* pUnit);   // Unknown_0045AE90.cpp (0397)
+ static int IBLIS_InfravisionOn(void)
+ {
+     static int snState = -2;
+@@ -4063,7 +4064,9 @@
+         bRestoreTown = 1;
+         bPerspective = 0;
+     }
+-    if (!GFX_IsUnitOnScreen(pUnit, nDrawX, nDrawY, 1, 0))
++    // Iblis Engine (0397): a monster where no player's Diablo sight reaches isn't drawn (nor picked under the cursor,
++    // which drawing decides), unless Infravision shows it (0380)
++    if (!GFX_IsUnitOnScreen(pUnit, nDrawX, nDrawY, 1, 0) || (nUnitType == UNIT_MONSTER && IBLIS_D1MonsterUnseen(pUnit) && !IBLIS_InfravisionOn()))
+     {
+         if (bRestoreTown) D2GFX_SetTownMode(nTown);
+         return 0;
+diff -ruN a/Source/D2Client/Unknown_0045AE90.cpp b/Source/D2Client/Unknown_0045AE90.cpp
+--- a/Source/D2Client/Unknown_0045AE90.cpp	2026-12-16 02:40:09.680679107 -0800
++++ b/Source/D2Client/Unknown_0045AE90.cpp	2026-12-16 02:40:07.822304313 -0800
+@@ -61,11 +61,61 @@
+     return IBLIS_ModD1Automap(DUNGEON_GetLevelIdFromRoom(pRoom), pRoom->pDrlgRoom->ptDrlgLevel->pDrlg->dwGameLowSeed, bDraw, nX256, nY256,
+         snDir, 0, 0, gnScreenWidth, gnScreenHeight, IBLIS_D1MapLine, IBLIS_D1MapPixel);
+ }
+-// Each frame: what the player sees joins the place's map (0309)
++// Iblis Engine (0397): Diablo's sight for its monsters. The behaviour's look (below) also marks the squares Diablo's
++// DoVision lights (BFLAG_LIT), from the local player and the other players in the level, at Diablo's light radius
++// (_pLightRad: the place's "playerLight" and the items' light, 2 to 15); a monster on a square not lit is not drawn
++// (scrollrt.cpp DrawMonsterHelper), so a shut door hides what is behind it until it opens
++extern "C" void IBLIS_ModD1SetViewers(int nRadius, const int* pSquares, int nCount);
++extern "C" int IBLIS_ModD1SquareSeen(int nLevelId, int nSquareX, int nSquareY);
++extern "C" int IBLIS_ModPlacePlayerLight(int nLevelId);
++extern int gnIblisPlayerLightDelta;
++extern D2UnitStrc* gapClientUnitTable[6 * 0x80];
++static int IBLIS_D1Square(D2UnitStrc* pUnit, D2ActiveRoomStrc* pRoom, int* pX, int* pY)
++{
++    if (!pRoom || !pRoom->pDrlgRoom || !pRoom->pDrlgRoom->ptDrlgLevel)
++        return 0;
++    const int nCX = UNITS_GetClientCoordX(pUnit), nCY = UNITS_GetClientCoordY(pUnit);
++    *pX = ((8 * nCX + 16 * nCY - 256 * 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosX) / 2) >> 8;
++    *pY = ((16 * nCY - 8 * nCX - 256 * 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosY) / 2) >> 8;
++    return 1;
++}
++// Each frame: what the player sees joins the place's map (0309), and what the players see is lit (0397)
+ extern "C" void IBLIS_D1MapLook()
+ {
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    D2ActiveRoomStrc* pRoom = pPlayer ? UNITS_GetRoom(pPlayer) : 0;
++    if (pRoom)
++    {
++        const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
++        int nRadius = IBLIS_ModPlacePlayerLight(nLevelId);
++        nRadius = (nRadius > 0 ? nRadius : 10) + gnIblisPlayerLightDelta;
++        nRadius = nRadius < 2 ? 2 : nRadius > 15 ? 15 : nRadius;
++        int anSquares[2 * 15];
++        int nCount = 0;
++        for (int i = 0; i < 0x80 && nCount < 15; ++i)
++            for (D2UnitStrc* pOther = gapClientUnitTable[i]; pOther && nCount < 15; pOther = pOther->pListNext)
++            {
++                D2ActiveRoomStrc* pOtherRoom = pOther != pPlayer ? UNITS_GetRoom(pOther) : 0;
++                if (pOtherRoom && DUNGEON_GetLevelIdFromRoom(pOtherRoom) == nLevelId
++                    && IBLIS_D1Square(pOther, pOtherRoom, &anSquares[2 * nCount], &anSquares[2 * nCount + 1]))
++                    ++nCount;
++            }
++        IBLIS_ModD1SetViewers(nRadius, anSquares, nCount);
++    }
+     IBLIS_D1Map(0);
+ }
++// Whether a monster isn't drawn: alive (not a corpse), in a Diablo I place outside its towns, on a square no player's
++// sight lights; 0 wherever the place's behaviour gave no sight
++extern "C" int IBLIS_D1MonsterUnseen(D2UnitStrc* pUnit)
++{
++    if (!pUnit || pUnit->dwUnitType != 1 || !gpIblisD1Level || pUnit->dwAnimMode == 12)
++        return 0;
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
++    int nX, nY;
++    if (!pRoom || DUNGEON_IsRoomInTown(pRoom) || !IBLIS_D1Square(pUnit, pRoom, &nX, &nY))
++        return 0;
++    return !IBLIS_ModD1SquareSeen(DUNGEON_GetLevelIdFromRoom(pRoom), nX, nY);
++}
+ 
+ struct D2UnitStrc;
+ 
