@@ -616,7 +616,6 @@ extern "C" void IBLIS_SDL_PresentLayers(const unsigned char* pWorld, int nWorldW
 
     PlaceFrame(nWidth, nHeight);
     SDL_SetTextureScaleMode(spHud, gtFrameRect.w == nWidth ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_PIXELART);
-    SDL_SetTextureScaleMode(spWorld, SDL_SCALEMODE_LINEAR);
     // The world centred on the HUD's rectangle, one HUD pixel covering nNum / nDen world pixels as in the game
     // (IblisResolution.h's IBLIS_HudLayerScale): it fills the screen, and the HUD fits in it (by its width on a 5:4
     // screen, the world showing above and below).
@@ -627,6 +626,9 @@ extern "C" void IBLIS_SDL_PresentLayers(const unsigned char* pWorld, int nWorldW
         fDen = static_cast<float>(nWidth);
     }
     const float fScale = gtFrameRect.w / nWidth * fDen / fNum;   // screen pixels per world pixel
+    // the world drawn at the screen's size (-hudlayer) is smoothed; one scaled up (a place's world zoom, 0419) keeps its
+    // pixels sharp, as the classic zoom's frame does
+    SDL_SetTextureScaleMode(spWorld, fScale > 1.01f ? SDL_SCALEMODE_PIXELART : SDL_SCALEMODE_LINEAR);
     SDL_FRect tWorld;
     tWorld.w = nWorldWidth * fScale;
     tWorld.h = nWorldHeight * fScale;
