@@ -1,0 +1,42 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-15 17:59:00.380650669 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-15 17:58:58.672434204 -0800
+@@ -1680,6 +1680,20 @@
+     return IBLIS_ModLevelResistPenalty(pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0);
+ }
+ 
++// Iblis Engine (0388): a player whose items give a mod's stat named item_d1allreszero has fire, lightning and magic
++// resistance 0, whatever else he wears, below or above it (Hellfire's ISPL_ALLRESZERO, CalcPlrItemVals: Gotterdamerung,
++// Armor of Gloom); his cold, poison and physical are left as they are, as Diablo has none of them.
++static int SUNITDMG_IblisZeroResistance(Context* c, Record* r, int nResistance)
++{
++    static int s_nStat = -2;
++    if (s_nStat == -2)
++        s_nStat = IBLIS_StatIdByName("item_d1allreszero");
++    if (s_nStat < 0 || c->defenderFlag || !c->defender || c->defender->dwUnitType != UNIT_PLAYER
++        || (r->resistanceStat != STAT_FIRERESIST && r->resistanceStat != STAT_LIGHTRESIST && r->resistanceStat != STAT_MAGICRESIST))
++        return nResistance;
++    return STATLIST_UnitGetStatValue(c->defender, s_nStat, 0) > 0 ? 0 : nResistance;
++}
++
+ // 0x0057BE00
+ static int __cdecl SUNITDMG_GetEffectiveResistance(Context* c,Record* r)
+ {
+@@ -1706,7 +1720,7 @@
+         {
+             resistance=-100;
+         }
+-        return resistance;
++        return SUNITDMG_IblisZeroResistance(c,r,resistance);
+     }
+     else
+     {
+@@ -1724,7 +1738,7 @@
+         {
+             resistance=0;
+         }
+-        return resistance;
++        return SUNITDMG_IblisZeroResistance(c,r,resistance);
+     }
+ }
+ 
