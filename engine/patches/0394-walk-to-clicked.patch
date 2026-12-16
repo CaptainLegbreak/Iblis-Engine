@@ -1,0 +1,20 @@
+diff -ruN a/Source/D2Game/PLAYER/PlrMsg.cpp b/Source/D2Game/PLAYER/PlrMsg.cpp
+--- a/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-16 01:39:30.529900531 -0800
++++ b/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-16 01:39:28.648130537 -0800
+@@ -970,9 +970,15 @@
+ }
+ 
+ // 0x00548A50
++extern "C" int IBLIS_ModLevelRunStep(int nLevelId);   // Iblis Engine: engine/platform/Mods.cpp (0371)
+ static void __stdcall PLRMSG_RunToUnitAndInteract(int nInteractSkill, D2GameStrc* pGame, D2UnitStrc* pPlayer, int nUnitType, int nUnitGUID)
+ {
+-    StartModeID(pGame, pPlayer, 0, 3, nUnitType, nUnitGUID, 0);
++    // Iblis Engine (0394): in a town place with a "runStep" (Diablo's Old Tristram, where a player runs only as he
++    // chooses to), the walk to a unit clicked on (a townsman, an object, an item, a monster) is a walk, not 1.14d's run
++    // (Diablo walks a player to what he clicks); a place that says "walkOnly" already walks it (0315)
++    D2ActiveRoomStrc* pIblisRoom = UNITS_GetRoom(pPlayer);
++    const int nIblisMode = pIblisRoom && IBLIS_ModLevelRunStep(DUNGEON_GetLevelIdFromRoom(pIblisRoom)) ? 2 : 3;
++    StartModeID(pGame, pPlayer, 0, nIblisMode, nUnitType, nUnitGUID, 0);
+     UNITS_SetInteractData(pPlayer, nInteractSkill, nUnitType, nUnitGUID);
+ }
+ 
