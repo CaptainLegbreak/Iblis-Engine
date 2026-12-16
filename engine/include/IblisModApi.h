@@ -912,7 +912,17 @@ typedef struct IblisEngine
      * watches), else at that square itself. 1 when cast. */
     int (*ObjectTrapAt)(const char* szSkill, int nSkillLevel, int nCasterLevel, int nSquareX, int nSquareY, int nFrames,
                         int nTargetX, int nTargetY);
+    /* engine/patches/0393, from a skill.cast behaviour: a unit's stat (an itemstatcost.txt row's name; its items' and
+     * states' included), -1 for no such unit or stat; and what a monster is: its monstats.txt row's Id in *pszClass
+     * (when asked) and IBLIS_MONSTER_* flags, -1 for a unit that isn't a monster (Hellfire's Berserk passes over
+     * uniques, Diablo, a player's golem and the magic-immune). */
+    int (*SkillUnitStat)(int nUnitType, unsigned int nUnitId, const char* szStat);
+    int (*SkillUnitMonster)(int nUnitType, unsigned int nUnitId, const char** pszClass);
 } IblisEngine;
+#define IBLIS_MONSTER_UNIQUE 1     /* SkillUnitMonster (0393): a superunique or a unique */
+#define IBLIS_MONSTER_CHAMPION 2
+#define IBLIS_MONSTER_MINION 4
+#define IBLIS_MONSTER_PLAYERS 8    /* a player's own: his pet or summon */
 #define IBLIS_STAT_SET 0
 #define IBLIS_STAT_ADD 1
 #define IBLIS_STAT_PERCENT 2
