@@ -90,6 +90,7 @@ struct ZipEntry
     std::uint32_t nLocalOffset = 0;
     std::uint32_t nPacked = 0;
     std::uint32_t nSize = 0;
+    std::uint32_t nCrc = 0;      // the file's CRC-32, as the central directory gives it (the content lock reads it)
     std::uint16_t nMethod = 0;   // 0 stored, 8 deflated
 };
 
@@ -468,6 +469,7 @@ void ReadZip(Mod& tMod)
         tEntry.nMethod = U16(&aDir[nAt + 10]);
         tEntry.nPacked = U32(&aDir[nAt + 20]);
         tEntry.nSize = U32(&aDir[nAt + 24]);
+        tEntry.nCrc = U32(&aDir[nAt + 16]);
         tEntry.nLocalOffset = U32(&aDir[nAt + 42]);
         const std::string sName(reinterpret_cast<const char*>(&aDir[nAt + 46]), nNameLength);
         if (!(nFlags & 1) && !sName.empty() && sName.back() != '/' && sName.back() != '\\' && sName.find("..") == std::string::npos)
@@ -9346,6 +9348,30 @@ std::uint64_t Fnv64(const void* pData, size_t nSize, std::uint64_t nHash)
     return nHash;
 }
 
+// The CRC-32 a zip file gives its entries (polynomial 0xEDB88320), for the content lock: a folder or .mpq mod's file is
+// read and summed; a .zip mod's is taken from its central directory, so the same files lock alike however packed
+std::uint32_t Crc32(const void* pData, size_t nSize)
+{
+    static std::uint32_t aTable[256];
+    static bool bTable = false;
+    if (!bTable)
+    {
+        for (std::uint32_t i = 0; i < 256; ++i)
+        {
+            std::uint32_t c = i;
+            for (int k = 0; k < 8; ++k)
+                c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            aTable[i] = c;
+        }
+        bTable = true;
+    }
+    const unsigned char* p = static_cast<const unsigned char*>(pData);
+    std::uint32_t c = 0xFFFFFFFFu;
+    for (size_t i = 0; i < nSize; ++i)
+        c = aTable[(c ^ p[i]) & 0xFF] ^ (c >> 8);
+    return c ^ 0xFFFFFFFFu;
+}
+
 struct ContentLock
 {
     bool bReady = false;
@@ -9392,7 +9418,9 @@ const ContentLock& Lock()
             sLock.sExempt += "  " + pMod->sId + " " + sVersion + ", " + sKind + "\r\n";
             continue;
         }
-        // The mod's files by name, each name and its bytes; manifest.json too (the rules and the version).
+        // The mod's files by name, each name, size and CRC-32; manifest.json too (the rules and the version). A .zip
+        // mod's sizes and sums come from its central directory, unread: summing its bytes meant unpacking the whole
+        // mod into the cache on the first join, which with a big mod outlasted the join's wait.
         std::vector<std::string> aFiles = ModFiles(*pMod);
         if (pMod->bManifest)
             aFiles.push_back("manifest.json");
@@ -9403,11 +9431,23 @@ const ContentLock& Lock()
         std::uint64_t nHash = 0xCBF29CE484222325ull;
         for (const std::string& sFile : aFiles)
         {
-            const std::string sBytes = sFile == "manifest.json" ? ManifestText(*pMod) : ReadModFile(*pMod, sFile);
-            const std::uint64_t nSize = sBytes.size();
+            std::uint64_t nSize = 0;
+            std::uint32_t nCrc = 0;
+            const auto itZip = pMod->eKind == Mod::Zip && sFile != "manifest.json" ? pMod->aZip.find(sFile) : pMod->aZip.end();
+            if (itZip != pMod->aZip.end())
+            {
+                nSize = itZip->second.nSize;
+                nCrc = itZip->second.nCrc;
+            }
+            else
+            {
+                const std::string sBytes = sFile == "manifest.json" ? ManifestText(*pMod) : ReadModFile(*pMod, sFile);
+                nSize = sBytes.size();
+                nCrc = Crc32(sBytes.data(), sBytes.size());
+            }
             nHash = Fnv64(sFile.data(), sFile.size() + 1, nHash);
             nHash = Fnv64(&nSize, sizeof(nSize), nHash);
-            nHash = Fnv64(sBytes.data(), sBytes.size(), nHash);
+            nHash = Fnv64(&nCrc, sizeof(nCrc), nHash);
         }
         const std::string sLine = pMod->sId + " " + sVersion + " " + Hex(nHash, 16);
         sLock.sText += sLine + "\r\n";
