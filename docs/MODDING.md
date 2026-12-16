@@ -1448,7 +1448,10 @@ file, in the load order. `visual` mods may differ per player. `server` mods run 
 don't need them; the host's game list (Crossroads) names them so a player knows what to expect.
 
 - **The lock** is one line per gameplay mod in load order, `id version hash`, where the hash covers every file's
-  name, size and bytes (manifest.json and a native library included). A classic mod (no manifest) is gameplay. Its
+  name, size and CRC-32 (manifest.json and a native library included). A `.zip` mod's sizes and CRC-32s come from
+  its central directory without unpacking anything (2026-12-16: summing its bytes unpacked the whole mod on the first
+  join, 42 s for the Darkening's 744 MB, and the join timed out); a folder's or `.mpq`'s files are read and summed,
+  so the same files lock alike packed or not. A classic mod (no manifest) is gameplay. Its
   32-bit token goes in the join packet; the full text is in `-modreport`.
 - **No separate table hash.** The merged tables follow from the mods' files and the player's own 1.14d tables, so
   equal locks give equal tables when the base game is 1.14d (checked on first run, docs/ARCHITECTURE.md F8). A
