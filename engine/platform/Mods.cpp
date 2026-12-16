@@ -2310,6 +2310,14 @@ void LoadNatives(ModState& tState)
             const auto itEntry = pMod->aZip.find(sKey);
             if (itEntry != pMod->aZip.end())
                 sPath = Unpack(*pMod, sKey, itEntry->second);
+            // the rest of the library's own folder too (not its subfolders), so a library it loads from beside itself,
+            // or a file it reads there, is found as in a folder mod (the Darkening's darkening_diablo.dll)
+            const size_t nSlash = sKey.rfind('\\');
+            const std::string sFolder = nSlash == std::string::npos ? std::string() : sKey.substr(0, nSlash + 1);
+            for (const auto& tFile : pMod->aZip)
+                if (tFile.first != sKey && tFile.first.compare(0, sFolder.size(), sFolder) == 0
+                    && tFile.first.find('\\', sFolder.size()) == std::string::npos)
+                    Unpack(*pMod, tFile.first, tFile.second);
         }
         else
             Fail(sWho + " is an .mpq with a native library: native libraries load from a folder or a .zip mod.");
