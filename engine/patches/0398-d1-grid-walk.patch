@@ -1,0 +1,120 @@
+diff -ruN a/Source/D2Common/PATH/Path.cpp b/Source/D2Common/PATH/Path.cpp
+--- a/Source/D2Common/PATH/Path.cpp	2026-12-16 03:40:29.472844239 -0800
++++ b/Source/D2Common/PATH/Path.cpp	2026-12-16 03:40:28.078214346 -0800
+@@ -1050,6 +1050,37 @@
+ // straight nor diagonal on the sub-tile grid becomes a diagonal part and a straight part (IBLIS_PathEightLeg). Both
+ // sides compute the walk here, so they agree.
+ extern "C" int IBLIS_ModLevelEightWays(int nLevelId);   // engine/platform/Mods.cpp
++// Iblis Engine (engine/patches/0398): Diablo's grid. Every point of such a walk is where a Diablo square stands: the
++// sub-tile 2 x square + 1 from the level's corner (5 x its position), as the engine places Diablo's units; a point
++// elsewhere goes to its square's (the sub-tile's square, as Diablo takes the square under the cursor). So the walk
++// starts (after at most one sub-tile to a square: the one he was stepping into, as Diablo ends the step under way
++// before it turns; standing, the one toward his way), turns and ends on squares, each part whole squares in one of the
++// eight directions, as Diablo's players step square by square (devilution player.cpp StartWalk, PM_DoWalk).
++static int gnIblisGridX = -1, gnIblisGridY = -1;   // the level's corner + 1, while a walk is made; -1 none
++static inline unsigned short IBLIS_GridSnap(int nValue, int nGrid)
++{
++    return (unsigned short)(((nValue - nGrid) & 1) ? nValue + 1 : nValue);
++}
++static inline int IBLIS_Sign(int n)
++{
++    return n > 0 ? 1 : n < 0 ? -1 : 0;
++}
++// the square each of the last few walks made in such a place stepped into first, by its path: a walk stopped mid-step
++// (a new click stops it first) has no points left to tell which way it was going
++static struct { D2DynamicPathStrc* pPath; D2PathPointStrc tSquare; } gaIblisStep[16];
++static int gnIblisStepNext;
++static D2PathPointStrc* IBLIS_PathStep(D2DynamicPathStrc* pPath, int bMake)
++{
++    for (int i = 0; i < 16; ++i)
++        if (gaIblisStep[i].pPath == pPath)
++            return &gaIblisStep[i].tSquare;
++    if (!bMake)
++        return 0;
++    D2PathPointStrc* pStep = &gaIblisStep[gnIblisStepNext].tSquare;
++    gaIblisStep[gnIblisStepNext].pPath = pPath;
++    gnIblisStepNext = (gnIblisStepNext + 1) & 15;
++    return pStep;
++}
+ static int IBLIS_PathLegClear(D2DynamicPathStrc* pPath, D2PathPointStrc tFrom, D2PathPointStrc tTo)
+ {
+     const int nStepX = tTo.X > tFrom.X ? 1 : tTo.X < tFrom.X ? -1 : 0;
+@@ -1094,6 +1125,11 @@
+             D2PathPointStrc tMid;
+             tMid.X = (unsigned short)(tFrom.X + nDx / 2);
+             tMid.Y = (unsigned short)(tFrom.Y + nDy / 2);
++            if (gnIblisGridX >= 0)   // 0398: on a square, as both ends are
++            {
++                tMid.X = (unsigned short)(tFrom.X + 2 * (nDx / 4));
++                tMid.Y = (unsigned short)(tFrom.Y + 2 * (nDy / 4));
++            }
+             nOut = IBLIS_PathEightLeg(pPath, tFrom, tMid, aOut, nOut, nMax, nDepth + 1);
+             if (nOut >= nMax)
+                 return nOut;
+@@ -1112,10 +1148,49 @@
+         nMax = 78;
+     int nOut = 0;
+     D2PathPointStrc tCur = tStart;
++    if (gnIblisGridX >= 0 && nPoints > 0)   // 0398: first to the square he is stepping into
++    {
++        const int nWayX = IBLIS_GridSnap(pPath->PathPoints[0].X, gnIblisGridX), nWayY = IBLIS_GridSnap(pPath->PathPoints[0].Y, gnIblisGridY);
++        const D2PathPointStrc* pStep = IBLIS_PathStep(pPath, 0);
++        const int bStep = pStep && pStep->X - tStart.X <= 1 && tStart.X - pStep->X <= 1 && pStep->Y - tStart.Y <= 1 && tStart.Y - pStep->Y <= 1;
++        D2PathPointStrc tSquare = tStart;
++        if ((tStart.X - gnIblisGridX) & 1)
++        {
++            const int nTo = bStep && pStep->X != tStart.X ? pStep->X : nWayX;
++            tSquare.X = (unsigned short)(tStart.X + (nTo > tStart.X ? 1 : -1));
++        }
++        if ((tStart.Y - gnIblisGridY) & 1)
++        {
++            const int nTo = bStep && pStep->Y != tStart.Y ? pStep->Y : nWayY;
++            tSquare.Y = (unsigned short)(tStart.Y + (nTo > tStart.Y ? 1 : -1));
++        }
++        if (tSquare.X != tStart.X || tSquare.Y != tStart.Y)
++            aOut[nOut++] = tSquare;
++        tCur = tSquare;
++    }
+     for (int i = 0; i < nPoints && nOut < nMax; ++i)
+     {
+-        nOut = IBLIS_PathEightLeg(pPath, tCur, pPath->PathPoints[i], aOut, nOut, nMax, 0);
+-        tCur = pPath->PathPoints[i];
++        D2PathPointStrc tTo = pPath->PathPoints[i];
++        if (gnIblisGridX >= 0)   // 0398: on its square
++        {
++            tTo.X = IBLIS_GridSnap(tTo.X, gnIblisGridX);
++            tTo.Y = IBLIS_GridSnap(tTo.Y, gnIblisGridY);
++            if (tTo.X == tCur.X && tTo.Y == tCur.Y)
++                continue;
++        }
++        nOut = IBLIS_PathEightLeg(pPath, tCur, tTo, aOut, nOut, nMax, 0);
++        tCur = tTo;
++    }
++    if (gnIblisGridX >= 0 && nOut > 0)   // 0398: the square this walk steps into first
++    {
++        D2PathPointStrc* pStep = IBLIS_PathStep(pPath, 1);
++        if (aOut[0].X - tStart.X <= 1 && tStart.X - aOut[0].X <= 1 && aOut[0].Y - tStart.Y <= 1 && tStart.Y - aOut[0].Y <= 1)
++            *pStep = aOut[0];
++        else
++        {
++            pStep->X = (unsigned short)(tStart.X + 2 * IBLIS_Sign(aOut[0].X - tStart.X));
++            pStep->Y = (unsigned short)(tStart.Y + 2 * IBLIS_Sign(aOut[0].Y - tStart.Y));
++        }
+     }
+     for (int i = 0; i < nOut; ++i)
+         pPath->PathPoints[i] = aOut[i];
+@@ -1203,7 +1278,14 @@
+                             if (nPathPoints > 0 && pUnit && pUnit->dwUnitType == UNIT_PLAYER && tPathInfo.nPathType == PATHTYPE_STRAIGHT
+                                 && pPath->pRoom && IBLIS_ModLevelEightWays(DUNGEON_GetLevelIdFromRoom(pPath->pRoom)))
+                             {
++                                D2DrlgRoomStrc* pDrlgRoom = pPath->pRoom->pDrlgRoom;   // 0398: Diablo's grid
++                                if (pDrlgRoom && pDrlgRoom->ptDrlgLevel)
++                                {
++                                    gnIblisGridX = 5 * pDrlgRoom->ptDrlgLevel->nPosX + 1;
++                                    gnIblisGridY = 5 * pDrlgRoom->ptDrlgLevel->nPosY + 1;
++                                }
+                                 nPathPoints = IBLIS_PathEightWays(pPath, tStart, nPathPoints);
++                                gnIblisGridX = gnIblisGridY = -1;
+                             }
+                         }
+                         else
