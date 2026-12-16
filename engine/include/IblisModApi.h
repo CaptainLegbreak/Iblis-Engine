@@ -907,6 +907,11 @@ typedef struct IblisEngine
      * "<save folder><name>.<szSuffix>" (by convention "<mod id>.<name>"), in szPath (nMax bytes); 1, or 0 with no
      * character yet. The mod reads and writes it itself: client data kept between games (Diablo's automap). */
     int (*ClientCharacterFile)(const char* szSuffix, char* szPath, int nMax);
+    /* engine/patches/0386, from an object.operate behaviour: ObjectTrap aimed as Diablo's Obj_Trap aims a wall trap:
+     * at the operating player when he stands within one Diablo I square of square nTargetX, nTargetY (what the trap
+     * watches), else at that square itself. 1 when cast. */
+    int (*ObjectTrapAt)(const char* szSkill, int nSkillLevel, int nCasterLevel, int nSquareX, int nSquareY, int nFrames,
+                        int nTargetX, int nTargetY);
 } IblisEngine;
 #define IBLIS_STAT_SET 0
 #define IBLIS_STAT_ADD 1
