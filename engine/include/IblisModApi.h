@@ -105,6 +105,11 @@ typedef struct IblisMonster
     int* pMemory;               /* three ints kept with the monster for its behaviour (0 when it appears) */
     int nOriginX, nOriginY;     /* the level's top corner in sub-tiles (its squares, as a Diablo I grid's, count from here) */
     unsigned int nSeed;         /* the game's seed, as the level's generator and populate behaviours got it */
+    /* engine/patches/0383: the nearest living player on its level, seen or not (Diablo's M_Enemy keeps its enemy's
+     * square whether the monster sees him or not), his unit id (0: none) and position in sub-tiles. Check nSize
+     * before reading them. */
+    unsigned int nEnemyId;
+    int nEnemyX, nEnemyY;
 } IblisMonster;
 typedef void (*IblisMonsterAiFn)(const IblisMonster* pMonster);
 

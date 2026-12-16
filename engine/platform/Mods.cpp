@@ -7688,6 +7688,8 @@ struct IblisAiState
     int* pMemory;
     int nOriginX, nOriginY;
     unsigned int nSeed;
+    unsigned int nEnemyId;   // 0383
+    int nEnemyX, nEnemyY;
 };
 struct IblisSpawnPlan
 {
@@ -8336,6 +8338,9 @@ extern "C" void IBLIS_ModMonsterThink(void* pfnBehaviour, const IblisAiState* pS
     tMonster.nOriginX = pState->nOriginX;
     tMonster.nOriginY = pState->nOriginY;
     tMonster.nSeed = pState->nSeed;
+    tMonster.nEnemyId = pState->nEnemyId;   // 0383
+    tMonster.nEnemyX = pState->nEnemyX;
+    tMonster.nEnemyY = pState->nEnemyY;
     reinterpret_cast<IblisMonsterAiFn>(pfnBehaviour)(&tMonster);
 }
 
