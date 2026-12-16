@@ -897,7 +897,9 @@ typedef struct IblisEngine
     /* engine/patches/0379, from a combat.hit behaviour asked for a monster's melee blow on a player (bDamage 1 with
      * nDamagePhase 3; the defender the player): his stat szStat (his items' and states' included), -1 for none;
      * his base stat raised by nDelta (the new value, never below 0); and nDamage (256ths) of physical damage sent back
-     * to the monster once the blow is worked out, as Diablo II's thorns do, which can kill it (Hellfire's Reflect). */
+     * to the monster once the blow is worked out, as Diablo II's thorns do, which can kill it (Hellfire's Reflect).
+     * Since engine/patches/0384 HitDefenderStat (and HitAttackerStat) also answer while the behaviour is asked for a
+     * hit's chance (neither bBlock, bDamage nor bRecovery): Hellfire's armour against demons and undead. */
     int (*HitDefenderStat)(const char* szStat);
     int (*HitDefenderAddStat)(const char* szStat, int nDelta);
     int (*HitReflect)(int nDamage);
