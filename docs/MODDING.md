@@ -1396,7 +1396,7 @@ writes them).
 
 ## Scripts and native code (E4, E5)
 
-Lua mods (sandboxed, deterministic on the server: docs/ARCHITECTURE.md §3) and native mods (the versioned C
+Lua (E4) is not planned for now (owner, 2026-12-07); mod logic is native code. As designed, Lua mods (sandboxed, deterministic on the server: docs/ARCHITECTURE.md §3) and native mods (the versioned C
 interface: §4) load in the same order, so a later mod's hook runs after an earlier one's. Both appear in the report.
 
 ### Native mods
@@ -1469,7 +1469,7 @@ don't need them; the host's game list (Crossroads) names them so a player knows 
 | E1 | Virtual filesystem | Mods and profiles, files, classic mods, saves per profile |
 | E2 | Manifest and mod manager | The manifest, load order, the conflict report, interface versions |
 | E3 | Data mods | Patch tables, field merging, stages, key columns |
-| E4 | Lua | Sandboxed scripts in load order, hooks in the report |
+| E4 | Lua (not planned for now, owner, 2026-12-07) | Sandboxed scripts in load order, hooks in the report |
 | E5 | Native mods | The C interface in load order, behaviours by name in the report |
 | E6 | Multiplayer content lock | Kinds, hashes of files and merged tables |
 | E7 | Iblis: Resurrected through the whole pipeline | Everything above |

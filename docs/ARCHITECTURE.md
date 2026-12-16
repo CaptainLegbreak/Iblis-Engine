@@ -13,7 +13,8 @@ load order as mods, not something the engine assumes.
   built-in behaviour.
 - **Vanilla** is the data that uses the library: its acts, classes, levels, skills, monsters, palettes and tables
   name those behaviours.
-- **Mods** reuse behaviours by name and add their own, in Lua or as native code.
+- **Mods** reuse behaviours by name and add their own, as native code. (Lua was the other way planned; it is not planned
+  for now, owner, 2026-12-07. What this page says of Lua holds if it is taken up again.)
 - **Engine features come upstream, in general form**, usually behind a setting. A mod is never made by forking the
   engine: forks can't be combined, each is its own multiplayer island, the conflict checker can't see them, and
   each needs rebasing on every update.

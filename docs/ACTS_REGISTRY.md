@@ -1,9 +1,10 @@
 # Acts as a registry (design)
 
-**Status: design only.** Nothing here is implemented. This note scopes turning the compile-time five-act limit into a
+**Status: started.** The runtime act table exists, seeded with the stock five acts, and the first act-count loops read it
+(engine/patches/0400 to 0402, engine/include/IblisActRegistry.h); no mod can add an act yet. This note scopes turning the compile-time five-act limit into a
 runtime registry that mods extend, following the roadmap's plan ("turn the hard-coded act count into a registry that
 mods add to") and the audit in [docs/LIMITS_AUDIT.md](LIMITS_AUDIT.md), which already calls a new act *"the largest
-item on this page."* Per the roadmap, hard-coded limits stay design-only until the G1/G3 gates hold; this is that design.
+item on this page."*
 
 ## What it enables
 

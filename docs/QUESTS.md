@@ -194,7 +194,7 @@ Talk built 2026-12-08 (engine/patches/0130-quest-talk.patch):
   `minitext.cpp` scrolls it instead: its parchment box and font, its speed per text (`QuestScroll(key, sound, speed)`,
   Diablo's `txtspd`; `QuestText` is speed 5), closed by a left click above the control panel, Esc, or leaving the
   level, with the speech stopped. Elsewhere it is Diablo II's talk box as above.
-- **Not yet:** the townsfolk's menus, with D9.
+- **The townsfolk's menus** and Diablo's stores followed with D9 (engine/patches/0154, 0180 and after, 2026-12-08 and 09).
 
 The plan, as written before the code:
 
