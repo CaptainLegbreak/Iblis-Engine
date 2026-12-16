@@ -1,0 +1,38 @@
+diff -ruN a/Source/D2Client/UNIT/UnitSnd.cpp b/Source/D2Client/UNIT/UnitSnd.cpp
+--- a/Source/D2Client/UNIT/UnitSnd.cpp	2026-12-16 04:38:56.065698328 -0800
++++ b/Source/D2Client/UNIT/UnitSnd.cpp	2026-12-16 04:38:55.125563827 -0800
+@@ -1743,6 +1743,16 @@
+         UNITSND_PlaySkillSound(pUnit, nMode);
+ }
+ 
++// Iblis Engine (engine/patches/0399): in a place with a "hitRule" (Diablo's), a unit's hit sound plays on every hit
++// even while another of its sounds plays: Diablo's PlayEffect (a monster's h sound, M_StartHit) and StartPlrHit (the
++// player's hurt line) play each time without asking; Diablo II skips it while the unit has a sound going, which in a
++// fight (its attack, its walk) left most hits silent
++extern "C" int IBLIS_ModLevelHitRule(int nLevelId);   // engine/platform/Mods.cpp
++static int IBLIS_UnitInDiabloCombat(D2UnitStrc* pUnit)
++{
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
++    return pRoom && IBLIS_ModLevelHitRule(DUNGEON_GetLevelIdFromRoom(pRoom));
++}
+ // 0x004CC410
+ static void __stdcall UNITSND_PlayHitSound(D2UnitStrc* pUnit, int nMode)
+ {
+@@ -1779,7 +1789,7 @@
+             int nDelay;
+             if (nMode == 3 || nMode == 0xD)
+             {
+-                if (SOUNDINST_HasUnitSound(pUnit))
++                if (SOUNDINST_HasUnitSound(pUnit) && !IBLIS_UnitInDiabloCombat(pUnit))   // 0399
+                     goto done;
+                 nSound = pMonSoundsTxtRecord->dwHitSound;
+                 nDelay = pMonSoundsTxtRecord->dwHitDelay;
+@@ -1808,7 +1818,7 @@
+             int nArg;
+             if (nMode == 4 || nMode == 0x13)
+             {
+-                if (SOUNDINST_HasUnitSound(pUnit))
++                if (SOUNDINST_HasUnitSound(pUnit) && !IBLIS_UnitInDiabloCombat(pUnit))   // 0399
+                     goto done;
+                 nSound = pRecord->nGetHitSound;
+                 nArg = 2;
