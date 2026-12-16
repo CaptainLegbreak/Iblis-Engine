@@ -4252,6 +4252,15 @@ extern "C" void IBLIS_ModLoadCharacterState(const char* szSavePath, unsigned int
     }
 }
 
+// A character the server got from his own computer (a TCP/IP or open game's player joining another's game): no state
+// file of his is here, so his mods' state starts empty for the game (engine/patches/0418), as Diablo's multiplayer
+// quests start with each game. Before, he had none at all: StateRead said "no such player" and a mod's quest code did
+// nothing for him (the Darkening's Wounded Townsman took a joining player's click and said nothing).
+extern "C" void IBLIS_ModStartCharacterState(unsigned int nPlayerId)
+{
+    PlayerStates()[nPlayerId].clear();
+}
+
 // After a character's .d2s is written: his mods' state, to their files (a mod with none written has none)
 extern "C" void IBLIS_ModSaveCharacterState(const char* szSavePath, unsigned int nPlayerId)
 {

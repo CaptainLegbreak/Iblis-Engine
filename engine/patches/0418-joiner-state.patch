@@ -1,0 +1,19 @@
+diff -ruN a/Source/D2Game/PLAYER/PlrSave.cpp b/Source/D2Game/PLAYER/PlrSave.cpp
+--- a/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-16 06:37:30.262971440 -0800
++++ b/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-16 06:37:28.503536773 -0800
+@@ -1372,6 +1372,7 @@
+ }
+ 
+ extern "C" void IBLIS_ModLoadCharacterState(const char* szSavePath, unsigned int nPlayerId);   // Iblis Engine: engine/platform/Mods.cpp
++extern "C" void IBLIS_ModStartCharacterState(unsigned int nPlayerId);   // Iblis Engine: engine/platform/Mods.cpp (0418)
+ extern "C" void IBLIS_ModSaveCharacterState(const char* szSavePath, unsigned int nPlayerId);
+ 
+ // 0x00532240
+@@ -2646,6 +2647,7 @@
+             CLIENTS_FreeSaveHeader(pClient);
+         }
+ 
++        IBLIS_ModStartCharacterState((*ppPlayer)->dwUnitId);   // Iblis Engine (0418): his mods' state, empty for the game
+         QUESTS_SequenceCycler(pGame, *ppPlayer, 0);
+     }
+ 
