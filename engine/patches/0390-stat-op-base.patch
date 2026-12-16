@@ -1,0 +1,74 @@
+diff -ruN a/Source/D2Common/DATATBLS/ItemTbls.cpp b/Source/D2Common/DATATBLS/ItemTbls.cpp
+--- a/Source/D2Common/DATATBLS/ItemTbls.cpp	2026-12-15 18:28:42.396177472 -0800
++++ b/Source/D2Common/DATATBLS/ItemTbls.cpp	2026-12-15 18:28:42.002041997 -0800
+@@ -1490,7 +1490,7 @@
+     D2ItemStatCostTxt* pItemStatCostTxt = sgtDataTables.pItemStatCostTxt;
+     for (int i = 0; i < sgtDataTables.nItemStatCostTxtRecordCount; ++i)
+     {
+-        if (pItemStatCostTxt->nOp > 0 && pItemStatCostTxt->nOp < 14)
++        if (pItemStatCostTxt->nOp > 0 && pItemStatCostTxt->nOp < 15)   // Iblis Engine (0390): op 14
+         {
+             if (pItemStatCostTxt->wOpBase < sgtDataTables.nItemStatCostTxtRecordCount)
+             {
+diff -ruN a/Source/D2Common/Stats/StatsEx.cpp b/Source/D2Common/Stats/StatsEx.cpp
+--- a/Source/D2Common/Stats/StatsEx.cpp	2026-12-15 18:28:42.370077918 -0800
++++ b/Source/D2Common/Stats/StatsEx.cpp	2026-12-15 18:28:42.003416674 -0800
+@@ -1790,6 +1790,27 @@
+             }
+             break;
+ 
++        case 14:
++            // Iblis Engine (0390): op 2 on the op base's own base value (the unit's, no items or ops), so a stat may
++            // move part of a base stat into another and back (Hellfire's IPL_LIFETOMANA and IPL_MANATOLIFE: 40 % of
++            // the base life into mana, 50 % of the base mana into life)
++            if ((pStatListEx->dwOwnerType == UNIT_PLAYER || pStatListEx->dwOwnerType == UNIT_MONSTER) && pStatListEx->pOwner)
++            {
++                const unsigned short nOpBase = pOpStatData->nOpBase;
++                D2ItemStatCostTxt* pOpBaseItemStatCostTxtRecord = nOpBase != STAT_NONE ? PLAYER_GetItemStatCostTxtRecord(nOpBase) : 0;
++                if (pOpBaseItemStatCostTxtRecord)
++                {
++                    const int nShiftedVal = STATLIST_GetUnitBaseStat(pStatListEx->pOwner, nOpBase, 0) >> pOpBaseItemStatCostTxtRecord->nValShift;
++                    if (nShiftedVal > 0)
++                    {
++                        const int nRecursiveValue = STATLIST_GetStatFromLayer(pStatListEx, pOpStatData->nStat << STAT_SHIFT);
++                        if (nRecursiveValue)
++                            nAccumulatedValue += (nShiftedVal * nRecursiveValue) >> pOpStatData->nOpParam;
++                    }
++                }
++            }
++            break;
++
+         case 4:
+             if (pStatListEx->pUnit && (pStatListEx->pUnit->dwUnitType == UNIT_PLAYER || pStatListEx->pUnit->dwUnitType == UNIT_MONSTER))
+             {
+@@ -1951,8 +1972,22 @@
+ }
+ 
+ // 0x006266C0
++static int STATLIST_UpdateStatOpsAt(D2StatListStrc* pStatList, int nLayer_StatId, D2ItemStatCostTxt* pItemStatCostTxtRecord, D2UnitStrc* pUnit);
++// Iblis Engine (0390): stats whose ops lead back to themselves (life into mana and mana into life, a stat on its own
++// base) would update each other without end: past eight steps deep the update stops, the values being worked out
++// from the stats themselves whenever they are read
+ int __fastcall STATLIST_UpdateStatOps(D2StatListStrc* pStatList, int nLayer_StatId, D2ItemStatCostTxt* pItemStatCostTxtRecord, D2UnitStrc* pUnit)
+ {
++    static thread_local int s_nDepth;
++    if (s_nDepth >= 8)
++        return STATLIST_GetStatFromLayer((D2StatListExStrc*)pStatList, nLayer_StatId);
++    ++s_nDepth;
++    const int nValue = STATLIST_UpdateStatOpsAt(pStatList, nLayer_StatId, pItemStatCostTxtRecord, pUnit);
++    --s_nDepth;
++    return nValue;
++}
++static int STATLIST_UpdateStatOpsAt(D2StatListStrc* pStatList, int nLayer_StatId, D2ItemStatCostTxt* pItemStatCostTxtRecord, D2UnitStrc* pUnit)
++{
+     D2StatListExStrc* pStatListEx = (D2StatListExStrc*)pStatList;
+     const int nNewValue = STATLIST_GetStatFromLayer(pStatListEx, nLayer_StatId);
+     if (!pItemStatCostTxtRecord->bIsBaseOfOtherStatOp)
+@@ -1989,6 +2024,7 @@
+         {
+         case 2:
+         case 3:
++        case 14:   // Iblis Engine (0390)
+             if (pStatListEx->dwOwnerType == UNIT_PLAYER || pStatListEx->dwOwnerType == UNIT_MONSTER)
+             {
+                 const unsigned short nOpBase = pOpStatData->nOpBase;
