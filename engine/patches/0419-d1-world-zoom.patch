@@ -1,0 +1,108 @@
+diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-16 09:06:28.815858334 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-16 09:06:27.035075157 -0800
+@@ -2796,6 +2796,8 @@
+ }
+ 
+ extern "C" void IBLIS_D1MapLook();   // Iblis Engine: D2Client/Unknown_0045AE90.cpp (0309)
++extern "C" void IBLIS_SetWorldZoom(int nZoom);         // Iblis Engine (0419): D2Gfx/SRC/Window.cpp
++extern "C" int IBLIS_ModLevelWorldZoom(int nLevelId);  // engine/platform/Mods.cpp
+ 
+ static void GAME_PlaceView(D2UnitStrc* pPlayer, int nLeft, int nTop, int nRight, int nBottom)
+ {
+@@ -2872,8 +2874,10 @@
+     if (UI_GetPanelSlideMode() != 3 || IBLIS_IsHighResolution())   // Iblis Engine: the world shows between two panels
+     {
+         D2_LONG nWorldWidth, nWorldHeight;
+-        if (IBLIS_GetHudLayer(&nWorldWidth, &nWorldHeight))
+-            GAME_DrawWorldLayer(pPlayer, nWorldWidth, nWorldHeight);   // Iblis Engine: -hudlayer
++        D2ActiveRoomStrc* pWorldRoom = pPlayer ? UNITS_GetRoom(pPlayer) : 0;   // Iblis Engine (0419): the place's world zoom
++        IBLIS_SetWorldZoom(pWorldRoom ? IBLIS_ModLevelWorldZoom(DUNGEON_GetLevelIdFromRoom(pWorldRoom)) : 100);
++        if (IBLIS_GetWorldLayer(&nWorldWidth, &nWorldHeight))
++            GAME_DrawWorldLayer(pPlayer, nWorldWidth, nWorldHeight);   // Iblis Engine: -hudlayer, or a world zoom (0419)
+         else
+             ViewDraw2(gpClientView);
+     }
+diff -ruN a/Source/D2Gfx/SRC/Window.cpp b/Source/D2Gfx/SRC/Window.cpp
+--- a/Source/D2Gfx/SRC/Window.cpp	2026-12-16 09:06:28.641664197 -0800
++++ b/Source/D2Gfx/SRC/Window.cpp	2026-12-16 09:06:27.033318804 -0800
+@@ -917,6 +917,39 @@
+     return 1;
+ }
+ 
++// Iblis Engine (engine/patches/0419): a place's world zoom ("worldZoom", in hundredths; 100 none), set by the client
++// each frame for the place the player is in (D2Client GAME_DrawGameView).
++static int gnIblisWorldZoom = 100;
++extern "C" void IBLIS_SetWorldZoom(int nZoom)
++{
++    gnIblisWorldZoom = nZoom > 100 && nZoom <= 200 ? nZoom : 100;
++}
++extern "C" int IBLIS_SDL_Requested();   // engine/platform/SdlVideo.cpp
++
++// 1 and the size the world is drawn at when it is drawn on its own layer: -hudlayer's world, or (0419) under SDL in a
++// place with a world zoom the game's own screen (the classic zoom's or the layer's world) that much smaller, shown
++// scaled up to the same rectangle, so the world's art is larger and the HUD as it was. 0 when the world is drawn with
++// the HUD (D2Client GAME_DrawGameView; IblisResolution.h's conversions between the two).
++int __stdcall IBLIS_GetWorldLayer(D2_LONG* pWidth, D2_LONG* pHeight)
++{
++    D2_LONG nWidth, nHeight;
++    if (!IBLIS_GetHudLayer(&nWidth, &nHeight))
++    {
++        if (gnIblisWorldZoom <= 100 || !IBLIS_SDL_Requested() || D2GFX_GetResolutionMode() != 3 || !IBLIS_GetHighResolution(&nWidth, &nHeight))
++            return 0;
++    }
++    if (gnIblisWorldZoom > 100)
++    {
++        nWidth = (nWidth * 100 / gnIblisWorldZoom) & ~1L;
++        nHeight = (nHeight * 100 / gnIblisWorldZoom) & ~1L;
++    }
++    if (pWidth)
++        *pWidth = nWidth;
++    if (pHeight)
++        *pHeight = nHeight;
++    return 1;
++}
++
+ // The size the Video Options menu shows for mode 3, and the window's in a window: the HUD layer's world, the classic
+ // zoom's screen, or the high resolution's own. 0 outside mode 3.
+ int __stdcall IBLIS_GetShownResolution(D2_LONG* pWidth, D2_LONG* pHeight)
+diff -ruN a/Source/Include/IblisResolution.h b/Source/Include/IblisResolution.h
+--- a/Source/Include/IblisResolution.h	2026-12-16 09:06:28.882581077 -0800
++++ b/Source/Include/IblisResolution.h	2026-12-16 09:06:27.033803813 -0800
+@@ -45,6 +45,9 @@
+ 
+ // -hudlayer: 1 and the world's size when the world is drawn on its own layer (D2Gfx/SRC/Window.cpp).
+ int __stdcall IBLIS_GetHudLayer(D2_LONG* pWidth, D2_LONG* pHeight);
++// 1 and the size the world is drawn at on its own layer: -hudlayer's, or a place's world zoom (engine/patches/0419,
++// D2Gfx/SRC/Window.cpp). The conversions below use it.
++int __stdcall IBLIS_GetWorldLayer(D2_LONG* pWidth, D2_LONG* pHeight);
+ 
+ // -hudlayer: how many world pixels one HUD pixel covers, as nNum / nDen. Both screens are shown centred, each as large
+ // as it fits: the world fills the screen, and the HUD fits by its height (600 rows at the world's shape) or, on a
+@@ -69,7 +72,7 @@
+ inline void IBLIS_WorldToHudPoint(int* pX, int* pY)
+ {
+     D2_LONG nWorldWidth, nWorldHeight, nNum, nDen;
+-    if (!IBLIS_GetHudLayer(&nWorldWidth, &nWorldHeight) || nWorldHeight <= 0)
++    if (!IBLIS_GetWorldLayer(&nWorldWidth, &nWorldHeight) || nWorldHeight <= 0)
+         return;
+     IBLIS_HudLayerScale(nWorldWidth, nWorldHeight, gnScreenWidth, gnScreenHeight, &nNum, &nDen);
+     // Both screens are centred on the same spot: the distance from the centre, scaled.
+@@ -81,7 +84,7 @@
+ inline int IBLIS_WorldToHudLength(int nLength)
+ {
+     D2_LONG nWorldWidth, nWorldHeight, nNum, nDen;
+-    if (!IBLIS_GetHudLayer(&nWorldWidth, &nWorldHeight) || nWorldHeight <= 0)
++    if (!IBLIS_GetWorldLayer(&nWorldWidth, &nWorldHeight) || nWorldHeight <= 0)
+         return nLength;
+     IBLIS_HudLayerScale(nWorldWidth, nWorldHeight, gnScreenWidth, gnScreenHeight, &nNum, &nDen);
+     return (int)(nLength * (long long)nDen / nNum);
+@@ -92,7 +95,7 @@
+ inline void IBLIS_HudToWorldPoint(int* pX, int* pY)
+ {
+     D2_LONG nWorldWidth, nWorldHeight, nNum, nDen;
+-    if (!IBLIS_GetHudLayer(&nWorldWidth, &nWorldHeight) || gnScreenHeight <= 0)
++    if (!IBLIS_GetWorldLayer(&nWorldWidth, &nWorldHeight) || gnScreenHeight <= 0)
+         return;
+     IBLIS_HudLayerScale(nWorldWidth, nWorldHeight, gnScreenWidth, gnScreenHeight, &nNum, &nDen);
+     // The point's distance from the HUD screen's centre, scaled, is its distance from the world screen's centre. The

@@ -195,6 +195,8 @@ struct ModPlace
     int nWalkStep = 0;                           // "walkStep": ms a player takes for one step of 2 x 2 sub-tiles, in
                                                  // any of the eight directions (Diablo's 400); 0 for Diablo II's speeds (0366)
     int nRunStep = 0;                            // "runStep": the same for a run, where one is allowed (Hellfire's town jog, 200) (0371)
+    int nWorldZoom = 100;                        // "worldZoom": the world drawn this much larger, in hundredths, the HUD
+                                                 // as it is (under -sdl's classic zoom or HUD layer) (0419)
     std::string sTownPortal;                     // "townPortal": the place (levels.txt Name) its town portals lead to and
                                                  // its dead come back in, not its act's town (0369)
     int nTownPortalX = -1, nTownPortalY = -1;    // "townPortalAt": in a town place, the square portals to it stand on (0369)
@@ -1456,6 +1458,12 @@ void ReadManifest(Mod& tMod)
                 if (pStep->eType != Json::Number || pStep->fValue < 40 || pStep->fValue > 4000 || pStep->fValue != (int)pStep->fValue)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"walkStep\" that isn't a whole number of milliseconds from 40 to 4000.");
                 tPlace.nWalkStep = (int)pStep->fValue;
+            }
+            if (const Json* pZoom = tItem.Get("worldZoom"))
+            {
+                if (pZoom->eType != Json::Number || pZoom->fValue < 100 || pZoom->fValue > 200 || pZoom->fValue != (int)pZoom->fValue)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"worldZoom\" that isn't a whole number from 100 to 200.");
+                tPlace.nWorldZoom = (int)pZoom->fValue;
             }
             if (const Json* pRun = tItem.Get("runStep"))
             {
@@ -3882,9 +3890,6 @@ extern "C" int IBLIS_ModLevelWalkOnly(int nLevelId)
     return pPlace && pPlace->bWalkOnly ? 1 : 0;
 }
 
-// Whether players move in Diablo's eight directions in level nLevelId ("eightWays": true, Diablo's places): each leg of a
-// player's walk is made a diagonal and a straight part (D2Common/PATH/Path.cpp PATH_CalculatePath, engine/patches/0363).
-// 0 everywhere else.
 // Whether level nLevelId is a place with a "hitRule" (0316): Diablo's combat, where every hit plays the struck unit's
 // hit sound as Diablo's PlayEffect and StartPlrHit do, even while another of its sounds plays (engine/patches/0399)
 extern "C" int IBLIS_ModLevelHitRule(int nLevelId)
@@ -3893,6 +3898,17 @@ extern "C" int IBLIS_ModLevelHitRule(int nLevelId)
     return pPlace && !pPlace->sHitRule.empty() ? 1 : 0;
 }
 
+// How much larger the world is drawn in level nLevelId, in hundredths ("worldZoom": Diablo's places, 125 for Diablo's
+// 480 rows on Diablo II's 600): 100 everywhere else (engine/patches/0419)
+extern "C" int IBLIS_ModLevelWorldZoom(int nLevelId)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    return pPlace && pPlace->nWorldZoom > 100 ? pPlace->nWorldZoom : 100;
+}
+
+// Whether players move in Diablo's eight directions in level nLevelId ("eightWays": true, Diablo's places): each leg of a
+// player's walk is made a diagonal and a straight part (D2Common/PATH/Path.cpp PATH_CalculatePath, engine/patches/0363).
+// 0 everywhere else.
 extern "C" int IBLIS_ModLevelEightWays(int nLevelId)
 {
     const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
