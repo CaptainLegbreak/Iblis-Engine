@@ -1406,7 +1406,8 @@ A mod brings compiled code by naming a 64-bit DLL inside it and the interface it
 ```
 
 The interface is `engine/include/IblisModApi.h`, plain C. After the profile's mods are read the engine loads each
-library in load order (from a folder mod, or unpacked from a `.zip` mod; not from an `.mpq`) and calls its one export,
+library in load order (from a folder mod, or unpacked from a `.zip` mod with the other files of its folder, so a library
+it loads from beside itself is there too; not from an `.mpq`) and calls its one export,
 `int IblisModInit(const IblisEngine* pEngine)` (a mod built for a newer engine of the same interface checks
 `pEngine->nSize` before using a function added at the end: `ReadFile` came after the first). The mod registers its
 behaviours there by kind and name
