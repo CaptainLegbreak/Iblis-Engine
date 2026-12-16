@@ -1,0 +1,75 @@
+diff -ruN a/Source/D2Game/MISSILES/Missiles.cpp b/Source/D2Game/MISSILES/Missiles.cpp
+--- a/Source/D2Game/MISSILES/Missiles.cpp	2026-12-15 17:58:56.419321238 -0800
++++ b/Source/D2Game/MISSILES/Missiles.cpp	2026-12-15 17:58:55.018559298 -0800
+@@ -275,6 +275,11 @@
+     {
+         nVelocity = 75 * nVelocity / 100;
+     }
++    {   // Iblis Engine (0387): a player's arrow at a random speed (Hellfire's ISPL_RNDARROWVEL, SKILLS/Skills.cpp)
++        extern thread_local int gnIblisMissileVelocityPercent;
++        if (gnIblisMissileVelocityPercent > 0)
++            nVelocity = nVelocity * gnIblisMissileVelocityPercent / 100;
++    }
+ 
+     D2UnitStrc* pTarget = pMissileParams->pTarget;
+     if (nVelocity)
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-15 17:58:56.662397872 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-15 17:58:55.022237622 -0800
+@@ -2558,6 +2558,7 @@
+ }
+ 
+ // 0x0056F070
++thread_local int gnIblisMissileVelocityPercent;   // Iblis Engine (0387): MISSILES/Missiles.cpp scales a missile's velocity by it
+ int __fastcall SKILLS_SrvDo001_Attack_LeftHandSwing(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     if (pUnit)
+@@ -2574,14 +2575,46 @@
+     if (COMPOSIT_IsWeaponBowOrXBow(pUnit))
+     {
+         const int nItemType = D2COMMON_11039_CheckWeaponIsMissileBased(pUnit, &nSkillLevel);
++        // Iblis Engine (0387): a mod's item stats named item_d1rndarrowvel and item_d1multishot (Hellfire's
++        // ISPL_RNDARROWVEL: each arrow at a random 16 to 47 of Diablo's 32, so a half to nearly one and a half times its
++        // speed; ISPL_MULT_ARROWS, as DevilutionX fires it: the stat's number of arrows, the others aimed a square to
++        // either side of the target, with no ammunition of their own)
++        static int s_nRandomStat = -2, s_nMultiStat = -2;
++        if (s_nRandomStat == -2)
++        {
++            s_nRandomStat = IBLIS_StatIdByName("item_d1rndarrowvel");
++            s_nMultiStat = IBLIS_StatIdByName("item_d1multishot");
++        }
++        const int bRandom = s_nRandomStat >= 0 && STATLIST_UnitGetStatValue(pUnit, s_nRandomStat, 0) > 0;
++        const int nArrows = s_nMultiStat >= 0 ? STATLIST_UnitGetStatValue(pUnit, s_nMultiStat, 0) : 0;
++        if (bRandom)
++            gnIblisMissileVelocityPercent = (int)(SEED_RollRandomNumber(&pUnit->pSeed) % 32u + 16u) * 100 / 32;
++        D2UnitStrc* pArrow;
+         if (nItemType != ITEMTYPE_BOW)
+         {
+-            SKILLS_CreateMissileAtOffset(pGame, nItemType, pUnit, nSkillId, nSkillLevel, 0, 0, 0, 0, 1);
++            pArrow = SKILLS_CreateMissileAtOffset(pGame, nItemType, pUnit, nSkillId, nSkillLevel, 0, 0, 0, 0, 1);
+         }
+         else
+         {
+-            SKILLS_CreateMissileAtOffset(pGame, ITEMTYPE_BOW, pUnit, nSkillId, nSkillLevel, 0, 0, 0, 0, 0);
++            pArrow = SKILLS_CreateMissileAtOffset(pGame, ITEMTYPE_BOW, pUnit, nSkillId, nSkillLevel, 0, 0, 0, 0, 0);
++        }
++        int nTargetX = 0, nTargetY = 0;
++        if (pArrow && nArrows > 1 && D2GAME_GetXAndYFromTargetUnit(pGame, pUnit, &nTargetX, &nTargetY))
++        {
++            const int nDx = nTargetX - UNITS_GetUnitXPosition(pUnit), nDy = nTargetY - UNITS_GetUnitYPosition(pUnit);
++            const int nAx = nDx < 0 ? -nDx : nDx, nAy = nDy < 0 ? -nDy : nDy;
++            const int nLength = nAx > nAy ? nAx : nAy;
++            for (int i = 1; i < nArrows && i < 8 && nLength > 0; ++i)
++            {
++                const int nSide = (i & 1) ? 1 : -1, nStep = (i + 1) / 2;   // one square (2 sub-tiles) each side, then two
++                const int nOffX = -nDy * 2 * nStep * nSide / nLength, nOffY = nDx * 2 * nStep * nSide / nLength;
++                if (bRandom)
++                    gnIblisMissileVelocityPercent = (int)(SEED_RollRandomNumber(&pUnit->pSeed) % 32u + 16u) * 100 / 32;
++                SKILLS_CreateMissileAtOffset(pGame, nItemType != ITEMTYPE_BOW ? nItemType : ITEMTYPE_BOW, pUnit, nSkillId, nSkillLevel, 0, 0,
++                    nTargetX + nOffX, nTargetY + nOffY, 0);
++            }
+         }
++        gnIblisMissileVelocityPercent = 0;
+         return 1;
+     }
+ 
