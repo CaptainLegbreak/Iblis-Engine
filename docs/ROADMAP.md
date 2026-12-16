@@ -35,7 +35,7 @@ Storm and Battle.net networking) for SDL 3.
 | M2 | Replay test harness, as DevilutionX does with recorded demos: fixed-seed replays checked against stock 1.14d | Map generation, item drops, combat and saves give identical results in the engine and in stock 1.14d |
 | M3 | SDL 3 platform layer: video, audio, input, files and MPQ access, timing, threads, sockets; settings in a config file instead of the registry | Same game with no DirectX or Win32 calls; original `.d2s` characters load and save; M2's replays pass |
 | M4 | Settings layer: native high resolutions (1920×1080, 2560×1440; docs/PORT_PLATFORM.md), automatic gold pickup, controller support, realm-only content offline. Every addition is an option that defaults to stock | With every option at its default, M2's replays pass; each option has its own test and an entry in `docs/DIFFERENCES.md` |
-| M5 | Mod loading, the OpenMW way: data folders stacked over the game's MPQs in a load order, Lua for logic (see the engine milestones) | A test mod loads, and with no mods M2's replays pass |
+| M5 | Mod loading, the OpenMW way: data folders stacked over the game's MPQs in a load order (Lua for logic was planned here; not planned for now, see E4) | A test mod loads, and with no mods M2's replays pass |
 | M6 | Crossroads, in place of Battle.net (docs/CROSSROADS.md). A server list like Minecraft's: add a server by its address and it stays in your list, showing its name, status, ping and player count; join, edit or delete it. Joining a server opens its Battle.net-style lobby: chat, friends, and the list of game sessions to browse, create and join. Anyone can host a server, headless or from the game | Add, join and play on a server across Windows and Linux with no desyncs in a scripted session |
 | M7 | Linux, macOS, 64-bit and ARM builds | M2's replays pass on each; saves identical across platforms |
 | M8 | Releases | One download per platform with the engine alone. On first run it finds the player's own 1.14d MPQs, or says clearly which ones are missing. No Blizzard data is ever shipped |
@@ -46,19 +46,17 @@ there (the relinked exe, the replays, x64 play and TCP/IP against stock 1.14d); 
 
 ## Ready to build on
 
-Feature work (M3 onward) starts when the engine is a base that can be changed safely: it links, it runs, and the
-replays prove it plays like 1.14d. Three gates, in order; each lists what is left, measured on Codex #515 (2026-11-28).
-docs/ARCHITECTURE.md records the design those milestones follow.
+Feature work (M3 onward) waited until the engine was a base that can be changed safely: it links, it runs, and the
+replays prove it plays like 1.14d. All three gates are passed, on Iblis-64's x64 build.
 
-| Gate | Done when | Left |
+| Gate | Done when | State |
 |---|---|---|
-| G1 Links | `Game.exe` links with no unresolved symbol, no duplicate definition, and no reference whose calling interface disagrees with its definition | 819 unresolved, 396 defined twice, 117 interface disagreements (docs/PORT_LINK.md). Fixed in Iblis Codex's rounds (unsourced data, declarations without an address, one declaration per function, the copies kept for call sites) and synced here; the link aliases cover the rest by themselves |
-| G2 Runs (M1) | M1's check, with the user on a clean 1.14d install | Waits on G1 |
-| G3 Plays like 1.14d (M2) | Every M2 replay case identical against stock 1.14d, with the golden outputs, desync hashes and game recordings of docs/ARCHITECTURE.md (F1-F3) | `rng`, `bitbuf`, `startup` and `crt` pass (docs/REPLAY.md, docs/RUNTIME.md). The data tables need the player's `d2exp.mpq`; then `drlg` (written), `drops`, combat, a skill and `save`. The engine side of each needs G1 |
+| G1 Links | `Game.exe` links with no unresolved symbol and no duplicate definition | Passed 2026-12-01 (docs/X64_LINK.md) |
+| G2 Runs (M1) | The game plays from the main menu into a game, saves, and plays TCP/IP against stock 1.14d | Passed (docs/X64_RUN.md, docs/X64_CROSS.md) |
+| G3 Plays like 1.14d (M2) | Every replay case identical against stock 1.14d | Passed: all 15 cases (docs/X64_REPLAY.md). Run again after every engine change |
 
-The 64-bit audit (docs/ARCHITECTURE.md, F7) and the audit of hard-coded limits are read-only and run alongside the
-gates. docs/PORT_PLATFORM.md plans M3 and M7 (64-bit, the platform layer, deterministic floating-point maths); design
-only until G1 and G3 hold.
+docs/ARCHITECTURE.md records the design the milestones follow; docs/PORT_PLATFORM.md is the plan M3 and M7 were built
+from.
 
 ## Engine milestones
 
@@ -69,7 +67,7 @@ Built by refactoring the port, with the port's behaviour as the baseline every c
 | E1 | Virtual filesystem: mod folders layered over the game's MPQs in a load order; profiles, each with its own save folder; classic loose-file mods load as whole-file mods (docs/MODDING.md) |
 | E2 | Mod manifest (`manifest.json`) and mod manager: dependencies, versions and a load order worked out from them; a conflict report of every file and table field two mods both change (docs/MODDING.md) |
 | E3 | Data mods: patch tables merged field by field over the player's own tables, in three stages (base, update, final) (docs/MODDING.md) |
-| E4 | Lua 5.4 scripting, sandboxed |
+| E4 | Lua 5.4 scripting, sandboxed. **Not planned for now** (owner, 2026-12-07); mod logic is native code (E5) |
 | E5 | Native mods |
 | E6 | Multiplayer content lock: every player in a Crossroads game runs the same mods, except server-only and visual-only mods |
 | E7 | First mod through the whole pipeline: Iblis: Resurrected |
