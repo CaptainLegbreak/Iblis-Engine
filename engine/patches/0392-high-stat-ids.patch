@@ -1,0 +1,18 @@
+diff -ruN a/Source/D2Game/PLAYER/PlrMsg.cpp b/Source/D2Game/PLAYER/PlrMsg.cpp
+--- a/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-15 21:18:12.174568505 -0800
++++ b/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-15 21:18:10.352472686 -0800
+@@ -725,6 +725,14 @@
+ // 0x00548520
+ void __fastcall D2GAME_UpdateAttribute(D2UnitStrc* pUnit, unsigned short nStat, unsigned int nNewValue, D2UnitStrc* pPlayer)
+ {
++    // Iblis Engine (0392): a stat at 255 or above (a mod's, marked saved, as the Darkening's count of Hellfire's Reflect
++    // charges) has no packet: 0x1D to 0x20 carry the stat's id in a byte, and 1.14d halted on its assert. The server
++    // keeps it and the character's save holds it (CSvBits); his client isn't told
++    if (nStat >= 0xFF)
++    {
++        return;
++    }
++
+     D2ClientStrc* hClient = UnitGetClient(pPlayer, ".\\PLAYER\\PlrMsg.cpp", 339);
+     D2_ASSERT(hClient, 340);
+ 
