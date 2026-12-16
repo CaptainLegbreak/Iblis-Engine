@@ -1,0 +1,21 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-15 16:14:26.082085975 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-15 16:14:24.803536279 -0800
+@@ -3342,12 +3342,17 @@
+     {
+         const int nDx = CLIENTS_GetUnitX(pAttacker) - CLIENTS_GetUnitX(pDefender), nDy = CLIENTS_GetUnitY(pAttacker) - CLIENTS_GetUnitY(pDefender);
+         const int nAx = nDx < 0 ? -nDx : nDx, nAy = nDy < 0 ? -nDy : nDy;
++        // Iblis Engine (0384): the two units, so the behaviour may read their stats (HitDefenderStat, HitAttackerStat)
++        gpIblisHitAttacker = pAttacker;
++        gpIblisHitDefender = pDefender;
+         const int nRule = IBLIS_ModHitChanceFlat(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pAttacker)), bMissile, nAttackerType,
+             (int)pAttacker->dwClassId, nAttackerLevel, STATLIST_UnitGetStatValue(pAttacker, STAT_DEXTERITY, 0),
+             STATLIST_UnitGetStatValue(pAttacker, STAT_STRENGTH, 0), STATLIST_UnitGetStatValue(pAttacker, STAT_ENERGY, 0),
+             STATLIST_UnitGetStatValue(pAttacker, STAT_TOHIT, 0), nToHitPercent, (int)pDefender->dwUnitType, (int)pDefender->dwClassId,
+             nDefenderLevel, STATLIST_UnitGetStatValue(pDefender, STAT_DEXTERITY, 0), STATLIST_UnitGetStatValue(pDefender, STAT_ARMORCLASS, 0),
+             nTotalDefense, (nAx > nAy ? nAx : nAy) / 2, nChanceToHit);
++        gpIblisHitAttacker = 0;
++        gpIblisHitDefender = 0;
+         if (nRule >= 0)
+         {
+             nChanceToHit = nRule;
