@@ -1,0 +1,28 @@
+diff -ruN a/Source/D2Common/DATATBLS/MonsterTbls.cpp b/Source/D2Common/DATATBLS/MonsterTbls.cpp
+--- a/Source/D2Common/DATATBLS/MonsterTbls.cpp	2026-12-15 20:10:25.109488296 -0800
++++ b/Source/D2Common/DATATBLS/MonsterTbls.cpp	2026-12-15 20:10:23.677638357 -0800
+@@ -1240,16 +1240,20 @@
+     {
+         if (pMonStatsTxtRecord->nMonStatsFlags[MONSTATSFLAGINDEX_NORATIO >> 3] & gdwBitMasks[MONSTATSFLAGINDEX_NORATIO & 7])
+         {
+-            pMonStatsInit->nS1MinD = pMonStatsTxtRecord->nElMinD[0][nDifficulty];
+-            pMonStatsInit->nS1MaxD = pMonStatsTxtRecord->nElMaxD[0][nDifficulty];
++            // Iblis Engine (0391): a NoRatio monster's elemental damage is its row's own ElMinD/ElMaxD for the element
++            // asked for (MONSTERMODE_UpdateModeAttackStats passes 64 + its index), where 1.14d wrote El1's numbers into
++            // the S1 damage the caller never reads here, so a NoRatio monster's elemental damage was always 0
++            const int nElement = (nFlags & 3) < 3 ? (nFlags & 3) : 0;
++            pMonStatsInit->nElMinD = pMonStatsTxtRecord->nElMinD[nElement][nDifficulty];
++            pMonStatsInit->nElMaxD = pMonStatsTxtRecord->nElMaxD[nElement][nDifficulty];
++            pMonStatsInit->nElDur = pMonStatsTxtRecord->nElDur[nElement][nDifficulty];
+         }
+         else
+         {
+             pMonStatsInit->nElMinD = DATATBLS_ApplyRatio(pMonLvlTxtRecord->dwDM[bExpansion][nDifficulty], pMonStatsTxtRecord->nElMinD[0][nDifficulty], 0x64);
+             pMonStatsInit->nElMaxD = DATATBLS_ApplyRatio(pMonLvlTxtRecord->dwDM[bExpansion][nDifficulty], pMonStatsTxtRecord->nElMaxD[0][nDifficulty], 0x64);
++            pMonStatsInit->nElDur = pMonStatsTxtRecord->nElDur[0][nDifficulty];
+         }
+-
+-        pMonStatsInit->nElDur = pMonStatsTxtRecord->nElDur[0][nDifficulty];
+     }
+ 
+     if (nFlags & 0x80)
