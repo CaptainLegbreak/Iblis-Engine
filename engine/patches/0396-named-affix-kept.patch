@@ -1,0 +1,77 @@
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-16 02:15:27.874398672 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-16 02:15:25.937371704 -0800
+@@ -3084,6 +3084,7 @@
+     return nFound;
+ }
+ 
++extern int gnIblisNamedAffixes;   // ItemsMagic.cpp (0396)
+ static const D2CoordStrc* gpIblisDropXY;   // Iblis Engine: a quest's drop at a sub-tile (IBLIS_DropFlatAtXY, 0121)
+ static D2ActiveRoomStrc* gpIblisDropRoom;   // Iblis Engine: a kept quest drop's room, made as it fills (IBLIS_DropFlatInRoom, 0342)
+ D2ActiveRoomStrc* __stdcall COLLISION_GetRoomBySubTileCoordinates(D2ActiveRoomStrc* pRoom, int nX, int nY);
+@@ -3129,7 +3130,10 @@
+         tItemDrop.bForce = 1;
+         tItemDrop.nItemIndex = nUnique;
+     }
+-    return D2GAME_CreateItemEx(pGame, &tItemDrop, 0);
++    gnIblisNamedAffixes = 1;   // 0396
++    D2UnitStrc* pItem = D2GAME_CreateItemEx(pGame, &tItemDrop, 0);
++    gnIblisNamedAffixes = 0;
++    return pItem;
+ }
+ 
+ // Iblis Engine: a behaviour's gold and item made beside pSource (a monster dying, an object operated, 0103)
+@@ -3265,7 +3269,9 @@
+         tItemDrop.nPrefix[0] = nPrefix ? nPrefix : -1;
+         tItemDrop.nSuffix[0] = nSuffix ? nSuffix : -1;
+     }
++    gnIblisNamedAffixes = 1;   // 0396
+     D2UnitStrc* pItem = D2GAME_CreateItemEx(pGame, &tItemDrop, 0);
++    gnIblisNamedAffixes = 0;
+     for (int a = 0; a < 2; ++a)
+         if (apAffix[a])
+             for (int m = 0; m < 3; ++m)
+diff -ruN a/Source/D2Game/ITEMS/ItemsMagic.cpp b/Source/D2Game/ITEMS/ItemsMagic.cpp
+--- a/Source/D2Game/ITEMS/ItemsMagic.cpp	2026-12-16 02:15:27.768827410 -0800
++++ b/Source/D2Game/ITEMS/ItemsMagic.cpp	2026-12-16 02:15:25.936604334 -0800
+@@ -739,6 +739,9 @@
+ }
+ 
+ // 0x005C1560
++// Iblis Engine (0396): set while a mod's named drop or bought item is made (IBLIS_DropItemAt, IBLIS_GiveItemFlat): the
++// affix it names is the affix, or none, never another one rolled in its place
++int gnIblisNamedAffixes;
+ static short __stdcall ITEMS_RollMagicAffixesNew(D2UnitStrc* pItem, int bRequireSpawnableAffix, int bForceAffixRoll, int bAssignProperties, int bPrefixes, int nPreferredAffixIndex, int nAutoMagicGroup)
+ {
+     D2MagicAffixDataTbl* pTables = DATATBLS_GetMagicAffixDataTables();
+@@ -805,7 +808,11 @@
+         for (int i = 0; i < nCount; ++i)
+         {
+             D2MagicAffixTxt* pAffix = &pBegin[i];
+-            if (bRequireSpawnableAffix && !pAffix->bSpawnable)
++            // Iblis Engine (0396): a mod's named affix is taken though its row isn't spawnable or has no frequency (the
++            // Darkening's Diablo affixes, made only by its own code and kept off Diablo II's items, are spawnable 0,
++            // and some have frequency 0); before, the roll went past it and gave the item one of Diablo II's
++            const int bNamed = gnIblisNamedAffixes && nPreferredAffixIndex > 0 && nPreferredAffixIndex - 1 == i;
++            if (bRequireSpawnableAffix && !pAffix->bSpawnable && !bNamed)
+                 continue;
+             if (pAffix->wVersion >= 100 && nFormat < 100)
+                 continue;
+@@ -834,7 +841,7 @@
+                 continue;
+             if (nAutoMagicGroup && nAutoMagicGroup != pAffix->dwGroup)
+                 continue;
+-            if (!pAffix->nFrequency)
++            if (!pAffix->nFrequency && !bNamed)
+                 continue;
+             if (pAffix->nClass != 255 && ITEMS_GetClassOfClassSpecificItem(pItem) != 7 && pAffix->nClass != ITEMS_GetClassOfClassSpecificItem(pItem))
+                 continue;
+@@ -855,7 +862,7 @@
+ 
+         if (nRolledAffixId < 0)
+         {
+-            if (nPotentialCount <= 0)
++            if (nPotentialCount <= 0 || (gnIblisNamedAffixes && nPreferredAffixIndex > 0))   // 0396: no other in its place
+                 return 0;
+             int nRoll = SEED_RollInRange(ITEMS_GetItemSeed(pItem), 0, nTotalFrequency + 1);
+             D2MagicAffixIndexAndPtrStrc* pRolled = 0;
