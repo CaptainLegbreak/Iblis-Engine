@@ -1,0 +1,27 @@
+diff -ruN a/Source/D2Common/ITEMS/Items.cpp b/Source/D2Common/ITEMS/Items.cpp
+--- a/Source/D2Common/ITEMS/Items.cpp	2026-12-15 17:59:04.084037386 -0800
++++ b/Source/D2Common/ITEMS/Items.cpp	2026-12-15 17:59:02.392147495 -0800
+@@ -2691,12 +2691,23 @@
+ // Iblis Engine: whether pItem needs both hands when pUnit equips it: a two-handed weapon (not a Barbarian's 1-or-2
+ // handed one), except a two-handed melee weapon for a class with TwoHandedOffHandRestrictItemType, which D2R's
+ // handedness counts as one-handed for equipping (and two-handed for damage) (engine/patches/0252)
++extern "C" int IBLIS_StatIdByName(const char* szStat);   // D2Common/DATATBLS/DataTbls.cpp
+ extern "C" int IBLIS_ItemTwoHandedToEquip(D2UnitStrc* pUnit, D2UnitStrc* pItem)
+ {
+     if (!ITEMS_CheckWeaponIfTwoHanded(pItem) || ITEMS_Is1Or2Handed(pUnit, pItem))
+     {
+         return 0;
+     }
++
++    // Iblis Engine (0389): an item with a mod's stat named item_d1onehand is held in one hand, the other free for a
++    // shield, and still deals its two-handed damage (Hellfire's IPL_ONEHAND: The Grandfather, Shirotachi)
++    static int s_nOneHand = -2;
++    if (s_nOneHand == -2)
++        s_nOneHand = IBLIS_StatIdByName("item_d1onehand");
++    if (s_nOneHand >= 0 && STATLIST_UnitGetStatValue(pItem, s_nOneHand, 0) > 0)
++    {
++        return 0;
++    }
+ 
+     return !(ITEMSIsA(pItem, 0x2E) && IBLIS_TwoHandedOffhandType(pUnit) >= 0);
+ }
