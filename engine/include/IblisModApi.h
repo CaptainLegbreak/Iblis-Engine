@@ -903,6 +903,10 @@ typedef struct IblisEngine
     int (*HitDefenderStat)(const char* szStat);
     int (*HitDefenderAddStat)(const char* szStat, int nDelta);
     int (*HitReflect)(int nDamage);
+    /* engine/patches/0385, on the client: the path of a file of the local character's own beside his save,
+     * "<save folder><name>.<szSuffix>" (by convention "<mod id>.<name>"), in szPath (nMax bytes); 1, or 0 with no
+     * character yet. The mod reads and writes it itself: client data kept between games (Diablo's automap). */
+    int (*ClientCharacterFile)(const char* szSuffix, char* szPath, int nMax);
 } IblisEngine;
 #define IBLIS_STAT_SET 0
 #define IBLIS_STAT_ADD 1

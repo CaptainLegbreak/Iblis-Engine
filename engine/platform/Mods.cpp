@@ -2225,6 +2225,7 @@ extern "C" int IBLIS_SkillAddStat(int nUnitType, unsigned int nUnitId, const cha
 extern "C" int IBLIS_HitDefenderStat(const char* szStat);   // D2Game/UNIT/SUnitDmg.cpp (0379)
 extern "C" int IBLIS_HitDefenderAddStat(const char* szStat, int nDelta);
 extern "C" int IBLIS_HitReflect(int nDamage);
+extern "C" int IBLIS_ClientCharFile(const char* szSuffix, char* szOut, int nMax);   // D2Client/UI/automap.cpp (0385)
 extern "C" int IBLIS_HitDefenderClone(int bDo);   // D2Game/UNIT/SUnitDmg.cpp (0361)
 extern "C" int IBLIS_HitAttackerWeaponDecay(const char* szMark, int nBreak);   // D2Game/UNIT/SUnitDmg.cpp (0362)
 static int QuestPlayerItem(const char* szCode, int bTake);   // 0156
@@ -2425,6 +2426,7 @@ void LoadNatives(ModState& tState)
         tEngine.HitDefenderStat = &IBLIS_HitDefenderStat;
         tEngine.HitDefenderAddStat = &IBLIS_HitDefenderAddStat;
         tEngine.HitReflect = &IBLIS_HitReflect;
+        tEngine.ClientCharacterFile = &IBLIS_ClientCharFile;   // 0385
         tEngine.UserItemInfo = &IBLIS_UserItemInfo;   // 0198
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
