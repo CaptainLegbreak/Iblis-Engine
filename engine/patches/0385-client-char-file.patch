@@ -1,0 +1,33 @@
+diff -ruN a/Source/D2Client/UI/automap.cpp b/Source/D2Client/UI/automap.cpp
+--- a/Source/D2Client/UI/automap.cpp	2026-12-15 16:15:32.238935644 -0800
++++ b/Source/D2Client/UI/automap.cpp	2026-12-15 16:15:30.967158129 -0800
+@@ -2179,6 +2179,29 @@
+     return FOG_CreateFileA(szFileName, 0xC0000000, 0, 0, 4, 0x80, 0);
+ }
+ 
++// Iblis Engine (0385): a file of the local character's own beside his save, "<save folder><name>.<suffix>" (the
++// realm's folder on a realm, as the automap's .map), for a mod's client data kept between games (the Darkening keeps
++// Diablo's automap there). 1 with the path in szOut; 0 with no character or a path too long.
++extern "C" int IBLIS_ClientCharFile(const char* szSuffix, char* szOut, int nMax)
++{
++    if (!szSuffix || !*szSuffix || !szOut || nMax <= 0 || !gszClientCharName[0])
++        return 0;
++    char szSavePath[0x104] = { 0 };
++    FOG_GetSavePath(szSavePath, sizeof(szSavePath));
++    char szPath[0x208] = { 0 };
++    if (gszRealm[0])
++        SStrPrintf(szPath, sizeof(szPath), "%s%s\\%s.%s", szSavePath, gszRealm, gszClientCharName, szSuffix);
++    else
++        SStrPrintf(szPath, sizeof(szPath), "%s%s.%s", szSavePath, gszClientCharName, szSuffix);
++    int nLength = 0;
++    while (szPath[nLength])
++        ++nLength;
++    if (nLength >= nMax)
++        return 0;
++    SStrCopy(szOut, szPath, nMax);
++    return 1;
++}
++
+ // 0x00458200
+ static void AUTOMAP_WriteAutomapLayer(D2AutomapSaveStrc* pSave)
+ {
