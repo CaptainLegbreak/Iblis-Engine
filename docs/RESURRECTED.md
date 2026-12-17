@@ -99,6 +99,14 @@ engine of main at #463 as `IblisEngine64-resurrected.exe` (nothing of his replac
         --base TABLES_114D --legacy FX --legacy R --legacy E/global
     python3 tools/resurrected_sounds.py --sounds E/global/excel/sounds.txt --base TABLES_114D --mod OUT
         --sfx E/global/sfx --sfx E/hd/global/sfx --sfx E/local/sfx --voice warlock:necromancer
+    python3 tools/mod_zip.py OUT Mods/iblis-resurrected.zip
+
+- **One zip, the one exe (the owner, 2026-12-16):** the mod is installed as `Mods\iblis-resurrected.zip`, like the
+  Darkening, and played with the game folder's own `IblisEngine64.exe`: its Mods screen picks the profile
+  (`Profiles\resurrected.txt`, or any profile with `iblis-resurrected` in it). `tools/mod_zip.py` packs the folder (no
+  Zip64; files whose names differ only in case are packed once when their bytes agree). The manifest gives the
+  Mods screen its name, `engine` range, kind, author and description. The separate `IblisEngine64-resurrected.exe`
+  and its launcher are retired (R18, moved to `_old`).
 
 - **TABLES_114D:** 1.14d's tables, from `-modlog`.
 - **WK_CREATE_SCREEN:** the Warlock's eight create-screen files, taken from the earlier Warlock build
