@@ -1,0 +1,24 @@
+diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
+--- a/Source/D2Client/GAME/Wall2.cpp	2026-12-16 20:51:11.279992701 -0800
++++ b/Source/D2Client/GAME/Wall2.cpp	2026-12-16 20:51:11.333836390 -0800
+@@ -917,6 +917,8 @@
+         }
+         unsigned char nValue0, nValue1, nValue2, nValue3;
+         SCMD_ReadGridCell(pNode->nX, pNode->nY, &nValue0, &nValue1, &nValue2, &nValue3);
++        if (gpIblisD1Level->pUnitLight)   // Iblis Engine (0427): as dark as Diablo's tables make the wall beside it
++            nValue0 = gpIblisD1Level->pUnitLight[nValue0];
+         sub_004DC7B0(pNode->pUnit, (nValue3 << 24) | (nValue2 << 16) | (nValue1 << 8) | nValue0, 0);
+     }
+ }
+diff -ruN a/Source/Include/IblisD1Level.h b/Source/Include/IblisD1Level.h
+--- a/Source/Include/IblisD1Level.h	2026-12-16 20:51:11.286450220 -0800
++++ b/Source/Include/IblisD1Level.h	2026-12-16 20:51:11.333130093 -0800
+@@ -27,6 +27,8 @@
+     const unsigned char* pArchesDc6;
+     int nArchRules;                 // where they stand: for each, a pillar, the square its arch is on counted from that
+     const short* pArchRules;        // pillar's (x, y), and the cel file's frame
++    const unsigned char* pUnitLight;  // 256: a unit's light (0 to 255) there for the light grid's, so that it darkens as
++                                      // the place's own tables darken its walls; null as it is (engine/patches/0427)
+ };
+ // The palette layer (engine/platform/SdlVideo.cpp): with SDL presenting the frame, a Diablo I level's pillars keep
+ // Diablo I's colours. Each frame the layer keeps its own copy of the pillars it drew; a pixel still holding the pillar's

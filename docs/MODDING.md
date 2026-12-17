@@ -722,6 +722,10 @@ framework step D4 in docs/DARKENING.md). Its `places` entry names three files:
   engine/patches/0424-d1-arches.patch): Diablo I's dSpecial pieces, the part of a doorway, an arcade or a roof nearer
   than whoever stands on its square, drawn after him. Wherever the grid shows `pillar`, the square `x`, `y` from it
   (-8 to 8) gets that frame, both counted from 0; a later rule wins. The frames are placed as the pillars' are.
+- **Light** (`"light": "diablo"` or `"hell"`, engine/patches/0427-d1-shade-tables.patch): the place darkens by Diablo
+  I's own tables, made from its palette's ramps, and its units with it; `"hell"` gives colours 1 to 31 Hell's blood
+  rule. Without it each colour is dimmed evenly, to the nearest of the palette. The palette must be laid out as Diablo
+  I's are (ramps of 16, of 8 from 128 to 159).
 - **Draw order** (engine/patches/0420-d1-square-order.patch): the squares are drawn one by one, as Diablo does. An
   object whose objects.txt `OrderFlagN` is 1 in its mode N is drawn under whoever stands on its square, any other over.
 - **See-through walls** (engine/patches/0173-d1-see-through.patch): a generated level's squares can carry Diablo I's
