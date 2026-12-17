@@ -501,6 +501,33 @@ static void D1Colours(std::uint32_t* pD1)
         pD1[c] = 0xFF000000u | (aRgb[3 * c] << 16) | (aRgb[3 * c + 1] << 8) | aRgb[3 * c + 2];
 }
 
+// A frame's palette indexes as colours into a locked texture: where the palette layer covers it (IBLIS_D1Begin, the
+// same size), the pixels still holding what the layer wrote in the level's colours, all others in the game's.
+static void WriteFrame(const unsigned char* pPixels, int nWidth, int nHeight, const std::uint32_t* pColors, void* pBits, int nPitch)
+{
+    const bool bD1 = gtD1.bFrame && gtD1.nWidth == nWidth && gtD1.nHeight == nHeight;
+    gtD1.bFrame = false;
+    std::uint32_t aD1[256];
+    if (bD1)
+        D1Colours(aD1);
+    for (int y = 0; y < nHeight; ++y)
+    {
+        const size_t nRow = static_cast<size_t>(y) * nWidth;
+        const unsigned char* pSrc = pPixels + nRow;
+        std::uint32_t* pDst = reinterpret_cast<std::uint32_t*>(static_cast<unsigned char*>(pBits) + static_cast<size_t>(y) * nPitch);
+        if (bD1)
+        {
+            const unsigned char* pMask = gtD1.aMask.data() + nRow;
+            const unsigned char* pCopy = gtD1.aCopy.data() + nRow;
+            for (int x = 0; x < nWidth; ++x)
+                pDst[x] = pMask[x] && pCopy[x] == pSrc[x] ? aD1[D1Lit(nRow + x)] : pColors[pSrc[x]];
+            continue;
+        }
+        for (int x = 0; x < nWidth; ++x)
+            pDst[x] = pColors[pSrc[x]];
+    }
+}
+
 // The frame: nWidth x nHeight palette indexes, rows packed; pColors: 256 entries of blue, green, red, unused
 // (Windows' RGBQUAD, which is SDL's XRGB8888 in memory).
 extern "C" void IBLIS_SDL_Present(const unsigned char* pPixels, int nWidth, int nHeight, const unsigned char* pColors)
@@ -516,27 +543,7 @@ extern "C" void IBLIS_SDL_Present(const unsigned char* pPixels, int nWidth, int 
     int nPitch;
     if (!SDL_LockTexture(gpTexture, nullptr, &pBits, &nPitch))
         return;
-    const bool bD1 = gtD1.bFrame && gtD1.nWidth == nWidth && gtD1.nHeight == nHeight;
-    gtD1.bFrame = false;
-    std::uint32_t aD1[256];
-    if (bD1)
-        D1Colours(aD1);
-    for (int y = 0; y < nHeight; ++y)
-    {
-        const unsigned char* pSrc = pPixels + static_cast<size_t>(y) * nWidth;
-        std::uint32_t* pDst = reinterpret_cast<std::uint32_t*>(static_cast<unsigned char*>(pBits) + static_cast<size_t>(y) * nPitch);
-        if (bD1)
-        {
-            const unsigned char* pMask = gtD1.aMask.data() + static_cast<size_t>(y) * nWidth;
-            const unsigned char* pCopy = gtD1.aCopy.data() + static_cast<size_t>(y) * nWidth;
-            const size_t nRow = static_cast<size_t>(y) * nWidth;
-            for (int x = 0; x < nWidth; ++x)
-                pDst[x] = pMask[x] && pCopy[x] == pSrc[x] ? aD1[D1Lit(nRow + x)] : aColors[pSrc[x]];
-            continue;
-        }
-        for (int x = 0; x < nWidth; ++x)
-            pDst[x] = aColors[pSrc[x]];
-    }
+    WriteFrame(pPixels, nWidth, nHeight, aColors, pBits, nPitch);
     SDL_UnlockTexture(gpTexture);
 
     PlaceFrame(nWidth, nHeight);
@@ -592,13 +599,7 @@ extern "C" void IBLIS_SDL_PresentLayers(const unsigned char* pWorld, int nWorldW
     int nPitch;
     if (!SDL_LockTexture(spWorld, nullptr, &pBits, &nPitch))
         return;
-    for (int y = 0; y < nWorldHeight; ++y)
-    {
-        const unsigned char* pSrc = pWorld + static_cast<size_t>(y) * nWorldWidth;
-        std::uint32_t* pDst = reinterpret_cast<std::uint32_t*>(static_cast<unsigned char*>(pBits) + static_cast<size_t>(y) * nPitch);
-        for (int x = 0; x < nWorldWidth; ++x)
-            pDst[x] = aColors[pSrc[x]];
-    }
+    WriteFrame(pWorld, nWorldWidth, nWorldHeight, aColors, pBits, nPitch);   // a world zoom's (0419) in its own colours too
     SDL_UnlockTexture(spWorld);
     if (!SDL_LockTexture(spHud, nullptr, &pBits, &nPitch))
         return;
