@@ -133,7 +133,9 @@ engine of main at #463 as `IblisEngine64-resurrected.exe` (nothing of his replac
     Warlock's effects rebuilt from D2R's own particle files (simulated layer by layer, drawn in the classic camera),
     each approved by him before it goes in (`Diablo Mod\IBLIS_WARLOCK_RENDER\resurrected_fx`, private: the art is
     made from D2R's). It goes first to `--legacy` and last to `--row-excel`, which may now be given more than once (a
-    later folder's cells win); its `excel/overlay.txt` holds only the key and the columns it changes. First: the fire
+    later folder's cells win); its `excel/overlay.txt` holds only the key and the columns it changes. A row it has that
+    neither D2R nor IblisRoW has is added as a new row, with its columns set and the rest empty (2026-12-17: Psychic
+    Ward's own cast, `warlock_psychicward_cast`, which `excel/skills.txt` makes Psychic Ward's `castoverlay`). First: the fire
     cast (`warlock_fire_cast_1`), with the classic fire cast's light (radius 1 to 9, 255/178/64), as D2R's effect
     carries a light of its own.
 - **What it gave:**
