@@ -2520,7 +2520,12 @@ def main():
         report += ['  ' + k for k in kept]
 
     manifest = {
-        'id': os.path.basename(os.path.normpath(a.out)), 'name': 'Iblis: Resurrected (tables)', 'version': '0.2.0',
+        'id': os.path.basename(os.path.normpath(a.out)), 'name': 'Iblis: Resurrected', 'version': '0.2.0',
+        # for the Mods screen and the loader (docs/MODDING.md; 2026-12-16, the owner: the one exe and its Mods screen)
+        'engine': '>=0.1 <0.2', 'kind': 'gameplay', 'author': 'Iblis Engine',
+        'description': "Diablo II Resurrected's patch 3.4 and Reign of the Warlock on 1.14d: the Warlock, D2R's balance, "
+                       'Terror Zones, the Chronicle, the loot filter, the shared and advanced stash, offline Pandemonium '
+                       'and the other D2R additions.\nBuilt from your own D2R install: keep it to yourself.',
         'classes': [dict({'name': 'Warlock', 'base': 'necromancer',
                           'description': 'A wielder of forbidden magic who binds demons to his will.',
                           'skillTabs': ['SkillCategoryWa1', 'SkillCategoryWa2', 'SkillCategoryWa3'],
