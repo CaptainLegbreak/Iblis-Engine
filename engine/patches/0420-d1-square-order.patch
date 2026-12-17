@@ -1,0 +1,231 @@
+diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
+--- a/Source/D2Client/GAME/Wall2.cpp	2026-12-16 17:03:29.495361432 -0800
++++ b/Source/D2Client/GAME/Wall2.cpp	2026-12-16 17:03:29.539119807 -0800
+@@ -18,12 +18,13 @@
+ #include "D2CommonApi2.h"
+ #include "D2GfxApi.h"
+ #include "IblisD1Level.h"
++#include "D2Txt.h"   // Iblis Engine: an object's draw order (0420)
+ #include "D2CelContext.h"
+ // Iblis Engine: the Diablo I tile layer's state (below WALL2_VisitRoom)
+ extern int gnIblisPillarNodes;
+ extern const IblisD1Level* gpIblisD1Level;
+ struct D2ViewGridStrc;
+-static void WALL2_SortD1Cells(D2ViewGridStrc* context);
++static void WALL2_OrderD1(D2ViewGridStrc* context);   // Iblis Engine (0420)
+ struct D2ViewNodeStrc;
+ extern D2ViewNodeStrc gaIblisPillarNodes[16384];
+ 
+@@ -220,8 +221,7 @@
+         s_apIblisViewRooms[s_nIblisViewRooms++] = apRooms[i];
+         WALL2_VisitRoom(apRooms[i], &tArg);
+     }
+-    if (gnIblisPillarNodes)
+-        WALL2_SortD1Cells(&pCtx->tGrid);
++    WALL2_OrderD1(&pCtx->tGrid);
+ }
+ 
+ // Iblis Engine: the Diablo I tile layer's drawing, for the view's draw pass (Unknown_004DF4B0.cpp): the floors of the
+@@ -733,47 +733,153 @@
+             const int nClientX = 16 * (nCentreX - nCentreY), nClientY = 8 * (nCentreX + nCentreY);
+             // a pillar reaches 64 pixels across and up to 256 above its square
+             if (nClientX - 32 > pArg->tRect.right || nClientX + 32 < pArg->tRect.left) continue;
+-            if (nClientY - 16 > pArg->tRect.bottom || nClientY + 16 + 256 < pArg->tRect.top) continue;
+-            int x, y;
+-            DUNGEON_ClientTileDrawPositionToGameCoords(nClientX, nClientY, &x, &y);
+-            if (!sub_004DCF70_Inside_inl(context, y, x)) continue;
++            // (0420: so one whose square lies below the view still shows; it was left out, and roofs came up from the
++            // screen's bottom edge a square at a time)
++            if (nClientY + 16 - 256 > pArg->tRect.bottom || nClientY + 16 < pArg->tRect.top) continue;
+             if (gnIblisPillarNodes >= 16384) return;
+             D2ViewNodeStrc* node = &gaIblisPillarNodes[gnIblisPillarNodes++];
+             node->nType = 4;
+             node->pObject = (void*)(D2_UINTPTR)nPillar;
+             node->nX = 8 * nCentreX;
+             node->nY = 8 * nCentreY;
+-            D2ViewCellStrc* cell = &context->pCells[(x - context->nOriginX) + context->nSize * (y - context->nOriginY)];
+-            node->pNext = cell->pUnitList;
+-            cell->pUnitList = node;
++            node->pNext = 0;
+         }
+     }
+ }
+ 
+-// Depth: a unit stands at its sub-tile; a pillar sorts one sub-tile nearer than its square's centre, after the units
+-// behind its square and before the units on it.
+-static __forceinline int WALL2_D1Depth(D2ViewNodeStrc* node)
++// Iblis Engine (0420): a Diablo I place is drawn square by square, as Diablo draws one (devilution scrollrt.cpp
++// scrollrt_draw_dungeon): the squares row by row down the screen, each row left to right, and on each square its wall,
++// the dead, the objects that go under whoever stands there (_oPreFlag: an open door, a shrine, a broken barrel; here
++// those whose objects.txt OrderFlag for their mode is 1), the items, the players and monsters, the missiles, then the
++// other objects (a closed door, a barrel). The view's cells are 5 sub-tiles wide, Diablo's squares 2, so drawing cell
++// by cell put some walls and objects over what stands in front of them.
++enum { IBLIS_D1_WALL, IBLIS_D1_DEAD, IBLIS_D1_OBJECT_UNDER, IBLIS_D1_ITEM, IBLIS_D1_UNIT, IBLIS_D1_MISSILE, IBLIS_D1_OBJECT };
++struct IblisD1DrawStrc
+ {
+-    return node->nX + node->nY - (node->nType == 4 ? 8 : 0);
++    unsigned int dwKey;     // the square's row down the screen, its place in the row, what it is, then its depth
++    D2ViewNodeStrc* pNode;
++};
++static IblisD1DrawStrc gaIblisD1Draw[16384 + 3000], gaIblisD1DrawTemp[16384 + 3000];
++static int gnIblisD1Draw;
++
++static int WALL2_D1Solid(int nSquareX, int nSquareY)
++{
++    const IblisD1Level* pD1 = gpIblisD1Level;
++    return nSquareX < 0 || nSquareY < 0 || nSquareX >= pD1->nWidth || nSquareY >= pD1->nHeight
++        || (pD1->pSol[nSquareX + pD1->nWidth * nSquareY] & 1);
++}
++
++static void WALL2_AddD1Draw(D2ViewNodeStrc* pNode, int nSquareX, int nSquareY, int nRank, int nDepth)
++{
++    if (gnIblisD1Draw >= 16384 + 3000)
++        return;
++    const int nRow = nSquareX + nSquareY + 16, nColumn = nSquareX + 16;
++    gaIblisD1Draw[gnIblisD1Draw].dwKey = ((nRow < 0 ? 0 : nRow > 1023 ? 1023 : nRow) << 22) | ((nColumn < 0 ? 0 : nColumn > 511 ? 511 : nColumn) << 13)
++        | (nRank << 10) | (nDepth < 0 ? 0 : nDepth > 1023 ? 1023 : nDepth);
++    gaIblisD1Draw[gnIblisD1Draw++].pNode = pNode;
++}
++
++static void WALL2_AddD1Unit(D2ViewNodeStrc* pNode, int bFloorList)
++{
++    D2UnitStrc* pUnit = pNode->pUnit;
++    const int nType = pUnit->dwUnitType;
++    int nRank = IBLIS_D1_UNIT;
++    int nSquareX = ((pNode->nX >> 3) - gnIblisD1OriginX) >> 1, nSquareY = ((pNode->nY >> 3) - gnIblisD1OriginY) >> 1;
++    int nDepth = 512;
++    if (nType == UNIT_OBJECT)
++    {
++        D2ObjectsTxt* pObjectsTxt = DATATBLS_GetObjectsTxtRecord(pUnit->dwClassId);
++        nRank = pObjectsTxt && pUnit->dwAnimMode < 8 && pObjectsTxt->nOrderFlag[pUnit->dwAnimMode] == 1 ? IBLIS_D1_OBJECT_UNDER : IBLIS_D1_OBJECT;
++    }
++    else if (nType == UNIT_ITEM)
++    {
++        nRank = IBLIS_D1_ITEM;
++    }
++    else if (nType == UNIT_MISSILE)
++    {
++        nRank = IBLIS_D1_MISSILE;
++    }
++    else if ((nType == UNIT_PLAYER || nType == UNIT_MONSTER) && pUnit->pDynamicPath)
++    {
++        if (bFloorList)
++            nRank = IBLIS_D1_DEAD;
++        // Between two squares Diablo draws a walker with the nearer one, from the step's start to its end (dPlayer's and
++        // dMonster's places in PM_WALK, PM_WALK2 and PM_WALK3). It rests at 2 x square + 1.5 sub-tiles.
++        const int nX = (int)(UNITS_GetPrecisionX(pUnit) - ((unsigned int)gnIblisD1OriginX << 16));
++        const int nY = (int)((unsigned int)UNITS_GetPrecisionY(pUnit) - ((unsigned int)gnIblisD1OriginY << 16));
++        const int nNearX = (nX - 0x18000 + 0x1FFFF) >> 17, nNearY = (nY - 0x18000 + 0x1FFFF) >> 17;
++        // a Diablo II unit off Diablo's squares may lie between its square and a wall's: it stays with its own
++        if (!WALL2_D1Solid(nNearX, nNearY) || WALL2_D1Solid(nSquareX, nSquareY))
++        {
++            nSquareX = nNearX;
++            nSquareY = nNearY;
++        }
++        nDepth = 512 + ((nX + nY - ((nSquareX + nSquareY) << 17) - 0x30000) >> 10);
++    }
++    WALL2_AddD1Draw(pNode, nSquareX, nSquareY, nRank, nDepth);
+ }
+ 
+-static void WALL2_SortD1Cells(D2ViewGridStrc* context)
++// Takes the units out of the view's cells and puts them and the pillars in Diablo's order, for WALL2_DrawD1Order.
++static void WALL2_OrderD1(D2ViewGridStrc* context)
+ {
++    gnIblisD1Draw = 0;
++    if (!gnIblisPillarNodes)
++        return;
++    for (int i = 0; i < gnIblisPillarNodes; ++i)
++        WALL2_AddD1Draw(&gaIblisPillarNodes[i], ((gaIblisPillarNodes[i].nX >> 3) - gnIblisD1OriginX) >> 1,
++            ((gaIblisPillarNodes[i].nY >> 3) - gnIblisD1OriginY) >> 1, IBLIS_D1_WALL, 0);
+     D2ViewCellStrc* cell = context->pCells;
+     for (int n = context->nSize * context->nSize; n--; ++cell)
+     {
+-        D2ViewNodeStrc* sorted = 0;
+-        for (D2ViewNodeStrc* node = cell->pUnitList; node;)
++        for (D2ViewNodeStrc* node = cell->pUnitList; node; node = node->pNext)
++            WALL2_AddD1Unit(node, 0);
++        cell->pUnitList = 0;
++        D2ViewNodeStrc** pp = &cell->pFloorList;   // the floor tiles and the shadows stay: drawn before all of it
++        while (*pp)
+         {
+-            D2ViewNodeStrc* next = node->pNext;
+-            D2ViewNodeStrc** pp = &sorted;
+-            while (*pp && WALL2_D1Depth(*pp) <= WALL2_D1Depth(node))
++            if ((*pp)->nType)
++            {
+                 pp = &(*pp)->pNext;
+-            node->pNext = *pp;
+-            *pp = node;
+-            node = next;
++                continue;
++            }
++            WALL2_AddD1Unit(*pp, 1);
++            *pp = (*pp)->pNext;
++        }
++    }
++    // a merge sort: what has the same key keeps its order
++    IblisD1DrawStrc *pFrom = gaIblisD1Draw, *pTo = gaIblisD1DrawTemp;
++    for (int nRun = 1; nRun < gnIblisD1Draw; nRun *= 2)
++    {
++        for (int nStart = 0; nStart < gnIblisD1Draw; nStart += 2 * nRun)
++        {
++            const int nMiddle = nStart + nRun < gnIblisD1Draw ? nStart + nRun : gnIblisD1Draw;
++            const int nEnd = nStart + 2 * nRun < gnIblisD1Draw ? nStart + 2 * nRun : gnIblisD1Draw;
++            int i = nStart, j = nMiddle;
++            for (int k = nStart; k < nEnd; ++k)
++                pTo[k] = j >= nEnd || (i < nMiddle && pFrom[i].dwKey <= pFrom[j].dwKey) ? pFrom[i++] : pFrom[j++];
++        }
++        IblisD1DrawStrc* pSwap = pFrom;
++        pFrom = pTo;
++        pTo = pSwap;
++    }
++    if (pFrom != gaIblisD1Draw)
++        for (int i = 0; i < gnIblisD1Draw; ++i)
++            gaIblisD1Draw[i] = pFrom[i];
++}
++
++void WALL2_DrawD1Order(D2ViewStrc* pView)
++{
++    for (int i = 0; i < gnIblisD1Draw; ++i)
++    {
++        D2ViewNodeStrc* pNode = gaIblisD1Draw[i].pNode;
++        if (pNode->nType == 4)
++        {
++            WALL2_DrawD1Node(pView, pNode, 0);
++            continue;
+         }
+-        cell->pUnitList = sorted;
++        unsigned char nValue0, nValue1, nValue2, nValue3;
++        SCMD_ReadGridCell(pNode->nX, pNode->nY, &nValue0, &nValue1, &nValue2, &nValue3);
++        sub_004DC7B0(pNode->pUnit, (nValue3 << 24) | (nValue2 << 16) | (nValue1 << 8) | nValue0, 0);
+     }
+ }
+ 
+diff -ruN a/Source/D2Client/Unknown_004DF4B0.cpp b/Source/D2Client/Unknown_004DF4B0.cpp
+--- a/Source/D2Client/Unknown_004DF4B0.cpp	2026-12-16 17:03:29.492344446 -0800
++++ b/Source/D2Client/Unknown_004DF4B0.cpp	2026-12-16 17:03:29.539620872 -0800
+@@ -182,10 +182,12 @@
+ // 0x004DF1C0
+ void WALL2_DrawD1Node(D2ViewStrc* pView, D2ViewNodeStrc* pNode, int bFloor);   // Iblis Engine (Wall2.cpp)
+ void WALL2_DrawD1Floors(D2ViewStrc* pView);
++void WALL2_DrawD1Order(D2ViewStrc* pView);   // (0420)
+ void __fastcall WALL2_UpdateFadingTileLights(D2ViewStrc* pCtx)
+ {
+     int nCount = pCtx->tGrid.nSize * pCtx->tGrid.nSize;   // Iblis Engine: the Diablo I floors are drawn before the floor lists (0372)
+     D2ViewCellStrc* pEntry = pCtx->tGrid.pCells;
++    WALL2_DrawD1Order(pCtx);   // Iblis Engine: a Diablo I place's walls and units, out of the cells' lists (0420)
+     while (nCount--)
+     {
+         if (pEntry->pWallList)
+@@ -282,11 +284,6 @@
+ 
+         for (D2ViewNodeStrc* pUnitNode = pEntry->pUnitList; pUnitNode; pUnitNode = pUnitNode->pNext)
+         {
+-            if (pUnitNode->nType == 4)
+-            {
+-                WALL2_DrawD1Node(pCtx, pUnitNode, 0);
+-                continue;
+-            }
+             unsigned char nValue0;
+             unsigned char nValue1;
+             unsigned char nValue2;
