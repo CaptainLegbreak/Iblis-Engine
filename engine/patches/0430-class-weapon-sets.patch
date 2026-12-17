@@ -1,0 +1,68 @@
+diff -ruN a/Source/D2Common/COMPOSIT/Composit.cpp b/Source/D2Common/COMPOSIT/Composit.cpp
+--- a/Source/D2Common/COMPOSIT/Composit.cpp	2026-12-17 12:45:25.600699402 -0800
++++ b/Source/D2Common/COMPOSIT/Composit.cpp	2026-12-17 12:45:25.795052076 -0800
+@@ -104,6 +104,35 @@
+ #define WEAPONCLASS_1JT 0x20746A31
+ #define WEAPONCLASS_1ST 0x20747331
+ 
++extern "C" int __stdcall FOG_GetLinkIndexByCode(D2TxtLinkStrc* pLink, unsigned int nCode, int bLogError); // 0x006BD130
++// Iblis Engine (engine/patches/0430): the weapon class a class's art holds an item in. A class drawn as whole figures (the
++// Darkening's, from Diablo's sprites) has a figure per kind of weapon, not per Diablo II grip: its manifest's
++// "weaponSets" names the weapon class of the figure for each item type ({"axe": "2hs"}), so any game's or mod's axe shows
++// the figure with the axe. Every other class, and a type it doesn't name: the item's own (nCode)
++extern "C" const char* IBLIS_ModClassWeaponSet(int nClass, int nIndex, const char** pszWeaponClass);   // engine/platform/Mods.cpp
++static unsigned int IBLIS_PaddedCode(const char* sz)
++{
++    unsigned int nCode = 0x20202020;
++    for (int i = 0; i < 4 && sz[i]; ++i)
++        nCode = (nCode & ~(0xFFu << (8 * i))) | ((unsigned int)(unsigned char)sz[i] << (8 * i));
++    return nCode;
++}
++extern "C" unsigned int IBLIS_ClassWeaponCode(int nClass, D2UnitStrc* pItem, unsigned int nCode)
++{
++    if (nClass < 7 || !pItem)
++        return nCode;
++    const char* szWeaponClass = 0;
++    for (int i = 0;; ++i)
++    {
++        const char* szType = IBLIS_ModClassWeaponSet(nClass, i, &szWeaponClass);
++        if (!szType)
++            return nCode;
++        const int nType = FOG_GetLinkIndexByCode(sgptDataTables->pItemTypesLinker, IBLIS_PaddedCode(szType), 0);
++        if (nType >= 0 && ITEMSIsA(pItem, nType))
++            return IBLIS_PaddedCode(szWeaponClass);
++    }
++}
++
+ // 0x0064F060
+ int __stdcall COMPOSIT_GetWeaponClassCode(D2UnitStrc* pUnit, int nUnitType, int nClass, int nMode, D2InventoryStrc* pInventory, int* pWeaponClassId)
+ {
+@@ -246,6 +275,7 @@
+         {
+             nWeaponClassCode = ITEMS_GetWeaponClassCode(pItem);
+         }
++        nWeaponClassCode = (int)IBLIS_ClassWeaponCode(nClass, pItem, (unsigned int)nWeaponClassCode);   // Iblis Engine (0430)
+         *pWeaponClassId = COMPOSIT_GetWeaponClassIdFromCode(nWeaponClassCode);
+         return nWeaponClassCode;
+     }
+diff -ruN a/Source/D2Common/ITEMS/Items.cpp b/Source/D2Common/ITEMS/Items.cpp
+--- a/Source/D2Common/ITEMS/Items.cpp	2026-12-17 12:45:25.607482546 -0800
++++ b/Source/D2Common/ITEMS/Items.cpp	2026-12-17 12:45:25.797707825 -0800
+@@ -3315,6 +3315,8 @@
+     pItem->pItemData->wItemFormat = nItemFormat;
+ }
+ 
++extern "C" unsigned int IBLIS_ClassWeaponCode(int nClass, D2UnitStrc* pItem, unsigned int nCode);   // COMPOSIT/Composit.cpp (0430)
++
+ // 0x0062A710
+ int __stdcall ITEMS_GetWeaponAttackSpeed(D2UnitStrc* pUnit, D2UnitStrc* hItem)
+ {
+@@ -3327,6 +3329,8 @@
+     int nAnimSpeed = 0;
+     int nFirstFrame = 0;
+     int nWeaponClassCode = ITEMS_GetWeaponClassCode(hItem);
++    if (pUnit && pUnit->dwUnitType == UNIT_PLAYER)   // Iblis Engine (0430)
++        nWeaponClassCode = (int)IBLIS_ClassWeaponCode(pUnit->dwClassId, hItem, (unsigned int)nWeaponClassCode);
+ 
+     D2Common_10884_COMPOSIT_unk(pUnit, !pUnit ? -1 : pUnit->dwClassId, 7, !pUnit ? 6 : pUnit->dwUnitType, pUnit->pInventory, szPath, &nWeaponClassCode, 0, 0);
+     if (!DATATBLS_GetAnimDataInfo(szPath, &nLength, &nAnimSpeed, &nFirstFrame))

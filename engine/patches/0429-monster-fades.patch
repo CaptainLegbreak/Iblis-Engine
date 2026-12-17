@@ -1,0 +1,59 @@
+diff -ruN a/Source/D2Client/UNIT/CUnit.cpp b/Source/D2Client/UNIT/CUnit.cpp
+--- a/Source/D2Client/UNIT/CUnit.cpp	2026-12-17 11:25:25.687686955 -0800
++++ b/Source/D2Client/UNIT/CUnit.cpp	2026-12-17 11:25:25.829512291 -0800
+@@ -3164,6 +3164,9 @@
+         if(UNIT_HasFlag(pUnit,2)) bSelectable=1;
+     }
+     if(!UNIT_HasFlagEx(pUnit,0x80) || !bSelectable) return 0;
++    // Iblis Engine (0429): nor a monster in state "invis", which isn't drawn, in a place a mod adds (Diablo's Hidden)
++    if(pUnit->dwUnitType==UNIT_MONSTER && STATES_CheckState(pUnit,STATE_INVIS) && UNITS_GetRoom(pUnit)
++        && DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit))>136) return 0;
+     if(!bHitTest) return 1;
+     // Iblis Engine: Diablo's stairs (0134) are picked by the pieces under the cursor, not by the hidden portal (0144)
+     if(pUnit->dwUnitType==UNIT_OBJECT && pUnit->dwClassId==60 && IBLIS_D1StairsAt(UNITS_GetRoom(pUnit),CLIENTS_GetUnitX(pUnit),CLIENTS_GetUnitY(pUnit))) return 0;
+diff -ruN a/Source/D2Game/Ai/AiThink.cpp b/Source/D2Game/Ai/AiThink.cpp
+--- a/Source/D2Game/Ai/AiThink.cpp	2026-12-17 11:25:25.649790360 -0800
++++ b/Source/D2Game/Ai/AiThink.cpp	2026-12-17 11:25:25.829016717 -0800
+@@ -1337,6 +1337,33 @@
+     return gbIblisAiDone;
+ }
+ 
++// engine/patches/0429: the animation of a mode alone, toward a point: no target, so no blow (Diablo's fades)
++int __fastcall AITACTICS_ChangeModeAndTargetCoordinates(D2GameStrc* pGame, D2UnitStrc* pUnit, int nMode, int nX, int nY); // 0x005DDFC0
++int __fastcall MONSTERUNIQUE_TestMonModeFlag(int nMonsterId, int nMode); // 0x0046C140
++extern "C" int IBLIS_AiAnimate(int nMode, int nX, int nY)
++{
++    if (!IBLIS_AiReady() || nMode < MONMODE_ATTACK1 || nMode > MONMODE_SKILL2 || nMode == MONMODE_BLOCK
++        || !MONSTERUNIQUE_TestMonModeFlag(gpIblisAiUnit->dwClassId, nMode))
++        return 0;
++    UNITS_SetUsedSkill(gpIblisAiUnit, 0);
++    gbIblisAiDone = AITACTICS_ChangeModeAndTargetCoordinates(gpIblisAiGame, gpIblisAiUnit, nMode, nX, nY) ? 1 : 0;
++    return gbIblisAiDone;
++}
++
++// engine/patches/0429: a state (states.txt) set on the monster or taken off it, with no end of its own; no command, so
++// one may follow. 1 when it has it as asked
++extern "C" int IBLIS_AiState(const char* szState, int bSet)
++{
++    if (!gpIblisAiUnit || !szState)
++        return 0;
++    const int nState = FOG_GetLinkIndex(sgptDataTables->pStatesLinker, szState, 0);
++    if (nState < 0)
++        return 0;
++    if (!STATES_CheckState(gpIblisAiUnit, nState) != !bSet)
++        STATES_ToggleState(gpIblisAiUnit, nState, bSet ? 1 : 0);
++    return 1;
++}
++
+ extern "C" int IBLIS_AiRandom(int nRange)
+ {
+     if (!gpIblisAiUnit || nRange <= 0)
+diff -ruN a/Source/Include/IblisModAi.h b/Source/Include/IblisModAi.h
+--- a/Source/Include/IblisModAi.h	2026-12-17 11:25:25.698562313 -0800
++++ b/Source/Include/IblisModAi.h	2026-12-17 11:25:25.828553528 -0800
+@@ -39,3 +39,5 @@
+ extern "C" int IBLIS_AiIdle(int nFrames);
+ extern "C" int IBLIS_AiSkill(const char* szSkill, int bAtTarget, int nX, int nY);
+ extern "C" int IBLIS_AiRandom(int nRange);
++extern "C" int IBLIS_AiAnimate(int nMode, int nX, int nY);   // engine/patches/0429
++extern "C" int IBLIS_AiState(const char* szState, int bSet);

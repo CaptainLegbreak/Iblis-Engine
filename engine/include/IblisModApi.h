@@ -143,6 +143,7 @@ typedef int (*IblisLevelPopulateFn)(IblisPopulateRequest* pRequest);
 #define IBLIS_MODE_ATTACK2 5
 #define IBLIS_MODE_CAST 7
 #define IBLIS_MODE_SKILL1 8
+#define IBLIS_MODE_SKILL2 9
 
 /* A skill.cast behaviour, registered under a skills.txt row's skill name (case-blind), runs on the server when a cast
  * of that skill lands, in place of the row's srvdofunc (its start function, missile and client side stay the row's).
@@ -927,6 +928,13 @@ typedef struct IblisEngine
      * uniques, Diablo, a player's golem and the magic-immune). */
     int (*SkillUnitStat)(int nUnitType, unsigned int nUnitId, const char* szStat);
     int (*SkillUnitMonster)(int nUnitType, unsigned int nUnitId, const char** pszClass);
+    /* engine/patches/0429, from a monster.ai behaviour: the animation of a mode (IBLIS_MODE_...) played once facing
+     * nX, nY, with no target and so no blow (a missile the row's Miss column gives the mode still goes): the one command
+     * of that think, 0 when the monster has no such mode. AiState sets a states.txt state on the monster or takes it off
+     * (it has no end of its own) and is no command: "invis" isn't drawn, makes no sound and, in a place a mod adds,
+     * can't be picked with the cursor. Diablo's Hidden, mages and fire demons fade in and out with the two. */
+    int (*AiAnimate)(int nMode, int nX, int nY);
+    int (*AiState)(const char* szState, int bSet);
 } IblisEngine;
 #define IBLIS_MONSTER_UNIQUE 1     /* SkillUnitMonster (0393): a superunique or a unique */
 #define IBLIS_MONSTER_CHAMPION 2
