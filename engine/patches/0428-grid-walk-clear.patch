@@ -1,0 +1,132 @@
+diff -ruN a/Source/D2Common/PATH/Path.cpp b/Source/D2Common/PATH/Path.cpp
+--- a/Source/D2Common/PATH/Path.cpp	2026-12-17 10:24:26.248145930 -0800
++++ b/Source/D2Common/PATH/Path.cpp	2026-12-17 10:24:26.340234584 -0800
+@@ -1173,6 +1173,85 @@
+         aOut[nOut++] = tTo;
+     return nOut;
+ }
++// Iblis Engine (engine/patches/0428): whether every leg of a walk is clear and one of the eight directions. The points the
++// game found are clear as they lie; moved to squares (0398) a leg beside a wall can end up through it, and the walk then
++// stopped before its first step, at every click that way (the owner, 2026-12-17: "I cannot move").
++static int IBLIS_PathWalkClear(D2DynamicPathStrc* pPath, D2PathPointStrc tFrom, const D2PathPointStrc* pPoints, int nPoints)
++{
++    for (int i = 0; i < nPoints; ++i)
++    {
++        const int nDx = pPoints[i].X - tFrom.X, nDy = pPoints[i].Y - tFrom.Y;
++        if (nDx && nDy && nDx != nDy && nDx != -nDy)
++            return 0;
++        if (!IBLIS_PathLegClear(pPath, tFrom, pPoints[i]))
++            return 0;
++        tFrom = pPoints[i];
++    }
++    return 1;
++}
++// The walk found square by square, as Diablo finds its (devilution path.cpp): the fewest steps from tFrom, each clear and
++// to one of the eight squares around, to the square nearest tTo that can be reached within 32. The points where it turns
++// go to aOut after the nOut there; how many there are now
++static int IBLIS_PathSquares(D2DynamicPathStrc* pPath, D2PathPointStrc tFrom, D2PathPointStrc tTo, D2PathPointStrc* aOut, int nOut, int nMax)
++{
++    enum { REACH = 32, SIDE = 2 * REACH + 1 };
++    static const signed char aWays[8][2] = { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 }, { 1, 1 }, { -1, 1 }, { -1, -1 }, { 1, -1 } };
++    static unsigned char aWay[SIDE * SIDE];   // the way each square was come to, + 1; 0 not yet; 9 the first
++    static unsigned short aQueue[SIDE * SIDE];
++    for (int i = 0; i < SIDE * SIDE; ++i)
++        aWay[i] = 0;
++    const int nFirst = REACH * SIDE + REACH;
++    const int nGoalX = (tTo.X - tFrom.X) / 2, nGoalY = (tTo.Y - tFrom.Y) / 2;
++    int nHead = 0, nTail = 0, nBest = nFirst, nBestFar = nGoalX * nGoalX + nGoalY * nGoalY;
++    aWay[nFirst] = 9;
++    aQueue[nTail++] = (unsigned short)nFirst;
++    while (nHead < nTail && nBestFar)
++    {
++        const int nAt = aQueue[nHead++];
++        const int nX = nAt % SIDE - REACH, nY = nAt / SIDE - REACH;
++        for (int i = 0; i < 8; ++i)
++        {
++            const int nToX = nX + aWays[i][0], nToY = nY + aWays[i][1];
++            if (nToX < -REACH || nToX > REACH || nToY < -REACH || nToY > REACH)
++                continue;
++            const int nTo = (nToY + REACH) * SIDE + nToX + REACH;
++            if (aWay[nTo])
++                continue;
++            D2PathPointStrc tA, tB;
++            tA.X = (unsigned short)(tFrom.X + 2 * nX);
++            tA.Y = (unsigned short)(tFrom.Y + 2 * nY);
++            tB.X = (unsigned short)(tFrom.X + 2 * nToX);
++            tB.Y = (unsigned short)(tFrom.Y + 2 * nToY);
++            if (!IBLIS_PathLegClear(pPath, tA, tB))
++                continue;
++            aWay[nTo] = (unsigned char)(i + 1);
++            aQueue[nTail++] = (unsigned short)nTo;
++            const int nFar = (nToX - nGoalX) * (nToX - nGoalX) + (nToY - nGoalY) * (nToY - nGoalY);
++            if (nFar < nBestFar)
++            {
++                nBestFar = nFar;
++                nBest = nTo;
++            }
++        }
++    }
++    // back from there, keeping the squares where the way turns; then those in order
++    int nTurns = 0, nWas = 0;
++    for (int nAt = nBest; nAt != nFirst; )
++    {
++        const int nWay = aWay[nAt];
++        if (nWay != nWas)
++            aQueue[nTurns++] = (unsigned short)nAt;
++        nWas = nWay;
++        nAt -= aWays[nWay - 1][1] * SIDE + aWays[nWay - 1][0];
++    }
++    while (nTurns > 0 && nOut < nMax)
++    {
++        const int nAt = aQueue[--nTurns];
++        aOut[nOut].X = (unsigned short)(tFrom.X + 2 * (nAt % SIDE - REACH));
++        aOut[nOut++].Y = (unsigned short)(tFrom.Y + 2 * (nAt / SIDE - REACH));
++    }
++    return nOut;
++}
+ static int IBLIS_PathEightWays(D2DynamicPathStrc* pPath, D2PathPointStrc tStart, int nPoints)
+ {
+     D2PathPointStrc aOut[78];
+@@ -1197,10 +1276,28 @@
+             const int nTo = nStepY ? tStart.Y + nStepY : nWayY;
+             tSquare.Y = (unsigned short)(tStart.Y + (nTo > tStart.Y ? 1 : -1));
+         }
++        // 0428: a blocked one was chosen too, and again at each click; then another beside him, else the game's own points
++        if (!IBLIS_PathLegClear(pPath, tStart, tSquare))
++        {
++            const int nBackX = 2 * (tStart.X - tSquare.X), nBackY = 2 * (tStart.Y - tSquare.Y);
++            const D2PathPointStrc tBlocked = tSquare;
++            int i = 1;
++            for (; i < 4; ++i)
++            {
++                tSquare.X = (unsigned short)(tBlocked.X + ((i & 1) ? nBackX : 0));
++                tSquare.Y = (unsigned short)(tBlocked.Y + ((i & 2) ? nBackY : 0));
++                if (IBLIS_PathLegClear(pPath, tStart, tSquare))
++                    break;
++            }
++            if (i == 4)
++                return nPoints;
++        }
+         if (tSquare.X != tStart.X || tSquare.Y != tStart.Y)
+             aOut[nOut++] = tSquare;
+         tCur = tSquare;
+     }
++    const int nToSquare = nOut;
++    const D2PathPointStrc tFirst = tCur;
+     for (int i = 0; i < nPoints && nOut < nMax; ++i)
+     {
+         D2PathPointStrc tTo = pPath->PathPoints[i];
+@@ -1214,6 +1311,13 @@
+         nOut = IBLIS_PathEightLeg(pPath, tCur, tTo, aOut, nOut, nMax, 0);
+         tCur = tTo;
+     }
++    if (gnIblisGridX >= 0 && nPoints > 0 && !IBLIS_PathWalkClear(pPath, tFirst, aOut + nToSquare, nOut - nToSquare))   // 0428
++    {
++        D2PathPointStrc tTo;
++        tTo.X = IBLIS_GridSnap(pPath->PathPoints[nPoints - 1].X, gnIblisGridX);
++        tTo.Y = IBLIS_GridSnap(pPath->PathPoints[nPoints - 1].Y, gnIblisGridY);
++        nOut = IBLIS_PathSquares(pPath, tFirst, tTo, aOut, nToSquare, nMax);
++    }
+     if (gnIblisGridX >= 0 && nOut > 0)   // 0398, 0426: the walk, for the next one made before it ends
+     {
+         IblisWalkStrc* pWalk = IBLIS_PathWalk(pPath, 1);
