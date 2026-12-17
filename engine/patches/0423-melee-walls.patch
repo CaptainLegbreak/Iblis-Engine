@@ -1,0 +1,76 @@
+diff -ruN a/Source/D2Common/UNITS/Units.cpp b/Source/D2Common/UNITS/Units.cpp
+--- a/Source/D2Common/UNITS/Units.cpp	2026-12-16 17:03:29.483781316 -0800
++++ b/Source/D2Common/UNITS/Units.cpp	2026-12-16 17:03:29.860560252 -0800
+@@ -44,6 +44,8 @@
+ #include "D2ClientApi.h"
+ #include "D2LanguageNames.h"
+ #include "D2CMPDecls.h"
++#include "D2Drlg.h"
++#include "IblisD1Level.h"   // Iblis Engine (0423)
+ 
+ extern "C" int IBLIS_ModClassBase(int nClass); // Iblis Engine: the stock class a mod's class uses where a list has seven entries (docs/MODDING.md, "Classes")
+ 
+@@ -2906,6 +2908,51 @@
+ }
+ 
+ // 0x00622C40
++// Iblis Engine (0423): whether a Diablo I place's wall stands between two units. Diablo's melee reaches only the next
++// square (devilution monster.cpp M_TryH2HHit, player.cpp PM_DoAttack), so no wall is ever between; Diablo II's reaches
++// past it, and its own test below sees only what stops missiles, which Diablo's lower walls, grates and arches don't.
++// The squares (2 x 2 sub-tiles) along the line between the two are asked whether they block walking (SOL 1); a step
++// slantwise passes unless both squares beside it do. Where the line runs along an edge, either side may be open.
++static int UNITS_D1WallBetween(D2UnitStrc* pUnit1, D2UnitStrc* pUnit2)
++{
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit1);
++    if (!pRoom || !pRoom->pDrlgRoom || !pRoom->pDrlgRoom->ptDrlgLevel || !pRoom->pDrlgRoom->ptDrlgLevel->pDrlg)
++        return 0;
++    D2DrlgLevelStrc* pLevel = pRoom->pDrlgRoom->ptDrlgLevel;
++    if (pLevel->eLevelId <= 136)
++        return 0;
++    const IblisD1Level* pD1 = IBLIS_ModD1Level(pLevel->eLevelId, pLevel->pDrlg->dwGameLowSeed);
++    if (!pD1)
++        return 0;
++    D2CoordStrc tFrom = {}, tTo = {};
++    UNITS_GetCoords(pUnit1, &tFrom);
++    UNITS_GetCoords(pUnit2, &tTo);
++    const int nFromX = (tFrom.nX - 5 * pLevel->nPosX) >> 1, nFromY = (tFrom.nY - 5 * pLevel->nPosY) >> 1;
++    const int nX = ((tTo.nX - 5 * pLevel->nPosX) >> 1) - nFromX, nY = ((tTo.nY - 5 * pLevel->nPosY) >> 1) - nFromY;
++    const int nAbsX = nX < 0 ? -nX : nX, nAbsY = nY < 0 ? -nY : nY, nSteps = nAbsX > nAbsY ? nAbsX : nAbsY;
++#define IBLIS_D1_SOLID(x, y) ((x) < 0 || (y) < 0 || (x) >= pD1->nWidth || (y) >= pD1->nHeight || (pD1->pSol[(x) + pD1->nWidth * (y)] & 1))
++    for (int nSide = 0; nSide < 2 && nSteps; ++nSide)
++    {
++        int nLastX = nFromX, nLastY = nFromY, bOpen = 1;
++        for (int i = 1; i <= nSteps && bOpen; ++i)
++        {
++            // the line's square at this step, a tie rounded one way on the first pass and the other on the second
++            const int nAtX = nFromX + (nX < 0 ? -1 : 1) * ((2 * nAbsX * i + nSteps - nSide) / (2 * nSteps));
++            const int nAtY = nFromY + (nY < 0 ? -1 : 1) * ((2 * nAbsY * i + nSteps - nSide) / (2 * nSteps));
++            if (nAtX != nLastX && nAtY != nLastY && IBLIS_D1_SOLID(nLastX, nAtY) && IBLIS_D1_SOLID(nAtX, nLastY))
++                bOpen = 0;
++            if (i < nSteps && IBLIS_D1_SOLID(nAtX, nAtY))
++                bOpen = 0;
++            nLastX = nAtX;
++            nLastY = nAtY;
++        }
++        if (bOpen)
++            return 0;
++    }
++#undef IBLIS_D1_SOLID
++    return nSteps != 0;
++}
++
+ int __stdcall UNITS_IsInMeleeRange(D2UnitStrc* pUnit1, D2UnitStrc* pUnit2, int nRangeBonus)
+ {
+     if (pUnit2 && pUnit1)
+@@ -2934,6 +2981,11 @@
+         {
+             return 0;
+         }
++
++        if (UNITS_D1WallBetween(pUnit1, pUnit2))   // Iblis Engine (0423)
++        {
++            return 0;
++        }
+ 
+         if (nDistance <= 0)
+         {
