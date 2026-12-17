@@ -1,0 +1,50 @@
+diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
+--- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-17 11:59:21.076818790 -0800
++++ b/Source/D2Client/ENGINE/Gfx.cpp	2026-12-17 11:59:20.058906731 -0800
+@@ -3444,6 +3444,26 @@
+ }
+ 
+ extern "C" int IBLIS_ModRecordSound(const char* szTable, const char* szColumn, int nRecord);   // Iblis Engine (0254)
++extern "C" int IBLIS_ModTextColumnId(const char* szTable, const char* szColumn);   // Iblis Engine (0271)
++extern "C" const char* IBLIS_ModColumnText(int nId, int nRecord);
++
++// Iblis Engine (0271): the overlay a mod's overlay.txt row names in its IblisPair column, started with it as a
++// cast (nType 2), or -1. D2R draws an effect's layers each in its own blend; a classic overlay has one Trans, so a
++// rebuilt effect that needs two (an alpha-blended smoke that darkens the ground, Trans 4, under an additive glow,
++// Trans 3) is two rows, one naming the other. Without the column (stock 1.14d's tables) there is never a pair.
++static int IBLIS_OverlayPair(int nOverlay)
++{
++    static int snColumn = -2;
++    if (snColumn == -2)
++        snColumn = IBLIS_ModTextColumnId("overlay", "iblispair");
++    if (snColumn < 0)
++        return -1;
++    const char* szPair = IBLIS_ModColumnText(snColumn, nOverlay);
++    if (!szPair || !szPair[0])
++        return -1;
++    const int nPair = FOG_GetLinkIndex(sgptDataTables->pOverlayLinker, szPair, 0);
++    return nPair >= 0 && nPair != nOverlay && nPair < sgptDataTables->nOverlayTxtRecordCount ? nPair : -1;
++}
+ int __fastcall SOUNDINST_PlaySound(int nSoundId, D2UnitStrc* pUnit, int nDelay, int nArg3, int nArg4); // 0x004B9A00
+ // 0x00470390
+ void __fastcall GFX_AddUnitOverlay(D2UnitStrc* pUnit, int nOverlay, int nType, int nArg4, int nArg5, int nArg6, int nArg7, int nArg8)
+@@ -3546,6 +3566,19 @@
+         pNew->nSpeed += ITEMS_RollLimitedRandomNumber(&pPlayer->pSeed, nArg8 << 4);
+ 
+     pNew->dwDelay = pTxt->dwLoopWaitTime;
++
++    // Iblis Engine (0271): a cast overlay's pair starts with it, once (a pair's own pair is not followed)
++    static int snPairDepth = 0;
++    if (nType == 2 && !snPairDepth)
++    {
++        const int nPair = IBLIS_OverlayPair(nOverlay);
++        if (nPair >= 0 && !GFX_HasOverlay(pUnit, nPair))
++        {
++            ++snPairDepth;
++            GFX_AddUnitOverlay(pUnit, nPair, nType, nArg4, nArg5, nArg6, nArg7, nArg8);
++            --snPairDepth;
++        }
++    }
+ }
+ 
+ // 0x00470610
