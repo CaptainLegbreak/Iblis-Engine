@@ -1733,11 +1733,21 @@ def main():
                         continue
                     if v and di < len(r) and r[di].strip().lower() != v.lower():
                         r[di] = v
-            if table in ROW_NEW_ROWS and [c.lower() for c in rh] == [c.lower() for c in dh]:
-                # its own rows, which neither D2R nor 1.14d has, as D2R's new rows (2026-12-11, Claude)
+            dlow = [c.lower() for c in dh]
+            if table in ROW_NEW_ROWS and all(c.lower() in dlow for c in rh if c):
+                # its own rows, which neither D2R nor 1.14d has, as D2R's new rows (2026-12-11, Claude). A folder with
+                # only some of D2R's columns (the rebuilt effects' excel/overlay.txt) gives a row with those columns
+                # set and the rest empty (2026-12-17, Claude)
                 have = {(r[dk_] if dk_ < len(r) else '').lower() for r in dr} | {k.lower() for k in (cell_ for cell_ in
                         (r[column(bh, key)] if column(bh, key) < len(r) else '' for r in br))}
-                added = [r for r in rrows[1:] if rk < len(r) and r[rk] and r[rk].lower() not in have]
+                place = [dlow.index(c.lower()) if c else None for c in rh]
+                def widen(r):
+                    row = [''] * len(dh)
+                    for i, v in enumerate(r):
+                        if i < len(place) and place[i] is not None:
+                            row[place[i]] = v
+                    return row
+                added = [widen(r) for r in rrows[1:] if rk < len(r) and r[rk] and r[rk].lower() not in have]
                 dr = dr + added
                 if added:
                     print('%s: %d rows from --row-excel (%s)' % (table, len(added), ', '.join(r[rk] for r in added)))
