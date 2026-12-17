@@ -159,6 +159,7 @@ struct ModPlace
     std::string sD1Generate, sD1Param;           // "d1" "generate": its level.generate behaviour, and "param" for it
     std::string sD1Arches;                       // "d1" "arches": its cel file, and where each of its pieces stands: a
     std::vector<short> aD1ArchRules;             // pillar, the arch's square from that pillar's (x, y), the frame (0424)
+    int nD1Light = 0;                            // "d1" "light": 0 even, 1 "diablo", 2 "hell" (0427)
     std::string sD1Automap;                      // "d1" "automap": its automap.draw behaviour, its own map (0309)
     struct Exit
     {
@@ -1390,6 +1391,13 @@ void ReadManifest(Mod& tMod)
                     if (pAutomap->eType != Json::String || pAutomap->sValue.empty())
                         Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"d1\" \"automap\" that isn't a behaviour's name.");
                     tPlace.sD1Automap = pAutomap->sValue;
+                }
+                if (const Json* pShade = pD1->Get("light"))
+                {
+                    const std::string sShade = pShade->eType == Json::String ? pShade->sValue : std::string();
+                    tPlace.nD1Light = sShade == "diablo" ? 1 : sShade == "hell" ? 2 : 0;
+                    if (!tPlace.nD1Light)
+                        Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"d1\" \"light\" that isn't \"diablo\" or \"hell\".");
                 }
                 if (const Json* pArches = pD1->Get("arches"))
                 {
@@ -6387,10 +6395,74 @@ struct IblisD1Level
     const unsigned char* pArchesDc6;
     int nArchRules;
     const short* pArchRules;
+    const unsigned char* pUnitLight;   // a unit's light for the light grid's, or null (0427)
 };
 
 namespace
 {
+// Diablo I's own light tables (devilution lighting.cpp MakeLightTable, its 15 levels and black): a colour darkens a
+// shade a level along its ramp of the palette (16 colours each to 127 and from 160, 8 between, half as fast), to black
+// past the ramp's end. nKind 2, Hell: the blood's colours 1 to 31, a ramp down and up again, close up instead. The last
+// level is black for every colour, as render.cpp draws a square at lightmax. (engine/patches/0427)
+void MakeD1ShadeTables(int nKind, unsigned char* pLight)
+{
+    std::memset(pLight, 0, 16 * 256);
+    for (int nLevel = 0; nLevel < 15; ++nLevel)
+    {
+        unsigned char* p = pLight + 256 * nLevel;
+        for (int c = 1; c < 256; ++c)
+        {
+            const int bHalf = c >= 128 && c < 160;
+            const int nTo = c + (bHalf ? nLevel >> 1 : nLevel), nLast = bHalf ? c | 7 : c | 15;
+            p[c] = static_cast<unsigned char>(nTo <= nLast && (c < 240 || nTo < 255) ? nTo : 0);
+        }
+        if (nKind == 2)
+        {
+            const int nLeft = 15 - nLevel, nEach = 15 / nLeft, nRest = 15 % nLeft;
+            int aBlood[16] = {}, nColour = 1, nCount = 0, nSum = nLeft;
+            for (int i = 1; i < 16; ++i)
+            {
+                aBlood[i] = nColour;
+                nSum += nRest;
+                if (nSum > nLeft && i < 15)
+                {
+                    aBlood[++i] = nColour;
+                    nSum -= nLeft;
+                }
+                if (++nCount == nEach)
+                {
+                    ++nColour;
+                    nCount = 0;
+                }
+            }
+            for (int i = 1; i < 16; ++i)
+            {
+                p[i] = static_cast<unsigned char>(aBlood[i]);
+                p[31 - i] = static_cast<unsigned char>(aBlood[i]);
+            }
+            p[31] = 1;
+        }
+    }
+}
+
+// The light a unit is drawn with there for each of the light grid's: what the tables leave of the colours Diablo's
+// sprites use (128 and up) at that level, so it fades with the walls; Diablo II's own light fades evenly. (0427)
+void MakeD1UnitLight(const unsigned char* pRgb, const unsigned char* pLight, unsigned char* pUnit)
+{
+    double aLeft[17] = {};
+    for (int nLevel = 0; nLevel < 16; ++nLevel)
+        for (int c = 128; c < 255; ++c)
+            for (int i = 0; i < 3; ++i)
+                aLeft[nLevel] += pRgb[3 * pLight[256 * nLevel + c] + i];
+    for (int i = 0; i < 256; ++i)
+    {
+        const double fLevel = (255 - i) * 15.0 / 255.0;
+        const int nLevel = static_cast<int>(fLevel);
+        const double fLeft = aLeft[nLevel] + (aLeft[nLevel + 1] - aLeft[nLevel]) * (fLevel - nLevel);
+        pUnit[i] = static_cast<unsigned char>(aLeft[0] > 0 ? 255.0 * fLeft / aLeft[0] + 0.5 : i);
+    }
+}
+
 // Diablo I's light: 16 levels from full to black, each colour to the nearest of the palette at that brightness (the
 // cycling colours only stand for themselves).
 void MakeD1Light(const unsigned char* pRgb, const IblisD1Level& tLevel, unsigned char* pLight)
@@ -6629,7 +6701,15 @@ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGame
                 pLevel->pRgb = reinterpret_cast<const unsigned char*>(sPalette.data());
                 pLevel->pToD2 = pLevel->pRgb + 768;
                 unsigned char* pLight = new unsigned char[16 * 256];
-                MakeD1Light(pLevel->pRgb, *pLevel, pLight);
+                if (tPlace.nD1Light)
+                {
+                    MakeD1ShadeTables(tPlace.nD1Light, pLight);
+                    unsigned char* pUnit = new unsigned char[256];
+                    MakeD1UnitLight(pLevel->pRgb, pLight, pUnit);
+                    pLevel->pUnitLight = pUnit;
+                }
+                else
+                    MakeD1Light(pLevel->pRgb, *pLevel, pLight);
                 pLevel->pLight = pLight;
             }
             break;
