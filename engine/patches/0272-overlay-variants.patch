@@ -1,7 +1,7 @@
 diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
---- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-17 13:22:57.707304713 -0800
-+++ b/Source/D2Client/ENGINE/Gfx.cpp	2026-12-17 13:22:56.647960616 -0800
-@@ -3447,6 +3447,108 @@
+--- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-17 13:56:42.142474947 -0800
++++ b/Source/D2Client/ENGINE/Gfx.cpp	2026-12-17 13:56:41.124722926 -0800
+@@ -3447,6 +3447,122 @@
  extern "C" int IBLIS_ModTextColumnId(const char* szTable, const char* szColumn);   // Iblis Engine (0271)
  extern "C" const char* IBLIS_ModColumnText(int nId, int nRecord);
  
@@ -31,10 +31,24 @@ diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
 +        snKeys = sgptDataTables->nOverlayTxtRecordCount;
 +        spKeys = (const char**)FOG_Alloc(sizeof(const char*) * (snKeys > 0 ? snKeys : 1), __FILE__, __LINE__, 0);
 +        memset(spKeys, 0, sizeof(const char*) * (snKeys > 0 ? snKeys : 1));
++        // the nodes are a search tree (FOG_GetLinkIndex: pPrevious below, pNext above): walked whole, without recursion
 +        const IblisLinkView* pLink = (const IblisLinkView*)sgptDataTables->pOverlayLinker;
-+        for (const IblisLinkNodeView* pNode = pLink ? pLink->pFirstNode : 0; pNode; pNode = pNode->pNext)
++        const int nStack = snKeys + 1;   // each node is pushed once
++        const IblisLinkNodeView** aStack = (const IblisLinkNodeView**)FOG_Alloc(sizeof(void*) * nStack, __FILE__, __LINE__, 0);
++        int nTop = 0;
++        if (pLink && pLink->pFirstNode)
++            aStack[nTop++] = pLink->pFirstNode;
++        while (nTop > 0)
++        {
++            const IblisLinkNodeView* pNode = aStack[--nTop];
 +            if (pNode->nLinkIndex >= 0 && pNode->nLinkIndex < snKeys)
 +                spKeys[pNode->nLinkIndex] = pNode->szText;
++            if (pNode->pPrevious && nTop < nStack)
++                aStack[nTop++] = pNode->pPrevious;
++            if (pNode->pNext && nTop < nStack)
++                aStack[nTop++] = pNode->pNext;
++        }
++        FOG_Free(aStack, __FILE__, __LINE__, 0);
 +    }
 +    return nOverlay >= 0 && nOverlay < snKeys ? spKeys[nOverlay] : 0;
 +}
@@ -110,7 +124,7 @@ diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
  // Iblis Engine (0271): the overlay a mod's overlay.txt row names in its IblisPair column, started with it as a
  // cast (nType 2), or -1. D2R draws an effect's layers each in its own blend; a classic overlay has one Trans, so a
  // rebuilt effect that needs two (an alpha-blended smoke that darkens the ground, Trans 4, under an additive glow,
-@@ -3470,6 +3572,8 @@
+@@ -3470,6 +3586,8 @@
  {
      if (nOverlay < 0 || nOverlay >= sgptDataTables->nOverlayTxtRecordCount)
          return;
