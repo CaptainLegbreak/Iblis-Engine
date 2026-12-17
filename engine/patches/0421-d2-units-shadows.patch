@@ -1,0 +1,15 @@
+diff -ruN a/Source/D2Client/Unknown_004DF4B0.cpp b/Source/D2Client/Unknown_004DF4B0.cpp
+--- a/Source/D2Client/Unknown_004DF4B0.cpp	2026-12-16 17:03:29.601034788 -0800
++++ b/Source/D2Client/Unknown_004DF4B0.cpp	2026-12-16 17:03:29.643395317 -0800
+@@ -339,7 +339,10 @@
+                 SCMD_ReadGridCell(pNode->nX, pNode->nY, &nByte0, &nByte1, &nByte2, &nByte3);
+                 sub_004DC7B0(pNode->pUnit, (((nByte3 << 8 | nByte2) << 8 | nByte1) << 8) | nByte0, 0);
+             }
+-            else if (!gnIblisPillarNodes)   // Iblis Engine: no Diablo II shadows over a Diablo I place's floors (0372)
++            // Iblis Engine: over a Diablo I place's floors no shadow but a player's or a monster's (0372, 0421): the
++            // objects there are Diablo's, whose art holds its shadow; a Diablo class's or monster's art does too, and
++            // its COF gives it no other, but Diablo II's units have none without this one
++            else if (!gnIblisPillarNodes || ((pNode->nType & 2) && pNode->pUnit && pNode->pUnit->dwUnitType <= UNIT_MONSTER))
+             {
+                 SKILLS_DrawCellNode(this, pNode, nArg);
+             }

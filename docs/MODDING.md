@@ -718,6 +718,12 @@ framework step D4 in docs/DARKENING.md). Its `places` entry names three files:
   picture: the palette layer keeps its own copy of the pillars it drew, and a pixel shows in the level's colours
   while it still holds its pillar's index. Without SDL (`-nosdl`, `-3dfx` ...) or with `-hudlayer` the pillars are
   drawn in their nearest Diablo II colours and lit as Diablo II lights a unit.
+- **Arches** (`"arches": { "cels": "<a cel file>", "at": [[pillar, x, y, frame], ...] }`,
+  engine/patches/0424-d1-arches.patch): Diablo I's dSpecial pieces, the part of a doorway, an arcade or a roof nearer
+  than whoever stands on its square, drawn after him. Wherever the grid shows `pillar`, the square `x`, `y` from it
+  (-8 to 8) gets that frame, both counted from 0; a later rule wins. The frames are placed as the pillars' are.
+- **Draw order** (engine/patches/0420-d1-square-order.patch): the squares are drawn one by one, as Diablo does. An
+  object whose objects.txt `OrderFlagN` is 1 in its mode N is drawn under whoever stands on its square, any other over.
 - **See-through walls** (engine/patches/0173-d1-see-through.patch): a generated level's squares can carry Diablo I's
   transparency regions (`IblisLevelRequest.pTrans`, Diablo I's `dTransVal`; 0 none). Each frame the engine marks the
   regions the local player sees, as Diablo I's `DoVision` marks `TransList`: every square within 10 of his own (his

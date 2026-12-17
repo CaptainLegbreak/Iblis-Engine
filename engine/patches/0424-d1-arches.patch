@@ -1,0 +1,144 @@
+diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
+--- a/Source/D2Client/GAME/Wall2.cpp	2026-12-16 17:03:29.605034788 -0800
++++ b/Source/D2Client/GAME/Wall2.cpp	2026-12-16 17:03:30.001997930 -0800
+@@ -226,17 +226,18 @@
+ 
+ // Iblis Engine: the Diablo I tile layer's drawing, for the view's draw pass (Unknown_004DF4B0.cpp): the floors of the
+ // squares in view, then (called per node) a pillar's upper part, each lit as a unit standing on the square is.
+-static D2CelFileStrc* WALL2_D1Cels(int bFloors)
++static D2CelFileStrc* WALL2_D1Cels(int bFloors)   // 0 the pillars, 1 the floors, 2 the arches (0424)
+ {
+     static const IblisD1Level* s_pLevel;
+-    static D2CelFileStrc* s_apCels[2];
++    static D2CelFileStrc* s_apCels[3];
+     if (s_pLevel != gpIblisD1Level)
+     {
+         s_pLevel = gpIblisD1Level;
+         s_apCels[0] = ARCHIVE_LoadClientCellFile(s_pLevel->szPillars, 0);
+         s_apCels[1] = ARCHIVE_LoadClientCellFile(s_pLevel->szFloors, 0);
++        s_apCels[2] = s_pLevel->szArches ? ARCHIVE_LoadClientCellFile(s_pLevel->szArches, 0) : 0;   // (0424)
+     }
+-    return s_apCels[bFloors ? 1 : 0];
++    return s_apCels[bFloors];
+ }
+ 
+ // Iblis Engine (0173): Diablo I's see-through walls. A pillar whose SOL has the see-through bit (8) is drawn in a
+@@ -305,6 +306,7 @@
+     tContext.nFrame = nFrame;
+     tContext.nDirection = 0;
+     const IblisD1Level* pD1 = gpIblisD1Level;
++    const unsigned char* pDc6 = bFloor == 2 ? pD1->pArchesDc6 : bFloor ? pD1->pFloorsDc6 : pD1->pPillarsDc6;
+     if (pD1->pRgb && IBLIS_D1PaletteActive())
+     {
+         // Diablo I's colours and light (the palette layer shows these pixels in the level's palette). The light is the
+@@ -329,20 +331,21 @@
+             {
+                 const int nSquare = nSquareX + pD1->nWidth * nSquareY;
+                 const int nSol = pD1->pSol[nSquare], nArch = (nSol & 0x70) >> 4;   // Diablo I's block_lvid
+-                const int nArches = bFloor ? (nArch == 1 ? 1 : nArch == 2 ? 2 : nArch == 3 ? 3 : 0) : 0;
+-                if ((nSol & 8) && gabIblisSeeThrough[pD1->pTrans[nSquare]] && (!bFloor || nArches)
+-                    && IBLIS_D1BlitLitSeeThrough(bFloor ? pD1->pFloorsDc6 : pD1->pPillarsDc6, nFrame, nScreenX, nScreenY, nScreenX,
++                const int nArches = bFloor == 1 ? (nArch == 1 ? 1 : nArch == 2 ? 2 : nArch == 3 ? 3 : 0) : 0;
++                // an arch is see-through by its square's region alone (Diablo's nTrans = TransList[bMap]; 0424)
++                if (((nSol & 8) || bFloor == 2) && gabIblisSeeThrough[pD1->pTrans[nSquare]] && (bFloor != 1 || nArches)
++                    && IBLIS_D1BlitLitSeeThrough(pDc6, nFrame, nScreenX, nScreenY, nScreenX,
+                            nScreenY - 32, aIntensity, pView->tViewRect.left, pView->tViewRect.top, pView->tViewRect.right,
+                            pView->tViewRect.bottom, nArches))
+                     return;
+             }
+         }
+         // Iblis Engine (0307): the frame gets each pixel's lit colour's nearest Diablo II colour, not Diablo I's index
+-        if (IBLIS_D1BlitLitFrame(bFloor ? pD1->pFloorsDc6 : pD1->pPillarsDc6, nFrame, nScreenX, nScreenY, nScreenX, nScreenY - 32,
++        if (IBLIS_D1BlitLitFrame(pDc6, nFrame, nScreenX, nScreenY, nScreenX, nScreenY - 32,
+                 aIntensity, pView->tViewRect.left, pView->tViewRect.top, pView->tViewRect.right, pView->tViewRect.bottom))
+             return;
+         TEXTURE_CelDraw(&tContext, nScreenX, nScreenY, (unsigned int)-1, 5, saIdentity);
+-        IBLIS_D1BlitLit(bFloor ? pD1->pFloorsDc6 : pD1->pPillarsDc6, nFrame, nScreenX, nScreenY, nScreenX, nScreenY - 32, aIntensity,
++        IBLIS_D1BlitLit(pDc6, nFrame, nScreenX, nScreenY, nScreenX, nScreenY - 32, aIntensity,
+             pView->tViewRect.left, pView->tViewRect.top, pView->tViewRect.right, pView->tViewRect.bottom);
+         return;
+     }
+@@ -753,7 +756,10 @@
+ // those whose objects.txt OrderFlag for their mode is 1), the items, the players and monsters, the missiles, then the
+ // other objects (a closed door, a barrel). The view's cells are 5 sub-tiles wide, Diablo's squares 2, so drawing cell
+ // by cell put some walls and objects over what stands in front of them.
+-enum { IBLIS_D1_WALL, IBLIS_D1_DEAD, IBLIS_D1_OBJECT_UNDER, IBLIS_D1_ITEM, IBLIS_D1_UNIT, IBLIS_D1_MISSILE, IBLIS_D1_OBJECT };
++enum { IBLIS_D1_WALL, IBLIS_D1_DEAD, IBLIS_D1_OBJECT_UNDER, IBLIS_D1_ITEM, IBLIS_D1_UNIT, IBLIS_D1_MISSILE, IBLIS_D1_OBJECT, IBLIS_D1_ARCH };
++// the arch: Diablo's dSpecial (0424), the part of a doorway or an arcade nearer than whoever walks through it
++static D2ViewNodeStrc gaIblisD1Arches[4096];
++static int gnIblisD1Arches;
+ struct IblisD1DrawStrc
+ {
+     unsigned int dwKey;     // the square's row down the screen, its place in the row, what it is, then its depth
+@@ -779,6 +785,37 @@
+     gaIblisD1Draw[gnIblisD1Draw++].pNode = pNode;
+ }
+ 
++// The arches of the squares in view (0424): each rule's, where its pillar stands at its place from the square; as in
++// Diablo, a later rule wins (DRLG_InitL2Vals puts a doorway's over what its pieces gave).
++static void WALL2_AddD1Arches()
++{
++    const IblisD1Level* pD1 = gpIblisD1Level;
++    gnIblisD1Arches = 0;
++    if (!pD1->nArchRules)
++        return;
++    for (int i = 0; i < gnIblisPillarNodes; ++i)
++    {
++        const D2ViewNodeStrc* pPillar = &gaIblisPillarNodes[i];
++        const int nSquareX = ((pPillar->nX >> 3) - gnIblisD1OriginX) >> 1, nSquareY = ((pPillar->nY >> 3) - gnIblisD1OriginY) >> 1;
++        int nFrame = -1;
++        for (int j = 0; j < pD1->nArchRules; ++j)
++        {
++            const short* pRule = &pD1->pArchRules[4 * j];
++            const int nX = nSquareX - pRule[1], nY = nSquareY - pRule[2];
++            if (nX >= 0 && nY >= 0 && nX < pD1->nWidth && nY < pD1->nHeight && pD1->pPillars[nX + pD1->nWidth * nY] == (unsigned short)pRule[0])
++                nFrame = pRule[3];
++        }
++        if (nFrame < 0 || gnIblisD1Arches >= 4096)
++            continue;
++        D2ViewNodeStrc* pNode = &gaIblisD1Arches[gnIblisD1Arches++];
++        *pNode = *pPillar;
++        pNode->nType = 5;
++        pNode->pObject = (void*)(D2_UINTPTR)nFrame;
++        pNode->pNext = 0;
++        WALL2_AddD1Draw(pNode, nSquareX, nSquareY, IBLIS_D1_ARCH, 0);
++    }
++}
++
+ static void WALL2_AddD1Unit(D2ViewNodeStrc* pNode, int bFloorList)
+ {
+     D2UnitStrc* pUnit = pNode->pUnit;
+@@ -846,6 +883,7 @@
+             *pp = (*pp)->pNext;
+         }
+     }
++    WALL2_AddD1Arches();
+     // a merge sort: what has the same key keeps its order
+     IblisD1DrawStrc *pFrom = gaIblisD1Draw, *pTo = gaIblisD1DrawTemp;
+     for (int nRun = 1; nRun < gnIblisD1Draw; nRun *= 2)
+@@ -872,9 +910,9 @@
+     for (int i = 0; i < gnIblisD1Draw; ++i)
+     {
+         D2ViewNodeStrc* pNode = gaIblisD1Draw[i].pNode;
+-        if (pNode->nType == 4)
++        if (pNode->nType >= 4)   // a wall, or an arch (0424)
+         {
+-            WALL2_DrawD1Node(pView, pNode, 0);
++            WALL2_DrawD1Node(pView, pNode, pNode->nType == 5 ? 2 : 0);
+             continue;
+         }
+         unsigned char nValue0, nValue1, nValue2, nValue3;
+diff -ruN a/Source/Include/IblisD1Level.h b/Source/Include/IblisD1Level.h
+--- a/Source/Include/IblisD1Level.h	2026-12-16 17:03:29.496743352 -0800
++++ b/Source/Include/IblisD1Level.h	2026-12-16 17:03:29.992715263 -0800
+@@ -23,6 +23,10 @@
+                                     // place drawn from a map (engine/patches/0173)
+     const unsigned char* pMegatiles;  // its megatiles (Diablo I's dungeon[][]), [x * nMegaHeight + y], for its automap;
+     int nMegaWidth, nMegaHeight;      // null and 0 when the level.generate gave none (engine/patches/0309)
++    const char* szArches;           // Diablo I's dSpecial pieces' cel file (its pSpecialCels), or null (engine/patches/0424)
++    const unsigned char* pArchesDc6;
++    int nArchRules;                 // where they stand: for each, a pillar, the square its arch is on counted from that
++    const short* pArchRules;        // pillar's (x, y), and the cel file's frame
+ };
+ // The palette layer (engine/platform/SdlVideo.cpp): with SDL presenting the frame, a Diablo I level's pillars keep
+ // Diablo I's colours. Each frame the layer keeps its own copy of the pillars it drew; a pixel still holding the pillar's
