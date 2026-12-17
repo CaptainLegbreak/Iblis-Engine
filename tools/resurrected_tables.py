@@ -389,9 +389,14 @@ def engine_int_columns(a, plans, renamed, report):
             cells = {n: r[i].strip() for n, i in cols if i < len(r) and r[i].strip() not in ('', '0')}
             if cells:
                 rows[row_of[kl]] = dict({bh[bk]: br[row_of[kl] - 1][bk] if row_of[kl] <= len(br) else k}, **cells)
+        extra = ROW_ENGINE_CELLS.get(table, {})
+        for kl, (k, cells) in extra.items():   # --row-excel's engine columns (0271)
+            if kl in row_of:
+                rows.setdefault(row_of[kl], {bh[bk]: br[row_of[kl] - 1][bk] if row_of[kl] <= len(br) else k}).update(cells)
         if rows:
             merge_update(a.out, table, bh[bk], rows)
-        report.append('%-13s %3d rows with the engine\'s columns %s' % (table, len(rows), ', '.join(n for n, _ in cols)))
+        names_ = [n for n, _ in cols] + sorted({c for _, (k, cells) in extra.items() for c in cells})
+        report.append('%-13s %3d rows with the engine\'s columns %s' % (table, len(rows), ', '.join(names_)))
 
 
 # D2R's strings the engine shows by their key: a Herald's ire drawn (engine/patches/0254)
@@ -1669,6 +1674,8 @@ ROW_ART_TABLES = {'weapons': ITEM_ART, 'armor': ITEM_ART, 'misc': ITEM_ART, 'uni
                   'skills': ('castoverlay',), 'states': ('castoverlay',)}   # --row-excel (R6): each table's art columns
 ROW_ART_SKIP = {('overlay', 'Trans'): {'8'}}   # a draw mode 1.14d's renderer doesn't have (D2R's demon ground smoke)
 ROW_NEW_ROWS = ('overlay',)   # tables whose rows --row-excel adds (its per-hex casts and enchants, the Cleave cast)
+ROW_ENGINE_COLUMNS = {'overlay': ('IblisPair',)}   # engine columns --row-excel may set, which D2R's tables lack (0271)
+ROW_ENGINE_CELLS = {}   # table -> {key (lower case): (key, {column: value})}, written by engine_int_columns
 
 
 def main():
@@ -1734,6 +1741,15 @@ def main():
                     if v and di < len(r) and r[di].strip().lower() != v.lower():
                         r[di] = v
             dlow = [c.lower() for c in dh]
+            # the engine's own columns (2026-12-17, Claude: overlay's IblisPair, engine/patches/0271): by key, into the
+            # table's update patch beside D2R's engine columns (engine_int_columns), not into D2R's rows
+            eng = [(i, c) for i, c in enumerate(rh) if c and c.lower() in [e.lower() for e in ROW_ENGINE_COLUMNS.get(table, ())]]
+            for r in rrows[1:]:
+                k = r[rk] if 0 <= rk < len(r) else ''
+                cells = {c: r[i].strip() for i, c in eng if i < len(r) and r[i].strip()}
+                if k and cells:
+                    ROW_ENGINE_CELLS.setdefault(table, {}).setdefault(k.lower(), (k, {}))[1].update(cells)
+            rh = [('' if (i, c) in eng else c) for i, c in enumerate(rh)]
             if table in ROW_NEW_ROWS and all(c.lower() in dlow for c in rh if c):
                 # its own rows, which neither D2R nor 1.14d has, as D2R's new rows (2026-12-11, Claude). A folder with
                 # only some of D2R's columns (the rebuilt effects' excel/overlay.txt) gives a row with those columns
