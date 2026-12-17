@@ -1,0 +1,121 @@
+diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
+--- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-17 13:22:57.707304713 -0800
++++ b/Source/D2Client/ENGINE/Gfx.cpp	2026-12-17 13:22:56.647960616 -0800
+@@ -3447,6 +3447,108 @@
+ extern "C" int IBLIS_ModTextColumnId(const char* szTable, const char* szColumn);   // Iblis Engine (0271)
+ extern "C" const char* IBLIS_ModColumnText(int nId, int nRecord);
+ 
++// Iblis Engine (0272): overlay.txt row nOverlay's key (its "overlay" column), from the table's linker: Fog's link nodes
++// (Fog/Src/Excel/Excel.cpp D2TxtLinkStrc and D2TxtLinkNodeStrc, the same layout), read once
++extern "C" char* __cdecl strstr(const char* szText, const char* szFind);
++struct IblisLinkNodeView
++{
++    char szText[0x20];
++    int nLinkIndex;
++    IblisLinkNodeView* pPrevious;
++    IblisLinkNodeView* pNext;
++};
++struct IblisLinkView
++{
++    int nCount;
++    int nUnknown;
++    void* pEntries;
++    IblisLinkNodeView* pFirstNode;
++};
++static const char* IBLIS_OverlayKey(int nOverlay)
++{
++    static const char** spKeys = 0;
++    static int snKeys = 0;
++    if (!spKeys)
++    {
++        snKeys = sgptDataTables->nOverlayTxtRecordCount;
++        spKeys = (const char**)FOG_Alloc(sizeof(const char*) * (snKeys > 0 ? snKeys : 1), __FILE__, __LINE__, 0);
++        memset(spKeys, 0, sizeof(const char*) * (snKeys > 0 ? snKeys : 1));
++        const IblisLinkView* pLink = (const IblisLinkView*)sgptDataTables->pOverlayLinker;
++        for (const IblisLinkNodeView* pNode = pLink ? pLink->pFirstNode : 0; pNode; pNode = pNode->pNext)
++            if (pNode->nLinkIndex >= 0 && pNode->nLinkIndex < snKeys)
++                spKeys[pNode->nLinkIndex] = pNode->szText;
++    }
++    return nOverlay >= 0 && nOverlay < snKeys ? spKeys[nOverlay] : 0;
++}
++
++// Iblis Engine (0272): a cast overlay's variant for the unit, by its active hex and its weapon class, when the mod's
++// overlay.txt row asks for them in its IblisVariants column ("hex", "weapon" or both): the row named
++// <row>_<hex>_<class>, else <row>_<hex>, else <row>_<class>, else the row itself (hex: bane, siphon, purge, from the
++// unit's hexbane, hexsiphon or hexpurge state, which the Warlock's hexes put on him; class: the weapon's items.txt
++// wclass, 1hs, 2ht and the rest). D2R picks its Warlock effects' colour by the active hex (their WeaponState) and its
++// Cleave's swing by the weapon class (vfx_cleavewarlock_1hs and the rest); a classic overlay has one look, so each is
++// a row of its own. Without the column (stock 1.14d's tables) the overlay is always the row itself.
++static int IBLIS_OverlayVariant(D2UnitStrc* pUnit, int nOverlay)
++{
++    static int snColumn = -2;
++    if (snColumn == -2)
++        snColumn = IBLIS_ModTextColumnId("overlay", "iblisvariants");
++    if (snColumn < 0 || !pUnit || !sgptDataTables->pOverlayLinker)
++        return nOverlay;
++    const char* szWant = IBLIS_ModColumnText(snColumn, nOverlay);
++    if (!szWant || !szWant[0])
++        return nOverlay;
++    char szLower[32] = {};
++    for (int i = 0; szWant[i] && i < 31; ++i)
++        szLower[i] = (char)(szWant[i] >= 'A' && szWant[i] <= 'Z' ? szWant[i] + 32 : szWant[i]);
++    const char* szHex = 0;
++    if (strstr(szLower, "hex") && sgptDataTables->pStatesLinker)
++    {
++        static const char* const kHexes[3][2] = { { "hexbane", "bane" }, { "hexsiphon", "siphon" }, { "hexpurge", "purge" } };
++        for (int i = 0; i < 3 && !szHex; ++i)
++        {
++            const int nState = FOG_GetLinkIndex(sgptDataTables->pStatesLinker, kHexes[i][0], 0);
++            if (nState >= 0 && STATES_CheckState(pUnit, nState))
++                szHex = kHexes[i][1];
++        }
++    }
++    char szClass[5] = {};
++    if (strstr(szLower, "weapon"))
++    {
++        D2UnitStrc* pWeapon = UNITS_GetWeaponForSkill(pUnit, 1);
++        D2ItemsTxt* pItemTxt = pWeapon ? DATATBLS_GetItemsTxtRecord(pWeapon->dwClassId) : 0;
++        if (pItemTxt)
++        {
++            const unsigned int dwCode = pItemTxt->dwWeapClass;
++            for (int i = 0; i < 4; ++i)
++            {
++                const char c = (char)(dwCode >> (8 * i));
++                if (c == ' ' || !c)
++                    break;
++                szClass[i] = c;
++            }
++        }
++    }
++    const char* szKey = IBLIS_OverlayKey(nOverlay);
++    if (!szKey)
++        return nOverlay;
++    char szTry[96];
++    const char* aParts[3][2] = { { szHex, szClass[0] ? szClass : 0 }, { szHex, 0 }, { szClass[0] ? szClass : 0, 0 } };
++    for (int i = 0; i < 3; ++i)
++    {
++        if (!aParts[i][0])
++            continue;
++        if (aParts[i][1])
++            sprintf(szTry, "%s_%s_%s", szKey, aParts[i][0], aParts[i][1]);
++        else
++            sprintf(szTry, "%s_%s", szKey, aParts[i][0]);
++        const int nVariant = FOG_GetLinkIndex(sgptDataTables->pOverlayLinker, szTry, 0);
++        if (nVariant >= 0 && nVariant < sgptDataTables->nOverlayTxtRecordCount)
++            return nVariant;
++    }
++    return nOverlay;
++}
++
+ // Iblis Engine (0271): the overlay a mod's overlay.txt row names in its IblisPair column, started with it as a
+ // cast (nType 2), or -1. D2R draws an effect's layers each in its own blend; a classic overlay has one Trans, so a
+ // rebuilt effect that needs two (an alpha-blended smoke that darkens the ground, Trans 4, under an additive glow,
+@@ -3470,6 +3572,8 @@
+ {
+     if (nOverlay < 0 || nOverlay >= sgptDataTables->nOverlayTxtRecordCount)
+         return;
++    if (nType == 2)
++        nOverlay = IBLIS_OverlayVariant(pUnit, nOverlay);   // Iblis Engine (0272): by the unit's hex and weapon class
+ 
+     D2OverlayTxt* pTxt = &sgptDataTables->pOverlayTxt[nOverlay];
+     if (!pTxt)

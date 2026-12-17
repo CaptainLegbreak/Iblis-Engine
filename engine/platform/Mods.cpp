@@ -4696,6 +4696,7 @@ static const char* const kStrColumns[][2] = {
     { "missiles", "ondiedsound" },   // 0254: D2R's sound when a missile ends
     { "overlay", "startsound" },   // 0254: D2R's sound when an overlay starts
     { "overlay", "iblispair" },   // 0271: the overlay that starts with this one as a cast (another blend, D2Client Gfx.cpp)
+    { "overlay", "iblisvariants" },   // 0272: a cast overlay's rows by the unit's hex and weapon class (D2Client Gfx.cpp)
 };
 static const int knStrColumns = (int)(sizeof(kStrColumns) / sizeof(kStrColumns[0]));
 
