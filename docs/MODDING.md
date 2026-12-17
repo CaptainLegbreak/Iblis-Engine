@@ -559,6 +559,11 @@ the create screen for at most eight.
   the armour's `Torso` column) in every mode, death included, and with a shield in either hand by that weight's
   shield set (`lis`, `mes`, `hvs`): `DWTRlisA11hs.dc6` is a Darkening Warrior in light armour with a shield,
   attacking with a one-handed swinging weapon. The weapon class comes from the item as for any class.
+- **Which figure for which weapon** (`"weaponSets"`, engine/patches/0430-class-weapon-sets.patch): art drawn as whole
+  figures has one per kind of weapon, where Diablo II's items name a grip: `{"axe": "2hs", "bow": "bow", "xbow": "bow"}`
+  gives, by item type (itemtypes.txt's code, with the types under it; the first that fits), the weapon class whose
+  figures show it, for every game's and mod's items. A type not named goes by the item's own weapon class. A class drawn
+  in Diablo II's parts needs none: an item shows on it by its `alternateGfx`, so give a mod's items one of Diablo II's.
 - **DC6 files for units**: a player, monster, object or missile sprite that a mod brings as a `.dc6` and that no mod
   brings as a `.dcc` is read as the `.dc6` (Diablo II itself reads `.dcc` for nearly every unit). That is how whole-body
   sprites, which are already cut frame by frame, come in.
@@ -889,7 +894,9 @@ being hit, monstats `aip1`-`aip8` for the difficulty, three ints kept with the m
 seed, so a behaviour can rebuild the level's own grid as its generator made it; since engine/patches/0383 also the nearest
 living player on its level, seen or not, as Diablo's M_Enemy knows him: `nEnemyId`, `nEnemyX`, `nEnemyY`) and gives one command
 through `IblisEngine`'s `Ai` functions: attack in a mode, walk or run to its target or to a point, walk away, stand
-for some frames, use a skills.txt skill by name; `AiRandom` draws from the monster's own seed. A behaviour that gives
+for some frames, use a skills.txt skill by name; `AiRandom` draws from the monster's own seed. Since
+engine/patches/0429 also `AiAnimate`, a mode's animation with no blow, and `AiState`, which sets or takes off a state
+(`invis`: not drawn, not under the cursor) and may go with a command. A behaviour that gives
 no command stands for 10 frames. The row's text is matched without case (the game keeps it in lower case).
 
 An `object.label` behaviour (engine/patches/0355-object-label.patch), registered as `label:<objects.txt Name>`, runs on

@@ -141,6 +141,8 @@ struct ModClass
     std::map<std::string, std::set<std::string>> aEquip;   // weapon class ("1hs") -> looks; "shield" -> shield looks
     bool bDualWield = false;     // "dualWield": true: a weapon in each hand, as the Barbarian (0146)
     bool bFixedHands = false;    // "fixedHands": true: weapons only in the weapon hand, shields only in the off hand (0370)
+    std::vector<std::pair<std::string, std::string>> aWeaponSets;   // "weaponSets": item type -> the weapon class its art
+                                                                    // holds that type in (0430)
     std::string sThrowOffhand;   // "throwOffhand": the item type the off hand takes beside a throwing item (0172)
 };
 
@@ -1692,6 +1694,22 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"fixedHands\" that isn't true or false.");
                 tClass.bFixedHands = pFixed->bValue;
             }
+            if (const Json* pSets = tItem.Get("weaponSets"))
+            {
+                static const char* const kClasses[] = { "hth", "bow", "1hs", "1ht", "stf", "2hs", "2ht", "xbw", "1js", "1jt", "1ss", "1st", "ht1", "ht2" };
+                bool bGood = pSets->eType == Json::Object;
+                for (const auto& tSet : pSets->aMembers)
+                {
+                    bool bKnown = false;
+                    for (const char* szClass : kClasses)
+                        bKnown = bKnown || (tSet.second.eType == Json::String && tSet.second.sValue == szClass);
+                    bGood = bGood && bKnown && !tSet.first.empty() && tSet.first.size() <= 4;
+                }
+                if (!bGood)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has \"weaponSets\" that aren't item types' codes with a weapon class each (as { \"axe\": \"2hs\" }).");
+                for (const auto& tSet : pSets->aMembers)
+                    tClass.aWeaponSets.emplace_back(tSet.first, tSet.second.sValue);
+            }
             if (const Json* pThrow = tItem.Get("throwOffhand"))
             {
                 if (pThrow->eType != Json::String || pThrow->sValue.empty() || pThrow->sValue.size() > 4)
@@ -2177,6 +2195,8 @@ extern "C" int IBLIS_AiFlee(int nDistance);
 extern "C" int IBLIS_AiIdle(int nFrames);
 extern "C" int IBLIS_AiSkill(const char* szSkill, int bAtTarget, int nX, int nY);
 extern "C" int IBLIS_AiRandom(int nRange);
+extern "C" int IBLIS_AiAnimate(int nMode, int nX, int nY);
+extern "C" int IBLIS_AiState(const char* szState, int bSet);
 extern "C" int IBLIS_SkillMissile(const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);
 extern "C" int IBLIS_SkillHit(int nUnitType, unsigned int nUnitId, int nPercent);
 extern "C" int IBLIS_SkillDamage(int nUnitType, unsigned int nUnitId, int nAmount, const char* szElement);
@@ -2484,6 +2504,8 @@ void LoadNatives(ModState& tState)
         tEngine.ObjectTrapAt = &IBLIS_ObjectTrapAt;   // 0386
         tEngine.SkillUnitStat = &IBLIS_SkillUnitStat;   // 0393
         tEngine.SkillUnitMonster = &IBLIS_SkillUnitMonster;
+        tEngine.AiAnimate = &IBLIS_AiAnimate;
+        tEngine.AiState = &IBLIS_AiState;
         tEngine.UserItemInfo = &IBLIS_UserItemInfo;   // 0198
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
@@ -11311,6 +11333,17 @@ extern "C" int IBLIS_ModClassEquipAllowed(int nClass, unsigned int dwLook, unsig
         return -1;
     const auto it = pClass->aEquip.find(bShield ? std::string("shield") : Lower(ArtToken(dwWClass)));
     return it != pClass->aEquip.end() && it->second.count(Lower(ArtToken(dwLook))) ? 1 : 0;
+}
+
+// A class's "weaponSets" (0430), the nIndex-th: the item type's code, and the weapon class its art holds it in; nullptr past
+// the last.
+extern "C" const char* IBLIS_ModClassWeaponSet(int nClass, int nIndex, const char** pszWeaponClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    if (!pClass || nIndex < 0 || nIndex >= static_cast<int>(pClass->aWeaponSets.size()))
+        return nullptr;
+    *pszWeaponClass = pClass->aWeaponSets[nIndex].second.c_str();
+    return pClass->aWeaponSets[nIndex].first.c_str();
 }
 
 // The item type a class's off hand takes beside a throwing item ("throwOffhand"), as itemtypes.txt's code; nullptr when
