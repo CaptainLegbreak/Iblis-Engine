@@ -157,6 +157,8 @@ struct ModPlace
     std::vector<std::pair<int, int>> aD1Cycle;   // the palette ranges turned one step each Diablo I tick
     std::string sOnEnter;                        // "onEnter": the place.enter behaviour called when a player comes in
     std::string sD1Generate, sD1Param;           // "d1" "generate": its level.generate behaviour, and "param" for it
+    std::string sD1Arches;                       // "d1" "arches": its cel file, and where each of its pieces stands: a
+    std::vector<short> aD1ArchRules;             // pillar, the arch's square from that pillar's (x, y), the frame (0424)
     std::string sD1Automap;                      // "d1" "automap": its automap.draw behaviour, its own map (0309)
     struct Exit
     {
@@ -1388,6 +1390,28 @@ void ReadManifest(Mod& tMod)
                     if (pAutomap->eType != Json::String || pAutomap->sValue.empty())
                         Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"d1\" \"automap\" that isn't a behaviour's name.");
                     tPlace.sD1Automap = pAutomap->sValue;
+                }
+                if (const Json* pArches = pD1->Get("arches"))
+                {
+                    const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"d1\" \"arches\" that isn't { \"cels\": a file name, \"at\": a list of [pillar, x, y, frame] }."); };
+                    const Json* pCels = pArches->eType == Json::Object ? pArches->Get("cels") : nullptr;
+                    const Json* pAt = pArches->eType == Json::Object ? pArches->Get("at") : nullptr;
+                    if (!pCels || pCels->eType != Json::String || pCels->sValue.empty() || !pAt || pAt->eType != Json::Array || pAt->aItems.size() > 256)
+                        Bad();
+                    tPlace.sD1Arches = pCels->sValue;
+                    for (const Json& tRule : pAt->aItems)
+                    {
+                        if (tRule.eType != Json::Array || tRule.aItems.size() != 4)
+                            Bad();
+                        for (int i = 0; i < 4; ++i)
+                        {
+                            const Json& tValue = tRule.aItems[i];
+                            const int nLow = i == 1 || i == 2 ? -8 : 0, nHigh = i == 1 || i == 2 ? 8 : i == 3 ? 255 : 32767;
+                            if (tValue.eType != Json::Number || tValue.fValue < nLow || tValue.fValue > nHigh || tValue.fValue != (int)tValue.fValue)
+                                Bad();
+                            tPlace.aD1ArchRules.push_back(static_cast<short>(tValue.fValue));
+                        }
+                    }
                 }
                 if (const Json* pPalette = pD1->Get("palette"))
                 {
@@ -6359,6 +6383,10 @@ struct IblisD1Level
     const unsigned char* pTrans;   // see-through regions, or null (0173)
     const unsigned char* pMegatiles;   // the megatiles, for the automap, or null (0309)
     int nMegaWidth, nMegaHeight;
+    const char* szArches;          // the arches' cel file, or null, and where they stand (0424)
+    const unsigned char* pArchesDc6;
+    int nArchRules;
+    const short* pArchRules;
 };
 
 namespace
@@ -6567,6 +6595,22 @@ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGame
             pLevel->szPillars = _strdup(tPlace.sD1Pillars.c_str());
             pLevel->pFloorsDc6 = reinterpret_cast<const unsigned char*>(Keep(tPlace.sD1Floors + ".dc6").data());
             pLevel->pPillarsDc6 = reinterpret_cast<const unsigned char*>(Keep(tPlace.sD1Pillars + ".dc6").data());
+            if (!tPlace.aD1ArchRules.empty())
+            {
+                const std::string& sArches = Keep(tPlace.sD1Arches + ".dc6");
+                if (sArches.size() < 24)
+                    Fail("The mod \"" + pMod->sId + "\": " + tPlace.sD1Arches + ".dc6 (the place \"" + tPlace.sLevel + "\"'s \"arches\") is not a cel file.");
+                int nDirections, nFrames;
+                std::memcpy(&nDirections, sArches.data() + 16, 4);
+                std::memcpy(&nFrames, sArches.data() + 20, 4);
+                for (size_t i = 3; i < tPlace.aD1ArchRules.size(); i += 4)
+                    if (tPlace.aD1ArchRules[i] >= nDirections * nFrames)
+                        Fail("The mod \"" + pMod->sId + "\": the place \"" + tPlace.sLevel + "\" has an arch of frame " + std::to_string(tPlace.aD1ArchRules[i]) + ", past the " + std::to_string(nDirections * nFrames) + " in " + tPlace.sD1Arches + ".dc6.");
+                pLevel->szArches = _strdup(tPlace.sD1Arches.c_str());
+                pLevel->pArchesDc6 = reinterpret_cast<const unsigned char*>(sArches.data());
+                pLevel->nArchRules = static_cast<int>(tPlace.aD1ArchRules.size() / 4);
+                pLevel->pArchRules = tPlace.aD1ArchRules.data();
+            }
             pLevel->nCycles = static_cast<int>(tPlace.aD1Cycle.size());
             for (int i = 0; i < pLevel->nCycles; ++i)
             {

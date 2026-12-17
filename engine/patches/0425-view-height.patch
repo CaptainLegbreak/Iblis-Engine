@@ -1,0 +1,59 @@
+diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-16 17:03:29.495939464 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-16 17:03:30.151058230 -0800
+@@ -13,6 +13,7 @@
+ #include "IblisResolution.h"
+ #include "SGAMEDATA.h"
+ #include "D2Client.h"
++#include "IblisD1Level.h"   // Iblis Engine (0425)
+ #include "D2PongData.h"
+ #include "D2ClientFuncs.h"
+ #include "D2Structs.h"
+@@ -2799,11 +2800,27 @@
+ extern "C" void IBLIS_SetWorldZoom(int nZoom);         // Iblis Engine (0419): D2Gfx/SRC/Window.cpp
+ extern "C" int IBLIS_ModLevelWorldZoom(int nLevelId);  // engine/platform/Mods.cpp
+ 
++// Iblis Engine (0425): half the height the view is centred by. 1.14d's is the screen's less 40 (gnAutomapHeight), which
++// its units' own origin (half the screen, less 8: AUTOMAP_UpdateAutomapOrigin, PLAYER_GetScreenOffsetY) goes with, so a
++// unit stands on its tile. A Diablo I place's squares are laid out, and Diablo's art placed on them, for half the whole
++// screen. It was taken from the view's rectangle, whose bottom moves with the control panel (0079) and the world's zoom
++// (0419): a Diablo place's units stood 20 pixels too low on its floor with the one, and a Diablo II place's 20 too high
++// with the other.
++static int GAME_ViewHalfHeight(D2UnitStrc* pPlayer)
++{
++    D2ActiveRoomStrc* pRoom = pPlayer ? UNITS_GetRoom(pPlayer) : 0;
++    const int nLevelId = pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0;
++    if (nLevelId > 136 && pRoom->pDrlgRoom && pRoom->pDrlgRoom->ptDrlgLevel && pRoom->pDrlgRoom->ptDrlgLevel->pDrlg
++        && IBLIS_ModD1Level(nLevelId, pRoom->pDrlgRoom->ptDrlgLevel->pDrlg->dwGameLowSeed))
++        return gnScreenHeight / 2;
++    return gnAutomapHeight / 2;
++}
++
+ static void GAME_PlaceView(D2UnitStrc* pPlayer, int nLeft, int nTop, int nRight, int nBottom)
+ {
+     VIEW_SetViewRects(gpClientView, nLeft, nTop, nRight, nBottom);
+     int nX = UNITS_GetClientCoordX(pPlayer) - (nRight - nLeft) / 2;
+-    int nY = UNITS_GetClientCoordY(pPlayer) - (nBottom - nTop) / 2;
++    int nY = UNITS_GetClientCoordY(pPlayer) - GAME_ViewHalfHeight(pPlayer);
+     GAME_IblisEndingShift(pPlayer, &nX, &nY);   // Iblis Engine: Diablo's ending (0174)
+     VIEW_AdjustViewPos(&nX, &nY);
+     VIEW_SetViewPos(gpClientView, nX, nY);
+@@ -2824,7 +2841,8 @@
+     IBLIS_SetDrawBounds(nWorldWidth, nWorldHeight);
+     // the HUD view's rectangle, at the world's size (a panel slide's offset scaled with it)
+     const int nScale = nWorldHeight * 1024 / nHudHeight;
+-    GAME_PlaceView(pPlayer, tHudView.nLeft * nScale / 1024, 0, tHudView.nLeft * nScale / 1024 + nWorldWidth, gnAutomapHeight);
++    GAME_PlaceView(pPlayer, tHudView.nLeft * nScale / 1024, 0, tHudView.nLeft * nScale / 1024 + nWorldWidth,
++        IBLIS_HudCentered() ? nWorldHeight : gnAutomapHeight);   // beside a centred panel the world reaches the bottom (0425)
+     ViewDraw2(gpClientView);
+     gnScreenWidth = nHudWidth;
+     gnScreenHeight = nHudHeight;
+@@ -2847,7 +2865,7 @@
+     int nY;
+     int nX;
+     nX = UNITS_GetClientCoordX(pPlayer) - (tRect.nRight - tRect.nLeft) / 2;
+-    nY = UNITS_GetClientCoordY(pPlayer) - (tRect.nBottom - tRect.nTop) / 2;
++    nY = UNITS_GetClientCoordY(pPlayer) - GAME_ViewHalfHeight(pPlayer);
+     GAME_IblisEndingShift(pPlayer, &nX, &nY);   // Iblis Engine: Diablo's ending (0174)
+     VIEW_AdjustViewPos(&nX, &nY);
+     if (gnLastViewX != -1 || gnLastViewY != -1)
