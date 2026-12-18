@@ -1,0 +1,73 @@
+diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.cpp
+--- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-18 10:00:56.321346614 -0800
++++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-18 10:01:04.640392794 -0800
+@@ -22,6 +22,7 @@
+ #include "D2ItemsWorld.h"
+ #include "D2MonModes.h"
+ #include "D2ItemTypes.h"   // Iblis Engine (0275)
++#include "D2MissileData.h"   // Iblis Engine (0276)
+ #include "D2WinSplitText.h"
+ #include "D2ClientBallistic.h"
+ #include "FogApi.h"
+@@ -2555,6 +2556,51 @@
+             return kKinds[i].szKind;
+     return "other";
+ }
++// Iblis Engine (0276): a missile's look by its own size, when the row's IblisVariants names "wave" or "radius". D2R
++// passes each missile's effect two numbers the classic cel cannot take: MissileWallShift (Flame Wave: how far out the
++// lane is, |lane| / lanes from the packed wave parameters at its missile data +0x3C, 0x14054CE30; the pieces get
++// smaller and wider towards the ends) and MissileRadius (2 x the missile's stream range, +0x06, 0x14055B8EA; Abyss and
++// Apocalypse size their effect by it). "wave": the row <row>_w25, _w50, _w75 or _w100 for the lane's shift to the
++// nearest quarter (the centre lane keeps the row's own); "radius": the row <row>_r<stream range>. Missing rows keep
++// the row's own cel.
++static int IBLIS_MissileSizeVariant(D2UnitStrc* pMissile, int nClassId, const char* szWant)
++{
++    if (!pMissile || pMissile->dwUnitType != UNIT_MISSILE || !pMissile->pMissileData)
++        return nClassId;
++    char szLower[32] = {};
++    for (int i = 0; szWant[i] && i < 31; ++i)
++        szLower[i] = (char)(szWant[i] >= 'A' && szWant[i] <= 'Z' ? szWant[i] + 32 : szWant[i]);
++    const char* szKey = IBLIS_MissileKey(nClassId);
++    if (!szKey)
++        return nClassId;
++    char szTry[96];
++    szTry[0] = 0;
++    if (strstr(szLower, "wave"))
++    {
++        const unsigned int nWave = pMissile->pMissileData->nIblisWave;
++        const int nLane = (int)(nWave & 0xFF);
++        const int nLanes = (int)((nWave >> 8) & 0xFF);
++        if (nLanes > 0)
++        {
++            int nOut = (nLane + 1) >> 1;
++            if (nOut > nLanes)
++                nOut = nLanes;
++            const int nQuarter = (4 * nOut + nLanes / 2) / nLanes;   // the shift, nOut / nLanes, to the nearest quarter
++            if (nQuarter > 0)
++                sprintf(szTry, "%s_w%d", szKey, 25 * nQuarter);
++        }
++    }
++    if (!szTry[0] && strstr(szLower, "radius"))
++    {
++        const int nRadius = pMissile->pMissileData->nStreamRange;
++        if (nRadius > 0)
++            sprintf(szTry, "%s_r%d", szKey, nRadius);
++    }
++    if (!szTry[0])
++        return nClassId;
++    const int nVariant = FOG_GetLinkIndex(sgptDataTables->pMissilesLinker, szTry, 0);
++    return nVariant >= 0 && nVariant < sgptDataTables->nMissilesTxtRecordCount ? nVariant : nClassId;
++}
+ static int IBLIS_MissileVariant(D2UnitStrc* pMissile, int nClassId)
+ {
+     static int snColumn = -2;
+@@ -2565,6 +2611,9 @@
+     const char* szWant = IBLIS_ModColumnText(snColumn, nClassId);
+     if (!szWant || !szWant[0])
+         return nClassId;
++    const int nSized = IBLIS_MissileSizeVariant(pMissile, nClassId, szWant);   // Iblis Engine (0276): by lane or radius
++    if (nSized != nClassId)
++        return nSized;
+     D2UnitStrc* pOwner = CUNIT_GetOwnerUnit(pMissile);
+     if (!pOwner || pOwner == pMissile)
+         return nClassId;
