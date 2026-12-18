@@ -2751,7 +2751,9 @@ void __cdecl ConvertLog(const char* szLine)
     c.sLog += std::string(szLine ? szLine : "") + "\r\n";
 }
 
-// The progress window: a title, a line, a bar and "n of m", redrawn as the converter reports
+#ifndef __linux__
+// The progress window: a title, a line, a bar and "n of m", redrawn as the converter reports (Windows only: the Linux
+// build's user32 has no painting, so there the converter runs without one)
 LRESULT CALLBACK ConvertWindowProc(HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lParam)
 {
     switch (nMsg)
@@ -2804,6 +2806,7 @@ LRESULT CALLBACK ConvertWindowProc(HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM l
     }
     return DefWindowProcA(hWnd, nMsg, wParam, lParam);
 }
+#endif
 
 // Where a converter's source is: the first of the manifest's "search" places that holds it, or "".
 std::string FindConvertSource(const Mod& tMod, const std::string& sFile, std::string& sLooked)
@@ -2817,6 +2820,7 @@ std::string FindConvertSource(const Mod& tMod, const std::string& sFile, std::st
         {
             // HKEY_LOCAL_MACHINE, as a 32-bit program sees it (where GOG and the like write) and then as a 64-bit one
             char szValue[MAX_PATH] = {};
+#ifndef __linux__   // the Linux build has no registry: a registry place finds nothing there
             for (const REGSAM nView : { static_cast<REGSAM>(KEY_WOW64_32KEY), static_cast<REGSAM>(KEY_WOW64_64KEY) })
             {
                 HKEY hKey;
@@ -2830,6 +2834,7 @@ std::string FindConvertSource(const Mod& tMod, const std::string& sFile, std::st
                     break;
                 szValue[0] = 0;
             }
+#endif
             if (!szValue[0])
             {
                 sLooked += "  (no " + tWhere.sRegistry + " " + tWhere.sValue + " in the registry)\r\n";
@@ -2935,6 +2940,9 @@ void ConvertMods(ModState& tState)
             tHost.Log = ConvertLog;
             const DWORD nStart = GetTickCount();
 
+#ifdef __linux__
+            HWND hWnd = nullptr;
+#else
             WNDCLASSA tClass = {};
             tClass.lpfnWndProc = ConvertWindowProc;
             tClass.hInstance = GetModuleHandleA(nullptr);
@@ -2951,23 +2959,30 @@ void ConvertMods(ModState& tState)
                 ShowWindow(hWnd, SW_SHOW);
                 SetTimer(hWnd, 1, 100, nullptr);
             }
+#endif
             int nResult = 0;
             std::thread tWorker([&]() { nResult = pfnConvert(&tHost); tConversion.bFinished = true; });
             while (!tConversion.bFinished)
             {
+#ifndef __linux__
                 MSG tMsg;
                 while (PeekMessageA(&tMsg, nullptr, 0, 0, PM_REMOVE))
                 {
                     TranslateMessage(&tMsg);
                     DispatchMessageA(&tMsg);
                 }
+#endif
                 Sleep(15);
             }
             tWorker.join();
+#ifndef __linux__
             if (hWnd)
                 DestroyWindow(hWnd);
+#endif
             gpConversion = nullptr;
+#ifndef __linux__   // never reached there: the Linux build loads no library
             FreeLibrary(hLibrary);
+#endif
             char szTime[64];
             wsprintfA(szTime, "%lu s", (GetTickCount() - nStart) / 1000);
             AppendFile(sCache + "convert.log", tConversion.sLog + (nResult ? "Finished in " : "Stopped after ") + szTime + "\r\n");
