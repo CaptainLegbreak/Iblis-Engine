@@ -205,6 +205,7 @@ struct ModPlace
     std::string sTownPortal;                     // "townPortal": the place (levels.txt Name) its town portals lead to and
                                                  // its dead come back in, not its act's town (0369)
     int nTownPortalX = -1, nTownPortalY = -1;    // "townPortalAt": in a town place, the square portals to it stand on (0369)
+    std::string sWayInArt;                       // "wayInArt": the objects.txt row its way in is drawn as, in "from" only (0433)
     std::string sHitRule;                        // "hitRule": its combat.hit behaviour, the chance an attack lands there (0316)
     std::string sSoundEnviron;                   // "soundEnviron": its soundenviron.txt row by Handle (0310): music, ambience
 };
@@ -272,6 +273,7 @@ struct Mod
     std::map<std::string, std::string> aUiArt;   // "uiArt": what -> file, the screens of its "ui": "diablo" places (0075)
     std::vector<std::string> aEvents;   // "events": the D2R events it turns on, as "pandemonium" (IBLIS_ModEvent)
     std::vector<std::string> aLitMissiles;   // "litMissiles": missiles.txt rows still lit in an "unlitMissiles" place (0352)
+    std::string sTownPortalArt;              // "townPortalArt": the objects.txt row its SkillTownPortal's portals are drawn as (0433)
     std::vector<std::string> aIdentifiedTypes;   // "identifiedTypes": itemtypes.txt codes always made identified (0356)
     int nSharedStashPages = 0;          // "sharedStashPages": D2R's shared stash and its page count (IBLIS_ModSharedStashPages)
     struct AdvStashSlot { char szCode[5]; int nTab, nX, nY, nWidth, nHeight; };
@@ -982,6 +984,12 @@ void ReadManifest(Mod& tMod)
             tMod.aIdentifiedTypes.push_back(tItem.sValue);
         }
     }
+    if (const Json* pArt = tManifest.Get("townPortalArt"))   // 0433
+    {
+        if (pArt->eType != Json::String || pArt->sValue.empty())
+            Fail("The mod \"" + tMod.sId + "\": \"townPortalArt\" in manifest.json isn't an objects.txt row's Name.");
+        tMod.sTownPortalArt = pArt->sValue;
+    }
     if (const Json* pLit = tManifest.Get("litMissiles"))   // 0352
     {
         if (pLit->eType != Json::Array)
@@ -1520,6 +1528,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"townPortalAt\" that isn't a square's [x, y].");
                 tPlace.nTownPortalX = (int)pAt->aItems[0].fValue;
                 tPlace.nTownPortalY = (int)pAt->aItems[1].fValue;
+            }
+            if (const Json* pWayArt = tItem.Get("wayInArt"))   // 0433
+            {
+                if (pWayArt->eType != Json::String || pWayArt->sValue.empty())
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"wayInArt\" that isn't an objects.txt row's Name.");
+                tPlace.sWayInArt = pWayArt->sValue;
             }
             if (const Json* pEnviron = tItem.Get("soundEnviron"))
             {
@@ -4126,6 +4140,23 @@ extern "C" int IBLIS_ModLevelIsTown(int nLevelId)
 {
     const ModPlace* pPlace = PlaceOfLevel(nLevelId);
     return pPlace && pPlace->bTown;
+}
+
+// The objects.txt row (its Name) a mod's SkillTownPortal portals are drawn as ("townPortalArt"; engine/patches/0433),
+// the first mod's that names one, or null: Diablo II's own portal.
+extern "C" const char* IBLIS_ModTownPortalArt(void)
+{
+    for (const auto& pMod : State().aMods)
+        if (!pMod->sTownPortalArt.empty())
+            return pMod->sTownPortalArt.c_str();
+    return nullptr;
+}
+
+// The objects.txt row (its Name) place nPlace's way in is drawn as in its "from" level ("wayInArt"; 0433), or null.
+extern "C" const char* IBLIS_ModWayInArt(int nPlace)
+{
+    const ModPlace* pPlace = nPlace > 136 ? PlaceOfLevel(nPlace) : nullptr;
+    return pPlace && !pPlace->sWayInArt.empty() ? pPlace->sWayInArt.c_str() : nullptr;
 }
 
 // The places whose way in stands in level nLevelId: the nIndex-th one's level id, or 0 after the last.

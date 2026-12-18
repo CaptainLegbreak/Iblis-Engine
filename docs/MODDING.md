@@ -1098,6 +1098,15 @@ such a portal stands; without it the portal stands at the level's first warp or 
 level with no town portal spot. The Darkening's places name Old Tristram, whose portal stands on 57,40 (devilution
 portal.cpp WarpDropX/WarpDropY, the first player's).
 
+A mod's top-level `"townPortalArt": "<objects.txt Name>"` and a place's `"wayInArt": "<objects.txt Name>"`
+(engine/patches/0433-portal-art.patch) draw portals with another objects.txt row's art: its art path and token, its
+frames, speed and directions, while the portal stays Diablo II's (its row, its label, where it leads, when it opens). A
+town portal opened by the mod's `SkillTownPortal` takes `townPortalArt`, at both of its ends; the place's way in takes
+`wayInArt` on the side it stands in (`from`), its partner in the place left as it is. The server marks such a portal
+in its portal flags (0x40, 0x80) and the client, told them with the portal's state (packet 0x60), draws it as the
+named row; nothing changes on the server. The row is a mod's own, made for the art: the Darkening's are Diablo's town
+portal and red portal, with OP the opening and ON the loop. With neither key, portals are drawn as before.
+
 A place's `"soundEnviron": "<a soundenviron.txt Handle>"` (engine/patches/0310-mod-sound-environs.patch) is its sound
 environment in place of its levels.txt row's `SoundEnv`: its music (`Song`), ambience, events and footstep material.
 A mod adds rows to soundenviron.txt with a patch, as to any table (`patches/<stage>/soundenviron.patch.txt`, keyed by
