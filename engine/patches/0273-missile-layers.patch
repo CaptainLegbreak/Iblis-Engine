@@ -1,0 +1,131 @@
+diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
+--- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-17 15:36:50.733391602 -0800
++++ b/Source/D2Client/ENGINE/Gfx.cpp	2026-12-17 15:36:49.533137020 -0800
+@@ -4707,6 +4707,119 @@
+     return 1;
+ }
+ 
++// Iblis Engine (0273): a missile's extra layers, from two columns a mod's missiles.txt may add. D2R draws a missile's
++// effect in several blends and stretches some from the caster; a classic missile is one cel in one Trans.
++// - IblisUnder names an overlay drawn under the missile, at its spot, in the missile's direction and frame, in that
++//   overlay's Trans (a rebuilt missile's alpha-blended smoke, Trans 4, under its additive glow).
++// - IblisBeam names an overlay and a step, "name/step": the overlay's cel (a stretch of beam, drawn for the direction from
++//   the missile's owner to the missile) is drawn every step along the line from the missile back to its owner, step in
++//   pixels along a ground unit's screen width (16 to a unit; the art's own length). Up to 48 cels; none when the
++//   owner is unknown or the view is in perspective. Miasma Chains: D2R's chain runs from the Warlock's wrist to the
++//   missile.
++// Without the columns (stock 1.14d's tables) nothing is drawn.
++static int IBLIS_MissileColumnOverlay(int* pnColumn, const char* szColumn, int nMissile, int* pnStep)
++{
++    if (*pnColumn == -2)
++        *pnColumn = IBLIS_ModTextColumnId("missiles", szColumn);
++    if (*pnColumn < 0)
++        return -1;
++    const char* szText = IBLIS_ModColumnText(*pnColumn, nMissile);
++    if (!szText || !szText[0])
++        return -1;
++    char szName[32];
++    int nLen = 0;
++    while (szText[nLen] && szText[nLen] != '/' && nLen < 31)
++    {
++        szName[nLen] = szText[nLen];
++        ++nLen;
++    }
++    szName[nLen] = 0;
++    if (pnStep)
++    {
++        int nStep = 0;
++        if (szText[nLen] == '/')
++            for (const char* p = szText + nLen + 1; *p >= '0' && *p <= '9'; ++p)
++                nStep = nStep * 10 + (*p - '0');
++        *pnStep = nStep;
++    }
++    const int nOverlay = FOG_GetLinkIndex(sgptDataTables->pOverlayLinker, szName, 0);
++    return nOverlay >= 0 && nOverlay < sgptDataTables->nOverlayTxtRecordCount ? nOverlay : -1;
++}
++
++static void IBLIS_DrawOverlayCel(int nOverlay, int nDirection, int nFrame, int nX, int nY, unsigned int dwColor)
++{
++    D2GfxDataStrc tCel;
++    int nOut;
++    memset(&tCel, 0, sizeof(tCel));
++    tCel.nOverlay = nOverlay;
++    if (!GFXUTIL_InitUnitCelContext(&tCel, 0, 0, nDirection, 0, &nOut, 1, -1) || !D2CMPSpriteValidate(&tCel, 0, 1))
++        return;
++    const int nFrames = tCel.nFrames > 0 ? tCel.nFrames : 1;
++    memset(&tCel, 0, sizeof(tCel));
++    tCel.nOverlay = nOverlay;
++    if (!GFXUTIL_InitUnitCelContext(&tCel, 0, 0, nDirection, nFrame % nFrames, &nOut, 1, -1))
++        return;
++    TEXTURE_CelDraw(&tCel, nX, nY, dwColor, sgptDataTables->pOverlayTxt[nOverlay].nTrans, 0);
++}
++
++static void IBLIS_DrawMissileLayers(D2UnitStrc* pMissile, int nDirection, int nFrame, int nDrawX, int nDrawY, unsigned int dwColor, int bPerspective)
++{
++    static int snUnder = -2;
++    static int snBeam = -2;
++    const int nUnder = IBLIS_MissileColumnOverlay(&snUnder, "iblisunder", pMissile->dwClassId, 0);
++    if (nUnder >= 0)
++        IBLIS_DrawOverlayCel(nUnder, nDirection, nFrame, nDrawX, nDrawY, dwColor);
++
++    int nStep = 0;
++    const int nBeam = IBLIS_MissileColumnOverlay(&snBeam, "iblisbeam", pMissile->dwClassId, &nStep);
++    if (nBeam < 0 || nStep <= 0 || bPerspective)
++        return;
++    D2UnitStrc* pOwner = CUNIT_GetOwnerUnit(pMissile);
++    if (!pOwner || pOwner == pMissile)
++        return;
++    const int nDX = UNITS_GetClientCoordX(pOwner) - UNITS_GetClientCoordX(pMissile);
++    const int nDY = UNITS_GetClientCoordY(pOwner) - UNITS_GetClientCoordY(pMissile);
++    // the distance in ground units of 16 pixels across (a unit is 16 pixels wide and 8 high on screen), times 16
++    const int nAX = nDX < 0 ? -nDX : nDX;
++    const int nAY = nDY < 0 ? -nDY : nDY;
++    const unsigned int nSq = (unsigned int)(nAX * nAX) + (unsigned int)(4 * nAY * nAY);
++    unsigned int nRest = nSq;
++    unsigned int nDist = 0;
++    unsigned int nBit = 1u << 30;
++    while (nBit > nRest)
++        nBit >>= 2;
++    while (nBit)   // integer square root
++    {
++        if (nRest >= nDist + nBit)
++        {
++            nRest -= nDist + nBit;
++            nDist = (nDist >> 1) + nBit;
++        }
++        else
++        {
++            nDist >>= 1;
++        }
++        nBit >>= 2;
++    }
++    if ((int)nDist < nStep)
++        return;
++    const int nPrecX = (int)((UNITS_GetPrecisionX(pMissile) >> 12) - (UNITS_GetPrecisionX(pOwner) >> 12));
++    const int nPrecY = (int)((UNITS_GetPrecisionY(pMissile) >> 12) - (UNITS_GetPrecisionY(pOwner) >> 12));
++    if (nPrecX < -4000 || nPrecX > 4000 || nPrecY < -4000 || nPrecY > 4000)
++        return;
++    const int nBeamDir = PATH_ComputeDirection(5000, 5000, 5000 + nPrecX, 5000 + nPrecY);   // owner -> missile
++    int nCount = (int)nDist / nStep;
++    if (nCount > 48)
++        nCount = 48;
++    for (int i = 0; i < nCount; ++i)
++    {
++        const int nAt = nStep * (2 * i + 1) / 2;   // the stretch's middle, from the missile
++        const int nX = nDrawX + nDX * nAt / (int)nDist;
++        const int nY = nDrawY + nDY * nAt / (int)nDist;
++        IBLIS_DrawOverlayCel(nBeam, nBeamDir, nFrame, nX, nY, dwColor);   // one frame for all: the art's stretches join
++    }
++}
++
+ // 0x00471EC0
+ int __fastcall GFX_DrawUnit(D2UnitStrc* pUnit, unsigned int dwColor, int nX, int nY, int nArg, int bOverlay)
+ {
+@@ -4852,6 +4965,7 @@
+             pPalette = pPalShift;
+         }
+ 
++        IBLIS_DrawMissileLayers(pUnit, nCelDirection, nFrame, nDrawX, nDrawY, dwColor, bPerspective);   // Iblis Engine (0273)
+         TEXTURE_CelDraw(&tCelContext, nDrawX, nDrawY, dwColor, nDrawMode, pPalette);
+         return 1;
+     }

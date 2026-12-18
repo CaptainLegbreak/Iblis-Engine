@@ -1674,7 +1674,7 @@ ROW_ART_TABLES = {'weapons': ITEM_ART, 'armor': ITEM_ART, 'misc': ITEM_ART, 'uni
                   'skills': ('castoverlay',), 'states': ('castoverlay',)}   # --row-excel (R6): each table's art columns
 ROW_ART_SKIP = {('overlay', 'Trans'): {'8'}}   # a draw mode 1.14d's renderer doesn't have (D2R's demon ground smoke)
 ROW_NEW_ROWS = ('overlay',)   # tables whose rows --row-excel adds (its per-hex casts and enchants, the Cleave cast)
-ROW_ENGINE_COLUMNS = {'overlay': ('IblisPair', 'IblisVariants')}   # engine columns --row-excel may set, which D2R's tables lack (0271, 0272)
+ROW_ENGINE_COLUMNS = {'overlay': ('IblisPair', 'IblisVariants'), 'missiles': ('IblisUnder', 'IblisBeam')}   # engine columns --row-excel may set, which D2R's tables lack (0271, 0272, 0273)
 ROW_ENGINE_CELLS = {}   # table -> {key (lower case): (key, {column: value})}, written by engine_int_columns
 
 

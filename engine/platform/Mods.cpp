@@ -4708,6 +4708,8 @@ static const char* const kStrColumns[][2] = {
     { "overlay", "startsound" },   // 0254: D2R's sound when an overlay starts
     { "overlay", "iblispair" },   // 0271: the overlay that starts with this one as a cast (another blend, D2Client Gfx.cpp)
     { "overlay", "iblisvariants" },   // 0272: a cast overlay's rows by the unit's hex and weapon class (D2Client Gfx.cpp)
+    { "missiles", "iblisunder" },   // 0273: an overlay drawn under the missile (another blend, D2Client Gfx.cpp)
+    { "missiles", "iblisbeam" },   // 0273: an overlay drawn along the line from the missile back to its owner
 };
 static const int knStrColumns = (int)(sizeof(kStrColumns) / sizeof(kStrColumns[0]));
 
