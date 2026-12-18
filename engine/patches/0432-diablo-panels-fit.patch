@@ -1,0 +1,42 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-18 01:53:14.400544343 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-18 01:53:14.447529999 -0800
+@@ -1871,7 +1871,9 @@
+ }
+ 
+ static int IBLIS_ClassicLeft() { return gnScreenWidth - gnPanelOffsetX - 640; }
+-static int IBLIS_ClassicTop() { return gnScreenHeight + gnPanelOffsetY - 480 + 40; }
++// Iblis Engine (engine/patches/0432): 40 rows down, inside Diablo II's 432-row panel area, but never over Diablo's
++// 128-row control panel: at 640 x 480 the panel's top is the screen's, as in Diablo, where it overlapped by 40.
++static int IBLIS_ClassicTop() { const int nTop = gnScreenHeight + gnPanelOffsetY - 480 + 40; return nTop < gnScreenHeight - 128 - 352 ? nTop : gnScreenHeight - 128 - 352; }
+ 
+ static void IBLIS_ClassicRect(D2InvRectStrc* pRect, const int* a)
+ {
+diff -ruN a/Source/D2Client/Unknown_004A6460.cpp b/Source/D2Client/Unknown_004A6460.cpp
+--- a/Source/D2Client/Unknown_004A6460.cpp	2026-12-18 01:53:14.410885887 -0800
++++ b/Source/D2Client/Unknown_004A6460.cpp	2026-12-18 01:53:14.450763523 -0800
+@@ -2064,7 +2064,9 @@
+ }
+ 
+ static int IBLIS_SheetLeft() { return gnPanelOffsetX; }
+-static int IBLIS_SheetTop() { return gnScreenHeight + gnPanelOffsetY - 480 + 40; }
++// Iblis Engine (engine/patches/0432): 40 rows down, inside Diablo II's 432-row panel area, but never over Diablo's
++// 128-row control panel: at 640 x 480 the panel's top is the screen's, as in Diablo, where it overlapped by 40.
++static int IBLIS_SheetTop() { const int nTop = gnScreenHeight + gnPanelOffsetY - 480 + 40; return nTop < gnScreenHeight - 128 - 352 ? nTop : gnScreenHeight - 128 - 352; }
+ 
+ static void IBLIS_SheetText(int nX, int nY, int nX2, const char* szText, int nColor)
+ {
+diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA9C0.cpp
+--- a/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-18 01:53:14.422742905 -0800
++++ b/Source/D2Client/Unknown_004AA9C0.cpp	2026-12-18 01:53:14.450898779 -0800
+@@ -175,7 +175,9 @@
+ }
+ 
+ static int IBLIS_BookLeft() { return gnScreenWidth - gnPanelOffsetX - 320; }
+-static int IBLIS_BookTop() { return gnScreenHeight + gnPanelOffsetY - 480 + 40; }
++// Iblis Engine (engine/patches/0432): 40 rows down, inside Diablo II's 432-row panel area, but never over Diablo's
++// 128-row control panel: at 640 x 480 the panel's top is the screen's, as in Diablo, where it overlapped by 40.
++static int IBLIS_BookTop() { const int nTop = gnScreenHeight + gnPanelOffsetY - 480 + 40; return nTop < gnScreenHeight - 128 - 352 ? nTop : gnScreenHeight - 128 - 352; }
+ 
+ // the skill on the open page's row (0 to 6), or -1. A class's own skill (manifest "ownSkill", engine/patches/0067) is
+ // in the first square, page 1 row 1, and nowhere else
