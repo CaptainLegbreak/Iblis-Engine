@@ -1474,6 +1474,24 @@ The kinds of behaviour so far:
 when a player comes into its test town. Libraries are build output, so they are never committed: a mod's repo keeps
 the source and its release carries the DLL.
 
+### Settings
+
+A mod can have settings the player turns on and off (engine/patches/0435; designed for the Darkening's Hellfire switch,
+its docs/DARKENING.md step D10). The manifest's `"settings"` lists them:
+
+    "settings": [{ "id": "hellfire", "name": "Hellfire", "about": "what it does", "default": "on", "needs": "hellfire.mpq" }]
+
+- **The Mods screen** shows the chosen mod's first two settings as buttons under its description ("Hellfire: on"), each
+  setting's `about` in gold in the description, and turns one on or off with a click. **Apply** keeps them: each
+  setting not at its default becomes a line of IblisEngine.ini, `-modsetting iblis-darkening:hellfire=off`, and the
+  running game follows the change at once (no restart). Cancel forgets them.
+- **`-modsetting MOD:ID=on|off`** on the command line sets one too (the command line's first wins, then the ini's).
+- **`"needs"`**: a file of the mod's `"convert"` sources; while it is in none of their places the setting is off, and the
+  screen says so and won't turn it on (Hellfire without `hellfire.mpq`).
+- **The mod reads it** with `IblisEngine::ModSetting("MOD:ID")` (1 on, 0 off, -1 no such setting), each time it matters.
+  In a game with several players the server's reading is the game's, so the host's settings hold for every player.
+  Settings aren't part of the multiplayer lock (E6).
+
 ### Converted files
 
 A mod can be made without another game's art and sound and still use them: it ships a converter, which makes those

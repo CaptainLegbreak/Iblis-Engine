@@ -282,6 +282,10 @@ struct Mod
     struct ConvertSearch { std::string sRegistry, sValue, sFolder; };   // a folder of the game's, or a registry value's
     std::vector<ConvertSearch> aConvertSearch;
     std::shared_ptr<Mod> pConverted;   // its cache once made, served after the mod's own files (a folder mod)
+    // "settings" (docs/MODDING.md, "Settings"; 0435): switches the player turns on and off on the Mods screen, kept in
+    // IblisEngine.ini as -modsetting MOD:ID=on|off, read by the mod's native code (IblisEngine ModSetting)
+    struct Setting { std::string sId, sName, sAbout, sNeeds; bool bDefault = true; };
+    std::vector<Setting> aSettings;
     std::map<std::string, std::string> aUiArt;   // "uiArt": what -> file, the screens of its "ui": "diablo" places (0075)
     std::vector<std::string> aEvents;   // "events": the D2R events it turns on, as "pandemonium" (IBLIS_ModEvent)
     std::vector<std::string> aLitMissiles;   // "litMissiles": missiles.txt rows still lit in an "unlitMissiles" place (0352)
@@ -1311,6 +1315,32 @@ void ReadManifest(Mod& tMod)
         else
             tMod.aConvertSearch.push_back(Mod::ConvertSearch{});   // the game's folder
     }
+    if (const Json* pSettings = tManifest.Get("settings"))
+    {
+        const std::string sShape = "The mod \"" + tMod.sId + "\": \"settings\" in manifest.json is [ { \"id\": letters, digits, '-', '_' and '.', "
+            "\"name\": what the Mods screen calls it, \"about\": what it does, \"default\": \"on\" or \"off\", \"needs\": a file of its \"convert\" "
+            "sources without which it is off } ], each id once.";
+        if (pSettings->eType != Json::Array)
+            Fail(sShape);
+        for (const Json& tSetting : pSettings->aItems)
+        {
+            const Json* pId = tSetting.eType == Json::Object ? tSetting.Get("id") : nullptr;
+            const Json* pName = tSetting.eType == Json::Object ? tSetting.Get("name") : nullptr;
+            const Json* pAbout = tSetting.eType == Json::Object ? tSetting.Get("about") : nullptr;
+            const Json* pDefault = tSetting.eType == Json::Object ? tSetting.Get("default") : nullptr;
+            const Json* pNeeds = tSetting.eType == Json::Object ? tSetting.Get("needs") : nullptr;
+            if (!pId || pId->eType != Json::String || !ValidName(pId->sValue) || !pName || pName->eType != Json::String || pName->sValue.empty()
+                || (pAbout && pAbout->eType != Json::String)
+                || (pDefault && (pDefault->eType != Json::String || (pDefault->sValue != "on" && pDefault->sValue != "off")))
+                || (pNeeds && (pNeeds->eType != Json::String || pNeeds->sValue.empty() || pNeeds->sValue.find_first_of("\\/:") != std::string::npos)))
+                Fail(sShape);
+            for (const Mod::Setting& tOther : tMod.aSettings)
+                if (_stricmp(tOther.sId.c_str(), pId->sValue.c_str()) == 0)
+                    Fail(sShape);
+            tMod.aSettings.push_back(Mod::Setting{ pId->sValue, pName->sValue, pAbout ? pAbout->sValue : std::string(),
+                pNeeds ? pNeeds->sValue : std::string(), !pDefault || pDefault->sValue == "on" });
+        }
+    }
     if (const Json* pUiArt = tManifest.Get("uiArt"))
     {
         if (pUiArt->eType != Json::Object)
@@ -2295,6 +2325,7 @@ extern "C" int IBLIS_AiSkill(const char* szSkill, int bAtTarget, int nX, int nY)
 extern "C" int IBLIS_AiRandom(int nRange);
 extern "C" int IBLIS_AiAnimate(int nMode, int nX, int nY);
 extern "C" int IBLIS_AiState(const char* szState, int bSet);
+extern "C" int IBLIS_ModSetting(const char* szKey);   // 0435, below
 extern "C" int IBLIS_SkillMissile(const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);
 extern "C" int IBLIS_SkillHit(int nUnitType, unsigned int nUnitId, int nPercent);
 extern "C" int IBLIS_SkillDamage(int nUnitType, unsigned int nUnitId, int nAmount, const char* szElement);
@@ -2604,6 +2635,7 @@ void LoadNatives(ModState& tState)
         tEngine.SkillUnitMonster = &IBLIS_SkillUnitMonster;
         tEngine.AiAnimate = &IBLIS_AiAnimate;
         tEngine.AiState = &IBLIS_AiState;
+        tEngine.ModSetting = &IBLIS_ModSetting;   // 0435
         tEngine.UserItemInfo = &IBLIS_UserItemInfo;   // 0198
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
@@ -2856,6 +2888,76 @@ std::string FindConvertSource(const Mod& tMod, const std::string& sFile, std::st
         sLooked += "  " + sPath + "\r\n";
     }
     return std::string();
+}
+
+// ---- Settings ("settings"; docs/MODDING.md, "Settings"; 0435) ----
+
+// The Mods screen's choices since the game started ("mod:id" lower case -> 0 or 1): Apply sets them, and the running
+// game follows them at once (its command line, the settings file's flags included, is read once, at start).
+std::map<std::string, int>& SettingChoices()
+{
+    static std::map<std::string, int> aChoices;
+    return aChoices;
+}
+
+std::string SettingKey(const Mod& tMod, const Mod::Setting& tSetting)
+{
+    return Lower(tMod.sId + ":" + tSetting.sId);
+}
+
+// -modsetting MOD:ID=on|off on the line (the command line's, then the settings file's): the first for the key; -1 none.
+int SettingFlag(const std::string& sKey)
+{
+    for (const char* p = IBLIS_CommandLine(); p && *p; ++p)
+    {
+        if (!((p[0] == '-' || p[0] == '/') && _strnicmp(p + 1, "modsetting", 10) == 0 && (p[11] == ' ' || p[11] == '\t')))
+            continue;
+        const char* q = p + 11;
+        while (*q == ' ' || *q == '\t')
+            ++q;
+        const char* szEnd = q;
+        while (*szEnd && *szEnd != ' ' && *szEnd != '\t')
+            ++szEnd;
+        const std::string sToken(q, szEnd - q);
+        const size_t nEq = sToken.find('=');
+        if (nEq == std::string::npos || Lower(sToken.substr(0, nEq)) != sKey)
+            continue;
+        const std::string sValue = Lower(sToken.substr(nEq + 1));
+        if (sValue == "on" || sValue == "1")
+            return 1;
+        if (sValue == "off" || sValue == "0")
+            return 0;
+    }
+    return -1;
+}
+
+// Whether a setting's "needs" isn't to be had: its file is in none of the mod's "convert" places (looked for once).
+bool SettingLacking(const Mod& tMod, const Mod::Setting& tSetting)
+{
+    if (tSetting.sNeeds.empty())
+        return false;
+    static std::map<std::string, bool> aLacking;
+    const std::string sKey = SettingKey(tMod, tSetting);
+    const auto it = aLacking.find(sKey);
+    if (it != aLacking.end())
+        return it->second;
+    std::string sLooked;
+    const bool bLacking = tMod.aConvertSearch.empty() || FindConvertSource(tMod, tSetting.sNeeds, sLooked).empty();
+    aLacking[sKey] = bLacking;
+    return bLacking;
+}
+
+// A setting's value: off without what it needs; else the Mods screen's choice, else -modsetting, else its default.
+bool SettingOn(const Mod& tMod, const Mod::Setting& tSetting)
+{
+    if (SettingLacking(tMod, tSetting))
+        return false;
+    const std::string sKey = SettingKey(tMod, tSetting);
+    const auto it = SettingChoices().find(sKey);
+    if (it != SettingChoices().end())
+        return it->second != 0;
+    const int nFlag = SettingFlag(sKey);
+    return nFlag < 0 ? tSetting.bDefault : nFlag != 0;
 }
 }
 
@@ -4596,6 +4698,19 @@ extern "C" int IBLIS_ModLevelIsTown(int nLevelId)
 
 // The objects.txt row (its Name) a mod's SkillTownPortal portals are drawn as ("townPortalArt"; engine/patches/0433),
 // the first mod's that names one, or null: Diablo II's own portal.
+// A loaded mod's setting, "MOD:ID" (its manifest's "settings"; 0435): 1 on, 0 off, -1 no such mod or setting.
+extern "C" int IBLIS_ModSetting(const char* szKey)
+{
+    if (!szKey)
+        return -1;
+    const std::string sKey = Lower(szKey);
+    for (const auto& pMod : State().aMods)
+        for (const Mod::Setting& tSetting : pMod->aSettings)
+            if (SettingKey(*pMod, tSetting) == sKey)
+                return SettingOn(*pMod, tSetting) ? 1 : 0;
+    return -1;
+}
+
 extern "C" const char* IBLIS_ModTownPortalArt(void)
 {
     for (const auto& pMod : State().aMods)
@@ -10480,6 +10595,7 @@ struct MenuState
     std::vector<int> aRows;                // aMods indices, as the list shows them: the profile's mods in order, then the rest
     std::string sText;                     // the last string handed out
     std::string sIconPalette;              // the palette the icons were made for
+    std::map<std::string, int> aSettings;  // the settings turned on or off here, not yet applied ("mod:id" -> 0 or 1)
 };
 
 MenuState& Menu()
@@ -11150,8 +11266,8 @@ std::string IniPath()
     return Menu().sBase + "IblisEngine.ini";
 }
 
-// Every -profile NAME taken out of a line of flags.
-std::string WithoutProfile(const std::string& sFlags)
+// Every -NAME VALUE (szFlag: profile, modsetting) taken out of a line of flags.
+std::string WithoutFlag(const std::string& sFlags, const char* szFlag)
 {
     std::string sOut;
     size_t i = 0;
@@ -11175,7 +11291,7 @@ std::string WithoutProfile(const std::string& sFlags)
         if (nEnd == std::string::npos)
             nEnd = sFlags.size();
         const std::string sToken = sFlags.substr(nStart, nEnd - nStart);
-        if ((sToken[0] == '-' || sToken[0] == '/') && _stricmp(sToken.c_str() + 1, "profile") == 0)
+        if ((sToken[0] == '-' || sToken[0] == '/') && _stricmp(sToken.c_str() + 1, szFlag) == 0)
         {
             // drop it and the name after it
             const size_t nName = sFlags.find_first_not_of(" \t", nEnd);
@@ -11192,6 +11308,12 @@ std::string WithoutProfile(const std::string& sFlags)
         i = nEnd;
     }
     return sOut;
+}
+
+// Every -profile NAME taken out of a line of flags.
+std::string WithoutProfile(const std::string& sFlags)
+{
+    return WithoutFlag(sFlags, "profile");
 }
 
 bool WriteDiskFile(const std::string& sPath, const std::string& sText)
@@ -11211,8 +11333,9 @@ bool WriteDiskFile(const std::string& sPath, const std::string& sText)
     return true;
 }
 
-// IblisEngine.ini with its -profile set to sProfile (taken out for "No mods"); its other lines and comments kept.
-bool WriteIniProfile(const std::string& sProfile)
+// IblisEngine.ini with its -profile set to sProfile (taken out for "No mods") and its -modsetting flags the lines of
+// sSettings (0435); its other lines and comments kept.
+bool WriteIniProfile(const std::string& sProfile, const std::string& sSettings)
 {
     const std::string sOld = ReadDiskFile(IniPath());
     std::string sNew;
@@ -11225,7 +11348,7 @@ bool WriteIniProfile(const std::string& sProfile)
         nStart = nEnd;
         const size_t nHash = sLine.find('#');
         const std::string sFlags = sLine.substr(0, nHash);
-        const std::string sKept = WithoutProfile(sFlags);
+        const std::string sKept = WithoutFlag(WithoutProfile(sFlags), "modsetting");
         if (sKept != sFlags)
         {
             const bool bOnlyProfile = sKept.find_first_not_of(" \t\r\n") == std::string::npos;
@@ -11242,6 +11365,12 @@ bool WriteIniProfile(const std::string& sProfile)
         if (!sNew.empty() && sNew.back() != '\n')
             sNew += "\r\n";
         sNew += "-profile " + sProfile + "   # the mods to play with (set by the Mods screen)\r\n";
+    }
+    if (!sSettings.empty())
+    {
+        if (!sNew.empty() && sNew.back() != '\n')
+            sNew += "\r\n";
+        sNew += sSettings;
     }
     if (sNew == sOld)
         return true;
@@ -11330,6 +11459,7 @@ extern "C" int IBLIS_ModMenuOpen()
     MenuNote().clear();
     MenuState& tMenu = Menu();
     tMenu.sBase = ExeFolder();
+    tMenu.aSettings.clear();   // settings turned and not applied are forgotten (Cancel)
     MenuScanMods();
     MenuScanProfiles();
     tMenu.nProfile = 0;
@@ -11603,6 +11733,68 @@ extern "C" const void* IBLIS_ModMenuIcon(int nRow, const unsigned char* pPalette
     return pEntry->sIcon.data();
 }
 
+// ---- The chosen mod's settings (0435) ----
+
+namespace
+{
+const Mod::Setting* MenuSetting(int nRow, int nIndex, const Mod** ppMod)
+{
+    const MenuMod* pEntry = MenuRow(nRow);
+    if (!pEntry || pEntry->bMissing || nIndex < 0 || nIndex >= static_cast<int>(pEntry->pMod->aSettings.size()))
+        return nullptr;
+    *ppMod = pEntry->pMod.get();
+    return &pEntry->pMod->aSettings[static_cast<size_t>(nIndex)];
+}
+
+bool MenuSettingOn(const Mod& tMod, const Mod::Setting& tSetting)
+{
+    if (SettingLacking(tMod, tSetting))
+        return false;
+    const auto it = Menu().aSettings.find(SettingKey(tMod, tSetting));
+    return it != Menu().aSettings.end() ? it->second != 0 : SettingOn(tMod, tSetting);
+}
+}   // namespace
+
+// How many settings the mod on row nRow has (its manifest's "settings").
+extern "C" int IBLIS_ModMenuSettingCount(int nRow)
+{
+    const MenuMod* pEntry = MenuRow(nRow);
+    return pEntry && !pEntry->bMissing ? static_cast<int>(pEntry->pMod->aSettings.size()) : 0;
+}
+
+// A setting's button: "Hellfire: on". Its about, for the details: its name, what it does and why it is off when what it
+// needs isn't found. szWhat "label" or "about".
+extern "C" const char* IBLIS_ModMenuSettingText(int nRow, int nIndex, const char* szWhat)
+{
+    std::string& sText = Menu().sText;
+    sText.clear();
+    const Mod* pMod = nullptr;
+    const Mod::Setting* pSetting = MenuSetting(nRow, nIndex, &pMod);
+    if (!pSetting || !szWhat)
+        return sText.c_str();
+    const bool bOn = MenuSettingOn(*pMod, *pSetting);
+    if (std::string(szWhat) == "label")
+        sText = pSetting->sName + (bOn ? ": on" : ": off");
+    else
+    {
+        sText = pSetting->sName + " (" + (bOn ? "on" : "off") + ")" + (pSetting->sAbout.empty() ? std::string() : ": " + pSetting->sAbout);
+        if (SettingLacking(*pMod, *pSetting))
+            sText += " Off: " + pSetting->sNeeds + " isn't to be found.";
+    }
+    return sText.c_str();
+}
+
+// Turns a setting on or off on the screen (Apply keeps it); 1 when it changed, 0 when it can't (what it needs is missing).
+extern "C" int IBLIS_ModMenuSettingToggle(int nRow, int nIndex)
+{
+    const Mod* pMod = nullptr;
+    const Mod::Setting* pSetting = MenuSetting(nRow, nIndex, &pMod);
+    if (!pSetting || SettingLacking(*pMod, *pSetting))
+        return 0;
+    Menu().aSettings[SettingKey(*pMod, *pSetting)] = MenuSettingOn(*pMod, *pSetting) ? 0 : 1;
+    return 1;
+}
+
 // Saves the current profile (Profiles\NAME.txt) and makes it IblisEngine.ini's. When it isn't what the game is running
 // with, starts the game again with it and ends this process (it doesn't return). 0: saved, nothing to restart.
 // -1: not done; *pszProblem says why.
@@ -11640,13 +11832,32 @@ extern "C" int IBLIS_ModMenuApply(const char** pszProblem)
         tProfile.aSaved = tProfile.aMods;
         tProfile.bNew = false;
     }
-    if (!WriteIniProfile(sName))
+    // the settings: every one not at its default, as -modsetting lines; the running game follows them at once (0435)
+    std::string sSettings;
+    for (const MenuMod& tEntry : tMenu.aMods)
+    {
+        if (tEntry.bMissing)
+            continue;
+        for (const Mod::Setting& tSetting : tEntry.pMod->aSettings)
+        {
+            const std::string sKey = SettingKey(*tEntry.pMod, tSetting);
+            const auto it = tMenu.aSettings.find(sKey);
+            const bool bOn = it != tMenu.aSettings.end() ? it->second != 0 : SettingOn(*tEntry.pMod, tSetting);
+            if (bOn != tSetting.bDefault && !SettingLacking(*tEntry.pMod, tSetting))
+                sSettings += "-modsetting " + tEntry.pMod->sId + ":" + tSetting.sId + "=" + (bOn ? "on" : "off")
+                    + "   # the mods' settings (set by the Mods screen)\r\n";
+        }
+    }
+    if (!WriteIniProfile(sName, sSettings))
     {
         sProblem = "Can't write IblisEngine.ini.";
         if (pszProblem)
             *pszProblem = sProblem.c_str();
         return -1;
     }
+    for (const auto& tChoice : tMenu.aSettings)   // written: the running game follows them now
+        SettingChoices()[tChoice.first] = tChoice.second;
+    tMenu.aSettings.clear();
     // The game reads its mods once, at start: the same profile listing the same mods in the same order needs no restart.
     bool bSame = _stricmp(ProfileArgument().c_str(), sName.c_str()) == 0;
     if (bSame && !sName.empty())
@@ -11659,7 +11870,7 @@ extern "C" int IBLIS_ModMenuApply(const char** pszProblem)
     if (bSame)
         return 0;
     // Start again: this process's command line without its -profile, and the chosen one after it.
-    std::string sLine = WithoutProfile(GetCommandLineA());
+    std::string sLine = WithoutFlag(WithoutProfile(GetCommandLineA()), "modsetting");   // the settings are the ini's now
     if (!sName.empty())
         sLine += " -profile " + sName;
     STARTUPINFOA tStartup = {};
