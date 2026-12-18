@@ -4636,6 +4636,7 @@ static const char* const kIntColumns[][2] = {
     { "belts", "iblisbeltcode4" },
     { "misc", "spelldesccolor" },             // 0250: the colour of a misc item's use line (D2R: 4 gold, 8 orange)
     { "monstats", "hitmaxlifedrain" },        // 0311: whole points of maximum life a landed melee hit takes for good (Diablo's Black Death)
+    { "missiles", "iblisfloor" },             // 0274: 1: the missile lies on the floor, drawn before the units with the corpses (D2Client Wall2.cpp)
 };
 static const int knIntColumns = (int)(sizeof(kIntColumns) / sizeof(kIntColumns[0]));
 
