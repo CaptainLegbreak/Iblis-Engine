@@ -1,0 +1,43 @@
+--- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-18 14:15:19.919381310 -0800
++++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-18 14:15:26.947616198 -0800
+@@ -2487,7 +2487,7 @@
+ // Iblis Engine (0275): a missile's look by its owner's hex and weapon, when the mod's missiles.txt row asks for them in
+ // its IblisVariants column ("hex", "weapon" or both): the CelFile of the row named <row>_<hex>_<kind>, else <row>_<hex>,
+ // else <row>_<kind>, else the row's own (hex: bane, siphon or purge, from the owner's hexbane, hexsiphon or hexpurge
+-// state; kind: axe, dagger, mace, spear, staff, sword, wand or other, from the itemtypes of the owner's weapon). D2R
++// state; kind: the owner's weapon's type, IBLIS_WeaponKind (0277)). D2R
+ // draws Echoing Strike and Blade Warp as a ghost of the Warlock's own weapon in his hex's colour (MissileWeaponVFX,
+ // the hexAll gradient); a classic missile has one look, so each look is a row of its own, used only for its CelFile
+ // (the frames, directions and blend stay the row's own). Without the column (stock 1.14d's tables) nothing changes.
+@@ -2541,18 +2541,26 @@
+     }
+     return nMissile >= 0 && nMissile < snKeys ? spKeys[nMissile] : 0;
+ }
++// Iblis Engine (0277): the weapon's kind as D2R's MissileWeaponType gives it (0x14054D061): the itemtypes row of the
++// weapon's own type (its first Type column, not the types it counts as), sword when there is no weapon. The effect
++// draws a model for 14 of those types (12 models: throwing knives as knives, throwing axes as axes) and none for the
++// rest ("other"), found by simulating vfx_soaringstrike_missile.particles with each value.
+ static const char* IBLIS_WeaponKind(D2UnitStrc* pOwner)
+ {
+     D2UnitStrc* pWeapon = UNITS_GetWeaponForSkill(pOwner, 1);
+     if (!pWeapon)
+-        return 0;
++        return "sword";
++    D2ItemsTxt* pTxt = DATATBLS_GetItemsTxtRecord(pWeapon->dwClassId);
++    if (!pTxt)
++        return "sword";
+     static const struct { int nType; const char* szKind; } kKinds[] = {
+-        { ITEMTYPE_WAND, "wand" }, { ITEMTYPE_SCEPTER, "wand" }, { ITEMTYPE_STAFF, "staff" }, { ITEMTYPE_AXE, "axe" },
+-        { ITEMTYPE_SWORD, "sword" }, { ITEMTYPE_KNIFE, "dagger" }, { ITEMTYPE_SPEAR, "spear" }, { ITEMTYPE_POLEARM, "spear" },
+-        { ITEMTYPE_BLUNT, "mace" },
++        { ITEMTYPE_SCEPTER, "scepter" }, { ITEMTYPE_WAND, "wand" }, { ITEMTYPE_STAFF, "staff" }, { ITEMTYPE_AXE, "axe" },
++        { ITEMTYPE_CLUB, "club" }, { ITEMTYPE_SWORD, "sword" }, { ITEMTYPE_HAMMER, "hammer" }, { ITEMTYPE_KNIFE, "knife" },
++        { ITEMTYPE_SPEAR, "spear" }, { ITEMTYPE_POLEARM, "polearm" }, { ITEMTYPE_MACE, "mace" },
++        { ITEMTYPE_THROWING_KNIFE, "knife" }, { ITEMTYPE_THROWING_AXE, "axe" }, { ITEMTYPE_JAVELIN, "javelin" },
+     };
+     for (int i = 0; i < (int)(sizeof(kKinds) / sizeof(kKinds[0])); ++i)
+-        if (ITEMS_CheckItemTypeIdByItemId(pWeapon->dwClassId, kKinds[i].nType))
++        if (pTxt->wType[0] == kKinds[i].nType)
+             return kKinds[i].szKind;
+     return "other";
+ }
