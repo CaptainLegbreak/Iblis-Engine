@@ -1,0 +1,15 @@
+diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
+--- a/Source/D2Client/UI/panel.cpp	2026-12-18 01:40:07.597824028 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-18 01:40:07.619483227 -0800
+@@ -3130,6 +3130,11 @@
+ static int __stdcall IBLIS_DiabloPanelFirst(void* pParams)
+ {
+     SMSGHANDLER_PARAMS* pMsg = (SMSGHANDLER_PARAMS*)pParams;
++    // Iblis Engine (engine/patches/0431): Storm asks this first for every message, the front end's too, and after a game
++    // the Diablo control panel still read as shown, so it took the menus' clicks over its strip at the bottom: the
++    // character screen's OK and Delete Character. Only a player in a game has the panel, the quest box or a picture.
++    if (!CUNIT_GetPlayerUnit())
++        return 0;
+     if (IBLIS_DiabloPictureTakes(pMsg))     // a mod's picture closed (0347)
+         return 1;
+     if (IBLIS_DiabloQuestTextTakes(pMsg))   // Diablo's quest box closed (0131)
