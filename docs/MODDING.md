@@ -1580,6 +1580,10 @@ For trying a mod's skills without playing to them; each is off unless given on t
   skill's hits show; with it the switches run every frame. The cast is also sent to the player's own client (a click starts it there first, so the
   server tells only the others), so the skill's client missiles fly too (engine/patches/0033).
 
+- A dying or dead player uses and casts nothing with `-testuse`, `-testcast` or `-testitem` (engine/patches/0436):
+  before, a cast put him back in a live mode, so "You have died" never showed and Escape opened the game menu instead
+  of restarting him in town.
+
 - `-testitem A,B,...` makes each player one of each item code (item level 30, magic, so a book gets a spell), in
   turn every three seconds, and uses it as a right click does; `-modlog` gets a line per item: the code, whether it was
   made, the skill it names, that skill's level before and after, and the use's result (engine/patches/0054).

@@ -1,0 +1,32 @@
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-18 14:50:44.450984026 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-18 14:50:53.928748139 -0800
+@@ -2039,7 +2039,10 @@
+             OBJECTS_OperateHandler(pGame, pPlayer, UNIT_OBJECT, nOperateId, &nResult);
+     }
+ 
+-    if (pState->nItems > 0 && !(pGame->dwGameFrame % 75) && gnIblisTestItem[nSlot] < pState->nItems
++    // a dying or dead player uses and casts nothing (engine/patches/0436): a cast would put him back in a live mode, so his
++    // client never showed "You have died" and Escape opened the game menu instead of restarting him in town
++    const bool bIblisTestDead = pPlayer->dwAnimMode == PLRMODE_DEATH || pPlayer->dwAnimMode == PLRMODE_DEAD;
++    if (!bIblisTestDead && pState->nItems > 0 && !(pGame->dwGameFrame % 75) && gnIblisTestItem[nSlot] < pState->nItems
+         && (pState->nLevel <= 0 || DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer)) == pState->nLevel))
+         IBLIS_TestItem(pGame, pPlayer, pState->pItems[gnIblisTestItem[nSlot]++]);
+ 
+@@ -2112,7 +2115,7 @@
+ 
+         // -testuse: the next skill of the list, given to the player and cast at the dummy as the player's right skill,
+         // as a click on it does (the cast's animation, its client side and its mana, refilled first)
+-        if (pState->nUses > 0 && !(pGame->dwGameFrame % 75))
++        if (!bIblisTestDead && pState->nUses > 0 && !(pGame->dwGameFrame % 75))
+         {
+             const int nSkillId = pState->pUses[gnIblisTestCast[nSlot]++ % pState->nUses];
+             if (nSkillId > 0 && nSkillId < sgptDataTables->nSkillsTxtRecordCount)
+@@ -2160,7 +2163,7 @@
+         }
+ 
+         // -testcast: the next skill of the list, at the dummy, through its server do function (no animation)
+-        if (pState->nCasts > 0 && !(pGame->dwGameFrame % 75))
++        if (!bIblisTestDead && pState->nCasts > 0 && !(pGame->dwGameFrame % 75))
+         {
+             const int nSkillId = pState->pCasts[gnIblisTestCast[nSlot]++ % pState->nCasts];
+             if (nSkillId >= 0 && nSkillId < sgptDataTables->nSkillsTxtRecordCount)
