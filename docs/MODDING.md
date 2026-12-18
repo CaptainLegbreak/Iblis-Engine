@@ -1474,6 +1474,35 @@ The kinds of behaviour so far:
 when a player comes into its test town. Libraries are build output, so they are never committed: a mod's repo keeps
 the source and its release carries the DLL.
 
+### Converted files
+
+A mod can be made without another game's art and sound and still use them: it ships a converter, which makes those
+files on the player's machine from his own copy of that game, once, the first time the game starts with the mod (the
+Darkening, from Diablo's and Hellfire's archives; owner, 2026-12-18):
+
+```json
+"convert": {
+  "library": "native\\mymod_convert.dll", "version": "3f2a91c0",
+  "sources": [ { "file": "DIABDAT.MPQ" }, { "file": "hellfire.mpq", "optional": true } ],
+  "search": [ { "folder": "" }, { "folder": "hellfire" },
+              { "registry": "SOFTWARE\\GOG.com\\Games\\1412601690", "value": "path" } ]
+}
+```
+
+- `sources` are the files the converter reads. The engine looks for each in the `search` places in order: a folder of
+  the game's (`""` the game's own folder), or a folder a registry value under HKEY_LOCAL_MACHINE names (read as a
+  32-bit and then a 64-bit program sees it), with an optional `folder` inside it. A missing source stops the game
+  with where it looked; an `optional` one is left out, and the converter is told.
+- The cache is `%LOCALAPPDATA%\IblisEngine\Converted\<mod>-<version>\`. When it isn't complete, at start, before
+  any native library loads or the game reads a file, the engine loads `library`, shows a small window with a bar, and
+  calls its export `IblisModConvert` with an `IblisConvertHost` (engine/include/IblisModApi.h): the sources' paths, the
+  mod's own files, writing a file into the cache (whole or not at all), progress, whether the player closed the
+  window, and a log (`convert.log` in the cache; ModLog.txt with -modlog). Closing the window stops it; what was made
+  stays, and the next start carries on. A failure stops the game with the converter's log.
+- Once made, the cache is served as a folder behind the mod's own files: a file the mod holds wins, then the cache.
+  `version` names the cache, so a mod changes it when its converter or what it makes changes (the Darkening's is a
+  checksum of its converter and recipe) and the player's cache is made afresh; old caches are left as they are.
+
 ## Multiplayer (E6)
 
 A Crossroads game requires every player to match the host's `gameplay` content: the manifests, the hash of every

@@ -32,6 +32,8 @@
 #include <vector>
 #include <tuple>
 #include <chrono>
+#include <atomic>
+#include <thread>
 
 extern "C" const char* IBLIS_CommandLine();   // Settings.cpp
 
@@ -272,6 +274,14 @@ struct Mod
     std::vector<ModPlace> aPlaces;
     std::string sNativeLibrary;   // "native": its library, inside the mod (docs/MODDING.md, "Native mods")
     int nNativeInterface = 0;
+    // "convert" (docs/MODDING.md, "Converted files"; engine/include/IblisModApi.h, IblisConvertHost): its converter
+    // library, the version that names its cache, the files it reads and where to look for them
+    std::string sConvertLibrary, sConvertVersion;
+    struct ConvertSource { std::string sFile; bool bOptional = false; };
+    std::vector<ConvertSource> aConvertSources;
+    struct ConvertSearch { std::string sRegistry, sValue, sFolder; };   // a folder of the game's, or a registry value's
+    std::vector<ConvertSearch> aConvertSearch;
+    std::shared_ptr<Mod> pConverted;   // its cache once made, served after the mod's own files (a folder mod)
     std::map<std::string, std::string> aUiArt;   // "uiArt": what -> file, the screens of its "ui": "diablo" places (0075)
     std::vector<std::string> aEvents;   // "events": the D2R events it turns on, as "pandemonium" (IBLIS_ModEvent)
     std::vector<std::string> aLitMissiles;   // "litMissiles": missiles.txt rows still lit in an "unlitMissiles" place (0352)
@@ -1261,6 +1271,46 @@ void ReadManifest(Mod& tMod)
         tMod.sNativeLibrary = pLibrary->sValue;
         tMod.nNativeInterface = static_cast<int>(pInterface->fValue);
     }
+    if (const Json* pConvert = tManifest.Get("convert"))
+    {
+        const std::string sShape = "The mod \"" + tMod.sId + "\": \"convert\" in manifest.json is { \"library\": the converter's DLL inside the mod, "
+            "\"version\": letters, digits, '-', '_' and '.', \"sources\": [ { \"file\": a file it reads, \"optional\": true or false } ], "
+            "\"search\": [ { \"folder\": a folder of the game's (\"\" itself) } or { \"registry\": a key under HKEY_LOCAL_MACHINE, \"value\": its value naming a folder, \"folder\": a folder in that } ] }.";
+        const Json* pLibrary = pConvert->eType == Json::Object ? pConvert->Get("library") : nullptr;
+        const Json* pVersion = pConvert->eType == Json::Object ? pConvert->Get("version") : nullptr;
+        const Json* pSources = pConvert->eType == Json::Object ? pConvert->Get("sources") : nullptr;
+        const Json* pSearch = pConvert->eType == Json::Object ? pConvert->Get("search") : nullptr;
+        if (!pLibrary || pLibrary->eType != Json::String || pLibrary->sValue.empty() || !pVersion || pVersion->eType != Json::String
+            || !ValidName(pVersion->sValue) || !pSources || pSources->eType != Json::Array || pSources->aItems.empty()
+            || (pSearch && pSearch->eType != Json::Array))
+            Fail(sShape);
+        tMod.sConvertLibrary = pLibrary->sValue;
+        tMod.sConvertVersion = pVersion->sValue;
+        for (const Json& tSource : pSources->aItems)
+        {
+            const Json* pFile = tSource.eType == Json::Object ? tSource.Get("file") : nullptr;
+            const Json* pOptional = tSource.eType == Json::Object ? tSource.Get("optional") : nullptr;
+            if (!pFile || pFile->eType != Json::String || pFile->sValue.empty() || pFile->sValue.find_first_of("\\/:") != std::string::npos
+                || (pOptional && pOptional->eType != Json::Bool))
+                Fail(sShape);
+            tMod.aConvertSources.push_back(Mod::ConvertSource{ pFile->sValue, pOptional && pOptional->bValue });
+        }
+        if (pSearch)
+            for (const Json& tWhere : pSearch->aItems)
+            {
+                const Json* pFolder = tWhere.eType == Json::Object ? tWhere.Get("folder") : nullptr;
+                const Json* pKey = tWhere.eType == Json::Object ? tWhere.Get("registry") : nullptr;
+                const Json* pValue = tWhere.eType == Json::Object ? tWhere.Get("value") : nullptr;
+                if ((pFolder && (pFolder->eType != Json::String || pFolder->sValue.find("..") != std::string::npos))
+                    || (pKey && (pKey->eType != Json::String || !pValue || pValue->eType != Json::String)) || (!pKey && pValue)
+                    || (!pFolder && !pKey))
+                    Fail(sShape);
+                tMod.aConvertSearch.push_back(Mod::ConvertSearch{ pKey ? pKey->sValue : std::string(), pValue ? pValue->sValue : std::string(),
+                    pFolder ? pFolder->sValue : std::string() });
+            }
+        else
+            tMod.aConvertSearch.push_back(Mod::ConvertSearch{});   // the game's folder
+    }
     if (const Json* pUiArt = tManifest.Get("uiArt"))
     {
         if (pUiArt->eType != Json::Object)
@@ -2208,6 +2258,15 @@ const std::vector<std::string>& ModFiles(Mod& tMod)
             nStart = nEnd + 1;
         }
     }
+    if (tMod.pConverted)   // and its converted files (docs/MODDING.md, "Converted files")
+    {
+        std::vector<std::string> aConverted;
+        ListFolder(tMod.pConverted->sPath, "", aConverted, 0);
+        std::set<std::string> aHave(aFiles.begin(), aFiles.end());
+        for (std::string& sFile : aConverted)
+            if (sFile != "converted.ok" && sFile != "convert.log" && !aHave.count(sFile))
+                aFiles.push_back(std::move(sFile));
+    }
     std::vector<std::string>& aContent = tMod.aContentFiles;
     aContent.clear();
     aContent.reserve(aFiles.size());
@@ -2588,6 +2647,345 @@ void LoadNatives(ModState& tState)
         AppendFile(tState.sBase + "ModReport.txt", "\r\nNative behaviours, by name (kind): the mod that registered each\r\n" + BehaviourReport());
 }
 
+// ---- Converted files ("convert"; docs/MODDING.md, "Converted files") ----
+//
+// A mod's converter makes, once, the files the mod doesn't carry (another game's art and sound, from the player's own
+// copy) into a cache under %LOCALAPPDATA%\IblisEngine\Converted\<mod>-<version>\; the cache is then served as a folder
+// behind the mod's own files. The conversion runs at start, before any native library loads or the game reads a
+// file, with a window showing how far it has come; closing the window stops it, and the next start carries on.
+
+std::string ReadModFile(Mod& tMod, const std::string& sRelative);
+
+namespace
+{
+struct Conversion
+{
+    Mod* pMod = nullptr;
+    std::string sCache;                    // with a trailing backslash
+    std::mutex tLock;                      // the mod's files, the log
+    std::map<std::string, std::string> aModFiles;
+    std::atomic<unsigned int> nDone{0}, nTotal{0};
+    std::string sWhat;
+    std::atomic<bool> bStopped{false}, bFinished{false};
+    std::string sLog;
+};
+Conversion* gpConversion = nullptr;
+
+const void* __cdecl ConvertReadModFile(const char* szPath, unsigned int* pnSize)
+{
+    Conversion& c = *gpConversion;
+    std::lock_guard<std::mutex> tGuard(c.tLock);
+    std::string sKey = Lower(szPath ? szPath : "");
+    std::replace(sKey.begin(), sKey.end(), '/', '\\');
+    auto it = c.aModFiles.find(sKey);
+    if (it == c.aModFiles.end())
+        it = c.aModFiles.emplace(sKey, ReadModFile(*c.pMod, sKey)).first;
+    if (pnSize)
+        *pnSize = static_cast<unsigned int>(it->second.size());
+    return it->second.empty() ? nullptr : it->second.data();
+}
+
+bool ConvertSafePath(const char* szPath)
+{
+    if (!szPath || !*szPath || szPath[0] == '\\' || szPath[0] == '/' || std::strchr(szPath, ':') || std::strstr(szPath, ".."))
+        return false;
+    return true;
+}
+
+std::string ConvertOutPath(const char* szPath)
+{
+    std::string s = gpConversion->sCache + Lower(szPath);
+    std::replace(s.begin(), s.end(), '/', '\\');
+    return s;
+}
+
+int __cdecl ConvertHasOutput(const char* szPath)
+{
+    return ConvertSafePath(szPath) && IsFile(ConvertOutPath(szPath)) ? 1 : 0;
+}
+
+int __cdecl ConvertWriteOutput(const char* szPath, const void* pData, unsigned int nSize)
+{
+    if (!ConvertSafePath(szPath) || (!pData && nSize))
+        return 0;
+    const std::string sOut = ConvertOutPath(szPath);
+    if (!MakeFolders(sOut))
+        return 0;
+    // a file is whole or not there: written beside, then moved (each thread its own name)
+    char szSuffix[32];
+    wsprintfA(szSuffix, ".%lu.part", GetCurrentThreadId());
+    const std::string sTemp = sOut + szSuffix;
+    HANDLE hOut = CreateFileA(sTemp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (hOut == INVALID_HANDLE_VALUE)
+        return 0;
+    DWORD nWritten = 0;
+    const bool bWritten = !nSize || (WriteFile(hOut, pData, nSize, &nWritten, nullptr) && nWritten == nSize);
+    CloseHandle(hOut);
+    if (!bWritten || !MoveFileExA(sTemp.c_str(), sOut.c_str(), MOVEFILE_REPLACE_EXISTING))
+    {
+        DeleteFileA(sTemp.c_str());
+        return 0;
+    }
+    return 1;
+}
+
+void __cdecl ConvertProgress(unsigned int nDone, unsigned int nTotal, const char* szWhat)
+{
+    Conversion& c = *gpConversion;
+    c.nTotal = nTotal;
+    if (nDone > c.nDone)
+        c.nDone = nDone;
+    std::lock_guard<std::mutex> tGuard(c.tLock);
+    c.sWhat = szWhat ? szWhat : "";
+}
+
+int __cdecl ConvertStopped()
+{
+    return gpConversion->bStopped ? 1 : 0;
+}
+
+void __cdecl ConvertLog(const char* szLine)
+{
+    Conversion& c = *gpConversion;
+    std::lock_guard<std::mutex> tGuard(c.tLock);
+    c.sLog += std::string(szLine ? szLine : "") + "\r\n";
+}
+
+// The progress window: a title, a line, a bar and "n of m", redrawn as the converter reports
+LRESULT CALLBACK ConvertWindowProc(HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lParam)
+{
+    switch (nMsg)
+    {
+    case WM_CLOSE:
+        if (gpConversion && !gpConversion->bFinished)
+        {
+            gpConversion->bStopped = true;   // the converter stops soon; what is made stays for next time
+            return 0;
+        }
+        break;
+    case WM_TIMER:
+        InvalidateRect(hWnd, nullptr, FALSE);
+        return 0;
+    case WM_PAINT:
+    {
+        PAINTSTRUCT tPaint;
+        HDC hDc = BeginPaint(hWnd, &tPaint);
+        RECT tClient;
+        GetClientRect(hWnd, &tClient);
+        FillRect(hDc, &tClient, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+        SetBkMode(hDc, TRANSPARENT);
+        SetTextColor(hDc, RGB(200, 180, 140));
+        HGDIOBJ hOld = SelectObject(hDc, GetStockObject(DEFAULT_GUI_FONT));
+        const Conversion& c = *gpConversion;
+        std::string sLine = c.bStopped ? "Stopping: what is made is kept, and the next start carries on."
+            : "Making the mod's art and sound from your own game files. This is done once.";
+        RECT tText = { 16, 14, tClient.right - 16, 34 };
+        DrawTextA(hDc, sLine.c_str(), -1, &tText, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
+        const unsigned int nDone = c.nDone, nTotal = c.nTotal;
+        RECT tBar = { 16, 44, tClient.right - 16, 64 };
+        HBRUSH hFrame = CreateSolidBrush(RGB(120, 100, 70));
+        FrameRect(hDc, &tBar, hFrame);
+        DeleteObject(hFrame);
+        if (nTotal)
+        {
+            RECT tFill = { tBar.left + 2, tBar.top + 2, tBar.left + 2 + static_cast<LONG>((tBar.right - tBar.left - 4) * static_cast<double>(nDone) / nTotal), tBar.bottom - 2 };
+            HBRUSH hFill = CreateSolidBrush(RGB(150, 30, 20));
+            FillRect(hDc, &tFill, hFill);
+            DeleteObject(hFill);
+        }
+        char szCount[64];
+        wsprintfA(szCount, nTotal ? "%u of %u files" : "Getting ready...", nDone, nTotal);
+        RECT tCount = { 16, 72, tClient.right - 16, 92 };
+        DrawTextA(hDc, szCount, -1, &tCount, DT_LEFT | DT_SINGLELINE);
+        SelectObject(hDc, hOld);
+        EndPaint(hWnd, &tPaint);
+        return 0;
+    }
+    }
+    return DefWindowProcA(hWnd, nMsg, wParam, lParam);
+}
+
+// Where a converter's source is: the first of the manifest's "search" places that holds it, or "".
+std::string FindConvertSource(const Mod& tMod, const std::string& sFile, std::string& sLooked)
+{
+    for (const Mod::ConvertSearch& tWhere : tMod.aConvertSearch)
+    {
+        std::string sBase;
+        if (tWhere.sRegistry.empty())
+            sBase = ExeFolder();
+        else
+        {
+            // HKEY_LOCAL_MACHINE, as a 32-bit program sees it (where GOG and the like write) and then as a 64-bit one
+            char szValue[MAX_PATH] = {};
+            for (const REGSAM nView : { static_cast<REGSAM>(KEY_WOW64_32KEY), static_cast<REGSAM>(KEY_WOW64_64KEY) })
+            {
+                HKEY hKey;
+                if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, tWhere.sRegistry.c_str(), 0, KEY_READ | nView, &hKey) != ERROR_SUCCESS)
+                    continue;
+                DWORD nType = 0, nSize = sizeof(szValue) - 1;
+                const bool bOk = RegQueryValueExA(hKey, tWhere.sValue.c_str(), nullptr, &nType, reinterpret_cast<BYTE*>(szValue), &nSize) == ERROR_SUCCESS
+                    && (nType == REG_SZ || nType == REG_EXPAND_SZ);
+                RegCloseKey(hKey);
+                if (bOk)
+                    break;
+                szValue[0] = 0;
+            }
+            if (!szValue[0])
+            {
+                sLooked += "  (no " + tWhere.sRegistry + " " + tWhere.sValue + " in the registry)\r\n";
+                continue;
+            }
+            sBase = szValue;
+            if (!sBase.empty() && sBase.back() != '\\')
+                sBase += '\\';
+        }
+        std::string sFolder = tWhere.sFolder;
+        std::replace(sFolder.begin(), sFolder.end(), '/', '\\');
+        if (!sFolder.empty() && sFolder != "." && sFolder.back() != '\\')
+            sFolder += '\\';
+        if (sFolder == ".")
+            sFolder.clear();
+        const std::string sPath = sBase + sFolder + sFile;
+        if (IsFile(sPath))
+            return sPath;
+        sLooked += "  " + sPath + "\r\n";
+    }
+    return std::string();
+}
+}
+
+void ConvertMods(ModState& tState)
+{
+    for (auto& pMod : tState.aMods)
+    {
+        if (pMod->sConvertLibrary.empty())
+            continue;
+        const std::string sWho = "The mod \"" + pMod->sId + "\"";
+        char szLocal[MAX_PATH];
+        const DWORD nLocal = GetEnvironmentVariableA("LOCALAPPDATA", szLocal, MAX_PATH);
+        const std::string sCache = (nLocal && nLocal < MAX_PATH ? std::string(szLocal) + "\\IblisEngine\\Converted\\" : ExeFolder() + "Converted\\")
+            + pMod->sId + "-" + pMod->sConvertVersion + "\\";
+        const std::string sDone = sCache + "converted.ok";
+        if (!IsFile(sDone))
+        {
+            // the sources
+            std::vector<std::string> aNames, aPaths;
+            std::string sMissing;
+            for (const Mod::ConvertSource& tSource : pMod->aConvertSources)
+            {
+                std::string sLooked;
+                const std::string sPath = FindConvertSource(*pMod, tSource.sFile, sLooked);
+                if (sPath.empty() && !tSource.bOptional)
+                    sMissing += tSource.sFile + ", looked for at\r\n" + sLooked;
+                aNames.push_back(tSource.sFile);
+                aPaths.push_back(sPath);
+            }
+            if (!sMissing.empty())
+                Fail(sWho + " makes its files from your own copy of another game, and these aren't to be found:\r\n" + sMissing
+                    + "Copy them into the game's folder, or install that game where the mod looks.");
+            // the converter, from the mod (a .zip's unpacked with the rest of its folder, as a native library is)
+            std::string sLibrary;
+            if (pMod->eKind == Mod::Folder)
+                sLibrary = pMod->sPath + pMod->sConvertLibrary;
+            else if (pMod->eKind == Mod::Zip)
+            {
+                const std::string sKey = Lower(pMod->sConvertLibrary);
+                const auto itEntry = pMod->aZip.find(sKey);
+                if (itEntry != pMod->aZip.end())
+                    sLibrary = Unpack(*pMod, sKey, itEntry->second);
+                const size_t nSlash = sKey.rfind('\\');
+                const std::string sFolder = nSlash == std::string::npos ? std::string() : sKey.substr(0, nSlash + 1);
+                for (const auto& tFile : pMod->aZip)
+                    if (tFile.first != sKey && tFile.first.compare(0, sFolder.size(), sFolder) == 0 && tFile.first.find('\\', sFolder.size()) == std::string::npos)
+                        Unpack(*pMod, tFile.first, tFile.second);
+            }
+            else
+                Fail(sWho + " is an .mpq with a converter: converters load from a folder or a .zip mod.");
+            if (sLibrary.empty() || !IsFile(sLibrary))
+                Fail(sWho + " names the converter " + pMod->sConvertLibrary + ", which isn't in the mod.");
+            HMODULE hLibrary = LoadLibraryA(sLibrary.c_str());
+            if (!hLibrary)
+                Fail(sWho + ": its converter " + pMod->sConvertLibrary + " didn't load (Windows error " + std::to_string(GetLastError()) + ").");
+            const IblisModConvertFn pfnConvert = reinterpret_cast<IblisModConvertFn>(GetProcAddress(hLibrary, "IblisModConvert"));
+            if (!pfnConvert)
+                Fail(sWho + ": its converter " + pMod->sConvertLibrary + " has no IblisModConvert (engine/include/IblisModApi.h).");
+            if (!MakeFolders(sCache))
+                Fail(sWho + ": the cache " + sCache + " can't be made.");
+
+            Conversion tConversion;
+            tConversion.pMod = pMod.get();
+            tConversion.sCache = sCache;
+            gpConversion = &tConversion;
+            std::vector<const char*> aszNames, aszPaths;
+            for (size_t i = 0; i < aNames.size(); ++i)
+            {
+                aszNames.push_back(aNames[i].c_str());
+                aszPaths.push_back(aPaths[i].empty() ? nullptr : aPaths[i].c_str());
+            }
+            IblisConvertHost tHost = {};
+            tHost.nSize = sizeof(tHost);
+            tHost.nSources = static_cast<int>(aszNames.size());
+            tHost.aszSourceNames = aszNames.data();
+            tHost.aszSourcePaths = aszPaths.data();
+            tHost.ReadModFile = ConvertReadModFile;
+            tHost.HasOutput = ConvertHasOutput;
+            tHost.WriteOutput = ConvertWriteOutput;
+            tHost.Progress = ConvertProgress;
+            tHost.Stopped = ConvertStopped;
+            tHost.Log = ConvertLog;
+            const DWORD nStart = GetTickCount();
+
+            WNDCLASSA tClass = {};
+            tClass.lpfnWndProc = ConvertWindowProc;
+            tClass.hInstance = GetModuleHandleA(nullptr);
+            tClass.hCursor = LoadCursor(nullptr, IDC_ARROW);
+            tClass.lpszClassName = "IblisEngineConvert";
+            RegisterClassA(&tClass);
+            const std::string sTitle = "Iblis Engine: " + pMod->sId;
+            const int nWidth = 520, nHeight = 140;
+            HWND hWnd = CreateWindowExA(0, tClass.lpszClassName, sTitle.c_str(), WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
+                (GetSystemMetrics(SM_CXSCREEN) - nWidth) / 2, (GetSystemMetrics(SM_CYSCREEN) - nHeight) / 2, nWidth, nHeight,
+                nullptr, nullptr, tClass.hInstance, nullptr);
+            if (hWnd)
+            {
+                ShowWindow(hWnd, SW_SHOW);
+                SetTimer(hWnd, 1, 100, nullptr);
+            }
+            int nResult = 0;
+            std::thread tWorker([&]() { nResult = pfnConvert(&tHost); tConversion.bFinished = true; });
+            while (!tConversion.bFinished)
+            {
+                MSG tMsg;
+                while (PeekMessageA(&tMsg, nullptr, 0, 0, PM_REMOVE))
+                {
+                    TranslateMessage(&tMsg);
+                    DispatchMessageA(&tMsg);
+                }
+                Sleep(15);
+            }
+            tWorker.join();
+            if (hWnd)
+                DestroyWindow(hWnd);
+            gpConversion = nullptr;
+            FreeLibrary(hLibrary);
+            char szTime[64];
+            wsprintfA(szTime, "%lu s", (GetTickCount() - nStart) / 1000);
+            AppendFile(sCache + "convert.log", tConversion.sLog + (nResult ? "Finished in " : "Stopped after ") + szTime + "\r\n");
+            if (HasFlag("modlog"))
+                AppendFile(tState.sBase + "ModLog.txt", "Converted files of " + pMod->sId + " (" + szTime + "):\r\n" + tConversion.sLog);
+            if (tConversion.bStopped)
+                Fail(sWho + ": making its files was stopped. What was made is kept; the next start carries on.");
+            if (!nResult)
+                Fail(sWho + ": its files couldn't be made from your game's files:\r\n" + tConversion.sLog.substr(0, 2000));
+            AppendFile(sDone, pMod->sConvertVersion + "\r\n");
+        }
+        pMod->pConverted = std::make_shared<Mod>();
+        pMod->pConverted->eKind = Mod::Folder;
+        pMod->pConverted->sId = pMod->sId + " (converted)";
+        pMod->pConverted->sPath = sCache;
+    }
+}
+
 const ModState& State()
 {
     static ModState sState;
@@ -2689,6 +3087,7 @@ const ModState& State()
             CloseHandle(hLog);
         }
     }
+    ConvertMods(sState);   // before any library loads or the game reads a file (docs/MODDING.md, "Converted files")
     LoadNatives(sState);   // after the report and the log, so a library's lines land in both
     return sState;
 }
@@ -3223,10 +3622,26 @@ extern "C" int IBLIS_ModFindFile(const char* szName, char* szOut, int nOutSize, 
     for (auto it = tState.aMods.rbegin(); it != tState.aMods.rend(); ++it)
     {
         Mod& tMod = **it;
+        // a converted file (docs/MODDING.md, "Converted files"): the mod's own files first, then its cache
+        const auto Converted = [&]() -> int {
+            if (!tMod.pConverted || !FolderHasFile(*tMod.pConverted, sName))
+                return 0;
+            const std::string sPath = tMod.pConverted->sPath + sName;
+            if (sPath.size() + 1 > static_cast<size_t>(nOutSize))
+                return 0;
+            std::memcpy(szOut, sPath.c_str(), sPath.size() + 1);
+            if (tState.bLog)
+                LogServed(sName, sPath);
+            return 1;
+        };
         if (tMod.eKind == Mod::Folder)
         {
             if (!FolderHasFile(tMod, sName))
+            {
+                if (Converted())
+                    return 1;
                 continue;
+            }
             const std::string sPath = tMod.sPath + sName;
             if (sPath.size() + 1 > static_cast<size_t>(nOutSize))
                 return 0;
@@ -3239,7 +3654,11 @@ extern "C" int IBLIS_ModFindFile(const char* szName, char* szOut, int nOutSize, 
         {
             OpenMpq(tMod);
             if (!tMod.hArchive || !phArchive || !SFileFileExistsEx(tMod.hArchive, sName.c_str(), 0))
+            {
+                if (Converted())
+                    return 1;
                 continue;
+            }
             *phArchive = tMod.hArchive;
             if (tState.bLog)
                 LogServed(sName, tMod.sPath);
@@ -3248,7 +3667,11 @@ extern "C" int IBLIS_ModFindFile(const char* szName, char* szOut, int nOutSize, 
         const std::string sKey = Lower(sName);
         const auto itEntry = tMod.aZip.find(sKey);
         if (itEntry == tMod.aZip.end())
+        {
+            if (Converted())
+                return 1;
             continue;
+        }
         const std::string sPath = Unpack(tMod, sKey, itEntry->second);
         if (sPath.empty())
             Fail("Can't unpack " + sName + " from the mod \"" + tMod.sId + "\" (" + tMod.sPath + "): only stored and deflated files are read.");
@@ -4604,8 +5027,8 @@ std::vector<std::string> SplitLines(const std::string& sText)
     return aLines;
 }
 
-// A file inside a mod, by its path from the mod's root, or "" when the mod hasn't it.
-std::string ReadModFile(Mod& tMod, const std::string& sRelative)
+// A file the mod itself holds (its folder, .mpq or .zip), by its path from the mod's root, or "".
+static std::string ReadOwnModFile(Mod& tMod, const std::string& sRelative)
 {
     if (tMod.eKind == Mod::Folder)
         return ReadDiskFile(tMod.sPath + sRelative);
@@ -4619,6 +5042,16 @@ std::string ReadModFile(Mod& tMod, const std::string& sRelative)
     if (sPath.empty())
         Fail("Can't unpack " + sRelative + " from the mod \"" + tMod.sId + "\" (" + tMod.sPath + ").");
     return ReadDiskFile(sPath);
+}
+
+// A file inside a mod, by its path from the mod's root, or "" when the mod hasn't it: its own files first, then the
+// ones its converter made (docs/MODDING.md, "Converted files").
+std::string ReadModFile(Mod& tMod, const std::string& sRelative)
+{
+    std::string sData = ReadOwnModFile(tMod, sRelative);
+    if (sData.empty() && tMod.pConverted && FolderHasFile(*tMod.pConverted, sRelative))
+        sData = ReadDiskFile(tMod.pConverted->sPath + sRelative);
+    return sData;
 }
 
 std::string PatchPath(const char* szStage, const std::string& sTable)
