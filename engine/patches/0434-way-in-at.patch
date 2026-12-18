@@ -1,0 +1,62 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-18 03:01:30.702293784 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-18 03:01:57.140746003 -0800
+@@ -17,6 +17,8 @@
+ #include "D2UnitData.h"
+ #include "D2GameTypes.h"
+ #include "D2Drlg.h"
++#include "D2DrlgPresets.h"   // Iblis Engine (0434): a level's picked map
++#include "D2DrlgMaps.h"
+ #include "D2GameServer.h"
+ #include "D2GameStrc.h"
+ #include "D2GameClient.h"
+@@ -1351,6 +1353,10 @@
+ }
+ extern "C" __declspec(dllimport) int __cdecl wsprintfA(char*, const char*, ...);
+ extern "C" const char* IBLIS_ModWayInArt(int nPlace);   // Iblis Engine (0433)
++extern "C" int IBLIS_ModWayInAt(int nPlace, int nMap, int* pnX, int* pnY);   // Iblis Engine (0434)
++D2DrlgRoomStrc* __fastcall DRLG_GetRoomExFromLevelAndCoordinates(D2DrlgLevelStrc* pLevel, int nX, int nY); // 0x00642630
++D2ActiveRoomStrc* __fastcall DRLGACTIVATE_InitializeRoomEx(D2DrlgRoomStrc* pDrlgRoom); // 0x0061B730
++void __fastcall GAME_ActivateRoom(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom); // 0x0052D0F0
+ unsigned char __stdcall UNITS_GetObjectPortalFlags(D2UnitStrc* pUnit); // 0x006222C0
+ void __stdcall UNITS_SetObjectPortalFlags(D2UnitStrc* pUnit, unsigned char nPortalFlag); // 0x00622300
+ static void CLIENTS_OpenModWaysIn(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nLevelId)
+@@ -1381,9 +1387,28 @@
+             continue;
+         char szLine[160];
+         D2UnitStrc* pPortal = 0;
++        // Iblis Engine (0434): a place's "wayInAt" puts its way in on a fixed spot of the level, one per map the level
++        // may have picked (its lvlprest.txt File1, File2 ...), in sub-tiles from the level's corner; else beside the player
++        int nAtX = CLIENTS_GetUnitX(pPlayer) + 4 + 3 * nIndex, nAtY = CLIENTS_GetUnitY(pPlayer) + 4, nPicked = -1;
++        D2DrlgLevelStrc* pFromLevel = pRoom->pDrlgRoom ? pRoom->pDrlgRoom->ptDrlgLevel : 0;
++        if (pFromLevel && pFromLevel->nDrlgType == 2 && pFromLevel->pPreset && pFromLevel->pPreset->pDrlgMap)
++            nPicked = pFromLevel->pPreset->pDrlgMap->nPickedFile;
++        int nSpotX, nSpotY;
++        if (nPicked >= 0 && IBLIS_ModWayInAt(nPlace, nPicked, &nSpotX, &nSpotY))
++        {
++            nAtX = 5 * pFromLevel->nPosX + nSpotX;
++            nAtY = 5 * pFromLevel->nPosY + nSpotY;
++            D2DrlgRoomStrc* pSpotRoom = DRLG_GetRoomExFromLevelAndCoordinates(pFromLevel, nAtX / 5, nAtY / 5);
++            D2ActiveRoomStrc* pActive = pSpotRoom ? DRLGACTIVATE_InitializeRoomEx(pSpotRoom) : 0;
++            if (pActive)
++            {
++                GAME_ActivateRoom(pGame, pActive);
++                pRoom = pActive;
++            }
++        }
+         if (DRLG_GetActNoFromLevelId(nPlace) != DRLG_GetActNoFromLevelId(nLevelId))
+             wsprintfA(szLine, "place %d: its act is not level %d's, so no way in opens there", nPlace, nLevelId);
+-        else if (!D2GAME_CreatePortalObject(pGame, 0, pRoom, CLIENTS_GetUnitX(pPlayer) + 4 + 3 * nIndex, CLIENTS_GetUnitY(pPlayer) + 4, nPlace, &pPortal, 60 /* the permanent portal */, 0) || !pPortal)
++        else if (!D2GAME_CreatePortalObject(pGame, 0, pRoom, nAtX, nAtY, nPlace, &pPortal, 60 /* the permanent portal */, 0) || !pPortal)
+             wsprintfA(szLine, "place %d: the way in from level %d did not open", nPlace, nLevelId);
+         else
+         {
+@@ -1398,7 +1423,7 @@
+             aOpened[nNextOpened].nPlace = nPlace;
+             aOpened[nNextOpened].nPortalId = pPortal->dwUnitId;
+             nNextOpened = (nNextOpened + 1) % 64;
+-            wsprintfA(szLine, "place %d: way in opened in level %d at %d,%d (player at %d,%d)", nPlace, nLevelId, CLIENTS_GetUnitX(pPortal), CLIENTS_GetUnitY(pPortal), CLIENTS_GetUnitX(pPlayer), CLIENTS_GetUnitY(pPlayer));
++            wsprintfA(szLine, "place %d: way in opened in level %d at %d,%d (player at %d,%d; map %d)", nPlace, nLevelId, CLIENTS_GetUnitX(pPortal), CLIENTS_GetUnitY(pPortal), CLIENTS_GetUnitX(pPlayer), CLIENTS_GetUnitY(pPlayer), nPicked);
+         }
+         IBLIS_ModLogLine(szLine);
+     }
