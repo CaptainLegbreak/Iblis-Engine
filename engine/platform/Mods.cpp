@@ -4711,6 +4711,7 @@ static const char* const kStrColumns[][2] = {
     { "overlay", "iblisvariants" },   // 0272: a cast overlay's rows by the unit's hex and weapon class (D2Client Gfx.cpp)
     { "missiles", "iblisunder" },   // 0273: an overlay drawn under the missile (another blend, D2Client Gfx.cpp)
     { "missiles", "iblisbeam" },   // 0273: an overlay drawn along the line from the missile back to its owner
+    { "missiles", "iblisvariants" },   // 0275: a missile's CelFile by its owner's hex and weapon (D2Client GfxUtil.cpp)
 };
 static const int knStrColumns = (int)(sizeof(kStrColumns) / sizeof(kStrColumns[0]));
 

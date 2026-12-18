@@ -1,0 +1,148 @@
+diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.cpp
+--- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-17 20:24:25.450184847 -0800
++++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-17 20:24:24.652703295 -0800
+@@ -21,6 +21,7 @@
+ #include "D2CelContext.h"
+ #include "D2ItemsWorld.h"
+ #include "D2MonModes.h"
++#include "D2ItemTypes.h"   // Iblis Engine (0275)
+ #include "D2WinSplitText.h"
+ #include "D2ClientBallistic.h"
+ #include "FogApi.h"
+@@ -2482,6 +2483,126 @@
+ 
+ 
+ 
++// Iblis Engine (0275): a missile's look by its owner's hex and weapon, when the mod's missiles.txt row asks for them in
++// its IblisVariants column ("hex", "weapon" or both): the CelFile of the row named <row>_<hex>_<kind>, else <row>_<hex>,
++// else <row>_<kind>, else the row's own (hex: bane, siphon or purge, from the owner's hexbane, hexsiphon or hexpurge
++// state; kind: axe, dagger, mace, spear, staff, sword, wand or other, from the itemtypes of the owner's weapon). D2R
++// draws Echoing Strike and Blade Warp as a ghost of the Warlock's own weapon in his hex's colour (MissileWeaponVFX,
++// the hexAll gradient); a classic missile has one look, so each look is a row of its own, used only for its CelFile
++// (the frames, directions and blend stay the row's own). Without the column (stock 1.14d's tables) nothing changes.
++extern "C" int IBLIS_ModTextColumnId(const char* szTable, const char* szColumn);
++extern "C" const char* IBLIS_ModColumnText(int nId, int nRecord);
++extern "C" char* __cdecl strstr(const char* szText, const char* szFind);
++extern "C" int __cdecl sprintf(char* szBuffer, const char* szFormat, ...);
++// the missile's key (missiles.txt's "Missile" column): the table's linker, walked once (as 0272's IBLIS_OverlayKey,
++// Fog's D2TxtLinkStrc and D2TxtLinkNodeStrc)
++struct IblisMissileLinkNode
++{
++    char szText[0x20];
++    int nLinkIndex;
++    IblisMissileLinkNode* pPrevious;
++    IblisMissileLinkNode* pNext;
++};
++struct IblisMissileLink
++{
++    int nCount;
++    int nUnknown;
++    void* pEntries;
++    IblisMissileLinkNode* pFirstNode;
++};
++static const char* IBLIS_MissileKey(int nMissile)
++{
++    static const char** spKeys = 0;
++    static int snKeys = 0;
++    if (!spKeys)
++    {
++        snKeys = sgptDataTables->nMissilesTxtRecordCount;
++        const int nAlloc = snKeys > 0 ? snKeys : 1;
++        spKeys = (const char**)FOG_Alloc(sizeof(const char*) * nAlloc, __FILE__, __LINE__, 0);
++        memset(spKeys, 0, sizeof(const char*) * nAlloc);
++        const IblisMissileLink* pLink = (const IblisMissileLink*)sgptDataTables->pMissilesLinker;
++        const int nStack = snKeys + 1;
++        const IblisMissileLinkNode** aStack = (const IblisMissileLinkNode**)FOG_Alloc(sizeof(void*) * nStack, __FILE__, __LINE__, 0);
++        int nTop = 0;
++        if (pLink && pLink->pFirstNode)
++            aStack[nTop++] = pLink->pFirstNode;
++        while (nTop > 0)
++        {
++            const IblisMissileLinkNode* pNode = aStack[--nTop];
++            if (pNode->nLinkIndex >= 0 && pNode->nLinkIndex < snKeys)
++                spKeys[pNode->nLinkIndex] = pNode->szText;
++            if (pNode->pPrevious && nTop < nStack)
++                aStack[nTop++] = pNode->pPrevious;
++            if (pNode->pNext && nTop < nStack)
++                aStack[nTop++] = pNode->pNext;
++        }
++        FOG_Free(aStack, __FILE__, __LINE__, 0);
++    }
++    return nMissile >= 0 && nMissile < snKeys ? spKeys[nMissile] : 0;
++}
++static const char* IBLIS_WeaponKind(D2UnitStrc* pOwner)
++{
++    D2UnitStrc* pWeapon = UNITS_GetWeaponForSkill(pOwner, 1);
++    if (!pWeapon)
++        return 0;
++    static const struct { int nType; const char* szKind; } kKinds[] = {
++        { ITEMTYPE_WAND, "wand" }, { ITEMTYPE_SCEPTER, "wand" }, { ITEMTYPE_STAFF, "staff" }, { ITEMTYPE_AXE, "axe" },
++        { ITEMTYPE_SWORD, "sword" }, { ITEMTYPE_KNIFE, "dagger" }, { ITEMTYPE_SPEAR, "spear" }, { ITEMTYPE_POLEARM, "spear" },
++        { ITEMTYPE_BLUNT, "mace" },
++    };
++    for (int i = 0; i < (int)(sizeof(kKinds) / sizeof(kKinds[0])); ++i)
++        if (ITEMS_CheckItemTypeIdByItemId(pWeapon->dwClassId, kKinds[i].nType))
++            return kKinds[i].szKind;
++    return "other";
++}
++static int IBLIS_MissileVariant(D2UnitStrc* pMissile, int nClassId)
++{
++    static int snColumn = -2;
++    if (snColumn == -2)
++        snColumn = IBLIS_ModTextColumnId("missiles", "iblisvariants");
++    if (snColumn < 0 || !sgptDataTables->pMissilesLinker || nClassId < 0 || nClassId >= sgptDataTables->nMissilesTxtRecordCount)
++        return nClassId;
++    const char* szWant = IBLIS_ModColumnText(snColumn, nClassId);
++    if (!szWant || !szWant[0])
++        return nClassId;
++    D2UnitStrc* pOwner = CUNIT_GetOwnerUnit(pMissile);
++    if (!pOwner || pOwner == pMissile)
++        return nClassId;
++    char szLower[32] = {};
++    for (int i = 0; szWant[i] && i < 31; ++i)
++        szLower[i] = (char)(szWant[i] >= 'A' && szWant[i] <= 'Z' ? szWant[i] + 32 : szWant[i]);
++    const char* szHex = 0;
++    if (strstr(szLower, "hex") && sgptDataTables->pStatesLinker)
++    {
++        static const char* const kHexes[3][2] = { { "hexbane", "bane" }, { "hexsiphon", "siphon" }, { "hexpurge", "purge" } };
++        for (int i = 0; i < 3 && !szHex; ++i)
++        {
++            const int nState = FOG_GetLinkIndex(sgptDataTables->pStatesLinker, kHexes[i][0], 0);
++            if (nState >= 0 && STATES_CheckState(pOwner, nState))
++                szHex = kHexes[i][1];
++        }
++    }
++    const char* szKind = strstr(szLower, "weapon") ? IBLIS_WeaponKind(pOwner) : 0;
++    const char* szKey = IBLIS_MissileKey(nClassId);
++    if (!szKey)
++        return nClassId;
++    char szTry[96];
++    const char* aParts[3][2] = { { szHex, szKind }, { szHex, 0 }, { szKind, 0 } };
++    for (int i = 0; i < 3; ++i)
++    {
++        if (!aParts[i][0] || (i == 0 && !aParts[i][1]))
++            continue;
++        if (aParts[i][1])
++            sprintf(szTry, "%s_%s_%s", szKey, aParts[i][0], aParts[i][1]);
++        else
++            sprintf(szTry, "%s_%s", szKey, aParts[i][0]);
++        const int nVariant = FOG_GetLinkIndex(sgptDataTables->pMissilesLinker, szTry, 0);
++        if (nVariant >= 0 && nVariant < sgptDataTables->nMissilesTxtRecordCount)
++            return nVariant;
++    }
++    return nClassId;
++}
++
+ // 0x004DA8E0
+ static void __stdcall GFXUTIL_SetMissileCelName(D2UnitStrc* pUnit, D2GfxDataStrc* pToken)
+ {
+@@ -2492,6 +2613,9 @@
+     D2MissilesTxt* pRecord = (nClassId >= 0 && nClassId < sgptDataTables->nMissilesTxtRecordCount) ? &sgptDataTables->pMissilesTxt[nClassId] : 0;
+     if (pRecord)
+         pToken->szName = pRecord->szCelFile;
++    const int nVariant = IBLIS_MissileVariant(pUnit, nClassId);   // Iblis Engine (0275): by its owner's hex and weapon
++    if (pRecord && nVariant != nClassId)
++        pToken->szName = sgptDataTables->pMissilesTxt[nVariant].szCelFile;
+ }
+ 
+ // 0x004DA920
