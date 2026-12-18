@@ -1,0 +1,126 @@
+--- a/Source/D2Launch/Src/MainMenus.cpp	2026-12-18 14:06:54.133535009 -0800
++++ b/Source/D2Launch/Src/MainMenus.cpp	2026-12-18 14:08:39.098661612 -0800
+@@ -7267,6 +7267,9 @@
+ extern "C" int IBLIS_ModMenuRequirementCount(int nRow);
+ extern "C" const char* IBLIS_ModMenuRequirement(int nRow, int nIndex, int* pnColor);
+ extern "C" const char* IBLIS_ModMenuNote();
++extern "C" int IBLIS_ModMenuSettingCount(int nRow);                                   // Iblis Engine 0435: a mod's settings
++extern "C" const char* IBLIS_ModMenuSettingText(int nRow, int nIndex, const char* szWhat);
++extern "C" int IBLIS_ModMenuSettingToggle(int nRow, int nIndex);
+ 
+ int __fastcall TEXTBOX_ClearLines(D2WinTextBoxStrc* ptTextData); // 0x004FB6A0
+ int __fastcall TEXTBOX_SetLineColor(D2WinTextBoxStrc* pTextBox, int nLineNum, int nColor); // 0x004FBDE0
+@@ -7290,6 +7293,7 @@
+ static D2WinControlStrc* gpModMenuDescription;   // its description and requirements
+ static D2WinControlStrc* gpModMenuStatus;        // whether the profile loads, or what stops it
+ static D2WinControlStrc* gpModMenuToggle;        // "Add" / "Remove": the chosen mod into or out of the profile
++static D2WinControlStrc* gapModMenuSettings[2];  // the chosen mod's first two settings, "Hellfire: on" (0435)
+ static D2WinControlStrc* gpModMenuIcon;          // the chosen mod's icon (kept out of gapControlsB: replaced as the choice changes)
+ static D2CelFileStrc* gpModMenuIconCel;
+ static int gnModMenuRow = -1;                    // the row the details show
+@@ -7298,7 +7302,7 @@
+ 
+ // The scroll bars' places (x, bottom, height), as the 1.14d templates give theirs.
+ static int ganModMenuListScroll[3] = { 342, 456, 154 };
+-static int ganModMenuTextScroll[3] = { 746, 454, 136 };
++static int ganModMenuTextScroll[3] = { 746, 424, 106 };   // 0435: 30 less, for the settings' buttons under it
+ 
+ static int __stdcall MODMENU_OnOpen(SMSGHANDLER_PARAMS* pMsg);
+ static int __stdcall MODMENU_OnListClick(SMSGHANDLER_PARAMS* pMsg);
+@@ -7310,6 +7314,8 @@
+ static int __stdcall MODMENU_OnNewProfile(SMSGHANDLER_PARAMS* pMsg);
+ static int __stdcall MODMENU_OnCancel(SMSGHANDLER_PARAMS* pMsg);
+ static int __stdcall MODMENU_OnApply(SMSGHANDLER_PARAMS* pMsg);
++static int __stdcall MODMENU_OnSetting0(SMSGHANDLER_PARAMS* pMsg);
++static int __stdcall MODMENU_OnSetting1(SMSGHANDLER_PARAMS* pMsg);
+ 
+ #define MODMENU_CB(fn) reinterpret_cast<D2LaunchCallback>(&fn)
+ 
+@@ -7335,11 +7341,13 @@
+     { 13, 372, 520, 398, 340, 4, 4, (void*)&gpTileableDialogCelFile },                                                           // 9 the details' panel
+     { 4, 494, 226, 266, 28, 0, 0, 0, 0, 0, (void*)&gData_007089C4 },                                                             // 10 the name
+     { 4, 494, 308, 266, 80, 0, 0, 0, 0, 0, (void*)&gData_007089E4 },                                                             // 11 version, author, kind, order
+-    { 4, 388, 458, 356, 142, 0, 0, (void*)&gpJoinGameScrollBarsCelFile, 0, (void*)ganModMenuTextScroll, (void*)&gData_007089E4, 4 },   // 12 the description
++    { 4, 388, 428, 356, 112, 0, 0, (void*)&gpJoinGameScrollBarsCelFile, 0, (void*)ganModMenuTextScroll, (void*)&gData_007089E4, 4 },   // 12 the description
+     { 4, 388, 514, 372, 54, 0, 0, 0, 0, 0, (void*)&gData_007089E4 },                                                             // 13 the status
+     { 6, 33, 580, 128, 35, 27, 0, (void*)&gpMediumButtonBlankCelFile, MODMENU_CB(MODMENU_OnCancel) },                          // 14 Cancel (Esc)
+     { 6, 639, 580, 128, 35, 13, 0, (void*)&gpMediumButtonBlankCelFile, MODMENU_CB(MODMENU_OnApply) },                          // 15 Apply (Enter)
+     { 8, 0, 0, 0, 0, 0, 0, 0, MODMENU_CB(MODMENU_OnPoll) },                                                                       // 16 follows the list's choice (keys)
++    { 6, 388, 456, 135, 25, 0, 0, (void*)&gpShortButtonBlankCelFile, MODMENU_CB(MODMENU_OnSetting0) },                        // 17 a setting (0435)
++    { 6, 540, 456, 135, 25, 0, 0, (void*)&gpShortButtonBlankCelFile, MODMENU_CB(MODMENU_OnSetting1) },                        // 18 another
+ };
+ 
+ static D2LaunchControlTemplateStrc gtModMenuIconTemplate = { 2, MODMENU_ICON_X, MODMENU_ICON_TOP + 96, 96, 96, 0, 0, (void*)&gpModMenuIconCel };
+@@ -7468,6 +7476,9 @@
+         MODMENU_AddLine(gpModMenuName, nRows ? "Choose a mod" : "No mods yet", MODMENU_COLOR_GOLD, 0);
+         MODMENU_AddParagraphs(gpModMenuDescription, nRows ? "Its details show here." : "Put mods in the Mods folder next to the game: a folder, .mpq or .zip for each.", MODMENU_COLOR_WHITE);
+         CONTROL_SetEnabled(gpModMenuToggle, 0);
++        for (int i = 0; i < 2; ++i)
++            if (gapModMenuSettings[i])
++                CONTROL_SetVisible(gapModMenuSettings[i], 0);
+         return;
+     }
+     CONTROL_SetEnabled(gpModMenuToggle, 1);
+@@ -7499,6 +7510,18 @@
+     const char* szDescription = IBLIS_ModMenuText(nRow, "description");
+     if (szDescription[0])
+         MODMENU_AddParagraphs(gpModMenuDescription, szDescription, MODMENU_COLOR_WHITE);
++    // its settings (0435): a button each for the first two, and what each does
++    const int nSettings = IBLIS_ModMenuSettingCount(nRow);
++    for (int i = 0; i < 2; ++i)
++    {
++        if (!gapModMenuSettings[i])
++            continue;
++        CONTROL_SetVisible(gapModMenuSettings[i], i < nSettings);
++        if (i < nSettings)
++            MODMENU_SetLabel(gapModMenuSettings[i], IBLIS_ModMenuSettingText(nRow, i, "label"));
++    }
++    for (int i = 0; i < nSettings; ++i)
++        MODMENU_AddParagraphs(gpModMenuDescription, IBLIS_ModMenuSettingText(nRow, i, "about"), MODMENU_COLOR_GOLD);
+     const char* szId = IBLIS_ModMenuText(nRow, "id");
+     char szFolder[128];
+     wsprintfA(szFolder, "Mods\\%s", szId);
+@@ -7577,6 +7600,7 @@
+     MODMENU_FreeIcon();
+     IBLIS_ModMenuClose();
+     gpModMenuList = gpModMenuProfileText = gpModMenuName = gpModMenuInfo = gpModMenuDescription = gpModMenuStatus = gpModMenuToggle = 0;
++    gapModMenuSettings[0] = gapModMenuSettings[1] = 0;
+     gnModMenuRow = -1;
+ }
+ 
+@@ -7603,6 +7627,8 @@
+         case 13: gpModMenuStatus = pControl; break;
+         case 14: MODMENU_SetLabel(pControl, "Cancel"); break;
+         case 15: MODMENU_SetLabel(pControl, "Apply"); break;
++        case 17: gapModMenuSettings[0] = pControl; break;
++        case 18: gapModMenuSettings[1] = pControl; break;
+         default: break;
+         }
+     }
+@@ -7672,6 +7698,26 @@
+     return 1;
+ }
+ 
++// A setting's button: turns it on or off here; Apply keeps it (0435)
++static void MODMENU_ToggleSetting(int nIndex)
++{
++    const int nRow = MODMENU_Selected();
++    if (nRow >= 0 && IBLIS_ModMenuSettingToggle(nRow, nIndex))
++        MODMENU_ShowDetails(nRow);
++}
++
++static int __stdcall MODMENU_OnSetting0(SMSGHANDLER_PARAMS* pMsg)
++{
++    MODMENU_ToggleSetting(0);
++    return 1;
++}
++
++static int __stdcall MODMENU_OnSetting1(SMSGHANDLER_PARAMS* pMsg)
++{
++    MODMENU_ToggleSetting(1);
++    return 1;
++}
++
+ static int __stdcall MODMENU_OnCancel(SMSGHANDLER_PARAMS* pMsg)
+ {
+     MODMENU_Leave();

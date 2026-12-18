@@ -935,6 +935,11 @@ typedef struct IblisEngine
      * can't be picked with the cursor. Diablo's Hidden, mages and fire demons fade in and out with the two. */
     int (*AiAnimate)(int nMode, int nX, int nY);
     int (*AiState)(const char* szState, int bSet);
+    /* engine/patches/0435: a loaded mod's setting (its manifest's "settings", turned on and off on the Mods screen and
+     * kept in IblisEngine.ini as -modsetting MOD:ID=on|off), szKey "MOD:ID": 1 on, 0 off (also when the file its
+     * "needs" names isn't found), -1 no such mod or setting. Read where it matters, each time: a change the Mods
+     * screen applies holds at once. In a game with several players the server's reading is the game's. */
+    int (*ModSetting)(const char* szKey);
 } IblisEngine;
 #define IBLIS_MONSTER_UNIQUE 1     /* SkillUnitMonster (0393): a superunique or a unique */
 #define IBLIS_MONSTER_CHAMPION 2
