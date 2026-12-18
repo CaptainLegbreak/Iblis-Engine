@@ -638,7 +638,12 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
 - **A manifest entry**:
   `"places": [ { "level": "Iblis Test Town", "from": "Act 1 - Town", "way": "portal", "town": true } ]`.
   `from` is the levels.txt `Name` of the level the way in stands in, in the same act. The first player there opens
-  it: a red portal beside him, with its partner in the place leading back, which stays for the game. `town` makes
+  it: a red portal beside him, with its partner in the place leading back, which stays for the game. A place's
+  `"wayInAt": [[x, y], ...]` (engine/patches/0434-way-in-at.patch) puts it on a fixed spot of `from` instead: one
+  spot per map `from` may pick (its lvlprest.txt File1, File2 ...: the Rogue Encampment's TownN1, TownE1, TownS1,
+  TownW1), in sub-tiles from that level's corner, the nearest free sub-tile to it; a map with no spot listed, or a
+  level that is no single preset, keeps the portal beside the player. The log's "way in opened" line names the map.
+  `town` makes
   the place a town: no fighting, as in the acts' towns. `"fromOpen": false` keeps the way in shut until a quest
   opens it (the native `WayInSet`; engine/patches/0118-quest-exits.patch, docs/QUESTS.md Q3).
 - **The HUD by class** (engine/patches/0374-hud-by-class.patch): the HUD's screens, `"controlPanel"`,

@@ -206,6 +206,8 @@ struct ModPlace
                                                  // its dead come back in, not its act's town (0369)
     int nTownPortalX = -1, nTownPortalY = -1;    // "townPortalAt": in a town place, the square portals to it stand on (0369)
     std::string sWayInArt;                       // "wayInArt": the objects.txt row its way in is drawn as, in "from" only (0433)
+    std::vector<std::pair<int, int>> aWayInAt;   // "wayInAt": its way in's spot in "from", per map "from" may pick, in
+                                                 // sub-tiles from that level's corner (0434)
     std::string sHitRule;                        // "hitRule": its combat.hit behaviour, the chance an attack lands there (0316)
     std::string sSoundEnviron;                   // "soundEnviron": its soundenviron.txt row by Handle (0310): music, ambience
 };
@@ -1528,6 +1530,18 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"townPortalAt\" that isn't a square's [x, y].");
                 tPlace.nTownPortalX = (int)pAt->aItems[0].fValue;
                 tPlace.nTownPortalY = (int)pAt->aItems[1].fValue;
+            }
+            if (const Json* pWayAt = tItem.Get("wayInAt"))   // 0434
+            {
+                if (pWayAt->eType != Json::Array || pWayAt->aItems.empty())
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"wayInAt\" that isn't a list of [x, y], one per map of its \"from\" level.");
+                for (const Json& tAt : pWayAt->aItems)
+                {
+                    if (tAt.eType != Json::Array || tAt.aItems.size() != 2 || tAt.aItems[0].eType != Json::Number
+                        || tAt.aItems[1].eType != Json::Number || tAt.aItems[0].fValue < 0 || tAt.aItems[1].fValue < 0)
+                        Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"wayInAt\" entry that isn't a sub-tile's [x, y].");
+                    tPlace.aWayInAt.push_back(std::make_pair((int)tAt.aItems[0].fValue, (int)tAt.aItems[1].fValue));
+                }
             }
             if (const Json* pWayArt = tItem.Get("wayInArt"))   // 0433
             {
@@ -4157,6 +4171,18 @@ extern "C" const char* IBLIS_ModWayInArt(int nPlace)
 {
     const ModPlace* pPlace = nPlace > 136 ? PlaceOfLevel(nPlace) : nullptr;
     return pPlace && !pPlace->sWayInArt.empty() ? pPlace->sWayInArt.c_str() : nullptr;
+}
+
+// Where place nPlace's way in stands when its "from" level picked map nMap (its lvlprest.txt File<nMap + 1>):
+// "wayInAt" (0434), in sub-tiles from that level's corner. 1 with the spot, 0 for beside the first player there.
+extern "C" int IBLIS_ModWayInAt(int nPlace, int nMap, int* pnX, int* pnY)
+{
+    const ModPlace* pPlace = nPlace > 136 ? PlaceOfLevel(nPlace) : nullptr;
+    if (!pPlace || nMap < 0 || nMap >= (int)pPlace->aWayInAt.size())
+        return 0;
+    *pnX = pPlace->aWayInAt[nMap].first;
+    *pnY = pPlace->aWayInAt[nMap].second;
+    return 1;
 }
 
 // The places whose way in stands in level nLevelId: the nIndex-th one's level id, or 0 after the last.
