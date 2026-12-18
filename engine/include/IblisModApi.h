@@ -996,6 +996,35 @@ typedef struct IblisGiveItem
 
 typedef int (*IblisModInitFn)(const IblisEngine* pEngine);
 
+/* A mod's converter (manifest "convert"; docs/MODDING.md, "Converted files"): files the mod doesn't carry, made on
+ * the player's machine from his own files of another game, once, into a cache the engine then serves them from as if
+ * the mod held them. A library of its own (manifest "convert": "library"), loaded only to convert, whose one export
+ *     IBLIS_MOD_EXPORT int IblisModConvert(const IblisConvertHost* pHost);
+ * makes them and returns 1, or 0 when it can't (it has said why with Log). The engine calls it at start, before the
+ * game reads any file, while it shows a progress window; the library may run its own threads, and every one of the
+ * host's functions may be called from any of them. A conversion stopped part way carries on the next time: a file is
+ * written whole or not at all, so the library skips what HasOutput says is there. */
+typedef struct IblisConvertHost
+{
+    int nSize;                          /* sizeof(IblisConvertHost) as the engine has it */
+    int nSources;                       /* the manifest's "sources", in its order */
+    const char* const* aszSourceNames;  /* each source's "file", as the manifest names it */
+    const char* const* aszSourcePaths;  /* where the engine found it, or NULL (an "optional" one it didn't find) */
+    /* a file of the mod itself (its folder or .zip), kept by the engine until the conversion ends, or NULL */
+    const void* (*ReadModFile)(const char* szPath, unsigned int* pnSize);
+    /* 1 when the cache holds the file already */
+    int (*HasOutput)(const char* szPath);
+    /* the file into the cache (its path as the game asks for it, as data\global\...): 1 written */
+    int (*WriteOutput)(const char* szPath, const void* pData, unsigned int nSize);
+    /* how far it has come, for the progress window: nDone of nTotal, and what it is on now */
+    void (*Progress)(unsigned int nDone, unsigned int nTotal, const char* szWhat);
+    /* 1 when the player has closed the window: return 0 soon (what is written stays for next time) */
+    int (*Stopped)(void);
+    /* a line for the conversion's log (beside the cache, and ModLog.txt with -modlog) */
+    void (*Log)(const char* szLine);
+} IblisConvertHost;
+typedef int (*IblisModConvertFn)(const IblisConvertHost* pHost);
+
 #ifdef __cplusplus
 }
 #endif
