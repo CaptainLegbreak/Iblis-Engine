@@ -1,0 +1,151 @@
+diff -ruN a/Source/D2Client/UNIT/Object.cpp b/Source/D2Client/UNIT/Object.cpp
+--- a/Source/D2Client/UNIT/Object.cpp	2026-12-18 02:23:25.825868353 -0800
++++ b/Source/D2Client/UNIT/Object.cpp	2026-12-18 02:40:00.251038922 -0800
+@@ -1297,6 +1297,30 @@
+     return 1;
+ }
+ 
++// Iblis Engine (0433): a portal the server marked for a mod's art, drawn as that objects.txt row (D2Common 11013):
++// 0x40 a mod's town portal spell's (its mod's "townPortalArt"), 0x80 a place's way in on its own side (the place's
++// "wayInArt", the place being where it leads). Its art is loaded again, and its mode's frames and speed are taken from the new row.
++extern "C" const char* IBLIS_ModTownPortalArt(void);
++extern "C" const char* IBLIS_ModWayInArt(int nPlace);
++extern "C" int __stdcall IBLIS_GetObjectsTxtRecordCount();
++static void IBLIS_ApplyPortalArt(D2UnitStrc* pUnit, int nFlags, int nLevel)
++{
++    const char* szArt = (nFlags & 0x40) ? IBLIS_ModTownPortalArt() : (nFlags & 0x80) ? IBLIS_ModWayInArt(nLevel) : 0;
++    int nArt = 0;
++    if (szArt)
++    {
++        const int nCount = IBLIS_GetObjectsTxtRecordCount();
++        for (int i = 0; i < nCount && !nArt; ++i)
++            if (!_stricmp(DATATBLS_GetObjectsTxtRecord(i)->szName, szArt))
++                nArt = i + 1;
++    }
++    if (nArt == pUnit->pObjectData->wIblisArtClass)
++        return;
++    pUnit->pObjectData->wIblisArtClass = (unsigned short)nArt;
++    UNITS_SetAnimStartFrame(pUnit);   // its mode's frames and speed read again, from the new row (D2Common UNITS/Units.cpp)
++    GFX_ResetGfx(pUnit);
++}
++
+ // 0x004BDF30
+ void __fastcall ITEM_ApplyTownPortalState(D2GSPacketSrv60* pPacket)
+ {
+@@ -1320,6 +1344,7 @@
+             nPortalFlags |= 1;
+         }
+         UNITS_SetObjectPortalFlags(pUnit, nPortalFlags);
++        IBLIS_ApplyPortalArt(pUnit, pPacket->nFlags, pPacket->nLevel);
+     }
+ }
+ 
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-18 02:23:25.812075795 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-18 02:25:43.690430041 -0800
+@@ -49,6 +49,7 @@
+ #include "D2CommonApi.h"
+ #include "D2ClientApi.h"
+ #include "D2LanguageNames.h"
++#include "D2GameObjs.h"   // Iblis Engine (0433): D2ObjectDataStrc
+ 
+ int __fastcall DATATBLS_GetPlayerClassCount(); // Iblis Engine: charstats.txt's class count (7 with stock tables); it is also the "no class" value
+ 
+@@ -2316,6 +2317,13 @@
+ // 0x00645270
+ void __stdcall D2COMMON_11013_ConvertMode(D2UnitStrc* pUnit, int* pType, int* pClass, int* pMode, const char* szFile, int nLine)
+ {
++    // Iblis Engine (0433): a portal whose server marked it for a mod's art (D2Client UNIT/Object.cpp) is drawn as that
++    // objects.txt row: its art path, token, frames and directions. Only a client's unit is ever marked.
++    if (pUnit && pUnit->dwUnitType == UNIT_OBJECT && pUnit->pObjectData && pUnit->pObjectData->wIblisArtClass)
++    {
++        *pClass = pUnit->pObjectData->wIblisArtClass - 1;
++        return;
++    }
+     if (!STATES_IsUnitShapeShiftedInl(pUnit))
+     {
+         return;
+diff -ruN a/Source/D2Common/UNITS/Units.cpp b/Source/D2Common/UNITS/Units.cpp
+--- a/Source/D2Common/UNITS/Units.cpp	2026-12-18 02:23:25.809502555 -0800
++++ b/Source/D2Common/UNITS/Units.cpp	2026-12-18 02:24:22.313126658 -0800
+@@ -3972,7 +3972,9 @@
+     {
+         const int nNewMode = nMode;
+         D2_ASSERT(nNewMode < 8, 0x98A);
+-        D2ObjectsTxt* pObjectsTxtRecord = DATATBLS_GetObjectsTxtRecord(ptUnit->dwClassId);
++        // Iblis Engine (0433): a portal drawn as a mod's row plays that row's frames at its speed (D2Common 11013)
++        const int nArtClass = ptUnit->pObjectData && ptUnit->pObjectData->wIblisArtClass ? ptUnit->pObjectData->wIblisArtClass - 1 : (int)ptUnit->dwClassId;
++        D2ObjectsTxt* pObjectsTxtRecord = DATATBLS_GetObjectsTxtRecord(nArtClass);
+         ptUnit->dwFrameCountPrecise = pObjectsTxtRecord->dwFrameCnt[nNewMode];
+         const int nStartFrame = pObjectsTxtRecord->nStart[nNewMode] << 8;
+         short nAnimSpeed = pObjectsTxtRecord->nFrameDelta[nNewMode];
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-18 02:23:25.821088885 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-18 02:24:22.313765351 -0800
+@@ -1350,6 +1350,9 @@
+         IBLIS_SkillUserEnd(apSaved);
+ }
+ extern "C" __declspec(dllimport) int __cdecl wsprintfA(char*, const char*, ...);
++extern "C" const char* IBLIS_ModWayInArt(int nPlace);   // Iblis Engine (0433)
++unsigned char __stdcall UNITS_GetObjectPortalFlags(D2UnitStrc* pUnit); // 0x006222C0
++void __stdcall UNITS_SetObjectPortalFlags(D2UnitStrc* pUnit, unsigned char nPortalFlag); // 0x00622300
+ static void CLIENTS_OpenModWaysIn(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nLevelId)
+ {
+     if (!IBLIS_ModWayIn(nLevelId, 0))
+@@ -1385,6 +1388,10 @@
+         else
+         {
+             pPortal->pObjectData->InteractType = nPlace;   // the permanent portal's own init points a town's at the cow level
++            // Iblis Engine (0433): a place's "wayInArt": this portal, the one in "from", drawn with that row's art (flag 0x80);
++            // its partner in the place is left as it is
++            if (IBLIS_ModWayInArt(nPlace))
++                UNITS_SetObjectPortalFlags(pPortal, UNITS_GetObjectPortalFlags(pPortal) | 0x80);
+             aOpened[nNextOpened].pGame = pGame;
+             aOpened[nNextOpened].nGameId = pGame->nGameId;
+             aOpened[nNextOpened].nLevelId = nLevelId;
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-18 02:23:25.820748221 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-18 02:24:22.314578015 -0800
+@@ -3036,11 +3036,17 @@
+ // Iblis Engine (0327): a town portal opened by the caster, as his scroll of Town Portal opens it (SKILLITEM_pSpell02_CastPortal,
+ // with no scroll): none in a town or a level that prevents one, his earlier portal closed
+ int __fastcall SKILLITEM_pSpell02_CastPortal(D2GameStrc* game, D2UnitStrc* unit, D2UnitStrc* item, int unused1, int unused2, int unused3, int unused4);
++static unsigned char gnIblisPortalArtFlag;   // Iblis Engine (0433): OR'd into the portal flags of the portals made now
++extern "C" const char* IBLIS_ModTownPortalArt(void);
+ extern "C" int IBLIS_SkillTownPortal(void)
+ {
+     if (!gpIblisSkillGame || !gpIblisSkillUnit || gpIblisSkillUnit->dwUnitType != UNIT_PLAYER)
+         return 0;
+-    return SKILLITEM_pSpell02_CastPortal(gpIblisSkillGame, gpIblisSkillUnit, 0, 0, 0, 0, 0) ? 1 : 0;
++    // a mod's "townPortalArt" (0433): both of the portals drawn with that objects.txt row's art (flag 0x40)
++    gnIblisPortalArtFlag = IBLIS_ModTownPortalArt() ? 0x40 : 0;
++    const int nResult = SKILLITEM_pSpell02_CastPortal(gpIblisSkillGame, gpIblisSkillUnit, 0, 0, 0, 0, 0) ? 1 : 0;
++    gnIblisPortalArtFlag = 0;
++    return nResult;
+ }
+ 
+ extern "C" int IBLIS_SkillMove(int nX, int nY)
+@@ -4351,6 +4357,11 @@
+     D2PortalFlagsStrc portalFlags;
+     portalFlags.nFlags = UNITS_GetObjectPortalFlags(pLinkPortal) | 3;
+     UNITS_SetObjectPortalFlags(pLinkPortal, portalFlags.nFlags);
++    if (gnIblisPortalArtFlag)   // Iblis Engine (0433): a mod's town portal spell's two portals (IBLIS_SkillTownPortal)
++    {
++        UNITS_SetObjectPortalFlags(pPortal, UNITS_GetObjectPortalFlags(pPortal) | gnIblisPortalArtFlag);
++        UNITS_SetObjectPortalFlags(pLinkPortal, UNITS_GetObjectPortalFlags(pLinkPortal) | gnIblisPortalArtFlag);
++    }
+     DUNGEON_ToggleHasPortalFlag(pTargetRoom, 0);
+     DUNGEON_ToggleHasPortalFlag(UNITS_GetRoom(pLinkPortal), 0);
+     return 1;
+diff -ruN a/Source/Include/D2GameObjs.h b/Source/Include/D2GameObjs.h
+--- a/Source/Include/D2GameObjs.h	2026-12-18 02:23:25.829497284 -0800
++++ b/Source/Include/D2GameObjs.h	2026-12-18 02:24:22.316448937 -0800
+@@ -20,7 +20,7 @@
+     D2ObjectsTxt* pObjectTxt; // 0x00
+     unsigned char InteractType; // 0x04
+     unsigned char nPortalFlags; // 0x05
+-    unsigned short pad0x06; // 0x06
++    unsigned short wIblisArtClass; // 0x06; Iblis Engine (0433): on a client's portal, the objects.txt row it is drawn as, plus 1 (0: its own)
+     D2ShrinesTxt* pShrineTxt; // 0x08
+     int dwOperateGUID; // 0x0C
+     int bPermanent; // 0x10
