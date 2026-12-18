@@ -1,0 +1,34 @@
+diff -ruN a/Source/D2Client/GAME/Wall2.cpp b/Source/D2Client/GAME/Wall2.cpp
+--- a/Source/D2Client/GAME/Wall2.cpp	2026-12-17 17:24:15.540881695 -0800
++++ b/Source/D2Client/GAME/Wall2.cpp	2026-12-17 17:24:14.707965749 -0800
+@@ -399,6 +399,21 @@
+     return 1;
+ }
+ 
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // Iblis Engine: engine/platform/Mods.cpp
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++// Iblis Engine (0274): a missile whose missiles.txt IblisFloor is set lies on the floor: it goes in its cell's floor list
++// with the corpses, drawn before the units, so a unit standing on it is drawn over it (the Warlock's sigils, D2R's
++// ground decals). Without the column (stock 1.14d's tables) no missile does.
++static int IBLIS_MissileOnFloor(D2UnitStrc* unit)
++{
++    if (!unit || unit->dwUnitType != UNIT_MISSILE)
++        return 0;
++    static int snColumn = -2;
++    if (snColumn == -2)
++        snColumn = IBLIS_ModColumnId("missiles", "iblisfloor");
++    return snColumn >= 0 && IBLIS_ModColumnInt(snColumn, unit->dwClassId, 0) != 0;
++}
++
+ static inline unsigned int UNIT_GetFlagC4_20(D2UnitStrc* unit)
+ {
+     if(!unit) return 0;
+@@ -839,7 +854,7 @@
+         D2_ASSERT(y>=0 && y<context->nSize,769);
+         D2ViewCellStrc* cell=&context->pCells[x+context->nSize*y];
+         if(CUNIT_IsUnitDead(unit)) WALL2_AddSpecial(cell,context,unit);
+-        else if(UNIT_GetFlagC4_20(unit)) WALL2_AddSpecial(cell,context,unit);
++        else if(UNIT_GetFlagC4_20(unit) || IBLIS_MissileOnFloor(unit)) WALL2_AddSpecial(cell,context,unit);   // Iblis Engine: or a floor missile (0274)
+         else
+         {
+             WALL2_AddUnit(cell,context,unit);
