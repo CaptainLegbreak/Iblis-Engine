@@ -1,0 +1,70 @@
+diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
+--- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-18 19:24:05.630141676 -0800
++++ b/Source/D2Client/ENGINE/Gfx.cpp	2026-12-18 19:24:19.329597426 -0800
+@@ -242,6 +242,7 @@
+ unsigned char* __fastcall GFXUTIL_GetLayerOrder(D2CellBlockStrc* pBlock, int nX, int nY); // 0x004DB110
+ int __fastcall GFXUTIL_GetCofLayerNewTransLvl(void*, int); // 0x004DB140
+ unsigned char* __fastcall GFXUTIL_GetBodyLocItemShift(D2UnitStrc*, int, unsigned char*); // 0x004DB570
++extern "C" D2UnitStrc* GFXUTIL_IblisMirrorWeapon(D2UnitStrc* pUnit, int nComponent);   // Iblis Engine: ENGINE/GfxUtil.cpp (0279)
+ void __fastcall sub_004DC7B0_DrawUnitByType(D2UnitStrc* pUnit, int nColor, int bForce); // 0x004DC7B0
+ 
+ extern "C" size_t __cdecl strlen(const char* szString);
+@@ -4260,7 +4261,7 @@
+                 if (pRecord && pRecord->nLocalBlood && GAME_GetColorFlag()) pPalette = DLIGHTMAP_GetLocalBloodPalette();
+             }
+         }
+-        else if (nComponent == 14)
++        else if (nComponent == 14 && !GFXUTIL_IblisMirrorWeapon(pUnit, 14))   // Iblis Engine (0279): S7 as a Mirrored Blades copy
+         {
+             D2UnitStrc* pOwner = CUNIT_GetOwnerUnit(pUnit);
+             if (pOwner && (pOwner->dwUnitType == UNIT_MISSILE || STATES_CheckState(pOwner, STATE_ATTACHED)))
+diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.cpp
+--- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-18 19:24:05.630094071 -0800
++++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-18 19:24:19.329105412 -0800
+@@ -1896,6 +1896,8 @@
+ }
+ 
+ 
++extern "C" D2UnitStrc* GFXUTIL_IblisMirrorWeapon(D2UnitStrc* pUnit, int nComponent);   // Iblis Engine (0279), below
++
+ // 0x004DB570
+ D2_INTPTR __fastcall GFXUTIL_GetBodyLocItemShift(D2UnitStrc* pUnit, int nBodyLoc, D2_INTPTR nDefault)
+ {
+@@ -1920,6 +1922,9 @@
+         if (pInventory)
+         {
+             D2UnitStrc* pItem = INVENTORY_GetCompositItem(pInventory, nBodyLoc);
++            // Iblis Engine (engine/patches/0279): a Mirrored Blades copy takes its weapon's colours
++            if (D2UnitStrc* pWeapon = GFXUTIL_IblisMirrorWeapon(pUnit, nBodyLoc))
++                pItem = pWeapon;
+             if (!pItem && nBodyLoc != 1 && COMPOSIT_IsArmorComponent(nBodyLoc))
+             {
+                 pItem = INVENTORY_GetCompositItem(pInventory, 1);
+@@ -2060,6 +2065,27 @@
+     return nSwing ? nSwingB : nSwingA;
+ }
+ 
++// Iblis Engine (engine/patches/0279): the weapon a player's component S5 to S8 draws as a Mirrored Blades copy now
++// (GFXUTIL_IblisMirrorMode), 0 when that component isn't one: the copies take the weapon's colours (its palette shift),
++// and S7, which 1.14d never draws for a player (its unit draws the missile it rides), draws as a copy.
++extern "C" D2UnitStrc* GFXUTIL_IblisMirrorWeapon(D2UnitStrc* pUnit, int nComponent)
++{
++    if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER || nComponent < 12 || nComponent > 15 || !pUnit->pInventory)
++        return 0;
++    if (UNITS_GetAnimOrSeqMode(pUnit) != 10)   // the cast mode, which the sequence plays
++        return 0;
++    int nMirrors = -1;
++    if (GFXUTIL_IblisMirrorMode(pUnit, pUnit->dwClassId, 10, &nMirrors) == 10 || nComponent - 12 >= nMirrors)
++        return 0;
++    for (int nComposit = 5; nComposit <= 6; ++nComposit)
++    {
++        D2UnitStrc* pWeapon = INVENTORY_GetCompositItem(pUnit->pInventory, nComposit);
++        if (pWeapon && ITEMS_CanBeEquipped(pWeapon) && ITEMS_CheckItemTypeIdByItemId(pWeapon->dwClassId, 45))
++            return pWeapon;
++    }
++    return 0;
++}
++
+ static int __stdcall GFXUTIL_ResolveUnitCelContext(D2UnitStrc* pUnit, D2GfxDataStrc* pToken, int nMode, int* pItemId)
+ {
+     int nType = 6;
