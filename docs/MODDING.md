@@ -1481,7 +1481,9 @@ its docs/DARKENING.md step D10). The manifest's `"settings"` lists them:
 
     "settings": [{ "id": "hellfire", "name": "Hellfire", "about": "what it does", "default": "on", "needs": "hellfire.mpq" }]
 
-- **The Mods screen** shows the chosen mod's first two settings as buttons under its description ("Hellfire: on"), each
+- **The Mods screen** shows the chosen mod's settings as buttons under its description ("Hellfire: on"): a mod's only
+  setting on a wide button, the first two of several on two short ones (0437: the short button's font only just
+  held "Hellfire: off"), each
   setting's `about` in gold in the description, and turns one on or off with a click. **Apply** keeps them: each
   setting not at its default becomes a line of IblisEngine.ini, `-modsetting iblis-darkening:hellfire=off`, and the
   running game follows the change at once (no restart). Cancel forgets them.
