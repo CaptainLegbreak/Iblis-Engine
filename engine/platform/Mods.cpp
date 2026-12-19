@@ -295,6 +295,8 @@ struct Mod
     std::map<std::string, std::string> aUiArt;   // "uiArt": what -> file, the screens of its "ui": "diablo" places (0075)
     std::vector<std::string> aEvents;   // "events": the D2R events it turns on, as "pandemonium" (IBLIS_ModEvent)
     std::vector<std::string> aLitMissiles;   // "litMissiles": missiles.txt rows still lit in an "unlitMissiles" place (0352)
+    bool bReadScrolls = false;                // "readScrolls": its scrolls read as Diablo reads them (0440)
+    std::vector<std::string> aScrollsTargeted;   // "readScrolls" "targeted": scroll skills that wait for a click (0440)
     std::string sTownPortalArt;              // "townPortalArt": the objects.txt row its SkillTownPortal's portals are drawn as (0433)
     std::vector<std::string> aIdentifiedTypes;   // "identifiedTypes": itemtypes.txt codes always made identified (0356)
     int nSharedStashPages = 0;          // "sharedStashPages": D2R's shared stash and its page count (IBLIS_ModSharedStashPages)
@@ -1011,6 +1013,24 @@ void ReadManifest(Mod& tMod)
         if (pArt->eType != Json::String || pArt->sValue.empty())
             Fail("The mod \"" + tMod.sId + "\": \"townPortalArt\" in manifest.json isn't an objects.txt row's Name.");
         tMod.sTownPortalArt = pArt->sValue;
+    }
+    if (const Json* pRead = tManifest.Get("readScrolls"))   // 0440
+    {
+        const std::string sShape = "The mod \"" + tMod.sId + "\": \"readScrolls\" in manifest.json is { \"targeted\": [ skills.txt names ] }.";
+        if (pRead->eType != Json::Object)
+            Fail(sShape);
+        tMod.bReadScrolls = true;
+        if (const Json* pTargeted = pRead->Get("targeted"))
+        {
+            if (pTargeted->eType != Json::Array)
+                Fail(sShape);
+            for (const Json& tItem : pTargeted->aItems)
+            {
+                if (tItem.eType != Json::String || tItem.sValue.empty())
+                    Fail(sShape);
+                tMod.aScrollsTargeted.push_back(tItem.sValue);
+            }
+        }
     }
     if (const Json* pLit = tManifest.Get("litMissiles"))   // 0352
     {
@@ -4031,6 +4051,28 @@ extern "C" int IBLIS_ModIdentifiedTypes(const char** aszCodes, int nMax)
             if (n < nMax)
                 aszCodes[n++] = sCode.c_str();
     return n;
+}
+
+// Whether a mod reads its scrolls as Diablo does ("readScrolls", 0440): a right click on a scroll in the inventory, or its
+// use from the belt, casts the scroll skill its books.txt row names (no pSpell) at the cursor, or readies it for the next
+// left click when it is in the "targeted" list. D2Client/UNIT/Player.cpp PLAYER_IblisReadScroll
+extern "C" int IBLIS_ModReadScrolls(void)
+{
+    for (const auto& pMod : State().aMods)
+        if (pMod->bReadScrolls)
+            return 1;
+    return 0;
+}
+
+extern "C" int IBLIS_ModScrollTargeted(int nSkillId)
+{
+    if (nSkillId < 0)
+        return 0;
+    for (const auto& pMod : State().aMods)
+        for (const std::string& sSkill : pMod->aScrollsTargeted)
+            if (IBLIS_SkillIdByName(sSkill.c_str()) == nSkillId)
+                return 1;
+    return 0;
 }
 
 extern "C" int IBLIS_ModMissileLit(const char* szMissile)

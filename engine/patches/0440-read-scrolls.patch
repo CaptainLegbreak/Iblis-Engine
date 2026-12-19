@@ -1,0 +1,168 @@
+--- a/Source/D2Client/UI/inv.cpp	2026-12-18 19:50:11.670694964 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-18 19:50:38.321181434 -0800
+@@ -4387,6 +4387,8 @@
+     return pUnit->pDynamicPath ? PATH_GetYPosition(pUnit->pDynamicPath) : 0;
+ }
+ 
++int __fastcall PLAYER_IblisReadScroll(D2UnitStrc* pItem);   // Iblis Engine: D2Client/UNIT/Player.cpp (0440)
++
+ // 0x00487740
+ static int __stdcall INV_ClickGridItem(D2UnitStrc* pPlayer, D2InventoryStrc* pInventory, unsigned int nX, unsigned int nY, char nPage)
+ {
+@@ -4434,6 +4436,13 @@
+                     gbCubeItemClicked = 1;
+                 }
+ 
++                // Iblis Engine (0440): a mod's scroll read as Diablo reads one (D2Client/UNIT/Player.cpp)
++                if (PLAYER_IblisReadScroll(pItem))
++                {
++                    gbHoverInGrid = 0;
++                    return 1;
++                }
++
+                 MSG_SendDwords3(0x20, pItem->dwUnitId, nUnitX, nUnitY);
+                 ITEM_SetUninterruptableState(pItem);
+                 SOUNDINST_PlaySound(ITEM_GetItemUseSound(pItem), 0, 0, 0, 0);
+--- a/Source/D2Client/UI/panel.cpp	2026-12-18 19:50:11.671205736 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-18 19:50:53.388891099 -0800
+@@ -405,6 +405,8 @@
+ 
+ void __stdcall PANEL_BeltMouseMove(SMSGHANDLER_PARAMS* __restrict pMsg); // 0x00499BB0
+ 
++int __fastcall PLAYER_IblisReadScroll(D2UnitStrc* pItem);   // Iblis Engine: D2Client/UNIT/Player.cpp (0440)
++
+ static void __stdcall PANEL_UseBeltSlot(int nSlot, D2UnitStrc* pPlayer, D2InventoryStrc* pInventory, int bShift); // 0x00498A90
+ 
+ static void PANEL_HoverBeltBox(int nX, D2InventoryStrc* pInventory, int nY); // 0x00498930
+@@ -1773,6 +1775,13 @@
+     {
+         return;
+     }
++
++    // Iblis Engine (0440): a mod's scroll read as Diablo reads one from its belt (D2Client/UNIT/Player.cpp); shift gives
++    // the item to the hireling, as before
++    if (!bShift && PLAYER_IblisReadScroll(pItem))
++    {
++        return;
++    }
+ 
+     MSG_SendDwords3(0x26, pItem->dwUnitId, bShift, 0);
+     ITEM_SetUninterruptableState(pItem);
+--- a/Source/D2Client/UNIT/Player.cpp	2026-12-18 19:50:11.669333955 -0800
++++ b/Source/D2Client/UNIT/Player.cpp	2026-12-18 20:21:11.223621057 -0800
+@@ -21,6 +21,7 @@
+ #include "FogApi.h"
+ #include "D2GfxApi.h"
+ #include "D2CommonApi.h"
++#include "D2TxtTables.h"    // Iblis Engine (0440): D2BooksTxt
+ 
+ struct D2PoolSystemStrc;
+ struct D2SkillStrc;
+@@ -2126,9 +2127,107 @@
+ 
+ int __fastcall PLAYER_PlayerCommand(int nCommand, int nX, int nY, int nKeyFlags); // 0x00462D00
+ 
++// Iblis Engine (0440): a mod's scroll read as Diablo reads one ("readScrolls", docs/MODDING.md), from the inventory (a
++// right click) or the belt: its books.txt row names a scroll skill and no pSpell. The skill is the right hand's for the
++// read: a spell Diablo casts at once is cast at the cursor, the right hand's skill then given back; a targeted one
++// (the mod's "targeted" list: Diablo's targeting cursor) waits for the next left click on the map, which casts it
++// there, or a right click, which gives the old skill back. Diablo II's own use of the item (its use message) is not sent.
++extern "C" int IBLIS_ModReadScrolls(void);              // engine/platform/Mods.cpp (0440)
++extern "C" int IBLIS_ModScrollTargeted(int nSkillId);   // engine/platform/Mods.cpp (0440)
++unsigned short __stdcall ITEMS_GetSuffixId(D2UnitStrc* pItem, int nSuffixNo); // 0x00627F80
++unsigned int __stdcall ITEMS_GetBaseCode(D2UnitStrc* hItem); // 0x00628590
++int __fastcall SOUNDINST_PlaySound(int nSoundId, D2UnitStrc* pUnit, int nDelay, int nArg3, int nArg4); // 0x004B9A00
++int __fastcall ITEM_GetItemUseSound(D2UnitStrc* pItem); // 0x004C1E20
++static int gnIblisReadSkill = -1;      // a targeted scroll's skill waiting for its click, -1 for none
++static int gnIblisReadOldSkill = -1;   // the right hand's skill before the read, and its owner
++static int gnIblisReadOldOwner = -1;
++static int gnIblisReadSwallow = 0;     // after the read's click: 1 the left button's hold and release, 2 the right's
++
++static void PLAYER_IblisReadRestore(D2UnitStrc* pPlayer)
++{
++    gnIblisReadSkill = -1;
++    if (!pPlayer || gnIblisReadOldSkill < 0)
++        return;
++    MSG_SendTwoDwords(0x3C, (unsigned int)gnIblisReadOldSkill, (unsigned int)gnIblisReadOldOwner);
++    SKILLS_SetRightActiveSkill(pPlayer, gnIblisReadOldSkill, gnIblisReadOldOwner);
++    gnIblisReadOldSkill = -1;
++}
++
++// the right hand's skill pressed and released at screen point nX, nY
++static void PLAYER_IblisReadCast(int nX, int nY)
++{
++    PLAYER_ClearCommandPending();
++    PLAYER_PlayerCommand(3, nX, nY, GAME_GetClickFlags());
++    PLAYER_ClearCommandPending();
++    PLAYER_PlayerCommand(5, nX, nY, GAME_GetClickFlags());
++}
++
++int __fastcall PLAYER_IblisReadScroll(D2UnitStrc* pItem)
++{
++    if (!pItem || pItem->dwUnitType != UNIT_ITEM || !IBLIS_ModReadScrolls())
++        return 0;
++    const D2BooksTxt* pBook = DATATBLS_GetBooksTxtRecord(ITEMS_GetSuffixId(pItem, 0));
++    if (!pBook || pBook->dwPSpell || pBook->dwScrollSkillId <= 0 || (unsigned int)pBook->dwScrollSpellCode != ITEMS_GetBaseCode(pItem))
++        return 0;
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    D2SkillStrc* pSkill = pPlayer ? SKILLS_GetHighestLevelSkillFromUnitAndId(pPlayer, pBook->dwScrollSkillId) : 0;
++    if (!pSkill)
++        return 0;
++    // a scroll that can't be read here (Diablo: a spell not for the town, a rune in town) does nothing and stays
++    if (PLRSKILLS_GetSkillUseState(pPlayer, pSkill))
++        return 1;
++    const D2SkillsTxt* pSkillsTxt = SKILLS_GetSkillsTxtRecordFromSkill(pSkill);
++    if (UNITS_GetRoom(pPlayer) && DUNGEON_IsRoomInTown(UNITS_GetRoom(pPlayer))
++        && (!pSkillsTxt || !(pSkillsTxt->nFlags[0] & gdwBitMasks[8])))   // skills.txt InTown (the town spells Diablo reads there)
++        return 1;
++    SOUNDINST_PlaySound(ITEM_GetItemUseSound(pItem), 0, 0, 0, 0);
++    if (gnIblisReadSkill < 0)   // not already waiting for another scroll's click: the hand's skill to give back
++    {
++        D2SkillStrc* pOld = UNITS_GetRightSkill(pPlayer);
++        gnIblisReadOldSkill = pOld ? SKILLS_GetSkillIdFromSkill(pOld, __FILE__, __LINE__) : -1;
++        gnIblisReadOldOwner = pOld ? SKILLS_GetOwnerGUIDFromSkill(pOld) : -1;
++    }
++    const int nOwner = SKILLS_GetOwnerGUIDFromSkill(pSkill);
++    MSG_SendTwoDwords(0x3C, (unsigned int)pBook->dwScrollSkillId, (unsigned int)nOwner);
++    SKILLS_SetRightActiveSkill(pPlayer, pBook->dwScrollSkillId, nOwner);
++    if (IBLIS_ModScrollTargeted(pBook->dwScrollSkillId))
++    {
++        gnIblisReadSkill = pBook->dwScrollSkillId;
++        return 1;
++    }
++    gnIblisReadSkill = -1;
++    PLAYER_IblisReadCast(sub_00468730(), sub_00468740());
++    PLAYER_IblisReadRestore(pPlayer);
++    return 1;
++}
++
+ // 0x00462D00
+ int __fastcall PLAYER_PlayerCommand(int nCommand, int nX, int nY, int nKeyFlags)
+ {
++    // Iblis Engine (0440): a targeted scroll's click (above)
++    if (gnIblisReadSwallow)
++    {
++        const int bLeft = gnIblisReadSwallow == 1;
++        if ((bLeft && (nCommand == 1 || nCommand == 2)) || (!bLeft && (nCommand == 4 || nCommand == 5)))
++        {
++            if (nCommand == 2 || nCommand == 5)
++                gnIblisReadSwallow = 0;
++            return 1;
++        }
++        gnIblisReadSwallow = 0;
++    }
++    if (gnIblisReadSkill >= 0 && (nCommand == 0 || nCommand == 3) && !GAME_GetUIVarState(9))
++    {
++        D2UnitStrc* pReader = CUNIT_GetPlayerUnit();
++        D2SkillStrc* pHand = pReader ? UNITS_GetRightSkill(pReader) : 0;
++        const int bStill = pHand && SKILLS_GetSkillIdFromSkill(pHand, __FILE__, __LINE__) == gnIblisReadSkill;
++        gnIblisReadSkill = -1;
++        if (nCommand == 0 && bStill)
++            PLAYER_IblisReadCast(nX, nY);
++        PLAYER_IblisReadRestore(pReader);
++        gnIblisReadSwallow = nCommand == 0 ? 1 : 2;
++        return 1;
++    }
+     if (GAME_GetUIVarState(9))
+         return 0;
+ 

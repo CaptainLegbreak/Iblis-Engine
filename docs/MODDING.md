@@ -1026,6 +1026,15 @@ A mod's skill can be a scroll's (engine/patches/0061-mod-scroll-skills.patch): a
 113. Carrying such items puts the skill in the player's skill list with their count, as Diablo II does for its scrolls of
 Town Portal, and each cast that does something uses one of them up (a native behaviour's by its result; a cast on a
 spell's own do function whenever it reaches it, engine/patches/0062-scroll-missile-spells.patch). The Darkening's Hellfire runes are the example.
+A mod's top-level `"readScrolls": { "targeted": ["skill", ...] }` (engine/patches/0440-read-scrolls.patch) has such
+scrolls read as Diablo I reads them: a right click on one in the inventory, or its use from the belt (a click on the
+slot or its key), readies its scroll skill in the right hand. A skill the list doesn't name is cast at once at the
+cursor and the hand's skill given back; one it names waits, as Diablo's targeting cursor does, for the next left click
+on the map, which casts it there, or a right click, which gives the old skill back with the scroll kept. A scroll whose
+skill can't be used where the player stands (Diablo II's own test, and skills.txt `InTown` in a town) does nothing and
+stays. It covers the items whose books.txt row (their first magic suffix) has a `ScrollSkill` and no `pSpell`;
+Diablo II's scrolls of Identify and Town Portal and the rows that say a `pSpell` keep Diablo II's use. Without the key,
+a right click on such a scroll sends Diablo II's use message, which does nothing for it.
 
 A mod's items can be used in its native code (engine/patches/0054-item-use.patch; framework step D7). An `item.use`
 behaviour registered under an item's code (case-blind, its three or four letters) runs on the server when a player
