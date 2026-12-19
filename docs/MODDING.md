@@ -526,6 +526,13 @@ the create screen for at most eight.
 - **Walking in towns** (`"townWalk": true`, engine/patches/0308-town-walk.patch): the class walks in a town when told
   to run, with its town walk; outside towns it runs as any class. Diablo has no run, and its players walk through
   Tristram with their town walk, so the Darkening's Diablo classes say it.
+- **Mirrored Blades' swings and weapon copies** (`"mirrorModes": ["S3", "S4"]`,
+  engine/patches/0278-mirrored-blades.patch): two player modes (not SC, DD or SQ) whose art draws D2R's two swings of a
+  skill with client start 57 (Mirrored Blades' A1 and A2). The cast's sequence plays the cast mode; the class is drawn
+  with the mode of the swing the client start picked, and its components S5 to S8 with the look of the weapon held
+  (items' gfx code, the right hand's, else the left's), the first as many as the cast has copies (calc5 less one, at
+  most cltcalc2). Give both modes' COFs and animdata the sequence's frame count for each weapon class. The Resurrected
+  mod's Warlock says it.
 - **Charges at the class's own level** (`"chargesAtOwnLevel": true`, engine/patches/0325-diablo-staves.patch): a
   charged skill (an item's charges) casts at the player's own level in that skill, with his items' bonus to it, at
   least 1, in place of the charges' level. Diablo casts a staff's spell at the player's level in it, so the Darkening's

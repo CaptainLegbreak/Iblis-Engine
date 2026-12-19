@@ -1,0 +1,170 @@
+diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.cpp
+--- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-18 18:11:32.751504768 -0800
++++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-18 18:12:21.224661625 -0800
+@@ -2039,6 +2039,27 @@
+ }
+ 
+ // 0x004DB7B0
++// Iblis Engine (engine/patches/0278): D2R draws Mirrored Blades' cast with its own animation (A1 or A2, the swing client
++// start 57 picks: D2Client/SKILLS/Skills.cpp) and up to four copies of the weapon on the Warlock's rig (D2R's
++// "mirrored attachments", cltcalc2 of them, faded in and out by the animation's timeline). A class whose manifest names
++// two modes for them ("mirrorModes", engine/platform/Mods.cpp) draws the cast's sequence, which plays the cast mode, with
++// the swing's mode, and its components S5 to S8 as those copies: the weapon's look, the first as many as the cast has.
++// Returns the mode to draw (nMode when nothing applies); with pnMirrors, also the cast's mirror count.
++extern "C" int IBLIS_ModClassMirrorModes(int nClass, int* pnSwingA, int* pnSwingB);
++extern "C" int SKILLS_IblisMirrorCast(D2UnitStrc* pUnit, int* pnSwing, int* pnMirrors);
++static int GFXUTIL_IblisMirrorMode(D2UnitStrc* pUnit, int nClass, int nMode, int* pnMirrors)
++{
++    int nSwingA = 0;
++    int nSwingB = 0;
++    int nSwing = 0;
++    int nMirrors = 0;
++    if (!IBLIS_ModClassMirrorModes(nClass, &nSwingA, &nSwingB) || !SKILLS_IblisMirrorCast(pUnit, &nSwing, &nMirrors))
++        return nMode;
++    if (pnMirrors)
++        *pnMirrors = nMirrors;
++    return nSwing ? nSwingB : nSwingA;
++}
++
+ static int __stdcall GFXUTIL_ResolveUnitCelContext(D2UnitStrc* pUnit, D2GfxDataStrc* pToken, int nMode, int* pItemId)
+ {
+     int nType = 6;
+@@ -2051,7 +2072,13 @@
+         pToken->nUnitType = nType;
+         pToken->nUnitIndex = nClass;
+         if (nMode == -1)
++        {
+             nMode = nAnimMode;
++            // Iblis Engine (engine/patches/0278): a cast of a skill with client start 57 (Mirrored Blades) is drawn
++            // with the swing the start picked, on the modes the class's art names for D2R's two swings
++            if (nType == UNIT_PLAYER && nMode == 10)   // the cast mode, which the sequence plays
++                nMode = GFXUTIL_IblisMirrorMode(pUnit, nClass, nMode, 0);
++        }
+         pToken->nMode = nMode;
+     }
+     else
+@@ -2112,6 +2139,25 @@
+             D2ArmorCompsStrc tComps;
+             GFXUTIL_GetArmorComponents(pUnit, pInventory, nType, &tComps.n0);
+             D2UnitStrc* pItem = INVENTORY_GetCompositItem(pInventory, pToken->nComponent);
++            // Iblis Engine (engine/patches/0278): Mirrored Blades' weapon copies on S5 to S8 (GFXUTIL_IblisMirrorMode)
++            if (pToken->nComponent >= 12 && pToken->nComponent <= 15 && pToken->nMode != 10)
++            {
++                int nMirrors = -1;
++                if (GFXUTIL_IblisMirrorMode(pUnit, pToken->nUnitIndex, 10, &nMirrors) == pToken->nMode && nMirrors >= 0)
++                {
++                    if (pToken->nComponent - 12 >= nMirrors)
++                        return 0;
++                    D2UnitStrc* pWeapon = INVENTORY_GetCompositItem(pInventory, 5);
++                    if (!pWeapon || !ITEMS_CanBeEquipped(pWeapon) || !ITEMS_CheckItemTypeIdByItemId(pWeapon->dwClassId, 45))
++                        pWeapon = INVENTORY_GetCompositItem(pInventory, 6);
++                    if (!pWeapon || !ITEMS_CanBeEquipped(pWeapon) || !ITEMS_CheckItemTypeIdByItemId(pWeapon->dwClassId, 45))
++                        return 0;
++                    pToken->dwArmorType = ITEMS_GetAltGfx(pWeapon);
++                    if (!pToken->dwArmorType)
++                        return 0;
++                    break;
++                }
++            }
+             if (COMPOSIT_IsArmorComponent(pToken->nComponent))
+             {
+                 if (pToken->nComponent == 1 && IBLIS_ModClassWholeSprite(pToken->nUnitIndex))
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-18 18:11:32.752505497 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-18 18:12:21.228622912 -0800
+@@ -3020,6 +3020,95 @@
+ // rate than the server. The effect list is not ported.
+ static const int gbIblisCltSt59 = (gpfnClientSkillStartFuncs[59] ? 0 : (gpfnClientSkillStartFuncs[59] = (CLIENTSKILLSTARTFN)&SKILLS_EvaluateClientSkillCalc, 1));
+ 
++// Iblis Engine (engine/patches/0278): D2R's client start 57 (Mirrored Blades). In 3.4's build 95032 (0x1401FE910, read
++// from the retail image) it evaluates the skill's calc5 (its attacks); with at least one, the cast shows that many less
++// one mirror images of the weapon, at most cltcalc2 (4), queued in the client's effect list with one bit of the unit's
++// seed, which picks the swing (D2R's animations A1 or A2); then it runs client start 27's function (0x1401CF860,
++// 1.14d's SKILLS_EvaluateClientSkillCalc): cltcalc1 as the swing's attack rate, Mirrored Blades' clc3, the value the
++// server's start 68 gives. The effect list is not ported: the cast's mirror count and swing are kept here by unit, for
++// the drawing (D2Client/ENGINE/GfxUtil.cpp, GFXUTIL_IblisMirrorMode). D2R skips the images when its 0x1402D7410 says so
++// for the unit; that check is not ported.
++extern "C" int IBLIS_SkillExtraCalc(int nSkillId, int nCalc);   // D2Common/DATATBLS/DataTbls.cpp: D2R's calc5-calc10
++
++struct IblisMirrorCastStrc
++{
++    unsigned int dwUnitId;
++    int nSkillId;
++    int nSwing;    // 0: D2R's A1, 1: its A2
++    int nMirrors;
++};
++
++static IblisMirrorCastStrc gaIblisMirrorCasts[32];
++static int gnIblisMirrorNext;
++
++static int __fastcall SKILLS_CltSt57_MirroredBlades(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = DATATBLS_GetSkillsTxtRecord(nSkillId);
++    if (pUnit && pSkillsTxtRecord)
++    {
++        int nMirrors = 0;
++        const int nOffset = IBLIS_SkillExtraCalc(nSkillId, 5);
++        const int nAttacks = nOffset >= 0 ? SKILLS_EvaluateSkillFormula(pUnit, nOffset, nSkillId, nSkillLevel) : 0;
++        if (nAttacks > 0)
++        {
++            const int nMax = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCltCalc[1], nSkillId, nSkillLevel);
++            nMirrors = nAttacks - 1;
++            if (nMirrors > nMax)
++                nMirrors = nMax;
++            if (nMirrors < 0)
++                nMirrors = 0;
++        }
++
++        IblisMirrorCastStrc* pCast = 0;
++        for (int i = 0; i < 32; ++i)
++        {
++            if (gaIblisMirrorCasts[i].dwUnitId == pUnit->dwUnitId && gaIblisMirrorCasts[i].nSkillId)
++            {
++                pCast = &gaIblisMirrorCasts[i];
++                break;
++            }
++        }
++        if (!pCast)
++        {
++            pCast = &gaIblisMirrorCasts[gnIblisMirrorNext];
++            gnIblisMirrorNext = (gnIblisMirrorNext + 1) & 31;
++        }
++        pCast->dwUnitId = pUnit->dwUnitId;
++        pCast->nSkillId = nSkillId;
++        pCast->nSwing = SEED_RollRandomNumber(&pUnit->pSeed) & 1;
++        pCast->nMirrors = nMirrors;
++    }
++
++    return SKILLS_EvaluateClientSkillCalc(pUnit, nSkillId, nSkillLevel);
++}
++
++static const int gbIblisCltSt57 = (gpfnClientSkillStartFuncs[57] ? 0 : (gpfnClientSkillStartFuncs[57] = (CLIENTSKILLSTARTFN)&SKILLS_CltSt57_MirroredBlades, 1));
++
++// The swing and mirror count of the player's cast of a skill with client start 57 (above), for the drawing: 1 with
++// them while that skill is his used skill and he plays its sequence, else 0.
++extern "C" int SKILLS_IblisMirrorCast(D2UnitStrc* pUnit, int* pnSwing, int* pnMirrors)
++{
++    if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER || pUnit->dwAnimMode != 18)   // the sequence mode
++        return 0;
++    D2SkillStrc* pSkill = UNITS_GetUsedSkill(pUnit);
++    const int nSkillId = pSkill ? SKILLS_GetSkillIdFromSkill(pSkill, ".\\SKILLS\\Skills.cpp", 0) : -1;
++    D2SkillsTxt* pSkillsTxtRecord = nSkillId >= 0 ? DATATBLS_GetSkillsTxtRecord(nSkillId) : 0;
++    if (!pSkillsTxtRecord || pSkillsTxtRecord->wStartFunc != 57)
++        return 0;
++    for (int i = 0; i < 32; ++i)
++    {
++        if (gaIblisMirrorCasts[i].dwUnitId == pUnit->dwUnitId && gaIblisMirrorCasts[i].nSkillId == nSkillId)
++        {
++            *pnSwing = gaIblisMirrorCasts[i].nSwing;
++            *pnMirrors = gaIblisMirrorCasts[i].nMirrors;
++            return 1;
++        }
++    }
++    *pnSwing = 0;
++    *pnMirrors = 0;
++    return 1;
++}
++
+ // Iblis Engine: D2R's client runs a periodic skill's client do on its own, every perdelay frames while the unit has
+ // the skill's aura state, as the server runs its server do (1.14d's client has no such run). Done here for the
+ // player units the client knows, and only for client do functions D2R added (past 1.14d's 96), so no 1.14d skill
