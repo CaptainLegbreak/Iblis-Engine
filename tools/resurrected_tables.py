@@ -2557,7 +2557,13 @@ def main():
                           'skillTabs': ['SkillCategoryWa1', 'SkillCategoryWa2', 'SkillCategoryWa3'],
                           'soundPrefix': 'warlock', 'figure': True},
                          **({'art': {'createScreen': 'data\\global\\ui\\FrontEnd\\warlock\\wk', 'skillIcons': 'Spells\\WaSkillicon',
-                                     'skillTree': 'Spells\\skltree_w_back', 'token': 'WK'}} if a.token.upper() == 'WK' else {}))],
+                                     'skillTree': 'Spells\\skltree_w_back', 'token': 'WK'},
+                             # D2R colours his weapon outline by the active hex (engine/patches/0280): the classic art's
+                             # three outline colours (ACT1 139, 143, 155) become each hex's band of
+                             # FX_T_gradientMap_Eldritch_hexAll_01 (IBLIS_WARLOCK_RENDER/HEX_OUTLINE.md, 2026-11-23)
+                             'hexOutline': {'indices': [139, 143, 155], 'hexbane': [63, 81, 85],
+                                            'hexsiphon': [146, 216, 161], 'hexpurge': [126, 131, 133]}}
+                            if a.token.upper() == 'WK' else {}))],
     }
     manifest['events'] = ['pandemonium']   # D2R's offline Pandemonium portals (engine/patches/0105)
     manifest['d2rMode'] = 'rotw'   # the owner's ruling (2026-12-08): the mod plays as D2R's Reign of the Warlock mode

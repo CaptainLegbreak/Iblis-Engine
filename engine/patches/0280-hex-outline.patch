@@ -1,0 +1,74 @@
+diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.cpp
+--- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-18 19:30:26.467839556 -0800
++++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-18 19:30:44.939940084 -0800
+@@ -1898,6 +1898,57 @@
+ 
+ extern "C" D2UnitStrc* GFXUTIL_IblisMirrorWeapon(D2UnitStrc* pUnit, int nComponent);   // Iblis Engine (0279), below
+ 
++// Iblis Engine (engine/patches/0280): D2R colours the Warlock's weapon outline by his active hex (warlock.json's
++// OutlineModelEffectParameters sample FX_T_gradientMap_Eldritch_hexAll_01, one band a hex). A class whose manifest gives
++// "hexOutline" names its weapon art's outline colours and, per state (hexbane, hexsiphon, hexpurge), the colours they
++// become: while the unit has one of those states, its weapon layers (RH, LH and the Mirrored Blades copies, not the
++// shield or off-hand book) draw through the item's own colour table with those entries replaced.
++extern "C" int IBLIS_ModClassHexOutline(int nClass, int nEntry, const char** pszState, const unsigned char** ppFrom,
++                                        const unsigned char** ppTo);
++static unsigned char* GFXUTIL_IblisHexOutline(D2UnitStrc* pUnit, int nBodyLoc, unsigned char* pBase)
++{
++    if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER || !sgptDataTables || !sgptDataTables->pStatesLinker)
++        return pBase;
++    if (nBodyLoc != 5 && nBodyLoc != 6 && !GFXUTIL_IblisMirrorWeapon(pUnit, nBodyLoc))
++        return pBase;
++    if (nBodyLoc == 6)
++    {
++        D2UnitStrc* pLeft = pUnit->pInventory ? INVENTORY_GetCompositItem(pUnit->pInventory, 6) : 0;
++        if (!pLeft || !ITEMS_CheckItemTypeIdByItemId(pLeft->dwClassId, 45))
++            return pBase;   // a shield or a book in the left hand keeps its colours
++    }
++    const char* szState = 0;
++    const unsigned char* pFrom = 0;
++    const unsigned char* pTo = 0;
++    int nCount = 0;
++    int nEntry = 0;
++    for (; (nCount = IBLIS_ModClassHexOutline(pUnit->dwClassId, nEntry, &szState, &pFrom, &pTo)) > 0; ++nEntry)
++    {
++        const int nState = FOG_GetLinkIndex(sgptDataTables->pStatesLinker, szState, 0);
++        if (nState >= 0 && STATES_CheckState(pUnit, nState))
++            break;
++    }
++    if (nCount <= 0)
++        return pBase;
++
++    struct CacheStrc { unsigned char* pBase; int nClass; int nEntry; unsigned char aTable[256]; };
++    static CacheStrc aCache[16];
++    static int nNext;
++    for (int i = 0; i < 16; ++i)
++        if (aCache[i].nClass == (int)pUnit->dwClassId + 1 && aCache[i].nEntry == nEntry && aCache[i].pBase == pBase)
++            return aCache[i].aTable;
++    CacheStrc& tSlot = aCache[nNext];
++    nNext = (nNext + 1) & 15;
++    for (int i = 0; i < 256; ++i)
++        tSlot.aTable[i] = pBase ? pBase[i] : (unsigned char)i;
++    for (int i = 0; i < nCount; ++i)
++        tSlot.aTable[pFrom[i]] = pTo[i];
++    tSlot.pBase = pBase;
++    tSlot.nClass = (int)pUnit->dwClassId + 1;
++    tSlot.nEntry = nEntry;
++    return tSlot.aTable;
++}
++
+ // 0x004DB570
+ D2_INTPTR __fastcall GFXUTIL_GetBodyLocItemShift(D2UnitStrc* pUnit, int nBodyLoc, D2_INTPTR nDefault)
+ {
+@@ -1941,10 +1992,11 @@
+                 const D2_INTPTR nResult = ITEMS_GetColor(pUnit, pItem, &nShift, 0);
+                 if (nResult)
+                 {
+-                    return nResult;
++                    return (D2_INTPTR)GFXUTIL_IblisHexOutline(pUnit, nBodyLoc, (unsigned char*)nResult);   // Iblis Engine (0280)
+                 }
+             }
+         }
++        return (D2_INTPTR)GFXUTIL_IblisHexOutline(pUnit, nBodyLoc, (unsigned char*)nDefault);   // Iblis Engine (0280)
+     }
+ 
+     return nDefault;

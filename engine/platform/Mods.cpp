@@ -119,6 +119,9 @@ struct ModClass
     int nTownWalkStep = 0;         // "townWalkStep", "townRunStep": ms a step of 2 x 2 sub-tiles takes walking and
     int nTownRunStep = 0;          // running in a town whose place sets none (Diablo II's towns); 0 for Diablo II's (0439)
     int aMirrorModes[2] = {0, 0};  // "mirrorModes": the player modes drawing D2R's two Mirrored Blades swings, 0 none (0278)
+    struct HexOutline { std::string sState; std::vector<unsigned char> aTo; };
+    std::vector<unsigned char> aHexOutlineFrom;   // "hexOutline" "indices": the weapon art's outline colours (0280)
+    std::vector<HexOutline> aHexOutline;          // per state, the colours they become while the unit has it (0280)
     bool bChargesOwnLevel = false;   // "chargesAtOwnLevel": true: its charged skills cast at its own level in them (Diablo's staves) (0325)
     bool bNoArrows = false;        // "bowsNeedNoArrows": true: its bows shoot with no arrows, none spent (Diablo's bows) (0324)
     int nSpellManaPercent = 100;   // "spellManaPercent": the part of a skill's mana cost it pays, before the row's minmana (0312)
@@ -1896,6 +1899,34 @@ void ReadManifest(Mod& tMod)
                         Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"" + szKey + "\" that isn't a whole number of milliseconds from 40 to 4000.");
                     (szKey[4] == 'W' ? tClass.nTownWalkStep : tClass.nTownRunStep) = (int)pStep->fValue;
                 }
+            if (const Json* pHex = tItem.Get("hexOutline"))
+            {
+                const std::string sBad = "The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"hexOutline\" that isn't "
+                    "{\"indices\": [up to 8 colours 1-255], \"<state>\": [as many colours], ...}.";
+                const Json* pFrom = pHex->eType == Json::Object ? pHex->Get("indices") : nullptr;
+                if (!pFrom || pFrom->eType != Json::Array || pFrom->aItems.empty() || pFrom->aItems.size() > 8)
+                    Fail(sBad);
+                auto Colours = [&](const Json& tList, std::vector<unsigned char>& aOut) {
+                    if (tList.eType != Json::Array || tList.aItems.size() != pFrom->aItems.size())
+                        Fail(sBad);
+                    for (const Json& tValue : tList.aItems)
+                    {
+                        if (tValue.eType != Json::Number || tValue.fValue < 1 || tValue.fValue > 255 || tValue.fValue != (int)tValue.fValue)
+                            Fail(sBad);
+                        aOut.push_back((unsigned char)tValue.fValue);
+                    }
+                };
+                Colours(*pFrom, tClass.aHexOutlineFrom);
+                for (const auto& tMember : pHex->aMembers)
+                {
+                    if (tMember.first == "indices")
+                        continue;
+                    ModClass::HexOutline tEntry;
+                    tEntry.sState = tMember.first;
+                    Colours(tMember.second, tEntry.aTo);
+                    tClass.aHexOutline.push_back(tEntry);
+                }
+            }
             if (const Json* pMirrorModes = tItem.Get("mirrorModes"))
             {
                 static const char* const aszModes[19] = {"DT", "NU", "WL", "RN", "GH", "TN", "TW", "A1", "A2", "BL", "SC",
@@ -3590,6 +3621,21 @@ extern "C" int IBLIS_ModClassTownStep(int nClass, int bRun)
 {
     const ModClass* pClass = nClass >= 7 ? ModClassAt(nClass) : nullptr;
     return pClass ? (bRun ? pClass->nTownRunStep : pClass->nTownWalkStep) : 0;
+}
+
+// A class's hex outline (engine/patches/0280, D2Client/ENGINE/GfxUtil.cpp): its nEntry-th state, the outline colours
+// and the colours they become while a unit has that state; the count of colours, 0 past the last entry or for a class
+// without "hexOutline".
+extern "C" int IBLIS_ModClassHexOutline(int nClass, int nEntry, const char** pszState, const unsigned char** ppFrom,
+                                        const unsigned char** ppTo)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    if (!pClass || nEntry < 0 || nEntry >= (int)pClass->aHexOutline.size())
+        return 0;
+    *pszState = pClass->aHexOutline[nEntry].sState.c_str();
+    *ppFrom = pClass->aHexOutlineFrom.data();
+    *ppTo = pClass->aHexOutline[nEntry].aTo.data();
+    return (int)pClass->aHexOutlineFrom.size();
 }
 
 // The two modes a class's art draws D2R's Mirrored Blades swings with ("mirrorModes": ["S3", "S4"], its A1 and A2), 1
