@@ -260,6 +260,12 @@ and their saves go both ways.**
 Not on Linux yet: cinematics (1.14d's Bink library is Windows'; they are skipped, as 1.14d does with `-w`), 3D
 sound and EAX, and the clipboard and IME.
 
+Mods on Linux (Dec 18 2026): a mod packed as `Mods/<id>.zip` unpacks there too. Before, Storm's zlib stopped at
+"Can't unpack manifest.json": Mods.cpp's copy of its `z_stream` had `unsigned long` fields, 8 bytes on Linux, where
+Storm's zlib, built with the game's `D2_ULONG` (4 bytes on both), has 4, so `inflateInit2_` refused the size; the
+fields are `std::uint32_t` now. A mod with native code (a converter or behaviour library, such as Iblis: The
+Darkening's) ships Windows DLLs only, so it doesn't load on Linux yet: the engine says which library failed.
+
 A project's own tools: `engine/linux.sh` can add `NAME=SOURCE` entries to `TOOLS`. Each is a program built as the
 replay runner is: the source is compiled as the replay cases are, and linked with the game's objects and
 `tools/replay/engine.cpp`, which binds the game's functions. It comes out as `OUT/NAME`. Iblis Engine's game

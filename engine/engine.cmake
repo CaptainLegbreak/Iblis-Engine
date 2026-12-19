@@ -11,6 +11,8 @@ target_sources(IblisPlatform PRIVATE ${CMAKE_SOURCE_DIR}/engine/platform/Crossro
 target_sources(IblisPlatform PRIVATE ${CMAKE_SOURCE_DIR}/engine/platform/GameServer.cpp)
 # The game server's security fixes (docs/SECURITY.md)
 target_sources(IblisPlatform PRIVATE ${CMAKE_SOURCE_DIR}/engine/platform/Security.cpp ${CMAKE_SOURCE_DIR}/engine/platform/Desync.cpp)
+# The player's game files looked for before the game starts (docs/ROADMAP.md, M8; engine/patches/0441).
+target_sources(IblisPlatform PRIVATE ${CMAKE_SOURCE_DIR}/engine/platform/GameFiles.cpp)
 target_link_libraries(IblisPlatform PRIVATE ws2_32)
 # The engine's own crash log (docs/ENGINE_CRASHLOG.md): a static object that installs itself, so it goes into the exe
 # directly (in a library nothing would pull it in).

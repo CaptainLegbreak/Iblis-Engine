@@ -50,22 +50,25 @@ namespace stormzlib
 {
 typedef void* (__fastcall* alloc_func)(void* opaque, unsigned int items, unsigned int size);
 typedef void (__fastcall* free_func)(void* opaque, void* address);
+// Storm's zlib's (Source/Storm/zlib/zlib.h): its uLong fields are D2_ULONG, 32 bits on every platform (the Linux build
+// makes it unsigned int), so std::uint32_t here, where unsigned long was 64 bits on Linux and inflateInit2_ refused the
+// stream's size: no zipped mod could load there
 struct z_stream
 {
     unsigned char* next_in;
     unsigned int avail_in;
-    unsigned long total_in;
+    std::uint32_t total_in;
     unsigned char* next_out;
     unsigned int avail_out;
-    unsigned long total_out;
+    std::uint32_t total_out;
     char* msg;
     void* state;
     alloc_func zalloc;
     free_func zfree;
     void* opaque;
     int data_type;
-    unsigned long adler;
-    unsigned long reserved;
+    std::uint32_t adler;
+    std::uint32_t reserved;
 };
 }
 extern "C" int __fastcall inflateInit2_(stormzlib::z_stream* strm, int windowBits, const char* version, int stream_size);

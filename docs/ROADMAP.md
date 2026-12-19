@@ -44,6 +44,10 @@ Since Dec 2 2026 the engine is based on [Iblis-64](https://github.com/CaptainLeg
 raw 64-bit port and the 32-bit 1:1 port; the engine pulls from it. M0 to M2 and the 64-bit part of M7 are done
 there (the relinked exe, the replays, x64 play and TCP/IP against stock 1.14d); the engine's work starts at M3.
 
+M8's first release is 0.1.0 (Dec 18 2026, the owner's request): a Windows x64 and a Linux x64 download, the engine
+alone (docs/RELEASES.md). On start it checks for the ten MPQs the game can't start without and names the missing ones
+(engine/patches/0441). M8 is done for those two platforms; macOS and ARM downloads wait for their M7 builds.
+
 ## Ready to build on
 
 Feature work (M3 onward) waited until the engine was a base that can be changed safely: it links, it runs, and the

@@ -1,0 +1,20 @@
+--- a/Source/Main/Main.cpp	2026-12-18 20:55:14.012604985 -0800
++++ b/Source/Main/Main.cpp	2026-12-18 20:55:14.051331941 -0800
+@@ -518,6 +518,7 @@
+ extern "C" const char* IBLIS_CommandLineArgs(const char* szArgs);   // Iblis Engine (engine/platform/Settings.cpp)
+ 
+ // 0x004066E0
++extern "C" int IBLIS_CheckGameFiles(const char* szArgs);   // Iblis Engine: engine/platform/GameFiles.cpp (0441)
+ extern "C" int __stdcall WinMain(void* hInstance, void* hPrevInstance, char* lpCmdLine, int nShowCmd)
+ {
+     ghCurrentProcess = hInstance;
+@@ -527,6 +528,9 @@
+         const char* argv[2];
+         argv[0] = "d2server";
+         argv[1] = IBLIS_CommandLineArgs(lpCmdLine);   // Iblis Engine: and IblisEngine.ini's flags
++        // Iblis Engine (0441): the player's Diablo II files looked for first; a message names any it can't play without
++        if (!IBLIS_CheckGameFiles(argv[1]))
++            return 0;
+         MAIN_DenyProcessAccess();
+         GameInit(2, argv);
+     }
