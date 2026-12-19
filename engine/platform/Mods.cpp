@@ -116,6 +116,7 @@ struct ModClass
     bool bNoSkillPoints = false;
     int nBelt = -1;                // "belt": the belts.txt row (0 to 6) used while no belt is worn, -1 Diablo II's (0082)
     bool bTownWalk = false;        // "townWalk": true: in a town it walks, never runs (Diablo has no run) (0308)
+    int aMirrorModes[2] = {0, 0};  // "mirrorModes": the player modes drawing D2R's two Mirrored Blades swings, 0 none (0278)
     bool bChargesOwnLevel = false;   // "chargesAtOwnLevel": true: its charged skills cast at its own level in them (Diablo's staves) (0325)
     bool bNoArrows = false;        // "bowsNeedNoArrows": true: its bows shoot with no arrows, none spent (Diablo's bows) (0324)
     int nSpellManaPercent = 100;   // "spellManaPercent": the part of a skill's mana cost it pays, before the row's minmana (0312)
@@ -1886,6 +1887,24 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"townWalk\" that isn't true or false.");
                 tClass.bTownWalk = pTownWalk->bValue;
             }
+            if (const Json* pMirrorModes = tItem.Get("mirrorModes"))
+            {
+                static const char* const aszModes[19] = {"DT", "NU", "WL", "RN", "GH", "TN", "TW", "A1", "A2", "BL", "SC",
+                                                         "TH", "KK", "S1", "S2", "S3", "S4", "DD", "SQ"};
+                bool bGood = pMirrorModes->eType == Json::Array && pMirrorModes->aItems.size() == 2;
+                for (size_t i = 0; bGood && i < 2; ++i)
+                {
+                    const Json& tMode = pMirrorModes->aItems[i];
+                    int nFound = 0;
+                    for (int nMode = 1; nMode < 19 && tMode.eType == Json::String; ++nMode)
+                        if (nMode != 10 && nMode != 17 && nMode != 18 && _stricmp(tMode.sValue.c_str(), aszModes[nMode]) == 0)
+                            nFound = nMode;
+                    tClass.aMirrorModes[i] = nFound;
+                    bGood = nFound != 0;
+                }
+                if (!bGood)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"mirrorModes\" that isn't two player modes (\"S3\", \"S4\"), other than SC, DD and SQ.");
+            }
             if (const Json* pSpellMana = tItem.Get("spellManaPercent"))
             {
                 if (pSpellMana->eType != Json::Number || pSpellMana->fValue < 1 || pSpellMana->fValue > 1000 || pSpellMana->fValue != (int)pSpellMana->fValue)
@@ -3553,6 +3572,19 @@ extern "C" int IBLIS_ModClassTownWalk(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && pClass->bTownWalk ? 1 : 0;
+}
+
+// The two modes a class's art draws D2R's Mirrored Blades swings with ("mirrorModes": ["S3", "S4"], its A1 and A2), 1
+// with them; 0 for a class that names none, which draws the cast as 1.14d does. D2Client/ENGINE/GfxUtil.cpp
+// (engine/patches/0278)
+extern "C" int IBLIS_ModClassMirrorModes(int nClass, int* pnSwingA, int* pnSwingB)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    if (!pClass || !pClass->aMirrorModes[0])
+        return 0;
+    *pnSwingA = pClass->aMirrorModes[0];
+    *pnSwingB = pClass->aMirrorModes[1];
+    return 1;
 }
 
 // A skill's mana cost under a mod's rule (engine/patches/0312, D2Common/SKILLS/Skills.cpp IBLIS_SkillManaCost), in

@@ -171,7 +171,7 @@ function there, so its behaviour has to come from D2R's own (3.4) code or be wri
 | missile client hit 65 | miasmachains | `0x1401b5280` | verified (ported, engine/patches/0255) |
 | missile client do 67 | miasmaboltcloudmaker | `0x1401b6c00` | verified (1.14d's do 67 does the same) |
 | client start 56 | Consume | `0x1402b67e0` (engine/patches/0167); Iblis-Resurrected's priority list reads `0x1402b9880` | parked; `0x1402b9880` verified (a SkillsEMon.cpp function: one reading is wrong, to settle against the image) |
-| client start 57 | Mirrored Blades | `0x1402af700` | verified (not ported: it fills the used skill for client do 104) |
+| client start 57 | Mirrored Blades | `0x1402af700` | verified; 3.4's (0x1401FE910) ported in 0278: the swing and mirror count for the drawing, then start 27 |
 | client start 59 | Cleave, Goatman Cleave | `0x1402afa90` | verified (ported, engine/patches/0255: the same function as start 55) |
 | client start 61 | Bind Demon | `0x1402b68c0` | verified (not ported: D2R's effect lists, then `0x140230390`, not matched) |
 
@@ -267,7 +267,7 @@ each of those has a verified Iblis-Resurrected source. Ring of Fire is ported (e
 | Echoing Strike | **ported, in part** (0047) | server do 166 (parked, ported from its source); client do 104 (verified, not needed: the server's missiles reach the clients and are drawn); echoingstrike: missile server do 44 (verified; the return trip, 0073; its re-aim period, 0255); missile client do 75 (verified; 0255); missile damage 16 (loader, not ported) |
 | Blade Warp | **ported** (0047, 0048) | server do 166; bladewarp's server hit 42 (parked, ported from its source) |
 | Cleave | **ported** (0045) | server start 68 (written from its two calls); server do 164 (parked, ported from its source); client do 103 (verified, not ported: the client swings without it); client start 59 (verified; 0255) |
-| Mirrored Blades | **ported** (0047) | server start 68 (0045); server do 166; sequence 25 (0045); client do 104 (not ported) |
+| Mirrored Blades | **ported** (0047) | server start 68 (0045); server do 166; sequence 25 (0045); client start 57 (0278); client do 104 (not ported) |
 | Sigil Lethargy | **ported** (0033, 0256) | server do 157 (loader slot in 93847, written from the tables; 3.4's read from the retail image, 0256); client do 101 (parked) |
 | Miasma Bolt | **ported** (0042) | miasmaboltcloudmaker: missile server do 37 (verified); miasmaboltcloud: missile server do 41 (parked, ported from its source); miasmabolt: missile server hit 41 (written from what it creates) |
 | Sigil Rancor | **ported** (0033, 0256) | server do 157 (loader slot in 93847, written from the tables; 3.4's read from the retail image, 0256); client do 101 (parked) |
