@@ -11,6 +11,9 @@ spells\skltree_w_back.dc6); SELECT_DIR holds the create screen's eight wk*.dc6 f
 data\global\ui. ITEMS_DIR holds inventory and drop art (inv*.dc6, flp*.dc6), copied to data\global\items. Nothing here is committed: the art is the player's.
 
 Run tools/resurrected_tables.py with --token WK so the class uses the folder.
+Run it after resurrected_tables.py: when the folder has the S3 and S4 animations (Mirrored Blades' two swings) for
+every weapon class, it gives the mod's Warlock "mirrorModes" in manifest.json (engine/patches/0278); otherwise it
+takes the key out.
 
     python3 tools/resurrected_art.py --out MODS/iblis-resurrected --base TABLES_114D --legacy DIR [--legacy DIR ...]
 
@@ -23,7 +26,7 @@ first that has it, in any case. TABLES_114D is 1.14d's tables (as for resurrecte
 are listed. --chars is then optional. Nothing here is committed: the art is the player's.
 """
 import argparse
-import csv, os, shutil, struct, sys
+import csv, json, os, shutil, struct, sys
 
 
 LEGACY_ART = (
@@ -132,6 +135,26 @@ def main():
     os.makedirs(os.path.join(a.out, 'animdata'), exist_ok=True)
     with open(os.path.join(a.out, 'animdata', 'wk.txt'), 'w', newline='') as f:
         f.write('\r\n'.join(lines) + '\r\n')
+
+    # Mirrored Blades' swings (engine/patches/0278, manifest "mirrorModes"; 2026-12-19, Claude): once the folder has the
+    # S3 and S4 animations (D2R's A1 and A2) for every weapon class, the Warlock draws the skill's cast with them and
+    # its S5-S8 weapon copies. Without them the key stays out and the cast is drawn as before.
+    names = {n.lower() for n in os.listdir(cofs)}
+    have = all('wk%s%s.cof' % (m, wc) in names for m in ('s3', 's4')
+               for wc in ('1hs', '1ht', '2hs', '2ht', 'stf', 'bow', 'xbw'))
+    manifest = os.path.join(a.out, 'manifest.json')
+    if os.path.exists(manifest):
+        with open(manifest, encoding='utf-8') as f:
+            m = json.load(f)
+        for c in m.get('classes', []):
+            if c.get('art', {}).get('token', '').upper() == 'WK':
+                if have:
+                    c['mirrorModes'] = ['S3', 'S4']
+                else:
+                    c.pop('mirrorModes', None)
+        with open(manifest, 'w', encoding='utf-8') as f:
+            json.dump(m, f, indent=2)
+        print('Mirrored Blades swings: %s' % ('S3 and S4' if have else 'none (no S3/S4 animations)'))
 
     ui = 0
     for src, sub in ((a.ui, ''), (a.select, os.path.join('frontend', 'warlock'))):
