@@ -1,0 +1,44 @@
+--- a/Source/D2Common/Unknown_0064FAD0.cpp	2026-12-18 18:33:11.300723361 -0800
++++ b/Source/D2Common/Unknown_0064FAD0.cpp	2026-12-18 18:33:11.324366511 -0800
+@@ -449,6 +449,7 @@
+ 
+ extern "C" int IBLIS_ModLevelWalkStep(int nLevelId);   // engine/platform/Mods.cpp (0366)
+ extern "C" int IBLIS_ModLevelRunStep(int nLevelId);    // engine/platform/Mods.cpp (0371)
++extern "C" int IBLIS_ModClassTownStep(int nClass, int bRun);   // engine/platform/Mods.cpp (0439)
+ 
+ // Iblis Engine (engine/patches/0366): a player walking in a place with a "walkStep" moves as Diablo walks, square by
+ // square, each step the same time whatever its direction: the larger of the two axes advances 2 sub-tiles in walkStep
+@@ -466,6 +467,10 @@
+         nStep = IBLIS_ModLevelRunStep(DUNGEON_GetLevelIdFromRoom(pPath->pRoom));
+     else
+         return 0;
++    // Iblis Engine (0439): in a town whose place sets no step of its own (Diablo II's towns), a class's "townWalkStep"
++    // and "townRunStep" (Diablo's classes moving at Tristram's speeds there)
++    if (nStep <= 0 && DUNGEON_IsRoomInTown(pPath->pRoom))
++        nStep = IBLIS_ModClassTownStep(pUnit->dwClassId, pUnit->dwAnimMode == PLRMODE_RUN);
+     const int nMax = D2_MAX(D2_ABS(nX), D2_ABS(nY));
+     if (nStep <= 0 || nMax <= 0)
+         return 0;
+--- a/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-18 18:33:11.301983799 -0800
++++ b/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-18 18:33:11.324732242 -0800
+@@ -608,6 +608,7 @@
+ // 0x0057F090
+ extern "C" int IBLIS_ModLevelWalkOnly(int nLevelId);   // Iblis Engine: engine/platform/Mods.cpp (0315)
+ extern "C" int IBLIS_ModLevelRunStep(int nLevelId);    // Iblis Engine: engine/platform/Mods.cpp (0371)
++extern "C" int IBLIS_ModClassTownStep(int nClass, int bRun);   // Iblis Engine: engine/platform/Mods.cpp (0439)
+ 
+ static void __stdcall PLRMODE_StartMovement(D2GameStrc* ptGame, D2UnitStrc* pPlayer, int nMode)
+ {
+@@ -622,9 +623,11 @@
+         // Iblis Engine (0308): a class that says "townWalk" walks in a town, with its town walk, when told to run
+         // Iblis Engine (0315): and every player walks in a place that says "walkOnly" (Diablo's dungeons)
+         // Iblis Engine (0371): but runs in a town place with a "runStep" (Hellfire's town jog), drawn with its town walk
++        // Iblis Engine (0439): and in any town where its class says "townRunStep" (Diablo's classes in Diablo II's towns)
+         if (STATLIST_UnitGetStatValue(pPlayer, STAT_STAMINA, 0)
+             && !(IBLIS_ModClassTownWalk(pPlayer->dwClassId) && DUNGEON_IsRoomInTown(UNITS_GetRoom(pPlayer))
+-                 && !IBLIS_ModLevelRunStep(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer))))
++                 && !IBLIS_ModLevelRunStep(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer)))
++                 && !IBLIS_ModClassTownStep(pPlayer->dwClassId, 1))
+             && !(UNITS_GetRoom(pPlayer) && IBLIS_ModLevelWalkOnly(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer)))))
+         {
+             break;

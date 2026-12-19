@@ -532,6 +532,11 @@ the create screen for at most eight.
 - **Walking in towns** (`"townWalk": true`, engine/patches/0308-town-walk.patch): the class walks in a town when told
   to run, with its town walk; outside towns it runs as any class. Diablo has no run, and its players walk through
   Tristram with their town walk, so the Darkening's Diablo classes say it.
+- **Its speeds in towns** (`"townWalkStep"` and `"townRunStep"`: milliseconds, 40 to 4000;
+  engine/patches/0439-class-town-steps.patch): in a town whose place sets no `walkStep` or `runStep` of its own (Diablo
+  II's towns), a player of the class steps as a place's `walkStep` and `runStep` have him (2 x 2 sub-tiles in that
+  many milliseconds, below), and with `"townRunStep"` a `"townWalk"` class runs there, drawn with its town walk (0371).
+  A place's own steps come first. Without the keys, Diablo II's town speeds and 0308's walk.
 - **Mirrored Blades' swings and weapon copies** (`"mirrorModes": ["S3", "S4"]`,
   engine/patches/0278-mirrored-blades.patch): two player modes (not SC, DD or SQ) whose art draws D2R's two swings of a
   skill with client start 57 (Mirrored Blades' A1 and A2). The cast's sequence plays the cast mode; the class is drawn
