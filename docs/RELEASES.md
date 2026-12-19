@@ -38,6 +38,7 @@ The owner tags and publishes (sessions here can't push tags or create releases):
 
 ## Known limits (0.1.0)
 
-- Linux: built on glibc 2.39 (Ubuntu 24.04); no cinematics, 3D sound or EAX; mods with native code (Windows DLLs)
+- Linux: needs glibc 2.38 and GLIBCXX 3.4.30 (GCC 12) or newer, from `objdump -T` of the binary; SDL 3 is linked in.
+  Built on Ubuntu 24.04. No cinematics, 3D sound or EAX; mods with native code (Windows DLLs)
   don't load.
 - No macOS or ARM builds yet (M7).

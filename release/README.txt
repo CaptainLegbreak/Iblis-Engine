@@ -30,8 +30,8 @@ Linux (64-bit)
 1. Copy the .mpq files listed above from a Diablo II install into a folder (d2video.mpq too, if you have it), and put iblis-engine there.
    Letter case in the file names doesn't matter.
 2. Start it from that folder:  ./iblis-engine
-Saves are kept in ~/.local/share/IblisEngine/Diablo II/. Built on Ubuntu 24.04 (glibc 2.39): an older
-distribution may not start it. It plays with Windows players over TCP/IP and on Crossroads servers.
+Saves are kept in ~/.local/share/IblisEngine/Diablo II/. It needs glibc 2.38 and GCC 12's libstdc++ or newer:
+Ubuntu 24.04, Debian 13, Fedora 39 or later. SDL is built in, so nothing else needs installing. It plays with Windows players over TCP/IP and on Crossroads servers.
 Not on Linux yet: the cinematics (skipped), 3D sound and EAX.
 
 
