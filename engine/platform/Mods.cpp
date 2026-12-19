@@ -116,6 +116,8 @@ struct ModClass
     bool bNoSkillPoints = false;
     int nBelt = -1;                // "belt": the belts.txt row (0 to 6) used while no belt is worn, -1 Diablo II's (0082)
     bool bTownWalk = false;        // "townWalk": true: in a town it walks, never runs (Diablo has no run) (0308)
+    int nTownWalkStep = 0;         // "townWalkStep", "townRunStep": ms a step of 2 x 2 sub-tiles takes walking and
+    int nTownRunStep = 0;          // running in a town whose place sets none (Diablo II's towns); 0 for Diablo II's (0439)
     int aMirrorModes[2] = {0, 0};  // "mirrorModes": the player modes drawing D2R's two Mirrored Blades swings, 0 none (0278)
     bool bChargesOwnLevel = false;   // "chargesAtOwnLevel": true: its charged skills cast at its own level in them (Diablo's staves) (0325)
     bool bNoArrows = false;        // "bowsNeedNoArrows": true: its bows shoot with no arrows, none spent (Diablo's bows) (0324)
@@ -1887,6 +1889,13 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"townWalk\" that isn't true or false.");
                 tClass.bTownWalk = pTownWalk->bValue;
             }
+            for (const char* szKey : {"townWalkStep", "townRunStep"})   // (0439)
+                if (const Json* pStep = tItem.Get(szKey))
+                {
+                    if (pStep->eType != Json::Number || pStep->fValue < 40 || pStep->fValue > 4000 || pStep->fValue != (int)pStep->fValue)
+                        Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"" + szKey + "\" that isn't a whole number of milliseconds from 40 to 4000.");
+                    (szKey[4] == 'W' ? tClass.nTownWalkStep : tClass.nTownRunStep) = (int)pStep->fValue;
+                }
             if (const Json* pMirrorModes = tItem.Get("mirrorModes"))
             {
                 static const char* const aszModes[19] = {"DT", "NU", "WL", "RN", "GH", "TN", "TW", "A1", "A2", "BL", "SC",
@@ -3572,6 +3581,15 @@ extern "C" int IBLIS_ModClassTownWalk(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && pClass->bTownWalk ? 1 : 0;
+}
+
+// A class's step in a town whose place sets none ("townWalkStep", "townRunStep", 0439): the milliseconds a step of 2 x 2
+// sub-tiles takes walking (bRun 0) or running, as a place's walkStep and runStep; 0 for Diablo II's speeds (and, for the
+// run, Diablo II's rule: a "townWalk" class walks). D2Common's path step and D2Game's PLRMODE_StartMovement
+extern "C" int IBLIS_ModClassTownStep(int nClass, int bRun)
+{
+    const ModClass* pClass = nClass >= 7 ? ModClassAt(nClass) : nullptr;
+    return pClass ? (bRun ? pClass->nTownRunStep : pClass->nTownWalkStep) : 0;
 }
 
 // The two modes a class's art draws D2R's Mirrored Blades swings with ("mirrorModes": ["S3", "S4"], its A1 and A2), 1
