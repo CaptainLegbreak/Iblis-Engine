@@ -544,6 +544,12 @@ the create screen for at most eight.
   (items' gfx code, the right hand's, else the left's), the first as many as the cast has copies (calc5 less one, at
   most cltcalc2). Give both modes' COFs and animdata the sequence's frame count for each weapon class. The Resurrected
   mod's Warlock says it.
+- **Weapon outline by state** (`"hexOutline": {"indices": [139, 143, 155], "hexbane": [63, 81, 85], ...}`,
+  engine/patches/0280-hex-outline.patch): the palette colours of the outline the class's weapon art draws, and per
+  state (states.txt's name) the colours they become while a unit of the class has it; the first listed state the unit
+  has wins. Applies to the right- and left-hand weapon layers and the Mirrored Blades copies, through the item's own
+  colour table, not to shields or an off-hand book. D2R colours the Warlock's weapon outline by his hex this way; the
+  Resurrected mod's Warlock says it.
 - **Charges at the class's own level** (`"chargesAtOwnLevel": true`, engine/patches/0325-diablo-staves.patch): a
   charged skill (an item's charges) casts at the player's own level in that skill, with his items' bonus to it, at
   least 1, in place of the charges' level. Diablo casts a staff's spell at the player's level in it, so the Darkening's
