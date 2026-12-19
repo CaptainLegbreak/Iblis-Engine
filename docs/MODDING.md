@@ -490,6 +490,12 @@ the create screen for at most eight.
     (`…nu1`, `nu2`, `fw`, `nu3`, `bw` and the overlays `fws`, `nu3s`, `bws`).
   - `"skillIcons"` and `"skillTree"`: its skill icon file and skill tree panel, as names under `data\global\ui\`
     (`Spells\\WaSkillicon`), at most 29 characters.
+  - `"sharedSkillIcons"` (engine/patches/0438-shared-skill-icons.patch): a file for the skills of no class (Attack,
+    the scrolls and books of Identify and Town Portal, a mod's own skills of no class), drawn for this class's players
+    in place of `Spells\\Skillicon`, whose frame order it keeps (each skill's skilldesc `IconCel`). Without it, the
+    shared file as before; other classes' players always see the shared file. Since 0438 a skill of no class is drawn
+    from the shared file even when a mod adds classes (before, `SKILLS_GetClassIdFromSkillId`'s 7 for "no class" named
+    the first mod class, and its `skillIcons` file drew them).
   - Its animations' records go in `animdata\*.txt` (below).
 - **A spellbook panel** (`"skillPanel": "spellbook"`, engine/patches/0063-spellbook-panel.patch): the skill panel shows,
   as Diablo's spellbook does, the skills the player has that belong to no class and that skilldesc.txt puts on a page,

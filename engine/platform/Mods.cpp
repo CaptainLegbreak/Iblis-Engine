@@ -1757,8 +1757,8 @@ void ReadManifest(Mod& tMod)
                     if (tMember.second.eType != Json::String || (tMember.first != "createScreen" && tMember.first != "skillIcons" && tMember.first != "skillTree" && tMember.first != "token"
                         && tMember.first != "spellBook" && tMember.first != "spellBookTabs" && tMember.first != "spellBookIcons"
                         && tMember.first != "charSheet" && tMember.first != "charButtons" && tMember.first != "components"
-                        && tMember.first != "skillPickerFrames"))
-                        Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has art \"" + tMember.first + "\"; art is createScreen, skillIcons, skillTree, spellBook, spellBookTabs, spellBookIcons, charSheet, charButtons, components, skillPickerFrames (file names) or token (the two letters of its data\\global\\chars folder).");
+                        && tMember.first != "skillPickerFrames" && tMember.first != "sharedSkillIcons"))
+                        Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has art \"" + tMember.first + "\"; art is createScreen, skillIcons, sharedSkillIcons, skillTree, spellBook, spellBookTabs, spellBookIcons, charSheet, charButtons, components, skillPickerFrames (file names) or token (the two letters of its data\\global\\chars folder).");
                     tClass.aArt[tMember.first] = tMember.second.sValue;
                 }
             }

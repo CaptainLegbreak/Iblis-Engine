@@ -1,0 +1,86 @@
+--- a/Source/D2Client/UI/spellsel.cpp	2026-12-18 17:30:26.357337296 -0800
++++ b/Source/D2Client/UI/spellsel.cpp	2026-12-18 18:10:53.461126459 -0800
+@@ -161,6 +161,37 @@
+     return &gaSkillIconCels[IBLIS_ModClassBase(nClass)];
+ }
+ 
++// Iblis Engine (0438): a class a mod adds can name a file for the skills of no class too ("art": "sharedSkillIcons",
++// a name under data\global\ui\ in the shared Spells\Skillicon's frame order): its players see those skills (Attack, the
++// scrolls and books, a mod's own skills of no class) drawn from it; everyone else, and that class without the key,
++// from Spells\Skillicon as before
++static D2UiCelFileStrc gaModSharedSkillIconCels[32];
++extern "C" int IBLIS_ClientPlayerClass(void);
++static void* SPELLSEL_SharedSkillIconCel()
++{
++    const int nClass = IBLIS_ClientPlayerClass();   // the player unit's class (a mod class's own number)
++    if (nClass >= 7 && nClass < 32)
++    {
++        const char* szFile = IBLIS_ModClassArt(nClass, "sharedSkillIcons");
++        int nLength = 0;
++        while (szFile[nLength])
++            ++nLength;
++        if (nLength && nLength < (int)sizeof(gaModSharedSkillIconCels[0].szPath))
++        {
++            D2UiCelFileStrc* pSlot = &gaModSharedSkillIconCels[nClass];
++            if (!pSlot->pCelFile)
++            {
++                for (int i = 0; i <= nLength; ++i)
++                    pSlot->szPath[i] = szFile[i];
++                pSlot->pCelFile = GAME_LoadUiCelFile(pSlot->szPath);
++            }
++            if (pSlot->pCelFile)
++                return pSlot->pCelFile;
++        }
++    }
++    return gpSkillIconCel;
++}
++
+ // 0x004A8C00
+ void __cdecl SPELLSEL_FreeSkillIcons()
+ {
+@@ -183,6 +214,11 @@
+             ARCHIVE_FreeClientCellFile(gaModSkillIconCels[i].pCelFile);
+             gaModSkillIconCels[i].pCelFile = 0;
+         }
++        if (gaModSharedSkillIconCels[i].pCelFile)   // Iblis Engine (0438)
++        {
++            ARCHIVE_FreeClientCellFile(gaModSharedSkillIconCels[i].pCelFile);
++            gaModSharedSkillIconCels[i].pCelFile = 0;
++        }
+     }
+     for (int i = 0; i < 7; ++i)
+     {
+@@ -206,7 +242,9 @@
+ 
+     int nClass = pSkillsTxt->nSkillId;
+     nClass = SKILLS_GetClassIdFromSkillId(nClass);
+-    if (nClass >= 0 && nClass < DATATBLS_GetPlayerClassCount())
++    // Iblis Engine (0438): a skill of no class gets 7 from SKILLS_GetClassIdFromSkillId, which is no class only while
++    // the game has seven; with a mod's classes it is the first of them, whose file drew every skill of no class
++    if (pSkillsTxt->nCharClass >= 0 && nClass >= 0 && nClass < DATATBLS_GetPlayerClassCount())
+     {
+         D2UiCelFileStrc* pSlot = SPELLSEL_SkillIconSlot(nClass);
+         if (!pSlot->pCelFile)
+@@ -216,7 +254,7 @@
+         return pSlot->pCelFile;
+     }
+ 
+-    return gpSkillIconCel;
++    return SPELLSEL_SharedSkillIconCel();   // Iblis Engine (0438): gpSkillIconCel, or the player's class's own
+ }
+ 
+ // 0x004A8CE0
+@@ -1307,11 +1345,11 @@
+ void __fastcall SPELLSEL_DrawSkillSlot(D2SkillsTxt* skills,int owner,int charges,int state,int x,int y,int left) {
+  void* cell;
+  unsigned int classId=SKILLS_GetClassIdFromSkillId(skills->nSkillId);
+- if(classId<(unsigned int)DATATBLS_GetPlayerClassCount()) {
++ if(skills->nCharClass>=0 && classId<(unsigned int)DATATBLS_GetPlayerClassCount()) { // Iblis Engine (0438): as SPELLSEL_GetSkillIconCel
+   D2UiCelFileStrc* pSlot=SPELLSEL_SkillIconSlot(classId);
+   if(!pSlot->pCelFile)pSlot->pCelFile=GAME_LoadUiCelFile(pSlot->szPath);
+   cell=pSlot->pCelFile;
+- } else cell=gpSkillIconCel;
++ } else cell=SPELLSEL_SharedSkillIconCel(); // Iblis Engine (0438): gpSkillIconCel, or the player's class's own
+  int id=skills->nSkillId;
+  D2SkillsTxt* record;
+  if(id>=0 && id<sgptDataTables->nSkillsTxtRecordCount)record=&sgptDataTables->pSkillsTxt[id];else record=0;
