@@ -14,15 +14,16 @@ Iblis Engine plays like 1.14d. It adds only what a modern port needs, and leaves
 
 Everything else, including 1.14d's bugs, stays as it is. Gameplay changes belong in mods.
 
-**Status: in development, with no release yet.** A build made from this source plays, in single player and over TCP/IP,
+**Status: early releases (0.1.0, December 2026).** It plays, in single player and over TCP/IP,
 with mods and on Crossroads servers; its replay cases match stock 1.14d (docs/X64_REPLAY.md). Iblis: Resurrected and
 Iblis: The Darkening already run on it. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Playing
 
-There is no release to download yet (docs/ROADMAP.md, M8); until then, build it from source, below. Once there is,
-Iblis Engine is one program: put it next to your Diablo II: Lord of Destruction game files and run it, with nothing to
-build and nothing else to install.
+Download the release for your system from the repository's Releases page: Windows (64-bit) or Linux (64-bit). Iblis
+Engine is one program: put it next to your Diablo II: Lord of Destruction game files and run it, with nothing to build
+and nothing else to install. If it can't find the game's files, it says which ones are missing and where it looked.
+How a release is made: docs/RELEASES.md.
 
 It needs your own copy of the game: the MPQ archives of an installation of Diablo II: Lord of Destruction (any
 retail or digital copy, patched to 1.14d). Iblis Engine ships no game data.
