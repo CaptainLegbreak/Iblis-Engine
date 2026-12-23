@@ -5603,6 +5603,7 @@ static const char* const kIntColumns[][2] = {
     { "superuniques", "bindhpdiv" },          // 0267: and what its missing life percent is divided by for the bind chance (monpet calc4)
     { "skills", "manawhole" },               // 0312: 1: the row's cost at a level in whole points, the fraction dropped (Diablo's Fire Bolt)
     { "skills", "manacharlevel" },           // 0312: whole points of mana each character level adds (Diablo's Healing: 2)
+    { "skills", "leapover" },                // 0447: 1: a Leap-start skill aimed at a unit lands as far past it as he stood before it
     { "belts", "iblisbelttype1" },            // 0249: D2R's belts' default columns: the item type (its code, packed)
     { "belts", "iblisbelttype2" },
     { "belts", "iblisbelttype3" },
