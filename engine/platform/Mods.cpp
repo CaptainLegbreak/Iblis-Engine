@@ -2660,6 +2660,7 @@ static std::string& ItemSaveFolder();
 static int QuestMissile(const char* szMissile, int nSquareX, int nSquareY);   // 0346
 static int QuestPicture(const char* szKey);   // 0347
 static int QuestObjectAdd(const char* szObject, int nSquareX, int nSquareY);   // 0348
+static int QuestMonsterLeave(int nLevelId, const char* szMonster, const char* szSound, int nFrames);   // 0510
 static unsigned int QuestItemLaid(const char* szKey);   // 0351
 extern "C" int IBLIS_HitAttackerStat(const char* szStat);   // D2Game/UNIT/SUnitDmg.cpp (0359)
 extern "C" int IBLIS_HitAttackerLoseLife(int nLife);   // D2Game/UNIT/SUnitDmg.cpp (0360)
@@ -2898,6 +2899,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestMissile = &QuestMissile;   // 0346
         tEngine.QuestPicture = &QuestPicture;   // 0347
         tEngine.QuestObjectAdd = &QuestObjectAdd;   // 0348
+        tEngine.QuestMonsterLeave = &QuestMonsterLeave;   // 0510
         tEngine.QuestItemLaid = &QuestItemLaid;   // 0351
         tEngine.HitAttackerStat = &IBLIS_HitAttackerStat;   // 0359
         tEngine.HitAttackerLoseLife = &IBLIS_HitAttackerLoseLife;   // 0360
@@ -8133,6 +8135,8 @@ struct IblisQuestSide
     int (*pfnPicture)(void* pGame, void* pPlayer, const char* szKey);
     // since 0348: an object made on a sub-tile near the event (-1 out of play)
     int (*pfnObject)(void* pGame, void* pAt, int nX, int nY, const char* szObject);
+    // since 0510: a character of one monstats Id in a level of the game goes once nobody is talking with him, with a sound
+    int (*pfnLeave)(void* pGame, int nLevelId, const char* szMonster, int nSound, int nFrames);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -8441,6 +8445,20 @@ static int QuestSound(const char* szSound)
         return 0;
     const auto it = gaSoundByName.find(Lower(szSound));   // sounds.txt as the client loaded it
     return it != gaSoundByName.end() && it->second > 0 ? gpQuestSide->pfnSound(gpQuestSide->pGame, gpQuestSide->pPlayer, it->second) : 0;
+}
+// A quest's character leaves (engine/patches/0510): from a quest.event behaviour, every NpcStationary character of
+// monstats Id szMonster in level nLevelId of the event's game goes as 1.14d's Izual's spirit does: after nFrames (25 a second), once nobody
+// is talking with him, he plays his death mode, his art's own fading, and the level's players hear szSound (or null)
+static int QuestMonsterLeave(int nLevelId, const char* szMonster, const char* szSound, int nFrames)
+{
+    if (!szMonster || !*szMonster || nLevelId <= 0 || !gpQuestSide || !gpQuestSide->pfnLeave)
+        return 0;
+    const auto it = szSound ? gaSoundByName.find(Lower(szSound)) : gaSoundByName.end();
+    const int nGoing = gpQuestSide->pfnLeave(gpQuestSide->pGame, nLevelId, szMonster, it != gaSoundByName.end() ? it->second : 0, nFrames);
+    if (State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  quest: level " + std::to_string(nLevelId) + "'s " + szMonster + ": "
+            + std::to_string(nGoing) + " to leave\r\n");
+    return nGoing;
 }
 // QuestSound after nTicks of Diablo's game ticks (50 ms; 1 to 0xFFFF), as Diablo's sfxdelay (0344): the client holds it.
 static int QuestSoundLater(const char* szSound, int nTicks)
