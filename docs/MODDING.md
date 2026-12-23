@@ -1454,6 +1454,15 @@ Three things that work together (engine/patches/0504 to 0506); Iblis: Unearthed 
   while another is worn, on either weapon set: the first has to come off. `temperedColor` is the colour of a tempered item's
   name (11 purple; Diablo II's own is 10, dark green). The first mod in the load order with `"itemEffects"` has it.
 
+- **`worn.item`** (engine/patches/0292), named alike, is asked once for each different value of the stat among the items he
+  wears, with that value, so one stat can hold a different effect in each item (a mod's uniques, each with its own number), and
+  their texts come from `"itemEffects"` without `once`. Both kinds can also draw a number (`WornRandom`), read a stat of his or
+  of the other unit's (`WornStat`), cast a skill as Diablo II casts an item's own (`WornCast`), take mana or life
+  (`WornSpendMana`, `WornLoseLife`), ask whether he has a weapon and strikes with it (`WornWeapon`), give charges back
+  (`WornRecharge`), change the weapon's enhanced damage (`WornEnhance`), and raise the monster he killed or have it drop again
+  (`WornRaise`, `WornDropAgain`). A `skill.cast` and a `missile.move` behaviour can ask whether the caster or the missile's owner
+  wears such an item (`SkillWears`, `MissileOwnerWears`).
+
 An item can only keep what its stat's save bits hold: a negative `toblock`, for one, comes back as a large bonus, which is
 why the chance to block has its event.
 
@@ -1751,6 +1760,7 @@ The kinds of behaviour so far:
 | `level.fixture` | On the server, once a game, as a fixture whose `"ask"` names it is about to be made (engine/patches/0500) | `IblisFixtureAsk`: the fixture's id, the level, the difficulty, the game's seed and its packs of guards, which it may change; it returns 0 to leave the fixture out |
 | `cube.transmute` | On the server, when a player presses Transmute, before Diablo II's recipes (engine/patches/0504) | `IblisCubeUse`: the player and the cube's items; it answers with `CubeTemper` and returns 1, or 0 to leave the press |
 | `worn.effect` | On the server, as something happens to a player whose worn items give him the stat it is registered under, `worn:<Stat>` (engine/patches/0505) | `IblisWornEffect`: the event, the stat's value, his life and mana, the other unit, the damage, and eight ints kept for him while the game runs |
+| `worn.item` | As `worn.effect`, for each different value of the stat among his worn items (engine/patches/0292) | `IblisWornEffect`, `nEffect` that value |
 | `level.generate` | On the server and each client, when a Diablo I place whose `"d1"` names it as `"generate"` is first needed in a game | `IblisLevelRequest`: the level, the place's `param` and the game's seed; it writes the grid and the exits (see "Generated levels and exits") |
 
 `tests/mods/test-native` is the example: its library (the CMake target `test_native`) writes a line to ModLog.txt
