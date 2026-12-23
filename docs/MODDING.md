@@ -329,6 +329,16 @@ A mod's itemstatcost.txt can name two stats the engine reads by name on a player
 
 Iblis: Scions' Grit gives both, with faster hit recovery, through Ancestral Form's aurastats, so they count only in form.
 
+### A kill in a shape
+
+Three event functions for a stat's `kill` event (itemstatcost.txt `itemevent1` kill, `itemeventfunc1`, and `fCallback` 1 so a change of the stat registers it; engine/patches/0445). Each acts only while the killer is a player in a shape, a state with states.txt `restrict`:
+
+- **48**: gives back the stat's value as a percent of his maximum life (1.14d's 28 gives a flat amount).
+- **47**: the same for mana (1.14d's 17).
+- **46**: each timed shape state he is in ends the stat's value in frames later.
+
+Give the stats from a passive skill (it needs a `passivestate`, or 1.14d applies none of its passive stats) or from an aura. Iblis: Scions' Ancestral Fury gives all three.
+
 ### An apostrophe in a formula's name
 
 A formula names a row of another table in quotes, as `skill('Bash'.blvl)`. A name with an apostrophe in it is written with the apostrophe doubled: `skill('Taskmaster''s Blow'.blvl)` reads the level of the skill named Taskmaster's Blow (engine/patches/0443). 1.14d ends a name at the first `'`, so there it can't be named at all.
