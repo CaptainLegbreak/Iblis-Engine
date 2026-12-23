@@ -1301,6 +1301,33 @@ The last mod in the load order that names a path wins, before any mod's file of 
 looked up as any is (mods first, then the MPQs). Diablo II's unused townspeople have only the players' town animation
 (TN), and are monsters with a neutral one (NU) through this.
 
+## Tempering and items with named effects
+
+Three things that work together (engine/patches/0504 to 0506); Iblis: Unearthed uses all of them.
+
+- **The Horadric Cube** asks each native `cube.transmute` behaviour, in the order of their names, before Diablo II's
+  recipes. It gets the cube's items and may answer the press with `CubeTemper`: a copy of a rare in the cube, as a tempered
+  item (Diablo II's own quality 9, which nothing in 1.14d makes). It keeps the base, defense, etherealness, sockets, name
+  and class skills; up to a number of its affixes, picked at random, are rolled again with their lowest values raised;
+  properties are added. 1.14d's save has no room for a tempered item's affixes, only for what they give, so the level they
+  need is put on the item as `item_levelreq`.
+- **`worn.effect`**, registered as `worn:<Stat>`, is asked when a player whose worn items give him that stat hits, is hit,
+  is about to block, blocks, kills, drinks a potion or dies. It can scale the damage or the potion, change the chance to
+  block, keep the potion, heal, stun or destroy the item (`IblisWornEffect`, `WornHeal`, `WornStun`, `WornDestroy`).
+- **`"itemEffects"`** in the manifest names the stat that says which effect an item has (its value, 1 up):
+
+```json
+"itemEffects": { "stat": "item_tempered", "strings": "UnearthedTempered", "once": true, "temperedColor": 11 }
+```
+
+  The string `<strings><n>` is drawn on a line of its own under a rare, crafted or tempered item's name, and
+  `<strings><n>Text` (which may have several lines) among its properties. With `once`, an item with an effect can't be used
+  while another is worn, on either weapon set: the first has to come off. `temperedColor` is the colour of a tempered item's
+  name (11 purple; Diablo II's own is 10, dark green). The first mod in the load order with `"itemEffects"` has it.
+
+An item can only keep what its stat's save bits hold: a negative `toblock`, for one, comes back as a large bonus, which is
+why the chance to block has its event.
+
 ## Strings
 
 A mod adds or replaces the game's text with `strings/*.json`, read in file-name order, later mods last:
@@ -1593,6 +1620,8 @@ The kinds of behaviour so far:
 | `quest.event` | On the server, every one the mods register, in load order, whatever the place (engine/patches/0117; docs/QUESTS.md Q2): a player came into a level (and which exit of a Diablo I place he took), a monster died, a player picked up, dropped or used an item, or operated an object | `IblisQuestEvent`: the event, the player (id, name), the difficulty, the level, the previous level and the exit, the monster (its monstats Id, unique, superunique row), the item's code or the object's Name, the unit's id, the sub-tile and the level's corner; it answers nothing, and keeps its quests in its own state (`StateRead`, `StateWrite`); from it, and from `place.enter`, `ExitSet` opens, closes or restores a Diablo I place's exit and `WayInSet` a place's way in, for that game (engine/patches/0118); from `quest.event`, `QuestDrop`, `QuestSpawnMonster` and `QuestSound` make gold and an item, a monster or a sound near where the event happened (0121); a talk to a monster that can be talked to is an event too, with `QuestTalkTaken` to keep Diablo II's own talk from starting and `QuestText` to show a string in the talk box with its speech (0130), or in Diablo's quest box in a place that has it, with `QuestScroll` for Diablo's scroll speed (0131); a join event once a game, and `QuestLogSet` for a line of the player's quest log (0139); `QuestMonsterSwap` makes every monster of one monstats Id in a level of the game another, now and when rooms fill later (0140); `QuestMonsterKill` makes every monster of one monstats Id there now in a level of the game die with no killer, its treasure dropped or not (0335); `QuestItemRemove`, from a drop event, takes the dropped item off the ground once the event is done (0337) |
 | `monster.drop` | On the server, as a monster killed in a place whose `"drop"` names it dies (engine/patches/0089) | `IblisMonsterDrop`: the monster, its levels, the difficulty, whether it is unique, the level, a seed; it writes gold and at most one item (base code, item level, quality, prefix and suffix or unique, by name) and returns 1 when that is the drop, 0 for the treasure class |
 | `level.fixture` | On the server, once a game, as a fixture whose `"ask"` names it is about to be made (engine/patches/0500) | `IblisFixtureAsk`: the fixture's id, the level, the difficulty, the game's seed and its packs of guards, which it may change; it returns 0 to leave the fixture out |
+| `cube.transmute` | On the server, when a player presses Transmute, before Diablo II's recipes (engine/patches/0504) | `IblisCubeUse`: the player and the cube's items; it answers with `CubeTemper` and returns 1, or 0 to leave the press |
+| `worn.effect` | On the server, as something happens to a player whose worn items give him the stat it is registered under, `worn:<Stat>` (engine/patches/0505) | `IblisWornEffect`: the event, the stat's value, his life and mana, the other unit, the damage, and eight ints kept for him while the game runs |
 | `level.generate` | On the server and each client, when a Diablo I place whose `"d1"` names it as `"generate"` is first needed in a game | `IblisLevelRequest`: the level, the place's `param` and the game's seed; it writes the grid and the exits (see "Generated levels and exits") |
 
 `tests/mods/test-native` is the example: its library (the CMake target `test_native`) writes a line to ModLog.txt

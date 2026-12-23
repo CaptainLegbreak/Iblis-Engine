@@ -45,7 +45,7 @@ typedef void (*IblisPlaceEnterFn)(const IblisPlaceEvent* pEvent);
 
 /* The kinds: "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move",
  * "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit",
- * "level.fixture". */
+ * "level.fixture", "cube.transmute", "worn.effect". */
 
 /* "level.generate": the layout of a Diablo I place (manifest "places", "d1": { "generate": the behaviour's name,
  * "param": any text for it }), made when the place is first needed in a game, on the server and on each client
@@ -553,6 +553,85 @@ typedef struct IblisFixtureAsk
 } IblisFixtureAsk;
 typedef int (*IblisLevelFixtureFn)(IblisFixtureAsk* pAsk);
 
+/* "cube.transmute" (engine/patches/0504): a player pressed Transmute in the Horadric Cube. Every one the mods registered
+ * is asked on the server, by name, before Diablo II's own recipes are looked at. It gets the cube's items; CubeItemIsA
+ * tells their types; CubeTemper makes the result and uses the cube's items up. It returns 1 when it has dealt with the
+ * press (made something, or refused), 0 to leave it to the next and to Diablo II's recipes. */
+#define IBLIS_QUALITY_RARE 6
+#define IBLIS_QUALITY_CRAFTED 8
+#define IBLIS_QUALITY_TEMPERED 9
+typedef struct IblisCubeItem
+{
+    unsigned int nItemId;
+    char szCode[5];             /* its base code, trailing spaces taken off */
+    int nQuality;
+    int nItemLevel;
+    int bIdentified;
+    int nSocketed;              /* the items in its sockets */
+} IblisCubeItem;
+typedef struct IblisCubeUse
+{
+    int nSize;                  /* sizeof(IblisCubeUse) as the engine fills it */
+    unsigned int nPlayerId;     /* StateRead's id */
+    int nPlayerLevel;
+    int nDifficulty;
+    unsigned int nGameSeed;     /* IblisQuestEvent's */
+    unsigned int nSeed;         /* a draw of the player's own, for the behaviour's rolls */
+    int nItems;
+    const IblisCubeItem* aItems;
+} IblisCubeUse;
+typedef int (*IblisCubeTransmuteFn)(const IblisCubeUse* pUse);
+
+/* What CubeTemper makes of a rare item in the cube: a copy of it (its base, defense, durability, etherealness, sockets
+ * and what is in them, name and class skills) of another quality, keeping nAffixes of its affixes picked at random and
+ * rolled again, each value's lowest raised by nFloorPercent of its range, and with szProperties added. */
+typedef struct IblisTemper
+{
+    int nSize;                  /* sizeof(IblisTemper) */
+    unsigned int nItemId;
+    int nQuality;               /* IBLIS_QUALITY_TEMPERED */
+    int nAffixes;               /* at most this many of its affixes are kept */
+    int nFloorPercent;          /* 0 to 100 */
+    int nItemLevel;             /* the new item's level, 0 to keep it */
+    /* properties.txt codes with the values they take: "addxp=10;mag%=-10;gethit-skill:Poison Nova=25,20" (after a colon
+     * the property's parameter, a skill's name or a number; after "=" its min, and its max after a comma) */
+    const char* szProperties;
+} IblisTemper;
+
+/* "worn.effect" (engine/patches/0505): registered as "worn:<an itemstatcost.txt Stat>", it is asked on the server when
+ * something happens to a player whose worn items give him that stat: his blows, the blows he takes, his blocks, kills and
+ * potions, and his death. nEffect is the stat's value, so one behaviour can tell a mod's effects apart. */
+#define IBLIS_WORN_HIT 1        /* he damages a unit, by a blow, a missile or a skill: nPercent scales the damage */
+#define IBLIS_WORN_STRUCK 2     /* a unit damages him: nPercent scales it */
+#define IBLIS_WORN_BLOCK 3      /* he blocks a unit's blow or missile */
+#define IBLIS_WORN_KILL 4       /* he, or his minion, kills a monster */
+#define IBLIS_WORN_POTION 5     /* he drinks a potion: nPercent scales the life it gives, bKeep 1 leaves the potion */
+#define IBLIS_WORN_DEATH 6      /* he dies, his items still on him */
+#define IBLIS_WORN_BLOCKCHANCE 7    /* his chance to block a blow or missile is about to be rolled: nPercent is the chance
+                                     * itself, in and out (Diablo II's items can't keep a negative block bonus) */
+typedef struct IblisWornEffect
+{
+    int nSize;                  /* sizeof(IblisWornEffect) as the engine fills it */
+    int nEvent;                 /* IBLIS_WORN_... */
+    int nEffect;                /* the stat's value */
+    unsigned int nPlayerId;
+    unsigned int nFrame;        /* the game's frame, 25 a second */
+    unsigned int nSeed;         /* a draw for the behaviour's rolls, for IBLIS_WORN_POTION only, 0 otherwise */
+    int nLife, nMaxLife, nMana, nMaxMana;   /* the player's, in 256ths */
+    int nTargetType;            /* the other unit (IBLIS_UNIT_...), -1 for none */
+    unsigned int nTargetId;
+    int nTargetLife, nTargetMaxLife;        /* its, in 256ths */
+    int bTargetFleeing;         /* it runs in terror (Howl, Terror, an item that makes monsters flee) */
+    int bTargetCursed;
+    int bTargetGreat;           /* a champion, a unique, a superunique or a boss */
+    int bMissile;               /* HIT and STRUCK: not a melee blow */
+    int nDamage;                /* HIT and STRUCK: the whole damage about to be dealt, in 256ths */
+    int nPercent;               /* in: 100 (BLOCKCHANCE: the chance); out */
+    int bKeep;                  /* POTION: out */
+    int* pMemory;               /* eight ints kept for this player and stat while the game runs, 0 at first */
+} IblisWornEffect;
+typedef void (*IblisWornEffectFn)(IblisWornEffect* pEffect);
+
 struct IblisGiveItem;          /* defined after IblisEngine: named here for C, where a parameter list would keep them to itself */
 struct IblisUserItemInfo;
 
@@ -959,6 +1038,18 @@ typedef struct IblisEngine
      * "needs" names isn't found), -1 no such mod or setting. Read where it matters, each time: a change the Mods
      * screen applies holds at once. In a game with several players the server's reading is the game's. */
     int (*ModSetting)(const char* szKey);
+    /* engine/patches/0504, from a cube.transmute behaviour: whether an item in the cube is of an itemtypes.txt Code
+     * ("armo", "weap", "belt"), as the table nests them; and the tempering of one. CubeTemper returns 1 when the new
+     * item is in the cube and everything that was in it is gone, 0 (nothing changed) when it couldn't be made: the item
+     * isn't a rare in the cube with an affix, or szProperties names a property or skill the tables don't have. */
+    int (*CubeItemIsA)(unsigned int nItemId, const char* szTypeCode);
+    int (*CubeTemper)(const IblisTemper* pTemper);
+    /* engine/patches/0505, from a worn.effect behaviour: life and mana (256ths) added to the player, up to his most;
+     * the other unit stunned for nFrames (as Diablo II's own stun: not a boss, nor one that can't be); the worn item
+     * that gives the stat destroyed. Each returns 1 when done. */
+    int (*WornHeal)(int nLife, int nMana);
+    int (*WornStun)(int nFrames);
+    int (*WornDestroy)(void);
 } IblisEngine;
 #define IBLIS_MONSTER_UNIQUE 1     /* SkillUnitMonster (0393): a superunique or a unique */
 #define IBLIS_MONSTER_CHAMPION 2

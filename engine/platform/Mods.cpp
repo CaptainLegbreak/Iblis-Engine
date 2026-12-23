@@ -300,6 +300,9 @@ struct Mod
     std::vector<ModClass> aClasses;
     std::vector<ModPlace> aPlaces;
     std::vector<ModFixture> aFixtures;                    // "fixtures" (0500)
+    std::string sEffectStat, sEffectStrings;              // "itemEffects" (0506): the stat, its strings' first letters
+    bool bEffectOnce = false;                             // "itemEffects" "once": one such item worn at a time
+    int nTemperedColor = 0;                               // "itemEffects" "color": a tempered item's name
     std::map<std::string, std::string> aFileAliases;      // "fileAliases": a game path, lower case -> the file read for it (0501)
     std::string sNativeLibrary;   // "native": its library, inside the mod (docs/MODDING.md, "Native mods")
     int nNativeInterface = 0;
@@ -1518,6 +1521,21 @@ void ReadManifest(Mod& tMod)
             tMod.aFixtures.push_back(tFixture);
         }
     }
+    if (const Json* pEffects = tManifest.Get("itemEffects"))   // 0506
+    {
+        const Json* pStat = pEffects->eType == Json::Object ? pEffects->Get("stat") : nullptr;
+        const Json* pStrings = pEffects->eType == Json::Object ? pEffects->Get("strings") : nullptr;
+        const Json* pOnce = pEffects->eType == Json::Object ? pEffects->Get("once") : nullptr;
+        const Json* pColor = pEffects->eType == Json::Object ? pEffects->Get("temperedColor") : nullptr;
+        if (!pStat || pStat->eType != Json::String || pStat->sValue.empty() || !pStrings || pStrings->eType != Json::String
+            || pStrings->sValue.empty() || (pOnce && pOnce->eType != Json::Bool)
+            || (pColor && (pColor->eType != Json::Number || pColor->fValue < 1 || pColor->fValue > 12)))
+            Fail("The mod \"" + tMod.sId + "\": \"itemEffects\" in manifest.json is { \"stat\": an itemstatcost.txt Stat, \"strings\": what its string keys start with, \"once\": true or false, \"temperedColor\": 1 to 12 }.");
+        tMod.sEffectStat = pStat->sValue;
+        tMod.sEffectStrings = pStrings->sValue;
+        tMod.bEffectOnce = pOnce && pOnce->bValue;
+        tMod.nTemperedColor = pColor ? (int)pColor->fValue : 0;
+    }
     if (const Json* pAliases = tManifest.Get("fileAliases"))   // 0501
     {
         if (pAliases->eType != Json::Object)
@@ -2562,6 +2580,12 @@ extern "C" int IBLIS_UserTeleport(int nSquareX, int nSquareY);
 extern "C" int IBLIS_UserCastSkill(int nSkillId, int nSkillLevel);
 extern "C" int IBLIS_UserGold(int nGold);
 extern "C" int IBLIS_UserItemInfo(unsigned int nItemId, IblisUserItemInfo* pInfo);   // D2Game/SKILLS/Skills.cpp (0198)
+extern "C" int IBLIS_CubeItemIsA(unsigned int nItemId, const char* szTypeCode);   // D2Game/PLAYER/PlrTrade.cpp (0504)
+extern "C" int IBLIS_CubeTemper(const IblisTemper* pTemper);
+extern "C" int IBLIS_WornHeal(int nLife, int nMana);   // D2Game/UNIT/SUnitDmg.cpp (0505)
+extern "C" int IBLIS_WornStun(int nFrames);
+extern "C" int IBLIS_WornDestroy(void);
+extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
 extern "C" int IBLIS_UserGoldRoom();
 extern "C" int IBLIS_UserRechargeItem(unsigned int nItemId);   // D2Game/SKILLS/Skills.cpp (0301)
 extern "C" int IBLIS_ObjectReset(int nSquareX, int nSquareY);   // 0116
@@ -2666,7 +2690,7 @@ void* NativeSymbol(HMODULE hLibrary, const char* szName) { return dlsym(hLibrary
 HMODULE OpenNative(const std::string& sPath) { return LoadLibraryA(sPath.c_str()); }
 void* NativeSymbol(HMODULE hLibrary, const char* szName) { return reinterpret_cast<void*>(GetProcAddress(hLibrary, szName)); }
 #endif
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit", "object.label", "skill.summon", "level.fixture" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit", "object.label", "skill.summon", "level.fixture", "cube.transmute", "worn.effect" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -2851,6 +2875,11 @@ void LoadNatives(ModState& tState)
         tEngine.AiState = &IBLIS_AiState;
         tEngine.ModSetting = &IBLIS_ModSetting;   // 0435
         tEngine.UserItemInfo = &IBLIS_UserItemInfo;   // 0198
+        tEngine.CubeItemIsA = &IBLIS_CubeItemIsA;     // 0504
+        tEngine.CubeTemper = &IBLIS_CubeTemper;
+        tEngine.WornHeal = &IBLIS_WornHeal;           // 0505
+        tEngine.WornStun = &IBLIS_WornStun;
+        tEngine.WornDestroy = &IBLIS_WornDestroy;
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
         tEngine.QuestPlayerItem = &QuestPlayerItem;
@@ -8886,8 +8915,114 @@ extern "C" int IBLIS_ModFixtureTake(const void* pGame, int nGameId, int nLevelId
     return tAsk.nPacks < 0 ? 0 : tAsk.nPacks > 16 ? 16 : tAsk.nPacks;
 }
 
+// The cube.transmute behaviours (0504), in their names' order: 1 when one dealt with the press
+extern "C" int IBLIS_ModCubeTransmute(const IblisCubeUse* pUse)
+{
+    if (!State().bActive)
+        return 0;
+    for (const auto& tEntry : Behaviours())
+    {
+        if (tEntry.second.sKind != "cube.transmute")
+            continue;
+        const std::string sWas = Initialising();
+        Initialising() = tEntry.second.sMod;
+        const int bDone = reinterpret_cast<IblisCubeTransmuteFn>(tEntry.second.pfn)(pUse);
+        Initialising() = sWas;
+        if (bDone)
+            return 1;
+    }
+    return 0;
+}
+extern "C" int IBLIS_ModHasCubeTransmute()
+{
+    if (State().bActive)
+        for (const auto& tEntry : Behaviours())
+            if (tEntry.second.sKind == "cube.transmute")
+                return 1;
+    return 0;
+}
+
+// The worn.effect behaviours (0505): the stat behaviour nWhich is registered for, null past the last (the game side asks
+// once: the natives register at start-up), and one asked about an event, with its player's memory
+struct WornBehaviour { std::string sStat; Behaviour* pBehaviour; };
+static std::vector<WornBehaviour>& WornBehaviours()
+{
+    static std::vector<WornBehaviour> aWorn = [] {
+        std::vector<WornBehaviour> aFound;
+        if (State().bActive)
+            for (auto& tEntry : Behaviours())
+                if (tEntry.second.sKind == "worn.effect")
+                {
+                    if (Lower(tEntry.first).compare(0, 5, "worn:") != 0)
+                        Fail("The mod \"" + tEntry.second.sMod + "\" registers a worn.effect behaviour as \"" + tEntry.first + "\": its name is \"worn:\" and an itemstatcost.txt Stat.");
+                    aFound.push_back(WornBehaviour{ tEntry.first.substr(5), &tEntry.second });
+                }
+        return aFound;
+    }();
+    return aWorn;
+}
+static std::map<std::tuple<const void*, int, unsigned int, int>, std::array<int, 8>>& WornMemory()
+{
+    static std::map<std::tuple<const void*, int, unsigned int, int>, std::array<int, 8>> aMemory;   // game, its id, player, behaviour
+    return aMemory;
+}
+extern "C" const char* IBLIS_ModWornStat(int nWhich)
+{
+    return nWhich >= 0 && nWhich < (int)WornBehaviours().size() ? WornBehaviours()[nWhich].sStat.c_str() : nullptr;
+}
+extern "C" void IBLIS_ModWornEffect(const void* pGame, int nGameId, int nWhich, IblisWornEffect* pEffect)
+{
+    const Behaviour& tBehaviour = *WornBehaviours()[nWhich].pBehaviour;
+    {
+        std::lock_guard<std::mutex> tGuard(QuestLock());   // an entry stays where it is while others come and go
+        pEffect->pMemory = WornMemory()[std::make_tuple(pGame, nGameId, pEffect->nPlayerId, nWhich)].data();
+    }
+    const std::string sWas = Initialising();
+    Initialising() = tBehaviour.sMod;
+    reinterpret_cast<IblisWornEffectFn>(tBehaviour.pfn)(pEffect);
+    Initialising() = sWas;
+}
+
+// "itemEffects" (0506): the stat that carries an item's named effect, the first mod's that has one; whether only one such
+// item may be worn; the colour of a tempered item's name (10, Diablo II's own, without one); and effect nEffect's name
+// (bText 0: the string "<strings><n>") or text ("<strings><n>Text"), null for none
+static const Mod* EffectMod()
+{
+    if (State().bActive)
+        for (const auto& pMod : State().aMods)
+            if (!pMod->sEffectStat.empty())
+                return pMod.get();
+    return nullptr;
+}
+extern "C" const char* IBLIS_ModEffectStat()
+{
+    const Mod* pMod = EffectMod();
+    return pMod ? pMod->sEffectStat.c_str() : nullptr;
+}
+extern "C" int IBLIS_ModEffectOnce()
+{
+    const Mod* pMod = EffectMod();
+    return pMod && pMod->bEffectOnce;
+}
+extern "C" int IBLIS_ModTemperedColor()
+{
+    const Mod* pMod = EffectMod();
+    return pMod && pMod->nTemperedColor ? pMod->nTemperedColor : 10;
+}
+extern "C" const wchar_t* IBLIS_ModEffectString(int nEffect, int bText)
+{
+    const Mod* pMod = EffectMod();
+    const wchar_t* pText = nullptr;
+    return pMod && IBLIS_ModStringByKey((pMod->sEffectStrings + std::to_string(nEffect) + (bText ? "Text" : "")).c_str(), &pText) ? pText : nullptr;
+}
+
 extern "C" void IBLIS_ModQuestGameEnded(const void* pGame, int nGameId)
 {
+    {
+        std::lock_guard<std::mutex> tGuard(QuestLock());
+        for (auto it = WornMemory().begin(); it != WornMemory().end();)   // 0505
+            it = std::get<0>(it->first) == pGame && std::get<1>(it->first) == nGameId ? WornMemory().erase(it) : std::next(it);
+    }
     std::lock_guard<std::mutex> tGuard(QuestLock());
     QuestGames().erase(std::make_pair(pGame, nGameId));
 }
