@@ -222,6 +222,7 @@ struct ModPlace
                                                  // its dead come back in, not its act's town (0369)
     int nTownPortalX = -1, nTownPortalY = -1;    // "townPortalAt": in a town place, the square portals to it stand on (0369)
     std::string sWayInArt;                       // "wayInArt": the objects.txt row its way in is drawn as, in "from" only (0433)
+    int nWayInNear = 0;                          // "wayInPieceNear": the one nearest this piece (0513)
     std::vector<int> aWayInPieces;               // "wayInPieces": its way in stands in one of these map pieces of "from" (0509),
     int nWayInX = -1, nWayInY = -1;              // "wayInPieceAt": near that spot of it, in sub-tiles
     std::vector<std::pair<int, int>> aWayInAt;   // "wayInAt": its way in's spot in "from", per map "from" may pick, in
@@ -245,7 +246,7 @@ struct ModInset
     std::string sLevel, sIn;
     int nX = 0, nY = 0, nWide = 0, nHigh = 0;      // in cells of 8 x 8 tiles
     std::vector<unsigned char> aCells;
-    std::vector<int> aPieces, aPlaza, aEarth, aWalls;
+    std::vector<int> aPieces, aPlaza, aEarth, aWalls, aFloors;
     int nGateX = 0, nGateY = 0, nRuins = 1;
     bool bNoLava = false;
     int aKeep[3] = { -9999, 0, 0 };
@@ -265,6 +266,7 @@ struct ModFixture
     int nGuards = 0, nPacks = 1;        //             "count": in a pack, "packs": packs }
     std::string sState;                 // "state": a states.txt state its monster has (0509)
     bool bFarthest = false;             // "farthest": the piece farthest from the level's middle (0509)
+    int nNear = 0;                                 // "near": the piece nearest one of this Def (0513)
     std::string sAsk;                   // "ask": a level.fixture behaviour that says how many packs, or leaves it out
 };
 
@@ -1600,6 +1602,8 @@ void ReadManifest(Mod& tMod)
                 tInset.nInnerSets = aSets[1];
                 tInset.aWalls = Rows(pWalls->Get("tiles"), 5, 0, 255, "\"walls\"'s \"tiles\" is a list of [x, y, orientation, style, sequence], x and y in tiles.");
             }
+            if (tItem.Get("floors"))   // 0513
+                tInset.aFloors = Rows(tItem.Get("floors"), 4, 0, 255, "\"floors\" is a list of [x, y, style, sequence], x and y in tiles.");
             tMod.aInsets.push_back(tInset);
         }
     }
@@ -1647,6 +1651,12 @@ void ReadManifest(Mod& tMod)
                 if (pFarthest->eType != Json::Bool || tFixture.aPieces.empty())
                     Fail(sWho + "'s \"farthest\" is true or false, for a fixture with \"pieces\".");
                 tFixture.bFarthest = pFarthest->bValue;
+            }
+            if (const Json* pNear = tItem.Get("near"))   // 0513
+            {
+                if (!Whole(pNear, 1, 65535) || tFixture.aPieces.empty())
+                    Fail(sWho + "'s \"near\" is the lvlprest.txt Def of a piece, for a fixture with \"pieces\".");
+                tFixture.nNear = (int)pNear->fValue;
             }
             if (const Json* pNth = tItem.Get("nth"))
             {
@@ -1937,6 +1947,9 @@ void ReadManifest(Mod& tMod)
                 for (size_t i = 0; bGood && i < pPieces->aItems.size(); ++i)
                     if ((bGood = Whole(pPieces->aItems[i], 1)))
                         tPlace.aWayInPieces.push_back((int)pPieces->aItems[i].fValue);
+                const Json* pNear = tItem.Get("wayInPieceNear");   // 0513
+                if (pNear && bGood && (bGood = Whole(*pNear, 1)))
+                    tPlace.nWayInNear = (int)pNear->fValue;
                 const Json* pPieceAt = tItem.Get("wayInPieceAt");
                 if (pPieceAt && bGood && (bGood = pPieceAt->eType == Json::Array && pPieceAt->aItems.size() == 2 && Whole(pPieceAt->aItems[0], 0) && Whole(pPieceAt->aItems[1], 0)))
                 {
@@ -1944,7 +1957,7 @@ void ReadManifest(Mod& tMod)
                     tPlace.nWayInY = (int)pPieceAt->aItems[1].fValue;
                 }
                 if (!bGood)
-                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\": \"wayInPieces\" is a list of lvlprest.txt Defs, \"wayInPieceAt\" [x, y] in sub-tiles from the piece's corner.");
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\": \"wayInPieces\" is a list of lvlprest.txt Defs, \"wayInPieceAt\" [x, y] in sub-tiles from the piece's corner, \"wayInPieceNear\" the Def of a piece.");
             }
             if (const Json* pWayAt = tItem.Get("wayInAt"))   // 0434
             {
@@ -5336,12 +5349,13 @@ extern "C" int IBLIS_ModWayInAt(int nPlace, int nMap, int* pnX, int* pnY)
 }
 
 // The map pieces place nPlace's way in may stand in ("wayInPieces"; 0509), and the spot in it, -1 for its middle: how many
-extern "C" int IBLIS_ModWayInPieces(int nPlace, const int** ppnPieces, int* pnX, int* pnY)
+extern "C" int IBLIS_ModWayInPieces(int nPlace, const int** ppnPieces, int* pnNear, int* pnX, int* pnY)
 {
     const ModPlace* pPlace = nPlace > 136 ? PlaceOfLevel(nPlace) : nullptr;
     if (!pPlace)
         return 0;
     *ppnPieces = pPlace->aWayInPieces.data();
+    *pnNear = pPlace->nWayInNear;
     *pnX = pPlace->nWayInX;
     *pnY = pPlace->nWayInY;
     return (int)pPlace->aWayInPieces.size();
@@ -9180,6 +9194,8 @@ struct IblisInset   // the same as the struct in x64/tree/Source/Include/IblisIn
     int nEarth;
     const int* pnWalls;
     int nWalls;
+    const int* pnFloors;
+    int nFloors;
     unsigned int dwOuterSets, dwInnerSets;
 };
 extern "C" const IblisInset* IBLIS_ModInset(int nIndex)
@@ -9221,6 +9237,8 @@ extern "C" const IblisInset* IBLIS_ModInset(int nIndex)
                 tInset.nEarth = (int)tMod.aEarth.size() / 4;
                 tInset.pnWalls = tMod.aWalls.data();
                 tInset.nWalls = (int)tMod.aWalls.size() / 5;
+                tInset.pnFloors = tMod.aFloors.data();
+                tInset.nFloors = (int)tMod.aFloors.size() / 4;
                 tInset.dwOuterSets = (unsigned)tMod.nOuterSets;
                 tInset.dwInnerSets = (unsigned)tMod.nInnerSets;
                 s_aInsets.push_back(tInset);
@@ -9244,6 +9262,7 @@ struct IblisFixtureSide   // the same as the struct there
     int nGuards, nPacks;
     const char* szState;   // 0509
     int bFarthest;
+    int nNear;             // 0513
 };
 static const ModFixture* FixtureAt(int nFixture, const Mod** ppMod)
 {
@@ -9289,6 +9308,7 @@ extern "C" int IBLIS_ModFixture(const void* pGame, int nGameId, int nLevelId, in
     tOut.nPacks = pFixture->nPacks;
     tOut.szState = NonEmpty(pFixture->sState);
     tOut.bFarthest = pFixture->bFarthest;
+    tOut.nNear = pFixture->nNear;
     return 1;
 }
 // Whether a mod in use gives a fixture's monster a state, which may be a tint (read for every picture drawn, so kept)
