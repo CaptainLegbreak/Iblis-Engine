@@ -329,6 +329,16 @@ A mod's itemstatcost.txt can name two stats the engine reads by name on a player
 
 Iblis: Scions' Grit gives both, with faster hit recovery, through Ancestral Form's aurastats, so they count only in form.
 
+### Kills that give back life and mana
+
+Three event functions for a stat's `kill` event (itemstatcost.txt `itemevent1` kill, `itemeventfunc1`, and `fCallback` 1 so a change of the stat registers it; engine/patches/0445, 0446), for a player:
+
+- **48**: gives back the stat's value as a percent of his maximum life (1.14d's 28 gives a flat amount).
+- **47**: the same for mana (1.14d's 17).
+- **46**: while he is in a shape (a state with states.txt `restrict`), each timed shape state he is in ends the stat's value in frames later.
+
+Give the stats from a passive skill (it needs a `passivestate`, or 1.14d applies none of its passive stats) or from an aura. Iblis: Scions' Ancestral Fury gives all three.
+
 ### An apostrophe in a formula's name
 
 A formula names a row of another table in quotes, as `skill('Bash'.blvl)`. A name with an apostrophe in it is written with the apostrophe doubled: `skill('Taskmaster''s Blow'.blvl)` reads the level of the skill named Taskmaster's Blow (engine/patches/0443). 1.14d ends a name at the first `'`, so there it can't be named at all.
@@ -1242,6 +1252,52 @@ door's or chest's sound (event message 109). The name is looked up in the sound 
 mirrored by the seed, linked by one exit each; the first has four of Diablo II's zombies planned by
 `test-generate.monsters`, given the native AI `IblisTestChase` by an update patch to monstats.
 
+## Fixtures: things in Diablo II's own levels
+
+A mod puts an object, a townsperson or guards in any level, Diablo II's own included, without touching its maps
+(engine/patches/0500-level-fixtures.patch). Each is made once a game, on the server, as the room it stands in fills:
+
+```json
+"fixtures": [
+  { "id": "ezekiel", "level": "Act 4 - Town", "at": [51, 40], "monster": "unearthed_ezekiel" },
+  { "id": "pen1", "level": "Act 4 - Mesa 1", "pieces": [828, 829, 830, 831], "object": "UnearthedSoulPen1",
+    "guards": { "monster": "regurgitator1", "count": 4 } },
+  { "id": "forge", "level": "Act 4 - Lava 1", "pieces": [853, 854], "ask": "unearthed.forge",
+    "guards": { "monster": "megademon2", "count": 4, "packs": 5 } } ]
+```
+
+- **`id`** names it in the log and for its `ask`; **`level`** is a levels.txt `Name`.
+- **Where:** `pieces` are lvlprest.txt `Def` numbers, the map pieces a random level is laid out from: it stands in one
+  the level has, wherever this game's map put it. `nth` picks among several (0 the first, in the level's own order; past
+  the last it starts again). A level with none of them goes without the fixture. `at` is a spot in sub-tiles from the
+  piece's corner (without it, the piece's middle), or with no `pieces` from the level's corner, for a level that is
+  always the same map.
+- **What:** `object` (an objects.txt `Name`) goes on the nearest spot in the room that is clear all round and joined to
+  open ground, so never on a ledge; `monster` (a monstats.txt `Id`) stands on the spot itself, as a townsperson does;
+  `guards` appear round it: `count` of a `monster` in each of `packs` packs, or one `superUnique` (superuniques.txt's
+  name) with its minions, which 1.14d makes once a game.
+- **`ask`** names a native `level.fixture` behaviour, called as it is about to be made: it may change the number of
+  packs or leave the fixture out (`IblisFixtureAsk`).
+- With `-modlog`, ModLog.txt says where each fixture of a level will stand when the level is first entered, and what was
+  made. `-seed N` with `-testlevel L -testsquare X,Y` (the square it names) goes there.
+
+A mod's own object needs two things of its tables: rows 573 to 582 of objects.txt are 1.14d's numbers for its random
+shrine and chest spawners, so a mod's objects come after ten empty rows (`Name` dummy, `Token` NU0); and objtype.txt gives
+an object its art token by the same row number, so it gets the same rows.
+
+## File aliases
+
+`"fileAliases"` reads one of the game's files for another path (engine/patches/0501-file-aliases.patch), so a mod can use
+the player's own art under a name the game asks for without carrying it:
+
+```json
+"fileAliases": { "data\\global\\monsters\\O6\\TR\\O6TRLITNUHTH.dcc": "data\\global\\monsters\\O6\\TR\\O6TRLITTNHTH.dcc" }
+```
+
+The last mod in the load order that names a path wins, before any mod's file of that path; the file it names is then
+looked up as any is (mods first, then the MPQs). Diablo II's unused townspeople have only the players' town animation
+(TN), and are monsters with a neutral one (NU) through this.
+
 ## Strings
 
 A mod adds or replaces the game's text with `strings/*.json`, read in file-name order, later mods last:
@@ -1533,11 +1589,15 @@ The kinds of behaviour so far:
 | `object.operate` | On the server, when a player operates an object of the objects.txt row it is registered under, before the row's OperateFn (engine/patches/0103) | `IblisObjectOperate`: the row, the object's id, sub-tile and mode, the level, its corner and the game's seed, the difficulty, the player's class and id, a seed draw; it answers 1 (handled) or 0 (the OperateFn runs), and acts through `IblisEngine`'s `Object` functions |
 | `quest.event` | On the server, every one the mods register, in load order, whatever the place (engine/patches/0117; docs/QUESTS.md Q2): a player came into a level (and which exit of a Diablo I place he took), a monster died, a player picked up, dropped or used an item, or operated an object | `IblisQuestEvent`: the event, the player (id, name), the difficulty, the level, the previous level and the exit, the monster (its monstats Id, unique, superunique row), the item's code or the object's Name, the unit's id, the sub-tile and the level's corner; it answers nothing, and keeps its quests in its own state (`StateRead`, `StateWrite`); from it, and from `place.enter`, `ExitSet` opens, closes or restores a Diablo I place's exit and `WayInSet` a place's way in, for that game (engine/patches/0118); from `quest.event`, `QuestDrop`, `QuestSpawnMonster` and `QuestSound` make gold and an item, a monster or a sound near where the event happened (0121); a talk to a monster that can be talked to is an event too, with `QuestTalkTaken` to keep Diablo II's own talk from starting and `QuestText` to show a string in the talk box with its speech (0130), or in Diablo's quest box in a place that has it, with `QuestScroll` for Diablo's scroll speed (0131); a join event once a game, and `QuestLogSet` for a line of the player's quest log (0139); `QuestMonsterSwap` makes every monster of one monstats Id in a level of the game another, now and when rooms fill later (0140); `QuestMonsterKill` makes every monster of one monstats Id there now in a level of the game die with no killer, its treasure dropped or not (0335); `QuestItemRemove`, from a drop event, takes the dropped item off the ground once the event is done (0337) |
 | `monster.drop` | On the server, as a monster killed in a place whose `"drop"` names it dies (engine/patches/0089) | `IblisMonsterDrop`: the monster, its levels, the difficulty, whether it is unique, the level, a seed; it writes gold and at most one item (base code, item level, quality, prefix and suffix or unique, by name) and returns 1 when that is the drop, 0 for the treasure class |
+| `level.fixture` | On the server, once a game, as a fixture whose `"ask"` names it is about to be made (engine/patches/0500) | `IblisFixtureAsk`: the fixture's id, the level, the difficulty, the game's seed and its packs of guards, which it may change; it returns 0 to leave the fixture out |
 | `level.generate` | On the server and each client, when a Diablo I place whose `"d1"` names it as `"generate"` is first needed in a game | `IblisLevelRequest`: the level, the place's `param` and the game's seed; it writes the grid and the exits (see "Generated levels and exits") |
 
 `tests/mods/test-native` is the example: its library (the CMake target `test_native`) writes a line to ModLog.txt
 when a player comes into its test town. Libraries are build output, so they are never committed: a mod's repo keeps
 the source and its release carries the DLL.
+
+On Linux the engine loads the `.so` of the same name beside the `.dll` the manifest names (`native/mymod.so`), so one mod
+carries both.
 
 ### Settings
 

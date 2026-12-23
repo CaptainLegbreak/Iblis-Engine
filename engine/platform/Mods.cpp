@@ -14,6 +14,9 @@
 #define NOMINMAX
 #include <windows.h>
 #include "WideText.h"
+#ifdef __linux__
+#include <dlfcn.h>   // a mod's native library
+#endif
 
 #include <cstdint>
 #include <cstdlib>
@@ -223,6 +226,21 @@ struct ModPlace
     std::string sSoundEnviron;                   // "soundEnviron": its soundenviron.txt row by Handle (0310): music, ambience
 };
 
+// "fixtures": an object, a townsperson or guards a mod puts in one of Diablo II's own levels (docs/MODDING.md, "Fixtures";
+// engine/patches/0500), once a game, as the room it stands in fills
+struct ModFixture
+{
+    std::string sId;                    // its name in the log and for its "ask"
+    std::string sLevel;                 // levels.txt Name
+    std::vector<int> aPieces;           // "pieces": lvlprest.txt Defs; it stands in the middle of one of the level's pieces
+    int nNth = 0;                       // "nth": which of them, in the level's own order (0 the first; past the last wraps)
+    int nX = -1, nY = -1;               // "at": a spot, in sub-tiles from the piece's corner, or without pieces the level's
+    std::string sObject, sMonster;      // objects.txt Name; monstats.txt Id (a townsperson)
+    std::string sGuard, sGuardSuper;    // "guards": { "monster": Id or "superUnique": superuniques.txt Superunique,
+    int nGuards = 0, nPacks = 1;        //             "count": in a pack, "packs": packs }
+    std::string sAsk;                   // "ask": a level.fixture behaviour that says how many packs, or leaves it out
+};
+
 // "forms": a shape-shift skill whose form follows the weapons in hand (D2Game SKILLS/SkillDruid.cpp, engine/patches/0162)
 struct ModFormRule
 {
@@ -281,6 +299,8 @@ struct Mod
     std::vector<std::string> aOptional, aLoadAfter, aLoadBefore, aIncompatible;
     std::vector<ModClass> aClasses;
     std::vector<ModPlace> aPlaces;
+    std::vector<ModFixture> aFixtures;                    // "fixtures" (0500)
+    std::map<std::string, std::string> aFileAliases;      // "fileAliases": a game path, lower case -> the file read for it (0501)
     std::string sNativeLibrary;   // "native": its library, inside the mod (docs/MODDING.md, "Native mods")
     int nNativeInterface = 0;
     // "convert" (docs/MODDING.md, "Converted files"; engine/include/IblisModApi.h, IblisConvertHost): its converter
@@ -1425,6 +1445,91 @@ void ReadManifest(Mod& tMod)
             Fail("The mod \"" + tMod.sId + "\": \"cinematicsTab\" in manifest.json is a string key, the tab's name.");
         tMod.sCinematicsTab = pTab->sValue;
     }
+    if (const Json* pFixtures = tManifest.Get("fixtures"))   // 0500
+    {
+        const auto Text = [](const Json* p) { return p && p->eType == Json::String && !p->sValue.empty(); };
+        const auto Whole = [](const Json* p, int nMin, int nMax) {
+            return p && p->eType == Json::Number && p->fValue >= nMin && p->fValue <= nMax && p->fValue == (int)p->fValue; };
+        if (pFixtures->eType != Json::Array)
+            Fail("The mod \"" + tMod.sId + "\": \"fixtures\" in manifest.json is a list.");
+        for (const Json& tItem : pFixtures->aItems)
+        {
+            const Json* pId = tItem.eType == Json::Object ? tItem.Get("id") : nullptr;
+            const Json* pLevel = tItem.eType == Json::Object ? tItem.Get("level") : nullptr;
+            if (!Text(pId) || !Text(pLevel))
+                Fail("The mod \"" + tMod.sId + "\": each \"fixtures\" entry has an \"id\" and a \"level\" (a levels.txt Name).");
+            const std::string sWho = "The mod \"" + tMod.sId + "\": the fixture \"" + pId->sValue + "\"";
+            ModFixture tFixture;
+            tFixture.sId = pId->sValue;
+            tFixture.sLevel = pLevel->sValue;
+            const Json* pPieces = tItem.Get("pieces");
+            const Json* pAt = tItem.Get("at");
+            if (!pPieces && !pAt)
+                Fail(sWho + " needs \"pieces\" to stand in, \"at\" a spot, or both (a spot in the piece).");
+            if (pPieces)
+            {
+                if (pPieces->eType != Json::Array || pPieces->aItems.empty())
+                    Fail(sWho + "'s \"pieces\" is a list of lvlprest.txt Defs.");
+                for (const Json& tPiece : pPieces->aItems)
+                {
+                    if (!Whole(&tPiece, 1, 65535))
+                        Fail(sWho + "'s \"pieces\" is a list of lvlprest.txt Defs.");
+                    tFixture.aPieces.push_back((int)tPiece.fValue);
+                }
+            }
+            if (pAt)
+            {
+                if (pAt->eType != Json::Array || pAt->aItems.size() != 2 || !Whole(&pAt->aItems[0], 0, 4095) || !Whole(&pAt->aItems[1], 0, 4095))
+                    Fail(sWho + "'s \"at\" is [x, y], in sub-tiles from the level's corner, or from its piece's.");
+                tFixture.nX = (int)pAt->aItems[0].fValue;
+                tFixture.nY = (int)pAt->aItems[1].fValue;
+            }
+            if (const Json* pNth = tItem.Get("nth"))
+            {
+                if (!Whole(pNth, 0, 255))
+                    Fail(sWho + "'s \"nth\" is a whole number from 0.");
+                tFixture.nNth = (int)pNth->fValue;
+            }
+            for (const auto& tWhat : { std::make_pair("object", &tFixture.sObject), std::make_pair("monster", &tFixture.sMonster),
+                                       std::make_pair("ask", &tFixture.sAsk) })
+                if (const Json* pWhat = tItem.Get(tWhat.first))
+                {
+                    if (!Text(pWhat))
+                        Fail(sWho + "'s \"" + tWhat.first + "\" is a name.");
+                    *tWhat.second = pWhat->sValue;
+                }
+            if (const Json* pGuards = tItem.Get("guards"))
+            {
+                const Json* pMonster = pGuards->eType == Json::Object ? pGuards->Get("monster") : nullptr;
+                const Json* pSuper = pGuards->eType == Json::Object ? pGuards->Get("superUnique") : nullptr;
+                const Json* pCount = pGuards->eType == Json::Object ? pGuards->Get("count") : nullptr;
+                const Json* pPacks = pGuards->eType == Json::Object ? pGuards->Get("packs") : nullptr;
+                if (Text(pMonster) == Text(pSuper) || (Text(pMonster) && !Whole(pCount, 1, 16)) || (pPacks && !Whole(pPacks, 1, 16)))
+                    Fail(sWho + "'s \"guards\" is { \"monster\": a monstats Id, \"count\": 1 to 16, \"packs\": 1 to 16 } or { \"superUnique\": a superuniques.txt name }.");
+                if (Text(pMonster))
+                    tFixture.sGuard = pMonster->sValue;
+                else
+                    tFixture.sGuardSuper = pSuper->sValue;
+                tFixture.nGuards = pCount ? (int)pCount->fValue : 1;
+                tFixture.nPacks = pPacks ? (int)pPacks->fValue : 1;
+            }
+            if (tFixture.sObject.empty() && tFixture.sMonster.empty() && tFixture.nGuards == 0)
+                Fail(sWho + " puts nothing there: it needs an \"object\", a \"monster\" or \"guards\".");
+            tMod.aFixtures.push_back(tFixture);
+        }
+    }
+    if (const Json* pAliases = tManifest.Get("fileAliases"))   // 0501
+    {
+        if (pAliases->eType != Json::Object)
+            Fail("The mod \"" + tMod.sId + "\": \"fileAliases\" in manifest.json is { a game path: the game's file read for it }.");
+        for (const auto& tAlias : pAliases->aMembers)
+        {
+            if (tAlias.second.eType != Json::String || tAlias.first.empty() || tAlias.second.sValue.empty())
+                Fail("The mod \"" + tMod.sId + "\": \"fileAliases\" in manifest.json is { a game path: the game's file read for it }.");
+            const auto Path = [](std::string sPath) { for (char& c : sPath) if (c == '/') c = '\\'; return sPath; };
+            tMod.aFileAliases[Lower(Path(tAlias.first))] = Path(tAlias.second.sValue);
+        }
+    }
     if (const Json* pPlaces = tManifest.Get("places"))
     {
         if (pPlaces->eType != Json::Array)
@@ -2534,7 +2639,34 @@ std::string& BehaviourReport()
     return s;
 }
 
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit", "object.label", "skill.summon" };
+// A mod's native library. On Linux it is the .so of the same name beside the .dll the manifest names (the Win32 layer
+// there loads no Windows library), so one mod can carry both.
+#ifdef __linux__
+std::string NativeFile(const std::string& sDll)
+{
+    std::string sPath = sDll;
+    if (sPath.size() > 4 && Lower(sPath.substr(sPath.size() - 4)) == ".dll")
+        sPath.replace(sPath.size() - 4, 4, ".so");
+    if (sPath.size() > 2 && sPath[1] == ':')   // Z:\ is the root
+        sPath.erase(0, 2);
+    for (char& c : sPath)
+        if (c == '\\')
+            c = '/';
+    return sPath;
+}
+HMODULE OpenNative(const std::string& sPath)
+{
+    void* pLibrary = dlopen(NativeFile(sPath).c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (!pLibrary)
+        std::fprintf(stderr, "%s\n", dlerror());
+    return static_cast<HMODULE>(pLibrary);
+}
+void* NativeSymbol(HMODULE hLibrary, const char* szName) { return dlsym(hLibrary, szName); }
+#else
+HMODULE OpenNative(const std::string& sPath) { return LoadLibraryA(sPath.c_str()); }
+void* NativeSymbol(HMODULE hLibrary, const char* szName) { return reinterpret_cast<void*>(GetProcAddress(hLibrary, szName)); }
+#endif
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit", "object.label", "skill.summon", "level.fixture" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -2596,11 +2728,11 @@ void LoadNatives(ModState& tState)
             Fail(sWho + " is an .mpq with a native library: native libraries load from a folder or a .zip mod.");
         if (sPath.empty() || !IsFile(sPath))
             Fail(sWho + " names the native library " + pMod->sNativeLibrary + ", which isn't in the mod.");
-        HMODULE hLibrary = LoadLibraryA(sPath.c_str());
+        HMODULE hLibrary = OpenNative(sPath);
         if (!hLibrary)
             Fail(sWho + ": its native library " + pMod->sNativeLibrary + " didn't load (Windows error " + std::to_string(GetLastError())
                 + "): it may be built for another platform (the engine is 64-bit) or need a library that's missing.");
-        const IblisModInitFn pfnInit = reinterpret_cast<IblisModInitFn>(GetProcAddress(hLibrary, "IblisModInit"));
+        const IblisModInitFn pfnInit = reinterpret_cast<IblisModInitFn>(NativeSymbol(hLibrary, "IblisModInit"));
         if (!pfnInit)
             Fail(sWho + ": its native library " + pMod->sNativeLibrary + " has no IblisModInit (engine/include/IblisModApi.h).");
         static const std::string sVersion = kEngineVersion;
@@ -3919,6 +4051,39 @@ extern "C" int IBLIS_ModFindFile(const char* szName, char* szOut, int nOutSize, 
         return 1;
     }
     return 0;
+}
+
+// The file a game path is read from when a mod's "fileAliases" names another (engine/patches/0501), the last mod first;
+// szName itself when none does. The name returned stays while the game runs. Under Storm's file lock.
+extern "C" const char* IBLIS_ModFileAlias(const char* szName)
+{
+    const ModState& tState = State();
+    static int nAny = -1;
+    if (!tState.bActive || !szName || nAny == 0)
+        return szName;
+    if (nAny < 0)
+    {
+        nAny = 0;
+        for (const auto& pMod : tState.aMods)
+            nAny |= !pMod->aFileAliases.empty();
+        if (!nAny)
+            return szName;
+    }
+    std::string sKey = Lower(szName);
+    for (char& c : sKey)
+        if (c == '/')
+            c = '\\';
+    for (auto it = tState.aMods.rbegin(); it != tState.aMods.rend(); ++it)
+    {
+        const auto itAlias = (*it)->aFileAliases.find(sKey);
+        if (itAlias != (*it)->aFileAliases.end())
+        {
+            if (tState.bLog)
+                LogServed(szName, "the game's own " + itAlias->second);
+            return itAlias->second.c_str();
+        }
+    }
+    return szName;
 }
 
 // A unit's sprite file (the .dcc path Diablo II asks for) that a mod brings as a .dc6 and no mod brings as a .dcc:
@@ -7747,6 +7912,8 @@ struct QuestGame
         std::string sObject;
     };
     std::vector<ObjectLater> aObjectsLater;
+    std::set<int> aFixturesSeen;                 // the fixtures whose spots were logged (-modlog; 0500)
+    std::set<std::string> aFixturesMade;         // "<mod>:<fixture>" put in this game already (0500)
     int nGeneration = 0;                         // counts the changes: an exit the game found closed is looked at again
 };
 static std::mutex& QuestLock()   // a server's games run in their own threads
@@ -8619,6 +8786,106 @@ extern "C" int IBLIS_ModQuestGeneration(const void* pGame, int nGameId)
     return itGame == QuestGames().end() ? 0 : itGame->second.nGeneration;
 }
 // A game ended: its quest changes go (D2Game/GAME/Game.cpp; 0118).
+// Fixtures (engine/patches/0500; docs/MODDING.md, "Fixtures"): what the mods put in Diablo II's own levels. The game side
+// (D2Game/Unknown_0054DAC0.cpp) walks a level's fixtures as each of its rooms fills, finds whether one stands in that room,
+// and takes it, once a game.
+struct IblisFixtureSide   // the same as the struct there
+{
+    const char* szId;
+    const int* pnPieces;
+    int nPieces, nNth, nX, nY;
+    const char* szObject;
+    const char* szMonster;
+    const char* szGuard;
+    const char* szGuardSuper;
+    int nGuards, nPacks;
+};
+static const ModFixture* FixtureAt(int nFixture, const Mod** ppMod)
+{
+    for (const auto& pMod : State().aMods)
+    {
+        if (nFixture < (int)pMod->aFixtures.size())
+        {
+            *ppMod = pMod.get();
+            return &pMod->aFixtures[nFixture];
+        }
+        nFixture -= (int)pMod->aFixtures.size();
+    }
+    return nullptr;
+}
+// Fixture nFixture (0 up, over every mod): 1 and what it is when it belongs to level nLevelId and isn't put in this game
+// yet, 0 when it is another level's or done, -1 past the last
+extern "C" int IBLIS_ModFixture(const void* pGame, int nGameId, int nLevelId, int nFixture, void* pOut)
+{
+    const Mod* pMod = nullptr;
+    const ModFixture* pFixture = State().bActive ? FixtureAt(nFixture, &pMod) : nullptr;
+    if (!pFixture)
+        return -1;
+    if (LevelIdByName(pFixture->sLevel) != nLevelId)
+        return 0;
+    {
+        std::lock_guard<std::mutex> tGuard(QuestLock());
+        const auto itGame = QuestGames().find(std::make_pair(pGame, nGameId));
+        if (itGame != QuestGames().end() && itGame->second.aFixturesMade.count(pMod->sId + ":" + pFixture->sId))
+            return 0;
+    }
+    IblisFixtureSide& tOut = *static_cast<IblisFixtureSide*>(pOut);
+    tOut.szId = pFixture->sId.c_str();
+    tOut.pnPieces = pFixture->aPieces.data();
+    tOut.nPieces = (int)pFixture->aPieces.size();
+    tOut.nNth = pFixture->nNth;
+    tOut.nX = pFixture->nX;
+    tOut.nY = pFixture->nY;
+    tOut.szObject = NonEmpty(pFixture->sObject);
+    tOut.szMonster = NonEmpty(pFixture->sMonster);
+    tOut.szGuard = NonEmpty(pFixture->sGuard);
+    tOut.szGuardSuper = NonEmpty(pFixture->sGuardSuper);
+    tOut.nGuards = pFixture->nGuards;
+    tOut.nPacks = pFixture->nPacks;
+    return 1;
+}
+// With -modlog, 1 the first time a fixture's spot is worked out in a game: the game side then logs where it will stand,
+// which with -seed and -testsquare (docs/MODDING.md, "Test switches") is where to go to see it
+extern "C" int IBLIS_ModFixtureFirst(const void* pGame, int nGameId, int nFixture)
+{
+    if (!State().bLog)
+        return 0;
+    std::lock_guard<std::mutex> tGuard(QuestLock());
+    return QuestGames()[std::make_pair(pGame, nGameId)].aFixturesSeen.insert(nFixture).second ? 1 : 0;
+}
+// The fixture is being put in the game: it won't be again. The packs of guards to make, its level.fixture behaviour
+// asked when it names one, or -1 to leave the fixture out of this game.
+extern "C" int IBLIS_ModFixtureTake(const void* pGame, int nGameId, int nLevelId, int nFixture, int nDifficulty, unsigned int nGameSeed)
+{
+    const Mod* pMod = nullptr;
+    const ModFixture* pFixture = FixtureAt(nFixture, &pMod);
+    if (!pFixture)
+        return -1;
+    {
+        std::lock_guard<std::mutex> tGuard(QuestLock());
+        QuestGames()[std::make_pair(pGame, nGameId)].aFixturesMade.insert(pMod->sId + ":" + pFixture->sId);
+    }
+    if (pFixture->sAsk.empty())
+        return pFixture->nPacks;
+    const auto itBehaviour = Behaviours().find(pFixture->sAsk);
+    if (itBehaviour == Behaviours().end() || itBehaviour->second.sKind != "level.fixture")
+        Fail("The mod \"" + pMod->sId + "\": the fixture \"" + pFixture->sId + "\" asks \"" + pFixture->sAsk + "\", which no library registered as a level.fixture behaviour.");
+    IblisFixtureAsk tAsk = {};
+    tAsk.nSize = sizeof(tAsk);
+    tAsk.szFixture = pFixture->sId.c_str();
+    tAsk.nLevelId = nLevelId;
+    tAsk.nDifficulty = nDifficulty;
+    tAsk.nGameSeed = nGameSeed;
+    tAsk.nPacks = pFixture->nPacks;
+    const std::string sWas = Initialising();
+    Initialising() = itBehaviour->second.sMod;
+    const int bMade = reinterpret_cast<IblisLevelFixtureFn>(itBehaviour->second.pfn)(&tAsk);
+    Initialising() = sWas;
+    if (!bMade)
+        return -1;
+    return tAsk.nPacks < 0 ? 0 : tAsk.nPacks > 16 ? 16 : tAsk.nPacks;
+}
+
 extern "C" void IBLIS_ModQuestGameEnded(const void* pGame, int nGameId)
 {
     std::lock_guard<std::mutex> tGuard(QuestLock());
