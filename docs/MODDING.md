@@ -427,6 +427,14 @@ lasts (`ELen`) the enemy has the skill's `auratargetstate` and doesn't regenerat
 within `aurarangecalc` that has no swarm on it, as often as the skill's `calc1` says for each cast. The state's states.txt
 row needs `monstaydeath` and `bossstaydeath` 1, and itemstatcost.txt a `skill_statestacks` row to count the moves in.
 
+### Sparks when struck
+
+A skill with server do function 18 (Frozen Armor's: its `aurastate` for `auralencalc` frames, with its `aurastat`s) and
+event function 42 (engine/patches/0455-sparks-when-struck.patch; Iblis: Scions' Scarab Shell) throws missiles while its
+state is on: with `auraevent1` `damagedinmelee` and `auraevent2` `damagedbymissile`, `auraeventfunc1` and `2` 42, each time
+the player is hurt that way he throws `calc1` (1 to 8) of the skill's `srvmissilea`, the first toward who hurt him and the
+others evenly round him, but not within 10 frames of the last time. They fly straight, and every client is told of them.
+
 ### An apostrophe in a formula's name
 
 A formula names a row of another table in quotes, as `skill('Bash'.blvl)`. A name with an apostrophe in it is written with the apostrophe doubled: `skill('Taskmaster''s Blow'.blvl)` reads the level of the skill named Taskmaster's Blow (engine/patches/0443). 1.14d ends a name at the first `'`, so there it can't be named at all.
