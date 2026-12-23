@@ -1037,6 +1037,12 @@ as the row `IBLIS_MENU_SCROLL_UP`, at the last Down as `IBLIS_MENU_SCROLL_DOWN`,
 click on an item's other rows chooses its first, and the row 22 is chosen by a click though not choosable. The mod
 shows the list again from its new first item with `QuestMenuShow(menu, big, -2)`, which keeps the chosen row. While the
 box is open nothing is hovered under it and no unit's name shows, as under Diablo's store.
+**Skills on a class's own items** (engine/patches/0291-class-staff-mods.patch): an itemtypes.txt row with a mod class's code
+as its `Class` and `StaffMods` gives its items skills of that class, as Diablo II's orbs and pelts have. Diablo II picks
+them by their place among a class's thirty; for a class with another number of skills they go by `reqlevel` (1, 6, 12, 18, 24,
+30), from the nearest tier below when the one rolled has none left. An item a behaviour names gets them too, though it has
+no other skills of the game's own (0326).
+
 **Diablo II's trade window for a mod's townsperson** (engine/patches/0290-mod-traders.patch), from a `quest.event`
 behaviour, such as a row of the box above. `TradeBegin(npcId)` empties the player's own stock at him, `TradeAdd(&item,
 seed, tag, flags)` puts an item in it, written as a `monster.drop` behaviour writes one (`IblisMonsterDrop`: rares and
