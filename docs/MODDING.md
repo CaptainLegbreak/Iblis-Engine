@@ -316,6 +316,10 @@ A mod's itemstatcost.txt can name two stats the engine reads by name on a player
 
 Iblis: Scions' Grit gives both, with faster hit recovery, through Ancestral Form's aurastats, so they count only in form.
 
+### An apostrophe in a formula's name
+
+A formula names a row of another table in quotes, as `skill('Bash'.blvl)`. A name with an apostrophe in it is written with the apostrophe doubled: `skill('Taskmaster''s Blow'.blvl)` reads the level of the skill named Taskmaster's Blow (engine/patches/0443). 1.14d ends a name at the first `'`, so there it can't be named at all.
+
 ### Thrown potion stats
 
 A mod's itemstatcost.txt can name four stats the engine reads for thrown items (engine/patches/0186-potion-stats.patch;
