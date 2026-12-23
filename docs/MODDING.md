@@ -368,6 +368,22 @@ with his weapon, its to-hit rolled, without an animation. Iblis: Scions' Guard C
 The engine column `lasthitlands` (skills.txt, 1; engine/patches/0450-last-hit-lands.patch): the last blow of a skill with
 Zeal's functions (`srvdofunc` 13, `calc1` blows) always hits, unblocked. Iblis: Scions' Coil and Strike.
 
+### A state that grows with his blows
+
+A timed state that gains a stack with each melee blow and lasts as long as he keeps landing them
+(engine/patches/0451-state-stacks.patch; Iblis: Scions' Sweeping Wind). It takes two itemstatcost.txt rows:
+
+- one the skill's state gives through its `aurastat`, with the most stacks as its value, `itemevent1` domeleedamage,
+  `itemeventfunc1` 44 and `fCallback` 1;
+- `skill_statestacks`, by that name, which the engine counts in the state's list; read it in the skill's formulas as
+  `stat('skill_statestacks'.accr)` (give it `Send Bits`, so the client's formulas see it too).
+
+Each blow with a weapon of the skill's `itypea1` (any weapon, if it names none) also starts the state's time again, from
+`auralencalc`. The state's own area damage and missiles don't count as blows. All the stacks end together.
+
+A skill drawn by Hurricane's client function (states.txt `cltactivefunc` 90) can narrow or widen the ring with `cltcalc3`,
+in percent of Hurricane's.
+
 ### An apostrophe in a formula's name
 
 A formula names a row of another table in quotes, as `skill('Bash'.blvl)`. A name with an apostrophe in it is written with the apostrophe doubled: `skill('Taskmaster''s Blow'.blvl)` reads the level of the skill named Taskmaster's Blow (engine/patches/0443). 1.14d ends a name at the first `'`, so there it can't be named at all.
