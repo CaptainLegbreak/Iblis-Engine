@@ -815,7 +815,8 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   level that is no single preset, keeps the portal beside the player. The log's "way in opened" line names the map.
   `"wayInPieces": [832, 833]` with `"wayInPieceAt": [8, 8]` (engine/patches/0509-quest-places.patch) puts it on the open
   ground nearest that spot, in sub-tiles from its corner, of the first such map piece the level has (lvlprest.txt `Def`
-  numbers, as a fixture's `pieces`), for a level laid out at random.
+  numbers, as a fixture's `pieces`), for a level laid out at random; `"wayInPieceNear": 811` takes the one nearest the
+  level's first piece of that `Def` instead (engine/patches/0513-pieces-near.patch).
   `town` makes
   the place a town: no fighting, as in the acts' towns. `"fromOpen": false` keeps the way in shut until a quest
   opens it (the native `WayInSet`; engine/patches/0118-quest-exits.patch, docs/QUESTS.md Q3).
@@ -1419,7 +1420,8 @@ A mod puts an object, a townsperson or guards in any level, Diablo II's own incl
 - **Where:** `pieces` are lvlprest.txt `Def` numbers, the map pieces a random level is laid out from: it stands in one
   the level has, wherever this game's map put it. `nth` picks among several (0 the first, in the level's own order; past
   the last it starts again), and `"farthest": true` takes the one farthest from where the level is entered
-  (engine/patches/0509-quest-places.patch). A level with none of them goes without the fixture. `at` is a spot in sub-tiles from the
+  (engine/patches/0509-quest-places.patch), `"near": 811` the one nearest the level's first piece of that `Def`
+  (engine/patches/0513-pieces-near.patch). A level with none of them goes without the fixture. `at` is a spot in sub-tiles from the
   piece's corner (without it, the piece's middle), or with no `pieces` from the level's corner, for a level that is
   always the same map.
 - **What:** `object` (an objects.txt `Name`) goes on the nearest spot in the room that is clear all round and joined to
@@ -1466,6 +1468,8 @@ code that lays those is the only one that knows of insets.
 - `noLava` takes the inner level's lava away, with the fires that stood on it: nothing is drawn there, and nobody walks
   there. `keep` is a circle [x, y, radius] of tiles whose lava stays; `earth` is [x, y, width, height] each, in tiles, where
   it becomes ground to walk on.
+- `floors` changes floor tiles of the inner level for others of its sets: [x, y, style, sequence] each, x and y in tiles, the
+  uppermost floor there (engine/patches/0513-pieces-near.patch).
 - `walls` puts wall tiles over the seam: [x, y, orientation, style, sequence] each, x and y in tiles, the rest as in the tile
   set (.dt1). `tileSets` are the sets they need, in the outer level's rooms and in the inner one's, as lvlprest.txt's `Dt1Mask`.
 
