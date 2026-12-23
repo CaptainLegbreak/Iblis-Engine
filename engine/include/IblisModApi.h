@@ -1094,7 +1094,7 @@ typedef struct IblisEngine
     int (*WornRaise)(void);
     int (*WornDropAgain)(void);
     /* the same: life (256ths) taken, never his last point; 1 with a weapon in hand plus 2 while the skill he uses is a weapon's
-     * (Attack, or one whose skills.txt row asks for a kind of item); and from a worn.item behaviour, nAdd (or less) on the worn
+     * (Attack, or one whose skills.txt row asks for a kind of item; at rest, the skill under his left button); and from a worn.item behaviour, nAdd (or less) on the worn
      * weapon's enhanced damage, up to nMost, the weapon destroyed at nBreak or below: what it has now */
     int (*WornLoseLife)(int nLife);
     int (*WornWeapon)(void);

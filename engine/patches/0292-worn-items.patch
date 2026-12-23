@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
---- a/Source/D2Client/UNIT/Missile.cpp	2026-12-23 13:22:47.692072268 -0800
-+++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-23 13:22:47.772352638 -0800
+--- a/Source/D2Client/UNIT/Missile.cpp	2026-12-23 14:15:40.485019594 -0800
++++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-23 14:15:40.571455157 -0800
 @@ -2044,6 +2044,21 @@
      return nFound;
  }
@@ -24,8 +24,8 @@ diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
  {
      static void* apBehaviours[4096];
 diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
---- a/Source/D2Game/ITEMS/Items.cpp	2026-12-23 13:22:47.677755013 -0800
-+++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-23 13:22:47.773042744 -0800
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-23 14:15:40.464850324 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-23 14:15:40.573144323 -0800
 @@ -3736,6 +3736,7 @@
      }
      // Iblis Engine (0291): an item a mod's behaviour names has no staff skills (0326), unless it is of a class's own kind
@@ -56,9 +56,9 @@ diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
          pItemDrop->nMinDur = D2_MIN((unsigned int)pItemDrop->nMinDur, (unsigned int)pItemDrop->nMaxDur);
          STATLIST_SetUnitStat(pItem, STAT_DURABILITY, pItemDrop->nMinDur, 0);
 diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
---- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-23 13:22:47.678422279 -0800
-+++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-23 13:22:47.760515676 -0800
-@@ -3818,6 +3818,223 @@
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-23 14:15:40.465903819 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-23 14:15:40.554334193 -0800
+@@ -3818,6 +3818,225 @@
      return 1;
  }
  
@@ -232,6 +232,8 @@ diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
 +            if (ITEMSIsA(pItem, ITEMTYPE_WEAPON))
 +                nBits |= 1;
 +    D2SkillStrc* pSkill = UNITS_GetUsedSkill(gpIblisItemPlayer);
++    if (!pSkill)   // at rest, his arrow still on its way: the skill under his left button
++        pSkill = UNITS_GetLeftSkill(gpIblisItemPlayer);
 +    const int nSkill = pSkill ? SKILLS_GetSkillIdFromSkill(pSkill, __FILE__, __LINE__) : -1;
 +    if (nSkill == 0 || (nSkill > 0 && nSkill < sgptDataTables->nSkillsTxtRecordCount && sgptDataTables->pSkillsTxt[nSkill].nITypeA[0] > 0))
 +        nBits |= 2;
