@@ -697,7 +697,12 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   with (0 to 4); its other columns are levels.txt's own (tiles, size, monsters, `LevelName`, `EntryFile`).
 - **What its map is made of**, as for any level: a preset level (`DrlgType` 2) has a `lvlprest.txt` row whose
   `LevelId` may be the level's `Name` (the engine puts the number in) and whose `Def` is left blank (numbered the
-  same way); a maze or an outdoor level uses those tables.
+  same way); a maze or an outdoor level uses those tables. A maze's `lvlmaze.txt` row may name the level in its `Level`
+  column too. A level with no entrance of its own is entered at its middle, or on the nearest open ground
+  (engine/patches/0507-level-open-ground.patch).
+- **Its light** is the levels.txt row's `Intensity`, `Red`, `Green` and `Blue` (all colours 0: the act's own). Act II's eclipse
+  is 32, 0, 30, 243. Lava is drawn at full brightness whatever the light; `"lavaGlow": false` in the place's manifest entry
+  gives it the level's light, as the ground has (engine/patches/0508-dark-lava.patch).
 - **A manifest entry**:
   `"places": [ { "level": "Iblis Test Town", "from": "Act 1 - Town", "way": "portal", "town": true } ]`.
   `from` is the levels.txt `Name` of the level the way in stands in, in the same act. The first player there opens
