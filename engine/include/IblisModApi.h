@@ -453,6 +453,8 @@ typedef int (*IblisMonsterDropFn)(IblisMonsterDrop* pDrop);
                                    the time to send him his quest log (QuestLogSet) */
 #define IBLIS_QUEST_MENU 9      /* the player chose in Diablo's store box (QuestMenuShow, 0154): nUnitId the menu's id,
                                    nExit the row chosen, -1 for Esc */
+#define IBLIS_QUEST_TRADE 10    /* the player bought an item of the stock the mod gave him at a trader (TradeAdd,
+                                   engine/patches/0290): nUnitId the trader, nExit the item's tag */
 typedef struct IblisQuestEvent
 {
     int nSize;
@@ -1050,7 +1052,21 @@ typedef struct IblisEngine
     int (*WornHeal)(int nLife, int nMana);
     int (*WornStun)(int nFrames);
     int (*WornDestroy)(void);
+    /* engine/patches/0290, from a quest.event behaviour: a mod's townsperson sells in Diablo II's own trade window. The
+     * stock is the event's player's own and is there while the window is: TradeBegin empties it for the person nNpcId (a
+     * monster of the mod's that can be talked to; 0 for Diablo II's own traders, or while he trades already); TradeAdd
+     * puts an item in it (1 when it was made and fits), as a monster.drop behaviour writes one (nGold isn't used), the
+     * same item from the same nSeed, so the stock can be given again each time; TradeOpen opens the window. Diablo II's
+     * own code sells it at its own price (an npc.txt row for the monster, or Charsi's without), buys the player's items
+     * and repairs them. An item bought leaves the stock (not with IBLIS_TRADE_ALWAYS) and comes back as an
+     * IBLIS_QUEST_TRADE event with its nTag, during which TradeAdd may put another in its place. */
+    int (*TradeBegin)(unsigned int nNpcId);
+    int (*TradeAdd)(const struct IblisMonsterDrop* pItem, unsigned int nSeed, int nTag, int nFlags);
+    int (*TradeOpen)(int nFlags);
 } IblisEngine;
+#define IBLIS_TRADE_ALWAYS 1       /* TradeAdd: never runs out, as Diablo II's potions */
+#define IBLIS_TRADE_GAMBLE 2       /* TradeAdd, TradeOpen: unidentified, at Diablo II's gambling price */
+#define IBLIS_TRADE_REPAIR 1       /* TradeOpen: he repairs too */
 #define IBLIS_MONSTER_UNIQUE 1     /* SkillUnitMonster (0393): a superunique or a unique */
 #define IBLIS_MONSTER_CHAMPION 2
 #define IBLIS_MONSTER_MINION 4
