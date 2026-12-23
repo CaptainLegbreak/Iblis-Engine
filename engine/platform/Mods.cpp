@@ -5385,6 +5385,7 @@ static const char* const kIntColumns[][2] = {
     { "skills", "localdelay" },               // 0220: the skill's own cooldown, in frames
     { "charstats", "minimumcastingdelay" },   // 0220: the least a class's delay or cooldown lasts, in frames
     { "skills", "alwayshit" },                // 0220: no to-hit roll, block or dodge
+    { "skills", "noblock" },                  // 0282: the skill's melee hits can't be blocked (to-hit and dodges stay)
     { "skills", "prgchargesconsumed" },       // 0220: the charges a finishing skill takes
     { "skills", "srvstopfunc" },              // 0222: what stops the skill when it goes mid-use (1: the Whirlwind end)
     { "charstats", "healthpotionpercent" },   // 0223: the percent of a healing potion the class gets
