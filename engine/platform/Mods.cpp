@@ -221,6 +221,8 @@ struct ModPlace
                                                  // its dead come back in, not its act's town (0369)
     int nTownPortalX = -1, nTownPortalY = -1;    // "townPortalAt": in a town place, the square portals to it stand on (0369)
     std::string sWayInArt;                       // "wayInArt": the objects.txt row its way in is drawn as, in "from" only (0433)
+    std::vector<int> aWayInPieces;               // "wayInPieces": its way in stands in one of these map pieces of "from" (0509),
+    int nWayInX = -1, nWayInY = -1;              // "wayInPieceAt": near that spot of it, in sub-tiles
     std::vector<std::pair<int, int>> aWayInAt;   // "wayInAt": its way in's spot in "from", per map "from" may pick, in
                                                  // sub-tiles from that level's corner (0434)
     std::string sHitRule;                        // "hitRule": its combat.hit behaviour, the chance an attack lands there (0316)
@@ -239,6 +241,8 @@ struct ModFixture
     std::string sObject, sMonster;      // objects.txt Name; monstats.txt Id (a townsperson)
     std::string sGuard, sGuardSuper;    // "guards": { "monster": Id or "superUnique": superuniques.txt Superunique,
     int nGuards = 0, nPacks = 1;        //             "count": in a pack, "packs": packs }
+    std::string sState;                 // "state": a states.txt state its monster has (0509)
+    bool bFarthest = false;             // "farthest": the piece farthest from the level's middle (0509)
     std::string sAsk;                   // "ask": a level.fixture behaviour that says how many packs, or leaves it out
 };
 
@@ -1488,6 +1492,12 @@ void ReadManifest(Mod& tMod)
                 tFixture.nX = (int)pAt->aItems[0].fValue;
                 tFixture.nY = (int)pAt->aItems[1].fValue;
             }
+            if (const Json* pFarthest = tItem.Get("farthest"))
+            {
+                if (pFarthest->eType != Json::Bool || tFixture.aPieces.empty())
+                    Fail(sWho + "'s \"farthest\" is true or false, for a fixture with \"pieces\".");
+                tFixture.bFarthest = pFarthest->bValue;
+            }
             if (const Json* pNth = tItem.Get("nth"))
             {
                 if (!Whole(pNth, 0, 255))
@@ -1495,7 +1505,7 @@ void ReadManifest(Mod& tMod)
                 tFixture.nNth = (int)pNth->fValue;
             }
             for (const auto& tWhat : { std::make_pair("object", &tFixture.sObject), std::make_pair("monster", &tFixture.sMonster),
-                                       std::make_pair("ask", &tFixture.sAsk) })
+                                       std::make_pair("ask", &tFixture.sAsk), std::make_pair("state", &tFixture.sState) })
                 if (const Json* pWhat = tItem.Get(tWhat.first))
                 {
                     if (!Text(pWhat))
@@ -1769,6 +1779,22 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"townPortalAt\" that isn't a square's [x, y].");
                 tPlace.nTownPortalX = (int)pAt->aItems[0].fValue;
                 tPlace.nTownPortalY = (int)pAt->aItems[1].fValue;
+            }
+            if (const Json* pPieces = tItem.Get("wayInPieces"))   // 0509
+            {
+                const auto Whole = [](const Json& t, int nMin) { return t.eType == Json::Number && t.fValue >= nMin && t.fValue <= 65535 && t.fValue == (int)t.fValue; };
+                bool bGood = pPieces->eType == Json::Array && !pPieces->aItems.empty();
+                for (size_t i = 0; bGood && i < pPieces->aItems.size(); ++i)
+                    if ((bGood = Whole(pPieces->aItems[i], 1)))
+                        tPlace.aWayInPieces.push_back((int)pPieces->aItems[i].fValue);
+                const Json* pPieceAt = tItem.Get("wayInPieceAt");
+                if (pPieceAt && bGood && (bGood = pPieceAt->eType == Json::Array && pPieceAt->aItems.size() == 2 && Whole(pPieceAt->aItems[0], 0) && Whole(pPieceAt->aItems[1], 0)))
+                {
+                    tPlace.nWayInX = (int)pPieceAt->aItems[0].fValue;
+                    tPlace.nWayInY = (int)pPieceAt->aItems[1].fValue;
+                }
+                if (!bGood)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\": \"wayInPieces\" is a list of lvlprest.txt Defs, \"wayInPieceAt\" [x, y] in sub-tiles from the piece's corner.");
             }
             if (const Json* pWayAt = tItem.Get("wayInAt"))   // 0434
             {
@@ -5092,6 +5118,18 @@ extern "C" int IBLIS_ModWayInAt(int nPlace, int nMap, int* pnX, int* pnY)
     *pnX = pPlace->aWayInAt[nMap].first;
     *pnY = pPlace->aWayInAt[nMap].second;
     return 1;
+}
+
+// The map pieces place nPlace's way in may stand in ("wayInPieces"; 0509), and the spot in it, -1 for its middle: how many
+extern "C" int IBLIS_ModWayInPieces(int nPlace, const int** ppnPieces, int* pnX, int* pnY)
+{
+    const ModPlace* pPlace = nPlace > 136 ? PlaceOfLevel(nPlace) : nullptr;
+    if (!pPlace)
+        return 0;
+    *ppnPieces = pPlace->aWayInPieces.data();
+    *pnX = pPlace->nWayInX;
+    *pnY = pPlace->nWayInY;
+    return (int)pPlace->aWayInPieces.size();
 }
 
 // The places whose way in stands in level nLevelId: the nIndex-th one's level id, or 0 after the last.
@@ -8849,6 +8887,8 @@ struct IblisFixtureSide   // the same as the struct there
     const char* szGuard;
     const char* szGuardSuper;
     int nGuards, nPacks;
+    const char* szState;   // 0509
+    int bFarthest;
 };
 static const ModFixture* FixtureAt(int nFixture, const Mod** ppMod)
 {
@@ -8892,6 +8932,39 @@ extern "C" int IBLIS_ModFixture(const void* pGame, int nGameId, int nLevelId, in
     tOut.szGuardSuper = NonEmpty(pFixture->sGuardSuper);
     tOut.nGuards = pFixture->nGuards;
     tOut.nPacks = pFixture->nPacks;
+    tOut.szState = NonEmpty(pFixture->sState);
+    tOut.bFarthest = pFixture->bFarthest;
+    return 1;
+}
+// Whether a mod in use gives a fixture's monster a state, which may be a tint (read for every picture drawn, so kept)
+extern "C" int IBLIS_ModTints()
+{
+    static int s_nTints = -1;
+    if (s_nTints < 0)
+    {
+        if (!State().bActive)
+            return 0;
+        s_nTints = 0;
+        const Mod* pMod = nullptr;
+        const ModFixture* pFixture;
+        for (int nFixture = 0; (pFixture = FixtureAt(nFixture, &pMod)) != nullptr; ++nFixture)
+            if (!pFixture->sState.empty())
+                s_nTints = 1;
+    }
+    return s_nTints;
+}
+// The state the nth fixture gives its monster (0 without one, or when it isn't of this level) and the monster's row, for a
+// monster the game made again after nobody was near it; -1 past the last fixture
+extern "C" int IBLIS_ModFixtureState(int nLevelId, int nFixture, const char** pszMonster, const char** pszState)
+{
+    const Mod* pMod = nullptr;
+    const ModFixture* pFixture = State().bActive ? FixtureAt(nFixture, &pMod) : nullptr;
+    if (!pFixture)
+        return -1;
+    if (pFixture->sState.empty() || pFixture->sMonster.empty() || LevelIdByName(pFixture->sLevel) != nLevelId)
+        return 0;
+    *pszMonster = pFixture->sMonster.c_str();
+    *pszState = pFixture->sState.c_str();
     return 1;
 }
 // With -modlog, 1 the first time a fixture's spot is worked out in a game: the game side then logs where it will stand,

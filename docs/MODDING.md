@@ -699,7 +699,8 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   `LevelId` may be the level's `Name` (the engine puts the number in) and whose `Def` is left blank (numbered the
   same way); a maze or an outdoor level uses those tables. A maze's `lvlmaze.txt` row may name the level in its `Level`
   column too. A level with no entrance of its own is entered at its middle, or on the nearest open ground
-  (engine/patches/0507-level-open-ground.patch).
+  (engine/patches/0507-level-open-ground.patch); one with no map at its middle, as most mazes, at the end of it farthest
+  from the middle, always the same for a seed (engine/patches/0509-quest-places.patch).
 - **Its light** is the levels.txt row's `Intensity`, `Red`, `Green` and `Blue` (all colours 0: the act's own). Act II's eclipse
   is 32, 0, 30, 243. Lava is drawn at full brightness whatever the light; `"lavaGlow": false` in the place's manifest entry
   gives it the level's light, as the ground has (engine/patches/0508-dark-lava.patch).
@@ -711,6 +712,9 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   spot per map `from` may pick (its lvlprest.txt File1, File2 ...: the Rogue Encampment's TownN1, TownE1, TownS1,
   TownW1), in sub-tiles from that level's corner, the nearest free sub-tile to it; a map with no spot listed, or a
   level that is no single preset, keeps the portal beside the player. The log's "way in opened" line names the map.
+  `"wayInPieces": [832, 833]` with `"wayInPieceAt": [8, 8]` (engine/patches/0509-quest-places.patch) puts it on the open
+  ground nearest that spot, in sub-tiles from its corner, of the first such map piece the level has (lvlprest.txt `Def`
+  numbers, as a fixture's `pieces`), for a level laid out at random.
   `town` makes
   the place a town: no fighting, as in the acts' towns. `"fromOpen": false` keeps the way in shut until a quest
   opens it (the native `WayInSet`; engine/patches/0118-quest-exits.patch, docs/QUESTS.md Q3).
@@ -1271,11 +1275,14 @@ A mod puts an object, a townsperson or guards in any level, Diablo II's own incl
 - **`id`** names it in the log and for its `ask`; **`level`** is a levels.txt `Name`.
 - **Where:** `pieces` are lvlprest.txt `Def` numbers, the map pieces a random level is laid out from: it stands in one
   the level has, wherever this game's map put it. `nth` picks among several (0 the first, in the level's own order; past
-  the last it starts again). A level with none of them goes without the fixture. `at` is a spot in sub-tiles from the
+  the last it starts again), and `"farthest": true` takes the one farthest from where the level is entered
+  (engine/patches/0509-quest-places.patch). A level with none of them goes without the fixture. `at` is a spot in sub-tiles from the
   piece's corner (without it, the piece's middle), or with no `pieces` from the level's corner, for a level that is
   always the same map.
 - **What:** `object` (an objects.txt `Name`) goes on the nearest spot in the room that is clear all round and joined to
-  open ground, so never on a ledge; `monster` (a monstats.txt `Id`) stands on the spot itself, as a townsperson does;
+  open ground, so never on a ledge; `monster` (a monstats.txt `Id`) stands on the spot itself, as a townsperson does
+  (with `pieces`, on the open ground nearest it), and `state` gives it a states.txt state for good, such as one with only a
+  `colorpri` and `colorshift`, a tint (give the monster `restore` 2 in monstats2.txt, or it is gone once nobody is near);
   `guards` appear round it: `count` of a `monster` in each of `packs` packs, or one `superUnique` (superuniques.txt's
   name) with its minions, which 1.14d makes once a game.
 - **`ask`** names a native `level.fixture` behaviour, called as it is about to be made: it may change the number of
