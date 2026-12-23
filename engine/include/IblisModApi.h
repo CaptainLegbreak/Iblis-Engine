@@ -45,7 +45,7 @@ typedef void (*IblisPlaceEnterFn)(const IblisPlaceEvent* pEvent);
 
 /* The kinds: "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move",
  * "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit",
- * "level.fixture", "cube.transmute", "worn.effect". */
+ * "level.fixture", "cube.transmute", "worn.effect", "worn.item". */
 
 /* "level.generate": the layout of a Diablo I place (manifest "places", "d1": { "generate": the behaviour's name,
  * "param": any text for it }), made when the place is first needed in a game, on the server and on each client
@@ -631,8 +631,13 @@ typedef struct IblisWornEffect
     int nPercent;               /* in: 100 (BLOCKCHANCE: the chance); out */
     int bKeep;                  /* POTION: out */
     int* pMemory;               /* eight ints kept for this player and stat while the game runs, 0 at first */
+    /* since engine/patches/0292 (check nSize covers them) */
+    int bTargetUndead, bTargetDemon;        /* what kind of monster the other unit is */
 } IblisWornEffect;
 typedef void (*IblisWornEffectFn)(IblisWornEffect* pEffect);
+/* "worn.item" (engine/patches/0292): as worn.effect, and named alike, but asked once for each different value of the stat
+ * among the items he wears, nEffect being that value (worn.effect's is their sum): one stat can then hold a different effect in
+ * each worn item. Each value has its own pMemory. An item that is broken gives none. */
 
 struct IblisGiveItem;          /* defined after IblisEngine: named here for C, where a parameter list would keep them to itself */
 struct IblisUserItemInfo;
@@ -1075,6 +1080,29 @@ typedef struct IblisEngine
     int (*TradeBegin)(unsigned int nNpcId);
     int (*TradeAdd)(const struct IblisMonsterDrop* pItem, unsigned int nSeed, int nTag, int nFlags);
     int (*TradeOpen)(int nFlags);
+    /* engine/patches/0292, from a worn.effect or worn.item behaviour: 0 to nRange - 1 from the player's seed; a stat (an
+     * itemstatcost.txt row's name) of his, or with bTarget of the other unit's, as the game keeps it; a skill cast as Diablo
+     * II casts an item's own, for nothing, at the other unit or (bAtTarget 0) round the player; mana (256ths) taken, 0 and none
+     * taken when he has less; from a worn.item behaviour only, charges given back to the item's charged skills, returning how
+     * many; and as he kills a monster that isn't a champion or a unique, the monster raised to fight for him for a minute, as
+     * Diablo II's "Reanimate As" does it, or dropping once more by its place's monster.drop. */
+    int (*WornRandom)(int nRange);
+    int (*WornStat)(const char* szStat, int bTarget);
+    int (*WornCast)(const char* szSkill, int nLevel, int bAtTarget);
+    int (*WornSpendMana)(int nMana);
+    int (*WornRecharge)(int nCharges);
+    int (*WornRaise)(void);
+    int (*WornDropAgain)(void);
+    /* the same: life (256ths) taken, never his last point; 1 with a weapon in hand plus 2 while the skill he uses is a weapon's
+     * (Attack, or one whose skills.txt row asks for a kind of item; at rest, the skill under his left button); and from a worn.item behaviour, nAdd (or less) on the worn
+     * weapon's enhanced damage, up to nMost, the weapon destroyed at nBreak or below: what it has now */
+    int (*WornLoseLife)(int nLife);
+    int (*WornWeapon)(void);
+    int (*WornEnhance)(int nAdd, int nMost, int nBreak);
+    /* engine/patches/0292: whether the caster of a skill.cast behaviour (on the server), or the owner of a missile.move
+     * behaviour's missile (on either side), wears an item whose stat szStat is nValue */
+    int (*SkillWears)(const char* szStat, int nValue);
+    int (*MissileOwnerWears)(const char* szStat, int nValue);
 } IblisEngine;
 #define IBLIS_PANEL_NOTYET 0    /* not begun: the picture dark, nothing said */
 #define IBLIS_PANEL_ACTIVE 1

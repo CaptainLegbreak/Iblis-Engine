@@ -2774,6 +2774,23 @@ extern "C" int IBLIS_CubeTemper(const IblisTemper* pTemper);
 extern "C" int IBLIS_WornHeal(int nLife, int nMana);   // D2Game/UNIT/SUnitDmg.cpp (0505)
 extern "C" int IBLIS_WornStun(int nFrames);
 extern "C" int IBLIS_WornDestroy(void);
+extern "C" int IBLIS_WornBegin(void* pGame, unsigned int nPlayerId, int nTargetType, unsigned int nTargetId, const char* szStat,
+    int* anValues, int nMax, int* pbUndead, int* pbDemon);   // D2Game/SKILLS/Skills.cpp (0292), to IBLIS_SkillWears
+extern "C" void IBLIS_WornAbout(int nValue);
+extern "C" void IBLIS_WornDone();
+extern "C" int IBLIS_WornRandom(int nRange);
+extern "C" int IBLIS_WornStat(const char* szStat, int bTarget);
+extern "C" int IBLIS_WornCast(const char* szSkill, int nLevel, int bAtTarget);
+extern "C" int IBLIS_WornSpendMana(int nMana);
+extern "C" int IBLIS_WornRecharge(int nCharges);
+extern "C" int IBLIS_WornRaise();
+extern "C" int IBLIS_WornDropAgain();
+extern "C" int IBLIS_WornLoseLife(int nLife);
+extern "C" int IBLIS_WornWeapon();
+extern "C" int IBLIS_WornEnhance(int nAdd, int nMost, int nBreak);
+extern "C" int IBLIS_SkillWears(const char* szStat, int nValue);
+extern "C" int IBLIS_CltMissileOwnerWears(void* pUnit, const char* szStat, int nValue);   // D2Client/UNIT/Missile.cpp (0292)
+extern "C" int IBLIS_MissileOwnerWears(const char* szStat, int nValue);   // below
 extern "C" int IBLIS_TradeBegin(unsigned int nNpcId);   // 0290, D2Game UNIT/SUNITNPC.CPP
 extern "C" int IBLIS_TradeAddFlat(const char* szItem, int nItemLevel, int nQuality, const char* szPrefix, const char* szSuffix,
     const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges, unsigned int nSeed, int nTag, int nFlags);
@@ -2891,7 +2908,7 @@ void* NativeSymbol(HMODULE hLibrary, const char* szName) { return dlsym(hLibrary
 HMODULE OpenNative(const std::string& sPath) { return LoadLibraryA(sPath.c_str()); }
 void* NativeSymbol(HMODULE hLibrary, const char* szName) { return reinterpret_cast<void*>(GetProcAddress(hLibrary, szName)); }
 #endif
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit", "object.label", "skill.summon", "level.fixture", "cube.transmute", "worn.effect" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit", "object.label", "skill.summon", "level.fixture", "cube.transmute", "worn.effect", "worn.item" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -3086,6 +3103,18 @@ void LoadNatives(ModState& tState)
         tEngine.TradeBegin = &IBLIS_TradeBegin;   // 0290
         tEngine.TradeAdd = &TradeAdd;
         tEngine.TradeOpen = &IBLIS_TradeOpen;
+        tEngine.WornRandom = &IBLIS_WornRandom;   // 0292
+        tEngine.WornStat = &IBLIS_WornStat;
+        tEngine.WornCast = &IBLIS_WornCast;
+        tEngine.WornSpendMana = &IBLIS_WornSpendMana;
+        tEngine.WornRecharge = &IBLIS_WornRecharge;
+        tEngine.WornRaise = &IBLIS_WornRaise;
+        tEngine.WornDropAgain = &IBLIS_WornDropAgain;
+        tEngine.WornLoseLife = &IBLIS_WornLoseLife;
+        tEngine.WornWeapon = &IBLIS_WornWeapon;
+        tEngine.WornEnhance = &IBLIS_WornEnhance;
+        tEngine.SkillWears = &IBLIS_SkillWears;
+        tEngine.MissileOwnerWears = &IBLIS_MissileOwnerWears;
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
         tEngine.QuestPlayerItem = &QuestPlayerItem;
@@ -9362,18 +9391,19 @@ extern "C" int IBLIS_ModHasCubeTransmute()
 
 // The worn.effect behaviours (0505): the stat behaviour nWhich is registered for, null past the last (the game side asks
 // once: the natives register at start-up), and one asked about an event, with its player's memory
-struct WornBehaviour { std::string sStat; Behaviour* pBehaviour; };
+// A worn.item one (0292) is asked for each worn item's value of the stat.
+struct WornBehaviour { std::string sStat; Behaviour* pBehaviour; bool bEach; };
 static std::vector<WornBehaviour>& WornBehaviours()
 {
     static std::vector<WornBehaviour> aWorn = [] {
         std::vector<WornBehaviour> aFound;
         if (State().bActive)
             for (auto& tEntry : Behaviours())
-                if (tEntry.second.sKind == "worn.effect")
+                if (tEntry.second.sKind == "worn.effect" || tEntry.second.sKind == "worn.item")
                 {
                     if (Lower(tEntry.first).compare(0, 5, "worn:") != 0)
-                        Fail("The mod \"" + tEntry.second.sMod + "\" registers a worn.effect behaviour as \"" + tEntry.first + "\": its name is \"worn:\" and an itemstatcost.txt Stat.");
-                    aFound.push_back(WornBehaviour{ tEntry.first.substr(5), &tEntry.second });
+                        Fail("The mod \"" + tEntry.second.sMod + "\" registers a " + tEntry.second.sKind + " behaviour as \"" + tEntry.first + "\": its name is \"worn:\" and an itemstatcost.txt Stat.");
+                    aFound.push_back(WornBehaviour{ tEntry.first.substr(5), &tEntry.second, tEntry.second.sKind == "worn.item" });
                 }
         return aFound;
     }();
@@ -9390,15 +9420,41 @@ extern "C" const char* IBLIS_ModWornStat(int nWhich)
 }
 extern "C" void IBLIS_ModWornEffect(const void* pGame, int nGameId, int nWhich, IblisWornEffect* pEffect)
 {
-    const Behaviour& tBehaviour = *WornBehaviours()[nWhich].pBehaviour;
+    const WornBehaviour& tWorn = WornBehaviours()[nWhich];
+    const Behaviour& tBehaviour = *tWorn.pBehaviour;
+    int anValues[10] = { pEffect->nEffect };
+    int nValues = IBLIS_WornBegin(const_cast<void*>(pGame), pEffect->nPlayerId, pEffect->nTargetType, pEffect->nTargetId, tWorn.sStat.c_str(),
+        anValues, 10, &pEffect->bTargetUndead, &pEffect->bTargetDemon);
+    if (!tWorn.bEach)
     {
-        std::lock_guard<std::mutex> tGuard(QuestLock());   // an entry stays where it is while others come and go
-        pEffect->pMemory = WornMemory()[std::make_tuple(pGame, nGameId, pEffect->nPlayerId, nWhich)].data();
+        anValues[0] = pEffect->nEffect;
+        nValues = 1;
     }
     const std::string sWas = Initialising();
     Initialising() = tBehaviour.sMod;
-    reinterpret_cast<IblisWornEffectFn>(tBehaviour.pfn)(pEffect);
+    // each is asked with the event as it was; what they make of the damage or the potion adds up
+    int nPercent = pEffect->nPercent, bKeep = 0;
+    const bool bChance = pEffect->nEvent == IBLIS_WORN_BLOCKCHANCE;
+    for (int i = 0; i < nValues; ++i)
+    {
+        pEffect->nEffect = anValues[i];
+        if (!bChance)
+            pEffect->nPercent = 100;
+        IBLIS_WornAbout(anValues[i]);
+        {
+            std::lock_guard<std::mutex> tGuard(QuestLock());   // an entry stays where it is while others come and go
+            pEffect->pMemory = WornMemory()[std::make_tuple(pGame, nGameId, pEffect->nPlayerId, tWorn.bEach ? nWhich + (anValues[i] << 8) : nWhich)].data();
+        }
+        reinterpret_cast<IblisWornEffectFn>(tBehaviour.pfn)(pEffect);
+        if (!bChance)
+            nPercent = nPercent * (pEffect->nPercent > 0 ? pEffect->nPercent : 0) / 100;
+        bKeep |= pEffect->bKeep;
+    }
+    if (!bChance)
+        pEffect->nPercent = nPercent;
+    pEffect->bKeep = bKeep;
     Initialising() = sWas;
+    IBLIS_WornDone();
 }
 
 // "itemEffects" (0506): the stat that carries an item's named effect, the first mod's that has one; whether only one such
@@ -9707,6 +9763,7 @@ std::map<std::pair<int, void*>, MissileMemory>& MissileMemories()
     return aMemories;
 }
 const IblisMissileSide* gpMissileSide;
+int gbMissileServer;   // 0292: the side the behaviour in hand runs on
 int gbMissileEnded;
 }
 
@@ -9783,12 +9840,15 @@ extern "C" int IBLIS_ModMissileMove(void* pfnBehaviour, const IblisMissileState*
     tMissile.nOwnerLevel = pState->nOwnerLevel;
     const IblisMissileSide* pOuterSide = gpMissileSide;
     const int bOuterEnded = gbMissileEnded;
+    const int bOuterServer = gbMissileServer;
     gpMissileSide = pSide;
+    gbMissileServer = pState->bServer;
     gbMissileEnded = 0;
     reinterpret_cast<IblisMissileMoveFn>(pfnBehaviour)(&tMissile);
     const int bEnded = gbMissileEnded;
     tMemory.bEnded = bEnded;
     gpMissileSide = pOuterSide;
+    gbMissileServer = bOuterServer;
     gbMissileEnded = bOuterEnded;
     // missiles that ended long ago: dropped once there are many
     if (aMemories.size() > 4096)
@@ -9813,6 +9873,11 @@ extern "C" int IBLIS_MissileEnd(void)
 extern "C" int IBLIS_MissileSpawn(const char* szMissile, int nX, int nY, int nTargetX, int nTargetY)
 {
     return gpMissileSide ? gpMissileSide->pfnSpawn(gpMissileSide->pUnit, szMissile, nX, nY, nTargetX, nTargetY) : 0;
+}
+
+extern "C" int IBLIS_MissileOwnerWears(const char* szStat, int nValue)
+{
+    return !gpMissileSide ? 0 : gbMissileServer ? IBLIS_SkillWears(szStat, nValue) : IBLIS_CltMissileOwnerWears(gpMissileSide->pUnit, szStat, nValue);
 }
 
 // the nearest living player or monster within nRadius sub-tiles of the missile (either axis), on its side; 1 if one is,
