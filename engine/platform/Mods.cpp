@@ -204,6 +204,7 @@ struct ModPlace
     std::string sDrop;                           // "drop": the monster.drop behaviour its monsters drop by (0089)
     bool bDiabloUi = false;                      // "ui": "diablo": its mod's "uiArt" screens for every class (0075)
     bool bExitsAsStairs = false;                 // "exitsAs": "stairs": its Diablo I exits are walked onto, not drawn (0134)
+    bool bDarkLava = false;                      // "lavaGlow": false: its lava takes the level's light (0508)
     int nPlayerLight = 0;                        // "playerLight": the player's light radius there, in squares (0336)
     bool bUnlitMissiles = false;                 // "unlitMissiles": missiles there drawn unlit, as Diablo's (0352)
     bool bLightThroughWalls = false;             // "lightThroughWalls": light there by distance alone, as Diablo's (0353)
@@ -1582,6 +1583,12 @@ void ReadManifest(Mod& tMod)
                 if (pExitsAs->eType != Json::String || (pExitsAs->sValue != "stairs" && pExitsAs->sValue != "portals"))
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has an \"exitsAs\" that isn't \"stairs\" or \"portals\".");
                 tPlace.bExitsAsStairs = pExitsAs->sValue == "stairs";
+            }
+            if (const Json* pGlow = tItem.Get("lavaGlow"))   // 0508
+            {
+                if (pGlow->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"lavaGlow\" that isn't true or false.");
+                tPlace.bDarkLava = !pGlow->bValue;
             }
             if (const Json* pLight = tItem.Get("playerLight"))
             {
@@ -4194,6 +4201,20 @@ extern "C" int IBLIS_ModPlacePlayerLight(int nLevelId)
     return snLight;
 }
 
+// Whether level nLevelId's place has lava that doesn't glow ("lavaGlow": false; 0508). Asked for every lava tile drawn:
+// kept for the last level.
+extern "C" int IBLIS_ModPlaceDarkLava(int nLevelId)
+{
+    static int snLevel = -1, snDark = 0;
+    if (nLevelId != snLevel)
+    {
+        const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+        snLevel = nLevelId;
+        snDark = pPlace && pPlace->bDarkLava;
+    }
+    return snDark;
+}
+
 // Whether a missile of row szMissile (missiles.txt's Missile) is drawn unlit in level nLevelId's place: the place says
 // "unlitMissiles" and no mod lists the row in "litMissiles" (engine/patches/0352). Diablo draws a missile at its art's
 // own brightness, not by the light where it is, but for the few it marks (_miLightFlag: acid's puddle, ...).
@@ -5093,11 +5114,11 @@ extern "C" int IBLIS_ModWayIn(int nLevelId, int nIndex)
 }
 
 // The tables a place needs numbers in: levels.txt rows a mod adds get their Id (their row's number, the
-// "Expansion" line not counted), lvlprest.txt rows their Def, and lvlprest.txt's LevelId may name a level; and
+// "Expansion" line not counted), lvlprest.txt rows their Def, and lvlprest.txt's LevelId and lvlmaze.txt's Level may name a level; and
 // monstats.txt rows a mod adds their hcIdx.
 static void NumberAddedRows(const std::string& sTable, const std::vector<std::string>& aHeader, std::vector<std::vector<std::string>>& aRows)
 {
-    const bool bLevels = sTable == "levels", bPresets = sTable == "lvlprest";
+    const bool bLevels = sTable == "levels", bPresets = sTable == "lvlprest", bMazes = sTable == "lvlmaze";   // 0507: a maze's too
     if (sTable == "monstats")
     {
         // monstats.txt rows a mod adds with hcIdx blank get the number after the row before them
@@ -5116,7 +5137,7 @@ static void NumberAddedRows(const std::string& sTable, const std::vector<std::st
         }
         return;
     }
-    if (!bLevels && !bPresets)
+    if (!bLevels && !bPresets && !bMazes)
         return;
     const auto Column = [&](const char* szName) {
         for (size_t i = 0; i < aHeader.size(); ++i)
@@ -5124,8 +5145,8 @@ static void NumberAddedRows(const std::string& sTable, const std::vector<std::st
                 return static_cast<int>(i);
         return -1;
     };
-    const int nNumber = Column(bLevels ? "Id" : "Def");
-    const int nLevel = bPresets ? Column("LevelId") : -1;
+    const int nNumber = bMazes ? -1 : Column(bLevels ? "Id" : "Def");
+    const int nLevel = bPresets ? Column("LevelId") : bMazes ? Column("Level") : -1;
     int nIndex = 0;
     for (auto& aRow : aRows)
     {
@@ -5140,7 +5161,7 @@ static void NumberAddedRows(const std::string& sTable, const std::vector<std::st
         {
             const int nId = LevelIdByName(aRow[nLevel]);
             if (nId < 0)
-                Fail("lvlprest.txt: the row \"" + aRow[0] + "\" names the level \"" + aRow[nLevel] + "\", which levels.txt has no row for.");
+                Fail(sTable + ".txt: the row \"" + aRow[0] + "\" names the level \"" + aRow[nLevel] + "\", which levels.txt has no row for.");
             aRow[nLevel] = std::to_string(nId);
         }
         ++nIndex;
