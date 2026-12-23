@@ -707,6 +707,9 @@ the create screen for at most eight.
 - **Its skill tab names**: `"skillTabs": ["KEY1", "KEY2", "KEY3"]`, the string keys naming skill pages 1 to 3 (from
   any string table or a mod's `strings/*.json`). The skill tree draws each over the word "Skills", page 3 on top as
   the stock classes have it (engine/patches/0007-class-skill-tabs.patch). Without it the tabs are blank.
+  A page whose key is `""`, in a class that names another, is one it doesn't have (engine/patches/0287-skill-tree-pages.patch):
+  its tab can't be clicked and has no hover text, so its skill tree art should leave the tab out. The Darkening's Warrior,
+  Rogue and Monk have two trees so.
 - **Its skill tree's close button**: `"skillTreeClose": ["middle", "left", "middle"]`, the column (left, middle or
   right) of the bottom-row square the skill tree art leaves for the close button, on pages 1 to 3. 1.14d places it by
   class; without this the class's buttons go where its base's art has them (engine/patches/0028).
@@ -1233,7 +1236,10 @@ as a monster killed there dies, after its treasure class is chosen, the behaviou
 Id, level with the difficulty's, normal level, difficulty, whether it is unique) and a seed from the monster's own,
 and writes gold and at most one item by the tables' own names: a base code, an item level, a quality (normal, magic,
 unique) and a prefix and suffix by magicprefix/magicsuffix Name or a unique by uniqueitems index, and a charged
-skill on it (a skills.txt name, its level and charges, as a Diablo staff's spell: engine/patches/0090). Returning 1 makes
+skill on it (a skills.txt name, its level and charges, as a Diablo staff's spell: engine/patches/0090). A rare item
+(quality `IBLIS_QUALITY_RARE`, 6) names up to three prefixes and three suffixes the same way, a tab between them
+(engine/patches/0286-rare-named-drop.patch); its rare name is the game's. A unique has its powers only on the base its
+uniqueitems.txt row names. Returning 1 makes
 that the drop (nothing included); 0 leaves the monster its treasure class. The item is the one named: never ethereal,
 without sockets and with no staff skills (engine/patches/0326-diablo-items-plain.patch). The engine makes the item as a treasure
 class's is made, the affixes and unique forced (a name a mod shares with Diablo II's means the mod's row, the last of
@@ -1328,6 +1334,13 @@ the player's own art under a name the game asks for without carrying it:
 The last mod in the load order that names a path wins, before any mod's file of that path; the file it names is then
 looked up as any is (mods first, then the MPQs). Diablo II's unused townspeople have only the players' town animation
 (TN), and are monsters with a neutral one (NU) through this.
+
+## Gloves that strike
+
+Gloves whose armor.txt row has `mindam` and `maxdam` give that damage to a player with no weapon in his hands, on top of
+his bare hands' 1 to 2, with the row's `StrBonus` and `DexBonus` in place of bare hands' Strength bonus, as a boots row does for
+a kick (engine/patches/0288-unarmed-gloves.patch). A weapon's damage takes nothing from them. The mod's string
+`IblisUnarmedDamage` ("Unarmed Damage:") heads the line on the item; without it no line is drawn. 1.14d's gloves have none.
 
 ## Tempering and items with named effects
 

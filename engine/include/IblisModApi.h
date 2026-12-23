@@ -402,6 +402,7 @@ typedef struct IblisUserItem
  * are the tables' own: a base's code ("dsw"), a magicprefix.txt or magicsuffix.txt Name, a uniqueitems.txt index. */
 #define IBLIS_QUALITY_NORMAL 2
 #define IBLIS_QUALITY_MAGIC 4
+#define IBLIS_QUALITY_RARE 6      /* engine/patches/0286: szPrefix and szSuffix each name up to three, a tab between them */
 #define IBLIS_QUALITY_UNIQUE 7
 typedef struct IblisMonsterDrop
 {
