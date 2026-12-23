@@ -408,6 +408,33 @@ images of the player where he made his last five melee strikes, each striking on
   `Param1` and `CltParam1` its reach in sub-tiles. Once a second it strikes the enemy nearest it, its to-hit rolled as his
   own, without using his weapon's durability. The client draws its owner there, in what he wears.
 
+### A shroud that blinds
+
+A skill with server do function 124 (Hurricane's: its `aurastate` for `auralencalc` frames) whose state has
+`srvactivefunc` 178 in states.txt (engine/patches/0454-shroud-and-swarm.patch; Iblis: Scions' Sand Shroud) blinds every
+enemy within its `aurarangecalc` of the player, every `Param4` frames, for `calc1` frames: the enemy is given the skill's
+`auratargetstate` and behaves as under Dim Vision, by Dim Vision's rules (bosses can't be blinded, and higher
+difficulties shorten it). The state can be a row of the mod's own, with its own overlay; give it `curse` 1, so that
+another curse replaces it. An enemy already under another curse is left with that one.
+
+### A swarm that moves on
+
+A missile whose row has `pSrvHitFunc` 61, sent by a homing skill (server do 10, client do 18, `pSrvDoFunc` and
+`pCltDoFunc` 7, as Bone Spirit's; engine/patches/0454-shroud-and-swarm.patch; Iblis: Scions' Swarm) flies past others to
+the enemy it was sent at and clings to it. Its damage applies as any missile's, and for as long as the skill's element
+lasts (`ELen`) the enemy has the skill's `auratargetstate` and doesn't regenerate life. With `auraevent1` `killed` and
+`auraeventfunc1` 43, when the enemy dies meanwhile the missile (`srvmissilea`) goes on from there to the nearest enemy
+within `aurarangecalc` that has no swarm on it, as often as the skill's `calc1` says for each cast. The state's states.txt
+row needs `monstaydeath` and `bossstaydeath` 1, and itemstatcost.txt a `skill_statestacks` row to count the moves in.
+
+### Sparks when struck
+
+A skill with server do function 18 (Frozen Armor's: its `aurastate` for `auralencalc` frames, with its `aurastat`s) and
+event function 42 (engine/patches/0455-sparks-when-struck.patch; Iblis: Scions' Scarab Shell) throws missiles while its
+state is on: with `auraevent1` `damagedinmelee` and `auraevent2` `damagedbymissile`, `auraeventfunc1` and `2` 42, each time
+the player is hurt that way he throws `calc1` (1 to 8) of the skill's `srvmissilea`, the first toward who hurt him and the
+others evenly round him, but not within 10 frames of the last time. They fly straight, and every client is told of them.
+
 ### An apostrophe in a formula's name
 
 A formula names a row of another table in quotes, as `skill('Bash'.blvl)`. A name with an apostrophe in it is written with the apostrophe doubled: `skill('Taskmaster''s Blow'.blvl)` reads the level of the skill named Taskmaster's Blow (engine/patches/0443). 1.14d ends a name at the first `'`, so there it can't be named at all.
