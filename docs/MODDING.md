@@ -354,6 +354,20 @@ by a player or his ally gets the stat's percent of enhanced damage when it lands
 of 64 directions) off where the monster faces. A monster turns to face what it fights, so the bonus comes mostly after
 getting round it. Iblis: Scions' Flank Strike gives it as a passive.
 
+### A front parry that strikes back
+
+A mod's itemstatcost.txt row `item_guardparry_percent` (engine/patches/0449-guard-counter.patch): the chance that a player
+parries a melee blow that would have hit him, when it comes from the half circle in front of him and he isn't walking or
+running, as Weapon Block does with two claws. Give it from a passive skill whose `passiveitype` names the weapon he must
+hold (the row needs `Send Param Bits` 8, as `passive_weaponblock`'s). With `itemevent1` attackedinmelee, `itemeventfunc1`
+45 and `fCallback` 1 he also strikes the attacker at once whenever he parries, blocks or dodges such a blow: a plain blow
+with his weapon, its to-hit rolled, without an animation. Iblis: Scions' Guard Counter.
+
+### A repeat attack whose last blow lands
+
+The engine column `lasthitlands` (skills.txt, 1; engine/patches/0450-last-hit-lands.patch): the last blow of a skill with
+Zeal's functions (`srvdofunc` 13, `calc1` blows) always hits, unblocked. Iblis: Scions' Coil and Strike.
+
 ### An apostrophe in a formula's name
 
 A formula names a row of another table in quotes, as `skill('Bash'.blvl)`. A name with an apostrophe in it is written with the apostrophe doubled: `skill('Taskmaster''s Blow'.blvl)` reads the level of the skill named Taskmaster's Blow (engine/patches/0443). 1.14d ends a name at the first `'`, so there it can't be named at all.
