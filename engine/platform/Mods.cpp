@@ -5661,6 +5661,7 @@ static const char* const kIntColumns[][2] = {
     { "skills", "manacharlevel" },           // 0312: whole points of mana each character level adds (Diablo's Healing: 2)
     { "skills", "leapover" },                // 0447: 1: a Leap-start skill aimed at a unit lands as far past it as he stood before it
     { "skills", "lasthitlands" },            // 0450: 1: a repeat-attack skill's (Zeal's do 13) last blow always lands
+    { "skills", "rushspeed" },               // 0452: above 0: a Whirlwind-function skill runs, at this percent of run speed
     { "belts", "iblisbelttype1" },            // 0249: D2R's belts' default columns: the item type (its code, packed)
     { "belts", "iblisbelttype2" },
     { "belts", "iblisbelttype3" },
