@@ -384,6 +384,30 @@ Each blow with a weapon of the skill's `itypea1` (any weapon, if it names none) 
 A skill drawn by Hurricane's client function (states.txt `cltactivefunc` 90) can narrow or widen the ring with `cltcalc3`,
 in percent of Hurricane's.
 
+### A rush
+
+A skills.txt row with Whirlwind's functions (`srvstfunc` 38, `srvdofunc` 76, `cltstfunc` 31, `cltdofunc` 45) and a number
+in `rushspeed`, a column the engine adds (engine/patches/0452-rush.patch; Iblis: Scions' Tempest Rush), has a player run
+through his enemies to his point instead of spinning there. Give it `seqnum` 4, Charge's, whose run repeats until he is
+there. `rushspeed` is a percent of his run speed; his faster run/walk is added as Charge adds it. He strikes every enemy
+in reach at each blow, as often as Whirlwind would with his weapon and at least each 8 frames, for the row's `calc1`
+damage percent. Its mana pays for a second: it is taken again for each further second he runs, and he stops when he
+can't pay. Holding the button starts the next run where one ends.
+
+### After-images
+
+A skills.txt row with server do 177 (engine/patches/0453-after-images.patch; Iblis: Scions' Mirage) leaves see-through
+images of the player where he made his last five melee strikes, each striking on its own:
+
+- **The skill:** `srvmissilea` names the image's missile (not `srvmissile`, which 1.14d would also send itself), `Param3`
+  how far from him, in sub-tiles, a strike still counts, `calc1` the percent of his weapon's damage an image strikes for.
+  A strike is Attack, or a skill in an attack or sequence mode with `SrcDam` above 0 and no missile, that he used
+  himself; a rush is not one. Images that would stand on each other, or on him, are spread out; with no strike near, one
+  image stands beside him. A new cast ends the images of the one before.
+- **The missile:** `pSrvDoFunc` 50 and `pCltDoFunc` 77, no velocity, `CelFile` null, `Range` and `LevRange` its time, and
+  `Param1` and `CltParam1` its reach in sub-tiles. Once a second it strikes the enemy nearest it, its to-hit rolled as his
+  own, without using his weapon's durability. The client draws its owner there, in what he wears.
+
 ### An apostrophe in a formula's name
 
 A formula names a row of another table in quotes, as `skill('Bash'.blvl)`. A name with an apostrophe in it is written with the apostrophe doubled: `skill('Taskmaster''s Blow'.blvl)` reads the level of the skill named Taskmaster's Blow (engine/patches/0443). 1.14d ends a name at the first `'`, so there it can't be named at all.
