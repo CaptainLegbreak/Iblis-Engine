@@ -439,7 +439,7 @@ others evenly round him, but not within 10 frames of the last time. They fly str
 
 Missile server do function 51 and client do function 78 (engine/patches/0456-quicksand.patch; Iblis: Scions' Quicksand) make a
 missile that stays where it was put, as Blizzard's centre is, a hold on its owner's enemies. Every 10 frames each within
-the skill's `aurarangecalc` sub-tiles gets its `auratargetstate`, slowed (movement, attacks and casts) by `calc1` percent, at
+the skill's `aurarangecalc` sub-tiles gets its `auratargetstate`, its movement (not its attacks) slowed by `calc1` percent, at
 most 90, or 50 for a player, champion, unique or boss; the state ends 15 frames after it was last held. A monster that is
 none of those, and stands or walks, is moved a sub-tile nearer the middle when that spot is free, up to two away from it.
 On the client the missile sends its `CltSubMissile1` in to its middle every `CltParam2` frames, from `CltParam1` sub-tiles
