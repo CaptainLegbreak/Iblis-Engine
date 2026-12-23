@@ -1057,6 +1057,13 @@ typedef struct IblisEngine
      * for a QuestText, which isn't a talk of the game's own), once nobody is talking with him, he plays his death mode (his art's own fading), killable or not, and the level's players hear szSound (a
      * sounds.txt row, or null). Nothing drops and no kill is counted. Only those there now. Returns how many. */
     int (*QuestMonsterLeave)(int nLevelId, const char* szMonster, const char* szSound, int nFrames);
+    /* engine/patches/0511, from a quest.event behaviour: the mod's quest szQuest (its "id" in the manifest's "questLog")
+     * on the event's player's quest log, Diablo II's own: its state (IBLIS_PANEL_...), what the page says of it
+     * (szTextKey, a string key, at most 299 characters; null for nothing, or when done for the game's own line), what the page's last message button shows
+     * again and the speech it plays (szLastKey a string key, szLastSound a sounds.txt row; null for none), and, with
+     * bTell, the quest log button by the player's portrait, as when one of the game's own quests moves on. Send every
+     * quest at IBLIS_QUEST_JOIN; the client keeps them for the game. Returns 1 when sent. */
+    int (*QuestPanelSet)(const char* szQuest, int nState, const char* szTextKey, const char* szLastKey, const char* szLastSound, int bTell);
     /* engine/patches/0290, from a quest.event behaviour: a mod's townsperson sells in Diablo II's own trade window. The
      * stock is the event's player's own and is there while the window is: TradeBegin empties it for the person nNpcId (a
      * monster of the mod's that can be talked to; 0 for Diablo II's own traders, or while he trades already); TradeAdd
@@ -1069,6 +1076,10 @@ typedef struct IblisEngine
     int (*TradeAdd)(const struct IblisMonsterDrop* pItem, unsigned int nSeed, int nTag, int nFlags);
     int (*TradeOpen)(int nFlags);
 } IblisEngine;
+#define IBLIS_PANEL_NOTYET 0    /* not begun: the picture dark, nothing said */
+#define IBLIS_PANEL_ACTIVE 1
+#define IBLIS_PANEL_FINISHING 2 /* done just now: the picture burns to stone when the player next looks, then it is DONE */
+#define IBLIS_PANEL_DONE 3
 #define IBLIS_TRADE_ALWAYS 1       /* TradeAdd: never runs out, as Diablo II's potions */
 #define IBLIS_TRADE_GAMBLE 2       /* TradeAdd, TradeOpen: unidentified, at Diablo II's gambling price */
 #define IBLIS_TRADE_REPAIR 1       /* TradeOpen: he repairs too */

@@ -160,7 +160,8 @@ Diablo's log built 2026-12-08 (engine/patches/0139-diablo-quest-log.patch): in a
 `"questLogTitle"`, `"questLogClose"`), the quest log button and key open Diablo's log, as devilution's quests.cpp
 draws and drives it. Its lines come from the mods: `QuestLogSet(name, order, shown, text, sound, speed)` from a
 `quest.event` behaviour, and a new event, `IBLIS_QUEST_JOIN`, once a game when the player is in it, to send them all.
-Not yet: Diablo II classes' own page of the Darkening's quests outside its places; Diablo's menu sounds.
+Since 0511 a mod's quests can stand on Diablo II's own quest log (`"questLog"`, `QuestPanelSet`; docs/MODDING.md), but only
+on the acts' pages: a page of the Darkening's own there is not built. Not yet: Diablo's menu sounds.
 
 The plan, as written before the code:
 

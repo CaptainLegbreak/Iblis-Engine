@@ -70,7 +70,7 @@ diff -ruN a/Source/D2Client/UI/npcmenu.cpp b/Source/D2Client/UI/npcmenu.cpp
  }
  
  // 0x004B66B0
-+// Iblis Engine (0290): the server began a trade with a mod's trader (event 118): the trade window opened at once, as
++// Iblis Engine (0290): the server began a trade with a mod's trader (event 119): the trade window opened at once, as
 +// NPCMENU_OpenTradeShop and NPCMENU_OpenGambleShop open it from a trader's menu; its request brings the stock
 +extern "C" void IBLIS_NpcTradeOpen(int nNpcId, int nFlags)
 +{
@@ -137,7 +137,7 @@ diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
          IBLIS_StartEnding((int)(pPacket->dwParam & 0xFFFF), (int)(pPacket->dwParam >> 16), pBytes[0] | (pBytes[1] << 8), pBytes[2] | (pBytes[3] << 8));
          return;
      }
-+    if (pPacket->nType == 118)
++    if (pPacket->nType == 119)
 +    {
 +        IBLIS_NpcTradeOpen((int)pPacket->dwParam, pPacket->nParam);   // Iblis Engine: a mod's trader (0290)
 +        return;
@@ -408,7 +408,7 @@ diff -ruN a/Source/D2Game/UNIT/SUNITNPC.CPP b/Source/D2Game/UNIT/SUNITNPC.CPP
 +        return 0;
 +    pTrade->bOpen = 1;
 +    pTrade->nFlags = nFlags;
-+    IBLIS_SendEventWithByte(pPlayer, 118, pNpc->dwUnitId, nFlags & 3);   // his client opens the window (UI/npcmenu.cpp) and asks for the stock
++    IBLIS_SendEventWithByte(pPlayer, 119, pNpc->dwUnitId, nFlags & 3);   // his client opens the window (UI/npcmenu.cpp) and asks for the stock
 +    return 1;
 +}
 +

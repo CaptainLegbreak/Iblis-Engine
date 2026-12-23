@@ -230,6 +230,14 @@ struct ModPlace
     std::string sSoundEnviron;                   // "soundEnviron": its soundenviron.txt row by Handle (0310): music, ambience
 };
 
+// "questLog": a quest of the mod's in Diablo II's own quest log, or where one of the shipped ones stands (0511)
+struct ModPanelQuest
+{
+    std::string sId, sIcon, sTitle;     // the mod's: its name to QuestPanelSet, its picture in data\\global\\ui\\menu, a string key
+    std::string sShipped;               // or "quest": a shipped one, by its picture (a4q3)
+    int nAct = 1, nSlot = 1;            // the page, and the place on it (1 to 6)
+};
+
 // "fixtures": an object, a townsperson or guards a mod puts in one of Diablo II's own levels (docs/MODDING.md, "Fixtures";
 // engine/patches/0500), once a game, as the room it stands in fills
 struct ModFixture
@@ -306,6 +314,7 @@ struct Mod
     std::vector<ModClass> aClasses;
     std::vector<ModPlace> aPlaces;
     std::vector<ModFixture> aFixtures;                    // "fixtures" (0500)
+    std::vector<ModPanelQuest> aPanelQuests;              // "questLog" (0511)
     std::string sEffectStat, sEffectStrings;              // "itemEffects" (0506): the stat, its strings' first letters
     bool bEffectOnce = false;                             // "itemEffects" "once": one such item worn at a time
     int nTemperedColor = 0;                               // "itemEffects" "color": a tempered item's name
@@ -1453,6 +1462,35 @@ void ReadManifest(Mod& tMod)
         if (pTab->eType != Json::String || pTab->sValue.empty())
             Fail("The mod \"" + tMod.sId + "\": \"cinematicsTab\" in manifest.json is a string key, the tab's name.");
         tMod.sCinematicsTab = pTab->sValue;
+    }
+    if (const Json* pQuests = tManifest.Get("questLog"))   // 0511
+    {
+        const auto Text = [](const Json* p) { return p && p->eType == Json::String && !p->sValue.empty() && p->sValue.size() < 64; };
+        const auto Whole = [](const Json* p, int nMin, int nMax) {
+            return p && p->eType == Json::Number && p->fValue >= nMin && p->fValue <= nMax && p->fValue == (int)p->fValue; };
+        if (pQuests->eType != Json::Array)
+            Fail("The mod \"" + tMod.sId + "\": \"questLog\" in manifest.json is a list.");
+        for (const Json& tItem : pQuests->aItems)
+        {
+            const auto Get = [&](const char* szKey) { return tItem.eType == Json::Object ? tItem.Get(szKey) : nullptr; };
+            const bool bShipped = Get("quest") != nullptr;
+            if (!Whole(Get("act"), 1, 5) || !Whole(Get("slot"), 1, 6)
+                || (bShipped ? !Text(Get("quest")) : !Text(Get("id")) || !Text(Get("icon")) || !Text(Get("title"))))
+                Fail("The mod \"" + tMod.sId + "\": each \"questLog\" entry has an \"act\" (1 to 5) and a \"slot\" (1 to 6), and an "
+                     "\"id\", an \"icon\" and a \"title\" (a string key), or a shipped \"quest\" (its picture's name, a1q1 to a5q6).");
+            ModPanelQuest tQuest;
+            tQuest.nAct = (int)Get("act")->fValue;
+            tQuest.nSlot = (int)Get("slot")->fValue;
+            if (bShipped)
+                tQuest.sShipped = Lower(Get("quest")->sValue);
+            else
+            {
+                tQuest.sId = Get("id")->sValue;
+                tQuest.sIcon = Get("icon")->sValue;
+                tQuest.sTitle = Get("title")->sValue;
+            }
+            tMod.aPanelQuests.push_back(tQuest);
+        }
     }
     if (const Json* pFixtures = tManifest.Get("fixtures"))   // 0500
     {
@@ -2671,6 +2709,7 @@ static int QuestMissile(const char* szMissile, int nSquareX, int nSquareY);   //
 static int QuestPicture(const char* szKey);   // 0347
 static int QuestObjectAdd(const char* szObject, int nSquareX, int nSquareY);   // 0348
 static int QuestMonsterLeave(int nLevelId, const char* szMonster, const char* szSound, int nFrames);   // 0510
+static int QuestPanelSet(const char* szQuest, int nState, const char* szTextKey, const char* szLastKey, const char* szLastSound, int bTell);   // 0511
 static unsigned int QuestItemLaid(const char* szKey);   // 0351
 extern "C" int IBLIS_HitAttackerStat(const char* szStat);   // D2Game/UNIT/SUnitDmg.cpp (0359)
 extern "C" int IBLIS_HitAttackerLoseLife(int nLife);   // D2Game/UNIT/SUnitDmg.cpp (0360)
@@ -2910,6 +2949,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestPicture = &QuestPicture;   // 0347
         tEngine.QuestObjectAdd = &QuestObjectAdd;   // 0348
         tEngine.QuestMonsterLeave = &QuestMonsterLeave;   // 0510
+        tEngine.QuestPanelSet = &QuestPanelSet;   // 0511
         tEngine.QuestItemLaid = &QuestItemLaid;   // 0351
         tEngine.HitAttackerStat = &IBLIS_HitAttackerStat;   // 0359
         tEngine.HitAttackerLoseLife = &IBLIS_HitAttackerLoseLife;   // 0360
@@ -8150,6 +8190,8 @@ struct IblisQuestSide
     int (*pfnObject)(void* pGame, void* pAt, int nX, int nY, const char* szObject);
     // since 0510: a character of one monstats Id in a level of the game goes once nobody is talking with him, with a sound
     int (*pfnLeave)(void* pGame, int nLevelId, const char* szMonster, int nSound, int nFrames);
+    // since 0511: a mod's quest on the event's player's quest log (Diablo II's own)
+    int (*pfnPanel)(void* pGame, void* pPlayer, int nQuest, int nState, int nText, int nLast, int nLastSound, int bTell);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -8451,6 +8493,57 @@ static int QuestLogSet(const char* szQuestKey, int nOrder, int bShown, const cha
     }
     return gpQuestSide->pfnLog(gpQuestSide->pGame, gpQuestSide->pPlayer, nQuest, nOrder & 0xFF, bShown ? 1 : 0,
                                nText > 0 && nText <= 0xFFFF ? nText : 0, nSound, nSpeed >= 1 && nSpeed <= 9 ? nSpeed : 0);
+}
+// Entry nEntry of the mods' "questLog" lists (0511), in load order: its page and place (0 up), and its picture and title's
+// string index, or the shipped quest it places. 0 past the last.
+extern "C" int IBLIS_ModPanelQuest(int nEntry, int* pnAct, int* pnSlot, const char** pszShipped, const char** pszIcon, int* pnTitle)
+{
+    if (!State().bActive)
+        return 0;
+    for (const auto& pMod : State().aMods)
+    {
+        if (nEntry >= (int)pMod->aPanelQuests.size())
+        {
+            nEntry -= (int)pMod->aPanelQuests.size();
+            continue;
+        }
+        const ModPanelQuest& tQuest = pMod->aPanelQuests[nEntry];
+        const wchar_t* pText = nullptr;
+        *pnAct = tQuest.nAct - 1;
+        *pnSlot = tQuest.nSlot - 1;
+        *pszShipped = tQuest.sShipped.empty() ? nullptr : tQuest.sShipped.c_str();
+        *pszIcon = tQuest.sIcon.c_str();
+        *pnTitle = tQuest.sTitle.empty() ? 0 : IBLIS_ModStringByKey(tQuest.sTitle.c_str(), &pText);
+        return 1;
+    }
+    return 0;
+}
+// A mod's quest on the event's player's quest log, Diablo II's own (0511): its state, what the page says of it, and what
+// the page's last message button says again
+static int QuestPanelSet(const char* szQuest, int nState, const char* szTextKey, const char* szLastKey, const char* szLastSound, int bTell)
+{
+    if (!gpQuestSide || !gpQuestSide->pPlayer || !gpQuestSide->pfnPanel || !szQuest || nState < 0 || nState > 3)
+        return 0;
+    int nQuest = 0;
+    for (const auto& pMod : State().aMods)
+        for (const ModPanelQuest& tQuest : pMod->aPanelQuests)
+        {
+            if (tQuest.sId.empty() || tQuest.sId != szQuest)
+            {
+                ++nQuest;
+                continue;
+            }
+            const wchar_t* pText = nullptr;
+            const int nText = szTextKey && *szTextKey ? IBLIS_ModStringByKey(szTextKey, &pText) : 0;
+            const int nLast = szLastKey && *szLastKey ? IBLIS_ModStringByKey(szLastKey, &pText) : 0;
+            const auto it = szLastSound ? gaSoundByName.find(Lower(szLastSound)) : gaSoundByName.end();
+            if (State().bLog)
+                AppendFile(State().sBase + "ModLog.txt", std::string("  quest log: ") + szQuest + " state " + std::to_string(nState)
+                    + (szTextKey ? std::string(", ") + szTextKey : std::string()) + "\r\n");
+            return gpQuestSide->pfnPanel(gpQuestSide->pGame, gpQuestSide->pPlayer, nQuest, nState, nText & 0xFFFF, nLast & 0xFFFF,
+                                         it != gaSoundByName.end() ? it->second & 0xFFFF : 0, bTell ? 1 : 0);
+        }
+    return 0;
 }
 static int QuestSound(const char* szSound)
 {
