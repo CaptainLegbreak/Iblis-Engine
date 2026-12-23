@@ -1052,6 +1052,11 @@ typedef struct IblisEngine
     int (*WornHeal)(int nLife, int nMana);
     int (*WornStun)(int nFrames);
     int (*WornDestroy)(void);
+    /* engine/patches/0510, from a quest.event behaviour: in level nLevelId of the event's game, every character of
+     * monstats Id szMonster whose AI is NpcStationary leaves as 1.14d's Izual's spirit does: after nFrames (25 a second; time
+     * for a QuestText, which isn't a talk of the game's own), once nobody is talking with him, he plays his death mode (his art's own fading), killable or not, and the level's players hear szSound (a
+     * sounds.txt row, or null). Nothing drops and no kill is counted. Only those there now. Returns how many. */
+    int (*QuestMonsterLeave)(int nLevelId, const char* szMonster, const char* szSound, int nFrames);
     /* engine/patches/0290, from a quest.event behaviour: a mod's townsperson sells in Diablo II's own trade window. The
      * stock is the event's player's own and is there while the window is: TradeBegin empties it for the person nNpcId (a
      * monster of the mod's that can be talked to; 0 for Diablo II's own traders, or while he trades already); TradeAdd
