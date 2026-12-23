@@ -44,7 +44,8 @@ typedef struct IblisPlaceEvent
 typedef void (*IblisPlaceEnterFn)(const IblisPlaceEvent* pEvent);
 
 /* The kinds: "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move",
- * "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit". */
+ * "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit",
+ * "level.fixture". */
 
 /* "level.generate": the layout of a Diablo I place (manifest "places", "d1": { "generate": the behaviour's name,
  * "param": any text for it }), made when the place is first needed in a game, on the server and on each client
@@ -536,6 +537,23 @@ typedef struct IblisAutomap
     const int* pViewers;
 } IblisAutomap;
 typedef void (*IblisAutomapFn)(const IblisAutomap* pMap);
+
+/* "level.fixture": asked when a fixture (manifest "fixtures", its "ask": the behaviour's name; docs/MODDING.md,
+ * "Fixtures"; engine/patches/0500) is about to be put in a game, once, as its room fills on the server: nPacks comes in
+ * as the manifest's packs of guards and may be changed (0 to 16). It returns 1, or 0 to leave the whole fixture out of
+ * this game. Which players are in the game is the mod's to know (its quest.event joins). */
+typedef struct IblisFixtureAsk
+{
+    int nSize;                  /* sizeof(IblisFixtureAsk) as the engine has it */
+    const char* szFixture;      /* the fixture's "id" */
+    int nLevelId, nDifficulty;
+    unsigned int nGameSeed;     /* IblisQuestEvent's */
+    int nPacks;
+} IblisFixtureAsk;
+typedef int (*IblisLevelFixtureFn)(IblisFixtureAsk* pAsk);
+
+struct IblisGiveItem;          /* defined after IblisEngine: named here for C, where a parameter list would keep them to itself */
+struct IblisUserItemInfo;
 
 typedef struct IblisEngine
 {
