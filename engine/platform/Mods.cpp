@@ -136,6 +136,7 @@ struct ModClass
                                    // wherever it is; without it a class sees Diablo II's HUD everywhere (0374)
     bool bDiabloPicker = false;    // "skillPicker": "diablo": Diablo's spell list for the right hand (0349)
     std::string sOwnSkill;         // "ownSkill": the skills.txt name of the class's own skill, first in its spellbook (0067)
+    int nBookPage = 0;             // "bookPage": the page (1 to 3) of its skill tree that shows its classless skills; 0 none (0284)
     bool bSpellbook = false;       // "skillPanel": "spellbook": the skill panel shows the classless skills the player has   // "skillPoints": false: no skill points from levels or quests (skills learned another way)
     bool bWholeSprite = false;   // "sprite": "whole": drawn from whole-body sprites (docs/MODDING.md, "Whole-sprite classes")   // "figure": stands on the create screen; without it the class is in its "Classes" list
     // "art" "components": its component roles (docs/MODDING.md, "Component roles"), read on first use (ClassArt)
@@ -1861,6 +1862,14 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"skillPanel\" that isn't \"spellbook\" or \"tree\".");
                 tClass.bSpellbook = pPanel->sValue == "spellbook";
             }
+            if (const Json* pBook = tItem.Get("bookPage"))   // 0284
+            {
+                if (pBook->eType != Json::Number || pBook->fValue < 1 || pBook->fValue > 3 || pBook->fValue != (int)pBook->fValue)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"bookPage\" that isn't a skill page from 1 to 3.");
+                if (tClass.bSpellbook)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"bookPage\", which is for a skill tree, and a \"spellbook\" panel.");
+                tClass.nBookPage = (int)pBook->fValue;
+            }
             if (const Json* pUi = tItem.Get("ui"))   // 0374
             {
                 if (pUi->eType != Json::String || (pUi->sValue != "diablo" && pUi->sValue != "d2"))
@@ -3566,6 +3575,14 @@ extern "C" int IBLIS_ModClassSpellbook(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && pClass->bSpellbook;
+}
+
+// The page of a class's skill tree that shows the classless skills the player has ("bookPage", 1 to 3), 0 without one
+// (D2Client/Unknown_004AA9C0.cpp; engine/patches/0284)
+extern "C" int IBLIS_ModClassBookPage(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass ? pClass->nBookPage : 0;
 }
 
 // Whether a class's character panel is Diablo's character sheet ("characterPanel": "diablo", with "art" "charSheet" and
