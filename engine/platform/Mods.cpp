@@ -129,6 +129,7 @@ struct ModClass
     std::vector<unsigned char> aHexOutlineFrom;   // "hexOutline" "indices": the weapon art's outline colours (0280)
     std::vector<HexOutline> aHexOutline;          // per state, the colours they become while the unit has it (0280)
     bool bChargesOwnLevel = false;   // "chargesAtOwnLevel": true: its charged skills cast at its own level in them (Diablo's staves) (0325)
+    int nMale = -1;                // "male": true or false, for its titles and the lines about a player; -1 as its base (0289)
     bool bNoArrows = false;        // "bowsNeedNoArrows": true: its bows shoot with no arrows, none spent (Diablo's bows) (0324)
     int nSpellManaPercent = 100;   // "spellManaPercent": the part of a skill's mana cost it pays, before the row's minmana (0312)
     int nManaAdd = 0;              // "manaAdd": mana a new character has on top of its Energy, in 256ths (0091)
@@ -2059,6 +2060,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"chargesAtOwnLevel\" that isn't true or false.");
                 tClass.bChargesOwnLevel = pOwnLevel->bValue;
             }
+            if (const Json* pMale = tItem.Get("male"))   // 0289
+            {
+                if (pMale->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"male\" that isn't true or false.");
+                tClass.nMale = pMale->bValue ? 1 : 0;
+            }
             if (const Json* pNoArrows = tItem.Get("bowsNeedNoArrows"))
             {
                 if (pNoArrows->eType != Json::Bool)
@@ -3731,6 +3738,17 @@ extern "C" void IBLIS_ModCheckClassCount(int nRows)
         Fail("The profile's mods add " + std::to_string(nClasses - 7) + " classes; the engine has room for 25.");
     Fail("charstats.txt has " + std::to_string(nRows) + " classes, and the profile's mods name " + std::to_string(nClasses - 7)
         + " new ones in manifest.json (\"classes\"). Each class a mod adds needs both: a charstats.txt row and a manifest entry, in the same order.");
+}
+
+// Whether a class's characters are men, for their titles and the lines about them ("male"; without it, as its base class).
+// D2Win/Src/D2Comp.cpp, D2Client/GAME/Roster.cpp (0289)
+extern "C" int IBLIS_ModClassMale(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    if (pClass && pClass->nMale >= 0)
+        return pClass->nMale;
+    const int nBase = pClass ? pClass->nBase : nClass;
+    return nBase != 0 && nBase != 1 && nBase != 6;
 }
 
 extern "C" const char* IBLIS_ModClassName(int nClass)
