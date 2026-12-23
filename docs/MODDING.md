@@ -1018,6 +1018,18 @@ as the row `IBLIS_MENU_SCROLL_UP`, at the last Down as `IBLIS_MENU_SCROLL_DOWN`,
 click on an item's other rows chooses its first, and the row 22 is chosen by a click though not choosable. The mod
 shows the list again from its new first item with `QuestMenuShow(menu, big, -2)`, which keeps the chosen row. While the
 box is open nothing is hovered under it and no unit's name shows, as under Diablo's store.
+**Diablo II's trade window for a mod's townsperson** (engine/patches/0290-mod-traders.patch), from a `quest.event`
+behaviour, such as a row of the box above. `TradeBegin(npcId)` empties the player's own stock at him, `TradeAdd(&item,
+seed, tag, flags)` puts an item in it, written as a `monster.drop` behaviour writes one (`IblisMonsterDrop`: rares and
+uniques too), and `TradeOpen(flags)` opens the window. The stock is that player's, and only there while the window is, so
+the mod gives it each time: the same `seed` makes the same item. Diablo II's own code does the rest: weapons, armour and
+the rest on their pages, its prices, buying, selling (an item sold to him is gone) and, with `IBLIS_TRADE_REPAIR`, repairs.
+`IBLIS_TRADE_ALWAYS` items never run out (Shift buys many, as Diablo II's potions); `IBLIS_TRADE_GAMBLE`, on the items
+and on the window, sells them unidentified at Diablo II's gambling prices. A purchase is an `IBLIS_QUEST_TRADE` event
+(`nUnitId` the trader, `nExit` the item's tag), during which `TradeAdd` can put another in its place. The monster needs
+`interact` and `inventory` 1 in monstats.txt; an npc.txt row of its own sets its prices, else they are Charsi's. Diablo
+II's own traders can't be given a stock.
+
 `QuestGiveItem(&item)` (engine/patches/0181-quest-give-item.patch) puts an item in the event's player's inventory, as a
 store sells one: an `IblisGiveItem` names the base by code, its level and quality, a magic one's prefix and suffix by
 name, each with the value Diablo rolled and the range it rolled in (each of the affix's properties takes its own range's

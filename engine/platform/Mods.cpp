@@ -2663,6 +2663,16 @@ extern "C" int IBLIS_CubeTemper(const IblisTemper* pTemper);
 extern "C" int IBLIS_WornHeal(int nLife, int nMana);   // D2Game/UNIT/SUnitDmg.cpp (0505)
 extern "C" int IBLIS_WornStun(int nFrames);
 extern "C" int IBLIS_WornDestroy(void);
+extern "C" int IBLIS_TradeBegin(unsigned int nNpcId);   // 0290, D2Game UNIT/SUNITNPC.CPP
+extern "C" int IBLIS_TradeAddFlat(const char* szItem, int nItemLevel, int nQuality, const char* szPrefix, const char* szSuffix,
+    const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges, unsigned int nSeed, int nTag, int nFlags);
+extern "C" int IBLIS_TradeOpen(int nFlags);
+static int TradeAdd(const IblisMonsterDrop* pItem, unsigned int nSeed, int nTag, int nFlags)
+{
+    return pItem && pItem->szItem && *pItem->szItem
+        && IBLIS_TradeAddFlat(pItem->szItem, pItem->nItemLevel > 0 ? pItem->nItemLevel : 1, pItem->nQuality, pItem->szPrefix, pItem->szSuffix,
+                              pItem->szUnique, pItem->szChargedSkill, pItem->nChargedLevel, pItem->nCharges, nSeed, nTag, nFlags);
+}
 extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
 extern "C" int IBLIS_UserGoldRoom();
 extern "C" int IBLIS_UserRechargeItem(unsigned int nItemId);   // D2Game/SKILLS/Skills.cpp (0301)
@@ -2962,6 +2972,9 @@ void LoadNatives(ModState& tState)
         tEngine.WornHeal = &IBLIS_WornHeal;           // 0505
         tEngine.WornStun = &IBLIS_WornStun;
         tEngine.WornDestroy = &IBLIS_WornDestroy;
+        tEngine.TradeBegin = &IBLIS_TradeBegin;   // 0290
+        tEngine.TradeAdd = &TradeAdd;
+        tEngine.TradeOpen = &IBLIS_TradeOpen;
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
         tEngine.QuestPlayerItem = &QuestPlayerItem;
