@@ -245,7 +245,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | do 105 | Blood Boil | `0x1401FF520` | - | ported | not read |
 | do 106 | Bind Demon | `0x1401BD3E0` | - | none | not read |
 | do 108 | Charged Bolt Disk | `0x1401FC1E0` | - | ported | not read |
-| do 109 | Eldritch Blast | `0x1401FF7E0` | - | ported | not read |
+| do 109 | Eldritch Blast | `0x1401FF7E0` | matched (2R) | ported, 0284 | read from 2R's verified source (2026-12-22): on the periodic run, the cltmissilea ring (its velocity plus cltcalc1, as do 25), then the unit's flag 0x40 put back as it was (0284); matches |
 
 ### Missile functions
 
