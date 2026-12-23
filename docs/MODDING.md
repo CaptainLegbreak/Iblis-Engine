@@ -537,11 +537,6 @@ the create screen for at most eight.
   right hand's, clicking a tab turns the page. `"ownSkill"` (a skills.txt name, engine/patches/0067-own-skill.patch)
   puts the class's own skill in the book's first square (page 1, row 1) whatever its skilldesc row, and nowhere else:
   a skill one class has as its own and other classes learn (Hellfire's Search) keeps its skilldesc square for them.
-- **A book page in the skill tree** (`"bookPage": 3`, engine/patches/0284-tree-book-page.patch): for a class with a skill
-  tree (not `"skillPanel": "spellbook"`), the tree's page (1 to 3) that also shows the skills the player has that belong
-  to no class and that skilldesc.txt puts on that page, at their row and column. They take no skill points and a respec
-  leaves them alone: they are learned another way. For the Darkening's classes with skill trees, whose third page is
-  Diablo's spellbook, raised by reading books.
 - **Diablo's character sheet** (`"characterPanel": "diablo"`, with `"art"` `"charSheet"`, Diablo's 320 x 352 char.cel,
   and `"charButtons"`, its charbut.cel: the level-up button, then each attribute's button up and down;
   engine/patches/0068-diablo-sheet.patch): the character panel shows Diablo's sheet inside its frame, with Diablo II's
@@ -673,6 +668,9 @@ the create screen for at most eight.
 - **Its skill tab names**: `"skillTabs": ["KEY1", "KEY2", "KEY3"]`, the string keys naming skill pages 1 to 3 (from
   any string table or a mod's `strings/*.json`). The skill tree draws each over the word "Skills", page 3 on top as
   the stock classes have it (engine/patches/0007-class-skill-tabs.patch). Without it the tabs are blank.
+  A page whose key is `""`, in a class that names another, is one it doesn't have (engine/patches/0284-skill-tree-pages.patch):
+  its tab can't be clicked and has no hover text, so its skill tree art should leave the tab out. The Darkening's Warrior,
+  Rogue and Monk have two trees so.
 - **Its skill tree's close button**: `"skillTreeClose": ["middle", "left", "middle"]`, the column (left, middle or
   right) of the bottom-row square the skill tree art leaves for the close button, on pages 1 to 3. 1.14d places it by
   class; without this the class's buttons go where its base's art has them (engine/patches/0028).
