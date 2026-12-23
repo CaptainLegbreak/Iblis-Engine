@@ -280,6 +280,19 @@ that skill's warcry would, at the level `sumsk1calc` gives (the blow's own where
 nothing. The warcry is a row of its own because srvstfunc 32 puts the blow's own `aurastate` on the caster for the
 attack. Without a row naming do 175 nothing changes.
 
+### A blow that weakens what it hits
+
+A skills.txt row with server do function 176 (engine/patches/0282-weaken-target.patch; Iblis: Scions' Breaker) lands its
+blow as Bash's do 2 does (give it `srvstfunc` 32 and Bash's melee columns). When it hits and the target lives, the target
+gets the `aurastate` and `aurastat1`-`aurastat6` of the skill its `sumskill1` names, for that skill's `auralencalc`
+frames, as that skill's warcry would give them, at the level `sumsk1calc` gives (the blow's own where it gives none above
+0). The blow's own `aurastate` and aurastats stay the attacker's for the attack (Breaker's Crushing Blow): 1.14d gives one
+row's aurastats to both its `aurastate` and its `auratargetstate`, so the two need two rows. Without a row naming do 176
+nothing changes.
+
+The engine column `noblock` (skills.txt, 1) keeps the skill's melee hits from being blocked; the to-hit roll and dodges
+stay, where D2R's `alwayshit` skips all three.
+
 ### A passive at low life
 
 A passive skill whose `aurastate` names a state and whose `auralencalc` gives a life percent
