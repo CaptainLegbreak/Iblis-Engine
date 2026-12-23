@@ -592,6 +592,8 @@ the create screen for at most eight.
   right hand's, clicking a tab turns the page. `"ownSkill"` (a skills.txt name, engine/patches/0067-own-skill.patch)
   puts the class's own skill in the book's first square (page 1, row 1) whatever its skilldesc row, and nowhere else:
   a skill one class has as its own and other classes learn (Hellfire's Search) keeps its skilldesc square for them.
+- **Its sex** (`"male": true` or `false`; engine/patches/0289-mod-class-male-no-arrows.patch): for its titles and the
+  lines about its players. Without it, the base class's.
 - **Diablo's character sheet** (`"characterPanel": "diablo"`, with `"art"` `"charSheet"`, Diablo's 320 x 352 char.cel,
   and `"charButtons"`, its charbut.cel: the level-up button, then each attribute's button up and down;
   engine/patches/0068-diablo-sheet.patch): the character panel shows Diablo's sheet inside its frame, with Diablo II's
@@ -723,6 +725,9 @@ the create screen for at most eight.
 - **Its skill tab names**: `"skillTabs": ["KEY1", "KEY2", "KEY3"]`, the string keys naming skill pages 1 to 3 (from
   any string table or a mod's `strings/*.json`). The skill tree draws each over the word "Skills", page 3 on top as
   the stock classes have it (engine/patches/0007-class-skill-tabs.patch). Without it the tabs are blank.
+  A page whose key is `""`, in a class that names another, is one it doesn't have (engine/patches/0287-skill-tree-pages.patch):
+  its tab can't be clicked and has no hover text, so its skill tree art should leave the tab out. The Darkening's Warrior,
+  Rogue and Monk have two trees so.
 - **Its skill tree's close button**: `"skillTreeClose": ["middle", "left", "middle"]`, the column (left, middle or
   right) of the bottom-row square the skill tree art leaves for the close button, on pages 1 to 3. 1.14d places it by
   class; without this the class's buttons go where its base's art has them (engine/patches/0028).
@@ -744,7 +749,8 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   `LevelId` may be the level's `Name` (the engine puts the number in) and whose `Def` is left blank (numbered the
   same way); a maze or an outdoor level uses those tables. A maze's `lvlmaze.txt` row may name the level in its `Level`
   column too. A level with no entrance of its own is entered at its middle, or on the nearest open ground
-  (engine/patches/0507-level-open-ground.patch).
+  (engine/patches/0507-level-open-ground.patch); one with no map at its middle, as most mazes, at the end of it farthest
+  from the middle, always the same for a seed (engine/patches/0509-quest-places.patch).
 - **Its light** is the levels.txt row's `Intensity`, `Red`, `Green` and `Blue` (all colours 0: the act's own). Act II's eclipse
   is 32, 0, 30, 243. Lava is drawn at full brightness whatever the light; `"lavaGlow": false` in the place's manifest entry
   gives it the level's light, as the ground has (engine/patches/0508-dark-lava.patch).
@@ -756,6 +762,9 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   spot per map `from` may pick (its lvlprest.txt File1, File2 ...: the Rogue Encampment's TownN1, TownE1, TownS1,
   TownW1), in sub-tiles from that level's corner, the nearest free sub-tile to it; a map with no spot listed, or a
   level that is no single preset, keeps the portal beside the player. The log's "way in opened" line names the map.
+  `"wayInPieces": [832, 833]` with `"wayInPieceAt": [8, 8]` (engine/patches/0509-quest-places.patch) puts it on the open
+  ground nearest that spot, in sub-tiles from its corner, of the first such map piece the level has (lvlprest.txt `Def`
+  numbers, as a fixture's `pieces`), for a level laid out at random.
   `town` makes
   the place a town: no fighting, as in the acts' towns. `"fromOpen": false` keeps the way in shut until a quest
   opens it (the native `WayInSet`; engine/patches/0118-quest-exits.patch, docs/QUESTS.md Q3).
@@ -1249,7 +1258,10 @@ as a monster killed there dies, after its treasure class is chosen, the behaviou
 Id, level with the difficulty's, normal level, difficulty, whether it is unique) and a seed from the monster's own,
 and writes gold and at most one item by the tables' own names: a base code, an item level, a quality (normal, magic,
 unique) and a prefix and suffix by magicprefix/magicsuffix Name or a unique by uniqueitems index, and a charged
-skill on it (a skills.txt name, its level and charges, as a Diablo staff's spell: engine/patches/0090). Returning 1 makes
+skill on it (a skills.txt name, its level and charges, as a Diablo staff's spell: engine/patches/0090). A rare item
+(quality `IBLIS_QUALITY_RARE`, 6) names up to three prefixes and three suffixes the same way, a tab between them
+(engine/patches/0286-rare-named-drop.patch); its rare name is the game's. A unique has its powers only on the base its
+uniqueitems.txt row names. Returning 1 makes
 that the drop (nothing included); 0 leaves the monster its treasure class. The item is the one named: never ethereal,
 without sockets and with no staff skills (engine/patches/0326-diablo-items-plain.patch). The engine makes the item as a treasure
 class's is made, the affixes and unique forced (a name a mod shares with Diablo II's means the mod's row, the last of
@@ -1316,11 +1328,14 @@ A mod puts an object, a townsperson or guards in any level, Diablo II's own incl
 - **`id`** names it in the log and for its `ask`; **`level`** is a levels.txt `Name`.
 - **Where:** `pieces` are lvlprest.txt `Def` numbers, the map pieces a random level is laid out from: it stands in one
   the level has, wherever this game's map put it. `nth` picks among several (0 the first, in the level's own order; past
-  the last it starts again). A level with none of them goes without the fixture. `at` is a spot in sub-tiles from the
+  the last it starts again), and `"farthest": true` takes the one farthest from where the level is entered
+  (engine/patches/0509-quest-places.patch). A level with none of them goes without the fixture. `at` is a spot in sub-tiles from the
   piece's corner (without it, the piece's middle), or with no `pieces` from the level's corner, for a level that is
   always the same map.
 - **What:** `object` (an objects.txt `Name`) goes on the nearest spot in the room that is clear all round and joined to
-  open ground, so never on a ledge; `monster` (a monstats.txt `Id`) stands on the spot itself, as a townsperson does;
+  open ground, so never on a ledge; `monster` (a monstats.txt `Id`) stands on the spot itself, as a townsperson does
+  (with `pieces`, on the open ground nearest it), and `state` gives it a states.txt state for good, such as one with only a
+  `colorpri` and `colorshift`, a tint (give the monster `restore` 2 in monstats2.txt, or it is gone once nobody is near);
   `guards` appear round it: `count` of a `monster` in each of `packs` packs, or one `superUnique` (superuniques.txt's
   name) with its minions, which 1.14d makes once a game.
 - **`ask`** names a native `level.fixture` behaviour, called as it is about to be made: it may change the number of
@@ -1344,6 +1359,13 @@ the player's own art under a name the game asks for without carrying it:
 The last mod in the load order that names a path wins, before any mod's file of that path; the file it names is then
 looked up as any is (mods first, then the MPQs). Diablo II's unused townspeople have only the players' town animation
 (TN), and are monsters with a neutral one (NU) through this.
+
+## Gloves that strike
+
+Gloves whose armor.txt row has `mindam` and `maxdam` give that damage to a player with no weapon in his hands, on top of
+his bare hands' 1 to 2, with the row's `StrBonus` and `DexBonus` in place of bare hands' Strength bonus, as a boots row does for
+a kick (engine/patches/0288-unarmed-gloves.patch). A weapon's damage takes nothing from them. The mod's string
+`IblisUnarmedDamage` ("Unarmed Damage:") heads the line on the item; without it no line is drawn. 1.14d's gloves have none.
 
 ## Tempering and items with named effects
 
