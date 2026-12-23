@@ -238,6 +238,19 @@ struct ModPanelQuest
     int nAct = 1, nSlot = 1;            // the page, and the place on it (1 to 6)
 };
 
+// "insets": one of Diablo II's own levels set inside another (docs/MODDING.md, "Insets"; engine/patches/0512). What the game's
+// side reads is IblisInset, below
+struct ModInset
+{
+    std::string sLevel, sIn;
+    int nX = 0, nY = 0, nWide = 0, nHigh = 0;      // in cells of 8 x 8 tiles
+    std::vector<unsigned char> aCells;
+    std::vector<int> aPieces, aPlaza, aEarth, aWalls;
+    int nGateX = 0, nGateY = 0, nRuins = 1;
+    bool bNoLava = false;
+    int aKeep[3] = { -9999, 0, 0 };
+    int nOuterSets = 0, nInnerSets = 0;
+};
 // "fixtures": an object, a townsperson or guards a mod puts in one of Diablo II's own levels (docs/MODDING.md, "Fixtures";
 // engine/patches/0500), once a game, as the room it stands in fills
 struct ModFixture
@@ -314,6 +327,7 @@ struct Mod
     std::vector<ModClass> aClasses;
     std::vector<ModPlace> aPlaces;
     std::vector<ModFixture> aFixtures;                    // "fixtures" (0500)
+    std::vector<ModInset> aInsets;                        // "insets" (0512)
     std::vector<ModPanelQuest> aPanelQuests;              // "questLog" (0511)
     std::string sEffectStat, sEffectStrings;              // "itemEffects" (0506): the stat, its strings' first letters
     bool bEffectOnce = false;                             // "itemEffects" "once": one such item worn at a time
@@ -1490,6 +1504,103 @@ void ReadManifest(Mod& tMod)
                 tQuest.sTitle = Get("title")->sValue;
             }
             tMod.aPanelQuests.push_back(tQuest);
+        }
+    }
+    if (const Json* pInsets = tManifest.Get("insets"))   // 0512
+    {
+        const std::string sWho = "The mod \"" + tMod.sId + "\": \"insets\"";
+        // the whole numbers of a list of nEach-number rows (nEach 0: of a list of numbers), each nMin to nMax
+        const auto Rows = [&sWho](const Json* p, int nEach, int nMin, int nMax, const char* szWhat) {
+            std::vector<int> aOut;
+            const auto Add = [&](const Json& t) {
+                if (t.eType != Json::Number || t.fValue < nMin || t.fValue > nMax || t.fValue != (int)t.fValue)
+                    Fail(sWho + ": " + szWhat);
+                aOut.push_back((int)t.fValue); };
+            if (!p || p->eType != Json::Array)
+                Fail(sWho + ": " + szWhat);
+            for (const Json& tRow : p->aItems)
+            {
+                if (!nEach)
+                {
+                    Add(tRow);
+                    continue;
+                }
+                if (tRow.eType != Json::Array || (int)tRow.aItems.size() != nEach)
+                    Fail(sWho + ": " + szWhat);
+                for (const Json& tNumber : tRow.aItems)
+                    Add(tNumber);
+            }
+            return aOut; };
+        if (pInsets->eType != Json::Array)
+            Fail(sWho + " in manifest.json is a list.");
+        for (const Json& tItem : pInsets->aItems)
+        {
+            const Json* pLevel = tItem.eType == Json::Object ? tItem.Get("level") : nullptr;
+            const Json* pIn = tItem.eType == Json::Object ? tItem.Get("in") : nullptr;
+            if (!pLevel || pLevel->eType != Json::String || !pIn || pIn->eType != Json::String)
+                Fail(sWho + ": each has a \"level\" and the level it stands \"in\" (levels.txt Names).");
+            ModInset tInset;
+            tInset.sLevel = pLevel->sValue;
+            tInset.sIn = pIn->sValue;
+            const std::vector<int> aAt = Rows(tItem.Get("at"), 0, 1, 30, "\"at\" is [x, y], the cell of its corner, 1 to 30.");
+            const Json* pPieces = tItem.Get("pieces");
+            const size_t nAcross = pPieces && pPieces->eType == Json::Array && !pPieces->aItems.empty() ? pPieces->aItems[0].aItems.size() : 0;
+            if (aAt.size() != 2 || nAcross < 1 || nAcross > 9 || pPieces->aItems.size() > 9)
+                Fail(sWho + ": \"at\" is a cell [x, y], and \"pieces\" rows of 24 x 24 lvlprest.txt Defs, 0 for none, 9 x 9 at most.");
+            tInset.nX = aAt[0];
+            tInset.nY = aAt[1];
+            tInset.aPieces = Rows(pPieces, (int)nAcross, 0, 65535, "\"pieces\" is rows of as many lvlprest.txt Defs each, 0 for none.");
+            tInset.nWide = 3 * (int)nAcross;
+            tInset.nHigh = 3 * (int)pPieces->aItems.size();
+            tInset.aCells.resize(tInset.nWide * tInset.nHigh);
+            for (int i = 0; i < (int)tInset.aCells.size(); ++i)
+                tInset.aCells[i] = tInset.aPieces[i / tInset.nWide / 3 * nAcross + i % tInset.nWide / 3] != 0;
+            if (tItem.Get("leave"))
+            {
+                const std::vector<int> aLeave = Rows(tItem.Get("leave"), 2, 0, 26, "\"leave\" is a list of cells [x, y] given back to the level around it.");
+                for (size_t i = 0; i < aLeave.size(); i += 2)
+                    if (aLeave[i] < tInset.nWide && aLeave[i + 1] < tInset.nHigh)
+                        tInset.aCells[aLeave[i + 1] * tInset.nWide + aLeave[i]] = 0;
+            }
+            const std::vector<int> aGate = Rows(tItem.Get("gate"), 0, 0, 26, "\"gate\" is the cell [x, y] by which it is entered.");
+            if (aGate.size() != 2 || aGate[0] >= tInset.nWide || aGate[1] >= tInset.nHigh || !tInset.aCells[aGate[1] * tInset.nWide + aGate[0]])
+                Fail(sWho + ": \"gate\" is one of the inner level's own cells.");
+            tInset.nGateX = aGate[0];
+            tInset.nGateY = aGate[1];
+            if (tItem.Get("plaza"))
+                tInset.aPlaza = Rows(tItem.Get("plaza"), 2, -1, 27, "\"plaza\" is a list of cells [x, y] of the level around it, kept open.");
+            if (const Json* pRuins = tItem.Get("ruins"))
+            {
+                if (pRuins->eType != Json::Number || pRuins->fValue < 1 || pRuins->fValue > 16 || pRuins->fValue != (int)pRuins->fValue)
+                    Fail(sWho + ": \"ruins\" is how many times over the level around it has its ruins, 1 to 16.");
+                tInset.nRuins = (int)pRuins->fValue;
+            }
+            if (const Json* pLava = tItem.Get("noLava"))
+            {
+                if (pLava->eType != Json::Object)
+                    Fail(sWho + ": \"noLava\" is { \"keep\": [x, y, radius], \"earth\": [[x, y, width, height], ...] }, in tiles.");
+                tInset.bNoLava = true;
+                if (pLava->Get("keep"))
+                {
+                    const std::vector<int> aKeep = Rows(pLava->Get("keep"), 0, 0, 255, "\"keep\" is [x, y, radius], in tiles.");
+                    if (aKeep.size() != 3)
+                        Fail(sWho + ": \"keep\" is [x, y, radius], in tiles.");
+                    std::copy(aKeep.begin(), aKeep.end(), tInset.aKeep);
+                }
+                if (pLava->Get("earth"))
+                    tInset.aEarth = Rows(pLava->Get("earth"), 4, 0, 255, "\"earth\" is a list of [x, y, width, height], in tiles.");
+            }
+            if (const Json* pWalls = tItem.Get("walls"))
+            {
+                const std::vector<int> aSets = pWalls->eType == Json::Object
+                    ? Rows(pWalls->Get("tileSets"), 0, 0, 0x7FFFFFFF, "\"walls\" has \"tileSets\": [the outer level's, the inner one's], as Dt1Mask.") : std::vector<int>();
+                if (aSets.size() != 2)
+                    Fail(sWho + ": \"walls\" has \"tileSets\", two Dt1Masks, and \"tiles\".");
+                tInset.nOuterSets = aSets[0];
+                tInset.nInnerSets = aSets[1];
+                tInset.aWalls = Rows(pWalls->Get("tiles"), 5, 0, 255, "\"walls\"'s \"tiles\" is a list of [x, y, orientation, style, sequence], x and y in tiles.");
+            }
+            tMod.aInsets.push_back(tInset);
         }
     }
     if (const Json* pFixtures = tManifest.Get("fixtures"))   // 0500
@@ -9019,6 +9130,74 @@ extern "C" int IBLIS_ModQuestGeneration(const void* pGame, int nGameId)
     return itGame == QuestGames().end() ? 0 : itGame->second.nGeneration;
 }
 // A game ended: its quest changes go (D2Game/GAME/Game.cpp; 0118).
+// Insets (engine/patches/0512; docs/MODDING.md, "Insets"): the levels the mods set inside others. The map's code asks for them
+// room by room, so they are worked out once, when the levels' names are known.
+struct IblisInset   // the same as the struct in x64/tree/Source/Include/IblisInset.h
+{
+    int nLevel, nIn;
+    int nX, nY;
+    int nWide, nHigh;
+    const unsigned char* pCells;
+    const int* pnPieces;
+    int nGateX, nGateY;
+    const int* pnPlaza;
+    int nPlaza;
+    int nRuins;
+    int bNoLava;
+    int nKeepX, nKeepY, nKeepR;
+    const int* pnEarth;
+    int nEarth;
+    const int* pnWalls;
+    int nWalls;
+    unsigned int dwOuterSets, dwInnerSets;
+};
+extern "C" const IblisInset* IBLIS_ModInset(int nIndex)
+{
+    static bool s_bRead = false;
+    static std::vector<IblisInset> s_aInsets;
+    if (!s_bRead)
+    {
+        if (!State().bActive)
+            return nullptr;
+        s_bRead = true;
+        for (const auto& pMod : State().aMods)
+            for (const ModInset& tMod : pMod->aInsets)
+            {
+                IblisInset tInset = {};
+                tInset.nLevel = LevelIdByName(tMod.sLevel);
+                tInset.nIn = LevelIdByName(tMod.sIn);
+                if (tInset.nLevel != 108 || tInset.nIn < 104 || tInset.nIn > 106)
+                    Fail("The mod \"" + pMod->sId + "\": \"insets\": only the Chaos Sanctuary (Act 4 - Diablo 1) can stand inside another level, one of Act 4 - Mesa 1 to 3.");
+                for (const IblisInset& tOther : s_aInsets)
+                    if (tOther.nLevel == tInset.nLevel)
+                        Fail("The mod \"" + pMod->sId + "\": \"insets\": \"" + tMod.sLevel + "\" stands inside another level already.");
+                tInset.nX = tMod.nX;
+                tInset.nY = tMod.nY;
+                tInset.nWide = tMod.nWide;
+                tInset.nHigh = tMod.nHigh;
+                tInset.pCells = tMod.aCells.data();
+                tInset.pnPieces = tMod.aPieces.data();
+                tInset.nGateX = tMod.nGateX;
+                tInset.nGateY = tMod.nGateY;
+                tInset.pnPlaza = tMod.aPlaza.data();
+                tInset.nPlaza = (int)tMod.aPlaza.size() / 2;
+                tInset.nRuins = tMod.nRuins;
+                tInset.bNoLava = tMod.bNoLava;
+                tInset.nKeepX = tMod.aKeep[0];
+                tInset.nKeepY = tMod.aKeep[1];
+                tInset.nKeepR = tMod.aKeep[2];
+                tInset.pnEarth = tMod.aEarth.data();
+                tInset.nEarth = (int)tMod.aEarth.size() / 4;
+                tInset.pnWalls = tMod.aWalls.data();
+                tInset.nWalls = (int)tMod.aWalls.size() / 5;
+                tInset.dwOuterSets = (unsigned)tMod.nOuterSets;
+                tInset.dwInnerSets = (unsigned)tMod.nInnerSets;
+                s_aInsets.push_back(tInset);
+            }
+    }
+    return nIndex < (int)s_aInsets.size() ? &s_aInsets[nIndex] : nullptr;
+}
+
 // Fixtures (engine/patches/0500; docs/MODDING.md, "Fixtures"): what the mods put in Diablo II's own levels. The game side
 // (D2Game/Unknown_0054DAC0.cpp) walks a level's fixtures as each of its rooms fills, finds whether one stands in that room,
 // and takes it, once a game.
