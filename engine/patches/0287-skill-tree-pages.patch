@@ -5,7 +5,7 @@ diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA
  
  
  
-+// Iblis Engine (engine/patches/0284): whether a class has a skill page (1 to 3). A mod class that names some of its pages
++// Iblis Engine (engine/patches/0287): whether a class has a skill page (1 to 3). A mod class that names some of its pages
 +// ("skillTabs") and leaves one empty doesn't have that one: no tab, no clicks. Every other class has all three.
 +static int IBLIS_HasTreePage(int nClass, int nPage)
 +{
@@ -22,7 +22,7 @@ diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA
  Done:
      D2Win_10127_SetFont(1);
 -    if (!bHover)
-+    if (!bHover || !IBLIS_HasTreePage(gnCharClass, bShow1080 ? 3 : bShow1081 ? 2 : 1))   // Iblis Engine (0284)
++    if (!bHover || !IBLIS_HasTreePage(gnCharClass, bShow1080 ? 3 : bShow1081 ? 2 : 1))   // Iblis Engine (0287)
      {
          return;
      }
@@ -30,7 +30,7 @@ diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA
                  gnSkillPage = 2;
              if (nMouseY > gnScreenHeight + gnPanelOffsetY - 0x9C && nMouseY < gnScreenHeight - 0x31)
                  gnSkillPage = 1;
-+            if (!IBLIS_HasTreePage(nClassId, gnSkillPage))   // Iblis Engine (0284)
++            if (!IBLIS_HasTreePage(nClassId, gnSkillPage))   // Iblis Engine (0287)
 +                gnSkillPage = nOldPage;
              if (gnSkillPage != nOldPage)
                  SOUNDINST_PlaySound(6, 0, 0, 0, 0);
@@ -39,7 +39,7 @@ diff -ruN a/Source/D2Client/Unknown_004AA9C0.cpp b/Source/D2Client/Unknown_004AA
      gbSkillPanelDrawn = 1;
      if (IBLIS_BookDraw())   // Iblis Engine: Diablo's spellbook for a spellbook class (engine/patches/0064)
          return;
-+    if (!IBLIS_HasTreePage(gnCharClass, gnSkillPage))   // Iblis Engine (0284): left open by another class
++    if (!IBLIS_HasTreePage(gnCharClass, gnSkillPage))   // Iblis Engine (0287): left open by another class
 +        gnSkillPage = 1;
      SKILLTREE_DrawPagedPanel((*SKILLTREE_PanelSlot(gnCharClass)).pCelFile, gnSkillPage);
      SKILLTREE_DrawTexts();

@@ -678,7 +678,7 @@ the create screen for at most eight.
 - **Its skill tab names**: `"skillTabs": ["KEY1", "KEY2", "KEY3"]`, the string keys naming skill pages 1 to 3 (from
   any string table or a mod's `strings/*.json`). The skill tree draws each over the word "Skills", page 3 on top as
   the stock classes have it (engine/patches/0007-class-skill-tabs.patch). Without it the tabs are blank.
-  A page whose key is `""`, in a class that names another, is one it doesn't have (engine/patches/0284-skill-tree-pages.patch):
+  A page whose key is `""`, in a class that names another, is one it doesn't have (engine/patches/0287-skill-tree-pages.patch):
   its tab can't be clicked and has no hover text, so its skill tree art should leave the tab out. The Darkening's Warrior,
   Rogue and Monk have two trees so.
 - **Its skill tree's close button**: `"skillTreeClose": ["middle", "left", "middle"]`, the column (left, middle or
@@ -1300,6 +1300,13 @@ the player's own art under a name the game asks for without carrying it:
 The last mod in the load order that names a path wins, before any mod's file of that path; the file it names is then
 looked up as any is (mods first, then the MPQs). Diablo II's unused townspeople have only the players' town animation
 (TN), and are monsters with a neutral one (NU) through this.
+
+## Gloves that strike
+
+Gloves whose armor.txt row has `mindam` and `maxdam` give that damage to a player with no weapon in his hands, on top of
+his bare hands' 1 to 2, with the row's `StrBonus` and `DexBonus` in place of bare hands' Strength bonus, as a boots row does for
+a kick (engine/patches/0288-unarmed-gloves.patch). A weapon's damage takes nothing from them. The mod's string
+`IblisUnarmedDamage` ("Unarmed Damage:") heads the line on the item; without it no line is drawn. 1.14d's gloves have none.
 
 ## Tempering and items with named effects
 
