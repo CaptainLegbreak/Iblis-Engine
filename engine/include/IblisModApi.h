@@ -1103,6 +1103,9 @@ typedef struct IblisEngine
      * behaviour's missile (on either side), wears an item whose stat szStat is nValue */
     int (*SkillWears)(const char* szStat, int nValue);
     int (*MissileOwnerWears)(const char* szStat, int nValue);
+    /* engine/patches/0293, from a missile.move behaviour: the nearest missile of missiles.txt row szMissile within nRadius
+     * sub-tiles of this one, of the same owner, on its side; 1 when there is one, with the point it is headed for */
+    int (*MissileFindMissile)(const char* szMissile, int nRadius, int* pnTargetX, int* pnTargetY);
 } IblisEngine;
 #define IBLIS_PANEL_NOTYET 0    /* not begun: the picture dark, nothing said */
 #define IBLIS_PANEL_ACTIVE 1

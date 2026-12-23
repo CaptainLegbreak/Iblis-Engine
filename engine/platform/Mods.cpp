@@ -2680,6 +2680,7 @@ extern "C" int IBLIS_WornEnhance(int nAdd, int nMost, int nBreak);
 extern "C" int IBLIS_SkillWears(const char* szStat, int nValue);
 extern "C" int IBLIS_CltMissileOwnerWears(void* pUnit, const char* szStat, int nValue);   // D2Client/UNIT/Missile.cpp (0292)
 extern "C" int IBLIS_MissileOwnerWears(const char* szStat, int nValue);   // below
+extern "C" int IBLIS_MissileFindMissile(const char* szMissile, int nRadius, int* pnTargetX, int* pnTargetY);
 extern "C" int IBLIS_TradeBegin(unsigned int nNpcId);   // 0290, D2Game UNIT/SUNITNPC.CPP
 extern "C" int IBLIS_TradeAddFlat(const char* szItem, int nItemLevel, int nQuality, const char* szPrefix, const char* szSuffix,
     const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges, unsigned int nSeed, int nTag, int nFlags);
@@ -3004,6 +3005,7 @@ void LoadNatives(ModState& tState)
         tEngine.WornEnhance = &IBLIS_WornEnhance;
         tEngine.SkillWears = &IBLIS_SkillWears;
         tEngine.MissileOwnerWears = &IBLIS_MissileOwnerWears;
+        tEngine.MissileFindMissile = &IBLIS_MissileFindMissile;   // 0293
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
         tEngine.QuestPlayerItem = &QuestPlayerItem;
@@ -9699,6 +9701,17 @@ extern "C" int IBLIS_MissileSpawn(const char* szMissile, int nX, int nY, int nTa
 extern "C" int IBLIS_MissileOwnerWears(const char* szStat, int nValue)
 {
     return !gpMissileSide ? 0 : gbMissileServer ? IBLIS_SkillWears(szStat, nValue) : IBLIS_CltMissileOwnerWears(gpMissileSide->pUnit, szStat, nValue);
+}
+
+extern "C" int IBLIS_SrvMissileFindMissile(void* pUnit, int nClass, int nRadius, int* pnX, int* pnY);   // D2Game/MISSILES/MissMode.cpp (0293)
+extern "C" int IBLIS_CltMissileFindMissile(void* pUnit, int nClass, int nRadius, int* pnX, int* pnY);   // D2Client/UNIT/Missile.cpp
+extern "C" int IBLIS_MissileIdByName(const char* szMissile);
+extern "C" int IBLIS_MissileFindMissile(const char* szMissile, int nRadius, int* pnTargetX, int* pnTargetY)
+{
+    if (!gpMissileSide || !szMissile || !pnTargetX || !pnTargetY)
+        return 0;
+    const int nClass = IBLIS_MissileIdByName(szMissile);
+    return (gbMissileServer ? IBLIS_SrvMissileFindMissile : IBLIS_CltMissileFindMissile)(gpMissileSide->pUnit, nClass, nRadius, pnTargetX, pnTargetY);
 }
 
 // the nearest living player or monster within nRadius sub-tiles of the missile (either axis), on its side; 1 if one is,

@@ -1490,6 +1490,16 @@ Three things that work together (engine/patches/0504 to 0506); Iblis: Unearthed 
   (`WornRaise`, `WornDropAgain`). A `skill.cast` and a `missile.move` behaviour can ask whether the caster or the missile's owner
   wears such an item (`SkillWears`, `MissileOwnerWears`).
 
+A passive skill can give two stats of its own, itemstatcost.txt rows the engine looks for by name (engine/patches/0293):
+
+- **`passive_still_critical`** is a chance of a critical strike, added to `passive_critical_strike`'s, for blows and missiles, that
+  counts only while the player has stood where he is for a second (25 frames).
+- **`passive_close_damage`** is the percent more physical damage his missiles do to a target within ten sub-tiles of him; from there
+  it falls to nothing at twenty.
+
+A `missile.move` behaviour can look for another missile of the same owner with `MissileFindMissile(name, radius, &x, &y)`, which gives
+the point that one flies toward: a laid trap that its owner's arrow sets off.
+
 An item can only keep what its stat's save bits hold: a negative `toblock`, for one, comes back as a large bonus, which is
 why the chance to block has its event.
 
