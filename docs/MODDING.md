@@ -327,7 +327,7 @@ A mod's itemstatcost.txt can name two stats the engine reads by name on a player
 - **`item_runningdefense`**: above 0, his defense counts against a melee blow while he runs. 1.14d lands every melee
   blow on a running player without a to-hit roll (`SUNITDMG_GetResultFlags`); his block while moving is unchanged.
 
-Iblis: Scions' Grit gives both, with faster hit recovery, through Ancestral Form's aurastats, so they count only in form.
+Iblis: Scions' Grit gives both, with faster hit recovery, as its own passive stats.
 
 ### Kills that give back life and mana
 
@@ -338,6 +338,35 @@ Three event functions for a stat's `kill` event (itemstatcost.txt `itemevent1` k
 - **46**: while he is in a shape (a state with states.txt `restrict`), each timed shape state he is in ends the stat's value in frames later.
 
 Give the stats from a passive skill (it needs a `passivestate`, or 1.14d applies none of its passive stats) or from an aura. Iblis: Scions' Ancestral Fury gives all three.
+
+### A leap past its target
+
+The engine column `leapover` (skills.txt, 1; engine/patches/0447-leap-over.patch) makes a skill with Leap's start
+functions (`srvstfunc` 40, `cltstfunc` 29; do functions 77 and 43), aimed at a unit, take a player as far past the unit
+as he stands before it, as 1.14d's monster branch lands a Sand Leaper. `aurarangecalc` still caps the leap and the
+landing still moves to free ground nearby. Give the row `TargetableOnly` 1 so it is aimed at a unit; aimed at the ground
+it leaps there, as Leap does. Iblis: Scions' Sand Vault.
+
+### More damage from the side or behind
+
+A mod's itemstatcost.txt row `item_flankdamage_percent` (engine/patches/0448-flank-damage.patch): a blow on a monster
+by a player or his ally gets the stat's percent of enhanced damage when it lands from more than an eighth of a turn (8
+of 64 directions) off where the monster faces. A monster turns to face what it fights, so the bonus comes mostly after
+getting round it. Iblis: Scions' Flank Strike gives it as a passive.
+
+### A front parry that strikes back
+
+A mod's itemstatcost.txt row `item_guardparry_percent` (engine/patches/0449-guard-counter.patch): the chance that a player
+parries a melee blow that would have hit him, when it comes from the half circle in front of him and he isn't walking or
+running, as Weapon Block does with two claws. Give it from a passive skill whose `passiveitype` names the weapon he must
+hold (the row needs `Send Param Bits` 8, as `passive_weaponblock`'s). With `itemevent1` attackedinmelee, `itemeventfunc1`
+45 and `fCallback` 1 he also strikes the attacker at once whenever he parries, blocks or dodges such a blow: a plain blow
+with his weapon, its to-hit rolled, without an animation. Iblis: Scions' Guard Counter.
+
+### A repeat attack whose last blow lands
+
+The engine column `lasthitlands` (skills.txt, 1; engine/patches/0450-last-hit-lands.patch): the last blow of a skill with
+Zeal's functions (`srvdofunc` 13, `calc1` blows) always hits, unblocked. Iblis: Scions' Coil and Strike.
 
 ### An apostrophe in a formula's name
 
