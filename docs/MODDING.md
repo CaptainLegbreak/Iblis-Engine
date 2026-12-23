@@ -435,6 +435,22 @@ state is on: with `auraevent1` `damagedinmelee` and `auraevent2` `damagedbymissi
 the player is hurt that way he throws `calc1` (1 to 8) of the skill's `srvmissilea`, the first toward who hurt him and the
 others evenly round him, but not within 10 frames of the last time. They fly straight, and every client is told of them.
 
+### Sinking ground
+
+Missile server do function 51 and client do function 78 (engine/patches/0456-quicksand.patch; Iblis: Scions' Quicksand) make a
+missile that stays where it was put, as Blizzard's centre is, a hold on its owner's enemies. Every 10 frames each within
+the skill's `aurarangecalc` sub-tiles gets its `auratargetstate`, slowed (movement, attacks and casts) by `calc1` percent, at
+most 90, or 50 for a player, champion, unique or boss; the state ends 15 frames after it was last held. A monster that is
+none of those, and stands or walks, is moved a sub-tile nearer the middle when that spot is free, up to two away from it.
+On the client the missile sends its `CltSubMissile1` in to its middle every `CltParam2` frames, from `CltParam1` sub-tiles
+off, and one more for each `CltParam3` levels.
+
+### Missiles that miss who moves
+
+A mod's itemstatcost.txt stat named `item_missilemiss_moving` (engine/patches/0457-missiles-miss-moving.patch; Iblis: Scions'
+Heat Haze) is the percent chance that a missile which would hit the player misses while he walks or runs. It is rolled after
+Evade and counts as an Evade. An overlay.txt row of the same name plays on him each time.
+
 ### An apostrophe in a formula's name
 
 A formula names a row of another table in quotes, as `skill('Bash'.blvl)`. A name with an apostrophe in it is written with the apostrophe doubled: `skill('Taskmaster''s Blow'.blvl)` reads the level of the skill named Taskmaster's Blow (engine/patches/0443). 1.14d ends a name at the first `'`, so there it can't be named at all.
