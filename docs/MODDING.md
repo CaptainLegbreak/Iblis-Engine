@@ -304,6 +304,18 @@ A mod's itemstatcost.txt can name two stats the engine reads by name (engine/pat
   before the hit's damage is totalled and taken. The Darkening: "of thieves" and the Empyrean Band, as Hellfire has
   them.
 
+### Knockback and running defense
+
+A mod's itemstatcost.txt can name two stats the engine reads by name on a player (engine/patches/0442-player-hit-guards.patch;
+1.14d's tables have neither, so nothing changes without them):
+
+- **`item_noknockback`**: above 0, a blow that would knock him back is an ordinary hit, with hit recovery, as for a
+  monster that has no knockback mode.
+- **`item_runningdefense`**: above 0, his defense counts against a melee blow while he runs. 1.14d lands every melee
+  blow on a running player without a to-hit roll (`SUNITDMG_GetResultFlags`); his block while moving is unchanged.
+
+Iblis: Scions' Grit gives both, with faster hit recovery, through Ancestral Form's aurastats, so they count only in form.
+
 ### Thrown potion stats
 
 A mod's itemstatcost.txt can name four stats the engine reads for thrown items (engine/patches/0186-potion-stats.patch;
