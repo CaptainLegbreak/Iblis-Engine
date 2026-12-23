@@ -1202,7 +1202,10 @@ as a monster killed there dies, after its treasure class is chosen, the behaviou
 Id, level with the difficulty's, normal level, difficulty, whether it is unique) and a seed from the monster's own,
 and writes gold and at most one item by the tables' own names: a base code, an item level, a quality (normal, magic,
 unique) and a prefix and suffix by magicprefix/magicsuffix Name or a unique by uniqueitems index, and a charged
-skill on it (a skills.txt name, its level and charges, as a Diablo staff's spell: engine/patches/0090). Returning 1 makes
+skill on it (a skills.txt name, its level and charges, as a Diablo staff's spell: engine/patches/0090). A rare item
+(quality `IBLIS_QUALITY_RARE`, 6) names up to three prefixes and three suffixes the same way, a tab between them
+(engine/patches/0286-rare-named-drop.patch); its rare name is the game's. A unique has its powers only on the base its
+uniqueitems.txt row names. Returning 1 makes
 that the drop (nothing included); 0 leaves the monster its treasure class. The item is the one named: never ethereal,
 without sockets and with no staff skills (engine/patches/0326-diablo-items-plain.patch). The engine makes the item as a treasure
 class's is made, the affixes and unique forced (a name a mod shares with Diablo II's means the mod's row, the last of
