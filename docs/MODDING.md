@@ -1437,6 +1437,42 @@ A mod's own object needs two things of its tables: rows 573 to 582 of objects.tx
 shrine and chest spawners, so a mod's objects come after ten empty rows (`Name` dummy, `Token` NU0); and objtype.txt gives
 an object its art token by the same row number, so it gets the same rows.
 
+## Insets: a level inside another
+
+The manifest's `"insets"` (engine/patches/0512-insets.patch) sets the Chaos Sanctuary inside one of Act IV's outdoor levels,
+so that a player walks from one into the other: the outer level has a hole of its shape, edged as the level's outside is.
+
+```json
+"insets": [
+  { "level": "Act 4 - Diablo 1", "in": "Act 4 - Mesa 3", "at": [5, 4], "ruins": 4,
+    "pieces": [[0, 861, 0], [858, 862, 859], [0, 860, 0], [0, 857, 0]],
+    "leave": [[3, 11], [5, 11]], "gate": [4, 11], "plaza": [[3, 12], [4, 12], [5, 12]],
+    "noLava": { "keep": [37, 34, 8], "earth": [[32, 92, 9, 5]] },
+    "walls": { "tileSets": [128, 1280], "tiles": [[37, 96, 2, 10, 0], [38, 96, 2, 10, 2]] } }
+]
+```
+
+Cells are 8 x 8 tiles, as the outdoors are laid. `level` is `Act 4 - Diablo 1` and `in` one of `Act 4 - Mesa 1` to `3`: the
+code that lays those is the only one that knows of insets.
+
+- `at` is the inner level's corner, in the outer one's cells. At least one cell of the outer level stays on every side. The
+  outer level's size is its levels.txt `SizeX` and `SizeY`; the outdoors may be up to 1024 cells (32 x 32), where 1.14d has 256.
+- `pieces` are the inner level's, 24 x 24 tiles each, by lvlprest.txt `Def`: a row of them for each row, 0 for none. Everything
+  else counts from the inner level's corner.
+- `leave` gives cells of those pieces back to the outer level, and `gate` is the cell by which the two meet: the edge is
+  broken there, and only there.
+- `plaza` is cells of the outer level (just past the gate) that no ruin or cliff is put on. Without some, one can block the gate.
+- `ruins` places the outer level's ruins and pits so many times over, for one larger than 1.14d's.
+- `noLava` takes the inner level's lava away, with the fires that stood on it: nothing is drawn there, and nobody walks
+  there. `keep` is a circle [x, y, radius] of tiles whose lava stays; `earth` is [x, y, width, height] each, in tiles, where
+  it becomes ground to walk on.
+- `walls` puts wall tiles over the seam: [x, y, orientation, style, sequence] each, x and y in tiles, the rest as in the tile
+  set (.dt1). `tileSets` are the sets they need, in the outer level's rooms and in the inner one's, as lvlprest.txt's `Dt1Mask`.
+
+The River of Flame loses its bridge to the Sanctuary and is reached by its own stairs. The seals' bosses come on the
+nearest open ground in the Sanctuary, where 1.14d's search could end in the outer level or nowhere. A patch of levels.txt
+that gives both levels the same `Layer` puts them on one minimap.
+
 ## File aliases
 
 `"fileAliases"` reads one of the game's files for another path (engine/patches/0501-file-aliases.patch), so a mod can use
