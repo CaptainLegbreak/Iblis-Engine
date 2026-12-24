@@ -1703,7 +1703,8 @@ the point that one flies toward: a laid trap that its owner's arrow sets off.
 **Charges** (engine/patches/0294): `SkillCharges(state, skill, add, most, frames)`, from a `skill.cast` behaviour or a `missile.move` one on
 the server, gives the caster or the missile's owner charges kept and drawn as the Assassin's are: a states.txt row with `pgsv`,
 `pgsvoverlay` (the overlay for one, the next two for two and three) and `setfunc` and `remfunc` 1, whose `stat` counts them. They all end
-that many frames after the last one gained. A negative `add` spends them, 0 asks how many there are. More than three are drawn as three.
+that many frames after the last one gained. A negative `add` spends them, 0 asks how many there are. More than three are drawn as three,
+and their number over the right skill's picture (engine/patches/0602).
 
 **A missile that landed** (engine/patches/0296): a `missile.hit` behaviour, registered under the missiles.txt row's name, runs on the server
 once such a missile has hit a unit and its damage is done, with the unit, the damage and whether it died; the `Skill` commands act for the
@@ -1739,7 +1740,7 @@ unit they hit; a wall still stops them. Their rows need `Pierce` 1 and a `SrcDam
 
 **A skill cheaper by a stat** (engine/patches/0297): the skills.txt columns **`ManaCut`** (percent) and **`ManaCutStat`** (an itemstatcost.txt
 name) take that percent off the skill's mana for each point of the stat its user has: charges held, for one. The skill's text shows the
-cost as it stands.
+cost as it stands. **`ManaCutMost`** (engine/patches/0602) is the most it takes off in all, in percent.
 
 An item can only keep what its stat's save bits hold: a negative `toblock`, for one, comes back as a large bonus, which is
 why the chance to block has its event.
