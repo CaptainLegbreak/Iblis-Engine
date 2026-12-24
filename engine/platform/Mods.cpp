@@ -397,6 +397,7 @@ struct Mod
     std::vector<std::pair<std::string, std::vector<std::string>>> aCinematics;   // "cinematics": name -> movies (0169)
     std::vector<std::string> aCinematicTitles;   // each cinematic's "title" (a string key), "" for none: on the menu's tab (0171)
     std::string sDiabloIn;                       // "diabloIn": the level (levels.txt Name) Diablo waits in, not the Chaos Sanctuary (0520)
+    std::string sDiabloStone;                    // "diabloStone": the soulstone he drops, by its item code (0521)
     std::string sCinematicsTab;                  // "cinematicsTab": the main menu's cinematics tab of its own, a string key (0171)
 };
 
@@ -1507,6 +1508,12 @@ void ReadManifest(Mod& tMod)
         if (pDiablo->eType != Json::String || pDiablo->sValue.empty())
             Fail("The mod \"" + tMod.sId + "\": \"diabloIn\" in manifest.json is a level, by its levels.txt Name.");
         tMod.sDiabloIn = pDiablo->sValue;
+    }
+    if (const Json* pStone = tManifest.Get("diabloStone"))   // 0521
+    {
+        if (pStone->eType != Json::String || pStone->sValue.size() < 3 || pStone->sValue.size() > 4)
+            Fail("The mod \"" + tMod.sId + "\": \"diabloStone\" in manifest.json is an item's code, of misc.txt.");
+        tMod.sDiabloStone = pStone->sValue;
     }
     if (const Json* pQuests = tManifest.Get("questLog"))   // 0511
     {
@@ -8871,7 +8878,7 @@ static int QuestPanelSet(const char* szQuest, int nState, const char* szTextKey,
     for (const auto& pMod : State().aMods)
         for (const ModPanelQuest& tQuest : pMod->aPanelQuests)
         {
-            if (tQuest.sId.empty() || tQuest.sId != szQuest)
+            if ((tQuest.sId.empty() ? tQuest.sShipped : tQuest.sId) != szQuest)   // a shipped one by its picture (0521)
             {
                 ++nQuest;
                 continue;
@@ -9414,6 +9421,22 @@ extern "C" int IBLIS_ModDiabloLevel(void)
             if (nLevelId <= 0)
                 Fail("The mod \"" + pMod->sId + "\": \"diabloIn\" names no level, " + pMod->sDiabloIn + ".");
             return nLevelId;
+        }
+    return 0;
+}
+
+// The code of the soulstone Diablo drops ("diabloStone"; engine/patches/0521) as the item tables keep it, 0 without one
+extern "C" unsigned int IBLIS_ModDiabloStone(void)
+{
+    if (!State().bActive)
+        return 0;
+    for (const auto& pMod : State().aMods)
+        if (!pMod->sDiabloStone.empty())
+        {
+            unsigned int nCode = 0;
+            for (size_t i = 0; i < 4; ++i)
+                nCode |= (unsigned int)(unsigned char)(i < pMod->sDiabloStone.size() ? pMod->sDiabloStone[i] : ' ') << (8 * i);
+            return nCode;
         }
     return 0;
 }
