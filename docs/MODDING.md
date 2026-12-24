@@ -361,10 +361,24 @@ engine/patches/0464-hunters-mark.patch; Iblis: Scions' Hunter's Mark and Evasive
   most life, physical, to each enemy within `aurarangecalc` (64 at most), and marks each of them, so that one the burst kills bursts too.
   `srvmissilea` is its picture (one of client do 80 sent nowhere, as above). The state's states.txt row needs `monstaydeath`
   and `bossstaydeath` 1.
-- **A shot that springs back.** Server do function 186 shoots as do 10 does (`srvmissilea` from a bow, `srvmissileb` from a crossbow, `calc1` percent more damage; client
-  do 18), and with an enemy within `aurarangecalc` sub-tiles of him the player springs back from the nearest, `calc2`
+- **A shot that springs back.** Server do function 186 shoots as do 187 does (below; client do 120 since engine/patches/0465, 18 before), and with an enemy within `aurarangecalc` sub-tiles of him the player springs back from the nearest, `calc2`
   sub-tiles or as far as there is room, facing it, as a knockback moves him.
 - The engine's own event functions may now be numbered up to 63.
+
+### A bola, and a steady aim
+
+engine/patches/0465-bola.patch; Iblis: Scions' Bola Shot and Steady Aim:
+
+- **A bola.** A missile with server hit function 62 wraps the monster it hits, beside its own damage: the skill's `auratargetstate`
+  for `auralencalc` frames (25 if empty, 99 at most), and then the skill's elemental damage to each enemy within `aurarangecalc`
+  sub-tiles (64 at most), never missing. It goes off where the monster is by then, or where it fell. `srvmissilec` is its picture (one of client
+  do 80 sent nowhere, as above). Each bola goes off for itself, so several may be wrapped round one monster. A player's only.
+- **A shot of its own missile.** Server do function 187, with client do 120, shoots `srvmissilea` from a bow or `srvmissileb` from a
+  crossbow (`cltmissilea`, `cltmissileb`) for `calc1` percent more damage. It flies on for its whole `Range`. Do 10's, Guided Arrow's, ends at the spot
+  he clicked when he aims at no enemy, so it suits only a missile that then looks for a target.
+- **A steady aim.** The itemstatcost.txt stat `skill_steadyaim` (add it with that name) is the percent more damage of every kind a player
+  does himself to monsters, not what is his, while no living enemy is within 8 sub-tiles of him. It is read as the damage lands,
+  not as he shoots. With a mark's (above) the two multiply.
 
 ### A blow that rallies his pets
 
