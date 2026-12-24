@@ -252,6 +252,14 @@ struct ModInset
     int aKeep[3] = { -9999, 0, 0 };
     int nOuterSets = 0, nInnerSets = 0;
 };
+// "mazePieces": map pieces a mod adds to a maze (0514): "piece" by its lvlprest.txt Name or Def
+struct ModMazePiece
+{
+    std::string sLevel, sPiece;
+    int nSide = 0;
+    bool bFar = false;
+    int nFill = 0;
+};
 // "fixtures": an object, a townsperson or guards a mod puts in one of Diablo II's own levels (docs/MODDING.md, "Fixtures";
 // engine/patches/0500), once a game, as the room it stands in fills
 struct ModFixture
@@ -329,6 +337,7 @@ struct Mod
     std::vector<ModClass> aClasses;
     std::vector<ModPlace> aPlaces;
     std::vector<ModFixture> aFixtures;                    // "fixtures" (0500)
+    std::vector<ModMazePiece> aMazePieces;                // "mazePieces" (0514)
     std::vector<ModInset> aInsets;                        // "insets" (0512)
     std::vector<ModPanelQuest> aPanelQuests;              // "questLog" (0511)
     std::string sEffectStat, sEffectStrings;              // "itemEffects" (0506): the stat, its strings' first letters
@@ -1506,6 +1515,44 @@ void ReadManifest(Mod& tMod)
                 tQuest.sTitle = Get("title")->sValue;
             }
             tMod.aPanelQuests.push_back(tQuest);
+        }
+    }
+    if (const Json* pMazes = tManifest.Get("mazePieces"))   // 0514
+    {
+        const std::string sWho = "The mod \"" + tMod.sId + "\": \"mazePieces\"";
+        if (pMazes->eType != Json::Array)
+            Fail(sWho + " in manifest.json is a list.");
+        for (const Json& tItem : pMazes->aItems)
+        {
+            const auto Of = [&tItem](const char* szName, int eType) -> const Json* {
+                const Json* p = tItem.eType == Json::Object ? tItem.Get(szName) : nullptr;
+                return p && (int)p->eType == eType ? p : nullptr; };
+            static const char* const aszSides[4] = { "west", "north", "east", "south" };   // as the maze code numbers them
+            const Json* pLevel = Of("level", Json::String);
+            const Json* pPiece = Of("piece", Json::String);
+            const Json* pSide = Of("side", Json::String);
+            ModMazePiece tPiece;
+            int nSide = 0;
+            while (pSide && nSide < 4 && pSide->sValue != aszSides[nSide])
+                ++nSide;
+            if (!pLevel || !pPiece || !pSide || nSide == 4)
+                Fail(sWho + ": each has a \"level\" (levels.txt Name), a \"piece\" (lvlprest.txt Name) and a \"side\": north, east, south or west.");
+            tPiece.sLevel = pLevel->sValue;
+            tPiece.sPiece = pPiece->sValue;
+            tPiece.nSide = nSide;
+            if (const Json* pFar = tItem.Get("wayOut"))
+            {
+                if (pFar->eType != Json::Bool)
+                    Fail(sWho + ": \"wayOut\" is true or false.");
+                tPiece.bFar = pFar->bValue;
+            }
+            if (const Json* pFill = tItem.Get("fill"))
+            {
+                if (pFill->eType != Json::Number || pFill->fValue < 1 || pFill->fValue > 65535)
+                    Fail(sWho + ": \"fill\" is a lvlprest.txt Def.");
+                tPiece.nFill = (int)pFill->fValue;
+            }
+            tMod.aMazePieces.push_back(tPiece);
         }
     }
     if (const Json* pInsets = tManifest.Get("insets"))   // 0512
@@ -5380,6 +5427,8 @@ extern "C" int IBLIS_ModWayIn(int nLevelId, int nIndex)
     return 0;
 }
 
+static std::map<std::string, int> gaPresetIds;   // lvlprest.txt's Def by Name (0514)
+
 // The tables a place needs numbers in: levels.txt rows a mod adds get their Id (their row's number, the
 // "Expansion" line not counted), lvlprest.txt rows their Def, and lvlprest.txt's LevelId and lvlmaze.txt's Level may name a level; and
 // monstats.txt rows a mod adds their hcIdx.
@@ -5423,6 +5472,8 @@ static void NumberAddedRows(const std::string& sTable, const std::vector<std::st
             aRow[nNumber] = std::to_string(nIndex);
         if (bLevels && nNumber >= 0 && static_cast<int>(aRow.size()) > nNumber)
             gaLevelIds[Lower(aRow[0])] = std::atoi(aRow[nNumber].c_str());
+        if (bPresets && nNumber >= 0 && static_cast<int>(aRow.size()) > nNumber)
+            gaPresetIds[Lower(aRow[0])] = std::atoi(aRow[nNumber].c_str());   // 0514
         if (nLevel >= 0 && static_cast<int>(aRow.size()) > nLevel && !aRow[nLevel].empty()
             && aRow[nLevel].find_first_not_of("-0123456789") != std::string::npos)
         {
@@ -5432,6 +5483,20 @@ static void NumberAddedRows(const std::string& sTable, const std::vector<std::st
             aRow[nLevel] = std::to_string(nId);
         }
         ++nIndex;
+    }
+    // a level's Vis0 to Vis7 may name a level too (0514), one further down included
+    for (int nVis = 0; bLevels && nVis < 8; ++nVis)
+    {
+        const int nColumn = Column(("Vis" + std::to_string(nVis)).c_str());
+        for (auto& aRow : aRows)
+            if (nColumn >= 0 && static_cast<int>(aRow.size()) > nColumn
+                && aRow[nColumn].find_first_not_of("-0123456789 ") != std::string::npos)
+            {
+                const int nId = LevelIdByName(aRow[nColumn]);
+                if (nId < 0)
+                    Fail("levels.txt: the row \"" + aRow[0] + "\" leads to the level \"" + aRow[nColumn] + "\", which it has no row for.");
+                aRow[nColumn] = std::to_string(nId);
+            }
     }
     if (bLevels && nIndex > 255)
         Fail("levels.txt has " + std::to_string(nIndex) + " levels; the game has room for 255.");
@@ -9175,6 +9240,38 @@ extern "C" int IBLIS_ModQuestGeneration(const void* pGame, int nGameId)
     return itGame == QuestGames().end() ? 0 : itGame->second.nGeneration;
 }
 // A game ended: its quest changes go (D2Game/GAME/Game.cpp; 0118).
+// The nIndex-th piece the mods add to maze nLevelId ("mazePieces"; engine/patches/0514): 1 with its lvlprest.txt Def, the side of
+// a room it goes on (0 west, 1 north, 2 east, 3 south) and whether it is the level's way out; 0 past the last
+extern "C" int IBLIS_ModMazePiece(int nLevelId, int nIndex, int* pnPiece, int* pnSide, int* pbFar)
+{
+    if (!State().bActive)
+        return 0;
+    for (const auto& pMod : State().aMods)
+        for (const ModMazePiece& tPiece : pMod->aMazePieces)
+            if (LevelIdByName(tPiece.sLevel) == nLevelId && nIndex-- == 0)
+            {
+                const auto it = gaPresetIds.find(Lower(tPiece.sPiece));
+                if (it == gaPresetIds.end())
+                    Fail("The mod \"" + pMod->sId + "\": \"mazePieces\": lvlprest.txt has no row \"" + tPiece.sPiece + "\".");
+                *pnPiece = it->second;
+                *pnSide = tPiece.nSide;
+                *pbFar = tPiece.bFar;
+                return 1;
+            }
+    return 0;
+}
+
+// The blank piece laid round the rooms of maze nLevelId (a mod's "fill"), or 0
+extern "C" int IBLIS_ModMazeFill(int nLevelId)
+{
+    if (State().bActive)
+        for (const auto& pMod : State().aMods)
+            for (const ModMazePiece& tPiece : pMod->aMazePieces)
+                if (tPiece.nFill && LevelIdByName(tPiece.sLevel) == nLevelId)
+                    return tPiece.nFill;
+    return 0;
+}
+
 // Insets (engine/patches/0512; docs/MODDING.md, "Insets"): the levels the mods set inside others. The map's code asks for them
 // room by room, so they are worked out once, when the levels' names are known.
 struct IblisInset   // the same as the struct in x64/tree/Source/Include/IblisInset.h
