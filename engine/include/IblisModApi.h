@@ -1109,7 +1109,10 @@ typedef struct IblisEngine
      * (szTextKey, a string key, at most 299 characters; null for nothing, or when done for the game's own line), what the page's last message button shows
      * again and the speech it plays (szLastKey a string key, szLastSound a sounds.txt row; null for none), and, with
      * bTell, the quest log button by the player's portrait, as when one of the game's own quests moves on. Send every
-     * quest at IBLIS_QUEST_JOIN; the client keeps them for the game. Returns 1 when sent. */
+     * quest at IBLIS_QUEST_JOIN; the client keeps them for the game. Returns 1 when sent. Since engine/patches/0521 szQuest
+     * may be a shipped quest of the manifest's "questLog" too, by its picture ("a4q3", Terror's End): with IBLIS_PANEL_ACTIVE szTextKey
+     * takes the place of the page's text while that quest is under way, with any other state the game's own is back; its
+     * state and its message button stay the game's. */
     int (*QuestPanelSet)(const char* szQuest, int nState, const char* szTextKey, const char* szLastKey, const char* szLastSound, int bTell);
     /* engine/patches/0290, from a quest.event behaviour: a mod's townsperson sells in Diablo II's own trade window. The
      * stock is the event's player's own and is there while the window is: TradeBegin empties it for the person nNpcId (a

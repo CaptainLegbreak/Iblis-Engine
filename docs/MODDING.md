@@ -1517,7 +1517,7 @@ quest log, and may move the shipped ones on their page:
 
 ```json
 "questLog": [
-  { "quest": "a4q3", "act": 4, "slot": 4 },
+  { "quest": "a4q2", "act": 4, "slot": 4 },
   { "id": "pens", "act": 4, "slot": 2, "icon": "a4uqpens", "title": "MyQuestTitle" }
 ]
 ```
@@ -1526,7 +1526,9 @@ quest log, and may move the shipped ones on their page:
   there, 1 to 6: three across, two down), an `icon` (a DC6 in `data/global/ui/menu`, by its name) and a `title` (a string
   key). The icon is as the shipped ones, 72 by 86 with the arch, 27 frames: 0 begun, 1 to 24 burning to stone, 25
   pressed, 26 not begun; a 28th is the stone one pressed.
-- **A shipped quest** is named by its icon, `a1q1` to `a5q6`, and stays on its own act's page. A page holds six.
+- **A shipped quest** is named by its icon, `a1q1` to `a5q6`, and stays on its own act's page. A page holds six. The icons aren't
+  always numbered as the quests are: in Act IV `a4q2` is Hell's Forge's and `a4q3` Terror's End's. `QuestPanelSet` with such a name
+  (engine/patches/0521-diablo-stone.patch) puts the mod's text in place of the game's while that quest is under way.
 - **What each says** comes from the mod's code, a `quest.event` behaviour's `QuestPanelSet(id, state, text, last, speech,
   tell)`: not begun, begun, finishing (it burns when the player next opens the page) or done; the page's text; what the
   page's speech button shows and plays again; and whether the quest log button comes up. Send every quest at the join.
@@ -1575,6 +1577,13 @@ in place of the Chaos Sanctuary. Its map needs his start point, object 255 of ob
 comes there, with his voice and the quake, about ten seconds after a player has come near enough for its room to be in play, once a game,
 and whatever the Sanctuary's seals. The last seal still kills what is left in the Sanctuary, and nothing more. His death does all it does in
 Diablo II: Terror's End is completed for those near him and their party, and Tyrael opens the way to Act V.
+
+`"diabloStone": "<item code>"` (engine/patches/0521-diablo-stone.patch) has him drop his soulstone instead, an item of the mod's
+(misc.txt; copy `mss`, with `quest` 24, Terror's End's number and one, and `questdiffcheck` 1). One falls for each player his death would
+have completed the quest for who hasn't one. Each destroys his own on the Hellforge, laid on the anvil and struck three times with the
+Hellforge Hammer, which completes Terror's End for him and gives gems and a rune as Mephisto's stone does. The stone leaves his pack only
+with the last blow. A player keeps the hammer until he has destroyed both, and the forge is ready again after each stone.
+The Lord of Destruction only: in a classic game his death does what it always did.
 
 
 ## Maze pieces: stairs and other rooms added to a maze
