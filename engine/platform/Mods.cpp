@@ -6015,6 +6015,7 @@ static const char* const kIntColumns[][2] = {
     { "skills", "clearselectedonhold" },      // 0238: a press lets the hover go while the skill is in use
     { "skills", "onetarget" },    // 0297: a string of shots (Strafe's do 12) keeps at one target
     { "skills", "manacut" },      // 0297: percent off its mana for each of ManaCutStat the caster has
+    { "skills", "keepsunseen" },     // 0601: used without ending a state of states.txt Unseen
     { "skills", "missilespread" },   // 0298: how far apart a line of missiles is laid, one where the skill is aimed
     { "skills", "keepcursorstateonkill" },    // 0236: a kill while the button is held keeps the button's state
     { "monstats2", "spawnuniquestate" },      // 0230: a state every monster of the class gets when it spawns (D2R's SpawnUniqueMod hidedead)
@@ -6101,6 +6102,7 @@ static const char* const kStrColumns[][2] = {
     { "skills", "manacutstat" },    // 0297
     { "skills", "surestat" },       // 0299
     { "states", "arrowmissile" },   // 0600
+    { "states", "unseen" },         // 0601
     { "monstats", "consumestat1" }, { "monstats", "consumepar1" }, { "monstats", "consumecalc1" },
     { "monstats", "consumestat2" }, { "monstats", "consumepar2" }, { "monstats", "consumecalc2" },
     { "monstats", "consumestat3" }, { "monstats", "consumepar3" }, { "monstats", "consumecalc3" },
@@ -6412,7 +6414,7 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
         return Lower(sColumn) == "diablocloneweight";
     if (sTable == "states")   // D2R's states.txt sunderfull and sunder-res-reduce (IBLIS_ModStateSunderFlags), the engine's showitems
         return Lower(sColumn) == "sunderfull" || Lower(sColumn) == "sunder-res-reduce" || Lower(sColumn) == "showitems"
-            || Lower(sColumn) == "arrowmissile";   // 0600
+            || Lower(sColumn) == "arrowmissile" || Lower(sColumn) == "unseen";   // 0600, 0601
     if (sTable != "skills")
         return false;
     const std::string sName = Lower(sColumn);
