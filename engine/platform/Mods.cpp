@@ -5964,6 +5964,8 @@ static const char* const kIntColumns[][2] = {
     { "levels", "preventtownportal" },        // 0224: no Town Portal from the level
     { "skills", "continuecastunselected" },   // 0238: with no target, the skill in use goes on at the cursor
     { "skills", "clearselectedonhold" },      // 0238: a press lets the hover go while the skill is in use
+    { "skills", "onetarget" },    // 0297: a string of shots (Strafe's do 12) keeps at one target
+    { "skills", "manacut" },      // 0297: percent off its mana for each of ManaCutStat the caster has
     { "skills", "keepcursorstateonkill" },    // 0236: a kill while the button is held keeps the button's state
     { "monstats2", "spawnuniquestate" },      // 0230: a state every monster of the class gets when it spawns (D2R's SpawnUniqueMod hidedead)
     { "monstats", "numunderlings" },          // 0242: a bound summoner's underlings, at most (monpet numunderlingcalc)
@@ -6046,6 +6048,7 @@ extern "C" int IBLIS_ShowItemsToggle()
 // D2R's text columns the engine keeps beside a table, by record, as kIntColumns (engine/patches/0225): monpet.txt's
 // Consume bonuses, which resurrected_tables.py writes as monstats.txt columns by the monster they belong to.
 static const char* const kStrColumns[][2] = {
+    { "skills", "manacutstat" },    // 0297
     { "monstats", "consumestat1" }, { "monstats", "consumepar1" }, { "monstats", "consumecalc1" },
     { "monstats", "consumestat2" }, { "monstats", "consumepar2" }, { "monstats", "consumecalc2" },
     { "monstats", "consumestat3" }, { "monstats", "consumepar3" }, { "monstats", "consumecalc3" },

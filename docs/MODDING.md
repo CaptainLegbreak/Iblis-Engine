@@ -1606,6 +1606,14 @@ missile's owner. Diablo II keeps 31 letters of a row's name: a longer one is cut
 **A monster held in place** (engine/patches/0296): while a state gives a monster the itemstatcost.txt stat **`state_rooted`**, it starts no
 walk or run, as when it has no way there, and stops the one it is on; it still turns, strikes and casts.
 
+**A string of shots at one target** (engine/patches/0297): a skill on Strafe's functions (`srvstfunc` 8, `srvdofunc` 12, `cltstfunc` 13,
+`cltdofunc` 20) with the skills.txt column **`OneTarget`** 1 keeps shooting the unit it was used on while that one lives, then the next in
+range as Strafe does. Used at a place, it shoots at that place, where Strafe looks for a monster.
+
+**A skill cheaper by a stat** (engine/patches/0297): the skills.txt columns **`ManaCut`** (percent) and **`ManaCutStat`** (an itemstatcost.txt
+name) take that percent off the skill's mana for each point of the stat its user has: charges held, for one. The skill's text shows the
+cost as it stands.
+
 An item can only keep what its stat's save bits hold: a negative `toblock`, for one, comes back as a large bonus, which is
 why the chance to block has its event.
 
