@@ -860,7 +860,7 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   level that is no single preset, keeps the portal beside the player. The log's "way in opened" line names the map.
   `"wayInPieces": [832, 833]` with `"wayInPieceAt": [8, 8]` (engine/patches/0509-quest-places.patch) puts it on the open
   ground nearest that spot, in sub-tiles from its corner, of the first such map piece the level has (lvlprest.txt `Def`
-  numbers, as a fixture's `pieces`), for a level laid out at random; `"wayInPieceNear": 811` takes the one nearest the
+  numbers or `Name`s, as a fixture's `pieces`), for a level laid out at random; `"wayInPieceNear": 811` takes the one nearest the
   level's first piece of that `Def` instead (engine/patches/0513-pieces-near.patch).
   `town` makes
   the place a town: no fighting, as in the acts' towns. `"fromOpen": false` keeps the way in shut until a quest
@@ -1510,6 +1510,22 @@ Diablo II joins the River of Flame's stairs to it. The maze may be a mod's own o
   `"piece": "Act 4 - Bridge 1", "side": "north", "then": ["Act 4 - Bridge 2", "My Island"]`.
 - A way out is a warp in the piece, as in Diablo II: the tile's style is the number of the `Vis` and `Warp` columns it uses in
   levels.txt. `Vis0` to `Vis7` may hold a level's `Name`, a mod's included; the other level needs a warp whose `Vis` leads back.
+
+### A maze of a mod's own rooms
+
+`"mazeRooms"` (engine/patches/0518-maze-rooms.patch) gives a mod's maze its own rooms in place of those Diablo II has for its
+`LevelType`:
+
+```json
+"mazeRooms": [ { "level": "My Halls", "rooms": "My Halls ", "fill": 836 } ]
+```
+
+- `rooms` is what the lvlprest.txt `Name`s of its 15 rooms start with; the rest says which sides are open, as in the names of the River
+  of Flame's: `W`, `E`, `EW`, `S`, `SW`, `SE`, `SEW`, `N`, `NW`, `NE`, `NEW`, `NS`, `NSW`, `NSE`, `NSEW`. Each may have up to six files, one
+  of which is picked at random. All are the size lvlmaze.txt gives the maze's rooms, and open at the same place on each side.
+- `fill` is the `Def` of a blank piece laid round them. With it, a maze without a `wayOut` piece is entered in the middle of the
+  room farthest from the first one laid.
+- The level's `SizeX` and `SizeY` must hold the rooms however they fall, a line of them all included, or the game stops.
 
 ## Insets: a level inside another
 

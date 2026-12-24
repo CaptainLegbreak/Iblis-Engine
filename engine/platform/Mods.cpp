@@ -225,6 +225,7 @@ struct ModPlace
                                                  // quest keeps it shut but showing (WayInSet 2; 0515)
     std::string sWayInArt;                       // "wayInArt": the objects.txt row its way in is drawn as, in "from" only (0433)
     int nWayInNear = 0;                          // "wayInPieceNear": the one nearest this piece (0513)
+    std::vector<std::string> aWayInPieceNames;   // those given by their Name (0518), put in aWayInPieces when first asked for
     std::vector<int> aWayInPieces;               // "wayInPieces": its way in stands in one of these map pieces of "from" (0509),
     int nWayInX = -1, nWayInY = -1;              // "wayInPieceAt": near that spot of it, in sub-tiles
     std::vector<std::pair<int, int>> aWayInAt;   // "wayInAt": its way in's spot in "from", per map "from" may pick, in
@@ -262,6 +263,13 @@ struct ModMazePiece
     int nSide = 0;
     bool bFar = false;
     int nFill = 0;
+};
+// "mazeRooms": the rooms a mod's maze is made of (0518): the lvlprest.txt Name of the room open on sides s (W, E, EW, S ...
+// NSEW, as the River of Flame's are named) is sRooms + s
+struct ModMazeRooms
+{
+    std::string sLevel, sRooms;
+    int nFill = 0;      // "fill": the Def of the blank piece laid round them
 };
 // "fixtures": an object, a townsperson or guards a mod puts in one of Diablo II's own levels (docs/MODDING.md, "Fixtures";
 // engine/patches/0500), once a game, as the room it stands in fills
@@ -342,6 +350,7 @@ struct Mod
     std::vector<ModPlace> aPlaces;
     std::vector<ModFixture> aFixtures;                    // "fixtures" (0500)
     std::vector<ModMazePiece> aMazePieces;                // "mazePieces" (0514)
+    std::vector<ModMazeRooms> aMazeRooms;                 // "mazeRooms" (0518)
     std::vector<ModInset> aInsets;                        // "insets" (0512)
     std::vector<ModPanelQuest> aPanelQuests;              // "questLog" (0511)
     std::string sEffectStat, sEffectStrings;              // "itemEffects" (0506): the stat, its strings' first letters
@@ -1570,6 +1579,22 @@ void ReadManifest(Mod& tMod)
             tMod.aMazePieces.push_back(tPiece);
         }
     }
+    if (const Json* pRooms = tManifest.Get("mazeRooms"))   // 0518
+    {
+        if (pRooms->eType != Json::Array)
+            Fail("The mod \"" + tMod.sId + "\": \"mazeRooms\" in manifest.json is a list.");
+        for (const Json& tItem : pRooms->aItems)
+        {
+            const Json* pLevel = tItem.eType == Json::Object ? tItem.Get("level") : nullptr;
+            const Json* pNames = tItem.eType == Json::Object ? tItem.Get("rooms") : nullptr;
+            if (!pLevel || pLevel->eType != Json::String || !pNames || pNames->eType != Json::String)
+                Fail("The mod \"" + tMod.sId + "\": \"mazeRooms\": each has a \"level\" (levels.txt Name) and \"rooms\", what the lvlprest.txt Names of its 15 rooms start with.");
+            const Json* pFill = tItem.Get("fill");
+            if (pFill && (pFill->eType != Json::Number || pFill->fValue < 1 || pFill->fValue > 65535))
+                Fail("The mod \"" + tMod.sId + "\": \"mazeRooms\": \"fill\" is a lvlprest.txt Def.");
+            tMod.aMazeRooms.push_back({ pLevel->sValue, pNames->sValue, pFill ? (int)pFill->fValue : 0 });
+        }
+    }
     if (const Json* pInsets = tManifest.Get("insets"))   // 0512
     {
         const std::string sWho = "The mod \"" + tMod.sId + "\": \"insets\"";
@@ -2012,7 +2037,9 @@ void ReadManifest(Mod& tMod)
                 const auto Whole = [](const Json& t, int nMin) { return t.eType == Json::Number && t.fValue >= nMin && t.fValue <= 65535 && t.fValue == (int)t.fValue; };
                 bool bGood = pPieces->eType == Json::Array && !pPieces->aItems.empty();
                 for (size_t i = 0; bGood && i < pPieces->aItems.size(); ++i)
-                    if ((bGood = Whole(pPieces->aItems[i], 1)))
+                    if (pPieces->aItems[i].eType == Json::String)   // 0518
+                        tPlace.aWayInPieceNames.push_back(pPieces->aItems[i].sValue);
+                    else if ((bGood = Whole(pPieces->aItems[i], 1)))
                         tPlace.aWayInPieces.push_back((int)pPieces->aItems[i].fValue);
                 const Json* pNear = tItem.Get("wayInPieceNear");   // 0513
                 if (pNear && bGood && (bGood = Whole(*pNear, 1)))
@@ -2024,7 +2051,7 @@ void ReadManifest(Mod& tMod)
                     tPlace.nWayInY = (int)pPieceAt->aItems[1].fValue;
                 }
                 if (!bGood)
-                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\": \"wayInPieces\" is a list of lvlprest.txt Defs, \"wayInPieceAt\" [x, y] in sub-tiles from the piece's corner, \"wayInPieceNear\" the Def of a piece.");
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\": \"wayInPieces\" is a list of lvlprest.txt Defs or Names, \"wayInPieceAt\" [x, y] in sub-tiles from the piece's corner, \"wayInPieceNear\" the Def of a piece.");
             }
             if (const Json* pWayAt = tItem.Get("wayInAt"))   // 0434
             {
@@ -5436,12 +5463,27 @@ extern "C" int IBLIS_ModWayInAt(int nPlace, int nMap, int* pnX, int* pnY)
     return 1;
 }
 
+static std::map<std::string, int> gaPresetIds;   // lvlprest.txt's Def by Name (0514)
+
 // The map pieces place nPlace's way in may stand in ("wayInPieces"; 0509), and the spot in it, -1 for its middle: how many
 extern "C" int IBLIS_ModWayInPieces(int nPlace, const int** ppnPieces, int* pnNear, int* pnX, int* pnY)
 {
     const ModPlace* pPlace = nPlace > 136 ? PlaceOfLevel(nPlace) : nullptr;
     if (!pPlace)
         return 0;
+    static std::mutex tNames;
+    {
+        std::lock_guard<std::mutex> tGuard(tNames);   // the names are worked out once (0518)
+        ModPlace& tNamed = *const_cast<ModPlace*>(pPlace);
+        for (const std::string& sName : tNamed.aWayInPieceNames)
+        {
+            const auto it = gaPresetIds.find(Lower(sName));
+            if (it == gaPresetIds.end())
+                Fail("The place \"" + pPlace->sLevel + "\": \"wayInPieces\": lvlprest.txt has no row \"" + sName + "\".");
+            tNamed.aWayInPieces.push_back(it->second);
+        }
+        tNamed.aWayInPieceNames.clear();
+    }
     *ppnPieces = pPlace->aWayInPieces.data();
     *pnNear = pPlace->nWayInNear;
     *pnX = pPlace->nWayInX;
@@ -5468,7 +5510,6 @@ extern "C" int IBLIS_ModWayIn(int nLevelId, int nIndex)
     return 0;
 }
 
-static std::map<std::string, int> gaPresetIds;   // lvlprest.txt's Def by Name (0514)
 
 // The tables a place needs numbers in: levels.txt rows a mod adds get their Id (their row's number, the
 // "Expansion" line not counted), lvlprest.txt rows their Def, and lvlprest.txt's LevelId and lvlmaze.txt's Level may name a level; and
@@ -9321,6 +9362,20 @@ extern "C" int IBLIS_ModMazePiece(int nLevelId, int nIndex, int* pnPiece, int* p
     return 0;
 }
 
+// The Def of the room a mod's maze nLevelId has for its sides ("mazeRooms"; engine/patches/0518): nSides as 1.14d adds them
+// up, 1 west, 2 east, 4 south, 8 north; 0 for a maze with Diablo II's own rooms
+extern "C" int IBLIS_ModMazeRoom(int nLevelId, int nSides)
+{
+    static const char* const aszSides[16] = { "", "W", "E", "EW", "S", "SW", "SE", "SEW", "N", "NW", "NE", "NEW", "NS", "NSW", "NSE", "NSEW" };
+    if (!State().bActive || nSides < 1 || nSides > 15)
+        return 0;
+    for (const auto& pMod : State().aMods)
+        for (const ModMazeRooms& tRooms : pMod->aMazeRooms)
+            if (LevelIdByName(tRooms.sLevel) == nLevelId)
+                return PresetByName(*pMod, "mazeRooms", tRooms.sRooms + aszSides[nSides]);
+    return 0;
+}
+
 // The Def of the nThen-th piece past that one ("then"; engine/patches/0516), 0 past the last
 extern "C" int IBLIS_ModMazePieceThen(int nLevelId, int nIndex, int nThen)
 {
@@ -9341,6 +9396,11 @@ extern "C" int IBLIS_ModMazeFill(int nLevelId)
             for (const ModMazePiece& tPiece : pMod->aMazePieces)
                 if (tPiece.nFill && LevelIdByName(tPiece.sLevel) == nLevelId)
                     return tPiece.nFill;
+    if (State().bActive)
+        for (const auto& pMod : State().aMods)
+            for (const ModMazeRooms& tRooms : pMod->aMazeRooms)   // 0518
+                if (tRooms.nFill && LevelIdByName(tRooms.sLevel) == nLevelId)
+                    return tRooms.nFill;
     return 0;
 }
 
