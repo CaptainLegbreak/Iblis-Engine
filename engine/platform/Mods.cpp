@@ -2907,6 +2907,7 @@ extern "C" int IBLIS_WornRaise();
 extern "C" int IBLIS_WornDropAgain();
 extern "C" int IBLIS_WornLoseLife(int nLife);
 extern "C" int IBLIS_WornWeapon();
+extern "C" int IBLIS_WornSkill(const char* szSkill);   // 0604
 extern "C" int IBLIS_WornEnhance(int nAdd, int nMost, int nBreak);
 extern "C" int IBLIS_SkillWears(const char* szStat, int nValue);
 extern "C" int IBLIS_SkillAs(const char* szSkill, int nLevel);   // 0600
@@ -3249,6 +3250,7 @@ void LoadNatives(ModState& tState)
         tEngine.MissileFindMissile = &IBLIS_MissileFindMissile;   // 0293
         tEngine.SkillCharges = &IBLIS_SkillCharges;   // 0294
         tEngine.SkillAs = &IBLIS_SkillAs;   // 0600
+        tEngine.WornSkill = &IBLIS_WornSkill;   // 0604
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
         tEngine.QuestPlayerItem = &QuestPlayerItem;
@@ -6109,6 +6111,7 @@ extern "C" int IBLIS_ShowItemsToggle()
 // Consume bonuses, which resurrected_tables.py writes as monstats.txt columns by the monster they belong to.
 static const char* const kStrColumns[][2] = {
     { "skills", "manacutstat" },    // 0297
+    { "skills", "throughstat" },    // 0604
     { "skills", "surestat" },       // 0299
     { "states", "arrowmissile" },   // 0600
     { "states", "unseen" },         // 0601
