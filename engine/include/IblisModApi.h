@@ -1114,7 +1114,14 @@ typedef struct IblisEngine
      * nAdd is added, at most nMost held, all lasting nFrames from the last one gained; below 0 it spends them; 0 only asks.
      * The count then; -1 when there is no such state, or the unit hasn't the skill szSkill (null: not asked) */
     int (*SkillCharges)(const char* szState, const char* szSkill, int nAdd, int nMost, int nFrames);
+    /* engine/patches/0517, from a quest.event behaviour: whether a state of one of Diablo II's own quests is set for the
+     * event's player in the game's difficulty. nQuest is the quest's number in his save (27 Hell's Forge), nState 0 to 15
+     * (0 the reward taken, 1 the reward waiting, 13 its goal reached: IBLIS_QUESTSTATE_...). */
+    int (*QuestStateRead)(int nQuest, int nState);
 } IblisEngine;
+#define IBLIS_QUESTSTATE_DONE 0
+#define IBLIS_QUESTSTATE_REWARD 1
+#define IBLIS_QUESTSTATE_GOAL 13
 #define IBLIS_PANEL_NOTYET 0    /* not begun: the picture dark, nothing said */
 #define IBLIS_PANEL_ACTIVE 1
 #define IBLIS_PANEL_FINISHING 2 /* done just now: the picture burns to stone when the player next looks, then it is DONE */

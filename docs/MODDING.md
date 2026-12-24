@@ -1448,7 +1448,7 @@ A mod puts an object, a townsperson or guards in any level, Diablo II's own incl
 ```
 
 - **`id`** names it in the log and for its `ask`; **`level`** is a levels.txt `Name`.
-- **Where:** `pieces` are lvlprest.txt `Def` numbers, the map pieces a random level is laid out from: it stands in one
+- **Where:** `pieces` are lvlprest.txt `Def` numbers or `Name`s (a mod's own piece has no number to count on; 0516), the map pieces a random level is laid out from: it stands in one
   the level has, wherever this game's map put it. `nth` picks among several (0 the first, in the level's own order; past
   the last it starts again), and `"farthest": true` takes the one farthest from where the level is entered
   (engine/patches/0509-quest-places.patch), `"near": 811` the one nearest the level's first piece of that `Def`
@@ -1486,6 +1486,9 @@ Diablo II joins the River of Flame's stairs to it. The maze may be a mod's own o
 - `wayOut` puts it as far from another end of the maze as there is room, and the maze is then entered in the middle of the
   piece farthest from it. Without it, the first room with that side free gets it.
 - `fill` is the `Def` of a blank piece laid round the maze's rooms (836 is the River's lava).
+- `then` (engine/patches/0516-maze-rows.patch) is a list of up to 8 more pieces, each laid past the one before on the same side, as
+  the River's bridge to the Chaos Sanctuary is. The row starts from the room farthest out on that side, so nothing stands in its way:
+  `"piece": "Act 4 - Bridge 1", "side": "north", "then": ["Act 4 - Bridge 2", "My Island"]`.
 - A way out is a warp in the piece, as in Diablo II: the tile's style is the number of the `Vis` and `Warp` columns it uses in
   levels.txt. `Vis0` to `Vis7` may hold a level's `Name`, a mod's included; the other level needs a warp whose `Vis` leads back.
 
@@ -1537,7 +1540,8 @@ the player's own art under a name the game asks for without carrying it:
 ```
 
 The last mod in the load order that names a path wins, before any mod's file of that path; the file it names is then
-looked up as any is (mods first, then the MPQs). Diablo II's unused townspeople have only the players' town animation
+looked up as any is (mods first, then the MPQs). Where the game asks for a sprite as a `.dcc` and the art is a `.dc6`, as
+the Hell Gate's is (token 1y), name the `.dc6` on both sides, and the game reads that (0516). Diablo II's unused townspeople have only the players' town animation
 (TN), and are monsters with a neutral one (NU) through this.
 
 ## Gloves that strike
