@@ -380,6 +380,20 @@ engine/patches/0465-bola.patch; Iblis: Scions' Bola Shot and Steady Aim:
   does himself to monsters, not what is his, while no living enemy is within 8 sub-tiles of him. It is read as the damage lands,
   not as he shoots. With a mark's (above) the two multiply.
 
+### A held stream of arrows, and a blow at the weak
+
+engine/patches/0466-rapid-fire.patch; Iblis: Scions' Rapid Fire and Cull the Weak:
+
+- **A held stream.** Give the row Blade Fury's functions (server start 26 and do 48, client start 8 and do 6), `anim` `SQ`, `seqnum` 27,
+  `seqinput` 8, `repeat` and `usemanaondo` 1. While the button is held it shoots `srvmissilea` from a bow or `srvmissileb` from a crossbow
+  (`cltmissilea`, `cltmissileb`) every `prgcalc1` frames, for `calc1` percent more damage and the mana cost each; with `decquant` 1 each uses up an arrow.
+  He stands still, and it follows the cursor, or the monster it began on.
+- Sequence 27 is made from the class's own first attack with his weapon, by its AnimData record, so any player class may use
+  it. While the stream is held a client draws the frames about the shot over and over.
+- **At the weak.** The itemstatcost.txt stat `skill_cull` (add it with that name) is the percent more damage of every kind a player does himself, not
+  what is his, to a monster that is chilled, frozen, stunned, moving slower than its own speed or marked by him (above).
+- A shot by client do 120 (above) shows `cltmissileb` from a crossbow since this patch.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
