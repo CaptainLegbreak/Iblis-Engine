@@ -396,6 +396,7 @@ struct Mod
     std::vector<ModPull> aPulls;        // "pulls": skills whose missiles pull (IBLIS_ModPull...)
     std::vector<std::pair<std::string, std::vector<std::string>>> aCinematics;   // "cinematics": name -> movies (0169)
     std::vector<std::string> aCinematicTitles;   // each cinematic's "title" (a string key), "" for none: on the menu's tab (0171)
+    std::string sDiabloIn;                       // "diabloIn": the level (levels.txt Name) Diablo waits in, not the Chaos Sanctuary (0520)
     std::string sCinematicsTab;                  // "cinematicsTab": the main menu's cinematics tab of its own, a string key (0171)
 };
 
@@ -1500,6 +1501,12 @@ void ReadManifest(Mod& tMod)
         if (pTab->eType != Json::String || pTab->sValue.empty())
             Fail("The mod \"" + tMod.sId + "\": \"cinematicsTab\" in manifest.json is a string key, the tab's name.");
         tMod.sCinematicsTab = pTab->sValue;
+    }
+    if (const Json* pDiablo = tManifest.Get("diabloIn"))   // 0520
+    {
+        if (pDiablo->eType != Json::String || pDiablo->sValue.empty())
+            Fail("The mod \"" + tMod.sId + "\": \"diabloIn\" in manifest.json is a level, by its levels.txt Name.");
+        tMod.sDiabloIn = pDiablo->sValue;
     }
     if (const Json* pQuests = tManifest.Get("questLog"))   // 0511
     {
@@ -9388,6 +9395,22 @@ extern "C" int IBLIS_ModMazeRoom(int nLevelId, int nSides)
         for (const ModMazeRooms& tRooms : pMod->aMazeRooms)
             if (LevelIdByName(tRooms.sLevel) == nLevelId)
                 return PresetByName(*pMod, "mazeRooms", tRooms.sRooms + aszSides[nSides]);
+    return 0;
+}
+
+// The level Diablo waits in ("diabloIn"; engine/patches/0520), 0 for the Chaos Sanctuary
+extern "C" int IBLIS_ModDiabloLevel(void)
+{
+    if (!State().bActive)
+        return 0;
+    for (const auto& pMod : State().aMods)
+        if (!pMod->sDiabloIn.empty())
+        {
+            const int nLevelId = LevelIdByName(pMod->sDiabloIn);
+            if (nLevelId <= 0)
+                Fail("The mod \"" + pMod->sId + "\": \"diabloIn\" names no level, " + pMod->sDiabloIn + ".");
+            return nLevelId;
+        }
     return 0;
 }
 

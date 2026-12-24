@@ -335,6 +335,20 @@ For the swords of do 179 above (engine/patches/0462-converge-shatter.patch; Ibli
 - **A burst's picture.** A missile the server sends starts at any of its frames on the client. One of client do 80 (above) sent nowhere
   lays one `CltSubMissile1` and one `CltSubMissile2` where it is, each from its first frame.
 
+### Flying swords that fall and burst, and all of them for a while
+
+For the swords of do 179 above (engine/patches/0463-volley-arsenal.patch; Iblis: Scions' Shattering Volley and Tempest Arsenal):
+
+- **They fall.** Server do function 183: each sword the caster has flying (32 at most) goes up and drops on the place he points to, one after
+  another, round its middle (one alone on it), and bursts there as a worn-out sword does (above): `calc1` percent of the
+  sword's damage as it is rolled, within `aurarangecalc`, with `srvmissilea` as the picture. Then it fights on. It isn't worn by it. With
+  none flying, the row's own `summon` is called as do 179 calls it, for one drop.
+- **All of them.** Server do function 184, as the `srvactivefunc` of a skill whose do function gives its caster an `aurastate` (do 124): every
+  `Param4` frames one more sword flies as do 179 sends it, by the skill's own `summon`, `pettype`, `petmax`, `calc2` and passive stats,
+  until all he could send do, and they come home when the state ends. Give it a pettype of its own: they count apart
+  from the ones do 179 sent.
+- Of more than five ends, do 181's lightning (above) strikes from each to the next two alone, not between every two.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
@@ -1536,6 +1550,15 @@ A mod puts an object, a townsperson or guards in any level, Diablo II's own incl
 A mod's own object needs two things of its tables: rows 573 to 582 of objects.txt are 1.14d's numbers for its random
 shrine and chest spawners, so a mod's objects come after ten empty rows (`Name` dummy, `Token` NU0); and objtype.txt gives
 an object its art token by the same row number, so it gets the same rows.
+
+## Diablo in a level of a mod's own
+
+`"diabloIn": "<level>"` (engine/patches/0520-diablo-elsewhere.patch), by its levels.txt `Name`, has Diablo wait in that level, of Act IV,
+in place of the Chaos Sanctuary. Its map needs his start point, object 255 of objects.txt (46 in Act IV's list of objects for maps): he
+comes there, with his voice and the quake, about ten seconds after a player has come near enough for its room to be in play, once a game,
+and whatever the Sanctuary's seals. The last seal still kills what is left in the Sanctuary, and nothing more. His death does all it does in
+Diablo II: Terror's End is completed for those near him and their party, and Tyrael opens the way to Act V.
+
 
 ## Maze pieces: stairs and other rooms added to a maze
 
