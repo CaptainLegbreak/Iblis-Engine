@@ -394,6 +394,20 @@ engine/patches/0466-rapid-fire.patch; Iblis: Scions' Rapid Fire and Cull the Wea
   what is his, to a monster that is chilled, frozen, stunned, moving slower than its own speed or marked by him (above).
 - A shot by client do 120 (above) shows `cltmissileb` from a crossbow since this patch.
 
+### An arrow that bursts, and a critical strike that builds
+
+engine/patches/0467-spine-burst.patch; Iblis: Scions' Spine Burst and Sharpshooter:
+
+- **A ring.** A missile with server hit function 63 sends `HitSubMissile1` out all round from where it ends, the skill's `calc2` of them (32 at
+  most), or `HitSubMissile2`, `calc3` of them, when it struck a monster marked by its shooter (above). Each does `calc1` percent
+  more damage, as do 10 and 187 give the arrow itself. With `AlwaysExplode` 1 it bursts on a wall, at the end of its way and when it misses too; shot
+  by do 10 with client do 18 it ends at the spot he clicked. The skill's `srvmissilec` is its picture (one of client do 80 sent nowhere, as above).
+- Give what flies out `NextHit` 1 and a `NextDelay`: the one struck is then left alone for that many frames, and nobody is hit by two at once.
+- **A chance that builds.** The itemstatcost.txt stat `skill_sharp` is the percent a player's chance of a critical strike on a monster grows each second since
+  his last, `skill_sharp_most` the most it comes to (add both with those names). It is rolled as the damage lands, after his other chances, for
+  blows and missiles that do physical damage. A critical strike by any of them starts it again.
+- Client do 18 shows `cltmissileb` from a crossbow, if the row has one, since this patch.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
