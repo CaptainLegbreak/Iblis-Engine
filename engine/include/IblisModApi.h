@@ -322,6 +322,25 @@ typedef struct IblisFoundUnit
 } IblisFoundUnit;
 typedef void (*IblisMissileMoveFn)(const IblisMissile* pMissile);
 
+/* A missile.hit behaviour, registered under a missiles.txt row's name, runs on the server when such a missile hits a unit (it
+ * landed: not one missed or blocked), after its damage is done (engine/patches/0296). The Skill commands act for the missile's
+ * owner, with its skill and level. */
+typedef struct IblisMissileHit
+{
+    int nSize;                  /* sizeof(IblisMissileHit) as the engine fills it */
+    const char* szMissile;
+    int nX, nY;                 /* the missile, in sub-tiles */
+    int nOwnerType;
+    unsigned int nOwnerId;
+    int nOwnerLevel, nSkillLevel;
+    int nTargetType;            /* IBLIS_UNIT_PLAYER or IBLIS_UNIT_MONSTER */
+    unsigned int nTargetId;
+    int nTargetX, nTargetY;
+    int nDamage;                /* the life it cost, in whole points */
+    int bKilled;                /* it died of it */
+} IblisMissileHit;
+typedef void (*IblisMissileHitFn)(const IblisMissileHit* pHit);
+
 /* An item.use behaviour, registered under an item's code (items.txt's code, case-blind), runs on the server when a
  * player uses such an item (a right click in the inventory), before the game's own use. It returns 0 to leave the
  * use to the game, 1 when the item is used up (it goes), 2 when it is not used (it stays, and the user says he
@@ -1109,7 +1128,19 @@ typedef struct IblisEngine
     /* engine/patches/0293, from a missile.move behaviour: the nearest missile of missiles.txt row szMissile within nRadius
      * sub-tiles of this one, of the same owner, on its side; 1 when there is one, with the point it is headed for */
     int (*MissileFindMissile)(const char* szMissile, int nRadius, int* pnTargetX, int* pnTargetY);
+    /* engine/patches/0294, from a skill.cast behaviour, or a missile.move one on the server: charges the caster (the missile's
+     * owner) holds and shows as the Assassin's charge-up skills do, counted by the stat that the states.txt row szState names.
+     * nAdd is added, at most nMost held, all lasting nFrames from the last one gained; below 0 it spends them; 0 only asks.
+     * The count then; -1 when there is no such state, or the unit hasn't the skill szSkill (null: not asked) */
+    int (*SkillCharges)(const char* szState, const char* szSkill, int nAdd, int nMost, int nFrames);
+    /* engine/patches/0517, from a quest.event behaviour: whether a state of one of Diablo II's own quests is set for the
+     * event's player in the game's difficulty. nQuest is the quest's number in his save (27 Hell's Forge), nState 0 to 15
+     * (0 the reward taken, 1 the reward waiting, 13 its goal reached: IBLIS_QUESTSTATE_...). */
+    int (*QuestStateRead)(int nQuest, int nState);
 } IblisEngine;
+#define IBLIS_QUESTSTATE_DONE 0
+#define IBLIS_QUESTSTATE_REWARD 1
+#define IBLIS_QUESTSTATE_GOAL 13
 #define IBLIS_PANEL_NOTYET 0    /* not begun: the picture dark, nothing said */
 #define IBLIS_PANEL_ACTIVE 1
 #define IBLIS_PANEL_FINISHING 2 /* done just now: the picture burns to stone when the player next looks, then it is DONE */

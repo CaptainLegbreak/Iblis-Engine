@@ -87,6 +87,8 @@ Exits and ways in built 2026-12-08 (engine/patches/0118-quest-exits.patch):
   closed (0), or is as the manifest says (-1).
   - Closing only works before the exit opens in the game: an open pair stays.
   - An exit found closed is looked at again after any change.
+- **`QuestStateRead(quest, state)`** (engine/patches/0517-quest-state.patch) reads a state of one of Diablo II's own quests from the
+  event's player, by the quest's number in his save: 27 is Hell's Forge, whose state 13 is set as Mephisto's soulstone breaks.
 - **`WayInSet(place, open)`,** with a place's `"fromOpen": false` in the manifest, keeps a way in shut until a quest
   opens it. 2 keeps it shut but showing, as the place's `"wayInShut"` object (engine/patches/0515); a way in open in the
   game stays open when asked for 2.
