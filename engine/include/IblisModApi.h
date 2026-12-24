@@ -1109,6 +1109,11 @@ typedef struct IblisEngine
     /* engine/patches/0293, from a missile.move behaviour: the nearest missile of missiles.txt row szMissile within nRadius
      * sub-tiles of this one, of the same owner, on its side; 1 when there is one, with the point it is headed for */
     int (*MissileFindMissile)(const char* szMissile, int nRadius, int* pnTargetX, int* pnTargetY);
+    /* engine/patches/0294, from a skill.cast behaviour, or a missile.move one on the server: charges the caster (the missile's
+     * owner) holds and shows as the Assassin's charge-up skills do, counted by the stat that the states.txt row szState names.
+     * nAdd is added, at most nMost held, all lasting nFrames from the last one gained; below 0 it spends them; 0 only asks.
+     * The count then; -1 when there is no such state, or the unit hasn't the skill szSkill (null: not asked) */
+    int (*SkillCharges)(const char* szState, const char* szSkill, int nAdd, int nMost, int nFrames);
     /* engine/patches/0517, from a quest.event behaviour: whether a state of one of Diablo II's own quests is set for the
      * event's player in the game's difficulty. nQuest is the quest's number in his save (27 Hell's Forge), nState 0 to 15
      * (0 the reward taken, 1 the reward waiting, 13 its goal reached: IBLIS_QUESTSTATE_...). */

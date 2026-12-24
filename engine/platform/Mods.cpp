@@ -2875,6 +2875,7 @@ extern "C" int IBLIS_WornLoseLife(int nLife);
 extern "C" int IBLIS_WornWeapon();
 extern "C" int IBLIS_WornEnhance(int nAdd, int nMost, int nBreak);
 extern "C" int IBLIS_SkillWears(const char* szStat, int nValue);
+extern "C" int IBLIS_SkillCharges(const char* szState, const char* szSkill, int nAdd, int nMost, int nFrames);   // 0294
 extern "C" int IBLIS_CltMissileOwnerWears(void* pUnit, const char* szStat, int nValue);   // D2Client/UNIT/Missile.cpp (0292)
 extern "C" int IBLIS_MissileOwnerWears(const char* szStat, int nValue);   // below
 extern "C" int IBLIS_MissileFindMissile(const char* szMissile, int nRadius, int* pnTargetX, int* pnTargetY);
@@ -3205,6 +3206,7 @@ void LoadNatives(ModState& tState)
         tEngine.SkillWears = &IBLIS_SkillWears;
         tEngine.MissileOwnerWears = &IBLIS_MissileOwnerWears;
         tEngine.MissileFindMissile = &IBLIS_MissileFindMissile;   // 0293
+        tEngine.SkillCharges = &IBLIS_SkillCharges;   // 0294
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
         tEngine.QuestPlayerItem = &QuestPlayerItem;
@@ -9943,7 +9945,7 @@ namespace {
 struct MissileMemory
 {
     int nClassId = -1, nLastAge = -1, nStartX = 0, nStartY = 0, nAimX = 0, nAimY = 0;
-    unsigned int nSeed = 0, nSeen = 0;
+    unsigned int nSeed = 0, nSeen = 0, nUnitId = 0;
     int aMemory[8] = {};
     int bEnded = 0;   // its behaviour ended it: a side may keep the unit a few frames more, unrun
 };
@@ -9972,6 +9974,7 @@ extern "C" void* IBLIS_ModMissileBehaviour(const char* szMissile)
     return pfn;
 }
 
+extern "C" unsigned int IBLIS_UnitNumber(void* pUnit);   // D2Game/MISSILES/MissMode.cpp (0295)
 extern "C" int IBLIS_ModMissileMove(void* pfnBehaviour, const IblisMissileState* pState, const IblisMissileSide* pSide)
 {
     static std::recursive_mutex tLock;   // the server and the client run in their own threads; a spawn may come back here
@@ -9980,11 +9983,13 @@ extern "C" int IBLIS_ModMissileMove(void* pfnBehaviour, const IblisMissileState*
     ++nCalls;
     auto& aMemories = MissileMemories();
     MissileMemory& tMemory = aMemories[{ pState->bServer, pSide->pUnit }];
-    const bool bFirst = tMemory.nClassId != pState->nClassId || pState->nAge < tMemory.nLastAge;   // a new missile in that unit
+    const unsigned int nUnitId = IBLIS_UnitNumber(pSide->pUnit);
+    const bool bFirst = tMemory.nClassId != pState->nClassId || tMemory.nUnitId != nUnitId || pState->nAge < tMemory.nLastAge;   // a new missile in that unit
     if (bFirst)
     {
         tMemory = MissileMemory();
         tMemory.nClassId = pState->nClassId;
+        tMemory.nUnitId = nUnitId;
         tMemory.nStartX = pState->nX;
         tMemory.nStartY = pState->nY;
         tMemory.nAimX = pState->nTargetX;
