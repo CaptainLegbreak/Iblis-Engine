@@ -2915,6 +2915,10 @@ extern "C" int IBLIS_WornDropAgain();
 extern "C" int IBLIS_WornLoseLife(int nLife);
 extern "C" int IBLIS_WornWeapon();
 extern "C" int IBLIS_WornSkill(const char* szSkill);   // 0604
+extern "C" int IBLIS_WornState(const char* szState, int nFrames, const char* szStats);   // 0606
+extern "C" int IBLIS_WornStateLeft(const char* szState);
+extern "C" int IBLIS_WornStateLonger(const char* szState, int nAdd, int nMost);
+extern "C" int IBLIS_WornOverlay(const char* szOverlay, int bTarget);
 extern "C" int IBLIS_WornEnhance(int nAdd, int nMost, int nBreak);
 extern "C" int IBLIS_SkillWears(const char* szStat, int nValue);
 extern "C" int IBLIS_SkillAs(const char* szSkill, int nLevel);   // 0600
@@ -3260,6 +3264,10 @@ void LoadNatives(ModState& tState)
         tEngine.SkillCharges = &IBLIS_SkillCharges;   // 0294
         tEngine.SkillAs = &IBLIS_SkillAs;   // 0600
         tEngine.WornSkill = &IBLIS_WornSkill;   // 0604
+        tEngine.WornState = &IBLIS_WornState;   // 0606
+        tEngine.WornStateLeft = &IBLIS_WornStateLeft;
+        tEngine.WornStateLonger = &IBLIS_WornStateLonger;
+        tEngine.WornOverlay = &IBLIS_WornOverlay;
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
         tEngine.QuestPlayerItem = &QuestPlayerItem;
