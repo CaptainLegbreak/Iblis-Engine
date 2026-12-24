@@ -6015,6 +6015,7 @@ static const char* const kIntColumns[][2] = {
     { "skills", "clearselectedonhold" },      // 0238: a press lets the hover go while the skill is in use
     { "skills", "onetarget" },    // 0297: a string of shots (Strafe's do 12) keeps at one target
     { "skills", "manacut" },      // 0297: percent off its mana for each of ManaCutStat the caster has
+    { "skills", "manacutmost" },  // 0602: all of ManaCut together, in percent
     { "skills", "keepsunseen" },     // 0601: used without ending a state of states.txt Unseen
     { "skills", "missilespread" },   // 0298: how far apart a line of missiles is laid, one where the skill is aimed
     { "skills", "keepcursorstateonkill" },    // 0236: a kill while the button is held keeps the button's state
