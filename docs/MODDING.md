@@ -1551,6 +1551,15 @@ A mod's own object needs two things of its tables: rows 573 to 582 of objects.tx
 shrine and chest spawners, so a mod's objects come after ten empty rows (`Name` dummy, `Token` NU0); and objtype.txt gives
 an object its art token by the same row number, so it gets the same rows.
 
+## Diablo in a level of a mod's own
+
+`"diabloIn": "<level>"` (engine/patches/0520-diablo-elsewhere.patch), by its levels.txt `Name`, has Diablo wait in that level, of Act IV,
+in place of the Chaos Sanctuary. Its map needs his start point, object 255 of objects.txt (46 in Act IV's list of objects for maps): he
+comes there, with his voice and the quake, about ten seconds after a player has come near enough for its room to be in play, once a game,
+and whatever the Sanctuary's seals. The last seal still kills what is left in the Sanctuary, and nothing more. His death does all it does in
+Diablo II: Terror's End is completed for those near him and their party, and Tyrael opens the way to Act V.
+
+
 ## Maze pieces: stairs and other rooms added to a maze
 
 The manifest's `"mazePieces"` (engine/patches/0514-maze-pieces.patch) joins a map piece of the mod's to one of a maze's rooms, as
