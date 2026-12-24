@@ -1109,7 +1109,14 @@ typedef struct IblisEngine
     /* engine/patches/0293, from a missile.move behaviour: the nearest missile of missiles.txt row szMissile within nRadius
      * sub-tiles of this one, of the same owner, on its side; 1 when there is one, with the point it is headed for */
     int (*MissileFindMissile)(const char* szMissile, int nRadius, int* pnTargetX, int* pnTargetY);
+    /* engine/patches/0517, from a quest.event behaviour: whether a state of one of Diablo II's own quests is set for the
+     * event's player in the game's difficulty. nQuest is the quest's number in his save (27 Hell's Forge), nState 0 to 15
+     * (0 the reward taken, 1 the reward waiting, 13 its goal reached: IBLIS_QUESTSTATE_...). */
+    int (*QuestStateRead)(int nQuest, int nState);
 } IblisEngine;
+#define IBLIS_QUESTSTATE_DONE 0
+#define IBLIS_QUESTSTATE_REWARD 1
+#define IBLIS_QUESTSTATE_GOAL 13
 #define IBLIS_PANEL_NOTYET 0    /* not begun: the picture dark, nothing said */
 #define IBLIS_PANEL_ACTIVE 1
 #define IBLIS_PANEL_FINISHING 2 /* done just now: the picture burns to stone when the player next looks, then it is DONE */
