@@ -346,6 +346,21 @@ typedef struct IblisMissileHit
 } IblisMissileHit;
 typedef void (*IblisMissileHitFn)(const IblisMissileHit* pHit);
 
+/* An arrow.land behaviour (engine/patches/0600), registered under a states.txt state's name, runs on the server where a player in that
+ * state lands a shot: a missile of his that carries his weapon's damage (missiles.txt SrcDamage), on each unit it hits, and where it
+ * ends when that hit nothing (a wall, its range, a missile.move behaviour's end). The Skill commands act for the player; SkillAs
+ * names the skill they use. */
+typedef struct IblisArrowLand
+{
+    int nSize;                  /* sizeof(IblisArrowLand) as the engine fills it */
+    const char* szMissile;
+    int nX, nY;                 /* in sub-tiles: what it hit, or where it ended */
+    unsigned int nOwnerId;      /* the player */
+    int nTargetType;            /* what it hit (IBLIS_UNIT_...), -1 for nothing */
+    unsigned int nTargetId;
+} IblisArrowLand;
+typedef void (*IblisArrowLandFn)(const IblisArrowLand* pLand);
+
 /* An item.use behaviour, registered under an item's code (items.txt's code, case-blind), runs on the server when a
  * player uses such an item (a right click in the inventory), before the game's own use. It returns 0 to leave the
  * use to the game, 1 when the item is used up (it goes), 2 when it is not used (it stays, and the user says he
@@ -1142,6 +1157,9 @@ typedef struct IblisEngine
      * event's player in the game's difficulty. nQuest is the quest's number in his save (27 Hell's Forge), nState 0 to 15
      * (0 the reward taken, 1 the reward waiting, 13 its goal reached: IBLIS_QUESTSTATE_...). */
     int (*QuestStateRead)(int nQuest, int nState);
+    /* engine/patches/0600: the skill (skills.txt name) and level the Skill commands use from here to the end of the behaviour that asks;
+     * level 0 for the acting unit's own. Returns the level, 0 when there is no such skill or he hasn't it. */
+    int (*SkillAs)(const char* szSkill, int nLevel);
 } IblisEngine;
 #define IBLIS_QUESTSTATE_DONE 0
 #define IBLIS_QUESTSTATE_REWARD 1
