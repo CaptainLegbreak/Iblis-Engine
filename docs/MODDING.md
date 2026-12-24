@@ -1683,6 +1683,10 @@ range as Strafe does. Used at a place, it shoots at that place, where Strafe loo
 **A line of missiles further apart** (engine/patches/0298): the skills.txt column **`MissileSpread`** N lays the missiles of a skill on
 Multiple Shot's functions (`srvdofunc` 8, `cltdofunc` 17) N times as far apart as they are, one of them always where the skill is aimed.
 
+**A sure shot** (engine/patches/0299): with the skills.txt column **`SureStat`** (an itemstatcost.txt name), the missiles a skill makes while
+its user has any of that stat (charges held, for one) are critical hits, land without a to-hit roll or a block, and go through every
+unit they hit; a wall still stops them. Their rows need `Pierce` 1 and a `SrcDamage`.
+
 **A skill cheaper by a stat** (engine/patches/0297): the skills.txt columns **`ManaCut`** (percent) and **`ManaCutStat`** (an itemstatcost.txt
 name) take that percent off the skill's mana for each point of the stat its user has: charges held, for one. The skill's text shows the
 cost as it stands.
