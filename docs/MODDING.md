@@ -1455,6 +1455,25 @@ A mod's own object needs two things of its tables: rows 573 to 582 of objects.tx
 shrine and chest spawners, so a mod's objects come after ten empty rows (`Name` dummy, `Token` NU0); and objtype.txt gives
 an object its art token by the same row number, so it gets the same rows.
 
+## Maze pieces: stairs and other rooms added to a maze
+
+The manifest's `"mazePieces"` (engine/patches/0514-maze-pieces.patch) joins a map piece of the mod's to one of a maze's rooms, as
+Diablo II joins the River of Flame's stairs to it. The maze may be a mod's own or the River of Flame (`Act 4 - Lava 1`).
+
+```json
+"mazePieces": [
+  { "level": "My Caves", "piece": "My Caves - Way Down", "side": "north", "wayOut": true, "fill": 836 },
+  { "level": "Act 4 - Lava 1", "piece": "My Landing", "side": "south" } ]
+```
+
+- `piece` is the lvlprest.txt `Name` of a piece the size of the maze's rooms (24 x 24 tiles). `side` is the side of a room it
+  goes on, so its own opening faces the other way: a piece put on the north side is entered from its south edge.
+- `wayOut` puts it as far from another end of the maze as there is room, and the maze is then entered in the middle of the
+  piece farthest from it. Without it, the first room with that side free gets it.
+- `fill` is the `Def` of a blank piece laid round the maze's rooms (836 is the River's lava).
+- A way out is a warp in the piece, as in Diablo II: the tile's style is the number of the `Vis` and `Warp` columns it uses in
+  levels.txt. `Vis0` to `Vis7` may hold a level's `Name`, a mod's included; the other level needs a warp whose `Vis` leads back.
+
 ## Insets: a level inside another
 
 The manifest's `"insets"` (engine/patches/0512-insets.patch) sets the Chaos Sanctuary inside one of Act IV's outdoor levels,
