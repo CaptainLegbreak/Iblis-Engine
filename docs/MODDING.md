@@ -1690,6 +1690,11 @@ missile's owner. Diablo II keeps 31 letters of a row's name: a longer one is cut
 missile ends by itself: on what it hit, at a wall, or at the end of its range. A row may have one behaviour of each of the three kinds;
 `IblisMissileHit`'s `pMemory` is what its `missile.move` behaviour keeps.
 
+**A state that changes a player's shots** (engine/patches/0600): an `arrow.land` behaviour, registered under a states.txt state's name, runs
+on the server where a player in that state lands a shot, a missile that carries his weapon's damage (`SrcDamage`): on each unit it
+hits, and where it ends when that hit nothing. `SkillAs(skill, level)` names the skill its commands use. And with the states.txt column
+**`ArrowMissile`** (a missiles.txt row) such shots are drawn with that row's picture while the state lasts; only the picture changes.
+
 **A monster held in place** (engine/patches/0296): while a state gives a monster the itemstatcost.txt stat **`state_rooted`**, it starts no
 walk or run, as when it has no way there, and stops the one it is on; it still turns, strikes and casts.
 
@@ -2008,6 +2013,7 @@ The kinds of behaviour so far:
 | `worn.item` | As `worn.effect`, for each different value of the stat among his worn items (engine/patches/0292) | `IblisWornEffect`, `nEffect` that value |
 | `missile.hit` | On the server, when a missile of the missiles.txt row of the same name has landed on a unit and its damage is done (engine/patches/0296) | `IblisMissileHit`: the missile, its owner and skill level, the unit, the damage and whether it died |
 | `missile.stop` | On the server, once, when a missile of that row ends by itself: what it hit, a wall, its range (engine/patches/0298) | `IblisMissile`, as `missile.move` |
+| `arrow.land` | On the server, where a player in the state of that name lands a shot (engine/patches/0600) | `IblisArrowLand`: the missile, where, whose, and what it hit |
 | `level.generate` | On the server and each client, when a Diablo I place whose `"d1"` names it as `"generate"` is first needed in a game | `IblisLevelRequest`: the level, the place's `param` and the game's seed; it writes the grid and the exits (see "Generated levels and exits") |
 
 `tests/mods/test-native` is the example: its library (the CMake target `test_native`) writes a line to ModLog.txt

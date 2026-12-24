@@ -2902,6 +2902,7 @@ extern "C" int IBLIS_WornLoseLife(int nLife);
 extern "C" int IBLIS_WornWeapon();
 extern "C" int IBLIS_WornEnhance(int nAdd, int nMost, int nBreak);
 extern "C" int IBLIS_SkillWears(const char* szStat, int nValue);
+extern "C" int IBLIS_SkillAs(const char* szSkill, int nLevel);   // 0600
 extern "C" int IBLIS_SkillCharges(const char* szState, const char* szSkill, int nAdd, int nMost, int nFrames);   // 0294
 extern "C" int IBLIS_CltMissileOwnerWears(void* pUnit, const char* szStat, int nValue);   // D2Client/UNIT/Missile.cpp (0292)
 extern "C" int IBLIS_MissileOwnerWears(const char* szStat, int nValue);   // below
@@ -3024,7 +3025,7 @@ void* NativeSymbol(HMODULE hLibrary, const char* szName) { return dlsym(hLibrary
 HMODULE OpenNative(const std::string& sPath) { return LoadLibraryA(sPath.c_str()); }
 void* NativeSymbol(HMODULE hLibrary, const char* szName) { return reinterpret_cast<void*>(GetProcAddress(hLibrary, szName)); }
 #endif
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit", "object.label", "skill.summon", "level.fixture", "cube.transmute", "worn.effect", "worn.item", "missile.hit", "missile.stop" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit", "object.label", "skill.summon", "level.fixture", "cube.transmute", "worn.effect", "worn.item", "missile.hit", "missile.stop", "arrow.land" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -3240,6 +3241,7 @@ void LoadNatives(ModState& tState)
         tEngine.MissileOwnerWears = &IBLIS_MissileOwnerWears;
         tEngine.MissileFindMissile = &IBLIS_MissileFindMissile;   // 0293
         tEngine.SkillCharges = &IBLIS_SkillCharges;   // 0294
+        tEngine.SkillAs = &IBLIS_SkillAs;   // 0600
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
         tEngine.QuestPlayerItem = &QuestPlayerItem;
@@ -6098,6 +6100,7 @@ extern "C" int IBLIS_ShowItemsToggle()
 static const char* const kStrColumns[][2] = {
     { "skills", "manacutstat" },    // 0297
     { "skills", "surestat" },       // 0299
+    { "states", "arrowmissile" },   // 0600
     { "monstats", "consumestat1" }, { "monstats", "consumepar1" }, { "monstats", "consumecalc1" },
     { "monstats", "consumestat2" }, { "monstats", "consumepar2" }, { "monstats", "consumecalc2" },
     { "monstats", "consumestat3" }, { "monstats", "consumepar3" }, { "monstats", "consumecalc3" },
@@ -6408,7 +6411,8 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
     if (sTable == "uniqueitems" || sTable == "weapons" || sTable == "armor" || sTable == "misc")   // D2R's diablocloneweight (IBLIS_ModCloneWeight)
         return Lower(sColumn) == "diablocloneweight";
     if (sTable == "states")   // D2R's states.txt sunderfull and sunder-res-reduce (IBLIS_ModStateSunderFlags), the engine's showitems
-        return Lower(sColumn) == "sunderfull" || Lower(sColumn) == "sunder-res-reduce" || Lower(sColumn) == "showitems";
+        return Lower(sColumn) == "sunderfull" || Lower(sColumn) == "sunder-res-reduce" || Lower(sColumn) == "showitems"
+            || Lower(sColumn) == "arrowmissile";   // 0600
     if (sTable != "skills")
         return false;
     const std::string sName = Lower(sColumn);
@@ -10043,6 +10047,27 @@ extern "C" void* IBLIS_ModMissileBehaviour(const char* szMissile)
     if (pfn && State().bLog)
         AppendFile(State().sBase + "ModLog.txt", "  missile \"" + std::string(szMissile) + "\" runs its missile.move behaviour\r\n");
     return pfn;
+}
+
+// the arrow.land behaviours, by the name of the state each is registered under (engine/patches/0600)
+static const std::vector<std::pair<std::string, void*>>& ArrowLands()
+{
+    static const std::vector<std::pair<std::string, void*>> aLands = [] {
+        std::vector<std::pair<std::string, void*>> aFound;
+        if (State().bActive)
+            for (const auto& tBehaviour : Behaviours())
+                if (tBehaviour.second.sKind == "arrow.land")
+                    aFound.emplace_back(tBehaviour.first, tBehaviour.second.pfn);
+        return aFound;
+    }();
+    return aLands;
+}
+extern "C" int IBLIS_ModArrowLandCount(void) { return static_cast<int>(ArrowLands().size()); }
+extern "C" const char* IBLIS_ModArrowLandState(int nWhich) { return ArrowLands()[nWhich].first.c_str(); }
+extern "C" void IBLIS_ModArrowLand(int nWhich, const char* szMissile, int nX, int nY, unsigned int nOwnerId, int nTargetType, unsigned int nTargetId)
+{
+    const IblisArrowLand tLand = { (int)sizeof(IblisArrowLand), szMissile ? szMissile : "", nX, nY, nOwnerId, nTargetType, nTargetId };
+    reinterpret_cast<IblisArrowLandFn>(ArrowLands()[nWhich].second)(&tLand);
 }
 
 // the missile.stop behaviour of a missiles.txt row, by its name (engine/patches/0298)
