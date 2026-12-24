@@ -796,7 +796,10 @@ typedef struct IblisEngine
      * exit leading back), or is closed (0), or is as the manifest says again (-1); it opens within a second, or at once
      * if a player is in either place. Closing applies to an exit not yet opened in the game: an open pair stays.
      * WayInSet: a place's way in ("from") opens (1), stays shut (0), or is as the manifest says ("fromOpen", -1); it
-     * opens beside the next player who is in its level. Each returns 1 when done, 0 when called outside such a
+     * opens beside the next player who is in its level. Since engine/patches/0515, 2 keeps it shut but showing: the
+     * place's "wayInShut" object stands where the way in will, and opening it (1) puts the way in there in its place,
+     * once the object has played its operating frames when it is playing them. An open way in stays open when
+     * asked for 2. Each returns 1 when done, 0 when called outside such a
      * behaviour or for a level that isn't such a place. */
     int (*ExitSet)(int nLevelId, int nExit, int nTargetLevelId);
     int (*WayInSet)(int nPlaceLevelId, int nOpen);

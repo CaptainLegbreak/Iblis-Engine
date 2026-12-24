@@ -845,7 +845,12 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   level's first piece of that `Def` instead (engine/patches/0513-pieces-near.patch).
   `town` makes
   the place a town: no fighting, as in the acts' towns. `"fromOpen": false` keeps the way in shut until a quest
-  opens it (the native `WayInSet`; engine/patches/0118-quest-exits.patch, docs/QUESTS.md Q3).
+  opens it (the native `WayInSet`; engine/patches/0118-quest-exits.patch, docs/QUESTS.md Q3). `"wayInShut":
+  "<objects.txt Name>"` is what stands there while a quest has it shut but showing (`WayInSet` 2;
+  engine/patches/0515-way-in-shut.patch): any row, with its own `object.operate` behaviour if a click on it should do
+  something. When the way opens, the engine waits for its operating frames if it is playing them (`ObjectSetMode` 1),
+  takes it away and puts the portal in its place; after those frames the portal stands open at once, else it plays its
+  own opening. A row whose opened mode (ON) looks like the open portal therefore turns into it unseen.
 - **The HUD by class** (engine/patches/0374-hud-by-class.patch): the HUD's screens, `"controlPanel"`,
   `"controlBulbs"`, `"controlButtons"`, `"charSheet"`, `"charButtons"` and `"inventoryTable"`, follow the player's
   class, not the place. A class whose manifest entry says `"ui": "diablo"` (or `"d2"`, the default) sees its mod's

@@ -221,6 +221,8 @@ struct ModPlace
     std::string sTownPortal;                     // "townPortal": the place (levels.txt Name) its town portals lead to and
                                                  // its dead come back in, not its act's town (0369)
     int nTownPortalX = -1, nTownPortalY = -1;    // "townPortalAt": in a town place, the square portals to it stand on (0369)
+    std::string sWayInShut;                      // "wayInShut": the objects.txt row that stands where its way in will, while a
+                                                 // quest keeps it shut but showing (WayInSet 2; 0515)
     std::string sWayInArt;                       // "wayInArt": the objects.txt row its way in is drawn as, in "from" only (0433)
     int nWayInNear = 0;                          // "wayInPieceNear": the one nearest this piece (0513)
     std::vector<int> aWayInPieces;               // "wayInPieces": its way in stands in one of these map pieces of "from" (0509),
@@ -2017,6 +2019,12 @@ void ReadManifest(Mod& tMod)
                         Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"wayInAt\" entry that isn't a sub-tile's [x, y].");
                     tPlace.aWayInAt.push_back(std::make_pair((int)tAt.aItems[0].fValue, (int)tAt.aItems[1].fValue));
                 }
+            }
+            if (const Json* pWayShut = tItem.Get("wayInShut"))   // 0515
+            {
+                if (pWayShut->eType != Json::String || pWayShut->sValue.empty())
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"wayInShut\" that isn't an objects.txt row's Name.");
+                tPlace.sWayInShut = pWayShut->sValue;
             }
             if (const Json* pWayArt = tItem.Get("wayInArt"))   // 0433
             {
@@ -5378,6 +5386,14 @@ extern "C" const char* IBLIS_ModTownPortalArt(void)
     return nullptr;
 }
 
+// The objects.txt row (its Name) that stands where place nPlace's way in will while it is shut but showing ("wayInShut",
+// WayInSet 2; 0515), or null.
+extern "C" const char* IBLIS_ModWayInShut(int nPlace)
+{
+    const ModPlace* pPlace = PlaceOfLevel(nPlace);
+    return pPlace && !pPlace->sWayInShut.empty() ? pPlace->sWayInShut.c_str() : nullptr;
+}
+
 // The objects.txt row (its Name) place nPlace's way in is drawn as in its "from" level ("wayInArt"; 0433), or null.
 extern "C" const char* IBLIS_ModWayInArt(int nPlace)
 {
@@ -8347,14 +8363,17 @@ static int QuestWayInSet(int nPlaceLevelId, int nOpen)
     if (!QuestCurrentGame().first || !pPlace || pPlace->sFrom.empty())
         return 0;
     QuestGame& tGame = QuestGames()[QuestCurrentGame()];
+    const auto itWay = tGame.aWaysIn.find(nPlaceLevelId);
+    if (nOpen == 2 && itWay != tGame.aWaysIn.end() && itWay->second == 1)
+        return 1;   // open already in this game (0515)
     if (nOpen < 0)
         tGame.aWaysIn.erase(nPlaceLevelId);
     else
-        tGame.aWaysIn[nPlaceLevelId] = nOpen ? 1 : 0;
+        tGame.aWaysIn[nPlaceLevelId] = nOpen == 2 ? 2 : nOpen ? 1 : 0;   // 2: shut but showing (0515)
     ++tGame.nGeneration;
     if (State().bLog)
         AppendFile(State().sBase + "ModLog.txt", "  quest: place " + std::to_string(nPlaceLevelId) + "'s way in "
-            + (nOpen < 0 ? "as the manifest says" : nOpen ? "open" : "shut") + "\r\n");
+            + (nOpen < 0 ? "as the manifest says" : nOpen == 2 ? "shut, showing" : nOpen ? "open" : "shut") + "\r\n");
     return 1;
 }
 // The game side of a quest.event behaviour's things (QuestDrop, QuestSpawnMonster, QuestSound; engine/patches/0121),
