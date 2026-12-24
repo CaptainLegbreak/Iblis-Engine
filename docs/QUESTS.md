@@ -88,7 +88,8 @@ Exits and ways in built 2026-12-08 (engine/patches/0118-quest-exits.patch):
   - Closing only works before the exit opens in the game: an open pair stays.
   - An exit found closed is looked at again after any change.
 - **`WayInSet(place, open)`,** with a place's `"fromOpen": false` in the manifest, keeps a way in shut until a quest
-  opens it.
+  opens it. 2 keeps it shut but showing, as the place's `"wayInShut"` object (engine/patches/0515); a way in open in the
+  game stays open when asked for 2.
 - **Scope:** both act on the game the behaviour was called for (`quest.event` or `place.enter`), and the changes go
   when the game ends. The mod keeps per-character facts (Diablo's `pTownWarps`) in its own state and sets them again
   on each enter.
