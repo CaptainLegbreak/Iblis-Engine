@@ -322,6 +322,25 @@ typedef struct IblisFoundUnit
 } IblisFoundUnit;
 typedef void (*IblisMissileMoveFn)(const IblisMissile* pMissile);
 
+/* A missile.hit behaviour, registered under a missiles.txt row's name, runs on the server when such a missile hits a unit (it
+ * landed: not one missed or blocked), after its damage is done (engine/patches/0296). The Skill commands act for the missile's
+ * owner, with its skill and level. */
+typedef struct IblisMissileHit
+{
+    int nSize;                  /* sizeof(IblisMissileHit) as the engine fills it */
+    const char* szMissile;
+    int nX, nY;                 /* the missile, in sub-tiles */
+    int nOwnerType;
+    unsigned int nOwnerId;
+    int nOwnerLevel, nSkillLevel;
+    int nTargetType;            /* IBLIS_UNIT_PLAYER or IBLIS_UNIT_MONSTER */
+    unsigned int nTargetId;
+    int nTargetX, nTargetY;
+    int nDamage;                /* the life it cost, in whole points */
+    int bKilled;                /* it died of it */
+} IblisMissileHit;
+typedef void (*IblisMissileHitFn)(const IblisMissileHit* pHit);
+
 /* An item.use behaviour, registered under an item's code (items.txt's code, case-blind), runs on the server when a
  * player uses such an item (a right click in the inventory), before the game's own use. It returns 0 to leave the
  * use to the game, 1 when the item is used up (it goes), 2 when it is not used (it stays, and the user says he
