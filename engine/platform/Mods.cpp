@@ -2978,7 +2978,7 @@ void* NativeSymbol(HMODULE hLibrary, const char* szName) { return dlsym(hLibrary
 HMODULE OpenNative(const std::string& sPath) { return LoadLibraryA(sPath.c_str()); }
 void* NativeSymbol(HMODULE hLibrary, const char* szName) { return reinterpret_cast<void*>(GetProcAddress(hLibrary, szName)); }
 #endif
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit", "object.label", "skill.summon", "level.fixture", "cube.transmute", "worn.effect", "worn.item" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit", "object.label", "skill.summon", "level.fixture", "cube.transmute", "worn.effect", "worn.item", "missile.hit" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
@@ -9920,6 +9920,25 @@ extern "C" void* IBLIS_ModMissileBehaviour(const char* szMissile)
     if (pfn && State().bLog)
         AppendFile(State().sBase + "ModLog.txt", "  missile \"" + std::string(szMissile) + "\" runs its missile.move behaviour\r\n");
     return pfn;
+}
+
+// the missile.hit behaviour of a missiles.txt row, by its name (engine/patches/0296)
+extern "C" void* IBLIS_ModMissileHitBehaviour(const char* szMissile)
+{
+    if (!szMissile || !State().bActive)
+        return nullptr;
+    void* pfn = nullptr;
+    for (const auto& tBehaviour : Behaviours())
+        if (tBehaviour.second.sKind == "missile.hit" && _stricmp(tBehaviour.first.c_str(), szMissile) == 0)
+            pfn = tBehaviour.second.pfn;
+    return pfn;
+}
+extern "C" void IBLIS_ModMissileHit(void* pfn, const char* szMissile, int nX, int nY, int nOwnerType, unsigned int nOwnerId, int nOwnerLevel,
+    int nSkillLevel, int nTargetType, unsigned int nTargetId, int nTargetX, int nTargetY, int nDamage, int bKilled)
+{
+    IblisMissileHit tHit = { (int)sizeof(IblisMissileHit), szMissile ? szMissile : "", nX, nY, nOwnerType, nOwnerId, nOwnerLevel, nSkillLevel,
+        nTargetType, nTargetId, nTargetX, nTargetY, nDamage >> 8, bKilled };
+    reinterpret_cast<IblisMissileHitFn>(pfn)(&tHit);
 }
 
 extern "C" unsigned int IBLIS_UnitNumber(void* pUnit);   // D2Game/MISSILES/MissMode.cpp (0295)
