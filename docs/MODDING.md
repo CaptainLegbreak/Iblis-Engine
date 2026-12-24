@@ -320,6 +320,21 @@ For the swords of do 179 above (engine/patches/0461-runebound-spark.patch; Iblis
   once it lays `CltSubMissile1` all the way between them, one every `CltParam1` pixels of screen (16 without one), and
   `CltSubMissile2` at each end. Up and down the screen, where the pieces overlap, they lie further apart.
 
+### Every flying sword at one enemy, and one that bursts
+
+For the swords of do 179 above (engine/patches/0462-converge-shatter.patch; Iblis: Scions' Converge and Shattering Edge):
+
+- **All at once.** Server do function 182: each sword the caster has flying is at one enemy in the same frame, 10 frames on,
+  strikes it once, never missing, at `calc1` percent over the damage it flies with, and is back where it was in 10 more. The
+  enemy is the one he points at, or the nearest within 6 sub-tiles of the place. With none flying, the row's own `summon` is called as do
+  179 calls it, for one blow from where he stands, and then goes.
+- **A worn-out sword bursts.** With the itemstatcost.txt stat `item_blade_burst` on its owner, a flying sword that wears its sword out
+  first does that percent of the sword's greatest damage, physical, to each enemy within the `aurarangecalc` of
+  the skill whose `passivestat1` the stat is (64 at most), never missing. That skill's `srvmissilea` is the picture. The
+  sword is broken as before, not lost.
+- **A burst's picture.** A missile the server sends starts at any of its frames on the client. One of client do 80 (above) sent nowhere
+  lays one `CltSubMissile1` and one `CltSubMissile2` where it is, each from its first frame.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
