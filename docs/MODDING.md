@@ -335,6 +335,20 @@ For the swords of do 179 above (engine/patches/0462-converge-shatter.patch; Ibli
 - **A burst's picture.** A missile the server sends starts at any of its frames on the client. One of client do 80 (above) sent nowhere
   lays one `CltSubMissile1` and one `CltSubMissile2` where it is, each from its first frame.
 
+### Flying swords that fall and burst, and all of them for a while
+
+For the swords of do 179 above (engine/patches/0463-volley-arsenal.patch; Iblis: Scions' Shattering Volley and Tempest Arsenal):
+
+- **They fall.** Server do function 183: each sword the caster has flying (32 at most) goes up and drops on the place he points to, one after
+  another, round its middle (one alone on it), and bursts there as a worn-out sword does (above): `calc1` percent of the
+  sword's damage as it is rolled, within `aurarangecalc`, with `srvmissilea` as the picture. Then it fights on. It isn't worn by it. With
+  none flying, the row's own `summon` is called as do 179 calls it, for one drop.
+- **All of them.** Server do function 184, as the `srvactivefunc` of a skill whose do function gives its caster an `aurastate` (do 124): every
+  `Param4` frames one more sword flies as do 179 sends it, by the skill's own `summon`, `pettype`, `petmax`, `calc2` and passive stats,
+  until all he could send do, and they come home when the state ends. Give it a pettype of its own: they count apart
+  from the ones do 179 sent.
+- Of more than five ends, do 181's lightning (above) strikes from each to the next two alone, not between every two.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
