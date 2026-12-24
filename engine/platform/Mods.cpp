@@ -6026,6 +6026,7 @@ static const char* const kIntColumns[][2] = {
     { "skills", "keepsunseen" },     // 0601: used without ending a state of states.txt Unseen
     { "skills", "missilespread" },   // 0298: how far apart a line of missiles is laid, one where the skill is aimed
     { "skills", "keepcursorstateonkill" },    // 0236: a kill while the button is held keeps the button's state
+    { "monstats2", "knockdist" },   // 0603: a blow that knocks back throws it so many sub-tiles, drawn with its get-hit animation
     { "monstats2", "spawnuniquestate" },      // 0230: a state every monster of the class gets when it spawns (D2R's SpawnUniqueMod hidedead)
     { "monstats", "numunderlings" },          // 0242: a bound summoner's underlings, at most (monpet numunderlingcalc)
     { "monstats", "bindminlevel" },           // 0226: Bind Demon's least base level for the monster, any quality
