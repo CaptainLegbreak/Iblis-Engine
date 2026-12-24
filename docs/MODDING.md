@@ -1742,6 +1742,9 @@ unit they hit; a wall still stops them. Their rows need `Pierce` 1 and a `SrcDam
 name) take that percent off the skill's mana for each point of the stat its user has: charges held, for one. The skill's text shows the
 cost as it stands. **`ManaCutMost`** (engine/patches/0602) is the most it takes off in all, in percent.
 
+**A monster thrown back without art for it** (engine/patches/0603): the monstats2.txt column **`KnockDist`** (sub-tiles, with `mKB` 1) lets a blow
+that knocks back throw a monster that far in its get-hit animation, in place of the knockback mode's own art, COF and animdata row.
+
 An item can only keep what its stat's save bits hold: a negative `toblock`, for one, comes back as a large bonus, which is
 why the chance to block has its event.
 
