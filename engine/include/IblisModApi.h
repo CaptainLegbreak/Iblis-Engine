@@ -650,6 +650,7 @@ typedef struct IblisTemper
 #define IBLIS_WORN_DEATH 6      /* he dies, his items still on him */
 #define IBLIS_WORN_BLOCKCHANCE 7    /* his chance to block a blow or missile is about to be rolled: nPercent is the chance
                                      * itself, in and out (Diablo II's items can't keep a negative block bonus) */
+#define IBLIS_WORN_SWITCH 8     /* he has changed to his other set of weapons (engine/patches/0606) */
 typedef struct IblisWornEffect
 {
     int nSize;                  /* sizeof(IblisWornEffect) as the engine fills it */
@@ -1165,6 +1166,13 @@ typedef struct IblisEngine
     int (*SkillAs)(const char* szSkill, int nLevel);
     /* engine/patches/0604, from a worn.item or worn.effect behaviour: 1 while the wearer uses the skill szSkill (skills.txt name) */
     int (*WornSkill)(const char* szSkill);
+    /* engine/patches/0606, from a worn.effect or worn.item behaviour, for the player: a states.txt state for nFrames (0 ends it) with
+     * stats as SkillStates takes them (null for none); the frames it has left; its end put off by nAdd frames, to at most nMost
+     * from now, and what it has left then; an overlay.txt picture once on him, or on the other unit */
+    int (*WornState)(const char* szState, int nFrames, const char* szStats);
+    int (*WornStateLeft)(const char* szState);
+    int (*WornStateLonger)(const char* szState, int nAdd, int nMost);
+    int (*WornOverlay)(const char* szOverlay, int bTarget);
 } IblisEngine;
 #define IBLIS_QUESTSTATE_DONE 0
 #define IBLIS_QUESTSTATE_REWARD 1
