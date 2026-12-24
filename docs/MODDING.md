@@ -1680,6 +1680,11 @@ on the server where a player in that state lands a shot, a missile that carries 
 hits, and where it ends when that hit nothing. `SkillAs(skill, level)` names the skill its commands use. And with the states.txt column
 **`ArrowMissile`** (a missiles.txt row) such shots are drawn with that row's picture while the state lasts; only the picture changes.
 
+**A player unseen** (engine/patches/0601): while a player is in a state with the states.txt column **`Unseen`** 1 that gives him the
+itemstatcost.txt stat **`state_unseen`** (how near, in sub-tiles, an enemy sees him), no monster finds him, those that hunted him lose him,
+and he is drawn see-through. The state ends when an enemy that near has nothing in the way, or when he strikes, shoots, throws or
+uses a skill; a skill with the skills.txt column **`KeepsUnseen`** 1 leaves it. One such state is looked for.
+
 **A monster held in place** (engine/patches/0296): while a state gives a monster the itemstatcost.txt stat **`state_rooted`**, it starts no
 walk or run, as when it has no way there, and stops the one it is on; it still turns, strikes and casts.
 
