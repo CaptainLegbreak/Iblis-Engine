@@ -270,6 +270,25 @@ Ancients) runs, for the caster, the server do function of each skill its `sumski
 its `sumsk1calc`-`sumsk5calc` gives, or its own level where a calc gives none above 0. Without a row naming do 174
 nothing changes.
 
+### Swords that fly from the inventory
+
+A skills.txt row with server do function 179 (engine/patches/0459-flying-swords.patch; Iblis: Scions' Flying Scimitar) calls
+its `summon` as do 173 does (`pettype`, `petmax`, the base and passive stats; `calc1` its life percent, `calc2` its level),
+and equips it with a copy of a sword of the caster's: the first in his inventory, not the cube or the stash, that he could
+wield himself, identified, not worn out and not flying already.
+
+- **The sword stays in the inventory.** The copy is the pet's and goes with it, so nothing can lose the sword or make two
+  of it. What is in its sockets is not copied.
+- **It comes home** (the pet is unsummoned) when the sword is taken up, equipped, dropped or stored, or is worn out: each
+  second hit of the pet's takes one of the sword's durability, and at none the sword is broken until it is repaired. A sword
+  with no durability never wears. With `petmax` out already, a cast brings home the one that has flown longest and sends
+  the next sword; with no sword left to send, it does nothing.
+- **Its damage** is the copy's. A `passivestat` `damagepercent` scales the physical part as always, and the sword's
+  elemental, magic and poison damage by the same percent.
+- **Its chance to cast** goes off as on a player's weapon, at most once a second for each sword.
+
+The `summon` needs monstats.txt's `inventory`, for the copy.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
