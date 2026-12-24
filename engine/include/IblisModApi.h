@@ -1165,6 +1165,10 @@ typedef struct IblisEngine
     int (*SkillAs)(const char* szSkill, int nLevel);
     /* engine/patches/0604, from a worn.item or worn.effect behaviour: 1 while the wearer uses the skill szSkill (skills.txt name) */
     int (*WornSkill)(const char* szSkill);
+    /* engine/patches/0522, from a quest.event behaviour: in level nLevelId of the event's game, every living monster of monstats Id
+     * szMonster gets the state szState (states.txt) for good, or with bSet 0 loses it: the tint of a character made with
+     * QuestSpawnMonster, as a fixture's "state" is of one made with the level. Returns how many. */
+    int (*QuestMonsterState)(int nLevelId, const char* szMonster, const char* szState, int bSet);
 } IblisEngine;
 #define IBLIS_QUESTSTATE_DONE 0
 #define IBLIS_QUESTSTATE_REWARD 1

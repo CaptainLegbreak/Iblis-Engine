@@ -2970,6 +2970,7 @@ static int QuestObjectAdd(const char* szObject, int nSquareX, int nSquareY);   /
 static int QuestMonsterLeave(int nLevelId, const char* szMonster, const char* szSound, int nFrames);   // 0510
 static int QuestPanelSet(const char* szQuest, int nState, const char* szTextKey, const char* szLastKey, const char* szLastSound, int bTell);   // 0511
 static int QuestStateRead(int nQuest, int nState);   // 0517
+static int QuestMonsterState(int nLevelId, const char* szMonster, const char* szState, int bSet);   // 0522
 static unsigned int QuestItemLaid(const char* szKey);   // 0351
 extern "C" int IBLIS_HitAttackerStat(const char* szStat);   // D2Game/UNIT/SUnitDmg.cpp (0359)
 extern "C" int IBLIS_HitAttackerLoseLife(int nLife);   // D2Game/UNIT/SUnitDmg.cpp (0360)
@@ -3217,6 +3218,7 @@ void LoadNatives(ModState& tState)
         tEngine.QuestMonsterLeave = &QuestMonsterLeave;   // 0510
         tEngine.QuestPanelSet = &QuestPanelSet;   // 0511
         tEngine.QuestStateRead = &QuestStateRead;   // 0517
+        tEngine.QuestMonsterState = &QuestMonsterState;   // 0522
         tEngine.QuestItemLaid = &QuestItemLaid;   // 0351
         tEngine.HitAttackerStat = &IBLIS_HitAttackerStat;   // 0359
         tEngine.HitAttackerLoseLife = &IBLIS_HitAttackerLoseLife;   // 0360
@@ -8544,6 +8546,8 @@ struct IblisQuestSide
     int (*pfnPanel)(void* pGame, void* pPlayer, int nQuest, int nState, int nText, int nLast, int nLastSound, int bTell);
     // since 0517: a state of one of Diablo II's own quests, for the event's player
     int (*pfnState)(void* pGame, void* pPlayer, int nQuest, int nState);
+    // since 0522: every living monster of one monstats Id in a level of the game gets a state, or loses it
+    int (*pfnMonsterState)(void* pGame, int nLevelId, const char* szMonster, const char* szState, int bSet);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -8872,6 +8876,11 @@ extern "C" int IBLIS_ModPanelQuest(int nEntry, int* pnAct, int* pnSlot, const ch
 }
 // A mod's quest on the event's player's quest log, Diablo II's own (0511): its state, what the page says of it, and what
 // the page's last message button says again
+static int QuestMonsterState(int nLevelId, const char* szMonster, const char* szState, int bSet)   // 0522
+{
+    return gpQuestSide && gpQuestSide->pfnMonsterState && szMonster && *szMonster && szState && *szState && nLevelId > 0
+        ? gpQuestSide->pfnMonsterState(gpQuestSide->pGame, nLevelId, szMonster, szState, bSet) : 0;
+}
 static int QuestStateRead(int nQuest, int nState)   // 0517
 {
     return gpQuestSide && gpQuestSide->pPlayer && gpQuestSide->pfnState && nQuest >= 0 && nQuest <= 40 && nState >= 0 && nState <= 15
