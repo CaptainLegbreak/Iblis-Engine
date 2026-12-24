@@ -887,6 +887,8 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
 - **A levels.txt row** (`patches/base/levels.patch.txt`, keyed by `Name`), with `Id` left blank: the engine numbers
   each added row after 1.14d's 136 (the "Expansion" line is not counted). `Act` names the act the level is loaded
   with (0 to 4); its other columns are levels.txt's own (tiles, size, monsters, `LevelName`, `EntryFile`).
+  `EntryFile` names the picture shown on entering ("Entering ..."); `@` and a string's key instead shows that string,
+  written in the game's large font (0519), and an empty one shows nothing.
 - **What its map is made of**, as for any level: a preset level (`DrlgType` 2) has a `lvlprest.txt` row whose
   `LevelId` may be the level's `Name` (the engine puts the number in) and whose `Def` is left blank (numbered the
   same way); a maze or an outdoor level uses those tables. A maze's `lvlmaze.txt` row may name the level in its `Level`
