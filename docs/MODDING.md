@@ -289,6 +289,20 @@ wield himself, identified, not worn out and not flying already.
 
 The `summon` needs monstats.txt's `inventory`, for the copy.
 
+### Flying swords round him, and home through his enemies
+
+For the swords of do 179 above (engine/patches/0460-steered-swords.patch; Iblis: Scions' Parry Ring and Return Cut):
+
+- **Round him.** While their owner has a mod's itemstatcost.txt stat `item_parry_missile`, his flying swords circle him, a
+  turn a second and 4 sub-tiles off, and strike no one. The stat itself, and `item_parry_melee`, are the chance that a
+  missile or a melee blow is knocked aside, rolled before block and dodge, whatever he does or holds; like an Evade it
+  doesn't interrupt him. An overlay.txt row of the stat's name plays on him. Both work with no sword out.
+- **Home to him.** Server do function 180: each sword he has flying comes back to him, a sub-tile and a half a frame, and cuts
+  every enemy within 2 sub-tiles of its way once, never missing, at `calc1` percent over the damage it flies with; then it
+  fights on. With none flying, the row's own `summon` is called as do 179 calls it, where he points, for one cut, and then goes.
+
+A sword steered like this stands in no one's way.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
