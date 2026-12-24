@@ -1160,6 +1160,8 @@ typedef struct IblisEngine
     /* engine/patches/0600: the skill (skills.txt name) and level the Skill commands use from here to the end of the behaviour that asks;
      * level 0 for the acting unit's own. Returns the level, 0 when there is no such skill or he hasn't it. */
     int (*SkillAs)(const char* szSkill, int nLevel);
+    /* engine/patches/0604, from a worn.item or worn.effect behaviour: 1 while the wearer uses the skill szSkill (skills.txt name) */
+    int (*WornSkill)(const char* szSkill);
 } IblisEngine;
 #define IBLIS_QUESTSTATE_DONE 0
 #define IBLIS_QUESTSTATE_REWARD 1
