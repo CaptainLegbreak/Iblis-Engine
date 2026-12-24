@@ -445,6 +445,16 @@ none of those, and stands or walks, is moved a sub-tile nearer the middle when t
 On the client the missile sends its `CltSubMissile1` in to its middle every `CltParam2` frames, from `CltParam1` sub-tiles
 off, and one more for each `CltParam3` levels.
 
+### A storm at a spot
+
+Missile server do function 52 and client do function 79 (engine/patches/0458-storm.patch; Iblis: Scions' Sandstorm) make a
+missile that stays where it was put a storm. At once, and then every `Param1` frames of its missiles.txt row (25 without
+one), each enemy within the skill's `aurarangecalc` sub-tiles takes the missile's damage, and those that live are blinded
+for `calc1` frames as the shroud (server do 178) blinds: given the skill's `auratargetstate` and Dim Vision's behaviour, by
+its rules. Leave the row's `CollideType` empty, so that nothing is hit by touching its middle. On the client the missile
+sends its `CltSubMissile1` round its middle every `CltParam2` frames, up to `CltParam1` sub-tiles off, and one more for each
+`CltParam3` levels.
+
 ### Missiles that miss who moves
 
 A mod's itemstatcost.txt stat named `item_missilemiss_moving` (engine/patches/0457-missiles-miss-moving.patch; Iblis: Scions'
