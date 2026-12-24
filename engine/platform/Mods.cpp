@@ -3024,11 +3024,16 @@ void* NativeSymbol(HMODULE hLibrary, const char* szName) { return dlsym(hLibrary
 HMODULE OpenNative(const std::string& sPath) { return LoadLibraryA(sPath.c_str()); }
 void* NativeSymbol(HMODULE hLibrary, const char* szName) { return reinterpret_cast<void*>(GetProcAddress(hLibrary, szName)); }
 #endif
-const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit", "object.label", "skill.summon", "level.fixture", "cube.transmute", "worn.effect", "worn.item", "missile.hit" };
+const char* const kBehaviourKinds[] = { "place.enter", "level.generate", "level.populate", "monster.ai", "skill.cast", "skill.damage", "missile.move", "item.use", "item.requirement", "monster.drop", "object.operate", "quest.event", "automap.draw", "combat.hit", "object.label", "skill.summon", "level.fixture", "cube.transmute", "worn.effect", "worn.item", "missile.hit", "missile.stop" };
 
 void NativeLog(const char* szLine);
 void AppendFile(const std::string& sPath, const std::string& sText);
 void WriteLockReport(ModState& tState);   // E6, at the end of the file
+// a missile may have one behaviour of each of its kinds (engine/patches/0298): its hit and its stop are kept under names of their own
+std::string BehaviourKey(const char* szKind, const char* szName)
+{
+    return std::strcmp(szKind, "missile.hit") == 0 || std::strcmp(szKind, "missile.stop") == 0 ? std::string(szKind) + ":" + szName : szName;
+}
 int NativeRegister(const char* szKind, const char* szName, void* pfnBehaviour)
 {
     if (!szKind || !szName || !*szName || !pfnBehaviour)
@@ -3041,13 +3046,14 @@ int NativeRegister(const char* szKind, const char* szName, void* pfnBehaviour)
         BehaviourReport() += "  " + Initialising() + ": the kind \"" + szKind + "\" (of " + szName + ") isn't one this engine has\r\n";
         return 0;
     }
-    const auto it = Behaviours().find(szName);
+    const std::string sKey = BehaviourKey(szKind, szName);
+    const auto it = Behaviours().find(sKey);
     if (it != Behaviours().end())
     {
         BehaviourReport() += "  " + std::string(szName) + " (" + szKind + "): registered by " + it->second.sMod + ", and again by " + Initialising() + ", which is refused\r\n";
         return 0;
     }
-    Behaviours()[szName] = Behaviour{ szKind, Initialising(), pfnBehaviour };
+    Behaviours()[sKey] = Behaviour{ szKind, Initialising(), pfnBehaviour };
     BehaviourReport() += "  " + std::string(szName) + " (" + szKind + "): " + Initialising() + "\r\n";
     return 1;
 }
@@ -6007,6 +6013,7 @@ static const char* const kIntColumns[][2] = {
     { "skills", "clearselectedonhold" },      // 0238: a press lets the hover go while the skill is in use
     { "skills", "onetarget" },    // 0297: a string of shots (Strafe's do 12) keeps at one target
     { "skills", "manacut" },      // 0297: percent off its mana for each of ManaCutStat the caster has
+    { "skills", "missilespread" },   // 0298: how far apart a line of missiles is laid, one where the skill is aimed
     { "skills", "keepcursorstateonkill" },    // 0236: a kill while the button is held keeps the button's state
     { "monstats2", "spawnuniquestate" },      // 0230: a state every monster of the class gets when it spawns (D2R's SpawnUniqueMod hidedead)
     { "monstats", "numunderlings" },          // 0242: a bound summoner's underlings, at most (monpet numunderlingcalc)
@@ -10037,6 +10044,18 @@ extern "C" void* IBLIS_ModMissileBehaviour(const char* szMissile)
     return pfn;
 }
 
+// the missile.stop behaviour of a missiles.txt row, by its name (engine/patches/0298)
+extern "C" void* IBLIS_ModMissileStopBehaviour(const char* szMissile)
+{
+    if (!szMissile || !State().bActive)
+        return nullptr;
+    void* pfn = nullptr;
+    for (const auto& tBehaviour : Behaviours())
+        if (tBehaviour.second.sKind == "missile.stop" && _stricmp(tBehaviour.first.c_str(), BehaviourKey("missile.stop", szMissile).c_str()) == 0)
+            pfn = tBehaviour.second.pfn;
+    return pfn;
+}
+
 // the missile.hit behaviour of a missiles.txt row, by its name (engine/patches/0296)
 extern "C" void* IBLIS_ModMissileHitBehaviour(const char* szMissile)
 {
@@ -10044,23 +10063,35 @@ extern "C" void* IBLIS_ModMissileHitBehaviour(const char* szMissile)
         return nullptr;
     void* pfn = nullptr;
     for (const auto& tBehaviour : Behaviours())
-        if (tBehaviour.second.sKind == "missile.hit" && _stricmp(tBehaviour.first.c_str(), szMissile) == 0)
+        if (tBehaviour.second.sKind == "missile.hit" && _stricmp(tBehaviour.first.c_str(), BehaviourKey("missile.hit", szMissile).c_str()) == 0)
             pfn = tBehaviour.second.pfn;
     return pfn;
+}
+// the eight ints the hitting missile's missile.move behaviour keeps, or none (engine/patches/0298)
+static int* gpMissileHitMemory;
+extern "C" unsigned int IBLIS_UnitNumber(void* pUnit);   // D2Game/MISSILES/MissMode.cpp (0295)
+static std::recursive_mutex& MissileLock()
+{
+    static std::recursive_mutex tLock;   // the server and the client run in their own threads; a spawn may come back here
+    return tLock;
+}
+extern "C" void IBLIS_ModMissileHitUnit(void* pMissile)
+{
+    std::lock_guard<std::recursive_mutex> tGuard(MissileLock());
+    const auto it = MissileMemories().find({ 1, pMissile });
+    gpMissileHitMemory = it != MissileMemories().end() && it->second.nUnitId == IBLIS_UnitNumber(pMissile) ? it->second.aMemory : nullptr;
 }
 extern "C" void IBLIS_ModMissileHit(void* pfn, const char* szMissile, int nX, int nY, int nOwnerType, unsigned int nOwnerId, int nOwnerLevel,
     int nSkillLevel, int nTargetType, unsigned int nTargetId, int nTargetX, int nTargetY, int nDamage, int bKilled)
 {
     IblisMissileHit tHit = { (int)sizeof(IblisMissileHit), szMissile ? szMissile : "", nX, nY, nOwnerType, nOwnerId, nOwnerLevel, nSkillLevel,
-        nTargetType, nTargetId, nTargetX, nTargetY, nDamage >> 8, bKilled };
+        nTargetType, nTargetId, nTargetX, nTargetY, nDamage >> 8, bKilled, gpMissileHitMemory };
     reinterpret_cast<IblisMissileHitFn>(pfn)(&tHit);
 }
 
-extern "C" unsigned int IBLIS_UnitNumber(void* pUnit);   // D2Game/MISSILES/MissMode.cpp (0295)
 extern "C" int IBLIS_ModMissileMove(void* pfnBehaviour, const IblisMissileState* pState, const IblisMissileSide* pSide)
 {
-    static std::recursive_mutex tLock;   // the server and the client run in their own threads; a spawn may come back here
-    std::lock_guard<std::recursive_mutex> tGuard(tLock);
+    std::lock_guard<std::recursive_mutex> tGuard(MissileLock());
     static unsigned int nCalls;
     ++nCalls;
     auto& aMemories = MissileMemories();
