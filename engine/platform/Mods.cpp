@@ -6048,6 +6048,7 @@ static const char* const kIntColumns[][2] = {
     { "skills", "manawhole" },               // 0312: 1: the row's cost at a level in whole points, the fraction dropped (Diablo's Fire Bolt)
     { "skills", "manacharlevel" },           // 0312: whole points of mana each character level adds (Diablo's Healing: 2)
     { "skills", "leapover" },                // 0447: 1: a Leap-start skill aimed at a unit lands as far past it as he stood before it
+    { "skills", "hitheals" },                // 0605: 1: each blow of a repeat-attack skill that lands heals calc6 percent of his life
     { "skills", "lasthitlands" },            // 0450: 1: a repeat-attack skill's (Zeal's do 13) last blow always lands
     { "skills", "rushspeed" },               // 0452: above 0: a Whirlwind-function skill runs, at this percent of run speed
     { "belts", "iblisbelttype1" },            // 0249: D2R's belts' default columns: the item type (its code, packed)
@@ -6118,6 +6119,12 @@ extern "C" int IBLIS_ShowItemsToggle()
 // Consume bonuses, which resurrected_tables.py writes as monstats.txt columns by the monster they belong to.
 static const char* const kStrColumns[][2] = {
     { "skills", "manacutstat" },    // 0297
+    { "skills", "passiveitype1" },  // 0605
+    { "skills", "passiveitype2" },  // 0605
+    { "skills", "passiveitype3" },  // 0605
+    { "skills", "passiveitype4" },  // 0605
+    { "skills", "passiveitype5" },  // 0605
+    { "skills", "passiveitype6" },  // 0605
     { "skills", "throughstat" },    // 0604
     { "skills", "surestat" },       // 0299
     { "states", "arrowmissile" },   // 0600

@@ -1768,6 +1768,11 @@ unit they hit; a wall still stops them. Their rows need `Pierce` 1 and a `SrcDam
 name) take that percent off the skill's mana for each point of the stat its user has: charges held, for one. The skill's text shows the
 cost as it stands. **`ManaCutMost`** (engine/patches/0602) is the most it takes off in all, in percent.
 
+**A passive skill with a weapon for each stat** (engine/patches/0605): the skills.txt columns **`PassiveItype1`** to **`PassiveItype6`** (itemtypes.txt codes)
+bind `passivestat1` to `6` each to its own kind of weapon, over `passiveitype`; such a stat needs `Send Param Bits` 8. For a stat with `fCallback` 1 and
+`itemevent1` domeleedamage, `itemeventfunc1` **60** gives its percent chance to open wounds and **61** to stun for a second, with that weapon in either hand.
+**`hitheals`** 1 on a skill with Zeal's functions (`srvdofunc` 13): each blow that lands gives him `calc6` percent of his life.
+
 **A charge through the whole line** (engine/patches/0604): the skills.txt column **`ThroughStat`** (an itemstatcost.txt name) on a skill with Charge's
 functions: a player who has any of the stat runs that many sub-tiles (40 at most) past his target, over everything but walls, and strikes each
 enemy in reach once. `WornSkill(name)`, from a worn.item or worn.effect behaviour, tells whether the wearer is using that skill.
