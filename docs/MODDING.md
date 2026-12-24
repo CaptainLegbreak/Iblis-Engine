@@ -270,6 +270,25 @@ Ancients) runs, for the caster, the server do function of each skill its `sumski
 its `sumsk1calc`-`sumsk5calc` gives, or its own level where a calc gives none above 0. Without a row naming do 174
 nothing changes.
 
+### Swords that fly from the inventory
+
+A skills.txt row with server do function 179 (engine/patches/0459-flying-swords.patch; Iblis: Scions' Flying Scimitar) calls
+its `summon` as do 173 does (`pettype`, `petmax`, the base and passive stats; `calc1` its life percent, `calc2` its level),
+and equips it with a copy of a sword of the caster's: the first in his inventory, not the cube or the stash, that he could
+wield himself, identified, not worn out and not flying already.
+
+- **The sword stays in the inventory.** The copy is the pet's and goes with it, so nothing can lose the sword or make two
+  of it. What is in its sockets is not copied.
+- **It comes home** (the pet is unsummoned) when the sword is taken up, equipped, dropped or stored, or is worn out: each
+  second hit of the pet's takes one of the sword's durability, and at none the sword is broken until it is repaired. A sword
+  with no durability never wears. With `petmax` out already, a cast brings home the one that has flown longest and sends
+  the next sword; with no sword left to send, it does nothing.
+- **Its damage** is the copy's. A `passivestat` `damagepercent` scales the physical part as always, and the sword's
+  elemental, magic and poison damage by the same percent.
+- **Its chance to cast** goes off as on a player's weapon, at most once a second for each sword.
+
+The `summon` needs monstats.txt's `inventory`, for the copy.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
@@ -1615,6 +1634,13 @@ the server, gives the caster or the missile's owner charges kept and drawn as th
 `pgsvoverlay` (the overlay for one, the next two for two and three) and `setfunc` and `remfunc` 1, whose `stat` counts them. They all end
 that many frames after the last one gained. A negative `add` spends them, 0 asks how many there are. More than three are drawn as three.
 
+**A missile that landed** (engine/patches/0296): a `missile.hit` behaviour, registered under the missiles.txt row's name, runs on the server
+once such a missile has hit a unit and its damage is done, with the unit, the damage and whether it died; the `Skill` commands act for the
+missile's owner. Diablo II keeps 31 letters of a row's name: a longer one is cut, and a behaviour under the full name never runs.
+
+**A monster held in place** (engine/patches/0296): while a state gives a monster the itemstatcost.txt stat **`state_rooted`**, it starts no
+walk or run, as when it has no way there, and stops the one it is on; it still turns, strikes and casts.
+
 An item can only keep what its stat's save bits hold: a negative `toblock`, for one, comes back as a large bonus, which is
 why the chance to block has its event.
 
@@ -1913,6 +1939,7 @@ The kinds of behaviour so far:
 | `cube.transmute` | On the server, when a player presses Transmute, before Diablo II's recipes (engine/patches/0504) | `IblisCubeUse`: the player and the cube's items; it answers with `CubeTemper` and returns 1, or 0 to leave the press |
 | `worn.effect` | On the server, as something happens to a player whose worn items give him the stat it is registered under, `worn:<Stat>` (engine/patches/0505) | `IblisWornEffect`: the event, the stat's value, his life and mana, the other unit, the damage, and eight ints kept for him while the game runs |
 | `worn.item` | As `worn.effect`, for each different value of the stat among his worn items (engine/patches/0292) | `IblisWornEffect`, `nEffect` that value |
+| `missile.hit` | On the server, when a missile of the missiles.txt row of the same name has landed on a unit and its damage is done (engine/patches/0296) | `IblisMissileHit`: the missile, its owner and skill level, the unit, the damage and whether it died |
 | `level.generate` | On the server and each client, when a Diablo I place whose `"d1"` names it as `"generate"` is first needed in a game | `IblisLevelRequest`: the level, the place's `param` and the game's seed; it writes the grid and the exits (see "Generated levels and exits") |
 
 `tests/mods/test-native` is the example: its library (the CMake target `test_native`) writes a line to ModLog.txt
