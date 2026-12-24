@@ -349,6 +349,23 @@ For the swords of do 179 above (engine/patches/0463-volley-arsenal.patch; Iblis:
   from the ones do 179 sent.
 - Of more than five ends, do 181's lightning (above) strikes from each to the next two alone, not between every two.
 
+### A hunter's mark, and a shot that springs back
+
+engine/patches/0464-hunters-mark.patch; Iblis: Scions' Hunter's Mark and Evasive Shot:
+
+- **The mark.** Server do function 185 puts the skill's `auratargetstate` on one enemy for `auralencalc` frames: the one the player
+  points at, or the nearest within 5 sub-tiles of the place. Its `aurastat`s apply as a curse's do (resistances by Lower Resist's
+  rule for the immune). The first of them must be the itemstatcost.txt stat `skill_markdamage`: the percent more damage of every kind the enemy
+  takes from the player who marked it and from what is his, and from nobody else.
+- **It bursts.** With `auraevent1` `killed` and `auraeventfunc1` 50, an enemy that dies marked bursts 4 frames later: `calc1` percent of its
+  most life, physical, to each enemy within `aurarangecalc` (64 at most), and marks each of them, so that one the burst kills bursts too.
+  `srvmissilea` is its picture (one of client do 80 sent nowhere, as above). The state's states.txt row needs `monstaydeath`
+  and `bossstaydeath` 1.
+- **A shot that springs back.** Server do function 186 shoots as do 10 does (`srvmissilea` from a bow, `srvmissileb` from a crossbow, `calc1` percent more damage; client
+  do 18), and with an enemy within `aurarangecalc` sub-tiles of him the player springs back from the nearest, `calc2`
+  sub-tiles or as far as there is room, facing it, as a knockback moves him.
+- The engine's own event functions may now be numbered up to 63.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
