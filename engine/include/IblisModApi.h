@@ -321,6 +321,8 @@ typedef struct IblisFoundUnit
     int nX, nY;                 /* in sub-tiles */
 } IblisFoundUnit;
 typedef void (*IblisMissileMoveFn)(const IblisMissile* pMissile);
+/* A missile.stop behaviour (engine/patches/0298), registered as a missile.move one and called the same way, runs once on the server as
+ * the missile ends by itself: on what it hit (after its missile.hit), at a wall, or at the end of its range; not when MissileEnd ended it. */
 
 /* A missile.hit behaviour, registered under a missiles.txt row's name, runs on the server when such a missile hits a unit (it
  * landed: not one missed or blocked), after its damage is done (engine/patches/0296). The Skill commands act for the missile's
@@ -338,6 +340,9 @@ typedef struct IblisMissileHit
     int nTargetX, nTargetY;
     int nDamage;                /* the life it cost, in whole points */
     int bKilled;                /* it died of it */
+    /* since engine/patches/0298 (check nSize covers it): the missile's pMemory as its missile.move behaviour left it, NULL when
+     * it has none or hasn't run yet */
+    int* pMemory;
 } IblisMissileHit;
 typedef void (*IblisMissileHitFn)(const IblisMissileHit* pHit);
 

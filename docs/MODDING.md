@@ -1638,12 +1638,19 @@ that many frames after the last one gained. A negative `add` spends them, 0 asks
 once such a missile has hit a unit and its damage is done, with the unit, the damage and whether it died; the `Skill` commands act for the
 missile's owner. Diablo II keeps 31 letters of a row's name: a longer one is cut, and a behaviour under the full name never runs.
 
+**A missile that ended** (engine/patches/0298): a `missile.stop` behaviour, called as a `missile.move` one is, runs once on the server when the
+missile ends by itself: on what it hit, at a wall, or at the end of its range. A row may have one behaviour of each of the three kinds;
+`IblisMissileHit`'s `pMemory` is what its `missile.move` behaviour keeps.
+
 **A monster held in place** (engine/patches/0296): while a state gives a monster the itemstatcost.txt stat **`state_rooted`**, it starts no
 walk or run, as when it has no way there, and stops the one it is on; it still turns, strikes and casts.
 
 **A string of shots at one target** (engine/patches/0297): a skill on Strafe's functions (`srvstfunc` 8, `srvdofunc` 12, `cltstfunc` 13,
 `cltdofunc` 20) with the skills.txt column **`OneTarget`** 1 keeps shooting the unit it was used on while that one lives, then the next in
 range as Strafe does. Used at a place, it shoots at that place, where Strafe looks for a monster.
+
+**A line of missiles further apart** (engine/patches/0298): the skills.txt column **`MissileSpread`** N lays the missiles of a skill on
+Multiple Shot's functions (`srvdofunc` 8, `cltdofunc` 17) N times as far apart as they are, one of them always where the skill is aimed.
 
 **A skill cheaper by a stat** (engine/patches/0297): the skills.txt columns **`ManaCut`** (percent) and **`ManaCutStat`** (an itemstatcost.txt
 name) take that percent off the skill's mana for each point of the stat its user has: charges held, for one. The skill's text shows the
@@ -1948,6 +1955,7 @@ The kinds of behaviour so far:
 | `worn.effect` | On the server, as something happens to a player whose worn items give him the stat it is registered under, `worn:<Stat>` (engine/patches/0505) | `IblisWornEffect`: the event, the stat's value, his life and mana, the other unit, the damage, and eight ints kept for him while the game runs |
 | `worn.item` | As `worn.effect`, for each different value of the stat among his worn items (engine/patches/0292) | `IblisWornEffect`, `nEffect` that value |
 | `missile.hit` | On the server, when a missile of the missiles.txt row of the same name has landed on a unit and its damage is done (engine/patches/0296) | `IblisMissileHit`: the missile, its owner and skill level, the unit, the damage and whether it died |
+| `missile.stop` | On the server, once, when a missile of that row ends by itself: what it hit, a wall, its range (engine/patches/0298) | `IblisMissile`, as `missile.move` |
 | `level.generate` | On the server and each client, when a Diablo I place whose `"d1"` names it as `"generate"` is first needed in a game | `IblisLevelRequest`: the level, the place's `param` and the game's seed; it writes the grid and the exits (see "Generated levels and exits") |
 
 `tests/mods/test-native` is the example: its library (the CMake target `test_native`) writes a line to ModLog.txt
