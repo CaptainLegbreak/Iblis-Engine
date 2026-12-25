@@ -434,6 +434,13 @@ engine/patches/0469-iblis-grenades-caltrops.patch; Iblis: Scions' Grenades and C
   most) of its `CltSubMissile1` within `CltParam1` sub-tiles, to last as long as it does.
 - **Critical strikes that build** (0467) are now only for missiles with `SrcDamage`: spikes and the like neither get one nor use it up.
 
+### Missiles that slow
+
+engine/patches/0470-iblis-fan-of-knives.patch; Iblis: Scions' Fan of Knives: a missile with server hit function 67 slows each enemy
+it hits by its skill's `calc1` percent (less on a boss or a player) for `auralencalc` frames, in the skill's `auratargetstate`; a hit on one slowed already
+starts the time again. `CollideKill` says whether it ends there or flies on. Fan of Knives throws a ring of them with skill
+server do 154 and client do 99, `calc2` the count (a power of two).
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
