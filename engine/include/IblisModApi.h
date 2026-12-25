@@ -1186,6 +1186,10 @@ typedef struct IblisEngine
     int (*QuestRise)(const char* szObject);
     int (*QuestTreasure)(const char* szTreasureClass);
     int (*QuestPanelTitle)(const char* szQuest, const char* szTitleKey);
+    /* engine/patches/0608, from a skill.cast behaviour: the caster's enemies within nRange sub-tiles of him that stand in nParts of the 64
+     * parts of a circle, its middle towards nX, nY, with no wall between, are blinded for nFrames as Dim Vision blinds, by its
+     * rules (bosses aren't, the difficulty shortens it). Returns how many. */
+    int (*SkillBlindFront)(int nX, int nY, int nRange, int nParts, int nFrames);
 } IblisEngine;
 #define IBLIS_QUESTSTATE_DONE 0
 #define IBLIS_QUESTSTATE_REWARD 1

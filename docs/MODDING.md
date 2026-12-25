@@ -1873,6 +1873,13 @@ cost as it stands. **`ManaCutMost`** (engine/patches/0602) is the most it takes 
 **Gear that wears less often** (engine/patches/0607): an itemstatcost.txt row **`skill_slowerwear_percent`**, from a passive skill, a state or an item, is the chance
 that an item of the player's keeps the point of durability it would have lost.
 
+**Blinding the enemies before a unit** (engine/patches/0608): `SkillBlindFront(nX, nY, nRadius, nParts, nFrames)`, from a `skill.cast` behaviour,
+blinds the hostile monsters within `nRadius` sub-tiles in `nParts` sixty-fourths of a circle towards (nX, nY) that the caster sees, with Dim Vision's
+state and rules (a monster whose monstats `switchai` is 0 can't be), and returns how many.
+
+**A burst from its first frame** (engine/patches/0609): a missile made with `SkillMissile` whose row has `LoopAnim` 0 starts at its first frame on
+the clients. Its pace there is `AnimSpeed`, in sixteenths of a frame each of the game's 25 a second.
+
 **A change of weapons** (engine/patches/0606): a `worn.effect` or `worn.item` behaviour is asked with **`IBLIS_WORN_SWITCH`** when the player has changed to his
 other set of weapons. From any of its events it may use **`WornState`** (a state for some frames with stats, or its end), **`WornStateLeft`**, **`WornStateLonger`** (its end
 put off, to at most so many frames from now) and **`WornOverlay`** (an overlay.txt picture once). The stat asked for may come from a passive skill as well as an item.
