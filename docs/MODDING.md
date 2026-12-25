@@ -1608,7 +1608,8 @@ A mod puts an object, a townsperson or guards in any level, Diablo II's own incl
   (engine/patches/0509-quest-places.patch), `"near": 811` the one nearest the level's first piece of that `Def`
   (engine/patches/0513-pieces-near.patch). A level with none of them goes without the fixture. `at` is a spot in sub-tiles from the
   piece's corner (without it, the piece's middle), or with no `pieces` from the level's corner, for a level that is
-  always the same map.
+  always the same map. `"exact": true` puts an `object` with an `at` on that spot itself, clear or not, as a piece of a bridge needs
+  (engine/patches/0523-rising-road.patch).
 - **What:** `object` (an objects.txt `Name`) goes on the nearest spot in the room that is clear all round and joined to
   open ground, so never on a ledge; `monster` (a monstats.txt `Id`) stands on the spot itself, as a townsperson does
   (with `pieces`, on the open ground nearest it), and `state` gives it a states.txt state for good, such as one with only a
@@ -1623,6 +1624,15 @@ A mod puts an object, a townsperson or guards in any level, Diablo II's own incl
 A mod's own object needs two things of its tables: rows 573 to 582 of objects.txt are 1.14d's numbers for its random
 shrine and chest spawners, so a mod's objects come after ten empty rows (`Name` dummy, `Token` NU0); and objtype.txt gives
 an object its art token by the same row number, so it gets the same rows.
+
+### An object that rises
+
+An object whose objects.txt `InitFn` is 200 (engine/patches/0523-rising-road.patch) lies in its neutral mode until a mod's
+`quest.event` behaviour calls `QuestRise("<its Name>")` for the game. From then each one plays its operating mode as a player comes
+within `Parm0` sub-tiles of it (18 when it is 0) and stays in its opened mode, for that game, whoever leaves and comes back. With
+`HasCollision0` and `HasCollision1` set and `HasCollision2` not, it keeps everyone off the ground under it until it has risen: a road
+over lava is walkable lava in the map with such objects laid along it. Its row needs `Mode0`, `Mode1` and `Mode2`, and `FrameCnt1`, its
+operating mode's length. Quest state isn't kept by the engine, so the mod calls it again in each new game.
 
 ## Diablo in a level of a mod's own
 

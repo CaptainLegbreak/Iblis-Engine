@@ -1177,6 +1177,15 @@ typedef struct IblisEngine
     int (*WornStateLeft)(const char* szState);
     int (*WornStateLonger)(const char* szState, int nAdd, int nMost);
     int (*WornOverlay)(const char* szOverlay, int bTarget);
+    /* engine/patches/0523, from a quest.event behaviour. QuestRise: every object of objects.txt Name szObject whose InitFn is
+     * 200 rises, for the event's game, as a player comes near it (docs/MODDING.md); asked again for each new game.
+     * QuestTreasure: the event's monster (KILL) drops a treasure class (treasureclassex.txt) as well, with no pick of it
+     * nothing. QuestPanelTitle: the title of the mod's quest szQuest on the event's player's quest log from now on, for the
+     * game. Each returns 1 when done. Since the same patch QuestSpawnMonster also takes a superuniques.txt name, made with
+     * its minions, once a game as Diablo II has it. */
+    int (*QuestRise)(const char* szObject);
+    int (*QuestTreasure)(const char* szTreasureClass);
+    int (*QuestPanelTitle)(const char* szQuest, const char* szTitleKey);
 } IblisEngine;
 #define IBLIS_QUESTSTATE_DONE 0
 #define IBLIS_QUESTSTATE_REWARD 1
