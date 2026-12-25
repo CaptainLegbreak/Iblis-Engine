@@ -6246,6 +6246,8 @@ static const char* const kIntColumns[][2] = {
     { "skills", "localdelay" },               // 0220: the skill's own cooldown, in frames
     { "skills", "localdelaylevel" },          // 0474: the frames that each level after the first takes off it
     { "monstats", "fetchgold" },              // 0474: a pet with Totem's AI fetches gold for its owner from this far
+    { "skills", "imprint" },                  // 0479: the skill (its Id) that a player who copies this one from a monster gets
+    { "monstats", "imprint" },                // 0479: the skill (its Id) to be copied from a monster whose spell is no skill of skills.txt
     { "charstats", "minimumcastingdelay" },   // 0220: the least a class's delay or cooldown lasts, in frames
     { "skills", "alwayshit" },                // 0220: no to-hit roll, block or dodge
     { "skills", "noblock" },                  // 0282: the skill's melee hits can't be blocked (to-hit and dodges stay)

@@ -535,6 +535,21 @@ and a buff (skill server do 18) gives while it lasts:
 - `skill_greathunt`, above 0: every monster that the player hits is marked ("Hunter's Mark", engine/patches/0464) if it isn't yet, by his skill that gives
   `skill_markdamage`, at its level or at 1. The mark comes before the hit's stun of `skill_thrill` (0475), but after its own bonus to that hit.
 
+### Skills copied from monsters
+
+engine/patches/0479-iblis-copied-skills.patch; Iblis: Scions' Soul Imprint and Library. A player holds a cast on a monster, as Inferno is held, and copies one of its skills:
+
+- The skill that copies has server start 71 and do 195, client start 15 and do 122, `anim` SQ with `seqnum` 6, `repeat`, `TargetableOnly` and `usemanaondo` (its mana is spent each
+  second). `calc1` is the percent chance of the first second, `calc2` what each further second adds, `calc3` the level of the copies, `calc4` the percent of its life that the
+  monster must be at or below. `auratargetstate` is on the monster meanwhile. One press copies one skill at most.
+- **What a monster gives.** `imprint`, a column of the engine's own in skills.txt, on a skill that monsters use: the Id of the skill that a copy of it is, its own Id
+  for one that is copied as it is. The same column in monstats.txt is for a monster whose spell is no skill (a skeleton mage's bolt). It must be a skill of a class.
+- **Where copies are kept.** Three itemstatcost.txt stats that the mod adds, `skill_copy1` to `skill_copy3` (`Saved` 1, `CSvBits` 9), newest first; the oldest gives way.
+  He has one of them, or as many as his stat `skill_copyslots` says (3 at most).
+- **How a copy works.** It is his skill at `calc3`'s level on the server and on his client, and items' bonuses to skills don't raise it. His stat `skill_copydamage` (which the mod must
+  add) is a percent added to its elemental damage in place of its own synergies. In such a mod any other skill of another class that a player has levels in is taken from him.
+- The mod strings `iblis_imprint_got` (the skill's name follows it), `iblis_imprint_strong` (the monster has too much life) and `iblis_imprint_none` are shown over his head.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
