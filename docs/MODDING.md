@@ -523,6 +523,18 @@ engine/patches/0477-iblis-night-wings.patch; Iblis: Scions' Night Wings and Tact
 - **A buff on landing.** `skill_afterleap`, a stat that a mod adds to `itemstatcost.txt` by name. A passive skill gives it as its `passivestat1`; its value is the
   level at which that skill's `sumskill1` is put on the player each time he lands from a leap (skill server do 77), as a buff of server do 18.
 
+### Homing arrows with each shot, and a mark on every enemy hit
+
+engine/patches/0478-iblis-homing-shots.patch; Iblis: Scions' Vengeance and The Great Hunt. Both are stats that a mod adds to `itemstatcost.txt` by name
+and a buff (skill server do 18) gives while it lasts:
+
+- `skill_homingshots`, as the buff's `aurastat1`, its value the buff's level. Each time the player attacks with a bow or a crossbow in hand, uses a skill with `decquant`, or
+  looses an arrow of a stream (sequence 27), `calc1` (8 at most) of the buff's `srvmissilea` fly as well, each at another enemy within `aurarangecalc` sub-tiles (20
+  without one), the nearest first and never the one aimed at. They use up no arrows. `calc2` is their enhanced damage, and the part of the weapon's damage they do is the
+  buff's `SrcDam`. The missile homes with `pSrvDoFunc` 7 and `pCltDoFunc` 74.
+- `skill_greathunt`, above 0: every monster that the player hits is marked ("Hunter's Mark", engine/patches/0464) if it isn't yet, by his skill that gives
+  `skill_markdamage`, at its level or at 1. The mark comes before the hit's stun of `skill_thrill` (0475), but after its own bonus to that hit.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
