@@ -550,6 +550,16 @@ engine/patches/0479-iblis-copied-skills.patch; Iblis: Scions' Soul Imprint and L
   add) is a percent added to its elemental damage in place of its own synergies. In such a mod any other skill of another class that a player has levels in is taken from him.
 - The mod strings `iblis_imprint_got` (the skill's name follows it), `iblis_imprint_strong` (the monster has too much life) and `iblis_imprint_none` are shown over his head.
 
+### A copied monster's resistances, and copies that grow with the player
+
+engine/patches/0480-iblis-borrowed-hide.patch; Iblis: Scions' Borrowed Hide and Mimicry, on top of "Skills copied from monsters":
+
+- **Skill server do 196**, a buff on the player or, with `TargetPet` and `TargetAlly`, on the ally he aims at: for `auralencalc` frames `aurastate` gives `calc1` percent of the
+  resistances that the monster his latest copy came from has in monstats.txt for this difficulty. The copy's own element (`EType`) gets at least `calc2`; physical and magic
+  resistance are `calc3` at most. What the monster is weak to is left out. With no copy it does nothing but show the mod string `iblis_hide_none`.
+- The monster is kept in the mod's stat `skill_copyfrom` (its row in monstats.txt and 1; `Saved` 1, `CSvBits` 10).
+- **The stat `skill_copyperlevel`**: hundredths of a percent of damage to copies for each level the player has, added to `skill_copydamage`.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
