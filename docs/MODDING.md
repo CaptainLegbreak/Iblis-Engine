@@ -2003,6 +2003,10 @@ strikes an enemy with the shield the caster holds as Smite does, from any distan
 `SkillNextEnemy(nX, nY, nRange, nLastId, ...)` finds the enemy Chain Lightning would go to next. While a player of a class drawn as one whole sprite is in a state with
 the states.txt column **`ShieldAway`** 1 he is drawn without his shield, though he wears it. One such state is looked for.
 
+**A missile thrown in an arc** (engine/patches/0614): `MissileLob(nPixels)`, once, from a `missile.move` behaviour's first frame, has the missile drawn higher on its way
+from where it is to where it is headed, `nPixels` at the middle. Only the picture rises: what it hits is on the ground, and the behaviour ends it where it lands
+(a row with `CollideType` 6 stops at walls only). A missile whose `iblisfloor` (0274) is 1 lies under everyone in Diablo I's places too.
+
 **A change of weapons** (engine/patches/0606): a `worn.effect` or `worn.item` behaviour is asked with **`IBLIS_WORN_SWITCH`** when the player has changed to his
 other set of weapons. From any of its events it may use **`WornState`** (a state for some frames with stats, or its end), **`WornStateLeft`**, **`WornStateLonger`** (its end
 put off, to at most so many frames from now) and **`WornOverlay`** (an overlay.txt picture once). The stat asked for may come from a passive skill as well as an item.
