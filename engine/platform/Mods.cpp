@@ -2893,6 +2893,7 @@ extern "C" int IBLIS_SkillState(int nUnitType, unsigned int nUnitId, const char*
 extern "C" int IBLIS_SkillRandom(int nRange);
 extern "C" int IBLIS_MissileTurn(int nX, int nY);
 extern "C" int IBLIS_MissileEnd(void);
+extern "C" int IBLIS_MissileLob(int nPixels);   // 0614
 extern "C" int IBLIS_MissileSpawn(const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);
 extern "C" int IBLIS_MissileFindUnit(int nRadius, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);
 extern "C" int IBLIS_SkillUnitLife(int nUnitType, unsigned int nUnitId, int* pnLife, int* pnMaxLife);
@@ -3319,6 +3320,7 @@ void LoadNatives(ModState& tState)
         tEngine.SkillTauntAround = &IBLIS_SkillTauntAround;   // 0612
         tEngine.SkillShieldHit = &IBLIS_SkillShieldHit;   // 0613
         tEngine.SkillNextEnemy = &IBLIS_SkillNextEnemy;
+        tEngine.MissileLob = &IBLIS_MissileLob;   // 0614
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
         tEngine.QuestPlayerItem = &QuestPlayerItem;
@@ -10364,6 +10366,7 @@ struct IblisMissileSide
     int (*pfnEnd)(void* pUnit);
     int (*pfnSpawn)(void* pUnit, const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);
     int (*pfnFindUnits)(void* pUnit, int nRadius, int nMask, int bSkipOwner, int* anTypes, unsigned int* anIds, int* anX, int* anY, int nMax);
+    int (*pfnLob)(void* pUnit, int nPixels);   // a client's only (0614)
 };
 struct IblisMissileState
 {
@@ -10556,6 +10559,11 @@ extern "C" int IBLIS_ModMissileMove(void* pfnBehaviour, const IblisMissileState*
 extern "C" int IBLIS_MissileTurn(int nX, int nY)
 {
     return gpMissileSide ? gpMissileSide->pfnTurn(gpMissileSide->pUnit, nX, nY) : 0;
+}
+
+extern "C" int IBLIS_MissileLob(int nPixels)
+{
+    return gpMissileSide && gpMissileSide->pfnLob ? gpMissileSide->pfnLob(gpMissileSide->pUnit, nPixels) : 0;
 }
 
 extern "C" int IBLIS_MissileEnd(void)

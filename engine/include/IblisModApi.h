@@ -1215,6 +1215,10 @@ typedef struct IblisEngine
      * Lightning would go to next from (nX, nY), within nRange sub-tiles, having struck nLastId: 1 and which and where, or 0. */
     int (*SkillShieldHit)(int nUnitType, unsigned int nUnitId, int nPercent);
     int (*SkillNextEnemy)(int nX, int nY, int nRange, unsigned int nLastId, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);
+    /* engine/patches/0614, from a missile.move behaviour, once (its first frame): the missile is thrown in an arc, drawn higher on its way
+     * from where it is to where it is headed, nPixels at the middle. Only a picture's: what it does and strikes stays on the ground. 1 on a client,
+     * 0 on the server, which draws nothing. */
+    int (*MissileLob)(int nPixels);
 } IblisEngine;
 #define IBLIS_QUESTSTATE_DONE 0
 #define IBLIS_QUESTSTATE_REWARD 1
