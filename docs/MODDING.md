@@ -488,6 +488,9 @@ engine/patches/0474-iblis-companions.patch; Iblis: Scions' Vault and Companion:
   each `sumskill` whose `sumsk1calc` comes to more than 0, which is its level.
 - **What the Raven AI does.** It goes for the nearest enemy its owner has marked ("Hunter's Mark" above) within 25 sub-tiles before any other. If `Param5` and `Param6` of
   its monster's `Skill1` give no count of blows, it stays for good.
+- **A raven that fights from afar.** A monster with the Raven AI and a `Skill2` uses that skill (in `Sk2mode`) in place of the blow, on what stands within `aip6`
+  sub-tiles of it (20 when empty) with nothing between that stops a missile, and flies nearer when there is something; each use counts as a blow. The skill's
+  level is the one the summon gives it (`sumskill1` and `sumsk1calc`, as Hydra's), so a missile whose `Skill` is the summoning skill does that skill's damage (engine/patches/0617).
 - **Fetching gold.** `monstats.txt` `fetchgold`: a pet with the AI `Totem` runs to gold on the ground within so many sub-tiles of its owner and
   picks it up for him, but not gold that a player dropped.
 
