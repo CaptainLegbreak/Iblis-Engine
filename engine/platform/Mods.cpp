@@ -6348,6 +6348,8 @@ extern "C" int IBLIS_ShowItemsToggle()
 // Consume bonuses, which resurrected_tables.py writes as monstats.txt columns by the monster they belong to.
 static const char* const kStrColumns[][2] = {
     { "skills", "manacutstat" },    // 0297
+    { "monumod", "crown" },         // 0484: what a player who wears a champion's or unique's modifier has of it, "stat:base:more,..."
+    { "monumod", "crownname" },     // 0484: the modifier's name over his head
     { "skills", "passiveitype1" },  // 0605
     { "skills", "passiveitype2" },  // 0605
     { "skills", "passiveitype3" },  // 0605
