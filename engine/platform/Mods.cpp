@@ -5553,6 +5553,7 @@ extern "C" int IBLIS_ModWayInAt(int nPlace, int nMap, int* pnX, int* pnY)
 }
 
 static std::map<std::string, int> gaPresetIds;   // lvlprest.txt's Def by Name (0514)
+static std::map<std::string, int> gaMonsterIds;  // monstats.txt's hcIdx by Id (0535)
 
 // The map pieces place nPlace's way in may stand in ("wayInPieces"; 0509), and the spot in it, -1 for its middle: how many
 extern "C" int IBLIS_ModWayInPieces(int nPlace, const int** ppnPieces, int* pnNear, int* pnX, int* pnY)
@@ -5621,7 +5622,23 @@ static void NumberAddedRows(const std::string& sTable, const std::vector<std::st
             if (aRow[nColumn].empty())
                 aRow[nColumn] = std::to_string(nLast + 1);
             nLast = std::atoi(aRow[nColumn].c_str());
+            gaMonsterIds[Lower(aRow[0])] = nLast;   // 0535
         }
+        return;
+    }
+    if (sTable == "hireling")
+    {
+        // (0535) who hires a man out and what he is may be a monstats.txt Id, for a monster a mod adds has no number of its own
+        for (size_t i = 0; i < aHeader.size(); ++i)
+            if (Lower(aHeader[i]) == "seller" || Lower(aHeader[i]) == "class")
+                for (auto& aRow : aRows)
+                    if (i < aRow.size() && aRow[i].find_first_not_of("-0123456789 ") != std::string::npos)
+                    {
+                        const auto it = gaMonsterIds.find(Lower(aRow[i]));
+                        if (it == gaMonsterIds.end())
+                            Fail("hireling.txt: the row \"" + aRow[0] + "\" names the monster \"" + aRow[i] + "\", which monstats.txt has no row for.");
+                        aRow[i] = std::to_string(it->second);
+                    }
         return;
     }
     if (!bLevels && !bPresets && !bMazes)
