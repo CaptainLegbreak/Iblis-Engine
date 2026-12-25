@@ -2036,6 +2036,9 @@ from where it is to where it is headed, `nPixels` at the middle. Only the pictur
 hand. A passive's own `passiveitype` binds a stat to blows with such a weapon: Diablo II keeps it where a spell's damage doesn't look, so a mastery of an element
 "while holding a staff" is a state given while this is 1 (`WornState`).
 
+**A mastery of magic** (engine/patches/0616): the stat `passive_mag_mastery`, which 1.14d's itemstatcost.txt has and its code never reads, adds its percent to a skill's or
+missile's magic damage as `passive_fire_mastery` does to fire.
+
 **A change of weapons** (engine/patches/0606): a `worn.effect` or `worn.item` behaviour is asked with **`IBLIS_WORN_SWITCH`** when the player has changed to his
 other set of weapons. From any of its events it may use **`WornState`** (a state for some frames with stats, or its end), **`WornStateLeft`**, **`WornStateLonger`** (its end
 put off, to at most so many frames from now) and **`WornOverlay`** (an overlay.txt picture once). The stat asked for may come from a passive skill as well as an item.
