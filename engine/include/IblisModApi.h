@@ -1169,6 +1169,15 @@ typedef struct IblisEngine
      * szMonster gets the state szState (states.txt) for good, or with bSet 0 loses it: the tint of a character made with
      * QuestSpawnMonster, as a fixture's "state" is of one made with the level. Returns how many. */
     int (*QuestMonsterState)(int nLevelId, const char* szMonster, const char* szState, int bSet);
+    /* engine/patches/0523, from a quest.event behaviour. QuestRise: every object of objects.txt Name szObject whose InitFn is 200 rises,
+     * for the event's game, as a player comes near it: its operating mode plays and its opened mode stays, and the collision of
+     * its neutral mode goes, as the bridge past Mephisto does. Asked again for each new game. QuestTreasure: the event's
+     * monster (KILL) drops a treasure class (treasureclassex.txt) as well, none of its picks nothing: a boss's better drop on the quest kill. QuestPanelTitle: the title of the
+     * mod's quest szQuest on the event's player's quest log from now on, for the game. Each returns 1 when done. Since the same
+     * patch QuestSpawnMonster also takes a superuniques.txt name, made with its minions once a game, as Diablo II has it. */
+    int (*QuestRise)(const char* szObject);
+    int (*QuestTreasure)(const char* szTreasureClass);
+    int (*QuestPanelTitle)(const char* szQuest, const char* szTitleKey);
 } IblisEngine;
 #define IBLIS_QUESTSTATE_DONE 0
 #define IBLIS_QUESTSTATE_REWARD 1

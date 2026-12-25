@@ -287,6 +287,7 @@ struct ModFixture
     std::string sState;                 // "state": a states.txt state its monster has (0509)
     bool bFarthest = false;             // "farthest": the piece farthest from the level's middle (0509)
     int nNear = 0;                                 // "near": the piece nearest one of this Def (0513)
+    bool bExact = false;                // "exact": its object goes on the spot itself (0523)
     std::string sAsk;                   // "ask": a level.fixture behaviour that says how many packs, or leaves it out
 };
 
@@ -1758,6 +1759,12 @@ void ReadManifest(Mod& tMod)
                     Fail(sWho + "'s \"farthest\" is true or false, for a fixture with \"pieces\".");
                 tFixture.bFarthest = pFarthest->bValue;
             }
+            if (const Json* pExact = tItem.Get("exact"))   // 0523
+            {
+                if (pExact->eType != Json::Bool || !pAt)
+                    Fail(sWho + "'s \"exact\" is true or false, for a fixture with \"at\".");
+                tFixture.bExact = pExact->bValue;
+            }
             if (const Json* pNear = tItem.Get("near"))   // 0513
             {
                 if (!Whole(pNear, 1, 65535) || !pPieces)
@@ -2971,6 +2978,9 @@ static int QuestMonsterLeave(int nLevelId, const char* szMonster, const char* sz
 static int QuestPanelSet(const char* szQuest, int nState, const char* szTextKey, const char* szLastKey, const char* szLastSound, int bTell);   // 0511
 static int QuestStateRead(int nQuest, int nState);   // 0517
 static int QuestMonsterState(int nLevelId, const char* szMonster, const char* szState, int bSet);   // 0522
+static int QuestRise(const char* szObject);   // 0523
+static int QuestTreasure(const char* szTreasureClass);
+static int QuestPanelTitle(const char* szQuest, const char* szTitleKey);
 static unsigned int QuestItemLaid(const char* szKey);   // 0351
 extern "C" int IBLIS_HitAttackerStat(const char* szStat);   // D2Game/UNIT/SUnitDmg.cpp (0359)
 extern "C" int IBLIS_HitAttackerLoseLife(int nLife);   // D2Game/UNIT/SUnitDmg.cpp (0360)
@@ -3219,6 +3229,9 @@ void LoadNatives(ModState& tState)
         tEngine.QuestPanelSet = &QuestPanelSet;   // 0511
         tEngine.QuestStateRead = &QuestStateRead;   // 0517
         tEngine.QuestMonsterState = &QuestMonsterState;   // 0522
+        tEngine.QuestRise = &QuestRise;   // 0523
+        tEngine.QuestTreasure = &QuestTreasure;
+        tEngine.QuestPanelTitle = &QuestPanelTitle;
         tEngine.QuestItemLaid = &QuestItemLaid;   // 0351
         tEngine.HitAttackerStat = &IBLIS_HitAttackerStat;   // 0359
         tEngine.HitAttackerLoseLife = &IBLIS_HitAttackerLoseLife;   // 0360
@@ -8424,6 +8437,8 @@ struct QuestGame
         std::string sObject;
     };
     std::vector<ObjectLater> aObjectsLater;
+    std::set<std::string> aRises;                // the objects a quest has told to rise, by Name (0523)
+    std::set<std::pair<int, int>> aRisen;        // where one has risen (0523)
     std::set<int> aFixturesSeen;                 // the fixtures whose spots were logged (-modlog; 0500)
     std::set<std::string> aFixturesMade;         // "<mod>:<fixture>" put in this game already (0500)
     int nGeneration = 0;                         // counts the changes: an exit the game found closed is looked at again
@@ -8548,6 +8563,8 @@ struct IblisQuestSide
     int (*pfnState)(void* pGame, void* pPlayer, int nQuest, int nState);
     // since 0522: every living monster of one monstats Id in a level of the game gets a state, or loses it
     int (*pfnMonsterState)(void* pGame, int nLevelId, const char* szMonster, const char* szState, int bSet);
+    // since 0523: a treasure class dropped by the event's unit
+    int (*pfnTreasure)(void* pGame, void* pAt, void* pPlayer, const char* szTreasure);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -8880,6 +8897,50 @@ static int QuestMonsterState(int nLevelId, const char* szMonster, const char* sz
 {
     return gpQuestSide && gpQuestSide->pfnMonsterState && szMonster && *szMonster && szState && *szState && nLevelId > 0
         ? gpQuestSide->pfnMonsterState(gpQuestSide->pGame, nLevelId, szMonster, szState, bSet) : 0;
+}
+// Every object of that objects.txt Name in the event's game, now or later, rises as a player comes near (0523)
+static int QuestRise(const char* szObject)
+{
+    std::lock_guard<std::mutex> tGuard(QuestLock());
+    if (!QuestCurrentGame().first || !szObject || !*szObject)
+        return 0;
+    if (QuestGames()[QuestCurrentGame()].aRises.insert(Lower(szObject)).second && State().bLog)
+        AppendFile(State().sBase + "ModLog.txt", "  quest: " + std::string(szObject) + " is to rise\r\n");
+    return 1;
+}
+extern "C" int IBLIS_ModRises(const void* pGame, int nGameId, const char* szObject)
+{
+    std::lock_guard<std::mutex> tGuard(QuestLock());
+    const auto it = QuestGames().find(std::make_pair(pGame, nGameId));
+    return it != QuestGames().end() && it->second.aRises.count(Lower(szObject)) ? 1 : 0;
+}
+extern "C" int IBLIS_ModRisen(const void* pGame, int nGameId, int nX, int nY, int bSet)
+{
+    std::lock_guard<std::mutex> tGuard(QuestLock());
+    if (bSet)
+        QuestGames()[std::make_pair(pGame, nGameId)].aRisen.insert(std::make_pair(nX, nY));
+    const auto it = QuestGames().find(std::make_pair(pGame, nGameId));
+    return it != QuestGames().end() && it->second.aRisen.count(std::make_pair(nX, nY)) ? 1 : 0;
+}
+static int QuestTreasure(const char* szTreasureClass)
+{
+    return gpQuestSide && gpQuestSide->pfnTreasure && szTreasureClass && *szTreasureClass
+        ? gpQuestSide->pfnTreasure(gpQuestSide->pGame, gpQuestSide->pAt, gpQuestSide->pPlayer, szTreasureClass) : 0;
+}
+static int QuestPanelTitle(const char* szQuest, const char* szTitleKey)
+{
+    const wchar_t* pText = nullptr;
+    const int nTitle = szTitleKey && *szTitleKey ? IBLIS_ModStringByKey(szTitleKey, &pText) : 0;
+    int nQuest = 0;
+    if (nTitle > 0 && szQuest && gpQuestSide && gpQuestSide->pPlayer && gpQuestSide->pfnPanel)
+        for (const auto& pMod : State().aMods)
+            for (const ModPanelQuest& tQuest : pMod->aPanelQuests)
+            {
+                if (!tQuest.sId.empty() && tQuest.sId == szQuest)
+                    return gpQuestSide->pfnPanel(gpQuestSide->pGame, gpQuestSide->pPlayer, nQuest, 4, nTitle & 0xFFFF, 0, 0, 0);
+                ++nQuest;
+            }
+    return 0;
 }
 static int QuestStateRead(int nQuest, int nState)   // 0517
 {
@@ -9573,6 +9634,7 @@ struct IblisFixtureSide   // the same as the struct there
     const char* szState;   // 0509
     int bFarthest;
     int nNear;             // 0513
+    int bExact;            // 0523
 };
 static const ModFixture* FixtureAt(int nFixture, const Mod** ppMod)
 {
@@ -9623,6 +9685,7 @@ extern "C" int IBLIS_ModFixture(const void* pGame, int nGameId, int nLevelId, in
     tOut.szState = NonEmpty(pFixture->sState);
     tOut.bFarthest = pFixture->bFarthest;
     tOut.nNear = pFixture->nNear;
+    tOut.bExact = pFixture->bExact;
     return 1;
 }
 // Whether a mod in use gives a fixture's monster a state, which may be a tint (read for every picture drawn, so kept)
