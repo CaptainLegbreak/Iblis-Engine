@@ -476,6 +476,21 @@ engine/patches/0473-iblis-killing-field.patch; Iblis: Scions' Killing Field and 
   damage to each enemy within the skill's `aurarangecalc` sub-tiles, `calc2` percent more physical damage to one that is frozen, chilled,
   stunned or slowed.
 
+### Companions, and a leap that leaves a decoy
+
+engine/patches/0474-iblis-companions.patch; Iblis: Scions' Vault and Companion:
+
+- **A decoy left behind.** A skill with Leap's functions (`srvstfunc` 40, `srvdofunc` 77) and a `summon` leaves it where the player leapt
+  from, by the Amazon's Decoy's rules: `calc2` is how long it lasts in frames, `calc3` its life in percent of the player's. Its
+  `aurastate` draws it as the player: a copy of the state `dopplezon` with the class's number in `gfxclass`.
+- **A cooldown that shortens.** `skills.txt` `localdelaylevel`: the frames taken off `localdelay` for each level after the first.
+- **Companions.** Skill server do 192: the skill's `summon` as Raven's (its damage from the skill in `monstats.txt` `SkillDamage`), and then that of
+  each `sumskill` whose `sumsk1calc` comes to more than 0, which is its level.
+- **What the Raven AI does.** It goes for the nearest enemy its owner has marked ("Hunter's Mark" above) within 25 sub-tiles before any other. If `Param5` and `Param6` of
+  its monster's `Skill1` give no count of blows, it stays for good.
+- **Fetching gold.** `monstats.txt` `fetchgold`: a pet with the AI `Totem` runs to gold on the ground within so many sub-tiles of its owner and
+  picks it up for him, but not gold that a player dropped.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
