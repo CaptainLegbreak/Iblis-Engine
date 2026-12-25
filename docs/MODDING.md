@@ -2022,6 +2022,10 @@ the states.txt column **`ShieldAway`** 1 he is drawn without his shield, though 
 from where it is to where it is headed, `nPixels` at the middle. Only the picture rises: what it hits is on the ground, and the behaviour ends it where it lands
 (a row with `CollideType` 6 stops at walls only). A missile whose `iblisfloor` (0274) is 1 lies under everyone in Diablo I's places too.
 
+**What he holds** (engine/patches/0615): `WornItemType("staf")`, from a `worn.effect` or `worn.item` behaviour, is 1 while he holds an item of that itemtypes.txt kind in either
+hand. A passive's own `passiveitype` binds a stat to blows with such a weapon: Diablo II keeps it where a spell's damage doesn't look, so a mastery of an element
+"while holding a staff" is a state given while this is 1 (`WornState`).
+
 **A change of weapons** (engine/patches/0606): a `worn.effect` or `worn.item` behaviour is asked with **`IBLIS_WORN_SWITCH`** when the player has changed to his
 other set of weapons. From any of its events it may use **`WornState`** (a state for some frames with stats, or its end), **`WornStateLeft`**, **`WornStateLonger`** (its end
 put off, to at most so many frames from now) and **`WornOverlay`** (an overlay.txt picture once). The stat asked for may come from a passive skill as well as an item.
