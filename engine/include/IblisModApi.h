@@ -650,6 +650,7 @@ typedef struct IblisTemper
 #define IBLIS_WORN_DEATH 6      /* he dies, his items still on him */
 #define IBLIS_WORN_BLOCKCHANCE 7    /* his chance to block a blow or missile is about to be rolled: nPercent is the chance
                                      * itself, in and out (Diablo II's items can't keep a negative block bonus) */
+#define IBLIS_WORN_SWITCH 8     /* he has changed to his other set of weapons (engine/patches/0606) */
 typedef struct IblisWornEffect
 {
     int nSize;                  /* sizeof(IblisWornEffect) as the engine fills it */
@@ -1169,12 +1170,19 @@ typedef struct IblisEngine
      * szMonster gets the state szState (states.txt) for good, or with bSet 0 loses it: the tint of a character made with
      * QuestSpawnMonster, as a fixture's "state" is of one made with the level. Returns how many. */
     int (*QuestMonsterState)(int nLevelId, const char* szMonster, const char* szState, int bSet);
-    /* engine/patches/0523, from a quest.event behaviour. QuestRise: every object of objects.txt Name szObject whose InitFn is 200 rises,
-     * for the event's game, as a player comes near it: its operating mode plays and its opened mode stays, and the collision of
-     * its neutral mode goes, as the bridge past Mephisto does. Asked again for each new game. QuestTreasure: the event's
-     * monster (KILL) drops a treasure class (treasureclassex.txt) as well, none of its picks nothing: a boss's better drop on the quest kill. QuestPanelTitle: the title of the
-     * mod's quest szQuest on the event's player's quest log from now on, for the game. Each returns 1 when done. Since the same
-     * patch QuestSpawnMonster also takes a superuniques.txt name, made with its minions once a game, as Diablo II has it. */
+    /* engine/patches/0606, from a worn.effect or worn.item behaviour, for the player: a states.txt state for nFrames (0 ends it) with
+     * stats as SkillStates takes them (null for none); the frames it has left; its end put off by nAdd frames, to at most nMost
+     * from now, and what it has left then; an overlay.txt picture once on him, or on the other unit */
+    int (*WornState)(const char* szState, int nFrames, const char* szStats);
+    int (*WornStateLeft)(const char* szState);
+    int (*WornStateLonger)(const char* szState, int nAdd, int nMost);
+    int (*WornOverlay)(const char* szOverlay, int bTarget);
+    /* engine/patches/0523, from a quest.event behaviour. QuestRise: every object of objects.txt Name szObject whose InitFn is
+     * 200 rises, for the event's game, as a player comes near it (docs/MODDING.md); asked again for each new game.
+     * QuestTreasure: the event's monster (KILL) drops a treasure class (treasureclassex.txt) as well, with no pick of it
+     * nothing. QuestPanelTitle: the title of the mod's quest szQuest on the event's player's quest log from now on, for the
+     * game. Each returns 1 when done. Since the same patch QuestSpawnMonster also takes a superuniques.txt name, made with
+     * its minions, once a game as Diablo II has it. */
     int (*QuestRise)(const char* szObject);
     int (*QuestTreasure)(const char* szTreasureClass);
     int (*QuestPanelTitle)(const char* szQuest, const char* szTitleKey);

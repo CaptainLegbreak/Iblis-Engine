@@ -394,6 +394,20 @@ engine/patches/0466-rapid-fire.patch; Iblis: Scions' Rapid Fire and Cull the Wea
   what is his, to a monster that is chilled, frozen, stunned, moving slower than its own speed or marked by him (above).
 - A shot by client do 120 (above) shows `cltmissileb` from a crossbow since this patch.
 
+### An arrow that bursts, and a critical strike that builds
+
+engine/patches/0467-spine-burst.patch; Iblis: Scions' Spine Burst and Sharpshooter:
+
+- **A ring.** A missile with server hit function 63 sends `HitSubMissile1` out all round from where it ends, the skill's `calc2` of them (32 at
+  most), or `HitSubMissile2`, `calc3` of them, when it struck a monster marked by its shooter (above). Each does `calc1` percent
+  more damage, as do 10 and 187 give the arrow itself. With `AlwaysExplode` 1 it bursts on a wall, at the end of its way and when it misses too; shot
+  by do 10 with client do 18 it ends at the spot he clicked. The skill's `srvmissilec` is its picture (one of client do 80 sent nowhere, as above).
+- Give what flies out `NextHit` 1 and a `NextDelay`: the one struck is then left alone for that many frames, and nobody is hit by two at once.
+- **A chance that builds.** The itemstatcost.txt stat `skill_sharp` is the percent a player's chance of a critical strike on a monster grows each second since
+  his last, `skill_sharp_most` the most it comes to (add both with those names). It is rolled as the damage lands, after his other chances, for
+  blows and missiles that do physical damage. A critical strike by any of them starts it again.
+- Client do 18 shows `cltmissileb` from a crossbow, if the row has one, since this patch.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
@@ -1582,7 +1596,8 @@ A mod puts an object, a townsperson or guards in any level, Diablo II's own incl
   (engine/patches/0509-quest-places.patch), `"near": 811` the one nearest the level's first piece of that `Def`
   (engine/patches/0513-pieces-near.patch). A level with none of them goes without the fixture. `at` is a spot in sub-tiles from the
   piece's corner (without it, the piece's middle), or with no `pieces` from the level's corner, for a level that is
-  always the same map.
+  always the same map. `"exact": true` puts an `object` with an `at` on that spot itself, clear or not, as a piece of a bridge needs
+  (engine/patches/0523-rising-road.patch).
 - **What:** `object` (an objects.txt `Name`) goes on the nearest spot in the room that is clear all round and joined to
   open ground, so never on a ledge; `monster` (a monstats.txt `Id`) stands on the spot itself, as a townsperson does
   (with `pieces`, on the open ground nearest it), and `state` gives it a states.txt state for good, such as one with only a
@@ -1597,6 +1612,15 @@ A mod puts an object, a townsperson or guards in any level, Diablo II's own incl
 A mod's own object needs two things of its tables: rows 573 to 582 of objects.txt are 1.14d's numbers for its random
 shrine and chest spawners, so a mod's objects come after ten empty rows (`Name` dummy, `Token` NU0); and objtype.txt gives
 an object its art token by the same row number, so it gets the same rows.
+
+### An object that rises
+
+An object whose objects.txt `InitFn` is 200 (engine/patches/0523-rising-road.patch) lies in its neutral mode until a mod's
+`quest.event` behaviour calls `QuestRise("<its Name>")` for the game. From then each one plays its operating mode as a player comes
+within `Parm0` sub-tiles of it (18 when it is 0) and stays in its opened mode, for that game, whoever leaves and comes back. With
+`HasCollision0` and `HasCollision1` set and `HasCollision2` not, it keeps everyone off the ground under it until it has risen: a road
+over lava is walkable lava in the map with such objects laid along it. Its row needs `Mode0`, `Mode1` and `Mode2`, and `FrameCnt1`, its
+operating mode's length. Quest state isn't kept by the engine, so the mod calls it again in each new game.
 
 ## Diablo in a level of a mod's own
 
@@ -1795,6 +1819,10 @@ unit they hit; a wall still stops them. Their rows need `Pierce` 1 and a `SrcDam
 **A skill cheaper by a stat** (engine/patches/0297): the skills.txt columns **`ManaCut`** (percent) and **`ManaCutStat`** (an itemstatcost.txt
 name) take that percent off the skill's mana for each point of the stat its user has: charges held, for one. The skill's text shows the
 cost as it stands. **`ManaCutMost`** (engine/patches/0602) is the most it takes off in all, in percent.
+
+**A change of weapons** (engine/patches/0606): a `worn.effect` or `worn.item` behaviour is asked with **`IBLIS_WORN_SWITCH`** when the player has changed to his
+other set of weapons. From any of its events it may use **`WornState`** (a state for some frames with stats, or its end), **`WornStateLeft`**, **`WornStateLonger`** (its end
+put off, to at most so many frames from now) and **`WornOverlay`** (an overlay.txt picture once). The stat asked for may come from a passive skill as well as an item.
 
 **A passive skill with a weapon for each stat** (engine/patches/0605): the skills.txt columns **`PassiveItype1`** to **`PassiveItype6`** (itemtypes.txt codes)
 bind `passivestat1` to `6` each to its own kind of weapon, over `passiveitype`; such a stat needs `Send Param Bits` 8. For a stat with `fCallback` 1 and
