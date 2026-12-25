@@ -1903,7 +1903,9 @@ code that lays those is the only one that knows of insets.
 
 The River of Flame loses its bridge to the Sanctuary and is reached by its own stairs. The seals' bosses come on the
 nearest open ground in the Sanctuary, where 1.14d's search could end in the outer level or nowhere. A patch of levels.txt
-that gives both levels the same `Layer` puts them on one minimap.
+that gives both levels the same `Layer` puts them on one minimap. Tiles from another
+level type's files have no pictures on the minimap until automap.txt has rows for them under the level's own type: a patch table keyed
+`*row`, with `+` for each new row, adds them (engine/patches/0533-automap-rows.patch).
 
 ## File aliases
 
