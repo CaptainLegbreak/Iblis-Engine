@@ -1219,6 +1219,9 @@ typedef struct IblisEngine
      * from where it is to where it is headed, nPixels at the middle. Only a picture's: what it does and strikes stays on the ground. 1 on a client,
      * 0 on the server, which draws nothing. */
     int (*MissileLob)(int nPixels);
+    /* engine/patches/0615, from a worn.effect or worn.item behaviour: 1 while he holds in either hand an item of the itemtypes.txt kind
+     * szCode names ("staf"), or of one that is of it */
+    int (*WornItemType)(const char* szCode);
 } IblisEngine;
 #define IBLIS_QUESTSTATE_DONE 0
 #define IBLIS_QUESTSTATE_REWARD 1
