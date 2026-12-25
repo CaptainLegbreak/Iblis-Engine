@@ -6074,6 +6074,8 @@ static const char* const kIntColumns[][2] = {
     { "monstats", "shieldblockoverride" },    // 0218: 1 blocks without a shield, 2 never blocks
     { "difficultylevels", "monsterfireenchantexplosiondamagepercent" },   // 0219: the part of a Fire Enchanted explosion
     { "skills", "localdelay" },               // 0220: the skill's own cooldown, in frames
+    { "skills", "localdelaylevel" },          // 0474: the frames that each level after the first takes off it
+    { "monstats", "fetchgold" },              // 0474: a pet with Totem's AI fetches gold for its owner from this far
     { "charstats", "minimumcastingdelay" },   // 0220: the least a class's delay or cooldown lasts, in frames
     { "skills", "alwayshit" },                // 0220: no to-hit roll, block or dodge
     { "skills", "noblock" },                  // 0282: the skill's melee hits can't be blocked (to-hit and dodges stay)
