@@ -502,6 +502,16 @@ engine/patches/0475-iblis-thrill-and-night.patch; Iblis: Scions' Thrill of the H
   counts where `levels.txt` has `IsInside`, from sunset to sunrise elsewhere (while the camps' lamps burn), and in Act II's eclipse. A game starts at noon, and the
   sun sets about 14 minutes later.
 
+### A hawk that dives
+
+engine/patches/0476-iblis-hawk.patch; skill server do 193, Iblis: Scions' Carrion Hawk:
+
+- It picks the nearest enemy that the player has marked ("Hunter's Mark", engine/patches/0464) within `aurarangecalc` sub-tiles of him (25 without one). With none
+  marked, it takes the one he points at, or the nearest within 5 sub-tiles of the place.
+- `srvmissilea` is the bird, only a picture: give it no collision (`CollideType` 0). It sets out `calc1` sub-tiles from the enemy, on the player's side,
+  and flies through it. `calc2` frames after the cast the blow lands, wherever the enemy is by then: the skill's own physical damage, and a stun of
+  `auralencalc` frames by the game's rules for stuns. With `Vel` 22, a missile covers 10 sub-tiles in 11 frames.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
