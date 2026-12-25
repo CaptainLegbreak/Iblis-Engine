@@ -594,6 +594,20 @@ engine/patches/0483-iblis-open-library.patch; Iblis: Scions' Devour Imprint and 
 - **The stat `skill_openlibrary`**, above 0 from a buff (skill server do 18): each copy he casts has his others cast as well, 4 frames apart, at the same enemy or place, at their own level
   and for no mana. Buffs, Teleport and copies without `ItemEffect` (the held ones) are left out.
 
+### Champions' and uniques' modifiers as a crown, and more damage to them
+
+engine/patches/0484-iblis-crowns.patch; Iblis: Scions' Crown Theft and Regicide:
+
+- **The theft** is the held cast of "Skills copied from monsters" with skill server do 199 instead of 195 (start 71, client start 15 and do 122, `calc1`, `calc2` and `calc4` as there): what it takes
+  from a champion, unique or superunique is up to three of its modifiers, in the order it has them.
+- **What a modifier gives** is monumod.txt's `crown`, a column of the engine's own: `stat:base:more,stat:base:more`, stats by their itemstatcost.txt names, `more` in tenths for each skill level after the
+  first. A modifier without one can't be taken. `crownname` is its name over the thief's head, after the mod string `iblis_crown_got`; `iblis_crown_none` says there is none to take.
+- **The crown** is kept in three stats that the mod adds, `skill_crown1` to `skill_crown3` (`Saved` 1, `CSvBits` 8); a new one takes the old one's place. The first modifier is the thief's, as the
+  skill's `aurastate`, at the level of the skill, for as long as he has the skill. The rest are kept for other skills to use.
+- `skill_crowncurse`, a stat for a `crown`: with event function 52 as the skill's `auraeventfunc1` (`domeleedamage`) and `auraeventfunc2` (`domissiledamage`), each hit of his weapon has that percent
+  chance to curse what it hits with Amplify Damage.
+- **`skill_regicide`**, a stat by name, from a passive: that percent more damage, of every kind, to champions, uniques, superuniques and bosses.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
