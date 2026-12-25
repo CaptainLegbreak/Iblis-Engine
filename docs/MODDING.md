@@ -1634,6 +1634,22 @@ within `Parm0` sub-tiles of it (18 when it is 0) and stays in its opened mode, f
 over lava is walkable lava in the map with such objects laid along it. Its row needs `Mode0`, `Mode1` and `Mode2`, and `FrameCnt1`, its
 operating mode's length. Quest state isn't kept by the engine, so the mod calls it again in each new game.
 
+## Waypoints
+
+A level has a waypoint when its levels.txt `Waypoint` is a number of its own. 1.14d uses 0 to 38; a character's save has room for 112,
+so a mod's are 39 to 111 (engine/patches/0524-waypoints.patch).
+
+- **A map of the mod's** holds the waypoint itself, an object of one of the waypoint rows, and its lvlprest.txt row has `Scan` 1. A
+  player who travels there, or enters without a square of his own, arrives beside it. A portal into a mod's level that would open on
+  the waypoint stands behind it.
+- **The Outer Steppes and the Plains of Despair** (`Act 4 - Mesa 1` and `2`) get the City of the Damned's piece, `Act 4 - Mesa Warp`, when
+  the mod's `levels` patch gives them a number. In the Plains, Izual's piece then goes as far from it as the level allows.
+- **The panel's page** for an act is the mod's to order, up to nine levels. Without this a page shows only Diablo II's own levels:
+
+```json
+"waypoints": { "act": 4, "levels": ["Act 4 - Town", "Act 4 - Mesa 1", "Act 4 - Mesa 3", "My Caves"] }
+```
+
 ## Diablo in a level of a mod's own
 
 `"diabloIn": "<level>"` (engine/patches/0520-diablo-elsewhere.patch), by its levels.txt `Name`, has Diablo wait in that level, of Act IV,
@@ -1666,6 +1682,7 @@ Diablo II joins the River of Flame's stairs to it. The maze may be a mod's own o
 - `wayOut` puts it as far from another end of the maze as there is room, and the maze is then entered in the middle of the
   piece farthest from it. Without it, the first room with that side free gets it.
 - `fill` is the `Def` of a blank piece laid round the maze's rooms (836 is the River's lava).
+- `"wayIn": true` (engine/patches/0524-waypoints.patch) puts it as far from the `wayOut` piece, listed before it, as there is room.
 - `then` (engine/patches/0516-maze-rows.patch) is a list of up to 8 more pieces, each laid past the one before on the same side, as
   the River's bridge to the Chaos Sanctuary is. The row starts from the room farthest out on that side, so nothing stands in its way:
   `"piece": "Act 4 - Bridge 1", "side": "north", "then": ["Act 4 - Bridge 2", "My Island"]`.
