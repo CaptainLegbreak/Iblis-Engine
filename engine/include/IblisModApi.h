@@ -1208,6 +1208,11 @@ typedef struct IblisEngine
     /* engine/patches/0612, from a skill.cast behaviour: Diablo II's Taunt on every enemy within nRange sub-tiles of the caster that he sees,
      * by the skill's own row (aurafilter, auratargetstate, aurastat1 to 6). Returns how many are taunted. */
     int (*SkillTauntAround)(int nRange);
+    /* engine/patches/0613, from a skill.cast or a missile.hit behaviour. SkillShieldHit: the blow of the shield the caster holds, as Smite's,
+     * nPercent more than its own, wherever the unit is: the damage in whole points, 0 without a shield. SkillNextEnemy: the enemy Chain
+     * Lightning would go to next from (nX, nY), within nRange sub-tiles, having struck nLastId: 1 and which and where, or 0. */
+    int (*SkillShieldHit)(int nUnitType, unsigned int nUnitId, int nPercent);
+    int (*SkillNextEnemy)(int nX, int nY, int nRange, unsigned int nLastId, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);
 } IblisEngine;
 #define IBLIS_QUESTSTATE_DONE 0
 #define IBLIS_QUESTSTATE_REWARD 1

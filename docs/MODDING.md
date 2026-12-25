@@ -1947,6 +1947,11 @@ blow at it misses, and every arrow (a missile with `ToHit` and no `EType`) and e
 sub-tiles that the caster sees, by the skill's own `aurafilter`, `auratargetstate` (`taunt`), `aurastat1` on and `auralencalc` (empty: for good), and
 returns how many. A monster whose monstats `switchai` is 0 can't be taunted.
 
+**The shield's own blow, thrown** (engine/patches/0613): `SkillShieldHit(nUnitType, nUnitId, nPercent)`, from a `skill.cast`, `missile.hit` or server `missile.move` behaviour,
+strikes an enemy with the shield the caster holds as Smite does, from any distance, `nPercent` more than its own damage, with no stun; it returns the damage.
+`SkillNextEnemy(nX, nY, nRange, nLastId, ...)` finds the enemy Chain Lightning would go to next. While a player of a class drawn as one whole sprite is in a state with
+the states.txt column **`ShieldAway`** 1 he is drawn without his shield, though he wears it. One such state is looked for.
+
 **A change of weapons** (engine/patches/0606): a `worn.effect` or `worn.item` behaviour is asked with **`IBLIS_WORN_SWITCH`** when the player has changed to his
 other set of weapons. From any of its events it may use **`WornState`** (a state for some frames with stats, or its end), **`WornStateLeft`**, **`WornStateLonger`** (its end
 put off, to at most so many frames from now) and **`WornOverlay`** (an overlay.txt picture once). The stat asked for may come from a passive skill as well as an item.
