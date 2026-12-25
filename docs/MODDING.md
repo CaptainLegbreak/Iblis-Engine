@@ -631,6 +631,18 @@ engine/patches/0486-iblis-aura-theft.patch; Iblis: Scions' Aura Theft and Mosqui
 - **The strike**: skill server start 72 is start 32 (Bash) and also steals `aurastatcalc1` percent of the blow's damage as life, under the rules of an item's life steal. Do 203 is do 2 and also
   gives back `aurastatcalc2` mana for a hit, whatever was hit.
 
+### A crown worth more from a harder difficulty, and a hexing hit
+
+engine/patches/0487-iblis-usurper.patch; Iblis: Scions' Usurper and Hexed Edge:
+
+- **Where it was taken**: with the stats `skill_crownfrom` and `skill_aurafrom` (`Saved` 1, `CSvBits` 2) in a mod, a crown and a stolen aura remember their difficulty. The same crown or aura can then be
+  taken again in a higher one. One from before there were such stats counts as Normal's.
+- **The passive**: skill server do 204. `calc1`, `calc2` and `calc3` are the percent that a crown taken in Normal, Nightmare and Hell gives more, to the thief and to a shared crown's party;
+  `aurastatcalc1` and `aurastatcalc2` the levels more of an aura taken in Nightmare and Hell, up to level `calc4`.
+- **The hex**: skill server do 205 puts `aurastate` on the caster for `auralencalc` frames. With event function 53 in `auraevent1` (`domeleedamage`) and `auraevent2` (`domissiledamage`), the first hit
+  of his weapon ends it and puts `auratargetstate` on the monster for `calc2` frames: `calc1` percent slower to move and attack (half of that for a boss), and no life regained. A monster that Prevent
+  Monster Heal leaves alone (monstats.txt's `nopreventmonsterheal`) goes on healing.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
