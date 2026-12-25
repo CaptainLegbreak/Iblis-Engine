@@ -420,6 +420,20 @@ engine/patches/0468-execution.patch; Iblis: Scions' Rain of Vengeance and Execut
   enemy within `aurarangecalc` sub-tiles of where it was hit, by the skill whose first `aurastat` is `skill_markdamage`, at his level in it, 1 at
   least. For a missile that does not pierce.
 
+### Grenades that bounce, and spikes on the ground
+
+engine/patches/0469-iblis-grenades-caltrops.patch; Iblis: Scions' Grenades and Caltrops:
+
+- **A bounce.** A missile thrown to a spot (skill server do 43 with client do 5) whose row has server hit function 66 and client hit
+  function 15 goes on from where it comes down, as its `HitSubMissile1` and `CltHitSubMissile1`, `sHitPar1` (and the same in `cHitPar1`)
+  sub-tiles away from its owner, but no more than a third of the way it has come; `cHitPar2` is how high. The next row may
+  bounce again, up to 8 times. The skill's throw is drawn in so that the last one ends at the target. The last row does the damage (as Fire Blast's
+  "bomb on ground").
+- **Spikes.** Missile server do 51 (the quicksand, above) with a `Param1` over 0 drags nobody, and every `Param1` frames does the missile's damage
+  to each enemy in the skill's `aurarangecalc`. Leave its `LastCollide` empty, or each is hurt once. Client do 81 strews `CltParam2` (32 at
+  most) of its `CltSubMissile1` within `CltParam1` sub-tiles, to last as long as it does.
+- **Critical strikes that build** (0467) are now only for missiles with `SrcDamage`: spikes and the like neither get one nor use it up.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
