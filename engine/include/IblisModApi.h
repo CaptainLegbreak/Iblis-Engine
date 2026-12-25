@@ -1193,6 +1193,9 @@ typedef struct IblisEngine
     /* engine/patches/0610, from a skill.cast behaviour: the unit's state szState ends nFrames sooner, at the soonest next frame (a state
      * that follows it, as SkillStates' second, keeps its own time). Returns the frames left of it, 0 when it hasn't the state. */
     int (*SkillStateSooner)(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames);
+    /* engine/patches/0612, from a skill.cast behaviour: Diablo II's Taunt on every enemy within nRange sub-tiles of the caster that he sees,
+     * by the skill's own row (aurafilter, auratargetstate, aurastat1 to 6). Returns how many are taunted. */
+    int (*SkillTauntAround)(int nRange);
 } IblisEngine;
 #define IBLIS_QUESTSTATE_DONE 0
 #define IBLIS_QUESTSTATE_REWARD 1
