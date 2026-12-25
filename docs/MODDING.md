@@ -464,6 +464,18 @@ engine/patches/0472-iblis-chakram-bell.patch; Iblis: Scions' Chakram and Bell Tr
   monsters in the middle of a blow too, the nearest first, and takes them round what is in the way. Bosses stay where they are.
 - **Numbers.** `SKILLS_RegisterSrvDoFunction` takes skill server do functions up to 255 now (191 before).
 
+### Every trap at once, and a crush
+
+engine/patches/0473-iblis-killing-field.patch; Iblis: Scions' Killing Field and Deadfall:
+
+- **Every trap at once.** Skill server do 191: each pet of the player's with the Assassin's sentries' AI (`AssassinSentry`) uses its monstats
+  `Skill1` at once, at the enemy nearest it within 4 sub-tiles or where it stands, and keeps the shots it has left. `calc1` is how
+  many times, 20 frames apart (10 at most). With none down, `calc2` (8 at most) of the skill's `srvmissilea` go off in a ring `aurarangecalc` sub-tiles
+  round the player each time.
+- **A crush.** Missile server hit function 68, for a row with `AlwaysExplode` that stays where it is (as skill server do 189 leaves it): its
+  damage to each enemy within the skill's `aurarangecalc` sub-tiles, `calc2` percent more physical damage to one that is frozen, chilled,
+  stunned or slowed.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
