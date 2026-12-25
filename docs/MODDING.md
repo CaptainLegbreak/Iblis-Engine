@@ -1949,6 +1949,10 @@ his own skill gives him; blows still hurt him, unless a `worn.effect` of a stat 
 **A unit no blow touches** (engine/patches/0611): while the itemstatcost.txt stat **`state_untouched`** is above 0 on a unit (a state gives it), every melee
 blow at it misses, and every arrow (a missile with `ToHit` and no `EType`) and every other missile that carries no elemental damage. Spells reach it.
 
+**Taunt on all around** (engine/patches/0612): `SkillTauntAround(nRange)`, from a `skill.cast` behaviour, does Diablo II's Taunt to every enemy within `nRange`
+sub-tiles that the caster sees, by the skill's own `aurafilter`, `auratargetstate` (`taunt`), `aurastat1` on and `auralencalc` (empty: for good), and
+returns how many. A monster whose monstats `switchai` is 0 can't be taunted.
+
 **A change of weapons** (engine/patches/0606): a `worn.effect` or `worn.item` behaviour is asked with **`IBLIS_WORN_SWITCH`** when the player has changed to his
 other set of weapons. From any of its events it may use **`WornState`** (a state for some frames with stats, or its end), **`WornStateLeft`**, **`WornStateLonger`** (its end
 put off, to at most so many frames from now) and **`WornOverlay`** (an overlay.txt picture once). The stat asked for may come from a passive skill as well as an item.
