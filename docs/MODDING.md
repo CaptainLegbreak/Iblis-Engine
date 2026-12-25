@@ -1778,7 +1778,7 @@ Diablo II: Terror's End is completed for those near him and their party, and Tyr
 have completed the quest for who hasn't one. Each destroys his own on the Hellforge, laid on the anvil and struck three times with the
 Hellforge Hammer, which completes Terror's End for him and gives gems and a rune as Mephisto's stone does. The stone leaves his pack only
 with the last blow. A player keeps the hammer until he has destroyed both, and the forge is ready again after each stone. If he
-loses it, Hephasto has another for him in a later game (engine/patches/0530-hammer-again.patch).
+loses it, Hephasto has another for him in a later game (engine/patches/0530-hammer-again.patch); he drops one for each player who needs one (0532).
 The Lord of Destruction only: in a classic game his death does what it always did.
 
 
