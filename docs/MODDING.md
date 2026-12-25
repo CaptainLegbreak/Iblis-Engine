@@ -491,6 +491,50 @@ engine/patches/0474-iblis-companions.patch; Iblis: Scions' Vault and Companion:
 - **Fetching gold.** `monstats.txt` `fetchgold`: a pet with the AI `Totem` runs to gold on the ground within so many sub-tiles of its owner and
   picks it up for him, but not gold that a player dropped.
 
+### The first hit on a new mark, and criticals in the dark
+
+engine/patches/0475-iblis-thrill-and-night.patch; Iblis: Scions' Thrill of the Hunt and Night Stalker. Both are stats that a mod adds to
+`itemstatcost.txt` by name and a passive skill gives, and both need a mark ("Hunter's Mark", engine/patches/0464):
+
+- `skill_thrill`: a player's first hit on an enemy he has newly marked stuns it for so many frames, by the game's own rules for stuns (never a
+  boss, 10 s at most). Renewing a mark doesn't bring it back. The burst of a marked enemy's death is a hit on those that it marks.
+- `skill_nightcritical`: so many percent more chance of a critical strike with his weapon on an enemy he has marked, rolled beside his others. It
+  counts where `levels.txt` has `IsInside`, from sunset to sunrise elsewhere (while the camps' lamps burn), and in Act II's eclipse. A game starts at noon, and the
+  sun sets about 14 minutes later.
+
+### A hawk that dives
+
+engine/patches/0476-iblis-hawk.patch; skill server do 193, Iblis: Scions' Carrion Hawk:
+
+- It picks the nearest enemy that the player has marked ("Hunter's Mark", engine/patches/0464) within `aurarangecalc` sub-tiles of him (25 without one). With none
+  marked, it takes the one he points at, or the nearest within 5 sub-tiles of the place.
+- `srvmissilea` is the bird, only a picture: give it no collision (`CollideType` 0). It sets out `calc1` sub-tiles from the enemy, on the player's side,
+  and flies through it. `calc2` frames after the cast the blow lands, wherever the enemy is by then: the skill's own physical damage, and a stun of
+  `auralencalc` frames by the game's rules for stuns. With `Vel` 22, a missile covers 10 sub-tiles in 11 frames.
+
+### A swarm of bats, and a buff on landing
+
+engine/patches/0477-iblis-night-wings.patch; Iblis: Scions' Night Wings and Tactical Advantage:
+
+- **A swarm.** Skill server do 194 takes every enemy that the player has marked ("Hunter's Mark", engine/patches/0464) within `aurarangecalc` sub-tiles of him
+  (20 without one), 24 at most. With none marked, it takes the one he points at, or the nearest within 5 sub-tiles of the place. For `auralencalc` frames each has the skill's
+  `auratargetstate`, for its look, and every `calc2` frames (10 without one) it takes the skill's own physical damage, of which the player gets
+  `calc1` percent as life. `srvmissilea` is a bat, only a picture (`CollideType` 0), that flies through it at each bite from another side.
+- **A buff on landing.** `skill_afterleap`, a stat that a mod adds to `itemstatcost.txt` by name. A passive skill gives it as its `passivestat1`; its value is the
+  level at which that skill's `sumskill1` is put on the player each time he lands from a leap (skill server do 77), as a buff of server do 18.
+
+### Homing arrows with each shot, and a mark on every enemy hit
+
+engine/patches/0478-iblis-homing-shots.patch; Iblis: Scions' Vengeance and The Great Hunt. Both are stats that a mod adds to `itemstatcost.txt` by name
+and a buff (skill server do 18) gives while it lasts:
+
+- `skill_homingshots`, as the buff's `aurastat1`, its value the buff's level. Each time the player attacks with a bow or a crossbow in hand, uses a skill with `decquant`, or
+  looses an arrow of a stream (sequence 27), `calc1` (8 at most) of the buff's `srvmissilea` fly as well, each at another enemy within `aurarangecalc` sub-tiles (20
+  without one), the nearest first and never the one aimed at. They use up no arrows. `calc2` is their enhanced damage, and the part of the weapon's damage they do is the
+  buff's `SrcDam`. The missile homes with `pSrvDoFunc` 7 and `pCltDoFunc` 74.
+- `skill_greathunt`, above 0: every monster that the player hits is marked ("Hunter's Mark", engine/patches/0464) if it isn't yet, by his skill that gives
+  `skill_markdamage`, at its level or at 1. The mark comes before the hit's stun of `skill_thrill` (0475), but after its own bonus to that hit.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
@@ -1953,6 +1997,11 @@ blow at it misses, and every arrow (a missile with `ToHit` and no `EType`) and e
 **Taunt on all around** (engine/patches/0612): `SkillTauntAround(nRange)`, from a `skill.cast` behaviour, does Diablo II's Taunt to every enemy within `nRange`
 sub-tiles that the caster sees, by the skill's own `aurafilter`, `auratargetstate` (`taunt`), `aurastat1` on and `auralencalc` (empty: for good), and
 returns how many. A monster whose monstats `switchai` is 0 can't be taunted.
+
+**The shield's own blow, thrown** (engine/patches/0613): `SkillShieldHit(nUnitType, nUnitId, nPercent)`, from a `skill.cast`, `missile.hit` or server `missile.move` behaviour,
+strikes an enemy with the shield the caster holds as Smite does, from any distance, `nPercent` more than its own damage, with no stun; it returns the damage.
+`SkillNextEnemy(nX, nY, nRange, nLastId, ...)` finds the enemy Chain Lightning would go to next. While a player of a class drawn as one whole sprite is in a state with
+the states.txt column **`ShieldAway`** 1 he is drawn without his shield, though he wears it. One such state is looked for.
 
 **A change of weapons** (engine/patches/0606): a `worn.effect` or `worn.item` behaviour is asked with **`IBLIS_WORN_SWITCH`** when the player has changed to his
 other set of weapons. From any of its events it may use **`WornState`** (a state for some frames with stats, or its end), **`WornStateLeft`**, **`WornStateLonger`** (its end
