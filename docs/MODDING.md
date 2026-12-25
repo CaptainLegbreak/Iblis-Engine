@@ -608,6 +608,17 @@ engine/patches/0484-iblis-crowns.patch; Iblis: Scions' Crown Theft and Regicide:
   chance to curse what it hits with Amplify Damage.
 - **`skill_regicide`**, a stat by name, from a passive: that percent more damage, of every kind, to champions, uniques, superuniques and bosses.
 
+### A crown shared, and carried in the weapon
+
+engine/patches/0485-iblis-stolen-crown.patch; Iblis: Scions' Stolen Crown and Crowned Blade. Both use the crown of the section above.
+
+- **The aura**: skill server do 200, on a row set up as Might's (`aura`, `immediate`, `perdelay`, `aurafilter`, `aurarangecalc`). `calc1` is how many of the crown's modifiers it gives, `calc2` how many percent
+  stronger, and `calc3` the monumod.txt row it gives while its wearer has no crown. The amounts are the `crown` column's at the aura's level.
+- `aurastate` is the wearer's state and `auratargetstate` the others'; one who wears such an aura gets nothing from another's. The wearer's first modifier is not counted twice: he has the better of the aura's and
+  the theft skill's. With event function 52 in `auraevent1` and `auraevent2` a shared `skill_crowncurse` works for the others too.
+- **The weapon**: skill server do 201 on a passive skill with an `aurastate`. Its `EMin` and `EMax` go into his weapon's damage, shared evenly among the elements of all his crown's modifiers: `crownelem` in
+  monumod.txt, a column of the engine's own, `fire`, `ltng`, `cold` or `all`. With none of them, `calc1` percent of it as magic damage. `calc2` is the length of the cold in frames.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
