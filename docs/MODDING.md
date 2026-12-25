@@ -1903,6 +1903,11 @@ state and rules (a monster whose monstats `switchai` is 0 can't be), and returns
 **A burst from its first frame** (engine/patches/0609): a missile made with `SkillMissile` whose row has `LoopAnim` 0 starts at its first frame on
 the clients. Its pace there is `AnimSpeed`, in sixteenths of a frame each of the game's 25 a second.
 
+**A player turned to a statue** (engine/patches/0610): while a player is in a state with the states.txt column **`Statue`** 1 he can't walk, strike,
+cast, block or be thrown back, and is drawn standing still; the state's `colorpri` and `colorshift` give him a colour (73 is grey). It is meant for a state
+his own skill gives him; blows still hurt him, unless a `worn.effect` of a stat of the state takes them. One such state is looked for.
+`SkillStateSooner(nUnitType, nUnitId, szState, nFrames)`, from a `skill.cast` behaviour, ends a unit's state so many frames sooner.
+
 **A change of weapons** (engine/patches/0606): a `worn.effect` or `worn.item` behaviour is asked with **`IBLIS_WORN_SWITCH`** when the player has changed to his
 other set of weapons. From any of its events it may use **`WornState`** (a state for some frames with stats, or its end), **`WornStateLeft`**, **`WornStateLonger`** (its end
 put off, to at most so many frames from now) and **`WornOverlay`** (an overlay.txt picture once). The stat asked for may come from a passive skill as well as an item.
