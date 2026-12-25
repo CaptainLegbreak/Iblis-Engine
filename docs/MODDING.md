@@ -491,6 +491,27 @@ engine/patches/0474-iblis-companions.patch; Iblis: Scions' Vault and Companion:
 - **Fetching gold.** `monstats.txt` `fetchgold`: a pet with the AI `Totem` runs to gold on the ground within so many sub-tiles of its owner and
   picks it up for him, but not gold that a player dropped.
 
+### The first hit on a new mark, and criticals in the dark
+
+engine/patches/0475-iblis-thrill-and-night.patch; Iblis: Scions' Thrill of the Hunt and Night Stalker. Both are stats that a mod adds to
+`itemstatcost.txt` by name and a passive skill gives, and both need a mark ("Hunter's Mark", engine/patches/0464):
+
+- `skill_thrill`: a player's first hit on an enemy he has newly marked stuns it for so many frames, by the game's own rules for stuns (never a
+  boss, 10 s at most). Renewing a mark doesn't bring it back. The burst of a marked enemy's death is a hit on those that it marks.
+- `skill_nightcritical`: so many percent more chance of a critical strike with his weapon on an enemy he has marked, rolled beside his others. It
+  counts where `levels.txt` has `IsInside`, from sunset to sunrise elsewhere (while the camps' lamps burn), and in Act II's eclipse. A game starts at noon, and the
+  sun sets about 14 minutes later.
+
+### A hawk that dives
+
+engine/patches/0476-iblis-hawk.patch; skill server do 193, Iblis: Scions' Carrion Hawk:
+
+- It picks the nearest enemy that the player has marked ("Hunter's Mark", engine/patches/0464) within `aurarangecalc` sub-tiles of him (25 without one). With none
+  marked, it takes the one he points at, or the nearest within 5 sub-tiles of the place.
+- `srvmissilea` is the bird, only a picture: give it no collision (`CollideType` 0). It sets out `calc1` sub-tiles from the enemy, on the player's side,
+  and flies through it. `calc2` frames after the cast the blow lands, wherever the enemy is by then: the skill's own physical damage, and a stun of
+  `auralencalc` frames by the game's rules for stuns. With `Vel` 22, a missile covers 10 sub-tiles in 11 frames.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
@@ -1845,6 +1866,12 @@ Three things that work together (engine/patches/0504 to 0506); Iblis: Unearthed 
   and class skills; up to a number of its affixes, picked at random, are rolled again with their lowest values raised;
   properties are added. 1.14d's save has no room for a tempered item's affixes, only for what they give, so the level they
   need is put on the item as `item_levelreq`.
+  With `bJewelSocket` (engine/patches/0529) an item whose base can hold no socket, such as a ring, an amulet or a belt, gets
+  one that takes a jewel only; a mod's string `ItemJewelSocket` ("Socketed for a Jewel") says so in its text. The level a
+  tempered item asks for is the higher of its own and its fillers'.
+- **Recipes that count.** In cubemain.txt an `op` on a stat of the first item (15 to 26; 16 is "no more than `value`") takes the
+  stat's name in `param` (engine/patches/0529), so a mod's own stat can stop a recipe: Iblis: Unearthed's upgrades of a
+  tempered item each add 1 to such a stat, and ask that it be 4 or less.
 - **`worn.effect`**, registered as `worn:<Stat>`, is asked when a player whose worn items give him that stat hits, is hit,
   is about to block, blocks, kills, drinks a potion or dies. It can scale the damage or the potion, change the chance to
   block, keep the potion, heal, stun or destroy the item (`IblisWornEffect`, `WornHeal`, `WornStun`, `WornDestroy`).
