@@ -441,6 +441,17 @@ it hits by its skill's `calc1` percent (less on a boss or a player) for `auralen
 starts the time again. `CollideKill` says whether it ends there or flies on. Fan of Knives throws a ring of them with skill
 server do 154 and client do 99, `calc2` the count (a power of two).
 
+### A snare, and a blast's own size
+
+engine/patches/0471-iblis-root-snare.patch; Iblis: Scions' Root Snare and Grenadier:
+
+- **A snare.** Skill server do 188, for a player or (as Root Snare) a trap's own skill: the target, or the enemy nearest within
+  `aurarangecalc` sub-tiles, is slowed by `calc1` percent in `auratargetstate` and stunned where it stands, both for `auralencalc` frames (250 at
+  most). A boss is only slowed. The player, or the owner of the pet, marks it by his skill whose first `aurastat` is `skill_markdamage`, at his level in it, 1 at least.
+- **Bouncing throws.** Skill server do 43 and client do 5 spread missiles with server hit 66 (above) by the skill's `calc1` instead
+  of its `aurarangecalc`, so a last row with no `sHitPar1` can take its blast's size from `aurarangecalc`.
+- **Marks and pets.** `skill_markdamage` counts for the hunter's pets and traps as well.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
