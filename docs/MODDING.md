@@ -1446,6 +1446,13 @@ them by their place among a class's thirty; for a class with another number of s
 30), from the nearest tier below when the one rolled has none left. An item a behaviour names gets them too, though it has
 no other skills of the game's own (0326).
 
+**A mod's townsperson who hires men out** (engine/patches/0535-mod-hirers.patch) needs no code: add rows to hireling.txt (`Version` 100) with his monstats.txt Id
+as `Seller`, and a click on him opens Diablo II's hire menu, with the player's fallen man to bring back above it. `Class`, the man's own monster, may be an Id
+too. Give the rows an `Act` no shipped hireling has (4), `Id`s of their own past 29, each Id's rows together and the Ids going up, and `NameFirst` and
+`NameLast` two strings of the mod's with the names between them next to one another in its file: more than ten, at most 69. A character's save keeps the
+Id and the name's number, so keep the Ids, and keep the names first in the mod's strings. Until a mod's own mercenary body is taught to them, the item rules and the
+portrait know only 1.14d's mercenary classes (271, 338, 359, 560 and 561).
+
 **Diablo II's trade window for a mod's townsperson** (engine/patches/0290-mod-traders.patch), from a `quest.event`
 behaviour, such as a row of the box above. `TradeBegin(npcId)` empties the player's own stock at him, `TradeAdd(&item,
 seed, tag, flags)` puts an item in it, written as a `monster.drop` behaviour writes one (`IblisMonsterDrop`: rares and
