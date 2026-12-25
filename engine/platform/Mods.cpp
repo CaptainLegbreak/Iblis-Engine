@@ -2951,6 +2951,7 @@ extern "C" int IBLIS_WornStateLeft(const char* szState);
 extern "C" int IBLIS_WornStateLonger(const char* szState, int nAdd, int nMost);
 extern "C" int IBLIS_WornOverlay(const char* szOverlay, int bTarget);
 extern "C" int IBLIS_SkillBlindFront(int nX, int nY, int nRange, int nParts, int nFrames);   // 0608
+extern "C" int IBLIS_SkillStateSooner(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames);   // 0610
 extern "C" int IBLIS_WornEnhance(int nAdd, int nMost, int nBreak);
 extern "C" int IBLIS_SkillWears(const char* szStat, int nValue);
 extern "C" int IBLIS_SkillAs(const char* szSkill, int nLevel);   // 0600
@@ -3307,6 +3308,7 @@ void LoadNatives(ModState& tState)
         tEngine.WornStateLonger = &IBLIS_WornStateLonger;
         tEngine.WornOverlay = &IBLIS_WornOverlay;
         tEngine.SkillBlindFront = &IBLIS_SkillBlindFront;   // 0608
+        tEngine.SkillStateSooner = &IBLIS_SkillStateSooner;   // 0610
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
         tEngine.QuestPlayerItem = &QuestPlayerItem;
@@ -6178,6 +6180,7 @@ static const char* const kStrColumns[][2] = {
     { "skills", "surestat" },       // 0299
     { "states", "arrowmissile" },   // 0600
     { "states", "unseen" },         // 0601
+    { "states", "statue" },         // 0610
     { "monstats", "consumestat1" }, { "monstats", "consumepar1" }, { "monstats", "consumecalc1" },
     { "monstats", "consumestat2" }, { "monstats", "consumepar2" }, { "monstats", "consumecalc2" },
     { "monstats", "consumestat3" }, { "monstats", "consumepar3" }, { "monstats", "consumecalc3" },
@@ -6489,7 +6492,7 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
         return Lower(sColumn) == "diablocloneweight";
     if (sTable == "states")   // D2R's states.txt sunderfull and sunder-res-reduce (IBLIS_ModStateSunderFlags), the engine's showitems
         return Lower(sColumn) == "sunderfull" || Lower(sColumn) == "sunder-res-reduce" || Lower(sColumn) == "showitems"
-            || Lower(sColumn) == "arrowmissile" || Lower(sColumn) == "unseen";   // 0600, 0601
+            || Lower(sColumn) == "arrowmissile" || Lower(sColumn) == "unseen" || Lower(sColumn) == "statue";   // 0600, 0601, 0610
     if (sTable != "skills")
         return false;
     const std::string sName = Lower(sColumn);
