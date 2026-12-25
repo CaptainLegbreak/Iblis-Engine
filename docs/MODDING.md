@@ -1792,7 +1792,8 @@ Diablo II: Terror's End is completed for those near him and their party, and Tyr
 (misc.txt; copy `mss`, with `quest` 24, Terror's End's number and one, and `questdiffcheck` 1). One falls for each player his death would
 have completed the quest for who hasn't one. Each destroys his own on the Hellforge, laid on the anvil and struck three times with the
 Hellforge Hammer, which completes Terror's End for him and gives gems and a rune as Mephisto's stone does. The stone leaves his pack only
-with the last blow. A player keeps the hammer until he has destroyed both, and the forge is ready again after each stone.
+with the last blow. A player keeps the hammer until he has destroyed both, and the forge is ready again after each stone. If he
+loses it, Hephasto has another for him in a later game (engine/patches/0530-hammer-again.patch); he drops one for each player who needs one (0532).
 The Lord of Destruction only: in a classic game his death does what it always did.
 
 
@@ -2016,6 +2017,10 @@ returns how many. A monster whose monstats `switchai` is 0 can't be taunted.
 strikes an enemy with the shield the caster holds as Smite does, from any distance, `nPercent` more than its own damage, with no stun; it returns the damage.
 `SkillNextEnemy(nX, nY, nRange, nLastId, ...)` finds the enemy Chain Lightning would go to next. While a player of a class drawn as one whole sprite is in a state with
 the states.txt column **`ShieldAway`** 1 he is drawn without his shield, though he wears it. One such state is looked for.
+
+**A missile thrown in an arc** (engine/patches/0614): `MissileLob(nPixels)`, once, from a `missile.move` behaviour's first frame, has the missile drawn higher on its way
+from where it is to where it is headed, `nPixels` at the middle. Only the picture rises: what it hits is on the ground, and the behaviour ends it where it lands
+(a row with `CollideType` 6 stops at walls only). A missile whose `iblisfloor` (0274) is 1 lies under everyone in Diablo I's places too.
 
 **A change of weapons** (engine/patches/0606): a `worn.effect` or `worn.item` behaviour is asked with **`IBLIS_WORN_SWITCH`** when the player has changed to his
 other set of weapons. From any of its events it may use **`WornState`** (a state for some frames with stats, or its end), **`WornStateLeft`**, **`WornStateLonger`** (its end
