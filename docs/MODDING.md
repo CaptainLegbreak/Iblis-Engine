@@ -512,6 +512,17 @@ engine/patches/0476-iblis-hawk.patch; skill server do 193, Iblis: Scions' Carrio
   and flies through it. `calc2` frames after the cast the blow lands, wherever the enemy is by then: the skill's own physical damage, and a stun of
   `auralencalc` frames by the game's rules for stuns. With `Vel` 22, a missile covers 10 sub-tiles in 11 frames.
 
+### A swarm of bats, and a buff on landing
+
+engine/patches/0477-iblis-night-wings.patch; Iblis: Scions' Night Wings and Tactical Advantage:
+
+- **A swarm.** Skill server do 194 takes every enemy that the player has marked ("Hunter's Mark", engine/patches/0464) within `aurarangecalc` sub-tiles of him
+  (20 without one), 24 at most. With none marked, it takes the one he points at, or the nearest within 5 sub-tiles of the place. For `auralencalc` frames each has the skill's
+  `auratargetstate`, for its look, and every `calc2` frames (10 without one) it takes the skill's own physical damage, of which the player gets
+  `calc1` percent as life. `srvmissilea` is a bat, only a picture (`CollideType` 0), that flies through it at each bite from another side.
+- **A buff on landing.** `skill_afterleap`, a stat that a mod adds to `itemstatcost.txt` by name. A passive skill gives it as its `passivestat1`; its value is the
+  level at which that skill's `sumskill1` is put on the player each time he lands from a leap (skill server do 77), as a buff of server do 18.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
