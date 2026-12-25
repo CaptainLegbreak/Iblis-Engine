@@ -262,6 +262,7 @@ struct ModMazePiece
     std::vector<std::string> aThen;     // "then": more pieces past it, each on the same side of the one before (0516)
     int nSide = 0;
     bool bFar = false;
+    bool bWayIn = false;                // "wayIn": as far from the way out as there is room (0524)
     int nFill = 0;
 };
 // "mazeRooms": the rooms a mod's maze is made of (0518): the lvlprest.txt Name of the room open on sides s (W, E, EW, S ...
@@ -397,6 +398,8 @@ struct Mod
     std::vector<ModPull> aPulls;        // "pulls": skills whose missiles pull (IBLIS_ModPull...)
     std::vector<std::pair<std::string, std::vector<std::string>>> aCinematics;   // "cinematics": name -> movies (0169)
     std::vector<std::string> aCinematicTitles;   // each cinematic's "title" (a string key), "" for none: on the menu's tab (0171)
+    std::vector<std::string> aWaypoints;         // "waypoints": the levels, in order, on their act's page of the waypoint panel (0524)
+    int nWaypointAct = 0;
     std::string sDiabloIn;                       // "diabloIn": the level (levels.txt Name) Diablo waits in, not the Chaos Sanctuary (0520)
     std::string sDiabloStone;                    // "diabloStone": the soulstone he drops, by its item code (0521)
     std::string sCinematicsTab;                  // "cinematicsTab": the main menu's cinematics tab of its own, a string key (0171)
@@ -1504,6 +1507,21 @@ void ReadManifest(Mod& tMod)
             Fail("The mod \"" + tMod.sId + "\": \"cinematicsTab\" in manifest.json is a string key, the tab's name.");
         tMod.sCinematicsTab = pTab->sValue;
     }
+    if (const Json* pWaypoints = tManifest.Get("waypoints"))   // 0524
+    {
+        const std::string sWhat = "The mod \"" + tMod.sId + "\": \"waypoints\" in manifest.json has an \"act\", 1 to 5, and \"levels\", one to nine of them by their levels.txt Names.";
+        const Json* pAct = pWaypoints->eType == Json::Object ? pWaypoints->Get("act") : nullptr;
+        const Json* pLevels = pWaypoints->eType == Json::Object ? pWaypoints->Get("levels") : nullptr;
+        if (!pAct || pAct->eType != Json::Number || pAct->fValue < 1 || pAct->fValue > 5 || !pLevels || pLevels->eType != Json::Array || pLevels->aItems.empty() || pLevels->aItems.size() > 9)
+            Fail(sWhat);
+        tMod.nWaypointAct = (int)pAct->fValue - 1;
+        for (const Json& tItem : pLevels->aItems)
+        {
+            if (tItem.eType != Json::String || tItem.sValue.empty())
+                Fail(sWhat);
+            tMod.aWaypoints.push_back(tItem.sValue);
+        }
+    }
     if (const Json* pDiablo = tManifest.Get("diabloIn"))   // 0520
     {
         if (pDiablo->eType != Json::String || pDiablo->sValue.empty())
@@ -1573,6 +1591,12 @@ void ReadManifest(Mod& tMod)
                 if (pFar->eType != Json::Bool)
                     Fail(sWho + ": \"wayOut\" is true or false.");
                 tPiece.bFar = pFar->bValue;
+            }
+            if (const Json* pWayIn = tItem.Get("wayIn"))   // 0524
+            {
+                if (pWayIn->eType != Json::Bool || (pWayIn->bValue && tPiece.bFar))
+                    Fail(sWho + ": \"wayIn\" is true or false, for a piece that is no \"wayOut\".");
+                tPiece.bWayIn = pWayIn->bValue;
             }
             if (const Json* pThen = tItem.Get("then"))   // 0516
             {
@@ -9474,7 +9498,7 @@ extern "C" int IBLIS_ModMazePiece(int nLevelId, int nIndex, int* pnPiece, int* p
             {
                 *pnPiece = PresetByName(*pMod, "mazePieces", tPiece.sPiece);
                 *pnSide = tPiece.nSide;
-                *pbFar = tPiece.bFar;
+                *pbFar = tPiece.bWayIn ? 2 : tPiece.bFar;
                 return 1;
             }
     return 0;
@@ -9492,6 +9516,25 @@ extern "C" int IBLIS_ModMazeRoom(int nLevelId, int nSides)
             if (LevelIdByName(tRooms.sLevel) == nLevelId)
                 return PresetByName(*pMod, "mazeRooms", tRooms.sRooms + aszSides[nSides]);
     return 0;
+}
+
+// The nRow-th level on the waypoint panel's page of act nAct, 0 first ("waypoints"; engine/patches/0524): its id, 0 past the last,
+// -1 where no mod says and the page is Diablo II's own
+extern "C" int IBLIS_ModWaypoint(int nAct, int nRow)
+{
+    if (!State().bActive)
+        return -1;
+    for (const auto& pMod : State().aMods)
+        if (!pMod->aWaypoints.empty() && pMod->nWaypointAct == nAct)
+        {
+            if (nRow >= (int)pMod->aWaypoints.size())
+                return 0;
+            const int nLevelId = LevelIdByName(pMod->aWaypoints[nRow]);
+            if (nLevelId <= 0)
+                Fail("The mod \"" + pMod->sId + "\": \"waypoints\" names no level, " + pMod->aWaypoints[nRow] + ".");
+            return nLevelId;
+        }
+    return -1;
 }
 
 // The level Diablo waits in ("diabloIn"; engine/patches/0520), 0 for the Chaos Sanctuary
