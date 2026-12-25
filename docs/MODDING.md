@@ -560,6 +560,16 @@ engine/patches/0480-iblis-borrowed-hide.patch; Iblis: Scions' Borrowed Hide and 
 - The monster is kept in the mod's stat `skill_copyfrom` (its row in monstats.txt and 1; `Saved` 1, `CSvBits` 10).
 - **The stat `skill_copyperlevel`**: hundredths of a percent of damage to copies for each level the player has, added to `skill_copydamage`.
 
+### A copied skill bound to the weapon
+
+engine/patches/0481-iblis-bound-copy.patch; Iblis: Scions' Imprint Weapon, on top of "Skills copied from monsters":
+
+- **Skill server do 197** binds the player's latest copy, or, with one bound already, the next one he holds. Only a skill with `ItemEffect` can be bound, as only those
+  can be cast by an item in 1.14d. The buff (`aurastate`, `auralencalc`) keeps the copy's Id in the mod's stat `skill_boundcopy`. The mod strings `iblis_bind_got`
+  (the skill's name follows it) and `iblis_bind_none` are shown over his head.
+- **Event function 51**, for the row's `auraevent1` to `auraevent3` (`domeleedamage`, `domissiledamage`): each hit of the weapon has a `calc1` percent chance to cast the bound copy at
+  what it hit, at the copy's level and for no mana. The copy's own hits don't count, and nothing is cast once a newer copy has taken its place.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
