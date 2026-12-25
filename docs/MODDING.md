@@ -581,6 +581,16 @@ engine/patches/0482-iblis-echo-copy.patch; Iblis: Scions' Echo Cast and Deep Imp
 - `skill_copygear`, from a passive: that percent of the damage the player's gear adds to his blows is added to his copies of the same element, after their own bonuses. It counts as
   the skill's base damage does (its `HitShift`), so a skill that burns over time adds it over time. The gear's levels to skills of the element (`item_elemskill`) count for copies too.
 
+### A copied skill for a buff, and all copied skills at once
+
+engine/patches/0483-iblis-open-library.patch; Iblis: Scions' Devour Imprint and Open Library, on top of "Skills copied from monsters":
+
+- **Skill server do 198** destroys the player's oldest copy and gives him `aurastate` for `auralencalc` frames: `calc1` percent more damage with skills of the copy's element and `calc2`
+  percent resistance to it (a third of that for magic). For a copy with no element, a curse for one, `calc1` is his weapon's damage and a third of `calc2` his physical
+  resistance. The mod strings `iblis_devour_got` (the skill's name follows it) and `iblis_devour_none` are shown over his head.
+- **The stat `skill_openlibrary`**, above 0 from a buff (skill server do 18): each copy he casts has his others cast as well, 4 frames apart, at the same enemy or place, at their own level
+  and for no mana. Buffs, Teleport and copies without `ItemEffect` (the held ones) are left out.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
