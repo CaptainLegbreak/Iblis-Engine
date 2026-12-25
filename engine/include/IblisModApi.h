@@ -637,6 +637,8 @@ typedef struct IblisTemper
     /* properties.txt codes with the values they take: "addxp=10;mag%=-10;gethit-skill:Poison Nova=25,20" (after a colon
      * the property's parameter, a skill's name or a number; after "=" its min, and its max after a comma) */
     const char* szProperties;
+    /* since engine/patches/0529 */
+    int bJewelSocket;           /* 1 gives an item whose base can't hold sockets (a ring, an amulet, a belt) one, for a jewel only */
 } IblisTemper;
 
 /* "worn.effect" (engine/patches/0505): registered as "worn:<an itemstatcost.txt Stat>", it is asked on the server when

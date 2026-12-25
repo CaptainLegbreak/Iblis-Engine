@@ -1845,6 +1845,12 @@ Three things that work together (engine/patches/0504 to 0506); Iblis: Unearthed 
   and class skills; up to a number of its affixes, picked at random, are rolled again with their lowest values raised;
   properties are added. 1.14d's save has no room for a tempered item's affixes, only for what they give, so the level they
   need is put on the item as `item_levelreq`.
+  With `bJewelSocket` (engine/patches/0529) an item whose base can hold no socket, such as a ring, an amulet or a belt, gets
+  one that takes a jewel only; a mod's string `ItemJewelSocket` ("Socketed for a Jewel") says so in its text. The level a
+  tempered item asks for is the higher of its own and its fillers'.
+- **Recipes that count.** In cubemain.txt an `op` on a stat of the first item (15 to 26; 16 is "no more than `value`") takes the
+  stat's name in `param` (engine/patches/0529), so a mod's own stat can stop a recipe: Iblis: Unearthed's upgrades of a
+  tempered item each add 1 to such a stat, and ask that it be 4 or less.
 - **`worn.effect`**, registered as `worn:<Stat>`, is asked when a player whose worn items give him that stat hits, is hit,
   is about to block, blocks, kills, drinks a potion or dies. It can scale the damage or the potion, change the chance to
   block, keep the potion, heal, stun or destroy the item (`IblisWornEffect`, `WornHeal`, `WornStun`, `WornDestroy`).
