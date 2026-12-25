@@ -1870,6 +1870,11 @@ Three things that work together (engine/patches/0504 to 0506); Iblis: Unearthed 
   while another is worn, on either weapon set: the first has to come off. `temperedColor` is the colour of a tempered item's
   name (11 purple; Diablo II's own is 10, dark green). The first mod in the load order with `"itemEffects"` has it.
 
+- **As he casts, and each second** (engine/patches/0527): `IBLIS_WORN_CAST` comes as he is about to pay for a skill that costs mana, his target the
+  other unit if he has one; `nDamage` is the cost and `nPercent` scales it (0: free, though he must have the mana to begin it).
+  `IBLIS_WORN_SECOND` comes once a second while he lives. Every event says whether it is night in his act (`bNight`); for a potion,
+  `bAtOnce` has one that heals over time give all its life now. `WornCharm(frames)` wins the other unit, a monster, over for a time as Mind
+  Blast does (not a boss, a champion or a unique), and `WornNear(range, state, frames, stats)` puts a state with stats on every enemy near him.
 - **`worn.item`** (engine/patches/0292), named alike, is asked once for each different value of the stat among the items he
   wears, with that value, so one stat can hold a different effect in each item (a mod's uniques, each with its own number), and
   their texts come from `"itemEffects"` without `once`. Both kinds can also draw a number (`WornRandom`), read a stat of his or

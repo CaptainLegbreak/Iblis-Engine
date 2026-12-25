@@ -651,6 +651,10 @@ typedef struct IblisTemper
 #define IBLIS_WORN_BLOCKCHANCE 7    /* his chance to block a blow or missile is about to be rolled: nPercent is the chance
                                      * itself, in and out (Diablo II's items can't keep a negative block bonus) */
 #define IBLIS_WORN_SWITCH 8     /* he has changed to his other set of weapons (engine/patches/0606) */
+#define IBLIS_WORN_CAST 9       /* he is about to pay for a skill that costs mana, his target the other unit if he has one: nDamage is the
+                                 * cost in 256ths, and nPercent scales it (engine/patches/0527) */
+#define IBLIS_WORN_SECOND 10    /* a second has passed, the wearer alive (0527) */
+
 typedef struct IblisWornEffect
 {
     int nSize;                  /* sizeof(IblisWornEffect) as the engine fills it */
@@ -673,6 +677,9 @@ typedef struct IblisWornEffect
     int* pMemory;               /* eight ints kept for this player and stat while the game runs, 0 at first */
     /* since engine/patches/0292 (check nSize covers them) */
     int bTargetUndead, bTargetDemon;        /* what kind of monster the other unit is */
+    /* since engine/patches/0527 (check nSize covers them) */
+    int bNight;                 /* it is night in his act, as Diablo II's clock has it */
+    int bAtOnce;                /* POTION: out, 1 has a potion that heals over time give all its life now */
 } IblisWornEffect;
 typedef void (*IblisWornEffectFn)(IblisWornEffect* pEffect);
 /* "worn.item" (engine/patches/0292): as worn.effect, and named alike, but asked once for each different value of the stat
@@ -1193,6 +1200,11 @@ typedef struct IblisEngine
     /* engine/patches/0610, from a skill.cast behaviour: the unit's state szState ends nFrames sooner, at the soonest next frame (a state
      * that follows it, as SkillStates' second, keeps its own time). Returns the frames left of it, 0 when it hasn't the state. */
     int (*SkillStateSooner)(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames);
+    /* engine/patches/0527, from a worn.effect or worn.item behaviour. WornCharm: the other unit, a monster, fights for the wearer for
+     * nFrames, as Mind Blast wins one over (by its rules: not a boss, a champion or a unique). WornNear: a states.txt state for nFrames, with
+     * stats as SkillStates takes them, on every enemy of the wearer's within nRange sub-tiles. Returns how many. */
+    int (*WornCharm)(int nFrames);
+    int (*WornNear)(int nRange, const char* szState, int nFrames, const char* szStats);
 } IblisEngine;
 #define IBLIS_QUESTSTATE_DONE 0
 #define IBLIS_QUESTSTATE_REWARD 1
