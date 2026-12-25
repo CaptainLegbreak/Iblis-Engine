@@ -408,6 +408,18 @@ engine/patches/0467-spine-burst.patch; Iblis: Scions' Spine Burst and Sharpshoot
   blows and missiles that do physical damage. A critical strike by any of them starts it again.
 - Client do 18 shows `cltmissileb` from a crossbow, if the row has one, since this patch.
 
+### A rain of arrows, and an execution
+
+engine/patches/0468-execution.patch; Iblis: Scions' Rain of Vengeance and Execution Shot:
+
+- **A rain with a weapon's damage.** Blizzard's functions (skill do 28, its centre's server do 10 and client do 13) scatter any missile in the
+  skill's `calc1` sub-tiles, one every `calc2` frames. A falling row with `SrcDamage` does the weapon's damage; with server hit
+  function 64 the skill's `calc3` percent more.
+- **An execution.** A missile with server hit function 65 does the skill's `calc2` percent more, of all its damage, to a monster its
+  shooter marked (above): 100 is double. If the monster is dead a frame later, whoever killed it, the shooter marks the nearest
+  enemy within `aurarangecalc` sub-tiles of where it was hit, by the skill whose first `aurastat` is `skill_markdamage`, at his level in it, 1 at
+  least. For a missile that does not pierce.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
