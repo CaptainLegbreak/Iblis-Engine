@@ -1205,6 +1205,9 @@ typedef struct IblisEngine
      * stats as SkillStates takes them, on every enemy of the wearer's within nRange sub-tiles. Returns how many. */
     int (*WornCharm)(int nFrames);
     int (*WornNear)(int nRange, const char* szState, int nFrames, const char* szStats);
+    /* engine/patches/0612, from a skill.cast behaviour: Diablo II's Taunt on every enemy within nRange sub-tiles of the caster that he sees,
+     * by the skill's own row (aurafilter, auratargetstate, aurastat1 to 6). Returns how many are taunted. */
+    int (*SkillTauntAround)(int nRange);
 } IblisEngine;
 #define IBLIS_QUESTSTATE_DONE 0
 #define IBLIS_QUESTSTATE_REWARD 1
