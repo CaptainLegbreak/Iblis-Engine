@@ -570,6 +570,17 @@ engine/patches/0481-iblis-bound-copy.patch; Iblis: Scions' Imprint Weapon, on to
 - **Event function 51**, for the row's `auraevent1` to `auraevent3` (`domeleedamage`, `domissiledamage`): each hit of the weapon has a `calc1` percent chance to cast the bound copy at
   what it hit, at the copy's level and for no mana. The copy's own hits don't count, and nothing is cast once a newer copy has taken its place.
 
+### A copied skill cast twice, and copies that draw on gear
+
+engine/patches/0482-iblis-echo-copy.patch; Iblis: Scions' Echo Cast and Deep Imprint, on top of "Skills copied from monsters". Both are stats that a mod adds to
+`itemstatcost.txt` by name:
+
+- `skill_echocast`, as the `aurastat1` of a buff (skill server do 18): the next copy that the player casts goes off again 8 frames later, at the same enemy or place, at the same level and
+  for no mana, and the buff ends. The buff's other stats, `skill_copydamage` for one, count for both casts. Copies that a second cast adds nothing to
+  don't use it up: those without `ItemEffect` (the held ones), buffs, curses, Bone Wall, Bone Prison, Teleport and Shout.
+- `skill_copygear`, from a passive: that percent of the damage the player's gear adds to his blows is added to his copies of the same element, after their own bonuses. It counts as
+  the skill's base damage does (its `HitShift`), so a skill that burns over time adds it over time. The gear's levels to skills of the element (`item_elemskill`) count for copies too.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
