@@ -1935,6 +1935,9 @@ cast, block or be thrown back, and is drawn standing still; the state's `colorpr
 his own skill gives him; blows still hurt him, unless a `worn.effect` of a stat of the state takes them. One such state is looked for.
 `SkillStateSooner(nUnitType, nUnitId, szState, nFrames)`, from a `skill.cast` behaviour, ends a unit's state so many frames sooner.
 
+**A unit no blow touches** (engine/patches/0611): while the itemstatcost.txt stat **`state_untouched`** is above 0 on a unit (a state gives it), every melee
+blow at it misses, and every arrow (a missile with `ToHit` and no `EType`) and every other missile that carries no elemental damage. Spells reach it.
+
 **A change of weapons** (engine/patches/0606): a `worn.effect` or `worn.item` behaviour is asked with **`IBLIS_WORN_SWITCH`** when the player has changed to his
 other set of weapons. From any of its events it may use **`WornState`** (a state for some frames with stats, or its end), **`WornStateLeft`**, **`WornStateLonger`** (its end
 put off, to at most so many frames from now) and **`WornOverlay`** (an overlay.txt picture once). The stat asked for may come from a passive skill as well as an item.
