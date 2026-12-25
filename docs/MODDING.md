@@ -452,6 +452,18 @@ engine/patches/0471-iblis-root-snare.patch; Iblis: Scions' Root Snare and Grenad
   of its `aurarangecalc`, so a last row with no `sHitPar1` can take its blast's size from `aurarangecalc`.
 - **Marks and pets.** `skill_markdamage` counts for the hunter's pets and traps as well.
 
+### A blade that comes back, and a trap that draws enemies in
+
+engine/patches/0472-iblis-chakram-bell.patch; Iblis: Scions' Chakram and Bell Trap:
+
+- **A loop.** Skill server do 190 with client do 121 throws `srvmissilea` (`cltmissilea`) out to the target, 6 to 18 sub-tiles away, and back to
+  where it was thrown from, out on the right and back on the left. Give the row a `Range` long enough for the way there and back,
+  and no `CollideKill` for one that cuts through.
+- **A trap's missile.** Skill server do 189 leaves `srvmissilea` where its user stands. From a pet it is the owner's, so it outlasts the pet.
+- **Drawing in.** Missile server do 51 (the quicksand, above) with a `Param2` works every so many frames instead of every 10, draws in
+  monsters in the middle of a blow too, the nearest first, and takes them round what is in the way. Bosses stay where they are.
+- **Numbers.** `SKILLS_RegisterSrvDoFunction` takes skill server do functions up to 255 now (191 before).
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
