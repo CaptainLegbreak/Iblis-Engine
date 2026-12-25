@@ -2954,6 +2954,7 @@ extern "C" int IBLIS_WornCharm(int nFrames);   // 0527
 extern "C" int IBLIS_WornNear(int nRange, const char* szState, int nFrames, const char* szStats);
 extern "C" int IBLIS_SkillBlindFront(int nX, int nY, int nRange, int nParts, int nFrames);   // 0608
 extern "C" int IBLIS_SkillStateSooner(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames);   // 0610
+extern "C" int IBLIS_SkillTauntAround(int nRange);   // 0612
 extern "C" int IBLIS_WornEnhance(int nAdd, int nMost, int nBreak);
 extern "C" int IBLIS_SkillWears(const char* szStat, int nValue);
 extern "C" int IBLIS_SkillAs(const char* szSkill, int nLevel);   // 0600
@@ -3313,6 +3314,7 @@ void LoadNatives(ModState& tState)
         tEngine.SkillStateSooner = &IBLIS_SkillStateSooner;   // 0610
         tEngine.WornCharm = &IBLIS_WornCharm;   // 0527
         tEngine.WornNear = &IBLIS_WornNear;
+        tEngine.SkillTauntAround = &IBLIS_SkillTauntAround;   // 0612
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
         tEngine.QuestPlayerItem = &QuestPlayerItem;
