@@ -619,6 +619,18 @@ engine/patches/0485-iblis-stolen-crown.patch; Iblis: Scions' Stolen Crown and Cr
 - **The weapon**: skill server do 201 on a passive skill with an `aurastate`. Its `EMin` and `EMax` go into his weapon's damage, shared evenly among the elements of all his crown's modifiers: `crownelem` in
   monumod.txt, a column of the engine's own, `fire`, `ltng`, `cold` or `all`. With none of them, `calc1` percent of it as magic damage. `calc2` is the length of the cold in frames.
 
+### A unique's aura, stolen, and a strike that steals life
+
+engine/patches/0486-iblis-aura-theft.patch; Iblis: Scions' Aura Theft and Mosquito's Kiss:
+
+- **The theft** is the held cast of "Skills copied from monsters" with skill server do 202 instead of 195 (start 71, client start 15 and do 122, `calc1`, `calc2` and `calc4` as there). It takes the aura of a
+  champion, unique or superunique with the Aura Enchanted modifier: whichever of the Paladin's auras is among its skills. The monster keeps its own.
+- **The aura** is kept as a skill id in a stat that the mod adds, `skill_crownaura` (`Saved` 1, `CSvBits` 9); a new one takes its place. For as long as he has the skill he wears it at level `calc3`, as
+  an item's aura is worn, so beside the aura of his right button. `blvl` in `calc3` is his hard points alone.
+- `srvoverlay` plays on him when he takes one. The mod strings `iblis_aura_got` and `iblis_aura_none` are what he sees.
+- **The strike**: skill server start 72 is start 32 (Bash) and also steals `aurastatcalc1` percent of the blow's damage as life, under the rules of an item's life steal. Do 203 is do 2 and also
+  gives back `aurastatcalc2` mana for a hit, whatever was hit.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
