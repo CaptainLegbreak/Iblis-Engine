@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Client/UI/npcmenu.cpp b/Source/D2Client/UI/npcmenu.cpp
---- a/Source/D2Client/UI/npcmenu.cpp	2026-12-26 09:02:02.098238397 -0800
-+++ b/Source/D2Client/UI/npcmenu.cpp	2026-12-26 09:02:02.100028099 -0800
+--- a/Source/D2Client/UI/npcmenu.cpp	2026-12-26 09:44:00.780417317 -0800
++++ b/Source/D2Client/UI/npcmenu.cpp	2026-12-26 09:44:00.781406594 -0800
 @@ -2566,9 +2566,13 @@
  
  // 0x004B45D0
@@ -121,8 +121,8 @@ diff -ruN a/Source/D2Client/UI/npcmenu.cpp b/Source/D2Client/UI/npcmenu.cpp
      {
          gtNpcMenu.nMenuState = 0;
 diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
---- a/Source/D2Client/UI/panel.cpp	2026-12-26 09:02:02.100339119 -0800
-+++ b/Source/D2Client/UI/panel.cpp	2026-12-26 09:02:02.100807358 -0800
+--- a/Source/D2Client/UI/panel.cpp	2026-12-26 09:44:00.781831674 -0800
++++ b/Source/D2Client/UI/panel.cpp	2026-12-26 09:44:00.782210929 -0800
 @@ -2714,8 +2714,10 @@
      return IBLIS_ModUiFontTable(nLevelId, "questLogFontTable", gtIblisStore.aFrame, gtIblisStore.aAdvance);
  }
@@ -159,8 +159,8 @@ diff -ruN a/Source/D2Client/UI/panel.cpp b/Source/D2Client/UI/panel.cpp
      }
      if (gtIblisStore.bScroll)
 diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
---- a/Source/D2Game/GAME/Clients.cpp	2026-12-26 09:02:02.101120057 -0800
-+++ b/Source/D2Game/GAME/Clients.cpp	2026-12-26 09:02:02.101762378 -0800
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-26 09:44:00.782721941 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-26 09:44:00.783397336 -0800
 @@ -935,6 +935,9 @@
      int (*pfnMonsterState)(void* pGame, int nLevelId, const char* szMonster, const char* szState, int bSet);
      // since 0523: a treasure class dropped by the event's unit
@@ -171,7 +171,7 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
  };
  extern "C" int IBLIS_QuestMissileAt(void* pG, void* pO, const char* szMissile, int nX, int nY);   // SKILLS/Skills.cpp (0346)
  extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
-@@ -980,6 +983,29 @@
+@@ -980,6 +983,30 @@
      return pRoom && IBLIS_SpawnPlannedMonster(pGame, pRoom, nX, nY, nMonsterId) ? 1 : 0;   // Iblis Engine: on its square (0373)
  }
  // Iblis Engine: a quest's drop by treasure class, where the event's unit is, as a boss's own on his quest kill (0523)
@@ -193,7 +193,8 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
 +        return -1;
 +    D2MonsterRegionStrc* pRegion = MONSTERREGION_GetMonsterRegionFromLevelId(pGame->pMonReg, nLevelId);
 +    const int nAct = DRLG_GetActNoFromLevelId(nLevelId);
-+    if (!pRegion || !pGame->pAct[nAct] || DUNGEON_GetNumberOfPopulatedRoomsInLevel(pGame->pAct[nAct], nLevelId) > pRegion->nCount)
++    if (!pRegion || !pGame->pAct[nAct] || !pRegion->nCount   // nobody has been there: its rooms aren't made, and count as none
++        || DUNGEON_GetNumberOfPopulatedRoomsInLevel(pGame->pAct[nAct], nLevelId) > pRegion->nCount)
 +        return -1;
 +    const int nLeft = (int)pRegion->dwMonSpawnCount - (int)pRegion->dwMonKillCount;
 +    return nLeft > 0 ? nLeft : 0;
@@ -201,7 +202,7 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
  static int IBLIS_QuestTreasureSide(void* pG, void* pA, void* pP, const char* szTreasure)
  {
      D2UnitStrc* pAt = (D2UnitStrc*)pA;
-@@ -1442,7 +1468,7 @@
+@@ -1442,7 +1469,7 @@
                               &IBLIS_QuestGiveItemSide, &IBLIS_QuestKillSide, &IBLIS_QuestStatSide, &IBLIS_ItemBytes,
                               &IBLIS_QuestItemLaySide, &IBLIS_QuestMissileAt, &IBLIS_QuestPictureSide, &IBLIS_QuestObjectSide,
                               &IBLIS_QuestLeaveSide, &IBLIS_QuestPanelSide, &IBLIS_QuestStateSide, &IBLIS_QuestMonsterStateSide,
@@ -210,7 +211,7 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
      IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
      IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
          pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
-@@ -1817,16 +1843,31 @@
+@@ -1817,16 +1844,31 @@
      {
          // Iblis Engine: once a game, the player is in it with his character loaded: the join event, for his quest
          // log (0139)
@@ -245,8 +246,8 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
              // the map places' square sets as they stand, before the join event sets them again (0148)
              for (int nLevelId = 137; nLevelId < sgptDataTables->nLevelsTxtRecordCount; ++nLevelId)
 diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
---- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-26 09:02:02.102103023 -0800
-+++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-26 09:02:02.102811550 -0800
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-26 09:44:00.784088713 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-26 09:44:00.784884495 -0800
 @@ -3999,12 +3999,25 @@
  // a unit's overhead chat (packet 0x26, type 5), to his own client: Diablo's messages (a shrine's "You feel stronger.")
  #include "D2Packets.h"
