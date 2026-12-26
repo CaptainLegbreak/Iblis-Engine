@@ -2131,6 +2131,10 @@ cast, block or be thrown back, and is drawn standing still; the state's `colorpr
 his own skill gives him; blows still hurt him, unless a `worn.effect` of a stat of the state takes them. One such state is looked for.
 `SkillStateSooner(nUnitType, nUnitId, szState, nFrames)`, from a `skill.cast` behaviour, ends a unit's state so many frames sooner.
 
+**A unit made of light** (engine/patches/0619): while a unit is in a state with the states.txt column **`LightRamp`**, 2 to 8 colours from dark to bright (`"4,12,76;120,130,250;255,255,255"`), its
+picture is drawn in those colours by its own brightness, whatever it wears, at full light. The brightness runs through it in waves, a little over a second each, and it glows about its edge
+in the ramp's darkest colours. Black stays, so Diablo's sprites keep the shadow in their picture. Up to four such states.
+
 **A unit no blow touches** (engine/patches/0611): while the itemstatcost.txt stat **`state_untouched`** is above 0 on a unit (a state gives it), every melee
 blow at it misses, and every arrow (a missile with `ToHit` and no `EType`) and every other missile that carries no elemental damage. Spells reach it.
 

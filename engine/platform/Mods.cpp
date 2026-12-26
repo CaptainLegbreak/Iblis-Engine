@@ -6387,6 +6387,7 @@ static const char* const kStrColumns[][2] = {
     { "states", "unseen" },         // 0601
     { "states", "statue" },         // 0610
     { "states", "shieldaway" },     // 0613
+    { "states", "lightramp" },      // 0619
     { "monstats", "consumestat1" }, { "monstats", "consumepar1" }, { "monstats", "consumecalc1" },
     { "monstats", "consumestat2" }, { "monstats", "consumepar2" }, { "monstats", "consumecalc2" },
     { "monstats", "consumestat3" }, { "monstats", "consumepar3" }, { "monstats", "consumecalc3" },
@@ -6699,7 +6700,7 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
     if (sTable == "states")   // D2R's states.txt sunderfull and sunder-res-reduce (IBLIS_ModStateSunderFlags), the engine's showitems
         return Lower(sColumn) == "sunderfull" || Lower(sColumn) == "sunder-res-reduce" || Lower(sColumn) == "showitems"
             || Lower(sColumn) == "arrowmissile" || Lower(sColumn) == "unseen" || Lower(sColumn) == "statue"
-            || Lower(sColumn) == "shieldaway";   // 0600, 0601, 0610, 0613
+            || Lower(sColumn) == "shieldaway" || Lower(sColumn) == "lightramp";   // 0600, 0601, 0610, 0613, 0619
     if (sTable != "skills")
         return false;
     const std::string sName = Lower(sColumn);
