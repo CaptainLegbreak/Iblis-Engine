@@ -1527,6 +1527,17 @@ too. Give the rows an `Act` no shipped hireling has (4), `Id`s of their own past
 `NameLast` two strings of the mod's with the names between them next to one another in its file: more than ten, at most 69. A character's save keeps the
 Id and the name's number, so keep the Ids, and keep the names first in the mod's strings. 
 
+**A trader who recharges items** (engine/patches/0539-rechargers.patch) needs no code either. The manifest's `"rechargers"` is a list of
+
+    { "npc": "jamella", "perSkillLevelSquared": 5, "perItemLevel": 1,
+      "rarity": { "magic": 1, "rare": 1.5, "crafted": 1.5, "tempered": 1.5, "set": 2, "unique": 2, "runeword": 2 },
+      "strings": ["MyRecharge", "MyRechargeAll", "MyRechargeCost", "MyRechargeAsk"] }
+
+`npc` is the monstats.txt Id of a townsperson who already has a shop (the mod must patch monstats.txt). Her shop gets a smith's two buttons, which fill charges and
+mend nothing. A missing charge costs (`perSkillLevelSquared` x the skill's level squared + `perItemLevel` x the item's level) x the rarity's factor (1 where none is
+given), less the buyer's share off prices; an item's price is rounded to whole gold. As with a smith, an ethereal item isn't taken, and the second button does what
+is worn. The strings are the button, the second button with `%d` for its price, the words before an item's price, and the question's first line.
+
 **A mercenary with a body of the mod's own** (engine/patches/0537-mod-mercenaries.patch): name a monster the mod adds as the rows' `Class`, and he is one of
 Diablo II's mercenaries: equipped, healed, revived, saved and drawn with his bag as they are. In monstats.txt give him the `Hireable` AI and `aip1` 2 for a man
 who fights hand to hand or 1 for one who keeps his distance (D2R's meaning of it). hireling.txt's `WType1` and `WType2`, which 1.14d never reads, name the item

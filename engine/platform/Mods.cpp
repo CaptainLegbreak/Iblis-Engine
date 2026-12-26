@@ -272,6 +272,16 @@ struct ModMazeRooms
     std::string sLevel, sRooms;
     int nFill = 0;      // "fill": the Def of the blank piece laid round them
 };
+// "rechargers": a shipped trader who also fills an item's charges, for a price of the mod's (docs/MODDING.md, "Rechargers";
+// engine/patches/0539). Percents by quality, magic (4) to tempered (9); a runeword's own.
+struct ModRecharger
+{
+    std::string sNpc;                             // "npc": a monstats.txt Id
+    double fSkill = 0, fItem = 0;                 // "perSkillLevelSquared", "perItemLevel": gold a charge
+    int aPercent[10] = { 100, 100, 100, 100, 100, 100, 100, 100, 100, 100 };
+    int nRuneword = 100;
+    std::string aStrings[4];                      // "strings": the button, all worn, an item's price, the question
+};
 // "fixtures": an object, a townsperson or guards a mod puts in one of Diablo II's own levels (docs/MODDING.md, "Fixtures";
 // engine/patches/0500), once a game, as the room it stands in fills
 struct ModFixture
@@ -358,6 +368,7 @@ struct Mod
     std::string sEffectStat, sEffectStrings;              // "itemEffects" (0506): the stat, its strings' first letters
     bool bEffectOnce = false;                             // "itemEffects" "once": one such item worn at a time
     int nTemperedColor = 0;                               // "itemEffects" "color": a tempered item's name
+    std::vector<ModRecharger> aRechargers;                // "rechargers" (0539)
     std::map<std::string, std::string> aFileAliases;      // "fileAliases": a game path, lower case -> the file read for it (0501)
     std::string sNativeLibrary;   // "native": its library, inside the mod (docs/MODDING.md, "Native mods")
     int nNativeInterface = 0;
@@ -1827,6 +1838,46 @@ void ReadManifest(Mod& tMod)
             if (tFixture.sObject.empty() && tFixture.sMonster.empty() && tFixture.nGuards == 0)
                 Fail(sWho + " puts nothing there: it needs an \"object\", a \"monster\" or \"guards\".");
             tMod.aFixtures.push_back(tFixture);
+        }
+    }
+    if (const Json* pRechargers = tManifest.Get("rechargers"))   // 0539
+    {
+        const char* szForm = "\": \"rechargers\" in manifest.json is a list of { \"npc\": a monstats.txt Id, \"perSkillLevelSquared\" and \"perItemLevel\": gold a charge, "
+            "\"rarity\": { \"magic\", \"set\", \"rare\", \"unique\", \"crafted\", \"tempered\", \"runeword\": times that }, \"strings\": four string keys (the button, all, the price, the question) }.";
+        const auto Number = [](const Json* p, double fMost) { return p && p->eType == Json::Number && p->fValue >= 0 && p->fValue <= fMost; };
+        if (pRechargers->eType != Json::Array)
+            Fail("The mod \"" + tMod.sId + szForm);
+        for (const Json& tItem : pRechargers->aItems)
+        {
+            const Json* pNpc = tItem.eType == Json::Object ? tItem.Get("npc") : nullptr;
+            const Json* pStrings = tItem.eType == Json::Object ? tItem.Get("strings") : nullptr;
+            if (!pNpc || pNpc->eType != Json::String || pNpc->sValue.empty() || !Number(tItem.Get("perSkillLevelSquared"), 100000) || !Number(tItem.Get("perItemLevel"), 100000)
+                || !pStrings || pStrings->eType != Json::Array || pStrings->aItems.size() != 4)
+                Fail("The mod \"" + tMod.sId + szForm);
+            ModRecharger tRecharger;
+            tRecharger.sNpc = pNpc->sValue;
+            tRecharger.fSkill = tItem.Get("perSkillLevelSquared")->fValue;
+            tRecharger.fItem = tItem.Get("perItemLevel")->fValue;
+            for (int i = 0; i < 4; ++i)
+            {
+                if (pStrings->aItems[i].eType != Json::String || pStrings->aItems[i].sValue.empty())
+                    Fail("The mod \"" + tMod.sId + szForm);
+                tRecharger.aStrings[i] = pStrings->aItems[i].sValue;
+            }
+            if (const Json* pRarity = tItem.Get("rarity"))
+            {
+                static const struct { const char* szName; int nQuality; } aNames[] = { { "magic", 4 }, { "set", 5 }, { "rare", 6 }, { "unique", 7 }, { "crafted", 8 }, { "tempered", 9 }, { "runeword", -1 } };
+                if (pRarity->eType != Json::Object)
+                    Fail("The mod \"" + tMod.sId + szForm);
+                for (const auto& tName : aNames)
+                    if (const Json* pTimes = pRarity->Get(tName.szName))
+                    {
+                        if (!Number(pTimes, 1000))
+                            Fail("The mod \"" + tMod.sId + szForm);
+                        (tName.nQuality < 0 ? tRecharger.nRuneword : tRecharger.aPercent[tName.nQuality]) = (int)(pTimes->fValue * 100 + 0.5);
+                    }
+            }
+            tMod.aRechargers.push_back(tRecharger);
         }
     }
     if (const Json* pEffects = tManifest.Get("itemEffects"))   // 0506
@@ -5614,6 +5665,41 @@ extern "C" int IBLIS_ModWayIn(int nLevelId, int nIndex)
     return 0;
 }
 
+
+// "rechargers" (0539): the trader nClassId is, the first mod's that names him; his price for one missing charge, in hundredths of
+// a gold piece; and his shop's strings (0 the button, 1 all worn, with its price, 2 an item's price, 3 the question)
+static const ModRecharger* RechargerOf(int nClassId)
+{
+    if (State().bActive && nClassId >= 0)
+        for (const auto& pMod : State().aMods)
+            for (const ModRecharger& tRecharger : pMod->aRechargers)
+            {
+                const auto it = gaMonsterIds.find(Lower(tRecharger.sNpc));
+                if (it != gaMonsterIds.end() && it->second == nClassId)
+                    return &tRecharger;
+            }
+    return nullptr;
+}
+extern "C" int IBLIS_IsRecharger(int nClassId) { return RechargerOf(nClassId) != nullptr; }
+extern "C" long long IBLIS_RechargeHundredths(int nClassId, int nQuality, int bRuneword, int nItemLevel, int nSkillLevel)
+{
+    const ModRecharger* p = RechargerOf(nClassId);
+    if (!p)
+        return 0;
+    const int nPercent = bRuneword ? p->nRuneword : nQuality >= 0 && nQuality < 10 ? p->aPercent[nQuality] : 100;
+    return static_cast<long long>((p->fSkill * nSkillLevel * nSkillLevel + p->fItem * nItemLevel) * nPercent + 0.5);
+}
+extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
+extern "C" int IBLIS_RechargerString(int nWhich)
+{
+    static const int aGame[4] = { 0xD0A, 0x276F, 0xD02, 0xD17 };   // a smith's own
+    const wchar_t* pText = nullptr;
+    for (const auto& pMod : State().aMods)
+        if (!pMod->aRechargers.empty())
+            if (const int nString = IBLIS_ModStringByKey(pMod->aRechargers[0].aStrings[nWhich].c_str(), &pText))
+                return nString;
+    return aGame[nWhich];
+}
 
 // pettype.txt's nIndex-th mclass cell that names a monster: its row, which of the four it is, and the monster's number, asked for once
 // monstats.txt is read; -1 past the last (0537)
