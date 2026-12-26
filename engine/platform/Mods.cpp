@@ -272,6 +272,17 @@ struct ModMazeRooms
     std::string sLevel, sRooms;
     int nFill = 0;      // "fill": the Def of the blank piece laid round them
 };
+// "npcMenus": rows of a mod's in a townsperson's menu (docs/MODDING.md, "A townsperson's menu"; 0540)
+struct ModNpcMenuRow
+{
+    std::string aStrings[4];   // its text, a question to ask first ("" for none), its yes and its no
+    int nPerLevelSquared = 0;  // the price its text shows, for each of the player's levels squared
+};
+struct ModNpcMenu
+{
+    std::string sNpc;
+    std::vector<ModNpcMenuRow> aRows;
+};
 // "rechargers": a shipped trader who also fills an item's charges, for a price of the mod's (docs/MODDING.md, "Rechargers";
 // engine/patches/0539). Percents by quality, magic (4) to tempered (9); a runeword's own.
 struct ModRecharger
@@ -299,6 +310,7 @@ struct ModFixture
     bool bFarthest = false;             // "farthest": the piece farthest from the level's middle (0509)
     int nNear = 0;                                 // "near": the piece nearest one of this Def (0513)
     bool bExact = false;                // "exact": its object goes on the spot itself (0523)
+    std::vector<int> aAt;               // "at" as a list of spots, x and y each, one per map its level may pick (0540)
     std::string sAsk;                   // "ask": a level.fixture behaviour that says how many packs, or leaves it out
 };
 
@@ -369,6 +381,7 @@ struct Mod
     bool bEffectOnce = false;                             // "itemEffects" "once": one such item worn at a time
     int nTemperedColor = 0;                               // "itemEffects" "color": a tempered item's name
     std::vector<ModRecharger> aRechargers;                // "rechargers" (0539)
+    std::vector<ModNpcMenu> aNpcMenus;                    // "npcMenus" (0540)
     std::map<std::string, std::string> aFileAliases;      // "fileAliases": a game path, lower case -> the file read for it (0501)
     std::string sNativeLibrary;   // "native": its library, inside the mod (docs/MODDING.md, "Native mods")
     int nNativeInterface = 0;
@@ -1781,7 +1794,19 @@ void ReadManifest(Mod& tMod)
                     tFixture.aPieces.push_back((int)tPiece.fValue);
                 }
             }
-            if (pAt)
+            if (pAt && !pPieces && pAt->eType == Json::Array && !pAt->aItems.empty() && pAt->aItems[0].eType == Json::Array)   // 0540
+            {
+                for (const Json& tAt : pAt->aItems)
+                {
+                    if (tAt.eType != Json::Array || tAt.aItems.size() != 2 || !Whole(&tAt.aItems[0], 0, 4095) || !Whole(&tAt.aItems[1], 0, 4095))
+                        Fail(sWho + "'s \"at\" is [x, y], or a list of them, one per map of its level.");
+                    tFixture.aAt.push_back((int)tAt.aItems[0].fValue);
+                    tFixture.aAt.push_back((int)tAt.aItems[1].fValue);
+                }
+                tFixture.nX = tFixture.aAt[0];
+                tFixture.nY = tFixture.aAt[1];
+            }
+            else if (pAt)
             {
                 if (pAt->eType != Json::Array || pAt->aItems.size() != 2 || !Whole(&pAt->aItems[0], 0, 4095) || !Whole(&pAt->aItems[1], 0, 4095))
                     Fail(sWho + "'s \"at\" is [x, y], in sub-tiles from the level's corner, or from its piece's.");
@@ -1838,6 +1863,42 @@ void ReadManifest(Mod& tMod)
             if (tFixture.sObject.empty() && tFixture.sMonster.empty() && tFixture.nGuards == 0)
                 Fail(sWho + " puts nothing there: it needs an \"object\", a \"monster\" or \"guards\".");
             tMod.aFixtures.push_back(tFixture);
+        }
+    }
+    if (const Json* pMenus = tManifest.Get("npcMenus"))   // 0540
+    {
+        const char* szForm = "\": \"npcMenus\" in manifest.json is a list of { \"npc\": a monstats.txt Id, \"rows\": one to four of { \"text\": a string key, "
+            "\"goldPerLevelSquared\": the price it shows, \"ask\": three string keys (a question, yes, no) } }.";
+        if (pMenus->eType != Json::Array)
+            Fail("The mod \"" + tMod.sId + szForm);
+        for (const Json& tItem : pMenus->aItems)
+        {
+            const Json* pNpc = tItem.eType == Json::Object ? tItem.Get("npc") : nullptr;
+            const Json* pRows = tItem.eType == Json::Object ? tItem.Get("rows") : nullptr;
+            if (!pNpc || pNpc->eType != Json::String || pNpc->sValue.empty() || !pRows || pRows->eType != Json::Array || pRows->aItems.empty() || pRows->aItems.size() > 4)
+                Fail("The mod \"" + tMod.sId + szForm);
+            ModNpcMenu tMenu;
+            tMenu.sNpc = pNpc->sValue;
+            for (const Json& tRow : pRows->aItems)
+            {
+                const Json* pText = tRow.eType == Json::Object ? tRow.Get("text") : nullptr;
+                const Json* pGold = tRow.eType == Json::Object ? tRow.Get("goldPerLevelSquared") : nullptr;
+                const Json* pAsk = tRow.eType == Json::Object ? tRow.Get("ask") : nullptr;
+                if (!pText || pText->eType != Json::String || pText->sValue.empty() || (pGold && (pGold->eType != Json::Number || pGold->fValue < 0 || pGold->fValue > 100000))
+                    || (pAsk && (pAsk->eType != Json::Array || pAsk->aItems.size() != 3)))
+                    Fail("The mod \"" + tMod.sId + szForm);
+                ModNpcMenuRow tOut;
+                tOut.aStrings[0] = pText->sValue;
+                tOut.nPerLevelSquared = pGold ? (int)pGold->fValue : 0;
+                for (int i = 0; pAsk && i < 3; ++i)
+                {
+                    if (pAsk->aItems[i].eType != Json::String || pAsk->aItems[i].sValue.empty())
+                        Fail("The mod \"" + tMod.sId + szForm);
+                    tOut.aStrings[i + 1] = pAsk->aItems[i].sValue;
+                }
+                tMenu.aRows.push_back(tOut);
+            }
+            tMod.aNpcMenus.push_back(tMenu);
         }
     }
     if (const Json* pRechargers = tManifest.Get("rechargers"))   // 0539
@@ -3036,6 +3097,8 @@ static int TradeAdd(const IblisMonsterDrop* pItem, unsigned int nSeed, int nTag,
 extern "C" int IBLIS_ModStringByKey(const char* szKey, const wchar_t** ppText);
 extern "C" int IBLIS_UserGoldRoom();
 extern "C" int IBLIS_UserRechargeItem(unsigned int nItemId);   // D2Game/SKILLS/Skills.cpp (0301)
+extern "C" int IBLIS_UserTravel(int nLevelId);   // the same (0540)
+extern "C" int IBLIS_UserRespec();
 extern "C" int IBLIS_ObjectReset(int nSquareX, int nSquareY);   // 0116
 extern "C" int IBLIS_ObjectSound(const char* szSound);   // 0175
 static int QuestExitSet(int nLevelId, int nExit, int nTargetLevelId);   // 0118
@@ -3388,6 +3451,8 @@ void LoadNatives(ModState& tState)
         tEngine.WornWears = &IBLIS_WornWears;
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
+        tEngine.UserTravel = &IBLIS_UserTravel;   // 0540
+        tEngine.UserRespec = &IBLIS_UserRespec;
         tEngine.QuestPlayerItem = &QuestPlayerItem;
         tEngine.QuestLevelSquare = &QuestLevelSquare;
         tEngine.QuestCinematic = &QuestCinematic;
@@ -5699,6 +5764,39 @@ extern "C" int IBLIS_RechargerString(int nWhich)
             if (const int nString = IBLIS_ModStringByKey(pMod->aRechargers[0].aStrings[nWhich].c_str(), &pText))
                 return nString;
     return aGame[nWhich];
+}
+
+// "npcMenus" (0540): what the client's menu shows (D2Client UI/npcmenu.cpp) and the server checks (D2Game PLAYER/PlrTrade.cpp); the first mod's
+// that names him
+static const ModNpcMenu* NpcMenuOf(int nClassId)
+{
+    if (State().bActive && nClassId >= 0)
+        for (const auto& pMod : State().aMods)
+            for (const ModNpcMenu& tMenu : pMod->aNpcMenus)
+            {
+                const auto it = gaMonsterIds.find(Lower(tMenu.sNpc));
+                if (it != gaMonsterIds.end() && it->second == nClassId)
+                    return &tMenu;
+            }
+    return nullptr;
+}
+extern "C" int IBLIS_NpcMenuRows(int nClassId)
+{
+    const ModNpcMenu* p = NpcMenuOf(nClassId);
+    return p ? static_cast<int>(p->aRows.size()) : 0;
+}
+extern "C" int IBLIS_NpcMenuString(int nClassId, int nRow, int nWhich)
+{
+    const ModNpcMenu* p = NpcMenuOf(nClassId);
+    if (!p || nRow < 0 || nRow >= static_cast<int>(p->aRows.size()) || nWhich < 0 || nWhich > 3 || p->aRows[nRow].aStrings[nWhich].empty())
+        return 0;
+    const wchar_t* pText = nullptr;
+    return IBLIS_ModStringByKey(p->aRows[nRow].aStrings[nWhich].c_str(), &pText);
+}
+extern "C" int IBLIS_NpcMenuPrice(int nClassId, int nRow, int nLevel)
+{
+    const ModNpcMenu* p = NpcMenuOf(nClassId);
+    return p && nRow >= 0 && nRow < static_cast<int>(p->aRows.size()) ? p->aRows[nRow].nPerLevelSquared * nLevel * nLevel : 0;
 }
 
 // pettype.txt's nIndex-th mclass cell that names a monster: its row, which of the four it is, and the monster's number, asked for once
@@ -10029,6 +10127,8 @@ struct IblisFixtureSide   // the same as the struct there
     int bFarthest;
     int nNear;             // 0513
     int bExact;            // 0523
+    const int* pnAt;       // 0540
+    int nAt;
 };
 static const ModFixture* FixtureAt(int nFixture, const Mod** ppMod)
 {
@@ -10080,6 +10180,8 @@ extern "C" int IBLIS_ModFixture(const void* pGame, int nGameId, int nLevelId, in
     tOut.bFarthest = pFixture->bFarthest;
     tOut.nNear = pFixture->nNear;
     tOut.bExact = pFixture->bExact;
+    tOut.pnAt = pFixture->aAt.data();
+    tOut.nAt = (int)pFixture->aAt.size() / 2;
     return 1;
 }
 // Whether a mod in use gives a fixture's monster a state, which may be a tint (read for every picture drawn, so kept)

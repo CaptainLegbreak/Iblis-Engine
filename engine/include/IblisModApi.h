@@ -491,7 +491,8 @@ typedef int (*IblisMonsterDropFn)(IblisMonsterDrop* pDrop);
 #define IBLIS_QUEST_JOIN 8      /* the player is in the game, his character and its state loaded (once a game, 0139):
                                    the time to send him his quest log (QuestLogSet) */
 #define IBLIS_QUEST_MENU 9      /* the player chose in Diablo's store box (QuestMenuShow, 0154): nUnitId the menu's id,
-                                   nExit the row chosen, -1 for Esc */
+                                   nExit the row chosen, -1 for Esc; or a row of the mod's in a townsperson's menu
+                                   (the manifest's "npcMenus", 0540): szMonster and nUnitId him, nExit the row */
 #define IBLIS_QUEST_TRADE 10    /* the player bought an item of the stock the mod gave him at a trader (TradeAdd,
                                    engine/patches/0290): nUnitId the trader, nExit the item's tag */
 typedef struct IblisQuestEvent
@@ -831,7 +832,8 @@ typedef struct IblisEngine
     /* From an object.operate behaviour, more for the operating player (engine/patches/0114): one of his items
      * identified, as a scroll does; him moved to a square of his Diablo I level (the nearest free place to it); a skill
      * cast by him as an item's effect (no cost, no need to know it: a Diablo shrine's Mana Shield or Nova); gold added
-     * up to what he can carry (returns the gold added). */
+     * up to what he can carry (returns the gold added); since engine/patches/0540 less than 0 is gold spent, what he
+     * carries first and then his stash's, as a shop takes it (returns the gold spent, 0 when he hasn't enough). */
     int (*UserIdentifyItem)(unsigned int nItemId);
     int (*UserTeleport)(int nSquareX, int nSquareY);
     int (*UserCastSkill)(int nSkillId, int nSkillLevel);
@@ -1237,6 +1239,12 @@ typedef struct IblisEngine
     int (*SkillFront)(int nX, int nY, int nRange, int nParts, IblisFoundUnit* aUnits, int nMax);
     int (*SkillPalmHit)(int nUnitType, unsigned int nUnitId, int nPercent, int nToHit);
     int (*WornWears)(const char* szCode);
+    /* engine/patches/0540, from a quest.event behaviour, for its player. UserTravel: he goes to a level, in his act or another, as by a waypoint; 0 is
+     * home, the town of the act he first travelled to a mod's level from. While he is in that level his save keeps that act, so his next game
+     * starts there. From an OBJECT event only for an object with no code of its own (OperateFn 0). UserRespec: all his skill and stat points
+     * back, as Akara gives them, her quest untouched. Each returns 1 when done. */
+    int (*UserTravel)(int nLevelId);
+    int (*UserRespec)(void);
 } IblisEngine;
 #define IBLIS_QUESTSTATE_DONE 0
 #define IBLIS_QUESTSTATE_REWARD 1

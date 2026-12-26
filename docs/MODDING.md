@@ -1919,7 +1919,8 @@ A mod puts an object, a townsperson or guards in any level, Diablo II's own incl
   (engine/patches/0509-quest-places.patch), `"near": 811` the one nearest the level's first piece of that `Def`
   (engine/patches/0513-pieces-near.patch). A level with none of them goes without the fixture. `at` is a spot in sub-tiles from the
   piece's corner (without it, the piece's middle), or with no `pieces` from the level's corner, for a level that is
-  always the same map. `"exact": true` puts an `object` with an `at` on that spot itself, clear or not, as a piece of a bridge needs
+  always the same map; or a list of them, `[[135, 41], [154, 65]]`, for one that picks among a few, a spot for each `File1`, `File2` ... of its
+  lvlprest.txt row (0540). `"exact": true` puts an `object` with an `at` on that spot itself, clear or not, as a piece of a bridge needs
   (engine/patches/0523-rising-road.patch).
 - **What:** `object` (an objects.txt `Name`) goes on the nearest spot in the room that is clear all round and joined to
   open ground, so never on a ledge; `monster` (a monstats.txt `Id`) stands on the spot itself, as a townsperson does
@@ -1935,6 +1936,26 @@ A mod puts an object, a townsperson or guards in any level, Diablo II's own incl
 A mod's own object needs two things of its tables: rows 573 to 582 of objects.txt are 1.14d's numbers for its random
 shrine and chest spawners, so a mod's objects come after ten empty rows (`Name` dummy, `Token` NU0); and objtype.txt gives
 an object its art token by the same row number, so it gets the same rows.
+
+### A townsperson's menu
+
+`"npcMenus"` (engine/patches/0540-npc-menus-travel.patch) adds up to four rows to the menu of anyone who can be talked to, above what Diablo II
+has there; a mod's own townsperson needs nothing else to have one:
+
+```json
+"npcMenus": [
+  { "npc": "my_crier", "rows": [ { "text": "MyEnterHall" } ] },
+  { "npc": "my_seer", "rows": [
+    { "text": "MyRespec", "goldPerLevelSquared": 50, "ask": ["MyRespecAsk", "MyYes", "MyNo"] } ] } ]
+```
+
+- `npc` is a monstats.txt `Id`, `text` a string key. `goldPerLevelSquared` times the player's level squared is the price put where the text has
+  `%d`; without that much, carried and in his stash, the row can't be chosen. `ask` puts a question in the menu's place first: its text, yes and no.
+- A chosen row ends the talk and comes to the mod's `quest.event` behaviour as `IBLIS_QUEST_MENU`, `szMonster` who it was and `nExit` the row, 0 up.
+  The engine takes no gold: the mod does, with `UserGold` of less than 0, and says so if there isn't enough.
+- `UserTravel(level)` sends that player to a level of any act, so one hall can serve every town, and `UserTravel(0)` home, to the town of the act he
+  left; a game saved in the level starts there too. The level is a place with `"town": true` and `"fromOpen": false`, and a levels.txt `Position` of 1
+  has him arrive at its map's own start tile (orientation 10, style 30, sequence 0). `UserRespec()` gives back his skill and stat points as Akara does.
 
 ### An object that rises
 
