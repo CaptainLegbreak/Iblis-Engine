@@ -311,6 +311,9 @@ typedef struct IblisMissile
      * level as its side knows it), 0 without an owner, for a missile whose doing grows with its caster (Diablo's
      * Guardian lasting longer, Apocalypse hitting harder) */
     int nOwnerLevel;
+    /* since engine/patches/0623 (check nSize covers it): on the server, the most life in whole points of the monster whose death
+     * left the missile (states.txt DeathMissile), 0 for any other */
+    int nDeadLife;
 } IblisMissile;
 
 /* A unit a missile found (MissileFindUnits) */
