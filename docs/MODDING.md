@@ -1963,6 +1963,15 @@ has there; a mod's own townsperson needs nothing else to have one:
   left; a game saved in the level starts there too. The level is a place with `"town": true` and `"fromOpen": false`, and a levels.txt `Position` of 1
   has him arrive at its map's own start tile (orientation 10, style 30, sequence 0). `UserRespec()` gives back his skill and stat points as Akara does.
 
+- **A list in the menu** (engine/patches/0541-npc-lists.patch): with `"list": true` a row keeps the talk open, and the mod answers its
+  `IBLIS_QUEST_MENU` event with a list of its own, `QuestMenuText` and `QuestMenuShow` as for Diablo's store box. It stands in the menu's place, under
+  the townsperson's name and above Cancel, with at most 8 rows. A row chosen in it is the next event, `nUnitId` the id the list was shown with; the mod
+  shows another list or ends the talk with `QuestMenuClose()`.
+
+From a kill event (0541), `QuestMonsterKind()` tells a champion, a unique and a unique's minion apart (`IBLIS_KIND_CHAMPION`, `_UNIQUE`, `_MINION`), and
+`QuestMonstersLeft(level)` counts what is left in a level as the Den of Evil's quest does, -1 while parts of it haven't been seen.
+`UserMessageText(text)` is `UserMessage` with the mod's own words.
+
 ### An object that rises
 
 An object whose objects.txt `InitFn` is 200 (engine/patches/0523-rising-road.patch) lies in its neutral mode until a mod's
@@ -2226,6 +2235,7 @@ his gloves' damage ("Gloves that strike"), rolled to hit and blocked as a melee 
 
 **What a monster leaves as it dies** (engine/patches/0622): the states.txt column **`DeathMissile`** (a missiles.txt row's name): a monster that dies in that state leaves the missile where
 it stands, whoever killed it. The missile is of the unit that put the state on it, with the state's skill and level; give its row `ClientSend` so that it is drawn.
+Its `missile.move` behaviour has the dead one's most life in `nDeadLife` on the server (engine/patches/0623).
 
 **A unit made of light** (engine/patches/0619): while a unit is in a state with the states.txt column **`LightRamp`**, 2 to 8 colours from dark to bright (`"4,12,76;120,130,250;255,255,255"`), its
 picture is drawn in those colours by its own brightness, whatever it wears, at full light. The brightness runs through it in waves, a little over a second each, and it glows about its edge
