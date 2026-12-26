@@ -671,6 +671,16 @@ engine/patches/0489-iblis-fetish-flame.patch; Iblis: Scions' Fetish Flame and Gl
 engine/patches/0490-iblis-mercy.patch; Iblis: Scions' Zakarum's Mercy. Skill server do 207 gives `calc1` life to the ally that the caster aims at (a player, a hireling or a pet; the row needs `TargetAlly`
 and `TargetPet`), or to himself when he aims at nobody of his own, and shows the skill's `srvoverlay` on the one healed.
 
+### A pet that is a bomb, and a chain that returns mana
+
+engine/patches/0491-iblis-doll-bomb.patch; Iblis: Scions' Doll Bomb and Wisp Chain:
+
+- **The bomb**: `bombskill` in monstats.txt, a column of the engine's own, on a pet with the AI `Totem`: the Id of a skill of its owner's. The pet walks to the enemy nearest to it, within 24 sub-tiles, and
+  there leaves the skill's `srvmissilea` where it stands, at the owner's level of the skill, and dies. After 10 seconds it bursts wherever it is. With no enemy near it stays with its owner. The missile is
+  the blast: one with `Range` 1, `AlwaysExplode` and server hit 3 with a radius in `sHitPar1`, and `ResultFlags` 5, or it does no damage.
+- **The chain**: missile server hit 71 on a missile of Chain Lightning's functions (skill server do 26, client do 27) also gives the player the skill's `calc2` mana for each enemy it hits, and shows the skill's
+  `srvoverlay` on it. `calc1` is how many it hits, as there.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
