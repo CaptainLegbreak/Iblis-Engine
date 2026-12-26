@@ -200,39 +200,6 @@ diff -ruN a/Source/D2Game/Ai/AiThink4.cpp b/Source/D2Game/Ai/AiThink4.cpp
          nChance = 98;
      else
      {
-diff -ruN a/Source/D2Game/MONSTER/MonsterAI.cpp b/Source/D2Game/MONSTER/MonsterAI.cpp
---- a/Source/D2Game/MONSTER/MonsterAI.cpp	2026-12-25 17:24:41.570234526 -0800
-+++ b/Source/D2Game/MONSTER/MonsterAI.cpp	2026-12-25 17:24:41.570352720 -0800
-@@ -761,6 +761,9 @@
-     }
- }
- 
-+extern "C" int IBLIS_IsModHireling(int nClassId);   // Iblis Engine (0537): D2Common DATATBLS/MonsterTbls.cpp
-+int __stdcall D2COMMON_11068_GetCompInfo(D2UnitStrc* pMonster, int nComponent); // 0x006647C0
-+
- // 0x00573270
- void __fastcall MONSTERAI_AssignHireling(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pUnit, unsigned short nSaveVersion, D2MercDataStrc* pMercData, int bDead)
- {
-@@ -827,6 +830,19 @@
-     MONSTER_SetComponent(pUnit, 6, 0);
-     MONSTER_SetComponent(pUnit, 7, 0);
-     MONSTER_SetComponent(pUnit, 1, 0);
-+
-+    // Iblis Engine (0537): Diablo II's own five have the first of their heads and bodies whatever monstats2.txt lists, as above. A
-+    // mercenary a mod adds has one of each he lists, by his seed, so that he looks the same whenever he is met
-+    if (IBLIS_IsModHireling(pUnit->dwClassId))
-+    {
-+        unsigned __int64 lSeed = (unsigned int)pMercData->dwSeed;
-+        for (int i = 0; i < 16; ++i)
-+        {
-+            const int nLooks = D2COMMON_11068_GetCompInfo(pUnit, i);
-+            lSeed = (lSeed & 0xFFFFFFFF) * 0x6AC690C5 + (lSeed >> 32) + 1;
-+            MONSTER_SetComponent(pUnit, i, (unsigned char)(nLooks > 1 ? ((unsigned int)lSeed >> 8) % nLooks : 0));
-+        }
-+    }
- }
- 
- // 0x00573180
 diff -ruN a/Source/D2Game/PLAYER/PlrMsg.cpp b/Source/D2Game/PLAYER/PlrMsg.cpp
 --- a/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-25 17:24:41.564592960 -0800
 +++ b/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-25 17:24:41.565139199 -0800
