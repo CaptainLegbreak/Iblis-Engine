@@ -2153,6 +2153,11 @@ cast, block or be thrown back, and is drawn standing still; the state's `colorpr
 his own skill gives him; blows still hurt him, unless a `worn.effect` of a stat of the state takes them. One such state is looked for.
 `SkillStateSooner(nUnitType, nUnitId, szState, nFrames)`, from a `skill.cast` behaviour, ends a unit's state so many frames sooner.
 
+**A palm's blow, and who is before him** (engine/patches/0620), from a `skill.cast` behaviour. `SkillFront(nX, nY, nRange, nParts, ...)` lists the caster's enemies in sight within `nRange`
+sub-tiles and `nParts` 64ths of a circle about the way to a point, the nearest first. `SkillPalmHit(nUnitType, nUnitId, nPercent, nToHit)` strikes one with his bare hands, whatever he holds:
+his gloves' damage ("Gloves that strike"), rolled to hit and blocked as a melee blow is, from any distance. `WornWeapon` says bare hands while it lands. `WornWears("tors")`, from a
+`worn.effect` or `worn.item` behaviour, is 1 while he wears an item of that itemtypes.txt kind anywhere.
+
 **A unit made of light** (engine/patches/0619): while a unit is in a state with the states.txt column **`LightRamp`**, 2 to 8 colours from dark to bright (`"4,12,76;120,130,250;255,255,255"`), its
 picture is drawn in those colours by its own brightness, whatever it wears, at full light. The brightness runs through it in waves, a little over a second each, and it glows about its edge
 in the ramp's darkest colours. Black stays, so Diablo's sprites keep the shadow in their picture. Up to four such states.
