@@ -666,6 +666,11 @@ engine/patches/0489-iblis-fetish-flame.patch; Iblis: Scions' Fetish Flame and Gl
 - **The mana**: missile server hit 70 gives the player the skill's `calc1` mana for each hit, and shows the skill's `srvoverlay` on what was hit.
 - After either the missile goes on, unless it has `CollideKill`.
 
+### A heal for an ally or oneself
+
+engine/patches/0490-iblis-mercy.patch; Iblis: Scions' Zakarum's Mercy. Skill server do 207 gives `calc1` life to the ally that the caster aims at (a player, a hireling or a pet; the row needs `TargetAlly`
+and `TargetPet`), or to himself when he aims at nobody of his own, and shows the skill's `srvoverlay` on the one healed.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
