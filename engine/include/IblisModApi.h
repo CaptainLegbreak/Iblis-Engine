@@ -660,6 +660,7 @@ typedef struct IblisTemper
 #define IBLIS_WORN_CAST 9       /* he is about to pay for a skill that costs mana, his target the other unit if he has one: nDamage is the
                                  * cost in 256ths, and nPercent scales it (engine/patches/0527) */
 #define IBLIS_WORN_SECOND 10    /* a second has passed, the wearer alive (0527) */
+#define IBLIS_WORN_SWING 11     /* his plain attack's blow is about to fall, his target the other unit if there is one: with a bow never (0624) */
 
 typedef struct IblisWornEffect
 {
@@ -1256,6 +1257,10 @@ typedef struct IblisEngine
     int (*QuestMonsterKind)(void);
     int (*QuestMonstersLeft)(int nLevelId);
     int (*UserMessageText)(const char* szText);
+    /* engine/patches/0624, from a worn.effect or worn.item behaviour asked for IBLIS_WORN_SWING: the same swing also strikes the nearest enemy to either
+     * side of the way he strikes (between 17 and 90 degrees off it) that a melee blow reaches, never the one he aims at: each rolled to hit for itself,
+     * nToHit percent more likely, for nPercent (1 to 100) of what the weapon does. Returns how many it was swung at, 0 to 2. */
+    int (*WornSideBlows)(int nPercent, int nToHit);
 } IblisEngine;
 #define IBLIS_KIND_CHAMPION 4
 #define IBLIS_KIND_UNIQUE 8
