@@ -6266,6 +6266,7 @@ static const char* const kIntColumns[][2] = {
     { "skills", "imprint" },                  // 0479: the skill (its Id) that a player who copies this one from a monster gets
     { "monstats", "imprint" },                // 0479: the skill (its Id) to be copied from a monster whose spell is no skill of skills.txt
     { "charstats", "minimumcastingdelay" },   // 0220: the least a class's delay or cooldown lasts, in frames
+    { "skills", "flamecone" },                // 0489: Inferno's stream as a cone this many degrees wide
     { "skills", "alwayshit" },                // 0220: no to-hit roll, block or dodge
     { "skills", "noblock" },                  // 0282: the skill's melee hits can't be blocked (to-hit and dodges stay)
     { "skills", "prgchargesconsumed" },       // 0220: the charges a finishing skill takes

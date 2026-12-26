@@ -655,6 +655,17 @@ engine/patches/0488-iblis-twin-crowns.patch; Iblis: Scions' Twin Crowns and Molt
 - **The sweep**: skill client do 123 sends `cltcalc1` of `cltmissilea` out over the `cltcalc2` degrees in front of the caster. They are only to look at: pair it with a server function that hits what is in
   front of him, as do 164 does (Cleave: `calc5` of `calc6` of the circle, `calc7` further than a blow reaches).
 
+### Inferno as a cone, a flame that wears resistance down, a bolt that returns mana
+
+engine/patches/0489-iblis-fetish-flame.patch; Iblis: Scions' Fetish Flame and Gloam Drain:
+
+- **The cone**: `flamecone` in skills.txt, a column of the engine's own, on a skill with Inferno's functions (server start 11 and do 19, client start 15 and do 24): how many degrees wide it is. Beside
+  each flame to the target goes a second one, by turns further to either side.
+- **The wear**: missile server hit 69 (`pSrvHitFunc`). Each hit takes the skill's `calc3` percent more off the monster's fire resistance, `calc4` at most, in the skill's `auratargetstate`, until `auralencalc`
+  frames after the last hit. An immune monster loses a fifth of it, as with Lower Resist. Needs the stat `skill_statestacks` in the mod to count in.
+- **The mana**: missile server hit 70 gives the player the skill's `calc1` mana for each hit, and shows the skill's `srvoverlay` on what was hit.
+- After either the missile goes on, unless it has `CollideKill`.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
