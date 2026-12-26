@@ -1963,6 +1963,15 @@ has there; a mod's own townsperson needs nothing else to have one:
   left; a game saved in the level starts there too. The level is a place with `"town": true` and `"fromOpen": false`, and a levels.txt `Position` of 1
   has him arrive at its map's own start tile (orientation 10, style 30, sequence 0). `UserRespec()` gives back his skill and stat points as Akara does.
 
+- **A list in the menu** (engine/patches/0541-npc-lists.patch): with `"list": true` a row keeps the talk open, and the mod answers its
+  `IBLIS_QUEST_MENU` event with a list of its own, `QuestMenuText` and `QuestMenuShow` as for Diablo's store box. It stands in the menu's place, under
+  the townsperson's name and above Cancel, with at most 8 rows. A row chosen in it is the next event, `nUnitId` the id the list was shown with; the mod
+  shows another list or ends the talk with `QuestMenuClose()`.
+
+From a kill event (0541), `QuestMonsterKind()` tells a champion, a unique and a unique's minion apart (`IBLIS_KIND_CHAMPION`, `_UNIQUE`, `_MINION`), and
+`QuestMonstersLeft(level)` counts what is left in a level as the Den of Evil's quest does, -1 while parts of it haven't been seen.
+`UserMessageText(text)` is `UserMessage` with the mod's own words.
+
 ### An object that rises
 
 An object whose objects.txt `InitFn` is 200 (engine/patches/0523-rising-road.patch) lies in its neutral mode until a mod's

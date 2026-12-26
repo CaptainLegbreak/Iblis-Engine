@@ -1248,7 +1248,18 @@ typedef struct IblisEngine
      * back, as Akara gives them, her quest untouched. Each returns 1 when done. */
     int (*UserTravel)(int nLevelId);
     int (*UserRespec)(void);
+    /* engine/patches/0541, from a quest.event behaviour. QuestMonsterKind: of a KILL's monster, Diablo II's own flags (IBLIS_KIND_...).
+     * QuestMonstersLeft: how many monsters are left in a level of the event's game, counted as the Den of Evil counts them, -1 while part of
+     * it hasn't been seen. UserMessageText: UserMessage with the mod's own words (Windows-1252, at most 255). And in Diablo II's own places
+     * QuestMenuShow shows its rows (0 to 7) in the menu of the townsperson the player talks to, after a row of "npcMenus" with "list": true;
+     * QuestMenuClose ends that talk. */
+    int (*QuestMonsterKind)(void);
+    int (*QuestMonstersLeft)(int nLevelId);
+    int (*UserMessageText)(const char* szText);
 } IblisEngine;
+#define IBLIS_KIND_CHAMPION 4
+#define IBLIS_KIND_UNIQUE 8
+#define IBLIS_KIND_MINION 16
 #define IBLIS_QUESTSTATE_DONE 0
 #define IBLIS_QUESTSTATE_REWARD 1
 #define IBLIS_QUESTSTATE_GOAL 13
