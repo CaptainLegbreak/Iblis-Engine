@@ -700,11 +700,17 @@ A pet of skill server do 173 leaves after the skill's `auralencalc` frames, and 
 engine/patches/0493-iblis-doll-parade.patch; Iblis: Scions' Doll Parade and Drowning Pool:
 
 - **Skill server do 209**: `petmax` of the skill's `summon` at once where the player points, each a pet with `bombskill` (above) naming this skill. The enemies within `aurarangecalc` sub-tiles of the place
-  are shared out among them, the nearest first, and round again when there are more pets than enemies. One whose enemy dies on the way goes for the nearest.
+  are shared out among them, the nearest first, and round again when there are more pets than enemies; with `calc3` above 0 at most that many go to each (engine/patches/0494). One whose enemy dies on the
+  way goes for the nearest.
 - **`Param3` above 0 on a missile of server do 51** (quicksand and caltrops): an enemy without the skill's `auratargetstate` is held where it stands for the skill's `calc2` frames before it is slowed. It is
   not held again while that state lasts. Bosses, champions and uniques are only slowed.
 - **Client do 81**: with a `CltSubMissile2`, the first ones it lays face eight ways in turn, and every `CltParam3` frames one of the second comes up at one of the same spots. Poison that such a missile deals
   over and over should have its `EMin` and `EMax` alike: 1.14d doesn't renew a poison with a weaker one, so a range leaves gaps.
+
+### A thief who has it already
+
+engine/patches/0494-iblis-have-it.patch: the casts that copy a skill, a crown or an aura (server do 195, 199 and 202) tell a monster with nothing to take from one whose skills, crown or aura the player has.
+The mod strings `iblis_imprint_have`, `iblis_crown_have` and `iblis_aura_have` are shown over his head in the second case, `iblis_imprint_none`, `iblis_crown_none` and `iblis_aura_none` in the first.
 
 ### A blow that rallies his pets
 
