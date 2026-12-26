@@ -3107,6 +3107,7 @@ extern "C" int IBLIS_UserGoldRoom();
 extern "C" int IBLIS_UserRechargeItem(unsigned int nItemId);   // D2Game/SKILLS/Skills.cpp (0301)
 extern "C" int IBLIS_UserTravel(int nLevelId);   // the same (0540)
 extern "C" int IBLIS_UserRespec();
+extern "C" int IBLIS_WornSideBlows(int nPercent, int nToHit);   // 0624
 extern "C" int IBLIS_ObjectReset(int nSquareX, int nSquareY);   // 0116
 extern "C" int IBLIS_ObjectSound(const char* szSound);   // 0175
 static int QuestExitSet(int nLevelId, int nExit, int nTargetLevelId);   // 0118
@@ -3466,6 +3467,7 @@ void LoadNatives(ModState& tState)
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
         tEngine.UserTravel = &IBLIS_UserTravel;   // 0540
         tEngine.UserRespec = &IBLIS_UserRespec;
+        tEngine.WornSideBlows = &IBLIS_WornSideBlows;   // 0624
         tEngine.QuestPlayerItem = &QuestPlayerItem;
         tEngine.QuestLevelSquare = &QuestLevelSquare;
         tEngine.QuestCinematic = &QuestCinematic;

@@ -2237,6 +2237,10 @@ his gloves' damage ("Gloves that strike"), rolled to hit and blocked as a melee 
 it stands, whoever killed it. The missile is of the unit that put the state on it, with the state's skill and level; give its row `ClientSend` so that it is drawn.
 Its `missile.move` behaviour has the dead one's most life in `nDeadLife` on the server (engine/patches/0623).
 
+**A swing that takes in those beside** (engine/patches/0624): `IBLIS_WORN_SWING` asks a `worn.effect` or `worn.item` behaviour as the plain attack's blow is about to fall, with
+or without a target, never for a bow. `WornSideBlows(nPercent, nToHit)`, from there, has the swing also strike the nearest enemy to each side of the way he strikes that a
+melee blow reaches, for `nPercent` of what the weapon does, each rolled to hit for itself. As Hellfire's Monk does with a staff.
+
 **A unit made of light** (engine/patches/0619): while a unit is in a state with the states.txt column **`LightRamp`**, 2 to 8 colours from dark to bright (`"4,12,76;120,130,250;255,255,255"`), its
 picture is drawn in those colours by its own brightness, whatever it wears, at full light. The brightness runs through it in waves, a little over a second each, and it glows about its edge
 in the ramp's darkest colours. Black stays, so Diablo's sprites keep the shadow in their picture. Up to four such states.
