@@ -1222,6 +1222,14 @@ typedef struct IblisEngine
     /* engine/patches/0615, from a worn.effect or worn.item behaviour: 1 while he holds in either hand an item of the itemtypes.txt kind
      * szCode names ("staf"), or of one that is of it */
     int (*WornItemType)(const char* szCode);
+    /* engine/patches/0618, from a worn.effect, worn.item or skill.cast behaviour, for the wearer or the caster. HeldCharges: the first charged
+     * skill with nSpend charges left on the item of the itemtypes.txt kind szType ("staf") he holds in either hand; nSpend of them are taken
+     * (0 only asks). Its skills.txt name in lower case, its level, and the charges left; -1 without one. OwnSkillLevel: his level in a skill,
+     * what he wears counted, 0 without it. CastAs: another skill cast by him as an item's own is, for nothing, whether he has it or not, at a place
+     * in sub-tiles or, with bAtTarget from a worn behaviour, at the other unit: 1 when it was cast, 0 for one no item can cast (ItemEffect). */
+    int (*HeldCharges)(const char* szType, int nSpend, char* szSkill, int nSkillSize, int* pnLevel);
+    int (*OwnSkillLevel)(const char* szSkill);
+    int (*CastAs)(const char* szSkill, int nLevel, int bAtTarget, int nX, int nY);
 } IblisEngine;
 #define IBLIS_QUESTSTATE_DONE 0
 #define IBLIS_QUESTSTATE_REWARD 1

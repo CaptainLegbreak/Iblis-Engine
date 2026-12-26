@@ -2895,6 +2895,9 @@ extern "C" int IBLIS_MissileTurn(int nX, int nY);
 extern "C" int IBLIS_MissileEnd(void);
 extern "C" int IBLIS_MissileLob(int nPixels);   // 0614
 extern "C" int IBLIS_WornItemType(const char* szCode);   // 0615
+extern "C" int IBLIS_HeldCharges(const char* szType, int nSpend, char* szSkill, int nSkillSize, int* pnLevel);   // 0618
+extern "C" int IBLIS_OwnSkillLevel(const char* szSkill);
+extern "C" int IBLIS_CastAs(const char* szSkill, int nLevel, int bAtTarget, int nX, int nY);
 extern "C" int IBLIS_MissileSpawn(const char* szMissile, int nX, int nY, int nTargetX, int nTargetY);
 extern "C" int IBLIS_MissileFindUnit(int nRadius, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);
 extern "C" int IBLIS_SkillUnitLife(int nUnitType, unsigned int nUnitId, int* pnLife, int* pnMaxLife);
@@ -3323,6 +3326,9 @@ void LoadNatives(ModState& tState)
         tEngine.SkillNextEnemy = &IBLIS_SkillNextEnemy;
         tEngine.MissileLob = &IBLIS_MissileLob;   // 0614
         tEngine.WornItemType = &IBLIS_WornItemType;   // 0615
+        tEngine.HeldCharges = &IBLIS_HeldCharges;   // 0618
+        tEngine.OwnSkillLevel = &IBLIS_OwnSkillLevel;
+        tEngine.CastAs = &IBLIS_CastAs;
         tEngine.UserGoldRoom = &IBLIS_UserGoldRoom;
         tEngine.UserRechargeItem = &IBLIS_UserRechargeItem;   // 0301
         tEngine.QuestPlayerItem = &QuestPlayerItem;
