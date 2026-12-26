@@ -681,6 +681,20 @@ engine/patches/0491-iblis-doll-bomb.patch; Iblis: Scions' Doll Bomb and Wisp Cha
 - **The chain**: missile server hit 71 on a missile of Chain Lightning's functions (skill server do 26, client do 27) also gives the player the skill's `calc2` mana for each enemy it hits, and shows the skill's
   `srvoverlay` on it. `calc1` is how many it hits, as there.
 
+### Pets that heal and pets that strike
+
+engine/patches/0492-iblis-helpers.patch; Iblis: Scions' Bound Hierophant and Lantern Wisp. Two columns of the engine's own in monstats.txt, on a pet with the AI `Totem`, which follows its owner as the
+druid's spirits do. Each holds the Id of a skill of its owner's, and works at his level of it; `calc3` is the frames between two uses and `aurarangecalc` how far from the pet it reaches, in sub-tiles.
+
+- **`healskill`**: when a player, hireling or pet of its owner's side, or he himself, is wounded near it, the pet uses its own `Skill1` in `Sk1mode`; give that skill server do 208, which heals all of
+  those by the owner's skill's `calc1` life and shows its `srvoverlay` on each.
+- **`strikeskill`**: the pet sends the skill's `srvmissilea` at the enemy in sight with the smallest share of its life left; between equals, the one its owner aims at, then the nearest. The damage and the
+  kill are its owner's.
+- **Missile server hit 72**, for that missile: it hits only the one it was sent at, shows the skill's `srvoverlay` on it, and kills it outright at `calc1` percent of its life or less, unless it is a boss
+  (`boss` or `primeevil` in monstats.txt).
+
+A pet of skill server do 173 leaves after the skill's `auralencalc` frames, and the skill's `aurastate` is put on the pet: Lantern Wisp is the invisible `k9` with an overlay of 16 directions in that state.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
