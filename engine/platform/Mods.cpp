@@ -6545,6 +6545,7 @@ static const char* const kIntColumns[][2] = {
     { "skills", "manawhole" },               // 0312: 1: the row's cost at a level in whole points, the fraction dropped (Diablo's Fire Bolt)
     { "skills", "manacharlevel" },           // 0312: whole points of mana each character level adds (Diablo's Healing: 2)
     { "skills", "leapover" },                // 0447: 1: a Leap-start skill aimed at a unit lands as far past it as he stood before it
+    { "states", "dashstrikes" },             // 0625: how far off (sub-tiles) a player in the state is beside whom he strikes at once
     { "skills", "palmhit" },                 // 0621: 1: a charge ends in a blow of his bare hands, with his gloves' damage
     { "skills", "hitheals" },                // 0605: 1: each blow of a repeat-attack skill that lands heals calc6 percent of his life
     { "skills", "lasthitlands" },            // 0450: 1: a repeat-attack skill's (Zeal's do 13) last blow always lands
@@ -6636,6 +6637,7 @@ static const char* const kStrColumns[][2] = {
     { "states", "shieldaway" },     // 0613
     { "states", "lightramp" },      // 0619
     { "states", "deathmissile" },   // 0622
+    { "states", "dashmissile" },    // 0625
     { "monstats", "consumestat1" }, { "monstats", "consumepar1" }, { "monstats", "consumecalc1" },
     { "monstats", "consumestat2" }, { "monstats", "consumepar2" }, { "monstats", "consumecalc2" },
     { "monstats", "consumestat3" }, { "monstats", "consumepar3" }, { "monstats", "consumecalc3" },
@@ -6948,7 +6950,8 @@ static bool IsEngineColumn(const std::string& sTable, const std::string& sColumn
     if (sTable == "states")   // D2R's states.txt sunderfull and sunder-res-reduce (IBLIS_ModStateSunderFlags), the engine's showitems
         return Lower(sColumn) == "sunderfull" || Lower(sColumn) == "sunder-res-reduce" || Lower(sColumn) == "showitems"
             || Lower(sColumn) == "arrowmissile" || Lower(sColumn) == "unseen" || Lower(sColumn) == "statue"
-            || Lower(sColumn) == "shieldaway" || Lower(sColumn) == "lightramp" || Lower(sColumn) == "deathmissile";   // 0600, 0601, 0610, 0613, 0619, 0622
+            || Lower(sColumn) == "shieldaway" || Lower(sColumn) == "lightramp" || Lower(sColumn) == "deathmissile"
+            || Lower(sColumn) == "dashstrikes" || Lower(sColumn) == "dashmissile";   // 0600, 0601, 0610, 0613, 0619, 0622, 0625
     if (sTable != "skills")
         return false;
     const std::string sName = Lower(sColumn);
