@@ -1496,8 +1496,8 @@ Id and the name's number, so keep the Ids, and keep the names first in the mod's
 Diablo II's mercenaries: equipped, healed, revived, saved and drawn with his bag as they are. In monstats.txt give him the `Hireable` AI and `aip1` 2 for a man
 who fights hand to hand or 1 for one who keeps his distance (D2R's meaning of it). hireling.txt's `WType1` and `WType2`, which 1.14d never reads, name the item
 types he may hold (itemtypes.txt codes); with a shield among them he takes one-handed weapons only, as the Iron Wolves do. `NoShldBlock` and a blank `ToBlock`
-let him block with his shield's own chance. In monstats2.txt list each piece's looks (`HDv` "fhm,ghm"): he has one of each by his own seed, the same in every
-game, where the shipped five always have the first head and body. Only the names in compcode.txt work there; `fileAliases` can point one at any art. His portrait is
+let him block with his shield's own chance. In monstats2.txt list each piece's looks (`LGv` "hvy,med"). As with the shipped five, he always has the
+first head, body, weapon and shield, and of every other piece one at random whenever the game makes him, whatever he wears. Only the names in compcode.txt work there; `fileAliases` can point one at any art. His portrait is
 pettype.txt's: on the row `hireable`, `mclass4` (the free one of four) with his monstats.txt Id and `micon4` with a file of data\global\ui\Hireables.
 
 **Diablo II's trade window for a mod's townsperson** (engine/patches/0290-mod-traders.patch), from a `quest.event`
