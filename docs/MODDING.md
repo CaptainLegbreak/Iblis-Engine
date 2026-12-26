@@ -666,6 +666,11 @@ engine/patches/0489-iblis-fetish-flame.patch; Iblis: Scions' Fetish Flame and Gl
 - **The mana**: missile server hit 70 gives the player the skill's `calc1` mana for each hit, and shows the skill's `srvoverlay` on what was hit.
 - After either the missile goes on, unless it has `CollideKill`.
 
+### A heal for an ally or oneself
+
+engine/patches/0490-iblis-mercy.patch; Iblis: Scions' Zakarum's Mercy. Skill server do 207 gives `calc1` life to the ally that the caster aims at (a player, a hireling or a pet; the row needs `TargetAlly`
+and `TargetPet`), or to himself when he aims at nobody of his own, and shows the skill's `srvoverlay` on the one healed.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
@@ -1485,8 +1490,15 @@ no other skills of the game's own (0326).
 as `Seller`, and a click on him opens Diablo II's hire menu, with the player's fallen man to bring back above it. `Class`, the man's own monster, may be an Id
 too. Give the rows an `Act` no shipped hireling has (4), `Id`s of their own past 29, each Id's rows together and the Ids going up, and `NameFirst` and
 `NameLast` two strings of the mod's with the names between them next to one another in its file: more than ten, at most 69. A character's save keeps the
-Id and the name's number, so keep the Ids, and keep the names first in the mod's strings. Until a mod's own mercenary body is taught to them, the item rules and the
-portrait know only 1.14d's mercenary classes (271, 338, 359, 560 and 561).
+Id and the name's number, so keep the Ids, and keep the names first in the mod's strings. 
+
+**A mercenary with a body of the mod's own** (engine/patches/0537-mod-mercenaries.patch): name a monster the mod adds as the rows' `Class`, and he is one of
+Diablo II's mercenaries: equipped, healed, revived, saved and drawn with his bag as they are. In monstats.txt give him the `Hireable` AI and `aip1` 2 for a man
+who fights hand to hand or 1 for one who keeps his distance (D2R's meaning of it). hireling.txt's `WType1` and `WType2`, which 1.14d never reads, name the item
+types he may hold (itemtypes.txt codes); with a shield among them he takes one-handed weapons only, as the Iron Wolves do. `NoShldBlock` and a blank `ToBlock`
+let him block with his shield's own chance. In monstats2.txt list each piece's looks (`LGv` "hvy,med"). As with the shipped five, he always has the
+first head, body, weapon and shield, and of every other piece one at random whenever the game makes him, whatever he wears. Only the names in compcode.txt work there; `fileAliases` can point one at any art. His portrait is
+pettype.txt's: on the row `hireable`, `mclass4` (the free one of four) with his monstats.txt Id and `micon4` with a file of data\global\ui\Hireables.
 
 **Diablo II's trade window for a mod's townsperson** (engine/patches/0290-mod-traders.patch), from a `quest.event`
 behaviour, such as a row of the box above. `TradeBegin(npcId)` empties the player's own stock at him, `TradeAdd(&item,
