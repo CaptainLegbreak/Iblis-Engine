@@ -695,6 +695,17 @@ druid's spirits do. Each holds the Id of a skill of its owner's, and works at hi
 
 A pet of skill server do 173 leaves after the skill's `auralencalc` frames, and the skill's `aurastate` is put on the pet: Lantern Wisp is the invisible `k9` with an overlay of 16 directions in that state.
 
+### A pack of bombs, and a pool that holds
+
+engine/patches/0493-iblis-doll-parade.patch; Iblis: Scions' Doll Parade and Drowning Pool:
+
+- **Skill server do 209**: `petmax` of the skill's `summon` at once where the player points, each a pet with `bombskill` (above) naming this skill. The enemies within `aurarangecalc` sub-tiles of the place
+  are shared out among them, the nearest first, and round again when there are more pets than enemies. One whose enemy dies on the way goes for the nearest.
+- **`Param3` above 0 on a missile of server do 51** (quicksand and caltrops): an enemy without the skill's `auratargetstate` is held where it stands for the skill's `calc2` frames before it is slowed. It is
+  not held again while that state lasts. Bosses, champions and uniques are only slowed.
+- **Client do 81**: with a `CltSubMissile2`, the first ones it lays face eight ways in turn, and every `CltParam3` frames one of the second comes up at one of the same spots. Poison that such a missile deals
+  over and over should have its `EMin` and `EMax` alike: 1.14d doesn't renew a poison with a weaker one, so a range leaves gaps.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
