@@ -5554,6 +5554,8 @@ extern "C" int IBLIS_ModWayInAt(int nPlace, int nMap, int* pnX, int* pnY)
 
 static std::map<std::string, int> gaPresetIds;   // lvlprest.txt's Def by Name (0514)
 static std::map<std::string, int> gaMonsterIds;  // monstats.txt's hcIdx by Id (0535)
+struct ModPetClass { int nRow, nSlot; std::string sMonster; };
+static std::vector<ModPetClass> gaPetClasses;    // pettype.txt's mclass cells that name a monster (0537)
 
 // The map pieces place nPlace's way in may stand in ("wayInPieces"; 0509), and the spot in it, -1 for its middle: how many
 extern "C" int IBLIS_ModWayInPieces(int nPlace, const int** ppnPieces, int* pnNear, int* pnX, int* pnY)
@@ -5601,6 +5603,21 @@ extern "C" int IBLIS_ModWayIn(int nLevelId, int nIndex)
 }
 
 
+// pettype.txt's nIndex-th mclass cell that names a monster: its row, which of the four it is, and the monster's number, asked for once
+// monstats.txt is read; -1 past the last (0537)
+extern "C" int IBLIS_ModPetClass(int nIndex, int* pnRow, int* pnSlot)
+{
+    if (nIndex < 0 || static_cast<size_t>(nIndex) >= gaPetClasses.size())
+        return -1;
+    const ModPetClass& tClass = gaPetClasses[static_cast<size_t>(nIndex)];
+    const auto it = gaMonsterIds.find(Lower(tClass.sMonster));
+    if (it == gaMonsterIds.end())
+        Fail("pettype.txt names the monster \"" + tClass.sMonster + "\", which monstats.txt has no row for.");
+    *pnRow = tClass.nRow;
+    *pnSlot = tClass.nSlot;
+    return it->second;
+}
+
 // The tables a place needs numbers in: levels.txt rows a mod adds get their Id (their row's number, the
 // "Expansion" line not counted), lvlprest.txt rows their Def, and lvlprest.txt's LevelId and lvlmaze.txt's Level may name a level; and
 // monstats.txt rows a mod adds their hcIdx.
@@ -5624,6 +5641,20 @@ static void NumberAddedRows(const std::string& sTable, const std::vector<std::st
             nLast = std::atoi(aRow[nColumn].c_str());
             gaMonsterIds[Lower(aRow[0])] = nLast;   // 0535
         }
+        return;
+    }
+    if (sTable == "pettype")
+    {
+        // (0537) whose portrait an icon is may be a monstats.txt Id. The game reads this table first, so the number follows (IBLIS_ModPetClass)
+        gaPetClasses.clear();
+        for (size_t i = 0; i < aHeader.size(); ++i)
+            if (Lower(aHeader[i]).compare(0, 6, "mclass") == 0)
+                for (size_t nRow = 0; nRow < aRows.size(); ++nRow)
+                    if (i < aRows[nRow].size() && aRows[nRow][i].find_first_not_of("-0123456789 ") != std::string::npos)
+                    {
+                        gaPetClasses.push_back({ static_cast<int>(nRow), std::atoi(aHeader[i].c_str() + 6) - 1, aRows[nRow][i] });
+                        aRows[nRow][i] = "65535";
+                    }
         return;
     }
     if (sTable == "hireling")
@@ -6365,6 +6396,8 @@ extern "C" int IBLIS_ShowItemsToggle()
 // Consume bonuses, which resurrected_tables.py writes as monstats.txt columns by the monster they belong to.
 static const char* const kStrColumns[][2] = {
     { "skills", "manacutstat" },    // 0297
+    { "hireling", "wtype1" },       // 0537: what a mercenary a mod adds may carry in his hands, two of 1.14d's own columns it never reads
+    { "hireling", "wtype2" },       // 0537
     { "monumod", "crown" },         // 0484: what a player who wears a champion's or unique's modifier has of it, "stat:base:more,..."
     { "monumod", "crownname" },     // 0484: the modifier's name over his head
     { "monumod", "crownelem" },     // 0485: the element it gives his weapon: fire, ltng, cold or all
@@ -11569,7 +11602,7 @@ extern "C" void* IBLIS_ModMergeTable(const char* szTable, const void* pBase, int
             continue;
         std::vector<std::string>& aValues = StrColumnValues()[nId];
         aValues.clear();
-        for (size_t nColumn = nTableColumns; nColumn < aHeader.size(); ++nColumn)
+        for (size_t nColumn = sTable == "hireling" ? 0 : nTableColumns; nColumn < aHeader.size(); ++nColumn)   // hireling.txt's are 1.14d's own (0537)
         {
             if (Lower(aHeader[nColumn]) != kStrColumns[nId][1])
                 continue;
