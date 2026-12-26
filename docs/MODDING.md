@@ -2156,6 +2156,12 @@ from where it is to where it is headed, `nPixels` at the middle. Only the pictur
 hand. A passive's own `passiveitype` binds a stat to blows with such a weapon: Diablo II keeps it where a spell's damage doesn't look, so a mastery of an element
 "while holding a staff" is a state given while this is 1 (`WornState`).
 
+**A staff's charges as fuel, and one skill that casts another** (engine/patches/0618), from a `worn.effect`, `worn.item` or `skill.cast` behaviour. `HeldCharges("staf", nSpend, ...)`
+finds the first charged skill with `nSpend` charges left on an item of that itemtypes.txt kind in either hand, takes them, tells his client, and gives the skill's name and level and the
+charges left; -1 without one, and 0 for `nSpend` only asks. `OwnSkillLevel` is his level in a skill. `CastAs(szSkill, nLevel, bAtTarget, nX, nY)` casts another skill as an item does, for
+nothing and whether he has it or not, at a place or at the other unit of a worn behaviour. It leaves from him, as with items that cast on striking. It gives 0 for a skill no item can cast:
+one whose skills.txt `ItemEffect` is empty. A blow taken whole by Energy Shield is still `IBLIS_WORN_STRUCK`, with `nDamage` 0.
+
 **A mastery of magic** (engine/patches/0616): the stat `passive_mag_mastery`, which 1.14d's itemstatcost.txt has and its code never reads, adds its percent to a skill's or
 missile's magic damage as `passive_fire_mastery` does to fire.
 
