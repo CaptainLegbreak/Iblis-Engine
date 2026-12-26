@@ -276,6 +276,7 @@ struct ModMazeRooms
 struct ModNpcMenuRow
 {
     std::string aStrings[4];   // its text, a question to ask first ("" for none), its yes and its no
+    bool bList = false;        // "list": the talk goes on, as the mod answers with a list (0541)
     int nPerLevelSquared = 0;  // the price its text shows, for each of the player's levels squared
 };
 struct ModNpcMenu
@@ -1868,7 +1869,7 @@ void ReadManifest(Mod& tMod)
     if (const Json* pMenus = tManifest.Get("npcMenus"))   // 0540
     {
         const char* szForm = "\": \"npcMenus\" in manifest.json is a list of { \"npc\": a monstats.txt Id, \"rows\": one to four of { \"text\": a string key, "
-            "\"goldPerLevelSquared\": the price it shows, \"ask\": three string keys (a question, yes, no) } }.";
+            "\"goldPerLevelSquared\": the price it shows, \"ask\": three string keys (a question, yes, no), \"list\": true or false } }.";
         if (pMenus->eType != Json::Array)
             Fail("The mod \"" + tMod.sId + szForm);
         for (const Json& tItem : pMenus->aItems)
@@ -1890,6 +1891,12 @@ void ReadManifest(Mod& tMod)
                 ModNpcMenuRow tOut;
                 tOut.aStrings[0] = pText->sValue;
                 tOut.nPerLevelSquared = pGold ? (int)pGold->fValue : 0;
+                if (const Json* pList = tRow.Get("list"))
+                {
+                    if (pList->eType != Json::Bool)
+                        Fail("The mod \"" + tMod.sId + szForm);
+                    tOut.bList = pList->bValue;
+                }
                 for (int i = 0; pAsk && i < 3; ++i)
                 {
                     if (pAsk->aItems[i].eType != Json::String || pAsk->aItems[i].sValue.empty())
@@ -2996,6 +3003,7 @@ extern "C" int IBLIS_SkillDamage(int nUnitType, unsigned int nUnitId, int nAmoun
 extern "C" int IBLIS_SkillHeal(int nUnitType, unsigned int nUnitId, int nLife, int nMana);
 extern "C" int IBLIS_SkillTownPortal(void);
 extern "C" int IBLIS_UserMessage(const char* szStringKey);
+extern "C" int IBLIS_UserMessageText(const char* szText);   // 0541
 extern "C" int IBLIS_ObjectBurst(int nRadius, int nPlayerMin, int nPlayerMax, int nMonsterMin, int nMonsterMax, const char* szElement);
 extern "C" int IBLIS_UserItemSetBase(unsigned int nItemId, const char* szCode);
 extern "C" int IBLIS_UserExperience(int nDelta);
@@ -3137,6 +3145,8 @@ static int QuestStateRead(int nQuest, int nState);   // 0517
 static int QuestMonsterState(int nLevelId, const char* szMonster, const char* szState, int bSet);   // 0522
 static int QuestRise(const char* szObject);   // 0523
 static int QuestTreasure(const char* szTreasureClass);
+static int QuestMonsterKind();   // 0541
+static int QuestMonstersLeft(int nLevelId);
 static int QuestPanelTitle(const char* szQuest, const char* szTitleKey);
 static unsigned int QuestItemLaid(const char* szKey);   // 0351
 extern "C" int IBLIS_HitAttackerStat(const char* szStat);   // D2Game/UNIT/SUnitDmg.cpp (0359)
@@ -3388,6 +3398,9 @@ void LoadNatives(ModState& tState)
         tEngine.QuestMonsterState = &QuestMonsterState;   // 0522
         tEngine.QuestRise = &QuestRise;   // 0523
         tEngine.QuestTreasure = &QuestTreasure;
+        tEngine.QuestMonsterKind = &QuestMonsterKind;   // 0541
+        tEngine.QuestMonstersLeft = &QuestMonstersLeft;
+        tEngine.UserMessageText = &IBLIS_UserMessageText;
         tEngine.QuestPanelTitle = &QuestPanelTitle;
         tEngine.QuestItemLaid = &QuestItemLaid;   // 0351
         tEngine.HitAttackerStat = &IBLIS_HitAttackerStat;   // 0359
@@ -5792,6 +5805,11 @@ extern "C" int IBLIS_NpcMenuString(int nClassId, int nRow, int nWhich)
         return 0;
     const wchar_t* pText = nullptr;
     return IBLIS_ModStringByKey(p->aRows[nRow].aStrings[nWhich].c_str(), &pText);
+}
+extern "C" int IBLIS_NpcMenuKeeps(int nClassId, int nRow)   // 0541
+{
+    const ModNpcMenu* p = NpcMenuOf(nClassId);
+    return p && nRow >= 0 && nRow < static_cast<int>(p->aRows.size()) && p->aRows[nRow].bList;
 }
 extern "C" int IBLIS_NpcMenuPrice(int nClassId, int nRow, int nLevel)
 {
@@ -9038,6 +9056,9 @@ struct IblisQuestSide
     int (*pfnMonsterState)(void* pGame, int nLevelId, const char* szMonster, const char* szState, int bSet);
     // since 0523: a treasure class dropped by the event's unit
     int (*pfnTreasure)(void* pGame, void* pAt, void* pPlayer, const char* szTreasure);
+    // since 0541: what kind the event's monster is; the monsters left in a level of the game
+    int (*pfnKind)(void* pAt);
+    int (*pfnLeft)(void* pGame, int nLevelId);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -9394,6 +9415,15 @@ extern "C" int IBLIS_ModRisen(const void* pGame, int nGameId, int nX, int nY, in
         QuestGames()[std::make_pair(pGame, nGameId)].aRisen.insert(std::make_pair(nX, nY));
     const auto it = QuestGames().find(std::make_pair(pGame, nGameId));
     return it != QuestGames().end() && it->second.aRisen.count(std::make_pair(nX, nY)) ? 1 : 0;
+}
+// 0541
+static int QuestMonsterKind()
+{
+    return gpQuestSide && gpQuestSide->pfnKind && gnQuestEvent == IBLIS_QUEST_KILL ? gpQuestSide->pfnKind(gpQuestSide->pAt) : 0;
+}
+static int QuestMonstersLeft(int nLevelId)
+{
+    return gpQuestSide && gpQuestSide->pfnLeft ? gpQuestSide->pfnLeft(gpQuestSide->pGame, nLevelId) : -1;
 }
 static int QuestTreasure(const char* szTreasureClass)
 {
