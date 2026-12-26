@@ -6299,6 +6299,7 @@ static const char* const kIntColumns[][2] = {
     { "difficultylevels", "monsterfireenchantexplosiondamagepercent" },   // 0219: the part of a Fire Enchanted explosion
     { "skills", "localdelay" },               // 0220: the skill's own cooldown, in frames
     { "skills", "localdelaylevel" },          // 0474: the frames that each level after the first takes off it
+    { "monstats", "bombskill" },              // 0491: a pet with Totem's AI that goes to an enemy and bursts with this skill (its Id) of its owner's
     { "monstats", "fetchgold" },              // 0474: a pet with Totem's AI fetches gold for its owner from this far
     { "skills", "imprint" },                  // 0479: the skill (its Id) that a player who copies this one from a monster gets
     { "monstats", "imprint" },                // 0479: the skill (its Id) to be copied from a monster whose spell is no skill of skills.txt
