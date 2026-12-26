@@ -655,6 +655,17 @@ engine/patches/0488-iblis-twin-crowns.patch; Iblis: Scions' Twin Crowns and Molt
 - **The sweep**: skill client do 123 sends `cltcalc1` of `cltmissilea` out over the `cltcalc2` degrees in front of the caster. They are only to look at: pair it with a server function that hits what is in
   front of him, as do 164 does (Cleave: `calc5` of `calc6` of the circle, `calc7` further than a blow reaches).
 
+### Inferno as a cone, a flame that wears resistance down, a bolt that returns mana
+
+engine/patches/0489-iblis-fetish-flame.patch; Iblis: Scions' Fetish Flame and Gloam Drain:
+
+- **The cone**: `flamecone` in skills.txt, a column of the engine's own, on a skill with Inferno's functions (server start 11 and do 19, client start 15 and do 24): how many degrees wide it is. Beside
+  each flame to the target goes a second one, by turns further to either side.
+- **The wear**: missile server hit 69 (`pSrvHitFunc`). Each hit takes the skill's `calc3` percent more off the monster's fire resistance, `calc4` at most, in the skill's `auratargetstate`, until `auralencalc`
+  frames after the last hit. An immune monster loses a fifth of it, as with Lower Resist. Needs the stat `skill_statestacks` in the mod to count in.
+- **The mana**: missile server hit 70 gives the player the skill's `calc1` mana for each hit, and shows the skill's `srvoverlay` on what was hit.
+- After either the missile goes on, unless it has `CollideKill`.
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
@@ -2146,6 +2157,12 @@ from where it is to where it is headed, `nPixels` at the middle. Only the pictur
 **What he holds** (engine/patches/0615): `WornItemType("staf")`, from a `worn.effect` or `worn.item` behaviour, is 1 while he holds an item of that itemtypes.txt kind in either
 hand. A passive's own `passiveitype` binds a stat to blows with such a weapon: Diablo II keeps it where a spell's damage doesn't look, so a mastery of an element
 "while holding a staff" is a state given while this is 1 (`WornState`).
+
+**A staff's charges as fuel, and one skill that casts another** (engine/patches/0618), from a `worn.effect`, `worn.item` or `skill.cast` behaviour. `HeldCharges("staf", nSpend, ...)`
+finds the first charged skill with `nSpend` charges left on an item of that itemtypes.txt kind in either hand, takes them, tells his client, and gives the skill's name and level and the
+charges left; -1 without one, and 0 for `nSpend` only asks. `OwnSkillLevel` is his level in a skill. `CastAs(szSkill, nLevel, bAtTarget, nX, nY)` casts another skill as an item does, for
+nothing and whether he has it or not, at a place or at the other unit of a worn behaviour. It leaves from him, as with items that cast on striking. It gives 0 for a skill no item can cast:
+one whose skills.txt `ItemEffect` is empty. A blow taken whole by Energy Shield is still `IBLIS_WORN_STRUCK`, with `nDamage` 0.
 
 **A mastery of magic** (engine/patches/0616): the stat `passive_mag_mastery`, which 1.14d's itemstatcost.txt has and its code never reads, adds its percent to a skill's or
 missile's magic damage as `passive_fire_mastery` does to fire.
