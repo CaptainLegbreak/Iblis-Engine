@@ -643,6 +643,18 @@ engine/patches/0487-iblis-usurper.patch; Iblis: Scions' Usurper and Hexed Edge:
   of his weapon ends it and puts `auratargetstate` on the monster for `calc2` frames: `calc1` percent slower to move and attack (half of that for a boss), and no life regained. A monster that Prevent
   Monster Heal leaves alone (monstats.txt's `nopreventmonsterheal`) goes on healing.
 
+### Two crowns at once, and a sweep to look at
+
+engine/patches/0488-iblis-twin-crowns.patch; Iblis: Scions' Twin Crowns and Molten Edge:
+
+- **The second crown**: with the stats `skill_crownb1` to `skill_crownb3` (`Saved` 1, `CSvBits` 8) and `skill_crownbfrom` (2 bits) in a mod, a new crown sends the one before it there. The same crown from a
+  higher difficulty only takes its own place.
+- **Wearing it**: skill server do 206 puts `aurastate` on the caster for `auralencalc` frames. Meanwhile the second crown's first modifier is his at the theft skill's level, do 200's aura shares as many of
+  its modifiers as of the first's, and do 201's weapon has the elements of both. With no second crown it does nothing and says `iblis_twin_none`; use `usemanaondo`, so that it costs nothing
+  then. `iblis_twin_got` goes before the second crown's names.
+- **The sweep**: skill client do 123 sends `cltcalc1` of `cltmissilea` out over the `cltcalc2` degrees in front of the caster. They are only to look at: pair it with a server function that hits what is in
+  front of him, as do 164 does (Cleave: `calc5` of `calc6` of the circle, `calc7` further than a blow reaches).
+
 ### A blow that rallies his pets
 
 A skills.txt row with server do function 175 (engine/patches/0302-rally-pets.patch; Iblis: Scions' Taskmaster's
