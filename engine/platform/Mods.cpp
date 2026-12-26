@@ -6341,6 +6341,7 @@ static const char* const kIntColumns[][2] = {
     { "skills", "manawhole" },               // 0312: 1: the row's cost at a level in whole points, the fraction dropped (Diablo's Fire Bolt)
     { "skills", "manacharlevel" },           // 0312: whole points of mana each character level adds (Diablo's Healing: 2)
     { "skills", "leapover" },                // 0447: 1: a Leap-start skill aimed at a unit lands as far past it as he stood before it
+    { "skills", "palmhit" },                 // 0621: 1: a charge ends in a blow of his bare hands, with his gloves' damage
     { "skills", "hitheals" },                // 0605: 1: each blow of a repeat-attack skill that lands heals calc6 percent of his life
     { "skills", "lasthitlands" },            // 0450: 1: a repeat-attack skill's (Zeal's do 13) last blow always lands
     { "skills", "rushspeed" },               // 0452: above 0: a Whirlwind-function skill runs, at this percent of run speed
