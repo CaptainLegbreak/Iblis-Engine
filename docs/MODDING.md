@@ -2241,6 +2241,10 @@ Its `missile.move` behaviour has the dead one's most life in `nDeadLife` on the 
 or without a target, never for a bow. `WornSideBlows(nPercent, nToHit)`, from there, has the swing also strike the nearest enemy to each side of the way he strikes that a
 melee blow reaches, for `nPercent` of what the weapon does, each rolled to hit for itself. As Hellfire's Monk does with a staff.
 
+**Beside whom he strikes, at once** (engine/patches/0625): while a player is in a state with the states.txt column **`DashStrikes`**, a skill of a melee blow's reach (skills.txt `range`
+h2h; the plain attack without a bow) used on an enemy up to that many sub-tiles off, with no wall or door between, sets him beside it instead of having him walk there, and the blow falls. **`DashMissile`**, a missiles.txt
+row's name, is laid on every sub-tile of the way. Skills of no reach of their own (`none`) and those that shoot stay as they are.
+
 **A unit made of light** (engine/patches/0619): while a unit is in a state with the states.txt column **`LightRamp`**, 2 to 8 colours from dark to bright (`"4,12,76;120,130,250;255,255,255"`), its
 picture is drawn in those colours by its own brightness, whatever it wears, at full light. The brightness runs through it in waves, a little over a second each, and it glows about its edge
 in the ramp's darkest colours. Black stays, so Diablo's sprites keep the shadow in their picture. Up to four such states.
