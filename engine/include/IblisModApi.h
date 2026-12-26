@@ -1230,6 +1230,13 @@ typedef struct IblisEngine
     int (*HeldCharges)(const char* szType, int nSpend, char* szSkill, int nSkillSize, int* pnLevel);
     int (*OwnSkillLevel)(const char* szSkill);
     int (*CastAs)(const char* szSkill, int nLevel, int bAtTarget, int nX, int nY);
+    /* engine/patches/0620, from a skill.cast behaviour. SkillFront: the caster's enemies in sight within nRange sub-tiles of him and nParts 64ths of a
+     * circle about the way to (nX, nY), the nearest first; how many. SkillPalmHit: a blow of his bare hands, whatever he holds, with the damage of his
+     * gloves (0288), nPercent more than its own and nToHit percent more to hit: -1 when it misses, else its damage in whole points.
+     * WornWears: from a worn.effect or worn.item behaviour, 1 while he wears anywhere an item of the itemtypes.txt kind szCode names ("tors"). */
+    int (*SkillFront)(int nX, int nY, int nRange, int nParts, IblisFoundUnit* aUnits, int nMax);
+    int (*SkillPalmHit)(int nUnitType, unsigned int nUnitId, int nPercent, int nToHit);
+    int (*WornWears)(const char* szCode);
 } IblisEngine;
 #define IBLIS_QUESTSTATE_DONE 0
 #define IBLIS_QUESTSTATE_REWARD 1
