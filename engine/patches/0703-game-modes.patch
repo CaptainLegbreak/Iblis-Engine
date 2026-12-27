@@ -1,0 +1,315 @@
+diff -ruN a/Source/D2Client/UI/npcmenu.cpp b/Source/D2Client/UI/npcmenu.cpp
+--- a/Source/D2Client/UI/npcmenu.cpp	2026-12-26 19:53:57.333989595 -0800
++++ b/Source/D2Client/UI/npcmenu.cpp	2026-12-26 19:53:54.871761555 -0800
+@@ -2671,6 +2671,10 @@
+ 
+ // Iblis Engine (0540): the rows a mod's manifest adds to a townsperson's menu ("npcMenus"; engine/platform/Mods.cpp). A chosen row ends the
+ // talk, as Cancel does, and goes to the server (PLAYER/PlrTrade.cpp), which tells the mod; one with a question asks it first, in the menu's place.
++#include "IblisMode.h"
++int __cdecl NPCMENU_NpcMenuAction28();
++int __cdecl NPCMENU_NpcMenuAction28b();
++int __cdecl NPCMENU_TravelToRogueEncampment();
+ extern "C" int IBLIS_NpcMenuRows(int nClassId);
+ extern "C" int IBLIS_NpcMenuString(int nClassId, int nRow, int nWhich);   // 0 its text, 1 its question, 2 yes, 3 no; 0 for none
+ extern "C" int IBLIS_NpcMenuPrice(int nClassId, int nRow, int nLevel);
+@@ -2841,6 +2845,11 @@
+         Unicode wszLine[512];
+         unsigned short nStringId=gaNpcIndex[nIndex].awIds[i];
+         int bEnabled=1;
++        if(IBLIS_ModModeOfAct(CUNIT_GetPlayerUnit()->nAct))   // Iblis Engine (0703): a mod's game mode has no caravan or ship out
++        {
++            int (__cdecl* pfnRow)()=gaNpcIndex[nIndex].apfHandlers[i];
++            if(pfnRow==NPCMENU_NpcMenuAction28 || pfnRow==NPCMENU_NpcMenuAction28b || pfnRow==NPCMENU_TravelToKurastDocks || pfnRow==NPCMENU_TravelToHarrogath || pfnRow==NPCMENU_TravelToRogueEncampment)continue;
++        }
+         if(nStringId==0x1507)
+         {
+             const Unicode* wszHireling=D2LANG_GetStringFromTblIndex(0x2B0D);
+diff -ruN a/Source/D2Game/GAME/Level.cpp b/Source/D2Game/GAME/Level.cpp
+--- a/Source/D2Game/GAME/Level.cpp	2026-12-26 19:53:57.446638687 -0800
++++ b/Source/D2Game/GAME/Level.cpp	2026-12-26 19:42:05.369184145 -0800
+@@ -439,6 +439,7 @@
+     }
+ }
+ 
++#include "IblisMode.h"
+ // 0x0053AEC0
+ void __fastcall LEVEL_WarpUnit(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nDestinationLevelId, int nTileCalc)
+ {
+@@ -453,6 +454,10 @@
+         nSourceLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+     }
+ 
++    // Iblis Engine (0703): a mod's game mode has no way out into the campaign or another act (Warriv's caravan, a waypoint)
++    if (nDestinationAct != CLIENTS_GetActNo(hClient) && IBLIS_ModModeOfAct(CLIENTS_GetActNo(hClient)))
++        return;
++
+     if (nDestinationAct != CLIENTS_GetActNo(hClient))
+     {
+         SUNITPROXY_UpdateNpcsOnActChange(pGame, pPlayer, nSourceLevelId, nDestinationLevelId);
+diff -ruN a/Source/D2Game/PLAYER/PlrSave2.cpp b/Source/D2Game/PLAYER/PlrSave2.cpp
+--- a/Source/D2Game/PLAYER/PlrSave2.cpp	2026-12-26 19:53:57.329437510 -0800
++++ b/Source/D2Game/PLAYER/PlrSave2.cpp	2026-12-26 19:42:05.366841087 -0800
+@@ -1102,6 +1102,9 @@
+     }
+ }
+ 
++#include "IblisMode.h"
++void IBLIS_SetHomeAct(D2GameStrc* pGame, D2UnitStrc* pUnit, int nAct);   // Iblis Engine (0703): SKILLS/Skills.cpp
++
+ static inline unsigned char GetSavedAct(unsigned char nAct)
+ {
+     nAct &= 0x7F;
+@@ -1164,11 +1167,18 @@
+     unsigned char nAct = pHeader->nTown[pGame->nDifficulty];
+     int& bUseSeed = nSkillId;
+     bUseSeed = nAct & 0x80;
+-    CLIENTS_SetActNo(pClient, GetSavedAct(nAct));
++    // Iblis Engine (0703): a mod's game mode chosen in the menu begins in its own act; the save keeps the campaign's
++    int nStartAct = GetSavedAct(nAct);
++    if (const IblisMode* pMode = IBLIS_ModModeOfAct(IBLIS_ModModeTake()))
++        if (IBLIS_ModeOpen(pMode, pHeader->dwSaveFlags, pGame->nDifficulty))
++            nStartAct = pMode->nAct;
++    CLIENTS_SetActNo(pClient, (unsigned char)nStartAct);
+     if (pGame->nGameType == 3 && !pGame->InitSeed && bUseSeed)
+         pGame->dwInitSeed = pHeader->dwMapSeed;
+     *ppPlayer = SUNIT_AllocUnitData(0, nClass, 0, 0, pGame, 0, 0, 0, 0);
+     PLRSAVE2_InitPlayerFromClient(pGame, *ppPlayer, pClient);
++    if (nStartAct >= 5)
++        IBLIS_SetHomeAct(pGame, *ppPlayer, GetSavedAct(nAct));
+     SUNITMSG_SendUnitToClient(CLIENTS_GetGame(pClient), *ppPlayer, pClient);
+     for (int i = 0; i < 16; ++i)
+     {
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-26 19:53:57.452111547 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-26 19:42:05.368425829 -0800
+@@ -3790,6 +3790,21 @@
+             return i;
+     return -1;
+ }
++// Iblis Engine (0703): the act a player's save goes on naming while he is in a mod's
++void IBLIS_SetHomeAct(D2GameStrc* pGame, D2UnitStrc* pUnit, int nAct)
++{
++    static int s_nNext;
++    int i = IBLIS_HomeSlot(pGame, pUnit);
++    if (i < 0)
++    {
++        i = s_nNext;
++        s_nNext = (s_nNext + 1) % 64;
++    }
++    gaIblisHomes[i].pGame = pGame;
++    gaIblisHomes[i].nGameId = pGame->nGameId;
++    gaIblisHomes[i].nPlayerId = pUnit->dwUnitId;
++    gaIblisHomes[i].nAct = nAct;
++}
+ int IBLIS_HomeAct(D2GameStrc* pGame, D2UnitStrc* pUnit, int nAct)
+ {
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
+@@ -3812,16 +3827,7 @@
+         return 0;
+     if (nLevelId > 136 && nFrom <= 136)
+     {
+-        static int s_nNext;
+-        if (i < 0)
+-        {
+-            i = s_nNext;
+-            s_nNext = (s_nNext + 1) % 64;
+-        }
+-        gaIblisHomes[i].pGame = gpIblisSkillGame;
+-        gaIblisHomes[i].nGameId = gpIblisSkillGame->nGameId;
+-        gaIblisHomes[i].nPlayerId = pUnit->dwUnitId;
+-        gaIblisHomes[i].nAct = DRLG_GetActNoFromLevelId(nFrom);
++        IBLIS_SetHomeAct(gpIblisSkillGame, pUnit, DRLG_GetActNoFromLevelId(nFrom));
+     }
+     LEVEL_WarpUnit(gpIblisSkillGame, pUnit, nLevelId, 0);
+     pRoom = UNITS_GetRoom(pUnit);
+diff -ruN a/Source/D2Launch/Src/CharSel.cpp b/Source/D2Launch/Src/CharSel.cpp
+--- a/Source/D2Launch/Src/CharSel.cpp	2026-12-26 19:53:55.551669736 -0800
++++ b/Source/D2Launch/Src/CharSel.cpp	2026-12-26 19:42:05.369834524 -0800
+@@ -1709,6 +1709,8 @@
+ 
+ int gnCounter_00779DDC; // 0x00779DDC
+ 
++int MODEBOX_Open(unsigned int wFlags, const char* szName);   // Iblis Engine (0703): MainMenus.cpp
++
+ // 0x00439840
+ int __stdcall CHARSEL_OnCharSelectOk(int nArg)
+ {
+@@ -1771,6 +1773,10 @@
+             return 1;
+         }
+ 
++        // Iblis Engine (0703): with a mod's game mode, a box asks which first (MainMenus.cpp)
++        if (gnLaunchMode == 0 && MODEBOX_Open(pEntry->wFlags, pEntry->szName))
++            return 1;
++
+         if (gnLaunchMode == 0 || (gnLaunchMode == 2 && gpCharSelect_007795D4->nState == 8))
+         {
+             int nClass = (pEntry->wFlags >> 8) & 0x1F;
+diff -ruN a/Source/D2Launch/Src/MainMenus.cpp b/Source/D2Launch/Src/MainMenus.cpp
+--- a/Source/D2Launch/Src/MainMenus.cpp	2026-12-26 19:53:56.955119298 -0800
++++ b/Source/D2Launch/Src/MainMenus.cpp	2026-12-26 19:45:11.133389437 -0800
+@@ -7761,3 +7761,133 @@
+     gapControlsB[gnControlCountB++] = pButton;
+     MODMENU_SetLabel(pButton, "Mods");
+ }
++
++// Iblis Engine (0703): the box after character select in which a player picks the campaign or a mod's game mode, and the mode's
++// difficulty box. Both are 1.14d's difficulty box (its picture, its three buttons' places, Escape to close). The mode a character
++// played last has its name between dashes and takes Enter. Without a mod that has a mode nothing here is seen.
++#include "IblisMode.h"
++void __fastcall CHARSEL_PickClass(int nClass, int bExpansion);                            // 0x004396D0
++void __fastcall CHARSEL_JoinSelectedWithDifficulty(SMSGHANDLER_PARAMS* pMsg, int nMode);   // 0x00439AF0
++static unsigned int gwModeBoxFlags;
++static char gszModeBoxKey[64];
++static const IblisMode* gpModeBoxMode;
++
++static void MODEBOX_Remember(const char* szId)
++{
++    SRegSaveString("Diablo II", gszModeBoxKey, 0, szId);
++}
++
++static int __stdcall MODEBOX_OnCampaign(SMSGHANDLER_PARAMS* pMsg)
++{
++    MODEBOX_Remember("campaign");
++    IBLIS_ModModeChoose(0);
++    MAINMENUS_DestroyControls();
++    const int nProgress = (gwModeBoxFlags >> 8) & 0x1F;
++    if ((!(gwModeBoxFlags & 0x20) && nProgress >= 4) || nProgress >= 5)
++        CHARSEL_PickClass(nProgress, gwModeBoxFlags & 0x20);
++    else
++        CHARSEL_JoinSelectedWithDifficulty(pMsg, 0);
++    return 1;
++}
++
++static int MODEBOX_Join(SMSGHANDLER_PARAMS* pMsg, int nDifficulty)
++{
++    if (!gpModeBoxMode || !IBLIS_ModeOpen(gpModeBoxMode, gwModeBoxFlags, nDifficulty))
++        return 1;
++    MODEBOX_Remember(gpModeBoxMode->szId);
++    IBLIS_ModModeChoose(gpModeBoxMode->nAct);
++    CHARSEL_JoinSelectedWithDifficulty(pMsg, nDifficulty);
++    return 1;
++}
++static int __stdcall MODEBOX_OnNormal(SMSGHANDLER_PARAMS* pMsg) { return MODEBOX_Join(pMsg, 0); }
++static int __stdcall MODEBOX_OnNightmare(SMSGHANDLER_PARAMS* pMsg) { return MODEBOX_Join(pMsg, 1); }
++static int __stdcall MODEBOX_OnHell(SMSGHANDLER_PARAMS* pMsg) { return MODEBOX_Join(pMsg, 2); }
++
++static void MODEBOX_Frame(const char* szTitle)
++{
++    MAINMENUS_DestroyControls();
++    D2WinControlStrc* pControl = MAINMENUS_CreateFromTemplate(0xAC);
++    CONTROL_SetActiveList(pControl, 1);
++    D2Win_10030_CONTROL_ToggleFourthFlag(pControl, 1);
++    pControl = MAINMENUS_CreateFromTemplate(0xAB);
++    Unicode wszTitle[64];
++    for (int i = 0; i < 64; ++i)
++        wszTitle[i].wChar = 0;
++    UNICODE_Utf8ToUnicode(wszTitle, szTitle, 63);
++    sub_004FC9B0_SetText(pControl, wszTitle, 7, 0, 0);
++    D2Win_10030_CONTROL_ToggleFourthFlag(pControl, 1);
++}
++
++static void MODEBOX_Button(int nPlace, const char* szText, D2LaunchCallback pfnCallback, int nKey, int bLast, int bEnabled)
++{
++    static D2LaunchControlTemplateStrc atButtons[3];
++    const D2LaunchControlTemplateStrc tButton = { 6, 264, 297 + 43 * nPlace, 272, 35, nKey, 0, (void*)&gpWideButtonBlankCelFile, pfnCallback };
++    atButtons[nPlace] = tButton;
++    D2_ASSERT(gnControlCountA < 0x40, 0x610);
++    D2WinControlStrc* pButton = CONTROL_Create(&atButtons[nPlace]);
++    gapControlsA[gnControlCountA++] = pButton;
++    Unicode wszText[64];
++    for (int i = 0; i < 64; ++i)
++        wszText[i].wChar = 0;
++    char szLabel[64];
++    sprintf(szLabel, bLast ? "- %.40s -" : "%.40s", szText);
++    UNICODE_Utf8ToUnicode(wszText, szLabel, 63);
++    BUTTON_SetText(static_cast<D2WinButtonStrc*>(pButton), 0, wszText, 0);
++    if (!bEnabled)
++        CONTROL_SetEnabled(pButton, 0);
++    D2Win_10030_CONTROL_ToggleFourthFlag(pButton, 1);
++}
++
++static int MODEBOX_OpenDifficulties(int nIndex)
++{
++    gpModeBoxMode = IBLIS_ModMode(nIndex);
++    if (!gpModeBoxMode)
++        return 1;
++    static const D2LaunchCallback apfnJoin[3] = { MODMENU_CB(MODEBOX_OnNormal), MODMENU_CB(MODEBOX_OnNightmare), MODMENU_CB(MODEBOX_OnHell) };
++    static const char* const aszLocked[3] = { "Normal: beat Baal", "Nightmare: beat Baal", "Hell: beat Baal" };
++    static const int anKeys[3] = { 82, 78, 72 };   // the difficulty box's own
++    MODEBOX_Frame(gpModeBoxMode->szName);
++    for (int i = 0; i < 3; ++i)
++    {
++        const int bOpen = IBLIS_ModeOpen(gpModeBoxMode, gwModeBoxFlags, i);
++        MODEBOX_Button(i, bOpen ? gpModeBoxMode->aszDifficulties[i] : aszLocked[i], apfnJoin[i], anKeys[i], 0, bOpen);
++    }
++    MAINMENUS_CreateFromTemplate(0xAD);
++    return 1;
++}
++static int __stdcall MODEBOX_OnMode0(SMSGHANDLER_PARAMS* pMsg) { return MODEBOX_OpenDifficulties(0); }
++static int __stdcall MODEBOX_OnMode1(SMSGHANDLER_PARAMS* pMsg) { return MODEBOX_OpenDifficulties(1); }
++
++// 1 when the box is up: a character of these save flags and this name was chosen
++int MODEBOX_Open(unsigned int wFlags, const char* szName)
++{
++    IBLIS_ModModeChoose(0);
++    if (!IBLIS_ModMode(0))
++        return 0;
++    gwModeBoxFlags = wFlags;
++    char szShort[24];
++    strncpy(szShort, szName, 23);
++    szShort[23] = 0;
++    sprintf(gszModeBoxKey, "Last Mode %s", szShort);
++    char szLast[64];
++    if (!SRegLoadString("Diablo II", gszModeBoxKey, 0, szLast, 64))
++        szLast[0] = 0;
++    int nLast = -1;
++    static const D2LaunchCallback apfnMode[2] = { MODMENU_CB(MODEBOX_OnMode0), MODMENU_CB(MODEBOX_OnMode1) };
++    int abOpen[2] = { 0, 0 };
++    for (int i = 0; i < 2; ++i)
++        if (const IblisMode* pMode = IBLIS_ModMode(i))
++        {
++            for (int nDifficulty = 0; nDifficulty < 3; ++nDifficulty)
++                abOpen[i] |= IBLIS_ModeOpen(pMode, wFlags, nDifficulty);
++            if (abOpen[i] && !strcmp(szLast, pMode->szId))
++                nLast = i;
++        }
++    MODEBOX_Frame("Choose a game mode");
++    MODEBOX_Button(0, "Campaign", MODMENU_CB(MODEBOX_OnCampaign), nLast < 0 ? 13 : 0, nLast < 0, 1);
++    for (int i = 0; i < 2; ++i)
++        if (const IblisMode* pMode = IBLIS_ModMode(i))
++            MODEBOX_Button(i + 1, pMode->szName, apfnMode[i], nLast == i ? 13 : 0, nLast == i, 1);
++    MAINMENUS_CreateFromTemplate(0xAD);
++    return 1;
++}
+diff -ruN a/Source/Include/IblisMode.h b/Source/Include/IblisMode.h
+--- a/Source/Include/IblisMode.h	1969-12-31 16:00:00.000000000 -0800
++++ b/Source/Include/IblisMode.h	2026-12-26 19:42:05.358383214 -0800
+@@ -0,0 +1,27 @@
++#pragma once
++
++// Iblis Engine (engine/patches/0703): an act a mod adds that is a game mode of its own, chosen in a box after character select
++// (the manifest's "acts", "mode"; engine/platform/Mods.cpp; docs/MODDING.md, "Modes").
++struct IblisMode
++{
++    int nAct;                        // the act, 5 and up
++    const char* szId;                // the act's "id", which the menu remembers a character's last choice by
++    const char* szName;              // "name"
++    const char* aszDifficulties[3];  // "difficulties": the difficulty box's three lines
++    int bBaal;                       // "unlock": "baal": a difficulty opens once the character has beaten Baal in it
++};
++
++// The modes of the mods loaded, 0 up, or 0 past the last (two at most)
++extern "C" const IblisMode* IBLIS_ModMode(int nIndex);
++// The mode act nAct is, or 0: the campaign's five are none, nor is a mod's act without "mode"
++extern "C" const IblisMode* IBLIS_ModModeOfAct(int nAct);
++// The mode the menu chose for the next character to join (0 none), and the same read once by the game he joins
++extern "C" void IBLIS_ModModeChoose(int nAct);
++extern "C" int IBLIS_ModModeTake();
++
++// Whether a character may play a mode in a difficulty. wSaveFlags is his save's: bit 5 is the expansion's, bits 8 to 12 how far he has
++// come, five a difficulty: Baal's death makes it 5, 10 or 15, and by it 1.14d opens Nightmare and Hell.
++static inline int IBLIS_ModeOpen(const IblisMode* pMode, unsigned int wSaveFlags, int nDifficulty)
++{
++    return !pMode->bBaal || (wSaveFlags & 0x20) && (int)((wSaveFlags >> 8) & 0x1F) >= 5 * (nDifficulty + 1);
++}

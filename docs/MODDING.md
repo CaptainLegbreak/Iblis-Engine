@@ -2067,16 +2067,38 @@ The manifest's `"acts"` (engine/patches/0700-mod-acts.patch) adds an act beside 
 - The act has its own map, units and dropped items: nothing in it touches the act its look comes from.
 - **Its look.** `Act` in the levels' levels.txt rows (0 to 4) names the act whose tiles, colours, light, weather, automap colours,
   chests and potions it has. Give all its levels the same one: the colours are the town's for the whole act.
-- **Getting there:** `UserTravel` in the mod API, or `-testlevel` for a test. A place's portal joins levels of one act only.
+- **Getting there:** a `"mode"` (below), `UserTravel` in the mod API, or `-testlevel` for a test. A place's portal joins levels of one act only.
 - **Saves.** The save never holds a mod's act: a character saved in one starts his next game in the act he travelled from with
   `UserTravel`, or in Act I, and loads without the mod.
 - The mods loaded together can add three acts. The 255 levels are shared by every act.
 - With `-modlog`, ModLog.txt names each act with its number, town and level count. tests/mods/test-act is an example.
-- **Not there yet:** a waypoint page of its own, quest log pages, and a way to start a game in it.
+- **Not there yet:** a waypoint page of its own, and quest log pages.
 
 **Outdoor levels** (engine/patches/0701-mod-outdoors.patch): a mod's level with `DrlgType` 3 lies at its levels.txt `OffsetX` and `OffsetY`,
 with `SizeX` and `SizeY` its size in tiles (multiples of 8); its `Position` is 0. It gets its act's ground and edges. An outdoor level that
 touches another level of its act opens to it along the edge they share when its `Vis0` to `Vis7` names that level with a `Warp` of -1 (0702).
+
+## Modes: an act that is a game mode of its own
+
+An act with a `"mode"` (engine/patches/0703-game-modes.patch) is a game a player chooses beside the campaign, in a box after character select:
+
+```json
+"acts": [ { "id": "my-act", "town": "My Town", "levels": ["My Town", "My Field"],
+            "mode": { "name": "My Mode", "unlock": "baal", "difficulties": ["Normal: level 37", "Nightmare: level 61", "Hell: level 81"] } } ]
+```
+
+- **The menus.** OK on a character opens a box with Campaign and the mode's `name`. Campaign goes on as 1.14d does. The mode opens a difficulty box with
+  the three `difficulties` lines, or the difficulties' names without them. The box remembers what each character played last: that one has dashes round
+  its name and takes Enter. Keep names and lines to about 20 letters, which is what a button holds.
+- **`"unlock": "baal"`** opens each difficulty once the character has beaten Baal in it. It is read from how far the save says he has come, which is what
+  opens Nightmare and Hell in 1.14d, so a character who beat him before the mod was there has it at once. The game checks it again as he joins. A
+  character who isn't an expansion one can't have it. Without `"unlock"` every difficulty is open.
+- **The two stay apart.** A mode's game begins in its act's town. The save goes on naming the campaign town he was in, and the next campaign game
+  starts there. Nothing leads out of a mode into another act: Warriv and Meshif don't offer their journeys in it, and a warp out of it
+  (a waypoint, `UserTravel`) does nothing.
+- Items, gold, experience and quests are the character's own, in both.
+- Single player only: the box isn't there for TCP/IP, Open Battle.net or the Crossroads. The mods loaded together can add two modes. Without a mode the
+  menus are 1.14d's.
 
 ## Wilds: what lies on a mod's own wilderness
 
