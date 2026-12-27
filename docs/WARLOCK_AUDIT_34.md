@@ -192,7 +192,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | start 70 | Health Link | `0x140456180` | - | 0264 (#572) | read: differed (a limit of calc2 links on the caster's list); fixed in 0264 |
 | do 153 | Sigil Death Explosion | `0x140451AE0` | - | verified source | read: the corpse explosion on a monster target; matches |
 | do 154 | Ring of Fire | `0x140451BA0` | - | verified source | same shape |
-| do 155 | Death Mark | `0x1404520A0` | - | verified source | same shape |
+| do 155 | Death Mark | `0x1404520A0` | - | verified source | same shape. Against 3.1.1's Debug, 2026-12-27: death Mark sends the demons at the marked unit (0808) |
 | do 156 | Flame Wave | `0x1404543D0` | - | verified source | same shape |
 | do 157 | the Sigils | `0x140451500` | - | 0033, 0256 | read: matches since 0256 |
 | do 158 | Bind Demon | `0x140453050` | - | parked source | read: roll differs in form (above) |

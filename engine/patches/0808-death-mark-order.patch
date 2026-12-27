@@ -1,0 +1,67 @@
+diff -ruN a/Source/D2Game/Ai/AiThink4.cpp b/Source/D2Game/Ai/AiThink4.cpp
+--- a/Source/D2Game/Ai/AiThink4.cpp	2026-12-27 11:33:41.451637501 -0800
++++ b/Source/D2Game/Ai/AiThink4.cpp	2026-12-27 11:33:38.782076422 -0800
+@@ -10712,6 +10712,8 @@
+ 
+ // the pet's memory between thinks (D2R keeps it in the AI data): the target, the last skill, how often it ran in a row
+ // and the think counter, in the AI control's three parameters
++int __fastcall MONSTERAI_GetTargetOverrideType(D2UnitStrc* pUnit); // 0x005730E0
++int __fastcall MONSTERAI_GetTargetOverrideGUID(D2UnitStrc* pUnit); // 0x00573100
+ static D2UnitStrc* IBLISPET_GetRemembered(D2GameStrc* pGame, D2AiControlStrc* pAiControl)
+ {
+     const unsigned int nPacked = (unsigned int)pAiControl->dwAiParam[1];
+@@ -10980,6 +10982,15 @@
+     int nRepeat = (nPacked >> 16) & 0xFF;
+     int nCounter = (nPacked >> 24) & 0xF;
+     D2UnitStrc* pCurrent = IBLISPET_GetRemembered(pGame, pAiControl);
++    // D2R keeps the pet's target in the monster's target override (Debug 91923 0x140EFF030, 0x140EFF0D0), so an order
++    // given there (Death Mark's) is its target from the next think on; here it is taken over once (engine/patches/0808)
++    const int nOrder = MONSTERAI_GetTargetOverrideType(pPet);
++    if (nOrder == 1 || nOrder == 2)
++    {
++        if (D2UnitStrc* pOrdered = SUNIT_GetServerUnit(pGame, nOrder == 1 ? UNIT_PLAYER : UNIT_MONSTER, MONSTERAI_GetTargetOverrideGUID(pPet)))
++            pCurrent = pOrdered;
++        MONSTERAI_ClearTargetOverride(pPet);
++    }
+     if (pCurrent && !IBLISPET_IsValidTarget(pGame, pPet, pCurrent))
+         pCurrent = 0;
+ 
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 11:33:41.457298005 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 11:33:38.780208490 -0800
+@@ -3143,6 +3143,8 @@
+     int nY;
+     int nPetsRemaining;
+     int bClearAilments;
++    int nOrder;       // the pets' target: 1 a player, 2 a monster, 0 none (MONSTERAI_SetTargetOverride; engine/patches/0808)
++    int nTargetGUID;
+ };
+ 
+ void __fastcall AITACTICS_Idle(D2GameStrc* pGame, D2UnitStrc* pUnit, int nFrames);
+@@ -3158,6 +3160,9 @@
+     if (pArgs->pSkillsTxt->wSumOverlay > 0)
+         UNITS_SetOverlay(pPet, pArgs->pSkillsTxt->wSumOverlay, 0);
+ 
++    if (pArgs->nOrder)
++        MONSTERAI_SetTargetOverride(pPet, pArgs->nOrder, pArgs->nTargetGUID);   // D2R 0x140520930, Debug 91923 0x140DE3AE0
++
+     AITACTICS_Idle(pGame, pPet, 1);
+     if (pArgs->bClearAilments)
+     {
+@@ -3209,6 +3214,7 @@
+ 
+     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+     if (pTarget && ((pTarget->dwUnitType != UNIT_PLAYER && pTarget->dwUnitType != UNIT_MONSTER)
++        || !SUNIT_AreUnitsHostile(pGame, pUnit, pTarget)   // D2R 0x14048E460 (engine/patches/0808)
+         || !UNITS_GetRoom(pTarget) || DUNGEON_IsRoomInTown(UNITS_GetRoom(pTarget))))
+         pTarget = 0;
+ 
+@@ -3217,6 +3223,8 @@
+     tArgs.nX = nX;
+     tArgs.nY = nY;
+     tArgs.nPetsRemaining = nPetCount;
++    tArgs.nOrder = !pTarget ? 0 : pTarget->dwUnitType == UNIT_PLAYER ? 1 : 2;
++    tArgs.nTargetGUID = pTarget ? (int)pTarget->dwUnitId : -1;
+     tArgs.bClearAilments = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel) != 0;
+ 
+     D2PlayerDataStrc* pPlayerData = UNITS_GetPlayerData(pUnit);
