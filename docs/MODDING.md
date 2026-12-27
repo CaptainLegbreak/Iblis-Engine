@@ -2122,7 +2122,8 @@ Everything is in blocks of 8 tiles from the level's corner; a level can have 204
   up; -1 or nothing is any; 0706). One with a square of a single block (width and height 1) is laid first, with that corner, before cliffs and roads. Each stands at a random free place
   there, with open ground round it where there is room; those that find no place are left out. A `Def` with no size, or none there, is passed over.
 - `SubType` 6 and `SubTheme` 0 or 1 in levels.txt give the ground its stones, trees and puddles, as for Diablo II's own.
-- Keep to pieces with no quest in them. The Cairn Stones, the Tree of Inifuss and the like weren't tried in a mod's act.
+- Keep to pieces with no quest in them, but for these: in a mod's game mode the Cairn Stones (160), the Tree of Inifuss (161) and Cain's cage in
+  Tristram are only scenery. The stones stand lit with no portal, and the cage is open and empty (0707).
 
 **Areas** (engine/patches/0705-wild-areas.patch). One wilderness can hold several areas with no wall between them:
 
@@ -2139,10 +2140,15 @@ Everything is in blocks of 8 tiles from the level's corner; a level can have 204
 - `waypoint` (0706), a number of its own from 39 to 111, gives the area a waypoint, beside a road where there is room. The level's `SubWaypoint` in
   levels.txt says which kind: 4 for Act I's. The level's own `Waypoint` stays 255.
 - An area `like` "Act 1 - Graveyard" with piece 108 in it is the Burial Grounds: Blood Raven raises the dead from its graves (0706).
+- `doors` (0707), two at most: `[[6, 2]]` makes a door that names `Vis6`, as piece 51's does, use `Vis2` and `Warp2` in this area. So two areas can
+  each have a cave of their own. Keep the `Warp` number the door's tile needs.
 - The first area in the list that holds a block is the one it is in, so a small one inside a big one goes first.
-- A boss with a level of its own, as Blood Raven has, is three over the area's level where that is higher (0706).
+- A boss with a level of its own, as Blood Raven has, is three over the area's level where that is higher (0706), and no more if it is a unique one too, as Griswold is (0707).
 - `town` sets a town into it, a level of the same act with a `"places"` entry, and each of the two names the other in `Vis0` with a `Warp0` of -1. Its map
   is `at`'s width and height; `gate` is the side left open, and cliffs run along the others.
+- `"inside"` (0707) sets other levels into it, a list like `town`'s: `[{ "level": "My Ruins", "at": [0, 12, 4, 6], "gate": "east", "from": [4, 0] }]`. They
+  needn't be towns. `from` is the tile of its map its north-west corner is, where only a part of the map is wanted: the level's size is that part's, in
+  whole blocks. Give its lvlprest.txt row `KillEdge` 1, or the tiles just past the cut still block the way. Its monsters come by `"dungeons"`.
 - Some pieces hold monsters that change with the monster level, as they do in Nightmare and Hell: Fallen camps have higher Fallen, and the
   bivouac's (50) cows are Hell Bovines.
 - A town portal's label and the party screen still give the whole wilderness's name.
