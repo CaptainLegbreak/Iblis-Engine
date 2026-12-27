@@ -1,0 +1,18 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 11:33:44.168814409 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 11:33:41.607776374 -0800
+@@ -4066,8 +4066,14 @@
+         int nStat = 0, nLayer = 0, nValue = 0;
+         if (IBLIS_ModConsumeBonus(pTarget->dwClassId, MONSTERUNIQUE_GetSuperUniqueBossHcIdx(pGame, pTarget), nBonus, pGame->nDifficulty + 1, &SKILLS_IblisConsumeSkillLevel, pUnit,
+                 &nStat, &nLayer, &nValue) && nStat < sgptDataTables->nItemStatCostTxtRecordCount)
++        {
+             STATLIST_SetStatIfListIsValid(pStatList, nStat, nValue, nLayer);
++            // an attack rate bonus speeds up the other animations too, as D2R's (Debug 91923 0x140DE0D20; engine/patches/0809)
++            if (nStat == STAT_ATTACKRATE)
++                STATLIST_SetStatIfListIsValid(pStatList, STAT_OTHER_ANIMRATE, nValue, 0);
++        }
+     }
++    UnitUpdateAnimRateAndVel(pUnit, __FILE__, __LINE__);
+ 
+     const int nPercent = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
+     if (nPercent > 0)
