@@ -2413,6 +2413,12 @@ before 0416 (beside the profile's saves) became the stash of the first load orde
   `StashNav` (buysellbtn); the tab and page names are the mod's strings `personal`, `shared` and `SharedStashPage`,
   else D2R's English. The Resurrected tool's `--legacy-ui` copies them.
 
+**In a vault alone** (engine/patches/0542-guild-vault.patch): `"sharedStashIn": "<an objects.txt Name>"` beside `sharedStashPages` opens the
+shared pages only at that object, and every other stash stays Diablo II's own, without tabs. The object's `OperateFn` is 32 and it stands in a town.
+It shows the shared pages alone, in Diablo II's own stash panel with the arrows of its `buysellbtn`, so the mod brings no art. The server gives a
+shared page to nobody who isn't at the vault. In a profile where another mod asks for shared pages without naming an object, every stash has the tabs,
+the vault included. Where there is no shared stash (open and TCP/IP games) the vault opens the character's own stash.
+
 ### Advanced stash
 
 With a mod's `advancedStash` beside `sharedStashPages`, in the same games as the shared stash, the tab bar has D2R's
