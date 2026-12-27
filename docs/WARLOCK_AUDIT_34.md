@@ -255,9 +255,9 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | server do 37 | miasmaboltcloudmaker | `0x140401BB0` | - | verified source | read: matches |
 | server do 38 | flamewave | `0x140402210` | - | verified source | read: matches (its layout `0x1402D82E0`: the 9x9 linger table at `0x14163DB90` is the engine's, same indexing, velocity, flags 0x8001); 3.4 also copies the lane's data +0x30 to each fire, which nothing read here uses |
 | server do 39 | abysscenter, abyssexplode | `0x140404410` | - | verified source | read: matches (same calls, period, filter 0xA783, first-pulse flag). Against 3.1.1's Debug, 2026-12-27: abyss pulls units to its centre (0815) |
-| server do 41 | miasma clouds | `0x140402640` | - | 93847 source | read: period InitSteps, Param1 link or area pulse; matches |
+| server do 41 | miasma clouds | `0x140402640` | - | 93847 source | read: period InitSteps, Param1 link or area pulse; matches. Against 3.1.1's Debug, 2026-12-27: miasma Chains' link stays where it was cast and breaks (0816) |
 | server do 42 | flamewaveunveiling | `0x140402010` | - | verified source | read in part: same calls and constants (layout `0x1402D7D50`) |
-| server do 43 | the makers | `0x140402F00` | - | parked source, 0258 | read in part: one sub-missile, then the callback hands it to the channel list (0258) |
+| server do 43 | the makers | `0x140402F00` | - | parked source, 0258 | read in part: one sub-missile, then the callback hands it to the channel list (0258). Against 3.1.1's Debug, 2026-12-27: miasma Chains' link stays where it was cast and breaks (0816) |
 | server do 44 | echoingstrike | `0x140404870` | - | verified source, 0255 | read with hit 34 (0255) |
 | server do 45 | miasmachains | `0x140404B70` | - | parked source | read: matches for 3.4's rows (it flies while its data +0x3C is 1, set by do 43 when Param4 > 0, as miasmachainsmaker's) |
 | server hit 34 | echoingstrike | `0x1403FD360` | - | 0165, 0255 | read: matches since 0255 |
@@ -269,9 +269,9 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | damage 16 | echoingstrike | `0x140401010` | - | 0165, 0255 | read in 0255: nothing new needed |
 | damage 17 | ringoffire | `0x1404012B0` | - | verified source | read: matches (float against integer rounding) |
 | client do 67 | miasmaboltcloudmaker | `0x140119AF0` | - | 1.14d's do 67 | not read |
-| client do 71, 73 | flamewave, flamewaveunveiling | `0x14012ED00`, `0x14012EA30` | - | ported | not read |
-| client do 74 | binddemonchannel, miasmachainscloud | `0x14012F310` | - | 0255 | not read in 3.4 (verified 93847 source) |
-| client do 75 | echoingstrike | `0x14012F3B0` | - | 0255 | not read in 3.4 |
+| client do 71, 73 | flamewave, flamewaveunveiling | `0x14012ED00`, `0x14012EA30` | - | ported | not read. Read against 3.1.1's Debug, 2026-12-27: matches |
+| client do 74 | binddemonchannel, miasmachainscloud | `0x14012F310` | - | 0255 | not read in 3.4 (verified 93847 source). Read against 3.1.1's Debug, 2026-12-27: matches |
+| client do 75 | echoingstrike | `0x14012F3B0` | - | 0255 | not read in 3.4. Read against 3.1.1's Debug, 2026-12-27: matches |
 | client do 76 | miasmachains | `0x14012F610` | source in 2R's refs | 0255 (its follow) | read, 2026-12-27: while its data +0x3C is 1 it moves first and follows its home only when `0x1402D8A00` (no source) allows. The engine's chain has no home until it hits (client hit 65), which its row's missing ClientCol makes rare, so the two should look alike; left as it is |
 | client do 77 | heraldspawner | `0x14012F750` | - | none | not read |
 | client hit 5 | echoingstrike | `0x1401257E0` | matched | 0268 (#576) | matched in 2R; ported: the client blade turns at walls as the server's |
