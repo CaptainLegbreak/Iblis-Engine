@@ -215,7 +215,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | Event | Used by | 3.4 | 2R | Engine | Against 3.4 |
 |---|---|---|---|---|---|
 | 33 | Sigil Death (killed) | `0x1403B72B0` | - | written from what it calls | read: 3.4 is generic (aurastatcalc1-4 choose chance, swap, caster, animation); Sigil Death's values take the engine's path |
-| 34 | Sigil Death | `0x1404517E0` | - | 0265 (#573) | read: calc2 for superunique, champion and unique, not bosses; fixed in 0265 |
+| 34 | Sigil Death | `0x1404517E0` | - | 0265 (#573) | read: calc2 for superunique, champion and unique, not bosses; fixed in 0265. Against 3.1.1's Debug, 2026-12-27: sigil Death's threshold counts the whole hit (0807) |
 | 35 | Blood Oath | `0x140453730` | - | 0265 (#573) | read: the share is raw life loss; fixed in 0265 |
 | 36 | the Hexes | `0x140453AD0` | - | parked source | read: matches; 3.4 also registers hextrigger (15) on Hex Purge's target, which never fires in the engine |
 | 37 | Psychic Ward (damagedinmelee) | `0x140453E70` | - | 0259 | read: matches since 0259 (no cast id) |
