@@ -498,6 +498,8 @@ typedef int (*IblisMonsterDropFn)(IblisMonsterDrop* pDrop);
                                    (the manifest's "npcMenus", 0540): szMonster and nUnitId him, nExit the row */
 #define IBLIS_QUEST_TRADE 10    /* the player bought an item of the stock the mod gave him at a trader (TradeAdd,
                                    engine/patches/0290): nUnitId the trader, nExit the item's tag */
+#define IBLIS_QUEST_TIMER 11    /* a QuestTimer of the player's has run out (engine/patches/0544): nExit its tag */
+#define IBLIS_QUEST_FELL 12     /* the player took a killing blow in a place with "arena" (0544): he is whole again, and still there */
 typedef struct IblisQuestEvent
 {
     int nSize;
@@ -1261,6 +1263,17 @@ typedef struct IblisEngine
      * side of the way he strikes (between 17 and 90 degrees off it) that a melee blow reaches, never the one he aims at: each rolled to hit for itself,
      * nToHit percent more likely, for nPercent (1 to 100) of what the weapon does. Returns how many it was swung at, 0 to 2. */
     int (*WornSideBlows)(int nPercent, int nToHit);
+    /* engine/patches/0544, from a quest.event behaviour (docs/MODDING.md, "Arenas"). QuestTimer: an IBLIS_QUEST_TIMER event for the event's player
+     * nFrames later (25 a second), its nExit nTag; asked again with the same tag it is set anew, and less than 0 frames calls it off. A player who
+     * has left the game gets none. QuestSpawnAt: a monster (a monstats Id, or a superunique by his superuniques.txt name, with his minions) on
+     * the sub-tile nX, nY from the corner of the event's level, near the event as QuestSpawnMonster's, of level nLevel (its life, damage and the
+     * rest as that level gives them, in every difficulty; 0 its own); its unit id, 0 when there is no room. A superunique made so doesn't count as
+     * met in the game. QuestMonster: 1 while the monster of that id is in play and alive; with bRemove it is taken away, nothing dropped, no kill.
+     * QuestEnemies: how many monsters against the players are alive in a level of the game, of those in play; with bRemove they are all taken away. */
+    int (*QuestTimer)(int nFrames, int nTag);
+    unsigned int (*QuestSpawnAt)(const char* szMonster, int nX, int nY, int nLevel);
+    int (*QuestMonster)(unsigned int nUnitId, int bRemove);
+    int (*QuestEnemies)(int nLevelId, int bRemove);
 } IblisEngine;
 #define IBLIS_KIND_CHAMPION 4
 #define IBLIS_KIND_UNIQUE 8
