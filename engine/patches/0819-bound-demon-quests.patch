@@ -1,0 +1,32 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 14:50:17.268852224 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 14:50:12.712447716 -0800
+@@ -5015,6 +5015,10 @@
+         PATH_SetPathTarget(pUnit->pDynamicPath, 0);
+ }
+ 
++struct D2MonsterRegionStrc;
++void __fastcall MONSTERREGION_RecordMonsterKill(D2MonsterRegionStrc** ppMonsterRegion, D2UnitStrc* pUnit); // 0x00547E50
++void __fastcall QUESTS_ParseKill(D2GameStrc* pGame, D2UnitStrc* pDefender, D2UnitStrc* pAttacker); // 0x00543A30
++void __fastcall QUESTS_FreeChainRecord(D2GameStrc* pGame, D2QuestChainStrc* pQuestChain);
+ int __fastcall SKILLS_SrvDo158_BindDemon(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+@@ -5070,6 +5074,17 @@
+     if ((int)ITEMS_RollLimitedRandomNumber(&pUnit->pSeed, 1200) >= nChance)
+         return 1;
+ 
++    // Iblis Engine (engine/patches/0819): to its level and to the quests a bound monster is a killed one, as D2R's (Debug
++    // 91923 0x140DE0780): it is counted killed, the quests hear of it (Den of Evil and the like), and it is no quest's
++    // any more. Its real death counts for neither, as it is a pet's.
++    MONSTERREGION_RecordMonsterKill(pGame->pMonReg, pTarget);
++    QUESTS_ParseKill(pGame, pTarget, pUnit);
++    if (pTarget->pQuestEventList)
++    {
++        QUESTS_FreeChainRecord(pGame, pTarget->pQuestEventList);
++        pTarget->pQuestEventList = 0;
++    }
++
+     SKILLS_ClearMonsterMinionOwnership(pTarget);
+     SKILLS_IblisBindOwner(pGame, pUnit, pTarget);   // (0817)
+     const int bBoss = MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 0x1F);   // before its powers make it one (0810, 0814)
