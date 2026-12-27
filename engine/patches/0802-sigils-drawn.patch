@@ -1,0 +1,92 @@
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-27 10:53:28.554977687 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-27 10:53:25.858238255 -0800
+@@ -3464,8 +3464,44 @@
+ 
+ static const int gbIblisCltDo102 = (SKILLS_RegisterCltDoFunction(102, &SKILLS_CltDo102_Engorge), 1);
+ 
+-// Iblis Engine: client do 101 (the Sigils; D2R 0x1402B6450, parked): the sigil the server sets, drawn: the skill's
+-// cltmissilea, b or c by its prgcalc1, on an open spot at the cast's target point, as the server finds it.
++// Iblis Engine: client do 101 (the Sigils): the sigil the server sets, drawn. Since engine/patches/0802 as D2R's
++// (Debug 91923 0x1408A0FB0, matched in Iblis-2R-Debug; 3.4's 0x1401FD9C0), and as the server's do 157 (0256):
++// - the skill's cltmissilea, b or c by its prgcalc1 (the first when the chosen one is empty), where the Warlock aims:
++//   none when that spot is blocked (mask 5 over the missile's Size) or more than 100 subtiles away. Before, the client
++//   looked for an open spot near it, and drew a sigil where the server set none;
++// - the missile limit (calc3): the caster's sigils under the skill's aura state past it end at once, the fewest frames
++//   left first. Before, an old sigil stayed drawn after the server had ended it. D2R keeps them as stats on the
++//   client's copy of the state (0x1409DD0B0); here they are found among the client's missiles, as the server's are.
++extern D2UnitStrc* gapServerUnitTable[6 * 0x80];   // UNIT/CUnit.cpp: the units the client makes itself, its missiles among them
++static void SKILLS_IblisCltLimitSigils(D2UnitStrc* pUnit, D2UnitStrc* pNew, int nAuraState, int nLimit)
++{
++    D2UnitStrc* apSigils[64];
++    int nCount = 0;
++    for (int i = 0; i < 0x80; ++i)
++    {
++        for (D2UnitStrc* pMissile = gapServerUnitTable[UNIT_MISSILE * 0x80 + i]; pMissile && nCount < 64; pMissile = pMissile->pListNext)
++        {
++            if (pMissile->dwUnitType != UNIT_MISSILE || !pMissile->pMissileData || MISSILE_GetCurrentFrame(pMissile) <= 0
++                || CUNIT_GetOwnerUnit(pMissile) != pUnit)
++                continue;
++            D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(MISSILE_GetSkill(pMissile));
++            if (pSkillsTxtRecord && pSkillsTxtRecord->clientDo == 101 && pSkillsTxtRecord->nAuraState == nAuraState)
++                apSigils[nCount++] = pMissile;
++        }
++    }
++    while (nCount > nLimit)
++    {
++        int nOldest = -1;
++        for (int i = 0; i < nCount; ++i)
++            if (apSigils[i] != pNew && (nOldest < 0 || MISSILE_GetCurrentFrame(apSigils[i]) < MISSILE_GetCurrentFrame(apSigils[nOldest])))
++                nOldest = i;
++        if (nOldest < 0)
++            break;
++        MISSILE_SetCurrentFrame(apSigils[nOldest], 0);
++        apSigils[nOldest] = apSigils[--nCount];
++    }
++}
++
+ static int __fastcall SKILLS_CltDo101_Sigil(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+@@ -3474,27 +3510,35 @@
+     pUnit->dwFlags |= 0x40;
+ 
+     const int nSize = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwPrgCalc[0], nSkillId, nSkillLevel);
+-    const int nMissile = nSize >= 3 ? pSkillsTxtRecord->wCltMissileC : nSize == 2 ? pSkillsTxtRecord->wCltMissileB : pSkillsTxtRecord->wCltMissileA;
++    int nMissile = nSize >= 3 ? pSkillsTxtRecord->wCltMissileC : nSize == 2 ? pSkillsTxtRecord->wCltMissileB : pSkillsTxtRecord->wCltMissileA;
++    if (nMissile < 0)
++        nMissile = pSkillsTxtRecord->wCltMissileA;
+     if (nMissile < 0 || nMissile >= sgptDataTables->nMissilesTxtRecordCount)
+         return 0;
+ 
+     D2CoordStrc tCoord = {};
+-    if (!ITEM_GetTargetPosition(pUnit, &tCoord.nX, &tCoord.nY))
++    if (!SKILLS_IsTargetPosClear(pUnit, nMissile) || !ITEM_GetTargetPosition(pUnit, &tCoord.nX, &tCoord.nY) || !tCoord.nX || !tCoord.nY)
+         return 0;
+-    D2ActiveRoomStrc* pRoom = COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom(pUnit), tCoord.nX, tCoord.nY);
+-    if (!pRoom || !COLLISION_GetFreeCoordinates(pRoom, &tCoord, 2, 0x1000, 1))
++    const int nDX = tCoord.nX - UNITS_GetXInline(pUnit);
++    const int nDY = tCoord.nY - UNITS_GetYInline(pUnit);
++    if (nDX * nDX + nDY * nDY > 100 * 100)
+         return 0;
+ 
+     D2MissileStrc tParams;
+     memset(&tParams, 0, sizeof(tParams));
+-    tParams.dwFlags = 0x2001;
++    tParams.dwFlags = 1;   // as D2R's; 0x2000 turned it a random way
+     tParams.pOwner = pUnit;
+     tParams.nSkill = nSkillId;
+     tParams.nSkillLevel = nSkillLevel;
+     tParams.nMissile = nMissile;
+     tParams.nX = tCoord.nX;
+     tParams.nY = tCoord.nY;
+-    MISSILE_CreateClientMissile(&tParams);
++    D2UnitStrc* pSigil = MISSILE_CreateClientMissile(&tParams);
++    if (!pSigil)
++        return 0;
++    const int nLimit = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[2], nSkillId, nSkillLevel);
++    if (nLimit > 0 && pSkillsTxtRecord->nAuraState >= 0 && pSkillsTxtRecord->nAuraState < sgptDataTables->nStatesTxtRecordCount)
++        SKILLS_IblisCltLimitSigils(pUnit, pSigil, pSkillsTxtRecord->nAuraState, nLimit);
+     return 1;
+ }
+ 

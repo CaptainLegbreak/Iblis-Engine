@@ -752,6 +752,17 @@ versions, not compared here). It is how 1.14d holds Inferno, with state 216. (20
 - **Checked:** in 1.14d's Inferno sequence, with the engine's own rewind function compiled with stand-ins, a renewal acts
   2 frames later and ends at 7, the client's length. Not checked: in play, and that Bind Demon's row uses such a sequence.
 
+## The Sigils drawn as the server sets them (engine/patches/0802)
+
+Client do 101 now does what the server's do 157 does (0256) and D2R's client does (Debug 91923 `0x1408A0FB0`, matched in
+Iblis-2R-Debug; 3.4's `0x1401FD9C0` is another version, not compared). (2026-12-27, Claude.)
+
+- **Where:** the spot he aims at; none when it is blocked or more than 100 subtiles away. The client looked for an open
+  spot near it before, and drew a sigil where the server had set none.
+- **How many:** calc3's limit ends the oldest at once. Before, an old sigil stayed drawn after the server had ended it.
+- **Checked:** the limit, compiled with stand-ins: the caster's older sigils end, and the new one, another player's and
+  another skill's missiles stay. Not checked in play.
+
 ## Bind Demon (engine/patches/0049, in part)
 
 D2R's server do 158 (`0x140520CF0`, parked; from its source) with D2R's monpet.txt (a table 1.14d lacks):
