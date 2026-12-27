@@ -258,6 +258,10 @@ struct ModAct
     std::string sId;                     // "id": its name in the log and in messages
     std::string sTown;                   // "town": the levels.txt Name of its town, one of its levels
     std::vector<std::string> aLevels;    // "levels": the levels.txt Names of all its levels
+    bool bMode = false;                  // "mode" (0703): a game mode of its own, chosen after character select
+    std::string sModeName;               // its "name"
+    std::string asDifficulties[3] = { "Normal", "Nightmare", "Hell" };   // its "difficulties"
+    bool bBaal = false;                  // its "unlock": "baal"
 };
 
 // "insets": one of Diablo II's own levels set inside another (docs/MODDING.md, "Insets"; engine/patches/0512). What the game's
@@ -1702,6 +1706,32 @@ void ReadManifest(Mod& tMod)
             }
             if (std::find(tAct.aLevels.begin(), tAct.aLevels.end(), tAct.sTown) == tAct.aLevels.end())
                 Fail("The mod \"" + tMod.sId + "\": the act \"" + tAct.sId + "\": its \"town\" must be one of its \"levels\".");
+            if (const Json* pMode = tItem.Get("mode"))   // 0703
+            {
+                const auto BadMode = [&]() { Fail("The mod \"" + tMod.sId + "\": the act \"" + tAct.sId + "\": \"mode\" is { \"name\": its name in the menu, \"unlock\": \"baal\" or nothing, \"difficulties\": three lines for the difficulty box, or nothing }."); };
+                const Json* pName = pMode->eType == Json::Object ? pMode->Get("name") : nullptr;
+                if (!pName || pName->eType != Json::String || pName->sValue.empty())
+                    BadMode();
+                tAct.bMode = true;
+                tAct.sModeName = pName->sValue;
+                if (const Json* pUnlock = pMode->Get("unlock"))
+                {
+                    if (pUnlock->eType != Json::String || pUnlock->sValue != "baal")
+                        BadMode();
+                    tAct.bBaal = true;
+                }
+                if (const Json* pLines = pMode->Get("difficulties"))
+                {
+                    if (pLines->eType != Json::Array || pLines->aItems.size() != 3)
+                        BadMode();
+                    for (int i = 0; i < 3; ++i)
+                    {
+                        if (pLines->aItems[i].eType != Json::String || pLines->aItems[i].sValue.empty())
+                            BadMode();
+                        tAct.asDifficulties[i] = pLines->aItems[i].sValue;
+                    }
+                }
+            }
             tMod.aActs.push_back(tAct);
         }
     }
@@ -10236,6 +10266,61 @@ extern "C" int IBLIS_ModActTown(int nAct)
         return 0;
     return Acts().aTowns[nAct - 5];
 }
+
+// The acts that are game modes of their own (engine/patches/0703; docs/MODDING.md, "Modes"). The menu asks, where the levels' tables
+// may not be read yet, so this counts the acts as BuildActTable does and looks no level up.
+struct IblisMode   // the same as the struct in x64/tree/Source/Include/IblisMode.h
+{
+    int nAct;
+    const char* szId;
+    const char* szName;
+    const char* aszDifficulties[3];
+    int bBaal;
+};
+static std::vector<IblisMode> BuildModes()
+{
+    std::vector<IblisMode> aModes;
+    int nAct = 5;
+    for (const auto& pMod : State().aMods)
+        for (const ModAct& tAct : pMod->aActs)
+        {
+            if (tAct.bMode)
+            {
+                if (aModes.size() == 2)
+                    Fail("The mod \"" + pMod->sId + "\": the mods loaded together can add 2 game modes at most.");
+                aModes.push_back({ nAct, tAct.sId.c_str(), tAct.sModeName.c_str(), { tAct.asDifficulties[0].c_str(), tAct.asDifficulties[1].c_str(), tAct.asDifficulties[2].c_str() }, tAct.bBaal });
+            }
+            ++nAct;
+        }
+    return aModes;
+}
+extern "C" const IblisMode* IBLIS_ModMode(int nIndex)
+{
+    if (nIndex < 0 || !State().bActive)
+        return nullptr;
+    static std::vector<IblisMode> s_aModes;
+    static const void* s_pMods = nullptr;       // the mods screen can load others: worked out again for them
+    static size_t s_nMods = 0;
+    const void* pMods = State().aMods.empty() ? nullptr : &*State().aMods.front();
+    if (pMods != s_pMods || State().aMods.size() != s_nMods)
+    {
+        s_aModes = BuildModes();
+        s_pMods = pMods;
+        s_nMods = State().aMods.size();
+    }
+    return nIndex < (int)s_aModes.size() ? &s_aModes[nIndex] : nullptr;
+}
+extern "C" const IblisMode* IBLIS_ModModeOfAct(int nAct)
+{
+    if (nAct >= 5)
+        for (int i = 0; const IblisMode* pMode = IBLIS_ModMode(i); ++i)
+            if (pMode->nAct == nAct)
+                return pMode;
+    return nullptr;
+}
+static std::atomic<int> s_nModeChosen{ 0 };
+extern "C" void IBLIS_ModModeChoose(int nAct) { s_nModeChosen = nAct; }
+extern "C" int IBLIS_ModModeTake() { return s_nModeChosen.exchange(0); }
 
 // The wildernesses the mods add (engine/patches/0702; docs/MODDING.md, "Wilds"), by level: worked out once, as the acts above are
 struct IblisWild   // the same as the struct in x64/tree/Source/Include/IblisWild.h
