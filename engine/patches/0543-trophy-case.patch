@@ -1,0 +1,473 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-27 11:33:40.300864850 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-27 12:43:25.826389944 -0800
+@@ -4908,7 +4908,12 @@
+ static int gbIblisVault;
+ extern "C" void IBLIS_InvSetVault(unsigned int bVault)
+ {
+-    gbIblisVault = bVault != 0;
++    gbIblisVault = (int)bVault;   // 0 a stash, 1 the vault, 2 the trophy case (0543)
++}
++#define IBLIS_STASH_CASE_TAB 100   // D2Game PLAYER/PlrSave.cpp
++static int INV_IblisCase()
++{
++    return gbIblisVault == 2;
+ }
+ 
+ static int INV_IblisSharedPages()
+@@ -4920,6 +4925,10 @@
+     const int nPages = IBLIS_ModSharedStashPages();
+     return nPages > 16 ? 16 : nPages;
+ }
++extern "C" int IBLIS_InvAtCase()   // Iblis Engine: UNIT/Item.cpp (0543); where there are no shared pages the case opens his own stash
++{
++    return INV_IblisCase() && INV_IblisSharedPages();
++}
+ 
+ // Iblis Engine: D2R's gem, material and rune tabs (engine/patches/0210). With a mod's manifest "advancedStash" beside
+ // its "sharedStashPages", the tab bar is D2R's five (bankexpansionlayout.json: BankTabs, PANEL\advstashtabs, tabs
+@@ -4958,7 +4967,7 @@
+ static int INV_IblisAdvTab()
+ {
+     const int nPages = INV_IblisSharedPages();
+-    return INV_IblisAdvTabs() && gnIblisStashTab > nPages ? gnIblisStashTab - nPages - 1 : -1;
++    return !INV_IblisCase() && INV_IblisAdvTabs() && gnIblisStashTab > nPages ? gnIblisStashTab - nPages - 1 : -1;
+ }
+ 
+ // 0211: whether the player has the Horadric Cube on these tabs (event 0x5A type 113, UI/text.cpp)
+@@ -5135,7 +5144,7 @@
+ static int INV_IblisStashTabClick(int nX, int nY)
+ {
+     const int nPages = INV_IblisSharedPages();
+-    if (!nPages)
++    if (!nPages || INV_IblisCase())
+         return 0;
+     const int nTab = INV_IblisOverStashTab(nX, nY);
+     if (nTab >= 0)
+@@ -5352,7 +5361,7 @@
+ static void INV_IblisDrawStashTabs(D2GfxDataStrc* pContext)
+ {
+     const int nPages = INV_IblisSharedPages();
+-    if (!nPages || (!gpIblisStashTabsCel && !IBLIS_ModVaultOnly()))
++    if (!nPages || INV_IblisCase() || (!gpIblisStashTabsCel && !IBLIS_ModVaultOnly()))
+         return;
+     const int nTop = INV_IblisStashTop();
+     const int nOldFont = D2Win_10127_SetFont(0);
+@@ -6498,7 +6507,7 @@
+         CUNIT_ForEachObject(INV_RecordStashUnitId);
+         gnInvPanelMode = 12;
+         if (INV_IblisSharedPages())
+-            INV_IblisSelectStashTab(IBLIS_ModVaultOnly() ? 1 : 0);   // Iblis Engine: the stash opens on its personal page (0113), the vault on its first (0542)
++            INV_IblisSelectStashTab(INV_IblisCase() ? IBLIS_STASH_CASE_TAB : IBLIS_ModVaultOnly() ? 1 : 0);   // Iblis Engine: the stash opens on its personal page (0113), the vault on its first (0542)
+         GAME_ResetMouseState();
+         gButtonA = 0;
+         gButtonB = 0;
+@@ -9308,7 +9317,13 @@
+         const int nGoldLimit = INV_IblisStashGoldLimit();   // Iblis Engine: the shared stash's on a shared page (0115)
+         Unicode wszGold[100];
+         UNICODE_Sprintf(100, wszGold, D2LANG_GetStringFromTblIndex(0xFD3), nGoldLimit);
+-        if (INV_IblisAdvTab() >= 0)
++        if (INV_IblisCase() && INV_IblisSharedPages())   // Iblis Engine (0543): the case's name in the gold's place
++        {
++            Unicode wszCase[64];
++            INV_IblisString("TrophyCase", L"Trophy Case", wszCase, 64);
++            D2Win_10117_DrawText(wszCase, gnPanelOffsetX + 0x4E, gnScreenHeight + gnPanelOffsetY - 0x19F, 4, 0);
++        }
++        else if (INV_IblisAdvTab() >= 0)
+         {
+             // Iblis Engine: a gem, material or rune tab has no gold (0210)
+         }
+@@ -9334,7 +9349,7 @@
+         tContext.nFrame = gbStashButtonDown + 10;
+         TEXTURE_CelDraw(&tContext, INV_GetPanelX(), INV_GetPanelY(), -1, 5, 0);
+ 
+-        if (INV_IblisAdvTab() < 0)   // Iblis Engine: a gem, material or rune tab has no gold (0210)
++        if (INV_IblisAdvTab() < 0 && !(INV_IblisCase() && INV_IblisSharedPages()))   // Iblis Engine: a gem, material or rune tab has no gold (0210), nor the case (0543)
+             INV_DrawGold(0);
+         const int nCursorX = sub_00468730();
+         const int nCursorY = sub_00468740();
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-27 11:33:40.301533870 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-27 12:43:25.826520251 -0800
+@@ -2542,10 +2542,12 @@
+     if (pPacket->nType == 97)
+     {
+         // Iblis Engine: what a shared stash page refused (D2Game PLAYER/PlrSave.cpp, 0115), in D2R's words
+-        static const char* const aKeys[3] = { "SharedStashCantInsertItem", "SharedStashCantUseItem", "SharedStashCantSocketItem" };
+-        static const wchar_t* const aText[3] = { L"This item cannot be placed in the shared stash.",
+-            L"This item cannot be used in the shared stash.", L"This item cannot be socketed in the shared stash." };
+-        const int nWhat = pPacket->dwParam < 3 ? (int)pPacket->dwParam : 0;
++        static const char* const aKeys[7] = { "SharedStashCantInsertItem", "SharedStashCantUseItem", "SharedStashCantSocketItem",
++            "TrophyCaseCantShow", "TrophyCaseFull", "TrophyCaseAsk", "TrophyCaseEmpty" };   // the last four the trophy case's (0543)
++        static const wchar_t* const aText[7] = { L"This item cannot be placed in the shared stash.",
++            L"This item cannot be used in the shared stash.", L"This item cannot be socketed in the shared stash.", L"The trophy case can't show this item.", L"The trophy case is full.",
++            L"Click it again to take this trophy down.", L"Put an item here to show a copy of it. You keep the item." };
++        const int nWhat = pPacket->dwParam < 7 ? (int)pPacket->dwParam : 0;
+         const wchar_t* pText = 0;
+         if (!IBLIS_ModStringByKey(aKeys[nWhat], &pText) || !pText)
+             pText = aText[nWhat];
+diff -ruN a/Source/D2Client/UNIT/Item.cpp b/Source/D2Client/UNIT/Item.cpp
+--- a/Source/D2Client/UNIT/Item.cpp	2026-12-27 11:33:40.315580926 -0800
++++ b/Source/D2Client/UNIT/Item.cpp	2026-12-27 12:43:25.827804359 -0800
+@@ -1711,6 +1711,8 @@
+     }
+ }
+ 
++extern "C" int IBLIS_InvAtCase();   // Iblis Engine: UI/inv.cpp (0543)
++
+ // 0x004C2970
+ static void __stdcall ITEM_PlaceItemAt(unsigned short nY, unsigned char nPage, D2UnitStrc* pUnit, D2UnitStrc* pItem, unsigned short nX)
+ {
+@@ -1736,7 +1738,7 @@
+         {
+             SOUNDINST_PlaySound(ITEM_GetDropSound(pItem), NULL, 0, 0, 0);
+         }
+-        else
++        else if (nPage != 4 || !IBLIS_InvAtCase())   // Iblis Engine (0543): what the trophy case shows is a copy; the item stays on the cursor
+         {
+             INVENTORY_SetCursorItem(hInventory, NULL);
+             CURSOR_SetCursorItemState(INVENTORY_GetCursorItem(hInventory));
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-27 11:33:40.286366594 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-27 12:43:25.822916991 -0800
+@@ -2645,6 +2645,7 @@
+ }
+ 
+ extern "C" int IBLIS_ObjectIsVault(D2UnitStrc* pObject);   // Iblis Engine: PLAYER/PlrTrade.cpp (0542)
++extern "C" int IBLIS_ObjectIsCase(D2UnitStrc* pObject);   // (0543)
+ // Iblis Engine: the quest.event behaviours (docs/QUESTS.md Q2; engine/patches/0117)
+ extern "C" int IBLIS_ModHasQuestEvents();
+ extern "C" void IBLIS_GameQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pAt, int nEvent, int nPreviousLevelId, int nExit,
+@@ -2667,7 +2668,7 @@
+         }
+ 
+         D2InventoryStrc* pInventory = pPlayer->pInventory;
+-        if (INVENTORY_GetCursorItem(pInventory) && nClassId != OBJECT_STASH && !IBLIS_ObjectIsVault(pObject))   // Iblis Engine (0542)
++        if (INVENTORY_GetCursorItem(pInventory) && nClassId != OBJECT_STASH && !IBLIS_ObjectIsVault(pObject) && !IBLIS_ObjectIsCase(pObject))   // Iblis Engine (0542, 0543)
+         {
+             return 0;
+         }
+diff -ruN a/Source/D2Game/PLAYER/PlrMsg.cpp b/Source/D2Game/PLAYER/PlrMsg.cpp
+--- a/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-27 11:33:40.286302016 -0800
++++ b/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-27 12:43:25.822788920 -0800
+@@ -5017,11 +5017,13 @@
+ }
+ 
+ // 0x0054D750
++extern "C" int IBLIS_StashCaseCommand(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned char* pPacket, int nSize);   // Iblis Engine: PLAYER/PlrSave.cpp (0543)
+ int __fastcall D2GAME_PACKET_Handler(D2GameStrc* pGame,D2UnitStrc* pUnit,unsigned char* pPacket,int nSize)
+ {
+     unsigned char nHeader = *pPacket;
+     if (!nHeader || nHeader >= 103) return 3;
+     if (!sgcptIncomingMessageChart[nHeader].pfCallback) return 3;
++    if (IBLIS_StashCaseCommand(pGame, pUnit, pPacket, nSize)) return 0;   // Iblis Engine (0543): what a player at an open trophy case may not do
+     int bIgnore;
+     switch (nHeader)
+     {
+diff -ruN a/Source/D2Game/PLAYER/PlrSave.cpp b/Source/D2Game/PLAYER/PlrSave.cpp
+--- a/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-27 11:33:40.286082628 -0800
++++ b/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-27 12:43:25.822657580 -0800
+@@ -3114,6 +3114,7 @@
+     int nTab;                 // 0 personal, 1.. a shared page
+     int bHardcore;
+     int nPersonalSize;        // the personal page while a shared one is shown ("JM", count, items)
++    unsigned int nCaseAsked;  // 0543: the trophy he was asked about, clicked once
+     int bPersonalCube;        // 0211: the personal page kept aside holds a Horadric Cube
+     unsigned char aPersonal[IBLIS_STASH_PAGE_SIZE];
+ };
+@@ -3160,6 +3161,7 @@
+         pFree->bHardcore = (ARENA_GetFlags(pGame) & 0x800) != 0;
+         pFree->nPersonalSize = 0;
+         pFree->bPersonalCube = 0;
++        pFree->nCaseAsked = 0;
+         return pFree;
+     }
+     return 0;
+@@ -3311,6 +3313,122 @@
+     INVENTORY_SetCursorItem(pPlayer->pInventory, pCursor);
+ }
+ 
++// Iblis Engine: the trophy case (engine/patches/0543, docs/MODDING.md "Trophy case"). An object of a mod's (manifest "trophyCase") that shows
++// copies of up to six items, the same to all the profile's characters of a kind, in the stash's grid while it is open. An item a player puts
++// down in it, as in the stash, has a copy of it put there, and stays on his cursor. The copies are nobody's: they are kept in a file of their own
++// (TrophyCase...V2.d2i, a page as the shared stash's), are made when the case opens and gone when it closes, and are never in a save.
++// While it is open the server takes no command of his that names one of them, nor any but those for his own backpack and what he wears
++// (IBLIS_StashCaseCommand, asked before any is carried out), so none can leave it; two clicks on one take it down for good.
++#define IBLIS_STASH_CASE_TAB 100
++#define IBLIS_CASE_ITEMS 6
++struct IblisTrophyCase
++{
++    int bLoaded, nSize;
++    unsigned char aPage[IBLIS_STASH_PAGE_SIZE];
++};
++static IblisTrophyCase gaIblisTrophyCase[2];   // softcore, hardcore
++extern "C" int IBLIS_ObjectIsCase(D2UnitStrc* pObject);   // PLAYER/PlrTrade.cpp
++D2UnitStrc* __fastcall ITEMS_Duplicate(D2GameStrc* pGame, D2UnitStrc* pItem, D2UnitStrc* pUnit, int bAddToGame); // 0x0055A2A0
++int __fastcall D2GAME_PlaceItem(const char* szFile, int nLine, D2GameStrc* pGame, D2UnitStrc* pPlayer, int nUnitId, int nX, int nY, int bAutoPosition, int bNotify, D2InventoryStrc* pInventory); // 0x00560200
++extern "C" void IBLIS_SendStashEvent(D2UnitStrc* pPlayer, int nType, unsigned int nParam);   // GAME/Clients.cpp
++int __stdcall ITEMS_IsQuestItem(D2UnitStrc* hItem); // 0x00628CD0
++
++static int IBLIS_CaseFile(char* szFile, int nSize, int bHardcore)
++{
++    char szPath[0x400];
++    FOG_GetSavePath(szPath, sizeof(szPath));
++    return IBLIS_ModStashFile(szPath, bHardcore ? "TrophyCaseHardCoreV2.d2i" : "TrophyCaseSoftCoreV2.d2i", szFile, nSize);
++}
++
++static IblisTrophyCase* IBLIS_Case(int bHardcore)
++{
++    IblisTrophyCase* pCase = &gaIblisTrophyCase[bHardcore ? 1 : 0];
++    if (pCase->bLoaded)
++        return pCase;
++    pCase->bLoaded = 1;
++    char szFile[0x440];
++    unsigned int aHeader[16];
++    if (_iobuf* pFile = IBLIS_CaseFile(szFile, sizeof(szFile), bHardcore) ? fopen(szFile, "rb") : 0)
++    {
++        if (fread(aHeader, sizeof(aHeader), 1, pFile) == 1 && aHeader[0] == 0xAA55AA55 && aHeader[4] >= sizeof(aHeader) + 4
++            && aHeader[4] - sizeof(aHeader) <= IBLIS_STASH_PAGE_SIZE && fread(pCase->aPage, aHeader[4] - sizeof(aHeader), 1, pFile) == 1)
++            pCase->nSize = (int)(aHeader[4] - sizeof(aHeader));
++        fclose(pFile);
++    }
++    if (pCase->nSize < 4)
++    {
++        pCase->aPage[0] = 'J';
++        pCase->aPage[1] = 'M';
++        pCase->aPage[2] = pCase->aPage[3] = 0;
++        pCase->nSize = 4;
++    }
++    return pCase;
++}
++
++// What the open case shows now is what it holds, in its file too
++static void IBLIS_CaseKeep(D2UnitStrc* pPlayer, int bHardcore)
++{
++    static unsigned char aGrid[IBLIS_STASH_PAGE_SIZE];
++    IblisTrophyCase* pCase = IBLIS_Case(bHardcore);
++    const int nGrid = IBLIS_StashWriteGrid(pPlayer, aGrid, sizeof(aGrid));
++    if (nGrid < 4)
++        return;
++    memcpy(pCase->aPage, aGrid, nGrid);
++    pCase->nSize = nGrid;
++    char szFile[0x440];
++    _iobuf* pFile = gbWriteSaveFile && IBLIS_CaseFile(szFile, sizeof(szFile), bHardcore) ? fopen(szFile, "wb") : 0;
++    if (!pFile)
++        return;
++    unsigned int aHeader[16] = {};
++    aHeader[0] = 0xAA55AA55;
++    aHeader[1] = bHardcore ? 1 : 0;
++    aHeader[2] = 0x60;
++    aHeader[4] = sizeof(aHeader) + nGrid;
++    fwrite(aHeader, sizeof(aHeader), 1, pFile);
++    fwrite(aGrid, nGrid, 1, pFile);
++    fclose(pFile);
++}
++
++static int IBLIS_CaseCount(D2UnitStrc* pPlayer)
++{
++    int nShown = 0;
++    for (D2UnitStrc* pNode = INVENTORY_GetFirstItem(pPlayer->pInventory); pNode; pNode = INVENTORY_GetNextItem(pNode))
++        if (D2UnitStrc* pIn = INVENTORY_UnitIsItem(pNode))
++            nShown += ITEMS_GetInvPage(pIn) == INVPAGE_STASH;
++    return nShown;
++}
++
++// The item on the cursor put down in the open case: a copy of it goes in, there or where it fits
++static void IBLIS_CaseAdd(D2GameStrc* pGame, D2UnitStrc* pPlayer, int bHardcore, int nX, int nY)
++{
++    D2UnitStrc* pItem = INVENTORY_GetCursorItem(pPlayer->pInventory);
++    if (!pItem)
++        return;
++    if (ITEMS_IsQuestItem(pItem) || IBLIS_CaseCount(pPlayer) >= IBLIS_CASE_ITEMS)
++    {
++        IBLIS_SendStashEvent(pPlayer, 97, ITEMS_IsQuestItem(pItem) ? 3 : 4);
++        return;
++    }
++    const int nMark = ITEMS_GetItemFlags(pItem) & 0x8000000;   // ITEMS_Duplicate marks what it copies, which is to go; this one stays
++    D2UnitStrc* pCopy = ITEMS_Duplicate(pGame, pItem, 0, 1);
++    if (!nMark)
++        ITEMS_SetItemFlag(pItem, 0x8000000, 0);
++    if (!pCopy)
++        return;
++    UNITS_ChangeAnimMode(pCopy, 4);
++    ITEMS_SetInvPage(pCopy, INVPAGE_STASH);
++    const int bPlaced = (nX >= 0 && D2GAME_PlaceItem(__FILE__, __LINE__, pGame, pPlayer, pCopy->dwUnitId, nX, nY, 0, 1, 0))
++        || D2GAME_PlaceItem(__FILE__, __LINE__, pGame, pPlayer, pCopy->dwUnitId, 0, 0, 1, 1, 0);
++    INVENTORY_SetCursorItem(pPlayer->pInventory, pItem);
++    if (!bPlaced)
++    {
++        SUNIT_RemoveUnit(pGame, pCopy);
++        IBLIS_SendStashEvent(pPlayer, 97, 4);
++        return;
++    }
++    IBLIS_CaseKeep(pPlayer, bHardcore);
++}
++
+ static int IBLIS_StashPageInUse(IblisStashPlayer* pSelf, int nTab)
+ {
+     for (int i = 0; i < IBLIS_STASH_MAX_PLAYERS; ++i)
+@@ -3333,7 +3451,7 @@
+ {
+     const int nPages = IBLIS_StashPages(pGame);
+     // 0210: after the shared pages come D2R's gem, material and rune tabs, whose items aren't in the grid
+-    if (!nPages || !pPlayer || !pPlayer->pInventory || nTab < 0 || nTab > nPages + IBLIS_AdvTabs(pGame))
++    if (!nPages || !pPlayer || !pPlayer->pInventory || nTab < 0 || (nTab > nPages + IBLIS_AdvTabs(pGame) && nTab != IBLIS_STASH_CASE_TAB))
+         return 0;
+     IblisStashPlayer* pEntry = IBLIS_StashFind(pGame, pPlayer, nTab != 0);
+     if (!pEntry || pEntry->nTab == nTab)
+@@ -3363,7 +3481,15 @@
+ 
+     const int nOldTab = pEntry->nTab;
+     pEntry->nTab = nTab;
+-    if (nTab > nPages)
++    pEntry->nCaseAsked = 0;
++    if (nTab == IBLIS_STASH_CASE_TAB)   // 0543
++    {
++        IblisTrophyCase* pCase = IBLIS_Case(pEntry->bHardcore);
++        IBLIS_StashFillGrid(pGame, pPlayer, pCase->aPage, pCase->nSize);
++        if (!IBLIS_CaseCount(pPlayer))
++            IBLIS_SendStashEvent(pPlayer, 97, 6);
++    }
++    else if (nTab > nPages)
+     {
+         IBLIS_AdvSendCounts(pPlayer, pEntry->bHardcore);   // 0210: the tab's counts, the grid left empty
+         IBLIS_AdvSendCube(pGame, pPlayer);                  // 0211: whether the cube is there
+@@ -3465,6 +3591,78 @@
+     return pEntry ? pEntry->nTab : 0;
+ }
+ 
++// Iblis Engine (0543): a player's command, before it is carried out: 1 when it isn't to be, for he is at an open trophy case. He may close it,
++// talk, walk, leave the game, and move what is in his backpack and what he wears; what he puts down in the case (0x18, or 0x1F on a
++// trophy) has a copy made; a click on a trophy (0x19) asks, and a second one takes it down. If he is no longer at the case
++// (which closes with a command of its own), it is put away first and the command goes on.
++extern "C" int IBLIS_StashCaseCommand(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned char* pPacket, int nSize)
++{
++    IblisStashPlayer* pEntry = 0;
++    for (int i = 0; pPlayer && pPlayer->dwUnitType == UNIT_PLAYER && i < IBLIS_STASH_MAX_PLAYERS; ++i)
++        if (gaIblisStashPlayers[i].pGame == pGame && gaIblisStashPlayers[i].nPlayerId == pPlayer->dwUnitId && gaIblisStashPlayers[i].nTab == IBLIS_STASH_CASE_TAB)
++            pEntry = &gaIblisStashPlayers[i];
++    if (!pEntry)
++        return 0;
++    int nUnitType = -1, nGUID = -1;
++    if (!SUNIT_GetInteractInfo(pPlayer, &nUnitType, &nGUID) || nUnitType != UNIT_OBJECT || !IBLIS_ObjectIsCase(SUNIT_GetServerUnit(pGame, UNIT_OBJECT, nGUID)))
++    {
++        IBLIS_StashSelectTab(pGame, pPlayer, 0);
++        return 0;
++    }
++    // the items a command names are its first numbers
++    const unsigned int nItemId = nSize >= 5 ? *(unsigned int*)(pPacket + 1) : 0, nOtherId = nSize >= 9 ? *(unsigned int*)(pPacket + 5) : 0;
++    D2UnitStrc* pItem = nItemId ? SUNIT_GetServerUnit(pGame, UNIT_ITEM, nItemId) : 0;
++    D2UnitStrc* pOther = nOtherId ? SUNIT_GetServerUnit(pGame, UNIT_ITEM, nOtherId) : 0;
++    const int bTrophy = pItem && ITEMS_GetInvPage(pItem) == INVPAGE_STASH && INVENTORY_CompareWithItemsParentInventory(pPlayer->pInventory, pItem);
++    const int bOther = pOther && ITEMS_GetInvPage(pOther) == INVPAGE_STASH && INVENTORY_CompareWithItemsParentInventory(pPlayer->pInventory, pOther);
++    switch (pPacket[0])
++    {
++    case 0x01: case 0x02: case 0x03: case 0x04:             // walking
++    case 0x14: case 0x15: case 0x4B: case 0x5F: case 0x64:   // chat, a unit asked for again, his place, the desync report
++        return 0;
++    case 0x4F:                                               // the stash's own buttons: close, and the tab
++        return nSize < 3 || (*(unsigned short*)(pPacket + 1) != 0x12 && *(unsigned short*)(pPacket + 1) != 0x60);
++    case 0x17: case 0x1A: case 0x1B: case 0x1D: case 0x1E:   // his cursor's item dropped or worn
++        return bTrophy || bOther;
++    case 0x1C:                                               // what he wears taken off (a place, not an item)
++        return 0;
++    case 0x18:                                               // the cursor's item put down: x, y, the page
++        if (nSize != 17 || bTrophy)
++            return 1;
++        if (*(int*)(pPacket + 13) == INVPAGE_STASH && pItem && pItem == INVENTORY_GetCursorItem(pPlayer->pInventory))
++            IBLIS_CaseAdd(pGame, pPlayer, pEntry->bHardcore, *(int*)(pPacket + 5), *(int*)(pPacket + 9));
++        pEntry->nCaseAsked = 0;
++        return *(int*)(pPacket + 13) != INVPAGE_INVENTORY;
++    case 0x1F:                                               // and on another item
++        if (bOther && !bTrophy && pItem == INVENTORY_GetCursorItem(pPlayer->pInventory))
++            IBLIS_CaseAdd(pGame, pPlayer, pEntry->bHardcore, -1, -1);
++        return bTrophy || bOther;
++    case 0x19:                                               // an item taken up
++        if (!bTrophy)
++            return !pItem || ITEMS_GetInvPage(pItem) != INVPAGE_INVENTORY;
++        break;
++    default:
++        return 1;
++    }
++    if (INVENTORY_GetCursorItem(pPlayer->pInventory))
++        return 1;
++    if (pEntry->nCaseAsked != nItemId)
++    {
++        pEntry->nCaseAsked = nItemId;
++        IBLIS_SendStashEvent(pPlayer, 97, 5);
++        return 1;
++    }
++    pEntry->nCaseAsked = 0;
++    int nFlags = 0;
++    ITEMS_SetOrRemoveFlag(&nFlags, 0x20, 1);
++    ITEMS_SetItemCell(pItem, INVPAGE_STASH);
++    if (D2ClientStrc* pClient = UnitGetClient(pPlayer, ".\\PLAYER\\PlrSave.cpp", 0))
++        D2GAME_UpdateClientItem(pClient, pPlayer, pItem, nFlags);
++    D2GAME_RemoveItem(pGame, pPlayer, pItem, 0);
++    IBLIS_CaseKeep(pPlayer, pEntry->bHardcore);
++    return 1;
++}
++
+ // The shared gold pool and its limit for a player on a shared page; 0 elsewhere.
+ extern "C" int IBLIS_StashSharedGold(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned int** ppPool, unsigned int* pLimit)
+ {
+diff -ruN a/Source/D2Game/PLAYER/PlrTrade.cpp b/Source/D2Game/PLAYER/PlrTrade.cpp
+--- a/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-27 11:33:40.286256337 -0800
++++ b/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-27 12:43:25.822584943 -0800
+@@ -296,9 +296,16 @@
+     D2ObjectsTxt* pTxt = pObject && pObject->dwUnitType == UNIT_OBJECT ? UNITS_GetObjectTxtRecordFromObject(pObject) : 0;
+     return pTxt && IBLIS_ModIsVault((const char*)pTxt);   // the Name is its first field
+ }
++// Iblis Engine (0543): a mod's trophy case ("trophyCase"), which opens as a stash does (PLAYER/PlrSave.cpp, IBLIS_StashCaseCommand)
++extern "C" int IBLIS_ModIsTrophyCase(const char* szObject);
++extern "C" int IBLIS_ObjectIsCase(D2UnitStrc* pObject)
++{
++    D2ObjectsTxt* pTxt = pObject && pObject->dwUnitType == UNIT_OBJECT ? UNITS_GetObjectTxtRecordFromObject(pObject) : 0;
++    return pTxt && IBLIS_ModIsTrophyCase((const char*)pTxt);
++}
+ int __fastcall OBJECTS_OperateFunction32_Bank(D2ObjOperateFnStrc* pOp, int nOperate)
+ {
+-    if (pOp->nObjectIdx == OBJECT_STASH || IBLIS_ObjectIsVault(pOp->hObject))
++    if (pOp->nObjectIdx == OBJECT_STASH || IBLIS_ObjectIsVault(pOp->hObject) || IBLIS_ObjectIsCase(pOp->hObject))
+     {
+         D2ActiveRoomStrc* pPlayerRoom = UNITS_GetRoom(pOp->hPlayer);
+         if (pPlayerRoom && DUNGEON_IsRoomInTown(pPlayerRoom))
+@@ -307,7 +314,9 @@
+             if (pObjectRoom && DUNGEON_IsRoomInTown(pObjectRoom))
+             {
+                 SUNIT_SetInteractInfo(pOp->hPlayer, UNIT_OBJECT, !pOp->hObject ? -1 : pOp->hObject->dwUnitId);
+-                if (IBLIS_ModVaultOnly())
++                if (IBLIS_ObjectIsCase(pOp->hObject))
++                    IBLIS_SendStashEvent(pOp->hPlayer, 120, 2);   // Iblis Engine (0543)
++                else if (IBLIS_ModVaultOnly() || IBLIS_ModIsTrophyCase(0))
+                     IBLIS_SendStashEvent(pOp->hPlayer, 120, IBLIS_ObjectIsVault(pOp->hObject));   // Iblis Engine (0542): before the panel opens
+                 D2GAME_PACKETS_SendPacket0x77_Ui(UnitGetClient(pOp->hPlayer, ".\\PLAYER\\PlrTrade.cpp", 101), UPDATEUI_OPENSTASH);
+                 ITEMMODE_RebuildBookScrollSkillQuantities(pOp->pGame, pOp->hPlayer);
+@@ -319,6 +328,7 @@
+ }
+ 
+ // 0x00564D50
++#define IBLIS_STASH_CASE_TAB 100   // Iblis Engine: the trophy case, as a tab (0543; D2Client UI/inv.cpp, PLAYER/PlrSave.cpp)
+ #define IBLIS_STASH_TAB_BUTTON 0x60   // Iblis Engine: the stash's tab, nGold the tab (D2Client UI/inv.cpp, 0113)
+ #define IBLIS_STASH_ADV_DEPOSIT 0x62    // Iblis Engine: the cursor's item into an advanced stash slot (0210)
+ #define IBLIS_STASH_ADV_WITHDRAW 0x63   // Iblis Engine: one of a slot's items out, nGold the slot (0210)
+@@ -335,7 +345,7 @@
+     int nUnitType;
+     int nGUID;
+     D2UnitStrc* pObject = SUNIT_GetServerUnit(pGame, 2, nUnitGUID);
+-    if (!pObject || (pObject->dwClassId != OBJECT_STASH && !IBLIS_ObjectIsVault(pObject)))   // Iblis Engine (0542)
++    if (!pObject || (pObject->dwClassId != OBJECT_STASH && !IBLIS_ObjectIsVault(pObject) && !IBLIS_ObjectIsCase(pObject)))   // Iblis Engine (0542)
+     {
+         return;
+     }
+@@ -355,7 +365,9 @@
+     switch (nButton)
+     {
+     case IBLIS_STASH_TAB_BUTTON:
+-        if (nGold && IBLIS_ModVaultOnly() && !IBLIS_ObjectIsVault(pObject))
++        if (nGold && (nGold == IBLIS_STASH_CASE_TAB) != (IBLIS_ObjectIsCase(pObject) != 0))
++            break;   // Iblis Engine (0543): the case's tab at the case, and no other there
++        if (nGold && nGold != IBLIS_STASH_CASE_TAB && IBLIS_ModVaultOnly() && !IBLIS_ObjectIsVault(pObject))
+             break;   // Iblis Engine (0542): the shared pages are the vault's alone, whatever the client asks
+         IBLIS_StashSelectTab(pGame, pPlayer, nGold);   // Iblis Engine: D2R's Personal and Shared tabs (0113)
+         break;
