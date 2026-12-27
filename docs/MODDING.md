@@ -2097,6 +2097,9 @@ An act with a `"mode"` (engine/patches/0703-game-modes.patch) is a game a player
   starts there. Nothing leads out of a mode into another act: Warriv and Meshif don't offer their journeys in it, and a warp out of it
   (a waypoint, `UserTravel`) does nothing.
 - Items, gold, experience and quests are the character's own, in both.
+- `"waypointPages"` (0710) in `"mode"` gives its waypoint panel more pages than one, two to five, on the tabs the campaign's acts have:
+  `[{ "from": 39, "name": "Khanduras" }, { "from": 48, "name": "Westmarch" }]`. `from` is the number each page's waypoints begin at, at most nine on from
+  the last page's, and `name` the key of its name, which stands over the list. The panel opens at the page of the waypoint used.
 - Single player only: the box isn't there for TCP/IP, Open Battle.net or the Crossroads. The mods loaded together can add two modes. Without a mode the
   menus are 1.14d's.
 
@@ -2111,7 +2114,7 @@ circles, ponds, camps, ruins) on a mod's outdoor level that has Act I's look. Wi
     "pieces": [[47, 0, 0, 10, 10, 2], [46, 0, 0, 10, 10, 1]] } ]
 ```
 
-Everything is in blocks of 8 tiles from the level's corner; a level can have 2048 of them, 64 a side at most (0705).
+Everything is in blocks of 8 tiles from the level's corner, 64 a side at most (4096 in all since 0710; 2048 before).
 
 - `river`: the west one of the two block columns it runs down, and the row of its bridge. It is laid only where both columns are free from top to
   bottom, and cuts the level in two but for the bridge.
@@ -2145,6 +2148,11 @@ Everything is in blocks of 8 tiles from the level's corner; a level can have 204
 - An area `like` "Act 1 - Graveyard" with piece 108 in it is the Burial Grounds: Blood Raven raises the dead from its graves (0706).
 - `doors` (0707), two at most: `[[6, 2]]` makes a door that names `Vis6`, as piece 51's does, use `Vis2` and `Warp2` in this area. So two areas can
   each have a cave of their own. Keep the `Warp` number the door's tile needs.
+- `name` (0710) is the key of a string: a name of the area's own, on the map, at its waypoint, and written across the screen as a player rides in, in place
+  of the title picture of the level it is `like`.
+- Two wildernesses with areas that name each other (`Vis`, with a `Warp` of -1) lie where levels.txt puts them, a whole number of blocks apart, and are
+  open to each other wherever their areas touch (0710): no cliff, and no loading. Their rectangles may overlap where the areas don't. An open stretch
+  is three blocks long or more, or goes on round a corner. A road that ends on a block beside the other runs up to its edge; begin one there too.
 - The first area in the list that holds a block is the one it is in, so a small one inside a big one goes first.
 - A boss with a level of its own, as Blood Raven has, is three over the area's level where that is higher (0706), and no more if it is a unique one too, as Griswold is (0707).
 - `town` sets a town into it, a level of the same act with a `"places"` entry, and each of the two names the other in `Vis0` with a `Warp0` of -1. Its map
@@ -2179,7 +2187,7 @@ The manifest's `"dungeons"` (engine/patches/0706-dungeons-waypoints.patch) makes
 - A level like "Act 1 - Barracks" lies against the cloister it names in `Vis0` with a `Warp0` of -1, a level like "Act 1 - Courtyard 1", wherever its row puts
   it (0709). Give that one's lvlprest.txt row 1.14d's three files; `"door"` in its `"dungeons"` entry, "west", "north" or "east", says which side the
   Barracks are on. Without it the side is random, as in Act I. Leave some 150 tiles free there.
-- In a mod's game mode ("Modes") the waypoint panel has one page, the mode's levels and areas by their waypoint numbers, nine at most, and no tabs to
+- In a mod's game mode ("Modes") the waypoint panel has one page, the mode's levels and areas by their waypoint numbers, nine at most (more with `"waypointPages"`), and no tabs to
   the campaign's acts. The mode's town is on it from the first waypoint used. Kills there count for none of the campaign's quests.
 
 ## Insets: a level inside another
