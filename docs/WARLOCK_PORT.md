@@ -729,10 +729,28 @@ no start 61 and played the whole cast on a target the server refused. (2026-12-2
 - **Left to the server:** a Herald (its stat isn't sent) and whether the target can be attacked. On those the client
   still plays a cast the server refuses, as before.
 - **Only the player's own cast is tested.** D2R tests every unit's; here another player's base skill level isn't known.
-- **Not ported:** client start 58's function on success (the skill's prgoverlay and a client copy of state 216).
+- **On success** it goes on to client start 58's function: engine/patches/0801 (below).
 - **Checked:** the two tests, taken from the patched tree and compiled with stand-ins for the game's functions, over
   884,736 combinations of target, rank, base level and row: the client never refuses a target the server takes, and is
   looser only for a Herald or a target that can't be attacked. Not checked in play (no game files in the session).
+
+## Bind Demon's channel held (engine/patches/0801)
+
+D2R holds the channel while the button is down by going back to frame 8 of the cast at each renewal, on both sides. The
+sources are the Debug build's (91923), matched in Iblis-2R-Debug: the server's channel `0x140BF4EE0`, client start 58
+`0x140706DC0` and client do 106 `0x140707000` (3.4's: `0x1403B7810`, `0x1401BD070`, `0x1401BD3E0`; 3.4's are other
+versions, not compared here). It is how 1.14d holds Inferno, with state 216. (2026-12-27, Claude.)
+
+- **Client start 58:** the skill's prgoverlay and prgsound as the channel starts, and state 216 for 20 frames. A renewal
+  goes back to frame 8, for 7 frames, and gives the state 7 more.
+- **Client do 106:** the skill's cltmissilea toward the target for calc1 frames, and another player's cast held.
+- **The server's renewal** goes back to frame 8 (`D2GAME_SKILLS_RewindSkillEx`), which 0170 to 0258 left out.
+- **Only in a sequence that acts past frame 8** (Inferno's acts on 10). Both sides ask the same test; with any other
+  animation they do as before 0801.
+- **What it changes in play:** a held Bind Demon rolls once for each renewal (about 7 frames), where each took the whole
+  cast, so it binds sooner.
+- **Checked:** in 1.14d's Inferno sequence, with the engine's own rewind function compiled with stand-ins, a renewal acts
+  2 frames later and ends at 7, the client's length. Not checked: in play, and that Bind Demon's row uses such a sequence.
 
 ## Bind Demon (engine/patches/0049, in part)
 
