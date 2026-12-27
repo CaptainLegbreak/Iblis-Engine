@@ -1,0 +1,21 @@
+diff -ruN a/Source/D2Game/Ai/AiThink4.cpp b/Source/D2Game/Ai/AiThink4.cpp
+--- a/Source/D2Game/Ai/AiThink4.cpp	2026-12-27 14:36:22.350633882 -0800
++++ b/Source/D2Game/Ai/AiThink4.cpp	2026-12-27 14:36:12.969430297 -0800
+@@ -10421,7 +10421,16 @@
+             pTargets->pThreat = pTarget;
+     }
+ 
+-    if (bClear && (pSearch->nFlags & 1))
++    // a melee target past the level's MonSpcWalk needs a clear way to walk (walls, doors and what stands in it, by any of
++    // three lines) and not only a clear line, as 1.14d's monsters do (D2R 0x140F027A0, Debug 91923; engine/patches/0818)
++    int bCanWalk = bClear;
++    if ((pSearch->nFlags & 1) && pTarget->dwUnitType == UNIT_MONSTER && !DUNGEON_IsRoomInTown(UNITS_GetRoom(pPet)))
++    {
++        const int nWalk = DATATBLS_GetLevelsTxtRecord(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPet)))->nMonSpcWalk;
++        if (nWalk > 0 && nDistance > nWalk * nWalk)
++            bCanWalk = AIUTIL_HasClearApproachToTarget(pPet, pTarget);
++    }
++    if (bCanWalk && (pSearch->nFlags & 1))
+     {
+         if (!pTargets->pNearest)
+             pTargets->pNearest = pTarget;
