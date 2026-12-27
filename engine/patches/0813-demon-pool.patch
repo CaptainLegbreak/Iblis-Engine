@@ -1,0 +1,296 @@
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-27 12:04:15.551080053 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-27 12:04:12.700378597 -0800
+@@ -2994,6 +2994,15 @@
+ // The cast needs a skill target. When the skill has a pet type, the target must be a pet of the caster's of that pet
+ // type, or of a pet type with the same nonzero group. Without one, the target must be anyone's pet. Otherwise the
+ // client doesn't start the cast. 1.14d's client has no start 56, so the cast started on any target.
++// Iblis Engine (engine/patches/0813): whether a skill of pet type nWanted takes a pet of nType: the same, or of the same
++// pool (pettype.txt `pool`; Debug 91923 0x140511940, 0x1405117D0). Before 0813 Consume's start went by `group`, the
++// column beside it, and the others by the type alone.
++extern "C" int IBLIS_PetTypeTaken(int nWanted, int nIndex);   // D2Game PLAYER/PlayerPets.cpp
++static int SKILLS_IblisTakesPetType(int nWanted, int nType)
++{
++    return nType == nWanted || nType > 0 && nType < sgptDataTables->nPetTypeTxtRecordCount && IBLIS_PetTypeTaken(nWanted, nType) == nType;
++}
++
+ static int __fastcall SKILLS_CltSt56_Consume(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+@@ -3005,12 +3014,7 @@
+     {
+         if (ROSTERPETS_FindRosterIndex(pTarget->dwUnitId) != (int)pUnit->dwUnitId)
+             return 0;
+-        const int nTargetType = ROSTER_GetPetType(pTarget->dwUnitId);
+-        if (nTargetType == nPetType)
+-            return 1;
+-        D2PetTypeTxt* pWanted = DATATBLS_GetPetTypeTxtRecord(nPetType);
+-        D2PetTypeTxt* pHas = DATATBLS_GetPetTypeTxtRecord(nTargetType);
+-        return pWanted && pHas && pWanted->wGroup && pWanted->wGroup == pHas->wGroup;
++        return SKILLS_IblisTakesPetType(nPetType, ROSTER_GetPetType(pTarget->dwUnitId));
+     }
+     const int nTargetType = ROSTER_GetPetType(pTarget->dwUnitId);
+     return nTargetType > 0 && nTargetType < sgptDataTables->nPetTypeTxtRecordCount;
+@@ -3365,13 +3369,13 @@
+     const int nPetType = pSkillsTxtRecord->nPetType > 0 && pSkillsTxtRecord->nPetType < sgptDataTables->nPetTypeTxtRecordCount ? pSkillsTxtRecord->nPetType : 0;
+     int nPets = 0;
+     for (D2RosterPetStrc* pPet = gpRosterPets; pPet; pPet = pPet->pNext)
+-        if (pPet->dwOwnerId == (int)pUnit->dwUnitId && !pPet->bDead && (!nPetType || pPet->nType == nPetType))
++        if (pPet->dwOwnerId == (int)pUnit->dwUnitId && !pPet->bDead && (!nPetType || SKILLS_IblisTakesPetType(nPetType, pPet->nType)))
+             ++nPets;
+     const int nMode = nPets == 2 ? 1 : nPets == 3 ? 2 : 0;
+ 
+     for (D2RosterPetStrc* pPet = gpRosterPets; pPet; pPet = pPet->pNext)
+     {
+-        if (pPet->dwOwnerId != (int)pUnit->dwUnitId || pPet->bDead || (nPetType && pPet->nType != nPetType))
++        if (pPet->dwOwnerId != (int)pUnit->dwUnitId || pPet->bDead || (nPetType && !SKILLS_IblisTakesPetType(nPetType, pPet->nType)))
+             continue;
+         D2UnitStrc* pPetUnit = CUNIT_FindClientUnit(pPet->dwUnitId, UNIT_MONSTER);
+         if (!pPetUnit)
+@@ -3424,7 +3428,7 @@
+     const int nPetType = pSkillsTxtRecord->nPetType > 0 && pSkillsTxtRecord->nPetType < sgptDataTables->nPetTypeTxtRecordCount ? pSkillsTxtRecord->nPetType : 0;
+     for (D2RosterPetStrc* pPet = gpRosterPets; pPet; pPet = pPet->pNext)
+     {
+-        if (pPet->dwOwnerId != (int)pUnit->dwUnitId || pPet->bDead || (nPetType && pPet->nType != nPetType))
++        if (pPet->dwOwnerId != (int)pUnit->dwUnitId || pPet->bDead || (nPetType && !SKILLS_IblisTakesPetType(nPetType, pPet->nType)))
+             continue;
+         D2UnitStrc* pPetUnit = CUNIT_FindClientUnit(pPet->dwUnitId, UNIT_MONSTER);
+         if (!pPetUnit)
+diff -ruN a/Source/D2Client/Unknown_004D9FC0.cpp b/Source/D2Client/Unknown_004D9FC0.cpp
+--- a/Source/D2Client/Unknown_004D9FC0.cpp	2026-12-27 12:04:14.106016384 -0800
++++ b/Source/D2Client/Unknown_004D9FC0.cpp	2026-12-27 12:04:12.700941151 -0800
+@@ -40,6 +40,17 @@
+ 
+ 
+ extern "C" int IBLIS_SkillRequiresPetType(int nSkillId);   // Iblis Engine: engine/platform/Mods.cpp (0153)
++extern "C" int IBLIS_PetTypeTaken(int nWanted, int nIndex);   // Iblis Engine: D2Game PLAYER/PlayerPets.cpp (0813)
++
++// Iblis Engine (engine/patches/0813): the pets a skill of pet type nPetType takes, its pool's with it
++static int PLRSKILLS_IblisCountPets(D2UnitStrc* pUnit, int nPetType)
++{
++    int nCount = 0;
++    for (int i = 0; i < sgptDataTables->nPetTypeTxtRecordCount; ++i)
++        if (const int nType = IBLIS_PetTypeTaken(nPetType, i))
++            nCount += ROSTERPETS_CountPets(pUnit, nType);
++    return nCount;
++}
+ 
+ // 0x004D9FC0
+ extern "C" int __fastcall PLRSKILLS_GetSkillUseState(D2UnitStrc* unit,D2SkillStrc* skill)
+@@ -60,7 +71,7 @@
+     // class sound slot 1.14d's speech 0x14 plays; engine/patches/0155, UNIT/Player.cpp's gaStringRefs).
+     D2SkillsTxt* pSkillsTxt = skill ? skill->pSkillsTxt : 0;
+     if (pSkillsTxt && unit && unit->dwUnitType == UNIT_PLAYER && pSkillsTxt->nPetType > 0
+-        && IBLIS_SkillRequiresPetType(pSkillsTxt->nSkillId) && ROSTERPETS_CountPets(unit, pSkillsTxt->nPetType) <= 0)
++        && IBLIS_SkillRequiresPetType(pSkillsTxt->nSkillId) && PLRSKILLS_IblisCountPets(unit, pSkillsTxt->nPetType) <= 0)
+         return 9;
+     return 0;
+ }
+diff -ruN a/Source/D2Game/PLAYER/PlayerPets.cpp b/Source/D2Game/PLAYER/PlayerPets.cpp
+--- a/Source/D2Game/PLAYER/PlayerPets.cpp	2026-12-27 12:04:12.816037701 -0800
++++ b/Source/D2Game/PLAYER/PlayerPets.cpp	2026-12-27 12:04:12.695079883 -0800
+@@ -803,6 +803,73 @@
+     PLAYERPETS_UpdatePetLimits(pGame, pPlayer);
+ }
+ 
++// Iblis Engine (engine/patches/0813): D2R's pet pools, pettype.txt's `pool` (Debug 91923 0x140D78D60). Pet types with the
++// same pool above 0 share one limit, the highest of theirs (0x140D79090), and all their pets count to it. It is not
++// `group`, whose types still remove each other's pets. A table without the column has no pools.
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++static int PLAYERPETS_IblisPool(int nPetType)
++{
++    static const int nColumn = IBLIS_ModColumnId("pettype", "pool");
++    return nPetType > 0 && nPetType < sgptDataTables->nPetTypeTxtRecordCount ? IBLIS_ModColumnInt(nColumn, nPetType, 0) : 0;
++}
++
++// The pet types a skill of pet type nWanted takes, its own first (nIndex 0), then its pool's: 0 for an index that has
++// none; every type when nWanted is 0. Index it from 0 to the table's records.
++extern "C" int IBLIS_PetTypeTaken(int nWanted, int nIndex)
++{
++    if (nWanted <= 0)
++        return nIndex;
++    if (!nIndex)
++        return nWanted;
++    const int nPool = PLAYERPETS_IblisPool(nWanted);
++    return nIndex != nWanted && nPool > 0 && PLAYERPETS_IblisPool(nIndex) == nPool ? nIndex : 0;
++}
++
++// The pets of nPetType's pool, and in pMax its limit; 0 with no pool
++static int PLAYERPETS_IblisPoolCount(D2PlayerPetStrc* pPlayerPets, int nPetType, int* pMax)
++{
++    int nCount = 0;
++    *pMax = 0;
++    if (PLAYERPETS_IblisPool(nPetType) <= 0)
++        return 0;
++    for (int i = 0; i < sgptDataTables->nPetTypeTxtRecordCount; ++i)
++    {
++        const int nType = IBLIS_PetTypeTaken(nPetType, i);
++        if (nType <= 0)
++            continue;
++        nCount += pPlayerPets->pPetList[nType].nCurrent;
++        if (pPlayerPets->pPetList[nType].nMax > *pMax)
++            *pMax = pPlayerPets->pPetList[nType].nMax;
++    }
++    return nCount;
++}
++
++// 1 when nPetType has its full number of pets, its own or its pool's (Debug 91923 0x140D78980; Consume)
++extern "C" int IBLIS_PetTypeFull(D2PlayerPetStrc* pPlayerPets, int nPetType)
++{
++    D2PetListStrc* pList = &pPlayerPets->pPetList[nPetType];
++    int nPoolMax = 0;
++    const int nPool = PLAYERPETS_IblisPoolCount(pPlayerPets, nPetType, &nPoolMax);
++    return pList->nMax > 0 && pList->nCurrent >= pList->nMax || nPoolMax > 0 && nPool >= nPoolMax;
++}
++
++// Room for nRoom more pets in nPetType's pool: the oldest of the type go first, then the other types' (Debug 91923
++// 0x140D79DD0; 0x140D79840 with no room asked, when the limits change)
++static void PLAYERPETS_IblisPoolRoom(D2GameStrc* pGame, D2PlayerPetStrc* pPlayerPets, int nPetType, int nRoom)
++{
++    for (int i = 0; i < sgptDataTables->nPetTypeTxtRecordCount; ++i)
++    {
++        const int nType = IBLIS_PetTypeTaken(nPetType, i);
++        if (nType <= 0)
++            continue;
++        D2PetListStrc* pList = &pPlayerPets->pPetList[nType];
++        int nMax = 0;
++        while (pList->pPetData && PLAYERPETS_IblisPoolCount(pPlayerPets, nPetType, &nMax) + nRoom > nMax && nMax > 0)
++            PLAYERPETS_RemovePetFromList(pList, 1, pGame, pList->pPetData->nUnitGUID);
++    }
++}
++
+ // 0x00575C70
+ static int __stdcall PLAYERPETS_AppendPet(D2UnitStrc* pPet, D2PetInfoStrc* pPetInfo, D2UnitStrc* pPlayer, D2GameStrc* pGame, D2PetListStrc* ptPet)
+ {
+@@ -824,6 +891,13 @@
+         D2_ASSERT(ptPet->nCurrent != ptPet->nMax, 0x316);
+     }
+ 
++    // Iblis Engine (engine/patches/0813): and a pool's
++    if (D2PlayerDataStrc* pPlayerData = UNITS_GetPlayerData(pPlayer))
++    {
++        if (pPlayerData->pPlayerPets)
++            PLAYERPETS_IblisPoolRoom(pGame, pPlayerData->pPlayerPets, (int)(ptPet - pPlayerData->pPlayerPets->pPetList), 1);
++    }
++
+     D2PetDataStrc* pPrevious = ptPet->pPetData;
+     if (pPrevious)
+     {
+@@ -1252,6 +1326,13 @@
+             }
+         }
+     }
++
++    // Iblis Engine (engine/patches/0813): with every type's limit known, the pools'
++    for (int nPetType = 1; nPetType < sgptDataTables->nPetTypeTxtRecordCount; ++nPetType)
++    {
++        if (PLAYERPETS_IblisPool(nPetType) > 0)
++            PLAYERPETS_IblisPoolRoom(pGame, pPlayerData->pPlayerPets, nPetType, 0);
++    }
+ }
+ 
+ // 0x00574EC0
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 12:04:15.552657685 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 12:04:12.698466932 -0800
+@@ -3136,6 +3136,9 @@
+ // within the aura range and where the level allows teleporting, with the skill's sumoverlay; calc1 nonzero clears
+ // their stun, freeze and chill. When the skill has a target and at least one pet went, the target gets the skill's
+ // aura target state with its aura stats, as a curse does (docs/WARLOCK_PORT.md).
++extern "C" int IBLIS_PetTypeTaken(int nWanted, int nIndex);   // PLAYER/PlayerPets.cpp (0813)
++extern "C" int IBLIS_PetTypeFull(D2PlayerPetStrc* pPlayerPets, int nPetType);
++
+ struct IblisDeathMarkArgs
+ {
+     D2SkillsTxt* pSkillsTxt;
+@@ -3231,9 +3234,10 @@
+     if (pPlayerData && pPlayerData->pPlayerPets)
+     {
+         const int nPetType = pSkillsTxtRecord->nPetType;
+-        for (int nType = 1; nType < sgptDataTables->nPetTypeTxtRecordCount; ++nType)
++        for (int nIndex = 0; nIndex < sgptDataTables->nPetTypeTxtRecordCount; ++nIndex)
+         {
+-            if (nPetType > 0 && nType != nPetType)
++            const int nType = IBLIS_PetTypeTaken(nPetType, nIndex);   // its pool's too (engine/patches/0813)
++            if (nType <= 0)
+                 continue;
+             for (D2PetDataStrc* pPetData = pPlayerData->pPlayerPets->pPetList[nType].pPetData; pPetData; pPetData = pPetData->pNext)
+             {
+@@ -3560,9 +3564,10 @@
+     const int nPetType = pSkillsTxtRecord->nPetType > 0 && pSkillsTxtRecord->nPetType < sgptDataTables->nPetTypeTxtRecordCount ? pSkillsTxtRecord->nPetType : 0;
+     D2UnitStrc* apPets[64];
+     int nPets = 0;
+-    for (int nType = 1; nType < sgptDataTables->nPetTypeTxtRecordCount; ++nType)
++    for (int nIndex = 0; nIndex < sgptDataTables->nPetTypeTxtRecordCount; ++nIndex)
+     {
+-        if (nPetType && nType != nPetType)
++        const int nType = IBLIS_PetTypeTaken(nPetType, nIndex);   // its pool's too (engine/patches/0813)
++        if (nType <= 0)
+             continue;
+         for (D2PetDataStrc* pPetData = pPlayerData->pPlayerPets->pPetList[nType].pPetData; pPetData && nPets < 64; pPetData = pPetData->pNext)
+         {
+@@ -3671,9 +3676,10 @@
+     if (pPlayerData && pPlayerData->pPlayerPets)
+     {
+         const int nPetType = pSkillsTxtRecord->nPetType > 0 && pSkillsTxtRecord->nPetType < sgptDataTables->nPetTypeTxtRecordCount ? pSkillsTxtRecord->nPetType : 0;
+-        for (int nType = 1; nType < sgptDataTables->nPetTypeTxtRecordCount; ++nType)
++        for (int nIndex = 0; nIndex < sgptDataTables->nPetTypeTxtRecordCount; ++nIndex)
+         {
+-            if (nPetType && nType != nPetType)
++            const int nType = IBLIS_PetTypeTaken(nPetType, nIndex);   // its pool's too (engine/patches/0813)
++            if (nType <= 0)
+                 continue;
+             for (D2PetDataStrc* pPetData = pPlayerData->pPlayerPets->pPetList[nType].pPetData; pPetData; pPetData = pPetData->pNext)
+             {
+@@ -3967,9 +3973,10 @@
+     D2PlayerDataStrc* pPlayerData = UNITS_GetPlayerData(pPlayer);
+     if (!pPlayerData || !pPlayerData->pPlayerPets)
+         return 0;
+-    for (int nType = 1; nType < sgptDataTables->nPetTypeTxtRecordCount; ++nType)
++    for (int nIndex = 0; nIndex < sgptDataTables->nPetTypeTxtRecordCount; ++nIndex)
+     {
+-        if (nPetTypeWanted > 0 && nType != nPetTypeWanted)
++        const int nType = IBLIS_PetTypeTaken(nPetTypeWanted, nIndex);   // its pool's too (engine/patches/0813)
++        if (nType <= 0)
+             continue;
+         for (D2PetDataStrc* pPetData = pPlayerData->pPlayerPets->pPetList[nType].pPetData; pPetData; pPetData = pPetData->pNext)
+             if (pPetData->nUnitGUID == nUnitGUID && !(pPetData->nFlags & 1))
+@@ -4019,11 +4026,7 @@
+         const int nPetType = STATLIST_GetStatValue(pStatList, STAT_UNSENTPARAM1, 0);
+         if (nPetType <= 0 || nPetType >= sgptDataTables->nPetTypeTxtRecordCount)
+             return 1;
+-        int nPets = 0;
+-        for (D2PetDataStrc* pPetData = pPlayerData->pPlayerPets->pPetList[nPetType].pPetData; pPetData; pPetData = pPetData->pNext)
+-            if (!(pPetData->nFlags & 1))
+-                ++nPets;
+-        if (nPets >= pPlayerData->pPlayerPets->pPetList[nPetType].nMax && pPlayerData->pPlayerPets->pPetList[nPetType].nMax > 0)
++        if (IBLIS_PetTypeFull(pPlayerData->pPlayerPets, nPetType))   // or its pool (engine/patches/0813)
+         {
+             STATLIST_FreeStatList(pStatList);
+             STATES_ToggleState(pUnit, nState, 0);
+@@ -5293,13 +5296,19 @@
+         return;
+     D2UnitStrc* apPets[32];
+     int nPets = 0;
+-    for (D2PetDataStrc* pPetData = pPlayerData->pPlayerPets->pPetList[nPetType].pPetData; pPetData && nPets < 32 && nPets < nLimit; pPetData = pPetData->pNext)
++    for (int nIndex = 0; nIndex < sgptDataTables->nPetTypeTxtRecordCount; ++nIndex)
+     {
+-        if (pPetData->nFlags & 1)
++        const int nType = IBLIS_PetTypeTaken(nPetType, nIndex);   // its pool's too (engine/patches/0813)
++        if (nType <= 0)
+             continue;
+-        D2UnitStrc* pPet = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, pPetData->nUnitGUID);
+-        if (pPet && !SUNIT_IsDead(pPet))
+-            apPets[nPets++] = pPet;
++        for (D2PetDataStrc* pPetData = pPlayerData->pPlayerPets->pPetList[nType].pPetData; pPetData && nPets < 32 && nPets < nLimit; pPetData = pPetData->pNext)
++        {
++            if (pPetData->nFlags & 1)
++                continue;
++            D2UnitStrc* pPet = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, pPetData->nUnitGUID);
++            if (pPet && !SUNIT_IsDead(pPet))
++                apPets[nPets++] = pPet;
++        }
+     }
+     if (!nPets)
+         return;
