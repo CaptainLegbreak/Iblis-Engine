@@ -1,0 +1,210 @@
+diff -ruN a/Source/D2Common/DRLG/Drlg.cpp b/Source/D2Common/DRLG/Drlg.cpp
+--- a/Source/D2Common/DRLG/Drlg.cpp	2026-12-27 08:56:26.276893583 -0800
++++ b/Source/D2Common/DRLG/Drlg.cpp	2026-12-27 08:16:00.567359118 -0800
+@@ -1146,6 +1146,14 @@
+         if (bHas != bInner)
+             return 1;
+     }
++    // a mod's barracks lie where their rooms do, beside other levels (0709)
++    if (pLevel->eLevelId > 136 && pLevel->ptRoomFirst && IBLIS_DungeonLike(pLevel->eLevelId) == LEVEL_BARRACKS)
++    {
++        for (const D2DrlgRoomStrc* pRoom = pLevel->ptRoomFirst; pRoom; pRoom = pRoom->pDrlgRoomNext)
++            if (nX >= pRoom->pDrlgCoord.nPosX && nY >= pRoom->pDrlgCoord.nPosY && nX < pRoom->pDrlgCoord.nPosX + pRoom->pDrlgCoord.nWidth && nY < pRoom->pDrlgCoord.nPosY + pRoom->pDrlgCoord.nHeight)
++                return 0;
++        return 1;
++    }
+     if (const IblisWild* pWild = pLevel->eLevelId > 136 ? IBLIS_ModWild(pLevel->eLevelId) : 0)   // a town, or another level, set into a wilderness (0705, 0707)
+         return IBLIS_WildInsideAt(pWild, (nX - pLevel->nPosX) / 8, (nY - pLevel->nPosY) / 8) != 0;
+     return 0;
+diff -ruN a/Source/D2Common/DRLG/Maze.cpp b/Source/D2Common/DRLG/Maze.cpp
+--- a/Source/D2Common/DRLG/Maze.cpp	2026-12-27 08:56:26.271310350 -0800
++++ b/Source/D2Common/DRLG/Maze.cpp	2026-12-27 08:16:00.566207374 -0800
+@@ -1243,19 +1243,20 @@
+ // 0x006726D0
+ static void DRLGMAZE_PlaceAct1JailStuff(D2DrlgLevelStrc* pLevel)
+ {
++    const int nLevelId = IBLIS_DungeonLike(pLevel->eLevelId);   // Iblis Engine (0709)
+     int nRand = MAZE_RollSeed(&pLevel->pSeed) & 3;
+     DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct1JailPrevIds[nRand], &nRand);
+-    if (pLevel->eLevelId == LEVEL_JAILLEV1)
++    if (nLevelId == LEVEL_JAILLEV1)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct1JailWaypointIds[nRand], &nRand);
+     }
+ 
+-    if (pLevel->eLevelId == LEVEL_JAILLEV2)
++    if (nLevelId == LEVEL_JAILLEV2)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct1JailPitspawnIds[nRand], &nRand);
+     }
+ 
+-    if (pLevel->eLevelId == LEVEL_JAILLEV3)
++    if (nLevelId == LEVEL_JAILLEV3)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct1JailCathIds[nRand], &nRand);
+     }
+@@ -1268,9 +1269,10 @@
+ // 0x006727A0
+ static void DRLGMAZE_PlaceAct1CatacombsStuff(D2DrlgLevelStrc* pLevel)
+ {
++    const int nLevelId = IBLIS_DungeonLike(pLevel->eLevelId);   // Iblis Engine (0709)
+     int nRand = MAZE_RollSeed(&pLevel->pSeed) & 3;
+     DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct1CatacombsNextIds[nRand], &nRand);
+-    if (pLevel->eLevelId == LEVEL_CATACOMBSLEV2)
++    if (nLevelId == LEVEL_CATACOMBSLEV2)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct1CatacombsWaypointIds[nRand], &nRand);
+     }
+@@ -1496,7 +1498,13 @@
+ // 0x00673120
+ static void DRLGMAZE_PlaceAct1Barracks(D2DrlgLevelStrc* pLevel)
+ {
+-    D2DrlgLevelStrc* pOuterCloisterLevel = DRLG_GetLevel(pLevel->pDrlg, LEVEL_OUTERCLOISTER);
++    // Iblis Engine (0709): a mod's barracks lie behind the cloister they name (Vis), as the stock ones behind the Outer Cloister
++    int nCloister = LEVEL_OUTERCLOISTER;
++    const int* pnVis = pLevel->eLevelId > 136 ? DRLGROOM_GetVisArrayFromLevelId(pLevel->pDrlg, pLevel->eLevelId) : 0;
++    for (int i = 0; pnVis && i < 8; ++i)
++        if (pnVis[i] && IBLIS_DungeonLike(pnVis[i]) == LEVEL_OUTERCLOISTER)
++            nCloister = pnVis[i];
++    D2DrlgLevelStrc* pOuterCloisterLevel = DRLG_GetLevel(pLevel->pDrlg, nCloister);
+     int nDirection = pOuterCloisterLevel->pPreset->nDirection;
+     D2DrlgRoomStrc* pDrlgRoom = gpfnMazeGetBarracksEntryRoom[nDirection](pLevel);
+     int nX = pOuterCloisterLevel->nPosX;
+@@ -1935,7 +1943,7 @@
+         break;
+ 
+     case 10:
+-        DRLGMAZE_InitFirstMazeRoom(ptDrlgLevel, ptDrlgLevel->eLevelId == LEVEL_CATACOMBSLEV1);
++        DRLGMAZE_InitFirstMazeRoom(ptDrlgLevel, IBLIS_DungeonLike(ptDrlgLevel->eLevelId) == LEVEL_CATACOMBSLEV1);   // Iblis Engine (0709)
+         DRLGMAZE_BuildBasicMaze(ptDrlgLevel);
+         DRLGMAZE_PlaceAct1CatacombsStuff(ptDrlgLevel);
+         break;
+@@ -2054,7 +2062,7 @@
+         D2_ASSERT(0, 2179);
+     }
+ 
+-    switch (ptDrlgLevel->eLevelId)
++    switch (IBLIS_DungeonLike(ptDrlgLevel->eLevelId) == LEVEL_BARRACKS ? LEVEL_BARRACKS : ptDrlgLevel->eLevelId)   // Iblis Engine (0709)
+     {
+     case 28:
+         DRLGMAZE_PlaceAct1Barracks(ptDrlgLevel);
+diff -ruN a/Source/D2Common/DRLG/Preset.cpp b/Source/D2Common/DRLG/Preset.cpp
+--- a/Source/D2Common/DRLG/Preset.cpp	2026-12-27 08:56:26.277869340 -0800
++++ b/Source/D2Common/DRLG/Preset.cpp	2026-12-27 08:16:00.566727311 -0800
+@@ -2280,6 +2280,10 @@
+ 	{
+ 		pPreset->nDirection = -1;
+ 	}
++	// Iblis Engine (0709): the side a mod's cloister has its far door on, where the manifest says
++	const int* pnDungeon = pLevel->eLevelId > 136 ? IBLIS_ModDungeon(pLevel->eLevelId) : 0;
++	if (pnDungeon && pnDungeon[4] >= 0 && pnDungeon[4] < nFiles)
++		pPreset->nDirection = pnDungeon[4];
+ 
+ 	DRLG_SetLevelPositionAndSize(pLevel->pDrlg, pLevel);
+ }
+diff -ruN a/Source/D2Game/Quests/a1q3.cpp b/Source/D2Game/Quests/a1q3.cpp
+--- a/Source/D2Game/Quests/a1q3.cpp	2026-12-27 08:56:24.244898514 -0800
++++ b/Source/D2Game/Quests/a1q3.cpp	2026-12-27 08:16:00.569364509 -0800
+@@ -547,9 +547,20 @@
+ 
+ struct D2ItemDropStrc;
+ 
++#include "IblisMode.h"
++unsigned char __stdcall DRLG_GetActNoFromLevelId(int nLevelId);
++// Iblis Engine (0709): in a mod's game mode Charsi has had her Malus long since: its stand is empty
++static int IBLIS_NoMalusHere(D2ActiveRoomStrc* pRoom)
++{
++    return pRoom && IBLIS_ModModeOfAct(DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(pRoom)));
++}
++
+ // 0x00591AC0
+ int __fastcall OBJECTS_OperateFunction21_HoradrimMalus(D2ObjOperateFnStrc* pOp, int nOperate)
+ {
++    if (IBLIS_NoMalusHere(UNITS_GetRoom(pOp->hObject)))   // Iblis Engine (0709)
++        return 0;
++
+     D2QuestDataStrc* pQuestData = QUESTS_GetQuestData(pOp->pGame, QUEST_A1Q3_MALUS);
+     if (!pQuestData)
+     {
+@@ -808,6 +819,11 @@
+ // 0x00592090
+ void __fastcall ACT1Q3_ACT1Q3_InitMalusObject(D2QuestDataStrc* pQuestData, D2ObjInitFnStrc* pOp)
+ {
++    if (IBLIS_NoMalusHere(pOp->pRoom))   // Iblis Engine (0709)
++    {
++        UNITS_ChangeAnimMode(pOp->pObject, OBJMODE_OPENED);
++        return;
++    }
+     if (pQuestData)
+     {
+         D2Act1Quest3Strc* pQuestDataEx = (D2Act1Quest3Strc*)pQuestData->pQuestDataEx;
+diff -ruN a/Source/D2Game/Quests/a1q6.cpp b/Source/D2Game/Quests/a1q6.cpp
+--- a/Source/D2Game/Quests/a1q6.cpp	2026-12-27 08:56:24.245319293 -0800
++++ b/Source/D2Game/Quests/a1q6.cpp	2026-12-27 08:16:00.568989054 -0800
+@@ -725,6 +725,41 @@
+     return true;
+ }
+ 
++// Iblis Engine (0709): Andariel's death in a mod's game mode opens a portal to its town beside each player on her floor, as in the
++// campaign, and does nothing for its quest
++#include "IblisWild.h"
++extern "C" int IBLIS_ModActTown(int nAct);
++static int __fastcall IBLIS_AndarielPortal(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pData)
++{
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
++    const int nLevelId = pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0;
++    const int nTown = nLevelId > 136 && IBLIS_DungeonLike(nLevelId) == LEVEL_CATACOMBSLEV4 ? IBLIS_ModActTown(DRLG_GetActNoFromLevelId(nLevelId)) : 0;
++    if (nTown > 0)
++    {
++        D2CoordStrc pCoord;
++        UNITS_GetCoords(pUnit, &pCoord);
++        D2GAME_CreatePortalObject(pGame, pUnit, pRoom, pCoord.nX, pCoord.nY, nTown, 0, 59, 0);
++    }
++    return 0;
++}
++static bool __fastcall IBLIS_Timer_AndarielPortal(D2GameStrc* pGame, D2QuestDataStrc* pQuest)
++{
++    if (++((D2Act1Quest6Strc*)pQuest->pQuestDataEx)->nTimerInvocations < 10)
++        return false;
++    SUNIT_IterateUnitsOfType(pGame, 0, 0, IBLIS_AndarielPortal);
++    return true;
++}
++void IBLIS_AndarielKilled(D2GameStrc* pGame, D2UnitStrc* pTarget)
++{
++    D2ActiveRoomStrc* pRoom = pTarget && pTarget->dwClassId == MONSTER_ANDARIEL ? UNITS_GetRoom(pTarget) : 0;
++    const int nLevelId = pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0;
++    D2QuestDataStrc* pQuestData = nLevelId > 136 && IBLIS_DungeonLike(nLevelId) == LEVEL_CATACOMBSLEV4 ? QUESTS_GetQuestData(pGame, QUEST_A1Q6_ANDARIEL) : 0;
++    if (!pQuestData)
++        return;
++    ((D2Act1Quest6Strc*)pQuestData->pQuestDataEx)->nTimerInvocations = 1;
++    QUESTS_CreateTimer(pQuestData, IBLIS_Timer_AndarielPortal, 1);
++}
++
+ // 0x005965A0
+ void __fastcall ACT1Q6_Callback08_MonsterKilled(D2QuestDataStrc* pQuestData, D2QuestArgStrc* pQuestArg)
+ {
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-27 08:56:26.373463264 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-27 08:16:00.568562114 -0800
+@@ -2948,6 +2948,8 @@
+         {
+             void IBLIS_CountessKilled(D2GameStrc* pGame, D2UnitStrc* pTarget);   // Iblis Engine (0708)
+             IBLIS_CountessKilled(pGame, pDefender);
++            void IBLIS_AndarielKilled(D2GameStrc* pGame, D2UnitStrc* pTarget);   // Iblis Engine (0709)
++            IBLIS_AndarielKilled(pGame, pDefender);
+         }
+         IBLIS_ColossalDeath(pGame, pDefender);   // Iblis Engine: a mod's Colossal Ancient falling (D2R); nothing for 1.14d's monsters
+         MONSTERUNIQUE_IblisHeraldKill(pGame, pDefender, pAttacker);   // Iblis Engine: the Herald trigger (0143); nothing without Herald tiers
+diff -ruN a/Source/Include/IblisWild.h b/Source/Include/IblisWild.h
+--- a/Source/Include/IblisWild.h	2026-12-27 08:56:26.373967486 -0800
++++ b/Source/Include/IblisWild.h	2026-12-27 08:16:00.564097206 -0800
+@@ -71,7 +71,8 @@
+ extern "C" const int* IBLIS_ModWildArea(int nIndex, int* pnLevelId);
+ 
+ // engine/patches/0706: a dungeon of a mod's made as one of Diablo II's is (the manifest's "dungeons"): the levels.txt Id of the one it is
+-// like, and its monster level in Normal, Nightmare and Hell; 0 for any other level
++// like, its monster level in Normal, Nightmare and Hell, and for a cloister the side its far door is on (0709: 0 west, 1 north, 2 east,
++// -1 any); 0 for any other level
+ extern "C" const int* IBLIS_ModDungeon(int nLevelId);
+ static inline int IBLIS_DungeonLike(int nLevelId)
+ {

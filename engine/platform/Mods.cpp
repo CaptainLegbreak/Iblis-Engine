@@ -257,7 +257,7 @@ struct ModWild
 };
 
 // "dungeons": a level of the mod's made as one of Diablo II's dungeons is (docs/MODDING.md, "Dungeons"; engine/patches/0706)
-struct ModDungeon { std::string sLevel, sLike; int anLevels[3]; };
+struct ModDungeon { std::string sLevel, sLike; int anLevels[3]; int nSide = -1; };   // nSide: a cloister's "door" (0709)
 
 // "acts": an act of the mod's own, beside Diablo II's five (docs/MODDING.md, "Acts"; engine/patches/0700)
 struct ModAct
@@ -1882,7 +1882,7 @@ void ReadManifest(Mod& tMod)
     }
     if (const Json* pDungeons = tManifest.Get("dungeons"))   // 0706
     {
-        const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": \"dungeons\" is a list of { \"level\": a levels.txt Name, \"like\": the levels.txt Name of one of Diablo II's dungeons, \"levels\": its monster levels in Normal, Nightmare and Hell }."); };
+        const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": \"dungeons\" is a list of { \"level\": a levels.txt Name, \"like\": the levels.txt Name of one of Diablo II's dungeons, \"levels\": its monster levels in Normal, Nightmare and Hell, and for one like Act 1 - Courtyard 1 \"door\": \"west\", \"north\" or \"east\" if wanted }."); };
         if (pDungeons->eType != Json::Array)
             Bad();
         for (const Json& tItem : pDungeons->aItems)
@@ -1898,6 +1898,12 @@ void ReadManifest(Mod& tMod)
                 if (pLevels->aItems[i].eType != Json::Number || pLevels->aItems[i].fValue < 1 || pLevels->aItems[i].fValue > 110)
                     Bad();
                 tNew.anLevels[i] = (int)pLevels->aItems[i].fValue;
+            }
+            if (const Json* pDoor = tItem.Get("door"))   // 0709
+            {
+                tNew.nSide = pDoor->eType != Json::String ? -1 : pDoor->sValue == "west" ? 0 : pDoor->sValue == "north" ? 1 : pDoor->sValue == "east" ? 2 : -1;
+                if (tNew.nSide < 0 || tNew.sLike != "Act 1 - Courtyard 1")
+                    Bad();
             }
             tMod.aDungeons.push_back(tNew);
         }
@@ -10546,9 +10552,9 @@ extern "C" const int* IBLIS_ModWildArea(int nIndex, int* pnLevelId)
 }
 
 // The dungeons the mods add that are made as Diablo II's are (engine/patches/0706; docs/MODDING.md, "Dungeons"), by level
-static std::map<int, std::array<int, 4>> BuildDungeons()
+static std::map<int, std::array<int, 5>> BuildDungeons()
 {
-    std::map<int, std::array<int, 4>> aDungeons;
+    std::map<int, std::array<int, 5>> aDungeons;
     for (const auto& pMod : State().aMods)
         for (const ModDungeon& tMod : pMod->aDungeons)
         {
@@ -10558,7 +10564,7 @@ static std::map<int, std::array<int, 4>> BuildDungeons()
                 Fail(sWho + "it isn't a level a mod adds.");
             if (nLike <= 0 || nLike > 136)
                 Fail(sWho + "\"" + tMod.sLike + "\" isn't one of Diablo II's levels.");
-            if (!aDungeons.emplace(nLevel, std::array<int, 4>{ nLike, tMod.anLevels[0], tMod.anLevels[1], tMod.anLevels[2] }).second)
+            if (!aDungeons.emplace(nLevel, std::array<int, 5>{ nLike, tMod.anLevels[0], tMod.anLevels[1], tMod.anLevels[2], tMod.nSide }).second)
                 Fail(sWho + "it is there twice.");
         }
     return aDungeons;
@@ -10567,7 +10573,7 @@ extern "C" const int* IBLIS_ModDungeon(int nLevelId)
 {
     if (nLevelId <= 136 || !State().bActive)
         return nullptr;
-    static const std::map<int, std::array<int, 4>> s_aDungeons = BuildDungeons();
+    static const std::map<int, std::array<int, 5>> s_aDungeons = BuildDungeons();
     const auto it = s_aDungeons.find(nLevelId);
     return it == s_aDungeons.end() ? nullptr : it->second.data();
 }
