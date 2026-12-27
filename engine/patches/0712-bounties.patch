@@ -1,0 +1,254 @@
+diff -ruN a/Source/D2Client/UI/QuestLog.cpp b/Source/D2Client/UI/QuestLog.cpp
+--- a/Source/D2Client/UI/QuestLog.cpp	2026-12-27 12:30:22.674305501 -0800
++++ b/Source/D2Client/UI/QuestLog.cpp	2026-12-27 12:04:27.936115664 -0800
+@@ -126,6 +126,28 @@
+     void* pCel;
+ } gaIblisPanel[24];
+ static int gnIblisPanel = -1;
++static int ganIblisPanelCount[24][2];   // how far along each is, and of how many (0712)
++#include "IblisMode.h"
++
++// Iblis Engine (0712): in a mod's game mode with quests of its own, the log is one page, theirs alone, kept as page 0: the act of the
++// mode the player is in, or -1
++static int IBLIS_PanelCount();
++static int IBLIS_PanelMode()
++{
++    D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++    const int nAct = pPlayer ? pPlayer->nAct : 0;
++    if (nAct < 5 || !IBLIS_ModModeOfAct(nAct))
++        return -1;
++    for (int i = 0; i < IBLIS_PanelCount(); ++i)
++        if (gaIblisPanel[i].bMod && gaIblisPanel[i].nAct == nAct)
++            return nAct;
++    return -1;
++}
++static int IBLIS_PanelOnPage(const IblisPanelQuestStrc& t, int nPage)
++{
++    const int nMode = IBLIS_PanelMode();
++    return nMode >= 0 ? t.nAct == nMode : t.nAct == nPage;
++}
+ 
+ static int IBLIS_PanelCount()
+ {
+@@ -173,6 +195,12 @@
+         t.nTitle = nText;
+         return;
+     }
++    if (nState == 5)   // how far along it is, and of how many (0712)
++    {
++        ganIblisPanelCount[nEntry][0] = nText;
++        ganIblisPanelCount[nEntry][1] = nLast;
++        return;
++    }
+     t.nState = nState;
+     t.nText = nText;
+     t.nLast = nLast;
+@@ -185,11 +213,11 @@
+     {
+         if (gtQuestLog.nState == 1 || UI_SetUIVar(17, 0, 0) == 1)
+         {
+-            gaQuestPageDefault[t.nAct] = t.nSlot;
++            gaQuestPageDefault[t.nAct < 5 ? t.nAct : 0] = t.nSlot;
+             gtQuestLog.nState = 1;
+         }
+     }
+-    else if (!gtQuestLog.bDescriptionOpen && t.nAct == gtQuestLog.nPage)
++    else if (!gtQuestLog.bDescriptionOpen && IBLIS_PanelOnPage(t, gtQuestLog.nPage))
+     {
+         gtQuestLog.nSelectedSlot = t.nSlot;
+     }
+@@ -201,7 +229,7 @@
+     for (int i = 0; i < IBLIS_PanelCount(); ++i)
+     {
+         IblisPanelQuestStrc& t = gaIblisPanel[i];
+-        if (!t.bMod || t.nAct != nPage)
++        if (!t.bMod || !IBLIS_PanelOnPage(t, nPage))
+             continue;
+         if (!t.pCel)
+         {
+@@ -233,13 +261,36 @@
+ }
+ 
+ // After the game's own quests of the page (QUESTLOG_DrawQuestPage), as each of those is drawn
++// The text's first %d how far along the quest is, its second of how many (0712)
++static void IBLIS_PanelNumbers(Unicode* wszText, int nMax, const int* pnCount)
++{
++    Unicode aText[300];
++    int n = 0, nWhich = 0;
++    for (int i = 0; wszText[i].wChar && n < nMax - 1; ++i)
++    {
++        if (nWhich < 2 && wszText[i].wChar == '%' && wszText[i + 1].wChar == 'd')
++        {
++            char szNumber[16];
++            sprintf(szNumber, "%d", pnCount[nWhich++]);
++            for (int k = 0; szNumber[k] && n < nMax - 1; ++k)
++                aText[n++].wChar = (unsigned short)szNumber[k];
++            ++i;
++            continue;
++        }
++        aText[n++] = wszText[i];
++    }
++    for (int i = 0; i < n; ++i)
++        wszText[i] = aText[i];
++    wszText[n].wChar = 0;
++}
++
+ static void IBLIS_PanelDraw(D2GfxDataStrc* pDraw)
+ {
+     for (int i = 0; i < IBLIS_PanelCount(); ++i)
+     {
+         IblisPanelQuestStrc& t = gaIblisPanel[i];
+         const int n = gtQuestLog.nMsgCount;
+-        if (!t.bMod || t.nAct != gtQuestLog.nPage || !t.pCel || n >= 6)
++        if (!t.bMod || !IBLIS_PanelOnPage(t, gtQuestLog.nPage) || !t.pCel || n >= 6)
+             continue;
+         D2QuestTextMsgStrc& tMsg = gtQuestLog.aMsgs[n];
+         tMsg.nQuestId = IBLIS_PANEL_ID + i;
+@@ -252,6 +303,7 @@
+             Unicode::strncpy(tMsg.wszText, D2LANG_GetStringFromTblIndex((unsigned short)nText), 300);
+             tMsg.wszText[300 - 1] = 0;
+         }
++        IBLIS_PanelNumbers(tMsg.wszText, 300, ganIblisPanelCount[i]);   // 0712
+         tMsg.nCelId = (unsigned char)t.nSlot;
+         tMsg.nState = t.nState == 0 ? 2 : t.nState == 1 ? 3 : t.nState == 2 ? 0 : 1;   // as TEXT_BuildQuestText numbers them
+         tMsg.bValid = t.nState != 0;
+@@ -1582,10 +1634,11 @@
+         return;
+     }
+ 
++    const int bIblisMode = IBLIS_PanelMode() >= 0;   // Iblis Engine: only the mode's own quests (0712)
+     D2QuestTableStrc* pQuest = gaQuestTable;
+     for (;;)
+     {
+-        if (pQuest->nPage == nPage && pQuest->bEnabled && pQuest->nCelId < 0x1B && gtQuestLog.apIconCels[pQuest->nCelId])
++        if (pQuest->nPage == nPage && !bIblisMode && pQuest->bEnabled && pQuest->nCelId < 0x1B && gtQuestLog.apIconCels[pQuest->nCelId])
+         {
+             D2QuestTextMsgStrc tMsg;
+             tMsg.nQuestId = pQuest->nQuestId;
+@@ -1723,7 +1776,8 @@
+         TEXTURE_CelDraw(&tDraw, gnPanelOffsetX + 0x100, gnScreenHeight + gnPanelOffsetY - 0x30, -1, 5, 0);
+     }
+ 
+-    if (gtQuestLog.pTabsCel)
++    const int bIblisMode = IBLIS_PanelMode() >= 0;   // Iblis Engine: a game mode's one page, without the acts' tabs or quests (0712)
++    if (gtQuestLog.pTabsCel && !bIblisMode)
+     {
+         tDraw.pCelFile = gtQuestLog.pTabsCel;
+         for (; i < 5; ++i)
+@@ -1797,7 +1851,7 @@
+         do
+         {
+             int nSlot = -1;
+-            if (pEntry->nPage == gtQuestLog.nPage && pEntry->bEnabled && pEntry->nCelId < 0x1B && gtQuestLog.apIconCels[pEntry->nCelId] && gtQuestLog.nMsgCount < 6)
++            if (pEntry->nPage == gtQuestLog.nPage && !bIblisMode && pEntry->bEnabled && pEntry->nCelId < 0x1B && gtQuestLog.apIconCels[pEntry->nCelId] && gtQuestLog.nMsgCount < 6)
+             {
+                 gtQuestLog.aMsgs[gtQuestLog.nMsgCount].nQuestId = pEntry->nQuestId;
+                 TEXT_BuildQuestText(&gtQuestLog.aMsgs[gtQuestLog.nMsgCount]);
+@@ -1901,6 +1955,16 @@
+     }
+ 
+     D2Win_10127_SetFont(8);
++    if (bIblisMode)   // Iblis Engine: its name where the acts' tabs are (0712)
++    {
++        const IblisMode* pMode = IBLIS_ModModeOfAct(IBLIS_PanelMode());
++        Unicode wszName[64];
++        int n = 0;
++        for (; pMode && pMode->szName[n] && n < 63; ++n)
++            wszName[n].wChar = (unsigned char)pMode->szName[n];
++        wszName[n].wChar = 0;
++        D2Win_10117_DrawText(wszName, gnPanelOffsetX - D2Win_10121_GetTextWidth(wszName) / 2 + 0xA0, gnQuestTitleY - gnPanelOffsetY - 226, 4, 0);
++    }
+     const int nSelected = gtQuestLog.nSelectedSlot;
+     if (nSelected != -1 && nSelected < 6 && nSelected < IBLIS_PanelSlots())
+     {
+@@ -2012,7 +2076,7 @@
+         nIndex = TEXT_GetQuestTabAtPoint(nY, nX);
+         if (nIndex != -1)
+         {
+-            if (nIndex < 5 && nIndex != gtQuestLog.nPage && ((FOG_IsExpansion() && GAME_IsExpansion()) || nIndex != 4))
++            if (nIndex < 5 && nIndex != gtQuestLog.nPage && IBLIS_PanelMode() < 0 && ((FOG_IsExpansion() && GAME_IsExpansion()) || nIndex != 4))
+             {
+                 QUESTLOG_SendQuestUpdates(gtQuestLog.nPage);
+                 TEXT_SetQuestPage(nIndex);
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-27 12:30:22.794072787 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-27 12:00:57.184086054 -0800
+@@ -938,6 +938,9 @@
+     // since 0541: what kind the event's monster is; the monsters left in a level of the game
+     int (*pfnKind)(void* pAt);
+     int (*pfnLeft)(void* pGame, int nLevelId);
++    // since 0712: a mod's quest on the log of every player of the game who is in an act; a superunique's row by its name, or -1
++    int (*pfnPanelAct)(void* pGame, int nAct, int nQuest, int nState, int nText, int nLast, int nLastSound, int bTell);
++    int (*pfnSuper)(const char* szSuperUnique);
+ };
+ extern "C" int IBLIS_QuestMissileAt(void* pG, void* pO, const char* szMissile, int nX, int nY);   // SKILLS/Skills.cpp (0346)
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+@@ -1250,6 +1253,21 @@
+     IBLIS_SendEventWithText((D2UnitStrc*)pP, 118, (unsigned int)nText | ((unsigned int)nLast << 16), aBytes, 5);
+     return 1;
+ }
++// Iblis Engine: the same to every player of the game in an act, a mode's bounties being everyone's; and a superunique's row (0712)
++static int IBLIS_QuestPanelActSide(void* pG, int nAct, int nQuest, int nState, int nText, int nLast, int nLastSound, int bTell)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    int nSent = 0;
++    for (int i = 0; pGame && i < 128; ++i)
++        for (D2UnitStrc* pPlayer = pGame->pUnitList[0][i]; pPlayer; pPlayer = SUNIT_GetNextUnitFromList(pPlayer))
++            if (pPlayer->nAct == nAct)
++                nSent += IBLIS_QuestPanelSide(pG, pPlayer, nQuest, nState, nText, nLast, nLastSound, bTell);
++    return nSent;
++}
++static int IBLIS_QuestSuperSide(const char* szSuperUnique)
++{
++    return FOG_GetLinkIndex(sgptDataTables->pSuperUniquesLinker, szSuperUnique, 0);
++}
+ // Iblis Engine: a state of one of Diablo II's own quests, for the event's player in the game's difficulty (0517)
+ static int IBLIS_QuestStateSide(void* pG, void* pP, int nQuest, int nState)
+ {
+@@ -1469,7 +1487,8 @@
+                              &IBLIS_QuestGiveItemSide, &IBLIS_QuestKillSide, &IBLIS_QuestStatSide, &IBLIS_ItemBytes,
+                              &IBLIS_QuestItemLaySide, &IBLIS_QuestMissileAt, &IBLIS_QuestPictureSide, &IBLIS_QuestObjectSide,
+                              &IBLIS_QuestLeaveSide, &IBLIS_QuestPanelSide, &IBLIS_QuestStateSide, &IBLIS_QuestMonsterStateSide,
+-                             &IBLIS_QuestTreasureSide, &IBLIS_QuestKindSide, &IBLIS_QuestLeftSide };
++                             &IBLIS_QuestTreasureSide, &IBLIS_QuestKindSide, &IBLIS_QuestLeftSide,
++                             &IBLIS_QuestPanelActSide, &IBLIS_QuestSuperSide };
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-27 12:30:22.741284933 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-27 12:00:57.185117021 -0800
+@@ -3150,6 +3150,24 @@
+     return 1;
+ }
+ 
++// An item that holds treasure (0712; the manifest's "itemTreasure"): used, it drops its treasure class about its user, at the item's
++// own level, and is gone
++extern "C" const char* IBLIS_ModItemTreasure(const char* szCode);   // engine/platform/Mods.cpp
++int __stdcall FOG_GetLinkIndex(D2TxtLinkStrc* pLink, const char* szText, int bLogError); // 0x006BD3C0
++void __fastcall ITEMS_DropTreasureClass(D2GameStrc* pGame, D2UnitStrc* pMonster, D2UnitStrc* pPlayer, D2TCExShortStrc* pTCTxtRecord, int nQuality, int nLvl, int bIgnoreNoDrop, D2UnitStrc** ppItems, int* pnItemsDropped, int nMaxItems);
++static int IBLIS_ItemOpenTreasure(D2GameStrc* pGame, D2UnitStrc* pUser, D2UnitStrc* pItem, const char* szCode)
++{
++    const char* szTreasure = IBLIS_ModItemTreasure(szCode);
++    const int nTreasure = szTreasure ? FOG_GetLinkIndex(sgptDataTables->pTreasureClassExLinker, szTreasure, 0) : -1;
++    if (nTreasure < 0)
++        return 0;
++    ITEMS_DropTreasureClass(pGame, pUser, pUser, DATATBLS_GetTreasureClassExRecordFromIdAndLevel((unsigned short)nTreasure, 0), 0,
++                            ITEMS_GetItemLevel(pItem), 1, 0, 0, 20);
++    ITEMMODE_ClearTargetingFlags(pUser, ".\\ITEMS\\ItemMode.cpp", 0x1060);
++    ITEMMODE_RemoveItemAndNotify(pGame, pUser, pItem);
++    return 1;
++}
++
+ // the behaviour registered under the item's code, looked up once per items.txt record (none without a mod profile)
+ static int IBLIS_ItemUseNative(D2GameStrc* pGame, D2UnitStrc* pUser, D2UnitStrc* pItem)
+ {
+@@ -3166,6 +3184,8 @@
+         szCode[i] = (char)((pRecord->dwCode >> (8 * i)) & 0xFF);
+     for (int i = 3; i >= 0 && (szCode[i] == ' ' || !szCode[i]); --i)
+         szCode[i] = 0;
++    if (IBLIS_ItemOpenTreasure(pGame, pUser, pItem, szCode))
++        return 1;
+     if (!apBehaviours[nRecord])
+     {
+         void* pfn = IBLIS_ModItemBehaviour(szCode);
