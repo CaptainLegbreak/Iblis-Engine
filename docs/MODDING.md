@@ -2100,7 +2100,7 @@ An act with a `"mode"` (engine/patches/0703-game-modes.patch) is a game a player
 - `"waypointPages"` (0710) in `"mode"` gives its waypoint panel more pages than one, two to five, on the tabs the campaign's acts have:
   `[{ "from": 39, "name": "Khanduras" }, { "from": 48, "name": "Westmarch" }]`. `from` is the number each page's waypoints begin at, at most nine on from
   the last page's, and `name` the key of its name, which stands over the list. The panel opens at the page of the waypoint used.
-- `"bounties"` (0712) in `"mode"`: see "Bounties", next.
+- `"bounties"` (0712) and `"worldBosses"` (0713) in `"mode"`: see "Bounties" and "World bosses", next.
 - Single player only: the box isn't there for TCP/IP, Open Battle.net or the Crossroads. The mods loaded together can add two modes. Without a mode the
   menus are 1.14d's.
 
@@ -2135,6 +2135,29 @@ A game mode's `"bounties"` (engine/patches/0712-bounties.patch) are up to five t
 - **`"itemTreasure"`** makes an item that opens: an item's code and its treasure class. Used (a right click), it drops that class about the player, at
   the item's own level, and is gone.
 - `-testbounties N` draws every one its Nth choice, from 0, or the last if it has fewer; `-modlog` logs what is drawn and finished.
+
+## World bosses
+
+A game mode's `"worldBosses"` (engine/patches/0713-world-bosses.patch) rise on the game's clock, one at a time, up to eight in turn:
+
+```json
+"worldBosses": [ { "monster": "My Boss", "level": "My Ruins", "at": [92, 66], "first": 600, "every": 1200,
+                   "risen": "MyBossRises", "slain": "MyBossFalls", "map": "MyBossMap", "sound": "event_thunder_1",
+                   "treasure": ["My World Boss", "My World Boss (N)", "My World Boss (H)"] } ]
+```
+
+- **`monster`** is a superuniques.txt name; its row needs `Stacks` 1 to come more than once a game, and `AutoPos` 0 to stand on the spot. **`level`** is one of the act's
+  and **`at`** the spot, in sub-tiles from its corner.
+- **`first`** is when the first of the list rises, in seconds from the game's start, and **`every`** how long after the last one's death it rises, when it is its turn.
+- **`risen`** and **`slain`** are string keys, written to every player in the mode's act; **`map`** is a line on the automap for as long as it is up. A player who joins then is
+  told. It stands at its spot from when a player first comes near, and waits for as long as it takes.
+- **`treasure`** drops besides the monster's own the first time it falls in a game. It is one drop on the ground, whoever is there.
+- `-testworldboss N` has each rise after N seconds.
+
+**A boss's AI.** A monai.txt row a mod adds whose name begins with `WorldBoss` is the engine's own AI for a boss, and all of it is in the boss's monstats.txt row: it
+strikes with `A1`, and every `aip6` frames uses `Skill1`, `Skill2` or `Skill3`, by the weights `aip1` to `aip3` (in a hundred). As its life passes three quarters, a half
+and a quarter it raises `aip4` monsters about itself, `minion1` and `minion2` in turn, and uses `Skill1` at once. After the last it is `aip5` percent faster and its
+skills come twice as often.
 
 ## Wilds: what lies on a mod's own wilderness
 
