@@ -1,0 +1,148 @@
+diff -ruN a/Source/D2Game/Ai/AiThink.cpp b/Source/D2Game/Ai/AiThink.cpp
+--- a/Source/D2Game/Ai/AiThink.cpp	2026-12-27 14:34:10.563245986 -0800
++++ b/Source/D2Game/Ai/AiThink.cpp	2026-12-27 14:33:22.345326151 -0800
+@@ -626,6 +626,7 @@
+ // D2R's pet AI (GenericPet, ported natively: IBLIS_AiGenericPet in AiThink4.cpp) finds its own targets, so it thinks
+ // without the tick's target search, which idles a monster that has no target in sight
+ void __fastcall IBLIS_AiGenericPet(D2GameStrc* pGame, D2UnitStrc* pPet, D2AiTickParamStrc* pAiTickParam);
++void __fastcall IBLIS_AiBoundPet(D2GameStrc* pGame, D2UnitStrc* pPet, D2AiTickParamStrc* pAiTickParam, void* pAiFn);   // (0817)
+ static D2AiTableStrc gtIblisGenericPet = { 0, 0, (AiFn)&IBLIS_AiGenericPet };
+ // D2R's Colossal Ancients and their barbarians (Colossal*, ColBarb*: IBLIS_AiColossal in AiThink4.cpp) find their
+ // targets on the whole level, as the Arreat Ancients do
+@@ -765,6 +766,8 @@
+     }
+     if (AITHINK_FindAiTickTarget(pGame, pUnit, &aiTickParam))
+     {
++        if (aiTickParam.pAiControl->nIblisWrapper)   // Iblis Engine (0817): a bound demon with nothing to fight follows
++            IBLIS_AiBoundPet(pGame, pUnit, &aiTickParam, 0);
+         return;
+     }
+     if (AITHINK_HandleMonsterAiPreActions(pGame, pUnit, &aiTickParam))
+@@ -772,6 +775,11 @@
+         return;
+     }
+     D2_ASSERT(!IsBadCodePtr((int (__stdcall*)())aiTickParam.pAiControl->pAiParamFn), 0x39E);
++    if (aiTickParam.pAiControl->nIblisWrapper)   // (0817)
++    {
++        IBLIS_AiBoundPet(pGame, pUnit, &aiTickParam, aiTickParam.pAiControl->pAiParamFn);
++        return;
++    }
+     ((AIPARAMFN)aiTickParam.pAiControl->pAiParamFn)(pGame, pUnit, &aiTickParam);
+ }
+ 
+diff -ruN a/Source/D2Game/Ai/AiThink4.cpp b/Source/D2Game/Ai/AiThink4.cpp
+--- a/Source/D2Game/Ai/AiThink4.cpp	2026-12-27 14:34:10.680110324 -0800
++++ b/Source/D2Game/Ai/AiThink4.cpp	2026-12-27 14:33:22.346813919 -0800
+@@ -11148,6 +11148,41 @@
+     AITACTICS_IdleInNeutralMode(pGame, pPet, 15);
+ }
+ 
++// Iblis Engine (engine/patches/0817): the AI a bound demon's own runs in (Debug 91923 0x140EFEA20, called by the think
++// step 0x140CBFC80; Bind Demon sets it, 0x140DE3EE0). Past 28 subtiles from its owner it goes to him, warping past 50;
++// else it thinks as the monster it is (pAiFn, 0 when its AI found no target and idled), and when that leaves it standing
++// or walking with no enemy within 32 subtiles, it follows its owner instead. In a special state (terror and the like)
++// D2R's does nothing at all; here the state's own AI runs, so that the demon thinks again.
++void __fastcall IBLIS_AiBoundPet(D2GameStrc* pGame, D2UnitStrc* pPet, D2AiTickParamStrc* pAiTickParam, void* pAiFn)
++{
++    typedef void (__fastcall* AiThinkFn)(D2GameStrc*, D2UnitStrc*, D2AiTickParamStrc*);
++    if (pAiTickParam->pAiControl->nAiSpecialState)
++    {
++        if (pAiFn)
++            ((AiThinkFn)pAiFn)(pGame, pPet, pAiTickParam);
++        return;
++    }
++    D2UnitStrc* pOwner = AIGENERAL_GetMinionOwner(pPet);
++    IblisPetParams tParams;
++    memset(&tParams, 0, sizeof(tParams));   // Debug 0x140EFFB90
++    tParams.nFollow = 784;
++    tParams.nLeash = 2500;
++    tParams.nSpeed = 60;
++    if (pOwner && IBLISPET_Distance(pPet, pOwner) > tParams.nFollow && IBLISPET_FollowOwner(pGame, pPet, pOwner, &tParams))
++        return;
++    if (pAiFn)
++        ((AiThinkFn)pAiFn)(pGame, pPet, pAiTickParam);
++    if (!pOwner || SUNIT_IsDead(pPet) || (pPet->dwAnimMode != MONMODE_NEUTRAL && pPet->dwAnimMode != MONMODE_WALK && pPet->dwAnimMode != MONMODE_RUN))
++        return;
++    IblisPetTargets tTargets;
++    IBLISPET_FindTargets(pGame, pPet, pOwner, &tParams, 0, 0, -1, &tTargets);
++    if (tTargets.nCandidates > 0)
++        return;
++    D2GAME_EVENTS_Delete(pGame, pPet, EVENTTYPE_AITHINK, 0);
++    if (!IBLISPET_FollowOwner(pGame, pPet, pOwner, &tParams))
++        AITACTICS_IdleInNeutralMode(pGame, pPet, 15);
++}
++
+ 
+ // ---------------------------------------------------------------------------------------------------------------
+ // Iblis Engine: D2R's Colossal Ancients (D2Game\src\Ai\AiColossal.cpp, the objects' ObjMode.cpp parts), the fight of
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 14:34:10.704500431 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 14:34:07.606353221 -0800
+@@ -4979,6 +4979,42 @@
+     }
+ }
+ 
++// Iblis Engine (engine/patches/0817): the demon changes sides, as Debug 91923's 0x140DE3EE0 has it, in its order: its
++// owner, the wrapper its own AI runs in from now on (0x140EFEA20, IBLIS_AiBoundPet in Ai/AiThink4.cpp), a monster's flags
++// as Revive sets them, no modifier 22, standing still, its next think in 15 frames, no experience or treasure, the
++// players' alignment, and no target kept on either side. Before 0817 none of this was done: the demon counted as a pet,
++// but stayed a hostile monster that went on fighting its master. Unlike Revive it is not put on 1.14d's own leash
++// (AIUTIL_SetOwnerGUIDAndType), as D2R's isn't: the wrapper follows. A minion is taken off its leader's.
++static void SKILLS_IblisBindOwner(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget)
++{
++    AIGENERAL_SetOwnerData(pGame, pTarget, pUnit->dwUnitId, pUnit->dwUnitType, 0, 0);
++    AIUTIL_SetOwnerGUIDAndType(pTarget, 0);
++    if (pTarget->pMonsterData && pTarget->pMonsterData->pAiControl)
++        pTarget->pMonsterData->pAiControl->nIblisWrapper = 1;
++    pTarget->dwFlags |= 0x402000E;
++    if (pTarget->pMonsterData)
++    {
++        unsigned char* pMods = pTarget->pMonsterData->nMonUmod;
++        int nKept = 0;
++        for (int i = 0; i < 9; ++i)
++            if (pMods[i] != 22)
++                pMods[nKept++] = pMods[i];
++        while (nKept < 9)
++            pMods[nKept++] = 0;
++    }
++    D2ModeChangeStrc tModeChange = {};
++    MONSTERMODE_GetModeChangeInfo(pTarget, 1, &tModeChange);
++    D2GAME_ModeChange(pGame, &tModeChange, 1);
++    D2GAME_EVENTS_Delete(pGame, pTarget, 8, 0);
++    D2GAME_EVENTS_Delete(pGame, pTarget, 2, 0);
++    EVENT_SetEvent(pGame, pTarget, 2, pGame->dwGameFrame + 15, 0, 0);
++    pTarget->dwFlags |= 0x80000000;
++    SUNIT_SetAlignment(pTarget, 2, 1);
++    MONSTERAI_ClearTargetOverride(pTarget);
++    if (pUnit->pDynamicPath)
++        PATH_SetPathTarget(pUnit->pDynamicPath, 0);
++}
++
+ int __fastcall SKILLS_SrvDo158_BindDemon(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+@@ -5035,10 +5071,12 @@
+         return 1;
+ 
+     SKILLS_ClearMonsterMinionOwnership(pTarget);
++    SKILLS_IblisBindOwner(pGame, pUnit, pTarget);   // (0817)
+     const int bBoss = MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 0x1F);   // before its powers make it one (0810, 0814)
+     SKILLS_IblisBindPowers(pGame, pUnit, pTarget, pSkillsTxtRecord, nSkillId, nSkillLevel);
+     D2GAME_SetSummonPassiveStats(pGame, pUnit, pTarget, nSkillId, nSkillLevel, 0);
+     IBLIS_ApplyBoundLifeCap(pGame, pTarget);
++    SKILLS_SetSummonResistance(pUnit, pTarget);   // Summon Resist, as a Necromancer's have it (Debug's 0x140E2AFD0; 0817)
+     // As Debug 91923's 0x140DE3EE0 (engine/patches/0810): a demon above its master's level comes down to it, and its
+     // regeneration goes by the life it now has (its monster's DamageRegen); none when calc7 is 1, or, when calc7 is 0,
+     // for a champion, a unique, a superunique or a minion. Before, it kept what it had with its uncapped life.
+diff -ruN a/Source/Include/D2GameTypes.h b/Source/Include/D2GameTypes.h
+--- a/Source/Include/D2GameTypes.h	2026-12-27 14:34:09.645660492 -0800
++++ b/Source/Include/D2GameTypes.h	2026-12-27 14:33:22.341771919 -0800
+@@ -114,7 +114,7 @@
+     int nAiSpecialState; // 0x00
+     void* pAiParamFn; // 0x04
+     unsigned short nAiFlags; // 0x08
+-    unsigned short pad0x0A; // 0x0A
++    unsigned short nIblisWrapper; // 0x0A, unused in 1.14d. Iblis Engine (engine/patches/0817): 1 = its AI runs inside the bound demon's (AiThink4.cpp)
+     int dwOwnerGUID; // 0x0C
+     unsigned int dwOwnerType; // 0x10
+     int dwAiParam[3]; // 0x14
