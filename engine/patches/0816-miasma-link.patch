@@ -1,0 +1,274 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-27 12:53:16.712657921 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-27 12:52:47.040561881 -0800
+@@ -4567,6 +4567,8 @@
+     }
+ }
+ 
++static int MISSMODE_IblisLinkBroken(D2UnitStrc* pMissile, D2UnitStrc* pOwner);   // below, with the Miasma missiles (0816)
++
+ // 0x005ADBB0
+ static void __stdcall MISSMODE_SrvDoHandler(D2GameStrc* pGame, D2UnitStrc* pMissile)
+ {
+@@ -4591,6 +4593,7 @@
+     if ((pMissilesTxtRecord->nMissileFlags[MISSILESFLAGINDEX_SRCTOWN >> 3] & gdwBitMasks[MISSILESFLAGINDEX_SRCTOWN & 7]) && pOwner && IsUnitInTown(pOwner)
+         || pOwner && pOwner->dwUnitType == UNIT_PLAYER && IsUnitInTown(pOwner)
+         || !(pMissilesTxtRecord->nMissileFlags[MISSILESFLAGINDEX_TOWN >> 3] & gdwBitMasks[MISSILESFLAGINDEX_TOWN & 7]) && DUNGEON_IsRoomInTown(pRoom)
++        || MISSMODE_IblisLinkBroken(pMissile, pOwner)   // Iblis Engine (0816): a missile goes with its link
+         || gpfnMissileSrvDoFunctions[(short)pMissilesTxtRecord->wSrvDoFunc](pGame, pMissile) == 2
+             && (IBLIS_SrvMissileNative(pGame, pMissile, pOwner, 1), 1)   // Iblis Engine (0298): a mod's missile.stop behaviour
+         || IBLIS_SrvMissileNative(pGame, pMissile, pOwner, 0))   // Iblis Engine: a mod's missile.move behaviour
+@@ -6955,8 +6958,7 @@
+ //   against them), the clouds: every InitSteps frames (at least 1; D2R's record +0x15D) the missile's damage, with its
+ //   row's hit and result flags, to every unit the skill's aura filter allows within its stream range (at least 1), as
+ //   1.14d's do 3 family pulses; then do 1. Left out: the hit class D2R hands the damage, and its cast id.
+-//   D2R takes another pulse (0x140466530, not read yet) for a row with Param1 set (miasmachainscloud); that row gets
+-//   this one for now.
++//   A row with Param1 set (miasmachainscloud) pulses along its link instead, below.
+ // - Server hit 41 (0x140456270, not matched yet), miasmabolt and miasmachains: its first hit sub-missile at the unit
+ //   hit (or where the missile is), for the missile's owner, skill and level. Since engine/patches/0262, from 3.4's own
+ //   (build 95032 0x140403790, read from the retail image): it returns 3, kill and damage, as 3.4's does through its
+@@ -6994,14 +6996,132 @@
+     return MISSMODE_SrvDo01_BasicMissile(pGame, pMissile);
+ }
+ 
+-// D2R's link pulse (0x140466530 through 0x140466310, from their disassembly): a cloud whose row has Param1 set
+-// ("damage is applied on the link": miasmachainscloud) hits every unit along the link from its owner (the anchor,
+-// "Source") to itself, within its radius, while the owner is within the link's length (its maker's SrvCalc1).
++// Iblis Engine (engine/patches/0816): D2R's missile links, from 3.1.1's Debug (MISSMODE_CheckMissileLink 0x140C46430,
++// MISSMODE_ForEachUnitOnMissileLink 0x140C31390, the trace 0x1409EF0A0). A link runs from a missile to its owner, or to
++// the point he stood at when its maker's Param2 is set (miasmachainscloudmaker: the miasma stays where he cast from).
++// It is looked at before each of the missile's frames, and the missile goes when it breaks: an owner who is gone or in
++// town (or, with the maker's Param3, dead), its ends further apart than its length, or, every 5 frames, a wall between
++// them when its maker has a CollideType (the Miasma makers' 6: missile barriers). Left out: the maker's Param5 ("kill
++// link on teleport"), 0 in every row.
++unsigned short __stdcall COLLISION_CheckMaskWithSize(D2ActiveRoomStrc* pRoom, int nX, int nY, int nUnitSize, unsigned short nMask); // 0x0064D9B0
++int __stdcall UNITS_GetUnitSizeX(D2UnitStrc* pUnit); // 0x00620510
++
++// The subtiles from one end to the other, the first left out, in D2R's order; their count
++enum { IBLIS_LINK_TILES = 256 };
++static int IBLIS_LinkTrace(int nX, int nY, int nToX, int nToY, D2CoordStrc* pTiles)
++{
++    int nCount = 0;
++    const int nStepX = nToX >= nX ? 1 : -1;
++    const int nStepY = nToY >= nY ? 1 : -1;
++    const int nWide = (nToX - nX) * nStepX + 1;
++    const int nHigh = (nToY - nY) * nStepY + 1;
++    const int bWide = nWide >= nHigh;
++    const int nLong = bWide ? nWide : nHigh;
++    const int nShort = bWide ? nHigh : nWide;
++    int nSum = nShort;
++    for (int i = 1; i < nLong && nCount + 2 <= IBLIS_LINK_TILES; ++i)
++    {
++        if (nWide == nHigh)
++        {
++            nX += nStepX;
++            nY += nStepY;
++            pTiles[nCount].nX = nX;
++            pTiles[nCount++].nY = nY;
++            continue;
++        }
++        (bWide ? nX : nY) += bWide ? nStepX : nStepY;
++        pTiles[nCount].nX = nX;
++        pTiles[nCount++].nY = nY;
++        nSum += nShort;
++        if (nSum >= nLong)
++        {
++            nSum -= nLong;
++            (bWide ? nY : nX) += bWide ? nStepY : nStepX;
++            if (nSum > 0)
++            {
++                pTiles[nCount].nX = nX;
++                pTiles[nCount++].nY = nY;
++            }
++        }
++    }
++    return nCount;
++}
++
++// A unit of a size covers one subtile (0 and 1), those beside it too (2) or all nine around (3 and up)
++static int IBLIS_LinkCovers(int nSize, int nDX, int nDY)
++{
++    nDX = nDX < 0 ? -nDX : nDX;
++    nDY = nDY < 0 ? -nDY : nDY;
++    return nSize < 2 ? !nDX && !nDY : nSize == 2 ? nDX + nDY <= 1 : nDX <= 1 && nDY <= 1;
++}
++
++static int IBLIS_LinkTouches(const D2CoordStrc* pTiles, int nTiles, int nLinkSize, int nX, int nY, int nUnitSize)
++{
++    for (int i = 0; i < nTiles; ++i)
++        for (int nDY = -1; nDY <= 1; ++nDY)
++            for (int nDX = -1; nDX <= 1; ++nDX)
++                if (IBLIS_LinkCovers(nLinkSize, nDX, nDY) && IBLIS_LinkCovers(nUnitSize, pTiles[i].nX + nDX - nX, pTiles[i].nY + nDY - nY))
++                    return 1;
++    return 0;
++}
++
++// The link's width, 1 to 3 as a unit's size: the missile's own SrvCalc1, else its Size (0x140AF4AB0)
++static int MISSMODE_IblisLinkSize(D2UnitStrc* pMissile, D2UnitStrc* pOwner)
++{
++    D2MissilesTxt* pTxt = SKILLS_GetMissilesTxtRecordFromUnit(pMissile);
++    if (!pTxt)
++        return 1;
++    int nSize = pOwner && pTxt->dwSrvCalc != (unsigned int)-1 ? MISSILE_EvaluateMissileFormula(pMissile, pOwner, pTxt->dwSrvCalc, pMissile->dwClassId, MISSILE_GetLevel(pMissile)) : 0;
++    if (nSize <= 0)
++        nSize = pTxt->nSize;
++    return nSize < 1 ? 1 : nSize > 3 ? 3 : nSize;
++}
++
++static void MISSMODE_IblisLinkEnd(D2MissileDataStrc* pData, D2UnitStrc* pOwner, int* pX, int* pY)
++{
++    const int bPoint = pData->nIblisLinkX || pData->nIblisLinkY;
++    *pX = bPoint ? pData->nIblisLinkX : CLIENTS_GetUnitX(pOwner);
++    *pY = bPoint ? pData->nIblisLinkY : CLIENTS_GetUnitY(pOwner);
++}
++
++static int MISSMODE_IblisLinkBroken(D2UnitStrc* pMissile, D2UnitStrc* pOwner)
++{
++    D2MissileDataStrc* pData = pMissile->pMissileData;
++    if (!pData || pData->nIblisLinkLength <= 0)
++        return 0;
++    const int bPoint = pData->nIblisLinkX || pData->nIblisLinkY;
++    if (!bPoint && (!pOwner || IsUnitInTown(pOwner) || pData->nIblisLinkDeath && SUNIT_IsDead(pOwner)))
++        return 1;
++    int nToX, nToY;
++    MISSMODE_IblisLinkEnd(pData, pOwner, &nToX, &nToY);
++    const int nX = CLIENTS_GetUnitX(pMissile);
++    const int nY = CLIENTS_GetUnitY(pMissile);
++    const long long nDX = nToX - nX;
++    const long long nDY = nToY - nY;
++    if (nDX * nDX + nDY * nDY > (long long)pData->nIblisLinkLength * pData->nIblisLinkLength)
++        return 1;
++    if (!pData->nIblisLinkMask || IBLIS_WaveFramesElapsed(pMissile) % 5)
++        return 0;
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pMissile);
++    if (!pRoom)
++        return 1;
++    D2CoordStrc tTiles[IBLIS_LINK_TILES];
++    const int nTiles = IBLIS_LinkTrace(nX, nY, nToX, nToY, tTiles);
++    const int nSize = MISSMODE_IblisLinkSize(pMissile, pOwner);
++    for (int i = 0; i < nTiles; ++i)
++        if (COLLISION_CheckMaskWithSize(pRoom, tTiles[i].nX, tTiles[i].nY, nSize, pData->nIblisLinkMask))
++            return 1;
++    return 0;
++}
++
++// The pulse of a cloud whose row has Param1 set ("damage is applied on the link": miasmachainscloud, 0x140C374A0): every
++// unit standing on the link, by its size and the link's, that D2R's filter for it (0x8A583) takes.
+ struct IblisLinkArgs
+ {
+     D2DamageStrc* pDamage;
+-    int nX1, nY1, nX2, nY2;
+-    int nRadius;
++    const D2CoordStrc* pTiles;
++    int nTiles;
++    int nSize;
+ };
+ 
+ int __fastcall SKILLS_AuraCallback_ApplyAreaDamage(D2AuraCallbackStrc* pAuraCallback, D2UnitStrc* pUnit); // 0x0056BA90
+@@ -7009,45 +7129,35 @@
+ static int __fastcall MISSMODE_IblisLinkCallback(D2AuraCallbackStrc* pAuraCallback, D2UnitStrc* pUnit)
+ {
+     IblisLinkArgs* pArgs = (IblisLinkArgs*)pAuraCallback->pArgs;
+-    const long long nDX = pArgs->nX2 - pArgs->nX1;
+-    const long long nDY = pArgs->nY2 - pArgs->nY1;
+-    const long long nPX = CLIENTS_GetUnitX(pUnit) - pArgs->nX1;
+-    const long long nPY = CLIENTS_GetUnitY(pUnit) - pArgs->nY1;
+-    const long long nLength = nDX * nDX + nDY * nDY;
+-    long long nCX = nPX, nCY = nPY;
+-    if (nLength > 0)
+-    {
+-        long long nDot = nPX * nDX + nPY * nDY;
+-        nDot = nDot < 0 ? 0 : nDot > nLength ? nLength : nDot;
+-        nCX = nPX - nDX * nDot / nLength;
+-        nCY = nPY - nDY * nDot / nLength;
+-    }
+-    if (nCX * nCX + nCY * nCY > (long long)pArgs->nRadius * pArgs->nRadius)
++    if (!IBLIS_LinkTouches(pArgs->pTiles, pArgs->nTiles, pArgs->nSize, CLIENTS_GetUnitX(pUnit), CLIENTS_GetUnitY(pUnit), UNITS_GetUnitSizeX(pUnit)))
+         return 0;
+     D2AuraCallbackStrc tCallback = *pAuraCallback;
+     tCallback.pArgs = pArgs->pDamage;
+     return SKILLS_AuraCallback_ApplyAreaDamage(&tCallback, pUnit);
+ }
+ 
+-static void MISSMODE_IblisLinkDamage(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pOwner, int nRadius, D2DamageStrc* pDamage, unsigned int nAuraFilter)
++static void MISSMODE_IblisLinkDamage(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pOwner, D2DamageStrc* pDamage)
+ {
++    D2MissileDataStrc* pData = pMissile->pMissileData;
++    if (!pData || pData->nIblisLinkLength <= 0)
++        return;
++    int nToX, nToY;
++    MISSMODE_IblisLinkEnd(pData, pOwner, &nToX, &nToY);
++    const int nX = CLIENTS_GetUnitX(pMissile);
++    const int nY = CLIENTS_GetUnitY(pMissile);
++    D2CoordStrc tTiles[IBLIS_LINK_TILES];
+     IblisLinkArgs tArgs;
+     tArgs.pDamage = pDamage;
+-    tArgs.nX1 = CLIENTS_GetUnitX(pOwner);
+-    tArgs.nY1 = CLIENTS_GetUnitY(pOwner);
+-    tArgs.nX2 = CLIENTS_GetUnitX(pMissile);
+-    tArgs.nY2 = CLIENTS_GetUnitY(pMissile);
+-    tArgs.nRadius = nRadius;
+-    const int nDX = tArgs.nX2 - tArgs.nX1;
+-    const int nDY = tArgs.nY2 - tArgs.nY1;
+-    const int nLinkLength = pMissile->pMissileData && pMissile->pMissileData->nIblisLinkLength > 0 ? pMissile->pMissileData->nIblisLinkLength : 40;
+-    if (nDX * nDX + nDY * nDY > nLinkLength * nLinkLength)
+-        return;   // the link is cut while the owner is too far
++    tArgs.pTiles = tTiles;
++    tArgs.nTiles = IBLIS_LinkTrace(nX, nY, nToX, nToY, tTiles);
++    tArgs.nSize = MISSMODE_IblisLinkSize(pMissile, pOwner);
++    const int nDX = nToX - nX;
++    const int nDY = nToY - nY;
+     int nHalf = 0;
+     while (nHalf * nHalf * 4 < nDX * nDX + nDY * nDY)
+         ++nHalf;
+-    SKILLS_IterateAuraTargets(pGame, pMissile, (tArgs.nX1 + tArgs.nX2) / 2, (tArgs.nY1 + tArgs.nY2) / 2, nHalf + nRadius + 1,
+-                              nAuraFilter ? nAuraFilter : 0x8583, MISSMODE_IblisLinkCallback, &tArgs, 0, ".\\MISSILES\\MissMode.cpp", __LINE__);
++    SKILLS_IterateAuraTargets(pGame, pMissile, (nX + nToX) / 2, (nY + nToY) / 2, nHalf + 5,
++                              0x8A583, MISSMODE_IblisLinkCallback, &tArgs, 0, ".\\MISSILES\\MissMode.cpp", __LINE__);
+ }
+ 
+ static int __fastcall MISSMODE_SrvDo41_MiasmaCloud(D2GameStrc* pGame, D2UnitStrc* pMissile)
+@@ -7066,7 +7176,7 @@
+         damage.dwHitFlags |= pTxt->dwHitFlags;
+         damage.wResultFlags |= pTxt->wResultFlags;
+         if (pTxt->dwParam[0] > 0)
+-            MISSMODE_IblisLinkDamage(pGame, pMissile, pOwner, nRadius, &damage, pSkillsTxtRecord->dwAuraFilter);
++            MISSMODE_IblisLinkDamage(pGame, pMissile, pOwner, &damage);
+         else
+             SKILLS_ApplyAreaDamage(pGame, pMissile, 0, 0, nRadius, &damage, pSkillsTxtRecord->dwAuraFilter);
+     }
+@@ -7156,8 +7266,20 @@
+     // channel made by Bind Demon's maker takes the maker's place in its caster's channel list
+     if (pCreated)
+         IBLIS_BindDemonMakerMade(pOwner, pMissile, pCreated);
++    // the link (0x140C449A0): its length, its other end (the owner: every row's Param1, the anchor type, is 0) or the
++    // point he stands at, and what breaks it
+     if (pCreated && pCreated->pMissileData && pTxt->dwSrvCalc != (unsigned int)-1)
+-        pCreated->pMissileData->nIblisLinkLength = MISSILE_EvaluateMissileFormula(pMissile, pOwner, pTxt->dwSrvCalc, pMissile->dwClassId, MISSILE_GetLevel(pMissile));
++    {
++        D2MissileDataStrc* pLink = pCreated->pMissileData;
++        pLink->nIblisLinkLength = MISSILE_EvaluateMissileFormula(pMissile, pOwner, pTxt->dwSrvCalc, pMissile->dwClassId, MISSILE_GetLevel(pMissile));
++        if (pTxt->dwParam[1] > 0)
++        {
++            pLink->nIblisLinkX = CLIENTS_GetUnitX(pOwner);
++            pLink->nIblisLinkY = CLIENTS_GetUnitY(pOwner);
++        }
++        pLink->nIblisLinkMask = pTxt->nCollideType < 9 ? (unsigned short)gtMissileCollisionModes[pTxt->nCollideType].nCollisionMask : 0;
++        pLink->nIblisLinkDeath = pTxt->dwParam[2] > 0;
++    }
+     IBLIS_MissileSendToClients(pGame, pCreated);
+     return 2;
+ }
+diff -ruN a/Source/Include/D2MissileData.h b/Source/Include/D2MissileData.h
+--- a/Source/Include/D2MissileData.h	2026-12-27 12:53:15.573263501 -0800
++++ b/Source/Include/D2MissileData.h	2026-12-27 12:52:47.036802906 -0800
+@@ -28,4 +28,8 @@
+     unsigned int nIblisReturn; // Iblis Engine: D2R's flag 4 at missile data +0x30, set while a missile flies back to its owner (MissMode.cpp, server do 44)
+     int nIblisLaterHit; // Iblis Engine: D2R's damage modifier index (missile data +0x44), 1 on Echoing Strike's blades after the first (SkillNec.cpp, engine/patches/0263)
+     int nIblisLinkLength; // Iblis Engine: a Miasma Chains link's length in subtiles, from its maker's SrvCalc1 (MissMode.cpp, server do 43)
++    int nIblisLinkX; // Iblis Engine (engine/patches/0816): the point the link's other end stays at (its maker's Param2), 0 for the owner himself
++    int nIblisLinkY;
++    unsigned short nIblisLinkMask; // the collision that breaks the link, from its maker's CollideType; 0 none
++    unsigned short nIblisLinkDeath; // the link breaks when the owner dies (its maker's Param3)
+ };
