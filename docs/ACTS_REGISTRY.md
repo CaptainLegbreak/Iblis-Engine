@@ -1,10 +1,18 @@
 # Acts as a registry (design)
 
-**Status: started.** The runtime act table exists, seeded with the stock five acts, and the first act-count loops read it
-(engine/patches/0400 to 0402, engine/include/IblisActRegistry.h); no mod can add an act yet. This note scopes turning the compile-time five-act limit into a
-runtime registry that mods extend, following the roadmap's plan ("turn the hard-coded act count into a registry that
-mods add to") and the audit in [docs/LIMITS_AUDIT.md](LIMITS_AUDIT.md), which already calls a new act *"the largest
-item on this page."*
+**Status: a mod can add an act** (engine/patches/0700, 2026-12-26; docs/MODDING.md, "Acts"). The table of 0400 to 0402, which nothing
+but a count was read from, is gone. What replaced it is simpler than the design below:
+
+- The game's record has eight act slots in place of five (`D2_ACT_SLOTS`, Include/D2GameStrc.h, 64-bit builds). The loops over the acts
+  go through all eight, and an empty slot is passed over as before.
+- A mod's act is numbered from 5 (the sixth). Its levels and town come from the manifest (`IBLIS_ModActOfLevel`,
+  `IBLIS_ModActTown`, engine/platform/Mods.cpp).
+- What 1.14d picks by act number (tiles, colours, light, weather, chests) it takes from a stock act, the new one's look
+  (`IBLIS_ActLook`, `IBLIS_ActLookOfLevel`, D2Common DRLG/Drlg.cpp). `DRLG_GetActNoFromLevelId` gives the act itself.
+- The save keeps 1.14d's form: a mod's act is never written (question 1 below, the lower-risk way).
+
+Still open from this design: level ids past 255, waypoints, quest pages, and a level chain or generator of the act's own.
+The rest of this page is the design as written on 2026-12-14.
 
 ## What it enables
 

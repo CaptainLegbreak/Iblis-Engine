@@ -2053,6 +2053,31 @@ Diablo II joins the River of Flame's stairs to it. The maze may be a mod's own o
   room farthest from the first one laid.
 - The level's `SizeX` and `SizeY` must hold the rooms however they fall, a line of them all included, or the game stops.
 
+## Acts: an act of a mod's own
+
+The manifest's `"acts"` (engine/patches/0700-mod-acts.patch) adds an act beside Diablo II's five, whose own stay as they are:
+
+```
+"places": [ { "level": "My Town", "town": true } ],
+"acts": [ { "id": "my-act", "town": "My Town", "levels": ["My Town", "My Field"] } ]
+```
+
+- `levels` are the levels.txt `Name`s of levels a mod adds, each in one act only; `town` is one of them, with a `"places"` entry that makes it
+  a town. Town portals in the act lead there, and a player who dies in the act comes back there.
+- The act has its own map, units and dropped items: nothing in it touches the act its look comes from.
+- **Its look.** `Act` in the levels' levels.txt rows (0 to 4) names the act whose tiles, colours, light, weather, automap colours,
+  chests and potions it has. Give all its levels the same one: the colours are the town's for the whole act.
+- **Getting there:** `UserTravel` in the mod API, or `-testlevel` for a test. A place's portal joins levels of one act only.
+- **Saves.** The save never holds a mod's act: a character saved in one starts his next game in the act he travelled from with
+  `UserTravel`, or in Act I, and loads without the mod.
+- The mods loaded together can add three acts. The 255 levels are shared by every act.
+- With `-modlog`, ModLog.txt names each act with its number, town and level count. tests/mods/test-act is an example.
+- **Not there yet:** a waypoint page of its own, quest log pages, links by foot between its levels, and a way to start a game in it.
+
+**Outdoor levels** (engine/patches/0701-mod-outdoors.patch): a mod's level with `DrlgType` 3 lies at its levels.txt `OffsetX` and `OffsetY`,
+with `SizeX` and `SizeY` its size in tiles (multiples of 8); its `Position` is 0. It gets its act's ground and edges; Act I's paths, rivers, shrines and
+ruins are still laid only in Diablo II's own levels.
+
 ## Insets: a level inside another
 
 The manifest's `"insets"` (engine/patches/0512-insets.patch) sets the Chaos Sanctuary inside one of Act IV's outdoor levels,

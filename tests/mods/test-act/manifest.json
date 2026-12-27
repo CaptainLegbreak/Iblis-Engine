@@ -1,0 +1,22 @@
+{
+  "id": "test-act",
+  "name": "Test act",
+  "version": "0.1.0",
+  "description": "An act of a mod's own: a town and a field, reached with -testlevel (137 the town, 138 the field when loaded alone).",
+  "places": [
+    {
+      "level": "Iblis Act Town",
+      "town": true
+    }
+  ],
+  "acts": [
+    {
+      "id": "test",
+      "town": "Iblis Act Town",
+      "levels": [
+        "Iblis Act Town",
+        "Iblis Act Field"
+      ]
+    }
+  ]
+}

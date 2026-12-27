@@ -1,0 +1,784 @@
+diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.cpp
+--- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-26 17:24:06.245044664 -0800
++++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-26 17:24:03.433811808 -0800
+@@ -2,6 +2,7 @@
+ #define D2_UINTPTR unsigned int
+ #endif
+ #include "IblisResolution.h"
++extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
+ #include "D2StateIds.h"
+ #include "D2StatIds.h"
+ #include "D2Client.h"
+@@ -988,7 +989,7 @@
+     int nMissile = pSkillsTxtRecord->wCltMissileA;
+     if (nMissile > 0 && nMissile < sgptDataTables->nMissilesTxtRecordCount)
+     {
+-        if (DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit))) == 1 && pSkillsTxtRecord->wCltMissileB > 0 && pSkillsTxtRecord->wCltMissileB < sgptDataTables->nMissilesTxtRecordCount)
++        if (IBLIS_ActLookOfLevel(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit))) == 1 && pSkillsTxtRecord->wCltMissileB > 0 && pSkillsTxtRecord->wCltMissileB < sgptDataTables->nMissilesTxtRecordCount)
+         {
+             nMissile = pSkillsTxtRecord->wCltMissileB;
+         }
+diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-26 17:24:06.137227336 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-26 17:24:03.435002646 -0800
+@@ -11,6 +11,8 @@
+ #define D2_UINTPTR unsigned int
+ #endif
+ #include "IblisResolution.h"
++extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
++extern "C" int IBLIS_ActLook(int nAct);
+ #include "SGAMEDATA.h"
+ #include "D2Client.h"
+ #include "IblisD1Level.h"   // Iblis Engine (0425)
+@@ -4014,7 +4016,8 @@
+ // 0x0044E100
+ void __fastcall GAME_LoadAct(unsigned char nAct, unsigned int dwGameSeed, unsigned int dwObjectSeed, int nTownLevelId)
+ {
+-    GAME_PreloadActTiles(nAct);
++    const int nLook = IBLIS_ActLook(nAct);   // Iblis Engine (0700): the act whose tiles and colours it has
++    GAME_PreloadActTiles((unsigned char)nLook);
+     if (gpAct)
+         DUNGEON_FreeAct(gpAct);
+ 
+@@ -4025,7 +4028,7 @@
+         ENVIRONMENT_InitializeEnvironment(gpAct, CUNIT_GetPlayerRoom(), 5, 0, 1);
+ 
+     gbEnvironmentPending = 0;
+-    UI_SetLoadingAct(nAct);
++    UI_SetLoadingAct(nLook);
+     UIDrawLoadScreen(1);
+ 
+     *gpAutomapRecord = D2AutomapRecordStrc();
+@@ -4037,7 +4040,7 @@
+     GAME_InitColors();
+     gnTownLevelId = nTownLevelId;
+     GFX_FreeActHashedFile();
+-    GFX_LoadGlobalHashedFile(nAct);
++    GFX_LoadGlobalHashedFile((unsigned char)nLook);
+     gnClearScreenCount = 1;
+ 
+     const D2_ULONG dwEnd = GetTickCount() + 10000;
+@@ -5835,7 +5838,7 @@
+     }
+     else
+     {
+-        sprintf(szAct, "ACT%d", DRLG_GetActNoFromLevelId(nLevelId) + 1);
++        sprintf(szAct, "ACT%d", IBLIS_ActLookOfLevel(nLevelId) + 1);
+     }
+     STRTABLE_GetLanguageInfoField(szLanguage, 0);
+     sprintf(szPath, "%s\\UI\\%s\\%s\\%s", gszDataLocal, szLanguage, szAct, pLevelsTxt->szEntryFile);
+diff -ruN a/Source/D2Client/GAME/SCmd.cpp b/Source/D2Client/GAME/SCmd.cpp
+--- a/Source/D2Client/GAME/SCmd.cpp	2026-12-26 17:24:06.228940261 -0800
++++ b/Source/D2Client/GAME/SCmd.cpp	2026-12-26 17:24:03.434870356 -0800
+@@ -6,6 +6,7 @@
+ #include <intrin.h>
+ #endif
+ #include "D2StateIds.h"
++extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
+ #include "D2LevelIds.h"
+ #include "D2StatIds.h"
+ #include "D2Client.h"
+@@ -2368,7 +2369,7 @@
+ // 0x0045E970
+ void __fastcall SCMD_HandleLoadCommonCof(const D2GSPacketSrv7E* pPacket)
+ {
+-    GFX_LoadGlobalHashedFile(DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(CUNIT_GetPlayerUnit()))));
++    GFX_LoadGlobalHashedFile(IBLIS_ActLookOfLevel(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(CUNIT_GetPlayerUnit()))));
+ }
+ 
+ // 0x0045E990
+diff -ruN a/Source/D2Client/UI/automap.cpp b/Source/D2Client/UI/automap.cpp
+--- a/Source/D2Client/UI/automap.cpp	2026-12-26 17:24:05.636498710 -0800
++++ b/Source/D2Client/UI/automap.cpp	2026-12-26 17:24:03.433228088 -0800
+@@ -9,6 +9,8 @@
+ #include <intrin.h>
+ #endif
+ #include "D2Client.h"
++extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
++extern "C" int IBLIS_ActLook(int nAct);
+ #include "D2ClientFuncs.h"
+ #include "D2Constants.h"
+ #include "D2Structs.h"
+@@ -2653,7 +2655,7 @@
+ 
+             case 0x10B:
+             {
+-                const unsigned char nAct = DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(pRoom));
++                const unsigned char nAct = IBLIS_ActLookOfLevel(DUNGEON_GetLevelIdFromRoom(pRoom));
+                 if (nAct == 2 || nAct == 3)
+                     AUTOMAP_AddUnitAutomapCell(pObjectsTxt->dwAutomap, ppRoot, pUnit);
+                 break;
+@@ -2972,7 +2974,7 @@
+             nDrawMode = 1;
+             break;
+         case 3:
+-            switch (CUNIT_GetPlayerUnit()->nAct)
++            switch (IBLIS_ActLook(CUNIT_GetPlayerUnit()->nAct))   // Iblis Engine (0700)
+             {
+             case 0:
+             case 2:
+diff -ruN a/Source/D2Client/Unknown_00472210.cpp b/Source/D2Client/Unknown_00472210.cpp
+--- a/Source/D2Client/Unknown_00472210.cpp	2026-12-26 17:24:04.093951795 -0800
++++ b/Source/D2Client/Unknown_00472210.cpp	2026-12-26 17:24:03.433514202 -0800
+@@ -2,6 +2,7 @@
+ #define D2_INTPTR int
+ #endif
+ #include "IblisResolution.h"
++extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
+ #include "D2LanguageNames.h"
+ 
+ #include "D2LevelIds.h"
+@@ -475,7 +476,7 @@
+     if (!pRoom)
+         return 0;
+     const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+-    if (DRLG_GetActNoFromLevelId(nLevelId) != 4)
++    if (IBLIS_ActLookOfLevel(nLevelId) != 4)
+     {
+         GFX_SetSplash(0, 0);
+         GFX_InitWindAngle();
+@@ -534,9 +535,9 @@
+     gaWeatherPhaseOffset[1] = 250;
+     gaWeatherPhaseOffset[2] = 3000;
+     gaWeatherPhaseOffset[3] = 125;
+-    if (DRLG_GetActNoFromLevelId(nLevelId) == 2)
++    if (IBLIS_ActLookOfLevel(nLevelId) == 2)
+         gaWeatherPhaseOffset[2] *= 3;
+-    if (DRLG_GetActNoFromLevelId(nLevelId) == 4)
++    if (IBLIS_ActLookOfLevel(nLevelId) == 4)
+         gaWeatherPhaseOffset[2] *= 3;
+ 
+     gaWeatherPhaseRange[0] = 7500;
+diff -ruN a/Source/D2Common/DRLG/Drlg.cpp b/Source/D2Common/DRLG/Drlg.cpp
+--- a/Source/D2Common/DRLG/Drlg.cpp	2026-12-26 17:24:06.065232014 -0800
++++ b/Source/D2Common/DRLG/Drlg.cpp	2026-12-26 17:24:03.459856073 -0800
+@@ -43,6 +43,7 @@
+ #include "D2ObjGroupTxt.h"
+ 
+ #include "D2LvlTypesTxt.h"
++extern "C" int IBLIS_ActLook(int nAct);   // Iblis Engine (0700): below
+ 
+ extern "C" const char gszEmptyAssertText;                                                                   // 0x006CC837
+ 
+@@ -680,7 +681,7 @@
+ void __fastcall DRLG_LoadTownTiles(D2DrlgStrc* pDrlg)
+ {
+     char szPath[MAX_PATH] = { 0 };
+-    switch (pDrlg->nAct)
++    switch (IBLIS_ActLook(pDrlg->nAct))   // Iblis Engine (0700)
+     {
+     case ACT_I:
+         wsprintfA(szPath, "%s\\Tiles\\Act1\\Town\\Floor.dt1", gszDataGlobal);
+@@ -1052,6 +1053,8 @@
+ // Iblis Engine: levels a mod adds after 1.14d's last (136) belong to the act their levels.txt row names; 1.14d's own
+ // are placed by these ranges, the last of which is open-ended (docs/MODDING.md, "Places").
+ extern "C" int IBLIS_ModLevelIsTown(int nLevelId);
++extern "C" int IBLIS_ModActOfLevel(int nLevelId);   // engine/platform/Mods.cpp (0700)
++extern "C" int IBLIS_ModActTown(int nAct);
+ static __forceinline D2LevelsTxt* DRLG_ModLevelRecord(int nLevelId)
+ {
+     return nLevelId > LEVEL_PANDEMONIUMFINALE && nLevelId < sgptDataTables->nLevelsTxtRecordCount ? &sgptDataTables->pLevelsTxt[nLevelId] : 0;
+@@ -1163,7 +1166,10 @@
+ unsigned char __stdcall DRLG_GetActNoFromLevelId(int nLevelId)
+ {
+     if (D2LevelsTxt* pModLevel = DRLG_ModLevelRecord(nLevelId))
+-        return pModLevel->nAct < 5 ? pModLevel->nAct : 0;
++    {
++        const int nModAct = IBLIS_ModActOfLevel(nLevelId);   // an act a mod adds (0700)
++        return nModAct >= 0 ? nModAct : pModLevel->nAct < 5 ? pModLevel->nAct : 0;
++    }
+     for (int nAct = 1; nAct <= 5; ++nAct)
+     {
+         if (nLevelId < gnFirstLevelIdByAct[nAct])
+@@ -1175,6 +1181,21 @@
+     return 0;
+ }
+ 
++// Iblis Engine (0700, docs/ACTS_REGISTRY.md): an act a mod adds is its own act (its own map, units and town), and takes its
++// tiles, colours, light, weather and chests from one of the stock five, which its levels' levels.txt Act names. These give
++// that one (0 to 4) for an act and for a level; for the stock five, themselves.
++extern "C" int IBLIS_ActLook(int nAct)
++{
++    if (nAct < 5)
++        return nAct;
++    const D2LevelsTxt* pTown = DRLG_ModLevelRecord(IBLIS_ModActTown(nAct));
++    return pTown && pTown->nAct < 5 ? pTown->nAct : 0;
++}
++extern "C" int IBLIS_ActLookOfLevel(int nLevelId)
++{
++    return IBLIS_ActLook(DRLG_GetActNoFromLevelId(nLevelId));
++}
++
+ // 0x00642820
+ int __stdcall DRLG_GetSaveMonstersFromLevelId(int nLevelId)
+ {
+@@ -1275,7 +1296,7 @@
+ 
+     int nSequence = 0;
+     int nStyle = 0;
+-    switch (pDrlg->nAct)
++    switch (IBLIS_ActLook(pDrlg->nAct))   // Iblis Engine (0700)
+     {
+     case 0:
+         break;
+diff -ruN a/Source/D2Common/DRLG/OutRoom.cpp b/Source/D2Common/DRLG/OutRoom.cpp
+--- a/Source/D2Common/DRLG/OutRoom.cpp	2026-12-26 17:24:03.692810476 -0800
++++ b/Source/D2Common/DRLG/OutRoom.cpp	2026-12-26 17:24:03.423535000 -0800
+@@ -1,4 +1,5 @@
+ #include "D2LevelIds.h"
++extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
+ #include "D2Common.h"
+ #include "D2CommonInternal.h"
+ #include "D2Structs.h"
+@@ -48,7 +49,7 @@
+     D2DrlgLevelStrc* pLevel = pRoom->ptDrlgLevel;
+     D2PoolSystemStrc* pMemPool = pLevel->pDrlg->pMempool;
+     int nLevelId = pLevel->eLevelId;
+-    unsigned char bSkip = DRLG_GetActNoFromLevelId(nLevelId);
++    unsigned char bSkip = IBLIS_ActLookOfLevel(nLevelId);
+     D2DrlgOutdoorRoomStrc* pOutdoor = pRoom->pOutdoor;
+     D2LevelDefBin* pLevelDef = DATATBLS_GetLevelDefRecord(nLevelId);
+     int nWidth = pRoom->pDrlgCoord.nWidth + 1;
+diff -ruN a/Source/D2Common/DRLG/Outdoors.cpp b/Source/D2Common/DRLG/Outdoors.cpp
+--- a/Source/D2Common/DRLG/Outdoors.cpp	2026-12-26 17:24:06.067073116 -0800
++++ b/Source/D2Common/DRLG/Outdoors.cpp	2026-12-26 17:24:03.423563619 -0800
+@@ -2,6 +2,7 @@
+ #define D2_INTPTR int
+ #endif
+ #include "D2Check.h"
++extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
+ #include "D2LevelIds.h"
+ 
+ #include "D2DrlgPresets.h"
+@@ -657,7 +658,7 @@
+     DRLGGRID_InitializeGridCells(pMemPool, &pOutdoors->pGrid[2], nGridWidth, nGridHeight);
+     DRLGGRID_InitializeGridCells(pMemPool, &pOutdoors->pGrid[3], nGridWidth, nGridHeight);
+ 
+-    unsigned char nAct = DRLG_GetActNoFromLevelId(pLevel->eLevelId);
++    unsigned char nAct = IBLIS_ActLookOfLevel(pLevel->eLevelId);
+ 
+     DRLGVER_CreateVertices(pMemPool, &pOutdoors->pVertex, &pLevel->pLevelCoords, 0, pOutdoors->pRoomData);
+     DRLGOUTDOORS_ScaleAndMergeVertices(pMemPool, (D2DrlgVertexStrc**)&pOutdoors->pVertex);
+@@ -822,7 +823,7 @@
+     int nPacked;
+     unsigned char nDirection;
+ 
+-    unsigned char nAct = DRLG_GetActNoFromLevelId(pLevel->eLevelId);
++    unsigned char nAct = IBLIS_ActLookOfLevel(pLevel->eLevelId);
+     D2DrlgOutdoorInfoStrc* pOutdoors = pLevel->pOutdoors;
+     D2DrlgVertexStrc* pVertex = pOutdoors->pVertex;
+     D2DrlgVertexStrc* pNext = pVertex->pNext;
+diff -ruN a/Source/D2Common/DUNGEON/Dungeon.cpp b/Source/D2Common/DUNGEON/Dungeon.cpp
+--- a/Source/D2Common/DUNGEON/Dungeon.cpp	2026-12-26 17:24:06.108496382 -0800
++++ b/Source/D2Common/DUNGEON/Dungeon.cpp	2026-12-26 17:24:03.422215105 -0800
+@@ -1237,10 +1237,17 @@
+     return pRoom->dwFlags & ROOMFLAG_4;
+ }
+ 
++extern "C" int IBLIS_ModActTown(int nAct);   // Iblis Engine: engine/platform/Mods.cpp (0700)
++
+ // 0x0061AB70
+ int __stdcall DUNGEON_GetTownLevelIdFromActNo(unsigned char nAct)
+ {
+-    D2_ASSERT(nAct < 5, 0x59A);
++    if (nAct >= 5)   // Iblis Engine (0700): an act a mod adds
++    {
++        const int nTown = IBLIS_ModActTown(nAct);
++        D2_ASSERT(nTown > 0, 0x59A);
++        return nTown;
++    }
+     return gnTownLevelIdsByAct[nAct];
+ }
+ 
+diff -ruN a/Source/D2Common/ENVIRONMENT/Env.cpp b/Source/D2Common/ENVIRONMENT/Env.cpp
+--- a/Source/D2Common/ENVIRONMENT/Env.cpp	2026-12-26 17:24:03.693792965 -0800
++++ b/Source/D2Common/ENVIRONMENT/Env.cpp	2026-12-26 17:24:03.423277389 -0800
+@@ -1,4 +1,5 @@
+ #include "D2LevelIds.h"
++extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
+ #include "D2Common.h"
+ #include "D2CommonInternal.h"
+ #include "D2Structs.h"
+@@ -298,7 +299,7 @@
+         nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+     }
+ 
+-    const int nActNo = DRLG_GetActNoFromLevelId(nLevelId);
++    const int nActNo = IBLIS_ActLookOfLevel(nLevelId);
+     ENVIRONMENT_UpdateTicks(pEnvironment, nActNo);
+     ENVIRONMENT_UpdateLightIntensity(pEnvironment, nLevelId, nActNo);
+     ENVIRONMENT_UpdateLightColor(nActNo, pEnvironment);
+@@ -422,7 +423,7 @@
+         nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+     }
+ 
+-    const int nActNo = DRLG_GetActNoFromLevelId(nLevelId);
++    const int nActNo = IBLIS_ActLookOfLevel(nLevelId);
+     ENVIRONMENT_UpdateLightIntensity(pEnvironment, nLevelId, nActNo);
+     ENVIRONMENT_UpdateLightColor(nActNo, pEnvironment);
+     ENVIRONMENT_ApplyArreatSummitLightColor(pEnvironment, nLevelId);
+@@ -456,7 +457,7 @@
+         nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+     }
+ 
+-    const int nAct = DRLG_GetActNoFromLevelId(nLevelId);
++    const int nAct = IBLIS_ActLookOfLevel(nLevelId);
+     ENVIRONMENT_UpdateLightIntensity(pEnvironment, nLevelId, nAct);
+     pEnvironment->bEclipse = bEclipse;
+     if (bEclipse)
+@@ -521,7 +522,7 @@
+         nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+     }
+ 
+-    const int nActNo = DRLG_GetActNoFromLevelId(nLevelId);
++    const int nActNo = IBLIS_ActLookOfLevel(nLevelId);
+     ENVIRONMENT_UpdateLightIntensity(pEnvironment, nLevelId, nActNo);
+     ENVIRONMENT_UpdateLightColor(nActNo, pEnvironment);
+     ENVIRONMENT_ApplyArreatSummitLightColor(pEnvironment, nLevelId);
+diff -ruN a/Source/D2Common/Unknown_006647C0.cpp b/Source/D2Common/Unknown_006647C0.cpp
+--- a/Source/D2Common/Unknown_006647C0.cpp	2026-12-26 16:38:18.084042076 -0800
++++ b/Source/D2Common/Unknown_006647C0.cpp	2026-12-26 17:24:03.422194120 -0800
+@@ -1,4 +1,5 @@
+ #include "D2MonsterIds.h"
++extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
+ #include "D2Common.h"
+ #include "D2Structs.h"
+ #include "D2DataTbls.h"
+@@ -102,7 +103,7 @@
+         unsigned int dwCode = DATATBLS_GetCodeFromCompCodeTxt(pMonStats2TxtRecord->pComponents[nIndex].nComposit[nComponent]);
+ 
+         D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pMonster);
+-        if (pRoom && DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(pRoom)) == ACT_II)
++        if (pRoom && IBLIS_ActLookOfLevel(DUNGEON_GetLevelIdFromRoom(pRoom)) == ACT_II)
+         {
+             switch (CUNIT_ValidateMonsterId(CUNIT_GetMonsterBaseId(pMonster)))
+             {
+diff -ruN a/Source/D2Game/DEBUG/Debug.cpp b/Source/D2Game/DEBUG/Debug.cpp
+--- a/Source/D2Game/DEBUG/Debug.cpp	2026-12-26 16:38:18.085888614 -0800
++++ b/Source/D2Game/DEBUG/Debug.cpp	2026-12-26 17:24:03.427454869 -0800
+@@ -68,7 +68,7 @@
+ void* __stdcall DEBUG_GetRoomBySubtileCoordinates(unsigned char bAct, int nX, int nY)
+ {
+     D2GameStrc* pGame = GAME_LockDebugGame();
+-    D2_ASSERT(bAct < 5, 141);
++    D2_ASSERT(bAct < D2_ACT_SLOTS, 141);
+ 
+     void* pResult = DUNGEON_FindRoomBySubtileCoordinates(pGame->pAct[bAct], nX, nY);
+     GAME_UnlockDebugGame();
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-26 17:24:06.184298148 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-26 17:24:03.430913566 -0800
+@@ -1991,7 +1991,7 @@
+ void __fastcall CLIENTS_SetActNo(D2ClientStrc* pClient, unsigned char nAct)
+ {
+     D2_ASSERT(pClient, 2026);
+-    D2_ASSERT(nAct < gnIblisActCount, 2027);
++    D2_ASSERT(nAct < D2_ACT_SLOTS, 2027);
+ 
+     pClient->bAct = nAct;
+ }
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-26 17:24:06.195763431 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-26 17:24:03.431016399 -0800
+@@ -1367,7 +1367,7 @@
+     PARTY_FreePartyControl(pGame);
+     ARENA_FreeArena(pGame);
+ 
+-    for (int i = 0; i < gnIblisActCount; ++i)
++    for (int i = 0; i < D2_ACT_SLOTS; ++i)
+     {
+         if (pGame->pAct[i])
+         {
+@@ -1644,7 +1644,7 @@
+ // 0x0052D2E0
+ static inline void GAME_FreeInactiveRooms(D2GameStrc* pGame)
+ {
+-    for (int i = 0; i < 5; ++i)
++    for (int i = 0; i < D2_ACT_SLOTS; ++i)
+     {
+         if (pGame->pAct[i])
+         {
+@@ -1658,7 +1658,7 @@
+ {
+     D2_ASSERT(pGame, 0xC60);
+ 
+-    for (int i = 0; i < 5; ++i)
++    for (int i = 0; i < D2_ACT_SLOTS; ++i)
+     {
+         if (pGame->pAct[i] && pGame->pAct[i]->bHasPendingRoomsUpdates)
+         {
+@@ -2585,7 +2585,7 @@
+ // 0x0052D240
+ void __stdcall GAME_RemoveUntilableRooms(D2GameStrc* pGame)
+ {
+-    for (int i = 0; i < gnIblisActCount; ++i)
++    for (int i = 0; i < D2_ACT_SLOTS; ++i)
+     {
+         if (pGame->pAct[i])
+         {
+@@ -2610,7 +2610,7 @@
+ {
+     if (!(pGame->dwGameFrame % 1500))
+     {
+-        for (int i = 0; i < 5; ++i)
++        for (int i = 0; i < D2_ACT_SLOTS; ++i)
+         {
+             ITEMS_DeleteInactiveItems(pGame, i);
+             SUNITINACTIVE_DeleteExpiredItemNodes(pGame, i);
+@@ -2784,7 +2784,6 @@
+ // 0x00530690
+ int __stdcall GAME_Initialize()
+ {
+-    IBLIS_SeedActRegistry();   // Iblis Engine: populate the act registry once at startup (docs/ACTS_REGISTRY.md)
+     SRegLoadValue("Diablo II", "PlayerPos", 0, &gdwPlayerPos);
+     for (int i = 0; i < 1024; ++i)
+     {
+@@ -4001,9 +4000,9 @@
+ // 0x0052D7B0
+ void __fastcall GAME_UpdateEnvironment(D2GameStrc* pGame)
+ {
+-    for (int i = 0; i < 5; ++i)
++    for (int i = 0; i < D2_ACT_SLOTS; ++i)
+     {
+-        if (pGame->pAct[i] && ENVIRONMENT_UpdateCycleIndex(pGame->pAct[i], i))
++        if (pGame->pAct[i] && ENVIRONMENT_UpdateCycleIndex(pGame->pAct[i], IBLIS_ActLook(i)))
+         {
+             int nCycleIndex;
+             int nTicks;
+@@ -5250,28 +5249,3 @@
+ extern const char gData_006E0550[24] = { 0 }; // 0x006E0550
+ 
+ extern const char gData_006E0568[272] = { 0 }; // 0x006E0568
+-
+-// Iblis Engine: acts-as-a-registry (docs/ACTS_REGISTRY.md). The type, the IBLIS_NUM_ACTS_MAX ceiling and the
+-// extern decls are in engine/include/IblisActRegistry.h (included at the top of this file). gnIblisActCount is
+-// seeded to NUM_ACTS and the act-count loops read it, so the stock game stays five acts and the replays are
+-// unchanged; a later step wires IBLIS_SeedActRegistry into init and lets a mod append an act.
+-int gnIblisActCount = NUM_ACTS;
+-IblisActDef gIblisActRegistry[IBLIS_NUM_ACTS_MAX] = {};
+-
+-extern const int gnStartingActTargetLevels[5];                      // D2Game (Unknown_00570420.cpp)
+-int __stdcall DUNGEON_GetTownLevelIdFromActNo(unsigned char nAct);  // D2Common (DUNGEON/Dungeon.cpp)
+-
+-// Fill the registry with the stock five acts' own values. Not called yet (step 2 wires it into init).
+-void IBLIS_SeedActRegistry()
+-{
+-    for (int nAct = 0; nAct < NUM_ACTS; ++nAct)
+-    {
+-        IblisActDef* p = &gIblisActRegistry[nAct];
+-        p->nTownLevelId = DUNGEON_GetTownLevelIdFromActNo((unsigned char)nAct);
+-        p->nStartTargetLevel = gnStartingActTargetLevels[nAct];
+-        p->nFirstLevelId = 0;      // step 2: from the first-level-by-act table
+-        p->nEnvironment = nAct;    // step 2: today this branches on act number
+-        p->nGenerator = 0;         // stock act level-chains
+-    }
+-    gnIblisActCount = NUM_ACTS;
+-}
+diff -ruN a/Source/D2Game/GAME/Level.cpp b/Source/D2Game/GAME/Level.cpp
+--- a/Source/D2Game/GAME/Level.cpp	2026-12-26 17:24:05.685604084 -0800
++++ b/Source/D2Game/GAME/Level.cpp	2026-12-26 17:24:03.431081696 -0800
+@@ -185,7 +185,7 @@
+ // 0x0053A820
+ void __fastcall LEVEL_FreeDrlgDeletes(D2GameStrc* pGame)
+ {
+-    for (int i = 0; i < gnIblisActCount; ++i)
++    for (int i = 0; i < D2_ACT_SLOTS; ++i)
+     {
+         D2DrlgActStrc* pAct = pGame->pAct[i];
+         if (pAct && pAct->bHasPendingRoomDeletions)
+@@ -497,7 +497,7 @@
+ // 0x0053B000
+ void __fastcall LEVEL_UpdateQueuedUnitsInAllActs(D2GameStrc* pGame)
+ {
+-    for (int i = 0; i < 5; ++i)
++    for (int i = 0; i < D2_ACT_SLOTS; ++i)
+     {
+         D2DrlgActStrc* pAct = pGame->pAct[i];
+         if (pAct && pAct->bHasPendingUnitListUpdates)
+@@ -522,7 +522,7 @@
+ // 0x0053B090
+ int __fastcall LEVEL_CountActRooms(D2GameStrc* pGame, unsigned char nAct)
+ {
+-    D2_ASSERT(nAct < 5, 0x294);
++    D2_ASSERT(nAct < D2_ACT_SLOTS, 0x294);
+     D2ActiveRoomStrc* pRoom = DUNGEON_GetRoomFromAct(pGame->pAct[nAct]);
+     int nCount = 0;
+     while (pRoom)
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-26 17:24:06.222168236 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-26 17:24:03.430231770 -0800
+@@ -1,4 +1,5 @@
+ #include "D2GameEvents.h"
++extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
+ #include "D2ItemTypes.h"
+ #include "D2LevelIds.h"
+ #include "D2StateIds.h"
+@@ -417,7 +418,7 @@
+     {
+         if (!bIgnoreRarity)
+         {
+-            const int nChance = pItemsTxtRecord->nRarity - DRLG_GetActNoFromLevelId(nLevelId);
++            const int nChance = pItemsTxtRecord->nRarity - IBLIS_ActLookOfLevel(nLevelId);
+             if (nChance > 0 && ITEMS_RollLimitedRandomNumber(pSeed, nChance))
+             {
+                 return 0;
+@@ -2018,7 +2019,7 @@
+     D2ActiveRoomStrc* hRoom = UNITS_GetRoom(pUnit);
+     D2_ASSERT(hRoom, 0xD5E);
+ 
+-    unsigned char nIndex = DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(hRoom));
++    unsigned char nIndex = IBLIS_ActLookOfLevel(DUNGEON_GetLevelIdFromRoom(hRoom));
+     D2GameStrc* pGame = SUNIT_GetGameFromUnit(pUnit);
+     if (pGame && pGame->nDifficulty > DIFFMODE_NORMAL)
+     {
+@@ -2039,7 +2040,7 @@
+     D2ActiveRoomStrc* hRoom = UNITS_GetRoom(pUnit);
+     D2_ASSERT(hRoom, 0xD7D);
+ 
+-    unsigned char nIndex = DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(hRoom));
++    unsigned char nIndex = IBLIS_ActLookOfLevel(DUNGEON_GetLevelIdFromRoom(hRoom));
+     D2GameStrc* pGame = SUNIT_GetGameFromUnit(pUnit);
+     if (pGame && pGame->nDifficulty > DIFFMODE_NORMAL)
+     {
+diff -ruN a/Source/D2Game/MONSTER/MonsterRegion.cpp b/Source/D2Game/MONSTER/MonsterRegion.cpp
+--- a/Source/D2Game/MONSTER/MonsterRegion.cpp	2026-12-26 17:24:03.857439744 -0800
++++ b/Source/D2Game/MONSTER/MonsterRegion.cpp	2026-12-26 17:24:03.431149401 -0800
+@@ -5,6 +5,7 @@
+ #define D2_IMAGE_LAYOUT_CHECK_FAIL -1
+ #endif
+ #include "D2Structs.h"
++unsigned char __stdcall DRLG_GetActNoFromLevelId(int nLevelId); // 0x006427F0
+ #include "D2DataTbls.h"
+ #include "D2Txt.h"
+ #include "D2ObjectIds.h"
+@@ -408,7 +409,7 @@
+   D2MonsterRegionStrc* region=(D2MonsterRegionStrc*)FOG_AllocPool(pool,sizeof(D2MonsterRegionStrc),".\\MONSTER\\MonsterRegion.cpp",0x87,0);
+   memset(region,0,sizeof(D2MonsterRegionStrc));
+   D2LevelsTxt* levels=DATATBLS_GetLevelsTxtRecord(level);
+-  region->nAct=levels->nAct;region->dwlevel=level;
++  region->nAct=DRLG_GetActNoFromLevelId(level);region->dwlevel=level;
+   region->nMonsterCount=levels->dwMonDen[difficulty];region->nBossMin=levels->nMonUMin[difficulty];region->nBossMax=levels->nMonUMax[difficulty];
+   region->nMonWander=levels->nWandering;region->nQuest=levels->nQuest;region->nTrapVariant=-1;region->nMonsterRegionLevel=-1;
+   if(expansion) {region->nDungeonLevel=levels->wMonLvlEx[difficulty];region->nDungeonLevelEx=levels->wMonLvlEx[difficulty];}
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-26 17:24:05.591232979 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-26 17:24:03.427972573 -0800
+@@ -2,6 +2,7 @@
+ #define D2_INTPTR int
+ #endif
+ #include "D2GameEvents.h"
++extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
+ #include "D2ObjectIds.h"
+ #include "D2MissileIds.h"
+ #include "D2ItemTypes.h"
+@@ -549,7 +550,7 @@
+         return;
+     }
+ 
+-    switch (ENVIRONMENT_GetPeriodOfDayFromAct(pGame->pAct[0], 0))
++    switch (ENVIRONMENT_GetPeriodOfDayFromAct(pObject && pObject->nAct >= 5 && pGame->pAct[pObject->nAct] ? pGame->pAct[pObject->nAct] : pGame->pAct[0], 0))
+     {
+     case 0:
+         if ((unsigned short)nMode == 2 || (unsigned short)nMode == 1)
+@@ -1838,7 +1839,7 @@
+ // 0x00582250
+ static int __stdcall OBJMODE_IsTrapMonsterAllowed(D2ActiveRoomStrc* pRoom, int nMonsterId)
+ {
+-    if (nMonsterId == MONSTER_FLYINGSCIMITAR && pRoom && DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(pRoom)) == ACT_I)
++    if (nMonsterId == MONSTER_FLYINGSCIMITAR && pRoom && IBLIS_ActLookOfLevel(DUNGEON_GetLevelIdFromRoom(pRoom)) == ACT_I)
+     {
+         return 0;
+     }
+@@ -2050,7 +2051,7 @@
+     if (nMonsterId >= 0 && nMonsterId < sgptDataTables->nMonStatsTxtRecordCount)
+     {
+         D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pOp->hObject);
+-        if (nMonsterId != MONSTER_FLYINGSCIMITAR || !pRoom || DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(pRoom)) != ACT_I)
++        if (nMonsterId != MONSTER_FLYINGSCIMITAR || !pRoom || IBLIS_ActLookOfLevel(DUNGEON_GetLevelIdFromRoom(pRoom)) != ACT_I)
+         {
+             if (!MONSTERSPAWN_SpawnLevelVariantAtUnit(pOp->pGame, pOp->hObject, nMonsterId, nAnimMode, (-1), 0)
+                 && !MONSTERSPAWN_SpawnLevelVariantAtUnit(pOp->pGame, pOp->hObject, nMonsterId, nAnimMode, 1, 0))
+@@ -2958,7 +2959,7 @@
+         return 0;
+ 
+     const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+-    const unsigned char nAct = DRLG_GetActNoFromLevelId(nLevelId);
++    const unsigned char nAct = IBLIS_ActLookOfLevel(nLevelId);
+ 
+     const int nCurrentMonsterLevel = IBLIS_GameMonsterLevelInArea(ptGame, nLevelId);
+     const int nMinMonsterLevel = DATATBLS_GetMonsterLevelInArea(gnChestActLevelIds[2 * nAct], ptGame->nDifficulty, ptGame->bExpansion);
+@@ -3673,7 +3674,7 @@
+     int nX = 0;
+     int nY = 0;
+     const unsigned char bAct = DRLG_GetActNoFromLevelId(nLevel);
+-    D2_ASSERT(bAct < 5, 4043);
++    D2_ASSERT(bAct < D2_ACT_SLOTS, 4043);
+ 
+     D2ActiveRoomStrc* pRoom = DUNGEON_FindActSpawnLocationEx(pOp->pGame->pAct[bAct], nLevel, 0, &nX, &nY, UNITS_GetUnitSizeX(pOp->hPlayer));
+     D2_ASSERT(pRoom, 4045);
+diff -ruN a/Source/D2Game/OBJECTS/Objects.cpp b/Source/D2Game/OBJECTS/Objects.cpp
+--- a/Source/D2Game/OBJECTS/Objects.cpp	2026-12-26 17:24:06.103222765 -0800
++++ b/Source/D2Game/OBJECTS/Objects.cpp	2026-12-26 17:24:03.427844085 -0800
+@@ -2,6 +2,7 @@
+ #define D2_INTPTR int
+ #endif
+ #include "D2GameEvents.h"
++extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
+ #include "D2ObjectIds.h"
+ #include "D2LevelIds.h"
+ #include "D2Game.h"
+@@ -479,7 +480,7 @@
+ D2UnitStrc* __fastcall OBJECTS_SpawnPresetChest(
+     D2GameStrc* pGame, D2ActiveRoomStrc* hRoom, int nClassId, int nX, int nY, int nUnused)
+ {
+-    unsigned char nAct = DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(hRoom));
++    unsigned char nAct = IBLIS_ActLookOfLevel(DUNGEON_GetLevelIdFromRoom(hRoom));
+     D2ObjectControlStrc* pControl = OBJRGN_GetObjectControlFromGame(pGame, hRoom);
+     int nLevel = DUNGEON_GetLevelIdFromRoom(hRoom);
+     int nObject;
+diff -ruN a/Source/D2Game/OBJECTS/objrgn.cpp b/Source/D2Game/OBJECTS/objrgn.cpp
+--- a/Source/D2Game/OBJECTS/objrgn.cpp	2026-12-26 17:24:04.161135057 -0800
++++ b/Source/D2Game/OBJECTS/objrgn.cpp	2026-12-26 17:24:03.427819418 -0800
+@@ -11,6 +11,8 @@
+ #define D2_UINTPTR unsigned int
+ #endif
+ #include "D2GameEvents.h"
++unsigned char __stdcall DRLG_GetActNoFromLevelId(int nLevelId); // 0x006427F0
++extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
+ #include "D2Game.h"
+ #include "D2Structs.h"
+ #include "D2DataTbls.h"
+@@ -106,7 +108,7 @@
+         D2LevelsTxt* pLevelsTxt = DATATBLS_GetLevelsTxtRecord(i);
+         memset(pRegion, 0, sizeof(D2ObjectRegionStrc));
+         pRegion->nTrapMonsterId = -1;
+-        pRegion->nAct = pLevelsTxt->nAct;
++        pRegion->nAct = DRLG_GetActNoFromLevelId(i);
+         pRegion->nPopulatedRooms = 0x7FFFFFFF;
+         pControl->pObjectRegion[i] = pRegion;
+     }
+@@ -1024,7 +1026,7 @@
+ int __fastcall OBJRGN_GetTrapMonsterId(D2ObjOperateFnStrc* pOp)
+ {
+     const int nLevelId = DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pOp->hObject));
+-    const unsigned char nAct = DRLG_GetActNoFromLevelId(nLevelId);
++    const unsigned char nAct = IBLIS_ActLookOfLevel(nLevelId);
+     D2ObjectRegionStrc* pObjectRegion = pOp->pGame->pObjectControl->pObjectRegion[nLevelId];
+     if (pObjectRegion->nTrapMonsterId < 0 || pObjectRegion->nTrapMonsterId >= sgptDataTables->nMonStatsTxtRecordCount)
+     {
+diff -ruN a/Source/D2Game/SKILLS/SkillBar.cpp b/Source/D2Game/SKILLS/SkillBar.cpp
+--- a/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-26 17:24:06.241302976 -0800
++++ b/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-26 17:24:03.430815461 -0800
+@@ -2,6 +2,7 @@
+ #define D2_UINTPTR unsigned int
+ #endif
+ #include "D2StateIds.h"
++extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
+ #include "D2MonsterIds.h"
+ #include "D2Game.h"
+ #include "D2Structs.h"
+@@ -330,7 +331,7 @@
+         return 0;
+     }
+ 
+-    const int nAct = DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(pRoom));
++    const int nAct = IBLIS_ActLookOfLevel(DUNGEON_GetLevelIdFromRoom(pRoom));
+     if (nAct < 0 || nAct >= 5)
+     {
+         return 0;
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-26 17:24:06.225059162 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-26 17:24:03.430643738 -0800
+@@ -5950,7 +5950,7 @@
+     if (pLevel && pLevel->nIsInside)
+         return 1;
+     const int nAct = DRLG_GetActNoFromLevelId(nLevelId);
+-    if (nAct < 0 || nAct >= 5 || !pGame->pAct[nAct])
++    if (nAct < 0 || nAct >= D2_ACT_SLOTS || !pGame->pAct[nAct])
+         return 0;
+     int nCycle = 0, nTicks = 0, bEclipse = 0;
+     ENVIRONMENT_GetCycleIndex_Ticks_EclipseFromAct(pGame->pAct[nAct], &nCycle, &nTicks, &bEclipse);
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-26 17:24:06.291966872 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-26 17:24:03.430446553 -0800
+@@ -3794,7 +3794,9 @@
+ {
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
+     const int i = pRoom && DUNGEON_GetLevelIdFromRoom(pRoom) > 136 ? IBLIS_HomeSlot(pGame, pUnit) : -1;
+-    return i < 0 ? nAct : gaIblisHomes[i].nAct;
++    // An act a mod adds is never saved: 1.14d refuses a character whose act is past the fifth (0700)
++    const int nHome = i < 0 ? nAct : gaIblisHomes[i].nAct;
++    return nHome < 5 ? nHome : 0;
+ }
+ extern "C" int IBLIS_UserTravel(int nLevelId)
+ {
+diff -ruN a/Source/D2Game/UNIT/SUnitInactive.cpp b/Source/D2Game/UNIT/SUnitInactive.cpp
+--- a/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-26 17:24:06.113515910 -0800
++++ b/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-26 17:24:03.430083547 -0800
+@@ -1292,7 +1292,7 @@
+ // 0x00543080
+ void __fastcall SUNITINACTIVE_FreeInactiveUnitLists(D2GameStrc* pGame)
+ {
+-    for (int i = 0; i < 5; ++i)
++    for (int i = 0; i < D2_ACT_SLOTS; ++i)
+     {
+         D2InactiveUnitListStrc* pNextList = pGame->pInactiveUnitList[i];
+         while (pNextList)
+diff -ruN a/Source/Include/D2GameStrc.h b/Source/Include/D2GameStrc.h
+--- a/Source/Include/D2GameStrc.h	2026-12-26 17:24:03.998796791 -0800
++++ b/Source/Include/D2GameStrc.h	2026-12-26 17:24:03.437689806 -0800
+@@ -19,6 +19,13 @@
+ struct D2TargetNodeStrc;
+ struct D2GameStrc;
+ 
++// Iblis Engine (0700): room for the acts mods add after the stock five (docs/ACTS_REGISTRY.md)
++#ifdef _WIN64
++#define D2_ACT_SLOTS 8
++#else
++#define D2_ACT_SLOTS 5
++#endif
++
+ struct D2GameLinkStrc
+ {
+     D2GameLinkStrc* pPrevLink; // 0x00
+@@ -60,9 +67,9 @@
+     unsigned int nFramesSinceLastFrameRateUpdate; // 0xB0
+     unsigned int nPreviousUpdateTickCount; // 0xB4
+     D2EventTimerQueueStrc* pTimerQueue; // 0xB8
+-    D2DrlgActStrc* pAct[5]; // 0xBC
++    D2DrlgActStrc* pAct[D2_ACT_SLOTS]; // 0xBC
+     D2SeedStrc pGameSeed; // 0xD0
+-    D2InactiveUnitListStrc* pInactiveUnitList[5]; // 0xD8
++    D2InactiveUnitListStrc* pInactiveUnitList[D2_ACT_SLOTS]; // 0xD8
+     unsigned int dwMonSeed; // 0xEC
+     D2MonsterRegionStrc* pMonReg[1024]; // 0xF0
+     D2ObjectControlStrc* pObjectControl; // 0x10F0
+@@ -103,7 +110,7 @@
+ D2_CHECK_MEM_SIZE(D2GameStrc, 0x1DF4);
+ #ifdef _WIN64
+ // x64: the size Include/SGAMEDATA.h pads the client's record to (the client allocates the games)
+-typedef char D2CheckGameStrcX64Size[sizeof(D2GameStrc) == 0x3898 ? 1 : -1];
++typedef char D2CheckGameStrcX64Size[sizeof(D2GameStrc) == 0x38C8 ? 1 : -1];
+ #endif
+ D2_CHECK_MEM_OFFSET(D2GameStrc, lpCriticalSection, 0x18);
+ D2_CHECK_MEM_OFFSET(D2GameStrc, nGameId, 0x28);
+diff -ruN a/Source/Include/SGAMEDATA.h b/Source/Include/SGAMEDATA.h
+--- a/Source/Include/SGAMEDATA.h	2026-12-26 17:24:03.998949801 -0800
++++ b/Source/Include/SGAMEDATA.h	2026-12-26 17:24:03.442980700 -0800
+@@ -87,13 +87,13 @@
+     int nUnk0x1DEC;
+     int nUnk0x1DF0;
+ #ifdef _WIN64
+-    // x64: the client's hash table allocates the games D2Game uses as D2GameStrc, which is 0x3898 bytes on x64
++    // x64: the client's hash table allocates the games D2Game uses as D2GameStrc, which is 0x38C8 bytes on x64
+     // (pointers); 1.14d's SGAMEDATA and D2GameStrc are both 0x1DF4
+-    char x64tail[0x3898 - 0x1E10];
++    char x64tail[0x38C8 - 0x1E10];
+ #endif
+ };
+ #ifdef _WIN64
+-typedef char D2CheckSGameDataSize[sizeof(SGAMEDATA) == 0x3898 ? 1 : -1];
++typedef char D2CheckSGameDataSize[sizeof(SGAMEDATA) == 0x38C8 ? 1 : -1];
+ #endif
+ 
+ typedef TSExplicitList<SGAMEDATA, STORM_EXPLICIT_LIST_UNSET> D2SGameDataList;

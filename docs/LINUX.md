@@ -50,7 +50,7 @@ compile the same code.
   hand-made `va_list` uses the compiler's own on Linux. The renderers' `OutputString` keeps its `char*` parameter,
   which carries the `va_list` state's pointer.
 - **Layout:** Itanium (Linux) reuses a non-POD base's tail padding for the derived class's members; MSVC doesn't.
-  Storm's hash node (`TSHashObject`) fills its tail on Linux, so `SGAMEDATA` matches `D2GameStrc` (0x3898) as on
+  Storm's hash node (`TSHashObject`) fills its tail on Linux, so `SGAMEDATA` matches `D2GameStrc` (0x38C8 here, 0x3898 in Iblis-64) as on
   Windows. Other bases with tail padding are to be audited (L4).
 - **Linkage and definitions MSVC accepts:** a variable redeclared with another language linkage keeps its first;
   a `static` definition before the initialised `extern` one is one variable; constant offsets through

@@ -242,6 +242,14 @@ struct ModPanelQuest
     int nAct = 1, nSlot = 1;            // the page, and the place on it (1 to 6)
 };
 
+// "acts": an act of the mod's own, beside Diablo II's five (docs/MODDING.md, "Acts"; engine/patches/0700)
+struct ModAct
+{
+    std::string sId;                     // "id": its name in the log and in messages
+    std::string sTown;                   // "town": the levels.txt Name of its town, one of its levels
+    std::vector<std::string> aLevels;    // "levels": the levels.txt Names of all its levels
+};
+
 // "insets": one of Diablo II's own levels set inside another (docs/MODDING.md, "Insets"; engine/patches/0512). What the game's
 // side reads is IblisInset, below
 struct ModInset
@@ -377,6 +385,7 @@ struct Mod
     std::vector<ModMazePiece> aMazePieces;                // "mazePieces" (0514)
     std::vector<ModMazeRooms> aMazeRooms;                 // "mazeRooms" (0518)
     std::vector<ModInset> aInsets;                        // "insets" (0512)
+    std::vector<ModAct> aActs;                            // "acts" (0700)
     std::vector<ModPanelQuest> aPanelQuests;              // "questLog" (0511)
     std::string sEffectStat, sEffectStrings;              // "itemEffects" (0506): the stat, its strings' first letters
     bool bEffectOnce = false;                             // "itemEffects" "once": one such item worn at a time
@@ -1657,6 +1666,32 @@ void ReadManifest(Mod& tMod)
             if (pFill && (pFill->eType != Json::Number || pFill->fValue < 1 || pFill->fValue > 65535))
                 Fail("The mod \"" + tMod.sId + "\": \"mazeRooms\": \"fill\" is a lvlprest.txt Def.");
             tMod.aMazeRooms.push_back({ pLevel->sValue, pNames->sValue, pFill ? (int)pFill->fValue : 0 });
+        }
+    }
+    if (const Json* pActs = tManifest.Get("acts"))   // 0700
+    {
+        const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": \"acts\" is a list of { \"id\": a name, \"town\": the levels.txt Name of its town, \"levels\": a list of the levels.txt Names of all its levels, the town too }."); };
+        if (pActs->eType != Json::Array)
+            Bad();
+        for (const Json& tItem : pActs->aItems)
+        {
+            const Json* pId = tItem.eType == Json::Object ? tItem.Get("id") : nullptr;
+            const Json* pTown = tItem.eType == Json::Object ? tItem.Get("town") : nullptr;
+            const Json* pLevels = tItem.eType == Json::Object ? tItem.Get("levels") : nullptr;
+            if (!pId || pId->eType != Json::String || pId->sValue.empty() || !pTown || pTown->eType != Json::String || !pLevels || pLevels->eType != Json::Array)
+                Bad();
+            ModAct tAct;
+            tAct.sId = pId->sValue;
+            tAct.sTown = pTown->sValue;
+            for (const Json& tLevel : pLevels->aItems)
+            {
+                if (tLevel.eType != Json::String)
+                    Bad();
+                tAct.aLevels.push_back(tLevel.sValue);
+            }
+            if (std::find(tAct.aLevels.begin(), tAct.aLevels.end(), tAct.sTown) == tAct.aLevels.end())
+                Fail("The mod \"" + tMod.sId + "\": the act \"" + tAct.sId + "\": its \"town\" must be one of its \"levels\".");
+            tMod.aActs.push_back(tAct);
         }
     }
     if (const Json* pInsets = tManifest.Get("insets"))   // 0512
@@ -10071,6 +10106,68 @@ extern "C" int IBLIS_ModMazeFill(int nLevelId)
                 if (tRooms.nFill && LevelIdByName(tRooms.sLevel) == nLevelId)
                     return tRooms.nFill;
     return 0;
+}
+
+// The acts the mods add (engine/patches/0700; docs/MODDING.md, "Acts"), numbered from 5 in load order: which levels are in each,
+// and its town. Worked out once, when the first level a mod adds is asked about: the levels' names are known by then. The
+// server's and the client's threads both ask, so it is a static's own initialisation, which C++ runs once.
+namespace
+{
+struct ActTable
+{
+    std::vector<int> aTowns;                    // by act, from 5
+    std::map<int, int> aActOfLevel;             // levels.txt Id -> act
+};
+ActTable BuildActTable()
+{
+    enum { FIRST = 5, SLOTS = 8 };              // SLOTS: D2_ACT_SLOTS in x64/tree/Source/Include/D2GameStrc.h
+    ActTable tTable;
+    for (const auto& pMod : State().aMods)
+        for (const ModAct& tAct : pMod->aActs)
+        {
+            const std::string sWho = "The mod \"" + pMod->sId + "\": the act \"" + tAct.sId + "\": ";
+            const int nAct = FIRST + (int)tTable.aTowns.size();
+            if (nAct >= SLOTS)
+                Fail(sWho + "the mods loaded together can add 3 acts at most.");
+            for (const std::string& sLevel : tAct.aLevels)
+            {
+                const int nLevel = LevelIdByName(sLevel);
+                if (nLevel <= 136)
+                    Fail(sWho + "\"" + sLevel + "\" isn't a level a mod adds (a levels.txt Name; Diablo II's own levels stay in their acts).");
+                if (!tTable.aActOfLevel.emplace(nLevel, nAct).second)
+                    Fail(sWho + "\"" + sLevel + "\" is in an act already.");
+            }
+            const int nTown = LevelIdByName(tAct.sTown);
+            if (!IBLIS_ModLevelIsTown(nTown))
+                Fail(sWho + "its town \"" + tAct.sTown + "\" needs a \"places\" entry with \"town\": true.");
+            tTable.aTowns.push_back(nTown);
+            if (State().bLog)
+                LogServed("act " + std::to_string(nAct + 1) + " (\"" + tAct.sId + "\")", pMod->sId + ": town level " + std::to_string(nTown) + ", " + std::to_string(tAct.aLevels.size()) + " levels");
+        }
+    return tTable;
+}
+const ActTable& Acts()
+{
+    static const ActTable s_tTable = BuildActTable();
+    return s_tTable;
+}
+}
+
+// The mod's act level nLevelId is in (5 and up), or -1: the act its levels.txt row names
+extern "C" int IBLIS_ModActOfLevel(int nLevelId)
+{
+    if (nLevelId <= 136 || !State().bActive)
+        return -1;
+    const auto it = Acts().aActOfLevel.find(nLevelId);
+    return it == Acts().aActOfLevel.end() ? -1 : it->second;
+}
+
+// The town (levels.txt Id) of a mod's act, or 0
+extern "C" int IBLIS_ModActTown(int nAct)
+{
+    if (nAct < 5 || !State().bActive || nAct - 5 >= (int)Acts().aTowns.size())
+        return 0;
+    return Acts().aTowns[nAct - 5];
 }
 
 // Insets (engine/patches/0512; docs/MODDING.md, "Insets"): the levels the mods set inside others. The map's code asks for them
