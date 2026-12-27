@@ -1,0 +1,150 @@
+diff -ruN a/Source/D2Game/Ai/AiThink4.cpp b/Source/D2Game/Ai/AiThink4.cpp
+--- a/Source/D2Game/Ai/AiThink4.cpp	2026-12-27 11:14:44.735318965 -0800
++++ b/Source/D2Game/Ai/AiThink4.cpp	2026-12-27 11:14:41.974664308 -0800
+@@ -10293,7 +10293,8 @@
+ {
+     int nFollow;       // aip1: squared distance past which the pet first goes to its owner
+     int nLeash;        // aip1(N): squared distance past which it warps to its owner
+-    int nAllowIdle;    // aip2: may idle near the owner
++    int nSpeed;        // aip1(H): the extra speed it catches up with, in percent (0805)
++    int nWander;       // aip2: the chance of a stroll near the owner, in percent (0: none)
+     int nFlags;        // aip2(H): 2 = links (aitype 2) look for targets
+     int nPickMode;     // aip3(H): 0 the best score, 1 a random pick weighted by score
+     int nAttackMode;   // aip4: the plain attack's mode
+@@ -10800,7 +10801,110 @@
+     return pFallback && IBLISPET_Run(pGame, pPet, pParams, pFallback, ppTarget, pLastSkill, pRepeat, pLast);
+ }
+ 
+-// D2R 0x1405D3170: how the pet follows its owner (the movement is 1.14d's pet move, which D2R's 0x1405D6910 keeps).
++// Iblis Engine (engine/patches/0805): the pet's own moves, D2R's 0x140F00380 (Debug 91923, matched in Iblis-2R-Debug;
++// 93847's 0x1405D6910) and what it calls. Until 0805 they were 1.14d's pet moves (D2GAME_AI_PetMove), whose cases they
++// share: those catch up at a random 40 to 79 percent along the owner's trail, always walk, and stroll one time in ten.
++// nWay, nSpeed and nDistance are the path's (AITACTICS_SetAiParam).
++static int IBLISPET_Go(D2GameStrc* pGame, D2UnitStrc* pPet, int nX, int nY, int bRun, int nSpeed, int nDistance, int nWay)
++{
++    AITACTICS_SetAiParam(pPet, nWay, nSpeed, (unsigned char)nDistance);
++    if (!(bRun ? AITACTICS_RunToTargetCoordinatesDeleteAiEvent(pGame, pPet, nX, nY) : AITACTICS_WalkToTargetCoordinatesDeleteAiEvent(pGame, pPet, nX, nY)))
++        return 0;
++    const int nNext = EVENT_GetEventFrame(pGame, pPet, EVENTTYPE_AITHINK);
++    if (nNext <= 0 || nNext > (int)pGame->dwGameFrame + 50)
++        EVENT_SetEvent(pGame, pPet, EVENTTYPE_AITHINK, pGame->dwGameFrame + 50, 0, 0);
++    return 1;
++}
++
++// to a spot around the point: nRange off on one axis, up to it on the other
++static int IBLISPET_GoNear(D2GameStrc* pGame, D2UnitStrc* pPet, int nX, int nY, int bRun, int nRange, int nSpeed, int nDistance, int nWay)
++{
++    int nOffX = nRange;
++    int nOffY = nRange;
++    if (IBLISPET_Roll(pPet, 2))
++        nOffY = IBLISPET_Roll(pPet, nRange);
++    else
++        nOffX = IBLISPET_Roll(pPet, nRange);
++    if (IBLISPET_Roll(pPet, 2))
++        nOffX = -nOffX;
++    if (IBLISPET_Roll(pPet, 2))
++        nOffY = -nOffY;
++    return IBLISPET_Go(pGame, pPet, nX + nOffX, nY + nOffY, bRun, nSpeed, nDistance, nWay);
++}
++
++static int IBLISPET_Move(D2GameStrc* pGame, D2UnitStrc* pPet, D2UnitStrc* pOwner, int nMove, int bOwnerMoves, IblisPetParams* pParams)
++{
++    const int nX = CLIENTS_GetUnitX(pPet);
++    const int nY = CLIENTS_GetUnitY(pPet);
++    const int nOwnerX = CLIENTS_GetUnitX(pOwner);
++    const int nOwnerY = CLIENTS_GetUnitY(pOwner);
++    // where the owner is going, or where he stands
++    int nGoalX = nOwnerX;
++    int nGoalY = nOwnerY;
++    if (bOwnerMoves && pOwner->pDynamicPath)
++    {
++        nGoalX = PATH_GetFinalTargetX(pOwner->pDynamicPath);
++        nGoalY = PATH_GetFinalTargetY(pOwner->pDynamicPath);
++    }
++    const int nPets = PLAYERPETS_GetTotalPetCount(pOwner);
++    static const int anWays[3] = { 0, 15, 1 };
++    switch (nMove)
++    {
++    case 0:   // by an owner on his way: 8 subtiles beside where he goes, the way he faces first
++    {
++        D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pOwner);
++        const int nLevel = DUNGEON_GetCoordListIndex(pRoom, nOwnerX, nOwnerY);
++        unsigned char nDirection = INVENTORY_GetEightWayDirection(UNITS_GetDirectionToCoords(pOwner, nGoalX, nGoalY));
++        for (int i = 0; i < 8; ++i)
++        {
++            int nOffX = 0;
++            int nOffY = 0;
++            INVENTORY_GetDirectionDelta(gnPetDirections[nDirection], &nOffX, &nOffY);
++            const int nToX = nGoalX + nOffX * 8;
++            const int nToY = nGoalY + nOffY * 8;
++            if (DUNGEON_GetCoordListIndex(pRoom, nToX, nToY) == nLevel
++                && (IBLISPET_Go(pGame, pPet, nToX, nToY, 0, 0, 0, 0) || IBLISPET_Go(pGame, pPet, (nToX + nX) / 2, (nToY + nY) / 2, 0, 0, 0, 0)))
++                return 1;
++            nDirection = (nDirection + 1) & 7;
++        }
++        return IBLISPET_GoNear(pGame, pPet, nOwnerX, nOwnerY, 0, 4, 0, 10, 0)
++            || IBLISPET_Go(pGame, pPet, (nOwnerX + nX) / 2, (nOwnerY + nY) / 2, 0, 0, 10, 0)
++            || IBLISPET_Go(pGame, pPet, nOwnerX, nOwnerY, 0, 0, 10, 0);
++    }
++    case 1:   // catching up, at a run when its monstats2 row has the mode
++    {
++        D2MonStats2Txt* pMonStats2Txt = UNITS_GetMonStats2TxtRecordFromMonsterId(pPet->dwClassId);
++        const int bRun = pMonStats2Txt && (pMonStats2Txt->nModeFlags[1] & 0x80);
++        const int nRange = nPets / 2 + 2 < 12 ? nPets / 2 + 2 : 12;
++        for (int i = 0; i < 3; ++i)
++            if (IBLISPET_GoNear(pGame, pPet, nGoalX, nGoalY, bRun, nRange, pParams->nSpeed, 100, anWays[i]))
++                return 1;
++        if (nGoalX != nOwnerX || nGoalY != nOwnerY)
++            for (int i = 0; i < 3; ++i)
++                if (IBLISPET_Go(pGame, pPet, nOwnerX, nOwnerY, bRun, pParams->nSpeed, 100, anWays[i]))
++                    return 1;
++        return 0;
++    }
++    case 2:   // a stroll
++        return IBLISPET_Roll(pPet, 100) < pParams->nWander
++            && (IBLISPET_GoNear(pGame, pPet, nOwnerX, nOwnerY, 0, 3 + IBLISPET_Roll(pPet, 3), 0, 0, 0)
++                || IBLISPET_Go(pGame, pPet, nGoalX, nGoalY, 0, 0, 0, 0)
++                || IBLISPET_GoNear(pGame, pPet, nX, nY, 0, 3 + IBLISPET_Roll(pPet, 3), 0, 0, 0));
++    case 5:   // out of the owner's way
++    {
++        const int nRange = nPets / 2 + 7 < 36 ? nPets / 2 + 7 : 36;
++        if (IBLISPET_GoNear(pGame, pPet, nOwnerX, nOwnerY, 0, nRange, 0, nRange, 7))
++            return 1;
++        D2GAME_EVENTS_Delete(pGame, pPet, EVENTTYPE_AITHINK, 0);
++        return AITACTICS_WalkAwayFromTarget(pGame, pPet, pOwner, (unsigned char)nRange, 1)
++            || IBLISPET_Go(pGame, pPet, nGoalX, nGoalY, 0, 0, 36, 0);
++    }
++    }
++    return D2GAME_AI_PetMove(pGame, pOwner, pPet, nMove, 0, 0, 7 + nPets / 2 < 36 ? 7 + nPets / 2 : 36);   // 3, the warp
++}
++
++// D2R 0x1405D3170: how the pet follows its owner. Left out: stepping aside from the spot D2R's player data keeps at
++// +0x1C0 (its move 4), which 1.14d's has no sure match for.
+ static int IBLISPET_FollowOwner(D2GameStrc* pGame, D2UnitStrc* pPet, D2UnitStrc* pOwner, IblisPetParams* pParams)
+ {
+     if (!pOwner || pOwner->dwUnitType != UNIT_PLAYER)
+@@ -10819,12 +10923,9 @@
+         nMove = 0;
+     else if (nDistance <= 4)
+         nMove = 5;
+-    if (pParams->nAllowIdle <= 0 && nMove == 2)
++    if (pParams->nWander <= 0 && nMove == 2)
+         return 0;
+-    int nRange = 7 + (PLAYERPETS_GetTotalPetCount(pOwner) >> 1);
+-    if (nRange > 36)
+-        nRange = 36;
+-    return D2GAME_AI_PetMove(pGame, pOwner, pPet, nMove, 0, 0, nRange);
++    return IBLISPET_Move(pGame, pPet, pOwner, nMove, nOwnerMode == PLRMODE_WALK || nOwnerMode == PLRMODE_RUN || nOwnerMode == PLRMODE_TOWNWALK, pParams);
+ }
+ 
+ // D2R 0x1405D3530: the pet's fight outside town; returns 1 when it acted.
+@@ -11007,7 +11108,8 @@
+     IblisPetParams tParams;
+     tParams.nFollow = IBLISPET_AIP(0) * IBLISPET_AIP(0);
+     tParams.nLeash = IBLISPET_AIP(1) * IBLISPET_AIP(1);
+-    tParams.nAllowIdle = IBLISPET_AIP(3);
++    tParams.nSpeed = IBLISPET_AIP(2) < -126 ? -126 : IBLISPET_AIP(2) > 126 ? 126 : IBLISPET_AIP(2);
++    tParams.nWander = IBLISPET_AIP(3);
+     tParams.nFlags = IBLISPET_AIP(5);
+     tParams.nPickMode = IBLISPET_AIP(8) < 0 ? 0 : IBLISPET_AIP(8) > 1 ? 1 : IBLISPET_AIP(8);
+     tParams.nAttackMode = IBLISPET_AIP(9);

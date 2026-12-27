@@ -607,6 +607,11 @@ action, is another version than 3.1.1's and has no source yet.)
   enemy nearest the owner when hurt or crowded) are scored as D2R's.
 - **Still not ported:** aitype 7 (teleports), corpse targets, buffs for the owner and other pets, summons' pet limits,
   gather types 1 and 2, the swarm cutoff, progressive skills, and the level's sight range for a melee target.
+- **Following (engine/patches/0805):** the moves are D2R's own (`0x140F00380`), not 1.14d's pet moves as 0076 had them.
+  Catching up, a demon makes for where the owner is going, at a run when it can, with aip1(H)'s extra speed (0076: a walk
+  along his trail at a random 40 to 79 percent); it strolls at aip2's chance (0076: 10 percent). The warp is still 1.14d's.
+  Not ported: move 4 (stepping aside from a spot in D2R's player data). Checked with the same stand-ins: from 40 subtiles
+  away it is back in 7 thinks, 6 of them at a run with +60, where it took 11 at a walk.
 - **Checked:** the AI compiled with stand-ins for the game, before and after, over 400 thinks beside two enemies: before, one
   skill 374 times of 395; after, the attack and three skills 76 to 116 times each. Not checked in play.
 
