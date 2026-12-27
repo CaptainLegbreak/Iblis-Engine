@@ -1,0 +1,587 @@
+diff -ruN a/Source/D2Client/UI/text_0049C9C0.cpp b/Source/D2Client/UI/text_0049C9C0.cpp
+--- a/Source/D2Client/UI/text_0049C9C0.cpp	2026-12-26 22:42:30.932233271 -0800
++++ b/Source/D2Client/UI/text_0049C9C0.cpp	2026-12-26 21:32:04.316645803 -0800
+@@ -109,6 +109,7 @@
+         nActPositions[2]=159;
+         nActPositions[3]=237;
+     }
++    if(gnWaypointAct>=5)nActCount=0;   // Iblis Engine (0706): a mod's game mode has a page of its own, and no tabs to the campaign's
+     for(int nAct=0;nAct<nActCount;++nAct)
+     {
+         if(nAct==gnWaypointAct)
+@@ -140,7 +141,8 @@
+     tGfx.pCellFile=GAME_GetBuySellButtonCells();
+     tGfx.nFrame=10+(gbWaypointClosePressed!=0);
+     TEXTURE_CelDraw(&tGfx,gnPanelOffsetX+273,417-gnPanelOffsetY,-1,5,0);
+-    int nLevelId=DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(CUNIT_GetPlayerUnit()));
++    int IBLIS_RoomRegion(D2ActiveRoomStrc* pRoom, int nLevelId);   // Iblis Engine (0706)
++    int nLevelId=IBLIS_RoomRegion(UNITS_GetRoom(CUNIT_GetPlayerUnit()),DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(CUNIT_GetPlayerUnit())));
+     tGfx.pCellFile=gpWaypointIconCel;
+     for(int nRow=0;nRow<gnWaypointCount;++nRow)
+     {
+diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
+--- a/Source/D2Client/UI/ui.cpp	2026-12-26 22:42:32.499789518 -0800
++++ b/Source/D2Client/UI/ui.cpp	2026-12-26 22:16:33.923618590 -0800
+@@ -1389,9 +1389,13 @@
+     CURSOR_SetCursorItemState(0);
+ }
+ 
++#include "IblisWild.h"
+ // 0x00453E70
+ const Unicode* __fastcall UI_GetLevelName(int nLevelId)
+ {
++    int nAreaLevel;
++    if (const int* pnArea = IBLIS_AreaByRegion(nLevelId, &nAreaLevel))   // Iblis Engine (0706): an area of a mod's wilderness
++        return (const Unicode*)DATATBLS_GetLevelsTxtRecord(pnArea[IBLIS_AREA_LIKE])->wszLevelName;
+     D2LevelsTxt* pLevelsTxtRecord = DATATBLS_GetLevelsTxtRecord(nLevelId);
+     if (pLevelsTxtRecord)
+     {
+@@ -2151,7 +2155,8 @@
+             {
+                 return;
+             }
+-            D2LevelsTxt* pLevelsTxt = DATATBLS_GetLevelsTxtRecord(DUNGEON_GetLevelIdFromRoom(pRoom));
++            int IBLIS_RoomShownLevel(D2ActiveRoomStrc* pRoom, int nLevelId);   // Iblis Engine: an area's own name (0706)
++            D2LevelsTxt* pLevelsTxt = DATATBLS_GetLevelsTxtRecord(IBLIS_RoomShownLevel(pRoom, DUNGEON_GetLevelIdFromRoom(pRoom)));
+             sub_005267E0(wszLine, pObjectName);
+             Unicode::strcat(wszLine, D2LANG_GetStringFromTblIndex(0xF9B));
+             Unicode::strcat(wszLine, D2LANG_GetStringFromTblIndex(0xF9E));
+diff -ruN a/Source/D2Client/Unknown_0049BB40.cpp b/Source/D2Client/Unknown_0049BB40.cpp
+--- a/Source/D2Client/Unknown_0049BB40.cpp	2026-12-26 22:42:32.431433811 -0800
++++ b/Source/D2Client/Unknown_0049BB40.cpp	2026-12-26 21:32:04.317155560 -0800
+@@ -284,9 +284,22 @@
+     TEXT_FreeWaypointCels();
+ }
+ 
++#include "IblisMode.h"
++#include "IblisWild.h"
++#include "D2DataTbls.h"
++#include "D2LevelTxt.h"
++extern int gnWaypointAct;
++unsigned char __stdcall DRLG_GetActNoFromLevelId(int nLevelId);
++D2LevelsTxt* __stdcall DATATBLS_GetLevelsTxtRecord(int nLevelId);
+ // 0x0049C760
+ static void TEXT_SetWaypointAct(int nAct)
+ {
++    if (IBLIS_ModModeOfAct(nAct))   // Iblis Engine (0706): a mod's game mode has a page of its own
++    {
++        gnWaypointAct = nAct;
++        return;
++    }
++
+     if (nAct >= gnWaypointActCount)
+         nAct = 0;
+ 
+@@ -341,6 +354,34 @@
+         gaWaypointEntries[i].bEnabled = 0;
+     }
+ 
++    if (IBLIS_ModModeOfAct(gnWaypointAct))   // Iblis Engine (0706): the waypoints of its levels and its wildernesses' areas, by their numbers
++    {
++        const int nHere = IBLIS_RoomRegion(UNITS_GetRoom(CUNIT_GetPlayerUnit()), nCurrentLevelId);
++        for (int nWaypoint = 39; nWaypoint < 112 && gnWaypointCount < 9; ++nWaypoint)
++        {
++            int nFound = 0;
++            for (int i = 137; i < sgptDataTables->nLevelsTxtRecordCount && !nFound; ++i)
++                if (DRLG_GetActNoFromLevelId(i) == gnWaypointAct && DATATBLS_GetLevelsTxtRecord(i)->nWaypoint == nWaypoint)
++                    nFound = i;
++            int nAreaLevel;
++            for (int i = IBLIS_FIRST_AREA_REGION; !nFound; ++i)
++            {
++                const int* pnArea = IBLIS_AreaByRegion(i, &nAreaLevel);
++                if (!pnArea)
++                    break;
++                if (pnArea[IBLIS_AREA_WAYPOINT] == nWaypoint && DRLG_GetActNoFromLevelId(nAreaLevel) == gnWaypointAct)
++                    nFound = i;
++            }
++            if (!nFound)
++                continue;
++            gaWaypointEntries[gnWaypointCount].nLevelId = nFound;
++            gaWaypointEntries[gnWaypointCount].bEnabled = nFound != nHere && WAYPOINTS_IsActivated(gpWaypointData, (unsigned short)nWaypoint);
++            gnWaypointEnabledCount += gaWaypointEntries[gnWaypointCount].bEnabled ? 1 : 0;
++            ++gnWaypointCount;
++        }
++        return;
++    }
++
+     if ((unsigned int)gnWaypointAct > 5)
+     {
+         gbSent = 0;
+@@ -510,7 +551,7 @@
+ 
+     nX -= gnPanelOffsetX;
+     nY += gnPanelOffsetY;
+-    const int nTab = TEXT_GetActTabAtPoint(nX, nY);
++    const int nTab = gnWaypointAct >= 5 ? -1 : TEXT_GetActTabAtPoint(nX, nY);   // Iblis Engine: no tabs there (0706)
+     if (nTab != -1)
+     {
+         if (nTab != gnWaypointAct)
+diff -ruN a/Source/D2Common/DRLG/DrlgWarp.cpp b/Source/D2Common/DRLG/DrlgWarp.cpp
+--- a/Source/D2Common/DRLG/DrlgWarp.cpp	2026-12-26 22:42:32.408566409 -0800
++++ b/Source/D2Common/DRLG/DrlgWarp.cpp	2026-12-26 21:32:04.298052478 -0800
+@@ -602,6 +602,7 @@
+     return pEnd;
+ }
+ 
++#include "IblisWild.h"
+ // 0x0066B2B0
+ D2ActiveRoomStrc* __fastcall DRLGWARP_GetLevelEntryRoom(D2DrlgStrc* pDrlg, int nLevelId, int nTileIndex, int* pX, int* pY)
+ {
+@@ -619,6 +620,17 @@
+         DRLG_InitLevel(pLevel);
+     }
+ 
++    // Iblis Engine (0706): to the waypoint of one of a wilderness's areas, by the area's number
++    int nAreaLevel;
++    if (IBLIS_AreaByRegion(nTileIndex, &nAreaLevel) && nAreaLevel == nLevelId)
++        for (pDrlgRoom = pLevel->ptRoomFirst; pDrlgRoom; pDrlgRoom = pDrlgRoom->pDrlgRoomNext)
++            if (DRLGROOM_CheckWaypointFlags(pDrlgRoom) && IBLIS_DrlgRoomRegion(pDrlgRoom, 0) == nTileIndex)
++            {
++                *pX = pDrlgRoom->nTileXPos + pDrlgRoom->nTileWidth / 2;
++                *pY = pDrlgRoom->nTileYPos + pDrlgRoom->nTileHeight / 2;
++                return DRLGWARP_GetActiveRoomFromRoomEx(pDrlgRoom);
++            }
++
+     // Iblis Engine (0369): a town portal (tile 11) into a place that names its square ("townPortalAt") opens in the
+     // room holding that square; DUNGEON_FindActSpawnLocationEx then puts it on the square itself
+     int nSquareX, nSquareY;
+diff -ruN a/Source/D2Common/DRLG/Maze.cpp b/Source/D2Common/DRLG/Maze.cpp
+--- a/Source/D2Common/DRLG/Maze.cpp	2026-12-26 22:42:32.431794117 -0800
++++ b/Source/D2Common/DRLG/Maze.cpp	2026-12-26 21:32:04.294385586 -0800
+@@ -1191,12 +1191,14 @@
+     }
+ }
+ 
++#include "IblisWild.h"
+ // 0x00672550
+ static void DRLGMAZE_PlaceAct1CaveStuff(D2DrlgLevelStrc* pLevel)
+ {
++    const int nLevelId = IBLIS_DungeonLike(pLevel->eLevelId);   // Iblis Engine (0706): a mod's dungeon has the rooms of the one it is like
+     int nRand = MAZE_RollSeed(&pLevel->pSeed) & 3;
+     DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct1CavePrevIds[nRand], &nRand);
+-    if (pLevel->eLevelId == LEVEL_DENOFEVIL)
++    if (nLevelId == LEVEL_DENOFEVIL)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct1CaveDOEIds[nRand], &nRand);
+     }
+@@ -1205,12 +1207,12 @@
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct1CaveDownIds[nRand], &nRand);
+     }
+ 
+-    if (pLevel->eLevelId == LEVEL_CAVELEV1)
++    if (nLevelId == LEVEL_CAVELEV1)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct1CaveColdcrowIds[nRand], &nRand);
+     }
+ 
+-    if (pLevel->eLevelId == LEVEL_UNDERGROUNDPASSAGELEV1)
++    if (nLevelId == LEVEL_UNDERGROUNDPASSAGELEV1)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct1CaveNextIds[nRand], &nRand);
+     }
+@@ -1219,19 +1221,20 @@
+ // 0x00672610
+ static void DRLGMAZE_PlaceAct1CryptStuff(D2DrlgLevelStrc* pLevel)
+ {
++    const int nLevelId = IBLIS_DungeonLike(pLevel->eLevelId);   // Iblis Engine (0706): a mod's dungeon has the rooms of the one it is like
+     int nRand = MAZE_RollSeed(&pLevel->pSeed) & 3;
+     DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct1CryptPrevIds[nRand], &nRand);
+-    if (pLevel->eLevelId == LEVEL_CRYPT)
++    if (nLevelId == LEVEL_CRYPT)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct1CryptSpecialIds[nRand], &nRand);
+     }
+ 
+-    if (pLevel->eLevelId == LEVEL_MAUSOLEUM || pLevel->eLevelId == LEVEL_PANDEMONIUMRUN1)
++    if (nLevelId == LEVEL_MAUSOLEUM || nLevelId == LEVEL_PANDEMONIUMRUN1)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct1CryptChestIds[nRand], &nRand);
+     }
+ 
+-    if (pLevel->eLevelId >= 21 && pLevel->eLevelId <= 24)
++    if (nLevelId >= 21 && nLevelId <= 24)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct1CryptNextIds[nRand], &nRand);
+     }
+@@ -1820,7 +1823,7 @@
+         return;
+     }
+ 
+-    if (pLevel->eLevelId == LEVEL_DENOFEVIL)
++    if (IBLIS_DungeonLike(pLevel->eLevelId) == LEVEL_DENOFEVIL)   // Iblis Engine (0706)
+     {
+         return;
+     }
+diff -ruN a/Source/D2Common/DRLG/OutWild.cpp b/Source/D2Common/DRLG/OutWild.cpp
+--- a/Source/D2Common/DRLG/OutWild.cpp	2026-12-26 22:42:32.600753680 -0800
++++ b/Source/D2Common/DRLG/OutWild.cpp	2026-12-26 22:42:30.417857277 -0800
+@@ -358,6 +358,7 @@
+ int __fastcall DATATBLS_GetVisFlagToLevel(D2DrlgLevelStrc* pLevel, D2DrlgLevelStrc* pOtherLevel); // 0x00673FF0
+ void __fastcall DRLGOUTDOORS_SetBlankGridCell(D2DrlgLevelStrc* pLevel, int nX, int nY);
+ void __fastcall DRLGGRID_AlterGridFlag(D2DrlgGridStrc* pDrlgGrid, int nX, int nY, int nFlag, int eOperation);
++int __fastcall DRLGGRID_IsPointInsideGridArea(D2DrlgGridStrc* pDrlgGrid, int nX, int nY);
+ static int IBLIS_IsGround(const IblisWild* pWild, int nX, int nY)
+ {
+     return IBLIS_WildAreaAt(pWild, nX, nY) >= 0 && !IBLIS_WildTownAt(pWild, nX, nY);
+@@ -477,9 +478,8 @@
+         }
+ }
+ 
+-const int* IBLIS_RoomArea(D2ActiveRoomStrc* pRoom, int* pnRegion)
++static const int* IBLIS_DrlgRoomArea(D2DrlgRoomStrc* pDrlgRoom, int* pnRegion)
+ {
+-    D2DrlgRoomStrc* pDrlgRoom = pRoom ? pRoom->pDrlgRoom : 0;
+     D2DrlgLevelStrc* pLevel = pDrlgRoom ? pDrlgRoom->ptDrlgLevel : 0;
+     const IblisWild* pWild = pLevel && pLevel->eLevelId > 136 ? IBLIS_ModWild(pLevel->eLevelId) : 0;
+     if (!pWild || !pWild->nAreas)
+@@ -491,6 +491,21 @@
+         *pnRegion = IBLIS_FIRST_AREA_REGION + IBLIS_ModWildFirstArea(pLevel->eLevelId) + nArea;
+     return &pWild->pnAreas[IBLIS_AREA_FIELDS * nArea];
+ }
++const int* IBLIS_RoomArea(D2ActiveRoomStrc* pRoom, int* pnRegion)
++{
++    return IBLIS_DrlgRoomArea(pRoom ? pRoom->pDrlgRoom : 0, pnRegion);
++}
++int IBLIS_DrlgRoomRegion(D2DrlgRoomStrc* pDrlgRoom, int nLevelId)
++{
++    int nRegion = nLevelId;
++    IBLIS_DrlgRoomArea(pDrlgRoom, &nRegion);
++    return nRegion;
++}
++int IBLIS_DrlgRoomShownLevel(D2DrlgRoomStrc* pDrlgRoom, int nLevelId)
++{
++    const int* pnArea = IBLIS_DrlgRoomArea(pDrlgRoom, 0);
++    return pnArea ? pnArea[IBLIS_AREA_LIKE] : nLevelId;
++}
+ int IBLIS_RoomRegion(D2ActiveRoomStrc* pRoom, int nLevelId)
+ {
+     int nRegion = nLevelId;
+@@ -504,8 +519,44 @@
+ }
+ int IBLIS_RoomMonsterLevel(D2ActiveRoomStrc* pRoom, int nDifficulty, int nLevel)
+ {
+-    const int* pnArea = IBLIS_RoomArea(pRoom, 0);
+-    return pnArea && nDifficulty >= 0 && nDifficulty < 3 ? pnArea[IBLIS_AREA_LEVEL + nDifficulty] : nLevel;
++    if (nDifficulty < 0 || nDifficulty > 2)
++        return nLevel;
++    if (const int* pnArea = IBLIS_RoomArea(pRoom, 0))
++        return pnArea[IBLIS_AREA_LEVEL + nDifficulty];
++    const int nLevelId = pRoom && pRoom->pDrlgRoom ? pRoom->pDrlgRoom->ptDrlgLevel->eLevelId : 0;
++    const int* pnDungeon = nLevelId > 136 ? IBLIS_ModDungeon(nLevelId) : 0;   // 0706
++    return pnDungeon ? pnDungeon[1 + nDifficulty] : nLevel;
++}
++
++// Iblis Engine (0706): the waypoints of the wilderness's areas, each on a free block of its own, beside a road where there is one
++static void IBLIS_PlaceAreaWaypoints(D2DrlgLevelStrc* pLevel, const IblisWild* pWild)
++{
++    D2DrlgOutdoorInfoStrc* pOutdoors = pLevel->pOutdoors;
++#define FREE(x, y) (DRLGGRID_IsPointInsideGridArea(&pOutdoors->pGrid[2], (x), (y)) && !(DRLGGRID_GetGridEntry(&pOutdoors->pGrid[2], (x), (y)) & 0x1B81))
++#define ROAD(x, y) (DRLGGRID_IsPointInsideGridArea(&pOutdoors->pGrid[2], (x), (y)) && (DRLGGRID_GetGridEntry(&pOutdoors->pGrid[2], (x), (y)) & 0x80))
++    for (int i = 0; i < pWild->nAreas; ++i)
++    {
++        const int* pn = &pWild->pnAreas[IBLIS_AREA_FIELDS * i];
++        if (pn[IBLIS_AREA_WAYPOINT] == 255)
++            continue;
++        const int nBlocks = pn[IBLIS_AREA_WIDE] * pn[IBLIS_AREA_HIGH];
++        const int nFirst = SEED_RollRandomNumber_Wild(&pLevel->pSeed) % nBlocks;
++        int bPlaced = 0;
++        for (int bRoad = 1; bRoad >= 0 && !bPlaced; --bRoad)
++            for (int j = 0; j < nBlocks && !bPlaced; ++j)
++            {
++                const int nX = pn[IBLIS_AREA_X] + (nFirst + j) % nBlocks % pn[IBLIS_AREA_WIDE];
++                const int nY = pn[IBLIS_AREA_Y] + (nFirst + j) % nBlocks / pn[IBLIS_AREA_WIDE];
++                if (IBLIS_WildAreaAt(pWild, nX, nY) != i || !FREE(nX, nY)
++                    || bRoad && !ROAD(nX - 1, nY) && !ROAD(nX + 1, nY) && !ROAD(nX, nY - 1) && !ROAD(nX, nY + 1))
++                    continue;
++                DRLGGRID_AlterGridFlag(&pOutdoors->pGrid[1], nX, nY, 0x10000, 0);
++                DRLGGRID_AlterGridFlag(&pOutdoors->pGrid[2], nX, nY, 0x800, 0);
++                bPlaced = 1;
++            }
++    }
++#undef FREE
++#undef ROAD
+ }
+ 
+ void IBLIS_InitWild(D2DrlgLevelStrc* pLevel, const IblisWild* pWild)
+@@ -518,6 +569,14 @@
+         DRLGOUTPLACE_SetOutGridLinkFlags(pLevel);
+         DRLGOUTPLACE_PlaceAct1245OutdoorBorders(pLevel);
+     }
++    for (int i = 0; i < pWild->nPieces; ++i)   // 0706: a piece that has only one block to begin at goes first, before cliffs or roads take its ground
++    {
++        const int* pnPiece = &pWild->pnPieces[7 * i];
++        const D2LvlPrestTxt* pPrest = DATATBLS_GetLvlPrestTxtRecord(pnPiece[0]);
++        if (pnPiece[3] == 1 && pnPiece[4] == 1 && pPrest && pPrest->nSizeX >= 8 && pPrest->nSizeY >= 8
++            && DRLGOUTDOORS_TestOutdoorLevelPreset(pLevel, pnPiece[1], pnPiece[2], pnPiece[0], 0, 15))
++            DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, pnPiece[1], pnPiece[2], pnPiece[0], pnPiece[6], 0);
++    }
+     DRLGOUTDOORS_AddAct124SecondaryBorder(pLevel, 0, 4);
+     const int nRiver = pWild->nRiver;
+     if (nRiver > 0 && nRiver < pOutdoors->nGridWidth - 2 && DRLGOUTWILD_TestSpawnRiver(nRiver, pLevel))
+@@ -532,11 +591,14 @@
+     for (int i = 1; i <= 3; ++i)
+         DRLGOUTDOORS_AddAct124SecondaryBorder(pLevel, i, 4);
+     DRLGOUTDOORS_SpawnAct1DirtPaths(pLevel);
++    IBLIS_PlaceAreaWaypoints(pLevel, pWild);
+     DRLGOUTDOORS_SpawnAct12Shrines(pLevel, pWild->nShrines);
+ 
+     for (int i = 0; i < pWild->nPieces; ++i)
+     {
+-        const int* pnPiece = &pWild->pnPieces[6 * i];
++        const int* pnPiece = &pWild->pnPieces[7 * i];
++        if (pnPiece[3] == 1 && pnPiece[4] == 1)
++            continue;
+         const D2LvlPrestTxt* pPrest = DATATBLS_GetLvlPrestTxtRecord(pnPiece[0]);
+         if (!pPrest || pPrest->nSizeX < 8 || pPrest->nSizeY < 8)   // no such piece, or a whole level
+             continue;
+@@ -553,7 +615,7 @@
+                     const int nY = pnPiece[2] + nAt / pnPiece[3];
+                     if (nX < 1 || nY < 1 || !DRLGOUTDOORS_TestOutdoorLevelPreset(pLevel, nX, nY, pnPiece[0], nRoom, 15))
+                         continue;
+-                    DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nX, nY, pnPiece[0], -1, 0);
++                    DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nX, nY, pnPiece[0], pnPiece[6], 0);
+                     bPlaced = 1;
+                 }
+             if (!bPlaced)
+diff -ruN a/Source/D2Common/DRLG/Preset.cpp b/Source/D2Common/DRLG/Preset.cpp
+--- a/Source/D2Common/DRLG/Preset.cpp	2026-12-26 22:42:32.405990001 -0800
++++ b/Source/D2Common/DRLG/Preset.cpp	2026-12-26 21:32:04.295453215 -0800
+@@ -1344,7 +1344,8 @@
+         DRLGGRID_ResetGrid(&tTileInfoGrid);
+     }
+ 
+-    if (pDrlgRoom->ptDrlgLevel->eLevelId == LEVEL_BURIALGROUNDS)
++    int IBLIS_DrlgRoomShownLevel(D2DrlgRoomStrc* pDrlgRoom, int nLevelId);   // Iblis Engine (0706): or an area like it
++    if (IBLIS_DrlgRoomShownLevel(pDrlgRoom, pDrlgRoom->ptDrlgLevel->eLevelId) == LEVEL_BURIALGROUNDS)
+     {
+         DRLGPRESET_FindTombStoneTiles(pMemPool, pDrlgRoom);
+     }
+diff -ruN a/Source/D2Common/Waypoint/Waypoint.cpp b/Source/D2Common/Waypoint/Waypoint.cpp
+--- a/Source/D2Common/Waypoint/Waypoint.cpp	2026-12-26 22:42:30.699221460 -0800
++++ b/Source/D2Common/Waypoint/Waypoint.cpp	2026-12-26 21:32:04.297707596 -0800
+@@ -49,6 +49,7 @@
+     pData->nFlags[gaWaypointBits[nField].nIndex] |= gaWaypointBits[nField].nMask;
+ }
+ 
++#include "IblisWild.h"
+ // 0x00660D90
+ int __stdcall WAYPOINTS_GetLevelIdFromWaypointNo(unsigned short nWaypointNo, int* pLevelId)
+ {
+@@ -74,6 +75,13 @@
+ {
+     *pWaypointNo = 255;
+ 
++    int nAreaLevel;
++    if (const int* pnArea = IBLIS_AreaByRegion(nLevelId, &nAreaLevel))   // Iblis Engine (0706): an area of a mod's wilderness
++    {
++        *pWaypointNo = (unsigned short)pnArea[IBLIS_AREA_WAYPOINT];
++        return *pWaypointNo != 255;
++    }
++
+     if (nLevelId < sgptDataTables->nLevelsTxtRecordCount)
+     {
+         D2LevelsTxt* pLevelsTxtRecord = DATATBLS_GetLevelsTxtRecord(nLevelId);
+diff -ruN a/Source/D2Game/Ai/AiThink_005EFB80.cpp b/Source/D2Game/Ai/AiThink_005EFB80.cpp
+--- a/Source/D2Game/Ai/AiThink_005EFB80.cpp	2026-12-26 22:42:31.086645860 -0800
++++ b/Source/D2Game/Ai/AiThink_005EFB80.cpp	2026-12-26 21:32:04.297043482 -0800
+@@ -1322,7 +1322,8 @@
+     if (nDistance < nParam1 && AI_RollPercentage_005EFE20(pUnit) < nParam0)
+         goto lApproach;
+ 
+-    if (DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit)) == LEVEL_BURIALGROUNDS)
++    int IBLIS_RoomShownLevel(D2ActiveRoomStrc* pRoom, int nLevelId);   // Iblis Engine (0706): or an area like it
++    if (IBLIS_RoomShownLevel(UNITS_GetRoom(pUnit), DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit))) == LEVEL_BURIALGROUNDS)
+     {
+ lApproach:
+         AITACTICS_SetAiParam(pUnit, 0, 100, 0);
+diff -ruN a/Source/D2Game/MONSTER/Monster.cpp b/Source/D2Game/MONSTER/Monster.cpp
+--- a/Source/D2Game/MONSTER/Monster.cpp	2026-12-26 22:42:32.602097647 -0800
++++ b/Source/D2Game/MONSTER/Monster.cpp	2026-12-26 22:42:30.419822952 -0800
+@@ -697,10 +697,15 @@
+     }
+ 
+     // Iblis Engine (0705): an area in a mod's wilderness gives its monsters its level in Normal too, where 1.14d gives each kind its own.
+-    // As in Nightmare and Hell, the act bosses keep theirs.
++    // A boss with a level of its own (Blood Raven) is three over the area's, as a unique monster is, where that is higher (0706).
+     int IBLIS_RoomMonsterLevel(D2ActiveRoomStrc* pRoom, int nDifficulty, int nLevel);
+-    if (!MONSTERS_GetHirelingTypeId(pMonster) && !(pMonStatsTxt->nMonStatsFlags[0] & gdwBitMasks[2]) && !(pMonStatsTxt->nMonStatsFlags[0] & gdwBitMasks[6]))
+-        nLevel = IBLIS_RoomMonsterLevel(pRoom, nDifficulty, nLevel);
++    if (!MONSTERS_GetHirelingTypeId(pMonster))
++    {
++        const int nArea = IBLIS_RoomMonsterLevel(pRoom, nDifficulty, 0);
++        const int bBoss = pMonStatsTxt->nMonStatsFlags[0] & gdwBitMasks[2] || pMonStatsTxt->nMonStatsFlags[0] & gdwBitMasks[6];
++        if (nArea && (!bBoss || nArea + 3 > nLevel))
++            nLevel = nArea + (bBoss ? 3 : 0);
++    }
+ 
+     // Iblis Engine, -terrorzones: in the terrorized zone, D2R's level (0x140543C1C through 0x140508DA0/0x140508F80;
+     // engine/patches/0054) over the level 1.14d gives, and D2R's experience bonus below. Not for hirelings.
+diff -ruN a/Source/D2Game/MONSTER/MonsterRegion.cpp b/Source/D2Game/MONSTER/MonsterRegion.cpp
+--- a/Source/D2Game/MONSTER/MonsterRegion.cpp	2026-12-26 22:42:32.602359758 -0800
++++ b/Source/D2Game/MONSTER/MonsterRegion.cpp	2026-12-26 21:32:04.315143030 -0800
+@@ -410,12 +410,14 @@
+  for(int level=1;level<sgptDataTables->nLevelsTxtRecordCount;++level) {
+   D2MonsterRegionStrc* region=(D2MonsterRegionStrc*)FOG_AllocPool(pool,sizeof(D2MonsterRegionStrc),".\\MONSTER\\MonsterRegion.cpp",0x87,0);
+   memset(region,0,sizeof(D2MonsterRegionStrc));
+-  D2LevelsTxt* levels=DATATBLS_GetLevelsTxtRecord(level);
+-  region->nAct=DRLG_GetActNoFromLevelId(level);region->dwlevel=level;
++  const int* dungeon=level>136?IBLIS_ModDungeon(level):0;   // Iblis Engine (0706): a mod's dungeon has the monsters of the one it is like
++  D2LevelsTxt* levels=DATATBLS_GetLevelsTxtRecord(dungeon?dungeon[0]:level);
++  region->nAct=DRLG_GetActNoFromLevelId(level);region->dwlevel=dungeon?dungeon[0]:level;
+   region->nMonsterCount=levels->dwMonDen[difficulty];region->nBossMin=levels->nMonUMin[difficulty];region->nBossMax=levels->nMonUMax[difficulty];
+   region->nMonWander=levels->nWandering;region->nQuest=levels->nQuest;region->nTrapVariant=-1;region->nMonsterRegionLevel=-1;
+   if(expansion) {region->nDungeonLevel=levels->wMonLvlEx[difficulty];region->nDungeonLevelEx=levels->wMonLvlEx[difficulty];}
+   else {region->nDungeonLevel=(short)levels->wMonLvl[difficulty];region->nDungeonLevelEx=(short)levels->wMonLvl[difficulty];}
++  if(dungeon) {region->nDungeonLevel=dungeon[1+difficulty];region->nDungeonLevelEx=dungeon[1+difficulty];region->nQuest=0;}
+   MONSTERREGION_SelectMonsters(seed,difficulty>0,levels,region);
+   D2MonRegDataStrc* entry=region->pMonData;
+   for(int i=0;i<region->nMonCount;++i){MONSTERCHOOSE_GenerateComponentVariants(seed,entry,3);++entry;}
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-26 22:42:32.579963522 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-26 22:16:33.929640602 -0800
+@@ -2,6 +2,8 @@
+ #define D2_INTPTR int
+ #endif
+ #include "D2GameEvents.h"
++#include "IblisWild.h"
++#include "IblisMode.h"
+ extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
+ #include "D2ObjectIds.h"
+ #include "D2MissileIds.h"
+@@ -3208,8 +3210,8 @@
+         return;
+     }
+ 
+-    const int nDestLevelId = (unsigned short)nLevelId;
+-    const int nWaypointLevelId = DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pWaypoint));
++    int nDestLevelId = (unsigned short)nLevelId;
++    const int nWaypointLevelId = IBLIS_RoomRegion(UNITS_GetRoom(pWaypoint), DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pWaypoint)));   // Iblis Engine (0706)
+     SUNIT_ResetInteractInfo(pPlayer);
+ 
+     if (nWaypointLevelId == nDestLevelId || !(unsigned short)nLevelId)
+@@ -3225,7 +3227,13 @@
+     }
+ 
+     int nTileIndex;
+-    if (DUNGEON_IsTownLevelId(nDestLevelId) || nDestLevelId == LEVEL_CANYONOFTHEMAGI || nDestLevelId == LEVEL_ARCANESANCTUARY || nDestLevelId == LEVEL_PANDEMONIUMRUN1
++    int nAreaLevel;
++    if (IBLIS_AreaByRegion(nDestLevelId, &nAreaLevel))   // Iblis Engine (0706): to an area of a mod's wilderness: the level it is in, at its waypoint
++    {
++        nTileIndex = nDestLevelId;
++        nDestLevelId = nAreaLevel;
++    }
++    else if (DUNGEON_IsTownLevelId(nDestLevelId) || nDestLevelId == LEVEL_CANYONOFTHEMAGI || nDestLevelId == LEVEL_ARCANESANCTUARY || nDestLevelId == LEVEL_PANDEMONIUMRUN1
+         || nDestLevelId == LEVEL_PANDEMONIUMRUN2 || nDestLevelId == LEVEL_PANDEMONIUMRUN3 || nDestLevelId == LEVEL_PANDEMONIUMFINALE)
+     {
+         nTileIndex = 13;
+@@ -3696,13 +3704,18 @@
+ int __fastcall OBJECTS_OperateFunction23_Waypoint(D2ObjOperateFnStrc* pOp, int nOperate)
+ {
+ 
+-    const int nLevelId = DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pOp->hObject));
++    const int nLevelId = IBLIS_RoomRegion(UNITS_GetRoom(pOp->hObject), DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pOp->hObject)));   // Iblis Engine: an area's own (0706)
+     D2WaypointDataStrc* pWaypointFlags = PLAYER_GetWaypointFlags(pOp->pGame, pOp->hPlayer);
+     unsigned short nWpNo;
+     if (WAYPOINTS_GetWaypointNoFromLevelId(nLevelId, &nWpNo))
+     {
+         WAYPOINTS_ActivateWaypoint(pWaypointFlags, nWpNo);
+     }
++    // Iblis Engine (0706): a mod's game mode has its town's waypoint from the first, as the campaign has the Rogue Encampment's
++    if (IBLIS_ModModeOfAct(pOp->hPlayer->nAct) && WAYPOINTS_GetWaypointNoFromLevelId(DUNGEON_GetTownLevelIdFromActNo(pOp->hPlayer->nAct), &nWpNo))
++    {
++        WAYPOINTS_ActivateWaypoint(pWaypointFlags, nWpNo);
++    }
+ 
+     if (UNIT_GetAnimMode(pOp->hObject) == OBJMODE_NEUTRAL)
+     {
+diff -ruN a/Source/D2Game/PLAYER/PlrMsg.cpp b/Source/D2Game/PLAYER/PlrMsg.cpp
+--- a/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-26 22:42:32.570412291 -0800
++++ b/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-26 21:32:04.313129646 -0800
+@@ -8,6 +8,7 @@
+ #define D2_UINTPTR unsigned int
+ #endif
+ #include "D2GameEvents.h"
++#include "IblisWild.h"
+ #include "D2ObjectIds.h"
+ #include "D2ItemTypes.h"
+ #include "D2StateIds.h"
+@@ -1678,7 +1679,8 @@
+         return 0;
+     }
+ 
+-    if (nLevelId >= sgptDataTables->nLevelsTxtRecordCount)
++    int nAreaLevel;
++    if (nLevelId >= sgptDataTables->nLevelsTxtRecordCount && !IBLIS_AreaByRegion(nLevelId, &nAreaLevel))   // Iblis Engine: or an area (0706)
+     {
+         return 3;
+     }
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-26 22:42:32.560849298 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-26 21:32:04.314691764 -0800
+@@ -5,6 +5,7 @@
+ #define D2_IMAGE_LAYOUT_CHECK_FAIL -1
+ #endif
+ #include "D2GameEvents.h"
++#include "IblisMode.h"
+ #include "D2ObjectIds.h"
+ #include "D2ItemTypes.h"
+ #include "D2StateIds.h"
+@@ -2938,7 +2939,8 @@
+         modeChange.pTargetUnit = pAttacker;
+         D2GAME_ModeChange(pGame, &modeChange, 1);
+ 
+-        if (!sub_I18_UnitIsRevived(pDefender))
++        // Iblis Engine (0706): a mod's game mode is no part of the campaign: Blood Raven's death there isn't her quest's
++        if (!sub_I18_UnitIsRevived(pDefender) && !IBLIS_ModModeOfAct(pDefender->nAct))
+         {
+             QUESTS_ParseKill(pGame, pDefender, pAttacker);
+         }
+diff -ruN a/Source/Include/IblisWild.h b/Source/Include/IblisWild.h
+--- a/Source/Include/IblisWild.h	2026-12-26 22:42:32.603354811 -0800
++++ b/Source/Include/IblisWild.h	2026-12-26 21:32:04.291017942 -0800
+@@ -5,20 +5,20 @@
+ struct IblisWild
+ {
+     int nLevel;
+-    const int* pnPieces;    // lvlprest.txt Def, x, y, width, height (the blocks it may stand in), how many: 6 each
++    const int* pnPieces;    // lvlprest.txt Def, x, y, width, height (the blocks it may stand in), how many, its file (0 up, -1 any; 0706): 7 each
+     int nPieces;
+     const int* pnRoads;     // from x, y to x, y: 4 each, 6 roads at most (the game keeps no more)
+     int nRoads;
+     int nRiver, nBridge;    // the river's west block column (it is two wide) and its bridge's row; -1 none
+     int nShrines;           // shrines and wells
+-    // engine/patches/0705: areas within the level, 8 numbers each: x, y, width, height (blocks), the stock level whose name, title
+-    // and monsters it has (levels.txt Id), its monster level in Normal, Nightmare and Hell. Blocks in none are outside the level.
++    // engine/patches/0705: areas within the level, 9 numbers each: x, y, width, height (blocks), the stock level whose name, title
++    // and monsters it has (levels.txt Id), its monster level in Normal, Nightmare and Hell, its waypoint's number (255 none; 0706). Blocks in none are outside the level.
+     const int* pnAreas;
+     int nAreas;
+     // a town (levels.txt Id) set into the level, its blocks, and the side of it that is open: 0 west, 1 north, 2 east, 3 south
+     int nTown, nTownX, nTownY, nTownWide, nTownHigh, nTownGate;
+ };
+-enum { IBLIS_AREA_X, IBLIS_AREA_Y, IBLIS_AREA_WIDE, IBLIS_AREA_HIGH, IBLIS_AREA_LIKE, IBLIS_AREA_LEVEL, IBLIS_AREA_FIELDS = 8 };
++enum { IBLIS_AREA_X, IBLIS_AREA_Y, IBLIS_AREA_WIDE, IBLIS_AREA_HIGH, IBLIS_AREA_LIKE, IBLIS_AREA_LEVEL, IBLIS_AREA_WAYPOINT = 8, IBLIS_AREA_FIELDS };
+ enum { IBLIS_FIRST_AREA_REGION = 512, IBLIS_LAST_AREA_REGION = 1023 };   // the areas' places in D2GameStrc's pMonReg, past every level's
+ 
+ // The area a block is in, or -1
+@@ -51,3 +51,20 @@
+ extern "C" int IBLIS_ModWildFirstArea(int nLevelId);
+ // Area nIndex of all of them, and the level it is in; 0 past the last
+ extern "C" const int* IBLIS_ModWildArea(int nIndex, int* pnLevelId);
++
++// engine/patches/0706: a dungeon of a mod's made as one of Diablo II's is (the manifest's "dungeons"): the levels.txt Id of the one it is
++// like, and its monster level in Normal, Nightmare and Hell; 0 for any other level
++extern "C" const int* IBLIS_ModDungeon(int nLevelId);
++static inline int IBLIS_DungeonLike(int nLevelId)
++{
++    const int* pnDungeon = nLevelId > 136 ? IBLIS_ModDungeon(nLevelId) : 0;
++    return pnDungeon ? pnDungeon[0] : nLevelId;
++}
++// An area by its place in pMonReg, which stands for it where a waypoint names a level (0706); 0 for a level's own number
++static inline const int* IBLIS_AreaByRegion(int nRegion, int* pnLevelId)
++{
++    return nRegion >= IBLIS_FIRST_AREA_REGION && nRegion <= IBLIS_LAST_AREA_REGION ? IBLIS_ModWildArea(nRegion - IBLIS_FIRST_AREA_REGION, pnLevelId) : 0;
++}
++struct D2DrlgRoomStrc;
++int IBLIS_DrlgRoomRegion(D2DrlgRoomStrc* pDrlgRoom, int nLevelId);
++int IBLIS_DrlgRoomShownLevel(D2DrlgRoomStrc* pDrlgRoom, int nLevelId);

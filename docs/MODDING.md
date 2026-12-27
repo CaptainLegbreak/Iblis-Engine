@@ -2118,7 +2118,8 @@ Everything is in blocks of 8 tiles from the level's corner; a level can have 204
 - `roads`: from block to block, six at most, which is all the game keeps. A road that ends on a bridge block runs up to it from that side. Each finds
   its own way round cliffs; one that finds none is left out, so keep the ends three or four blocks from the edge, where cliffs reach in.
 - `shrines`: how many shrines and wells. The level's `SubShrine` in levels.txt says which kinds: 5 for Act I's.
-- `pieces`: lvlprest.txt `Def`, then the square of blocks it may stand in (x, y, width, height), then how many. Each stands at a random free place
+- `pieces`: lvlprest.txt `Def`, then the square of blocks it may stand in (x, y, width, height), then how many, then, if you like, which of its files (0
+  up; -1 or nothing is any; 0706). One with a square of a single block (width and height 1) is laid first, with that corner, before cliffs and roads. Each stands at a random free place
   there, with open ground round it where there is room; those that find no place are left out. A `Def` with no size, or none there, is passed over.
 - `SubType` 6 and `SubTheme` 0 or 1 in levels.txt give the ground its stones, trees and puddles, as for Diablo II's own.
 - Keep to pieces with no quest in them. The Cairn Stones, the Tree of Inifuss and the like weren't tried in a mod's act.
@@ -2135,11 +2136,33 @@ Everything is in blocks of 8 tiles from the level's corner; a level can have 204
   its monsters, their numbers and its bosses. It uses none of the 255 levels.
 - `levels` are its monster levels in Normal, Nightmare and Hell. Normal's counts too, where 1.14d gives each kind of monster its own. Chests go by it.
 - Blocks in no area are outside the level, so it needn't be a rectangle: the cliffs follow its outline. The areas must begin at blocks 0, 0.
+- `waypoint` (0706), a number of its own from 39 to 111, gives the area a waypoint, beside a road where there is room. The level's `SubWaypoint` in
+  levels.txt says which kind: 4 for Act I's. The level's own `Waypoint` stays 255.
+- An area `like` "Act 1 - Graveyard" with piece 108 in it is the Burial Grounds: Blood Raven raises the dead from its graves (0706).
+- The first area in the list that holds a block is the one it is in, so a small one inside a big one goes first.
+- A boss with a level of its own, as Blood Raven has, is three over the area's level where that is higher (0706).
 - `town` sets a town into it, a level of the same act with a `"places"` entry, and each of the two names the other in `Vis0` with a `Warp0` of -1. Its map
   is `at`'s width and height; `gate` is the side left open, and cliffs run along the others.
 - Some pieces hold monsters that change with the monster level, as they do in Nightmare and Hell: Fallen camps have higher Fallen, and the
   bivouac's (50) cows are Hell Bovines.
 - A town portal's label and the party screen still give the whole wilderness's name.
+
+## Dungeons: a mod's own Den of Evil
+
+The manifest's `"dungeons"` (engine/patches/0706-dungeons-waypoints.patch) makes a mod's maze or preset level as one of Diablo II's is:
+
+```json
+"dungeons": [ { "level": "My Den", "like": "Act 1 - Cave 1", "levels": [35, 60, 80] } ]
+```
+
+- `like` is the levels.txt `Name` of one of Diablo II's dungeons. The level has its special rooms (Act I's caves and crypts: the Den's hall, the Cave's way
+  down, Coldcrow's and Bonebreak's rooms, the Mausoleum's chest), its monsters, their numbers and its bosses. `levels` are its monster levels.
+- The level still needs its row in levels.txt (the look, the size, the objects), in lvlmaze.txt, whose `Level` may name it, and in the act's `"levels"`.
+- Doors are Diablo II's: a door tile's style is the number of the `Vis` and `Warp` columns it uses. In a wilderness: piece 52 (the Den's) is `Vis5`/`Warp5` 2
+  with file 0; piece 51 (the Cave's) is `Vis6`/`Warp6` 3 with file 1; the graveyard, 108, has the Crypt at `Vis0`/`Warp0` 6 and the Mausoleum at
+  `Vis1`/`Warp1` 7. The way back up is `Vis0` with `Warp0` 4 in a cave and 8 in a crypt.
+- In a mod's game mode ("Modes") the waypoint panel has one page, the mode's levels and areas by their waypoint numbers, nine at most, and no tabs to
+  the campaign's acts. The mode's town is on it from the first waypoint used. Kills there count for none of the campaign's quests.
 
 ## Insets: a level inside another
 

@@ -250,11 +250,14 @@ struct ModWild
     std::vector<int> aRoads;        // "roads": from x, y to x, y
     int nRiver = -1, nBridge = -1;  // "river": [its west column, its bridge's row]
     int nShrines = 0;               // "shrines"
-    struct Area { std::string sLike; int anBlocks[4]; int anLevels[3]; };
+    struct Area { std::string sLike; int anBlocks[4]; int anLevels[3]; int nWaypoint = 255; };
     std::vector<Area> aAreas;       // "areas" (0705): the level each is like, its x, y, width, height, its monster levels
     std::string sTown, sGate;       // "town": a town set into it, and the side of it that is open
     int anTown[4] = { 0, 0, 0, 0 };
 };
+
+// "dungeons": a level of the mod's made as one of Diablo II's dungeons is (docs/MODDING.md, "Dungeons"; engine/patches/0706)
+struct ModDungeon { std::string sLevel, sLike; int anLevels[3]; };
 
 // "acts": an act of the mod's own, beside Diablo II's five (docs/MODDING.md, "Acts"; engine/patches/0700)
 struct ModAct
@@ -405,6 +408,7 @@ struct Mod
     std::vector<ModInset> aInsets;                        // "insets" (0512)
     std::vector<ModAct> aActs;                            // "acts" (0700)
     std::vector<ModWild> aWilds;                          // "wilds" (0702)
+    std::vector<ModDungeon> aDungeons;                    // "dungeons" (0706)
     std::vector<ModPanelQuest> aPanelQuests;              // "questLog" (0511)
     std::string sEffectStat, sEffectStrings;              // "itemEffects" (0506): the stat, its strings' first letters
     bool bEffectOnce = false;                             // "itemEffects" "once": one such item worn at a time
@@ -1750,7 +1754,7 @@ void ReadManifest(Mod& tMod)
                 Bad();
             for (const Json& tRow : pList->aItems)
             {
-                if (tRow.eType != Json::Array || tRow.aItems.size() != nEach)
+                if (tRow.eType != Json::Array || tRow.aItems.size() != nEach && (nEach != 7 || tRow.aItems.size() != 6))
                     Bad();
                 for (const Json& tValue : tRow.aItems)
                 {
@@ -1758,6 +1762,8 @@ void ReadManifest(Mod& tMod)
                         Bad();
                     aOut.push_back((int)tValue.fValue);
                 }
+                if (nEach == 7 && tRow.aItems.size() == 6)
+                    aOut.push_back(-1);
             }
         };
         if (pWilds->eType != Json::Array)
@@ -1769,9 +1775,9 @@ void ReadManifest(Mod& tMod)
                 Bad();
             ModWild tWild;
             tWild.sLevel = pLevel->sValue;
-            Numbers(tItem.Get("pieces"), 6, tWild.aPieces);
+            Numbers(tItem.Get("pieces"), 7, tWild.aPieces);   // the seventh, its file, may be left out (0706)
             Numbers(tItem.Get("roads"), 4, tWild.aRoads);
-            for (size_t i = 0; i < tWild.aPieces.size(); i += 6)
+            for (size_t i = 0; i < tWild.aPieces.size(); i += 7)
                 if (tWild.aPieces[i + 1] > 63 || tWild.aPieces[i + 2] > 63 || tWild.aPieces[i + 3] < 1 || tWild.aPieces[i + 3] > 64 || tWild.aPieces[i + 4] < 1 || tWild.aPieces[i + 4] > 64 || tWild.aPieces[i + 5] > 1024)
                     Bad();
             for (const int nBlock : tWild.aRoads)
@@ -1818,6 +1824,12 @@ void ReadManifest(Mod& tMod)
                     Few(tArea.Get("levels"), 3, tNew.anLevels, 110);
                     if (!tNew.anBlocks[2] || !tNew.anBlocks[3] || !tNew.anLevels[0] || !tNew.anLevels[1] || !tNew.anLevels[2])
                         Bad();
+                    if (const Json* pWaypoint = tArea.Get("waypoint"))   // 0706
+                    {
+                        if (pWaypoint->eType != Json::Number || pWaypoint->fValue < 39 || pWaypoint->fValue > 111)
+                            Fail("The mod \"" + tMod.sId + "\": \"wilds\": an area's \"waypoint\" is a number of its own from 39 to 111.");
+                        tNew.nWaypoint = (int)pWaypoint->fValue;
+                    }
                     tWild.aAreas.push_back(tNew);
                 }
             }
@@ -1834,6 +1846,28 @@ void ReadManifest(Mod& tMod)
                     Bad();
             }
             tMod.aWilds.push_back(tWild);
+        }
+    }
+    if (const Json* pDungeons = tManifest.Get("dungeons"))   // 0706
+    {
+        const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": \"dungeons\" is a list of { \"level\": a levels.txt Name, \"like\": the levels.txt Name of one of Diablo II's dungeons, \"levels\": its monster levels in Normal, Nightmare and Hell }."); };
+        if (pDungeons->eType != Json::Array)
+            Bad();
+        for (const Json& tItem : pDungeons->aItems)
+        {
+            const Json* pLevel = tItem.eType == Json::Object ? tItem.Get("level") : nullptr;
+            const Json* pLike = tItem.eType == Json::Object ? tItem.Get("like") : nullptr;
+            const Json* pLevels = tItem.eType == Json::Object ? tItem.Get("levels") : nullptr;
+            if (!pLevel || pLevel->eType != Json::String || !pLike || pLike->eType != Json::String || !pLevels || pLevels->eType != Json::Array || pLevels->aItems.size() != 3)
+                Bad();
+            ModDungeon tNew{ pLevel->sValue, pLike->sValue, {} };
+            for (int i = 0; i < 3; ++i)
+            {
+                if (pLevels->aItems[i].eType != Json::Number || pLevels->aItems[i].fValue < 1 || pLevels->aItems[i].fValue > 110)
+                    Bad();
+                tNew.anLevels[i] = (int)pLevels->aItems[i].fValue;
+            }
+            tMod.aDungeons.push_back(tNew);
         }
     }
     if (const Json* pInsets = tManifest.Get("insets"))   // 0512
@@ -10384,7 +10418,7 @@ struct IblisWild   // the same as the struct in x64/tree/Source/Include/IblisWil
 struct WildTable
 {
     std::map<int, IblisWild> aWilds;            // by level
-    std::map<int, std::vector<int>> aAreas;     // by level: 8 numbers an area
+    std::map<int, std::vector<int>> aAreas;     // by level: 9 numbers an area
     std::map<int, int> aFirst;                  // by level: how many areas the levels before it have
     std::vector<std::pair<int, const int*>> aAll;   // every area and its level
 };
@@ -10398,7 +10432,7 @@ static WildTable BuildWilds()
             const int nLevel = LevelIdByName(tMod.sLevel);
             if (nLevel <= 136)
                 Fail("The mod \"" + pMod->sId + "\": \"wilds\": \"" + tMod.sLevel + "\" isn't a level a mod adds.");
-            IblisWild tWild = { nLevel, tMod.aPieces.data(), (int)tMod.aPieces.size() / 6, tMod.aRoads.data(), (int)tMod.aRoads.size() / 4, tMod.nRiver, tMod.nBridge, tMod.nShrines, nullptr, 0, 0, 0, 0, 0, 0, 0 };
+            IblisWild tWild = { nLevel, tMod.aPieces.data(), (int)tMod.aPieces.size() / 7, tMod.aRoads.data(), (int)tMod.aRoads.size() / 4, tMod.nRiver, tMod.nBridge, tMod.nShrines, nullptr, 0, 0, 0, 0, 0, 0, 0 };
             const std::string sWho = "The mod \"" + pMod->sId + "\": \"wilds\": \"" + tMod.sLevel + "\": ";
             std::vector<int>& aAreas = tTable.aAreas[nLevel];
             int nRight = 0, nBottom = 0, nLeft = 64, nTop = 64;
@@ -10407,7 +10441,7 @@ static WildTable BuildWilds()
                 const int nLike = LevelIdByName(tArea.sLike);
                 if (nLike <= 0 || nLike > 136)
                     Fail(sWho + "\"" + tArea.sLike + "\" isn't one of Diablo II's levels.");
-                aAreas.insert(aAreas.end(), { tArea.anBlocks[0], tArea.anBlocks[1], tArea.anBlocks[2], tArea.anBlocks[3], nLike, tArea.anLevels[0], tArea.anLevels[1], tArea.anLevels[2] });
+                aAreas.insert(aAreas.end(), { tArea.anBlocks[0], tArea.anBlocks[1], tArea.anBlocks[2], tArea.anBlocks[3], nLike, tArea.anLevels[0], tArea.anLevels[1], tArea.anLevels[2], tArea.nWaypoint });
                 nLeft = std::min(nLeft, tArea.anBlocks[0]);
                 nTop = std::min(nTop, tArea.anBlocks[1]);
                 nRight = std::max(nRight, tArea.anBlocks[0] + tArea.anBlocks[2]);
@@ -10416,7 +10450,7 @@ static WildTable BuildWilds()
             if (!aAreas.empty() && (nLeft || nTop || nRight > 64 || nBottom > 64 || nRight * nBottom > 2048))
                 Fail(sWho + "its \"areas\" must begin at blocks 0, 0 and lie within 2048 blocks, 64 a side.");
             tWild.pnAreas = aAreas.data();
-            tWild.nAreas = (int)aAreas.size() / 8;
+            tWild.nAreas = (int)aAreas.size() / 9;
             if (!tMod.sTown.empty())
             {
                 tWild.nTown = LevelIdByName(tMod.sTown);
@@ -10435,7 +10469,7 @@ static WildTable BuildWilds()
     {
         tTable.aFirst[tLevel.first] = (int)tTable.aAll.size();
         for (int i = 0; i < tLevel.second.nAreas; ++i)
-            tTable.aAll.push_back({ tLevel.first, &tLevel.second.pnAreas[8 * i] });
+            tTable.aAll.push_back({ tLevel.first, &tLevel.second.pnAreas[9 * i] });
     }
     if (tTable.aAll.size() > 512)
         Fail("The mods loaded together can have 512 \"areas\" at most.");
@@ -10464,6 +10498,33 @@ extern "C" const int* IBLIS_ModWildArea(int nIndex, int* pnLevelId)
         return nullptr;
     *pnLevelId = Wilds().aAll[nIndex].first;
     return Wilds().aAll[nIndex].second;
+}
+
+// The dungeons the mods add that are made as Diablo II's are (engine/patches/0706; docs/MODDING.md, "Dungeons"), by level
+static std::map<int, std::array<int, 4>> BuildDungeons()
+{
+    std::map<int, std::array<int, 4>> aDungeons;
+    for (const auto& pMod : State().aMods)
+        for (const ModDungeon& tMod : pMod->aDungeons)
+        {
+            const std::string sWho = "The mod \"" + pMod->sId + "\": \"dungeons\": \"" + tMod.sLevel + "\": ";
+            const int nLevel = LevelIdByName(tMod.sLevel), nLike = LevelIdByName(tMod.sLike);
+            if (nLevel <= 136)
+                Fail(sWho + "it isn't a level a mod adds.");
+            if (nLike <= 0 || nLike > 136)
+                Fail(sWho + "\"" + tMod.sLike + "\" isn't one of Diablo II's levels.");
+            if (!aDungeons.emplace(nLevel, std::array<int, 4>{ nLike, tMod.anLevels[0], tMod.anLevels[1], tMod.anLevels[2] }).second)
+                Fail(sWho + "it is there twice.");
+        }
+    return aDungeons;
+}
+extern "C" const int* IBLIS_ModDungeon(int nLevelId)
+{
+    if (nLevelId <= 136 || !State().bActive)
+        return nullptr;
+    static const std::map<int, std::array<int, 4>> s_aDungeons = BuildDungeons();
+    const auto it = s_aDungeons.find(nLevelId);
+    return it == s_aDungeons.end() ? nullptr : it->second.data();
 }
 
 // Insets (engine/patches/0512; docs/MODDING.md, "Insets"): the levels the mods set inside others. The map's code asks for them
