@@ -2142,7 +2142,8 @@ Everything is in blocks of 8 tiles from the level's corner, 64 a side at most (4
 - `like` is one of Diablo II's own levels, by its levels.txt `Name`. The area has that level's name on the map, its title as a player rides in, and
   its monsters, their numbers and its bosses. It uses none of the 255 levels.
 - `levels` are its monster levels in Normal, Nightmare and Hell. Normal's counts too, where 1.14d gives each kind of monster its own. Chests go by it.
-- Blocks in no area are outside the level, so it needn't be a rectangle: the cliffs follow its outline. The areas must begin at blocks 0, 0.
+- Blocks in no area are outside the level, so it needn't be a rectangle: the cliffs follow its outline. The areas must begin at blocks 0, 0, and hang
+  together side to side: one that touches the rest only at a corner is left bare.
 - `waypoint` (0706), a number of its own from 39 to 111, gives the area a waypoint, beside a road where there is room. The level's `SubWaypoint` in
   levels.txt says which kind: 4 for Act I's. The level's own `Waypoint` stays 255.
 - An area `like` "Act 1 - Graveyard" with piece 108 in it is the Burial Grounds: Blood Raven raises the dead from its graves (0706).
