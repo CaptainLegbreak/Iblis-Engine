@@ -1,0 +1,119 @@
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-27 11:58:26.990497652 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-27 11:58:24.487761527 -0800
+@@ -3544,6 +3544,71 @@
+ 
+ static const int gbIblisCltDo101 = (SKILLS_RegisterCltDoFunction(101, &SKILLS_CltDo101_Sigil), 1);
+ 
++// Iblis Engine (engine/patches/0812): D2R's client do 104 (Echoing Strike, Blade Warp, Mirrored Blades; Debug 91923
++// 0x1408A1D50 and its fan 0x1408A2DF0), for a cast with a bow or crossbow: calc5 of the weapon's arrow or bolt, laid out
++// as the server's do 166 lays them, since arrows are the client's to draw. The skills with missiles of their own are left
++// out, as the server sends those.
++static int __fastcall SKILLS_CltDo104_MirroredBlades(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pUnit || !pSkillsTxtRecord)
++        return 0;
++    pUnit->dwFlags |= 0x40;
++    const int nOffset = IBLIS_SkillExtraCalc(nSkillId, 5);
++    const int nCount = nOffset >= 0 ? SKILLS_EvaluateSkillFormula(pUnit, nOffset, nSkillId, nSkillLevel) : 0;
++    if (nCount <= 0)
++        return 0;
++    if ((pSkillsTxtRecord->wCltMissileA >= 0 && pSkillsTxtRecord->wCltMissileA < sgptDataTables->nMissilesTxtRecordCount) || !COMPOSIT_IsWeaponBowOrXBow(pUnit))
++        return 1;
++    const int nMissile = D2COMMON_11039_CheckWeaponIsMissileBased(pUnit, &nSkillLevel);
++    int nTargetX = 0;
++    int nTargetY = 0;
++    if (nMissile < 0 || nMissile >= sgptDataTables->nMissilesTxtRecordCount || !ITEM_GetTargetPosition(pUnit, &nTargetX, &nTargetY) || !nTargetX || !nTargetY)
++        return 0;
++
++    int nAimX = nTargetX - UNITS_GetXInline(pUnit);
++    int nAimY = nTargetY - UNITS_GetYInline(pUnit);
++    if (nAimX * nAimX + nAimY * nAimY < 4)
++    {
++        nAimX *= 4;
++        nAimY *= 4;
++    }
++    if (nAimX * nAimX + nAimY * nAimY < 16)
++    {
++        nAimX *= 2;
++        nAimY *= 2;
++    }
++    int nStepX = nAimY;
++    int nStepY = -nAimX;
++    while (nStepX * nStepX + nStepY * nStepY > 3)
++    {
++        nStepX /= 2;
++        nStepY /= 2;
++    }
++    int nSign = -1;
++    for (int i = 0; i < nCount; ++i)
++    {
++        const int nScale = i ? ((i + 1) / 2) * nSign : 0;
++        if (i)
++            nSign = -nSign;
++        D2MissileStrc tParams;
++        memset(&tParams, 0, sizeof(tParams));
++        tParams.dwFlags = 0x21;
++        tParams.pOwner = pUnit;
++        tParams.nX = UNITS_GetXInline(pUnit) + nScale * nStepX;
++        tParams.nY = UNITS_GetYInline(pUnit) + nScale * nStepY;
++        tParams.nTargetX = nTargetX;
++        tParams.nTargetY = nTargetY;
++        tParams.nSkill = nSkillId;
++        tParams.nSkillLevel = nSkillLevel;
++        tParams.nMissile = nMissile;
++        MISSILE_CreateClientMissile(&tParams);
++    }
++    return 1;
++}
++
++static const int gbIblisCltDo104 = (SKILLS_RegisterCltDoFunction(104, &SKILLS_CltDo104_MirroredBlades), 1);
++
+ // Iblis Engine: Flame Wave's cast, D2R's client skill do 100 (D2R build 93847 0x1402B5CD0, not matched yet: written
+ // from its parked source); the client twin of the server's do 156 (D2Game/SKILLS/SkillNec.cpp).
+ #include "D2MissileData.h"
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 11:58:27.018710860 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 11:58:24.486760570 -0800
+@@ -4719,7 +4719,10 @@
+ //   scaled by calc6. Since engine/patches/0263, as 3.4's 0x140458D00: each hit is resolved before the next
+ //   (0x14046E940, then 0x14039B150), where the port resolved only the last; the hits after the first carry the
+ //   later-hit callback (calc7-calc9 as crushing blow's divisors) and wear no items (0x14039B150's fifth argument).
+-//   The hits stop when the target dies. D2R's ranged-weapon branch (0x1403B7490) is not ported.
++//   The hits stop when the target dies.
++// - Without one, with a bow or crossbow (engine/patches/0812; Debug 91923 0x140DE34B0): the weapon's own arrow or bolt
++//   (1.14d's D2COMMON_11039_CheckWeaponIsMissileBased, Magic and Exploding Arrow with their level) in the blades' fan,
++//   never lobbed; the first uses ammunition, unless it is a magic arrow.
+ D2UnitStrc* __fastcall SKILLS_CreateMissileAtOffset(D2GameStrc* pGame, int nMissileId, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nX, int nY, int nTargetX, int nTargetY, int bCheckItemQuantity); // 0x0056ECB0
+ D2UnitStrc* __fastcall SKILLS_CreateMissileFromOrigin(D2GameStrc* pGame, int nMissileId, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nX, int nY, int nTargetX, int nTargetY, int bSkipCheck); // 0x0056EE90
+ extern "C" int IBLIS_SkillExtraParam(int nSkillId, int nParam);
+@@ -4747,7 +4750,15 @@
+     const int nPercent = SKILLS_IblisExtraCalc(pUnit, nSkillId, nSkillLevel, 6);
+     const int bFirstFull = IBLIS_SkillExtraParam(nSkillId, 11) > 0;
+ 
+-    const int nMissile = pSkillsTxtRecord->wSrvMissileA;
++    int nMissile = pSkillsTxtRecord->wSrvMissileA;
++    int bLob = (pSkillsTxtRecord->nFlags[0] & gdwBitMasks[1]) != 0;
++    int bUseAmmo = 0;
++    if ((nMissile < 0 || nMissile >= sgptDataTables->nMissilesTxtRecordCount) && COMPOSIT_IsWeaponBowOrXBow(pUnit))
++    {
++        nMissile = D2COMMON_11039_CheckWeaponIsMissileBased(pUnit, &nSkillLevel);
++        bLob = 0;
++        bUseAmmo = nMissile != 27;   // magicarrow (D2R 0x1409D9EC0)
++    }
+     if (nMissile >= 0 && nMissile < sgptDataTables->nMissilesTxtRecordCount)
+     {
+         int nTargetX = 0;
+@@ -4790,9 +4801,9 @@
+             }
+             // stepped to the side where they start, all aimed at the one point, as D2R's (Debug 91923 0x140DE6AF0, its client's
+             // 0x1408A2DF0); before engine/patches/0811 the aim was stepped too, and the blades flew side by side
+-            D2UnitStrc* pMissile = (pSkillsTxtRecord->nFlags[0] & gdwBitMasks[1])   // lob
++            D2UnitStrc* pMissile = bLob
+                 ? SKILLS_CreateMissileFromOrigin(pGame, nMissile, pUnit, nSkillId, nSkillLevel, nOffsetX, nOffsetY, nTargetX, nTargetY, 0)
+-                : SKILLS_CreateMissileAtOffset(pGame, nMissile, pUnit, nSkillId, nSkillLevel, nOffsetX, nOffsetY, nTargetX, nTargetY, 0);
++                : SKILLS_CreateMissileAtOffset(pGame, nMissile, pUnit, nSkillId, nSkillLevel, nOffsetX, nOffsetY, nTargetX, nTargetY, bUseAmmo && !i);
+             if (!pMissile)
+                 continue;
+             // 3.4 (0x1404587F0, engine/patches/0263): damage modifier 1 on every blade after the first
