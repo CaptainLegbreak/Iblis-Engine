@@ -936,3 +936,4 @@ The slots 93847 lacked: server start 64 `0x140452F50` (Bind Demon), server do 15
 The Warlock's server functions read against Iblis-2R-Debug's matched sources; what differed:
 
 - **0806, what Blood Boil and Consume cost the demon.** Blood Boil's and Consume's cost goes in the hit's total, which is what `SUNITDMG_ExecuteEvents` takes from life, as D2R's shared helper has it (Debug 91923 `0x140DE4800`). It was put in the physical damage, which only a missile's hit adds up, so Blood Boil cost the demons nothing and Consume left its demon alive.
+- **0807, what Sigil Death counts of a hit.** Sigil Death's mark (event 34) subtracts the hit's total from the life left, as D2R's (Debug 91923 `0x140DDE210`; 3.4's `0x1404517E0` is the same code). It subtracted only the physical part, so a hit of fire, cold, lightning, magic or poison that left the monster under the threshold did not kill it.

@@ -1,0 +1,14 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 11:33:38.639328787 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 11:33:35.973690869 -0800
+@@ -3885,7 +3885,9 @@
+     const int nMaxLife = STATLIST_GetMaxLifeFromUnit(pTarget) >> 8;
+     if (nPercent <= 0 || nMaxLife <= 0)
+         return 0;
+-    const int nLeft = STATLIST_UnitGetStatValue(pTarget, STAT_HITPOINTS, 0) - (pDamage ? (int)pDamage->dwPhysDamage : 0);
++    // the whole hit, elements and all, as D2R's (Debug 91923 0x140DDE210; 3.4's is the same code); the physical part
++    // alone before engine/patches/0807
++    const int nLeft = STATLIST_UnitGetStatValue(pTarget, STAT_HITPOINTS, 0) - (pDamage ? (int)pDamage->dwDmgTotal : 0);
+     const int nCurrent = (nLeft >= 256 ? nLeft : 0) >> 8;
+     if (nPercent * nMaxLife < nCurrent * 100)
+         return 1;
