@@ -2072,11 +2072,34 @@ The manifest's `"acts"` (engine/patches/0700-mod-acts.patch) adds an act beside 
   `UserTravel`, or in Act I, and loads without the mod.
 - The mods loaded together can add three acts. The 255 levels are shared by every act.
 - With `-modlog`, ModLog.txt names each act with its number, town and level count. tests/mods/test-act is an example.
-- **Not there yet:** a waypoint page of its own, quest log pages, links by foot between its levels, and a way to start a game in it.
+- **Not there yet:** a waypoint page of its own, quest log pages, and a way to start a game in it.
 
 **Outdoor levels** (engine/patches/0701-mod-outdoors.patch): a mod's level with `DrlgType` 3 lies at its levels.txt `OffsetX` and `OffsetY`,
-with `SizeX` and `SizeY` its size in tiles (multiples of 8); its `Position` is 0. It gets its act's ground and edges; Act I's paths, rivers, shrines and
-ruins are still laid only in Diablo II's own levels.
+with `SizeX` and `SizeY` its size in tiles (multiples of 8); its `Position` is 0. It gets its act's ground and edges. An outdoor level that
+touches another level of its act opens to it along the edge they share when its `Vis0` to `Vis7` names that level with a `Warp` of -1 (0702).
+
+## Wilds: what lies on a mod's own wilderness
+
+The manifest's `"wilds"` (engine/patches/0702-wilds.patch) lays Act I's cliffs, river, bridge, dirt roads, shrines and pieces (cottages, stone
+circles, ponds, camps, ruins) on a mod's outdoor level that has Act I's look. Without it the level has only its ground and edges.
+
+```json
+"wilds": [
+  { "level": "My Moor", "river": [14, 15], "roads": [[0, 15, 14, 15], [24, 15, 15, 15]], "shrines": 9,
+    "pieces": [[47, 0, 0, 10, 10, 2], [46, 0, 0, 10, 10, 1]] } ]
+```
+
+Everything is in blocks of 8 tiles from the level's corner; a level can have 32 x 32 of them (256 x 256 tiles).
+
+- `river`: the west one of the two block columns it runs down, and the row of its bridge. It is laid only where both columns are free from top to
+  bottom, and cuts the level in two but for the bridge.
+- `roads`: from block to block, six at most, which is all the game keeps. A road that ends on a bridge block runs up to it from that side. Each finds
+  its own way round cliffs; one that finds none is left out, so keep the ends three or four blocks from the edge, where cliffs reach in.
+- `shrines`: how many shrines and wells. The level's `SubShrine` in levels.txt says which kinds: 5 for Act I's.
+- `pieces`: lvlprest.txt `Def`, then the square of blocks it may stand in (x, y, width, height), then how many. Each stands at a random free place
+  there, with open ground round it where there is room; those that find no place are left out. A `Def` with no size, or none there, is passed over.
+- `SubType` 6 and `SubTheme` 0 or 1 in levels.txt give the ground its stones, trees and puddles, as for Diablo II's own.
+- Keep to pieces with no quest in them. The Cairn Stones, the Tree of Inifuss and the like weren't tried in a mod's act.
 
 ## Insets: a level inside another
 

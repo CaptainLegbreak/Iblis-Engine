@@ -242,6 +242,16 @@ struct ModPanelQuest
     int nAct = 1, nSlot = 1;            // the page, and the place on it (1 to 6)
 };
 
+// "wilds": what lies on an Act I wilderness of the mod's own (docs/MODDING.md, "Wilds"; engine/patches/0702)
+struct ModWild
+{
+    std::string sLevel;             // "level": its levels.txt Name
+    std::vector<int> aPieces;       // "pieces": lvlprest.txt Def, x, y, width, height, how many
+    std::vector<int> aRoads;        // "roads": from x, y to x, y
+    int nRiver = -1, nBridge = -1;  // "river": [its west column, its bridge's row]
+    int nShrines = 0;               // "shrines"
+};
+
 // "acts": an act of the mod's own, beside Diablo II's five (docs/MODDING.md, "Acts"; engine/patches/0700)
 struct ModAct
 {
@@ -386,6 +396,7 @@ struct Mod
     std::vector<ModMazeRooms> aMazeRooms;                 // "mazeRooms" (0518)
     std::vector<ModInset> aInsets;                        // "insets" (0512)
     std::vector<ModAct> aActs;                            // "acts" (0700)
+    std::vector<ModWild> aWilds;                          // "wilds" (0702)
     std::vector<ModPanelQuest> aPanelQuests;              // "questLog" (0511)
     std::string sEffectStat, sEffectStrings;              // "itemEffects" (0506): the stat, its strings' first letters
     bool bEffectOnce = false;                             // "itemEffects" "once": one such item worn at a time
@@ -1692,6 +1703,62 @@ void ReadManifest(Mod& tMod)
             if (std::find(tAct.aLevels.begin(), tAct.aLevels.end(), tAct.sTown) == tAct.aLevels.end())
                 Fail("The mod \"" + tMod.sId + "\": the act \"" + tAct.sId + "\": its \"town\" must be one of its \"levels\".");
             tMod.aActs.push_back(tAct);
+        }
+    }
+    if (const Json* pWilds = tManifest.Get("wilds"))   // 0702
+    {
+        const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": \"wilds\" is a list of { \"level\": a levels.txt Name, \"pieces\": a list of [lvlprest.txt Def, x, y, width, height, how many], \"roads\": a list of [x, y, x, y] (6 at most), \"river\": [column, the bridge's row], \"shrines\": how many }, all in blocks of 8 tiles from 0 to 31."); };
+        const auto Numbers = [&](const Json* pList, size_t nEach, std::vector<int>& aOut)
+        {
+            if (!pList)
+                return;
+            if (pList->eType != Json::Array)
+                Bad();
+            for (const Json& tRow : pList->aItems)
+            {
+                if (tRow.eType != Json::Array || tRow.aItems.size() != nEach)
+                    Bad();
+                for (const Json& tValue : tRow.aItems)
+                {
+                    if (tValue.eType != Json::Number || tValue.fValue < 0 || tValue.fValue > 65535)
+                        Bad();
+                    aOut.push_back((int)tValue.fValue);
+                }
+            }
+        };
+        if (pWilds->eType != Json::Array)
+            Bad();
+        for (const Json& tItem : pWilds->aItems)
+        {
+            const Json* pLevel = tItem.eType == Json::Object ? tItem.Get("level") : nullptr;
+            if (!pLevel || pLevel->eType != Json::String)
+                Bad();
+            ModWild tWild;
+            tWild.sLevel = pLevel->sValue;
+            Numbers(tItem.Get("pieces"), 6, tWild.aPieces);
+            Numbers(tItem.Get("roads"), 4, tWild.aRoads);
+            for (size_t i = 0; i < tWild.aPieces.size(); i += 6)
+                if (tWild.aPieces[i + 1] > 31 || tWild.aPieces[i + 2] > 31 || tWild.aPieces[i + 3] < 1 || tWild.aPieces[i + 3] > 32 || tWild.aPieces[i + 4] < 1 || tWild.aPieces[i + 4] > 32 || tWild.aPieces[i + 5] > 1024)
+                    Bad();
+            for (const int nBlock : tWild.aRoads)
+                if (nBlock > 31)
+                    Bad();
+            if (tWild.aRoads.size() > 24)
+                Bad();
+            if (const Json* pRiver = tItem.Get("river"))
+            {
+                if (pRiver->eType != Json::Array || pRiver->aItems.size() != 2 || pRiver->aItems[0].eType != Json::Number || pRiver->aItems[1].eType != Json::Number)
+                    Bad();
+                tWild.nRiver = (int)pRiver->aItems[0].fValue;
+                tWild.nBridge = (int)pRiver->aItems[1].fValue;
+            }
+            if (const Json* pShrines = tItem.Get("shrines"))
+            {
+                if (pShrines->eType != Json::Number || pShrines->fValue < 0 || pShrines->fValue > 255)
+                    Bad();
+                tWild.nShrines = (int)pShrines->fValue;
+            }
+            tMod.aWilds.push_back(tWild);
         }
     }
     if (const Json* pInsets = tManifest.Get("insets"))   // 0512
@@ -10168,6 +10235,41 @@ extern "C" int IBLIS_ModActTown(int nAct)
     if (nAct < 5 || !State().bActive || nAct - 5 >= (int)Acts().aTowns.size())
         return 0;
     return Acts().aTowns[nAct - 5];
+}
+
+// The wildernesses the mods add (engine/patches/0702; docs/MODDING.md, "Wilds"), by level: worked out once, as the acts above are
+struct IblisWild   // the same as the struct in x64/tree/Source/Include/IblisWild.h
+{
+    int nLevel;
+    const int* pnPieces;
+    int nPieces;
+    const int* pnRoads;
+    int nRoads;
+    int nRiver, nBridge;
+    int nShrines;
+};
+static std::map<int, IblisWild> BuildWilds()
+{
+    std::map<int, IblisWild> aWilds;
+    for (const auto& pMod : State().aMods)
+        for (const ModWild& tMod : pMod->aWilds)
+        {
+            const int nLevel = LevelIdByName(tMod.sLevel);
+            if (nLevel <= 136)
+                Fail("The mod \"" + pMod->sId + "\": \"wilds\": \"" + tMod.sLevel + "\" isn't a level a mod adds.");
+            const IblisWild tWild = { nLevel, tMod.aPieces.data(), (int)tMod.aPieces.size() / 6, tMod.aRoads.data(), (int)tMod.aRoads.size() / 4, tMod.nRiver, tMod.nBridge, tMod.nShrines };
+            if (!aWilds.emplace(nLevel, tWild).second)
+                Fail("The mod \"" + pMod->sId + "\": \"wilds\": \"" + tMod.sLevel + "\" is there twice.");
+        }
+    return aWilds;
+}
+extern "C" const IblisWild* IBLIS_ModWild(int nLevelId)
+{
+    if (nLevelId <= 136 || !State().bActive)
+        return nullptr;
+    static const std::map<int, IblisWild> s_aWilds = BuildWilds();
+    const auto it = s_aWilds.find(nLevelId);
+    return it == s_aWilds.end() ? nullptr : &it->second;
 }
 
 // Insets (engine/patches/0512; docs/MODDING.md, "Insets"): the levels the mods set inside others. The map's code asks for them

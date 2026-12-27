@@ -1,0 +1,255 @@
+diff -ruN a/Source/D2Common/DRLG/OutDesr.cpp b/Source/D2Common/DRLG/OutDesr.cpp
+--- a/Source/D2Common/DRLG/OutDesr.cpp	2026-12-26 18:36:53.625206946 -0800
++++ b/Source/D2Common/DRLG/OutDesr.cpp	2026-12-26 17:58:08.965621696 -0800
+@@ -8,6 +8,9 @@
+ #define D2_UINTPTR unsigned int
+ #endif
+ #include "D2LevelIds.h"
++#include "IblisWild.h"
++struct D2DrlgLevelStrc;
++void IBLIS_InitWild(D2DrlgLevelStrc* pLevel, const IblisWild* pWild);   // Iblis Engine (0702): DRLG/OutWild.cpp
+ #include "D2DrlgTiles.h"
+ #include "D2TxtItems.h"
+ #include "D2DrlgMaps.h"
+@@ -951,6 +954,12 @@
+ 
+ void __fastcall DRLGOUTWILD_InitAct1OutdoorLevel(D2DrlgLevelStrc* pLevel)
+ {
++    if (const IblisWild* pWild = pLevel->eLevelId > 136 ? IBLIS_ModWild(pLevel->eLevelId) : 0)   // Iblis Engine (0702)
++    {
++        IBLIS_InitWild(pLevel, pWild);
++        return;
++    }
++
+     if (pLevel->eLevelId != LEVEL_BLOODMOOR && pLevel->eLevelId != LEVEL_COLDPLAINS && pLevel->eLevelId != LEVEL_BURIALGROUNDS)
+     {
+         DRLGOUTDESR_MarkVertexDirections(pLevel);
+diff -ruN a/Source/D2Common/DRLG/OutPlace.cpp b/Source/D2Common/DRLG/OutPlace.cpp
+--- a/Source/D2Common/DRLG/OutPlace.cpp	2026-12-26 18:36:55.350893319 -0800
++++ b/Source/D2Common/DRLG/OutPlace.cpp	2026-12-26 18:03:22.445727433 -0800
+@@ -2489,6 +2489,35 @@
+ 
+     DRLGOUTPLACE_InitLevelLinks(gAct5UbersDrlgLink, DRLGOUTPLACE_LinkAct5Ubers, 0, pDrlg);
+ }
++
++#include "D2DataTbls.h"
++// Iblis Engine (0702): the levels of an act a mod adds lie where levels.txt puts them. An outdoor one that touches another it names
++// (Vis, with Warp -1) opens to it along the edge they share, as the stock acts' do.
++extern "C" int IBLIS_ModActOfLevel(int nLevelId);   // engine/platform/Mods.cpp
++static void IBLIS_ConnectModLevels(D2DrlgStrc* pDrlg, int nAct)
++{
++    for (int i = 137; i < sgptDataTables->nLevelsTxtRecordCount; ++i)
++    {
++        if (IBLIS_ModActOfLevel(i) != nAct || DATATBLS_GetLevelDefRecord(i)->dwDrlgType != DRLGTYPE_OUTDOOR)
++            continue;
++        D2DrlgLevelStrc* pLevel = DRLG_GetLevel(pDrlg, i);
++        const int* pVisArray = DRLGROOM_GetVisArrayFromLevelId(pDrlg, i);
++        const int* pWarpIdArray = DRLGWARP_GetWarpIdArrayFromLevelId(pDrlg, i);
++        for (int j = 0; j < 8; ++j)
++        {
++            if (!pVisArray[j] || pWarpIdArray[j] != -1 || IBLIS_ModActOfLevel(pVisArray[j]) != nAct)
++                continue;
++            const D2DrlgCoordStrc* pA = &pLevel->pLevelCoords;
++            const D2DrlgCoordStrc* pB = &DRLG_GetLevel(pDrlg, pVisArray[j])->pLevelCoords;
++            const int bBesideX = pA->nPosX == pB->nPosX + pB->nWidth || pB->nPosX == pA->nPosX + pA->nWidth;
++            const int bBesideY = pA->nPosY == pB->nPosY + pB->nHeight || pB->nPosY == pA->nPosY + pA->nHeight;
++            if ((bBesideX && pA->nPosY < pB->nPosY + pB->nHeight && pB->nPosY < pA->nPosY + pA->nHeight)
++                || (bBesideY && pA->nPosX < pB->nPosX + pB->nWidth && pB->nPosX < pA->nPosX + pA->nWidth))
++                DRLGOUTPLACE_AddOrthToLevel(pLevel, pVisArray[j]);
++        }
++    }
++}
++
+ // 0x00678AD0
+ void __fastcall DRLGOUTPLACE_CreateLevelConnections(D2DrlgStrc* pDrlg, unsigned char nAct)
+ {
+@@ -2509,5 +2538,8 @@
+     case 4:
+         DRLGOUTPLACE_CreateAct5LevelConnections(pDrlg);
+         break;
++    default:   // Iblis Engine (0702): an act a mod adds
++        IBLIS_ConnectModLevels(pDrlg, nAct);
++        break;
+     }
+ }
+diff -ruN a/Source/D2Common/DRLG/OutWild.cpp b/Source/D2Common/DRLG/OutWild.cpp
+--- a/Source/D2Common/DRLG/OutWild.cpp	2026-12-26 16:38:18.080812029 -0800
++++ b/Source/D2Common/DRLG/OutWild.cpp	2026-12-26 18:31:16.843293645 -0800
+@@ -1,4 +1,7 @@
+ #include "D2LevelIds.h"
++#include "IblisWild.h"
++struct D2DrlgLevelStrc;
++void IBLIS_InitWild(D2DrlgLevelStrc* pLevel, const IblisWild* pWild);   // Iblis Engine (0702): DRLG/OutWild.cpp
+ #include "D2Structs.h"
+ #include "D2Drlg.h"
+ #include "D2DrlgMaps.h"
+@@ -342,9 +345,69 @@
+ 
+ static void DRLGOUTWILD_SpawnSpecialPresets(D2DrlgLevelStrc* pLevel);
+ 
++#include "D2LevelTxt.h"
++D2LvlPrestTxt* __stdcall DATATBLS_GetLvlPrestTxtRecord(int nId);
++// Iblis Engine (0702): a mod's own Act I wilderness, laid in the order 1.14d lays its own (below): the edges, the river, the roads,
++// the shrines, then the pieces, each kept in the blocks its manifest gives it, with open ground round it where there is room.
++int __fastcall DRLGOUTDOORS_TestOutdoorLevelPreset(D2DrlgLevelStrc* pLevel, int nX, int nY, int nLevelPrestId, int nOffset, int nFlags); // 0x00674230
++void IBLIS_InitWild(D2DrlgLevelStrc* pLevel, const IblisWild* pWild)
++{
++    D2DrlgOutdoorInfoStrc* pOutdoors = pLevel->pOutdoors;
++    DRLGOUTPLACE_SetOutGridLinkFlags(pLevel);
++    DRLGOUTPLACE_PlaceAct1245OutdoorBorders(pLevel);
++    DRLGOUTDOORS_AddAct124SecondaryBorder(pLevel, 0, 4);
++    const int nRiver = pWild->nRiver;
++    if (nRiver > 0 && nRiver < pOutdoors->nGridWidth - 2 && DRLGOUTWILD_TestSpawnRiver(nRiver, pLevel))
++    {
++        DRLGOUTDESR_PlaceColumns(pLevel, nRiver);
++        if (pWild->nBridge > 0 && pWild->nBridge < pOutdoors->nGridHeight - 1)
++        {
++            DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nRiver, pWild->nBridge, 28, 1, 0);
++            DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nRiver + 1, pWild->nBridge, 28, 2, 0);
++        }
++    }
++    for (int i = 1; i <= 3; ++i)
++        DRLGOUTDOORS_AddAct124SecondaryBorder(pLevel, i, 4);
++    DRLGOUTDOORS_SpawnAct1DirtPaths(pLevel);
++    DRLGOUTDOORS_SpawnAct12Shrines(pLevel, pWild->nShrines);
++
++    for (int i = 0; i < pWild->nPieces; ++i)
++    {
++        const int* pnPiece = &pWild->pnPieces[6 * i];
++        const D2LvlPrestTxt* pPrest = DATATBLS_GetLvlPrestTxtRecord(pnPiece[0]);
++        if (!pPrest || pPrest->nSizeX < 8 || pPrest->nSizeY < 8)   // no such piece, or a whole level
++            continue;
++        for (int nLeft = pnPiece[5]; nLeft > 0; --nLeft)
++        {
++            const int nBlocks = pnPiece[3] * pnPiece[4];
++            const int nFirst = SEED_RollRandomNumber_Wild(&pLevel->pSeed) % nBlocks;
++            int bPlaced = 0;
++            for (int nRoom = 1; nRoom >= 0 && !bPlaced; --nRoom)
++                for (int j = 0; j < nBlocks && !bPlaced; ++j)
++                {
++                    const int nAt = (nFirst + j) % nBlocks;
++                    const int nX = pnPiece[1] + nAt % pnPiece[3];
++                    const int nY = pnPiece[2] + nAt / pnPiece[3];
++                    if (nX < 1 || nY < 1 || !DRLGOUTDOORS_TestOutdoorLevelPreset(pLevel, nX, nY, pnPiece[0], nRoom, 15))
++                        continue;
++                    DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nX, nY, pnPiece[0], -1, 0);
++                    bPlaced = 1;
++                }
++            if (!bPlaced)
++                break;
++        }
++    }
++}
++
+ // 0x006807F0
+ void __fastcall DRLGOUTWILD_InitAct1OutdoorLevel(D2DrlgLevelStrc* pLevel)
+ {
++    if (const IblisWild* pWild = pLevel->eLevelId > 136 ? IBLIS_ModWild(pLevel->eLevelId) : 0)   // Iblis Engine (0702)
++    {
++        IBLIS_InitWild(pLevel, pWild);
++        return;
++    }
++
+     if (pLevel->eLevelId != LEVEL_BLOODMOOR && pLevel->eLevelId != LEVEL_COLDPLAINS && pLevel->eLevelId != LEVEL_BURIALGROUNDS)
+     {
+         DRLGOUTDESR_MarkVertexDirections(pLevel);
+diff -ruN a/Source/D2Common/DRLG/TileSub.cpp b/Source/D2Common/DRLG/TileSub.cpp
+--- a/Source/D2Common/DRLG/TileSub.cpp	2026-12-26 18:36:55.352235002 -0800
++++ b/Source/D2Common/DRLG/TileSub.cpp	2026-12-26 18:01:08.699586433 -0800
+@@ -312,6 +312,7 @@
+     return DRLGTILESUB_RollRandomNumberInline(pSeed) & (nMax - 1);
+ }
+ 
++#include "IblisWild.h"
+ // 0x0066F690
+ int __stdcall DRLGTILESUB_ApplySubstGroup(D2UnkOutdoorStrc* pOutdoor, D2LvlSubTxt* pLvlSubTxtRecord, D2DrlgSubstGroupStrc* pSubstGroup)
+ {
+@@ -323,7 +324,7 @@
+     const int bSubType1 = pOutdoor->nLvlSubId == 1;
+     const int nFlags = pLevel->pOutdoors->dwFlags & 12;
+ 
+-    if (pLevel->eLevelId >= 2 && pLevel->eLevelId <= 7)
++    if (pLevel->eLevelId >= 2 && pLevel->eLevelId <= 7 || pLevel->eLevelId > 136 && IBLIS_ModWild(pLevel->eLevelId))   // Iblis Engine (0702)
+         bWilderness = 1;
+     else
+         bWilderness = 0;
+diff -ruN a/Source/D2Common/Unknown_00681000.cpp b/Source/D2Common/Unknown_00681000.cpp
+--- a/Source/D2Common/Unknown_00681000.cpp	2026-12-26 16:38:18.084042076 -0800
++++ b/Source/D2Common/Unknown_00681000.cpp	2026-12-26 18:29:17.693660939 -0800
+@@ -6,6 +6,7 @@
+ #include "D2Path.h"
+ #include "D2DrlgRooms.h"
+ #include "D2LanguageNames.h"
++#include "IblisWild.h"
+ 
+ struct D2PoolSystemStrc;
+ struct D2DrlgVertexStrc;
+@@ -212,12 +213,45 @@
+     }
+ }
+ 
++// Iblis Engine (0702): the roads of a mod's own wilderness, from block to block as its manifest has them. One that ends on the bridge
++// runs up to it from its side, as 1.14d's do.
++static void IBLIS_SetWildRoads(D2DrlgLevelStrc* pLevel, const IblisWild* pWild)
++{
++    D2DrlgOutdoorInfoStrc* pOutdoors = pLevel->pOutdoors;
++    pOutdoors->nVertices = 0;
++    for (int nRoad = 0; nRoad < pWild->nRoads && pOutdoors->nVertices < 6; ++nRoad)
++    {
++        const int* pnRoad = &pWild->pnRoads[4 * nRoad];
++        if (pnRoad[0] >= pOutdoors->nGridWidth || pnRoad[2] >= pOutdoors->nGridWidth || pnRoad[1] >= pOutdoors->nGridHeight || pnRoad[3] >= pOutdoors->nGridHeight)
++            continue;
++        const int i = pOutdoors->nVertices++;
++        D2DrlgVertexStrc* pStart = &pOutdoors->pVertices[i];
++        D2DrlgVertexStrc* pEnd = &pOutdoors->pVertices[18 + i];
++        pStart->nPosX = pLevel->nPosX + 8 * pnRoad[0] + 3;
++        pStart->nPosY = pLevel->nPosY + 8 * pnRoad[1] + 3;
++        pStart->nDirection = 4;
++        pEnd->nPosX = pLevel->nPosX + 8 * pnRoad[2] + 3;
++        pEnd->nPosY = pLevel->nPosY + 8 * pnRoad[3] + 3;
++        const int bBridge = pWild->nRiver > 0 && pnRoad[3] == pWild->nBridge;
++        pEnd->nDirection = bBridge && pnRoad[2] == pWild->nRiver ? 2 : bBridge && pnRoad[2] == pWild->nRiver + 1 ? 0 : 4;
++        DRLGOUTDOORS_CalculatePathCoordinates(pLevel, pStart, &pOutdoors->pVertices[6 + i]);
++        DRLGOUTDOORS_CalculatePathCoordinates(pLevel, pEnd, &pOutdoors->pVertices[12 + i]);
++    }
++}
++
+ // 0x00681420
+ void __fastcall DRLGOUTDOORS_SpawnAct1DirtPaths(D2DrlgLevelStrc* pLevel)
+ {
+     D2DrlgOutdoorInfoStrc* pOutdoors = pLevel->pOutdoors;
+-    DRLGOUTDOORS_CollectRoadStarts(pLevel);
+-    DRLGOUTDOORS_SetRoadEnds(pLevel);
++    if (const IblisWild* pWild = pLevel->eLevelId > 136 ? IBLIS_ModWild(pLevel->eLevelId) : 0)   // Iblis Engine (0702)
++    {
++        IBLIS_SetWildRoads(pLevel, pWild);
++    }
++    else
++    {
++        DRLGOUTDOORS_CollectRoadStarts(pLevel);
++        DRLGOUTDOORS_SetRoadEnds(pLevel);
++    }
+ 
+     for (int nPath = 0; nPath < pOutdoors->nVertices; ++nPath)
+     {
+diff -ruN a/Source/Include/IblisWild.h b/Source/Include/IblisWild.h
+--- a/Source/Include/IblisWild.h	1969-12-31 16:00:00.000000000 -0800
++++ b/Source/Include/IblisWild.h	2026-12-26 17:56:07.611340486 -0800
+@@ -0,0 +1,17 @@
++#pragma once
++
++// Iblis Engine (engine/patches/0702): what lies on a mod's own Act I wilderness, from its manifest ("wilds"; engine/platform/Mods.cpp,
++// docs/MODDING.md). Blocks are 8 x 8 tiles, as the outdoors' grids have them, counted from the level's corner.
++struct IblisWild
++{
++    int nLevel;
++    const int* pnPieces;    // lvlprest.txt Def, x, y, width, height (the blocks it may stand in), how many: 6 each
++    int nPieces;
++    const int* pnRoads;     // from x, y to x, y: 4 each, 6 roads at most (the game keeps no more)
++    int nRoads;
++    int nRiver, nBridge;    // the river's west block column (it is two wide) and its bridge's row; -1 none
++    int nShrines;           // shrines and wells
++};
++
++// What the manifest says of level nLevelId, or 0
++extern "C" const IblisWild* IBLIS_ModWild(int nLevelId);
