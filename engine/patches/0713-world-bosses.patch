@@ -1,0 +1,289 @@
+diff -ruN a/Source/D2Client/UI/automap.cpp b/Source/D2Client/UI/automap.cpp
+--- a/Source/D2Client/UI/automap.cpp	2026-12-27 14:54:01.014098098 -0800
++++ b/Source/D2Client/UI/automap.cpp	2026-12-27 14:36:54.844673603 -0800
+@@ -3419,6 +3419,14 @@
+         D2Win_10117_DrawText(text, gnAutomapWidth - D2Win_10121_GetTextWidth(text) - 16, gnAutomapTextY, 4, 0);
+         gnAutomapTextY += 16;
+ 
++        extern int gnIblisWorldBoss;   // Iblis Engine: a world boss that is up, and where (0713; UI/text.cpp)
++        if (gnIblisWorldBoss && CUNIT_GetPlayerUnit()->nAct >= 5)
++        {
++            const Unicode* pBoss = D2LANG_GetStringFromTblIndex((unsigned short)gnIblisWorldBoss);
++            D2Win_10117_DrawText(pBoss, gnAutomapWidth - D2Win_10121_GetTextWidth(pBoss) - 16, gnAutomapTextY, 1, 0);
++            gnAutomapTextY += 16;
++        }
++
+         // Iblis Engine, -terrorzones (engine/patches/0058): "Terrorized" under the area's name in the terrorized zone,
+         // as D2R marks it, and the zone that is terrorized now (by its first area's name)
+         if (IBLIS_TerrorZoneFirstLevel() >= 0)
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-27 14:54:00.895711661 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-27 14:36:54.845198308 -0800
+@@ -2335,6 +2335,7 @@
+ extern "C" void IBLIS_DiabloStoreClose();
+ extern "C" void IBLIS_DiabloStoreText(int nRow, int nOffset, const unsigned char* pBytes, int nBytes);   // 0180
+ extern "C" void IBLIS_DiabloStoreScroll(int nUp, int nDown, int nPos, int nCount);
++int gnIblisWorldBoss;   // Iblis Engine: the string of the world boss that is up, 0 for none (0713; UI/automap.cpp)
+ extern "C" void IBLIS_PlayModCinematic(int nCinematic, int bLeave);   // Iblis Engine: Unknown_00482C70.cpp (0169)
+ extern "C" void IBLIS_StartEnding(int nCinematic, int nTicks, int nX, int nY);   // Iblis Engine: GAME/Game.cpp (0174)
+ extern "C" void IBLIS_DiabloPictureShow(const char* szKey);   // Iblis Engine: UI/panel.cpp (0347)
+@@ -2422,6 +2423,23 @@
+         IBLIS_StartEnding((int)(pPacket->dwParam & 0xFFFF), (int)(pPacket->dwParam >> 16), pBytes[0] | (pBytes[1] << 8), pBytes[2] | (pBytes[3] << 8));
+         return;
+     }
++    if (pPacket->nType == 120)
++    {
++        // Iblis Engine: a world boss (D2Game/GAME/Clients.cpp, 0713): what everyone is told, a sound, and the automap's line from now on
++        const unsigned char* pBytes = (const unsigned char*)pPacket->szText;
++        const int nTold = (int)(pPacket->dwParam & 0xFFFF), nSound = pBytes[0] | (pBytes[1] << 8);
++        gnIblisWorldBoss = (int)(pPacket->dwParam >> 16);
++        if (nTold)
++        {
++            Unicode wszTold[0x132];
++            Unicode::strncpy(wszTold, D2LANG_GetStringFromTblIndex((unsigned short)nTold), 0x131);
++            wszTold[0x131].wChar = 0;
++            TEXT_PrintChatLine(wszTold, 4);
++        }
++        if (nSound)
++            SOUNDINST_PlaySound(nSound, 0, 0, 0, 0);
++        return;
++    }
+     if (pPacket->nType == 119)
+     {
+         IBLIS_NpcTradeOpen((int)pPacket->dwParam, pPacket->nParam);   // Iblis Engine: a mod's trader (0290)
+diff -ruN a/Source/D2Game/Ai/AiThink.cpp b/Source/D2Game/Ai/AiThink.cpp
+--- a/Source/D2Game/Ai/AiThink.cpp	2026-12-27 14:54:00.908798365 -0800
++++ b/Source/D2Game/Ai/AiThink.cpp	2026-12-27 14:36:54.846060738 -0800
+@@ -631,6 +631,9 @@
+ // targets on the whole level, as the Arreat Ancients do
+ void __fastcall IBLIS_AiColossal(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam);
+ static D2AiTableStrc gtIblisColossal = { 0, 0, (AiFn)&IBLIS_AiColossal };
++// A mod's bosses (WorldBoss*: IBLIS_AiWorldBoss in AiThink4.cpp; 0713)
++void __fastcall IBLIS_AiWorldBoss(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam);
++static D2AiTableStrc gtIblisWorldBoss = { 1, 0, (AiFn)&IBLIS_AiWorldBoss };
+ const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback); // 0x006BD380
+ extern "C" int __cdecl _stricmp(const char* szLeft, const char* szRight);
+ extern "C" int __cdecl _strnicmp(const char* szLeft, const char* szRight, size_t nCount);
+@@ -649,6 +652,9 @@
+         if (szAi && (!_strnicmp(szAi, "Colossal", 8) || !_strnicmp(szAi, "ColBarb", 7))) {
+             return &gtIblisColossal;
+         }
++        if (szAi && !_strnicmp(szAi, "WorldBoss", 9)) {
++            return &gtIblisWorldBoss;
++        }
+         return &gtIblisModAi;
+     }
+     return &gaAiTable[0];
+diff -ruN a/Source/D2Game/Ai/AiThink4.cpp b/Source/D2Game/Ai/AiThink4.cpp
+--- a/Source/D2Game/Ai/AiThink4.cpp	2026-12-27 14:54:00.950415207 -0800
++++ b/Source/D2Game/Ai/AiThink4.cpp	2026-12-27 14:36:54.847235529 -0800
+@@ -11778,3 +11778,71 @@
+     }
+     AITACTICS_IdleInNeutralMode(pGame, pUnit, 25);
+ }
++
++// ---------------------------------------------------------------------------------------------------------------
++// Iblis Engine (0713): the AI of a monai row named WorldBoss*, for a mod's bosses. Everything it does is in its monstats.txt row:
++// it strikes (A1) or walks to its target, and every aip6 frames uses one of Skill1 to Skill3, drawn by the weights aip1 to aip3.
++// As its life passes three quarters, a half and a quarter it raises aip4 of its minion1 and minion2 about itself and uses Skill1
++// at once; after the last it is aip5 percent faster, on foot and in its blows, and its skills come twice as often.
++// ---------------------------------------------------------------------------------------------------------------
++static int IBLISBOSS_Use(D2GameStrc* pGame, D2UnitStrc* pUnit, D2MonStatsTxt* pMonStatsTxt, int nSkill, D2UnitStrc* pTarget)
++{
++    if (pMonStatsTxt->nSkill[nSkill] < 0)
++        return 0;
++    AITACTICS_UseSkill(pGame, pUnit, pMonStatsTxt->nSkillMode[nSkill], pMonStatsTxt->nSkill[nSkill], pTarget, 0, 0);
++    return 1;
++}
++void __fastcall IBLIS_AiWorldBoss(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam)
++{
++    D2UnitStrc* pTarget = pAiTickParam->pTarget;
++    D2MonStatsTxt* pMonStatsTxt = pAiTickParam->pMonstatsTxt;
++    D2AiControlStrc* pAiControl = pAiTickParam->pAiControl;
++    if (!pTarget || !pMonStatsTxt)
++    {
++        AITACTICS_IdleInNeutralMode(pGame, pUnit, 10);
++        return;
++    }
++    const int nNow = (int)pGame->dwGameFrame;
++    const int nMost = STATLIST_GetMaxLifeFromUnit(pUnit) >> 8, nLife = STATLIST_UnitGetStatValue(pUnit, STAT_HITPOINTS, 0) >> 8;
++    const int nPhase = nMost <= 0 || nLife * 4 > nMost * 3 ? 0 : nLife * 2 > nMost ? 1 : nLife * 4 > nMost ? 2 : 3;
++    if (nPhase > pAiControl->dwAiParam[0])
++    {
++        pAiControl->dwAiParam[0] = nPhase;
++        for (int i = 0; i < AI_GetParam(pGame, pMonStatsTxt, 3); ++i)
++        {
++            const int nMinion = pMonStatsTxt->wMinion[i & 1] >= 0 ? pMonStatsTxt->wMinion[i & 1] : pMonStatsTxt->wMinion[0];
++            const int nX = CLIENTS_GetUnitX(pUnit) + (int)ITEMS_RollLimitedRandomNumber(&pUnit->pSeed, 17) - 8;
++            const int nY = CLIENTS_GetUnitY(pUnit) + (int)ITEMS_RollLimitedRandomNumber(&pUnit->pSeed, 17) - 8;
++            D2ActiveRoomStrc* pRoom = COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom(pUnit), nX, nY);
++            if (nMinion >= 0 && pRoom)
++                D2GAME_SpawnMonster(pGame, pRoom, nX, nY, nMinion, 1, 4, 0);
++        }
++        if (nPhase == 3)
++        {
++            STATLIST_AddUnitStat(pUnit, STAT_VELOCITYPERCENT, AI_GetParam(pGame, pMonStatsTxt, 4), 0);
++            STATLIST_AddUnitStat(pUnit, STAT_ATTACKRATE, AI_GetParam(pGame, pMonStatsTxt, 4), 0);
++        }
++        pAiControl->dwAiParam[1] = nNow + AI_GetParam(pGame, pMonStatsTxt, 5);
++        if (IBLISBOSS_Use(pGame, pUnit, pMonStatsTxt, 0, pTarget))
++            return;
++    }
++    if (nNow >= pAiControl->dwAiParam[1])
++    {
++        int nRoll = (int)ITEMS_RollLimitedRandomNumber(&pUnit->pSeed, 100);
++        pAiControl->dwAiParam[1] = nNow + (nPhase == 3 ? AI_GetParam(pGame, pMonStatsTxt, 5) / 2 : AI_GetParam(pGame, pMonStatsTxt, 5));
++        for (int i = 0; i < 3; ++i)
++        {
++            const int nWeight = AI_GetParam(pGame, pMonStatsTxt, i);
++            if (nRoll < nWeight && IBLISBOSS_Use(pGame, pUnit, pMonStatsTxt, i, pTarget))
++                return;
++            nRoll -= nWeight;
++        }
++    }
++    if (pAiTickParam->bCombat)
++    {
++        AITACTICS_ChangeModeAndTargetUnit(pGame, pUnit, MONMODE_ATTACK1, pTarget);
++        return;
++    }
++    if (!AITACTICS_WalkToTargetUnitWithFlags(pGame, pUnit, pTarget, GRISWOLD_WALK_FLAGS))
++        AITACTICS_IdleInNeutralMode(pGame, pUnit, 8);
++}
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-27 14:54:01.020098867 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-27 14:36:54.845716429 -0800
+@@ -1451,6 +1451,93 @@
+     return sz;
+ }
+ 
++// Iblis Engine: the world bosses of a mod's game mode (0713), on the game's own clock: one waits to rise; risen, it is told to every
++// player in the mode's act and stands at its spot from when a player comes near; slain, the next one's time begins
++#include "IblisMode.h"
++D2UnitStrc* __fastcall D2GAME_SpawnSuperUnique(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nSuperUnique); // 0x005A49B0
++static struct IblisWorldBossStrc
++{
++    D2GameStrc* pGame;
++    int nGameId, nAct, nBoss, nState, nDue, nFallen;   // nState: 0 waiting for nDue (a frame), 1 risen, 2 standing; nFallen: a bit for each that has fallen
++} gaIblisWorldBoss[256];
++static IblisWorldBossStrc* IBLIS_WorldBossOf(D2GameStrc* pGame, int nAct, int bMake)
++{
++    static int nNext;
++    for (int i = 0; i < 256; ++i)
++        if (gaIblisWorldBoss[i].pGame == pGame && gaIblisWorldBoss[i].nGameId == pGame->nGameId && gaIblisWorldBoss[i].nAct == nAct)
++            return &gaIblisWorldBoss[i];
++    if (!bMake)
++        return 0;
++    IblisWorldBossStrc* pState = &gaIblisWorldBoss[nNext];
++    nNext = (nNext + 1) % 256;
++    const IblisWorldBossStrc tNew = { pGame, pGame->nGameId, nAct, 0, 0, IBLIS_ModWorldBoss(nAct, 0)->nFirst * 25, 0 };
++    *pState = tNew;
++    return pState;
++}
++static void IBLIS_WorldBossTell(D2GameStrc* pGame, int nAct, D2UnitStrc* pOnly, int nTold, int nMap, int nSound)
++{
++    const unsigned char aBytes[2] = { (unsigned char)nSound, (unsigned char)(nSound >> 8) };
++    for (int i = 0; i < 128; ++i)
++        for (D2UnitStrc* pPlayer = pGame->pUnitList[0][i]; pPlayer; pPlayer = SUNIT_GetNextUnitFromList(pPlayer))
++            if (pPlayer->nAct == nAct && (!pOnly || pOnly == pPlayer))
++                IBLIS_SendEventWithText(pPlayer, 120, (unsigned int)(nTold & 0xFFFF) | ((unsigned int)(nMap & 0xFFFF) << 16), aBytes, 2);
++}
++// once a second for each player in the game
++static void IBLIS_WorldBossTick(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2ActiveRoomStrc* pRoom)
++{
++    const int nAct = pPlayer->nAct;
++    if (nAct < 5 || !IBLIS_ModWorldBoss(nAct, 0))
++        return;
++    IblisWorldBossStrc* pState = IBLIS_WorldBossOf(pGame, nAct, 1);
++    const IblisWorldBoss* pBoss = IBLIS_ModWorldBoss(nAct, pState->nBoss);
++    if (!pState->nState && (int)pGame->dwGameFrame >= pState->nDue)
++    {
++        pState->nState = 1;
++        IBLIS_WorldBossTell(pGame, nAct, 0, pBoss->nRisen, pBoss->nMap, pBoss->nSound);
++        IBLIS_ModLogLine("  a world boss has risen");
++    }
++    if (pState->nState != 1 || DUNGEON_GetLevelIdFromRoom(pRoom) != pBoss->nLevel || !pRoom->pDrlgRoom || !pRoom->pDrlgRoom->ptDrlgLevel)
++        return;
++    const int nX = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosX + pBoss->nX, nY = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosY + pBoss->nY;
++    D2ActiveRoomStrc* pThere = COLLISION_GetRoomBySubTileCoordinates(pRoom, nX, nY);
++    const int nSuper = FOG_GetLinkIndex(sgptDataTables->pSuperUniquesLinker, pBoss->szMonster, 0);
++    if (pThere && nSuper >= 0 && D2GAME_SpawnSuperUnique(pGame, pThere, nX, nY, nSuper))
++    {
++        pState->nState = 2;
++        IBLIS_ModLogLine("  the world boss stands at its spot");
++    }
++}
++// a monster of the game has died, or (pMonster null) a player has just joined
++void __fastcall ITEMS_DropTreasureClass(D2GameStrc* pGame, D2UnitStrc* pMonster, D2UnitStrc* pPlayer, D2TCExShortStrc* pTCTxtRecord, int nQuality, int nLvl, int bIgnoreNoDrop, D2UnitStrc** ppItems, int* pnItemsDropped, int nMaxItems);
++static void IBLIS_WorldBossEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pMonster, int nSuperUnique)
++{
++    D2UnitStrc* pUnit = pMonster ? pMonster : pPlayer;
++    IblisWorldBossStrc* pState = pUnit && pUnit->nAct >= 5 && IBLIS_ModWorldBoss(pUnit->nAct, 0) ? IBLIS_WorldBossOf(pGame, pUnit->nAct, 0) : 0;
++    if (!pMonster && pUnit)
++        IBLIS_WorldBossTell(pGame, pUnit->nAct, pPlayer, 0, 0, 0);   // nothing left over from another game
++    if (!pState || !pState->nState)
++        return;
++    const IblisWorldBoss* pBoss = IBLIS_ModWorldBoss(pState->nAct, pState->nBoss);
++    if (!pMonster)
++    {
++        IBLIS_WorldBossTell(pGame, pState->nAct, pPlayer, pBoss->nRisen, pBoss->nMap, 0);
++        return;
++    }
++    if (nSuperUnique < 0 || pState->nState != 2 || nSuperUnique != FOG_GetLinkIndex(sgptDataTables->pSuperUniquesLinker, pBoss->szMonster, 0))
++        return;
++    IBLIS_WorldBossTell(pGame, pState->nAct, 0, pBoss->nSlain, 0, 0);
++    const int nTreasure = pState->nFallen & (1 << pState->nBoss) ? -1
++        : FOG_GetLinkIndex(sgptDataTables->pTreasureClassExLinker, pBoss->aszTreasure[pGame->nDifficulty < 3 ? pGame->nDifficulty : 0], 0);
++    if (nTreasure >= 0)
++        ITEMS_DropTreasureClass(pGame, pMonster, pPlayer, DATATBLS_GetTreasureClassExRecordFromIdAndLevel((unsigned short)nTreasure, 0), 0,
++                                STATLIST_UnitGetStatValue(pMonster, STAT_LEVEL, 0), 1, 0, 0, 24);
++    IBLIS_ModLogLine(nTreasure >= 0 ? "  the world boss is slain, and its treasure dropped" : "  the world boss is slain");
++    pState->nFallen |= 1 << pState->nBoss;
++    pState->nState = 0;
++    pState->nBoss = IBLIS_ModWorldBoss(pState->nAct, pState->nBoss + 1) ? pState->nBoss + 1 : 0;
++    pState->nDue = (int)pGame->dwGameFrame + 25 * IBLIS_ModWorldBoss(pState->nAct, pState->nBoss)->nEvery;
++}
++
+ // An event for them: pPlayer the player it is for (null for none), pAt the unit whose level and sub-tile it happened at.
+ // Callers ask IBLIS_ModHasQuestEvents() first, so a game without such a mod gathers nothing.
+ extern "C" void IBLIS_GameQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pAt, int nEvent, int nPreviousLevelId, int nExit,
+@@ -1458,6 +1545,8 @@
+ {
+     if (!pGame || !pAt)
+         return;
++    if (nEvent == 2 || nEvent == 8)   // a kill, a player joining (0713)
++        IBLIS_WorldBossEvent(pGame, pPlayer, nEvent == 2 ? pAt : 0, nSuperUnique);
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pAt);
+     int nOriginX = 0, nOriginY = 0;
+     unsigned int nGameSeed = 0;
+@@ -1856,6 +1945,7 @@
+     {
+         CLIENTS_OpenModWaysIn(pGame, pPlayer, DUNGEON_GetLevelIdFromRoom(pRoom));
+         CLIENTS_OpenModExits(pGame, pRoom, DUNGEON_GetLevelIdFromRoom(pRoom));
++        IBLIS_WorldBossTick(pGame, pPlayer, pRoom);   // Iblis Engine (0713)
+     }
+     if (pRoom && pClient->dwClientState == 4)
+         CLIENTS_TakeModStairs(pGame, pPlayer);   // Iblis Engine: Diablo I's stairs (0134)
+diff -ruN a/Source/Include/IblisMode.h b/Source/Include/IblisMode.h
+--- a/Source/Include/IblisMode.h	2026-12-27 14:54:01.016271724 -0800
++++ b/Source/Include/IblisMode.h	2026-12-27 14:36:54.844255065 -0800
+@@ -11,6 +11,20 @@
+     int bBaal;                       // "unlock": "baal": a difficulty opens once the character has beaten Baal in it
+ };
+ 
++// A mode's world bosses (0713; the manifest's "worldBosses"): each a superunique that rises on the game's clock at a spot of a level of the
++// mode's, told to everyone there, one at a time. Strings are string indexes, 0 for none
++struct IblisWorldBoss
++{
++    const char* szMonster;           // "monster": its superuniques.txt name
++    int nLevel, nX, nY;              // "level" and "at": sub-tiles from the level's corner
++    int nFirst, nEvery;              // "first" and "every": seconds from the game's start, and from the last one's death
++    int nRisen, nSlain, nMap;        // "risen" and "slain": what everyone is told; "map": the line on the automap while it is up
++    int nSound;                      // "sound": a sounds.txt row played as it rises
++    const char* aszTreasure[3];      // "treasure": what it drops besides its own, the first time it falls in a game, by difficulty
++};
++// World boss nIndex of act nAct's mode, 0 past the last (eight at most)
++extern "C" const IblisWorldBoss* IBLIS_ModWorldBoss(int nAct, int nIndex);
++
+ // The modes of the mods loaded, 0 up, or 0 past the last (two at most)
+ extern "C" const IblisMode* IBLIS_ModMode(int nIndex);
+ // The mode act nAct is, or 0: the campaign's five are none, nor is a mod's act without "mode"

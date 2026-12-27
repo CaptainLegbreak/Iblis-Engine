@@ -278,6 +278,12 @@ struct ModBounties
     std::string sQuest, sText;              // the page's entry for all of them, and its text
 };
 
+struct ModWorldBoss   // a mode's "worldBosses" (docs/MODDING.md, "World bosses"; engine/patches/0713)
+{
+    std::string sMonster, sLevel, sRisen, sSlain, sMap, sSound, asTreasure[3];
+    int nX = 0, nY = 0, nFirst = 0, nEvery = 0;
+};
+
 // "acts": an act of the mod's own, beside Diablo II's five (docs/MODDING.md, "Acts"; engine/patches/0700)
 struct ModAct
 {
@@ -290,6 +296,7 @@ struct ModAct
     bool bBaal = false;                  // its "unlock": "baal"
     std::vector<std::pair<int, std::string>> aPages;   // its "waypointPages" (0710): the number each begins at, and its name
     ModBounties tBounties;                             // its "bounties" (0712)
+    std::vector<ModWorldBoss> aWorldBosses;            // its "worldBosses" (0713)
 };
 
 // "insets": one of Diablo II's own levels set inside another (docs/MODDING.md, "Insets"; engine/patches/0512). What the game's
@@ -1838,6 +1845,48 @@ void ReadManifest(Mod& tMod)
                             tBounty.aFrom.push_back(tChoice);
                         }
                         tAll.aList.push_back(tBounty);
+                    }
+                }
+                if (const Json* pBosses = pMode->Get("worldBosses"))   // 0713
+                {
+                    const auto BadBosses = [&]() { Fail("The mod \"" + tMod.sId + "\": the act \"" + tAct.sId + "\": \"worldBosses\" is a list of up to eight { \"monster\": a superuniques.txt name, "
+                        "\"level\": a levels.txt Name, \"at\": [x, y] in sub-tiles from its corner, \"first\" and \"every\": seconds, 1 to 86400, \"risen\", \"slain\" and \"map\": string keys, "
+                        "\"treasure\": three treasure classes by difficulty, and, if you like, \"sound\": a sounds.txt name }."); };
+                    if (pBosses->eType != Json::Array || pBosses->aItems.empty() || pBosses->aItems.size() > 8)
+                        BadBosses();
+                    for (const Json& tOne : pBosses->aItems)
+                    {
+                        const auto Word = [&](const char* szKey, bool bNeeded) {
+                            const Json* p = tOne.eType == Json::Object ? tOne.Get(szKey) : nullptr;
+                            if (p ? p->eType != Json::String || p->sValue.empty() : bNeeded)
+                                BadBosses();
+                            return p ? p->sValue : std::string(); };
+                        const auto Whole = [&](const Json* p, int nMin, int nMax) {
+                            if (!p || p->eType != Json::Number || p->fValue < nMin || p->fValue > nMax || p->fValue != (int)p->fValue)
+                                BadBosses();
+                            return (int)p->fValue; };
+                        ModWorldBoss tBoss;
+                        tBoss.sMonster = Word("monster", true);
+                        tBoss.sLevel = Word("level", true);
+                        tBoss.sRisen = Word("risen", true);
+                        tBoss.sSlain = Word("slain", true);
+                        tBoss.sMap = Word("map", true);
+                        tBoss.sSound = Word("sound", false);
+                        const Json* pAt = tOne.Get("at");
+                        const Json* pTreasure = tOne.Get("treasure");
+                        if (!pAt || pAt->eType != Json::Array || pAt->aItems.size() != 2 || !pTreasure || pTreasure->eType != Json::Array || pTreasure->aItems.size() != 3)
+                            BadBosses();
+                        tBoss.nX = Whole(&pAt->aItems[0], 0, 9999);
+                        tBoss.nY = Whole(&pAt->aItems[1], 0, 9999);
+                        tBoss.nFirst = Whole(tOne.Get("first"), 1, 86400);
+                        tBoss.nEvery = Whole(tOne.Get("every"), 1, 86400);
+                        for (int i = 0; i < 3; ++i)
+                        {
+                            if (pTreasure->aItems[i].eType != Json::String || pTreasure->aItems[i].sValue.empty())
+                                BadBosses();
+                            tBoss.asTreasure[i] = pTreasure->aItems[i].sValue;
+                        }
+                        tAct.aWorldBosses.push_back(tBoss);
                     }
                 }
                 if (const Json* pLines = pMode->Get("difficulties"))
@@ -9739,6 +9788,11 @@ static int QuestLogSet(const char* szQuestKey, int nOrder, int bShown, const cha
                                nText > 0 && nText <= 0xFFFF ? nText : 0, nSound, nSpeed >= 1 && nSpeed <= 9 ? nSpeed : 0);
 }
 static int ModeActByName(const std::string& sId);   // 0712, with the modes below
+static int IBLIS_WorldBossSound(const std::string& sSound)   // a sounds.txt row by its name, 0 for none (0713)
+{
+    const auto it = sSound.empty() ? gaSoundByName.end() : gaSoundByName.find(Lower(sSound));
+    return it != gaSoundByName.end() && it->second > 0 && it->second <= 0xFFFF ? it->second : 0;
+}
 // Entry nEntry of the mods' "questLog" lists (0511), in load order: its page and place (0 up), and its picture and title's
 // string index, or the shipped quest it places. 0 past the last.
 extern "C" int IBLIS_ModPanelQuest(int nEntry, int* pnAct, int* pnSlot, const char** pszShipped, const char** pszIcon, int* pnTitle)
@@ -10591,6 +10645,50 @@ extern "C" int IBLIS_ModModePage(int nAct, int nPage, const char** pszName)   //
             return tAct.aPages[nPage].first;
         }
     return 0;
+}
+// A mode's world bosses (0713; the manifest's "worldBosses"): each a superunique that rises on the game's clock at a spot of a level of the
+// mode's, told to everyone there, one at a time. Strings are string indexes, 0 for none
+struct IblisWorldBoss   // the same as the struct in x64/tree/Source/Include/IblisMode.h
+{
+    const char* szMonster;           // "monster": its superuniques.txt name
+    int nLevel, nX, nY;              // "level" and "at": sub-tiles from the level's corner
+    int nFirst, nEvery;              // "first" and "every": seconds from the game's start, and from the last one's death
+    int nRisen, nSlain, nMap;        // "risen" and "slain": what everyone is told; "map": the line on the automap while it is up
+    int nSound;                      // "sound": a sounds.txt row played as it rises
+    const char* aszTreasure[3];      // "treasure": what it drops besides its own, the first time it falls in a game, by difficulty
+};
+extern "C" const IblisWorldBoss* IBLIS_ModWorldBoss(int nAct, int nIndex)
+{
+    if (nIndex < 0 || !IBLIS_ModModeOfAct(nAct))
+        return nullptr;
+    // worked out once, in a game, when the tables are read; the games of a server may ask at the same time
+    static const std::map<int, std::vector<IblisWorldBoss>> s_aBosses = [] {
+        std::map<int, std::vector<IblisWorldBoss>> aBosses;
+        const int nTest = SwitchValue("testworldboss", 0);   // -testworldboss N: each rises after N seconds
+        int nAt = 5;
+        for (const auto& pMod : State().aMods)
+            for (const ModAct& tAct : pMod->aActs)
+            {
+                for (const ModWorldBoss& tBoss : tAct.aWorldBosses)
+                {
+                    const auto Text = [&](const std::string& sKey) {
+                        const wchar_t* pText = nullptr;
+                        const int nString = IBLIS_ModStringByKey(sKey.c_str(), &pText);
+                        if (nString <= 0)
+                            Fail("The mod \"" + pMod->sId + "\": \"worldBosses\": the mods have no string \"" + sKey + "\".");
+                        return nString & 0xFFFF; };
+                    const int nLevel = LevelIdByName(tBoss.sLevel);
+                    if (nLevel <= 0 || IBLIS_ModActOfLevel(nLevel) != nAt)
+                        Fail("The mod \"" + pMod->sId + "\": \"worldBosses\": \"" + tBoss.sLevel + "\" isn't a level of the act \"" + tAct.sId + "\".");
+                    aBosses[nAt].push_back({ tBoss.sMonster.c_str(), nLevel, tBoss.nX, tBoss.nY, nTest > 0 ? nTest : tBoss.nFirst, nTest > 0 ? nTest : tBoss.nEvery, Text(tBoss.sRisen), Text(tBoss.sSlain), Text(tBoss.sMap),
+                                             IBLIS_WorldBossSound(tBoss.sSound), { tBoss.asTreasure[0].c_str(), tBoss.asTreasure[1].c_str(), tBoss.asTreasure[2].c_str() } });
+                }
+                ++nAt;
+            }
+        return aBosses;
+    }();
+    const auto it = s_aBosses.find(nAct);
+    return it != s_aBosses.end() && nIndex < (int)it->second.size() ? &it->second[nIndex] : nullptr;
 }
 static std::atomic<int> s_nModeChosen{ 0 };
 extern "C" void IBLIS_ModModeChoose(int nAct) { s_nModeChosen = nAct; }
@@ -12128,7 +12226,7 @@ extern "C" int IBLIS_ModHasQuestEvents()
             nHas |= tEntry.second.sKind == "quest.event";
         for (const auto& pMod : State().aMods)   // a mode's bounties (0712)
             for (const ModAct& tAct : pMod->aActs)
-                nHas |= !tAct.tBounties.aList.empty();
+                nHas |= !tAct.tBounties.aList.empty() || !tAct.aWorldBosses.empty();   // or its world bosses (0713)
     }
     return nHas;
 }
