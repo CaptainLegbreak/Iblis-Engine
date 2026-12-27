@@ -203,7 +203,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | do 163 | (no 3.4 row) | `0x140457810` | - | verified source | not read |
 | do 164 | Cleave, Goatman Cleave | `0x140457CE0` | - | parked source, 0269 | read: the arc in 64 directions, as the engine's since 0269 |
 | do 165 | Eldritch Blast | `0x140458340` | - | 0265 (#573) | read: its hit skips block and dodge; fixed in 0265 |
-| do 166 | Echoing Strike, Blade Warp, Mirrored Blades | `0x140459040` | - | parked sources, 0260 | read: matches since 0263 apart from the blade index and cast ids |
+| do 166 | Echoing Strike, Blade Warp, Mirrored Blades | `0x140459040` | - | parked sources, 0260 | read: matches since 0263 apart from the blade index and cast ids. Against 3.1.1's Debug, 2026-12-27: echoing Strike's blades all aim at the target (0811) |
 | do 167 | Miasma Chains | `0x140459A50` | - | verified source | read: matches (the engine adds the target unit for its do 43) |
 | do 168 | Talic's Whirlwind | `0x140472250` | - | verified source | read (2026-12-14): calc3's chance against the unit's seed % 100, calc6's skill at calc2's level (`0x140472120`), then Whirlwind's do; matches |
 | do 169 | UberAncientsHeal | `0x140478CE0` | - | verified source | read (2026-12-14): life to calc1 percent of the maximum (at least 1, at most the maximum), never lowered; matches |

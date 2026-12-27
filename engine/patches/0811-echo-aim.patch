@@ -1,0 +1,17 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 11:58:24.338899890 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 11:58:21.586228106 -0800
+@@ -4788,9 +4788,11 @@
+                 nOffsetY = nScale * nStepY;
+                 nSign = -nSign;
+             }
++            // stepped to the side where they start, all aimed at the one point, as D2R's (Debug 91923 0x140DE6AF0, its client's
++            // 0x1408A2DF0); before engine/patches/0811 the aim was stepped too, and the blades flew side by side
+             D2UnitStrc* pMissile = (pSkillsTxtRecord->nFlags[0] & gdwBitMasks[1])   // lob
+-                ? SKILLS_CreateMissileFromOrigin(pGame, nMissile, pUnit, nSkillId, nSkillLevel, nOffsetX, nOffsetY, nTargetX + nOffsetX, nTargetY + nOffsetY, 0)
+-                : SKILLS_CreateMissileAtOffset(pGame, nMissile, pUnit, nSkillId, nSkillLevel, nOffsetX, nOffsetY, nTargetX + nOffsetX, nTargetY + nOffsetY, 0);
++                ? SKILLS_CreateMissileFromOrigin(pGame, nMissile, pUnit, nSkillId, nSkillLevel, nOffsetX, nOffsetY, nTargetX, nTargetY, 0)
++                : SKILLS_CreateMissileAtOffset(pGame, nMissile, pUnit, nSkillId, nSkillLevel, nOffsetX, nOffsetY, nTargetX, nTargetY, 0);
+             if (!pMissile)
+                 continue;
+             // 3.4 (0x1404587F0, engine/patches/0263): damage modifier 1 on every blade after the first
