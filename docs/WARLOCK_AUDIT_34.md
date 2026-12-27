@@ -254,7 +254,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | server do 4 | binddemonchannel | `0x140402880` | - | 0170, 0258 | read: matches since 0258 (life from the start and the state's end) |
 | server do 37 | miasmaboltcloudmaker | `0x140401BB0` | - | verified source | read: matches |
 | server do 38 | flamewave | `0x140402210` | - | verified source | read: matches (its layout `0x1402D82E0`: the 9x9 linger table at `0x14163DB90` is the engine's, same indexing, velocity, flags 0x8001); 3.4 also copies the lane's data +0x30 to each fire, which nothing read here uses |
-| server do 39 | abysscenter, abyssexplode | `0x140404410` | - | verified source | read: matches (same calls, period, filter 0xA783, first-pulse flag) |
+| server do 39 | abysscenter, abyssexplode | `0x140404410` | - | verified source | read: matches (same calls, period, filter 0xA783, first-pulse flag). Against 3.1.1's Debug, 2026-12-27: abyss pulls units to its centre (0815) |
 | server do 41 | miasma clouds | `0x140402640` | - | 93847 source | read: period InitSteps, Param1 link or area pulse; matches |
 | server do 42 | flamewaveunveiling | `0x140402010` | - | verified source | read in part: same calls and constants (layout `0x1402D7D50`) |
 | server do 43 | the makers | `0x140402F00` | - | parked source, 0258 | read in part: one sub-missile, then the callback hands it to the channel list (0258) |
