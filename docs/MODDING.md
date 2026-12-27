@@ -2100,8 +2100,41 @@ An act with a `"mode"` (engine/patches/0703-game-modes.patch) is a game a player
 - `"waypointPages"` (0710) in `"mode"` gives its waypoint panel more pages than one, two to five, on the tabs the campaign's acts have:
   `[{ "from": 39, "name": "Khanduras" }, { "from": 48, "name": "Westmarch" }]`. `from` is the number each page's waypoints begin at, at most nine on from
   the last page's, and `name` the key of its name, which stands over the list. The panel opens at the page of the waypoint used.
+- `"bounties"` (0712) in `"mode"`: see "Bounties", next.
 - Single player only: the box isn't there for TCP/IP, Open Battle.net or the Crossroads. The mods loaded together can add two modes. Without a mode the
   menus are 1.14d's.
+
+## Bounties: tasks drawn anew each game
+
+A game mode's `"bounties"` (engine/patches/0712-bounties.patch) are up to five tasks, shown on the mode's own page of Diablo II's quest log:
+
+```json
+"acts": [ { "id": "adventure", ..., "mode": { ...,
+  "bounties": {
+    "list": [
+      { "quest": "hunt", "from": [
+        { "title": "MyRakanishu", "text": "MyRakanishuText", "kill": "Rakanishu" },
+        { "title": "MyPit", "text": "MyPitText", "slay": 50, "levels": ["My Pit 1", "My Pit 2"] } ] } ],
+    "each": ["My Bounty", "My Bounty (N)", "My Bounty (H)"],
+    "all": ["My Cache Drop", "My Cache Drop (N)", "My Cache Drop (H)"],
+    "quest": "all", "text": "MyAllText" } } } ],
+"questLog": [
+  { "id": "hunt", "act": "adventure", "slot": 1, "icon": "a1q2", "title": "MyRakanishu" },
+  { "id": "all", "act": "adventure", "slot": 6, "icon": "a2q2", "title": "MyAll" } ],
+"itemTreasure": { "mca": "My Cache" }
+```
+
+- **`list`**: each has the `quest` that shows it (a `"questLog"` id) and `from`, its choices. The first player to come into the mode's act has one drawn
+  for each, at random, and they stay for the game: a new game draws again. Nothing of them is saved.
+- **A choice** has a `title` and a `text` (string keys), and either `kill`, a superuniques.txt or monstats.txt name, or `slay`, how many monsters, in any of
+  `levels` (levels.txt Names). Any death there counts, whoever caused it. The `text`'s first `%d` is how many so far and its second how many in all.
+- **`each`** and **`all`** are treasure classes for Normal, Nightmare and Hell: dropped by the monster that finishes a bounty, and by the one that finishes the
+  last. `quest` and `text` are the entry for all of them, its `%d`s how many are finished.
+- **The page:** a `"questLog"` entry whose `act` is the `id` of a mode's act is on that mode's page, which is the whole quest log there: no tabs, and none of
+  the campaign's quests, which are as they were in the campaign. Every player in the act sees the same bounties.
+- **`"itemTreasure"`** makes an item that opens: an item's code and its treasure class. Used (a right click), it drops that class about the player, at
+  the item's own level, and is gone.
+- `-testbounties N` draws every one its Nth choice, from 0, or the last if it has fewer; `-modlog` logs what is drawn and finished.
 
 ## Wilds: what lies on a mod's own wilderness
 

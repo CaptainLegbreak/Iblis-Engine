@@ -29,6 +29,7 @@
 #include <map>
 #include <set>
 #include <mutex>
+#include <random>
 #include <memory>
 #include <array>
 #include <string>
@@ -239,6 +240,7 @@ struct ModPanelQuest
 {
     std::string sId, sIcon, sTitle;     // the mod's: its name to QuestPanelSet, its picture in data\\global\\ui\\menu, a string key
     std::string sShipped;               // or "quest": a shipped one, by its picture (a4q3)
+    std::string sMode;                  // "act" an act's id: a game mode's own page (0712)
     int nAct = 1, nSlot = 1;            // the page, and the place on it (1 to 6)
 };
 
@@ -259,6 +261,23 @@ struct ModWild
 // "dungeons": a level of the mod's made as one of Diablo II's dungeons is (docs/MODDING.md, "Dungeons"; engine/patches/0706)
 struct ModDungeon { std::string sLevel, sLike; int anLevels[3]; int nSide = -1; };   // nSide: a cloister's "door" (0709)
 
+// A mode's "bounties" (docs/MODDING.md, "Bounties"; engine/patches/0712): each game draws one of its choices for each, and the
+// mode's own page of the quest log shows them
+struct ModBountyChoice
+{
+    std::string sTitle, sText;              // string keys
+    std::string sKill;                      // "kill": a superuniques.txt or monstats.txt name
+    std::vector<std::string> aLevels;       // or "slay" monsters in "levels"
+    int nSlay = 0;
+};
+struct ModBounty { std::string sQuest; std::vector<ModBountyChoice> aFrom; };
+struct ModBounties
+{
+    std::vector<ModBounty> aList;
+    std::string asEach[3], asAll[3];        // treasure classes: dropped as each is done, and as the last is
+    std::string sQuest, sText;              // the page's entry for all of them, and its text
+};
+
 // "acts": an act of the mod's own, beside Diablo II's five (docs/MODDING.md, "Acts"; engine/patches/0700)
 struct ModAct
 {
@@ -270,6 +289,7 @@ struct ModAct
     std::string asDifficulties[3] = { "Normal", "Nightmare", "Hell" };   // its "difficulties"
     bool bBaal = false;                  // its "unlock": "baal"
     std::vector<std::pair<int, std::string>> aPages;   // its "waypointPages" (0710): the number each begins at, and its name
+    ModBounties tBounties;                             // its "bounties" (0712)
 };
 
 // "insets": one of Diablo II's own levels set inside another (docs/MODDING.md, "Insets"; engine/patches/0512). What the game's
@@ -411,6 +431,7 @@ struct Mod
     std::vector<ModWild> aWilds;                          // "wilds" (0702)
     std::vector<ModDungeon> aDungeons;                    // "dungeons" (0706)
     std::vector<ModPanelQuest> aPanelQuests;              // "questLog" (0511)
+    std::map<std::string, std::string> aItemTreasure;     // "itemTreasure" (0712): an item's code -> its treasure class
     std::string sEffectStat, sEffectStrings;              // "itemEffects" (0506): the stat, its strings' first letters
     bool bEffectOnce = false;                             // "itemEffects" "once": one such item worn at a time
     int nTemperedColor = 0;                               // "itemEffects" "color": a tempered item's name
@@ -1603,12 +1624,14 @@ void ReadManifest(Mod& tMod)
         {
             const auto Get = [&](const char* szKey) { return tItem.eType == Json::Object ? tItem.Get(szKey) : nullptr; };
             const bool bShipped = Get("quest") != nullptr;
-            if (!Whole(Get("act"), 1, 5) || !Whole(Get("slot"), 1, 6)
+            const bool bMode = !bShipped && Text(Get("act"));   // 0712
+            if ((!bMode && !Whole(Get("act"), 1, 5)) || !Whole(Get("slot"), 1, 6)
                 || (bShipped ? !Text(Get("quest")) : !Text(Get("id")) || !Text(Get("icon")) || !Text(Get("title"))))
-                Fail("The mod \"" + tMod.sId + "\": each \"questLog\" entry has an \"act\" (1 to 5) and a \"slot\" (1 to 6), and an "
+                Fail("The mod \"" + tMod.sId + "\": each \"questLog\" entry has an \"act\" (1 to 5, or the id of a mod's act that is a game mode) and a \"slot\" (1 to 6), and an "
                      "\"id\", an \"icon\" and a \"title\" (a string key), or a shipped \"quest\" (its picture's name, a1q1 to a5q6).");
             ModPanelQuest tQuest;
-            tQuest.nAct = (int)Get("act")->fValue;
+            tQuest.nAct = bMode ? 0 : (int)Get("act")->fValue;
+            tQuest.sMode = bMode ? Get("act")->sValue : "";
             tQuest.nSlot = (int)Get("slot")->fValue;
             if (bShipped)
                 tQuest.sShipped = Lower(Get("quest")->sValue);
@@ -1619,6 +1642,18 @@ void ReadManifest(Mod& tMod)
                 tQuest.sTitle = Get("title")->sValue;
             }
             tMod.aPanelQuests.push_back(tQuest);
+        }
+    }
+    if (const Json* pItems = tManifest.Get("itemTreasure"))   // 0712
+    {
+        const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": \"itemTreasure\" is { an item's code: the treasure class it opens into }."); };
+        if (pItems->eType != Json::Object)
+            Bad();
+        for (const auto& tMember : pItems->aMembers)
+        {
+            if (tMember.first.empty() || tMember.first.size() > 4 || tMember.second.eType != Json::String || tMember.second.sValue.empty())
+                Bad();
+            tMod.aItemTreasure[Lower(tMember.first)] = tMember.second.sValue;
         }
     }
     if (const Json* pMazes = tManifest.Get("mazePieces"))   // 0514
@@ -1744,6 +1779,65 @@ void ReadManifest(Mod& tMod)
                         if (tAct.aPages.empty() ? nFrom != 39 : nFrom <= tAct.aPages.back().first || nFrom > tAct.aPages.back().first + 9)
                             BadPages();
                         tAct.aPages.push_back({ nFrom, pPageName->sValue });
+                    }
+                }
+                if (const Json* pBounties = pMode->Get("bounties"))   // 0712
+                {
+                    const auto BadBounties = [&]() { Fail("The mod \"" + tMod.sId + "\": the act \"" + tAct.sId + "\": \"bounties\" is { \"list\": up to five { \"quest\": the id of a "
+                        "\"questLog\" entry on the mode's page, \"from\": the choices, each { \"title\", \"text\": string keys, and \"kill\": a superunique's or monster's name, or \"slay\": 1 to 9999 and \"levels\": "
+                        "levels.txt Names } }, \"each\" and \"all\": three treasure classes by difficulty, \"quest\" and \"text\": the entry for all of them }."); };
+                    const auto Word = [](const Json* p) { return p && p->eType == Json::String && !p->sValue.empty(); };
+                    const Json* pList = pBounties->eType == Json::Object ? pBounties->Get("list") : nullptr;
+                    if (!pList || pList->eType != Json::Array || pList->aItems.empty() || pList->aItems.size() > 5 || !Word(pBounties->Get("quest")) || !Word(pBounties->Get("text")))
+                        BadBounties();
+                    ModBounties& tAll = tAct.tBounties;
+                    tAll.sQuest = pBounties->Get("quest")->sValue;
+                    tAll.sText = pBounties->Get("text")->sValue;
+                    for (int nWhich = 0; nWhich < 2; ++nWhich)
+                    {
+                        const Json* pClasses = pBounties->Get(nWhich ? "all" : "each");
+                        if (!pClasses || pClasses->eType != Json::Array || pClasses->aItems.size() != 3)
+                            BadBounties();
+                        for (int i = 0; i < 3; ++i)
+                        {
+                            if (!Word(&pClasses->aItems[i]))
+                                BadBounties();
+                            (nWhich ? tAll.asAll : tAll.asEach)[i] = pClasses->aItems[i].sValue;
+                        }
+                    }
+                    for (const Json& tEntry : pList->aItems)
+                    {
+                        const Json* pFrom = tEntry.eType == Json::Object ? tEntry.Get("from") : nullptr;
+                        if (!pFrom || pFrom->eType != Json::Array || pFrom->aItems.empty() || !Word(tEntry.Get("quest")))
+                            BadBounties();
+                        ModBounty tBounty;
+                        tBounty.sQuest = tEntry.Get("quest")->sValue;
+                        for (const Json& tOne : pFrom->aItems)
+                        {
+                            const auto Get = [&](const char* szKey) { return tOne.eType == Json::Object ? tOne.Get(szKey) : nullptr; };
+                            const Json* pSlay = Get("slay");
+                            const Json* pWhere = Get("levels");
+                            if (!Word(Get("title")) || !Word(Get("text")) || (Get("kill") != nullptr) == (pSlay != nullptr) || (Get("kill") && !Word(Get("kill")))
+                                || (pSlay && (pSlay->eType != Json::Number || pSlay->fValue < 1 || pSlay->fValue > 9999 || !pWhere || pWhere->eType != Json::Array || pWhere->aItems.empty())))
+                                BadBounties();
+                            ModBountyChoice tChoice;
+                            tChoice.sTitle = Get("title")->sValue;
+                            tChoice.sText = Get("text")->sValue;
+                            if (!pSlay)
+                                tChoice.sKill = Get("kill")->sValue;
+                            else
+                            {
+                                tChoice.nSlay = (int)pSlay->fValue;
+                                for (const Json& tLevel : pWhere->aItems)
+                                {
+                                    if (!Word(&tLevel))
+                                        BadBounties();
+                                    tChoice.aLevels.push_back(tLevel.sValue);
+                                }
+                            }
+                            tBounty.aFrom.push_back(tChoice);
+                        }
+                        tAll.aList.push_back(tBounty);
                     }
                 }
                 if (const Json* pLines = pMode->Get("difficulties"))
@@ -9211,6 +9305,8 @@ struct QuestGame
     std::set<int> aFixturesSeen;                 // the fixtures whose spots were logged (-modlog; 0500)
     std::set<std::string> aFixturesMade;         // "<mod>:<fixture>" put in this game already (0500)
     int nGeneration = 0;                         // counts the changes: an exit the game found closed is looked at again
+    struct Bounty { int nChoice, nDone, nNeed; };
+    std::map<int, std::vector<Bounty>> aBounties;   // by act: a mode's bounties as this game drew them, and how far along each is (0712)
 };
 static std::mutex& QuestLock()   // a server's games run in their own threads
 {
@@ -9337,6 +9433,9 @@ struct IblisQuestSide
     // since 0541: what kind the event's monster is; the monsters left in a level of the game
     int (*pfnKind)(void* pAt);
     int (*pfnLeft)(void* pGame, int nLevelId);
+    // since 0712: a mod's quest on the log of every player of the game who is in an act; a superunique's row by its name, or -1
+    int (*pfnPanelAct)(void* pGame, int nAct, int nQuest, int nState, int nText, int nLast, int nLastSound, int bTell);
+    int (*pfnSuper)(const char* szSuperUnique);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -9639,6 +9738,7 @@ static int QuestLogSet(const char* szQuestKey, int nOrder, int bShown, const cha
     return gpQuestSide->pfnLog(gpQuestSide->pGame, gpQuestSide->pPlayer, nQuest, nOrder & 0xFF, bShown ? 1 : 0,
                                nText > 0 && nText <= 0xFFFF ? nText : 0, nSound, nSpeed >= 1 && nSpeed <= 9 ? nSpeed : 0);
 }
+static int ModeActByName(const std::string& sId);   // 0712, with the modes below
 // Entry nEntry of the mods' "questLog" lists (0511), in load order: its page and place (0 up), and its picture and title's
 // string index, or the shipped quest it places. 0 past the last.
 extern "C" int IBLIS_ModPanelQuest(int nEntry, int* pnAct, int* pnSlot, const char** pszShipped, const char** pszIcon, int* pnTitle)
@@ -9655,6 +9755,8 @@ extern "C" int IBLIS_ModPanelQuest(int nEntry, int* pnAct, int* pnSlot, const ch
         const ModPanelQuest& tQuest = pMod->aPanelQuests[nEntry];
         const wchar_t* pText = nullptr;
         *pnAct = tQuest.nAct - 1;
+        if (!tQuest.sMode.empty())   // a game mode's own page (0712)
+            *pnAct = ModeActByName(tQuest.sMode);
         *pnSlot = tQuest.nSlot - 1;
         *pszShipped = tQuest.sShipped.empty() ? nullptr : tQuest.sShipped.c_str();
         *pszIcon = tQuest.sIcon.c_str();
@@ -10458,6 +10560,15 @@ extern "C" const IblisMode* IBLIS_ModModeOfAct(int nAct)
             if (pMode->nAct == nAct)
                 return pMode;
     return nullptr;
+}
+// The act (5 and up) of the game mode with an "acts" id (0712)
+static int ModeActByName(const std::string& sId)
+{
+    for (int i = 0; const IblisMode* pMode = IBLIS_ModMode(i); ++i)
+        if (sId == pMode->szId)
+            return pMode->nAct;
+    Fail("\"questLog\": \"" + sId + "\" isn't the id of an act that is a game mode (\"mode\").");
+    return -1;
 }
 extern "C" int IBLIS_ModModePage(int nAct, int nPage, const char** pszName)   // 0710
 {
@@ -11592,6 +11703,21 @@ extern "C" int IBLIS_ModObjectLabel(const char* szObject, int nLevelId, unsigned
     return reinterpret_cast<IblisObjectLabelFn>(it->second)(&tLabel) && szOut[0] ? 1 : 0;
 }
 
+// The treasure class an item opens into when it is used, or null (0712)
+extern "C" const char* IBLIS_ModItemTreasure(const char* szCode)
+{
+    if (!szCode || !State().bActive)
+        return nullptr;
+    const char* szTreasure = nullptr;
+    for (const auto& pMod : State().aMods)
+    {
+        const auto it = pMod->aItemTreasure.empty() ? pMod->aItemTreasure.end() : pMod->aItemTreasure.find(Lower(szCode));
+        if (it != pMod->aItemTreasure.end())
+            szTreasure = it->second.c_str();
+    }
+    return szTreasure;
+}
+
 extern "C" void* IBLIS_ModItemBehaviour(const char* szCode)
 {
     if (!szCode || !State().bActive)
@@ -12000,8 +12126,141 @@ extern "C" int IBLIS_ModHasQuestEvents()
         nHas = 0;
         for (const auto& tEntry : Behaviours())
             nHas |= tEntry.second.sKind == "quest.event";
+        for (const auto& pMod : State().aMods)   // a mode's bounties (0712)
+            for (const ModAct& tAct : pMod->aActs)
+                nHas |= !tAct.tBounties.aList.empty();
     }
     return nHas;
+}
+
+// A mode's bounties (0712): drawn once a game, when the first player is in the mode's act; every kill there is told to them, whoever
+// made it, and every player in the act sees each change on his quest log
+static int PanelEntryOf(const std::string& sQuest)
+{
+    int nQuest = 0;
+    for (const auto& pMod : State().aMods)
+        for (const ModPanelQuest& tQuest : pMod->aPanelQuests)
+        {
+            if (tQuest.sId == sQuest && !tQuest.sMode.empty())
+                return nQuest;
+            ++nQuest;
+        }
+    Fail("\"bounties\": \"" + sQuest + "\" isn't a \"questLog\" entry on a game mode's page.");
+    return -1;
+}
+static int BountyString(const std::string& sKey)
+{
+    const wchar_t* pText = nullptr;
+    const int nString = IBLIS_ModStringByKey(sKey.c_str(), &pText);
+    if (nString <= 0)
+        Fail("\"bounties\": the mods have no string \"" + sKey + "\".");
+    return nString & 0xFFFF;
+}
+// One of them on the log: to the event's player (nAct 0), or to everyone in the act
+static void BountyShow(const IblisQuestSide& tSide, int nAct, int nPanel, int nState, int nTitle, int nText, int nDone, int nNeed, int bTell)
+{
+    const auto Send = [&](int nWhat, int a, int b, int bNow) {
+        return nAct ? tSide.pfnPanelAct(tSide.pGame, nAct, nPanel, nWhat, a, b, 0, bNow) : tSide.pfnPanel(tSide.pGame, tSide.pPlayer, nPanel, nWhat, a, b, 0, bNow); };
+    if (nTitle)
+        Send(4, nTitle, 0, 0);
+    Send(5, nDone, nNeed, 0);
+    Send(nState, nText, 0, bTell);
+}
+static void BountyEvent(int nEvent, int nLevelId, int nDifficulty, const char* szMonster, int nSuperUnique)
+{
+    const int nAct = IBLIS_ModActOfLevel(nLevelId);
+    if (nAct < 5 || !gpQuestSide || !gpQuestSide->pfnPanelAct || !QuestCurrentGame().first || nDifficulty < 0 || nDifficulty > 2)
+        return;
+    const ModBounties* pBounties = nullptr;
+    int nAt = 5;
+    for (const auto& pMod : State().aMods)
+        for (const ModAct& tAct : pMod->aActs)
+            if (nAt++ == nAct && !tAct.tBounties.aList.empty())
+                pBounties = &tAct.tBounties;
+    if (!pBounties)
+        return;
+    const IblisQuestSide& tSide = *gpQuestSide;
+    const int nAll = (int)pBounties->aList.size();
+    std::vector<QuestGame::Bounty> aNow;
+    std::vector<int> aChanged;
+    int nFinished = 0;
+    {
+        std::lock_guard<std::mutex> tGuard(QuestLock());
+        std::vector<QuestGame::Bounty>& aDrawn = QuestGames()[QuestCurrentGame()].aBounties[nAct];
+        if (aDrawn.empty())
+        {
+            static std::mt19937 s_tRandom{ std::random_device{}() };
+            const int nTest = SwitchValue("testbounties", -1);   // -testbounties N: every one its Nth choice, from 0, the last if it has fewer
+            for (const ModBounty& tBounty : pBounties->aList)
+            {
+                const int nFrom = (int)tBounty.aFrom.size();
+                const int nChoice = nTest >= 0 ? std::min(nTest, nFrom - 1) : (int)(s_tRandom() % (unsigned int)nFrom);
+                const ModBountyChoice& tChoice = tBounty.aFrom[nChoice];
+                aDrawn.push_back({ nChoice, 0, tChoice.nSlay ? tChoice.nSlay : 1 });
+                if (State().bLog)
+                    AppendFile(State().sBase + "ModLog.txt", "  bounty \"" + tBounty.sQuest + "\": " + (tChoice.nSlay ? "slay " + std::to_string(tChoice.nSlay) + " in " + tChoice.aLevels[0] : tChoice.sKill) + "\r\n");
+            }
+        }
+        for (int i = 0; i < nAll && nEvent == IBLIS_QUEST_KILL; ++i)
+        {
+            QuestGame::Bounty& tNow = aDrawn[i];
+            const ModBountyChoice& tChoice = pBounties->aList[i].aFrom[tNow.nChoice];
+            if (tNow.nDone >= tNow.nNeed)
+                continue;
+            bool bCounts = false;
+            if (tChoice.nSlay)
+                for (const std::string& sLevel : tChoice.aLevels)
+                    bCounts |= LevelIdByName(sLevel) == nLevelId;
+            else
+            {
+                const int nSuper = tSide.pfnSuper(tChoice.sKill.c_str());
+                bCounts = nSuper >= 0 ? nSuper == nSuperUnique : szMonster && !_stricmp(szMonster, tChoice.sKill.c_str());
+            }
+            if (!bCounts)
+                continue;
+            ++tNow.nDone;
+            aChanged.push_back(i);
+        }
+        aNow = aDrawn;
+        for (const QuestGame::Bounty& tNow : aNow)
+            nFinished += tNow.nDone >= tNow.nNeed;
+    }
+    const bool bAll = nFinished == nAll;
+    if (nEvent == IBLIS_QUEST_JOIN && tSide.pPlayer)
+    {
+        for (int i = 0; i < nAll; ++i)
+        {
+            const ModBountyChoice& tChoice = pBounties->aList[i].aFrom[aNow[i].nChoice];
+            const bool bDone = aNow[i].nDone >= aNow[i].nNeed;
+            BountyShow(tSide, 0, PanelEntryOf(pBounties->aList[i].sQuest), bDone ? 3 : 1, BountyString(tChoice.sTitle), bDone ? 0 : BountyString(tChoice.sText), aNow[i].nDone, aNow[i].nNeed, 0);
+        }
+        BountyShow(tSide, 0, PanelEntryOf(pBounties->sQuest), bAll ? 3 : 1, 0, bAll ? 0 : BountyString(pBounties->sText), nFinished, nAll, bAll ? 0 : 1);
+        return;
+    }
+    bool bOneDone = false;
+    for (int i : aChanged)
+    {
+        const bool bDone = aNow[i].nDone >= aNow[i].nNeed;
+        const ModBountyChoice& tChoice = pBounties->aList[i].aFrom[aNow[i].nChoice];
+        BountyShow(tSide, nAct, PanelEntryOf(pBounties->aList[i].sQuest), bDone ? 2 : 1, 0, bDone ? 0 : BountyString(tChoice.sText), aNow[i].nDone, aNow[i].nNeed, bDone ? 1 : 0);
+        if (!bDone)
+            continue;
+        bOneDone = true;
+        const std::string& sTreasure = pBounties->asEach[nDifficulty];
+        const int bDropped = tSide.pfnTreasure(tSide.pGame, tSide.pAt, tSide.pPlayer, sTreasure.c_str());
+        if (State().bLog)
+            AppendFile(State().sBase + "ModLog.txt", "  bounty \"" + pBounties->aList[i].sQuest + "\" done; " + sTreasure + (bDropped ? " dropped" : " isn't a treasure class") + "\r\n");
+    }
+    if (!bOneDone)
+        return;
+    BountyShow(tSide, nAct, PanelEntryOf(pBounties->sQuest), bAll ? 2 : 1, 0, bAll ? 0 : BountyString(pBounties->sText), nFinished, nAll, bAll ? 1 : 0);
+    if (bAll)
+    {
+        const std::string& sTreasure = pBounties->asAll[nDifficulty];
+        const int bDropped = tSide.pfnTreasure(tSide.pGame, tSide.pAt, tSide.pPlayer, sTreasure.c_str());
+        if (State().bLog)
+            AppendFile(State().sBase + "ModLog.txt", "  every bounty done; " + sTreasure + (bDropped ? " dropped" : " isn't a treasure class") + "\r\n");
+    }
 }
 
 // An event for the quest.event behaviours, from D2Game, which doesn't see the mod header: its fields, flat (0117). Each
@@ -12042,6 +12301,7 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
     QuestRetryDrops();   // 0342
     QuestRetryItems();   // 0345
     QuestRetryObjects();   // 0348
+    BountyEvent(nEvent, nLevelId, nDifficulty, szMonster, nSuperUnique);   // 0712
     const int nOuterEvent = gnQuestEvent;
     gnQuestEvent = nEvent;
     // the ItemUser and User commands act on the event's player (0176), as for an item he uses or an object he operates
