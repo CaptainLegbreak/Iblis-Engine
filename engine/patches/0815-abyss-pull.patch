@@ -1,0 +1,106 @@
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-27 12:52:46.677955621 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-27 12:49:46.741707319 -0800
+@@ -7179,9 +7179,11 @@
+ // - Server do 39 (D2R 0x1404576B0, verified since; written from its disassembly), Abyss's abysscenter and abyssexplode:
+ //   every Param1 frames (at least 1) the missile's damage, with its row's hit and result flags, to the units within
+ //   its Radius (D2R's formula column, engine/patches/0044; none, no pulse), units filter 0xA783 as D2R passes; result
+-//   flag 0x40 only on the first pulse, as D2R clears it after. Its callback (0x140464610) only deals the copied
+-//   damage: there is no pull toward the centre (engine/patches/0255, from the verified source). Left out: the hit
+-//   class D2R hands the damage, and its cast id.
++//   flag 0x40 only on the first pulse, as D2R clears it after. That flag is the pull: the hit moves the unit to the
++//   missile's spot, which D2R puts in the damage (engine/patches/0815, UNIT/SUnitDmg.cpp; 0255 had it doing nothing).
++//   Left out: its cast id.
++extern "C" int gnIblisPullX;
++extern "C" int gnIblisPullY;
+ extern "C" int IBLIS_MissileRadiusCalc(int nMissile);
+ static int __fastcall MISSMODE_SrvDo39_Abyss(D2GameStrc* pGame, D2UnitStrc* pMissile)
+ {
+@@ -7204,7 +7206,13 @@
+         damage.wResultFlags &= ~0x40;
+     else
+         IBLIS_WaveSet(pMissile, IBLIS_WaveGet(pMissile) | 4);
++    if (damage.wResultFlags & 0x40)
++    {
++        gnIblisPullX = CLIENTS_GetUnitX(pMissile);
++        gnIblisPullY = CLIENTS_GetUnitY(pMissile);
++    }
+     SKILLS_ApplyAreaDamage(pGame, pMissile, 0, 0, nRadius, &damage, 0xA783);
++    gnIblisPullX = gnIblisPullY = 0;
+     return MISSMODE_SrvDo01_BasicMissile(pGame, pMissile);
+ }
+ 
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-27 12:52:46.675170563 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-27 12:52:00.014786687 -0800
+@@ -3070,6 +3070,20 @@
+     return *pCache >= 0 && pUnit && pUnit->dwUnitType == UNIT_PLAYER && STATLIST_UnitGetStatValue(pUnit, *pCache, 0) > 0;
+ }
+ 
++// Iblis Engine (engine/patches/0815): D2R's result flag 0x40, a pull: the knockback mode with a point in place of the
++// attacker, so the unit is moved to the point and not away from him (3.1.1's Debug 0x140C1F9A0). D2R's damage record
++// carries the point (+0x13C, +0x140); 1.14d's has no room, so whoever deals such damage names it here while it does
++// (Abyss, MISSILES/MissMode.cpp). With none named the flag does nothing, as in 1.14d; D2R's takes the attacker's place,
++// which no row of its needs.
++extern "C" int gnIblisPullX;
++extern "C" int gnIblisPullY;
++int gnIblisPullX;
++int gnIblisPullY;
++static int SUNITDMG_IblisIsPull(D2DamageStrc* pDamage)
++{
++    return pDamage->wResultFlags & 0x40 && gnIblisPullX > 0 && gnIblisPullY > 0;
++}
++
+ void __fastcall SUNITDMG_ExecuteMissileDamage(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pUnit, D2DamageStrc* pDamage)
+ {
+     if (UNITS_GetRoom(pUnit) && DUNGEON_IsRoomInTown(UNITS_GetRoom(pUnit)))
+@@ -3116,6 +3130,10 @@
+         {
+             pDamage->wResultFlags = (unsigned short)(pDamage->wResultFlags & ~0x08 | 0x04);   // Iblis Engine (0442)
+         }
++        if (SUNITDMG_IblisIsPull(pDamage) && IBLIS_PlayerHitGuard(pUnit, "item_noknockback", &s_nNoKnockback))
++        {
++            pDamage->wResultFlags = (unsigned short)(pDamage->wResultFlags & ~0x40 | 0x04);   // Iblis Engine (0815)
++        }
+         if (pDamage->wResultFlags & 0x80)
+         {
+             D2StatListStrc* pStatList = STATLIST_GetStatListFromUnitAndState(pUnit, STATE_DODGE);
+@@ -3191,6 +3209,11 @@
+             StartModeID(pGame, pUnit, 0, 0x13, UNIT_GetType(pAttacker), !pAttacker ? -1 : pAttacker->dwUnitId, 0);
+             return;
+         }
++        else if (SUNITDMG_IblisIsPull(pDamage))   // Iblis Engine (0815)
++        {
++            PLRMODE_ChangeModeToCoords(pGame, pUnit, 0, 0x13, gnIblisPullX, gnIblisPullY, 0);
++            return;
++        }
+         else
+         {
+             if (pDamage->wResultFlags & 0x04)
+@@ -3232,6 +3255,10 @@
+                 pDamage->wResultFlags = wResultFlags & (unsigned short)(~0x08) | 0x04;
+             }
+         }
++        if (SUNITDMG_IblisIsPull(pDamage) && !MONSTERUNIQUE_TestMonModeFlag(pUnit->dwClassId, 0x0D))
++        {
++            pDamage->wResultFlags = (unsigned short)(pDamage->wResultFlags & ~0x40 | 0x04);   // Iblis Engine (0815): it can't be moved
++        }
+ 
+         MONSTERMODE_AddSandLeaperKnockback(pGame, pAttacker, pUnit, pDamage);
+ 
+@@ -3249,6 +3276,15 @@
+             D2GAME_ModeChange(pGame, &modeChange, 1);
+             return;
+         }
++
++        if (SUNITDMG_IblisIsPull(pDamage))   // Iblis Engine (0815)
++        {
++            MONSTERMODE_GetModeChangeInfo(pUnit, 0x0D, &modeChange);
++            modeChange.nX = gnIblisPullX;
++            modeChange.nY = gnIblisPullY;
++            D2GAME_ModeChange(pGame, &modeChange, 1);
++            return;
++        }
+ 
+         if (pDamage->wResultFlags & 0x10)
+         {

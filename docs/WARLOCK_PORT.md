@@ -478,11 +478,9 @@ field it adds, `D2MissileDataStrc::nIblisWave` (Include/IblisFlameWave.h has the
   Param1 frames (12) the missile's damage, with its row's hit and result flags, to the units within its Radius (unit
   filter 0xA783 as D2R passes); result flag 0x40 only on the first pulse, as D2R clears it after. The cast is
   1.14d's start 14 and do 28; `abysscenter`'s hit 11 is 1.14d's.
-- **No pull.** D2R's missiles.txt calls Param3/Param4 the "pull range", but they only feed the Radius formula (the
-  area the pulses reach, above). Read on 2026-12-06: do 39's per-unit callback (`0x140464610`) copies the damage and
-  calls the hit (`0x14044CE80`) and hit-recovery (`0x14044A9B0`) routines and nothing else, and Abyss's hit class
-  (221) is read nowhere in D2Game but a quest; nothing moves the units. An earlier note here said a pull was left out:
-  there is none to port.
+- **The pull** (engine/patches/0815): Param3/Param4, D2R's "pull range", feed the Radius, and the first pulse's result
+  flag 0x40 moves the units it hits to the missile's spot. Notes here from 2026-12-06 said nothing moved them; that
+  missed the flag's part in the hit reaction (Debug 91923 `0x140C1F9A0`).
 - **Checked** with `-testuse 402,0,0,0,0,0,0` and a temporary log: `abysscenter` lasts 50 frames (Range `par2`) and
   pulses at frames 0, 12, 24, 36, 48 (the first with result flags 0x45, then 0x05), then `abyssexplode` once.
 
@@ -884,7 +882,7 @@ from D2R build 93847's functions as Iblis-Resurrected matched them (2026-12-14):
 - **Client do 67** (`0x1401B6C00`, verified; `miasmaboltcloudmaker`) is 1.14d's do 67 with D2R's cast id and frame
   stamp: nothing to port (1.14d's `MISSILE_GetRemainingFrames` counts the frames flown, as D2R's elapsed count does).
 - Checked against sources verified since they were ported: server do 39 (Abyss: the code's old note of a pull left
-  out is gone, as its callback only deals damage), do 41 and its pulse (the Miasma clouds), client do 71 (Flame
+  out is gone, as its callback only deals damage; wrong, see 0815), do 41 and its pulse (the Miasma clouds), client do 71 (Flame
   Wave's lanes), server start 68 and server do 166: the ports do what the sources do, less D2R's hit class on the
   damage, its cast ids and its frame stamps.
 - Still without code: client do 77 (`heraldspawner`; 3.4's is `0x14012F750`, found but not read yet).
@@ -945,3 +943,4 @@ The Warlock's server functions read against Iblis-2R-Debug's matched sources; wh
 - **0813, The Warlock's demons as one pool.** Pet types with the same `pool` in pettype.txt share one limit, the highest of theirs, and all their pets count to it, as D2R's do (Debug 91923 `0x140D78D60`, `0x140D79090`): a new pet sends away the oldest of its own type, then the other types' (`0x140D79DD0`). Death Mark, Blood Boil, Engorge, Consume and Blood Oath take every pet of their type's pool, their own type first, on the server and the client; so do the client's check that a skill has its demon and Consume's end (`0x140D78980`). The engine did not read `pool`: each type had a limit of its own, those skills took the one type, and Consume's client start went by `group`, the column beside it. `group` still works as 1.14d's. The table tool now carries the column. **The mod's tables must be made again with `tools/resurrected_tables.py` for this to do anything.** Which types D2R's 3.4 table puts in a pool was not checked (no tables in the session). Left out: D2R keeps pets it restores with a loaded game past a limit of 0.
 
 - **0814, The powers Bind Demon gives.** A demon Bind Demon takes gets the monster modifiers the skill's calc2 to calc5 name, as D2R's does (Debug 91923 `0x140DE3EE0`): in 3.4's row extra strong from level 5, extra fast from 10, spectral hit from 15 and an aura from 20. One it already has is not given again. A plain monster gets a name seed first, which picks its aura. 3.4's function has not been compared, only its row.
+- **0815, Abyss's pull.** Abyss's first pulse moves the units it hits to its centre, as D2R's does: its row's result flag 0x40 is the knockback mode with the missile's spot as the place to go (Debug 91923 `0x140C1F9A0`, `0x140C459A0`). A monster with no knockback mode takes hit recovery instead, and so does a player with Cannot Be Knocked Back. The engine's notes said there was no pull; they were wrong, and are corrected. The flag does nothing for any other hit, as in 1.14d. D2R's shorter time between a player's hit reactions is not ported. 3.4's functions have not been compared, only its rows.
