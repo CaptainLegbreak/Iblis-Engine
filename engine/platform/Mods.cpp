@@ -406,6 +406,7 @@ struct Mod
     std::string sTownPortalArt;              // "townPortalArt": the objects.txt row its SkillTownPortal's portals are drawn as (0433)
     std::vector<std::string> aIdentifiedTypes;   // "identifiedTypes": itemtypes.txt codes always made identified (0356)
     std::string sSharedStashIn;         // "sharedStashIn": the objects.txt Name of the only object the shared pages open at (0542)
+    std::string sTrophyCase;            // "trophyCase": the objects.txt Name of the object that shows copies of items (0543)
     int nSharedStashPages = 0;          // "sharedStashPages": D2R's shared stash and its page count (IBLIS_ModSharedStashPages)
     struct AdvStashSlot { char szCode[5]; int nTab, nX, nY, nWidth, nHeight; };
     std::vector<AdvStashSlot> aAdvStash;   // "advancedStash": D2R's gem, material and rune tabs (IBLIS_ModAdvStash...)
@@ -1232,6 +1233,12 @@ void ReadManifest(Mod& tMod)
         if (pPages->eType != Json::Number || pPages->fValue < 0 || pPages->fValue > 16 || pPages->fValue != (int)pPages->fValue)
             Fail("The mod \"" + tMod.sId + "\": \"sharedStashPages\" in manifest.json is the number of shared stash pages, 0 to 16.");
         tMod.nSharedStashPages = (int)pPages->fValue;
+    }
+    if (const Json* pCase = tManifest.Get("trophyCase"))   // 0543
+    {
+        if (pCase->eType != Json::String || pCase->sValue.empty() || !tMod.nSharedStashPages)
+            Fail("The mod \"" + tMod.sId + "\": \"trophyCase\" in manifest.json is an object, by its objects.txt Name, beside \"sharedStashPages\".");
+        tMod.sTrophyCase = pCase->sValue;
     }
     if (const Json* pVault = tManifest.Get("sharedStashIn"))   // 0542
     {
@@ -4199,6 +4206,15 @@ extern "C" int IBLIS_ModIsVault(const char* szObject)
 {
     for (const auto& pMod : State().aMods)
         if (szObject && !pMod->sSharedStashIn.empty() && _stricmp(pMod->sSharedStashIn.c_str(), szObject) == 0)
+            return 1;
+    return 0;
+}
+
+// "trophyCase" (engine/patches/0543): whether an object, by its objects.txt Name, is one; with no name, whether there is any.
+extern "C" int IBLIS_ModIsTrophyCase(const char* szObject)
+{
+    for (const auto& pMod : State().aMods)
+        if (!pMod->sTrophyCase.empty() && (!szObject || _stricmp(pMod->sTrophyCase.c_str(), szObject) == 0))
             return 1;
     return 0;
 }
