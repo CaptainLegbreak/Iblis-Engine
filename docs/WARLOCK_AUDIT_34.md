@@ -203,7 +203,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | do 163 | (no 3.4 row) | `0x140457810` | - | verified source | not read |
 | do 164 | Cleave, Goatman Cleave | `0x140457CE0` | - | parked source, 0269 | read: the arc in 64 directions, as the engine's since 0269 |
 | do 165 | Eldritch Blast | `0x140458340` | - | 0265 (#573) | read: its hit skips block and dodge; fixed in 0265 |
-| do 166 | Echoing Strike, Blade Warp, Mirrored Blades | `0x140459040` | - | parked sources, 0260 | read: matches since 0263 apart from the blade index and cast ids. Against 3.1.1's Debug, 2026-12-27: echoing Strike's blades all aim at the target (0811) |
+| do 166 | Echoing Strike, Blade Warp, Mirrored Blades | `0x140459040` | - | parked sources, 0260 | read: matches since 0263 apart from the blade index and cast ids. Against 3.1.1's Debug, 2026-12-27: echoing Strike's blades all aim at the target (0811). Against 3.1.1's Debug, 2026-12-27: mirrored Blades with a bow or crossbow (0812) |
 | do 167 | Miasma Chains | `0x140459A50` | - | verified source | read: matches (the engine adds the target unit for its do 43) |
 | do 168 | Talic's Whirlwind | `0x140472250` | - | verified source | read (2026-12-14): calc3's chance against the unit's seed % 100, calc6's skill at calc2's level (`0x140472120`), then Whirlwind's do; matches |
 | do 169 | UberAncientsHeal | `0x140478CE0` | - | verified source | read (2026-12-14): life to calc1 percent of the maximum (at least 1, at most the maximum), never lowered; matches |
@@ -241,7 +241,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | do 101 | the Sigils | `0x1401FD9C0` | - (3.1.1's Debug matched) | ported, 0802 | as Debug 91923's `0x1408A0FB0` since 0802; 3.4's not compared |
 | do 102 | Engorge | `0x1401FE4B0` | - | ported (parked), 0803 | its pet callback `0x1401FE370` is the same code as 3.1.1's (Debug `0x1408A2110`): the missiles are the Warlock's, as the engine's since 0803; the do itself not read |
 | do 103 | Cleave | `0x1401FE8F0` | matched | none | matched in 2R: sets flag 0x40 only |
-| do 104 | Echoing Strike, Blade Warp, Mirrored Blades | `0x1401FEE80` | - | none | not read |
+| do 104 | Echoing Strike, Blade Warp, Mirrored Blades | `0x1401FEE80` | - | none | not read. Against 3.1.1's Debug, 2026-12-27: mirrored Blades with a bow or crossbow (0812) |
 | do 105 | Blood Boil | `0x1401FF520` | - (3.1.1's Debug matched) | ported | Debug 91923's (`0x1408A1F70`, `0x1408A3100`) read, 2026-12-27: it also sets each burst's Radius by the demon's size (cltcalc1-3), for the HD effect; not ported, as 1.14d's client missiles have none |
 | do 106 | Bind Demon | `0x1401BD3E0` | - (3.1.1's Debug matched) | 0801 | ported from Debug 91923's `0x140707000`; 3.4's not compared |
 | do 108 | Charged Bolt Disk | `0x1401FC1E0` | - | ported | not read |
