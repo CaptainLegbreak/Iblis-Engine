@@ -573,7 +573,8 @@ spot min / max / bonus; a random and a progressive bonus. Each think:
   once. One action is picked (`0x1405D3390`; a random pick weighted by score, or the best first when the skill choose
   type is 0) and run (`0x1405D41B0`, `0x1405D3DA0`): a melee skill walks or runs to its target first, a ranged one
   backs off inside the band's minimum or closes in from outside it. The same skill on the same target is used again
-  (scored at once) for up to 25 thinks in a row while the target is still a candidate, rechecked every sixth think.
+  (scored at once) for up to 25 thinks in a row while the target is still a candidate, rechecked every sixth think
+  (wrong: only while the pet walks to it; engine/patches/0804, below).
 - **Auras** (aitype 6; the Tainted's Resist Fire) stay on: the pet's right skill is set to it.
 
 Not ported: the skill gather types 1 and 2 (the pet's whole skill list; the demons use 0, their monstats skills), the
@@ -586,6 +587,28 @@ lives in the AI control's three parameters.
   the dummy, each kept for a run of thinks; the Tainted cast Fire Ball from 3-4 subtiles; the Defiler cast Health Link
   three times and otherwise followed; no faults. The tick's own target search idles a monster with no target in
   sight, so the AI's table entry has none (it finds its own); all 14 replay cases identical.
+
+### How the demons choose, against D2R's source (engine/patches/0804)
+
+Iblis-2R-Debug has the Debug build's whole AiPet.cpp (91923) matched. Read against it, 0076 differed in these points, now
+D2R's. (2026-12-27, Claude. 93847's verified `0x1405D3390` has the same fallback; 3.4's `0x1404BC9C0`, which runs an
+action, is another version than 3.1.1's and has no source yet.)
+
+- **A used skill isn't kept.** D2R keeps a chosen skill for the next think only while the pet walks to its target, or when
+  the skill has the repeat flag. 0076 kept it after its use too, up to 25 times in a row, so a demon used one skill over and
+  over. (`0x140F05760`)
+- **Its target** is checked alone, against the kept skill's kind; every sixth think it must be the one chosen afresh.
+- **A buff** (aitype 1) is never tried at an enemy: it waits for a think without a target.
+- **The plain attack** or the skill Attack is the fallback when the rolled skill can't be used, not the first skill listed.
+- **The way to a target:** at a run when the monster can, with three more tries round what is in the way.
+- **With no target**, the pet steps off a spot a missile covers (collision mask 0x40).
+- aip2(H)'s flag 1 (don't prefer the strongest) and aip3(N) (skill levels with bonuses) are read.
+- Aitype 8 (heals) is new; 12 (drains: not under 25 percent drain, sooner when hurt) and 13 (leaps: not within reach, to the
+  enemy nearest the owner when hurt or crowded) are scored as D2R's.
+- **Still not ported:** aitype 7 (teleports), corpse targets, buffs for the owner and other pets, summons' pet limits,
+  gather types 1 and 2, the swarm cutoff, progressive skills, and the level's sight range for a melee target.
+- **Checked:** the AI compiled with stand-ins for the game, before and after, over 400 thinks beside two enemies: before, one
+  skill 374 times of 395; after, the attack and three skills 76 to 116 times each. Not checked in play.
 
 ## The Colossal Ancients (engine/patches/0083)
 
