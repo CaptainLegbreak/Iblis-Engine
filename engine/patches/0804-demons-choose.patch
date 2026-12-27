@@ -1,0 +1,360 @@
+diff -ruN a/Source/D2Game/Ai/AiThink4.cpp b/Source/D2Game/Ai/AiThink4.cpp
+--- a/Source/D2Game/Ai/AiThink4.cpp	2026-12-27 11:13:40.365481578 -0800
++++ b/Source/D2Game/Ai/AiThink4.cpp	2026-12-27 11:13:37.634084786 -0800
+@@ -10275,7 +10275,9 @@
+ // from its D2R code (docs/WARLOCK_PORT.md, "The demons' AI"). Each think: follow an owner who is too far; outside
+ // town, list the pet's skills (and its plain attack), find candidate targets around it, score every skill against
+ // its kind of target (skills.txt aitype/aibonus, the monster's aip1-aip7 read as D2R's twenty pet parameters) and run
+-// one, the same skill on the same target again for up to 25 thinks in a row; otherwise follow the owner.
++// one; otherwise follow the owner. A chosen skill is kept, for up to 25 thinks, while the pet walks to its target;
++// once used, the pet chooses again (a skill with the repeat flag aside).
++// Checked against the Debug build's own AiPet.cpp (91923, matched in Iblis-2R-Debug) in engine/patches/0804.
+ #include <string.h>
+ int __fastcall AIUTIL_GetThreat(D2UnitStrc* pUnit); // 0x005DC920
+ 
+@@ -10305,6 +10307,8 @@
+     int nRangedBonus;  // aip6(H)
+     int nRandom;       // aip7: a random part of every score
+     int nLife;         // the pet's life in percent
++    int nOwnerLife;    // its owner's (0804)
++    int bSkillBonuses; // aip3(N): its skills' levels with their bonuses (0804)
+ };
+ 
+ struct IblisPetAction
+@@ -10326,6 +10330,8 @@
+     D2UnitStrc* pCluster;  // area skills (aitype 3, 11)
+     D2UnitStrc* pLink;     // links (aitype 2): the nearest enemy not yet linked
+     D2UnitStrc* pThreat;
++    D2UnitStrc* pByOwner;  // the nearest to the owner (aitype 7, 13; 0804)
++    D2UnitStrc* pHealOwner;   // the owner, for a heal (0804)
+     int nNearOwner;
+     int nNear;
+     int nVeryNear;
+@@ -10338,7 +10344,6 @@
+ {
+     unsigned int nFlags;
+     D2UnitStrc* pOwner;
+-    D2UnitStrc* pCurrent;
+     IblisPetParams* pParams;
+     int nLinkState;
+     IblisPetTargets* pTargets;
+@@ -10398,6 +10403,9 @@
+     const int bClear = DUNGEON_IsRoomInTown(UNITS_GetRoom(pPet)) || pTarget->dwUnitType != UNIT_MONSTER || !UNITS_TestCollisionWithUnit(pPet, pTarget, 4);
+     if (pSearch->pOwner && nOwnerDistance < 100)
+         ++pTargets->nNearOwner;
++    if (pSearch->pOwner && (pSearch->nFlags & 0x10)
++        && (!pTargets->pByOwner || nOwnerDistance < IBLISPET_Distance(pSearch->pOwner, pTargets->pByOwner)))
++        pTargets->pByOwner = pTarget;
+     ++pTargets->nCandidates;
+     if (nDistance < 100)
+         ++pTargets->nNear;
+@@ -10405,7 +10413,7 @@
+         ++pTargets->nVeryNear;
+ 
+     const int nKind = IBLISPET_TargetKind(pTarget);
+-    if (pSearch->nFlags && nKind > 0)
++    if (pSearch->nFlags && nKind > 0 && !(pParams->nFlags & 1))
+     {
+         const int nScore = nKind + AIUTIL_GetThreat(pTarget);
+         if (!pTargets->pThreat || nScore > IBLISPET_TargetKind(pTargets->pThreat) + AIUTIL_GetThreat(pTargets->pThreat))
+@@ -10416,10 +10424,10 @@
+     {
+         if (!pTargets->pNearest)
+             pTargets->pNearest = pTarget;
+-        else if (pTargets->pNearest != pSearch->pCurrent)
++        else
+         {
+             const int nOld = IBLISPET_Distance(pPet, pTargets->pNearest);
+-            if ((nDistance >= pParams->nMeleeMin && nDistance <= pParams->nMeleeMax && (pTarget == pSearch->pCurrent || pTarget == pTargets->pThreat)) || nDistance < nOld)
++            if ((nDistance >= pParams->nMeleeMin && nDistance <= pParams->nMeleeMax && pTarget == pTargets->pThreat) || nDistance < nOld)
+                 pTargets->pNearest = pTarget;
+         }
+     }
+@@ -10432,12 +10440,12 @@
+     {
+         if (!pTargets->pRanged)
+             pTargets->pRanged = pTarget;
+-        else if (pTargets->pRanged != pSearch->pCurrent)
++        else
+         {
+             const int nOld = IBLISPET_Distance(pPet, pTargets->pRanged);
+             const int bOldInBand = nOld >= pParams->nRangedMin && nOld <= pParams->nRangedMax;
+             if (nDistance >= pParams->nRangedMin && nDistance <= pParams->nRangedMax
+-                && (pTarget == pSearch->pCurrent || pTarget == pTargets->pThreat || !bOldInBand || nDistance < nOld))
++                && (pTarget == pTargets->pThreat || !bOldInBand || nDistance < nOld))
+                 pTargets->pRanged = pTarget;
+         }
+     }
+@@ -10448,7 +10456,7 @@
+         int nY = (CLIENTS_GetUnitY(pPet) - CLIENTS_GetUnitY(pTarget)) / 8 + 4;
+         nX = nX < 0 ? 0 : nX > 7 ? 7 : nX;
+         nY = nY < 0 ? 0 : nY > 7 ? 7 : nY;
+-        pSearch->aGridCount[nX][nY] += pTarget == pSearch->pCurrent ? 2 : 1;
++        ++pSearch->aGridCount[nX][nY];
+         if (!pSearch->aGridUnit[nX][nY] || nDistance < pSearch->aGridDistance[nX][nY])
+         {
+             pSearch->aGridUnit[nX][nY] = pTarget;
+@@ -10462,25 +10470,29 @@
+     return 0;
+ }
+ 
+-// D2R 0x1405D4960: the candidate targets of a think (flags by the kinds of the pet's skills, 0x1405D5AE0).
+-static void IBLISPET_FindTargets(D2GameStrc* pGame, D2UnitStrc* pPet, D2UnitStrc* pOwner, IblisPetParams* pParams, unsigned int nFlags, D2UnitStrc* pCurrent, int nLinkState, IblisPetTargets* pTargets)
++// D2R 0x1405D4960: the candidate targets of a think (flags by the kinds of the pet's skills, 0x1405D5AE0). With pOnly,
++// that unit alone is rated: whether the pet's target still is one (0804).
++static void IBLISPET_FindTargets(D2GameStrc* pGame, D2UnitStrc* pPet, D2UnitStrc* pOwner, IblisPetParams* pParams, unsigned int nFlags, D2UnitStrc* pOnly, int nLinkState, IblisPetTargets* pTargets)
+ {
+     memset(pTargets, 0, sizeof(*pTargets));
+     IblisPetSearch tSearch;
+     memset(&tSearch, 0, sizeof(tSearch));
+     tSearch.nFlags = nFlags;
+     tSearch.pOwner = pOwner;
+-    tSearch.pCurrent = pCurrent;
+     tSearch.pParams = pParams;
+     tSearch.nLinkState = nLinkState;
+     tSearch.pTargets = pTargets;
++    pTargets->pHealOwner = pOwner;
+ 
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pPet);
+     if (!pRoom)
+         return;
+     D2ActiveRoomStrc** ppRooms = 0;
+     int nRooms = 0;
+-    DUNGEON_GetAdjacentRoomsListFromRoom(pRoom, &ppRooms, &nRooms);
++    if (pOnly)
++        IBLISPET_RateTarget(pGame, pPet, pOnly, &tSearch);
++    else
++        DUNGEON_GetAdjacentRoomsListFromRoom(pRoom, &ppRooms, &nRooms);
+     for (int i = 0; i < nRooms; ++i)
+     {
+         for (D2UnitStrc* pTarget = ppRooms[i]->pUnitFirst; pTarget; pTarget = pTarget->ptRoomNext)
+@@ -10561,8 +10573,16 @@
+         nScore += pTargets->nCandidates < 3 ? -10 : pTargets->nCandidates * 2 - 6;
+         pAction->nScore = nScore - (pTargets->nVeryNear ? 10 : 0) + IBLISPET_Roll(pPet, pParams->nRandom);
+         return;
+-    case 4:
+     case 12:
++        // a drain: not from a monster that gives less than 25 percent, sooner the less life the pet has (0804)
++        if (pAction->pTarget && pAction->pTarget->dwUnitType == UNIT_MONSTER && pAction->pTarget->dwClassId < (unsigned int)sgptDataTables->nMonStatsTxtRecordCount
++            && sgptDataTables->pMonStatsTxt[pAction->pTarget->dwClassId].nDrain[pGame->nDifficulty] < 25)
++        {
++            pAction->nScore = IBLISPET_SCORE_NEVER;
++            return;
++        }
++        nScore += pParams->nLife < 50 ? 10 : pParams->nLife < 75 ? 5 : 0;
++    case 4:
+         pAction->nScore = nScore + (nDistance >= pParams->nMeleeMax / 2 ? 0 : 10) + pParams->nMeleeBonus + IBLISPET_Roll(pPet, pParams->nRandom);
+         return;
+     case 5:
+@@ -10571,9 +10591,29 @@
+         nScore -= pTargets->nVeryNear > 0 ? 5 : 0;
+         pAction->nScore = nScore + pParams->nRangedBonus + IBLISPET_Roll(pPet, pParams->nRandom);
+         return;
+-    case 13:
++    case 8:
++    {
++        // a heal: the pet's own from 66 percent of its life down, else its owner's when the skill may target an ally (0804)
++        const int bOwner = pParams->nLife > 66;
++        if (bOwner && (!pSkillsTxt || !(pSkillsTxt->nFlags[3] & 4) || !pTargets->pHealOwner || pParams->nOwnerLife > 66))
++        {
++            pAction->nScore = IBLISPET_SCORE_NEVER;
++            return;
++        }
++        nScore += 20 + ((bOwner ? pParams->nOwnerLife : pParams->nLife) < 33 ? 20 : 0);
++        pAction->pTarget = bOwner ? pTargets->pHealOwner : pPet;
+         pAction->nScore = nScore + IBLISPET_Roll(pPet, pParams->nRandom);
+         return;
++    }
++    case 13:
++        // a charge or leap: not at a target within reach, sooner at one past the melee band (0804)
++        if (pAction->pTarget && UNITS_IsInMeleeRange(pPet, pAction->pTarget, 0))
++        {
++            pAction->nScore = IBLISPET_SCORE_NEVER;
++            return;
++        }
++        pAction->nScore = nScore + (nDistance > pParams->nMeleeMax ? 10 : 0) + IBLISPET_Roll(pPet, pParams->nRandom);
++        return;
+     default:
+         pAction->nScore = IBLISPET_SCORE_NEVER;
+         return;
+@@ -10584,8 +10624,24 @@
+ static void IBLISPET_ScoreForTargets(D2GameStrc* pGame, D2UnitStrc* pPet, IblisPetParams* pParams, IblisPetTargets* pTargets, IblisPetAction* pAction)
+ {
+     D2UnitStrc* pTarget = 0;
++    if (pAction->nKind == 13 && (pParams->nLife < 50 || pTargets->nNear > 3) && pTargets->pByOwner && pTargets->nNearOwner < 4)
++    {
++        // hurt or crowded, it leaps to the enemy nearest its owner (0804)
++        IblisPetAction tAction = *pAction;
++        tAction.pTarget = pTargets->pByOwner;
++        IBLISPET_Score(pGame, pPet, pParams, pTargets, &tAction);
++        if (tAction.nScore != IBLISPET_SCORE_NEVER)
++        {
++            *pAction = tAction;
++            pAction->nScore += 20;
++            return;
++        }
++    }
+     switch (pAction->nKind)
+     {
++    case 8:
++        IBLISPET_Score(pGame, pPet, pParams, pTargets, pAction);
++        return;
+     case 1: pTarget = pPet; break;
+     case 2: pTarget = pTargets->pLink; break;
+     case 3: case 11: pTarget = pTargets->pCluster; break;
+@@ -10600,6 +10656,29 @@
+     IBLISPET_Score(pGame, pPet, pParams, pTargets, pAction);
+ }
+ 
++// Iblis Engine (engine/patches/0804): the way to a target, D2R's 0x140F00250 (Debug 91923): at a run from more than 6
++// subtiles when its monstats2 row has the mode, and past what stands in the way by trying three other ways round.
++static int IBLISPET_MoveTo(D2GameStrc* pGame, D2UnitStrc* pPet, D2UnitStrc* pTarget, int nDistance)
++{
++    static const int anTries[4][2] = { { 0, 0 }, { 0, 100 }, { 15, 100 }, { 1, 100 } };
++    D2MonStats2Txt* pMonStats2Txt = UNITS_GetMonStats2TxtRecordFromMonsterId(pPet->dwClassId);
++    const int bRun = nDistance > 36 && pMonStats2Txt && (pMonStats2Txt->nModeFlags[1] & 0x80);
++    for (int i = 0; i < 4; ++i)
++    {
++        AITACTICS_SetAiParam(pPet, anTries[i][0], 0, (unsigned char)anTries[i][1]);
++        if (bRun ? AITACTICS_RunToTargetUnit(pGame, pPet, pTarget) : AITACTICS_WalkToTargetUnit(pGame, pPet, pTarget))
++        {
++            // it thinks again within 50 frames, however long the way
++            const int nNext = EVENT_GetEventFrame(pGame, pPet, EVENTTYPE_AITHINK);
++            if (nNext <= 0 || nNext > (int)pGame->dwGameFrame + 50)
++                EVENT_SetEvent(pGame, pPet, EVENTTYPE_AITHINK, pGame->dwGameFrame + 50, 0, 0);
++            return 1;
++        }
++        D2GAME_EVENTS_Delete(pGame, pPet, EVENTTYPE_AITHINK, 0);
++    }
++    return 0;
++}
++
+ // D2R 0x1405D3DA0: moves the pet for a chosen action; 0 a move started, 1 no move needed, 2 no move possible.
+ static int IBLISPET_MoveFor(D2GameStrc* pGame, D2UnitStrc* pPet, IblisPetParams* pParams, IblisPetAction* pAction)
+ {
+@@ -10613,9 +10692,7 @@
+     case 12:
+         if (nDistance <= 16 && UNITS_IsInMeleeRange(pPet, pTarget, 0))
+             return 1;
+-        if (nDistance > 36 ? AITACTICS_RunToTargetUnit(pGame, pPet, pTarget) : AITACTICS_WalkToTargetUnit(pGame, pPet, pTarget))
+-            return 0;
+-        return 2;
++        return IBLISPET_MoveTo(pGame, pPet, pTarget, nDistance) ? 0 : 2;
+     case 5:
+     case 11:
+         if (nDistance <= pParams->nRangedMax && !UNITS_TestCollisionWithUnit(pPet, pTarget, 4))
+@@ -10627,9 +10704,7 @@
+                 return 0;
+             return 2;
+         }
+-        if (nDistance > 36 ? AITACTICS_RunToTargetUnit(pGame, pPet, pTarget) : AITACTICS_WalkToTargetUnit(pGame, pPet, pTarget))
+-            return 0;
+-        return 2;
++        return IBLISPET_MoveTo(pGame, pPet, pTarget, nDistance) ? 0 : 2;
+     }
+     return 1;
+ }
+@@ -10673,8 +10748,14 @@
+     }
+     if (pAction->pTarget && IBLISPET_IsValidTarget(pGame, pPet, pAction->pTarget) && !(pAction->nKind == 2 && (pParams->nFlags & 2)))
+         *ppTarget = pAction->pTarget;
+-    *pRepeat = pLast == pAction ? pAction->nRepeat + 1 : 0;
+-    *pLastSkill = pAction->bAttack ? IBLISPET_ATTACK : pAction->nSkillId;
++    // the action is kept for the next think while the pet is on its way to the target, or when its skill repeats
++    // (skills.txt repeat); one that has been used is not, and the pet chooses again (0804)
++    D2SkillsTxt* pSkillsTxt = pAction->bAttack ? 0 : SCMD_GetSkillsTxtRecord(pAction->nSkillId);
++    if (nMove == 0 || (pSkillsTxt && (pSkillsTxt->nFlags[1] & 8)))
++    {
++        *pRepeat = pLast == pAction ? pAction->nRepeat + 1 : 0;
++        *pLastSkill = pAction->bAttack ? IBLISPET_ATTACK : pAction->nSkillId;
++    }
+     return 1;
+ }
+ 
+@@ -10698,7 +10779,7 @@
+         }
+         nTotal += pAction->nScore > 1 ? pAction->nScore : 1;
+         anWeights[i] = nTotal;
+-        if (pAction->bAttack || !pFallback)
++        if (pAction->bAttack || (!pFallback && !pAction->nSkillId))   // the plain attack, or the skill Attack (0804)
+             pFallback = pAction;
+     }
+     if (nTotal > 0)
+@@ -10768,7 +10849,7 @@
+         if (nSkillId < 0 || nSkillId >= sgptDataTables->nSkillsTxtRecordCount)
+             continue;
+         D2SkillStrc* pSkill = SKILLS_GetSkillById(pPet, nSkillId, -1);
+-        const int nLevel = pSkill ? SKILLS_GetSkillLevel(pPet, pSkill, 1) : 0;
++        const int nLevel = pSkill ? SKILLS_GetSkillLevel(pPet, pSkill, pParams->bSkillBonuses) : 0;
+         if (nLevel <= 0)
+             continue;
+         D2SkillsTxt* pSkillsTxt = SCMD_GetSkillsTxtRecord(nSkillId);
+@@ -10818,17 +10899,20 @@
+ 
+     IblisPetTargets tTargets;
+     unsigned int nKinds = 0;
++    if (!pCurrent)
++        pLast = 0;
+     if (pCurrent)
+     {
+-        // every sixth think the target is chosen afresh; otherwise it stays while it is still a candidate
+-        nKinds = IBLISPET_GetSkillKinds(pParams, aActions, nActions);
++        // every sixth think it must be the one chosen afresh; otherwise it stays while it can be a target of the kept
++        // action, or of any when none is kept
++        nKinds = pLast ? IBLISPET_GetSkillKinds(pParams, pLast, 1) : IBLISPET_GetSkillKinds(pParams, aActions, nActions);
+         if (nKinds)
+         {
+             if (++nCounter > 5)
+                 nCounter = 0;
+             IBLISPET_FindTargets(pGame, pPet, pOwner, pParams, nKinds, nCounter ? pCurrent : 0, nLinkState, &tTargets);
+             if (tTargets.pNearest != pCurrent && tTargets.pRanged != pCurrent && tTargets.pCluster != pCurrent
+-                && tTargets.pLink != pCurrent && tTargets.pThreat != pCurrent)
++                && tTargets.pLink != pCurrent && tTargets.pByOwner != pCurrent)
+             {
+                 pCurrent = 0;
+                 pLast = 0;
+@@ -10853,6 +10937,8 @@
+             IBLISPET_FindTargets(pGame, pPet, pOwner, pParams, 0, 0, nLinkState, &tTargets);
+             for (int i = 0; i < nActions; ++i)
+             {
++                if (aActions[i].nKind == 1)
++                    continue;   // a buff isn't for this target; it waits for a think without one, as in D2R (0804)
+                 aActions[i].pTarget = pCurrent;
+                 IBLISPET_Score(pGame, pPet, pParams, &tTargets, &aActions[i]);
+             }
+@@ -10860,12 +10946,25 @@
+     }
+     else
+     {
++        // with no target, it steps off a spot a missile covers (D2R's collision mask 0x40, 1.14d's missiles; 0804)
++        D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pPet);
++        const int nX = CLIENTS_GetUnitX(pPet);
++        const int nY = CLIENTS_GetUnitY(pPet);
++        if (pRoom && COLLISION_CheckMaskWithPattern(pRoom, nX, nY, PATH_GetUnitCollisionPattern(pPet), 0x40)
++            && AITACTICS_WanderToTarget(pGame, pPet, pPet, 5))
++        {
++            IBLISPET_Remember(pAiControl, 0, -1, 0, nCounter);
++            return 1;
++        }
+         IBLISPET_FindTargets(pGame, pPet, pOwner, pParams, IBLISPET_GetSkillKinds(pParams, aActions, nActions), 0, nLinkState, &tTargets);
+         for (int i = 0; i < nActions; ++i)
+             IBLISPET_ScoreForTargets(pGame, pPet, pParams, &tTargets, &aActions[i]);
+     }
+ 
+-    D2UnitStrc* pNewTarget = pCurrent;
++    // what it does this think is what it remembers (0804)
++    D2UnitStrc* pNewTarget = 0;
++    nLastSkill = -1;
++    nRepeat = 0;
+     int bActed = 0;
+     if (pParams->nPickMode == 1)
+         bActed = IBLISPET_Pick(pGame, pPet, pParams, aActions, nActions, &pNewTarget, &nLastSkill, &nRepeat, pLast);
+@@ -10922,6 +11021,8 @@
+     tParams.nRangedBonus = IBLISPET_AIP(17);
+     tParams.nRandom = IBLISPET_AIP(18);
+     tParams.nLife = AIUTIL_GetLifePercentage(pPet);
++    tParams.nOwnerLife = pOwner ? AIUTIL_GetLifePercentage(pOwner) : 0;
++    tParams.bSkillBonuses = IBLISPET_AIP(7) != 0;
+ #undef IBLISPET_AIP
+ 
+     if (pOwner && IBLISPET_Distance(pPet, pOwner) > tParams.nFollow && IBLISPET_FollowOwner(pGame, pPet, pOwner, &tParams))
