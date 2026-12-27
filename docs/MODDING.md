@@ -2125,7 +2125,8 @@ Everything is in blocks of 8 tiles from the level's corner; a level can have 204
   `SubTheme` of the level it is `like` (0708).
 - Keep to pieces with no quest in them, but for these: in a mod's game mode the Cairn Stones (160), the Tree of Inifuss (161) and Cain's cage in
   Tristram are only scenery. The stones stand lit with no portal, and the cage is open and empty (0707). The tower's tome (162) tells its tale, and the
-  Countess's death opens her chest; neither counts for the campaign's quest (0708).
+  Countess's death opens her chest; neither counts for the campaign's quest (0708). Andariel's death opens a portal to the mode's town, and the Malus's
+  stand in the Barracks is empty (0709).
 
 **Areas** (engine/patches/0705-wild-areas.patch). One wilderness can hold several areas with no wall between them:
 
@@ -2167,13 +2168,17 @@ The manifest's `"dungeons"` (engine/patches/0706-dungeons-waypoints.patch) makes
 ```
 
 - `like` is the levels.txt `Name` of one of Diablo II's dungeons. The level has its special rooms (Act I's caves and crypts: the Den's hall, the Cave's way
-  down, Coldcrow's and Bonebreak's rooms, the Mausoleum's chest), its monsters, their numbers and its bosses. `levels` are its monster levels.
+  down, Coldcrow's and Bonebreak's rooms, the Mausoleum's chest; and since 0709 the Monastery's: the Barracks' forge, the Jail's and the Catacombs'
+  waypoints and ways on), its monsters, their numbers and its bosses. `levels` are its monster levels.
 - The level still needs its row in levels.txt (the look, the size, the objects), in lvlmaze.txt, whose `Level` may name it, and in the act's `"levels"`.
 - Doors are Diablo II's: a door tile's style is the number of the `Vis` and `Warp` columns it uses. In a wilderness: piece 52 (the Den's) is `Vis5`/`Warp5` 2
   with file 0; piece 51 (the Cave's) is `Vis6`/`Warp6` 3 with file 1; the graveyard, 108, has the Crypt at `Vis0`/`Warp0` 6 and the Mausoleum at
   `Vis1`/`Warp1` 7; the Forgotten Tower, 163, is `Vis2`/`Warp2` 10. The way back up is `Vis0` with `Warp0` 4 in a cave and 8 in a crypt.
 - Where a level lies (`OffsetX`, `OffsetY`) has a limit: the minimap can draw only places whose X and Y come to under 8190 together and are less than
   4095 apart. Past it the game stops, as 1.14d's own does.
+- A level like "Act 1 - Barracks" lies against the cloister it names in `Vis0` with a `Warp0` of -1, a level like "Act 1 - Courtyard 1", wherever its row puts
+  it (0709). Give that one's lvlprest.txt row 1.14d's three files; `"door"` in its `"dungeons"` entry, "west", "north" or "east", says which side the
+  Barracks are on. Without it the side is random, as in Act I. Leave some 150 tiles free there.
 - In a mod's game mode ("Modes") the waypoint panel has one page, the mode's levels and areas by their waypoint numbers, nine at most, and no tabs to
   the campaign's acts. The mode's town is on it from the first waypoint used. Kills there count for none of the campaign's quests.
 
