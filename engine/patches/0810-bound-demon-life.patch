@@ -1,0 +1,22 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 11:33:47.022374635 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 11:33:44.313232766 -0800
+@@ -4993,6 +4993,18 @@
+     SKILLS_ClearMonsterMinionOwnership(pTarget);
+     D2GAME_SetSummonPassiveStats(pGame, pUnit, pTarget, nSkillId, nSkillLevel, 0);
+     IBLIS_ApplyBoundLifeCap(pGame, pTarget);
++    // As Debug 91923's 0x140DE3EE0 (engine/patches/0810): a demon above its master's level comes down to it, and its
++    // regeneration goes by the life it now has (its monster's DamageRegen); none when calc7 is 1, or, when calc7 is 0,
++    // for a champion, a unique, a superunique or a minion. Before, it kept what it had with its uncapped life.
++    const int nMasterLevel = STATLIST_UnitGetStatValue(pUnit, STAT_LEVEL, 0);
++    if (STATLIST_UnitGetStatValue(pTarget, STAT_LEVEL, 0) > nMasterLevel)
++        STATLIST_SetUnitStat(pTarget, STAT_LEVEL, nMasterLevel, 0);
++    const int nRegenKind = SKILLS_IblisExtraCalc(pUnit, nSkillId, nSkillLevel, 7);
++    D2MonStatsTxt* pMonStatsTxt = DATATBLS_GetMonStatsTxtRecord(pTarget->dwClassId);
++    if (nRegenKind == 1 || (!nRegenKind && MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 0x1F)))
++        STATLIST_SetUnitStat(pTarget, STAT_HPREGEN, 0, 0);
++    else if (pMonStatsTxt)
++        STATLIST_SetUnitStat(pTarget, STAT_HPREGEN, (int)(((long long)STATLIST_GetMaxLifeFromUnit(pTarget) * pMonStatsTxt->nDamageRegen) >> 12), 0);
+     PLAYERPETS_AddSummonedPet(pGame, pUnit, pTarget, nPetType, SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwPetMax, nSkillId, nSkillLevel));
+     D2GAME_UpdateSummonAI(pGame, pTarget, 0, pUnit->dwNodeIndex);
+     PATH_RefreshCollisionPattern(pTarget);
