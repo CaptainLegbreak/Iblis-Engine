@@ -1,0 +1,12 @@
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-27 10:53:31.306827626 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-27 10:53:28.700416741 -0800
+@@ -3432,7 +3432,7 @@
+         D2MissileStrc tParams;
+         memset(&tParams, 0, sizeof(tParams));
+         tParams.dwFlags = 0x421;
+-        tParams.pOwner = pPetUnit;
++        tParams.pOwner = pUnit;   // the Warlock, as D2R's callback (Debug 91923 0x1408A2110; 3.4's 0x1401FE370 is the same code); the pet before 0803
+         tParams.pOrigin = pTarget;
+         tParams.nX = nX;
+         tParams.nY = nY;

@@ -239,10 +239,10 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | do 99 | Ring of Fire | `0x1401FDC50` | - | ported | not read |
 | do 100 | Flame Wave | `0x1401FDF20` | - | ported | not read |
 | do 101 | the Sigils | `0x1401FD9C0` | - (3.1.1's Debug matched) | ported, 0802 | as Debug 91923's `0x1408A0FB0` since 0802; 3.4's not compared |
-| do 102 | Engorge | `0x1401FE4B0` | - | ported (parked) | not read |
+| do 102 | Engorge | `0x1401FE4B0` | - | ported (parked), 0803 | its pet callback `0x1401FE370` is the same code as 3.1.1's (Debug `0x1408A2110`): the missiles are the Warlock's, as the engine's since 0803; the do itself not read |
 | do 103 | Cleave | `0x1401FE8F0` | matched | none | matched in 2R: sets flag 0x40 only |
 | do 104 | Echoing Strike, Blade Warp, Mirrored Blades | `0x1401FEE80` | - | none | not read |
-| do 105 | Blood Boil | `0x1401FF520` | - | ported | not read |
+| do 105 | Blood Boil | `0x1401FF520` | - (3.1.1's Debug matched) | ported | Debug 91923's (`0x1408A1F70`, `0x1408A3100`) read, 2026-12-27: it also sets each burst's Radius by the demon's size (cltcalc1-3), for the HD effect; not ported, as 1.14d's client missiles have none |
 | do 106 | Bind Demon | `0x1401BD3E0` | - (3.1.1's Debug matched) | 0801 | ported from Debug 91923's `0x140707000`; 3.4's not compared |
 | do 108 | Charged Bolt Disk | `0x1401FC1E0` | - | ported | not read |
 | do 109 | Eldritch Blast | `0x1401FF7E0` | matched (2R) | ported, 0284 | read from 2R's verified source (2026-12-22): on the periodic run, the cltmissilea ring (its velocity plus cltcalc1, as do 25), then the unit's flag 0x40 put back as it was (0284); matches |
@@ -272,7 +272,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | client do 71, 73 | flamewave, flamewaveunveiling | `0x14012ED00`, `0x14012EA30` | - | ported | not read |
 | client do 74 | binddemonchannel, miasmachainscloud | `0x14012F310` | - | 0255 | not read in 3.4 (verified 93847 source) |
 | client do 75 | echoingstrike | `0x14012F3B0` | - | 0255 | not read in 3.4 |
-| client do 76 | miasmachains | `0x14012F610` | - | 0255 (its follow) | not read |
+| client do 76 | miasmachains | `0x14012F610` | source in 2R's refs | 0255 (its follow) | read, 2026-12-27: while its data +0x3C is 1 it moves first and follows its home only when `0x1402D8A00` (no source) allows. The engine's chain has no home until it hits (client hit 65), which its row's missing ClientCol makes rare, so the two should look alike; left as it is |
 | client do 77 | heraldspawner | `0x14012F750` | - | none | not read |
 | client hit 5 | echoingstrike | `0x1401257E0` | matched | 0268 (#576) | matched in 2R; ported: the client blade turns at walls as the server's |
 | client hit 65 | miasmachains | `0x14012F5E0` | matched | 0255 | matched in 2R: binds the chain to the hit unit; matches |
