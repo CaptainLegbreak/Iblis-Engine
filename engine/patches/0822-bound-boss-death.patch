@@ -1,0 +1,15 @@
+diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 15:53:01.338626813 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 15:52:59.581897116 -0800
+@@ -2581,8 +2581,11 @@
+ }
+ 
+ // 0x005A3250
++extern "C" int IBLIS_IsBoundDemon(D2UnitStrc* pUnit);   // SKILLS/SkillMonst.cpp (0821)
+ void __fastcall MONSTERUNIQUE_QuestCompleteModeChange(D2GameStrc* pGame, D2UnitStrc* pUnit, int nUnused1, int nUnused2)
+ {
++    if (IBLIS_IsBoundDemon(pUnit))   // Iblis Engine (0822): a bound boss dies without its quest's effects (Debug 91923 0x140CB20B0)
++        return;
+     switch (!pUnit ? -1 : (unsigned int)pUnit->dwClassId)
+     {
+     case 156:
