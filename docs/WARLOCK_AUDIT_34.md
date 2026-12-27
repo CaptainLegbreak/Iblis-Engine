@@ -238,7 +238,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | do 98 | Sigil Death Explosion | `0x1401FDBA0` | matched (2R) | 0281 | read from 2R's verified source: a monster path target gets the corpse explosion's client missiles (the body do 32 shares); ported in 0281 (2026-12-22) |
 | do 99 | Ring of Fire | `0x1401FDC50` | - | ported | not read |
 | do 100 | Flame Wave | `0x1401FDF20` | - | ported | not read |
-| do 101 | the Sigils | `0x1401FD9C0` | - | ported (parked) | not read |
+| do 101 | the Sigils | `0x1401FD9C0` | - (3.1.1's Debug matched) | ported, 0802 | as Debug 91923's `0x1408A0FB0` since 0802; 3.4's not compared |
 | do 102 | Engorge | `0x1401FE4B0` | - | ported (parked) | not read |
 | do 103 | Cleave | `0x1401FE8F0` | matched | none | matched in 2R: sets flag 0x40 only |
 | do 104 | Echoing Strike, Blade Warp, Mirrored Blades | `0x1401FEE80` | - | none | not read |
