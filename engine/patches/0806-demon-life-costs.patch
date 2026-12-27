@@ -1,0 +1,23 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 11:33:35.705117145 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 11:33:32.912609960 -0800
+@@ -3589,7 +3589,9 @@
+             D2DamageStrc tCost = {};
+             tCost.wResultFlags = 0x21;
+             tCost.dwHitFlags = 0x1000;
+-            tCost.dwPhysDamage = DATATBLS_ApplyRatio(nMaxLife, nPercent, 100);
++            // the hit's total, which SUNITDMG_ExecuteEvents takes from its life, as D2R's (Debug 91923 0x140DE4800); as
++            // physical damage, which only a missile's hit adds up, it took none (engine/patches/0806)
++            tCost.dwDmgTotal = DATATBLS_ApplyRatio(nMaxLife, nPercent, 100);
+             SUNITDMG_ExecuteEvents(pGame, pUnit, pPet, 0, &tCost);
+             SUNITDMG_ExecuteMissileDamage(pGame, pUnit, pPet, &tCost);
+         }
+@@ -4063,7 +4065,7 @@
+         D2DamageStrc tCost = {};
+         tCost.wResultFlags = 0x21;
+         tCost.dwHitFlags = 0x1000;
+-        tCost.dwPhysDamage = DATATBLS_ApplyRatio(STATLIST_GetMaxLifeFromUnit(pTarget), nPercent, 100);
++        tCost.dwDmgTotal = DATATBLS_ApplyRatio(STATLIST_GetMaxLifeFromUnit(pTarget), nPercent, 100);   // as Blood Boil's (0806)
+         SUNITDMG_ExecuteEvents(pGame, pUnit, pTarget, 0, &tCost);
+         SUNITDMG_ExecuteMissileDamage(pGame, pUnit, pTarget, &tCost);
+     }

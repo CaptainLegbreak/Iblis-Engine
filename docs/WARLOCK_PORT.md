@@ -930,3 +930,9 @@ The slots 93847 lacked: server start 64 `0x140452F50` (Bind Demon), server do 15
   them to the clients, so they are drawn without it (`-testuse 388`: the streak flies from the Warlock to the dummy).
 - **Cleave's client start** (`0x1402B5030`, verified) sets the unit's flag 0x40 and calls `0x1402B5080`, which
   drives D2R's HD effect renderer (three engine vtable calls, parked for that reason): nothing 1.14d can draw.
+
+## Checked against 3.1.1's Debug (2026-12-27)
+
+The Warlock's server functions read against Iblis-2R-Debug's matched sources; what differed:
+
+- **0806, what Blood Boil and Consume cost the demon.** Blood Boil's and Consume's cost goes in the hit's total, which is what `SUNITDMG_ExecuteEvents` takes from life, as D2R's shared helper has it (Debug 91923 `0x140DE4800`). It was put in the physical damage, which only a missile's hit adds up, so Blood Boil cost the demons nothing and Consume left its demon alive.
