@@ -1,0 +1,20 @@
+diff -ruN a/Source/D2Common/DRLG/Drlg.cpp b/Source/D2Common/DRLG/Drlg.cpp
+--- a/Source/D2Common/DRLG/Drlg.cpp	2026-12-26 17:16:06.518187782 -0800
++++ b/Source/D2Common/DRLG/Drlg.cpp	2026-12-26 17:16:04.212855868 -0800
+@@ -1347,6 +1347,16 @@
+         break;
+     case 3:
+         DRLGOUTDOORS_AllocOutdoorInfo(pLevel);
++        // Iblis Engine (0701): 1.14d gives an outdoor level its place and size only from the tables that link its own levels
++        // (OutPlace.cpp), so a mod's had no size and its edges were looked for outside its grid. It takes its levels.txt row's.
++        if (DRLG_ModLevelRecord(nLevelId))
++        {
++            const D2LevelDefBin* pDef = DATATBLS_GetLevelDefRecord(nLevelId);
++            pLevel->pLevelCoords.nPosX = pDef->dwOffsetX;
++            pLevel->pLevelCoords.nPosY = pDef->dwOffsetY;
++            pLevel->pLevelCoords.nWidth = pDef->dwSizeX[pDrlg->nDifficulty];
++            pLevel->pLevelCoords.nHeight = pDef->dwSizeY[pDrlg->nDifficulty];
++        }
+         break;
+     default:
+         break;
