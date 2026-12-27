@@ -250,7 +250,7 @@ struct ModWild
     std::vector<int> aRoads;        // "roads": from x, y to x, y
     int nRiver = -1, nBridge = -1;  // "river": [its west column, its bridge's row]
     int nShrines = 0;               // "shrines"
-    struct Area { std::string sLike; int anBlocks[4]; int anLevels[3]; int nWaypoint = 255; int anDoors[4] = { -1, -1, -1, -1 }; };
+    struct Area { std::string sLike; int anBlocks[4]; int anLevels[3]; int nWaypoint = 255; int anDoors[4] = { -1, -1, -1, -1 }; std::string sName; };
     std::vector<Area> aAreas;       // "areas" (0705): the level each is like, its x, y, width, height, its monster levels
     struct Inside { std::string sLevel; int nGate; int anBlocks[4]; int anMap[2]; int anOffset[2]; bool bTown; };
     std::vector<Inside> aInside;    // "town" and "inside" (0705, 0707): levels set into it, the side of each that is open, its x, y, width, height, the tile of its map its corner is
@@ -269,6 +269,7 @@ struct ModAct
     std::string sModeName;               // its "name"
     std::string asDifficulties[3] = { "Normal", "Nightmare", "Hell" };   // its "difficulties"
     bool bBaal = false;                  // its "unlock": "baal"
+    std::vector<std::pair<int, std::string>> aPages;   // its "waypointPages" (0710): the number each begins at, and its name
 };
 
 // "insets": one of Diablo II's own levels set inside another (docs/MODDING.md, "Insets"; engine/patches/0512). What the game's
@@ -1728,6 +1729,23 @@ void ReadManifest(Mod& tMod)
                         BadMode();
                     tAct.bBaal = true;
                 }
+                if (const Json* pPages = pMode->Get("waypointPages"))   // 0710
+                {
+                    const auto BadPages = [&]() { Fail("The mod \"" + tMod.sId + "\": the act \"" + tAct.sId + "\": \"waypointPages\" is a list of two to five { \"from\": the number its waypoints begin at, \"name\": the key of its name }, the first from 39 and each at most nine on from the last."); };
+                    if (pPages->eType != Json::Array || pPages->aItems.size() < 2 || pPages->aItems.size() > 5)
+                        BadPages();
+                    for (const Json& tPage : pPages->aItems)
+                    {
+                        const Json* pFrom = tPage.eType == Json::Object ? tPage.Get("from") : nullptr;
+                        const Json* pPageName = tPage.eType == Json::Object ? tPage.Get("name") : nullptr;
+                        if (!pFrom || pFrom->eType != Json::Number || !pPageName || pPageName->eType != Json::String || pPageName->sValue.empty())
+                            BadPages();
+                        const int nFrom = (int)pFrom->fValue;
+                        if (tAct.aPages.empty() ? nFrom != 39 : nFrom <= tAct.aPages.back().first || nFrom > tAct.aPages.back().first + 9)
+                            BadPages();
+                        tAct.aPages.push_back({ nFrom, pPageName->sValue });
+                    }
+                }
                 if (const Json* pLines = pMode->Get("difficulties"))
                 {
                     if (pLines->eType != Json::Array || pLines->aItems.size() != 3)
@@ -1745,7 +1763,7 @@ void ReadManifest(Mod& tMod)
     }
     if (const Json* pWilds = tManifest.Get("wilds"))   // 0702
     {
-        const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": \"wilds\" is a list of { \"level\": a levels.txt Name, \"pieces\": a list of [lvlprest.txt Def, x, y, width, height, how many], \"roads\": a list of [x, y, x, y] (6 at most), \"river\": [column, the bridge's row], \"shrines\": how many, \"areas\": a list of { \"like\": the levels.txt Name of one of Diablo II's levels, \"at\": [x, y, width, height], \"levels\": its monster levels in Normal, Nightmare and Hell }, \"town\": { \"level\": a levels.txt Name, \"at\": [x, y, width, height], \"gate\": \"west\", \"north\", \"east\" or \"south\" }, \"inside\": a list of the same, whose \"gate\" can be \"none\", each with \"from\": [x, y] and \"offset\": [x, y] in tiles if wanted }, all in blocks of 8 tiles from 0 to 63."); };
+        const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": \"wilds\" is a list of { \"level\": a levels.txt Name, \"pieces\": a list of [lvlprest.txt Def, x, y, width, height, how many], \"roads\": a list of [x, y, x, y] (6 at most), \"river\": [column, the bridge's row], \"shrines\": how many, \"areas\": a list of { \"like\": the levels.txt Name of one of Diablo II's levels, \"at\": [x, y, width, height], \"levels\": its monster levels in Normal, Nightmare and Hell, \"name\": the key of a name of its own if wanted }, \"town\": { \"level\": a levels.txt Name, \"at\": [x, y, width, height], \"gate\": \"west\", \"north\", \"east\" or \"south\" }, \"inside\": a list of the same, whose \"gate\" can be \"none\", each with \"from\": [x, y] and \"offset\": [x, y] in tiles if wanted }, all in blocks of 8 tiles from 0 to 63."); };
         const auto Numbers = [&](const Json* pList, size_t nEach, std::vector<int>& aOut)
         {
             if (!pList)
@@ -1847,6 +1865,12 @@ void ReadManifest(Mod& tMod)
                                 *pnDoor++ = (int)tVis.fValue;
                             }
                         }
+                    }
+                    if (const Json* pName = tArea.Get("name"))   // 0710
+                    {
+                        if (pName->eType != Json::String || pName->sValue.empty())
+                            Fail("The mod \"" + tMod.sId + "\": \"wilds\": an area's \"name\" is the key of a string.");
+                        tNew.sName = pName->sValue;
                     }
                     tWild.aAreas.push_back(tNew);
                 }
@@ -10435,6 +10459,28 @@ extern "C" const IblisMode* IBLIS_ModModeOfAct(int nAct)
                 return pMode;
     return nullptr;
 }
+extern "C" int IBLIS_ModModePage(int nAct, int nPage, const char** pszName)   // 0710
+{
+    if (pszName)
+        *pszName = nullptr;
+    if (nPage < 0 || !IBLIS_ModModeOfAct(nAct))
+        return 0;
+    int nAt = 5;
+    for (const auto& pMod : State().aMods)
+        for (const ModAct& tAct : pMod->aActs)
+        {
+            if (nAt++ != nAct)
+                continue;
+            if (tAct.aPages.empty())
+                return nPage ? 0 : 39;
+            if (nPage >= (int)tAct.aPages.size())
+                return 0;
+            if (pszName)
+                *pszName = tAct.aPages[nPage].second.c_str();
+            return tAct.aPages[nPage].first;
+        }
+    return 0;
+}
 static std::atomic<int> s_nModeChosen{ 0 };
 extern "C" void IBLIS_ModModeChoose(int nAct) { s_nModeChosen = nAct; }
 extern "C" int IBLIS_ModModeTake() { return s_nModeChosen.exchange(0); }
@@ -10461,6 +10507,8 @@ struct WildTable
     std::map<int, std::vector<int>> aInside;    // by level: 10 numbers a level set into it
     std::map<int, int> aFirst;                  // by level: how many areas the levels before it have
     std::vector<std::pair<int, const int*>> aAll;   // every area and its level
+    std::map<int, std::vector<const char*>> aNames; // by level: its areas' own names (0710)
+    std::vector<const char*> aAllNames;             // every area's
 };
 static WildTable BuildWilds()
 {
@@ -10482,13 +10530,14 @@ static WildTable BuildWilds()
                 if (nLike <= 0 || nLike > 136)
                     Fail(sWho + "\"" + tArea.sLike + "\" isn't one of Diablo II's levels.");
                 aAreas.insert(aAreas.end(), { tArea.anBlocks[0], tArea.anBlocks[1], tArea.anBlocks[2], tArea.anBlocks[3], nLike, tArea.anLevels[0], tArea.anLevels[1], tArea.anLevels[2], tArea.nWaypoint, tArea.anDoors[0], tArea.anDoors[1], tArea.anDoors[2], tArea.anDoors[3] });
+                tTable.aNames[nLevel].push_back(tArea.sName.empty() ? nullptr : tArea.sName.c_str());
                 nLeft = std::min(nLeft, tArea.anBlocks[0]);
                 nTop = std::min(nTop, tArea.anBlocks[1]);
                 nRight = std::max(nRight, tArea.anBlocks[0] + tArea.anBlocks[2]);
                 nBottom = std::max(nBottom, tArea.anBlocks[1] + tArea.anBlocks[3]);
             }
-            if (!aAreas.empty() && (nLeft || nTop || nRight > 64 || nBottom > 64 || nRight * nBottom > 2048))
-                Fail(sWho + "its \"areas\" must begin at blocks 0, 0 and lie within 2048 blocks, 64 a side.");
+            if (!aAreas.empty() && (nLeft || nTop || nRight > 64 || nBottom > 64))
+                Fail(sWho + "its \"areas\" must begin at blocks 0, 0 and lie within 64 blocks each way.");
             tWild.pnAreas = aAreas.data();
             tWild.nAreas = (int)aAreas.size() / 13;
             std::vector<int>& aInside = tTable.aInside[nLevel];
@@ -10510,7 +10559,10 @@ static WildTable BuildWilds()
     {
         tTable.aFirst[tLevel.first] = (int)tTable.aAll.size();
         for (int i = 0; i < tLevel.second.nAreas; ++i)
+        {
             tTable.aAll.push_back({ tLevel.first, &tLevel.second.pnAreas[13 * i] });
+            tTable.aAllNames.push_back(tTable.aNames[tLevel.first][i]);
+        }
     }
     if (tTable.aAll.size() > 512)
         Fail("The mods loaded together can have 512 \"areas\" at most.");
@@ -10542,6 +10594,10 @@ extern "C" int IBLIS_ModWildFirstArea(int nLevelId)
 {
     const auto it = Wilds().aFirst.find(nLevelId);
     return it == Wilds().aFirst.end() ? 0 : it->second;
+}
+extern "C" const char* IBLIS_ModAreaName(int nIndex)   // 0710
+{
+    return !State().bActive || nIndex < 0 || nIndex >= (int)Wilds().aAllNames.size() ? nullptr : Wilds().aAllNames[nIndex];
 }
 extern "C" const int* IBLIS_ModWildArea(int nIndex, int* pnLevelId)
 {
