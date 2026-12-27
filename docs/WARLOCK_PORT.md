@@ -173,7 +173,7 @@ function there, so its behaviour has to come from D2R's own (3.4) code or be wri
 | client start 56 | Consume | `0x1402b67e0` (engine/patches/0167); Iblis-Resurrected's priority list reads `0x1402b9880` | parked; `0x1402b9880` verified (a SkillsEMon.cpp function: one reading is wrong, to settle against the image) |
 | client start 57 | Mirrored Blades | `0x1402af700` | verified; 3.4's (0x1401FE910) ported in 0278: the swing and mirror count for the drawing, then start 27 |
 | client start 59 | Cleave, Goatman Cleave | `0x1402afa90` | verified (ported, engine/patches/0255: the same function as start 55) |
-| client start 61 | Bind Demon | `0x1402b68c0` | verified (not ported: D2R's effect lists, then `0x140230390`, not matched) |
+| client start 61 | Bind Demon | `0x1402b68c0`; 3.4 `0x1401FF960` | 3.4's ported (engine/patches/0800): the target test and its refusal; client start 58's part is not |
 
 ## Testing outside town
 
@@ -685,8 +685,8 @@ D2RCore decompilation with the image functions it calls (the owner's matching, 2
   (engine/patches/0258; until then it lasted while its owner had state 216).
 - **Not ported:**
   - the caster's sequence rewind to frame 8 on each renewal (`UNITS_SetCurrentSequenceFrame`, `0x140490EF0`);
-  - the client start 61 (the target test, then client start 58's overlay, sound and client state, and the
-    "can't use this yet" line on a refusal).
+  - client start 58's overlay, sound and client state, which client start 61 goes on to when the target passes. The
+    test itself and the line on a refusal are engine/patches/0800 (below).
 - **D2R 3.4's own start 64** (read from the retail image, engine/patches/0257): `0x140452F50` refreshes the caster's
   path target (`0x140378760`: dropped if gone, or if it is an item equipped or in a belt (modes 1 and 2)), takes it
   unless it is the caster, tests it (`0x140296EC0` with the level gate on) and runs the channel (`0x1403B7810`).
@@ -716,6 +716,23 @@ D2RCore decompilation with the image functions it calls (the owner's matching, 2
 - **Checked** with `-profile res -testlevel 2 -testdummy 19 -testskills 10 -testuse 382` and temporary logs: the
   start took the Fallen dummy, the maker (723) made the channel (724) aimed at it, and the channel stood on the
   dummy's spot until the state ended 20 frames later. Some runs never started the cast (see the PR).
+
+## Bind Demon's client start (engine/patches/0800)
+
+D2R's client start 61 (3.4's `0x1401FF960`, from Iblis-2R's `refs/d2r95032/1401FF960.cpp`, whose names are inferred)
+runs the server's target test (`0x140296EC0`) on the client. On a target that can't be bound, or none, the player says
+his "I can't" line (speech 0x14) and the start fails, so the client drops the cast. Before 0800 the engine's client had
+no start 61 and played the whole cast on a target the server refused. (2026-12-27, Claude.)
+
+- **The test** is the server's (0170, 0226, 0257) with what the client has: the spawn packet carries the champion,
+  unique, superunique and minion flags and the superunique's number, and the mod's columns are the same tables.
+- **Left to the server:** a Herald (its stat isn't sent) and whether the target can be attacked. On those the client
+  still plays a cast the server refuses, as before.
+- **Only the player's own cast is tested.** D2R tests every unit's; here another player's base skill level isn't known.
+- **Not ported:** client start 58's function on success (the skill's prgoverlay and a client copy of state 216).
+- **Checked:** the two tests, taken from the patched tree and compiled with stand-ins for the game's functions, over
+  884,736 combinations of target, rank, base level and row: the client never refuses a target the server takes, and is
+  looser only for a Herald or a target that can't be attacked. Not checked in play (no game files in the session).
 
 ## Bind Demon (engine/patches/0049, in part)
 

@@ -1,0 +1,72 @@
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-27 10:25:47.542065508 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-27 10:25:45.245535539 -0800
+@@ -3052,6 +3052,68 @@
+ // rate than the server. The effect list is not ported.
+ static const int gbIblisCltSt59 = (gpfnClientSkillStartFuncs[59] ? 0 : (gpfnClientSkillStartFuncs[59] = (CLIENTSKILLSTARTFN)&SKILLS_EvaluateClientSkillCalc, 1));
+ 
++// Iblis Engine (engine/patches/0800): D2R's client start 61 (Bind Demon). In 3.4's build 95032 (0x1401FF960, in Iblis-2R)
++// it runs the server's own target test (0x140296EC0; D2Game/SKILLS/SkillNec.cpp, SKILLS_IblisBindDemonTarget) on the
++// client. A target that can't be bound, or none, gets the player's "I can't" line (speech 0x14) and the start fails, so
++// the cast isn't played. 1.14d's client has no start 61: the cast played in full on a target the server refused.
++// - The client knows what the test reads: the spawn packet carries the champion, unique, superunique and minion flags
++//   and the superunique's number, and the mod's columns are the same tables.
++// - Left to the server, as the client may not know them: a Herald (its stat isn't sent) and whether the target can be
++//   attacked. The client may start a cast the server refuses, as before, but never refuses one the server takes.
++// - Only the player's own cast is tested: another player's base skill level isn't known here (the client is told his
++//   level with its bonuses).
++// - Not ported: on success D2R goes on to client start 58's function (the skill's prgoverlay and a client copy of state
++//   216).
++extern "C" int IBLIS_ModMonsterBindHp(int nMonster);   // engine/platform/Mods.cpp
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++short __fastcall MONUNIQUE_GetBossHcIdx(D2UnitStrc* pUnit); // 0x004AC7C0
++int __stdcall STATLIST_GetUnitAlignment(D2UnitStrc* pUnit);
++int __stdcall MONSTERS_GetHirelingTypeId(D2UnitStrc* pUnit);
++
++static int SKILLS_IblisCltCanBindDemon(D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nSkillId)
++{
++    static const int nSuperBindHp = IBLIS_ModColumnId("superuniques", "bindhp");
++    static const int nSuperMinLevel = IBLIS_ModColumnId("superuniques", "bindminlevel");
++    static const int nMinLevel = IBLIS_ModColumnId("monstats", "bindminlevel");
++
++    if (!pTarget || pTarget->dwUnitType != UNIT_MONSTER || STATLIST_GetUnitAlignment(pTarget) != 0)
++        return 0;
++
++    // The monpet.txt row: a superunique's own only, any other monster's by its monster
++    const int nSuperUnique = MONUNIQUE_CheckMonTypeFlag(pTarget, 2) ? MONUNIQUE_GetBossHcIdx(pTarget) : -1;
++    if (nSuperUnique >= 0 ? IBLIS_ModColumnInt(nSuperBindHp, nSuperUnique, 0) <= 0 : IBLIS_ModMonsterBindHp(pTarget->dwClassId) < 0)
++        return 0;
++
++    if (MONSTERS_GetHirelingTypeId(pTarget) || STATES_CheckState(pTarget, STATE_ATTACHED) || STATES_CheckState(pTarget, STATE_UNINTERRUPTABLE))
++        return 0;
++    D2MonStats2Txt* pMonStats2TxtRecord = UNITS_GetMonStats2TxtRecordFromMonsterId(pTarget->dwClassId);
++    if (!pMonStats2TxtRecord || !(pMonStats2TxtRecord->nModeFlags[0] & 4))   // a walk mode
++        return 0;
++
++    // monpet's gate on the skill's base level: the row's own, else 15 for a unique or minion and 10 for a champion
++    D2SkillStrc* pSkill = SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nSkillId);
++    const int nBase = pSkill ? SKILLS_GetSkillLevel(pUnit, pSkill, 0) : 0;
++    const int nLeast = nSuperUnique >= 0 ? IBLIS_ModColumnInt(nSuperMinLevel, nSuperUnique, 0) : IBLIS_ModColumnInt(nMinLevel, pTarget->dwClassId, 0);
++    if (nLeast > 0)
++        return nBase >= nLeast;
++    if (MONUNIQUE_CheckMonTypeFlag(pTarget, 8) || MONUNIQUE_CheckMonTypeFlag(pTarget, 0x10))
++        return nBase >= 15;
++    return !MONUNIQUE_CheckMonTypeFlag(pTarget, 4) || nBase >= 10;
++}
++
++static int __fastcall SKILLS_CltSt61_BindDemon(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
++{
++    if (!pUnit || !DATATBLS_GetSkillsTxtRecord(nSkillId))
++        return 0;
++    if (pUnit != CUNIT_GetPlayerUnit() || SKILLS_IblisCltCanBindDemon(pUnit, CUNIT_GetPathTargetUnit(pUnit), nSkillId))
++        return 1;
++    UNITSND_PlayPlayerSpeech(pUnit, 0x14);
++    return 0;
++}
++
++static const int gbIblisCltSt61 = (gpfnClientSkillStartFuncs[61] ? 0 : (gpfnClientSkillStartFuncs[61] = (CLIENTSKILLSTARTFN)&SKILLS_CltSt61_BindDemon, 1));
++
+ // Iblis Engine (engine/patches/0278): D2R's client start 57 (Mirrored Blades). In 3.4's build 95032 (0x1401FE910, read
+ // from the retail image) it evaluates the skill's calc5 (its attacks); with at least one, the cast shows that many less
+ // one mirror images of the weapon, at most cltcalc2 (4), queued in the client's effect list with one bit of the unit's
