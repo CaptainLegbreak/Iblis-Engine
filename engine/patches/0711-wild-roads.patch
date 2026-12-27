@@ -1,0 +1,94 @@
+diff -ruN a/Source/D2Common/Unknown_00681490.cpp b/Source/D2Common/Unknown_00681490.cpp
+--- a/Source/D2Common/Unknown_00681490.cpp	2026-12-27 11:23:36.520246661 -0800
++++ b/Source/D2Common/Unknown_00681490.cpp	2026-12-27 10:36:56.404447957 -0800
+@@ -251,6 +251,80 @@
+     }
+ }
+ 
++// Iblis Engine (0711): a road in a mod's own wilderness. 1.14d's search below tries every way there is, again and again, and where a road
++// had to go round something in so much ground it could hang the game. This counts each block's steps from the road's start once, over
++// ground that is free, and walks back from its end by the shortest way, winding a little.
++static int IBLIS_BuildRoad(D2DrlgLevelStrc* pLevel, int nRoad, int nFromX, int nFromY, int nGoalX, int nGoalY)
++{
++    enum { SIDE = 64 };
++    D2DrlgOutdoorInfoStrc* pInfo = pLevel->pOutdoors;
++    const int nWide = pInfo->nGridWidth;
++    const int nHigh = pInfo->nGridHeight;
++    if (nWide > SIDE || nHigh > SIDE || nFromX < 0 || nFromY < 0 || nGoalX < 0 || nGoalY < 0 || nFromX >= nWide || nGoalX >= nWide || nFromY >= nHigh || nGoalY >= nHigh)
++        return 0;
++    unsigned short awSteps[SIDE * SIDE] = {};   // one more than the steps from the start; 0 not reached
++    unsigned short awNext[SIDE * SIDE];
++    int nFirst = 0;
++    int nLast = 0;
++    awSteps[nFromY * SIDE + nFromX] = 1;
++    awNext[nLast++] = (unsigned short)(nFromY * SIDE + nFromX);
++    while (nFirst < nLast && !awSteps[nGoalY * SIDE + nGoalX])
++    {
++        const int nAt = awNext[nFirst++];
++        for (int i = 0; i < 4; ++i)
++        {
++            const int nX = nAt % SIDE + gPathStepX[i];
++            const int nY = nAt / SIDE + gPathStepY[i];
++            if (nX < 0 || nY < 0 || nX >= nWide || nY >= nHigh || awSteps[nY * SIDE + nX]
++                || (nX != nGoalX || nY != nGoalY) && (DRLGGRID_GetGridEntry(&pInfo->pGrid[2], nX, nY) & 0x300))   // a cliff or a piece, or not the level's
++                continue;
++            awSteps[nY * SIDE + nX] = awSteps[nAt] + 1;
++            awNext[nLast++] = (unsigned short)(nY * SIDE + nX);
++        }
++    }
++    if (!awSteps[nGoalY * SIDE + nGoalX])
++        return 0;
++
++    D2DrlgVertexStrc* pVertex = 0;
++    int nX = nGoalX;
++    int nY = nGoalY;
++    int nDirection = -1;
++    while (1)
++    {
++        D2DrlgVertexStrc* pNew = DRLGVER_AllocVertex(pLevel->pDrlg->pMempool, 0);
++        pNew->nPosX = nX;
++        pNew->nPosY = nY;
++        if (pVertex)
++            pVertex->pNext = pNew;
++        else
++            pInfo->pRoads[nRoad] = pNew;
++        pVertex = pNew;
++        const int nSteps = awSteps[nY * SIDE + nX];
++        if (nSteps == 1)
++            return 1;
++        int anWays[4];
++        int nWays = 0;
++        int bStraight = 0;
++        for (int i = 0; i < 4; ++i)
++        {
++            const int nToX = nX + gPathStepX[i];
++            const int nToY = nY + gPathStepY[i];
++            if (nToX < 0 || nToY < 0 || nToX >= nWide || nToY >= nHigh || awSteps[nToY * SIDE + nToX] != nSteps - 1)
++                continue;
++            anWays[nWays++] = i;
++            bStraight |= i == nDirection;
++        }
++        const unsigned __int64 lSeed = (unsigned __int64)pLevel->pSeed.nLowSeed * 0x6AC690C5 + pLevel->pSeed.nHighSeed;
++        pLevel->pSeed.nLowSeed = (unsigned int)lSeed;
++        pLevel->pSeed.nHighSeed = (unsigned int)(lSeed >> 32);
++        const unsigned int nRand = (unsigned int)lSeed;
++        if (!bStraight || (nRand & 3) == 0)
++            nDirection = anWays[(nRand >> 2) % nWays];
++        nX += gPathStepX[nDirection];
++        nY += gPathStepY[nDirection];
++    }
++}
++
+ // 0x006817D0
+ int __fastcall DRLGOUTDOORS_BuildRoad(D2DrlgLevelStrc* pLevel, int nRoad)
+ {
+@@ -282,6 +356,9 @@
+         return 1;
+     }
+ 
++    if (pLevel->eLevelId > 136)   // Iblis Engine (0711)
++        return IBLIS_BuildRoad(pLevel, nRoad, tFrom.nPosX, tFrom.nPosY, tGoal.nPosX, tGoal.nPosY);
++
+     D2DrlgPathSearchStrc tSearch;
+     D2DrlgPathNodeStrc tStart;
+     int nDirection = PATH_GetFirstDirectionXY(tFrom.nPosX, tFrom.nPosY, tGoal.nPosX, tGoal.nPosY) / 2;
