@@ -1,0 +1,56 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 12:28:03.880087013 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 12:27:59.842538572 -0800
+@@ -4951,6 +4951,34 @@
+         STATLIST_SetUnitStat(pTarget, STAT_HITPOINTS, (int)nLimit, 0);
+ }
+ 
++// Iblis Engine (engine/patches/0814): Bind Demon's powers, as Debug 91923's 0x140DE3EE0 gives them: calc2, calc3, calc4
++// and calc5 each name a modifier of monumod.txt (3.4's row: 5 extra strong from level 5, 6 extra fast from 10, 27
++// spectral hit from 15, 30 aura enchanted from 20), the first at 0 ending the list; one the demon has is not given again.
++// A demon that is no champion, unique or superunique gets a name seed first, which the aura is rolled from. Its unique
++// flag is set here, so that the level doesn't count it among its uniques, as D2R's doesn't count a pet (0x140CAB2E0).
++static void SKILLS_IblisBindPowers(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, D2SkillsTxt* pSkillsTxtRecord, int nSkillId, int nSkillLevel)
++{
++    D2MonsterDataStrc* pMonsterData = pTarget->pMonsterData;
++    if (!pMonsterData)
++        return;
++    if (!MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 0xE))
++        pMonsterData->wNameSeed = (unsigned short)ITEMS_RollLimitedRandomNumber(&pTarget->pSeed, 0x10000);
++    for (int i = 1; i <= 4; ++i)
++    {
++        const int nUMod = i < 4 ? SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[i], nSkillId, nSkillLevel)
++                                : SKILLS_IblisExtraCalc(pUnit, nSkillId, nSkillLevel, 5);
++        if (nUMod <= 0 || nUMod >= 43)   // 1.14d's own modifiers
++            break;
++        int bHas = 0;
++        for (int n = 0; n < 9; ++n)
++            bHas |= pMonsterData->nMonUmod[n] == nUMod;
++        if (bHas)
++            continue;
++        pMonsterData->nTypeFlag |= 8;
++        D2GAME_BOSSES_AssignUMod(pGame, pTarget, nUMod, 1);
++    }
++}
++
+ int __fastcall SKILLS_SrvDo158_BindDemon(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+@@ -5007,6 +5035,8 @@
+         return 1;
+ 
+     SKILLS_ClearMonsterMinionOwnership(pTarget);
++    const int bBoss = MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 0x1F);   // before its powers make it one (0810, 0814)
++    SKILLS_IblisBindPowers(pGame, pUnit, pTarget, pSkillsTxtRecord, nSkillId, nSkillLevel);
+     D2GAME_SetSummonPassiveStats(pGame, pUnit, pTarget, nSkillId, nSkillLevel, 0);
+     IBLIS_ApplyBoundLifeCap(pGame, pTarget);
+     // As Debug 91923's 0x140DE3EE0 (engine/patches/0810): a demon above its master's level comes down to it, and its
+@@ -5017,7 +5047,7 @@
+         STATLIST_SetUnitStat(pTarget, STAT_LEVEL, nMasterLevel, 0);
+     const int nRegenKind = SKILLS_IblisExtraCalc(pUnit, nSkillId, nSkillLevel, 7);
+     D2MonStatsTxt* pMonStatsTxt = DATATBLS_GetMonStatsTxtRecord(pTarget->dwClassId);
+-    if (nRegenKind == 1 || (!nRegenKind && MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 0x1F)))
++    if (nRegenKind == 1 || (!nRegenKind && bBoss))
+         STATLIST_SetUnitStat(pTarget, STAT_HPREGEN, 0, 0);
+     else if (pMonStatsTxt)
+         STATLIST_SetUnitStat(pTarget, STAT_HPREGEN, (int)(((long long)STATLIST_GetMaxLifeFromUnit(pTarget) * pMonStatsTxt->nDamageRegen) >> 12), 0);

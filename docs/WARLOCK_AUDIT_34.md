@@ -195,7 +195,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | do 155 | Death Mark | `0x1404520A0` | - | verified source | same shape. Against 3.1.1's Debug, 2026-12-27: death Mark sends the demons at the marked unit (0808) |
 | do 156 | Flame Wave | `0x1404543D0` | - | verified source | same shape |
 | do 157 | the Sigils | `0x140451500` | - | 0033, 0256 | read: matches since 0256 |
-| do 158 | Bind Demon | `0x140453050` | - | parked source | read: roll differs in form (above). Against 3.1.1's Debug, 2026-12-27: a bound demon's level and regeneration (0810) |
+| do 158 | Bind Demon | `0x140453050` | - | parked source | read: roll differs in form (above). Against 3.1.1's Debug, 2026-12-27: a bound demon's level and regeneration (0810). Against 3.1.1's Debug, 2026-12-27: bind Demon's powers (0814) |
 | do 159 | Consume | `0x140454A90` | - | parked source | read: matches apart from the cast id stat (202) on its list. Against 3.1.1's Debug, 2026-12-27: blood Boil and Consume take the demon's life (0806). Against 3.1.1's Debug, 2026-12-27: consume's attack rate bonus speeds every animation (0809) |
 | do 160 | Blood Boil | `0x1404556C0` | - | verified source, 0270 | read: the life floor (256) and the damage per demon, as the engine's since 0270. Against 3.1.1's Debug, 2026-12-27: blood Boil and Consume take the demon's life (0806) |
 | do 161 | Engorge | `0x140455B80` | - | verified source | same shape |
