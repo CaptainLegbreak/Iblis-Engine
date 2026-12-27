@@ -80,6 +80,7 @@ player whose state changed (`IBLIS_MountGeneration`) let the client know when to
 - **Speed:** in `UnitUpdateAnimRateAndVel` (D2Common/UNITS/Units.cpp) a mounted player's velocity percent is scaled by
   `IBLIS_MOUNTED_SPEED_PCT` (150 = +50%), lifting both path velocity and the gallop animation. It runs on every mode
   change, so the server's copy picks it up as soon as the player moves.
+- **Stamina:** a gallop costs the rider none (0704, `PLRMODE_DrainRunStamina`).
 - **Dismount strike:** `UNITS_ChangeAnimMode` clears the mounted state when the new mode is not one the map remaps,
   so an attack or cast plays on foot with the weapon drawn. Get-hit and block are in that set too (the mounted art has
   no flinch), which means being hit dismounts; that is a design choice to revisit with play.
