@@ -2121,9 +2121,11 @@ Everything is in blocks of 8 tiles from the level's corner; a level can have 204
 - `pieces`: lvlprest.txt `Def`, then the square of blocks it may stand in (x, y, width, height), then how many, then, if you like, which of its files (0
   up; -1 or nothing is any; 0706). One with a square of a single block (width and height 1) is laid first, with that corner, before cliffs and roads. Each stands at a random free place
   there, with open ground round it where there is room; those that find no place are left out. A `Def` with no size, or none there, is passed over.
-- `SubType` 6 and `SubTheme` 0 or 1 in levels.txt give the ground its stones, trees and puddles, as for Diablo II's own.
+- `SubType` 6 and `SubTheme` 0 or 1 in levels.txt give the ground its stones, trees and puddles, as for Diablo II's own. An area has the
+  `SubTheme` of the level it is `like` (0708).
 - Keep to pieces with no quest in them, but for these: in a mod's game mode the Cairn Stones (160), the Tree of Inifuss (161) and Cain's cage in
-  Tristram are only scenery. The stones stand lit with no portal, and the cage is open and empty (0707).
+  Tristram are only scenery. The stones stand lit with no portal, and the cage is open and empty (0707). The tower's tome (162) tells its tale, and the
+  Countess's death opens her chest; neither counts for the campaign's quest (0708).
 
 **Areas** (engine/patches/0705-wild-areas.patch). One wilderness can hold several areas with no wall between them:
 
@@ -2149,6 +2151,9 @@ Everything is in blocks of 8 tiles from the level's corner; a level can have 204
 - `"inside"` (0707) sets other levels into it, a list like `town`'s: `[{ "level": "My Ruins", "at": [0, 12, 4, 6], "gate": "east", "from": [4, 0] }]`. They
   needn't be towns. `from` is the tile of its map its north-west corner is, where only a part of the map is wanted: the level's size is that part's, in
   whole blocks. Give its lvlprest.txt row `KillEdge` 1, or the tiles just past the cut still block the way. Its monsters come by `"dungeons"`.
+- `offset` (0708) moves such a level that many tiles from its blocks' corner, for a map that isn't whole blocks: the side that is open must end on a
+  block's edge. A `gate` of `"none"` sets in a level with no way into it from the wilderness, only from another one it touches, each naming the other in
+  `Vis0` or `Vis1` with a `Warp` of -1. So the Outer Cloister lies behind the Monastery Gate.
 - Some pieces hold monsters that change with the monster level, as they do in Nightmare and Hell: Fallen camps have higher Fallen, and the
   bivouac's (50) cows are Hell Bovines.
 - A town portal's label and the party screen still give the whole wilderness's name.
@@ -2166,7 +2171,9 @@ The manifest's `"dungeons"` (engine/patches/0706-dungeons-waypoints.patch) makes
 - The level still needs its row in levels.txt (the look, the size, the objects), in lvlmaze.txt, whose `Level` may name it, and in the act's `"levels"`.
 - Doors are Diablo II's: a door tile's style is the number of the `Vis` and `Warp` columns it uses. In a wilderness: piece 52 (the Den's) is `Vis5`/`Warp5` 2
   with file 0; piece 51 (the Cave's) is `Vis6`/`Warp6` 3 with file 1; the graveyard, 108, has the Crypt at `Vis0`/`Warp0` 6 and the Mausoleum at
-  `Vis1`/`Warp1` 7. The way back up is `Vis0` with `Warp0` 4 in a cave and 8 in a crypt.
+  `Vis1`/`Warp1` 7; the Forgotten Tower, 163, is `Vis2`/`Warp2` 10. The way back up is `Vis0` with `Warp0` 4 in a cave and 8 in a crypt.
+- Where a level lies (`OffsetX`, `OffsetY`) has a limit: the minimap can draw only places whose X and Y come to under 8190 together and are less than
+  4095 apart. Past it the game stops, as 1.14d's own does.
 - In a mod's game mode ("Modes") the waypoint panel has one page, the mode's levels and areas by their waypoint numbers, nine at most, and no tabs to
   the campaign's acts. The mode's town is on it from the first waypoint used. Kills there count for none of the campaign's quests.
 

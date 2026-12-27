@@ -1,0 +1,205 @@
+diff -ruN a/Source/D2Common/DRLG/OutPlace.cpp b/Source/D2Common/DRLG/OutPlace.cpp
+--- a/Source/D2Common/DRLG/OutPlace.cpp	2026-12-27 07:32:00.145164355 -0800
++++ b/Source/D2Common/DRLG/OutPlace.cpp	2026-12-27 07:29:08.881721139 -0800
+@@ -2507,8 +2507,8 @@
+             {
+                 const int* pnInside = &pWild->pnInside[IBLIS_INSIDE_FIELDS * j];
+                 D2DrlgLevelStrc* pInside = DRLG_GetLevel(pDrlg, pnInside[IBLIS_INSIDE_LEVEL]);
+-                pInside->nPosX = pLevel->nPosX + 8 * pnInside[IBLIS_INSIDE_X];
+-                pInside->nPosY = pLevel->nPosY + 8 * pnInside[IBLIS_INSIDE_Y];
++                pInside->nPosX = pLevel->nPosX + 8 * pnInside[IBLIS_INSIDE_X] + pnInside[IBLIS_INSIDE_OFF_X];
++                pInside->nPosY = pLevel->nPosY + 8 * pnInside[IBLIS_INSIDE_Y] + pnInside[IBLIS_INSIDE_OFF_Y];
+             }
+         const int* pVisArray = DRLGROOM_GetVisArrayFromLevelId(pDrlg, i);
+         const int* pWarpIdArray = DRLGWARP_GetWarpIdArrayFromLevelId(pDrlg, i);
+diff -ruN a/Source/D2Common/DRLG/OutRoom.cpp b/Source/D2Common/DRLG/OutRoom.cpp
+--- a/Source/D2Common/DRLG/OutRoom.cpp	2026-12-27 07:32:00.108665501 -0800
++++ b/Source/D2Common/DRLG/OutRoom.cpp	2026-12-27 07:29:08.882116287 -0800
+@@ -1,4 +1,5 @@
+ #include "D2LevelIds.h"
++#include "IblisWild.h"
+ extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
+ #include "D2Common.h"
+ #include "D2CommonInternal.h"
+@@ -192,8 +193,14 @@
+ 
+     D2LevelDefBin* pLevelDef = DATATBLS_GetLevelDefRecord(pLevel->eLevelId);
+     pOutdoor->nTileInfo64 = pLevelDef->dwSubType;
+-    pOutdoor->nTileInfo68 = pLevelDef->dwSubTheme;
+-    pOutdoor->nTileInfo6C = DRLGTILESUB_PickSubThemes(pRoom, pLevelDef->dwSubType, pLevelDef->dwSubTheme);
++    // Iblis Engine (0708): an area of a mod's wilderness has the trees and bushes of the level it is like
++    int nSubTheme = pLevelDef->dwSubTheme;
++    const int nLevelId = pRoom->ptDrlgLevel->eLevelId;
++    const int nShownLevel = nLevelId > 136 ? IBLIS_DrlgRoomShownLevel(pRoom, nLevelId) : nLevelId;
++    if (nShownLevel != nLevelId && (int)DATATBLS_GetLevelDefRecord(nShownLevel)->dwSubTheme >= 0)
++        nSubTheme = DATATBLS_GetLevelDefRecord(nShownLevel)->dwSubTheme;
++    pOutdoor->nTileInfo68 = nSubTheme;
++    pOutdoor->nTileInfo6C = DRLGTILESUB_PickSubThemes(pRoom, pLevelDef->dwSubType, nSubTheme);
+     return pRoom;
+ }
+ 
+diff -ruN a/Source/D2Common/DRLG/OutWild.cpp b/Source/D2Common/DRLG/OutWild.cpp
+--- a/Source/D2Common/DRLG/OutWild.cpp	2026-12-27 07:32:00.145874084 -0800
++++ b/Source/D2Common/DRLG/OutWild.cpp	2026-12-27 07:29:08.881294081 -0800
+@@ -419,6 +419,8 @@
+         {
+             const int* pn = &pWild->pnInside[IBLIS_INSIDE_FIELDS * i];
+             const int nGate = pn[IBLIS_INSIDE_GATE];
++            if (nGate < 0)
++                continue;
+             const int bAcross = nGate & 1;   // the open side runs west to east (north, south) or north to south
+             const int nLine = nGate == 0 ? pn[IBLIS_INSIDE_X] - 1 : nGate == 1 ? pn[IBLIS_INSIDE_Y] - 1 : nGate == 2 ? pn[IBLIS_INSIDE_X] + pn[IBLIS_INSIDE_WIDE] : pn[IBLIS_INSIDE_Y] + pn[IBLIS_INSIDE_HIGH];
+             const int nLow = bAcross ? pn[IBLIS_INSIDE_X] : pn[IBLIS_INSIDE_Y];
+@@ -471,7 +473,7 @@
+                 continue;
+             }
+             for (int i = 0; i < 9; ++i)
+-                if (const int nInside = IBLIS_WildInsideAt(pWild, nX + i % 3 - 1, nY + i / 3 - 1))
++                if (const int nInside = IBLIS_WildInsideAt(pWild, nX + i % 3 - 1, nY + i / 3 - 1); nInside > 0)
+                     DRLGGRID_AlterGridFlag(&pInfo->pGrid[1], nX, nY, DATATBLS_GetVisFlagToLevel(pLevel, DRLG_GetLevel(pLevel->pDrlg, nInside)), 0);
+         }
+ }
+diff -ruN a/Source/D2Game/OBJECTS/Objects.cpp b/Source/D2Game/OBJECTS/Objects.cpp
+--- a/Source/D2Game/OBJECTS/Objects.cpp	2026-12-27 07:32:00.112376871 -0800
++++ b/Source/D2Game/OBJECTS/Objects.cpp	2026-12-27 07:29:08.883186296 -0800
+@@ -2,6 +2,7 @@
+ #define D2_INTPTR int
+ #endif
+ #include "D2GameEvents.h"
++#include "IblisWild.h"
+ extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
+ #include "D2ObjectIds.h"
+ #include "D2LevelIds.h"
+@@ -451,7 +452,7 @@
+ // 0x0054F370
+ D2UnitStrc* __fastcall OBJECTS_SpawnSpecialChest(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nClassId, int nX, int nY, int nUnused)
+ {
+-    const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
++    const int nLevelId = IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom));   // Iblis Engine (0708): a mod's Countess has her chest
+     D2UnitStrc* pObject = OBJECTS_SpawnPresetChest(pGame, pRoom, nLevelId == LEVEL_TOWERCELLARLEV5 ? OBJECT_COUNTESSCHEST : nClassId, nX, nY, nUnused);
+     if (pObject)
+     {
+diff -ruN a/Source/D2Game/Quests/a1q5.cpp b/Source/D2Game/Quests/a1q5.cpp
+--- a/Source/D2Game/Quests/a1q5.cpp	2026-12-27 07:31:58.294026748 -0800
++++ b/Source/D2Game/Quests/a1q5.cpp	2026-12-27 07:31:58.187353486 -0800
+@@ -546,6 +546,15 @@
+     return 0;
+ }
+ 
++#include "IblisMode.h"
++#include "IblisWild.h"
++unsigned char __stdcall DRLG_GetActNoFromLevelId(int nLevelId);
++// Iblis Engine (0708): a mod's game mode is no part of the campaign
++static int IBLIS_InMode(D2ActiveRoomStrc* pRoom)
++{
++    return pRoom && IBLIS_ModModeOfAct(DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(pRoom)));
++}
++
+ // 0x00594E70
+ int __fastcall OBJECTS_OperateFunction06_TowerTome(D2ObjOperateFnStrc* pOp, int nOperate)
+ {
+@@ -557,6 +566,12 @@
+         EVENT_SetEvent(pOp->pGame, pOp->hObject, EVENTTYPE_ENDANIM, pOp->pGame->dwGameFrame + (pObjectsTxtRecord->dwFrameCnt[1] >> 8), 0, 0);
+     }
+ 
++    if (IBLIS_InMode(UNITS_GetRoom(pOp->hObject)))   // Iblis Engine (0708): the tale, and no quest
++    {
++        QUESTS_SendScrollMessage(pOp->hPlayer, pOp->hObject, MSG_TOWER_TOME);
++        return 0;
++    }
++
+     D2QuestDataStrc* pQuestData = QUESTS_GetQuestData(pOp->pGame, QUEST_A1Q5_COUNTESS);
+     if (!pQuestData || !pQuestData->bNotIntro)
+     {
+@@ -961,6 +976,23 @@
+     }
+ }
+ 
++// Iblis Engine (0708): the Countess's death in a mod's game mode opens her chest, as in the campaign, and does nothing for its quest
++void IBLIS_CountessKilled(D2GameStrc* pGame, D2UnitStrc* pTarget)
++{
++    short __fastcall MONSTERUNIQUE_GetBossHcIdx(D2UnitStrc* pUnit);
++    if (MONSTERUNIQUE_GetBossHcIdx(pTarget) != 6 || !UNITS_GetRoom(pTarget))   // hcIdx in superuniques.txt
++        return;
++    D2QuestDataStrc* pQuestData = IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pTarget))) == LEVEL_TOWERCELLARLEV5 ? QUESTS_GetQuestData(pGame, QUEST_A1Q5_COUNTESS) : 0;
++    if (!pQuestData)
++        return;
++    D2Act1Quest5Strc* pQuestDataEx = (D2Act1Quest5Strc*)pQuestData->pQuestDataEx;
++    UNITS_GetCoords(pTarget, &pQuestDataEx->pCoord);
++    pQuestDataEx->bCountessKilled = 1;
++    ACT1Q5_SpawnTowerChestMissiles(pQuestData, pQuestDataEx);
++    if (!pQuestDataEx->bDeathMissilesCreated)
++        EVENT_SetEvent(pGame, pTarget, 7, pGame->dwGameFrame + 10, 0, 0);
++}
++
+ // 0x00595710
+ void __fastcall ACT1Q5_Callback08_MonsterKilled(D2QuestDataStrc* pQuestData, D2QuestArgStrc* pQuestArg)
+ {
+@@ -1054,6 +1086,8 @@
+ // 0x00595A00
+ void __fastcall OBJECTS_InitFunction04_TowerTome(D2ObjInitFnStrc* pOp)
+ {
++    if (IBLIS_InMode(pOp->pRoom))   // Iblis Engine (0708)
++        return;
+     D2QuestDataStrc* pQuestInfo = QUESTS_GetQuestData(pOp->pGame, 5);
+     if (pQuestInfo)
+     {
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-27 07:32:00.142013523 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-27 07:29:08.884143405 -0800
+@@ -2944,6 +2944,11 @@
+         {
+             QUESTS_ParseKill(pGame, pDefender, pAttacker);
+         }
++        else if (pDefender->dwUnitType == UNIT_MONSTER && pDefender->nAct > 4)
++        {
++            void IBLIS_CountessKilled(D2GameStrc* pGame, D2UnitStrc* pTarget);   // Iblis Engine (0708)
++            IBLIS_CountessKilled(pGame, pDefender);
++        }
+         IBLIS_ColossalDeath(pGame, pDefender);   // Iblis Engine: a mod's Colossal Ancient falling (D2R); nothing for 1.14d's monsters
+         MONSTERUNIQUE_IblisHeraldKill(pGame, pDefender, pAttacker);   // Iblis Engine: the Herald trigger (0143); nothing without Herald tiers
+         {   // Iblis Engine (0505)
+diff -ruN a/Source/Include/IblisWild.h b/Source/Include/IblisWild.h
+--- a/Source/Include/IblisWild.h	2026-12-27 07:32:00.148749460 -0800
++++ b/Source/Include/IblisWild.h	2026-12-27 07:29:08.881053004 -0800
+@@ -16,12 +16,13 @@
+     // two doors, each the Vis a piece's door tile names and the Vis it uses in this area instead (-1 none; 0707). Blocks in none are outside the level.
+     const int* pnAreas;
+     int nAreas;
+-    // levels set into this one, a town first (0705, 0707), 8 numbers each: the level (levels.txt Id), its blocks (x, y, width, height),
+-    // the side of it that is open: 0 west, 1 north, 2 east, 3 south, and the tile of its map that its corner is
++    // levels set into this one, a town first (0705, 0707), 10 numbers each: the level (levels.txt Id), its blocks (x, y, width, height),
++    // the side of it that is open: 0 west, 1 north, 2 east, 3 south, -1 none (0708); the tile of its map that its corner is; and how many
++    // tiles its corner is from its blocks' (0708)
+     const int* pnInside;
+     int nInside;
+ };
+-enum { IBLIS_INSIDE_LEVEL, IBLIS_INSIDE_X, IBLIS_INSIDE_Y, IBLIS_INSIDE_WIDE, IBLIS_INSIDE_HIGH, IBLIS_INSIDE_GATE, IBLIS_INSIDE_MAP_X, IBLIS_INSIDE_MAP_Y, IBLIS_INSIDE_FIELDS };
++enum { IBLIS_INSIDE_LEVEL, IBLIS_INSIDE_X, IBLIS_INSIDE_Y, IBLIS_INSIDE_WIDE, IBLIS_INSIDE_HIGH, IBLIS_INSIDE_GATE, IBLIS_INSIDE_MAP_X, IBLIS_INSIDE_MAP_Y, IBLIS_INSIDE_OFF_X, IBLIS_INSIDE_OFF_Y, IBLIS_INSIDE_FIELDS };
+ enum { IBLIS_AREA_X, IBLIS_AREA_Y, IBLIS_AREA_WIDE, IBLIS_AREA_HIGH, IBLIS_AREA_LIKE, IBLIS_AREA_LEVEL, IBLIS_AREA_WAYPOINT = 8, IBLIS_AREA_DOORS, IBLIS_AREA_FIELDS = 13 };
+ enum { IBLIS_FIRST_AREA_REGION = 512, IBLIS_LAST_AREA_REGION = 1023 };   // the areas' places in D2GameStrc's pMonReg, past every level's
+ 
+@@ -36,16 +37,20 @@
+     }
+     return -1;
+ }
+-// The level set into this one that has a block, or 0
++// The level set into this one that has a block, or 0; one with an open side before one without
+ static inline int IBLIS_WildInsideAt(const IblisWild* pWild, int nX, int nY)
+ {
++    int nShut = 0;
+     for (int i = 0; i < pWild->nInside; ++i)
+     {
+         const int* pn = &pWild->pnInside[IBLIS_INSIDE_FIELDS * i];
+-        if (nX >= pn[IBLIS_INSIDE_X] && nY >= pn[IBLIS_INSIDE_Y] && nX < pn[IBLIS_INSIDE_X] + pn[IBLIS_INSIDE_WIDE] && nY < pn[IBLIS_INSIDE_Y] + pn[IBLIS_INSIDE_HIGH])
++        if (nX < pn[IBLIS_INSIDE_X] || nY < pn[IBLIS_INSIDE_Y] || nX >= pn[IBLIS_INSIDE_X] + pn[IBLIS_INSIDE_WIDE] || nY >= pn[IBLIS_INSIDE_Y] + pn[IBLIS_INSIDE_HIGH])
++            continue;
++        if (pn[IBLIS_INSIDE_GATE] >= 0)
+             return pn[IBLIS_INSIDE_LEVEL];
++        nShut = -pn[IBLIS_INSIDE_LEVEL];   // below 0: no way into it from here
+     }
+-    return 0;
++    return nShut;
+ }
+ 
+ struct D2ActiveRoomStrc;

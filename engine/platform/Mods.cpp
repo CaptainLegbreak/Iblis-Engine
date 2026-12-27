@@ -252,7 +252,7 @@ struct ModWild
     int nShrines = 0;               // "shrines"
     struct Area { std::string sLike; int anBlocks[4]; int anLevels[3]; int nWaypoint = 255; int anDoors[4] = { -1, -1, -1, -1 }; };
     std::vector<Area> aAreas;       // "areas" (0705): the level each is like, its x, y, width, height, its monster levels
-    struct Inside { std::string sLevel; int nGate; int anBlocks[4]; int anMap[2]; bool bTown; };
+    struct Inside { std::string sLevel; int nGate; int anBlocks[4]; int anMap[2]; int anOffset[2]; bool bTown; };
     std::vector<Inside> aInside;    // "town" and "inside" (0705, 0707): levels set into it, the side of each that is open, its x, y, width, height, the tile of its map its corner is
 };
 
@@ -1745,7 +1745,7 @@ void ReadManifest(Mod& tMod)
     }
     if (const Json* pWilds = tManifest.Get("wilds"))   // 0702
     {
-        const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": \"wilds\" is a list of { \"level\": a levels.txt Name, \"pieces\": a list of [lvlprest.txt Def, x, y, width, height, how many], \"roads\": a list of [x, y, x, y] (6 at most), \"river\": [column, the bridge's row], \"shrines\": how many, \"areas\": a list of { \"like\": the levels.txt Name of one of Diablo II's levels, \"at\": [x, y, width, height], \"levels\": its monster levels in Normal, Nightmare and Hell }, \"town\": { \"level\": a levels.txt Name, \"at\": [x, y, width, height], \"gate\": \"west\", \"north\", \"east\" or \"south\" } }, all in blocks of 8 tiles from 0 to 63."); };
+        const auto Bad = [&]() { Fail("The mod \"" + tMod.sId + "\": \"wilds\" is a list of { \"level\": a levels.txt Name, \"pieces\": a list of [lvlprest.txt Def, x, y, width, height, how many], \"roads\": a list of [x, y, x, y] (6 at most), \"river\": [column, the bridge's row], \"shrines\": how many, \"areas\": a list of { \"like\": the levels.txt Name of one of Diablo II's levels, \"at\": [x, y, width, height], \"levels\": its monster levels in Normal, Nightmare and Hell }, \"town\": { \"level\": a levels.txt Name, \"at\": [x, y, width, height], \"gate\": \"west\", \"north\", \"east\" or \"south\" }, \"inside\": a list of the same, whose \"gate\" can be \"none\", each with \"from\": [x, y] and \"offset\": [x, y] in tiles if wanted }, all in blocks of 8 tiles from 0 to 63."); };
         const auto Numbers = [&](const Json* pList, size_t nEach, std::vector<int>& aOut)
         {
             if (!pList)
@@ -1858,11 +1858,13 @@ void ReadManifest(Mod& tMod)
                 if (!pInsideLevel || pInsideLevel->eType != Json::String || !pGate || pGate->eType != Json::String || tWild.aAreas.empty())
                     Bad();
                 const std::string& sGate = pGate->sValue;
-                ModWild::Inside tNew{ pInsideLevel->sValue, sGate == "west" ? 0 : sGate == "north" ? 1 : sGate == "east" ? 2 : sGate == "south" ? 3 : -1, {}, {}, bTown };
+                ModWild::Inside tNew{ pInsideLevel->sValue, sGate == "west" ? 0 : sGate == "north" ? 1 : sGate == "east" ? 2 : sGate == "south" ? 3 : sGate == "none" ? -1 : -2, {}, {}, {}, bTown };
                 Few(tInside.Get("at"), 4, tNew.anBlocks, 64);
                 if (tInside.Get("from"))
                     Few(tInside.Get("from"), 2, tNew.anMap, 1023);
-                if (tNew.nGate < 0 || !tNew.anBlocks[2] || !tNew.anBlocks[3])
+                if (tInside.Get("offset"))   // 0708
+                    Few(tInside.Get("offset"), 2, tNew.anOffset, 63);
+                if (tNew.nGate < -1 || !tNew.anBlocks[2] || !tNew.anBlocks[3])
                     Bad();
                 tWild.aInside.push_back(tNew);
             };
@@ -10450,7 +10452,7 @@ struct WildTable
 {
     std::map<int, IblisWild> aWilds;            // by level
     std::map<int, std::vector<int>> aAreas;     // by level: 13 numbers an area
-    std::map<int, std::vector<int>> aInside;    // by level: 8 numbers a level set into it
+    std::map<int, std::vector<int>> aInside;    // by level: 10 numbers a level set into it
     std::map<int, int> aFirst;                  // by level: how many areas the levels before it have
     std::vector<std::pair<int, const int*>> aAll;   // every area and its level
 };
@@ -10491,10 +10493,10 @@ static WildTable BuildWilds()
                     Fail(sWho + "its town \"" + tInside.sLevel + "\" needs a \"places\" entry with \"town\": true.");
                 if (nInside <= 136)
                     Fail(sWho + "\"inside\": \"" + tInside.sLevel + "\" isn't a level a mod adds.");
-                aInside.insert(aInside.end(), { nInside, tInside.anBlocks[0], tInside.anBlocks[1], tInside.anBlocks[2], tInside.anBlocks[3], tInside.nGate, tInside.anMap[0], tInside.anMap[1] });
+                aInside.insert(aInside.end(), { nInside, tInside.anBlocks[0], tInside.anBlocks[1], tInside.anBlocks[2], tInside.anBlocks[3], tInside.nGate, tInside.anMap[0], tInside.anMap[1], tInside.anOffset[0], tInside.anOffset[1] });
             }
             tWild.pnInside = aInside.data();
-            tWild.nInside = (int)aInside.size() / 8;
+            tWild.nInside = (int)aInside.size() / 10;
             if (!aWilds.emplace(nLevel, tWild).second)
                 Fail("The mod \"" + pMod->sId + "\": \"wilds\": \"" + tMod.sLevel + "\" is there twice.");
         }
@@ -10525,7 +10527,7 @@ extern "C" const int* IBLIS_ModInside(int nLevelId)
     if (nLevelId <= 136 || !State().bActive)
         return nullptr;
     for (const auto& tLevel : Wilds().aInside)
-        for (size_t i = 0; i < tLevel.second.size(); i += 8)
+        for (size_t i = 0; i < tLevel.second.size(); i += 10)
             if (tLevel.second[i] == nLevelId)
                 return &tLevel.second[i];
     return nullptr;
