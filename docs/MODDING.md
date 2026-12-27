@@ -2111,7 +2111,7 @@ circles, ponds, camps, ruins) on a mod's outdoor level that has Act I's look. Wi
     "pieces": [[47, 0, 0, 10, 10, 2], [46, 0, 0, 10, 10, 1]] } ]
 ```
 
-Everything is in blocks of 8 tiles from the level's corner; a level can have 32 x 32 of them (256 x 256 tiles).
+Everything is in blocks of 8 tiles from the level's corner; a level can have 2048 of them, 64 a side at most (0705).
 
 - `river`: the west one of the two block columns it runs down, and the row of its bridge. It is laid only where both columns are free from top to
   bottom, and cuts the level in two but for the bridge.
@@ -2122,6 +2122,24 @@ Everything is in blocks of 8 tiles from the level's corner; a level can have 32 
   there, with open ground round it where there is room; those that find no place are left out. A `Def` with no size, or none there, is passed over.
 - `SubType` 6 and `SubTheme` 0 or 1 in levels.txt give the ground its stones, trees and puddles, as for Diablo II's own.
 - Keep to pieces with no quest in them. The Cairn Stones, the Tree of Inifuss and the like weren't tried in a mod's act.
+
+**Areas** (engine/patches/0705-wild-areas.patch). One wilderness can hold several areas with no wall between them:
+
+```json
+"areas": [ { "like": "Act 1 - Wilderness 1", "at": [0, 0, 10, 10], "levels": [35, 60, 80] },
+           { "like": "Act 1 - Wilderness 2", "at": [10, 0, 10, 10], "levels": [36, 61, 81] } ],
+"town": { "level": "My Town", "at": [2, 0, 7, 5], "gate": "west" }
+```
+
+- `like` is one of Diablo II's own levels, by its levels.txt `Name`. The area has that level's name on the map, its title as a player rides in, and
+  its monsters, their numbers and its bosses. It uses none of the 255 levels.
+- `levels` are its monster levels in Normal, Nightmare and Hell. Normal's counts too, where 1.14d gives each kind of monster its own. Chests go by it.
+- Blocks in no area are outside the level, so it needn't be a rectangle: the cliffs follow its outline. The areas must begin at blocks 0, 0.
+- `town` sets a town into it, a level of the same act with a `"places"` entry, and each of the two names the other in `Vis0` with a `Warp0` of -1. Its map
+  is `at`'s width and height; `gate` is the side left open, and cliffs run along the others.
+- Some pieces hold monsters that change with the monster level, as they do in Nightmare and Hell: Fallen camps have higher Fallen, and the
+  bivouac's (50) cows are Hell Bovines.
+- A town portal's label and the party screen still give the whole wilderness's name.
 
 ## Insets: a level inside another
 
