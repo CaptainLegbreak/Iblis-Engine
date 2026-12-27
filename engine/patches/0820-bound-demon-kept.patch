@@ -1,0 +1,223 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-27 14:51:46.033085387 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-27 14:51:21.939828198 -0800
+@@ -1301,6 +1301,7 @@
+     return nGoing;
+ }
+ // the sound of his going, to every player of his level
++extern "C" void IBLIS_RestoreBoundDemon(D2GameStrc* pGame, D2UnitStrc* pUnit);   // SKILLS/SkillNec.cpp (0820)
+ extern "C" void IBLIS_CharacterLeft(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSound)
+ {
+     if (nSound <= 0 || !UNITS_GetRoom(pUnit))
+@@ -3197,6 +3198,7 @@
+ 
+         pClient->nIronGolemItemGUID = -1;
+     }
++    IBLIS_RestoreBoundDemon(pGame, pPlayer);   // Iblis Engine (0820): SKILLS/SkillNec.cpp
+ }
+ 
+ // 0x00538670
+diff -ruN a/Source/D2Game/PLAYER/PlrSave.cpp b/Source/D2Game/PLAYER/PlrSave.cpp
+--- a/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-27 14:51:45.993272519 -0800
++++ b/Source/D2Game/PLAYER/PlrSave.cpp	2026-12-27 14:51:21.940597014 -0800
+@@ -1372,6 +1372,7 @@
+ }
+ 
+ extern "C" void IBLIS_ModLoadCharacterState(const char* szSavePath, unsigned int nPlayerId);   // Iblis Engine: engine/platform/Mods.cpp
++extern "C" void IBLIS_SaveBoundDemon(D2GameStrc* pGame, D2UnitStrc* pUnit);   // Iblis Engine: SKILLS/SkillNec.cpp (0820)
+ extern "C" void IBLIS_ModStartCharacterState(unsigned int nPlayerId);   // Iblis Engine: engine/platform/Mods.cpp (0418)
+ extern "C" void IBLIS_ModSaveCharacterState(const char* szSavePath, unsigned int nPlayerId);
+ extern "C" int IBLIS_ModStateToSave(unsigned int nPlayerId, void* pSave, int nSize, int nMax);   // (0531): the state behind a save sent to its player
+@@ -1445,6 +1446,7 @@
+ 
+     pPlayer->dwFlagEx &= ~2;
+     IBLIS_StashBeginSave(pGame, pPlayer);   // Iblis Engine: D2R's shared stash (0113)
++    IBLIS_SaveBoundDemon(pGame, pPlayer);   // and his bound demon (0820)
+ 
+     int bInteractsWithPlayer = 0;
+     int nUnitType = 6;
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 14:51:46.205853103 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 14:51:21.938924485 -0800
+@@ -5015,6 +5015,7 @@
+         PATH_SetPathTarget(pUnit->pDynamicPath, 0);
+ }
+ 
++static void SKILLS_IblisBind(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, D2SkillsTxt* pSkillsTxtRecord, int nSkillId, int nSkillLevel, int nPetType, int bPowers);
+ struct D2MonsterRegionStrc;
+ void __fastcall MONSTERREGION_RecordMonsterKill(D2MonsterRegionStrc** ppMonsterRegion, D2UnitStrc* pUnit); // 0x00547E50
+ void __fastcall QUESTS_ParseKill(D2GameStrc* pGame, D2UnitStrc* pDefender, D2UnitStrc* pAttacker); // 0x00543A30
+@@ -5085,10 +5086,19 @@
+         pTarget->pQuestEventList = 0;
+     }
+ 
++    SKILLS_IblisBind(pGame, pUnit, pTarget, pSkillsTxtRecord, nSkillId, nSkillLevel, nPetType, 1);
++    return 1;
++}
++
++// The binding itself (0820: apart, as Debug's 0x140DE3EE0, for a demon that comes back with its master, which has its
++// powers already)
++static void SKILLS_IblisBind(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, D2SkillsTxt* pSkillsTxtRecord, int nSkillId, int nSkillLevel, int nPetType, int bPowers)
++{
+     SKILLS_ClearMonsterMinionOwnership(pTarget);
+     SKILLS_IblisBindOwner(pGame, pUnit, pTarget);   // (0817)
+     const int bBoss = MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 0x1F);   // before its powers make it one (0810, 0814)
+-    SKILLS_IblisBindPowers(pGame, pUnit, pTarget, pSkillsTxtRecord, nSkillId, nSkillLevel);
++    if (bPowers)
++        SKILLS_IblisBindPowers(pGame, pUnit, pTarget, pSkillsTxtRecord, nSkillId, nSkillLevel);
+     D2GAME_SetSummonPassiveStats(pGame, pUnit, pTarget, nSkillId, nSkillLevel, 0);
+     IBLIS_ApplyBoundLifeCap(pGame, pTarget);
+     SKILLS_SetSummonResistance(pUnit, pTarget);   // Summon Resist, as a Necromancer's have it (Debug's 0x140E2AFD0; 0817)
+@@ -5108,7 +5118,151 @@
+     D2GAME_UpdateSummonAI(pGame, pTarget, 0, pUnit->dwNodeIndex);
+     PATH_RefreshCollisionPattern(pTarget);
+     UNITROOM_RefreshUnit(pTarget);
+-    return 1;
++}
++
++// Iblis Engine (engine/patches/0820): a bound demon is kept with its master between games, as D2R keeps it in his save
++// (Debug 91923 0x140DCB020 and 0x140DCB610 write it, 0x140DD10B0 and 0x140DD0990 bring it back). Here it is a block of
++// its own beside the .d2s, which stays 1.14d's (engine/platform/Mods.cpp, <name>.bound-demon.state): the monster, its
++// superunique, its name's seed, its ranks (champion, unique, superunique, minion), its modifiers but 22, and its own
++// stats. It comes back when he enters a game, bound anew without new powers, with those stats and its life full. One
++// whose master has lost the skill, or that can't be bound any more, is gone, as D2R's.
++extern "C" int IBLIS_BoundDemonRead(unsigned int nPlayerId, void* pBuffer, int nMax);
++extern "C" void IBLIS_BoundDemonDone(unsigned int nPlayerId);
++extern "C" void IBLIS_BoundDemonKeep(unsigned int nPlayerId, const void* pData, int nSize);
++D2UnitStrc* __fastcall D2GAME_SpawnMonster(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nMonsterId, int nAnimMode, int nMaxSearchRings, short nFlags); // 0x005B2F20
++int __stdcall STATLIST_GetBaseStatsData(D2StatListStrc* pStatList, D2StatStrc* pOutStatBuffer, int nBufferSize); // 0x00625C90
++D2UnitStrc* __fastcall PLAYERPETS_GetFirstPetByType(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nPetType, int bIncludeDead);
++
++struct IblisBoundDemon
++{
++    enum { VERSION = 1, STATS = 256, KEPT_RANKS = 0x1E };
++    unsigned int nVersion;
++    int nMonster;
++    int nSuperUnique;   // -1 for none
++    unsigned short nName;
++    unsigned short nRanks;
++    unsigned char aMods[12];   // 9 of them
++    int nStats;
++    int aStats[STATS][2];   // the stat with its layer, as D2StatStrc packs them, and its value
++};
++
++static int SKILLS_IblisBindSkill(D2UnitStrc* pUnit, int* pLevel)
++{
++    for (int nSkill = 0; nSkill < sgptDataTables->nSkillsTxtRecordCount; ++nSkill)
++    {
++        if (sgptDataTables->pSkillsTxt[nSkill].wSrvDoFunc != 158)
++            continue;
++        D2SkillStrc* pSkill = SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nSkill);
++        *pLevel = pSkill ? SKILLS_GetSkillLevel(pUnit, pSkill, 1) : 0;
++        if (*pLevel > 0)
++            return nSkill;
++    }
++    return -1;
++}
++
++static int SKILLS_IblisBoundDemonPack(D2UnitStrc* pDemon, IblisBoundDemon* p)
++{
++    D2MonsterDataStrc* pData = pDemon->pMonsterData;
++    memset(p, 0, sizeof(*p));
++    p->nVersion = IblisBoundDemon::VERSION;
++    p->nMonster = pDemon->dwClassId;
++    p->nRanks = (unsigned short)(pData->nTypeFlag & IblisBoundDemon::KEPT_RANKS);
++    p->nSuperUnique = p->nRanks & 2 ? pData->wBossHcIdx : -1;
++    p->nName = pData->wNameSeed;
++    int nMods = 0;
++    for (int i = 0; i < 9 && pData->nMonUmod[i]; ++i)
++        if (pData->nMonUmod[i] != 22)
++            p->aMods[nMods++] = pData->nMonUmod[i];
++    D2StatStrc aStats[IblisBoundDemon::STATS];
++    p->nStats = STATLIST_GetBaseStatsData((D2StatListStrc*)pDemon->pStatListEx, aStats, IblisBoundDemon::STATS);
++    for (int i = 0; i < p->nStats; ++i)
++    {
++        p->aStats[i][0] = aStats[i].nPackedValue;
++        p->aStats[i][1] = aStats[i].nValue;
++    }
++    return (int)(sizeof(*p) - sizeof(p->aStats) + p->nStats * sizeof(p->aStats[0]));
++}
++
++static int SKILLS_IblisBoundDemonValid(const IblisBoundDemon* p, int nSize)
++{
++    const int nHead = (int)(sizeof(*p) - sizeof(p->aStats));
++    return nSize >= nHead && p->nVersion == IblisBoundDemon::VERSION && p->nStats >= 0 && p->nStats <= IblisBoundDemon::STATS
++        && nSize == nHead + p->nStats * (int)sizeof(p->aStats[0])
++        && p->nMonster >= 0 && p->nMonster < sgptDataTables->nMonStatsTxtRecordCount && !(p->nRanks & ~IblisBoundDemon::KEPT_RANKS)
++        && (!(p->nRanks & 2) || (p->nSuperUnique >= 0 && p->nSuperUnique < sgptDataTables->nSuperUniquesTxtRecordCount));
++}
++
++// As its master is saved
++extern "C" void IBLIS_SaveBoundDemon(D2GameStrc* pGame, D2UnitStrc* pUnit)
++{
++    if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER)
++        return;
++    int nLevel = 0;
++    const int nSkill = SKILLS_IblisBindSkill(pUnit, &nLevel);
++    const int nPetType = nSkill >= 0 ? sgptDataTables->pSkillsTxt[nSkill].nPetType : 0;
++    D2UnitStrc* pDemon = nPetType > 0 && nPetType < sgptDataTables->nPetTypeTxtRecordCount ? PLAYERPETS_GetFirstPetByType(pGame, pUnit, nPetType, 0) : 0;
++    if (!pDemon || pDemon->dwUnitType != UNIT_MONSTER || !pDemon->pMonsterData || SUNIT_IsDead(pDemon))
++    {
++        IBLIS_BoundDemonKeep(pUnit->dwUnitId, 0, 0);
++        return;
++    }
++    IblisBoundDemon tDemon;
++    const int nSize = SKILLS_IblisBoundDemonPack(pDemon, &tDemon);
++    IBLIS_BoundDemonKeep(pUnit->dwUnitId, &tDemon, nSize);
++}
++
++// As he enters a game, where 1.14d brings back an iron golem (GAME/Clients.cpp)
++extern "C" void IBLIS_RestoreBoundDemon(D2GameStrc* pGame, D2UnitStrc* pUnit)
++{
++    IblisBoundDemon tDemon;
++    if (!pUnit || pUnit->dwUnitType != UNIT_PLAYER)
++        return;
++    const int nSize = IBLIS_BoundDemonRead(pUnit->dwUnitId, &tDemon, sizeof(tDemon));
++    if (nSize <= 0)
++        return;
++    int nLevel = 0;
++    const int nSkill = SKILLS_IblisBindSkill(pUnit, &nLevel);
++    D2SkillsTxt* pSkillsTxtRecord = nSkill >= 0 ? SKILLS_GetSkillsTxtRecord(nSkill) : 0;
++    if (!SKILLS_IblisBoundDemonValid(&tDemon, nSize) || !pSkillsTxtRecord || pSkillsTxtRecord->nPetType <= 0
++        || pSkillsTxtRecord->nPetType >= sgptDataTables->nPetTypeTxtRecordCount)
++    {
++        IBLIS_BoundDemonDone(pUnit->dwUnitId);
++        return;
++    }
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
++    if (!pRoom)
++        return;   // kept for the next game
++    const int nX = CLIENTS_GetUnitX(pUnit);
++    const int nY = CLIENTS_GetUnitY(pUnit);
++    D2UnitStrc* pDemon = D2GAME_SpawnMonster(pGame, pRoom, nX, nY, tDemon.nMonster, 1, -1, 66);
++    if (!pDemon)
++        pDemon = D2GAME_SpawnMonster(pGame, pRoom, nX, nY, tDemon.nMonster, 1, 4, 66);
++    if (!pDemon || !pDemon->pMonsterData)
++        return;
++    IBLIS_BoundDemonDone(pUnit->dwUnitId);
++    if (pDemon->pQuestEventList)   // it is no quest's monster
++    {
++        QUESTS_FreeChainRecord(pGame, pDemon->pQuestEventList);
++        pDemon->pQuestEventList = 0;
++    }
++    D2MonsterDataStrc* pData = pDemon->pMonsterData;
++    pData->wNameSeed = tDemon.nName;
++    pData->nTypeFlag = (unsigned short)(pData->nTypeFlag & ~IblisBoundDemon::KEPT_RANKS | tDemon.nRanks);
++    if (tDemon.nRanks & 2)
++        pData->wBossHcIdx = (short)tDemon.nSuperUnique;
++    memset(pData->nMonUmod, 0, 9);
++    for (int i = 0; i < 9 && tDemon.aMods[i]; ++i)
++        if (tDemon.aMods[i] < 43)
++            D2GAME_BOSSES_AssignUMod(pGame, pDemon, tDemon.aMods[i], (tDemon.nRanks & 0xA) != 0);
++    SKILLS_IblisBind(pGame, pUnit, pDemon, pSkillsTxtRecord, nSkill, nLevel, pSkillsTxtRecord->nPetType, 0);
++    for (int i = 0; i < tDemon.nStats; ++i)
++    {
++        D2StatStrc tStat;
++        tStat.nPackedValue = tDemon.aStats[i][0];
++        if (tStat.nStat < sgptDataTables->nItemStatCostTxtRecordCount)
++            STATLIST_SetUnitStat(pDemon, tStat.nStat, tDemon.aStats[i][1], tStat.nLayer);
++    }
++    STATLIST_SetUnitStat(pDemon, STAT_HITPOINTS, STATLIST_GetMaxLifeFromUnit(pDemon), 0);
+ }
+ 
+ static const int gbIblisSrvDo158 = (SKILLS_RegisterSrvDoFunction(158, &SKILLS_SrvDo158_BindDemon), 1);

@@ -6023,6 +6023,38 @@ std::map<unsigned int, CharacterStates>& PlayerStates()
     return aStates;
 }
 
+// A Warlock's bound demon (engine/patches/0820) is kept the same way, as if by a mod of this id, with any mods running
+const char* const BOUND_DEMON = "bound-demon";
+
+// The players whose demon has been read and not yet brought back into the game
+std::set<unsigned int>& WaitingDemons()
+{
+    static std::set<unsigned int> aPlayers;
+    return aPlayers;
+}
+
+// Whose state is read and written: the mods that run, and the bound demon's
+std::vector<std::string> StateIds()
+{
+    std::vector<std::string> aIds;
+    if (!State().bActive)
+        return aIds;
+    for (const auto& pMod : State().aMods)
+        aIds.push_back(pMod->sId);
+    aIds.push_back(BOUND_DEMON);
+    return aIds;
+}
+
+void NoteWaitingDemon(unsigned int nPlayerId)
+{
+    const CharacterStates& tStates = PlayerStates()[nPlayerId];
+    const auto it = tStates.find(BOUND_DEMON);
+    if (it != tStates.end() && !it->second[0].empty())
+        WaitingDemons().insert(nPlayerId);
+    else
+        WaitingDemons().erase(nPlayerId);
+}
+
 std::string StateFileFor(const char* szSavePath, const std::string& sModId)
 {
     std::string sPath(szSavePath ? szSavePath : "");
@@ -6087,14 +6119,13 @@ extern "C" void IBLIS_ModLoadCharacterState(const char* szSavePath, unsigned int
     }
     CharacterStates& tStates = PlayerStates()[nPlayerId];
     tStates.clear();
-    if (!State().bActive)
-        return;
-    for (const auto& pMod : State().aMods)
+    for (const std::string& sId : StateIds())
     {
         std::array<std::string, 3> aBlocks;
-        if (StateFromBytes(ReadDiskFile(StateFileFor(szSavePath, pMod->sId)), aBlocks))
-            tStates[Lower(pMod->sId)] = aBlocks;
+        if (StateFromBytes(ReadDiskFile(StateFileFor(szSavePath, sId)), aBlocks))
+            tStates[Lower(sId)] = aBlocks;
     }
+    NoteWaitingDemon(nPlayerId);
 }
 
 // ---- A mod's state in a game over a network (engine/patches/0531) ----
@@ -6147,8 +6178,8 @@ template <class F> void EachStateInSave(const unsigned char* pSave, int nSize, F
         nAt += 4;
         if (nBytes > sTail.size() - nAt)
             return;
-        for (const auto& pMod : State().aMods)
-            if (Lower(pMod->sId) == sId)
+        for (const std::string& sRunning : StateIds())
+            if (Lower(sRunning) == sId)
             {
                 fn(sId, sTail.substr(nAt, nBytes));
                 break;
@@ -6193,13 +6224,12 @@ extern "C" int IBLIS_ModSaveSize(const void* pSave, int nSize)
 extern "C" int IBLIS_ModStateFilesToSave(const char* szSavePath, void* pSave, int nSize, int nMax)
 {
     std::map<std::string, std::string> aStates;
-    if (State().bActive)
-        for (const auto& pMod : State().aMods)
-        {
-            const std::string sData = ReadDiskFile(StateFileFor(szSavePath, pMod->sId));
-            if (sData.size() >= 8 && sData.compare(0, 4, "IBST") == 0)
-                aStates[Lower(pMod->sId)] = sData;
-        }
+    for (const std::string& sId : StateIds())
+    {
+        const std::string sData = ReadDiskFile(StateFileFor(szSavePath, sId));
+        if (sData.size() >= 8 && sData.compare(0, 4, "IBST") == 0)
+            aStates[Lower(sId)] = sData;
+    }
     return PutStatesBehindSave(aStates, pSave, nSize, nMax);
 }
 
@@ -6217,6 +6247,7 @@ extern "C" void IBLIS_ModStateFromSave(unsigned int nPlayerId, const void* pSave
         else if (StateFromBytes(sData, aBlocks))
             tStates[sId] = aBlocks;
     });
+    NoteWaitingDemon(nPlayerId);
 }
 
 // The server, as it saves him: his state behind the save he gets. The new size
@@ -6259,6 +6290,41 @@ extern "C" void IBLIS_ModSaveCharacterState(const char* szSavePath, unsigned int
         return;
     for (const auto& tMod : it->second)
         WriteStateFile(StateFileFor(szSavePath, tMod.first), StateBytes(tMod.second));
+}
+
+// The bound demon (engine/patches/0820, D2Game SKILLS/SkillNec.cpp). Read: its bytes while it waits to come back, else 0.
+// Done: it is back, or gone for good. Keep: the demon he has now, or none; none leaves one that still waits as it is, so
+// that a save made before it is back doesn't lose it.
+extern "C" int IBLIS_BoundDemonRead(unsigned int nPlayerId, void* pBuffer, int nMax)
+{
+    if (!WaitingDemons().count(nPlayerId))
+        return 0;
+    const std::string& sBlock = PlayerStates()[nPlayerId][BOUND_DEMON][0];
+    if (!pBuffer || sBlock.size() > static_cast<size_t>(nMax))
+        return -1;
+    memcpy(pBuffer, sBlock.data(), sBlock.size());
+    return static_cast<int>(sBlock.size());
+}
+
+extern "C" void IBLIS_BoundDemonDone(unsigned int nPlayerId)
+{
+    WaitingDemons().erase(nPlayerId);
+}
+
+extern "C" void IBLIS_BoundDemonKeep(unsigned int nPlayerId, const void* pData, int nSize)
+{
+    if (!State().bActive)
+        return;
+    if (nSize > 0 && pData)
+    {
+        PlayerStates()[nPlayerId][BOUND_DEMON][0].assign(static_cast<const char*>(pData), static_cast<size_t>(nSize));
+        WaitingDemons().erase(nPlayerId);
+        return;
+    }
+    const auto it = PlayerStates().find(nPlayerId);
+    if (it == PlayerStates().end() || !it->second.count(BOUND_DEMON) || WaitingDemons().count(nPlayerId))
+        return;
+    it->second[BOUND_DEMON][0].clear();
 }
 
 extern "C" int IBLIS_StateRead(const char* szModId, unsigned int nPlayerId, int nDifficulty, void* pBuffer, int nMax)
