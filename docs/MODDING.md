@@ -1343,7 +1343,7 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   209), with the gold button's label over it (engine/patches/0088-diablo-inventory-gold.patch).
 - 1.14d's levels are untouched: the act ranges, towns and portals of levels 0 to 136 work as before, and a profile
   without places has nothing more to do. With `-modlog`, ModLog.txt notes each way that opens.
-- Limits now: 511 levels in all, Diablo II's own 136 among them (255 before engine/patches/0724-more-levels.patch); a place's way in is a portal (doors and stairs are
+- Limits now: 511 levels in all, Diablo II's own 136 among them (255 before engine/patches/0724-more-levels.patch), and any number of minimap layers (100 before it); a place's way in is a portal (doors and stairs are
   level links, the map generator's tables, docs/LIMITS_AUDIT.md); a place lies in its act, so the way in is in a
   level of the same act; what happens on dying there is not checked yet.
 
