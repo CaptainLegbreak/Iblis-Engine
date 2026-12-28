@@ -1289,6 +1289,8 @@ typedef struct IblisEngine
     int (*UserBorrowBack)(void* pNote, int nMax);
     int (*UserLevel)(int nLevel);
     int (*TradeClear)(void);
+    /* engine/patches/0546, from a quest.event behaviour: the player's trade window (TradeOpen) is closed for him; 1 when one was open. */
+    int (*TradeClose)(void);
 } IblisEngine;
 #define IBLIS_KIND_CHAMPION 4
 #define IBLIS_KIND_UNIQUE 8
