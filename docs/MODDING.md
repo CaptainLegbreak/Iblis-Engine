@@ -1964,6 +1964,7 @@ A mod's own townsperson can keep one of Diablo II's shops, with no code (engine/
 - Her monstats.txt row needs `npc`, `interact`, `inventory` and `inTown` 1 and the `Npc` AI; a `MonStatsEx` and `Code` of Diablo II's give her a look.
 - **`townsfolk`**, for a place: who stands where its map has one of Diablo II's people, by monstats.txt `Id`. Those who can be talked to and aren't named stay away;
   animals and guards stay. So the Rogue Encampment's map can be another town.
+  In Harrogath's map Anya and Nihlathak come as their quest stands; in a place with `townsfolk` whoever is named for `drehya` or `nihlathak` is there from the start (0718).
 - One whom hireling.txt names as a `Seller` hires out men besides (0535, above). hireling.txt's rows are told apart by their first column, `Hireling`, so give each row a
   name of its own there: rows with the same one become one row.
 
@@ -2249,6 +2250,28 @@ Everything is in blocks of 8 tiles from the level's corner, 64 a side at most (4
 - Some pieces hold monsters that change with the monster level, as they do in Nightmare and Hell: Fallen camps have higher Fallen, and the
   bivouac's (50) cows are Hell Bovines.
 - A town portal's label and the party screen still give the whole wilderness's name.
+
+**Act V's ground** (engine/patches/0718-highlands.patch). A wilderness whose levels.txt `LevelType` is 31, in an act of any look, is laid as the Frigid Highlands
+are, whatever its shape:
+
+```json
+{ "level": "My Highlands", "areas": [ … ], "town": { "level": "My Harrogath", "at": [14, 14, 5, 5], "gate": "west" },
+  "set": [[910, 0, 12], [913, 4, 0], [880, 6, 14], ["My Siege Strip", 8, 14]], "pieces": [[939, 0, 0, 10, 10, 3]] }
+```
+
+- `SubType` 10 and `SubTheme` 1 give the Highlands' dirt with patches of snow; `SubType` 11 the Frozen Tundra's snow, with its own cliffs and waypoint.
+- Its cliffs are two blocks deep, so `areas` begin and end on even blocks. There is a cliff along the north and the west, and a ravine along the south and the east, as
+  in Act V; round a corner inward the one goes on for the other. An opening to a wilderness beside it is two blocks or more, on even ones.
+- `set` puts pieces down at a block of their own, after the edges and over them, in the list's order: `[lvlprest.txt Def or Name, x, y]`. The gateways 907 to 910
+  (east, south, north and west), the cave mouths 911 to 914 and barricades are for that. Only `set` can put a piece on an edge. On other ground a piece set down is laid as one of `pieces` with a single
+  block is.
+- A piece set down that is over 32 tiles high, one of the siege's strips (865 to 879), has edges of its own: the cliffs go round it as if it weren't there. Those pieces
+  are drawn on another set of tiles, `LevelType` 30; give them a lvlprest.txt row of your own with a `Dt1Mask` of 1826979
+  (files 0, 1, 5, 7, 13 to 17, 19 and 20).
+- Its waypoints are pieces of their own; `SubWaypoint` isn't used. It has no `roads`, `river` or `shrines`: its shrines and chests come by `ObjGrp`, 99 to 106 in Act V.
+- It has Act V's weather, as a town of `LevelType` 29 has.
+- **Ice caves:** a level of `LevelType` 33 has a room for each way out its row names, up by `Vis0` (`Warp0` 73), on by `Vis1` (74) and down by `Vis2` (75), and a
+  waypoint's if its `Waypoint` isn't 255. `"like"` "Act 5 - Ice Cave 1A", "2A" or "3A" makes it the one large room those are, 64 x 64 tiles for the first and 32 x 32 for the others.
 
 ## Dungeons: a mod's own Den of Evil
 

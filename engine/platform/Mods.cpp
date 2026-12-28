@@ -251,6 +251,8 @@ struct ModWild
 {
     std::string sLevel;             // "level": its levels.txt Name
     std::vector<int> aPieces;       // "pieces": lvlprest.txt Def, x, y, width, height, how many
+    struct Set { std::string sName; int nDef, nX, nY; };
+    std::vector<Set> aSet;          // "set" (0718): pieces set down at a block of their own, by lvlprest.txt Def or Name
     std::vector<int> aRoads;        // "roads": from x, y to x, y
     int nRiver = -1, nBridge = -1;  // "river": [its west column, its bridge's row]
     int nShrines = 0;               // "shrines"
@@ -1944,6 +1946,20 @@ void ReadManifest(Mod& tMod)
             tWild.sLevel = pLevel->sValue;
             Numbers(tItem.Get("pieces"), 7, tWild.aPieces);   // the seventh, its file, may be left out (0706)
             Numbers(tItem.Get("roads"), 4, tWild.aRoads);
+            if (const Json* pSet = tItem.Get("set"))   // 0718
+            {
+                const auto BadSet = [&]() { Fail("The mod \"" + tMod.sId + "\": \"wilds\": \"set\" is a list of [a piece's lvlprest.txt Name or Def, x, y], x and y 0 to 63."); };
+                if (pSet->eType != Json::Array)
+                    BadSet();
+                for (const Json& tPiece : pSet->aItems)
+                {
+                    const auto At = [&](int i) { return tPiece.aItems[i].eType == Json::Number && tPiece.aItems[i].fValue >= 0 ? (int)tPiece.aItems[i].fValue : 65536; };
+                    if (tPiece.eType != Json::Array || tPiece.aItems.size() != 3 || tPiece.aItems[0].eType != Json::String && (At(0) < 1 || At(0) > 65535) || At(1) > 63 || At(2) > 63)
+                        BadSet();
+                    const bool bName = tPiece.aItems[0].eType == Json::String;
+                    tWild.aSet.push_back({ bName ? tPiece.aItems[0].sValue : std::string(), bName ? 0 : At(0), At(1), At(2) });
+                }
+            }
             for (size_t i = 0; i < tWild.aPieces.size(); i += 7)
                 if (tWild.aPieces[i + 1] > 63 || tWild.aPieces[i + 2] > 63 || tWild.aPieces[i + 3] < 1 || tWild.aPieces[i + 3] > 64 || tWild.aPieces[i + 4] < 1 || tWild.aPieces[i + 4] > 64 || tWild.aPieces[i + 5] > 1024)
                     Bad();
@@ -6258,6 +6274,12 @@ extern "C" int IBLIS_ModTownsfolk(int nLevelId, int nClassId)
                     if (MonsterIdOf(tOne.first, *pMod, "townsfolk") == nClassId)
                         return MonsterIdOf(tOne.second, *pMod, "townsfolk");
     return IBLIS_MonsterTalks(nClassId) ? -1 : nClassId;
+}
+
+extern "C" int IBLIS_ModNamesTownsfolk(int nLevelId)   // 0718: whether a mod's town says who its map's people are
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    return pPlace && pPlace->bTownsfolk;
 }
 
 // "rechargers" (0539): the trader nClassId is, the first mod's that names him; his price for one missing charge, in hundredths of
@@ -10810,6 +10832,7 @@ struct IblisWild   // the same as the struct in x64/tree/Source/Include/IblisWil
 struct WildTable
 {
     std::map<int, IblisWild> aWilds;            // by level
+    std::map<int, std::vector<int>> aPieces;    // by level: 7 numbers a piece, those set down at a block of their own first (0718)
     std::map<int, std::vector<int>> aAreas;     // by level: 13 numbers an area
     std::map<int, std::vector<int>> aInside;    // by level: 10 numbers a level set into it
     std::map<int, int> aFirst;                  // by level: how many areas the levels before it have
@@ -10827,7 +10850,11 @@ static WildTable BuildWilds()
             const int nLevel = LevelIdByName(tMod.sLevel);
             if (nLevel <= 136)
                 Fail("The mod \"" + pMod->sId + "\": \"wilds\": \"" + tMod.sLevel + "\" isn't a level a mod adds.");
-            IblisWild tWild = { nLevel, tMod.aPieces.data(), (int)tMod.aPieces.size() / 7, tMod.aRoads.data(), (int)tMod.aRoads.size() / 4, tMod.nRiver, tMod.nBridge, tMod.nShrines, nullptr, 0, nullptr, 0 };
+            std::vector<int>& aPieces = tTable.aPieces[nLevel];
+            for (const ModWild::Set& tSet : tMod.aSet)   // 0718
+                aPieces.insert(aPieces.end(), { tSet.sName.empty() ? tSet.nDef : PresetByName(*pMod, "wilds", tSet.sName), tSet.nX, tSet.nY, 1, 1, 1, -1 });
+            aPieces.insert(aPieces.end(), tMod.aPieces.begin(), tMod.aPieces.end());
+            IblisWild tWild = { nLevel, aPieces.data(), (int)aPieces.size() / 7, tMod.aRoads.data(), (int)tMod.aRoads.size() / 4, tMod.nRiver, tMod.nBridge, tMod.nShrines, nullptr, 0, nullptr, 0 };
             const std::string sWho = "The mod \"" + pMod->sId + "\": \"wilds\": \"" + tMod.sLevel + "\": ";
             std::vector<int>& aAreas = tTable.aAreas[nLevel];
             int nRight = 0, nBottom = 0, nLeft = 64, nTop = 64;
