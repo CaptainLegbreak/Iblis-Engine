@@ -1,0 +1,218 @@
+diff -ruN a/Source/D2Common/DRLG/OutSiege.cpp b/Source/D2Common/DRLG/OutSiege.cpp
+--- a/Source/D2Common/DRLG/OutSiege.cpp	2026-12-27 22:52:23.891516378 -0800
++++ b/Source/D2Common/DRLG/OutSiege.cpp	2026-12-27 21:51:56.329825071 -0800
+@@ -446,7 +446,7 @@
+     D2DrlgOutdoorInfoStrc* pInfo = pLevel->pOutdoors;
+     const int nLookup = DRLGOUTSIEGE_GetBorderLookupId(pLevel);
+     const int nTransitions = nLookup == 5 ? 0x3D5 : 0x389;
+-    struct Edge { D2DrlgVertexStrc* pFrom; int nX, nY, bRavine; } aEdges[MAX_EDGES];
++    struct Edge { D2DrlgVertexStrc* pFrom; int nX, nY, bRavine, nJoin; } aEdges[MAX_EDGES];   // nJoin (0719): the kind of corner inward it ends in with a level beside, below
+     int nEdges = 0;
+     D2DrlgVertexStrc* pVertex = pInfo->pVertex;
+     do
+@@ -464,6 +464,23 @@
+     }
+     while (pVertex != pInfo->pVertex);
+ 
++    // Iblis Engine (0719): where this level's ground and that of another of the kind beside it are one, an edge of the one that ends at the
++    // opening meets the other's there, in a corner inward: 1 a ravine's, 2 a cliff's, before the opening; 3 and 4 the same past it
++    for (int i = 0; i < nEdges; ++i)
++    {
++        Edge& tEdge = aEdges[i];
++        const Edge& tNext = aEdges[(i + 1) % nEdges];
++        tEdge.nJoin = 0;
++        if (tEdge.nX != tNext.nX || tEdge.nY != tNext.nY)
++            continue;
++        if (tNext.pFrom->dwFlags & 0x100 && !(tEdge.pFrom->dwFlags & 2))
++            tEdge.nJoin = tEdge.bRavine = tEdge.nY < 0 || tEdge.nX < 0;     // west then the other's south, south then its east: ravines; north, west; east, north: cliffs
++        else if (tEdge.pFrom->dwFlags & 0x100 && !(tNext.pFrom->dwFlags & 2))
++            tEdge.nJoin = tNext.bRavine ? 3 : 4;
++        if (tNext.pFrom->dwFlags & 0x100 && !(tEdge.pFrom->dwFlags & 2) && !tEdge.nJoin)
++            tEdge.nJoin = 2;
++    }
++
+     // a turn to the left is a corner inward; an edge in two parts, for a way out, goes straight on
+ #define TURN(a, b) ((a).nX * (b).nY - (a).nY * (b).nX)
+     for (int nPass = 0, bChanged = 1; bChanged && nPass < nEdges; ++nPass)
+@@ -472,7 +489,7 @@
+         for (int i = 0; i < nEdges; ++i)
+         {
+             Edge& tNext = aEdges[(i + 1) % nEdges];
+-            if (aEdges[i].bRavine != tNext.bRavine && TURN(aEdges[i], tNext) <= 0)
++            if (!aEdges[i].nJoin && aEdges[i].bRavine != tNext.bRavine && TURN(aEdges[i], tNext) <= 0)
+             {
+                 aEdges[i].bRavine = tNext.bRavine;
+                 bChanged = 1;
+@@ -494,8 +511,34 @@
+             DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nX, nY, DRLGOUTDOORS_GetBorderLevelPrestId(tEdge.nX, tEdge.nY, nLookup) + 12 * tEdge.bRavine, -1, 0);
+             DRLGGRID_AlterGridFlag(&pInfo->pGrid[2], nX, nY, 1, 0);
+         }
++        if (tEdge.nJoin)
++        {
++            // before the opening the other level's edge is this one's left hand; past it this one's is the other's
++            const int bAfter = tEdge.nJoin > 2;
++            const int nLeftX = tEdge.nY;
++            const int nLeftY = -tEdge.nX;
++            const int nJoin = bAfter ? DRLGOUTDOORS_GetCornerPresetId(-2 * nLeftX, -2 * nLeftY, 2 * tEdge.nX, 2 * tEdge.nY, nLookup)
++                                     : DRLGOUTDOORS_GetCornerPresetId(2 * tEdge.nX, 2 * tEdge.nY, 2 * nLeftX, 2 * nLeftY, nLookup);
++            if (nJoin)
++            {
++                DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nToX, nToY, nJoin + 12 * (tEdge.nJoin & 1), -1, 0);
++                DRLGGRID_AlterGridFlag(&pInfo->pGrid[2], nToX, nToY, 1, 0);
++            }
++            continue;
++        }
+         if (!TURN(tEdge, tNext))
+             continue;
++        const int bOpen = (tEdge.pFrom->dwFlags & 2) != 0;
++        if (bOpen || tNext.pFrom->dwFlags & 2)   // Iblis Engine (0719): beside an opening the edge goes straight on to the level next to it
++        {
++            const Edge& tShut = bOpen ? tNext : tEdge;
++            if (bOpen && !(tNext.pFrom->dwFlags & 2))
++            {
++                DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nToX, nToY, DRLGOUTDOORS_GetBorderLevelPrestId(tShut.nX, tShut.nY, nLookup) + 12 * tShut.bRavine, -1, 0);
++                DRLGGRID_AlterGridFlag(&pInfo->pGrid[2], nToX, nToY, 1, 0);
++            }
++            continue;
++        }
+         int nCorner = DRLGOUTDOORS_GetCornerPresetId(2 * tEdge.nX, 2 * tEdge.nY, 2 * tNext.nX, 2 * tNext.nY, nLookup);
+         if (!nCorner)
+             continue;
+diff -ruN a/Source/D2Common/DRLG/OutWild.cpp b/Source/D2Common/DRLG/OutWild.cpp
+--- a/Source/D2Common/DRLG/OutWild.cpp	2026-12-27 22:52:23.891692227 -0800
++++ b/Source/D2Common/DRLG/OutWild.cpp	2026-12-27 22:52:21.748805530 -0800
+@@ -479,6 +479,10 @@
+         if (aRuns[n].nFirst)
+             pAt = IBLIS_NewCorner(pLevel, pAt, nX + aRuns[n].nFirst * nStepX, nY + aRuns[n].nFirst * nStepY);
+         pAt->dwFlags |= 3;
++        // both of them Act V's ground (0719): the edges join as one level's would, and OutSiege.cpp is told so
++        const D2DrlgLevelStrc* pBeside = nDeep > 1 ? IBLIS_BesideAt(pLevel, pAt->nPosX + nStepY, pAt->nPosY - nStepX) : 0;
++        if (pBeside && pBeside->nLevelType == pLevel->nLevelType)
++            pAt->dwFlags |= 0x100;
+         if (aRuns[n].nLast < nLength)
+             IBLIS_NewCorner(pLevel, pAt, nX + aRuns[n].nLast * nStepX, nY + aRuns[n].nLast * nStepY);
+     }
+@@ -616,6 +620,14 @@
+ {
+     return IBLIS_DrlgRoomArea(pRoom ? pRoom->pDrlgRoom : 0, pnRegion);
+ }
++// Whether a room's corner lies in a rectangle of its level's blocks (0719)
++int IBLIS_RoomInBlocks(D2ActiveRoomStrc* pRoom, const int* pnIn)
++{
++    const D2DrlgRoomStrc* pDrlgRoom = pRoom->pDrlgRoom;
++    const int nX = (pDrlgRoom->pDrlgCoord.nPosX - pDrlgRoom->ptDrlgLevel->nPosX) / 8;
++    const int nY = (pDrlgRoom->pDrlgCoord.nPosY - pDrlgRoom->ptDrlgLevel->nPosY) / 8;
++    return nX >= pnIn[0] && nY >= pnIn[1] && nX < pnIn[0] + pnIn[2] && nY < pnIn[1] + pnIn[3];
++}
+ int IBLIS_DrlgRoomRegion(D2DrlgRoomStrc* pDrlgRoom, int nLevelId)
+ {
+     int nRegion = nLevelId;
+diff -ruN a/Source/D2Common/DRLG/RoomTile.cpp b/Source/D2Common/DRLG/RoomTile.cpp
+--- a/Source/D2Common/DRLG/RoomTile.cpp	2026-12-27 22:52:23.857178163 -0800
++++ b/Source/D2Common/DRLG/RoomTile.cpp	2026-12-27 21:47:57.611110085 -0800
+@@ -232,6 +232,8 @@
+ // 0x0066D960
+ int __stdcall DRLGROOMTILE_FindTilePresetUnitIndex(int nLevelId, unsigned int nPackedTileInformation, int bIsRightWallWithDoor)
+ {
++    if (nLevelId > 136 && DATATBLS_GetLevelDefRecord(nLevelId)->dwLevelType == 31)   // Iblis Engine (0719): a mod's highlands have the Frigid Highlands' doors, walls and hell gate
++        nLevelId = 111;
+     for (const int* rangeEnd = &gaDrlgRoomTileLevelRanges[0].nArrayEndId;
+          (D2_INTPTR)rangeEnd < (D2_INTPTR)&gaDrlgRoomTileLevelRanges[RANGE_COUNT].nArrayEndId; rangeEnd += 3)
+     {
+@@ -1019,7 +1021,7 @@
+ 
+         case 8:
+         case 9:
+-            switch (pDrlgRoom->ptDrlgLevel->eLevelId)
++            switch (pDrlgRoom->ptDrlgLevel->eLevelId > 136 && pDrlgRoom->ptDrlgLevel->nLevelType == 31 ? 111 : pDrlgRoom->ptDrlgLevel->eLevelId)   // Iblis Engine (0719): a mod's highlands too
+             {
+             case 111:
+             case 112:
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-27 22:52:23.852843368 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-27 21:43:37.695670777 -0800
+@@ -587,6 +587,7 @@
+     unsigned char nFlags;
+ };
+ 
++extern "C" int IBLIS_ModRedPortal(int nLevelId);   // engine/platform/Mods.cpp
+ // 0x00581410
+ void __fastcall OBJMODE_OpenLinkPortal(D2GameStrc* pGame, D2UnitStrc* pUnit)
+ {
+@@ -600,6 +601,14 @@
+     case LEVEL_ARREATPLATEAU:
+         nPortalLevel = 0x7E;
+         break;
++    default:   // Iblis Engine (0719)
++        if (const int nModLevel = IBLIS_ModRedPortal(nLevelId))
++        {
++            if (pUnit->pObjectData->InteractType != nModLevel)
++                return;
++            nPortalLevel = nModLevel;
++        }
++        break;
+     }
+     D2UnitStrc* pPortal = D2GAME_CreateLinkPortal(pGame, 0, pUnit, nPortalLevel, nLevelId);
+     if (pPortal)
+diff -ruN a/Source/D2Game/OBJECTS/Objects.cpp b/Source/D2Game/OBJECTS/Objects.cpp
+--- a/Source/D2Game/OBJECTS/Objects.cpp	2026-12-27 22:52:23.860881047 -0800
++++ b/Source/D2Game/OBJECTS/Objects.cpp	2026-12-27 21:43:37.694903461 -0800
+@@ -157,6 +157,7 @@
+ extern OBJECTPOPULATEFN sgPopulateTable[10]; // 0x00731D00
+ 
+ 
++extern "C" int IBLIS_ModRedPortal(int nLevelId);   // Iblis Engine (0719): engine/platform/Mods.cpp
+ #define LEVEL_FRIGIDHIGHLANDS 111
+ 
+ struct D2CoordInitStrc;
+@@ -1003,6 +1004,16 @@
+         EVENT_SetEvent(pOp->pGame, pOp->pObject, 1, (pOp->pObjectTxt->dwFrameCnt[1] >> 8) + pOp->pGame->dwGameFrame + 1, 0, 0);
+     }
+ 
++    // Iblis Engine (0719): the red portal on the map of a mod's highlands leads to the level its manifest names. One opened by hand is told
++    // its own level after this, and OBJMODE_OpenLinkPortal leaves it be.
++    const int nModLevel = IBLIS_ModRedPortal(nLevelId);
++    if (nModLevel && !pOp->pObject->pObjectData->InteractType)
++    {
++        pOp->pObject->pObjectData->InteractType = nModLevel;
++        EVENT_SetEvent(pOp->pGame, pOp->pObject, 11, pOp->pGame->dwGameFrame + 1, 0, 0);
++        return;
++    }
++
+     // Iblis Engine: a way to or from a place a mod adds (docs/MODDING.md, "Places") keeps the level it was opened to.
+     if (nLevelId > LEVEL_PANDEMONIUMFINALE || pOp->pObject->pObjectData->InteractType > LEVEL_PANDEMONIUMFINALE)
+         return;
+diff -ruN a/Source/D2Game/UNIT/SUnit.cpp b/Source/D2Game/UNIT/SUnit.cpp
+--- a/Source/D2Game/UNIT/SUnit.cpp	2026-12-27 22:52:23.886826836 -0800
++++ b/Source/D2Game/UNIT/SUnit.cpp	2026-12-27 21:48:23.572894649 -0800
+@@ -1894,6 +1894,18 @@
+     UNITS_SetCurrentRoomInvalid(hUnit, 1);
+ }
+ 
++extern "C" const char* IBLIS_ModNamed(int nLevelId, int nIndex, const int** ppnIn);   // Iblis Engine (0719): engine/platform/Mods.cpp
++int IBLIS_RoomInBlocks(D2ActiveRoomStrc* pRoom, const int* pnIn);   // D2Common DRLG/OutWild.cpp
++// Whether a mod keeps a named monster of a piece's to another part of its wilderness, or out of it
++static int IBLIS_NamedElsewhere(D2ActiveRoomStrc* pRoom, int nSuperUnique)
++{
++    const int* pnIn;
++    const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
++    for (int i = 0; const char* szName = IBLIS_ModNamed(nLevelId, i, &pnIn); ++i)
++        if (FOG_GetLinkIndex(sgptDataTables->pSuperUniquesLinker, szName, 0) == nSuperUnique)
++            return !IBLIS_RoomInBlocks(pRoom, pnIn);
++    return 0;
++}
+ extern "C" int IBLIS_ModTownsfolk(int nLevelId, int nClassId);   // Iblis Engine (0716): who stands in for one of the map's people, -1 nobody
+ 
+ // 0x00555910
+@@ -1910,6 +1922,11 @@
+     {
+         return;
+     }
++    if (pPresetUnit->nUnitType == UNIT_MONSTER && nIndex >= sgptDataTables->nMonStatsTxtRecordCount
++        && IBLIS_NamedElsewhere(pRoom, nIndex - sgptDataTables->nMonStatsTxtRecordCount))   // Iblis Engine (0719)
++    {
++        return;
++    }
+     D2UnitStrc* pUnit = SUNIT_CreatePresetUnit(pGame, pRoom, pPresetUnit->nUnitType, nIndex, nX, nY, pPresetUnit->nMode, 0);
+     if (!pUnit)
+     {
