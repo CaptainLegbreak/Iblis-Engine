@@ -6,8 +6,8 @@ diff -ruN a/Source/D2Game/SKILLS/SkillAss.cpp b/Source/D2Game/SKILLS/SkillAss.cp
  }
  
 +// Iblis Engine (engine/patches/0834): the hits of a two-hit skill are counted in D2R's mode (Debug 91923 0x140E48950, 0x140E4A2E0,
-+// 0x140E4BE80), from 0 at the skill's start. 1.14d tells the first from the second by the animation's frame, odd or
-+// even, which some attack speeds get wrong: both blows with one claw, or a Dragon Flight without its kick
++// 0x140E4BE80), from 0 at the skill's start. 1.14d tells the first from the second by the number its event has in the
++// swing: the same, unless the swing was timed again (D2GAME_SKILLS_RewindSkillEx numbers every event 0)
 +extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
 +static int SKILLS_IblisSecondHit(D2UnitStrc* pUnit)
 +{
