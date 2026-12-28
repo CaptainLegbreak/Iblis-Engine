@@ -169,6 +169,8 @@ struct ModPlace
     std::string sFrom;         // the levels.txt Name of the level its way in stands in
     bool bFromShut = false;    // "fromOpen": false: the way in stays shut until a quest opens it (WayInSet; 0118)
     bool bTown = false;        // "town": safe as a town is (no fighting), townsfolk
+    bool bTownsfolk = false;   // "townsfolk": its map's people, who of them stay away and who stands there instead (0716)
+    std::vector<std::pair<std::string, std::string>> aTownsfolk;
     std::string sD1Map, sD1Floors, sD1Pillars;   // "d1": drawn by the Diablo I tile layer (docs/MODDING.md)
     std::vector<std::string> aD1Palettes;        // its .d1pal files: Diablo I's colours, and Diablo II's nearest; one is
                                                  // picked for each game, as Diablo I picks one of four a level
@@ -444,6 +446,7 @@ struct Mod
     bool bEffectOnce = false;                             // "itemEffects" "once": one such item worn at a time
     int nTemperedColor = 0;                               // "itemEffects" "color": a tempered item's name
     std::vector<ModRecharger> aRechargers;                // "rechargers" (0539)
+    std::vector<std::pair<std::string, std::string>> aShopkeepers;   // "shopkeepers": a townsperson of its own, and the trader he keeps shop as (0716)
     std::vector<ModNpcMenu> aNpcMenus;                    // "npcMenus" (0540)
     std::map<std::string, std::string> aFileAliases;      // "fileAliases": a game path, lower case -> the file read for it (0501)
     std::string sNativeLibrary;   // "native": its library, inside the mod (docs/MODDING.md, "Native mods")
@@ -2373,6 +2376,23 @@ void ReadManifest(Mod& tMod)
             tMod.aRechargers.push_back(tRecharger);
         }
     }
+    if (const Json* pKeepers = tManifest.Get("shopkeepers"))   // 0716
+    {
+        static const char* const aTraders[] = { "akara", "gheed", "charsi", "drognan", "fara", "lysander", "elzix", "asheara", "hratli", "alkor", "ormus", "halbu", "jamella", "larzuk", "drehya", "malah", "nihlathak" };
+        bool bGood = pKeepers->eType == Json::Object;
+        if (bGood)
+            for (const auto& tOne : pKeepers->aMembers)
+            {
+                bool bTrader = false;
+                for (const char* szTrader : aTraders)
+                    bTrader = bTrader || (tOne.second.eType == Json::String && Lower(tOne.second.sValue) == szTrader);
+                bGood = bGood && bTrader && !tOne.first.empty();
+            }
+        if (!bGood)
+            Fail("The mod \"" + tMod.sId + "\": \"shopkeepers\" is { \"my_smith\": \"larzuk\", ... }: monstats.txt Ids, the mod's townsperson and the trader of Diablo II's he keeps shop as.");
+        for (const auto& tOne : pKeepers->aMembers)
+            tMod.aShopkeepers.emplace_back(Lower(tOne.first), Lower(tOne.second.sValue));
+    }
     if (const Json* pEffects = tManifest.Get("itemEffects"))   // 0506
     {
         const Json* pStat = pEffects->eType == Json::Object ? pEffects->Get("stat") : nullptr;
@@ -2422,6 +2442,18 @@ void ReadManifest(Mod& tMod)
                 if (pFromOpen->eType != Json::Bool)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"fromOpen\" that isn't true or false.");
                 tPlace.bFromShut = !pFromOpen->bValue;
+            }
+            if (const Json* pFolk = tItem.Get("townsfolk"))   // 0716
+            {
+                bool bGood = pFolk->eType == Json::Object;
+                if (bGood)
+                    for (const auto& tOne : pFolk->aMembers)
+                        bGood = bGood && !tOne.first.empty() && tOne.second.eType == Json::String && !tOne.second.sValue.empty();
+                if (!bGood)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"townsfolk\" that isn't { \"akara\": \"my_priestess\", ... }: monstats.txt Ids, who the map has and who stands there.");
+                tPlace.bTownsfolk = true;
+                for (const auto& tOne : pFolk->aMembers)
+                    tPlace.aTownsfolk.emplace_back(Lower(tOne.first), Lower(tOne.second.sValue));
             }
             if (const Json* pUi = tItem.Get("ui"))
             {
@@ -6170,6 +6202,40 @@ extern "C" int IBLIS_ModWayIn(int nLevelId, int nIndex)
     return 0;
 }
 
+
+// "shopkeepers" (0716): the trader of Diablo II's that monster class nClassId keeps shop as: his stock, prices, repairs, gambling and healing,
+// with none of his talk or quests. Anybody else is himself. And "townsfolk": who stands in a place where its map has nClassId: himself, another,
+// or nobody (-1), for one who can be talked to and isn't named
+static int MonsterIdOf(const std::string& sId, const Mod& tMod, const char* szWhat)
+{
+    const auto it = gaMonsterIds.find(sId);
+    if (it == gaMonsterIds.end())
+        Fail("The mod \"" + tMod.sId + "\": \"" + szWhat + "\" names \"" + sId + "\", which is not a monstats.txt Id.");
+    return it->second;
+}
+extern "C" int IBLIS_ShopLike(int nClassId)
+{
+    if (State().bActive && nClassId >= 0)
+        for (const auto& pMod : State().aMods)
+            for (const auto& tOne : pMod->aShopkeepers)
+                if (MonsterIdOf(tOne.first, *pMod, "shopkeepers") == nClassId)
+                    return MonsterIdOf(tOne.second, *pMod, "shopkeepers");
+    return nClassId;
+}
+extern "C" int IBLIS_MonsterTalks(int nClassId);   // D2Common DATATBLS/MonsterTbls.cpp: monstats.txt "interact"
+extern "C" int IBLIS_ModTownsfolk(int nLevelId, int nClassId)
+{
+    const ModPlace* pPlace = nLevelId > 136 ? PlaceOfLevel(nLevelId) : nullptr;
+    if (!pPlace || !pPlace->bTownsfolk)
+        return nClassId;
+    for (const auto& pMod : State().aMods)
+        for (const ModPlace& tPlace : pMod->aPlaces)
+            if (&tPlace == pPlace)
+                for (const auto& tOne : tPlace.aTownsfolk)
+                    if (MonsterIdOf(tOne.first, *pMod, "townsfolk") == nClassId)
+                        return MonsterIdOf(tOne.second, *pMod, "townsfolk");
+    return IBLIS_MonsterTalks(nClassId) ? -1 : nClassId;
+}
 
 // "rechargers" (0539): the trader nClassId is, the first mod's that names him; his price for one missing charge, in hundredths of
 // a gold piece; and his shop's strings (0 the button, 1 all worn, with its price, 2 an item's price, 3 the question)
