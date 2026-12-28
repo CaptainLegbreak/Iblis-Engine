@@ -1,0 +1,17 @@
+diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 19:56:22.697333767 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 19:56:20.427492654 -0800
+@@ -1695,8 +1695,11 @@
+         nMaxDamage = MONSTERUNIQUE_GetMonUModConstant(nDifficulty + 19) * nDamage / 100;
+     }
+ 
+-    STATLIST_AddUnitStat(pUnit, STAT_MANADRAINMINDAM, nMinDamage << 8, 0);
+-    STATLIST_AddUnitStat(pUnit, STAT_MANADRAINMAXDAM, nMaxDamage << 8, 0);
++    // Iblis Engine (engine/patches/0860): in D2R's mode the drain is in whole points, as monstats' own is (3.4 0x1403D6F00).
++    // 1.14d gives it in 256ths and the hit multiplies it by 256 again, so one blow empties any mana
++    const int nShift = IBLIS_ModRotw() ? 0 : 8;
++    STATLIST_AddUnitStat(pUnit, STAT_MANADRAINMINDAM, nMinDamage << nShift, 0);
++    STATLIST_AddUnitStat(pUnit, STAT_MANADRAINMAXDAM, nMaxDamage << nShift, 0);
+     MONSTERUNIQUE_UMod8_Resistant(pUnit, nUMod, bUnique);
+ }
+ 
