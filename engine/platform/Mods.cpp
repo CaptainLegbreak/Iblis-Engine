@@ -252,6 +252,9 @@ struct ModWild
     std::string sLevel;             // "level": its levels.txt Name
     std::vector<int> aPieces;       // "pieces": lvlprest.txt Def, x, y, width, height, how many
     struct Set { std::string sName; int nDef, nX, nY; };
+    struct Named { std::string sWho; int anIn[4]; };
+    std::vector<Named> aNamed;      // "named" (0719): where in it a piece's own named monster may stand, by superuniques.txt name; no blocks, nowhere
+    std::string sRedPortal;         // "redPortal" (0719): the level the red portal of its hell gate piece leads to
     std::vector<Set> aSet;          // "set" (0718): pieces set down at a block of their own, by lvlprest.txt Def or Name
     std::vector<int> aRoads;        // "roads": from x, y to x, y
     int nRiver = -1, nBridge = -1;  // "river": [its west column, its bridge's row]
@@ -1944,6 +1947,29 @@ void ReadManifest(Mod& tMod)
             tWild.sLevel = pLevel->sValue;
             Numbers(tItem.Get("pieces"), 7, tWild.aPieces);   // the seventh, its file, may be left out (0706)
             Numbers(tItem.Get("roads"), 4, tWild.aRoads);
+            if (const Json* pNamed = tItem.Get("named"))   // 0719
+            {
+                if (pNamed->eType != Json::Object)
+                    Fail("The mod \"" + tMod.sId + "\": \"wilds\": \"named\" is { a superuniques.txt name: [x, y, width, height] in blocks }.");
+                for (const auto& tOne : pNamed->aMembers)
+                {
+                    ModWild::Named tNew = { tOne.first, {} };
+                    const Json& tIn = tOne.second;
+                    for (int i = 0; i < 4; ++i)
+                    {
+                        if (tIn.eType != Json::Array || tIn.aItems.size() != 4 || tIn.aItems[i].eType != Json::Number || tIn.aItems[i].fValue < 0 || tIn.aItems[i].fValue > 64)
+                            Fail("The mod \"" + tMod.sId + "\": \"wilds\": \"named\" is { a superuniques.txt name: [x, y, width, height] in blocks }.");
+                        tNew.anIn[i] = (int)tIn.aItems[i].fValue;
+                    }
+                    tWild.aNamed.push_back(tNew);
+                }
+            }
+            if (const Json* pPortal = tItem.Get("redPortal"))   // 0719
+            {
+                if (pPortal->eType != Json::String || pPortal->sValue.empty())
+                    Fail("The mod \"" + tMod.sId + "\": \"wilds\": \"redPortal\" is the levels.txt Name of a level.");
+                tWild.sRedPortal = pPortal->sValue;
+            }
             if (const Json* pSet = tItem.Get("set"))   // 0718
             {
                 const auto BadSet = [&]() { Fail("The mod \"" + tMod.sId + "\": \"wilds\": \"set\" is a list of [a piece's lvlprest.txt Name or Def, x, y], x and y 0 to 63."); };
@@ -10833,6 +10859,8 @@ static WildTable BuildWilds()
             aPieces.insert(aPieces.end(), tMod.aPieces.begin(), tMod.aPieces.end());
             IblisWild tWild = { nLevel, aPieces.data(), (int)aPieces.size() / 7, tMod.aRoads.data(), (int)tMod.aRoads.size() / 4, tMod.nRiver, tMod.nBridge, tMod.nShrines, nullptr, 0, nullptr, 0 };
             const std::string sWho = "The mod \"" + pMod->sId + "\": \"wilds\": \"" + tMod.sLevel + "\": ";
+            if (!tMod.sRedPortal.empty() && (LevelIdByName(tMod.sRedPortal) <= 136 || IBLIS_ModActOfLevel(LevelIdByName(tMod.sRedPortal)) != IBLIS_ModActOfLevel(nLevel)))   // 0719
+                Fail(sWho + "\"redPortal\": \"" + tMod.sRedPortal + "\" isn't a level a mod adds to the same act.");
             std::vector<int>& aAreas = tTable.aAreas[nLevel];
             int nRight = 0, nBottom = 0, nLeft = 64, nTop = 64;
             for (const ModWild::Area& tArea : tMod.aAreas)
@@ -10890,6 +10918,44 @@ extern "C" const IblisWild* IBLIS_ModWild(int nLevelId)
         return nullptr;
     const auto it = Wilds().aWilds.find(nLevelId);
     return it == Wilds().aWilds.end() ? nullptr : &it->second;
+}
+// Where the red portal in a mod's wilderness leads ("redPortal", engine/patches/0719); 0 for none
+extern "C" int IBLIS_ModRedPortal(int nLevelId)
+{
+    if (nLevelId <= 136 || !State().bActive)
+        return 0;
+    static const std::vector<std::pair<int, int>> s_aPortals = []
+    {
+        std::vector<std::pair<int, int>> aPortals;
+        for (const auto& pMod : State().aMods)
+            for (const ModWild& tMod : pMod->aWilds)
+                if (!tMod.sRedPortal.empty())
+                {
+                    const int nFrom = LevelIdByName(tMod.sLevel), nTo = LevelIdByName(tMod.sRedPortal);
+                    aPortals.push_back({ nFrom, nTo });
+                }
+        return aPortals;
+    }();
+    for (const auto& tPortal : s_aPortals)
+        if (tPortal.first == nLevelId)
+            return tPortal.second;
+    return 0;
+}
+// The nIndex-th named monster a wilderness keeps to some of its blocks ("named", 0719), and those; 0 past the last
+extern "C" const char* IBLIS_ModNamed(int nLevelId, int nIndex, const int** ppnIn)
+{
+    if (nLevelId <= 136 || !State().bActive || !IBLIS_ModWild(nLevelId))
+        return nullptr;
+    for (const auto& pMod : State().aMods)
+        for (const ModWild& tMod : pMod->aWilds)
+            if (LevelIdByName(tMod.sLevel) == nLevelId)
+            {
+                if (nIndex >= (int)tMod.aNamed.size())
+                    return nullptr;
+                *ppnIn = tMod.aNamed[nIndex].anIn;
+                return tMod.aNamed[nIndex].sWho.c_str();
+            }
+    return nullptr;
 }
 extern "C" const int* IBLIS_ModInside(int nLevelId)
 {
