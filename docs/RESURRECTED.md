@@ -681,3 +681,9 @@ as parameter is resolved to the skill. Decided by Claude (2026-12-08): the group
 has them, rather than being written out into their entries, so a group that rolls (Piercerib's Fire or Cold Arrow)
 keeps rolling. This carries Eternity's D2R numbers (`eternity-update`), Piercerib's bow skills, Wraithstep's Warlock
 skill tab and Opalvein's random magic damage.
+
+## Checked against 3.1.1's Debug (2026-12-27)
+
+The original classes' server functions read against Iblis-2R-Debug's matched sources and 3.4's, class by class (the Warlock's are in docs/WARLOCK_PORT.md). The Paladin's file, SkilPal.cpp, is read; what differed:
+
+- **0830, Aura damage by distance.** In D2R's mode Holy Fire, Holy Freeze, Holy Shock and Sanctuary deal more damage the closer an enemy is: up to the row's "Area Damage % Range Scaling" more (100 in 3.4, so double) beside the Paladin, falling evenly to the plain damage at the aura's edge, as D2R's do (Debug 91923 `0x140E3B090`, 3.4 `0x14047EE30`). The mod's skills.txt had the numbers already; nothing read them. The damage the aura adds to his own attacks is not changed, and the monsters' copies have 0 there.
