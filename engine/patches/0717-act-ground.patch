@@ -1,0 +1,136 @@
+diff -ruN a/Source/D2CMP/SRC/CelCmp.cpp b/Source/D2CMP/SRC/CelCmp.cpp
+--- a/Source/D2CMP/SRC/CelCmp.cpp	2026-12-27 19:28:27.324287986 -0800
++++ b/Source/D2CMP/SRC/CelCmp.cpp	2026-12-27 19:22:56.445439056 -0800
+@@ -2925,9 +2925,102 @@
+     pEntry->pNode = 0;
+ }
+ 
++// Iblis Engine (0717): a level of a mod's act can have another act's ground (its levels.txt LevelType). Every act has a palette of its own,
++// most of it the same, so that ground's pixels are turned into the nearest colours of the palette in use as they are read. gnIblisGroundAct is
++// whose that is (0 to 4), set as a mod's act is loaded; -1 in Diablo II's own acts, whose ground is left as it is.
++extern "C" int gnIblisGroundAct = -1;
++#ifdef _WIN64
++static int IBLIS_GroundActOfFile(const char* szFile)   // "data\\global\\tiles\\act2\\...": 1; "...\\expansion\\...": 4; anything else -1
++{
++    for (; szFile && *szFile; ++szFile)
++    {
++        if (szFile[0] != '\\' && szFile[0] != '/')
++            continue;
++        if ((szFile[1] | 32) == 'a' && (szFile[2] | 32) == 'c' && (szFile[3] | 32) == 't' && szFile[4] >= '1' && szFile[4] <= '5' && (szFile[5] == '\\' || szFile[5] == '/'))
++            return szFile[4] - '1';
++        if ((szFile[1] | 32) == 'e' && (szFile[2] | 32) == 'x' && (szFile[3] | 32) == 'p' && (szFile[4] | 32) == 'a' && (szFile[5] | 32) == 'n' && (szFile[6] | 32) == 's')
++            return 4;
++    }
++    return -1;
++}
++static const unsigned char* IBLIS_GroundPalette(int nAct)   // an act's pal.dat: 256 colours of three bytes
++{
++    static unsigned char aPalettes[5][768];
++    static int abRead[5];
++    if (!abRead[nAct])
++    {
++        char szPath[] = "data\\global\\palette\\act1\\pal.dat";
++        szPath[sizeof(szPath) - 10] = (char)('1' + nAct);
++        void* hFile = 0;
++        if (!ARCHIVE_OpenFile(0, szPath, &hFile, 0))
++            return 0;
++        ARCHIVE_ReadFileToBuffer(0, hFile, aPalettes[nAct], 768);
++        ARCHIVE_CloseFile(0, hFile);
++        abRead[nAct] = 1;
++    }
++    return aPalettes[nAct];
++}
++static const unsigned char* IBLIS_GroundColours(int nFrom, int nTo)   // for each of nFrom's colours the nearest of nTo's; 0 is no pixel in both
++{
++    static unsigned char aNearest[5][5][256];
++    static int abMade[5][5];
++    if (!abMade[nFrom][nTo])
++    {
++        const unsigned char* pFrom = IBLIS_GroundPalette(nFrom);
++        const unsigned char* pTo = IBLIS_GroundPalette(nTo);
++        if (!pFrom || !pTo)
++            return 0;
++        for (int i = 1; i < 256; ++i)
++        {
++            int nBest = 0x7FFFFFFF;
++            for (int j = 0; j < 256; ++j)
++            {
++                const int nCandidate = j ? j : i;   // its own number first, so that a colour the two share stays
++                const int a = pFrom[i * 3] - pTo[nCandidate * 3], b = pFrom[i * 3 + 1] - pTo[nCandidate * 3 + 1], c = pFrom[i * 3 + 2] - pTo[nCandidate * 3 + 2];
++                if (a * a + b * b + c * c < nBest)
++                {
++                    nBest = a * a + b * b + c * c;
++                    aNearest[nFrom][nTo][i] = (unsigned char)nCandidate;
++                }
++            }
++        }
++        abMade[nFrom][nTo] = 1;
++    }
++    return aNearest[nFrom][nTo];
++}
++static void IBLIS_RecolourGround(D2TileLibraryEntryStrc* pEntry, const unsigned char* pMap)
++{
++    for (int i = 0; i < pEntry->nBlocks; ++i)
++    {
++        const D2GlideTileStrc* pBlock = &pEntry->pBlocks[i];
++        unsigned char* p = pBlock->pData;
++        unsigned char* pEnd = p + pBlock->nLength;
++        if (pBlock->nFormat == 1)   // a floor's diamond: pixels and nothing else
++        {
++            for (; p < pEnd; ++p)
++                *p = pMap[*p];
++            continue;
++        }
++        while (p + 1 < pEnd)       // runs: how many to skip, how many pixels, the pixels; 0, 0 ends a line
++        {
++            int nRun = p[1];
++            for (p += 2; nRun > 0 && p < pEnd; --nRun, ++p)
++                *p = pMap[*p];
++        }
++    }
++}
++#endif
++
+ // 0x005FDEA0
+ int __stdcall D2CMPTileValidate(D2TileLibraryEntryStrc* pEntry, int nUnused1, int nUnused2)
+ {
++#ifdef _WIN64
++    // Iblis Engine (0717): read before the player came from an act with other colours: read again
++    const unsigned short nGroundStamp = (unsigned short)(gnIblisGroundAct + 2);
++    if (pEntry->pNode && pEntry->unused0x44 != nGroundStamp)
++        D2CMPTileCacheFreeTile(pEntry);
++    pEntry->unused0x44 = nGroundStamp;
++#endif
+     if (pEntry->pNode)
+     {
+         LRUCacheTouch(&gCmpPool, pEntry->pNode);
+@@ -2971,6 +3064,10 @@
+         tBlock.pData = (unsigned char*)(pBase + nGrow + nData);
+         memcpy(&pEntry->pBlocks[i], &tBlock, sizeof(tBlock));
+     }
++    const int nGroundAct = gnIblisGroundAct < 0 ? -1 : IBLIS_GroundActOfFile(pEntry->szFilePath);   // Iblis Engine (0717)
++    if (nGroundAct >= 0 && nGroundAct != gnIblisGroundAct)
++        if (const unsigned char* pMap = IBLIS_GroundColours(nGroundAct, gnIblisGroundAct))
++            IBLIS_RecolourGround(pEntry, pMap);
+ #else
+     ARCHIVE_ReadFileToBuffer(0, hFile, pEntry->pBlocks, pEntry->nSize);
+     ARCHIVE_CloseFile(0, hFile);
+diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-27 19:28:27.488993244 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-27 19:21:33.786828382 -0800
+@@ -13,6 +13,7 @@
+ #include "IblisResolution.h"
+ extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
+ extern "C" int IBLIS_ActLook(int nAct);
++extern "C" int gnIblisGroundAct;   // Iblis Engine (0717): D2CMP/SRC/CelCmp.cpp
+ #include "SGAMEDATA.h"
+ #include "D2Client.h"
+ #include "IblisD1Level.h"   // Iblis Engine (0425)
+@@ -4017,6 +4018,7 @@
+ void __fastcall GAME_LoadAct(unsigned char nAct, unsigned int dwGameSeed, unsigned int dwObjectSeed, int nTownLevelId)
+ {
+     const int nLook = IBLIS_ActLook(nAct);   // Iblis Engine (0700): the act whose tiles and colours it has
++    gnIblisGroundAct = nAct >= 5 ? nLook : -1;   // Iblis Engine (0717): in a mod's act, other acts' ground is turned into its colours
+     GAME_PreloadActTiles((unsigned char)nLook);
+     if (gpAct)
+         DUNGEON_FreeAct(gpAct);

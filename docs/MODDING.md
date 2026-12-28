@@ -2087,6 +2087,8 @@ The manifest's `"acts"` (engine/patches/0700-mod-acts.patch) adds an act beside 
 - The act has its own map, units and dropped items: nothing in it touches the act its look comes from.
 - **Its look.** `Act` in the levels' levels.txt rows (0 to 4) names the act whose tiles, colours, light, weather, automap colours,
   chests and potions it has. Give all its levels the same one: the colours are the town's for the whole act.
+- **Another act's ground** (engine/patches/0717-act-ground.patch): a level's `LevelType` can still be any act's, such as Harrogath's in an act with Act I's look.
+  Every act has its own palette, so the ground's pictures are turned into the nearest colours of the look's as they are read. Its monsters and objects aren't.
 - **Getting there:** a `"mode"` (below), `UserTravel` in the mod API, or `-testlevel` for a test. A place's portal joins levels of one act only.
 - **Saves.** The save never holds a mod's act: a character saved in one starts his next game in the act he travelled from with
   `UserTravel`, or in Act I, and loads without the mod.
