@@ -1,0 +1,23 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillMonst.cpp b/Source/D2Game/SKILLS/SkillMonst.cpp
+--- a/Source/D2Game/SKILLS/SkillMonst.cpp	2026-12-27 19:29:20.918125566 -0800
++++ b/Source/D2Game/SKILLS/SkillMonst.cpp	2026-12-27 19:29:09.965705355 -0800
+@@ -1351,6 +1351,7 @@
+ }
+ 
+ // 0x005CC2E0
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
+ static int __stdcall SKILLS_UpdateInfernoAnimationParameters(D2UnitStrc* pUnit, D2UnitStrc* pMissile, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+@@ -1373,6 +1374,11 @@
+ 
+     nFrame = D2_MIN(D2_MAX(nFrame, 1), 0xFF);
+     PATH_SetNewDistance(pMissile->pDynamicPath, nFrame);
++    // Iblis Engine (engine/patches/0855): a missile strikes from the frame it is active in, counted down from its row's range.
++    // One that flies longer than that would pass the first of its way without striking, so D2R moves the frame with the
++    // range (3.4 0x1404782B0, Debug 91923 0x140E634A0).
++    if (IBLIS_ModRotw() && MISSILE_GetTotalFrames(pMissile) > 0)
++        MISSILE_SetActivateFrame(pMissile, DATATBLS_ApplyRatio(MISSILE_GetActivateFrame(pMissile), nFrame, MISSILE_GetTotalFrames(pMissile)));
+     UNITS_SetAnimationSpeed(pMissile, (pMissilesTxtRecord->nAnimLen << 8) / nFrame);
+     MISSILE_SetTotalFrames(pMissile, nFrame);
+     MISSILE_SetCurrentFrame(pMissile, nFrame);
