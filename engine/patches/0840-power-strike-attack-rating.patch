@@ -1,0 +1,75 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillAma.cpp b/Source/D2Game/SKILLS/SkillAma.cpp
+--- a/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-27 18:15:41.094287807 -0800
++++ b/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-27 18:15:38.200337914 -0800
+@@ -100,12 +100,16 @@
+ }
+ 
+ // 0x005DA940
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
+ int __fastcall SKILLS_SrvSt06_PowerStrike_ChargedStrike(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
++    // Iblis Engine (engine/patches/0840): in D2R's mode a thrust at nothing is a thrust all the same, and costs its mana (3.4
++    // 0x14046B2E0; Impale's, Lightning Strike's and Zeal's starts below too)
++    const int bIblisRotw = IBLIS_ModRotw();
+     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+     if (!pTarget)
+     {
+-        return 0;
++        return bIblisRotw;
+     }
+ 
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+@@ -116,7 +120,8 @@
+ 
+     D2DamageStrc damage;
+     memset(&damage, 0, sizeof(damage));
+-    damage.wResultFlags = SUNITDMG_GetResultFlags(pGame, pUnit, pTarget, 0, 0);
++    // Iblis Engine (engine/patches/0840): with the skill's own attack rating, which 1.14d left out
++    damage.wResultFlags = SUNITDMG_GetResultFlags(pGame, pUnit, pTarget, bIblisRotw ? SKILLS_GetToHitFactor(pUnit, nSkillId, nSkillLevel) : 0, 0);
+     if (damage.wResultFlags & 1)
+     {
+         damage.dwEnDmgPct = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
+@@ -224,6 +229,7 @@
+             SUNITDMG_AllocCombat(pGame, pUnit, pTarget, &damage, 0x80);
+             return 1;
+         }
++        return IBLIS_ModRotw();   // Iblis Engine (0840)
+     }
+ 
+     return 0;
+@@ -386,7 +392,7 @@
+     if (!pTarget)
+     {
+         SKILLS_SetParam1(pSkill, 0);
+-        return 0;
++        return IBLIS_ModRotw();   // Iblis Engine (0840)
+     }
+ 
+     SKILLS_SetParam1(pSkill, SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel));
+@@ -426,7 +432,7 @@
+     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+     if (!pTarget)
+     {
+-        return 0;
++        return IBLIS_ModRotw();   // Iblis Engine (0840)
+     }
+ 
+     D2DamageStrc damage;
+@@ -980,13 +986,15 @@
+     if (!pTarget && !bAtPlace)
+     {
+         pTarget = SKILLS_FindNextAuraTarget(pGame, pUnit, 0, 0, nRange, 3, nTargetId, 0);
+-        if (!pTarget) return 1;
++        // Iblis Engine (engine/patches/0840): in D2R's mode he shoots where he aimed when no enemy is left (3.4 0x14046D630)
++        if (!pTarget && !IBLIS_ModRotw()) return 1;
+     }
+     if (pTarget)
+         UNITS_SetTargetUnitForDynamicUnit(pUnit, pTarget);
+     int nX = 0;
+     int nY = 0;
+-    D2GAME_GetXAndYFromTargetUnit(pGame, pUnit, &nX, &nY);
++    if (!D2GAME_GetXAndYFromTargetUnit(pGame, pUnit, &nX, &nY) && IBLIS_ModRotw())
++        return 1;
+     int nMissile = pSkillsTxt->wSrvMissileA;
+     if (UNITS_GetWeaponClass(pUnit) != 1 && pSkillsTxt->wSrvMissileB >= 0)
+         nMissile = pSkillsTxt->wSrvMissileB;
