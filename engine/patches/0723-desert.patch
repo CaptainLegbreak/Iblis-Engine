@@ -1,0 +1,146 @@
+diff -ruN a/Source/D2Client/UI/text_0049C9C0.cpp b/Source/D2Client/UI/text_0049C9C0.cpp
+--- a/Source/D2Client/UI/text_0049C9C0.cpp	2026-12-28 10:51:58.131464531 -0800
++++ b/Source/D2Client/UI/text_0049C9C0.cpp	2026-12-28 09:47:30.141609525 -0800
+@@ -187,6 +187,12 @@
+         const Unicode* wszText=(const Unicode*)D2LANG_GetStringByReferenceString(szPage);
+         int nWidth=D2Win_10121_GetTextWidth(wszText);
+         D2Win_10117_DrawText(wszText,gnPanelOffsetX-nWidth/2+160,48-gnPanelOffsetY,0,0);
++        if(IBLIS_ModModePage(gnWaypointAct,5,0))   // (0723) more pages than there are tabs: one back and one on, beside the name
++        {
++            static const unsigned short awBack[]={'<','<',0},awOn[]={'>','>',0};
++            D2Win_10117_DrawText((const Unicode*)awBack,gnPanelOffsetX+92,48-gnPanelOffsetY,(unsigned int)(nMouseX-84)<30 && (unsigned int)(nMouseY-32)<20?3:0,0);
++            D2Win_10117_DrawText((const Unicode*)awOn,gnPanelOffsetX+215,48-gnPanelOffsetY,(unsigned int)(nMouseX-207)<30 && (unsigned int)(nMouseY-32)<20?3:0,0);
++        }
+     }
+     else if(!gnWaypointEnabledCount)
+     {
+diff -ruN a/Source/D2Client/Unknown_0049BB40.cpp b/Source/D2Client/Unknown_0049BB40.cpp
+--- a/Source/D2Client/Unknown_0049BB40.cpp	2026-12-28 10:51:58.133173968 -0800
++++ b/Source/D2Client/Unknown_0049BB40.cpp	2026-12-28 09:47:23.293029398 -0800
+@@ -567,7 +567,17 @@
+     nX -= gnPanelOffsetX;
+     nY += gnPanelOffsetY;
+     const int nTab = gnWaypointAct >= 5 ? -1 : TEXT_GetActTabAtPoint(nX, nY);   // Iblis Engine: its own there (0706, 0710)
+-    const int nPage = gnWaypointAct >= 5 ? TEXT_GetActTabAtPoint(nX, nY) : -1;
++    int nPage = gnWaypointAct >= 5 ? TEXT_GetActTabAtPoint(nX, nY) : -1;
++    if (gnWaypointAct >= 5 && nY >= 32 && nY < 52 && IBLIS_ModModePage(gnWaypointAct, 5, 0))   // Iblis Engine (0723): more pages than there are tabs
++    {
++        int nPages = 5;
++        while (IBLIS_ModModePage(gnWaypointAct, nPages, 0))
++            ++nPages;
++        if (nX >= 84 && nX < 114)
++            nPage = (gnIblisWaypointPage + nPages - 1) % nPages;
++        else if (nX >= 207 && nX < 237)
++            nPage = (gnIblisWaypointPage + 1) % nPages;
++    }
+     if (nPage != -1 && IBLIS_ModModePage(gnWaypointAct, 1, 0) && IBLIS_ModModePage(gnWaypointAct, nPage, 0))
+     {
+         if (nPage != gnIblisWaypointPage)
+diff -ruN a/Source/D2Common/DRLG/Maze.cpp b/Source/D2Common/DRLG/Maze.cpp
+--- a/Source/D2Common/DRLG/Maze.cpp	2026-12-28 10:51:58.269264336 -0800
++++ b/Source/D2Common/DRLG/Maze.cpp	2026-12-28 09:51:59.230125829 -0800
+@@ -1364,47 +1364,48 @@
+         D2_ASSERT(0, 1305);
+     }
+ 
+-    if (pLevel->eLevelId >= 55 && pLevel->eLevelId <= 58)
++    const int nLevelId = IBLIS_DungeonLike(pLevel->eLevelId);   // Iblis Engine (0723)
++    if (nLevelId >= 55 && nLevelId <= 58)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2TombPrevIds[nRand], &nRand);
+     }
+ 
+-    if (pLevel->eLevelId == LEVEL_HALLSOFTHEDEADLEV2)
++    if (nLevelId == LEVEL_HALLSOFTHEDEADLEV2)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2TombNextIds[nRand], &nRand);
+     }
+ 
+-    if (pLevel->eLevelId == LEVEL_STONYTOMBLEV2 || pLevel->eLevelId == LEVEL_CLAWVIPERTEMPLELEV2)
++    if (nLevelId == LEVEL_STONYTOMBLEV2 || nLevelId == LEVEL_CLAWVIPERTEMPLELEV2)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2TombTreasureIds[nRand], &nRand);
+     }
+ 
+-    if (pLevel->eLevelId >= 66 && pLevel->eLevelId <= 72 && pLevel->eLevelId != pLevel->pDrlg->nStaffTombLevel)
++    if (nLevelId >= 66 && nLevelId <= 72 && nLevelId != pLevel->pDrlg->nStaffTombLevel)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2TombTreasureIds[nRand], &nRand);
+     }
+ 
+-    if (pLevel->eLevelId == LEVEL_STONYTOMBLEV2)
++    if (nLevelId == LEVEL_STONYTOMBLEV2)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2TombTalRashaIds[nRand], &nRand);
+     }
+ 
+-    if (pLevel->eLevelId == LEVEL_HALLSOFTHEDEADLEV3)
++    if (nLevelId == LEVEL_HALLSOFTHEDEADLEV3)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2TombNext2Ids[nRand], &nRand);
+     }
+ 
+-    if (pLevel->eLevelId == LEVEL_STONYTOMBLEV2 || pLevel->eLevelId == LEVEL_CLAWVIPERTEMPLELEV2)
++    if (nLevelId == LEVEL_STONYTOMBLEV2 || nLevelId == LEVEL_CLAWVIPERTEMPLELEV2)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2TombChest2Ids[nRand], &nRand);
+     }
+ 
+-    if (pLevel->eLevelId == pLevel->pDrlg->nStaffTombLevel)
++    if (nLevelId == pLevel->pDrlg->nStaffTombLevel)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2TombOrificeIds[nRand], &nRand);
+     }
+ 
+-    if (pLevel->eLevelId == pLevel->pDrlg->nBossTombLevel)
++    if (nLevelId == pLevel->pDrlg->nBossTombLevel)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2TombBossIds[nRand], &nRand);
+     }
+@@ -1414,7 +1415,7 @@
+ static void DRLGMAZE_PlaceAct2LairStuff(D2DrlgLevelStrc* pLevel)
+ {
+     int nRand = MAZE_RollSeed(&pLevel->pSeed) & 3;
+-    if (pLevel->eLevelId == LEVEL_MAGGOTLAIRLEV3)
++    if (IBLIS_DungeonLike(pLevel->eLevelId) == LEVEL_MAGGOTLAIRLEV3)   // Iblis Engine (0723)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2LairSpecialIds[8], &nRand);
+         nRand = 3;
+@@ -1977,7 +1978,7 @@
+         break;
+ 
+     case 17:
+-        if (ptDrlgLevel->eLevelId == LEVEL_CLAWVIPERTEMPLELEV2)
++        if (IBLIS_DungeonLike(ptDrlgLevel->eLevelId) == LEVEL_CLAWVIPERTEMPLELEV2)   // Iblis Engine (0723)
+         {
+             MAZE_SetPreset(pDrlgRoom, 480, -1);
+         }
+diff -ruN a/Source/D2Common/DRLG/OutWild.cpp b/Source/D2Common/DRLG/OutWild.cpp
+--- a/Source/D2Common/DRLG/OutWild.cpp	2026-12-28 10:51:58.262511903 -0800
++++ b/Source/D2Common/DRLG/OutWild.cpp	2026-12-28 10:49:16.800133906 -0800
+@@ -859,7 +859,7 @@
+         const int* pnPiece = &pWild->pnPieces[7 * i];
+         const D2LvlPrestTxt* pPrest = DATATBLS_GetLvlPrestTxtRecord(pnPiece[0]);
+         if (pnPiece[3] == 1 && pnPiece[4] == 1 && pPrest && pPrest->nSizeX >= 8 && pPrest->nSizeY >= 8
+-            && (IBLIS_EdgeDepth(pLevel) == 2 || DRLGOUTDOORS_TestOutdoorLevelPreset(pLevel, pnPiece[1], pnPiece[2], pnPiece[0], 0, 15)))
++            && (IBLIS_EdgeDepth(pLevel) == 2 || pLevel->nLevelType == 16 || DRLGOUTDOORS_TestOutdoorLevelPreset(pLevel, pnPiece[1], pnPiece[2], pnPiece[0], 0, 15)))
+             DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, pnPiece[1], pnPiece[2], pnPiece[0], pnPiece[6], 0);
+     }
+     if (IBLIS_EdgeDepth(pLevel) == 2)
+@@ -869,6 +869,16 @@
+         IBLIS_PlacePieces(pLevel, pWild);
+         return;
+     }
++    if (pLevel->nLevelType == 16)   // Iblis Engine (0723): Act II's desert, whose cliffs are one block deep as Act I's are; it has no river and no roads
++    {
++        DRLGOUTDOORS_AddAct124SecondaryBorder(pLevel, 2, 364);
++        DRLGOUTDOORS_AddAct124SecondaryBorder(pLevel, 1, 364);
++        DRLGOUTDOORS_AddAct124SecondaryBorder(pLevel, 3, 364);
++        IBLIS_PlaceAreaWaypoints(pLevel, pWild);
++        DRLGOUTDOORS_SpawnAct12Shrines(pLevel, pWild->nShrines);
++        IBLIS_PlacePieces(pLevel, pWild);
++        return;
++    }
+     DRLGOUTDOORS_AddAct124SecondaryBorder(pLevel, 0, 4);
+     const int nRiver = pWild->nRiver;
+     if (nRiver > 0 && nRiver < pOutdoors->nGridWidth - 2 && DRLGOUTWILD_TestSpawnRiver(nRiver, pLevel))
