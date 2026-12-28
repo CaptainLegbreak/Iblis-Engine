@@ -1,0 +1,17 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillSor.cpp b/Source/D2Game/SKILLS/SkillSor.cpp
+--- a/Source/D2Game/SKILLS/SkillSor.cpp	2026-12-27 18:29:48.511974083 -0800
++++ b/Source/D2Game/SKILLS/SkillSor.cpp	2026-12-27 18:29:33.108638246 -0800
+@@ -918,6 +918,13 @@
+         return 0;
+     }
+ 
++    // Iblis Engine (engine/patches/0841): in D2R's mode the other states of the state's group end (3.4 0x140444BB0), so that a
++    // Warlock has one hex at a time: Hex Bane's, Hex Siphon's and Hex Purge's are group 6 of D2R's states.txt
++    if (IBLIS_ModRotw())
++    {
++        SKILLS_RemoveStatesInGroup(pUnit, pSkillsTxtRecord->nAuraState, 0);
++    }
++
+     D2CurseStrc curse = {};
+     curse.pUnit = pUnit;
+     curse.pTarget = pUnit;
