@@ -223,8 +223,9 @@ against 0, which means the same). `resurrected_tables.py` takes them in steps:
        and Lightning Fury leaves the lightning synergies.
      - Guided Arrow and Strafe: calc1 and calc2 are each skill's damage bonus in both games, with the new synergies
        added.
-     - Dodge, Avoid and Fend: their changed params are read by no formula or function, so they do nothing, as in
-       D2R's tables.
+     - Fend: its changed params are read by no formula or function, so they do nothing, as in D2R's tables.
+     - Dodge and Avoid: Param8 is how their animation plays (0 can't be left, 1 none, 2 can be left), read by D2R's hit
+       reaction and mode code (engine/patches/0857).
    - **Amazon held (3), for code:**
      - Multiple Shot: D2R's server do 8 (`0x140557840`) puts calc5, Guided Arrow's synergy, into the arrows it makes.
      - Slow Missiles: its new aura stat `skill_missile_damage_scale` has no engine code.
@@ -714,3 +715,4 @@ The original classes' server functions read against Iblis-2R-Debug's matched sou
 - **0854, Oblivion Knights' curses.** In D2R's mode each curse of MonCurseCast does its own (3.4 `0x14047C530`, Debug 91923 `0x140E62BA0`). 1.14d has Iron Maiden out of the list of curses but still in the switch that gives them their effects, so three of the five are one off: its Life Tap turns its bearer's blows on himself as Iron Maiden does, its Decrepify gives life to those who strike him, and its Lower Resist does nothing. Now Life Tap gives life and Lower Resist lowers the resistances. Decrepify does nothing, in D2R too: it reads a param7 that its row leaves empty.
 - **0855, Monsters' flames up close.** In D2R's mode a monster's stream of fire, frost or lightning strikes along its whole way (3.4 `0x1404782B0`, Debug 91923 `0x140E634A0`). 1.14d counts the frame it can strike from by its row's range, 30, and then has it fly longer, so what is beyond 30 frames is passed at the start, beside the monster, without a hit. With 3.4's tables that is Diablo's lightning, 9 frames in Hell (skill level 10), and Nihlathak's Arctic Blast, 3; the others' streams are shorter than 30.
 - **0856, Eldritch Blast's steal.** In D2R's mode a hit with hit flag 0x40 steals life and mana from its fire, lightning, magic and cold damage as well as its physical, up to the life its target has left (Debug 91923 `0x140C270C0`). In 3.4's tables only Eldritch Blast's row has the flag. Its steal is 5% of each, but 1.14d steals from physical damage alone and the skill deals magic, so the Warlock got nothing from it.
+- **0857, A player's hit reactions.** In D2R's mode a player who has been in hit recovery, a block, a knockback or a dodge isn't put in another until 10 frames after that one ended (3.4's difficultylevels.txt `PlayerHitReactBufferVSPlayer` and `PlayerHitReactBufferVSMonster`, now engine columns; Debug 91923 `0x140C1F9A0`). The damage, the blocked and the dodged hits themselves are unchanged. A block or a dodge doesn't cut short an attack or a spell whose blow is still to come; a dodge then has its sound alone. An Amazon can leave the animation of Dodge and Avoid for a step, an attack or a spell (their Param8 is 2; `0x140BE81C0`), where 1.14d holds her in it to the end.

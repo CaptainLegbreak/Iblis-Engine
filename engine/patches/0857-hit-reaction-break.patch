@@ -1,0 +1,190 @@
+diff -ruN a/Source/D2Game/PLAYER/PlrModes.cpp b/Source/D2Game/PLAYER/PlrModes.cpp
+--- a/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-27 19:47:59.873138386 -0800
++++ b/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-27 19:47:37.033873164 -0800
+@@ -341,6 +341,34 @@
+     }
+     return nState >= 0 && pUnit && STATES_CheckState(pUnit, nState) ? 1 : 0;
+ }
++// Iblis Engine (engine/patches/0857): the passive skill whose animation a player is in (Dodge, Avoid), 0 when he is in none
++static D2SkillStrc* IBLIS_DodgeInUse(D2UnitStrc* pUnit)
++{
++    if (!pUnit || pUnit->dwAnimMode != 13)
++        return 0;
++    D2SkillStrc* pUsedSkill = UNITS_GetUsedSkill(pUnit);
++    D2SkillsTxt* pTxt = pUsedSkill ? SKILLS_GetSkillsTxtRecordFromSkill(pUsedSkill) : 0;
++    return pTxt && (pTxt->nFlags[0] & gdwBitMasks[4]) ? pUsedSkill : 0;
++}
++
++// Whether a player is reacting to a hit: in hit recovery, a block, a knockback or a dodge (D2R: Debug 91923 0x1409FF140)
++extern "C" int IBLIS_IsReacting(D2UnitStrc* pUnit)
++{
++    switch (pUnit->dwAnimMode)
++    {
++    case 4:
++    case 9:
++    case 19:
++        return 1;
++    case 13:
++        return IBLIS_DodgeInUse(pUnit) != 0;
++    default:
++        return 0;
++    }
++}
++
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
+ static int PLRMODE_CanStartMode(D2GameStrc* pGame, D2UnitStrc* pUnit, int nMode)
+ {
+     if (nMode != 0 && nMode != 1 && nMode != 17 && IBLIS_IsStatue(pUnit))
+@@ -388,6 +416,16 @@
+     case 13:
+         if (pUnit->dwClassId == 0)
+         {
++            // Iblis Engine (engine/patches/0857): in D2R's mode a dodge whose skill's Param8 is 2 (3.4's Dodge and Avoid) can be
++            // left for a step, an attack or a spell, but not for another reaction (Debug 91923 0x140BE81C0, 0x140BE8010)
++            if (IBLIS_ModRotw())
++            {
++                D2SkillStrc* pDodge = IBLIS_DodgeInUse(pUnit);
++                if (pDodge && SKILLS_GetSkillsTxtRecordFromSkill(pDodge)->dwParam[7] == 2)
++                {
++                    return nMode != 4 && nMode != 9 && nMode != 19;
++                }
++            }
+             return 0;
+         }
+         break;
+diff -ruN a/Source/D2Game/UNIT/SUnit.cpp b/Source/D2Game/UNIT/SUnit.cpp
+--- a/Source/D2Game/UNIT/SUnit.cpp	2026-12-27 19:48:00.033695480 -0800
++++ b/Source/D2Game/UNIT/SUnit.cpp	2026-12-27 19:47:37.033515604 -0800
+@@ -847,10 +847,14 @@
+     }
+ }
+ 
++extern "C" int IBLIS_IsReacting(D2UnitStrc* pUnit);   // PLAYER/PlrModes.cpp (engine/patches/0857)
++
+ // 0x00553570
+ void __fastcall SUNIT_SetCombatMode(D2GameStrc* pGame, D2UnitStrc* pUnit, int nMode)
+ {
+     SUNITDMG_FreeAttackerCombatList(pGame, pUnit);
++    if (pUnit && pUnit->dwUnitType == UNIT_PLAYER && IBLIS_IsReacting(pUnit))
++        pUnit->nIblisReactFrame = pGame->dwGameFrame;   // Iblis Engine (engine/patches/0857)
+     UNITS_ChangeAnimMode(pUnit, nMode);
+ }
+ 
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-27 19:48:00.081715076 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-27 19:47:37.035088806 -0800
+@@ -3095,6 +3095,43 @@
+     return pDamage->wResultFlags & 0x40 && gnIblisPullX > 0 && gnIblisPullY > 0;
+ }
+ 
++// Iblis Engine (engine/patches/0857): in D2R's mode a player who reacted to a hit (hit recovery, a block, a knockback, a dodge)
++// doesn't react to another until some frames after that one has ended: difficultylevels.txt PlayerHitReactBufferVSPlayer and
++// PlayerHitReactBufferVSMonster, 10 in every row of 3.4's, and 10 for a mod without them (Debug 91923 0x140C1F9A0)
++extern "C" int IBLIS_IsReacting(D2UnitStrc* pUnit);   // PLAYER/PlrModes.cpp
++int __fastcall EVENT_GetEventFrame(D2GameStrc* pGame, D2UnitStrc* pUnit, int nEvent); // 0x005415A0
++
++static int IBLIS_CanReact(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pPlayer)
++{
++    if (!IBLIS_ModRotw())
++        return 1;
++    if (IBLIS_IsReacting(pPlayer))
++        return 0;
++    static const int nVsPlayer = IBLIS_ModColumnId("difficultylevels", "playerhitreactbuffervsplayer");
++    static const int nVsMonster = IBLIS_ModColumnId("difficultylevels", "playerhitreactbuffervsmonster");
++    const int nColumn = pAttacker && pAttacker->dwUnitType == UNIT_PLAYER ? nVsPlayer : nVsMonster;
++    return !pPlayer->nIblisReactFrame || (int)(pGame->dwGameFrame - pPlayer->nIblisReactFrame) >= IBLIS_ModColumnInt(nColumn, pGame->nDifficulty, 10);
++}
++
++// An attack or a spell whose blow is still to come isn't cut short by a block or a dodge
++static int IBLIS_BlowIsComing(D2GameStrc* pGame, D2UnitStrc* pPlayer)
++{
++    return IBLIS_ModRotw() && EVENT_GetEventFrame(pGame, pPlayer, 0) > 0;
++}
++
++// A dodge with no animation: its sound alone. 0 when the animation is to play (a skill's Param8 of 1 has none)
++static int IBLIS_DodgeQuietly(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2SkillStrc* pSkill, int bCanReact)
++{
++    if (!IBLIS_ModRotw())
++        return 0;
++    D2SkillsTxt* pTxt = SKILLS_GetSkillsTxtRecordFromSkill(pSkill);
++    if (!pTxt || (bCanReact && pTxt->dwParam[7] != 1 && !IBLIS_BlowIsComing(pGame, pPlayer)))
++        return 0;
++    if (pTxt->wStSound > 0)
++        SUNIT_AttachSound(pPlayer, 0x0C, pPlayer);
++    return 1;
++}
++
+ void __fastcall SUNITDMG_ExecuteMissileDamage(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pUnit, D2DamageStrc* pDamage)
+ {
+     if (UNITS_GetRoom(pUnit) && DUNGEON_IsRoomInTown(UNITS_GetRoom(pUnit)))
+@@ -3145,13 +3182,14 @@
+         {
+             pDamage->wResultFlags = (unsigned short)(pDamage->wResultFlags & ~0x40 | 0x04);   // Iblis Engine (0815)
+         }
++        const int bCanReact = IBLIS_CanReact(pGame, pAttacker, pUnit);   // Iblis Engine (0857)
+         if (pDamage->wResultFlags & 0x80)
+         {
+             D2StatListStrc* pStatList = STATLIST_GetStatListFromUnitAndState(pUnit, STATE_DODGE);
+             if (pStatList)
+             {
+                 D2SkillStrc* pSkill = SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, STATLIST_GetStatValue(pStatList, STAT_MODIFIERLIST_SKILL, 0));
+-                if (pSkill)
++                if (pSkill && !IBLIS_DodgeQuietly(pGame, pUnit, pSkill, bCanReact))
+                 {
+                     SKILLS_SetFlags(pSkill, SKILLS_GetFlags(pSkill) | 0x04);
+                     StartModeID(pGame, pUnit, pSkill, 0x0D, UNIT_GetType(pAttacker), !pAttacker ? -1 : pAttacker->dwUnitId, 0);
+@@ -3165,7 +3203,7 @@
+             if (pStatList)
+             {
+                 D2SkillStrc* pSkill = SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, STATLIST_GetStatValue(pStatList, STAT_MODIFIERLIST_SKILL, 0));
+-                if (pSkill)
++                if (pSkill && !IBLIS_DodgeQuietly(pGame, pUnit, pSkill, bCanReact))
+                 {
+                     SKILLS_SetFlags(pSkill, SKILLS_GetFlags(pSkill) | 0x04);
+                     StartModeID(pGame, pUnit, pSkill, 0x0D, UNIT_GetType(pAttacker), !pAttacker ? -1 : pAttacker->dwUnitId, 0);
+@@ -3193,7 +3231,7 @@
+         }
+         else if (pDamage->wResultFlags & (0x10 | 0x8000))
+         {
+-            if (pDamage->wResultFlags & 0x4000)
++            if (pDamage->wResultFlags & 0x4000 || !bCanReact || IBLIS_BlowIsComing(pGame, pUnit))
+             {
+                 return;
+             }
+@@ -3215,12 +3253,12 @@
+             }
+             return;
+         }
+-        else if (pDamage->wResultFlags & 0x08)
++        else if (pDamage->wResultFlags & 0x08 && bCanReact)
+         {
+             StartModeID(pGame, pUnit, 0, 0x13, UNIT_GetType(pAttacker), !pAttacker ? -1 : pAttacker->dwUnitId, 0);
+             return;
+         }
+-        else if (SUNITDMG_IblisIsPull(pDamage))   // Iblis Engine (0815)
++        else if (SUNITDMG_IblisIsPull(pDamage) && bCanReact)   // Iblis Engine (0815)
+         {
+             PLRMODE_ChangeModeToCoords(pGame, pUnit, 0, 0x13, gnIblisPullX, gnIblisPullY, 0);
+             return;
+@@ -3229,7 +3267,7 @@
+         {
+             if (pDamage->wResultFlags & 0x04)
+             {
+-                if (STATLIST_GetStatListFromUnitAndState(pUnit, STATE_STUNNED) || !IBLIS_SkipHitRecovery(pAttacker, pUnit, pDamage))   // Iblis Engine (0319)
++                if (bCanReact && (STATLIST_GetStatListFromUnitAndState(pUnit, STATE_STUNNED) || !IBLIS_SkipHitRecovery(pAttacker, pUnit, pDamage)))   // Iblis Engine (0319)
+                 {
+                     PLRMODE_ChangeModeToCoords(pGame, pUnit, 0, 0x04, pDamage->dwDmgTotal, 0, 0);
+                     return;
+diff -ruN a/Source/Include/D2Structs.h b/Source/Include/D2Structs.h
+--- a/Source/Include/D2Structs.h	2026-12-27 19:48:00.068602969 -0800
++++ b/Source/Include/D2Structs.h	2026-12-27 19:47:37.032845891 -0800
+@@ -205,7 +205,7 @@
+     unsigned char unused0xB4[0x4]; // 0xB4
+     unsigned int dwDropItemCode; // 0xB8
+     int nIblisCastId; // 0xBC, unused in 1.14d. Iblis Engine (engine/patches/0850): the number of the cast it is in, or that a missile came from
+-    unsigned char unused0xC0[0x4]; // 0xC0
++    int nIblisReactFrame; // 0xC0, unused in 1.14d. Iblis Engine (engine/patches/0857): the frame a player's last hit reaction ended
+     unsigned int dwFlags; // 0xC4
+     unsigned int dwFlagEx; // 0xC8
+     void* pUnused0xCC; // 0xCC
