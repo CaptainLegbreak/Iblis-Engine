@@ -1,0 +1,32 @@
+diff -ruN a/Source/D2Game/UNIT/SUNITNPC.CPP b/Source/D2Game/UNIT/SUNITNPC.CPP
+--- a/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-27 20:36:41.000758274 -0800
++++ b/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-27 20:36:38.951174616 -0800
+@@ -1380,6 +1380,7 @@
+     }
+ }
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
+ // 0x005770E0
+ void __fastcall SUNITNPC_HireMercenaryFromRoster(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pNpc, unsigned short wName)
+ {
+@@ -1460,6 +1461,8 @@
+         return;
+     }
+ 
++    const int nIblisGold = STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0);   // Iblis Engine (0870)
++    const int nIblisBank = STATLIST_UnitGetStatValue(pPlayer, STAT_GOLDBANK, 0);
+     if (!SUNITNPC_SpendGold(pGame, pPlayer, hirelingInit.nGold))
+     {
+         D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0x6AE), 0x2A, 0x0C, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+@@ -1472,6 +1475,11 @@
+         pMerc = MONSTERSPAWN_SpawnAtUnit(pGame, pPlayer, nClass, 1, 4, 0);
+         if (!pMerc)
+         {
++            if (IBLIS_ModRotw())   // Iblis Engine (0870): D2R charges once the hireling stands there (Debug 91923 0x140DF5990)
++            {
++                PLRTRADE_AddGold(pPlayer, 14, nIblisGold - STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0));
++                PLRTRADE_AddGold(pPlayer, 15, nIblisBank - STATLIST_UnitGetStatValue(pPlayer, STAT_GOLDBANK, 0));
++            }
+             D2GAME_SendPacket0x2A(UnitGetClient(pPlayer, ".\\UNIT\\SUNITNPC.CPP", 0x6BA), 0x2A, 0x0F, STATLIST_UnitGetStatValue(pPlayer, STAT_GOLD, 0), -1, 0);
+             return;
+         }
