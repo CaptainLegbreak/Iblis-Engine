@@ -1,0 +1,43 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 17:20:20.337650928 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 17:20:00.981211372 -0800
+@@ -5104,6 +5104,23 @@
+     return 1;
+ }
+ 
++// Iblis Engine (engine/patches/0829): the demon's aura is set anew, as D2R 3.4 does last in its binding (0x1404527B0; 3.1.1
++// doesn't): it goes by the demon's level, which may just have come down to its master's
++void __fastcall MONSTERUNIQUE_UMod30_AuraEnchanted(D2UnitStrc* pUnit, int nUMod, int bUnique); // 0x005A1650
++static void SKILLS_IblisBindAura(D2UnitStrc* pTarget)
++{
++    if (!pTarget->pMonsterData)
++        return;
++    for (int i = 0; i < 9; ++i)
++    {
++        if (pTarget->pMonsterData->nMonUmod[i] == 30)
++        {
++            MONSTERUNIQUE_UMod30_AuraEnchanted(pTarget, 30, MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 8));
++            return;
++        }
++    }
++}
++
+ // The binding itself (0820: apart, as Debug's 0x140DE3EE0, for a demon that comes back with its master, which has its
+ // powers already)
+ static void SKILLS_IblisBind(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, D2SkillsTxt* pSkillsTxtRecord, int nSkillId, int nSkillLevel, int nPetType, int bPowers)
+@@ -5132,6 +5149,7 @@
+     D2GAME_UpdateSummonAI(pGame, pTarget, 0, pUnit->dwNodeIndex);
+     PATH_RefreshCollisionPattern(pTarget);
+     UNITROOM_RefreshUnit(pTarget);
++    SKILLS_IblisBindAura(pTarget);   // (0829)
+ }
+ 
+ // Iblis Engine (engine/patches/0820): a bound demon is kept with its master between games, as D2R keeps it in his save
+@@ -5277,6 +5295,7 @@
+             STATLIST_SetUnitStat(pDemon, tStat.nStat, tDemon.aStats[i][1], tStat.nLayer);
+     }
+     STATLIST_SetUnitStat(pDemon, STAT_HITPOINTS, STATLIST_GetMaxLifeFromUnit(pDemon), 0);
++    SKILLS_IblisBindAura(pDemon);   // (0829) by the level it was kept with, as when it was bound
+ }
+ 
+ static const int gbIblisSrvDo158 = (SKILLS_RegisterSrvDoFunction(158, &SKILLS_SrvDo158_BindDemon), 1);
