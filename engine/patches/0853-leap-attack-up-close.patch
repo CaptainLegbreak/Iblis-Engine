@@ -1,0 +1,65 @@
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-27 19:14:15.287952748 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-27 19:13:53.872696858 -0800
+@@ -4565,12 +4565,31 @@
+     return !DUNGEON_IsRoomInTown(pRoom);
+ }
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++// Iblis Engine (engine/patches/0853): how far past an adjacent target D2R's leap lands, along one axis: from the middle of its
++// sub-tile, as far as its size and a half (Debug 91923 0x1409D9520). In whole numbers, so server and client agree.
++static int SKILLS_IblisLeapPast(int nTarget, int nOffset, int nOther, int nSize)
++{
++    // nOffset * (nSize + 0.5) / sqrt(nOffset^2 + nOther^2), in 1/1024 sub-tiles
++    const long long nLengths = (long long)nOffset * nOffset + (long long)nOther * nOther;
++    if (nLengths <= 0)
++        return nTarget;
++    long long nRoot = 0;   // sqrt(nLengths) * 1024
++    for (long long nBit = 1ll << 26; nBit; nBit >>= 1)
++        if ((nRoot + nBit) * (nRoot + nBit) <= nLengths << 20)
++            nRoot += nBit;
++    return (int)((nTarget * 1024ll + 512 + (long long)nOffset * (2 * nSize + 1) * 512 * 1024 / nRoot) >> 10);
++}
++
+ // 0x00645CA0
+ int __stdcall SKILLS_CheckIfCanLeapTo(D2UnitStrc* pUnit1, D2UnitStrc* pUnit2, int* pX, int* pY)
+ {
+     struct { int n; } tX2 = {}, tY2 = {};
+ 
+-    if (pUnit2 && UNITS_IsInMeleeRange(pUnit1, pUnit2, 0))
++    // Iblis Engine (0853): in D2R's mode a player leaps at a target beside him, too, and lands past it
++    const int bIblisRotw = IBLIS_ModRotw();
++    const int bIblisClose = pUnit2 && UNITS_IsInMeleeRange(pUnit1, pUnit2, 0);
++    if (bIblisClose && (!bIblisRotw || pUnit1->dwUnitType != UNIT_PLAYER))
+     {
+         return 0;
+     }
+@@ -4589,14 +4608,26 @@
+         tY2.n = D2COMMON_10176_PathGetFirstPointY(pUnit1->pDynamicPath);
+     }
+ 
++    if (bIblisClose)
++    {
++        int nOffX = tX2.n - nX1;
++        const int nOffY = tY2.n - nY1;
++        if (!nOffX && !nOffY)
++            nOffX = 1;
++        const int nSize = UNITS_GetUnitSizeX(pUnit2);
++        tX2.n = SKILLS_IblisLeapPast(tX2.n, nOffX, nOffY, nSize);
++        tY2.n = SKILLS_IblisLeapPast(tY2.n, nOffY, nOffX, nSize);
++    }
++
+     const int nDivisor = DRLG_GetDistanceToXY(pUnit1, tX2.n, tY2.n);
+     if (!nDivisor)
+     {
+         return 0;
+     }
+ 
+-    int nX = tX2.n + 2 * (tX2.n - nX1) / nDivisor;
+-    int nY = tY2.n + 2 * (tY2.n - nY1) / nDivisor;
++    // Iblis Engine (0853): D2R's lands where it is aimed, 1.14d's two sub-tiles past it
++    int nX = bIblisRotw ? tX2.n : tX2.n + 2 * (tX2.n - nX1) / nDivisor;
++    int nY = bIblisRotw ? tY2.n : tY2.n + 2 * (tY2.n - nY1) / nDivisor;
+ 
+     D2ActiveRoomStrc* hRoom = UNITS_GetRoom(pUnit1);
+     D2_ASSERT(hRoom, 4286);
