@@ -1343,7 +1343,7 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   209), with the gold button's label over it (engine/patches/0088-diablo-inventory-gold.patch).
 - 1.14d's levels are untouched: the act ranges, towns and portals of levels 0 to 136 work as before, and a profile
   without places has nothing more to do. With `-modlog`, ModLog.txt notes each way that opens.
-- Limits now: 255 levels in all (levels.txt's `Id` is a byte); a place's way in is a portal (doors and stairs are
+- Limits now: 511 levels in all, Diablo II's own 136 among them (255 before engine/patches/0724-more-levels.patch); a place's way in is a portal (doors and stairs are
   level links, the map generator's tables, docs/LIMITS_AUDIT.md); a place lies in its act, so the way in is in a
   level of the same act; what happens on dying there is not checked yet.
 
@@ -2093,7 +2093,7 @@ The manifest's `"acts"` (engine/patches/0700-mod-acts.patch) adds an act beside 
 - **Getting there:** a `"mode"` (below), `UserTravel` in the mod API, or `-testlevel` for a test. A place's portal joins levels of one act only.
 - **Saves.** The save never holds a mod's act: a character saved in one starts his next game in the act he travelled from with
   `UserTravel`, or in Act I, and loads without the mod.
-- The mods loaded together can add three acts. The 255 levels are shared by every act.
+- The mods loaded together can add three acts. The 511 levels are shared by every act.
 - With `-modlog`, ModLog.txt names each act with its number, town and level count. tests/mods/test-act is an example.
 - **Not there yet:** a waypoint page of its own, and quest log pages.
 
@@ -2228,7 +2228,7 @@ Everything is in blocks of 8 tiles from the level's corner, 64 a side at most (4
 ```
 
 - `like` is one of Diablo II's own levels, by its levels.txt `Name`. The area has that level's name on the map, its title as a player rides in, and
-  its monsters, their numbers and its bosses. It uses none of the 255 levels.
+  its monsters, their numbers and its bosses. It uses none of the 511 levels.
 - `levels` are its monster levels in Normal, Nightmare and Hell. Normal's counts too, where 1.14d gives each kind of monster its own. Chests go by it.
 - Blocks in no area are outside the level, so it needn't be a rectangle: the cliffs follow its outline. The areas must begin at blocks 0, 0, and hang
   together side to side: one that touches the rest only at a corner is left bare.

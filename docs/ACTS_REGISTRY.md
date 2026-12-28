@@ -11,7 +11,7 @@ but a count was read from, is gone. What replaced it is simpler than the design 
   (`IBLIS_ActLook`, `IBLIS_ActLookOfLevel`, D2Common DRLG/Drlg.cpp). `DRLG_GetActNoFromLevelId` gives the act itself.
 - The save keeps 1.14d's form: a mod's act is never written (question 1 below, the lower-risk way).
 
-Still open from this design: level ids past 255, waypoints, quest pages, and a level chain or generator of the act's own.
+Still open from this design: waypoints, quest pages, and a level chain or generator of the act's own.
 The rest of this page is the design as written on 2026-12-14.
 
 ## What it enables
@@ -48,7 +48,9 @@ Adventure Mode (the uber design flags both):
 
 - **Level id width.** Adventure Mode adds several hundred levels (255 cells plus dungeons and Delves) to the ~138 the
   level table has today. Any save field or network message that stores a level id in **one byte** (cap 255) has to
-  widen. This is the gating ceiling and is its own work item, independent of the act count.
+  widen. This is the gating ceiling and is its own work item, independent of the act count. Done to 511 levels in
+  engine/patches/0724-more-levels.patch: no save field holds a level id; what did in one byte was levels.txt's `Id`, a
+  portal's destination, and the messages 0x07, 0x08 and 0x60.
 - **Waypoint storage.** Waypoints are a flat flag set per difficulty, not a per-act array — the save carries
   `D2WaypointSaveFlagStrc waypoints[3]` (3 = difficulties; `PlrSave2.cpp:159`) and the live data is
   `pWaypointData[nDifficulty]` (`PlrMsg.cpp:515`, `ObjMode.cpp:684`). More acts means more waypoints, so the flag

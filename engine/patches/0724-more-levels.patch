@@ -1,0 +1,498 @@
+diff -ruN a/Source/D2Client/GAME/SCmd.cpp b/Source/D2Client/GAME/SCmd.cpp
+--- a/Source/D2Client/GAME/SCmd.cpp	2026-12-28 11:48:36.029708747 -0800
++++ b/Source/D2Client/GAME/SCmd.cpp	2026-12-28 11:48:25.488430273 -0800
+@@ -1004,7 +1004,7 @@
+ // 0x0045CAB0
+ void __fastcall SCMD_HandleSetClientInSight(D2GSPacketSrv07* pPacket)
+ {
+-    unsigned short nX = pPacket->nX;
++    unsigned short nX = pPacket->nX & 0x3FFF;   // Iblis Engine (0724): the top two bits are the level's
+     unsigned short nY = pPacket->nY;
+     if (!gpAct)
+     {
+@@ -1013,13 +1013,13 @@
+     }
+     D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
+     void* pRoom = pPlayer ? UNITS_GetRoom(pPlayer) : 0;
+-    DUNGEON_SetClientIsInSight(gpAct, pPacket->nLevelId, nX, nY, pRoom);
++    DUNGEON_SetClientIsInSight(gpAct, pPacket->nLevelId | (pPacket->nX >> 14) << 8, nX, nY, pRoom);
+ }
+ 
+ // 0x0045CB20
+ void __fastcall SCMD_HandleUnsetClientInSight(D2GSPacketSrv08* pPacket)
+ {
+-    unsigned short nX = pPacket->nX;
++    unsigned short nX = pPacket->nX & 0x3FFF;   // Iblis Engine (0724): the top two bits are the level's
+     unsigned short nY = pPacket->nY;
+     if (!gpAct)
+     {
+@@ -1028,7 +1028,7 @@
+     }
+     D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
+     void* pRoom = pPlayer ? UNITS_GetRoom(pPlayer) : 0;
+-    DUNGEON_UnsetClientIsInSight(gpAct, pPacket->nLevelId, nX, nY, pRoom);
++    DUNGEON_UnsetClientIsInSight(gpAct, pPacket->nLevelId | (pPacket->nX >> 14) << 8, nX, nY, pRoom);
+ }
+ 
+ // 0x0045C8E0
+diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
+--- a/Source/D2Client/UI/ui.cpp	2026-12-28 11:48:36.113132022 -0800
++++ b/Source/D2Client/UI/ui.cpp	2026-12-28 11:48:25.489708357 -0800
+@@ -1971,7 +1971,7 @@
+ {
+     if (!pUnit || pUnit->dwUnitType != UNIT_OBJECT || !(DATATBLS_GetObjectsTxtRecord((unsigned short)pUnit->dwClassId)->nSubClass & 4))
+         return 0;
+-    return UI_GetLevelName(pUnit->pObjectData->InteractType);
++    return UI_GetLevelName(IBLIS_PortalLevel(pUnit->pObjectData));
+ }
+ 
+ // Iblis Engine: the name of a Diablo I stair under the cursor (engine/patches/0144; devilution trigs.cpp: "Down to
+@@ -2126,7 +2126,7 @@
+         if (nFlags & 4)
+         {
+             Unicode wszOwner[0x80];
+-            sub_005267E0(wszText, UI_GetLevelName(pUnit->pObjectData->InteractType));
++            sub_005267E0(wszText, UI_GetLevelName(IBLIS_PortalLevel(pUnit->pObjectData)));
+             if (gnGameType != 0 && gnGameType != 1)
+             {
+                 char szOwner[0x80];
+diff -ruN a/Source/D2Client/UNIT/Object.cpp b/Source/D2Client/UNIT/Object.cpp
+--- a/Source/D2Client/UNIT/Object.cpp	2026-12-28 11:48:35.303259445 -0800
++++ b/Source/D2Client/UNIT/Object.cpp	2026-12-28 11:48:25.488912389 -0800
+@@ -306,7 +306,7 @@
+     pUnit->pObjectData = (D2ObjectDataStrc*)FOG_Alloc(sizeof(D2ObjectDataStrc), ".\\UNIT\\Object.cpp", 0x76, 0);
+     memset(pUnit->pObjectData, 0, sizeof(D2ObjectDataStrc));
+     pUnit->pObjectData->bPermanent = 0;
+-    pUnit->pObjectData->unused0x14 = 0;
++    pUnit->pObjectData->nIblisLevelHigh = 0;
+ 
+     D2ObjectsTxt* pTxt = DATATBLS_GetObjectsTxtRecord(nObjectId);
+     if (pTxt->nSelectable[pUnit->dwAnimMode])
+@@ -343,8 +343,8 @@
+         nMode = DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(pRoom));
+         const int nModTown = IBLIS_ModLevelTown(DUNGEON_GetLevelIdFromRoom(pRoom));   // Iblis Engine: a place's town (0369)
+         const int eLevelId = nModTown ? nModTown : DUNGEON_GetTownLevelIdFromActNo(nMode);
+-        D2_ASSERT(eLevelId <= 0xFF, 0x95);
+-        pUnit->pObjectData->InteractType = eLevelId;
++        D2_ASSERT(eLevelId < 1024, 0x95);   // Iblis Engine (0724)
++        IBLIS_SetPortalLevel(pUnit->pObjectData, eLevelId);
+         break;
+     }
+     case 0x3C:
+@@ -1330,9 +1330,8 @@
+     if (pUnit)
+     {
+         D2_ASSERT(pUnit->dwClassId == 0x3B || pUnit->dwClassId == 0x3C, 0x560);
+-        D2_ASSERT(pPacket->nLevel <= 0xFF, 0x562);
+-
+-        pUnit->pObjectData->InteractType = pPacket->nLevel;
++        const int nLevel = pPacket->nLevel | (pPacket->nFlags >> 4 & 3) << 8;   // Iblis Engine (0724)
++        IBLIS_SetPortalLevel(pUnit->pObjectData, nLevel);
+ 
+         unsigned char nPortalFlags = UNITS_GetObjectPortalFlags(pUnit);
+         if (pPacket->nFlags & 2)
+@@ -1344,7 +1343,7 @@
+             nPortalFlags |= 1;
+         }
+         UNITS_SetObjectPortalFlags(pUnit, nPortalFlags);
+-        IBLIS_ApplyPortalArt(pUnit, pPacket->nFlags, pPacket->nLevel);
++        IBLIS_ApplyPortalArt(pUnit, pPacket->nFlags, nLevel);
+     }
+ }
+ 
+diff -ruN a/Source/D2Common/DATATBLS/LvlTbls.cpp b/Source/D2Common/DATATBLS/LvlTbls.cpp
+--- a/Source/D2Common/DATATBLS/LvlTbls.cpp	2026-12-28 11:48:35.840021736 -0800
++++ b/Source/D2Common/DATATBLS/LvlTbls.cpp	2026-12-28 11:48:25.475306931 -0800
+@@ -966,7 +966,7 @@
+ {
+     D2BinFieldStrc pTbl[] =
+     {
+-        { "Id", TXTFIELD_BYTE, 0, 0, 0 },
++        { "Id", TXTFIELD_WORD, 0, 0, 0 },   // Iblis Engine (0724): a byte in 1.14d
+         { "Pal", TXTFIELD_BYTE, 0, 2, 0 },
+         { "Act", TXTFIELD_BYTE, 0, 3, 0 },
+         { "Teleport", TXTFIELD_BYTE, 0, 4, 0 },
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-28 11:48:36.196835625 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-28 11:48:25.487146420 -0800
+@@ -142,7 +142,7 @@
+ 
+ 
+ void __fastcall PLAYER_PlaceCorpse(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nPlayerGUID, D2CoordStrc* pCoord); // 0x005352C0
+-void __fastcall D2GAME_PACKETS_SendPacket0x07(D2ClientStrc* pClient, int nAreaId, unsigned short nTileX, unsigned short nTileY); // 0x0053BC50
++extern "C" void IBLIS_SendRoomInSight(D2ClientStrc* pClient, int nHeader, int nLevelId, int nTileX, int nTileY);   // GAME/SCmd.cpp (0724)
+ void __fastcall D2GAME_PACKETS_SendPacket0x7E(D2ClientStrc* pClient, int nUnused); // 0x0053DB70
+ void __fastcall SUNITNPC_UpdateHirelingPosition(D2GameStrc* pGame, D2UnitStrc* pPlayer); // 0x005773D0
+ int __fastcall SKILLS_ExecuteSkill(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int bApplyCosts, int bSkipSkillCheck, int bItemEffect); // 0x0056F7F0
+@@ -1729,7 +1729,7 @@
+         {
+             if (bOpened)
+                 UNITS_ChangeAnimMode(pPortal, 2);
+-            pPortal->pObjectData->InteractType = nPlace;   // the permanent portal's own init points a town's at the cow level
++            IBLIS_SetPortalLevel(pPortal->pObjectData, nPlace);   // the permanent portal's own init points a town's at the cow level
+             // Iblis Engine (0433): a place's "wayInArt": this portal, the one in "from", drawn with that row's art (flag 0x80);
+             // its partner in the place is left as it is
+             if (IBLIS_ModWayInArt(nPlace))
+@@ -1844,9 +1844,9 @@
+             continue;
+         }
+         UNITS_ChangeAnimMode(pPortal, 1);
+-        pPortal->pObjectData->InteractType = nTarget;
++        IBLIS_SetPortalLevel(pPortal->pObjectData, nTarget);
+         UNITS_SetObjectPortalFlags(pPortal, UNITS_GetObjectPortalFlags(pPortal) | 3);
+-        pPartner->pObjectData->InteractType = nLevelId;
++        IBLIS_SetPortalLevel(pPartner->pObjectData, nLevelId);
+         UNITS_SetObjectPortalFlags(pPartner, UNITS_GetObjectPortalFlags(pPartner) | 3);
+         UNITS_ChangeAnimMode(pPartner, 2);
+         SUNIT_LinkPortalCoordinates(pPortal, pPartner);
+@@ -3255,7 +3255,7 @@
+ 
+         D2DrlgCoordsStrc tDrlgCoords;
+         DUNGEON_GetRoomCoordinates(hRoom, &tDrlgCoords);
+-        D2GAME_PACKETS_SendPacket0x07(pClient, DUNGEON_GetLevelIdFromRoom(hRoom), tDrlgCoords.nTileXPos, tDrlgCoords.nTileYPos);
++        IBLIS_SendRoomInSight(pClient, 7, DUNGEON_GetLevelIdFromRoom(hRoom), tDrlgCoords.nTileXPos, tDrlgCoords.nTileYPos);
+     }
+     else
+     {
+diff -ruN a/Source/D2Game/GAME/Level.cpp b/Source/D2Game/GAME/Level.cpp
+--- a/Source/D2Game/GAME/Level.cpp	2026-12-28 11:48:36.057000345 -0800
++++ b/Source/D2Game/GAME/Level.cpp	2026-12-28 11:48:25.485947741 -0800
+@@ -36,7 +36,7 @@
+ 
+ void __fastcall PLAYER_ClearTargetIfMatch(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget); // 0x00534AB0
+ 
+-void __fastcall D2GAME_PACKETS_SendPacket0x07(D2ClientStrc*, int, int, int); // 0x0053BC50
++extern "C" void IBLIS_SendRoomInSight(D2ClientStrc* pClient, int nHeader, int nLevelId, int nTileX, int nTileY);   // GAME/SCmd.cpp (0724)
+ 
+ typedef void (__fastcall* AUTOMAPFN)(void*);
+ 
+@@ -47,7 +47,6 @@
+ void __fastcall ACT2Q3_ApplyPendingDarkness(D2GameStrc* pGame, unsigned char nAct); // 0x0059AC40
+ 
+ int __stdcall PATH_PlaceUnitAtDestination(D2DynamicPathStrc* pDynamicPath, D2UnitStrc* pUnit, D2ActiveRoomStrc* pRoom, unsigned int nX, unsigned int nY); // 0x00650BE0
+-void __fastcall D2GAME_PACKETS_SendPacket0x08(D2ClientStrc* pClient, int nLevelId, int nX, int nY); // 0x0053BC90
+ 
+ static void LEVEL_ClearUnitTargetIfMatch(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget);
+ 
+@@ -240,7 +239,7 @@
+     if (!hRoom) { FOG_DisplayHalt("", FOG_GetReturnAddress(), 207); exit(-1); }
+     D2DrlgCoordsStrc tCoords;
+     DUNGEON_GetRoomCoordinates(hRoom, &tCoords);
+-    D2GAME_PACKETS_SendPacket0x07(pClient, DUNGEON_GetLevelIdFromRoom(hRoom), tCoords.nTileXPos, tCoords.nTileYPos);
++    IBLIS_SendRoomInSight(pClient, 7, DUNGEON_GetLevelIdFromRoom(hRoom), tCoords.nTileXPos, tCoords.nTileYPos);
+     DUNGEON_AddClientToRoom(hRoom, pClient);
+     if (hRoom->nNumClients <= 1)
+     {
+@@ -274,7 +273,7 @@
+ 
+     D2DrlgCoordsStrc drlgCoords;
+     DUNGEON_GetRoomCoordinates(hRoom, &drlgCoords);
+-    D2GAME_PACKETS_SendPacket0x08(pClient, DUNGEON_GetLevelIdFromRoom(hRoom), drlgCoords.nTileXPos, drlgCoords.nTileYPos);
++    IBLIS_SendRoomInSight(pClient, 8, DUNGEON_GetLevelIdFromRoom(hRoom), drlgCoords.nTileXPos, drlgCoords.nTileYPos);
+ }
+ 
+ // 0x0053AA70
+diff -ruN a/Source/D2Game/GAME/SCmd.cpp b/Source/D2Game/GAME/SCmd.cpp
+--- a/Source/D2Game/GAME/SCmd.cpp	2026-12-28 11:48:32.943409784 -0800
++++ b/Source/D2Game/GAME/SCmd.cpp	2026-12-28 11:48:25.487789308 -0800
+@@ -874,6 +874,17 @@
+     D2GAME_PACKETS_SendPacket(pClient, &packet08, sizeof(packet08));
+ }
+ 
++// Iblis Engine (0724): 0x07 and 0x08, a room coming into sight or leaving it, for any level. Their level is one byte; the
++// rest of it goes in the top two bits of the x, which no tile's reaches (the game's sub-tiles, five to a tile, are 16 bits).
++extern "C" void IBLIS_SendRoomInSight(D2ClientStrc* pClient, int nHeader, int nLevelId, int nTileX, int nTileY)
++{
++    const unsigned short nX = (unsigned short)(nTileX | (nLevelId >> 8) << 14);
++    if (nHeader == 7)
++        D2GAME_PACKETS_SendPacket0x07(pClient, (unsigned char)nLevelId, nX, (unsigned short)nTileY);
++    else
++        D2GAME_PACKETS_SendPacket0x08(pClient, (unsigned char)nLevelId, nX, (unsigned short)nTileY);
++}
++
+ // 0x0053BCD0
+ void __fastcall D2GAME_PACKETS_SendPacket0x09(D2ClientStrc* pClient, unsigned char nHeader, unsigned char nUnitType, unsigned int nUnitGUID, unsigned char nClassId, unsigned short nPosX, unsigned short nPosY)
+ {
+@@ -2250,7 +2261,7 @@
+     D2GSPacketSrv60 packet60;
+ 
+     packet60.nHeader = 0x60;
+-    packet60.nFlags = UNITS_GetObjectPortalFlags(pUnit);
++    packet60.nFlags = UNITS_GetObjectPortalFlags(pUnit) | pUnit->pObjectData->nIblisLevelHigh << 4;   // Iblis Engine (0724): the level's high bits, 0x10 and 0x20
+     packet60.nLevel = pUnit->pObjectData->InteractType;
+     packet60.dwUnitGUID = pUnit->dwUnitId;
+ 
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-28 11:48:36.169059121 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-28 11:48:25.485617928 -0800
+@@ -141,7 +141,7 @@
+ int __fastcall SUNIT_TeleportUnit(D2GameStrc* pGame, D2UnitStrc* pUnit, D2ActiveRoomStrc* pRoom, int nX, int nY, int bSkipCollisionSearch, int bSyncOtherPlayersOnly); // 0x00554EA0
+ 
+ 
+-void __fastcall D2GAME_PACKETS_SendPacket0x07(D2ClientStrc* pClient, int nAreaId, unsigned short nTileX, unsigned short nTileY); // 0x0053BC50
++extern "C" void IBLIS_SendRoomInSight(D2ClientStrc* pClient, int nHeader, int nLevelId, int nTileX, int nTileY);   // GAME/SCmd.cpp (0724)
+ 
+ 
+ extern "C" __declspec(dllimport) D2_ULONG __stdcall GetTickCount(); // 0x006CC260
+@@ -604,7 +604,7 @@
+     default:   // Iblis Engine (0719)
+         if (const int nModLevel = IBLIS_ModRedPortal(nLevelId))
+         {
+-            if (pUnit->pObjectData->InteractType != nModLevel)
++            if (IBLIS_PortalLevel(pUnit->pObjectData) != nModLevel)
+                 return;
+             nPortalLevel = nModLevel;
+         }
+@@ -1006,7 +1006,7 @@
+     {
+         D2DrlgCoordsStrc tRoomCoords;
+         DUNGEON_GetRoomCoordinates(pRoom, &tRoomCoords);
+-        D2GAME_PACKETS_SendPacket0x07(UnitGetClient(pPlayer, ".\\OBJECTS\\ObjMode.cpp", 865), DUNGEON_GetLevelIdFromRoom(pRoom), tRoomCoords.nTileXPos, tRoomCoords.nTileYPos);
++        IBLIS_SendRoomInSight(UnitGetClient(pPlayer, ".\\OBJECTS\\ObjMode.cpp", 865), 7, DUNGEON_GetLevelIdFromRoom(pRoom), tRoomCoords.nTileXPos, tRoomCoords.nTileYPos);
+         UNITROOM_RefreshUnit(pPlayer);
+         if (pPlayer)
+         {
+@@ -2937,9 +2937,9 @@
+     }
+ 
+     D2_ASSERT(pPair->dwClassId == 0x3B, 0x11EA);
+-    D2_ASSERT((unsigned char)nDestLevel <= 0xFF, 0x11EC);
++    D2_ASSERT(nDestLevel < 1024, 0x11EC);   // Iblis Engine (0724)
+ 
+-    pPortal->pObjectData->InteractType = (unsigned char)nDestLevel;
++    IBLIS_SetPortalLevel(pPortal->pObjectData, nDestLevel);
+     D2PortalFlags00585580Strc tFlags;
+     tFlags.nFlags = UNITS_GetObjectPortalFlags(pPortal) | 1;
+     UNITS_SetObjectPortalFlags(pPortal, tFlags.nFlags);
+@@ -3340,7 +3340,7 @@
+             SUNIT_AttachSound(pOp->hPlayer, 19, pOp->hPlayer);
+             return 0;
+         }
+-        const int nLevelId = pOp->hObject->pObjectData->InteractType;
++        const int nLevelId = IBLIS_PortalLevel(pOp->hObject->pObjectData);   // Iblis Engine (0724)
+         D2PortalQuestStrc* pPortalQuest = DATATBLS_GetLevelDefRecord(nLevelId);
+         if (!pPortalQuest) {
+             SUNIT_AttachSound(pOp->hPlayer, 19, pOp->hPlayer);
+@@ -3364,7 +3364,7 @@
+     D2ActiveRoomStrc* pRoom;
+     D2CoordStrc coords;
+     if (!pOtherPortal) {
+-        const int nLevelId = pOp->hObject->pObjectData->InteractType;
++        const int nLevelId = IBLIS_PortalLevel(pOp->hObject->pObjectData);   // Iblis Engine (0724)
+         int nX, nY;
+         pRoom = DUNGEON_FindActSpawnLocationEx(pOp->pGame->pAct[DRLG_GetActNoFromLevelId(nLevelId)], nLevelId, 0, &nX, &nY, 3);
+         coords.nX = nX; coords.nY = nY;
+@@ -3683,7 +3683,7 @@
+             break;
+ 
+         case OBJECT_GUILD_PORTAL:
+-            nLevel = pObject->pObjectData->InteractType;
++            nLevel = IBLIS_PortalLevel(pObject->pObjectData);
+             break;
+         }
+     }
+diff -ruN a/Source/D2Game/OBJECTS/Objects.cpp b/Source/D2Game/OBJECTS/Objects.cpp
+--- a/Source/D2Game/OBJECTS/Objects.cpp	2026-12-28 11:48:36.170447647 -0800
++++ b/Source/D2Game/OBJECTS/Objects.cpp	2026-12-28 11:48:25.478157460 -0800
+@@ -1007,15 +1007,15 @@
+     // Iblis Engine (0719): the red portal on the map of a mod's highlands leads to the level its manifest names. One opened by hand is told
+     // its own level after this, and OBJMODE_OpenLinkPortal leaves it be.
+     const int nModLevel = IBLIS_ModRedPortal(nLevelId);
+-    if (nModLevel && !pOp->pObject->pObjectData->InteractType)
++    if (nModLevel && !IBLIS_PortalLevel(pOp->pObject->pObjectData))
+     {
+-        pOp->pObject->pObjectData->InteractType = nModLevel;
++        IBLIS_SetPortalLevel(pOp->pObject->pObjectData, nModLevel);
+         EVENT_SetEvent(pOp->pGame, pOp->pObject, 11, pOp->pGame->dwGameFrame + 1, 0, 0);
+         return;
+     }
+ 
+     // Iblis Engine: a way to or from a place a mod adds (docs/MODDING.md, "Places") keeps the level it was opened to.
+-    if (nLevelId > LEVEL_PANDEMONIUMFINALE || pOp->pObject->pObjectData->InteractType > LEVEL_PANDEMONIUMFINALE)
++    if (nLevelId > LEVEL_PANDEMONIUMFINALE || IBLIS_PortalLevel(pOp->pObject->pObjectData) > LEVEL_PANDEMONIUMFINALE)
+         return;
+ 
+     const int nTombLevelId = DUNGEON_GetHoradricStaffTombLevelId(pOp->pGame->pAct[1]);
+@@ -1070,7 +1070,7 @@
+         return;
+ 
+     case LEVEL_FRIGIDHIGHLANDS:
+-        if (pOp->pObject->pObjectData->InteractType != LEVEL_HELL1)
++        if (IBLIS_PortalLevel(pOp->pObject->pObjectData) != LEVEL_HELL1)
+         {
+             pOp->pObject->pObjectData->InteractType = LEVEL_HELL1;
+             EVENT_SetEvent(pOp->pGame, pOp->pObject, 11, pOp->pGame->dwGameFrame + 1, 0, 0);
+@@ -1078,7 +1078,7 @@
+         return;
+ 
+     case LEVEL_ARREATPLATEAU:
+-        if (pOp->pObject->pObjectData->InteractType != LEVEL_HELL2)
++        if (IBLIS_PortalLevel(pOp->pObject->pObjectData) != LEVEL_HELL2)
+         {
+             pOp->pObject->pObjectData->InteractType = LEVEL_HELL2;
+             EVENT_SetEvent(pOp->pGame, pOp->pObject, 11, pOp->pGame->dwGameFrame + 1, 0, 0);
+@@ -1086,7 +1086,7 @@
+         return;
+ 
+     case LEVEL_TUNDRAWASTELANDS:
+-        if (pOp->pObject->pObjectData->InteractType != LEVEL_HELL3)
++        if (IBLIS_PortalLevel(pOp->pObject->pObjectData) != LEVEL_HELL3)
+         {
+             pOp->pObject->pObjectData->InteractType = LEVEL_HELL3;
+             EVENT_SetEvent(pOp->pGame, pOp->pObject, 11, pOp->pGame->dwGameFrame + 1, 0, 0);
+@@ -1115,9 +1115,9 @@
+     const unsigned char nAct = DRLG_GetActNoFromLevelId(DUNGEON_GetLevelIdFromRoom(pArgs->pRoom));
+     const int nModTown = IBLIS_ModLevelTown(DUNGEON_GetLevelIdFromRoom(pArgs->pRoom));   // Iblis Engine: a place's town (0369)
+     const int eLevelId = nModTown ? nModTown : DUNGEON_GetTownLevelIdFromActNo(nAct);
+-    D2_ASSERT(eLevelId <= 0xFF, 0x46F);
++    D2_ASSERT(eLevelId < 1024, 0x46F);   // Iblis Engine (0724)
+ 
+-    pArgs->pObject->pObjectData->InteractType = (unsigned char)eLevelId;
++    IBLIS_SetPortalLevel(pArgs->pObject->pObjectData, eLevelId);
+ 
+     if (sub_E03_GetAnimMode(pArgs->pObject) == 1)
+     {
+diff -ruN a/Source/D2Game/PLAYER/PlrTrade.cpp b/Source/D2Game/PLAYER/PlrTrade.cpp
+--- a/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-28 11:48:35.879500346 -0800
++++ b/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-28 11:48:25.478906892 -0800
+@@ -1149,7 +1149,7 @@
+ 
+     if (pPortal->pObjectData)
+     {
+-        pPortal->pObjectData->InteractType = nLevelId;   // the permanent portal's own init points a town's at the cow level
++        IBLIS_SetPortalLevel(pPortal->pObjectData, nLevelId);   // the permanent portal's own init points a town's at the cow level
+     }
+     // (no owner given above: a player's portal from a town may only lead to the cow level and Pandemonium's levels)
+     return 1;
+diff -ruN a/Source/D2Game/Quests/a1q4.cpp b/Source/D2Game/Quests/a1q4.cpp
+--- a/Source/D2Game/Quests/a1q4.cpp	2026-12-28 11:48:36.092516702 -0800
++++ b/Source/D2Game/Quests/a1q4.cpp	2026-12-28 11:48:25.479493762 -0800
+@@ -1966,7 +1966,7 @@
+     if (!pFreeRoom || !D2GAME_CreatePortalObject(pGame, pUnit, pFreeRoom, tCoord.nX, tCoord.nY, nLevelId, &pPortal, OBJECT_PERMANENT_TOWN_PORTAL, 0))
+         return 0;
+     if (pPortal && pPortal->pObjectData)
+-        pPortal->pObjectData->InteractType = nLevelId;
++        IBLIS_SetPortalLevel(pPortal->pObjectData, nLevelId);
+     return 1;
+ }
+ 
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-28 11:48:36.058890490 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-28 11:48:25.481173489 -0800
+@@ -5234,9 +5234,9 @@
+     }
+ 
+     const int eLevelIdLocal = DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPortal));
+-    D2_ASSERT(eLevelIdLocal <= 255, 0xE2B);
++    D2_ASSERT(eLevelIdLocal < 1024, 0xE2B);   // Iblis Engine (0724)
+ 
+-    pLinkPortal->pObjectData->InteractType = eLevelIdLocal;
++    IBLIS_SetPortalLevel(pLinkPortal->pObjectData, eLevelIdLocal);
+     const unsigned char nPortalFlags = UNITS_GetObjectPortalFlags(pLinkPortal) | 3;
+     UNITS_SetObjectPortalFlags(pLinkPortal, nPortalFlags);
+     UNITS_ChangeAnimMode(pLinkPortal, 2);
+diff -ruN a/Source/D2Game/UNIT/SUnit.cpp b/Source/D2Game/UNIT/SUnit.cpp
+--- a/Source/D2Game/UNIT/SUnit.cpp	2026-12-28 11:48:36.188700756 -0800
++++ b/Source/D2Game/UNIT/SUnit.cpp	2026-12-28 11:48:25.481870499 -0800
+@@ -221,7 +221,7 @@
+ 
+ extern "C" char* __cdecl strcpy(char* szDest, const char* szSource);
+ 
+-void __fastcall D2GAME_PACKETS_SendPacket0x07(D2ClientStrc* pClient, int nAreaId, unsigned short nTileX, unsigned short nTileY); // 0x0053BC50
++extern "C" void IBLIS_SendRoomInSight(D2ClientStrc* pClient, int nHeader, int nLevelId, int nTileX, int nTileY);   // GAME/SCmd.cpp (0724)
+ 
+ void __fastcall EVENT_SetEventWithCallback(D2GameStrc* pGame, D2UnitStrc* pUnit, int nEventType, int nExpireFrame, EventTimerCallback pCallback, int nCustomId, int nCustomParam); // 0x00541800
+ 
+@@ -904,7 +904,7 @@
+ D2UnitStrc* __fastcall SUNIT_GetPortalOwner(D2GameStrc* pGame, D2UnitStrc* pUnit)
+ {
+     if (!pUnit) { FOG_DisplayHalt("", FOG_GetReturnAddress(), 1930); exit(-1); }
+-    const unsigned char nLevelId = pUnit->pObjectData->InteractType;
++    const int nLevelId = IBLIS_PortalLevel(pUnit->pObjectData);   // Iblis Engine (0724)
+     const int nAct = DRLG_GetActNoFromLevelId(nLevelId);
+     const int nX = pUnit->pObjectData->DestRoomCooords.nX;
+     const int nY = pUnit->pObjectData->DestRoomCooords.nY;
+@@ -2572,7 +2572,7 @@
+         D2ClientStrc* pClient = UnitGetClient(hUnit, ".\\UNIT\\SUnit.cpp", 0xC3C);
+         D2DrlgCoordsStrc tDrlgCoords;
+         DUNGEON_GetRoomCoordinates(pRoom, &tDrlgCoords);
+-        D2GAME_PACKETS_SendPacket0x07(pClient, DUNGEON_GetLevelIdFromRoom(pRoom), (unsigned short)tDrlgCoords.nTileXPos, (unsigned short)tDrlgCoords.nTileYPos);
++        IBLIS_SendRoomInSight(pClient, 7, DUNGEON_GetLevelIdFromRoom(pRoom), (unsigned short)tDrlgCoords.nTileXPos, (unsigned short)tDrlgCoords.nTileYPos);
+ 
+         UNITROOM_RefreshUnit(hUnit);
+         if (bSyncOtherPlayersOnly)
+diff -ruN a/Source/D2Game/UNIT/SUnitInactive.cpp b/Source/D2Game/UNIT/SUnitInactive.cpp
+--- a/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-28 11:48:36.043978907 -0800
++++ b/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-28 11:48:25.484554028 -0800
+@@ -1094,6 +1094,7 @@
+                     break;
+                 case 2:
+                     unit->pObjectData->InteractType = node->nInteractType;
++                    unit->pObjectData->nIblisLevelHigh = node->nIblisLevelHigh;   // Iblis Engine (0724)
+                     break;
+                 }
+             }
+@@ -1117,6 +1118,7 @@
+                         EVENT_SetEvent(pGame,unit,5,frame,0,0);
+                     }
+                     unit->pObjectData->InteractType = node->nInteractType;
++                    unit->pObjectData->nIblisLevelHigh = node->nIblisLevelHigh;   // Iblis Engine (0724)
+                     UNITS_SetShrineTxtRecordInObjectData(unit,DATATBLS_GetShrinesTxtRecord(node->nInteractType));
+                 }
+                 else if (obj->nSubClass & 0x20)
+@@ -1159,6 +1161,7 @@
+                 else
+                 {
+                     unit->pObjectData->InteractType = node->nInteractType;
++                    unit->pObjectData->nIblisLevelHigh = node->nIblisLevelHigh;   // Iblis Engine (0724)
+                     unit->bSparkChest = (unsigned char)node->nFrame;
+                     if (node->nDropItemCode) unit->dwDropItemCode = node->nDropItemCode;
+                 }
+@@ -1274,6 +1277,7 @@
+ 
+         pNode->nDropItemCode = pUnit->dwDropItemCode;
+         pNode->nInteractType = pUnit->pObjectData->InteractType;
++        pNode->nIblisLevelHigh = (unsigned char)pUnit->pObjectData->nIblisLevelHigh;   // Iblis Engine (0724)
+         break;
+     }
+ 
+diff -ruN a/Source/Include/D2GameObjs.h b/Source/Include/D2GameObjs.h
+--- a/Source/Include/D2GameObjs.h	2026-12-28 11:48:35.310890073 -0800
++++ b/Source/Include/D2GameObjs.h	2026-12-28 11:48:25.473162287 -0800
+@@ -24,12 +24,23 @@
+     D2ShrinesTxt* pShrineTxt; // 0x08
+     int dwOperateGUID; // 0x0C
+     int bPermanent; // 0x10
+-    int unused0x14; // 0x14
++    int nIblisLevelHigh; // 0x14; unused in 1.14d. Iblis Engine (0724): the rest of the level a portal leads to, past InteractType's byte
+     D2CoordStrc DestRoomCooords; // 0x18
+     D2CoordStrc DestPortalCoords; // 0x20
+     char szOwner[16]; // 0x28
+ };
+ 
++// Iblis Engine (0724): the level a portal leads to. 1.14d keeps it in InteractType, one byte.
++static inline int IBLIS_PortalLevel(const D2ObjectDataStrc* pData)
++{
++    return pData->InteractType | pData->nIblisLevelHigh << 8;
++}
++static inline void IBLIS_SetPortalLevel(D2ObjectDataStrc* pData, int nLevelId)
++{
++    pData->InteractType = (unsigned char)nLevelId;
++    pData->nIblisLevelHigh = nLevelId >> 8;
++}
++
+ struct D2ObjOperateFnStrc
+ {
+     D2GameStrc* pGame; // 0x00
+diff -ruN a/Source/Include/D2InactiveUnits.h b/Source/Include/D2InactiveUnits.h
+--- a/Source/Include/D2InactiveUnits.h	2026-12-28 11:48:32.578062039 -0800
++++ b/Source/Include/D2InactiveUnits.h	2026-12-28 11:48:25.473838385 -0800
+@@ -62,7 +62,7 @@
+     int nUnitId; // 0x20
+     int nFrame; // 0x24
+     unsigned char nInteractType; // 0x28
+-    unsigned char pad0x29; // 0x29
++    unsigned char nIblisLevelHigh; // 0x29; unused in 1.14d. Iblis Engine (0724): D2ObjectDataStrc's
+     unsigned short pad0x2A; // 0x2A
+     int nDropItemCode; // 0x2C
+     D2InactiveUnitNodeStrc* pNext; // 0x30
