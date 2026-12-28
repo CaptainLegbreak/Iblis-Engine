@@ -2302,6 +2302,15 @@ The manifest's `"dungeons"` (engine/patches/0706-dungeons-waypoints.patch) makes
 - In a mod's game mode ("Modes") the waypoint panel has one page, the mode's levels and areas by their waypoint numbers, nine at most (more with `"waypointPages"`), and no tabs to
   the campaign's acts. The mode's town is on it from the first waypoint used. Kills there count for none of the campaign's quests.
 
+**Arreat's summit and Baal** (engine/patches/0721-summit-and-keep.patch): levels `"like"` "Act 5 - Mountain Top", "Act 5 - Baal Temple 1" to "3", "Act 5 - Throne Room" and
+"Act 5 - World Stone", with those levels' settings in levels.txt, lvlmaze.txt and lvlprest.txt, are Diablo II's own end in a mode's act.
+
+- The summit has its light, its snow and the clouds round it. Its warps are 79 down and 80 to the Keep; the Keep's are 81 back and 82 on, and an ice cave's way up is 74.
+- The altar begins the Ancients' fight. In a mode both the summit's doors stand open but for that fight, which a town portal or the last player's death there ends.
+- Baal's hosts come in his throne room, and his portal leads to the act's level like "Act 5 - World Stone". There his death opens a portal to the town ("townPortal", or the act's)
+  beside each player: no Tyrael, no cinematic. None of it counts for the campaign's quests.
+- The Keep's second floor has its waypoint's room only if its row has a `Waypoint`.
+
 ## Insets: a level inside another
 
 The manifest's `"insets"` (engine/patches/0512-insets.patch) sets the Chaos Sanctuary inside one of Act IV's outdoor levels,
