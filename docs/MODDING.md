@@ -2429,6 +2429,17 @@ It shows the shared pages alone, in Diablo II's own stash panel with the arrows 
 shared page to nobody who isn't at the vault. In a profile where another mod asks for shared pages without naming an object, every stash has the tabs,
 the vault included. Where there is no shared stash (open and TCP/IP games) the vault opens the character's own stash.
 
+**Trophy case** (engine/patches/0543-trophy-case.patch): `"trophyCase": "<an objects.txt Name>"` beside `sharedStashPages` makes that object show
+copies of up to six items, the same ones to every character of the profile and kind (softcore or hardcore), in Diablo II's own stash panel. Its
+`OperateFn` is 32 and it stands in a town, as a vault does.
+- **Putting one in:** an item put down in the case has a copy made there, and stays on the cursor. Quest items can't be shown.
+- **Taking one down:** one click asks, a second removes the copy for good.
+- **The copies can't leave.** While the case is open the server carries out no command that names one, and of the rest only those that move what is
+  in the player's backpack and what he wears. They are in no save: they are made from `TrophyCaseSoftCoreV2.d2i` or `TrophyCaseHardCoreV2.d2i`, beside
+  the shared stash's file and in its layout (one page), when the case opens, and are gone when it closes.
+- **Its lines** are the mod's strings `TrophyCase` (the title), `TrophyCaseEmpty`, `TrophyCaseFull`, `TrophyCaseCantShow` and `TrophyCaseAsk`, else
+  the engine's English. Where there is no shared stash (open and TCP/IP games) the case opens the character's own stash.
+
 ### Advanced stash
 
 With a mod's `advancedStash` beside `sharedStashPages`, in the same games as the shared stash, the tab bar has D2R's
