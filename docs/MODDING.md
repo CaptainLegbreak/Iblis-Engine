@@ -2171,6 +2171,8 @@ A game mode's `"worldBosses"` (engine/patches/0713-world-bosses.patch) rise on t
 
 - **`monster`** is a superuniques.txt name; its row needs `Stacks` 1 to come more than once a game, and `AutoPos` 0 to stand on the spot. **`level`** is one of the act's
   and **`at`** the spot, in sub-tiles from its corner.
+- **`with`** (engine/patches/0722-bosses-together-and-larger.patch) names up to three more superuniques that rise with it, six sub-tiles to its east, south and west. `slain`
+  is told, and `treasure` dropped, when the last of them falls; each drops its own as it does.
 - **`first`** is when the first of the list rises, in seconds from the game's start, and **`every`** how long after the last one's death it rises, when it is its turn.
 - **`risen`** and **`slain`** are string keys, written to every player in the mode's act; **`map`** is a line on the automap for as long as it is up. A player who joins then is
   told. It stands at its spot from when a player first comes near, and waits for as long as it takes.
@@ -2180,7 +2182,13 @@ A game mode's `"worldBosses"` (engine/patches/0713-world-bosses.patch) rise on t
 **A boss's AI.** A monai.txt row a mod adds whose name begins with `WorldBoss` is the engine's own AI for a boss, and all of it is in the boss's monstats.txt row: it
 strikes with `A1`, and every `aip6` frames uses `Skill1`, `Skill2` or `Skill3`, by the weights `aip1` to `aip3` (in a hundred). As its life passes three quarters, a half
 and a quarter it raises `aip4` monsters about itself, `minion1` and `minion2` in turn, and uses `Skill1` at once. After the last it is `aip5` percent faster and its
-skills come twice as often.
+skills come twice as often. Since 0722 a skill whose mode is a monseq.txt sequence is used in it, within 25 sub-tiles (the Ancients' `seq_ancientleap`, and
+`seq_ancientwhirlwind` to a point past its target); it strikes with `A2` as often as with `A1` when its row gives `A2` a damage; and with a missile in `MissA1` it throws
+from up to 20 sub-tiles away.
+
+**A monster drawn larger** (0722). The monstats.txt column `drawpercent`, 101 to 250, draws a monster at that many percent of its size, feet where they were: the engine makes
+the larger pictures from Diablo II's own .dcc files as it reads them, so a mod ships none. A frame is at most 256 pixels wide and high afterwards; more is cut off. It changes
+only the picture: give the row a `MonStatsEx` of its own with a larger `pixHeight`, `Height`, `SizeX`, `SizeY` and `MeleeRng` to match. A mod's .dc6 stays the size it is.
 
 ## Wilds: what lies on a mod's own wilderness
 

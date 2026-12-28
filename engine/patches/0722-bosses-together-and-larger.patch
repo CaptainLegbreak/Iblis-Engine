@@ -1,0 +1,342 @@
+diff -ruN a/Source/D2CMP/SRC/SpriteCache.cpp b/Source/D2CMP/SRC/SpriteCache.cpp
+--- a/Source/D2CMP/SRC/SpriteCache.cpp	2026-12-28 04:05:34.416867469 -0800
++++ b/Source/D2CMP/SRC/SpriteCache.cpp	2026-12-28 03:28:53.849757669 -0800
+@@ -196,6 +196,19 @@
+ 
+ 
+ static int D2CMPSpriteBuildName(D2GfxDataStrc* pContext, char* szOut); // 0x005FE2B0
++
++// Iblis Engine (0722): how long a picture's name is without its "@" and percent, and that percent, or 0
++static int IBLIS_SizeInName(const char* szName, int* pnPercent)
++{
++    int n = 0;
++    *pnPercent = 0;
++    while (szName[n] && szName[n] != '@')
++        ++n;
++    if (szName[n])
++        for (const char* p = szName + n + 1; *p; ++p)
++            *pnPercent = 10 * *pnPercent + *p - '0';
++    return n;
++}
+ extern "C" const char* IBLIS_ModProfile();
+ extern "C" int IBLIS_ModPrefersDc6(const char* szDccPath);
+ 
+@@ -485,6 +498,17 @@
+             goto Fail;
+         }
+ 
++        // Iblis Engine (0722): those are made from the same file
++        char szPlain[0x104];
++        int nPercent;
++        const int nPlain = IBLIS_SizeInName(szName, &nPercent);
++        if (nPercent)
++        {
++            memcpy(szPlain, szName, nPlain);
++            szPlain[nPlain] = 0;
++            szName = szPlain;
++        }
++
+         char szToken[4];
+         char szComponent[4];
+         szToken[3] = 0;
+@@ -615,6 +639,9 @@
+         dw = pContext->dwModeToken; APPEND_CODE(p, dw);
+         dw = pContext->dwWClassToken; APPEND_CODE(p, dw);
+         *p = 0;
++        // Iblis Engine (0722): a monster drawn larger keeps pictures of its own, under the name with "@" and its percent
++        if (pContext->nUnitType == 1 && (pContext->dwUnitToken >> 24) > 100)
++            wsprintfA(p, "@%d", (int)(pContext->dwUnitToken >> 24));
+ 
+         if (SpriteCache_IsCompressible(pContext) && gbCmpCompressedDataMode)
+         {
+@@ -1270,6 +1297,123 @@
+ }
+ 
+ // 0x005FF6E0
++// Iblis Engine (0722): the pictures of a monster drawn larger (monstats.txt drawpercent), made as its file is read. A frame is lines
++// from the bottom up, each a run of bytes: 0x80 its end, 0x80 and more that many clear pixels, less that many coloured ones, which
++// follow. Every pixel is found by its place about the monster's feet, so frames and parts keep to each other; a corner between two
++// pixels of one colour takes it (Scale2x), which keeps the edges smooth.
++struct IblisLargerStrc
++{
++    unsigned char aFrom[0x100 * 0x100];   // the frame read, a byte a pixel
++    unsigned char aLine[0x100];
++};
++static int IBLIS_FloorDiv(int n, int nBy)
++{
++    return n >= 0 ? n / nBy : -((-n + nBy - 1) / nBy);
++}
++// writes pFrom's frame to pOut, or with pOut null only counts it; returns the bytes it takes
++static int IBLIS_LargerFrame(IblisLargerStrc* pWork, const D2CelStrc* pFrom, int nPercent, unsigned char* pOut)
++{
++    const int nW = pFrom->nWidth, nH = pFrom->nHeight;
++    const int nLeft = IBLIS_FloorDiv(pFrom->nXOffset * nPercent, 100), nBottom = -IBLIS_FloorDiv(-pFrom->nYOffset * nPercent, 100);
++    int nNewW = -IBLIS_FloorDiv(-(pFrom->nXOffset + nW) * nPercent, 100) - nLeft, nNewH = nBottom - IBLIS_FloorDiv((pFrom->nYOffset - nH) * nPercent, 100);
++    nNewW = nNewW > 0x100 ? 0x100 : nNewW;
++    nNewH = nNewH > 0x100 ? 0x100 : nNewH;
++    if (pOut)
++    {
++        memcpy(pOut, pFrom, 0x20);
++        ((D2CelStrc*)pOut)->nWidth = nNewW;
++        ((D2CelStrc*)pOut)->nHeight = nNewH;
++        ((D2CelStrc*)pOut)->nXOffset = nLeft;
++        ((D2CelStrc*)pOut)->nYOffset = nBottom;
++        ((D2CelStrc*)pOut)->nDataSize = 0;
++    }
++    memset(pWork->aFrom, 0, nW * nH);
++    const unsigned char* pRun = pFrom->data;
++    for (int y = 0, x = 0; y < nH && pRun < pFrom->data + pFrom->nLength;)
++    {
++        const int n = *pRun++;
++        if (n == 0x80)
++            ++y, x = 0;
++        else if (n & 0x80)
++            x += n & 0x7F;
++        else
++        {
++            if (x + n <= nW)
++                memcpy(&pWork->aFrom[y * nW + x], pRun, n);
++            pRun += n;
++            x += n;
++        }
++    }
++    int nSize = 0;
++#define IBLIS_FROM(x, y) ((x) < 0 || (y) < 0 || (x) >= nW || (y) >= nH ? 0 : pWork->aFrom[(y) * nW + (x)])
++    for (int j = 0; j < nNewH; ++j)
++    {
++        const int nY2 = 2 * pFrom->nYOffset - IBLIS_FloorDiv((2 * (nBottom - 1 - j) + 1) * 100, nPercent) - 1;   // in half pixels, up from the bottom
++        const int nFromY = IBLIS_FloorDiv(nY2, 2), nUp = nY2 & 1 ? 1 : -1;
++        for (int i = 0; i < nNewW; ++i)
++        {
++            const int nX2 = IBLIS_FloorDiv((2 * (nLeft + i) + 1) * 100, nPercent) - 2 * pFrom->nXOffset;
++            const int nFromX = IBLIS_FloorDiv(nX2, 2), nSide = nX2 & 1 ? 1 : -1;
++            const int nBeside = IBLIS_FROM(nFromX + nSide, nFromY), nAbove = IBLIS_FROM(nFromX, nFromY + nUp);
++            pWork->aLine[i] = (unsigned char)(nBeside == nAbove && nBeside != IBLIS_FROM(nFromX - nSide, nFromY) && nAbove != IBLIS_FROM(nFromX, nFromY - nUp)
++                ? nBeside : IBLIS_FROM(nFromX, nFromY));
++        }
++        for (int i = 0; i < nNewW;)
++        {
++            const int nStart = i, bClear = !pWork->aLine[i];
++            while (i < nNewW && i - nStart < 127 && !pWork->aLine[i] == bClear)
++                ++i;
++            int nRest = i;
++            while (bClear && nRest < nNewW && !pWork->aLine[nRest])
++                ++nRest;
++            if (bClear && nRest == nNewW)
++                break;
++            if (pOut)
++            {
++                pOut[0x20 + nSize] = (unsigned char)(i - nStart | (bClear ? 0x80 : 0));
++                if (!bClear)
++                    memcpy(&pOut[0x20 + nSize + 1], &pWork->aLine[nStart], i - nStart);
++            }
++            nSize += bClear ? 1 : 1 + i - nStart;
++        }
++        if (pOut)
++            pOut[0x20 + nSize] = 0x80;
++        ++nSize;
++    }
++#undef IBLIS_FROM
++    if (pOut)
++        ((D2CelStrc*)pOut)->nLength = nSize;
++    return nSize + 0x23;
++}
++static void IBLIS_LargerFrames(D2CmpLoadDescStrc* pRequest, int nPercent)
++{
++    const unsigned char* pFrom = (const unsigned char*)pRequest->nResult;
++    const int nFrames = pRequest->pFile->nFramesPerDirection;
++    IblisLargerStrc* pWork = (IblisLargerStrc*)FOG_AllocPool(0, sizeof(IblisLargerStrc), ".\\SRC\\SpriteCache.cpp", 0, 0);
++    unsigned char* pNew = 0;
++    for (int nPass = 0; nPass < 2; ++nPass)
++    {
++        int nAt = 0;
++        for (int i = pRequest->nFirstFrame; i < pRequest->nFirstFrame + pRequest->nFrames; ++i)
++        {
++            int nOld = pRequest->pEntry->aOffsets[i];
++            if (nPass)
++                pRequest->pEntry->aOffsets[i] = nAt;
++            for (int j = 0; j < nFrames; ++j)
++            {
++                const D2CelStrc* pFrame = (const D2CelStrc*)(pFrom + nOld);
++                nAt += IBLIS_LargerFrame(pWork, pFrame, nPercent, nPass ? pNew + nAt : 0);
++                nOld += pFrame->nLength + pFrame->nDataSize + 0x23;
++            }
++        }
++        if (!nPass)
++            pNew = (unsigned char*)FOG_AllocPool(gCmpTileCache.pMemPool, pRequest->nSize = nAt, ".\\SRC\\SpriteCache.cpp", 0, 0);
++    }
++    FOG_FreePool(0, pWork, ".\\SRC\\SpriteCache.cpp", 0, 0);
++    FOG_FreePool(gCmpTileCache.pMemPool, (void*)pFrom, ".\\SRC\\SpriteCache.cpp", 0, 0);
++    pRequest->nResult = (D2_INTPTR)pNew;
++}
++
+ int __stdcall D2CMPSpriteAsyncLoadCallback(unsigned char* hArg, int nArg, D2CmpLoadDescStrc* pRequest)
+ {
+     D2CmpSpriteFileStrc* pFile = pRequest->pFile;
+@@ -1277,6 +1421,10 @@
+     D2SpriteCacheNodeStrc* pNode = pEntry->pHolder;
+     pNode->dwFlags |= 2;
+     pRequest->nResult = CodecDecodeDccData(hArg, gCmpTileCache.pMemPool, nArg, (D2_UINTPTR)pFile, pEntry, pRequest->nFirstFrame, pRequest->nFrames, &pRequest->nSize, pFile->szName);
++    int nPercent;
++    IBLIS_SizeInName(pFile->szName, &nPercent);
++    if (pRequest->nResult && nPercent)
++        IBLIS_LargerFrames(pRequest, nPercent);   // Iblis Engine (0722)
+     pNode->dwFlags &= ~2;
+     pEntry->nFlags &= ~4;
+     D2CMPSpriteCacheResize(&gCmpTileCache, pNode, pRequest->nSize, 0);
+diff -ruN a/Source/D2Client/ENGINE/GfxUtil.cpp b/Source/D2Client/ENGINE/GfxUtil.cpp
+--- a/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-28 04:05:35.930496911 -0800
++++ b/Source/D2Client/ENGINE/GfxUtil.cpp	2026-12-28 03:28:24.759517155 -0800
+@@ -188,6 +188,15 @@
+ 
+ unsigned int gaObjModeTokens[8];                                                            // 0x007C8960
+ 
++// Iblis Engine (0722): a mod's monstats.txt drawpercent, the size a monster is drawn at, in the byte of its token no name uses (D2CMP/SRC/SpriteCache.cpp)
++extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);
++extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++static unsigned int IBLIS_LargerToken(int nClass, unsigned int dwCode)
++{
++    static const int nColumn = IBLIS_ModColumnId("monstats", "drawpercent");
++    const int nPercent = IBLIS_ModColumnInt(nColumn, nClass, 0);
++    return nPercent > 100 ? (dwCode & 0xFFFFFF) | (unsigned int)(nPercent > 250 ? 250 : nPercent) << 24 : dwCode;
++}
+ extern "C" int IBLIS_MonsterKnockDist(int nClass);   // Iblis Engine: D2Common/COMPOSIT/Composit.cpp (0603)
+ unsigned int gaMonModeTokens[16];                                                             // 0x007C8980
+ 
+@@ -1795,7 +1804,7 @@
+     pToken->dwComponentToken = gaCompTokens[nComponent];
+     pToken->dwWClassToken = dwCode0;
+     pToken->dwArmorType = 0x2074696C;
+-    pToken->dwUnitToken = pArgRec->nArg18;
++    pToken->dwUnitToken = IBLIS_LargerToken(pClassInfo->nClass, pArgRec->nArg18);   // Iblis Engine (0722)
+ 
+     D2CompEntryStrc* pListEntry = pList->pEntry;
+     D2_ASSERT(pListEntry, 0x3F0);
+@@ -2909,7 +2918,7 @@
+         {
+             return 0;
+         }
+-        return pMonStatsTxtRecord->dwCode;
++        return IBLIS_LargerToken(nClass, pMonStatsTxtRecord->dwCode);   // Iblis Engine (0722)
+     }
+     case 0:
+     {
+diff -ruN a/Source/D2Game/Ai/AiThink4.cpp b/Source/D2Game/Ai/AiThink4.cpp
+--- a/Source/D2Game/Ai/AiThink4.cpp	2026-12-28 04:05:35.994371986 -0800
++++ b/Source/D2Game/Ai/AiThink4.cpp	2026-12-28 03:28:24.783466162 -0800
+@@ -11784,11 +11784,24 @@
+ // it strikes (A1) or walks to its target, and every aip6 frames uses one of Skill1 to Skill3, drawn by the weights aip1 to aip3.
+ // As its life passes three quarters, a half and a quarter it raises aip4 of its minion1 and minion2 about itself and uses Skill1
+ // at once; after the last it is aip5 percent faster, on foot and in its blows, and its skills come twice as often.
++// (0722) A skill whose mode is a monseq.txt sequence is used in it, a whirlwind to a point past its target. It strikes with A2 as
++// often as with A1 when its row gives A2 a damage, and with a missile in MissA1 throws A1 from up to 20 sub-tiles away.
+ // ---------------------------------------------------------------------------------------------------------------
+ static int IBLISBOSS_Use(D2GameStrc* pGame, D2UnitStrc* pUnit, D2MonStatsTxt* pMonStatsTxt, int nSkill, D2UnitStrc* pTarget)
+ {
+     if (pMonStatsTxt->nSkill[nSkill] < 0)
+         return 0;
++    if (pMonStatsTxt->nSkillMode[nSkill] == MONMODE_SEQUENCE)
++    {
++        const int nSkillId = pMonStatsTxt->nSkill[nSkill];
++        if (DRLG_UnitEdgeDistance(pUnit, pTarget) > 25 || !IBLISCOL_HasSkill(pUnit, nSkillId) || !IBLISCOL_SequenceUsable(pUnit, pMonStatsTxt->nSkillLevel[nSkill]))
++            return 0;
++        if (sgptDataTables->pSkillsTxt[nSkillId].wSrvDoFunc == 76)   // Whirlwind
++            IBLISCOL_ModePast(pGame, pUnit, pTarget, pMonStatsTxt, nSkill, 8);
++        else
++            AITACTICS_UseSequenceSkill(pGame, pUnit, nSkillId, pTarget, 0, 0);
++        return 1;
++    }
+     AITACTICS_UseSkill(pGame, pUnit, pMonStatsTxt->nSkillMode[nSkill], pMonStatsTxt->nSkill[nSkill], pTarget, 0, 0);
+     return 1;
+ }
+@@ -11838,9 +11851,11 @@
+             nRoll -= nWeight;
+         }
+     }
+-    if (pAiTickParam->bCombat)
++    if (pAiTickParam->bCombat || pMonStatsTxt->wMissiles[0] > 0 && DRLG_UnitEdgeDistance(pUnit, pTarget) <= 20)
+     {
+-        AITACTICS_ChangeModeAndTargetUnit(pGame, pUnit, MONMODE_ATTACK1, pTarget);
++        const int bSecond = pAiTickParam->bCombat && pMonStatsTxt->nA2MaxD[pGame->nDifficulty] > 0 && IBLISCOL_HasMode(pUnit, MONMODE_ATTACK2)
++            && ITEMS_RollLimitedRandomNumber(&pUnit->pSeed, 2);
++        AITACTICS_ChangeModeAndTargetUnit(pGame, pUnit, bSecond ? MONMODE_ATTACK2 : MONMODE_ATTACK1, pTarget);
+         return;
+     }
+     if (!AITACTICS_WalkToTargetUnitWithFlags(pGame, pUnit, pTarget, GRISWOLD_WALK_FLAGS))
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-28 04:05:35.995599522 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-28 03:28:24.778274184 -0800
+@@ -1458,7 +1458,7 @@
+ static struct IblisWorldBossStrc
+ {
+     D2GameStrc* pGame;
+-    int nGameId, nAct, nBoss, nState, nDue, nFallen;   // nState: 0 waiting for nDue (a frame), 1 risen, 2 standing; nFallen: a bit for each that has fallen
++    int nGameId, nAct, nBoss, nState, nDue, nFallen, nUp;   // nState: 0 waiting for nDue (a frame), 1 risen, 2 standing; nFallen: a bit for each that has fallen; nUp: a bit for each of those who rose together that still stands (0722)
+ } gaIblisWorldBoss[256];
+ static IblisWorldBossStrc* IBLIS_WorldBossOf(D2GameStrc* pGame, int nAct, int bMake)
+ {
+@@ -1470,7 +1470,7 @@
+         return 0;
+     IblisWorldBossStrc* pState = &gaIblisWorldBoss[nNext];
+     nNext = (nNext + 1) % 256;
+-    const IblisWorldBossStrc tNew = { pGame, pGame->nGameId, nAct, 0, 0, IBLIS_ModWorldBoss(nAct, 0)->nFirst * 25, 0 };
++    const IblisWorldBossStrc tNew = { pGame, pGame->nGameId, nAct, 0, 0, IBLIS_ModWorldBoss(nAct, 0)->nFirst * 25, 0, 0 };
+     *pState = tNew;
+     return pState;
+ }
+@@ -1498,10 +1498,18 @@
+     }
+     if (pState->nState != 1 || DUNGEON_GetLevelIdFromRoom(pRoom) != pBoss->nLevel || !pRoom->pDrlgRoom || !pRoom->pDrlgRoom->ptDrlgLevel)
+         return;
+-    const int nX = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosX + pBoss->nX, nY = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosY + pBoss->nY;
+-    D2ActiveRoomStrc* pThere = COLLISION_GetRoomBySubTileCoordinates(pRoom, nX, nY);
+-    const int nSuper = FOG_GetLinkIndex(sgptDataTables->pSuperUniquesLinker, pBoss->szMonster, 0);
+-    if (pThere && nSuper >= 0 && D2GAME_SpawnSuperUnique(pGame, pThere, nX, nY, nSuper))
++    // the boss at its spot, and those who rise with it (0722) six sub-tiles to its east, south and west
++    static const signed char aAside[4][2] = { { 0, 0 }, { 6, -6 }, { 6, 6 }, { -6, 6 } };
++    pState->nUp = 0;
++    for (int i = 0; i < 4 && *pBoss->aszMonster[i] && (!i || pState->nUp); ++i)
++    {
++        const int nX = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosX + pBoss->nX + aAside[i][0], nY = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosY + pBoss->nY + aAside[i][1];
++        D2ActiveRoomStrc* pThere = COLLISION_GetRoomBySubTileCoordinates(pRoom, nX, nY);
++        const int nSuper = FOG_GetLinkIndex(sgptDataTables->pSuperUniquesLinker, pBoss->aszMonster[i], 0);
++        if (pThere && nSuper >= 0 && D2GAME_SpawnSuperUnique(pGame, pThere, nX, nY, nSuper))
++            pState->nUp |= 1 << i;
++    }
++    if (pState->nUp)
+     {
+         pState->nState = 2;
+         IBLIS_ModLogLine("  the world boss stands at its spot");
+@@ -1523,8 +1531,19 @@
+         IBLIS_WorldBossTell(pGame, pState->nAct, pPlayer, pBoss->nRisen, pBoss->nMap, 0);
+         return;
+     }
+-    if (nSuperUnique < 0 || pState->nState != 2 || nSuperUnique != FOG_GetLinkIndex(sgptDataTables->pSuperUniquesLinker, pBoss->szMonster, 0))
++    if (nSuperUnique < 0 || pState->nState != 2)
++        return;
++    int nWhich = 0;
++    while (nWhich < 4 && (!*pBoss->aszMonster[nWhich] || nSuperUnique != FOG_GetLinkIndex(sgptDataTables->pSuperUniquesLinker, pBoss->aszMonster[nWhich], 0)))
++        ++nWhich;
++    if (nWhich == 4 || !(pState->nUp & (1 << nWhich)))
+         return;
++    pState->nUp &= ~(1 << nWhich);
++    if (pState->nUp)   // slain when the last of them falls (0722)
++    {
++        IBLIS_ModLogLine("  one of the world bosses has fallen");
++        return;
++    }
+     IBLIS_WorldBossTell(pGame, pState->nAct, 0, pBoss->nSlain, 0, 0);
+     const int nTreasure = pState->nFallen & (1 << pState->nBoss) ? -1
+         : FOG_GetLinkIndex(sgptDataTables->pTreasureClassExLinker, pBoss->aszTreasure[pGame->nDifficulty < 3 ? pGame->nDifficulty : 0], 0);
+diff -ruN a/Source/Include/IblisMode.h b/Source/Include/IblisMode.h
+--- a/Source/Include/IblisMode.h	2026-12-28 04:05:35.996073685 -0800
++++ b/Source/Include/IblisMode.h	2026-12-28 03:28:24.774537591 -0800
+@@ -15,7 +15,7 @@
+ // mode's, told to everyone there, one at a time. Strings are string indexes, 0 for none
+ struct IblisWorldBoss
+ {
+-    const char* szMonster;           // "monster": its superuniques.txt name
++    const char* aszMonster[4];       // "monster": its superuniques.txt name, and "with": those who rise with it (0722), "" for none
+     int nLevel, nX, nY;              // "level" and "at": sub-tiles from the level's corner
+     int nFirst, nEvery;              // "first" and "every": seconds from the game's start, and from the last one's death
+     int nRisen, nSlain, nMap;        // "risen" and "slain": what everyone is told; "map": the line on the automap while it is up
