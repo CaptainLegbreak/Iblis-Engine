@@ -1,0 +1,169 @@
+diff -ruN a/Source/D2Client/GAME/SCmd.cpp b/Source/D2Client/GAME/SCmd.cpp
+--- a/Source/D2Client/GAME/SCmd.cpp	2026-12-27 16:24:51.779035894 -0800
++++ b/Source/D2Client/GAME/SCmd.cpp	2026-12-27 16:24:22.207512958 -0800
+@@ -2281,6 +2281,8 @@
+ 
+ void __stdcall MISSILE_SetHomeType(D2UnitStrc* pMissile, D2UnitStrc* pTarget); // 0x0064A7B0
+ 
++void __fastcall CUNIT_IblisEndMissile(int nMissile, int nOwnerType, unsigned int nOwnerGUID, unsigned int nHome, int nFramesLeft);   // UNIT/CUnit.cpp (0826)
++
+ // 0x0045E6D0
+ void __fastcall SCMD_HandleCreateMissile(const D2GSPacketSrv73* pPacket)
+ {
+@@ -2291,6 +2293,11 @@
+     const unsigned short nCurrentFrame = pPacket->nCurrentFrame;
+     const unsigned short nMissileId = pPacket->nMissileId;
+     const int nUnitGUID = pPacket->nUnitGUID;
++    if (nCurrentFrame == 0xFFFF && ((unsigned int)pPacket->nIblisHome & 0x1FFFFFFF))   // Iblis Engine (engine/patches/0826)
++    {
++        CUNIT_IblisEndMissile(nMissileId, pPacket->nUnitType, nUnitGUID, (unsigned int)pPacket->nIblisHome, nFirstX);
++        return;
++    }
+ 
+     D2UnitStrc* pOwner = CUNIT_GetPlayerUnit2();
+     D2MissileStrc tMissileParams;
+diff -ruN a/Source/D2Client/UNIT/CUnit.cpp b/Source/D2Client/UNIT/CUnit.cpp
+--- a/Source/D2Client/UNIT/CUnit.cpp	2026-12-27 16:24:51.600241001 -0800
++++ b/Source/D2Client/UNIT/CUnit.cpp	2026-12-27 16:24:22.207985467 -0800
+@@ -673,6 +673,45 @@
+     return CUNIT_FindUnitInTable(CUNIT_GetServerHashTable(nUnitType), nUnitId, nUnitId & 0x7F, nUnitType);
+ }
+ 
++// Iblis Engine (engine/patches/0826): the server's missile of this row, owner and home (its type in the top three bits, its id in the
++// rest) has ended: the client's copy, the one whose frames left are nearest the server's, gets one frame more. One that
++// differs by a second or more is another cast's, but for Bind Demon's channel (server do 4), which a caster has one of
++// and whose renewals the client isn't told.
++void __stdcall MISSILE_GetHomeType(D2UnitStrc* pMissile, int* nHomeType, int* nHomeGUID); // 0x0064A7F0
++int __stdcall MISSILE_GetCurrentFrame(D2UnitStrc* pMissile);
++void __stdcall MISSILE_SetCurrentFrame(D2UnitStrc* pMissile, int nFrame);
++void __fastcall CUNIT_IblisEndMissile(int nMissile, int nOwnerType, unsigned int nOwnerGUID, unsigned int nHome, int nFramesLeft)
++{
++    if (nMissile < 0 || nMissile >= sgptDataTables->nMissilesTxtRecordCount)
++        return;
++    const int bChannel = sgptDataTables->pMissilesTxt[nMissile].wSrvDoFunc == 4;
++    D2UnitStrc* pBest = 0;
++    int nBest = 0;
++    for (int i = 0; i < 2 * UNIT_HASH_BUCKETS; ++i)
++    {
++        D2UnitStrc** ppTable = i < UNIT_HASH_BUCKETS ? CUNIT_GetServerHashTable(UNIT_MISSILE) : CUNIT_GetClientHashTable(UNIT_MISSILE);
++        for (D2UnitStrc* pUnit = ppTable[i % UNIT_HASH_BUCKETS]; pUnit; pUnit = pUnit->pListNext)
++        {
++            if ((int)pUnit->dwClassId != nMissile || (int)pUnit->dwOwnerType != nOwnerType || (unsigned int)pUnit->dwOwnerGUID != nOwnerGUID)
++                continue;
++            int nHomeType = 6;
++            int nHomeGUID = -1;
++            MISSILE_GetHomeType(pUnit, &nHomeType, &nHomeGUID);
++            if ((unsigned int)nHomeType != nHome >> 29 || (unsigned int)nHomeGUID != (nHome & 0x1FFFFFFF))
++                continue;
++            const int nLeft = MISSILE_GetCurrentFrame(pUnit);
++            const int nApart = nLeft > nFramesLeft ? nLeft - nFramesLeft : nFramesLeft - nLeft;
++            if ((bChannel || nApart < 25) && nLeft > 1 && (!pBest || nApart < nBest))
++            {
++                pBest = pUnit;
++                nBest = nApart;
++            }
++        }
++    }
++    if (pBest)
++        MISSILE_SetCurrentFrame(pBest, 1);
++}
++
+ // 0x004639D0
+ D2UnitStrc* __fastcall CUNIT_GetOwnerUnit(D2UnitStrc* pUnit)
+ {
+diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
+--- a/Source/D2Client/UNIT/Missile.cpp	2026-12-27 16:24:51.779962143 -0800
++++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-27 16:24:22.209055798 -0800
+@@ -8576,6 +8576,24 @@
+     if (!pMissile)
+         return;
+     MISSILE_IblisFollowHome(pMissile);
++    // Iblis Engine (engine/patches/0826): Bind Demon's channel (server do 4) lasts on the client while its owner has state 216, as on
++    // the server, which lengthens it with each renewal and ends it with the state (SKILLS/SkillNec.cpp, 0258)
++    D2MissilesTxt* pTxt = SKILLS_GetMissilesTxtRecord(pMissile->dwClassId);
++    if (pTxt && pTxt->wSrvDoFunc == 4 && pMissile->pMissileData && 216 < sgptDataTables->nStatesTxtRecordCount)
++    {
++        D2UnitStrc* pOwner = CUNIT_GetOwnerUnit(pMissile);
++        int* pSeen = &pMissile->pMissileData->nIblisLinkLength;   // the server's field; on the client, whether the state was seen
++        if (pOwner && STATES_CheckState(pOwner, 216))
++        {
++            *pSeen = 1;
++            if (MISSILE_GetCurrentFrame(pMissile) < 3)
++                MISSILE_SetCurrentFrame(pMissile, 3);
++        }
++        else if (*pSeen && MISSILE_GetCurrentFrame(pMissile) > 1)
++        {
++            MISSILE_SetCurrentFrame(pMissile, 1);
++        }
++    }
+     MISSILE_CltDoCommon(pMissile);
+ }
+ 
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-27 16:24:51.746066093 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-27 16:24:22.206673657 -0800
+@@ -4568,6 +4568,7 @@
+ }
+ 
+ static int MISSMODE_IblisLinkBroken(D2UnitStrc* pMissile, D2UnitStrc* pOwner);   // below, with the Miasma missiles (0816)
++extern "C" void IBLIS_MissileTellEnded(D2GameStrc* pGame, D2UnitStrc* pMissile);   // SKILLS/Skills.cpp (0826)
+ 
+ // 0x005ADBB0
+ static void __stdcall MISSMODE_SrvDoHandler(D2GameStrc* pGame, D2UnitStrc* pMissile)
+@@ -4599,6 +4600,8 @@
+         || IBLIS_SrvMissileNative(pGame, pMissile, pOwner, 0))   // Iblis Engine: a mod's missile.move behaviour
+     {
+         IBLIS_SrvArrowLand(pGame, pMissile, pOwner, 0);   // Iblis Engine (0600)
++        if (pMissilesTxtRecord->wCltDoFunc == 74)
++            IBLIS_MissileTellEnded(pGame, pMissile);   // Iblis Engine (0826)
+         SUNIT_RemoveUnit(pGame, pMissile);
+     }
+ }
+diff -ruN a/Source/D2Game/MISSILES/Missiles.cpp b/Source/D2Game/MISSILES/Missiles.cpp
+--- a/Source/D2Game/MISSILES/Missiles.cpp	2026-12-27 16:24:51.648205012 -0800
++++ b/Source/D2Game/MISSILES/Missiles.cpp	2026-12-27 16:24:22.204300868 -0800
+@@ -524,6 +524,10 @@
+ // its first frame on the client, where 1.14d starts a sent missile's at a random one. The packet's unit type 7, which no unit
+ // has, says so (D2Client/GAME/SCmd.cpp); 1.14d's own sends keep 0 there
+ extern "C" int gbIblisMissileJustMade = 0;
++// Iblis Engine (engine/patches/0826): the missile being sent has ended. D2R's clients know the server's missiles by their ids and
++// take one away when the server does; 1.14d's make copies of their own. For a missile that keeps to a unit (client do 74)
++// the same packet says so: 0xFFFF frames, the frames it had left in nFirstX, and its row, owner and home to know it by
++extern "C" int gbIblisMissileEnds = 0;
+ 
+ // Iblis Engine (engine/patches/0255): D2R's client do 74 (binddemonchannel, miasmachainscloud) keeps its missile on its
+ // home unit, which the client has no way to learn in 1.14d: packet 0x73's dword at +0x01, which 1.14d sends as 0 and
+@@ -571,6 +575,14 @@
+     packet.nIblisHome = IBLIS_MissileHomeCode(pMissile, pMissilesTxt);   // Iblis Engine (0255)
+     if (gbIblisMissileJustMade && !packet.nIblisHome && !pMissilesTxt->nLoopAnim)
+         packet.nIblisHome = (int)0xE0000000;   // Iblis Engine (0609)
++    if (gbIblisMissileEnds)
++    {
++        if (!packet.nIblisHome)
++            return;   // nothing the client could know it by
++        packet.nFirstX = packet.nCurrentFrame;
++        packet.nFirstY = 0;
++        packet.nCurrentFrame = 0xFFFF;
++    }
+     D2GAME_PACKETS_SendPacket0x73(pClient, &packet);
+ }
+ 
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-27 16:24:51.698456839 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-27 16:24:22.205663974 -0800
+@@ -7032,6 +7032,15 @@
+     gbIblisMissileSendAlways = 0;
+ }
+ 
++// Iblis Engine (engine/patches/0826): tells every client that a missile which keeps to a unit has ended
++extern "C" int gbIblisMissileEnds;
++extern "C" void IBLIS_MissileTellEnded(D2GameStrc* pGame, D2UnitStrc* pMissile)
++{
++    gbIblisMissileEnds = 1;
++    IBLIS_MissileSendToClients(pGame, pMissile);
++    gbIblisMissileEnds = 0;
++}
++
+ // Iblis Engine: Full Load, server do 172 (engine/patches/0178). A player's last throw (a skill whose anim is the throw
+ // mode, cast by him, not by an item) is noted per game and unit; Full Load throws calc1 of it in a spread around its
+ // target, as Echoing Strike spreads its missiles (do 166): the noted skill's srvmissile, at the level it was thrown
