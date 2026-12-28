@@ -1,0 +1,12 @@
+diff -ruN a/Source/D2Common/ITEMS/Items.cpp b/Source/D2Common/ITEMS/Items.cpp
+--- a/Source/D2Common/ITEMS/Items.cpp	2026-12-27 20:33:21.525472042 -0800
++++ b/Source/D2Common/ITEMS/Items.cpp	2026-12-27 20:33:19.080401613 -0800
+@@ -5841,7 +5841,7 @@
+ static void __stdcall ITEMS_CalculateAdditionalCostsForItemSkill(D2UnitStrc* pItem, int* pSellCost, int* pBuyCost, int* pRepCost, unsigned int nDivisor)
+ {
+     D2StatStrc pStat[64];
+-    if (ITEMS_GetStaffMods(pItem) != 7 || DATATBLS_GetPlayerClassCount() > 7)   // Iblis Engine (0291): 7 is a mod's first class
++    if (ITEMS_GetStaffMods(pItem) != NUMBER_OF_PLAYERCLASSES)   // Iblis Engine (0291, 0869): 7 is a mod's first class; no class is the count
+     {
+         unsigned int nSell = 0;
+         unsigned int nBuy = 0;
