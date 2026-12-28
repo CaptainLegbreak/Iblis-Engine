@@ -1,0 +1,71 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 16:11:52.588730552 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 16:11:06.176820360 -0800
+@@ -4865,8 +4865,7 @@
+ // - The target, a monster D2R's monpet.txt lists (the engine's monstats column bindhp, IBLIS_ModMonsterBindHp), is
+ //   rolled for: below bindhp percent of its life, and a champion only from Bind Demon level 10, a unique or a minion
+ //   only from 15, its chance is dm34 of Param3/Param4 (12 to 64) + Death Mark's level + its missing life percent / 5
+-//   (/ 10 a champion, / 20 a unique or minion), as monpet.txt's bindchancecalc. D2R rolls on every 12th tick of the
+-//   channel (sctk); this rolls on each with a twelfth of the chance.
++//   (/ 10 a champion), as monpet.txt's bindchancecalc, rolled on every 12th tick of the channel (sctk).
+ // - Taken, it leaves its leader and becomes the caster's pet of the skill's pet type (petmax), as Revive's are
+ //   (summon passive stats, pet list, summon AI). Its boundstat life cap is engine/patches/0074 (IBLIS_ApplyBoundLifeCap); its consume and its log are not ported.
+ void __fastcall SKILLS_ClearMonsterMinionOwnership(D2UnitStrc* pUnit); // 0x0056E580
+@@ -5020,6 +5019,7 @@
+ void __fastcall MONSTERREGION_RecordMonsterKill(D2MonsterRegionStrc** ppMonsterRegion, D2UnitStrc* pUnit); // 0x00547E50
+ void __fastcall QUESTS_ParseKill(D2GameStrc* pGame, D2UnitStrc* pDefender, D2UnitStrc* pAttacker); // 0x00543A30
+ void __fastcall QUESTS_FreeChainRecord(D2GameStrc* pGame, D2QuestChainStrc* pQuestChain);
++static int SKILLS_IblisBindDemonTick(D2UnitStrc* pUnit);   // (0823) below, with the channel
+ int __fastcall SKILLS_SrvDo158_BindDemon(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+@@ -5042,7 +5042,6 @@
+     const int nHpPct = nMaxHp > 0 ? (int)((long long)STATLIST_UnitGetStatValue(pTarget, STAT_HITPOINTS, 0) * 100 / nMaxHp) : 100;
+     if (nHpPct >= nBindHp)
+         return 1;
+-    const int bUnique = MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 8) || MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 0x10);
+     const int bChampion = MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 4);
+     if (!SKILLS_IblisBindLevelAllows(pUnit, pTarget, nSkillId))   // Iblis Engine (0226)
+         return 1;
+@@ -5068,11 +5067,21 @@
+     static const int nHpDiv = IBLIS_ModColumnId("superuniques", "bindhpdiv");
+     const int nOwnRow = SKILLS_IblisMonPetSuperUnique(pGame, pTarget);
+     const int nOwnDiv = nOwnRow >= 0 ? IBLIS_ModColumnInt(nHpDiv, nOwnRow, 0) : 0;
+-    nChance += (100 - nHpPct) / (nOwnDiv > 0 ? nOwnDiv : bUnique ? 20 : bChampion ? 10 : 5);
++    // Iblis Engine (engine/patches/0823): D2R's own roll. calc4 asks for a unique or a minion with "elte==1+elte==4", which
++    // both games' formula compilers read as ((elte==(1+elte))==4), never true (3.4's compiled moncode.bin has it so):
++    // they divide by 5 like any monster, where the engine took the 20 the row's writer meant. A monster is rolled for
++    // on every 12th tick of the channel only (calc1), against the caster's seed % 100, taken at the chance or under
++    // (Debug 91923 0x140DE3D30). A cast that can't be held never counts 12: it keeps a twelfth of it on each.
++    nChance += (100 - nHpPct) / (nOwnDiv > 0 ? nOwnDiv : bChampion ? 10 : 5);
+     if (nChance <= 0)
+         return 1;
+-    // a twelfth of the chance on each tick, as D2R's roll on every twelfth: nChance in 1200 (nChance percent / 12)
+-    if ((int)ITEMS_RollLimitedRandomNumber(&pUnit->pSeed, 1200) >= nChance)
++    const int nTick = SKILLS_IblisBindDemonTick(pUnit);
++    if (nTick < 0)
++    {
++        if ((int)ITEMS_RollLimitedRandomNumber(&pUnit->pSeed, 1200) > nChance)
++            return 1;
++    }
++    else if (nTick % 12 || (int)ITEMS_RollLimitedRandomNumber(&pUnit->pSeed, 100) > nChance)
+         return 1;
+ 
+     // Iblis Engine (engine/patches/0819): to its level and to the quests a bound monster is a killed one, as D2R's (Debug
+@@ -5402,6 +5411,16 @@
+     return 0;
+ }
+ 
++// Iblis Engine (engine/patches/0823): the ticks the caster's channel has counted (D2R's sctk); -1 when it can't count them:
++// no channel state or tick stat in the tables, or a cast that isn't held
++static int SKILLS_IblisBindDemonTick(D2UnitStrc* pUnit)
++{
++    if (IBLIS_STATE_SKILL_CHANNELING >= sgptDataTables->nStatesTxtRecordCount || IBLIS_STAT_SKILL_CHANNELING_TICK < 0 || !SKILLS_IblisHoldsChannel(pUnit))
++        return -1;
++    D2StatListStrc* pList = STATLIST_GetStatListFromUnitAndState(pUnit, IBLIS_STATE_SKILL_CHANNELING);
++    return pList ? STATLIST_GetStatValue(pList, IBLIS_STAT_SKILL_CHANNELING_TICK, 0) : -1;
++}
++
+ static int __fastcall SKILLS_IblisSrvSt64_BindDemon(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pSkill = SKILLS_GetSkillsTxtRecord(nSkillId);

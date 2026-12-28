@@ -123,7 +123,7 @@ All four are fixed in the next patches (2026-12-14):
   the cost is under 0x100, and rolls each demon's damage on its own. Fixed in 0270.
 - **Server do 158 (Bind Demon's roll):** 3.4 evaluates monpet's `bindchancecalc` itself, each do, against
   `seed % 100`. The engine writes that formula by hand and rolls a twelfth of it, its reading of the calc's
-  every-12th-tick gate. The two match in expectation, not roll by roll. 93847's console override and roll log are gone
+  every-12th-tick gate. The two match in expectation, not roll by roll (since 0823, 2026-12-27, it rolls as D2R does). 93847's console override and roll log are gone
   in 3.4.
 - **Missile do 45 (miasmachains):** in 3.4 it flies (do 1, re-aimed at its unit) only while its data +0x3C is 1, and
   otherwise runs do 4, staying on its bound unit like Bind Demon's channel. The engine always re-aims and flies, which
@@ -195,7 +195,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | do 155 | Death Mark | `0x1404520A0` | - | verified source | same shape. Against 3.1.1's Debug, 2026-12-27: death Mark sends the demons at the marked unit (0808) |
 | do 156 | Flame Wave | `0x1404543D0` | - | verified source | same shape |
 | do 157 | the Sigils | `0x140451500` | - | 0033, 0256 | read: matches since 0256 |
-| do 158 | Bind Demon | `0x140453050` | - | parked source | read: roll differs in form (above). Against 3.1.1's Debug, 2026-12-27: a bound demon's level and regeneration (0810). Against 3.1.1's Debug, 2026-12-27: bind Demon's powers (0814). Against 3.1.1's Debug, 2026-12-27: a bound demon fights for the Warlock and follows him (0817). Against 3.1.1's Debug, 2026-12-27: a bound monster counts as killed for its level and quests (0819) |
+| do 158 | Bind Demon | `0x140453050` | - | parked source | read: roll differs in form (above). Against 3.1.1's Debug, 2026-12-27: a bound demon's level and regeneration (0810). Against 3.1.1's Debug, 2026-12-27: bind Demon's powers (0814). Against 3.1.1's Debug, 2026-12-27: a bound demon fights for the Warlock and follows him (0817). Against 3.1.1's Debug, 2026-12-27: a bound monster counts as killed for its level and quests (0819). Against 3.1.1's Debug, 2026-12-27: bind Demon's roll as D2R's (0823) |
 | do 159 | Consume | `0x140454A90` | - | parked source | read: matches apart from the cast id stat (202) on its list. Against 3.1.1's Debug, 2026-12-27: blood Boil and Consume take the demon's life (0806). Against 3.1.1's Debug, 2026-12-27: consume's attack rate bonus speeds every animation (0809) |
 | do 160 | Blood Boil | `0x1404556C0` | - | verified source, 0270 | read: the life floor (256) and the damage per demon, as the engine's since 0270. Against 3.1.1's Debug, 2026-12-27: blood Boil and Consume take the demon's life (0806) |
 | do 161 | Engorge | `0x140455B80` | - | verified source | same shape |
