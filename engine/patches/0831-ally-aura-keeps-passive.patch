@@ -1,0 +1,23 @@
+diff -ruN a/Source/D2Game/SKILLS/SkilPal.cpp b/Source/D2Game/SKILLS/SkilPal.cpp
+--- a/Source/D2Game/SKILLS/SkilPal.cpp	2026-12-27 17:30:07.551084389 -0800
++++ b/Source/D2Game/SKILLS/SkilPal.cpp	2026-12-27 17:30:04.859869356 -0800
+@@ -512,6 +512,8 @@
+     return bPoisonedOrCursed;
+ }
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
+ // 0x005CEDC0
+ int __fastcall SKILLS_AuraCallback_BasicAura(D2AuraCallbackStrc* pAuraCallback, D2UnitStrc* pUnit)
+ {
+@@ -586,7 +588,9 @@
+     UnitUpdateAnimRateAndVel(pUnit, ".\\SKILLS\\SkilPal.cpp", 413);
+     STATLIST_SetStatIfListIsValid(pStatList, STAT_MODIFIERLIST_SKILL, pArgs->nSkillId, 0);
+     STATLIST_SetStatIfListIsValid(pStatList, STAT_MODIFIERLIST_LEVEL, pArgs->nSkillLevel, 0);
+-    if (pArgs->nPassiveState > 0)
++    // Iblis Engine (engine/patches/0831): in D2R's mode only the aura's own unit gives up its passive (Debug 91923
++    // 0x140E3A5A0), which the aura stands in for; 1.14d takes it off everyone the aura reaches
++    if (pArgs->nPassiveState > 0 && (pAuraCallback->pOwner == pUnit || !IBLIS_ModRotw()))
+     {
+         D2StatListStrc* pPassive = STATLIST_GetStatListFromUnitAndState(pUnit, pArgs->nPassiveState);
+         if (pPassive)
