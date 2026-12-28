@@ -357,6 +357,7 @@ ENGINE_INT_COLUMNS = {
     'charstats': ('class', ['MinimumCastingDelay', 'HealthPotionPercent', 'ManaPotionPercent',
                             'TwoHandedOffHandRestrictItemType']),   # 0220, 0223, 0252 (an item type code)
     'levels': ('Name', ['PreventTownPortal']),   # 0224
+    'itemtypes': ('Code', ['Restricted']),   # 0871
     'pettype': ('pet type', ['pool']),   # 0813
     'uniqueitems': ('index', ['DropConditionCalc']),   # 0227 (a condition, kept as text)
     'misc': ('code', ['spelldesccolor']),   # 0250
