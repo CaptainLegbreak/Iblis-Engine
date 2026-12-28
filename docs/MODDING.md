@@ -2249,6 +2249,10 @@ row's name, is laid on every sub-tile of the way. Skills of no reach of their ow
 takes life or mana from him, chills, stuns, poisons, staggers or throws him back, and nothing answers it as a hit. What a skill of his own costs him still counts. Poison and the like already on
 him go on, and curses still take: end the first with `SkillStateSooner`, and give him `curse_resistance` 100 against the second. `state_untouched` (0611) is its lesser: blows and arrows alone.
 
+**The fallen raised** (engine/patches/0628): `SkillRaise(nX, nY, nRange, nLifePercent, nManaPercent, ...)`, from a player's `skill.cast` behaviour, has the dead player nearest that point stand up
+where he fell, if he is in the caster's level, no enemy of his and hasn't pressed Escape yet. What his body held and the experience in it are his again, as when he finds it. A hardcore player stays dead. With no player there the
+caster's own dead mercenary comes back beside him, as a hirer brings one back but without the gold. It tells who and where he is, so the behaviour can go on with him (a state, a missile), and returns 0 with no one to raise.
+
 **A unit made of light** (engine/patches/0619): while a unit is in a state with the states.txt column **`LightRamp`**, 2 to 8 colours from dark to bright (`"4,12,76;120,130,250;255,255,255"`), its
 picture is drawn in those colours by its own brightness, whatever it wears, at full light. The brightness runs through it in waves, a little over a second each, and it glows about its edge
 in the ramp's darkest colours. Black stays, so Diablo's sprites keep the shadow in their picture. Up to four such states.

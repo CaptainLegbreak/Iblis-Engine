@@ -1261,6 +1261,11 @@ typedef struct IblisEngine
      * side of the way he strikes (between 17 and 90 degrees off it) that a melee blow reaches, never the one he aims at: each rolled to hit for itself,
      * nToHit percent more likely, for nPercent (1 to 100) of what the weapon does. Returns how many it was swung at, 0 to 2. */
     int (*WornSideBlows)(int nPercent, int nToHit);
+    /* engine/patches/0628, from a player's skill.cast behaviour: the dead player nearest (nX, nY), within nRange sub-tiles of it, in the caster's level and no
+     * enemy of his, who hasn't left for town yet, stands up where he fell, with nLifePercent of his life and nManaPercent of his mana, the things and the
+     * experience of the body he left there his again. Never a hardcore one. With none there, the caster's own dead mercenary comes back beside him, for
+     * nothing, with nLifePercent of his life. 1 and who and where he is (any pointer may be null), or 0 with no one to raise. */
+    int (*SkillRaise)(int nX, int nY, int nRange, int nLifePercent, int nManaPercent, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);
 } IblisEngine;
 #define IBLIS_KIND_CHAMPION 4
 #define IBLIS_KIND_UNIQUE 8
