@@ -1,0 +1,14 @@
+diff -ruN a/Source/Fog/Src/AsyncData.cpp b/Source/Fog/Src/AsyncData.cpp
+--- a/Source/Fog/Src/AsyncData.cpp	2026-12-27 16:25:40.616323953 -0800
++++ b/Source/Fog/Src/AsyncData.cpp	2026-12-27 16:25:40.153768712 -0800
+@@ -115,7 +115,9 @@
+     SFileSetDataChunkSize(0x4000);
+     if (bEnable)
+     {
+-        sgptAsyncEventArray = (AsyncDataEventSlot*)FOG_Alloc(0x100 * D2_X86_SIZE(AsyncDataEventSlot, 0x30), ".\\Src\\AsyncData.cpp", 136, 0);
++        // Iblis Engine (0714): 1.14d's 0x100 * 0x30 bytes are 0x400 slots of the x86 size, the most ASYNCDATA_GetEventSlot gives out; on x64
++        // they were 0x100, and a place that loads more pictures at once wrote past them
++        sgptAsyncEventArray = (AsyncDataEventSlot*)FOG_Alloc(0x400 * D2_X86_SIZE(AsyncDataEventSlot, 0xC), ".\\Src\\AsyncData.cpp", 136, 0);
+         D2_ASSERT(sgptAsyncEventArray, 137);
+         for (int i = 0; i < 0x100; i++)
+         {

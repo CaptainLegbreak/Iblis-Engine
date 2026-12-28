@@ -368,6 +368,7 @@ struct ModFixture
     bool bFarthest = false;             // "farthest": the piece farthest from the level's middle (0509)
     int nNear = 0;                                 // "near": the piece nearest one of this Def (0513)
     bool bExact = false;                // "exact": its object goes on the spot itself (0523)
+    std::vector<int> aIn;               // "in": x, y, width and height, in blocks of 8 tiles (kept in tiles): only the pieces that begin there (0715)
     std::vector<int> aAt;               // "at" as a list of spots, x and y each, one per map its level may pick (0540)
     std::string sAsk;                   // "ask": a level.fixture behaviour that says how many packs, or leaves it out
 };
@@ -2241,6 +2242,14 @@ void ReadManifest(Mod& tMod)
                 if (pExact->eType != Json::Bool || !pAt)
                     Fail(sWho + "'s \"exact\" is true or false, for a fixture with \"at\".");
                 tFixture.bExact = pExact->bValue;
+            }
+            if (const Json* pIn = tItem.Get("in"))   // 0715
+            {
+                if (pIn->eType != Json::Array || pIn->aItems.size() != 4 || !pPieces || !Whole(&pIn->aItems[0], 0, 255) || !Whole(&pIn->aItems[1], 0, 255)
+                    || !Whole(&pIn->aItems[2], 1, 256) || !Whole(&pIn->aItems[3], 1, 256))
+                    Fail(sWho + "'s \"in\" is [x, y, width, height], in blocks of 8 tiles from the level's corner, for a fixture with \"pieces\".");
+                for (const Json& tSide : pIn->aItems)
+                    tFixture.aIn.push_back(8 * (int)tSide.fValue);
             }
             if (const Json* pNear = tItem.Get("near"))   // 0513
             {
@@ -10934,6 +10943,7 @@ struct IblisFixtureSide   // the same as the struct there
     int bExact;            // 0523
     const int* pnAt;       // 0540
     int nAt;
+    const int* pnIn;       // 0715
 };
 static const ModFixture* FixtureAt(int nFixture, const Mod** ppMod)
 {
@@ -10987,6 +10997,7 @@ extern "C" int IBLIS_ModFixture(const void* pGame, int nGameId, int nLevelId, in
     tOut.bExact = pFixture->bExact;
     tOut.pnAt = pFixture->aAt.data();
     tOut.nAt = (int)pFixture->aAt.size() / 2;
+    tOut.pnIn = pFixture->aIn.empty() ? nullptr : pFixture->aIn.data();
     return 1;
 }
 // Whether a mod in use gives a fixture's monster a state, which may be a tint (read for every picture drawn, so kept)

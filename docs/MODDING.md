@@ -1923,7 +1923,9 @@ A mod puts an object, a townsperson or guards in any level, Diablo II's own incl
   the level has, wherever this game's map put it. `nth` picks among several (0 the first, in the level's own order; past
   the last it starts again), and `"farthest": true` takes the one farthest from where the level is entered
   (engine/patches/0509-quest-places.patch), `"near": 811` the one nearest the level's first piece of that `Def`
-  (engine/patches/0513-pieces-near.patch). A level with none of them goes without the fixture. `at` is a spot in sub-tiles from the
+  (engine/patches/0513-pieces-near.patch). `"in": [x, y, width, height]`, in blocks of 8 tiles from the level's corner as a wilderness's
+  `areas` and `pieces` are, takes only the pieces that begin there (engine/patches/0715-fixtures-in.patch): one area's own stones, where
+  others have the same. A level with none of them goes without the fixture. `at` is a spot in sub-tiles from the
   piece's corner (without it, the piece's middle), or with no `pieces` from the level's corner, for a level that is
   always the same map; or a list of them, `[[135, 41], [154, 65]]`, for one that picks among a few, a spot for each `File1`, `File2` ... of its
   lvlprest.txt row (0540). `"exact": true` puts an `object` with an `at` on that spot itself, clear or not, as a piece of a bridge needs
