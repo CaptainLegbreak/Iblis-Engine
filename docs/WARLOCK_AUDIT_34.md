@@ -270,7 +270,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | damage 17 | ringoffire | `0x1404012B0` | - | verified source | read: matches (float against integer rounding) |
 | client do 67 | miasmaboltcloudmaker | `0x140119AF0` | - | 1.14d's do 67 | not read |
 | client do 71, 73 | flamewave, flamewaveunveiling | `0x14012ED00`, `0x14012EA30` | - | ported | not read. Read against 3.1.1's Debug, 2026-12-27: matches |
-| client do 74 | binddemonchannel, miasmachainscloud | `0x14012F310` | - | 0255 | not read in 3.4 (verified 93847 source). Read against 3.1.1's Debug, 2026-12-27: matches. Against 3.1.1's Debug, 2026-12-27: bind Demon's channel is on its target (0825) |
+| client do 74 | binddemonchannel, miasmachainscloud | `0x14012F310` | - | 0255 | not read in 3.4 (verified 93847 source). Read against 3.1.1's Debug, 2026-12-27: matches. Against 3.1.1's Debug, 2026-12-27: bind Demon's channel is on its target (0825). Against 3.1.1's Debug, 2026-12-27: bind Demon's channel and Miasma's cloud end on screen when they end (0826) |
 | client do 75 | echoingstrike | `0x14012F3B0` | - | 0255 | not read in 3.4. Read against 3.1.1's Debug, 2026-12-27: matches |
 | client do 76 | miasmachains | `0x14012F610` | source in 2R's refs | 0255 (its follow) | read, 2026-12-27: while its data +0x3C is 1 it moves first and follows its home only when `0x1402D8A00` (no source) allows. The engine's chain has no home until it hits (client hit 65), which its row's missing ClientCol makes rare, so the two should look alike; left as it is |
 | client do 77 | heraldspawner | `0x14012F750` | - | none | not read |
