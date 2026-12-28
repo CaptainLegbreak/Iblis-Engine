@@ -1,0 +1,258 @@
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-27 21:48:43.082613876 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-27 21:48:38.913488547 -0800
+@@ -104,6 +104,7 @@
+ extern "C" void* __cdecl memset(void* pDst, int nValue, D2_SIZE_T nSize); // 0x00681EF0
+ 
+ D2UnitStrc* __fastcall sub_004C52E0(D2UnitStrc* pUnit, int* pTargetX, int* pTargetY); // 0x004C52E0
++extern "C" int IBLIS_ReachBonus(D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nClassic);   // UNITS/Units.cpp (0884)
+ 
+ #include "D2Packets.h"
+ 
+@@ -839,7 +840,7 @@
+         return 0;
+     }
+ 
+-    if (nFlags & 0x20000 && !UNITS_IsInMeleeRange(pUnit, pTarget, 0))
++    if (nFlags & 0x20000 && !UNITS_IsInMeleeRange(pUnit, pTarget, IBLIS_ReachBonus(pUnit, pTarget, 0)))   // Iblis Engine (0884)
+     {
+         return 0;
+     }
+diff -ruN a/Source/D2Client/SKILLS/SkillsBar.cpp b/Source/D2Client/SKILLS/SkillsBar.cpp
+--- a/Source/D2Client/SKILLS/SkillsBar.cpp	2026-12-27 21:48:42.577275552 -0800
++++ b/Source/D2Client/SKILLS/SkillsBar.cpp	2026-12-27 21:48:24.658247289 -0800
+@@ -13,6 +13,7 @@
+ #include "D2CommonApi2.h"
+ #include "D2CommonApi3.h"
+ #include "D2LanguageNames.h"
++extern "C" int IBLIS_ReachBonus(D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nClassic);   // UNITS/Units.cpp (0884)
+ 
+ extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
+ extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
+@@ -658,7 +659,7 @@
+     int nY = 0;
+     if (!SKILLS_CheckIfCanLeapTo(pUnit, pTarget, &nX, &nY))
+     {
+-        if (pTarget && UNITS_IsInMeleeRange(pUnit, pTarget, 0))
++        if (pTarget && UNITS_IsInMeleeRange(pUnit, pTarget, IBLIS_ReachBonus(pUnit, pTarget, 0)))   // Iblis Engine (0884)
+             return SKILLS_RaiseTargetUnitEvent(pUnit, pTarget);
+ 
+         if (!pUnit || pUnit->dwUnitType != UNIT_MONSTER)
+@@ -830,7 +831,7 @@
+     }
+ 
+     D2UnitStrc* pTarget = CUNIT_GetPathTargetUnit(pUnit);
+-    if (pTarget && UNITS_IsInMeleeRange(pUnit, pTarget, 0))
++    if (pTarget && UNITS_IsInMeleeRange(pUnit, pTarget, IBLIS_ReachBonus(pUnit, pTarget, 0)))   // Iblis Engine (0884)
+     {
+         return SKILLS_RaiseTargetUnitEvent(pUnit, pTarget);
+     }
+diff -ruN a/Source/D2Client/SKILLS/SkillsPal.cpp b/Source/D2Client/SKILLS/SkillsPal.cpp
+--- a/Source/D2Client/SKILLS/SkillsPal.cpp	2026-12-27 21:48:43.194287663 -0800
++++ b/Source/D2Client/SKILLS/SkillsPal.cpp	2026-12-27 21:48:24.663510590 -0800
+@@ -16,6 +16,7 @@
+ #include "D2GameApi.h"
+ #include "D2ClientApi.h"
+ #include "D2ClientDecls.h"
++extern "C" int IBLIS_ReachBonus(D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nClassic);   // UNITS/Units.cpp (0884)
+ struct D2CharStatsTxt;
+ 
+ struct D2GameStrc;
+@@ -187,7 +188,7 @@
+  if(!pPath)return 0;
+  if(const int nPast=IBLIS_ChargeThrough(pUnit,nSkillId))return SKILLSPAL_StartChargeThrough(pUnit,pSkill,pRecord,pPath,nSkillId,nPast);   // Iblis Engine (0604)
+  D2UnitStrc* pTarget=CUNIT_GetPathTargetUnit(pUnit);
+- if(UNITS_GetUnitTypeChecked(pUnit)==0 && pTarget && UNITS_IsInMeleeRange(pUnit,pTarget,0))return SKILLS_RaiseTargetUnitEvent(pUnit,pTarget);
++ if(UNITS_GetUnitTypeChecked(pUnit)==0 && pTarget && UNITS_IsInMeleeRange(pUnit,pTarget,IBLIS_ReachBonus(pUnit,pTarget,0)))return SKILLS_RaiseTargetUnitEvent(pUnit,pTarget);   // Iblis Engine (0884)
+  if(UNITS_GetUnitTypeChecked(pUnit)==0){
+   if(pRecord->wDoSoundA>0)SOUNDINST_PlaySound(pRecord->wDoSoundA,pUnit,0,0,0);
+  }else if(UNITS_GetUnitTypeChecked(pUnit)==1){
+diff -ruN a/Source/D2Client/UNIT/Player.cpp b/Source/D2Client/UNIT/Player.cpp
+--- a/Source/D2Client/UNIT/Player.cpp	2026-12-27 21:48:42.951037838 -0800
++++ b/Source/D2Client/UNIT/Player.cpp	2026-12-27 21:48:24.667110220 -0800
+@@ -22,6 +22,7 @@
+ #include "D2GfxApi.h"
+ #include "D2CommonApi.h"
+ #include "D2TxtTables.h"    // Iblis Engine (0440): D2BooksTxt
++extern "C" int IBLIS_ReachBonus(D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nClassic);   // UNITS/Units.cpp (0884)
+ 
+ struct D2PoolSystemStrc;
+ struct D2SkillStrc;
+@@ -1258,7 +1259,7 @@
+     if (!pUnit)
+         return;
+ 
+-    if (UNITS_IsInMeleeRange(pCmd->pPlayer, pCmd->pTarget, UNITS_IsInMovingModeEx(pUnit)))
++    if (UNITS_IsInMeleeRange(pCmd->pPlayer, pCmd->pTarget, IBLIS_ReachBonus(pCmd->pPlayer, pCmd->pTarget, UNITS_IsInMovingModeEx(pUnit))))   // Iblis Engine (0884)
+     {
+         PLAYER_SendCommand(1, pCmd);
+         return;
+diff -ruN a/Source/D2Client/UNIT/UnitMode.cpp b/Source/D2Client/UNIT/UnitMode.cpp
+--- a/Source/D2Client/UNIT/UnitMode.cpp	2026-12-27 21:48:42.251466739 -0800
++++ b/Source/D2Client/UNIT/UnitMode.cpp	2026-12-27 21:48:24.665867494 -0800
+@@ -20,6 +20,7 @@
+ #include "D2ItemTypes.h"   // Iblis Engine: auto gold
+ #include "D2ItemModes.h"
+ #include "D2Drlg.h"
++extern "C" int IBLIS_ReachBonus(D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nClassic);   // UNITS/Units.cpp (0884)
+ 
+ struct D2UnitStrc;
+ 
+@@ -648,7 +649,7 @@
+         return 1;
+     }
+ 
+-    return UNITS_IsInMeleeRange(pPlayer, pUnit, UNITS_IsInMovingModeEx(pUnit)) == 0;
++    return UNITS_IsInMeleeRange(pPlayer, pUnit, IBLIS_ReachBonus(pPlayer, pUnit, UNITS_IsInMovingModeEx(pUnit))) == 0;   // Iblis Engine (0884)
+ }
+ 
+ // 0x00480D20
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp	2026-12-27 21:48:43.123484024 -0800
++++ b/Source/D2Common/SKILLS/Skills.cpp	2026-12-27 21:48:24.665137512 -0800
+@@ -50,6 +50,7 @@
+ #include "D2ClientApi.h"
+ #include "D2LanguageNames.h"
+ #include "D2GameObjs.h"   // Iblis Engine (0433): D2ObjectDataStrc
++extern "C" int IBLIS_ReachBonus(D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nClassic);   // UNITS/Units.cpp (0884)
+ 
+ int __fastcall DATATBLS_GetPlayerClassCount(); // Iblis Engine: charstats.txt's class count (7 with stock tables); it is also the "no class" value
+ 
+@@ -4588,7 +4589,7 @@
+ 
+     // Iblis Engine (0853): in D2R's mode a player leaps at a target beside him, too, and lands past it
+     const int bIblisRotw = IBLIS_ModRotw();
+-    const int bIblisClose = pUnit2 && UNITS_IsInMeleeRange(pUnit1, pUnit2, 0);
++    const int bIblisClose = pUnit2 && UNITS_IsInMeleeRange(pUnit1, pUnit2, IBLIS_ReachBonus(pUnit1, pUnit2, 0));   // Iblis Engine (0884)
+     if (bIblisClose && (!bIblisRotw || pUnit1->dwUnitType != UNIT_PLAYER))
+     {
+         return 0;
+diff -ruN a/Source/D2Common/UNITS/Units.cpp b/Source/D2Common/UNITS/Units.cpp
+--- a/Source/D2Common/UNITS/Units.cpp	2026-12-27 21:48:43.187209073 -0800
++++ b/Source/D2Common/UNITS/Units.cpp	2026-12-27 21:48:24.649123512 -0800
+@@ -3080,6 +3080,27 @@
+     return UNITS_IsInMovingMode(pUnit) != 0;
+ }
+ 
++// Iblis Engine (engine/patches/0884): what D2R adds to melee reach where a blow, a leap, a charge or a whirlwind starts (Debug
++// 91923 0x1409F6A00): 1 for a player whose target is on its way towards him, and for a monster that is itself moving.
++// 1.14d adds 1 where a player's plain blow starts, for a target moving any way, also away from him, and nothing at the
++// others: nClassic, what 1.14d adds there.
++extern "C" int IBLIS_ReachBonus(D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nClassic)
++{
++    if (!IBLIS_ModRotw())
++        return nClassic;
++    if (!pUnit || !pTarget)
++        return 0;
++    if (pUnit->dwUnitType != UNIT_PLAYER)
++        return UNITS_IsInMovingMode(pUnit) != 0;
++    if (!UNITS_IsInMovingMode(pTarget) || !pTarget->pDynamicPath || !pUnit->pDynamicPath)
++        return 0;
++    const D2DynamicPathStrc* pTo = pTarget->pDynamicPath;
++    const D2DynamicPathStrc* pFrom = pUnit->pDynamicPath;
++    const __int64 nDX = (__int64)pTo->tGameCoords.dwPrecisionX - (__int64)pFrom->tGameCoords.dwPrecisionX;
++    const __int64 nDY = (__int64)pTo->tGameCoords.dwPrecisionY - (__int64)pFrom->tGameCoords.dwPrecisionY;
++    return nDX * pTo->tDirectionVector.nX + nDY * pTo->tDirectionVector.nY < 0;
++}
++
+ // 0x00623C20
+ int __fastcall UNITS_GetHitClass(D2UnitStrc* pUnit)
+ {
+diff -ruN a/Source/D2Game/PLAYER/PlrMsg.cpp b/Source/D2Game/PLAYER/PlrMsg.cpp
+--- a/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-27 21:48:42.952236957 -0800
++++ b/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-27 21:48:24.650181057 -0800
+@@ -1935,6 +1935,7 @@
+ int __stdcall CLIENTS_GetUnitX(D2UnitStrc* pUnit);
+ int __stdcall CLIENTS_GetUnitY(D2UnitStrc* pUnit);
+ int __stdcall UNITS_GetUnitSizeX(D2UnitStrc* pUnit);
++extern "C" int IBLIS_ReachBonus(D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nClassic);   // UNITS/Units.cpp (0884)
+ static int PLRMSG_IblisDash(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget)
+ {
+     const int nX = CLIENTS_GetUnitX(pUnit), nY = CLIENTS_GetUnitY(pUnit), nAtX = CLIENTS_GetUnitX(pTarget), nAtY = CLIENTS_GetUnitY(pTarget);
+@@ -1946,7 +1947,7 @@
+         return 0;
+     PLRMSG_SendUnitPosition(pUnit, UnitGetClient(pUnit, __FILE__, __LINE__), 0);   // SUNIT_TeleportUnit's sync goes to the others
+     IBLIS_DashTrail(pGame, pUnit, nX, nY);
+-    return UNITS_IsInMeleeRange(pUnit, pTarget, UNITS_IsInMovingModeEx(pTarget));
++    return UNITS_IsInMeleeRange(pUnit, pTarget, IBLIS_ReachBonus(pUnit, pTarget, UNITS_IsInMovingModeEx(pTarget)));
+ }
+ 
+ // 0x00549BA0
+@@ -2011,7 +2012,7 @@
+         switch (SKILLS_GetSkillRange(pUnit, pSkill))
+         {
+         case 1:
+-            if (UNITS_IsInMeleeRange(pUnit, pOtherUnit, UNITS_IsInMovingModeEx(pOtherUnit)))
++            if (UNITS_IsInMeleeRange(pUnit, pOtherUnit, IBLIS_ReachBonus(pUnit, pOtherUnit, UNITS_IsInMovingModeEx(pOtherUnit))))
+             {
+                 break;
+             }
+diff -ruN a/Source/D2Game/SKILLS/SkilPal.cpp b/Source/D2Game/SKILLS/SkilPal.cpp
+--- a/Source/D2Game/SKILLS/SkilPal.cpp	2026-12-27 21:48:43.064344311 -0800
++++ b/Source/D2Game/SKILLS/SkilPal.cpp	2026-12-27 21:48:24.657757927 -0800
+@@ -92,6 +92,7 @@
+ #include "D2CommonApi2.h"
+ #include "D2CommonApi3.h"
+ #include "D2GameDecls.h"
++extern "C" int IBLIS_ReachBonus(D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nClassic);   // UNITS/Units.cpp (0884)
+ 
+ 
+ int __fastcall SKILLS_ApplyAuraToSelf(D2GameStrc* pGame, D2UnitStrc* pUnit, AURACALLBACK pCallback, void* pArgs); // 0x0056B740
+@@ -1056,7 +1057,7 @@
+         return IBLIS_StartChargeThrough(pGame, pUnit, pSkill, pPath, nSkillId, nPast);
+     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+     if (pTarget) {
+-        if (UNITS_IsInMeleeRange(pUnit, pTarget, 0)) {
++        if (UNITS_IsInMeleeRange(pUnit, pTarget, IBLIS_ReachBonus(pUnit, pTarget, 0))) {   // Iblis Engine (0884)
+             if (pUnit->dwUnitType == UNIT_PLAYER) return SKILLS_StartBasicAttack(pGame, pUnit, pTarget);
+             SUNIT_SetCombatMode(pGame, pUnit, 1);
+             UNITS_SetUsedSkill(pUnit, 0);
+diff -ruN a/Source/D2Game/SKILLS/SkillBar.cpp b/Source/D2Game/SKILLS/SkillBar.cpp
+--- a/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-27 21:48:43.084145590 -0800
++++ b/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-27 21:48:38.909867891 -0800
+@@ -66,6 +66,7 @@
+ 
+ 
+ void __fastcall SKILLS_CurseStateCallback_Whirlwind(D2UnitStrc* pUnit, int nState, D2StatListStrc* pStatList); // 0x005D8EF0
++extern "C" int IBLIS_ReachBonus(D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nClassic);   // UNITS/Units.cpp (0884)
+ 
+ 
+ void __stdcall STATES_ToggleGfxStateFlag(D2UnitStrc* pUnit, int nState, int bSet); // 0x00639E30
+@@ -1259,7 +1260,7 @@
+ 
+     {
+         D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+-        if (pTarget && UNITS_IsInMeleeRange(pUnit, pTarget, 0))
++        if (pTarget && UNITS_IsInMeleeRange(pUnit, pTarget, IBLIS_ReachBonus(pUnit, pTarget, 0)))   // Iblis Engine (0884)
+         {
+             SUNITMSG_QueueSkillStop(pUnit, nSkillId);
+             return SKILLS_StartBasicAttack(pGame, pUnit, pTarget);
+@@ -2434,7 +2435,7 @@
+     int nY;
+     if (!SKILLS_CheckIfCanLeapTo(pUnit, pTarget, &nX, &nY))
+     {
+-        if (pTarget && UNITS_IsInMeleeRange(pUnit, pTarget, 0))
++        if (pTarget && UNITS_IsInMeleeRange(pUnit, pTarget, IBLIS_ReachBonus(pUnit, pTarget, 0)))   // Iblis Engine (0884)
+         {
+             SKILLS_StartBasicAttack(pGame, pUnit, pTarget);
+             return 1;
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-27 21:48:43.114567634 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-27 21:48:38.912186306 -0800
+@@ -119,6 +119,7 @@
+ #include "D2ClientDecls.h"
+ 
+ int __fastcall SKILLS_ConsumeItemQuantity(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem); // 0x0056C310
++extern "C" int IBLIS_ReachBonus(D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nClassic);   // UNITS/Units.cpp (0884)
+ 
+ 
+ #ifndef D2_SIZE_T
+@@ -685,7 +686,7 @@
+             pAttacker = pOwner;
+         }
+ 
+-        if (!UNITS_IsInMeleeRange(pAttacker, pTarget, 0))
++        if (!UNITS_IsInMeleeRange(pAttacker, pTarget, IBLIS_ReachBonus(pAttacker, pTarget, 0)))   // Iblis Engine (0884)
+         {
+             return 0;
+         }
