@@ -1,0 +1,54 @@
+diff -ruN a/Source/D2Common/UNITS/Units.cpp b/Source/D2Common/UNITS/Units.cpp
+--- a/Source/D2Common/UNITS/Units.cpp	2026-12-27 21:29:18.248416475 -0800
++++ b/Source/D2Common/UNITS/Units.cpp	2026-12-27 21:29:15.980827081 -0800
+@@ -3744,6 +3744,36 @@
+ }
+ 
+ // 0x00623F50
++// Iblis Engine (engine/patches/0879): D2R's attack speed with two weapons (Debug 91923 0x1409FA190). 1.14d takes the
++// faster attack rate of the one weapon that is merged, and adds the mean of the two weapons' own speeds less that of the
++// weapon in place 4, whichever is merged, so it mattered which hand held which. D2R works the whole rate out with each weapon
++// in hand and takes the mean, for a skill that uses both (skills.txt weapsel above 1); any other blow goes by its own
++// weapon. A player's only: the shadows' are 1.14d's.
++static int UNITS_IblisRateWith(D2UnitStrc* pUnit, D2UnitStrc* pWeapon, D2UnitStrc* pOther)
++{
++    if (pWeapon && STATLIST_GetOwner(pWeapon, 0))
++        STATLIST_MergeStatLists(pUnit, pWeapon, 1);
++    if (pOther && STATLIST_GetOwner(pOther, 0))
++        STATLIST_MergeStatLists(pUnit, pOther, 0);
++    return STATLIST_UnitGetStatValue(pUnit, STAT_ATTACKRATE, 0) + UNITS_GetAnimStatBasePercentage(pUnit, 0);
++}
++
++static int UNITS_IblisDualWieldRate(D2UnitStrc* pUnit, int nRate)
++{
++    D2SkillStrc* pSkill = SKILLS_GetUsedSkillFromSkillList(pUnit->pSkills);
++    D2SkillsTxt* pSkillsTxtRecord = pSkill ? SKILLS_GetSkillsTxtRecordFromSkill(pSkill) : 0;
++    if (!pSkillsTxtRecord || pSkillsTxtRecord->nWeapSel <= 1 || STATES_IsUnitShapeShifted(pUnit))
++        return nRate;
++    D2UnitStrc* pFirst = INVENTORY_GetCompositItem(pUnit->pInventory, 5);
++    D2UnitStrc* pSecond = INVENTORY_GetCompositItem(pUnit->pInventory, 6);
++    if (!pFirst || !pSecond || !ITEMSIsA(pFirst, 0x2D) || !ITEMSIsA(pSecond, 0x2D) || !ITEMS_CanBeEquipped(pFirst) || !ITEMS_CanBeEquipped(pSecond))
++        return nRate;
++    const int nFirst = UNITS_IblisRateWith(pUnit, pFirst, pSecond);
++    const int nSecond = UNITS_IblisRateWith(pUnit, pSecond, pFirst);
++    UNITS_MergeDualWieldWeaponStatLists(pUnit, 1);
++    return (nFirst + nSecond) / 2;
++}
++
+ void __stdcall UnitUpdateAnimRateAndVel(D2UnitStrc* pUnit, const char* szFile, int nLine)
+ {
+     if (!pUnit)
+@@ -3834,7 +3864,12 @@
+         UNITS_MergeDualWieldWeaponStatLists(pUnit, 1);
+         const int nFasterAttackRate = UNITS_GetAnimStatBasePercentage(pUnit, 0);
+         int nRate = nFasterAttackRate + STATLIST_UnitGetStatValue(pUnit, STAT_ATTACKRATE, 0);
+-        if (UNITS_CanDualWield(pUnit))
++        if (pUnit->dwUnitType == UNIT_PLAYER && IBLIS_ModRotw())   // Iblis Engine (0879)
++        {
++            if (UNITS_CanDualWield(pUnit) && pUnit->pInventory)
++                nRate = UNITS_IblisDualWieldRate(pUnit, nRate);
++        }
++        else if (UNITS_CanDualWield(pUnit))
+         {
+             D2InventoryStrc* pInventory = pUnit->pInventory;
+             D2UnitStrc* pRightWeapon = INVENTORY_GetItemFromBodyLoc(pInventory, 4);
