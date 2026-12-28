@@ -2323,6 +2323,10 @@ The manifest's `"dungeons"` (engine/patches/0706-dungeons-waypoints.patch) makes
 - In a mod's game mode ("Modes") the waypoint panel has one page, the mode's levels and areas by their waypoint numbers, nine at most (more with `"waypointPages"`), and no tabs to
   the campaign's acts. The mode's town is on it from the first waypoint used. Kills there count for none of the campaign's quests.
 
+**Tal Rasha's tombs and Duriel** (engine/patches/0726-tombs.patch): levels `"like"` "Act 2 - Tomb Tal 1" to "7", one of each, share out Tal Rasha's chamber and Ancient Kaa anew each game, as Act II's
+do; those two are three and two times the size lvlmaze.txt says. In a mode the chamber's way down stands open, to the act's level `"like"` "Act 2 - Duriel's Lair": one of `DrlgType` 2, whose lvlprest.txt
+row names `Act2/Tomb/Duriel.ds1`. When he dies a portal opens to the town in the lair's `"townPortal"`. `"townsfolk": {}` in the lair's place keeps Tyrael out of it.
+
 **Arreat's summit and Baal** (engine/patches/0721-summit-and-keep.patch): levels `"like"` "Act 5 - Mountain Top", "Act 5 - Baal Temple 1" to "3", "Act 5 - Throne Room" and
 "Act 5 - World Stone", with those levels' settings in levels.txt, lvlmaze.txt and lvlprest.txt, are Diablo II's own end in a mode's act.
 
