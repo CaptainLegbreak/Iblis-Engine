@@ -1,0 +1,23 @@
+diff -ruN a/Source/D2Game/Unknown_0054DAC0.cpp b/Source/D2Game/Unknown_0054DAC0.cpp
+--- a/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-27 16:25:43.729030854 -0800
++++ b/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-27 16:25:42.045905824 -0800
+@@ -979,6 +979,7 @@
+     int bExact;            // 0523: its object goes on the spot itself, whatever is there
+     const int* pnAt;       // 0540
+     int nAt;
++    const int* pnIn;       // 0715: x, y, width, height in tiles from the level's corner that its piece begins in, or 0
+ };
+ unsigned short __stdcall COLLISION_CheckMask(D2ActiveRoomStrc* pRoom, int nX, int nY, unsigned short nMask); // 0x0064CB30
+ extern "C" int IBLIS_ModFixture(const void* pGame, int nGameId, int nLevelId, int nFixture, void* pOut);
+@@ -1003,6 +1004,11 @@
+             bNamed |= pRoom->pMaze->nLevelPrest == pFixture->pnPieces[i];
+         for (int i = 0; i < nPieces; ++i)
+             bKnown |= apPieces[i] == pRoom->pMaze->pMap;
++        if (pFixture->pnIn)   // 0715
++        {
++            const int nX = pRoom->pMaze->pMap->tCoords.nPosX - pLevel->nPosX - pFixture->pnIn[0], nY = pRoom->pMaze->pMap->tCoords.nPosY - pLevel->nPosY - pFixture->pnIn[1];
++            bNamed &= nX >= 0 && nY >= 0 && nX < pFixture->pnIn[2] && nY < pFixture->pnIn[3];
++        }
+         if (bNamed && !bKnown)
+             apPieces[nPieces++] = pRoom->pMaze->pMap;
+     }
