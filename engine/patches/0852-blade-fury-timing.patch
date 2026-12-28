@@ -1,0 +1,65 @@
+diff -ruN a/Source/D2Client/UI/SkillDesc_004E1FF0.cpp b/Source/D2Client/UI/SkillDesc_004E1FF0.cpp
+--- a/Source/D2Client/UI/SkillDesc_004E1FF0.cpp	2026-12-27 19:13:53.348604969 -0800
++++ b/Source/D2Client/UI/SkillDesc_004E1FF0.cpp	2026-12-27 19:13:50.875667345 -0800
+@@ -1235,6 +1235,7 @@
+     return 1;
+ }
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
+ // 0x004F25A0
+ int __fastcall SKILLDESC_CltDoRepeatMissile(D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+@@ -1293,7 +1294,8 @@
+             GFXUTIL_SetMotionVectorA(pMissile, 0, 0, 15);
+         }
+ 
+-        SKILLS_SetParam1(pSkill, nCount);
++        // Iblis Engine (engine/patches/0852): D2R's count is one shorter (Debug 91923 0x14089DE10)
++        SKILLS_SetParam1(pSkill, IBLIS_ModRotw() && pSkillsTxtRecord->nSeqNum != 27 ? nCount - 1 : nCount);
+     }
+     else
+     {
+diff -ruN a/Source/D2Game/SKILLS/SkillAss.cpp b/Source/D2Game/SKILLS/SkillAss.cpp
+--- a/Source/D2Game/SKILLS/SkillAss.cpp	2026-12-27 19:13:53.700551162 -0800
++++ b/Source/D2Game/SKILLS/SkillAss.cpp	2026-12-27 19:13:31.313874250 -0800
+@@ -3168,6 +3168,17 @@
+         missileParams.pOwner = pUnit;
+         missileParams.pOrigin = pUnit;
+         missileParams.nTargetY = nTargetY;
++        // Iblis Engine (engine/patches/0852): D2R's blades carry the skill's own attack rating (3.4 0x14044DF40, Debug 91923 0x140E4ADD0)
++        const int bIblisRotw = !pStream && IBLIS_ModRotw();
++        if (bIblisRotw)
++        {
++            const int nToHit = SKILLS_GetToHitFactor(pUnit, nSkillId, nSkillLevel);
++            if (nToHit)
++            {
++                missileParams.dwFlags |= 0x1000;
++                missileParams.nAttBonus = nToHit;
++            }
++        }
+         if (pStream)
+         {
+             missileParams.nInitArg = SKILLS_EvaluateSkillFormula(pUnit, pStream->dwCalc[0], nSkillId, nSkillLevel);
+@@ -3180,6 +3191,11 @@
+ 
+         bMissileCreated = 1;
+ 
++        // Iblis Engine (0852): and the next one is timed from when this was due, not from when it was thrown, a frame later:
++        // one every nDuration frames, where 1.14d's come every nDuration + 1
++        if (bIblisRotw && nNextFrame)
++            SKILLS_SetParam1(pSkill, D2_MAX(nNextFrame + nDuration, (int)pGame->dwGameFrame + 1));
++        else
+         SKILLS_SetParam1(pSkill, nDuration + pGame->dwGameFrame);
+     }
+ 
+@@ -3299,7 +3315,9 @@
+     STATLIST_SetListExpireFrame(pStatList, nExpireFrame);
+     EVENT_SetEvent(pGame, pUnit, EVENTTYPE_REMOVESTATE, nExpireFrame, 0, 0);
+ 
+-    if (SKILLS_GetParam1(pSkill) > pGame->dwGameFrame)
++    // Iblis Engine (0852): in D2R's mode the start holds on in the frame a blade falls due, too; 1.14d's fails in it
++    if (SKILLS_GetParam1(pSkill) > pGame->dwGameFrame
++        || SKILLS_GetParam1(pSkill) == pGame->dwGameFrame && IBLIS_ModRotw() && !SKILLS_IblisArrowStream(nSkillId))
+     {
+         SUNIT_RewindAnimationByFrames(pGame, pUnit, 1);
+         return 1;
