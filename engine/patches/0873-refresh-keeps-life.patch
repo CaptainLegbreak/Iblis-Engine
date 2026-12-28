@@ -1,0 +1,57 @@
+diff -ruN a/Source/D2Game/D2Game.h b/Source/D2Game/D2Game.h
+--- a/Source/D2Game/D2Game.h	2026-12-27 20:56:35.447744811 -0800
++++ b/Source/D2Game/D2Game.h	2026-12-27 20:56:33.752394454 -0800
+@@ -759,6 +759,7 @@
+     int nLeftSkillId;
+     int nRightSkillOwnerGUID;
+     int nLeftSkillOwnerGUID;
++    int nIblisMax[3];   // Iblis Engine (0873): most life, mana, stamina
+ };
+ 
+ typedef int (__stdcall* D2FarProcFn)();
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-27 20:56:36.501602613 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-27 20:56:33.754646904 -0800
+@@ -638,6 +638,9 @@
+ bool gbHoradricCubeItemIdInitialized; // 0x0088C700
+ 
+ 
++int __stdcall STATLIST_GetMaxLifeFromUnit(D2UnitStrc* pUnit); // 0x00625D10
++int __stdcall STATLIST_GetMaxManaFromUnit(D2UnitStrc* pUnit); // 0x00625D60
++int __stdcall STATLIST_GetMaxStaminaFromUnit(D2UnitStrc* pUnit); // 0x00625DB0
+ static void ITEMMODE_SaveEquipmentRefreshState(D2UnitStrc* pUnit, D2EquipmentRefreshStateStrc* pRefreshState);
+ 
+ static void ITEMMODE_RestoreSelectedSkills(D2UnitStrc* pUnit, D2EquipmentRefreshStateStrc* pRefreshState);
+@@ -2199,6 +2202,9 @@
+ // 0x0055D9D0
+ static void ITEMMODE_SaveEquipmentRefreshState(D2UnitStrc* pUnit, D2EquipmentRefreshStateStrc* pRefreshState)
+ {
++    pRefreshState->nIblisMax[0] = STATLIST_GetMaxLifeFromUnit(pUnit);   // Iblis Engine (0873)
++    pRefreshState->nIblisMax[1] = STATLIST_GetMaxManaFromUnit(pUnit);
++    pRefreshState->nIblisMax[2] = STATLIST_GetMaxStaminaFromUnit(pUnit);
+     pRefreshState->nHitpoints = STATLIST_UnitGetStatValue(pUnit, STAT_HITPOINTS, 0);
+     pRefreshState->nMana = STATLIST_UnitGetStatValue(pUnit, STAT_MANA, 0);
+     pRefreshState->nStamina = STATLIST_UnitGetStatValue(pUnit, STAT_STAMINA, 0);
+@@ -2229,8 +2235,22 @@
+ }
+ 
+ // 0x0055DA70
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++int __stdcall STATLIST_GetMaxStaminaFromUnit(D2UnitStrc* pUnit); // 0x00625DB0
+ static void ITEMMODE_RestoreSelectedSkills(D2UnitStrc* pUnit, D2EquipmentRefreshStateStrc* pRefreshState)
+ {
++    // Iblis Engine (0873): D2R gives back the life, mana and stamina that went while the items were put on anew, where the
++    // most of it is what it was (Debug 91923 0x140C631F0)
++    if (IBLIS_ModRotw())
++    {
++        if (STATLIST_GetMaxLifeFromUnit(pUnit) == pRefreshState->nIblisMax[0] && STATLIST_UnitGetStatValue(pUnit, STAT_HITPOINTS, 0) != pRefreshState->nHitpoints)
++            STATLIST_SetUnitStat(pUnit, STAT_HITPOINTS, pRefreshState->nHitpoints, 0);
++        if (STATLIST_GetMaxManaFromUnit(pUnit) == pRefreshState->nIblisMax[1] && STATLIST_UnitGetStatValue(pUnit, STAT_MANA, 0) != pRefreshState->nMana)
++            STATLIST_SetUnitStat(pUnit, STAT_MANA, pRefreshState->nMana, 0);
++        if (STATLIST_GetMaxStaminaFromUnit(pUnit) == pRefreshState->nIblisMax[2] && STATLIST_UnitGetStatValue(pUnit, STAT_STAMINA, 0) != pRefreshState->nStamina)
++            STATLIST_SetUnitStat(pUnit, STAT_STAMINA, pRefreshState->nStamina, 0);
++    }
++
+     if (pRefreshState->nLeftSkillId)
+     {
+         D2SkillStrc* pSkill = SKILLS_GetSkillById(pUnit, pRefreshState->nLeftSkillId, pRefreshState->nLeftSkillOwnerGUID);
