@@ -1,0 +1,14 @@
+diff -ruN a/Source/D2Common/DRLG/Maze.cpp b/Source/D2Common/DRLG/Maze.cpp
+--- a/Source/D2Common/DRLG/Maze.cpp	2026-12-28 12:38:16.063111549 -0800
++++ b/Source/D2Common/DRLG/Maze.cpp	2026-12-28 12:37:26.921377733 -0800
+@@ -1423,7 +1423,9 @@
+     }
+     else
+     {
+-        DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2LairSpecialIds[nRand], &nRand);
++        // Iblis Engine (0725): a mod's burrow with no way further down (its Vis1) ends in a treasure room, a lair's without stairs
++        const int bEnds = pLevel->eLevelId > 136 && !DATATBLS_GetLevelDefRecord(pLevel->eLevelId)->dwVis[1];
++        DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2LairSpecialIds[nRand + (bEnds ? 4 : 0)], &nRand);
+     }
+ 
+     DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2LairPrevIds[nRand], &nRand);

@@ -2296,6 +2296,8 @@ are, whatever its shape:
   and the tall cliffs (376 to 382), whose ends must be the right file. A fourth number of `"set"`'s says which file, on any ground: `[379, 24, 20, 1]`.
 - The tombs' doors (388) name `Vis0` to `Vis3` by their file, with `Warp` 33, 34, 36 and 35. Tombs `"like"` "Act 2 - Tomb 1 A", "1 Treasure", "2 A", "2 B", "2 Treasure" and so on have those
   levels' special rooms.
+- The burrows' holes (390 and 391) name `Vis4`, with `Warp4` 47; `"doors"` lets an area's use another. Levels `"like"` "Act 2 - Lair 1 A", "1 B" and "1 Treasure", of `LevelType` 18, are the
+  Maggot Lair's: `Vis0` with `Warp0` 48 is the way up, `Vis1` with `Warp1` 49 the way down. One without a `Vis1` ends in a dead-end chamber (engine/patches/0725-burrows.patch).
 - Where it is open to a wilderness of another act's ground the two meet in a straight line: no file has tiles for that.
 
 ## Dungeons: a mod's own Den of Evil
