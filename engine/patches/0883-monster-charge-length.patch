@@ -1,0 +1,12 @@
+diff -ruN a/Source/D2Client/SKILLS/SkillsPal.cpp b/Source/D2Client/SKILLS/SkillsPal.cpp
+--- a/Source/D2Client/SKILLS/SkillsPal.cpp	2026-12-27 21:44:00.442317305 -0800
++++ b/Source/D2Client/SKILLS/SkillsPal.cpp	2026-12-27 21:43:58.088778576 -0800
+@@ -211,7 +211,7 @@
+   if(rec){
+    nVelocity=rec->nRun<<8;
+    if(id==211)SKILLS_SetParam4(pSkill,15);
+-   PATH_SetNewDistance(pPath,30);
++   PATH_SetNewDistance(pPath,IBLIS_ModRotw()?20:30);   // Iblis Engine (engine/patches/0883): as far as the server goes (Debug 91923 0x14072CE90, server 0x140E37610)
+   }
+  }
+  int bonus=STATLIST_UnitGetStatValue(pUnit,STAT_VELOCITYPERCENT,0);
