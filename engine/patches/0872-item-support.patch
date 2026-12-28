@@ -1,0 +1,73 @@
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-27 20:56:33.598788847 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-27 20:56:30.744390800 -0800
+@@ -4773,6 +4773,52 @@
+ }
+ 
+ 
++// Iblis Engine (0872): D2R takes every worn item off the unit's stats and puts them back one after another, each once what
++// is back meets its requirements (Debug 91923 0x140C6DD00), so no item stands on its own bonuses, nor two on each other's;
++// 1.14d asks each with all of them on. The same answer reckoned from the items' strength and dexterity, without taking
++// anything off: a bit for each body location whose item isn't on the unit or stands without the ones that don't
++int __fastcall DATATBLS_ApplyRatio(int nValue, int nMultiplier, int nDivisor);
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++static unsigned int ITEMMODE_IblisStanding(D2UnitStrc* pUnit)
++{
++    int aStr[11] = {}, aDex[11] = {}, aReqStr[11] = {}, aReqDex[11] = {};
++    unsigned int nStanding = 0;
++    int nStr = STATLIST_UnitGetStatValue(pUnit, STAT_STRENGTH, 0);
++    int nDex = STATLIST_UnitGetStatValue(pUnit, STAT_DEXTERITY, 0);
++    for (int i = 1; i < 11; ++i)
++    {
++        D2UnitStrc* pItem = INVENTORY_GetItemFromBodyLoc(pUnit->pInventory, i);
++        const D2ItemsTxt* pTxt = pItem ? DATATBLS_GetItemsTxtRecord(pItem->dwClassId) : 0;
++        if (!pTxt || STATLIST_GetOwner(pItem, 0) != pUnit)
++        {
++            nStanding |= 1u << i;
++            continue;
++        }
++        aStr[i] = STATLIST_UnitGetStatValue(pItem, STAT_STRENGTH, 0);
++        aDex[i] = STATLIST_UnitGetStatValue(pItem, STAT_DEXTERITY, 0);
++        nStr -= aStr[i];
++        nDex -= aDex[i];
++        const int nPercent = STATLIST_UnitGetStatValue(pItem, STAT_ITEM_REQ_PERCENT, 0);
++        const int nLess = ITEMS_CheckItemFlag(pItem, 0x400000, __LINE__, __FILE__) ? 10 : 0;   // ethereal
++        aReqStr[i] = pTxt->wReqStr + (nPercent ? DATATBLS_ApplyRatio(pTxt->wReqStr, nPercent, 100) : 0) - nLess;
++        aReqDex[i] = pTxt->wReqDex + (nPercent ? DATATBLS_ApplyRatio(pTxt->wReqDex, nPercent, 100) : 0) - nLess;
++    }
++    for (int bMore = 1; bMore;)
++    {
++        bMore = 0;
++        for (int i = 1; i < 11; ++i)
++        {
++            if ((nStanding & 1u << i) || nStr < aReqStr[i] || nDex < aReqDex[i])
++                continue;
++            nStanding |= 1u << i;
++            nStr += aStr[i];
++            nDex += aDex[i];
++            bMore = 1;
++        }
++    }
++    return nStanding;
++}
++
+ // 0x0055DBC0
+ void __fastcall ITEMMODE_RecalcEquippedItemStates(D2GameStrc* pGame,D2UnitStrc* pUnit,int bRefresh)
+ {
+@@ -4795,6 +4841,7 @@
+             ITEMMODE_UpdateEquippedItemStats(pGame,pItem,pUnit);
+         }
+     }
++    const unsigned int nIblisStanding = IBLIS_ModRotw() ? ITEMMODE_IblisStanding(pUnit) : ~0u;   // Iblis Engine (0872)
+     for (int i = 1; i < 11; ++i)
+     {
+         D2UnitStrc* pItem = INVENTORY_GetItemFromBodyLoc(pInventory, i);
+@@ -4807,7 +4854,7 @@
+         if (ITEMS_CheckItemFlag(pItem, 0x4000, 0xa8a, ".\\ITEMS\\ItemMode.cpp") && !STATLIST_GetOwner(pItem, 0))
+             continue;
+ 
+-        if (ITEMMODE_CheckEquipRequirements(pUnit, pItem))
++        if ((nIblisStanding & 1u << i) && ITEMMODE_CheckEquipRequirements(pUnit, pItem))   // Iblis Engine (0872)
+             continue;
+ 
+         ITEMS_SetItemFlag(pItem, 0x4000, 1);
