@@ -1,0 +1,97 @@
+diff -ruN a/Source/D2Client/SKILLS/SkillsPal.cpp b/Source/D2Client/SKILLS/SkillsPal.cpp
+--- a/Source/D2Client/SKILLS/SkillsPal.cpp	2026-12-27 17:30:10.151535463 -0800
++++ b/Source/D2Client/SKILLS/SkillsPal.cpp	2026-12-27 17:30:07.663123379 -0800
+@@ -173,6 +173,8 @@
+     return 1;
+ }
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
+ // 0x004C9B40
+ int __fastcall SKILLSPAL_StartCharge(D2UnitStrc* pUnit,int nSkillId,int nSkillLevel)
+ {
+@@ -214,7 +216,8 @@
+  }
+  int bonus=STATLIST_UnitGetStatValue(pUnit,STAT_VELOCITYPERCENT,0);
+  if(bonus<=50)bonus=50;
+- PATH_SetVelocity(pPath,DATATBLS_ApplyRatio(nVelocity,SKILLS_GetFirstSkillParam(nSkillId)+bonus,100),".\\SKILLS\\SkillsPal.cpp",0x1ca);
++ const int nFaster=IBLIS_ModRotw()?SKILLS_EvaluateSkillFormula(pUnit,pRecord->dwCalc[1],nSkillId,nSkillLevel):SKILLS_GetFirstSkillParam(nSkillId);   // Iblis Engine (engine/patches/0832), as the server
++ PATH_SetVelocity(pPath,DATATBLS_ApplyRatio(nVelocity,nFaster+bonus,100),".\\SKILLS\\SkillsPal.cpp",0x1ca);
+  PATH_CalculatePath(pPath,pUnit,0);
+  if(pTarget)CUNIT_SetPathTargetToTargetUnit(pUnit,1);
+  SKILLS_SetFlags(pSkill,0x1001);
+diff -ruN a/Source/D2Game/SKILLS/SkilPal.cpp b/Source/D2Game/SKILLS/SkilPal.cpp
+--- a/Source/D2Game/SKILLS/SkilPal.cpp	2026-12-27 17:30:10.316149350 -0800
++++ b/Source/D2Game/SKILLS/SkilPal.cpp	2026-12-27 17:30:07.662737495 -0800
+@@ -1046,7 +1046,8 @@
+ // 0x005CF6B0
+ int __fastcall SKILLS_SrvSt31_Charge(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+-    if (!SKILLS_GetSkillsTxtRecordOrNull(nSkillId)) return 0;
++    D2SkillsTxt* pChargeTxt = SKILLS_GetSkillsTxtRecordOrNull(nSkillId);
++    if (!pChargeTxt) return 0;
+     D2SkillStrc* pSkill = UNITS_GetUsedSkill(pUnit);
+     if (!pSkill) return 0;
+     D2DynamicPathStrc* pPath = pUnit->pDynamicPath;
+@@ -1094,7 +1095,9 @@
+     }
+     int nBonus = STATLIST_UnitGetStatValue(pUnit, STAT_VELOCITYPERCENT, 0);
+     if (nBonus <= 50) nBonus = 50;
+-    PATH_SetVelocity(pPath, DATATBLS_ApplyRatio(nVelocity, SKILLS_GetFirstSkillParam(nSkillId) + nBonus, 100), ".\\SKILLS\\SkilPal.cpp", 816);
++    // Iblis Engine (0832): D2R's speed is the skill's calc2 (3.4 0x14047F9F0; Charge's is Param1, SerpentCharge's 0)
++    const int nFaster = IBLIS_ModRotw() ? SKILLS_EvaluateSkillFormula(pUnit, pChargeTxt->dwCalc[1], nSkillId, nSkillLevel) : SKILLS_GetFirstSkillParam(nSkillId);
++    PATH_SetVelocity(pPath, DATATBLS_ApplyRatio(nVelocity, nFaster + nBonus, 100), ".\\SKILLS\\SkilPal.cpp", 816);
+     PATH_CalculatePath(pPath, pUnit, 0);
+     SKILLS_SetFlags(pSkill, 0x1001);
+     STATES_ToggleState(pUnit, 18, 1);
+@@ -1134,6 +1137,13 @@
+     return 0;
+ }
+ 
++// Iblis Engine (engine/patches/0832): in D2R's mode the end of a charge is D2R's (3.4 0x140480180; Debug 91923 0x140E37B30):
++// - one whose target has moved off strikes another unit in reach where it ends, as it strikes its own; in 1.14d the new
++//   target was noted, but no blow was set going;
++// - after the blow the swing goes on from the frame it is at, where 1.14d took it back to the blow's;
++// - a player's blow reaches a subtile further.
++int __fastcall EVENT_GetEventFrame(D2GameStrc* pGame, D2UnitStrc* pUnit, int nEvent); // 0x005415A0
++
+ // 0x005CF900
+ int __fastcall SKILLS_SrvDo067_Charge(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+@@ -1170,6 +1180,8 @@
+             {
+                 SKILLS_SetParam1(pSkill, GetUnitType(pTarget));
+                 SKILLS_SetParam2(pSkill, GetUnitId(pTarget));
++                if (IBLIS_ModRotw())   // (0832)
++                    D2GAME_SKILLS_RewindSkillEx(pGame, pUnit, nFrame + 1);
+             }
+             else
+             {
+@@ -1195,10 +1207,17 @@
+         return 1;
+     }
+     SKILLS_SetFlags(pSkill, 0);
+-    SKILLS_SetParam1(pSkill, 0);
++    SKILLS_SetParam1(pSkill, IBLIS_ModRotw() ? 6 : 0);   // (0832) 6: no unit
+     SKILLS_SetParam2(pSkill, 0);
+     SUNITMSG_QueueSkillStop(pUnit, nSkillId);
+-    D2GAME_SKILLS_RewindSkillEx(pGame, pUnit, nFrame);
++    if (IBLIS_ModRotw())   // (0832)
++    {
++        const int nFrames = DATATBLS_GetMonSeqTxtRecordFromUnit(pUnit) ? DATATBLS_GetSeqFrameCount(pUnit) : 15;
++        const int nNow = nFrames - (EVENT_GetEventFrame(pGame, pUnit, 1) - (int)pGame->dwGameFrame);
++        D2GAME_SKILLS_RewindSkillEx(pGame, pUnit, nNow > nFrame + 1 ? nNow : nFrame + 1);
++    }
++    else
++        D2GAME_SKILLS_RewindSkillEx(pGame, pUnit, nFrame);
+     if (pUnit) pUnit->dwFlags |= 0x40;
+     if (!pTarget)
+     {
+@@ -1212,6 +1231,7 @@
+     }
+     int nRange = 0;
+     if (pUnit && pUnit->dwUnitType == UNIT_MONSTER) nRange = 3;
++    else if (IBLIS_ModRotw()) nRange = 1;   // (0832)
+     if (UNITS_IsInMeleeRange(pUnit, pTarget, nRange) && !SUNIT_IsDead(pUnit))
+     {
+         // Iblis Engine (0621): a palm's blow, with his gloves' damage whatever he holds, that throws nobody back
