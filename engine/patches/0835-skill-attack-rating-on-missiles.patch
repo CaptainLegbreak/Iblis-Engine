@@ -1,0 +1,64 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillAma.cpp b/Source/D2Game/SKILLS/SkillAma.cpp
+--- a/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-27 18:05:01.127579946 -0800
++++ b/Source/D2Game/SKILLS/SkillAma.cpp	2026-12-27 18:04:56.839696589 -0800
+@@ -970,6 +970,15 @@
+     missile.nTargetY = nY;
+     missile.pInitFunc = SKILLS_AddDamagePercentBonus;
+     missile.nInitArg = nDamage;
++    if (IBLIS_ModRotw())   // Iblis Engine (engine/patches/0835): the skill's own attack rating (Debug 91923 0x140E27360)
++    {
++        const int nToHit = pUnit->dwUnitType == UNIT_PLAYER ? SKILLS_GetToHitFactor(pUnit, nSkillId, nSkillLevel) : STATLIST_UnitGetStatValue(pUnit, STAT_TOHIT, 0);
++        if (nToHit)
++        {
++            missile.dwFlags |= 0x1000;
++            missile.nAttBonus = nToHit;
++        }
++    }
+     MISSILES_CreateMissileFromParams(pGame, &missile);
+     --nCount;
+     SKILLS_SetParam1(pSkill, nCount);
+diff -ruN a/Source/D2Game/SKILLS/SkillBar.cpp b/Source/D2Game/SKILLS/SkillBar.cpp
+--- a/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-27 18:05:01.149587898 -0800
++++ b/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-27 18:04:56.840770943 -0800
+@@ -185,6 +185,8 @@
+ #include "D2Constants.h"
+ #include "D2CommonApi.h"
+ #include "D2AnimData.h"   // Iblis Engine (engine/patches/0177): SKILLS_IblisNextEventFrame
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++int __stdcall D2Common_11024(D2UnitStrc* pUnit, D2UnitStrc* pItem, D2SkillStrc* pSkill, int nType, int* pHasThrowBonus); // 0x00645720
+ 
+ enum D2C_U04BashConstants
+ {
+@@ -747,7 +749,10 @@
+ 
+     if (pMissile)
+     {
+-        STATLIST_AddUnitStat(pMissile, 19, SKILLS_GetToHitFactor(pUnit, nSkillId, nSkillLevel), 0);
++        // Iblis Engine (engine/patches/0835): in D2R's mode the missile has the skill's attack rating already, and the throwing
++        // mastery's is added here (3.4 0x1404702E0, Debug 91923 0x140E3F5F0), as for a plain throw
++        const int nToHit = IBLIS_ModRotw() ? D2Common_11024(pUnit, pItem, 0, 0, 0) : SKILLS_GetToHitFactor(pUnit, nSkillId, nSkillLevel);
++        STATLIST_AddUnitStat(pMissile, 19, nToHit, 0);
+         const int nDamagePercent = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
+         STATLIST_AddUnitStat(pMissile, 25, nDamagePercent, 0);
+         SKILLS_ApplyPotionBonusToMissile(pUnit, pMissile, pItem);   // Iblis Engine (0186)
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-27 18:05:01.279476885 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-27 18:04:56.838927517 -0800
+@@ -2508,6 +2508,17 @@
+                 missileParams.dwFlags |= 0x1000;
+             }
+         }
++        // Iblis Engine (engine/patches/0835): a player's missile carries its skill's own attack rating (3.4 0x1403AF750, Debug
++        // 91923 0x140BF0E50). 1.14d never gave it any, so the bonus the skill page shows did nothing for one.
++        else if (pUnit->dwUnitType == UNIT_PLAYER && IBLIS_ModRotw())
++        {
++            const int nToHit = SKILLS_GetToHitFactor(pUnit, nSkillId, nSkillLevel);
++            if (nToHit)
++            {
++                missileParams.nAttBonus = nToHit;
++                missileParams.dwFlags |= 0x1000;
++            }
++        }
+ 
+         if (bCheckItemQuantity && !pUnit->dwUnitType && IBLIS_ModRotw())
+         {
