@@ -1,5 +1,5 @@
 diff -ruN a/Source/D2Client/GAME/SCmd.cpp b/Source/D2Client/GAME/SCmd.cpp
---- a/Source/D2Client/GAME/SCmd.cpp	2026-12-28 11:48:36.029708747 -0800
+--- a/Source/D2Client/GAME/SCmd.cpp	2026-12-28 13:11:10.532039021 -0800
 +++ b/Source/D2Client/GAME/SCmd.cpp	2026-12-28 11:48:25.488430273 -0800
 @@ -1004,7 +1004,7 @@
  // 0x0045CAB0
@@ -35,8 +35,73 @@ diff -ruN a/Source/D2Client/GAME/SCmd.cpp b/Source/D2Client/GAME/SCmd.cpp
  }
  
  // 0x0045C8E0
+diff -ruN a/Source/D2Client/UI/automap.cpp b/Source/D2Client/UI/automap.cpp
+--- a/Source/D2Client/UI/automap.cpp	2026-12-28 13:11:10.629912637 -0800
++++ b/Source/D2Client/UI/automap.cpp	2026-12-28 13:11:06.483440407 -0800
+@@ -2204,6 +2204,13 @@
+     return 1;
+ }
+ 
++// Iblis Engine (0724): the file's table has room for 100 layers. Those past it share the place of the one a hundred lower: each record
++// says whose it is.
++static int AUTOMAP_LayerSlot(unsigned int nLayerNo)
++{
++    return nLayerNo % 100;
++}
++
+ // 0x00458200
+ static void AUTOMAP_WriteAutomapLayer(D2AutomapSaveStrc* pSave)
+ {
+@@ -2221,7 +2228,7 @@
+         FOG_SetFilePointer(hFile, 0, 0, 0);
+         FOG_WriteFile(hFile, anOffsets, sizeof(anOffsets), &nCount, 0);
+     }
+-    unsigned int nOffset = anOffsets[pSave->nLayerNo];
++    unsigned int nOffset = anOffsets[AUTOMAP_LayerSlot(pSave->nLayerNo)];
+     unsigned int nEnd = GetFileSize(hFile, 0);
+     if (nOffset)
+     {
+@@ -2238,7 +2245,7 @@
+     }
+     else
+     {
+-        anOffsets[pSave->nLayerNo] = nEnd;
++        anOffsets[AUTOMAP_LayerSlot(pSave->nLayerNo)] = nEnd;
+     }
+     FOG_SetFilePointer(hFile, 0, 0, 0);
+     FOG_WriteFile(hFile, anOffsets, sizeof(anOffsets), &nCount, 0);
+@@ -2389,7 +2396,7 @@
+     }
+     else
+     {
+-        pOffsets[gpAutomapContext->nLayerNo] = 0;
++        pOffsets[AUTOMAP_LayerSlot(gpAutomapContext->nLayerNo)] = 0;
+         FOG_SetFilePointer(hFile, 0, 0, 0);
+         FOG_WriteFile(hFile, pOffsets, 0x190, &nCount, 0);
+     }
+@@ -2413,7 +2420,7 @@
+     if (nCount == sizeof(anOffsets))
+     {
+         unsigned int nRecord = 0;
+-        unsigned int nLink = anOffsets[gpAutomapContext->nLayerNo];
++        unsigned int nLink = anOffsets[AUTOMAP_LayerSlot(gpAutomapContext->nLayerNo)];
+         unsigned short* pData;
+         unsigned int nWords;
+         unsigned int i;
+@@ -2431,6 +2438,11 @@
+             FOG_ReadFile(hFile, &tSave.dwExtraSize, 4, &nCount, 0);
+             if (tSave.nLayerNo != gpAutomapContext->nLayerNo)
+             {
++                if (AUTOMAP_LayerSlot(tSave.nLayerNo) == AUTOMAP_LayerSlot(gpAutomapContext->nLayerNo))   // Iblis Engine (0724): the other's
++                {
++                    nRecord = nLink;
++                    continue;
++                }
+                 AUTOMAP_UnlinkAutomapLayer(hFile, anOffsets, nRecord);
+                 break;
+             }
 diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
---- a/Source/D2Client/UI/ui.cpp	2026-12-28 11:48:36.113132022 -0800
+--- a/Source/D2Client/UI/ui.cpp	2026-12-28 13:11:10.617312825 -0800
 +++ b/Source/D2Client/UI/ui.cpp	2026-12-28 11:48:25.489708357 -0800
 @@ -1971,7 +1971,7 @@
  {
@@ -57,7 +122,7 @@ diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
              {
                  char szOwner[0x80];
 diff -ruN a/Source/D2Client/UNIT/Object.cpp b/Source/D2Client/UNIT/Object.cpp
---- a/Source/D2Client/UNIT/Object.cpp	2026-12-28 11:48:35.303259445 -0800
+--- a/Source/D2Client/UNIT/Object.cpp	2026-12-28 13:11:09.841370404 -0800
 +++ b/Source/D2Client/UNIT/Object.cpp	2026-12-28 11:48:25.488912389 -0800
 @@ -306,7 +306,7 @@
      pUnit->pObjectData = (D2ObjectDataStrc*)FOG_Alloc(sizeof(D2ObjectDataStrc), ".\\UNIT\\Object.cpp", 0x76, 0);
@@ -101,7 +166,7 @@ diff -ruN a/Source/D2Client/UNIT/Object.cpp b/Source/D2Client/UNIT/Object.cpp
  }
  
 diff -ruN a/Source/D2Common/DATATBLS/LvlTbls.cpp b/Source/D2Common/DATATBLS/LvlTbls.cpp
---- a/Source/D2Common/DATATBLS/LvlTbls.cpp	2026-12-28 11:48:35.840021736 -0800
+--- a/Source/D2Common/DATATBLS/LvlTbls.cpp	2026-12-28 13:11:10.346820599 -0800
 +++ b/Source/D2Common/DATATBLS/LvlTbls.cpp	2026-12-28 11:48:25.475306931 -0800
 @@ -966,7 +966,7 @@
  {
@@ -113,7 +178,7 @@ diff -ruN a/Source/D2Common/DATATBLS/LvlTbls.cpp b/Source/D2Common/DATATBLS/LvlT
          { "Act", TXTFIELD_BYTE, 0, 3, 0 },
          { "Teleport", TXTFIELD_BYTE, 0, 4, 0 },
 diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
---- a/Source/D2Game/GAME/Clients.cpp	2026-12-28 11:48:36.196835625 -0800
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-28 13:11:10.685679815 -0800
 +++ b/Source/D2Game/GAME/Clients.cpp	2026-12-28 11:48:25.487146420 -0800
 @@ -142,7 +142,7 @@
  
@@ -155,7 +220,7 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
      else
      {
 diff -ruN a/Source/D2Game/GAME/Level.cpp b/Source/D2Game/GAME/Level.cpp
---- a/Source/D2Game/GAME/Level.cpp	2026-12-28 11:48:36.057000345 -0800
+--- a/Source/D2Game/GAME/Level.cpp	2026-12-28 13:11:10.559729869 -0800
 +++ b/Source/D2Game/GAME/Level.cpp	2026-12-28 11:48:25.485947741 -0800
 @@ -36,7 +36,7 @@
  
@@ -193,7 +258,7 @@ diff -ruN a/Source/D2Game/GAME/Level.cpp b/Source/D2Game/GAME/Level.cpp
  
  // 0x0053AA70
 diff -ruN a/Source/D2Game/GAME/SCmd.cpp b/Source/D2Game/GAME/SCmd.cpp
---- a/Source/D2Game/GAME/SCmd.cpp	2026-12-28 11:48:32.943409784 -0800
+--- a/Source/D2Game/GAME/SCmd.cpp	2026-12-28 13:11:07.754672839 -0800
 +++ b/Source/D2Game/GAME/SCmd.cpp	2026-12-28 11:48:25.487789308 -0800
 @@ -874,6 +874,17 @@
      D2GAME_PACKETS_SendPacket(pClient, &packet08, sizeof(packet08));
@@ -223,7 +288,7 @@ diff -ruN a/Source/D2Game/GAME/SCmd.cpp b/Source/D2Game/GAME/SCmd.cpp
      packet60.dwUnitGUID = pUnit->dwUnitId;
  
 diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
---- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-28 11:48:36.169059121 -0800
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-28 13:11:10.660721191 -0800
 +++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-28 11:48:25.485617928 -0800
 @@ -141,7 +141,7 @@
  int __fastcall SUNIT_TeleportUnit(D2GameStrc* pGame, D2UnitStrc* pUnit, D2ActiveRoomStrc* pRoom, int nX, int nY, int bSkipCollisionSearch, int bSyncOtherPlayersOnly); // 0x00554EA0
@@ -292,7 +357,7 @@ diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cp
          }
      }
 diff -ruN a/Source/D2Game/OBJECTS/Objects.cpp b/Source/D2Game/OBJECTS/Objects.cpp
---- a/Source/D2Game/OBJECTS/Objects.cpp	2026-12-28 11:48:36.170447647 -0800
+--- a/Source/D2Game/OBJECTS/Objects.cpp	2026-12-28 13:11:10.661585310 -0800
 +++ b/Source/D2Game/OBJECTS/Objects.cpp	2026-12-28 11:48:25.478157460 -0800
 @@ -1007,15 +1007,15 @@
      // Iblis Engine (0719): the red portal on the map of a mod's highlands leads to the level its manifest names. One opened by hand is told
@@ -353,7 +418,7 @@ diff -ruN a/Source/D2Game/OBJECTS/Objects.cpp b/Source/D2Game/OBJECTS/Objects.cp
      if (sub_E03_GetAnimMode(pArgs->pObject) == 1)
      {
 diff -ruN a/Source/D2Game/PLAYER/PlrTrade.cpp b/Source/D2Game/PLAYER/PlrTrade.cpp
---- a/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-28 11:48:35.879500346 -0800
+--- a/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-28 13:11:10.389833166 -0800
 +++ b/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-28 11:48:25.478906892 -0800
 @@ -1149,7 +1149,7 @@
  
@@ -365,7 +430,7 @@ diff -ruN a/Source/D2Game/PLAYER/PlrTrade.cpp b/Source/D2Game/PLAYER/PlrTrade.cp
      // (no owner given above: a player's portal from a town may only lead to the cow level and Pandemonium's levels)
      return 1;
 diff -ruN a/Source/D2Game/Quests/a1q4.cpp b/Source/D2Game/Quests/a1q4.cpp
---- a/Source/D2Game/Quests/a1q4.cpp	2026-12-28 11:48:36.092516702 -0800
+--- a/Source/D2Game/Quests/a1q4.cpp	2026-12-28 13:11:10.598188090 -0800
 +++ b/Source/D2Game/Quests/a1q4.cpp	2026-12-28 11:48:25.479493762 -0800
 @@ -1966,7 +1966,7 @@
      if (!pFreeRoom || !D2GAME_CreatePortalObject(pGame, pUnit, pFreeRoom, tCoord.nX, tCoord.nY, nLevelId, &pPortal, OBJECT_PERMANENT_TOWN_PORTAL, 0))
@@ -377,7 +442,7 @@ diff -ruN a/Source/D2Game/Quests/a1q4.cpp b/Source/D2Game/Quests/a1q4.cpp
  }
  
 diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
---- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-28 11:48:36.058890490 -0800
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-28 13:11:10.561004092 -0800
 +++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-28 11:48:25.481173489 -0800
 @@ -5234,9 +5234,9 @@
      }
@@ -392,7 +457,7 @@ diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
      UNITS_SetObjectPortalFlags(pLinkPortal, nPortalFlags);
      UNITS_ChangeAnimMode(pLinkPortal, 2);
 diff -ruN a/Source/D2Game/UNIT/SUnit.cpp b/Source/D2Game/UNIT/SUnit.cpp
---- a/Source/D2Game/UNIT/SUnit.cpp	2026-12-28 11:48:36.188700756 -0800
+--- a/Source/D2Game/UNIT/SUnit.cpp	2026-12-28 13:11:10.677384273 -0800
 +++ b/Source/D2Game/UNIT/SUnit.cpp	2026-12-28 11:48:25.481870499 -0800
 @@ -221,7 +221,7 @@
  
@@ -422,7 +487,7 @@ diff -ruN a/Source/D2Game/UNIT/SUnit.cpp b/Source/D2Game/UNIT/SUnit.cpp
          UNITROOM_RefreshUnit(hUnit);
          if (bSyncOtherPlayersOnly)
 diff -ruN a/Source/D2Game/UNIT/SUnitInactive.cpp b/Source/D2Game/UNIT/SUnitInactive.cpp
---- a/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-28 11:48:36.043978907 -0800
+--- a/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-28 13:11:10.547557600 -0800
 +++ b/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-28 11:48:25.484554028 -0800
 @@ -1094,6 +1094,7 @@
                      break;
@@ -457,7 +522,7 @@ diff -ruN a/Source/D2Game/UNIT/SUnitInactive.cpp b/Source/D2Game/UNIT/SUnitInact
      }
  
 diff -ruN a/Source/Include/D2GameObjs.h b/Source/Include/D2GameObjs.h
---- a/Source/Include/D2GameObjs.h	2026-12-28 11:48:35.310890073 -0800
+--- a/Source/Include/D2GameObjs.h	2026-12-28 13:11:09.845438262 -0800
 +++ b/Source/Include/D2GameObjs.h	2026-12-28 11:48:25.473162287 -0800
 @@ -24,12 +24,23 @@
      D2ShrinesTxt* pShrineTxt; // 0x08
@@ -485,7 +550,7 @@ diff -ruN a/Source/Include/D2GameObjs.h b/Source/Include/D2GameObjs.h
  {
      D2GameStrc* pGame; // 0x00
 diff -ruN a/Source/Include/D2InactiveUnits.h b/Source/Include/D2InactiveUnits.h
---- a/Source/Include/D2InactiveUnits.h	2026-12-28 11:48:32.578062039 -0800
+--- a/Source/Include/D2InactiveUnits.h	2026-12-28 13:11:07.394712752 -0800
 +++ b/Source/Include/D2InactiveUnits.h	2026-12-28 11:48:25.473838385 -0800
 @@ -62,7 +62,7 @@
      int nUnitId; // 0x20
