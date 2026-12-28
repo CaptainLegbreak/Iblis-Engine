@@ -735,7 +735,7 @@ typedef struct IblisEngine
     int (*SkillHit)(int nUnitType, unsigned int nUnitId, int nPercent);   /* the skill's own damage (its row), nPercent of it */
     int (*SkillDamage)(int nUnitType, unsigned int nUnitId, int nAmount, const char* szElement);   /* phys, fire, ltng, mag or cold */
     int (*SkillHeal)(int nUnitType, unsigned int nUnitId, int nLife, int nMana);   /* added, up to the maximum */
-    int (*SkillMove)(int nX, int nY);                    /* the caster, to the nearest free spot there */
+    int (*SkillMove)(int nX, int nY);                    /* the caster, to the nearest free spot there; without the fade of a long journey for a `warp` skill (0631) */
     int (*SkillState)(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStat, int nValue);
                                                          /* a states.txt state for nFrames (0: until removed), with an itemstatcost stat at nValue while it lasts (szStat null for none) */
     int (*SkillRandom)(int nRange);                      /* 0 to nRange - 1 from the caster's seed */
