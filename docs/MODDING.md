@@ -2687,7 +2687,7 @@ its docs/DARKENING.md step D10). The manifest's `"settings"` lists them:
   setting not at its default becomes a line of IblisEngine.ini, `-modsetting iblis-darkening:hellfire=off`, and the
   running game follows the change at once (no restart). Cancel forgets them.
 - **`-modsetting MOD:ID=on|off`** on the command line sets one too (the command line's first wins, then the ini's).
-- **`"needs"`**: a file of the mod's `"convert"` sources; while it is in none of their places the setting is off, and the
+- **`"needs"`**: a file of the mod's `"convert"` sources; while it is in none of their places, and the mod's files weren't made from it before, the setting is off, and the
   screen says so and won't turn it on (Hellfire without `hellfire.mpq`).
 - **The mod reads it** with `IblisEngine::ModSetting("MOD:ID")` (1 on, 0 off, -1 no such setting), each time it matters.
   In a game with several players the server's reading is the game's, so the host's settings hold for every player.
@@ -2718,6 +2718,8 @@ Darkening, from Diablo's and Hellfire's archives; owner, 2026-12-18):
   mod's own files, writing a file into the cache (whole or not at all), progress, whether the player closed the
   window, and a log (`convert.log` in the cache; ModLog.txt with -modlog). Closing the window stops it; what was made
   stays, and the next start carries on. A failure stops the game with the converter's log.
+- **An `optional` source added later:** the cache remembers which sources it was made from. When one it didn't have is there at a later start, the
+  converter runs once more, with it. One it did have can be taken away again: nothing is made anew, and a setting that `needs` it stays on.
 - Once made, the cache is served as a folder behind the mod's own files: a file the mod holds wins, then the cache.
   `version` names the cache, so a mod changes it when its converter or what it makes changes (the Darkening's is a
   checksum of its converter and recipe) and the player's cache is made afresh; old caches are left as they are.
