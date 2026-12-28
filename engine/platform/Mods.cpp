@@ -251,7 +251,7 @@ struct ModWild
 {
     std::string sLevel;             // "level": its levels.txt Name
     std::vector<int> aPieces;       // "pieces": lvlprest.txt Def, x, y, width, height, how many
-    struct Set { std::string sName; int nDef, nX, nY; };
+    struct Set { std::string sName; int nDef, nX, nY, nFile; };
     struct Named { std::string sWho; int anIn[4]; };
     std::vector<Named> aNamed;      // "named" (0719): where in it a piece's own named monster may stand, by superuniques.txt name; no blocks, nowhere
     std::string sRedPortal;         // "redPortal" (0719): the level the red portal of its hell gate piece leads to
@@ -1782,8 +1782,8 @@ void ReadManifest(Mod& tMod)
                 }
                 if (const Json* pPages = pMode->Get("waypointPages"))   // 0710
                 {
-                    const auto BadPages = [&]() { Fail("The mod \"" + tMod.sId + "\": the act \"" + tAct.sId + "\": \"waypointPages\" is a list of two to five { \"from\": the number its waypoints begin at, \"name\": the key of its name }, the first from 39 and each at most nine on from the last."); };
-                    if (pPages->eType != Json::Array || pPages->aItems.size() < 2 || pPages->aItems.size() > 5)
+                    const auto BadPages = [&]() { Fail("The mod \"" + tMod.sId + "\": the act \"" + tAct.sId + "\": \"waypointPages\" is a list of two to twelve { \"from\": the number its waypoints begin at, \"name\": the key of its name }, the first from 39 and each at most nine on from the last."); };
+                    if (pPages->eType != Json::Array || pPages->aItems.size() < 2 || pPages->aItems.size() > 12)
                         BadPages();
                     for (const Json& tPage : pPages->aItems)
                     {
@@ -1983,16 +1983,16 @@ void ReadManifest(Mod& tMod)
             }
             if (const Json* pSet = tItem.Get("set"))   // 0718
             {
-                const auto BadSet = [&]() { Fail("The mod \"" + tMod.sId + "\": \"wilds\": \"set\" is a list of [a piece's lvlprest.txt Name or Def, x, y], x and y 0 to 63."); };
+                const auto BadSet = [&]() { Fail("The mod \"" + tMod.sId + "\": \"wilds\": \"set\" is a list of [a piece's lvlprest.txt Name or Def, x, y] or [a Name or Def, x, y, which of its files], x and y 0 to 63, the file 0 to 5 or -1."); };
                 if (pSet->eType != Json::Array)
                     BadSet();
                 for (const Json& tPiece : pSet->aItems)
                 {
                     const auto At = [&](int i) { return tPiece.aItems[i].eType == Json::Number && tPiece.aItems[i].fValue >= 0 ? (int)tPiece.aItems[i].fValue : 65536; };
-                    if (tPiece.eType != Json::Array || tPiece.aItems.size() != 3 || tPiece.aItems[0].eType != Json::String && (At(0) < 1 || At(0) > 65535) || At(1) > 63 || At(2) > 63)
+                    if (tPiece.eType != Json::Array || tPiece.aItems.size() < 3 || tPiece.aItems.size() > 4 || tPiece.aItems.size() == 4 && (tPiece.aItems[3].eType != Json::Number || tPiece.aItems[3].fValue < -1 || tPiece.aItems[3].fValue > 5) || tPiece.aItems[0].eType != Json::String && (At(0) < 1 || At(0) > 65535) || At(1) > 63 || At(2) > 63)
                         BadSet();
                     const bool bName = tPiece.aItems[0].eType == Json::String;
-                    tWild.aSet.push_back({ bName ? tPiece.aItems[0].sValue : std::string(), bName ? 0 : At(0), At(1), At(2) });
+                    tWild.aSet.push_back({ bName ? tPiece.aItems[0].sValue : std::string(), bName ? 0 : At(0), At(1), At(2), tPiece.aItems.size() == 4 ? (int)tPiece.aItems[3].fValue : -1 });
                 }
             }
             for (size_t i = 0; i < tWild.aPieces.size(); i += 7)
@@ -10867,7 +10867,7 @@ static WildTable BuildWilds()
                 Fail("The mod \"" + pMod->sId + "\": \"wilds\": \"" + tMod.sLevel + "\" isn't a level a mod adds.");
             std::vector<int>& aPieces = tTable.aPieces[nLevel];
             for (const ModWild::Set& tSet : tMod.aSet)   // 0718
-                aPieces.insert(aPieces.end(), { tSet.sName.empty() ? tSet.nDef : PresetByName(*pMod, "wilds", tSet.sName), tSet.nX, tSet.nY, 1, 1, 1, -1 });
+                aPieces.insert(aPieces.end(), { tSet.sName.empty() ? tSet.nDef : PresetByName(*pMod, "wilds", tSet.sName), tSet.nX, tSet.nY, 1, 1, 1, tSet.nFile });
             aPieces.insert(aPieces.end(), tMod.aPieces.begin(), tMod.aPieces.end());
             IblisWild tWild = { nLevel, aPieces.data(), (int)aPieces.size() / 7, tMod.aRoads.data(), (int)tMod.aRoads.size() / 4, tMod.nRiver, tMod.nBridge, tMod.nShrines, nullptr, 0, nullptr, 0 };
             const std::string sWho = "The mod \"" + pMod->sId + "\": \"wilds\": \"" + tMod.sLevel + "\": ";
