@@ -1554,6 +1554,9 @@ let him block with his shield's own chance. In monstats2.txt list each piece's l
 first head, body, weapon and shield, and of every other piece one at random whenever the game makes him, whatever he wears. Only the names in compcode.txt work there; `fileAliases` can point one at any art. His portrait is
 pettype.txt's: on the row `hireable`, `mclass4` (the free one of four) with his monstats.txt Id and `micon4` with a file of data\global\ui\Hireables.
 
+**Items with no affixes named** (engine/patches/0546-unnamed-affixes.patch): a magic or rare `IblisMonsterDrop` with neither a prefix nor a suffix named gets those
+the game rolls for its level, as a monster's drop does. Before 0546 such a rare had none, and such a magic item only a suffix. Name one, and it has only what is named.
+
 **Diablo II's trade window for a mod's townsperson** (engine/patches/0290-mod-traders.patch), from a `quest.event`
 behaviour, such as a row of the box above. `TradeBegin(npcId)` empties the player's own stock at him, `TradeAdd(&item,
 seed, tag, flags)` puts an item in it, written as a `monster.drop` behaviour writes one (`IblisMonsterDrop`: rares and
@@ -1941,7 +1944,7 @@ A `quest.event` behaviour can lend the player another character for a while (eng
 - `UserLevel(nLevel)` raises a player to a level with the points and life of it, for a character that has to start with more than one.
 
 For a choice of gear, `TradeOpen(IBLIS_TRADE_FREE)` opens a trader's window where nothing costs or brings gold, `TradeAdd` with the same flag puts an item on its
-first page whatever it is, and `TradeClear()` takes away what is left. Add new items a few frames after a `TradeClear` (`QuestTimer`): the window doesn't show those
+first page whatever it is, `TradeClear()` takes away what is left, and `TradeClose()` closes the window (engine/patches/0546-unnamed-affixes.patch). Add new items a few frames after a `TradeClear` (`QuestTimer`): the window doesn't show those
 added in the same frame. From a list of the trader's own menu, open the trade without closing the list: the window takes its place.
 Iblis: Unearthed's `native/draft.h` is an example.
 
