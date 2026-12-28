@@ -1897,6 +1897,10 @@ quest log, and may move the shipped ones on their page:
   there, 1 to 6: three across, two down), an `icon` (a DC6 in `data/global/ui/menu`, by its name) and a `title` (a string
   key). The icon is as the shipped ones, 72 by 86 with the arch, 27 frames: 0 begun, 1 to 24 burning to stone, 25
   pressed, 26 not begun; a 28th is the stone one pressed.
+- **Quest pictures** (engine/patches/0730-quest-carvings.patch): instead of that DC6 a mod can bring the carving alone, a PNG of 49 by 51 in
+  `data/global/ui/menu` (`"icon": "my_quest"` with `my_quest.png`). The engine sets it in the stone arch and burns it with the fire of the player's own
+  quest pictures, all 28 frames, so the mod ships no art of the game's. It is made once, the first time a page shows it, and kept in the cache
+  (`ModCache/carvings`). Its colours become the nearest of those the game's quest pictures have, which are the same in every act. A mod's own `.dc6` of that name goes first.
 - **A shipped quest** is named by its icon, `a1q1` to `a5q6`, and stays on its own act's page. A page holds six. The icons aren't
   always numbered as the quests are: in Act IV `a4q2` is Hell's Forge's and `a4q3` Terror's End's. `QuestPanelSet` with such a name
   (engine/patches/0521-diablo-stone.patch) puts the mod's text in place of the game's while that quest is under way.
@@ -2149,7 +2153,7 @@ A game mode's `"bounties"` (engine/patches/0712-bounties.patch) are up to five t
 
 - **`list`**: each has the `quest` that shows it (a `"questLog"` id) and `from`, its choices. The first player to come into the mode's act has one drawn
   for each, at random, and they stay for the game: a new game draws again. Nothing of them is saved.
-- **A choice** has a `title` and a `text` (string keys), and either `kill`, a superuniques.txt or monstats.txt name, or `slay`, how many monsters, in any of
+- **A choice** has a `title` and a `text` (string keys), an `icon` of its own if you like (0730; else its quest's: see "Quest pictures"), and either `kill`, a superuniques.txt or monstats.txt name, or `slay`, how many monsters, in any of
   `levels` (levels.txt Names). Any death there counts, whoever caused it. The `text`'s first `%d` is how many so far and its second how many in all.
 - **`each`** and **`all`** are treasure classes for Normal, Nightmare and Hell: dropped by the monster that finishes a bounty, and by the one that finishes the
   last. `quest` and `text` are the entry for all of them, its `%d`s how many are finished.
