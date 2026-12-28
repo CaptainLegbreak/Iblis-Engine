@@ -1,0 +1,106 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillAss.cpp b/Source/D2Game/SKILLS/SkillAss.cpp
+--- a/Source/D2Game/SKILLS/SkillAss.cpp	2026-12-27 17:49:13.763163883 -0800
++++ b/Source/D2Game/SKILLS/SkillAss.cpp	2026-12-27 17:49:10.607203523 -0800
+@@ -989,9 +989,32 @@
+     return 1;
+ }
+ 
++// Iblis Engine (engine/patches/0834): the hits of a two-hit skill are counted in D2R's mode (Debug 91923 0x140E48950, 0x140E4A2E0,
++// 0x140E4BE80), from 0 at the skill's start. 1.14d tells the first from the second by the animation's frame, odd or
++// even, which some attack speeds get wrong: both blows with one claw, or a Dragon Flight without its kick
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++static int SKILLS_IblisSecondHit(D2UnitStrc* pUnit)
++{
++    D2SkillStrc* pSkill = IBLIS_ModRotw() ? UNITS_GetUsedSkill(pUnit) : 0;
++    if (!pSkill)
++        return (pUnit->dwSeqFrame >> 8) % 2 != 0;
++    const int nHit = SKILLS_GetParam1(pSkill);
++    SKILLS_SetParam1(pSkill, nHit + 1);
++    return nHit % 2 != 0;
++}
++
+ // 0x005D32F0
+ int __fastcall SKILLS_SrvSt23_AssasinChargeStrikes(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
++    if (IBLIS_ModRotw())   // Iblis Engine (0834): D2R's start only sets the count; the blow finds out its reach itself (0x140E48120)
++    {
++        D2SkillStrc* pSkill = UNITS_GetUsedSkill(pUnit);
++        if (!pSkill)
++            return 0;
++        SKILLS_SetParam1(pSkill, 0);
++        return 1;
++    }
++
+     D2UnitStrc* pTargetUnit = SUNIT_GetTargetUnit(pGame, pUnit);
+     if (!pTargetUnit)
+     {
+@@ -1119,6 +1142,7 @@
+ // 0x005D35D0
+ int __fastcall SKILLS_SrvDo035_FistsOfFire_ClawsOfThunder_BladesOfIce(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
++    const int bSecond = SKILLS_IblisSecondHit(pUnit);   // Iblis Engine (0834)
+     D2InventoryStrc* pInventory = pUnit->pInventory;
+     if (pInventory)
+     {
+@@ -1131,8 +1155,7 @@
+             return 1;
+         }
+     }
+-    const int nFrame = pUnit->dwSeqFrame >> 8;
+-    if (nFrame % 2 == 0)
++    if (!bSecond)
+     {
+         pUnit->dwFlags &= ~0x40;
+         SKILLS_SrvDo034_TigerStrike_CobraStrike_RoyalStrike(pGame, pUnit, nSkillId, nSkillLevel);
+@@ -2918,6 +2941,9 @@
+ // 0x005D6330
+ int __fastcall SKILLS_SrvSt25_64_DragonClaw_MonFrenzy(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
++    D2SkillStrc* pSkill = IBLIS_ModRotw() ? UNITS_GetUsedSkill(pUnit) : 0;
++    if (pSkill)
++        SKILLS_SetParam1(pSkill, 0);   // Iblis Engine (0834)
+     return SUNIT_GetTargetUnit(pGame, pUnit) != 0;
+ }
+ 
+@@ -2931,7 +2957,7 @@
+     }
+     IblisChargeHitScope tChargeHit(pUnit, SKILLS_GetSkillsTxtRecord(nSkillId), nSkillId);   // Iblis Engine (0240)
+ 
+-    if ((pUnit->dwSeqFrame >> 8) % 2 == 0)
++    if (!SKILLS_IblisSecondHit(pUnit))
+     {
+         SKILLS_AllocDragonClawCombat(pGame, pTarget, nSkillLevel, pUnit, nSkillId);
+         D2DamageStrc* pDamage = SUNITDMG_GetDamageFromUnits(pUnit, pTarget);
+@@ -3836,7 +3862,7 @@
+     }
+     IblisChargeHitScope tChargeHit(pUnit, pSkillsTxtRecord, nSkillId);   // Iblis Engine (0240)
+ 
+-    if (((pUnit->dwSeqFrame >> 8) % 2) == 0)
++    if (!SKILLS_IblisSecondHit(pUnit))
+     {
+         D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
+         if (!pRoom)
+diff -ruN a/Source/D2Game/SKILLS/SkillSor.cpp b/Source/D2Game/SKILLS/SkillSor.cpp
+--- a/Source/D2Game/SKILLS/SkillSor.cpp	2026-12-27 17:49:13.314488194 -0800
++++ b/Source/D2Game/SKILLS/SkillSor.cpp	2026-12-27 17:48:44.928134551 -0800
+@@ -356,6 +356,8 @@
+     return pUnit->pDynamicPath ? PATH_GetYPosition(pUnit->pDynamicPath) : 0;
+ }
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
+ // 0x005C9030
+ int __fastcall SKILLS_SrvSt12_Telekinesis_DragonFlight(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+@@ -371,6 +373,11 @@
+         return 0;
+     }
+ 
++    // Iblis Engine (0834): Dragon Flight's count of its hits (SkillAss.cpp) starts anew
++    if (pSkillsTxtRecord->wSrvDoFunc == 52 && IBLIS_ModRotw())
++        if (D2SkillStrc* pUsed = UNITS_GetUsedSkill(pUnit))
++            SKILLS_SetParam1(pUsed, 0);
++
+     const int nRange = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwAuraRangeCalc, nSkillId, nSkillLevel);
+     const int nMaxDistance = nRange * nRange;
+     if (PATH_ComputeSquaredDistance(UNITS_GetUnitXPositionInline(pUnit), UNITS_GetUnitYPositionInline(pUnit), UNITS_GetUnitXPositionInline(pTarget), UNITS_GetUnitYPositionInline(pTarget)) > nMaxDistance)
