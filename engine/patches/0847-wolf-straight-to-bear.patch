@@ -1,0 +1,26 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillDruid.cpp b/Source/D2Game/SKILLS/SkillDruid.cpp
+--- a/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-27 18:41:28.036689572 -0800
++++ b/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-27 18:41:25.285121863 -0800
+@@ -865,8 +865,10 @@
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+     // Iblis Engine: a mod's weapon-picked form takes the state its rules give for the weapons in hand (0162)
+     int nState = pSkillsTxtRecord ? pSkillsTxtRecord->nAuraState : -1;
++    int bPickedForm = 0;
+     if (const IblisForm* pForm = IBLIS_FormForSkill(nSkillId))
+     {
++        bPickedForm = 1;
+         const int nPicked = IBLIS_FormPick(pUnit, pForm);
+         if (nPicked >= 0)
+             nState = nPicked;
+@@ -881,7 +883,10 @@
+         pUnit->dwFlags |= UNITFLAG_SKSRVDOFUNC;
+     }
+ 
+-    if (SKILLS_RemoveStatesInGroup(pUnit, nState, 1))
++    // Iblis Engine (0847): in D2R one form goes straight into the other (3.4 0x140467040; skills.txt Param12 of the two forms); only the
++    // form he is in turns him back. 1.14d turns him back from either, and he has to cast again
++    const int bInThisForm = !IBLIS_ModRotw() || bPickedForm || STATES_CheckState(pUnit, nState);
++    if (SKILLS_RemoveStatesInGroup(pUnit, nState, 1) && bInThisForm)
+     {
+         SKILLS_ApplySkillDelay(pGame, pUnit, nSkillId, nSkillLevel);
+         return 0;
