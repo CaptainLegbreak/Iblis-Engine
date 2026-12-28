@@ -1403,7 +1403,9 @@ framework step D4 in docs/DARKENING.md). Its `places` entry names three files:
   his facing, to mark what he sees); and while the automap is open, again to draw (bDraw 1) with `DrawLine` and
   `SetPixel` in the place's own colour indexes, each drawn as its nearest Diablo II colour. It is given the level as
   the engine keeps it (squares, pillars, SOL) and the megatiles its level.generate gave (`pMegatiles` in the request,
-  since 0309), so it reads nothing the server's thread may change. Diablo II's automap text (the level's name) stays.
+  since 0309), so it reads nothing the server's thread may change. Since engine/patches/0629 it also gets the local
+  player's unit id and the level's top corner in sub-tiles, so a `missile.move` behaviour running on the client can have
+  the map mark squares for its owner alone. Diablo II's automap text (the level's name) stays.
   The Darkening's levels give Diablo's map.
 - **Not yet:** the automap of a place drawn from a map (Old Tristram has Diablo II's).
 
