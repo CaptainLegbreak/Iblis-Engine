@@ -268,6 +268,7 @@ struct ModDungeon { std::string sLevel, sLike; int anLevels[3]; int nSide = -1; 
 struct ModBountyChoice
 {
     std::string sTitle, sText;              // string keys
+    std::string sIcon;                      // "icon" (0730): its own picture on the log, or "" for its quest's
     std::string sKill;                      // "kill": a superuniques.txt or monstats.txt name
     std::vector<std::string> aLevels;       // or "slay" monsters in "levels"
     int nSlay = 0;
@@ -1795,7 +1796,7 @@ void ReadManifest(Mod& tMod)
                 if (const Json* pBounties = pMode->Get("bounties"))   // 0712
                 {
                     const auto BadBounties = [&]() { Fail("The mod \"" + tMod.sId + "\": the act \"" + tAct.sId + "\": \"bounties\" is { \"list\": up to five { \"quest\": the id of a "
-                        "\"questLog\" entry on the mode's page, \"from\": the choices, each { \"title\", \"text\": string keys, and \"kill\": a superunique's or monster's name, or \"slay\": 1 to 9999 and \"levels\": "
+                        "\"questLog\" entry on the mode's page, \"from\": the choices, each { \"title\", \"text\": string keys, \"icon\", if you like: its picture, and \"kill\": a superunique's or monster's name, or \"slay\": 1 to 9999 and \"levels\": "
                         "levels.txt Names } }, \"each\" and \"all\": three treasure classes by difficulty, \"quest\" and \"text\": the entry for all of them }."); };
                     const auto Word = [](const Json* p) { return p && p->eType == Json::String && !p->sValue.empty(); };
                     const Json* pList = pBounties->eType == Json::Object ? pBounties->Get("list") : nullptr;
@@ -1828,12 +1829,13 @@ void ReadManifest(Mod& tMod)
                             const auto Get = [&](const char* szKey) { return tOne.eType == Json::Object ? tOne.Get(szKey) : nullptr; };
                             const Json* pSlay = Get("slay");
                             const Json* pWhere = Get("levels");
-                            if (!Word(Get("title")) || !Word(Get("text")) || (Get("kill") != nullptr) == (pSlay != nullptr) || (Get("kill") && !Word(Get("kill")))
+                            if (!Word(Get("title")) || !Word(Get("text")) || (Get("icon") && (!Word(Get("icon")) || Get("icon")->sValue.size() >= 64)) || (Get("kill") != nullptr) == (pSlay != nullptr) || (Get("kill") && !Word(Get("kill")))
                                 || (pSlay && (pSlay->eType != Json::Number || pSlay->fValue < 1 || pSlay->fValue > 9999 || !pWhere || pWhere->eType != Json::Array || pWhere->aItems.empty())))
                                 BadBounties();
                             ModBountyChoice tChoice;
                             tChoice.sTitle = Get("title")->sValue;
                             tChoice.sText = Get("text")->sValue;
+                            tChoice.sIcon = Get("icon") ? Get("icon")->sValue : "";   // 0730
                             if (!pSlay)
                                 tChoice.sKill = Get("kill")->sValue;
                             else
@@ -5051,6 +5053,19 @@ extern "C" const char* IBLIS_ModProfile()
     return State().sProfile.c_str();
 }
 
+// The quest pictures made from the mods' carvings (0730, IBLIS_ModCarvedIcon below): game path, lower case -> the file made
+namespace
+{
+std::mutex gtCarvedLock;
+std::map<std::string, std::string> gaCarved;
+std::string CarvedFile(const std::string& sKey)
+{
+    std::lock_guard<std::mutex> tGuard(gtCarvedLock);
+    const auto it = gaCarved.find(sKey);
+    return it == gaCarved.end() ? std::string() : it->second;
+}
+}
+
 // Where a game path (data\global\excel\weapons.txt) comes from in the profile's mods, the last mod first:
 // 1 and a file on disk in szOut (a folder mod's file, or a .zip mod's unpacked into the cache), 2 and an .mpq mod's
 // archive in *phArchive, or 0 when no mod has it (or there is no profile). Paths that aren't relative to the game's
@@ -5070,6 +5085,14 @@ extern "C" int IBLIS_ModFindFile(const char* szName, char* szOut, int nOutSize, 
     }
     if (sName[0] == '\\' || sName.find(':') != std::string::npos || sName.find("..") != std::string::npos || NotContent(Lower(sName)))
         return 0;
+    const std::string sCarved = CarvedFile(Lower(sName));   // a quest picture made from a mod's carving (0730)
+    if (!sCarved.empty() && sCarved.size() < static_cast<size_t>(nOutSize))
+    {
+        std::memcpy(szOut, sCarved.c_str(), sCarved.size() + 1);
+        if (tState.bLog)
+            LogServed(sName, sCarved);
+        return 1;
+    }
     for (auto it = tState.aMods.rbegin(); it != tState.aMods.rend(); ++it)
     {
         Mod& tMod = **it;
@@ -12331,6 +12354,37 @@ static int BountyString(const std::string& sKey)
         Fail("\"bounties\": the mods have no string \"" + sKey + "\".");
     return nString & 0xFFFF;
 }
+// The picture of a mode's nth bounty choice (0730), counted over every mod's from 1: its own, or its quest's. NULL past the last.
+// With pWhich, the number of that choice instead.
+static const char* BountyIcon(int nChoice, const ModBountyChoice* pWhich, int* pnWhich)
+{
+    int nAt = 0;
+    for (const auto& pMod : State().aMods)
+        for (const ModAct& tAct : pMod->aActs)
+            for (const ModBounty& tBounty : tAct.tBounties.aList)
+                for (const ModBountyChoice& tChoice : tBounty.aFrom)
+                {
+                    ++nAt;
+                    if (pWhich == &tChoice)
+                    {
+                        *pnWhich = nAt;
+                        return "";
+                    }
+                    if (nAt != nChoice)
+                        continue;
+                    if (!tChoice.sIcon.empty())
+                        return tChoice.sIcon.c_str();
+                    for (const auto& pOther : State().aMods)
+                        for (const ModPanelQuest& tQuest : pOther->aPanelQuests)
+                            if (tQuest.sId == tBounty.sQuest && !tQuest.sMode.empty())
+                                return tQuest.sIcon.c_str();
+                }
+    return nullptr;
+}
+extern "C" const char* IBLIS_ModBountyIcon(int nChoice)
+{
+    return State().bActive ? BountyIcon(nChoice, nullptr, nullptr) : nullptr;
+}
 // One of them on the log: to the event's player (nAct 0), or to everyone in the act
 static void BountyShow(const IblisQuestSide& tSide, int nAct, int nPanel, int nState, int nTitle, int nText, int nDone, int nNeed, int bTell)
 {
@@ -12407,6 +12461,9 @@ static void BountyEvent(int nEvent, int nLevelId, int nDifficulty, const char* s
         {
             const ModBountyChoice& tChoice = pBounties->aList[i].aFrom[aNow[i].nChoice];
             const bool bDone = aNow[i].nDone >= aNow[i].nNeed;
+            int nPicture = 0;
+            BountyIcon(0, &tChoice, &nPicture);
+            tSide.pfnPanel(tSide.pGame, tSide.pPlayer, PanelEntryOf(pBounties->aList[i].sQuest), 6, nPicture, 0, 0, 0);   // 0730
             BountyShow(tSide, 0, PanelEntryOf(pBounties->aList[i].sQuest), bDone ? 3 : 1, BountyString(tChoice.sTitle), bDone ? 0 : BountyString(tChoice.sText), aNow[i].nDone, aNow[i].nNeed, 0);
         }
         BountyShow(tSide, 0, PanelEntryOf(pBounties->sQuest), bAll ? 3 : 1, 0, bAll ? 0 : BountyString(pBounties->sText), nFinished, nAll, bAll ? 0 : 1);
@@ -16561,4 +16618,351 @@ extern "C" int IBLIS_LootEdCategory(int nCategory, char* szOut, int nOut, int* p
     if (pParent)
         *pParent = pData->aCategories[nCategory].nParent;
     return 1;
+}
+
+// ---- Quest pictures from carvings (docs/MODDING.md, "Quest pictures"; engine/patches/0730) ----
+//
+// A quest log picture is a stone arch round a small carving, and its frames are that carving burning to stone. A mod brings the
+// carving alone, a PNG of 49 by 51 (data\global\ui\menu\<icon>.png), and the arch and the fire come from the player's own quest
+// pictures: the arch is what most of them have at each spot, and the fire is how each frame's pixel comes of the first frame's and
+// the stone one's, by least squares over them all. The picture made stays in the cache, named by the carving's bytes.
+namespace
+{
+const int kCarveX = 10, kCarveY = 28, kCarveWidth = 49, kCarveHeight = 51, kQuestWidth = 72, kQuestHeight = 86, kQuestFrames = 28;
+typedef std::vector<unsigned char> QuestFrame;   // kQuestWidth by kQuestHeight, palette indexes
+struct QuestCarver
+{
+    bool bRead = false;
+    std::string sProblem;
+    unsigned char aPalette[768] = {};                    // red, green, blue
+    std::vector<int> aUsed;                              // the colours the shipped pictures have: they are the same in every act
+    std::vector<std::array<double, 5>> aFire[24];        // frames 1 to 23, each spot of the carving: of the begun, of the stone, and a colour
+    QuestFrame aAround[kQuestFrames];                    // the arch, each frame's
+    int anOffset[2] = {};
+    std::map<int, int> aNearest;
+};
+
+std::string ReadGameFile(const std::string& sName)
+{
+    std::string sData;
+    void* hFile = nullptr;
+    if (!SFileOpenFileEx(nullptr, sName.c_str(), 0, &hFile) || !hFile)
+        return sData;
+    const int nSize = SFileGetFileSize(hFile, nullptr);
+    if (nSize > 0 && nSize < (1 << 22))
+    {
+        sData.resize(static_cast<size_t>(nSize));
+        int nRead = 0;
+        if (!SFileReadFile(hFile, &sData[0], nSize, &nRead, nullptr))
+            nRead = 0;
+        sData.resize(static_cast<size_t>(nRead > 0 ? nRead : 0));
+    }
+    SFileCloseFile(hFile);
+    return sData;
+}
+
+// The frames of a quest picture, or none when it isn't one
+std::vector<QuestFrame> QuestFrames(const std::string& sFile, int* pnOffset)
+{
+    std::vector<QuestFrame> aFrames;
+    const unsigned char* p = reinterpret_cast<const unsigned char*>(sFile.data());
+    const size_t nSize = sFile.size();
+    const size_t nCount = nSize >= 24 ? static_cast<size_t>(U32(p + 16)) * U32(p + 20) : 0;
+    if (!nCount || nCount > 64 || nSize < 24 + 4 * nCount)
+        return aFrames;
+    for (size_t i = 0; i < nCount; ++i)
+    {
+        const size_t nAt = U32(p + 24 + 4 * i);
+        if (nAt > nSize || nSize - nAt < 32 || U32(p + nAt + 4) != kQuestWidth || U32(p + nAt + 8) != kQuestHeight || U32(p + nAt + 28) > nSize - nAt - 32)
+            return std::vector<QuestFrame>();
+        pnOffset[0] = static_cast<int>(U32(p + nAt + 12));
+        pnOffset[1] = static_cast<int>(U32(p + nAt + 16));
+        QuestFrame aFrame(kQuestWidth * kQuestHeight, 0);
+        const unsigned char* q = p + nAt + 32;
+        const unsigned char* const pEnd = q + U32(p + nAt + 28);
+        for (int x = 0, y = kQuestHeight - 1; q < pEnd && y >= 0;)
+        {
+            const int n = *q++;
+            if (n == 0x80)
+            {
+                x = 0;
+                --y;
+            }
+            else if (n & 0x80)
+                x += n & 0x7F;
+            else
+                for (int k = 0; k < n && q < pEnd; ++k, ++x, ++q)
+                    if (x < kQuestWidth)
+                        aFrame[static_cast<size_t>(y) * kQuestWidth + x] = *q;
+        }
+        aFrames.push_back(aFrame);
+    }
+    return aFrames;
+}
+
+int CarveNearest(QuestCarver& t, const double* pColour)
+{
+    int an[3];
+    for (int c = 0; c < 3; ++c)
+        an[c] = static_cast<int>(std::min(255.0, std::max(0.0, pColour[c])) + 0.5);
+    const int nKey = (an[0] << 16) | (an[1] << 8) | an[2];
+    const auto it = t.aNearest.find(nKey);
+    if (it != t.aNearest.end())
+        return it->second;
+    int nBest = 1, nLeast = 0x7FFFFFFF;
+    for (int i : t.aUsed)
+    {
+        int nFar = 0;
+        for (int c = 0; c < 3; ++c)
+            nFar += (t.aPalette[i * 3 + c] - an[c]) * (t.aPalette[i * 3 + c] - an[c]);
+        if (nFar < nLeast)
+        {
+            nLeast = nFar;
+            nBest = i;
+        }
+    }
+    return t.aNearest[nKey] = nBest;
+}
+
+QuestCarver& Carver()
+{
+    static QuestCarver t;
+    if (t.bRead)
+        return t;
+    t.bRead = true;
+    const std::string sPalette = ReadGameFile("data\\global\\palette\\ACT1\\pal.dat");   // blue, green, red
+    std::vector<std::vector<QuestFrame>> aAll;
+    for (int nAct = 1; nAct <= 5; ++nAct)
+        for (int nQuest = 1; nQuest <= 6; ++nQuest)
+        {
+            std::vector<QuestFrame> a = QuestFrames(ReadGameFile("data\\global\\ui\\menu\\a" + std::to_string(nAct) + "q" + std::to_string(nQuest) + ".dc6"), t.anOffset);
+            if (a.size() >= 27)
+                aAll.push_back(a);
+        }
+    if (sPalette.size() < 768 || aAll.size() < 12)
+    {
+        t.sProblem = "the game's own quest pictures (data\\global\\ui\\menu\\a1q1.dc6 and on) or its palette can't be read";
+        return t;
+    }
+    for (int i = 0; i < 256; ++i)
+        for (int c = 0; c < 3; ++c)
+            t.aPalette[i * 3 + c] = static_cast<unsigned char>(sPalette[i * 3 + 2 - c]);
+    const int n = static_cast<int>(aAll.size());
+    bool abUsed[256] = {};
+    for (const auto& aFrames : aAll)
+        for (int f = 0; f < 27; ++f)
+            for (unsigned char nColour : aFrames[f])
+                abUsed[nColour] = true;
+    for (int i = 1; i < 256; ++i)
+        if (abUsed[i])
+            t.aUsed.push_back(i);
+    const auto Colour = [&](int nPicture, int f, int nSpot, int c) { return static_cast<int>(t.aPalette[aAll[nPicture][f][nSpot] * 3 + c]); };
+    // the arch: at each spot the picture nearest to what most have there; clear where most are
+    const std::vector<QuestFrame> aDone = QuestFrames(ReadGameFile("data\\global\\ui\\menu\\questdone.dc6"), t.anOffset);
+    std::vector<int> aValues(static_cast<size_t>(n));
+    for (int f = 0; f < 27; ++f)
+    {
+        t.aAround[f].assign(kQuestWidth * kQuestHeight, 0);
+        for (int nSpot = 0; nSpot < kQuestWidth * kQuestHeight; ++nSpot)
+        {
+            int nClear = 0, anMiddle[3], nBest = -1, nLeast = 0x7FFFFFFF;
+            for (int k = 0; k < n; ++k)
+                nClear += !aAll[k][f][nSpot];
+            if (nClear * 2 > n)
+                continue;
+            for (int c = 0; c < 3; ++c)
+            {
+                for (int k = 0; k < n; ++k)
+                    aValues[k] = Colour(k, f, nSpot, c);
+                std::nth_element(aValues.begin(), aValues.begin() + n / 2, aValues.end());
+                anMiddle[c] = aValues[n / 2];
+            }
+            for (int k = 0; k < n; ++k)
+            {
+                int nFar = 0;
+                for (int c = 0; c < 3; ++c)
+                    nFar += (Colour(k, f, nSpot, c) - anMiddle[c]) * (Colour(k, f, nSpot, c) - anMiddle[c]);
+                if (aAll[k][f][nSpot] && nFar < nLeast)
+                {
+                    nLeast = nFar;
+                    nBest = k;
+                }
+            }
+            t.aAround[f][nSpot] = aAll[nBest][f][nSpot];
+        }
+    }
+    t.aAround[27] = !aDone.empty() ? aDone[0] : t.aAround[24];
+    // the fire
+    for (int f = 1; f < 24; ++f)
+        t.aFire[f].resize(kCarveWidth * kCarveHeight);
+    for (int y = 0; y < kCarveHeight; ++y)
+        for (int x = 0; x < kCarveWidth; ++x)
+        {
+            const int nSpot = (kCarveY + y) * kQuestWidth + kCarveX + x;
+            double m[5][5 + 23] = {};   // the equations of the 23 frames, solved together
+            const double afHold[5] = { 40, 40, 1e-3, 1e-3, 1e-3 };
+            for (int i = 0; i < 5; ++i)
+                m[i][i] = afHold[i];
+            for (int k = 0; k < n; ++k)
+                for (int c = 0; c < 3; ++c)
+                {
+                    double v[5] = { static_cast<double>(Colour(k, 0, nSpot, c)), static_cast<double>(Colour(k, 24, nSpot, c)), 0, 0, 0 };
+                    v[2 + c] = 1;
+                    for (int i = 0; i < 5; ++i)
+                    {
+                        if (v[i] == 0)
+                            continue;
+                        for (int j = 0; j < 5; ++j)
+                            m[i][j] += v[i] * v[j];
+                        for (int f = 1; f < 24; ++f)
+                            m[i][4 + f] += v[i] * Colour(k, f, nSpot, c);
+                    }
+                }
+            for (int i = 0; i < 5; ++i)
+            {
+                const double fPivot = m[i][i];   // never 0: the matrix is positive, by afHold
+                for (int j = i; j < 28; ++j)
+                    m[i][j] /= fPivot;
+                for (int k = 0; k < 5; ++k)
+                {
+                    const double fBy = m[k][i];
+                    if (k != i && fBy != 0)
+                        for (int j = i; j < 28; ++j)
+                            m[k][j] -= fBy * m[i][j];
+                }
+            }
+            for (int f = 1; f < 24; ++f)
+                for (int i = 0; i < 5; ++i)
+                    t.aFire[f][static_cast<size_t>(y) * kCarveWidth + x][i] = m[i][4 + f];
+        }
+    return t;
+}
+
+// The whole picture, a DC6 of 28 frames: 0 begun, 1 to 24 burning to stone, 25 pressed, 26 not begun, 27 the stone one pressed
+std::string CarvedPicture(QuestCarver& t, const std::vector<unsigned char>& aRgba)
+{
+    std::string sFile, sBody;
+    PutLe32(sFile, 6);
+    PutLe32(sFile, 1);
+    PutLe32(sFile, 0);
+    PutLe32(sFile, 0xEEEEEEEE);
+    PutLe32(sFile, 1);
+    PutLe32(sFile, kQuestFrames);
+    for (int f = 0; f < kQuestFrames; ++f)
+    {
+        QuestFrame aFrame = t.aAround[f];
+        for (int y = 0; y < kCarveHeight; ++y)
+            for (int x = 0; x < kCarveWidth; ++x)
+            {
+                // pressed: a pixel down and to the left
+                const bool bPressed = f == 25 || f == 27;
+                const int nX = bPressed ? std::min(x + 1, kCarveWidth - 1) : x, nY = bPressed ? std::max(y - 1, 0) : y;
+                const unsigned char* p = &aRgba[(static_cast<size_t>(nY) * kCarveWidth + nX) * 4];
+                const double fGrey = .299 * p[0] + .587 * p[1] + .114 * p[2], fStone = std::min(255.0, fGrey * 1.12);
+                double af[3];
+                for (int c = 0; c < 3; ++c)
+                {
+                    const double fBegun = p[c] * .92;
+                    if (f >= 1 && f < 24)
+                    {
+                        const std::array<double, 5>& a = t.aFire[f][static_cast<size_t>(y) * kCarveWidth + x];
+                        af[c] = a[0] * fBegun + a[1] * fStone + a[2 + c];
+                    }
+                    else
+                        af[c] = f == 24 ? fStone : f == 26 ? fGrey * .42 : f == 27 ? fStone * .9 : fBegun;
+                }
+                aFrame[static_cast<size_t>(kCarveY + y) * kQuestWidth + kCarveX + x] = static_cast<unsigned char>(CarveNearest(t, af));
+            }
+        std::string sData;
+        for (int y = kQuestHeight - 1; y >= 0; --y)   // DC6 rows run bottom to top
+        {
+            const unsigned char* pRow = &aFrame[static_cast<size_t>(y) * kQuestWidth];
+            int nEnd = kQuestWidth;
+            while (nEnd && !pRow[nEnd - 1])
+                --nEnd;
+            for (int x = 0; x < nEnd;)
+            {
+                int nTo = x;
+                while (nTo < nEnd && nTo - x < 127 && !pRow[nTo] == !pRow[x])
+                    ++nTo;
+                sData += static_cast<char>(pRow[x] ? nTo - x : 0x80 | (nTo - x));
+                if (pRow[x])
+                    sData.append(reinterpret_cast<const char*>(pRow + x), static_cast<size_t>(nTo - x));
+                x = nTo;
+            }
+            sData += static_cast<char>(0x80);
+        }
+        const std::uint32_t nAt = 24 + 4 * kQuestFrames + static_cast<std::uint32_t>(sBody.size());
+        PutLe32(sFile, nAt);
+        PutLe32(sBody, 0);
+        PutLe32(sBody, kQuestWidth);
+        PutLe32(sBody, kQuestHeight);
+        PutLe32(sBody, static_cast<std::uint32_t>(t.anOffset[0]));
+        PutLe32(sBody, static_cast<std::uint32_t>(t.anOffset[1]));
+        PutLe32(sBody, 0);
+        PutLe32(sBody, nAt + 32 + static_cast<std::uint32_t>(sData.size()) + 3);
+        PutLe32(sBody, static_cast<std::uint32_t>(sData.size()));
+        sBody += sData;
+        sBody.append(3, static_cast<char>(0xEE));
+    }
+    return sFile + sBody;
+}
+}
+
+// Before the quest log loads the picture szIcon (its name in data\global\ui\menu): when the mods bring it as a carving, <szIcon>.png,
+// and not as a .dc6, the whole picture is made of it, once, and read from then on where the .dc6 is asked for (IBLIS_ModFindFile).
+extern "C" void IBLIS_ModCarvedIcon(const char* szIcon)
+{
+    if (!State().bActive || !szIcon || !*szIcon)
+        return;
+    const std::string sKey = Lower(std::string("data\\global\\ui\\menu\\") + szIcon);
+    char szPath[MAX_PATH];
+    void* hArchive = nullptr;
+    if (IBLIS_ModFindFile((sKey + ".dc6").c_str(), szPath, sizeof(szPath), &hArchive))   // the mods' own, or already made
+        return;
+    std::string sPng;
+    for (auto it = State().aMods.rbegin(); it != State().aMods.rend() && sPng.empty(); ++it)
+    {
+        Mod& tMod = **it;
+        const std::string sName = sKey + ".png";
+        if (tMod.eKind == Mod::Mpq)
+            sPng = ReadMpqFile(tMod, sName.c_str());
+        else if (tMod.eKind == Mod::Folder)
+            sPng = FolderHasFile(tMod, sName) ? ReadDiskFile(tMod.sPath + sName) : "";
+        else if (tMod.aZip.count(sName))
+        {
+            const std::string sOut = Unpack(tMod, sName, tMod.aZip[sName]);
+            sPng = sOut.empty() ? "" : ReadDiskFile(sOut);
+        }
+    }
+    if (sPng.empty())
+        return;
+    int nWidth = 0, nHeight = 0;
+    std::vector<unsigned char> aRgba;
+    std::string sError;
+    if (!DecodePng(sPng, nWidth, nHeight, aRgba, sError))
+        Fail("The quest picture " + sKey + ".png " + sError + ".");
+    if (nWidth != kCarveWidth || nHeight != kCarveHeight)
+        Fail("The quest picture " + sKey + ".png is " + std::to_string(nWidth) + "x" + std::to_string(nHeight) + "; a carving is 49x51.");
+    char szLocal[MAX_PATH];
+    const DWORD nLocal = GetEnvironmentVariableA("LOCALAPPDATA", szLocal, MAX_PATH);
+    // the 1 is this maker's version: raised when what it makes changes
+    const std::string sOut = (nLocal && nLocal < MAX_PATH ? std::string(szLocal) + "\\IblisEngine\\ModCache\\" : ExeFolder() + "ModCache\\") + "carvings\\1-"
+        + Hex(Fnv64(sPng.data(), sPng.size(), 0xCBF29CE484222325ull), 16) + ".dc6";
+    if (ReadDiskFile(sOut).empty())
+    {
+        QuestCarver& tCarver = Carver();
+        if (!tCarver.sProblem.empty())
+        {
+            if (State().bLog)
+                AppendFile(State().sBase + "ModLog.txt", "  " + sKey + ".png: " + tCarver.sProblem + "\r\n");
+            return;
+        }
+        if (!MakeFolders(sOut) || !WriteDiskFile(sOut, CarvedPicture(tCarver, aRgba)))
+            return;
+        if (State().bLog)
+            AppendFile(State().sBase + "ModLog.txt", "  quest picture made from " + sKey + ".png\r\n");
+    }
+    std::lock_guard<std::mutex> tGuard(gtCarvedLock);
+    gaCarved[sKey + ".dc6"] = sOut;
 }

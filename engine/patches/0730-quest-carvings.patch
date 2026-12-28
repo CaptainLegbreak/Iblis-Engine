@@ -1,0 +1,41 @@
+diff -ruN a/Source/D2Client/UI/QuestLog.cpp b/Source/D2Client/UI/QuestLog.cpp
+--- a/Source/D2Client/UI/QuestLog.cpp
++++ b/Source/D2Client/UI/QuestLog.cpp
+@@ -126,6 +126,8 @@
+     void* pCel;
+ } gaIblisPanel[24];
+ static int gnIblisPanel = -1;
++extern "C" const char* IBLIS_ModBountyIcon(int nChoice);   // Iblis Engine: a bounty's own picture (0730)
++extern "C" void IBLIS_ModCarvedIcon(const char* szIcon);   // and one made from a mod's carving (0730)
+ static int ganIblisPanelCount[24][2];   // how far along each is, and of how many (0712)
+ #include "IblisMode.h"
+ 
+@@ -201,6 +203,20 @@
+         ganIblisPanelCount[nEntry][1] = nLast;
+         return;
+     }
++    if (nState == 6)   // its picture: the bounty drawn for it (0730)
++    {
++        const char* szIcon = IBLIS_ModBountyIcon(nText);
++        if (szIcon && szIcon != t.szIcon)
++        {
++            t.szIcon = szIcon;
++            if (t.pCel)
++            {
++                ARCHIVE_FreeClientCellFile(t.pCel);
++                t.pCel = 0;
++            }
++        }
++        return;
++    }
+     t.nState = nState;
+     t.nText = nText;
+     t.nLast = nLast;
+@@ -234,6 +250,7 @@
+         if (!t.pCel)
+         {
+             char szPath[260];
++            IBLIS_ModCarvedIcon(t.szIcon);   // 0730
+             sprintf(szPath, "%s\\ui\\menu\\%s", gszDataGlobal, t.szIcon);
+             t.pCel = ARCHIVE_LoadClientCellFile(szPath, 0);
+         }
