@@ -1,0 +1,547 @@
+diff -ruN a/Source/D2Client/GAME/View.cpp b/Source/D2Client/GAME/View.cpp
+--- a/Source/D2Client/GAME/View.cpp	2026-12-28 03:09:14.097746721 -0800
++++ b/Source/D2Client/GAME/View.cpp	2026-12-28 02:28:41.366597678 -0800
+@@ -6,6 +6,7 @@
+ 
+ #include "D2MissileIds.h"
+ #include "D2LevelIds.h"
++#include "IblisWild.h"   // Iblis Engine (0721)
+ #include "D2Client.h"
+ #include "D2ClientFuncs.h"
+ #include "D2Constants.h"
+@@ -458,7 +459,7 @@
+         VIEW_DrawStarfield();
+     }
+ 
+-    if (DUNGEON_GetLevelIdFromRoom(pRoom) == LEVEL_ROCKYSUMMIT)
++    if (IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)) == LEVEL_ROCKYSUMMIT)   // Iblis Engine (0721): a mod's summit too
+     {
+         VIEW_DrawSummitBackdrop(pPlayer);
+     }
+diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
+--- a/Source/D2Client/UNIT/Missile.cpp	2026-12-28 03:09:14.562877917 -0800
++++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-28 02:28:41.368230140 -0800
+@@ -23,6 +23,7 @@
+ #include "D2ClientGfx.h"
+ #include "D2ClientTypes.h"
+ #include "D2LevelIds.h"
++#include "IblisWild.h"   // Iblis Engine (0721)
+ #include "D2SoundEnvironTxt.h"
+ #include "FogApi.h"
+ #include "D2CommonApi.h"
+@@ -1805,7 +1806,7 @@
+     int nLevelId = 0;
+     if (pOwner)
+     {
+-        nLevelId = DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pOwner));
++        nLevelId = IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pOwner)));   // Iblis Engine (0721)
+     }
+     switch (nLevelId)
+     {
+diff -ruN a/Source/D2Client/Unknown_0046ACE0.cpp b/Source/D2Client/Unknown_0046ACE0.cpp
+--- a/Source/D2Client/Unknown_0046ACE0.cpp	2026-12-28 03:09:12.756640086 -0800
++++ b/Source/D2Client/Unknown_0046ACE0.cpp	2026-12-28 02:28:41.366325371 -0800
+@@ -3,6 +3,7 @@
+ #include "D2ObjectIds.h"
+ #include "D2MissileIds.h"
+ #include "D2LevelIds.h"
++#include "IblisWild.h"   // Iblis Engine (0721)
+ #include "D2Client.h"
+ #include "D2ClientFuncs.h"
+ #include "D2Structs.h"
+@@ -859,7 +860,7 @@
+     {
+         return;
+     }
+-    switch (DUNGEON_GetLevelIdFromRoom(pRoom))
++    switch (IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)))   // Iblis Engine (0721): a mod's throne room too
+     {
+     case LEVEL_THRONEOFDESTRUCTION:
+     case LEVEL_THEWORLDSTONECHAMBER:
+diff -ruN a/Source/D2Common/DRLG/DrlgActivate.cpp b/Source/D2Common/DRLG/DrlgActivate.cpp
+--- a/Source/D2Common/DRLG/DrlgActivate.cpp	2026-12-28 03:09:13.049572318 -0800
++++ b/Source/D2Common/DRLG/DrlgActivate.cpp	2026-12-28 02:28:41.364577863 -0800
+@@ -1,4 +1,5 @@
+ #include "D2LevelIds.h"
++#include "IblisWild.h"   // Iblis Engine (0721)
+ #include "D2Win32Base.h"
+ #include "D2StormLink.h"
+ #include "D2CmpCache.h"
+@@ -553,7 +554,7 @@
+     {
+         return 0;
+     }
+-    if (nLevelId == LEVEL_ROCKYSUMMIT)
++    if (IBLIS_DungeonLike(nLevelId) == LEVEL_ROCKYSUMMIT)
+     {
+         return 0;
+     }
+diff -ruN a/Source/D2Common/DRLG/Maze.cpp b/Source/D2Common/DRLG/Maze.cpp
+--- a/Source/D2Common/DRLG/Maze.cpp	2026-12-28 03:09:14.697152275 -0800
++++ b/Source/D2Common/DRLG/Maze.cpp	2026-12-28 02:30:37.609605863 -0800
+@@ -247,6 +247,7 @@
+ 
+ static void DRLGMAZE_PlaceAct5TempleStuff(D2DrlgLevelStrc* pLevel);
+ 
++D2LevelsTxt* __stdcall DATATBLS_GetLevelsTxtRecord(int nLevelId);
+ static void DRLGMAZE_PlaceAct5BaalStuff(D2DrlgLevelStrc* pLevel);
+ 
+ static void DRLGMAZE_PlaceAct1Barracks(D2DrlgLevelStrc* pLevel); // 0x00673120
+@@ -1485,11 +1486,12 @@
+ }
+ 
+ // 0x006730B0
++D2LevelsTxt* __stdcall DATATBLS_GetLevelsTxtRecord(int nLevelId);
+ static void DRLGMAZE_PlaceAct5BaalStuff(D2DrlgLevelStrc* pLevel)
+ {
+     int nRand = MAZE_RollSeed(&pLevel->pSeed) & 3;
+     DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct5BaalPrevIds[nRand], &nRand);
+-    if (pLevel->eLevelId == LEVEL_THEWORLDSTONEKEEPLEV2)
++    if (IBLIS_DungeonLike(pLevel->eLevelId) == LEVEL_THEWORLDSTONEKEEPLEV2 && DATATBLS_GetLevelsTxtRecord(pLevel->eLevelId)->nWaypoint != 255)   // Iblis Engine (0721)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct5BaalNextIds[nRand], &nRand);
+     }
+diff -ruN a/Source/D2Common/DRLG/OutSiege.cpp b/Source/D2Common/DRLG/OutSiege.cpp
+--- a/Source/D2Common/DRLG/OutSiege.cpp	2026-12-28 03:09:14.697727368 -0800
++++ b/Source/D2Common/DRLG/OutSiege.cpp	2026-12-28 02:28:41.365463041 -0800
+@@ -1,5 +1,6 @@
+ #include "IblisInset.h"
+ #include "D2LevelIds.h"
++#include "IblisWild.h"   // Iblis Engine (0721)
+ #include "D2DrlgPresets.h"
+ #include "D2DrlgRooms.h"
+ #include "D2Common.h"
+@@ -249,6 +250,8 @@
+ int IBLIS_WeatherLevel(int nLevelId)
+ {
+     const D2LevelDefBin* pDef = nLevelId > 136 ? DATATBLS_GetLevelDefRecord(nLevelId) : 0;
++    if (IBLIS_DungeonLike(nLevelId) == LEVEL_ROCKYSUMMIT)   // 0721
++        return LEVEL_ROCKYSUMMIT;
+     if (!pDef || pDef->dwLevelType < 29 || pDef->dwLevelType > 31)
+         return nLevelId;
+     return pDef->dwLevelType == 31 && pDef->dwSubType == 11 ? LEVEL_TUNDRAWASTELANDS : LEVEL_ARREATPLATEAU;
+diff -ruN a/Source/D2Common/ENVIRONMENT/Env.cpp b/Source/D2Common/ENVIRONMENT/Env.cpp
+--- a/Source/D2Common/ENVIRONMENT/Env.cpp	2026-12-28 03:09:14.597619841 -0800
++++ b/Source/D2Common/ENVIRONMENT/Env.cpp	2026-12-28 02:28:41.365789748 -0800
+@@ -1,4 +1,5 @@
+ #include "D2LevelIds.h"
++#include "IblisWild.h"   // Iblis Engine (0721)
+ extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
+ #include "D2Common.h"
+ #include "D2CommonInternal.h"
+@@ -76,7 +77,7 @@
+ // 0x0061BB60
+ static inline void __stdcall ENVIRONMENT_ApplyArreatSummitLightColor(D2DrlgEnvironmentStrc* pEnvironment, int nLevelId)
+ {
+-    if (nLevelId == 0x78)
++    if (IBLIS_DungeonLike(nLevelId) == 0x78)   // Iblis Engine (0721): a mod's summit too
+     {
+         pEnvironment->nRed = 0xF5;
+         pEnvironment->nGreen = 0xF0;
+@@ -123,7 +124,7 @@
+     }
+     else if (!pEnvironment->bEclipse)
+     {
+-        if (nLevelId == LEVEL_ROCKYSUMMIT)
++        if (IBLIS_DungeonLike(nLevelId) == LEVEL_ROCKYSUMMIT)
+         {
+             pEnvironment->nIntensity = 200;
+         }
+diff -ruN a/Source/D2Game/Ai/AiBaal.cpp b/Source/D2Game/Ai/AiBaal.cpp
+--- a/Source/D2Game/Ai/AiBaal.cpp	2026-12-26 16:38:18.085808858 -0800
++++ b/Source/D2Game/Ai/AiBaal.cpp	2026-12-28 02:28:41.368873983 -0800
+@@ -1,6 +1,7 @@
+ #include "D2StateIds.h"
+ #include "D2SkillIds.h"
+ #include "D2LevelIds.h"
++#include "IblisWild.h"   // Iblis Engine (0721)
+ #include "D2StatIds.h"
+ #include "D2Game.h"
+ #include "D2GameTypes.h"
+@@ -756,7 +757,7 @@
+     if ((!pTarget ? 6 : pTarget->dwUnitType) == 0)
+     {
+         D2UnitStrc* pObject = SUNIT_GetServerUnit(pGame, 2, PLAYER_GetUniqueIdFromPlayerData(pTarget));
+-        if (pObject && DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pObject)) == LEVEL_THEWORLDSTONECHAMBER)
++        if (pObject && IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pObject))) == LEVEL_THEWORLDSTONECHAMBER)
+         {
+             if (!pAiCmd || UNITS_GetDistanceToCoordinates(pObject, pAiCmd->nCmdParam[1], pAiCmd->nCmdParam[2]) < 75)
+                 bInCloseRange = 1;
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-28 03:09:14.586158317 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-28 02:28:41.372679670 -0800
+@@ -3118,11 +3118,12 @@
+ }
+ 
+ // 0x005AD930
++int IBLIS_BaalPortals(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom);   // Iblis Engine (0721): Quests/a5q6.cpp
+ static inline void MISSMODE_BaalFxOpenPortal(D2GameStrc* pGame, D2UnitStrc* pMissile)
+ {
+     MISSILE_SetTargetX(pMissile, 1);
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pMissile);
+-    if (QUESTS_CheckNotIntroQuest(pGame, QUEST_A5Q6_BAAL))
++    if (!IBLIS_BaalPortals(pGame, pRoom) && QUESTS_CheckNotIntroQuest(pGame, QUEST_A5Q6_BAAL))   // Iblis Engine (0721)
+     {
+         ACT5Q6_SpawnTyrael(pGame, pRoom, pMissile);
+     }
+@@ -6404,7 +6405,7 @@
+     {
+         MISSILE_SetTargetX(pMissile, 1);
+         D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pMissile);
+-        if (QUESTS_CheckNotIntroQuest(pGame, 36))
++        if (!IBLIS_BaalPortals(pGame, pRoom) && QUESTS_CheckNotIntroQuest(pGame, 36))   // Iblis Engine (0721)
+         {
+             ACT5Q6_SpawnTyrael(pGame, pRoom, pMissile);
+         }
+diff -ruN a/Source/D2Game/Quests/QUESTS.CPP b/Source/D2Game/Quests/QUESTS.CPP
+--- a/Source/D2Game/Quests/QUESTS.CPP	2026-12-28 03:09:14.485565870 -0800
++++ b/Source/D2Game/Quests/QUESTS.CPP	2026-12-28 02:37:44.361734322 -0800
+@@ -10,6 +10,7 @@
+ #include "D2ObjectIds.h"
+ #include "D2MonsterIds.h"
+ #include "D2LevelIds.h"
++#include "IblisWild.h"   // Iblis Engine (0721)
+ #include "D2StatIds.h"
+ #include "D2ObjModes.h"
+ #include "D2ItemModes.h"
+@@ -1076,9 +1077,12 @@
+     }
+ }
+ 
++int IBLIS_SummitMessage(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned short nMessage);   // Iblis Engine (0721): a5q5.cpp
+ // 0x005443B0
+ void __fastcall QUESTS_NPCMessage(D2GameStrc* pGame, D2UnitStrc* pPlayer, int dwNPCGUID, unsigned short nMessage)
+ {
++    if (IBLIS_SummitMessage(pGame, pPlayer, nMessage))   // Iblis Engine (0721): the altar of a mod's summit
++        return;
+     D2QuestArgStrc tArgs;
+     tArgs.pGame = pGame;
+     tArgs.nEvent = QUESTEVENT_SCROLLMESSAGE;
+@@ -2210,7 +2214,7 @@
+ // 0x00545B80
+ int __fastcall QUESTS_LevelWarpCheck(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nSourceLevel, int nTargetLevel)
+ {
+-    switch (nTargetLevel)
++    switch (IBLIS_DungeonLike(nTargetLevel))   // Iblis Engine (0721)
+     {
+     case LEVEL_DURIELSLAIR:
+         return ACT2Q6_IsDurielsLairClosed(pGame, pPlayer);
+@@ -2220,7 +2224,7 @@
+ 
+     case LEVEL_GLACIALCAVESLEV1:
+     case LEVEL_THEWORLDSTONEKEEPLEV1:
+-        if (nSourceLevel != LEVEL_ROCKYSUMMIT)
++        if (IBLIS_DungeonLike(nSourceLevel) != LEVEL_ROCKYSUMMIT)
+         {
+             return 0;
+         }
+diff -ruN a/Source/D2Game/Quests/a5q5.cpp b/Source/D2Game/Quests/a5q5.cpp
+--- a/Source/D2Game/Quests/a5q5.cpp	2026-12-28 03:09:12.774749418 -0800
++++ b/Source/D2Game/Quests/a5q5.cpp	2026-12-28 02:37:44.362265645 -0800
+@@ -4,6 +4,7 @@
+ #include "D2StateIds.h"
+ #include "D2MonsterIds.h"
+ #include "D2LevelIds.h"
++#include "IblisWild.h"   // Iblis Engine (0721)
+ #include "D2StatIds.h"
+ #include "D2Game.h"
+ #include "D2Structs.h"
+@@ -804,7 +805,7 @@
+     D2QuestDataStrc* pQuestData = QUESTS_GetQuestData(pGame, QUEST_A5Q5_ANCIENTS);
+     D2_ASSERT(pQuestData, 725);
+ 
+-    if (STATLIST_GetUnitBaseStat(pUnit, STAT_LEVEL, 0) < 20 * (pGame->nDifficulty + 1) || DUNGEON_GetLevelIdFromRoom(pRoom) != LEVEL_ROCKYSUMMIT)
++    if (STATLIST_GetUnitBaseStat(pUnit, STAT_LEVEL, 0) < 20 * (pGame->nDifficulty + 1) || IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)) != LEVEL_ROCKYSUMMIT)
+     {
+         return 0;
+     }
+@@ -853,6 +854,49 @@
+     }
+ }
+ 
++// Iblis Engine (0721): in a mod's game mode the Ancients stand on a summit of its own, and who fights them there does it for their quest no more than
++// one who has done it before does
++extern "C" int IBLIS_ModActTown(int nAct);
++static int IBLIS_IsModSummit(D2UnitStrc* pUnit)
++{
++    return pUnit && pUnit->nAct > 4 && IBLIS_ModActTown(pUnit->nAct) > 0;
++}
++int IBLIS_SummitMessage(D2GameStrc* pGame, D2UnitStrc* pPlayer, unsigned short nMessage)   // they have spoken from the altar: the fight begins
++{
++    D2QuestDataStrc* pQuestData = nMessage == 20002 && IBLIS_IsModSummit(pPlayer) ? QUESTS_GetQuestData(pGame, QUEST_A5Q5_ANCIENTS) : 0;
++    if (!pQuestData)
++        return 0;
++    D2QuestArgStrc tArgs;
++    memset(&tArgs, 0, sizeof(tArgs));
++    tArgs.pGame = pGame;
++    tArgs.nEvent = QUESTEVENT_SCROLLMESSAGE;
++    tArgs.pPlayer = pPlayer;
++    tArgs.nMessageIndex = nMessage;
++    const unsigned char bNotIntro = pQuestData->bNotIntro;
++    pQuestData->bNotIntro = 0;
++    ACT5Q5_Callback11_ScrollMessage(pQuestData, &tArgs);
++    pQuestData->bNotIntro = bNotIntro;
++    return 1;
++}
++void IBLIS_AncientKilled(D2GameStrc* pGame, D2UnitStrc* pTarget, D2UnitStrc* pKiller)
++{
++    if (pTarget->dwClassId < MONSTER_ANCIENTBARB1 || pTarget->dwClassId > MONSTER_ANCIENTBARB3)
++        return;
++    D2QuestDataStrc* pQuestData = QUESTS_GetQuestData(pGame, QUEST_A5Q5_ANCIENTS);
++    if (!pQuestData)
++        return;
++    D2QuestArgStrc tArgs;
++    memset(&tArgs, 0, sizeof(tArgs));
++    tArgs.pGame = pGame;
++    tArgs.nEvent = QUESTEVENT_MONSTERKILLED;
++    tArgs.pTarget = pTarget;
++    tArgs.pPlayer = pKiller && pKiller->dwUnitType == UNIT_PLAYER ? pKiller : 0;
++    const unsigned char bNotIntro = pQuestData->bNotIntro;
++    pQuestData->bNotIntro = 0;
++    ACT5Q5_Callback08_MonsterKilled(pQuestData, &tArgs);
++    pQuestData->bNotIntro = bNotIntro;
++}
++
+ // 0x0058C9A0
+ void __fastcall ACT5Q5_Callback08_MonsterKilled(D2QuestDataStrc* pQuestData, D2QuestArgStrc* pQuestArg)
+ {
+@@ -1006,7 +1050,7 @@
+ void __fastcall ACT5Q5_OnPortalOpened(D2GameStrc* pGame, D2UnitStrc* pUnit)
+ {
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
+-    if (DUNGEON_GetLevelIdFromRoom(pRoom) != LEVEL_ROCKYSUMMIT)
++    if (IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)) != LEVEL_ROCKYSUMMIT)
+     {
+         return;
+     }
+@@ -1027,7 +1071,7 @@
+ void __fastcall ACT5Q5_OnPortalClosed(D2GameStrc* pGame, D2UnitStrc* pUnit)
+ {
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
+-    if (DUNGEON_GetLevelIdFromRoom(pRoom) != LEVEL_ROCKYSUMMIT)
++    if (IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)) != LEVEL_ROCKYSUMMIT)
+     {
+         return;
+     }
+@@ -1101,6 +1145,8 @@
+ int __fastcall ACT5Q5_IsArreatSummitClosed(D2GameStrc* pGame, D2UnitStrc* pUnit, int nTargetLevel)
+ {
+     D2QuestDataStrc* pQuestData = QUESTS_GetQuestData(pGame, 0x23);
++    if (IBLIS_IsModSummit(pUnit))   // Iblis Engine (0721): the way is shut while they fight
++        return ((D2Act5Quest5Strc*)pQuestData->pQuestDataEx)->bAncientsActivated && ((D2Act5Quest5Strc*)pQuestData->pQuestDataEx)->nAncientsAlive;
+     if (!pQuestData->bNotIntro)
+     {
+         return 0;
+@@ -1220,7 +1266,7 @@
+         return;
+     }
+ 
+-    if (((D2Act5Quest5Strc*)pQuestData->pQuestDataEx)->bQuestCompletedBefore)
++    if (((D2Act5Quest5Strc*)pQuestData->pQuestDataEx)->bQuestCompletedBefore || IBLIS_IsModSummit(pOp->pObject))   // Iblis Engine (0721)
+     {
+         UNITS_ChangeAnimMode(pOp->pObject, 2);
+     }
+@@ -1239,7 +1285,7 @@
+         return 0;
+     }
+ 
+-    if (DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPortal)) == LEVEL_ROCKYSUMMIT)
++    if (IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPortal))) == LEVEL_ROCKYSUMMIT)
+     {
+         PLAYER_RemoveTownPortal(pGame, pUnit);
+     }
+@@ -1265,7 +1311,7 @@
+             return 0;
+         }
+ 
+-        if (!pQuestData->bNotIntro)
++        if (!pQuestData->bNotIntro || IBLIS_IsModSummit(pOp->hPlayer))   // Iblis Engine (0721)
+         {
+             if (pQuestDataEx->nActivePortalCount > 0)
+             {
+@@ -1310,6 +1356,14 @@
+     D2QuestDataStrc* pQuestData = QUESTS_GetQuestData(pOp->pGame, 0x23);
+     if (pQuestData)
+     {
++        if (IBLIS_IsModSummit(pOp->hPlayer))   // Iblis Engine (0721): open, but for the fight
++        {
++            if (ACT5Q5_IsArreatSummitClosed(pOp->pGame, pOp->hPlayer, 0))
++                SUNIT_AttachSound(pOp->hPlayer, 19, pOp->hPlayer);
++            else
++                D2GAME_WarpPlayerToTile(pOp);
++            return 0;
++        }
+         D2BitBufferStrc* pQuestFlags = PLAYER_GetQuestFlags(pOp->pGame, pOp->hPlayer);
+         if (!QUESTRECORD_GetQuestState(pQuestFlags, pQuestData->eFilter, 0) && !QUESTRECORD_GetQuestState(pQuestFlags, pQuestData->eFilter, 1))
+         {
+@@ -1347,7 +1401,7 @@
+ int __fastcall ACT5Q5_UnitIterate_CountLivingPlayers(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pData)
+ {
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
+-    if (!pRoom || DUNGEON_GetLevelIdFromRoom(pRoom) != LEVEL_ROCKYSUMMIT)
++    if (!pRoom || IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)) != LEVEL_ROCKYSUMMIT)
+     {
+         return 0;
+     }
+@@ -1365,13 +1419,13 @@
+ void __fastcall ACT5Q5_OnPlayerDied(D2GameStrc* pGame, D2UnitStrc* pUnit)
+ {
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
+-    if (!pRoom || DUNGEON_GetLevelIdFromRoom(pRoom) != LEVEL_ROCKYSUMMIT)
++    if (!pRoom || IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)) != LEVEL_ROCKYSUMMIT)
+     {
+         return;
+     }
+ 
+     D2QuestDataStrc* pQuestData = QUESTS_GetQuestData(pGame, 0x23);
+-    if (!pQuestData || !pQuestData->bNotIntro)
++    if (!pQuestData || !pQuestData->bNotIntro && !IBLIS_IsModSummit(pUnit))   // Iblis Engine (0721)
+     {
+         return;
+     }
+@@ -1414,6 +1468,11 @@
+     D2Act5Quest5Strc* pQuestDataEx = (D2Act5Quest5Strc*)QUESTS_GetQuestData(pOp->pGame, 0x23)->pQuestDataEx;
+     pQuestDataEx->bSummitDoorInitialized = 1;
+     pQuestDataEx->nSummitDoorGUID = UNITS_GetUnitId(pOp->pObject);
++    if (IBLIS_IsModSummit(pOp->pObject))   // Iblis Engine (0721): stands open
++    {
++        UNITS_ChangeAnimMode(pOp->pObject, 0);
++        return;
++    }
+     UNITS_ChangeAnimMode(pOp->pObject, pQuestDataEx->nSummitDoorObjectMode);
+     if (!pQuestDataEx->bAncientsDefeated && pQuestDataEx->nSummitDoorObjectMode != 2)
+     {
+@@ -1432,6 +1491,14 @@
+     }
+ 
+     D2Act5Quest5Strc* pQuestDataEx = (D2Act5Quest5Strc*)pQuestData->pQuestDataEx;
++    if (IBLIS_IsModSummit(pOp->hPlayer))   // Iblis Engine (0721)
++    {
++        if (ACT5Q5_IsArreatSummitClosed(pOp->pGame, pOp->hPlayer, 0))
++            SUNIT_AttachSound(pOp->hPlayer, 19, pOp->hPlayer);
++        else
++            D2GAME_WarpPlayerToTile(pOp);
++        return 0;
++    }
+     switch (UNITS_GetAnimMode(pOp->hObject))
+     {
+     case 0:
+diff -ruN a/Source/D2Game/Quests/a5q6.cpp b/Source/D2Game/Quests/a5q6.cpp
+--- a/Source/D2Game/Quests/a5q6.cpp	2026-12-28 03:09:12.774859847 -0800
++++ b/Source/D2Game/Quests/a5q6.cpp	2026-12-28 02:28:54.932739894 -0800
+@@ -1,6 +1,7 @@
+ #include "D2GameEvents.h"
+ #include "D2MonsterIds.h"
+ #include "D2LevelIds.h"
++#include "IblisWild.h"   // Iblis Engine (0721)
+ #include "D2Game.h"
+ #include "D2Structs.h"
+ #include "D2Path.h"
+@@ -510,6 +511,57 @@
+     return 0;
+ }
+ 
++// Iblis Engine (0721): Baal in a mod's game mode. His portal leads between the levels of its act that are like his throne room and the Worldstone
++// Chamber; his death does nothing for his quest, and where Tyrael would come a portal to the mode's town opens beside each player there
++extern "C" int IBLIS_ModActTown(int nAct);
++extern "C" int IBLIS_ModLevelTown(int nLevelId);
++static int IBLIS_ModLevelLike(int nLike, int nAct)
++{
++    for (int nLevel = 137; nLevel < 256; ++nLevel)
++    {
++        const int* pnDungeon = IBLIS_ModDungeon(nLevel);
++        if (pnDungeon && pnDungeon[0] == nLike && DRLG_GetActNoFromLevelId(nLevel) == nAct)
++            return nLevel;
++    }
++    return 0;
++}
++static int IBLIS_ModChamberTown(D2ActiveRoomStrc* pRoom)
++{
++    const int nLevelId = pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0;
++    if (nLevelId <= 136 || IBLIS_DungeonLike(nLevelId) != LEVEL_THEWORLDSTONECHAMBER)
++        return 0;
++    const int nTown = IBLIS_ModActTown(DRLG_GetActNoFromLevelId(nLevelId));   // 0 where the act is no mode
++    return nTown > 0 && IBLIS_ModLevelTown(nLevelId) ? IBLIS_ModLevelTown(nLevelId) : nTown;
++}
++void IBLIS_BaalKilled(D2GameStrc* pGame, D2UnitStrc* pTarget)
++{
++    if (pTarget->dwClassId != MONSTER_BAALCRAB || IBLIS_ModChamberTown(UNITS_GetRoom(pTarget)) <= 0)
++        return;
++    QUESTS_TriggerFX(pGame, FX_ID);
++    D2UnitStrc* pMissile = D2GAME_CreateMissile(pGame, pTarget, 0, 1, DEATH_MISSILE, CLIENTS_GetUnitX(pTarget), CLIENTS_GetUnitY(pTarget));
++    if (pMissile)
++        DUNGEON_ToggleHasPortalFlag(UNITS_GetRoom(pMissile), 0);
++}
++static int __fastcall IBLIS_BaalPortal(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pData)
++{
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
++    const int nTown = IBLIS_ModChamberTown(pRoom);
++    if (nTown > 0)
++    {
++        D2CoordStrc pCoord;
++        UNITS_GetCoords(pUnit, &pCoord);
++        D2GAME_CreatePortalObject(pGame, pUnit, pRoom, pCoord.nX, pCoord.nY, nTown, 0, 59, 0);
++    }
++    return 0;
++}
++int IBLIS_BaalPortals(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom)
++{
++    if (IBLIS_ModChamberTown(pRoom) <= 0)
++        return 0;
++    SUNIT_IterateUnitsOfType(pGame, 0, 0, IBLIS_BaalPortal);
++    return 1;
++}
++
+ // 0x0058E6A0
+ int __fastcall OBJECTS_OperateFunction70_BaalPortal(D2ObjOperateFnStrc* pOp, int nOperate)
+ {
+@@ -525,6 +577,14 @@
+         return 0;
+     }
+ 
++    if (pOp->hPlayer->nAct > 4)   // Iblis Engine (0721)
++    {
++        const int bThrone = IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)) == LEVEL_THRONEOFDESTRUCTION;
++        const int nTo = IBLIS_ModLevelLike(bThrone ? LEVEL_THEWORLDSTONECHAMBER : LEVEL_THRONEOFDESTRUCTION, pOp->hPlayer->nAct);
++        if (nTo && (!bThrone || ((D2Act5Quest6Strc*)pQuestData->pQuestDataEx)->bWorldStoneChamberOpen == 1))
++            LEVEL_WarpUnit(pOp->pGame, pOp->hPlayer, nTo, bThrone ? 11 : 0);
++        return 0;
++    }
+     if (DUNGEON_GetLevelIdFromRoom(pRoom) == LEVEL_THRONEOFDESTRUCTION)
+     {
+         if (((D2Act5Quest6Strc*)pQuestData->pQuestDataEx)->bWorldStoneChamberOpen == 1)
+diff -ruN a/Source/D2Game/UNIT/SUnit.cpp b/Source/D2Game/UNIT/SUnit.cpp
+--- a/Source/D2Game/UNIT/SUnit.cpp	2026-12-28 03:09:14.695455166 -0800
++++ b/Source/D2Game/UNIT/SUnit.cpp	2026-12-28 02:28:41.369343766 -0800
+@@ -3,6 +3,7 @@
+ #include "D2StateIds.h"
+ #include "D2MonsterIds.h"
+ #include "D2LevelIds.h"
++#include "IblisWild.h"   // Iblis Engine (0721)
+ #include "D2StatIds.h"
+ #include "D2Game.h"
+ #include "D2Constants.h"
+@@ -2149,7 +2150,8 @@
+     if (!pFreeRoom) return;
+     int nOldLevel = DUNGEON_GetLevelIdFromRoom(pOldRoom);
+     int nNewLevel = DUNGEON_GetLevelIdFromRoom(pFreeRoom);
+-    if (nNewLevel == 73 || nNewLevel == 128 || nNewLevel == 132 || nNewLevel == 118 || nNewLevel == 100)
++    const int nNewLike = IBLIS_DungeonLike(nNewLevel);   // Iblis Engine (0721): a mod's summit and keep too
++    if (nNewLevel == 73 || nNewLike == 128 || nNewLike == 132 || nNewLike == 118 || nNewLevel == 100)
+         if (QUESTS_LevelWarpCheck(ptGame,hUnit,nOldLevel,nNewLevel)) return;
+     int nX = point.nX;
+     int nY = point.nY;
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-28 03:09:14.661672349 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-28 02:28:41.370956016 -0800
+@@ -2950,6 +2950,10 @@
+             IBLIS_CountessKilled(pGame, pDefender);
+             void IBLIS_AndarielKilled(D2GameStrc* pGame, D2UnitStrc* pTarget);   // Iblis Engine (0709)
+             IBLIS_AndarielKilled(pGame, pDefender);
++            void IBLIS_AncientKilled(D2GameStrc* pGame, D2UnitStrc* pTarget, D2UnitStrc* pKiller);   // Iblis Engine (0721)
++            IBLIS_AncientKilled(pGame, pDefender, pAttacker);
++            void IBLIS_BaalKilled(D2GameStrc* pGame, D2UnitStrc* pTarget);
++            IBLIS_BaalKilled(pGame, pDefender);
+         }
+         IBLIS_ColossalDeath(pGame, pDefender);   // Iblis Engine: a mod's Colossal Ancient falling (D2R); nothing for 1.14d's monsters
+         MONSTERUNIQUE_IblisHeraldKill(pGame, pDefender, pAttacker);   // Iblis Engine: the Herald trigger (0143); nothing without Herald tiers
