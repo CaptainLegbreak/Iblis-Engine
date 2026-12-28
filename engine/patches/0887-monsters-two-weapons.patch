@@ -1,0 +1,243 @@
+diff -ruN a/Source/D2Client/UNIT/Item.cpp b/Source/D2Client/UNIT/Item.cpp
+--- a/Source/D2Client/UNIT/Item.cpp	2026-12-27 22:05:11.903990037 -0800
++++ b/Source/D2Client/UNIT/Item.cpp	2026-12-27 22:04:43.145087978 -0800
+@@ -417,6 +417,7 @@
+ }
+ 
+ // 0x004C0D20
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
+ static void __stdcall ITEM_ApplyItemStats(D2UnitStrc* pItem, D2UnitStrc* pUnit, int bForce)
+ {
+     D2ItemsTxt* pItemsTxtRecord;
+@@ -455,7 +456,7 @@
+         return;
+     }
+ 
+-    if (GetUnitType(pUnit) == 0)
++    if (GetUnitType(pUnit) == 0 || GetUnitType(pUnit) == 1 && IBLIS_ModRotw())   // Iblis Engine (0887): a monster's too (Debug 91923 0x140650F10)
+     {
+         D2UnitStrc* pLeftHand = INVENTORY_GetLeftHandWeapon(GetInventory(pUnit));
+         if (UNITS_CanDualWield(pUnit))
+diff -ruN a/Source/D2Common/UNITS/Units.cpp b/Source/D2Common/UNITS/Units.cpp
+--- a/Source/D2Common/UNITS/Units.cpp	2026-12-27 22:05:12.298938612 -0800
++++ b/Source/D2Common/UNITS/Units.cpp	2026-12-27 22:04:43.141929113 -0800
+@@ -2419,6 +2419,91 @@
+ }
+ 
+ // 0x00623990
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++int __stdcall UNITS_CanDualWield(D2UnitStrc* pUnit);   // 0x006235A0
++
++// Iblis Engine (engine/patches/0887): the next frame of the running animation with an event, or nFrame when there is none
++// (Debug 91923 0x1409DCB60).
++static int UNITS_IblisNextEventFrame(D2UnitStrc* pUnit, int nFrame)
++{
++    if (pUnit->pAnimSeq)
++    {
++        const int nCount = (int)(pUnit->dwSeqFrameCount >> 8);
++        for (int i = nFrame + 1; i < nCount; ++i)
++        {
++            if (pUnit->pAnimSeq[i].nEvent)
++                return i;
++        }
++        return nFrame;
++    }
++
++    const D2AnimDataRecordStrc* pAnimData = pUnit->pAnimData;
++    const int nCount = !pAnimData ? 0 : (int)pAnimData->dwFrames < 144 ? (int)pAnimData->dwFrames : 144;
++    for (int i = nFrame + 1; i < nCount; ++i)
++    {
++        if (pAnimData->pFrameFlags[i])
++            return i;
++    }
++    return nFrame;
++}
++
++// Iblis Engine (engine/patches/0887): the weapon a monster with two weapons strikes with in D2R's mode (Debug 91923 0x1409FD420,
++// 0x140A06570): a plain blow, or a skill that takes both in turn (skills.txt weapsel 3), uses the first until the swing's
++// last event frame and the second there. A hand without a weapon strikes with none. 1 when the rule applies, the weapon in *ppWeapon.
++extern "C" int IBLIS_MonsterHandWeapon(D2UnitStrc* pUnit, D2UnitStrc** ppWeapon)
++{
++    if (!pUnit || pUnit->dwUnitType != UNIT_MONSTER || !pUnit->pInventory || !IBLIS_ModRotw() || !UNITS_CanDualWield(pUnit))
++        return 0;
++
++    D2SkillStrc* pSkill = SKILLS_GetUsedSkillFromSkillList(pUnit->pSkills);
++    D2SkillsTxt* pSkillsTxtRecord = pSkill ? SKILLS_GetSkillsTxtRecordFromSkill(pSkill) : 0;
++    if (pSkill && !pSkillsTxtRecord)
++        return 0;
++
++    D2UnitStrc* pFirst = INVENTORY_GetCompositItem(pUnit->pInventory, 5);
++    D2UnitStrc* pSecond = INVENTORY_GetCompositItem(pUnit->pInventory, 6);
++    if (pFirst && !ITEMSIsA(pFirst, 0x2D))
++        pFirst = 0;
++    if (pSecond && !ITEMSIsA(pSecond, 0x2D))
++        pSecond = 0;
++
++    int bSecond;
++    switch (pSkillsTxtRecord ? pSkillsTxtRecord->nWeapSel : 3)
++    {
++    case 1:
++        bSecond = 1;
++        break;
++
++    case 2:
++        bSecond = !pFirst || (pSecond && (SKILLS_GetFlags(pSkill) & 0x2000));
++        break;
++
++    case 3:
++        if (ITEMS_CheckUnitFlagEx(pUnit, 0x4000000))
++        {
++            bSecond = ((pUnit->dwSeqFrame >> 8) % 2) != 0;
++        }
++        else
++        {
++            const int nFrame = (int)(pUnit->pAnimSeq ? pUnit->dwSeqFrame : pUnit->nSeqCurrentFramePrecise) >> 8;
++            bSecond = UNITS_IblisNextEventFrame(pUnit, nFrame) <= nFrame;
++        }
++        break;
++
++    case 4:
++        *ppWeapon = 0;
++        return 1;
++
++    default:
++        bSecond = !pFirst;
++        break;
++    }
++
++    D2UnitStrc* pWeapon = bSecond ? pSecond : pFirst;
++    *ppWeapon = pWeapon && ITEMS_CanBeEquipped(pWeapon) ? pWeapon : 0;
++    return 1;
++}
++
+ D2UnitStrc* __stdcall UNITS_GetWeaponForSkill(D2UnitStrc* pUnit, int a2)
+ {
+     D2UnitStrc* pItem;
+@@ -2433,6 +2518,12 @@
+ 
+     INVENTORY_GetEquippedWeapon(pInventory, &pItem, &nBodyLoc, &bIsLeftHandItem);
+ 
++    D2UnitStrc* pHandWeapon;
++    if (IBLIS_MonsterHandWeapon(pUnit, &pHandWeapon))   // Iblis Engine (0887)
++    {
++        return pHandWeapon;
++    }
++
+     if (UNITS_CanDualWield(pUnit))
+     {
+         D2SkillStrc* pSkill = SKILLS_GetUsedSkillFromSkillList(pUnit->pSkills);
+@@ -3143,7 +3234,8 @@
+     {
+         if (pPrimaryWeapon && STATLIST_GetOwner(pPrimaryWeapon, 0))
+         {
+-            STATLIST_MergeStatLists(pUnit, pPrimaryWeapon, 1);
++            // Iblis Engine (0887): a monster's empty hand counts neither weapon (Debug 91923 0x1409FD3D0)
++            STATLIST_MergeStatLists(pUnit, pPrimaryWeapon, !(pUnit->dwUnitType == UNIT_MONSTER && IBLIS_ModRotw()));
+         }
+     }
+     else if (pWeapon == pPrimaryWeapon)
+@@ -3777,7 +3869,8 @@
+ // faster attack rate of the one weapon that is merged, and adds the mean of the two weapons' own speeds less that of the
+ // weapon in place 4, whichever is merged, so it mattered which hand held which. D2R works the whole rate out with each weapon
+ // in hand and takes the mean, for a skill that uses both (skills.txt weapsel above 1); any other blow goes by its own
+-// weapon. A player's only: the shadows' are 1.14d's.
++// weapon. A monster's (0887) counts so too, and a plain blow of it with two event frames (0x1409DCC30); its empty hand
++// counts as one without a weapon.
+ static int UNITS_IblisRateWith(D2UnitStrc* pUnit, D2UnitStrc* pWeapon, D2UnitStrc* pOther)
+ {
+     if (pWeapon && STATLIST_GetOwner(pWeapon, 0))
+@@ -3791,11 +3884,22 @@
+ {
+     D2SkillStrc* pSkill = SKILLS_GetUsedSkillFromSkillList(pUnit->pSkills);
+     D2SkillsTxt* pSkillsTxtRecord = pSkill ? SKILLS_GetSkillsTxtRecordFromSkill(pSkill) : 0;
+-    if (!pSkillsTxtRecord || pSkillsTxtRecord->nWeapSel <= 1 || STATES_IsUnitShapeShifted(pUnit))
++    const int bMonster = pUnit->dwUnitType == UNIT_MONSTER;   // 0887
++    if (!pSkillsTxtRecord && bMonster)
++    {
++        const int nEvent = UNITS_IblisNextEventFrame(pUnit, 0);
++        if (UNITS_IblisNextEventFrame(pUnit, nEvent) == nEvent)
++            return nRate;
++    }
++    else if (!pSkillsTxtRecord || pSkillsTxtRecord->nWeapSel <= 1 || STATES_IsUnitShapeShifted(pUnit))
+         return nRate;
+     D2UnitStrc* pFirst = INVENTORY_GetCompositItem(pUnit->pInventory, 5);
+     D2UnitStrc* pSecond = INVENTORY_GetCompositItem(pUnit->pInventory, 6);
+-    if (!pFirst || !pSecond || !ITEMSIsA(pFirst, 0x2D) || !ITEMSIsA(pSecond, 0x2D) || !ITEMS_CanBeEquipped(pFirst) || !ITEMS_CanBeEquipped(pSecond))
++    if (pFirst && (!ITEMSIsA(pFirst, 0x2D) || !ITEMS_CanBeEquipped(pFirst)))
++        pFirst = 0;
++    if (pSecond && (!ITEMSIsA(pSecond, 0x2D) || !ITEMS_CanBeEquipped(pSecond)))
++        pSecond = 0;
++    if (!bMonster && (!pFirst || !pSecond))
+         return nRate;
+     const int nFirst = UNITS_IblisRateWith(pUnit, pFirst, pSecond);
+     const int nSecond = UNITS_IblisRateWith(pUnit, pSecond, pFirst);
+@@ -3912,7 +4016,7 @@
+         UNITS_MergeDualWieldWeaponStatLists(pUnit, 1);
+         const int nFasterAttackRate = UNITS_GetAnimStatBasePercentage(pUnit, 0);
+         int nRate = nFasterAttackRate + STATLIST_UnitGetStatValue(pUnit, STAT_ATTACKRATE, 0);
+-        if (pUnit->dwUnitType == UNIT_PLAYER && IBLIS_ModRotw())   // Iblis Engine (0879)
++        if ((pUnit->dwUnitType == UNIT_PLAYER || pUnit->dwUnitType == UNIT_MONSTER) && IBLIS_ModRotw())   // Iblis Engine (0879, 0887)
+         {
+             if (UNITS_CanDualWield(pUnit) && pUnit->pInventory)
+                 nRate = UNITS_IblisDualWieldRate(pUnit, nRate);
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-27 22:05:12.260464140 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-27 22:04:43.144502187 -0800
+@@ -85,6 +85,7 @@
+ 
+ struct D2CoordStrc;
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
+ struct D2HirelingTxt;
+ 
+ struct D2StatStrc;
+@@ -1247,7 +1248,7 @@
+ 
+     const int nUnitType = pUnit ? pUnit->dwUnitType : UNIT_INVALID;
+     D2UnitStrc* pLeftHandWeapon = 0;
+-    if (nUnitType == 0)
++    if (nUnitType == 0 || nUnitType == 1 && IBLIS_ModRotw())   // Iblis Engine (0887): a monster's first weapon counts too (Debug 91923 0x140C6C720)
+     {
+         pLeftHandWeapon = INVENTORY_GetLeftHandWeapon(GetUnitInventory(pUnit));
+     }
+@@ -1417,7 +1418,7 @@
+         ITEMS_UpdateSets(pTarget, pItem, 1, 0);
+     const int nTargetType = pTarget ? pTarget->dwUnitType : UNIT_INVALID;
+     D2UnitStrc* pLeftWeapon = 0;
+-    if (nTargetType == 0)
++    if (nTargetType == 0 || nTargetType == 1 && IBLIS_ModRotw())   // Iblis Engine (0887)
+         pLeftWeapon = INVENTORY_GetLeftHandWeapon(GetUnitInventory(pTarget));
+     if (!ITEMS_CheckItemFlag(pItem, 0x100, 0x3D8, ".\\ITEMS\\ItemMode.cpp") || bUpdateStatList)
+         STATLIST_ExpireUnitStatlist(pTarget, pItem);
+diff -ruN a/Source/D2Game/PLAYER/Player.cpp b/Source/D2Game/PLAYER/Player.cpp
+--- a/Source/D2Game/PLAYER/Player.cpp	2026-12-27 10:47:37.662873729 -0800
++++ b/Source/D2Game/PLAYER/Player.cpp	2026-12-27 22:04:43.142345099 -0800
+@@ -1042,9 +1042,18 @@
+ 
+ struct D2SkillStrc;
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++extern "C" int IBLIS_MonsterHandWeapon(D2UnitStrc* pUnit, D2UnitStrc** ppWeapon);   // Iblis Engine (0887): D2Common UNITS/Units.cpp
++
+ // 0x00535BC0
+ D2UnitStrc* __fastcall PLAYER_GetWeaponForSkill(D2UnitStrc* pUnit)
+ {
++    D2UnitStrc* pHandWeapon;
++    if (IBLIS_MonsterHandWeapon(pUnit, &pHandWeapon))   // Iblis Engine (0887)
++    {
++        return pHandWeapon;
++    }
++
+     if (!pUnit)
+     {
+         return 0;
+@@ -1154,7 +1163,8 @@
+             {
+                 if (STATLIST_GetOwner(pLeftHandWeapon, 0))
+                 {
+-                    STATLIST_MergeStatLists(pAttacker, pLeftHandWeapon, 1);
++                    // Iblis Engine (0887): a monster's empty hand counts neither weapon (Debug 91923 0x140BE2AE0)
++                    STATLIST_MergeStatLists(pAttacker, pLeftHandWeapon, !(pAttacker->dwUnitType == UNIT_MONSTER && IBLIS_ModRotw()));
+                 }
+             }
+         }
