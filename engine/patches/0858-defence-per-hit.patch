@@ -1,0 +1,22 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-27 19:48:03.059801215 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-27 19:48:00.197935518 -0800
+@@ -1322,13 +1322,17 @@
+     }
+ }
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
+ // 0x0057B7A0
+ static inline void SUNITDMG_ApplyDamageTargetAc(D2UnitStrc* pAttacker, D2UnitStrc* pDefender)
+ {
+     const int nValue = STATLIST_UnitGetItemStatOrSkillStatValue(pAttacker, 0x78, 0);
+     if (nValue)
+     {
+-        int nNew = STATLIST_UnitGetStatValue(pDefender, STAT_ARMORCLASS, 0) + nValue;
++        // Iblis Engine (engine/patches/0858): in D2R's mode the change is to the monster's own defence (Debug 91923 0x140C26060).
++        // 1.14d takes the defence with its auras' and curses' part in it and writes that as its own, which counts them again each hit
++        int nNew = (IBLIS_ModRotw() ? STATLIST_GetUnitBaseStat(pDefender, STAT_ARMORCLASS, 0) : STATLIST_UnitGetStatValue(pDefender, STAT_ARMORCLASS, 0)) + nValue;
+         if (nNew < 0)
+         {
+             nNew = 0;
