@@ -6483,8 +6483,8 @@ static void NumberAddedRows(const std::string& sTable, const std::vector<std::st
                 aRow[nColumn] = std::to_string(nId);
             }
     }
-    if (bLevels && nIndex > 255)
-        Fail("levels.txt has " + std::to_string(nIndex) + " levels; the game has room for 255.");
+    if (bLevels && nIndex > 512)   // 0 is none; a mod's areas have the numbers from 512 (Include/IblisWild.h, IBLIS_FIRST_AREA_REGION)
+        Fail("levels.txt has " + std::to_string(nIndex - 1) + " levels; the game has room for 511.");
 }
 
 // ---- Characters and their mods (E2) ----
