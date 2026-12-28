@@ -1,0 +1,23 @@
+diff -ruN a/Source/D2Common/UNITS/Units.cpp b/Source/D2Common/UNITS/Units.cpp
+--- a/Source/D2Common/UNITS/Units.cpp	2026-12-27 21:26:28.336254151 -0800
++++ b/Source/D2Common/UNITS/Units.cpp	2026-12-27 21:26:25.100324238 -0800
+@@ -2701,6 +2701,8 @@
+ }
+ 
+ // 0x00622870
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
+ int __stdcall UNITS_GetMeleeRange(D2UnitStrc* hUnit)
+ {
+     if (!hUnit) { FOG_DisplayHalt("", FOG_GetReturnAddress(), 0x11be); exit(-1); }
+@@ -2725,6 +2727,10 @@
+             return 0;
+         }
+         range = ITEMS_GetMeleeRange(weapon);
++        // Iblis Engine (engine/patches/0878): the Warlock, whose weapon floats before him, reaches 2 further (Debug 91923
++        // 0x1409FDC90)
++        if (hUnit->dwClassId == 7 && IBLIS_ModRotw())
++            range += 2;
+         break;
+     }
+     default:
