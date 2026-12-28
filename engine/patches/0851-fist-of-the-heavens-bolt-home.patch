@@ -1,0 +1,50 @@
+diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
+--- a/Source/D2Client/UNIT/Missile.cpp	2026-12-27 19:00:01.738823099 -0800
++++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-27 18:59:57.993099674 -0800
+@@ -7377,6 +7377,7 @@
+  return 0;
+ }
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
+ // 0x004CFFA0
+ int __fastcall MISSILE_HitScanCallback(void* pArgument, D2UnitStrc* pUnit)
+ {
+@@ -7394,6 +7395,9 @@
+     tMissileParams.nSkill = pScanArg->nSkillId;
+     tMissileParams.nSkillLevel = pScanArg->nSkillLevel;
+     tMissileParams.nMissile = pScanArg->nSubMissile;
++    // Iblis Engine (0851): as the server: the bolt for the unit the Fist struck goes to the Paladin
++    if (IBLIS_ModRotw() && pScanArg->pOwner && pUnit == CUNIT_FindClientUnit(MISSILE_GetTargetY(pScanArg->pMissile), MISSILE_GetTargetX(pScanArg->pMissile)))
++        pUnit = pScanArg->pOwner;
+     tMissileParams.nTargetX = UNITS_GetXPositionForceInl(pUnit);
+     tMissileParams.nTargetY = UNITS_GetYPositionForceInl(pUnit);
+     MISSILE_CreateClientMissile(&tMissileParams);
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-27 19:00:01.815195900 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-27 18:57:23.225269930 -0800
+@@ -134,6 +134,7 @@
+     int nLevel;
+     int nParam;
+     int nHitSubMissile;
++    D2UnitStrc* pIblisStruck;   // Iblis Engine (0851): the unit the Fist came down on
+ };
+ 
+ 
+@@ -2405,6 +2406,9 @@
+     missileParams.nSkill = pParams->nSkillId;
+     missileParams.nSkillLevel = pParams->nLevel;
+     missileParams.nMissile = pParams->nHitSubMissile;
++    // Iblis Engine (0851): in D2R the bolt that would go at the unit struck goes to the Paladin (Debug 91923 0x140C3D670)
++    if (IBLIS_ModRotw() && pTarget == pParams->pIblisStruck && pParams->pOwner)
++        pTarget = pParams->pOwner;
+     missileParams.nTargetX = UNITS_GetXPositionInline(pTarget);
+     missileParams.nTargetY = UNITS_GetYPositionInline(pTarget);
+     MISSILES_CreateMissileFromParams(pAuraCallback->pGame, &missileParams);
+@@ -6507,6 +6511,7 @@
+     params.nSkillId = nSkillId;
+     params.nLevel = nLevel;
+     params.nHitSubMissile = pMissilesTxtRecord->wHitSubMissile[0];
++    params.pIblisStruck = pUnit;
+     params.nParam = nParam;
+ 
+     SKILLS_IterateAuraTargets(pGame, pOwner, nX, nY, nAuraRange, nAuraFilter, MISSMODE_FistOfTheHeavensDelay_AuraCallback, &params, 0, ".\\MISSILES\\MissMode.cpp", 0xF65);
