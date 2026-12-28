@@ -1,0 +1,79 @@
+diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 21:17:23.894517472 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 21:17:19.733997923 -0800
+@@ -4202,6 +4202,32 @@
+     return pHerald;
+ }
+ 
++// Iblis Engine (engine/patches/0876): a Herald, or a minion of one, that nobody was near is made again as an ordinary
++// unique monster or minion. D2R marks both when it stores them (Debug 91923 0x140D82490, flags 0x1000 and 0x2000) and
++// gives the new one its tier's boosts (0x140CAB070, 0x140CAAFF0). The tier, 0x8000 for a minion; 0 for any other.
++extern "C" int MONSTERUNIQUE_IblisHeraldMark(D2UnitStrc* pUnit)
++{
++    const int nStat = IBLIS_HeraldTierStat();
++    const int nTier = nStat >= 0 && IBLIS_ModRotw() ? STATLIST_UnitGetStatValue(pUnit, nStat, 0) : 0;
++    if (nTier <= 0 || nTier > 0x7FFF)
++        return 0;
++    const int bHerald = IBLIS_STATE_HERALD < sgptDataTables->nStatesTxtRecordCount && STATES_CheckState(pUnit, IBLIS_STATE_HERALD);
++    return bHerald ? nTier : nTier | 0x8000;
++}
++
++extern "C" void MONSTERUNIQUE_IblisRestoreHerald(D2GameStrc* pGame, D2UnitStrc* pUnit, int nMark)
++{
++    const int nTier = nMark & 0x7FFF;
++    int anValues[IBLIS_HERALD_VALUES] = {};
++    if (!nTier || pGame->nDifficulty >= 3 || !IBLIS_TerrorHeraldTier(pGame->nDifficulty, nTier, anValues, IBLIS_HERALD_VALUES))
++        return;
++    const int bMinion = nMark & 0x8000;
++    MONSTERUNIQUE_IblisApplyHeraldTier(pUnit, nTier, anValues[bMinion ? IBLIS_HERALD_MINION_HEALTH : IBLIS_HERALD_HEALTH],
++        anValues[bMinion ? IBLIS_HERALD_MINION_DAMAGE : IBLIS_HERALD_DAMAGE]);
++    if (!bMinion && IBLIS_STATE_HERALD < sgptDataTables->nStatesTxtRecordCount)
++        STATES_ToggleState(pUnit, IBLIS_STATE_HERALD, 1);
++}
++
+ // Iblis Engine: the Herald trigger (docs/HERALDS.md, engine/patches/0143). D2R's code for it is not in the image, so
+ // this is a reconstruction from its data and Blizzard's 3.2 notes: each monster a player (or his minion) kills in a
+ // terrorized zone of a difficulty with Herald tiers counts towards that zone; the game's Herald tier's zone_chance curve
+diff -ruN a/Source/D2Game/UNIT/SUnitInactive.cpp b/Source/D2Game/UNIT/SUnitInactive.cpp
+--- a/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-27 21:17:23.490023767 -0800
++++ b/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-27 21:17:19.734600104 -0800
+@@ -119,6 +119,10 @@
+ 
+ struct D2DynamicPathStrc;
+ 
++// Iblis Engine (0876): a Herald or its minion comes back as one
++extern "C" int MONSTERUNIQUE_IblisHeraldMark(D2UnitStrc* pUnit);   // MONSTER/MonsterUnique.cpp
++extern "C" void MONSTERUNIQUE_IblisRestoreHerald(D2GameStrc* pGame, D2UnitStrc* pUnit, int nMark);
++
+ static int gnInactiveCmdParam1 = -559030611; // 0x007314C0
+ 
+ static int gnInactiveNoXpParam2 = 1; // 0x007314C4
+@@ -732,6 +736,7 @@
+     memset(pNode, 0, sizeof(D2InactiveMonsterNodeStrc));
+ 
+     pNode->nOwnerId = -1;
++    pNode->nIblisHerald = (unsigned short)MONSTERUNIQUE_IblisHeraldMark(pUnit);   // 0876
+     pNode->nX = CLIENTS_GetUnitXInl(pUnit);
+     pNode->nY = CLIENTS_GetUnitYInl(pUnit);
+     pNode->nClassId = pUnit->dwClassId;
+@@ -940,6 +945,8 @@
+             if (unit)
+             {
+                 AIGENERAL_SetAiControlInfo(pGame,unit,node->nOwnerId,1,node->nTypeFlags & 8,node->nTypeFlags & 0x10,node->pMinionList);
++                if (node->nIblisHerald && mode != 12)   // 0876, before its life is set
++                    MONSTERUNIQUE_IblisRestoreHerald(pGame,unit,node->nIblisHerald);
+                 STATLIST_SetUnitStat(unit,STAT_EXPERIENCE,node->nExperience,0);
+                 if ((unsigned int)(pGame->dwGameFrame - node->nGameFrame) >= 7500)
+                 {
+diff -ruN a/Source/Include/D2InactiveUnits.h b/Source/Include/D2InactiveUnits.h
+--- a/Source/Include/D2InactiveUnits.h	2026-12-27 21:17:21.338208748 -0800
++++ b/Source/Include/D2InactiveUnits.h	2026-12-27 21:17:19.731672961 -0800
+@@ -39,7 +39,7 @@
+     unsigned char nMonUMods[9]; // 0x32
+     unsigned char pad0x3B; // 0x3B
+     unsigned short nBossHcIdx; // 0x3C
+-    unsigned short pad0x3E; // 0x3E
++    unsigned short nIblisHerald; // 0x3E, unused in 1.14d. Iblis Engine (engine/patches/0876): a Herald's tier, 0x8000 for its minion
+     int nExperience; // 0x40
+     int nMaxHitpoints; // 0x44
+     int nHitpoints; // 0x48
