@@ -1,0 +1,105 @@
+diff -ruN a/Source/D2Game/Ai/AiThink4.cpp b/Source/D2Game/Ai/AiThink4.cpp
+--- a/Source/D2Game/Ai/AiThink4.cpp	2026-12-27 18:41:24.628997451 -0800
++++ b/Source/D2Game/Ai/AiThink4.cpp	2026-12-27 18:41:05.369525449 -0800
+@@ -8009,6 +8009,37 @@
+ 
+ // 0x005ECC10
+ extern "C" D2UnitStrc* IBLIS_MarkedNear(D2GameStrc* pGame, D2UnitStrc* pPet, int nRange);   // SKILLS/SkillNec.cpp
++// Iblis Engine (0846): the monster its owner last cast Raven at, for D2R's ravens (3.1.1 0x140EEF8C0), while it can be fought and is
++// within the raven's sight (aip5); past that he has none until he casts at another
++extern "C" int IBLIS_CanSelectHostileTarget(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget);   // AiUtil.cpp
++int __stdcall SKILLS_GetParam3(D2SkillStrc* pSkill);
++int __stdcall SKILLS_GetParam4(D2SkillStrc* pSkill);
++void __stdcall SKILLS_SetParam3(D2SkillStrc* pSkill, int nValue);
++static D2UnitStrc* AITHINK_IblisRavenTarget(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pOwner, int nSkillId, int nSight, int* pDistance)
++{
++    if (!IBLIS_ModRotw() || nSkillId < 0)
++    {
++        return 0;
++    }
++    D2SkillStrc* pSkill = SKILLS_GetHighestLevelSkillFromUnitAndId(pOwner, nSkillId);
++    if (!pSkill || SKILLS_GetParam3(pSkill) <= 0)
++    {
++        return 0;
++    }
++    D2UnitStrc* pTarget = SUNIT_GetServerUnit(pGame, SKILLS_GetParam4(pSkill), SKILLS_GetParam3(pSkill) - 1);
++    if (!pTarget)
++    {
++        return 0;
++    }
++    *pDistance = DRLG_UnitEdgeDistance(pUnit, pTarget);
++    if (*pDistance < nSight && IBLIS_CanSelectHostileTarget(pGame, pUnit, pTarget))
++    {
++        return pTarget;
++    }
++    SKILLS_SetParam3(pSkill, 0);
++    return 0;
++}
++
+ void __fastcall AITHINK_Fn107_Raven(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam)
+ {
+     D2AiControlStrc* pAiControl = pAiTickParam->pAiControl;
+@@ -8081,6 +8112,13 @@
+     D2UnitStrc* pTarget = pAiTickParam->pTarget;
+     int bCombat = pAiTickParam->bCombat;
+     int nTargetDistance = pAiTickParam->nTargetDistance;
++    int nSentDistance = 0;
++    if (D2UnitStrc* pSent = AITHINK_IblisRavenTarget(pGame, pUnit, pOwner, pMonStatsTxt->nSkill[0], pMonStatsTxt->wAiParam[4][pGame->nDifficulty], &nSentDistance))
++    {
++        pTarget = pSent;   // Iblis Engine (0846)
++        nTargetDistance = nSentDistance;
++        bCombat = UNITS_IsInMeleeRange(pUnit, pSent, 0);
++    }
+     if (D2UnitStrc* pMarked = IBLIS_MarkedNear(pGame, pUnit, 25))   // Iblis Engine (0474): its owner's mark first
+     {
+         pTarget = pMarked;
+diff -ruN a/Source/D2Game/Ai/AiUtil.cpp b/Source/D2Game/Ai/AiUtil.cpp
+--- a/Source/D2Game/Ai/AiUtil.cpp	2026-12-27 18:41:24.440350270 -0800
++++ b/Source/D2Game/Ai/AiUtil.cpp	2026-12-27 18:41:05.381817153 -0800
+@@ -696,6 +696,12 @@
+     return SUNIT_AreUnitsHostile(pGame, pUnit, pTarget);
+ }
+ 
++// Iblis Engine (0846): the same for AiThink4.cpp's ravens
++extern "C" int IBLIS_CanSelectHostileTarget(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget)
++{
++    return pUnit && pTarget && UNITS_GetRoom(pTarget) && AIUTIL_CanSelectHostileTarget(pGame, pUnit, pTarget);
++}
++
+ // 0x005DCA20
+ static inline int __stdcall AIUTIL_IsHostileTarget(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget)
+ {
+diff -ruN a/Source/D2Game/SKILLS/SkillDruid.cpp b/Source/D2Game/SKILLS/SkillDruid.cpp
+--- a/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-27 18:41:24.408986445 -0800
++++ b/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-27 18:41:05.367417420 -0800
+@@ -275,6 +275,10 @@
+ extern "C" int IBLIS_SkillPassiveCalc(const D2SkillsTxt* pRecord, int nIndex);
+ 
+ // 0x005C6910
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++void __stdcall SKILLS_SetParam3(D2SkillStrc* pSkill, int nValue);
++void __stdcall SKILLS_SetParam4(D2SkillStrc* pSkill, int nValue);
++
+ int __fastcall SKILLS_SrvDo114_Raven(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+@@ -327,6 +331,19 @@
+ 
+     D2GAME_SKILLS_SetSummonBaseStats(pGame, pUnit, pPet, nLevel, nSkillLevel);
+     D2GAME_SetSummonPassiveStats(pGame, pUnit, pPet, nSkillId, nSkillLevel, 0);
++
++    // Iblis Engine (0846): in D2R a cast at a monster sends every raven at it (3.4 0x1404665B0). D2R keeps the target with the player;
++    // here his Raven skill does (its third and fourth parameters: the unit's id and one, and its type), and AITHINK_Fn107_Raven reads it
++    if (IBLIS_ModRotw())
++    {
++        D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
++        D2SkillStrc* pSkill = SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nSkillId);
++        if (pTarget && pSkill)
++        {
++            SKILLS_SetParam3(pSkill, pTarget->dwUnitId + 1);
++            SKILLS_SetParam4(pSkill, pTarget->dwUnitType);
++        }
++    }
+     return 1;
+ }
+ 
