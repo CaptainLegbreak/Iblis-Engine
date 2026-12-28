@@ -1,0 +1,447 @@
+diff -ruN a/Source/D2Common/UNITS/Units.cpp b/Source/D2Common/UNITS/Units.cpp
+--- a/Source/D2Common/UNITS/Units.cpp	2026-12-27 18:54:41.978482627 -0800
++++ b/Source/D2Common/UNITS/Units.cpp	2026-12-27 18:51:47.725705942 -0800
+@@ -480,11 +480,22 @@
+     return SKILLS_GetRightSkillFromSkillList(hUnit->pSkills);
+ }
+ 
++// Iblis Engine (engine/patches/0850): D2R numbers the casts of a game (Debug 91923 0x140B99640); below 0x40000000, where the numbers of
++// the timed skills begin (D2Game/SKILLS/Skills.cpp)
++extern "C" int IBLIS_NextCastId()
++{
++    static int nLast;
++    nLast = nLast >= 0x3FFFFFFF ? 1 : nLast + 1;
++    return nLast;
++}
++
+ // 0x00620210
+ void __stdcall UNITS_SetUsedSkill(D2UnitStrc* hUnit, D2SkillStrc* pUsedSkill)
+ {
+     D2_ASSERT(hUnit, 1619);
+     SKILLS_SetUsedSkillInSkillList(hUnit->pSkills, pUsedSkill);
++    if (pUsedSkill)
++        hUnit->nIblisCastId = IBLIS_NextCastId();   // Iblis Engine (0850)
+ }
+ 
+ // 0x00620250
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-27 18:54:42.264397918 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-27 18:54:00.032120577 -0800
+@@ -4231,8 +4231,10 @@
+ }
+ 
+ // 0x0052C280
++extern "C" void IBLIS_JustHitNewGame(D2GameStrc* pGame);   // Iblis Engine (0850): MISSILES/MissMode.cpp
+ static void GAME_InitGameSeed(D2GameStrc* pGame)
+ {
++    IBLIS_JustHitNewGame(pGame);
+     if (gnInitSeed == -1)
+     {
+         pGame->InitSeed = 0;
+diff -ruN a/Source/D2Game/MISSILES/MissMode.cpp b/Source/D2Game/MISSILES/MissMode.cpp
+--- a/Source/D2Game/MISSILES/MissMode.cpp	2026-12-27 18:54:42.467695440 -0800
++++ b/Source/D2Game/MISSILES/MissMode.cpp	2026-12-27 18:54:36.126694654 -0800
+@@ -3860,6 +3860,135 @@
+     return (pUnit->dwFlags >> 2) & 1;
+ }
+ 
++// Iblis Engine (engine/patches/0850): D2R's next-hit delay (3.4 0x140404CE0 and 0x1402CB400; Debug 91923 0x140C2FB30, 0x1409A1EA0,
++// 0x1409A20F0). 1.14d's is one for all: a unit struck by a missile with NextHit can't be struck by any other such missile, of any skill
++// or player, for its NextDelay frames (STATE_JUSTHIT). D2R's is a cast's own: only the missiles of the same cast wait, so two Tornados,
++// or a Nova and a Shock Wave, each do their damage. Every cast has a number (D2UnitStrc's nIblisCastId): the caster takes it when he
++// begins a skill, his missiles take it from him, and theirs from them. What a cast struck is kept here until the delay is over, its last
++// frame included.
++extern "C" int IBLIS_NextCastId();   // D2Common/UNITS/Units.cpp
++struct IblisJustHitEntry
++{
++    D2GameStrc* pGame;
++    int nCastId;
++    int nUnitType;
++    unsigned int dwUnitId;
++    int nLastFrame;
++};
++enum { IBLIS_JUSTHIT_SIZE = 8192, IBLIS_JUSTHIT_PROBES = 32 };
++static IblisJustHitEntry gaIblisJustHit[IBLIS_JUSTHIT_SIZE];
++
++// the entry of that cast and unit while its delay lasts; or, for ppFree, the place for a new one (one that is over, or the soonest to be)
++static IblisJustHitEntry* IBLIS_JustHitFind(D2GameStrc* pGame, int nCastId, D2UnitStrc* pUnit, IblisJustHitEntry** ppFree)
++{
++    const unsigned int nHash = ((unsigned int)nCastId * 2654435761u ^ pUnit->dwUnitId * 40503u ^ (unsigned int)pUnit->dwUnitType << 7) >> 5;
++    IblisJustHitEntry* pFree = 0;
++    int nFreeLeft = 0;
++    for (int i = 0; i < IBLIS_JUSTHIT_PROBES; ++i)
++    {
++        IblisJustHitEntry* pEntry = &gaIblisJustHit[(nHash + i) % IBLIS_JUSTHIT_SIZE];
++        // how much the place is needed: -1 free or over, 0 another game's (its frame isn't known here), and then this game's by what is left
++        const int nLeft = !pEntry->pGame ? -1 : pEntry->pGame != pGame ? 0 : pEntry->nLastFrame < (int)pGame->dwGameFrame ? -1 : pEntry->nLastFrame - (int)pGame->dwGameFrame + 1;
++        if (nLeft > 0 && pEntry->nCastId == nCastId && pEntry->dwUnitId == pUnit->dwUnitId && pEntry->nUnitType == (int)pUnit->dwUnitType)
++            return pEntry;
++        if (!pFree || nLeft < nFreeLeft)
++        {
++            pFree = pEntry;
++            nFreeLeft = nLeft;
++        }
++    }
++    if (ppFree)
++        *ppFree = pFree;
++    return 0;
++}
++
++static void IBLIS_JustHitTrack(int nCastId, D2UnitStrc* pUnit, int nDelay)
++{
++    D2GameStrc* pGame = SUNIT_GetGameFromUnit(pUnit);
++    IblisJustHitEntry* pFree = 0;
++    if (!pGame || IBLIS_JustHitFind(pGame, nCastId, pUnit, &pFree))
++        return;
++    pFree->pGame = pGame;
++    pFree->nCastId = nCastId;
++    pFree->nUnitType = pUnit->dwUnitType;
++    pFree->dwUnitId = pUnit->dwUnitId;
++    pFree->nLastFrame = pGame->dwGameFrame + nDelay;
++}
++
++// from GAME_InitGameSeed: a new game may be where an ended one was
++extern "C" void IBLIS_JustHitNewGame(D2GameStrc* pGame)
++{
++    for (int i = 0; i < IBLIS_JUSTHIT_SIZE; ++i)
++        if (gaIblisJustHit[i].pGame == pGame)
++            gaIblisJustHit[i].pGame = 0;
++}
++
++extern "C" int IBLIS_JustHit(D2UnitStrc* pSource, D2UnitStrc* pTarget)
++{
++    D2GameStrc* pGame = pSource && pTarget ? SUNIT_GetGameFromUnit(pTarget) : 0;
++    return pGame && IBLIS_JustHitFind(pGame, pSource->nIblisCastId, pTarget, 0) != 0;
++}
++
++static int MISSMODE_JustHit(D2UnitStrc* pMissile, D2UnitStrc* pUnit)
++{
++    return IBLIS_ModRotw() ? IBLIS_JustHit(pMissile, pUnit) : STATES_CheckState(pUnit, STATE_JUSTHIT);
++}
++
++// 1.14d marks the unit struck before the missile's hit function runs, D2R after it (the missile may be gone by then)
++static void __fastcall MISSMODE_SetJustHitState(D2UnitStrc* pMissile, D2UnitStrc* pUnit);
++struct IblisJustHitScope
++{
++    D2UnitStrc* pUnit;
++    int nCastId;
++    int nDelay;
++    IblisJustHitScope(D2UnitStrc* pMissile, D2UnitStrc* pStruck) : pUnit(0), nCastId(0), nDelay(0)
++    {
++        if (!IBLIS_ModRotw())
++        {
++            MISSMODE_SetJustHitState(pMissile, pStruck);
++            return;
++        }
++        D2MissilesTxt* pTxt = pMissile ? SKILLS_GetMissilesTxtRecord(pMissile->dwClassId) : 0;
++        if (pStruck && pTxt && pTxt->nNextHit)
++        {
++            pUnit = pStruck;
++            nCastId = pMissile->nIblisCastId;
++            nDelay = pTxt->nNextDelay;
++        }
++    }
++    ~IblisJustHitScope()
++    {
++        if (pUnit)
++            IBLIS_JustHitTrack(nCastId, pUnit, nDelay);
++    }
++};
++
++// While a missile acts, its owner is in the cast it came from, so that what he makes for it is of that cast
++struct IblisMissileCastScope
++{
++    D2GameStrc* pGame;
++    int nType;
++    int nGUID;
++    int nOld;
++    IblisMissileCastScope(D2GameStrc* pSetGame, D2UnitStrc* pMissile) : pGame(pSetGame), nType(-1), nGUID(-1), nOld(0)
++    {
++        D2UnitStrc* pOwner = pMissile ? SUNIT_GetOwner(pSetGame, pMissile) : 0;
++        if (!pOwner)
++            return;
++        nType = pOwner->dwUnitType;
++        nGUID = pOwner->dwUnitId;
++        nOld = pOwner->nIblisCastId;
++        pOwner->nIblisCastId = pMissile->nIblisCastId;
++    }
++    ~IblisMissileCastScope()
++    {
++        D2UnitStrc* pOwner = nType >= 0 ? SUNIT_GetServerUnit(pGame, nType, nGUID) : 0;
++        if (pOwner)
++            pOwner->nIblisCastId = nOld;
++    }
++};
++
++
+ 
+ extern "C" int IBLIS_IsModTrap(D2UnitStrc* pOwner);   // Iblis Engine: D2Game MissMode.cpp (0378)
+ static int __stdcall MONSTERMODE_CanCollideWithUnit(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit, D2UnitStrc* pOwner, D2MissilesTxt* pMissilesTxtRecord)
+@@ -3874,7 +4003,7 @@
+         return 0;
+     }
+ 
+-    if (pMissilesTxtRecord->nNextHit && STATES_CheckState(pUnit, STATE_JUSTHIT))
++    if (pMissilesTxtRecord->nNextHit && MISSMODE_JustHit(pMissile, pUnit))
+     {
+         return 0;
+     }
+@@ -4277,6 +4406,11 @@
+     D2MissilesTxt* pTxt = pMissile ? SKILLS_GetMissilesTxtRecord(pMissile->dwClassId) : 0;
+     if (!pTxt->nNextHit || !pUnit)
+         return;
++    if (IBLIS_ModRotw())
++    {
++        IBLIS_JustHitTrack(pMissile->nIblisCastId, pUnit, pTxt->nNextDelay);   // Iblis Engine (0850)
++        return;
++    }
+ 
+     D2GameStrc* pGame = SUNIT_GetGameFromUnit(pMissile);
+     const int nDelay = pTxt->nNextDelay + pGame->dwGameFrame;
+@@ -4577,6 +4711,7 @@
+     {
+         return;
+     }
++    IblisMissileCastScope tCast(pGame, pMissile);   // Iblis Engine (0850)
+ 
+     D2MissilesTxt* pMissilesTxtRecord = GetMissilesTxtRecord(pMissile->dwClassId);
+     if (!pMissilesTxtRecord || (short)pMissilesTxtRecord->wSrvDoFunc <= 0 || (short)pMissilesTxtRecord->wSrvDoFunc >= gnMissileSrvDoFuncCount)
+@@ -4693,6 +4828,7 @@
+ // 0x005ADF10
+ int __fastcall MISSMODE_SrvDmgHitHandler(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit, int bForceCollision)
+ {
++    IblisMissileCastScope tCast(pGame, pMissile);   // Iblis Engine (0850)
+     D2MissilesTxt* pTxt;
+     if (!pMissile || pMissile->dwClassId < 0 || pMissile->dwClassId >= sgptDataTables->nMissilesTxtRecordCount)
+         pTxt = 0;
+@@ -4709,7 +4845,7 @@
+ 
+     if (pUnit)
+     {
+-        if ((pTxt->nNextHit && STATES_CheckState(pUnit, STATE_JUSTHIT)) || MISSILE_CheckUnitIfOwner(pMissile, pUnit))
++        if ((pTxt->nNextHit && MISSMODE_JustHit(pMissile, pUnit)) || MISSILE_CheckUnitIfOwner(pMissile, pUnit))
+         {
+             return 1;
+         }
+@@ -4750,7 +4886,7 @@
+ 
+             if (nIblisRoll > 0 || (nIblisRoll < 0 && !SUNITDMG_IsHitSuccessful(pOwner, pUnit, nToHit, 1)))
+             {
+-                MISSMODE_SetJustHitState(pMissile, pUnit);
++                IblisJustHitScope tJustHit(pMissile, pUnit);   // Iblis Engine (0850)
+                 SUNITEVENT_Trigger(pGame, 0, pUnit, pMissile, 0);
+                 if (pTxt->nAlwaysExplode)
+                 {
+@@ -4774,7 +4910,7 @@
+ 
+     if (nPierceFlags & 2)
+     {
+-        MISSMODE_SetJustHitState(pMissile, pUnit);
++        IblisJustHitScope tJustHit(pMissile, pUnit);   // Iblis Engine (0850)
+         SUNITEVENT_Trigger(pGame, 0, pUnit, pMissile, 0);
+         const short nHitFunc = pTxt->wSrvHitFunc;
+         if (nHitFunc > 0 && nHitFunc < gnMissileSrvHitFnCount)
+@@ -4823,6 +4959,7 @@
+ 
+ static inline int __fastcall MISSMODE_SrvDmgHitHandler_005B01F0(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit, int bForceCollision)
+ {
++    IblisMissileCastScope tCast(pGame, pMissile);   // Iblis Engine (0850)
+     D2MissilesTxt* pTxt = 0;
+     if (pMissile)
+     {
+@@ -4839,7 +4976,7 @@
+ 
+     if (pUnit)
+     {
+-        if ((pTxt->nNextHit && STATES_CheckState(pUnit, STATE_JUSTHIT)) || MISSILE_CheckUnitIfOwner(pMissile, pUnit))
++        if ((pTxt->nNextHit && MISSMODE_JustHit(pMissile, pUnit)) || MISSILE_CheckUnitIfOwner(pMissile, pUnit))
+         {
+             return 1;
+         }
+@@ -4880,7 +5017,7 @@
+ 
+             if (nIblisRoll > 0 || (nIblisRoll < 0 && !SUNITDMG_IsHitSuccessful(pOwner, pUnit, nToHit, 1)))
+             {
+-                MISSMODE_SetJustHitState(pMissile, pUnit);
++                IblisJustHitScope tJustHit(pMissile, pUnit);   // Iblis Engine (0850)
+                 SUNITEVENT_Trigger(pGame, 0, pUnit, pMissile, 0);
+                 if (pTxt->nAlwaysExplode)
+                 {
+@@ -4904,7 +5041,7 @@
+ 
+     if (nPierceFlags & 2)
+     {
+-        MISSMODE_SetJustHitState(pMissile, pUnit);
++        IblisJustHitScope tJustHit(pMissile, pUnit);   // Iblis Engine (0850)
+         SUNITEVENT_Trigger(pGame, 0, pUnit, pMissile, 0);
+         const short nHitFunc = pTxt->wSrvHitFunc;
+         if (nHitFunc > 0 && nHitFunc < gnMissileSrvHitFnCount)
+@@ -7384,7 +7521,7 @@
+ //   - when its frames run out or it hits a wall, it turns: the return flag set, its frames (total and left) made the
+ //     time to cover the distance to its owner at its speed, the distance at most 50 ((distance << 16) / (velocity << 4),
+ //     at least 1), its path aimed at its owner (4: no damage, the missile goes on). D2R also gives it a new cast id,
+-//     so it can hit what it hit on the way out again; NextHit and NextDelay do that here. No owner: it ends;
++//     so it can hit what it hit on the way out again (0850). No owner: it ends;
+ //   - on its way back, a unit hit while frames remain takes the damage; a wall or the frames running out end it.
+ //   Before 0255 the engine turned the blade where its frames ran out with its full range again, and ended it at its
+ //   owner.
+@@ -7418,6 +7555,7 @@
+         nFrames = 1;
+     if (nFrames > 0x7FFF)
+         nFrames = 0x7FFF;
++    pMissile->nIblisCastId = IBLIS_NextCastId();   // Iblis Engine (0850): it can hit again on its way back what it hit on its way out
+     pData->nIblisReturn = (pData->nIblisReturn & 8) | 4;   // D2R writes 4 over its +0x30 flags; bit 8 is the hextrigger's
+     MISSILE_SetTotalFrames(pMissile, nFrames);
+     MISSILE_SetCurrentFrame(pMissile, nFrames);
+diff -ruN a/Source/D2Game/MISSILES/Missiles.cpp b/Source/D2Game/MISSILES/Missiles.cpp
+--- a/Source/D2Game/MISSILES/Missiles.cpp	2026-12-27 18:54:42.468863049 -0800
++++ b/Source/D2Game/MISSILES/Missiles.cpp	2026-12-27 18:51:47.726295665 -0800
+@@ -197,6 +197,7 @@
+ }
+ 
+ // 0x0059FA30
++extern "C" int IBLIS_NextCastId();   // Iblis Engine (0850): D2Common/UNITS/Units.cpp
+ D2UnitStrc* __fastcall MISSILES_CreateMissileFromParams(D2GameStrc* pGame, D2MissileStrc* pMissileParams)
+ {
+     int nY;
+@@ -482,6 +483,7 @@
+ 
+     MISSILE_SetSkill(pMissile, pMissileParams->nSkill);
+     MISSILE_SetLevel(pMissile, pMissileParams->nSkillLevel);
++    pMissile->nIblisCastId = pMissileParams->pOwner->nIblisCastId ? pMissileParams->pOwner->nIblisCastId : IBLIS_NextCastId();   // Iblis Engine (0850)
+ 
+     MISSILES_ApplyMissileDamage(pMissileParams->pOrigin, pMissile, pMissileParams->pOwner, pMissileParams->nSkillLevel);
+ 
+diff -ruN a/Source/D2Game/MONSTER/MonsterMode.cpp b/Source/D2Game/MONSTER/MonsterMode.cpp
+--- a/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-27 18:54:42.271663786 -0800
++++ b/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-27 18:51:47.730419433 -0800
+@@ -1626,9 +1626,12 @@
+ 
+ 
+ // 0x005A7670
++extern "C" int IBLIS_NextCastId();   // Iblis Engine (0850): D2Common/UNITS/Units.cpp
+ int __fastcall MONSTERMODE_UpdateAttackOrSkill(D2GameStrc* pGame, D2UnitStrc* pUnit)
+ {
+     D2SkillStrc* pSkill = UNITS_GetUsedSkill(pUnit);
++    if (!pSkill && pUnit)
++        pUnit->nIblisCastId = IBLIS_NextCastId();   // Iblis Engine (0850): a plain attack, which sets no used skill
+     if (pSkill)
+     {
+         const int nFlags = SKILLS_GetFlags(pSkill);
+@@ -2294,6 +2297,8 @@
+ 
+ // 0x005A8730
+ extern "C" int IBLIS_IsModTrap(D2UnitStrc* pOwner);   // Iblis Engine: D2Game MissMode.cpp (0378)
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++extern "C" int IBLIS_JustHit(D2UnitStrc* pSource, D2UnitStrc* pTarget);   // Iblis Engine (0850): MISSILES/MissMode.cpp
+ static int __stdcall MONSTERMODE_CanCollideWithUnit(D2GameStrc* pGame, D2UnitStrc* pMissile, D2UnitStrc* pUnit, D2UnitStrc* pOwner, D2MissilesTxt* pMissilesTxtRecord)
+ {
+     if (!UNITS_IsValidTargetInline(pUnit))
+@@ -2306,7 +2311,7 @@
+         return 0;
+     }
+ 
+-    if (pMissilesTxtRecord->nNextHit && STATES_CheckState(pUnit, STATE_JUSTHIT))
++    if (pMissilesTxtRecord->nNextHit && (IBLIS_ModRotw() ? IBLIS_JustHit(pMissile, pUnit) : STATES_CheckState(pUnit, STATE_JUSTHIT)))   // Iblis Engine (0850)
+     {
+         return 0;
+     }
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 18:54:42.519988715 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 18:52:12.922750670 -0800
+@@ -463,6 +463,7 @@
+ }
+ 
+ // 0x005C30A0
++extern "C" int IBLIS_NextCastId();   // Iblis Engine (0850): D2Common/UNITS/Units.cpp
+ extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
+ int __stdcall UNITS_GetDistanceToOtherUnit(D2UnitStrc* pUnit1, D2UnitStrc* pUnit2);
+ int __stdcall UNITS_TestCollisionBetweenInteractingUnits(D2UnitStrc* pUnit1, D2UnitStrc* pUnit2, unsigned int nCollisionMask);
+@@ -4984,6 +4985,9 @@
+             // 3.4 (0x1404587F0, engine/patches/0263): damage modifier 1 on every blade after the first
+             if (i && pMissile->pMissileData)
+                 pMissile->pMissileData->nIblisLaterHit = 1;
++            // D2R's Param12 of Echoing Strike (engine/patches/0850): each blade is a cast of its own to the next-hit delay
++            if (VIEW_GetMissilesTxtRecord(nMissile) && VIEW_GetMissilesTxtRecord(nMissile)->wSrvHitFunc == 34)
++                pMissile->nIblisCastId = IBLIS_NextCastId();
+             // 3.4 (0x1402DCDD0, engine/patches/0260): calc1 added to the blade's damagepercent (Echoing Strike's
+             // ln12: 30, and 5 more for each level past the first)
+             if (nBladeBonus)
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-27 18:54:42.502566776 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-27 18:51:47.729842752 -0800
+@@ -488,6 +488,34 @@
+ }
+ 
+ // 0x0056B3E0
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++extern "C" int IBLIS_JustHit(D2UnitStrc* pSource, D2UnitStrc* pTarget);   // Iblis Engine (0850): MISSILES/MissMode.cpp
++extern "C" int IBLIS_NextCastId();   // Iblis Engine (0850): D2Common/UNITS/Units.cpp
++
++// Iblis Engine (0850): a unit's cast number for the length of a call, its own back after it
++struct IblisCastScope
++{
++    D2UnitStrc* pUnit;
++    int nOld;
++    IblisCastScope(D2UnitStrc* pSetUnit, int nCastId) : pUnit(pSetUnit), nOld(pSetUnit ? pSetUnit->nIblisCastId : 0)
++    {
++        if (pUnit)
++            pUnit->nIblisCastId = nCastId;
++    }
++    ~IblisCastScope()
++    {
++        if (pUnit)
++            pUnit->nIblisCastId = nOld;
++    }
++};
++
++// The number a timed skill (Hurricane, Thunder Storm, an aura) keeps from run to run: D2R's comes with its event; here it is made of the
++// skill and the unit, above every cast's
++static int IBLIS_TimedCastId(D2UnitStrc* pUnit, int nSkillId)
++{
++    return 0x40000000 | (nSkillId & 0x1FFF) << 16 | (pUnit->dwUnitId & 0x7FFF) << 1 | (pUnit->dwUnitType == UNIT_PLAYER);
++}
++
+ int __fastcall SKILLS_CheckAuraTarget(D2UnitStrc* pUnit, D2UnitStrc* pTarget, unsigned int nAuraFilter)
+ {
+     D2UnitStrc* pAttacker = pUnit;
+@@ -678,7 +706,7 @@
+         }
+     }
+ 
+-    if (nAuraFilter & 0x80000 && STATES_CheckState(pTarget, STATE_JUSTHIT))
++    if (nAuraFilter & 0x80000 && (IBLIS_ModRotw() ? IBLIS_JustHit(pUnit, pTarget) : STATES_CheckState(pTarget, STATE_JUSTHIT)))   // Iblis Engine (0850)
+     {
+         return 0;
+     }
+@@ -4802,6 +4830,9 @@
+         return 0;
+     }
+ 
++    // Iblis Engine (0850): a timed skill's run keeps its number; one an item or an event sets off is a cast of its own
++    IblisCastScope tCast(pUnit, IBLIS_PeriodicSkillDepth() > 0 ? IBLIS_TimedCastId(pUnit, nSkillId) : bSkipSkillCheck ? IBLIS_NextCastId() : pUnit->nIblisCastId);
++
+     int nResult = 0;
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+     if (!pSkillsTxtRecord)
+@@ -5525,6 +5556,7 @@
+     SkillCallback callback = GetSkillCallback(states->callback);
+     if (!callback)
+         return;
++    IblisCastScope tCast(unit, IBLIS_TimedCastId(unit, skill));   // Iblis Engine (0850)
+     callback(game, unit, skill, level);
+ }
+ 
+diff -ruN a/Source/Include/D2Structs.h b/Source/Include/D2Structs.h
+--- a/Source/Include/D2Structs.h	2026-12-27 18:54:40.117688750 -0800
++++ b/Source/Include/D2Structs.h	2026-12-27 18:51:47.723191849 -0800
+@@ -204,7 +204,8 @@
+     int dwLastHitClass; // 0xB0
+     unsigned char unused0xB4[0x4]; // 0xB4
+     unsigned int dwDropItemCode; // 0xB8
+-    unsigned char unused0xBC[0x8]; // 0xBC
++    int nIblisCastId; // 0xBC, unused in 1.14d. Iblis Engine (engine/patches/0850): the number of the cast it is in, or that a missile came from
++    unsigned char unused0xC0[0x4]; // 0xC0
+     unsigned int dwFlags; // 0xC4
+     unsigned int dwFlagEx; // 0xC8
+     void* pUnused0xCC; // 0xCC
