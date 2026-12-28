@@ -1,0 +1,128 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillAss.cpp b/Source/D2Game/SKILLS/SkillAss.cpp
+--- a/Source/D2Game/SKILLS/SkillAss.cpp	2026-12-27 17:48:44.468422648 -0800
++++ b/Source/D2Game/SKILLS/SkillAss.cpp	2026-12-27 17:48:40.439019305 -0800
+@@ -2151,6 +2151,7 @@
+ // before the release (0x140572F2A with 0x14033AA70). Only with a mod's prgchargesconsumed column, so 1.14d's are
+ // unchanged. The mark lives while the do function runs; SUNITDMG_GetResultFlags reads it (UNIT/SUnitDmg.cpp).
+ extern D2UnitStrc* gpIblisChargeHitUnit;
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
+ struct IblisChargeHitScope
+ {
+     D2UnitStrc* pUnit;
+@@ -2194,7 +2195,9 @@
+     if (!pTarget)
+         return;
+     UNITS_IsInMovingMode(pTarget);
+-    if (!UNITS_IsInMeleeRange(pUnit, pTarget, 0))
++    // Iblis Engine (engine/patches/0833): in D2R's mode a finisher that hit releases the charges wherever its target is by now
++    // (Debug 91923 0x140E4D0D0), one it knocked back or that walked off included
++    if (!IBLIS_ModRotw() && !UNITS_IsInMeleeRange(pUnit, pTarget, 0))
+         return;
+     if (pUnit)
+         pUnit->dwFlags |= 0x40;
+@@ -2452,6 +2455,13 @@
+         return 0;
+     }
+ 
++    // Iblis Engine (0833): D2R's start only counts the kicks (Debug 91923 0x140E498B0)
++    if (IBLIS_ModRotw())
++    {
++        SKILLS_SetParam1(pSkill, SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel));
++        return 1;
++    }
++
+     D2UnitStrc* pTargetUnit = SUNIT_GetTargetUnit(pGame, pUnit);
+     if (!pTargetUnit)
+     {
+@@ -2470,6 +2480,52 @@
+     return 1;
+ }
+ 
++// Iblis Engine (engine/patches/0833): Dragon Talon as D2R's (3.4 0x14044C350, Debug 91923 0x140E49960), in D2R's mode. Every
++// kick has a swing of its own, is dealt in it and releases the charges after it. In 1.14d the first was dealt at the
++// start and landed with the second, so that the server was a swing ahead of the client, and only the kick before a
++// swing's end released them. The last kick rolls for its knockback, a lone one too, which always knocked back.
++static int SKILLS_IblisDragonTalon(D2GameStrc* pGame, D2UnitStrc* pUnit, D2SkillsTxt* pSkillsTxtRecord, int nSkillId, int nSkillLevel)
++{
++    D2SkillStrc* pSkill = UNITS_GetUsedSkill(pUnit);
++    if (!pSkill)
++        return 0;
++    const int nLeft = SKILLS_GetParam1(pSkill) - 1;
++    SKILLS_SetParam1(pSkill, nLeft);
++    if (nLeft < 0)
++    {
++        pUnit->dwFlags |= 0x40;
++        return 0;
++    }
++    if (nLeft > 0)
++    {
++        pUnit->dwFlags &= ~0x40;
++        D2GAME_SKILLS_RewindSkillEx(pGame, pUnit, 0);
++    }
++    D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
++    if (!pTarget)
++        return 0;
++    int bKnockback = 0;
++    if (!nLeft)
++    {
++        int nChance = 100;
++        if (pTarget->dwUnitType == UNIT_PLAYER || MONSTERS_GetHirelingTypeId(pTarget))
++            nChance = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[3], nSkillId, nSkillLevel);
++        else if (MONSTERS_IsBoss(0, pTarget))
++            nChance = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[2], nSkillId, nSkillLevel);
++        else if (MONSTERUNIQUE_CheckMonTypeFlag(pTarget, 8))
++            nChance = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[1], nSkillId, nSkillLevel);
++        bKnockback = nChance > 0 && (int)SEED_RollLimitedRandomNumber(&pUnit->pSeed, 100) < nChance;
++        pUnit->dwFlags |= 0x40;
++    }
++    IblisChargeHitScope tChargeHit(pUnit, pSkillsTxtRecord, nSkillId);   // (0240)
++    SKILLS_AllocDragonTalonCombat(pGame, pTarget, pSkillsTxtRecord, nSkillLevel, bKnockback, nSkillId, pUnit);
++    SKILLS_ReleaseProgressiveCharges(pGame, pUnit, SUNITDMG_GetDamageFromUnits(pUnit, pTarget));
++    SUNITDMG_DrainItemDurability(pGame, pUnit, pTarget, 0);
++    if (nLeft > 0)
++        pUnit->dwFlags &= ~0x40;   // the release sets it
++    return 1;
++}
++
+ // 0x005D5A30
+ int __fastcall SKILLS_SrvDo042_DragonTalon(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+@@ -2479,6 +2535,9 @@
+         return 0;
+     }
+ 
++    if (IBLIS_ModRotw())   // Iblis Engine (0833)
++        return SKILLS_IblisDragonTalon(pGame, pUnit, pSkillsTxtRecord, nSkillId, nSkillLevel);
++
+     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+     if (!pTarget)
+     {
+@@ -3477,11 +3536,18 @@
+     }
+ 
+     SKILLS_ApplyAttackRateModifier(pUnit, GetSkillParam3ById_Inline(nSkillId));
++    // Iblis Engine (engine/patches/0833): in D2R's mode the swing is timed again at that rate, and goes on when the kick misses
++    // (3.4 0x14044EF50), where 1.14d broke it off. The to-hit roll is made here, so its charges count here (0240 had
++    // them count in the do function only, after the roll)
++    const int bIblisRotw = IBLIS_ModRotw();
++    if (bIblisRotw)
++        D2GAME_SKILLS_RewindSkillEx(pGame, pUnit, 0);
++    IblisChargeHitScope tChargeHit(pUnit, pSkillsTxtRecord, nSkillId);
+ 
+     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+     if (!pTarget)
+     {
+-        return 0;
++        return bIblisRotw;
+     }
+ 
+     const int nToHit = SKILLS_GetToHitFactor(pUnit, nSkillId, nSkillLevel) + STATLIST_UnitGetStatValue(pUnit, 0x145, 0);
+@@ -3491,7 +3557,7 @@
+     damage.wResultFlags = SUNITDMG_GetResultFlags(pGame, pUnit, pTarget, nToHit, 0);
+     if (!(damage.wResultFlags & 1))
+     {
+-        return 0;
++        return bIblisRotw;
+     }
+ 
+     SKILLS_FillKickDamage(pGame, &damage, pTarget, nSkillId, nSkillLevel, pUnit);
