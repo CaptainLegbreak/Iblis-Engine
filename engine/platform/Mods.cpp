@@ -3118,6 +3118,7 @@ extern "C" int IBLIS_TradeAddFlat(const char* szItem, int nItemLevel, int nQuali
     const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges, unsigned int nSeed, int nTag, int nFlags);
 extern "C" int IBLIS_TradeOpen(int nFlags);
 extern "C" int IBLIS_TradeClear();   // 0545
+extern "C" int IBLIS_TradeClose();   // 0546
 extern "C" int IBLIS_UserLevel(int nLevel);   // D2Game/SKILLS/Skills.cpp (0545)
 static int UserBorrow(int nClass, const char* szName, const void* pNote, int nSize);
 static int UserBorrowed(void* pNote, int nMax);
@@ -3512,6 +3513,7 @@ void LoadNatives(ModState& tState)
         tEngine.UserBorrowBack = &UserBorrowBack;
         tEngine.UserLevel = &IBLIS_UserLevel;
         tEngine.TradeClear = &IBLIS_TradeClear;
+        tEngine.TradeClose = &IBLIS_TradeClose;   // 0546
         tEngine.QuestPlayerItem = &QuestPlayerItem;
         tEngine.QuestLevelSquare = &QuestLevelSquare;
         tEngine.QuestCinematic = &QuestCinematic;
