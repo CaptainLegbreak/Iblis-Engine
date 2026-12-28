@@ -1,0 +1,24 @@
+diff -ruN a/Source/D2Game/MONSTER/MonsterMode.cpp b/Source/D2Game/MONSTER/MonsterMode.cpp
+--- a/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-27 20:13:15.858096900 -0800
++++ b/Source/D2Game/MONSTER/MonsterMode.cpp	2026-12-27 20:13:13.132074227 -0800
+@@ -1512,6 +1512,8 @@
+     return 1;
+ }
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
+ // 0x005A72B0
+ void __fastcall MONSTERMODE_EndDeath(D2GameStrc* pGame, D2UnitStrc* pAttacker)
+ {
+@@ -1525,7 +1527,10 @@
+             switch (pMonStatsTxtRecord->nSplEndDeath)
+             {
+             case 1:
+-                if (pMonStatsTxtRecord->wMinion[0] >= 0 && pMonStatsTxtRecord->wMinion[0] <= sgptDataTables->nMonStatsTxtRecordCount)
++                // Iblis Engine (engine/patches/0865): not a player's own (a Fetish Shaman raised with Revive) in D2R's mode (Debug 91923
++                // 0x140C1A570): his body stays, where 1.14d lets a live fetish out of it
++                if (!(IBLIS_ModRotw() && STATLIST_GetUnitAlignment(pAttacker) == 2)
++                    && pMonStatsTxtRecord->wMinion[0] >= 0 && pMonStatsTxtRecord->wMinion[0] <= sgptDataTables->nMonStatsTxtRecordCount)
+                 {
+                     MONSTER_Reinitialize(pGame, pAttacker, pMonStatsTxtRecord->wMinion[0], 1);
+                     MONSTER_UpdateAiCallbackEvent(pGame, pAttacker);
