@@ -1,0 +1,152 @@
+diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 19:56:20.217780491 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 19:56:07.884128042 -0800
+@@ -162,6 +162,8 @@
+ 
+ typedef void (__fastcall* MinionCallbackFunc)(D2UnitStrc* pUnit, void* pArg1, void* pArg2);
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
+ extern UModInitFunc gpfnUModInitFunctions[];                                                         // 0x0073C008
+ 
+ unsigned int __fastcall SEED_RollLimitedRandomNumber(D2SeedStrc* pSeed, int nMax); // 0x0045C390
+@@ -1076,7 +1078,7 @@
+         D2GameStrc* pGame = SUNIT_GetGameFromUnit(pUnit);
+         if (pGame)
+         {
+-            EVENT_SetEvent(pGame, pUnit, 7, pGame->dwGameFrame + 75, 0, 0);
++            EVENT_SetEvent(pGame, pUnit, 7, pGame->dwGameFrame + 75, nUMod, 0);
+         }
+     }
+ }
+@@ -1839,7 +1841,7 @@
+ {
+     if (bUnique && (!pBoss || pBoss->dwAnimMode == MONMODE_DEATH))
+     {
+-        EVENT_SetEvent(pGame, pBoss, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 4, 0, 0);
++        EVENT_SetEvent(pGame, pBoss, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 4, nUMod, 0);
+     }
+ }
+ 
+@@ -2010,7 +2012,7 @@
+             D2ModeChangeStrc modeChange;
+             MONSTERMODE_GetModeChangeInfo(pBoss, MONMODE_DEATH, &modeChange);
+             D2GAME_ModeChange(pGame, &modeChange, 1);
+-            EVENT_SetEvent(pGame, pBoss, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 4, 0, 0);
++            EVENT_SetEvent(pGame, pBoss, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 4, nUMod, 0);
+             return;
+         }
+ 
+@@ -2020,7 +2022,7 @@
+         }
+     }
+ 
+-    EVENT_SetEvent(pGame, pBoss, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 4, 0, 0);
++    EVENT_SetEvent(pGame, pBoss, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 4, nUMod, 0);
+ }
+ 
+ // 0x005A2C20
+@@ -2279,7 +2281,7 @@
+ {
+     if (!pBoss || pBoss->dwAnimMode == MONMODE_GETHIT || pBoss->dwAnimMode == MONMODE_DEATH)
+     {
+-        EVENT_SetEvent(pGame, pBoss, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 2, 0, 0);
++        EVENT_SetEvent(pGame, pBoss, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 2, nUMod, 0);
+     }
+ }
+ 
+@@ -2409,7 +2411,7 @@
+     }
+ 
+     MONSTER_UpdateAiCallbackEvent(pGame, pUnit);
+-    EVENT_SetEvent(pGame, pUnit, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 75, 0, 0);
++    EVENT_SetEvent(pGame, pUnit, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 75, nUMod, 0);
+ }
+ 
+ typedef void(__fastcall* MONUMODFUNC)(D2GameStrc* pGame, D2UnitStrc* pUnit, int nUMod, int bUnique);
+@@ -2481,6 +2483,28 @@
+ // 0x005A4370
+ void __fastcall MONSTERUNIQUE_EventExecuteUModCallbacks(D2GameStrc* pGame, D2UnitStrc* pUnit, int nUMod, int bUnique)
+ {
++    // Iblis Engine (engine/patches/0859): in D2R's mode the timer runs only the modifier that set it (Debug 91923
++    // 0x140CB41E0; 3.4's timers carry it too, 0x1403D7E00, 0x1403DA260, 0x1403DA2B0). 1.14d's runs every modifier the monster
++    // has, so a Fire and Lightning Enchanted unique exploded each time it was hit, and a Fire and Cold Enchanted one twice
++    // as it died
++    if (IBLIS_ModRotw() && nUMod > 0 && nUMod < 43)
++    {
++        unsigned char* pUMods = MONSTERUNIQUE_GetUMods(pUnit);
++        for (int i = 0; pUMods && i < 9; ++i)
++        {
++            if (pUMods[i] == nUMod)
++            {
++                MONUMODFUNC pUModFunc = gpfnSrvUModCallbacks[nUMod][2];
++                if (pUModFunc)
++                {
++                    pUModFunc(pGame, pUnit, nUMod, MONSTERUNIQUE_CheckMonTypeFlagInline(pUnit, 0x08));
++                }
++                return;
++            }
++        }
++        return;
++    }
++
+     MONSTERUNIQUE_ExecuteUModCallbacks(pGame, 0, 2, pUnit);
+ }
+ 
+@@ -2518,7 +2542,7 @@
+ 
+     if (STATES_CheckState(pUnit, STATE_UNINTERRUPTABLE))
+     {
+-        EVENT_SetEvent(pGame, pUnit, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 3, 0, 0);
++        EVENT_SetEvent(pGame, pUnit, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 3, nUMod, 0);
+         return;
+     }
+ 
+@@ -2771,7 +2795,7 @@
+ {
+     if (bUnique && pBoss && pBoss->dwAnimMode == MONMODE_GETHIT)
+     {
+-        EVENT_SetEvent(pGame, pBoss, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 2, 0, 0);
++        EVENT_SetEvent(pGame, pBoss, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 2, nUMod, 0);
+     }
+ }
+ 
+@@ -2780,7 +2804,7 @@
+ {
+     if ((bUnique || nUMod != 18) && (!pBoss || pBoss->dwAnimMode == MONMODE_DEATH))
+     {
+-        EVENT_SetEvent(pGame, pBoss, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 4, 0, 0);
++        EVENT_SetEvent(pGame, pBoss, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 4, nUMod, 0);
+     }
+ }
+ 
+@@ -2975,7 +2999,7 @@
+ 
+     if ((int)((unsigned int)SEED_RollRandomNumber(&pUnit->pSeed) % 100) < pMonStatsTxtRecord->wAiParam[7][pGame->nDifficulty])
+     {
+-        EVENT_SetEvent(pGame, pUnit, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 10 * pMonStatsTxtRecord->wAiParam[0][pGame->nDifficulty] + 1, 0, 0);
++        EVENT_SetEvent(pGame, pUnit, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 10 * pMonStatsTxtRecord->wAiParam[0][pGame->nDifficulty] + 1, nUMod, 0);
+     }
+ }
+ 
+@@ -3002,7 +3026,7 @@
+ 
+     if (COLLISION_CheckMaskWithPattern(UNITS_GetRoom(pUnit), CLIENTS_GetUnitX(pUnit), CLIENTS_GetUnitY(pUnit), 1, COLLIDE_MASK_MONSTER_PATH))
+     {
+-        EVENT_SetEvent(pGame, pUnit, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 10 * pMonStatsTxtRecord->wAiParam[0][pGame->nDifficulty] + 1, 0, 0);
++        EVENT_SetEvent(pGame, pUnit, EVENTTYPE_MONUMOD, pGame->dwGameFrame + 10 * pMonStatsTxtRecord->wAiParam[0][pGame->nDifficulty] + 1, nUMod, 0);
+     }
+     else if (AIGENERAL_GetAiControlParam(pUnit, 1) < 2 && D2COMMON_11017_CheckUnitIfConsumeable(pUnit, 0))
+     {
+diff -ruN a/Source/D2Game/Quests/QuestsFX.cpp b/Source/D2Game/Quests/QuestsFX.cpp
+--- a/Source/D2Game/Quests/QuestsFX.cpp	2026-12-27 19:56:18.186386638 -0800
++++ b/Source/D2Game/Quests/QuestsFX.cpp	2026-12-27 19:55:50.810580471 -0800
+@@ -143,7 +143,7 @@
+             if (pMonster->dwClassId != MONSTER_DIABLOCLONE && bAllied)
+             {
+                 const int nDelay = nDelayMin + ITEMS_RollLimitedRandomNumber(&pUnit->pSeed, nDelayMax - nDelayMin);
+-                EVENT_SetEvent(pGame, pMonster, EVENTTYPE_MONUMOD, pGame->dwGameFrame + nDelay, 0, 0);
++                EVENT_SetEvent(pGame, pMonster, EVENTTYPE_MONUMOD, pGame->dwGameFrame + nDelay, MONUMOD_TEMPSUMMON, 0);   // Iblis Engine (0859): whose timer it is
+                 D2GAME_BOSSES_AssignUMod(pGame, pMonster, MONUMOD_TEMPSUMMON, 0);
+             }
+         }
