@@ -1,0 +1,115 @@
+diff -ruN a/Source/D2Game/Quests/QUESTS.CPP b/Source/D2Game/Quests/QUESTS.CPP
+--- a/Source/D2Game/Quests/QUESTS.CPP	2026-12-27 21:10:27.545819792 -0800
++++ b/Source/D2Game/Quests/QUESTS.CPP	2026-12-27 21:10:25.429182031 -0800
+@@ -738,6 +738,8 @@
+     QUESTS_StatusCycler(bForceActive, &pArgs);
+ }
+ 
++static void QUESTS_IblisTidyItems(D2GameStrc* pGame, D2UnitStrc* pPlayer, int bJoining);   // Iblis Engine (0874)
++
+ // 0x00543B90
+ void __fastcall QUESTS_ChangeLevel(D2GameStrc* pGame, int nOldLevelId, int nTargetLevelId, D2UnitStrc* pUnit)
+ {
+@@ -748,6 +750,7 @@
+     tArgs.nNewLevel = nTargetLevelId;
+     tArgs.pPlayer = pUnit;
+     QUESTS_EventCallback(true, false, &tArgs);
++    QUESTS_IblisTidyItems(pGame, pUnit, 0);   // Iblis Engine (0874)
+ }
+ 
+ // 0x00543BD0
+@@ -2465,10 +2468,94 @@
+     D2GAME_SendPacket0x52(pClient, &packet52);
+ }
+ 
++// Iblis Engine (0874): D2R takes a finished quest's items away (Debug 91923: the quests' own callbacks 13 and 14, as
++// 0x140F179E0, 0x140F1AE50, 0x140EA56A0, 0x140EA6D60, 0x140F35900, 0x140F37210, 0x140F39030, 0x140F3B2B0, 0x140F2C4F0,
++// 0x140E13410). An item of a difficulty goes when its quest there has one of nStates; with bUnless, unless it has it
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++bool __fastcall IBLIS_KeepsHammer(D2GameStrc* pGame, D2UnitStrc* pPlayer);   // a4q3.cpp (0530)
++void __fastcall D2GAME_ITEMS_UpdateTransferredProperties(D2GameStrc* pGame, D2UnitStrc* pItem, D2UnitStrc* pTarget, int bUpdateStatList, int bUpdateVitals);
++struct IblisDoneItem { int dwCode; unsigned char nQuest; unsigned char bUnless; unsigned short nStates; };
++static const IblisDoneItem gaIblisDoneItems[] =
++{
++    { ' mdh', 3, 0, 1 << 0 },
++    { ' dkb', 4, 0, 1 << 0 }, { ' skb', 4, 0, 1 << 0 },
++    { ' ssa', 9, 1, 1 << 5 },
++    { ' 1rt', 10, 0, 1 << 0 }, { ' tsh', 10, 0, 1 << 0 }, { ' piv', 10, 0, 1 << 0 }, { ' fsm', 10, 0, 1 << 0 },
++    { ' bbb', 17, 0, 1 << 0 },
++    { ' yeq', 18, 0, 1 << 0 }, { ' rhq', 18, 0, 1 << 0 }, { ' rbq', 18, 0, 1 << 0 }, { ' 1fq', 18, 0, 1 << 0 }, { ' 2fq', 18, 0, 1 << 0 },
++    { ' 33g', 19, 0, 1 << 0 | 1 << 7 | 1 << 8 },
++    { ' zyx', 20, 1, 1 << 5 }, { ' 43g', 20, 0, 1 << 0 }, { ' 43j', 20, 0, 1 << 0 },
++    { ' hfh', 27, 0, 1 << 0 | 1 << 1 }, { ' ssm', 27, 0, 1 << 0 | 1 << 1 },
++    { ' eci', 37, 0, 1 << 0 | 1 << 1 }, { ' 2rt', 37, 0, 1 << 7 }, { ' 2rt', 37, 1, 1 << 8 },
++};
++
++static int QUESTS_IblisItemDone(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pItem, int bJoining)
++{
++    const D2ItemsTxt* pTxt = DATATBLS_GetItemsTxtRecord(pItem->dwClassId);
++    if (!pTxt || !pTxt->nQuest)
++        return 0;
++    const int nDifficulty = STATLIST_UnitGetStatValue(pItem, STAT_QUESTITEMDIFFICULTY, 0);
++    if (nDifficulty < 0 || nDifficulty > 2 || (!bJoining && nDifficulty != pGame->nDifficulty))
++        return 0;
++    D2BitBufferStrc* pFlags = UNITS_GetPlayerData(pPlayer)->pQuestData[nDifficulty];
++    for (int i = 0; pFlags && i < (int)(sizeof(gaIblisDoneItems) / sizeof(gaIblisDoneItems[0])); ++i)
++    {
++        const IblisDoneItem& tRule = gaIblisDoneItems[i];
++        if ((int)pTxt->dwCode != tRule.dwCode || (tRule.bUnless && !bJoining) || (tRule.dwCode == ' hfh' && IBLIS_KeepsHammer(pGame, pPlayer)))
++            continue;
++        int bHas = 0;
++        for (int nState = 0; nState < 16; ++nState)
++            if ((tRule.nStates & 1 << nState) && QUESTRECORD_GetQuestState(pFlags, tRule.nQuest, nState))
++                bHas = 1;
++        if (bHas != tRule.bUnless)
++            return 1;
++    }
++    return 0;
++}
++
++// Joining (bJoining), before the quests count the items in the game and before the client is told of any: every difficulty's.
++// Later, where a player changes level: those of the game's own whose quest was finished meanwhile
++static void QUESTS_IblisTidyItems(D2GameStrc* pGame, D2UnitStrc* pPlayer, int bJoining)
++{
++    if (!IBLIS_ModRotw() || !pPlayer || pPlayer->dwUnitType != UNIT_PLAYER || !pPlayer->pInventory)
++        return;
++    D2UnitStrc* aItems[32];
++    int nItems = 0;
++    D2InventoryStrc* pInventory = pPlayer->pInventory;
++    for (D2UnitStrc* pNode = INVENTORY_GetFirstItem(pInventory); pNode && nItems < 32; pNode = INVENTORY_GetNextItem(pNode))
++    {
++        D2UnitStrc* pItem = INVENTORY_UnitIsItem(pNode);
++        if (pItem && (pItem->dwAnimMode == 0 || pItem->dwAnimMode == 1) && QUESTS_IblisItemDone(pGame, pPlayer, pItem, bJoining))
++            aItems[nItems++] = pItem;
++    }
++    for (int i = 0; i < nItems; ++i)
++    {
++        D2UnitStrc* pItem = aItems[i];
++        if (!bJoining)
++        {
++            QUESTS_DeleteItemEx(pInventory, pGame, pPlayer, pItem);
++        }
++        else if (pItem->dwAnimMode == 0)
++        {
++            D2GAME_RemoveItem(pGame, pPlayer, pItem, 0);
++        }
++        else
++        {
++            const unsigned char nBodyLoc = ITEMS_GetBodyLocation(pItem);
++            INVENTORY_UpdateWeaponGUIDOnRemoval(pInventory, pItem);
++            INVENTORY_RemoveItemFromInventory(pInventory, pItem);
++            INVENTORY_OnBodyLocChanged(pInventory, nBodyLoc);
++            D2GAME_ITEMS_UpdateTransferredProperties(pGame, pItem, pPlayer, 1, 1);
++            ITEMS_RemoveFromAllPlayers(pGame, pItem);
++        }
++    }
++}
++
+ // 0x00546270
+ void __fastcall QUESTS_SequenceCycler(D2GameStrc* pGame, D2UnitStrc* pPlayer, int bGameEnter)
+ {
+     D2QuestInfoStrc* pQuestControl = pGame->pQuestControl;
++    QUESTS_IblisTidyItems(pGame, pPlayer, 1);   // Iblis Engine (0874)
+     if (!pQuestControl->bPickedSet)
+     {
+         D2BitBufferStrc* pQuestFlags = UNITS_GetPlayerData(pPlayer)->pQuestData[pGame->nDifficulty];
