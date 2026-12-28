@@ -287,7 +287,7 @@ struct ModBounties
 
 struct ModWorldBoss   // a mode's "worldBosses" (docs/MODDING.md, "World bosses"; engine/patches/0713)
 {
-    std::string sMonster, sLevel, sRisen, sSlain, sMap, sSound, asTreasure[3];
+    std::string sMonster, asWith[3], sLevel, sRisen, sSlain, sMap, sSound, asTreasure[3];
     int nX = 0, nY = 0, nFirst = 0, nEvery = 0;
 };
 
@@ -1881,6 +1881,17 @@ void ReadManifest(Mod& tMod)
                         tBoss.sSlain = Word("slain", true);
                         tBoss.sMap = Word("map", true);
                         tBoss.sSound = Word("sound", false);
+                        if (const Json* pWith = tOne.Get("with"))
+                        {
+                            if (pWith->eType != Json::Array || pWith->aItems.empty() || pWith->aItems.size() > 3)
+                                BadBosses();
+                            for (size_t i = 0; i < pWith->aItems.size(); ++i)
+                            {
+                                if (pWith->aItems[i].eType != Json::String || pWith->aItems[i].sValue.empty())
+                                    BadBosses();
+                                tBoss.asWith[i] = pWith->aItems[i].sValue;
+                            }
+                        }
                         const Json* pAt = tOne.Get("at");
                         const Json* pTreasure = tOne.Get("treasure");
                         if (!pAt || pAt->eType != Json::Array || pAt->aItems.size() != 2 || !pTreasure || pTreasure->eType != Json::Array || pTreasure->aItems.size() != 3)
@@ -7044,6 +7055,7 @@ static const char* const kIntColumns[][2] = {
     { "monstats", "nopreventmonsterheal" },   // 0218: Prevent Monster Heal can't take the monster (1.14d: classes 704-709)
     { "monstats", "cannotherald" },           // 0218: never a Herald
     { "monstats", "cannotdesecrate" },        // 0218: keeps its level in a terrorized zone
+    { "monstats", "drawpercent" },            // 0722: the size it is drawn at, in percent (101 to 250)
     { "monstats", "shieldblockoverride" },    // 0218: 1 blocks without a shield, 2 never blocks
     { "difficultylevels", "monsterfireenchantexplosiondamagepercent" },   // 0219: the part of a Fire Enchanted explosion
     { "skills", "localdelay" },               // 0220: the skill's own cooldown, in frames
@@ -10773,7 +10785,7 @@ extern "C" int IBLIS_ModModePage(int nAct, int nPage, const char** pszName)   //
 // mode's, told to everyone there, one at a time. Strings are string indexes, 0 for none
 struct IblisWorldBoss   // the same as the struct in x64/tree/Source/Include/IblisMode.h
 {
-    const char* szMonster;           // "monster": its superuniques.txt name
+    const char* aszMonster[4];       // "monster": its superuniques.txt name, and "with": those who rise with it (0722), "" for none
     int nLevel, nX, nY;              // "level" and "at": sub-tiles from the level's corner
     int nFirst, nEvery;              // "first" and "every": seconds from the game's start, and from the last one's death
     int nRisen, nSlain, nMap;        // "risen" and "slain": what everyone is told; "map": the line on the automap while it is up
@@ -10803,7 +10815,7 @@ extern "C" const IblisWorldBoss* IBLIS_ModWorldBoss(int nAct, int nIndex)
                     const int nLevel = LevelIdByName(tBoss.sLevel);
                     if (nLevel <= 0 || IBLIS_ModActOfLevel(nLevel) != nAt)
                         Fail("The mod \"" + pMod->sId + "\": \"worldBosses\": \"" + tBoss.sLevel + "\" isn't a level of the act \"" + tAct.sId + "\".");
-                    aBosses[nAt].push_back({ tBoss.sMonster.c_str(), nLevel, tBoss.nX, tBoss.nY, nTest > 0 ? nTest : tBoss.nFirst, nTest > 0 ? nTest : tBoss.nEvery, Text(tBoss.sRisen), Text(tBoss.sSlain), Text(tBoss.sMap),
+                    aBosses[nAt].push_back({ { tBoss.sMonster.c_str(), tBoss.asWith[0].c_str(), tBoss.asWith[1].c_str(), tBoss.asWith[2].c_str() }, nLevel, tBoss.nX, tBoss.nY, nTest > 0 ? nTest : tBoss.nFirst, nTest > 0 ? nTest : tBoss.nEvery, Text(tBoss.sRisen), Text(tBoss.sSlain), Text(tBoss.sMap),
                                              IBLIS_WorldBossSound(tBoss.sSound), { tBoss.asTreasure[0].c_str(), tBoss.asTreasure[1].c_str(), tBoss.asTreasure[2].c_str() } });
                 }
                 ++nAt;
