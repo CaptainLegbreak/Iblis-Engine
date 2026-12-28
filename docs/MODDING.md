@@ -1403,7 +1403,9 @@ framework step D4 in docs/DARKENING.md). Its `places` entry names three files:
   his facing, to mark what he sees); and while the automap is open, again to draw (bDraw 1) with `DrawLine` and
   `SetPixel` in the place's own colour indexes, each drawn as its nearest Diablo II colour. It is given the level as
   the engine keeps it (squares, pillars, SOL) and the megatiles its level.generate gave (`pMegatiles` in the request,
-  since 0309), so it reads nothing the server's thread may change. Diablo II's automap text (the level's name) stays.
+  since 0309), so it reads nothing the server's thread may change. Since engine/patches/0629 it also gets the local
+  player's unit id and the level's top corner in sub-tiles, so a `missile.move` behaviour running on the client can have
+  the map mark squares for its owner alone. Diablo II's automap text (the level's name) stays.
   The Darkening's levels give Diablo's map.
 - **Not yet:** the automap of a place drawn from a map (Old Tristram has Diablo II's).
 
@@ -2244,6 +2246,14 @@ melee blow reaches, for `nPercent` of what the weapon does, each rolled to hit f
 **Beside whom he strikes, at once** (engine/patches/0625): while a player is in a state with the states.txt column **`DashStrikes`**, a skill of a melee blow's reach (skills.txt `range`
 h2h; the plain attack without a bow) used on an enemy up to that many sub-tiles off, with no wall or door between, sets him beside it instead of having him walk there, and the blow falls. **`DashMissile`**, a missiles.txt
 row's name, is laid on every sub-tile of the way. Skills of no reach of their own (`none`) and those that shoot stay as they are.
+
+**A unit nothing harms** (engine/patches/0626): while the itemstatcost.txt stat **`state_unharmed`** is above 0 on a unit (a state gives it), no hit of another unit's, blow, missile or spell,
+takes life or mana from him, chills, stuns, poisons, staggers or throws him back, and nothing answers it as a hit. What a skill of his own costs him still counts. Poison and the like already on
+him go on, and curses still take: end the first with `SkillStateSooner`, and give him `curse_resistance` 100 against the second. `state_untouched` (0611) is its lesser: blows and arrows alone.
+
+**The fallen raised** (engine/patches/0628): `SkillRaise(nX, nY, nRange, nLifePercent, nManaPercent, ...)`, from a player's `skill.cast` behaviour, has the dead player nearest that point stand up
+where he fell, if he is in the caster's level, no enemy of his and hasn't pressed Escape yet. What his body held and the experience in it are his again, as when he finds it. A hardcore player stays dead. With no player there the
+caster's own dead mercenary comes back beside him, as a hirer brings one back but without the gold. It tells who and where he is, so the behaviour can go on with him (a state, a missile), and returns 0 with no one to raise.
 
 **A unit made of light** (engine/patches/0619): while a unit is in a state with the states.txt column **`LightRamp`**, 2 to 8 colours from dark to bright (`"4,12,76;120,130,250;255,255,255"`), its
 picture is drawn in those colours by its own brightness, whatever it wears, at full light. The brightness runs through it in waves, a little over a second each, and it glows about its edge
