@@ -3806,7 +3806,25 @@ int SettingFlag(const std::string& sKey)
     return -1;
 }
 
-// Whether a setting's "needs" isn't to be had: its file is in none of the mod's "convert" places (looked for once).
+std::string ConvertCache(const Mod& tMod)
+{
+    char szLocal[MAX_PATH];
+    const DWORD nLocal = GetEnvironmentVariableA("LOCALAPPDATA", szLocal, MAX_PATH);
+    return (nLocal && nLocal < MAX_PATH ? std::string(szLocal) + "\\IblisEngine\\Converted\\" : ExeFolder() + "Converted\\")
+        + tMod.sId + "-" + tMod.sConvertVersion + "\\";
+}
+
+// Whether the mod's finished conversion had this source: converted.ok is the version, then a line per source it was made from.
+bool ConvertedFrom(const Mod& tMod, const std::string& sFile)
+{
+    if (tMod.sConvertVersion.empty())
+        return false;
+    const std::string sDone = ConvertCache(tMod) + "converted.ok";
+    return IsFile(sDone) && Lower(ReadDiskFile(sDone)).find("\n" + Lower(sFile) + "\r\n") != std::string::npos;
+}
+
+// Whether a setting's "needs" isn't to be had: its file is in none of the mod's "convert" places (looked for once), and
+// the mod's files weren't made from it before (then the file itself isn't needed any more).
 bool SettingLacking(const Mod& tMod, const Mod::Setting& tSetting)
 {
     if (tSetting.sNeeds.empty())
@@ -3817,7 +3835,7 @@ bool SettingLacking(const Mod& tMod, const Mod::Setting& tSetting)
     if (it != aLacking.end())
         return it->second;
     std::string sLooked;
-    const bool bLacking = tMod.aConvertSearch.empty() || FindConvertSource(tMod, tSetting.sNeeds, sLooked).empty();
+    const bool bLacking = tMod.aConvertSearch.empty() || (FindConvertSource(tMod, tSetting.sNeeds, sLooked).empty() && !ConvertedFrom(tMod, tSetting.sNeeds));
     aLacking[sKey] = bLacking;
     return bLacking;
 }
@@ -3843,11 +3861,18 @@ void ConvertMods(ModState& tState)
         if (pMod->sConvertLibrary.empty())
             continue;
         const std::string sWho = "The mod \"" + pMod->sId + "\"";
-        char szLocal[MAX_PATH];
-        const DWORD nLocal = GetEnvironmentVariableA("LOCALAPPDATA", szLocal, MAX_PATH);
-        const std::string sCache = (nLocal && nLocal < MAX_PATH ? std::string(szLocal) + "\\IblisEngine\\Converted\\" : ExeFolder() + "Converted\\")
-            + pMod->sId + "-" + pMod->sConvertVersion + "\\";
+        const std::string sCache = ConvertCache(*pMod);
         const std::string sDone = sCache + "converted.ok";
+        // made already, but without an optional source that is there now: once more, with it
+        bool bMore = false;
+        if (IsFile(sDone))
+            for (const Mod::ConvertSource& tSource : pMod->aConvertSources)
+            {
+                std::string sLooked;
+                bMore = bMore || (tSource.bOptional && !ConvertedFrom(*pMod, tSource.sFile) && !FindConvertSource(*pMod, tSource.sFile, sLooked).empty());
+            }
+        if (bMore)
+            DeleteFileA(sDone.c_str());
         if (!IsFile(sDone))
         {
             // the sources
@@ -3885,10 +3910,10 @@ void ConvertMods(ModState& tState)
                 Fail(sWho + " is an .mpq with a converter: converters load from a folder or a .zip mod.");
             if (sLibrary.empty() || !IsFile(sLibrary))
                 Fail(sWho + " names the converter " + pMod->sConvertLibrary + ", which isn't in the mod.");
-            HMODULE hLibrary = LoadLibraryA(sLibrary.c_str());
+            HMODULE hLibrary = OpenNative(sLibrary);
             if (!hLibrary)
                 Fail(sWho + ": its converter " + pMod->sConvertLibrary + " didn't load (Windows error " + std::to_string(GetLastError()) + ").");
-            const IblisModConvertFn pfnConvert = reinterpret_cast<IblisModConvertFn>(GetProcAddress(hLibrary, "IblisModConvert"));
+            const IblisModConvertFn pfnConvert = reinterpret_cast<IblisModConvertFn>(NativeSymbol(hLibrary, "IblisModConvert"));
             if (!pfnConvert)
                 Fail(sWho + ": its converter " + pMod->sConvertLibrary + " has no IblisModConvert (engine/include/IblisModApi.h).");
             if (!MakeFolders(sCache))
@@ -3898,6 +3923,10 @@ void ConvertMods(ModState& tState)
             tConversion.pMod = pMod.get();
             tConversion.sCache = sCache;
             gpConversion = &tConversion;
+#ifdef __linux__   // the converter opens them itself, without the Win32 layer
+            for (std::string& sPath : aPaths)
+                sPath = NativeFile(sPath);
+#endif
             std::vector<const char*> aszNames, aszPaths;
             for (size_t i = 0; i < aNames.size(); ++i)
             {
@@ -3957,7 +3986,9 @@ void ConvertMods(ModState& tState)
                 DestroyWindow(hWnd);
 #endif
             gpConversion = nullptr;
-#ifndef __linux__   // never reached there: the Linux build loads no library
+#ifdef __linux__
+            dlclose(hLibrary);
+#else
             FreeLibrary(hLibrary);
 #endif
             char szTime[64];
@@ -3969,7 +4000,11 @@ void ConvertMods(ModState& tState)
                 Fail(sWho + ": making its files was stopped. What was made is kept; the next start carries on.");
             if (!nResult)
                 Fail(sWho + ": its files couldn't be made from your game's files:\r\n" + tConversion.sLog.substr(0, 2000));
-            AppendFile(sDone, pMod->sConvertVersion + "\r\n");
+            std::string sMade = pMod->sConvertVersion + "\r\n";
+            for (size_t i = 0; i < aNames.size(); ++i)
+                if (!aPaths[i].empty())
+                    sMade += aNames[i] + "\r\n";
+            AppendFile(sDone, sMade);
         }
         pMod->pConverted = std::make_shared<Mod>();
         pMod->pConverted->eKind = Mod::Folder;
