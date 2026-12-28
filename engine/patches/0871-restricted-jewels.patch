@@ -1,0 +1,162 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-27 20:56:30.613405524 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-27 20:56:27.544671972 -0800
+@@ -2502,6 +2502,8 @@
+     INV_DrawCursorPlacement(pInventory, pGrid, nRecord, gnSelectedTab, pCursorItem);
+ }
+ 
++extern "C" int IBLIS_RestrictedSocketRefuses(D2UnitStrc* pUnit, D2UnitStrc* pItem, D2UnitStrc* pFiller);   // Iblis Engine (0871): D2Common ITEMS/Items.cpp
++
+ // 0x004843E0
+ static int INV_CanSocketInto(D2UnitStrc* pItem, D2UnitStrc* pSocketable)
+ {
+@@ -2546,6 +2548,10 @@
+     {
+         return IBLIS_HasJewelSocket(pItem);   // Iblis Engine (0529): a belt is made without one; it gets it with the jewel
+     }
++    if (IBLIS_RestrictedSocketRefuses(CUNIT_GetPlayerUnit(), pItem, pSocketable))   // Iblis Engine (0871)
++    {
++        return 0;
++    }
+     return INVENTORY_GetItemCount(pInventory) < ITEMS_GetSockets(pItem);
+ }
+ 
+diff -ruN a/Source/D2Common/INVENTORY/Inventory.cpp b/Source/D2Common/INVENTORY/Inventory.cpp
+--- a/Source/D2Common/INVENTORY/Inventory.cpp	2026-12-27 20:56:29.710771387 -0800
++++ b/Source/D2Common/INVENTORY/Inventory.cpp	2026-12-27 20:56:27.542265447 -0800
+@@ -3976,6 +3976,7 @@
+ // Iblis Engine (0370): a mod class that keeps each hand to its kind ("fixedHands": Diablo's classes, which don't dual
+ // wield): no shield in the weapon hand (body locations 4 and 11), no weapon in the off hand (5 and 12). Whether item
+ // pItem is refused at nBodyLoc for that reason.
++extern "C" int IBLIS_RestrictedRefuses(D2UnitStrc* pUnit, D2UnitStrc* pItem, int nBodyLoc);   // ITEMS/Items.cpp (0871)
+ static int IBLIS_FixedHandsRefuse(D2UnitStrc* pUnit, D2UnitStrc* pItem, int nBodyLoc)
+ {
+     if (!pItem || !pUnit || pUnit->dwUnitType != UNIT_PLAYER || pUnit->dwClassId < 7 || !IBLIS_ModClassFixedHands(pUnit->dwClassId))
+@@ -4017,6 +4018,11 @@
+         {
+             return 0;
+         }
++
++        if (!bSkipRequirementCheck && nBodyLoc && IBLIS_RestrictedRefuses(pUnit, pItem, nBodyLoc))   // Iblis Engine (0871)
++        {
++            return 0;
++        }
+ 
+         if (IBLIS_FixedHandsRefuse(pUnit, pItem, nBodyLoc))   // Iblis Engine: "fixedHands" (0370)
+         {
+diff -ruN a/Source/D2Common/ITEMS/Items.cpp b/Source/D2Common/ITEMS/Items.cpp
+--- a/Source/D2Common/ITEMS/Items.cpp	2026-12-27 20:56:30.621519905 -0800
++++ b/Source/D2Common/ITEMS/Items.cpp	2026-12-27 20:56:27.541497433 -0800
+@@ -6460,6 +6460,79 @@
+     return 1;
+ }
+ 
++// Iblis Engine (0871): D2R's itemtypes.txt Restricted (3.4: the Colossal Jewel's type). Of a type of socket filler so
++// marked an item holds one, and what a unit wears, the weapon switch with it, holds one in all (Debug 91923 0x140A47FA0,
++// 0x140A48100, 0x140A481F0, 0x140A482B0). Tables built without the column: the Colossal Jewel's type, by its code
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++extern "C" int __stdcall FOG_GetLinkIndexByCode(D2TxtLinkStrc* pLink, unsigned int nCode, int bLogError);   // 0x006BD130
++extern "C" int IBLIS_RestrictedFiller(D2UnitStrc* pFiller)
++{
++    if (!pFiller || pFiller->dwUnitType != UNIT_ITEM || !IBLIS_ModRotw())
++        return 0;
++    static const int nColumn = IBLIS_ModColumnId("itemtypes", "restricted");
++    const int nType = ITEMS_GetItemType(pFiller);
++    const int nRestricted = IBLIS_ModColumnInt(nColumn, nType, -1);
++    if (nRestricted >= 0)
++        return nRestricted ? nType : 0;
++    return nType > 0 && nType == FOG_GetLinkIndexByCode(sgptDataTables->pItemTypesLinker, 0x6C776A63, 0) ? nType : 0;   // "cjwl"
++}
++
++extern "C" int IBLIS_HoldsRestricted(D2UnitStrc* pItem, int nType)
++{
++    if (!pItem || !pItem->pInventory || nType <= 0)
++        return 0;
++    for (D2UnitStrc* pNode = INVENTORY_GetFirstItem(pItem->pInventory); pNode; pNode = INVENTORY_GetNextItem(pNode))
++        if (IBLIS_RestrictedFiller(INVENTORY_UnitIsItem(pNode)) == nType)
++            return 1;
++    return 0;
++}
++
++// Whether a unit wears a filler of type nType in another item than pItem, but for what it wears at nExceptLoc
++extern "C" int IBLIS_WearsRestricted(D2UnitStrc* pUnit, D2UnitStrc* pItem, int nType, int nExceptLoc)
++{
++    if (!pUnit || !pUnit->pInventory)
++        return 0;
++    for (int nLoc = 1; nLoc < 13; ++nLoc)
++    {
++        D2UnitStrc* pWorn = INVENTORY_GetItemFromBodyLoc(pUnit->pInventory, nLoc);
++        if (pWorn && pWorn != pItem && nLoc != nExceptLoc && IBLIS_HoldsRestricted(pWorn, nType))
++            return 1;
++    }
++    return 0;
++}
++
++// Whether pFiller can't go in pItem: it holds one of its type, or its wearer pUnit wears one elsewhere
++extern "C" int IBLIS_RestrictedSocketRefuses(D2UnitStrc* pUnit, D2UnitStrc* pItem, D2UnitStrc* pFiller)
++{
++    const int nType = IBLIS_RestrictedFiller(pFiller);
++    if (!nType)
++        return 0;
++    if (IBLIS_HoldsRestricted(pItem, nType))
++        return 1;
++    for (int nLoc = 1; pUnit && pUnit->pInventory && nLoc < 13; ++nLoc)
++        if (INVENTORY_GetItemFromBodyLoc(pUnit->pInventory, nLoc) == pItem)
++            return IBLIS_WearsRestricted(pUnit, pItem, nType, 0);
++    return 0;
++}
++
++// Whether pItem can't be worn at nBodyLoc (0: at neither of its places) for the restricted filler it holds
++extern "C" int IBLIS_RestrictedRefuses(D2UnitStrc* pUnit, D2UnitStrc* pItem, int nBodyLoc)
++{
++    if (!pUnit || !pItem || pItem->dwUnitType != UNIT_ITEM || !pItem->pInventory || !IBLIS_ModRotw())
++        return 0;
++    const D2ItemTypesTxt* pType = DATATBLS_GetItemTypesTxtRecord(ITEMS_GetItemType(pItem));
++    for (D2UnitStrc* pNode = INVENTORY_GetFirstItem(pItem->pInventory); pNode; pNode = INVENTORY_GetNextItem(pNode))
++    {
++        const int nType = IBLIS_RestrictedFiller(INVENTORY_UnitIsItem(pNode));
++        if (!nType)
++            continue;
++        if (nBodyLoc ? IBLIS_WearsRestricted(pUnit, pItem, nType, nBodyLoc)
++                     : pType && IBLIS_WearsRestricted(pUnit, pItem, nType, pType->nBodyLoc1) && IBLIS_WearsRestricted(pUnit, pItem, nType, pType->nBodyLoc2))
++            return 1;
++    }
++    return 0;
++}
++
+ // 0x0062EAF0
+ extern "C" int IBLIS_HirelingEquivalentClass(D2UnitStrc* pUnit);   // D2Common/DATATBLS/MonsterTbls.cpp (engine/patches/0205)
+ int __stdcall ITEMS_CheckRequirements(D2UnitStrc* pItem, D2UnitStrc* pUnit, int bEquipping, int* pStrength, int* pDexterity, int* pLevel)
+@@ -6605,6 +6678,11 @@
+         {
+             return 0;
+         }
++
++        if (IBLIS_RestrictedRefuses(pUnit, pItem, 0))   // Iblis Engine (0871)
++        {
++            return 0;
++        }
+ 
+         if (!IBLIS_ModRequirementMet(pItem, pUnit))   // Iblis Engine (engine/patches/0357)
+         {
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-27 20:56:30.306308056 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-27 20:56:27.543135509 -0800
+@@ -4368,6 +4368,8 @@
+ 
+ static inline int UNIT_GetMode(D2UnitStrc* pUnit) { return !pUnit ? 0 : pUnit->dwAnimMode; }
+ 
++extern "C" int IBLIS_RestrictedSocketRefuses(D2UnitStrc* pUnit, D2UnitStrc* pItem, D2UnitStrc* pFiller);   // Iblis Engine (0871): D2Common ITEMS/Items.cpp
++
+ // 0x00562660
+ int __fastcall D2GAME_ITEMSOCKET_PlaceItem(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSocketFillerGUID, int nItemGUID, int* bPlaced, int bRefresh, int bResetCursorItem, int bCheckMode, int bRecharge)
+ {
+@@ -4399,6 +4401,8 @@
+         || !ITEMS_CheckItemFlag(pFiller, 0x10, 0x13EA, ".\\ITEMS\\ItemMode.cpp")
+         || !ITEMS_CheckItemFlag(pItem, 0x800, 0x13EB, ".\\ITEMS\\ItemMode.cpp") || !ITEMS_CheckIfSocketable(pItem)) return 0;
+     if (IBLIS_HasJewelSocket(pItem) && !ITEMSIsA(pFiller, ITEMTYPE_JEWEL)) return 0;   // Iblis Engine (0529)
++    // Iblis Engine (0871): a player's own socketing alone (bCheckMode and bRecharge); a saved or copied item keeps its fillers
++    if (bCheckMode && bRecharge && IBLIS_RestrictedSocketRefuses(pUnit, pItem, pFiller)) return 0;
+     D2InventoryStrc* pInventory = pItem->pInventory;
+     if (!pInventory)
+     {

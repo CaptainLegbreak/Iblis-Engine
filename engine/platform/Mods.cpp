@@ -6575,6 +6575,7 @@ static const char* const kIntColumns[][2] = {
     { "difficultylevels", "monsterfireenchantexplosiondamagepercent" },   // 0219: the part of a Fire Enchanted explosion
     { "difficultylevels", "playerhitreactbuffervsplayer" },    // 0857: frames after a hit reaction before a player's next, struck by a player
     { "difficultylevels", "playerhitreactbuffervsmonster" },   // 0857: the same, struck by anything else
+    { "itemtypes", "restricted" },            // 0871: a socket filler an item holds one of, and a unit wears one of
     { "skills", "localdelay" },               // 0220: the skill's own cooldown, in frames
     { "skills", "localdelaylevel" },          // 0474: the frames that each level after the first takes off it
     { "monstats", "bombskill" },              // 0491: a pet with Totem's AI that goes to an enemy and bursts with this skill (its Id) of its owner's
