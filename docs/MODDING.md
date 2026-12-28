@@ -2255,6 +2255,9 @@ him go on, and curses still take: end the first with `SkillStateSooner`, and giv
 where he fell, if he is in the caster's level, no enemy of his and hasn't pressed Escape yet. What his body held and the experience in it are his again, as when he finds it. A hardcore player stays dead. With no player there the
 caster's own dead mercenary comes back beside him, as a hirer brings one back but without the gold. It tells who and where he is, so the behaviour can go on with him (a state, a missile), and returns 0 with no one to raise.
 
+**Who an aura of his would reach** (engine/patches/0632): `SkillAllies(nRange, aUnits, nMax)`, from a `skill.cast` behaviour, lists his party, their mercenaries and pets near him by the skill's `aurafilter`, never himself, so the
+behaviour can heal or strengthen each (`SkillHeal`, `SkillStates`).
+
 **A unit made of light** (engine/patches/0619): while a unit is in a state with the states.txt column **`LightRamp`**, 2 to 8 colours from dark to bright (`"4,12,76;120,130,250;255,255,255"`), its
 picture is drawn in those colours by its own brightness, whatever it wears, at full light. The brightness runs through it in waves, a little over a second each, and it glows about its edge
 in the ramp's darkest colours. Black stays, so Diablo's sprites keep the shadow in their picture. Up to four such states.
