@@ -1,0 +1,52 @@
+diff -ruN a/Source/D2Client/ENGINE/Gfx.cpp b/Source/D2Client/ENGINE/Gfx.cpp
+--- a/Source/D2Client/ENGINE/Gfx.cpp	2026-12-27 16:48:00.154514963 -0800
++++ b/Source/D2Client/ENGINE/Gfx.cpp	2026-12-27 16:47:56.648201320 -0800
+@@ -2655,6 +2655,8 @@
+     return 0;
+ }
+ 
++static int IBLIS_OverlayPair(int nOverlay);   // below, with GFX_AddUnitOverlay (0271)
++
+ // 0x0046F0C0
+ void __fastcall AUTOMAP_RemoveUnitOverlay(D2UnitStrc* pUnit, int nArg, int nValue)
+ {
+@@ -2675,6 +2677,15 @@
+         if (pOverlay->nOverlay == nValue)
+         {
+             GFX_RemoveStateOverlay(pUnit, pOverlay);
++            const int nPair = IBLIS_OverlayPair(nValue);   // Iblis Engine (0827): its pair goes with it
++            for (D2UnitOverlayStrc* p = nPair >= 0 ? pGfxData->pOverlays : 0; p; p = p->pNext)
++            {
++                if (p->nOverlay == nPair)
++                {
++                    GFX_RemoveStateOverlay(pUnit, p);
++                    break;
++                }
++            }
+             return;
+         }
+         const int nType = pOverlay->nType;
+@@ -3687,15 +3698,20 @@
+ 
+     pNew->dwDelay = pTxt->dwLoopWaitTime;
+ 
+-    // Iblis Engine (0271): a cast overlay's pair starts with it, once (a pair's own pair is not followed)
++    // Iblis Engine (0271): a cast overlay's pair starts with it, once (a pair's own pair is not followed). Since
++    // engine/patches/0827 a state's overlays have theirs too: a looping one's (3, and an aura's, 8) loops with it and ends with it
++    // (AUTOMAP_RemoveUnitOverlay, or the aura's state), a state's cast's (4, 9: they go on to its overlays) plays once
+     static int snPairDepth = 0;
+-    if (nType == 2 && !snPairDepth)
++    if ((nType == 2 || nType == 3 || nType == 4 || nType == 8 || nType == 9) && !snPairDepth)
+     {
+         const int nPair = IBLIS_OverlayPair(nOverlay);
+         if (nPair >= 0 && !GFX_HasOverlay(pUnit, nPair))
+         {
+             ++snPairDepth;
+-            GFX_AddUnitOverlay(pUnit, nPair, nType, nArg4, nArg5, nArg6, nArg7, nArg8);
++            if (nType == 4 || nType == 9)
++                GFX_AddUnitOverlay(pUnit, nPair, 2, 0, 0, 0, 0, 0);
++            else
++                GFX_AddUnitOverlay(pUnit, nPair, nType, nArg4, nArg5, nArg6, nArg7, nArg8);
+             --snPairDepth;
+         }
+     }
