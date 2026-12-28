@@ -1,0 +1,527 @@
+diff -ruN a/Source/D2Client/Unknown_00472210.cpp b/Source/D2Client/Unknown_00472210.cpp
+--- a/Source/D2Client/Unknown_00472210.cpp	2026-12-27 21:20:57.843296095 -0800
++++ b/Source/D2Client/Unknown_00472210.cpp	2026-12-27 19:52:50.379363154 -0800
+@@ -3,6 +3,7 @@
+ #endif
+ #include "IblisResolution.h"
+ extern "C" int IBLIS_ActLookOfLevel(int nLevelId);   // Iblis Engine (0700): D2Common/DRLG/Drlg.cpp
++int IBLIS_WeatherLevel(int nLevelId);   // Iblis Engine (0718): D2Common/DRLG/OutSiege.cpp
+ #include "D2LanguageNames.h"
+ 
+ #include "D2LevelIds.h"
+@@ -370,7 +371,7 @@
+ // 0x00472400
+ void __cdecl GFX_ResetPhaseState()
+ {
+-    int nLevelId = DUNGEON_GetLevelIdFromRoom(CUNIT_GetPlayerRoom());
++    int nLevelId = IBLIS_WeatherLevel(DUNGEON_GetLevelIdFromRoom(CUNIT_GetPlayerRoom()));   // Iblis Engine (0718)
+     D2SeedStrc* pSeed = &CUNIT_GetPlayerUnit2()->pSeed;
+ 
+     switch (nLevelId)
+@@ -475,7 +476,7 @@
+     D2ActiveRoomStrc* pRoom = CUNIT_GetPlayerRoom();
+     if (!pRoom)
+         return 0;
+-    const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
++    const int nLevelId = IBLIS_WeatherLevel(DUNGEON_GetLevelIdFromRoom(pRoom));   // Iblis Engine (0718)
+     if (IBLIS_ActLookOfLevel(nLevelId) != 4)
+     {
+         GFX_SetSplash(0, 0);
+diff -ruN a/Source/D2Common/DRLG/Maze.cpp b/Source/D2Common/DRLG/Maze.cpp
+--- a/Source/D2Common/DRLG/Maze.cpp	2026-12-27 21:20:57.883675013 -0800
++++ b/Source/D2Common/DRLG/Maze.cpp	2026-12-27 19:51:11.985326238 -0800
+@@ -1750,10 +1750,22 @@
+     pLevel->nHeight = nTileMaxY - nTileMinY;
+ }
+ 
++D2LevelsTxt* __stdcall DATATBLS_GetLevelsTxtRecord(int nLevelId);
+ // 0x00673530
+ static void DRLGMAZE_PlaceAct5IceStuff(D2DrlgLevelStrc* pLevel)
+ {
+     int nRand = MAZE_RollSeed(&pLevel->pSeed) & 3;
++    if (pLevel->eLevelId > 136)   // Iblis Engine (0718): a mod's ice cave has the ways out it names (Vis0 up, 1 on, 2 down) and no others
++    {
++        const int* pnVis = DRLGROOM_GetVisArrayFromLevelId(pLevel->pDrlg, pLevel->eLevelId);
++        const D2MazeLevelIdStrc* apnWays[3] = { gnAct5IcePrevIds, gnAct5IceNextIds, gnAct5IceShrineIds };
++        for (int i = 0; i < 3; ++i)
++            if (pnVis[i])
++                DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &apnWays[i][nRand], &nRand);
++        if (DATATBLS_GetLevelsTxtRecord(pLevel->eLevelId)->nWaypoint != 255)
++            DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct5IceWaypointIds[nRand], &nRand);
++        return;
++    }
+     DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct5IcePrevIds[nRand], &nRand);
+     DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct5IceNextIds[nRand], &nRand);
+     DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct5IceShrineIds[nRand], &nRand);
+@@ -2020,7 +2032,7 @@
+         break;
+ 
+     case 33:
+-        switch (ptDrlgLevel->eLevelId)
++        switch (IBLIS_DungeonLike(ptDrlgLevel->eLevelId))   // Iblis Engine (0718)
+         {
+         case 114:
+             D2_ASSERT(ptDrlgLevel->ptRoomFirst, 2142);
+diff -ruN a/Source/D2Common/DRLG/OutRoom.cpp b/Source/D2Common/DRLG/OutRoom.cpp
+--- a/Source/D2Common/DRLG/OutRoom.cpp	2026-12-27 21:20:57.880142309 -0800
++++ b/Source/D2Common/DRLG/OutRoom.cpp	2026-12-27 19:47:39.193099875 -0800
+@@ -44,6 +44,7 @@
+ 
+ 
+ int __fastcall DRLGTILESUB_PickSubThemes(D2DrlgRoomStrc* pRoom, int nSubType, int nSubTheme); // 0x006706A0
++int IBLIS_IsTundra(D2DrlgLevelStrc* pLevel);   // Iblis Engine (0718): OutSiege.cpp
+ 
+ void __fastcall DRLGOUTROOM_InitOutdoorRoomGrids(D2DrlgRoomStrc* pRoom)
+ {
+@@ -126,7 +127,7 @@
+         nMask = 0x1600000;
+         break;
+     case 0x1F:
+-        nMask = (pLevel->eLevelId == LEVEL_TUNDRAWASTELANDS) ? 0x600000 : 0;
++        nMask = IBLIS_IsTundra(pLevel) ? 0x600000 : 0;
+         break;
+     }
+ 
+diff -ruN a/Source/D2Common/DRLG/OutSiege.cpp b/Source/D2Common/DRLG/OutSiege.cpp
+--- a/Source/D2Common/DRLG/OutSiege.cpp	2026-12-27 21:20:57.700093990 -0800
++++ b/Source/D2Common/DRLG/OutSiege.cpp	2026-12-27 19:52:50.380420683 -0800
+@@ -239,9 +239,23 @@
+ }
+ 
+ // 0x0067DCE0
++// Iblis Engine (0718): whether a level is Act V's snow, the Frozen Tundra's: a mod's wilderness of that ground is, if its SubType is 11
++int IBLIS_IsTundra(D2DrlgLevelStrc* pLevel)
++{
++    return pLevel->eLevelId == LEVEL_TUNDRAWASTELANDS
++        || pLevel->eLevelId > 136 && pLevel->nLevelType == 31 && DATATBLS_GetLevelDefRecord(pLevel->eLevelId)->dwSubType == 11;
++}
++// The level of Diablo II's whose weather a level has: itself, but for a mod's of Harrogath's ground (29) or the highlands' (30, 31)
++int IBLIS_WeatherLevel(int nLevelId)
++{
++    const D2LevelDefBin* pDef = nLevelId > 136 ? DATATBLS_GetLevelDefRecord(nLevelId) : 0;
++    if (!pDef || pDef->dwLevelType < 29 || pDef->dwLevelType > 31)
++        return nLevelId;
++    return pDef->dwLevelType == 31 && pDef->dwSubType == 11 ? LEVEL_TUNDRAWASTELANDS : LEVEL_ARREATPLATEAU;
++}
+ inline int __fastcall DRLGOUTSIEGE_GetBorderLookupId(D2DrlgLevelStrc* pLevel)
+ {
+-    return (pLevel->eLevelId == LEVEL_TUNDRAWASTELANDS) + 4;
++    return IBLIS_IsTundra(pLevel) + 4;
+ }
+ 
+ // 0x0067DCF0
+@@ -363,7 +377,7 @@
+         exit(-1);
+     }
+ 
+-    int bTundra = pLevel->eLevelId == LEVEL_TUNDRAWASTELANDS;
++    int bTundra = IBLIS_IsTundra(pLevel);
+     for (int i = 0; i < 10; ++i)
+     {
+         const D2Act5TypeRangeStrc* pEntry = &gAct5TypeRanges[i];
+@@ -423,6 +437,82 @@
+     DRLGTILESUB_ApplySubstitutionBorder(&tCtx);
+ }
+ 
++// Iblis Engine (0718): the edges of a mod's wilderness of Act V's ground, whatever its shape. 1.14d's levels there are rectangles, a cliff
++// along the north and the west and a ravine along the south and the east, and the two kinds of edge only meet at an outward corner, the
++// north-east or the south-west. Where they would meet at a corner inward, the edge before it is made the kind of the one after.
++void IBLIS_PlaceAct5Edges(D2DrlgLevelStrc* pLevel)
++{
++    enum { MAX_EDGES = 256 };
++    D2DrlgOutdoorInfoStrc* pInfo = pLevel->pOutdoors;
++    const int nLookup = DRLGOUTSIEGE_GetBorderLookupId(pLevel);
++    const int nTransitions = nLookup == 5 ? 0x3D5 : 0x389;
++    struct Edge { D2DrlgVertexStrc* pFrom; int nX, nY, bRavine; } aEdges[MAX_EDGES];
++    int nEdges = 0;
++    D2DrlgVertexStrc* pVertex = pInfo->pVertex;
++    do
++    {
++        if (nEdges == MAX_EDGES)
++        {
++            FOG_DisplayHalt("A mod's wilderness has over 256 corners", FOG_GetReturnAddress(), __LINE__);
++            exit(-1);
++        }
++        Edge& tEdge = aEdges[nEdges++];
++        tEdge.pFrom = pVertex;
++        DRLGVER_GetCoordDiff(pVertex, &tEdge.nX, &tEdge.nY);
++        tEdge.bRavine = tEdge.nX < 0 || tEdge.nY > 0;   // the ground is on the right hand
++        pVertex = pVertex->pNext;
++    }
++    while (pVertex != pInfo->pVertex);
++
++    // a turn to the left is a corner inward; an edge in two parts, for a way out, goes straight on
++#define TURN(a, b) ((a).nX * (b).nY - (a).nY * (b).nX)
++    for (int nPass = 0, bChanged = 1; bChanged && nPass < nEdges; ++nPass)
++    {
++        bChanged = 0;
++        for (int i = 0; i < nEdges; ++i)
++        {
++            Edge& tNext = aEdges[(i + 1) % nEdges];
++            if (aEdges[i].bRavine != tNext.bRavine && TURN(aEdges[i], tNext) <= 0)
++            {
++                aEdges[i].bRavine = tNext.bRavine;
++                bChanged = 1;
++            }
++        }
++    }
++    for (int i = 0; i < nEdges; ++i)
++    {
++        const Edge& tEdge = aEdges[i];
++        const Edge& tNext = aEdges[(i + 1) % nEdges];
++        int nX = tEdge.pFrom->nPosX;
++        int nY = tEdge.pFrom->nPosY;
++        const int nToX = tNext.pFrom->nPosX;
++        const int nToY = tNext.pFrom->nPosY;
++        while (!(tEdge.pFrom->dwFlags & 2) && (nX != nToX || nY != nToY))
++        {
++            nX += 2 * tEdge.nX;
++            nY += 2 * tEdge.nY;
++            DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nX, nY, DRLGOUTDOORS_GetBorderLevelPrestId(tEdge.nX, tEdge.nY, nLookup) + 12 * tEdge.bRavine, -1, 0);
++            DRLGGRID_AlterGridFlag(&pInfo->pGrid[2], nX, nY, 1, 0);
++        }
++        if (!TURN(tEdge, tNext))
++            continue;
++        int nCorner = DRLGOUTDOORS_GetCornerPresetId(2 * tEdge.nX, 2 * tEdge.nY, 2 * tNext.nX, 2 * tNext.nY, nLookup);
++        if (!nCorner)
++            continue;
++        if (tEdge.bRavine != tNext.bRavine)
++            nCorner = nTransitions + tNext.bRavine;     // the ravine ends at the south-west, and begins at the north-east
++        else if (tEdge.bRavine)
++            nCorner += 12;
++        DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nToX, nToY, nCorner, -1, 0);
++        DRLGGRID_AlterGridFlag(&pInfo->pGrid[2], nToX, nToY, 1, 0);
++    }
++#undef TURN
++}
++void IBLIS_PlaceBarricades(D2DrlgLevelStrc* pLevel)
++{
++    DRLGOUTSIEGE_AddAct5SecondaryBorder(pLevel);
++}
++
+ static const D2Act5LevelPresetStrc gAct5LevelPresets[15] = // 0x006F2100
+ {
+     { 111, 955, 956, 0, 25, 1, 1 },
+diff -ruN a/Source/D2Common/DRLG/OutWild.cpp b/Source/D2Common/DRLG/OutWild.cpp
+--- a/Source/D2Common/DRLG/OutWild.cpp	2026-12-27 21:20:57.889676381 -0800
++++ b/Source/D2Common/DRLG/OutWild.cpp	2026-12-27 21:20:55.652290292 -0800
+@@ -384,6 +384,29 @@
+     }
+     return 0;
+ }
++// Iblis Engine (0718): a wilderness of Act V's ground, whose cliffs and ravines are two blocks deep: its outline goes by twos, and its areas
++// begin and end on even blocks. OutSiege.cpp lays them.
++void IBLIS_PlaceAct5Edges(D2DrlgLevelStrc* pLevel);
++void IBLIS_PlaceBarricades(D2DrlgLevelStrc* pLevel);
++int IBLIS_IsTundra(D2DrlgLevelStrc* pLevel);
++static int IBLIS_EdgeDepth(D2DrlgLevelStrc* pLevel)
++{
++    return pLevel->nLevelType == 31 ? 2 : 1;
++}
++// Whether a block is ground the outline goes round. A piece set down over 32 tiles high, one of the siege's strips, has edges of its own.
++static int IBLIS_IsEdged(D2DrlgLevelStrc* pLevel, const IblisWild* pWild, int nX, int nY)
++{
++    if (!IBLIS_IsGround(pWild, nX, nY))
++        return 0;
++    for (int i = 0; i < pWild->nPieces && IBLIS_EdgeDepth(pLevel) == 2; ++i)
++    {
++        const int* pn = &pWild->pnPieces[7 * i];
++        const D2LvlPrestTxt* pPrest = pn[3] == 1 && pn[4] == 1 ? DATATBLS_GetLvlPrestTxtRecord(pn[0]) : 0;
++        if (pPrest && pPrest->nSizeY > 32 && nX >= pn[1] && nY >= pn[2] && nX < pn[1] + pPrest->nSizeX / 8 && nY < pn[2] + pPrest->nSizeY / 8)
++            return 0;
++    }
++    return 1;
++}
+ static D2DrlgVertexStrc* IBLIS_NewCorner(D2DrlgLevelStrc* pLevel, D2DrlgVertexStrc* pAfter, int nX, int nY)
+ {
+     D2DrlgVertexStrc* pNew = DRLGVER_AllocVertex(pLevel->pDrlg->pMempool, 0);
+@@ -396,15 +419,15 @@
+ }
+ // Whether another wilderness lies beside block i of the edge from one corner to the next, on the edge's left hand. At a corner inward
+ // the ground there is this one's own: it goes by the block beside it.
+-static int IBLIS_EdgeLength(const D2DrlgVertexStrc* pFrom)
++static int IBLIS_EdgeLength(const D2DrlgVertexStrc* pFrom, int nDeep)
+ {
+     const int nX = pFrom->pNext->nPosX - pFrom->nPosX;
+     const int nY = pFrom->pNext->nPosY - pFrom->nPosY;
+-    return (nX < 0 ? -nX : nX) + (nY < 0 ? -nY : nY);
++    return ((nX < 0 ? -nX : nX) + (nY < 0 ? -nY : nY)) / nDeep;
+ }
+ static int IBLIS_EdgeOpen(D2DrlgLevelStrc* pLevel, const IblisWild* pWild, const D2DrlgVertexStrc* pFrom, int i)
+ {
+-    const int nLength = IBLIS_EdgeLength(pFrom);
++    const int nLength = IBLIS_EdgeLength(pFrom, IBLIS_EdgeDepth(pLevel));
+     if (!nLength)
+         return 0;
+     const int nStepX = (pFrom->pNext->nPosX - pFrom->nPosX) / nLength;
+@@ -418,6 +441,7 @@
+ static void IBLIS_OpenEdges(D2DrlgLevelStrc* pLevel, const IblisWild* pWild, D2DrlgVertexStrc* pRing)
+ {
+     enum { MAX_RUNS = 256 };
++    const int nDeep = IBLIS_EdgeDepth(pLevel);
+     struct Run { D2DrlgVertexStrc* pFrom; int nFirst, nLast; } aRuns[MAX_RUNS];
+     int nRuns = 0;
+     const D2DrlgVertexStrc* pBefore = pRing;
+@@ -426,7 +450,7 @@
+     D2DrlgVertexStrc* pFrom = pRing;
+     do
+     {
+-        const int nLength = IBLIS_EdgeLength(pFrom);
++        const int nLength = IBLIS_EdgeLength(pFrom, nDeep);
+         for (int i = 0; i <= nLength; ++i)
+         {
+             if (!IBLIS_EdgeOpen(pLevel, pWild, pFrom, i))
+@@ -434,9 +458,9 @@
+             int nLast = i;
+             while (nLast < nLength && IBLIS_EdgeOpen(pLevel, pWild, pFrom, nLast + 1))
+                 ++nLast;
+-            const int bGoesOn = !i && IBLIS_EdgeOpen(pLevel, pWild, pBefore, IBLIS_EdgeLength(pBefore))
++            const int bGoesOn = !i && IBLIS_EdgeOpen(pLevel, pWild, pBefore, IBLIS_EdgeLength(pBefore, nDeep))
+                 || nLast == nLength && IBLIS_EdgeOpen(pLevel, pWild, pFrom->pNext, 0);
+-            if (nLast > i && (nLast > i + 1 || bGoesOn) && nRuns < MAX_RUNS)
++            if (nLast > i && (nLast > i + 1 || bGoesOn || nDeep > 1) && nRuns < MAX_RUNS)
+                 aRuns[nRuns++] = { pFrom, i, nLast };
+             i = nLast;
+         }
+@@ -447,7 +471,7 @@
+     for (int n = nRuns - 1; n >= 0; --n)   // from the last, so that each edge's own blocks still count from its corner
+     {
+         D2DrlgVertexStrc* pAt = aRuns[n].pFrom;
+-        const int nLength = IBLIS_EdgeLength(pAt);
++        const int nLength = IBLIS_EdgeLength(pAt, nDeep);
+         const int nStepX = (pAt->pNext->nPosX - pAt->nPosX) / nLength;
+         const int nStepY = (pAt->pNext->nPosY - pAt->nPosY) / nLength;
+         const int nX = pAt->nPosX;
+@@ -462,6 +486,7 @@
+ static void IBLIS_ShapeWild(D2DrlgLevelStrc* pLevel, const IblisWild* pWild)
+ {
+     static const int anStep[4][2] = { { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 } };   // north, and each the last's right hand
++    const int nDeep = IBLIS_EdgeDepth(pLevel);
+     D2DrlgOutdoorInfoStrc* pInfo = pLevel->pOutdoors;
+     D2DrlgVertexStrc* pOutside = 0;
+     unsigned char abWalked[4096] = {};
+@@ -474,7 +499,7 @@
+     {
+         int nX = nStart % pInfo->nGridWidth;
+         int nY = nStart / pInfo->nGridWidth;
+-        if (abWalked[nStart] || !IBLIS_IsGround(pWild, nX, nY) || IBLIS_IsGround(pWild, nX - 1, nY))
++        if (nX % nDeep || nY % nDeep || abWalked[nStart] || !IBLIS_IsEdged(pLevel, pWild, nX, nY) || IBLIS_IsEdged(pLevel, pWild, nX - nDeep, nY))
+             continue;
+         // from here north, the outside on the left hand, until back here going north again
+         D2DrlgVertexStrc* pLast = 0;
+@@ -483,16 +508,16 @@
+         {
+             if (!nDir)
+                 abWalked[nY * pInfo->nGridWidth + nX] = 1;
+-            if (!IBLIS_IsGround(pWild, nX + anStep[nDir][0], nY + anStep[nDir][1]))
++            if (!IBLIS_IsEdged(pLevel, pWild, nX + nDeep * anStep[nDir][0], nY + nDeep * anStep[nDir][1]))
+             {
+                 pLast = IBLIS_NewCorner(pLevel, pLast, nX, nY);
+                 nDir = (nDir + 1) & 3;
+                 continue;
+             }
+-            nX += anStep[nDir][0];
+-            nY += anStep[nDir][1];
++            nX += nDeep * anStep[nDir][0];
++            nY += nDeep * anStep[nDir][1];
+             const int nLeft = (nDir + 3) & 3;
+-            if (IBLIS_IsGround(pWild, nX + anStep[nLeft][0], nY + anStep[nLeft][1]))
++            if (IBLIS_IsEdged(pLevel, pWild, nX + nDeep * anStep[nLeft][0], nY + nDeep * anStep[nLeft][1]))
+             {
+                 pLast = IBLIS_NewCorner(pLevel, pLast, nX, nY);
+                 nDir = nLeft;
+@@ -510,9 +535,9 @@
+             if (nGate < 0)
+                 continue;
+             const int bAcross = nGate & 1;   // the open side runs west to east (north, south) or north to south
+-            const int nLine = nGate == 0 ? pn[IBLIS_INSIDE_X] - 1 : nGate == 1 ? pn[IBLIS_INSIDE_Y] - 1 : nGate == 2 ? pn[IBLIS_INSIDE_X] + pn[IBLIS_INSIDE_WIDE] : pn[IBLIS_INSIDE_Y] + pn[IBLIS_INSIDE_HIGH];
++            const int nLine = nGate == 0 ? pn[IBLIS_INSIDE_X] - nDeep : nGate == 1 ? pn[IBLIS_INSIDE_Y] - nDeep : nGate == 2 ? pn[IBLIS_INSIDE_X] + pn[IBLIS_INSIDE_WIDE] : pn[IBLIS_INSIDE_Y] + pn[IBLIS_INSIDE_HIGH];
+             const int nLow = bAcross ? pn[IBLIS_INSIDE_X] : pn[IBLIS_INSIDE_Y];
+-            const int nHigh = nLow + (bAcross ? pn[IBLIS_INSIDE_WIDE] : pn[IBLIS_INSIDE_HIGH]) - 1;
++            const int nHigh = nLow + ((bAcross ? pn[IBLIS_INSIDE_WIDE] : pn[IBLIS_INSIDE_HIGH]) - 1) / nDeep * nDeep;
+             D2DrlgVertexStrc* pFrom = pLast;
+             do
+             {
+@@ -538,8 +563,13 @@
+ 
+         D2DrlgVertexStrc* pOld = pInfo->pVertex;
+         pInfo->pVertex = pLast;
+-        DRLGOUTPLACE_SetOutGridLinkFlags(pLevel);
+-        DRLGOUTPLACE_PlaceAct1245OutdoorBorders(pLevel);
++        if (nDeep > 1)
++            IBLIS_PlaceAct5Edges(pLevel);
++        else
++        {
++            DRLGOUTPLACE_SetOutGridLinkFlags(pLevel);
++            DRLGOUTPLACE_PlaceAct1245OutdoorBorders(pLevel);
++        }
+         if (!pOutside)
+         {
+             DRLGVER_FreeVertices(pLevel->pDrlg->pMempool, &pOld);   // the rectangle 1.14d began with
+@@ -662,6 +692,64 @@
+ #undef ROAD
+ }
+ 
++// Every piece of the wilderness's that has more than one block to stand in, in its manifest's order
++static void IBLIS_PlacePieces(D2DrlgLevelStrc* pLevel, const IblisWild* pWild)
++{
++    for (int i = 0; i < pWild->nPieces; ++i)
++    {
++        const int* pnPiece = &pWild->pnPieces[7 * i];
++        if (pnPiece[3] == 1 && pnPiece[4] == 1)
++            continue;
++        const D2LvlPrestTxt* pPrest = DATATBLS_GetLvlPrestTxtRecord(pnPiece[0]);
++        if (!pPrest || pPrest->nSizeX < 8 || pPrest->nSizeY < 8)   // no such piece, or a whole level
++            continue;
++        for (int nLeft = pnPiece[5]; nLeft > 0; --nLeft)
++        {
++            const int nBlocks = pnPiece[3] * pnPiece[4];
++            const int nFirst = SEED_RollRandomNumber_Wild(&pLevel->pSeed) % nBlocks;
++            int bPlaced = 0;
++            for (int nRoom = 1; nRoom >= 0 && !bPlaced; --nRoom)
++                for (int j = 0; j < nBlocks && !bPlaced; ++j)
++                {
++                    const int nAt = (nFirst + j) % nBlocks;
++                    const int nX = pnPiece[1] + nAt % pnPiece[3];
++                    const int nY = pnPiece[2] + nAt / pnPiece[3];
++                    if (nX < 1 || nY < 1 || !DRLGOUTDOORS_TestOutdoorLevelPreset(pLevel, nX, nY, pnPiece[0], nRoom, 15))
++                        continue;
++                    DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nX, nY, pnPiece[0], pnPiece[6], 0);
++                    bPlaced = 1;
++                }
++            if (!bPlaced)
++                break;
++        }
++    }
++}
++
++// Iblis Engine (0718): the waypoints of a wilderness of Act V's ground, which are pieces there, of dirt or of snow
++static void IBLIS_PlaceAct5Waypoints(D2DrlgLevelStrc* pLevel, const IblisWild* pWild)
++{
++    const int nPrest = IBLIS_IsTundra(pLevel) ? 954 : 953;
++    for (int i = 0; i < pWild->nAreas; ++i)
++    {
++        const int* pn = &pWild->pnAreas[IBLIS_AREA_FIELDS * i];
++        if (pn[IBLIS_AREA_WAYPOINT] == 255)
++            continue;
++        const int nBlocks = pn[IBLIS_AREA_WIDE] * pn[IBLIS_AREA_HIGH];
++        const int nFirst = SEED_RollRandomNumber_Wild(&pLevel->pSeed) % nBlocks;
++        int bPlaced = 0;
++        for (int nRoom = 1; nRoom >= 0 && !bPlaced; --nRoom)
++            for (int j = 0; j < nBlocks && !bPlaced; ++j)
++            {
++                const int nX = pn[IBLIS_AREA_X] + (nFirst + j) % nBlocks % pn[IBLIS_AREA_WIDE];
++                const int nY = pn[IBLIS_AREA_Y] + (nFirst + j) % nBlocks / pn[IBLIS_AREA_WIDE];
++                if (nX < 1 || nY < 1 || IBLIS_WildAreaAt(pWild, nX, nY) != i || !DRLGOUTDOORS_TestOutdoorLevelPreset(pLevel, nX, nY, nPrest, nRoom, 15))
++                    continue;
++                DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nX, nY, nPrest, -1, 0);
++                bPlaced = 1;
++            }
++    }
++}
++
+ void IBLIS_InitWild(D2DrlgLevelStrc* pLevel, const IblisWild* pWild)
+ {
+     D2DrlgOutdoorInfoStrc* pOutdoors = pLevel->pOutdoors;
+@@ -677,9 +765,16 @@
+         const int* pnPiece = &pWild->pnPieces[7 * i];
+         const D2LvlPrestTxt* pPrest = DATATBLS_GetLvlPrestTxtRecord(pnPiece[0]);
+         if (pnPiece[3] == 1 && pnPiece[4] == 1 && pPrest && pPrest->nSizeX >= 8 && pPrest->nSizeY >= 8
+-            && DRLGOUTDOORS_TestOutdoorLevelPreset(pLevel, pnPiece[1], pnPiece[2], pnPiece[0], 0, 15))
++            && (IBLIS_EdgeDepth(pLevel) == 2 || DRLGOUTDOORS_TestOutdoorLevelPreset(pLevel, pnPiece[1], pnPiece[2], pnPiece[0], 0, 15)))
+             DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, pnPiece[1], pnPiece[2], pnPiece[0], pnPiece[6], 0);
+     }
++    if (IBLIS_EdgeDepth(pLevel) == 2)
++    {
++        IBLIS_PlaceBarricades(pLevel);
++        IBLIS_PlaceAct5Waypoints(pLevel, pWild);
++        IBLIS_PlacePieces(pLevel, pWild);
++        return;
++    }
+     DRLGOUTDOORS_AddAct124SecondaryBorder(pLevel, 0, 4);
+     const int nRiver = pWild->nRiver;
+     if (nRiver > 0 && nRiver < pOutdoors->nGridWidth - 2 && DRLGOUTWILD_TestSpawnRiver(nRiver, pLevel))
+@@ -696,35 +791,7 @@
+     DRLGOUTDOORS_SpawnAct1DirtPaths(pLevel);
+     IBLIS_PlaceAreaWaypoints(pLevel, pWild);
+     DRLGOUTDOORS_SpawnAct12Shrines(pLevel, pWild->nShrines);
+-
+-    for (int i = 0; i < pWild->nPieces; ++i)
+-    {
+-        const int* pnPiece = &pWild->pnPieces[7 * i];
+-        if (pnPiece[3] == 1 && pnPiece[4] == 1)
+-            continue;
+-        const D2LvlPrestTxt* pPrest = DATATBLS_GetLvlPrestTxtRecord(pnPiece[0]);
+-        if (!pPrest || pPrest->nSizeX < 8 || pPrest->nSizeY < 8)   // no such piece, or a whole level
+-            continue;
+-        for (int nLeft = pnPiece[5]; nLeft > 0; --nLeft)
+-        {
+-            const int nBlocks = pnPiece[3] * pnPiece[4];
+-            const int nFirst = SEED_RollRandomNumber_Wild(&pLevel->pSeed) % nBlocks;
+-            int bPlaced = 0;
+-            for (int nRoom = 1; nRoom >= 0 && !bPlaced; --nRoom)
+-                for (int j = 0; j < nBlocks && !bPlaced; ++j)
+-                {
+-                    const int nAt = (nFirst + j) % nBlocks;
+-                    const int nX = pnPiece[1] + nAt % pnPiece[3];
+-                    const int nY = pnPiece[2] + nAt / pnPiece[3];
+-                    if (nX < 1 || nY < 1 || !DRLGOUTDOORS_TestOutdoorLevelPreset(pLevel, nX, nY, pnPiece[0], nRoom, 15))
+-                        continue;
+-                    DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nX, nY, pnPiece[0], pnPiece[6], 0);
+-                    bPlaced = 1;
+-                }
+-            if (!bPlaced)
+-                break;
+-        }
+-    }
++    IBLIS_PlacePieces(pLevel, pWild);
+ }
+ 
+ // 0x006807F0
+diff -ruN a/Source/D2Game/Quests/a5q3.cpp b/Source/D2Game/Quests/a5q3.cpp
+--- a/Source/D2Game/Quests/a5q3.cpp	2026-12-27 21:20:56.301921016 -0800
++++ b/Source/D2Game/Quests/a5q3.cpp	2026-12-27 20:04:09.000177819 -0800
+@@ -632,9 +632,32 @@
+     }
+ }
+ 
++extern "C" int IBLIS_ModTownsfolk(int nLevelId, int nClassId);   // engine/platform/Mods.cpp
++extern "C" int IBLIS_ModNamesTownsfolk(int nLevelId);
++// Iblis Engine (0718): Anya and Nihlathak come into their town by objects on its map, as their quest stands. In a mod's town that names its
++// people, whoever stands in for them is there from the start, or nobody.
++static int IBLIS_StandInTown(D2ObjInitFnStrc* pOp, int nClassId)
++{
++    const int nLevelId = DUNGEON_GetLevelIdFromRoom(pOp->pRoom);
++    if (nLevelId <= 136 || !IBLIS_ModNamesTownsfolk(nLevelId))
++    {
++        return 0;
++    }
++    const int nStandIn = IBLIS_ModTownsfolk(nLevelId, nClassId);
++    if (nStandIn >= 0)
++    {
++        QUESTS_SpawnCriticalMonster(pOp->pGame, pOp->nX, pOp->nY, pOp->pRoom, 1, nStandIn);
++    }
++    return 1;
++}
++
+ // 0x0058EAC0
+ void __fastcall OBJECTS_InitFunction66_DrehyaStartInTown(D2ObjInitFnStrc* pOp)
+ {
++    if (IBLIS_StandInTown(pOp, MONSTER_DREHYA))
++    {
++        return;
++    }
+     D2QuestDataStrc* pQuestData = QUESTS_GetQuestData(pOp->pGame, 33);
+     if (pQuestData)
+     {
+@@ -724,6 +747,10 @@
+ // 0x0058A610
+ void __fastcall OBJECTS_InitFunction68_NihlathakStartInTown(D2ObjInitFnStrc* pOp)
+ {
++    if (IBLIS_StandInTown(pOp, MONSTER_NIHLATHAK))
++    {
++        return;
++    }
+     D2QuestDataStrc* pQuestData = QUESTS_GetQuestData(pOp->pGame, 33);
+     if (!pQuestData)
+     {
