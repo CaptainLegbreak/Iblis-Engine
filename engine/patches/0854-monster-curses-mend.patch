@@ -1,0 +1,23 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillMonst.cpp b/Source/D2Game/SKILLS/SkillMonst.cpp
+--- a/Source/D2Game/SKILLS/SkillMonst.cpp	2026-12-27 19:29:09.743536914 -0800
++++ b/Source/D2Game/SKILLS/SkillMonst.cpp	2026-12-27 19:29:07.454819998 -0800
+@@ -2754,6 +2754,7 @@
+     return 1;
+ }
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
+ // 0x005CE2B0
+ int __fastcall SKILLS_SrvDo112_MonCurseCast(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+@@ -2793,7 +2794,10 @@
+         ++i;
+     } while (i < 6);
+ 
+-    switch (nIndex)
++    // Iblis Engine (engine/patches/0854): 1.13 took Iron Maiden out of gaMonCurseIds and left it in this switch, so in 1.14d
++    // Life Tap turns its bearer's blows on himself, Decrepify gives those who strike him life, and Lower Resist does nothing.
++    // In D2R's mode each curse does its own (3.4 0x14047C530, Debug 91923 0x140E62BA0); the list is the same there.
++    switch (nIndex >= 2 && IBLIS_ModRotw() ? nIndex + 1 : nIndex)
+     {
+     case 0u:
+     {
