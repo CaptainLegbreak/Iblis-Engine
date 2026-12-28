@@ -2266,6 +2266,11 @@ are, whatever its shape:
   (files 0, 1, 5, 7, 13 to 17, 19 and 20).
 - Its waypoints are pieces of their own; `SubWaypoint` isn't used. It has no `roads`, `river` or `shrines`: its shrines and chests come by `ObjGrp`, 99 to 106 in Act V.
 - It has Act V's weather, as a town of `LevelType` 29 has.
+- **`"redPortal": "<level>"`** (engine/patches/0719-red-portal.patch): piece 955 or 956, Act V's hell gate, holds a red portal to that level of the same act, and one there leads
+  back. Give the piece's file, 0 for dirt or 1 for snow. A level of `LevelType` 35, `"like"` "Act 5 - Hell 2", is a pit as Act V's are.
+- **`"named": { "Threash Socket": [14, 0, 4, 2] }`** (0719): Diablo II's own named monster that a piece has on its map stands only in those blocks; `[0, 0, 0, 0]` is nowhere. Some pieces
+  bring one each time they are laid, and he comes once a game, wherever a player gets to first. The name is superuniques.txt's.
+- Barricades have their gates, towers and breakable walls (0719). Two such wildernesses side by side join as one level's ground would, cliff to cliff and ravine to ravine (0719).
 - **Ice caves:** a level of `LevelType` 33 has a room for each way out its row names, up by `Vis0` (`Warp0` 73), on by `Vis1` (74) and down by `Vis2` (75), and a
   waypoint's if its `Waypoint` isn't 255. `"like"` "Act 5 - Ice Cave 1A", "2A" or "3A" makes it the one large room those are, 64 x 64 tiles for the first and 32 x 32 for the others.
 
