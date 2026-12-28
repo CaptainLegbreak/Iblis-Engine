@@ -1,0 +1,38 @@
+diff -ruN a/Source/D2Game/PLAYER/PlrModes.cpp b/Source/D2Game/PLAYER/PlrModes.cpp
+--- a/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-27 21:29:22.911858419 -0800
++++ b/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-27 21:29:20.695895641 -0800
+@@ -1670,7 +1670,8 @@
+ 
+     case 2:
+         nShift = 9;
+-        if (nStamina >> 8)
++        // Iblis Engine (engine/patches/0881): D2R's exhausted walker gets his breath back too (Debug 91923 0x140BEA2D0)
++        if (nStamina >> 8 || IBLIS_ModRotw())
+             break;
+         return;
+ 
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-27 21:29:22.915330510 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-27 21:29:20.696810136 -0800
+@@ -4918,6 +4918,21 @@
+         return;
+     }
+ 
++    // Iblis Engine (engine/patches/0881): in D2R's mode the share is worked out in 64 bits, as D2R's is (Debug 91923
++    // 0x140C29730). In 32 a monster worth over three million (a game of eight players') overflows, and pays nothing.
++    if (IBLIS_ModRotw())
++    {
++        const double fShare = (double)(nDefenderExperience + (__int64)nDefenderExperience * (partyExp.nMembers - 1) * 89 / 256) / partyExp.nLevelSum;
++        for (int i = 0; i < partyExp.nMembers; ++i)
++        {
++            const int nMemberLevel = partyExp.nMemberLevels[i];
++            const double fGained = nMemberLevel * fShare;
++            SUNITDMG_AddExperienceForPlayer(pGame, partyExp.pMembers[i], nMemberLevel, SUNITDMG_ComputeExperienceGain(pGame, partyExp.pMembers[i],
++                nMemberLevel, nDefenderLevel, fGained > 2147483647.0 ? 0x7FFFFFFF : (int)fGained));
++        }
++        return;
++    }
++
+     const int nExperience = nDefenderExperience + 89 * nDefenderExperience * (partyExp.nMembers - 1) / 256;
+     const float multiplier = (float)nExperience / (float)partyExp.nLevelSum;
+     for (int i = 0; i < partyExp.nMembers; ++i)
