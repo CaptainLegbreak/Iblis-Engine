@@ -1,0 +1,16 @@
+diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 20:12:42.499330988 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 20:12:39.172612479 -0800
+@@ -3788,6 +3788,12 @@
+     }
+ 
+     D2UnitStrc* pMonster = MONSTERUNIQUE_SpawnUniqueMonster(pGame, pRoom, 0, nSpawnX, nSpawnY, -1, pSuperUniquesTxtRecord->dwClass, 0);
++    // Iblis Engine (engine/patches/0864): D2R's mode tries five times to find a super unique its place (Debug 91923 0x140CA8180);
++    // 1.14d tries once, and a game whose room was too full for it went without
++    for (int i = 1; i < 5 && !pMonster && IBLIS_ModRotw(); ++i)
++    {
++        pMonster = MONSTERUNIQUE_SpawnUniqueMonster(pGame, pRoom, 0, nSpawnX, nSpawnY, -1, pSuperUniquesTxtRecord->dwClass, 0);
++    }
+ 
+     if (!pMonster)
+     {
