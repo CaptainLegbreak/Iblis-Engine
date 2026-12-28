@@ -1,0 +1,47 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 18:37:41.498281239 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 18:37:37.083746589 -0800
+@@ -463,12 +463,17 @@
+ }
+ 
+ // 0x005C30A0
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++int __stdcall UNITS_GetDistanceToOtherUnit(D2UnitStrc* pUnit1, D2UnitStrc* pUnit2);
++int __stdcall UNITS_TestCollisionBetweenInteractingUnits(D2UnitStrc* pUnit1, D2UnitStrc* pUnit2, unsigned int nCollisionMask);
++void __stdcall ITEMS_GetAllowedBodyLocations(D2UnitStrc* pItem, unsigned char* pBodyLoc1, unsigned char* pBodyLoc2);
++
+ int __fastcall SKILLS_SrvSt16_PoisonDagger(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+     if (!pTarget)
+     {
+-        return 0;
++        return IBLIS_ModRotw() != 0;   // Iblis Engine (0845): in D2R a stab at nothing is still a stab, and costs its mana (3.1.1 0x140E2B9E0)
+     }
+ 
+     if (DUNGEON_IsRoomInTown(UNITS_GetRoom(pTarget)))
+@@ -607,6 +612,24 @@
+         return 0;
+     }
+ 
++    // Iblis Engine (0845): D2R's own checks beside 1.14d's (3.1.1 0x140E2BDC0): within 50 sub-tiles, nothing in the way, and
++    // an item that is worn or held
++    if (IBLIS_ModRotw())
++    {
++        if (UNITS_TestCollisionBetweenInteractingUnits(pUnit, pTarget, 0x804) || UNITS_GetDistanceToOtherUnit(pUnit, pTarget) > 50)
++        {
++            return 0;
++        }
++
++        unsigned char nBodyLoc1 = 0;
++        unsigned char nBodyLoc2 = 0;
++        ITEMS_GetAllowedBodyLocations(pTarget, &nBodyLoc1, &nBodyLoc2);
++        if (!nBodyLoc1 || nBodyLoc1 >= 11)
++        {
++            return 0;
++        }
++    }
++
+     return !STATLIST_GetOwner(pTarget, 0);
+ }
+ 
