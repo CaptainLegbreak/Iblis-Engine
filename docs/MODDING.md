@@ -2120,7 +2120,8 @@ An act with a `"mode"` (engine/patches/0703-game-modes.patch) is a game a player
   starts there. Nothing leads out of a mode into another act: Warriv and Meshif don't offer their journeys in it, and a warp out of it
   (a waypoint, `UserTravel`) does nothing.
 - Items, gold, experience and quests are the character's own, in both.
-- `"waypointPages"` (0710) in `"mode"` gives its waypoint panel more pages than one, two to five, on the tabs the campaign's acts have:
+- `"waypointPages"` (0710) in `"mode"` gives its waypoint panel more pages than one, two to twelve, on the tabs the campaign's acts have. There are five tabs: with more pages (0723),
+  `<<` and `>>` beside the page's name turn back and on through all of them:
   `[{ "from": 39, "name": "Khanduras" }, { "from": 48, "name": "Westmarch" }]`. `from` is the number each page's waypoints begin at, at most nine on from
   the last page's, and `name` the key of its name, which stands over the list. The panel opens at the page of the waypoint used.
 - `"bounties"` (0712) and `"worldBosses"` (0713) in `"mode"`: see "Bounties" and "World bosses", next.
@@ -2286,6 +2287,16 @@ are, whatever its shape:
 - Barricades have their gates, towers and breakable walls (0719). Two such wildernesses side by side join as one level's ground would, cliff to cliff and ravine to ravine (0719).
 - **Ice caves:** a level of `LevelType` 33 has a room for each way out its row names, up by `Vis0` (`Warp0` 73), on by `Vis1` (74) and down by `Vis2` (75), and a
   waypoint's if its `Waypoint` isn't 255. `"like"` "Act 5 - Ice Cave 1A", "2A" or "3A" makes it the one large room those are, 64 x 64 tiles for the first and 32 x 32 for the others.
+
+**Act II's desert** (engine/patches/0723-desert.patch). A wilderness whose levels.txt `LevelType` is 16 is laid as the Rocky Waste is, with the desert's cliffs along its outline:
+
+- `SubType` 9, `SubWaypoint` 7 and `SubShrine` 8 are the desert's; an area's own `SubTheme` comes from the level it is `like`, `"Act 2 - Desert 1"` and on. `"waypoint"`, `"doors"`,
+  `"town"`, `"shrines"` and `"pieces"` work as on Act I's ground. It has no `river` and no `roads`: they are left out.
+- `"set"`, and a piece with a square of a single block, goes down there whatever is on its ground, as on Act V's: for the strip before Lut Gholein's gate (362 at its west, 363 at its north)
+  and the tall cliffs (376 to 382), whose ends must be the right file. A fourth number of `"set"`'s says which file, on any ground: `[379, 24, 20, 1]`.
+- The tombs' doors (388) name `Vis0` to `Vis3` by their file, with `Warp` 33, 34, 36 and 35. Tombs `"like"` "Act 2 - Tomb 1 A", "1 Treasure", "2 A", "2 B", "2 Treasure" and so on have those
+  levels' special rooms.
+- Where it is open to a wilderness of another act's ground the two meet in a straight line: no file has tiles for that.
 
 ## Dungeons: a mod's own Den of Evil
 
