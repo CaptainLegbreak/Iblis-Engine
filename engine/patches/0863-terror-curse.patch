@@ -1,0 +1,44 @@
+diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 20:00:30.790937203 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 20:00:27.052192643 -0800
+@@ -1813,12 +1813,26 @@
+ // 0x005A2530
+ void __fastcall MONSTERUNIQUE_CastAmplifyDamage(D2GameStrc* pGame, D2UnitStrc* pUnit, int nUMod, int bUnique)
+ {
+-    if (!bUnique)
++    // Iblis Engine (engine/patches/0863): in D2R's mode every monster with the modifier but a minion curses, by the chance in
++    // monumod.txt's constants (3.4 0x1403D7AC0): row 34's (75), or row 35's (5) for one that has it from its Terror Zone
++    if (IBLIS_ModRotw())
+     {
+-        return;
++        if (MONSTERUNIQUE_CheckMonTypeFlag(pUnit, 0x10))
++        {
++            return;
++        }
++        const int bTerror = MONSTERUNIQUE_IblisTerrorUModStarted(pUnit, nUMod);
++        int nChance = MONSTERUNIQUE_GetMonUModConstant(bTerror ? 35 : 34);
++        if (nChance <= 0)
++        {
++            nChance = bTerror ? 5 : 75;
++        }
++        if ((int)((unsigned int)SEED_RollRandomNumber(&pUnit->pSeed) % 100) >= nChance)
++        {
++            return;
++        }
+     }
+-
+-    if (((unsigned int)SEED_RollRandomNumber(&pUnit->pSeed) & 3) < 1)
++    else if (!bUnique || ((unsigned int)SEED_RollRandomNumber(&pUnit->pSeed) & 3) < 1)
+     {
+         return;
+     }
+@@ -3943,7 +3957,8 @@
+ // 0x005A3040
+ void __fastcall MONSTERUNIQUE_ApplyElementalDamage(D2GameStrc* pGame, D2UnitStrc* pUnit, int nUMod, int bUnique)
+ {
+-    if (!bUnique)
++    // Iblis Engine (0863): in D2R's mode every monster with the modifier but a minion has it (3.4 0x1403D9690)
++    if (!bUnique && !(IBLIS_ModRotw() && pUnit && pUnit->dwUnitType == UNIT_MONSTER && !MONSTERUNIQUE_CheckMonTypeFlag(pUnit, 0x10)))
+         return;
+ 
+     const unsigned int nRand = MONUNIQUE_RollSeed_Inline(&pUnit->pSeed) % 5;
