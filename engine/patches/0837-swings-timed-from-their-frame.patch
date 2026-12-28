@@ -1,0 +1,97 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillBar.cpp b/Source/D2Game/SKILLS/SkillBar.cpp
+--- a/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-27 18:08:40.978650972 -0800
++++ b/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-27 18:08:35.171070051 -0800
+@@ -1048,6 +1048,7 @@
+ // target; the others the next one in melee range. The swing's last event sets SKILL_FLAG. A hit adds a charge
+ // at once, where 1.14d's adds it on the next swing after a hit. D2R's target filter is 0x100003; 1.14d's 0x20003
+ // (TARGET_FILTER) is kept, and D2R's hit block (0x14044B2B0) is 1.14d's durability drain and combat list.
++void __fastcall SUNIT_IblisRetimeAnimation(D2GameStrc* pGame, D2UnitStrc* pUnit, int nPosition, int nParam);   // UNIT/SUnit.cpp (0837)
+ static int SKILLS_IblisSrvDo09_Frenzy(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2SkillStrc* pSkill = UNITS_GetUsedSkill(pUnit);
+@@ -1098,6 +1099,12 @@
+         if (pSkillsTxtRecord)
+         {
+             SKILLS_IblisAddFrenzyCharge(pGame, pUnit, pSkillsTxtRecord, nSkillId, nSkillLevel);
++            // Iblis Engine (engine/patches/0837): the charge's speed counts from here, not from the next swing (3.4 0x140470C90)
++            if (pSkillsTxtRecord->nAuraState >= 0 && pSkillsTxtRecord->nAuraState < sgptDataTables->nStatesTxtRecordCount)
++            {
++                UnitUpdateAnimRateAndVel(pUnit, ".\\SKILLS\\SkillBar.cpp", 0);
++                SUNIT_IblisRetimeAnimation(pGame, pUnit, nPosition, SKILLS_GetParam2(pSkill));
++            }
+         }
+     }
+     return 1;
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 18:08:40.957941762 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 18:08:35.174587912 -0800
+@@ -4584,13 +4584,16 @@
+ 
+ void __fastcall D2GAME_SKILLS_RewindSkillEx(D2GameStrc* pGame, D2UnitStrc* pUnit, int nElapsedFrames); // 0x00553DC0
+ 
++void __fastcall SUNIT_IblisRetimeAnimation(D2GameStrc* pGame, D2UnitStrc* pUnit, int nPosition, int nParam);   // UNIT/SUnit.cpp (0837)
+ int __fastcall SKILLS_SrvSt68_Cleave(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+     if (!pSkillsTxtRecord)
+         return 0;
+     SKILLS_ApplyAttackRateModifier(pUnit, SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[2], nSkillId, nSkillLevel));
+-    D2GAME_SKILLS_RewindSkillEx(pGame, pUnit, 0);   // Iblis Engine (engine/patches/0179): Cleave and Double Swing
++    // Iblis Engine (engine/patches/0179): Cleave and Double Swing. (0837) The blows keep their numbers, by which Double Swing tells
++    // its second one: with D2GAME_SKILLS_RewindSkillEx each was number 0, and both fell on the first target
++    SUNIT_IblisRetimeAnimation(pGame, pUnit, 0, 0);
+     return 1;
+ }
+ 
+diff -ruN a/Source/D2Game/UNIT/SUnit.cpp b/Source/D2Game/UNIT/SUnit.cpp
+--- a/Source/D2Game/UNIT/SUnit.cpp	2026-12-27 18:08:40.931547005 -0800
++++ b/Source/D2Game/UNIT/SUnit.cpp	2026-12-27 18:08:35.169916350 -0800
+@@ -1311,6 +1311,48 @@
+     }
+ }
+ 
++// Iblis Engine (engine/patches/0837): D2R's 0x140C9C9D0 (Debug 91923): the rest of the unit's swing, timed again from nPosition (its
++// frame, times 256) at the speed it has now. nParam is the number of the next blow.
++void __fastcall SUNIT_IblisRetimeAnimation(D2GameStrc* pGame, D2UnitStrc* pUnit, int nPosition, int nParam)
++{
++    D2GAME_EVENTS_Delete(pGame, pUnit, EVENTTYPE_MODECHANGE, 0);
++    D2GAME_EVENTS_Delete(pGame, pUnit, EVENTTYPE_ENDANIM, 0);
++
++    const int nSpeed = pUnit->pAnimSeq ? (int)pUnit->dwSeqSpeed : (int)pUnit->wAnimSpeed;
++    const int nCount = pUnit->pAnimSeq ? (int)pUnit->dwSeqFrameCount : (int)pUnit->dwFrameCountPrecise;
++    int nFrame = pGame->dwGameFrame;
++    if (nSpeed <= 0 || (!pUnit->pAnimSeq && !pUnit->pAnimData))
++    {
++        EVENT_SetEvent(pGame, pUnit, EVENTTYPE_ENDANIM, nFrame + 1, 0, 0);
++        return;
++    }
++
++    if (nPosition < 0)
++        nPosition = 0;
++    int nIndex = (nPosition >> 8) + 1;
++    while (nPosition + nSpeed < nCount)
++    {
++        ++nFrame;
++        nPosition += nSpeed;
++        for (; nIndex <= (nPosition >> 8) && nIndex < 144; ++nIndex)
++        {
++            int nEvent = 0;
++            if (pUnit->pAnimSeq)
++                DATATBLS_GetSequenceEvent(pUnit->pAnimSeq, nIndex << 8, &nEvent);
++            else
++                nEvent = pUnit->pAnimData->pFrameFlags[nIndex];
++            if (nEvent == 3)
++                EVENT_SetEvent(pGame, pUnit, EVENTTYPE_MODECHANGE, nFrame, nEvent, 0);
++            else if (nEvent == 1 || nEvent == 2 || nEvent == 4)
++                EVENT_SetEvent(pGame, pUnit, EVENTTYPE_MODECHANGE, nFrame, nEvent, nParam++);
++        }
++    }
++
++    if (nFrame == (int)pGame->dwGameFrame)
++        ++nFrame;
++    EVENT_SetEvent(pGame, pUnit, EVENTTYPE_ENDANIM, nFrame + 1, 0, 0);
++}
++
+ // 0x00553F00
+ void __fastcall SUNIT_ResetRecurringModeChangeEvent(D2GameStrc* pGame, D2UnitStrc* pUnit)
+ {
