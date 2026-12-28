@@ -1,0 +1,24 @@
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-27 21:41:10.689749005 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-27 21:41:08.248479193 -0800
+@@ -3288,6 +3288,8 @@
+     gpfnObjectEventFunctions[eEventType](pGame, pObject);
+ }
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
+ // 0x00584870
+ int __fastcall OBJECTS_OperateFunction15_Portal(D2ObjOperateFnStrc* pOp)
+ {
+@@ -3355,6 +3357,11 @@
+         coords.nY = CLIENTS_GetUnitY(pOtherPortal);
+         pRoom = UNITS_GetRoom(pOtherPortal);
+     }
++    // Iblis Engine (engine/patches/0882): D2R lets nobody through a portal in the three seconds after his last one, while
++    // its state justportaled lasts (Debug 91923 0x140E85C60); 1.14d gives the state and doesn't ask for it here
++    if (IBLIS_ModRotw() && STATES_CheckState(pOp->hPlayer, 102))
++        return 0;
++
+     unsigned char nFlags = UNITS_GetObjectPortalFlags(pOp->hObject) | 5;
+     UNITS_SetObjectPortalFlags(pOp->hObject, nFlags);
+     if (DUNGEON_IsRoomInTown(UNITS_GetRoom(pOp->hPlayer))) {
