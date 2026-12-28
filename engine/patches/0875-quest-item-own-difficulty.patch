@@ -1,0 +1,47 @@
+diff -ruN a/Source/D2Game/Quests/QUESTS.CPP b/Source/D2Game/Quests/QUESTS.CPP
+--- a/Source/D2Game/Quests/QUESTS.CPP	2026-12-27 21:10:30.918504284 -0800
++++ b/Source/D2Game/Quests/QUESTS.CPP	2026-12-27 21:10:28.104098797 -0800
+@@ -752,6 +752,7 @@
+     QUESTS_EventCallback(true, false, &tArgs);
+     QUESTS_IblisTidyItems(pGame, pUnit, 0);   // Iblis Engine (0874)
+ }
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
+ 
+ // 0x00543BD0
+ void __fastcall QUESTS_PlayerDroppedWithQuestItem(D2GameStrc* pGame, D2UnitStrc* pPlayer)
+@@ -767,6 +768,13 @@
+         pNext = INVENTORY_GetNextItem(pItem);
+         D2UnitStrc* pUnit = INVENTORY_UnitIsItem(pItem);
+         D2ItemsTxt* pItemsTxtRecord = DATATBLS_GetItemsTxtRecord(QUESTS_GetClassIdInline(pUnit));
++        // Iblis Engine (0875): in D2R another difficulty's quest item, which the quests didn't count, isn't missed either (Debug
++        // 91923 0x140D9BF70)
++        if (pItemsTxtRecord && pItemsTxtRecord->nQuest && pItemsTxtRecord->nQuestDiffCheck && IBLIS_ModRotw() && STATLIST_UnitGetStatValue(pUnit, 356 /* questitemdifficulty */, 0) != pGame->nDifficulty)
++        {
++            continue;
++        }
++
+         if (pItemsTxtRecord && pItemsTxtRecord->nQuest)
+         {
+             D2QuestDataStrc* pQuestInfo = QUESTS_GetQuestDataInline(pGame, pItemsTxtRecord->nQuest - 1);
+diff -ruN a/Source/D2Game/Quests/a3q5.cpp b/Source/D2Game/Quests/a3q5.cpp
+--- a/Source/D2Game/Quests/a3q5.cpp	2026-12-27 21:10:28.205194877 -0800
++++ b/Source/D2Game/Quests/a3q5.cpp	2026-12-27 21:10:28.104933009 -0800
+@@ -800,13 +800,17 @@
+ 
+ struct D2ObjOperateFnStrc;
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
+ // 0x005BB980
+ int __fastcall OBJECTS_OperateFunction53_CompellingOrb(D2ObjOperateFnStrc* pOp, int nOperate)
+ {
+     if (!pOp->hObject || pOp->hObject->dwAnimMode == OBJMODE_NEUTRAL)
+     {
+         D2UnitStrc* pItem = INVENTORY_GetLeftHandWeapon(pOp->hPlayer->pInventory);
+-        if (!pItem || ITEMS_GetBaseCode(pItem) != ' 2fq')
++        // Iblis Engine (0875): in D2R the Will is this difficulty's, and he hasn't smashed the orb before (Debug 91923 0x140F30320)
++        if (!pItem || ITEMS_GetBaseCode(pItem) != ' 2fq'
++            || (IBLIS_ModRotw() && (STATLIST_UnitGetStatValue(pItem, 356 /* questitemdifficulty */, 0) != pOp->pGame->nDifficulty
++                                    || QUESTRECORD_GetQuestState(PLAYER_GetQuestFlags(pOp->pGame, pOp->hPlayer), 18, 0))))
+         {
+             SUNIT_AttachSound(pOp->hPlayer, 19, pOp->hPlayer);
+         }
