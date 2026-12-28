@@ -137,7 +137,7 @@ All four are fixed in the next patches (2026-12-14):
 - **Missile client hit 5 (echoingstrike):** 3.4's (matched in 2R, `0x1401257E0`) turns the client's blade copy with
   the same helper the server's hit 34 uses (`0x1402D8770`). The engine's slot 5 is empty (visual). Ported in 0268 (#576).
 - **Bind Demon:**
-  - 3.4 makes the channel's maker at the target, with the target's type and GUID in its missile data, which its do 43
+  - (Done since 0825, 2026-12-27.) 3.4 makes the channel's maker at the target, with the target's type and GUID in its missile data, which its do 43
     reads through the row's anchor type. The engine makes it at the caster toward the target.
   - 3.4 rewinds the caster to frame 8 on each renewal (`0x140379390`). The engine does not, as the client would have
     to do the same (WARLOCK_PORT.md, 0257 and 0258).
@@ -184,7 +184,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 
 | Slot | Used by | 3.4 | 2R | Engine | Against 3.4 |
 |---|---|---|---|---|---|
-| start 64 | Bind Demon | `0x140452F50` | - | 0170, 0257, 0258 | read: matches (maker placement and rewind left) |
+| start 64 | Bind Demon | `0x140452F50` | - | 0170, 0257, 0258 | read: matches (maker placement and rewind left). Against 3.1.1's Debug, 2026-12-27: bind Demon's channel is on its target (0825) |
 | start 66 | Blood Oath | `0x1403B0910` | - | event 35 from the damage code | read: 3.4 registers the aura events on the passive state's list; same effect by another route |
 | start 67 | Goatman Frenzy | `0x140470F50` | matched | none | matched in 2R: zeroes two counters only D2R's do 9 reads (D2R_AUDIT item 7) |
 | start 68 | Cleave, Mirrored Blades, Double Swing | `0x14046F800` | - | 0045, 0179 | read: calc3 as the attack rate, then the swing's events timed again from frame 0 (`0x140379610`); matches |
@@ -270,7 +270,7 @@ same calls, record fields and constants. "Not read" means not compared with 3.4.
 | damage 17 | ringoffire | `0x1404012B0` | - | verified source | read: matches (float against integer rounding) |
 | client do 67 | miasmaboltcloudmaker | `0x140119AF0` | - | 1.14d's do 67 | not read |
 | client do 71, 73 | flamewave, flamewaveunveiling | `0x14012ED00`, `0x14012EA30` | - | ported | not read. Read against 3.1.1's Debug, 2026-12-27: matches |
-| client do 74 | binddemonchannel, miasmachainscloud | `0x14012F310` | - | 0255 | not read in 3.4 (verified 93847 source). Read against 3.1.1's Debug, 2026-12-27: matches |
+| client do 74 | binddemonchannel, miasmachainscloud | `0x14012F310` | - | 0255 | not read in 3.4 (verified 93847 source). Read against 3.1.1's Debug, 2026-12-27: matches. Against 3.1.1's Debug, 2026-12-27: bind Demon's channel is on its target (0825) |
 | client do 75 | echoingstrike | `0x14012F3B0` | - | 0255 | not read in 3.4. Read against 3.1.1's Debug, 2026-12-27: matches |
 | client do 76 | miasmachains | `0x14012F610` | source in 2R's refs | 0255 (its follow) | read, 2026-12-27: while its data +0x3C is 1 it moves first and follows its home only when `0x1402D8A00` (no source) allows. The engine's chain has no home until it hits (client hit 65), which its row's missing ClientCol makes rare, so the two should look alike; left as it is |
 | client do 77 | heraldspawner | `0x14012F750` | - | none | not read |

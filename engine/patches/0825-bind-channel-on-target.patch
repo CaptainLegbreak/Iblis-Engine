@@ -1,0 +1,55 @@
+diff -ruN a/Source/D2Client/GAME/SCmd.cpp b/Source/D2Client/GAME/SCmd.cpp
+--- a/Source/D2Client/GAME/SCmd.cpp	2026-12-27 16:24:22.063946740 -0800
++++ b/Source/D2Client/GAME/SCmd.cpp	2026-12-27 16:23:47.440423649 -0800
+@@ -2325,7 +2325,7 @@
+             pMissile->nSeqCurrentFramePrecise = 0;
+         if (nHome && (nHome & 0x1FFFFFFF))
+         {
+-            D2UnitStrc* pHome = CUNIT_FindServerSideUnit(nHome & 0x1FFFFFFF, (int)(nHome >> 29));
++            D2UnitStrc* pHome = CUNIT_FindClientUnit(nHome & 0x1FFFFFFF, (int)(nHome >> 29));   // (0825) the server's units
+             if (pHome)
+                 MISSILE_SetHomeType(pMissile, pHome);
+         }
+diff -ruN a/Source/D2Client/UNIT/Missile.cpp b/Source/D2Client/UNIT/Missile.cpp
+--- a/Source/D2Client/UNIT/Missile.cpp	2026-12-27 16:24:21.949157545 -0800
++++ b/Source/D2Client/UNIT/Missile.cpp	2026-12-27 16:24:16.387242899 -0800
+@@ -8563,7 +8563,9 @@
+     // 1.14d's missile data starts with home type 0 and id 0, D2R's with 6 and -1; no unit has id 0
+     if (nHomeType < 0 || nHomeType > 5 || !nHomeGUID || nHomeGUID == -1 || !pMissile->pDynamicPath)
+         return;
+-    D2UnitStrc* pHome = CUNIT_FindServerSideUnit((unsigned int)nHomeGUID, nHomeType);
++    // Iblis Engine (0825): the units the server sends are in this table, where 1.14d looks up a
++    // missile's home too; 0255 looked in the one for units the client makes itself, so no home was ever found
++    D2UnitStrc* pHome = CUNIT_FindClientUnit((unsigned int)nHomeGUID, nHomeType);
+     D2ActiveRoomStrc* pRoom = pHome ? UNITS_GetRoom(pHome) : 0;
+     if (pRoom)
+         D2Common_10230(pMissile->pDynamicPath, pMissile, pRoom, CLIENTS_GetUnitX(pHome), CLIENTS_GetUnitY(pHome));
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 16:24:22.065906989 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 16:23:47.441684729 -0800
+@@ -5298,8 +5298,8 @@
+ //   and the channel 0x1403B7810, read from the retail image. The test is as here, with a superunique's own monpet row
+ //   (SKILLS_IblisBindHpOf, 0257); the channel's missile is kept as 3.4 keeps it (0258, below). Left as they are: 3.4
+ //   makes the maker at the target (origin the target, create flag 1, the target's type and GUID in its missile data,
+-//   which its do 43 reads), where here it is made at the caster toward the target and the engine's do 43 takes its
+-//   path target; and a renewal rewinds the caster to frame 8 (0x140379390, 1.14d's D2GAME_SKILLS_RewindSkillEx),
++//   which its do 43 reads), here at the target too since 0825, with the target as its path target, which the engine's do
++//   43 takes; and a renewal rewinds the caster to frame 8 (0x140379390, 1.14d's D2GAME_SKILLS_RewindSkillEx),
+ //   which would need the client to do the same (D2R's client start 61 does not show it).
+ static const int IBLIS_STATE_SKILL_CHANNELING = 216;
+ // Iblis Engine (engine/patches/0444): D2R's skill_channeling_tick and heraldtier found by name, not as rows 363 and 367,
+@@ -5491,11 +5491,11 @@
+ 
+     D2MissileStrc missileParams;
+     memset(&missileParams, 0, sizeof(missileParams));
+-    missileParams.dwFlags = 1 | 0x20;   // at the caster's point, toward the target's (3.4: at the target, see above)
++    missileParams.dwFlags = 1 | 0x20;   // at the target, as 3.4's (engine/patches/0825; it was at the caster)
+     missileParams.pOwner = pUnit;
+     missileParams.nMissile = pSkill->wSrvMissileA;
+-    missileParams.nX = CLIENTS_GetUnitX(pUnit);
+-    missileParams.nY = CLIENTS_GetUnitY(pUnit);
++    missileParams.nX = CLIENTS_GetUnitX(pTarget);
++    missileParams.nY = CLIENTS_GetUnitY(pTarget);
+     missileParams.pTarget = pTarget;
+     missileParams.nTargetX = CLIENTS_GetUnitX(pTarget);
+     missileParams.nTargetY = CLIENTS_GetUnitY(pTarget);
