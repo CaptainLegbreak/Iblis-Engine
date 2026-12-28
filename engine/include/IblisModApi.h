@@ -581,6 +581,11 @@ typedef struct IblisAutomap
     int nRadius;
     int nViewers;
     const int* pViewers;
+    /* since engine/patches/0629 (check nSize covers them): the local player's unit id, as a missile's nOwnerId, and the
+     * level's top corner in sub-tiles (a square is 2 x 2: ((nX - nOriginX) / 2, (nY - nOriginY) / 2)), so what a missile
+     * of his shows on this client can be marked on his map */
+    unsigned int nPlayerId;
+    int nOriginX, nOriginY;
 } IblisAutomap;
 typedef void (*IblisAutomapFn)(const IblisAutomap* pMap);
 
