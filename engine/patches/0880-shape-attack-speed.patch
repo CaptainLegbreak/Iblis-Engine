@@ -1,0 +1,50 @@
+diff -ruN a/Source/D2Common/UNITS/Units.cpp b/Source/D2Common/UNITS/Units.cpp
+--- a/Source/D2Common/UNITS/Units.cpp	2026-12-27 21:29:20.582861109 -0800
++++ b/Source/D2Common/UNITS/Units.cpp	2026-12-27 21:29:18.371115216 -0800
+@@ -3774,6 +3774,25 @@
+     return (nFirst + nSecond) / 2;
+ }
+ 
++// Iblis Engine (engine/patches/0880): D2R's attack speed in a shape (Debug 91923 0x1409FA190, its assert's
++// "untransformedAttackDuration"): the shape's attack takes as many frames as the player's own attack with his weapon would
++// at his whole attack rate, gear and skills and all, up to 250. 1.14d counts only the weapon's own faster attack rate
++// for that, and puts the whole rate, up to 175, on top of it. 0 when there is no animation to go by.
++static int UNITS_IblisShapeAttackSpeed(D2UnitStrc* pUnit, int nShapeType, int nShapeClass, int nRate)
++{
++    const D2AnimDataRecordStrc* pShape = DATATBLS_GetAnimDataRecord(pUnit, nShapeClass, 4 /* a monster's attack 1 */, nShapeType, pUnit->pInventory);
++    const D2AnimDataRecordStrc* pOwn = DATATBLS_GetAnimDataRecord(pUnit, pUnit->dwClassId, 7 /* a player's */, UNIT_PLAYER, pUnit->pInventory);
++    if (!pShape || !pOwn || !pShape->dwFrames || !pOwn->dwFrames)
++        return 0;
++    const unsigned int nOwnSpeed = (unsigned int)nRate * pOwn->dwAnimSpeed / 100;
++    unsigned int nSpeed = nOwnSpeed * pShape->dwFrames / pOwn->dwFrames;
++    if (!nOwnSpeed || !nSpeed)
++        return 0;
++    if ((pOwn->dwFrames << 8) / nOwnSpeed < (pShape->dwFrames << 8) / nSpeed)
++        ++nSpeed;
++    return (int)nSpeed;
++}
++
+ void __stdcall UnitUpdateAnimRateAndVel(D2UnitStrc* pUnit, const char* szFile, int nLine)
+ {
+     if (!pUnit)
+@@ -3897,6 +3916,20 @@
+             nRate -= 0x1E;
+         }
+ 
++        // Iblis Engine (0880)
++        if (pUnit->dwUnitType == UNIT_PLAYER && nUnitType == UNIT_MONSTER && IBLIS_ModRotw() && STATES_CheckStateMaskOnUnit(pUnit, 0x26)
++            && STATES_IsUnitShapeShifted(pUnit))
++        {
++            const int nShapeRate = nRate < 0xF ? 0xF : nRate > 250 ? 250 : nRate;
++            const int nShapeSpeed = UNITS_IblisShapeAttackSpeed(pUnit, nUnitType, nClassId, nShapeRate);
++            if (nShapeSpeed > 0)
++            {
++                pUnit->dwSeqSpeed = (short)(nShapeSpeed < 0x7FFF ? nShapeSpeed : 0x7FFF);
++                pUnit->wAnimSpeed = (short)(nShapeSpeed < 0x7FFF ? nShapeSpeed : 0x7FFF);
++                return;
++            }
++        }
++
+         if (nRate < 0xF)
+         {
+             nRate = 0xF;
