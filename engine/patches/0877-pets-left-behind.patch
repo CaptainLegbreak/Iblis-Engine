@@ -1,0 +1,74 @@
+diff -ruN a/Source/D2Game/PLAYER/PlayerPets.cpp b/Source/D2Game/PLAYER/PlayerPets.cpp
+--- a/Source/D2Game/PLAYER/PlayerPets.cpp	2026-12-27 21:17:54.975450697 -0800
++++ b/Source/D2Game/PLAYER/PlayerPets.cpp	2026-12-27 21:17:52.317917148 -0800
+@@ -1187,6 +1187,47 @@
+     return 0;
+ }
+ 
++// Iblis Engine (engine/patches/0877): D2R's minions left behind (Debug 91923 0x140D82C70, 0x140D83E80, 0x140E8EEB0). A
++// living minion whose surroundings are put away, because its owner is too far off, goes to its owner when its pet type
++// has `warp`; so does what a bound demon raised, to the demon. 1.14d takes it from the player for good. Only the minion
++// itself is moved: the caller is walking its room's units.
++int __fastcall SUNIT_TeleportUnit(D2GameStrc* pGame, D2UnitStrc* hUnit, D2ActiveRoomStrc* pInputRoom, int nX, int nY, int bSkipCollisionSearch, int bSyncOtherPlayersOnly); // 0x00554EA0
++D2UnitStrc* __fastcall AIGENERAL_GetMinionOwner(D2UnitStrc* pUnit); // 0x0058F0D0
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
++static int PLAYERPETS_IblisWarps(D2UnitStrc* pOwner, D2UnitStrc* pPet)
++{
++    if (!pOwner || !pPet)
++        return 0;
++    if (pOwner->dwUnitType == UNIT_PLAYER)
++    {
++        const int nPetType = PLAYERPETS_GetPetTypeFromPetGUID(pOwner, pPet->dwUnitId);
++        return nPetType > 0 && (sgptDataTables->pPetTypeTxt[nPetType].nPetFlags[0] & gdwBitMasks[0]) != 0;
++    }
++    if (pOwner->dwUnitType == UNIT_MONSTER && pOwner->pMonsterData && pOwner->pMonsterData->pAiControl
++        && pOwner->pMonsterData->pAiControl->nIblisWrapper == 1)
++    {
++        D2UnitStrc* pMaster = AIGENERAL_GetMinionOwner(pOwner);
++        return pMaster && pMaster->dwUnitType == UNIT_PLAYER && PLAYERPETS_IblisWarps(pMaster, pOwner);
++    }
++    return 0;
++}
++
++extern "C" int PLAYERPETS_IblisFollowOwner(D2GameStrc* pGame, D2UnitStrc* pOwner, D2UnitStrc* pPet)
++{
++    if (!IBLIS_ModRotw() || !PLAYERPETS_IblisWarps(pOwner, pPet))
++        return 0;
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pOwner);
++    if (!pRoom || pRoom == UNITS_GetRoom(pPet) || pOwner->nAct != pPet->nAct)
++        return 0;
++    const int nX = sub_F05_GetUnitX(pOwner);
++    const int nY = sub_F05_GetUnitY(pOwner);
++    if (!SUNIT_TeleportUnit(pGame, pPet, pRoom, nX, nY, 0, 0) && !SUNIT_TeleportUnit(pGame, pPet, pRoom, nX, nY, 1, 0))
++        return 0;
++    MONSTER_UpdateAiCallbackEvent(pGame, pPet);
++    return 1;
++}
++
+ // 0x00575630
+ void __fastcall PLAYERPETS_UpdatePetStates(D2GameStrc* pGame, D2UnitStrc* pPlayer)
+ {
+diff -ruN a/Source/D2Game/UNIT/SUnitInactive.cpp b/Source/D2Game/UNIT/SUnitInactive.cpp
+--- a/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-27 21:17:55.122305144 -0800
++++ b/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-27 21:17:40.861911163 -0800
+@@ -123,6 +123,8 @@
+ extern "C" int MONSTERUNIQUE_IblisHeraldMark(D2UnitStrc* pUnit);   // MONSTER/MonsterUnique.cpp
+ extern "C" void MONSTERUNIQUE_IblisRestoreHerald(D2GameStrc* pGame, D2UnitStrc* pUnit, int nMark);
+ 
++extern "C" int PLAYERPETS_IblisFollowOwner(D2GameStrc* pGame, D2UnitStrc* pOwner, D2UnitStrc* pPet);   // PLAYER/PlayerPets.cpp (0877)
++
+ static int gnInactiveCmdParam1 = -559030611; // 0x007314C0
+ 
+ static int gnInactiveNoXpParam2 = 1; // 0x007314C4
+@@ -1454,6 +1456,10 @@
+     if (UNIT_HasFlag(pUnit, 0x80000000))
+     {
+         D2UnitStrc* pOwner = AIGENERAL_GetMinionOwner(pUnit);
++        if (!bIsDead && PLAYERPETS_IblisFollowOwner(pGame, pOwner, pUnit))   // Iblis Engine (0877)
++        {
++            return;
++        }
+         if (pOwner && pOwner->dwUnitType == UNIT_PLAYER)
+         {
+             bUnk = PLAYERPETS_HandlePetDeactivation(pGame, pOwner, pUnit);
