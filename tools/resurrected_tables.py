@@ -350,7 +350,8 @@ def slots(header):
 # by table: (key column, [D2R's column names]) (docs/D2R_GAPS.md, 2026-12-10)
 ENGINE_INT_COLUMNS = {
     'monstats': ('Id', ['nopreventmonsterheal', 'CannotHerald', 'CannotDesecrate', 'ShieldBlockOverride']),   # 0218
-    'difficultylevels': ('Name', ['MonsterFireEnchantExplosionDamagePercent']),   # 0219
+    'difficultylevels': ('Name', ['MonsterFireEnchantExplosionDamagePercent', 'PlayerHitReactBufferVSPlayer',
+                                  'PlayerHitReactBufferVSMonster']),   # 0219, 0857
     'skills': ('skill', ['localdelay', 'alwayshit', 'prgchargesconsumed', 'srvstopfunc', 'KeepCursorStateOnKill',
                          'ContinueCastUnselected', 'ClearSelectedOnHold']),   # 0220, 0222, 0236, 0238
     'charstats': ('class', ['MinimumCastingDelay', 'HealthPotionPercent', 'ManaPotionPercent',
