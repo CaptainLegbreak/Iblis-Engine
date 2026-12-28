@@ -1926,6 +1926,25 @@ Give its level `SaveMonsters` 0 and no town portals, and a way out of its own (a
 
 These four work in any place, arena or not. Iblis: Unearthed's `native/arena.h` is an example.
 
+### Borrowed characters
+
+A `quest.event` behaviour can lend the player another character for a while (engine/patches/0545-borrowed-character.patch), in a game of one player's own:
+
+- `UserBorrow(nClass, szName, &note, size)` saves and leaves his game as Save and Exit does, and begins one of a new character of that class, in Normal,
+  with no menus between. `szName` is 1 to 15 letters. It returns 0 when it can't: in a TCP/IP game, or when one is borrowed already.
+- **Nothing of the player's is in that character's reach.** Everything of its game (its save, map, shared stash, the mods' state) is in `Borrowed` in the
+  profile's save folder, which is emptied before and after. The engine only touches that folder while its own mark, `borrowed character.txt`, is in it.
+  The player's key bindings are copied.
+- `UserBorrowed(&note, max)` reads the mod's note in that game (its size; 0 when the game isn't a borrowed character's), and `UserBorrowNote` writes it anew.
+- `UserBorrowEnd()` ends it, and the player's own character's game begins again. Left by Save and Exit it leads to the menus. Either way the character is gone.
+- `UserBorrowBack(&note, max)` gives the note, once, in the first game of the player's own character after that. It isn't kept when the game is closed.
+- `UserLevel(nLevel)` raises a player to a level with the points and life of it, for a character that has to start with more than one.
+
+For a choice of gear, `TradeOpen(IBLIS_TRADE_FREE)` opens a trader's window where nothing costs or brings gold, `TradeAdd` with the same flag puts an item on its
+first page whatever it is, and `TradeClear()` takes away what is left. Add new items a few frames after a `TradeClear` (`QuestTimer`): the window doesn't show those
+added in the same frame. From a list of the trader's own menu, open the trade without closing the list: the window takes its place.
+Iblis: Unearthed's `native/draft.h` is an example.
+
 ## Fixtures: things in Diablo II's own levels
 
 A mod puts an object, a townsperson or guards in any level, Diablo II's own included, without touching its maps

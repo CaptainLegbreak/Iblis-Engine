@@ -1284,6 +1284,21 @@ typedef struct IblisEngine
     unsigned int (*QuestSpawnAt)(const char* szMonster, int nX, int nY, int nLevel);
     int (*QuestMonster)(unsigned int nUnitId, int bRemove);
     int (*QuestEnemies)(int nLevelId, int bRemove);
+    /* engine/patches/0545, from a quest.event behaviour (docs/MODDING.md, "Borrowed characters"), in a game of one player's own. UserBorrow: his
+     * game is saved and left as by Save and Exit, and one of a new character begins, of class nClass (its charstats.txt row) by the name szName (1
+     * to 15 letters), in Normal, in a save folder of its own that is emptied afterwards: nothing of the player's is in his reach. 1 when it is on
+     * its way. pNote (up to 4096 bytes) is the mod's own, kept for that game: UserBorrowed reads it, its size, or 0 when the game isn't a
+     * borrowed character's; UserBorrowNote writes it anew. UserBorrowEnd: that game is left and the player's own character's begins again;
+     * leaving it by Save and Exit leads to the menus. UserBorrowBack: in the first game of his own character's after it, once, the note as it
+     * was left; 0 else. UserLevel: the player raised to a level with its points, his life and mana full (0: only that); his level.
+     * TradeClear: what is left of TradeBegin's stock is taken away, the window open or not (an IBLIS_QUEST_TRADE event may, and add more). */
+    int (*UserBorrow)(int nClass, const char* szName, const void* pNote, int nSize);
+    int (*UserBorrowed)(void* pNote, int nMax);
+    int (*UserBorrowNote)(const void* pNote, int nSize);
+    int (*UserBorrowEnd)(void);
+    int (*UserBorrowBack)(void* pNote, int nMax);
+    int (*UserLevel)(int nLevel);
+    int (*TradeClear)(void);
 } IblisEngine;
 #define IBLIS_KIND_CHAMPION 4
 #define IBLIS_KIND_UNIQUE 8
@@ -1298,6 +1313,7 @@ typedef struct IblisEngine
 #define IBLIS_TRADE_ALWAYS 1       /* TradeAdd: never runs out, as Diablo II's potions */
 #define IBLIS_TRADE_GAMBLE 2       /* TradeAdd, TradeOpen: unidentified, at Diablo II's gambling price */
 #define IBLIS_TRADE_REPAIR 1       /* TradeOpen: he repairs too */
+#define IBLIS_TRADE_FREE 4         /* TradeOpen (0545): he takes no gold and gives none; in a game of one player's own only */
 #define IBLIS_MONSTER_UNIQUE 1     /* SkillUnitMonster (0393): a superunique or a unique */
 #define IBLIS_MONSTER_CHAMPION 2
 #define IBLIS_MONSTER_MINION 4

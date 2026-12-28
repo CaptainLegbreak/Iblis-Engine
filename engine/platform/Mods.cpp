@@ -3117,6 +3117,14 @@ extern "C" int IBLIS_TradeBegin(unsigned int nNpcId);   // 0290, D2Game UNIT/SUN
 extern "C" int IBLIS_TradeAddFlat(const char* szItem, int nItemLevel, int nQuality, const char* szPrefix, const char* szSuffix,
     const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges, unsigned int nSeed, int nTag, int nFlags);
 extern "C" int IBLIS_TradeOpen(int nFlags);
+extern "C" int IBLIS_TradeClear();   // 0545
+extern "C" int IBLIS_UserLevel(int nLevel);   // D2Game/SKILLS/Skills.cpp (0545)
+static int UserBorrow(int nClass, const char* szName, const void* pNote, int nSize);
+static int UserBorrowed(void* pNote, int nMax);
+static int UserBorrowNote(const void* pNote, int nSize);
+static int UserBorrowEnd(void);
+static int UserBorrowBack(void* pNote, int nMax);
+int __fastcall FOG_GetSavePath(char* szPath, int nSize);   // the profile's save folder
 static int TradeAdd(const IblisMonsterDrop* pItem, unsigned int nSeed, int nTag, int nFlags)
 {
     return pItem && pItem->szItem && *pItem->szItem
@@ -3499,6 +3507,13 @@ void LoadNatives(ModState& tState)
         tEngine.QuestSpawnAt = &QuestSpawnAt;
         tEngine.QuestMonster = &QuestMonster;
         tEngine.QuestEnemies = &QuestEnemies;
+        tEngine.UserBorrow = &UserBorrow;   // 0545
+        tEngine.UserBorrowed = &UserBorrowed;
+        tEngine.UserBorrowNote = &UserBorrowNote;
+        tEngine.UserBorrowEnd = &UserBorrowEnd;
+        tEngine.UserBorrowBack = &UserBorrowBack;
+        tEngine.UserLevel = &IBLIS_UserLevel;
+        tEngine.TradeClear = &IBLIS_TradeClear;
         tEngine.QuestPlayerItem = &QuestPlayerItem;
         tEngine.QuestLevelSquare = &QuestLevelSquare;
         tEngine.QuestCinematic = &QuestCinematic;
@@ -9532,6 +9547,158 @@ static int QuestEnemies(int nLevelId, int bRemove)
 static int QuestMonster(unsigned int nUnitId, int bRemove)
 {
     return gpQuestSide && gpQuestSide->pfnMonster ? gpQuestSide->pfnMonster(gpQuestSide->pGame, nUnitId, bRemove) : 0;
+}
+// A borrowed character (0545; Main/Main.cpp's MAIN_IblisBorrow has the order of things): a game of one player's own, of a new character in
+// "Borrowed\\" in the save folder, which is emptied before and after. The folder is only ever touched while it has the engine's mark in it
+struct BorrowState
+{
+    bool bSolo = false, bNow = false;   // a game of one player's; the borrowed one's is on
+    int nWant = 0;                      // 1: to begin, 2: to end, once the client has left the game
+    bool bLeave = false;                // the client is to leave it
+    int nClass = 0;
+    std::string sName, sNote, sPlaying, sOwn, sBack;
+    bool bBack = false;                 // sBack is sOwn's to read
+};
+static BorrowState& Borrow()
+{
+    static BorrowState tState;
+    return tState;
+}
+static const char gszBorrowMark[] = "borrowed character.txt";
+static std::string BorrowFolder()       // from the player's own game
+{
+    char szFolder[0x400];
+    return FOG_GetSavePath(szFolder, sizeof(szFolder)) ? std::string(szFolder) + (Borrow().bNow ? "" : "Borrowed\\") : "";
+}
+static void EmptyFolder(const std::string& sFolder, bool bRemove, int nDepth)
+{
+    WIN32_FIND_DATAA tData;
+    std::vector<std::string> aFiles, aFolders;
+    HANDLE hFind = FindFirstFileA((sFolder + "*").c_str(), &tData);
+    if (hFind == INVALID_HANDLE_VALUE)
+        return;
+    do
+        if (strcmp(tData.cFileName, ".") && strcmp(tData.cFileName, ".."))
+            (tData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY ? aFolders : aFiles).push_back(tData.cFileName);
+    while (FindNextFileA(hFind, &tData));
+    FindClose(hFind);
+    for (const std::string& s : aFiles)
+        DeleteFileA((sFolder + s).c_str());
+    for (const std::string& s : aFolders)
+        if (nDepth < 4)
+            EmptyFolder(sFolder + s + "\\", true, nDepth + 1);
+    if (bRemove)
+        RemoveDirectoryA(sFolder.substr(0, sFolder.size() - 1).c_str());
+}
+extern "C" int IBLIS_ModBorrowed()
+{
+    return Borrow().bNow;
+}
+extern "C" int IBLIS_ModSolo()
+{
+    return Borrow().bSolo;
+}
+extern "C" void IBLIS_ModBorrowSession(int bClient, int nGameType, const char* szCharName)
+{
+    Borrow().bSolo = bClient && !nGameType;
+    Borrow().sPlaying = bClient && szCharName ? szCharName : "";
+}
+extern "C" int IBLIS_ModBorrowLeaves()
+{
+    const bool bLeave = Borrow().bLeave;
+    Borrow().bLeave = false;
+    return bLeave;
+}
+extern "C" int IBLIS_ModBorrowStep(int bEnded, const char** pszName, int* pnClass)
+{
+    BorrowState& t = Borrow();
+    const int nWant = t.nWant;
+    t.nWant = 0;
+    t.bLeave = false;
+    if (!t.bNow)
+    {
+        if (nWant != 1 || !bEnded)      // the window was closed: no more games
+            return 0;
+        t.bNow = true;
+        *pszName = t.sName.c_str();
+        *pnClass = t.nClass;
+        return 1;
+    }
+    const std::string sFolder = BorrowFolder();
+    t.bNow = false;
+    if (!sFolder.empty() && sFolder.size() > 10 && sFolder.compare(sFolder.size() - 10, 10, "\\Borrowed\\") == 0)
+        EmptyFolder(sFolder, true, 0);
+    t.sBack = t.sNote;
+    t.bBack = true;
+    return nWant == 2 && bEnded ? 2 : 3;
+}
+static int UserBorrow(int nClass, const char* szName, const void* pNote, int nSize)
+{
+    BorrowState& t = Borrow();
+    if (!gpQuestSide || !gpQuestSide->pPlayer || !t.bSolo || t.bNow || t.nWant || !szName || !*szName || strlen(szName) > 15 || nClass < 0 || nClass > 255
+        || nSize < 0 || nSize > 4096 || (nSize && !pNote))
+        return 0;
+    for (const char* p = szName; *p; ++p)
+        if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z')))
+            return 0;
+    const std::string sFolder = BorrowFolder();
+    if (sFolder.empty())
+        return 0;
+    const std::string sMark = sFolder + gszBorrowMark;
+    if (GetFileAttributesA(sFolder.substr(0, sFolder.size() - 1).c_str()) != INVALID_FILE_ATTRIBUTES)
+    {
+        if (GetFileAttributesA(sMark.c_str()) == INVALID_FILE_ATTRIBUTES)      // somebody else's folder
+            return 0;
+        EmptyFolder(sFolder, false, 0);
+    }
+    else if (!CreateDirectoryA(sFolder.substr(0, sFolder.size() - 1).c_str(), nullptr))
+        return 0;
+    if (!WriteDiskFile(sMark, "Iblis Engine: a borrowed character is kept here while he is played. This folder is emptied before and after.\r\n"))
+        return 0;
+    const std::string sKeys = ReadDiskFile(sFolder.substr(0, sFolder.size() - 9) + t.sPlaying + ".key");     // his own keys
+    if (!sKeys.empty())
+        WriteDiskFile(sFolder + szName + ".key", sKeys);
+    t.sOwn = t.sPlaying;
+    t.sName = szName;
+    t.nClass = nClass;
+    t.sNote.assign((const char*)pNote, (size_t)nSize);
+    t.bBack = false;
+    t.nWant = 1;
+    t.bLeave = true;
+    return 1;
+}
+static int CopyNote(const std::string& sNote, void* pNote, int nMax)
+{
+    if (pNote && nMax > 0)
+        memcpy(pNote, sNote.data(), sNote.size() < (size_t)nMax ? sNote.size() : (size_t)nMax);
+    return sNote.empty() ? 1 : (int)sNote.size();
+}
+static int UserBorrowed(void* pNote, int nMax)
+{
+    return Borrow().bNow ? CopyNote(Borrow().sNote, pNote, nMax) : 0;
+}
+static int UserBorrowNote(const void* pNote, int nSize)
+{
+    if (!Borrow().bNow || !pNote || nSize < 0 || nSize > 4096)
+        return 0;
+    Borrow().sNote.assign((const char*)pNote, (size_t)nSize);
+    return 1;
+}
+static int UserBorrowEnd(void)
+{
+    if (!Borrow().bNow || Borrow().nWant)
+        return 0;
+    Borrow().nWant = 2;
+    Borrow().bLeave = true;
+    return 1;
+}
+static int UserBorrowBack(void* pNote, int nMax)
+{
+    BorrowState& t = Borrow();
+    if (t.bNow || !t.bBack || !t.bSolo || t.sPlaying != t.sOwn)
+        return 0;
+    t.bBack = false;
+    return CopyNote(t.sBack, pNote, nMax);
 }
 static int QuestMonstersLeft(int nLevelId)
 {
