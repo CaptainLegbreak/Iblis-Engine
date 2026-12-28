@@ -1,0 +1,159 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 18:37:14.114859501 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 18:36:37.588252786 -0800
+@@ -1350,6 +1350,143 @@
+     return 1;
+ }
+ 
++// Iblis Engine (engine/patches/0843): D2R's Confuse (3.4 0x14045BF30, each target 0x14045BA10), which Sigil Rancor's sigil runs
++// every 6 frames. As it differs from 1.14d's: its stats go on every unit the skill's aura filter takes, friend or foe (1.14d gives
++// them to the confused only, and leaves out the first); the difficulty shortens it only when its state is a curse; a monster
++// turns on its own by calc1's chance, rolled once each time the state is put on it, and thinks again at once.
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++int __fastcall SKILLS_RemoveStatesInGroup(D2UnitStrc* pUnit, int nStateId, int bIncludeState); // 0x0056C740
++
++struct IblisConfuseStrc
++{
++    D2UnkNecSkillStrc tArgs;
++    int nChance;
++};
++
++// The state's own stat list keeps the roll: stat 84's layer 1 says that it was made, layer 0 that the monster turned
++static void __fastcall SKILLS_CurseStateCallback_IblisEndConfuse(D2UnitStrc* pUnit, int nState, D2StatListStrc* pStatList)
++{
++    STATES_ToggleState(pUnit, nState, 0);
++    if (pUnit && pUnit->dwUnitType == UNIT_MONSTER && pStatList && STATLIST_GetStatValue(pStatList, STAT_UNSENTPARAM1, 0) == 1)
++    {
++        SUNIT_SetAlignment(pUnit, 0, 1);
++        TARGETS_RemoveUnitNode(SUNIT_GetGameFromUnit(pUnit), pUnit);
++    }
++}
++
++static int __fastcall SKILLS_AuraCallback_IblisConfuse(D2UnitStrc* pUnit, void* pArg)
++{
++    IblisConfuseStrc* pConfuse = (IblisConfuseStrc*)pArg;
++    D2UnkNecSkillStrc* pArgs = &pConfuse->tArgs;
++    if (!pUnit || SUNIT_IsDead(pUnit))
++    {
++        return 0;
++    }
++
++    const int bCanTurn = pUnit->dwUnitType == UNIT_MONSTER && SUNIT_AreUnitsHostile(pArgs->pGame, pArgs->pUnit, pUnit) && SKILLS_CanSwitchAi(pUnit, 11);
++    if (!bCanTurn && pArgs->nAuraStat[0] < 0)
++    {
++        return 0;
++    }
++
++    SKILLS_RemoveStatesInGroup(pUnit, pArgs->nAuraTargetState, 0);
++
++    D2CurseStrc curse = {};
++    curse.pUnit = pArgs->pUnit;
++    curse.pTarget = pUnit;
++    curse.nSkill = pArgs->nSkillId;
++    curse.nSkillLevel = pArgs->nSkillLevel;
++    curse.nDuration = pArgs->nDuration;
++    curse.nStat = -1;
++    curse.nState = pArgs->nAuraTargetState;
++    curse.pStateRemoveCallback = SKILLS_CurseStateCallback_IblisEndConfuse;
++    D2StatListStrc* pStatList = SKILLS_ApplyStateEffect(&curse);
++    if (!pStatList)
++    {
++        return 0;
++    }
++
++    for (int i = 0; i < 6 && pArgs->nAuraStat[i] >= 0; ++i)
++    {
++        STATLIST_SetStatIfListIsValid(pStatList, pArgs->nAuraStat[i], SKILLS_ApplyResistanceImmunityPenalty(pUnit, pArgs->nAuraStat[i], pArgs->nAuraStatCalc[i]), 0);
++    }
++
++    if (pArgs->bUpdateAnimRate)
++    {
++        UnitUpdateAnimRateAndVel(pUnit, __FILE__, __LINE__);
++    }
++
++    if (!bCanTurn)
++    {
++        return 1;
++    }
++
++    int bTurned = STATLIST_GetStatValue(pStatList, STAT_UNSENTPARAM1, 0) == 1;
++    if (!STATLIST_GetStatValue(pStatList, STAT_UNSENTPARAM1, 1) && !STATLIST_GetUnitAlignment(pUnit))
++    {
++        STATLIST_SetStatIfListIsValid(pStatList, STAT_UNSENTPARAM1, 1, 1);
++        if (pConfuse->nChance > (int)(SEED_RollRandomNumber_Inline(&pArgs->pUnit->pSeed) % 100))
++        {
++            bTurned = 1;
++            STATLIST_SetStatIfListIsValid(pStatList, STAT_UNSENTPARAM1, 1, 0);
++            SUNIT_SetAlignment(pUnit, 1, 1);
++            TARGETS_InsertUnitNode(pArgs->pGame, pUnit, 0, 9);
++            MONSTERAI_SetTargetOverride(pUnit, 3, 0);
++            // standing or walking (modes 1, 2 and 15), it thinks in the next frame
++            if (pUnit->dwAnimMode == 1 || pUnit->dwAnimMode == 2 || pUnit->dwAnimMode == 15)
++            {
++                D2GAME_EVENTS_Delete(pArgs->pGame, pUnit, EVENTTYPE_AITHINK, 0);
++                EVENT_SetEvent(pArgs->pGame, pUnit, EVENTTYPE_AITHINK, pArgs->pGame->dwGameFrame + 1, 0, 0);
++            }
++        }
++    }
++
++    if (bTurned)
++    {
++        D2GAME_EVENTS_Delete(pArgs->pGame, pUnit, EVENTTYPE_AIRESET, 0);
++        EVENT_SetEvent(pArgs->pGame, pUnit, EVENTTYPE_AIRESET, pArgs->pGame->dwGameFrame + pArgs->nDuration, 0, 0);
++    }
++
++    return 1;
++}
++
++static int SKILLS_IblisConfuse(D2GameStrc* pGame, D2UnitStrc* pUnit, D2SkillsTxt* pSkillsTxtRecord, int nSkillId, int nSkillLevel)
++{
++    IblisConfuseStrc tConfuse = {};
++    D2UnkNecSkillStrc* pArgs = &tConfuse.tArgs;
++    pArgs->pGame = pGame;
++    pArgs->pUnit = pUnit;
++    pArgs->nSkillId = nSkillId;
++    pArgs->nSkillLevel = nSkillLevel;
++    pArgs->nAuraTargetState = pSkillsTxtRecord->wAuraTargetState;
++    pArgs->nDuration = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwAuraLenCalc, nSkillId, nSkillLevel);
++    if (STATES_CheckStateMaskCurseByStateId(pArgs->nAuraTargetState))
++    {
++        pArgs->nDuration = SKILLS_ApplyAiCurseDivisor(pGame->nDifficulty, pArgs->nDuration);
++    }
++    for (int i = 0; i < 6; ++i)
++    {
++        pArgs->nAuraStat[i] = -1;
++    }
++    for (int i = 0; i < 6; ++i)
++    {
++        D2ItemStatCostTxt* pItemStatCostTxtRecord = SKILLS_GetItemStatCostTxtRecord(pSkillsTxtRecord->wAuraStat[i]);
++        if (!pItemStatCostTxtRecord)
++        {
++            break;
++        }
++        if (pItemStatCostTxtRecord->nItemStatFlags[ITEMSTATCOSTFLAGINDEX_UPDATEANIMRATE >> 3] & gdwBitMasks[ITEMSTATCOSTFLAGINDEX_UPDATEANIMRATE & 7])
++        {
++            pArgs->bUpdateAnimRate = 1;
++        }
++        pArgs->nAuraStat[i] = pSkillsTxtRecord->wAuraStat[i];
++        pArgs->nAuraStatCalc[i] = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwAuraStatCalc[i], nSkillId, nSkillLevel);
++    }
++    tConfuse.nChance = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
++    const int nRange = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwAuraRangeCalc, nSkillId, nSkillLevel);
++    return SKILLS_IterateTargetsAroundTarget(pGame, pSkillsTxtRecord->dwAuraFilter, pUnit, nRange, SKILLS_AuraCallback_IblisConfuse, &tConfuse);
++}
++
+ // 0x005C3F20
+ int __fastcall SKILLS_SrvDo061_Confuse(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+@@ -1374,6 +1511,11 @@
+         pUnit->dwFlags |= 0x40;
+     }
+ 
++    if (IBLIS_ModRotw())
++    {
++        return SKILLS_IblisConfuse(pGame, pUnit, pSkillsTxtRecord, nSkillId, nSkillLevel);   // Iblis Engine (0843)
++    }
++
+     const int nRange = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwAuraRangeCalc, nSkillId, nSkillLevel);
+     int nLength = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwAuraLenCalc, nSkillId, nSkillLevel);
+     nLength = SKILLS_ApplyAiCurseDivisor(pGame->nDifficulty, nLength);
