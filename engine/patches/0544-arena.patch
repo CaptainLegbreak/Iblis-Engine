@@ -1,0 +1,502 @@
+diff -ruN a/Source/D2Game/Ai/AiThink.cpp b/Source/D2Game/Ai/AiThink.cpp
+--- a/Source/D2Game/Ai/AiThink.cpp	2026-12-27 15:03:27.678574430 -0800
++++ b/Source/D2Game/Ai/AiThink.cpp	2026-12-27 15:03:27.719845056 -0800
+@@ -747,6 +747,12 @@
+     return 0;
+ }
+ 
++// Iblis Engine (0544): in an arena a monster out of reach of the nearest player goes to him, whatever its own behaviour makes of the distance (a
++// zombie sees 1.14d's few steps); nearer, it does as it always does
++extern "C" int IBLIS_InArena(D2UnitStrc* pUnit);   // GAME/Clients.cpp
++extern "C" D2UnitStrc* IBLIS_ArenaNearest(D2GameStrc* pGame, D2UnitStrc* pUnit, int* pnDistance);
++int __fastcall AITACTICS_WalkToTargetUnit(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget); // 0x005DECA0
++#define IBLIS_ARENA_REACH 14
+ // 0x005B1740
+ void __fastcall AITHINK_ExecuteMonsterAiTick(D2GameStrc* pGame, D2UnitStrc* pUnit, int nUnused1, int nUnused2)
+ {
+@@ -762,6 +768,15 @@
+     {
+         return;
+     }
++    if (STATLIST_GetUnitAlignment(pUnit) == 0 && IBLIS_InArena(pUnit))   // Iblis Engine (0544)
++    {
++        int nDistance;
++        D2UnitStrc* pNearest = IBLIS_ArenaNearest(pGame, pUnit, &nDistance);
++        if (pNearest && nDistance > IBLIS_ARENA_REACH && AITACTICS_WalkToTargetUnit(pGame, pUnit, pNearest))
++        {
++            return;
++        }
++    }
+     if (AITHINK_FindAiTickTarget(pGame, pUnit, &aiTickParam))
+     {
+         return;
+diff -ruN a/Source/D2Game/Ai/AiUtil.cpp b/Source/D2Game/Ai/AiUtil.cpp
+--- a/Source/D2Game/Ai/AiUtil.cpp	2026-12-27 15:03:27.678542491 -0800
++++ b/Source/D2Game/Ai/AiUtil.cpp	2026-12-27 15:03:36.008454032 -0800
+@@ -1,3 +1,4 @@
++extern "C" int IBLIS_InArena(struct D2UnitStrc* pUnit);   // Iblis Engine: GAME/Clients.cpp (0544)
+ #include "D2GameEvents.h"
+ #include "D2StateIds.h"
+ #include "D2SkillIds.h"
+@@ -1691,6 +1692,9 @@
+     if (bCheckCollision && bHadFlag)
+         AIUTIL_ToggleAiControlFlag(pAiControl, 0x40, 0);
+ 
++    const int bArena = pUnit && STATLIST_GetUnitAlignment(pUnit) == 0 && IBLIS_InArena(pUnit);   // Iblis Engine (0544): they know where the players are
++    if (bArena)
++        bCheckCollision = 0;
+     D2UnitStrc* pTarget = 0;
+     int nDistance;
+     unsigned int nMinDistance = 0x7FFFFFFF;
+@@ -1711,6 +1715,8 @@
+                 if (nThreat)
+                     nDistance = nThreat;
+             }
++            if (bArena)
++                nDistance = 160;
+             const unsigned char nAct = pUnit->nAct;
+             const int nX = CLIENTS_GetUnitX(pUnit);
+             const int nY = CLIENTS_GetUnitY(pUnit);
+@@ -1725,7 +1731,7 @@
+                         unsigned int nCurrentDistance = (unsigned int)AIUTIL_GetDistanceToCoordinates_NoUnitSize(pCurrent, nX, nY);
+                         if (nCurrentDistance < nMinDistance)
+                             nMinDistance = nCurrentDistance;
+-                        if (nCurrentDistance < 55)
++                        if (nCurrentDistance < (bArena ? 160u : 55u))
+                         {
+                             if (SUNIT_IsDead(pCurrent))
+                                 nCurrentDistance = 0x7FFFFFFF;
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-27 15:03:27.680970466 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-27 15:03:27.720542678 -0800
+@@ -938,6 +938,11 @@
+     // since 0541: what kind the event's monster is; the monsters left in a level of the game
+     int (*pfnKind)(void* pAt);
+     int (*pfnLeft)(void* pGame, int nLevelId);
++    // since 0544: an event for the player some frames on; a monster made on a sub-tile at a level (its id); one in play and alive, or taken away
++    int (*pfnTimer)(void* pGame, void* pPlayer, int nFrames, int nTag);
++    int (*pfnSpawnAt)(void* pGame, void* pAt, int nX, int nY, const char* szMonster, int nLevel);
++    int (*pfnMonster)(void* pGame, unsigned int nUnitId, int bRemove);
++    int (*pfnEnemies)(void* pGame, int nLevelId, int bRemove);
+ };
+ extern "C" int IBLIS_QuestMissileAt(void* pG, void* pO, const char* szMissile, int nX, int nY);   // SKILLS/Skills.cpp (0346)
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+@@ -1436,10 +1441,249 @@
+ // An event for them: pPlayer the player it is for (null for none), pAt the unit whose level and sub-tile it happened at.
+ // Callers ask IBLIS_ModHasQuestEvents() first, so a game without such a mod gathers nothing.
+ extern "C" void IBLIS_GameQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pAt, int nEvent, int nPreviousLevelId, int nExit,
++    const char* szMonster, int bUnique, int nSuperUnique, unsigned int nUnitId, const char* szItem, const char* szObject);
++
++// Iblis Engine: arena places (engine/patches/0544, docs/MODDING.md "Arenas"): a mod's place with "arena": true. A killing blow there fells a
++// player and doesn't kill him, kills there give no experience, monsters there come for the players wherever they stand, and a hireling who
++// falls there is back when his player leaves. And for every quest.event behaviour: a timer, and monsters made on a spot at a level.
++extern "C" int IBLIS_ModLevelArena(int nLevelId);   // engine/platform/Mods.cpp
++int __fastcall D2GAME_NPC_RemoveStates(D2UnitStrc* pUnit); // 0x00578C20
++D2UnitStrc* __fastcall PLAYERPETS_GetFirstPetByType(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nPetType, int bIncludeDead); // 0x00574EC0
++void __fastcall SUNITNPC_ResurrectHireling(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pPet); // 0x00579AA0
++void __fastcall D2GAME_PACKETS_SendPacket0x9B(D2ClientStrc* pClient, unsigned short nUnitGUID, int nReviveCost); // 0x0053E0E0
++int __stdcall STATLIST_GetMaxManaFromUnit(D2UnitStrc* pUnit); // 0x00625D60
++extern "C" int gnIblisSpawnLevel;   // MONSTER/Monster.cpp
++
++extern "C" int IBLIS_InArena(D2UnitStrc* pUnit)
++{
++    D2ActiveRoomStrc* pRoom = pUnit ? UNITS_GetRoom(pUnit) : 0;
++    return pRoom && IBLIS_ModLevelArena(DUNGEON_GetLevelIdFromRoom(pRoom));
++}
++
++// The nearest living player in the same level (Ai/AiThink.cpp)
++extern "C" D2UnitStrc* IBLIS_ArenaNearest(D2GameStrc* pGame, D2UnitStrc* pUnit, int* pnDistance)
++{
++    D2UnitStrc* pNearest = 0;
++    const int nX = CLIENTS_GetUnitX(pUnit), nY = CLIENTS_GetUnitY(pUnit);
++    for (D2ClientStrc* pClient = pGame->pClientList; pClient; pClient = pClient->pNext)
++    {
++        D2UnitStrc* pPlayer = CLIENTS_GetPlayerFromClient(pClient, 0);
++        if (!pPlayer || pPlayer->dwAnimMode == 0 || pPlayer->dwAnimMode == 17 || !UNITS_GetRoom(pPlayer)
++            || DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer)) != DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit)))
++            continue;
++        const int nDX = CLIENTS_GetUnitX(pPlayer) - nX, nDY = CLIENTS_GetUnitY(pPlayer) - nY;
++        const int nAcross = nDX < 0 ? -nDX : nDX, nDown = nDY < 0 ? -nDY : nDY, nDistance = nAcross > nDown ? nAcross : nDown;
++        if (!pNearest || nDistance < *pnDistance)
++        {
++            pNearest = pPlayer;
++            *pnDistance = nDistance;
++        }
++    }
++    return pNearest;
++}
++
++struct IblisQuestTimer
++{
++    D2GameStrc* pGame;
++    int nGameId;
++    unsigned int nPlayerId;
++    int nDue;           // the game's frame
++    int nEvent, nTag;   // IBLIS_QUEST_TIMER with its tag, or IBLIS_QUEST_FELL
++};
++#define IBLIS_QUEST_TIMERS 256
++#define IBLIS_TIMER_MERC -1   // the engine's own: a hireling who fell in an arena is back
++static void IBLIS_ArenaMercBack(D2GameStrc* pGame, D2UnitStrc* pPlayer);
++static IblisQuestTimer gaIblisQuestTimers[IBLIS_QUEST_TIMERS];
++static int IBLIS_QuestTimerSet(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nEvent, int nTag, int nFrames)
++{
++    IblisQuestTimer* pFree = 0;
++    for (int i = 0; i < IBLIS_QUEST_TIMERS; ++i)
++    {
++        IblisQuestTimer* pTimer = &gaIblisQuestTimers[i];
++        if (pTimer->pGame == pGame && pTimer->nGameId == pGame->nGameId && pTimer->nPlayerId == pPlayer->dwUnitId && pTimer->nEvent == nEvent
++            && pTimer->nTag == nTag)
++            pTimer->pGame = 0;   // asked again: the last word holds
++        if (!pTimer->pGame && !pFree)
++            pFree = pTimer;
++    }
++    if (nFrames < 0)
++        return 1;
++    if (!pFree)
++        return 0;
++    pFree->pGame = pGame;
++    pFree->nGameId = pGame->nGameId;
++    pFree->nPlayerId = pPlayer->dwUnitId;
++    pFree->nDue = (int)pGame->dwGameFrame + nFrames;
++    pFree->nEvent = nEvent;
++    pFree->nTag = nTag;
++    return 1;
++}
++static int IBLIS_QuestTimerSide(void* pG, void* pP, int nFrames, int nTag)
++{
++    return pG && pP ? IBLIS_QuestTimerSet((D2GameStrc*)pG, (D2UnitStrc*)pP, 11, nTag, nFrames) : 0;
++}
++// Each frame of the game (GAME/Game.cpp), once its units have been brought up to date
++extern "C" void IBLIS_QuestTimersUpdate(D2GameStrc* pGame)
++{
++    for (int i = 0; i < IBLIS_QUEST_TIMERS; ++i)
++    {
++        const IblisQuestTimer tTimer = gaIblisQuestTimers[i];
++        if (tTimer.pGame != pGame)
++            continue;
++        if (tTimer.nGameId != pGame->nGameId)
++        {
++            gaIblisQuestTimers[i].pGame = 0;   // another game's, long over, at the same address
++            continue;
++        }
++        if ((int)pGame->dwGameFrame - tTimer.nDue < 0)
++            continue;
++        D2UnitStrc* pPlayer = SUNIT_GetServerUnit(pGame, UNIT_PLAYER, tTimer.nPlayerId);
++        if (pPlayer && !UNITS_GetRoom(pPlayer))
++            continue;   // between two levels: when he is there
++        gaIblisQuestTimers[i].pGame = 0;
++        if (pPlayer && tTimer.nEvent == IBLIS_TIMER_MERC)
++            IBLIS_ArenaMercBack(pGame, pPlayer);
++        else if (pPlayer)
++            IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, tTimer.nEvent, 0, tTimer.nTag, 0, 0, -1, 0, 0, 0);
++    }
++}
++
++// The killing blow on a player (PLAYER/PlrModes.cpp): in an arena he is made whole, as a healer makes him, and the mods are told in the
++// next frame; 1 then, and nothing of a death is done
++extern "C" int IBLIS_ArenaFall(D2GameStrc* pGame, D2UnitStrc* pPlayer)
++{
++    if (!pGame || !pPlayer || pPlayer->dwUnitType != UNIT_PLAYER || !IBLIS_InArena(pPlayer))
++        return 0;
++    const unsigned int nLife = STATLIST_GetMaxLifeFromUnit(pPlayer), nMana = STATLIST_GetMaxManaFromUnit(pPlayer);
++    STATLIST_SetUnitStat(pPlayer, STAT_HITPOINTS, nLife, 0);
++    D2GAME_UpdateAttribute(pPlayer, STAT_HITPOINTS, nLife, pPlayer);
++    STATLIST_SetUnitStat(pPlayer, STAT_MANA, nMana, 0);
++    D2GAME_UpdateAttribute(pPlayer, STAT_MANA, nMana, pPlayer);
++    static const int anStates[2] = { STATE_POISON, STATE_FREEZE };
++    for (int i = 0; i < 2; ++i)
++        if (D2StatListStrc* pList = STATLIST_GetStatListFromUnitAndState(pPlayer, anStates[i]))
++        {
++            STATLIST_ExpireUnitStatList(pPlayer, pList);
++            STATLIST_FreeStatList(pList);
++        }
++    D2GAME_NPC_RemoveStates(pPlayer);
++    IBLIS_QuestTimerSet(pGame, pPlayer, 12, -1, 1);
++    return 1;
++}
++
++// A hireling fallen in an arena (UNIT/SUnitDmg.cpp), by his player; and back once the player has left it, at no cost
++static struct { D2GameStrc* pGame; int nGameId; unsigned int nPlayerId; } gaIblisArenaMercs[64];
++extern "C" void IBLIS_ArenaMercFell(D2GameStrc* pGame, D2UnitStrc* pPlayer)
++{
++    static int nNext;
++    gaIblisArenaMercs[nNext].pGame = pGame;
++    gaIblisArenaMercs[nNext].nGameId = pGame->nGameId;
++    gaIblisArenaMercs[nNext].nPlayerId = pPlayer->dwUnitId;
++    nNext = (nNext + 1) % 64;
++}
++// A game left from the arena: he is saved alive (PLAYER/PlrSave2.cpp)
++extern "C" int IBLIS_ArenaMercDown(D2GameStrc* pGame, D2UnitStrc* pPlayer)
++{
++    for (int i = 0; i < 64; ++i)
++        if (gaIblisArenaMercs[i].pGame == pGame && gaIblisArenaMercs[i].nGameId == pGame->nGameId && gaIblisArenaMercs[i].nPlayerId == pPlayer->dwUnitId)
++            return 1;
++    return 0;
++}
++// The player has left it: two seconds later, once his client has the place he is in
++static void IBLIS_ArenaLeft(D2GameStrc* pGame, D2UnitStrc* pPlayer)
++{
++    if (IBLIS_ArenaMercDown(pGame, pPlayer))
++        IBLIS_QuestTimerSet(pGame, pPlayer, IBLIS_TIMER_MERC, 0, 50);
++}
++static void IBLIS_ArenaMercBack(D2GameStrc* pGame, D2UnitStrc* pPlayer)
++{
++    int bFell = 0;
++    for (int i = 0; i < 64; ++i)
++        if (gaIblisArenaMercs[i].pGame == pGame && gaIblisArenaMercs[i].nGameId == pGame->nGameId && gaIblisArenaMercs[i].nPlayerId == pPlayer->dwUnitId)
++        {
++            bFell = 1;
++            gaIblisArenaMercs[i].pGame = 0;
++        }
++    D2UnitStrc* pHireling = bFell ? PLAYERPETS_GetFirstPetByType(pGame, pPlayer, 7, 1) : 0;
++    if (!pHireling || (pHireling->dwAnimMode != 0 && pHireling->dwAnimMode != 12))
++        return;
++    pHireling->dwFlags &= 0xFFFEFFFF;   // as D2GAME_NPC_ResurrectMerc does once he is paid
++    UNITS_ChangeAnimMode(pHireling, 1);
++    STATLIST_SetUnitStat(pHireling, STAT_HITPOINTS, STATLIST_GetMaxLifeFromUnit(pHireling), 0);
++    SUNITNPC_ResurrectHireling(pGame, pPlayer, pHireling);
++    D2GAME_PACKETS_SendPacket0x9B(UnitGetClient(pPlayer, ".\\GAME\\Clients.cpp", 0), 0xFFFF, 0);
++}
++
++// QuestSpawnAt: a monstats Id, or a superunique's name (one already met in the game too, and no mark left of it), on a sub-tile near the event
++static int IBLIS_QuestSpawnAtSide(void* pG, void* pA, int nX, int nY, const char* szMonster, int nLevel)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    D2UnitStrc* pAt = (D2UnitStrc*)pA;
++    D2ActiveRoomStrc* pRoom = pGame && pAt && UNITS_GetRoom(pAt) ? COLLISION_GetRoomBySubTileCoordinates(UNITS_GetRoom(pAt), nX, nY) : 0;
++    if (!pRoom)
++        return 0;
++    D2UnitStrc* pMonster = 0;
++    gnIblisSpawnLevel = nLevel;
++    const int nMonsterId = FOG_GetLinkIndex(sgptDataTables->pMonStatsLinker, szMonster, 0);
++    const int nSuper = nMonsterId < 0 ? FOG_GetLinkIndex(sgptDataTables->pSuperUniquesLinker, szMonster, 0) : -1;
++    if (nMonsterId >= 0)
++        pMonster = IBLIS_SpawnPlannedMonster(pGame, pRoom, nX, nY, nMonsterId);
++    else if (nSuper >= 0)
++    {
++        const unsigned char nWas = pGame->nBossFlagList[nSuper >> 3];
++        pGame->nBossFlagList[nSuper >> 3] = (unsigned char)(nWas & ~(1 << (nSuper & 7)));
++        pMonster = D2GAME_SpawnSuperUnique(pGame, pRoom, nX, nY, nSuper);
++        pGame->nBossFlagList[nSuper >> 3] = nWas;
++    }
++    gnIblisSpawnLevel = 0;
++    return pMonster ? (int)pMonster->dwUnitId : 0;
++}
++// QuestMonster: whether the monster of an id is in play and alive; taken away when asked, with nothing dropped and no kill counted
++static int IBLIS_QuestMonsterSide(void* pG, unsigned int nUnitId, int bRemove)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    D2UnitStrc* pUnit = pGame ? SUNIT_GetServerUnit(pGame, UNIT_MONSTER, nUnitId) : 0;
++    if (!pUnit || pUnit->dwAnimMode == 0 || pUnit->dwAnimMode == 12 || !UNITS_GetRoom(pUnit))
++        return 0;
++    if (bRemove)
++    {
++        DUNGEON_AllocDrlgDelete(UNITS_GetRoom(pUnit), pUnit->dwUnitType, pUnit->dwUnitId);
++        SUNIT_RemoveUnit(pGame, pUnit);
++    }
++    return 1;
++}
++// QuestEnemies: how many monsters against the players are alive in play in a level of the game; taken away when asked
++static int IBLIS_QuestEnemiesSide(void* pG, int nLevelId, int bRemove)
++{
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    int nFound = 0;
++    for (int i = 0; pGame && i < 128; ++i)
++        for (D2UnitStrc* pUnit = pGame->pUnitList[1][i]; pUnit;)
++        {
++            D2UnitStrc* const pNext = SUNIT_GetNextUnitFromList(pUnit);
++            D2ActiveRoomStrc* const pRoom = UNITS_GetRoom(pUnit);
++            if (pRoom && DUNGEON_GetLevelIdFromRoom(pRoom) == nLevelId && pUnit->dwAnimMode != 0 && pUnit->dwAnimMode != 12
++                && STATLIST_GetUnitAlignment(pUnit) == 0)
++            {
++                ++nFound;
++                if (bRemove)
++                {
++                    DUNGEON_AllocDrlgDelete(pRoom, pUnit->dwUnitType, pUnit->dwUnitId);
++                    SUNIT_RemoveUnit(pGame, pUnit);
++                }
++            }
++            pUnit = pNext;
++        }
++    return nFound;
++}
++
++extern "C" void IBLIS_GameQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pAt, int nEvent, int nPreviousLevelId, int nExit,
+     const char* szMonster, int bUnique, int nSuperUnique, unsigned int nUnitId, const char* szItem, const char* szObject)
+ {
+     if (!pGame || !pAt)
+         return;
++    if (nEvent == 1 && pPlayer && IBLIS_ModLevelArena(nPreviousLevelId) && !IBLIS_InArena(pPlayer))   // Iblis Engine (0544)
++        IBLIS_ArenaLeft(pGame, pPlayer);
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pAt);
+     int nOriginX = 0, nOriginY = 0;
+     unsigned int nGameSeed = 0;
+@@ -1469,13 +1713,18 @@
+                              &IBLIS_QuestGiveItemSide, &IBLIS_QuestKillSide, &IBLIS_QuestStatSide, &IBLIS_ItemBytes,
+                              &IBLIS_QuestItemLaySide, &IBLIS_QuestMissileAt, &IBLIS_QuestPictureSide, &IBLIS_QuestObjectSide,
+                              &IBLIS_QuestLeaveSide, &IBLIS_QuestPanelSide, &IBLIS_QuestStateSide, &IBLIS_QuestMonsterStateSide,
+-                             &IBLIS_QuestTreasureSide, &IBLIS_QuestKindSide, &IBLIS_QuestLeftSide };
++                             &IBLIS_QuestTreasureSide, &IBLIS_QuestKindSide, &IBLIS_QuestLeftSide,
++                             &IBLIS_QuestTimerSide, &IBLIS_QuestSpawnAtSide, &IBLIS_QuestMonsterSide, &IBLIS_QuestEnemiesSide };
++    static const IblisQuestSide* pNow;   // Iblis Engine (0544): an event within another (a monster a behaviour kills): the outer one's things after it
++    const IblisQuestSide* const pOuter = pNow;
++    pNow = &tSide;
+     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
+     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
+         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
+         nUnitId, szItem, szObject, CLIENTS_GetUnitX(pAt), CLIENTS_GetUnitY(pAt), nOriginX, nOriginY);
+-    IBLIS_ModQuestSetSide(0);
+-    IBLIS_ModQuestSetGame(0, 0);
++    pNow = pOuter;
++    IBLIS_ModQuestSetSide(pOuter);
++    IBLIS_ModQuestSetGame(pOuter ? pGame : 0, pOuter ? pGame->nGameId : 0);
+     if (bPlayer)
+         IBLIS_SkillUserEnd(apSaved);
+ }
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-27 15:03:27.681174917 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-27 15:03:27.721038615 -0800
+@@ -2515,6 +2515,7 @@
+     IBLIS_LowLifePassives((D2GameStrc*)pContext, CLIENTS_GetPlayerFromClient(pClient, 0));   // Iblis Engine (0197), SkillAma.cpp
+ }
+ 
++extern "C" void IBLIS_QuestTimersUpdate(D2GameStrc* pGame);   // Iblis Engine: GAME/Clients.cpp (0544)
+ void __fastcall GAME_UpdateProgress(D2GameStrc* pGame)
+ {
+     const int nDebugBreakTrigger = pGame->nDebugBreakTrigger;
+@@ -2563,6 +2564,7 @@
+ 
+     GAME_DeleteInactiveItems(pGame);
+ 
++    IBLIS_QuestTimersUpdate(pGame);   // Iblis Engine (0544): GAME/Clients.cpp
+     IBLIS_ColossalUpdate(pGame);   // Iblis Engine: a mod's Colossal Ancients waking (AiThink4.cpp); nothing without one
+ 
+     // Iblis Engine: -testlevel / -testdummy, for checking skills (docs/MODDING.md, "Test switches"); off by default
+diff -ruN a/Source/D2Game/MONSTER/Monster.cpp b/Source/D2Game/MONSTER/Monster.cpp
+--- a/Source/D2Game/MONSTER/Monster.cpp	2026-12-27 15:03:27.681438393 -0800
++++ b/Source/D2Game/MONSTER/Monster.cpp	2026-12-27 15:03:27.721369943 -0800
+@@ -621,6 +621,8 @@
+     return nSeed;
+ }
+ 
++extern "C" int gnIblisSpawnLevel;   // Iblis Engine (0544): GAME/Clients.cpp
++int gnIblisSpawnLevel = 0;
+ extern "C" int IBLIS_TerrorMonsterLevelForGame(int nLevel, int nDifficulty, int nCharacterLevel, int nBaseLevel, int nActMask);
+ extern "C" int IBLIS_TerrorExperiencePercentForGame(int nLevel, int nDifficulty, int nActMask);
+ int IBLIS_TerrorCharacterLevel(D2GameStrc* pGame);
+@@ -708,6 +710,8 @@
+         nLevel = IBLIS_TerrorMonsterLevelForGame(nLevelId, nDifficulty, IBLIS_TerrorCharacterLevel(pGame), nLevel, pGame->pad0x6F);
+         nTerrorExperience = IBLIS_TerrorExperiencePercentForGame(nLevelId, nDifficulty, pGame->pad0x6F);
+     }
++    if (gnIblisSpawnLevel > 0 && !MONSTERS_GetHirelingTypeId(pMonster))   // Iblis Engine (0544): QuestSpawnAt's, his minions' too
++        nLevel = gnIblisSpawnLevel;
+ 
+     STATLIST_AllocStatListEx(pMonster, 0, D2GAME_ITEMMODE_ServerStatlistCallback, pGame);
+     STATLIST_SetUnitStat(pMonster, STAT_LEVEL, nLevel, 0);
+diff -ruN a/Source/D2Game/MONSTER/MonsterEval.cpp b/Source/D2Game/MONSTER/MonsterEval.cpp
+--- a/Source/D2Game/MONSTER/MonsterEval.cpp	2026-12-27 15:03:27.681313064 -0800
++++ b/Source/D2Game/MONSTER/MonsterEval.cpp	2026-12-27 15:03:27.721465159 -0800
+@@ -214,9 +214,10 @@
+ }
+ 
+ // 0x005A4EF0
++extern "C" int IBLIS_InArena(D2UnitStrc* pUnit);   // Iblis Engine: GAME/Clients.cpp (0544)
+ void __fastcall MONSTERMODE_DistributeExperienceIfEligible(D2UnitStrc* pAttacker, D2UnitStrc* pDefender, D2GameStrc* pGame)
+ {
+-    if (pAttacker && pDefender && !UNIT_HasFlag(pDefender, UNITFLAG_NOXP))
++    if (pAttacker && pDefender && !UNIT_HasFlag(pDefender, UNITFLAG_NOXP) && !IBLIS_InArena(pDefender))   // Iblis Engine (0544): none in an arena
+     {
+         SUNITDMG_DistributeExperience(pGame, pAttacker, pDefender);
+     }
+diff -ruN a/Source/D2Game/PLAYER/PlrModes.cpp b/Source/D2Game/PLAYER/PlrModes.cpp
+--- a/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-27 15:03:27.677975509 -0800
++++ b/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-27 15:03:27.721577488 -0800
+@@ -2062,6 +2062,7 @@
+ }
+ 
+ extern "C" int IBLIS_WornEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nEvent, D2UnitStrc* pTarget, int bMissile, int nDamage, int* pnPercent, int* pbKeep);   // Iblis Engine: UNIT/SUnitDmg.cpp (0505)
++extern "C" int IBLIS_ArenaFall(D2GameStrc* pGame, D2UnitStrc* pPlayer);   // Iblis Engine: GAME/Clients.cpp (0544)
+ // 0x00580EC0
+ void __fastcall PLRMODE_StartID_Death(D2GameStrc* pGame, D2UnitStrc* pDefender, int nMode, D2UnitStrc* pAttacker)
+ {
+@@ -2085,6 +2086,13 @@
+         gaPlayerModeChart[1].pfnStartXY(pGame, pDefender, 1, 0, 0);
+         return;
+     }
++
++    if (IBLIS_ArenaFall(pGame, pDefender))   // Iblis Engine (0544): in an arena he falls and doesn't die, back on his feet as the druid above
++    {
++        D2_ASSERT(!IsBadCodePtr((FARPROC)gaPlayerModeChart[1].pfnStartXY), 0x812);
++        gaPlayerModeChart[1].pfnStartXY(pGame, pDefender, 1, 0, 0);
++        return;
++    }
+ 
+     IBLIS_WornEvent(pGame, pDefender, 6, pAttacker, 0, 0, 0, 0);   // Iblis Engine (0505): IBLIS_WORN_DEATH
+     PLAYER_ApplyDeathPenalty(pGame, pDefender, pAttacker);
+diff -ruN a/Source/D2Game/PLAYER/PlrSave2.cpp b/Source/D2Game/PLAYER/PlrSave2.cpp
+--- a/Source/D2Game/PLAYER/PlrSave2.cpp	2026-12-27 15:03:27.677752356 -0800
++++ b/Source/D2Game/PLAYER/PlrSave2.cpp	2026-12-27 15:03:27.721777192 -0800
+@@ -358,6 +358,7 @@
+ 
+ 
+ // 0x00568E60
++extern "C" int IBLIS_ArenaMercDown(D2GameStrc* pGame, D2UnitStrc* pPlayer);   // Iblis Engine: GAME/Clients.cpp (0544)
+ void __fastcall PLRSAVE2_WriteMercData(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2SaveHeaderStrc* pSaveHeader)
+ {
+     D2UnitStrc* pHireling = PLAYERPETS_GetFirstPetByType(pGame, pPlayer, 7, 1);
+@@ -383,7 +384,7 @@
+     pMercData->nFlags = 0;
+     pMercData->wName -= pHirelingTxtRecord->wNameFirst;
+ 
+-    if (SUNIT_IsDead(pHireling))
++    if ((SUNIT_IsDead(pHireling)) && !IBLIS_ArenaMercDown(pGame, pPlayer))   // Iblis Engine (0544): not one who fell in an arena
+     {
+         pMercData->nFlags |= 0x10000;
+     }
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-27 15:03:27.680406280 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-27 15:03:27.722178868 -0800
+@@ -3598,6 +3598,8 @@
+ // Iblis Engine 0540: the player to a level, in his act or another, as a waypoint takes him; 0 is home, the town of the act he first
+ // travelled from. While he is in a mod's level he came to so, his save says that act, so his next game starts in its town.
+ void __fastcall LEVEL_WarpUnit(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nDestinationLevelId, int nTileCalc);   // D2Game/GAME/Level.cpp
++void __fastcall D2GAME_NPC_ResetInteract(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pNpc); // 0x00579130
++int __stdcall SUNIT_GetInteractInfo(D2UnitStrc* pUnit, int* pUnitType, int* pUnitGUID); // 0x00554100
+ unsigned char __stdcall DRLG_GetActNoFromLevelId(int nLevelId);
+ int __stdcall DUNGEON_GetTownLevelIdFromActNo(unsigned char nAct);
+ int __stdcall DUNGEON_GetLevelIdFromRoom(D2ActiveRoomStrc* pRoom);
+@@ -3641,6 +3643,9 @@
+         gaIblisHomes[i].nPlayerId = pUnit->dwUnitId;
+         gaIblisHomes[i].nAct = DRLG_GetActNoFromLevelId(nFrom);
+     }
++    int nTalkType = -1, nTalkId = -1;
++    if (SUNIT_GetInteractInfo(pUnit, &nTalkType, &nTalkId))   // Iblis Engine (0544): the talk that sent him is over; with it he could use nothing there
++        D2GAME_NPC_ResetInteract(gpIblisSkillGame, pUnit, nTalkType == UNIT_MONSTER ? SUNIT_GetServerUnit(gpIblisSkillGame, nTalkType, nTalkId) : 0);
+     LEVEL_WarpUnit(gpIblisSkillGame, pUnit, nLevelId, 0);
+     pRoom = UNITS_GetRoom(pUnit);
+     return pRoom && DUNGEON_GetLevelIdFromRoom(pRoom) == nLevelId;
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-27 15:03:27.679980934 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-27 15:03:27.723783816 -0800
+@@ -2802,6 +2802,8 @@
+ int __fastcall MONSTERUNIQUE_GetSuperUniqueBossHcIdx(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x005A03A0
+ const char* __stdcall FOG_GetLinkNodeText(D2TxtLinkStrc* pLink, int nIndex, int bUseFallback);
+ extern "C" void MONSTERUNIQUE_IblisHeraldKill(D2GameStrc* pGame, D2UnitStrc* pDefender, D2UnitStrc* pAttacker);   // MonsterUnique.cpp (0143)
++extern "C" int IBLIS_InArena(D2UnitStrc* pUnit);   // Iblis Engine: GAME/Clients.cpp (0544)
++extern "C" void IBLIS_ArenaMercFell(D2GameStrc* pGame, D2UnitStrc* pPlayer);
+ void __fastcall SUNITDMG_KillMonster(D2GameStrc* pGame, D2UnitStrc* pDefender, D2UnitStrc* pAttacker, int bPetKill)
+ {
+     unsigned int nUnitType = UNIT_INVALID;
+@@ -2833,6 +2835,12 @@
+         }
+ 
+         D2UnitStrc* pOwner = AIGENERAL_GetMinionOwner(pDefender);
++        if (pOwner && pOwner->dwUnitType == UNIT_PLAYER && MONSTERS_GetHirelingTypeId(pDefender) && IBLIS_InArena(pDefender))   // Iblis Engine (0544)
++        {
++            IBLIS_ArenaMercFell(pGame, pOwner);
++            if (!bPetKill)
++                PLAYERPETS_HandlePetDeath(pGame, pOwner, pDefender);
++        }
+         if (bPetKill && pOwner && pOwner->dwUnitType == UNIT_PLAYER)
+         {
+             PLAYERPETS_HandlePetDeath(pGame, pOwner, pDefender);

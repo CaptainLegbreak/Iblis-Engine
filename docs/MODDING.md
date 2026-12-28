@@ -1906,6 +1906,26 @@ quest log, and may move the shipped ones on their page:
   tell)`: not begun, begun, finishing (it burns when the player next opens the page) or done; the page's text; what the
   page's speech button shows and plays again; and whether the quest log button comes up. Send every quest at the join.
 
+### Arenas
+
+`"arena": true` on a place (engine/patches/0544-arena.patch) makes it one where a player fights and risks nothing:
+
+- **Nobody dies there.** A blow that would kill a player leaves him whole instead, cured of poison and curses, and tells the mod with an
+  `IBLIS_QUEST_FELL` event; where he goes next is the behaviour's to say (`UserTravel`). Nothing of a death happens: no body, no lost gold or
+  experience, and a hardcore character lives.
+- **A hireling who falls** is back at his employer's side, whole and unpaid, two seconds after the player has left. A game left before that saves him alive.
+- **Nothing is earned.** Kills give no experience. Gold and items are the mod's part: give the monsters no treasure there.
+- **The monsters come.** They know where the players are, walls or not, up to 160 sub-tiles away, and walk to the nearest one from beyond 14.
+
+Give its level `SaveMonsters` 0 and no town portals, and a way out of its own (a fixture with a `quest.event`). A behaviour runs the fight with:
+
+- `QuestTimer(nFrames, nTag)`: an `IBLIS_QUEST_TIMER` event for the player that many frames on, `nExit` the tag
+- `QuestSpawnAt(szMonster, nX, nY, nLevel)`: a monster or superunique on a sub-tile, of any level; its unit id
+- `QuestMonster(nUnitId, bRemove)`: whether that one is still alive, or takes it away with no kill
+- `QuestEnemies(nLevelId, bRemove)`: how many enemies are alive in a level, followers and raised ones too, or takes them all away
+
+These four work in any place, arena or not. Iblis: Unearthed's `native/arena.h` is an example.
+
 ## Fixtures: things in Diablo II's own levels
 
 A mod puts an object, a townsperson or guards in any level, Diablo II's own included, without touching its maps
