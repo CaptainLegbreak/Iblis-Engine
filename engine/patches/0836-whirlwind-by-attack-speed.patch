@@ -1,0 +1,144 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillBar.cpp b/Source/D2Game/SKILLS/SkillBar.cpp
+--- a/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-27 18:05:34.048729888 -0800
++++ b/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-27 18:05:31.410820582 -0800
+@@ -1300,6 +1300,11 @@
+     }
+ 
+     STATES_ToggleGfxStateFlag(pUnit, pSkillsTxtRecord->nAuraState, 1);
++    if (bPlayer && IBLIS_ModRotw() && IBLIS_RushSpeed(pUnit, nSkillId) <= 0)
++    {
++        // Iblis Engine (engine/patches/0836): the first strike a frame from now, not at the spin's third (Debug 91923 0x140E3FE90)
++        EVENT_SetEvent(pGame, pUnit, 0, pGame->dwGameFrame + 1, 4, 0);
++    }
+     return 1;
+ }
+ 
+@@ -1322,6 +1327,63 @@
+     return 0;
+ }
+ 
++// Iblis Engine (engine/patches/0836): D2R's time between a player's Whirlwind strikes (3.4 0x140471860, 0x140471AB0, Debug 91923
++// 0x140E433B0, 0x140E43650): the frames from the start of the weapon's attack to its blow, at the player's whole attack
++// speed. With two weapons each is measured in hand, and the two times are averaged.
++unsigned int __stdcall ITEMS_GetWeaponClassCode(D2UnitStrc* pItem); // 0x00628500
++int __stdcall DATATBLS_GetAnimDataInfo(char* szPath, int* pOutLength, int* pOutAnimSpeed, int* pOutFirstFrameTagged);
++void __stdcall D2Common_10884_COMPOSIT_unk(D2UnitStrc* pUnit, int nClassId, int nMode, int nUnitType, D2InventoryStrc* pInventory, char* szPath, int* pWeaponClassCode, int bAddPathPrefix, int bDetermineWeaponClass); // 0x0066A690
++extern "C" unsigned int IBLIS_ClassWeaponCode(int nClass, D2UnitStrc* pItem, unsigned int nCode);   // COMPOSIT/Composit.cpp (0430)
++D2UnitStrc* __stdcall STATLIST_GetOwner(D2UnitStrc* pUnit, int* pStatNotDynamic); // 0x00625820
++void __stdcall STATLIST_MergeStatLists(D2UnitStrc* pTarget, D2UnitStrc* pUnit, int bType); // 0x00627910
++void __stdcall UNITS_MergeDualWieldWeaponStatLists(D2UnitStrc* pUnit, int bSet); // 0x00623C80
++
++static int IBLIS_StrikeFrames(int nBlowFrame, int nAnimSpeed, int nRate)
++{
++    nRate = nRate < 15 ? 15 : nRate > 175 ? 175 : nRate;
++    const int nStep = nAnimSpeed * nRate / 100;
++    return nStep > 0 ? (nBlowFrame << 8) / nStep : 10;
++}
++
++static int IBLIS_WhirlwindStrikeFrames(D2UnitStrc* pUnit, D2UnitStrc* pWeapon)
++{
++    char szPath[8];
++    int nLength = 0;
++    int nAnimSpeed = 0;
++    int nBlowFrame = 0;
++    int nWeaponClassCode = pWeapon ? (int)IBLIS_ClassWeaponCode(pUnit->dwClassId, pWeapon, ITEMS_GetWeaponClassCode(pWeapon)) : 0;
++    D2Common_10884_COMPOSIT_unk(pUnit, pUnit->dwClassId, 7 /* ATTACK1 */, pUnit->dwUnitType, pUnit->pInventory, szPath, &nWeaponClassCode, 0, !pWeapon);
++    if (!DATATBLS_GetAnimDataInfo(szPath, &nLength, &nAnimSpeed, &nBlowFrame))
++        return 10;
++    int nFaster = STATLIST_UnitGetItemStatOrSkillStatValue(pUnit, 93 /* item_fasterattackrate */, 0);
++    if (nFaster && nFaster != -120)
++        nFaster = 120 * nFaster / (nFaster + 120);
++    return IBLIS_StrikeFrames(nBlowFrame, nAnimSpeed, STATLIST_UnitGetStatValue(pUnit, 68 /* attackrate */, 0) + nFaster);
++}
++
++// pWeapon's stats on the player, and not pOther's
++static void IBLIS_TakeInHand(D2UnitStrc* pUnit, D2UnitStrc* pWeapon, D2UnitStrc* pOther)
++{
++    if (STATLIST_GetOwner(pWeapon, 0))
++        STATLIST_MergeStatLists(pUnit, pWeapon, 1);
++    if (STATLIST_GetOwner(pOther, 0))
++        STATLIST_MergeStatLists(pUnit, pOther, 0);
++}
++
++static int IBLIS_WhirlwindDelay(D2UnitStrc* pUnit)
++{
++    if (!SKILLS_IsDualWieldingMeleeWeapons(pUnit))
++        return IBLIS_WhirlwindStrikeFrames(pUnit, PLAYER_GetWeaponForSkill(pUnit));
++    D2UnitStrc* pFirst = INVENTORY_GetCompositItem(pUnit->pInventory, 5);
++    D2UnitStrc* pSecond = INVENTORY_GetCompositItem(pUnit->pInventory, 6);
++    IBLIS_TakeInHand(pUnit, pFirst, pSecond);
++    const int nFirst = IBLIS_WhirlwindStrikeFrames(pUnit, pFirst);
++    IBLIS_TakeInHand(pUnit, pSecond, pFirst);
++    const int nSecond = IBLIS_WhirlwindStrikeFrames(pUnit, pSecond);
++    UNITS_MergeDualWieldWeaponStatLists(pUnit, 1);
++    return (nFirst + nSecond + 1) / 2;
++}
++
+ // 0x005D9320
+ static int __stdcall SKILLS_GetWhirlwindHitCount(D2GameStrc* pGame, D2SkillStrc* pSkill, D2UnitStrc* pUnit)
+ {
+@@ -1340,6 +1402,14 @@
+         return 1;
+     }
+ 
++    if (IBLIS_ModRotw())   // Iblis Engine (engine/patches/0836)
++    {
++        if ((int)pGame->dwGameFrame < SKILLS_GetParam4(pSkill))
++            return 0;
++        SKILLS_SetParam4(pSkill, pGame->dwGameFrame + IBLIS_WhirlwindDelay(pUnit));
++        return SKILLS_IsDualWieldingMeleeWeapons(pUnit) ? 2 : 1;
++    }
++
+     int nFrame = SKILLS_GetParam4(pSkill);
+     if (!nFrame)
+     {
+@@ -1476,7 +1546,14 @@
+     }
+ 
+     const int nSkillFlags = SKILLS_GetFlags(pSkill);
+-    if ((nSkillFlags & 3) == 3)
++    // Iblis Engine (engine/patches/0836): in D2R's mode he strikes where he stops too, before the spin ends (3.4 0x140472400)
++    const int bIblisLast = (nSkillFlags & 3) == 3 && IBLIS_ModRotw() && IBLIS_RushSpeed(pUnit, nSkillId) <= 0;
++    if (bIblisLast && SUNIT_IsDead(pUnit))
++    {
++        SKILLS_RemoveWhirlwindStats(pGame, pUnit, pSkill, nSkillId, nX, nY);
++        return 0;
++    }
++    if ((nSkillFlags & 3) == 3 && !bIblisLast)
+     {
+         SKILLS_RemoveWhirlwindStats(pGame, pUnit, pSkill, nSkillId, nX, nY);
+         if (IBLIS_RushSpeed(pUnit, nSkillId) > 0)   // Iblis Engine (0452): there, without the swing Charge ends with
+@@ -1524,6 +1601,9 @@
+         EVENT_SetEvent(pGame, pUnit, 0, pGame->dwGameFrame + 1, 1, 0);
+         pUnit->dwFlags &= ~0x40;
+     }
++    else if (bIblisLast)
++    {
++    }
+     else if (pUnit && pUnit->dwUnitType == UNIT_PLAYER)
+     {
+         D2GAME_SKILLS_RewindSkillEx(pGame, pUnit, 3);
+@@ -1588,6 +1668,12 @@
+             SUNITDMG_DrainItemDurability(pGame, pUnit, pTarget, 0);
+         }
+ 
++        // Iblis Engine (engine/patches/0836): the skill may have gone with the weapon that broke
++        if (IBLIS_ModRotw() && !(pSkill = SKILLS_GetHighestLevelSkillFromUnitAndId(pUnit, nSkillId)))
++        {
++            return 0;
++        }
++
+         int nFlags = SKILLS_GetFlags(pSkill);
+         if (nFlags & 0x2000)
+         {
+@@ -1601,6 +1687,10 @@
+         SKILLS_SetFlags(pSkill, nFlags);
+     }
+ 
++    if (bIblisLast)
++    {
++        SKILLS_RemoveWhirlwindStats(pGame, pUnit, pSkill, nSkillId, nX, nY);
++    }
+     return 1;
+ }
+ 
