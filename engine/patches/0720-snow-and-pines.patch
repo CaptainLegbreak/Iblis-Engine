@@ -1,0 +1,314 @@
+diff -ruN a/Source/D2Common/DRLG/Maze.cpp b/Source/D2Common/DRLG/Maze.cpp
+--- a/Source/D2Common/DRLG/Maze.cpp	2026-12-28 01:11:03.740174334 -0800
++++ b/Source/D2Common/DRLG/Maze.cpp	2026-12-28 01:09:43.429922098 -0800
+@@ -1762,6 +1762,8 @@
+         for (int i = 0; i < 3; ++i)
+             if (pnVis[i])
+                 DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &apnWays[i][nRand], &nRand);
++        if (IBLIS_DungeonLike(pLevel->eLevelId) == 115)   // the Glacial Trail's hoard, and who keeps it (0720)
++            DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct5IceSpecialIds[nRand], &nRand);
+         if (DATATBLS_GetLevelsTxtRecord(pLevel->eLevelId)->nWaypoint != 255)
+             DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct5IceWaypointIds[nRand], &nRand);
+         return;
+diff -ruN a/Source/D2Common/DRLG/OutRoom.cpp b/Source/D2Common/DRLG/OutRoom.cpp
+--- a/Source/D2Common/DRLG/OutRoom.cpp	2026-12-28 01:11:03.740413445 -0800
++++ b/Source/D2Common/DRLG/OutRoom.cpp	2026-12-28 01:09:43.460783303 -0800
+@@ -44,6 +44,8 @@
+ 
+ 
+ int __fastcall DRLGTILESUB_PickSubThemes(D2DrlgRoomStrc* pRoom, int nSubType, int nSubTheme); // 0x006706A0
++int IBLIS_SnowTile(D2DrlgLevelStrc* pLevel, int nTileX, int nTileY);   // Iblis Engine (0720): OutWild.cpp
++int IBLIS_HasSnowLine(D2DrlgLevelStrc* pLevel, int nTileX, int nTileY);
+ int IBLIS_IsTundra(D2DrlgLevelStrc* pLevel);   // Iblis Engine (0718): OutSiege.cpp
+ 
+ void __fastcall DRLGOUTROOM_InitOutdoorRoomGrids(D2DrlgRoomStrc* pRoom)
+@@ -131,13 +133,23 @@
+         break;
+     }
+ 
++    const int bSnowLine = nMask == 0x600000 && nLevelId > 136 && IBLIS_HasSnowLine(pLevel, pRoom->pDrlgCoord.nPosX, pRoom->pDrlgCoord.nPosY);   // Iblis Engine (0720)
+     for (int nY = 0; nY < nHeight; ++nY)
+     {
+         for (int nX = 0; nX < nWidth; ++nX)
+         {
++            int nFloor = nMask;
++            if (nMask == 0x600000 && nLevelId > 136)
++            {
++                // Iblis Engine (0720): the snow line, and no bare patches in a room with it: the two edges would not meet
++                nFloor = IBLIS_SnowTile(pLevel, pRoom->pDrlgCoord.nPosX + nX, pRoom->pDrlgCoord.nPosY + nY);
++                const unsigned int nStyle = DRLGGRID_GetGridEntry(&pOutdoor->tGrid28, nX, nY) & 0x3F00000;
++                if (nStyle == 0x600000 && nFloor != nMask || bSnowLine && (nStyle == 0x600000 || !nStyle))
++                    DRLGGRID_AlterGridFlag(&pOutdoor->tGrid28, nX, nY, ~0x3F0FF80, 1);
++            }
+             if (!(DRLGGRID_GetGridEntry(&pOutdoor->tGrid28, nX, nY) & 0x3F0FF80))
+             {
+-                DRLGGRID_AlterGridFlag(&pOutdoor->tGrid28, nX, nY, nMask, 0);
++                DRLGGRID_AlterGridFlag(&pOutdoor->tGrid28, nX, nY, nFloor, 0);
+             }
+         }
+     }
+diff -ruN a/Source/D2Common/DRLG/OutSiege.cpp b/Source/D2Common/DRLG/OutSiege.cpp
+--- a/Source/D2Common/DRLG/OutSiege.cpp	2026-12-28 01:11:03.742477102 -0800
++++ b/Source/D2Common/DRLG/OutSiege.cpp	2026-12-28 01:09:43.459407938 -0800
+@@ -437,6 +437,15 @@
+     DRLGTILESUB_ApplySubstitutionBorder(&tCtx);
+ }
+ 
++// Iblis Engine (0720): a corner inward. 1.14d never lays one, and some of its files want cliffs the game no longer has: the snow's, and the ravine's
++// from a south edge to an east one. The bare ground's others are whole (RoomTile.cpp sees to their floor and trees), so the snow takes those,
++// and the cliff's stands in for that ravine's
++static int IBLIS_InwardCorner(int nCliff, int bRavine, int nLookup)
++{
++    if (nLookup == 5)
++        nCliff -= 76;
++    return nCliff + (bRavine && nCliff != 892 ? 12 : 0);
++}
+ // Iblis Engine (0718): the edges of a mod's wilderness of Act V's ground, whatever its shape. 1.14d's levels there are rectangles, a cliff
+ // along the north and the west and a ravine along the south and the east, and the two kinds of edge only meet at an outward corner, the
+ // north-east or the south-west. Where they would meet at a corner inward, the edge before it is made the kind of the one after.
+@@ -446,7 +455,7 @@
+     D2DrlgOutdoorInfoStrc* pInfo = pLevel->pOutdoors;
+     const int nLookup = DRLGOUTSIEGE_GetBorderLookupId(pLevel);
+     const int nTransitions = nLookup == 5 ? 0x3D5 : 0x389;
+-    struct Edge { D2DrlgVertexStrc* pFrom; int nX, nY, bRavine, nJoin; } aEdges[MAX_EDGES];   // nJoin (0719): the kind of corner inward it ends in with a level beside, below
++    struct Edge { D2DrlgVertexStrc* pFrom; int nX, nY, bRavine, nJoin, bOwn; } aEdges[MAX_EDGES];   // nJoin (0719): the kind of corner inward it ends in with a level beside, below
+     int nEdges = 0;
+     D2DrlgVertexStrc* pVertex = pInfo->pVertex;
+     do
+@@ -464,6 +473,7 @@
+     }
+     while (pVertex != pInfo->pVertex);
+ 
++#define TURN(a, b) ((a).nX * (b).nY - (a).nY * (b).nX)
+     // Iblis Engine (0719): where this level's ground and that of another of the kind beside it are one, an edge of the one that ends at the
+     // opening meets the other's there, in a corner inward: 1 a ravine's, 2 a cliff's, before the opening; 3 and 4 the same past it
+     for (int i = 0; i < nEdges; ++i)
+@@ -471,25 +481,35 @@
+         Edge& tEdge = aEdges[i];
+         const Edge& tNext = aEdges[(i + 1) % nEdges];
+         tEdge.nJoin = 0;
++        // an edge between a corner of the one kind and a corner of the other (0720) stays as it lies, and changes where the second begins: one
++        // between two openings, and one down to an opening round the corner, past which the other level's north begins
++        const Edge& tBefore = aEdges[(i + nEdges - 1) % nEdges];
++        const int bBetween = tBefore.pFrom->dwFlags & 0x100 && tBefore.nX == tEdge.nX && tBefore.nY == tEdge.nY;
++        tEdge.bOwn = tNext.pFrom->dwFlags & 0x100 && !(tEdge.pFrom->dwFlags & 2) && (bBetween || tEdge.nY > 0 && TURN(tEdge, tNext) > 0);
++        if (tEdge.bOwn && tEdge.nY > 0)
++            tEdge.bRavine = 0;
+         if (tEdge.nX != tNext.nX || tEdge.nY != tNext.nY)
+             continue;
+         if (tNext.pFrom->dwFlags & 0x100 && !(tEdge.pFrom->dwFlags & 2))
+-            tEdge.nJoin = tEdge.bRavine = tEdge.nY < 0 || tEdge.nX < 0;     // west then the other's south, south then its east: ravines; north, west; east, north: cliffs
++        {
++            tEdge.nJoin = tEdge.nY < 0 || tEdge.nX < 0;
++            if (!tEdge.bOwn)
++                tEdge.bRavine = tEdge.nJoin;
++        }     // west then the other's south, south then its east: ravines; north, west; east, north: cliffs
+         else if (tEdge.pFrom->dwFlags & 0x100 && !(tNext.pFrom->dwFlags & 2))
+-            tEdge.nJoin = tNext.bRavine ? 3 : 4;
++            tEdge.nJoin = tNext.nX < 0 || tNext.nY > 0 ? 3 : 4;
+         if (tNext.pFrom->dwFlags & 0x100 && !(tEdge.pFrom->dwFlags & 2) && !tEdge.nJoin)
+             tEdge.nJoin = 2;
+     }
+ 
+     // a turn to the left is a corner inward; an edge in two parts, for a way out, goes straight on
+-#define TURN(a, b) ((a).nX * (b).nY - (a).nY * (b).nX)
+     for (int nPass = 0, bChanged = 1; bChanged && nPass < nEdges; ++nPass)
+     {
+         bChanged = 0;
+         for (int i = 0; i < nEdges; ++i)
+         {
+             Edge& tNext = aEdges[(i + 1) % nEdges];
+-            if (!aEdges[i].nJoin && aEdges[i].bRavine != tNext.bRavine && TURN(aEdges[i], tNext) <= 0)
++            if (!aEdges[i].nJoin && !aEdges[i].bOwn && !tNext.bOwn && aEdges[i].bRavine != tNext.bRavine && TURN(aEdges[i], tNext) <= 0)
+             {
+                 aEdges[i].bRavine = tNext.bRavine;
+                 bChanged = 1;
+@@ -521,7 +541,7 @@
+                                      : DRLGOUTDOORS_GetCornerPresetId(2 * tEdge.nX, 2 * tEdge.nY, 2 * nLeftX, 2 * nLeftY, nLookup);
+             if (nJoin)
+             {
+-                DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nToX, nToY, nJoin + 12 * (tEdge.nJoin & 1), -1, 0);
++                DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nToX, nToY, IBLIS_InwardCorner(nJoin, tEdge.nJoin & 1, nLookup), -1, 0);
+                 DRLGGRID_AlterGridFlag(&pInfo->pGrid[2], nToX, nToY, 1, 0);
+             }
+             continue;
+@@ -542,7 +562,9 @@
+         int nCorner = DRLGOUTDOORS_GetCornerPresetId(2 * tEdge.nX, 2 * tEdge.nY, 2 * tNext.nX, 2 * tNext.nY, nLookup);
+         if (!nCorner)
+             continue;
+-        if (tEdge.bRavine != tNext.bRavine)
++        if (TURN(tEdge, tNext) < 0)
++            nCorner = IBLIS_InwardCorner(nCorner, tEdge.bRavine || tNext.bRavine, nLookup);
++        else if (tEdge.bRavine != tNext.bRavine)
+             nCorner = nTransitions + tNext.bRavine;     // the ravine ends at the south-west, and begins at the north-east
+         else if (tEdge.bRavine)
+             nCorner += 12;
+diff -ruN a/Source/D2Common/DRLG/OutWild.cpp b/Source/D2Common/DRLG/OutWild.cpp
+--- a/Source/D2Common/DRLG/OutWild.cpp	2026-12-28 01:11:03.742688868 -0800
++++ b/Source/D2Common/DRLG/OutWild.cpp	2026-12-28 01:09:43.449962414 -0800
+@@ -487,6 +487,88 @@
+             IBLIS_NewCorner(pLevel, pAt, nX + aRuns[n].nLast * nStepX, nY + aRuns[n].nLast * nStepY);
+     }
+ }
++// Iblis Engine (0720): the snow line. Where a mod's snowfield is open to a wilderness of Act V's bare ground, the snow ends in it, one to five
++// tiles from the border, by Diablo II's own tiles for the edge of snow.
++static int IBLIS_IsBareBeside(D2DrlgLevelStrc* pLevel, const IblisWild* pWild, int nBlockX, int nBlockY)   // a block that is another level's bare ground
++{
++    D2DrlgLevelStrc* pBeside = IBLIS_IsGround(pWild, nBlockX, nBlockY) ? 0 : IBLIS_BesideAt(pLevel, nBlockX, nBlockY);
++    return pBeside && pBeside->nLevelType == 31 && !IBLIS_IsTundra(pBeside);
++}
++
++static int IBLIS_IsEdgePiece(D2DrlgLevelStrc* pLevel, int nBlockX, int nBlockY)   // a block of the level's own cliffs and ravines, which bring their floor
++{
++    if (!DRLGGRID_IsPointInsideGridArea(&pLevel->pOutdoors->pGrid[0], nBlockX, nBlockY))
++        return 0;
++    const int nPiece = DRLGGRID_GetGridEntry(&pLevel->pOutdoors->pGrid[0], nBlockX & ~1, nBlockY & ~1);
++    return nPiece >= 881 && nPiece <= 906 || nPiece >= 957 && nPiece <= 982;
++}
++
++static int IBLIS_IsBare(D2DrlgLevelStrc* pLevel, int nTileX, int nTileY)
++{
++    // the block beside a tile of this level's, that way, if it is bare ground
++    static const int anWay[4][2] = { { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 } };
++    const int nX = nTileX - pLevel->nPosX;
++    const int nY = nTileY - pLevel->nPosY;
++    const int nBlockX = nX < 0 ? -1 : nX / 8;
++    const int nBlockY = nY < 0 ? -1 : nY / 8;
++    const IblisWild* pWild = IBLIS_ModWild(pLevel->eLevelId);
++    if (!IBLIS_IsGround(pWild, nBlockX, nBlockY))
++    {
++        D2DrlgLevelStrc* pHere = IBLIS_BesideAt(pLevel, nBlockX, nBlockY);
++        return pHere && pHere->nLevelType == 31 && !IBLIS_IsTundra(pHere);
++    }
++    for (int i = 0; i < 4; ++i)
++    {
++        const int nToX = nBlockX + anWay[i][0];
++        const int nToY = nBlockY + anWay[i][1];
++        if (!IBLIS_IsBareBeside(pLevel, pWild, nToX, nToY))
++            continue;
++        const int nIn = i == 0 ? nY % 8 : i == 1 ? 7 - nX % 8 : i == 2 ? 7 - nY % 8 : nX % 8;
++        // as deep for four tiles together, so that every corner has a tile
++        unsigned int nRoll = (unsigned int)(i & 1 ? nTileY : nTileX) / 4 * 2654435761u + i * 40503u;
++        nRoll ^= nRoll >> 15;
++        int nDepth = 1 + (int)(nRoll % 5);
++        // and where the bare ground beyond ends, or this level has a piece of its edge, the line comes back to the border
++        const int nAlong = i & 1 ? nY % 8 : nX % 8;
++        for (int nStep = -1; nStep < 2; nStep += 2)
++        {
++            const int nX2 = i & 1 ? 0 : nStep;
++            const int nY2 = i & 1 ? nStep : 0;
++            const int nLeft = nStep < 0 ? nAlong : 7 - nAlong;
++            if (nLeft < nDepth && IBLIS_IsGround(pWild, nBlockX + nX2, nBlockY + nY2)
++                && (!IBLIS_IsBareBeside(pLevel, pWild, nToX + nX2, nToY + nY2) || IBLIS_IsEdgePiece(pLevel, nBlockX + nX2, nBlockY + nY2)))
++                nDepth = nLeft;
++        }
++        if (nIn < nDepth)
++            return 1;
++    }
++    return 0;
++}
++
++int IBLIS_HasSnowLine(D2DrlgLevelStrc* pLevel, int nTileX, int nTileY)   // whether the snow ends in the room of eight by eight tiles that begins here
++{
++    if (IBLIS_ModWild(pLevel->eLevelId))
++        for (int i = 0; i < 8; ++i)
++            if (IBLIS_IsBare(pLevel, nTileX + i, nTileY) || IBLIS_IsBare(pLevel, nTileX + i, nTileY + 7) || IBLIS_IsBare(pLevel, nTileX, nTileY + i) || IBLIS_IsBare(pLevel, nTileX + 7, nTileY + i))
++                return 1;
++    return 0;
++}
++int IBLIS_SnowTile(D2DrlgLevelStrc* pLevel, int nTileX, int nTileY)
++{
++    if (!IBLIS_ModWild(pLevel->eLevelId))
++        return 0x600000;
++    if (IBLIS_IsBare(pLevel, nTileX, nTileY))
++        return 0;
++#define BARE(x, y) IBLIS_IsBare(pLevel, nTileX + (x), nTileY + (y))
++    const int bNorth = BARE(0, -1);
++    const int bEast = BARE(1, 0);
++    const int bSouth = BARE(0, 1);
++    const int bWest = BARE(-1, 0);
++    const int nPiece = bNorth ? (bWest ? 6 : bEast ? 7 : 3) : bSouth ? (bWest ? 5 : bEast ? 8 : 1) : bWest ? 2 : bEast ? 4
++                     : BARE(-1, 1) ? 9 : BARE(-1, -1) ? 10 : BARE(1, -1) ? 11 : BARE(1, 1) ? 12 : 0;
++#undef BARE
++    return 0x600000 | nPiece << 8;
++}
+ static void IBLIS_ShapeWild(D2DrlgLevelStrc* pLevel, const IblisWild* pWild)
+ {
+     static const int anStep[4][2] = { { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 } };   // north, and each the last's right hand
+diff -ruN a/Source/D2Common/DRLG/RoomTile.cpp b/Source/D2Common/DRLG/RoomTile.cpp
+--- a/Source/D2Common/DRLG/RoomTile.cpp	2026-12-28 01:11:03.742932823 -0800
++++ b/Source/D2Common/DRLG/RoomTile.cpp	2026-12-28 01:09:43.450365128 -0800
+@@ -60,6 +60,7 @@
+ 
+ extern "C" __declspec(noreturn) void __cdecl exit(int nCode); // 0x00681E09
+ 
++int __stdcall TileGetType(D2TileLibraryEntryStrc* hTile); // 0x00604B60
+ int __stdcall TileLibraryGetTiles(D2TileLibraryHeaderStrc** ppTiles, int nTileType, int nStyle, int nSequence, D2TileLibraryEntryStrc** ppTileEntries, int nMaxEntries); // 0x00604AE0
+ 
+ 
+@@ -468,9 +469,26 @@
+     pTileData->nHeight = nY;
+ }
+ 
++// Iblis Engine (0720): Act V's cliffs and corners stand in a wood whose trees no file of the game holds any more, and in their place the game draws
++// the green tile of a way out. The campaign never puts those pieces where they are seen; a mod's highlands do, and there the wood is of the Frigid
++// Highlands' pines
++static int IBLIS_LostTree(D2DrlgRoomStrc* pDrlgRoom, unsigned int nPackedTileInformation, D2TileLibraryEntryStrc** ppTile, int* pnTileType)
++{
++    if (pDrlgRoom->ptDrlgLevel->eLevelId <= 136 || *pnTileType == 10 || *pnTileType == 11 || TileGetType(*ppTile) != 10)
++        return 0;
++    const int nSequence = (nPackedTileInformation >> 8) & 0xFF;
++    D2TileLibraryEntryStrc* apPines[40];
++    if (*pnTileType != 12 || nSequence > 2 || !TileLibraryGetTiles(&pDrlgRoom->pTiles, 14, 2, nSequence & 1, apPines, 40))
++        return 1;
++    *ppTile = apPines[0];
++    *pnTileType = 14;
++    return 0;
++}
++
+ // 0x0066DC50
+ D2DrlgTileDataStrc* __fastcall DRLGROOMTILE_InitWallTileData(D2DrlgRoomStrc* pDrlgRoom, D2DrlgTileDataStrc** ppTileData, int nX, int nY, unsigned int nPackedTileInformation, D2TileLibraryEntryStrc* pTileLibraryEntry, int nTileType)
+ {
++    const int bLost = IBLIS_LostTree(pDrlgRoom, nPackedTileInformation, &pTileLibraryEntry, &nTileType);   // Iblis Engine (0720)
+     D2DrlgTileGridStrc* pTileGrid = pDrlgRoom->ptDrlgTiles;
+     D2DrlgTileDataStrc* pTileData = &pTileGrid->pTiles.pWallTiles[pTileGrid->nWalls];
+     if (ppTileData)
+@@ -495,6 +513,8 @@
+     pTileData->nRed = 0xFF;
+ 
+     DRLGROOMTILE_InitializeTileDataFlags(nPackedTileInformation, nY, pDrlgRoom, pTileData, nTileType, nX);
++    if (bLost)
++        pTileData->dwFlags |= 8;
+ 
+     if (nTileType == 3)
+     {
+@@ -989,9 +1009,29 @@
+     }
+ }
+ 
++int IBLIS_IsTundra(D2DrlgLevelStrc* pLevel);   // Iblis Engine (0718): OutSiege.cpp
++
++// Iblis Engine (0720): the corners inward of Act V's ground (889 to 892 and 901 to 904) and the pieces of the lost wood (881, 884, 887 and 888) lie
++// on floors numbered as older files had them, in snow (76 more) too, and so do more of the snow's. In a mod's highlands their floor is the level's own: bare ground, or whole snow
++static unsigned int IBLIS_CornerFloor(D2DrlgRoomStrc* pDrlgRoom, unsigned int nPackedTileInformation)
++{
++    D2DrlgLevelStrc* pLevel = pDrlgRoom->ptDrlgLevel;
++    if (pLevel->eLevelId <= 136 || !(nPackedTileInformation & 2) || pLevel->nLevelType != 31 || pDrlgRoom->nType != 2 || !pDrlgRoom->pMaze)
++        return nPackedTileInformation;
++    int nPiece = pDrlgRoom->pMaze->nLevelPrest;
++    const int bTundra = IBLIS_IsTundra(pLevel);
++    if (nPiece >= 957)
++        nPiece -= 76;
++    const unsigned int nStyle = (nPackedTileInformation >> 20) & 0x3F;
++    if (!(bTundra && (nPiece == 885 || nPiece == 894 || nPiece == 895 || nPiece >= 897 && nPiece <= 899) || nPiece == 881 || nPiece == 884 || nPiece >= 887 && nPiece <= 892 || nPiece >= 901 && nPiece <= 904) || nStyle != 6 && nStyle != 50 && (nPackedTileInformation & 0x3F0FF00))
++        return nPackedTileInformation;
++    return nPackedTileInformation & ~0x3F0FF00 | (bTundra ? 0x600000 : 0);
++}
++
+ // 0x0066E9B0
+ static void __stdcall DRLGROOMTILE_LoadInitRoomTile(D2PoolSystemStrc* pMemPool, int nX, int nY, int bFillBlanks, D2DrlgRoomStrc* pDrlgRoom, unsigned int nPackedTileInformation, int nTileType)
+ {
++    nPackedTileInformation = IBLIS_CornerFloor(pDrlgRoom, nPackedTileInformation);   // Iblis Engine (0720)
+     const unsigned char nTileStyle = (unsigned char)((nPackedTileInformation >> 20) & 0x3F);
+     const unsigned char nTileSequence = (unsigned char)(nPackedTileInformation >> 8);
+ 

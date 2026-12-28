@@ -2270,6 +2270,11 @@ are, whatever its shape:
   back. Give the piece's file, 0 for dirt or 1 for snow. A level of `LevelType` 35, `"like"` "Act 5 - Hell 2", is a pit as Act V's are.
 - **`"named": { "Threash Socket": [14, 0, 4, 2] }`** (0719): Diablo II's own named monster that a piece has on its map stands only in those blocks; `[0, 0, 0, 0]` is nowhere. Some pieces
   bring one each time they are laid, and he comes once a game, wherever a player gets to first. The name is superuniques.txt's.
+- **Snow** (engine/patches/0720-snow-and-pines.patch): where a wilderness of `SubType` 11 is open to one of another `SubType`, the snow ends one to five tiles inside its own border, by
+  the game's own tiles for the edge of snow; give the bare ground's side nothing. At a corner inward it uses the bare ground's cliffs, since the snow's are not whole.
+- Some pieces, 881, 884, 885, 887 to 892 and their like in snow (76 more), stand in a wood whose trees no file of the game holds any more. A mod's wilderness has the Frigid
+  Highlands' pines there (0720); before, those places showed green squares. An edge on the east that cannot be a ravine, and most corners inward, are such a wood.
+- An ice cave `"like"` "Act 5 - Ice Cave 2" (the Glacial Trail) has the Trail's hoard, with Bonesaw Breaker (0720).
 - Barricades have their gates, towers and breakable walls (0719). Two such wildernesses side by side join as one level's ground would, cliff to cliff and ravine to ravine (0719).
 - **Ice caves:** a level of `LevelType` 33 has a room for each way out its row names, up by `Vis0` (`Warp0` 73), on by `Vis1` (74) and down by `Vis2` (75), and a
   waypoint's if its `Waypoint` isn't 255. `"like"` "Act 5 - Ice Cave 1A", "2A" or "3A" makes it the one large room those are, 64 x 64 tiles for the first and 32 x 32 for the others.
