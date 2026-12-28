@@ -1,0 +1,152 @@
+diff -ruN a/Source/D2Client/SKILLS/Skills.cpp b/Source/D2Client/SKILLS/Skills.cpp
+--- a/Source/D2Client/SKILLS/Skills.cpp	2026-12-27 22:04:09.101133723 -0800
++++ b/Source/D2Client/SKILLS/Skills.cpp	2026-12-27 22:04:02.664433876 -0800
+@@ -1896,12 +1896,14 @@
+     return 0;
+ }
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
+ // 0x004C6F40
+ int __fastcall SKILLS_StartSkillAtPos(D2UnitStrc* pUnit, D2ClientSkillArgsStrc* pArgs)
+ {
+     const int nX = pArgs->nArg1;
+     const int nY = pArgs->nArg2;
+-    if (UNITS_CanDualWield(pUnit))
++    // Iblis Engine (0886): not a monster's: the left-hand swing is a player's skill (Debug 91923 0x140704010)
++    if (UNITS_CanDualWield(pUnit) && !(pUnit->dwUnitType == UNIT_MONSTER && IBLIS_ModRotw()))
+     {
+         SKILLS_SwapDualWieldSkill(pArgs, pUnit);
+     }
+diff -ruN a/Source/D2Client/UI/Hireables.cpp b/Source/D2Client/UI/Hireables.cpp
+--- a/Source/D2Client/UI/Hireables.cpp	2026-12-27 22:04:08.738716506 -0800
++++ b/Source/D2Client/UI/Hireables.cpp	2026-12-27 22:04:02.663985418 -0800
+@@ -1703,6 +1703,7 @@
+ 
+ extern "C" int IBLIS_ModHirelingWields(int nClassId, D2UnitStrc* pItem);   // Iblis Engine (0537): D2Common DATATBLS/MonsterTbls.cpp
+ 
++extern "C" int IBLIS_TwoSwordHireling(D2UnitStrc* pUnit);   // Iblis Engine (0886): D2Common UNITS/Units.cpp
+ // 0x004934D0
+ int __stdcall HIREABLES_CanEquipHirelingItem(int playSound)
+ {
+@@ -1730,7 +1731,7 @@
+     if(ITEMSIsA(item,2)) result=1;
+     if(ITEMSIsA(item,30) && !ITEMS_CheckWeaponIfTwoHanded(item)) result=1;
+     break;
+-   case 560: if(ITEMSIsA(item,28) && !ITEMS_CheckWeaponIfTwoHanded(item)) result=1; break;
++   case 560: if(ITEMSIsA(item,IBLIS_TwoSwordHireling(pet) ? 30 : 28) /* 0886 */ && !ITEMS_CheckWeaponIfTwoHanded(item)) result=1; break;
+    case 561: if(ITEMSIsA(item,30)) result=1; break;
+    default: if(IBLIS_ModHirelingWields(ROSTERPETS_GetHirelingClassId(petId),item)) result=1; break;   // Iblis Engine (0537)
+   }
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-27 22:04:09.067019325 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-27 22:04:02.663507547 -0800
+@@ -7372,6 +7372,7 @@
+ 
+ extern "C" int IBLIS_ModHirelingWields(int nClassId, D2UnitStrc* pItem);   // Iblis Engine (0537): D2Common DATATBLS/MonsterTbls.cpp
+ 
++extern "C" int IBLIS_TwoSwordHireling(D2UnitStrc* pUnit);   // Iblis Engine (0886): D2Common UNITS/Units.cpp
+ // 0x0048B290
+ static int __stdcall INV_CanMercEquipItem(D2UnitStrc* pUnit, D2UnitStrc* pItem, int* pbSlotMatch)
+ {
+@@ -7424,7 +7425,7 @@
+         }
+         break;
+     case 0x230:
+-        if (ITEMSIsA(pItem, 0x1C) && !ITEMS_CheckWeaponIfTwoHanded(pItem))
++        if (ITEMSIsA(pItem, IBLIS_TwoSwordHireling(pUnit) ? 0x1E : 0x1C) && !ITEMS_CheckWeaponIfTwoHanded(pItem))   // Iblis Engine (0886)
+         {
+             bResult = 1;
+             *pbSlotMatch = bResult;
+diff -ruN a/Source/D2Common/INVENTORY/Inventory.cpp b/Source/D2Common/INVENTORY/Inventory.cpp
+--- a/Source/D2Common/INVENTORY/Inventory.cpp	2026-12-27 22:04:09.068700213 -0800
++++ b/Source/D2Common/INVENTORY/Inventory.cpp	2026-12-27 22:04:02.660940287 -0800
+@@ -3664,6 +3664,7 @@
+ }
+ 
+ // 0x0063DBC0
++extern "C" int IBLIS_TwoSwordHireling(D2UnitStrc* pUnit);   // Iblis Engine (0886): D2Common UNITS/Units.cpp
+ static int INVENTORY_CanItemsBeWieldedTogether(D2UnitStrc* pUnit, D2UnitStrc* pItem1, D2UnitStrc* pItem2)
+ {
+     const int nThrowPair = IBLIS_ThrowOffhandPair(pUnit, pItem1, pItem2);   // Iblis Engine: "throwOffhand" (0172)
+@@ -3722,7 +3723,7 @@
+                 return 1;
+ 
+             default:
+-                return 0;
++                return IBLIS_TwoSwordHireling(pUnit) && ITEMSIsA(pItem1, 0x1E) && ITEMSIsA(pItem2, 0x1E);   // Iblis Engine (0886)
+             }
+         }
+ 
+diff -ruN a/Source/D2Common/UNITS/Units.cpp b/Source/D2Common/UNITS/Units.cpp
+--- a/Source/D2Common/UNITS/Units.cpp	2026-12-27 22:04:09.103625146 -0800
++++ b/Source/D2Common/UNITS/Units.cpp	2026-12-27 22:04:02.660104085 -0800
+@@ -3641,6 +3641,14 @@
+ 
+ extern "C" int IBLIS_ModClassDualWield(int nClass);   // Iblis Engine (0146)
+ 
++// Iblis Engine (engine/patches/0886): D2R's Frenzy Barbarian for hire (act5hire1) holds a sword in each hand, none of them
++// two-handed (monstats.txt rightArmItemType and leftArmItemType "swor", canNotUseTwoHandedItems; Debug 91923 0x1409FF3C0).
++// 1.14d's never came into the game: its rules give him one axe.
++extern "C" int IBLIS_TwoSwordHireling(D2UnitStrc* pUnit)
++{
++    return pUnit && pUnit->dwUnitType == UNIT_MONSTER && pUnit->dwClassId == MONSTER_ACT5HIRE1 && IBLIS_ModRotw();
++}
++
+ // 0x006235A0
+ int __stdcall UNITS_CanDualWield(D2UnitStrc* pUnit)
+ {
+@@ -3668,7 +3676,7 @@
+                 return TRUE;
+             }
+         }
+-        return FALSE;
++        return IBLIS_TwoSwordHireling(pUnit);   // Iblis Engine (0886)
+     }
+ 
+     return FALSE;
+diff -ruN a/Source/D2Game/PLAYER/PlrMsg.cpp b/Source/D2Game/PLAYER/PlrMsg.cpp
+--- a/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-27 22:04:09.104102557 -0800
++++ b/Source/D2Game/PLAYER/PlrMsg.cpp	2026-12-27 22:04:02.661972999 -0800
+@@ -4611,6 +4611,20 @@
+ 
+ extern "C" int IBLIS_IsModHireling(int nClassId);   // Iblis Engine (0537): D2Common DATATBLS/MonsterTbls.cpp
+ extern "C" int IBLIS_ModHirelingWields(int nClassId, D2UnitStrc* pItem);   // Iblis Engine (0537): D2Common DATATBLS/MonsterTbls.cpp
++extern "C" int IBLIS_TwoSwordHireling(D2UnitStrc* pUnit);   // Iblis Engine (0886): D2Common UNITS/Units.cpp
++
++// Iblis Engine (0886): the hand a sword goes to (Debug 91923 0x140A43490): the free one, the right one first, when the two swords
++// may be held together; with both full, the right one's is exchanged.
++static int PLRMSG_IblisSwordHand(D2UnitStrc* pRight, D2UnitStrc* pLeft)
++{
++    if (!pRight)
++    {
++        return pLeft && !ITEMSIsA(pLeft, 0x1E) ? 5 : 4;
++    }
++
++    return !pLeft && ITEMSIsA(pRight, 0x1E) && !ITEMS_CheckWeaponIfTwoHanded(pRight) ? 5 : 4;
++}
++
+ // 0x0054CED0
+ static int __stdcall D2GAME_MERCS_EquipItem(D2UnitStrc* pPlayer, D2UnitStrc* pItem, D2GameStrc* pGame, D2UnitStrc* pMerc)
+ {
+@@ -4656,6 +4670,12 @@
+         nTargetBodyLoc = nBodyLoc1;
+     }
+ 
++    if (IBLIS_TwoSwordHireling(pMerc) && ITEMSIsA(pItem, 0x1E))   // Iblis Engine (0886)
++    {
++        nTargetBodyLoc = PLRMSG_IblisSwordHand(INVENTORY_GetItemFromBodyLoc(pMercInventory, 4), INVENTORY_GetItemFromBodyLoc(pMercInventory, 5));
++        pExchangeItem = INVENTORY_GetItemFromBodyLoc(pMercInventory, nTargetBodyLoc);
++    }
++
+     if (pExchangeItem)
+     {
+         if (pExchangeItem != INVENTORY_RemoveItemFromInventory(pMercInventory, pExchangeItem))
+@@ -4807,7 +4827,7 @@
+         break;
+ 
+     case 0x230:
+-        if (ITEMSIsA(pItem, 0x1C) && !ITEMS_CheckWeaponIfTwoHanded(pItem))
++        if (ITEMSIsA(pItem, IBLIS_TwoSwordHireling(pMerc) ? 0x1E : 0x1C) && !ITEMS_CheckWeaponIfTwoHanded(pItem))   // Iblis Engine (0886): swords
+         {
+             bCanBeEquipped = 1;
+         }
