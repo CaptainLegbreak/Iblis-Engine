@@ -1,0 +1,81 @@
+diff -ruN a/Source/D2Game/SKILLS/SkilPal.cpp b/Source/D2Game/SKILLS/SkilPal.cpp
+--- a/Source/D2Game/SKILLS/SkilPal.cpp	2026-12-27 17:30:04.627677893 -0800
++++ b/Source/D2Game/SKILLS/SkilPal.cpp	2026-12-27 17:30:01.760224074 -0800
+@@ -691,6 +691,61 @@
+     return !DUNGEON_IsRoomInTown(UNITS_GetRoom(pUnit));
+ }
+ 
++// Iblis Engine (engine/patches/0830): in D2R's mode, a damage aura hurts more the closer a unit is, as D2R's (Debug 91923
++// 0x140E3B090, 3.4 0x14047EE30): up to its row's "Area Damage % Range Scaling" more (Param6 of Holy Fire, Holy Freeze and
++// Holy Shock, Param7 of Sanctuary; 100 in 3.4) within a distance of the square root of 5 subtiles, falling evenly to none
++// at the aura's edge. The same damages are scaled as by D2R's (0x140C23FC0); a length isn't.
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++static float IBLIS_AuraRoot(float fValue)
++{
++    float fRoot = fValue > 1.0f ? fValue : 1.0f;
++    for (int i = 0; i < 24; ++i)
++        fRoot = 0.5f * (fRoot + fValue / fRoot);
++    return fRoot;
++}
++static void IBLIS_ScaleAuraDamage(D2UnitStrc* pOwner, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, D2DamageStrc* pDamage)
++{
++    if (!IBLIS_ModRotw() || !pOwner || !pUnit)
++        return;
++    int nParam;
++    switch (nSkillId)
++    {
++    case 102:   // Holy Fire
++    case 114:   // Holy Freeze
++    case 118:   // Holy Shock
++    case 365:   // the monsters'
++    case 368:
++    case 369:
++        nParam = 5;
++        break;
++    case 119:   // Sanctuary
++        nParam = 6;
++        break;
++    default:
++        return;
++    }
++    D2SkillsTxt* pRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pRecord || !pRecord->dwParam[nParam])
++        return;
++    float fBonus = (float)pRecord->dwParam[nParam] / 100.0f;
++    const int nDX = CLIENTS_GetUnitX(pUnit) - CLIENTS_GetUnitX(pOwner);
++    const int nDY = CLIENTS_GetUnitY(pUnit) - CLIENTS_GetUnitY(pOwner);
++    const int nSquare = nDX * nDX + nDY * nDY;
++    const int nRange = SKILLS_EvaluateSkillFormula(pOwner, pRecord->dwAuraRangeCalc, nSkillId, nSkillLevel);
++    if (nRange * nRange <= 5)
++        return;
++    if (nSquare > 5)
++    {
++        const float fLeast = IBLIS_AuraRoot(5.0f);
++        fBonus *= 1.0f - (IBLIS_AuraRoot((float)nSquare) - fLeast) / ((float)nRange - fLeast);
++    }
++    const float fScale = 1.0f + fBonus;
++    int* apDamage[] = { &pDamage->dwPhysDamage, &pDamage->dwFireDamage, &pDamage->dwBurnDamage, &pDamage->dwLtngDamage,
++                        &pDamage->dwMagDamage, &pDamage->dwColdDamage, &pDamage->dwPoisDamage };
++    for (int i = 0; i < 7; ++i)
++        *apDamage[i] = (int)((float)*apDamage[i] * fScale);
++}
++
+ // 0x005CF2A0
+ int __fastcall SKILLS_AuraCallback_HolyFire_HolyShock_Sanctuary_Conviction(D2AuraCallbackStrc* pAuraCallback, D2UnitStrc* pUnit)
+ {
+@@ -721,6 +776,7 @@
+     if (pArgs->pDamage)
+     {
+         D2DamageStrc damage = *pArgs->pDamage;
++        IBLIS_ScaleAuraDamage(pOwner, pUnit, pArgs->nSkillId, pArgs->nSkillLevel, &damage);   // (0830)
+         SUNITDMG_ExecuteEvents(pGame, pOwner, pUnit, 1, &damage);
+         SUNITDMG_ExecuteMissileDamage(pGame, pOwner, pUnit, &damage);
+     }
+@@ -1618,6 +1674,7 @@
+     if (pDamage)
+     {
+         D2DamageStrc damage = *pDamage;
++        IBLIS_ScaleAuraDamage(pOwner, pUnit, pArgs->nSkillId, pArgs->nSkillLevel, &damage);   // (0830)
+         SUNITDMG_ExecuteEvents(pGame, pOwner, pUnit, 1, &damage);
+         SUNITDMG_ExecuteMissileDamage(pGame, pOwner, pUnit, &damage);
+     }
