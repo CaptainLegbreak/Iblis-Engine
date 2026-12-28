@@ -8,8 +8,9 @@ set "SRC=%USERPROFILE%\Iblis-Engine-uber"
 if not exist "%HERE%d2data.mpq" echo Put this file in your Diablo II folder, the one with d2data.mpq. & goto fail
 where git >nul 2>nul || (echo Git isn't installed. & goto fail)
 rem the patches are applied with "patch", which comes with Git
-for /f "delims=" %%G in ('where git') do if exist "%%~dpG..\usr\bin\patch.exe" set "PATH=%PATH%;%%~dpG..\usr\bin"
-where patch >nul 2>nul || (echo Can't find patch.exe, which comes with Git for Windows. & goto fail)
+set "GITBIN="
+for /f "delims=" %%G in ('where git') do if exist "%%~dpG..\usr\bin\patch.exe" set "GITBIN=%%~dpG..\usr\bin"
+if not defined GITBIN (echo Can't find patch.exe, which comes with Git for Windows. & goto fail)
 set "PY=python"
 where py >nul 2>nul && set "PY=py -3"
 rem Visual Studio's compiler, CMake and Ninja. Ninja, because the engine's build doesn't work from a Visual Studio project
@@ -30,7 +31,12 @@ if exist "%SRC%\.git" (
   git clone -c core.autocrlf=false --depth 1 --branch %BRANCH% https://github.com/CaptainLegbreak/Iblis-Engine.git "%SRC%" || goto fail
 )
 cd /d "%SRC%" || goto fail
-%PY% tools\x64_apply.py || goto fail
+rem Git's own patch before any other, for this step alone: its folder has a link.exe too
+setlocal
+set "PATH=%GITBIN%;%PATH%"
+%PY% tools\x64_apply.py
+if errorlevel 1 (endlocal & goto fail)
+endlocal
 cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -S . -B build-uber || goto fail
 cmake --build build-uber --target Game || goto fail
 if not exist "build-uber\Game.exe" echo The build ended without a Game.exe. & goto fail
