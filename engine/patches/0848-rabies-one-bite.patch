@@ -1,0 +1,61 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillDruid.cpp b/Source/D2Game/SKILLS/SkillDruid.cpp
+--- a/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-27 18:41:31.636720045 -0800
++++ b/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-27 18:41:28.650691298 -0800
+@@ -1365,6 +1365,14 @@
+     {
+         return 0;
+     }
++
++    // Iblis Engine (0848): D2R's start rolls nothing (3.1.1 0x140E57310): the wolf always bites, and the bite hits or misses (do 121)
++    if (IBLIS_ModRotw())
++    {
++        SKILLS_SetParam1(pSkill, 0);
++        return pSkillsTxtRecord->nAuraState < 0 || pSkillsTxtRecord->nAuraState >= sgptDataTables->nStatesTxtRecordCount
++            || STATES_CheckState(pUnit, pSkillsTxtRecord->nAuraState);
++    }
+     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+     if (!pTarget)
+     {
+@@ -1522,6 +1530,30 @@
+     return 1;
+ }
+ 
++// Iblis Engine (engine/patches/0848): D2R's Rabies (3.4 0x140468500): one blow with one roll to hit, the weapon's damage and the poison
++// together, and the plague goes on only when it lands. 1.14d strikes twice, each with its own roll after the start's, and infects first.
++static int SKILLS_IblisRabies(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, D2SkillsTxt* pSkillsTxtRecord, int nSkillId, int nSkillLevel)
++{
++    D2DamageStrc damage;
++    memset(&damage, 0, sizeof(damage));
++    damage.wResultFlags = SUNITDMG_GetResultFlags(pGame, pUnit, pTarget, SKILLS_GetToHitFactor(pUnit, nSkillId, nSkillLevel), 0);
++    if (damage.wResultFlags & DAMAGERESULTFLAG_SUCCESSFULHIT)
++    {
++        const int nLength = SKILLS_GetElementalLength(pUnit, nSkillId, nSkillLevel, 1);
++        SKILLS_ApplyTargetAuraAndMissile(pGame, pUnit, pTarget, nLength, nSkillId, nSkillLevel);
++        if (pSkillsTxtRecord->dwHitClass)
++        {
++            damage.dwHitClass = pSkillsTxtRecord->dwHitClass;
++        }
++        damage.dwEnDmgPct = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
++        D2GAME_RollElementalDamage(pUnit, &damage, nSkillId, nSkillLevel);
++        SKILLS_SetElementalDurationFromSkill(pUnit, &damage, nLength, nSkillId);
++    }
++    SUNITDMG_AllocCombat(pGame, pUnit, pTarget, &damage, 0x80);
++    SUNITDMG_DrainItemDurability(pGame, pUnit, pTarget, 0);
++    return 1;
++}
++
+ // 0x005C8AD0
+ int __fastcall SKILLS_SrvDo121_Rabies(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+@@ -1538,6 +1570,11 @@
+     }
+ 
+     D2SkillStrc* pSkill = UNITS_GetUsedSkill(pUnit);
++    if (IBLIS_ModRotw() && pSkill && SKILLS_GetSkillIdFromSkill(pSkill, ".\\SKILLS\\SkillDruid.cpp", 967) == nSkillId)
++    {
++        return SKILLS_IblisRabies(pGame, pUnit, pTarget, pSkillsTxtRecord, nSkillId, nSkillLevel);   // Iblis Engine (0848)
++    }
++
+     if (!pSkill || SKILLS_GetSkillIdFromSkill(pSkill, ".\\SKILLS\\SkillDruid.cpp", 967) != nSkillId || !SKILLS_GetParam1(pSkill))
+     {
+         return 0;
