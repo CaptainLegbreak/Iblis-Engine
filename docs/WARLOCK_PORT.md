@@ -206,7 +206,7 @@ were not seen: the test rig casts on the server only.
 The Sigils (engine/patches/0033, and 0256 from 3.4's own do 157: below): D2R's server do 157 is in a slot D2RLoader replaced in 93847, so it followed the tables.
 The cast sets a sigil missile (srvmissilea/b/c by prgcalc1: small, medium, large at levels 1, 10, 20) on an open spot
 where the Warlock aims; the missile (missile server do 14, 1.14d's Grim Ward) runs skill do 30 (Lethargy, Death: as a
-curse on enemies) or 61 (Rancor: on allies) every 6 frames for 100+25 per level frames, with the skill's aura target
+curse on enemies) or 61 (Rancor: on every monster, friend or foe; engine/patches/0843) every 6 frames for 100+25 per level frames, with the skill's aura target
 state and stats. The client draws cltmissilea/b/c there. Checked in game: the sigils pulse and enemies in Lethargy's
 take its state.
 
