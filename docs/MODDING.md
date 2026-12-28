@@ -1945,6 +1945,24 @@ A mod's own object needs two things of its tables: rows 573 to 582 of objects.tx
 shrine and chest spawners, so a mod's objects come after ten empty rows (`Name` dummy, `Token` NU0); and objtype.txt gives
 an object its art token by the same row number, so it gets the same rows.
 
+### Shopkeepers, and who lives in a town's map
+
+A mod's own townsperson can keep one of Diablo II's shops, with no code (engine/patches/0716-shopkeepers.patch):
+
+```json
+"shopkeepers": { "my_smith": "larzuk", "my_healer": "malah", "my_gambler": "drehya" },
+"places": [ { "level": "My Outpost", "town": true, "townsfolk": { "charsi": "my_smith", "akara": "my_healer", "gheed": "my_gambler" } } ]
+```
+
+- **`shopkeepers`** is the mod's monstats.txt `Id`, and the trader whose shop hers is: his stock (the columns of his name in the item tables), prices, repairs,
+  gambling, and healing where he heals. Her menu has his Trade and Gamble rows and Cancel: none of his talk, quests or services, such as Larzuk's sockets. In Normal
+  a trader's stock is held to a level by his act, 12 in Act I and 45 in Act V. The stock is hers alone, apart from his.
+- Her monstats.txt row needs `npc`, `interact`, `inventory` and `inTown` 1 and the `Npc` AI; a `MonStatsEx` and `Code` of Diablo II's give her a look.
+- **`townsfolk`**, for a place: who stands where its map has one of Diablo II's people, by monstats.txt `Id`. Those who can be talked to and aren't named stay away;
+  animals and guards stay. So the Rogue Encampment's map can be another town.
+- One whom hireling.txt names as a `Seller` hires out men besides (0535, above). hireling.txt's rows are told apart by their first column, `Hireling`, so give each row a
+  name of its own there: rows with the same one become one row.
+
 ### A townsperson's menu
 
 `"npcMenus"` (engine/patches/0540-npc-menus-travel.patch) adds up to four rows to the menu of anyone who can be talked to, above what Diablo II

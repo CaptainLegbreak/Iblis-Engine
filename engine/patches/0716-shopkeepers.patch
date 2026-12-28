@@ -1,0 +1,185 @@
+diff -ruN a/Source/D2Client/UI/npcmenu.cpp b/Source/D2Client/UI/npcmenu.cpp
+--- a/Source/D2Client/UI/npcmenu.cpp	2026-12-27 17:15:25.835556303 -0800
++++ b/Source/D2Client/UI/npcmenu.cpp	2026-12-27 17:11:50.596925225 -0800
+@@ -1410,12 +1410,13 @@
+ // and its buttons take him for the Diablo II trader of his kind: Charsi (buys, sells and repairs), Akara (buys and
+ // sells; the window opens on the last page, of potions and scrolls) or Gheed (gambling)
+ static int gnIblisTradeNpc = -1, gnIblisTradeFlags;
++extern "C" int IBLIS_ShopLike(int nClassId);   // (0716): the trader a mod's shopkeeper keeps shop as (engine/platform/Mods.cpp)
+ extern "C" int IBLIS_NpcTradeClass(int nClassId)
+ {
+     if (nClassId != -1 && IBLIS_IsRecharger(nClassId))
+         return 0x9A;   // (0539)
+     if (!gtNpcMenu.bInteracting || gnIblisTradeNpc == -1 || (int)gtNpcMenu.nInteractNpcId != gnIblisTradeNpc)
+-        return nClassId;
++        return IBLIS_ShopLike(nClassId);   // (0716)
+     return gnIblisTradeFlags & 2 ? 0x93 : gnIblisTradeFlags & 1 ? 0x9A : 0x94;
+ }
+ 
+@@ -2835,6 +2836,15 @@
+     if(nIndex<0 || nIndex>=gnNpcIndexCount)return;
+     gtNpcMenu.nMenuState=1;
+     NPCMENU_AddModRows(nModClass);
++    if(IBLIS_ShopLike(nModClass)!=nModClass)   // 0716: his shop, and no talk, quests or services of the trader he is like
++    {
++        for(int i=0;i<gnNpcIndexCount;++i)
++            for(int j=0;gaNpcIndex[i].nId==IBLIS_ShopLike(nModClass) && j<gaNpcIndex[i].nCount-1;++j)
++                if(gaNpcIndex[i].apfHandlers[j]==NPCMENU_OpenTradeShop || gaNpcIndex[i].apfHandlers[j]==NPCMENU_OpenGambleShop)
++                    DIALOG_AddTextLine(gtNpcMenu.pMainMenuDialog,D2LANG_GetStringFromTblIndex(gaNpcIndex[i].awIds[j]),15,0,0,1,gaNpcIndex[i].apfHandlers[j],1);
++        DIALOG_AddTextLine(gtNpcMenu.pMainMenuDialog,D2LANG_GetStringFromTblIndex(0x102E),15,0,0,1,NPCMENU_NpcMenuCancel,1);
++        return;
++    }
+     if(gaNpcIndex[nIndex].nId!=nModClass && IBLIS_NpcMenuRows(nModClass))   // one with nothing of Diablo II's own to choose
+     {
+         DIALOG_AddTextLine(gtNpcMenu.pMainMenuDialog,D2LANG_GetStringFromTblIndex(0x102E),15,0,0,1,NPCMENU_NpcMenuCancel,1);
+diff -ruN a/Source/D2Common/DATATBLS/MonsterTbls.cpp b/Source/D2Common/DATATBLS/MonsterTbls.cpp
+--- a/Source/D2Common/DATATBLS/MonsterTbls.cpp	2026-12-27 17:15:25.734248628 -0800
++++ b/Source/D2Common/DATATBLS/MonsterTbls.cpp	2026-12-27 17:11:59.350426685 -0800
+@@ -2458,6 +2458,12 @@
+     return bMatch && !(bShield && ITEMS_CheckWeaponIfTwoHanded(pItem));
+ }
+ 
++// Iblis Engine (0716): monstats.txt's "interact", for a monster's own class (a map can name a unique by a number past them)
++extern "C" int IBLIS_MonsterTalks(int nClassId)
++{
++    return nClassId >= 0 && nClassId < sgtDataTables.nMonStatsTxtRecordCount && (sgtDataTables.pMonStatsTxt[nClassId].nMonStatsFlags[1] & gdwBitMasks[1]) != 0;
++}
++
+ // Iblis Engine (0535): whether a townsperson hires men out: a monster a mod adds that a hireling.txt row names as its Seller.
+ // Diablo II's own four (and Tyrael, who only brings the dead back) keep their lists.
+ extern "C" int IBLIS_IsModHirer(int nClassId)
+diff -ruN a/Source/D2Common/ITEMS/Items.cpp b/Source/D2Common/ITEMS/Items.cpp
+--- a/Source/D2Common/ITEMS/Items.cpp	2026-12-27 17:15:25.742510875 -0800
++++ b/Source/D2Common/ITEMS/Items.cpp	2026-12-27 17:11:50.595160734 -0800
+@@ -359,6 +359,7 @@
+ 
+ 
+ D2NpcTxt* __stdcall DATATBLS_GetNpcTxtRecord(unsigned int dwNpcId); // 0x00656900
++extern "C" int IBLIS_ShopLike(int nClassId);   // Iblis Engine (0716): engine/platform/Mods.cpp
+ 
+ 
+ static void __stdcall ITEMS_CalculateAdditionalCostsForSocketables(D2UnitStrc* pItem, int* pSellCost, int* pBuyCost, int* pRepCost); // 0x006292F0
+@@ -6224,6 +6225,8 @@
+ 
+     D2NpcTxt* pNpcTxtRecord = DATATBLS_GetNpcTxtRecord(nVendorId);
+     if (!pNpcTxtRecord)
++        pNpcTxtRecord = DATATBLS_GetNpcTxtRecord(IBLIS_ShopLike(nVendorId));   // Iblis Engine (0716): the prices of the trader he is like
++    if (!pNpcTxtRecord)
+         pNpcTxtRecord = DATATBLS_GetNpcTxtRecord(154);   // Iblis Engine (0290): a mod's trader without a row: Charsi's prices
+     D2_ASSERT(pNpcTxtRecord, 3292);
+ 
+diff -ruN a/Source/D2Game/UNIT/SUNITNPC.CPP b/Source/D2Game/UNIT/SUNITNPC.CPP
+--- a/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-27 17:15:25.743143465 -0800
++++ b/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-27 17:11:50.593806900 -0800
+@@ -407,6 +407,7 @@
+ }
+ 
+ extern "C" int IBLIS_IsModHirer(int nClassId);   // Iblis Engine (0535): D2Common DATATBLS/MonsterTbls.cpp
++extern "C" int IBLIS_ShopLike(int nClassId);   // Iblis Engine (0716): engine/platform/Mods.cpp
+ 
+ // 0x00575FF0
+ int __fastcall SUNITNPC_GetHirelingNamesAndClass(D2GameStrc* pGame, int nHirelingId, int* pNameFirst, int* pNameLast, int* pClass)
+@@ -1919,7 +1920,8 @@
+     }
+ 
+     const int bRecharger = IBLIS_IsRecharger(pNpc->dwClassId);   // Iblis Engine (0539)
+-    if (pNpc->dwClassId != MONSTER_HALBU && pNpc->dwClassId != MONSTER_CHARSI && pNpc->dwClassId != MONSTER_FARA && pNpc->dwClassId != MONSTER_LARZUK && pNpc->dwClassId != MONSTER_HRATLI
++    const int nShop = IBLIS_ShopLike(pNpc->dwClassId);   // Iblis Engine (0716)
++    if (nShop != MONSTER_HALBU && nShop != MONSTER_CHARSI && nShop != MONSTER_FARA && nShop != MONSTER_LARZUK && nShop != MONSTER_HRATLI
+         && !bRecharger && !(IBLIS_TradeOf(ptGame, pUnit, pNpc, 1) && (IBLIS_TradeOf(ptGame, pUnit, pNpc, 1)->nFlags & 1)))   // Iblis Engine (0290)
+     {
+         SEND_0x2A(9, 0x9D2, 0);
+@@ -2404,7 +2406,7 @@
+     gnNpcGUID = nGUID;
+     if (pNpc)
+     {
+-        const int nClass = pNpc->dwClassId;
++        const int nClass = IBLIS_ShopLike(pNpc->dwClassId);   // Iblis Engine (0716)
+         if (nClass == 148 || nClass == 513 || nClass == 176 || nClass == 178 || nClass == 405 || nClass == 255)
+         {
+             D2GAME_NPC_HealPlayer(pGame, pUnit, pNpc);
+@@ -3012,6 +3014,7 @@
+         return 0;
+     }
+ 
++    const int nShop = IBLIS_ShopLike(nClassId);   // Iblis Engine (0716)
+     int nWpNo;
+     int bRefreshInventory = 0;
+     if (MONSTERAI_GetInteractUnitCount(pMonster->pMonsterData->pMonInteract) == 1)
+@@ -3021,7 +3024,7 @@
+ 
+     if (nType == 1)
+     {
+-        switch ((unsigned int)pMonster->dwClassId)
++        switch ((unsigned int)nShop)
+         {
+         case 0x93:
+         case 0x94:
+@@ -3048,7 +3051,7 @@
+ 
+     if (nType == 2)
+     {
+-        switch ((unsigned int)pMonster->dwClassId)
++        switch ((unsigned int)nShop)
+         {
+         case 0x93:
+         case 0xC7:
+diff -ruN a/Source/D2Game/UNIT/SUnit.cpp b/Source/D2Game/UNIT/SUnit.cpp
+--- a/Source/D2Game/UNIT/SUnit.cpp	2026-12-27 17:15:24.718504749 -0800
++++ b/Source/D2Game/UNIT/SUnit.cpp	2026-12-27 17:11:50.595803286 -0800
+@@ -1894,6 +1894,8 @@
+     UNITS_SetCurrentRoomInvalid(hUnit, 1);
+ }
+ 
++extern "C" int IBLIS_ModTownsfolk(int nLevelId, int nClassId);   // Iblis Engine (0716): who stands in for one of the map's people, -1 nobody
++
+ // 0x00555910
+ void __fastcall SUNIT_SpawnPresetUnit(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, D2PresetUnitStrc* pPresetUnit)
+ {
+@@ -1903,7 +1905,12 @@
+ 
+     const int nX = pPresetUnit->nXpos + pCoord.nSubtileX;
+     const int nY = pPresetUnit->nYpos + pCoord.nSubtileY;
+-    D2UnitStrc* pUnit = SUNIT_CreatePresetUnit(pGame, pRoom, pPresetUnit->nUnitType, pPresetUnit->nIndex, nX, nY, pPresetUnit->nMode, 0);
++    int nIndex = pPresetUnit->nIndex;
++    if (pPresetUnit->nUnitType == UNIT_MONSTER && (nIndex = IBLIS_ModTownsfolk(DUNGEON_GetLevelIdFromRoom(pRoom), nIndex)) < 0)   // Iblis Engine (0716)
++    {
++        return;
++    }
++    D2UnitStrc* pUnit = SUNIT_CreatePresetUnit(pGame, pRoom, pPresetUnit->nUnitType, nIndex, nX, nY, pPresetUnit->nMode, 0);
+     if (!pUnit)
+     {
+         return;
+diff -ruN a/Source/D2Game/UNIT/sunitproxy.cpp b/Source/D2Game/UNIT/sunitproxy.cpp
+--- a/Source/D2Game/UNIT/sunitproxy.cpp	2026-12-27 17:15:25.279980675 -0800
++++ b/Source/D2Game/UNIT/sunitproxy.cpp	2026-12-27 17:11:50.592364623 -0800
+@@ -190,6 +190,8 @@
+     return (unsigned int)nSeed;
+ }
+ 
++extern "C" int IBLIS_ShopLike(int nClassId);   // Iblis Engine (0716): the trader a mod's shopkeeper keeps shop as; anybody else himself
++
+ // 0x00536070
+ void __fastcall SUNITPROXY_InitializeNpcControl(D2GameStrc* pGame)
+ {
+@@ -233,9 +235,10 @@
+         ++pControl->nArraySize;
+         int nConfig = 0;
+         int bFound = 0;
++        const int nShop = IBLIS_ShopLike(nClass);   // Iblis Engine (0716)
+         while (nConfig < nConfigCount && !bFound)
+         {
+-            if (gaNpcConfig[nConfig].nClassId == nClass) bFound = 1;
++            if (gaNpcConfig[nConfig].nClassId == nShop) bFound = 1;
+             else ++nConfig;
+         }
+         if (bFound == 1)
+@@ -249,7 +252,7 @@
+             if (pNpc->bTrader == 1)
+             {
+                 int nCacheIndex;
+-                switch (pNpc->nNPC)
++                switch (nShop)
+                 {
+                 case 257:
+                     SUNITPROXY_InitializeItemCache(pGame, (D2UnitProxyStrc*)&pNpc->pItemCache, 12);
