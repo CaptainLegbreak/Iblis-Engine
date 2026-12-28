@@ -1,0 +1,14 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 18:37:36.969623432 -0800
++++ b/Source/D2Game/SKILLS/SkillNec.cpp	2026-12-27 18:37:32.526613018 -0800
+@@ -1955,6 +1955,10 @@
+     {
+         damage.dwPhysDamage = 0;
+     }
++    else if (IBLIS_ModRotw() && damage.dwPhysDamage > 0)
++    {
++        damage.wResultFlags |= DAMAGERESULTFLAG_SUCCESSFULHIT;   // Iblis Engine (0844): in D2R the inner half of the blast is a landed hit (3.1.1 0x140E32170)
++    }
+ 
+     SUNITDMG_ExecuteEvents(pAuraCallback->pGame, pAuraCallback->pOwner, pUnit, 1, &damage);
+     SUNITDMG_ExecuteMissileDamage(pAuraCallback->pGame, pAuraCallback->pOwner, pUnit, &damage);
