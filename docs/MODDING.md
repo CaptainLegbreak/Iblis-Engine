@@ -1343,7 +1343,7 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   209), with the gold button's label over it (engine/patches/0088-diablo-inventory-gold.patch).
 - 1.14d's levels are untouched: the act ranges, towns and portals of levels 0 to 136 work as before, and a profile
   without places has nothing more to do. With `-modlog`, ModLog.txt notes each way that opens.
-- Limits now: 511 levels in all, Diablo II's own 136 among them (255 before engine/patches/0724-more-levels.patch); a place's way in is a portal (doors and stairs are
+- Limits now: 511 levels in all, Diablo II's own 136 among them (255 before engine/patches/0724-more-levels.patch), and any number of minimap layers (100 before it); a place's way in is a portal (doors and stairs are
   level links, the map generator's tables, docs/LIMITS_AUDIT.md); a place lies in its act, so the way in is in a
   level of the same act; what happens on dying there is not checked yet.
 
@@ -2296,6 +2296,8 @@ are, whatever its shape:
   and the tall cliffs (376 to 382), whose ends must be the right file. A fourth number of `"set"`'s says which file, on any ground: `[379, 24, 20, 1]`.
 - The tombs' doors (388) name `Vis0` to `Vis3` by their file, with `Warp` 33, 34, 36 and 35. Tombs `"like"` "Act 2 - Tomb 1 A", "1 Treasure", "2 A", "2 B", "2 Treasure" and so on have those
   levels' special rooms.
+- The burrows' holes (390 and 391) name `Vis4`, with `Warp4` 47; `"doors"` lets an area's use another. Levels `"like"` "Act 2 - Lair 1 A", "1 B" and "1 Treasure", of `LevelType` 18, are the
+  Maggot Lair's: `Vis0` with `Warp0` 48 is the way up, `Vis1` with `Warp1` 49 the way down. One without a `Vis1` ends in a dead-end chamber (engine/patches/0725-burrows.patch).
 - Where it is open to a wilderness of another act's ground the two meet in a straight line: no file has tiles for that.
 
 ## Dungeons: a mod's own Den of Evil
