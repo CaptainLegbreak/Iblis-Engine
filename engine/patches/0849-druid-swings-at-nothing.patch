@@ -1,0 +1,63 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillDruid.cpp b/Source/D2Game/SKILLS/SkillDruid.cpp
+--- a/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-27 18:41:35.239378343 -0800
++++ b/Source/D2Game/SKILLS/SkillDruid.cpp	2026-12-27 18:41:32.263863862 -0800
+@@ -1242,7 +1242,8 @@
+     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+     if (!pTarget)
+     {
+-        return 0;
++        SKILLS_SetParam1(pSkill, 0);
++        return IBLIS_ModRotw() != 0;   // Iblis Engine (0849): in D2R a swing at nothing is still a swing (3.4 0x140467A50)
+     }
+ 
+     D2DamageStrc damage;
+@@ -1659,7 +1660,7 @@
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+     if (!pSkillsTxtRecord) return 0;
+     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+-    if (!pTarget) return 0;
++    if (!pTarget) return IBLIS_ModRotw() != 0;   // Iblis Engine (0849): as Feral Rage; D2R records a miss, too, so that it can be blocked or dodged (3.4 0x140468840)
+     D2DamageStrc damage;
+     memset(&damage, 0, sizeof(damage));
+     SKILLS_SetDamageResultFlagsFromSkill(pGame, pUnit, pTarget, pSkillsTxtRecord, nSkillId, nSkillLevel, &damage, 0);
+@@ -1674,6 +1675,10 @@
+         D2GAME_RollElementalDamage(pUnit, &damage, nSkillId, nSkillLevel);
+         SUNITDMG_AllocCombat(pGame, pUnit, pTarget, &damage, SOURCE_DAMAGE);
+     }
++    else if (IBLIS_ModRotw())
++    {
++        SUNITDMG_AllocCombat(pGame, pUnit, pTarget, &damage, SOURCE_DAMAGE);
++    }
+     return 1;
+ }
+ 
+@@ -1689,7 +1694,7 @@
+     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+     if (!pTarget)
+     {
+-        return 0;
++        return IBLIS_ModRotw() != 0;   // Iblis Engine (0849): as Feral Rage (3.4 0x140468B10)
+     }
+ 
+     if (pUnit)
+@@ -1721,6 +1726,11 @@
+         SUNITDMG_AllocCombat(pGame, pUnit, pTarget, &damage, 0x80);
+         SUNITDMG_DrainItemDurability(pGame, pUnit, pTarget, 0);
+     }
++    else if (IBLIS_ModRotw())
++    {
++        SUNITDMG_AllocCombat(pGame, pUnit, pTarget, &damage, 0x80);   // Iblis Engine (0849): a miss is recorded, too
++        SUNITDMG_DrainItemDurability(pGame, pUnit, pTarget, 0);
++    }
+ 
+     return 1;
+ }
+@@ -2068,7 +2078,7 @@
+     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+     if (!pTarget)
+     {
+-        return 0;
++        return IBLIS_ModRotw() != 0;   // Iblis Engine (0849): the wolf's or bear's own attack, too (3.1.1 0x140E59430)
+     }
+ 
+     int nToHit = 0;
