@@ -1,0 +1,44 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-27 20:16:37.813325753 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-27 20:16:34.144530828 -0800
+@@ -9902,7 +9902,7 @@
+             if (INVENTORY_CanEquipItemAtBodyLoc(pPlayer, nBodyLoc, pItem, 1))
+             {
+                 const int nClass = ITEMS_GetClassOfClassSpecificItem(pItem);
+-                if (nClass == MV(7) || nClass == (!pPlayer ? -1 : pPlayer->dwClassId))
++                if (nClass == DATATBLS_GetPlayerClassCount() || nClass == (!pPlayer ? -1 : pPlayer->dwClassId))
+                 {
+                     UNITSND_PlayPlayerSpeech(pPlayer, MV(0x14));
+                     return 1;
+@@ -10026,7 +10026,7 @@
+             if (INVENTORY_CanEquipItemAtBodyLoc(pPlayer, nBodyLoc, pItem, 1))
+             {
+                 const int nClass = ITEMS_GetClassOfClassSpecificItem(pItem);
+-                if (nClass == MV(7) || nClass == (!pPlayer ? -1 : pPlayer->dwClassId))
++                if (nClass == DATATBLS_GetPlayerClassCount() || nClass == (!pPlayer ? -1 : pPlayer->dwClassId))
+                 {
+                     UNITSND_PlayPlayerSpeech(pPlayer, MV(0x14));
+                     return 1;
+@@ -10152,7 +10152,7 @@
+                 if (INVENTORY_CanEquipItemAtBodyLoc(pPlayer, nBodyLoc, pItem, 1))
+                 {
+                     const int nClass = ITEMS_GetClassOfClassSpecificItem(pItem);
+-                    if (nClass == MV(7) || nClass == (!pPlayer ? -1 : pPlayer->dwClassId))
++                    if (nClass == DATATBLS_GetPlayerClassCount() || nClass == (!pPlayer ? -1 : pPlayer->dwClassId))
+                     {
+                         UNITSND_PlayPlayerSpeech(pPlayer, MV(0x14));
+                         return 1;
+diff -ruN a/Source/D2Game/ITEMS/ItemsMagic.cpp b/Source/D2Game/ITEMS/ItemsMagic.cpp
+--- a/Source/D2Game/ITEMS/ItemsMagic.cpp	2026-12-27 20:16:37.448051594 -0800
++++ b/Source/D2Game/ITEMS/ItemsMagic.cpp	2026-12-27 20:16:34.143314296 -0800
+@@ -900,7 +900,9 @@
+                 continue;
+             if (!pAffix->nFrequency && !bNamed)
+                 continue;
+-            if (pAffix->nClass != 255 && ITEMS_GetClassOfClassSpecificItem(pItem) != 7 && pAffix->nClass != ITEMS_GetClassOfClassSpecificItem(pItem))
++            // Iblis Engine (engine/patches/0866): "no class" is the class count (0002), not 1.14d's 7: with an eighth class an item of no
++            // class took no class's affix, and one of the eighth's took any
++            if (pAffix->nClass != 255 && ITEMS_GetClassOfClassSpecificItem(pItem) != NUMBER_OF_PLAYERCLASSES && pAffix->nClass != ITEMS_GetClassOfClassSpecificItem(pItem))
+                 continue;
+             if (ITEMMODS_HasAffixWithGroup(pItem, pAffix->dwGroup))
+                 continue;
