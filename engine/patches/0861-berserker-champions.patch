@@ -1,0 +1,39 @@
+diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 19:56:25.003008934 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 19:56:22.829789429 -0800
+@@ -3225,8 +3225,16 @@
+     if (pUnit && pUnit->dwUnitType == UNIT_MONSTER)
+     {
+         const int nLevel = STATLIST_UnitGetStatValue(pUnit, STAT_LEVEL, 0);
+-        STATLIST_SetUnitStat(pUnit, STAT_LEVEL, nLevel + 3, 0);
+         const int nExperience = STATLIST_GetUnitBaseStat(pUnit, STAT_EXPERIENCE, 0);
++        // Iblis Engine (engine/patches/0861): D2R's mode gives a champion its 2 levels and 3 times the experience here (3.4
++        // 0x1403D5120), and MONSTERUNIQUE_ApplyMonsterPenalty takes nothing back
++        if (IBLIS_ModRotw() && MONSTERUNIQUE_CheckMonTypeFlag(pUnit, 4))
++        {
++            STATLIST_SetUnitStat(pUnit, STAT_LEVEL, nLevel + 2, 0);
++            STATLIST_SetUnitStat(pUnit, STAT_EXPERIENCE, 3 * nExperience, 0);
++            return;
++        }
++        STATLIST_SetUnitStat(pUnit, STAT_LEVEL, nLevel + 3, 0);
+         STATLIST_SetUnitStat(pUnit, STAT_EXPERIENCE, 5 * nExperience, 0);
+     }
+ }
+@@ -3277,10 +3285,13 @@
+         return;
+     }
+ 
+-    const int nLevel = STATLIST_UnitGetStatValue(pUnit, STAT_LEVEL, 0);
+-    STATLIST_SetUnitStat(pUnit, STAT_LEVEL, nLevel + -1, 0);
+-    const unsigned int nExperience = STATLIST_GetUnitBaseStat(pUnit, STAT_EXPERIENCE, 0);
+-    STATLIST_SetUnitStat(pUnit, STAT_EXPERIENCE, nExperience - 2 * (nExperience / 5), 0);
++    if (!IBLIS_ModRotw())   // Iblis Engine (0861): D2R's champions were never given more (3.4 0x1403D5290)
++    {
++        const int nLevel = STATLIST_UnitGetStatValue(pUnit, STAT_LEVEL, 0);
++        STATLIST_SetUnitStat(pUnit, STAT_LEVEL, nLevel + -1, 0);
++        const unsigned int nExperience = STATLIST_GetUnitBaseStat(pUnit, STAT_EXPERIENCE, 0);
++        STATLIST_SetUnitStat(pUnit, STAT_EXPERIENCE, nExperience - 2 * (nExperience / 5), 0);
++    }
+ 
+     int nDamage = MONSTERUNIQUE_GetUModConstantInline(11);
+     int nToHit = MONSTERUNIQUE_GetUModConstantInline(10);
