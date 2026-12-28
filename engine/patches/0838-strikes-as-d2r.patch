@@ -1,0 +1,137 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillBar.cpp b/Source/D2Game/SKILLS/SkillBar.cpp
+--- a/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-27 18:09:03.617451190 -0800
++++ b/Source/D2Game/SKILLS/SkillBar.cpp	2026-12-27 18:08:41.270138731 -0800
+@@ -205,19 +205,43 @@
+     return 0;
+ }
+ 
++// Iblis Engine (engine/patches/0838): the strike of start 32 and Double Swing. In D2R's mode (3.4 0x14046E940, Debug 91923
++// 0x140E3E250) the aura state (Concentrate's defense) comes without a target too, the flat damage counts in the damage
++// done, and only the start sets the swing's rate (bStart), timing the swing again when it does.
++void __fastcall SUNIT_IblisRetimeAnimation(D2GameStrc* pGame, D2UnitStrc* pUnit, int nPosition, int nParam);   // UNIT/SUnit.cpp (0837)
++static int SKILLS_IblisStrike(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int bStart);
++
+ // 0x005D7EA0
+ int __fastcall SKILLS_SrvSt32_Conversion_Bash_Stun_Concentrate_BearSmite(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
++    return SKILLS_IblisStrike(pGame, pUnit, nSkillId, nSkillLevel, 1);
++}
++
++static int SKILLS_IblisStrikeState(D2GameStrc* pGame, D2UnitStrc* pUnit, D2SkillsTxt* pSkillsTxtRecord, int nSkillId, int nSkillLevel);
++
++static int SKILLS_IblisStrike(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int bStart)
++{
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+     if (!pSkillsTxtRecord)
+     {
+         return 0;
+     }
+ 
++    const int bIblisRotw = IBLIS_ModRotw();
++    if (bIblisRotw && bStart)
++    {
++        const int nRate = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[2], nSkillId, nSkillLevel);
++        if (nRate)
++        {
++            SKILLS_ApplyAttackRateModifier(pUnit, nRate);
++            SUNIT_IblisRetimeAnimation(pGame, pUnit, 0, 0);
++        }
++    }
++
+     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+     if (!pTarget)
+     {
+-        return 0;
++        return bIblisRotw ? SKILLS_IblisStrikeState(pGame, pUnit, pSkillsTxtRecord, nSkillId, nSkillLevel) : 0;
+     }
+ 
+     if (DUNGEON_IsRoomInTown(UNITS_GetRoom(pTarget)))
+@@ -225,7 +249,10 @@
+         return 0;
+     }
+ 
+-    SKILLS_ApplyAttackRateModifier(pUnit, SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[2], nSkillId, nSkillLevel));
++    if (!bIblisRotw)
++    {
++        SKILLS_ApplyAttackRateModifier(pUnit, SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[2], nSkillId, nSkillLevel));
++    }
+ 
+     D2DamageStrc damage;
+     memset(&damage, 0, sizeof(damage));
+@@ -263,9 +290,19 @@
+     D2DamageStrc* pDamage = SUNITDMG_GetDamageFromUnits(pUnit, pTarget);
+     if (pDamage)
+     {
+-        pDamage->dwPhysDamage += SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[1], nSkillId, nSkillLevel) << 8;
++        const int nFlat = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[1], nSkillId, nSkillLevel) << 8;
++        pDamage->dwPhysDamage += nFlat;
++        if (bIblisRotw)
++        {
++            pDamage->dwDmgTotal += nFlat;   // what the target loses: 1.14d had added it up before this
++        }
+     }
+ 
++    return SKILLS_IblisStrikeState(pGame, pUnit, pSkillsTxtRecord, nSkillId, nSkillLevel);
++}
++
++static int SKILLS_IblisStrikeState(D2GameStrc* pGame, D2UnitStrc* pUnit, D2SkillsTxt* pSkillsTxtRecord, int nSkillId, int nSkillLevel)
++{
+     if (pSkillsTxtRecord->nAuraState < 0 || pSkillsTxtRecord->nAuraState >= sgptDataTables->nStatesTxtRecordCount)
+     {
+         return 1;
+@@ -466,6 +503,26 @@
+ int __fastcall SKILLS_SrvDo070_DoubleSwing(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
++    if (IBLIS_ModRotw())   // Iblis Engine (engine/patches/0838): the second blow looks for a target even when the first's is gone
++    {
++        if ((pUnit->dwSeqFrame >> 8) % 2)
++        {
++            pUnit->dwFlags |= UNITFLAG_SKSRVDOFUNC;
++            pTarget = SKILLS_FindNextAuraTarget(pGame, pUnit, 0, 0, SKILLS_GetMeleeSearchRange(pUnit), AURAFILTER_DOUBLESWING, pTarget ? pTarget->dwUnitId : -1, 0);
++            if (pTarget)
++            {
++                UNITS_SetTargetUnitForDynamicUnit(pUnit, pTarget);
++            }
++        }
++        if (!pTarget)
++        {
++            return 0;
++        }
++        SKILLS_IblisStrike(pGame, pUnit, nSkillId, nSkillLevel, 0);
++        SUNITDMG_DrainItemDurability(pGame, pUnit, pTarget, 0);
++        return 1;
++    }
++
+     if (!pTarget)
+     {
+         return 0;
+@@ -1711,14 +1768,14 @@
+     }
+ 
+     D2UnitStrc* pTarget = SUNIT_GetTargetUnit(pGame, pUnit);
+-    if (!pTarget)
++    if (!pTarget && !IBLIS_ModRotw())   // Iblis Engine (engine/patches/0838): D2R's takes its defense without a target too (0x140E410D0)
+     {
+         return 0;
+     }
+ 
+     D2DamageStrc damage;
+     memset(&damage, 0, sizeof(damage));
+-    damage.wResultFlags = SUNITDMG_GetResultFlags(pGame, pUnit, pTarget, SKILLS_GetToHitFactor(pUnit, nSkillId, nSkillLevel), 0);
++    damage.wResultFlags = pTarget ? SUNITDMG_GetResultFlags(pGame, pUnit, pTarget, SKILLS_GetToHitFactor(pUnit, nSkillId, nSkillLevel), 0) : 0;
+     if (damage.wResultFlags & 1)
+     {
+         damage.wResultFlags |= pSkillsTxtRecord->wResultFlags;
+@@ -1748,7 +1805,10 @@
+         nSrcDam = 0x80;
+     }
+ 
+-    SUNITDMG_AllocCombat(pGame, pUnit, pTarget, &damage, nSrcDam);
++    if (pTarget)
++    {
++        SUNITDMG_AllocCombat(pGame, pUnit, pTarget, &damage, nSrcDam);
++    }
+ 
+     if (pSkillsTxtRecord->nAuraState < 0 || pSkillsTxtRecord->nAuraState >= sgptDataTables->nStatesTxtRecordCount)
+     {
