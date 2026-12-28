@@ -1,0 +1,22 @@
+diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 19:56:27.299401037 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 19:56:25.108517735 -0800
+@@ -2291,6 +2291,18 @@
+ // 0x005A2EE0
+ void __fastcall MONSTERUNIQUE_CastBugLightningMissile(D2GameStrc* pGame, D2UnitStrc* pUnit, int nUMod, int bUnique)
+ {
++    // Iblis Engine (engine/patches/0862): in D2R's mode a scarab lets its lightning out once in 10 frames at most (3.4
++    // 0x1403D93F0), as a Lightning Enchanted unique does in both
++    if (IBLIS_ModRotw())
++    {
++        const int nSince = pGame->dwGameFrame - MONSTERUNIQUE_GetMonsterField18(pUnit);
++        if ((nSince < 0 ? -nSince : nSince) < 10)
++        {
++            return;
++        }
++        MONSTERUNIQUE_SetMonsterField18(pUnit, pGame->dwGameFrame);
++    }
++
+     D2MissileStrc missileParams = {};
+ 
+     missileParams.dwFlags = 0x21;
