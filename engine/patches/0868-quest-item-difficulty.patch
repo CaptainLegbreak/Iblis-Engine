@@ -1,0 +1,55 @@
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-27 20:33:18.660119752 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-27 20:33:16.126359822 -0800
+@@ -1865,6 +1865,16 @@
+     return 0;
+ }
+ 
++// Iblis Engine (0868): in D2R a quest item serves the quests of its own difficulty only (Debug 91923 0x140C087C0)
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++static int ITEMS_IblisOtherDifficulty(D2GameStrc* pGame, D2UnitStrc* pItem)
++{
++    if (!pItem || !IBLIS_ModRotw())
++        return 0;
++    const D2ItemsTxt* pTxt = DATATBLS_GetItemsTxtRecord(pItem->dwClassId);
++    return pTxt && pTxt->nQuest && pTxt->nQuestDiffCheck && STATLIST_UnitGetStatValue(pItem, STAT_QUESTITEMDIFFICULTY, 0) != pGame->nDifficulty;
++}
++
+ // 0x00558110
+ D2UnitStrc* __fastcall ITEMS_FindQuestItem(D2GameStrc* pGame, D2UnitStrc* pUnit, unsigned int dwItemCode)
+ {
+@@ -1875,7 +1885,7 @@
+     }
+ 
+     D2UnitStrc* pCursorItem = INVENTORY_GetCursorItem(pInventory);
+-    if (pCursorItem && dwItemCode == ITEMS_GetBaseCode(pCursorItem))
++    if (pCursorItem && dwItemCode == ITEMS_GetBaseCode(pCursorItem) && !ITEMS_IblisOtherDifficulty(pGame, pCursorItem))
+     {
+         D2ItemsTxt* pItemsTxtRecord = DATATBLS_GetItemsTxtRecord(pCursorItem->dwClassId);
+         if (!pItemsTxtRecord || !pItemsTxtRecord->nQuest || pGame->nDifficulty <= STATLIST_UnitGetStatValue(pCursorItem, STAT_QUESTITEMDIFFICULTY, 0))
+@@ -1887,7 +1897,7 @@
+     for (D2UnitStrc* pItem = INVENTORY_GetFirstItem(pInventory); pItem; pItem = INVENTORY_GetNextItem(pItem))
+     {
+         D2UnitStrc* pCheckItem = INVENTORY_UnitIsItem(pItem);
+-        if (dwItemCode == ITEMS_GetBaseCode(pCheckItem) && ITEMS_GetInventoryPage(pCheckItem) != INVPAGE_EQUIP)
++        if (dwItemCode == ITEMS_GetBaseCode(pCheckItem) && ITEMS_GetInventoryPage(pCheckItem) != INVPAGE_EQUIP && !ITEMS_IblisOtherDifficulty(pGame, pCheckItem))
+         {
+             D2ItemsTxt* pItemsTxtRecord = DATATBLS_GetItemsTxtRecord(!pCheckItem ? -1 : pCheckItem->dwClassId);
+             if (!pItemsTxtRecord || !pItemsTxtRecord->nQuest || !pItemsTxtRecord->nQuestDiffCheck || pGame->nDifficulty <= STATLIST_UnitGetStatValue(pCheckItem, STAT_QUESTITEMDIFFICULTY, 0))
+diff -ruN a/Source/D2Game/PLAYER/PlrTrade.cpp b/Source/D2Game/PLAYER/PlrTrade.cpp
+--- a/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-27 20:33:18.958917443 -0800
++++ b/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-27 20:33:16.125170897 -0800
+@@ -679,6 +679,13 @@
+             continue;
+         }
+ 
++        // Iblis Engine (0868): D2R takes a quest item of the game's own difficulty only, a harder one's no more than an
++        // easier one's (Debug 91923 0x140DB5450)
++        if (pRecord->nOp == 28 && pItemsTxtRecord->nQuest && pItemsTxtRecord->nQuestDiffCheck && IBLIS_ModRotw() && STATLIST_UnitGetStatValue(pItem, STAT_QUESTITEMDIFFICULTY, 0) != pGame->nDifficulty)
++        {
++            continue;
++        }
++
+         if (!nInputIndex && (pRecord->pOutputItem[0].nType == 255 || pRecord->pOutputItem[0].nType == 254) && (pRecord->pOutputItem[0].wItemFlags & 2) && !ITEMS_GetMaxSockets(pItem))
+         {
+             continue;
