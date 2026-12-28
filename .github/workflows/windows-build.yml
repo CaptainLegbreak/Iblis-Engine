@@ -33,7 +33,7 @@ jobs:
 
       - name: Build Game.exe
         shell: cmd
-        run: cmake --build build --target Game
+        run: cmake --build build --target Game -- -k 0
 
       - name: Collect
         shell: pwsh
@@ -53,19 +53,20 @@ jobs:
           path: out/
           retention-days: 3
 
-  # the way "Build Uber Iblis engine.cmd" does it on the owner's PC: the Visual Studio generator
+  # the owner's "Build Uber Iblis engine.cmd" itself, on Visual Studio 2022 as he has
   as-on-the-pc:
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 120
+    env:
+      BRANCH: ci/uber-iblis-build
     steps:
       - uses: actions/checkout@v4
-      - shell: pwsh
-        run: echo "C:\Program Files\Git\usr\bin" >> $env:GITHUB_PATH
       - shell: cmd
-        run: python tools\x64_apply.py
+        run: |
+          mkdir C:\d2
+          echo x> C:\d2\d2data.mpq
+          copy .github\pc\build.cmd "C:\d2\Build Uber Iblis engine.cmd"
       - shell: cmd
-        run: cmake -A x64 -S . -B build
+        run: call "C:\d2\Build Uber Iblis engine.cmd" < nul
       - shell: cmd
-        run: cmake --build build --config Release --target Game
-      - shell: cmd
-        run: dir build\Release\Game.exe
+        run: dir C:\d2\IblisEngine64-Uber.exe
