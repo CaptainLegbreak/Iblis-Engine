@@ -1,0 +1,26 @@
+diff -ruN a/Source/D2Game/PLAYER/PlrTrade.cpp b/Source/D2Game/PLAYER/PlrTrade.cpp
+--- a/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-27 20:33:15.612168157 -0800
++++ b/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-27 20:33:13.006555941 -0800
+@@ -499,6 +499,8 @@
+     return nCount;
+ }
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
++
+ // 0x00565010
+ int __fastcall PLRTRADE_CheckCubeInput(D2GameStrc* pGame, D2InventoryStrc* pInventory, D2CubeMainTxt* pCubeMainTxt, int nInputIndex, D2CubeItemStrc* pCubeItem, int* pUsedItems)
+ {
+@@ -681,6 +683,13 @@
+         {
+             continue;
+         }
++
++        // Iblis Engine (0867): D2R takes no quest item where the recipe gives the item back changed ("mod": the upgrades),
++        // Debug 91923 0x140DB5450. The Staff of Kings is a normal unique with nothing to be upgraded to: it became a Hand Axe
++        if (!nInputIndex && (pRecord->pOutputItem[0].wItemFlags & 1) && pItemsTxtRecord->nQuest && IBLIS_ModRotw())
++        {
++            continue;
++        }
+ 
+         if (nItemsInCube < 48 && pUsedItems[nItemsInCube - 1])
+         {
