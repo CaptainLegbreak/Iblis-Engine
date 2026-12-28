@@ -3138,6 +3138,7 @@ extern "C" int IBLIS_UserRechargeItem(unsigned int nItemId);   // D2Game/SKILLS/
 extern "C" int IBLIS_UserTravel(int nLevelId);   // the same (0540)
 extern "C" int IBLIS_UserRespec();
 extern "C" int IBLIS_WornSideBlows(int nPercent, int nToHit);   // 0624
+extern "C" int IBLIS_SkillRaise(int nX, int nY, int nRange, int nLifePercent, int nManaPercent, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);   // 0628
 extern "C" int IBLIS_ObjectReset(int nSquareX, int nSquareY);   // 0116
 extern "C" int IBLIS_ObjectSound(const char* szSound);   // 0175
 static int QuestExitSet(int nLevelId, int nExit, int nTargetLevelId);   // 0118
@@ -3502,6 +3503,7 @@ void LoadNatives(ModState& tState)
         tEngine.UserTravel = &IBLIS_UserTravel;   // 0540
         tEngine.UserRespec = &IBLIS_UserRespec;
         tEngine.WornSideBlows = &IBLIS_WornSideBlows;   // 0624
+        tEngine.SkillRaise = &IBLIS_SkillRaise;   // 0628
         tEngine.QuestTimer = &QuestTimer;   // 0544
         tEngine.QuestSpawnAt = &QuestSpawnAt;
         tEngine.QuestMonster = &QuestMonster;
@@ -8919,6 +8921,16 @@ extern "C" int IBLIS_ModD1SquareSeen(int nLevelId, int nSquareX, int nSquareY)
     return s_abD1Seen[nSquareX + s_nD1SeenWidth * nSquareY] != 0;
 }
 
+// the local player and his level's top corner in sub-tiles (engine/patches/0629), given before each call below
+static unsigned int s_nD1PlayerId;
+static int s_nD1OriginX, s_nD1OriginY;
+extern "C" void IBLIS_ModD1SetPlayer(unsigned int nPlayerId, int nOriginX, int nOriginY)
+{
+    s_nD1PlayerId = nPlayerId;
+    s_nD1OriginX = nOriginX;
+    s_nD1OriginY = nOriginY;
+}
+
 extern "C" int IBLIS_ModD1Automap(int nLevelId, unsigned int nGameSeed, int bDraw, int nX256, int nY256, int nDir, int nLeft, int nTop,
                                   int nRight, int nBottom, void (*pfnLine)(int, int, int, int, int), void (*pfnPixel)(int, int, int))
 {
@@ -8953,6 +8965,9 @@ extern "C" int IBLIS_ModD1Automap(int nLevelId, unsigned int nGameSeed, int bDra
     tMap.pMegatiles = pD1->pMegatiles;
     tMap.nMegaWidth = pD1->nMegaWidth;
     tMap.nMegaHeight = pD1->nMegaHeight;
+    tMap.nPlayerId = s_nD1PlayerId;
+    tMap.nOriginX = s_nD1OriginX;
+    tMap.nOriginY = s_nD1OriginY;
     if (!bDraw)   // 0397: the lit squares, 0xFF until the behaviour fills them
     {
         tMap.pSeen = s_abD1Seen;
