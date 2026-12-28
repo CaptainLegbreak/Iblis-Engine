@@ -1,0 +1,23 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-27 19:47:36.750311229 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-27 19:47:01.853625373 -0800
+@@ -2261,7 +2261,18 @@
+     }
+ 
+     int bManaLeeched = 0;
+-    const int nPhysDamage = pDamage->dwPhysDamage;
++    int nPhysDamage = pDamage->dwPhysDamage;
++    // Iblis Engine (engine/patches/0856): in D2R's mode a hit whose row has hit flag 0x40 (3.4's Eldritch Blast) steals from
++    // its fire, lightning, magic and cold damage too, up to the life its target has left (Debug 91923 0x140C270C0)
++    if ((pDamage->dwHitFlags & 0x40) && IBLIS_ModRotw())
++    {
++        nPhysDamage += pDamage->dwFireDamage + pDamage->dwLtngDamage + pDamage->dwMagDamage + pDamage->dwColdDamage;
++        const int nLifeLeft = STATLIST_UnitGetStatValue(pDefender, STAT_HITPOINTS, 0);
++        if (nPhysDamage > nLifeLeft)
++        {
++            nPhysDamage = nLifeLeft;
++        }
++    }
+     if (nPhysDamage <= 0)
+     {
+         return;
