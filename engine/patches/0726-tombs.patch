@@ -1,0 +1,205 @@
+diff -ruN a/Source/D2Common/DRLG/Maze.cpp b/Source/D2Common/DRLG/Maze.cpp
+--- a/Source/D2Common/DRLG/Maze.cpp	2026-12-28 14:18:05.710058869 -0800
++++ b/Source/D2Common/DRLG/Maze.cpp	2026-12-28 14:15:18.404970939 -0800
+@@ -813,16 +813,30 @@
+     return pDrlgRoom;
+ }
+ 
++#include "IblisWild.h"
++
++// Iblis Engine (0726): which of the Canyon of the Magi's seven tombs (66 to 72) is Tal Rasha's this game, and which is Ancient Kaa's (bKaa). Act II rolls
++// them as it is made; for a mod's tombs they come from the game's seed, for which nothing more is rolled.
++static int IBLIS_TombOf(const D2DrlgLevelStrc* pLevel, int bKaa)
++{
++    const D2DrlgStrc* pDrlg = pLevel->pDrlg;
++    if (pLevel->eLevelId <= 136)
++        return bKaa ? pDrlg->nBossTombLevel : pDrlg->nStaffTombLevel;
++    const unsigned int nMix = (pDrlg->dwStartSeed ^ pDrlg->dwStartSeed >> 15) * 2654435761u;
++    const unsigned int nStaff = (nMix >> 8) % 7;
++    return LEVEL_TALRASHASTOMB1 + (bKaa ? (nStaff + 1 + (nMix >> 20) % 6) % 7 : nStaff);
++}
++
+ // 0x00671210
+ void __stdcall DRLGMAZE_BuildBasicMaze(D2DrlgLevelStrc* pLevel)
+ {
+     int nRooms = pLevel->pMaze->dwRooms[pLevel->pDrlg->nDifficulty];
+-    if (pLevel->eLevelId == pLevel->pDrlg->nStaffTombLevel)
++    if (IBLIS_DungeonLike(pLevel->eLevelId) == IBLIS_TombOf(pLevel, 0))
+     {
+         nRooms *= 3;
+     }
+ 
+-    if (pLevel->eLevelId == pLevel->pDrlg->nBossTombLevel)
++    if (IBLIS_DungeonLike(pLevel->eLevelId) == IBLIS_TombOf(pLevel, 1))
+     {
+         nRooms *= 2;
+     }
+@@ -1285,7 +1299,7 @@
+     const int nDirection = (2 * (MAZE_RollSeed(&pLevel->pSeed) & 1)) | 1;
+     int nRand = MAZE_RollSeed(&pLevel->pSeed) & 3;
+ 
+-    switch (pLevel->eLevelId)
++    switch (IBLIS_DungeonLike(pLevel->eLevelId))   // Iblis Engine (0726)
+     {
+     case 47:
+     {
+@@ -1380,7 +1394,7 @@
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2TombTreasureIds[nRand], &nRand);
+     }
+ 
+-    if (nLevelId >= 66 && nLevelId <= 72 && nLevelId != pLevel->pDrlg->nStaffTombLevel)
++    if (nLevelId >= 66 && nLevelId <= 72 && nLevelId != IBLIS_TombOf(pLevel, 0))
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2TombTreasureIds[nRand], &nRand);
+     }
+@@ -1400,12 +1414,12 @@
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2TombChest2Ids[nRand], &nRand);
+     }
+ 
+-    if (nLevelId == pLevel->pDrlg->nStaffTombLevel)
++    if (nLevelId == IBLIS_TombOf(pLevel, 0))   // Iblis Engine (0726)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2TombOrificeIds[nRand], &nRand);
+     }
+ 
+-    if (nLevelId == pLevel->pDrlg->nBossTombLevel)
++    if (nLevelId == IBLIS_TombOf(pLevel, 1))
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct2TombBossIds[nRand], &nRand);
+     }
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-28 14:18:05.701736456 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-28 14:13:27.562316500 -0800
+@@ -3663,6 +3663,8 @@
+     return 0;
+ }
+ 
++int IBLIS_ModLevelLike(int nLike, int nAct);   // Iblis Engine (0726): Quests/a5q6.cpp
++
+ // 0x00584D00
+ int __fastcall OBJECTS_OperateFunction43_DurielPortal(D2ObjOperateFnStrc* pOp, int nOperate)
+ {
+@@ -3680,6 +3682,8 @@
+         {
+         case OBJECT_PORTAL_TO_DURIELS_LAIR:
+             nLevel = LEVEL_DURIELSLAIR;
++            if (IBLIS_ModModeOfAct(pOp->hPlayer->nAct) && !(nLevel = IBLIS_ModLevelLike(LEVEL_DURIELSLAIR, pOp->hPlayer->nAct)))   // Iblis Engine (0726): a mode's own
++                return 0;
+             break;
+ 
+         case OBJECT_GUILD_PORTAL:
+diff -ruN a/Source/D2Game/Quests/a2q3.cpp b/Source/D2Game/Quests/a2q3.cpp
+--- a/Source/D2Game/Quests/a2q3.cpp	2026-12-28 14:18:02.182916455 -0800
++++ b/Source/D2Game/Quests/a2q3.cpp	2026-12-28 14:13:27.563772338 -0800
+@@ -938,6 +938,8 @@
+     QUESTS_ResetPlayerGUIDCount(&pQuestDataEx->tPlayerGUIDs);
+ }
+ 
++#include "IblisMode.h"   // Iblis Engine (0726)
++
+ // 0x0059A7E0
+ int __fastcall OBJECTS_OperateFunction24_TaintedSunAltar(D2ObjOperateFnStrc* pOp, int nOperate)
+ {
+@@ -947,6 +949,18 @@
+         return 0;
+     }
+ 
++    if (IBLIS_ModModeOfAct(pOp->hPlayer->nAct))   // Iblis Engine (0726): in a mod's game mode the altar holds its treasure and no amulet, and the sun shines on
++    {
++        if (!pOp->hObject || pOp->hObject->dwAnimMode)
++            return 0;
++        UNITS_ChangeAnimMode(pOp->hObject, 1);
++        OBJMODE_DropFromChestTCWithQuality(pOp, 4);
++        const int nGold = SEED_RollRandomNumber(QUESTS_GetGlobalSeed(pOp->pGame)) % 5 + 5;
++        for (int i = 0; i < nGold; ++i)
++            OBJMODE_DropItemWithCodeAndQuality(pOp->pGame, pOp->hObject, ' dlg', 2);
++        return 0;
++    }
++
+     D2BitBufferStrc* pQuestFlags = PLAYER_GetQuestFlags(pOp->pGame, pOp->hPlayer);
+     if ((QUESTRECORD_GetQuestState(pQuestFlags, 11, 1) == 1 || QUESTRECORD_GetQuestState(pQuestFlags, 11, 0) == 1)
+         && (QUESTRECORD_GetQuestState(pQuestFlags, 10, 0) == 1 || ITEMS_FindQuestItem(pOp->pGame, pOp->hPlayer, ' piv') || ITEMS_FindQuestItem(pOp->pGame, pOp->hPlayer, ' tsh')))
+diff -ruN a/Source/D2Game/Quests/a2q6.cpp b/Source/D2Game/Quests/a2q6.cpp
+--- a/Source/D2Game/Quests/a2q6.cpp	2026-12-28 14:18:02.653905599 -0800
++++ b/Source/D2Game/Quests/a2q6.cpp	2026-12-28 14:13:27.564302028 -0800
+@@ -1260,6 +1260,41 @@
+     return 0;
+ }
+ 
++// Iblis Engine (0726): Duriel in a mod's game mode. The way down to him, in the tomb that is Tal Rasha's this game, stands open without the staff; his
++// death does nothing for his quest, and some seconds after it a portal to the lair's town opens beside each player there
++#include "IblisWild.h"
++extern "C" int IBLIS_ModActTown(int nAct);
++extern "C" int IBLIS_ModLevelTown(int nLevelId);
++static int IBLIS_ModLairTown(D2ActiveRoomStrc* pRoom)
++{
++    const int nLevelId = pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0;
++    if (nLevelId <= 136 || IBLIS_DungeonLike(nLevelId) != LEVEL_DURIELSLAIR)
++        return 0;
++    const int nTown = IBLIS_ModActTown(DRLG_GetActNoFromLevelId(nLevelId));   // 0 where the act is no mode
++    return nTown > 0 && IBLIS_ModLevelTown(nLevelId) ? IBLIS_ModLevelTown(nLevelId) : nTown;
++}
++static int __fastcall IBLIS_DurielPortal(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pData)
++{
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
++    const int nTown = IBLIS_ModLairTown(pRoom);
++    if (nTown > 0)
++        D2GAME_CreatePortalObject(pGame, pUnit, pRoom, CLIENTS_GetUnitX(pUnit), CLIENTS_GetUnitY(pUnit), nTown, 0, 59, 0);
++    return 0;
++}
++static bool __fastcall IBLIS_Timer_DurielPortal(D2GameStrc* pGame, D2QuestDataStrc* pQuestData)
++{
++    SUNIT_IterateUnitsOfType(pGame, 0, 0, IBLIS_DurielPortal);
++    return true;
++}
++void IBLIS_DurielKilled(D2GameStrc* pGame, D2UnitStrc* pTarget)
++{
++    D2QuestDataStrc* pQuestData = pTarget->dwClassId == MONSTER_DURIEL && IBLIS_ModLairTown(UNITS_GetRoom(pTarget)) > 0 ? QUESTS_GetQuestData(pGame, QUEST_A2Q6_DURIEL) : 0;
++    if (!pQuestData)
++        return;
++    QUESTS_TriggerFX(pGame, 8);
++    QUESTS_CreateTimer(pQuestData, IBLIS_Timer_DurielPortal, 8);
++}
++
+ // 0x0059DB50
+ void __fastcall OBJECTS_InitFunction21_HoradricOrifice(D2ObjInitFnStrc* pOp)
+ {
+@@ -1272,6 +1307,11 @@
+     D2Act2Quest6Strc* pQuestDataEx = (D2Act2Quest6Strc*)pQuestData->pQuestDataEx;
+     pQuestDataEx->bHoradricOrificeInitialized = 1;
+     pQuestDataEx->nHoradricOrificeGUID = !pOp->pObject ? -1 : pOp->pObject->dwUnitId;
++    if (pOp->pRoom && DUNGEON_GetLevelIdFromRoom(pOp->pRoom) > 136 && !pQuestDataEx->bDurielLairTombOpen)   // Iblis Engine (0726)
++    {
++        pQuestDataEx->bDurielLairPortalNeedsToOpen = 1;
++        pQuestDataEx->bObjectsNeedUpdate = 1;
++    }
+ 
+     if (!pQuestDataEx->bDurielLairPortalNeedsToOpen || pQuestDataEx->bTimerActive || pQuestDataEx->bDurielLairTombOpen)
+     {
+diff -ruN a/Source/D2Game/Quests/a5q6.cpp b/Source/D2Game/Quests/a5q6.cpp
+--- a/Source/D2Game/Quests/a5q6.cpp	2026-12-28 14:18:05.678367848 -0800
++++ b/Source/D2Game/Quests/a5q6.cpp	2026-12-28 14:13:27.560997626 -0800
+@@ -515,9 +515,9 @@
+ // Chamber; his death does nothing for his quest, and where Tyrael would come a portal to the mode's town opens beside each player there
+ extern "C" int IBLIS_ModActTown(int nAct);
+ extern "C" int IBLIS_ModLevelTown(int nLevelId);
+-static int IBLIS_ModLevelLike(int nLike, int nAct)
++int IBLIS_ModLevelLike(int nLike, int nAct)
+ {
+-    for (int nLevel = 137; nLevel < 256; ++nLevel)
++    for (int nLevel = 137; nLevel < IBLIS_FIRST_AREA_REGION; ++nLevel)   // (0726) 256 before levels past 255
+     {
+         const int* pnDungeon = IBLIS_ModDungeon(nLevel);
+         if (pnDungeon && pnDungeon[0] == nLike && DRLG_GetActNoFromLevelId(nLevel) == nAct)
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-28 14:18:05.679353950 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-28 14:13:27.565633719 -0800
+@@ -2954,6 +2954,8 @@
+             IBLIS_AncientKilled(pGame, pDefender, pAttacker);
+             void IBLIS_BaalKilled(D2GameStrc* pGame, D2UnitStrc* pTarget);
+             IBLIS_BaalKilled(pGame, pDefender);
++            void IBLIS_DurielKilled(D2GameStrc* pGame, D2UnitStrc* pTarget);   // Iblis Engine (0726)
++            IBLIS_DurielKilled(pGame, pDefender);
+         }
+         IBLIS_ColossalDeath(pGame, pDefender);   // Iblis Engine: a mod's Colossal Ancient falling (D2R); nothing for 1.14d's monsters
+         MONSTERUNIQUE_IblisHeraldKill(pGame, pDefender, pAttacker);   // Iblis Engine: the Herald trigger (0143); nothing without Herald tiers
