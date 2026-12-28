@@ -1,0 +1,33 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillSor.cpp b/Source/D2Game/SKILLS/SkillSor.cpp
+--- a/Source/D2Game/SKILLS/SkillSor.cpp	2026-12-27 18:29:51.379293604 -0800
++++ b/Source/D2Game/SKILLS/SkillSor.cpp	2026-12-27 18:29:48.666372859 -0800
+@@ -178,6 +178,7 @@
+     return *pX || *pY;
+ }
+ 
++extern "C" int IBLIS_ModRotw();   // engine/platform/Mods.cpp
+ int __fastcall SKILLS_DoInferno(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nMissileId)
+ {
+     D2SkillsTxt* pSkillsTxtRecord = SKILLS_GetSkillsTxtRecord(nSkillId);
+@@ -195,7 +196,20 @@
+         return 0;
+     }
+ 
+-    if (SKILLS_GetParam1(pSkill))
++    // Iblis Engine (engine/patches/0842): in D2R's mode a player's stream is a flame every other frame, from the first on. In D2R the client
++    // renews the cast every two frames and each renewal throws one (3.4 0x140442CE0, Debug 91923 0x140E22370), the 12 a
++    // second that D2R's skill page counts with; 1.14d's server throws one every frame, whatever the client draws.
++    int bThrow = SKILLS_GetParam1(pSkill) != 0;
++    if (pUnit->dwUnitType == UNIT_PLAYER && IBLIS_ModRotw())
++    {
++        const int nSince = (int)pGame->dwGameFrame - SKILLS_GetParam2(pSkill);
++        bThrow = nSince < 0 || nSince >= 2;
++        if (bThrow)
++        {
++            SKILLS_SetParam2(pSkill, pGame->dwGameFrame);
++        }
++    }
++    if (bThrow)
+     {
+         int nRange = SKILLS_EvaluateSkillFormula(pUnit, pSkillsTxtRecord->dwCalc[0], nSkillId, nSkillLevel);
+         if (nRange < 1)
