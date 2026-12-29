@@ -1,0 +1,52 @@
+diff -ruN a/Source/D2Common/ITEMS/Items.cpp b/Source/D2Common/ITEMS/Items.cpp
+--- a/Source/D2Common/ITEMS/Items.cpp	2026-12-29 10:05:42.498558640 -0800
++++ b/Source/D2Common/ITEMS/Items.cpp	2026-12-29 10:05:38.959678632 -0800
+@@ -38,6 +38,8 @@
+ 
+ #include "D2TxtItems.h"
+ 
++#include "D2ItemDataTbl.h"   // Iblis Engine (0549)
++
+ #include "D2Txt.h"
+ 
+ #include "D2Path.h"
+@@ -2640,6 +2642,39 @@
+ 
+ extern "C" int IBLIS_ModClassEquipAllowed(int nClass, unsigned int dwLook, unsigned int dwWClass, int bShield);   // Iblis Engine (0146)
+ 
++D2ItemDataTbl* __stdcall DATATBLS_GetItemDataTables(); // 0x00633590
++
++// Iblis Engine (0549): the bases a class may hold or wear at a body location, by its level, whatever strength and dexterity it has: each
++// told to pfnEach with what it is (1 a weapon, 2 a shield, 3 arrows or bolts, 0 else), whether it is for that class alone, whether its kind
++// is never magic, and how many points of strength and dexterity a new character of the class lacks for it. Quest items, potions to throw and
++// what never spawns are left out.
++extern "C" void IBLIS_ClassBases(int nClass, int nBodyLoc, int nLevel, void (*pfnEach)(void* pUser, unsigned int dwCode, int nKind, int bOwn, int bPlain, int nLacks,
++    int nBaseLevel, int nLevelReq, int bTwoHanded), void* pUser)
++{
++    const D2ItemDataTbl* pTables = DATATBLS_GetItemDataTables();
++    if (nClass < 0 || nClass >= DATATBLS_GetPlayerClassCount() || !pTables)
++        return;
++    const D2CharStatsTxt* pClass = &sgptDataTables->pCharStatsTxt[nClass];
++    for (int i = 0; i < pTables->nItemsTxtRecordCount; ++i)
++    {
++        const D2ItemsTxt* p = DATATBLS_GetItemsTxtRecord(i);
++        if (!p || !p->nSpawnable || p->nQuest || p->levelReq > nLevel || p->wType[0] <= 0)
++            continue;
++        const D2ItemTypesTxt* pType = DATATBLS_GetItemTypesTxtRecord(p->wType[0]);
++        if (!pType || !pType->nBody || (pType->nBodyLoc1 != nBodyLoc && pType->nBodyLoc2 != nBodyLoc) || ITEMS_CheckItemTypeIdByItemId(i, ITEMTYPE_MISSILE_POTION))
++            continue;
++        const int bAnyone = pType->nClass >= DATATBLS_GetPlayerClassCount();
++        if (!bAnyone && pType->nClass != nClass)
++            continue;
++        const int bWeapon = ITEMS_CheckItemTypeIdByItemId(i, ITEMTYPE_WEAPON), bShield = ITEMS_CheckItemTypeIdByItemId(i, ITEMTYPE_ANY_SHIELD);
++        const int bTwo = p->n2Handed && !(nClass == PCLASS_BARBARIAN && p->n1or2Handed);
++        if ((bWeapon || bShield) && !IBLIS_ModClassEquipAllowed(nClass, p->dwAltCode2 ? p->dwAltCode2 : p->dwCode, bShield ? 0 : bTwo ? p->dwWeapClass2Hand : p->dwWeapClass, bShield))
++            continue;
++        const int nLacks = (p->wReqStr > pClass->nStr ? p->wReqStr - pClass->nStr : 0) + (p->wReqDex > pClass->nDex ? p->wReqDex - pClass->nDex : 0);
++        pfnEach(pUser, p->dwCode, bWeapon ? 1 : bShield ? 2 : pType->wQuiver > 0 ? 3 : 0, !bAnyone, pType->nNormal && !pType->nMagic, nLacks, p->nLevel, p->levelReq, bTwo);
++    }
++}
++
+ // 0x0062A1E0
+ int __stdcall ITEMS_Is1Or2Handed(D2UnitStrc* hPlayer, D2UnitStrc* hItem)
+ {

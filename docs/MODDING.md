@@ -1403,7 +1403,9 @@ framework step D4 in docs/DARKENING.md). Its `places` entry names three files:
   his facing, to mark what he sees); and while the automap is open, again to draw (bDraw 1) with `DrawLine` and
   `SetPixel` in the place's own colour indexes, each drawn as its nearest Diablo II colour. It is given the level as
   the engine keeps it (squares, pillars, SOL) and the megatiles its level.generate gave (`pMegatiles` in the request,
-  since 0309), so it reads nothing the server's thread may change. Diablo II's automap text (the level's name) stays.
+  since 0309), so it reads nothing the server's thread may change. Since engine/patches/0629 it also gets the local
+  player's unit id and the level's top corner in sub-tiles, so a `missile.move` behaviour running on the client can have
+  the map mark squares for its owner alone. Diablo II's automap text (the level's name) stays.
   The Darkening's levels give Diablo's map.
 - **Not yet:** the automap of a place drawn from a map (Old Tristram has Diablo II's).
 
@@ -1551,6 +1553,9 @@ types he may hold (itemtypes.txt codes); with a shield among them he takes one-h
 let him block with his shield's own chance. In monstats2.txt list each piece's looks (`LGv` "hvy,med"). As with the shipped five, he always has the
 first head, body, weapon and shield, and of every other piece one at random whenever the game makes him, whatever he wears. Only the names in compcode.txt work there; `fileAliases` can point one at any art. His portrait is
 pettype.txt's: on the row `hireable`, `mclass4` (the free one of four) with his monstats.txt Id and `micon4` with a file of data\global\ui\Hireables.
+
+**Items with no affixes named** (engine/patches/0546-unnamed-affixes.patch): a magic or rare `IblisMonsterDrop` with neither a prefix nor a suffix named gets those
+the game rolls for its level, as a monster's drop does. Before 0546 such a rare had none, and such a magic item only a suffix. Name one, and it has only what is named.
 
 **Diablo II's trade window for a mod's townsperson** (engine/patches/0290-mod-traders.patch), from a `quest.event`
 behaviour, such as a row of the box above. `TradeBegin(npcId)` empties the player's own stock at him, `TradeAdd(&item,
@@ -1904,6 +1909,60 @@ quest log, and may move the shipped ones on their page:
   tell)`: not begun, begun, finishing (it burns when the player next opens the page) or done; the page's text; what the
   page's speech button shows and plays again; and whether the quest log button comes up. Send every quest at the join.
 
+### Arenas
+
+`"arena": true` on a place (engine/patches/0544-arena.patch) makes it one where a player fights and risks nothing:
+
+- **Nobody dies there.** A blow that would kill a player leaves him whole instead, cured of poison and curses, and tells the mod with an
+  `IBLIS_QUEST_FELL` event; where he goes next is the behaviour's to say (`UserTravel`). Nothing of a death happens: no body, no lost gold or
+  experience, and a hardcore character lives.
+- **A hireling who falls** is back at his employer's side, whole and unpaid, two seconds after the player has left. A game left before that saves him alive.
+- **Nothing is earned.** Kills give no experience. Gold and items are the mod's part: give the monsters no treasure there.
+- **The monsters come.** They know where the players are, walls or not, up to 160 sub-tiles away, and walk to the nearest one from beyond 14.
+
+Give its level `SaveMonsters` 0 and no town portals, and a way out of its own (a fixture with a `quest.event`). A behaviour runs the fight with:
+
+- `QuestTimer(nFrames, nTag)`: an `IBLIS_QUEST_TIMER` event for the player that many frames on, `nExit` the tag
+- `QuestSpawnAt(szMonster, nX, nY, nLevel)`: a monster or superunique on a sub-tile, of any level; its unit id
+- `QuestMonster(nUnitId, bRemove)`: whether that one is still alive, or takes it away with no kill
+- `QuestEnemies(nLevelId, bRemove)`: how many enemies are alive in a level, followers and raised ones too, or takes them all away
+
+These four work in any place, arena or not. Iblis: Unearthed's `native/arena.h` is an example.
+
+### Duels
+
+`"duel": true` on a place that is an `"arena"` (engine/patches/0547-duels.patch) sets its players against each other:
+
+- **They are hostile there.** While two players are both in it each is hostile to the other, by Diablo II's own mark, so every client, pet, missile and
+  aura treats them so, whatever their levels. Once one is out of it, their marks are as they were before. Players in one party leave it, as when one declares hostility.
+- **Nobody dies**, as in any arena. The `IBLIS_QUEST_FELL` event's `nUnitId` is the player whose blow it was, or whose pet's or missile's; 0 for a monster's.
+- `UserPlace(nX, nY)` sets the event's player on the open ground nearest a sub-tile of the level he is in: where he begins, and begins again.
+- `QuestPlayerLevel(nPlayerId)`: the level a player of the game is in, 0 once he has left it: nobody tells a behaviour that a player has gone.
+
+Score, time and who won are the behaviour's. Iblis: Unearthed's `native/duel.h` is an example.
+
+### Borrowed characters
+
+A `quest.event` behaviour can lend the player another character for a while (engine/patches/0545-borrowed-character.patch), in a game of one player's own:
+
+- `UserBorrow(nClass, szName, &note, size)` saves and leaves his game as Save and Exit does, and begins one of a new character of that class, in Normal,
+  with no menus between. `szName` is 1 to 15 letters. It returns 0 when it can't: in a TCP/IP game, or when one is borrowed already.
+- **Nothing of the player's is in that character's reach.** Everything of its game (its save, map, shared stash, the mods' state) is in `Borrowed` in the
+  profile's save folder, which is emptied before and after. The engine only touches that folder while its own mark, `borrowed character.txt`, is in it.
+  The player's key bindings are copied.
+- `UserBorrowed(&note, max)` reads the mod's note in that game (its size; 0 when the game isn't a borrowed character's), and `UserBorrowNote` writes it anew.
+- `UserBorrowEnd()` ends it, and the player's own character's game begins again. Left by Save and Exit it leads to the menus. Either way the character is gone.
+- `UserBorrowBack(&note, max)` gives the note, once, in the first game of the player's own character after that. It isn't kept when the game is closed.
+- `UserLevel(nLevel)` raises a player to a level with the points and life of it, for a character that has to start with more than one.
+- `ClassInfo(nClass, &info)` tells the classes there are, the mods' after Diablo II's seven: the name, the mod, the class it is made on. `ClassBases(nClass, slot, level, bases,
+  max)` lists the bases one may use in a slot at a level, so a mod can outfit a class it has never heard of: those for that class alone are marked, the looks of its
+  `"equip"` are kept to, and each says how much strength and dexterity a new character lacks for it (engine/patches/0549-class-bases.patch).
+
+For a choice of gear, `TradeOpen(IBLIS_TRADE_FREE)` opens a trader's window where nothing costs or brings gold, `TradeAdd` with the same flag puts an item on its
+first page whatever it is, `TradeClear()` takes away what is left, and `TradeClose()` closes the window (engine/patches/0546-unnamed-affixes.patch). Add new items a few frames after a `TradeClear` (`QuestTimer`): the window doesn't show those
+added in the same frame. From a list of the trader's own menu, open the trade without closing the list: the window takes its place.
+Iblis: Unearthed's `native/draft.h` is an example.
+
 ## Fixtures: things in Diablo II's own levels
 
 A mod puts an object, a townsperson or guards in any level, Diablo II's own included, without touching its maps
@@ -1932,7 +1991,7 @@ A mod puts an object, a townsperson or guards in any level, Diablo II's own incl
   (engine/patches/0523-rising-road.patch).
 - **What:** `object` (an objects.txt `Name`) goes on the nearest spot in the room that is clear all round and joined to
   open ground, so never on a ledge; `monster` (a monstats.txt `Id`) stands on the spot itself, as a townsperson does
-  (with `pieces`, on the open ground nearest it), and `state` gives it a states.txt state for good, such as one with only a
+  (with `pieces`, on the open ground nearest it; where a brazier or a rock has that spot, in front of it rather than hidden behind, 0548), and `state` gives it a states.txt state for good, such as one with only a
   `colorpri` and `colorshift`, a tint (give the monster `restore` 2 in monstats2.txt, or it is gone once nobody is near);
   `guards` appear round it: `count` of a `monster` in each of `packs` packs, or one `superUnique` (superuniques.txt's
   name) with its minions, which 1.14d makes once a game.
@@ -1943,7 +2002,8 @@ A mod puts an object, a townsperson or guards in any level, Diablo II's own incl
 
 A mod's own object needs two things of its tables: rows 573 to 582 of objects.txt are 1.14d's numbers for its random
 shrine and chest spawners, so a mod's objects come after ten empty rows (`Name` dummy, `Token` NU0); and objtype.txt gives
-an object its art token by the same row number, so it gets the same rows.
+an object its art token by the same row number. A mod needn't fill that in: an object past 1.14d's has the token its own objects.txt row names, whatever the
+load order (engine/patches/0550-object-tokens.patch).
 
 ### Shopkeepers, and who lives in a town's map
 
@@ -2393,7 +2453,11 @@ so that a player walks from one into the other: the outer level has a hole of it
 ```
 
 Cells are 8 x 8 tiles, as the outdoors are laid. `level` is `Act 4 - Diablo 1` and `in` one of `Act 4 - Mesa 1` to `3`: the
-code that lays those is the only one that knows of insets.
+code that lays those is the only one that knows of insets. Or both are a mod's own, in one act of its own
+(engine/patches/0733-chaos-sanctuary.patch): `level` one of `LevelType` 28 and `DrlgType` 3 with a `"dungeons"` entry `"like"` "Act 4 - Diablo 1",
+and `in` a wilderness of `LevelType` 27. levels.txt must put the first at its place in the second, and name each in the other's `Vis` with a
+`Warp` of -1. In a mode its seals, their guards and Diablo are the campaign's, count for none of its quests, and Diablo's death opens a
+portal to the level's `"townPortal"`. A `Vis1` of the outer level would open the stair of its waypoint's piece, so take another.
 
 - `at` is the inner level's corner, in the outer one's cells. At least one cell of the outer level stays on every side. The
   outer level's size is its levels.txt `SizeX` and `SizeY`; the outdoors may be up to 1024 cells (32 x 32), where 1.14d has 256.
@@ -2405,7 +2469,7 @@ code that lays those is the only one that knows of insets.
 - `ruins` places the outer level's ruins and pits so many times over, for one larger than 1.14d's.
 - `noLava` takes the inner level's lava away, with the fires that stood on it: nothing is drawn there, and nobody walks
   there. `keep` is a circle [x, y, radius] of tiles whose lava stays; `earth` is [x, y, width, height] each, in tiles, where
-  it becomes ground to walk on.
+  it becomes ground to walk on, within `keep` too (0733).
 - `floors` changes floor tiles of the inner level for others of its sets: [x, y, style, sequence] each, x and y in tiles, the
   uppermost floor there (engine/patches/0513-pieces-near.patch).
 - `walls` puts wall tiles over the seam: [x, y, orientation, style, sequence] each, x and y in tiles, the rest as in the tile
@@ -2568,6 +2632,14 @@ melee blow reaches, for `nPercent` of what the weapon does, each rolled to hit f
 **Beside whom he strikes, at once** (engine/patches/0625): while a player is in a state with the states.txt column **`DashStrikes`**, a skill of a melee blow's reach (skills.txt `range`
 h2h; the plain attack without a bow) used on an enemy up to that many sub-tiles off, with no wall or door between, sets him beside it instead of having him walk there, and the blow falls. **`DashMissile`**, a missiles.txt
 row's name, is laid on every sub-tile of the way. Skills of no reach of their own (`none`) and those that shoot stay as they are.
+
+**A unit nothing harms** (engine/patches/0626): while the itemstatcost.txt stat **`state_unharmed`** is above 0 on a unit (a state gives it), no hit of another unit's, blow, missile or spell,
+takes life or mana from him, chills, stuns, poisons, staggers or throws him back, and nothing answers it as a hit. What a skill of his own costs him still counts. Poison and the like already on
+him go on, and curses still take: end the first with `SkillStateSooner`, and give him `curse_resistance` 100 against the second. `state_untouched` (0611) is its lesser: blows and arrows alone.
+
+**The fallen raised** (engine/patches/0628): `SkillRaise(nX, nY, nRange, nLifePercent, nManaPercent, ...)`, from a player's `skill.cast` behaviour, has the dead player nearest that point stand up
+where he fell, if he is in the caster's level, no enemy of his and hasn't pressed Escape yet. What his body held and the experience in it are his again, as when he finds it. A hardcore player stays dead. With no player there the
+caster's own dead mercenary comes back beside him, as a hirer brings one back but without the gold. It tells who and where he is, so the behaviour can go on with him (a state, a missile), and returns 0 with no one to raise.
 
 **A unit made of light** (engine/patches/0619): while a unit is in a state with the states.txt column **`LightRamp`**, 2 to 8 colours from dark to bright (`"4,12,76;120,130,250;255,255,255"`), its
 picture is drawn in those colours by its own brightness, whatever it wears, at full light. The brightness runs through it in waves, a little over a second each, and it glows about its edge
@@ -2736,6 +2808,23 @@ before 0416 (beside the profile's saves) became the stash of the first load orde
 - The art is the mod's: `ui\panel\StashTabs` (D2R's legacy buyselltabs), `SharedStash` (additionalstash) and
   `StashNav` (buysellbtn); the tab and page names are the mod's strings `personal`, `shared` and `SharedStashPage`,
   else D2R's English. The Resurrected tool's `--legacy-ui` copies them.
+
+**In a vault alone** (engine/patches/0542-guild-vault.patch): `"sharedStashIn": "<an objects.txt Name>"` beside `sharedStashPages` opens the
+shared pages only at that object, and every other stash stays Diablo II's own, without tabs. The object's `OperateFn` is 32 and it stands in a town.
+It shows the shared pages alone, in Diablo II's own stash panel with the arrows of its `buysellbtn`, so the mod brings no art. The server gives a
+shared page to nobody who isn't at the vault. In a profile where another mod asks for shared pages without naming an object, every stash has the tabs,
+the vault included. Where there is no shared stash (open and TCP/IP games) the vault opens the character's own stash.
+
+**Trophy case** (engine/patches/0543-trophy-case.patch): `"trophyCase": "<an objects.txt Name>"` beside `sharedStashPages` makes that object show
+copies of up to six items, the same ones to every character of the profile and kind (softcore or hardcore), in Diablo II's own stash panel. Its
+`OperateFn` is 32 and it stands in a town, as a vault does.
+- **Putting one in:** an item put down in the case has a copy made there, and stays on the cursor. Quest items can't be shown.
+- **Taking one down:** one click asks, a second removes the copy for good.
+- **The copies can't leave.** While the case is open the server carries out no command that names one, and of the rest only those that move what is
+  in the player's backpack and what he wears. They are in no save: they are made from `TrophyCaseSoftCoreV2.d2i` or `TrophyCaseHardCoreV2.d2i`, beside
+  the shared stash's file and in its layout (one page), when the case opens, and are gone when it closes.
+- **Its lines** are the mod's strings `TrophyCase` (the title), `TrophyCaseEmpty`, `TrophyCaseFull`, `TrophyCaseCantShow` and `TrophyCaseAsk`, else
+  the engine's English. Where there is no shared stash (open and TCP/IP games) the case opens the character's own stash.
 
 ### Advanced stash
 
@@ -2942,8 +3031,8 @@ its docs/DARKENING.md step D10). The manifest's `"settings"` lists them:
   setting not at its default becomes a line of IblisEngine.ini, `-modsetting iblis-darkening:hellfire=off`, and the
   running game follows the change at once (no restart). Cancel forgets them.
 - **`-modsetting MOD:ID=on|off`** on the command line sets one too (the command line's first wins, then the ini's).
-- **`"needs"`**: a file of the mod's `"convert"` sources; while it is in none of their places the setting is off, and the
-  screen says so and won't turn it on (Hellfire without `hellfire.mpq`).
+- **`"needs"`**: a file of the mod's `"convert"` sources; while it is in none of their places, and the mod's files weren't made from it before, the setting is off, and the
+  screen says so and won't turn it on (Hellfire without `hellfire.mpq`). A list, `["a.mpq", "b.mpq"]`, is met by any one of them.
 - **The mod reads it** with `IblisEngine::ModSetting("MOD:ID")` (1 on, 0 off, -1 no such setting), each time it matters.
   In a game with several players the server's reading is the game's, so the host's settings hold for every player.
   Settings aren't part of the multiplayer lock (E6).
@@ -2966,13 +3055,18 @@ Darkening, from Diablo's and Hellfire's archives; owner, 2026-12-18):
 - `sources` are the files the converter reads. The engine looks for each in the `search` places in order: a folder of
   the game's (`""` the game's own folder), or a folder a registry value under HKEY_LOCAL_MACHINE names (read as a
   32-bit and then a 64-bit program sees it), with an optional `folder` inside it. A missing source stops the game
-  with where it looked; an `optional` one is left out, and the converter is told.
+  with where it looked; an `optional` one is left out, and the converter is told. A source's `"name"` is what the player is told it is
+  ("Diablo II: Resurrected" for `.build.info`); without one, its file.
+- **An `optional` source that is there but no use** (another version, damaged): the converter calls the host's `Skip` and makes the rest. A setting that
+  `needs` it is off, and the converter tries again once that file has changed.
 - The cache is `%LOCALAPPDATA%\IblisEngine\Converted\<mod>-<version>\`. When it isn't complete, at start, before
   any native library loads or the game reads a file, the engine loads `library`, shows a small window with a bar, and
   calls its export `IblisModConvert` with an `IblisConvertHost` (engine/include/IblisModApi.h): the sources' paths, the
   mod's own files, writing a file into the cache (whole or not at all), progress, whether the player closed the
   window, and a log (`convert.log` in the cache; ModLog.txt with -modlog). Closing the window stops it; what was made
   stays, and the next start carries on. A failure stops the game with the converter's log.
+- **An `optional` source added later:** the cache remembers which sources it was made from. When one it didn't have is there at a later start, the
+  converter runs once more, with it. One it did have can be taken away again: nothing is made anew, and a setting that `needs` it stays on.
 - Once made, the cache is served as a folder behind the mod's own files: a file the mod holds wins, then the cache.
   `version` names the cache, so a mod changes it when its converter or what it makes changes (the Darkening's is a
   checksum of its converter and recipe) and the player's cache is made afresh; old caches are left as they are.

@@ -1,0 +1,166 @@
+diff -ruN a/Source/D2Client/UI/inv.cpp b/Source/D2Client/UI/inv.cpp
+--- a/Source/D2Client/UI/inv.cpp	2026-12-27 10:26:13.939783417 -0800
++++ b/Source/D2Client/UI/inv.cpp	2026-12-27 10:26:39.079019182 -0800
+@@ -4901,10 +4901,22 @@
+ static D2CelFileStrc* gpIblisSharedStashCel;
+ static D2CelFileStrc* gpIblisStashNavCel;
+ 
++// Iblis Engine (0542): with a mod's "sharedStashIn" the shared pages open only at that object, the vault, which shows them
++// alone: no tabs, Diablo II's own stash panel, and its own arrows (buysellbtn) between the pages. The server tells which was
++// opened, before it opens (event 0x5A type 120, UI/text.cpp).
++extern "C" int IBLIS_ModVaultOnly();   // engine/platform/Mods.cpp
++static int gbIblisVault;
++extern "C" void IBLIS_InvSetVault(unsigned int bVault)
++{
++    gbIblisVault = bVault != 0;
++}
++
+ static int INV_IblisSharedPages()
+ {
+     if (!GAME_IsExpansion() || (GAME_GetConnectionType() != 0 && GAME_GetConnectionType() != 1))
+         return 0;
++    if (IBLIS_ModVaultOnly() && !gbIblisVault)
++        return 0;
+     const int nPages = IBLIS_ModSharedStashPages();
+     return nPages > 16 ? 16 : nPages;
+ }
+@@ -4995,6 +5007,15 @@
+ static void INV_IblisLoadStashCels()
+ {
+     char szPath[0x104];
++    if (IBLIS_ModVaultOnly())   // 0542
++    {
++        if (!gpIblisStashNavCel)
++        {
++            SStrPrintf(szPath, sizeof(szPath), "%s\\ui\\panel\\buysellbtn", gszDataGlobal);
++            gpIblisStashNavCel = ARCHIVE_LoadClientCellFile(szPath, 0);
++        }
++        return;
++    }
+     if (!gpIblisStashTabsCel)
+     {
+         SStrPrintf(szPath, sizeof(szPath), "%s\\ui\\panel\\StashTabs", gszDataGlobal);
+@@ -5331,11 +5352,11 @@
+ static void INV_IblisDrawStashTabs(D2GfxDataStrc* pContext)
+ {
+     const int nPages = INV_IblisSharedPages();
+-    if (!nPages || !gpIblisStashTabsCel)
++    if (!nPages || (!gpIblisStashTabsCel && !IBLIS_ModVaultOnly()))
+         return;
+     const int nTop = INV_IblisStashTop();
+     const int nOldFont = D2Win_10127_SetFont(0);
+-    const int nTabs = INV_IblisStashTabCount(), nShown = INV_IblisShownStashTab();
++    const int nTabs = IBLIS_ModVaultOnly() ? 0 : INV_IblisStashTabCount(), nShown = INV_IblisShownStashTab();   // 0542: the vault has none
+     static const char* const aKeys[5] = { "personal", "shared", "gems", "materials", "runes" };
+     static const wchar_t* const aNames[5] = { L"Personal", L"Shared", L"Gems", L"Materials", L"Runes" };
+     for (int i = 0; i < nTabs; ++i)
+@@ -6477,7 +6498,7 @@
+         CUNIT_ForEachObject(INV_RecordStashUnitId);
+         gnInvPanelMode = 12;
+         if (INV_IblisSharedPages())
+-            INV_IblisSelectStashTab(0);   // Iblis Engine: the stash opens on its personal page (0113)
++            INV_IblisSelectStashTab(IBLIS_ModVaultOnly() ? 1 : 0);   // Iblis Engine: the stash opens on its personal page (0113), the vault on its first (0542)
+         GAME_ResetMouseState();
+         gButtonA = 0;
+         gButtonB = 0;
+@@ -6526,6 +6547,7 @@
+     }
+     INV_IblisFreeStashCels();   // Iblis Engine (0113)
+     gnIblisStashTab = 0;
++    gbIblisVault = 0;   // 0542
+ }
+ 
+ // 0x00489F50
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-27 10:26:13.941269158 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-27 10:26:39.077157882 -0800
+@@ -2325,6 +2325,7 @@
+     TEXT_PrintChatLine(wszBuffer, 4);
+ }
+ extern "C" void IBLIS_InvSetSharedGold(unsigned int nGold);
++extern "C" void IBLIS_InvSetVault(unsigned int bVault);   // Iblis Engine: UI/inv.cpp (0542)
+ extern "C" void IBLIS_InvSetAdvStashCount(unsigned int nParam);   // Iblis Engine: UI/inv.cpp (0210)
+ extern "C" void IBLIS_InvSetAdvStashCube(unsigned int nHasCube);   // Iblis Engine: UI/inv.cpp (0211)   // Iblis Engine: UI/inv.cpp (0115)
+ 
+@@ -2528,6 +2529,11 @@
+         IBLIS_InvSetAdvStashCount(pPacket->dwParam);   // Iblis Engine: an advanced stash slot's count (UI/inv.cpp, 0210)
+         return;
+     }
++    if (pPacket->nType == 120)
++    {
++        IBLIS_InvSetVault(pPacket->dwParam);   // Iblis Engine: the stash about to open is the vault (UI/inv.cpp, 0542)
++        return;
++    }
+     if (pPacket->nType == 98)
+     {
+         IBLIS_InvSetSharedGold(pPacket->dwParam);   // Iblis Engine: the shared stash's gold (UI/inv.cpp, 0115)
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-27 10:26:13.615683818 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-27 10:26:39.063688480 -0800
+@@ -2644,6 +2644,7 @@
+     return nHandled;
+ }
+ 
++extern "C" int IBLIS_ObjectIsVault(D2UnitStrc* pObject);   // Iblis Engine: PLAYER/PlrTrade.cpp (0542)
+ // Iblis Engine: the quest.event behaviours (docs/QUESTS.md Q2; engine/patches/0117)
+ extern "C" int IBLIS_ModHasQuestEvents();
+ extern "C" void IBLIS_GameQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pAt, int nEvent, int nPreviousLevelId, int nExit,
+@@ -2666,7 +2667,7 @@
+         }
+ 
+         D2InventoryStrc* pInventory = pPlayer->pInventory;
+-        if (INVENTORY_GetCursorItem(pInventory) && nClassId != OBJECT_STASH)
++        if (INVENTORY_GetCursorItem(pInventory) && nClassId != OBJECT_STASH && !IBLIS_ObjectIsVault(pObject))   // Iblis Engine (0542)
+         {
+             return 0;
+         }
+diff -ruN a/Source/D2Game/PLAYER/PlrTrade.cpp b/Source/D2Game/PLAYER/PlrTrade.cpp
+--- a/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-27 10:26:13.944750886 -0800
++++ b/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-27 10:26:39.062412953 -0800
+@@ -287,9 +287,18 @@
+ }
+ 
+ // 0x00564CD0
++// Iblis Engine (0542): an object of a mod's that the shared stash pages open at ("sharedStashIn", engine/platform/Mods.cpp)
++extern "C" int IBLIS_ModIsVault(const char* szObject);
++extern "C" int IBLIS_ModVaultOnly();
++extern "C" void IBLIS_SendStashEvent(D2UnitStrc* pPlayer, int nType, unsigned int nParam);   // GAME/Clients.cpp
++extern "C" int IBLIS_ObjectIsVault(D2UnitStrc* pObject)
++{
++    D2ObjectsTxt* pTxt = pObject && pObject->dwUnitType == UNIT_OBJECT ? UNITS_GetObjectTxtRecordFromObject(pObject) : 0;
++    return pTxt && IBLIS_ModIsVault((const char*)pTxt);   // the Name is its first field
++}
+ int __fastcall OBJECTS_OperateFunction32_Bank(D2ObjOperateFnStrc* pOp, int nOperate)
+ {
+-    if (pOp->nObjectIdx == OBJECT_STASH)
++    if (pOp->nObjectIdx == OBJECT_STASH || IBLIS_ObjectIsVault(pOp->hObject))
+     {
+         D2ActiveRoomStrc* pPlayerRoom = UNITS_GetRoom(pOp->hPlayer);
+         if (pPlayerRoom && DUNGEON_IsRoomInTown(pPlayerRoom))
+@@ -298,6 +307,8 @@
+             if (pObjectRoom && DUNGEON_IsRoomInTown(pObjectRoom))
+             {
+                 SUNIT_SetInteractInfo(pOp->hPlayer, UNIT_OBJECT, !pOp->hObject ? -1 : pOp->hObject->dwUnitId);
++                if (IBLIS_ModVaultOnly())
++                    IBLIS_SendStashEvent(pOp->hPlayer, 120, IBLIS_ObjectIsVault(pOp->hObject));   // Iblis Engine (0542): before the panel opens
+                 D2GAME_PACKETS_SendPacket0x77_Ui(UnitGetClient(pOp->hPlayer, ".\\PLAYER\\PlrTrade.cpp", 101), UPDATEUI_OPENSTASH);
+                 ITEMMODE_RebuildBookScrollSkillQuantities(pOp->pGame, pOp->hPlayer);
+             }
+@@ -324,7 +335,7 @@
+     int nUnitType;
+     int nGUID;
+     D2UnitStrc* pObject = SUNIT_GetServerUnit(pGame, 2, nUnitGUID);
+-    if (!pObject || pObject->dwClassId != OBJECT_STASH)
++    if (!pObject || (pObject->dwClassId != OBJECT_STASH && !IBLIS_ObjectIsVault(pObject)))   // Iblis Engine (0542)
+     {
+         return;
+     }
+@@ -344,6 +355,8 @@
+     switch (nButton)
+     {
+     case IBLIS_STASH_TAB_BUTTON:
++        if (nGold && IBLIS_ModVaultOnly() && !IBLIS_ObjectIsVault(pObject))
++            break;   // Iblis Engine (0542): the shared pages are the vault's alone, whatever the client asks
+         IBLIS_StashSelectTab(pGame, pPlayer, nGold);   // Iblis Engine: D2R's Personal and Shared tabs (0113)
+         break;
+     case IBLIS_STASH_ADV_DEPOSIT:
