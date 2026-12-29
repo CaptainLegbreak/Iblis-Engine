@@ -1,0 +1,52 @@
+diff -ruN a/Source/D2Client/UI/automap.cpp b/Source/D2Client/UI/automap.cpp
+--- a/Source/D2Client/UI/automap.cpp	2026-12-29 14:38:05.493565849 -0800
++++ b/Source/D2Client/UI/automap.cpp	2026-12-29 14:38:02.325371040 -0800
+@@ -2096,9 +2096,21 @@
+     AUTOMAP_InsertAutomapCell(pCell, ppRoot);
+ }
+ 
++// Iblis Engine (0734): the seed a game's minimap is kept under. A mod's game mode has the campaign's own seed and its layers' numbers, so
++// what a hero had seen of the one was drawn on the other: a mode's is kept under another. The player is gone as the last layer is written
++#include "IblisMode.h"
++static unsigned int AUTOMAP_FileSeed()
++{
++    static int bMode;
++    if (D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit())
++        bMode = IBLIS_ModModeOfAct(pPlayer->nAct) != 0;
++    return bMode ? gpAutomapRecord->nGameSeed ^ 0x4D4F4445 : gpAutomapRecord->nGameSeed;
++}
++
+ // 0x00457F40
+ void* __cdecl AUTOMAP_OpenAutomapFile()
+ {
++    const auto nSeed = AUTOMAP_FileSeed();   // Iblis Engine (0734)
+     char szSavePath[0x104] = { 0 };
+     char szFileName[0x104] = { 0 };
+     char szAccountPath[0x104] = { 0 };
+@@ -2143,7 +2155,7 @@
+     {
+         tHeader.nVersion = 12;
+         tHeader.nNext = 1;
+-        tHeader.nSeeds[0] = gpAutomapRecord->nGameSeed;
++        tHeader.nSeeds[0] = nSeed;
+         for (int i = 0; i < 4; ++i)
+         {
+             sprintf(szFileName, "%s%s.ma%d", szSavePath, gszClientCharName, i);
+@@ -2155,7 +2167,7 @@
+     {
+         for (nIndex = 0; nIndex < 4; ++nIndex)
+         {
+-            if (tHeader.nSeeds[nIndex] == gpAutomapRecord->nGameSeed)
++            if (tHeader.nSeeds[nIndex] == nSeed)
+             {
+                 break;
+             }
+@@ -2168,7 +2180,7 @@
+ 
+         nIndex = tHeader.nNext;
+         tHeader.nNext = (nIndex + 1) % 4;
+-        tHeader.nSeeds[nIndex] = gpAutomapRecord->nGameSeed;
++        tHeader.nSeeds[nIndex] = nSeed;
+         sprintf(szFileName, "%s%s.ma%d", szSavePath, gszClientCharName, nIndex);
+         FOG_DeleteFileA(szFileName);
+     }
