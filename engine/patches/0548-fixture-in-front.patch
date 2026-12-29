@@ -1,0 +1,17 @@
+diff -ruN a/Source/D2Game/Unknown_0054DAC0.cpp b/Source/D2Game/Unknown_0054DAC0.cpp
+--- a/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-28 22:33:45.315600871 -0800
++++ b/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-28 22:33:43.614065268 -0800
+@@ -1192,6 +1192,13 @@
+             if (tFixture.nPieces)   // 0509: a map piece's middle may be lava or rock
+             {
+                 D2GAME_FixtureSpot(pRoom, &tRoom, nX, nY, &tSpot);
++                // Iblis Engine (0548): the middle is taken, by a brazier or a rock, and the nearest open spot is behind it on the screen: in front of it instead
++                if (tSpot.nX + tSpot.nY < nX + nY)
++                {
++                    D2CoordStrc tFront = tSpot;
++                    if (D2GAME_FixtureSpot(pRoom, &tRoom, nX + 4, nY + 4, &tFront) && tFront.nX + tFront.nY > nX + nY)
++                        tSpot = tFront;
++                }
+             }
+             D2UnitStrc* pMonster = nMonsterId >= 0 ? IBLIS_SpawnPlannedMonster(pGame, pRoom, tSpot.nX, tSpot.nY, nMonsterId) : 0;
+             bMonster = pMonster != 0;
