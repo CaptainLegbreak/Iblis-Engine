@@ -1,0 +1,89 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp
+@@ -2351,6 +2351,9 @@
+ static D2UnitStrc* gpIblisWornPlayer;
+ static D2UnitStrc* gpIblisWornTarget;
+ static int gnIblisWornStat;
++static D2DamageStrc* gpIblisWornBlow;   // the hit a HIT behaviour is asked about (0639)
++static int gnIblisWornPoison;           // what they add to it: 256ths in all, and over how many frames
++static int gnIblisWornPoisonLen;
+ 
+ static int IBLIS_WornCursed(D2UnitStrc* pUnit)
+ {
+@@ -2465,19 +2468,70 @@
+     return 0;
+ }
+ 
++// Iblis Engine (engine/patches/0639): the hit a HIT behaviour is asked about poisons as well
++extern "C" int IBLIS_WornPoison(int nDamage, int nFrames)
++{
++    if (!gpIblisWornBlow || !gpIblisWornPlayer || !gpIblisWornTarget || nDamage <= 0 || nFrames <= 0)
++        return 0;
++    gnIblisWornPoison += nDamage;
++    gnIblisWornPoisonLen = WORN_MAX(gnIblisWornPoisonLen, nFrames);
++    return 1;
++}
++
++// That poison as SUNITDMG_CalculateTotalDamage takes a blow's own, which it has passed by now: the skills that better poison, less on a player, his
++// immunity, resistance and what pierces it. With poison in the blow already they go on together for the longer time, all their damage kept
++static void IBLIS_WornPoisonAdd(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pDefender, D2DamageStrc* pDamage)
++{
++    D2DamageStrc tPoison;
++    memset(&tPoison, 0, sizeof(tPoison));
++    const int nMore = STATLIST_UnitGetStatValue(pAttacker, STAT_PASSIVE_POIS_MASTERY, 0);
++    tPoison.dwPoisDamage = gnIblisWornPoison + DATATBLS_ApplyRatio(gnIblisWornPoison, nMore, 100);
++    tPoison.dwPoisLen = gnIblisWornPoisonLen;
++    Context c;
++    memset(&c, 0, sizeof(c));
++    c.game = pGame;
++    c.difficulty = DATATBLS_GetDifficultyLevelsTxtRecord(pGame->nDifficulty);
++    c.attacker = pAttacker;
++    c.defender = pDefender;
++    c.damage = &tPoison;
++    c.defenderFlag = pDefender->dwUnitType == UNIT_MONSTER && !MONSTERS_GetHirelingTypeId(pDefender);
++    tPoison.dwPoisDamage = DATATBLS_ApplyRatio(tPoison.dwPoisDamage, SUNITDMG_GetDamageReductionShift(&c), 100);
++    SUNITDMG_ApplyFreezeDurationModifiers(&c);
++    const int nDamageAt = (int)((char*)&tPoison.dwPoisDamage - (char*)&tPoison), nLengthAt = (int)((char*)&tPoison.dwPoisLen - (char*)&tPoison);
++    for (int i = 0; i < 12; ++i)
++        if (gVar_00732980_Records[i].damageOffset == nDamageAt || gVar_00732980_Records[i].damageOffset == nLengthAt)
++            SUNITDMG_ApplyResistancesAndAbsorb(0, &c, &gVar_00732980_Records[i]);
++    if (tPoison.dwPoisDamage <= 0 || tPoison.dwPoisLen <= 0)
++        return;
++    int nLen = tPoison.dwPoisLen, nAll = tPoison.dwPoisDamage;
++    if (pDamage->dwPoisDamage > 0 && pDamage->dwPoisLen > 0)
++    {
++        nAll += pDamage->dwPoisDamage * pDamage->dwPoisLen;
++        nLen = WORN_MAX(nLen, (int)pDamage->dwPoisLen);
++    }
++    pDamage->dwPoisDamage = WORN_MAX((nAll + nLen / 2) / nLen, 1);
++    pDamage->dwPoisLen = nLen;
++}
++
+ // A landed hit's damage, whole and by its parts, scaled by what its attacker and its defender wear
+ static void IBLIS_WornHit(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pDefender, int bMissile, D2DamageStrc* pDamage)
+ {
+     if (!(pDamage->wResultFlags & 1) || pAttacker == pDefender)
+         return;
+     int nPercent = 100;
++    gnIblisWornPoison = gnIblisWornPoisonLen = 0;
++    gpIblisWornBlow = pDamage;
+     IBLIS_WornEvent(pGame, pAttacker, IBLIS_WORN_HIT, pDefender, bMissile, pDamage->dwDmgTotal, &nPercent, 0);
++    gpIblisWornBlow = 0;
+     IBLIS_WornEvent(pGame, pDefender, IBLIS_WORN_STRUCK, pAttacker, bMissile, pDamage->dwDmgTotal, &nPercent, 0);
+-    if (nPercent == 100)
+-        return;
+-    int* apParts[] = { &pDamage->dwDmgTotal, &pDamage->dwPhysDamage, &pDamage->dwPoisDamage, &pDamage->dwBurnDamage };
+-    for (int i = 0; i < 4; ++i)
+-        *apParts[i] = DATATBLS_ApplyRatio(*apParts[i], nPercent, 100);
++    if (nPercent != 100)
++    {
++        int* apParts[] = { &pDamage->dwDmgTotal, &pDamage->dwPhysDamage, &pDamage->dwPoisDamage, &pDamage->dwBurnDamage };
++        for (int i = 0; i < 4; ++i)
++            *apParts[i] = DATATBLS_ApplyRatio(*apParts[i], nPercent, 100);
++    }
++    if (gnIblisWornPoison > 0)
++        IBLIS_WornPoisonAdd(pGame, pAttacker, pDefender, pDamage);   // (0639) whole, however hard the blow
+ }
+ 
+ // Iblis Engine (engine/patches/0626): a unit nothing harms, while a mod's itemstatcost.txt stat `state_unharmed` is his (a state gives it), as
