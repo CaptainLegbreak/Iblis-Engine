@@ -2323,6 +2323,13 @@ its first area is `"like"` "Act 3 - Kurast 1", "2" or "3".
 - Levels `"like"` "Act 3 - Sewer 1" and "2", of `LevelType` 25, are the Kurast Sewers: `Vis0` to `Vis3` with `Warp` 58, 59, 58 and 59 are the ways up to two districts, `Vis4` with `Warp4` 60 the stairs the lever
   opens. Give the first `Merge` 800 in lvlmaze.txt, as Act III's has.
 
+**The causeway, Travincal and the Durance of Hate** (engine/patches/0731-travincal.patch). A district whose first area is `"like"` "Act 3 - Kurast 4" or "Act 3 - Travincal" has no wall and no houses: `"set"` lays
+Diablo II's own pieces.
+
+- The causeway is 652, 6 by 2 blocks, its temples' doors `Vis2` and `Vis3`. Travincal is 653 to 658, 8 by 8, from the north-west in two rows; the way down is `Vis0` with `Warp0` 64, the waypoint is in 656.
+- Levels `"like"` "Act 3 - Mephisto 1" to "3" are the Durance: its waypoint, its ways, and Mephisto. The third is a preset, `Act3/Travincal/MephComp.ds1`.
+- In a mod's game mode any blow breaks the Compelling Orb, once Ismail Vilehand, Geleb Flamefinger and Toorc Icefist are dead. Mephisto's gate leads to the level's `"townPortal"`, or else the mode's town.
+
 ## Dungeons: a mod's own Den of Evil
 
 The manifest's `"dungeons"` (engine/patches/0706-dungeons-waypoints.patch) makes a mod's maze or preset level as one of Diablo II's is:
