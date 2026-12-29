@@ -1,0 +1,63 @@
+diff -ruN a/Source/D2Common/DATATBLS/ObjectsTbls.cpp b/Source/D2Common/DATATBLS/ObjectsTbls.cpp
+--- a/Source/D2Common/DATATBLS/ObjectsTbls.cpp	2026-12-29 11:14:07.177385323 -0800
++++ b/Source/D2Common/DATATBLS/ObjectsTbls.cpp	2026-12-29 11:04:40.269779791 -0800
+@@ -20,6 +20,8 @@
+ #endif
+ extern "C" void* __cdecl memset(void* pDst, int nValue, D2_SIZE_T nSize);                                // 0x00681EF0
+ 
++extern "C" void IBLIS_ObjectToken(int nObject, int nObjects, const char* szToken);   // Iblis Engine: TokTbls.cpp (0550)
++
+ // 0x0063F690
+ void __fastcall DATATBLS_LoadObjectsTxt(void* hArchive)
+ {
+@@ -197,6 +199,7 @@
+         {
+             pObjectsTxtRecord->dwFrameCnt[j] <<= 8;
+         }
++        IBLIS_ObjectToken(i, gnObjectsTxtRecordCount, (const char*)pObjectsTxtRecord->szToken);   // Iblis Engine: TokTbls.cpp (0550)
+     }
+ }
+ 
+diff -ruN a/Source/D2Common/DATATBLS/TokTbls.cpp b/Source/D2Common/DATATBLS/TokTbls.cpp
+--- a/Source/D2Common/DATATBLS/TokTbls.cpp	2026-12-29 11:14:05.947086007 -0800
++++ b/Source/D2Common/DATATBLS/TokTbls.cpp	2026-12-29 11:14:05.454520592 -0800
+@@ -111,6 +111,39 @@
+     gObjModeDataTables.nObjModeTypeTxtRecordCount = nTotal;
+ }
+ 
++#ifndef D2_SIZE_T
++#define D2_SIZE_T unsigned int
++#endif
++extern "C" void* __cdecl memset(void* pDst, int nValue, D2_SIZE_T nSize);                                // 0x00681EF0
++
++// Iblis Engine (0550): objtype.txt gives an object its art token by its row, and a mod that brings the whole table and one that adds rows to it
++// don't have to agree with objects.txt's order. So each object past 1.14d's 573 has the token its own objects.txt row names, in place of another's or of
++// none: szToken is that of object nObject of nObjects, two letters.
++extern "C" void IBLIS_ObjectToken(int nObject, int nObjects, const char* szToken)
++{
++    const int nTypes = (int)(gObjModeDataTables.pObjMode - gObjModeDataTables.pObjType);
++    if (nObject < 573 || !szToken[0] || !szToken[1])
++        return;
++    if (nTypes < nObjects)      // the modes come after the types: more room for these
++    {
++        const int nModes = (int)gObjModeDataTables.nObjModeTypeTxtRecordCount - nTypes;
++        D2TokRecord* pTxt = (D2TokRecord*)FOG_AllocPool(0, sizeof(D2TokRecord) * (nObjects + nModes), ".\\DATATBLS\\TokTbls.cpp", 148, 0);
++        TBL_ASSERT(pTxt, 149);
++        memset(pTxt, 0, sizeof(D2TokRecord) * (nObjects + nModes));
++        memcpy(pTxt, gObjModeDataTables.pObjType, sizeof(D2TokRecord) * nTypes);
++        memcpy(pTxt + nObjects, gObjModeDataTables.pObjMode, sizeof(D2TokRecord) * nModes);
++        FOG_FreePool(0, gObjModeDataTables.pObjModeTypeTxt, ".\\DATATBLS\\TokTbls.cpp", 148, 0);
++        gObjModeDataTables.pObjModeTypeTxt = pTxt;
++        gObjModeDataTables.pObjType = pTxt;
++        gObjModeDataTables.pObjMode = pTxt + nObjects;
++        gObjModeDataTables.nObjModeTypeTxtRecordCount = nObjects + nModes;
++    }
++    const unsigned int dwTwo = (unsigned char)szToken[0] | (unsigned int)(unsigned char)szToken[1] << 8;
++    D2TokRecord* pType = &gObjModeDataTables.pObjType[nObject];
++    if ((pType->dwToken & 0xFFFF) != dwTwo)
++        pType->dwToken = dwTwo | (gObjModeDataTables.pObjType[1].dwToken & 0xFFFF0000);     // padded as 1.14d's are (row 0 is "NU0")
++}
++
+ // 0x0065ADC0
+ void __fastcall DATATBLS_LoadPlrType_ModeTxt(void* hArchive)
+ {

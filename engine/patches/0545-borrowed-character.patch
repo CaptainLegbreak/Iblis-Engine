@@ -1,0 +1,249 @@
+diff -ruN a/Source/D2Client/GAME/Game.cpp b/Source/D2Client/GAME/Game.cpp
+--- a/Source/D2Client/GAME/Game.cpp	2026-12-27 15:50:41.456999748 -0800
++++ b/Source/D2Client/GAME/Game.cpp	2026-12-27 16:41:42.680756051 -0800
+@@ -2783,6 +2783,8 @@
+     *pY += 8 * (nDX + nDY);
+ }
+ extern "C" void IBLIS_PlayModCinematic(int nCinematic, int bLeave);
++extern "C" int IBLIS_ModBorrowLeaves();   // engine/platform/Mods.cpp (0545)
++void __cdecl USEITEM_LeaveGame(); // 0x004C0D00
+ static int GAME_IblisEndingTick()
+ {
+     if (!gbIblisEnding)
+@@ -4824,6 +4826,11 @@
+     RECORD_ReplayRecords();
+     if (GAME_IblisEndingTick())   // Iblis Engine: Diablo's ending over: its cinematic played, the game left (0174)
+         return 0;
++    if (IBLIS_ModBorrowLeaves())   // Iblis Engine (0545): for a borrowed character's game, or out of it
++    {
++        USEITEM_LeaveGame();
++        return 0;
++    }
+     if (gbLeftButtonDown)
+     {
+         GAME_StartClick();
+diff -ruN a/Source/D2Client/UI/npcmenu.cpp b/Source/D2Client/UI/npcmenu.cpp
+--- a/Source/D2Client/UI/npcmenu.cpp	2026-12-27 15:50:41.444495819 -0800
++++ b/Source/D2Client/UI/npcmenu.cpp	2026-12-27 16:41:42.670503417 -0800
+@@ -3576,8 +3576,9 @@
+     D2UnitStrc* pUnit = CUNIT_FindClientUnit(nNpcId, 1);
+     GAME_ResetMouseState();
+     INV_ResetHover();
++    const int bHisMenu = gtNpcMenu.bInteracting && gtNpcMenu.nInteractNpcId == nNpcId;   // Iblis Engine (0545): the window takes his menu's place
+     UI_CloseUIVars(0, 0);
+-    if (!pUnit || !pUnit->pInventory || gtNpcMenu.bInteracting)
++    if (!pUnit || !pUnit->pInventory || (gtNpcMenu.bInteracting && !bHisMenu))
+     {
+         MSG_SendTwoDwords(0x30, 1, nNpcId);
+         return;
+@@ -3593,7 +3594,7 @@
+     gnIblisTradeFlags = nFlags;
+     gnModMenuAsked = -1;   // Iblis Engine (0540)
+     gtModList.nMenu = -1;
+-    if (!UI_SetUIVar(8, 0, 0))
++    if (!bHisMenu && !UI_SetUIVar(8, 0, 0))
+     {
+         gtNpcMenu.nMenuState = 0;
+         pUnit->dwFlags |= 2;
+diff -ruN a/Source/D2Common/ITEMS/Items.cpp b/Source/D2Common/ITEMS/Items.cpp
+--- a/Source/D2Common/ITEMS/Items.cpp	2026-12-27 15:50:41.395666252 -0800
++++ b/Source/D2Common/ITEMS/Items.cpp	2026-12-27 16:41:42.650616359 -0800
+@@ -6699,8 +6699,11 @@
+ }
+ 
+ // 0x0062FDC0
++extern "C" int gnIblisFreeTrader = -1;   // Iblis Engine (0545): the class of a mod's trader who takes no gold and gives none (TradeOpen, a game of one player's)
+ int __stdcall ITEMS_GetTransactionCost(D2UnitStrc* pUnit, D2UnitStrc* pItem, int nDifficulty, D2BitBufferStrc* pQuestFlags, int nNpcId, int nMode)
+ {
++    if (gnIblisFreeTrader >= 0 && nNpcId == gnIblisFreeTrader)
++        return 0;
+     if (nMode == 3 && IBLIS_IsRecharger(nNpcId))   // Iblis Engine (0539)
+         return IBLIS_ItemRechargeCost(pUnit, pItem, nNpcId);
+     return ITEMS_CalculateTransactionCost(pUnit, pItem, nDifficulty, pQuestFlags, nNpcId, nMode);
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp	2026-12-27 15:50:41.428786958 -0800
++++ b/Source/D2Game/SKILLS/Skills.cpp	2026-12-27 16:41:42.663184619 -0800
+@@ -3980,6 +3980,22 @@
+ 
+ // Iblis Engine 0333: experience for the player: a gain as a kill's (SUNITDMG_AddExperience: his levels as Diablo II
+ // gives them), a loss straight off his experience, down to 0, no level lost (Diablo's Glowing shrine); 1 when done
++unsigned int __stdcall DATATBLS_GetLevelThreshold(int nClass, unsigned int nLevel);
++extern "C" int IBLIS_UserLevel(int nLevel)   // Iblis Engine (0545): raised to it, with its points, whole again
++{
++    if (!gpIblisSkillUnit || !gpIblisSkillGame || gpIblisSkillUnit->dwUnitType != UNIT_PLAYER)
++        return 0;
++    if (nLevel > STATLIST_UnitGetStatValue(gpIblisSkillUnit, STAT_LEVEL, 0))
++    {
++        const unsigned int nNeeds = DATATBLS_GetLevelThreshold(gpIblisSkillUnit->dwClassId, nLevel - 1);   // what ends the level before it
++        const unsigned int nHas = (unsigned int)STATLIST_UnitGetStatValue(gpIblisSkillUnit, STAT_EXPERIENCE, 0);
++        if (nNeeds > nHas)
++            SUNITDMG_AddExperience(gpIblisSkillGame, gpIblisSkillUnit, (int)(nNeeds - nHas));
++    }
++    STATLIST_SetUnitStat(gpIblisSkillUnit, STAT_HITPOINTS, STATLIST_GetMaxLifeFromUnit(gpIblisSkillUnit), 0);
++    STATLIST_SetUnitStat(gpIblisSkillUnit, STAT_MANA, STATLIST_GetMaxManaFromUnit(gpIblisSkillUnit), 0);
++    return STATLIST_UnitGetStatValue(gpIblisSkillUnit, STAT_LEVEL, 0);
++}
+ extern "C" int IBLIS_UserExperience(int nDelta)
+ {
+     if (!gpIblisSkillUnit || !gpIblisSkillGame || gpIblisSkillUnit->dwUnitType != UNIT_PLAYER || !nDelta)
+diff -ruN a/Source/D2Game/UNIT/SUNITNPC.CPP b/Source/D2Game/UNIT/SUNITNPC.CPP
+--- a/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-27 15:50:41.425082943 -0800
++++ b/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-27 16:41:42.662729541 -0800
+@@ -1132,9 +1132,13 @@
+ {
+     D2GameStrc* pGame = 0;
+     D2UnitStrc* pPlayer = IBLIS_SkillUser(&pGame);
+-    if (!pGame || !pPlayer || pPlayer->dwUnitType != UNIT_PLAYER || SUNIT_GetInteractUnit(pGame, pPlayer))
++    if (!pGame || !pPlayer || pPlayer->dwUnitType != UNIT_PLAYER)
+         return 0;
+     D2UnitStrc* pNpc = SUNIT_GetServerUnit(pGame, UNIT_MONSTER, nNpcId);
++    if (pNpc && SUNIT_GetInteractUnit(pGame, pPlayer) == pNpc && !IBLIS_TradeOf(pGame, pPlayer, pNpc, 1))   // Iblis Engine (0545): from a list of his own menu
++        D2GAME_NPC_ResetInteract(pGame, pPlayer, pNpc);
++    if (SUNIT_GetInteractUnit(pGame, pPlayer))
++        return 0;
+     if (!pNpc || !pNpc->pInventory || !IBLIS_TradeInteract(pNpc))
+         return 0;
+     int nUnused;
+@@ -1179,7 +1183,7 @@
+     if (ITEMS_CheckIfStackable(pItem))
+         STATLIST_SetUnitStat(pItem, STAT_QUANTITY, ITEMS_GetTotalMaxStack(pItem), 0);
+     ITEMS_SetItemFlag(pItem, IFLAG_IDENTIFIED, bGamble ? 0 : 1);
+-    int nPage = bGamble ? 0 : SUNITNPC_GetItemStorePage(pItem) & 0xFF;
++    int nPage = bGamble || (nFlags & 4) ? 0 : SUNITNPC_GetItemStorePage(pItem) & 0xFF;   // 4: on the first page, whatever it is (0545)
+     int bPlaced = 0;
+     for (int nTry = 0; nPage != 0xFF && !bPlaced && nTry < 2; ++nTry)
+     {
+@@ -1206,6 +1210,22 @@
+     return 1;
+ }
+ 
++extern "C" int gnIblisFreeTrader;   // D2Common ITEMS/Items.cpp (0545)
++extern "C" int IBLIS_ModSolo();     // engine/platform/Mods.cpp
++// Iblis Engine (0545): what is left of the stock taken away, the window open or not
++extern "C" int IBLIS_TradeClear()
++{
++    D2GameStrc* pGame = 0;
++    D2UnitStrc* pPlayer = IBLIS_SkillUser(&pGame);
++    IblisTradeStrc* pTrade = pGame ? IBLIS_TradeOf(pGame, pPlayer, 0, 0) : 0;
++    D2UnitStrc* pNpc = pTrade ? SUNIT_GetServerUnit(pGame, UNIT_MONSTER, pTrade->nNpc) : 0;
++    if (!pNpc)
++        return 0;
++    while (pTrade->nItems)
++        if (D2UnitStrc* pItem = SUNIT_GetServerUnit(pGame, UNIT_ITEM, pTrade->aItems[--pTrade->nItems].nId))
++            SUNITNPC_AddGambleItem(pPlayer, pNpc, pItem, pGame, pTrade->bOpen);
++    return 1;
++}
+ extern "C" int IBLIS_TradeOpen(int nFlags)
+ {
+     D2GameStrc* pGame = 0;
+@@ -1216,6 +1236,7 @@
+         return 0;
+     pTrade->bOpen = 1;
+     pTrade->nFlags = nFlags;
++    gnIblisFreeTrader = (nFlags & 4) && IBLIS_ModSolo() ? (int)pNpc->dwClassId : -1;   // Iblis Engine (0545)
+     IBLIS_SendEventWithByte(pPlayer, 119, pNpc->dwUnitId, nFlags & 3);   // his client opens the window (UI/npcmenu.cpp) and asks for the stock
+     return 1;
+ }
+@@ -1225,6 +1246,7 @@
+     if (IblisTradeStrc* pTrade = IBLIS_TradeOf(pGame, pPlayer, pNpc, 1))
+     {
+         pTrade->pGame = 0;
++        gnIblisFreeTrader = -1;
+         SUNITPROXY_FreeNpcGamble(pGame, pNpc, pPlayer);
+     }
+ }
+@@ -1724,7 +1746,7 @@
+     if(nCost>(nGold+nStashGold)){SEND_GOLD(12,2085,-1,0);return 0;}
+     D2InventoryStrc* pInventory=pPlayer->pInventory;
+     if(INVENTORY_GetCursorItem(pInventory)){SEND_GOLD(7,2129,-1,0);return 1;}
+-    if(!SUNITNPC_IsPermanentStoreItem(ptGame,pNpc,pItem))bMultibuy=0;
++    if(!SUNITNPC_IsPermanentStoreItem(ptGame,pNpc,pItem) || !nCost)bMultibuy=0;   // Iblis Engine (0545): nor of a free one, which divides by its price
+     if(ITEMSIsA(pItem,22))
+     {
+         int nFree;
+diff -ruN a/Source/Fog/Src/ErrorManager.cpp b/Source/Fog/Src/ErrorManager.cpp
+--- a/Source/Fog/Src/ErrorManager.cpp	2026-12-27 15:50:41.493201220 -0800
++++ b/Source/Fog/Src/ErrorManager.cpp	2026-12-27 16:41:42.712137799 -0800
+@@ -1565,6 +1565,7 @@
+ }
+ 
+ // 0x00407050
++extern "C" int IBLIS_ModBorrowed();   // engine/platform/Mods.cpp (0545)
+ int __fastcall FOG_GetSavePath(char* szPath, int nSize)
+ {
+     char szSavePath[0x104];
+@@ -1622,6 +1623,13 @@
+         nAt += SStrCopy(szPath + nAt, szProfile, nSize - nAt);
+         SStrCopy(szPath + nAt, "\\", nSize - nAt);
+     }
++    if (IBLIS_ModBorrowed())   // Iblis Engine (0545): a borrowed character's, apart from the player's own
++    {
++        const unsigned int nUsed = (unsigned int)strlen(szPath);
++        if (nUsed + 11 > (unsigned int)nSize)
++            return 0;
++        SStrCopy(szPath + nUsed, "Borrowed\\", nSize - nUsed);
++    }
+     return FOG_CreatePathHierarchy(szPath);
+ }
+ 
+diff -ruN a/Source/Main/Main.cpp b/Source/Main/Main.cpp
+--- a/Source/Main/Main.cpp	2026-12-27 15:50:41.485091037 -0800
++++ b/Source/Main/Main.cpp	2026-12-27 16:41:42.706176954 -0800
+@@ -36,6 +36,47 @@
+ void __fastcall ParseCmdLine(D2ConfigStrc* pCfg, const char* argv); // 0x004059A0
+ int __fastcall GameStart(void* hInstance, D2ConfigStrc* pCfg, int nModType); // 0x00405C30
+ int __stdcall ERRORMANAGER_RunModeInterface(D2ConfigStrc* pCfg); // 0x004059D0
++
++// Iblis Engine (engine/patches/0545): a borrowed character (a mod's UserBorrow). When a game of one player's ends for one, his own character is
++// saved and closed as ever; the next game is the borrowed one's, a new character of the class asked for in a save folder of its own (Fog's
++// FOG_GetSavePath), and after it his own again, or the menus when he left it by them. The client's mode is run again without the menus' between.
++extern "C" void IBLIS_ModBorrowSession(int bClient, int nGameType, const char* szCharName);   // engine/platform/Mods.cpp
++extern "C" int IBLIS_ModBorrowStep(int bEnded, const char** pszName, int* pnClass);
++void __fastcall AUTOMAP_InitCharSaveHeader(const char* szName, unsigned char nClass, unsigned char* pStream, unsigned short wFlags); // 0x0045A230
++int __fastcall CHATDLG_WriteSaveHeader(const char* szName); // 0x0043C6B0
++extern "C" void* __cdecl memcpy(void* pDst, const void* pSrc, size_t nSize);
++static int MAIN_IblisBorrow(D2ConfigStrc* pCfg, int nMode)
++{
++    static struct { char szCharName[24]; unsigned char aDataED[0x100]; unsigned short wFlags1EF; char nMode; unsigned int dwFlags209; } tOwn;
++    const char* szName = 0;
++    int nClass = 0;
++    const int nStep = IBLIS_ModBorrowStep(nMode == 4, &szName, &nClass);   // 1: a borrowed one's game, 2: his own again, 3: his own, and the menus
++    if (nStep == 1)
++    {
++        memcpy(tOwn.szCharName, pCfg->szCharName, sizeof(tOwn.szCharName));
++        memcpy(tOwn.aDataED, pCfg->aDataED, sizeof(tOwn.aDataED));
++        tOwn.wFlags1EF = pCfg->wFlags1EF;
++        tOwn.nMode = pCfg->nMode;
++        tOwn.dwFlags209 = pCfg->dwFlags209;
++        memset(pCfg->szCharName, 0, sizeof(pCfg->szCharName));
++        SStrCopy(pCfg->szCharName, szName, 16);
++        pCfg->wFlags1EF = 0x20;   // the expansion's, softcore
++        AUTOMAP_InitCharSaveHeader(pCfg->szCharName, (unsigned char)nClass, pCfg->aDataED, pCfg->wFlags1EF);
++        CHATDLG_WriteSaveHeader(pCfg->szCharName);
++        pCfg->nMode = 0;          // Normal
++        pCfg->dwFlags209 = 0x100004;
++        return 1;
++    }
++    if (nStep)
++    {
++        memcpy(pCfg->szCharName, tOwn.szCharName, sizeof(tOwn.szCharName));
++        memcpy(pCfg->aDataED, tOwn.aDataED, sizeof(tOwn.aDataED));
++        pCfg->wFlags1EF = tOwn.wFlags1EF;
++        pCfg->nMode = tOwn.nMode;
++        pCfg->dwFlags209 = tOwn.dwFlags209;
++    }
++    return nStep == 2 ? 1 : nMode;
++}
+ void __stdcall MAIN_WriteSurveyLocale(); // 0x00405A70
+ int __cdecl MAIN_AllowExpansion(); // 0x00405EF0
+ extern "C" __declspec(dllimport) void* __stdcall OpenEventA(D2_ULONG dwDesiredAccess, int bInheritHandle, const char* szName); // 0x006CC12C
+@@ -216,7 +257,8 @@
+             }
+         }
+ 
+-        gnMode = ERRORMANAGER_RunModeInterface(pCfg);
++        IBLIS_ModBorrowSession(gnMode == 1, pCfg->dwGameType, pCfg->szCharName);   // Iblis Engine (0545)
++        gnMode = MAIN_IblisBorrow(pCfg, ERRORMANAGER_RunModeInterface(pCfg));
+     }
+ 
+     if (bSoundStarted)

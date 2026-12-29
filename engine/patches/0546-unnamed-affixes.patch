@@ -1,0 +1,63 @@
+diff -ruN a/Source/D2Client/UI/npcmenu.cpp b/Source/D2Client/UI/npcmenu.cpp
+--- a/Source/D2Client/UI/npcmenu.cpp	2026-12-27 16:56:07.651157140 -0800
++++ b/Source/D2Client/UI/npcmenu.cpp	2026-12-27 17:16:45.635307901 -0800
+@@ -3573,6 +3573,16 @@
+ // NPCMENU_OpenTradeShop and NPCMENU_OpenGambleShop open it from a trader's menu; its request brings the stock
+ extern "C" void IBLIS_NpcTradeOpen(int nNpcId, int nFlags)
+ {
++    if (nFlags & 0x80)   // Iblis Engine (0546): or closed
++    {
++        if (gtNpcMenu.bInteracting && gtNpcMenu.nInteractNpcId == nNpcId)
++        {
++            UI_SetUIVar(0xC, 1, 0);
++            if (gtNpcMenu.bInteracting)
++                NPCMENU_CloseNpc();
++        }
++        return;
++    }
+     D2UnitStrc* pUnit = CUNIT_FindClientUnit(nNpcId, 1);
+     GAME_ResetMouseState();
+     INV_ResetHover();
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-27 16:56:07.580879056 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-27 17:16:45.619891815 -0800
+@@ -3133,14 +3133,15 @@
+     tItemDrop.dwFlags2 |= 2 | 8 | 0x40000000;
+     tItemDrop.nQuality = nQuality;
+     tItemDrop.nItemLvl = D2_MAX(nItemLevel, 1);
+-    if (nQuality == 4)
++    if (nQuality == 4 && (nPrefix || nSuffix))   // 0546: neither named, the game rolls them as for a monster's drop
+     {
+         // a forced prefix, or none (-1) when the behaviour names only a suffix
+         tItemDrop.nPrefix[0] = nPrefix ? nPrefix : -1;
+         tItemDrop.nSuffix[0] = nSuffix ? nSuffix : -1;
+     }
+-    gnIblisRareNamed = nQuality == 6;   // 0286: read once, by the rare this makes
+-    for (int nKind = 0; nQuality == 6 && nKind < 2; ++nKind)
++    const int bRareNamed = nQuality == 6 && ((gszIblisRarePrefixes && *gszIblisRarePrefixes) || (gszIblisRareSuffixes && *gszIblisRareSuffixes));   // 0546
++    gnIblisRareNamed = bRareNamed;   // 0286: read once, by the rare this makes
++    for (int nKind = 0; bRareNamed && nKind < 2; ++nKind)
+     {
+         int* aIds = nKind ? tItemDrop.nSuffix : tItemDrop.nPrefix;
+         int nFound = 0;
+diff -ruN a/Source/D2Game/UNIT/SUNITNPC.CPP b/Source/D2Game/UNIT/SUNITNPC.CPP
+--- a/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-27 16:56:07.579510096 -0800
++++ b/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-27 17:16:45.618820956 -0800
+@@ -1226,6 +1226,17 @@
+             SUNITNPC_AddGambleItem(pPlayer, pNpc, pItem, pGame, pTrade->bOpen);
+     return 1;
+ }
++// Iblis Engine (0546): the player's window closed for him, as by his own Escape: his client says goodbye, which ends the trade
++extern "C" int IBLIS_TradeClose()
++{
++    D2GameStrc* pGame = 0;
++    D2UnitStrc* pPlayer = IBLIS_SkillUser(&pGame);
++    IblisTradeStrc* pTrade = pGame ? IBLIS_TradeOf(pGame, pPlayer, 0, 1) : 0;
++    if (!pTrade)
++        return 0;
++    IBLIS_SendEventWithByte(pPlayer, 119, pTrade->nNpc, 0x80);
++    return 1;
++}
+ extern "C" int IBLIS_TradeOpen(int nFlags)
+ {
+     D2GameStrc* pGame = 0;

@@ -199,6 +199,7 @@ DWORD GetFileAttributesA(LPCSTR szName);
 BOOL GetFileAttributesExA(LPCSTR szName, GET_FILEEX_INFO_LEVELS eLevel, void* pData);
 BOOL CreateDirectoryA(LPCSTR szName, SECURITY_ATTRIBUTES* pSecurity);
 BOOL DeleteFileA(LPCSTR szName);
+BOOL RemoveDirectoryA(LPCSTR szName);
 BOOL MoveFileExA(LPCSTR szFrom, LPCSTR szTo, DWORD nFlags);
 HANDLE FindFirstFileA(LPCSTR szPattern, WIN32_FIND_DATAA* pData);
 BOOL FindNextFileA(HANDLE hFind, WIN32_FIND_DATAA* pData);

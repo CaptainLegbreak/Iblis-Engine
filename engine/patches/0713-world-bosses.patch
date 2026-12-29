@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Client/UI/automap.cpp b/Source/D2Client/UI/automap.cpp
---- a/Source/D2Client/UI/automap.cpp	2026-12-27 14:54:01.014098098 -0800
-+++ b/Source/D2Client/UI/automap.cpp	2026-12-27 14:36:54.844673603 -0800
+--- a/Source/D2Client/UI/automap.cpp	2026-12-29 14:13:22.371080829 -0800
++++ b/Source/D2Client/UI/automap.cpp	2026-12-29 14:13:13.296776793 -0800
 @@ -3419,6 +3419,14 @@
          D2Win_10117_DrawText(text, gnAutomapWidth - D2Win_10121_GetTextWidth(text) - 16, gnAutomapTextY, 4, 0);
          gnAutomapTextY += 16;
@@ -17,9 +17,9 @@ diff -ruN a/Source/D2Client/UI/automap.cpp b/Source/D2Client/UI/automap.cpp
          // as D2R marks it, and the zone that is terrorized now (by its first area's name)
          if (IBLIS_TerrorZoneFirstLevel() >= 0)
 diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
---- a/Source/D2Client/UI/text.cpp	2026-12-27 14:54:00.895711661 -0800
-+++ b/Source/D2Client/UI/text.cpp	2026-12-27 14:36:54.845198308 -0800
-@@ -2335,6 +2335,7 @@
+--- a/Source/D2Client/UI/text.cpp	2026-12-29 14:13:22.146861115 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-29 14:13:13.297621573 -0800
+@@ -2336,6 +2336,7 @@
  extern "C" void IBLIS_DiabloStoreClose();
  extern "C" void IBLIS_DiabloStoreText(int nRow, int nOffset, const unsigned char* pBytes, int nBytes);   // 0180
  extern "C" void IBLIS_DiabloStoreScroll(int nUp, int nDown, int nPos, int nCount);
@@ -27,7 +27,7 @@ diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
  extern "C" void IBLIS_PlayModCinematic(int nCinematic, int bLeave);   // Iblis Engine: Unknown_00482C70.cpp (0169)
  extern "C" void IBLIS_StartEnding(int nCinematic, int nTicks, int nX, int nY);   // Iblis Engine: GAME/Game.cpp (0174)
  extern "C" void IBLIS_DiabloPictureShow(const char* szKey);   // Iblis Engine: UI/panel.cpp (0347)
-@@ -2422,6 +2423,23 @@
+@@ -2423,6 +2424,23 @@
          IBLIS_StartEnding((int)(pPacket->dwParam & 0xFFFF), (int)(pPacket->dwParam >> 16), pBytes[0] | (pBytes[1] << 8), pBytes[2] | (pBytes[3] << 8));
          return;
      }
@@ -52,8 +52,8 @@ diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
      {
          IBLIS_NpcTradeOpen((int)pPacket->dwParam, pPacket->nParam);   // Iblis Engine: a mod's trader (0290)
 diff -ruN a/Source/D2Game/Ai/AiThink.cpp b/Source/D2Game/Ai/AiThink.cpp
---- a/Source/D2Game/Ai/AiThink.cpp	2026-12-27 14:54:00.908798365 -0800
-+++ b/Source/D2Game/Ai/AiThink.cpp	2026-12-27 14:36:54.846060738 -0800
+--- a/Source/D2Game/Ai/AiThink.cpp	2026-12-29 14:13:22.192841835 -0800
++++ b/Source/D2Game/Ai/AiThink.cpp	2026-12-29 14:13:13.298732061 -0800
 @@ -631,6 +631,9 @@
  // targets on the whole level, as the Arreat Ancients do
  void __fastcall IBLIS_AiColossal(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam);
@@ -75,8 +75,8 @@ diff -ruN a/Source/D2Game/Ai/AiThink.cpp b/Source/D2Game/Ai/AiThink.cpp
      }
      return &gaAiTable[0];
 diff -ruN a/Source/D2Game/Ai/AiThink4.cpp b/Source/D2Game/Ai/AiThink4.cpp
---- a/Source/D2Game/Ai/AiThink4.cpp	2026-12-27 14:54:00.950415207 -0800
-+++ b/Source/D2Game/Ai/AiThink4.cpp	2026-12-27 14:36:54.847235529 -0800
+--- a/Source/D2Game/Ai/AiThink4.cpp	2026-12-29 14:13:22.258245066 -0800
++++ b/Source/D2Game/Ai/AiThink4.cpp	2026-12-29 14:13:13.299808612 -0800
 @@ -11778,3 +11778,71 @@
      }
      AITACTICS_IdleInNeutralMode(pGame, pUnit, 25);
@@ -150,9 +150,9 @@ diff -ruN a/Source/D2Game/Ai/AiThink4.cpp b/Source/D2Game/Ai/AiThink4.cpp
 +        AITACTICS_IdleInNeutralMode(pGame, pUnit, 8);
 +}
 diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
---- a/Source/D2Game/GAME/Clients.cpp	2026-12-27 14:54:01.020098867 -0800
-+++ b/Source/D2Game/GAME/Clients.cpp	2026-12-27 14:36:54.845716429 -0800
-@@ -1451,6 +1451,93 @@
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-29 14:13:22.379367121 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-29 14:13:19.507548501 -0800
+@@ -1458,6 +1458,93 @@
      return sz;
  }
  
@@ -246,16 +246,16 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
  // An event for them: pPlayer the player it is for (null for none), pAt the unit whose level and sub-tile it happened at.
  // Callers ask IBLIS_ModHasQuestEvents() first, so a game without such a mod gathers nothing.
  extern "C" void IBLIS_GameQuestEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pAt, int nEvent, int nPreviousLevelId, int nExit,
-@@ -1458,6 +1545,8 @@
+@@ -1798,6 +1885,8 @@
  {
      if (!pGame || !pAt)
          return;
 +    if (nEvent == 2 || nEvent == 8)   // a kill, a player joining (0713)
 +        IBLIS_WorldBossEvent(pGame, pPlayer, nEvent == 2 ? pAt : 0, nSuperUnique);
+     if (nEvent == 1 && pPlayer && IBLIS_ModLevelArena(nPreviousLevelId) && !IBLIS_InArena(pPlayer))   // Iblis Engine (0544)
+         IBLIS_ArenaLeft(pGame, pPlayer);
      D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pAt);
-     int nOriginX = 0, nOriginY = 0;
-     unsigned int nGameSeed = 0;
-@@ -1856,6 +1945,7 @@
+@@ -2204,6 +2293,7 @@
      {
          CLIENTS_OpenModWaysIn(pGame, pPlayer, DUNGEON_GetLevelIdFromRoom(pRoom));
          CLIENTS_OpenModExits(pGame, pRoom, DUNGEON_GetLevelIdFromRoom(pRoom));
@@ -264,8 +264,8 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
      if (pRoom && pClient->dwClientState == 4)
          CLIENTS_TakeModStairs(pGame, pPlayer);   // Iblis Engine: Diablo I's stairs (0134)
 diff -ruN a/Source/Include/IblisMode.h b/Source/Include/IblisMode.h
---- a/Source/Include/IblisMode.h	2026-12-27 14:54:01.016271724 -0800
-+++ b/Source/Include/IblisMode.h	2026-12-27 14:36:54.844255065 -0800
+--- a/Source/Include/IblisMode.h	2026-12-29 14:13:22.375234231 -0800
++++ b/Source/Include/IblisMode.h	2026-12-29 14:13:13.304256728 -0800
 @@ -11,6 +11,20 @@
      int bBaal;                       // "unlock": "baal": a difficulty opens once the character has beaten Baal in it
  };
