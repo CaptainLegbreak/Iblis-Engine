@@ -1,6 +1,6 @@
 diff -ruN a/Source/D2Client/UI/QuestLog.cpp b/Source/D2Client/UI/QuestLog.cpp
---- a/Source/D2Client/UI/QuestLog.cpp	2026-12-27 12:30:22.674305501 -0800
-+++ b/Source/D2Client/UI/QuestLog.cpp	2026-12-27 12:04:27.936115664 -0800
+--- a/Source/D2Client/UI/QuestLog.cpp	2026-12-29 14:13:12.810718459 -0800
++++ b/Source/D2Client/UI/QuestLog.cpp	2026-12-29 14:13:10.091694095 -0800
 @@ -126,6 +126,28 @@
      void* pCel;
  } gaIblisPanel[24];
@@ -171,19 +171,19 @@ diff -ruN a/Source/D2Client/UI/QuestLog.cpp b/Source/D2Client/UI/QuestLog.cpp
                  QUESTLOG_SendQuestUpdates(gtQuestLog.nPage);
                  TEXT_SetQuestPage(nIndex);
 diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
---- a/Source/D2Game/GAME/Clients.cpp	2026-12-27 12:30:22.794072787 -0800
-+++ b/Source/D2Game/GAME/Clients.cpp	2026-12-27 12:00:57.184086054 -0800
-@@ -938,6 +938,9 @@
-     // since 0541: what kind the event's monster is; the monsters left in a level of the game
-     int (*pfnKind)(void* pAt);
-     int (*pfnLeft)(void* pGame, int nLevelId);
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-29 14:13:13.046950749 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-29 14:13:10.151557829 -0800
+@@ -945,6 +945,9 @@
+     int (*pfnEnemies)(void* pGame, int nLevelId, int bRemove);
+     int (*pfnPlace)(void* pGame, void* pPlayer, int nX, int nY);   // since 0547
+     int (*pfnPlayerLevel)(void* pGame, unsigned int nPlayerId);
 +    // since 0712: a mod's quest on the log of every player of the game who is in an act; a superunique's row by its name, or -1
 +    int (*pfnPanelAct)(void* pGame, int nAct, int nQuest, int nState, int nText, int nLast, int nLastSound, int bTell);
 +    int (*pfnSuper)(const char* szSuperUnique);
  };
  extern "C" int IBLIS_QuestMissileAt(void* pG, void* pO, const char* szMissile, int nX, int nY);   // SKILLS/Skills.cpp (0346)
  extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
-@@ -1250,6 +1253,21 @@
+@@ -1257,6 +1260,21 @@
      IBLIS_SendEventWithText((D2UnitStrc*)pP, 118, (unsigned int)nText | ((unsigned int)nLast << 16), aBytes, 5);
      return 1;
  }
@@ -205,19 +205,19 @@ diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
  // Iblis Engine: a state of one of Diablo II's own quests, for the event's player in the game's difficulty (0517)
  static int IBLIS_QuestStateSide(void* pG, void* pP, int nQuest, int nState)
  {
-@@ -1469,7 +1487,8 @@
-                              &IBLIS_QuestGiveItemSide, &IBLIS_QuestKillSide, &IBLIS_QuestStatSide, &IBLIS_ItemBytes,
-                              &IBLIS_QuestItemLaySide, &IBLIS_QuestMissileAt, &IBLIS_QuestPictureSide, &IBLIS_QuestObjectSide,
+@@ -1813,7 +1831,8 @@
                               &IBLIS_QuestLeaveSide, &IBLIS_QuestPanelSide, &IBLIS_QuestStateSide, &IBLIS_QuestMonsterStateSide,
--                             &IBLIS_QuestTreasureSide, &IBLIS_QuestKindSide, &IBLIS_QuestLeftSide };
-+                             &IBLIS_QuestTreasureSide, &IBLIS_QuestKindSide, &IBLIS_QuestLeftSide,
+                              &IBLIS_QuestTreasureSide, &IBLIS_QuestKindSide, &IBLIS_QuestLeftSide,
+                              &IBLIS_QuestTimerSide, &IBLIS_QuestSpawnAtSide, &IBLIS_QuestMonsterSide, &IBLIS_QuestEnemiesSide,
+-                             &IBLIS_QuestPlaceSide, &IBLIS_QuestPlayerLevelSide };
++                             &IBLIS_QuestPlaceSide, &IBLIS_QuestPlayerLevelSide,
 +                             &IBLIS_QuestPanelActSide, &IBLIS_QuestSuperSide };
-     IBLIS_ModQuestSetSide(&tSide);   // the things it may make (0121)
-     IBLIS_ModQuestEventFlat(nEvent, bPlayer ? pPlayer->dwUnitId : 0, bPlayer && pPlayer->pPlayerData ? pPlayer->pPlayerData->szName : "",
-         pGame->nDifficulty, pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0, nPreviousLevelId, nExit, szMonster, bUnique, nSuperUnique,
+     static const IblisQuestSide* pNow;   // Iblis Engine (0544): an event within another (a monster a behaviour kills): the outer one's things after it
+     const IblisQuestSide* const pOuter = pNow;
+     pNow = &tSide;
 diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
---- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-27 12:30:22.741284933 -0800
-+++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-27 12:00:57.185117021 -0800
+--- a/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-29 14:13:12.959271397 -0800
++++ b/Source/D2Game/ITEMS/ItemMode.cpp	2026-12-29 14:13:10.094469230 -0800
 @@ -3150,6 +3150,24 @@
      return 1;
  }

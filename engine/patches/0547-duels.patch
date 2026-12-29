@@ -1,0 +1,204 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-28 21:26:12.786032863 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-28 21:26:08.983227829 -0800
+@@ -943,6 +943,8 @@
+     int (*pfnSpawnAt)(void* pGame, void* pAt, int nX, int nY, const char* szMonster, int nLevel);
+     int (*pfnMonster)(void* pGame, unsigned int nUnitId, int bRemove);
+     int (*pfnEnemies)(void* pGame, int nLevelId, int bRemove);
++    int (*pfnPlace)(void* pGame, void* pPlayer, int nX, int nY);   // since 0547
++    int (*pfnPlayerLevel)(void* pGame, unsigned int nPlayerId);
+ };
+ extern "C" int IBLIS_QuestMissileAt(void* pG, void* pO, const char* szMissile, int nX, int nY);   // SKILLS/Skills.cpp (0346)
+ extern "C" void IBLIS_ModQuestSetSide(const void* pSide);
+@@ -1489,12 +1491,13 @@
+     unsigned int nPlayerId;
+     int nDue;           // the game's frame
+     int nEvent, nTag;   // IBLIS_QUEST_TIMER with its tag, or IBLIS_QUEST_FELL
++    unsigned int nBy;   // IBLIS_QUEST_FELL: the player who struck him down (0547)
+ };
+ #define IBLIS_QUEST_TIMERS 256
+ #define IBLIS_TIMER_MERC -1   // the engine's own: a hireling who fell in an arena is back
+ static void IBLIS_ArenaMercBack(D2GameStrc* pGame, D2UnitStrc* pPlayer);
+ static IblisQuestTimer gaIblisQuestTimers[IBLIS_QUEST_TIMERS];
+-static int IBLIS_QuestTimerSet(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nEvent, int nTag, int nFrames)
++static int IBLIS_QuestTimerSet(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nEvent, int nTag, int nFrames, unsigned int nBy = 0)
+ {
+     IblisQuestTimer* pFree = 0;
+     for (int i = 0; i < IBLIS_QUEST_TIMERS; ++i)
+@@ -1516,6 +1519,7 @@
+     pFree->nDue = (int)pGame->dwGameFrame + nFrames;
+     pFree->nEvent = nEvent;
+     pFree->nTag = nTag;
++    pFree->nBy = nBy;
+     return 1;
+ }
+ static int IBLIS_QuestTimerSide(void* pG, void* pP, int nFrames, int nTag)
+@@ -1544,13 +1548,101 @@
+         if (pPlayer && tTimer.nEvent == IBLIS_TIMER_MERC)
+             IBLIS_ArenaMercBack(pGame, pPlayer);
+         else if (pPlayer)
+-            IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, tTimer.nEvent, 0, tTimer.nTag, 0, 0, -1, 0, 0, 0);
++            IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, tTimer.nEvent, 0, tTimer.nTag, 0, 0, -1, tTimer.nBy, 0, 0);
+     }
+ }
+ 
++// Iblis Engine: duel places (engine/patches/0547, docs/MODDING.md "Duels"): a mod's place with "duel": true. While two players are both in it
++// each is hostile to the other, by the game's own mark, which every client is told; once one of them is out of it the marks are as they were.
++// Players of one party leave it for that, as they do in 1.14d when one declares hostility.
++extern "C" int IBLIS_ModLevelDuel(int nLevelId);   // engine/platform/Mods.cpp
++extern "C" int IBLIS_ModHasDuels();
++void __fastcall PARTYSCREEN_PlayerLeftParty(D2GameStrc* pGame, D2UnitStrc* pPlayer1, D2UnitStrc* pPlayer2, int nParam, int* pFailure); // 0x005A5D20
++struct IblisDuelPair
++{
++    D2GameStrc* pGame;
++    int nGameId;
++    unsigned int nPlayerId, nOtherId;   // marked by this: he wasn't hostile to the other before
++};
++#define IBLIS_DUEL_PAIRS 512
++static IblisDuelPair gaIblisDuelPairs[IBLIS_DUEL_PAIRS];
++static int IBLIS_DuelLevel(D2UnitStrc* pPlayer)
++{
++    D2ActiveRoomStrc* pRoom = pPlayer ? UNITS_GetRoom(pPlayer) : 0;
++    const int nLevelId = pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0;
++    return nLevelId && IBLIS_ModLevelDuel(nLevelId) ? nLevelId : 0;
++}
++extern "C" void IBLIS_DuelsUpdate(D2GameStrc* pGame)
++{
++    if (pGame->dwGameFrame % 5 || !IBLIS_ModHasDuels())
++        return;
++    for (int i = 0; i < IBLIS_DUEL_PAIRS; ++i)
++    {
++        IblisDuelPair* pPair = &gaIblisDuelPairs[i];
++        if (pPair->pGame != pGame)
++            continue;
++        D2UnitStrc* pPlayer = pPair->nGameId == pGame->nGameId ? SUNIT_GetServerUnit(pGame, UNIT_PLAYER, pPair->nPlayerId) : 0;
++        D2UnitStrc* pOther = pPlayer ? SUNIT_GetServerUnit(pGame, UNIT_PLAYER, pPair->nOtherId) : 0;
++        if (pPlayer && pOther && (!UNITS_GetRoom(pPlayer) || !UNITS_GetRoom(pOther)))
++            continue;   // between two places: once he is there
++        if (pPlayer && pOther && IBLIS_DuelLevel(pPlayer) && IBLIS_DuelLevel(pPlayer) == IBLIS_DuelLevel(pOther))
++            continue;
++        if (pPlayer && pOther)
++            FRIENDLY_RemoveHostility(pGame, pPlayer, pOther);
++        pPair->pGame = 0;
++    }
++    for (D2ClientStrc* pClient = pGame->pClientList; pClient; pClient = pClient->pNext)
++    {
++        D2UnitStrc* pPlayer = CLIENTS_GetPlayerFromClient(pClient, 0);
++        const int nLevelId = IBLIS_DuelLevel(pPlayer);
++        if (!nLevelId)
++            continue;
++        for (D2ClientStrc* pNext = pGame->pClientList; pNext; pNext = pNext->pNext)
++        {
++            D2UnitStrc* pOther = CLIENTS_GetPlayerFromClient(pNext, 0);
++            if (!pOther || pOther == pPlayer || IBLIS_DuelLevel(pOther) != nLevelId)
++                continue;
++            int nParty = (unsigned short)SUNIT_GetPartyId(pPlayer);
++            if (nParty != 0xFFFF && nParty == (unsigned short)SUNIT_GetPartyId(pOther))
++                PARTYSCREEN_PlayerLeftParty(pGame, pPlayer, 0, 0, &nParty);
++            if (PLAYERLIST_CheckFlag(pPlayer, pOther, PLAYERLIST_FLAG_HOSTILE))
++                continue;
++            for (int i = 0; i < IBLIS_DUEL_PAIRS; ++i)
++                if (!gaIblisDuelPairs[i].pGame)
++                {
++                    gaIblisDuelPairs[i].pGame = pGame;
++                    gaIblisDuelPairs[i].nGameId = pGame->nGameId;
++                    gaIblisDuelPairs[i].nPlayerId = pPlayer->dwUnitId;
++                    gaIblisDuelPairs[i].nOtherId = pOther->dwUnitId;
++                    FRIENDLY_OpenHostility(pGame, pPlayer, pOther);
++                    break;
++                }
++        }
++    }
++}
++// QuestPlayerLevel: the level a player of the game is in; 0 when he has left the game, or is between two levels
++static int IBLIS_QuestPlayerLevelSide(void* pG, unsigned int nPlayerId)
++{
++    D2UnitStrc* pPlayer = pG ? SUNIT_GetServerUnit((D2GameStrc*)pG, UNIT_PLAYER, nPlayerId) : 0;
++    return pPlayer && UNITS_GetRoom(pPlayer) ? DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPlayer)) : 0;
++}
++// UserPlace: the player set on the open ground nearest a sub-tile of the level he is in, its room in play or not
++static int IBLIS_QuestPlaceSide(void* pG, void* pP, int nX, int nY)
++{
++    D2UnitStrc* pPlayer = (D2UnitStrc*)pP;
++    D2ActiveRoomStrc* pRoom = pG && pPlayer ? UNITS_GetRoom(pPlayer) : 0;
++    if (!pRoom)
++        return 0;
++    const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
++    D2ActiveRoomStrc* pTo = DUNGEON_StreamRoomAtCoords(pRoom->pAct, nX / 5, nY / 5);
++    if (!pTo || DUNGEON_GetLevelIdFromRoom(pTo) != nLevelId)
++        return 0;
++    return SUNIT_TeleportUnit((D2GameStrc*)pG, pPlayer, pTo, nX, nY, 0, 0) ? 1 : 0;
++}
++
+ // The killing blow on a player (PLAYER/PlrModes.cpp): in an arena he is made whole, as a healer makes him, and the mods are told in the
+ // next frame; 1 then, and nothing of a death is done
+-extern "C" int IBLIS_ArenaFall(D2GameStrc* pGame, D2UnitStrc* pPlayer)
++extern "C" int IBLIS_ArenaFall(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pAttacker)
+ {
+     if (!pGame || !pPlayer || pPlayer->dwUnitType != UNIT_PLAYER || !IBLIS_InArena(pPlayer))
+         return 0;
+@@ -1567,7 +1659,13 @@
+             STATLIST_FreeStatList(pList);
+         }
+     D2GAME_NPC_RemoveStates(pPlayer);
+-    IBLIS_QuestTimerSet(pGame, pPlayer, 12, -1, 1);
++    // who did it: a player himself, or the one whose missile, pet or hireling it was (0547)
++    D2UnitStrc* pBy = pAttacker ? SUNIT_GetOwner(pGame, pAttacker) : 0;
++    if (!pBy)
++        pBy = pAttacker;
++    if (pBy && pBy->dwUnitType == UNIT_MONSTER && AIGENERAL_GetMinionOwner(pBy))
++        pBy = AIGENERAL_GetMinionOwner(pBy);
++    IBLIS_QuestTimerSet(pGame, pPlayer, 12, -1, 1, pBy && pBy->dwUnitType == UNIT_PLAYER ? pBy->dwUnitId : 0);
+     return 1;
+ }
+ 
+@@ -1714,7 +1812,8 @@
+                              &IBLIS_QuestItemLaySide, &IBLIS_QuestMissileAt, &IBLIS_QuestPictureSide, &IBLIS_QuestObjectSide,
+                              &IBLIS_QuestLeaveSide, &IBLIS_QuestPanelSide, &IBLIS_QuestStateSide, &IBLIS_QuestMonsterStateSide,
+                              &IBLIS_QuestTreasureSide, &IBLIS_QuestKindSide, &IBLIS_QuestLeftSide,
+-                             &IBLIS_QuestTimerSide, &IBLIS_QuestSpawnAtSide, &IBLIS_QuestMonsterSide, &IBLIS_QuestEnemiesSide };
++                             &IBLIS_QuestTimerSide, &IBLIS_QuestSpawnAtSide, &IBLIS_QuestMonsterSide, &IBLIS_QuestEnemiesSide,
++                             &IBLIS_QuestPlaceSide, &IBLIS_QuestPlayerLevelSide };
+     static const IblisQuestSide* pNow;   // Iblis Engine (0544): an event within another (a monster a behaviour kills): the outer one's things after it
+     const IblisQuestSide* const pOuter = pNow;
+     pNow = &tSide;
+diff -ruN a/Source/D2Game/GAME/Game.cpp b/Source/D2Game/GAME/Game.cpp
+--- a/Source/D2Game/GAME/Game.cpp	2026-12-28 21:26:12.786683076 -0800
++++ b/Source/D2Game/GAME/Game.cpp	2026-12-28 20:56:39.046235150 -0800
+@@ -2516,6 +2516,7 @@
+ }
+ 
+ extern "C" void IBLIS_QuestTimersUpdate(D2GameStrc* pGame);   // Iblis Engine: GAME/Clients.cpp (0544)
++extern "C" void IBLIS_DuelsUpdate(D2GameStrc* pGame);   // (0547)
+ void __fastcall GAME_UpdateProgress(D2GameStrc* pGame)
+ {
+     const int nDebugBreakTrigger = pGame->nDebugBreakTrigger;
+@@ -2565,6 +2566,7 @@
+     GAME_DeleteInactiveItems(pGame);
+ 
+     IBLIS_QuestTimersUpdate(pGame);   // Iblis Engine (0544): GAME/Clients.cpp
++    IBLIS_DuelsUpdate(pGame);   // Iblis Engine (0547)
+     IBLIS_ColossalUpdate(pGame);   // Iblis Engine: a mod's Colossal Ancients waking (AiThink4.cpp); nothing without one
+ 
+     // Iblis Engine: -testlevel / -testdummy, for checking skills (docs/MODDING.md, "Test switches"); off by default
+diff -ruN a/Source/D2Game/PLAYER/PlrModes.cpp b/Source/D2Game/PLAYER/PlrModes.cpp
+--- a/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-28 21:26:12.787453748 -0800
++++ b/Source/D2Game/PLAYER/PlrModes.cpp	2026-12-28 20:56:39.045583800 -0800
+@@ -2062,7 +2062,7 @@
+ }
+ 
+ extern "C" int IBLIS_WornEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nEvent, D2UnitStrc* pTarget, int bMissile, int nDamage, int* pnPercent, int* pbKeep);   // Iblis Engine: UNIT/SUnitDmg.cpp (0505)
+-extern "C" int IBLIS_ArenaFall(D2GameStrc* pGame, D2UnitStrc* pPlayer);   // Iblis Engine: GAME/Clients.cpp (0544)
++extern "C" int IBLIS_ArenaFall(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pAttacker);   // Iblis Engine: GAME/Clients.cpp (0544)
+ // 0x00580EC0
+ void __fastcall PLRMODE_StartID_Death(D2GameStrc* pGame, D2UnitStrc* pDefender, int nMode, D2UnitStrc* pAttacker)
+ {
+@@ -2087,7 +2087,7 @@
+         return;
+     }
+ 
+-    if (IBLIS_ArenaFall(pGame, pDefender))   // Iblis Engine (0544): in an arena he falls and doesn't die, back on his feet as the druid above
++    if (IBLIS_ArenaFall(pGame, pDefender, pAttacker))   // Iblis Engine (0544): in an arena he falls and doesn't die, back on his feet as the druid above
+     {
+         D2_ASSERT(!IsBadCodePtr((FARPROC)gaPlayerModeChart[1].pfnStartXY), 0x812);
+         gaPlayerModeChart[1].pfnStartXY(pGame, pDefender, 1, 0, 0);

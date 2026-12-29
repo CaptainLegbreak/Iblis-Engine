@@ -498,6 +498,9 @@ typedef int (*IblisMonsterDropFn)(IblisMonsterDrop* pDrop);
                                    (the manifest's "npcMenus", 0540): szMonster and nUnitId him, nExit the row */
 #define IBLIS_QUEST_TRADE 10    /* the player bought an item of the stock the mod gave him at a trader (TradeAdd,
                                    engine/patches/0290): nUnitId the trader, nExit the item's tag */
+#define IBLIS_QUEST_TIMER 11    /* a QuestTimer of the player's has run out (engine/patches/0544): nExit its tag */
+#define IBLIS_QUEST_FELL 12     /* the player took a killing blow in a place with "arena" (0544): he is whole again, and still there.
+                                   nUnitId the player whose blow it was, or whose pet's or missile's; 0 for a monster's (0547) */
 typedef struct IblisQuestEvent
 {
     int nSize;
@@ -581,6 +584,11 @@ typedef struct IblisAutomap
     int nRadius;
     int nViewers;
     const int* pViewers;
+    /* since engine/patches/0629 (check nSize covers them): the local player's unit id, as a missile's nOwnerId, and the
+     * level's top corner in sub-tiles (a square is 2 x 2: ((nX - nOriginX) / 2, (nY - nOriginY) / 2)), so what a missile
+     * of his shows on this client can be marked on his map */
+    unsigned int nPlayerId;
+    int nOriginX, nOriginY;
 } IblisAutomap;
 typedef void (*IblisAutomapFn)(const IblisAutomap* pMap);
 
@@ -695,6 +703,34 @@ typedef void (*IblisWornEffectFn)(IblisWornEffect* pEffect);
 
 struct IblisGiveItem;          /* defined after IblisEngine: named here for C, where a parameter list would keep them to itself */
 struct IblisUserItemInfo;
+
+/* A player class (ClassInfo) */
+#define IBLIS_CLASS_NO_SKILL_POINTS 1  /* its manifest's "skillPoints": false: it learns its skills another way */
+#define IBLIS_CLASS_TWO_WEAPONS 2      /* it may hold a weapon in each hand */
+typedef struct IblisClassInfo
+{
+    int nSize;                  /* sizeof(IblisClassInfo), set by the mod */
+    const char* szName;         /* as the game shows it; the mods' engine keeps it while the game runs */
+    const char* szMod;          /* the id of the mod that adds it, "" for Diablo II's */
+    int nBase;                  /* the class of Diablo II it is made on; its own number for one of those */
+    int nFlags;                 /* IBLIS_CLASS_... */
+} IblisClassInfo;
+
+/* A base a class may use in a slot (ClassBases; nBodyLoc: 1 head, 2 neck, 3 torso, 4 right hand, 5 left hand, 6 and 7 rings, 8 belt, 9 feet, 10 gloves) */
+#define IBLIS_BASE_OTHER 0
+#define IBLIS_BASE_WEAPON 1     /* listed for the left hand too, whether or not the class may hold two */
+#define IBLIS_BASE_SHIELD 2
+#define IBLIS_BASE_QUIVER 3
+typedef struct IblisClassBase
+{
+    char szCode[5];
+    unsigned char nKind;        /* IBLIS_BASE_... */
+    unsigned char bOwn;         /* for this class alone */
+    unsigned char bPlain;       /* its kind is never magic, rare or unique */
+    unsigned char bTwoHanded;
+    unsigned char nLevel, nLevelReq;    /* the base's level, and the character's it asks for */
+    short nLacks;               /* the points of strength and dexterity together that a new character of the class lacks for it */
+} IblisClassBase;
 
 typedef struct IblisEngine
 {
@@ -1261,6 +1297,50 @@ typedef struct IblisEngine
      * side of the way he strikes (between 17 and 90 degrees off it) that a melee blow reaches, never the one he aims at: each rolled to hit for itself,
      * nToHit percent more likely, for nPercent (1 to 100) of what the weapon does. Returns how many it was swung at, 0 to 2. */
     int (*WornSideBlows)(int nPercent, int nToHit);
+    /* engine/patches/0628, from a player's skill.cast behaviour: the dead player nearest (nX, nY), within nRange sub-tiles of it, in the caster's level and no
+     * enemy of his, who hasn't left for town yet, stands up where he fell, with nLifePercent of his life and nManaPercent of his mana, the things and the
+     * experience of the body he left there his again. Never a hardcore one. With none there, the caster's own dead mercenary comes back beside him, for
+     * nothing, with nLifePercent of his life. 1 and who and where he is (any pointer may be null), or 0 with no one to raise. */
+    int (*SkillRaise)(int nX, int nY, int nRange, int nLifePercent, int nManaPercent, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);
+    /* engine/patches/0544, from a quest.event behaviour (docs/MODDING.md, "Arenas"). QuestTimer: an IBLIS_QUEST_TIMER event for the event's player
+     * nFrames later (25 a second), its nExit nTag; asked again with the same tag it is set anew, and less than 0 frames calls it off. A player who
+     * has left the game gets none. QuestSpawnAt: a monster (a monstats Id, or a superunique by his superuniques.txt name, with his minions) on
+     * the sub-tile nX, nY from the corner of the event's level, near the event as QuestSpawnMonster's, of level nLevel (its life, damage and the
+     * rest as that level gives them, in every difficulty; 0 its own); its unit id, 0 when there is no room. A superunique made so doesn't count as
+     * met in the game. QuestMonster: 1 while the monster of that id is in play and alive; with bRemove it is taken away, nothing dropped, no kill.
+     * QuestEnemies: how many monsters against the players are alive in a level of the game, of those in play; with bRemove they are all taken away. */
+    int (*QuestTimer)(int nFrames, int nTag);
+    unsigned int (*QuestSpawnAt)(const char* szMonster, int nX, int nY, int nLevel);
+    int (*QuestMonster)(unsigned int nUnitId, int bRemove);
+    int (*QuestEnemies)(int nLevelId, int bRemove);
+    /* engine/patches/0545, from a quest.event behaviour (docs/MODDING.md, "Borrowed characters"), in a game of one player's own. UserBorrow: his
+     * game is saved and left as by Save and Exit, and one of a new character begins, of class nClass (its charstats.txt row) by the name szName (1
+     * to 15 letters), in Normal, in a save folder of its own that is emptied afterwards: nothing of the player's is in his reach. 1 when it is on
+     * its way. pNote (up to 4096 bytes) is the mod's own, kept for that game: UserBorrowed reads it, its size, or 0 when the game isn't a
+     * borrowed character's; UserBorrowNote writes it anew. UserBorrowEnd: that game is left and the player's own character's begins again;
+     * leaving it by Save and Exit leads to the menus. UserBorrowBack: in the first game of his own character's after it, once, the note as it
+     * was left; 0 else. UserLevel: the player raised to a level with its points, his life and mana full (0: only that); his level.
+     * TradeClear: what is left of TradeBegin's stock is taken away, the window open or not (an IBLIS_QUEST_TRADE event may, and add more). */
+    int (*UserBorrow)(int nClass, const char* szName, const void* pNote, int nSize);
+    int (*UserBorrowed)(void* pNote, int nMax);
+    int (*UserBorrowNote)(const void* pNote, int nSize);
+    int (*UserBorrowEnd)(void);
+    int (*UserBorrowBack)(void* pNote, int nMax);
+    int (*UserLevel)(int nLevel);
+    int (*TradeClear)(void);
+    /* engine/patches/0546, from a quest.event behaviour: the player's trade window (TradeOpen) is closed for him; 1 when one was open. */
+    int (*TradeClose)(void);
+    /* engine/patches/0547, from a quest.event behaviour (docs/MODDING.md, "Duels"): its player is set on the open ground nearest the sub-tile nX, nY
+     * from the corner of the level he is in, wherever in it that is. 0 when there is none. */
+    int (*UserPlace)(int nX, int nY);
+    /* the same, for any quest.event: the level a player of the event's game (nPlayerId, from an event of his) is in now; 0 when he has left the game.
+     * StateRead still answers for one who has left. */
+    int (*QuestPlayerLevel)(unsigned int nPlayerId);
+    /* engine/patches/0549 (docs/MODDING.md, "Borrowed characters"), any time once a game has begun: the class numbered nClass, the seven of Diablo II
+     * and then the mods'; 0 when there is none. ClassBases: the bases a class may hold or wear in a slot at a level, in the items' own order, what
+     * strength and dexterity they ask aside; how many there are, up to nMax of them written. */
+    int (*ClassInfo)(int nClass, IblisClassInfo* pInfo);
+    int (*ClassBases)(int nClass, int nBodyLoc, int nLevel, IblisClassBase* aBases, int nMax);
 } IblisEngine;
 #define IBLIS_KIND_CHAMPION 4
 #define IBLIS_KIND_UNIQUE 8
@@ -1275,6 +1355,7 @@ typedef struct IblisEngine
 #define IBLIS_TRADE_ALWAYS 1       /* TradeAdd: never runs out, as Diablo II's potions */
 #define IBLIS_TRADE_GAMBLE 2       /* TradeAdd, TradeOpen: unidentified, at Diablo II's gambling price */
 #define IBLIS_TRADE_REPAIR 1       /* TradeOpen: he repairs too */
+#define IBLIS_TRADE_FREE 4         /* TradeOpen (0545): he takes no gold and gives none; in a game of one player's own only */
 #define IBLIS_MONSTER_UNIQUE 1     /* SkillUnitMonster (0393): a superunique or a unique */
 #define IBLIS_MONSTER_CHAMPION 2
 #define IBLIS_MONSTER_MINION 4
@@ -1361,6 +1442,10 @@ typedef struct IblisConvertHost
     int (*Stopped)(void);
     /* a line for the conversion's log (beside the cache, and ModLog.txt with -modlog) */
     void (*Log)(const char* szLine);
+    /* an "optional" source (its number) is there, but nothing can be made of it: the conversion counts as made without
+     * it, a setting that needs it is off, and it is tried again when that file changes. Only when nSize has it (engines
+     * before 2026-12-29 end at Log) */
+    void (*Skip)(int nSource);
 } IblisConvertHost;
 typedef int (*IblisModConvertFn)(const IblisConvertHost* pHost);
 

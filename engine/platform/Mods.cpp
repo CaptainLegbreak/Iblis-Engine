@@ -214,6 +214,8 @@ struct ModPlace
     bool bLightThroughWalls = false;             // "lightThroughWalls": light there by distance alone, as Diablo's (0353)
     bool bBrightestLight = false;                // "brightestLight": where lights overlap the brightest counts, as Diablo's (0368)
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
+    bool bDuel = false;                          // "duel": true, of an arena: the players in it are hostile to each other (0547)
+    bool bArena = false;                         // "arena": true: nobody dies there and nothing is earned (0544)
     bool bWalkOnly = false;                      // "walkOnly": true: every player walks there, never runs (0315)
     bool bEightWays = false;                     // "eightWays": true: players move in Diablo's eight directions (0363)
     int nWalkStep = 0;                           // "walkStep": ms a player takes for one step of 2 x 2 sub-tiles, in
@@ -459,14 +461,14 @@ struct Mod
     // "convert" (docs/MODDING.md, "Converted files"; engine/include/IblisModApi.h, IblisConvertHost): its converter
     // library, the version that names its cache, the files it reads and where to look for them
     std::string sConvertLibrary, sConvertVersion;
-    struct ConvertSource { std::string sFile; bool bOptional = false; };
+    struct ConvertSource { std::string sFile; bool bOptional = false; std::string sName; };   // sName: what the player is told it is
     std::vector<ConvertSource> aConvertSources;
     struct ConvertSearch { std::string sRegistry, sValue, sFolder; };   // a folder of the game's, or a registry value's
     std::vector<ConvertSearch> aConvertSearch;
     std::shared_ptr<Mod> pConverted;   // its cache once made, served after the mod's own files (a folder mod)
     // "settings" (docs/MODDING.md, "Settings"; 0435): switches the player turns on and off on the Mods screen, kept in
     // IblisEngine.ini as -modsetting MOD:ID=on|off, read by the mod's native code (IblisEngine ModSetting)
-    struct Setting { std::string sId, sName, sAbout, sNeeds; bool bDefault = true; };
+    struct Setting { std::string sId, sName, sAbout; std::vector<std::string> aNeeds; bool bDefault = true; };   // aNeeds: any one of them
     std::vector<Setting> aSettings;
     std::map<std::string, std::string> aUiArt;   // "uiArt": what -> file, the screens of its "ui": "diablo" places (0075)
     std::vector<std::string> aEvents;   // "events": the D2R events it turns on, as "pandemonium" (IBLIS_ModEvent)
@@ -475,6 +477,8 @@ struct Mod
     std::vector<std::string> aScrollsTargeted;   // "readScrolls" "targeted": scroll skills that wait for a click (0440)
     std::string sTownPortalArt;              // "townPortalArt": the objects.txt row its SkillTownPortal's portals are drawn as (0433)
     std::vector<std::string> aIdentifiedTypes;   // "identifiedTypes": itemtypes.txt codes always made identified (0356)
+    std::string sSharedStashIn;         // "sharedStashIn": the objects.txt Name of the only object the shared pages open at (0542)
+    std::string sTrophyCase;            // "trophyCase": the objects.txt Name of the object that shows copies of items (0543)
     int nSharedStashPages = 0;          // "sharedStashPages": D2R's shared stash and its page count (IBLIS_ModSharedStashPages)
     struct AdvStashSlot { char szCode[5]; int nTab, nX, nY, nWidth, nHeight; };
     std::vector<AdvStashSlot> aAdvStash;   // "advancedStash": D2R's gem, material and rune tabs (IBLIS_ModAdvStash...)
@@ -1302,6 +1306,18 @@ void ReadManifest(Mod& tMod)
             Fail("The mod \"" + tMod.sId + "\": \"sharedStashPages\" in manifest.json is the number of shared stash pages, 0 to 16.");
         tMod.nSharedStashPages = (int)pPages->fValue;
     }
+    if (const Json* pCase = tManifest.Get("trophyCase"))   // 0543
+    {
+        if (pCase->eType != Json::String || pCase->sValue.empty() || !tMod.nSharedStashPages)
+            Fail("The mod \"" + tMod.sId + "\": \"trophyCase\" in manifest.json is an object, by its objects.txt Name, beside \"sharedStashPages\".");
+        tMod.sTrophyCase = pCase->sValue;
+    }
+    if (const Json* pVault = tManifest.Get("sharedStashIn"))   // 0542
+    {
+        if (pVault->eType != Json::String || pVault->sValue.empty() || !tMod.nSharedStashPages)
+            Fail("The mod \"" + tMod.sId + "\": \"sharedStashIn\" in manifest.json is an object, by its objects.txt Name, beside \"sharedStashPages\".");
+        tMod.sSharedStashIn = pVault->sValue;
+    }
     if (const Json* pAdv = tManifest.Get("advancedStash"))
     {
         const std::string sBad = "The mod \"" + tMod.sId + "\": \"advancedStash\" in manifest.json is {\"limit\": N, "
@@ -1484,7 +1500,7 @@ void ReadManifest(Mod& tMod)
     if (const Json* pConvert = tManifest.Get("convert"))
     {
         const std::string sShape = "The mod \"" + tMod.sId + "\": \"convert\" in manifest.json is { \"library\": the converter's DLL inside the mod, "
-            "\"version\": letters, digits, '-', '_' and '.', \"sources\": [ { \"file\": a file it reads, \"optional\": true or false } ], "
+            "\"version\": letters, digits, '-', '_' and '.', \"sources\": [ { \"file\": a file it reads, \"optional\": true or false, \"name\": what the player is told it is } ], "
             "\"search\": [ { \"folder\": a folder of the game's (\"\" itself) } or { \"registry\": a key under HKEY_LOCAL_MACHINE, \"value\": its value naming a folder, \"folder\": a folder in that } ] }.";
         const Json* pLibrary = pConvert->eType == Json::Object ? pConvert->Get("library") : nullptr;
         const Json* pVersion = pConvert->eType == Json::Object ? pConvert->Get("version") : nullptr;
@@ -1500,10 +1516,11 @@ void ReadManifest(Mod& tMod)
         {
             const Json* pFile = tSource.eType == Json::Object ? tSource.Get("file") : nullptr;
             const Json* pOptional = tSource.eType == Json::Object ? tSource.Get("optional") : nullptr;
+            const Json* pName = tSource.eType == Json::Object ? tSource.Get("name") : nullptr;
             if (!pFile || pFile->eType != Json::String || pFile->sValue.empty() || pFile->sValue.find_first_of("\\/:") != std::string::npos
-                || (pOptional && pOptional->eType != Json::Bool))
+                || (pOptional && pOptional->eType != Json::Bool) || (pName && (pName->eType != Json::String || pName->sValue.empty())))
                 Fail(sShape);
-            tMod.aConvertSources.push_back(Mod::ConvertSource{ pFile->sValue, pOptional && pOptional->bValue });
+            tMod.aConvertSources.push_back(Mod::ConvertSource{ pFile->sValue, pOptional && pOptional->bValue, pName ? pName->sValue : pFile->sValue });
         }
         if (pSearch)
             for (const Json& tWhere : pSearch->aItems)
@@ -1525,7 +1542,7 @@ void ReadManifest(Mod& tMod)
     {
         const std::string sShape = "The mod \"" + tMod.sId + "\": \"settings\" in manifest.json is [ { \"id\": letters, digits, '-', '_' and '.', "
             "\"name\": what the Mods screen calls it, \"about\": what it does, \"default\": \"on\" or \"off\", \"needs\": a file of its \"convert\" "
-            "sources without which it is off } ], each id once.";
+            "sources without which it is off, or a list of files any one of which will do } ], each id once.";
         if (pSettings->eType != Json::Array)
             Fail(sShape);
         for (const Json& tSetting : pSettings->aItems)
@@ -1535,16 +1552,23 @@ void ReadManifest(Mod& tMod)
             const Json* pAbout = tSetting.eType == Json::Object ? tSetting.Get("about") : nullptr;
             const Json* pDefault = tSetting.eType == Json::Object ? tSetting.Get("default") : nullptr;
             const Json* pNeeds = tSetting.eType == Json::Object ? tSetting.Get("needs") : nullptr;
+            std::vector<std::string> aNeeds;
+            bool bNeeds = true;
+            for (const Json& tNeed : pNeeds ? pNeeds->eType == Json::Array ? pNeeds->aItems : std::vector<Json>{ *pNeeds } : std::vector<Json>())
+            {
+                bNeeds = bNeeds && tNeed.eType == Json::String && !tNeed.sValue.empty() && tNeed.sValue.find_first_of("\\/:") == std::string::npos;
+                aNeeds.push_back(tNeed.sValue);
+            }
             if (!pId || pId->eType != Json::String || !ValidName(pId->sValue) || !pName || pName->eType != Json::String || pName->sValue.empty()
                 || (pAbout && pAbout->eType != Json::String)
                 || (pDefault && (pDefault->eType != Json::String || (pDefault->sValue != "on" && pDefault->sValue != "off")))
-                || (pNeeds && (pNeeds->eType != Json::String || pNeeds->sValue.empty() || pNeeds->sValue.find_first_of("\\/:") != std::string::npos)))
+                || !bNeeds || (pNeeds && aNeeds.empty()))
                 Fail(sShape);
             for (const Mod::Setting& tOther : tMod.aSettings)
                 if (_stricmp(tOther.sId.c_str(), pId->sValue.c_str()) == 0)
                     Fail(sShape);
             tMod.aSettings.push_back(Mod::Setting{ pId->sValue, pName->sValue, pAbout ? pAbout->sValue : std::string(),
-                pNeeds ? pNeeds->sValue : std::string(), !pDefault || pDefault->sValue == "on" });
+                aNeeds, !pDefault || pDefault->sValue == "on" });
         }
     }
     if (const Json* pUiArt = tManifest.Get("uiArt"))
@@ -2662,6 +2686,18 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"hitRule\" that isn't a behaviour's name.");
                 tPlace.sHitRule = pHitRule->sValue;
             }
+            if (const Json* pArena = tItem.Get("arena"))   // 0544
+            {
+                if (pArena->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has an \"arena\" that isn't true or false.");
+                tPlace.bArena = pArena->bValue;
+            }
+            if (const Json* pDuel = tItem.Get("duel"))   // 0547
+            {
+                if (pDuel->eType != Json::Bool || (pDuel->bValue && !tPlace.bArena))
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"duel\" that isn't true or false, or isn't an \"arena\".");
+                tPlace.bDuel = pDuel->bValue;
+            }
             if (const Json* pWalk = tItem.Get("walkOnly"))
             {
                 if (pWalk->eType != Json::Bool)
@@ -3606,6 +3642,17 @@ extern "C" int IBLIS_TradeBegin(unsigned int nNpcId);   // 0290, D2Game UNIT/SUN
 extern "C" int IBLIS_TradeAddFlat(const char* szItem, int nItemLevel, int nQuality, const char* szPrefix, const char* szSuffix,
     const char* szUnique, const char* szChargedSkill, int nChargedLevel, int nCharges, unsigned int nSeed, int nTag, int nFlags);
 extern "C" int IBLIS_TradeOpen(int nFlags);
+extern "C" int IBLIS_TradeClear();   // 0545
+extern "C" int IBLIS_TradeClose();   // 0546
+extern "C" int IBLIS_UserLevel(int nLevel);   // D2Game/SKILLS/Skills.cpp (0545)
+static int ClassInfo(int nClass, IblisClassInfo* pInfo);   // 0549
+static int ClassBases(int nClass, int nBodyLoc, int nLevel, IblisClassBase* aBases, int nMax);
+static int UserBorrow(int nClass, const char* szName, const void* pNote, int nSize);
+static int UserBorrowed(void* pNote, int nMax);
+static int UserBorrowNote(const void* pNote, int nSize);
+static int UserBorrowEnd(void);
+static int UserBorrowBack(void* pNote, int nMax);
+int __fastcall FOG_GetSavePath(char* szPath, int nSize);   // the profile's save folder
 static int TradeAdd(const IblisMonsterDrop* pItem, unsigned int nSeed, int nTag, int nFlags)
 {
     return pItem && pItem->szItem && *pItem->szItem
@@ -3618,6 +3665,7 @@ extern "C" int IBLIS_UserRechargeItem(unsigned int nItemId);   // D2Game/SKILLS/
 extern "C" int IBLIS_UserTravel(int nLevelId);   // the same (0540)
 extern "C" int IBLIS_UserRespec();
 extern "C" int IBLIS_WornSideBlows(int nPercent, int nToHit);   // 0624
+extern "C" int IBLIS_SkillRaise(int nX, int nY, int nRange, int nLifePercent, int nManaPercent, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);   // 0628
 extern "C" int IBLIS_ObjectReset(int nSquareX, int nSquareY);   // 0116
 extern "C" int IBLIS_ObjectSound(const char* szSound);   // 0175
 static int QuestExitSet(int nLevelId, int nExit, int nTargetLevelId);   // 0118
@@ -3658,6 +3706,12 @@ static int QuestRise(const char* szObject);   // 0523
 static int QuestTreasure(const char* szTreasureClass);
 static int QuestMonsterKind();   // 0541
 static int QuestMonstersLeft(int nLevelId);
+static int QuestTimer(int nFrames, int nTag);   // 0544
+static unsigned int QuestSpawnAt(const char* szMonster, int nX, int nY, int nLevel);
+static int QuestMonster(unsigned int nUnitId, int bRemove);
+static int QuestEnemies(int nLevelId, int bRemove);
+static int UserPlace(int nX, int nY);   // 0547
+static int QuestPlayerLevel(unsigned int nPlayerId);
 static int QuestPanelTitle(const char* szQuest, const char* szTitleKey);
 static unsigned int QuestItemLaid(const char* szKey);   // 0351
 extern "C" int IBLIS_HitAttackerStat(const char* szStat);   // D2Game/UNIT/SUnitDmg.cpp (0359)
@@ -3978,6 +4032,23 @@ void LoadNatives(ModState& tState)
         tEngine.UserTravel = &IBLIS_UserTravel;   // 0540
         tEngine.UserRespec = &IBLIS_UserRespec;
         tEngine.WornSideBlows = &IBLIS_WornSideBlows;   // 0624
+        tEngine.SkillRaise = &IBLIS_SkillRaise;   // 0628
+        tEngine.QuestTimer = &QuestTimer;   // 0544
+        tEngine.QuestSpawnAt = &QuestSpawnAt;
+        tEngine.QuestMonster = &QuestMonster;
+        tEngine.QuestEnemies = &QuestEnemies;
+        tEngine.UserPlace = &UserPlace;   // 0547
+        tEngine.QuestPlayerLevel = &QuestPlayerLevel;
+        tEngine.ClassInfo = &ClassInfo;   // 0549
+        tEngine.ClassBases = &ClassBases;
+        tEngine.UserBorrow = &UserBorrow;   // 0545
+        tEngine.UserBorrowed = &UserBorrowed;
+        tEngine.UserBorrowNote = &UserBorrowNote;
+        tEngine.UserBorrowEnd = &UserBorrowEnd;
+        tEngine.UserBorrowBack = &UserBorrowBack;
+        tEngine.UserLevel = &IBLIS_UserLevel;
+        tEngine.TradeClear = &IBLIS_TradeClear;
+        tEngine.TradeClose = &IBLIS_TradeClose;   // 0546
         tEngine.QuestPlayerItem = &QuestPlayerItem;
         tEngine.QuestLevelSquare = &QuestLevelSquare;
         tEngine.QuestCinematic = &QuestCinematic;
@@ -4039,6 +4110,7 @@ struct Conversion
     std::string sWhat;
     std::atomic<bool> bStopped{false}, bFinished{false};
     std::string sLog;
+    std::vector<bool> aSkipped;            // the sources it could make nothing of (Skip)
 };
 Conversion* gpConversion = nullptr;
 
@@ -4120,6 +4192,14 @@ void __cdecl ConvertLog(const char* szLine)
     Conversion& c = *gpConversion;
     std::lock_guard<std::mutex> tGuard(c.tLock);
     c.sLog += std::string(szLine ? szLine : "") + "\r\n";
+}
+
+void __cdecl ConvertSkip(int nSource)
+{
+    Conversion& c = *gpConversion;
+    std::lock_guard<std::mutex> tGuard(c.tLock);
+    if (nSource >= 0 && nSource < static_cast<int>(c.aSkipped.size()) && c.pMod->aConvertSources[nSource].bOptional)
+        c.aSkipped[nSource] = true;
 }
 
 #ifndef __linux__
@@ -4270,18 +4350,56 @@ int SettingFlag(const std::string& sKey)
     return -1;
 }
 
-// Whether a setting's "needs" isn't to be had: its file is in none of the mod's "convert" places (looked for once).
+std::string ConvertCache(const Mod& tMod)
+{
+    char szLocal[MAX_PATH];
+    const DWORD nLocal = GetEnvironmentVariableA("LOCALAPPDATA", szLocal, MAX_PATH);
+    return (nLocal && nLocal < MAX_PATH ? std::string(szLocal) + "\\IblisEngine\\Converted\\" : ExeFolder() + "Converted\\")
+        + tMod.sId + "-" + tMod.sConvertVersion + "\\";
+}
+
+// Whether the mod's finished conversion had this source: converted.ok is the version, then a line per source it was made from.
+bool ConvertedFrom(const Mod& tMod, const std::string& sFile)
+{
+    if (tMod.sConvertVersion.empty())
+        return false;
+    const std::string sDone = ConvertCache(tMod) + "converted.ok";
+    return IsFile(sDone) && Lower(ReadDiskFile(sDone)).find("\n" + Lower(sFile) + "\r\n") != std::string::npos;
+}
+
+// A source the converter could make nothing of (Skip), as converted.ok names it: with its size and time, so that a changed one is tried again.
+std::string SkippedLine(const std::string& sFile, const std::string& sPath)
+{
+    WIN32_FILE_ATTRIBUTE_DATA t = {};
+    GetFileAttributesExA(sPath.c_str(), GetFileExInfoStandard, &t);
+    char sz[64];
+    wsprintfA(sz, " %u %u %u", static_cast<unsigned int>(t.nFileSizeLow), static_cast<unsigned int>(t.ftLastWriteTime.dwHighDateTime),
+        static_cast<unsigned int>(t.ftLastWriteTime.dwLowDateTime));
+    return "skipped " + Lower(sFile) + sz;
+}
+
+// Whether a source is to be had: it is there, and isn't the one the converter could make nothing of.
+bool SourceThere(const Mod& tMod, const std::string& sFile)
+{
+    std::string sLooked;
+    const std::string sPath = FindConvertSource(tMod, sFile, sLooked);
+    return !sPath.empty() && !ConvertedFrom(tMod, SkippedLine(sFile, sPath));
+}
+
+// Whether a setting's "needs" isn't to be had: none of its files is in the mod's "convert" places (looked for once), and
+// the mod's files weren't made from one before (then the file itself isn't needed any more).
 bool SettingLacking(const Mod& tMod, const Mod::Setting& tSetting)
 {
-    if (tSetting.sNeeds.empty())
+    if (tSetting.aNeeds.empty())
         return false;
     static std::map<std::string, bool> aLacking;
     const std::string sKey = SettingKey(tMod, tSetting);
     const auto it = aLacking.find(sKey);
     if (it != aLacking.end())
         return it->second;
-    std::string sLooked;
-    const bool bLacking = tMod.aConvertSearch.empty() || FindConvertSource(tMod, tSetting.sNeeds, sLooked).empty();
+    bool bLacking = true;
+    for (const std::string& sFile : tSetting.aNeeds)
+        bLacking = bLacking && (tMod.aConvertSearch.empty() || (!SourceThere(tMod, sFile) && !ConvertedFrom(tMod, sFile)));
     aLacking[sKey] = bLacking;
     return bLacking;
 }
@@ -4307,11 +4425,15 @@ void ConvertMods(ModState& tState)
         if (pMod->sConvertLibrary.empty())
             continue;
         const std::string sWho = "The mod \"" + pMod->sId + "\"";
-        char szLocal[MAX_PATH];
-        const DWORD nLocal = GetEnvironmentVariableA("LOCALAPPDATA", szLocal, MAX_PATH);
-        const std::string sCache = (nLocal && nLocal < MAX_PATH ? std::string(szLocal) + "\\IblisEngine\\Converted\\" : ExeFolder() + "Converted\\")
-            + pMod->sId + "-" + pMod->sConvertVersion + "\\";
+        const std::string sCache = ConvertCache(*pMod);
         const std::string sDone = sCache + "converted.ok";
+        // made already, but without an optional source that is there now: once more, with it
+        bool bMore = false;
+        if (IsFile(sDone))
+            for (const Mod::ConvertSource& tSource : pMod->aConvertSources)
+                bMore = bMore || (tSource.bOptional && !ConvertedFrom(*pMod, tSource.sFile) && SourceThere(*pMod, tSource.sFile));
+        if (bMore)
+            DeleteFileA(sDone.c_str());
         if (!IsFile(sDone))
         {
             // the sources
@@ -4322,7 +4444,7 @@ void ConvertMods(ModState& tState)
                 std::string sLooked;
                 const std::string sPath = FindConvertSource(*pMod, tSource.sFile, sLooked);
                 if (sPath.empty() && !tSource.bOptional)
-                    sMissing += tSource.sFile + ", looked for at\r\n" + sLooked;
+                    sMissing += tSource.sName + ", looked for at\r\n" + sLooked;
                 aNames.push_back(tSource.sFile);
                 aPaths.push_back(sPath);
             }
@@ -4349,10 +4471,10 @@ void ConvertMods(ModState& tState)
                 Fail(sWho + " is an .mpq with a converter: converters load from a folder or a .zip mod.");
             if (sLibrary.empty() || !IsFile(sLibrary))
                 Fail(sWho + " names the converter " + pMod->sConvertLibrary + ", which isn't in the mod.");
-            HMODULE hLibrary = LoadLibraryA(sLibrary.c_str());
+            HMODULE hLibrary = OpenNative(sLibrary);
             if (!hLibrary)
                 Fail(sWho + ": its converter " + pMod->sConvertLibrary + " didn't load (Windows error " + std::to_string(GetLastError()) + ").");
-            const IblisModConvertFn pfnConvert = reinterpret_cast<IblisModConvertFn>(GetProcAddress(hLibrary, "IblisModConvert"));
+            const IblisModConvertFn pfnConvert = reinterpret_cast<IblisModConvertFn>(NativeSymbol(hLibrary, "IblisModConvert"));
             if (!pfnConvert)
                 Fail(sWho + ": its converter " + pMod->sConvertLibrary + " has no IblisModConvert (engine/include/IblisModApi.h).");
             if (!MakeFolders(sCache))
@@ -4361,7 +4483,13 @@ void ConvertMods(ModState& tState)
             Conversion tConversion;
             tConversion.pMod = pMod.get();
             tConversion.sCache = sCache;
+            tConversion.aSkipped.resize(aNames.size());
+            const std::vector<std::string> aFound = aPaths;
             gpConversion = &tConversion;
+#ifdef __linux__   // the converter opens them itself, without the Win32 layer
+            for (std::string& sPath : aPaths)
+                sPath = NativeFile(sPath);
+#endif
             std::vector<const char*> aszNames, aszPaths;
             for (size_t i = 0; i < aNames.size(); ++i)
             {
@@ -4379,6 +4507,7 @@ void ConvertMods(ModState& tState)
             tHost.Progress = ConvertProgress;
             tHost.Stopped = ConvertStopped;
             tHost.Log = ConvertLog;
+            tHost.Skip = ConvertSkip;
             const DWORD nStart = GetTickCount();
 
 #ifdef __linux__
@@ -4421,7 +4550,9 @@ void ConvertMods(ModState& tState)
                 DestroyWindow(hWnd);
 #endif
             gpConversion = nullptr;
-#ifndef __linux__   // never reached there: the Linux build loads no library
+#ifdef __linux__
+            dlclose(hLibrary);
+#else
             FreeLibrary(hLibrary);
 #endif
             char szTime[64];
@@ -4433,7 +4564,11 @@ void ConvertMods(ModState& tState)
                 Fail(sWho + ": making its files was stopped. What was made is kept; the next start carries on.");
             if (!nResult)
                 Fail(sWho + ": its files couldn't be made from your game's files:\r\n" + tConversion.sLog.substr(0, 2000));
-            AppendFile(sDone, pMod->sConvertVersion + "\r\n");
+            std::string sMade = pMod->sConvertVersion + "\r\n";
+            for (size_t i = 0; i < aNames.size(); ++i)
+                if (!aPaths[i].empty())
+                    sMade += (tConversion.aSkipped[i] ? SkippedLine(aNames[i], aFound[i]) : aNames[i]) + "\r\n";
+            AppendFile(sDone, sMade);
         }
         pMod->pConverted = std::make_shared<Mod>();
         pMod->pConverted->eKind = Mod::Folder;
@@ -4697,6 +4832,39 @@ extern "C" int IBLIS_ModSharedStashPages()
     return nPages;
 }
 
+// "sharedStashIn" (engine/patches/0542): whether an object, by its objects.txt Name, is one the shared pages open at.
+extern "C" int IBLIS_ModIsVault(const char* szObject)
+{
+    for (const auto& pMod : State().aMods)
+        if (szObject && !pMod->sSharedStashIn.empty() && _stricmp(pMod->sSharedStashIn.c_str(), szObject) == 0)
+            return 1;
+    return 0;
+}
+
+// "trophyCase" (engine/patches/0543): whether an object, by its objects.txt Name, is one; with no name, whether there is any.
+extern "C" int IBLIS_ModIsTrophyCase(const char* szObject)
+{
+    for (const auto& pMod : State().aMods)
+        if (!pMod->sTrophyCase.empty() && (!szObject || _stricmp(pMod->sTrophyCase.c_str(), szObject) == 0))
+            return 1;
+    return 0;
+}
+
+// Whether the shared pages open there alone: when every mod in the profile that asks for shared pages names an object
+// for them. With one that doesn't, every stash has D2R's tabs, as before 0542, and such an object is one more stash.
+extern "C" int IBLIS_ModVaultOnly()
+{
+    int bOnly = 0;
+    for (const auto& pMod : State().aMods)
+        if (pMod->nSharedStashPages > 0)
+        {
+            if (pMod->sSharedStashIn.empty())
+                return 0;
+            bOnly = 1;
+        }
+    return bOnly;
+}
+
 // D2R's gem, material and rune stash tabs (engine/patches/0210): the first mod in the profile with a manifest
 // "advancedStash" gives its slots (each an item code, its tab 0 gems, 1 materials, 2 runes, and its square on the
 // stash panel), the most of an item a slot keeps, and where the panel's cube cover goes. None without such a mod.
@@ -4805,6 +4973,53 @@ extern "C" int IBLIS_ModClassMale(int nClass)
         return pClass->nMale;
     const int nBase = pClass ? pClass->nBase : nClass;
     return nBase != 0 && nBase != 1 && nBase != 6;
+}
+
+// ClassInfo and ClassBases (0549): the classes there are, and what one of them may use
+static int ClassInfo(int nClass, IblisClassInfo* pInfo)
+{
+    static const char* const aszStock[7] = { "Amazon", "Sorceress", "Necromancer", "Paladin", "Barbarian", "Druid", "Assassin" };
+    if (!pInfo || pInfo->nSize < static_cast<int>(sizeof(IblisClassInfo)) || nClass < 0 || nClass >= IBLIS_ModClassCount())
+        return 0;
+    const ModClass* pClass = ModClassAt(nClass);
+    pInfo->szName = pClass ? pClass->sName.c_str() : aszStock[nClass];
+    pInfo->szMod = "";
+    int n = 7;
+    for (const auto& pMod : State().aMods)
+    {
+        if (nClass >= n && nClass < n + static_cast<int>(pMod->aClasses.size()))
+            pInfo->szMod = pMod->sId.c_str();
+        n += static_cast<int>(pMod->aClasses.size());
+    }
+    pInfo->nBase = pClass ? pClass->nBase : nClass;
+    pInfo->nFlags = (pClass && pClass->bNoSkillPoints ? IBLIS_CLASS_NO_SKILL_POINTS : 0)
+        | ((pClass ? pClass->bDualWield : nClass == 4 || nClass == 6) ? IBLIS_CLASS_TWO_WEAPONS : 0);
+    return 1;
+}
+
+extern "C" void IBLIS_ClassBases(int nClass, int nBodyLoc, int nLevel, void (*pfnEach)(void* pUser, unsigned int dwCode, int nKind, int bOwn, int bPlain, int nLacks,
+    int nBaseLevel, int nLevelReq, int bTwoHanded), void* pUser);   // D2Common/ITEMS/Items.cpp
+
+static int ClassBases(int nClass, int nBodyLoc, int nLevel, IblisClassBase* aBases, int nMax)
+{
+    struct Found { IblisClassBase* a; int nMax, n; } tFound = { aBases, aBases ? nMax : 0, 0 };
+    IBLIS_ClassBases(nClass, nBodyLoc, nLevel, [](void* pUser, unsigned int dwCode, int nKind, int bOwn, int bPlain, int nLacks, int nBaseLevel, int nLevelReq, int bTwoHanded) {
+        Found& t = *static_cast<Found*>(pUser);
+        if (t.n++ >= t.nMax)
+            return;
+        IblisClassBase& b = t.a[t.n - 1];
+        b = IblisClassBase{};
+        for (int i = 0; i < 4 && static_cast<char>(dwCode >> 8 * i) > ' '; ++i)
+            b.szCode[i] = static_cast<char>(dwCode >> 8 * i);
+        b.nKind = static_cast<unsigned char>(nKind);
+        b.bOwn = static_cast<unsigned char>(bOwn);
+        b.bPlain = static_cast<unsigned char>(bPlain);
+        b.bTwoHanded = static_cast<unsigned char>(bTwoHanded != 0);
+        b.nLevel = static_cast<unsigned char>(nBaseLevel);
+        b.nLevelReq = static_cast<unsigned char>(nLevelReq);
+        b.nLacks = static_cast<short>(nLacks);
+    }, &tFound);
+    return tFound.n;
 }
 
 extern "C" const char* IBLIS_ModClassName(int nClass)
@@ -5972,6 +6187,28 @@ extern "C" int IBLIS_ModHitChanceFlat(int nLevelId, int bMissile, int nAttackerT
     tHit.nDistance = nDistance;
     tHit.nChance = nChance;
     return IBLIS_ModHitChance(&tHit);
+}
+
+// Whether nobody dies in level nLevelId and nothing is earned there ("arena": true). D2Game/GAME/Clients.cpp IBLIS_InArena
+extern "C" int IBLIS_ModLevelArena(int nLevelId)   // 0544
+{
+    const ModPlace* pPlace = PlaceOfLevel(nLevelId);
+    return pPlace && pPlace->bArena ? 1 : 0;
+}
+
+// Whether the players in level nLevelId are hostile to each other ("duel": true), and whether any place is one. D2Game/GAME/Clients.cpp IBLIS_DuelsUpdate
+extern "C" int IBLIS_ModLevelDuel(int nLevelId)   // 0547
+{
+    const ModPlace* pPlace = PlaceOfLevel(nLevelId);
+    return pPlace && pPlace->bDuel ? 1 : 0;
+}
+extern "C" int IBLIS_ModHasDuels()
+{
+    for (const auto& pMod : State().aMods)
+        for (const ModPlace& tPlace : pMod->aPlaces)
+            if (tPlace.bDuel)
+                return 1;
+    return 0;
 }
 
 // Whether players only walk in level nLevelId ("walkOnly": true, Diablo's dungeons, where nobody runs): told to run,
@@ -9349,6 +9586,16 @@ extern "C" int IBLIS_ModD1SquareSeen(int nLevelId, int nSquareX, int nSquareY)
     return s_abD1Seen[nSquareX + s_nD1SeenWidth * nSquareY] != 0;
 }
 
+// the local player and his level's top corner in sub-tiles (engine/patches/0629), given before each call below
+static unsigned int s_nD1PlayerId;
+static int s_nD1OriginX, s_nD1OriginY;
+extern "C" void IBLIS_ModD1SetPlayer(unsigned int nPlayerId, int nOriginX, int nOriginY)
+{
+    s_nD1PlayerId = nPlayerId;
+    s_nD1OriginX = nOriginX;
+    s_nD1OriginY = nOriginY;
+}
+
 extern "C" int IBLIS_ModD1Automap(int nLevelId, unsigned int nGameSeed, int bDraw, int nX256, int nY256, int nDir, int nLeft, int nTop,
                                   int nRight, int nBottom, void (*pfnLine)(int, int, int, int, int), void (*pfnPixel)(int, int, int))
 {
@@ -9383,6 +9630,9 @@ extern "C" int IBLIS_ModD1Automap(int nLevelId, unsigned int nGameSeed, int bDra
     tMap.pMegatiles = pD1->pMegatiles;
     tMap.nMegaWidth = pD1->nMegaWidth;
     tMap.nMegaHeight = pD1->nMegaHeight;
+    tMap.nPlayerId = s_nD1PlayerId;
+    tMap.nOriginX = s_nD1OriginX;
+    tMap.nOriginY = s_nD1OriginY;
     if (!bDraw)   // 0397: the lit squares, 0xFF until the behaviour fills them
     {
         tMap.pSeen = s_abD1Seen;
@@ -9617,6 +9867,13 @@ struct IblisQuestSide
     // since 0541: what kind the event's monster is; the monsters left in a level of the game
     int (*pfnKind)(void* pAt);
     int (*pfnLeft)(void* pGame, int nLevelId);
+    // since 0544: an event for the player some frames on; a monster made on a sub-tile at a level (its id); one in play and alive, or taken away
+    int (*pfnTimer)(void* pGame, void* pPlayer, int nFrames, int nTag);
+    int (*pfnSpawnAt)(void* pGame, void* pAt, int nX, int nY, const char* szMonster, int nLevel);
+    int (*pfnMonster)(void* pGame, unsigned int nUnitId, int bRemove);
+    int (*pfnEnemies)(void* pGame, int nLevelId, int bRemove);
+    int (*pfnPlace)(void* pGame, void* pPlayer, int nX, int nY);   // since 0547
+    int (*pfnPlayerLevel)(void* pGame, unsigned int nPlayerId);
     // since 0712: a mod's quest on the log of every player of the game who is in an act; a superunique's row by its name, or -1
     int (*pfnPanelAct)(void* pGame, int nAct, int nQuest, int nState, int nText, int nLast, int nLastSound, int bTell);
     int (*pfnSuper)(const char* szSuperUnique);
@@ -9989,6 +10246,185 @@ extern "C" int IBLIS_ModRisen(const void* pGame, int nGameId, int nX, int nY, in
 static int QuestMonsterKind()
 {
     return gpQuestSide && gpQuestSide->pfnKind && gnQuestEvent == IBLIS_QUEST_KILL ? gpQuestSide->pfnKind(gpQuestSide->pAt) : 0;
+}
+static int QuestTimer(int nFrames, int nTag)   // 0544
+{
+    return gpQuestSide && gpQuestSide->pPlayer && gpQuestSide->pfnTimer ? gpQuestSide->pfnTimer(gpQuestSide->pGame, gpQuestSide->pPlayer, nFrames, nTag) : 0;
+}
+static unsigned int QuestSpawnAt(const char* szMonster, int nX, int nY, int nLevel)
+{
+    if (!gpQuestSide || !szMonster || !*szMonster || !gpQuestSide->pfnSpawnAt)
+        return 0;
+    return (unsigned int)gpQuestSide->pfnSpawnAt(gpQuestSide->pGame, gpQuestSide->pAt, gpQuestSide->nOriginX + nX, gpQuestSide->nOriginY + nY, szMonster, nLevel);
+}
+static int QuestEnemies(int nLevelId, int bRemove)
+{
+    return gpQuestSide && gpQuestSide->pfnEnemies ? gpQuestSide->pfnEnemies(gpQuestSide->pGame, nLevelId, bRemove) : 0;
+}
+static int QuestPlayerLevel(unsigned int nPlayerId)
+{
+    return gpQuestSide && gpQuestSide->pfnPlayerLevel ? gpQuestSide->pfnPlayerLevel(gpQuestSide->pGame, nPlayerId) : 0;
+}
+static int UserPlace(int nX, int nY)   // 0547
+{
+    return gpQuestSide && gpQuestSide->pPlayer && gpQuestSide->pfnPlace
+        ? gpQuestSide->pfnPlace(gpQuestSide->pGame, gpQuestSide->pPlayer, gpQuestSide->nOriginX + nX, gpQuestSide->nOriginY + nY) : 0;
+}
+static int QuestMonster(unsigned int nUnitId, int bRemove)
+{
+    return gpQuestSide && gpQuestSide->pfnMonster ? gpQuestSide->pfnMonster(gpQuestSide->pGame, nUnitId, bRemove) : 0;
+}
+// A borrowed character (0545; Main/Main.cpp's MAIN_IblisBorrow has the order of things): a game of one player's own, of a new character in
+// "Borrowed\\" in the save folder, which is emptied before and after. The folder is only ever touched while it has the engine's mark in it
+struct BorrowState
+{
+    bool bSolo = false, bNow = false;   // a game of one player's; the borrowed one's is on
+    int nWant = 0;                      // 1: to begin, 2: to end, once the client has left the game
+    bool bLeave = false;                // the client is to leave it
+    int nClass = 0;
+    std::string sName, sNote, sPlaying, sOwn, sBack;
+    bool bBack = false;                 // sBack is sOwn's to read
+};
+static BorrowState& Borrow()
+{
+    static BorrowState tState;
+    return tState;
+}
+static const char gszBorrowMark[] = "borrowed character.txt";
+static std::string BorrowFolder()       // from the player's own game
+{
+    char szFolder[0x400];
+    return FOG_GetSavePath(szFolder, sizeof(szFolder)) ? std::string(szFolder) + (Borrow().bNow ? "" : "Borrowed\\") : "";
+}
+static void EmptyFolder(const std::string& sFolder, bool bRemove, int nDepth)
+{
+    WIN32_FIND_DATAA tData;
+    std::vector<std::string> aFiles, aFolders;
+    HANDLE hFind = FindFirstFileA((sFolder + "*").c_str(), &tData);
+    if (hFind == INVALID_HANDLE_VALUE)
+        return;
+    do
+        if (strcmp(tData.cFileName, ".") && strcmp(tData.cFileName, ".."))
+            (tData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY ? aFolders : aFiles).push_back(tData.cFileName);
+    while (FindNextFileA(hFind, &tData));
+    FindClose(hFind);
+    for (const std::string& s : aFiles)
+        DeleteFileA((sFolder + s).c_str());
+    for (const std::string& s : aFolders)
+        if (nDepth < 4)
+            EmptyFolder(sFolder + s + "\\", true, nDepth + 1);
+    if (bRemove)
+        RemoveDirectoryA(sFolder.substr(0, sFolder.size() - 1).c_str());
+}
+extern "C" int IBLIS_ModBorrowed()
+{
+    return Borrow().bNow;
+}
+extern "C" int IBLIS_ModSolo()
+{
+    return Borrow().bSolo;
+}
+extern "C" void IBLIS_ModBorrowSession(int bClient, int nGameType, const char* szCharName)
+{
+    Borrow().bSolo = bClient && !nGameType;
+    Borrow().sPlaying = bClient && szCharName ? szCharName : "";
+}
+extern "C" int IBLIS_ModBorrowLeaves()
+{
+    const bool bLeave = Borrow().bLeave;
+    Borrow().bLeave = false;
+    return bLeave;
+}
+extern "C" int IBLIS_ModBorrowStep(int bEnded, const char** pszName, int* pnClass)
+{
+    BorrowState& t = Borrow();
+    const int nWant = t.nWant;
+    t.nWant = 0;
+    t.bLeave = false;
+    if (!t.bNow)
+    {
+        if (nWant != 1 || !bEnded)      // the window was closed: no more games
+            return 0;
+        t.bNow = true;
+        *pszName = t.sName.c_str();
+        *pnClass = t.nClass;
+        return 1;
+    }
+    const std::string sFolder = BorrowFolder();
+    t.bNow = false;
+    if (!sFolder.empty() && sFolder.size() > 10 && sFolder.compare(sFolder.size() - 10, 10, "\\Borrowed\\") == 0)
+        EmptyFolder(sFolder, true, 0);
+    t.sBack = t.sNote;
+    t.bBack = true;
+    return nWant == 2 && bEnded ? 2 : 3;
+}
+static int UserBorrow(int nClass, const char* szName, const void* pNote, int nSize)
+{
+    BorrowState& t = Borrow();
+    if (!gpQuestSide || !gpQuestSide->pPlayer || !t.bSolo || t.bNow || t.nWant || !szName || !*szName || strlen(szName) > 15 || nClass < 0 || nClass > 255
+        || nSize < 0 || nSize > 4096 || (nSize && !pNote))
+        return 0;
+    for (const char* p = szName; *p; ++p)
+        if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z')))
+            return 0;
+    const std::string sFolder = BorrowFolder();
+    if (sFolder.empty())
+        return 0;
+    const std::string sMark = sFolder + gszBorrowMark;
+    if (GetFileAttributesA(sFolder.substr(0, sFolder.size() - 1).c_str()) != INVALID_FILE_ATTRIBUTES)
+    {
+        if (GetFileAttributesA(sMark.c_str()) == INVALID_FILE_ATTRIBUTES)      // somebody else's folder
+            return 0;
+        EmptyFolder(sFolder, false, 0);
+    }
+    else if (!CreateDirectoryA(sFolder.substr(0, sFolder.size() - 1).c_str(), nullptr))
+        return 0;
+    if (!WriteDiskFile(sMark, "Iblis Engine: a borrowed character is kept here while he is played. This folder is emptied before and after.\r\n"))
+        return 0;
+    const std::string sKeys = ReadDiskFile(sFolder.substr(0, sFolder.size() - 9) + t.sPlaying + ".key");     // his own keys
+    if (!sKeys.empty())
+        WriteDiskFile(sFolder + szName + ".key", sKeys);
+    t.sOwn = t.sPlaying;
+    t.sName = szName;
+    t.nClass = nClass;
+    t.sNote.assign((const char*)pNote, (size_t)nSize);
+    t.bBack = false;
+    t.nWant = 1;
+    t.bLeave = true;
+    return 1;
+}
+static int CopyNote(const std::string& sNote, void* pNote, int nMax)
+{
+    if (pNote && nMax > 0)
+        memcpy(pNote, sNote.data(), sNote.size() < (size_t)nMax ? sNote.size() : (size_t)nMax);
+    return sNote.empty() ? 1 : (int)sNote.size();
+}
+static int UserBorrowed(void* pNote, int nMax)
+{
+    return Borrow().bNow ? CopyNote(Borrow().sNote, pNote, nMax) : 0;
+}
+static int UserBorrowNote(const void* pNote, int nSize)
+{
+    if (!Borrow().bNow || !pNote || nSize < 0 || nSize > 4096)
+        return 0;
+    Borrow().sNote.assign((const char*)pNote, (size_t)nSize);
+    return 1;
+}
+static int UserBorrowEnd(void)
+{
+    if (!Borrow().bNow || Borrow().nWant)
+        return 0;
+    Borrow().nWant = 2;
+    Borrow().bLeave = true;
+    return 1;
+}
+static int UserBorrowBack(void* pNote, int nMax)
+{
+    BorrowState& t = Borrow();
+    if (t.bNow || !t.bBack || !t.bSolo || t.sPlaying != t.sOwn)
+        return 0;
+    t.bBack = false;
+    return CopyNote(t.sBack, pNote, nMax);
 }
 static int QuestMonstersLeft(int nLevelId)
 {
@@ -14944,7 +15380,19 @@ extern "C" const char* IBLIS_ModMenuSettingText(int nRow, int nIndex, const char
     {
         sText = pSetting->sName + " (" + (bOn ? "on" : "off") + ")" + (pSetting->sAbout.empty() ? std::string() : ": " + pSetting->sAbout);
         if (SettingLacking(*pMod, *pSetting))
-            sText += " Off: " + pSetting->sNeeds + " isn't to be found.";
+        {
+            const auto Called = [&](const std::string& sFile) {
+                for (const Mod::ConvertSource& tSource : pMod->aConvertSources)
+                    if (Lower(tSource.sFile) == Lower(sFile))
+                        return tSource.sName;
+                return sFile;
+            };
+            const std::vector<std::string>& a = pSetting->aNeeds;
+            std::string sNames = Called(a[0]);
+            for (size_t i = 1; i < a.size(); ++i)
+                sNames += (i + 1 < a.size() ? ", " : " nor ") + Called(a[i]);
+            sText += std::string(" Off: ") + (a.size() > 1 ? "neither " + sNames + " is" : sNames + " isn't") + " to be found.";
+        }
     }
     return sText.c_str();
 }
