@@ -1986,7 +1986,7 @@ A mod puts an object, a townsperson or guards in any level, Diablo II's own incl
   (engine/patches/0523-rising-road.patch).
 - **What:** `object` (an objects.txt `Name`) goes on the nearest spot in the room that is clear all round and joined to
   open ground, so never on a ledge; `monster` (a monstats.txt `Id`) stands on the spot itself, as a townsperson does
-  (with `pieces`, on the open ground nearest it), and `state` gives it a states.txt state for good, such as one with only a
+  (with `pieces`, on the open ground nearest it; where a brazier or a rock has that spot, in front of it rather than hidden behind, 0548), and `state` gives it a states.txt state for good, such as one with only a
   `colorpri` and `colorshift`, a tint (give the monster `restore` 2 in monstats2.txt, or it is gone once nobody is near);
   `guards` appear round it: `count` of a `monster` in each of `packs` packs, or one `superUnique` (superuniques.txt's
   name) with its minions, which 1.14d makes once a game.
