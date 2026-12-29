@@ -2300,6 +2300,17 @@ are, whatever its shape:
   Maggot Lair's: `Vis0` with `Warp0` 48 is the way up, `Vis1` with `Warp1` 49 the way down. One without a `Vis1` ends in a dead-end chamber (engine/patches/0725-burrows.patch).
 - Where it is open to a wilderness of another act's ground the two meet in a straight line: no file has tiles for that.
 
+**Act III's jungle** (engine/patches/0728-jungle-and-ship.patch). A wilderness whose levels.txt `LevelType` is 21 is a jigsaw of Diablo II's jungle pieces, four by four blocks each:
+
+- `"areas"` and the town begin and end on every fourth block, 256 pieces at most. All ground is on the trail, laid anew each game; the pieces say where the rivers run.
+- `"pieces"` are the clearings: 575 webs, 585 bog, 595 huts, whichever way they turn out to face, with the square they may lie in, how many, and which file. File 0 has a waypoint (give its area a
+  `"waypoint"`), webs' and huts' file 0 a door of `Vis0` too, their file 1 one of `Vis1`; bogs' files 1 and 2 have a chest. Webs' doors take `Warp` 51, huts' 53 and 54. `"doors"` lets an area's use another.
+  Leave each clearing pieces beside it that are none: one hangs on the trail by one side, and one piece of trail takes one clearing.
+- The Kurast Docks (`LevelType` 20, 64 by 48 tiles) set in as the `"town"`, `"at": [x, y, 8, 6]` with `"gate": "north"`, have the jungle's head laid over them, in the eight by four blocks north of it.
+- `river`, `roads`, `set` and `shrines` are left out. It doesn't join another wilderness yet.
+- Levels `"like"` "Act 3 - Spider 1" and "2", of `LevelType` 23, are the Spider Cave and Cavern: `Vis1` with `Warp1` 52 is the way out.
+- **The ship:** a mode whose act has a town of `LevelType` 12 and one of 20, with Meshif in both, has him sail between them.
+
 ## Dungeons: a mod's own Den of Evil
 
 The manifest's `"dungeons"` (engine/patches/0706-dungeons-waypoints.patch) makes a mod's maze or preset level as one of Diablo II's is:
