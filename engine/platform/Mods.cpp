@@ -3135,6 +3135,8 @@ extern "C" int IBLIS_TradeOpen(int nFlags);
 extern "C" int IBLIS_TradeClear();   // 0545
 extern "C" int IBLIS_TradeClose();   // 0546
 extern "C" int IBLIS_UserLevel(int nLevel);   // D2Game/SKILLS/Skills.cpp (0545)
+static int ClassInfo(int nClass, IblisClassInfo* pInfo);   // 0549
+static int ClassBases(int nClass, int nBodyLoc, int nLevel, IblisClassBase* aBases, int nMax);
 static int UserBorrow(int nClass, const char* szName, const void* pNote, int nSize);
 static int UserBorrowed(void* pNote, int nMax);
 static int UserBorrowNote(const void* pNote, int nSize);
@@ -3527,6 +3529,8 @@ void LoadNatives(ModState& tState)
         tEngine.QuestEnemies = &QuestEnemies;
         tEngine.UserPlace = &UserPlace;   // 0547
         tEngine.QuestPlayerLevel = &QuestPlayerLevel;
+        tEngine.ClassInfo = &ClassInfo;   // 0549
+        tEngine.ClassBases = &ClassBases;
         tEngine.UserBorrow = &UserBorrow;   // 0545
         tEngine.UserBorrowed = &UserBorrowed;
         tEngine.UserBorrowNote = &UserBorrowNote;
@@ -4459,6 +4463,53 @@ extern "C" int IBLIS_ModClassMale(int nClass)
         return pClass->nMale;
     const int nBase = pClass ? pClass->nBase : nClass;
     return nBase != 0 && nBase != 1 && nBase != 6;
+}
+
+// ClassInfo and ClassBases (0549): the classes there are, and what one of them may use
+static int ClassInfo(int nClass, IblisClassInfo* pInfo)
+{
+    static const char* const aszStock[7] = { "Amazon", "Sorceress", "Necromancer", "Paladin", "Barbarian", "Druid", "Assassin" };
+    if (!pInfo || pInfo->nSize < static_cast<int>(sizeof(IblisClassInfo)) || nClass < 0 || nClass >= IBLIS_ModClassCount())
+        return 0;
+    const ModClass* pClass = ModClassAt(nClass);
+    pInfo->szName = pClass ? pClass->sName.c_str() : aszStock[nClass];
+    pInfo->szMod = "";
+    int n = 7;
+    for (const auto& pMod : State().aMods)
+    {
+        if (nClass >= n && nClass < n + static_cast<int>(pMod->aClasses.size()))
+            pInfo->szMod = pMod->sId.c_str();
+        n += static_cast<int>(pMod->aClasses.size());
+    }
+    pInfo->nBase = pClass ? pClass->nBase : nClass;
+    pInfo->nFlags = (pClass && pClass->bNoSkillPoints ? IBLIS_CLASS_NO_SKILL_POINTS : 0)
+        | ((pClass ? pClass->bDualWield : nClass == 4 || nClass == 6) ? IBLIS_CLASS_TWO_WEAPONS : 0);
+    return 1;
+}
+
+extern "C" void IBLIS_ClassBases(int nClass, int nBodyLoc, int nLevel, void (*pfnEach)(void* pUser, unsigned int dwCode, int nKind, int bOwn, int bPlain, int nLacks,
+    int nBaseLevel, int nLevelReq, int bTwoHanded), void* pUser);   // D2Common/ITEMS/Items.cpp
+
+static int ClassBases(int nClass, int nBodyLoc, int nLevel, IblisClassBase* aBases, int nMax)
+{
+    struct Found { IblisClassBase* a; int nMax, n; } tFound = { aBases, aBases ? nMax : 0, 0 };
+    IBLIS_ClassBases(nClass, nBodyLoc, nLevel, [](void* pUser, unsigned int dwCode, int nKind, int bOwn, int bPlain, int nLacks, int nBaseLevel, int nLevelReq, int bTwoHanded) {
+        Found& t = *static_cast<Found*>(pUser);
+        if (t.n++ >= t.nMax)
+            return;
+        IblisClassBase& b = t.a[t.n - 1];
+        b = IblisClassBase{};
+        for (int i = 0; i < 4 && static_cast<char>(dwCode >> 8 * i) > ' '; ++i)
+            b.szCode[i] = static_cast<char>(dwCode >> 8 * i);
+        b.nKind = static_cast<unsigned char>(nKind);
+        b.bOwn = static_cast<unsigned char>(bOwn);
+        b.bPlain = static_cast<unsigned char>(bPlain);
+        b.bTwoHanded = static_cast<unsigned char>(bTwoHanded != 0);
+        b.nLevel = static_cast<unsigned char>(nBaseLevel);
+        b.nLevelReq = static_cast<unsigned char>(nLevelReq);
+        b.nLacks = static_cast<short>(nLacks);
+    }, &tFound);
+    return tFound.n;
 }
 
 extern "C" const char* IBLIS_ModClassName(int nClass)

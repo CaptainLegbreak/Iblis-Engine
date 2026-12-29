@@ -1954,6 +1954,9 @@ A `quest.event` behaviour can lend the player another character for a while (eng
 - `UserBorrowEnd()` ends it, and the player's own character's game begins again. Left by Save and Exit it leads to the menus. Either way the character is gone.
 - `UserBorrowBack(&note, max)` gives the note, once, in the first game of the player's own character after that. It isn't kept when the game is closed.
 - `UserLevel(nLevel)` raises a player to a level with the points and life of it, for a character that has to start with more than one.
+- `ClassInfo(nClass, &info)` tells the classes there are, the mods' after Diablo II's seven: the name, the mod, the class it is made on. `ClassBases(nClass, slot, level, bases,
+  max)` lists the bases one may use in a slot at a level, so a mod can outfit a class it has never heard of: those for that class alone are marked, the looks of its
+  `"equip"` are kept to, and each says how much strength and dexterity a new character lacks for it (engine/patches/0549-class-bases.patch).
 
 For a choice of gear, `TradeOpen(IBLIS_TRADE_FREE)` opens a trader's window where nothing costs or brings gold, `TradeAdd` with the same flag puts an item on its
 first page whatever it is, `TradeClear()` takes away what is left, and `TradeClose()` closes the window (engine/patches/0546-unnamed-affixes.patch). Add new items a few frames after a `TradeClear` (`QuestTimer`): the window doesn't show those
