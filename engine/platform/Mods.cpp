@@ -6635,6 +6635,7 @@ static const char* const kStrColumns[][2] = {
     { "skills", "passiveitype5" },  // 0605
     { "skills", "passiveitype6" },  // 0605
     { "skills", "throughstat" },    // 0604
+    { "skills", "petraises" },      // 0635
     { "skills", "surestat" },       // 0299
     { "states", "arrowmissile" },   // 0600
     { "states", "unseen" },         // 0601

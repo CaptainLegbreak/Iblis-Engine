@@ -253,6 +253,10 @@ changes.
   `auratargetstate` names. Not its `aurastate`: 1.14d's summon code (D2GAME_SetSummonPassiveStats) puts that state
   on the pet itself. Only what this adds is changed. Iblis: Scions' Ancestral Blood and Kinship (the Ancient's own
   Ancestral Form).
+- **Raising its own** (engine/patches/0635-pet-raises.patch): the summoning row's `petraises` names another skills.txt row. While the pet stands or walks with an enemy
+  of its owner's within 20 sub-tiles, every `calc3` frames (25 at least) it calls that row's `summon` beside itself, up to the row's `petmax`, and plays the row's
+  `monanim`. They are its owner's pets, of the row's `pettype`, with the row's own base and passive stats at the summoning skill's level, and go when the time of the
+  one that raised them is up. Never in town. The owner needn't have the row's skill. Iblis: The Darkening's Mad King.
 - **Taking his hits** (engine/patches/0300-echo-bonuses.patch): event function 49 (`auraeventfunc1` 49 with
   `auraevent1` `absorbdamage`, on a skill with server do 23 as Energy Shield) moves the skill's `calc1` percent (at
   most 100) of each damage type the owner takes, while its `aurastate` is on him, to his living do-173 pets, split
