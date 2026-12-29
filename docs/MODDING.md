@@ -2000,7 +2000,8 @@ A mod puts an object, a townsperson or guards in any level, Diablo II's own incl
 
 A mod's own object needs two things of its tables: rows 573 to 582 of objects.txt are 1.14d's numbers for its random
 shrine and chest spawners, so a mod's objects come after ten empty rows (`Name` dummy, `Token` NU0); and objtype.txt gives
-an object its art token by the same row number, so it gets the same rows.
+an object its art token by the same row number. A mod needn't fill that in: an object past 1.14d's has the token its own objects.txt row names, whatever the
+load order (engine/patches/0550-object-tokens.patch).
 
 ### A townsperson's menu
 
