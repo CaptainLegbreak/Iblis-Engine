@@ -1,0 +1,335 @@
+diff -ruN a/Source/D2Client/Unknown_0046ACE0.cpp b/Source/D2Client/Unknown_0046ACE0.cpp
+--- a/Source/D2Client/Unknown_0046ACE0.cpp	2026-12-29 13:17:13.821263569 -0800
++++ b/Source/D2Client/Unknown_0046ACE0.cpp	2026-12-29 12:26:00.034288340 -0800
+@@ -440,7 +440,7 @@
+ // 0x0046BDD0
+ int __fastcall SCMD_GetLevelLight(D2ActiveRoomStrc* pRoom, unsigned char* pRed, unsigned char* pGreen, unsigned char* pBlue)
+ {
+-    switch (DUNGEON_GetLevelIdFromRoom(pRoom))
++    switch (IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)))   // Iblis Engine (0733)
+     {
+     case LEVEL_DENOFEVIL:
+         return ROSTERPETS_GetPulseColor(pRed, pGreen, pBlue);
+@@ -753,7 +753,7 @@
+     if (!pRoom)
+         return;
+ 
+-    if (DUNGEON_GetLevelIdFromRoom(pRoom) != LEVEL_CHAOSSANCTUM)
++    if (IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)) != LEVEL_CHAOSSANCTUM)
+         return;
+ 
+     const int nX = CLIENTS_GetUnitX(pPlayer);
+diff -ruN a/Source/D2Common/DRLG/OutPlace.cpp b/Source/D2Common/DRLG/OutPlace.cpp
+--- a/Source/D2Common/DRLG/OutPlace.cpp	2026-12-29 13:17:13.877348438 -0800
++++ b/Source/D2Common/DRLG/OutPlace.cpp	2026-12-29 12:26:00.027144486 -0800
+@@ -2465,6 +2465,8 @@
+     const IblisInset* pInset;
+     for (int i = 0; (pInset = IBLIS_ModInset(i)) != 0; ++i)
+     {
++        if (pInset->nLevel > 136)   // (0733) in an act of a mod's own, where levels.txt puts it
++            continue;
+         D2DrlgLevelStrc* pOuter = DRLG_GetLevel(pDrlg, pInset->nIn);
+         D2DrlgLevelStrc* pInner = DRLG_GetLevel(pDrlg, pInset->nLevel);
+         pInner->nPosX = pOuter->nPosX + 8 * pInset->nX;
+diff -ruN a/Source/D2Common/DRLG/OutSiege.cpp b/Source/D2Common/DRLG/OutSiege.cpp
+--- a/Source/D2Common/DRLG/OutSiege.cpp	2026-12-29 13:17:13.822119614 -0800
++++ b/Source/D2Common/DRLG/OutSiege.cpp	2026-12-29 12:26:00.025994167 -0800
+@@ -838,13 +838,13 @@
+ 
+ // Edges the hole for an inner level as the level's outside is edged, blanks it, and marks the cells beside it as seeing it.
+ // The edge runs round the inner level's cells without its gate, whose sides are the edge's own.
+-static void IBLIS_CutInset(D2DrlgLevelStrc* pLevel, const IblisInset* pInset)
++void IBLIS_CutInset(D2DrlgLevelStrc* pLevel, const IblisInset* pInset)
+ {
+     enum { MAX_CORNERS = 64 };
+     static const int anStep[4][2] = { { 0, 1 }, { 1, 0 }, { 0, -1 }, { -1, 0 } };   // south, and each the last's left hand
+     D2DrlgOutdoorInfoStrc* pInfo = pLevel->pOutdoors;
+     if (pInset->nX + pInset->nWide >= pInfo->nGridWidth || pInset->nY + pInset->nHigh >= pInfo->nGridHeight
+-        || pInfo->nGridWidth * pInfo->nGridHeight > 1024)
++        || pInfo->nGridWidth * pInfo->nGridHeight > (pLevel->eLevelId > 136 ? 4096 : 1024))   // (0733) a mod's wilderness as large as any
+     {
+         FOG_DisplayHalt("A mod's inset doesn't fit in its level, or the level is over 1024 cells", FOG_GetReturnAddress(), __LINE__);
+         exit(-1);
+@@ -919,7 +919,7 @@
+ }
+ 
+ // Keeps the ground before the gate clear while the level's edges and ruins are placed (bKeep), and gives it back after
+-static void IBLIS_KeepPlaza(D2DrlgLevelStrc* pLevel, const IblisInset* pInset, int bKeep)
++void IBLIS_KeepPlaza(D2DrlgLevelStrc* pLevel, const IblisInset* pInset, int bKeep)
+ {
+     for (int i = 0; i < pInset->nPlaza; ++i)
+     {
+@@ -932,7 +932,7 @@
+ }
+ 
+ // The inner level's pieces, where 1.14d lays gAct4Level108Presets
+-static void IBLIS_SpawnInsetPieces(D2DrlgLevelStrc* pLevel, const IblisInset* pInset)
++void IBLIS_SpawnInsetPieces(D2DrlgLevelStrc* pLevel, const IblisInset* pInset)
+ {
+     const int nVisFlag = DATATBLS_GetVisFlagToLevel(pLevel, DRLG_GetLevel(pLevel->pDrlg, pInset->nIn));
+     for (int nY = 0; nY < pInset->nHigh; ++nY)
+diff -ruN a/Source/D2Common/DRLG/OutWild.cpp b/Source/D2Common/DRLG/OutWild.cpp
+--- a/Source/D2Common/DRLG/OutWild.cpp	2026-12-29 13:17:13.877988328 -0800
++++ b/Source/D2Common/DRLG/OutWild.cpp	2026-12-29 13:15:38.961642888 -0800
+@@ -1,5 +1,6 @@
+ #include "D2LevelIds.h"
+ #include "IblisWild.h"
++#include "IblisInset.h"   // Iblis Engine (0733)
+ struct D2DrlgLevelStrc;
+ void IBLIS_InitWild(D2DrlgLevelStrc* pLevel, const IblisWild* pWild);   // Iblis Engine (0702): DRLG/OutWild.cpp
+ #include "D2Structs.h"
+@@ -1171,6 +1172,10 @@
+     }
+ }
+ 
++// OutSiege.cpp (0733): the hole for a level set inside this one
++void IBLIS_CutInset(D2DrlgLevelStrc* pLevel, const IblisInset* pInset);
++void IBLIS_KeepPlaza(D2DrlgLevelStrc* pLevel, const IblisInset* pInset, int bKeep);
++
+ void IBLIS_InitWild(D2DrlgLevelStrc* pLevel, const IblisWild* pWild)
+ {
+     if (pLevel->nLevelType == 22)   // Iblis Engine (0730)
+@@ -1218,11 +1223,19 @@
+     }
+     if (pLevel->nLevelType == 27)   // Iblis Engine (0732): the Burning Hells, whose cliffs over the lava are one block deep too
+     {
++        const IblisInset* pInset = IBLIS_InsetOf(pLevel->eLevelId, 0);   // (0733) the City of the Damned, round its Chaos Sanctuary
++        if (pInset)
++        {
++            IBLIS_CutInset(pLevel, pInset);
++            IBLIS_KeepPlaza(pLevel, pInset, 1);
++        }
+         for (int i = 1; i <= 3; ++i)
+             DRLGOUTDOORS_AddAct124SecondaryBorder(pLevel, i, 799);
+         IBLIS_PlaceAct5Waypoints(pLevel, pWild);
+         IBLIS_PlacePieces(pLevel, pWild);
+         IBLIS_PlaceHellRuins(pLevel, pWild);
++        if (pInset)
++            IBLIS_KeepPlaza(pLevel, pInset, 0);
+         return;
+     }
+     DRLGOUTDOORS_AddAct124SecondaryBorder(pLevel, 0, 4);
+diff -ruN a/Source/D2Common/DRLG/Outdoors.cpp b/Source/D2Common/DRLG/Outdoors.cpp
+--- a/Source/D2Common/DRLG/Outdoors.cpp	2026-12-29 13:17:13.775113557 -0800
++++ b/Source/D2Common/DRLG/Outdoors.cpp	2026-12-29 12:41:15.260837075 -0800
+@@ -120,6 +120,8 @@
+ 
+ 
+ void __fastcall DRLGOUTDOORS_InitAct4OutdoorLevel(D2DrlgLevelStrc* pLevel); // 0x0067E890
++#include "IblisInset.h"   // Iblis Engine (0733)
++void IBLIS_SpawnInsetPieces(D2DrlgLevelStrc* pLevel, const IblisInset* pInset);   // OutSiege.cpp
+ 
+ void __fastcall DRLGOUTPLACE_InitAct3OutdoorLevel(D2DrlgLevelStrc* pLevel); // 0x0067F450
+ 
+@@ -668,6 +670,14 @@
+         nAct = 1;
+     }
+ 
++    const IblisInset* pInset = pLevel->eLevelId > 136 ? IBLIS_InsetOf(pLevel->eLevelId, 1) : 0;   // Iblis Engine (0733): a mod's own Chaos Sanctuary
++    if (pInset)
++    {
++        DRLGOUTPLACE_SetOutGridLinkFlags(pLevel);
++        IBLIS_SpawnInsetPieces(pLevel, pInset);
++        nAct = 255;
++    }
++
+     switch (nAct)
+     {
+     case 0:
+diff -ruN a/Source/D2Common/DRLG/Preset.cpp b/Source/D2Common/DRLG/Preset.cpp
+--- a/Source/D2Common/DRLG/Preset.cpp	2026-12-29 13:17:13.767266236 -0800
++++ b/Source/D2Common/DRLG/Preset.cpp	2026-12-29 12:47:29.190781303 -0800
+@@ -1109,8 +1109,7 @@
+                 const unsigned int nTile = DRLGGRID_GetGridEntry(&pDrlgRoom->pMaze->pFloorGrid[i], nX, nY);
+                 const int nFromX = nTileX + nX - pInset->nKeepX;
+                 const int nFromY = nTileY + nY - pInset->nKeepY;
+-                if (!(nTile & 2) || ((nTile >> 20) & 0x3F) != 20
+-                    || nFromX * nFromX + nFromY * nFromY <= pInset->nKeepR * pInset->nKeepR)
++                if (!(nTile & 2) || ((nTile >> 20) & 0x3F) != 20)
+                     continue;
+                 unsigned int nNew = 0x81E00000;
+                 for (int j = 0; j < pInset->nEarth; ++j)
+@@ -1120,6 +1119,8 @@
+                         && nTileY + nY >= pnEarth[1] && nTileY + nY < pnEarth[1] + pnEarth[3])
+                         nNew = 22 << 20 | (((nTileX + nX) & 3) + 4 * ((nTileY + nY) & 3)) << 8;
+                 }
++                if (nNew == 0x81E00000 && nFromX * nFromX + nFromY * nFromY <= pInset->nKeepR * pInset->nKeepR)   // Iblis Engine (0733): earth may lie in what is kept
++                    continue;
+                 DRLGGRID_AlterGridFlag(&pDrlgRoom->pMaze->pFloorGrid[i], nX, nY, (nTile & ~0x03F0FF00) | nNew, 3);
+             }
+ 
+diff -ruN a/Source/D2Game/Ai/AiThink4.cpp b/Source/D2Game/Ai/AiThink4.cpp
+--- a/Source/D2Game/Ai/AiThink4.cpp	2026-12-29 13:17:13.829172898 -0800
++++ b/Source/D2Game/Ai/AiThink4.cpp	2026-12-29 12:26:00.033427434 -0800
+@@ -5904,6 +5904,7 @@
+     return nTotalScore;
+ }
+ 
++#include "IblisWild.h"   // Iblis Engine (0733)
+ extern "C" int IBLIS_ModDiabloLevel(void);   // Iblis Engine (0520): engine/platform/Mods.cpp
+ 
+ // 0x005E8810
+@@ -5922,7 +5923,7 @@
+     if((!pTarget ? 6:pTarget->dwUnitType)==0)
+     {
+         pPortal=SUNIT_GetServerUnit(pGame,2,PLAYER_GetUniqueIdFromPlayerData(pTarget));
+-        if(pPortal && DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPortal))==(IBLIS_ModDiabloLevel() ? IBLIS_ModDiabloLevel() : LEVEL_CHAOSSANCTUM))   // Iblis Engine (0520): his own level
++        if(pPortal && IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPortal)))==(IBLIS_ModDiabloLevel() ? IBLIS_ModDiabloLevel() : LEVEL_CHAOSSANCTUM))   // Iblis Engine (0520): his own level
+             if(sub_006417F0_GetDistance(pPortal,pInfo->nCmdParam[1],pInfo->nCmdParam[2])<85)bPortal=1;
+     }
+     int bDangerousSkill=0;
+@@ -6054,7 +6055,7 @@
+     if((!pTarget ? 6:pTarget->dwUnitType)==0)
+     {
+         pPortal=SUNIT_GetServerUnit(pGame,2,PLAYER_GetUniqueIdFromPlayerData(pTarget));
+-        if(pPortal && DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPortal))==(IBLIS_ModDiabloLevel() ? IBLIS_ModDiabloLevel() : LEVEL_CHAOSSANCTUM))   // Iblis Engine (0520): his own level
++        if(pPortal && IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pPortal)))==(IBLIS_ModDiabloLevel() ? IBLIS_ModDiabloLevel() : LEVEL_CHAOSSANCTUM))   // Iblis Engine (0520): his own level
+             if(sub_006417F0_GetDistance(pPortal,pInfo->nCmdParam[1],pInfo->nCmdParam[2])<85)bPortal=1;
+     }
+     int bDangerousSkill=0;
+diff -ruN a/Source/D2Game/Quests/QUESTS.CPP b/Source/D2Game/Quests/QUESTS.CPP
+--- a/Source/D2Game/Quests/QUESTS.CPP	2026-12-29 13:17:13.824078742 -0800
++++ b/Source/D2Game/Quests/QUESTS.CPP	2026-12-29 12:26:00.030208501 -0800
+@@ -1415,7 +1415,7 @@
+                 UNITS_ChangeAnimMode(pUnit, 2);
+             }
+ 
+-            switch (DUNGEON_GetLevelIdFromRoom(pRoom))
++            switch (IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)))   // Iblis Engine (0733)
+             {
+             case LEVEL_CHAOSSANCTUM:
+                 ACT4Q2_SpawnSealBoss(pGame, pUnit);
+diff -ruN a/Source/D2Game/Quests/a4q2.cpp b/Source/D2Game/Quests/a4q2.cpp
+--- a/Source/D2Game/Quests/a4q2.cpp	2026-12-29 13:17:13.527069977 -0800
++++ b/Source/D2Game/Quests/a4q2.cpp	2026-12-29 12:27:53.995947316 -0800
+@@ -1,4 +1,5 @@
+ #include "IblisInset.h"
++#include "IblisWild.h"   // Iblis Engine (0733)
+ #include "D2MonsterIds.h"
+ #include "D2LevelIds.h"
+ #include "D2Game.h"
+@@ -1042,6 +1043,52 @@
+     return 0;
+ }
+ 
++// Iblis Engine (0733): a mode's own Chaos Sanctuary. The three seals' bosses count towards Diablo's coming, as in the campaign; his death does nothing for
++// his quest, and some seconds after it a portal to the Sanctuary's town opens beside each player there
++short __fastcall MONSTERUNIQUE_GetBossHcIdx(D2UnitStrc* pUnit);
++extern "C" int IBLIS_ModLevelTown(int nLevelId);
++static int __fastcall IBLIS_DiabloPortal(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pData)
++{
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
++    const int nLevelId = pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0;
++    if (nLevelId > 136 && IBLIS_DungeonLike(nLevelId) == LEVEL_CHAOSSANCTUM && IBLIS_ModLevelTown(nLevelId))
++        D2GAME_CreatePortalObject(pGame, pUnit, pRoom, CLIENTS_GetUnitX(pUnit), CLIENTS_GetUnitY(pUnit), IBLIS_ModLevelTown(nLevelId), 0, 59, 0);
++    return 0;
++}
++static bool __fastcall IBLIS_Timer_DiabloPortal(D2GameStrc* pGame, D2QuestDataStrc* pQuestData)
++{
++    SUNIT_IterateUnitsOfType(pGame, 0, 0, IBLIS_DiabloPortal);
++    return true;
++}
++void IBLIS_SanctuaryKill(D2GameStrc* pGame, D2UnitStrc* pTarget)
++{
++    const int nLevelId = UNITS_GetRoom(pTarget) ? DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pTarget)) : 0;
++    D2QuestDataStrc* pQuestData = nLevelId > 136 && IBLIS_DungeonLike(nLevelId) == LEVEL_CHAOSSANCTUM ? QUESTS_GetQuestData(pGame, QUEST_A4Q2_DIABLO) : 0;
++    if (!pQuestData)
++        return;
++    D2Act4Quest2Strc* pQuestDataEx = (D2Act4Quest2Strc*)pQuestData->pQuestDataEx;
++    if (pTarget->dwClassId == 243)
++    {
++        pQuestDataEx->bDiabloKilled = 1;
++        QUESTS_CreateTimer(pQuestData, IBLIS_Timer_DiabloPortal, 8);
++        return;
++    }
++    const int nBoss = MONSTERUNIQUE_GetBossHcIdx(pTarget);   // hcIdx in superuniques.txt: Infector of Souls, Lord De Seis, Grand Vizier of Chaos
++    if (nBoss < 36 || nBoss > 38 || ++pQuestDataEx->nBossesKilled != 3)
++        return;
++    for (int i = 0; i < 5; ++i)
++        if (!pQuestDataEx->bSealActivated[i])
++            return;
++    ACT4Q2_KillAllMonstersInCS(pGame, pQuestDataEx);
++    if (pQuestDataEx->bTimerCreated)
++        return;
++    pQuestDataEx->dwTickCount = 0;
++    pQuestDataEx->bNeedToSpawnDiablo = 1;
++    pQuestDataEx->bEndGameTimerActive = 0;
++    pQuestDataEx->bTimerCreated = 1;
++    QUESTS_CreateTimer(pQuestData, ACT4Q2_SpawnDiablo, 1);
++}
++
+ // 0x005B5230
+ static void __stdcall ACT4Q2_KillAllMonstersInCS(D2GameStrc* pGame, D2Act4Quest2Strc* pQuestDataEx)
+ {
+@@ -1054,9 +1101,10 @@
+     if (!IBLIS_ModDiabloLevel())   // Iblis Engine (0520): his voice and the quake come with him
+         QUESTS_TriggerFX(pGame, 12);
+ 
+-    for (D2ActiveRoomStrc* pRoom = DUNGEON_GetRoomFromAct(pGame->pAct[3]); pRoom; pRoom = pRoom->pRoomNext)
++    for (int nAct = 3; nAct < D2_ACT_SLOTS; ++nAct)   // Iblis Engine (0733): a mod's own Sanctuary too
++    for (D2ActiveRoomStrc* pRoom = pGame->pAct[nAct] ? DUNGEON_GetRoomFromAct(pGame->pAct[nAct]) : 0; pRoom; pRoom = pRoom->pRoomNext)
+     {
+-        if (DUNGEON_GetLevelIdFromRoom(pRoom) == LEVEL_CHAOSSANCTUM)
++        if (IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)) == LEVEL_CHAOSSANCTUM)
+         {
+             D2UnitStrc* pNext = 0;
+             for (D2UnitStrc* pUnit = pRoom->pUnitFirst; pUnit; pUnit = pNext)
+@@ -1380,7 +1428,7 @@
+             for (int nX = -nRing; nX <= nRing; nX += nY == -nRing || nY == nRing || !nRing ? 1 : 2 * nRing)
+             {
+                 D2ActiveRoomStrc* pRoom = COLLISION_GetRoomBySubTileCoordinates(pSealRoom, pCoord->nX + nX, pCoord->nY + nY);
+-                if (!pRoom || DUNGEON_GetLevelIdFromRoom(pRoom) != LEVEL_CHAOSSANCTUM
++                if (!pRoom || IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)) != LEVEL_CHAOSSANCTUM
+                     || COLLISION_CheckMaskWithSizeXY(pRoom, pCoord->nX + nX, pCoord->nY + nY, nSize, nSize, 0x3F11))
+                     continue;
+                 pCoord->nX += nX;
+@@ -1393,7 +1441,7 @@
+ // 0x005B6AD0
+ static void ACT4Q2_SpawnSealObject(D2ObjOperateFnStrc* pOp, D2CoordStrc* pCoord, int nSeal)
+ {
+-    if (IBLIS_InsetOf(LEVEL_CHAOSSANCTUM, 1))
++    if (IBLIS_InsetOf(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pOp->hObject)), 1))
+     {
+         D2ActiveRoomStrc* pSpot = IBLIS_FindSealBossSpot(UNITS_GetRoom(pOp->hObject), pCoord);
+         if (pSpot && SUNIT_AllocUnitData(2, 131, pCoord->nX, pCoord->nY, pOp->pGame, pSpot, 1, 0, 0))
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-29 13:17:13.873900840 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-29 12:26:00.036156592 -0800
+@@ -2958,6 +2958,8 @@
+             IBLIS_DurielKilled(pGame, pDefender);
+             void IBLIS_MephistoKilled(D2GameStrc* pGame, D2UnitStrc* pTarget);   // Iblis Engine (0731)
+             IBLIS_MephistoKilled(pGame, pDefender);
++            void IBLIS_SanctuaryKill(D2GameStrc* pGame, D2UnitStrc* pTarget);   // Iblis Engine (0733)
++            IBLIS_SanctuaryKill(pGame, pDefender);
+         }
+         IBLIS_ColossalDeath(pGame, pDefender);   // Iblis Engine: a mod's Colossal Ancient falling (D2R); nothing for 1.14d's monsters
+         MONSTERUNIQUE_IblisHeraldKill(pGame, pDefender, pAttacker);   // Iblis Engine: the Herald trigger (0143); nothing without Herald tiers
+diff -ruN a/Source/D2Game/UNIT/SUnitInactive.cpp b/Source/D2Game/UNIT/SUnitInactive.cpp
+--- a/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-29 13:17:13.844322612 -0800
++++ b/Source/D2Game/UNIT/SUnitInactive.cpp	2026-12-29 12:26:00.028964933 -0800
+@@ -1,3 +1,4 @@
++#include "IblisWild.h"   // Iblis Engine (0733)
+ #include "D2Check.h"
+ #include "D2StateIds.h"
+ #include "D2MonsterIds.h"
+@@ -874,7 +875,7 @@
+     if (!list) return;
+     D2InactiveMonsterNodeStrc* next = list->pInactiveMonsters;
+     int chaos = 0;
+-    if (DUNGEON_GetLevelIdFromRoom(pRoom) == LEVEL_CHAOSSANCTUM && ACT4Q2_IsChaosSanctumCleared(pGame)) chaos = 1;
++    if (IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)) == LEVEL_CHAOSSANCTUM && ACT4Q2_IsChaosSanctumCleared(pGame)) chaos = 1;
+     while (next)
+     {
+         D2InactiveMonsterNodeStrc* node = next;
+diff -ruN a/Source/D2Game/Unknown_0054DAC0.cpp b/Source/D2Game/Unknown_0054DAC0.cpp
+--- a/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-29 13:17:13.794301802 -0800
++++ b/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-29 12:26:00.029446822 -0800
+@@ -737,7 +737,7 @@
+     if (!pRegion->nMonsterRegionLevel)
+         return 0;
+ 
+-    if (DUNGEON_GetLevelIdFromRoom(pRoom) == LEVEL_CHAOSSANCTUM)
++    if (IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)) == LEVEL_CHAOSSANCTUM)   // Iblis Engine (0733)
+     {
+         if (sub_005B5210(pGame))
+             return 0;

@@ -11066,7 +11066,13 @@ extern "C" const IblisInset* IBLIS_ModInset(int nIndex)
                 IblisInset tInset = {};
                 tInset.nLevel = LevelIdByName(tMod.sLevel);
                 tInset.nIn = LevelIdByName(tMod.sIn);
-                if (tInset.nLevel != 108 || tInset.nIn < 104 || tInset.nIn > 106)
+                const int* pnLike = tInset.nLevel > 136 ? IBLIS_ModDungeon(tInset.nLevel) : nullptr;   // 0733: a mod's own, in a wilderness of its own
+                if (tInset.nLevel > 136 && tInset.nIn > 136)
+                {
+                    if (!pnLike || pnLike[0] != 108 || !IBLIS_ModWild(tInset.nIn) || IBLIS_ModActOfLevel(tInset.nLevel) != IBLIS_ModActOfLevel(tInset.nIn))
+                        Fail("The mod \"" + pMod->sId + "\": \"insets\": \"" + tMod.sLevel + "\" needs a \"dungeons\" entry like \"Act 4 - Diablo 1\", and \"" + tMod.sIn + "\" one in \"wilds\", in the same act.");
+                }
+                else if (tInset.nLevel != 108 || tInset.nIn < 104 || tInset.nIn > 106)
                     Fail("The mod \"" + pMod->sId + "\": \"insets\": only the Chaos Sanctuary (Act 4 - Diablo 1) can stand inside another level, one of Act 4 - Mesa 1 to 3.");
                 for (const IblisInset& tOther : s_aInsets)
                     if (tOther.nLevel == tInset.nLevel)
