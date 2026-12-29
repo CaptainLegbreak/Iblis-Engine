@@ -1,0 +1,204 @@
+diff -ruN a/Source/D2Client/UNIT/UnitMode.cpp b/Source/D2Client/UNIT/UnitMode.cpp
+--- a/Source/D2Client/UNIT/UnitMode.cpp	2026-12-29 09:51:31.874508799 -0800
++++ b/Source/D2Client/UNIT/UnitMode.cpp	2026-12-29 09:20:47.344713862 -0800
+@@ -1,6 +1,7 @@
+ #ifndef D2_INTPTR
+ #define D2_INTPTR int
+ #endif
++#include "IblisMode.h"   // Iblis Engine (0731)
+ #include "D2LanguageNames.h"
+ 
+ #include "D2SkillIds.h"
+@@ -449,7 +450,7 @@
+                 if (pUnit->dwAnimMode == 0)
+                 {
+                     D2UnitStrc* pItem = INVENTORY_GetLeftHandWeapon(pPlayer->pInventory);
+-                    if (!pItem || ITEMS_GetBaseCode(pItem) != 0x20326671)
++                    if ((!pItem || ITEMS_GetBaseCode(pItem) != 0x20326671) && !IBLIS_ModModeOfAct(pPlayer->nAct))   // Iblis Engine (0731): in a mod's game mode any hand
+                     {
+                         UNITSND_PlayPlayerSpeech(pPlayer, 0x13);
+                         return;
+diff -ruN a/Source/D2Common/DRLG/Maze.cpp b/Source/D2Common/DRLG/Maze.cpp
+--- a/Source/D2Common/DRLG/Maze.cpp	2026-12-29 09:51:32.918944667 -0800
++++ b/Source/D2Common/DRLG/Maze.cpp	2026-12-29 08:21:20.885856796 -0800
+@@ -1474,13 +1474,13 @@
+ {
+     int nRand = MAZE_RollSeed(&pLevel->pSeed) & 3;
+     DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct3KurastPrevIds[nRand], &nRand);
+-    if (pLevel->eLevelId == LEVEL_DURANCEOFHATELEV2)
++    if (IBLIS_DungeonLike(pLevel->eLevelId) == LEVEL_DURANCEOFHATELEV2)   // Iblis Engine (0731)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct3KurastNextIds[nRand], &nRand);
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct3KurastChestIds[nRand], &nRand);
+     }
+ 
+-    if (pLevel->eLevelId == LEVEL_DURANCEOFHATELEV1)
++    if (IBLIS_DungeonLike(pLevel->eLevelId) == LEVEL_DURANCEOFHATELEV1)
+     {
+         DRLGMAZE_ScanReplaceSpecialPreset(pLevel, &gnAct3KurastChestIds[nRand], &nRand);
+     }
+diff -ruN a/Source/D2Common/DRLG/OutWild.cpp b/Source/D2Common/DRLG/OutWild.cpp
+--- a/Source/D2Common/DRLG/OutWild.cpp	2026-12-29 09:51:32.919331994 -0800
++++ b/Source/D2Common/DRLG/OutWild.cpp	2026-12-29 09:49:51.893019733 -0800
+@@ -1059,7 +1059,8 @@
+     const int nKind = nLike == 80 ? 1 : nLike == 81 ? 2 : 0;
+     const int nRight = pInfo->nGridWidth - 1;
+     const int nLow = pInfo->nGridHeight - 1;
+-    for (int nY = 0; nY <= nLow; ++nY)
++    const int bWhole = nLike == 82 || nLike == 83;   // (0731) the causeway and Travincal are whole pieces, which "set" lays: no wall and no houses
++    for (int nY = 0; nY <= nLow && !bWhole; ++nY)
+         for (int nX = 0; nX <= nRight; ++nX)
+         {
+             if (nX && nY && nX < nRight && nY < nLow)
+@@ -1093,9 +1094,12 @@
+                 DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nAtX, nAtY, pn[0], pn[6], 0);
+             }
+         }
+-    DRLGOUTJUNG_SpawnRandomPreset(pLevel, anHouses[nKind] + 3, anHouses[nKind] + 3, (nRight + 1) * (nLow + 1) / 20);
+-    DRLGOUTJUNG_SpawnRandomPreset(pLevel, anHouses[nKind] + 1, anHouses[nKind] + 2, 0);
+-    DRLGOUTJUNG_SpawnRandomPreset(pLevel, anHouses[nKind], anHouses[nKind], 0);
++    if (!bWhole)
++    {
++        DRLGOUTJUNG_SpawnRandomPreset(pLevel, anHouses[nKind] + 3, anHouses[nKind] + 3, (nRight + 1) * (nLow + 1) / 20);
++        DRLGOUTJUNG_SpawnRandomPreset(pLevel, anHouses[nKind] + 1, anHouses[nKind] + 2, 0);
++        DRLGOUTJUNG_SpawnRandomPreset(pLevel, anHouses[nKind], anHouses[nKind], 0);
++    }
+ 
+     // a piece beside another wilderness is open to it from every block, as its rooms are made by its first
+     for (int nY = 0; nY <= nLow; ++nY)
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-29 09:51:32.910800374 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-29 08:22:58.144446733 -0800
+@@ -1622,6 +1622,7 @@
+ }
+ 
+ extern "C" int IBLIS_ModLevelTown(int nLevelId);   // Iblis Engine: engine/platform/Mods.cpp (0369)
++extern "C" int IBLIS_ModActTown(int nAct);   // Iblis Engine (0731)
+ 
+ // 0x00582A30
+ void __fastcall D2GAME_SHRINES_Portal(D2ObjOperateFnStrc* pOp, D2ShrinesTxt* pShrinesTxtRecord)
+@@ -3780,6 +3781,15 @@
+         return 0;
+     }
+ 
++    if (IBLIS_ModModeOfAct(pOp->hPlayer->nAct))   // Iblis Engine (0731): in a mod's game mode the gate leads to the level's own town
++    {
++        if (const int nTown = IBLIS_ModLevelTown(nLevelId) ? IBLIS_ModLevelTown(nLevelId) : IBLIS_ModActTown(pOp->hPlayer->nAct))
++        {
++            LEVEL_WarpUnit(pOp->pGame, pOp->hPlayer, nTown, 0);
++        }
++        return 0;
++    }
++
+     if (QUESTRECORD_GetQuestState(PLAYER_GetQuestFlags(pOp->pGame, pOp->hPlayer), QUESTSTATEFLAG_A3Q6, QFLAG_PRIMARYGOALDONE)
+         || QUESTRECORD_GetQuestState(PLAYER_GetQuestFlags(pOp->pGame, pOp->hPlayer), QUESTSTATEFLAG_A3Q6, QFLAG_REWARDGRANTED))
+     {
+diff -ruN a/Source/D2Game/Quests/a3q5.cpp b/Source/D2Game/Quests/a3q5.cpp
+--- a/Source/D2Game/Quests/a3q5.cpp	2026-12-29 09:51:30.095480454 -0800
++++ b/Source/D2Game/Quests/a3q5.cpp	2026-12-29 09:20:47.328801947 -0800
+@@ -1,3 +1,5 @@
++#include "IblisMode.h"   // Iblis Engine (0731)
++#include "IblisWild.h"
+ #include "D2GameStrc.h"
+ #include "D2UnitData.h"
+ #include "D2QuestData.h"
+@@ -801,8 +803,44 @@
+ struct D2ObjOperateFnStrc;
+ 
+ // 0x005BB980
++// Iblis Engine (0731): in a mod's game mode the orb breaks to any hand, without Khalim's Will, once the three of the High Council who keep it are dead
++short __fastcall MONSTERUNIQUE_GetBossHcIdx(D2UnitStrc* pUnit);
++static int __fastcall IBLIS_CouncilLives(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pData)
++{
++    const int nBoss = MONSTERUNIQUE_GetBossHcIdx(pUnit);   // hcIdx in superuniques.txt: Ismail Vilehand, Geleb Flamefinger, Toorc Icefist
++    if ((nBoss == 26 || nBoss == 27 || nBoss == 29) && pUnit->dwAnimMode != 0 && pUnit->dwAnimMode != 12)
++        ++*(int*)pData;
++    return 0;
++}
++static int IBLIS_OperateOrb(D2ObjOperateFnStrc* pOp)
++{
++    D2Act3Quest5Strc* pQuestDataEx = (D2Act3Quest5Strc*)QUESTS_GetQuestData(pOp->pGame, 19)->pQuestDataEx;
++    int nLiving = 0;
++    SUNIT_IterateUnitsOfType(pOp->pGame, UNIT_MONSTER, &nLiving, IBLIS_CouncilLives);
++    if (nLiving || pQuestDataEx->bOrbSmashed)
++    {
++        SUNIT_AttachSound(pOp->hPlayer, 19, pOp->hPlayer);
++        return 0;
++    }
++    if (D2UnitStrc* pCompellingOrb = SUNIT_GetServerUnit(pOp->pGame, 1, pQuestDataEx->nCompellingOrbGUID))
++    {
++        AITACTICS_ChangeModeAndTargetCoordinates(pOp->pGame, pCompellingOrb, 0, 0, 0);
++        QUESTSFX_SpawnCompellingOrbMissile(pOp->pGame, pCompellingOrb);
++    }
++    UNITS_ChangeAnimMode(pOp->hObject, 1);
++    EVENT_SetEvent(pOp->pGame, pOp->hObject, 1, (DATATBLS_GetObjectsTxtRecord(pOp->hObject->dwClassId)->dwFrameCnt[1] >> 8) + pOp->pGame->dwGameFrame, 0, 0);
++    pQuestDataEx->bOrbSmashed = 1;
++    QUESTS_TriggerFX(pOp->pGame, 10);
++    return 0;
++}
++
+ int __fastcall OBJECTS_OperateFunction53_CompellingOrb(D2ObjOperateFnStrc* pOp, int nOperate)
+ {
++    if (pOp->hObject && pOp->hObject->dwAnimMode == OBJMODE_NEUTRAL && IBLIS_ModModeOfAct(pOp->hObject->nAct))   // Iblis Engine (0731)
++    {
++        return IBLIS_OperateOrb(pOp);
++    }
++
+     if (!pOp->hObject || pOp->hObject->dwAnimMode == OBJMODE_NEUTRAL)
+     {
+         D2UnitStrc* pItem = INVENTORY_GetLeftHandWeapon(pOp->hPlayer->pInventory);
+@@ -1054,7 +1092,7 @@
+     D2QuestDataStrc* pQuestData = QUESTS_GetQuestData(pGame, 19);
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
+ 
+-    if (pRoom && DUNGEON_GetLevelIdFromRoom(pRoom) == LEVEL_DURANCEOFHATELEV2)
++    if (pRoom && IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)) == LEVEL_DURANCEOFHATELEV2)
+     {
+         return 0;
+     }
+diff -ruN a/Source/D2Game/Quests/a3q6.cpp b/Source/D2Game/Quests/a3q6.cpp
+--- a/Source/D2Game/Quests/a3q6.cpp	2026-12-29 09:51:30.095613157 -0800
++++ b/Source/D2Game/Quests/a3q6.cpp	2026-12-29 08:21:20.888103603 -0800
+@@ -1,3 +1,4 @@
++#include "IblisWild.h"   // Iblis Engine (0731)
+ #include "D2GameEvents.h"
+ #include "D2MonsterIds.h"
+ #include "D2LevelIds.h"
+@@ -725,6 +726,25 @@
+     QUESTS_TriggerFX(pQuestData->pGame, 11);
+ }
+ 
++// Iblis Engine (0731): Mephisto's death in a mod's game mode raises the bridge and opens the gate behind him, and does nothing for his quest
++void IBLIS_MephistoKilled(D2GameStrc* pGame, D2UnitStrc* pTarget)
++{
++    D2ActiveRoomStrc* pRoom = pTarget->dwClassId == 242 ? UNITS_GetRoom(pTarget) : 0;
++    const int nLevelId = pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0;
++    D2QuestDataStrc* pQuestData = nLevelId > 136 && IBLIS_DungeonLike(nLevelId) == LEVEL_DURANCEOFHATELEV3 ? QUESTS_GetQuestData(pGame, QUEST_A3Q6_MEPHISTO) : 0;
++    if (!pQuestData)
++        return;
++    D2Act3Quest6Strc* pQuestDataEx = (D2Act3Quest6Strc*)pQuestData->pQuestDataEx;
++    D2UnitStrc* pGate = pQuestDataEx->bHellGatePortalInitialized ? SUNIT_GetServerUnit(pGame, UNIT_OBJECT, pQuestDataEx->nHellGatePortalGUID) : 0;
++    if (pGate)
++    {
++        UNITS_ChangeAnimMode(pGate, OBJMODE_OPERATING);
++        EVENT_SetEvent(pGame, pGate, EVENTTYPE_ENDANIM, pGame->dwGameFrame + (DATATBLS_GetObjectsTxtRecord(pGate->dwClassId)->dwFrameCnt[1] >> 8), 0, 0);
++    }
++    pQuestDataEx->nHellGatePortalObjectMode = OBJMODE_OPENED;
++    QUESTS_TriggerFX(pGame, 11);
++}
++
+ static inline int UNITS_GetUnitTypeInline(D2UnitStrc* pUnit)
+ {
+     return pUnit ? pUnit->dwUnitType : UNIT_INVALID;
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-29 09:51:32.906873799 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-29 08:21:20.889686579 -0800
+@@ -2956,6 +2956,8 @@
+             IBLIS_BaalKilled(pGame, pDefender);
+             void IBLIS_DurielKilled(D2GameStrc* pGame, D2UnitStrc* pTarget);   // Iblis Engine (0726)
+             IBLIS_DurielKilled(pGame, pDefender);
++            void IBLIS_MephistoKilled(D2GameStrc* pGame, D2UnitStrc* pTarget);   // Iblis Engine (0731)
++            IBLIS_MephistoKilled(pGame, pDefender);
+         }
+         IBLIS_ColossalDeath(pGame, pDefender);   // Iblis Engine: a mod's Colossal Ancient falling (D2R); nothing for 1.14d's monsters
+         MONSTERUNIQUE_IblisHeraldKill(pGame, pDefender, pAttacker);   // Iblis Engine: the Herald trigger (0143); nothing without Herald tiers
