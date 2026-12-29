@@ -499,7 +499,8 @@ typedef int (*IblisMonsterDropFn)(IblisMonsterDrop* pDrop);
 #define IBLIS_QUEST_TRADE 10    /* the player bought an item of the stock the mod gave him at a trader (TradeAdd,
                                    engine/patches/0290): nUnitId the trader, nExit the item's tag */
 #define IBLIS_QUEST_TIMER 11    /* a QuestTimer of the player's has run out (engine/patches/0544): nExit its tag */
-#define IBLIS_QUEST_FELL 12     /* the player took a killing blow in a place with "arena" (0544): he is whole again, and still there */
+#define IBLIS_QUEST_FELL 12     /* the player took a killing blow in a place with "arena" (0544): he is whole again, and still there.
+                                   nUnitId the player whose blow it was, or whose pet's or missile's; 0 for a monster's (0547) */
 typedef struct IblisQuestEvent
 {
     int nSize;
@@ -1301,6 +1302,12 @@ typedef struct IblisEngine
     int (*TradeClear)(void);
     /* engine/patches/0546, from a quest.event behaviour: the player's trade window (TradeOpen) is closed for him; 1 when one was open. */
     int (*TradeClose)(void);
+    /* engine/patches/0547, from a quest.event behaviour (docs/MODDING.md, "Duels"): its player is set on the open ground nearest the sub-tile nX, nY
+     * from the corner of the level he is in, wherever in it that is. 0 when there is none. */
+    int (*UserPlace)(int nX, int nY);
+    /* the same, for any quest.event: the level a player of the event's game (nPlayerId, from an event of his) is in now; 0 when he has left the game.
+     * StateRead still answers for one who has left. */
+    int (*QuestPlayerLevel)(unsigned int nPlayerId);
 } IblisEngine;
 #define IBLIS_KIND_CHAMPION 4
 #define IBLIS_KIND_UNIQUE 8

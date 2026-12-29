@@ -211,6 +211,7 @@ struct ModPlace
     bool bLightThroughWalls = false;             // "lightThroughWalls": light there by distance alone, as Diablo's (0353)
     bool bBrightestLight = false;                // "brightestLight": where lights overlap the brightest counts, as Diablo's (0368)
     bool bNoResistPenalty = false;               // "resistPenalty": false: no Nightmare or Hell resistance penalty there (0096)
+    bool bDuel = false;                          // "duel": true, of an arena: the players in it are hostile to each other (0547)
     bool bArena = false;                         // "arena": true: nobody dies there and nothing is earned (0544)
     bool bWalkOnly = false;                      // "walkOnly": true: every player walks there, never runs (0315)
     bool bEightWays = false;                     // "eightWays": true: players move in Diablo's eight directions (0363)
@@ -2173,6 +2174,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has an \"arena\" that isn't true or false.");
                 tPlace.bArena = pArena->bValue;
             }
+            if (const Json* pDuel = tItem.Get("duel"))   // 0547
+            {
+                if (pDuel->eType != Json::Bool || (pDuel->bValue && !tPlace.bArena))
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"duel\" that isn't true or false, or isn't an \"arena\".");
+                tPlace.bDuel = pDuel->bValue;
+            }
             if (const Json* pWalk = tItem.Get("walkOnly"))
             {
                 if (pWalk->eType != Json::Bool)
@@ -3183,6 +3190,8 @@ static int QuestTimer(int nFrames, int nTag);   // 0544
 static unsigned int QuestSpawnAt(const char* szMonster, int nX, int nY, int nLevel);
 static int QuestMonster(unsigned int nUnitId, int bRemove);
 static int QuestEnemies(int nLevelId, int bRemove);
+static int UserPlace(int nX, int nY);   // 0547
+static int QuestPlayerLevel(unsigned int nPlayerId);
 static int QuestPanelTitle(const char* szQuest, const char* szTitleKey);
 static unsigned int QuestItemLaid(const char* szKey);   // 0351
 extern "C" int IBLIS_HitAttackerStat(const char* szStat);   // D2Game/UNIT/SUnitDmg.cpp (0359)
@@ -3508,6 +3517,8 @@ void LoadNatives(ModState& tState)
         tEngine.QuestSpawnAt = &QuestSpawnAt;
         tEngine.QuestMonster = &QuestMonster;
         tEngine.QuestEnemies = &QuestEnemies;
+        tEngine.UserPlace = &UserPlace;   // 0547
+        tEngine.QuestPlayerLevel = &QuestPlayerLevel;
         tEngine.UserBorrow = &UserBorrow;   // 0545
         tEngine.UserBorrowed = &UserBorrowed;
         tEngine.UserBorrowNote = &UserBorrowNote;
@@ -5585,6 +5596,21 @@ extern "C" int IBLIS_ModLevelArena(int nLevelId)   // 0544
 {
     const ModPlace* pPlace = PlaceOfLevel(nLevelId);
     return pPlace && pPlace->bArena ? 1 : 0;
+}
+
+// Whether the players in level nLevelId are hostile to each other ("duel": true), and whether any place is one. D2Game/GAME/Clients.cpp IBLIS_DuelsUpdate
+extern "C" int IBLIS_ModLevelDuel(int nLevelId)   // 0547
+{
+    const ModPlace* pPlace = PlaceOfLevel(nLevelId);
+    return pPlace && pPlace->bDuel ? 1 : 0;
+}
+extern "C" int IBLIS_ModHasDuels()
+{
+    for (const auto& pMod : State().aMods)
+        for (const ModPlace& tPlace : pMod->aPlaces)
+            if (tPlace.bDuel)
+                return 1;
+    return 0;
 }
 
 // Whether players only walk in level nLevelId ("walkOnly": true, Diablo's dungeons, where nobody runs): told to run,
@@ -9205,6 +9231,8 @@ struct IblisQuestSide
     int (*pfnSpawnAt)(void* pGame, void* pAt, int nX, int nY, const char* szMonster, int nLevel);
     int (*pfnMonster)(void* pGame, unsigned int nUnitId, int bRemove);
     int (*pfnEnemies)(void* pGame, int nLevelId, int bRemove);
+    int (*pfnPlace)(void* pGame, void* pPlayer, int nX, int nY);   // since 0547
+    int (*pfnPlayerLevel)(void* pGame, unsigned int nPlayerId);
 };
 static thread_local const IblisQuestSide* gpQuestSide = nullptr;
 static thread_local int gbQuestTalkTaken = 0;   // a talk event's behaviour took the talk (0130)
@@ -9580,6 +9608,15 @@ static unsigned int QuestSpawnAt(const char* szMonster, int nX, int nY, int nLev
 static int QuestEnemies(int nLevelId, int bRemove)
 {
     return gpQuestSide && gpQuestSide->pfnEnemies ? gpQuestSide->pfnEnemies(gpQuestSide->pGame, nLevelId, bRemove) : 0;
+}
+static int QuestPlayerLevel(unsigned int nPlayerId)
+{
+    return gpQuestSide && gpQuestSide->pfnPlayerLevel ? gpQuestSide->pfnPlayerLevel(gpQuestSide->pGame, nPlayerId) : 0;
+}
+static int UserPlace(int nX, int nY)   // 0547
+{
+    return gpQuestSide && gpQuestSide->pPlayer && gpQuestSide->pfnPlace
+        ? gpQuestSide->pfnPlace(gpQuestSide->pGame, gpQuestSide->pPlayer, gpQuestSide->nOriginX + nX, gpQuestSide->nOriginY + nY) : 0;
 }
 static int QuestMonster(unsigned int nUnitId, int bRemove)
 {
