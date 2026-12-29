@@ -2393,7 +2393,11 @@ so that a player walks from one into the other: the outer level has a hole of it
 ```
 
 Cells are 8 x 8 tiles, as the outdoors are laid. `level` is `Act 4 - Diablo 1` and `in` one of `Act 4 - Mesa 1` to `3`: the
-code that lays those is the only one that knows of insets.
+code that lays those is the only one that knows of insets. Or both are a mod's own, in one act of its own
+(engine/patches/0733-chaos-sanctuary.patch): `level` one of `LevelType` 28 and `DrlgType` 3 with a `"dungeons"` entry `"like"` "Act 4 - Diablo 1",
+and `in` a wilderness of `LevelType` 27. levels.txt must put the first at its place in the second, and name each in the other's `Vis` with a
+`Warp` of -1. In a mode its seals, their guards and Diablo are the campaign's, count for none of its quests, and Diablo's death opens a
+portal to the level's `"townPortal"`. A `Vis1` of the outer level would open the stair of its waypoint's piece, so take another.
 
 - `at` is the inner level's corner, in the outer one's cells. At least one cell of the outer level stays on every side. The
   outer level's size is its levels.txt `SizeX` and `SizeY`; the outdoors may be up to 1024 cells (32 x 32), where 1.14d has 256.
@@ -2405,7 +2409,7 @@ code that lays those is the only one that knows of insets.
 - `ruins` places the outer level's ruins and pits so many times over, for one larger than 1.14d's.
 - `noLava` takes the inner level's lava away, with the fires that stood on it: nothing is drawn there, and nobody walks
   there. `keep` is a circle [x, y, radius] of tiles whose lava stays; `earth` is [x, y, width, height] each, in tiles, where
-  it becomes ground to walk on.
+  it becomes ground to walk on, within `keep` too (0733).
 - `floors` changes floor tiles of the inner level for others of its sets: [x, y, style, sequence] each, x and y in tiles, the
   uppermost floor there (engine/patches/0513-pieces-near.patch).
 - `walls` puts wall tiles over the seam: [x, y, orientation, style, sequence] each, x and y in tiles, the rest as in the tile
