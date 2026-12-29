@@ -704,6 +704,34 @@ typedef void (*IblisWornEffectFn)(IblisWornEffect* pEffect);
 struct IblisGiveItem;          /* defined after IblisEngine: named here for C, where a parameter list would keep them to itself */
 struct IblisUserItemInfo;
 
+/* A player class (ClassInfo) */
+#define IBLIS_CLASS_NO_SKILL_POINTS 1  /* its manifest's "skillPoints": false: it learns its skills another way */
+#define IBLIS_CLASS_TWO_WEAPONS 2      /* it may hold a weapon in each hand */
+typedef struct IblisClassInfo
+{
+    int nSize;                  /* sizeof(IblisClassInfo), set by the mod */
+    const char* szName;         /* as the game shows it; the mods' engine keeps it while the game runs */
+    const char* szMod;          /* the id of the mod that adds it, "" for Diablo II's */
+    int nBase;                  /* the class of Diablo II it is made on; its own number for one of those */
+    int nFlags;                 /* IBLIS_CLASS_... */
+} IblisClassInfo;
+
+/* A base a class may use in a slot (ClassBases; nBodyLoc: 1 head, 2 neck, 3 torso, 4 right hand, 5 left hand, 6 and 7 rings, 8 belt, 9 feet, 10 gloves) */
+#define IBLIS_BASE_OTHER 0
+#define IBLIS_BASE_WEAPON 1     /* listed for the left hand too, whether or not the class may hold two */
+#define IBLIS_BASE_SHIELD 2
+#define IBLIS_BASE_QUIVER 3
+typedef struct IblisClassBase
+{
+    char szCode[5];
+    unsigned char nKind;        /* IBLIS_BASE_... */
+    unsigned char bOwn;         /* for this class alone */
+    unsigned char bPlain;       /* its kind is never magic, rare or unique */
+    unsigned char bTwoHanded;
+    unsigned char nLevel, nLevelReq;    /* the base's level, and the character's it asks for */
+    short nLacks;               /* the points of strength and dexterity together that a new character of the class lacks for it */
+} IblisClassBase;
+
 typedef struct IblisEngine
 {
     int nSize;                  /* sizeof(IblisEngine) as the engine has it */
@@ -1308,6 +1336,11 @@ typedef struct IblisEngine
     /* the same, for any quest.event: the level a player of the event's game (nPlayerId, from an event of his) is in now; 0 when he has left the game.
      * StateRead still answers for one who has left. */
     int (*QuestPlayerLevel)(unsigned int nPlayerId);
+    /* engine/patches/0549 (docs/MODDING.md, "Borrowed characters"), any time once a game has begun: the class numbered nClass, the seven of Diablo II
+     * and then the mods'; 0 when there is none. ClassBases: the bases a class may hold or wear in a slot at a level, in the items' own order, what
+     * strength and dexterity they ask aside; how many there are, up to nMax of them written. */
+    int (*ClassInfo)(int nClass, IblisClassInfo* pInfo);
+    int (*ClassBases)(int nClass, int nBodyLoc, int nLevel, IblisClassBase* aBases, int nMax);
 } IblisEngine;
 #define IBLIS_KIND_CHAMPION 4
 #define IBLIS_KIND_UNIQUE 8
