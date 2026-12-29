@@ -2328,7 +2328,7 @@ Diablo II's own pieces.
 
 - The causeway is 652, 6 by 2 blocks, its temples' doors `Vis2` and `Vis3`. Travincal is 653 to 658, 8 by 8, from the north-west in two rows; the way down is `Vis0` with `Warp0` 64, the waypoint is in 656.
 - Levels `"like"` "Act 3 - Mephisto 1" to "3" are the Durance: its waypoint, its ways, and Mephisto. The third is a preset, `Act3/Travincal/MephComp.ds1`.
-- In a mod's game mode any blow breaks the Compelling Orb, once Ismail Vilehand, Geleb Flamefinger and Toorc Icefist are dead. Mephisto's gate leads to the mode's town of `LevelType` 26 if it has one (0732), or else to the level's `"townPortal"`, or the mode's town.
+- In a mod's game mode any blow breaks the Compelling Orb, once Ismail Vilehand, Geleb Flamefinger and Toorc Icefist are dead. Mephisto's gate leads to the mode's town of `LevelType` 26 if it has one (0732), or else to the level's `"townPortal"`, or the mode's town. A string with the key `IblisHellGate` names the gate.
 
 **The Burning Hells** (engine/patches/0732-burning-hells.patch). A wilderness whose levels.txt `LevelType` is 27 is laid of Act IV's mesas, with cliffs over the lava along its outline:
 
@@ -2336,7 +2336,6 @@ Diablo II's own pieces.
 - The Pandemonium Fortress is a town of `LevelType` 26, `Act4/Fort/Fortress.ds1`, 32 by 24 tiles, with its gate `"east"`; `"set"` 798 on the blocks before the gate is its stair. A town may stand alone at a wilderness's edge.
 - Izual's piece is 822, one of `"pieces"`. It keeps five blocks from a waypoint where it can.
 - Such levels have Act IV's light.
-- **`"hellGate": { "to": "<level>", "at": [x, y] }`**, on any ground: a gate of fire on that tile, from the level's corner, always open. It leads to the gate of another wilderness of the same act, whose `"hellGate"` must lead back. In the Hells the ground round it is kept clear.
 
 ## Dungeons: a mod's own Den of Evil
 
