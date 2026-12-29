@@ -2275,6 +2275,9 @@ out the hits with `bMissile` set.
 **From behind, and out of hiding** (engine/patches/0640): a `worn.effect` or `worn.item` behaviour's event has `nTargetTurn`, how far the other unit faces from the player in 64ths of a circle (0 straight at him, 32 its back to him), and
 `nUnseenAgo`, the frames since he was last unseen (`state_unseen`), -1 for never. A unit on its way somewhere faces that way, any other faces whom it fights. `WornCharges` is `SkillCharges` for the wearer.
 
+**How far he sees** (engine/patches/0642): `SkillSight(nX, nY, nRange, &nSpotX, &nSpotY)`, from a `skill.cast` behaviour, gives the farthest spot on the way from the caster to that point, at most `nRange` sub-tiles of it, with no wall
+between and room for him to stand, and how far it is (0 for none). With `SkillMove` it makes a teleport that never goes past what he sees.
+
 **Who an aura of his would reach** (engine/patches/0632): `SkillAllies(nRange, aUnits, nMax)`, from a `skill.cast` behaviour, lists his party, their mercenaries and pets near him by the skill's `aurafilter`, never himself, so the
 behaviour can heal or strengthen each (`SkillHeal`, `SkillStates`).
 

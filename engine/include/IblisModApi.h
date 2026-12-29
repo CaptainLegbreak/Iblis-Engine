@@ -1283,6 +1283,9 @@ typedef struct IblisEngine
     int (*WornPoison)(int nDamage, int nFrames);
     /* engine/patches/0640: SkillCharges from a worn.effect or worn.item behaviour, for the wearer */
     int (*WornCharges)(const char* szState, const char* szSkill, int nAdd, int nMost, int nFrames);
+    /* engine/patches/0642, from a skill.cast behaviour: on the way from the caster to (nX, nY), at most nRange sub-tiles of it, the farthest spot he sees, with
+     * no wall between, and has room to stand on. How far it is, 0 for none (the pointers may be null). */
+    int (*SkillSight)(int nX, int nY, int nRange, int* pnX, int* pnY);
 } IblisEngine;
 #define IBLIS_KIND_CHAMPION 4
 #define IBLIS_KIND_UNIQUE 8
