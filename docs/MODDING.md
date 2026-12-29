@@ -2212,6 +2212,10 @@ Multiple Shot's functions (`srvdofunc` 8, `cltdofunc` 17) N times as far apart a
 its user has any of that stat (charges held, for one) are critical hits, land without a to-hit roll or a block, and go through every
 unit they hit; a wall still stops them. Their rows need `Pierce` 1 and a `SrcDamage`.
 
+**Missiles that pass over defense** (engine/patches/0636): the skills.txt columns **`DefenseIgnored`** and **`LevDefenseIgnored`** (percent, and percent more for each
+level after the first) take that share off a unit's defense in the to-hit roll of the skill's missiles, up to 100. It counts in full on bosses and players, where the item
+stat `item_fractionaltargetac` counts by half.
+
 **A skill cheaper by a stat** (engine/patches/0297): the skills.txt columns **`ManaCut`** (percent) and **`ManaCutStat`** (an itemstatcost.txt
 name) take that percent off the skill's mana for each point of the stat its user has: charges held, for one. The skill's text shows the
 cost as it stands. **`ManaCutMost`** (engine/patches/0602) is the most it takes off in all, in percent.
