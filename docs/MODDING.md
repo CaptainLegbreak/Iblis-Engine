@@ -367,6 +367,8 @@ engine/patches/0464-hunters-mark.patch; Iblis: Scions' Hunter's Mark and Evasive
   and `bossstaydeath` 1.
 - **A shot that springs back.** Server do function 186 shoots as do 187 does (below; client do 120 since engine/patches/0465, 18 before), and with an enemy within `aurarangecalc` sub-tiles of him the player springs back from the nearest, `calc2`
   sub-tiles or as far as there is room, facing it, as a knockback moves him.
+  With no `aurarangecalc` (engine/patches/0637) he springs back at every shot, enemy or none, straight away from the spot he shoots at; `srvmissilec`
+  is then a picture where he leaves the ground (one of client do 80 sent nowhere).
 - The engine's own event functions may now be numbered up to 63.
 
 ### A bola, and a steady aim
@@ -1146,6 +1148,9 @@ the create screen for at most eight.
   II's towns), a player of the class steps as a place's `walkStep` and `runStep` have him (2 x 2 sub-tiles in that
   many milliseconds, below), and with `"townRunStep"` a `"townWalk"` class runs there, drawn with its town walk (0371).
   A place's own steps come first. Without the keys, Diablo II's town speeds and 0308's walk.
+- **Drawings for being thrown back** (`"knockbackArt": true`, engine/patches/0638-knockback-art.patch): the class has its own `KB` COFs, sprites and
+  AnimData records and is drawn with them while a knockback, or its own spring back (0464, 0637), carries it. Diablo II draws every class with its
+  get-hit there, and ends it with a flinch; a class that says it ends it standing.
 - **Mirrored Blades' swings and weapon copies** (`"mirrorModes": ["S3", "S4"]`,
   engine/patches/0278-mirrored-blades.patch): two player modes (not SC, DD or SQ) whose art draws D2R's two swings of a
   skill with client start 57 (Mirrored Blades' A1 and A2). The cast's sequence plays the cast mode; the class is drawn

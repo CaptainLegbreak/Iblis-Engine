@@ -1,0 +1,81 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp
++++ b/Source/D2Game/SKILLS/SkillNec.cpp
+@@ -5557,6 +5557,7 @@
+     int nVolleys;          // or, above 0, how often more all his traps go off (0473)
+     int nDiveGUID;         // or, 0 and up, whom a hawk strikes (0476)
+     int nSwarmGUID;        // or, 0 and up, whom bats bite, nDamage times more (0477)
++    int bBack;             // or he springs back to nX, nY, from no one (0637)
+     int bEcho;             // or a copied skill cast again (0482), at nEnemyGUID or at nX, nY; 2: another copy with it (0483)
+ };
+ static const int gnIblisHunts = 128;
+@@ -5832,6 +5833,23 @@
+         return 1;
+     const int nRange = SKILLS_EvaluateSkillFormula(pUnit, pTxt->dwAuraRangeCalc, nSkillId, nSkillLevel);
+     const int nFar = SKILLS_EvaluateSkillFormula(pUnit, pTxt->dwCalc[1], nSkillId, nSkillLevel);
++    // Iblis Engine (engine/patches/0637): with no aurarangecalc he springs back at every shot, from the spot he shoots at
++    int nShotX = 0, nShotY = 0;
++    if (nRange <= 0 && nFar > 0 && D2GAME_GetXAndYFromTargetUnit(pGame, pUnit, &nShotX, &nShotY))
++    {
++        const int nX = CLIENTS_GetUnitX(pUnit), nY = CLIENTS_GetUnitY(pUnit), nDX = nX - nShotX, nDY = nY - nShotY;
++        int nLong = 0;
++        while (nLong * nLong < nDX * nDX + nDY * nDY)
++            ++nLong;
++        if (nLong > 0)
++            if (IblisHunt* p = IBLIS_HuntNew(pGame, pUnit, 1, nSkillId, nSkillLevel))
++            {
++                p->bBack = 1;
++                p->nX = nX + (2 * nFar * nDX + (nDX < 0 ? -nLong : nLong)) / (2 * nLong);
++                p->nY = nY + (2 * nFar * nDY + (nDY < 0 ? -nLong : nLong)) / (2 * nLong);
++            }
++        return 1;
++    }
+     D2UnitStrc* pNear = nRange > 0 && nFar > 0 ? IBLIS_HuntNearest(pGame, pUnit, 0, CLIENTS_GetUnitX(pUnit), CLIENTS_GetUnitY(pUnit), nRange) : 0;
+     if (pNear)
+         if (IblisHunt* p = IBLIS_HuntNew(pGame, pUnit, 1, nSkillId, nSkillLevel))
+@@ -6164,6 +6182,36 @@
+ }
+ 
+ static void IBLIS_EchoAgain(D2GameStrc* pGame, D2UnitStrc* pOwner, const IblisHunt& t);   // (0482)
++// Iblis Engine (engine/patches/0637): the spring back from the spot he shot at (server do 186 with no aurarangecalc): a knockback to a place, as far as
++// there is room. srvmissilec is its picture, where he leaves the ground (one of client do 80 sent nowhere)
++void __fastcall PLRMODE_ChangeModeToCoords(D2GameStrc* ptGame, D2UnitStrc* pUnit, D2SkillStrc* pUsedSkill, int nMode, int nX, int nY, int bAllowReEnter);
++extern "C" int gbIblisMissileJustMade;   // MISSILES/Missiles.cpp (0609)
++static void IBLIS_SpringFrom(D2GameStrc* pGame, D2UnitStrc* pOwner, const IblisHunt& t)
++{
++    if (SUNIT_IsDead(pOwner))
++        return;
++    const int nX = CLIENTS_GetUnitX(pOwner), nY = CLIENTS_GetUnitY(pOwner);
++    gnIblisSpringBack = 1;
++    PLRMODE_ChangeModeToCoords(pGame, pOwner, 0, 19, t.nX, t.nY, 0);
++    gnIblisSpringBack = 0;
++    D2SkillsTxt* pTxt = SKILLS_GetSkillsTxtRecord(t.nSkill);
++    if (!pTxt || pTxt->wSrvMissileC < 0 || pOwner->dwAnimMode != 19)   // 19: he has room
++        return;
++    D2MissileStrc tParams = {};
++    tParams.dwFlags = 0x21;
++    tParams.pOwner = pOwner;
++    tParams.pOrigin = pOwner;
++    tParams.nX = tParams.nTargetX = nX;
++    tParams.nY = tParams.nTargetY = nY;
++    tParams.nMissile = pTxt->wSrvMissileC;
++    tParams.nSkill = t.nSkill;
++    tParams.nSkillLevel = t.nSkillLevel;
++    D2UnitStrc* pMissile = MISSILES_CreateMissileFromParams(pGame, &tParams);
++    gbIblisMissileJustMade = 1;   // from its first frame
++    if (pMissile)
++        IBLIS_MissileSendToClients(pGame, pMissile);
++    gbIblisMissileJustMade = 0;
++}
+ extern "C" void IBLIS_HuntUpdate(D2GameStrc* pGame)
+ {
+     for (int i = 0; i < gnIblisHunts; ++i)
+@@ -6187,6 +6235,8 @@
+             continue;
+         if (tNow.bEcho)
+             IBLIS_EchoAgain(pGame, pOwner, tNow);
++        else if (tNow.bBack)
++            IBLIS_SpringFrom(pGame, pOwner, tNow);
+         else if (tNow.nSwarmGUID >= 0)
+             IBLIS_SwarmBite(pGame, pOwner, tNow);
+         else if (tNow.nDiveGUID >= 0)

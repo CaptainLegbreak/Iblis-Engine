@@ -122,6 +122,7 @@ struct ModClass
     bool bNoSkillPoints = false;
     int nBelt = -1;                // "belt": the belts.txt row (0 to 6) used while no belt is worn, -1 Diablo II's (0082)
     bool bTownWalk = false;        // "townWalk": true: in a town it walks, never runs (Diablo has no run) (0308)
+    bool bKnockArt = false;        // "knockbackArt": true: it has drawings of its own (KB) for being thrown back (0638)
     int nTownWalkStep = 0;         // "townWalkStep", "townRunStep": ms a step of 2 x 2 sub-tiles takes walking and
     int nTownRunStep = 0;          // running in a town whose place sets none (Diablo II's towns); 0 for Diablo II's (0439)
     int aMirrorModes[2] = {0, 0};  // "mirrorModes": the player modes drawing D2R's two Mirrored Blades swings, 0 none (0278)
@@ -2504,6 +2505,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"townWalk\" that isn't true or false.");
                 tClass.bTownWalk = pTownWalk->bValue;
             }
+            if (const Json* pKnockArt = tItem.Get("knockbackArt"))   // (0638)
+            {
+                if (pKnockArt->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"knockbackArt\" that isn't true or false.");
+                tClass.bKnockArt = pKnockArt->bValue;
+            }
             for (const char* szKey : {"townWalkStep", "townRunStep"})   // (0439)
                 if (const Json* pStep = tItem.Get(szKey))
                 {
@@ -4397,6 +4404,13 @@ extern "C" int IBLIS_ModClassTownWalk(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && pClass->bTownWalk ? 1 : 0;
+}
+
+// Whether a class has drawings of its own for being thrown back ("knockbackArt": true); Diablo II's classes take their get-hit's (0638)
+extern "C" int IBLIS_ModClassKnockArt(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && pClass->bKnockArt ? 1 : 0;
 }
 
 // A class's step in a town whose place sets none ("townWalkStep", "townRunStep", 0439): the milliseconds a step of 2 x 2
