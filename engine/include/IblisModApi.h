@@ -692,6 +692,9 @@ typedef struct IblisWornEffect
     /* since engine/patches/0527 (check nSize covers them) */
     int bNight;                 /* it is night in his act, as Diablo II's clock has it */
     int bAtOnce;                /* POTION: out, 1 has a potion that heals over time give all its life now */
+    /* since engine/patches/0640 (check nSize covers them) */
+    int nTargetTurn;            /* how far the other unit faces from the player, in 64ths of a circle: 0 straight at him, 32 its back to him */
+    int nUnseenAgo;             /* frames since the player was last unseen (the stat state_unseen, 0601): 0 or 1 while he is, -1 for never */
 } IblisWornEffect;
 typedef void (*IblisWornEffectFn)(IblisWornEffect* pEffect);
 /* "worn.item" (engine/patches/0292): as worn.effect, and named alike, but asked once for each different value of the stat
@@ -1278,6 +1281,8 @@ typedef struct IblisEngine
      * over nFrames, before the other unit's resistance and immunity; whatever nPercent does to the rest of the hit. With poison in the hit already
      * they go on together for the longer time, all their damage kept. 1, or 0 outside a hit. */
     int (*WornPoison)(int nDamage, int nFrames);
+    /* engine/patches/0640: SkillCharges from a worn.effect or worn.item behaviour, for the wearer */
+    int (*WornCharges)(const char* szState, const char* szSkill, int nAdd, int nMost, int nFrames);
 } IblisEngine;
 #define IBLIS_KIND_CHAMPION 4
 #define IBLIS_KIND_UNIQUE 8

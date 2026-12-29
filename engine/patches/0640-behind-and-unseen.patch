@@ -1,0 +1,79 @@
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp
++++ b/Source/D2Game/SKILLS/Skills.cpp
+@@ -4848,6 +4848,21 @@
+     return nNew;
+ }
+ 
++// Iblis Engine (engine/patches/0640): the same from a worn.effect or worn.item behaviour, for the wearer
++extern "C" int IBLIS_WornCharges(const char* szState, const char* szSkill, int nAdd, int nMost, int nFrames)
++{
++    if (!gpIblisItemPlayer || !gpIblisItemGame)
++        return -1;
++    D2UnitStrc* const pWasUnit = gpIblisSkillUnit;
++    D2GameStrc* const pWasGame = gpIblisSkillGame;
++    gpIblisSkillUnit = gpIblisItemPlayer;
++    gpIblisSkillGame = gpIblisItemGame;
++    const int nHeld = IBLIS_SkillCharges(szState, szSkill, nAdd, nMost, nFrames);
++    gpIblisSkillUnit = pWasUnit;
++    gpIblisSkillGame = pWasGame;
++    return nHeld;
++}
++
+ // Iblis Engine: the item a skill's cast was for, destroyed (Diablo's Repair at no durability left; engine/patches/0069)
+ extern "C" int IBLIS_ItemDestroyNotify(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem);   // D2Game/ITEMS/ItemMode.cpp
+ extern "C" int IBLIS_SkillDestroyItem()
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp
+@@ -1373,11 +1373,31 @@
+ void __stdcall STATLIST_FreeStatList(D2StatListStrc* pStatList);
+ D2UnitStrc* __fastcall SKILLS_FindNextAuraTarget(D2GameStrc* pGame, D2UnitStrc* pUnit, int nX, int nY, int nAuraRange, unsigned int nAuraFilter, int nPreviousTargetGUID, int* pTargetCount);
+ int __fastcall UNITS_TestCollisionWithUnit(D2UnitStrc* pUnit1, D2UnitStrc* pUnit2, int nCollisionMask);
++D2UnitStrc* __stdcall SUNIT_GetTargetUnit(D2GameStrc* pGame, D2UnitStrc* pUnit); // 0x00553540
++// Iblis Engine (engine/patches/0640): the last frame each player was unseen in, for a behaviour asked about his blow
++static struct IblisLastUnseen { D2GameStrc* pGame; int nGameId; unsigned int nId; int nFrame; } gaIblisLastUnseen[64];
++static int gnIblisLastUnseen;   // how many there are, the oldest given up for a new one
++static IblisLastUnseen* IBLIS_LastUnseen(D2GameStrc* pGame, D2UnitStrc* pUnit)
++{
++    for (int i = 0; i < 64; ++i)
++        if (gaIblisLastUnseen[i].pGame == pGame && gaIblisLastUnseen[i].nGameId == pGame->nGameId && gaIblisLastUnseen[i].nId == pUnit->dwUnitId)
++            return &gaIblisLastUnseen[i];
++    return 0;
++}
+ extern "C" void IBLIS_UnseenUpdate(D2GameStrc* pGame, D2UnitStrc* pUnit)
+ {
+     const int nRange = IBLIS_Unseen(pUnit);
+     if (nRange <= 0)
+         return;
++    IblisLastUnseen* pLast = IBLIS_LastUnseen(pGame, pUnit);   // 0640
++    if (!pLast)
++    {
++        pLast = &gaIblisLastUnseen[gnIblisLastUnseen++ % 64];
++        pLast->pGame = pGame;
++        pLast->nGameId = pGame->nGameId;
++        pLast->nId = pUnit->dwUnitId;
++    }
++    pLast->nFrame = pGame->dwGameFrame;
+     static int nState = -2, nSkills = -2;
+     if (nState == -2)
+     {
+@@ -2412,6 +2432,18 @@
+         D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pPlayer);
+         tEffect.bNight = pRoom && pRoom->pAct && ENVIRONMENT_GetPeriodOfDayFromAct(pRoom->pAct, 0) == 2;   // 0527: ENVPERIOD_NIGHT
+         tEffect.nPercent = nEvent == IBLIS_WORN_BLOCKCHANCE ? *pnPercent : 100;
++        if (pTarget && pTarget->dwUnitType <= UNIT_MONSTER && pTarget->pDynamicPath)   // 0640
++        {
++            // the server keeps a unit's direction as it walks and not as it turns to strike: one that isn't on its way somewhere faces whom it fights
++            const int nMode = pTarget->dwAnimMode;
++            const int bGoes = pTarget->dwUnitType == UNIT_PLAYER ? nMode == 2 || nMode == 3 || nMode == 6 || nMode == 19 : nMode == 2 || nMode == 13 || nMode == 15;
++            D2UnitStrc* pFoe = bGoes ? 0 : SUNIT_GetTargetUnit(pGame, pTarget);
++            const int nFacing = pFoe ? UNITS_GetDirectionToCoords(pTarget, CLIENTS_GetUnitX(pFoe), CLIENTS_GetUnitY(pFoe)) : PATH_GetNewDirection(pTarget->pDynamicPath);
++            const int nTurn = (UNITS_GetDirectionToCoords(pTarget, CLIENTS_GetUnitX(pPlayer), CLIENTS_GetUnitY(pPlayer)) - nFacing) & 63;
++            tEffect.nTargetTurn = nTurn > 32 ? 64 - nTurn : nTurn;
++        }
++        const IblisLastUnseen* pLast = IBLIS_LastUnseen(pGame, pPlayer);
++        tEffect.nUnseenAgo = pLast ? (int)pGame->dwGameFrame - pLast->nFrame : -1;
+         gpIblisWornGame = pGame;
+         gpIblisWornPlayer = pPlayer;
+         gpIblisWornTarget = pTarget;
