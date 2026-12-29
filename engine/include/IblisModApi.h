@@ -1286,6 +1286,9 @@ typedef struct IblisEngine
     /* engine/patches/0642, from a skill.cast behaviour: on the way from the caster to (nX, nY), at most nRange sub-tiles of it, the farthest spot he sees, with
      * no wall between, and has room to stand on. How far it is, 0 for none (the pointers may be null). */
     int (*SkillSight)(int nX, int nY, int nRange, int* pnX, int* pnY);
+    /* engine/patches/0643, from a worn.effect or worn.item behaviour asked for IBLIS_WORN_HIT: the hit steals nPercent of its physical damage as life, with
+     * what his items steal and by the same rules. 1, or 0 outside a hit or for one that can't steal. */
+    int (*WornLeech)(int nPercent);
 } IblisEngine;
 #define IBLIS_KIND_CHAMPION 4
 #define IBLIS_KIND_UNIQUE 8

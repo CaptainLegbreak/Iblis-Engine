@@ -3067,6 +3067,7 @@ extern "C" int IBLIS_CubeTemper(const IblisTemper* pTemper);
 extern "C" int IBLIS_WornHeal(int nLife, int nMana);   // D2Game/UNIT/SUnitDmg.cpp (0505)
 extern "C" int IBLIS_WornStun(int nFrames);
 extern "C" int IBLIS_WornPoison(int nDamage, int nFrames);   // 0639
+extern "C" int IBLIS_WornLeech(int nPercent);   // 0643
 extern "C" int IBLIS_WornCharges(const char* szState, const char* szSkill, int nAdd, int nMost, int nFrames);   // 0640
 extern "C" int IBLIS_WornDestroy(void);
 extern "C" int IBLIS_WornBegin(void* pGame, unsigned int nPlayerId, int nTargetType, unsigned int nTargetId, const char* szStat,
@@ -3485,6 +3486,7 @@ void LoadNatives(ModState& tState)
         tEngine.WornPoison = &IBLIS_WornPoison;   // 0639
         tEngine.WornCharges = &IBLIS_WornCharges;   // 0640
         tEngine.SkillSight = &IBLIS_SkillSight;   // 0642
+        tEngine.WornLeech = &IBLIS_WornLeech;   // 0643
         tEngine.QuestPlayerItem = &QuestPlayerItem;
         tEngine.QuestLevelSquare = &QuestLevelSquare;
         tEngine.QuestCinematic = &QuestCinematic;
