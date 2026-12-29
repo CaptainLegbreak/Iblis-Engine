@@ -3119,6 +3119,7 @@ extern "C" int IBLIS_UserRespec();
 extern "C" int IBLIS_WornSideBlows(int nPercent, int nToHit);   // 0624
 extern "C" int IBLIS_SkillRaise(int nX, int nY, int nRange, int nLifePercent, int nManaPercent, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);   // 0628
 extern "C" int IBLIS_SkillAllies(int nRange, IblisFoundUnit* aUnits, int nMax);   // 0632
+extern "C" int IBLIS_SkillSight(int nX, int nY, int nRange, int* pnX, int* pnY);   // 0642
 extern "C" int IBLIS_ObjectReset(int nSquareX, int nSquareY);   // 0116
 extern "C" int IBLIS_ObjectSound(const char* szSound);   // 0175
 static int QuestExitSet(int nLevelId, int nExit, int nTargetLevelId);   // 0118
@@ -3483,6 +3484,7 @@ void LoadNatives(ModState& tState)
         tEngine.SkillAllies = &IBLIS_SkillAllies;   // 0632
         tEngine.WornPoison = &IBLIS_WornPoison;   // 0639
         tEngine.WornCharges = &IBLIS_WornCharges;   // 0640
+        tEngine.SkillSight = &IBLIS_SkillSight;   // 0642
         tEngine.QuestPlayerItem = &QuestPlayerItem;
         tEngine.QuestLevelSquare = &QuestLevelSquare;
         tEngine.QuestCinematic = &QuestCinematic;
