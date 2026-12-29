@@ -1,5 +1,5 @@
 diff -ruN a/Source/D2Client/UI/npcmenu.cpp b/Source/D2Client/UI/npcmenu.cpp
---- a/Source/D2Client/UI/npcmenu.cpp	2026-12-28 19:49:23.618916138 -0800
+--- a/Source/D2Client/UI/npcmenu.cpp	2026-12-28 20:00:42.232998651 -0800
 +++ b/Source/D2Client/UI/npcmenu.cpp	2026-12-28 19:19:00.045709395 -0800
 @@ -2855,10 +2855,11 @@
          Unicode wszLine[512];
@@ -35,7 +35,7 @@ diff -ruN a/Source/D2Client/UI/npcmenu.cpp b/Source/D2Client/UI/npcmenu.cpp
      if (gtNpcMenu.nSoundActive)
      {
 diff -ruN a/Source/D2Common/DRLG/Maze.cpp b/Source/D2Common/DRLG/Maze.cpp
---- a/Source/D2Common/DRLG/Maze.cpp	2026-12-28 19:49:23.689521015 -0800
+--- a/Source/D2Common/DRLG/Maze.cpp	2026-12-28 20:00:42.294439954 -0800
 +++ b/Source/D2Common/DRLG/Maze.cpp	2026-12-28 18:35:17.387051688 -0800
 @@ -492,12 +492,12 @@
  
@@ -78,7 +78,7 @@ diff -ruN a/Source/D2Common/DRLG/OutJung.cpp b/Source/D2Common/DRLG/OutJung.cpp
      DRLGOUTJUNG_BuildJungle(pLevel);
      DRLGOUTPLACE_BuildKurast(pLevel);
 diff -ruN a/Source/D2Common/DRLG/OutPlace.cpp b/Source/D2Common/DRLG/OutPlace.cpp
---- a/Source/D2Common/DRLG/OutPlace.cpp	2026-12-28 19:49:23.584055084 -0800
+--- a/Source/D2Common/DRLG/OutPlace.cpp	2026-12-28 20:00:42.197133602 -0800
 +++ b/Source/D2Common/DRLG/OutPlace.cpp	2026-12-28 19:23:25.084953615 -0800
 @@ -2527,6 +2527,16 @@
      }
@@ -98,8 +98,8 @@ diff -ruN a/Source/D2Common/DRLG/OutPlace.cpp b/Source/D2Common/DRLG/OutPlace.cp
  void __fastcall DRLGOUTPLACE_CreateLevelConnections(D2DrlgStrc* pDrlg, unsigned char nAct)
  {
 diff -ruN a/Source/D2Common/DRLG/OutWild.cpp b/Source/D2Common/DRLG/OutWild.cpp
---- a/Source/D2Common/DRLG/OutWild.cpp	2026-12-28 19:49:23.664819918 -0800
-+++ b/Source/D2Common/DRLG/OutWild.cpp	2026-12-28 19:47:33.805506301 -0800
+--- a/Source/D2Common/DRLG/OutWild.cpp	2026-12-28 20:00:42.273206287 -0800
++++ b/Source/D2Common/DRLG/OutWild.cpp	2026-12-28 19:59:05.733866069 -0800
 @@ -844,8 +844,190 @@
      }
  }
@@ -160,20 +160,20 @@ diff -ruN a/Source/D2Common/DRLG/OutWild.cpp b/Source/D2Common/DRLG/OutWild.cpp
 +                continue;
 +            for (int nLeft = pn[5]; nLeft > 0 && bLaid; --nLeft)
 +            {
-+                const int nFirst = JUNGLE_ROLL(nWide * nHigh);
-+                bLaid = 0;
-+                for (int j = 0; j < nWide * nHigh && !bLaid; ++j)
++                int nAt = -1, nFree = 0;   // any free piece of its square, each as likely
++                for (int j = 0; j < nWide * nHigh; ++j)
 +                {
-+                    const int nAt = (nFirst + j) % (nWide * nHigh);
-+                    const int nX = 4 * (nAt % nWide), nY = 4 * (nAt / nWide);
-+                    if (abKind[nAt] != TRAIL || nX < pn[1] || nY < pn[2] || nX >= pn[1] + pn[3] || nY >= pn[2] + pn[4])
-+                        continue;
-+                    abKind[nAt] = CLEARING;
-+                    anDef[nAt] = pn[0];
-+                    anFile[nAt] = pn[6];
-+                    --nTrail;
-+                    bLaid = 1;
++                    const int nX = 4 * (j % nWide), nY = 4 * (j / nWide);
++                    if (abKind[j] == TRAIL && nX >= pn[1] && nY >= pn[2] && nX < pn[1] + pn[3] && nY < pn[2] + pn[4] && !JUNGLE_ROLL(++nFree))
++                        nAt = j;
 +                }
++                bLaid = nAt >= 0;
++                if (!bLaid)
++                    break;
++                abKind[nAt] = CLEARING;
++                anDef[nAt] = pn[0];
++                anFile[nAt] = pn[6];
++                --nTrail;
 +            }
 +        }
 +        if (nHead >= 0 && bLaid)   // the way out of the town goes on north from one half of the head
@@ -292,7 +292,7 @@ diff -ruN a/Source/D2Common/DRLG/OutWild.cpp b/Source/D2Common/DRLG/OutWild.cpp
      if (pWild->nAreas)
          IBLIS_ShapeWild(pLevel, pWild);
 diff -ruN a/Source/D2Game/UNIT/SUNITNPC.CPP b/Source/D2Game/UNIT/SUNITNPC.CPP
---- a/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-28 19:49:23.621773351 -0800
+--- a/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-28 20:00:42.235621460 -0800
 +++ b/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-28 19:15:31.793711959 -0800
 @@ -2991,6 +2991,8 @@
      return pUnit->dwUnitId;
@@ -326,7 +326,7 @@ diff -ruN a/Source/D2Game/UNIT/SUNITNPC.CPP b/Source/D2Game/UNIT/SUNITNPC.CPP
      {
          if (!QUESTRECORD_GetQuestState(QUESTS_GetPlayerQuestRecord(pGame, pPlayer), 6, 0))
 diff -ruN a/Source/Include/IblisMode.h b/Source/Include/IblisMode.h
---- a/Source/Include/IblisMode.h	2026-12-28 19:49:23.661265688 -0800
+--- a/Source/Include/IblisMode.h	2026-12-28 20:00:42.269805175 -0800
 +++ b/Source/Include/IblisMode.h	2026-12-28 19:19:00.046788516 -0800
 @@ -42,3 +42,7 @@
  {
