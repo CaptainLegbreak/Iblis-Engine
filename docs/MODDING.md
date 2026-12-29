@@ -1929,6 +1929,18 @@ Give its level `SaveMonsters` 0 and no town portals, and a way out of its own (a
 
 These four work in any place, arena or not. Iblis: Unearthed's `native/arena.h` is an example.
 
+### Duels
+
+`"duel": true` on a place that is an `"arena"` (engine/patches/0547-duels.patch) sets its players against each other:
+
+- **They are hostile there.** While two players are both in it each is hostile to the other, by Diablo II's own mark, so every client, pet, missile and
+  aura treats them so, whatever their levels. Once one is out of it, their marks are as they were before. Players in one party leave it, as when one declares hostility.
+- **Nobody dies**, as in any arena. The `IBLIS_QUEST_FELL` event's `nUnitId` is the player whose blow it was, or whose pet's or missile's; 0 for a monster's.
+- `UserPlace(nX, nY)` sets the event's player on the open ground nearest a sub-tile of the level he is in: where he begins, and begins again.
+- `QuestPlayerLevel(nPlayerId)`: the level a player of the game is in, 0 once he has left it: nobody tells a behaviour that a player has gone.
+
+Score, time and who won are the behaviour's. Iblis: Unearthed's `native/duel.h` is an example.
+
 ### Borrowed characters
 
 A `quest.event` behaviour can lend the player another character for a while (engine/patches/0545-borrowed-character.patch), in a game of one player's own:
