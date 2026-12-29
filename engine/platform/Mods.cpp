@@ -6535,6 +6535,7 @@ static const char* const kIntColumns[][2] = {
     { "difficultylevels", "monsterfireenchantexplosiondamagepercent" },   // 0219: the part of a Fire Enchanted explosion
     { "skills", "localdelay" },               // 0220: the skill's own cooldown, in frames
     { "skills", "defenseignored" },           // 0636: the percent of a unit's defense the skill's missiles pass over
+    { "skills", "springback" },               // 0644: how many sub-tiles a player springs back from the unit he struck with the skill
     { "skills", "levdefenseignored" },        // 0636: and more for each level after the first
     { "skills", "localdelaylevel" },          // 0474: the frames that each level after the first takes off it
     { "monstats", "bombskill" },              // 0491: a pet with Totem's AI that goes to an enemy and bursts with this skill (its Id) of its owner's
