@@ -255,6 +255,8 @@ struct ModWild
     struct Named { std::string sWho; int anIn[4]; };
     std::vector<Named> aNamed;      // "named" (0719): where in it a piece's own named monster may stand, by superuniques.txt name; no blocks, nowhere
     std::string sRedPortal;         // "redPortal" (0719): the level the red portal of its hell gate piece leads to
+    std::string sHellGate;          // "hellGate" (0732): "to", the wilderness its gate of fire leads to, which has one that leads back
+    int anHellGate[2] = { 0, 0 };   // and "at", the tile it stands on
     std::vector<Set> aSet;          // "set" (0718): pieces set down at a block of their own, by lvlprest.txt Def or Name
     std::vector<int> aRoads;        // "roads": from x, y to x, y
     int nRiver = -1, nBridge = -1;  // "river": [its west column, its bridge's row]
@@ -1980,6 +1982,18 @@ void ReadManifest(Mod& tMod)
                 if (pPortal->eType != Json::String || pPortal->sValue.empty())
                     Fail("The mod \"" + tMod.sId + "\": \"wilds\": \"redPortal\" is the levels.txt Name of a level.");
                 tWild.sRedPortal = pPortal->sValue;
+            }
+            if (const Json* pGate = tItem.Get("hellGate"))   // 0732
+            {
+                const Json* pTo = pGate->eType == Json::Object ? pGate->Get("to") : nullptr;
+                const Json* pAt = pGate->eType == Json::Object ? pGate->Get("at") : nullptr;
+                bool bGood = pTo && pTo->eType == Json::String && !pTo->sValue.empty() && pAt && pAt->eType == Json::Array && pAt->aItems.size() == 2;
+                for (int i = 0; bGood && i < 2; ++i)
+                    if ((bGood = pAt->aItems[i].eType == Json::Number && pAt->aItems[i].fValue >= 0 && pAt->aItems[i].fValue < 512))
+                        tWild.anHellGate[i] = (int)pAt->aItems[i].fValue;
+                if (!bGood)
+                    Fail("The mod \"" + tMod.sId + "\": \"wilds\": \"hellGate\" is { \"to\": the levels.txt Name of a level, \"at\": [x, y], the tile it stands on, from the level's corner }.");
+                tWild.sHellGate = pTo->sValue;
             }
             if (const Json* pSet = tItem.Get("set"))   // 0718
             {
@@ -10887,8 +10901,13 @@ static WildTable BuildWilds()
                 nRight = std::max(nRight, tArea.anBlocks[0] + tArea.anBlocks[2]);
                 nBottom = std::max(nBottom, tArea.anBlocks[1] + tArea.anBlocks[3]);
             }
+            for (const ModWild::Inside& tInside : tMod.aInside)   // 0732: a town may be all there is at an edge
+            {
+                nLeft = std::min(nLeft, tInside.anBlocks[0]);
+                nTop = std::min(nTop, tInside.anBlocks[1]);
+            }
             if (!aAreas.empty() && (nLeft || nTop || nRight > 64 || nBottom > 64))
-                Fail(sWho + "its \"areas\" must begin at blocks 0, 0 and lie within 64 blocks each way.");
+                Fail(sWho + "its \"areas\", with the levels set into it, must begin at blocks 0, 0 and lie within 64 blocks each way.");
             tWild.pnAreas = aAreas.data();
             tWild.nAreas = (int)aAreas.size() / 13;
             std::vector<int>& aInside = tTable.aInside[nLevel];
@@ -10952,6 +10971,31 @@ extern "C" int IBLIS_ModRedPortal(int nLevelId)
         if (tPortal.first == nLevelId)
             return tPortal.second;
     return 0;
+}
+// The gate of fire in a mod's wilderness ("hellGate", engine/patches/0732): the level it leads to, and the tile it stands on; null for none
+extern "C" const int* IBLIS_ModHellGate(int nLevelId)
+{
+    if (nLevelId <= 136 || !State().bActive)
+        return nullptr;
+    static const std::map<int, std::array<int, 3>> s_aGates = []
+    {
+        std::map<int, std::array<int, 3>> aGates;
+        for (const auto& pMod : State().aMods)
+            for (const ModWild& tMod : pMod->aWilds)
+                if (!tMod.sHellGate.empty())
+                    aGates[LevelIdByName(tMod.sLevel)] = { LevelIdByName(tMod.sHellGate), tMod.anHellGate[0], tMod.anHellGate[1] };
+        for (const auto& tGate : aGates)
+        {
+            const auto it = aGates.find(tGate.second[0]);
+            if (it == aGates.end() || it->second[0] != tGate.first)
+                Fail("The mods' \"wilds\": a \"hellGate\" leads to another wilderness's, and that one leads back.");
+            if (IBLIS_ModActOfLevel(tGate.first) != IBLIS_ModActOfLevel(tGate.second[0]))
+                Fail("The mods' \"wilds\": a \"hellGate\" leads to a level of the same act.");
+        }
+        return aGates;
+    }();
+    const auto it = s_aGates.find(nLevelId);
+    return it == s_aGates.end() ? nullptr : it->second.data();
 }
 // The nIndex-th named monster a wilderness keeps to some of its blocks ("named", 0719), and those; 0 past the last
 extern "C" const char* IBLIS_ModNamed(int nLevelId, int nIndex, const int** ppnIn)

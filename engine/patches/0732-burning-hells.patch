@@ -1,0 +1,299 @@
+diff -ruN a/Source/D2Common/DRLG/OutPlace.cpp b/Source/D2Common/DRLG/OutPlace.cpp
+--- a/Source/D2Common/DRLG/OutPlace.cpp	2026-12-29 11:22:16.036423745 -0800
++++ b/Source/D2Common/DRLG/OutPlace.cpp	2026-12-29 10:31:28.967823084 -0800
+@@ -127,9 +127,9 @@
+ 
+         int i = nX;
+         int j = nY;
+-        while (!(DRLGGRID_GetGridEntry(&pOutdoor->pGrid[2], nX, j) & 1))
++        while (j >= 0 && j < pOutdoor->nGridHeight && !(DRLGGRID_GetGridEntry(&pOutdoor->pGrid[2], nX, j) & 1))   // Iblis Engine (0732): a mod's may have no cliff in its first or last column
+         {
+-            while (!(DRLGGRID_GetGridEntry(&pOutdoor->pGrid[2], i, j) & 1))
++            while (i >= 0 && i < pOutdoor->nGridWidth && !(DRLGGRID_GetGridEntry(&pOutdoor->pGrid[2], i, j) & 1))
+             {
+                 DRLGGRID_AlterGridFlag(&pOutdoor->pGrid[2], i, j, 0x100, 0);
+                 i += nDirX;
+diff -ruN a/Source/D2Common/DRLG/OutWild.cpp b/Source/D2Common/DRLG/OutWild.cpp
+--- a/Source/D2Common/DRLG/OutWild.cpp	2026-12-29 11:22:16.050117667 -0800
++++ b/Source/D2Common/DRLG/OutWild.cpp	2026-12-29 11:20:21.246415665 -0800
+@@ -6,6 +6,8 @@
+ #include "D2Drlg.h"
+ #include "D2DrlgMaps.h"
+ #include "D2DrlgRooms.h"
++#include "D2DrlgTiles.h"   // Iblis Engine (0732)
++D2LevelDefBin* __fastcall DATATBLS_GetLevelDefRecord(int nLevelId);
+ #include "FogApi.h"
+ #include "D2LanguageNames.h"
+ 
+@@ -786,6 +788,15 @@
+ #undef ROAD
+ }
+ 
++static int IBLIS_IsNearWaypoint(D2DrlgLevelStrc* pLevel, int nX, int nY)   // (0732) whether a waypoint of the Hells' (811) is under five blocks away
++{
++    for (int y = nY - 4; y <= nY + 4; ++y)
++        for (int x = nX - 4; x <= nX + 4; ++x)
++            if (DRLGGRID_IsPointInsideGridArea(&pLevel->pOutdoors->pGrid[0], x, y) && DRLGGRID_GetGridEntry(&pLevel->pOutdoors->pGrid[0], x, y) == 811)
++                return 1;
++    return 0;
++}
++
+ // Every piece of the wilderness's that has more than one block to stand in, in its manifest's order
+ static void IBLIS_PlacePieces(D2DrlgLevelStrc* pLevel, const IblisWild* pWild)
+ {
+@@ -802,13 +813,13 @@
+             const int nBlocks = pnPiece[3] * pnPiece[4];
+             const int nFirst = SEED_RollRandomNumber_Wild(&pLevel->pSeed) % nBlocks;
+             int bPlaced = 0;
+-            for (int nRoom = 1; nRoom >= 0 && !bPlaced; --nRoom)
++            for (int nRoom = pnPiece[0] == 822 ? 2 : 1; nRoom >= 0 && !bPlaced; --nRoom)   // (0732) Izual's, 822, well away from a waypoint if it can be
+                 for (int j = 0; j < nBlocks && !bPlaced; ++j)
+                 {
+                     const int nAt = (nFirst + j) % nBlocks;
+                     const int nX = pnPiece[1] + nAt % pnPiece[3];
+                     const int nY = pnPiece[2] + nAt / pnPiece[3];
+-                    if (nX < 1 || nY < 1 || !DRLGOUTDOORS_TestOutdoorLevelPreset(pLevel, nX, nY, pnPiece[0], nRoom, 15))
++                    if (nX < 1 || nY < 1 || nRoom == 2 && IBLIS_IsNearWaypoint(pLevel, nX, nY) || !DRLGOUTDOORS_TestOutdoorLevelPreset(pLevel, nX, nY, pnPiece[0], nRoom != 0, 15))
+                         continue;
+                     DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nX, nY, pnPiece[0], pnPiece[6], 0);
+                     bPlaced = 1;
+@@ -822,7 +833,7 @@
+ // Iblis Engine (0718): the waypoints of a wilderness of Act V's ground, which are pieces there, of dirt or of snow
+ static void IBLIS_PlaceAct5Waypoints(D2DrlgLevelStrc* pLevel, const IblisWild* pWild)
+ {
+-    const int nPrest = IBLIS_IsTundra(pLevel) ? 954 : 953;
++    const int nPrest = pLevel->nLevelType == 27 ? 811 : IBLIS_IsTundra(pLevel) ? 954 : 953;   // (0732) and of the Hells' ground
+     for (int i = 0; i < pWild->nAreas; ++i)
+     {
+         const int* pn = &pWild->pnAreas[IBLIS_AREA_FIELDS * i];
+@@ -1119,6 +1130,70 @@
+         }
+ }
+ 
++// Iblis Engine (0732): the ruins and pits of a wilderness of the Burning Hells' ground (LevelType 27): each area has those of the level it is like, as
++// many to a block as 1.14d gives it. The first five of each kind are 24 by 24 tiles, 16 by 16, 16 by 8, 8 by 16 and 8 by 8; the pits have no 24 by 24
++extern "C" const int* IBLIS_ModHellGate(int nLevelId);   // engine/platform/Mods.cpp
++// Iblis Engine (0732): the town of a mod's act that is the Pandemonium Fortress, by its LevelType, or 0
++extern "C" int IBLIS_ModLevelIsTown(int nLevelId);
++unsigned char __stdcall DRLG_GetActNoFromLevelId(int nLevelId);
++int IBLIS_ModFortress(int nAct)
++{
++    for (int nLevel = 137; nLevel < IBLIS_FIRST_AREA_REGION; ++nLevel)
++        if (IBLIS_ModLevelIsTown(nLevel) && DRLG_GetActNoFromLevelId(nLevel) == nAct && DATATBLS_GetLevelDefRecord(nLevel)->dwLevelType == 26)
++            return nLevel;
++    return 0;
++}
++
++// The spot before the gate that the gate of level nLevelId leads to, and its room
++D2ActiveRoomStrc* __stdcall DUNGEON_StreamRoomAtCoords(D2DrlgActStrc* ptAct, int nX, int nY);
++D2ActiveRoomStrc* IBLIS_HellGateBefore(D2DrlgActStrc* pAct, int nLevelId, D2CoordStrc* pAt)
++{
++    const int nTo = IBLIS_ModHellGate(nLevelId)[0];
++    const int* pnBack = IBLIS_ModHellGate(nTo);
++    const D2DrlgLevelStrc* pTo = DRLG_GetLevel(pAct->pDrlg, nTo);
++    pAt->nX = 5 * (pTo->nPosX + pnBack[1]) + 5;
++    pAt->nY = 5 * (pTo->nPosY + pnBack[2]) + 9;
++    return DUNGEON_StreamRoomAtCoords(pAct, pAt->nX / 5, pAt->nY / 5);
++}
++
++static void IBLIS_KeepGateClear(D2DrlgLevelStrc* pLevel, int bKeep)
++{
++    const int* pnGate = IBLIS_ModHellGate(pLevel->eLevelId);
++    for (int i = 0; pnGate && i < 9; ++i)
++    {
++        const int nX = pnGate[1] / 8 + i % 3 - 1, nY = pnGate[2] / 8 + i / 3 - 1;
++        if (DRLGGRID_IsPointInsideGridArea(&pLevel->pOutdoors->pGrid[2], nX, nY))
++            DRLGGRID_AlterGridFlag(&pLevel->pOutdoors->pGrid[2], nX, nY, 0x1000, bKeep ? 0 : 5);
++    }
++}
++static void IBLIS_PlaceHellRuins(D2DrlgLevelStrc* pLevel, const IblisWild* pWild)
++{
++    static const int anMany[9] = { 1, 2, 2, 2, 4, 1, 2, 2, 4 };
++    for (int i = 0; i < pWild->nAreas; ++i)
++    {
++        const int* pn = &pWild->pnAreas[IBLIS_AREA_FIELDS * i];
++        const int nLike = pn[IBLIS_AREA_LIKE];
++        const int nRuins = nLike == LEVEL_PLAINSOFDESPAIR ? 817 : nLike == LEVEL_CITYOFTHEDAMNED ? 823 : 812;
++        const int nPits = nLike == LEVEL_OUTERSTEPPES ? 828 : 832;
++        const int nBlocks = pn[IBLIS_AREA_WIDE] * pn[IBLIS_AREA_HIGH];
++        for (int k = 0; k < 9; ++k)
++            for (int nLeft = (anMany[k] * nBlocks + 40) / 80; nLeft > 0; --nLeft)
++            {
++                const int nPrest = k < 5 ? nRuins + k : nPits + k - 5;
++                const int nFirst = SEED_RollRandomNumber_Wild(&pLevel->pSeed) % nBlocks;
++                for (int j = 0; j < nBlocks; ++j)
++                {
++                    const int nX = pn[IBLIS_AREA_X] + (nFirst + j) % nBlocks % pn[IBLIS_AREA_WIDE];
++                    const int nY = pn[IBLIS_AREA_Y] + (nFirst + j) % nBlocks / pn[IBLIS_AREA_WIDE];
++                    if (IBLIS_WildAreaAt(pWild, nX, nY) != i || !DRLGOUTDOORS_TestOutdoorLevelPreset(pLevel, nX, nY, nPrest, 0, 15))
++                        continue;
++                    DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nX, nY, nPrest, -1, 0);
++                    break;
++                }
++            }
++    }
++}
++
+ void IBLIS_InitWild(D2DrlgLevelStrc* pLevel, const IblisWild* pWild)
+ {
+     if (pLevel->nLevelType == 22)   // Iblis Engine (0730)
+@@ -1144,7 +1219,7 @@
+         const int* pnPiece = &pWild->pnPieces[7 * i];
+         const D2LvlPrestTxt* pPrest = DATATBLS_GetLvlPrestTxtRecord(pnPiece[0]);
+         if (pnPiece[3] == 1 && pnPiece[4] == 1 && pPrest && pPrest->nSizeX >= 8 && pPrest->nSizeY >= 8
+-            && (IBLIS_EdgeDepth(pLevel) == 2 || pLevel->nLevelType == 16 || DRLGOUTDOORS_TestOutdoorLevelPreset(pLevel, pnPiece[1], pnPiece[2], pnPiece[0], 0, 15)))
++            && (IBLIS_EdgeDepth(pLevel) == 2 || pLevel->nLevelType == 16 || pLevel->nLevelType == 27 || DRLGOUTDOORS_TestOutdoorLevelPreset(pLevel, pnPiece[1], pnPiece[2], pnPiece[0], 0, 15)))
+             DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, pnPiece[1], pnPiece[2], pnPiece[0], pnPiece[6], 0);
+     }
+     if (IBLIS_EdgeDepth(pLevel) == 2)
+@@ -1164,6 +1239,17 @@
+         IBLIS_PlacePieces(pLevel, pWild);
+         return;
+     }
++    if (pLevel->nLevelType == 27)   // Iblis Engine (0732): the Burning Hells, whose cliffs over the lava are one block deep too
++    {
++        for (int i = 1; i <= 3; ++i)
++            DRLGOUTDOORS_AddAct124SecondaryBorder(pLevel, i, 799);
++        IBLIS_KeepGateClear(pLevel, 1);
++        IBLIS_PlaceAct5Waypoints(pLevel, pWild);
++        IBLIS_PlacePieces(pLevel, pWild);
++        IBLIS_PlaceHellRuins(pLevel, pWild);
++        IBLIS_KeepGateClear(pLevel, 0);
++        return;
++    }
+     DRLGOUTDOORS_AddAct124SecondaryBorder(pLevel, 0, 4);
+     const int nRiver = pWild->nRiver;
+     if (nRiver > 0 && nRiver < pOutdoors->nGridWidth - 2 && DRLGOUTWILD_TestSpawnRiver(nRiver, pLevel))
+diff -ruN a/Source/D2Common/ENVIRONMENT/Env.cpp b/Source/D2Common/ENVIRONMENT/Env.cpp
+--- a/Source/D2Common/ENVIRONMENT/Env.cpp	2026-12-29 11:22:15.989496457 -0800
++++ b/Source/D2Common/ENVIRONMENT/Env.cpp	2026-12-29 10:20:20.441451659 -0800
+@@ -6,6 +6,7 @@
+ #include "D2Structs.h"
+ #include "D2Drlg.h"
+ #include "D2DrlgRooms.h"
++#include "D2DrlgTiles.h"   // Iblis Engine (0732)
+ #include "D2DataTbls.h"
+ #include "FogApi.h"
+ #include "D2CommonApi.h"
+@@ -85,9 +86,24 @@
+     }
+ }
+ 
++// Iblis Engine (0732): a mod's level on the Burning Hells' ground has their light, the one of Act IV's it is like; 0 for any other
++static int IBLIS_HellLight(int nLevelId)
++{
++    if (nLevelId <= 136)
++        return 0;
++    const int nType = DATATBLS_GetLevelDefRecord(nLevelId)->dwLevelType;
++    const IblisWild* pWild = nType == 27 ? IBLIS_ModWild(nLevelId) : 0;
++    return nType == 26 ? LEVEL_THEPANDEMONIUMFORTRESS : nType == 27 ? pWild && pWild->nAreas ? pWild->pnAreas[IBLIS_AREA_LIKE] : LEVEL_OUTERSTEPPES : nType == 28 ? LEVEL_RIVEROFFLAME : 0;
++}
++
+ // 0x0061BB80
+ static void ENVIRONMENT_UpdateLightIntensity(D2DrlgEnvironmentStrc* pEnvironment, int nLevelId, int nAct)
+ {
++    if (const int nHell = nAct == ACT_IV ? IBLIS_HellLight(nLevelId) : 0)   // Iblis Engine (0732)
++    {
++        nLevelId = nHell;
++    }
++
+     if (nAct == ACT_IV)
+     {
+         int nTargetIntensity = 16;
+@@ -300,7 +316,7 @@
+         nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
+     }
+ 
+-    const int nActNo = IBLIS_ActLookOfLevel(nLevelId);
++    const int nActNo = IBLIS_HellLight(nLevelId) ? ACT_IV : IBLIS_ActLookOfLevel(nLevelId);   // Iblis Engine (0732)
+     ENVIRONMENT_UpdateTicks(pEnvironment, nActNo);
+     ENVIRONMENT_UpdateLightIntensity(pEnvironment, nLevelId, nActNo);
+     ENVIRONMENT_UpdateLightColor(nActNo, pEnvironment);
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-29 11:22:16.050993803 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-29 10:56:49.452920037 -0800
+@@ -1623,6 +1623,9 @@
+ 
+ extern "C" int IBLIS_ModLevelTown(int nLevelId);   // Iblis Engine: engine/platform/Mods.cpp (0369)
+ extern "C" int IBLIS_ModActTown(int nAct);   // Iblis Engine (0731)
++extern "C" const int* IBLIS_ModHellGate(int nLevelId);   // Iblis Engine (0732)
++int IBLIS_ModFortress(int nAct);   // D2Common DRLG/OutWild.cpp
++D2ActiveRoomStrc* IBLIS_HellGateBefore(D2DrlgActStrc* pAct, int nLevelId, D2CoordStrc* pAt);
+ 
+ // 0x00582A30
+ void __fastcall D2GAME_SHRINES_Portal(D2ObjOperateFnStrc* pOp, D2ShrinesTxt* pShrinesTxtRecord)
+@@ -3781,8 +3784,26 @@
+         return 0;
+     }
+ 
+-    if (IBLIS_ModModeOfAct(pOp->hPlayer->nAct))   // Iblis Engine (0731): in a mod's game mode the gate leads to the level's own town
++    if (IBLIS_ModHellGate(nLevelId))   // Iblis Engine (0732): a wilderness's own, to the gate of the one it names
+     {
++        D2CoordStrc tAt;
++        if (D2ActiveRoomStrc* pRoom = IBLIS_HellGateBefore(pOp->pGame->pAct[pOp->hPlayer->nAct], nLevelId, &tAt))
++        {
++            SUNIT_TeleportUnit(pOp->pGame, pOp->hPlayer, pRoom, tAt.nX, tAt.nY, 0, 0);
++        }
++        return 0;
++    }
++
++    if (IBLIS_ModModeOfAct(pOp->hPlayer->nAct))   // Iblis Engine (0731): in a mod's game mode the gate leads to its Pandemonium Fortress (0732), or else to the level's own town
++    {
++        if (const int nFortress = IBLIS_ModFortress(pOp->hPlayer->nAct))
++        {
++            unsigned short nWaypoint;   // and lights its waypoint, as in the campaign
++            if (WAYPOINTS_GetWaypointNoFromLevelId(nFortress, &nWaypoint))
++                WAYPOINTS_ActivateWaypoint(PLAYER_GetWaypointFlags(pOp->pGame, pOp->hPlayer), nWaypoint);
++            LEVEL_WarpUnit(pOp->pGame, pOp->hPlayer, nFortress, 0);
++            return 0;
++        }
+         if (const int nTown = IBLIS_ModLevelTown(nLevelId) ? IBLIS_ModLevelTown(nLevelId) : IBLIS_ModActTown(pOp->hPlayer->nAct))
+         {
+             LEVEL_WarpUnit(pOp->pGame, pOp->hPlayer, nTown, 0);
+diff -ruN a/Source/D2Game/OBJECTS/Objects.cpp b/Source/D2Game/OBJECTS/Objects.cpp
+--- a/Source/D2Game/OBJECTS/Objects.cpp	2026-12-29 11:22:16.012935061 -0800
++++ b/Source/D2Game/OBJECTS/Objects.cpp	2026-12-29 10:15:45.254466501 -0800
+@@ -2161,9 +2161,24 @@
+     return OBJPOP_RollSeed_Inline(pSeed) & (nMax - 1);
+ }
+ 
++// Iblis Engine (0732): the gate of fire a mod's manifest sets into a wilderness ("hellGate"), as its room is first filled
++extern "C" const int* IBLIS_ModHellGate(int nLevelId);   // engine/platform/Mods.cpp
++static void IBLIS_PlaceHellGate(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom)
++{
++    const int* pnGate = IBLIS_ModHellGate(DUNGEON_GetLevelIdFromRoom(pRoom));
++    if (!pnGate)
++        return;
++    const D2DrlgLevelStrc* pLevel = pRoom->pDrlgRoom->ptDrlgLevel;
++    const D2DrlgCoordStrc& tIn = pRoom->pDrlgRoom->pDrlgCoord;
++    const int nX = pLevel->nPosX + pnGate[1], nY = pLevel->nPosY + pnGate[2];
++    if (nX >= tIn.nPosX && nY >= tIn.nPosY && nX < tIn.nPosX + tIn.nWidth && nY < tIn.nPosY + tIn.nHeight)
++        SUNIT_CreatePresetUnit(pGame, pRoom, UNIT_OBJECT, 342, 5 * nX + 2, 5 * nY + 2, 0, 0);
++}
++
+ // 0x00552610
+ void __fastcall OBJECTS_PopulationHandler(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom)
+ {
++    IBLIS_PlaceHellGate(pGame, pRoom);
+     D2LevelsTxt* pLevelsTxtRecord = DATATBLS_GetLevelsTxtRecord(DUNGEON_GetLevelIdFromRoom(pRoom));
+     D2_ASSERT(pLevelsTxtRecord, 0xBEC);
+ 
+diff -ruN a/Source/D2Game/Quests/a3q6.cpp b/Source/D2Game/Quests/a3q6.cpp
+--- a/Source/D2Game/Quests/a3q6.cpp	2026-12-29 11:22:16.052760773 -0800
++++ b/Source/D2Game/Quests/a3q6.cpp	2026-12-29 10:15:45.251528207 -0800
+@@ -1,4 +1,5 @@
+ #include "IblisWild.h"   // Iblis Engine (0731)
++extern "C" const int* IBLIS_ModHellGate(int nLevelId);   // Iblis Engine (0732): engine/platform/Mods.cpp
+ #include "D2GameEvents.h"
+ #include "D2MonsterIds.h"
+ #include "D2LevelIds.h"
+@@ -804,7 +805,8 @@
+ void __fastcall OBJECTS_InitFunction44_HellGatePortal(D2ObjInitFnStrc* pOp)
+ {
+     D2QuestDataStrc* pQuestData = QUESTS_GetQuestData(pOp->pGame, QUEST_A3Q6_MEPHISTO);
+-    if (DUNGEON_GetLevelIdFromRoom(pOp->pRoom) == LEVEL_OUTERSTEPPES)
++    if (DUNGEON_GetLevelIdFromRoom(pOp->pRoom) == LEVEL_OUTERSTEPPES
++        || IBLIS_ModHellGate(DUNGEON_GetLevelIdFromRoom(pOp->pRoom)))   // Iblis Engine (0732): a gate a mod's manifest sets into a wilderness is open
+     {
+         UNITS_ChangeAnimMode(pOp->pObject, OBJMODE_OPENED);
+         return;
