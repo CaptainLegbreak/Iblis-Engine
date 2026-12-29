@@ -1,0 +1,187 @@
+diff -ruN a/Source/D2Client/GAME/View.cpp b/Source/D2Client/GAME/View.cpp
+--- a/Source/D2Client/GAME/View.cpp	2026-12-28 15:40:46.686232005 -0800
++++ b/Source/D2Client/GAME/View.cpp	2026-12-28 15:37:04.450887562 -0800
+@@ -454,7 +454,7 @@
+     WALL2_UpdateRoomColor();
+     D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pPlayer);
+-    if (DUNGEON_GetLevelIdFromRoom(pRoom) == LEVEL_ARCANESANCTUARY)
++    if (IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)) == LEVEL_ARCANESANCTUARY)   // Iblis Engine (0727): a mod's too
+     {
+         VIEW_DrawStarfield();
+     }
+diff -ruN a/Source/D2Client/UI/automap.cpp b/Source/D2Client/UI/automap.cpp
+--- a/Source/D2Client/UI/automap.cpp	2026-12-28 15:40:46.704769328 -0800
++++ b/Source/D2Client/UI/automap.cpp	2026-12-28 15:37:04.454113400 -0800
+@@ -6,6 +6,7 @@
+ #endif
+ #ifdef _WIN64
+ #include "IblisResolution.h"
++#include "IblisWild.h"   // Iblis Engine (0727)
+ #include <intrin.h>
+ #endif
+ #include "D2Client.h"
+@@ -2656,7 +2657,7 @@
+                 break;
+ 
+             case 0x192:
+-                if (DUNGEON_GetLevelIdFromRoom(pRoom) == LEVEL_ARCANESANCTUARY)
++                if (IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)) == LEVEL_ARCANESANCTUARY)   // Iblis Engine (0727)
+                     AUTOMAP_AddUnitAutomapCell(pObjectsTxt->dwAutomap, ppRoot, pUnit);
+                 break;
+ 
+diff -ruN a/Source/D2Common/DRLG/Maze.cpp b/Source/D2Common/DRLG/Maze.cpp
+--- a/Source/D2Common/DRLG/Maze.cpp	2026-12-28 15:40:46.716419367 -0800
++++ b/Source/D2Common/DRLG/Maze.cpp	2026-12-28 15:37:04.447196400 -0800
+@@ -1,4 +1,5 @@
+ #include "IblisInset.h"
++#include "IblisWild.h"   // Iblis Engine (0727)
+ #include "D2LevelIds.h"
+ #include "D2Common.h"
+ #include "D2CommonInternal.h"
+@@ -462,12 +463,12 @@
+ 
+     case 15:
+         nLevelPrest = gnMazePresetRemap[nLevelPrest][1];
+-        if (pLevel->eLevelId == LEVEL_PALACECELLARLEV1 && nLevelPrest == 361)
++        if (IBLIS_DungeonLike(pLevel->eLevelId) == LEVEL_PALACECELLARLEV1 && nLevelPrest == 361)
+         {
+             nPickedFile = 2;
+         }
+ 
+-        if (pLevel->eLevelId == LEVEL_PALACECELLARLEV3 && (nLevelPrest == 361 || nLevelPrest == 359))
++        if (IBLIS_DungeonLike(pLevel->eLevelId) == LEVEL_PALACECELLARLEV3 && (nLevelPrest == 361 || nLevelPrest == 359))
+         {
+             nPickedFile = 3;
+         }
+diff -ruN a/Source/D2Common/DRLG/RoomTile.cpp b/Source/D2Common/DRLG/RoomTile.cpp
+--- a/Source/D2Common/DRLG/RoomTile.cpp	2026-12-28 15:40:46.684031539 -0800
++++ b/Source/D2Common/DRLG/RoomTile.cpp	2026-12-28 15:37:04.449174973 -0800
+@@ -1115,7 +1115,7 @@
+         nBlankTileInformation.nPackedValue = (nPackedTileInformation & ~0x80) | 0x80000000;
+ 
+         D2TileLibraryEntryStrc* pTileCache;
+-        if (pDrlgRoom->ptDrlgLevel->eLevelId != LEVEL_ARCANESANCTUARY)
++        if (IBLIS_DungeonLike(pDrlgRoom->ptDrlgLevel->eLevelId) != LEVEL_ARCANESANCTUARY)   // Iblis Engine (0727)
+         {
+             pTileCache = DRLGROOMTILE_GetTileCache(pDrlgRoom, 0, 0x1E00000);
+         }
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-28 15:40:46.717176396 -0800
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp	2026-12-28 15:37:04.452434405 -0800
+@@ -3638,10 +3638,18 @@
+     return 1;
+ }
+ 
++int IBLIS_ModLevelLike(int nLike, int nAct);   // Iblis Engine (0726): Quests/a5q6.cpp
++
++// Iblis Engine (0727): a level of the player's act: one of Diablo II's, or in a mod's act the one like it
++static int IBLIS_ActsOwn(int nLevelId, D2UnitStrc* pPlayer)
++{
++    return pPlayer->nAct > 4 ? IBLIS_ModLevelLike(nLevelId, pPlayer->nAct) : nLevelId;
++}
++
+ // 0x005846B0
+ int __fastcall OBJECTS_OperateFunction34_ArcaneSanctuaryPortal(D2ObjOperateFnStrc* pOp, int nOperate)
+ {
+-    const int nLevelId = DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pOp->hObject));
++    const int nLevelId = IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pOp->hObject)));   // Iblis Engine (0727)
+ 
+     if (UNIT_GetAnimMode(pOp->hObject) == OBJMODE_NEUTRAL)
+     {
+@@ -3651,20 +3659,24 @@
+     }
+     else if (nLevelId == LEVEL_ARCANESANCTUARY)
+     {
+-        LEVEL_WarpUnit(pOp->pGame, pOp->hPlayer, LEVEL_PALACECELLARLEV3, 0);
++        const int nTo = IBLIS_ActsOwn(LEVEL_PALACECELLARLEV3, pOp->hPlayer);
++        if (!nTo)
++            return 0;
++        LEVEL_WarpUnit(pOp->pGame, pOp->hPlayer, nTo, 0);
+         ACT2Q4_SetPortalMode(pOp->pGame, LEVEL_ARCANESANCTUARY);
+     }
+     else if (nLevelId == LEVEL_PALACECELLARLEV3)
+     {
+-        LEVEL_WarpUnit(pOp->pGame, pOp->hPlayer, LEVEL_ARCANESANCTUARY, ARCANE_TILECALC);
++        const int nTo = IBLIS_ActsOwn(LEVEL_ARCANESANCTUARY, pOp->hPlayer);
++        if (!nTo)
++            return 0;
++        LEVEL_WarpUnit(pOp->pGame, pOp->hPlayer, nTo, ARCANE_TILECALC);
+         ACT2Q4_SetPortalMode(pOp->pGame, LEVEL_PALACECELLARLEV3);
+     }
+ 
+     return 0;
+ }
+ 
+-int IBLIS_ModLevelLike(int nLike, int nAct);   // Iblis Engine (0726): Quests/a5q6.cpp
+-
+ // 0x00584D00
+ int __fastcall OBJECTS_OperateFunction43_DurielPortal(D2ObjOperateFnStrc* pOp, int nOperate)
+ {
+diff -ruN a/Source/D2Game/Quests/a2q4.cpp b/Source/D2Game/Quests/a2q4.cpp
+--- a/Source/D2Game/Quests/a2q4.cpp	2026-12-28 15:40:44.172192055 -0800
++++ b/Source/D2Game/Quests/a2q4.cpp	2026-12-28 15:39:15.435134483 -0800
+@@ -969,7 +969,7 @@
+     D2Act2Quest4Strc* pQuestDataEx = (D2Act2Quest4Strc*)pQuestData->pQuestDataEx;
+     D2CoordStrc pCoord;
+     UNITS_GetCoords(pUnit, &pCoord);
+-    if (pQuestDataEx->bPalaceOpen || pQuestDataEx->bHaremBlockerInitialized)
++    if (pQuestDataEx->bPalaceOpen || pQuestDataEx->bHaremBlockerInitialized || pUnit->nAct > 4)   // Iblis Engine (0727): nobody bars a mod's harem
+     {
+         return;
+     }
+@@ -1142,6 +1142,32 @@
+     return 0;
+ }
+ 
++// Iblis Engine (0727): Horazon's journal in a mod's game mode opens the way to the mode's own Canyon of the Magi beside it, once, and does nothing for
++// the campaign's quest
++#include "D2Drlg.h"
++#include "IblisWild.h"
++#include "IblisMode.h"
++static void IBLIS_JournalPortal(D2ObjOperateFnStrc* pOp)
++{
++    D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pOp->hObject);
++    int nCanyon = 0, nLevel = 0;
++    const int* pnArea;
++    for (int i = 0; !nCanyon && (pnArea = IBLIS_ModWildArea(i, &nLevel)) != 0; ++i)
++        if (pnArea[IBLIS_AREA_LIKE] == LEVEL_CANYONOFTHEMAGI && DRLG_GetActNoFromLevelId(nLevel) == pOp->hPlayer->nAct)
++            nCanyon = nLevel;
++    for (D2UnitStrc* pUnit = pRoom ? pRoom->pUnitFirst : 0; pUnit; pUnit = pUnit->ptRoomNext)
++        if (pUnit->dwUnitType == UNIT_OBJECT && pUnit->dwClassId == OBJECT_PERMANENT_TOWN_PORTAL)
++            return;
++    if (!nCanyon)
++        return;
++    D2UnitStrc* pPortal = 0;
++    D2CoordStrc pCoord;
++    UNITS_GetCoords(pOp->hObject, &pCoord);
++    QUESTS_GetFreePosition(pRoom, &pCoord, 2, 0xBE11, &pRoom, 8, 100);
++    if (pRoom && D2GAME_CreatePortalObject(pOp->pGame, 0, pRoom, pCoord.nX, pCoord.nY, nCanyon, &pPortal, OBJECT_PERMANENT_TOWN_PORTAL, 0) && pPortal)
++        IBLIS_SetPortalLevel(pPortal->pObjectData, nCanyon);
++}
++
+ // 0x0059B970
+ int __fastcall OBJECTS_OperateFunction42_SanctuaryTome(D2ObjOperateFnStrc* pOp, int nOperate)
+ {
+@@ -1153,6 +1179,12 @@
+         EVENT_SetEvent(pOp->pGame, pOp->hObject, EVENTTYPE_ENDANIM, pOp->pGame->dwGameFrame + (pObjectsTxtRecord->dwFrameCnt[1] >> 8), 0, 0);
+     }
+ 
++    if (IBLIS_ModModeOfAct(pOp->hPlayer->nAct))   // Iblis Engine (0727)
++    {
++        IBLIS_JournalPortal(pOp);
++        return 0;
++    }
++
+     D2QuestDataStrc* pQuestData = QUESTS_GetQuestData(pOp->pGame, QUEST_A2Q4_HORAZONTOME);
+     if (pQuestData)
+     {
+@@ -1182,7 +1214,7 @@
+         return;
+     }
+ 
+-    const int nLevelId = DUNGEON_GetLevelIdFromRoom(pOp->pRoom);
++    const int nLevelId = IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pOp->pRoom));   // Iblis Engine (0727)
+ 
+     D2Act2Quest4Strc* pQuestDataEx = (D2Act2Quest4Strc*)pQuestData->pQuestDataEx;
+ 
