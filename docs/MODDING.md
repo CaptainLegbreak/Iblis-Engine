@@ -2272,6 +2272,9 @@ caster's own dead mercenary comes back beside him, as a hirer brings one back bu
 `nFrames`, to the hit, before the other unit's resistance and immunity. `nPercent` doesn't change it. With poison in the hit already the two go on together for the longer time, all their damage kept. For venom on a blade, leave
 out the hits with `bMissile` set.
 
+**A blow that steals life** (engine/patches/0643): `WornLeech(nPercent)`, from a `worn.effect` or `worn.item` behaviour asked for `IBLIS_WORN_HIT`, has the hit steal that much of its physical damage as life, with what his items steal
+and by the same rules (the difficulty's share, the monster's `Drain`).
+
 **From behind, and out of hiding** (engine/patches/0640): a `worn.effect` or `worn.item` behaviour's event has `nTargetTurn`, how far the other unit faces from the player in 64ths of a circle (0 straight at him, 32 its back to him), and
 `nUnseenAgo`, the frames since he was last unseen (`state_unseen`), -1 for never. A unit on its way somewhere faces that way, any other faces whom it fights. `WornCharges` is `SkillCharges` for the wearer.
 
