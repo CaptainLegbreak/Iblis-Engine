@@ -2310,6 +2310,9 @@ enemy in reach once. `WornSkill(name)`, from a worn.item or worn.effect behaviou
 **A monster thrown back without art for it** (engine/patches/0603): the monstats2.txt column **`KnockDist`** (sub-tiles, with `mKB` 1) lets a blow
 that knocks back throw a monster that far in its get-hit animation, in place of the knockback mode's own art, COF and animdata row.
 
+**A summon that rises whole** (engine/patches/0634): the monstats2.txt column **`RisesWhole`** 1 plays the S1 animation a summon appears in (skills.txt
+`summode` S1) from its first frame. 1.14d starts every monster that comes into view at a random frame, a rising skeleton too.
+
 An item can only keep what its stat's save bits hold: a negative `toblock`, for one, comes back as a large bonus, which is
 why the chance to block has its event.
 
