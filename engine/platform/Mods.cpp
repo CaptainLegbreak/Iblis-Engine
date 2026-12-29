@@ -10887,8 +10887,13 @@ static WildTable BuildWilds()
                 nRight = std::max(nRight, tArea.anBlocks[0] + tArea.anBlocks[2]);
                 nBottom = std::max(nBottom, tArea.anBlocks[1] + tArea.anBlocks[3]);
             }
+            for (const ModWild::Inside& tInside : tMod.aInside)   // 0732: a town may be all there is at an edge
+            {
+                nLeft = std::min(nLeft, tInside.anBlocks[0]);
+                nTop = std::min(nTop, tInside.anBlocks[1]);
+            }
             if (!aAreas.empty() && (nLeft || nTop || nRight > 64 || nBottom > 64))
-                Fail(sWho + "its \"areas\" must begin at blocks 0, 0 and lie within 64 blocks each way.");
+                Fail(sWho + "its \"areas\", with the levels set into it, must begin at blocks 0, 0 and lie within 64 blocks each way.");
             tWild.pnAreas = aAreas.data();
             tWild.nAreas = (int)aAreas.size() / 13;
             std::vector<int>& aInside = tTable.aInside[nLevel];
