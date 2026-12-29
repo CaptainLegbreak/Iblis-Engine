@@ -1,0 +1,34 @@
+diff -ruN a/Source/D2Game/Quests/a3q3.cpp b/Source/D2Game/Quests/a3q3.cpp
+--- a/Source/D2Game/Quests/a3q3.cpp	2026-12-28 21:32:33.792621728 -0800
++++ b/Source/D2Game/Quests/a3q3.cpp	2026-12-28 21:00:14.807676162 -0800
+@@ -1,3 +1,4 @@
++#include "IblisMode.h"   // Iblis Engine (0729)
+ #include "D2GameEvents.h"
+ #include "D2ObjModes.h"
+ #include "D2MonsterIds.h"
+@@ -913,6 +914,11 @@
+ // 0x005B9AE0
+ void __fastcall OBJECTS_InitFunction25_Gidbinn(D2ObjInitFnStrc* pOp)
+ {
++    if (pOp->pObject && IBLIS_ModModeOfAct(pOp->pObject->nAct))   // Iblis Engine (0729): in a mod's game mode it is no quest's
++    {
++        return;
++    }
++
+     D2QuestDataStrc* pQuestData = QUESTS_GetQuestData(pOp->pGame, 17);
+     if (pQuestData)
+     {
+@@ -948,6 +954,13 @@
+ {
+     if (pOp->hObject && pOp->hObject->dwAnimMode)
+         return 0;
++    if (pOp->hObject && IBLIS_ModModeOfAct(pOp->hObject->nAct))   // Iblis Engine (0729): whoever touches it calls up its guardian and his pack, once
++    {
++        UNITS_ChangeAnimMode(pOp->hObject, 1);
++        EVENT_SetEvent(pOp->pGame, pOp->hObject, 1, pOp->pGame->dwGameFrame + (DATATBLS_GetObjectsTxtRecord(pOp->nObjectIdx)->dwFrameCnt[1] >> 8), 0, 0);
++        MONSTERUNIQUE_SpawnUniqueGroup(pOp->pGame, UNITS_GetRoom(pOp->hObject), 0, 0x197, 1, 0, 0, 1);
++        return 0;
++    }
+     if (QUESTRECORD_GetQuestState(GetPlayerQuestFlags(pOp->pGame, pOp->hPlayer), 19, 0)
+         || QUESTRECORD_GetQuestState(GetPlayerQuestFlags(pOp->pGame, pOp->hPlayer), 19, 7)
+         || QUESTRECORD_GetQuestState(GetPlayerQuestFlags(pOp->pGame, pOp->hPlayer), 19, 8))

@@ -2307,6 +2307,8 @@ are, whatever its shape:
   `"waypoint"`), webs' and huts' file 0 a door of `Vis0` too, their file 1 one of `Vis1`; bogs' files 1 and 2 have a chest. Webs' doors take `Warp` 51, huts' 53 and 54. `"doors"` lets an area's use another.
   Leave each clearing pieces beside it that are none: one hangs on the trail by one side, and one piece of trail takes one clearing.
 - The Kurast Docks (`LevelType` 20, 64 by 48 tiles) set in as the `"town"`, `"at": [x, y, 8, 6]` with `"gate": "north"`, have the jungle's head laid over them, in the eight by four blocks north of it.
+- Huts' file 1 has the Gidbinn on its altar. In a mode, touching it calls up its guardian and his pack, once (engine/patches/0729-gidbinn.patch).
+- Levels `"like"` "Act 3 - Dungeon 1 A" and so on, of `LevelType` 24, are the Swampy Pit and the Flayer Dungeon: `Vis1` with `Warp1` 55 is the way up, `Vis0` with `Warp0` 56 the way down.
 - `river`, `roads`, `set` and `shrines` are left out. It doesn't join another wilderness yet.
 - Levels `"like"` "Act 3 - Spider 1" and "2", of `LevelType` 23, are the Spider Cave and Cavern: `Vis1` with `Warp1` 52 is the way out.
 - **The ship:** a mode whose act has a town of `LevelType` 12 and one of 20, with Meshif in both, has him sail between them.
