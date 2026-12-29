@@ -1274,6 +1274,10 @@ typedef struct IblisEngine
     /* engine/patches/0632, from a skill.cast behaviour: those an aura of the caster's would reach within nRange sub-tiles, never the caster himself: by the
      * skill's own aurafilter, or with none as Might's (his party, their mercenaries and pets; no one in town). How many, and who and where they are */
     int (*SkillAllies)(int nRange, IblisFoundUnit* aUnits, int nMax);
+    /* engine/patches/0639, from a worn.effect or worn.item behaviour asked for IBLIS_WORN_HIT: the hit also poisons, nDamage 256ths of a point in all
+     * over nFrames, before the other unit's resistance and immunity; whatever nPercent does to the rest of the hit. With poison in the hit already
+     * they go on together for the longer time, all their damage kept. 1, or 0 outside a hit. */
+    int (*WornPoison)(int nDamage, int nFrames);
 } IblisEngine;
 #define IBLIS_KIND_CHAMPION 4
 #define IBLIS_KIND_UNIQUE 8

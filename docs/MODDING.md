@@ -2268,6 +2268,10 @@ him go on, and curses still take: end the first with `SkillStateSooner`, and giv
 where he fell, if he is in the caster's level, no enemy of his and hasn't pressed Escape yet. What his body held and the experience in it are his again, as when he finds it. A hardcore player stays dead. With no player there the
 caster's own dead mercenary comes back beside him, as a hirer brings one back but without the gold. It tells who and where he is, so the behaviour can go on with him (a state, a missile), and returns 0 with no one to raise.
 
+**A blow that poisons** (engine/patches/0639): `WornPoison(nDamage, nFrames)`, from a `worn.effect` or `worn.item` behaviour asked for `IBLIS_WORN_HIT`, adds `nDamage` 256ths of a point of poison in all, over
+`nFrames`, to the hit, before the other unit's resistance and immunity. `nPercent` doesn't change it. With poison in the hit already the two go on together for the longer time, all their damage kept. For venom on a blade, leave
+out the hits with `bMissile` set.
+
 **Who an aura of his would reach** (engine/patches/0632): `SkillAllies(nRange, aUnits, nMax)`, from a `skill.cast` behaviour, lists his party, their mercenaries and pets near him by the skill's `aurafilter`, never himself, so the
 behaviour can heal or strengthen each (`SkillHeal`, `SkillStates`).
 
