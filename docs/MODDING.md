@@ -2309,9 +2309,19 @@ are, whatever its shape:
 - The Kurast Docks (`LevelType` 20, 64 by 48 tiles) set in as the `"town"`, `"at": [x, y, 8, 6]` with `"gate": "north"`, have the jungle's head laid over them, in the eight by four blocks north of it.
 - Huts' file 1 has the Gidbinn on its altar. In a mode, touching it calls up its guardian and his pack, once (engine/patches/0729-gidbinn.patch).
 - Levels `"like"` "Act 3 - Dungeon 1 A" and so on, of `LevelType` 24, are the Swampy Pit and the Flayer Dungeon: `Vis1` with `Warp1` 55 is the way up, `Vis0` with `Warp0` 56 the way down.
-- `river`, `roads`, `set` and `shrines` are left out. It doesn't join another wilderness yet.
+- `river`, `roads`, `set` and `shrines` are left out. It joins one other wilderness: a city's district (below) north of two pieces side by side, before whose gate the jungle's own end is laid.
 - Levels `"like"` "Act 3 - Spider 1" and "2", of `LevelType` 23, are the Spider Cave and Cavern: `Vis1` with `Warp1` 52 is the way out.
 - **The ship:** a mode whose act has a town of `LevelType` 12 and one of 20, with Meshif in both, has him sail between them.
+
+**Kurast's city** (engine/patches/0730-city.patch). A wilderness whose levels.txt `LevelType` is 22 is one of Kurast's districts, a rectangle of any size: Lower Kurast, the Bazaar or Upper Kurast, as
+its first area is `"like"` "Act 3 - Kurast 1", "2" or "3".
+
+- Its wall goes all round. `"set"` puts the gates in: 613 north and 614 south in Lower Kurast (the south one two blocks wide), 627 and 628 in the Bazaar, 644 (two by two) and 645 in Upper Kurast. Two
+  districts that name each other (`Vis`, with a `Warp` of -1) join where their gates stand opposite.
+- `"pieces"`: the waypoint 631, file 0; temples 630, in Upper Kurast 647, file 0 with a door of `Vis2` and 1 of `Vis3`, `Warp` 61; the sewers' ways down 629, in Upper Kurast 646, file 0 of `Vis0` and 1 of
+  `Vis1`, `Warp` 57. Houses fill the rest.
+- Levels `"like"` "Act 3 - Sewer 1" and "2", of `LevelType` 25, are the Kurast Sewers: `Vis0` to `Vis3` with `Warp` 58, 59, 58 and 59 are the ways up to two districts, `Vis4` with `Warp4` 60 the stairs the lever
+  opens. Give the first `Merge` 800 in lvlmaze.txt, as Act III's has.
 
 ## Dungeons: a mod's own Den of Evil
 
