@@ -1,0 +1,338 @@
+diff -ruN a/Source/D2Client/UI/npcmenu.cpp b/Source/D2Client/UI/npcmenu.cpp
+--- a/Source/D2Client/UI/npcmenu.cpp	2026-12-28 20:00:42.232998651 -0800
++++ b/Source/D2Client/UI/npcmenu.cpp	2026-12-28 19:19:00.045709395 -0800
+@@ -2855,10 +2855,11 @@
+         Unicode wszLine[512];
+         unsigned short nStringId=gaNpcIndex[nIndex].awIds[i];
+         int bEnabled=1;
+-        if(IBLIS_ModModeOfAct(CUNIT_GetPlayerUnit()->nAct))   // Iblis Engine (0703): a mod's game mode has no caravan or ship out
++        if(IBLIS_ModModeOfAct(CUNIT_GetPlayerUnit()->nAct))   // Iblis Engine (0703): a mod's game mode has no caravan or ship out, but Meshif's between its own two ports (0728)
+         {
+             int (__cdecl* pfnRow)()=gaNpcIndex[nIndex].apfHandlers[i];
+-            if(pfnRow==NPCMENU_NpcMenuAction28 || pfnRow==NPCMENU_NpcMenuAction28b || pfnRow==NPCMENU_TravelToKurastDocks || pfnRow==NPCMENU_TravelToHarrogath || pfnRow==NPCMENU_TravelToRogueEncampment)continue;
++            const int nPort=nModClass==210 || nModClass==264 ? IBLIS_ModPort(CUNIT_GetPlayerUnit()->nAct,nModClass==210 ? 20 : 12) : 0;
++            if(!nPort && (pfnRow==NPCMENU_NpcMenuAction28 || pfnRow==NPCMENU_NpcMenuAction28b || pfnRow==NPCMENU_TravelToKurastDocks || pfnRow==NPCMENU_TravelToHarrogath || pfnRow==NPCMENU_TravelToRogueEncampment))continue;
+         }
+         if(nStringId==0x1507)
+         {
+@@ -3667,7 +3668,18 @@
+     pUnit->dwFlags &= ~2;
+ 
+     const int nNpcId = pUnit->dwClassId;
++    static int s_bModShip = 0;   // Iblis Engine (0728): Meshif sails in a mod's game mode that has the Kurast Docks, whatever the campaign's quests say
++    if (nNpcId == 210 && s_bModShip)
++    {
++        gaNpcIndex[15].nCount = 2;
++        s_bModShip = 0;
++    }
+     NPCMENU_RunNpcQuestHandlers(nNpcId, gtNpcMenu.pPlayerQuestFlags, gaNpcHandlers, gnHandlerCount);
++    if (nNpcId == 210 && gaNpcIndex[15].nCount == 2 && IBLIS_ModModeOfAct(CUNIT_GetPlayerUnit()->nAct) && IBLIS_ModPort(CUNIT_GetPlayerUnit()->nAct, 20))
++    {
++        NPCMENU_InitTravelKurastDocksHandler();
++        s_bModShip = 1;
++    }
+ 
+     if (gtNpcMenu.nSoundActive)
+     {
+diff -ruN a/Source/D2Common/DRLG/Maze.cpp b/Source/D2Common/DRLG/Maze.cpp
+--- a/Source/D2Common/DRLG/Maze.cpp	2026-12-28 20:00:42.294439954 -0800
++++ b/Source/D2Common/DRLG/Maze.cpp	2026-12-28 18:35:17.387051688 -0800
+@@ -492,12 +492,12 @@
+ 
+     case 23:
+         nLevelPrest = gnMazePresetRemap[nLevelPrest][2];
+-        if (pLevel->eLevelId == LEVEL_SPIDERCAVE && nLevelPrest == 662)
++        if (IBLIS_DungeonLike(pLevel->eLevelId) == LEVEL_SPIDERCAVE && nLevelPrest == 662)
+         {
+             nLevelPrest = 664;
+         }
+ 
+-        if (pLevel->eLevelId == LEVEL_SPIDERCAVERN && nLevelPrest == 661)
++        if (IBLIS_DungeonLike(pLevel->eLevelId) == LEVEL_SPIDERCAVERN && nLevelPrest == 661)
+         {
+             nLevelPrest = 663;
+         }
+diff -ruN a/Source/D2Common/DRLG/OutJung.cpp b/Source/D2Common/DRLG/OutJung.cpp
+--- a/Source/D2Common/DRLG/OutJung.cpp	2026-12-26 16:38:18.080812029 -0800
++++ b/Source/D2Common/DRLG/OutJung.cpp	2026-12-28 18:32:41.082250475 -0800
+@@ -8,6 +8,7 @@
+ #include "FogApi.h"
+ #include "D2ClientApi.h"
+ #include "D2LanguageNames.h"
++#include "IblisWild.h"   // Iblis Engine (0728)
+ 
+ #define LVLPREST_ACT3_JUNGLE_HEAD 573
+ #define LVLPREST_ACT3_JUNGLE_TAIL 574
+@@ -281,6 +282,13 @@
+ // 0x0067F450
+ void __fastcall DRLGOUTPLACE_InitAct3OutdoorLevel(D2DrlgLevelStrc* pLevel)
+ {
++    if (const IblisWild* pWild = pLevel->eLevelId > 136 ? IBLIS_ModWild(pLevel->eLevelId) : 0)   // Iblis Engine (0728)
++    {
++        void IBLIS_InitWild(D2DrlgLevelStrc* pLevel, const IblisWild* pWild);   // OutWild.cpp
++        IBLIS_InitWild(pLevel, pWild);
++        return;
++    }
++
+     DRLGOUTPLACE_SetOutGridLinkFlags(pLevel);
+     DRLGOUTJUNG_BuildJungle(pLevel);
+     DRLGOUTPLACE_BuildKurast(pLevel);
+diff -ruN a/Source/D2Common/DRLG/OutPlace.cpp b/Source/D2Common/DRLG/OutPlace.cpp
+--- a/Source/D2Common/DRLG/OutPlace.cpp	2026-12-28 20:00:42.197133602 -0800
++++ b/Source/D2Common/DRLG/OutPlace.cpp	2026-12-28 19:23:25.084953615 -0800
+@@ -2527,6 +2527,16 @@
+     }
+ }
+ 
++// Iblis Engine (0728): Include/IblisMode.h
++unsigned char __stdcall DRLG_GetActNoFromLevelId(int nLevelId);
++int IBLIS_ModPort(int nAct, int nLevelType)
++{
++    for (int i = 137; i < sgptDataTables->nLevelsTxtRecordCount; ++i)
++        if (DRLG_GetActNoFromLevelId(i) == nAct && DRLG_IsTownLevel(i) && (int)DATATBLS_GetLevelDefRecord(i)->dwLevelType == nLevelType)
++            return i;
++    return 0;
++}
++
+ // 0x00678AD0
+ void __fastcall DRLGOUTPLACE_CreateLevelConnections(D2DrlgStrc* pDrlg, unsigned char nAct)
+ {
+diff -ruN a/Source/D2Common/DRLG/OutWild.cpp b/Source/D2Common/DRLG/OutWild.cpp
+--- a/Source/D2Common/DRLG/OutWild.cpp	2026-12-28 20:00:42.273206287 -0800
++++ b/Source/D2Common/DRLG/OutWild.cpp	2026-12-28 19:59:05.733866069 -0800
+@@ -844,8 +844,190 @@
+     }
+ }
+ 
++// Iblis Engine (0728): a wilderness of Act III's jungle, of any shape. The jungle is a jigsaw of pieces of four by four blocks, each named for the
++// sides its trail leaves by, and 1.14d lays three strips of them two wide. Here every piece's place is on the trail but the clearings, which the
++// manifest's "pieces" name (575 webs, 585 bog, 595 huts) and which hang on the trail by one side. A dock town set in with its gate north has the
++// jungle's head over it.
++extern const int gnJunglePresets[][4];   // OutPlace.cpp: a piece's trail, and the side of it a clearing is on (west, east, south, north)
++void IBLIS_InitJungle(D2DrlgLevelStrc* pLevel, const IblisWild* pWild)
++{
++    enum { CELLS = 256, NONE = 0, TRAIL, CLEARING, HEAD };
++    static const int anStep[4][2] = { { -1, 0 }, { 1, 0 }, { 0, 1 }, { 0, -1 } };   // west, east, south, north: bits 1, 2, 4, 8
++    static const int anClearing[4] = { 0, 1, 3, 6 };                                // the clearing whose only way is that side, from 575, 585 or 595
++    D2DrlgOutdoorInfoStrc* pInfo = pLevel->pOutdoors;
++    const int nWide = pInfo->nGridWidth / 4;
++    const int nHigh = pInfo->nGridHeight / 4;
++    unsigned char abGround[CELLS] = {}, abKind[CELLS], abWays[CELLS], abClear[CELLS], abIn[CELLS];
++    int anDef[CELLS], anFile[CELLS];
++    if (nWide * nHigh > CELLS)
++    {
++        FOG_DisplayHalt("A mod's jungle is over 256 pieces", FOG_GetReturnAddress(), __LINE__);
++        exit(-1);
++    }
++#define JUNGLE_ROLL(n) ((int)(SEED_RollRandomNumber_Wild(&pLevel->pSeed) % (unsigned int)(n)))
++#define JUNGLE_AT(x, y) ((x) < 0 || (y) < 0 || (x) >= nWide || (y) >= nHigh ? -1 : (y) * nWide + (x))
++    int nCells = 0;
++    for (int i = 0; i < nWide * nHigh; ++i)
++        nCells += abGround[i] = IBLIS_IsGround(pWild, 4 * (i % nWide), 4 * (i / nWide)) ? TRAIL : NONE;
++    int nHead = -1;   // the west one of its two
++    for (int i = 0; i < pWild->nInside; ++i)
++    {
++        const int* pn = &pWild->pnInside[IBLIS_INSIDE_FIELDS * i];
++        const int nAt = pn[IBLIS_INSIDE_GATE] == 1 && pn[IBLIS_INSIDE_WIDE] == 8 && !(pn[IBLIS_INSIDE_X] % 4) && !(pn[IBLIS_INSIDE_Y] % 4)
++            ? JUNGLE_AT(pn[IBLIS_INSIDE_X] / 4, pn[IBLIS_INSIDE_Y] / 4 - 1) : -1;
++        if (nAt < nWide || nAt % nWide == nWide - 1 || abGround[nAt] != TRAIL || abGround[nAt + 1] != TRAIL)
++            continue;
++        nHead = nAt;
++        abGround[nAt] = abGround[nAt + 1] = HEAD;
++        nCells -= 2;
++    }
++
++    int bLaid = 0;
++    int bHeadEast = 0;
++    for (int nTry = 0; nTry < 500 && !bLaid; ++nTry)
++    {
++        int nTrail = nCells;
++        bLaid = nCells > 0;
++        for (int i = 0; i < nWide * nHigh; ++i)
++        {
++            abKind[i] = abGround[i];
++            abWays[i] = abClear[i] = abIn[i] = 0;
++        }
++        for (int i = 0; i < pWild->nPieces && bLaid; ++i)
++        {
++            const int* pn = &pWild->pnPieces[7 * i];
++            if (pn[0] != 575 && pn[0] != 585 && pn[0] != 595)
++                continue;
++            for (int nLeft = pn[5]; nLeft > 0 && bLaid; --nLeft)
++            {
++                int nAt = -1, nFree = 0;   // any free piece of its square, each as likely
++                for (int j = 0; j < nWide * nHigh; ++j)
++                {
++                    const int nX = 4 * (j % nWide), nY = 4 * (j / nWide);
++                    if (abKind[j] == TRAIL && nX >= pn[1] && nY >= pn[2] && nX < pn[1] + pn[3] && nY < pn[2] + pn[4] && !JUNGLE_ROLL(++nFree))
++                        nAt = j;
++                }
++                bLaid = nAt >= 0;
++                if (!bLaid)
++                    break;
++                abKind[nAt] = CLEARING;
++                anDef[nAt] = pn[0];
++                anFile[nAt] = pn[6];
++                --nTrail;
++            }
++        }
++        if (nHead >= 0 && bLaid)   // the way out of the town goes on north from one half of the head
++        {
++            bHeadEast = JUNGLE_ROLL(2);
++            if (abKind[nHead + bHeadEast - nWide] != TRAIL)
++                bHeadEast = !bHeadEast;
++            bLaid = abKind[nHead + bHeadEast - nWide] == TRAIL;
++            abWays[nHead + bHeadEast - nWide] |= 4;
++        }
++        if (!bLaid)
++            continue;
++
++        // a tree over every piece of trail, grown by a step chosen at random, then a few ways round
++        int nIn = 0;
++        for (int i = 0; i < nWide * nHigh && !nIn; ++i)
++            if (abKind[i] == TRAIL)
++                nIn = abIn[i] = 1;
++        while (nIn < nTrail)
++        {
++            int nFrom = -1, nWay = 0, nSteps = 0;
++            for (int i = 0; i < nWide * nHigh; ++i)
++                for (int k = 0; k < 4 && abIn[i]; ++k)
++                {
++                    const int nTo = JUNGLE_AT(i % nWide + anStep[k][0], i / nWide + anStep[k][1]);
++                    if (nTo >= 0 && abKind[nTo] == TRAIL && !abIn[nTo] && !JUNGLE_ROLL(++nSteps))
++                    {
++                        nFrom = i;
++                        nWay = k;
++                    }
++                }
++            if (nFrom < 0)
++                break;
++            const int nTo = nFrom + anStep[nWay][0] + nWide * anStep[nWay][1];
++            abWays[nFrom] |= 1 << nWay;
++            abWays[nTo] |= 1 << (nWay ^ 1);
++            abIn[nTo] = 1;
++            ++nIn;
++        }
++        bLaid = nIn == nTrail;
++        for (int i = 0; i < nWide * nHigh && bLaid; ++i)
++            for (int k = 1; k < 3; ++k)
++            {
++                const int nTo = JUNGLE_AT(i % nWide + anStep[k][0], i / nWide + anStep[k][1]);
++                if (nTo < 0 || abKind[i] != TRAIL || abKind[nTo] != TRAIL || abWays[i] & 1 << k || JUNGLE_ROLL(5))
++                    continue;
++                abWays[i] |= 1 << k;
++                abWays[nTo] |= 1 << (k ^ 1);
++            }
++        for (int i = 0; i < nWide * nHigh && bLaid; ++i)
++        {
++            if (abKind[i] != CLEARING)
++                continue;
++            const int nFirst = JUNGLE_ROLL(4);
++            bLaid = 0;
++            for (int j = 0; j < 4 && !bLaid; ++j)
++            {
++                const int k = (nFirst + j) & 3;
++                const int nTo = JUNGLE_AT(i % nWide + anStep[k][0], i / nWide + anStep[k][1]);
++                if (nTo < 0 || abKind[nTo] != TRAIL || abClear[nTo] || abWays[nTo] == 15)   // a crossing of four ways has no side left
++                    continue;
++                abClear[nTo] = (unsigned char)(1 + (k ^ 1));
++                anDef[i] += anClearing[k];
++                bLaid = 1;
++            }
++        }
++    }
++    if (!bLaid)
++    {
++        FOG_DisplayHalt("A mod's jungle has no room for its clearings", FOG_GetReturnAddress(), __LINE__);
++        exit(-1);
++    }
++
++    for (int i = 0; i < nWide * nHigh; ++i)
++    {
++        const int nX = 4 * (i % nWide), nY = 4 * (i / nWide);
++        if (abKind[i] == TRAIL)
++            DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nX, nY, abClear[i] ? gnJunglePresets[abWays[i]][abClear[i] - 1] : 529 + abWays[i], -1, 0);
++        else if (abKind[i] == CLEARING)
++            DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nX, nY, anDef[i], anFile[i], 0);
++        else if (i == nHead)
++            DRLGOUTDOORS_SpawnOutdoorLevelPresetEx(pLevel, nX, nY, 573, !bHeadEast, 0);
++    }
++#undef JUNGLE_ROLL
++#undef JUNGLE_AT
++    // blocks outside are empty; a piece beside a town or another wilderness is open to it from every block, as its rooms are made by its first
++    for (int nY = 0; nY < pInfo->nGridHeight; ++nY)
++        for (int nX = 0; nX < pInfo->nGridWidth; ++nX)
++        {
++            if (!IBLIS_IsGround(pWild, nX, nY))
++            {
++                DRLGOUTDOORS_SetBlankGridCell(pLevel, nX, nY);
++                continue;
++            }
++            const int bHead = nHead >= 0 && nY / 4 == nHead / nWide && (nX / 4 == nHead % nWide || nX / 4 == nHead % nWide + 1);
++            const int nPieceX = bHead ? 4 * (nHead % nWide) : nX & ~3;
++            for (int i = 0; i < 9; ++i)
++            {
++                const int nToX = nX + i % 3 - 1, nToY = nY + i / 3 - 1;
++                const int nInside = IBLIS_WildInsideAt(pWild, nToX, nToY);
++                D2DrlgLevelStrc* pBeside = nInside > 0 ? DRLG_GetLevel(pLevel->pDrlg, nInside) : IBLIS_IsGround(pWild, nToX, nToY) ? 0 : IBLIS_BesideAt(pLevel, nToX, nToY);
++                if (pBeside)
++                    DRLGGRID_AlterGridFlag(&pInfo->pGrid[1], nPieceX, nY & ~3, DATATBLS_GetVisFlagToLevel(pLevel, pBeside), 0);
++            }
++        }
++}
++
+ void IBLIS_InitWild(D2DrlgLevelStrc* pLevel, const IblisWild* pWild)
+ {
++    if (pLevel->nLevelType == 21)   // Iblis Engine (0728)
++    {
++        IBLIS_InitJungle(pLevel, pWild);
++        return;
++    }
+     D2DrlgOutdoorInfoStrc* pOutdoors = pLevel->pOutdoors;
+     if (pWild->nAreas)
+         IBLIS_ShapeWild(pLevel, pWild);
+diff -ruN a/Source/D2Game/UNIT/SUNITNPC.CPP b/Source/D2Game/UNIT/SUNITNPC.CPP
+--- a/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-28 20:00:42.235621460 -0800
++++ b/Source/D2Game/UNIT/SUNITNPC.CPP	2026-12-28 19:15:31.793711959 -0800
+@@ -2991,6 +2991,8 @@
+     return pUnit->dwUnitId;
+ }
+ 
++#include "IblisMode.h"   // Iblis Engine (0728)
++
+ // 0x00579D60
+ int __fastcall NPC_HandleDialogMessage(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nType, int nNpcGUID, int nItemGUID)
+ {
+@@ -3364,6 +3366,21 @@
+         ITEMMODE_DropCursorItem(pGame, pPlayer, nItemGUID);
+         return 0;
+     }
++    else if ((nClassId == 0xD2 || nClassId == 0x108) && IBLIS_ModModeOfAct(pPlayer->nAct))   // Iblis Engine (0728): Meshif's ship, in a mod's game mode
++    {
++        const int nPort = nType ? 0 : IBLIS_ModPort(pPlayer->nAct, nClassId == 0xD2 ? 20 : 12);
++        if (!nPort)
++        {
++            return 0;
++        }
++
++        LEVEL_WarpUnit(pGame, pPlayer, nPort, nClassId == 0xD2 ? 0 : 5);
++        if (WAYPOINTS_GetWaypointNoFromLevelId(nPort, &nWpNo))
++        {
++            WAYPOINTS_ActivateWaypoint(PLRMSG_GetWaypointData(pGame, pPlayer), nWpNo);
++        }
++        return 0;
++    }
+     else if (nClassId == 0x9B)
+     {
+         if (!QUESTRECORD_GetQuestState(QUESTS_GetPlayerQuestRecord(pGame, pPlayer), 6, 0))
+diff -ruN a/Source/Include/IblisMode.h b/Source/Include/IblisMode.h
+--- a/Source/Include/IblisMode.h	2026-12-28 20:00:42.269805175 -0800
++++ b/Source/Include/IblisMode.h	2026-12-28 19:19:00.046788516 -0800
+@@ -42,3 +42,7 @@
+ {
+     return !pMode->bBaal || (wSaveFlags & 0x20) && (int)((wSaveFlags >> 8) & 0x1F) >= 5 * (nDifficulty + 1);
+ }
++
++// (0728) The town of a mode's act that Meshif's ship sails to: Lut Gholein by its levels.txt LevelType, 12, or the Kurast Docks, 20; 0 where the act
++// has none (D2Common DRLG/OutPlace.cpp)
++int IBLIS_ModPort(int nAct, int nLevelType);
