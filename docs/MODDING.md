@@ -2085,6 +2085,7 @@ in place of the Chaos Sanctuary. Its map needs his start point, object 255 of ob
 comes there, with his voice and the quake, about ten seconds after a player has come near enough for its room to be in play, once a game,
 and whatever the Sanctuary's seals. The last seal still kills what is left in the Sanctuary, and nothing more. His death does all it does in
 Diablo II: Terror's End is completed for those near him and their party, and Tyrael opens the way to Act V.
+A mod's game mode in another act isn't touched by it: its own Chaos Sanctuary's seals bring him there (engine/patches/0735-diablo-of-its-own-act.patch).
 
 `"diabloStone": "<item code>"` (engine/patches/0521-diablo-stone.patch) has him drop his soulstone instead, an item of the mod's
 (misc.txt; copy `mss`, with `quest` 24, Terror's End's number and one, and `questdiffcheck` 1). One falls for each player his death would
