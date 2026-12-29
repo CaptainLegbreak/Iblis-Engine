@@ -1,0 +1,14 @@
+diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 21:51:33.669830048 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-27 21:51:30.960103536 -0800
+@@ -4120,6 +4120,10 @@
+         MONSTERUNIQUE_AddLifePercent(pUnit, nHealthPercent);
+     STATLIST_SetUnitStat(pUnit, STAT_HPREGEN, 0, 0);
+     MONSTERUNIQUE_IblisAddDamagePercent(pUnit, nDamagePercent);
++    // Iblis Engine (engine/patches/0885): a Herald and its minions find players without seeing them, the flag 1.14d's
++    // AIUTIL_FindAiTarget skips its line of sight for (Debug 91923 0x140CB44F0)
++    if (IBLIS_ModRotw() && STATLIST_GetUnitAlignment(pUnit) != 2 && pUnit->pMonsterData && pUnit->pMonsterData->pAiControl)
++        pUnit->pMonsterData->pAiControl->nAiFlags |= 8;
+     const int nStatHeraldTier = IBLIS_HeraldTierStat();
+     if (nStatHeraldTier >= 0 && IBLIS_STATE_DESECRATED < sgptDataTables->nStatesTxtRecordCount)
+     {
