@@ -391,14 +391,14 @@ struct Mod
     // "convert" (docs/MODDING.md, "Converted files"; engine/include/IblisModApi.h, IblisConvertHost): its converter
     // library, the version that names its cache, the files it reads and where to look for them
     std::string sConvertLibrary, sConvertVersion;
-    struct ConvertSource { std::string sFile; bool bOptional = false; };
+    struct ConvertSource { std::string sFile; bool bOptional = false; std::string sName; };   // sName: what the player is told it is
     std::vector<ConvertSource> aConvertSources;
     struct ConvertSearch { std::string sRegistry, sValue, sFolder; };   // a folder of the game's, or a registry value's
     std::vector<ConvertSearch> aConvertSearch;
     std::shared_ptr<Mod> pConverted;   // its cache once made, served after the mod's own files (a folder mod)
     // "settings" (docs/MODDING.md, "Settings"; 0435): switches the player turns on and off on the Mods screen, kept in
     // IblisEngine.ini as -modsetting MOD:ID=on|off, read by the mod's native code (IblisEngine ModSetting)
-    struct Setting { std::string sId, sName, sAbout, sNeeds; bool bDefault = true; };
+    struct Setting { std::string sId, sName, sAbout; std::vector<std::string> aNeeds; bool bDefault = true; };   // aNeeds: any one of them
     std::vector<Setting> aSettings;
     std::map<std::string, std::string> aUiArt;   // "uiArt": what -> file, the screens of its "ui": "diablo" places (0075)
     std::vector<std::string> aEvents;   // "events": the D2R events it turns on, as "pandemonium" (IBLIS_ModEvent)
@@ -1430,7 +1430,7 @@ void ReadManifest(Mod& tMod)
     if (const Json* pConvert = tManifest.Get("convert"))
     {
         const std::string sShape = "The mod \"" + tMod.sId + "\": \"convert\" in manifest.json is { \"library\": the converter's DLL inside the mod, "
-            "\"version\": letters, digits, '-', '_' and '.', \"sources\": [ { \"file\": a file it reads, \"optional\": true or false } ], "
+            "\"version\": letters, digits, '-', '_' and '.', \"sources\": [ { \"file\": a file it reads, \"optional\": true or false, \"name\": what the player is told it is } ], "
             "\"search\": [ { \"folder\": a folder of the game's (\"\" itself) } or { \"registry\": a key under HKEY_LOCAL_MACHINE, \"value\": its value naming a folder, \"folder\": a folder in that } ] }.";
         const Json* pLibrary = pConvert->eType == Json::Object ? pConvert->Get("library") : nullptr;
         const Json* pVersion = pConvert->eType == Json::Object ? pConvert->Get("version") : nullptr;
@@ -1446,10 +1446,11 @@ void ReadManifest(Mod& tMod)
         {
             const Json* pFile = tSource.eType == Json::Object ? tSource.Get("file") : nullptr;
             const Json* pOptional = tSource.eType == Json::Object ? tSource.Get("optional") : nullptr;
+            const Json* pName = tSource.eType == Json::Object ? tSource.Get("name") : nullptr;
             if (!pFile || pFile->eType != Json::String || pFile->sValue.empty() || pFile->sValue.find_first_of("\\/:") != std::string::npos
-                || (pOptional && pOptional->eType != Json::Bool))
+                || (pOptional && pOptional->eType != Json::Bool) || (pName && (pName->eType != Json::String || pName->sValue.empty())))
                 Fail(sShape);
-            tMod.aConvertSources.push_back(Mod::ConvertSource{ pFile->sValue, pOptional && pOptional->bValue });
+            tMod.aConvertSources.push_back(Mod::ConvertSource{ pFile->sValue, pOptional && pOptional->bValue, pName ? pName->sValue : pFile->sValue });
         }
         if (pSearch)
             for (const Json& tWhere : pSearch->aItems)
@@ -1471,7 +1472,7 @@ void ReadManifest(Mod& tMod)
     {
         const std::string sShape = "The mod \"" + tMod.sId + "\": \"settings\" in manifest.json is [ { \"id\": letters, digits, '-', '_' and '.', "
             "\"name\": what the Mods screen calls it, \"about\": what it does, \"default\": \"on\" or \"off\", \"needs\": a file of its \"convert\" "
-            "sources without which it is off } ], each id once.";
+            "sources without which it is off, or a list of files any one of which will do } ], each id once.";
         if (pSettings->eType != Json::Array)
             Fail(sShape);
         for (const Json& tSetting : pSettings->aItems)
@@ -1481,16 +1482,23 @@ void ReadManifest(Mod& tMod)
             const Json* pAbout = tSetting.eType == Json::Object ? tSetting.Get("about") : nullptr;
             const Json* pDefault = tSetting.eType == Json::Object ? tSetting.Get("default") : nullptr;
             const Json* pNeeds = tSetting.eType == Json::Object ? tSetting.Get("needs") : nullptr;
+            std::vector<std::string> aNeeds;
+            bool bNeeds = true;
+            for (const Json& tNeed : pNeeds ? pNeeds->eType == Json::Array ? pNeeds->aItems : std::vector<Json>{ *pNeeds } : std::vector<Json>())
+            {
+                bNeeds = bNeeds && tNeed.eType == Json::String && !tNeed.sValue.empty() && tNeed.sValue.find_first_of("\\/:") == std::string::npos;
+                aNeeds.push_back(tNeed.sValue);
+            }
             if (!pId || pId->eType != Json::String || !ValidName(pId->sValue) || !pName || pName->eType != Json::String || pName->sValue.empty()
                 || (pAbout && pAbout->eType != Json::String)
                 || (pDefault && (pDefault->eType != Json::String || (pDefault->sValue != "on" && pDefault->sValue != "off")))
-                || (pNeeds && (pNeeds->eType != Json::String || pNeeds->sValue.empty() || pNeeds->sValue.find_first_of("\\/:") != std::string::npos)))
+                || !bNeeds || (pNeeds && aNeeds.empty()))
                 Fail(sShape);
             for (const Mod::Setting& tOther : tMod.aSettings)
                 if (_stricmp(tOther.sId.c_str(), pId->sValue.c_str()) == 0)
                     Fail(sShape);
             tMod.aSettings.push_back(Mod::Setting{ pId->sValue, pName->sValue, pAbout ? pAbout->sValue : std::string(),
-                pNeeds ? pNeeds->sValue : std::string(), !pDefault || pDefault->sValue == "on" });
+                aNeeds, !pDefault || pDefault->sValue == "on" });
         }
     }
     if (const Json* pUiArt = tManifest.Get("uiArt"))
@@ -3588,6 +3596,7 @@ struct Conversion
     std::string sWhat;
     std::atomic<bool> bStopped{false}, bFinished{false};
     std::string sLog;
+    std::vector<bool> aSkipped;            // the sources it could make nothing of (Skip)
 };
 Conversion* gpConversion = nullptr;
 
@@ -3669,6 +3678,14 @@ void __cdecl ConvertLog(const char* szLine)
     Conversion& c = *gpConversion;
     std::lock_guard<std::mutex> tGuard(c.tLock);
     c.sLog += std::string(szLine ? szLine : "") + "\r\n";
+}
+
+void __cdecl ConvertSkip(int nSource)
+{
+    Conversion& c = *gpConversion;
+    std::lock_guard<std::mutex> tGuard(c.tLock);
+    if (nSource >= 0 && nSource < static_cast<int>(c.aSkipped.size()) && c.pMod->aConvertSources[nSource].bOptional)
+        c.aSkipped[nSource] = true;
 }
 
 #ifndef __linux__
@@ -3836,19 +3853,39 @@ bool ConvertedFrom(const Mod& tMod, const std::string& sFile)
     return IsFile(sDone) && Lower(ReadDiskFile(sDone)).find("\n" + Lower(sFile) + "\r\n") != std::string::npos;
 }
 
-// Whether a setting's "needs" isn't to be had: its file is in none of the mod's "convert" places (looked for once), and
-// the mod's files weren't made from it before (then the file itself isn't needed any more).
+// A source the converter could make nothing of (Skip), as converted.ok names it: with its size and time, so that a changed one is tried again.
+std::string SkippedLine(const std::string& sFile, const std::string& sPath)
+{
+    WIN32_FILE_ATTRIBUTE_DATA t = {};
+    GetFileAttributesExA(sPath.c_str(), GetFileExInfoStandard, &t);
+    char sz[64];
+    wsprintfA(sz, " %u %u %u", static_cast<unsigned int>(t.nFileSizeLow), static_cast<unsigned int>(t.ftLastWriteTime.dwHighDateTime),
+        static_cast<unsigned int>(t.ftLastWriteTime.dwLowDateTime));
+    return "skipped " + Lower(sFile) + sz;
+}
+
+// Whether a source is to be had: it is there, and isn't the one the converter could make nothing of.
+bool SourceThere(const Mod& tMod, const std::string& sFile)
+{
+    std::string sLooked;
+    const std::string sPath = FindConvertSource(tMod, sFile, sLooked);
+    return !sPath.empty() && !ConvertedFrom(tMod, SkippedLine(sFile, sPath));
+}
+
+// Whether a setting's "needs" isn't to be had: none of its files is in the mod's "convert" places (looked for once), and
+// the mod's files weren't made from one before (then the file itself isn't needed any more).
 bool SettingLacking(const Mod& tMod, const Mod::Setting& tSetting)
 {
-    if (tSetting.sNeeds.empty())
+    if (tSetting.aNeeds.empty())
         return false;
     static std::map<std::string, bool> aLacking;
     const std::string sKey = SettingKey(tMod, tSetting);
     const auto it = aLacking.find(sKey);
     if (it != aLacking.end())
         return it->second;
-    std::string sLooked;
-    const bool bLacking = tMod.aConvertSearch.empty() || (FindConvertSource(tMod, tSetting.sNeeds, sLooked).empty() && !ConvertedFrom(tMod, tSetting.sNeeds));
+    bool bLacking = true;
+    for (const std::string& sFile : tSetting.aNeeds)
+        bLacking = bLacking && (tMod.aConvertSearch.empty() || (!SourceThere(tMod, sFile) && !ConvertedFrom(tMod, sFile)));
     aLacking[sKey] = bLacking;
     return bLacking;
 }
@@ -3880,10 +3917,7 @@ void ConvertMods(ModState& tState)
         bool bMore = false;
         if (IsFile(sDone))
             for (const Mod::ConvertSource& tSource : pMod->aConvertSources)
-            {
-                std::string sLooked;
-                bMore = bMore || (tSource.bOptional && !ConvertedFrom(*pMod, tSource.sFile) && !FindConvertSource(*pMod, tSource.sFile, sLooked).empty());
-            }
+                bMore = bMore || (tSource.bOptional && !ConvertedFrom(*pMod, tSource.sFile) && SourceThere(*pMod, tSource.sFile));
         if (bMore)
             DeleteFileA(sDone.c_str());
         if (!IsFile(sDone))
@@ -3896,7 +3930,7 @@ void ConvertMods(ModState& tState)
                 std::string sLooked;
                 const std::string sPath = FindConvertSource(*pMod, tSource.sFile, sLooked);
                 if (sPath.empty() && !tSource.bOptional)
-                    sMissing += tSource.sFile + ", looked for at\r\n" + sLooked;
+                    sMissing += tSource.sName + ", looked for at\r\n" + sLooked;
                 aNames.push_back(tSource.sFile);
                 aPaths.push_back(sPath);
             }
@@ -3935,6 +3969,8 @@ void ConvertMods(ModState& tState)
             Conversion tConversion;
             tConversion.pMod = pMod.get();
             tConversion.sCache = sCache;
+            tConversion.aSkipped.resize(aNames.size());
+            const std::vector<std::string> aFound = aPaths;
             gpConversion = &tConversion;
 #ifdef __linux__   // the converter opens them itself, without the Win32 layer
             for (std::string& sPath : aPaths)
@@ -3957,6 +3993,7 @@ void ConvertMods(ModState& tState)
             tHost.Progress = ConvertProgress;
             tHost.Stopped = ConvertStopped;
             tHost.Log = ConvertLog;
+            tHost.Skip = ConvertSkip;
             const DWORD nStart = GetTickCount();
 
 #ifdef __linux__
@@ -4016,7 +4053,7 @@ void ConvertMods(ModState& tState)
             std::string sMade = pMod->sConvertVersion + "\r\n";
             for (size_t i = 0; i < aNames.size(); ++i)
                 if (!aPaths[i].empty())
-                    sMade += aNames[i] + "\r\n";
+                    sMade += (tConversion.aSkipped[i] ? SkippedLine(aNames[i], aFound[i]) : aNames[i]) + "\r\n";
             AppendFile(sDone, sMade);
         }
         pMod->pConverted = std::make_shared<Mod>();
@@ -14180,7 +14217,19 @@ extern "C" const char* IBLIS_ModMenuSettingText(int nRow, int nIndex, const char
     {
         sText = pSetting->sName + " (" + (bOn ? "on" : "off") + ")" + (pSetting->sAbout.empty() ? std::string() : ": " + pSetting->sAbout);
         if (SettingLacking(*pMod, *pSetting))
-            sText += " Off: " + pSetting->sNeeds + " isn't to be found.";
+        {
+            const auto Called = [&](const std::string& sFile) {
+                for (const Mod::ConvertSource& tSource : pMod->aConvertSources)
+                    if (Lower(tSource.sFile) == Lower(sFile))
+                        return tSource.sName;
+                return sFile;
+            };
+            const std::vector<std::string>& a = pSetting->aNeeds;
+            std::string sNames = Called(a[0]);
+            for (size_t i = 1; i < a.size(); ++i)
+                sNames += (i + 1 < a.size() ? ", " : " nor ") + Called(a[i]);
+            sText += std::string(" Off: ") + (a.size() > 1 ? "neither " + sNames + " is" : sNames + " isn't") + " to be found.";
+        }
     }
     return sText.c_str();
 }
