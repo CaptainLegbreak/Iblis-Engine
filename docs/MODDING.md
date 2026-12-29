@@ -2327,6 +2327,10 @@ The manifest's `"dungeons"` (engine/patches/0706-dungeons-waypoints.patch) makes
 do; those two are three and two times the size lvlmaze.txt says. In a mode the chamber's way down stands open, to the act's level `"like"` "Act 2 - Duriel's Lair": one of `DrlgType` 2, whose lvlprest.txt
 row names `Act2/Tomb/Duriel.ds1`. When he dies a portal opens to the town in the lair's `"townPortal"`. `"townsfolk": {}` in the lair's place keeps Tyrael out of it.
 
+**The palace cellar and the Arcane Sanctuary** (engine/patches/0727-under-lut-gholein.patch): levels `"like"` "Act 2 - Basement 1" and "3" have the waypoint room and the portal room, and the portal
+leads to the act's level `"like"` "Act 2 - Arcane" and back. Give the harem's second level, the cellars and the sanctuary `Merge` 1000 in lvlmaze.txt, as Act II's have: with less the sanctuary has dead
+ends that no map is made for, and the game stops. In a mode Horazon's journal opens a portal to the act's area `"like"` "Act 2 - Valley of the Kings". Nobody guards the harem's door in a mod's act.
+
 **Arreat's summit and Baal** (engine/patches/0721-summit-and-keep.patch): levels `"like"` "Act 5 - Mountain Top", "Act 5 - Baal Temple 1" to "3", "Act 5 - Throne Room" and
 "Act 5 - World Stone", with those levels' settings in levels.txt, lvlmaze.txt and lvlprest.txt, are Diablo II's own end in a mode's act.
 
