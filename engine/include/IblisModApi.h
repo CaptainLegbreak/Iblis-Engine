@@ -1409,6 +1409,10 @@ typedef struct IblisConvertHost
     int (*Stopped)(void);
     /* a line for the conversion's log (beside the cache, and ModLog.txt with -modlog) */
     void (*Log)(const char* szLine);
+    /* an "optional" source (its number) is there, but nothing can be made of it: the conversion counts as made without
+     * it, a setting that needs it is off, and it is tried again when that file changes. Only when nSize has it (engines
+     * before 2026-12-29 end at Log) */
+    void (*Skip)(int nSource);
 } IblisConvertHost;
 typedef int (*IblisModConvertFn)(const IblisConvertHost* pHost);
 
