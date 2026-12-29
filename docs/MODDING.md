@@ -2700,7 +2700,7 @@ its docs/DARKENING.md step D10). The manifest's `"settings"` lists them:
   running game follows the change at once (no restart). Cancel forgets them.
 - **`-modsetting MOD:ID=on|off`** on the command line sets one too (the command line's first wins, then the ini's).
 - **`"needs"`**: a file of the mod's `"convert"` sources; while it is in none of their places, and the mod's files weren't made from it before, the setting is off, and the
-  screen says so and won't turn it on (Hellfire without `hellfire.mpq`).
+  screen says so and won't turn it on (Hellfire without `hellfire.mpq`). A list, `["a.mpq", "b.mpq"]`, is met by any one of them.
 - **The mod reads it** with `IblisEngine::ModSetting("MOD:ID")` (1 on, 0 off, -1 no such setting), each time it matters.
   In a game with several players the server's reading is the game's, so the host's settings hold for every player.
   Settings aren't part of the multiplayer lock (E6).
@@ -2723,7 +2723,10 @@ Darkening, from Diablo's and Hellfire's archives; owner, 2026-12-18):
 - `sources` are the files the converter reads. The engine looks for each in the `search` places in order: a folder of
   the game's (`""` the game's own folder), or a folder a registry value under HKEY_LOCAL_MACHINE names (read as a
   32-bit and then a 64-bit program sees it), with an optional `folder` inside it. A missing source stops the game
-  with where it looked; an `optional` one is left out, and the converter is told.
+  with where it looked; an `optional` one is left out, and the converter is told. A source's `"name"` is what the player is told it is
+  ("Diablo II: Resurrected" for `.build.info`); without one, its file.
+- **An `optional` source that is there but no use** (another version, damaged): the converter calls the host's `Skip` and makes the rest. A setting that
+  `needs` it is off, and the converter tries again once that file has changed.
 - The cache is `%LOCALAPPDATA%\IblisEngine\Converted\<mod>-<version>\`. When it isn't complete, at start, before
   any native library loads or the game reads a file, the engine loads `library`, shows a small window with a bar, and
   calls its export `IblisModConvert` with an `IblisConvertHost` (engine/include/IblisModApi.h): the sources' paths, the
