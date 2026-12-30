@@ -2094,6 +2094,12 @@ point in its map and `"townPortal"` in its place. He comes there as above, and s
 each player there. The mode's Chaos Sanctuary then has its seals and their guards but not him, and a place's `"fromOpen": "diablo"` opens when
 the last of both is done.
 
+**The mode's Hellforge** (engine/patches/0741-mode-hellforge.patch): `"forge": { "stone": "ufs", "hammer": "ufh", "keeper": "The Feature Creep" }` in the
+act's `"mode"` lights the Hellforge there. Its keeper, a superuniques.txt row, drops the hammer, a weapon of the mod's; Diablo drops the stone, an item of the
+mod's. Each falls for every player in the act who hasn't one. The stone is laid on the forge and struck three times with the hammer in hand: both are gone with the last
+blow, and gems and a rune fall as in the campaign. No quest of the campaign's is touched. Give the two no `quest`, or a hero who has done it can't pick them up.
+Without `"forge"` a mode's Hellforge is cold.
+
 `"rises": [ { "object": "MyRoad", "slain": "Vinvear Molech" } ]` in the manifest (0739, engine/platform/Mods.cpp) raises every object of that
 objects.txt `Name`, whose `InitFn` is 200, when that superunique is slain in a mod's own act: the bridge of bones past Mephisto, elsewhere.
 
