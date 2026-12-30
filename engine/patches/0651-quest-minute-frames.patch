@@ -1,0 +1,41 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp
++++ b/Source/D2Game/GAME/Clients.cpp
+@@ -1940,13 +1940,18 @@
+     {
+         // Iblis Engine: once a game, the player is in it with his character loaded: the join event, for his quest
+         // log (0139)
+-        static struct { D2GameStrc* pGame; int nGameId; unsigned int nUnitId; int nLevelId; } aJoined[256];
++        static struct { D2GameStrc* pGame; int nGameId; unsigned int nUnitId; int nLevelId; unsigned int nMinute; } aJoined[256];
+         static int nNextJoined;
+-        int bJoined = 0;
++        int bJoined = 0, bMinute = 0;
+         for (int i = 0; i < 256 && !bJoined; ++i)
+             if (aJoined[i].pGame == pGame && aJoined[i].nGameId == pGame->nGameId && aJoined[i].nUnitId == pPlayer->dwUnitId)
+             {
+                 bJoined = 1;
++                if ((unsigned int)pGame->dwGameFrame - aJoined[i].nMinute >= 1500)   // the game's frames since he came in, or since the last one (0651)
++                {
++                    aJoined[i].nMinute += 1500;
++                    bMinute = 1;
++                }
+                 // a journey to another act changes the client's room before it comes here, and the test below sees no new level: the
+                 // mods are told of it all the same (0541)
+                 const int nNow = DUNGEON_GetLevelIdFromRoom(pRoom), nWas = aJoined[i].nLevelId;
+@@ -1965,6 +1970,7 @@
+             aJoined[nNextJoined].nGameId = pGame->nGameId;
+             aJoined[nNextJoined].nUnitId = pPlayer->dwUnitId;
+             aJoined[nNextJoined].nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
++            aJoined[nNextJoined].nMinute = (unsigned int)pGame->dwGameFrame;
+             nNextJoined = (nNextJoined + 1) % 256;
+             // the map places' square sets as they stand, before the join event sets them again (0148)
+             for (int nLevelId = 137; nLevelId < sgptDataTables->nLevelsTxtRecordCount; ++nLevelId)
+@@ -1973,7 +1979,7 @@
+             IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, 8, -1, -1, 0, 0, -1, 0, 0, 0);
+         }
+         // a minute more of play for him, counted in the game's frames, so not while it is paused (0648)
+-        else if (pClient->nPlayerSyncCount % 1500 == 1499)
++        else if (bMinute)
+             IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, 12, 0, -1, 0, 0, -1, 0, 0, 0);
+         CLIENTS_WatchedSquares(pGame, pPlayer, pRoom);
+     }
