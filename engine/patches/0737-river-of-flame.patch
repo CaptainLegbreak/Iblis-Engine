@@ -1,0 +1,70 @@
+diff -ruN a/Source/D2Common/DRLG/Maze.cpp b/Source/D2Common/DRLG/Maze.cpp
+--- a/Source/D2Common/DRLG/Maze.cpp	2026-12-29 17:24:29.604165472 -0800
++++ b/Source/D2Common/DRLG/Maze.cpp	2026-12-29 17:24:06.822322857 -0800
+@@ -2107,7 +2107,16 @@
+         break;
+ 
+     default:
++        // Iblis Engine (0737): a mod's own River of Flame ("dungeons", "like" Act 4 - Lava 1) has its stair up on the north, the
++        // Hellforge at a dead end and the lava round it all, but no bridge to a Chaos Sanctuary; it lies where its own row puts it
++        if (ptDrlgLevel->eLevelId > 136 && IBLIS_DungeonLike(ptDrlgLevel->eLevelId) == LEVEL_RIVEROFFLAME)
++            DRLGMAZE_InitRoomFixedPreset(DRLGMAZE_GetFreeLocationForRoomNorth(ptDrlgLevel), 3, 852, -1, 1);
+         IBLIS_AddMazePieces(ptDrlgLevel);
++        if (ptDrlgLevel->eLevelId > 136 && IBLIS_DungeonLike(ptDrlgLevel->eLevelId) == LEVEL_RIVEROFFLAME)
++        {
++            DRLGMAZE_ScanReplaceSpecialPreset(ptDrlgLevel, &gnAct4LavaForgeIds[MAZE_RollSeed(&ptDrlgLevel->pSeed) & 1], 0);
++            DRLGMAZE_FillBlankMazeSpaces(ptDrlgLevel, 836, 0);
++        }
+         DRLG_UpdateRoomExCoordinates(ptDrlgLevel);
+         break;
+     }
+diff -ruN a/Source/D2Game/Quests/a4q2.cpp b/Source/D2Game/Quests/a4q2.cpp
+--- a/Source/D2Game/Quests/a4q2.cpp	2026-12-29 17:24:29.627079632 -0800
++++ b/Source/D2Game/Quests/a4q2.cpp	2026-12-29 17:24:06.823738556 -0800
+@@ -1063,6 +1063,7 @@
+ }
+ 
+ extern "C" int IBLIS_ModLevelTown(int nLevelId);
++extern "C" void IBLIS_ModWaysInOpenFrom(const void* pGame, int nGameId, int nLevelId);   // engine/platform/Mods.cpp (0737)
+ static int __fastcall IBLIS_DiabloPortal(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pData)
+ {
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
+@@ -1086,6 +1087,7 @@
+     if (pTarget->dwClassId == 243)
+     {
+         pQuestDataEx->bDiabloKilled = 1;
++        IBLIS_ModWaysInOpenFrom(pGame, pGame->nGameId, nLevelId);   // Iblis Engine (0737): the places his death opens
+         QUESTS_CreateTimer(pQuestData, IBLIS_Timer_DiabloPortal, 8);
+         return;
+     }
+diff -ruN a/Source/D2Game/Quests/a4q3.cpp b/Source/D2Game/Quests/a4q3.cpp
+--- a/Source/D2Game/Quests/a4q3.cpp	2026-12-29 17:24:29.235252058 -0800
++++ b/Source/D2Game/Quests/a4q3.cpp	2026-12-29 17:24:06.824263617 -0800
+@@ -193,6 +193,7 @@
+ 
+ 
+ // 0x005B59C0
++#include "IblisMode.h"
+ // ---- Iblis Engine (0521): Diablo's soulstone on the forge ----
+ extern "C" unsigned int IBLIS_ModDiabloStone(void);   // engine/platform/Mods.cpp: its item code, or 0
+ void __fastcall IBLIS_TerrorsEndDone(D2GameStrc* pGame, D2UnitStrc* pPlayer);   // a4q2.cpp
+@@ -293,6 +294,11 @@
+ // 0x005B5A20
+ void __fastcall OBJECTS_InitFunction48_HellForge(D2ObjInitFnStrc* pOp)
+ {
++    if (IBLIS_ModModeOfAct(pOp->pObject->nAct))   // Iblis Engine (0737): in a mod's game mode it is no quest's, and cold
++    {
++        UNITS_ChangeAnimMode(pOp->pObject, FALLBACK_MODE);
++        return;
++    }
+     D2QuestDataStrc* pQuest = QUESTS_GetQuestData(pOp->pGame, QUEST_ID);
+     if (pQuest && (pQuest->bNotIntro || IBLIS_ForgeStone(pOp->pGame)))   // Iblis Engine (0521): or there may be Diablo's stone to destroy
+     {
+@@ -384,6 +390,7 @@
+ // 0x005B5C10
+ int __fastcall OBJECTS_OperateFunction49_HellForge(D2ObjOperateFnStrc* operation)
+ {
++ if(IBLIS_ModModeOfAct(operation->hObject->nAct))return 0;   // Iblis Engine (0737)
+  D2QuestDataStrc* quest=QUESTS_GetQuestData(operation->pGame,24);
+  if(!quest)return 0;
+  if(IBLIS_ForgeOperate(operation,quest))return 0;   // Iblis Engine (0521)
