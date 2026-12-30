@@ -168,6 +168,7 @@ struct ModPlace
     std::string sLevel;        // its levels.txt Name
     std::string sFrom;         // the levels.txt Name of the level its way in stands in
     bool bFromDiablo = false;  // "fromOpen": "diablo": shut until he is slain in the level its way in stands in, a mode's own Chaos Sanctuary (0737)
+    std::string sFromSlain;    // "fromOpen": { "slain": a superuniques.txt row }: shut until that one is slain in the place's act (0738)
     bool bFromShut = false;    // "fromOpen": false: the way in stays shut until a quest opens it (WayInSet; 0118)
     bool bTown = false;        // "town": safe as a town is (no fighting), townsfolk
     bool bTownsfolk = false;   // "townsfolk": its map's people, who of them stay away and who stands there instead (0716)
@@ -2518,9 +2519,12 @@ void ReadManifest(Mod& tMod)
             if (const Json* pFromOpen = tItem.Get("fromOpen"))
             {
                 tPlace.bFromDiablo = pFromOpen->eType == Json::String && pFromOpen->sValue == "diablo";
-                if (pFromOpen->eType != Json::Bool && !tPlace.bFromDiablo)
-                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"fromOpen\" that isn't true, false or \"diablo\".");
-                tPlace.bFromShut = tPlace.bFromDiablo || !pFromOpen->bValue;
+                const Json* pSlain = pFromOpen->eType == Json::Object ? pFromOpen->Get("slain") : nullptr;   // 0738
+                if (pSlain && pSlain->eType == Json::String)
+                    tPlace.sFromSlain = pSlain->sValue;
+                if (pFromOpen->eType != Json::Bool && !tPlace.bFromDiablo && tPlace.sFromSlain.empty())
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"fromOpen\" that isn't true, false, \"diablo\" or { \"slain\": a superuniques.txt row }.");
+                tPlace.bFromShut = tPlace.bFromDiablo || !tPlace.sFromSlain.empty() || !pFromOpen->bValue;
             }
             if (const Json* pFolk = tItem.Get("townsfolk"))   // 0716
             {
@@ -10946,6 +10950,8 @@ extern "C" int IBLIS_ModWayInOpenIn(const void* pGame, int nGameId, int nPlaceLe
             return itWay->second;
     }
     const ModPlace* pPlace = PlaceOfLevel(nPlaceLevelId);
+    if (pPlace && !pPlace->sFromSlain.empty() && !pPlace->sWayInShut.empty())
+        return 2;   // shut, and its "wayInShut" stands there from the first (0738)
     return pPlace && !pPlace->bFromShut;
 }
 // Diablo is slain in level nLevelId, a mode's own Chaos Sanctuary: the places whose "fromOpen" is "diablo" and whose way in stands there
@@ -12915,6 +12921,25 @@ static void BountyShow(const IblisQuestSide& tSide, int nAct, int nPanel, int nS
     Send(5, nDone, nNeed, 0);
     Send(nState, nText, 0, bTell);
 }
+// A superunique is slain in a mod's act: that act's places whose "fromOpen" names him open for the rest of the game (0738)
+static void WaysSlain(int nEvent, int nLevelId, int nSuperUnique)
+{
+    const int nAct = IBLIS_ModActOfLevel(nLevelId);
+    if (nEvent != 2 || nSuperUnique < 0 || nAct < 5 || !gpQuestSide || !gpQuestSide->pfnSuper || !QuestCurrentGame().first)
+        return;
+    for (const auto& pMod : State().aMods)
+        for (const ModPlace& tPlace : pMod->aPlaces)
+        {
+            if (tPlace.sFromSlain.empty())
+                continue;
+            const int nPlace = LevelIdByName(tPlace.sLevel);
+            const int nSuper = gpQuestSide->pfnSuper(tPlace.sFromSlain.c_str());
+            if (nSuper < 0)
+                Fail("The mod \"" + pMod->sId + "\": the place \"" + tPlace.sLevel + "\" opens when \"" + tPlace.sFromSlain + "\" is slain, who is not in superuniques.txt.");
+            if (nSuper == nSuperUnique && IBLIS_ModActOfLevel(nPlace) == nAct)
+                QuestWayInSet(nPlace, 1);
+        }
+}
 static void BountyEvent(int nEvent, int nLevelId, int nDifficulty, const char* szMonster, int nSuperUnique)
 {
     const int nAct = IBLIS_ModActOfLevel(nLevelId);
@@ -13051,6 +13076,7 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
     QuestRetryItems();   // 0345
     QuestRetryObjects();   // 0348
     BountyEvent(nEvent, nLevelId, nDifficulty, szMonster, nSuperUnique);   // 0712
+    WaysSlain(nEvent, nLevelId, nSuperUnique);   // 0738
     const int nOuterEvent = gnQuestEvent;
     gnQuestEvent = nEvent;
     // the ItemUser and User commands act on the event's player (0176), as for an item he uses or an object he operates
