@@ -1289,7 +1289,8 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   level's first piece of that `Def` instead (engine/patches/0513-pieces-near.patch).
   `town` makes
   the place a town: no fighting, as in the acts' towns. `"fromOpen": "diablo"` keeps it shut until Diablo is slain in the level it stands in, a mode's own Chaos Sanctuary
-  (engine/patches/0737-river-of-flame.patch), and `"fromOpen": false` until a quest
+  (engine/patches/0737-river-of-flame.patch), `"fromOpen": { "slain": "The Feature Creep" }` until that superunique (superuniques.txt's
+  `Superunique`) is slain anywhere in the place's act, a mod's own, with its `"wayInShut"` standing there from the first (0738), and `"fromOpen": false` until a quest
   opens it (the native `WayInSet`; engine/patches/0118-quest-exits.patch, docs/QUESTS.md Q3). `"wayInShut":
   "<objects.txt Name>"` is what stands there while a quest has it shut but showing (`WayInSet` 2;
   engine/patches/0515-way-in-shut.patch): any row, with its own `object.operate` behaviour if a click on it should do
