@@ -167,6 +167,7 @@ struct ModPlace
 {
     std::string sLevel;        // its levels.txt Name
     std::string sFrom;         // the levels.txt Name of the level its way in stands in
+    bool bFromDiablo = false;  // "fromOpen": "diablo": shut until he is slain in the level its way in stands in, a mode's own Chaos Sanctuary (0737)
     bool bFromShut = false;    // "fromOpen": false: the way in stays shut until a quest opens it (WayInSet; 0118)
     bool bTown = false;        // "town": safe as a town is (no fighting), townsfolk
     bool bTownsfolk = false;   // "townsfolk": its map's people, who of them stay away and who stands there instead (0716)
@@ -2516,9 +2517,10 @@ void ReadManifest(Mod& tMod)
             tPlace.bTown = pTown && pTown->bValue;
             if (const Json* pFromOpen = tItem.Get("fromOpen"))
             {
-                if (pFromOpen->eType != Json::Bool)
-                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"fromOpen\" that isn't true or false.");
-                tPlace.bFromShut = !pFromOpen->bValue;
+                tPlace.bFromDiablo = pFromOpen->eType == Json::String && pFromOpen->sValue == "diablo";
+                if (pFromOpen->eType != Json::Bool && !tPlace.bFromDiablo)
+                    Fail("The mod \"" + tMod.sId + "\": the place \"" + tPlace.sLevel + "\" has a \"fromOpen\" that isn't true, false or \"diablo\".");
+                tPlace.bFromShut = tPlace.bFromDiablo || !pFromOpen->bValue;
             }
             if (const Json* pFolk = tItem.Get("townsfolk"))   // 0716
             {
@@ -10945,6 +10947,26 @@ extern "C" int IBLIS_ModWayInOpenIn(const void* pGame, int nGameId, int nPlaceLe
     }
     const ModPlace* pPlace = PlaceOfLevel(nPlaceLevelId);
     return pPlace && !pPlace->bFromShut;
+}
+// Diablo is slain in level nLevelId, a mode's own Chaos Sanctuary: the places whose "fromOpen" is "diablo" and whose way in stands there
+// open for the rest of the game (engine/patches/0737)
+extern "C" void IBLIS_ModWaysInOpenFrom(const void* pGame, int nGameId, int nLevelId)
+{
+    std::lock_guard<std::mutex> tGuard(QuestLock());
+    for (int nIndex = 0;; ++nIndex)
+    {
+        const int nPlace = IBLIS_ModWayIn(nLevelId, nIndex);
+        if (nPlace <= 0)
+            return;
+        const ModPlace* pPlace = PlaceOfLevel(nPlace);
+        if (!pPlace || !pPlace->bFromDiablo)
+            continue;
+        QuestGame& tGame = QuestGames()[std::make_pair(pGame, nGameId)];
+        tGame.aWaysIn[nPlace] = 1;
+        ++tGame.nGeneration;
+        if (State().bLog)
+            AppendFile(State().sBase + "ModLog.txt", "  place " + std::to_string(nPlace) + "'s way in open: Diablo is slain\r\n");
+    }
 }
 extern "C" int IBLIS_ModQuestGeneration(const void* pGame, int nGameId)
 {
