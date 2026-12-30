@@ -1,0 +1,108 @@
+diff -ruN a/Source/D2Game/MONSTER/Monster.cpp b/Source/D2Game/MONSTER/Monster.cpp
+--- a/Source/D2Game/MONSTER/Monster.cpp	2026-12-30 15:20:19.449783016 -0800
++++ b/Source/D2Game/MONSTER/Monster.cpp	2026-12-30 15:20:16.138562926 -0800
+@@ -281,6 +281,7 @@
+ #ifndef D2_SIZE_T
+ #define D2_SIZE_T unsigned int
+ #endif
++extern "C" int IBLIS_ModModeDiabloLife(int nLevelId, int nDifficulty);   // engine/platform/Mods.cpp (0748)
+ extern "C" void* __cdecl memset(void* pDest, int nValue, D2_SIZE_T nSize);
+ 
+ 
+@@ -746,6 +747,11 @@
+ 
+     int nLife = ITEMS_RollLimitedRandomNumber(&pMonster->pSeed, tMonStatsInit.nMaxHP - tMonStatsInit.nMinHP + 1) + tMonStatsInit.nMinHP;
+     nLife += DATATBLS_ApplyRatio(nLife, tBonus.nHp, 100);
++    // Iblis Engine (0748): Diablo where a mod's game mode has him wait, by the mode's "diabloLife"
++    if (pMonster && pMonster->dwClassId == 243)
++    {
++        nLife = (int)((long long)nLife * IBLIS_ModModeDiabloLife(DUNGEON_GetLevelIdFromRoom(pRoom), nDifficulty) / 100);
++    }
+     if (nLife >= 0x800000)
+     {
+         nLife = 0x7FFFFF;
+diff -ruN a/Source/D2Game/MONSTER/MonsterSpawn.cpp b/Source/D2Game/MONSTER/MonsterSpawn.cpp
+--- a/Source/D2Game/MONSTER/MonsterSpawn.cpp	2026-12-30 15:20:16.679141299 -0800
++++ b/Source/D2Game/MONSTER/MonsterSpawn.cpp	2026-12-30 15:20:16.119247665 -0800
+@@ -807,6 +807,8 @@
+     return 0;
+ }
+ 
++int IBLIS_PackSize(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nSize);   // MonsterUnique.cpp (0748)
++
+ // 0x005B2830
+ static void MONSTERSPAWN_SpawnMinionParty(D2UnkMonCreateStrc* pMonCreate, D2UnitStrc* pUnit)
+ {
+@@ -852,7 +854,7 @@
+             nThreshold = 1;
+         }
+ 
+-        const int nMinions = MISSILE_RollRange(&pUnit->pSeed, pMonStatsTxtRecord->nPartyMin, pMonStatsTxtRecord->nPartyMax);
++        const int nMinions = MISSILE_RollRange(&pUnit->pSeed, IBLIS_PackSize(pGame, UNITS_GetRoom(pUnit), pMonStatsTxtRecord->nPartyMin), IBLIS_PackSize(pGame, UNITS_GetRoom(pUnit), pMonStatsTxtRecord->nPartyMax));   // Iblis Engine (0748)
+         for (int i = 0; i < nMinions; ++i)
+         {
+             D2UnitStrc* pMonster = MONSTERSPAWN_SpawnAtUnit(pGame, pUnit, pMonStatsTxtRecord->wMinion[nMinionIndex], 1, 4, 0x40);
+@@ -872,7 +874,7 @@
+     else
+     {
+         AIGENERAL_SetOwnerData(pGame, pUnit, !pUnit ? -1 : pUnit->dwUnitId, 1, 1, pMonStatsTxtRecord->nMonStatsFlags[0] & gdwBitMasks[MONSTATSFLAGINDEX_BOSSXFER]);
+-        const int nMinions = MISSILE_RollRange(&pUnit->pSeed, pMonStatsTxtRecord->nPartyMin, pMonStatsTxtRecord->nPartyMax);
++        const int nMinions = MISSILE_RollRange(&pUnit->pSeed, IBLIS_PackSize(pGame, UNITS_GetRoom(pUnit), pMonStatsTxtRecord->nPartyMin), IBLIS_PackSize(pGame, UNITS_GetRoom(pUnit), pMonStatsTxtRecord->nPartyMax));   // Iblis Engine (0748)
+         const unsigned int bNonWaterSpawn = ~((unsigned int)nFlags >> 2) & 1;
+         MONSTERSPAWN_SpawnTentacleMinions(pGame, pUnit, pMonStatsTxtRecord->wMinion[0], 1, nMinions, bNonWaterSpawn, 0x40);
+     }
+diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-30 15:20:19.458028814 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-30 14:40:31.196891051 -0800
+@@ -3384,6 +3384,20 @@
+     }
+ }
+ 
++// Iblis Engine (0748): how many a pack of nSize has where a mod's levels.txt has PackPercent, PackPercent(N) or PackPercent(H); nSize elsewhere, and never under one
++int IBLIS_PackSize(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nSize)
++{
++    static const int anColumns[3] = { IBLIS_ModColumnId("levels", "packpercent"), IBLIS_ModColumnId("levels", "packpercent(n)"), IBLIS_ModColumnId("levels", "packpercent(h)") };
++    const int nPercent = pGame->nDifficulty < 3 ? IBLIS_ModColumnInt(anColumns[pGame->nDifficulty], DUNGEON_GetLevelIdFromRoom(pRoom), 0) : 0;
++    if (nPercent <= 0 || nSize <= 1)
++    {
++        return nSize;
++    }
++
++    const int nScaled = (nSize * nPercent + 50) / 100;
++    return nScaled < 1 ? 1 : nScaled > 100 ? 100 : nScaled;
++}
++
+ // 0x005A43E0
+ D2UnitStrc* __fastcall MONSTERUNIQUE_SpawnUniqueGroup(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, D2RoomCoordListStrc* pRoomCoordList, int nClassId, int bAllowChampion, unsigned short nX, unsigned short nY, int bAvoidWarps)
+ {
+@@ -3396,7 +3410,7 @@
+     MONSTERUNIQUE_IblisZoneUModBoosts(pGame, pMonster);   // Iblis Engine (0150): D2R's pack boosts
+     MONSTERUNIQUE_AssignRandomUMods(pGame, pMonster, bAllowChampion);
+     MONSTERUNIQUE_IblisClearUModBoosts();
+-    MONSTERUNIQUE_SpawnMinions(pGame, pRoom, pRoomCoordList, pMonster, 1, 3, 6);
++    MONSTERUNIQUE_SpawnMinions(pGame, pRoom, pRoomCoordList, pMonster, 1, IBLIS_PackSize(pGame, pRoom, 3), IBLIS_PackSize(pGame, pRoom, 6));
+     return pMonster;
+ }
+ 
+diff -ruN a/Source/D2Game/Unknown_0054DAC0.cpp b/Source/D2Game/Unknown_0054DAC0.cpp
+--- a/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-30 15:20:19.606189838 -0800
++++ b/Source/D2Game/Unknown_0054DAC0.cpp	2026-12-30 14:40:31.197591953 -0800
+@@ -347,6 +347,8 @@
+     return pMonster;
+ }
+ 
++int IBLIS_PackSize(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nSize);   // MonsterUnique.cpp (0748)
++
+ // 0x0054E090
+ static D2UnitStrc* __stdcall MONSTERREGION_SpawnGroupAtPoint(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nMonsterId, int nX, int nY)
+ {
+@@ -1314,7 +1316,8 @@
+                             }
+                             if ((!pMonStatsTxtRecord->nSparsePopulate || (int)(SEED_RollRandomNumber(&pGame->pGameSeed) % 100) <= pMonStatsTxtRecord->nSparsePopulate))
+                             {
+-                                bSpawned = (D2_INTPTR)MONSTERREGION_SpawnMonsterGroup(pGame, pRoom, pRoomCoordList, nMinGrp, nMaxGrp, nMonsterId);
++                                bSpawned = (D2_INTPTR)MONSTERREGION_SpawnMonsterGroup(pGame, pRoom, pRoomCoordList, (unsigned char)IBLIS_PackSize(pGame, pRoom, nMinGrp),
++                                    (unsigned char)IBLIS_PackSize(pGame, pRoom, nMaxGrp), nMonsterId);   // Iblis Engine (0748)
+                             }
+                             break;
+                         }
