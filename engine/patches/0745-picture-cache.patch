@@ -1,0 +1,41 @@
+diff -ruN a/Source/D2CMP/SRC/SpriteCache.cpp b/Source/D2CMP/SRC/SpriteCache.cpp
+--- a/Source/D2CMP/SRC/SpriteCache.cpp	2026-12-30 04:28:29.779526834 -0800
++++ b/Source/D2CMP/SRC/SpriteCache.cpp	2026-12-30 04:28:26.965479506 -0800
+@@ -1617,9 +1617,37 @@
+     pCache->nArg = 0;
+ }
+ 
++// Iblis Engine (0745): keeps an eighth of the cache free by letting the oldest picture go, one drawn or one loaded ahead and never drawn, when
++// neither the screen nor a load needs it. 1.14d leaves that to the end of each load, on the loading thread, which takes only drawn ones: in a
++// long game in one act those loaded ahead fill the cache, and what is on the screen is read from the disk again each frame. It is done here,
++// where a picture is asked for, and only with ones that have come in: their release waits for a load, which the loading thread can't do for itself
++static void IBLIS_SpriteCacheTrim(D2SpriteCacheStrc* pCache)
++{
++    const unsigned int nKeep = pCache->nMaxSize - pCache->nMaxSize / 8;
++    for (int i = 0; i < 0x1400 && pCache->nTotalSize > nKeep; ++i)
++    {
++        const unsigned int dwNow = GetTickCount();
++        D2SpriteCacheNodeStrc* pDrawn = pCache->pHeadA;
++        D2SpriteCacheNodeStrc* pAhead = pCache->pHeadB;
++        if (pDrawn && ((pDrawn->dwFlags & 2) || dwNow - pDrawn->dwTick < 15000))
++            pDrawn = 0;
++        if (pAhead)
++        {
++            const D2CmpSpriteEntryStrc* pEntry = pAhead->pEntry;
++            if ((pAhead->dwFlags & 2) || dwNow - pAhead->dwTick < 15000
++                || (pEntry && pEntry->tHeader.pAsync && !FOG_AsyncDataTestLoaded(pEntry->tHeader.pAsync)))
++                pAhead = 0;
++        }
++        D2SpriteCacheNodeStrc* pOldest = pAhead && (!pDrawn || dwNow - pAhead->dwTick > dwNow - pDrawn->dwTick) ? pAhead : pDrawn;
++        if (!pOldest || !D2CMPSpriteCacheEvict(pCache, pOldest, 1))
++            break;
++    }
++}
++
+ // 0x005FFC40
+ D2SpriteCacheNodeStrc* __fastcall D2CMPSpriteCacheAlloc(D2SpriteCacheStrc* pCache, unsigned int nSize, unsigned int nKey, int bLocked)
+ {
++    IBLIS_SpriteCacheTrim(pCache);
+     D2_ASSERT(nSize < pCache->nMaxSize, 0x941);
+     unsigned int dwOldest = 0;
+     if (bLocked)

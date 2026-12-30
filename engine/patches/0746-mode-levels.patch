@@ -1,0 +1,31 @@
+diff -ruN a/Source/D2Common/DRLG/OutWild.cpp b/Source/D2Common/DRLG/OutWild.cpp
+--- a/Source/D2Common/DRLG/OutWild.cpp	2026-12-30 05:01:45.232038420 -0800
++++ b/Source/D2Common/DRLG/OutWild.cpp	2026-12-30 05:01:42.302543158 -0800
+@@ -747,6 +747,10 @@
+     const int* pnArea = IBLIS_RoomArea(pRoom, 0);
+     return pnArea ? pnArea[IBLIS_AREA_LIKE] : nLevelId;
+ }
++struct IblisMode;
++extern "C" const IblisMode* IBLIS_ModModeOfAct(int nAct);   // engine/platform/Mods.cpp
++extern "C" int IBLIS_ModActOfLevel(int nLevelId);
++int __stdcall DATATBLS_GetMonsterLevelInArea(int nLevelId, unsigned char nDifficulty, int bExpansion); // 0x0061DCA0
+ int IBLIS_RoomMonsterLevel(D2ActiveRoomStrc* pRoom, int nDifficulty, int nLevel)
+ {
+     if (nDifficulty < 0 || nDifficulty > 2)
+@@ -755,7 +759,15 @@
+         return pnArea[IBLIS_AREA_LEVEL + nDifficulty];
+     const int nLevelId = pRoom && pRoom->pDrlgRoom ? pRoom->pDrlgRoom->ptDrlgLevel->eLevelId : 0;
+     const int* pnDungeon = nLevelId > 136 ? IBLIS_ModDungeon(nLevelId) : 0;   // 0706
+-    return pnDungeon ? pnDungeon[1 + nDifficulty] : nLevel;
++    if (pnDungeon)
++        return pnDungeon[1 + nDifficulty];
++    // Iblis Engine (0746): any other level of a game mode's act has its levels.txt row's, MonLvl1Ex to MonLvl3Ex, where it gives one: in Normal 1.14d
++    // gives each kind of monster its own level, and in every difficulty a boss his
++    const int nAct = nLevelId > 136 ? IBLIS_ModActOfLevel(nLevelId) : -1;
++    if (nAct >= 5 && IBLIS_ModModeOfAct(nAct))
++        if (const int nTable = DATATBLS_GetMonsterLevelInArea(nLevelId, (unsigned char)nDifficulty, 1))
++            return nTable;
++    return nLevel;
+ }
+ 
+ // Iblis Engine (0706): the waypoints of the wilderness's areas, each on a free block of its own, beside a road where there is one
