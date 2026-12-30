@@ -1288,7 +1288,8 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   numbers or `Name`s, as a fixture's `pieces`), for a level laid out at random; `"wayInPieceNear": 811` takes the one nearest the
   level's first piece of that `Def` instead (engine/patches/0513-pieces-near.patch).
   `town` makes
-  the place a town: no fighting, as in the acts' towns. `"fromOpen": false` keeps the way in shut until a quest
+  the place a town: no fighting, as in the acts' towns. `"fromOpen": "diablo"` keeps it shut until Diablo is slain in the level it stands in, a mode's own Chaos Sanctuary
+  (engine/patches/0737-river-of-flame.patch), and `"fromOpen": false` until a quest
   opens it (the native `WayInSet`; engine/patches/0118-quest-exits.patch, docs/QUESTS.md Q3). `"wayInShut":
   "<objects.txt Name>"` is what stands there while a quest has it shut but showing (`WayInSet` 2;
   engine/patches/0515-way-in-shut.patch): any row, with its own `object.operate` behaviour if a click on it should do
@@ -2437,6 +2438,9 @@ ends that no map is made for, and the game stops. In a mode Horazon's journal op
 - Baal's hosts come in his throne room, and his portal leads to the act's level like "Act 5 - World Stone". There his death opens a portal to the town ("townPortal", or the act's)
   beside each player: no Tyrael, no cinematic. None of it counts for the campaign's quests.
 - The Keep's second floor has its waypoint's room only if its row has a `Waypoint`.
+
+**The River of Flame** (engine/patches/0737-river-of-flame.patch): a level `"like"` "Act 4 - Lava 1", of `DrlgType` 1 and `LevelType` 28, has the stair of piece 852 on its north side (`Vis0`, with `Warp0` 70), the Hellforge
+with Hephasto at a dead end, and the lava round it all. It has no bridge of its own: `"mazePieces"` can lay it, and the waypoint is on "Act 4 - Bridge 1". In a mode the forge is cold.
 
 ## Insets: a level inside another
 
