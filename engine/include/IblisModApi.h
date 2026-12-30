@@ -1305,6 +1305,10 @@ typedef struct IblisEngine
      * (the old one is gone), or 0 when nothing was done. */
     unsigned int (*UserItemUpgrade)(unsigned int nItemId);
     unsigned int (*UserItemBestAffix)(unsigned int nItemId, int bSuffix);
+    /* engine/patches/0653, as the two before: powers (itemstatcost.txt stats and their values as the game shows them, at most 16) added to an item's own, on
+     * an item of any quality; the save keeps them. The new item's id, or 0. */
+    unsigned int (*UserItemAddPowers)(unsigned int nItemId, int nPowers, const int* anStats, const int* anValues);
+    int (*UserItemTotal)(unsigned int nItemId, int nStatId);   /* 0653: the item's whole value of a stat, its powers' included (layer 0) */
 } IblisEngine;
 #define IBLIS_KIND_CHAMPION 4
 #define IBLIS_KIND_UNIQUE 8
