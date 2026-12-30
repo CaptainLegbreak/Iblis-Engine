@@ -2113,6 +2113,14 @@ point in its map and `"townPortal"` in its place. He comes there as above, and s
 each player there. The mode's Chaos Sanctuary then has its seals and their guards but not him, and a place's `"fromOpen": "diablo"` opens when
 the last of both is done.
 
+`"diabloLife": [300, 100, 100]` beside it (engine/patches/0748-mode-balance.patch) is his life there in Normal, Nightmare and Hell, in percent of what he
+would have, each 10 to 1000. The campaign's Diablo isn't touched.
+
+**Smaller or larger packs in a level** (engine/patches/0748-mode-balance.patch): the engine's own levels.txt columns `PackPercent`, `PackPercent(N)` and
+`PackPercent(H)`, the number in each pack the level rolls, in percent of its kind's `MinGrp` and `MaxGrp` (rounded, never under one). The followers a kind brings
+(`PartyMin`, `PartyMax`) and a random unique's own go by it too. Blank or 0 changes nothing. Champions, superuniques and what a map places keep their number, and the
+number of packs is still `MonDen`'s. The merged table in ModMerged doesn't show these columns.
+
 **The mode's Hellforge** (engine/patches/0741-mode-hellforge.patch): `"forge": { "stone": "ufs", "hammer": "ufh", "keeper": "The Feature Creep" }` in the
 act's `"mode"` lights the Hellforge there. Its keeper, a superuniques.txt row, drops the hammer, a weapon of the mod's; Diablo drops the stone, an item of the
 mod's. Each falls for every player in the act who hasn't one. The stone is laid on the forge and struck three times with the hammer in hand: both are gone with the last
