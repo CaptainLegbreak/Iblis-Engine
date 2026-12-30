@@ -1,0 +1,21 @@
+diff -ruN a/Source/D2Game/Ai/AiThink.cpp b/Source/D2Game/Ai/AiThink.cpp
+--- a/Source/D2Game/Ai/AiThink.cpp	2026-12-29 15:11:36.605457084 -0800
++++ b/Source/D2Game/Ai/AiThink.cpp	2026-12-29 15:11:33.712324192 -0800
+@@ -772,9 +772,15 @@
+     {
+         int nDistance;
+         D2UnitStrc* pNearest = IBLIS_ArenaNearest(pGame, pUnit, &nDistance);
+-        if (pNearest && nDistance > IBLIS_ARENA_REACH && AITACTICS_WalkToTargetUnit(pGame, pUnit, pNearest))
++        if (pNearest && nDistance > IBLIS_ARENA_REACH)
+         {
+-            return;
++            if (AITACTICS_WalkToTargetUnit(pGame, pUnit, pNearest))
++            {
++                return;
++            }
++            // Iblis Engine (0551): one that finds no way stands, and standing sets its next thought. It thinks on here and sets that itself: with both, its
++            // thoughts doubled each time, until the game stood still
++            D2GAME_EVENTS_Delete(pGame, pUnit, EVENTTYPE_AITHINK, 0);
+         }
+     }
+     if (AITHINK_FindAiTickTarget(pGame, pUnit, &aiTickParam))

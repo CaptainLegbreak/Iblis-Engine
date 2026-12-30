@@ -442,6 +442,7 @@ struct Mod
     std::string sAuthor, sDescription, sIcon;   // "author", "description", "icon": for the Mods screen (0120)
     std::vector<Requirement> aRequires;
     std::vector<std::string> aOptional, aLoadAfter, aLoadBefore, aIncompatible;
+    std::vector<std::string> aReplaces;   // "replaces" (0743): the mods whose place it takes, by their ids
     std::vector<ModClass> aClasses;
     std::vector<ModPlace> aPlaces;
     std::vector<ModFixture> aFixtures;                    // "fixtures" (0500)
@@ -1185,6 +1186,10 @@ void ReadManifest(Mod& tMod)
     tMod.aLoadAfter = IdList(tMod, tManifest, "loadAfter");
     tMod.aLoadBefore = IdList(tMod, tManifest, "loadBefore");
     tMod.aIncompatible = IdList(tMod, tManifest, "incompatible");
+    tMod.aReplaces = IdList(tMod, tManifest, "replaces");
+    for (const std::string& sOld : tMod.aReplaces)
+        if (_stricmp(sOld.c_str(), tMod.sId.c_str()) == 0)
+            Fail("The mod \"" + tMod.sId + "\": \"replaces\" in manifest.json names the mod itself.");
     tMod.aEvents = IdList(tMod, tManifest, "events");
     if (const Json* pIdent = tManifest.Get("identifiedTypes"))   // 0356
     {
@@ -3209,6 +3214,34 @@ void ReadManifest(Mod& tMod)
     }
 }
 
+// "replaces" (0743): a mod that takes others' places, such as one two mods were joined into. Whether tMod takes sId's
+bool TakesPlaceOf(const Mod& tMod, const std::string& sId)
+{
+    for (const std::string& sOld : tMod.aReplaces)
+        if (_stricmp(sOld.c_str(), sId.c_str()) == 0)
+            return true;
+    return false;
+}
+
+// The mod of the list that takes sId's place, or null
+const Mod* ReplacerOf(const std::vector<std::unique_ptr<Mod>>& aMods, const std::string& sId)
+{
+    for (const auto& pMod : aMods)
+        if (TakesPlaceOf(*pMod, sId))
+            return pMod.get();
+    return nullptr;
+}
+
+// A profile from before that still lists the old mods as well: they are left out
+void DropReplaced(ModState& tState)
+{
+    auto& aMods = tState.aMods;
+    for (size_t i = aMods.size(); i-- > 0;)
+        if (const Mod* pBy = ReplacerOf(aMods, aMods[i]->sId))
+            if (pBy != aMods[i].get())
+                aMods.erase(aMods.begin() + static_cast<std::ptrdiff_t>(i));
+}
+
 // The order mods load in: every rule kept (a required or optional mod, and loadAfter, before the mod; loadBefore
 // after it), and where the rules leave a choice, the profile's order. A cycle stops loading, naming its mods.
 void SortMods(ModState& tState)
@@ -3221,6 +3254,11 @@ void SortMods(ModState& tState)
             if (_stricmp(aMods[i]->sId.c_str(), sId.c_str()) == 0)
                 return static_cast<int>(i);
         }
+        for (size_t i = 0; i < nCount; ++i)   // or the one that takes its place (0743)
+        {
+            if (TakesPlaceOf(*aMods[i], sId))
+                return static_cast<int>(i);
+        }
         return -1;
     };
     // Requirements and incompatibilities first.
@@ -3231,7 +3269,7 @@ void SortMods(ModState& tState)
             const int nOther = Find(tRequirement.sId);
             if (nOther < 0)
                 Fail("The mod \"" + pMod->sId + "\" requires \"" + tRequirement.sId + "\", which profile \"" + tState.sProfile + "\" doesn't load. Add it to Profiles\\" + tState.sProfile + ".txt.");
-            if (!tRequirement.sRange.empty())
+            if (!tRequirement.sRange.empty() && !TakesPlaceOf(*aMods[nOther], tRequirement.sId))   // its version says nothing of the old mod's
             {
                 const Mod& tOther = *aMods[nOther];
                 if (!tOther.bManifest)
@@ -3246,7 +3284,7 @@ void SortMods(ModState& tState)
         }
         for (const std::string& sOther : pMod->aIncompatible)
         {
-            if (Find(sOther) >= 0)
+            if (Find(sOther) >= 0 && aMods[Find(sOther)] != pMod)
                 Fail("The mods \"" + pMod->sId + "\" and \"" + sOther + "\" can't be loaded together (\"" + pMod->sId + "\" says they're incompatible).");
         }
     }
@@ -4448,7 +4486,10 @@ bool SettingOn(const Mod& tMod, const Mod::Setting& tSetting)
     const auto it = SettingChoices().find(sKey);
     if (it != SettingChoices().end())
         return it->second != 0;
-    const int nFlag = SettingFlag(sKey);
+    int nFlag = SettingFlag(sKey);
+    for (const std::string& sOld : tMod.aReplaces)   // as it was set for a mod whose place this one takes (0743)
+        if (nFlag < 0)
+            nFlag = SettingFlag(Lower(sOld + ":" + tSetting.sId));
     return nFlag < 0 ? tSetting.bDefault : nFlag != 0;
 }
 }
@@ -4640,6 +4681,7 @@ const ModState& State()
 
     // One mod id per line; text after '#' is a comment.
     const std::string sMods = sState.sBase + "Mods\\";
+    std::vector<std::string> aMissing;
     size_t nStart = 0;
     while (nStart < sText.size())
     {
@@ -4666,7 +4708,10 @@ const ModState& State()
         if (bFolder + bMpq + bZip > 1)
             Fail("The mod \"" + sLine + "\" is in " + sMods + " more than once (as a folder, an .mpq or a .zip): keep one.");
         if (!bFolder && !bMpq && !bZip)
-            Fail("Profile \"" + sProfile + "\" loads the mod \"" + sLine + "\", which isn't in " + sMods + " (as a folder, an .mpq or a .zip).");
+        {
+            aMissing.push_back(sLine);   // another of the profile's may take its place (0743)
+            continue;
+        }
         auto pMod = std::make_unique<Mod>();
         pMod->sId = sLine;
         if (bFolder)
@@ -4691,6 +4736,10 @@ const ModState& State()
     sState.sProfile = sProfile;
     for (auto& pMod : sState.aMods)
         ReadManifest(*pMod);
+    for (const std::string& sId : aMissing)
+        if (!ReplacerOf(sState.aMods, sId))
+            Fail("Profile \"" + sProfile + "\" loads the mod \"" + sId + "\", which isn't in " + sMods + " (as a folder, an .mpq or a .zip).");
+    DropReplaced(sState);
     SortMods(sState);
     if (HasFlag("modreport"))
     {
@@ -6853,6 +6902,16 @@ std::string StateFileFor(const char* szSavePath, const std::string& sModId)
     return sPath + "." + sModId + ".state";
 }
 
+// A mod's state file with a character, read: his own, else that of a mod whose place it takes ("replaces"; 0743). What is saved is the mod's own
+std::string StateFileData(const char* szSavePath, const Mod& tMod)
+{
+    std::string sData = ReadDiskFile(StateFileFor(szSavePath, tMod.sId));
+    for (const std::string& sOld : tMod.aReplaces)
+        if (sData.empty())
+            sData = ReadDiskFile(StateFileFor(szSavePath, sOld));
+    return sData;
+}
+
 // A mod's blocks as its file holds them, and back
 std::string StateBytes(const std::array<std::string, 3>& aBlocks)
 {
@@ -6914,7 +6973,7 @@ extern "C" void IBLIS_ModLoadCharacterState(const char* szSavePath, unsigned int
     for (const auto& pMod : State().aMods)
     {
         std::array<std::string, 3> aBlocks;
-        if (StateFromBytes(ReadDiskFile(StateFileFor(szSavePath, pMod->sId)), aBlocks))
+        if (StateFromBytes(StateFileData(szSavePath, *pMod), aBlocks))
             tStates[Lower(pMod->sId)] = aBlocks;
     }
 }
@@ -7018,7 +7077,7 @@ extern "C" int IBLIS_ModStateFilesToSave(const char* szSavePath, void* pSave, in
     if (State().bActive)
         for (const auto& pMod : State().aMods)
         {
-            const std::string sData = ReadDiskFile(StateFileFor(szSavePath, pMod->sId));
+            const std::string sData = StateFileData(szSavePath, *pMod);
             if (sData.size() >= 8 && sData.compare(0, 4, "IBST") == 0)
                 aStates[Lower(pMod->sId)] = sData;
         }
@@ -7136,6 +7195,21 @@ extern "C" int IBLIS_ModStashFile(const char* szFolder, const char* szName, char
         return 0;
     if (!IsFile(sFolder + "load order.txt"))
         WriteDiskFile(sFolder + "load order.txt", "# The load order whose shared stash this folder holds (Iblis Engine, docs/MODDING.md \"Shared stash\").\r\n" + sList);
+    // the stash of a load order with the mods another took the places of (0743): before the mod that did, or in its stead
+    for (int nWay = 0; nWay < 2 && !IsFile(sFile); ++nWay)
+    {
+        std::string sOldIds;
+        for (const auto& pMod : tState.aMods)
+        {
+            for (const std::string& sOld : pMod->aReplaces)
+                sOldIds += Lower(sOld) + "\n";
+            if (nWay == 0 || pMod->aReplaces.empty())
+                sOldIds += Lower(pMod->sId) + "\n";
+        }
+        const std::string sOldFile = std::string(szFolder) + "Stash " + Hex(Fnv64(sOldIds.data(), sOldIds.size(), 0xCBF29CE484222325ull), 8) + "\\" + szName;
+        if (sOldIds != sIds && IsFile(sOldFile))
+            MoveFileExA(sOldFile.c_str(), sFile.c_str(), 0);
+    }
     const std::string sBefore = std::string(szFolder) + szName;
     if (!IsFile(sFile) && IsFile(sBefore))
         MoveFileExA(sBefore.c_str(), sFile.c_str(), 0);
@@ -7173,7 +7247,7 @@ extern "C" int IBLIS_ModCheckCharacter(const char* szSavePath)
         bool bFound = false;
         for (const auto& tNow : aNow)
             bFound = bFound || _stricmp(tSaved.first.c_str(), tNow.first.c_str()) == 0;
-        if (!bFound)
+        if (!bFound && !ReplacerOf(State().aMods, tSaved.first))   // or in the mod that took its place (0743)
             sRemoved += "  " + tSaved.first + " " + tSaved.second + "\n";
     }
     // (0416) the mods both lists have, in each list's order: a different order is a different load order
@@ -14570,6 +14644,11 @@ std::string MenuCheck()
         if (n < 0)
             return "The mod \"" + sId + "\" isn't in Mods\\.";
         const MenuMod& tEntry = tMenu.aMods[static_cast<size_t>(n)];
+        bool bReplaced = false;   // another of the profile's takes its place, there or not (0743)
+        for (const std::string& sOther : tProfile.aMods)
+            bReplaced = bReplaced || (MenuFind(sOther) >= 0 && MenuFind(sOther) != n && TakesPlaceOf(*tMenu.aMods[static_cast<size_t>(MenuFind(sOther))].pMod, sId));
+        if (bReplaced)
+            continue;
         if (!tEntry.sProblem.empty())
             return tEntry.sProblem;
         auto pCopy = std::make_unique<Mod>(*tEntry.pMod);
