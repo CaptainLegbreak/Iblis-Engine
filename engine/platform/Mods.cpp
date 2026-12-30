@@ -305,6 +305,7 @@ struct ModAct
     std::string sModeName;               // its "name"
     std::string asDifficulties[3] = { "Normal", "Nightmare", "Hell" };   // its "difficulties"
     bool bBaal = false;                  // its "unlock": "baal"
+    std::string sDiabloIn;               // its "diabloIn" (0739): the level of its own he waits in, not its Chaos Sanctuary
     std::vector<std::pair<int, std::string>> aPages;   // its "waypointPages" (0710): the number each begins at, and its name
     ModBounties tBounties;                             // its "bounties" (0712)
     std::vector<ModWorldBoss> aWorldBosses;            // its "worldBosses" (0713)
@@ -502,6 +503,7 @@ struct Mod
     std::vector<std::string> aWaypoints;         // "waypoints": the levels, in order, on their act's page of the waypoint panel (0524)
     int nWaypointAct = 0;
     std::string sDiabloIn;                       // "diabloIn": the level (levels.txt Name) Diablo waits in, not the Chaos Sanctuary (0520)
+    std::vector<std::pair<std::string, std::string>> aRises;   // "rises" (0739): an objects.txt row of InitFn 200, and the superunique whose death raises it
     std::string sDiabloStone;                    // "diabloStone": the soulstone he drops, by its item code (0521)
     std::string sCinematicsTab;                  // "cinematicsTab": the main menu's cinematics tab of its own, a string key (0171)
 };
@@ -1649,6 +1651,15 @@ void ReadManifest(Mod& tMod)
             Fail("The mod \"" + tMod.sId + "\": \"diabloIn\" in manifest.json is a level, by its levels.txt Name.");
         tMod.sDiabloIn = pDiablo->sValue;
     }
+    if (const Json* pRises = tManifest.Get("rises"))   // 0739
+        for (const Json& tItem : pRises->aItems)
+        {
+            const Json* pObject = tItem.eType == Json::Object ? tItem.Get("object") : nullptr;
+            const Json* pSlain = tItem.eType == Json::Object ? tItem.Get("slain") : nullptr;
+            if (!pObject || !pSlain || pObject->eType != Json::String || pSlain->eType != Json::String)
+                Fail("The mod \"" + tMod.sId + "\": \"rises\" in manifest.json is a list of { \"object\": an objects.txt Name, \"slain\": a superuniques.txt row }.");
+            tMod.aRises.emplace_back(pObject->sValue, pSlain->sValue);
+        }
     if (const Json* pStone = tManifest.Get("diabloStone"))   // 0521
     {
         if (pStone->eType != Json::String || pStone->sValue.size() < 3 || pStone->sValue.size() > 4)
@@ -1805,6 +1816,12 @@ void ReadManifest(Mod& tMod)
                     if (pUnlock->eType != Json::String || pUnlock->sValue != "baal")
                         BadMode();
                     tAct.bBaal = true;
+                }
+                if (const Json* pDiablo = pMode->Get("diabloIn"))   // 0739
+                {
+                    if (pDiablo->eType != Json::String || pDiablo->sValue.empty())
+                        Fail("The mod \"" + tMod.sId + "\": the act \"" + tAct.sId + "\": \"diabloIn\" is one of its levels, by its levels.txt Name.");
+                    tAct.sDiabloIn = pDiablo->sValue;
                 }
                 if (const Json* pPages = pMode->Get("waypointPages"))   // 0710
                 {
@@ -10954,7 +10971,7 @@ extern "C" int IBLIS_ModWayInOpenIn(const void* pGame, int nGameId, int nPlaceLe
         return 2;   // shut, and its "wayInShut" stands there from the first (0738)
     return pPlace && !pPlace->bFromShut;
 }
-// Diablo is slain in level nLevelId, a mode's own Chaos Sanctuary: the places whose "fromOpen" is "diablo" and whose way in stands there
+// Level nLevelId, a mode's own Chaos Sanctuary, is done with (Diablo slain, or with him elsewhere its seals and guards, 0739): the places whose "fromOpen" is "diablo" and whose way in stands there
 // open for the rest of the game (engine/patches/0737)
 extern "C" void IBLIS_ModWaysInOpenFrom(const void* pGame, int nGameId, int nLevelId)
 {
@@ -10971,7 +10988,7 @@ extern "C" void IBLIS_ModWaysInOpenFrom(const void* pGame, int nGameId, int nLev
         tGame.aWaysIn[nPlace] = 1;
         ++tGame.nGeneration;
         if (State().bLog)
-            AppendFile(State().sBase + "ModLog.txt", "  place " + std::to_string(nPlace) + "'s way in open: Diablo is slain\r\n");
+            AppendFile(State().sBase + "ModLog.txt", "  place " + std::to_string(nPlace) + "'s way in open: that Sanctuary is done with\r\n");
     }
 }
 extern "C" int IBLIS_ModQuestGeneration(const void* pGame, int nGameId)
@@ -11213,6 +11230,21 @@ extern "C" const IblisMode* IBLIS_ModModeOfAct(int nAct)
             if (pMode->nAct == nAct)
                 return pMode;
     return nullptr;
+}
+// The level Diablo waits in in the mode act nAct is ("diabloIn"; engine/patches/0739), 0 for its Chaos Sanctuary
+extern "C" int IBLIS_ModModeDiabloLevel(int nAct)
+{
+    int nAt = 5;
+    for (const auto& pMod : State().aMods)
+        for (const ModAct& tAct : pMod->aActs)
+            if (nAt++ == nAct && !tAct.sDiabloIn.empty())
+            {
+                const int nLevelId = LevelIdByName(tAct.sDiabloIn);
+                if (nLevelId <= 0 || IBLIS_ModActOfLevel(nLevelId) != nAct)
+                    Fail("The mod \"" + pMod->sId + "\": the act \"" + tAct.sId + "\": \"diabloIn\" names no level of the act, " + tAct.sDiabloIn + ".");
+                return nLevelId;
+            }
+    return 0;
 }
 // The act (5 and up) of the game mode with an "acts" id (0712)
 static int ModeActByName(const std::string& sId)
@@ -12939,6 +12971,10 @@ static void WaysSlain(int nEvent, int nLevelId, int nSuperUnique)
             if (nSuper == nSuperUnique && IBLIS_ModActOfLevel(nPlace) == nAct)
                 QuestWayInSet(nPlace, 1);
         }
+    for (const auto& pMod : State().aMods)   // and what his death raises (0739)
+        for (const auto& tRise : pMod->aRises)
+            if (gpQuestSide->pfnSuper(tRise.second.c_str()) == nSuperUnique)
+                QuestRise(tRise.first.c_str());
 }
 static void BountyEvent(int nEvent, int nLevelId, int nDifficulty, const char* szMonster, int nSuperUnique)
 {
