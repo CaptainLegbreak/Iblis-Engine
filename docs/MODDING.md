@@ -121,6 +121,13 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
   (the same as `=1.2`). A `requires` entry is a mod id, or `{ "id": ..., "version": range }`. A versioned
   requirement needs the other mod to have a manifest.
 - `optional` mods load before this one when the profile has them; nothing happens when it doesn't.
+- `replaces` lists the mods whose place this one takes, such as the two it was made of: `"replaces": [ "iblis-unearthed" ]` (0743,
+  engine/platform/Mods.cpp).
+  - A profile that still lists one of them leaves it out, whether it is in `Mods/` or not, and what another mod requires of it this one gives.
+  - A character's `.state` of it is read as this mod's until this one has written its own; the old file stays. He isn't told that a mod is gone.
+  - The shared stash and the trophy case of the load order with the old mods become this load order's.
+  - A setting that was set for it (`-modsetting`) holds for this mod's of the same id.
+  - Rows are kept by name ("Row numbers"), so the new mod's tables should name them as the old ones did, in the same order.
 - A mod with no `manifest.json` is a classic mod: no rules, and nothing can require a version of it.
 - `kind` is `gameplay` (the default), `visual` (art, sound, UI only: no effect on the simulation) or `server`
   (server-side only). It decides what the multiplayer lock checks (below).
@@ -1921,11 +1928,13 @@ quest log, and may move the shipped ones on their page:
 - **A hireling who falls** is back at his employer's side, whole and unpaid, two seconds after the player has left. A game left before that saves him alive.
 - **Nothing is earned.** Kills give no experience. Gold and items are the mod's part: give the monsters no treasure there.
 - **The monsters come.** They know where the players are, walls or not, up to 160 sub-tiles away, and walk to the nearest one from beyond 14.
+  One that ends up where a player can't walk to it, behind a wall it floated over, is put on the nearest spot he can (0553).
 
 Give its level `SaveMonsters` 0 and no town portals, and a way out of its own (a fixture with a `quest.event`). A behaviour runs the fight with:
 
 - `QuestTimer(nFrames, nTag)`: an `IBLIS_QUEST_TIMER` event for the player that many frames on, `nExit` the tag
-- `QuestSpawnAt(szMonster, nX, nY, nLevel)`: a monster or superunique on a sub-tile, of any level; its unit id
+- `QuestSpawnAt(szMonster, nX, nY, nLevel)`: a monster or superunique on a sub-tile, of any level; its unit id. Choose one well inside the floor:
+  on a wall, the monster comes on the nearest free spot, on either side of it
 - `QuestMonster(nUnitId, bRemove)`: whether that one is still alive, or takes it away with no kill
 - `QuestEnemies(nLevelId, bRemove)`: how many enemies are alive in a level, followers and raised ones too, or takes them all away
 
