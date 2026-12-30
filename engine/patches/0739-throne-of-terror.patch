@@ -1,0 +1,80 @@
+diff -ruN a/Source/D2Game/Quests/a4q2.cpp b/Source/D2Game/Quests/a4q2.cpp
+--- a/Source/D2Game/Quests/a4q2.cpp	2026-12-29 20:17:43.837559773 -0800
++++ b/Source/D2Game/Quests/a4q2.cpp	2026-12-29 20:17:41.001263183 -0800
+@@ -23,6 +23,8 @@
+ // Iblis Engine (0520): the level a mod has Diablo wait in, in place of the Chaos Sanctuary, or 0 (engine/platform/Mods.cpp)
+ extern "C" int IBLIS_ModDiabloLevel(void);
+ extern "C" int IBLIS_DiabloElsewhere(D2GameStrc* pGame);   // below (0735)
++extern "C" int IBLIS_ModModeDiabloLevel(int nAct);   // engine/platform/Mods.cpp (0739)
++extern "C" void IBLIS_ModWaysInOpenFrom(const void* pGame, int nGameId, int nLevelId);   // the same (0737)
+ // Iblis Engine (0521): the item code of the soulstone a mod has him drop, to be destroyed on the Hellforge, or 0 (Mods.cpp)
+ extern "C" unsigned int IBLIS_ModDiabloStone(void);
+ 
+@@ -1053,22 +1055,19 @@
+ extern "C" int IBLIS_DiabloElsewhere(D2GameStrc* pGame)
+ {
+     const int nLevelId = IBLIS_ModDiabloLevel();
+-    if (!nLevelId)
+-        return 0;
+     for (int i = 0; i < 128; ++i)
+         for (D2UnitStrc* pPlayer = pGame->pUnitList[0][i]; pPlayer; pPlayer = pPlayer->pListNext)
+             if (IBLIS_ModModeOfAct(pPlayer->nAct))
+-                return DRLG_GetActNoFromLevelId(nLevelId) == pPlayer->nAct ? nLevelId : 0;
++                return IBLIS_ModModeDiabloLevel(pPlayer->nAct);   // the mode's own "diabloIn" (0739)
+     return nLevelId;
+ }
+ 
+ extern "C" int IBLIS_ModLevelTown(int nLevelId);
+-extern "C" void IBLIS_ModWaysInOpenFrom(const void* pGame, int nGameId, int nLevelId);   // engine/platform/Mods.cpp (0737)
+ static int __fastcall IBLIS_DiabloPortal(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pData)
+ {
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
+     const int nLevelId = pRoom ? DUNGEON_GetLevelIdFromRoom(pRoom) : 0;
+-    if (nLevelId > 136 && IBLIS_DungeonLike(nLevelId) == LEVEL_CHAOSSANCTUM && IBLIS_ModLevelTown(nLevelId))
++    if (nLevelId > 136 && (IBLIS_DungeonLike(nLevelId) == LEVEL_CHAOSSANCTUM || nLevelId == IBLIS_DiabloElsewhere(pGame)) && IBLIS_ModLevelTown(nLevelId))   // or the mode's Throne (0739)
+         D2GAME_CreatePortalObject(pGame, pUnit, pRoom, CLIENTS_GetUnitX(pUnit), CLIENTS_GetUnitY(pUnit), IBLIS_ModLevelTown(nLevelId), 0, 59, 0);
+     return 0;
+ }
+@@ -1080,7 +1079,8 @@
+ void IBLIS_SanctuaryKill(D2GameStrc* pGame, D2UnitStrc* pTarget)
+ {
+     const int nLevelId = UNITS_GetRoom(pTarget) ? DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pTarget)) : 0;
+-    D2QuestDataStrc* pQuestData = nLevelId > 136 && IBLIS_DungeonLike(nLevelId) == LEVEL_CHAOSSANCTUM ? QUESTS_GetQuestData(pGame, QUEST_A4Q2_DIABLO) : 0;
++    const int bHisOwn = nLevelId > 136 && nLevelId == IBLIS_DiabloElsewhere(pGame);   // Iblis Engine (0739): where the mode has him instead
++    D2QuestDataStrc* pQuestData = bHisOwn || nLevelId > 136 && IBLIS_DungeonLike(nLevelId) == LEVEL_CHAOSSANCTUM ? QUESTS_GetQuestData(pGame, QUEST_A4Q2_DIABLO) : 0;
+     if (!pQuestData)
+         return;
+     D2Act4Quest2Strc* pQuestDataEx = (D2Act4Quest2Strc*)pQuestData->pQuestDataEx;
+@@ -1091,6 +1091,8 @@
+         QUESTS_CreateTimer(pQuestData, IBLIS_Timer_DiabloPortal, 8);
+         return;
+     }
++    if (bHisOwn)
++        return;
+     const int nBoss = MONSTERUNIQUE_GetBossHcIdx(pTarget);   // hcIdx in superuniques.txt: Infector of Souls, Lord De Seis, Grand Vizier of Chaos
+     if (nBoss < 36 || nBoss > 38 || ++pQuestDataEx->nBossesKilled != 3)
+         return;
+@@ -1098,7 +1100,7 @@
+         if (!pQuestDataEx->bSealActivated[i])
+             return;
+     ACT4Q2_KillAllMonstersInCS(pGame, pQuestDataEx);
+-    if (pQuestDataEx->bTimerCreated)
++    if (pQuestDataEx->bTimerCreated || IBLIS_DiabloElsewhere(pGame))   // he waits elsewhere (0739)
+         return;
+     pQuestDataEx->dwTickCount = 0;
+     pQuestDataEx->bNeedToSpawnDiablo = 1;
+@@ -1119,6 +1121,14 @@
+     if (!IBLIS_DiabloElsewhere(pGame))   // Iblis Engine (0520): his voice and the quake come with him
+         QUESTS_TriggerFX(pGame, 12);
+ 
++    if (IBLIS_DiabloElsewhere(pGame))   // Iblis Engine (0739): with nobody to come here, the last seal's guard opens the way on
++        for (int nAct = 5; nAct < D2_ACT_SLOTS; ++nAct)
++            for (D2ActiveRoomStrc* pRoom = pGame->pAct[nAct] ? DUNGEON_GetRoomFromAct(pGame->pAct[nAct]) : 0; pRoom; pRoom = pRoom->pRoomNext)
++                if (IBLIS_DungeonLike(DUNGEON_GetLevelIdFromRoom(pRoom)) == LEVEL_CHAOSSANCTUM)
++                {
++                    IBLIS_ModWaysInOpenFrom(pGame, pGame->nGameId, DUNGEON_GetLevelIdFromRoom(pRoom));
++                    break;
++                }
+     for (int nAct = 3; nAct < D2_ACT_SLOTS; ++nAct)   // Iblis Engine (0733): a mod's own Sanctuary too
+     for (D2ActiveRoomStrc* pRoom = pGame->pAct[nAct] ? DUNGEON_GetRoomFromAct(pGame->pAct[nAct]) : 0; pRoom; pRoom = pRoom->pRoomNext)
+     {

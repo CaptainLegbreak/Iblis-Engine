@@ -1,0 +1,58 @@
+diff -ruN a/Source/D2CMP/SRC/CelCmp.cpp b/Source/D2CMP/SRC/CelCmp.cpp
+--- a/Source/D2CMP/SRC/CelCmp.cpp	2026-12-29 20:55:34.482473603 -0800
++++ b/Source/D2CMP/SRC/CelCmp.cpp	2026-12-29 20:55:31.500976240 -0800
+@@ -2930,8 +2930,10 @@
+ // whose that is (0 to 4), set as a mod's act is loaded; -1 in Diablo II's own acts, whose ground is left as it is.
+ extern "C" int gnIblisGroundAct = -1;
+ #ifdef _WIN64
+-static int IBLIS_GroundActOfFile(const char* szFile)   // "data\\global\\tiles\\act2\\...": 1; "...\\expansion\\...": 4; anything else -1
++extern "C" int IBLIS_ActOfTileFile(const char* szFile);   // Iblis Engine (0740): D2Common/DATATBLS/LvlTbls.cpp
++static int IBLIS_GroundActOfFile(const char* szFile)   // "data\\global\\tiles\\act2\\...": 1; "...\\expansion\\...": 4; anything else, its level type's act (0740)
+ {
++    const char* const szWhole = szFile;
+     for (; szFile && *szFile; ++szFile)
+     {
+         if (szFile[0] != '\\' && szFile[0] != '/')
+@@ -2941,7 +2943,7 @@
+         if ((szFile[1] | 32) == 'e' && (szFile[2] | 32) == 'x' && (szFile[3] | 32) == 'p' && (szFile[4] | 32) == 'a' && (szFile[5] | 32) == 'n' && (szFile[6] | 32) == 's')
+             return 4;
+     }
+-    return -1;
++    return szWhole ? IBLIS_ActOfTileFile(szWhole) : -1;
+ }
+ static const unsigned char* IBLIS_GroundPalette(int nAct)   // an act's pal.dat: 256 colours of three bytes
+ {
+diff -ruN a/Source/D2Common/DATATBLS/LvlTbls.cpp b/Source/D2Common/DATATBLS/LvlTbls.cpp
+--- a/Source/D2Common/DATATBLS/LvlTbls.cpp	2026-12-29 20:55:34.515066458 -0800
++++ b/Source/D2Common/DATATBLS/LvlTbls.cpp	2026-12-29 20:55:31.500177811 -0800
+@@ -549,6 +549,30 @@
+     return &gpLvlTypesTxt[nLevelType];
+ }
+ 
++#ifdef _WIN64
++// Iblis Engine (0740): the act (0 to 4) of the first level type that lists tile file szFile, -1 for none: whose colours a file in a folder of
++// a mod's own is drawn in
++extern "C" int IBLIS_ActOfTileFile(const char* szFile)
++{
++    for (int i = 0; gpLvlTypesTxt && i < gnLvlTypesTxtRecordCount; ++i)
++        for (int j = 0; j < 32; ++j)
++        {
++            const char* p = gpLvlTypesTxt[i].szFile[j];
++            const char* q = szFile;
++            for (; *p && *q; ++p, ++q)
++            {
++                const char a = *p == '/' ? '\\' : *p >= 'A' && *p <= 'Z' ? (char)(*p | 32) : *p;
++                const char b = *q == '/' ? '\\' : *q >= 'A' && *q <= 'Z' ? (char)(*q | 32) : *q;
++                if (a != b)
++                    break;
++            }
++            if (!*p && !*q && p != gpLvlTypesTxt[i].szFile[j] && gpLvlTypesTxt[i].nAct >= 1 && gpLvlTypesTxt[i].nAct <= 5)
++                return gpLvlTypesTxt[i].nAct - 1;
++        }
++    return -1;
++}
++#endif
++
+ // 0x0061EAE0
+ int __stdcall DATATBLS_CheckActInLevelTypesTxt(int nLevelType, unsigned char nAct)
+ {

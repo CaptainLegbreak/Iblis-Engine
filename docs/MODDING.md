@@ -1289,7 +1289,7 @@ rows and a manifest entry (engine/patches/0015-places.patch; framework step D3 i
   level's first piece of that `Def` instead (engine/patches/0513-pieces-near.patch).
   `town` makes
   the place a town: no fighting, as in the acts' towns. `"fromOpen": "diablo"` keeps it shut until Diablo is slain in the level it stands in, a mode's own Chaos Sanctuary
-  (engine/patches/0737-river-of-flame.patch), `"fromOpen": { "slain": "The Feature Creep" }` until that superunique (superuniques.txt's
+  (engine/patches/0737-river-of-flame.patch), or until its seals and guards are done with, if the mode has him elsewhere (0739), `"fromOpen": { "slain": "The Feature Creep" }` until that superunique (superuniques.txt's
   `Superunique`) is slain anywhere in the place's act, a mod's own, with its `"wayInShut"` standing there from the first (0738), and `"fromOpen": false` until a quest
   opens it (the native `WayInSet`; engine/patches/0118-quest-exits.patch, docs/QUESTS.md Q3). `"wayInShut":
   "<objects.txt Name>"` is what stands there while a quest has it shut but showing (`WayInSet` 2;
@@ -2089,6 +2089,14 @@ and whatever the Sanctuary's seals. The last seal still kills what is left in th
 Diablo II: Terror's End is completed for those near him and their party, and Tyrael opens the way to Act V.
 A mod's game mode in another act isn't touched by it: its own Chaos Sanctuary's seals bring him there (engine/patches/0735-diablo-of-its-own-act.patch).
 
+A mode has its own: `"diabloIn"` in the act's `"mode"` (engine/patches/0739-throne-of-terror.patch), one of the act's levels, with his start
+point in its map and `"townPortal"` in its place. He comes there as above, and some seconds after his death a portal to that town opens beside
+each player there. The mode's Chaos Sanctuary then has its seals and their guards but not him, and a place's `"fromOpen": "diablo"` opens when
+the last of both is done.
+
+`"rises": [ { "object": "MyRoad", "slain": "Vinvear Molech" } ]` in the manifest (0739, engine/platform/Mods.cpp) raises every object of that
+objects.txt `Name`, whose `InitFn` is 200, when that superunique is slain in a mod's own act: the bridge of bones past Mephisto, elsewhere.
+
 `"diabloStone": "<item code>"` (engine/patches/0521-diablo-stone.patch) has him drop his soulstone instead, an item of the mod's
 (misc.txt; copy `mss`, with `quest` 24, Terror's End's number and one, and `questdiffcheck` 1). One falls for each player his death would
 have completed the quest for who hasn't one. Each destroys his own on the Hellforge, laid on the anvil and struck three times with the
@@ -2153,6 +2161,7 @@ The manifest's `"acts"` (engine/patches/0700-mod-acts.patch) adds an act beside 
   chests and potions it has. Give all its levels the same one: the colours are the town's for the whole act.
 - **Another act's ground** (engine/patches/0717-act-ground.patch): a level's `LevelType` can still be any act's, such as Harrogath's in an act with Act I's look.
   Every act has its own palette, so the ground's pictures are turned into the nearest colours of the look's as they are read. Its monsters and objects aren't.
+  A tile file in no act's folder, such as one a mod makes, is taken for the act of the first level type (lvltypes.txt) that lists it (engine/patches/0740-tile-file-colours.patch).
 - **Getting there:** a `"mode"` (below), `UserTravel` in the mod API, or `-testlevel` for a test. A place's portal joins levels of one act only.
 - **Saves.** The save never holds a mod's act: a character saved in one starts his next game in the act he travelled from with
   `UserTravel`, or in Act I, and loads without the mod.
