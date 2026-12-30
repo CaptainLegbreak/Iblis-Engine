@@ -1,0 +1,13 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp
++++ b/Source/D2Game/GAME/Clients.cpp
+@@ -1885,6 +1885,9 @@
+                     IBLIS_SendSquareSet(pPlayer, nLevelId, nSet, IBLIS_ModD1SquareSetOn(nLevelId, nSet));
+             IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, 8, -1, -1, 0, 0, -1, 0, 0, 0);
+         }
++        // a minute more of play for him, counted in the game's frames, so not while it is paused (0648)
++        else if (pClient->nPlayerSyncCount % 1500 == 1499)
++            IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, 12, 0, -1, 0, 0, -1, 0, 0, 0);
+     }
+     pRoom = UNITS_GetRoom(pPlayer);
+     LEVEL_RemoveUnitsExceptClientPlayer(pClientRoom, pClient);

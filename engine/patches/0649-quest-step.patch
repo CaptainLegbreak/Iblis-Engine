@@ -1,0 +1,83 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp
++++ b/Source/D2Game/GAME/Clients.cpp
+@@ -1815,6 +1815,71 @@
+     }
+ }
+ 
++// Iblis Engine: the Diablo I squares a mod's quests watch (QuestWatch, 0649), each with the players on it now: the step event as one comes onto it
++static struct { D2GameStrc* pGame; int nGameId, nLevelId, nX, nY; unsigned int aIn[8]; } gaIblisWatched[64];
++extern "C" int IBLIS_GameQuestWatch(void* pG, int nLevelId, int nX, int nY, int bOn)
++{
++    static int nNext;
++    D2GameStrc* pGame = (D2GameStrc*)pG;
++    if (!pGame)
++        return 0;
++    for (int i = 0; i < 64; ++i)
++        if (gaIblisWatched[i].pGame == pGame && gaIblisWatched[i].nGameId == pGame->nGameId && gaIblisWatched[i].nLevelId == nLevelId
++            && gaIblisWatched[i].nX == nX && gaIblisWatched[i].nY == nY)
++        {
++            if (!bOn)
++                gaIblisWatched[i].pGame = 0;
++            return 1;
++        }
++    if (!bOn)
++        return 0;
++    int n = -1;
++    for (int i = 0; i < 64 && n < 0; ++i)
++        if (!gaIblisWatched[i].pGame)
++            n = i;
++    if (n < 0)   // all taken, by games long gone: the oldest goes
++        n = nNext++ % 64;
++    memset(&gaIblisWatched[n], 0, sizeof(gaIblisWatched[n]));
++    gaIblisWatched[n].pGame = pGame;
++    gaIblisWatched[n].nGameId = pGame->nGameId;
++    gaIblisWatched[n].nLevelId = nLevelId;
++    gaIblisWatched[n].nX = nX;
++    gaIblisWatched[n].nY = nY;
++    return 1;
++}
++extern "C" void IBLIS_ModQuestSetTarget(int nX, int nY);
++static void CLIENTS_WatchedSquares(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2ActiveRoomStrc* pRoom)
++{
++    if (!pRoom->pDrlgRoom || !pRoom->pDrlgRoom->ptDrlgLevel)
++        return;
++    const int nLevelId = DUNGEON_GetLevelIdFromRoom(pRoom);
++    const int nOriginX = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosX, nOriginY = 5 * pRoom->pDrlgRoom->ptDrlgLevel->nPosY;
++    const int bAlive = pPlayer->dwAnimMode != 0 && pPlayer->dwAnimMode != 17;   // PLRMODE_DEATH, PLRMODE_DEAD
++    for (int i = 0; i < 64; ++i)
++    {
++        if (gaIblisWatched[i].pGame != pGame || gaIblisWatched[i].nGameId != pGame->nGameId)
++            continue;
++        // on it, or one sub-tile from it, as Diablo I's stairs are taken
++        const int dx = CLIENTS_GetUnitX(pPlayer) - nOriginX - 2 * gaIblisWatched[i].nX, dy = CLIENTS_GetUnitY(pPlayer) - nOriginY - 2 * gaIblisWatched[i].nY;
++        const int bOn = bAlive && gaIblisWatched[i].nLevelId == nLevelId && dx >= -1 && dx <= 2 && dy >= -1 && dy <= 2;
++        int nIn = -1, nFree = -1;
++        for (int n = 0; n < 8; ++n)
++        {
++            if (gaIblisWatched[i].aIn[n] == pPlayer->dwUnitId + 1)
++                nIn = n;
++            else if (!gaIblisWatched[i].aIn[n])
++                nFree = n;
++        }
++        if (!bOn && nIn >= 0)
++            gaIblisWatched[i].aIn[nIn] = 0;
++        if (!bOn || nIn >= 0 || nFree < 0)
++            continue;
++        gaIblisWatched[i].aIn[nFree] = pPlayer->dwUnitId + 1;
++        IBLIS_ModQuestSetTarget(nOriginX + 2 * gaIblisWatched[i].nX + 1, nOriginY + 2 * gaIblisWatched[i].nY + 1);
++        IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, 13, 0, -1, 0, 0, -1, 0, 0, 0);
++        return;   // the event may have moved him
++    }
++}
+ // Iblis Engine: which exit of a Diablo I place a player took to reach nTo (docs/QUESTS.md Q2), or -1 (0117)
+ static int CLIENTS_ModExitTaken(D2GameStrc* pGame, D2ActiveRoomStrc* pFromRoom, int nFrom, int nTo)
+ {
+@@ -1888,6 +1953,7 @@
+         // a minute more of play for him, counted in the game's frames, so not while it is paused (0648)
+         else if (pClient->nPlayerSyncCount % 1500 == 1499)
+             IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, 12, 0, -1, 0, 0, -1, 0, 0, 0);
++        CLIENTS_WatchedSquares(pGame, pPlayer, pRoom);
+     }
+     pRoom = UNITS_GetRoom(pPlayer);
+     LEVEL_RemoveUnitsExceptClientPlayer(pClientRoom, pClient);

@@ -191,6 +191,10 @@ Talk built 2026-12-08 (engine/patches/0130-quest-talk.patch):
 - **`QuestTalkTaken()`,** during that event, keeps Diablo II's talk (and its NPC menu) from starting.
 - **`IBLIS_QUEST_PORTAL`** (engine/patches/0647): a player opens a town portal at `nX`, `nY`. `QuestTalkTaken()` during it keeps the
   portal from opening; the scroll or the cast is spent. For a place that answers a portal in its own way.
+- **`IBLIS_QUEST_MINUTE`** (engine/patches/0648): the player has played a minute more, counted in the game's frames. For a quest against the
+  clock: the mod counts the minutes in its own state.
+- **`QuestWatch(level, x, y, on)`** and **`IBLIS_QUEST_STEP`** (engine/patches/0649): a Diablo I square watched in the event's game, and the event as
+  a player comes onto it (Diablo's magic circles).
 - **`QuestText(key, sound)`** shows one of the mods' strings to the event's player in the scrolling talk box, with a
   sounds.txt row as its speech (event message type 100). The engine wraps the text to the box; a first line of
   digits is its scroll rate, as in Diablo II's own talk strings, and 60 otherwise. It shows whatever the NPC speech
