@@ -1,0 +1,44 @@
+diff -ruN a/Source/D2Game/ITEMS/Items.cpp b/Source/D2Game/ITEMS/Items.cpp
+--- a/Source/D2Game/ITEMS/Items.cpp	2026-12-30 09:12:43.920554514 -0800
++++ b/Source/D2Game/ITEMS/Items.cpp	2026-12-30 09:12:40.892397589 -0800
+@@ -2631,8 +2631,22 @@
+ extern "C" void IBLIS_ChronicleMarkDrop(D2GameStrc* pGame, D2UnitStrc* pItem, D2UnitStrc* pSpawner);   // Iblis Engine: GAME/Clients.cpp (0215)
+ extern "C" int IBLIS_ModColumnId(const char* szTable, const char* szColumn);   // engine/platform/Mods.cpp (0218)
+ extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
++// Iblis Engine (0747): a treasure class dropped by a hero, an item with "itemTreasure" opened, has the level it was asked for: 1.14d has none that
++// does, and D2GAME_DropItemAtUnit and the item's making below give what a hero drops the hero's own level
++static int gnIblisHeroDropLevel = 0;
++struct IblisHeroDropLevel
++{
++    const int nBefore;
++    IblisHeroDropLevel(D2UnitStrc* pUnit, int nLevel) : nBefore(gnIblisHeroDropLevel)
++    {
++        gnIblisHeroDropLevel = pUnit && pUnit->dwUnitType == UNIT_PLAYER && nLevel > 0 ? D2_MIN(nLevel, 99) : 0;
++    }
++    ~IblisHeroDropLevel() { gnIblisHeroDropLevel = nBefore; }
++};
++
+ void __fastcall ITEMS_DropTreasureClass(D2GameStrc* pGame, D2UnitStrc* pMonster, D2UnitStrc* pPlayer, D2TCExShortStrc* pTCTxtRecord, int nQuality, int nLvl, int bIgnoreNoDrop, D2UnitStrc** ppItems, int* pnItemsDropped, int nMaxItems)
+ {
++    const IblisHeroDropLevel tHeroDropLevel(pMonster, nLvl);
+     const int bExpansion = pGame->bExpansion;
+     int nThrowableCounter = 0;
+ 
+@@ -4191,7 +4205,7 @@
+         }
+         else if (pUnit->dwUnitType == UNIT_PLAYER)
+         {
+-            nLevel = STATLIST_GetUnitBaseStat(pUnit, STAT_LEVEL, 0);
++            nLevel = gnIblisHeroDropLevel > 0 ? gnIblisHeroDropLevel : STATLIST_GetUnitBaseStat(pUnit, STAT_LEVEL, 0);   // Iblis Engine (0747)
+         }
+         else
+         {
+@@ -4508,7 +4522,7 @@
+         }
+         else if (pUnit->dwUnitType == UNIT_PLAYER)
+         {
+-            nItemLevel = STATLIST_GetUnitBaseStat(pUnit, STAT_LEVEL, 0);
++            nItemLevel = gnIblisHeroDropLevel > 0 ? gnIblisHeroDropLevel : STATLIST_GetUnitBaseStat(pUnit, STAT_LEVEL, 0);   // Iblis Engine (0747)
+         }
+         else
+         {
