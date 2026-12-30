@@ -1462,7 +1462,8 @@ less one) that show it; `"reach"`, 0 to 4 more squares east of the cursor's that
 stairs down: 2); and `"near"`, 0 to 16: when set, only squares fewer than that from the exit's own, across and down
 (Diablo's `dx < 4 && dy < 4`). When nothing else is under the cursor and its square (or one `reach` east of it) shows
 one of an open exit's pieces, Diablo's info box shows the label and a left click walks the player onto the exit, as
-Diablo's click on a stair does. An exit with a label and no pieces is named on its own square only.
+Diablo's click on a stair does. An exit with a label and no pieces is named on its own square only. With Diablo II's
+control panel, which has no info box, the label is drawn over the exit (engine/patches/0646-stairs-named.patch).
 
 A place drawn from a map can name `"squareSets"` (engine/patches/0148-d1-square-sets.patch): `{ "name": [[x, y,
 pillar, SOL], ...] }`, at most 32, a pillar of -1 for none. A `quest.event` behaviour's `QuestSquares(level, name, in)`
