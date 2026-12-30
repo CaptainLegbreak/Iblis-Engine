@@ -1,0 +1,92 @@
+diff -ruN a/Source/D2Game/Ai/AiThink.cpp b/Source/D2Game/Ai/AiThink.cpp
+--- a/Source/D2Game/Ai/AiThink.cpp	2026-12-29 18:11:38.692581802 -0800
++++ b/Source/D2Game/Ai/AiThink.cpp	2026-12-29 18:11:35.751529086 -0800
+@@ -751,6 +751,7 @@
+ // zombie sees 1.14d's few steps); nearer, it does as it always does
+ extern "C" int IBLIS_InArena(D2UnitStrc* pUnit);   // GAME/Clients.cpp
+ extern "C" D2UnitStrc* IBLIS_ArenaNearest(D2GameStrc* pGame, D2UnitStrc* pUnit, int* pnDistance);
++extern "C" void IBLIS_ArenaReach(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pPlayer);   // 0553
+ int __fastcall AITACTICS_WalkToTargetUnit(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget); // 0x005DECA0
+ #define IBLIS_ARENA_REACH 14
+ // 0x005B1740
+@@ -772,6 +773,8 @@
+     {
+         int nDistance;
+         D2UnitStrc* pNearest = IBLIS_ArenaNearest(pGame, pUnit, &nDistance);
++        if (pNearest)
++            IBLIS_ArenaReach(pGame, pUnit, pNearest);   // Iblis Engine (0553)
+         if (pNearest && nDistance > IBLIS_ARENA_REACH)
+         {
+             if (AITACTICS_WalkToTargetUnit(pGame, pUnit, pNearest))
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-29 18:11:38.695527753 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-29 18:11:35.804453791 -0800
+@@ -1483,6 +1483,68 @@
+     }
+     return pNearest;
+ }
++// Whether that player can walk up to this monster (0553). One he can't, behind a wall it floated over or was knocked through, is put on the nearest spot he
++// can walk to: the round would have no end. Looked at once in ten seconds for each, near enough for the rooms between to be in play
++unsigned short __stdcall COLLISION_CheckMaskWithSize(D2ActiveRoomStrc* pRoom, int nX, int nY, int nUnitSize, unsigned short nMask);
++int __fastcall SUNIT_TeleportUnit(D2GameStrc* pGame, D2UnitStrc* pUnit, D2ActiveRoomStrc* pRoom, int nX, int nY, int, int);
++#define IBLIS_REACH_SIDE 256
++#define IBLIS_REACH_NEAR 40
++extern "C" void IBLIS_ArenaReach(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pPlayer)
++{
++    static int anLooked[256];
++    static unsigned char aSeen[IBLIS_REACH_SIDE * IBLIS_REACH_SIDE];
++    static int anNext[IBLIS_REACH_SIDE * IBLIS_REACH_SIDE];
++    static D2ActiveRoomStrc* apRoom[IBLIS_REACH_SIDE * IBLIS_REACH_SIDE];   // each one's own room: a room knows only the ones beside it
++    static const int anStep[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
++    int* const pnLooked = &anLooked[pUnit->dwUnitId & 255];
++    const int nFrame = (int)pGame->dwGameFrame;
++    if (nFrame >= *pnLooked && nFrame - *pnLooked < 250)
++        return;
++    *pnLooked = nFrame;
++    if (pUnit->dwAnimMode != 1 && pUnit->dwAnimMode != 2)
++        return;
++    const int nHalf = IBLIS_REACH_SIDE / 2, nMine = CLIENTS_GetUnitX(pPlayer), nMineY = CLIENTS_GetUnitY(pPlayer);
++    const int nX = CLIENTS_GetUnitX(pUnit) - nMine + nHalf, nY = CLIENTS_GetUnitY(pUnit) - nMineY + nHalf;
++    if (nX < nHalf - IBLIS_REACH_NEAR || nY < nHalf - IBLIS_REACH_NEAR || nX > nHalf + IBLIS_REACH_NEAR || nY > nHalf + IBLIS_REACH_NEAR)
++        return;
++    for (int i = 0; i < IBLIS_REACH_SIDE * IBLIS_REACH_SIDE; ++i)
++        aSeen[i] = 0;
++    int nFirst = 0, nLast = 0, nBest = -1, nBestFar = 1 << 30;
++    D2ActiveRoomStrc* pBestRoom = 0;
++    anNext[nLast++] = nHalf * IBLIS_REACH_SIDE + nHalf;
++    aSeen[anNext[0]] = 1;
++    apRoom[anNext[0]] = UNITS_GetRoom(pPlayer);
++    while (nFirst < nLast)
++    {
++        const int nAt = anNext[nFirst++], nAtX = nAt % IBLIS_REACH_SIDE, nAtY = nAt / IBLIS_REACH_SIDE;
++        const int nFar = (nAtX - nX) * (nAtX - nX) + (nAtY - nY) * (nAtY - nY);
++        if (nFar <= 5)
++            return;                     // he can
++        D2ActiveRoomStrc* const pHere = COLLISION_GetRoomBySubTileCoordinates(apRoom[nAt], nMine + nAtX - nHalf, nMineY + nAtY - nHalf);
++        if (!pHere)
++            continue;
++        if (nFar < nBestFar && !COLLISION_CheckMaskWithSize(pHere, nMine + nAtX - nHalf, nMineY + nAtY - nHalf, 3, 0x409))
++        {
++            nBestFar = nFar;
++            nBest = nAt;
++            pBestRoom = pHere;
++        }
++        for (int i = 0; i < 4; ++i)
++        {
++            const int nToX = nAtX + anStep[i][0], nToY = nAtY + anStep[i][1], nTo = nToY * IBLIS_REACH_SIDE + nToX;
++            if (nToX < 1 || nToY < 1 || nToX >= IBLIS_REACH_SIDE - 1 || nToY >= IBLIS_REACH_SIDE - 1 || aSeen[nTo])
++                continue;
++            aSeen[nTo] = 1;
++            if (!COLLISION_CheckMaskWithSize(pHere, nMine + nToX - nHalf, nMineY + nToY - nHalf, 2, 0x409))   // what stops a player on foot
++            {
++                apRoom[nTo] = pHere;
++                anNext[nLast++] = nTo;
++            }
++        }
++    }
++    if (nBest >= 0)
++        SUNIT_TeleportUnit(pGame, pUnit, pBestRoom, nMine + nBest % IBLIS_REACH_SIDE - nHalf, nMineY + nBest / IBLIS_REACH_SIDE - nHalf, 0, 0);
++}
+ 
+ struct IblisQuestTimer
+ {

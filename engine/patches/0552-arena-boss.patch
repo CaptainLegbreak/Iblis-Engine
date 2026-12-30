@@ -1,0 +1,41 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-29 16:52:42.107727283 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-29 16:52:38.605466112 -0800
+@@ -1712,6 +1712,7 @@
+     D2GAME_PACKETS_SendPacket0x9B(UnitGetClient(pPlayer, ".\\GAME\\Clients.cpp", 0), 0xFFFF, 0);
+ }
+ 
++extern int gbIblisSpawnThere;   // MONSTER/MonsterUnique.cpp (0552)
+ // QuestSpawnAt: a monstats Id, or a superunique's name (one already met in the game too, and no mark left of it), on a sub-tile near the event
+ static int IBLIS_QuestSpawnAtSide(void* pG, void* pA, int nX, int nY, const char* szMonster, int nLevel)
+ {
+@@ -1730,7 +1731,9 @@
+     {
+         const unsigned char nWas = pGame->nBossFlagList[nSuper >> 3];
+         pGame->nBossFlagList[nSuper >> 3] = (unsigned char)(nWas & ~(1 << (nSuper & 7)));
++        gbIblisSpawnThere = 1;   // Iblis Engine (0552): one with AutoPos came anywhere in the room, a place walled in too
+         pMonster = D2GAME_SpawnSuperUnique(pGame, pRoom, nX, nY, nSuper);
++        gbIblisSpawnThere = 0;
+         pGame->nBossFlagList[nSuper >> 3] = nWas;
+     }
+     gnIblisSpawnLevel = 0;
+diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-29 16:52:41.616468862 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-29 16:52:38.604294834 -0800
+@@ -3682,6 +3682,7 @@
+ }
+ 
+ // 0x005A49B0
++int gbIblisSpawnThere;   // Iblis Engine (0552): the spot given stands, whatever superuniques.txt's AutoPos says (GAME/Clients.cpp)
+ D2UnitStrc* __fastcall D2GAME_SpawnSuperUnique(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nX, int nY, int nSuperUnique)
+ {
+     if (pGame->nDifficulty >= 3)
+@@ -3709,7 +3710,7 @@
+ 
+     int nSpawnY;
+     int nSpawnX;
+-    if (pSuperUniquesTxtRecord->nAutopos)
++    if (pSuperUniquesTxtRecord->nAutopos && !gbIblisSpawnThere)
+     {
+         nSpawnX = 0;
+         nSpawnY = 0;
