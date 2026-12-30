@@ -2278,6 +2278,11 @@ and by the same rules (the difficulty's share, the monster's `Drain`).
 **A strike that springs back** (engine/patches/0644): skills.txt `SpringBack` is how many sub-tiles a player springs back after he strikes a unit with the skill, whether or not the blow lands. He goes straight away from it, or to
 a side of that (an eighth or a quarter of a turn) where there is more room; with none he stays. It wants a skill with a server do function that strikes a target; a swing at nobody doesn't spring.
 
+**A dash from enemy to enemy** (engine/patches/0645): skills.txt `DashOn`, in sub-tiles, on a skill of a melee blow's reach. Used on an enemy up to that far off, with no wall or door between, it sets the player beside it at
+once, as `DashStrikes` does. **`DashCharges`**, a states.txt row's name whose `stat` counts charges (`SkillCharges`), gives him one more blow for each that he holds as the first falls, and they are spent. For each he goes on the
+next frame to the nearest monster he hasn't struck this time, or has struck least, past it where there is room on its far side, and strikes with the skill again, for no mana. What he clicks meanwhile waits; it ends early with no
+one in reach, or when he is staggered (leave `interrupt` empty against that). `srvmissilec` is left where he dashes from. It goes on to monsters alone, never to a hostile player.
+
 **From behind, and out of hiding** (engine/patches/0640): a `worn.effect` or `worn.item` behaviour's event has `nTargetTurn`, how far the other unit faces from the player in 64ths of a circle (0 straight at him, 32 its back to him), and
 `nUnseenAgo`, the frames since he was last unseen (`state_unseen`), -1 for never. A unit on its way somewhere faces that way, any other faces whom it fights. `WornCharges` is `SkillCharges` for the wearer.
 

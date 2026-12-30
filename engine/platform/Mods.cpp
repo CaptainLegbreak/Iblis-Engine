@@ -6535,6 +6535,7 @@ static const char* const kIntColumns[][2] = {
     { "difficultylevels", "monsterfireenchantexplosiondamagepercent" },   // 0219: the part of a Fire Enchanted explosion
     { "skills", "localdelay" },               // 0220: the skill's own cooldown, in frames
     { "skills", "defenseignored" },           // 0636: the percent of a unit's defense the skill's missiles pass over
+    { "skills", "dashon" },                   // 0645: how far a player dashes to an enemy with the skill, and on to the next, in sub-tiles
     { "skills", "springback" },               // 0644: how many sub-tiles a player springs back from the unit he struck with the skill
     { "skills", "levdefenseignored" },        // 0636: and more for each level after the first
     { "skills", "localdelaylevel" },          // 0474: the frames that each level after the first takes off it
@@ -6668,6 +6669,7 @@ static const char* const kStrColumns[][2] = {
     { "states", "shieldaway" },     // 0613
     { "states", "lightramp" },      // 0619
     { "states", "deathmissile" },   // 0622
+    { "skills", "dashcharges" },    // 0645: the state whose charges the skill spends, one more strike for each
     { "states", "dashmissile" },    // 0625
     { "monstats", "consumestat1" }, { "monstats", "consumepar1" }, { "monstats", "consumecalc1" },
     { "monstats", "consumestat2" }, { "monstats", "consumepar2" }, { "monstats", "consumecalc2" },
