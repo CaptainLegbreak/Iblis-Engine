@@ -26,6 +26,7 @@
 #include <atomic>
 #include <thread>
 #include <unistd.h>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -1275,6 +1276,19 @@ BOOL TerminateProcess(HANDLE h, UINT nCode)
 
 // ---- Memory ---------------------------------------------------------------------------------------------------------
 
+// What VirtualAlloc reserved, by its address: VirtualFree gives a whole reservation back without being told its size
+static std::mutex& ReservationLock()
+{
+    static std::mutex& tLock = *new std::mutex;   // never destroyed: threads free while the program ends
+    return tLock;
+}
+
+static std::unordered_map<void*, SIZE_T>& Reservations()
+{
+    static std::unordered_map<void*, SIZE_T>& tAll = *new std::unordered_map<void*, SIZE_T>;
+    return tAll;
+}
+
 void* VirtualAlloc(void* pAddress, SIZE_T nSize, DWORD nType, DWORD nProtect)
 {
     (void)nProtect;
@@ -1286,6 +1300,8 @@ void* VirtualAlloc(void* pAddress, SIZE_T nSize, DWORD nType, DWORD nProtect)
         SetError(ERROR_NOT_ENOUGH_MEMORY);
         return nullptr;
     }
+    std::lock_guard<std::mutex> tGuard(ReservationLock());
+    Reservations()[p] = nSize;
     return p;
 }
 
@@ -1293,9 +1309,13 @@ BOOL VirtualFree(void* p, SIZE_T nSize, DWORD nType)
 {
     if (nType & 0x8000)   // MEM_RELEASE: Windows wants size 0 and frees the whole reservation
     {
-        // The size of the reservation isn't kept: callers in the game release only what they reserved whole, and
-        // only at shutdown; the pages are left mapped.
-        (void)p;
+        // Storm's heaps (SMEM.CPP) come and go all the time, one for each block read from an MPQ
+        std::lock_guard<std::mutex> tGuard(ReservationLock());
+        const auto it = Reservations().find(p);
+        if (it == Reservations().end())
+            return FALSE;
+        munmap(p, it->second);
+        Reservations().erase(it);
         return TRUE;
     }
     if (nSize)
