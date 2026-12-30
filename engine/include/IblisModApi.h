@@ -498,6 +498,9 @@ typedef int (*IblisMonsterDropFn)(IblisMonsterDrop* pDrop);
                                    (the manifest's "npcMenus", 0540): szMonster and nUnitId him, nExit the row */
 #define IBLIS_QUEST_TRADE 10    /* the player bought an item of the stock the mod gave him at a trader (TradeAdd,
                                    engine/patches/0290): nUnitId the trader, nExit the item's tag */
+#define IBLIS_QUEST_PORTAL 11   /* the player opens a town portal at nX, nY (a scroll, a book or a skill, where one can be
+                                   opened), before it is made; QuestTalkTaken keeps it from opening: the scroll or the
+                                   cast is spent all the same (engine/patches/0647) */
 typedef struct IblisQuestEvent
 {
     int nSize;

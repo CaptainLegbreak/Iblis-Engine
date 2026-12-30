@@ -189,6 +189,8 @@ Talk built 2026-12-08 (engine/patches/0130-quest-talk.patch):
   own talk. Every event now also carries the player's class (its playerclass.txt Code) and level, for Diablo's
   per-class lines.
 - **`QuestTalkTaken()`,** during that event, keeps Diablo II's talk (and its NPC menu) from starting.
+- **`IBLIS_QUEST_PORTAL`** (engine/patches/0647): a player opens a town portal at `nX`, `nY`. `QuestTalkTaken()` during it keeps the
+  portal from opening; the scroll or the cast is spent. For a place that answers a portal in its own way.
 - **`QuestText(key, sound)`** shows one of the mods' strings to the event's player in the scrolling talk box, with a
   sounds.txt row as its speech (event message type 100). The engine wraps the text to the box; a first line of
   digits is its scroll rate, as in Diablo II's own talk strings, and 60 otherwise. It shows whatever the NPC speech
