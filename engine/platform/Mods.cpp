@@ -3013,6 +3013,8 @@ extern "C" int IBLIS_UserMessage(const char* szStringKey);
 extern "C" int IBLIS_UserMessageText(const char* szText);   // 0541
 extern "C" int IBLIS_ObjectBurst(int nRadius, int nPlayerMin, int nPlayerMax, int nMonsterMin, int nMonsterMax, const char* szElement);
 extern "C" int IBLIS_UserItemSetBase(unsigned int nItemId, const char* szCode);
+extern "C" unsigned int IBLIS_UserItemUpgrade(unsigned int nItemId);   // 0652
+extern "C" unsigned int IBLIS_UserItemBestAffix(unsigned int nItemId, int bSuffix);
 extern "C" int IBLIS_UserExperience(int nDelta);
 extern "C" int IBLIS_ObjectTrap(const char* szSkill, int nSkillLevel, int nCasterLevel, int nSquareX, int nSquareY, int nFrames);
 extern "C" int IBLIS_SkillMove(int nX, int nY);
@@ -3489,6 +3491,8 @@ void LoadNatives(ModState& tState)
         tEngine.SkillSight = &IBLIS_SkillSight;   // 0642
         tEngine.WornLeech = &IBLIS_WornLeech;   // 0643
         tEngine.QuestWatch = &QuestWatch;   // 0649
+        tEngine.UserItemUpgrade = &IBLIS_UserItemUpgrade;   // 0652
+        tEngine.UserItemBestAffix = &IBLIS_UserItemBestAffix;
         tEngine.QuestPlayerItem = &QuestPlayerItem;
         tEngine.QuestLevelSquare = &QuestLevelSquare;
         tEngine.QuestCinematic = &QuestCinematic;

@@ -1299,6 +1299,12 @@ typedef struct IblisEngine
     /* engine/patches/0649, from a quest.event behaviour: a Diablo I square of level nLevelId watched in the event's game (IBLIS_QUEST_STEP), or with bOn 0 no
      * longer. The last 64 are kept. 1 when done. */
     int (*QuestWatch)(int nLevelId, int nSquareX, int nSquareY, int bOn);
+    /* engine/patches/0652, from a quest.event or object.operate behaviour (or a skill.cast's player), for an item in his inventory: UserItemUpgrade makes it
+     * again as the next tier of its base (normal to exceptional to elite, of the same size), as the cube's upgrades do: quality, powers, sockets and what is in
+     * them kept, the base's own numbers rolled anew. UserItemBestAffix gives a magic item's prefix (bSuffix 1: suffix) its highest roll. The new item's id
+     * (the old one is gone), or 0 when nothing was done. */
+    unsigned int (*UserItemUpgrade)(unsigned int nItemId);
+    unsigned int (*UserItemBestAffix)(unsigned int nItemId, int bSuffix);
 } IblisEngine;
 #define IBLIS_KIND_CHAMPION 4
 #define IBLIS_KIND_UNIQUE 8
