@@ -1,0 +1,365 @@
+diff -ruN a/Source/D2Common/SKILLS/Skills.cpp b/Source/D2Common/SKILLS/Skills.cpp
+--- a/Source/D2Common/SKILLS/Skills.cpp
++++ b/Source/D2Common/SKILLS/Skills.cpp
+@@ -2538,12 +2538,16 @@
+ extern "C" int IBLIS_DashReach(D2UnitStrc* pUnit, D2SkillStrc* pSkill, D2UnitStrc* pTarget)
+ {
+     const int nState = IBLIS_DashState(pUnit);
+-    if (nState < 0 || !pTarget || (pTarget->dwUnitType != UNIT_MONSTER && pTarget->dwUnitType != UNIT_PLAYER) || SKILLS_GetSkillRange(pUnit, pSkill) != 1)
++    static const int nDashOn = IBLIS_ModColumnId("skills", "dashon");   // (0645) or with a skill that has a dash of its own
++    const int nOwn = nDashOn >= 0 && pSkill && pUnit->dwUnitType == UNIT_PLAYER ? IBLIS_ModColumnInt(nDashOn, SKILLS_GetSkillIdFromSkill(pSkill, __FILE__, __LINE__), 0) : 0;
++    if ((nState < 0 && nOwn <= 0) || !pTarget || (pTarget->dwUnitType != UNIT_MONSTER && pTarget->dwUnitType != UNIT_PLAYER) || SKILLS_GetSkillRange(pUnit, pSkill) != 1)
+         return 0;
+     D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pUnit);
+     if (!pRoom || DUNGEON_IsRoomInTown(pRoom))
+         return 0;
+-    const int nRange = IBLIS_ModColumnInt(IBLIS_ModColumnId("states", "dashstrikes"), nState, 0);
++    int nRange = nState < 0 ? 0 : IBLIS_ModColumnInt(IBLIS_ModColumnId("states", "dashstrikes"), nState, 0);
++    if (nRange < nOwn)
++        nRange = nOwn;
+     const int nDx = CLIENTS_GetUnitX(pTarget) - CLIENTS_GetUnitX(pUnit), nDy = CLIENTS_GetUnitY(pTarget) - CLIENTS_GetUnitY(pUnit);
+     return nDx * nDx + nDy * nDy <= nRange * nRange && !UNITS_TestCollisionWithUnit(pUnit, pTarget, 0x804);   // walls and doors
+ }
+diff -ruN a/Source/D2Game/PLAYER/PlrModes.cpp b/Source/D2Game/PLAYER/PlrModes.cpp
+--- a/Source/D2Game/PLAYER/PlrModes.cpp
++++ b/Source/D2Game/PLAYER/PlrModes.cpp
+@@ -341,8 +341,11 @@
+     }
+     return nState >= 0 && pUnit && STATES_CheckState(pUnit, nState) ? 1 : 0;
+ }
++extern "C" int IBLIS_DashBusy(D2GameStrc* pGame, D2UnitStrc* pUnit);   // Iblis Engine (0645): SKILLS/SkillNec.cpp
+ static int PLRMODE_CanStartMode(D2GameStrc* pGame, D2UnitStrc* pUnit, int nMode)
+ {
++    if (nMode != 0 && nMode != 4 && nMode != 17 && nMode != 19 && IBLIS_DashBusy(pGame, pUnit))   // on his way from enemy to enemy: what he clicks waits
++        return 0;
+     if (nMode != 0 && nMode != 1 && nMode != 17 && IBLIS_IsStatue(pUnit))
+         return 0;
+     if (nMode == 19 && gnIblisSpringBack > 0 && pUnit->dwAnimMode != 0 && pUnit->dwAnimMode != 17)
+diff -ruN a/Source/D2Game/PLAYER/PlrMsg.cpp b/Source/D2Game/PLAYER/PlrMsg.cpp
+--- a/Source/D2Game/PLAYER/PlrMsg.cpp
++++ b/Source/D2Game/PLAYER/PlrMsg.cpp
+@@ -1935,13 +1935,22 @@
+ int __stdcall CLIENTS_GetUnitX(D2UnitStrc* pUnit);
+ int __stdcall CLIENTS_GetUnitY(D2UnitStrc* pUnit);
+ int __stdcall UNITS_GetUnitSizeX(D2UnitStrc* pUnit);
+-static int PLRMSG_IblisDash(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget)
++// (0645) with bPast on its far side, where there is room for him and no wall between
++extern "C" int PLRMSG_IblisDash(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, int bPast)
+ {
+     const int nX = CLIENTS_GetUnitX(pUnit), nY = CLIENTS_GetUnitY(pUnit), nAtX = CLIENTS_GetUnitX(pTarget), nAtY = CLIENTS_GetUnitY(pTarget);
+-    const int nDx = nX - nAtX, nDy = nY - nAtY, nLong = (nDx < 0 ? -nDx : nDx) > (nDy < 0 ? -nDy : nDy) ? (nDx < 0 ? -nDx : nDx) : (nDy < 0 ? -nDy : nDy);
++    int nDx = nX - nAtX, nDy = nY - nAtY;
++    const int nLong = (nDx < 0 ? -nDx : nDx) > (nDy < 0 ? -nDy : nDy) ? (nDx < 0 ? -nDx : nDx) : (nDy < 0 ? -nDy : nDy);
+     if (nLong <= 0 || !SUNIT_AreUnitsHostile(pGame, pUnit, pTarget))
+         return 0;
+     const int nGap = 2 + UNITS_GetUnitSizeX(pTarget) / 2;
++    const int nPastX = nAtX - nDx * nGap / nLong, nPastY = nAtY - nDy * nGap / nLong;
++    if (bPast && UNITS_GetRoom(pTarget) && !UNITS_TestCollisionByCoordinates(pTarget, nPastX, nPastY, 0x804)
++        && !COLLISION_CheckMaskWithSize(UNITS_GetRoom(pTarget), nPastX, nPastY, UNITS_GetUnitSizeX(pUnit), 0x1D09))
++    {
++        nDx = -nDx;
++        nDy = -nDy;
++    }
+     if (!SUNIT_TeleportUnit(pGame, pUnit, 0, nAtX + nDx * nGap / nLong, nAtY + nDy * nGap / nLong, 0, 1))   // without the fade of a long journey
+         return 0;
+     PLRMSG_SendUnitPosition(pUnit, UnitGetClient(pUnit, __FILE__, __LINE__), 0);   // SUNIT_TeleportUnit's sync goes to the others
+@@ -1949,6 +1958,7 @@
+     return UNITS_IsInMeleeRange(pUnit, pTarget, UNITS_IsInMovingModeEx(pTarget));
+ }
+ 
++extern "C" int IBLIS_DashFirst(D2GameStrc* pGame, D2UnitStrc* pUnit, D2SkillStrc* pSkill, D2UnitStrc* pTarget);   // SKILLS/SkillNec.cpp (0645)
+ // 0x00549BA0
+ static int __stdcall PLRMSG_UseSkillOnUnit(D2GameStrc* pGame, D2UnitStrc* pUnit, D2SkillStrc* pSkill, int nUnitType, int nUnitGUID, int bCheckRange)
+ {
+@@ -2015,7 +2025,7 @@
+             {
+                 break;
+             }
+-            if (IBLIS_DashReach(pUnit, pSkill, pOtherUnit) && PLRMSG_IblisDash(pGame, pUnit, pOtherUnit))   // Iblis Engine (0625)
++            if (IBLIS_DashReach(pUnit, pSkill, pOtherUnit) && IBLIS_DashFirst(pGame, pUnit, pSkill, pOtherUnit))   // Iblis Engine (0625, 0645)
+             {
+                 break;
+             }
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp
++++ b/Source/D2Game/SKILLS/SkillNec.cpp
+@@ -5557,6 +5557,7 @@
+     int nVolleys;          // or, above 0, how often more all his traps go off (0473)
+     int nDiveGUID;         // or, 0 and up, whom a hawk strikes (0476)
+     int nSwarmGUID;        // or, 0 and up, whom bats bite, nDamage times more (0477)
++    int bDashOn;           // or he dashes on to another enemy, within nFar (0645)
+     int bBack;             // or he springs back to nX, nY, from no one (0637)
+     int bEcho;             // or a copied skill cast again (0482), at nEnemyGUID or at nX, nY; 2: another copy with it (0483)
+ };
+@@ -6217,6 +6218,7 @@
+ // there is room. srvmissilec is its picture, where he leaves the ground (one of client do 80 sent nowhere)
+ void __fastcall PLRMODE_ChangeModeToCoords(D2GameStrc* ptGame, D2UnitStrc* pUnit, D2SkillStrc* pUsedSkill, int nMode, int nX, int nY, int bAllowReEnter);
+ extern "C" int gbIblisMissileJustMade;   // MISSILES/Missiles.cpp (0609)
++static void IBLIS_LeavePicture(D2GameStrc* pGame, D2UnitStrc* pOwner, int nSkillId, int nSkillLevel, int nX, int nY);
+ static void IBLIS_SpringFrom(D2GameStrc* pGame, D2UnitStrc* pOwner, const IblisHunt& t)
+ {
+     if (SUNIT_IsDead(pOwner))
+@@ -6225,8 +6227,13 @@
+     gnIblisSpringBack = 1;
+     PLRMODE_ChangeModeToCoords(pGame, pOwner, 0, 19, t.nX, t.nY, 0);
+     gnIblisSpringBack = 0;
+-    D2SkillsTxt* pTxt = SKILLS_GetSkillsTxtRecord(t.nSkill);
+-    if (!pTxt || pTxt->wSrvMissileC < 0 || pOwner->dwAnimMode != 19)   // 19: he has room
++    if (pOwner->dwAnimMode == 19)   // he has room
++        IBLIS_LeavePicture(pGame, pOwner, t.nSkill, t.nSkillLevel, nX, nY);
++}
++static void IBLIS_LeavePicture(D2GameStrc* pGame, D2UnitStrc* pOwner, int nSkillId, int nSkillLevel, int nX, int nY)
++{
++    D2SkillsTxt* pTxt = SKILLS_GetSkillsTxtRecord(nSkillId);
++    if (!pTxt || pTxt->wSrvMissileC < 0)
+         return;
+     D2MissileStrc tParams = {};
+     tParams.dwFlags = 0x21;
+@@ -6235,14 +6242,162 @@
+     tParams.nX = tParams.nTargetX = nX;
+     tParams.nY = tParams.nTargetY = nY;
+     tParams.nMissile = pTxt->wSrvMissileC;
+-    tParams.nSkill = t.nSkill;
+-    tParams.nSkillLevel = t.nSkillLevel;
++    tParams.nSkill = nSkillId;
++    tParams.nSkillLevel = nSkillLevel;
+     D2UnitStrc* pMissile = MISSILES_CreateMissileFromParams(pGame, &tParams);
+     gbIblisMissileJustMade = 1;   // from its first frame
+     if (pMissile)
+         IBLIS_MissileSendToClients(pGame, pMissile);
+     gbIblisMissileJustMade = 0;
+ }
++
++// Iblis Engine (engine/patches/0645): a dash from enemy to enemy. A skill with skills.txt `DashOn`, used on an enemy up to that many sub-tiles off with no
++// wall between, sets its player beside it (as a state's DashStrikes does, 0625). Once it has struck he goes on the next frame: past the nearest enemy that
++// he hasn't struck this time, or the one struck fewest times, as far off at most, and strikes it with the skill again, for no mana, once for each charge of
++// `DashCharges` that he held as the first blow fell: they are spent then. Staggered, dead or with no enemy near he stops, and what he
++// clicks meanwhile waits. srvmissilec is left where he dashes from.
++extern "C" int IBLIS_DashSpend(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId);   // Skills.cpp
++extern "C" int PLRMSG_IblisDash(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, int bPast);   // PLAYER/PlrMsg.cpp (0625)
++struct IblisDashRun
++{
++    D2GameStrc* pGame;   // 0: free
++    int nOwnerGUID, nSkill, nLeft;
++    unsigned int nUntil;   // the next blow falls before this frame, or it is another use of the skill
++    int nStruck, aStruck[16];
++};
++static IblisDashRun gIblisDashRuns[16];
++extern "C" int gbIblisDashing;
++int gbIblisDashing;   // the chain's own next swing starts: for no mana (Skills.cpp)
++
++extern "C" int IBLIS_DashBusy(D2GameStrc* pGame, D2UnitStrc* pUnit)
++{
++    if (!gbIblisDashing && pUnit && pUnit->dwUnitType == UNIT_PLAYER)
++        for (int i = 0; i < 16; ++i)
++            if (gIblisDashRuns[i].pGame == pGame && gIblisDashRuns[i].nOwnerGUID == (int)pUnit->dwUnitId && gIblisDashRuns[i].nUntil - pGame->dwGameFrame <= 40)
++                return 1;
++    return 0;
++}
++
++static int IBLIS_DashTo(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pTarget, int nSkillId, int nSkillLevel, int bPast)
++{
++    const int nX = CLIENTS_GetUnitX(pUnit), nY = CLIENTS_GetUnitY(pUnit);
++    const int bThere = PLRMSG_IblisDash(pGame, pUnit, pTarget, bPast);
++    if (CLIENTS_GetUnitX(pUnit) != nX || CLIENTS_GetUnitY(pUnit) != nY)
++        IBLIS_LeavePicture(pGame, pUnit, nSkillId, nSkillLevel, nX, nY);
++    return bThere;
++}
++
++extern "C" int IBLIS_DashFirst(D2GameStrc* pGame, D2UnitStrc* pUnit, D2SkillStrc* pSkill, D2UnitStrc* pTarget)
++{
++    static const int nColumn = IBLIS_ModColumnId("skills", "dashon");
++    const int nSkillId = pSkill ? SKILLS_GetSkillIdFromSkill(pSkill, __FILE__, __LINE__) : -1;
++    if (nColumn < 0 || nSkillId < 0 || IBLIS_ModColumnInt(nColumn, nSkillId, 0) <= 0)
++        return PLRMSG_IblisDash(pGame, pUnit, pTarget, 0);
++    return IBLIS_DashTo(pGame, pUnit, pTarget, nSkillId, SKILLS_GetSkillLevel(pUnit, pSkill, 1), 0);
++}
++
++// he has struck with such a skill, or at no one (nStruckType -1)
++void IBLIS_DashOn(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nStruckType, int nStruckGUID, int nFar)
++{
++    IblisDashRun* pRun = 0;
++    IblisDashRun* pFree = 0;
++    for (int i = 0; i < 16 && !pRun; ++i)
++    {
++        IblisDashRun& r = gIblisDashRuns[i];
++        if (r.pGame == pGame && r.nOwnerGUID == (int)pUnit->dwUnitId)
++            pRun = &r;
++        else if (!pFree && (!r.pGame || (int)(pGame->dwGameFrame - r.nUntil) > 0 || (int)(r.nUntil - pGame->dwGameFrame) > 100))
++            pFree = &r;
++    }
++    if (!pRun || pRun->nSkill != nSkillId || (int)(pGame->dwGameFrame - pRun->nUntil) > 0 || (int)(pRun->nUntil - pGame->dwGameFrame) > 100)
++    {
++        if (nStruckType < 0)
++            return;
++        if (!pRun)
++            pRun = pFree;
++        const int nSpent = IBLIS_DashSpend(pGame, pUnit, nSkillId);
++        if (!pRun)
++            return;
++        pRun->pGame = pGame;
++        pRun->nOwnerGUID = pUnit->dwUnitId;
++        pRun->nSkill = nSkillId;
++        pRun->nLeft = nSpent;
++        pRun->nStruck = 0;
++    }
++    if (nStruckType == UNIT_MONSTER && pRun->nStruck < 16)
++        pRun->aStruck[pRun->nStruck++] = nStruckGUID;
++    IblisHunt* p = pRun->nLeft > 0 ? IBLIS_HuntNew(pGame, pUnit, 1, nSkillId, nSkillLevel) : 0;
++    if (!p)
++    {
++        pRun->pGame = 0;
++        return;
++    }
++    p->bDashOn = 1;
++    p->nFar = nFar;
++    pRun->nUntil = pGame->dwGameFrame + 2;
++}
++
++static void IBLIS_DashNext(D2GameStrc* pGame, D2UnitStrc* pOwner, const IblisHunt& t)
++{
++    IblisDashRun* pRun = 0;
++    for (int i = 0; i < 16 && !pRun; ++i)
++        if (gIblisDashRuns[i].pGame == pGame && gIblisDashRuns[i].nOwnerGUID == (int)pOwner->dwUnitId && gIblisDashRuns[i].nSkill == t.nSkill)
++            pRun = &gIblisDashRuns[i];
++    if (!pRun)
++        return;
++    D2SkillsTxt* pTxt = SKILLS_GetSkillsTxtRecord(t.nSkill);
++    D2SkillStrc* pSkill = UNITS_GetUsedSkill(pOwner);
++    const int nMode = pOwner->dwAnimMode;
++    pRun->pGame = 0;
++    if (!pTxt || !pSkill || SKILLS_GetSkillIdFromSkill(pSkill, __FILE__, __LINE__) != t.nSkill || SUNIT_IsDead(pOwner)
++        || (nMode != 7 && nMode != 8 && nMode != 18 && (nMode < 13 || nMode > 16)))   // not in an attack's mode, a special's or a sequence: staggered
++        return;
++    int aTried[6], nTried = 0, bThere = 0;
++    D2UnitStrc* pBest = 0;
++    while (!bThere && nTried < 6)   // no room beside one: the next
++    {
++        const int nX = CLIENTS_GetUnitX(pOwner), nY = CLIENTS_GetUnitY(pOwner);
++        int nPrev = -1, nBest = 0;
++        pBest = 0;
++        for (int i = 0; i < 128; ++i)
++        {
++            D2UnitStrc* pTarget = SKILLS_FindNextAuraTarget(pGame, pOwner, nX, nY, t.nFar, 3, nPrev, 0);
++            if (!pTarget || (int)pTarget->dwUnitId <= nPrev)
++                break;
++            nPrev = pTarget->dwUnitId;
++            if (pTarget->dwUnitType != UNIT_MONSTER || SUNIT_IsDead(pTarget) || UNITS_TestCollisionWithUnit(pOwner, pTarget, 0x804))   // walls and doors
++                continue;
++            int bTried = 0;
++            for (int k = 0; k < nTried; ++k)
++                bTried |= aTried[k] == nPrev;
++            if (bTried)
++                continue;
++            const int nDX = CLIENTS_GetUnitX(pTarget) - nX, nDY = CLIENTS_GetUnitY(pTarget) - nY;
++            int nWorse = nDX * nDX + nDY * nDY;
++            for (int k = 0; k < pRun->nStruck; ++k)
++                if (pRun->aStruck[k] == nPrev)
++                    nWorse += k == pRun->nStruck - 1 ? 150000 : 100000;   // the last one again only when the others have had as many
++            if (pBest && nWorse >= nBest)
++                continue;
++            pBest = pTarget;
++            nBest = nWorse;
++        }
++        if (!pBest)
++            return;
++        aTried[nTried++] = pBest->dwUnitId;
++        bThere = IBLIS_DashTo(pGame, pOwner, pBest, t.nSkill, t.nSkillLevel, 1) || UNITS_IsInMeleeRange(pOwner, pBest, 0);
++    }
++    if (!bThere)
++        return;
++    pRun->pGame = pGame;
++    --pRun->nLeft;
++    pRun->nUntil = pGame->dwGameFrame + 40;
++    gbIblisDashing = 1;
++    StartModeID(pGame, pOwner, pSkill, nMode, UNIT_MONSTER, pBest->dwUnitId, 1);
++    gbIblisDashing = 0;
++    if (pOwner->dwAnimMode != nMode)
++        pRun->pGame = 0;
++}
+ extern "C" void IBLIS_HuntUpdate(D2GameStrc* pGame)
+ {
+     for (int i = 0; i < gnIblisHunts; ++i)
+@@ -6266,6 +6421,8 @@
+             continue;
+         if (tNow.bEcho)
+             IBLIS_EchoAgain(pGame, pOwner, tNow);
++        else if (tNow.bDashOn)
++            IBLIS_DashNext(pGame, pOwner, tNow);
+         else if (tNow.bBack)
+             IBLIS_SpringFrom(pGame, pOwner, tNow);
+         else if (tNow.nSwarmGUID >= 0)
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp
++++ b/Source/D2Game/SKILLS/Skills.cpp
+@@ -1129,9 +1129,10 @@
+ extern "C" int IBLIS_WornEvent(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nEvent, D2UnitStrc* pTarget, int bMissile, int nDamage, int* pnPercent, int* pbKeep);   // UNIT/SUnitDmg.cpp
+ 
+ // 0x0056BFE0
++extern "C" int gbIblisDashing;   // Iblis Engine (0645): SkillNec.cpp: a further blow of a dash from enemy to enemy starts, which the first has paid for
+ int __fastcall SKILLS_ConsumeSkillMana(D2GameStrc* pGame, D2UnitStrc* pPlayer, int nSkillId, int nSkillLevel)
+ {
+-    if (!SKILLS_IsPlayerInline(pPlayer))
++    if (gbIblisDashing || !SKILLS_IsPlayerInline(pPlayer))
+     {
+         return 1;
+     }
+@@ -1208,7 +1209,7 @@
+ int __fastcall SKILLS_HasManaOrChargesForUsedSkill(D2UnitStrc* pUnit)
+ {
+     const int nUnitType = pUnit ? pUnit->dwUnitType : UNIT_INVALID;
+-    if (nUnitType != UNIT_PLAYER)
++    if (nUnitType != UNIT_PLAYER || gbIblisDashing)   // Iblis Engine (0645)
+     {
+         return 1;
+     }
+@@ -4897,6 +4898,25 @@
+     return nHeld;
+ }
+ 
++// Iblis Engine (engine/patches/0645): the charges a skill of `DashCharges` (skills.txt: a states.txt row's name) spends: all of them, and how many they were
++extern "C" int IBLIS_DashSpend(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId)
++{
++    static const int nColumn = IBLIS_ModTextColumnId("skills", "dashcharges");
++    const char* szState = nColumn >= 0 ? IBLIS_ModColumnText(nColumn, nSkillId) : 0;
++    if (!szState || !*szState)
++        return 0;
++    D2UnitStrc* const pWasUnit = gpIblisSkillUnit;
++    D2GameStrc* const pWasGame = gpIblisSkillGame;
++    gpIblisSkillUnit = pUnit;
++    gpIblisSkillGame = pGame;
++    const int nHeld = IBLIS_SkillCharges(szState, 0, 0, 0, 0);
++    if (nHeld > 0)
++        IBLIS_SkillCharges(szState, 0, -nHeld, nHeld, 0);
++    gpIblisSkillUnit = pWasUnit;
++    gpIblisSkillGame = pWasGame;
++    return nHeld > 0 ? nHeld : 0;
++}
++
+ // Iblis Engine: the item a skill's cast was for, destroyed (Diablo's Repair at no durability left; engine/patches/0069)
+ extern "C" int IBLIS_ItemDestroyNotify(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem);   // D2Game/ITEMS/ItemMode.cpp
+ extern "C" int IBLIS_SkillDestroyItem()
+@@ -5003,11 +5023,21 @@
+         if (nSpringBack == -2)
+             nSpringBack = IBLIS_ModColumnId("skills", "springback");
+         const int nSpring = nSpringBack >= 0 && bLivingUnit && !bItemEffect && pUnit->dwUnitType == UNIT_PLAYER ? IBLIS_ModColumnInt(nSpringBack, nSkillId, 0) : 0;
+-        D2UnitStrc* pStruck = nSpring > 0 ? SUNIT_GetTargetUnit(pGame, pUnit) : 0;
++        // (engine/patches/0645) skills.txt `DashOn`: then he dashes to another enemy within that many sub-tiles and strikes it with the skill, once for each
++        // charge that he held (`DashCharges`)
++        static int nDashOn = -2;
++        if (nDashOn == -2)
++            nDashOn = IBLIS_ModColumnId("skills", "dashon");
++        const int nDash = nDashOn >= 0 && bLivingUnit && !bItemEffect && pUnit->dwUnitType == UNIT_PLAYER ? IBLIS_ModColumnInt(nDashOn, nSkillId, 0) : 0;
++        D2UnitStrc* pStruck = nSpring > 0 || nDash > 0 ? SUNIT_GetTargetUnit(pGame, pUnit) : 0;
+         const int nStruckX = pStruck ? CLIENTS_GetUnitX(pStruck) : 0, nStruckY = pStruck ? CLIENTS_GetUnitY(pStruck) : 0;
++        const int nStruckType = pStruck ? (int)pStruck->dwUnitType : -1, nStruckGUID = pStruck ? (int)pStruck->dwUnitId : -1;
+         nResult = pDoFunc(pGame, pUnit, nSkillId, nSkillLevel);
+         extern void IBLIS_SpringBack(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nFromX, int nFromY, int nFar, int bAnyWay);   // SkillNec.cpp
+-        if (pStruck && nResult && !SUNIT_IsDead(pUnit))
++        extern void IBLIS_DashOn(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nStruckType, int nStruckGUID, int nFar);   // SkillNec.cpp
++        if (nDash > 0 && !SUNIT_IsDead(pUnit))
++            IBLIS_DashOn(pGame, pUnit, nSkillId, nSkillLevel, nResult ? nStruckType : -1, nStruckGUID, nDash);
++        if (pStruck && nSpring > 0 && nResult && !SUNIT_IsDead(pUnit))
+             IBLIS_SpringBack(pGame, pUnit, nSkillId, nSkillLevel, nStruckX, nStruckY, nSpring, 1);
+         extern void IBLIS_HomingShots(D2GameStrc* pGame, D2UnitStrc* pUnit);   // SkillNec.cpp
+         if (nResult && bLivingUnit && !bItemEffect && nDoFunc != 48 && (!nSkillId || SKILLS_CHECK_FLAG(pSkillsTxtRecord, SKILLSFLAGINDEX_DECQUANT)))

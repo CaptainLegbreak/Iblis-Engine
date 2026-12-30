@@ -498,8 +498,11 @@ typedef int (*IblisMonsterDropFn)(IblisMonsterDrop* pDrop);
                                    (the manifest's "npcMenus", 0540): szMonster and nUnitId him, nExit the row */
 #define IBLIS_QUEST_TRADE 10    /* the player bought an item of the stock the mod gave him at a trader (TradeAdd,
                                    engine/patches/0290): nUnitId the trader, nExit the item's tag */
-#define IBLIS_QUEST_TIMER 11    /* a QuestTimer of the player's has run out (engine/patches/0544): nExit its tag */
-#define IBLIS_QUEST_FELL 12     /* the player took a killing blow in a place with "arena" (0544): he is whole again, and still there.
+#define IBLIS_QUEST_PORTAL 11   /* the player opens a town portal at nX, nY (a scroll, a book or a skill, where one can be
+                                   opened), before it is made; QuestTalkTaken keeps it from opening: the scroll or the
+                                   cast is spent all the same (engine/patches/0647) */
+#define IBLIS_QUEST_TIMER 12    /* a QuestTimer of the player's has run out (engine/patches/0544): nExit its tag */
+#define IBLIS_QUEST_FELL 13     /* the player took a killing blow in a place with "arena" (0544): he is whole again, and still there.
                                    nUnitId the player whose blow it was, or whose pet's or missile's; 0 for a monster's (0547) */
 typedef struct IblisQuestEvent
 {
@@ -695,6 +698,9 @@ typedef struct IblisWornEffect
     /* since engine/patches/0527 (check nSize covers them) */
     int bNight;                 /* it is night in his act, as Diablo II's clock has it */
     int bAtOnce;                /* POTION: out, 1 has a potion that heals over time give all its life now */
+    /* since engine/patches/0640 (check nSize covers them) */
+    int nTargetTurn;            /* how far the other unit faces from the player, in 64ths of a circle: 0 straight at him, 32 its back to him */
+    int nUnseenAgo;             /* frames since the player was last unseen (the stat state_unseen, 0601): 0 or 1 while he is, -1 for never */
 } IblisWornEffect;
 typedef void (*IblisWornEffectFn)(IblisWornEffect* pEffect);
 /* "worn.item" (engine/patches/0292): as worn.effect, and named alike, but asked once for each different value of the stat
@@ -766,7 +772,7 @@ typedef struct IblisEngine
     int (*SkillHit)(int nUnitType, unsigned int nUnitId, int nPercent);   /* the skill's own damage (its row), nPercent of it */
     int (*SkillDamage)(int nUnitType, unsigned int nUnitId, int nAmount, const char* szElement);   /* phys, fire, ltng, mag or cold */
     int (*SkillHeal)(int nUnitType, unsigned int nUnitId, int nLife, int nMana);   /* added, up to the maximum */
-    int (*SkillMove)(int nX, int nY);                    /* the caster, to the nearest free spot there */
+    int (*SkillMove)(int nX, int nY);                    /* the caster, to the nearest free spot there; without the fade of a long journey for a `warp` skill (0631) */
     int (*SkillState)(int nUnitType, unsigned int nUnitId, const char* szState, int nFrames, const char* szStat, int nValue);
                                                          /* a states.txt state for nFrames (0: until removed), with an itemstatcost stat at nValue while it lasts (szStat null for none) */
     int (*SkillRandom)(int nRange);                      /* 0 to nRange - 1 from the caster's seed */
@@ -1302,6 +1308,21 @@ typedef struct IblisEngine
      * experience of the body he left there his again. Never a hardcore one. With none there, the caster's own dead mercenary comes back beside him, for
      * nothing, with nLifePercent of his life. 1 and who and where he is (any pointer may be null), or 0 with no one to raise. */
     int (*SkillRaise)(int nX, int nY, int nRange, int nLifePercent, int nManaPercent, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);
+    /* engine/patches/0632, from a skill.cast behaviour: those an aura of the caster's would reach within nRange sub-tiles, never the caster himself: by the
+     * skill's own aurafilter, or with none as Might's (his party, their mercenaries and pets; no one in town). How many, and who and where they are */
+    int (*SkillAllies)(int nRange, IblisFoundUnit* aUnits, int nMax);
+    /* engine/patches/0639, from a worn.effect or worn.item behaviour asked for IBLIS_WORN_HIT: the hit also poisons, nDamage 256ths of a point in all
+     * over nFrames, before the other unit's resistance and immunity; whatever nPercent does to the rest of the hit. With poison in the hit already
+     * they go on together for the longer time, all their damage kept. 1, or 0 outside a hit. */
+    int (*WornPoison)(int nDamage, int nFrames);
+    /* engine/patches/0640: SkillCharges from a worn.effect or worn.item behaviour, for the wearer */
+    int (*WornCharges)(const char* szState, const char* szSkill, int nAdd, int nMost, int nFrames);
+    /* engine/patches/0642, from a skill.cast behaviour: on the way from the caster to (nX, nY), at most nRange sub-tiles of it, the farthest spot he sees, with
+     * no wall between, and has room to stand on. How far it is, 0 for none (the pointers may be null). */
+    int (*SkillSight)(int nX, int nY, int nRange, int* pnX, int* pnY);
+    /* engine/patches/0643, from a worn.effect or worn.item behaviour asked for IBLIS_WORN_HIT: the hit steals nPercent of its physical damage as life, with
+     * what his items steal and by the same rules. 1, or 0 outside a hit or for one that can't steal. */
+    int (*WornLeech)(int nPercent);
     /* engine/patches/0544, from a quest.event behaviour (docs/MODDING.md, "Arenas"). QuestTimer: an IBLIS_QUEST_TIMER event for the event's player
      * nFrames later (25 a second), its nExit nTag; asked again with the same tag it is set anew, and less than 0 frames calls it off. A player who
      * has left the game gets none. QuestSpawnAt: a monster (a monstats Id, or a superunique by his superuniques.txt name, with his minions) on
