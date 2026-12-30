@@ -1,0 +1,12 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-29 16:39:30.647134683 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-29 16:39:27.314815677 -0800
+@@ -2005,7 +2005,7 @@
+             if (aOpened[i].pGame == pGame && aOpened[i].nGameId == pGame->nGameId && aOpened[i].nLevelId == nLevelId && aOpened[i].nPlace == nPlace)
+             {
+                 D2UnitStrc* pObject = SUNIT_GetServerUnit(pGame, UNIT_OBJECT, aOpened[i].nPortalId);
+-                bOpen = pObject && pObject->dwClassId == 60 && pObject->pObjectData && pObject->pObjectData->InteractType == nPlace;
++                bOpen = pObject && pObject->dwClassId == 60 && pObject->pObjectData && IBLIS_PortalLevel(pObject->pObjectData) == nPlace;   // Iblis Engine (0736): the whole level, past 255 too
+             }
+         }
+         D2ActiveRoomStrc* pRoom = UNITS_GetRoom(pPlayer);
