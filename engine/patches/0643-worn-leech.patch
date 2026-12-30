@@ -1,0 +1,20 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp
+@@ -2517,6 +2517,16 @@
+     return 1;
+ }
+ 
++// Iblis Engine (engine/patches/0643): the hit a HIT behaviour is asked about steals that percent of its physical damage as life too, by Diablo II's own rules
++// (SUNITDMG_ApplyLeech, still to come: the difficulty's share, the monster's Drain); a hit that never steals (its hit flag 4) doesn't
++extern "C" int IBLIS_WornLeech(int nPercent)
++{
++    if (!gpIblisWornBlow || nPercent <= 0 || (gpIblisWornBlow->dwHitFlags & 4))
++        return 0;
++    gpIblisWornBlow->dwLifeLeech += nPercent;
++    return 1;
++}
++
+ // That poison as SUNITDMG_CalculateTotalDamage takes a blow's own, which it has passed by now: the skills that better poison, less on a player, his
+ // immunity, resistance and what pierces it. With poison in the blow already they go on together for the longer time, all their damage kept
+ static void IBLIS_WornPoisonAdd(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pDefender, D2DamageStrc* pDamage)

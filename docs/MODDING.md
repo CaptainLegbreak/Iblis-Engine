@@ -260,6 +260,10 @@ changes.
   `auratargetstate` names. Not its `aurastate`: 1.14d's summon code (D2GAME_SetSummonPassiveStats) puts that state
   on the pet itself. Only what this adds is changed. Iblis: Scions' Ancestral Blood and Kinship (the Ancient's own
   Ancestral Form).
+- **Raising its own** (engine/patches/0635-pet-raises.patch): the summoning row's `petraises` names another skills.txt row. While the pet stands or walks with an enemy
+  of its owner's within 20 sub-tiles, every `calc3` frames (25 at least) it calls that row's `summon` beside itself, up to the row's `petmax`, and plays the row's
+  `monanim`. They are its owner's pets, of the row's `pettype`, with the row's own base and passive stats at the summoning skill's level, and go when the time of the
+  one that raised them is up. Never in town. The owner needn't have the row's skill. Iblis: The Darkening's Mad King.
 - **Taking his hits** (engine/patches/0300-echo-bonuses.patch): event function 49 (`auraeventfunc1` 49 with
   `auraevent1` `absorbdamage`, on a skill with server do 23 as Energy Shield) moves the skill's `calc1` percent (at
   most 100) of each damage type the owner takes, while its `aurastate` is on him, to his living do-173 pets, split
@@ -370,6 +374,8 @@ engine/patches/0464-hunters-mark.patch; Iblis: Scions' Hunter's Mark and Evasive
   and `bossstaydeath` 1.
 - **A shot that springs back.** Server do function 186 shoots as do 187 does (below; client do 120 since engine/patches/0465, 18 before), and with an enemy within `aurarangecalc` sub-tiles of him the player springs back from the nearest, `calc2`
   sub-tiles or as far as there is room, facing it, as a knockback moves him.
+  With no `aurarangecalc` (engine/patches/0637) he springs back at every shot, enemy or none, straight away from the spot he shoots at; `srvmissilec`
+  is then a picture where he leaves the ground (one of client do 80 sent nowhere).
 - The engine's own event functions may now be numbered up to 63.
 
 ### A bola, and a steady aim
@@ -1149,6 +1155,9 @@ the create screen for at most eight.
   II's towns), a player of the class steps as a place's `walkStep` and `runStep` have him (2 x 2 sub-tiles in that
   many milliseconds, below), and with `"townRunStep"` a `"townWalk"` class runs there, drawn with its town walk (0371).
   A place's own steps come first. Without the keys, Diablo II's town speeds and 0308's walk.
+- **Drawings for being thrown back** (`"knockbackArt": true`, engine/patches/0638-knockback-art.patch): the class has its own `KB` COFs, sprites and
+  AnimData records and is drawn with them while a knockback, or its own spring back (0464, 0637), carries it. Diablo II draws every class with its
+  get-hit there, and ends it with a flinch; a class that says it ends it standing.
 - **Mirrored Blades' swings and weapon copies** (`"mirrorModes": ["S3", "S4"]`,
   engine/patches/0278-mirrored-blades.patch): two player modes (not SC, DD or SQ) whose art draws D2R's two swings of a
   skill with client start 57 (Mirrored Blades' A1 and A2). The cast's sequence plays the cast mode; the class is drawn
@@ -1462,7 +1471,8 @@ less one) that show it; `"reach"`, 0 to 4 more squares east of the cursor's that
 stairs down: 2); and `"near"`, 0 to 16: when set, only squares fewer than that from the exit's own, across and down
 (Diablo's `dx < 4 && dy < 4`). When nothing else is under the cursor and its square (or one `reach` east of it) shows
 one of an open exit's pieces, Diablo's info box shows the label and a left click walks the player onto the exit, as
-Diablo's click on a stair does. An exit with a label and no pieces is named on its own square only.
+Diablo's click on a stair does. An exit with a label and no pieces is named on its own square only. With Diablo II's
+control panel, which has no info box, the label is drawn over the exit (engine/patches/0646-stairs-named.patch).
 
 A place drawn from a map can name `"squareSets"` (engine/patches/0148-d1-square-sets.patch): `{ "name": [[x, y,
 pillar, SOL], ...] }`, at most 32, a pillar of -1 for none. A `quest.event` behaviour's `QuestSquares(level, name, in)`
@@ -2624,6 +2634,10 @@ Multiple Shot's functions (`srvdofunc` 8, `cltdofunc` 17) N times as far apart a
 its user has any of that stat (charges held, for one) are critical hits, land without a to-hit roll or a block, and go through every
 unit they hit; a wall still stops them. Their rows need `Pierce` 1 and a `SrcDamage`.
 
+**Missiles that pass over defense** (engine/patches/0636): the skills.txt columns **`DefenseIgnored`** and **`LevDefenseIgnored`** (percent, and percent more for each
+level after the first) take that share off a unit's defense in the to-hit roll of the skill's missiles, up to 100. It counts in full on bosses and players, where the item
+stat `item_fractionaltargetac` counts by half.
+
 **A skill cheaper by a stat** (engine/patches/0297): the skills.txt columns **`ManaCut`** (percent) and **`ManaCutStat`** (an itemstatcost.txt
 name) take that percent off the skill's mana for each point of the stat its user has: charges held, for one. The skill's text shows the
 cost as it stands. **`ManaCutMost`** (engine/patches/0602) is the most it takes off in all, in percent.
@@ -2670,6 +2684,33 @@ him go on, and curses still take: end the first with `SkillStateSooner`, and giv
 **The fallen raised** (engine/patches/0628): `SkillRaise(nX, nY, nRange, nLifePercent, nManaPercent, ...)`, from a player's `skill.cast` behaviour, has the dead player nearest that point stand up
 where he fell, if he is in the caster's level, no enemy of his and hasn't pressed Escape yet. What his body held and the experience in it are his again, as when he finds it. A hardcore player stays dead. With no player there the
 caster's own dead mercenary comes back beside him, as a hirer brings one back but without the gold. It tells who and where he is, so the behaviour can go on with him (a state, a missile), and returns 0 with no one to raise.
+
+**A blow that poisons** (engine/patches/0639): `WornPoison(nDamage, nFrames)`, from a `worn.effect` or `worn.item` behaviour asked for `IBLIS_WORN_HIT`, adds `nDamage` 256ths of a point of poison in all, over
+`nFrames`, to the hit, before the other unit's resistance and immunity. `nPercent` doesn't change it. With poison in the hit already the two go on together for the longer time, all their damage kept. For venom on a blade, leave
+out the hits with `bMissile` set.
+
+**A blow that steals life** (engine/patches/0643): `WornLeech(nPercent)`, from a `worn.effect` or `worn.item` behaviour asked for `IBLIS_WORN_HIT`, has the hit steal that much of its physical damage as life, with what his items steal
+and by the same rules (the difficulty's share, the monster's `Drain`).
+
+**A strike that springs back** (engine/patches/0644): skills.txt `SpringBack` is how many sub-tiles a player springs back after he strikes a unit with the skill, whether or not the blow lands. He goes straight away from it, or to
+a side of that (an eighth or a quarter of a turn) where there is more room; with none he stays. It wants a skill with a server do function that strikes a target; a swing at nobody doesn't spring.
+
+**A dash from enemy to enemy** (engine/patches/0645): skills.txt `DashOn`, in sub-tiles, on a skill of a melee blow's reach. Used on an enemy up to that far off, with no wall or door between, it sets the player beside it at
+once, as `DashStrikes` does. **`DashCharges`**, a states.txt row's name whose `stat` counts charges (`SkillCharges`), gives him one more blow for each that he holds as the first falls, and they are spent. For each he goes on the
+next frame to the nearest monster he hasn't struck this time, or has struck least, past it where there is room on its far side, and strikes with the skill again, for no mana. What he clicks meanwhile waits; it ends early with no
+one in reach, or when he is staggered (leave `interrupt` empty against that). `srvmissilec` is left where he dashes from. It goes on to monsters alone, never to a hostile player.
+
+**From behind, and out of hiding** (engine/patches/0640): a `worn.effect` or `worn.item` behaviour's event has `nTargetTurn`, how far the other unit faces from the player in 64ths of a circle (0 straight at him, 32 its back to him), and
+`nUnseenAgo`, the frames since he was last unseen (`state_unseen`), -1 for never. A unit on its way somewhere faces that way, any other faces whom it fights. `WornCharges` is `SkillCharges` for the wearer.
+
+**How far he sees** (engine/patches/0642): `SkillSight(nX, nY, nRange, &nSpotX, &nSpotY)`, from a `skill.cast` behaviour, gives the farthest spot on the way from the caster to that point, at most `nRange` sub-tiles of it, with no wall
+between and room for him to stand, and how far it is (0 for none). With `SkillMove` it makes a teleport that never goes past what he sees.
+
+**Who an aura of his would reach** (engine/patches/0632): `SkillAllies(nRange, aUnits, nMax)`, from a `skill.cast` behaviour, lists his party, their mercenaries and pets near him by the skill's `aurafilter`, never himself, so the
+behaviour can heal or strengthen each (`SkillHeal`, `SkillStates`).
+
+**Bad luck** (engine/patches/0633): two itemstatcost.txt stats by their names, which a mod's state gives a unit. `state_misses_percent`: so many in a hundred of the blows and arrows of its that would have landed miss (after
+everything else, a place's `hitRule` included). `state_gold_percent`: a monster that dies with it drops so many percent more gold, added to its killer's own gold find, whoever kills it.
 
 **A unit made of light** (engine/patches/0619): while a unit is in a state with the states.txt column **`LightRamp`**, 2 to 8 colours from dark to bright (`"4,12,76;120,130,250;255,255,255"`), its
 picture is drawn in those colours by its own brightness, whatever it wears, at full light. The brightness runs through it in waves, a little over a second each, and it glows about its edge
@@ -2719,6 +2760,9 @@ enemy in reach once. `WornSkill(name)`, from a worn.item or worn.effect behaviou
 
 **A monster thrown back without art for it** (engine/patches/0603): the monstats2.txt column **`KnockDist`** (sub-tiles, with `mKB` 1) lets a blow
 that knocks back throw a monster that far in its get-hit animation, in place of the knockback mode's own art, COF and animdata row.
+
+**A summon that rises whole** (engine/patches/0634): the monstats2.txt column **`RisesWhole`** 1 plays the S1 animation a summon appears in (skills.txt
+`summode` S1) from its first frame. 1.14d starts every monster that comes into view at a random frame, a rising skeleton too.
 
 An item can only keep what its stat's save bits hold: a negative `toblock`, for one, comes back as a large bonus, which is
 why the chance to block has its event.

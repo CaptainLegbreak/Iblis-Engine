@@ -1,0 +1,53 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp
++++ b/Source/D2Game/GAME/Clients.cpp
+@@ -870,6 +870,15 @@
+                          0, -1, pMonster->dwUnitId, 0, 0);
+     return IBLIS_ModQuestTalkTaken();
+ }
++// Iblis Engine: a player opening a town portal (SKILLS/SkillItem.cpp, before it is made): the quest.event behaviours'
++// portal event; 1 when one of them took it (QuestTalkTaken), so no portal opens (0647)
++extern "C" int IBLIS_GameQuestPortal(D2GameStrc* pGame, D2UnitStrc* pPlayer)
++{
++    if (!pGame || !pPlayer || !IBLIS_ModHasQuestEvents())
++        return 0;
++    IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, 11, 0, -1, 0, 0, -1, 0, 0, 0);
++    return IBLIS_ModQuestTalkTaken();
++}
+ 
+ // Iblis Engine: a quest.event behaviour's things, for its game (QuestDrop, QuestSpawnMonster, QuestSound; 0121), as
+ // engine/platform/Mods.cpp has the struct.
+diff -ruN a/Source/D2Game/SKILLS/SkillItem.cpp b/Source/D2Game/SKILLS/SkillItem.cpp
+--- a/Source/D2Game/SKILLS/SkillItem.cpp
++++ b/Source/D2Game/SKILLS/SkillItem.cpp
+@@ -1960,6 +1960,7 @@
+ extern "C" int IBLIS_ModColumnInt(int nId, int nRecord, int nDefault);
+ 
+ extern "C" int IBLIS_ModLevelTown(int nLevelId);   // Iblis Engine: engine/platform/Mods.cpp (0369)
++extern "C" int IBLIS_GameQuestPortal(D2GameStrc* pGame, D2UnitStrc* pPlayer);   // Iblis Engine: GAME/Clients.cpp (0647)
+ 
+ // 0x005BE290
+ int __fastcall SKILLITEM_pSpell02_CastPortal(D2GameStrc* game,D2UnitStrc* unit,D2UnitStrc* item,int unused1,int unused2,int unused3,int unused4)
+@@ -1978,9 +1979,11 @@
+   || IBLIS_ModColumnInt(nPreventTownPortal, DUNGEON_GetLevelIdFromRoom(room), 0) > 0) {
+   SUNIT_AttachSound(unit,24,unit);return 0;
+  }
+- PLAYER_RemoveTownPortal(game,unit);
++ // Iblis Engine (0647): a mod's quest may take the portal over (the scroll or the cast is spent, his earlier portal stays)
++ const int bTaken=IBLIS_GameQuestPortal(game,unit);
++ if(!bTaken) PLAYER_RemoveTownPortal(game,unit);
+  D2UnitStrc* portal=0;
+- int result=D2GAME_CreatePortalObject(game,unit,room,CLIENTS_GetUnitX(unit),CLIENTS_GetUnitY(unit),town,&portal,59,0);
++ int result=bTaken?0:D2GAME_CreatePortalObject(game,unit,room,CLIENTS_GetUnitX(unit),CLIENTS_GetUnitY(unit),town,&portal,59,0);
+  SUNIT_AttachSound(unit,7,0);
+  if(result) {
+   PLAYER_SetUniqueIdInPlayerData(unit,!portal?-1:portal->dwUnitId);
+@@ -1999,7 +2002,7 @@
+   const int nItemType = GetItemType(item);
+   D2GAME_PACKETS_SendPacketSize06(UnitGetClient(unit,".\\SKILLS\\SkillItem.cpp",218),124,nItemType,nItemId);
+  }
+- return result;
++ return bTaken?1:result;
+ }
+ 
+ // Iblis Engine (engine/patches/0505): what a worn.effect behaviour makes of the potion being drunk: the percent of its

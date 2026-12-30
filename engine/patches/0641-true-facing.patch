@@ -1,0 +1,54 @@
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp
+@@ -1527,6 +1527,18 @@
+     return 1;
+ }
+ 
++// Iblis Engine (engine/patches/0641): where a unit faces, 0 to 63, on the server, which keeps its direction as it walks and not as it turns to strike:
++// one that isn't on its way somewhere faces whom it fights, or with no one to fight the spot it last aimed at (UNITS_GetNewDirection)
++static int IBLIS_UnitFacing(D2UnitStrc* pUnit)
++{
++    const int nMode = pUnit->dwAnimMode;
++    const int bGoes = pUnit->dwUnitType == UNIT_PLAYER ? nMode == 2 || nMode == 3 || nMode == 6 || nMode == 19 : nMode == 2 || nMode == 13 || nMode == 15;
++    if (bGoes)
++        return PATH_GetNewDirection(pUnit->pDynamicPath) & 63;
++    D2UnitStrc* pFoe = SUNIT_GetTargetUnit(SUNIT_GetGameFromUnit(pUnit), pUnit);
++    return (pFoe ? UNITS_GetDirectionToCoords(pUnit, CLIENTS_GetUnitX(pFoe), CLIENTS_GetUnitY(pFoe)) : UNITS_GetNewDirection(pUnit)) & 63;
++}
++
+ // Iblis Engine (engine/patches/0448): a mod's itemstatcost.txt stat `item_flankdamage_percent`: a blow on a monster by
+ // a player or his ally, landed from its side or from behind (more than an eighth of a turn, 8 of 64 directions, from
+ // where it faces: its path's direction against the direction from it to him) gets the stat's percent of enhanced
+@@ -1541,7 +1553,7 @@
+     const int nBonus = STATLIST_UnitGetItemStatOrSkillStatValue(pAttacker, nStat, 0);
+     if (nBonus <= 0)
+         return;
+-    const int nFacing = PATH_GetDirection(pDefender->pDynamicPath) & 63;
++    const int nFacing = IBLIS_UnitFacing(pDefender);   // 0641
+     const int nToAttacker = UNITS_GetDirectionToCoords(pDefender, CLIENTS_GetUnitX(pAttacker), CLIENTS_GetUnitY(pAttacker)) & 63;
+     int nTurn = nFacing > nToAttacker ? nFacing - nToAttacker : nToAttacker - nFacing;
+     if (nTurn > 32)
+@@ -2434,12 +2446,7 @@
+         tEffect.nPercent = nEvent == IBLIS_WORN_BLOCKCHANCE ? *pnPercent : 100;
+         if (pTarget && pTarget->dwUnitType <= UNIT_MONSTER && pTarget->pDynamicPath)   // 0640
+         {
+-            // the server keeps a unit's direction as it walks and not as it turns to strike: one that isn't on its way somewhere faces whom it fights
+-            const int nMode = pTarget->dwAnimMode;
+-            const int bGoes = pTarget->dwUnitType == UNIT_PLAYER ? nMode == 2 || nMode == 3 || nMode == 6 || nMode == 19 : nMode == 2 || nMode == 13 || nMode == 15;
+-            D2UnitStrc* pFoe = bGoes ? 0 : SUNIT_GetTargetUnit(pGame, pTarget);
+-            const int nFacing = pFoe ? UNITS_GetDirectionToCoords(pTarget, CLIENTS_GetUnitX(pFoe), CLIENTS_GetUnitY(pFoe)) : PATH_GetNewDirection(pTarget->pDynamicPath);
+-            const int nTurn = (UNITS_GetDirectionToCoords(pTarget, CLIENTS_GetUnitX(pPlayer), CLIENTS_GetUnitY(pPlayer)) - nFacing) & 63;
++            const int nTurn = (UNITS_GetDirectionToCoords(pTarget, CLIENTS_GetUnitX(pPlayer), CLIENTS_GetUnitY(pPlayer)) - IBLIS_UnitFacing(pTarget)) & 63;
+             tEffect.nTargetTurn = nTurn > 32 ? 64 - nTurn : nTurn;
+         }
+         const IblisLastUnseen* pLast = IBLIS_LastUnseen(pGame, pPlayer);
+@@ -4041,7 +4048,7 @@
+     const int nChance = SUNITDMG_IblisWieldedTypeStatMax(pDefender, nStat);
+     if (nChance <= 0)
+         return 0;
+-    const int nFacing = PATH_GetDirection(pDefender->pDynamicPath) & 63;
++    const int nFacing = IBLIS_UnitFacing(pDefender);   // 0641
+     const int nToAttacker = UNITS_GetDirectionToCoords(pDefender, CLIENTS_GetUnitX(pAttacker), CLIENTS_GetUnitY(pAttacker)) & 63;
+     int nTurn = nFacing > nToAttacker ? nFacing - nToAttacker : nToAttacker - nFacing;
+     if (nTurn > 32)

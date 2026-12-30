@@ -1,0 +1,44 @@
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp
++++ b/Source/D2Game/SKILLS/Skills.cpp
+@@ -3335,6 +3335,40 @@
+ }
+ 
+ void __fastcall PLRMSG_SendUnitPosition(D2UnitStrc* pUnit, D2ClientStrc* pClient, unsigned char bReassign); // 0x00548010
++// Iblis Engine (engine/patches/0642), from a skill.cast behaviour: on the way from the caster to (nX, nY), at most nRange sub-tiles of it, the farthest spot he
++// sees and has room to stand on. How far it is, 0 for none
++extern "C" int IBLIS_SkillSight(int nX, int nY, int nRange, int* pnX, int* pnY)
++{
++    D2ActiveRoomStrc* pRoom = gpIblisSkillUnit ? UNITS_GetRoom(gpIblisSkillUnit) : 0;
++    if (!pRoom || nRange <= 0)
++        return 0;
++    const int nAtX = CLIENTS_GetUnitX(gpIblisSkillUnit), nAtY = CLIENTS_GetUnitY(gpIblisSkillUnit), nSize = UNITS_GetUnitSizeX(gpIblisSkillUnit);
++    const long long nDX = nX - nAtX, nDY = nY - nAtY;
++    int nLong = 0;
++    while ((long long)nLong * nLong < nDX * nDX + nDY * nDY && nLong < 200)
++        ++nLong;
++    int nBest = 0;
++    for (int i = 1; i <= nLong && i <= nRange; ++i)
++    {
++        D2CoordStrc tFrom, tTo;
++        tFrom.nX = nAtX;
++        tFrom.nY = nAtY;
++        tTo.nX = nAtX + (int)((2 * i * nDX + (nDX < 0 ? -nLong : nLong)) / (2 * nLong));
++        tTo.nY = nAtY + (int)((2 * i * nDY + (nDY < 0 ? -nLong : nLong)) / (2 * nLong));
++        const int nSpotX = tTo.nX, nSpotY = tTo.nY;   // the ray's end comes back as where it stopped
++        if (COLLISION_RayTrace(pRoom, &tFrom, &tTo, 4))
++            break;
++        if (COLLISION_CheckMaskWithSize(pRoom, nSpotX, nSpotY, nSize, 0x1C09))
++            continue;
++        nBest = i;
++        if (pnX)
++            *pnX = nSpotX;
++        if (pnY)
++            *pnY = nSpotY;
++    }
++    return nBest;
++}
++
+ extern "C" int IBLIS_SkillMove(int nX, int nY)
+ {
+     if (!gpIblisSkillUnit)

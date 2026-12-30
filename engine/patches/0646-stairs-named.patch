@@ -1,0 +1,19 @@
+diff -ruN a/Source/D2Client/UI/ui.cpp b/Source/D2Client/UI/ui.cpp
+--- a/Source/D2Client/UI/ui.cpp
++++ b/Source/D2Client/UI/ui.cpp
+@@ -2029,9 +2029,13 @@
+         return;
+     }
+     Unicode wszStairs[0x80];
+-    if (IBLIS_D1StairsLabel(pUnit, wszStairs, 0x80))
++    if (const int nStairs = IBLIS_D1StairsLabel(pUnit, wszStairs, 0x80))
+     {
+-        return;   // Iblis Engine: Diablo's stairs are named in its info box only (0144)
++        // Iblis Engine: Diablo's stairs are named in its info box (0144); with Diablo II's control panel, which has none, over
++        // the stairs, as Diablo II names a way out (0646)
++        if (nStairs > 0 && !IBLIS_DiabloPanelShown() && !TEXT_IsTextBoxOpen() && SetHoverPositionFromUnit(pUnit))
++            D2Win_10129_DrawFramedText(wszStairs, gnHoverX, gnHoverY - IBLIS_WorldToHudLength(0x30), 0, 1);
++        return;
+     }
+     if (!SetHoverPositionFromUnit(pUnit))
+     {

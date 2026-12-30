@@ -1,0 +1,21 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-30 01:42:48.728358305 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-30 01:42:46.063384633 -0800
+@@ -1719,7 +1719,7 @@
+ }
+ static int IBLIS_QuestTimerSide(void* pG, void* pP, int nFrames, int nTag)
+ {
+-    return pG && pP ? IBLIS_QuestTimerSet((D2GameStrc*)pG, (D2UnitStrc*)pP, 11, nTag, nFrames) : 0;
++    return pG && pP ? IBLIS_QuestTimerSet((D2GameStrc*)pG, (D2UnitStrc*)pP, 12, nTag, nFrames) : 0;   // IBLIS_QUEST_TIMER; 11 until 0744, which is a town portal's (0647)
+ }
+ // Each frame of the game (GAME/Game.cpp), once its units have been brought up to date
+ extern "C" void IBLIS_QuestTimersUpdate(D2GameStrc* pGame)
+@@ -1860,7 +1860,7 @@
+         pBy = pAttacker;
+     if (pBy && pBy->dwUnitType == UNIT_MONSTER && AIGENERAL_GetMinionOwner(pBy))
+         pBy = AIGENERAL_GetMinionOwner(pBy);
+-    IBLIS_QuestTimerSet(pGame, pPlayer, 12, -1, 1, pBy && pBy->dwUnitType == UNIT_PLAYER ? pBy->dwUnitId : 0);
++    IBLIS_QuestTimerSet(pGame, pPlayer, 13, -1, 1, pBy && pBy->dwUnitType == UNIT_PLAYER ? pBy->dwUnitId : 0);
+     return 1;
+ }
+ 
