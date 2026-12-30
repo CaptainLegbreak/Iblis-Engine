@@ -1,0 +1,183 @@
+diff -ruN a/Source/D2Client/UNIT/UnitMode.cpp b/Source/D2Client/UNIT/UnitMode.cpp
+--- a/Source/D2Client/UNIT/UnitMode.cpp	2026-12-29 21:55:21.111873407 -0800
++++ b/Source/D2Client/UNIT/UnitMode.cpp	2026-12-29 21:42:17.170034717 -0800
+@@ -470,7 +470,8 @@
+                 if (pUnit->dwAnimMode == 2)
+                 {
+                     D2UnitStrc* pItem = INVENTORY_GetLeftHandWeapon(pPlayer->pInventory);
+-                    if (!pItem || ITEMS_GetBaseCode(pItem) != 0x20686668)
++                    const unsigned int dwOwn = IBLIS_ModModeOfAct(pPlayer->nAct) ? IBLIS_ModModeForge(pPlayer->nAct, 1) : 0;   // Iblis Engine (0741): a mode's own hammer
++                    if (!pItem || ITEMS_GetBaseCode(pItem) != (dwOwn ? dwOwn : 0x20686668))
+                     {
+                         UNITSND_PlayPlayerSpeech(pPlayer, 0x13);
+                         return;
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-29 21:55:21.134852617 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-29 21:55:18.082035706 -0800
+@@ -1271,7 +1271,7 @@
+                 nSent += IBLIS_QuestPanelSide(pG, pPlayer, nQuest, nState, nText, nLast, nLastSound, bTell);
+     return nSent;
+ }
+-static int IBLIS_QuestSuperSide(const char* szSuperUnique)
++int IBLIS_QuestSuperSide(const char* szSuperUnique)
+ {
+     return FOG_GetLinkIndex(sgptDataTables->pSuperUniquesLinker, szSuperUnique, 0);
+ }
+diff -ruN a/Source/D2Game/Quests/a4q2.cpp b/Source/D2Game/Quests/a4q2.cpp
+--- a/Source/D2Game/Quests/a4q2.cpp	2026-12-29 21:55:21.140114597 -0800
++++ b/Source/D2Game/Quests/a4q2.cpp	2026-12-29 21:42:17.169789166 -0800
+@@ -1076,8 +1076,10 @@
+     SUNIT_IterateUnitsOfType(pGame, 0, 0, IBLIS_DiabloPortal);
+     return true;
+ }
++void IBLIS_ModeForgeKill(D2GameStrc* pGame, D2UnitStrc* pTarget);   // Iblis Engine (0741): a4q3.cpp
+ void IBLIS_SanctuaryKill(D2GameStrc* pGame, D2UnitStrc* pTarget)
+ {
++    IBLIS_ModeForgeKill(pGame, pTarget);
+     const int nLevelId = UNITS_GetRoom(pTarget) ? DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pTarget)) : 0;
+     const int bHisOwn = nLevelId > 136 && nLevelId == IBLIS_DiabloElsewhere(pGame);   // Iblis Engine (0739): where the mode has him instead
+     D2QuestDataStrc* pQuestData = bHisOwn || nLevelId > 136 && IBLIS_DungeonLike(nLevelId) == LEVEL_CHAOSSANCTUM ? QUESTS_GetQuestData(pGame, QUEST_A4Q2_DIABLO) : 0;
+diff -ruN a/Source/D2Game/Quests/a4q3.cpp b/Source/D2Game/Quests/a4q3.cpp
+--- a/Source/D2Game/Quests/a4q3.cpp	2026-12-29 21:55:21.138193074 -0800
++++ b/Source/D2Game/Quests/a4q3.cpp	2026-12-29 21:55:18.083493359 -0800
+@@ -217,19 +217,21 @@
+ {
+     D2GameStrc* pGame = pOp->pGame;
+     D2UnitStrc* pPlayer = pOp->hPlayer;
+-    const unsigned int dwStone = IBLIS_ForgeStone(pGame);
++    const bool bMode = IBLIS_ModModeOfAct(pOp->hObject->nAct) != 0;   // Iblis Engine (0741): with a stone and a hammer of its own, and no quest's
++    const unsigned int dwStone = bMode ? IBLIS_ModModeForge(pOp->hObject->nAct, 0) : IBLIS_ForgeStone(pGame);
++    const unsigned int dwHammer = bMode ? IBLIS_ModModeForge(pOp->hObject->nAct, 1) : ' hfh';
+     if (!dwStone)
+         return false;
+     D2Act4Quest3Strc* pEx = (D2Act4Quest3Strc*)pQuest->pQuestDataEx;
+     D2BitBufferStrc* pFlags = UNITS_GetPlayerData(pPlayer)->pQuestData[pGame->nDifficulty];
+-    const bool bHas = !QUESTRECORD_GetQuestState(pFlags, 26, QFLAG_REWARDGRANTED) && ITEMS_FindQuestItem(pGame, pPlayer, dwStone);
++    const bool bHas = (bMode || !QUESTRECORD_GetQuestState(pFlags, 26, QFLAG_REWARDGRANTED)) && ITEMS_FindQuestItem(pGame, pPlayer, dwStone);
+     const bool bForgeDone = QUESTRECORD_GetQuestState(pFlags, QUESTSTATEFLAG_A4Q3, QFLAG_REWARDGRANTED)
+                          || QUESTRECORD_GetQuestState(pFlags, QUESTSTATEFLAG_A4Q3, QFLAG_REWARDPENDING);
+     const int nMode = UNITS_GetAnimModeInline(pOp->hObject);
+     D2ObjectsTxt* pRecord = DATATBLS_GetObjectsTxtRecord(UNITS_GetClassIdInline(pOp->hObject));
+     if (!pEx->IBLIS_FORGE_DIABLO)
+     {
+-        if (!bHas || nMode != 0 || (!bForgeDone && ITEMS_FindQuestItem(pGame, pPlayer, ' ssm')))
++        if (!bHas || nMode != 0 || (!bMode && !bForgeDone && ITEMS_FindQuestItem(pGame, pPlayer, ' ssm')))
+             return false;
+         UNITS_ChangeAnimMode(pOp->hObject, 1);
+         EVENT_SetEvent(pGame, pOp->hObject, 1, pGame->dwGameFrame + (pRecord->dwFrameCnt[1] >> 8), 0, 0);
+@@ -241,7 +243,7 @@
+     if (nMode != 2)
+         return true;
+     D2UnitStrc* pHammer = pPlayer->pInventory ? INVENTORY_GetLeftHandWeapon(pPlayer->pInventory) : 0;
+-    if (!bHas || !pHammer || DATATBLS_GetItemsTxtRecord(UNITS_GetClassIdInline(pHammer))->dwCode != ' hfh')
++    if (!bHas || !pHammer || DATATBLS_GetItemsTxtRecord(UNITS_GetClassIdInline(pHammer))->dwCode != dwHammer)
+     {
+         SUNIT_AttachSound(pPlayer, 19, pPlayer);
+         return true;
+@@ -251,18 +253,55 @@
+     UNITS_ChangeAnimMode(pOp->hObject, 3);
+     pEx->nHellforgeMode = 3;
+     QUESTS_DeleteItem(pGame, pPlayer, dwStone);
+-    if (bForgeDone)
+-        QUESTS_DeleteItem(pGame, pPlayer, ' hfh');
++    if (bMode || bForgeDone)
++        QUESTS_DeleteItem(pGame, pPlayer, dwHammer);
+     pEx->bRewardPending = 1;
+     pEx->bRewardDropsPending = 1;
+     pEx->nRewardState = 4;
+     pEx->nPlayersInAct = 1;
+-    IBLIS_TerrorsEndDone(pGame, pPlayer);
++    if (!bMode)
++        IBLIS_TerrorsEndDone(pGame, pPlayer);
+     EVENT_SetEvent(pGame, pOp->hObject, 7, pGame->dwGameFrame + (pRecord->dwFrameCnt[3] >> 8), 0, 0);
+     QUESTS_TriggerFX(pGame, 14);
+     return true;
+ }
+ 
++// Iblis Engine (0741): who dies in a mode with a forge. Its keeper drops a hammer, and Diablo a stone, for each player in the act who hasn't one
++struct IblisForgeDropStrc
++{
++    unsigned int dwCode;
++    int nAct, nWanted;
++};
++static int __fastcall IBLIS_UnitIterate_WantsForgeItem(D2GameStrc* pGame, D2UnitStrc* pPlayer, void* pData)
++{
++    IblisForgeDropStrc* pDrop = (IblisForgeDropStrc*)pData;
++    if (pPlayer->nAct == pDrop->nAct && !ITEMS_FindQuestItem(pGame, pPlayer, pDrop->dwCode))
++        ++pDrop->nWanted;
++    return 0;
++}
++short __fastcall MONSTERUNIQUE_GetBossHcIdx(D2UnitStrc* pUnit);
++int IBLIS_QuestSuperSide(const char* szSuperUnique);   // GAME/Clients.cpp: its superuniques.txt row, or -1
++void IBLIS_ModeForgeKill(D2GameStrc* pGame, D2UnitStrc* pTarget)
++{
++    if (!IBLIS_ModModeOfAct(pTarget->nAct) || !IBLIS_ModModeForge(pTarget->nAct, 0))
++        return;
++    const bool bDiablo = pTarget->dwClassId == 243;
++    if (!bDiablo)
++    {
++        const int nBoss = MONSTERUNIQUE_GetBossHcIdx(pTarget);
++        if (nBoss < 0 || nBoss != IBLIS_QuestSuperSide(IBLIS_ModModeForgeKeeper(pTarget->nAct)))
++            return;
++    }
++    IblisForgeDropStrc tDrop = { IBLIS_ModModeForge(pTarget->nAct, bDiablo ? 0 : 1), pTarget->nAct, 0 };
++    SUNIT_IterateUnitsOfType(pGame, 0, &tDrop, IBLIS_UnitIterate_WantsForgeItem);
++    while (tDrop.nWanted-- > 0)
++    {
++        int nItemLevel = 0;
++        pTarget->dwDropItemCode = tDrop.dwCode;
++        D2GAME_DropItemAtUnit(pGame, pTarget, 2, &nItemLevel, 0, -1, 0);
++    }
++}
++
+ int __fastcall ACT4Q3_UnitIterate_StatusCyclerEx(D2GameStrc* pGame, D2UnitStrc* pUnit, void* pData)
+ {
+     D2BitBufferStrc* pQuestFlags = UNITS_GetPlayerData(pUnit)->pQuestData[pGame->nDifficulty];
+@@ -296,7 +335,8 @@
+ {
+     if (IBLIS_ModModeOfAct(pOp->pObject->nAct))   // Iblis Engine (0737): in a mod's game mode it is no quest's, and cold
+     {
+-        UNITS_ChangeAnimMode(pOp->pObject, FALLBACK_MODE);
++        D2QuestDataStrc* pForge = IBLIS_ModModeForge(pOp->pObject->nAct, 0) ? QUESTS_GetQuestData(pOp->pGame, QUEST_ID) : 0;   // unless the mode has a forge (0741)
++        UNITS_ChangeAnimMode(pOp->pObject, pForge ? ((D2Act4Quest3Strc*)pForge->pQuestDataEx)->nHellforgeMode : FALLBACK_MODE);
+         return;
+     }
+     D2QuestDataStrc* pQuest = QUESTS_GetQuestData(pOp->pGame, QUEST_ID);
+@@ -390,9 +430,13 @@
+ // 0x005B5C10
+ int __fastcall OBJECTS_OperateFunction49_HellForge(D2ObjOperateFnStrc* operation)
+ {
+- if(IBLIS_ModModeOfAct(operation->hObject->nAct))return 0;   // Iblis Engine (0737)
++ if(IBLIS_ModModeOfAct(operation->hObject->nAct) && !IBLIS_ModModeForge(operation->hObject->nAct,0))return 0;   // Iblis Engine (0737, 0741)
+  D2QuestDataStrc* quest=QUESTS_GetQuestData(operation->pGame,24);
+  if(!quest)return 0;
++ if(IBLIS_ModModeOfAct(operation->hObject->nAct)){   // Iblis Engine (0741)
++  if(!IBLIS_ForgeOperate(operation,quest))SUNIT_AttachSound(operation->hPlayer,19,operation->hPlayer);
++  return 0;
++ }
+  if(IBLIS_ForgeOperate(operation,quest))return 0;   // Iblis Engine (0521)
+  D2GameStrc* game=operation->pGame;
+  D2BitBufferStrc* flags=UNITS_GetPlayerData(operation->hPlayer)->pQuestData[game->nDifficulty];
+@@ -601,7 +645,7 @@
+                 pUnit->dwDropItemCode = pCodes[SEED_RollLimitedRandomNumber(QUESTS_GetGlobalSeed(pQuestData->pGame), 11)];
+                 D2GAME_DropItemAtUnit(pQuestData->pGame, pUnit, 2, &nItemLevel, 0, -1, 0);
+             }
+-            if (IBLIS_ForgeStone(pQuestData->pGame))   // Iblis Engine (0521): the forge is ready for the next stone
++            if (IBLIS_ForgeStone(pQuestData->pGame) || IBLIS_ModModeOfAct(pUnit->nAct))   // Iblis Engine (0521): the forge is ready for the next stone
+             {
+                 UNITS_ChangeAnimMode(pUnit, 0);
+                 pQuestDataEx->nHellforgeMode = 0;
+diff -ruN a/Source/Include/IblisMode.h b/Source/Include/IblisMode.h
+--- a/Source/Include/IblisMode.h	2026-12-29 21:55:21.105549479 -0800
++++ b/Source/Include/IblisMode.h	2026-12-29 21:55:18.082948026 -0800
+@@ -29,6 +29,10 @@
+ extern "C" const IblisMode* IBLIS_ModMode(int nIndex);
+ // The mode act nAct is, or 0: the campaign's five are none, nor is a mod's act without "mode"
+ extern "C" const IblisMode* IBLIS_ModModeOfAct(int nAct);
++// Iblis Engine (0741): the mode's own Hellforge, its "forge": nWhich 0 the stone and 1 the hammer, by their item codes (0 without one); and the
++// superuniques.txt name of its keeper ("" without one)
++extern "C" unsigned int IBLIS_ModModeForge(int nAct, int nWhich);
++extern "C" const char* IBLIS_ModModeForgeKeeper(int nAct);
+ // The mode of act nAct's waypoint panel (0710): the number page nPage's waypoints begin at, and its name's string key, or 0 for no such
+ // page (five at most). A mode that names none has one page.
+ extern "C" int IBLIS_ModModePage(int nAct, int nPage, const char** pszName);
