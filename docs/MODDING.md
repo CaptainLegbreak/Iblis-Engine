@@ -2445,6 +2445,7 @@ The manifest's `"dungeons"` (engine/patches/0706-dungeons-waypoints.patch) makes
 - `like` is the levels.txt `Name` of one of Diablo II's dungeons. The level has its special rooms (Act I's caves and crypts: the Den's hall, the Cave's way
   down, Coldcrow's and Bonebreak's rooms, the Mausoleum's chest; and since 0709 the Monastery's: the Barracks' forge, the Jail's and the Catacombs'
   waypoints and ways on), its monsters, their numbers and its bosses. `levels` are its monster levels.
+- A game mode's level that isn't in `"dungeons"` or an area takes its monsters' levels from its levels.txt row, `MonLvl1Ex` to `MonLvl3Ex`, in Normal too (0746).
 - The level still needs its row in levels.txt (the look, the size, the objects), in lvlmaze.txt, whose `Level` may name it, and in the act's `"levels"`.
 - Doors are Diablo II's: a door tile's style is the number of the `Vis` and `Warp` columns it uses. In a wilderness: piece 52 (the Den's) is `Vis5`/`Warp5` 2
   with file 0; piece 51 (the Cave's) is `Vis6`/`Warp6` 3 with file 1; the graveyard, 108, has the Crypt at `Vis0`/`Warp0` 6 and the Mausoleum at
