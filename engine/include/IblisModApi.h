@@ -501,6 +501,10 @@ typedef int (*IblisMonsterDropFn)(IblisMonsterDrop* pDrop);
 #define IBLIS_QUEST_PORTAL 11   /* the player opens a town portal at nX, nY (a scroll, a book or a skill, where one can be
                                    opened), before it is made; QuestTalkTaken keeps it from opening: the scroll or the
                                    cast is spent all the same (engine/patches/0647) */
+#define IBLIS_QUEST_MINUTE 12   /* the player has played a minute more of this game (1,500 of its frames, so none while it is
+                                   paused; the first a minute after he came in), at nX, nY (engine/patches/0648) */
+#define IBLIS_QUEST_STEP 13     /* the player has come onto a square a quest watches (QuestWatch), or to one sub-tile from it; nTargetX, nTargetY
+                                   the square's; again once he has left it (engine/patches/0649) */
 typedef struct IblisQuestEvent
 {
     int nSize;
@@ -1292,6 +1296,9 @@ typedef struct IblisEngine
     /* engine/patches/0643, from a worn.effect or worn.item behaviour asked for IBLIS_WORN_HIT: the hit steals nPercent of its physical damage as life, with
      * what his items steal and by the same rules. 1, or 0 outside a hit or for one that can't steal. */
     int (*WornLeech)(int nPercent);
+    /* engine/patches/0649, from a quest.event behaviour: a Diablo I square of level nLevelId watched in the event's game (IBLIS_QUEST_STEP), or with bOn 0 no
+     * longer. The last 64 are kept. 1 when done. */
+    int (*QuestWatch)(int nLevelId, int nSquareX, int nSquareY, int bOn);
 } IblisEngine;
 #define IBLIS_KIND_CHAMPION 4
 #define IBLIS_KIND_UNIQUE 8

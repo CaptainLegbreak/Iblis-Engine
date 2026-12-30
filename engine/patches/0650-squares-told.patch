@@ -1,0 +1,92 @@
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp
++++ b/Source/D2Client/UI/text.cpp
+@@ -2469,6 +2469,14 @@
+         IBLIS_D1RefreshCollisionAt(pPlayer ? UNITS_GetRoom(pPlayer) : 0, nLevelId);
+         return;
+     }
++    if (pPacket->nType == 120)
++    {
++        // Iblis Engine: squares of the level he is in changed by a mod's behaviour (D2Game/GAME/Clients.cpp, 0650): their collision
++        // redone on his side too, as for a square set
++        D2UnitStrc* pPlayer = CUNIT_GetPlayerUnit();
++        IBLIS_D1RefreshCollisionAt(pPlayer ? UNITS_GetRoom(pPlayer) : 0, (int)pPacket->dwParam);
++        return;
++    }
+     if (pPacket->nType == 118)
+     {
+         // Iblis Engine: a mod's quest on the quest log (D2Game/GAME/Clients.cpp; UI/QuestLog.cpp, 0511)
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp
++++ b/Source/D2Game/GAME/Clients.cpp
+@@ -1126,6 +1126,26 @@
+ // which drawing and collision read, takes the pillar and SOL, and the collision of that level's rooms in play is redone
+ #include "IblisD1Level.h"
+ extern "C" const IblisD1Level* IBLIS_ModD1Level(int nLevelId, unsigned int nGameSeed);
++// Iblis Engine: a level whose squares a mod's behaviour has changed (QuestLevelSquare, ObjectSetSquare); the behaviour done, each player who is in it is told
++// (event message 120, which 1.14d's server never sends; D2Client/UI/text.cpp), whose own rooms then take the walking bits too: till then a way opened
++// before him was a wall to his clicks (0650)
++static int gnIblisSquaresLevel;
++extern "C" void IBLIS_GameSquaresChanged(int nLevelId)
++{
++    gnIblisSquaresLevel = nLevelId;
++}
++extern "C" void IBLIS_GameSquaresTell(D2GameStrc* pGame)
++{
++    const int nLevelId = gnIblisSquaresLevel;
++    if (!nLevelId || !pGame)
++        return;
++    gnIblisSquaresLevel = 0;
++    const unsigned char nNone = 0;
++    for (int i = 0; i < 128; ++i)
++        for (D2UnitStrc* pUnit = pGame->pUnitList[0][i]; pUnit; pUnit = SUNIT_GetNextUnitFromList(pUnit))
++            if (UNITS_GetRoom(pUnit) && DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pUnit)) == nLevelId)
++                IBLIS_SendEventWithText(pUnit, 120, (unsigned int)nLevelId, &nNone, 1);
++}
+ static int IBLIS_QuestLevelSquareSide(void* pG, void* pA, int nLevelId, int nSquareX, int nSquareY, int nPillar, int nSol)
+ {
+     D2UnitStrc* pAt = (D2UnitStrc*)pA;
+@@ -1140,6 +1160,7 @@
+     for (D2DrlgLevelStrc* pLevel = pDrlg->pLevel; pLevel; pLevel = pLevel->pNextLevel)
+         if (pLevel->eLevelId == nLevelId)
+             IBLIS_D1RefreshCollision(pLevel);   // the rooms in play; the others take the squares when they are
++    IBLIS_GameSquaresChanged(nLevelId);
+     return 1;
+ }
+ // Iblis Engine: a mod's cinematic (0169): event message 107, which 1.14d's server never sends (D2Client/UI/text.cpp):
+@@ -1487,6 +1508,7 @@
+     IBLIS_ModQuestSetGame(0, 0);
+     if (bPlayer)
+         IBLIS_SkillUserEnd(apSaved);
++    IBLIS_GameSquaresTell(pGame);   // 0650
+ }
+ extern "C" __declspec(dllimport) int __cdecl wsprintfA(char*, const char*, ...);
+ extern "C" const char* IBLIS_ModWayInArt(int nPlace);   // Iblis Engine (0433)
+diff -ruN a/Source/D2Game/OBJECTS/ObjMode.cpp b/Source/D2Game/OBJECTS/ObjMode.cpp
+--- a/Source/D2Game/OBJECTS/ObjMode.cpp
++++ b/Source/D2Game/OBJECTS/ObjMode.cpp
+@@ -2419,6 +2419,8 @@
+ 
+ // a square's pillar and SOL (as Diablo's ObjSetMicro changes a piece: a door opened), and the walking, sight and
+ // missile bits of its four sub-tiles with them; units standing there keep their own bits
++extern "C" void IBLIS_GameSquaresChanged(int nLevelId);   // GAME/Clients.cpp (0650)
++extern "C" void IBLIS_GameSquaresTell(D2GameStrc* pGame);
+ static int IBLIS_ObjectSetSquareSide(void* pG, void* pO, int nSquareX, int nSquareY, int nPillar, int nSol)
+ {
+     D2UnitStrc* pObject = (D2UnitStrc*)pO;
+@@ -2437,6 +2439,7 @@
+         if (nMask)
+             COLLISION_SetMaskWithSize(UNITS_GetRoom(pObject), nX, nY, 1, nMask);
+     }
++    IBLIS_GameSquaresChanged(DUNGEON_GetLevelIdFromRoom(UNITS_GetRoom(pObject)));
+     return 1;
+ }
+ 
+@@ -2641,6 +2644,7 @@
+     IBLIS_SkillUserBegin(pGame, pPlayer, apSaved);   // the Skill item and User commands act for the player (0112)
+     const int nHandled = IBLIS_ModObjectOperate(apBehaviours[nRow], &tState, &tSide);
+     IBLIS_SkillUserEnd(apSaved);
++    IBLIS_GameSquaresTell(pGame);   // 0650
+     return nHandled;
+ }
+ 

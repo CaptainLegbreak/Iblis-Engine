@@ -3161,6 +3161,7 @@ static int QuestRise(const char* szObject);   // 0523
 static int QuestTreasure(const char* szTreasureClass);
 static int QuestMonsterKind();   // 0541
 static int QuestMonstersLeft(int nLevelId);
+static int QuestWatch(int nLevelId, int nSquareX, int nSquareY, int bOn);   // 0649
 static int QuestPanelTitle(const char* szQuest, const char* szTitleKey);
 static unsigned int QuestItemLaid(const char* szKey);   // 0351
 extern "C" int IBLIS_HitAttackerStat(const char* szStat);   // D2Game/UNIT/SUnitDmg.cpp (0359)
@@ -3487,6 +3488,7 @@ void LoadNatives(ModState& tState)
         tEngine.WornCharges = &IBLIS_WornCharges;   // 0640
         tEngine.SkillSight = &IBLIS_SkillSight;   // 0642
         tEngine.WornLeech = &IBLIS_WornLeech;   // 0643
+        tEngine.QuestWatch = &QuestWatch;   // 0649
         tEngine.QuestPlayerItem = &QuestPlayerItem;
         tEngine.QuestLevelSquare = &QuestLevelSquare;
         tEngine.QuestCinematic = &QuestCinematic;
@@ -9438,6 +9440,11 @@ extern "C" int IBLIS_ModPanelQuest(int nEntry, int* pnAct, int* pnSlot, const ch
 }
 // A mod's quest on the event's player's quest log, Diablo II's own (0511): its state, what the page says of it, and what
 // the page's last message button says again
+extern "C" int IBLIS_GameQuestWatch(void* pGame, int nLevelId, int nX, int nY, int bOn);   // D2Game/GAME/Clients.cpp
+static int QuestWatch(int nLevelId, int nSquareX, int nSquareY, int bOn)   // 0649
+{
+    return gpQuestSide && nLevelId > 0 ? IBLIS_GameQuestWatch(gpQuestSide->pGame, nLevelId, nSquareX, nSquareY, bOn) : 0;
+}
 static int QuestMonsterState(int nLevelId, const char* szMonster, const char* szState, int bSet)   // 0522
 {
     return gpQuestSide && gpQuestSide->pfnMonsterState && szMonster && *szMonster && szState && *szState && nLevelId > 0
@@ -11533,7 +11540,7 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
     const IblisItemUseSide* pOuterUser = gpItemUseSide;
     if (gpQuestSide && gpQuestSide->pUserSide)
         gpItemUseSide = static_cast<const IblisItemUseSide*>(gpQuestSide->pUserSide);
-    static const char* const aszNames[] = { "?", "enter", "kill", "pickup", "drop", "use", "object", "talk", "join", "menu" };
+    static const char* const aszNames[] = { "?", "enter", "kill", "pickup", "drop", "use", "object", "talk", "join", "menu", "trade", "portal", "minute", "step" };
     const std::string sWas = Initialising();
     for (const auto& pMod : State().aMods)   // load order
     {
@@ -11542,7 +11549,7 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
             if (tEntry.second.sKind != "quest.event" || tEntry.second.sMod != pMod->sId)
                 continue;
             if (State().bLog)
-                AppendFile(State().sBase + "ModLog.txt", "  quest.event " + std::string(aszNames[nEvent >= 1 && nEvent <= 9 ? nEvent : 0])
+                AppendFile(State().sBase + "ModLog.txt", "  quest.event " + std::string(aszNames[nEvent >= 1 && nEvent <= 13 ? nEvent : 0])
                     + " -> " + tEntry.first + "\r\n");
             Initialising() = tEntry.second.sMod;
             reinterpret_cast<IblisQuestEventFn>(tEntry.second.pfn)(&tEvent);
