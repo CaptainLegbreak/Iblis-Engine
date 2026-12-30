@@ -305,6 +305,7 @@ struct ModAct
     std::string sModeName;               // its "name"
     std::string asDifficulties[3] = { "Normal", "Nightmare", "Hell" };   // its "difficulties"
     bool bBaal = false;                  // its "unlock": "baal"
+    std::string aForge[3];               // its "forge" (0741): the stone's and the hammer's item codes, and the superunique who keeps it
     std::string sDiabloIn;               // its "diabloIn" (0739): the level of its own he waits in, not its Chaos Sanctuary
     std::vector<std::pair<int, std::string>> aPages;   // its "waypointPages" (0710): the number each begins at, and its name
     ModBounties tBounties;                             // its "bounties" (0712)
@@ -1822,6 +1823,17 @@ void ReadManifest(Mod& tMod)
                     if (pDiablo->eType != Json::String || pDiablo->sValue.empty())
                         Fail("The mod \"" + tMod.sId + "\": the act \"" + tAct.sId + "\": \"diabloIn\" is one of its levels, by its levels.txt Name.");
                     tAct.sDiabloIn = pDiablo->sValue;
+                }
+                if (const Json* pForge = pMode->Get("forge"))   // 0741
+                {
+                    const char* const aNames[3] = { "stone", "hammer", "keeper" };
+                    for (int i = 0; i < 3; ++i)
+                    {
+                        const Json* pWhich = pForge->eType == Json::Object ? pForge->Get(aNames[i]) : nullptr;
+                        if (!pWhich || pWhich->eType != Json::String || pWhich->sValue.empty() || (i < 2 && pWhich->sValue.size() > 4))
+                            Fail("The mod \"" + tMod.sId + "\": the act \"" + tAct.sId + "\": \"forge\" is { \"stone\": an item's code, \"hammer\": a weapon's code, \"keeper\": a superuniques.txt row }.");
+                        tAct.aForge[i] = pWhich->sValue;
+                    }
                 }
                 if (const Json* pPages = pMode->Get("waypointPages"))   // 0710
                 {
@@ -11245,6 +11257,32 @@ extern "C" int IBLIS_ModModeDiabloLevel(int nAct)
                 return nLevelId;
             }
     return 0;
+}
+// The Hellforge of the mode act nAct is ("forge"; engine/patches/0741): nWhich 0 its stone and 1 its hammer, as the item tables keep a code, 0 without
+// one
+extern "C" unsigned int IBLIS_ModModeForge(int nAct, int nWhich)
+{
+    int nAt = 5;
+    for (const auto& pMod : State().aMods)
+        for (const ModAct& tAct : pMod->aActs)
+            if (nAt++ == nAct && !tAct.aForge[0].empty())
+            {
+                const std::string& s = tAct.aForge[nWhich];
+                unsigned int nCode = 0;
+                for (size_t i = 0; i < 4; ++i)
+                    nCode |= (unsigned int)(unsigned char)(i < s.size() ? s[i] : ' ') << (8 * i);
+                return nCode;
+            }
+    return 0;
+}
+extern "C" const char* IBLIS_ModModeForgeKeeper(int nAct)   // the superunique who drops its hammer, by his superuniques.txt name
+{
+    int nAt = 5;
+    for (const auto& pMod : State().aMods)
+        for (const ModAct& tAct : pMod->aActs)
+            if (nAt++ == nAct)
+                return tAct.aForge[2].c_str();
+    return "";
 }
 // The act (5 and up) of the game mode with an "acts" id (0712)
 static int ModeActByName(const std::string& sId)
