@@ -1,0 +1,92 @@
+diff -ruN a/Source/D2Game/SKILLS/SkillNec.cpp b/Source/D2Game/SKILLS/SkillNec.cpp
+--- a/Source/D2Game/SKILLS/SkillNec.cpp
++++ b/Source/D2Game/SKILLS/SkillNec.cpp
+@@ -5824,6 +5824,47 @@
+ }
+ static const int gbIblisSrvDo187 = (SKILLS_RegisterSrvDoFunction(187, &SKILLS_IblisSrvDo187_Shot), 1);
+ 
++// Iblis Engine (engine/patches/0637, on its own since 0644): he springs back next frame, nFar sub-tiles straight away from the spot nFromX, nFromY
++// (0644) with bAnyWay to a side of it, an eighth of a turn or a quarter, when there is more room that way: no wall, thing or unit in it
++void IBLIS_SpringBack(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nFromX, int nFromY, int nFar, int bAnyWay)
++{
++    const int nX = CLIENTS_GetUnitX(pUnit), nY = CLIENTS_GetUnitY(pUnit);
++    int nDX = nX - nFromX, nDY = nY - nFromY;
++    D2ActiveRoomStrc* pRoom = bAnyWay ? UNITS_GetRoom(pUnit) : 0;
++    if (pRoom && (nDX || nDY))
++    {
++        // by eighths of a turn: none, one to either side, two to either side
++        static const int aTurns[5][2] = { { 256, 0 }, { 181, 181 }, { 181, -181 }, { 0, 256 }, { 0, -256 } };
++        const int nBackX = nDX * 16, nBackY = nDY * 16, nSize = UNITS_GetUnitSizeX(pUnit);
++        int nBest = -1;
++        for (int i = 0; i < 5 && nBest < nFar; ++i)
++        {
++            const int nWayX = (nBackX * aTurns[i][0] - nBackY * aTurns[i][1]) / 256, nWayY = (nBackX * aTurns[i][1] + nBackY * aTurns[i][0]) / 256;
++            int nLong = 0, nRoom = 1;
++            while (nLong * nLong < nWayX * nWayX + nWayY * nWayY)
++                ++nLong;
++            for (int n = 2; nLong > 0 && n <= nFar; nRoom = n++)   // from past his own feet
++                if (COLLISION_CheckMaskWithSize(pRoom, nX + (2 * n * nWayX + (nWayX < 0 ? -nLong : nLong)) / (2 * nLong), nY + (2 * n * nWayY + (nWayY < 0 ? -nLong : nLong)) / (2 * nLong), nSize, 0x1D09))   // all but players, himself one of them
++                    break;
++            if (nRoom <= nBest)
++                continue;
++            nBest = nRoom;
++            nDX = nWayX;
++            nDY = nWayY;
++        }
++    }
++    int nLong = 0;
++    while (nLong * nLong < nDX * nDX + nDY * nDY)
++        ++nLong;
++    if (nLong > 0)
++        if (IblisHunt* p = IBLIS_HuntNew(pGame, pUnit, 1, nSkillId, nSkillLevel))
++        {
++            p->bBack = 1;
++            p->nX = nX + (2 * nFar * nDX + (nDX < 0 ? -nLong : nLong)) / (2 * nLong);
++            p->nY = nY + (2 * nFar * nDY + (nDY < 0 ? -nLong : nLong)) / (2 * nLong);
++        }
++}
++
+ int __fastcall SKILLS_IblisSrvDo186_ShotAndBack(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel)
+ {
+     D2SkillsTxt* pTxt = SKILLS_GetSkillsTxtRecord(nSkillId);
+@@ -5837,17 +5878,7 @@
+     int nShotX = 0, nShotY = 0;
+     if (nRange <= 0 && nFar > 0 && D2GAME_GetXAndYFromTargetUnit(pGame, pUnit, &nShotX, &nShotY))
+     {
+-        const int nX = CLIENTS_GetUnitX(pUnit), nY = CLIENTS_GetUnitY(pUnit), nDX = nX - nShotX, nDY = nY - nShotY;
+-        int nLong = 0;
+-        while (nLong * nLong < nDX * nDX + nDY * nDY)
+-            ++nLong;
+-        if (nLong > 0)
+-            if (IblisHunt* p = IBLIS_HuntNew(pGame, pUnit, 1, nSkillId, nSkillLevel))
+-            {
+-                p->bBack = 1;
+-                p->nX = nX + (2 * nFar * nDX + (nDX < 0 ? -nLong : nLong)) / (2 * nLong);
+-                p->nY = nY + (2 * nFar * nDY + (nDY < 0 ? -nLong : nLong)) / (2 * nLong);
+-            }
++        IBLIS_SpringBack(pGame, pUnit, nSkillId, nSkillLevel, nShotX, nShotY, nFar, 0);
+         return 1;
+     }
+     D2UnitStrc* pNear = nRange > 0 && nFar > 0 ? IBLIS_HuntNearest(pGame, pUnit, 0, CLIENTS_GetUnitX(pUnit), CLIENTS_GetUnitY(pUnit), nRange) : 0;
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp
++++ b/Source/D2Game/SKILLS/Skills.cpp
+@@ -4997,7 +4997,18 @@
+     }
+     else if (pDoFunc)
+     {
++        // Iblis Engine (engine/patches/0644): skills.txt `SpringBack`: a player who strikes a unit with the skill springs that many sub-tiles back from where it
++        // stood, or to a side where there is more room, whether or not the blow lands
++        static int nSpringBack = -2;
++        if (nSpringBack == -2)
++            nSpringBack = IBLIS_ModColumnId("skills", "springback");
++        const int nSpring = nSpringBack >= 0 && bLivingUnit && !bItemEffect && pUnit->dwUnitType == UNIT_PLAYER ? IBLIS_ModColumnInt(nSpringBack, nSkillId, 0) : 0;
++        D2UnitStrc* pStruck = nSpring > 0 ? SUNIT_GetTargetUnit(pGame, pUnit) : 0;
++        const int nStruckX = pStruck ? CLIENTS_GetUnitX(pStruck) : 0, nStruckY = pStruck ? CLIENTS_GetUnitY(pStruck) : 0;
+         nResult = pDoFunc(pGame, pUnit, nSkillId, nSkillLevel);
++        extern void IBLIS_SpringBack(D2GameStrc* pGame, D2UnitStrc* pUnit, int nSkillId, int nSkillLevel, int nFromX, int nFromY, int nFar, int bAnyWay);   // SkillNec.cpp
++        if (pStruck && nResult && !SUNIT_IsDead(pUnit))
++            IBLIS_SpringBack(pGame, pUnit, nSkillId, nSkillLevel, nStruckX, nStruckY, nSpring, 1);
+         extern void IBLIS_HomingShots(D2GameStrc* pGame, D2UnitStrc* pUnit);   // SkillNec.cpp
+         if (nResult && bLivingUnit && !bItemEffect && nDoFunc != 48 && (!nSkillId || SKILLS_CHECK_FLAG(pSkillsTxtRecord, SKILLSFLAGINDEX_DECQUANT)))
+             IBLIS_HomingShots(pGame, pUnit);   // Iblis Engine (0478): an attack or a skill that uses up an arrow; a stream (48) does it for each of its own

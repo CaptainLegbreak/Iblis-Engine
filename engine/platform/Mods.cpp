@@ -123,6 +123,7 @@ struct ModClass
     bool bNoSkillPoints = false;
     int nBelt = -1;                // "belt": the belts.txt row (0 to 6) used while no belt is worn, -1 Diablo II's (0082)
     bool bTownWalk = false;        // "townWalk": true: in a town it walks, never runs (Diablo has no run) (0308)
+    bool bKnockArt = false;        // "knockbackArt": true: it has drawings of its own (KB) for being thrown back (0638)
     int nTownWalkStep = 0;         // "townWalkStep", "townRunStep": ms a step of 2 x 2 sub-tiles takes walking and
     int nTownRunStep = 0;          // running in a town whose place sets none (Diablo II's towns); 0 for Diablo II's (0439)
     int aMirrorModes[2] = {0, 0};  // "mirrorModes": the player modes drawing D2R's two Mirrored Blades swings, 0 none (0278)
@@ -3090,6 +3091,12 @@ void ReadManifest(Mod& tMod)
                     Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"townWalk\" that isn't true or false.");
                 tClass.bTownWalk = pTownWalk->bValue;
             }
+            if (const Json* pKnockArt = tItem.Get("knockbackArt"))   // (0638)
+            {
+                if (pKnockArt->eType != Json::Bool)
+                    Fail("The mod \"" + tMod.sId + "\": the class \"" + tClass.sName + "\" has a \"knockbackArt\" that isn't true or false.");
+                tClass.bKnockArt = pKnockArt->bValue;
+            }
             for (const char* szKey : {"townWalkStep", "townRunStep"})   // (0439)
                 if (const Json* pStep = tItem.Get(szKey))
                 {
@@ -3678,6 +3685,9 @@ extern "C" int IBLIS_CubeItemIsA(unsigned int nItemId, const char* szTypeCode); 
 extern "C" int IBLIS_CubeTemper(const IblisTemper* pTemper);
 extern "C" int IBLIS_WornHeal(int nLife, int nMana);   // D2Game/UNIT/SUnitDmg.cpp (0505)
 extern "C" int IBLIS_WornStun(int nFrames);
+extern "C" int IBLIS_WornPoison(int nDamage, int nFrames);   // 0639
+extern "C" int IBLIS_WornLeech(int nPercent);   // 0643
+extern "C" int IBLIS_WornCharges(const char* szState, const char* szSkill, int nAdd, int nMost, int nFrames);   // 0640
 extern "C" int IBLIS_WornDestroy(void);
 extern "C" int IBLIS_WornBegin(void* pGame, unsigned int nPlayerId, int nTargetType, unsigned int nTargetId, const char* szStat,
     int* anValues, int nMax, int* pbUndead, int* pbDemon);   // D2Game/SKILLS/Skills.cpp (0292), to IBLIS_SkillWears
@@ -3739,6 +3749,8 @@ extern "C" int IBLIS_UserTravel(int nLevelId);   // the same (0540)
 extern "C" int IBLIS_UserRespec();
 extern "C" int IBLIS_WornSideBlows(int nPercent, int nToHit);   // 0624
 extern "C" int IBLIS_SkillRaise(int nX, int nY, int nRange, int nLifePercent, int nManaPercent, int* pnUnitType, unsigned int* pnUnitId, int* pnX, int* pnY);   // 0628
+extern "C" int IBLIS_SkillAllies(int nRange, IblisFoundUnit* aUnits, int nMax);   // 0632
+extern "C" int IBLIS_SkillSight(int nX, int nY, int nRange, int* pnX, int* pnY);   // 0642
 extern "C" int IBLIS_ObjectReset(int nSquareX, int nSquareY);   // 0116
 extern "C" int IBLIS_ObjectSound(const char* szSound);   // 0175
 static int QuestExitSet(int nLevelId, int nExit, int nTargetLevelId);   // 0118
@@ -4106,6 +4118,11 @@ void LoadNatives(ModState& tState)
         tEngine.UserRespec = &IBLIS_UserRespec;
         tEngine.WornSideBlows = &IBLIS_WornSideBlows;   // 0624
         tEngine.SkillRaise = &IBLIS_SkillRaise;   // 0628
+        tEngine.SkillAllies = &IBLIS_SkillAllies;   // 0632
+        tEngine.WornPoison = &IBLIS_WornPoison;   // 0639
+        tEngine.WornCharges = &IBLIS_WornCharges;   // 0640
+        tEngine.SkillSight = &IBLIS_SkillSight;   // 0642
+        tEngine.WornLeech = &IBLIS_WornLeech;   // 0643
         tEngine.QuestTimer = &QuestTimer;   // 0544
         tEngine.QuestSpawnAt = &QuestSpawnAt;
         tEngine.QuestMonster = &QuestMonster;
@@ -5202,6 +5219,13 @@ extern "C" int IBLIS_ModClassTownWalk(int nClass)
 {
     const ModClass* pClass = ModClassAt(nClass);
     return pClass && pClass->bTownWalk ? 1 : 0;
+}
+
+// Whether a class has drawings of its own for being thrown back ("knockbackArt": true); Diablo II's classes take their get-hit's (0638)
+extern "C" int IBLIS_ModClassKnockArt(int nClass)
+{
+    const ModClass* pClass = ModClassAt(nClass);
+    return pClass && pClass->bKnockArt ? 1 : 0;
 }
 
 // A class's step in a town whose place sets none ("townWalkStep", "townRunStep", 0439): the milliseconds a step of 2 x 2
@@ -7405,6 +7429,10 @@ static const char* const kIntColumns[][2] = {
     { "monstats", "shieldblockoverride" },    // 0218: 1 blocks without a shield, 2 never blocks
     { "difficultylevels", "monsterfireenchantexplosiondamagepercent" },   // 0219: the part of a Fire Enchanted explosion
     { "skills", "localdelay" },               // 0220: the skill's own cooldown, in frames
+    { "skills", "defenseignored" },           // 0636: the percent of a unit's defense the skill's missiles pass over
+    { "skills", "dashon" },                   // 0645: how far a player dashes to an enemy with the skill, and on to the next, in sub-tiles
+    { "skills", "springback" },               // 0644: how many sub-tiles a player springs back from the unit he struck with the skill
+    { "skills", "levdefenseignored" },        // 0636: and more for each level after the first
     { "skills", "localdelaylevel" },          // 0474: the frames that each level after the first takes off it
     { "monstats", "bombskill" },              // 0491: a pet with Totem's AI that goes to an enemy and bursts with this skill (its Id) of its owner's
     { "monstats", "fetchgold" },              // 0474: a pet with Totem's AI fetches gold for its owner from this far
@@ -7430,6 +7458,7 @@ static const char* const kIntColumns[][2] = {
     { "skills", "missilespread" },   // 0298: how far apart a line of missiles is laid, one where the skill is aimed
     { "skills", "keepcursorstateonkill" },    // 0236: a kill while the button is held keeps the button's state
     { "monstats2", "knockdist" },   // 0603: a blow that knocks back throws it so many sub-tiles, drawn with its get-hit animation
+    { "monstats2", "riseswhole" },   // 0634: first seen in mode S1, it plays it from the first frame
     { "monstats2", "spawnuniquestate" },      // 0230: a state every monster of the class gets when it spawns (D2R's SpawnUniqueMod hidedead)
     { "monstats", "numunderlings" },          // 0242: a bound summoner's underlings, at most (monpet numunderlingcalc)
     { "monstats", "bindminlevel" },           // 0226: Bind Demon's least base level for the monster, any quality
@@ -7527,6 +7556,7 @@ static const char* const kStrColumns[][2] = {
     { "skills", "passiveitype5" },  // 0605
     { "skills", "passiveitype6" },  // 0605
     { "skills", "throughstat" },    // 0604
+    { "skills", "petraises" },      // 0635
     { "skills", "surestat" },       // 0299
     { "states", "arrowmissile" },   // 0600
     { "states", "unseen" },         // 0601
@@ -7534,6 +7564,7 @@ static const char* const kStrColumns[][2] = {
     { "states", "shieldaway" },     // 0613
     { "states", "lightramp" },      // 0619
     { "states", "deathmissile" },   // 0622
+    { "skills", "dashcharges" },    // 0645: the state whose charges the skill spends, one more strike for each
     { "states", "dashmissile" },    // 0625
     { "monstats", "consumestat1" }, { "monstats", "consumepar1" }, { "monstats", "consumecalc1" },
     { "monstats", "consumestat2" }, { "monstats", "consumepar2" }, { "monstats", "consumecalc2" },
