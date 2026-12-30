@@ -121,6 +121,13 @@ mods use a versioned C interface (§4), and a multiplayer game locks every playe
   (the same as `=1.2`). A `requires` entry is a mod id, or `{ "id": ..., "version": range }`. A versioned
   requirement needs the other mod to have a manifest.
 - `optional` mods load before this one when the profile has them; nothing happens when it doesn't.
+- `replaces` lists the mods whose place this one takes, such as the two it was made of: `"replaces": [ "iblis-unearthed" ]` (0743,
+  engine/platform/Mods.cpp).
+  - A profile that still lists one of them leaves it out, whether it is in `Mods/` or not, and what another mod requires of it this one gives.
+  - A character's `.state` of it is read as this mod's until this one has written its own; the old file stays. He isn't told that a mod is gone.
+  - The shared stash and the trophy case of the load order with the old mods become this load order's.
+  - A setting that was set for it (`-modsetting`) holds for this mod's of the same id.
+  - Rows are kept by name ("Row numbers"), so the new mod's tables should name them as the old ones did, in the same order.
 - A mod with no `manifest.json` is a classic mod: no rules, and nothing can require a version of it.
 - `kind` is `gameplay` (the default), `visual` (art, sound, UI only: no effect on the simulation) or `server`
   (server-side only). It decides what the multiplayer lock checks (below).
