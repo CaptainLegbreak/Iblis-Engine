@@ -1,0 +1,24 @@
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-30 00:01:57.036403647 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-30 00:01:54.128751736 -0800
+@@ -2424,7 +2424,7 @@
+         IBLIS_StartEnding((int)(pPacket->dwParam & 0xFFFF), (int)(pPacket->dwParam >> 16), pBytes[0] | (pBytes[1] << 8), pBytes[2] | (pBytes[3] << 8));
+         return;
+     }
+-    if (pPacket->nType == 120)
++    if (pPacket->nType == 121)   // 120 is the vault's (0542), below: until 0742 both had it, and the vault opened as his own stash
+     {
+         // Iblis Engine: a world boss (D2Game/GAME/Clients.cpp, 0713): what everyone is told, a sound, and the automap's line from now on
+         const unsigned char* pBytes = (const unsigned char*)pPacket->szText;
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-30 00:01:57.155370638 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-30 00:01:54.130062275 -0800
+@@ -1487,7 +1487,7 @@
+     for (int i = 0; i < 128; ++i)
+         for (D2UnitStrc* pPlayer = pGame->pUnitList[0][i]; pPlayer; pPlayer = SUNIT_GetNextUnitFromList(pPlayer))
+             if (pPlayer->nAct == nAct && (!pOnly || pOnly == pPlayer))
+-                IBLIS_SendEventWithText(pPlayer, 120, (unsigned int)(nTold & 0xFFFF) | ((unsigned int)(nMap & 0xFFFF) << 16), aBytes, 2);
++                IBLIS_SendEventWithText(pPlayer, 121, (unsigned int)(nTold & 0xFFFF) | ((unsigned int)(nMap & 0xFFFF) << 16), aBytes, 2);
+ }
+ // once a second for each player in the game
+ static void IBLIS_WorldBossTick(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2ActiveRoomStrc* pRoom)
