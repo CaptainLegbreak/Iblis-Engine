@@ -2122,7 +2122,7 @@ would have, each 10 to 1000. The campaign's Diablo isn't touched.
 number of packs is still `MonDen`'s. The merged table in ModMerged doesn't show these columns.
 
 **Stronger or weaker enemies in a level** (engine/patches/0749-level-monsters.patch): more columns of the engine's own in levels.txt, each with an `(N)` and an `(H)`
-of its own, in percent (1 to 1000; blank or 0 changes nothing). `LifePercent` is the life of the enemies that are no boss kinds (monstats.txt `boss` or `primeevil`),
+of its own, in percent (1 to 1000; blank or 0 changes nothing). `LifePercent` is the life of the enemies that are no boss kinds (monstats.txt `boss` or `noRatio`),
 champions and superuniques of ordinary kinds included, and `DamagePercent` the damage of every kind they do while they stand in the level. `BossLifePercent` is the
 life of the boss kinds. Life is settled where a monster is made. Experience and treasure stay; what is on a player's side isn't touched.
 
