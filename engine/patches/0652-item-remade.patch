@@ -1,0 +1,155 @@
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp
++++ b/Source/D2Game/ITEMS/ItemMode.cpp
+@@ -5961,6 +5961,104 @@
+     return 1;
+ }
+ 
++// Iblis Engine 0652: an item stored in the player's inventory made again where it lies with its powers, sockets and what is
++// in them kept: as another base (nItemId, or -1 for its own), as the cube's upgrades make it (PLRTRADE_CreateCubeOutputs,
++// output flag "mod"), its own numbers rolled again; and with its magic prefix (nBest 1) or suffix (2) at its highest roll.
++// The new item's id, or 0
++#include "D2PropertiesTxt.h"
++#include "D2GameRecords.h"
++D2MagicAffixTxt* __stdcall DATATBLS_GetMagicAffixTxtRecord(int nId);
++unsigned short __stdcall ITEMS_GetPrefixId(D2UnitStrc* pItem, int nPrefixNo);
++unsigned short __stdcall ITEMS_GetSuffixId(D2UnitStrc* pItem, int nSuffixNo);
++static int ITEMMODE_IblisBestStat(D2StatListStrc* pList, D2UnitStrc* pItem, int nStat, int nLayer, int nMax)
++{
++    if (nStat < 0 || nStat >= sgptDataTables->nItemStatCostTxtRecordCount)
++        return 0;
++    const int nBest = nMax << sgptDataTables->pItemStatCostTxt[nStat].nValShift;
++    for (int i = 0; i < pList->Stats.nStatCount; ++i)
++        if (pList->Stats.pStat[i].nStat == nStat && pList->Stats.pStat[i].nLayer == (unsigned short)nLayer)
++        {
++            if (pList->Stats.pStat[i].nValue < nBest)
++                STATLIST_SetBaseStat2(pList, nStat, nBest, (unsigned short)nLayer, pItem);
++            return 1;
++        }
++    return 0;
++}
++static int ITEMMODE_IblisBestAffix(D2UnitStrc* pItem, int bSuffix)
++{
++    D2StatListStrc* pList = STATLIST_GetStatListFromUnitStateOrFlag(pItem, 0, 0x40);
++    const int nId = ITEMS_GetItemQuality(pItem) != ITEMQUAL_MAGIC ? 0 : bSuffix ? ITEMS_GetSuffixId(pItem, 0) : ITEMS_GetPrefixId(pItem, 0);
++    D2MagicAffixTxt* pAffix = nId ? DATATBLS_GetMagicAffixTxtRecord(nId) : 0;
++    if (!pList || !pAffix)
++        return 0;
++    int nDone = 0;
++    for (int m = 0; m < 3; ++m)
++    {
++        const D2PropertyStrc& tProperty = pAffix->pProperties[m];
++        if (tProperty.nProperty < 0 || tProperty.nProperty >= sgptDataTables->nPropertiesTxtRecordCount || tProperty.nMin >= tProperty.nMax)
++            continue;
++        const D2PropertiesTxt& tTxt = sgptDataTables->pPropertiesTxt[tProperty.nProperty];
++        for (int k = 0; k < 7; ++k)   // the properties.txt functions that roll one number between min and max
++            switch (tTxt.nFunc[k])
++            {
++            case 1: case 2: case 3: case 4:
++                nDone |= ITEMMODE_IblisBestStat(pList, pItem, tTxt.wStat[k], tProperty.nLayer, tProperty.nMax);
++                break;
++            case 5:
++                nDone |= ITEMMODE_IblisBestStat(pList, pItem, STAT_MINDAMAGE, 0, tProperty.nMax);
++                ITEMMODE_IblisBestStat(pList, pItem, STAT_SECONDARY_MINDAMAGE, 0, tProperty.nMax);
++                ITEMMODE_IblisBestStat(pList, pItem, STAT_ITEM_THROW_MINDAMAGE, 0, tProperty.nMax);
++                break;
++            case 6:
++                nDone |= ITEMMODE_IblisBestStat(pList, pItem, STAT_MAXDAMAGE, 0, tProperty.nMax);
++                ITEMMODE_IblisBestStat(pList, pItem, STAT_SECONDARY_MAXDAMAGE, 0, tProperty.nMax);
++                ITEMMODE_IblisBestStat(pList, pItem, STAT_ITEM_THROW_MAXDAMAGE, 0, tProperty.nMax);
++                break;
++            case 7:
++                nDone |= ITEMMODE_IblisBestStat(pList, pItem, STAT_ITEM_MAXDAMAGE_PERCENT, 0, tProperty.nMax);
++                ITEMMODE_IblisBestStat(pList, pItem, STAT_ITEM_MINDAMAGE_PERCENT, 0, tProperty.nMax);
++                break;
++            }
++    }
++    return nDone;
++}
++extern "C" unsigned int IBLIS_ItemRemadeFlat(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem, int nItemId, int nBest)
++{
++    if (!pGame || !pUnit || !pItem || pItem->dwUnitType != UNIT_ITEM || !pUnit->pInventory || pItem->dwAnimMode != IMODE_STORED
++        || ITEMS_GetInventoryPage(pItem) != 0 || !INVENTORY_CompareWithItemsParentInventory(pUnit->pInventory, pItem))
++        return 0;
++    const int nX = sub_E03_ItemGetUnitX(pItem), nY = sub_E03_ItemGetUnitY(pItem);
++    ITEMS_SetInvPage(pItem, 255);
++    UNITS_ChangeAnimMode(pItem, IMODE_ONCURSOR);
++    D2UnitStrc* pNewItem = ITEMS_Duplicate(pGame, pItem, 0, 1);
++    UNITS_ChangeAnimMode(pItem, IMODE_STORED);
++    ITEMS_SetInvPage(pItem, 0);
++    if (!pNewItem)
++        return 0;
++    if (nItemId >= 0)
++    {
++        pNewItem->dwClassId = nItemId;
++        D2GAME_InitItemStats(pGame, &pNewItem, 0, 0);
++        const int nMost = STATLIST_UnitGetStatValue(pNewItem, STAT_MAXDURABILITY, 0);   // whole, as the cube's "rep" leaves it
++        if (nMost > 0)
++            STATLIST_SetUnitStat(pNewItem, STAT_DURABILITY, nMost, 0);
++    }
++    if (nBest && !ITEMMODE_IblisBestAffix(pNewItem, nBest == 2))
++    {
++        SUNIT_RemoveUnit(pGame, pNewItem);
++        return 0;
++    }
++    UNITS_ChangeAnimMode(pNewItem, IMODE_ONCURSOR);
++    ITEMMODE_RemoveItemAndNotify(pGame, pUnit, pItem);
++    ITEMS_SetInvPage(pNewItem, 0);
++    const unsigned int nNewId = pNewItem->dwUnitId;
++    if (D2GAME_PlaceItem(".\\ITEMS\\ItemMode.cpp", __LINE__, pGame, pUnit, nNewId, nX, nY, 0, 1, 0)
++        || D2GAME_PlaceItem(".\\ITEMS\\ItemMode.cpp", __LINE__, pGame, pUnit, nNewId, 0, 0, 1, 1, 0))
++        return nNewId;
++    ITEMMODE_DropCursorItem(pGame, pUnit, nNewId);
++    return nNewId;
++}
++
+ // 0x00562F30
+ int __fastcall ITEMMODE_RecoverCorpseItems(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pCorpse)
+ {
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp
++++ b/Source/D2Game/SKILLS/Skills.cpp
+@@ -4014,6 +4014,43 @@
+     return 0;
+ }
+ 
++// Iblis Engine 0652: one of the player's items made a tier up or with an affix at its best (ItemMode.cpp
++// IBLIS_ItemRemadeFlat); the new item's id, or 0
++extern "C" unsigned int IBLIS_ItemRemadeFlat(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem, int nItemId, int nBest);
++static D2UnitStrc* IBLIS_UserOwnItem(unsigned int nItemId)
++{
++    if (!gpIblisSkillUnit || !gpIblisSkillGame || !gpIblisSkillUnit->pInventory)
++        return 0;
++    for (D2UnitStrc* pItem = INVENTORY_GetFirstItem(gpIblisSkillUnit->pInventory); pItem; pItem = INVENTORY_GetNextItem(pItem))
++        if (pItem->dwUnitType == UNIT_ITEM && pItem->dwUnitId == nItemId)
++            return pItem;
++    return 0;
++}
++extern "C" unsigned int IBLIS_UserItemUpgrade(unsigned int nItemId)
++{
++    D2UnitStrc* pItem = IBLIS_UserOwnItem(nItemId);
++    D2ItemsTxt* pOld = pItem ? DATATBLS_GetItemsTxtRecord(pItem->dwClassId) : 0;
++    if (!pOld)
++        return 0;
++    const unsigned int dwNext = pOld->dwCode == pOld->dwNormCode ? pOld->dwUberCode : pOld->dwCode == pOld->dwUberCode ? pOld->dwUltraCode : 0;
++    int nClassId = -1;
++    D2ItemsTxt* pNew = dwNext && dwNext != 0x20202020 && dwNext != pOld->dwCode ? DATATBLS_GetItemRecordFromItemCode(dwNext, &nClassId) : 0;
++    if (!pNew || nClassId < 0 || pOld->nInvWidth != pNew->nInvWidth || pOld->nInvHeight != pNew->nInvHeight)
++        return 0;
++    if (pItem == gpIblisSkillItemTarget)
++        gpIblisSkillItemTarget = 0;
++    return IBLIS_ItemRemadeFlat(gpIblisSkillGame, gpIblisSkillUnit, pItem, nClassId, 0);
++}
++extern "C" unsigned int IBLIS_UserItemBestAffix(unsigned int nItemId, int bSuffix)
++{
++    D2UnitStrc* pItem = IBLIS_UserOwnItem(nItemId);
++    if (!pItem)
++        return 0;
++    if (pItem == gpIblisSkillItemTarget)
++        gpIblisSkillItemTarget = 0;
++    return IBLIS_ItemRemadeFlat(gpIblisSkillGame, gpIblisSkillUnit, pItem, -1, bSuffix ? 2 : 1);
++}
++
+ // the player moved to a square of his Diablo I level (2 x 2 sub-tiles from its corner), the nearest free place to it
+ extern "C" int IBLIS_UserTeleport(int nSquareX, int nSquareY)
+ {

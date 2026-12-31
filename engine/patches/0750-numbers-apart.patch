@@ -1,0 +1,66 @@
+diff -ruN a/Source/D2Client/UI/text.cpp b/Source/D2Client/UI/text.cpp
+--- a/Source/D2Client/UI/text.cpp	2026-12-30 21:37:52.787385438 -0800
++++ b/Source/D2Client/UI/text.cpp	2026-12-30 21:37:50.080578223 -0800
+@@ -2424,7 +2424,7 @@
+         IBLIS_StartEnding((int)(pPacket->dwParam & 0xFFFF), (int)(pPacket->dwParam >> 16), pBytes[0] | (pBytes[1] << 8), pBytes[2] | (pBytes[3] << 8));
+         return;
+     }
+-    if (pPacket->nType == 121)   // 120 is the vault's (0542), below: until 0742 both had it, and the vault opened as his own stash
++    if (pPacket->nType == 201)   // this and the vault's (0542, 200) have a range of their own (0750); 120 is a level's squares' (0650)
+     {
+         // Iblis Engine: a world boss (D2Game/GAME/Clients.cpp, 0713): what everyone is told, a sound, and the automap's line from now on
+         const unsigned char* pBytes = (const unsigned char*)pPacket->szText;
+@@ -2555,7 +2555,7 @@
+         IBLIS_InvSetAdvStashCount(pPacket->dwParam);   // Iblis Engine: an advanced stash slot's count (UI/inv.cpp, 0210)
+         return;
+     }
+-    if (pPacket->nType == 120)
++    if (pPacket->nType == 200)
+     {
+         IBLIS_InvSetVault(pPacket->dwParam);   // Iblis Engine: the stash about to open is the vault (UI/inv.cpp, 0542)
+         return;
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp	2026-12-30 21:37:52.790996972 -0800
++++ b/Source/D2Game/GAME/Clients.cpp	2026-12-30 21:37:38.530364025 -0800
+@@ -1518,7 +1518,7 @@
+     for (int i = 0; i < 128; ++i)
+         for (D2UnitStrc* pPlayer = pGame->pUnitList[0][i]; pPlayer; pPlayer = SUNIT_GetNextUnitFromList(pPlayer))
+             if (pPlayer->nAct == nAct && (!pOnly || pOnly == pPlayer))
+-                IBLIS_SendEventWithText(pPlayer, 121, (unsigned int)(nTold & 0xFFFF) | ((unsigned int)(nMap & 0xFFFF) << 16), aBytes, 2);
++                IBLIS_SendEventWithText(pPlayer, 201, (unsigned int)(nTold & 0xFFFF) | ((unsigned int)(nMap & 0xFFFF) << 16), aBytes, 2);
+ }
+ // once a second for each player in the game
+ static void IBLIS_WorldBossTick(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2ActiveRoomStrc* pRoom)
+@@ -1741,7 +1741,7 @@
+ }
+ static int IBLIS_QuestTimerSide(void* pG, void* pP, int nFrames, int nTag)
+ {
+-    return pG && pP ? IBLIS_QuestTimerSet((D2GameStrc*)pG, (D2UnitStrc*)pP, 12, nTag, nFrames) : 0;   // IBLIS_QUEST_TIMER; 11 until 0744, which is a town portal's (0647)
++    return pG && pP ? IBLIS_QuestTimerSet((D2GameStrc*)pG, (D2UnitStrc*)pP, 100, nTag, nFrames) : 0;   // IBLIS_QUEST_TIMER, in a range of its own (0750); 11 until 0744, which is a town portal's (0647)
+ }
+ // Each frame of the game (GAME/Game.cpp), once its units have been brought up to date
+ extern "C" void IBLIS_QuestTimersUpdate(D2GameStrc* pGame)
+@@ -1882,7 +1882,7 @@
+         pBy = pAttacker;
+     if (pBy && pBy->dwUnitType == UNIT_MONSTER && AIGENERAL_GetMinionOwner(pBy))
+         pBy = AIGENERAL_GetMinionOwner(pBy);
+-    IBLIS_QuestTimerSet(pGame, pPlayer, 13, -1, 1, pBy && pBy->dwUnitType == UNIT_PLAYER ? pBy->dwUnitId : 0);
++    IBLIS_QuestTimerSet(pGame, pPlayer, 101, -1, 1, pBy && pBy->dwUnitType == UNIT_PLAYER ? pBy->dwUnitId : 0);
+     return 1;
+ }
+ 
+diff -ruN a/Source/D2Game/PLAYER/PlrTrade.cpp b/Source/D2Game/PLAYER/PlrTrade.cpp
+--- a/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-30 21:37:52.723114640 -0800
++++ b/Source/D2Game/PLAYER/PlrTrade.cpp	2026-12-30 21:37:50.079555387 -0800
+@@ -315,9 +315,9 @@
+             {
+                 SUNIT_SetInteractInfo(pOp->hPlayer, UNIT_OBJECT, !pOp->hObject ? -1 : pOp->hObject->dwUnitId);
+                 if (IBLIS_ObjectIsCase(pOp->hObject))
+-                    IBLIS_SendStashEvent(pOp->hPlayer, 120, 2);   // Iblis Engine (0543)
++                    IBLIS_SendStashEvent(pOp->hPlayer, 200, 2);   // Iblis Engine (0543)
+                 else if (IBLIS_ModVaultOnly() || IBLIS_ModIsTrophyCase(0))
+-                    IBLIS_SendStashEvent(pOp->hPlayer, 120, IBLIS_ObjectIsVault(pOp->hObject));   // Iblis Engine (0542): before the panel opens
++                    IBLIS_SendStashEvent(pOp->hPlayer, 200, IBLIS_ObjectIsVault(pOp->hObject));   // Iblis Engine (0542): before the panel opens
+                 D2GAME_PACKETS_SendPacket0x77_Ui(UnitGetClient(pOp->hPlayer, ".\\PLAYER\\PlrTrade.cpp", 101), UPDATEUI_OPENSTASH);
+                 ITEMMODE_RebuildBookScrollSkillQuantities(pOp->pGame, pOp->hPlayer);
+             }

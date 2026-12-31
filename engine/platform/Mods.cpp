@@ -3645,6 +3645,11 @@ extern "C" int IBLIS_UserMessage(const char* szStringKey);
 extern "C" int IBLIS_UserMessageText(const char* szText);   // 0541
 extern "C" int IBLIS_ObjectBurst(int nRadius, int nPlayerMin, int nPlayerMax, int nMonsterMin, int nMonsterMax, const char* szElement);
 extern "C" int IBLIS_UserItemSetBase(unsigned int nItemId, const char* szCode);
+extern "C" unsigned int IBLIS_UserItemUpgrade(unsigned int nItemId);   // 0652
+extern "C" unsigned int IBLIS_UserItemBestAffix(unsigned int nItemId, int bSuffix);
+extern "C" unsigned int IBLIS_UserItemAddPowers(unsigned int nItemId, int nPowers, const int* anStats, const int* anValues);   // 0653
+extern "C" int IBLIS_UserItemTotal(unsigned int nItemId, int nStatId);
+extern "C" int IBLIS_UserItemBecome(unsigned int nItemId, const char* szCode, int nItemLevel, const char* szUnique);   // 0654
 extern "C" int IBLIS_UserExperience(int nDelta);
 extern "C" int IBLIS_ObjectTrap(const char* szSkill, int nSkillLevel, int nCasterLevel, int nSquareX, int nSquareY, int nFrames);
 extern "C" int IBLIS_SkillMove(int nX, int nY);
@@ -3804,6 +3809,7 @@ static int QuestRise(const char* szObject);   // 0523
 static int QuestTreasure(const char* szTreasureClass);
 static int QuestMonsterKind();   // 0541
 static int QuestMonstersLeft(int nLevelId);
+static int QuestWatch(int nLevelId, int nSquareX, int nSquareY, int bOn);   // 0649
 static int QuestTimer(int nFrames, int nTag);   // 0544
 static unsigned int QuestSpawnAt(const char* szMonster, int nX, int nY, int nLevel);
 static int QuestMonster(unsigned int nUnitId, int bRemove);
@@ -4136,6 +4142,12 @@ void LoadNatives(ModState& tState)
         tEngine.WornCharges = &IBLIS_WornCharges;   // 0640
         tEngine.SkillSight = &IBLIS_SkillSight;   // 0642
         tEngine.WornLeech = &IBLIS_WornLeech;   // 0643
+        tEngine.QuestWatch = &QuestWatch;   // 0649
+        tEngine.UserItemUpgrade = &IBLIS_UserItemUpgrade;   // 0652
+        tEngine.UserItemBestAffix = &IBLIS_UserItemBestAffix;
+        tEngine.UserItemAddPowers = &IBLIS_UserItemAddPowers;   // 0653
+        tEngine.UserItemTotal = &IBLIS_UserItemTotal;
+        tEngine.UserItemBecome = &IBLIS_UserItemBecome;
         tEngine.QuestTimer = &QuestTimer;   // 0544
         tEngine.QuestSpawnAt = &QuestSpawnAt;
         tEngine.QuestMonster = &QuestMonster;
@@ -10378,6 +10390,11 @@ extern "C" int IBLIS_ModPanelQuest(int nEntry, int* pnAct, int* pnSlot, const ch
 }
 // A mod's quest on the event's player's quest log, Diablo II's own (0511): its state, what the page says of it, and what
 // the page's last message button says again
+extern "C" int IBLIS_GameQuestWatch(void* pGame, int nLevelId, int nX, int nY, int bOn);   // D2Game/GAME/Clients.cpp
+static int QuestWatch(int nLevelId, int nSquareX, int nSquareY, int bOn)   // 0649
+{
+    return gpQuestSide && nLevelId > 0 ? IBLIS_GameQuestWatch(gpQuestSide->pGame, nLevelId, nSquareX, nSquareY, bOn) : 0;
+}
 static int QuestMonsterState(int nLevelId, const char* szMonster, const char* szState, int bSet)   // 0522
 {
     return gpQuestSide && gpQuestSide->pfnMonsterState && szMonster && *szMonster && szState && *szState && nLevelId > 0
@@ -13300,7 +13317,7 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
     const IblisItemUseSide* pOuterUser = gpItemUseSide;
     if (gpQuestSide && gpQuestSide->pUserSide)
         gpItemUseSide = static_cast<const IblisItemUseSide*>(gpQuestSide->pUserSide);
-    static const char* const aszNames[] = { "?", "enter", "kill", "pickup", "drop", "use", "object", "talk", "join", "menu" };
+    static const char* const aszNames[] = { "?", "enter", "kill", "pickup", "drop", "use", "object", "talk", "join", "menu", "trade", "portal", "minute", "step" };
     const std::string sWas = Initialising();
     for (const auto& pMod : State().aMods)   // load order
     {
@@ -13309,7 +13326,7 @@ extern "C" void IBLIS_ModQuestEventFlat(int nEvent, unsigned int nPlayerId, cons
             if (tEntry.second.sKind != "quest.event" || tEntry.second.sMod != pMod->sId)
                 continue;
             if (State().bLog)
-                AppendFile(State().sBase + "ModLog.txt", "  quest.event " + std::string(aszNames[nEvent >= 1 && nEvent <= 9 ? nEvent : 0])
+                AppendFile(State().sBase + "ModLog.txt", "  quest.event " + std::string(nEvent == IBLIS_QUEST_TIMER ? "timer" : nEvent == IBLIS_QUEST_FELL ? "fell" : aszNames[nEvent >= 1 && nEvent <= 13 ? nEvent : 0])
                     + " -> " + tEntry.first + "\r\n");
             Initialising() = tEntry.second.sMod;
             reinterpret_cast<IblisQuestEventFn>(tEntry.second.pfn)(&tEvent);

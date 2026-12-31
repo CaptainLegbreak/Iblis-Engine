@@ -501,8 +501,13 @@ typedef int (*IblisMonsterDropFn)(IblisMonsterDrop* pDrop);
 #define IBLIS_QUEST_PORTAL 11   /* the player opens a town portal at nX, nY (a scroll, a book or a skill, where one can be
                                    opened), before it is made; QuestTalkTaken keeps it from opening: the scroll or the
                                    cast is spent all the same (engine/patches/0647) */
-#define IBLIS_QUEST_TIMER 12    /* a QuestTimer of the player's has run out (engine/patches/0544): nExit its tag */
-#define IBLIS_QUEST_FELL 13     /* the player took a killing blow in a place with "arena" (0544): he is whole again, and still there.
+#define IBLIS_QUEST_MINUTE 12   /* the player has played a minute more of this game (1,500 of its frames, so none while it is
+                                   paused; the first a minute after he came in), at nX, nY (engine/patches/0648) */
+#define IBLIS_QUEST_STEP 13     /* the player has come onto a square a quest watches (QuestWatch), or to one sub-tile from it; nTargetX, nTargetY
+                                   the square's; again once he has left it (engine/patches/0649) */
+/* From 100 on, so that the numbers of the two lines of the engine can't meet again (engine/patches/0750); 12 and 13 in 0744 to 0749. */
+#define IBLIS_QUEST_TIMER 100   /* a QuestTimer of the player's has run out (engine/patches/0544): nExit its tag */
+#define IBLIS_QUEST_FELL 101    /* the player took a killing blow in a place with "arena" (0544): he is whole again, and still there.
                                    nUnitId the player whose blow it was, or whose pet's or missile's; 0 for a monster's (0547) */
 typedef struct IblisQuestEvent
 {
@@ -1323,6 +1328,24 @@ typedef struct IblisEngine
     /* engine/patches/0643, from a worn.effect or worn.item behaviour asked for IBLIS_WORN_HIT: the hit steals nPercent of its physical damage as life, with
      * what his items steal and by the same rules. 1, or 0 outside a hit or for one that can't steal. */
     int (*WornLeech)(int nPercent);
+    /* engine/patches/0649, from a quest.event behaviour: a Diablo I square of level nLevelId watched in the event's game (IBLIS_QUEST_STEP), or with bOn 0 no
+     * longer. The last 64 are kept. 1 when done. */
+    int (*QuestWatch)(int nLevelId, int nSquareX, int nSquareY, int bOn);
+    /* engine/patches/0652, from a quest.event or object.operate behaviour (or a skill.cast's player), for an item in his inventory: UserItemUpgrade makes it
+     * again as the next tier of its base (normal to exceptional to elite, of the same size), as the cube's upgrades do: quality, powers, sockets and what is in
+     * them kept, the base's own numbers rolled anew. UserItemBestAffix gives a magic item's prefix (bSuffix 1: suffix) its highest roll. The new item's id
+     * (the old one is gone), or 0 when nothing was done. */
+    unsigned int (*UserItemUpgrade)(unsigned int nItemId);
+    unsigned int (*UserItemBestAffix)(unsigned int nItemId, int bSuffix);
+    /* engine/patches/0653, as the two before: powers (itemstatcost.txt stats and their values as the game shows them, at most 16) added to an item's own, on
+     * an item of any quality; the save keeps them. The new item's id, or 0. */
+    unsigned int (*UserItemAddPowers)(unsigned int nItemId, int nPowers, const int* anStats, const int* anValues);
+    int (*UserItemTotal)(unsigned int nItemId, int nStatId);   /* 0653: the item's whole value of a stat, its powers' included (layer 0) */
+    /* engine/patches/0654, as the ones before, but for an item he wears as well: the item goes, and base szCode of level nItemLevel takes its place, the unique
+     * szUnique (its uniqueitems.txt index) or, with none named, a plain one: in his hand where he may use it, else in his inventory, else at his feet. Nothing
+     * of the old one is kept. It is done within a tick, once the game is through with what the old one was doing, so it can be asked for as a monster dies by
+     * that very weapon. 1 when it will be. */
+    int (*UserItemBecome)(unsigned int nItemId, const char* szCode, int nItemLevel, const char* szUnique);
     /* engine/patches/0544, from a quest.event behaviour (docs/MODDING.md, "Arenas"). QuestTimer: an IBLIS_QUEST_TIMER event for the event's player
      * nFrames later (25 a second), its nExit nTag; asked again with the same tag it is set anew, and less than 0 frames calls it off. A player who
      * has left the game gets none. QuestSpawnAt: a monster (a monstats Id, or a superunique by his superuniques.txt name, with his minions) on
