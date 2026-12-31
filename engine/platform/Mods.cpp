@@ -3017,6 +3017,7 @@ extern "C" unsigned int IBLIS_UserItemUpgrade(unsigned int nItemId);   // 0652
 extern "C" unsigned int IBLIS_UserItemBestAffix(unsigned int nItemId, int bSuffix);
 extern "C" unsigned int IBLIS_UserItemAddPowers(unsigned int nItemId, int nPowers, const int* anStats, const int* anValues);   // 0653
 extern "C" int IBLIS_UserItemTotal(unsigned int nItemId, int nStatId);
+extern "C" int IBLIS_UserItemBecome(unsigned int nItemId, const char* szCode, int nItemLevel, const char* szUnique);   // 0654
 extern "C" int IBLIS_UserExperience(int nDelta);
 extern "C" int IBLIS_ObjectTrap(const char* szSkill, int nSkillLevel, int nCasterLevel, int nSquareX, int nSquareY, int nFrames);
 extern "C" int IBLIS_SkillMove(int nX, int nY);
@@ -3497,6 +3498,7 @@ void LoadNatives(ModState& tState)
         tEngine.UserItemBestAffix = &IBLIS_UserItemBestAffix;
         tEngine.UserItemAddPowers = &IBLIS_UserItemAddPowers;   // 0653
         tEngine.UserItemTotal = &IBLIS_UserItemTotal;
+        tEngine.UserItemBecome = &IBLIS_UserItemBecome;
         tEngine.QuestPlayerItem = &QuestPlayerItem;
         tEngine.QuestLevelSquare = &QuestLevelSquare;
         tEngine.QuestCinematic = &QuestCinematic;
