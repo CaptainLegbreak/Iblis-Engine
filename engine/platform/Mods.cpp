@@ -308,6 +308,7 @@ struct ModAct
     bool bBaal = false;                  // its "unlock": "baal"
     std::string aForge[3];               // its "forge" (0741): the stone's and the hammer's item codes, and the superunique who keeps it
     std::string sDiabloIn;               // its "diabloIn" (0739): the level of its own he waits in, not its Chaos Sanctuary
+    int aDiabloLife[3] = { 100, 100, 100 };   // its "diabloLife" (0748): his life there in Normal, Nightmare and Hell, in percent
     std::vector<std::pair<int, std::string>> aPages;   // its "waypointPages" (0710): the number each begins at, and its name
     ModBounties tBounties;                             // its "bounties" (0712)
     std::vector<ModWorldBoss> aWorldBosses;            // its "worldBosses" (0713)
@@ -1829,6 +1830,18 @@ void ReadManifest(Mod& tMod)
                     if (pDiablo->eType != Json::String || pDiablo->sValue.empty())
                         Fail("The mod \"" + tMod.sId + "\": the act \"" + tAct.sId + "\": \"diabloIn\" is one of its levels, by its levels.txt Name.");
                     tAct.sDiabloIn = pDiablo->sValue;
+                }
+                if (const Json* pLife = pMode->Get("diabloLife"))   // 0748
+                {
+                    bool bGood = !tAct.sDiabloIn.empty() && pLife->eType == Json::Array && pLife->aItems.size() == 3;
+                    for (size_t i = 0; bGood && i < 3; ++i)
+                    {
+                        bGood = pLife->aItems[i].eType == Json::Number && pLife->aItems[i].fValue >= 10 && pLife->aItems[i].fValue <= 1000;
+                        if (bGood)
+                            tAct.aDiabloLife[i] = (int)pLife->aItems[i].fValue;
+                    }
+                    if (!bGood)
+                        Fail("The mod \"" + tMod.sId + "\": the act \"" + tAct.sId + "\": \"diabloLife\" is his life where \"diabloIn\" has him, in Normal, Nightmare and Hell, each 10 to 1000 percent.");
                 }
                 if (const Json* pForge = pMode->Get("forge"))   // 0741
                 {
@@ -7449,6 +7462,9 @@ static const char* const kIntColumns[][2] = {
     { "charstats", "healthpotionpercent" },   // 0223: the percent of a healing potion the class gets
     { "charstats", "manapotionpercent" },     // 0223: the percent of a mana potion the class gets
     { "levels", "preventtownportal" },        // 0224: no Town Portal from the level
+    { "levels", "packpercent" },              // 0748: the size of the packs the level rolls, in percent of their kind's, in Normal
+    { "levels", "packpercent(n)" },           // 0748: in Nightmare
+    { "levels", "packpercent(h)" },           // 0748: in Hell
     { "skills", "continuecastunselected" },   // 0238: with no target, the skill in use goes on at the cursor
     { "skills", "clearselectedonhold" },      // 0238: a press lets the hover go while the skill is in use
     { "skills", "onetarget" },    // 0297: a string of shots (Strafe's do 12) keeps at one target
@@ -11362,6 +11378,19 @@ extern "C" int IBLIS_ModModeDiabloLevel(int nAct)
                 return nLevelId;
             }
     return 0;
+}
+// Diablo's life where that mode has him, in percent ("diabloLife"; engine/patches/0748); 100 anywhere else
+extern "C" int IBLIS_ModModeDiabloLife(int nLevelId, int nDifficulty)
+{
+    const int nAct = nLevelId > 136 && nDifficulty >= 0 && nDifficulty < 3 ? IBLIS_ModActOfLevel(nLevelId) : -1;
+    if (nAct < 5 || IBLIS_ModModeDiabloLevel(nAct) != nLevelId)
+        return 100;
+    int nAt = 5;
+    for (const auto& pMod : State().aMods)
+        for (const ModAct& tAct : pMod->aActs)
+            if (nAt++ == nAct)
+                return tAct.aDiabloLife[nDifficulty];
+    return 100;
 }
 // The Hellforge of the mode act nAct is ("forge"; engine/patches/0741): nWhich 0 its stone and 1 its hammer, as the item tables keep a code, 0 without
 // one
