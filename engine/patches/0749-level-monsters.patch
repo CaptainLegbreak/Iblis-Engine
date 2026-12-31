@@ -1,0 +1,71 @@
+diff -ruN a/Source/D2Game/MONSTER/Monster.cpp b/Source/D2Game/MONSTER/Monster.cpp
+--- a/Source/D2Game/MONSTER/Monster.cpp	2026-12-30 18:22:08.699511594 -0800
++++ b/Source/D2Game/MONSTER/Monster.cpp	2026-12-30 18:21:52.682399598 -0800
+@@ -747,6 +747,17 @@
+ 
+     int nLife = ITEMS_RollLimitedRandomNumber(&pMonster->pSeed, tMonStatsInit.nMaxHP - tMonStatsInit.nMinHP + 1) + tMonStatsInit.nMinHP;
+     nLife += DATATBLS_ApplyRatio(nLife, tBonus.nHp, 100);
++    // Iblis Engine (0749): a mod's levels.txt may give a level's enemies more or less life
++    if (!pMonStatsTxt->nAlign && !MONSTERS_GetHirelingTypeId(pMonster))
++    {
++        int IBLIS_LevelMonsterPercent(D2ActiveRoomStrc* pRoom, int nDifficulty, int nWhat);   // MonsterUnique.cpp
++        const int bBoss = pMonStatsTxt->nMonStatsFlags[0] & gdwBitMasks[2] || pMonStatsTxt->nMonStatsFlags[0] & gdwBitMasks[6];
++        const int nPercent = IBLIS_LevelMonsterPercent(pRoom, nDifficulty, bBoss ? 2 : 0);
++        if (nPercent != 100)
++        {
++            nLife = (int)((long long)nLife * nPercent / 100);
++        }
++    }
+     // Iblis Engine (0748): Diablo where a mod's game mode has him wait, by the mode's "diabloLife"
+     if (pMonster && pMonster->dwClassId == 243)
+     {
+diff -ruN a/Source/D2Game/MONSTER/MonsterUnique.cpp b/Source/D2Game/MONSTER/MonsterUnique.cpp
+--- a/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-30 18:22:08.700913216 -0800
++++ b/Source/D2Game/MONSTER/MonsterUnique.cpp	2026-12-30 18:21:52.681962699 -0800
+@@ -3384,6 +3384,18 @@
+     }
+ }
+ 
++// Iblis Engine (0749): what a mod's levels.txt gives the enemies in a level, in percent; 100 where it says nothing. nWhat 0 is LifePercent and 1 DamagePercent,
++// neither for a boss kind, and 2 BossLifePercent, for boss kinds only
++int IBLIS_LevelMonsterPercent(D2ActiveRoomStrc* pRoom, int nDifficulty, int nWhat)
++{
++    static const int anColumns[3][3] = {
++        { IBLIS_ModColumnId("levels", "lifepercent"), IBLIS_ModColumnId("levels", "lifepercent(n)"), IBLIS_ModColumnId("levels", "lifepercent(h)") },
++        { IBLIS_ModColumnId("levels", "damagepercent"), IBLIS_ModColumnId("levels", "damagepercent(n)"), IBLIS_ModColumnId("levels", "damagepercent(h)") },
++        { IBLIS_ModColumnId("levels", "bosslifepercent"), IBLIS_ModColumnId("levels", "bosslifepercent(n)"), IBLIS_ModColumnId("levels", "bosslifepercent(h)") } };
++    const int nPercent = pRoom && nDifficulty >= 0 && nDifficulty < 3 ? IBLIS_ModColumnInt(anColumns[nWhat][nDifficulty], DUNGEON_GetLevelIdFromRoom(pRoom), 0) : 0;
++    return nPercent <= 0 ? 100 : nPercent > 1000 ? 1000 : nPercent;
++}
++
+ // Iblis Engine (0748): how many a pack of nSize has where a mod's levels.txt has PackPercent, PackPercent(N) or PackPercent(H); nSize elsewhere, and never under one
+ int IBLIS_PackSize(D2GameStrc* pGame, D2ActiveRoomStrc* pRoom, int nSize)
+ {
+diff -ruN a/Source/D2Game/UNIT/SUnitDmg.cpp b/Source/D2Game/UNIT/SUnitDmg.cpp
+--- a/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-30 18:22:08.659962097 -0800
++++ b/Source/D2Game/UNIT/SUnitDmg.cpp	2026-12-30 18:21:57.358317630 -0800
+@@ -2097,6 +2097,7 @@
+ }
+ 
+ // 0x0057C1E0
++int IBLIS_LevelMonsterPercent(D2ActiveRoomStrc* pRoom, int nDifficulty, int nWhat);   // MONSTER/MonsterUnique.cpp (0749)
+ extern "C" int IBLIS_MarkPercent(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pDefender);   // SKILLS/SkillNec.cpp (0464)
+ extern "C" int IBLIS_CullPercent(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pDefender);   // SKILLS/SkillNec.cpp (0466)
+ extern "C" int IBLIS_SteadyPercent(D2GameStrc* pGame, D2UnitStrc* pAttacker, D2UnitStrc* pDefender);   // SKILLS/SkillNec.cpp (0465)
+@@ -2120,6 +2121,16 @@
+     if(reduction>0 && damage->dwPiercePct>0) reduction=DATATBLS_ApplyRatio(reduction,damage->dwPiercePct,1024);
+     c.nDamageReduction[2]=reduction;
+     int scale=SUNITDMG_GetDamageReductionShift(&c);
++    // Iblis Engine (0749): a mod's levels.txt may have a level's enemies do more or less damage; no boss kinds, and none on a player's side
++    if(c.attackerFlag && !STATLIST_GetUnitAlignment(attacker))
++    {
++        D2MonStatsTxt* const kind=DATATBLS_GetMonStatsTxtRecord(attacker->dwClassId);
++        if(kind && !(kind->nMonStatsFlags[0]&gdwBitMasks[2]) && !(kind->nMonStatsFlags[0]&gdwBitMasks[6]))
++        {
++            const int percent=IBLIS_LevelMonsterPercent(UNITS_GetRoom(attacker),game->nDifficulty,1);
++            if(percent!=100) scale=scale*percent/100;
++        }
++    }
+     if(scale!=100)
+     {
+         Record* r=gVar_00732980_Records;
