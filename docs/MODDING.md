@@ -2121,6 +2121,11 @@ would have, each 10 to 1000. The campaign's Diablo isn't touched.
 (`PartyMin`, `PartyMax`) and a random unique's own go by it too. Blank or 0 changes nothing. Champions, superuniques and what a map places keep their number, and the
 number of packs is still `MonDen`'s. The merged table in ModMerged doesn't show these columns.
 
+**Stronger or weaker enemies in a level** (engine/patches/0749-level-monsters.patch): more columns of the engine's own in levels.txt, each with an `(N)` and an `(H)`
+of its own, in percent (1 to 1000; blank or 0 changes nothing). `LifePercent` is the life of the enemies that are no boss kinds (monstats.txt `boss` or `primeevil`),
+champions and superuniques of ordinary kinds included, and `DamagePercent` the damage of every kind they do while they stand in the level. `BossLifePercent` is the
+life of the boss kinds. Life is settled where a monster is made. Experience and treasure stay; what is on a player's side isn't touched.
+
 **The mode's Hellforge** (engine/patches/0741-mode-hellforge.patch): `"forge": { "stone": "ufs", "hammer": "ufh", "keeper": "The Feature Creep" }` in the
 act's `"mode"` lights the Hellforge there. Its keeper, a superuniques.txt row, drops the hammer, a weapon of the mod's; Diablo drops the stone, an item of the
 mod's. Each falls for every player in the act who hasn't one. The stone is laid on the forge and struck three times with the hammer in hand: both are gone with the last

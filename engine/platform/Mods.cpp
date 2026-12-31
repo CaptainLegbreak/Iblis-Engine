@@ -7465,6 +7465,15 @@ static const char* const kIntColumns[][2] = {
     { "levels", "packpercent" },              // 0748: the size of the packs the level rolls, in percent of their kind's, in Normal
     { "levels", "packpercent(n)" },           // 0748: in Nightmare
     { "levels", "packpercent(h)" },           // 0748: in Hell
+    { "levels", "lifepercent" },              // 0749: the life of the level's monsters that are no boss kinds, in percent, in Normal
+    { "levels", "lifepercent(n)" },
+    { "levels", "lifepercent(h)" },
+    { "levels", "damagepercent" },            // 0749: the damage they do
+    { "levels", "damagepercent(n)" },
+    { "levels", "damagepercent(h)" },
+    { "levels", "bosslifepercent" },          // 0749: the life of the boss kinds there
+    { "levels", "bosslifepercent(n)" },
+    { "levels", "bosslifepercent(h)" },
     { "skills", "continuecastunselected" },   // 0238: with no target, the skill in use goes on at the cursor
     { "skills", "clearselectedonhold" },      // 0238: a press lets the hover go while the skill is in use
     { "skills", "onetarget" },    // 0297: a string of shots (Strafe's do 12) keeps at one target
