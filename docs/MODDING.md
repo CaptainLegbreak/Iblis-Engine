@@ -1607,6 +1607,8 @@ for some frames, use a skills.txt skill by name; `AiRandom` draws from the monst
 engine/patches/0429 also `AiAnimate`, a mode's animation with no blow, and `AiState`, which sets or takes off a state
 (`invis`: not drawn, not under the cursor) and may go with a command. A behaviour that gives
 no command stands for 10 frames. The row's text is matched without case (the game keeps it in lower case).
+Since engine/patches/0655-townsfolk-minds.patch a person of a town's (monstats `npc` and `interact`) thinks too, though he has no
+target; the three ints kept with him are Diablo II's own once somebody talks with him, so such a behaviour keeps its own.
 
 An `object.label` behaviour (engine/patches/0355-object-label.patch), registered as `label:<objects.txt Name>`, runs on
 the client wherever an object of that row is named (its hover label and a Diablo I place's info box): given the object,

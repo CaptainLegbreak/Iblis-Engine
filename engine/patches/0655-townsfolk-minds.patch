@@ -1,0 +1,23 @@
+diff -ruN a/Source/D2Game/Ai/AiThink.cpp b/Source/D2Game/Ai/AiThink.cpp
+--- a/Source/D2Game/Ai/AiThink.cpp
++++ b/Source/D2Game/Ai/AiThink.cpp
+@@ -623,6 +623,7 @@
+ // Iblis Engine: a monai.txt row a mod adds (148 on) names a native monster.ai behaviour (IblisModAi.h)
+ void __fastcall IBLIS_ModAiThink(D2GameStrc* pGame, D2UnitStrc* pUnit, D2AiTickParamStrc* pAiTickParam);
+ static D2AiTableStrc gtIblisModAi = { 1, 0, (AiFn)&IBLIS_ModAiThink };
++static D2AiTableStrc gtIblisModPersonAi = { 0, 0, (AiFn)&IBLIS_ModAiThink };   // 0655
+ // D2R's pet AI (GenericPet, ported natively: IBLIS_AiGenericPet in AiThink4.cpp) finds its own targets, so it thinks
+ // without the tick's target search, which idles a monster that has no target in sight
+ void __fastcall IBLIS_AiGenericPet(D2GameStrc* pGame, D2UnitStrc* pPet, D2AiTickParamStrc* pAiTickParam);
+@@ -649,6 +650,11 @@
+         if (szAi && (!_strnicmp(szAi, "Colossal", 8) || !_strnicmp(szAi, "ColBarb", 7))) {
+             return &gtIblisColossal;
+         }
++        // 0655: a person of a town's (monstats npc and interact) has no enemy: his mind is asked all the same, with none as its target
++        if (pRecord->nMonStatsFlags[8 >> 3] & gdwBitMasks[8 & 7]
++            && pRecord->nMonStatsFlags[9 >> 3] & gdwBitMasks[9 & 7]) {
++            return &gtIblisModPersonAi;
++        }
+         return &gtIblisModAi;
+     }
+     return &gaAiTable[0];
