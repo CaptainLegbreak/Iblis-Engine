@@ -1677,7 +1677,11 @@ level as its caster's): the Darkening's trapped chests and wall traps. `ObjectBu
 object burst: the players and monsters near it take damage of an element, each from its own range, and the objects of
 its row near it are set off in turn (Diablo's exploding barrels). `UserItemSetBase` (engine/patches/0332-item-base.patch)
 makes one of the operating player's items again as another base of the same size where it lies, in his inventory or
-belt (Diablo's Eldritch shrine). `UserExperience` (engine/patches/0333-user-experience.patch) gives the player
+belt (Diablo's Eldritch shrine). `UserItemUpgrade` and `UserItemBestAffix`
+(engine/patches/0652-item-remade.patch) keep an item's powers: the first makes it the next tier of its base, as the cube does,
+the second gives a magic item's prefix or suffix its highest roll. `UserItemAddPowers`
+(engine/patches/0653-item-powers.patch) adds powers to an item's own; `UserItemTotal` tells its whole value of a stat. `UserItemBecome`
+(engine/patches/0654-item-becomes.patch) puts another item in the place of one he wears or carries. `UserExperience` (engine/patches/0333-user-experience.patch) gives the player
 experience as a kill's, or takes it away without a level lost (Hellfire's experience shrines).
 
 A skill's damage can come from its caster (engine/patches/0313-skill-damage.patch): a `skill.damage` behaviour,
@@ -2122,7 +2126,7 @@ would have, each 10 to 1000. The campaign's Diablo isn't touched.
 number of packs is still `MonDen`'s. The merged table in ModMerged doesn't show these columns.
 
 **Stronger or weaker enemies in a level** (engine/patches/0749-level-monsters.patch): more columns of the engine's own in levels.txt, each with an `(N)` and an `(H)`
-of its own, in percent (1 to 1000; blank or 0 changes nothing). `LifePercent` is the life of the enemies that are no boss kinds (monstats.txt `boss` or `primeevil`),
+of its own, in percent (1 to 1000; blank or 0 changes nothing). `LifePercent` is the life of the enemies that are no boss kinds (monstats.txt `boss` or `noRatio`),
 champions and superuniques of ordinary kinds included, and `DamagePercent` the damage of every kind they do while they stand in the level. `BossLifePercent` is the
 life of the boss kinds. Life is settled where a monster is made. Experience and treasure stay; what is on a player's side isn't touched.
 

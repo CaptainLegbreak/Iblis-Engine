@@ -1,0 +1,90 @@
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp
++++ b/Source/D2Game/ITEMS/ItemMode.cpp
+@@ -6022,7 +6022,28 @@
+     }
+     return nDone;
+ }
+-extern "C" unsigned int IBLIS_ItemRemadeFlat(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem, int nItemId, int nBest)
++// Iblis Engine 0653: powers added to an item's own, in the list Diablo II keeps and saves them in (made when it has none)
++D2StatListStrc* __stdcall STATLIST_AllocStatList(D2PoolSystemStrc* pMemPool, unsigned int fFilter, unsigned int dwTimeout, int nUnitType, int nUnitGUID);
++void __stdcall D2COMMON_10475_PostStatToStatList(D2UnitStrc* pUnit, D2StatListStrc* pStatList, int bReset);
++static int ITEMMODE_IblisAddPowers(D2UnitStrc* pItem, int nPowers, const int* anStats, const int* anValues)
++{
++    for (int i = 0; i < nPowers; ++i)
++        if (anStats[i] < 0 || anStats[i] >= sgptDataTables->nItemStatCostTxtRecordCount)
++            return 0;
++    D2StatListStrc* pList = STATLIST_GetStatListFromUnitStateOrFlag(pItem, 0, 0x40);
++    if (!pList)
++    {
++        pList = STATLIST_AllocStatList(pItem->pMemoryPool, 0x40, 0, UNIT_ITEM, pItem->dwUnitId);
++        if (!pList)
++            return 0;
++        D2COMMON_10475_PostStatToStatList(pItem, pList, 1);
++    }
++    for (int i = 0; i < nPowers; ++i)
++        STATLIST_AddStat(pList, anStats[i], anValues[i] << sgptDataTables->pItemStatCostTxt[anStats[i]].nValShift, 0);
++    return 1;
++}
++extern "C" unsigned int IBLIS_ItemRemadeFlat(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem, int nItemId, int nBest, int nPowers, const int* anStats,
++    const int* anValues)
+ {
+     if (!pGame || !pUnit || !pItem || pItem->dwUnitType != UNIT_ITEM || !pUnit->pInventory || pItem->dwAnimMode != IMODE_STORED
+         || ITEMS_GetInventoryPage(pItem) != 0 || !INVENTORY_CompareWithItemsParentInventory(pUnit->pInventory, pItem))
+@@ -6043,7 +6064,7 @@
+         if (nMost > 0)
+             STATLIST_SetUnitStat(pNewItem, STAT_DURABILITY, nMost, 0);
+     }
+-    if (nBest && !ITEMMODE_IblisBestAffix(pNewItem, nBest == 2))
++    if ((nBest && !ITEMMODE_IblisBestAffix(pNewItem, nBest == 2)) || (nPowers > 0 && !ITEMMODE_IblisAddPowers(pNewItem, nPowers, anStats, anValues)))
+     {
+         SUNIT_RemoveUnit(pGame, pNewItem);
+         return 0;
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp
++++ b/Source/D2Game/SKILLS/Skills.cpp
+@@ -4016,7 +4016,8 @@
+ 
+ // Iblis Engine 0652: one of the player's items made a tier up or with an affix at its best (ItemMode.cpp
+ // IBLIS_ItemRemadeFlat); the new item's id, or 0
+-extern "C" unsigned int IBLIS_ItemRemadeFlat(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem, int nItemId, int nBest);
++extern "C" unsigned int IBLIS_ItemRemadeFlat(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem, int nItemId, int nBest, int nPowers, const int* anStats,
++    const int* anValues);
+ static D2UnitStrc* IBLIS_UserOwnItem(unsigned int nItemId)
+ {
+     if (!gpIblisSkillUnit || !gpIblisSkillGame || !gpIblisSkillUnit->pInventory)
+@@ -4039,7 +4040,7 @@
+         return 0;
+     if (pItem == gpIblisSkillItemTarget)
+         gpIblisSkillItemTarget = 0;
+-    return IBLIS_ItemRemadeFlat(gpIblisSkillGame, gpIblisSkillUnit, pItem, nClassId, 0);
++    return IBLIS_ItemRemadeFlat(gpIblisSkillGame, gpIblisSkillUnit, pItem, nClassId, 0, 0, 0, 0);
+ }
+ extern "C" unsigned int IBLIS_UserItemBestAffix(unsigned int nItemId, int bSuffix)
+ {
+@@ -4048,7 +4049,24 @@
+         return 0;
+     if (pItem == gpIblisSkillItemTarget)
+         gpIblisSkillItemTarget = 0;
+-    return IBLIS_ItemRemadeFlat(gpIblisSkillGame, gpIblisSkillUnit, pItem, -1, bSuffix ? 2 : 1);
++    return IBLIS_ItemRemadeFlat(gpIblisSkillGame, gpIblisSkillUnit, pItem, -1, bSuffix ? 2 : 1, 0, 0, 0);
++}
++// Iblis Engine 0653: an item's whole value of a stat, its powers' included, as the game shows it; powers added to one of the player's items
++extern "C" int IBLIS_UserItemTotal(unsigned int nItemId, int nStatId)
++{
++    D2UnitStrc* pItem = IBLIS_UserOwnItem(nItemId);
++    if (!pItem || nStatId < 0 || nStatId >= sgptDataTables->nItemStatCostTxtRecordCount)
++        return 0;
++    return STATLIST_UnitGetStatValue(pItem, nStatId, 0) >> sgptDataTables->pItemStatCostTxt[nStatId].nValShift;
++}
++extern "C" unsigned int IBLIS_UserItemAddPowers(unsigned int nItemId, int nPowers, const int* anStats, const int* anValues)
++{
++    D2UnitStrc* pItem = nPowers > 0 && nPowers <= 16 && anStats && anValues ? IBLIS_UserOwnItem(nItemId) : 0;
++    if (!pItem)
++        return 0;
++    if (pItem == gpIblisSkillItemTarget)
++        gpIblisSkillItemTarget = 0;
++    return IBLIS_ItemRemadeFlat(gpIblisSkillGame, gpIblisSkillUnit, pItem, -1, 0, nPowers, anStats, anValues);
+ }
+ 
+ // the player moved to a square of his Diablo I level (2 x 2 sub-tiles from its corner), the nearest free place to it

@@ -1,0 +1,157 @@
+diff -ruN a/Source/D2Game/GAME/Clients.cpp b/Source/D2Game/GAME/Clients.cpp
+--- a/Source/D2Game/GAME/Clients.cpp
++++ b/Source/D2Game/GAME/Clients.cpp
+@@ -967,6 +967,7 @@
+     return IBLIS_DropFlatAtXY((D2GameStrc*)pG, (D2UnitStrc*)pAt, (D2UnitStrc*)pP, nX, nY, nItemLevel, nGold, szItem, nQuality, szPrefix,
+                               szSuffix, szUnique, szChargedSkill, nChargedLevel, nCharges);
+ }
++extern "C" void IBLIS_ItemsBecome(D2GameStrc* pGame, D2UnitStrc* pUnit);   // Iblis Engine: D2Game/ITEMS/ItemMode.cpp (0654)
+ extern "C" int IBLIS_GiveItemFlat(D2GameStrc* pGame, D2UnitStrc* pPlayer, const char* szItem, int nItemLevel, int nQuality,
+     const char* szPrefix, const int* aPrefixRoll, const char* szSuffix, const int* aSuffixRoll, int bIdentified,
+     const char* szChargedSkill, int nChargedLevel, int nCharges, int nMaxCharges);   // ITEMS/Items.cpp (0181)
+@@ -1983,6 +1984,8 @@
+             IBLIS_GameQuestEvent(pGame, pPlayer, pPlayer, 12, 0, -1, 0, 0, -1, 0, 0, 0);
+         CLIENTS_WatchedSquares(pGame, pPlayer, pRoom);
+     }
++    if (pRoom && pClient->dwClientState == 4)
++        IBLIS_ItemsBecome(pGame, pPlayer);   // Iblis Engine 0654
+     pRoom = UNITS_GetRoom(pPlayer);
+     LEVEL_RemoveUnitsExceptClientPlayer(pClientRoom, pClient);
+     LEVEL_UpdateUnitsInAdjacentRooms(pGame, pClientRoom, pClient);
+diff -ruN a/Source/D2Game/ITEMS/ItemMode.cpp b/Source/D2Game/ITEMS/ItemMode.cpp
+--- a/Source/D2Game/ITEMS/ItemMode.cpp
++++ b/Source/D2Game/ITEMS/ItemMode.cpp
+@@ -6080,6 +6080,98 @@
+     return nNewId;
+ }
+ 
++// Iblis Engine 0654: one of a player's items, worn or carried, becomes another (UserItemBecome). It is asked for while a monster dies or an object is used,
++// when the game may still have the item in hand, so it is kept and done as the player's client is next brought up to date (Clients.cpp)
++static struct { D2GameStrc* pGame; int nGameId; unsigned int nPlayerId, nItemId; int nClassId, nItemLevel, nUnique; } gaIblisBecome[32];
++static int gnIblisBecome;
++extern "C" int IBLIS_ItemBecomeKeep(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem, int nClassId, int nItemLevel, int nUnique)
++{
++    if (!pGame || !pUnit || !pItem || nClassId < 0 || gnIblisBecome >= 32
++        || (pItem->dwAnimMode != IMODE_EQUIP && (pItem->dwAnimMode != IMODE_STORED || ITEMS_GetInventoryPage(pItem) != 0)))
++        return 0;
++    gaIblisBecome[gnIblisBecome].pGame = pGame;
++    gaIblisBecome[gnIblisBecome].nGameId = pGame->nGameId;
++    gaIblisBecome[gnIblisBecome].nPlayerId = pUnit->dwUnitId;
++    gaIblisBecome[gnIblisBecome].nItemId = pItem->dwUnitId;
++    gaIblisBecome[gnIblisBecome].nClassId = nClassId;
++    gaIblisBecome[gnIblisBecome].nItemLevel = nItemLevel;
++    gaIblisBecome[gnIblisBecome].nUnique = nUnique;
++    ++gnIblisBecome;
++    return 1;
++}
++static void ITEMMODE_IblisBecome(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem, int nClassId, int nItemLevel, int nUnique)
++{
++    const int bWorn = pItem->dwAnimMode == IMODE_EQUIP;
++    if (!bWorn && (pItem->dwAnimMode != IMODE_STORED || ITEMS_GetInventoryPage(pItem) != 0))
++        return;
++    const int nX = sub_E03_ItemGetUnitX(pItem), nY = sub_E03_ItemGetUnitY(pItem);
++    D2ItemDropStrc tItemDrop;
++    memset(&tItemDrop, 0, sizeof(tItemDrop));
++    tItemDrop.pGame = pGame;
++    tItemDrop.wItemFormat = pGame->wItemFormat;
++    tItemDrop.nId = nClassId;
++    tItemDrop.pUnit = pUnit;
++    tItemDrop.nSpawnType = 4;
++    tItemDrop.wUnitInitFlags = 1;
++    tItemDrop.dwFlags2 |= 2 | 8 | 0x40000000;   // as a mod's drop: never ethereal or socketed, no staff skills
++    tItemDrop.nQuality = nUnique >= 0 ? 7 : 2;
++    tItemDrop.nItemLvl = nItemLevel > 1 ? nItemLevel : 1;
++    if (nUnique >= 0)
++    {
++        tItemDrop.bForce = 1;
++        tItemDrop.nItemIndex = nUnique;
++    }
++    D2UnitStrc* pNewItem = D2GAME_CreateItemEx(pGame, &tItemDrop, 0);
++    if (!pNewItem)
++        return;
++    ITEMS_SetItemFlag(pNewItem, 0x10, 1);
++    const int nMost = STATLIST_UnitGetStatValue(pNewItem, STAT_MAXDURABILITY, 0);
++    if (nMost > 0)
++        STATLIST_SetUnitStat(pNewItem, STAT_DURABILITY, nMost, 0);
++    if (bWorn)
++    {
++        const int nBodyLoc = ITEMS_GetBodyLocation(pItem);
++        INVENTORY_UpdateWeaponGUIDOnRemoval(pUnit->pInventory, pItem);
++        D2GAME_ITEMS_UpdateTransferredProperties(pGame, pItem, pUnit, 0, 1);
++        ITEMMODE_RemoveItemAndNotify(pGame, pUnit, pItem);
++        INVENTORY_OnBodyLocChanged(pUnit->pInventory, nBodyLoc);
++        UNITS_RefreshInventory(pUnit, 1);
++        if (ITEMMODE_EquipItemAtResolvedBodyLocation(pGame, pUnit, pNewItem, 0))
++            return;
++        ITEMMODE_RefreshSkillsForEquippedWeapons(pUnit);
++    }
++    else
++        ITEMMODE_RemoveItemAndNotify(pGame, pUnit, pItem);
++    ITEMS_SetInvPage(pNewItem, 0);
++    if ((!bWorn && D2GAME_PlaceItem(".\\ITEMS\\ItemMode.cpp", __LINE__, pGame, pUnit, pNewItem->dwUnitId, nX, nY, 0, 1, 0))
++        || D2GAME_PlaceItem(".\\ITEMS\\ItemMode.cpp", __LINE__, pGame, pUnit, pNewItem->dwUnitId, 0, 0, 1, 1, 0))
++        return;
++    ITEMMODE_DropCursorItem(pGame, pUnit, pNewItem->dwUnitId);
++}
++extern "C" void IBLIS_ItemsBecome(D2GameStrc* pGame, D2UnitStrc* pUnit)
++{
++    for (int i = 0; i < gnIblisBecome;)
++    {
++        const auto tOne = gaIblisBecome[i];
++        if (tOne.pGame != pGame || (tOne.nGameId == pGame->nGameId && tOne.nPlayerId != pUnit->dwUnitId))
++        {
++            ++i;
++            continue;
++        }
++        for (int k = i + 1; k < gnIblisBecome; ++k)
++            gaIblisBecome[k - 1] = gaIblisBecome[k];
++        --gnIblisBecome;
++        if (tOne.nGameId != pGame->nGameId || !pUnit->pInventory)
++            continue;
++        for (D2UnitStrc* pItem = INVENTORY_GetFirstItem(pUnit->pInventory); pItem; pItem = INVENTORY_GetNextItem(pItem))
++            if (pItem->dwUnitType == UNIT_ITEM && pItem->dwUnitId == tOne.nItemId)
++            {
++                ITEMMODE_IblisBecome(pGame, pUnit, pItem, tOne.nClassId, tOne.nItemLevel, tOne.nUnique);
++                break;
++            }
++    }
++}
++
+ // 0x00562F30
+ int __fastcall ITEMMODE_RecoverCorpseItems(D2GameStrc* pGame, D2UnitStrc* pPlayer, D2UnitStrc* pCorpse)
+ {
+diff -ruN a/Source/D2Game/SKILLS/Skills.cpp b/Source/D2Game/SKILLS/Skills.cpp
+--- a/Source/D2Game/SKILLS/Skills.cpp
++++ b/Source/D2Game/SKILLS/Skills.cpp
+@@ -4069,6 +4069,31 @@
+     return IBLIS_ItemRemadeFlat(gpIblisSkillGame, gpIblisSkillUnit, pItem, -1, 0, nPowers, anStats, anValues);
+ }
+ 
++// Iblis Engine 0654: one of the player's items, worn or in his inventory, becomes base szCode, the unique szUnique or a plain one (ItemMode.cpp
++// IBLIS_ItemBecomeKeep)
++extern "C" int IBLIS_ItemBecomeKeep(D2GameStrc* pGame, D2UnitStrc* pUnit, D2UnitStrc* pItem, int nClassId, int nItemLevel, int nUnique);
++extern "C" int __cdecl _stricmp(const char* szA, const char* szB);
++extern "C" int IBLIS_UserItemBecome(unsigned int nItemId, const char* szCode, int nItemLevel, const char* szUnique)
++{
++    D2UnitStrc* pItem = szCode && *szCode ? IBLIS_UserOwnItem(nItemId) : 0;
++    if (!pItem)
++        return 0;
++    unsigned int nCode = 0x20202020;
++    for (int i = 0; i < 4 && szCode[i]; ++i)
++        nCode = (nCode & ~(0xFFu << (8 * i))) | ((unsigned int)(unsigned char)szCode[i] << (8 * i));
++    int nUnique = -1;
++    if (szUnique && *szUnique)
++    {
++        for (int i = 0; i < sgptDataTables->nUniqueItemsTxtRecordCount && nUnique < 0; ++i)
++            if (D2UniqueItemsTxt* pUnique = DATATBLS_GetUniqueItemsTxtRecord(i))
++                if (!_stricmp(pUnique->szName, szUnique))
++                    nUnique = i;
++        if (nUnique < 0)
++            return 0;
++    }
++    return IBLIS_ItemBecomeKeep(gpIblisSkillGame, gpIblisSkillUnit, pItem, DATATBLS_GetItemIdFromItemCode(nCode), nItemLevel, nUnique);
++}
++
+ // the player moved to a square of his Diablo I level (2 x 2 sub-tiles from its corner), the nearest free place to it
+ extern "C" int IBLIS_UserTeleport(int nSquareX, int nSquareY)
+ {
