@@ -1668,7 +1668,8 @@ makes one of the operating player's items again as another base of the same size
 belt (Diablo's Eldritch shrine). `UserItemUpgrade` and `UserItemBestAffix`
 (engine/patches/0652-item-remade.patch) keep an item's powers: the first makes it the next tier of its base, as the cube does,
 the second gives a magic item's prefix or suffix its highest roll. `UserItemAddPowers`
-(engine/patches/0653-item-powers.patch) adds powers to an item's own; `UserItemTotal` tells its whole value of a stat. `UserExperience` (engine/patches/0333-user-experience.patch) gives the player
+(engine/patches/0653-item-powers.patch) adds powers to an item's own; `UserItemTotal` tells its whole value of a stat. `UserItemBecome`
+(engine/patches/0654-item-becomes.patch) puts another item in the place of one he wears or carries. `UserExperience` (engine/patches/0333-user-experience.patch) gives the player
 experience as a kill's, or takes it away without a level lost (Hellfire's experience shrines).
 
 A skill's damage can come from its caster (engine/patches/0313-skill-damage.patch): a `skill.damage` behaviour,

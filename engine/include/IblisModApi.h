@@ -1309,6 +1309,11 @@ typedef struct IblisEngine
      * an item of any quality; the save keeps them. The new item's id, or 0. */
     unsigned int (*UserItemAddPowers)(unsigned int nItemId, int nPowers, const int* anStats, const int* anValues);
     int (*UserItemTotal)(unsigned int nItemId, int nStatId);   /* 0653: the item's whole value of a stat, its powers' included (layer 0) */
+    /* engine/patches/0654, as the ones before, but for an item he wears as well: the item goes, and base szCode of level nItemLevel takes its place, the unique
+     * szUnique (its uniqueitems.txt index) or, with none named, a plain one: in his hand where he may use it, else in his inventory, else at his feet. Nothing
+     * of the old one is kept. It is done within a tick, once the game is through with what the old one was doing, so it can be asked for as a monster dies by
+     * that very weapon. 1 when it will be. */
+    int (*UserItemBecome)(unsigned int nItemId, const char* szCode, int nItemLevel, const char* szUnique);
 } IblisEngine;
 #define IBLIS_KIND_CHAMPION 4
 #define IBLIS_KIND_UNIQUE 8
